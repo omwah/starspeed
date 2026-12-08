@@ -41,8 +41,8 @@ with two pods), and each deposit mined at Slag is counted as `slag_mined`, for t
 
 **Hail buoys.** Every probe spends one hail buoy, and with none the key says there is none aboard (`probes_always_spend`
 in `game.json`). The tug starts with six, and being at Harbour makes it up to six again (a tug with more keeps them): as
-its cockpit is made there, with a line on the console, and as it sets out. A tug with no buoy, among a people, whose tank
-cannot pay the way to Harbour finds one in the locker, so that it can still call somebody for fuel.
+its cockpit is made there, with a line on the console, and as it sets out. Nothing else gives one:
+a tug with none and too little fuel is stuck.
 
 A ship that a ram has set spinning stops its own spin by steering against it, as hard as its torque allows (`rules/fight_world.json`, `hold_torque`; `tools/combat_feel.md` has the numbers). The tug's torque goes with its power cells, and Alt-H in a fight switches its hold off and on again for that fight. The tug flies by thrust (`thrust_accel`, `thrust_power_ref`): with the flight assist on, as a fight starts, the throttle is a speed and the engines work the tug toward it, whichever way it is moving (a tug is slow to get under way: about 3 seconds from rest to full speed and 6 to stop; see "Tuning the tug"); Alt-B switches the assist off, and the throttle is then the engines' thrust and the tug coasts until it is turned against its velocity and burns.
 

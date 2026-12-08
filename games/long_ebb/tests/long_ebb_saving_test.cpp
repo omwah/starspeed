@@ -665,9 +665,9 @@ TEST(long_ebb_saving, a_game_saved_before_the_orrow_sold_drive_parts_still_loads
     game.walk->run_ticks(10);
     EXPECT_EQ(game.held("hail_buoy"), 3);
     // The Orrow sell it drive parts as they do any tug.
-    ASSERT_TRUE(game.deal(3, "", {"hornet"},
-                          {"spin_coil", "spin_coil", "spin_coil", "thrust_bell", "thrust_bell"}));
-    EXPECT_EQ(game.held("spin_coil"), 3);
+    ASSERT_TRUE(
+        game.deal(3, "", {"hornet"}, {"spin_coil", "spin_coil", "thrust_bell", "thrust_bell"}));
+    EXPECT_EQ(game.held("spin_coil"), 2);
     EXPECT_EQ(game.held("thrust_bell"), 2);
 }
 

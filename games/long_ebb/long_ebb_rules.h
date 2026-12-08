@@ -17,8 +17,6 @@ namespace starspeed::games::long_ebb {
 /// it does not.
 namespace ship_numbers {
 inline constexpr int fuel_three_pairs = 40, fuel_two_pairs = 55, fuel_one_pair = 80;
-/// A journey is one leg for each started so many units of its length.
-inline constexpr int leg_length = 60;
 /// How many hail buoys Harbour makes the tug up to.
 inline constexpr int harbour_buoys = 6;
 /// A fuel no tank holds: with no working pair the tug cannot leave.

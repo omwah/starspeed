@@ -211,7 +211,7 @@ TEST(long_ebb_rules, its_prices_are_the_games_table) {
     EXPECT_EQ(sesh.buys[at("spin_coil")], 6);
     // The drive's parts: only the Orrow sell them, for more than the Sesh give for one.
     for (const char* id : {"spin_coil", "thrust_bell"}) {
-        EXPECT_EQ(orrow.sells[at(id)], 7) << id;
+        EXPECT_EQ(orrow.sells[at(id)], 9) << id;
         EXPECT_EQ(vellid.sells[at(id)], 0) << id;
         EXPECT_EQ(sesh.sells[at(id)], 0) << id;
         EXPECT_EQ(sesh.buys[at(id)], 6) << id;
@@ -417,7 +417,7 @@ TEST(long_ebb_rules, the_numbers_the_scripts_share_agree_with_the_files_and_the_
     EXPECT_EQ(numbers.at("fuel_three_pairs"), ship::fuel_three_pairs);
     EXPECT_EQ(numbers.at("fuel_two_pairs"), ship::fuel_two_pairs);
     EXPECT_EQ(numbers.at("fuel_one_pair"), ship::fuel_one_pair);
-    EXPECT_EQ(numbers.at("leg_length"), ship::leg_length);
+    EXPECT_EQ(numbers.at("leg_length"), 60);
     EXPECT_EQ(numbers.at("days_a_leg"), 2);
     EXPECT_EQ(numbers.at("deadline"), 40);
     EXPECT_EQ(numbers.at("deadline"), ship::deadline);

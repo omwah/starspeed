@@ -513,7 +513,6 @@ games::screens::combat_screen* cockpit_at(play& game, int index, int fuel, int b
 }
 
 constexpr const char* filled = "Harbour has made up your hail buoys to six.";
-constexpr const char* found = "A last hail buoy turns up in the locker.";
 
 } // namespace
 
@@ -568,26 +567,17 @@ TEST(long_ebb_items, harbour_makes_the_buoys_up_to_six_and_takes_none_away) {
     EXPECT_EQ(game.held("hail_buoy"), 6);
 }
 
-TEST(long_ebb_items, a_tug_that_cannot_pay_its_way_home_finds_a_buoy_to_call_with) {
+TEST(long_ebb_items, a_tug_that_cannot_pay_its_way_home_finds_no_buoy) {
     SKIP_WITHOUT_LARGE_FILES();
     play game("starspeed_long_ebb_items_buoy_stranded");
     ASSERT_TRUE(game.begin());
-    // Margin is a leg from Harbour (40 of fuel with three pairs), Lectern two (80).
-    for (const auto& [index, way_home] : {std::pair{1, 40}, std::pair{2, 80}}) {
+    for (const int index : {1, 2}) {
         SCOPED_TRACE(index);
-        ASSERT_NE(cockpit_at(game, index, way_home, 0), nullptr);
-        EXPECT_EQ(game.held("hail_buoy"), 0) << "the tank pays the way";
-        auto* const cockpit = cockpit_at(game, index, way_home - 1, 0);
+        auto* const cockpit = cockpit_at(game, index, 0, 0);
         ASSERT_NE(cockpit, nullptr);
-        EXPECT_EQ(game.held("hail_buoy"), 1);
-        EXPECT_EQ(aboard(*cockpit, game, "hail_buoy"), 1);
-        EXPECT_EQ(cockpit->banner(), found);
-        ASSERT_NE(cockpit_at(game, index, way_home - 1, 2), nullptr);
-        EXPECT_EQ(game.held("hail_buoy"), 2) << "and no more to a tug that has one";
+        EXPECT_EQ(game.held("hail_buoy"), 0);
+        EXPECT_EQ(aboard(*cockpit, game, "hail_buoy"), 0);
     }
-    // Where nobody is there is nobody to call.
-    ASSERT_NE(cockpit_at(game, 6, 0, 0), nullptr);
-    EXPECT_EQ(game.held("hail_buoy"), 0);
 }
 
 namespace {
@@ -630,10 +620,10 @@ TEST(long_ebb_items, a_coil_and_a_bell_bought_from_the_orrow_fit_and_tell_in_a_f
     ASSERT_TRUE(game.begin());
     ASSERT_EQ(game.held("spin_coil"), 0);
     ASSERT_EQ(game.held("thrust_bell"), 0);
-    // The hornet pays for five drive parts at seven.
-    ASSERT_TRUE(game.deal(3, "", {"hornet"},
-                          {"spin_coil", "spin_coil", "spin_coil", "thrust_bell", "thrust_bell"}));
-    EXPECT_EQ(game.held("spin_coil"), 3);
+    // The hornet pays for four drive parts at nine.
+    ASSERT_TRUE(
+        game.deal(3, "", {"hornet"}, {"spin_coil", "spin_coil", "thrust_bell", "thrust_bell"}));
+    EXPECT_EQ(game.held("spin_coil"), 2);
     EXPECT_EQ(game.held("thrust_bell"), 2);
     // One of each goes into the two empty sockets of the drive, in the engine room.
     std::vector<std::size_t> empty;
@@ -672,7 +662,7 @@ TEST(long_ebb_items, a_coil_and_a_bell_bought_from_the_orrow_fit_and_tell_in_a_f
     keep_picture(game.walk->picture(), "room_bell_words");
     press_button(game, "key:escape");
     ASSERT_NE(game.walk->screen_name(), "engine_room");
-    EXPECT_EQ(game.held("spin_coil"), 2);
+    EXPECT_EQ(game.held("spin_coil"), 1);
     EXPECT_EQ(game.held("thrust_bell"), 1);
     // A fight flies her with four pairs: faster and quicker to turn than a new tug's 90 and 8192.
     auto* const fight = open_fight(game);

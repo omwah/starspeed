@@ -71,7 +71,9 @@
       "prose": [
         "Come in out of the dark! Mind the lines.",
         "Every one holds a comet, and every comet is",
-        "somebody's stake. What shall we play for?"
+        "somebody's stake. We have a keel weld too,",
+        "fresh from the forge clans, who did not",
+        "sell it to us. What shall we play for?"
       ],
       "right": ["Trade", "Leave"]
     },
@@ -80,9 +82,10 @@
       "prose": [
         "A wake line, to haul a whole ark? Ha! Big",
         "stakes. Pay us in drive parts and it is",
-        "yours. Or show us a Vellid chart. One look!",
-        "Or run our gauntlet on your way out: two",
-        "skiffs, and the line is the prize."
+        "yours. Or run our gauntlet on your way out:",
+        "two skiffs, and the line is the prize. Or",
+        "show us a Vellid chart. One look! You would",
+        "be wronging the moths, mind."
       ],
       "right": ["Leave"]
     },
