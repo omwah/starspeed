@@ -306,6 +306,58 @@ TEST(long_ebb_wingman, it_never_rams_a_ship) {
     EXPECT_GT(harm, 0) << "and it attacks all the while";
 }
 
+TEST(long_ebb_wingman, it_gets_out_of_the_way_of_a_fast_ship_that_crosses_in_front_of_it) {
+    SKIP_WITHOUT_LARGE_FILES();
+    wing_fight fight("starspeed_long_ebb_wingman_crossing");
+    ASSERT_TRUE(fight.begin());
+    const int hornet = fight.launch();
+    ASSERT_GT(hornet, 1);
+    ASSERT_TRUE(fight.leave());
+    const int ship = fight.ships[0];
+    // A skiff at the speed of its dart comes at the hornet and does not give way: head on, and
+    // across its path from either side by up to 34 degrees, to pass through the hornet's place or a
+    // little to one side of it. (The mind aims ahead of a ship that crosses, so the hornet's nose
+    // is on the side the ship is going to; and they close from further off than the room it asks.)
+    constexpr int skiff_speed = 860, hornet_speed = 200, frames_to_meet = 30;
+    int cases = 0;
+    std::string rammed;
+    for (const int turn : {-0x1800, -0x1000, -0x0800, 0, 0x0800, 0x1000, 0x1800})
+        for (const int aside : {-150, 0, 150}) {
+            ++cases;
+            auto& w = fight.world();
+            w.wingman_rest();
+            put_body(w, hornet, 0, 1500, 0);
+            turn_body(w, hornet, 0, 0, 0);
+            fight.body(hornet).speed = hornet_speed;
+            fight.body(hornet).last_bump = {};
+            turn_body(w, ship, 0x8000 + turn, 0, 0);
+            // (Back along its own nose from where the two would meet; a speed unit is an eighth of
+            // a unit a frame.)
+            const auto nose = fight.body(ship).facing;
+            const auto back = [&nose](std::size_t axis) {
+                constexpr std::int64_t far = skiff_speed * frames_to_meet / 8;
+                return static_cast<int>((far * nose[axis]) >> 30);
+            };
+            put_body(w, ship, aside - back(1), 1500 + hornet_speed * frames_to_meet / 8 - back(4),
+                     -back(7));
+            bool flown_at_it = false, met = false;
+            for (int f = 0; f < 2 * frames_to_meet && !met; ++f) {
+                turn_body(w, ship, 0x8000 + turn, 0, 0);
+                fight.body(ship).speed = skiff_speed;
+                fight.body(ship).drift = {};
+                fight.frames(1);
+                ASSERT_NE(fight.body(hornet).state(), 0);
+                flown_at_it |= w.wingman_craft() == hornet && w.wingman_target() == ship;
+                const auto& last = fight.body(hornet).last_bump;
+                met = last.frames >= 0 && last.other == ship;
+            }
+            EXPECT_TRUE(flown_at_it) << "turn " << turn << ", aside " << aside;
+            if (met)
+                rammed += " (" + std::to_string(turn) + ", " + std::to_string(aside) + ")";
+        }
+    EXPECT_EQ(rammed, "") << "of " << cases << " crossings (turn, aside)";
+}
+
 TEST(long_ebb_wingman, it_lives_by_its_own_part_and_the_console_says_once_that_it_is_flying) {
     SKIP_WITHOUT_LARGE_FILES();
     wing_fight fight("starspeed_long_ebb_wingman_part");

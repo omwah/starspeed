@@ -3137,9 +3137,12 @@ int wide_world::wingman_fly(int chosen) {
     const auto& o = bodies[static_cast<std::size_t>(want)];
     const i64 gap = (length(minus(o.at, me.at)) >> fine_shift) - o.radius - me.radius;
 
-    // About to run into something? Then it breaks off to the side its nose is already on, and a
-    // little back, and keeps that way until it has room to come round again.
-    if (const int near = wingman_in_the_way(craft); near >= 0 && near != w.break_from) {
+    // About to run into something? Then it breaks off to a side, and a little back, and keeps that
+    // way until it has room to come round again. The side is the one its nose is already on, but
+    // for a ship that is going across its way (a unit a frame or more) the side that ship is coming
+    // from: the nose, aimed ahead of such a ship, is on the side it is going to.
+    const int near = wingman_in_the_way(craft);
+    if (near >= 0 && near != w.break_from) {
         const vec toward = unit30(minus(bodies[static_cast<std::size_t>(near)].at, me.at));
         const auto across = [&toward](const vec64& v) {
             const i64 along = mul30(v.x, toward.x) + mul30(v.y, toward.y) + mul30(v.z, toward.z);
@@ -3147,6 +3150,11 @@ int wide_world::wingman_fly(int chosen) {
                          v.z - mul30(along, toward.z)};
         };
         vec64 side = across({me.facing[1], me.facing[4], me.facing[7]});
+        if (near != 0) {
+            const vec64 going = across(widen(velocity_of(bodies[static_cast<std::size_t>(near)])));
+            if (length(going) >= i64{1} << fine_shift)
+                side = widen(unit30({-going.x, -going.y, -going.z}));
+        }
         constexpr i64 slight = i64{1} << 27; // (an eighth: it is flying all but straight at it)
         if (length(side) < slight)
             side = across({me.facing[0], me.facing[3], me.facing[6]});
@@ -3157,12 +3165,14 @@ int wide_world::wingman_fly(int chosen) {
         w.break_left = wingman_break_frames;
         w.break_from = near;
     }
-    // (Its room: three times the gap it keeps from the ship it broke off from.)
+    // (Its room: three times the gap it keeps from the ship it broke off from. A ship that is
+    // still in its way is not yet got clear of: closing fast, one is in the way from further off.)
     if (w.break_from >= 0) {
         const auto& from = bodies[static_cast<std::size_t>(w.break_from)];
         const i64 room = (length(minus(from.at, me.at)) >> fine_shift) - from.radius - me.radius;
         const i64 enough = i64{numbers_.wingman_clear} * (w.break_from == 0 ? 1 : 3);
-        if (--w.break_left <= 0 || room >= enough || (w.break_from != 0 && from.state() == 0))
+        if (--w.break_left <= 0 || (room >= enough && near != w.break_from) ||
+            (w.break_from != 0 && from.state() == 0))
             w.break_left = 0, w.break_from = -1;
     }
 

@@ -593,8 +593,10 @@ the one it has until another is a fifth nearer). With neither, the craft is let 
 near the target), and fires the craft's blasters every `wingman_wait_frames` once it has had the target for
 `wingman_settle_frames`, is within `wingman_fire_range` of it and within `wingman_fire_within` of its mark. Where a ship
 ahead, or its own ship, is nearer than `wingman_clear` allows for the speed they close at (a quarter of that for its own
-ship), it breaks off to a side and does not come round again until it is three times `wingman_clear` from that ship
-(once that for its own), or after 120 frames. It is not slowed by the craft's own charge: its pace is
+ship), it breaks off to a side (from a ship going across its way at a unit a frame or more, to the side that ship is
+coming from) and does not come round again until that ship is no longer in its way and is three times `wingman_clear`
+off (once that for its own ship), or after 120 frames. It looks only ahead of its nose: it does not get out of the way
+of a ship that comes up behind it. It is not slowed by the craft's own charge: its pace is
 `wingman_wait_frames`. The error is
 drawn from a generator of its own. The console says the `wingman` line of `fight_words.json` the first time in a fight
 that it fires. Its state is in the fight's hash only while it is at work.
