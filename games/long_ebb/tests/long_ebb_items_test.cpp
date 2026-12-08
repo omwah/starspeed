@@ -1,6 +1,7 @@
 // What the items of The Long Ebb do in play: a scoop pod is what mining spends, a gnat, hornet or
 // maul is what a launch spends, a hail buoy is what a probe spends, and a hit or a demand takes
 // the plating before any other spare and never a seed case.
+#include "formats/modern/png.h"
 #include "games/common/campaign/campaign.h"
 #include "games/common/combat/ship_shape.h"
 #include "games/common/hooks/game_data.h"
@@ -12,12 +13,17 @@
 #include "games/common/trade/trade.h"
 #include "games/common/trade/trade_components.h"
 #include "games/common/world/components.h"
+#include "games/long_ebb/tests/long_ebb_pilot.h"
 #include "games/long_ebb/tests/long_ebb_play.h"
 #include "games/long_ebb/tests/long_ebb_run.h"
 #include "render/indexed_renderer.h"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
 #include <gtest/gtest.h>
 #include <memory>
 #include <set>
@@ -581,3 +587,152 @@ TEST(long_ebb_items, a_tug_that_cannot_pay_its_way_home_finds_a_buoy_to_call_wit
     ASSERT_NE(cockpit_at(game, 6, 0, 0), nullptr);
     EXPECT_EQ(game.held("hail_buoy"), 0);
 }
+
+namespace {
+
+using box = std::array<int, 4>;
+
+/// Moves the pointer onto the middle of a box (the engine room takes it only once it moves).
+void point_in(play& game, const box& at) {
+    const int x = (at[0] + at[2]) / 2, y = (at[1] + at[3]) / 2;
+    for (const int to : {x + 1, x}) {
+        game.walk->feed({input::input_event::kind::pointer, {}, false, to, y});
+        game.walk->run_ticks(2);
+    }
+}
+
+void press_button(play& game, const char* code) {
+    game.walk->feed(key(code, true));
+    game.walk->run_ticks(1);
+    game.walk->feed(key(code, false));
+    game.walk->run_ticks(2);
+}
+
+/// Writes the picture as `name`.png into the folder EBB_SHOTS names, if it names one.
+void keep_picture(const content::image& image, const std::string& name) {
+    const char* const folder = std::getenv("EBB_SHOTS");
+    if (!folder)
+        return;
+    if (const auto png = formats::encode_png(image)) {
+        std::ofstream out(std::filesystem::path(folder) / (name + ".png"), std::ios::binary);
+        out.write(reinterpret_cast<const char*>(png->data()),
+                  static_cast<std::streamsize>(png->size()));
+    }
+}
+
+} // namespace
+
+TEST(long_ebb_items, a_coil_and_a_bell_bought_from_the_orrow_fit_and_tell_in_a_fight) {
+    SKIP_WITHOUT_LARGE_FILES();
+    play game("starspeed_long_ebb_items_drive_parts");
+    ASSERT_TRUE(game.begin());
+    ASSERT_EQ(game.held("spin_coil"), 0);
+    ASSERT_EQ(game.held("thrust_bell"), 0);
+    // The hornet pays for five drive parts at seven.
+    ASSERT_TRUE(game.deal(3, "", {"hornet"},
+                          {"spin_coil", "spin_coil", "spin_coil", "thrust_bell", "thrust_bell"}));
+    EXPECT_EQ(game.held("spin_coil"), 3);
+    EXPECT_EQ(game.held("thrust_bell"), 2);
+    // One of each goes into the two empty sockets of the drive, in the engine room.
+    std::vector<std::size_t> empty;
+    {
+        auto view = game.view();
+        const auto& drive = view.player_model().declared()->bays[0];
+        for (std::size_t s = 0; s < drive.size(); ++s)
+            if (drive[s].part < 0)
+                empty.push_back(s);
+    }
+    ASSERT_EQ(empty.size(), 2u);
+    auto room = game.run.game->make_named("engine_room", {});
+    ASSERT_NE(room, nullptr);
+    game.run.session->screens().push(std::move(room));
+    game.walk->run_ticks(3);
+    const auto record = json_of("layouts/engine_room.json");
+    const auto socket = [&](std::size_t s) {
+        return record.at("picks").at(0).at(s).at("area").get<box>();
+    };
+    const auto cell = [&](std::size_t number) {
+        return record.at("rack").at("cells").at(number).get<box>();
+    };
+    // (The rack begins with the coils and then the bells.)
+    point_in(game, cell(0));
+    press_button(game, "mouse:left");
+    point_in(game, socket(empty[0]));
+    press_button(game, "mouse:left");
+    point_in(game, cell(1));
+    press_button(game, "mouse:left");
+    point_in(game, socket(empty[1]));
+    press_button(game, "mouse:left");
+    keep_picture(game.walk->picture(), "room_drive_of_four_pairs");
+    point_in(game, socket(empty[0]));
+    keep_picture(game.walk->picture(), "room_coil_words");
+    point_in(game, socket(empty[1]));
+    keep_picture(game.walk->picture(), "room_bell_words");
+    press_button(game, "key:escape");
+    ASSERT_NE(game.walk->screen_name(), "engine_room");
+    EXPECT_EQ(game.held("spin_coil"), 2);
+    EXPECT_EQ(game.held("thrust_bell"), 1);
+    // A fight flies her with four pairs: faster and quicker to turn than a new tug's 90 and 8192.
+    auto* const fight = open_fight(game);
+    ASSERT_NE(fight, nullptr);
+    game.walk->run_ticks(12);
+    EXPECT_EQ(fight->ship_model().drive_percent(), 108);
+    EXPECT_EQ(fight->ship_model().turn_percent(), 108);
+    const auto& tug = wide_world_of(*fight).bodies[0];
+    EXPECT_EQ(tug.top_speed, 97);
+    EXPECT_GT(tug.turn_rate, 8192);
+    // A leg burns what it did with three pairs.
+    EXPECT_EQ(fight->ship_model().fuel_for(60), fight->ship_model().fuel_for(1));
+    EXPECT_EQ(fight->ship_model().fuel_for(60), 40);
+}
+
+TEST(long_ebb_items, every_part_the_orrow_sell_is_reached_by_keys_pad_and_mouse) {
+    SKIP_WITHOUT_LARGE_FILES();
+    const auto layout = json_of("layouts/trade.json");
+    const auto& rows = layout.at("page").at("right_rows");
+    // (Six parts: as many as the list has rows, so that none is scrolled out of sight.)
+    ASSERT_EQ(rows.size(), 6u);
+    for (const char* const hands : {"key", "pad", "mouse"}) {
+        play game("starspeed_long_ebb_items_orrow_rows");
+        ASSERT_TRUE(game.begin());
+        games::hooks::screen_args args;
+        args.numbers["species"] = 3;
+        auto screen = game.run.game->make_named("trade", args);
+        auto* const page = dynamic_cast<games::screens::original_trade_screen*>(screen.get());
+        ASSERT_NE(page, nullptr);
+        game.run.session->screens().push(std::move(screen));
+        game.walk->run_ticks(2);
+        const auto line_of = [&](const char* id) {
+            return layout.at("words")
+                .at("about")
+                .at(static_cast<std::size_t>(game.item(id)))
+                .get<std::string>();
+        };
+        std::set<std::string> seen;
+        const std::string how = hands;
+        if (how == "mouse") {
+            for (std::size_t row = 0; row < rows.size(); ++row) {
+                point_in(game, rows[row].get<box>());
+                seen.insert(page->caption());
+            }
+            keep_picture(game.walk->picture(), "orrow_trade_list");
+            // The list is whole: the wheel over it moves nothing.
+            press_button(game, "mouse:wheel_down");
+            EXPECT_EQ(page->caption(), line_of("plating"));
+        } else {
+            const std::string right = how == "key" ? "key:right" : "pad:dpad_right";
+            const std::string down = how == "key" ? "key:down" : "pad:dpad_down";
+            press_button(game, right.c_str());
+            for (int i = 0; i < 8; ++i) {
+                seen.insert(page->caption());
+                press_button(game, down.c_str());
+            }
+        }
+        for (const char* id :
+             {"spin_coil", "thrust_bell", "lance_lens", "cell_stack", "maul", "plating"})
+            EXPECT_TRUE(seen.contains(line_of(id))) << hands << " does not reach " << id;
+        EXPECT_TRUE(page->session().requested(games::trade::category::components).empty())
+            << hands << " put something on the table";
+    }
+}
+

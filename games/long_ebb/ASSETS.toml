@@ -15,7 +15,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "README.md"
 generator = "hand-written"
-sha256 = "a62871eedf9fe5c30bcb3d36694f39a709c9b44d484c34e0ae2c907aa9a912a6"
+sha256 = "dbe9d52feae925f8ef78aa1642f55bdd59d224e0d581e6d3c6cfcfcafc9a7a46"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1358,7 +1358,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "prices.json"
 generator = "hand-written"
-sha256 = "045b8383660cd51fdbd58377cc46f0f6137593c680ee81ed76449592cb9bec80"
+sha256 = "f2dbfed09154b501a7ec8033f700f6b3eb6b78a9ee85895a26b6061354379290"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1769,7 +1769,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_items_test.cpp"
 generator = "hand-written"
-sha256 = "9675aeb11dac750b45505f3391adff9592aa5a5281f966076659904fe75d7f0e"
+sha256 = "3fb98ef1bc18b3e7506886b81e5b3c3f2c55957a2e5df6b160bcad0a75a2aed0"
 licence = "MIT"
 
 [[file]]
@@ -1829,7 +1829,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_rules_test.cpp"
 generator = "hand-written"
-sha256 = "b36aeab483f7ba90037adaeb160189d449c17ce6e09f0bd7163f8ec4a844ca83"
+sha256 = "9c788a2799f5b98c8aa3390aea8a1b487ec7f6bc41e152c05ca4205ff0dbac65"
 licence = "MIT"
 
 [[file]]
@@ -1841,7 +1841,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_saving_test.cpp"
 generator = "hand-written"
-sha256 = "31a76071fefb6efefc33984318d45d1b9c47aadf0514aa0aa08daa933b4f06e5"
+sha256 = "af4ab4f84ce798f7b80d326f45d43b05ab810e5e6e8b38389caefb19fd5299d2"
 licence = "MIT"
 
 [[file]]
@@ -1909,6 +1909,12 @@ path = "tests/long_ebb_turret_test.cpp"
 generator = "hand-written"
 sha256 = "48dc682efffd088a4a2a482cb2a3342abbf7d25cfc6e3612be9132b1e457a356"
 licence = "MIT"
+
+[[file]]
+path = "tests/older_save.json"
+generator = "hand-written"
+sha256 = "b0099e7902806f3ddc339dd55171d5aaf2e0cdfb54fe2d408b283b3eb617b13d"
+licence = "CC0-1.0"
 
 [[file]]
 path = "tools/.gitignore"
@@ -2165,7 +2171,7 @@ licence = "MIT"
 [[file]]
 path = "tools/item_facts.md"
 generator = "hand-written"
-sha256 = "56ba8aba8db02f80884458f182546025d09450f0c20248b68dd1a98db934fb42"
+sha256 = "a61bbb08d9bc9a06fa76a017e5516a842c31faca228083c648b1f42d4544c1e3"
 licence = "CC0-1.0"
 
 [[file]]

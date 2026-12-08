@@ -24,7 +24,7 @@ that has been knocked out is lost (its socket stays empty, marked, until a spare
 the pairs of one working coil and one working bell; it cannot leave a system with no working pair.
 
 Prices are in the game's one trade unit (the peoples barter: no coin is good between them): `sells` is what a people charges for one, `buys` what it pays. A people
-that is not listed does not sell (or buy) it. Nobody sells coils, bells, Ebb clocks, range eyes, hornets or seed cases.
+that is not listed does not sell (or buy) it. Nobody sells Ebb clocks, range eyes, hornets or seed cases.
 
 Talk tables (the prices a people takes in a talk): the Vellid council pays 5 each for an Ebb clock or a range eye against a
 tide chart at 9, and a friend of the Vellid has a second chart at 6 (Ebb clock or range eye 6 each); the Orrow pay 4 for an
@@ -34,8 +34,8 @@ emitter or 3 for a lens against a keel weld at 9; the Sesh pay 3 for a coil or a
 
 | id | name | what it does in the rules | without it | sold by | bought by |
 |---|---|---|---|---|---|
-| `spin_coil` | Spin coil | one half of a drive pair (with a thrust bell): the drive works as far as the pairs of working coil and bell go; in a fight each working coil past three also turns the tug 8 percent faster (`rules/ship.json`, `above_count.turn`) | no working pair, no flight: "No working coil and bell. The Marrow cannot leave." | nobody | Orrow 2, Sesh 6 |
-| `thrust_bell` | Thrust bell | the other half of a drive pair; in a fight each working bell past three adds 8 percent to top speed and main drive thrust (`above_count.drive`) | same | nobody | Orrow 2, Sesh 6 |
+| `spin_coil` | Spin coil | one half of a drive pair (with a thrust bell): the drive works as far as the pairs of working coil and bell go; in a fight each working coil past three also turns the tug 8 percent faster (`rules/ship.json`, `above_count.turn`) | no working pair, no flight: "No working coil and bell. The Marrow cannot leave." | Orrow 7 | Orrow 2, Sesh 6 |
+| `thrust_bell` | Thrust bell | the other half of a drive pair; in a fight each working bell past three adds 8 percent to top speed and main drive thrust (`above_count.drive`) | same | Orrow 7 | Orrow 2, Sesh 6 |
 | `lance_emitter` | Lance emitter | each working emitter (up to three) makes the lance fire sooner: the wait between shots is 60 less 12 for each emitter; each past three adds about 10 percent to the rate of fire (`above_count.gun_rate`: 22, 20 and 18 ticks with four, five and six); a working part in one of the lance bay's first four sockets is also one of the turret's four barrels | the lance still fires, but at its slowest (wait 60, against 24 with three) | Sesh 9 | Orrow 8 |
 | `lance_lens` | Lance lens | each working lens adds 30 to the lance's damage, over a base of 90 | the lance still fires, for 90 only (with two lenses, 150) | Orrow 7 | Vellid 2, Orrow 6, Sesh 3 |
 | `fore_screen` | Fore screen | each working screen gives a shield of 2 against hits from ahead, up to 4 (that is 2 in 8, or 4 in 8, for a chance to turn a hit aside); each past two adds one hit in ten turned aside, to nine in ten with six (`above_count.shield_front`; `shield_back` for aft) | no shield ahead | Vellid 6 | Vellid 3, Sesh 5 |

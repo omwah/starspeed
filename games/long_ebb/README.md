@@ -119,9 +119,9 @@ parts' words in `words/screens.json` must then be changed with them):
 | spin coil | 8 percent to the turn rate | 8 | 140 percent |
 
 A part a hit knocks out loses its share at once. The shield bars on the console show what is past two screens as a white
-strip over them. Nothing is lost by flying with fewer parts than a new tug that was not lost before. Coils and bells are
-sold by nobody and none are spare at the start, so in a run they can only be moved between bays that take them; practice
-combat's stock has them.
+strip over them. Nothing is lost by flying with fewer parts than a new tug that was not lost before. None are spare at the start: in a
+run the Orrow sell coils and bells, the Sesh emitters and the Vellid screens (`prices.json`), and practice combat's stock
+has them all. A fourth coil and a fourth bell make a fourth drive pair, which burns no less fuel than three.
 
 The engine room and the cockpit are made (the words, pictures, models, sounds and scenes are
 here) but not yet shown: each is laid out and wired in as the engine's own screens for it are given the game's files.

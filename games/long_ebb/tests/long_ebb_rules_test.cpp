@@ -208,6 +208,14 @@ TEST(long_ebb_rules, its_prices_are_the_games_table) {
     EXPECT_EQ(vellid.buys[at("star_compass")], 8);
     EXPECT_EQ(orrow.buys[at("lance_emitter")], 8);
     EXPECT_EQ(sesh.buys[at("spin_coil")], 6);
+    // The drive's parts: only the Orrow sell them, for more than the Sesh give for one.
+    for (const char* id : {"spin_coil", "thrust_bell"}) {
+        EXPECT_EQ(orrow.sells[at(id)], 7) << id;
+        EXPECT_EQ(vellid.sells[at(id)], 0) << id;
+        EXPECT_EQ(sesh.sells[at(id)], 0) << id;
+        EXPECT_EQ(sesh.buys[at(id)], 6) << id;
+        EXPECT_EQ(orrow.buys[at(id)], 2) << id;
+    }
     EXPECT_EQ(sesh.sells[at("fuel")], 2);
     // Selling everything the Vellid buy raises 115, thirty of it the six seed cases and
     // thirty-two the hornet, and the chart costs fourteen: no way is free.

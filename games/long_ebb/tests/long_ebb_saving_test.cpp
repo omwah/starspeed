@@ -641,3 +641,33 @@ TEST(long_ebb_saving, a_game_saved_with_berth_chits_loads_with_as_many_seed_case
     EXPECT_EQ(declared.spares[static_cast<std::size_t>(game.item("seed_case"))], 4);
     std::filesystem::remove(file);
 }
+
+TEST(long_ebb_saving, a_game_saved_before_the_orrow_sold_drive_parts_still_loads) {
+    SKIP_WITHOUT_LARGE_FILES();
+    play game("starspeed_long_ebb_saving_older");
+    ASSERT_TRUE(game.begin());
+    // (`older_save.json` was written by the game itself, on a system's page, when a new tug had
+    // three hail buoys, only the Orrow's lens and stores were for sale and a probe could be free.)
+    {
+        std::ofstream out(game.run.game->save_file_named("older"), std::ios::binary);
+        out << text_of("tests/older_save.json");
+    }
+    ASSERT_TRUE(game.fly_to(1));
+    ASSERT_TRUE(to_the_title(game));
+    ASSERT_TRUE(load_from_the_title(game, "older"));
+    EXPECT_EQ(game.walk->screen_name(), "system_view");
+    EXPECT_EQ(game.var("mod.long-ebb.day"), 2);
+    // Away from Harbour it has what it was saved with.
+    EXPECT_EQ(game.held("hail_buoy"), 3);
+    EXPECT_EQ(game.held("spin_coil"), 0);
+    EXPECT_EQ(game.held("hornet"), 1);
+    ASSERT_TRUE(press(*game.walk, "key:escape"));
+    game.walk->run_ticks(10);
+    EXPECT_EQ(game.held("hail_buoy"), 3);
+    // The Orrow sell it drive parts as they do any tug.
+    ASSERT_TRUE(game.deal(3, "", {"hornet"},
+                          {"spin_coil", "spin_coil", "spin_coil", "thrust_bell", "thrust_bell"}));
+    EXPECT_EQ(game.held("spin_coil"), 3);
+    EXPECT_EQ(game.held("thrust_bell"), 2);
+}
+

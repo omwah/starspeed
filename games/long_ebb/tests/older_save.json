@@ -1,0 +1,684 @@
+{
+  "about": {
+    "item_names": [],
+    "resource_goal": 5,
+    "species_names": [
+      "Vellid",
+      "Orrow",
+      "Sesh",
+      "Warden"
+    ]
+  },
+  "cluster": 1,
+  "description": {
+    "items": {
+      "aft_screen": {
+        "family": "ship",
+        "kind": "fitted"
+      },
+      "ballast_ice": {
+        "family": "cargo",
+        "kind": "carried"
+      },
+      "cell_stack": {
+        "family": "ship",
+        "kind": "fitted"
+      },
+      "fore_screen": {
+        "family": "ship",
+        "kind": "fitted"
+      },
+      "fuel": {
+        "family": "ship",
+        "kind": "tank"
+      },
+      "gnat": {
+        "family": "ship",
+        "kind": "fitted"
+      },
+      "hail_buoy": {
+        "family": "ship",
+        "kind": "fitted"
+      },
+      "hornet": {
+        "family": "ship",
+        "kind": "fitted"
+      },
+      "keel_weld": {
+        "family": "cargo",
+        "kind": "carried"
+      },
+      "lance_emitter": {
+        "family": "ship",
+        "kind": "fitted"
+      },
+      "lance_lens": {
+        "family": "ship",
+        "kind": "fitted"
+      },
+      "maul": {
+        "family": "ship",
+        "kind": "fitted"
+      },
+      "plating": {
+        "family": "ship",
+        "kind": "fitted"
+      },
+      "range_eye": {
+        "family": "ship",
+        "kind": "fitted"
+      },
+      "scoop_pod": {
+        "family": "ship",
+        "kind": "fitted"
+      },
+      "seed_case": {
+        "family": "ship",
+        "kind": "fitted"
+      },
+      "spin_coil": {
+        "family": "ship",
+        "kind": "fitted"
+      },
+      "star_compass": {
+        "family": "ship",
+        "kind": "fitted"
+      },
+      "thrust_bell": {
+        "family": "ship",
+        "kind": "fitted"
+      },
+      "tide_chart": {
+        "family": "cargo",
+        "kind": "carried"
+      },
+      "wake_line": {
+        "family": "cargo",
+        "kind": "carried"
+      }
+    },
+    "ship": {
+      "bays": {
+        "drive": [
+          [
+            "spin_coil",
+            "thrust_bell"
+          ],
+          [
+            "spin_coil",
+            "thrust_bell"
+          ],
+          [
+            "spin_coil",
+            "thrust_bell"
+          ],
+          [
+            "spin_coil",
+            "thrust_bell"
+          ],
+          [
+            "spin_coil",
+            "thrust_bell"
+          ],
+          [
+            "spin_coil",
+            "thrust_bell"
+          ],
+          [
+            "spin_coil",
+            "thrust_bell"
+          ],
+          [
+            "spin_coil",
+            "thrust_bell"
+          ]
+        ],
+        "eyes": [
+          [
+            "star_compass",
+            "range_eye"
+          ],
+          [
+            "star_compass",
+            "range_eye"
+          ],
+          [
+            "star_compass",
+            "range_eye"
+          ],
+          [
+            "star_compass",
+            "range_eye"
+          ]
+        ],
+        "lance": [
+          [
+            "lance_emitter",
+            "lance_lens"
+          ],
+          [
+            "lance_emitter",
+            "lance_lens"
+          ],
+          [
+            "lance_emitter",
+            "lance_lens"
+          ],
+          [
+            "lance_emitter",
+            "lance_lens"
+          ],
+          [
+            "lance_emitter",
+            "lance_lens"
+          ],
+          [
+            "lance_emitter",
+            "lance_lens"
+          ]
+        ],
+        "power": [
+          [
+            "cell_stack"
+          ],
+          [
+            "cell_stack"
+          ],
+          [
+            "cell_stack"
+          ],
+          [
+            "cell_stack"
+          ]
+        ],
+        "screens": [
+          [
+            "fore_screen",
+            "aft_screen"
+          ],
+          [
+            "fore_screen",
+            "aft_screen"
+          ],
+          [
+            "fore_screen",
+            "aft_screen"
+          ],
+          [
+            "fore_screen",
+            "aft_screen"
+          ],
+          [
+            "fore_screen",
+            "aft_screen"
+          ],
+          [
+            "fore_screen",
+            "aft_screen"
+          ]
+        ]
+      }
+    },
+    "species": {
+      "count": 4,
+      "fields": {
+        "met": {
+          "max": 1,
+          "min": 0
+        },
+        "standing": {
+          "max": 24,
+          "min": 0
+        },
+        "treaty": {
+          "max": 1,
+          "min": 0
+        }
+      },
+      "first": 2
+    },
+    "systems": {
+      "fields": {
+        "drowned": {
+          "max": 1,
+          "min": 0
+        },
+        "drowns_on": {
+          "max": 60,
+          "min": 0
+        },
+        "probed": {
+          "max": 1,
+          "min": 0
+        }
+      },
+      "kinds": {
+        "ice": {
+          "yields": "ballast_ice"
+        }
+      },
+      "places": 5
+    }
+  },
+  "entities": [
+    {
+      "star_system_info": {
+        "index": 0,
+        "kind": 2,
+        "name": "Harbour",
+        "scanned": true,
+        "species": 5,
+        "taken": false,
+        "visited": true,
+        "x": 120,
+        "y": 110,
+        "z": 20
+      },
+      "system_deposits": [],
+      "system_fields": {
+        "drowned": 0,
+        "drowns_on": 0,
+        "probed": 0
+      },
+      "system_state": {}
+    },
+    {
+      "star_system_info": {
+        "index": 1,
+        "kind": 1,
+        "name": "Margin",
+        "scanned": true,
+        "species": 2,
+        "taken": false,
+        "visited": true,
+        "x": 95,
+        "y": 70,
+        "z": 10
+      },
+      "system_deposits": [],
+      "system_fields": {
+        "drowned": 0,
+        "drowns_on": 30,
+        "probed": 1
+      },
+      "system_state": {}
+    },
+    {
+      "star_system_info": {
+        "index": 2,
+        "kind": 2,
+        "name": "Lectern",
+        "scanned": false,
+        "species": 2,
+        "taken": false,
+        "visited": false,
+        "x": 80,
+        "y": 30,
+        "z": 35
+      },
+      "system_deposits": [],
+      "system_fields": {
+        "drowned": 0,
+        "drowns_on": 0,
+        "probed": 0
+      },
+      "system_state": {}
+    },
+    {
+      "star_system_info": {
+        "index": 3,
+        "kind": 2,
+        "name": "Anvil",
+        "scanned": false,
+        "species": 3,
+        "taken": false,
+        "visited": false,
+        "x": 210,
+        "y": 60,
+        "z": 25
+      },
+      "system_deposits": [
+        {
+          "kind": "ice",
+          "mined": false
+        }
+      ],
+      "system_fields": {
+        "drowned": 0,
+        "drowns_on": 0,
+        "probed": 0
+      },
+      "system_state": {}
+    },
+    {
+      "star_system_info": {
+        "index": 4,
+        "kind": 1,
+        "name": "Slag",
+        "scanned": false,
+        "species": 3,
+        "taken": false,
+        "visited": false,
+        "x": 235,
+        "y": 105,
+        "z": 5
+      },
+      "system_deposits": [
+        {
+          "kind": "ice",
+          "mined": false
+        },
+        {
+          "kind": "ice",
+          "mined": false
+        },
+        {
+          "kind": "ice",
+          "mined": false
+        },
+        {
+          "kind": "ice",
+          "mined": false
+        }
+      ],
+      "system_fields": {
+        "drowned": 0,
+        "drowns_on": 0,
+        "probed": 0
+      },
+      "system_state": {}
+    },
+    {
+      "star_system_info": {
+        "index": 5,
+        "kind": 2,
+        "name": "Shepherd",
+        "scanned": false,
+        "species": 4,
+        "taken": false,
+        "visited": false,
+        "x": 170,
+        "y": 170,
+        "z": 30
+      },
+      "system_deposits": [],
+      "system_fields": {
+        "drowned": 0,
+        "drowns_on": 0,
+        "probed": 0
+      },
+      "system_state": {}
+    },
+    {
+      "star_system_info": {
+        "index": 6,
+        "kind": 255,
+        "name": "Lowwater",
+        "scanned": false,
+        "species": 0,
+        "taken": false,
+        "visited": false,
+        "x": 110,
+        "y": 175,
+        "z": 15
+      },
+      "system_deposits": [
+        {
+          "kind": "ice",
+          "mined": false
+        },
+        {
+          "kind": "ice",
+          "mined": false
+        },
+        {
+          "kind": "ice",
+          "mined": false
+        },
+        {
+          "kind": "ice",
+          "mined": false
+        },
+        {
+          "kind": "ice",
+          "mined": false
+        }
+      ],
+      "system_fields": {
+        "drowned": 0,
+        "drowns_on": 16,
+        "probed": 0
+      },
+      "system_state": {}
+    },
+    {
+      "location": {
+        "system": 1
+      },
+      "player_tag": {},
+      "ship_cargo": {
+        "components": {
+          "aft_screen": 0,
+          "cell_stack": 0,
+          "fore_screen": 0,
+          "gnat": 4,
+          "hail_buoy": 3,
+          "hornet": 1,
+          "lance_emitter": 0,
+          "lance_lens": 0,
+          "maul": 1,
+          "plating": 6,
+          "range_eye": 0,
+          "scoop_pod": 2,
+          "seed_case": 6,
+          "spin_coil": 0,
+          "star_compass": 0,
+          "thrust_bell": 0
+        },
+        "fuel": 320,
+        "missiles": 6,
+        "resources": {
+          "ballast_ice": 0,
+          "keel_weld": 0,
+          "tide_chart": 0,
+          "wake_line": 0
+        }
+      },
+      "variables": {
+        "drive.trapped": 0,
+        "ebb.day": 2,
+        "ebb.day_ones": 0,
+        "ebb.day_tens": 0,
+        "ebb.days_here": 0,
+        "ebb.drowned": 0,
+        "ebb.left_ones": 0,
+        "ebb.left_tens": 4,
+        "ebb.place": 2,
+        "ebb.stage_here": 0,
+        "have.aft_screen": 2,
+        "have.ballast_ice": 0,
+        "have.cell_stack": 3,
+        "have.fore_screen": 2,
+        "have.giveable.aft_screen": 1,
+        "have.giveable.ballast_ice": 0,
+        "have.giveable.cell_stack": 2,
+        "have.giveable.fore_screen": 1,
+        "have.giveable.gnat": 0,
+        "have.giveable.hail_buoy": 0,
+        "have.giveable.hornet": 0,
+        "have.giveable.keel_weld": 0,
+        "have.giveable.lance_emitter": 2,
+        "have.giveable.lance_lens": 1,
+        "have.giveable.maul": 0,
+        "have.giveable.plating": 0,
+        "have.giveable.range_eye": 1,
+        "have.giveable.scoop_pod": 0,
+        "have.giveable.seed_case": 0,
+        "have.giveable.spin_coil": 2,
+        "have.giveable.star_compass": 1,
+        "have.giveable.thrust_bell": 2,
+        "have.giveable.tide_chart": 0,
+        "have.giveable.wake_line": 0,
+        "have.gnat": 4,
+        "have.hail_buoy": 3,
+        "have.hornet": 1,
+        "have.keel_weld": 0,
+        "have.lance_emitter": 3,
+        "have.lance_lens": 2,
+        "have.maul": 1,
+        "have.plating": 6,
+        "have.range_eye": 2,
+        "have.scoop_pod": 2,
+        "have.seed_case": 6,
+        "have.spares": 23,
+        "have.spin_coil": 3,
+        "have.star_compass": 2,
+        "have.thrust_bell": 3,
+        "have.tide_chart": 0,
+        "have.wake_line": 0,
+        "have.working.aft_screen": 2,
+        "have.working.ballast_ice": 0,
+        "have.working.cell_stack": 3,
+        "have.working.fore_screen": 2,
+        "have.working.gnat": 0,
+        "have.working.hail_buoy": 0,
+        "have.working.hornet": 0,
+        "have.working.keel_weld": 0,
+        "have.working.lance_emitter": 3,
+        "have.working.lance_lens": 2,
+        "have.working.maul": 0,
+        "have.working.plating": 0,
+        "have.working.range_eye": 2,
+        "have.working.scoop_pod": 0,
+        "have.working.seed_case": 0,
+        "have.working.spin_coil": 3,
+        "have.working.star_compass": 2,
+        "have.working.thrust_bell": 3,
+        "have.working.tide_chart": 0,
+        "have.working.wake_line": 0,
+        "mod.long-ebb.day": 2,
+        "panels_broken": 0,
+        "score.total": 48,
+        "species.2.f0c": 1,
+        "species.2.standing": 4,
+        "species.3.standing": 16,
+        "species.4.standing": 10,
+        "species.5.met": 1,
+        "species.5.standing": 0,
+        "time.since_home": 48,
+        "visit.fleet_beaten": 0
+      }
+    }
+  ],
+  "format": "starspeed-save",
+  "game": "pack:long-ebb",
+  "mods": [],
+  "resume": {
+    "screen": "system_view",
+    "system": 1
+  },
+  "ship": {
+    "adrift": false,
+    "declared": {
+      "fitted": [
+        [
+          "spin_coil",
+          "thrust_bell",
+          "spin_coil",
+          "thrust_bell",
+          "spin_coil",
+          "thrust_bell",
+          null,
+          null
+        ],
+        [
+          "lance_emitter",
+          "lance_emitter",
+          "lance_emitter",
+          "lance_lens",
+          "lance_lens",
+          null
+        ],
+        [
+          "fore_screen",
+          "aft_screen",
+          "fore_screen",
+          "aft_screen",
+          null,
+          null
+        ],
+        [
+          "cell_stack",
+          "cell_stack",
+          "cell_stack",
+          null
+        ],
+        [
+          "star_compass",
+          "range_eye",
+          "star_compass",
+          "range_eye"
+        ]
+      ],
+      "hit": [
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "last_hit": 5,
+      "plating": 0,
+      "spares": {
+        "gnat": 4,
+        "hail_buoy": 3,
+        "hornet": 1,
+        "maul": 1,
+        "plating": 6,
+        "scoop_pod": 2,
+        "seed_case": 6
+      }
+    },
+    "from": 0,
+    "space": [
+      95,
+      70,
+      10
+    ]
+  },
+  "tick": 0,
+  "version": 2
+}
