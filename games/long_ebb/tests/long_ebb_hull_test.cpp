@@ -431,13 +431,38 @@ TEST(long_ebb_hull, the_cockpit_shows_the_hull_and_warns_in_red_when_it_is_low) 
                  x < (at[0] + size[0]) * scale * static_cast<int>(bytes); ++x)
                 out.push_back(picture.pixels[static_cast<std::size_t>(
                     y * picture.width * static_cast<int>(bytes) + x)]);
+        // The number stands in the middle of its window, both ways, whatever its length: the
+        // window is the black of its corner, and what is not is the number. (Across, the middle
+        // is the nearest whole unit to it; a numeral's own white is a pixel or two wider on one
+        // side than the other.)
+        const int wide = size[0] * scale, high = size[1] * scale, each = static_cast<int>(bytes);
+        int left = wide, right = -1, top = high, bottom = -1;
+        for (int y = 0; y < high; ++y)
+            for (int x = 0; x < wide; ++x)
+                for (int b = 0; b < each; ++b)
+                    if (out[static_cast<std::size_t>((y * wide + x) * each + b)] !=
+                        out[static_cast<std::size_t>(b)])
+                        left = std::min(left, x), right = std::max(right, x),
+                        top = std::min(top, y), bottom = std::max(bottom, y);
+        EXPECT_GE(right, left) << name << ": no number is written";
+        EXPECT_GE(left, 2 * scale) << name;
+        EXPECT_GE(top, 2 * scale) << name;
+        EXPECT_LE(std::abs(left - (wide - 1 - right)), 2 * scale) << name << ": across";
+        EXPECT_LE(std::abs(top - (high - 1 - bottom)), scale) << name << ": down";
         return out;
     };
     const auto whole = shown(100, "cockpit_hull_100");
     const auto worn = shown(65, "cockpit_hull_65");
     const auto low = shown(20, "cockpit_hull_20");
+    const auto least = shown(8, "cockpit_hull_8");
     EXPECT_NE(whole, worn);
     EXPECT_NE(worn, low);
+    EXPECT_NE(low, least);
+    // (At nought the tug is breaking up and the cockpit shakes, so its window is not where the
+    // layout has it: the picture is kept to be looked at, and nothing is measured in it.)
+    aboard(*cockpit).hull = 0;
+    game.walk->run_ticks(16);
+    keep(game.walk->picture(), "cockpit_hull_0");
 }
 
 TEST(long_ebb_hull, a_hit_is_said_the_low_hull_is_warned_of_and_at_nought_the_tug_explodes) {

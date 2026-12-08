@@ -203,6 +203,12 @@ struct cockpit_dial {
         /// A reading at or under `warn_at` is written in `warn_colour` (-1: none is).
         int warn_at = -1;
         std::uint8_t warn_colour = 14;
+        /// Whether the plate's frames are laid. A plate with no `cut` and no `cut_dim` lays none:
+        /// it is a window painted in the cockpit's own picture, and only its words are drawn.
+        bool laid = true;
+        /// Whether the words are centred across the plate's width (they start at `text` if not;
+        /// centred, only the rows down of `text` are used).
+        bool centred = false;
         friend constexpr bool operator==(const plate_place&, const plate_place&) = default;
     } plate;
 

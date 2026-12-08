@@ -446,28 +446,21 @@
    "full": 100,
    "plate": {
     "at": [
-     770,
-     486
-    ],
-    "cut": [
-     832,
-     256
-    ],
-    "cut_dim": [
-     832,
-     280
+     778,
+     504
     ],
     "size": [
-     88,
-     22
+     76,
+     17
     ],
+    "centred": true,
     "text": [
-     4,
-     2
+     0,
+     1
     ],
     "colour": 14,
     "dim_colour": 8,
-    "format": "HULL {}%",
+    "format": "{}%",
     "warn_at": 30,
     "warn_colour": 220
    }

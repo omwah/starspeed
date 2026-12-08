@@ -123,6 +123,10 @@ over another, so the pictures use colour 0 for what lets the one below show.
 - A `plate` (`"kind": "plate"`) has no dial: it writes a reading in words on a plate, which is always lit. It takes
   `picture`, `source`, `full` and `plate`, and nothing else of a dial. A gauge's or a plate's `plate` may have
   `warn_at` and `warn_colour` (given together): at that reading or under, the words are written in `warn_colour`.
+  Any `plate` may leave out `cut` and `cut_dim` (together): then nothing is laid, for a window painted in the
+  cockpit's own picture, and only the words are drawn in it. With `"centred": true` the words stand in the middle
+  of the plate's width whatever their length (the first number of `text` is then not used; the second is still how
+  far down the plate the line starts). Left out, the words start at `text`, as before.
 - A `compass` (`"kind": "compass"`) points at the system chosen on the chart, in a game that has bodies of its own
   to show (a far-off body in a direction of the world, see `scenery`). It needs `face_dim`, `stowed` and `pip`. What
   it lays depends on three states:

@@ -138,8 +138,8 @@ knock under 40, such as a light ram; a point or two, as the emergency spindrive 
 plating or a spare. The Sesh's hits, which upset parts, wear the hull by the same rule. A fleet's demand takes plating
 first, as before, and does not touch the hull.
 
-The cockpit's right panel says "HULL 100%", in red at 30 and under. The console says "Hit on the hull." the first time
-a fight wears it, and warns the first time it is at 30 or lower. At 0 the tug breaks up: the burst of a ship destroyed
+The cockpit's right panel has a window marked HULL under its bars that says "100%", in red at 30 and under. The
+console says "Hit on the hull." the first time a fight wears it, and warns the first time it is at 30 or lower. At 0 the tug breaks up: the burst of a ship destroyed
 is seen from the cockpit or the turret (a drone's link is lost), and a page offers to load a saved game, go to the main
 menu or quit. Nothing is saved of a tug destroyed. In practice combat the end goes back to the practice page. The
 escape pod, launched while there is hull left, is the way out.

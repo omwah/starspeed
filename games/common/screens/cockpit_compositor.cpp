@@ -240,7 +240,7 @@ void cockpit_compositor::draw_dials(std::span<const std::shared_ptr<const conten
                   (n / d.needle_columns) * d.frame_h);
         };
         const auto plate = [&](bool lit) {
-            if (d.plate.has)
+            if (d.plate.has && d.plate.laid)
                 put(sheet, lit ? d.plate.cut.x : d.plate.cut_dim.x,
                     lit ? d.plate.cut.y : d.plate.cut_dim.y, d.plate.w, d.plate.h, d.plate.at.x,
                     d.plate.at.y, height_ - 1);

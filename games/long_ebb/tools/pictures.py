@@ -131,8 +131,18 @@ def cockpit(src, game):
     # (a little light spills from the lamps)
     idx = Q.quantise(bloom(rgba[..., :3], 0.8, 0.3), dither=0.03, p=P)
     fill(idx, L["window"], 0)
-    for key in ("message", "hull_bar", "display", "radar", "crosses", "slider", "fuel", "power_bar", "compass_plate"):
+    for key in ("message", "hull_bar", "display", "radar", "crosses", "slider", "fuel", "power_bar", "compass_plate",
+                "hull_window"):
         fill(idx, L[key], BLACK)
+    # the word over the hull's window, painted on the panel: dark letters, sharp at the picture's own size
+    word, (x, y) = places.HULL_LABEL
+    for ch in word:
+        rows = places.LABEL_LETTERS[ch]
+        for j, row in enumerate(rows):
+            for i, mark in enumerate(row):
+                if mark == "#":
+                    idx[y + j, x + i] = ramp("paint", 1)
+        x += len(rows[0]) + places.LABEL_GAP
     # the bars lie in two wells, and the dials in round seats: a disc in each one's square
     for rows in (vent, craft):
         fill(idx, (rows[0][0] - 2, rows[0][1] - 2, rows[0][2] + 4, rows[-1][1] + rows[-1][3] - rows[0][1] + 4), BLACK)

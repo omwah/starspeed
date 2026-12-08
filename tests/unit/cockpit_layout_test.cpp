@@ -2358,6 +2358,23 @@ TEST(cockpit_layout, a_plate_is_a_dial_of_words_alone_with_a_colour_for_a_low_re
     names(refused("\"picture\": \"sheet\", ", ""), "'picture' is needed");
     names(refused("\"full\": 100, ", ""), "'source' and 'full' are needed");
     names(refused(", \"warn_at\": 30", ""), "'warn_at' and 'warn_colour' are given together");
+    // Frames are laid and the words start at `text` unless the record says otherwise.
+    EXPECT_TRUE(d.plate.laid);
+    EXPECT_FALSE(d.plate.centred);
+    names(refused("\"cut\": [0, 20], ", ""), "'cut' and 'cut_dim' are given together");
+    names(refused("\"text\"", "\"centred\": 1, \"text\""), "'centred' must be true or false");
+    // A window painted in the cockpit's picture: no frame is laid, and the words are centred.
+    std::string window = plate;
+    const std::string frames = "\"cut\": [0, 20], \"cut_dim\": [4, 20], ";
+    window.replace(window.find(frames), frames.size(), "\"centred\": true, ");
+    const auto painted = read(window);
+    ASSERT_TRUE(painted) << painted.error().message;
+    EXPECT_FALSE(painted->dials[0].plate.laid);
+    EXPECT_TRUE(painted->dials[0].plate.centred);
+    const auto painted_back = games::screens::read_cockpit_layout(
+        games::screens::write_cockpit_layout(*painted), "c.json");
+    ASSERT_TRUE(painted_back) << painted_back.error().message;
+    EXPECT_EQ(*painted_back, *painted);
     // A compass reads nothing, so its plate has no reading to warn of.
     std::string compass = compass_json;
     compass.replace(compass.find("\"item\""), 6,

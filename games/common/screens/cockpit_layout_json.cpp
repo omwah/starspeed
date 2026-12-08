@@ -529,12 +529,22 @@ bool read_dial(reader& in, const json& one, cockpit_dial& dial, const std::strin
         plate.has = true;
         if (!in.keys(*p,
                      {"at", "cut", "cut_dim", "size", "text", "colour", "dim_colour", "idle",
-                      "format", "warn_at", "warn_colour"},
+                      "format", "warn_at", "warn_colour", "centred"},
                      pw))
             return false;
-        for (const char* key : {"at", "cut", "cut_dim", "size"})
+        for (const char* key : {"at", "size"})
             if (!p->contains(key))
                 return in.fail(pw, std::string("'") + key + "' is needed");
+        // (A plate with neither frame lays nothing: its window is painted in the cockpit's
+        // picture.)
+        if (p->contains("cut") != p->contains("cut_dim"))
+            return in.fail(pw, "'cut' and 'cut_dim' are given together");
+        plate.laid = p->contains("cut");
+        if (const auto centred = p->find("centred"); centred != p->end()) {
+            if (!centred->is_boolean())
+                return in.fail(pw, "'centred' must be true or false");
+            plate.centred = centred->get<bool>();
+        }
         if (!in.pair(*p, "at", 0, most_units, plate.at.x, plate.at.y, pw) ||
             !in.pair(*p, "cut", 0, most_units, plate.cut.x, plate.cut.y, pw) ||
             !in.pair(*p, "cut_dim", 0, most_units, plate.cut_dim.x, plate.cut_dim.y, pw) ||
@@ -1267,10 +1277,17 @@ std::string write_cockpit_layout(const cockpit_layout& l) {
                 one["item"] = std::string(d.item_id());
             if (d.plate.has) {
                 const auto& p = d.plate;
-                one["plate"] = {{"at", point_json(p.at)},           {"cut", point_json(p.cut)},
-                                {"cut_dim", point_json(p.cut_dim)}, {"size", {p.w, p.h}},
-                                {"text", point_json(p.text)},       {"colour", p.colour},
+                one["plate"] = {{"at", point_json(p.at)},
+                                {"size", {p.w, p.h}},
+                                {"text", point_json(p.text)},
+                                {"colour", p.colour},
                                 {"dim_colour", p.dim_colour}};
+                if (p.laid) {
+                    one["plate"]["cut"] = point_json(p.cut);
+                    one["plate"]["cut_dim"] = point_json(p.cut_dim);
+                }
+                if (p.centred)
+                    one["plate"]["centred"] = true;
                 if (!d.idle_words().empty())
                     one["plate"]["idle"] = std::string(d.idle_words());
                 if (!d.plate_format().empty())

@@ -747,13 +747,11 @@ def console_instruments(K, L, vent, craft):
         return (rows[0][0] - 2, rows[0][1] - 2, rows[0][2] + 4, rows[-1][1] + rows[-1][3] - rows[0][1] + 4)
 
     yb = K.raised(chamfered(763.5, 380, 100, 150, (0, 9, 9, 0)), yr, 0.08, 1.5, M["orange"],
-                  wells=[group(vent), group(craft)], k=0.004, name="bars")
+                  wells=[group(vent), group(craft), L["hull_window"]], k=0.004, name="bars")
     for k, m in enumerate((M["lamp_red"], M["lamp_amber"], M["lamp_off"], M["lamp_green"])):
         K.lamp(791 + k * 17, 387.5, 2.7, yb - 0.01, m)
     for k in range(3):
         K.switch(794 + k * 22, 492, yb - 0.01, k != 1)
-    K.raised(chamfered(777, 503, 78, 21, 2), yb, 0.03, 0.8, M["gun_dark"], name="vent_plate")
-    K.slots((781, 506, 70, 15), yb - 0.03, 4)
     for sx, sy in ((858, 392), (858, 446), (858, 524), (772, 446), (772, 524)):
         K.fastener(sx, sy, yb, 1.3, M["bare"])
 

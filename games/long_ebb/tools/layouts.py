@@ -669,13 +669,13 @@ def panel_dials(c):
                     "needles": {"count": gauges["needles"], "columns": gauges["columns"],
                                 "cut": gauges["cuts"]["needle_0"][:2]},
                     "face": gauges["cuts"]["face_" + face][:2], "source": source, "full": full})
-    # How sound the hull is, in words on a plate of the Ebb clock's kind (no dial): red once it is low.
-    if "hull_plate" in c:
+    # How sound the hull is: a number in the window the picture has for it under the bars, in the window's middle
+    # (no dial, and no plate laid: the window and the word over it are painted in the picture); red once it is low.
+    if "hull_window" in c:
         out.append({"kind": "plate", "picture": cuts["sheet"], "source": "hull", "full": 100,
-                    "plate": {"at": c["hull_plate"][:2], "cut": cut["strip"][:2], "cut_dim": cut["strip_dim"][:2],
-                              "size": cut["strip"][2:],
-                              "text": [cuts["strip"]["well"][0], cuts["strip"]["well"][1]],
-                              "colour": TEXT, "dim_colour": 8, "format": "HULL {}%",
+                    "plate": {"at": c["hull_window"][:2], "size": c["hull_window"][2:], "centred": True,
+                              "text": [0, places.HULL_WORDS_DOWN],
+                              "colour": TEXT, "dim_colour": 8, "format": "{}%",
                               "warn_at": SHIP["hull"]["low"], "warn_colour": STOP}})
     return out
 

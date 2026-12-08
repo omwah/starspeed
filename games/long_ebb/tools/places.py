@@ -51,9 +51,22 @@ COCKPIT_NEXT = {
     "compass_plate": (100, 452, 88, 22),
     "gauge_speed": (104, 482, 36, 36),
     "gauge_integrity": (148, 482, 36, 36),
-    # the plate of words that says how sound the hull is, under the craft's bars (over the panel's painted switches)
-    "hull_plate": (770, 486, 88, 22),
+    # the window of the number that says how sound the hull is: a well of the bars' panel as wide as the bars' two
+    # and under them, at the panel's foot, with the word painted on the panel over the switches (HULL_LABEL)
+    "hull_window": (778, 504, 76, 17),
 }
+# The word painted on the bars' panel for the hull's window: its letters, five pixels high with two between them,
+# and their left top corner. HULL_WORDS_DOWN is where a line of the cockpit's small font starts in the window, from
+# its top, so that its capitals and numerals (eleven units high, from two under the line's top) stand in the
+# window's middle.
+HULL_LABEL = ("HULL", (807, 481))
+LABEL_LETTERS = {
+    "H": ("# #", "# #", "###", "# #", "# #"),
+    "U": ("# #", "# #", "# #", "# #", "###"),
+    "L": ("#  ", "#  ", "#  ", "#  ", "###"),
+}
+LABEL_GAP = 2
+HULL_WORDS_DOWN = 1
 
 # The cockpit's ship lights and bars are laid over its picture as fills of palette colours (no art is made
 # for them, so they are not in `as_dict`). The lights are the sockets of the five bays, one column of the
@@ -92,7 +105,7 @@ COCKPIT, VENT_BARS, CRAFT_BARS = ((COCKPIT_NEXT, VENT_BARS_NEXT, CRAFT_BARS_NEXT
 # The runtime places of a cockpit: the ones the game draws in or reads each frame, which must lie apart. (The
 # pieces `slider_piece` and `fuel_piece` are only cut from, and the lights are a sheet of their own.)
 RUNTIME = ("message", "hull_bar", "display", "radar", "meter", "power_bar", "crosses", "slider", "fuel", "compass",
-           "compass_plate", "gauge_speed", "gauge_integrity", "hull_plate")
+           "compass_plate", "gauge_speed", "gauge_integrity", "hull_window")
 
 
 def cockpit_problems(c, vent, craft):

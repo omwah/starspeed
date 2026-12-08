@@ -3465,7 +3465,11 @@ void combat_screen::draw_scene(screen_context& ctx) {
                             ? d.plate.warn_colour
                         : gauge || compass.chosen ? d.plate.colour
                                                   : d.plate.dim_colour;
-                ctx.renderer.draw_text({}, font, st, d.plate.at.x + d.plate.text.x,
+                // (Centred, the words stand in the middle of the plate's width at every length.)
+                const int across = d.plate.centred
+                                       ? (d.plate.w - ctx.renderer.text_width(font, words)) / 2
+                                       : d.plate.text.x;
+                ctx.renderer.draw_text({}, font, st, d.plate.at.x + across,
                                        d.plate.at.y + d.plate.text.y, words);
             }
         }

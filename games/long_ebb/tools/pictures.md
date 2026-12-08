@@ -50,7 +50,7 @@ With `--flat`, `rooms.py` renders a room in one grey with its wells' floors blac
 alone, with no paint to flatter them. `silhouette.py` reads the cockpit's flat render: it asks that the view is clear
 and the room solid round it, that the places lie in the space, outside the view and apart, and that each place the
 game draws in is dark right across (a well, with no lip or fastener standing in it), and writes the render at twice
-the size with the view and every place outlined and named. The cockpit's room passes it: twenty places (the wells,
+the size with the view and every place outlined and named. The cockpit's room passes it: twenty-one places (the wells,
 the dials' three round seats and the seven bars) are dark right across.
 The fonts, the palette and the drawn pieces of the sheets come out the same on every run. The rendered pictures
 are the same on one machine and one Blender (5.3, Cycles on the processor, fixed seeds, six threads); another
@@ -694,7 +694,10 @@ these rectangles from `places`. Choices made where the design left room:
   them on the picture as it stands), the twenty keys the ship's lights are painted on, six switches and the craft's well; left of the
   target's screen a painted panel with round seats for the star compass (64 across) and the two gauges (36), and
   the plate's well between them; right of the radar a painted panel with a well for the four bars and one for the
-  three craft, four lamps, three switches and a vent; and at the ends two reinforced housings, strapped at head and
+  three craft, four lamps, three switches and, at the panel's foot, a third well as wide as the bars' two for the
+  number of the hull `[778, 504, 76, 17]` (the word HULL over the switches is painted on the picture by
+  `pictures.py`, sharp, where `places.HULL_LABEL` says; the game writes the number in the well's middle); and at
+  the ends two reinforced housings, strapped at head and
   foot: the left with the speed's well at x 28 and the tank's at x 60 (28 wide, with room for its line at x 86),
   the right with the lance's meter `[888, 380, 24, 120]` and the power bar `[918, 380, 18, 120]`. There is no stick
   and no throttle lever: the tug is flown from the keys, and the speed is read from its column and its gauge. The

@@ -38,7 +38,7 @@ def wells_of(c, vent, craft):
     square. The bars of the console lie in wells of their own; those of the console that was were painted
     over a vent, which is no well."""
     out = [(k, "well", c[k]) for k in ("message", "hull_bar", "display", "radar", "meter", "power_bar", "crosses",
-                                       "slider", "fuel", "compass_plate") if k in c]
+                                       "slider", "fuel", "compass_plate", "hull_window") if k in c]
     out += [(k, "seat", c[k]) for k in ("compass", "gauge_speed", "gauge_integrity") if k in c]
     if "power_bar" in c:
         out += [("bar %d" % i, "bar", r) for i, r in enumerate(tuple(vent) + tuple(craft))]
