@@ -1600,6 +1600,23 @@ TEST(long_ebb_rules, every_item_has_words_that_say_what_it_is_and_what_it_does_b
     }
 }
 
+TEST(long_ebb_rules, no_items_words_tell_who_trades_it_or_what_it_buys) {
+    const auto words = read_item_words();
+    // (Who deals in what is found out at the worlds. A loan may be named as its people's.)
+    const std::regex trade(R"(\b(sell|sells|sold|buy|buys|bought|trade|traded|Vellid|Orrow|Sesh)\b)");
+    const std::map<std::string, std::string> loans{{"tide_chart", "The Vellid's loan"},
+                                                   {"keel_weld", "The Orrow's loan"},
+                                                   {"wake_line", "The Sesh's loan"}};
+    for (const auto& [id, said] : words.about) {
+        std::string text = said;
+        if (const auto loan = loans.find(id); loan != loans.end()) {
+            EXPECT_TRUE(text.starts_with(loan->second)) << id;
+            text.erase(0, loan->second.size());
+        }
+        EXPECT_FALSE(std::regex_search(text, trade)) << id << ": " << said;
+    }
+}
+
 TEST(long_ebb_rules, the_engine_rooms_spare_columns_carry_the_words_of_their_items) {
     const auto words = read_item_words();
     const auto layout = nlohmann::json::parse(text_of("layouts/engine_room.json"));

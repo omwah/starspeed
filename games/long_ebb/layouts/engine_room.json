@@ -1126,7 +1126,7 @@
      "many": "Spin coils"
     }
    ],
-   "about": "Half a drive pair, with a bell: three pairs burn 40 fuel a leg, two 55, one 80, none cannot leave. Each coil past three turns her 8 percent faster in a fight. None are sold."
+   "about": "Half of a drive pair, with a thrust bell. A leg burns 80 fuel with one pair, 55 with two, 40 with three; with none you cannot leave. Each coil past three turns her 8 percent faster in a fight."
   },
   {
    "cells": [
@@ -1140,7 +1140,7 @@
      "many": "Thrust bells"
     }
    ],
-   "about": "Half a drive pair, with a coil: three pairs burn 40 fuel a leg, two 55, one 80, none cannot leave. Each bell past three adds 8 percent to speed and thrust in fights. None are sold."
+   "about": "Half of a drive pair, with a spin coil. A leg burns 80 fuel with one pair, 55 with two, 40 with three; with none you cannot leave. Each bell past three adds 8 percent to speed and thrust in a fight."
   },
   {
    "cells": [
@@ -1154,7 +1154,7 @@
      "many": "Lance emitters"
     }
    ],
-   "about": "Feeds the lance. Each working emitter makes it fire faster; each past three adds about a tenth to the rate. With none it still fires, at under half the pace of three."
+   "about": "Makes the lance fire faster. With none it still fires, slowly. Three fire two and a half times as fast as none, and each one past three adds about 10 percent more."
   },
   {
    "cells": [
@@ -1168,7 +1168,7 @@
      "many": "Lance lenses"
     }
    ],
-   "about": "Focuses the lance: a shot does 90, and 30 more for each working lens. Sold to the Sesh, a lens breaks the Oath of Cold Barrels, if you swore it."
+   "about": "Makes the lance hit harder: a shot does 90, and 30 more for each working lens."
   },
   {
    "cells": [
@@ -1182,7 +1182,7 @@
      "many": "Fore screens"
     }
    ],
-   "about": "Each working fore screen turns aside one hit in four from ahead, two one in two, and each past two one in ten more. With none, every shot from ahead gets through."
+   "about": "Blocks some hits from the front. More screens block more: one stops 25 percent, two 50 percent, three 60 percent, four 70 percent, five 80 percent, six 90 percent."
   },
   {
    "cells": [
@@ -1196,7 +1196,7 @@
      "many": "Aft screens"
     }
    ],
-   "about": "Each working aft screen turns aside one hit in four from astern, two one in two, and each past two one in ten more. With none, every shot from astern gets through."
+   "about": "Blocks some hits from behind. More screens block more: one stops 25 percent, two 50 percent, three 60 percent, four 70 percent, five 80 percent, six 90 percent."
   },
   {
    "cells": [
@@ -1224,7 +1224,7 @@
      "many": "Ebb clocks"
     }
    ],
-   "about": "While one works, the console's clock shows the Ebb's days. The Vellid prize it: they take it toward a tide chart, and one given freely softens their grievance."
+   "about": "While one works, the console's clock shows the Ebb's days."
   },
   {
    "cells": [
@@ -1238,7 +1238,7 @@
      "many": "Range eyes"
     }
    ],
-   "about": "Lengthens the radar: each working eye adds a quarter to its reach. The Vellid take it toward a tide chart, as they do clocks; the Orrow and the Sesh pay little for it."
+   "about": "Lengthens the radar: each working eye adds a quarter to its reach."
   },
   {},
   {},
@@ -1257,7 +1257,7 @@
      "many": "Plating"
     }
    ],
-   "about": "The tug's spare armour: a hit with no part left to break in its bay, and a fleet's demand, take plating before anything in the rack. The Orrow take it to mend a grievance."
+   "about": "The tug's spare armour: a hit with no part left to break in its bay, and a fleet's demand, take plating before anything in the rack."
   },
   {}
  ],
@@ -1639,7 +1639,7 @@
     "picture": 39,
     "glyph": "plain",
     "name": "Gnat",
-    "about": "A small homing craft: pick out a ship and launch it, and it steers itself there for 240 damage. The Sesh sell them and the Orrow buy them. Each one sold is one fewer to launch.",
+    "about": "A small homing craft: pick out a ship and launch it, and it steers itself there for 240 damage. Each launch spends one.",
     "count": true
    },
    {
@@ -1647,7 +1647,7 @@
     "picture": 40,
     "glyph": "plain",
     "name": "Hornet",
-    "about": "A craft you launch and fly yourself, with two blasters; ramming does nothing. One still flying when the fight is won comes back aboard. Each one sold is one fewer to launch.",
+    "about": "A craft you launch and fly yourself, with two blasters; ramming does nothing. Each launch spends one, and one still flying when the fight is won comes back aboard.",
     "count": true
    },
    {
@@ -1655,7 +1655,7 @@
     "picture": 41,
     "glyph": "plain",
     "name": "Maul",
-    "about": "A ram you fly yourself: it does not home, so steer it into a ship for 500 damage, and it is spent when it strikes. The Orrow sell them. Each one sold is one fewer to launch.",
+    "about": "A ram you fly yourself: it does not home, so steer it into a ship for 500 damage. It is spent when it strikes.",
     "count": true
    },
    {
@@ -1663,7 +1663,7 @@
     "picture": 42,
     "glyph": "plain",
     "name": "Scoop pod",
-    "about": "Mining gear, spent one to a deposit: on a system's page each brings up one ballast ice, and with none there is no mining. The Vellid sell them.",
+    "about": "Mining gear, spent one to a deposit: on a system's page each brings up one ballast ice, and with none there is no mining.",
     "count": true
    },
    {
@@ -1687,7 +1687,7 @@
     "picture": 45,
     "glyph": "plain",
     "name": "Fuel",
-    "about": "What the drive burns: 40 a leg with three working pairs, 55 with two, 80 with one, and a leg you lack the fuel for is not flown. The tank holds 360; the Warden fills it free.",
+    "about": "What the drive burns: 40 a leg with three working pairs, 55 with two, 80 with one, and a leg you lack the fuel for is not flown. The tank holds 360.",
     "count": true
    },
    {
@@ -1695,7 +1695,7 @@
     "picture": 46,
     "glyph": "chart",
     "name": "Tide chart",
-    "about": "The Vellid's loan, the way out of the Shoal; the Warden needs it, with a keel weld and a wake line, to move the ark. Shown to the Sesh it buys a wake line, and wrongs the Vellid.",
+    "about": "The Vellid's loan, the way out of the Shoal; the Warden needs it, with a keel weld and a wake line, to move the ark.",
     "count": true
    },
    {
@@ -1703,7 +1703,7 @@
     "picture": 47,
     "glyph": "weld",
     "name": "Keel weld",
-    "about": "The Orrow's loan, to hold the ark's spine; the Warden needs it, with a tide chart and a wake line, to move the ark. A weld bought from the Sesh is stolen, and the ending remembers it.",
+    "about": "The Orrow's loan, to hold the ark's spine; the Warden needs it, with a tide chart and a wake line, to move the ark.",
     "count": true
    },
    {
@@ -1711,7 +1711,7 @@
     "picture": 48,
     "glyph": "line",
     "name": "Wake line",
-    "about": "The Sesh's loan, to pull the ark clear of the dust; the Warden needs it, with a tide chart and a keel weld, to move the ark. Win the Sesh's gauntlet and one is put aboard.",
+    "about": "The Sesh's loan, to pull the ark clear of the dust; the Warden needs it, with a tide chart and a keel weld, to move the ark.",
     "count": true
    },
    {
@@ -1719,7 +1719,7 @@
     "picture": 49,
     "glyph": "ice",
     "name": "Ballast ice",
-    "about": "Ice from a mined deposit, one lump to a scoop pod. Only a trade good: each of the three peoples buys it, and one lump pays the Sesh's toll on the road.",
+    "about": "Ice from a mined deposit, one lump to a scoop pod. It does no work aboard the tug.",
     "count": true
    }
   ]

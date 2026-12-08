@@ -95,6 +95,8 @@ lines for the player (`words/screens.json`) are short and plain ("No working coi
 
 ## What the descriptions must do
 
-Each is one or two sentences (at most about 190 letters: two lines of the tip), says what the item is and does, and what
-the player loses or risks without it or by selling it, in the plain voice above. A part the rules do not read (the range eye) must not be said to do a job; say what is true (the Vellid prize it, a hit can fall on its socket). An
-item the drive cannot fly without (coil and bell: a pair) is to be said to be essential.
+Each is a few short sentences (at most about 190 letters: two lines of the tip): what the item does first, then what
+more of them adds, and what the player loses without it, in the plain voice above. It never says who sells, buys, takes
+or wants a thing, or what it buys: that is found out at the worlds (a loan may be named as the people's it is). A part
+the rules do not read must not be said to do a job. An item the drive cannot fly without (coil and bell: a pair) is to be
+said to be essential.
