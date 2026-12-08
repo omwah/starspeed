@@ -322,6 +322,18 @@ def room_centre(x, y, w, h, size):
     return (px - size // 2, py - size // 2)
 
 
+# The one kind of part each socket of the engine room is for, bay by bay in the order of ROOM["sockets"]: coil and
+# bell by turns round the drive and fore and aft screen by turns round the screens, as a new tug has them; three
+# emitters at the breech end of the lance's bench and three lenses at the muzzle end; four cells; and on the eyes'
+# gimbal the range eye at the top, the gunner to the right, the Ebb clock at the bottom and the wingman to the
+# left. A socket is outlined in its kind's colour (tools/outline_art.py); tools/layouts.py takes the kind from
+# rules/ship.json where a socket there takes one part only, and holds this table to it.
+ROOM_KINDS = (("spin_coil", "thrust_bell") * 4,
+              ("lance_emitter",) * 3 + ("lance_lens",) * 3,
+              ("fore_screen", "aft_screen") * 3,
+              ("cell_stack",) * 4,
+              ("range_eye", "gun_mind", "star_compass", "wing_mind"))
+
 # The engine room's three vent fans (machines.py builds them, in the after corners and by the eyes): each one's
 # middle and the radius of its shroud's bore, in the sheet's units, and how its five blades stand in the room's
 # still picture (degrees clockwise). They turn in the game: ROOM_FAN_TURNS gives, fan by fan, how many pictures

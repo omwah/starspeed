@@ -10,7 +10,7 @@ For each of the two: the trade page's picture (`trade_sheet`, 96 x 96, `<item>`)
 the eyes' socket (`room_parts`, 80 x 80, `<item>`), the loose spare in the engine room's rack
 (`spare.<item>`, 80 x 64), the part wrecked (`broken.<item>`, 80 x 80, as broken_art.py wrecks the others)
 and the faint shape an empty socket shows (`room_marks`, `ghost.<item>`). They take rows of their own under
-every other cut, so no cut moves. tools/sheets.py lays the same when it packs the sheets anew. The Hornet's
+every other cut (the ghosts a column beside them), so no cut moves. tools/sheets.py lays the same when it packs the sheets anew. The Hornet's
 shape is its model (models/hornet.glb) seen from above. Needs numpy, scipy and Pillow.
 """
 import json
@@ -38,9 +38,8 @@ PARTS_HEIGHT = PARTS_TOP + SIDE
 ROOM = {"gun_mind": (0, PARTS_TOP, SIDE, SIDE), "wing_mind": (80, PARTS_TOP, SIDE, SIDE),
         "broken.gun_mind": (160, PARTS_TOP, SIDE, SIDE), "broken.wing_mind": (240, PARTS_TOP, SIDE, SIDE),
         "spare.gun_mind": (320, PARTS_TOP, SIDE, 64), "spare.wing_mind": (400, PARTS_TOP, SIDE, 64)}
-MARKS_TOP = 160
-MARKS_HEIGHT = MARKS_TOP + SIDE
-MARKS = {"ghost.gun_mind": (0, MARKS_TOP, SIDE, SIDE), "ghost.wing_mind": (80, MARKS_TOP, SIDE, SIDE)}
+MARKS_HEIGHT = 2 * SIDE
+MARKS = {"ghost.gun_mind": (480, 0, SIDE, SIDE), "ghost.wing_mind": (480, SIDE, SIDE, SIDE)}
 # Where each breaks (see broken_art.WRECKS).
 WRECKS = {
     "gun_mind": {
@@ -181,8 +180,9 @@ def mark_pieces(hornet):
 def _lay(sheet, record, places, pieces, height):
     """`pieces` laid into the sheet at `places`, the sheet made taller if it was not, and named in the
     record."""
-    grown = np.zeros((max(height, sheet.shape[0]), sheet.shape[1]), dtype=np.uint8)
-    grown[:sheet.shape[0]] = sheet
+    width = max([sheet.shape[1]] + [x + w for x, _, w, _ in places.values()])
+    grown = np.zeros((max(height, sheet.shape[0]), width), dtype=np.uint8)
+    grown[:sheet.shape[0], :sheet.shape[1]] = sheet
     record["size"] = [grown.shape[1], grown.shape[0]]
     for name, (x, y, w, h) in places.items():
         had = record["cuts"].get(name)

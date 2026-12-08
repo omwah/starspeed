@@ -54,6 +54,7 @@ target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_flo
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_tide_test.cpp) # the Ebb's stages: the Log key, approaching, stranded and drowned systems, the console's warnings, the chart's marks
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_keepsakes_test.cpp) # the loans shown in the engine room while they are aboard, and the console's line when each comes
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_fans_test.cpp) # the engine room's fans turn, and nothing else of the room changes for it
+target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_outlines_test.cpp) # the engine room's sockets are outlined in the colour of their kind of part, and nothing else is coloured
 target_sources(starspeed_unit_tests PRIVATE unit/scenery_view_test.cpp) # the far-off body: direction, size from distance, fade, and the pack keys
 target_sources(starspeed_unit_tests PRIVATE unit/scenery_models_test.cpp) # the far-off bodies as models: their axes and turn, where they land, how they are lit, the shared fade mask, and the pack keys
 target_sources(starspeed_unit_tests PRIVATE unit/wide_math_test.cpp) # the wide world's whole-number maths: roots, sine, arctangent, matrices

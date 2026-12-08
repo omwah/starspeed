@@ -214,6 +214,17 @@ def takes_words(item):
     return "This socket takes %s. Click to fit a spare." % name
 
 
+def socket_kind(bay, slot, takes):
+    """The one kind of part a socket of the engine room is for, which its outline's colour tells: the part
+    rules/ship.json gives the socket where it gives it one only, and until it does the kind the room is laid out
+    for (places.ROOM_KINDS). The two must agree: the room's picture, its outlines and the rules are one fit."""
+    planned = places.ROOM_KINDS[bay][slot]
+    if len(takes) == 1:
+        assert takes[0] == planned, "socket %d of bay %d takes %s in rules/ship.json, and the room is laid out for %s there" % (
+            slot, bay, takes[0], planned)
+    return planned
+
+
 def engine_room():
     r = places.ROOM
     sa, sb = CUTS["sheets"]["room_parts"], CUTS["sheets"]["room_marks"]
@@ -245,7 +256,11 @@ def engine_room():
             x, y = places.room_centre(wx, wy, 40, 40, 80)
             px, py = places.room_px(wx, wy)
             well = places.room_len(40)
+            # (its outline, in the colour of the one kind of part it is for: outline_art.py, 104 x 104 about the well)
+            outline = "outline." + socket_kind(b, k, takes)
+            side = sb["cuts"][outline][2]
             board.append({"group": b, "slot": k, "at": [x, y], "style": "kinds", "checked": True,
+                          "outline": {"picture": index_b[outline], "at": list(places.room_centre(wx, wy, 40, 40, side))},
                           "lists": [list_of[p] for p in takes], "ghost": index_b["ghost." + takes[0]],
                           # (a socket takes one kind of part, whose faint shape it shows while it is empty)
                           "empty": index_b["ghost." + takes[0]], "empty_about": takes_words(takes[0]),

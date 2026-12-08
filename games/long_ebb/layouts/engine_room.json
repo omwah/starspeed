@@ -481,16 +481,82 @@
    80
   ],
   [
+   480,
    0,
-   160,
    80,
    80
   ],
   [
+   480,
    80,
-   160,
    80,
    80
+  ],
+  [
+   0,
+   160,
+   104,
+   104
+  ],
+  [
+   104,
+   160,
+   104,
+   104
+  ],
+  [
+   208,
+   160,
+   104,
+   104
+  ],
+  [
+   312,
+   160,
+   104,
+   104
+  ],
+  [
+   416,
+   160,
+   104,
+   104
+  ],
+  [
+   520,
+   160,
+   104,
+   104
+  ],
+  [
+   0,
+   264,
+   104,
+   104
+  ],
+  [
+   104,
+   264,
+   104,
+   104
+  ],
+  [
+   208,
+   264,
+   104,
+   104
+  ],
+  [
+   312,
+   264,
+   104,
+   104
+  ],
+  [
+   416,
+   264,
+   104,
+   104
   ]
  ],
  "lists": [
@@ -581,6 +647,13 @@
    ],
    "style": "kinds",
    "checked": true,
+   "outline": {
+    "picture": 14,
+    "at": [
+     360,
+     206
+    ]
+   },
    "lists": [
     0
    ],
@@ -600,6 +673,13 @@
    ],
    "style": "kinds",
    "checked": true,
+   "outline": {
+    "picture": 15,
+    "at": [
+     486,
+     332
+    ]
+   },
    "lists": [
     1
    ],
@@ -619,6 +699,13 @@
    ],
    "style": "kinds",
    "checked": true,
+   "outline": {
+    "picture": 14,
+    "at": [
+     486,
+     513
+    ]
+   },
    "lists": [
     0
    ],
@@ -638,6 +725,13 @@
    ],
    "style": "kinds",
    "checked": true,
+   "outline": {
+    "picture": 15,
+    "at": [
+     360,
+     639
+    ]
+   },
    "lists": [
     1
    ],
@@ -657,6 +751,13 @@
    ],
    "style": "kinds",
    "checked": true,
+   "outline": {
+    "picture": 14,
+    "at": [
+     180,
+     639
+    ]
+   },
    "lists": [
     0
    ],
@@ -676,6 +777,13 @@
    ],
    "style": "kinds",
    "checked": true,
+   "outline": {
+    "picture": 15,
+    "at": [
+     54,
+     513
+    ]
+   },
    "lists": [
     1
    ],
@@ -695,6 +803,13 @@
    ],
    "style": "kinds",
    "checked": true,
+   "outline": {
+    "picture": 14,
+    "at": [
+     54,
+     332
+    ]
+   },
    "lists": [
     0
    ],
@@ -714,6 +829,13 @@
    ],
    "style": "kinds",
    "checked": true,
+   "outline": {
+    "picture": 15,
+    "at": [
+     180,
+     206
+    ]
+   },
    "lists": [
     1
    ],
@@ -733,6 +855,13 @@
    ],
    "style": "kinds",
    "checked": true,
+   "outline": {
+    "picture": 16,
+    "at": [
+     917,
+     66
+    ]
+   },
    "lists": [
     2
    ],
@@ -752,6 +881,13 @@
    ],
    "style": "kinds",
    "checked": true,
+   "outline": {
+    "picture": 16,
+    "at": [
+     1047,
+     66
+    ]
+   },
    "lists": [
     2
    ],
@@ -771,6 +907,13 @@
    ],
    "style": "kinds",
    "checked": true,
+   "outline": {
+    "picture": 16,
+    "at": [
+     1177,
+     66
+    ]
+   },
    "lists": [
     2
    ],
@@ -790,6 +933,13 @@
    ],
    "style": "kinds",
    "checked": true,
+   "outline": {
+    "picture": 17,
+    "at": [
+     1308,
+     66
+    ]
+   },
    "lists": [
     3
    ],
@@ -809,6 +959,13 @@
    ],
    "style": "kinds",
    "checked": true,
+   "outline": {
+    "picture": 17,
+    "at": [
+     1438,
+     66
+    ]
+   },
    "lists": [
     3
    ],
@@ -828,6 +985,13 @@
    ],
    "style": "kinds",
    "checked": true,
+   "outline": {
+    "picture": 17,
+    "at": [
+     1568,
+     66
+    ]
+   },
    "lists": [
     3
    ],
@@ -847,6 +1011,13 @@
    ],
    "style": "kinds",
    "checked": true,
+   "outline": {
+    "picture": 18,
+    "at": [
+     1211,
+     353
+    ]
+   },
    "lists": [
     5
    ],
@@ -866,6 +1037,13 @@
    ],
    "style": "kinds",
    "checked": true,
+   "outline": {
+    "picture": 19,
+    "at": [
+     1295,
+     498
+    ]
+   },
    "lists": [
     6
    ],
@@ -885,6 +1063,13 @@
    ],
    "style": "kinds",
    "checked": true,
+   "outline": {
+    "picture": 18,
+    "at": [
+     1211,
+     643
+    ]
+   },
    "lists": [
     5
    ],
@@ -904,6 +1089,13 @@
    ],
    "style": "kinds",
    "checked": true,
+   "outline": {
+    "picture": 19,
+    "at": [
+     1043,
+     643
+    ]
+   },
    "lists": [
     6
    ],
@@ -923,6 +1115,13 @@
    ],
    "style": "kinds",
    "checked": true,
+   "outline": {
+    "picture": 18,
+    "at": [
+     959,
+     498
+    ]
+   },
    "lists": [
     5
    ],
@@ -942,6 +1141,13 @@
    ],
    "style": "kinds",
    "checked": true,
+   "outline": {
+    "picture": 19,
+    "at": [
+     1043,
+     353
+    ]
+   },
    "lists": [
     6
    ],
@@ -961,6 +1167,13 @@
    ],
    "style": "kinds",
    "checked": true,
+   "outline": {
+    "picture": 20,
+    "at": [
+     728,
+     263
+    ]
+   },
    "lists": [
     4
    ],
@@ -980,6 +1193,13 @@
    ],
    "style": "kinds",
    "checked": true,
+   "outline": {
+    "picture": 20,
+    "at": [
+     728,
+     364
+    ]
+   },
    "lists": [
     4
    ],
@@ -999,6 +1219,13 @@
    ],
    "style": "kinds",
    "checked": true,
+   "outline": {
+    "picture": 20,
+    "at": [
+     728,
+     465
+    ]
+   },
    "lists": [
     4
    ],
@@ -1018,6 +1245,13 @@
    ],
    "style": "kinds",
    "checked": true,
+   "outline": {
+    "picture": 20,
+    "at": [
+     728,
+     565
+    ]
+   },
    "lists": [
     4
    ],
@@ -1037,6 +1271,13 @@
    ],
    "style": "kinds",
    "checked": true,
+   "outline": {
+    "picture": 22,
+    "at": [
+     1558,
+     393
+    ]
+   },
    "lists": [
     8
    ],
@@ -1056,6 +1297,13 @@
    ],
    "style": "kinds",
    "checked": true,
+   "outline": {
+    "picture": 23,
+    "at": [
+     1662,
+     498
+    ]
+   },
    "lists": [
     9
    ],
@@ -1075,6 +1323,13 @@
    ],
    "style": "kinds",
    "checked": true,
+   "outline": {
+    "picture": 21,
+    "at": [
+     1558,
+     603
+    ]
+   },
    "lists": [
     7
    ],
@@ -1094,6 +1349,13 @@
    ],
    "style": "kinds",
    "checked": true,
+   "outline": {
+    "picture": 24,
+    "at": [
+     1452,
+     498
+    ]
+   },
    "lists": [
     10
    ],

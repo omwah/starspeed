@@ -21,6 +21,7 @@ from scipy.ndimage import binary_dilation, binary_erosion
 
 import broken_art
 import held_art
+import outline_art
 import keepsake_art
 import mind_art
 import places
@@ -325,6 +326,8 @@ def room_marks(src):
     s.put("hit", 400, 80, flash(80, "stop", True))
     rec = s.record()
     rec["order"] = list(s.cuts)
+    # the sockets' coloured outlines, in rows of their own under all of it (outline_art.py), last of all
+    s.a, rec = outline_art.laid(s.a, rec)
     return s, rec
 
 

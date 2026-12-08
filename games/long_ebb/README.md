@@ -37,7 +37,7 @@ is not yet surveyed. Both the visit and the scan are kept in the saved game. Not
 change hands only in a conversation (a talk's offers open the trade screen over it). Leaving the page, or ending a
 talk begun from it, goes back to the cockpit; Escape on the chart goes to the cockpit too (its own menu, `Escape`,
 is the pause menu, which has the main menu). Mining turns one scoop pod and one deposit into one ballast ice (the tug starts
-with two pods), and each deposit mined at Slag is counted as `slag_mined`, for the story to answer. The ice is a trade good, which each of the three peoples buys, and one lump pays the Sesh's toll; the engine room shows the lumps aboard in a tile of their own. Tab opens the engine room from the cockpit and leaves it again (so does Escape). Its three vent fans turn while it is open.
+with two pods), and each deposit mined at Slag is counted as `slag_mined`, for the story to answer. The ice is a trade good, which each of the three peoples buys, and one lump pays the Sesh's toll; the engine room shows the lumps aboard in a tile of their own. Tab opens the engine room from the cockpit and leaves it again (so does Escape). Its three vent fans turn while it is open, and each socket is outlined in the colour of the one kind of part it is for. Its three vent fans turn while it is open.
 
 **Hail buoys.** Every probe spends one hail buoy, and with none the key says there is none aboard (`probes_always_spend`
 in `game.json`). The tug starts with six, and being at Harbour makes it up to six again (a tug with more keeps them): as

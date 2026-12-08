@@ -261,6 +261,10 @@ void engine_room::draw_view(render::renderer& r, const ship_view& ship, animatio
     if (assets_.backdrop)
         r.draw_sprite(v, assets_.backdrop_at.x, assets_.backdrop_at.y, *assets_.backdrop);
     draw_fans(r, an);
+    // The sockets' outlines, under whatever stands in them.
+    for (const auto& s : assets_.board)
+        if (s.outline >= 0)
+            sprite_b(r, s.outline, s.outline_at.x, s.outline_at.y);
     an.position.resize(assets_.lists.size());
     // The frame a list is showing (its still picture, if the piece is standing still).
     const auto frame = [&](int list, bool still) {

@@ -809,8 +809,8 @@
   },
   "room_marks": {
    "size": [
-    480,
-    240
+    624,
+    368
    ],
    "cuts": {
     "ghost.spin_coil": [
@@ -886,16 +886,82 @@
      80
     ],
     "ghost.gun_mind": [
+     480,
      0,
-     160,
      80,
      80
     ],
     "ghost.wing_mind": [
+     480,
      80,
-     160,
      80,
      80
+    ],
+    "outline.spin_coil": [
+     0,
+     160,
+     104,
+     104
+    ],
+    "outline.thrust_bell": [
+     104,
+     160,
+     104,
+     104
+    ],
+    "outline.lance_emitter": [
+     208,
+     160,
+     104,
+     104
+    ],
+    "outline.lance_lens": [
+     312,
+     160,
+     104,
+     104
+    ],
+    "outline.fore_screen": [
+     416,
+     160,
+     104,
+     104
+    ],
+    "outline.aft_screen": [
+     520,
+     160,
+     104,
+     104
+    ],
+    "outline.cell_stack": [
+     0,
+     264,
+     104,
+     104
+    ],
+    "outline.star_compass": [
+     104,
+     264,
+     104,
+     104
+    ],
+    "outline.range_eye": [
+     208,
+     264,
+     104,
+     104
+    ],
+    "outline.gun_mind": [
+     312,
+     264,
+     104,
+     104
+    ],
+    "outline.wing_mind": [
+     416,
+     264,
+     104,
+     104
     ]
    },
    "order": [
@@ -912,8 +978,32 @@
     "lit",
     "hit",
     "ghost.gun_mind",
-    "ghost.wing_mind"
+    "ghost.wing_mind",
+    "outline.spin_coil",
+    "outline.thrust_bell",
+    "outline.lance_emitter",
+    "outline.lance_lens",
+    "outline.fore_screen",
+    "outline.aft_screen",
+    "outline.cell_stack",
+    "outline.star_compass",
+    "outline.range_eye",
+    "outline.gun_mind",
+    "outline.wing_mind"
    ],
+   "outlines": {
+    "spin_coil": "outline.spin_coil",
+    "thrust_bell": "outline.thrust_bell",
+    "lance_emitter": "outline.lance_emitter",
+    "lance_lens": "outline.lance_lens",
+    "fore_screen": "outline.fore_screen",
+    "aft_screen": "outline.aft_screen",
+    "cell_stack": "outline.cell_stack",
+    "star_compass": "outline.star_compass",
+    "range_eye": "outline.range_eye",
+    "gun_mind": "outline.gun_mind",
+    "wing_mind": "outline.wing_mind"
+   },
    "drawn_in": "pixels of a 1920 x 1080 screen"
   },
   "talk_buttons": {

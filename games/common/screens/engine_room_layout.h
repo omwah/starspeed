@@ -83,6 +83,12 @@ struct engine_room_layout {
         std::array<int, 3> lists{-1, -1, -1}; ///< the frame lists: one, or one for each kind
         int fixed = 0;                        ///< the picture of a `fixed` place (first sheet)
         std::optional<line> rule;             ///< a line drawn after the place
+        /// The socket's outline: a picture of the second sheet drawn at `outline_at` whatever is
+        /// fitted there or not, under every place's fitting (-1: none, as in a record without
+        /// them). A game gives the sockets of one kind of part one outline, in a colour of its
+        /// own, so that a socket says which part it is for.
+        int outline = -1;
+        point outline_at;
         friend bool operator==(const place&, const place&) = default;
     };
     /// The lights: each place shows the `off` picture, and one of `lit` shows `on` at a time, in

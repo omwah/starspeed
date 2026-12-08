@@ -15,6 +15,7 @@ provenance check, which list every file in the game's directory.
     python3 tools/pictures.py tools/build .                    # pictures/*.png (the nine), scenes/*
     python3 tools/sheets.py tools/build .                      # the seven sheets, pictures/sheets.cuts.json
     blender --background --factory-startup --python "$PWD/tools/rooms.py" -- room_fans "$PWD/tools/build" && python3 tools/pictures.py tools/build . room_fans   # pictures/room_fans.png: the engine room's fans turning
+    blender --background --factory-startup --python "$PWD/tools/rooms.py" -- room_fans "$PWD/tools/build" && python3 tools/pictures.py tools/build . room_fans   # pictures/room_fans.png: the engine room's fans turning
     python3 tools/bodies.py .                                  # pictures/bodies/* (no Blender; --sheet <png> to look)
     python3 tools/suns.py .                                    # pictures/suns/* (no Blender; --sheet <png> to look)
     python3 tools/compass.py .                                 # pictures/compass_sheet.png, compass.cuts.json, gauge_sheet.png, gauge.cuts.json
@@ -22,6 +23,7 @@ provenance check, which list every file in the game's directory.
     python3 tools/damage_art.py .                              # pictures/hit_effects.png, hit_effects.cuts.json (no Blender; --check)
     python3 tools/keepsake_art.py .                            # the three loans' pictures, laid into pictures/room_parts.png and sheets.cuts.json (no Blender; --check)
     python3 tools/broken_art.py .                              # each part wrecked, for a socket whose part was knocked out, laid into pictures/room_parts.png and sheets.cuts.json (no Blender; --check; --preview out.png)
+    python3 tools/outline_art.py .                             # the coloured outlines of the engine room's sockets, laid into pictures/room_marks.png and sheets.cuts.json (no Blender; --check; --preview out.png; --colours)
     python3 tools/held_art.py .                                # the engine room rack's pictures, from the trade sheet and the loans' drawings (--check)
     python3 tools/mind_art.py .                                # the Gunner's and the Wingman's pictures (placeholders), laid into the trade sheet and the engine room's two sheets (no Blender; --check)
     python3 tools/tide_art.py .                                # pictures/chart_tide.png (no Blender; --check)
@@ -93,6 +95,7 @@ in Oklab with an ordered dither of the lightness) and holds the PNG writer every
 | `pictures/craft_hornet_frame.png`, `craft_maul_frame.png` | 960 x 540 | what is laid over the craft's view: the fighter's canopy, the kamikaze craft's armoured shell (colour 0 shows the view) |
 | `pictures/title.png`, `frame.png` | 960 x 540 | title and menus; the window pages' backdrop (a screen deep in a bulkhead) |
 | `pictures/trade_back.png`, `room_back.png` | 1920 x 1080 | trade page, engine room (1920 x 1080 units) |
+| `pictures/room_fans.png` | 1024 x 546 | the engine room's three fans turning: 12, 14 and 9 pictures of each one's disc (124, 116 and 66 pixels across), colour 0 clear round it (see "Engine room" under the panels) |
 | `pictures/room_fans.png` | 1024 x 546 | the engine room's three fans turning: 12, 14 and 9 pictures of each one's disc (124, 116 and 66 pixels across), colour 0 clear round it (see "Engine room" under the panels) |
 | `pictures/chart_table.png` | 1920 x 1080 | the star chart: a navigator's table with the map of the Shoal under its glass (1920 x 1080 units) |
 | `pictures/hit_effects.png` | 1024 x 672 | the sprites of a blow: strips of eight frames (64, 96 and 128 pixels square), and under them the pieces of a destroyed ship: strips of sixteen frames of 32 x 32; colour 0 clear (see "The sprites of a blow") |
@@ -733,6 +736,17 @@ these rectangles from `places`. Choices made where the design left room:
   `pictures.py` cuts each picture to the disc inside the shroud (a pixel short of the bore), so nothing else of the
   room is ever drawn over, and finds its colours as the room's are found. `tools/layouts.py` writes them as `fans`
   of `layouts/engine_room.json`. A repaint of a fan must keep it inside that disc and clear of every socket.
+  The three vent fans turn (`ROOM_FANS` in `places.py`: two of bore 30 and 28 in the after corners, at `[60, 58]`
+  and `[60, 392]`, and one of 16 by the eyes at `[846, 152]`). `room_back.png` has them standing; `room_fans.png`
+  has each one's disc again with its five blades a step further round, enough pictures to take a blade to where the
+  next was, after which the fan looks as it did: 12, 14 and 9 of them (`ROOM_FAN_TURNS`, with the ticks each is
+  shown, the picture it starts at and which way it goes; the second fan goes the other way). At 70 ticks a second a
+  blade passes in 0.34, 0.4 and 0.26 seconds, a whole turn in 1.7, 2.0 and 1.3: an easy pace, and no two in step.
+  `rooms.py -- room_fans` builds the room once more with the room's own seed and renders only the fans' parts of it
+  with the blades turned, so the guard, the hub and the shroud stand still and the light is the room's;
+  `pictures.py` cuts each picture to the disc inside the shroud (a pixel short of the bore), so nothing else of the
+  room is ever drawn over, and finds its colours as the room's are found. `tools/layouts.py` writes them as `fans`
+  of `layouts/engine_room.json`. A repaint of a fan must keep it inside that disc and clear of every socket.
 - **Window pages.** The window `[180, 80, 600, 380]` is plain black inside its frame.
 - **Star chart** (`CHART`, in 1920 x 1080 units; `tools/chart_table.py`). The table is rendered by `rooms.py`
   (`chart_table`), and `pictures.py` then draws the map under its glass and the legend's card, so only the 2D half
@@ -777,8 +791,41 @@ planets are in 960 x 540 units.
   told from its part whole at the size of a socket, and told as which part it is. `tools/layouts.py` gives each
   socket's place of `layouts/engine_room.json` its `broken`, one for each part the socket takes. Plating has no
   socket, and a loose spare is only a count, so neither has one.
-- `room_marks` (480 x 160): `ghost.<part>` for each of the nine (the outline of an empty socket), `knocked_out`,
-  `lit` and `hit` (80 x 80).
+- `room_marks` (624 x 368): `ghost.<part>` for each of the nine (the outline of an empty socket), `knocked_out`,
+  `lit` and `hit` (80 x 80); under them the sockets' coloured outlines.
+- The engine room's sockets are outlined in the colour of the one kind of part each is for: eleven cuts of
+  `room_marks`, 104 x 104 each, `outline.<part>` (`outlines` names each kind's), in two rows of their own under
+  every other cut. `tools/outline_art.py` paints them: a band round the well, outside the part's 80 x 80 picture
+  (a ring 44 to 51 pixels from the middle of a round well, a square frame 42.5 to 49.5 from the middle of a square
+  one), five pixels of the colour between two dark lines, lit from the top left; clear everywhere else. Only the
+  outline is coloured: no part, seat, cell of the rack or piece of the room. Its `COLOURS` gives each kind an entry
+  of the palette:
+
+  | Part | Colour | Ramp, step | Entry | RGB |
+  |---|---|---|---|---|
+  | spin coil | cyan | `signal` 13 | 173 | 139, 222, 223 |
+  | thrust bell | pink | `dust` 13 | 62 | 211, 158, 202 |
+  | lance emitter | blue | `warden` 11 | 155 | 101, 138, 197 |
+  | lance lens | white | `grey` 15 | 16 | 250, 250, 246 |
+  | fore screen | sea green | `sesh` 12 | 140 | 114, 189, 153 |
+  | aft screen | violet | `dust` 10 | 59 | 149, 105, 167 |
+  | cell stack | pale green | `go` 6 | 214 | 147, 231, 139 |
+  | Ebb clock (`star_compass`) | cream | `glow` 29 | 93 | 255, 239, 180 |
+  | range eye | salmon | `stop` 7 | 223 | 255, 170, 150 |
+  | gunner (`gun_mind`) | sky blue | `warden` 14 | 158 | 153, 190, 237 |
+  | wingman (`wing_mind`) | teal | `signal` 9 | 169 | 38, 157, 170 |
+
+  They are chosen to be told apart where two kinds stand side by side (coil and bell, fore and aft, the four of
+  the eyes, emitters beside lenses), to stand out from the room's steel, brass and lit lines, and to keep clear of
+  the room's own marks: the pointer's yellow (`mark`), the green of a part chosen in the rack (`go` 4) and the red
+  of harm (`stop` 4). The tool measures it (`--colours`; Oklab with hue weighed as `quantise.py` weighs it) and will
+  not lay outlines of which two are nearer than 0.11, or one nearer a mark than 0.15; the nearest two now are the
+  lens's white and the clock's cream (0.12), which are a square frame on the lance and a ring on the eyes.
+  `ROOM_KINDS` in `places.py` says which kind each socket is for (coil and bell by turns round the drive, fore and
+  aft by turns round the screens, three emitters aft of three lenses, four cells, and on the eyes the range eye at
+  the top, the gunner right, the Ebb clock at the bottom, the wingman left); `tools/layouts.py` gives each socket's
+  place of `layouts/engine_room.json` its `outline`, and where `rules/ship.json` gives a socket one part only it
+  holds the table to the rules.
 - The engine room's pictures of what is held that has no socket and no spare part's picture (they stand in the rack
   down the right, after the spares): eleven cuts of `room_parts`, 64 x 64 each, `held.<item>`, in a row of their own
   under the lamps' row, after every other cut. `tools/held_art.py` makes them from pictures there already are: a traded thing has the trade sheet's

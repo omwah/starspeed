@@ -726,6 +726,8 @@ nlohmann::json to_json(const layout& l) {
         // (Only a place that has them names its broken pictures.)
         if (p.broken != std::array<int, 3>{-1, -1, -1})
             place["broken"] = p.broken;
+        if (p.outline >= 0)
+            place["outline"] = {{"picture", p.outline}, {"at", point_json(p.outline_at)}};
         if (p.rule)
             place["line"] = {{"from", p.rule->x0},
                              {"to", p.rule->x1},
@@ -1168,6 +1170,7 @@ TEST(engine_room_layout, the_schema_names_every_key_the_reader_knows) {
     with_tip.spare_count = {true, 1, 2};
     with_tip.refit = {true, {1, 2, 40, 12}, "Refit", "Words.", 3, 4, 5};
     with_tip.leave_actions = {"a"};
+    with_tip.board[0].outline = 2, with_tip.board[0].outline_at = {3, 4};
     with_tip.pictures.fans = "fans";
     with_tip.fans = {{{1, 2}, {{0, 0, 4, 4}}, 2, 0}};
     const auto record = to_json(with_tip);
@@ -1191,6 +1194,8 @@ TEST(engine_room_layout, the_schema_names_every_key_the_reader_knows) {
     has_all(top.at("zones").at("items").at("properties"), record.at("zones")[0], "zones");
     has_all(top.at("refit").at("properties"), record.at("refit"), "refit");
     has_all(top.at("fans").at("items").at("properties"), record.at("fans")[0], "fans");
+    has_all(top.at("board").at("items").at("properties").at("outline").at("properties"),
+            record.at("board")[0].at("outline"), "board outline");
     has_all(top.at("pictures").at("properties"), record.at("pictures"), "pictures");
     auto racked_record = with_tip;
     racked_record.rack = {{{1, 2, 30, 20}}, {1, 1, 4, 4}, {1, 21, 4, 24}, 1, 2, 3};
@@ -2528,4 +2533,83 @@ TEST(engine_room_layout, a_pack_whose_fans_picture_is_not_there_stops) {
     ASSERT_FALSE(refused);
     EXPECT_NE(refused.error().message.find("there is no picture 'fans'"), std::string::npos)
         << refused.error().message;
+}
+
+// --- The sockets' outlines ---
+
+namespace {
+
+/// The plain room with an outline round its first three places: the second sheet's pictures 7, 7
+/// and 4, each a little up and left of its place.
+layout outlined_layout() {
+    auto l = plain_layout();
+    for (const auto [place, picture] : {std::pair{0, 7}, std::pair{1, 7}, std::pair{2, 4}}) {
+        auto& p = l.board[static_cast<std::size_t>(place)];
+        p.outline = picture;
+        p.outline_at = {p.at.x - 4, p.at.y - 5};
+    }
+    return l;
+}
+
+} // namespace
+
+TEST(engine_room_layout, a_sockets_outline_is_drawn_whatever_is_fitted_and_under_every_fitting) {
+    const auto l = outlined_layout();
+    const auto plain = plain_layout();
+    const sc::engine_room room(loaded(l));
+    for (const int state : {0, 1, 2}) {
+        auto ship = ship_in(state);
+        auto an = room.start();
+        recording_renderer r;
+        room.draw(r, ship, an, -100, -100);
+        // Everything the room without outlines draws, and the three outlines besides.
+        auto wanted = expected(plain, state, 0);
+        for (const int place : {0, 1, 2}) {
+            const auto& p = l.board[static_cast<std::size_t>(place)];
+            wanted.push_back(picture_b(l, p.outline_at, p.outline));
+        }
+        // (Of the ship with nothing fitted only the outlines are looked for.)
+        if (state != 2)
+            EXPECT_EQ(sorted(r.seen), sorted(wanted)) << "state " << state;
+        // They come first after the backdrop: before any fitting, so that none is drawn over.
+        ASSERT_GE(r.seen.size(), 4u);
+        for (const int place : {0, 1, 2}) {
+            const auto& p = l.board[static_cast<std::size_t>(place)];
+            EXPECT_EQ(r.seen[static_cast<std::size_t>(1 + place)],
+                      picture_b(l, p.outline_at, p.outline))
+                << "state " << state;
+        }
+    }
+}
+
+TEST(engine_room_layout, the_reader_reads_outlines_and_refuses_the_wrong_ones) {
+    const auto l = outlined_layout();
+    const auto read = sc::read_engine_room_layout(to_json(l).dump(), "layouts/engine_room.json");
+    ASSERT_TRUE(read) << read.error().message;
+    EXPECT_TRUE(*read == l);
+    EXPECT_EQ(read->board[2].outline, 4);
+    EXPECT_EQ(read->board[2].outline_at, (layout::point{l.board[2].at.x - 4, l.board[2].at.y - 5}));
+    EXPECT_EQ(read->board[3].outline, -1);
+    struct bad_case {
+        std::function<void(nlohmann::json&)> change;
+        const char* said;
+    };
+    const std::vector<bad_case> cases{
+        {[](nlohmann::json& j) { j["board"][0]["outline"]["picture"] = b_pictures; },
+         "board 0 outline: 'picture' must be one of the pictures of 'cuts_b'"},
+        {[](nlohmann::json& j) { j["board"][1]["outline"].erase("picture"); },
+         "board 1 outline: 'picture' is needed"},
+        {[](nlohmann::json& j) { j["board"][1]["outline"].erase("at"); },
+         "board 1 outline: 'at' is needed"},
+        {[](nlohmann::json& j) { j["board"][2]["outline"]["colour"] = 3; },
+         "board 2 outline: there is nothing called 'colour'"},
+    };
+    for (const auto& c : cases) {
+        auto record = to_json(l);
+        c.change(record);
+        const auto refused = sc::read_engine_room_layout(record.dump(), "layouts/engine_room.json");
+        ASSERT_FALSE(refused) << c.said;
+        EXPECT_NE(refused.error().message.find(c.said), std::string::npos)
+            << refused.error().message;
+    }
 }

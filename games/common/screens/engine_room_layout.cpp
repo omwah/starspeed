@@ -179,7 +179,7 @@ core::result<layout> read(const json& in, const std::string& file, bool own_ship
             std::vector<int> lists, broken;
             if (!r.keys(p,
                         {"group", "slot", "at", "ghost", "broken", "style", "checked", "only_one",
-                         "flash", "lists", "picture", "line", "empty", "empty_about"},
+                         "flash", "lists", "picture", "line", "empty", "empty_about", "outline"},
                         at) ||
                 !r.number(p, "group", 0, (own_ship ? layout::most_groups : layout::groups) - 1,
                           made.group, at, true))
@@ -240,6 +240,16 @@ core::result<layout> read(const json& in, const std::string& file, bool own_ship
                     !r.number(*line, "colour", 0, 255, rule.colour, at + " line", true))
                     return false;
                 made.rule = rule;
+            }
+            if (const auto outline = p.find("outline"); outline != p.end()) {
+                if (!r.keys(*outline, {"picture", "at"}, at + " outline") ||
+                    !r.number(*outline, "picture", 0, most_pictures - 1, made.outline,
+                              at + " outline", true) ||
+                    !rd.point(*outline, "at", made.outline_at, at + " outline"))
+                    return false;
+                if (!picture_of(made.outline, b_count))
+                    return r.fail(at + " outline",
+                                  "'picture' must be one of the pictures of 'cuts_b'");
             }
             out.board.push_back(made);
             return true;
