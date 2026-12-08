@@ -47,7 +47,7 @@ std::int64_t long_distance(std::int64_t x, std::int64_t y) {
 int radar::range() const {
     const int base = tables_.range[static_cast<std::size_t>(level_ - lowest_level)];
     return static_cast<int>(
-        std::min<std::int64_t>(std::int64_t{base} * reach_percent_ / 100, 0x7FFFFFFF));
+        std::min<std::int64_t>(std::int64_t{base} * seen_percent() / 100, 0x7FFFFFFF));
 }
 
 void radar::ellipse(radar_canvas& out, int a, int b, int cx, int cy) const {
@@ -184,9 +184,9 @@ void radar::place(radar_canvas& out, const flight_math& math, const matrix& came
     // (The place on an axis as a 16-bit number: as the original has it at the usual reach, and
     // where the ship's fittings lengthen the radar, that much nearer the middle.)
     const auto along = [this, &hi](std::int64_t sum) {
-        if (reach_percent_ == 100)
+        if (seen_percent() == 100)
             return hi(static_cast<i32>(static_cast<std::uint32_t>(sum)));
-        return static_cast<i16>((sum >> 16) * 100 / reach_percent_);
+        return static_cast<i16>((sum >> 16) * 100 / seen_percent());
     };
     const i16 across = along(p[0]), up = along(p[1]), depth = along(p[2]);
     const i32 rise = doubled_product(depth, math.sin(tilt));

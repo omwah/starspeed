@@ -1,5 +1,6 @@
 #include "games/common/audio/cue_names.h"
 #include "games/common/campaign/game_internal.h"
+#include "games/common/combat/fight_pace.h"
 #include "games/common/combat/wide/wide_math.h"
 #include "games/common/hooks/page_keys.h"
 #include "games/common/preferences.h"
@@ -518,6 +519,8 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
     a.numbers = data().fight_numbers;
     a.shape = data().fight_shape;
     a.world_numbers = data().fight_world;
+    // (The game may make its fights faster as a whole; the copies of this fight are taken to it.)
+    combat::apply_pace(a.numbers, a.world_numbers, a.shape);
     a.effects = std::make_shared<const combat::fight_effects>(data().fight_effects);
     a.hit_effects_on = hit_effects_;
     a.sprites = blow_art_for(data().fight_effects);

@@ -12,6 +12,10 @@
 -- to a turn. The ships' sizes are those of their models (`models/fleet.*.json`), and a model is named by its place in
 -- its fleet's list: `0x100` is the first, `0x101` the second.
 --
+-- THE PACE. Every speed, acceleration and distance written here is for a fight at a pace of 100; `paced` takes it to the
+-- pace the game's rules give (`pace_percent` in `rules/fight_world.json`), so that the one number there makes the whole
+-- fight faster and bigger by as much. Turns, times (frames), sizes, hit points and damage are not paced.
+--
 -- The ships fly by thrust, as the tug does with its flight assist on (`thrust_flight`): a ship's velocity is its own,
 -- turning leaves it where it was, and each frame its engines move it by at most `accel` toward the nose times the speed
 -- asked for (`want_speed`, held to the top speed). So a ship that turns drifts and overshoots, and a heavy one takes long
@@ -23,12 +27,16 @@
 -- `fight.impact(i)` and, after a ram, turns away for a while. The kites have no engines: a kite that is rammed drifts on
 -- for ever at the speed it was thrown, as does a tug with no power cells: the fights keep no timeout and no brake.
 -- A ram costs by the speed the two meet at (`damage_ref_speed` 330 in `rules/fight_world.json`), and nothing below
--- `damage_floor_speed` (220), which the hammer's top speed is under.
--- Nothing here wraps: the fleets start six to nine thousand units off, and come in at their own speeds. A bolt leaves with
--- the velocity of the ship that fires it plus its own `BOLT_SPEED` (`shots_inherit_velocity`), and a ship drifts, so a ship
--- does not put its nose on the tug to fire: it puts it where its bolt, with the ship's own way added, goes to the tug
--- (`bolt_place`). It leads none of the tug's own way (`TARGET_LEAD`), so a tug that keeps moving gets out from under.
+-- `damage_floor_speed` (220); neither is paced, so at a pace of 200 a hammer at its top speed (240) rams at a cost.
+-- Nothing here wraps: the hammers' and skiffs' fleets start seven to ten thousand units off (paced), and come in at their
+-- own speeds. A bolt leaves with the velocity of the ship that fires it plus its own `BOLT_SPEED`
+-- (`shots_inherit_velocity`), and a ship drifts, so a ship does not put its nose on the tug to fire: it puts it where its
+-- bolt, with the ship's own way added, goes to the tug (`bolt_place`). It leads none of the tug's own way
+-- (`TARGET_LEAD`), so a tug that keeps moving gets out from under.
 local ss = starspeed
+
+-- A speed, an acceleration or a distance of this file, at the fight's pace.
+local function paced(n) return n * fight.pace // 100 end
 
 -- The ships' numbers: hull (a ship is gone when it has taken twice its hull; the tug's lance does 150 a hit with its
 -- two lenses and a shot comes every 0.35 seconds, so a hammer takes some forty-three hits, a skiff seventeen and a spark
@@ -60,7 +68,7 @@ local bolts = {
   dart = { damage = 40, life = 60, model = 3, cooldown = 6 },
 }
 
--- How fast a bolt flies (units a second: 125 a frame).
+-- How fast a bolt flies (units a second: 125 a frame, at a pace of 100).
 local BOLT_SPEED = 1000
 
 -- The share (percent) of the tug's own velocity (or a craft's) that a ship leads when it fires: none.
@@ -99,16 +107,17 @@ local function ship_at(kind, species, x, y, z, heading)
   local s = fight.object(n)
   local stats = ships[kind]
   s.category, s.owner, s.model = 5, species, stats.model
-  s.hull, s.radius, s.top_speed, s.turn_rate = stats.hull, stats.radius, stats.top_speed, stats.turn_rate
+  local top = paced(stats.top_speed)
+  s.hull, s.radius, s.top_speed, s.turn_rate = stats.hull, stats.radius, top, stats.turn_rate
   s.mass = stats.mass
   s.hold_mass = stats.hold_mass or 0
-  s.accel = stats.accel
+  s.accel = paced(stats.accel)
   s.thrust_flight = stats.accel > 0 and 1 or 0
   s.bank_gain, s.bank_limit = BANK_GAIN, BANK_LIMIT
   s.x, s.y, s.z = x, y, z
   s.previous_x, s.previous_y, s.previous_z = x, y, z
   s.heading, s.pitch, s.roll = heading, 0, 0
-  s.speed, s.want_speed = stats.top_speed, stats.top_speed
+  s.speed, s.want_speed = top, top
   s.target, s.cooldown, s.mode, s.flag_36, s.light = 0, 0, 0, 0, 0
   return n
 end
@@ -177,10 +186,11 @@ local function bolt_place(i, at)
   local vz = theirs.z * TARGET_LEAD // 100 - mine.z
   local dx, dy, dz = t.x - s.x, t.y - s.y, t.z - s.z
   local x, y, z = dx, dy, dz
+  local bolt_speed = paced(BOLT_SPEED)
   -- (How far the bolt goes of itself gives how long the two velocities have to act; a few goes settle it.)
   for _ = 1, 3 do
     local far = length(x, y, z)
-    x, y, z = dx + vx * far // BOLT_SPEED, dy + vy * far // BOLT_SPEED, dz + vz * far // BOLT_SPEED
+    x, y, z = dx + vx * far // bolt_speed, dy + vy * far // bolt_speed, dz + vz * far // bolt_speed
   end
   return s.x + x, s.y + y, s.z + z
 end
@@ -222,7 +232,7 @@ local function steer_clear(i, speed, look)
       if vv > 0 then when = math.max(0, 8 * (px * vx + py * vy + pz * vz) // vv) end
       if when < soonest then
         local mx, my, mz = px - vx * when // 8, py - vy * when // 8, pz - vz * when // 8
-        local need = s.radius + o.radius + ROOM
+        local need = s.radius + o.radius + paced(ROOM)
         if mx * mx + my * my + mz * mz < need * need then
           -- (Dead ahead there is no side it is on: it goes across, to the right or left by its index.)
           if abs(mx) + abs(my) + abs(mz) < need // 4 then
@@ -289,11 +299,11 @@ end
 local function fire(i, kind, side, range)
   local s = fight.object(i)
   local bolt = bolts[kind]
-  local n = fight.fire_bolt(i, side, math.max(0, range or 1800), bolt.damage, bolt.life)
+  local n = fight.fire_bolt(i, side, math.max(0, range or paced(1800)), bolt.damage, bolt.life)
   if n >= 0 then
     local shot = fight.object(n)
     shot.category, shot.owner, shot.model = 1, s.owner, bolt.model
-    shot.speed = BOLT_SPEED
+    shot.speed = paced(BOLT_SPEED)
   end
   s.cooldown = bolt.cooldown
 end
@@ -303,7 +313,8 @@ local function cool(s)
   if s.cooldown > 0 then s.cooldown = s.cooldown - 1 end
 end
 
--- The Vellid's kites: two of them, a little way off and a little apart.
+-- The Vellid's kites: two of them, a little way off and a little apart. (Their places are not paced: they are there to be
+-- looked at while talking, and have no engines.)
 ss.species_maker("ebb_kites", {
   spawn = function(_, _)
     struck = {}
@@ -364,13 +375,13 @@ local function hammer_thinks(i, s)
     head_for(i, s.x + hammers.x, s.y + hammers.y, s.z + hammers.z, 2)
     s.timer = s.timer - 1
     local behind = hammers.x * dx + hammers.y * dy + hammers.z * dz < 0
-    if (behind and a.gap >= COME_ABOUT_GAP) or s.timer <= 0 then s.mode = 0 end
+    if (behind and a.gap >= paced(COME_ABOUT_GAP)) or s.timer <= 0 then s.mode = 0 end
     return
   end
   local x, y, z = bolt_place(i, 0)
   local sighted = head_for(i, x, y, z, 2)
   if abs(sighted.yaw_error) > CHARGE_ON then s.want_speed = s.top_speed // 4 end
-  if a.gap <= HOLD_OFF_GAP and abs(a.yaw_error) < HOLD_OFF_AHEAD then
+  if a.gap <= paced(HOLD_OFF_GAP) and abs(a.yaw_error) < HOLD_OFF_AHEAD then
     local offset = s.radius * (hammers.passes == 0 and CLOSE_PASS or WIDE_PASS) // 4
     local across = (hammers.passes & 1) == 0 and 1 or -1
     local flat = math.max(1, root(dx * dx + dy * dy))
@@ -378,19 +389,19 @@ local function hammer_thinks(i, s)
     hammers.passes = hammers.passes + 1
     return
   end
-  if a.gap < HAMMER_NEAR then
+  if a.gap < paced(HAMMER_NEAR) then
     -- (Close in and not lined up: it goes on the way it is going, and out.)
     local v = fight.velocity(i)
-    if v.x * dx + v.y * dy + v.z * dz < 0 and length(v.x, v.y, v.z) > FOLLOW_PACE then
+    if v.x * dx + v.y * dy + v.z * dz < 0 and length(v.x, v.y, v.z) > paced(FOLLOW_PACE) then
       take_line(s, v.x, v.y, v.z)
     else
       take_line(s, -dx, -dy, -dz)
     end
     return
   end
-  if fight.phase == 2 and s.cooldown == 0 and a.gap < HAMMER_RANGE and abs(sighted.yaw_error) < 0x0600
+  if fight.phase == 2 and s.cooldown == 0 and a.gap < paced(HAMMER_RANGE) and abs(sighted.yaw_error) < 0x0600
       and abs(sighted.pitch_error) < 0x0600 then
-    fire(i, "heavy", 0, a.gap + 2400)
+    fire(i, "heavy", 0, a.gap + paced(2400))
   end
 end
 
@@ -398,11 +409,11 @@ end
 -- with no hammer, closes on the tug).
 local function spark_thinks(i, s)
   if drawing_off(i, s) then return end
-  if fight.aim_at(i, 0).gap < SPARK_CLEAR then
+  if fight.aim_at(i, 0).gap < paced(SPARK_CLEAR) then
     turn_from(i, 0)
     return
   end
-  fight.retarget_nearest(i, 3000)
+  fight.retarget_nearest(i, paced(3000))
   local chasing = s.target ~= 0
   local leader_there = hammers.leader >= 0 and alive(hammers.leader)
   if chasing or not leader_there then
@@ -410,7 +421,7 @@ local function spark_thinks(i, s)
     head_for(i, x, y, z, 2)
     -- (It closes on the tug but slows to a stand-off short of it, and holds its place there firing.)
     if s.target == 0 then
-      local gap = fight.aim_at(i, 0).gap - SPARK_STANDOFF
+      local gap = fight.aim_at(i, 0).gap - paced(SPARK_STANDOFF)
       s.want_speed = gap > 0 and slowing(s, gap, 0) or 0
     else
       s.want_speed = s.top_speed
@@ -422,28 +433,28 @@ local function spark_thinks(i, s)
     local v = fight.velocity(hammers.leader)
     local vx, vy, vz = v.x, v.y, v.z
     local gap = fight.aim_at(i, hammers.leader).gap
-    if gap > FORMATION_GAP then
+    if gap > paced(FORMATION_GAP) then
       local far = math.max(1, fight.distance(i, hammers.leader))
-      local close = slowing(s, gap - FORMATION_GAP, 60)
+      local close = slowing(s, gap - paced(FORMATION_GAP), paced(60))
       vx = vx + (head.x - s.x) * close // far
       vy = vy + (head.y - s.y) * close // far
       vz = vz + (head.z - s.z) * close // far
     end
-    local pace = length(vx, vy, vz)
-    if pace >= FOLLOW_PACE then
+    local way = length(vx, vy, vz)
+    if way >= paced(FOLLOW_PACE) then
       head_for(i, s.x + vx * 8, s.y + vy * 8, s.z + vz * 8, 2)
     else
       local x, y, z = bolt_place(i, 0)
       head_for(i, x, y, z, 2)
     end
-    s.want_speed = math.min(pace, s.top_speed)
+    s.want_speed = math.min(way, s.top_speed)
   end
   if steer_clear(i, s.top_speed // 2, 40) then return end
   local at = fight.aim_at(i, s.target)
   local line = shot_at(i, s.target)
-  if fight.phase == 2 and s.cooldown == 0 and at.gap < 3200 and abs(line.yaw_error) < 0x0600
+  if fight.phase == 2 and s.cooldown == 0 and at.gap < paced(3200) and abs(line.yaw_error) < 0x0600
       and abs(line.pitch_error) < 0x0600 then
-    fire(i, "light", i & 3, at.gap + 1600)
+    fire(i, "light", i & 3, at.gap + paced(1600))
   end
 end
 
@@ -451,11 +462,11 @@ ss.species_maker("ebb_hammers", {
   spawn = function(_, level)
     hammers.leader, hammers.passes = -1, 0
     struck = {}
-    if level >= 1 then hammers.leader = ship_at("hammer", 3, 0, 9000, 0, 0x8000) or -1 end
+    if level >= 1 then hammers.leader = ship_at("hammer", 3, 0, paced(9000), 0, 0x8000) or -1 end
     -- (Two sparks alone start nearer than the hammer's escort does, which falls in behind it.)
-    local y = level >= 1 and 9400 or 7000
-    ship_at("spark", 3, -2600, y, 750, 0x8000)
-    ship_at("spark", 3, 2600, y, -750, 0x8000)
+    local y = paced(level >= 1 and 9400 or 7000)
+    ship_at("spark", 3, paced(-2600), y, paced(750), 0x8000)
+    ship_at("spark", 3, paced(2600), y, paced(-750), 0x8000)
   end,
   think = function(_, i, _)
     local s = fight.object(i)
@@ -491,7 +502,7 @@ ss.species_maker("ebb_skiffs", {
     local places = { { -5000, 8500, 0x8000 }, { 5000, 8500, 0x8000 }, { -9300, -3000, 0 } }
     for k = 1, count do
       local place = places[k]
-      local n = ship_at("skiff", 4, place[1], place[2], 0, place[3])
+      local n = ship_at("skiff", 4, paced(place[1]), paced(place[2]), 0, place[3])
       if n then
         fight.object(n).mode = 0
         skiffs.size = skiffs.size + 1
@@ -517,11 +528,13 @@ ss.species_maker("ebb_skiffs", {
       -- Circling: close on the gap, then turn along it, at half speed, leaning in while it is wide of the gap (a ship
       -- that drifts runs wide of the way its nose goes). The first to be ready, and only when none is darting, darts in.
       s.want_speed = s.top_speed // 2
-      if a.gap > CIRCLE_GAP + 1000 then
+      local circle, wide = paced(CIRCLE_GAP), paced(CIRCLE_GAP + 1000)
+      if a.gap > wide then
         s.want_yaw = urge(a.yaw_error, 2)
-        s.want_speed = slowing(s, a.gap - CIRCLE_GAP - 1000, s.top_speed // 2)
+        s.want_speed = slowing(s, a.gap - wide, s.top_speed // 2)
       else
-        local lean = between((a.gap - CIRCLE_GAP) * 6, -0x1000, 0x2000)
+        -- (Six angle units for each unit wide of the gap at a pace of 100: the same lean for the same share of it.)
+        local lean = between((a.gap - circle) * 600 // fight.pace, -0x1000, 0x2000)
         local side = (i & 1) == 0 and 1 or -1
         s.want_yaw = urge(wrap(a.yaw_error + side * (QUARTER - lean)), 1)
       end
@@ -545,11 +558,11 @@ ss.species_maker("ebb_skiffs", {
       local line = head_for(i, x, y, z, 2)
       s.want_speed = abs(line.yaw_error) < DART_LINED_UP and s.top_speed * DART_PACE // 4 or s.top_speed // 2
       s.timer = s.timer - 1
-      if fight.phase == 2 and s.cooldown == 0 and a.gap < 2400 and abs(line.yaw_error) < DART_ACROSS then
-        fire(i, "dart", 0, a.gap + 1600)
+      if fight.phase == 2 and s.cooldown == 0 and a.gap < paced(2400) and abs(line.yaw_error) < DART_ACROSS then
+        fire(i, "dart", 0, a.gap + paced(1600))
         s.flag_36 = 1
       end
-      if a.gap < BREAK_CLOSE or (a.gap < BREAK_GAP and s.flag_36 ~= 0) or s.timer <= 0 then
+      if a.gap < paced(BREAK_CLOSE) or (a.gap < paced(BREAK_GAP) and s.flag_36 ~= 0) or s.timer <= 0 then
         s.mode = 2
         s.timer = 40
       end

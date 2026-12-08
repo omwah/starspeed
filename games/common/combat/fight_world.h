@@ -150,6 +150,11 @@ struct fight_world {
     /// power (they are read at this percent too), so this changes the top speed and not the thrust
     /// or the torque, and the cockpit's speed slider shows the speed at the same share.
     int player_speed_percent = 100;
+    /// How fast the fights are, in percent: every speed and acceleration of what flies, and the
+    /// distances flown and seen over, are taken at this share (`fight_pace.h` says which numbers,
+    /// and which stay), so that what takes a second still takes a second. The numbers of the
+    /// files are written for 100. 100: nothing is changed.
+    int pace_percent = 100;
 
     // Scenery: bodies that are in the fight's space and not part of its fighting.
     /// The most bodies of scenery a fight may hold: a world, a sun, a ring that does not turn with

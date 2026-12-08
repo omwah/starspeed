@@ -1,6 +1,7 @@
 #include "games/common/combat/wide/wide_world.h"
 
 #include "core/fnv.h"
+#include "games/common/combat/fight_pace.h"
 #include "games/common/combat/wide/gyro.h"
 #include "games/common/world/species_ids.h"
 
@@ -3215,8 +3216,9 @@ int wide_world::wingman_fly(int chosen) {
     const std::int32_t ticks = std::max(1, env_.frame_ticks);
     me.want_yaw = std::clamp(yaw, -turn, turn) * ticks;
     me.want_pitch = std::clamp(pitch, -turn, turn) * ticks;
-    me.speed = me.speed < speed ? std::min(speed, me.speed + wingman_speed_step)
-                                : std::max(speed, me.speed - wingman_speed_step);
+    const std::int32_t step = at_pace(wingman_speed_step, numbers_.pace_percent);
+    me.speed =
+        me.speed < speed ? std::min(speed, me.speed + step) : std::max(speed, me.speed - step);
 
     if (breaking || settling || gap > numbers_.wingman_fire_range)
         return -1;

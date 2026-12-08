@@ -26,14 +26,14 @@ void advance(space_object& o, const flight_math& math, std::int16_t ticks) {
                                math.sin(o.pitch)));
 }
 
-void throttle::slower() {
-    target = static_cast<std::int16_t>(target - 10);
+void throttle::slower(int step) {
+    target = static_cast<std::int16_t>(target - step);
     if (target < 0)
         target = 0;
 }
 
-void throttle::faster(const space_object& ship) {
-    target = static_cast<std::int16_t>(target + 10);
+void throttle::faster(const space_object& ship, int step) {
+    target = static_cast<std::int16_t>(target + step);
     if (ship.top_speed < target)
         target = ship.top_speed;
 }

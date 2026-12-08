@@ -369,8 +369,10 @@ int wide_sound(lua_State* s, const std::weak_ptr<binding>& weak, int) {
     return 0;
 }
 
-/// The one value only a wide fight's `fight` has: true.
+/// The values only a wide fight's `fight` has: `wide`, true, and `pace`, the fight's pace in
+/// percent (`fight_world::pace_percent`), which a script's own speeds and distances are taken at.
 constexpr const char* wide_flag_name = "wide";
+constexpr const char* wide_pace_name = "pace";
 
 /// The functions only a wide fight has.
 const fight_function wide_only_functions[] = {
@@ -647,6 +649,10 @@ void binding::make(const std::shared_ptr<binding>& self) {
         // true here and is no name of the flat world's `fight`, which refuses it.)
         if (std::strcmp(name, wide_flag_name) == 0) {
             lua_pushboolean(s, 1);
+            return 1;
+        }
+        if (std::strcmp(name, wide_pace_name) == 0) {
+            lua_pushinteger(s, w.numbers().pace_percent);
             return 1;
         }
         for (const auto& value : fight_values)
@@ -942,6 +948,7 @@ std::vector<std::string_view> wide_fight_names() {
     for (const auto& function : wide_only_functions)
         names.push_back(function.name);
     names.push_back(wide_flag_name);
+    names.push_back(wide_pace_name);
     return names;
 }
 

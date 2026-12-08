@@ -40,6 +40,7 @@ target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_hai
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_story_test.cpp) # its story: the days, the tide, the oath, the Log and three play-throughs
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_items_test.cpp) # what its items do: pods mine, craft and buoys launch, plating takes the hits
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_pacing_test.cpp) # how long its fights last, flown with the keys
+target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_pace_test.cpp) # the one number that makes its fights faster, and nothing passing through anything at the highest of it
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_timing_test.cpp) # how long a whole run takes a player
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_journeys_test.cpp) # the endings reached by journeys, their days and fuel, and Harbour arrived at on the days of the run
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_extras_test.cpp) # its Extras menu: the ship viewer and practice combat

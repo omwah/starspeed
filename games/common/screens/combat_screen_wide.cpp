@@ -2,6 +2,7 @@
 // the wide one. Each is reached by one line at the top of the function it stands for (see
 // `docs/contributing/wide_presentation.md`). The turret is flown the way the original's is: the
 // screen turns its own attitude and gives it to the turret's body, which no steering reaches.
+#include "games/common/combat/fight_pace.h"
 #include "games/common/flight/flight_math.h"
 #include "games/common/flight/motion.h"
 #include "games/common/flight/projection.h"
@@ -489,7 +490,8 @@ std::optional<flight_path_place> combat_screen::flight_path_now() const {
     if (!l.flight_path.shown || !fight)
         return std::nullopt;
     const auto& world = fight->world_ref();
-    if (world.motion_by_nose(0).speed < l.flight_path.least_speed)
+    if (world.motion_by_nose(0).speed <
+        combat::at_pace(l.flight_path.least_speed, assets_.world_numbers.pace_percent))
         return std::nullopt;
     const auto v = world.velocity_of(world.bodies[0]);
     const auto going = flight::camera_vector(fight->view_projection(0), v.x, v.y, v.z);

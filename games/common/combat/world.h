@@ -67,7 +67,7 @@ struct weapon_stats {
     std::array<std::uint8_t, types> parts{}; ///< the weapon count the object carries
     std::array<std::uint8_t, types>
         guidance{}; ///< 0 flies straight, anything else homes on a target
-    std::array<std::uint8_t, types> speed{};
+    std::array<int, types> speed{}; ///< (a game whose fights have a pace goes past a byte)
     int count = types; ///< how many of the three kinds the game has
     /// Where each kind starts relative to the ship (x across, y ahead, z up, in units), where a
     /// game gives it; a kind without one leaves from under the ship.

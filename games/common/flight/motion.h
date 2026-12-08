@@ -40,10 +40,12 @@ struct throttle {
     std::int16_t target = 0;
     /// `+`: full speed.
     void full(const space_object& ship) { target = ship.top_speed; }
-    /// `-`: ten less, not below zero.
-    void slower();
-    /// `=`: ten more, not above the ship's top speed.
-    void faster(const space_object& ship);
+    /// What a press of `-` or `=` changes the setting by, in the original games.
+    static constexpr int key_step = 10;
+    /// `-`: a step less, not below zero.
+    void slower(int step = key_step);
+    /// `=`: a step more, not above the ship's top speed.
+    void faster(const space_object& ship, int step = key_step);
 };
 
 /// What happened to the engines during an `accelerate` call.

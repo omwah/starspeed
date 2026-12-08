@@ -3,6 +3,7 @@
 #include "games/common/flight/attitude.h"
 #include "games/common/flight/flight_math.h"
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 
@@ -80,6 +81,9 @@ public:
     /// that much nearer the middle, and a thing is out of sight past the longer range.
     void set_reach(int percent) { reach_percent_ = percent < 1 ? 1 : percent; }
     int reach() const { return reach_percent_; }
+    /// The pace of the fight in percent (100: none): the radar sees that much farther again, and
+    /// shows it in the same field, as the things of such a fight are that much farther off.
+    void set_pace(int percent) { pace_percent_ = percent < 1 ? 1 : percent; }
     /// How far the radar sees at its level now, along any axis.
     int range() const;
     void zoom_out() { level_ = level_ < highest_level ? level_ + 1 : highest_level; }
@@ -108,6 +112,11 @@ private:
     int field_w_ = width, field_h_ = height;
     int level_ = default_level;
     int reach_percent_ = 100;
+    int pace_percent_ = 100;
+    /// The fittings' reach and the pace together, in percent.
+    std::int64_t seen_percent() const {
+        return std::max<std::int64_t>(1, std::int64_t{reach_percent_} * pace_percent_ / 100);
+    }
 };
 
 } // namespace starspeed::games::flight

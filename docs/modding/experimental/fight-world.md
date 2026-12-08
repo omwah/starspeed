@@ -83,6 +83,7 @@ Rigid bumps (see "Rigid bumps" below):
 | `thrust_accel` | the player's thrust (see "Thrust and the flight assist"): the most its engines change the player's velocity in a frame, in fine units a frame (a speed of 1 is 32 of them). 0: the speed-set flight, the throttle setting a speed along the nose | 0 to 1000000 | 0 |
 | `thrust_power_ref` | with `thrust_accel`: the power capacity (the player's top speed before `player_speed_percent`) at which the engines have the whole thrust; with power `p` they have `thrust_accel * min(p, thrust_power_ref) / thrust_power_ref`. 0: no tie to power | 0 to 32767 | 0 |
 | `player_speed_percent` | the player's top speed in a fight as a percent of its ship's power (the power the working parts give). Only the player's ship has it: a launched craft and the other ships keep their own speeds. `thrust_power_ref` and `hold_power_ref` stay in the ship's power, so this changes the top speed and not the thrust or the torque; the cockpit's speed slider shows the speed at the same share, so its `full` stays in power too | 1 to 1000 | 100 |
+| `pace_percent` | how fast the fights are: speeds, accelerations and the distances flown over are taken at this percent ([more](#the-pace-of-a-fight)) | 50 to 400 | 100 |
 | `reverse_fraction` | with `thrust_accel` and the assist off: per mille of the thrust the engines have pointing backward, used with the throttle at its least to take off forward motion along the nose. 0: none | 0 to 1000 | 0 |
 | `bolt_mass` | the mass of a bolt in thousandths of a mass unit; a bolt that strikes gives the body its momentum (see "Shots, blasts and recoil"). 0: none | 0 to 1000000 | 0 |
 | `blaster_bolt_mass` | the mass of a bolt of the blasters of a launched craft that is flown (a fighter), in the same thousandths: its recoil and the push on what it strikes follow from it. Damage, speed, life and all other bolts are the same. 0: `bolt_mass` | 0 to 1000000 | 0 |
@@ -598,6 +599,36 @@ ship), it breaks off to a side and does not come round again until it is three t
 drawn from a generator of its own. The console says the `wingman` line of `fight_words.json` the first time in a fight
 that it fires. Its state is in the fight's hash only while it is at work.
 
+## The pace of a fight
+
+`pace_percent` makes a game's fights faster as a whole, with one number. The numbers in the game's files are written
+for 100; at 200 everything flies twice as fast over twice the distances, so that a pass, an approach or a bolt's
+flight takes the time it took before. It is applied as each fight is made.
+
+Taken at the pace:
+
+- of `rules/fight.json`: `player_top_speed`, `probe_speed`, `gun_speed`, `bolt_speed`, `meeting_still_speed`,
+  `meeting_approach_gain`, `sight_range`, `bolt_range`, `come_home_distance`, `flee_distance` and the three
+  `*_sight_range`
+- of `rules/fight_world.json`: `player_speed_percent`, `thrust_accel`, `thrust_cancel`, `drift_decay`,
+  `unpowered_drift_decay`, `throttle_catch_up`, the maneuvering thrusters (`thruster_sway`, `thruster_heave`,
+  `thruster_surge`, `thruster_top` and the `craft_thruster_*` of the same), `recall_speed`, `recall_close_speed`,
+  `gunner_reach`, `wingman_range`, `wingman_guard`, `wingman_fire_range`, `wingman_clear`, `wingman_speed` and the
+  step the Wingman's speed changes by
+- of `rules/fight_shape.json`: each launch type's `speed`, `top_speed` and `accel`
+- of the cockpit: a launched craft's speed gauge (`speed_full`), the flight path marker's `least_speed`, the step of a
+  press of the throttle's keys and how far the radar sees. The speed slider, with its true speed, its mark along the
+  nose and its throttle tick, reads the speed over the paced `player_speed_percent`: it stands as high for the same share of the top speed,
+  and its `full` stays in power
+
+Not taken: times (shot lives, cooldowns, timers), turn rates, sizes and places on a hull, hit points and damage,
+masses, `damage_ref_speed` and `damage_floor_speed` (so a ram at the same share of top speed costs more at a faster
+pace), the push a craft is put out of its bay with, what a bump, a hit or a blast does and shows, the escape pod, the
+drive and arrival motions, scenery, sky and gravity. A species written in Lua takes its own speeds and distances at
+`fight.pace`; a species built into the program has numbers of its own, which are not paced.
+
+Each paced number is cut to a whole number, so a very small one (an `accel` of 1) does not take every pace exactly.
+
 ## How fast it is
 
 A fight of a few ships costs a few microseconds a frame, and a pile-up of 64 bodies about a millisecond; a
@@ -700,6 +731,9 @@ Things to know when a script writes:
   and `roll` read half a turn (32768) on. `s.pitch = s.pitch + 4096` on a ship that turns will not go over the top: turn
   such a ship with `want_yaw`, `want_pitch` and `turn_rate`. A body that does not turn in a frame reads back what was
   written.
+
+`fight.pace` is the fight's pace in percent ([the pace of a fight](#the-pace-of-a-fight)), 100 where the game gives
+none.
 
 A script that serves a flat fight and a wide one asks which it is in with `fight.wide`, which is true in a wide fight
 and is no name in a flat one (reading it there raises an error), so it is asked with `pcall`:

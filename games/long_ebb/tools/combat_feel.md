@@ -1,5 +1,9 @@
 # How the fights feel: what was found and what was done
 
+The speeds, accelerations and distances below are those of a pace of 100, as the game's files are written. The game's
+fights fly at `pace_percent` 200 (`rules/fight_world.json`): twice as fast over twice the distances, in the same times
+(the README, "Tuning the tug"). What a ram costs is by the speeds as they are flown, which are not paced back.
+
 The owner's playtest said that the combat view bent a ship out of shape as the view turned to the side ("a fishbowl"),
 that ships were bumped from much too far off and then stopped dead, and that the ships felt like toy models in front of
 the face and not like far-off things in space. This note records the causes and the numbers that answer them.

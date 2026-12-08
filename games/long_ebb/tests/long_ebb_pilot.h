@@ -33,9 +33,8 @@ using namespace starspeed;
 inline constexpr int ticks_a_second = 70;
 /// The most a fight is let run before it is called stuck: three minutes.
 inline constexpr int give_up_ticks = 180 * ticks_a_second;
-/// How many units a bolt of the tug's gun flies in one frame of the fight (its speed of 800, a
-/// frame being four ticks).
-inline constexpr double gun_units_a_frame = 100.0;
+/// The gap within which the pilot fires, for a fight at a pace of 100.
+inline constexpr int firing_gap = 4500;
 
 /// What one fight came to.
 struct fight_record {
@@ -205,6 +204,14 @@ inline fight_record fly_cockpit(games::headless_run& walk, games::screens::comba
     out.species = species, out.level = level, out.seed = seed;
     const auto watching = cockpit->watch();
     const auto& sim = cockpit->sim();
+    // What the pilot knows of the fight's numbers: how many units a bolt of the gun flies in one
+    // frame (a speed of 8 is a unit a frame of four ticks), and how near it fires from (the fight's
+    // pace takes both further).
+    const auto* const flown = sim.wide();
+    const double gun_units_a_frame =
+        flown ? flown->world_ref().env().numbers.gun_speed / 8.0 : 100.0;
+    const int fire_within =
+        flown ? firing_gap * flown->world_ref().numbers().pace_percent / 100 : firing_gap;
     const int working_at_start = working_parts(cockpit->ship_model());
     for (int i = 0; i < sim.count(); ++i) {
         const auto o = sim.at(i);
@@ -260,7 +267,7 @@ inline fight_record fly_cockpit(games::headless_run& walk, games::screens::comba
                         steering_key(a.yaw_error, a.pitch_error, std::max(0x20, tolerance / 4)))
                     walk.feed(key(turn, true));
                 aligned = std::abs(a.yaw_error) <= tolerance &&
-                          std::abs(a.pitch_error) <= tolerance && a.gap < 4500;
+                          std::abs(a.pitch_error) <= tolerance && a.gap < fire_within;
             }
             if (aligned != firing) {
                 walk.feed(key("key:return", aligned));

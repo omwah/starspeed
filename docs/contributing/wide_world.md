@@ -227,6 +227,7 @@ worst case, an extra 4 milliseconds at most for a frame in the crowd. No change 
 |---|---|---|
 | world | +-2^30 fine units (+-4,194,304 units, about 175 km) on each axis | a body that leaves it is removed as fled; the player's ship is held at the edge. A part riding on a ship at the edge may stand past it by its offset. Places are held to +-1.5 * 2^30 inside a frame, so nothing overflows 32 bits |
 | place written by a script (`x_fine`) | the edge, -2^30 to 2^30 - 1 | refused by the script's range check |
+| pace | `pace_percent` 50 to 400 (100: none), applied once to a fight's copies of its numbers as it is made (`combat::apply_pace`, `fight_pace.h`, from `campaign::make_combat`); the radar, the throttle's step, a craft's speed gauge, the Wingman's step and `fight.pace` read it | whole numbers rounded down; at 400 the distances a 16-bit read or a script's range check meets (how far a bolt is aimed, the sights) stay under 32767, and the leash and the flight of a fleeing ship are 32-bit compares; the radar marks nothing past 32767 along an axis |
 | speed | 32 bits; a frame moves `speed * move_ticks * 8` fine units. A speed of 32,000 moves 4,000 units a frame | the frame is cut into parts (below) |
 | drift | held to 2^24 fine units a frame for a bump | clamped |
 | mass | 1 to 65535 (0: the hull, and a hull of 0 is 1) | -- |

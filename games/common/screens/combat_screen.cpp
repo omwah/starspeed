@@ -1,3 +1,4 @@
+#include "games/common/combat/fight_pace.h"
 #include "games/common/combat/fight_shape.h"
 #include "games/common/combat/wide/wide_math.h"
 #include "games/common/controls/original_flight_controls.h"
@@ -141,6 +142,7 @@ combat_screen::combat_screen(assets a, core::shared_rng chance)
     scene_view_.window = scene_window();
     attitude_.orientation = flight::identity();
     radar_ = flight::radar(with_layout_ranges(assets_.layout, assets_.radar_tables));
+    radar_.set_pace(assets_.world_numbers.pace_percent);
     stars_.set_size(assets_.layout.stars);
     missile_stars_.set_size(assets_.layout.stars);
     setup_sky();
@@ -889,14 +891,16 @@ screen_action combat_screen::meeting_step(screen_context& ctx) {
         const auto moves = controls_->fly(ctx.input, situation());
         flight::space_object engines;
         engines.top_speed = static_cast<std::int16_t>(sim_->at(0).top_speed);
+        const int step =
+            combat::at_pace(flight::throttle::key_step, assets_.world_numbers.pace_percent);
         if (moves.faster == controls::throttle_move::all_the_way)
             throttle_.full(engines);
         else if (moves.faster == controls::throttle_move::step)
-            throttle_.faster(engines);
+            throttle_.faster(engines, step);
         if (moves.slower == controls::throttle_move::all_the_way)
             throttle_.target = 0;
         else if (moves.slower == controls::throttle_move::step)
-            throttle_.slower();
+            throttle_.slower(step);
     }
     // (A turn asked for is not made in a meeting, and is forgotten.)
     (void)controls_->take_turn(situation());
@@ -2159,14 +2163,17 @@ screen_action combat_screen::step(screen_context& ctx) {
         const auto moves = controls_->fly(ctx.input, situation());
         flight::space_object engines;
         engines.top_speed = static_cast<std::int16_t>(sim_->at(flown).top_speed);
+        // (A fight with a pace has its speeds that much higher: a step of the throttle too.)
+        const int step =
+            combat::at_pace(flight::throttle::key_step, assets_.world_numbers.pace_percent);
         if (moves.faster == controls::throttle_move::all_the_way)
             throttle.full(engines);
         else if (moves.faster == controls::throttle_move::step)
-            throttle.faster(engines);
+            throttle.faster(engines, step);
         if (moves.slower == controls::throttle_move::all_the_way)
             throttle.target = 0;
         else if (moves.slower == controls::throttle_move::step)
-            throttle.slower();
+            throttle.slower(step);
         if (asked.next_view)
             next_view();
         if (asked.next_window)
@@ -2971,9 +2978,11 @@ void combat_screen::draw_missile_gauges(const cockpit_layout::missile_place& pla
     craft.hull_rise = std::clamp(left * rise / hull, 0, 0x7FFF);
     // (The speed's piece is whole at 200 and a faster craft's rises past it, as in the original
     // games, unless the place says at what speed it is whole: then it stops there.)
-    craft.speed_rise = place.speed_full > 0
-                           ? std::clamp<int>(m.speed, 0, place.speed_full) * rise / place.speed_full
-                           : m.speed * rise / 200;
+    // (Both are speeds of the game's files, so a fight with a pace reads them at it.)
+    const int whole = combat::at_pace(place.speed_full > 0 ? place.speed_full : 200,
+                                      assets_.world_numbers.pace_percent);
+    craft.speed_rise =
+        (place.speed_full > 0 ? std::clamp<int>(m.speed, 0, whole) : m.speed) * rise / whole;
     // The blasters' charge, for a craft that has blasters.
     craft.charge_rise = m.weapons != 0 ? charge_rows(blaster_charge_, rise) : 0;
     // (A craft's own panel is where its pieces are cut from, where it has one.)

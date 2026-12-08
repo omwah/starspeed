@@ -302,7 +302,8 @@ A layout may show where the ship is really going, in a fight of the wide world:
 - It is drawn first of what is over the view: the target's mark and the sight are over it wherever they cross.
 - Where that point is out of the view, or behind, two open chevrons are put `inset` inside the view's edge, pointing
   the way to it; for a velocity within a few degrees of dead astern, at the foot of the view.
-- A ship slower than `least_speed` has none.
+- A ship slower than `least_speed` has none (a fight with a [pace](fight-world.md#the-pace-of-a-fight) takes it at the
+  pace).
 - Out of a window it is as that window sees it. The turret's view and the craft's views have none.
 - `rgb`, where given, is put in the palette entry `colour` while the cockpit is shown, as the sky's colours are.
 - It only shows the fight: nothing of the fight reads it.

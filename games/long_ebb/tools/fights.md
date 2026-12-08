@@ -30,6 +30,10 @@ The fleets:
 
 A bolt's damage is in points, and the tug's ship rules take a part for each 40 of them.
 
+Speeds and distances in the files and the script are written for a pace of 100; the game's fights fly at
+`pace_percent` 200 (`rules/fight_world.json`), twice as fast over twice the distances. The gaps above are the script's
+numbers (at 200: 2800 and 3000).
+
 Meeting a fleet on a journey (all three species are `hailable`):
 
 - The fleet is not rolled for when it is met. The cockpit holds the tug with the fleet in sight, the throttle works (the tug does
@@ -37,11 +41,11 @@ Meeting a fleet on a journey (all three species are `hailable`):
   `talk.on_journey` makes `ebb:where` give it no place), and its end decides. The talks set `ebb.parley`: 1 is peace (the tug
   flies on), 2 is an attack. The Sesh's toll is paid with a ballast ice or a loose part, or bluffed with a wager (won with
   respect or a wake line); the Orrow are answered at their challenge; the Vellid are only left.
-- Approach: the tug's speed rising by 10 within 30 frames (2 s; one step of the throttle) is an approach (`meeting_approach_gain`
+- Approach: the tug's speed rising by 10 (20 at the game's pace) within 30 frames (2 s; one step of the throttle) is an approach (`meeting_approach_gain`
   and `meeting_approach_frames` in `rules/fight.json`). The Vellid and the Sesh hail the tug and ask what it is doing (the
   `approach` line of their `hails`, up for 2 s, then the talk as a hail opens it). The Orrow are `warrior`s in `species.json`:
   they do not hail but warn the tug off (their `approach` line, 2 s) and the fight begins.
-- Standing still: the tug at a speed of 2 or less for 150 frames (10 s; `meeting_still_speed`, `meeting_still_frames`) has the
+- Standing still: the tug at a speed of 2 (4 at the game's pace) or less for 150 frames (10 s; `meeting_still_speed`, `meeting_still_frames`) has the
   species' attack rule rolled then (`species.json` `attacks`): when it attacks the fight opens, else the tug goes on. The Vellid never
   attack; the Sesh by standing and a coin; the Orrow at a grievance of 14 or more (a new game starts them at 16). While the tug
   moves the hold does not run, but a meeting is held at most 900 frames (60 s; `meeting_max_frames`): a tug that creeps along
@@ -68,25 +72,27 @@ time and how true its aim must be; set `EBB_PACING_REPORT` to a file to have the
 
 | Fleet | Length (seconds) | Parts lost of the tug's 22 (mean) | Notes |
 |---|---|---|---|
-| two sparks (the Orrow's small size) | 17 to 25 (19) | 2.5 | they start 7000 units off, come in at 225 (20 m/s), turn at 0x2000, slow to a stand-off 1500 short and fire every 40 frames; 6 bolts in a fight |
-| hammer and two sparks | 36 to 81 (46) | 8.0 | the hammer starts 9000 off (its sparks behind it, 9400) and comes at 120 (11 m/s) firing heavy bolts from 4000 off; the pilot, which stands still and shoots, destroys it first, at about 20 seconds, before it has reached the tug in 21 fights of 24; then the sparks fight on by themselves; 17 bolts in a fight; the tug ended once in 24 |
-| two skiffs (the gauntlet) | 20 to 22 (21) | 1.8 | the first two start 8500 ahead (5000 to either side) and dart in one at a time (turn rate 0x3000; half speed until the tug is within 0x1000 of the nose, then three quarters of the top speed), firing from 2400 off every 6 frames, break away at a gap of 1400 once they have fired (below 900 whatever they have done) and run when the first is lost; 5 bolts in a fight |
-| three skiffs | 28 to 30 (29) | 2.7 | the third comes in from 9800 off to the left and behind (9300, -3000); the nuisance: their hits upset the controls; 9 bolts in a fight |
-| kites | none | none | they never fire, and a fight cannot be opened against them |
+| two sparks (the Orrow's small size) | 25 to 45 (30) | 5.0 | they start 14000 units off, come in at 450, turn at 0x2000, slow to a stand-off 3000 short and fire every 40 frames; 13 bolts in a fight |
+| hammer and two sparks | 47 to 104 (60) | 9.3 | the hammer starts 18000 off (its sparks behind it, 18800) and comes at 240 firing heavy bolts from 8000 off; 24 bolts in a fight; the tug ended 4 times in 24 |
+| two skiffs (the gauntlet) | 24 to 42 (28) | 3.0 | the first two start 17000 ahead (10000 to either side) and dart in one at a time (turn rate 0x3000; half speed until the tug is within 0x1000 of the nose, then three quarters of the top speed of 1150), firing from 4800 off every 6 frames, break away at a gap of 2800 once they have fired (below 1800 whatever they have done) and run when the first is lost; 10 bolts in a fight |
+| three skiffs | 31 to 46 (36) | 3.7 | the third comes in from 19500 off to the left and behind; the nuisance: their hits upset the controls; 15 bolts in a fight |
+| kites | none | none | they never fire, and a fight cannot be opened against them; their places are not paced (they are there to be looked at) |
 
-(24 seeds of each, with the starting tug: the numbers are not a promise of any one fight, and the difficulty is not tuned
-yet: the speeds and engines are new, and the damage, hulls and weapons are as they were.)
+(24 seeds of each, with the starting tug at a pace of 200: the numbers are not a promise of any one fight, and the
+difficulty is not tuned yet: the ships stand twice as far off and look half as large, so fewer of the tug's bolts hit,
+and the damage, hulls and weapons are as they were.)
 
-The hammer's passes are seen against a tug that lasts longer than the pacing pilot's fights do. With a tug that sits still
-and is kept whole it makes some twelve passes in ten minutes (about 30 seconds from taking its line to coming about, and
-three or four bolts in each charge) and never touches it. A tug that flies across its path at full speed the whole time
-runs into the hammer's line about twice in three minutes; one that steps aside only while the hammer comes at it, about
-once in eight minutes.
+The hammer's passes were measured at a pace of 100, against a tug that lasts longer than the pacing pilot's fights do.
+With a tug that sits still and is kept whole it made some twelve passes in ten minutes (about 30 seconds from taking its
+line to coming about, and three or four bolts in each charge) and never touched it. A tug that flies across its path at
+full speed the whole time ran into the hammer's line about twice in three minutes; one that steps aside only while the
+hammer comes at it, about once in eight minutes.
 
-A ram is cheaper than it was. `damage_floor_speed` is 220 (below it a ram costs nothing) and the hammer's top speed is
-now 120, so a hammer at its own speed costs nothing, on a still tug or on one flying at it (210): to be looked at with the
-difficulty. A struck ship that cannot thrust (a kite, or the tug once its power cells are gone) drifts on for ever at the
-speed it was thrown, as it should: there is no timeout and no automatic brake.
+A ram costs by the speeds, and `damage_floor_speed` (220, below which a ram costs nothing) and `damage_ref_speed` are
+not paced. At 200 a hammer at its top speed (240) rams a still tug for 42 points, a tug with four cell stacks or more
+flown into it, or the two head on, for up to the cap of 120; a skiff at its top speed costs 81. A struck ship that
+cannot thrust (a kite, or the tug once its power cells are gone) drifts on for ever at the speed it was thrown, as it
+should: there is no timeout and no automatic brake.
 
 A bolt or a missile leaves with the velocity of the ship that fired it plus its own (`shots_inherit_velocity` is 1 in
 `rules/fight_world.json`), and a ship drifts. So a ship does not point at the tug to fire: it points where its bolt, with
