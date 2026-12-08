@@ -280,11 +280,16 @@ def engine_room():
         else:
             columns.append({})
     lights = [list(places.room_centre(x, y, 16, 16, 32)) for x, y in r["lights"]]
+    # the fans turn: each one's pictures (pictures/room_fans.png) over its disc of the backdrop
+    fans = []
+    for k, frames in enumerate(places.room_fan_cuts()[0]):
+        _, hold, start, _ = places.ROOM_FAN_TURNS[k]
+        fans.append({"at": list(places.room_fan_box(k)[:2]), "frames": frames, "hold": hold, "start": start})
     tip = r["tip"]
     return {
         "space": [1920, 1080],
         "shape": "square",
-        "pictures": {"backdrop": "room_back", "sheet_a": "room_parts", "sheet_b": "room_marks"},
+        "pictures": {"backdrop": "room_back", "sheet_a": "room_parts", "sheet_b": "room_marks", "fans": "room_fans"},
         "font": {"name": "body", "index": 1},
         "rows": 1,
         "cuts_a": cuts_a,
@@ -307,6 +312,7 @@ def engine_room():
         "spare_count": {"colour": MARK, "fill": BLACK},
         "rack": rack(rack_cells),
         "refit": REFIT,
+        "fans": fans,
         # (Tab opens the room from the cockpit, and leaves it again.)
         "leave_actions": ["flight.engine_room"],
         "key_step": 32,

@@ -2,7 +2,8 @@
 
     blender --background --factory-startup --python tools/rooms.py -- <name|all> <out dir> [--quick N] [--flat]
 
-Each room is written as <out dir>/<name>.png (colour, with alpha where the room is clear); the
+Each room is written as <out dir>/<name>.png (colour, with alpha where the room is clear; room_fans as
+<name>.<fan>.<frame>.png, each fan's square of the engine room with its blades turned a step); the
 terrains also as <name>.shimmer.png (where their cycled colours go) and the speakers as
 <name>.<frame>.png (as many frames as vellid.py, orrow.py, sesh.py and warden.py, which build
 them, say). tools/pictures.py turns these into the game's indexed pictures.
@@ -147,6 +148,11 @@ def room_back():
     return machines.engine_room(common_mats(), stripes)
 
 
+def room_fans():
+    """The engine room's fans, turning: built in machines.py, which renders each fan's pictures itself."""
+    return machines.engine_room_fans(common_mats, stripes, sum(b"room_back"))
+
+
 def frame():
     """The window pages' frame, a screen deep in a bulkhead: built in cockpit_art.py."""
     return cockpit_art.frame(common_mats())
@@ -159,6 +165,7 @@ def chart_table():
 
 
 SCENES = {"cockpit": cockpit, "hornet_panel": hornet_panel, "trade_back": trade_back, "room_back": room_back,
+          "room_fans": room_fans,
           "frame": frame, "chart_table": chart_table}
 
 try:

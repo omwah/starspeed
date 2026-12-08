@@ -53,6 +53,7 @@ class Maker:
 
     def __init__(self, panel, mats):
         self.P, self.M, self.s = panel, mats, panel.s
+        self.fans = []  # each fan built: (x, y, r, its blades)
 
     def disc(self, x, y, r, z, depth, m, bevel=1.0, verts=48, hole=0.0, turn=0.0):
         """A round (or, with few `verts`, a many-sided) plate whose top is at z; `hole` bores it through."""
@@ -113,17 +114,26 @@ class Maker:
         M = self.M
         self.disc(x, y, r + 7, 9, 9, M["iron"], hole=r, bevel=1.5)
         self.disc(x, y, r + 0.5, 1.5, 1, M["black"], bevel=0)
-        for k in range(5):
-            a = turn + k * 72
-            bx, by = x + r * 0.58 * math.sin(R(a)), y - r * 0.58 * math.cos(R(a))
-            B.box(self.P.at(bx, by, 4.5), (r * 0.8 * self.s, r * 0.5 * self.s, 0.9 * self.s), M["steel_light"],
-                  0.3 * self.s, rot=(R(14), 0, R(90 - a)))
+        blades = [B.box((0, 0, 0), (r * 0.8 * self.s, r * 0.5 * self.s, 0.9 * self.s), M["steel_light"], 0.3 * self.s)
+                  for _ in range(places.ROOM_FAN_BLADES)]
+        self.fans.append((x, y, r, blades))
+        self.turn_fan(len(self.fans) - 1, turn)
         self.disc(x, y, r * 0.3, 8.5, 7, M["brass"], bevel=1.5)
         self.torus(x, y, 9, r * 0.66, 0.9, M["steel_light"])
         for a in (45, 135):
             dx, dy = r * math.sin(R(a)), r * math.cos(R(a))
             self.P.bar(x - dx, y + dy, x + dx, y - dy, 9, 0.9, M["steel_light"])
         self.studs(x, y, r + 3.6, 8, 9, M["steel_light"], 1.5, 22.5)
+
+    def turn_fan(self, fan, turn):
+        """Stands a fan's blades with the first `turn` degrees clockwise from straight up; nothing else of it
+        moves."""
+        x, y, r, blades = self.fans[fan]
+        for k, blade in enumerate(blades):
+            a = turn + k * 360.0 / len(blades)
+            bx, by = x + r * 0.58 * math.sin(R(a)), y - r * 0.58 * math.cos(R(a))
+            blade.location = self.P.at(bx, by, 4.5)
+            blade.rotation_euler = (R(14), 0, R(90 - a))
 
     def gauge(self, x, y, r, needle, z=6.0):
         """A brass pressure gauge with a pale face and a red needle."""
@@ -459,9 +469,8 @@ def hull(K, L, stripes):
     for y in (dy - 50, dy + 42):
         stripes(P, wall - 14, y, 28, 8, 1.6, M["stripe"], M["black"], 7)
     # fans in the after corners, a vent between them and the accumulators, a grating and a vent below
-    K.fan(60, 58, 30, 8)
-    K.fan(60, 392, 28, 34)
-    K.fan(L["eyes"]["at"][0] + 51, 152, 16, 20)
+    for x, y, r, turn in places.ROOM_FANS:
+        K.fan(x, y, r, turn)
     K.grille(112, 20, 110, 30, 5, 5)
     K.grille(dx + 46, 384, 52, 38, 5, 7, upright=True)
     P.box(108, 394, 106, 30, 4, 4, M["steel_dark"], 1.2)
@@ -510,11 +519,13 @@ def hull(K, L, stripes):
         K.disc(kx, ky, 6, 13, 6, M["rubber"], bevel=1.2, verts=20)
 
 
-def engine_room(common, stripes):
-    """Builds the room and says how to render it."""
+def engine_room(common, stripes, maker=None):
+    """Builds the room and says how to render it (`maker`, a list, is given the Maker it was built with)."""
     L = places.ROOM
     P = B.Panel(960, 540)
     K = Maker(P, materials(common))
+    if maker is not None:
+        maker.append(K)
     hull(K, L, stripes)
     drive(K, L)
     bank(K, L)
@@ -529,3 +540,23 @@ def engine_room(common, stripes):
     sx, sy = L["screens"]["at"]
     B.lamp(P.at(sx, sy, 50), 8, pal("signal", 12), radius=0.3)
     return dict(width=1920, height=1080, samples=48)
+
+
+def engine_room_fans(common, stripes, seed):
+    """The pictures the room's fans turn through. The room is built once more, with its own `seed`, and rendered
+    again and again with the blades a step further round and everything else as it was (the guard, the hub and
+    the shroud stand still, and the light and the shadows are the room's own); only each fan's part of it is
+    rendered (places.room_fan_rendered): `room_fans.<fan>.<frame>.png`."""
+    import os
+
+    def rendered(out, quick):
+        B.reset(seed=seed)
+        maker = []
+        made = engine_room(common(), stripes, maker)
+        for k, (count, _, _, _) in enumerate(places.ROOM_FAN_TURNS):
+            for frame in range(count):
+                maker[0].turn_fan(k, places.room_fan_angle(k, frame))
+                B.render(os.path.join(out, "room_fans.%d.%d.png" % (k, frame)), made["width"], made["height"],
+                         made["samples"], False, quick, places.room_fan_rendered(k))
+
+    return {"rendered": rendered}

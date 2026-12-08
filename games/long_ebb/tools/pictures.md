@@ -14,6 +14,7 @@ provenance check, which list every file in the game's directory.
     python3 tools/pictures.py tools/build .                    # pictures/*.png (the eight), pictures/systems/*, scenes/*
     python3 tools/pictures.py tools/build .                    # pictures/*.png (the nine), scenes/*
     python3 tools/sheets.py tools/build .                      # the seven sheets, pictures/sheets.cuts.json
+    blender --background --factory-startup --python "$PWD/tools/rooms.py" -- room_fans "$PWD/tools/build" && python3 tools/pictures.py tools/build . room_fans   # pictures/room_fans.png: the engine room's fans turning
     python3 tools/bodies.py .                                  # pictures/bodies/* (no Blender; --sheet <png> to look)
     python3 tools/suns.py .                                    # pictures/suns/* (no Blender; --sheet <png> to look)
     python3 tools/compass.py .                                 # pictures/compass_sheet.png, compass.cuts.json, gauge_sheet.png, gauge.cuts.json
@@ -92,6 +93,7 @@ in Oklab with an ordered dither of the lightness) and holds the PNG writer every
 | `pictures/craft_hornet_frame.png`, `craft_maul_frame.png` | 960 x 540 | what is laid over the craft's view: the fighter's canopy, the kamikaze craft's armoured shell (colour 0 shows the view) |
 | `pictures/title.png`, `frame.png` | 960 x 540 | title and menus; the window pages' backdrop (a screen deep in a bulkhead) |
 | `pictures/trade_back.png`, `room_back.png` | 1920 x 1080 | trade page, engine room (1920 x 1080 units) |
+| `pictures/room_fans.png` | 1024 x 546 | the engine room's three fans turning: 12, 14 and 9 pictures of each one's disc (124, 116 and 66 pixels across), colour 0 clear round it (see "Engine room" under the panels) |
 | `pictures/chart_table.png` | 1920 x 1080 | the star chart: a navigator's table with the map of the Shoal under its glass (1920 x 1080 units) |
 | `pictures/hit_effects.png` | 1024 x 672 | the sprites of a blow: strips of eight frames (64, 96 and 128 pixels square), and under them the pieces of a destroyed ship: strips of sixteen frames of 32 x 32; colour 0 clear (see "The sprites of a blow") |
 | `pictures/chart_dial.png` | 1280 x 960 | the star chart's dial: 41 needle frames of 160 x 160, one for each day of the run, eight to a row, colour 0 clear (see "The chart's dial") |
@@ -720,6 +722,17 @@ these rectangles from `places`. Choices made where the design left room:
   (84 pixel) wells. The tip's bed is `[44, 443, 840, 60]`: the part's name and two lines of its words (`tip` in
   `places.py`, in pixels), no larger than that; `tools/layouts.py` writes the `tip` record and each column's words
   from `words/screens.json` (`names.about`). `zones` are the boxes in which the pointer names a bay.
+  The three vent fans turn (`ROOM_FANS` in `places.py`: two of bore 30 and 28 in the after corners, at `[60, 58]`
+  and `[60, 392]`, and one of 16 by the eyes at `[846, 152]`). `room_back.png` has them standing; `room_fans.png`
+  has each one's disc again with its five blades a step further round, enough pictures to take a blade to where the
+  next was, after which the fan looks as it did: 12, 14 and 9 of them (`ROOM_FAN_TURNS`, with the ticks each is
+  shown, the picture it starts at and which way it goes; the second fan goes the other way). At 70 ticks a second a
+  blade passes in 0.34, 0.4 and 0.26 seconds, a whole turn in 1.7, 2.0 and 1.3: an easy pace, and no two in step.
+  `rooms.py -- room_fans` builds the room once more with the room's own seed and renders only the fans' parts of it
+  with the blades turned, so the guard, the hub and the shroud stand still and the light is the room's;
+  `pictures.py` cuts each picture to the disc inside the shroud (a pixel short of the bore), so nothing else of the
+  room is ever drawn over, and finds its colours as the room's are found. `tools/layouts.py` writes them as `fans`
+  of `layouts/engine_room.json`. A repaint of a fan must keep it inside that disc and clear of every socket.
 - **Window pages.** The window `[180, 80, 600, 380]` is plain black inside its frame.
 - **Star chart** (`CHART`, in 1920 x 1080 units; `tools/chart_table.py`). The table is rendered by `rooms.py`
   (`chart_table`), and `pictures.py` then draws the map under its glass and the legend's card, so only the 2D half

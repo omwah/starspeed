@@ -679,6 +679,19 @@ nlohmann::json to_json(const layout& l) {
                        {"sheet_a", l.pictures.sheet_a},
                        {"sheet_b", l.pictures.sheet_b}};
     out["font"] = {{"name", l.text_font.name}, {"index", l.text_font.index}};
+    if (!l.pictures.fans.empty()) {
+        out["pictures"]["fans"] = l.pictures.fans;
+        out["fans"] = json::array();
+        for (const auto& f : l.fans) {
+            json frames = json::array();
+            for (const auto& c : f.frames)
+                frames.push_back({c.x, c.y, c.w, c.h});
+            out["fans"].push_back({{"at", point_json(f.at)},
+                                   {"frames", frames},
+                                   {"hold", f.hold},
+                                   {"start", f.start}});
+        }
+    }
     out["rows"] = l.rows;
     out["clear"] = l.clear;
     out["backdrop_at"] = point_json(l.backdrop_at);
@@ -1155,6 +1168,8 @@ TEST(engine_room_layout, the_schema_names_every_key_the_reader_knows) {
     with_tip.spare_count = {true, 1, 2};
     with_tip.refit = {true, {1, 2, 40, 12}, "Refit", "Words.", 3, 4, 5};
     with_tip.leave_actions = {"a"};
+    with_tip.pictures.fans = "fans";
+    with_tip.fans = {{{1, 2}, {{0, 0, 4, 4}}, 2, 0}};
     const auto record = to_json(with_tip);
     const auto& top = schema.at("properties");
     for (const auto& [key, value] : record.items())
@@ -1175,6 +1190,8 @@ TEST(engine_room_layout, the_schema_names_every_key_the_reader_knows) {
             "picks");
     has_all(top.at("zones").at("items").at("properties"), record.at("zones")[0], "zones");
     has_all(top.at("refit").at("properties"), record.at("refit"), "refit");
+    has_all(top.at("fans").at("items").at("properties"), record.at("fans")[0], "fans");
+    has_all(top.at("pictures").at("properties"), record.at("pictures"), "pictures");
     auto racked_record = with_tip;
     racked_record.rack = {{{1, 2, 30, 20}}, {1, 1, 4, 4}, {1, 21, 4, 24}, 1, 2, 3};
     ASSERT_TRUE(top.contains("rack"));
@@ -2310,4 +2327,205 @@ TEST(engine_room_layout, a_part_knocked_out_shows_its_broken_picture_where_the_r
     EXPECT_FALSE(sc::read_engine_room_layout(bad.dump(), "layouts/engine_room.json", true));
     bad["board"][0]["broken"] = {9, 9, 9, 9};
     EXPECT_FALSE(sc::read_engine_room_layout(bad.dump(), "layouts/engine_room.json", true));
+}
+
+// --- The fans ---
+
+namespace {
+
+/// The plain room with two fans clear of everything else in it: the first of three pictures of
+/// 6 x 6, each shown for two ticks, from the second; the other of two of 4 x 4, three ticks each.
+layout fan_layout() {
+    auto l = plain_layout();
+    l.pictures.fans = "fans";
+    l.fans = {{{280, 100}, {{0, 0, 6, 6}, {6, 0, 6, 6}, {12, 0, 6, 6}}, 2, 1},
+              {{290, 120}, {{0, 6, 4, 4}, {4, 6, 4, 4}}, 3, 0}};
+    return l;
+}
+
+/// The colour of a fan's picture on the sheet below.
+int fan_colour(int fan, int frame) {
+    return 40 + 10 * fan + frame;
+}
+
+/// The fans' sheet: each picture of one colour of its own, its first pixel left clear.
+sc::engine_room::assets loaded_with_fans(const layout& l) {
+    auto a = loaded(l);
+    content::image sheet;
+    sheet.width = 18, sheet.height = 10;
+    sheet.pixels.assign(18 * 10, 0);
+    for (std::size_t f = 0; f < l.fans.size(); ++f)
+        for (std::size_t k = 0; k < l.fans[f].frames.size(); ++k) {
+            const auto& c = l.fans[f].frames[k];
+            for (int y = c.y; y < c.y + c.h; ++y)
+                for (int x = c.x; x < c.x + c.w; ++x)
+                    sheet.pixels[static_cast<std::size_t>(y * 18 + x)] = static_cast<std::uint8_t>(
+                        fan_colour(static_cast<int>(f), static_cast<int>(k)));
+            sheet.pixels[static_cast<std::size_t>(c.y * 18 + c.x)] = 0;
+        }
+    a.fan_sheet = std::make_shared<const content::image>(std::move(sheet));
+    return a;
+}
+
+/// The room as it is drawn when it has been open for `ticks`, everything else as at first.
+std::vector<std::uint8_t> room_after(const sc::engine_room& room, int ticks) {
+    auto ship = ship_in(0);
+    auto an = room.start();
+    an.fan_ticks = ticks;
+    render::indexed_renderer r(room.data().space);
+    r.set_palette(0, room.palette().colors);
+    room.draw(r, ship, an, -100, -100);
+    const auto pixels = r.pixels(0);
+    return {pixels.begin(), pixels.end()};
+}
+
+} // namespace
+
+TEST(engine_room_layout, the_fans_turn_with_the_clock_and_nothing_else_of_the_room_changes) {
+    const auto l = fan_layout();
+    const sc::engine_room room(loaded_with_fans(l));
+    const sc::engine_room still(loaded(plain_layout()));
+    const int across = l.space.width;
+    const auto first = room_after(room, 0);
+    const auto bare = room_after(still, 0);
+    ASSERT_EQ(first.size(), bare.size());
+    const auto in_a_fan = [&](int x, int y) {
+        return std::ranges::any_of(l.fans, [&](const layout::fan& f) {
+            return x >= f.at.x && y >= f.at.y && x < f.at.x + f.frames[0].w &&
+                   y < f.at.y + f.frames[0].h;
+        });
+    };
+    int changed = 0;
+    for (int ticks = 0; ticks < 40; ++ticks) {
+        const auto now = room_after(room, ticks);
+        for (std::size_t f = 0; f < l.fans.size(); ++f) {
+            const auto& fan = l.fans[f];
+            const int frame = (ticks / fan.hold + fan.start) % static_cast<int>(fan.frames.size());
+            // The picture the ticks have turned it to, and under its clear pixel the backdrop.
+            EXPECT_EQ(now[static_cast<std::size_t>((fan.at.y + 1) * across + fan.at.x + 1)],
+                      fan_colour(static_cast<int>(f), frame))
+                << "fan " << f << " after " << ticks << " ticks";
+            EXPECT_EQ(now[static_cast<std::size_t>(fan.at.y * across + fan.at.x)],
+                      bare[static_cast<std::size_t>(fan.at.y * across + fan.at.x)]);
+        }
+        // Outside the fans the room is what it is without them, whatever the time.
+        for (int y = 0; y < l.space.height; ++y)
+            for (int x = 0; x < across; ++x)
+                if (!in_a_fan(x, y))
+                    ASSERT_EQ(now[static_cast<std::size_t>(y * across + x)],
+                              bare[static_cast<std::size_t>(y * across + x)])
+                        << x << ", " << y << " after " << ticks << " ticks";
+        changed += now != first;
+    }
+    EXPECT_GT(changed, 20) << "the fans turn";
+    // A turn comes round: the first fan's after six ticks, the second's too, so both after six.
+    EXPECT_EQ(room_after(room, 6), first);
+    EXPECT_NE(room_after(room, 2), first);
+    EXPECT_NE(room_after(room, 3), room_after(room, 2));
+}
+
+TEST(engine_room_layout, a_room_without_fans_is_drawn_the_same_whatever_the_time) {
+    for (const auto& l : {plain_layout(), moved_layout(), wide_layout()}) {
+        const sc::engine_room room(loaded(l));
+        EXPECT_EQ(room_after(room, 0), room_after(room, 1));
+        EXPECT_EQ(room_after(room, 0), room_after(room, 977));
+        // Nothing more is drawn than was: the same pictures, lines and words.
+        auto ship = ship_in(0);
+        auto an = room.start();
+        recording_renderer r;
+        room.draw(r, ship, an, -100, -100);
+        EXPECT_EQ(sorted(r.seen), sorted(expected(l, 0, 0)));
+    }
+}
+
+TEST(engine_room_layout, the_screen_turns_the_fans_a_step_each_tick_and_not_each_drawing) {
+    const auto l = fan_layout();
+    games::combat::ship_systems ship;
+    const auto drawing = games::present::make_original_presentation();
+    games::session session(small_font(), games::ui::default_bindings(), content::font{},
+                           drawing.get());
+    session.screens().push(std::make_unique<sc::engine_room_screen>(
+        std::make_shared<const sc::engine_room>(loaded_with_fans(l)), ship));
+    const auto& fan = l.fans[0];
+    const auto shown = [&] {
+        const auto& frame = session.draw();
+        return frame.pixels[static_cast<std::size_t>((fan.at.y + 1) * frame.width + fan.at.x + 1)];
+    };
+    const int count = static_cast<int>(fan.frames.size());
+    const auto frame_of = [&](int colour) { return colour - fan_colour(0, 0); };
+    const int at_first = frame_of(shown());
+    ASSERT_GE(at_first, 0);
+    ASSERT_LT(at_first, count);
+    // Drawing again does not turn it.
+    for (int i = 0; i < 5; ++i)
+        EXPECT_EQ(frame_of(shown()), at_first);
+    // Each `hold` ticks it is a picture on, and comes round.
+    int before = at_first;
+    for (int step = 1; step <= 2 * count; ++step) {
+        for (int i = 0; i < fan.hold; ++i)
+            session.tick();
+        const int now = frame_of(shown());
+        EXPECT_EQ(now, (before + 1) % count) << "after " << step * fan.hold << " ticks";
+        before = now;
+    }
+    EXPECT_EQ(before, at_first);
+}
+
+TEST(engine_room_layout, the_reader_reads_fans_and_refuses_the_wrong_ones) {
+    const auto l = fan_layout();
+    const auto read = sc::read_engine_room_layout(to_json(l).dump(), "layouts/engine_room.json");
+    ASSERT_TRUE(read) << read.error().message;
+    EXPECT_TRUE(*read == l);
+    EXPECT_EQ(read->fans[0].hold, 2);
+    EXPECT_EQ(read->fans[0].start, 1);
+    // Left out, a fan is shown a tick a picture from its first.
+    auto plainer = to_json(l);
+    plainer["fans"][1].erase("hold");
+    plainer["fans"][1].erase("start");
+    const auto defaults = sc::read_engine_room_layout(plainer.dump(), "layouts/engine_room.json");
+    ASSERT_TRUE(defaults) << defaults.error().message;
+    EXPECT_EQ(defaults->fans[1].hold, 1);
+    EXPECT_EQ(defaults->fans[1].start, 0);
+    const auto none =
+        sc::read_engine_room_layout(to_json(plain_layout()).dump(), "layouts/engine_room.json");
+    ASSERT_TRUE(none);
+    EXPECT_TRUE(none->fans.empty());
+    EXPECT_TRUE(none->pictures.fans.empty());
+    struct bad_case {
+        std::function<void(nlohmann::json&)> change;
+        const char* said;
+    };
+    const std::vector<bad_case> cases{
+        {[](nlohmann::json& j) { j["pictures"].erase("fans"); }, "go together"},
+        {[](nlohmann::json& j) { j.erase("fans"); }, "go together"},
+        {[](nlohmann::json& j) { j["fans"][0]["hold"] = 0; }, "fans 0: 'hold'"},
+        {[](nlohmann::json& j) { j["fans"][0]["start"] = 3; }, "fans 0: 'start'"},
+        {[](nlohmann::json& j) { j["fans"][1]["frames"] = nlohmann::json::array(); },
+         "fans 1: 'frames' must be 1 to 64 pictures"},
+        {[](nlohmann::json& j) { j["fans"][1]["frames"][0] = {1, 2, 3}; }, "four whole numbers"},
+        {[](nlohmann::json& j) { j["fans"][1].erase("at"); }, "fans 1: 'at' is needed"},
+        {[](nlohmann::json& j) { j["fans"][0]["speed"] = 1; },
+         "fans 0: there is nothing called 'speed'"},
+        {[](nlohmann::json& j) {
+             for (int i = 0; i < 8; ++i)
+                 j["fans"].push_back(j["fans"][0]);
+         },
+         "'fans' must be a list of at most 8"},
+    };
+    for (const auto& c : cases) {
+        auto record = to_json(l);
+        c.change(record);
+        const auto refused = sc::read_engine_room_layout(record.dump(), "layouts/engine_room.json");
+        ASSERT_FALSE(refused) << c.said;
+        EXPECT_NE(refused.error().message.find(c.said), std::string::npos)
+            << refused.error().message;
+    }
+}
+
+TEST(engine_room_layout, a_pack_whose_fans_picture_is_not_there_stops) {
+    pack_files lacking(room_files(to_json(fan_layout()).dump()));
+    const auto refused = games::pack::read_pack_content(lacking.files);
+    ASSERT_FALSE(refused);
+    EXPECT_NE(refused.error().message.find("there is no picture 'fans'"), std::string::npos)
+        << refused.error().message;
 }

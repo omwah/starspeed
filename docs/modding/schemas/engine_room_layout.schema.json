@@ -9,14 +9,15 @@
     "space": {"description": "Units across and down (default 320 by 200).", "type": "array", "items": {"type": "integer", "minimum": 16, "maximum": 4096}, "minItems": 2, "maxItems": 2},
     "shape": {"description": "The shape of a unit (default tall).", "enum": ["tall", "square"]},
     "pictures": {
-      "description": "The pictures by name (pictures/<name>.png): the backdrop, whose palette is the room's, and the two sheets the others are cut from.",
+      "description": "The pictures by name (pictures/<name>.png): the backdrop, whose palette is the room's, the two sheets the others are cut from and, in a record with 'fans', the picture their frames are cut from.",
       "type": "object",
       "additionalProperties": false,
       "required": ["backdrop", "sheet_a", "sheet_b"],
       "properties": {
         "backdrop": {"$ref": "#/$defs/name"},
         "sheet_a": {"$ref": "#/$defs/name"},
-        "sheet_b": {"$ref": "#/$defs/name"}
+        "sheet_b": {"$ref": "#/$defs/name"},
+        "fans": {"description": "The picture the frames of 'fans' are cut from; given exactly when 'fans' is.", "$ref": "#/$defs/name"}
       }
     },
     "font": {
@@ -292,6 +293,22 @@
         "colour": {"description": "The words, and the frame while it is pointed at.", "$ref": "#/$defs/colour"},
         "fill": {"description": "Inside the frame.", "$ref": "#/$defs/colour"},
         "frame": {"description": "The frame, two units wide.", "$ref": "#/$defs/colour"}
+      }
+    },
+    "fans": {
+      "description": "Pieces of the backdrop that turn by themselves, whatever the ship does (at most 8): each is drawn over the backdrop and under everything else, a picture after another as the game's clock ticks. Left out (as in the original games' records), nothing more is drawn. Needs the picture 'fans' of 'pictures'.",
+      "type": "array",
+      "maxItems": 8,
+      "items": {
+        "type": "object",
+        "required": ["at", "frames"],
+        "additionalProperties": false,
+        "properties": {
+          "at": {"description": "Where its pictures' corner goes.", "$ref": "#/$defs/point"},
+          "frames": {"description": "Its pictures in turn, cut from the picture 'fans' of 'pictures': each [x, y, width, height]. Entry 0 is clear, so a picture may be any shape.", "type": "array", "minItems": 1, "maxItems": 64, "items": {"type": "array", "items": {"type": "integer", "minimum": 0, "maximum": 8191}, "minItems": 4, "maxItems": 4}},
+          "hold": {"description": "How many ticks of the game's clock each picture is shown (default 1; the clock ticks 70 times a second unless the player's settings say otherwise).", "type": "integer", "minimum": 1, "maximum": 1000},
+          "start": {"description": "The picture shown as the room opens (default 0).", "type": "integer", "minimum": 0, "maximum": 63}
+        }
       }
     },
     "leave_actions": {"description": "Input actions that leave the room as the back key does, such as the action that opens it from the cockpit (default none; at most 4; Alt held with the key does not count).", "type": "array", "maxItems": 4, "items": {"$ref": "#/$defs/name"}},

@@ -321,6 +321,64 @@ def room_centre(x, y, w, h, size):
     px, py = room_px(x + w / 2, y + h / 2)
     return (px - size // 2, py - size // 2)
 
+
+# The engine room's three vent fans (machines.py builds them, in the after corners and by the eyes): each one's
+# middle and the radius of its shroud's bore, in the sheet's units, and how its five blades stand in the room's
+# still picture (degrees clockwise). They turn in the game: ROOM_FAN_TURNS gives, fan by fan, how many pictures
+# take a blade to where the next one was (a fifth of a turn, after which the fan looks as it did), how many ticks
+# of the game's clock each is shown, which picture it starts at and which way it goes (1 clockwise, -1 the other
+# way). At 70 ticks a second that is a turn in 1.7, 2.0 and 1.3 seconds; the three are not in step.
+ROOM_FANS = ((60, 58, 30, 8), (60, 392, 28, 34), (_EYES_AT[0] + 51, 152, 16, 20))
+ROOM_FAN_TURNS = ((12, 2, 0, 1), (14, 2, 5, -1), (9, 2, 3, 1))
+ROOM_FAN_BLADES = 5
+ROOM_FAN_SHEET = 1024  # how wide the sheet of their pictures is
+
+
+def room_fan_disc(k):
+    """What turns of fan k, in pixels of the room's picture: the middle and the radius of the disc inside its
+    shroud (a pixel short of the bore, so that the shroud is never drawn over)."""
+    x, y, r, _ = ROOM_FANS[k]
+    return room_px(x, y) + (room_len(r) - 1,)
+
+
+def room_fan_box(k):
+    """The square of the room's picture that fan k's pictures are (x, y, side): its disc and no more."""
+    cx, cy, radius = room_fan_disc(k)
+    return (cx - radius, cy - radius, 2 * radius)
+
+
+def room_fan_rendered(k, margin=48):
+    """The part of the room's picture rendered for fan k's pictures (x, y, w, h): its square and `margin` pixels
+    round it, as far as the picture goes, so that the light that spills from what is bright is the room's."""
+    x, y, side = room_fan_box(k)
+    x0, y0 = max(0, x - margin), max(0, y - margin)
+    return (x0, y0, min(1920, x + side + margin) - x0, min(1080, y + side + margin) - y0)
+
+
+def room_fan_angle(k, frame):
+    """How fan k's blades stand in its picture `frame`."""
+    count, _, _, way = ROOM_FAN_TURNS[k]
+    return ROOM_FANS[k][3] + way * frame * (360.0 / ROOM_FAN_BLADES) / count
+
+
+def room_fan_cuts():
+    """Where each fan's pictures are on the sheet `room_fans`, fan by fan and in turn ([x, y, w, h]), and the
+    sheet's size: they are laid in rows, each fan starting a row."""
+    cuts, x, y = [], 0, 0
+    for k in range(len(ROOM_FANS)):
+        side = room_fan_box(k)[2]
+        if x:
+            x, y = 0, y + tall
+        tall, mine = side, []
+        for _ in range(ROOM_FAN_TURNS[k][0]):
+            if x + side > ROOM_FAN_SHEET:
+                x, y = 0, y + side
+            mine.append([x, y, side, side])
+            x += side
+        cuts.append(mine)
+    return cuts, (ROOM_FAN_SHEET, y + tall)
+
+
 FRAME = {"window": (180, 80, 600, 380)}
 
 TALK = {

@@ -28,6 +28,7 @@ public:
     /// The layout record with what it names loaded: the pictures, the palette and the font.
     struct assets : engine_room_layout {
         std::shared_ptr<const content::image> backdrop, sheet_a, sheet_b;
+        std::shared_ptr<const content::image> fan_sheet; ///< none in a record without fans
         content::palette palette;
         content::font font; ///< the words are set in this
     };
@@ -72,6 +73,9 @@ public:
         int chosen = -1;
         /// Whether the record's button that fits the ship as new is there (set by the screen).
         bool refit = false;
+        /// The ticks of the game's clock the room has been open, which turn the record's fans
+        /// (stepped by the screen; the drawing does not step it).
+        int fan_ticks = 0;
         void advance(const assets& a);
     };
 
@@ -175,7 +179,10 @@ private:
                    int pointer_y) const;
     assets assets_;
     std::vector<content::image> a_, b_;
+    std::vector<std::vector<content::image>> fans_; ///< each fan's frames
     render::view whole_screen() const;
+    /// The record's fans, each at the frame the ticks have turned it to.
+    void draw_fans(render::renderer& r, const animation& a) const;
     void sprite_a(render::renderer& r, int index, int x, int y) const;
     void sprite_b(render::renderer& r, int index, int x, int y) const;
 };

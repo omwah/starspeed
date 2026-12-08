@@ -3,7 +3,7 @@
     pictures.py <renders dir> <game dir> [name ...]
     pictures.py --lamps <game dir>        # paints the window lamps on pictures/cockpit.png as it stands
 
-Writes <game dir>/pictures/{cockpit,hornet_panel,trade_back,room_back,frame,title,ending,
+Writes <game dir>/pictures/{cockpit,hornet_panel,trade_back,room_back,room_fans,frame,title,ending,
 chart_table}.png, <game dir>/scenes/ending_{winter,cast,fair}.png with ending.json, ending_cast.json
 and ending_fair.json, <game dir>/scenes/<terrain>.png, <speaker>.png and their .json, <game dir>/scenes/<people>_ship.png
 and .json (the three ships from inside: terrains with no speaker of their own). Every
@@ -200,6 +200,32 @@ def room_back(src, game):
     px, py = places.room_px(x, y)
     fill(idx, (px, py, places.room_len(w), places.room_len(h)), BLACK)
     Q.write_indexed(os.path.join(game, "pictures", "room_back.png"), idx, P)
+
+
+def room_fans(src, game):
+    """The sheet of the engine room's fans turning: each fan's pictures, the blades a step on in each, clear
+    outside the disc inside its shroud so that nothing else of the room is drawn over. The colours are found as
+    the room's are, with the dither's pattern where the room's own has it."""
+    cuts, (width, height) = places.room_fan_cuts()
+    sheet = np.zeros((height, width), dtype=np.uint8)
+    for k, mine in enumerate(cuts):
+        cx, cy, radius = places.room_fan_disc(k)
+        x0, y0, side = places.room_fan_box(k)
+        yy, xx = np.mgrid[0:side, 0:side]
+        disc = np.hypot(xx + x0 - (cx - 0.5), yy + y0 - (cy - 0.5)) <= radius
+        rx, ry, rw, rh = places.room_fan_rendered(k)
+        for at, (x, y, w, h) in enumerate(mine):
+            rgba = load(src, "room_fans.%d.%d" % (k, at))
+            assert rgba.shape[:2] == (rh, rw), "room_fans.%d.%d is not its fan's part of the room" % (k, at)
+            # (the same spill of light as the room's, and the picture laid where it lies in a field of the
+            # dither's cells, so that the pattern joins the room's)
+            padded = np.zeros((rh + ry % 8, rw + rx % 8, 3), dtype=np.float32)
+            padded[ry % 8:, rx % 8:] = bloom(rgba[..., :3], 0.82, 0.35)
+            idx = Q.quantise(padded, dither=0.03, p=P)[ry % 8:, rx % 8:]
+            idx = idx[y0 - ry:y0 - ry + side, x0 - rx:x0 - rx + side].copy()
+            idx[~disc] = 0
+            sheet[y:y + h, x:x + w] = idx
+    Q.write_indexed(os.path.join(game, "pictures", "room_fans.png"), sheet, P)
 
 
 def frame(src, game):
@@ -402,6 +428,7 @@ def system(src, game, name):
 
 
 MAKERS = {"cockpit": cockpit, "hornet_panel": hornet_panel, "trade_back": trade_back, "room_back": room_back,
+          "room_fans": room_fans,
           "frame": frame, "title": title, "ending_scene": ending_scene, "ending": ending,
           "chart_table": chart_table.picture}
 for _t in TERRAINS:

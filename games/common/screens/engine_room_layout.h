@@ -28,7 +28,8 @@ namespace starspeed::games::screens {
 struct engine_room_layout {
     static constexpr int groups = 5, spare_columns = 11, spare_rows = 3, flash_places = 8;
     /// What bounds a record laid out for a ship of the game's own shape (it is untrusted input).
-    static constexpr int most_groups = 16, most_slots = 64, most_columns = 64, most_rack_cells = 32;
+    static constexpr int most_groups = 16, most_slots = 64, most_columns = 64, most_rack_cells = 32,
+                         most_fans = 8, most_fan_frames = 64;
 
     struct point {
         int x = 0, y = 0;
@@ -213,15 +214,26 @@ struct engine_room_layout {
         int colour = 0, fill = 0, frame = 0;
         friend bool operator==(const refit_button&, const refit_button&) = default;
     };
+    /// A fan: a piece of the backdrop that turns by itself, whatever the ship does. Its pictures
+    /// are cut from the picture `pictures.fans` names and drawn at `at`, over the backdrop and
+    /// under everything else, each for `hold` ticks of the game's clock, in turn from `start`. A
+    /// record without fans (the original games' have none) draws nothing more than it did.
+    struct fan {
+        point at;
+        std::vector<cut> frames;
+        int hold = 1, start = 0;
+        friend bool operator==(const fan&, const fan&) = default;
+    };
     /// A font by the name it is kept under, and which of the fonts kept there.
     struct font_ref {
         std::string name;
         int index = 0;
         friend bool operator==(const font_ref&, const font_ref&) = default;
     };
-    /// The pictures by name: the backdrop and the two sheets the others are cut from.
+    /// The pictures by name: the backdrop and the two sheets the others are cut from, and the
+    /// sheet of the fans' frames (empty: the record has no fans).
     struct picture_names {
-        std::string backdrop, sheet_a, sheet_b;
+        std::string backdrop, sheet_a, sheet_b, fans;
         friend bool operator==(const picture_names&, const picture_names&) = default;
     };
 
@@ -249,6 +261,7 @@ struct engine_room_layout {
     spare_count_text spare_count;
     rack_layout rack; ///< no places in a record that has none
     refit_button refit;
+    std::vector<fan> fans; ///< none in a record that has none
     /// Actions that leave the room as the back key does (none in the originals' records).
     std::vector<std::string> leave_actions;
     int key_step = 8;    ///< how far a key moves the pointer

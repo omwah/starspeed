@@ -102,6 +102,24 @@ engine_room::engine_room(assets a) : assets_(std::move(a)) {
     for (const auto& c : assets_.cuts_b)
         b_.push_back(assets_.sheet_b ? slice_of(*assets_.sheet_b, c.x, c.y, c.w, c.h)
                                      : content::image{});
+    for (const auto& fan : assets_.fans) {
+        auto& frames = fans_.emplace_back();
+        for (const auto& c : fan.frames)
+            frames.push_back(assets_.fan_sheet ? slice_of(*assets_.fan_sheet, c.x, c.y, c.w, c.h)
+                                               : content::image{});
+    }
+}
+
+void engine_room::draw_fans(render::renderer& r, const animation& an) const {
+    for (std::size_t i = 0; i < fans_.size(); ++i) {
+        const auto& fan = assets_.fans[i];
+        const auto count = static_cast<long long>(fans_[i].size());
+        if (count == 0)
+            continue;
+        const long long step = an.fan_ticks / std::max(1, fan.hold) + fan.start;
+        const auto& frame = fans_[i][static_cast<std::size_t>(((step % count) + count) % count)];
+        r.draw_sprite(whole_screen(), fan.at.x, fan.at.y, frame);
+    }
 }
 
 render::view engine_room::whole_screen() const {
@@ -242,6 +260,7 @@ void engine_room::draw_view(render::renderer& r, const ship_view& ship, animatio
     r.clear(0, static_cast<render::color_index>(assets_.clear));
     if (assets_.backdrop)
         r.draw_sprite(v, assets_.backdrop_at.x, assets_.backdrop_at.y, *assets_.backdrop);
+    draw_fans(r, an);
     an.position.resize(assets_.lists.size());
     // The frame a list is showing (its still picture, if the piece is standing still).
     const auto frame = [&](int list, bool still) {
@@ -856,6 +875,9 @@ ui::screen_action engine_room_screen::leave() {
 ui::screen_action engine_room_screen::update(ui::screen_context& ctx) {
     if (auto filed = file_keys_.poll(ctx.input, name(), entt::null))
         return std::move(*filed);
+    // (The fans turn with the game's clock, so that they turn as fast however often the room is
+    // drawn; the count starts again long before it could run out.)
+    animation_.fan_ticks = (animation_.fan_ticks + 1) % (1 << 30);
     if (ctx.input.pressed("ui.back"))
         return leave();
     // (A record may name more actions that leave it, as the key that opened the room; the window

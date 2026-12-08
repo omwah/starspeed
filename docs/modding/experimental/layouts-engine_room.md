@@ -21,7 +21,7 @@ a room laid out in 1280 by 720 is clicked and stepped through in those units, wh
 
 | Key | What it is |
 |---|---|
-| `pictures` | `backdrop`, `sheet_a` and `sheet_b`: names of pictures in `pictures/`. The backdrop must be a palette picture: its colours are the room's. |
+| `pictures` | `backdrop`, `sheet_a` and `sheet_b`: names of pictures in `pictures/`. The backdrop must be a palette picture: its colours are the room's. With [`fans`](#fans), also `fans`, the picture their frames are cut from. |
 | `font` | `name` (fonts in `fonts/<name>.json`) and `index`, which of them (default 0) |
 | `clear` | the palette entry under everything (default 0) |
 | `backdrop_at` | where the backdrop's corner goes (default `[0, 0]`) |
@@ -139,6 +139,24 @@ top. Parts are moved by clicking the sockets, which give a part back to the spar
 it, and a second click lets it go; an empty socket that takes the chosen part (and whose pick names no column) is
 given that part, and any other empty socket the first part it takes that the hold has, as before. The choice is let go
 when the last of that part has been fitted.
+
+## Fans
+
+`fans` are pieces of the backdrop that turn by themselves, whatever the ship does: a vent fan, a turning dish. A
+record has them only if it wants them (the original games' rooms have none, and are drawn as they always were), and
+then `pictures` names the picture their frames are cut from, as `fans`. Each fan (at most 8) is
+
+| Key | What it is |
+|---|---|
+| `at` | where its pictures' corner goes |
+| `frames` | its pictures in turn, each `[x, y, width, height]` of the picture `fans` (1 to 64). Entry 0 is clear, so a round fan's pictures cover only its disc |
+| `hold` | how many ticks of the game's clock each picture is shown (default 1) |
+| `start` | the picture shown as the room opens (default 0) |
+
+A fan is drawn over the backdrop and under everything else, and it is turned by the game's clock (70 ticks a second
+unless the player's settings say otherwise), not by how often the room is drawn; after its last picture comes its
+first. Give two fans different numbers of pictures, `hold` or `start` and they do not turn in step. Drawing one costs
+one picture.
 
 ## The button of a practice fight's room
 

@@ -57,6 +57,15 @@ sha256 = "97b79f686afca115d22f5ef45fe9127d38f9f17b3e0bff8eaed56da9740068b5"
 licence = "CC0-1.0"
 
 [[file]]
+path = "pictures/room_fans.png"
+generator = "tools/pictures.py"
+command = "blender --background --factory-startup --python tools/rooms.py -- room_fans tools/build && python3 tools/pictures.py tools/build . room_fans"
+inputs = ["tools/rooms.py", "tools/machines.py", "tools/cockpit_art.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+seed = 941
+sha256 = "252bb8ddc6e133c9138abd6ae3f6272b2c25bf0ac5cf75449128ae56592fd41c"
+licence = "CC0-1.0"
+
+[[file]]
 path = "pictures/title.png"
 generator = "tools/pictures.py"
 command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."

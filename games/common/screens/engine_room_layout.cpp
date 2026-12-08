@@ -120,7 +120,7 @@ core::result<layout> read(const json& in, const std::string& file, bool own_ship
                      "lists",         "board",         "flash_pictures", "lights",    "columns",
                      "picks",         "pick_order",    "zones",          "zone_name", "listing",
                      "key_step",      "pointer_start", "rows",           "tip",       "keepsakes",
-                     "leave_actions", "spare_count",   "rack",           "refit"},
+                     "leave_actions", "spare_count",   "rack",           "refit",     "fans"},
                 "") ||
         !r.space(in, out.space, ""))
         return failed();
@@ -134,11 +134,12 @@ core::result<layout> read(const json& in, const std::string& file, bool own_ship
         }
         return r.keys(*at, known, key) ? &*at : nullptr;
     };
-    const auto* pictures = object("pictures", {"backdrop", "sheet_a", "sheet_b"});
+    const auto* pictures = object("pictures", {"backdrop", "sheet_a", "sheet_b", "fans"});
     if (!pictures ||
         !r.words(*pictures, "backdrop", out.pictures.backdrop, "pictures", true, true) ||
         !r.words(*pictures, "sheet_a", out.pictures.sheet_a, "pictures", true, true) ||
-        !r.words(*pictures, "sheet_b", out.pictures.sheet_b, "pictures", true, true))
+        !r.words(*pictures, "sheet_b", out.pictures.sheet_b, "pictures", true, true) ||
+        !r.words(*pictures, "fans", out.pictures.fans, "pictures", false, true))
         return failed();
     const auto* font = object("font", {"name", "index"});
     if (!font || !r.words(*font, "name", out.text_font.name, "font", true, true) ||
@@ -528,6 +529,26 @@ core::result<layout> read(const json& in, const std::string& file, bool own_ship
             !r.number(*button, "frame", 0, 255, n.frame, "refit", true))
             return failed();
     }
+    // The fans, when the record has them: their frames are cut from a picture of their own.
+    if (in.contains("fans") != pictures->contains("fans"))
+        return r.fail("", "'fans' and the picture 'fans' of 'pictures' go together"), failed();
+    if (!rd.list(
+            in, "fans", layout::most_fans, "", false, [&](const json& f, const std::string& at) {
+                layout::fan made;
+                if (!r.keys(f, {"at", "frames", "hold", "start"}, at) ||
+                    !rd.point(f, "at", made.at, at) || !rd.cuts(f, "frames", made.frames, at))
+                    return false;
+                const auto count = made.frames.size();
+                if (count == 0 || count > static_cast<std::size_t>(layout::most_fan_frames))
+                    return r.fail(at, "'frames' must be 1 to " +
+                                          std::to_string(layout::most_fan_frames) + " pictures");
+                if (!r.number(f, "hold", 1, 1000, made.hold, at) ||
+                    !r.number(f, "start", 0, static_cast<int>(count) - 1, made.start, at))
+                    return false;
+                out.fans.push_back(std::move(made));
+                return true;
+            }))
+        return failed();
     // The actions that leave the room as the back key does.
     if (const auto leave = in.find("leave_actions"); leave != in.end()) {
         if (!leave->is_array() || leave->size() > 4)

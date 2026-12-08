@@ -27,6 +27,9 @@ engine_room_parts(const supply::content_source& content) {
         if (!(*picture = load(*name)))
             return core::fail(core::errc::invalid,
                               "the picture '" + *name + "' is not there or cannot be read");
+    if (!a.pictures.fans.empty() && !(a.fan_sheet = load(a.pictures.fans)))
+        return core::fail(core::errc::invalid,
+                          "the picture '" + a.pictures.fans + "' is not there or cannot be read");
     if (!a.backdrop->pal)
         return core::fail(core::errc::invalid,
                           "the backdrop '" + a.pictures.backdrop + "' has no colours of its own");

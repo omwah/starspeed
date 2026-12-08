@@ -27,6 +27,10 @@ def entries():
     out = [("tools/palette.json", "tools/palette.py", "python3 tools/palette.py", [], None)]
     for n in ("cockpit", "hornet_panel", "trade_back", "room_back", "frame"):
         out.append(("pictures/%s.png" % n, "tools/pictures.py", ROOMS, ROOM_INPUTS, sum(n.encode())))
+    # the engine room's fans turning: the room built again for each step, with the room's own seed
+    out.append(("pictures/room_fans.png", "tools/pictures.py",
+                BLENDER + "tools/rooms.py -- room_fans tools/build && python3 tools/pictures.py tools/build . room_fans",
+                ROOM_INPUTS, sum(b"room_back")))
     out.append(("pictures/title.png", "tools/pictures.py", ROOMS,
                 ROOM_INPUTS + ["tools/font.py", "tools/strokes/base.json", "tools/strokes/faces.json"], sum(b"title")))
     for n in SYSTEMS:

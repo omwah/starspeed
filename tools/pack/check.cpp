@@ -525,7 +525,7 @@ private:
         };
         if (const auto in = read("layouts/engine_room.json")) {
             if (in->contains("pictures"))
-                for (const char* key : {"backdrop", "sheet_a", "sheet_b"})
+                for (const char* key : {"backdrop", "sheet_a", "sheet_b", "fans"})
                     layout_picture("layouts/engine_room.json", "pictures", in->at("pictures"), key);
             if (in->contains("font") && in->at("font").is_object() &&
                 in->at("font").contains("name") && in->at("font").at("name").is_string())

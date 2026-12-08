@@ -386,8 +386,8 @@ public:
             if (const auto problem = layout->fits(*ship_); !problem.empty())
                 return std::unexpected(bad(path, problem));
         const auto& names = layout->pictures;
-        for (const auto* name : {&names.backdrop, &names.sheet_a, &names.sheet_b})
-            if (!files_.exists("pictures/" + *name + ".png"))
+        for (const auto* name : {&names.backdrop, &names.sheet_a, &names.sheet_b, &names.fans})
+            if (!name->empty() && !files_.exists("pictures/" + *name + ".png"))
                 return std::unexpected(
                     bad(path, "there is no picture '" + *name + "' (pictures/" + *name + ".png)"));
         if (!files_.exists("fonts/" + layout->text_font.name + ".json"))
