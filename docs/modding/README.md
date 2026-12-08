@@ -346,6 +346,7 @@ An object also has:
 | `vx`, `vy`, `vz` | the drift: velocity apart from the nose's, fine units a frame (-16777216 to 16777216); a bump changes it, thrust cancels it |
 | `want_speed`, `accel` | the speed the ship chases (-1048576 to 1048576), by `accel` a frame (0 to 1048576); an `accel` of 0 leaves `speed` as set |
 | `mass` | 0 to 65535; 0 takes the hull's |
+| `hold_mass` | 0 to 65535; the mass the attitude hold's torque is worked out against, 0 the ship's own |
 | `bank_gain`, `bank_limit`, `bank` | the ship rolls into its turns: toward `bank_gain` times the yaw turned in a frame, held to `bank_limit`; `bank` is the roll it has banked now (each -32768 to 32767) |
 
 and `fight` also has:

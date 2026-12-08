@@ -30,6 +30,7 @@
           "accel": {"description": "Optional, the wide fight only. Given with `top_speed`: the speed units the craft gains each frame.", "type": "integer", "minimum": 1, "maximum": 2000},
           "turn_rate": {"description": "Optional, the wide fight only. The most this craft turns, read as the fight number `missile_turn_rate` is (a frame takes at most a fifteenth of it). Without it that number.", "type": "integer", "minimum": 1, "maximum": 65535},
           "turn_gain": {"description": "Optional, the wide fight only, a craft that homes. How many times what is left to turn it asks for each frame, within its turn rate: 1 closes a fifteenth of what is left in a frame, 15 all of it that the turn rate allows. Without it 1.", "type": "integer", "minimum": 1, "maximum": 64},
+          "missile_mass": {"description": "Optional, the wide fight only. The mass of this kind of craft in place of the fight world's `missile_mass`, in its thousandths of a mass unit (rounded to whole units, at least 1): the ship's recoil at the launch, the craft's bumps, its strike and blasts use it. Without it `missile_mass`.", "type": "integer", "minimum": 1, "maximum": 1000000},
           "steer_after": {"description": "Optional, the wide fight only, a craft that homes. The frames it flies straight on, as it left, before it starts to steer, so that it is clear of the ship it left before it turns. Without it, or 0, it steers from the first frame.", "type": "integer", "minimum": 0, "maximum": 1000}
         },
         "additionalProperties": false

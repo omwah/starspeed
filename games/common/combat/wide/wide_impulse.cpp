@@ -61,7 +61,7 @@ void wide_world::push_body(int index, const vec& point, const vec64& impulse) {
 /// mass a bump and a blast use too.
 std::int64_t wide_world::shot_mass_milli(const body& shot) const {
     if (shot.category == 1)
-        return numbers_.bolt_mass;
+        return shot.shot_mass > 0 ? shot.shot_mass : numbers_.bolt_mass;
     return shot.mass > 0 ? static_cast<std::int64_t>(shot.mass) * milli : numbers_.missile_mass;
 }
 

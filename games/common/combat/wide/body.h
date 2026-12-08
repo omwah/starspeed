@@ -68,6 +68,12 @@ struct body {
     std::int32_t damage_taken = 0, damage_dealt = 0, hull = 0;
     std::int32_t mass = 0; ///< mass units, 1 to 65535 for a ship, craft or shot (a body of scenery
                            ///< holds up to 2^31 - 1); 0: from the hull
+    /// For a bolt: its mass in thousandths of a mass unit where it is not the pack's `bolt_mass`
+    /// (a flown craft's blasters with `blaster_bolt_mass`); 0 for everything else.
+    std::int32_t shot_mass = 0;
+    /// The mass the attitude hold's torque is worked out against in place of the body's own, so
+    /// that a light ship's hold need not be as much stronger as it is light; 0: its own.
+    std::int32_t hold_mass = 0;
     std::int32_t target = -1;  ///< index of what it is after
     /// 0 free; 1 shots; 2 missiles; 3 craft; 5 ships; 7 parts; 8 scenery
     /// (`wide_world::add_scenery`: `model` is the mesh drawn, `radius` its size and the keep-out

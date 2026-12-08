@@ -80,6 +80,7 @@ struct weapon_stats {
     /// The wide fight's drive and steering of each kind (see `launch_type`).
     std::array<int, types> top_speed{}, accel{}, turn_rate{}, steer_after{};
     std::array<int, types> turn_gain{1, 1, 1};
+    std::array<int, types> missile_mass{}; ///< see `launch_type`
     explicit weapon_stats(core::byte_view data);
     /// The kinds a game gives (at most three).
     explicit weapon_stats(std::span<const launch_type> given);

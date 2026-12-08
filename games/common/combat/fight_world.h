@@ -207,6 +207,10 @@ struct fight_world {
     /// velocity and its spin change as a bump's would (the same cap holds the spin). 0: that shot
     /// moves nothing and has no recoil.
     int bolt_mass = 0, missile_mass = 0;
+    /// The mass of a bolt of the blasters of a launched craft that is flown, in the same
+    /// thousandths: what the craft takes back by `recoil_fraction` and what the bolt gives what it
+    /// strikes both follow from it. Its damage, speed and life do not. 0: `bolt_mass`.
+    int blaster_bolt_mass = 0;
     /// How much of the momentum of what a ship fires or launches it takes back, the other way, at
     /// the muzzle, in per mille (1000: all of it, as momentum is kept; the shot's momentum is its
     /// mass times its muzzle speed along its nose). Needs `bolt_mass` or `missile_mass`. 0: none.

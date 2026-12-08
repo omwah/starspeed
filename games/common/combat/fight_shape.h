@@ -59,6 +59,10 @@ struct launch_type {
     /// The wide fight only, a craft that homes: the frames it flies straight on, as it left, before
     /// it starts to steer, so that it is clear of the ship it left. 0: it steers from the first.
     int steer_after = 0;
+    /// The wide fight only: the mass of this kind of craft, in place of the fight world's
+    /// `missile_mass` and in its thousandths (rounded to whole units, at least 1): the ship's
+    /// recoil at the launch, its bumps, its strike and blasts all use it. 0: `missile_mass`.
+    int missile_mass = 0;
     friend bool operator==(const launch_type&, const launch_type&) = default;
 };
 

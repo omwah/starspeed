@@ -775,7 +775,11 @@ std::int32_t wide_world::mass_of(int index) const {
     if (index == 0)
         return std::clamp(numbers_.player_mass, 1, 65535);
     const auto& o = bodies[static_cast<std::size_t>(index)];
-    const i64 whole = std::clamp(o.mass > 0 ? o.mass : o.hull, 1, 65535);
+    return share_left(index, std::clamp(o.mass > 0 ? o.mass : o.hull, 1, 65535));
+}
+
+std::int32_t wide_world::share_left(int index, std::int64_t whole) const {
+    const auto& o = bodies[static_cast<std::size_t>(index)];
     if (numbers_.part_mass != 0 && o.parts_lost != 0) {
         // (A body that has lost boxes has the share of its mass the boxes it has left weigh.)
         const auto& s = shape_of_body(index);
@@ -900,7 +904,8 @@ std::int32_t wide_world::hold_torque_of(int index) const {
         return 0;
     i64 torque = static_cast<i64>(numbers_.hold_torque) << 12;
     if (numbers_.hold_mass_ref > 0)
-        torque = torque * numbers_.hold_mass_ref / mass_of(index);
+        torque = torque * numbers_.hold_mass_ref /
+                 (o.hold_mass > 0 ? share_left(index, o.hold_mass) : mass_of(index));
     if (index == 0) {
         if (!hold_player)
             return 0;
@@ -2471,10 +2476,10 @@ int wide_world::launch_missile(int type, int target) {
         m.model = static_cast<std::uint16_t>(ws.model[t]);
     // (With `missile_mass` the launched body weighs that: one mass for the recoil that launched it,
     // for what it does on a bump and for what a blast does to it, so that momentum is kept through
-    // all three.)
-    if (numbers_.missile_mass > 0)
-        m.mass =
-            static_cast<i32>(std::clamp<i64>((i64{numbers_.missile_mass} + 500) / 1000, 1, 65535));
+    // all three. A kind may give its own.)
+    const int weighs = ws.missile_mass[t] > 0 ? ws.missile_mass[t] : numbers_.missile_mass;
+    if (weighs > 0)
+        m.mass = static_cast<i32>(std::clamp<i64>((i64{weighs} + 500) / 1000, 1, 65535));
     if (numbers_.shots_inherit_velocity != 0)
         m.drift = velocity_of(p);
     if (ws.eject_frames[t] > 0) {
@@ -2777,16 +2782,21 @@ void wide_world::fire_blasters(int index, int count_of, int range) {
     // (The barrels fire together: every bolt of a volley takes the velocity the craft had before
     // it, not what the recoil of the bolts made before it in the list has left.)
     const vec before = velocity_of(bodies[static_cast<std::size_t>(index)]);
+    // (A craft's bolts may be lighter than the guns' of a ship: their own mass is what the craft
+    // takes back and what they give what they strike.)
+    const std::int32_t mass =
+        bodies[static_cast<std::size_t>(index)].category == 3 ? numbers_.blaster_bolt_mass : 0;
     for (int side = 0; side < count_of; ++side) {
         const int n = fire_bolt(index, side, range, env_.numbers.blaster_damage,
-                                env_.frame_ticks + env_.numbers.blaster_life_extra);
+                                env_.frame_ticks + env_.numbers.blaster_life_extra, mass);
         if (n >= 0 && numbers_.shots_inherit_velocity != 0)
             bodies[static_cast<std::size_t>(n)].drift = before;
     }
 }
 
 /// One bolt from a barrel of the craft at `index`, aimed to cross its line of fire `range` ahead.
-int wide_world::fire_bolt(int index, int side, int range, std::int32_t damage, std::int32_t life) {
+int wide_world::fire_bolt(int index, int side, int range, std::int32_t damage, std::int32_t life,
+                          std::int32_t mass) {
     const int n = allocate();
     if (n < 0)
         return -1;
@@ -2799,6 +2809,7 @@ int wide_world::fire_bolt(int index, int side, int range, std::int32_t damage, s
     s.timer = life;
     s.radius = env_.numbers.bolt_radius;
     s.damage_dealt = damage;
+    s.shot_mass = mass;
     s.kind = 0;
     const i64 lateral = (side & 1) == 0 ? env_.numbers.bolt_side : -env_.numbers.bolt_side;
     // The barrel's place in the craft's own axes: across, or (the lower pair) up.
@@ -3255,6 +3266,10 @@ std::uint64_t wide_world::hash() const {
             add(h, o.release_left);
             add(h, o.release_push.x), add(h, o.release_push.y), add(h, o.release_push.z);
         }
+        if (o.shot_mass != 0) // (only a bolt with a mass of its own, so other fights hash the same)
+            add(h, o.shot_mass);
+        if (o.hold_mass != 0) // (the same for a ship's hold mass)
+            add(h, o.hold_mass);
         for (const auto part : o.part_offset)
             add(h, part);
     }

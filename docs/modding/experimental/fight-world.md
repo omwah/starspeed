@@ -85,6 +85,7 @@ Rigid bumps (see "Rigid bumps" below):
 | `player_speed_percent` | the player's top speed in a fight as a percent of its ship's power (the power the working parts give). Only the player's ship has it: a launched craft and the other ships keep their own speeds. `thrust_power_ref` and `hold_power_ref` stay in the ship's power, so this changes the top speed and not the thrust or the torque; the cockpit's speed slider shows the speed at the same share, so its `full` stays in power too | 1 to 1000 | 100 |
 | `reverse_fraction` | with `thrust_accel` and the assist off: per mille of the thrust the engines have pointing backward, used with the throttle at its least to take off forward motion along the nose. 0: none | 0 to 1000 | 0 |
 | `bolt_mass` | the mass of a bolt in thousandths of a mass unit; a bolt that strikes gives the body its momentum (see "Shots, blasts and recoil"). 0: none | 0 to 1000000 | 0 |
+| `blaster_bolt_mass` | the mass of a bolt of the blasters of a launched craft that is flown (a fighter), in the same thousandths: its recoil and the push on what it strikes follow from it. Damage, speed, life and all other bolts are the same. 0: `bolt_mass` | 0 to 1000000 | 0 |
 | `missile_mass` | the same for a missile a ship launches (its strike and its recoil), and the mass the launched body has from then on, in whole units (rounded, at least 1): its recoil, a bump and a blast of its own all use that one mass, so momentum is kept through them. A pod or a probe is put out, not fired: it gives no recoil, its strike gives nothing and it has its own mass as it was. 0: none | 0 to 1000000 | 0 |
 | `recoil_fraction` | per mille of the momentum of what a ship fires or launches that the ship takes back, the other way. Needs `bolt_mass` or `missile_mass`. 0: none | 0 to 1000 | 0 |
 | `craft_recoil_centre` | 1: the recoil of the guns of a launched craft that is flown (a fighter) acts through its centre of mass, so it pushes the craft back along its nose and does not turn it; a ship's and the player's recoil stays where the shot is made. 0: all at the muzzle | 0 or 1 | 0 |
@@ -375,6 +376,7 @@ Each ship's torque is the pack's number made to fit it:
 |---|---|
 | any ship, `hold_mass_ref` 0 | `hold_torque` |
 | a ship of mass `m` | `hold_torque * hold_mass_ref / m` (a heavier ship turns itself less), cut to whole angle units |
+| a ship whose script gives `hold_mass` | the above with `hold_mass` for `m`: a ship may be light in a bump and keep the hold of a heavier one |
 | the player's ship, `hold_power_ref` above 0 | the above times `min(power, hold_power_ref) / hold_power_ref`: with its power cells gone, it has none |
 
 The player's ship has the hold only while the player has it on (`wide_world::hold_player`, which the cockpit sets each
@@ -600,13 +602,14 @@ A species written in Lua that flies the wide world has the same fields and funct
 ([How ships fight](../README.md)), in the same units: a place is read and written in whole units (`x`, `y`, `z`), the
 angles in 16 bits, and `speed` as it was. A wide fight gives more: the exact place and the drift (`x_fine`, `vx`, ...),
 `want_speed` (-1048576 to 1048576) and `accel` (a body whose `accel` is above 0 chases its `want_speed`), `mass`, a
-bank (`bank_gain`, `bank_limit`, and `bank`, the roll it has banked now), and the functions `impact(i)`,
+bank (`bank_gain`, `bank_limit`, and `bank`, the roll it has banked now), `hold_mass` (0 to 65535: the mass the
+attitude hold's torque is worked out against in place of the ship's own; 0, its own), and the functions `impact(i)`,
 `distance(i, j)`, `closing(i, j)` and `turret(i)` (one frame of the turret at `i`, true if it worked on a target; an
 error unless the pack gives `turret_damage`; see "Turrets"). The table holds at most 64 objects, and `allocate()` gives -1 when it is full.
 
 The full list of an object's fields in a wide fight is the flat world's (`model`, `x`, `y`, `z`, `previous_x`, ...,
-`part_offset`) and `x_fine`, `y_fine`, `z_fine`, `vx`, `vy`, `vz`, `want_speed`, `accel`, `mass`, `bank_gain`,
-`bank_limit` and `bank`.
+`part_offset`) and `x_fine`, `y_fine`, `z_fine`, `vx`, `vy`, `vz`, `want_speed`, `accel`, `mass`, `hold_mass`,
+`bank_gain`, `bank_limit` and `bank`.
 
 Things to know when a script writes:
 
@@ -766,6 +769,10 @@ includes the shooter's with `shots_inherit_velocity`). What the body gains the s
 kept. The impulse acts at the place the shot struck, so it changes the body's drift and its spin as a bump's
 impulse would (with `rigid_contacts` by the body's inertia about its centre of mass, without it by `spin_scale`; the
 cap on a bump's spin holds). A shot hits only once, however many bodies its path crosses.
+
+With `blaster_bolt_mass` above 0 the bolts of the blasters of a launched craft that is flown weigh that instead of
+`bolt_mass`, both for what they give what they strike and for the craft's recoil below, so that a light craft is not
+thrown about by its own guns and momentum is still kept.
 
 With `recoil_fraction` above 0 a ship that fires a bolt, or launches a missile, takes
 `recoil_fraction / 1000` of the shot's momentum in its own frame (its mass times its muzzle speed along its nose)

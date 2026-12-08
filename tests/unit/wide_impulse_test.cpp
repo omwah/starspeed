@@ -584,3 +584,103 @@ TEST(wide_impulse,
     const fight_world d;
     EXPECT_EQ(d.craft_recoil_centre, 0);
 }
+
+TEST(wide_impulse, a_flown_crafts_bolts_may_have_a_mass_of_their_own_for_the_kick_and_the_strike) {
+    auto n = base_numbers();
+    n.bolt_mass = 700;
+    n.recoil_fraction = 1000;
+    n.craft_recoil_centre = 1;
+    // A craft of 12 fires its two blasters at a ship of 200 straight ahead of it.
+    struct outcome {
+        std::int32_t kick = 0, shove = 0, harm = 0, bolt_mass = 0;
+    };
+    const auto shot = [&](int own, bool craft) {
+        auto m = n;
+        m.blaster_bolt_mass = own;
+        arena a(m);
+        const int c = a.w.allocate();
+        auto& o = a.at(c);
+        o.set_state(craft ? 0x103 : 0x205);
+        o.model = 5;
+        o.hull = 20000;
+        o.mass = 12;
+        o.radius = static_cast<std::int32_t>(a.w.shape_of_body(c).bound >> 8);
+        const int target = a.ship(1, 200, {0, 150 * 256, 0});
+        a.at(target).hull = 100; // (no armour that turns a small bolt aside)
+        a.w.fire_blasters(c, 2, 150);
+        outcome out;
+        out.kick = -a.at(c).drift.y;
+        for (int i = 0; i < a.w.count; ++i)
+            if (a.at(i).category == 1) {
+                out.bolt_mass = a.at(i).shot_mass;
+                EXPECT_EQ(a.at(i).speed, a.r.env.numbers.bolt_speed);
+            }
+        // (The bolts alone: the shooter is taken out, so that nothing else moves the ship.)
+        a.at(c).set_state(0);
+        for (int f = 0; f < 40; ++f)
+            a.frame();
+        out.shove = a.at(target).drift.y;
+        out.harm = a.at(target).damage_taken;
+        return out;
+    };
+    const auto heavy = shot(0, true);
+    const auto light = shot(70, true);
+    ASSERT_GT(heavy.harm, 0);
+    EXPECT_EQ(light.harm, heavy.harm) << "a lighter bolt does the same damage";
+    EXPECT_EQ(heavy.bolt_mass, 0);
+    EXPECT_EQ(light.bolt_mass, 70);
+    // The kick and the push on what is struck are both a tenth, as the one mass says.
+    EXPECT_GT(light.kick, 0);
+    EXPECT_NEAR(light.kick * 10, heavy.kick, 20);
+    EXPECT_GT(light.shove, 0);
+    EXPECT_NEAR(light.shove * 10, heavy.shove, 20);
+    // Momentum is kept: what the ship of 200 gains is what the craft of 12 took back.
+    EXPECT_NEAR(200 * light.shove, 12 * light.kick, 200);
+    EXPECT_NEAR(200 * heavy.shove, 12 * heavy.kick, 400);
+    // Only a craft that is flown: a ship that fires the same guns keeps the pack's bolt.
+    const auto ship = shot(70, false);
+    EXPECT_EQ(ship.bolt_mass, 0);
+    EXPECT_EQ(ship.kick, heavy.kick);
+    EXPECT_EQ(fight_world{}.blaster_bolt_mass, 0);
+}
+
+TEST(wide_impulse, a_light_ship_may_keep_the_attitude_hold_of_a_heavier_one) {
+    auto n = base_numbers();
+    n.hold_torque = 40;
+    n.hold_mass_ref = 1100;
+    n.rigid_spin_cap = 4000;
+    // The spin a ship has lost after a frame of its hold.
+    const auto held = [&](int mass, int hold_mass) {
+        arena a(n);
+        const int ship = a.ship(1, mass, {0, 0, 0});
+        a.at(ship).hold_mass = hold_mass;
+        a.at(ship).spin = {0, 0, 300 << 16};
+        const auto before = a.at(ship).spin.z;
+        a.frame();
+        return before - a.at(ship).spin.z;
+    };
+    ASSERT_GT(held(1100, 0), 0);
+    EXPECT_GT(held(25, 0), 20 * held(1100, 0)) << "the same torque on a light ship";
+    EXPECT_EQ(held(25, 1100), held(1100, 0));
+    EXPECT_EQ(held(1100, 25), held(25, 0));
+}
+
+TEST(wide_impulse, a_kind_of_craft_with_its_own_mass_is_launched_with_it) {
+    auto n = base_numbers();
+    n.missile_mass = 12000;
+    n.recoil_fraction = 1000;
+    n.player_mass = 512;
+    for (const int own : {0, 4000, 1000}) {
+        arena a(n);
+        a.r.weapons.missile_mass[1] = own;
+        a.at(0).at = {0, 0, 0};
+        const int m = a.w.launch_missile(1, -1);
+        ASSERT_GE(m, 2);
+        const int weighs = own > 0 ? own / 1000 : 12;
+        EXPECT_EQ(a.w.mass_of(m), weighs);
+        // The ship takes back this craft's momentum, to the rounding.
+        const auto v = a.w.velocity_of(a.at(m));
+        EXPECT_NEAR(static_cast<double>(a.at(0).drift.y) * 512.0,
+                    -static_cast<double>(v.y) * weighs, 512.0);
+    }
+}

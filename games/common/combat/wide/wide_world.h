@@ -320,6 +320,8 @@ public:
     /// The mass of the body at `index`: the pack's number for the player's ship, its own `mass`
     /// if it has one, else its hull (1 to 65535).
     std::int32_t mass_of(int index) const;
+    /// `whole` less the share of the boxes the body at `index` has lost, with `part_mass`.
+    std::int32_t share_left(int index, std::int64_t whole) const;
     /// The most the attitude hold changes the spin of the body at `index` about one axis in a
     /// frame (angle units of `body::spin`); 0 when it has none (the pack gives none, it is not a
     /// ship, the player has switched the hold off, or the player's power is gone).
@@ -463,7 +465,8 @@ public:
     /// first). A ray is told of to the pilot of the missile that is flown. True when it worked on a
     /// target this frame. Does nothing, and draws nothing, when the pack's `turret_damage` is 0.
     bool turret_think(int index);
-    int fire_bolt(int index, int side, int range, std::int32_t damage, std::int32_t life);
+    int fire_bolt(int index, int side, int range, std::int32_t damage, std::int32_t life,
+                  std::int32_t mass = 0);
     void fire_cannon(int index, int side, int range, bool heavy = false);
     void fire_blasters(int index, int count, int range);
     int fire_main_gun(int damage);

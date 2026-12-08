@@ -101,6 +101,7 @@ const wide_field wide_fields[] = {
     {"want_speed", &body::want_speed, -fastest, fastest},
     {"accel", &body::accel, 0, fastest},
     {"mass", &body::mass, 0, 0xFFFF},
+    {"hold_mass", &body::hold_mass, 0, 0xFFFF},
     {"bank_gain", &body::bank_gain, -0x8000, 0x7FFF},
     {"bank_limit", &body::bank_limit, -0x8000, 0x7FFF},
     {"bank", &body::bank, -0x8000, 0x7FFF},

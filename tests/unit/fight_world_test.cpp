@@ -343,6 +343,18 @@ TEST(fight_world_pack, the_craft_recoil_centre_is_read_and_bounded_and_off_by_de
     EXPECT_NE(read_says(bad, R"({"world": "wide", "craft_recoil_centre": -1})"), "");
 }
 
+TEST(fight_world_pack, the_craft_bolts_mass_is_read_and_bounded_and_off_by_default) {
+    hooks::game_data data;
+    ASSERT_EQ(read_says(data, R"({"world": "wide", "blaster_bolt_mass": 70})"), "");
+    EXPECT_EQ(data.fight_world.blaster_bolt_mass, 70);
+    hooks::game_data plain;
+    ASSERT_EQ(read_says(plain, R"({"world": "wide"})"), "");
+    EXPECT_EQ(plain.fight_world.blaster_bolt_mass, 0);
+    hooks::game_data bad;
+    EXPECT_NE(read_says(bad, R"({"world": "wide", "blaster_bolt_mass": -1})"), "");
+    EXPECT_NE(read_says(bad, R"({"world": "wide", "blaster_bolt_mass": 1000001})"), "");
+}
+
 TEST(fight_world_pack, the_fixtures_one_good_and_two_refused) {
     hooks::game_data good;
     EXPECT_EQ(pack_read_says("starspeed_fight_world_ok", fixture("fight_world_ok.json"), good), "");

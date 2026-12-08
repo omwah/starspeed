@@ -682,6 +682,24 @@ TEST(fight_shape, a_kind_of_craft_may_give_its_drive_and_steering) {
     }
 }
 
+TEST(fight_shape, a_kind_of_craft_may_give_its_own_mass) {
+    hooks::game_data data;
+    ASSERT_TRUE(common::add_game_data(
+        data, common::fight_shape_file,
+        R"({"launch_types": [{"damage": 3, "parts": 0, "guidance": 1, "speed": 90, "missile_mass": 4000},
+                             {"damage": 3, "parts": 0, "guidance": 1, "speed": 90}]})"));
+    const combat::weapon_stats weapons(data.fight_shape.launch_types);
+    EXPECT_EQ(weapons.missile_mass[0], 4000);
+    EXPECT_EQ(weapons.missile_mass[1], 0) << "the fight world's";
+    for (const char* const wrong : {R"("missile_mass": 0)", R"("missile_mass": 1000001)"}) {
+        hooks::game_data refused;
+        const std::string text =
+            std::string(R"({"launch_types": [{"damage": 3, "parts": 0, "guidance": 1, )") +
+            R"("speed": 90, )" + wrong + "}]}";
+        EXPECT_FALSE(common::add_game_data(refused, common::fight_shape_file, text)) << wrong;
+    }
+}
+
 TEST(fight_shape, unguided_craft_taken_back_are_counted_by_their_kind) {
     const std::vector<combat::launch_type> kinds{{250, 0, 0, 90}, {0, 3, 1, 120}, {0, 2, 0, 60}};
     const combat::weapon_stats weapons(kinds);

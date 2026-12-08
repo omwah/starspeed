@@ -46,6 +46,7 @@ weapon_stats::weapon_stats(std::span<const launch_type> given) {
         turn_rate[n] = given[n].turn_rate;
         turn_gain[n] = given[n].turn_gain;
         steer_after[n] = given[n].steer_after;
+        missile_mass[n] = given[n].missile_mass;
     }
 }
 

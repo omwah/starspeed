@@ -763,6 +763,7 @@ void read_fight_world(const json& entry, combat::fight_world& world) {
         {"craft_thruster_top", &fight_world::craft_thruster_top, 0, 32767},
         {"craft_recoil_centre", &fight_world::craft_recoil_centre, 0, 1},
         {"player_speed_percent", &fight_world::player_speed_percent, 1, 1000},
+        {"blaster_bolt_mass", &fight_world::blaster_bolt_mass, 0, 1000000},
     };
     for (const auto& [key, value] : entry.items())
         if (key != "world" && std::none_of(std::begin(fields), std::end(fields),
@@ -1004,7 +1005,8 @@ void read_fight_shape(const json& entry, combat::fight_shape& shape) {
         for (const auto& kind : list) {
             fields_of(kind, "a kind of launched craft", {"damage", "parts", "guidance", "speed"},
                       {"item", "launch_at", "eject_speed", "eject_frames", "eject_release_frames",
-                       "model", "top_speed", "accel", "turn_rate", "turn_gain", "steer_after"});
+                       "model", "top_speed", "accel", "turn_rate", "turn_gain", "steer_after",
+                       "missile_mass"});
             combat::launch_type made{whole(kind.at("damage"), "damage", 0, 32767),
                                      whole(kind.at("parts"), "parts", 0, 255),
                                      whole(kind.at("guidance"), "guidance", 0, 255),
@@ -1046,6 +1048,8 @@ void read_fight_shape(const json& entry, combat::fight_shape& shape) {
                 made.turn_gain = whole(kind.at("turn_gain"), "turn_gain", 1, 64);
             if (kind.contains("steer_after"))
                 made.steer_after = whole(kind.at("steer_after"), "steer_after", 0, 1000);
+            if (kind.contains("missile_mass"))
+                made.missile_mass = whole(kind.at("missile_mass"), "missile_mass", 1, 1000000);
             kinds.push_back(std::move(made));
         }
         shape.launch_types = std::move(kinds);

@@ -330,6 +330,7 @@ TEST_F(lua_wide, read_and_write_every_field_of_a_wide_object) {
         s.vx, s.vy, s.vz = -300, 200, 100
         s.speed, s.top_speed, s.want_speed, s.accel = 70, 300, 250, 6
         s.mass, s.bank_gain, s.bank_limit, s.bank = 1234, 3, 5000, -20
+        s.hold_mass = 77
         s.want_yaw, s.want_pitch, s.turn_rate = -32768, 32767, 2000
         s.timer, s.cooldown, s.step = 2000000000, -5, 9
         s.damage_taken, s.damage_dealt, s.hull, s.radius = 100000, 7, 16000000, 70000
@@ -362,6 +363,8 @@ TEST_F(lua_wide, read_and_write_every_field_of_a_wide_object) {
     EXPECT_EQ(o.at.z, 7 * 256 + 3);
     EXPECT_EQ(o.previous.x, 12 * 256);
     EXPECT_EQ(o.drift, (wide::vec{-300, 200, 100}));
+    EXPECT_EQ(o.mass, 1234);
+    EXPECT_EQ(o.hold_mass, 77);
     // The angles set the attitude, and a set attitude stops the spin.
     EXPECT_EQ(o.heading, 0x40000000u);
     EXPECT_EQ(o.pitch, 0xF0000000u);
