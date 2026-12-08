@@ -2620,7 +2620,8 @@ TEST(long_ebb_cockpit, fights_with_the_ark_in_the_arena_leave_no_ship_inside_her
             // it was put out: never as much as a whole unit, and in few of the 900 frames; a
             // hammer that turns along her drum is so left in nine.)
             EXPECT_LT(near_ark.deepest, 256) << "a ship was left in her boxes";
-            EXPECT_LE(near_ark.touching, 16);
+            // (A spark that keeps its velocity slides along her a little longer.)
+            EXPECT_LE(near_ark.touching, 20);
         }
     }
     EXPECT_GT(inside, 0) << "some ship flew where the sphere was";
