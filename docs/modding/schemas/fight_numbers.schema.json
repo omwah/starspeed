@@ -515,6 +515,18 @@
       "type": "integer",
       "minimum": 0,
       "maximum": 32767
+    },
+    "blaster_life_extra": {
+      "description": "Ticks added to a frame's for the bolt of a flown craft's blasters to live (original games: 0).",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1000
+    },
+    "blaster_sight_range": {
+      "description": "How near (units, to the edge of what is ahead) a thing must be for the sight's box in the view of a flown craft that has blasters; 0: bolt_range (original games: 0).",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 32767
     }
   },
   "additionalProperties": false

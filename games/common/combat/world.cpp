@@ -792,7 +792,8 @@ void world::fire_cannon(int index, int side, int range, bool heavy) {
 
 void world::fire_blasters(int index, int count, int range) {
     for (int side = 0; side < count; ++side)
-        fire_bolt(index, side, range, w(env_.numbers.blaster_damage), w(env_.frame_ticks));
+        fire_bolt(index, side, range, w(env_.numbers.blaster_damage),
+                  w(env_.frame_ticks + env_.numbers.blaster_life_extra));
 }
 
 int world::fire_bolt(int index, int side, int range, std::int16_t damage, std::int16_t life) {

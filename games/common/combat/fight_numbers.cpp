@@ -95,6 +95,8 @@ constexpr std::array fields = std::to_array<fight_number_field>({
     {"fighter_launch_in_hail", &fight_numbers::fighter_launch_in_hail, 0, 1},
     {"turret_guided_launch", &fight_numbers::turret_guided_launch, 0, 1},
     {"turret_sight_range", &fight_numbers::turret_sight_range, 0, 32767},
+    {"blaster_life_extra", &fight_numbers::blaster_life_extra, 0, 1000},
+    {"blaster_sight_range", &fight_numbers::blaster_sight_range, 0, 32767},
 });
 
 } // namespace

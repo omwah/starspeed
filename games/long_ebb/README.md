@@ -196,6 +196,14 @@ numbers of its own, smaller and quicker (`craft_thruster_sway` 36, `_heave` 36, 
 console with a radar in the middle (200 x 104) and its integrity and its speed either side of it, each a bar in a well of
 its own: no charge, no part lights, no thrusters. The gnat and the turret keep the plain panel.
 
+**The fighter's blasters.** `Return` fires both barrels, a bolt of 10 from each, as the charge allows. The sight's yellow
+box shows with a ship within 2400 (`blaster_sight_range` of `rules/fight.json`), as the lance's and the turret's do, and
+the bolts fly 33 frames, some 4000 units and a little over two seconds (`blaster_life_extra`): far enough that a shot taken
+with the box lit reaches the deepest hull of the three fleets, the hammer from below. A bolt takes the fighter's velocity,
+and a ship that is crossing has to be led. Each volley also kicks the fighter back, by some 117 speed units. With any
+throttle on, the drive takes that off at once; at a dead stop nothing does, the kicks add up, and the bolts fired later,
+which carry the fighter's backward way, fall short.
+
 **Flying the tug.** Besides the arrow keys (pitch and yaw, with Shift roll) and the throttle (`=` up, `-` down, Shift with either a
 stop or full), the tug has maneuvering thrusters (the numbers `thruster_*` in
 `rules/fight_world.json`): `W` and `S` push it up and down along its own up axis, `A` and `D` left and right, `Q` and `E`
@@ -219,7 +227,7 @@ detail is Ctrl-D, and the airplane steering has no key (Settings, Controls, Airp
 **The blaster turret.** `Space` goes from the cockpit to the turret (the whole screen, its own aim, the tug holding its
 course). Its barrels are the first four sockets of the lance's bay (`turret` of `rules/ship.json`): a working part there is a
 working barrel. `Return` fires them two at a time; a barrel holds three shots, none as a fight begins, and takes one back
-every eighth beat. A bolt does 20, with the sound of the blasters, and reaches as far as the lance does
+every eighth beat. A bolt does 20, with the sound of the blasters, and flies 31 frames, some 3750 units
 (`cannon_life_extra` of `rules/fight.json`); the sight's box shows within 2400 (`turret_sight_range`). The turret has the
 chosen target's red corners and edge arrow, `T` chooses the next target, the radar is at the bottom, and `G` lets a gnat go
 at the target (`turret_guided_launch`): the gnat leaves the tug and the view stays the turret's. What the tug says (a

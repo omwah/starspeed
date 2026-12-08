@@ -182,7 +182,9 @@ are 0, 0, 0, 30 and 0, which leave the fixed hold; see [the species' `hailable` 
 warning in the drive lasts and the frame of it a fleet that attacks engages at), and `fighter_launch_in_hail` (0 or 1, original games 0: 1 lets the
 fighter craft be launched and flown while a fleet hails the ship or a treaty holds, where the lance and the missiles are still refused), and the two of the
 blaster turret, `turret_guided_launch` (0 or 1, original games 0: 1 lets a guided missile be launched at the chosen target from the turret's view) and
-`turret_sight_range` (original games 0, which is `bolt_range`: how near a thing ahead must be for the sight's box in that view). A number the file leaves out is the
+`turret_sight_range` (original games 0, which is `bolt_range`: how near a thing ahead must be for the sight's box in that view), and the two of a flown
+craft's blasters, `blaster_life_extra` (original games 0: ticks added to a frame's for their bolts to live) and `blaster_sight_range` (original games 0, which
+is `bolt_range`: the sight's box in the view of a craft that has blasters). A number the file leaves out is the
 original games'; the schema lists every key with its range and the original games' value. A number counted in ticks is
 multiplied by the ticks of a frame, as the program does.
 

@@ -138,6 +138,12 @@ struct fight_numbers {
     /// How near what is ahead must be for the sight's box in the turret's view; 0, the originals':
     /// `bolt_range`.
     int turret_sight_range = 0;
+    /// Ticks added to a frame's for the bolt of a flown craft's blasters to live (0, the
+    /// originals': a frame's alone).
+    int blaster_life_extra = 0;
+    /// How near what is ahead must be for the sight's box in the view of a flown craft that has
+    /// blasters; 0, the originals': `bolt_range`.
+    int blaster_sight_range = 0;
 
     friend bool operator==(const fight_numbers&, const fight_numbers&) = default;
 

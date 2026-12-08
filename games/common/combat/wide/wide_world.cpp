@@ -2774,8 +2774,15 @@ void wide_world::fire_cannon(int index, int side, int range, bool heavy) {
 }
 
 void wide_world::fire_blasters(int index, int count_of, int range) {
-    for (int side = 0; side < count_of; ++side)
-        fire_bolt(index, side, range, env_.numbers.blaster_damage, env_.frame_ticks);
+    // (The barrels fire together: every bolt of a volley takes the velocity the craft had before
+    // it, not what the recoil of the bolts made before it in the list has left.)
+    const vec before = velocity_of(bodies[static_cast<std::size_t>(index)]);
+    for (int side = 0; side < count_of; ++side) {
+        const int n = fire_bolt(index, side, range, env_.numbers.blaster_damage,
+                                env_.frame_ticks + env_.numbers.blaster_life_extra);
+        if (n >= 0 && numbers_.shots_inherit_velocity != 0)
+            bodies[static_cast<std::size_t>(n)].drift = before;
+    }
 }
 
 /// One bolt from a barrel of the craft at `index`, aimed to cross its line of fire `range` ahead.

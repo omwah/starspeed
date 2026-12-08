@@ -171,7 +171,9 @@ TEST(fight_numbers, are_the_original_games_unless_the_game_gives_others) {
                                                                  {"meeting_engage_frames", 45},
                                                                  {"fighter_launch_in_hail", 0},
                                                                  {"turret_guided_launch", 0},
-                                                                 {"turret_sight_range", 0}};
+                                                                 {"turret_sight_range", 0},
+                                                                 {"blaster_life_extra", 0},
+                                                                 {"blaster_sight_range", 0}};
     const fight_numbers numbers;
     const auto fields = combat::fight_number_fields();
     ASSERT_EQ(fields.size(), original.size());
@@ -378,6 +380,7 @@ TEST(fight_numbers, a_games_numbers_change_what_the_craft_and_guns_are) {
     n.gun_alarm_ticks = 1;
     n.bolt_speed = 500, n.bolt_radius = 6, n.bolt_turn_rate = 0x2000, n.cannon_damage = 21;
     n.heavy_cannon_damage = 90, n.cannon_life_extra = 3, n.blaster_damage = 11;
+    n.blaster_life_extra = 9;
     n.homing_drop = 0x20, n.launch_drop = 0x60, n.launch_drop_per_tick = 6, n.missile_radius = 0x20;
     n.armed_missile_hull = 3, n.missile_turn_rate = 0x1000, n.flee_distance = 1000,
     n.beat_length = 7;
@@ -416,6 +419,7 @@ TEST(fight_numbers, a_games_numbers_change_what_the_craft_and_guns_are) {
     EXPECT_EQ(w.objects[static_cast<std::size_t>(w.count - 1)].damage_dealt, 90);
     w.fire_blasters(0, 1, 500);
     EXPECT_EQ(w.objects[static_cast<std::size_t>(w.count - 1)].damage_dealt, 11);
+    EXPECT_EQ(w.objects[static_cast<std::size_t>(w.count - 1)].timer, 13);
     const auto homing = static_cast<std::size_t>(w.launch_missile(1, -1));
     EXPECT_NEAR(away(w.objects[homing]), 0x20, 2);
     EXPECT_EQ(w.objects[homing].radius, 0x20);

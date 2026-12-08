@@ -15,7 +15,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "README.md"
 generator = "hand-written"
-sha256 = "dbe9d52feae925f8ef78aa1642f55bdd59d224e0d581e6d3c6cfcfcafc9a7a46"
+sha256 = "307ffa0d69e64829249ad369811cf6c303caaf6b5994eedf4ab23224fe920e0d"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1364,7 +1364,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "rules/fight.json"
 generator = "hand-written"
-sha256 = "2ac48ee334abde87a4876a9002873f3c233f9f0eca3c99dde37fec0117c3b62f"
+sha256 = "f5f69f81ff751ac8426d06034d467215f21bf85d4f5150c82de0e3aa8b7d29b4"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1805,7 +1805,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_pins_test.cpp"
 generator = "hand-written"
-sha256 = "91919c2a1d1b5f4f76575fdae88995f9b100a5a88324a0f115665f4a175411dc"
+sha256 = "acc3ec1ca224bf948beb1460d0112a7abed81195c4f878145d0f26b71ae608b8"
 licence = "MIT"
 
 [[file]]
@@ -1907,7 +1907,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_turret_test.cpp"
 generator = "hand-written"
-sha256 = "48dc682efffd088a4a2a482cb2a3342abbf7d25cfc6e3612be9132b1e457a356"
+sha256 = "0a9c4ba9005dcf1f3fd927a7f9d725c463fb50ab18ea96552ec865d017db3875"
 licence = "MIT"
 
 [[file]]

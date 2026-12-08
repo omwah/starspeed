@@ -2826,10 +2826,14 @@ void combat_screen::draw_missile_scene(screen_context& ctx) {
                 {0, 0, across - 1, view_h - 1, (across - 1) / 2, (view_h - 1) / 2, focal}, focal);
         }
         if (!leaving) {
-            const int turret_range = assets_.numbers.turret_sight_range;
+            // (The turret and a craft with blasters may each have a distance of their own for the
+            // box, where their bolts do not carry as far as `bolt_range`.)
+            const int own = turret ? assets_.numbers.turret_sight_range
+                            : sim_->at(sim_->viewpoint()).weapons != 0
+                                ? assets_.numbers.blaster_sight_range
+                                : 0;
             draw_cockpit_sight(r, (across + 1) / 2, (view_h + 1) / 2, sim_->viewpoint(),
-                               turret && turret_range > 0 ? turret_range
-                                                          : assets_.numbers.bolt_range);
+                               own > 0 ? own : assets_.numbers.bolt_range);
         }
         // (The original games' bracket is drawn from the ship's own view only.)
         if (place.show_radar)

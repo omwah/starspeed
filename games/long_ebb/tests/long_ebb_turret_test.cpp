@@ -1,6 +1,8 @@
 // The Long Ebb's blaster turret in a fight: its barrels fire with their bolts and their sound and
 // land on what is in the turret's sight, out to the turret's own range; the view from it has the
 // mark on the chosen target and the in-range box of the sight; and a gnat may be let go from it.
+// The hornet's blasters too: their bolts reach what its sight's box says, from every side of every
+// hull, and take the hornet's velocity.
 // EBB_TURRET_FRAMES names a directory the pictures are written to for a person to look at.
 #include "audio/cue_map.h"
 #include "audio/sound_driver.h"
@@ -79,7 +81,7 @@ struct turret_fight {
             return ::testing::AssertionFailure() << "a new game does not open the chart";
         if (change)
             change(run.host->data_to_set());
-        auto made = run.game->make_combat(species, 1, approach);
+        auto made = run.game->make_combat(species, level, approach);
         screen = dynamic_cast<games::screens::combat_screen*>(made.get());
         if (!screen)
             return ::testing::AssertionFailure() << "the fight is not a cockpit";
@@ -177,6 +179,7 @@ struct turret_fight {
     }
 
     long_ebb_run run;
+    int level = 1; ///< the size of the fleet that is met
     std::unique_ptr<games::headless_run> walk;
     games::screens::combat_screen* screen = nullptr;
     std::vector<int> ships;
@@ -421,7 +424,7 @@ TEST(long_ebb_turret, the_hornets_blasters_are_not_turned_aside_by_the_fleets_hu
     fight.load();
     const int hornet = fight.screen->sim().viewpoint();
     ASSERT_GE(hornet, 2);
-    // (The ship is held a little ahead of the craft, whose blasters are short.)
+    // (The ship is held a little ahead of the craft, wherever it flies.)
     fight.walk->feed(key("key:return", true));
     for (int f = 0; f < 40 && fight.body(ahead).damage_taken == 0; ++f) {
         const auto& craft = fight.body(hornet);
@@ -449,4 +452,268 @@ TEST(long_ebb_turret, a_game_that_does_not_say_so_launches_nothing_from_the_turr
     ASSERT_TRUE(press(*fight.walk, "key:g"));
     fight.frame();
     EXPECT_EQ(fight.gnats(), held);
+}
+
+// ---- the hornet's blasters --------------------------------------------------------------------
+
+namespace {
+
+/// A fight with the hornet away and at rest well clear of the tug, nose along +y, and the places
+/// of the ships measured from it.
+struct hornet_fight : turret_fight {
+    using turret_fight::turret_fight;
+    static constexpr int aside = 3000; ///< how far to the side of the tug the hornet waits
+
+    ::testing::AssertionResult launch(std::size_t keep = 1) {
+        only(keep);
+        // (The fleet is near enough for the fight to go on, behind and out of the sights.)
+        for (std::size_t n = 0; n < keep; ++n)
+            stand(n, 0, -6000, static_cast<int>(n) * 2000);
+        if (!press(*walk, "key:h"))
+            return ::testing::AssertionFailure() << "the hornet's key does nothing";
+        for (int f = 0; f < 40; ++f)
+            frame();
+        hornet = screen->sim().viewpoint();
+        if (hornet < 2)
+            return ::testing::AssertionFailure() << "no craft is flown";
+        // (Throttle down with Shift: stop.)
+        if (!press_with(*walk, "key:left_shift", "key:_"))
+            return ::testing::AssertionFailure() << "the hornet cannot be stopped";
+        for (int f = 0; f < 60; ++f)
+            frame();
+        park();
+        frame();
+        if (body(hornet).speed != 0)
+            return ::testing::AssertionFailure() << "the hornet is not at rest";
+        return ::testing::AssertionSuccess();
+    }
+    void park() {
+        auto& w = world();
+        put_body(w, hornet, aside, 0, 0);
+        turn_body(w, hornet, 0, 0, 0);
+        body(hornet).speed = body(hornet).want_speed = 0;
+    }
+    /// Ship `n` at a place from the hornet.
+    int ahead(std::size_t n, int x, int y, int z) { return stand(n, aside + x, y, z); }
+    /// The hornet's bolts in flight.
+    std::vector<int> flying() {
+        std::vector<int> out;
+        for (int i = 2; i < world().count; ++i)
+            if (body(i).state() != 0 && body(i).category == 1 && body(i).owner == 1)
+                out.push_back(i);
+        return out;
+    }
+    /// One volley: the key down until the bolts are out.
+    ::testing::AssertionResult volley() {
+        walk->feed(key("key:return", false));
+        frame();
+        fired_from = body(hornet).at.y;
+        walk->feed(key("key:return", true));
+        for (int t = 0; t < 40 && flying().empty(); ++t)
+            walk->run_ticks(1);
+        walk->feed(key("key:return", false));
+        if (flying().empty())
+            return ::testing::AssertionFailure() << "the blasters do not fire";
+        return ::testing::AssertionSuccess();
+    }
+    /// Frames until no bolt of the hornet's is left; the farthest one got ahead of where it was
+    /// fired from. (Not of the hornet, which the recoil carries backward.)
+    int flight() {
+        int farthest = 0;
+        for (int f = 0; f < 200 && !flying().empty(); ++f) {
+            for (const int i : flying())
+                farthest = std::max(farthest, (body(i).at.y - fired_from) / fine_units);
+            frame();
+        }
+        return farthest;
+    }
+
+    int hornet = -1;
+    std::int32_t fired_from = 0; ///< where the hornet was along y when the last volley left
+};
+
+} // namespace
+
+TEST(long_ebb_hornet, both_barrels_bolts_fly_well_past_where_the_sights_box_first_shows) {
+    SKIP_WITHOUT_LARGE_FILES();
+    hornet_fight fight("starspeed_long_ebb_hornet_reach");
+    ASSERT_TRUE(fight.begin());
+    ASSERT_TRUE(fight.launch());
+    ASSERT_TRUE(fight.volley());
+    const auto bolts = fight.flying();
+    ASSERT_EQ(bolts.size(), 2u);
+    // (The two leave together: neither is slowed by the other's recoil.)
+    EXPECT_EQ(fight.body(bolts[0]).drift.y, fight.body(bolts[1]).drift.y);
+    const int reach = fight.flight();
+    std::printf("the hornet's bolts reach %d units\n", reach);
+    EXPECT_GE(reach, 3840) << "the hammer's belly at the box's edge is 3838 units off";
+    EXPECT_LE(reach, 4200);
+}
+
+TEST(long_ebb_hornet, the_sights_box_shows_within_2400_of_what_is_ahead_and_not_beyond) {
+    SKIP_WITHOUT_LARGE_FILES();
+    hornet_fight fight("starspeed_long_ebb_hornet_box");
+    ASSERT_TRUE(fight.begin());
+    ASSERT_TRUE(fight.launch());
+    const int radius = fight.body(fight.ships[0]).radius;
+    // (The box blinks: the most of the sight's colour about the middle of the craft's view over a
+    // run of frames.)
+    const auto sight = [&](int gap) {
+        int most = 0;
+        for (int f = 0; f < 16; ++f) {
+            fight.park();
+            fight.ahead(0, 0, radius + gap, 0);
+            fight.frame();
+            most =
+                std::max(most, find(fight.walk->picture(), 440, 180, 520, 220, sight_entry).count);
+        }
+        return most;
+    };
+    const int beyond = sight(2700);
+    const int far_beyond = sight(5000);
+    const int within = sight(2100);
+    EXPECT_EQ(beyond, far_beyond);
+    EXPECT_GT(within, beyond);
+}
+
+TEST(long_ebb_hornet, a_shot_at_the_boxs_edge_lands_on_every_fleets_hull_from_every_side) {
+    SKIP_WITHOUT_LARGE_FILES();
+    // (Heading and pitch: the ship's stern, bow, flanks, back and belly toward the hornet.)
+    constexpr int sides[6][2] = {{0, 0},      {0x8000, 0}, {0x4000, 0},
+                                 {0xC000, 0}, {0, 0x4000}, {0, 0xC000}};
+    std::vector<int> radii;
+    for (const int species : {3, 4}) {
+        hornet_fight fight("starspeed_long_ebb_hornet_hulls" + std::to_string(species));
+        fight.level = 2;
+        ASSERT_TRUE(fight.begin(species));
+        const std::size_t fleet = fight.ships.size();
+        ASSERT_TRUE(fight.launch(fleet));
+        for (std::size_t n = 0; n < fleet; ++n) {
+            const int ship = fight.ships[n];
+            const int radius = fight.body(ship).radius;
+            if (std::ranges::find(radii, radius) != radii.end())
+                continue; // (one of each kind)
+            radii.push_back(radius);
+            for (const auto& side : sides) {
+                SCOPED_TRACE(::testing::Message()
+                             << "species " << species << " radius " << radius << " heading "
+                             << side[0] << " pitch " << side[1]);
+                for (std::size_t other = 0; other < fleet; ++other)
+                    fight.ahead(other, static_cast<int>(other) * 3000, -6000, 0);
+                for (int f = 0; f < 60; ++f)
+                    fight.frame(); // (the charge)
+                fight.park();
+                fight.body(fight.hornet).damage_taken = 0;
+                fight.ahead(n, 0, radius + 2390, 0);
+                turn_body(fight.world(), ship, side[0], side[1], 0);
+                fight.body(ship).damage_taken = 0;
+                ASSERT_LT(fight.screen->sim().in_sight(fight.hornet).gap, 2400);
+                ASSERT_TRUE(fight.volley());
+                fight.flight();
+                EXPECT_GT(fight.body(ship).damage_taken, 0);
+            }
+        }
+    }
+    EXPECT_EQ(radii.size(), 3u) << "the hammer, the spark and the skiff";
+}
+
+TEST(long_ebb_hornet, a_skiff_crossing_at_its_top_speed_is_hit_when_it_is_led_and_only_then) {
+    SKIP_WITHOUT_LARGE_FILES();
+    hornet_fight fight("starspeed_long_ebb_hornet_lead");
+    ASSERT_TRUE(fight.begin());
+    ASSERT_TRUE(fight.launch());
+    const int ship = fight.ships[0];
+    const auto shot_at = [&](int start) {
+        fight.ahead(0, 0, -6000, 0);
+        for (int f = 0; f < 60; ++f)
+            fight.frame(); // (the charge)
+        fight.park();
+        fight.ahead(0, start, 2000, 0);
+        turn_body(fight.world(), ship, 0x4000, 0, 0);
+        if (fight.body(ship).facing[1] < 0)
+            turn_body(fight.world(), ship, 0xC000, 0, 0);
+        fight.body(ship).speed = fight.body(ship).want_speed = fight.body(ship).top_speed = 575;
+        fight.body(ship).damage_taken = 0;
+        EXPECT_TRUE(fight.volley());
+        fight.flight();
+        const int harm = fight.body(ship).damage_taken;
+        fight.body(ship).speed = fight.body(ship).want_speed = fight.body(ship).top_speed = 0;
+        return harm;
+    };
+    // 2000 units are sixteen frames of a bolt, and the skiff goes 72 units in each.
+    EXPECT_GT(shot_at(-16 * 72), 0) << "led by what it goes while the bolt flies";
+    EXPECT_EQ(shot_at(0), 0) << "aimed where it was";
+}
+
+TEST(long_ebb_hornet, a_ship_that_goes_more_than_its_length_in_a_frame_is_not_passed_through) {
+    SKIP_WITHOUT_LARGE_FILES();
+    hornet_fight fight("starspeed_long_ebb_hornet_fast");
+    ASSERT_TRUE(fight.begin());
+    ASSERT_TRUE(fight.launch());
+    const int ship = fight.ships[0];
+    // From several distances, so that the meeting falls at different places in a frame; far enough
+    // that the bolts meet it well before it could touch the hornet.
+    for (int start = 5000; start < 5880; start += 125) {
+        SCOPED_TRACE(start);
+        fight.ahead(0, 0, -6000, 0);
+        for (int f = 0; f < 60; ++f)
+            fight.frame();
+        fight.park();
+        fight.body(fight.hornet).damage_taken = 0;
+        fight.ahead(0, 0, start, 0);
+        turn_body(fight.world(), ship, 0x8000, 0, 0);
+        ASSERT_LT(fight.body(ship).facing[4], 0) << "its nose is to the hornet";
+        ASSERT_TRUE(fight.volley());
+        // 6000 is 750 units a frame, and the skiff is 740 long.
+        fight.ahead(0, 0, start, 0);
+        fight.body(ship).speed = fight.body(ship).want_speed = fight.body(ship).top_speed = 6000;
+        fight.body(ship).damage_taken = 0;
+        // (Until it is struck, or has come nearly to the hornet.)
+        for (int f = 0; f < 10 && fight.body(ship).damage_taken == 0 &&
+                        fight.body(ship).at.y > 700 * fine_units;
+             ++f)
+            fight.frame();
+        EXPECT_GT(fight.body(ship).damage_taken, 0);
+        EXPECT_LE(fight.body(ship).damage_taken, 20) << "by the two bolts, not by a ram";
+        // (It is taken away before it can run the hornet down.)
+        fight.body(ship).speed = fight.body(ship).want_speed = fight.body(ship).top_speed = 0;
+        fight.ahead(0, 0, -6000, 0);
+        fight.flight();
+        ASSERT_EQ(fight.screen->sim().viewpoint(), fight.hornet);
+    }
+}
+
+TEST(long_ebb_hornet, every_bolt_of_a_volley_takes_the_hornets_whole_velocity) {
+    SKIP_WITHOUT_LARGE_FILES();
+    hornet_fight fight("starspeed_long_ebb_hornet_way");
+    ASSERT_TRUE(fight.begin());
+    ASSERT_TRUE(fight.launch());
+    auto& world = fight.world();
+    // The hornet goes ahead along its nose and slides across and up.
+    fight.body(fight.hornet).speed = 120;
+    fight.body(fight.hornet).drift = {7000, 900, -3000};
+    const auto before = world.velocity_of(fight.body(fight.hornet));
+    ASSERT_TRUE(fight.flying().empty());
+    world.fire_blasters(fight.hornet, 2, 2000);
+    const auto bolts = fight.flying();
+    ASSERT_EQ(bolts.size(), 2u);
+    for (const int bolt : bolts) {
+        EXPECT_EQ(fight.body(bolt).drift.x, before.x);
+        EXPECT_EQ(fight.body(bolt).drift.y, before.y);
+        EXPECT_EQ(fight.body(bolt).drift.z, before.z);
+    }
+}
+
+TEST(long_ebb_hornet, a_game_that_does_not_say_so_keeps_the_short_bolts) {
+    SKIP_WITHOUT_LARGE_FILES();
+    hornet_fight fight("starspeed_long_ebb_hornet_off");
+    ASSERT_TRUE(fight.begin(fleet_species, false, [](games::hooks::game_data& data) {
+        data.fight_numbers.blaster_life_extra = 0;
+        data.fight_numbers.blaster_sight_range = 0;
+    }));
+    ASSERT_TRUE(fight.launch());
+    ASSERT_TRUE(fight.volley());
+    const int reach = fight.flight();
+    EXPECT_GT(reach, 1500) << "fifteen frames of 125";
+    EXPECT_LT(reach, 1900);
 }

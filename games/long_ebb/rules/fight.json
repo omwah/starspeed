@@ -83,5 +83,7 @@
  "meeting_engage_frames": 45,
  "fighter_launch_in_hail": 1,
  "turret_guided_launch": 1,
- "turret_sight_range": 2400
+ "turret_sight_range": 2400,
+ "blaster_life_extra": 18,
+ "blaster_sight_range": 2400
 }

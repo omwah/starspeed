@@ -415,6 +415,11 @@ screen generators; that falls out of the damage numbers. The sight of a craft is
 from the craft, with a range of 800 (the ship's is 0x960), and it also sees the shots in the sky.
 `M` (the manual's Match Speeds) sets the craft's throttle to the speed of what is in its sights, no more than the craft's top speed.
 
+A game may let the blasters' bolts live longer (`blaster_life_extra` of the fight's numbers) and give the view of a craft
+that has blasters its own distance for the sight's box (`blaster_sight_range`); both are 0 in the original games. In the
+wide world the bolts of a volley all take the velocity the craft had before it: the recoil of one barrel does not slow the
+bolt of the next.
+
 ## The blaster turret
 
 The space bar goes from the main cockpit to the blaster turret: the same screen-wide view as a craft's,
