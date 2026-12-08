@@ -37,6 +37,7 @@
   "recall_off": "Recall cancelled. The craft is yours.",
   "recall_failed": "Recall failed. The craft is yours.",
   "gunner": "The %s is firing.",
+  "wingman": "The %s is flying the Hornet.",
   "docked": "Docked with the ark.",
   "window_views": ["Looking ahead.", "Looking right.", "Looking astern.", "Looking left."],
   "hails": {

@@ -777,6 +777,18 @@ void read_fight_world(const json& entry, combat::fight_world& world) {
         {"gunner_lead", &fight_world::gunner_lead, 0, 100},
         {"gunner_wait_frames", &fight_world::gunner_wait_frames, 1, 1000},
         {"craft_station", &fight_world::craft_station, 0, 8000},
+        {"wingman_range", &fight_world::wingman_range, 0, 32767},
+        {"wingman_guard", &fight_world::wingman_guard, 0, 32767},
+        {"wingman_fire_range", &fight_world::wingman_fire_range, 1, 32767},
+        {"wingman_clear", &fight_world::wingman_clear, 0, 8000},
+        {"wingman_speed", &fight_world::wingman_speed, 0, 32767},
+        {"wingman_turn", &fight_world::wingman_turn, 1, 16384},
+        {"wingman_error", &fight_world::wingman_error, 0, 8192},
+        {"wingman_error_frames", &fight_world::wingman_error_frames, 1, 1000},
+        {"wingman_settle_frames", &fight_world::wingman_settle_frames, 0, 1000},
+        {"wingman_fire_within", &fight_world::wingman_fire_within, 1, 16384},
+        {"wingman_lead", &fight_world::wingman_lead, 0, 100},
+        {"wingman_wait_frames", &fight_world::wingman_wait_frames, 1, 1000},
     };
     for (const auto& [key, value] : entry.items())
         if (key != "world" && std::none_of(std::begin(fields), std::end(fields),
@@ -1268,7 +1280,7 @@ void read_ship_shape(const json& entry, const trade::item_table& items, combat::
     if (entry.contains("roles")) {
         const auto& in = entry.at("roles");
         fields_of(in, "\"roles\"", {},
-                  {"navigator", "gauges", "lights", "turret", "weapon_jam", "refit"});
+                  {"navigator", "gauges", "lights", "turret", "fighter", "weapon_jam", "refit"});
         // A socket: its bay's name and its place in the bay.
         const auto place_of = [&](const json& at, const char* what) {
             fields_of(at, what, {"bay", "socket"});
@@ -1352,6 +1364,11 @@ void read_ship_shape(const json& entry, const trade::item_table& items, combat::
             if (t.contains("mind"))
                 turret.mind = item_id_of(t.at("mind"), "mind");
             roles.turret = std::move(turret);
+        }
+        if (in.contains("fighter")) {
+            const auto& f = in.at("fighter");
+            fields_of(f, "\"fighter\"", {"mind"});
+            roles.fighter_mind = item_id_of(f.at("mind"), "mind");
         }
         if (in.contains("weapon_jam")) {
             const auto& j = in.at("weapon_jam");

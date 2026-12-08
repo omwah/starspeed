@@ -171,6 +171,12 @@ core::result<ship_layout> ship_layout::make(const ship_shape& shape,
             out.turret_mind = *number;
         }
     }
+    if (!role.fighter_mind.empty()) {
+        auto number = fitted_item(items, role.fighter_mind, "the fighter's mind");
+        if (!number)
+            return core::fail(number.error().code, number.error().message);
+        out.fighter_mind = *number;
+    }
     if (role.weapon_jam) {
         if (auto ok = place_ok(role.weapon_jam->at, "the jamming of weapons"); !ok)
             return std::unexpected(ok.error());

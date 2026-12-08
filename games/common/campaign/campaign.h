@@ -701,6 +701,7 @@ private:
     std::string leash_text_, recall_on_text_, recall_off_text_,
         recall_failed_text_;               ///< the craft leash's and recall's lines
     std::string gunner_text_;              ///< what the console says as the turret's mind fires
+    std::string wingman_text_;             ///< what the console says as the fighter's mind fires
     std::string docked_text_;              ///< what the console says on docking
     /// The words of a ship with a hull and of the page after it is destroyed (`fight_words`).
     struct hull_words {

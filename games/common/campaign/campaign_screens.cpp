@@ -840,6 +840,11 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
         if (const auto at = a.gunner.find("%s"); at != std::string::npos)
             a.gunner.replace(at, 2, data().items->at(layout->turret_mind).name);
     }
+    if (const auto layout = data().ship_layout; layout && layout->fighter_mind >= 0) {
+        a.wingman = wingman_text_;
+        if (const auto at = a.wingman.find("%s"); at != std::string::npos)
+            a.wingman.replace(at, 2, data().items->at(layout->fighter_mind).name);
+    }
     a.docked = docked_text_;
     a.window_views = window_view_text_;
     // The probe's answer: a ship in a fight (or adrift) has no system in reach to read.
@@ -957,6 +962,16 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
         if (won)
             win_fight(system, species, level, opening);
     };
+    // (What a win's rules put into the stores of a ship of the game's own shape, the cockpit's
+    // ship gets too: it was handed over before them, and may be handed over again.)
+    a.take_given = [this](combat::ship_model& ship) {
+        auto* const flown = ship.declared();
+        const auto* const kept = ships().player_model().declared();
+        if (!flown || !kept)
+            return;
+        for (std::size_t i = 0; i < flown->spares.size() && i < kept->spares.size(); ++i)
+            flown->spares[i] = std::max(flown->spares[i], kept->spares[i]);
+    };
     // A fight is told of when there is shooting, and its end once: as it is won, or left. A cockpit
     // whose ships stay at peace (as one a probe talks from) is no fight.
     auto fighting = std::make_shared<bool>(false);
@@ -1020,6 +1035,7 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
         a.on_end = {}, a.after_end = {}, a.on_pod = {}, a.after_pod = {}, a.on_outcome = {};
         a.on_destroyed = {};
         a.on_hostilities = {}, a.on_engine_room = {}, a.on_emergency = {}, a.on_drive_trap = {};
+        a.take_given = {};
         // (Nor does the drive take the game anywhere with this ship, and nothing is saved from
         // it; a saved game may still be loaded.)
         a.on_spindrive = {}, a.emergency_refusal = {};

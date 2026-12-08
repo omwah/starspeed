@@ -166,6 +166,8 @@ void wide_world::remove(int index) {
     const auto old_guidance = o.kind;
     o.set_state(0);
     std::erase_if(rests_, [index](const rest& r) { return r.a == index || r.b == index; });
+    if (index == wingman_.craft)
+        wingman_.craft = -1;
     if (index == viewpoint && index != 0) {
         viewpoint = 0;
         emit(event::kind::view_lost);
@@ -2740,7 +2742,8 @@ bool wide_world::recall_step(int index) {
 // ---- a fighter left by its pilot --------------------------------------------------------------
 
 bool wide_world::keeps_station(int index) const {
-    if (numbers_.craft_station <= 0 || index < 2 || index >= count || index == viewpoint)
+    if (numbers_.craft_station <= 0 || index < 2 || index >= count || index == viewpoint ||
+        index == wingman_.craft)
         return false;
     const auto& o = bodies[static_cast<std::size_t>(index)];
     return o.state() != 0 && o.owner == 1 && o.category == 3 && o.launch_type >= 0 &&
@@ -2823,15 +2826,19 @@ std::pair<angle, angle> angles_along(const vec64& d) {
 }
 } // namespace
 
-bool wide_world::gunner_may_take(int index) const {
+bool wide_world::fleet_ship_to_shoot(int index) const {
     if (index < 2 || index >= count)
         return false;
     const auto& o = bodies[static_cast<std::size_t>(index)];
     // (A ship that keeps its weapons' shield turns a cannon's bolt away: it is not shot at.)
-    if (o.state() == 0 || (o.owner & 0x80) || o.owner != env_.species || o.category < 3 ||
-        o.category > 6 || o.weapons != 0)
-        return false;
-    return distance(0, index) - o.radius <= numbers_.gunner_reach;
+    return o.state() != 0 && !(o.owner & 0x80) && o.owner == env_.species && o.category >= 3 &&
+           o.category <= 6 && o.weapons == 0;
+}
+
+bool wide_world::gunner_may_take(int index) const {
+    return fleet_ship_to_shoot(index) &&
+           distance(0, index) - bodies[static_cast<std::size_t>(index)].radius <=
+               numbers_.gunner_reach;
 }
 
 std::int32_t wide_world::gunner_draw() {
@@ -2926,6 +2933,225 @@ void wide_world::gunner_fire(int side, int range, bool heavy) {
     fire_cannon(1, side, range, heavy);
     turret.heading = heading, turret.pitch = pitch, turret.roll = roll;
     turret.facing = facing;
+}
+
+// ---- a fighter flying by itself ----------------------------------------------------------------
+
+namespace {
+/// How fast the speed of a craft that flies by itself changes (speed units a frame), how many
+/// frames of closing it looks ahead for a ship in its way, and for how many frames at most it
+/// breaks off.
+constexpr std::int32_t wingman_speed_step = 8;
+constexpr i64 wingman_look_frames = 16;
+constexpr int wingman_break_frames = 120;
+} // namespace
+
+bool wide_world::wingman_may_fly(int index) const {
+    if (index < 2 || index >= count || index == viewpoint)
+        return false;
+    const auto& o = bodies[static_cast<std::size_t>(index)];
+    return o.state() != 0 && o.owner == 1 && o.category == 3 && o.launch_type >= 0 &&
+           o.weapons != 0 && o.recall == 0 && o.eject == 0;
+}
+
+std::int32_t wide_world::wingman_draw() {
+    wingman_.draws = wingman_.draws * 1103515245u + 12345u;
+    const std::int32_t most = numbers_.wingman_error;
+    return static_cast<std::int32_t>((wingman_.draws >> 16) %
+                                     static_cast<std::uint32_t>(2 * most + 1)) -
+           most;
+}
+
+void wide_world::wingman_rest() {
+    auto& w = wingman_;
+    if (w.craft >= 0 && w.craft < count) {
+        // (What it had asked of the craft is not turned by after it.)
+        auto& o = bodies[static_cast<std::size_t>(w.craft)];
+        o.want_yaw = o.want_pitch = 0;
+    }
+    w.craft = w.target = w.break_from = -1;
+    w.break_left = 0;
+    w.away = {};
+}
+
+int wide_world::wingman_in_the_way(int craft) const {
+    const auto& me = bodies[static_cast<std::size_t>(craft)];
+    const vec ours = velocity_of(me);
+    int found = -1;
+    i64 nearest = 0;
+    for (int i = 0; i < count; ++i) {
+        const auto& o = bodies[static_cast<std::size_t>(i)];
+        // (The ship it left and every ship that is not the player's: what it can run into.)
+        if (i != 0 && (o.state() == 0 || (o.owner & 0x80) || o.owner == 1 ||
+                       !(o.category == 3 || o.category == 5 || o.category == 6)))
+            continue;
+        const vec64 d = minus(o.at, me.at);
+        const vec toward = unit30(d);
+        // (Only what is ahead of its nose: what it is leaving behind is no matter.)
+        if (mul30(toward.x, me.facing[1]) + mul30(toward.y, me.facing[4]) +
+                mul30(toward.z, me.facing[7]) <=
+            0)
+            continue;
+        const vec theirs = velocity_of(o);
+        const i64 closing = mul30(static_cast<i64>(ours.x) - theirs.x, toward.x) +
+                            mul30(static_cast<i64>(ours.y) - theirs.y, toward.y) +
+                            mul30(static_cast<i64>(ours.z) - theirs.z, toward.z);
+        const i64 gap = (length(d) >> fine_shift) - o.radius - me.radius;
+        // (Its own ship is passed closer: it is often by it.)
+        const i64 clear = i == 0 ? numbers_.wingman_clear / 4 : numbers_.wingman_clear;
+        if (gap >= clear + (std::max<i64>(closing, 0) * wingman_look_frames >> fine_shift))
+            continue;
+        if (found < 0 || gap < nearest)
+            found = i, nearest = gap;
+    }
+    return found;
+}
+
+int wide_world::wingman_fly(int chosen) {
+    if (numbers_.wingman_range <= 0)
+        return -1;
+    auto& w = wingman_;
+    int craft = wingman_may_fly(w.craft) ? w.craft : -1;
+    if (craft < 0)
+        for (const int i : unguided)
+            if (wingman_may_fly(i)) {
+                craft = i;
+                break;
+            }
+    const auto from_ship = [this](int i) {
+        return distance(0, i) - bodies[static_cast<std::size_t>(i)].radius;
+    };
+    int want =
+        fleet_ship_to_shoot(chosen) && from_ship(chosen) <= numbers_.wingman_range ? chosen : -1;
+    if (want < 0) {
+        std::int32_t best = 0;
+        for (int i = 2; i < count; ++i) {
+            if (!fleet_ship_to_shoot(i) || bodies[static_cast<std::size_t>(i)].top_speed <= 0 ||
+                from_ship(i) > numbers_.wingman_guard)
+                continue;
+            // (The one it has is kept until another is a good deal nearer.)
+            std::int32_t far = distance(0, i);
+            if (i == w.target)
+                far -= far / 5;
+            if (want < 0 || far < best)
+                want = i, best = far;
+        }
+    }
+    if (craft < 0 || want < 0) {
+        wingman_rest();
+        return -1;
+    }
+    if (craft != w.craft) {
+        wingman_rest();
+        w.craft = craft;
+    }
+    if (want != w.target) {
+        w.target = want;
+        w.settle_left = numbers_.wingman_settle_frames;
+        w.error_left = 0;
+    }
+    if (w.error_left <= 0) {
+        w.off_yaw = wingman_draw();
+        w.off_pitch = wingman_draw();
+        w.error_left = numbers_.wingman_error_frames;
+    }
+    --w.error_left;
+    const bool settling = w.settle_left > 0;
+    if (settling)
+        --w.settle_left;
+
+    auto& me = bodies[static_cast<std::size_t>(craft)];
+    me.flown = 1; // (let go, it comes back to its station)
+    me.accel = me.want_speed = 0;
+    const auto& o = bodies[static_cast<std::size_t>(want)];
+    const i64 gap = (length(minus(o.at, me.at)) >> fine_shift) - o.radius - me.radius;
+
+    // About to run into something? Then it breaks off to the side its nose is already on, and a
+    // little back, and keeps that way until it has room to come round again.
+    if (const int near = wingman_in_the_way(craft); near >= 0 && near != w.break_from) {
+        const vec toward = unit30(minus(bodies[static_cast<std::size_t>(near)].at, me.at));
+        const auto across = [&toward](const vec64& v) {
+            const i64 along = mul30(v.x, toward.x) + mul30(v.y, toward.y) + mul30(v.z, toward.z);
+            return vec64{v.x - mul30(along, toward.x), v.y - mul30(along, toward.y),
+                         v.z - mul30(along, toward.z)};
+        };
+        vec64 side = across({me.facing[1], me.facing[4], me.facing[7]});
+        constexpr i64 slight = i64{1} << 27; // (an eighth: it is flying all but straight at it)
+        if (length(side) < slight)
+            side = across({me.facing[0], me.facing[3], me.facing[6]});
+        const vec to_side = unit30(side);
+        w.away = unit30({static_cast<i64>(to_side.x) - toward.x / 2,
+                         static_cast<i64>(to_side.y) - toward.y / 2,
+                         static_cast<i64>(to_side.z) - toward.z / 2});
+        w.break_left = wingman_break_frames;
+        w.break_from = near;
+    }
+    // (Its room: three times the gap it keeps from the ship it broke off from.)
+    if (w.break_from >= 0) {
+        const auto& from = bodies[static_cast<std::size_t>(w.break_from)];
+        const i64 room = (length(minus(from.at, me.at)) >> fine_shift) - from.radius - me.radius;
+        const i64 enough = i64{numbers_.wingman_clear} * (w.break_from == 0 ? 1 : 3);
+        if (--w.break_left <= 0 || room >= enough || (w.break_from != 0 && from.state() == 0))
+            w.break_left = 0, w.break_from = -1;
+    }
+
+    // Where the target will be, seen from the craft, when a bolt reaches it.
+    const vec64 d = minus(o.at, me.at);
+    const vec theirs = velocity_of(o), ours = velocity_of(me);
+    const i64 bolt = to_fine_speed(env_.numbers.bolt_speed);
+    const i64 frames256 = bolt > 0 ? std::min<i64>(length(d) * 256 / bolt, 256 * 256) : 0;
+    const bool carried = numbers_.shots_inherit_velocity != 0;
+    const auto led = [&](i64 their, i64 our) {
+        return (their - (carried ? our : 0)) * frames256 / 256 * numbers_.wingman_lead / 100;
+    };
+    body mark;
+    mark.at = held_in_world(
+        plus(widen(o.at), {led(theirs.x, ours.x), led(theirs.y, ours.y), led(theirs.z, ours.z)}));
+    const auto aim = aim_between(me.at, me.facing, 0, mark);
+    const auto short_way = [](std::int32_t turn) {
+        return std::int32_t{static_cast<std::int16_t>(static_cast<std::uint16_t>(turn))};
+    };
+    const std::int32_t off_yaw = short_way(aim.yaw_error + w.off_yaw);
+    const std::int32_t off_pitch = short_way(aim.pitch_error + w.off_pitch);
+
+    std::int32_t yaw = off_yaw, pitch = off_pitch;
+    const std::int32_t top = me.top_speed > 0 ? me.top_speed : 255;
+    const std::int32_t fast =
+        numbers_.wingman_speed > 0 ? std::min(numbers_.wingman_speed, top) : top;
+    std::int32_t speed = fast;
+    const bool breaking = w.break_from >= 0;
+    if (breaking) {
+        body to;
+        constexpr i64 far = i64{4000} << fine_shift;
+        to.at = held_in_world(
+            plus(widen(me.at), {mul30(far, w.away.x), mul30(far, w.away.y), mul30(far, w.away.z)}));
+        const auto a = aim_between(me.at, me.facing, 0, to);
+        yaw = a.yaw_error, pitch = a.pitch_error;
+    } else {
+        // (Going to it, round the ship's hull if that lies between.)
+        const auto& tug = bodies[0];
+        body to;
+        to.at = round_the_hull(me.at, mark.at, tug,
+                               (static_cast<i64>(std::max(tug.radius, 1)) * 5 / 4) << fine_shift);
+        if (to.at.x != mark.at.x || to.at.y != mark.at.y || to.at.z != mark.at.z) {
+            const auto a = aim_between(me.at, me.facing, 0, to);
+            yaw = a.yaw_error, pitch = a.pitch_error;
+        }
+        // (Near enough to fire it eases off, to have the target in front of it for longer.)
+        if (gap < numbers_.wingman_fire_range / 2)
+            speed = std::max(fast / 2, 1);
+    }
+    const std::int32_t turn = numbers_.wingman_turn;
+    const std::int32_t ticks = std::max(1, env_.frame_ticks);
+    me.want_yaw = std::clamp(yaw, -turn, turn) * ticks;
+    me.want_pitch = std::clamp(pitch, -turn, turn) * ticks;
+    me.speed = me.speed < speed ? std::min(speed, me.speed + wingman_speed_step)
+                                : std::max(speed, me.speed - wingman_speed_step);
+
+    if (breaking || settling || gap > numbers_.wingman_fire_range)
+        return -1;
+    const std::int32_t within = numbers_.wingman_fire_within;
+    return std::abs(off_yaw) <= within && std::abs(off_pitch) <= within ? want : -1;
 }
 
 int wide_world::fire_main_gun(int damage) {
@@ -3415,6 +3641,13 @@ std::uint64_t wide_world::hash() const {
         add(h, 0x474E4E52), add(h, gunner_.target), add(h, gunner_.yaw), add(h, gunner_.pitch),
             add(h, gunner_.off_yaw), add(h, gunner_.off_pitch), add(h, gunner_.error_left),
             add(h, gunner_.settle_left), add(h, gunner_.draws);
+    // (The same for a fighter flying by itself.)
+    if (wingman_.craft >= 0)
+        add(h, 0x574E474D), add(h, wingman_.craft), add(h, wingman_.target),
+            add(h, wingman_.off_yaw), add(h, wingman_.off_pitch), add(h, wingman_.error_left),
+            add(h, wingman_.settle_left), add(h, wingman_.break_left), add(h, wingman_.break_from),
+            add(h, wingman_.away.x), add(h, wingman_.away.y), add(h, wingman_.away.z),
+            add(h, wingman_.draws);
     // (The sky is only told apart where there is some, so that a fight without hashes as it did.)
     for (const auto& b : sky_)
         add(h, b.at[0]), add(h, b.at[1]), add(h, b.at[2]), add(h, b.radius), add(h, b.mass),

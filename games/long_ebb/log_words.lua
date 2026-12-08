@@ -45,6 +45,7 @@ return {
       bounty = "The Orrow have a bounty on two Sesh skiffs.",
       gauntlet = "The Sesh gauntlet waits on the way out of Shepherd.",
       skiffs_beaten = "You broke two Sesh skiffs.",
+      wing_wager = "The Sesh wager for a Wingman waits outside Shepherd.",
       knows_debt = "The Orrow like to hear that you come to incur a debt.",
       knows_name = "The Sesh honour the name Ula-of-the-Long-Fall.",
       saw_herd = "The Sesh herd grazes behind Slag's far shadow.",

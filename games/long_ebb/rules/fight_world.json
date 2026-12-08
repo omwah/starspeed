@@ -83,5 +83,17 @@
  "gunner_fire_within": 384,
  "gunner_lead": 100,
  "gunner_wait_frames": 24,
- "craft_station": 1100
+ "craft_station": 1100,
+ "wingman_range": 8000,
+ "wingman_guard": 4000,
+ "wingman_fire_range": 2400,
+ "wingman_clear": 400,
+ "wingman_speed": 100,
+ "wingman_turn": 600,
+ "wingman_error": 500,
+ "wingman_error_frames": 20,
+ "wingman_settle_frames": 15,
+ "wingman_fire_within": 384,
+ "wingman_lead": 100,
+ "wingman_wait_frames": 18
 }

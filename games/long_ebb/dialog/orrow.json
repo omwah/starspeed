@@ -46,7 +46,7 @@
           "text": 6,
           "when": [
             {"var": "ebb.bounty", "op": "==", "value": 0},
-            {"var": "ebb.skiffs_beaten", "op": "==", "value": 0}
+            {"var": "ebb.skiffs_broken", "op": "==", "value": 0}
           ],
           "target": "bounty_offer"
         },
@@ -83,7 +83,7 @@
         {
           "text": 9,
           "when": [
-            {"var": "ebb.skiffs_beaten", "op": "==", "value": 1},
+            {"var": "ebb.skiffs_broken", "op": "==", "value": 1},
             {"var": "ebb.bounty_paid", "op": "==", "value": 0},
             {"var": "have.keel_weld", "op": ">=", "value": 1}
           ],
@@ -96,7 +96,7 @@
         {
           "text": 9,
           "when": [
-            {"var": "ebb.skiffs_beaten", "op": "==", "value": 1},
+            {"var": "ebb.skiffs_broken", "op": "==", "value": 1},
             {"var": "ebb.bounty_paid", "op": "==", "value": 0},
             {"var": "have.keel_weld", "op": "==", "value": 0},
             {"var": "ebb.oath", "op": "==", "value": 1}
@@ -110,7 +110,7 @@
         {
           "text": 9,
           "when": [
-            {"var": "ebb.skiffs_beaten", "op": "==", "value": 1},
+            {"var": "ebb.skiffs_broken", "op": "==", "value": 1},
             {"var": "ebb.bounty_paid", "op": "==", "value": 0},
             {"var": "have.keel_weld", "op": "==", "value": 0},
             {"var": "ebb.oath", "op": "==", "value": 0}

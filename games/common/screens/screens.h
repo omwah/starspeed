@@ -993,6 +993,10 @@ public:
         /// What the console says the first time in a fight that the turret fires by itself
         /// (empty: nothing).
         std::string gunner;
+        std::string wingman; ///< the same line for a fighter flying by itself
+        /// Called with the cockpit's ship after `on_end`: what the end of the fight put into the
+        /// ship's stores is put into this one too, which a cockpit that stays hands back again.
+        std::function<void(combat::ship_model&)> take_given;
         /// What the console says when the ship docks (empty: nothing is said).
         std::string docked;
         /// What the console says for a few frames when the view goes to each window of the
@@ -1307,6 +1311,8 @@ private:
                      const std::function<void(int, bool)>& bolt);
     /// A frame of the turret working by itself (`gunner_reach`, with the ship's mind part).
     void gunner_frame();
+    /// A frame of a fighter craft flying by itself (`wingman_range`, with the ship's mind part).
+    void wingman_frame();
     /// The ship's top speed follows what the engines give.
     void apply_engines();
     int speed_percent() const; ///< the game's top speed as a percent of the engines' power
@@ -1566,6 +1572,8 @@ private:
     /// whether the console has said that it fires.
     int gunner_clock_ = 0, gunner_gun_ = 0;
     bool gunner_told_ = false;
+    int wingman_clock_ = 0;
+    bool wingman_told_ = false;
     /// A sound by name, or by a species' number.
     using sound_wanted = std::variant<cues::name, int>;
     /// Plays what is waiting in `cues_`, and empties it.

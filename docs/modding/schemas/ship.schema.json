@@ -82,6 +82,14 @@
           },
           "additionalProperties": false
         },
+        "fighter": {
+          "description": "A launched fighter craft's helper. Default: none.",
+          "type": "object", "required": ["mind"],
+          "properties": {
+            "mind": {"description": "The item that flies a launched fighter craft by itself while it is fitted anywhere and works, in a wide fight with `wingman_range` (rules/fight_world.json).", "type": "string", "pattern": "^[a-z][a-z0-9_]*$", "maxLength": 32}
+          },
+          "additionalProperties": false
+        },
         "weapon_jam": {
           "description": "A species that a part jams cannot bring its weapons to bear while this part is fitted at this socket. Default: none.",
           "type": "object", "required": ["bay", "socket", "part"],

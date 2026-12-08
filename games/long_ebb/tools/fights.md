@@ -48,6 +48,9 @@ Meeting a fleet on a journey (all three species are `hailable`):
 - The gauntlet: once asked for (`ebb.gauntlet`), every leg meets two skiffs, the small size, until they are broken, and they
   attack. A fight won against the Sesh while it waits puts one wake line in the hold and sets `ebb.skiffs_beaten`
   (the species rules' `after_fight`); the wake line is not counted as a wrong. Paying the toll puts the gauntlet off to the next leg.
+- The wager for the Wingman: once agreed (`ebb.wing_wager`), every leg meets three skiffs, the full size, in the same way.
+  A fight won on a leg against three or more while it waits puts one Wingman aboard, ends the wager and sets
+  `ebb.wing_skiffs`; a fight at a system does not count. A tug with a Sesh treaty is asked whether it is ready.
 - Words: `content/fight_words.json` (`hails` for what the cockpit says; the rest is the approach, the demand and the probe's lines).
 - The cockpit's stars and system names are in `content/cockpit.json`, and so are the places of its 28 panel lights (one for each
   socket of the tug's bays, a column of the dash's keypad to a bay: `tools/layouts.py` writes them from `tools/places.py`). The

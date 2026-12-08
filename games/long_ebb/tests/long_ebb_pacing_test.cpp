@@ -63,7 +63,8 @@ struct pacing_game {
             fill_every_socket(*ship.declared());
     }
 
-    /// Fills every socket with the part it takes, but the Wingman's (no way to get one is made).
+    /// Fills every socket with the part it takes, but the Wingman's (it flies only a hornet, and
+    /// none is launched here).
     void fill_every_socket(games::combat::declared_ship& ship) const {
         const int wingman = run.host->data().items->find("wing_mind");
         for (std::size_t bay = 0; bay < ship.bays.size(); ++bay)

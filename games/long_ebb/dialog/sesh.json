@@ -12,6 +12,14 @@
   "start": [
     {
       "when": [
+        {"var": "ebb.place", "op": "==", "value": 0},
+        {"var": "ebb.wing_wager", "op": "==", "value": 1},
+        {"var": "species.4.treaty", "op": ">=", "value": 1}
+      ],
+      "state": "wing_meet"
+    },
+    {
+      "when": [
         {"var": "ebb.skiffs_beaten", "op": "==", "value": 1},
         {"var": "ebb.even", "op": "==", "value": 0}
       ],
@@ -92,6 +100,25 @@
         {"text": 4, "target": "wake"},
         {"text": 5, "target": "herd"},
         {
+          "text": 17,
+          "when": [
+            {"var": "ebb.wing_wager", "op": "==", "value": 0},
+            {"var": "have.wing_mind", "op": "==", "value": 0},
+            {"var": "ebb.gauntlet", "op": "==", "value": 0}
+          ],
+          "target": "wing"
+        },
+        {
+          "text": 17,
+          "when": [
+            {"var": "ebb.wing_wager", "op": "==", "value": 0},
+            {"var": "have.wing_mind", "op": "==", "value": 0},
+            {"var": "ebb.gauntlet", "op": "==", "value": 1},
+            {"var": "ebb.skiffs_beaten", "op": "==", "value": 1}
+          ],
+          "target": "wing"
+        },
+        {
           "text": 11,
           "when": [
             {"var": "species.4.treaty", "op": ">=", "value": 1},
@@ -125,6 +152,7 @@
           "text": 8,
           "when": [
             {"var": "ebb.gauntlet", "op": "==", "value": 0},
+            {"var": "ebb.wing_wager", "op": "==", "value": 0},
             {"var": "ebb.skiffs_beaten", "op": "==", "value": 0},
             {"var": "have.wake_line", "op": "==", "value": 0}
           ],
@@ -154,6 +182,15 @@
             {"var": "ebb.respect", "add": 1}
           ],
           "actions": ["ebb:treaty:4:1"]
+        },
+        {
+          "text": 17,
+          "when": [
+            {"var": "ebb.place", "op": "!=", "value": 0},
+            {"var": "ebb.wing_wager", "op": "==", "value": 0},
+            {"var": "have.wing_mind", "op": "==", "value": 0}
+          ],
+          "target": "wing"
         }
       ],
       "choices": [{"target": "$end"}]
@@ -163,6 +200,35 @@
       "switch": [
         {"when": [{"var": "ebb.place", "op": "==", "value": 0}], "target": "$end"},
         {"target": "tent"}
+      ]
+    },
+    "wing": {
+      "node": 13,
+      "list": [
+        {"text": 18, "target": "wing_taken", "effects": [{"var": "ebb.wing_wager", "set": 1}]},
+        {"text": 9, "target": "wing_back"}
+      ],
+      "choices": [{"target": "$end"}]
+    },
+    "wing_taken": {"node": 14, "continue": "wing_back"},
+    "wing_back": {
+      "switch": [
+        {
+          "when": [
+            {"var": "ebb.skiffs_beaten", "op": "==", "value": 1},
+            {"var": "ebb.even", "op": "==", "value": 0}
+          ],
+          "target": "won"
+        },
+        {"target": "tent"}
+      ]
+    },
+    "wing_meet": {
+      "node": 15,
+      "on_enter": [{"var": "ebb.parley", "set": 1}],
+      "list": [
+        {"text": 19, "target": "$end", "effects": [{"var": "ebb.parley", "set": 2}]},
+        {"text": 13, "target": "$end"}
       ]
     },
     "shelter": {

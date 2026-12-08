@@ -66,8 +66,9 @@ LINE_KEYS = CHOICE_KEYS | {"text", "when"}
 
 FLAGS_OF_THE_GRAPHS = {"saw_brief", "knows_days", "knows_debt", "knows_name", "archive_aboard", "sold_herd",
                        "betrayal_told", "bounty", "bounty_paid", "oath", "oath_broken", "toll_paid", "toll_now",
-                       "showed_chart", "gauntlet", "saw_herd", "even", "respect", "sheltered_by", "parley"}
-FLAGS_OF_THE_CODE = {"place", "drowned", "day", "skiffs_beaten"}
+                       "showed_chart", "gauntlet", "saw_herd", "even", "respect", "sheltered_by", "parley",
+                       "wing_wager"}
+FLAGS_OF_THE_CODE = {"place", "drowned", "day", "skiffs_beaten", "skiffs_broken"}
 DERIVED = {"day_tens", "day_ones", "left_tens", "left_ones"}
 
 problems = []

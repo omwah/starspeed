@@ -56,8 +56,8 @@ model's own turn waits while the button is down and goes on from the angle it wa
 the next model starts square. The mouse's wheel zooms it, from half to three times its usual size. Practice combat offers
 each fleet (the kites, the sparks, the hammer and its sparks, two or three skiffs) and fights it in the practice tug; it
 leaves the saved game, the hold and the story as they were. The practice tug starts fitted as a new game's, with the
-new game's loose things, and is stocked besides (`rules/ship.json`, `practice`) with enough spares of every part but the
-Wingman to fill every socket that takes it, 20 each of gnats, hornets and mauls, and 24 plating. A fight flies a copy of it as
+new game's loose things, and is stocked besides (`rules/ship.json`, `practice`) with enough spares of every part to fill
+every socket that takes it, 20 each of gnats, hornets and mauls, and 24 plating. A fight flies a copy of it as
 fitted, with its craft and plating and without the spare parts. Tab in the fight opens the engine room with the spares to
 hand, and the fight holds still: click an empty socket to give it its part, or a fitted part to take it out. Escape, the right button or Tab goes back to the same fight, and the tug flies as it is now fitted. A part
 the fight has broken is seen as broken and is mended only with a spare; the plating (which mends the hull
@@ -108,7 +108,7 @@ mouse's wheel over it, or by the keys or a pad walking past its first or last ro
 Each socket takes one kind of part (`rules/ship.json`). In the drive coils and bells take turns; in the lance the three
 sockets on the left take emitters and the three on the right lenses; fore and aft screens take turns; the power bay takes
 cell stacks; and the eyes, drawn as a diamond, take the range eye at the top, the Gunner on the right, the Ebb clock at the
-bottom and the Wingman on the left (no way to get a Wingman is made yet). Whenever the tug is at
+bottom and the Wingman on the left (won from the Sesh, below). Whenever the tug is at
 Harbour with no Gunner aboard, none working in its socket and none loose (the first visit, and after one is knocked out,
 lost or taken), the Warden sends one, and the console says so. A new tug has three coils, three bells, two
 emitters, two lenses, two screens a side, two cell stacks, a range eye and an Ebb clock, with a second range eye and Ebb
@@ -295,6 +295,21 @@ firing." the first time in a fight. Alone it destroys no ship of the three fleet
 
 **A hornet you leave** comes back and keeps a place by the tug (`craft_station` of `rules/fight_world.json`, 1100 from
 its middle), going with it and not firing; turn the view to it to fly it again. A maul flies on as before.
+
+**The Wingman.** With a working Wingman in the eyes (`mind` of the fighter in `rules/ship.json`), a hornet you have
+launched fights by itself while you are not flying it. It never launches one. With a target chosen it attacks that ship;
+with none it attacks a ship that can move and comes within 4000 of the tug, and with nothing to attack it keeps its place
+by the tug. It flies and fires only once a fight has begun, never at missiles, and breaks off before it would run into a
+ship. It is a poor pilot beside you: slower than the hornet can go, off by up to 3 degrees, a pair of bolts every 18
+frames (the `wingman_` numbers of `rules/fight_world.json`). Take the hornet back by turning the view to it; the recall
+works as ever. The console says "The Wingman is flying the Hornet." the first time in a fight. Alone it destroys no ship of the
+three fleets in three minutes (`tests/long_ebb_wingman_test.cpp`, `EBB_WINGMAN_REPORT`).
+
+**The wager for the Wingman.** At Shepherd the Sesh wager a Wingman against a fight with three skiffs ("Wager me a
+Wingman."), whatever has been done about the wake line, though not while a Wingman is aboard, nor while the gauntlet or
+this wager waits. It is met as the gauntlet is: on each leg, attacking, until it is won; the toll or a bluff only puts it
+off. Winning it puts a Wingman aboard (the console says so) and wrongs no one. No other fight gives one. A tug that has
+lost its Wingman may wager again. The skiffs count for the Orrow's bounty as the gauntlet's do.
 
 **Where a blow struck.** A hit that does harm shows where it struck: a flash and sparks at the place (warm for what
 your lance, missiles and craft do to a ship, cool where its shields took it, grey where its armour turned the bolt aside,

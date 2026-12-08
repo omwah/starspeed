@@ -28,8 +28,8 @@ the pairs of one working coil and one working bell; it cannot leave a system wit
 Prices are in the game's one trade unit (the peoples barter: no coin is good between them): `sells` is what a people charges for one, `buys` what it pays. A people
 that is not listed does not sell (or buy) it. Nobody sells Ebb clocks, range eyes, hornets or seed cases.
 
-No people sells or buys a Gunner or a Wingman, and the game gives no Wingman. Whenever the tug is at Harbour
-with no Gunner aboard (none working in its socket and none loose), the Warden sends one.
+No people sells or buys a Gunner or a Wingman. Whenever the tug is at Harbour with no Gunner aboard (none working in its
+socket and none loose), the Warden sends one. A Wingman is won from the Sesh by a wager at Shepherd (three skiffs).
 
 Talk tables (the prices a people takes in a talk): the Vellid council pays 5 each for an Ebb clock or a range eye against a
 tide chart at 9, and a friend of the Vellid has a second chart at 6 (Ebb clock or range eye 6 each); the Orrow pay 4 for an
@@ -49,7 +49,7 @@ emitter or 3 for a lens against a keel weld at 9; the Sesh pay 3 for a coil or a
 | `star_compass` | Ebb clock | the rules give it no job in the flying or the fight (the id is the old one, from when it was a star compass, and keeps the saves valid), but the cockpit's clock dial reads it: while one is fitted and working, the dial's needle shows the day of the Ebb's forty, its plate says "DAY n/40" and its lamp lights when a system is close to drowning; with none the dial is an empty seat. It is a part of the EYES bay (and so a socket a hit can fall on) | the clock dial on the console works; the Vellid prize it | nobody | Vellid 8, Sesh 2 |
 | `range_eye` | Range eye | lengthens the radar's scans: the working eye adds 50 percent to how far the radar sees (`radar_percent_per_eye`), at all three of its levels, and the marks are drawn nearer the middle by as much, so the field shows the longer range: the middle level's 6400 units become 9600. The ship has one socket for it. A fitted eye that was hit, or taken out, adds nothing | the radar sees its usual 3800, 6400 and 16384 | nobody | Vellid 6, Orrow 1, Sesh 2 |
 | `gun_mind` | Gunner | works the blaster turret by itself in a fight while the player is not in it (reach 3000, a pair of bolts every 24 frames, off by up to 3 degrees) | the turret fires only when the player is in it | nobody (the Warden sends one to a tug at Harbour with none aboard) | nobody |
-| `wing_mind` | Wingman | nothing yet: no way to get one | nothing changes | nobody | nobody |
+| `wing_mind` | Wingman | flies a launched hornet by itself in a fight while the player is not flying it (attacks the chosen ship, else one that comes within 4000 of the tug; a pair of bolts every 18 frames, off by up to 3 degrees); never launches one | a hornet you leave only keeps its place by the tug | nobody (won from the Sesh by a wager) | nobody |
 
 Only a lens sold to the Sesh breaks the Oath of Cold Barrels if it has been sworn (the Orrow's grievance rises and the
 treaty ends); the Sesh do not buy emitters. When the Vellid have grown cold to the tug, one Ebb clock given with the line "I spoke

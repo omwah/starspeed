@@ -189,8 +189,9 @@ public:
     }
     void take_stock(hooks::campaign_view&, hooks::variable_map&) override {}
     void after_fight(hooks::campaign_view& view, hooks::variable_map& vars,
-                     hooks::species_number species, int) override {
+                     hooks::species_number species, int level) override {
         gauntlet::won(view, vars, species);
+        gauntlet::wing_won(view, vars, species, level);
     }
     void settle_tally(hooks::campaign_view&, hooks::variable_map&, hooks::species_number) override {
     }
@@ -366,7 +367,9 @@ public:
             return said;
         if (auto said = story::hull_notice(view); !said.empty())
             return said;
-        return story::gunner_notice(view);
+        if (auto said = story::gunner_notice(view); !said.empty())
+            return said;
+        return story::wingman_notice(view);
     }
     void loaded(hooks::campaign_view& view) override { story::on_loaded(view); }
     screens::chart_overlay chart_marks(hooks::campaign_view& view) override {

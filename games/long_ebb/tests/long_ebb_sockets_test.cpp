@@ -301,7 +301,7 @@ TEST(long_ebb_sockets, a_part_in_a_wrong_socket_moves_to_a_right_one_or_is_held_
     std::filesystem::remove(file);
 }
 
-TEST(long_ebb_sockets, the_practice_tug_has_spares_for_every_socket_but_no_wingman) {
+TEST(long_ebb_sockets, the_practice_tug_has_spares_for_every_socket) {
     SKIP_WITHOUT_LARGE_FILES();
     long_ebb_run run(fresh_dir("starspeed_long_ebb_sockets_practice"));
     ASSERT_TRUE(run.start());
@@ -321,7 +321,7 @@ TEST(long_ebb_sockets, the_practice_tug_has_spares_for_every_socket_but_no_wingm
     EXPECT_EQ(spares("star_compass"), 1);
     EXPECT_EQ(spares("range_eye"), 1);
     EXPECT_EQ(spares("gun_mind"), 1);
-    EXPECT_EQ(spares("wing_mind"), 0);
+    EXPECT_EQ(spares("wing_mind"), 1);
 }
 
 TEST(long_ebb_sockets, the_tug_at_its_best_speed_strikes_a_ship_in_its_way_and_does_not_pass_it) {

@@ -391,8 +391,11 @@ void combat_screen::end_fight() {
     tell_of_hostilities();
     if (assets_.on_outcome && !settled_)
         assets_.on_outcome(ended_as());
-    if (assets_.on_end)
+    if (assets_.on_end) {
         assets_.on_end(*ship_, missiles_, won_ && !settled_);
+        if (assets_.take_given)
+            assets_.take_given(*ship_);
+    }
     settled_ = settled_ || won_;
 }
 
@@ -1138,6 +1141,7 @@ void combat_screen::frame() {
         if (auto* const wide = sim_->wide())
             wide->world_ref().hold_player = hold_on_;
         gunner_frame();
+        wingman_frame();
         sim_->step(in, assets_.species.get());
         // When the target is gone (or its place has gone to something else) the next is chosen.
         if (target_ >= 0) {
@@ -2911,6 +2915,35 @@ void combat_screen::gunner_frame() {
     if (!gunner_told_ && banner_clock_ <= 0 && !assets_.gunner.empty()) {
         gunner_told_ = true;
         banner_ = assets_.gunner;
+        banner_clock_ = 3 * 15;
+    }
+}
+
+void combat_screen::wingman_frame() {
+    auto* const wide = sim_->wide();
+    if (!wide || assets_.world_numbers.wingman_range <= 0)
+        return;
+    auto& world = wide->world_ref();
+    if (wingman_clock_ > 0)
+        --wingman_clock_;
+    const auto status = sim_->status();
+    // Only in a fight that has begun.
+    if (!ship_->flies_craft() || status.phase != 2 || status.held || over_ || won_ || meeting_ ||
+        warning_) {
+        world.wingman_rest();
+        return;
+    }
+    const int at = world.wingman_fly(target_);
+    if (at < 0 || wingman_clock_ > 0)
+        return;
+    const int craft = world.wingman_craft();
+    const int range = std::min<int>(world.distance(craft, at), assets_.numbers.bolt_range);
+    world.fire_blasters(craft, world.bodies[static_cast<std::size_t>(craft)].weapons, range);
+    wingman_clock_ = assets_.world_numbers.wingman_wait_frames;
+    // (Said once, when the console has nothing else up.)
+    if (!wingman_told_ && banner_clock_ <= 0 && !assets_.wingman.empty()) {
+        wingman_told_ = true;
+        banner_ = assets_.wingman;
         banner_clock_ = 3 * 15;
     }
 }

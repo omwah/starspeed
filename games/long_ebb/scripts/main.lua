@@ -55,6 +55,11 @@ local function gauntlet_waits()
   return ss.vars.get("ebb.gauntlet") == 1 and ss.vars.get("ebb.skiffs_beaten") == 0
 end
 
+-- Whether the wager for the Wingman is waiting: it was agreed and its three skiffs have not been broken.
+local function wing_wager_waits()
+  return ss.vars.get("ebb.wing_wager") == 1
+end
+
 -- Whether the fight now on is the gauntlet's (told as it begins: the program puts the wake line in the hold as it ends,
 -- and that wake line wrongs no one).
 local in_gauntlet = false
@@ -65,7 +70,10 @@ end)
 ss.on("fight_ended", function(e)
   if not e.won then return end
   if e.species == people.orrow and ss.hold.count("keel_weld") > 0 then ss.vars.add("fought_orrow", 1) end
-  if e.species == people.sesh and not in_gauntlet and ss.hold.count("wake_line") > 0 then
+  -- (The program has just put the wager's Wingman aboard: that fight wrongs no one either.)
+  local wager_won = ss.vars.get("mod.long-ebb.wing_prize") == 1
+  if wager_won then ss.vars.set("wing_prize", 0) end
+  if e.species == people.sesh and not in_gauntlet and not wager_won and ss.hold.count("wake_line") > 0 then
     ss.vars.add("fought_sesh", 1)
   end
   in_gauntlet = false
@@ -129,6 +137,11 @@ ss.override("travel.roll_encounter", function(_, a)
     out.species, out.level = people.sesh, 0
     return out
   end
+  -- The wager for the Wingman: three skiffs, the full size, in the same way.
+  if wing_wager_waits() then
+    out.species, out.level = people.sesh, 1
+    return out
+  end
   -- A species that has set out to find the ship does, whatever the roll would say.
   if a.forced ~= 0 then
     out.species, out.forced = a.forced, 0
@@ -180,7 +193,7 @@ end
 
 ss.override("travel.attacks", function(_, a)
   if not fights_written then return { attacks = false } end
-  if a.species == people.sesh and gauntlet_waits() then return { attacks = true } end
+  if a.species == people.sesh and (gauntlet_waits() or wing_wager_waits()) then return { attacks = true } end
   return would_attack(a)
 end)
 

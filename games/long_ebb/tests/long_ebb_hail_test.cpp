@@ -631,6 +631,88 @@ TEST(long_ebb_hail, the_gauntlet_won_puts_a_wake_line_in_the_hold_and_wrongs_no_
     EXPECT_EQ(game.var("mod.long-ebb.fought_sesh"), 0) << "the wage is not a wrong";
 }
 
+TEST(long_ebb_hail, the_wingmans_wager_won_puts_a_wingman_aboard_and_wrongs_no_one) {
+    SKIP_WITHOUT_LARGE_FILES();
+    hail_game game("starspeed_long_ebb_hail_wing_wager");
+    ASSERT_TRUE(game.begin());
+    game.vars()["ebb.wing_wager"] = 1;
+    games::common::campaign_view_adapter(*game.run.game)
+        .cargo()
+        .add(game.run.host->data().items->find("wake_line"), 1);
+    ASSERT_TRUE(game.depart(3, 0)) << "the wager waits: the skiffs meet the next leg, and attack";
+    ASSERT_TRUE(game.meets());
+    EXPECT_EQ(ships_of(*game.holding(), 4), 3) << "three skiffs";
+    ASSERT_TRUE(game.until(1000, [&] { return game.fighting() != nullptr; }))
+        << "left unhailed the skiffs attack";
+    auto* const fight = game.fighting();
+    EXPECT_EQ(game.held("wing_mind"), 0);
+    destroy_fleet(*fight, 4);
+    game.walk->run_ticks(240);
+    ASSERT_TRUE(fight->won());
+    press(*game.walk, "key:return");
+    game.walk->run_ticks(60);
+    EXPECT_EQ(game.held("wing_mind"), 1);
+    EXPECT_EQ(game.var("ebb.wing_wager"), 0);
+    EXPECT_EQ(game.var("ebb.skiffs_beaten"), 0);
+    EXPECT_EQ(game.held("wake_line"), 1);
+    EXPECT_EQ(game.var("mod.long-ebb.fought_sesh"), 0) << "a wager is not a wrong";
+    EXPECT_EQ(game.var("mod.long-ebb.wing_prize"), 0);
+}
+
+TEST(long_ebb_hail, a_toll_puts_the_wingmans_wager_off_and_does_not_end_it) {
+    SKIP_WITHOUT_LARGE_FILES();
+    hail_game game("starspeed_long_ebb_hail_wing_toll");
+    ASSERT_TRUE(game.begin());
+    game.vars()["ebb.wing_wager"] = 1;
+    games::common::campaign_view_adapter(*game.run.game)
+        .cargo()
+        .add(game.run.host->data().items->find("ballast_ice"), 1);
+    ASSERT_TRUE(game.depart(3, 0));
+    ASSERT_TRUE(game.meets());
+    ASSERT_TRUE(press(*game.walk, "key:p"));
+    ASSERT_TRUE(game.say("sesh", "One ice."));
+    ASSERT_TRUE(game.say("sesh", "Go on"));
+    EXPECT_EQ(game.fighting(), nullptr) << "paid: no fight";
+    EXPECT_EQ(game.var("ebb.wing_wager"), 1);
+    EXPECT_EQ(game.held("wing_mind"), 0);
+}
+
+TEST(long_ebb_hail, the_wingmans_wager_can_be_fought_by_a_friend_of_the_sesh) {
+    SKIP_WITHOUT_LARGE_FILES();
+    for (const bool ready : {false, true}) {
+        SCOPED_TRACE(ready ? "ready" : "not yet");
+        hail_game game(ready ? "starspeed_long_ebb_hail_wing_friend"
+                             : "starspeed_long_ebb_hail_wing_friend_not_yet");
+        ASSERT_TRUE(game.begin());
+        game.vars()["ebb.wing_wager"] = 1;
+        game.vars()["ebb.gauntlet"] = 1;
+        game.vars()["ebb.skiffs_beaten"] = 1;
+        game.vars()["ebb.even"] = 1;
+        game.vars()["species.4.treaty"] = 1;
+        ASSERT_TRUE(game.depart(3, 0));
+        ASSERT_TRUE(game.meets());
+        ASSERT_TRUE(press(*game.walk, "key:p"));
+        ASSERT_NE(game.talk(), nullptr);
+        EXPECT_FALSE(game.say("sesh", "One ice.")) << "no toll of a friend";
+        ASSERT_TRUE(game.say("sesh", ready ? "Ready." : "Not yet."));
+        if (!ready) {
+            game.walk->run_ticks(400);
+            EXPECT_EQ(game.fighting(), nullptr);
+            EXPECT_EQ(game.var("ebb.wing_wager"), 1);
+            continue;
+        }
+        ASSERT_TRUE(game.until(1000, [&] { return game.fighting() != nullptr; }));
+        auto* const fight = game.fighting();
+        EXPECT_EQ(ships_of(*fight, 4), 3);
+        destroy_fleet(*fight, 4);
+        game.walk->run_ticks(240);
+        ASSERT_TRUE(fight->won());
+        press(*game.walk, "key:return");
+        game.walk->run_ticks(60);
+        EXPECT_EQ(game.held("wing_mind"), 1);
+    }
+}
+
 TEST(long_ebb_hail, the_hammer_comes_on_the_skiffs_circle_and_each_fleet_hits_as_its_people_do) {
     SKIP_WITHOUT_LARGE_FILES();
     hail_game game("starspeed_long_ebb_hail_hits");

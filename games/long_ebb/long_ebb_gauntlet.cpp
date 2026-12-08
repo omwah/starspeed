@@ -1,9 +1,12 @@
 #include "games/long_ebb/long_ebb_gauntlet.h"
 
+#include "games/common/combat/ship_shape.h"
 #include "games/common/hooks/game_data.h"
 #include "games/common/trade/item_table.h"
+#include "games/common/world/components.h"
 #include "games/long_ebb/long_ebb_story.h"
 
+#include <algorithm>
 #include <cstdint>
 
 namespace starspeed::games::long_ebb::gauntlet {
@@ -32,6 +35,35 @@ void won(hooks::campaign_view& view, hooks::variable_map& vars, hooks::species_n
         story::note_loan(view, "wake_line");
     }
     vars["ebb.skiffs_beaten"] = 1;
+}
+
+void wing_won(hooks::campaign_view& view, hooks::variable_map& vars, hooks::species_number species,
+              int level) {
+    const int sesh = view.species_of("sesh");
+    if (sesh == hooks::no_species || species != sesh || level < 1 ||
+        value_of(vars, "ebb.wing_wager") != 1)
+        return;
+    // (The wager's skiffs meet the tug on a leg of a journey: a fight picked at a system is not
+    // the wager's.)
+    for (const auto player : view.world().view<player_tag>())
+        if (const auto* const at = view.world().try_get<location>(player);
+            at && at->system != entt::null && view.world().valid(at->system))
+            return;
+    const int mind = view.data().items->find(std::string(story::wingman_item));
+    if (mind < 0)
+        return;
+    view.cargo().add(mind, 1);
+    // (The engine room's own count of its loose parts follows the hold's.)
+    if (auto* const ship = view.player_model().declared();
+        ship && static_cast<std::size_t>(mind) < ship->spares.size())
+        ship->spares[static_cast<std::size_t>(mind)] =
+            std::clamp(view.cargo().count(mind), 0, combat::ship_shape::most_count);
+    vars["ebb.wing_wager"] = 0;
+    vars["ebb.wing_skiffs"] = 1;
+    // (Read and cleared as the fight ends: this fight wrongs no one.)
+    vars["mod.long-ebb.wing_prize"] = 1;
+    vars[std::string(story::wingman_won_variable)] = 1;
+    vars.erase(std::string(story::wingman_told_variable));
 }
 
 } // namespace starspeed::games::long_ebb::gauntlet

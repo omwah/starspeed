@@ -435,6 +435,7 @@ void campaign::load_ship_assets() {
     recall_off_text_ = fight.recall_off;
     recall_failed_text_ = fight.recall_failed;
     gunner_text_ = fight.gunner;
+    wingman_text_ = fight.wingman;
     docked_text_ = fight.docked;
     hull_text_ = {fight.hull_hit,        fight.hull_low,       fight.hull_breached,
                   fight.destroyed_title, fight.destroyed_load, fight.destroyed_menu,

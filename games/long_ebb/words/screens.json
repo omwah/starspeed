@@ -53,7 +53,7 @@
       "star_compass": "While it works, the console's clock shows the Ebb's days. A second is only a spare.",
       "range_eye": "Makes the radar reach half as far again. A second is only a spare.",
       "gnat": "A small homing craft: pick out a ship and launch it, and it steers itself there for 240 damage. Each launch spends one.",
-      "hornet": "A drone you launch and fly from the tug, with two blasters; ramming does nothing. When you leave it, it comes back to the tug. Each launch spends one, and one still flying when the fight is won comes back aboard.",
+      "hornet": "A drone you launch and fly from the tug, with two blasters; ramming does nothing. Left alone it comes back, unless a Wingman has it. Each launch spends one; one still flying when the fight is won comes back aboard.",
       "maul": "A ram drone you fly from the tug: it does not home, so steer it into a ship for 500 damage. It is spent when it strikes.",
       "scoop_pod": "Mining gear, spent one to a deposit: on a system's page each brings up one ballast ice, and with none there is no mining.",
       "hail_buoy": "A probe launched from the cockpit: it reads a place onto the chart or calls its people, and hails a fleet on the way. Each launch spends one; Harbour makes you up to six.",
@@ -65,7 +65,7 @@
       "wake_line": "The Sesh's loan, to pull the ark clear of the dust; the Warden needs it, with a tide chart and a keel weld, to move the ark.",
       "ballast_ice": "Ice from a mined deposit, one lump to a scoop pod. It does no work aboard the tug.",
       "gun_mind": "Fires the blaster turret by itself in a fight while you are not in it.",
-      "wing_mind": "A wingman's mind. It goes in the left socket of the eyes."
+      "wing_mind": "Flies a Hornet you have launched, in a fight, while you are not in it. It never launches one."
     }
   },
   "systems": [
@@ -155,7 +155,7 @@
       "wake_line": "Wake line: Sesh line to pull the ark clear.",
       "ballast_ice": "Ballast ice: mined ice, good for trade.",
       "gun_mind": "Gunner: fires the turret while you are away.",
-      "wing_mind": "Wingman: a mind to fly the Hornet."
+      "wing_mind": "Wingman: flies a launched Hornet."
     },
     "talk_tables": {
       "vellid_chart": "The council's terms",
@@ -196,6 +196,7 @@
       "bounty": "The Orrow have a bounty on two Sesh skiffs.",
       "gauntlet": "The Sesh gauntlet waits on the way out of Shepherd.",
       "skiffs_beaten": "You broke two Sesh skiffs.",
+      "wing_wager": "The Sesh wager for a Wingman waits outside Shepherd.",
       "knows_debt": "The Orrow like to hear that you come to incur a debt.",
       "knows_name": "The Sesh honour the name Ula-of-the-Long-Fall.",
       "saw_herd": "The Sesh herd grazes behind Slag's far shadow."

@@ -26,7 +26,7 @@ CHOICES = ["What do we need?", "What can I pay with?", "How long?", "Fuel", "Cas
            "I swear.", "No.", "I will hunt them.", "Plating for your pardon.", "One ice.", "A part, then.",
            "I wager I reach the dark before you.", "Ula-of-the-Long-Fall sends me.", "We need a wake line.",
            "What of the Orrow?", "Pay in drive parts.", "Read this chart.", "I will run your gauntlet.",
-           "Then we are even."]
+           "Then we are even.", "Wager me a Wingman.", "Done.", "Ready."]
 ITEMS = ["Spin coil", "Thrust bell", "Lance emitter", "Lance lens", "Fore screen", "Aft screen", "Cell stack",
          "Ebb clock", "Range eye", "Gnat", "Hornet", "Maul", "Scoop pod", "Hail buoy", "Plating", "Seed case",
          "Fuel", "Tide chart", "Keel weld", "Wake line", "Ballast ice", "Gunner", "Wingman"]
@@ -37,7 +37,8 @@ NAMES = ["Vellid", "Orrow", "Sesh", "Warden", "Harbour", "Margin", "Lectern", "A
 ZONES = ["DRIVE", "LANCE", "SCREENS", "POWER", "EYES"]
 BUTTONS = ["Trade", "Leave", "Offer", "Take", "Deal", "Clear", "Values"]
 MESSAGES = ["Hail buoy launched", "No reply to the hail buoy", "Toll or tumble.", "State your debt.",
-            "Lance emitter knocked out", "The Sesh demand a Thrust bell", "Fuel required: 80", "Fuel on board: 360"]
+            "Lance emitter knocked out", "The Sesh demand a Thrust bell", "Fuel required: 80", "Fuel on board: 360",
+            "The Wingman is flying the Hornet.", "The Sesh put a Wingman aboard. Fit it at the left eye."]
 PROMPTS = ["Save game", "Load game", "Name of the saved game:", "No saved games", "That file exists. Replace it? (Y/N)",
            "The file could not be read", "The file could not be written", "Page up and page down for more",
            "New game", "Settings", "Quit", "Return to the game", "End the game? (Y/N)"]

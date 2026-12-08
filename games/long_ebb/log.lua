@@ -16,6 +16,7 @@ local notes = {
   { key = "bounty", var = "ebb.bounty", unless = "ebb.bounty_paid" },
   { key = "gauntlet", var = "ebb.gauntlet", unless = "ebb.skiffs_beaten" },
   { key = "skiffs_beaten", var = "ebb.skiffs_beaten" },
+  { key = "wing_wager", var = "ebb.wing_wager" },
   { key = "knows_debt", var = "ebb.knows_debt" },
   { key = "knows_name", var = "ebb.knows_name" },
   { key = "saw_herd", var = "ebb.saw_herd" },

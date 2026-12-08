@@ -93,8 +93,7 @@
     "craft": 20,
     "stores": {
       "plating": 24
-    },
-    "without": ["wing_mind"]
+    }
   },
   "roles": {
     "gauges": [
@@ -110,6 +109,9 @@
       "cooled": false,
       "sockets": [0, 1, 3, 4],
       "mind": "gun_mind"
+    },
+    "fighter": {
+      "mind": "wing_mind"
     }
   }
 }

@@ -336,6 +336,17 @@ int declared_ship_model::weapon_lock() const {
     return part < 0 ? 0 : part == ship_.layout->jam_part ? 2 : 1;
 }
 
+bool declared_ship_model::flies_craft() const {
+    const int mind = ship_.layout->fighter_mind;
+    if (mind < 0)
+        return false;
+    for (const auto& bay : ship_.bays)
+        for (const auto& socket : bay)
+            if (socket.part == mind && socket.working)
+                return true;
+    return false;
+}
+
 navigator_state declared_ship_model::navigator() const {
     const auto& at = ship_.layout->role.navigator;
     if (!at)

@@ -78,6 +78,7 @@ Set by the game's code (the graphs only read them):
 | `ebb.drowned` | set by `ebb:where`: 1 when the system the talk is at has drowned |
 | `ebb.day` | the day, 0 to 40, a copy of the game's own variable `mod.long-ebb.day` (the one source, which the scripts add to as legs are flown and the pod rule sets to 40), made as a talk opens and by `ebb:where` (the Warden's figures are taken from it by `derived` tables) |
 | `ebb.skiffs_beaten` | 1 once the gauntlet's two skiffs are beaten |
+| `ebb.skiffs_broken` | set as a talk opens: 1 once the skiffs of the gauntlet or of the wager for the Wingman are beaten (the Orrow's bounty) |
 
 Set by the graphs (the game's code may read them; `ebb.oath_broken` and `ebb.respect` it may also set):
 
@@ -93,6 +94,7 @@ Set by the graphs (the game's code may read them; `ebb.oath_broken` and `ebb.res
 | `ebb.bounty`, `ebb.bounty_paid` | the Orrow bounty is taken; the weld for it has been given |
 | `ebb.toll_paid`, `ebb.toll_now` | a toll has ever been paid; one was paid in this talk (cleared as a Sesh talk opens) |
 | `ebb.gauntlet`, `ebb.even`, `ebb.respect` | the gauntlet is agreed; the Sesh have called it even; their respect (0 or more) |
+| `ebb.wing_wager` | the wager for the Wingman is agreed and waits (the game's code clears it when it is won) |
 | `ebb.sheltered_by` | the species asked to take the ark in (2, 3 or 4), set just before `ending` |
 | `ebb.parley` | how a meeting stands: 0 nothing said, 1 peace, 2 they attack (cleared as an Orrow or Sesh talk opens) |
 
@@ -141,7 +143,7 @@ Breaking the oath by a toll is done in the Sesh graph's `on_end`: `ebb.oath_brok
   a question that can be refused.
 - `hand_over`'s `Not yet.` goes to `status`, so fuel and shelter can still be asked for.
 - `The bounty is done.` gives one weld only (`ebb.bounty_paid`); `I will swear.` is gone once the oath is sworn or
-  broken; the gauntlet cannot be asked for twice.
+  broken; the gauntlet cannot be asked for twice, nor the wager for the Wingman while it waits.
 - The Warden's day is two figures with a leading nought ("day 07 of forty").
 - `words/screens.json` holds lines the screens need, under plain names; nothing reads it yet. `fight` uses the keys
   of `content/fight_words.json` and can be copied there. Its `%d` and `%s` are places for a number and a name. The

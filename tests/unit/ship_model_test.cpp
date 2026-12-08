@@ -480,7 +480,7 @@ TEST(ship_shape, the_schema_names_the_keys_and_bounds_the_reader_has) {
               combat::ship_shape::most_heavy);
     EXPECT_EQ(roles.at("refit").at("properties").at("spares").at("maxItems"),
               combat::ship_shape::most_refit_spares);
-    EXPECT_EQ(roles.size(), 6u);
+    EXPECT_EQ(roles.size(), 7u);
     EXPECT_EQ(props.at("new_ship").at("properties").at("plating").at("maximum"),
               combat::ship_shape::most_count);
 }

@@ -113,6 +113,18 @@ Rigid bumps (see "Rigid bumps" below):
 | `gunner_lead` | with `gunner_reach`: how much of the target's own movement it aims ahead by, in a hundred | 0 to 100 | 100 |
 | `gunner_wait_frames` | with `gunner_reach`: how many frames pass between two of its volleys | 1 to 1000 | 6 |
 | `craft_station` | above 0: a fighter craft the player has flown and left comes back and keeps a place this far, in whole units, from the ship's middle, going with the ship; it does not fire (see "A fighter that is left"). 0: it flies on as it was | 0 to 8000 | 0 |
+| `wingman_range` | Above 0: a launched fighter craft flies and fights by itself while the player does not have its view, where the ship's shape names a part that does it (the fighter role's `mind`) and that part works (see "A fighter that flies by itself"): how far, in whole units from the ship to the target's surface, it takes the player's chosen target. 0: it does not | 0 to 32767 | 0 |
+| `wingman_guard` | with `wingman_range`: with no chosen target, how near the ship a ship that can move must come to be attacked | 0 to 32767 | 0 |
+| `wingman_fire_range` | with `wingman_range`: how near the craft the target must be for it to fire | 1 to 32767 | 2000 |
+| `wingman_clear` | with `wingman_range`: the gap from a ship ahead of the craft at which it breaks off, so that it does not ram | 0 to 8000 | 600 |
+| `wingman_speed` | with `wingman_range`: the most speed it flies the craft at; 0: the craft's top speed | 0 to 32767 | 0 |
+| `wingman_turn` | with `wingman_range`: how far it turns the craft in a frame on each axis (65536 to a full turn), no more than the craft's own turn | 1 to 16384 | 256 |
+| `wingman_error` | with `wingman_range`: the most its aim is off on each axis (65536 to a full turn) | 0 to 8192 | 0 |
+| `wingman_error_frames` | with `wingman_error`: how many frames an error is kept before another is drawn | 1 to 1000 | 15 |
+| `wingman_settle_frames` | with `wingman_range`: how many frames it waits on a new target before it fires | 0 to 1000 | 0 |
+| `wingman_fire_within` | with `wingman_range`: it fires only when its aim is within this of where it means to aim, on each axis | 1 to 16384 | 512 |
+| `wingman_lead` | with `wingman_range`: how much of the target's movement it aims ahead by, in a hundred | 0 to 100 | 100 |
+| `wingman_wait_frames` | with `wingman_range`: how many frames pass between two of its volleys | 1 to 1000 | 12 |
 | `turret_damage` | what one hit of a turret does to the player's missile or craft it works on (the flat world's turret does 25); the target is gone at its hull times `damage_per_hull` (see "Turrets"). 0: no turret thinks | 0 to 10000 | 0 |
 | `thruster_sway` | the force of the sideways maneuvering thrusters (mass units times fine units a frame squared): the player's velocity changes along its own right axis by this over `player_mass`, with the power cells' share as the thrust has. Needs `thrust_accel` (see "Maneuvering thrusters"). 0: none | 0 to 10000000 | 0 |
 | `thruster_heave` | the same along the player's own up axis. 0: none | 0 to 10000000 | 0 |
@@ -551,6 +563,26 @@ fly on: it flies back, round the ship's hull if need be, to a place `craft_stati
 right, the left or above, one for each of up to four), lies as the ship lies and goes with it, at no more than
 `recall_speed` and `recall_close_speed` near its place. It does not fire, the leash leaves it alone, and the player has it
 back by turning the view to it. The recall's numbers (`recall_tolerance`) apply to its place. Missiles are as they were.
+
+## A fighter that flies by itself
+
+With `wingman_range` above 0, a ship whose shape names a part for it (`mind` of the `fighter` role of `rules/ship.json`)
+and has that part fitted and working flies a launched fighter craft by itself while the player does not have its view. It
+launches nothing. It has one craft at a time, the oldest it may fly (one out of its bay, with blasters, not being
+recalled), and only once a fight has begun (not while a fleet is met, warns or is under a treaty). It attacks the
+player's chosen target while that is a ship of the fight's fleet that is alive, that a bolt can hurt and that is within
+`wingman_range` of the ship; else the nearest such ship that can move and is within `wingman_guard` of the ship (it keeps
+the one it has until another is a fifth nearer). With neither, the craft is let go, and keeps its station
+(`craft_station`). It turns by `wingman_turn` a frame toward where the target will be, with an error of up to
+`wingman_error` that changes every `wingman_error_frames`, flies at no more than `wingman_speed` (half of that when it is
+near the target), and fires the craft's blasters every `wingman_wait_frames` once it has had the target for
+`wingman_settle_frames`, is within `wingman_fire_range` of it and within `wingman_fire_within` of its mark. Where a ship
+ahead, or its own ship, is nearer than `wingman_clear` allows for the speed they close at (a quarter of that for its own
+ship), it breaks off to a side and does not come round again until it is three times `wingman_clear` from that ship
+(once that for its own), or after 120 frames. It is not slowed by the craft's own charge: its pace is
+`wingman_wait_frames`. The error is
+drawn from a generator of its own. The console says the `wingman` line of `fight_words.json` the first time in a fight
+that it fires. Its state is in the fight's hash only while it is at work.
 
 ## How fast it is
 

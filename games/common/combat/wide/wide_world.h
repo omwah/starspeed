@@ -450,7 +450,8 @@ public:
     /// end (taken aboard in the bay, or out of time). True when the craft was removed.
     bool recall_step(int index);
     /// Whether the craft at `index` is a fighter of the player's that they have flown and left, and
-    /// so comes back to keep its place by the ship (`craft_station`).
+    /// that is not flying by itself, so that it comes back to keep its place by the ship
+    /// (`craft_station`).
     bool keeps_station(int index) const;
     /// That craft's frame, after the move: its steering, its speed and its velocity.
     void station_step(int index);
@@ -467,6 +468,25 @@ public:
     /// Whether it would take the body at `index`: an enemy ship of the fight's species, alive,
     /// that a bolt can hurt, within its reach.
     bool gunner_may_take(int index) const;
+
+    // A fighter craft flying by itself (`wingman_range`).
+    /// A frame of its flying, before the frame's moving. It has one craft at a time: the one it
+    /// had while it may still fly it, else the oldest it may. With a ship to attack (`chosen` if
+    /// that is an enemy ship within `wingman_range` of the ship, else the nearest that can move
+    /// within `wingman_guard`) it steers the craft and sets its speed, breaking off before it
+    /// would ram, and gives that ship's index when it would fire now, else -1. With no craft or no
+    /// ship it rests.
+    int wingman_fly(int chosen);
+    /// It is not at work this frame: the craft it had is let go (a fighter that was left keeps its
+    /// station again, with `craft_station`).
+    void wingman_rest();
+    /// The craft it is flying (-1: none).
+    int wingman_craft() const { return wingman_.craft; }
+    /// The ship it is flying that craft at (-1: none).
+    int wingman_target() const { return wingman_.craft >= 0 ? wingman_.target : -1; }
+    /// Whether it may fly the body at `index`: a fighter craft of the player's with blasters, out
+    /// of its bay, not recalled and not the one the player has the view of.
+    bool wingman_may_fly(int index) const;
 
     int launch_missile(int type, int target);
     int launch_pod();
@@ -658,6 +678,23 @@ private:
     };
     gunner_state gunner_;
     std::int32_t gunner_draw();
+    /// Whether the body at `index` is an enemy ship of the fight's species, alive, that a bolt can
+    /// hurt.
+    bool fleet_ship_to_shoot(int index) const;
+    /// The fighter craft that flies by itself: which, at what, and the break away it is making.
+    struct wingman_state {
+        int craft = -1, target = -1;
+        std::int32_t off_yaw = 0, off_pitch = 0; ///< the error it aims with
+        int error_left = 0, settle_left = 0;
+        int break_left = 0;               ///< frames left at most of a break (0: attacking)
+        int break_from = -1;              ///< the ship it is breaking off from
+        vec away;                         ///< the way it breaks off (Q30, world axes)
+        std::uint32_t draws = 0x57494E47; ///< its own generator
+    };
+    wingman_state wingman_;
+    std::int32_t wingman_draw();
+    /// The ship ahead of the craft that it is about to run into (-1: none).
+    int wingman_in_the_way(int craft) const;
 
     int scenery_ = 0;
     /// What a body of scenery has beyond the sphere: hull boxes and a docking place, by the body's

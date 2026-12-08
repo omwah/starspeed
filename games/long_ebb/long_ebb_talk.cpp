@@ -96,7 +96,7 @@ void keep_spares(hooks::campaign_view& view, int item) {
 /// together), `have.working.<item>` for the fitted parts of it that work, `have.giveable.<item>`
 /// for how many of it can go (as `take_from_tug` takes them: the loose ones first, then fitted
 /// ones, of which any may be a working one) and leave one that works, `have.spares` for the loose
-/// parts of the ship's sockets, and the day.
+/// parts of the ship's sockets, `ebb.skiffs_broken` and the day.
 void fill_have(hooks::campaign_view& view, variable_map& vars) {
     const auto& items = *view.data().items;
     const auto* const ship = view.player_model().declared();
@@ -114,6 +114,12 @@ void fill_have(hooks::campaign_view& view, variable_map& vars) {
         for (const int part : ship->layout->parts)
             spares += view.cargo().count(part);
     vars["have.spares"] = spares;
+    // (The skiffs of either of the Sesh's wagers: what the Orrow's bounty asks for.)
+    const auto set = [&vars](const char* name) {
+        const auto found = vars.find(name);
+        return found != vars.end() && found->second != 0;
+    };
+    vars["ebb.skiffs_broken"] = set("ebb.skiffs_beaten") || set("ebb.wing_skiffs") ? 1 : 0;
     const auto day = vars.find(day_variable);
     vars["ebb.day"] = std::clamp<std::int64_t>(day == vars.end() ? 0 : day->second, 0, last_day);
 }

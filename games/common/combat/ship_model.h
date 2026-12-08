@@ -169,6 +169,8 @@ public:
     /// The turret's barrels, and what a species that a part jams reads (2: the jamming part is
     /// fitted, 1: something else is, 0: nothing).
     virtual turret_barrels turret() const = 0;
+    /// Whether a part that flies a launched fighter craft by itself is fitted and works.
+    virtual bool flies_craft() const { return false; }
     virtual int weapon_lock() const = 0;
     /// Whether the emergency spindrive's navigator works.
     virtual navigator_state navigator() const = 0;
@@ -289,6 +291,7 @@ public:
     panel_light light_at(int i) const override;
     std::optional<int> gauge_total(int bar) const override;
     turret_barrels turret() const override;
+    bool flies_craft() const override;
     int weapon_lock() const override;
     navigator_state navigator() const override;
     std::int64_t unfitted(unfitted_count which) const override;

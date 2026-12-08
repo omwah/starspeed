@@ -153,6 +153,17 @@ void send_gunner(hooks::campaign_view& view);
 /// tell.
 std::string gunner_notice(hooks::campaign_view& view);
 
+/// The item the Sesh's wager for the Wingman puts aboard, the variable that says one has been won
+/// and the one that says the console has told of it.
+inline constexpr std::string_view wingman_item = "wing_mind";
+inline constexpr std::string_view wingman_won_variable = "mod.long-ebb.wingman_won";
+inline constexpr std::string_view wingman_told_variable = "mod.long-ebb.wingman_told";
+
+/// The line the console says, once for each, when a won wager has put a Wingman aboard
+/// (`wingman_told_variable` becomes 1, which a saved game keeps). Empty when there is none to
+/// tell.
+std::string wingman_notice(hooks::campaign_view& view);
+
 /// What a loaded game has that a save from before it was kept lacks: the Ebb's stage where the tug
 /// is (for the Log), and the loans already held marked as told (their lines were said when they
 /// came aboard; a save from before the mark would say each again).

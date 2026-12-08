@@ -88,6 +88,9 @@ struct ship_shape {
             friend bool operator==(const turret_roles&, const turret_roles&) = default;
         };
         std::optional<turret_roles> turret; ///< default: the ship has no turret
+        /// The part that flies a launched fighter craft by itself while it is fitted anywhere and
+        /// works; empty: none does.
+        std::string fighter_mind;
         /// With `part` fitted at `at` a species that is jammed by it cannot bring its weapons to
         /// bear.
         struct jam {
@@ -205,6 +208,7 @@ struct ship_layout {
     std::vector<int> heavy_parts, refit_spares;
     int jam_part = -1;
     int turret_mind = -1; ///< the item of the turret's `mind` (-1: none)
+    int fighter_mind = -1; ///< the item of the fighter's `mind` (-1: none)
     /// The practice stock with its stores resolved to the numbers of the game's items.
     struct practice_stock {
         int craft = 0;

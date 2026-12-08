@@ -327,13 +327,12 @@ TEST(long_ebb_practice, the_tug_is_a_new_games_and_is_stocked_for_every_socket) 
             for (const int part : socket.takes)
                 ++places[part];
     // (To what the new game has loose, the second Ebb clock and range eye, a spare is added for
-    // every socket; no Wingman is stocked.)
+    // every socket.)
     EXPECT_EQ(places.size(), 11u);
     for (const auto& [part, count] : places) {
         const auto& id = layout->item_ids[static_cast<std::size_t>(part)];
         const int loose = id == "star_compass" || id == "range_eye" ? 1 : 0;
-        EXPECT_EQ(tug.spares[static_cast<std::size_t>(part)], id == "wing_mind" ? 0 : count + loose)
-            << id;
+        EXPECT_EQ(tug.spares[static_cast<std::size_t>(part)], count + loose) << id;
     }
     const std::map<std::string, int> carried{{"gnat", stocked_craft}, {"hornet", stocked_craft},
                                              {"maul", stocked_craft}, {"plating", stocked_plating},
@@ -343,7 +342,7 @@ TEST(long_ebb_practice, the_tug_is_a_new_games_and_is_stocked_for_every_socket) 
         EXPECT_EQ(tug.spares[static_cast<std::size_t>(game.item(id.c_str()))], count) << id;
 }
 
-TEST(long_ebb_practice, every_socket_but_the_wingmans_can_be_filled_from_the_stock) {
+TEST(long_ebb_practice, every_socket_can_be_filled_from_the_stock) {
     SKIP_WITHOUT_LARGE_FILES();
     front game("starspeed_long_ebb_practice_fill");
     ASSERT_TRUE(game.begin());
@@ -358,11 +357,10 @@ TEST(long_ebb_practice, every_socket_but_the_wingmans_can_be_filled_from_the_sto
         for (const auto& socket : layout->bays[bay].sockets)
             kinds.insert(socket.takes.front());
         for (const int part : kinds)
-            if (part != game.item("wing_mind"))
-                EXPECT_TRUE(game.fill_bay(bay, layout->item_ids[static_cast<std::size_t>(part)]));
+            EXPECT_TRUE(game.fill_bay(bay, layout->item_ids[static_cast<std::size_t>(part)]));
     }
-    EXPECT_EQ(game.aboard().fitted_count(), 27);
-    EXPECT_EQ(game.aboard().bays[eyes][3].part, -1);
+    EXPECT_EQ(game.aboard().fitted_count(), 28);
+    EXPECT_EQ(game.aboard().bays[eyes][3].part, game.item("wing_mind"));
     game.point_at(socket_at(eyes, 3));
     keep(game.walk->picture(), "practice_room_filled");
     // What was set is the practice tug's, and is there in the room again and in the next fight.

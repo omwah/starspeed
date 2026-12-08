@@ -1182,7 +1182,7 @@
    "Wake line: Sesh line to pull the ark clear.",
    "Ballast ice: mined ice, good for trade.",
    "Gunner: fires the turret while you are away.",
-   "Wingman: a mind to fly the Hornet."
+   "Wingman: flies a launched Hornet."
   ],
   "refusals": {
    "nothing": "The table is bare.",

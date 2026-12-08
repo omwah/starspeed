@@ -19,7 +19,10 @@
     "Not yet.",
     "Trade",
     "Leave",
-    "Go on"
+    "Go on",
+    "Wager me a Wingman.",
+    "Done.",
+    "Ready."
   ],
   "nodes": [
     {
@@ -145,6 +148,28 @@
         "A hundred years of guests. We would teach",
         "your children to ride, and they would never",
         "want walls again. Is it a wager?"
+      ],
+      "right": []
+    },
+    {
+      "name": "wing",
+      "prose": [
+        "A mind to fly your Hornet? Ha! Beat three",
+        "skiffs on your way out, and it is yours."
+      ],
+      "right": ["Leave"]
+    },
+    {
+      "name": "wing_taken",
+      "prose": [
+        "Done! Outside Shepherd, then."
+      ],
+      "right": ["Go on"]
+    },
+    {
+      "name": "wing_meet",
+      "prose": [
+        "As wagered! Ready?"
       ],
       "right": []
     }

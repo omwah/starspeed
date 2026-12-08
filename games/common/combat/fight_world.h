@@ -322,6 +322,37 @@ struct fight_world {
     /// How many frames pass between two of its volleys.
     int gunner_wait_frames = 6;
 
+    // A fighter craft flying and fighting by itself (off by default), where the ship's shape names
+    // a part that does it (the fighter role's `mind`) and that part works.
+    /// Above 0: it attacks the player's chosen target while that is within this of the ship (whole
+    /// units, to its surface).
+    int wingman_range = 0;
+    /// With no chosen target to attack: how near the ship a ship that can move must be for it to
+    /// be attacked.
+    int wingman_guard = 0;
+    /// How near the craft the target must be for it to fire.
+    int wingman_fire_range = 2000;
+    /// The gap from a ship ahead of the craft at which it breaks off, so that it never rams.
+    int wingman_clear = 600;
+    /// The most speed (speed units) it flies the craft at; 0: the craft's top speed.
+    int wingman_speed = 0;
+    /// How far it turns the craft in a frame on each axis (65536 to a full turn), no more than the
+    /// craft's own turn.
+    int wingman_turn = 256;
+    /// The most its aim is off on each axis (65536 to a full turn), drawn anew now and then from a
+    /// generator of its own.
+    int wingman_error = 0;
+    /// How many frames a drawn error is kept.
+    int wingman_error_frames = 15;
+    /// How many frames it waits on a new target before it fires.
+    int wingman_settle_frames = 0;
+    /// It fires only when its aim is within this of where it means to aim, on each axis.
+    int wingman_fire_within = 512;
+    /// How much of the target's movement against the craft's it aims ahead by, in a hundred.
+    int wingman_lead = 100;
+    /// How many frames pass between two of its volleys.
+    int wingman_wait_frames = 12;
+
     // A fighter the player has left (off by default: it flies on as it was).
     /// Above 0: a fighter craft the player has flown and left comes back and keeps a
     /// place this far (whole units) from the ship's middle, going with the ship. It does not fire.

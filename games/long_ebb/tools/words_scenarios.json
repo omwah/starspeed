@@ -110,7 +110,7 @@
     {
       "name": "at Anvil, met, after the gauntlet",
       "vars": {
-        "ebb.place": 4, "species.3.met": 1, "species.3.standing": 10, "ebb.skiffs_beaten": 1,
+        "ebb.place": 4, "species.3.met": 1, "species.3.standing": 10, "ebb.skiffs_broken": 1,
         "ebb.bounty": 1, "have.wake_line": 1
       }
     },
@@ -178,6 +178,21 @@
       "vars": {
         "ebb.place": 0, "species.4.met": 1, "species.4.standing": 10, "ebb.gauntlet": 1,
         "ebb.skiffs_beaten": 1, "have.wake_line": 1
+      }
+    },
+    {
+      "name": "the tent, holding a Wingman",
+      "vars": {"ebb.place": 6, "species.4.met": 1, "species.4.standing": 10, "have.wing_mind": 1}
+    },
+    {
+      "name": "a toll party, while the wager for the Wingman waits",
+      "vars": {"ebb.place": 0, "species.4.met": 1, "species.4.standing": 10, "ebb.wing_wager": 1}
+    },
+    {
+      "name": "friends met while the wager for the Wingman waits",
+      "vars": {
+        "ebb.place": 0, "species.4.met": 1, "species.4.standing": 4, "species.4.treaty": 1,
+        "ebb.even": 1, "ebb.skiffs_beaten": 1, "ebb.gauntlet": 1, "ebb.wing_wager": 1
       }
     }
   ]
