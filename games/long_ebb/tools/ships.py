@@ -630,8 +630,8 @@ def gnat():
 
 
 def hornet():
-    m = Model("hornet", "The tug's flown craft: a one-seat skiff of ark salvage, a banded engine behind a "
-                        "narrow waist, with two pairs of wings")
+    m = Model("hornet", "The tug's flown drone: a one-seat skiff of ark salvage refitted to fly remotely, a banded "
+                        "engine behind a narrow waist, with two pairs of wings")
     flat = 22.5  # eight sides with a flat top, bottom and flanks
 
     # The fore hull: the seat and the nose, drooping to a grey cap and a probe.

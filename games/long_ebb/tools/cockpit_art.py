@@ -865,7 +865,7 @@ def hornet_top(px):
 
 
 def hornet_panel(common):
-    """A small craft's panel from its seat: a ribbed coaming under the glass, a humped dash with the radar
+    """A small craft's panel: a ribbed coaming under the glass, a humped dash with the radar
     hooded in its middle, the gauges' and the name's pods, and two grips in the foreground."""
     L = places.HORNET
     V = View(480, L["view_h"] / 2)

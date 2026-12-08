@@ -1647,7 +1647,7 @@
     "picture": 40,
     "glyph": "plain",
     "name": "Hornet",
-    "about": "A craft you launch and fly yourself, with two blasters; ramming does nothing. Each launch spends one, and one still flying when the fight is won comes back aboard.",
+    "about": "A drone you launch and fly from the tug, with two blasters; ramming does nothing. Each launch spends one, and one still flying when the fight is won comes back aboard.",
     "count": true
    },
    {
@@ -1655,7 +1655,7 @@
     "picture": 41,
     "glyph": "plain",
     "name": "Maul",
-    "about": "A ram you fly yourself: it does not home, so steer it into a ship for 500 damage. It is spent when it strikes.",
+    "about": "A ram drone you fly from the tug: it does not home, so steer it into a ship for 500 damage. It is spent when it strikes.",
     "count": true
    },
    {

@@ -837,7 +837,7 @@
     },
     "hornet": {
       "model": "models/hornet.glb",
-      "about": "The tug's flown craft: a one-seat skiff of ark salvage, a banded engine behind a narrow waist, with two pairs of wings",
+      "about": "The tug's flown drone: a one-seat skiff of ark salvage refitted to fly remotely, a banded engine behind a narrow waist, with two pairs of wings",
       "triangles": 1672,
       "size": [
         6.4917,

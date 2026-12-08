@@ -183,16 +183,17 @@ where the tug is, the system the chart's cursor is on, and what the Log says. It
 cockpit by the system the tug is at (a fleet that was near, and had not turned on the tug, is not there when it
 resumes), on the chart, or, from a system's page, on that page again.
 
-**Flying the craft.** The fighter (`H`) and the kamikaze craft (`M`) are flown from cockpits of their own, not the tug's
-(`crafts` of `layouts/cockpit.json`; the pictures are `craft_hornet*.png` and `craft_maul*.png`, painted in code by
-`tools/craft_art.py`, see `tools/pictures.md`). Each has a view of 400 rows over a panel of 140. The **fighter** is flown
-from a canopy (a wide window between a thick bow, thick struts close to the sides and a glare shield) over a console with a
+**Flying the craft.** The hornet (the fighter, `H`) and the maul (the kamikaze craft, `M`) are drones, flown from the tug:
+nobody boards them. (The hornet is ark salvage once built for a pilot, refitted to fly remotely.) Each has a view and a
+panel of its own, not the tug's (`crafts` of `layouts/cockpit.json`; the pictures are `craft_hornet*.png` and `craft_maul*.png`, painted in code by
+`tools/craft_art.py`, see `tools/pictures.md`). Each has a view of 400 rows over a panel of 140. The **fighter**'s view
+is framed by a canopy (a wide window between a thick bow, thick struts close to the sides and a glare shield) over a console with a
 radar wider than the tug's (216 x 116 against 200 x 120) and three large instruments: the blasters' charge, the speed and
 the hull's integrity, each a bar that stands on the floor of its well and reaches the well's top when whole. It has **all the maneuvering thrusters** the tug has, on the same keys (`W` `S`
 heave, `A` `D` sway, `R` `F` surge, `Q` `E` roll), with the same ease-in and fade (`thruster_ramp`, `thruster_settle`) but
 numbers of its own, smaller and quicker (`craft_thruster_sway` 36, `_heave` 36, `_surge` 48, `_roll` 240, `_top` 30 in
 `rules/fight_world.json`, against the tug's 24 a frame, 160 and 20), and the thrusters' dial reads them while it is flown. The
-**kamikaze craft** is flown from an armoured shell (heavy plates and a tall eight-sided window to see through) over a
+**kamikaze craft**'s view is framed by an armoured shell (heavy plates and a tall eight-sided window to see through) over a
 console with a radar in the middle (200 x 104) and its integrity and its speed either side of it, each a bar in a well of
 its own: no charge, no part lights, no thrusters. The gnat and the turret keep the plain panel.
 

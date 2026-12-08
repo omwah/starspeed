@@ -86,8 +86,8 @@ in Oklab with an ordered dither of the lightness) and holds the PNG writer every
 | File | Pixels | Screen and space |
 |---|---|---|
 | `pictures/cockpit.png` | 960 x 540 | cockpit and chart, 960 x 540 units: the tug's cockpit from the seat |
-| `pictures/hornet_panel.png` | 960 x 540 | the launched craft's panel, from its seat |
-| `pictures/craft_hornet.png`, `craft_maul.png` | 960 x 540 | the panels the fighter and the kamikaze craft are flown from (below the view; see "The craft's cockpits") |
+| `pictures/hornet_panel.png` | 960 x 540 | the launched craft's panel |
+| `pictures/craft_hornet.png`, `craft_maul.png` | 960 x 540 | the panels the fighter and the kamikaze craft are flown from (below the view; see "The craft's views") |
 | `pictures/craft_hornet_frame.png`, `craft_maul_frame.png` | 960 x 540 | what is laid over the craft's view: the fighter's canopy, the kamikaze craft's armoured shell (colour 0 shows the view) |
 | `pictures/title.png`, `frame.png` | 960 x 540 | title and menus; the window pages' backdrop (a screen deep in a bulkhead) |
 | `pictures/trade_back.png`, `room_back.png` | 1920 x 1080 | trade page, engine room (1920 x 1080 units) |
@@ -107,10 +107,11 @@ in Oklab with an ordered dither of the lightness) and holds the PNG writer every
 | `scenes/orrow.png` | 2560 x 1280 | eight frames of 640 x 640, four to a row |
 | `scenes/sesh.png` | 2560 x 1920 | nine frames of 640 x 640, four to a row |
 
-## The craft's cockpits (`tools/craft_art.py`, `places.CRAFTS`)
+## The craft's views (`tools/craft_art.py`, `places.CRAFTS`)
 
-The fighter (the hornet, kind 2 of `rules/fight_shape.json`'s `launch_types`) and the kamikaze craft (the maul, kind 0) each
-have a cockpit of their own, named by `crafts` of `layouts/cockpit.json` (written by `layouts.py` from `places.CRAFTS`;
+The hornet and the maul are drones flown from the tug; nobody boards them. (The pictures still show a view from a seat,
+with a canopy, grips and grab bars.) The fighter (the hornet, kind 2 of `rules/fight_shape.json`'s `launch_types`) and the
+kamikaze craft (the maul, kind 0) each have a view and a panel of their own, named by `crafts` of `layouts/cockpit.json` (written by `layouts.py` from `places.CRAFTS`;
 the engine's side is in `docs/modding/experimental/layouts-cockpit.md`, "What a craft is flown from"). The gnat and the
 turret keep the plain `hornet_panel`. Each has two pictures of 960 x 540, both **painted in code** by `craft_art.py` (no
 Blender, no chance: two runs give the same bytes on one machine). A picture is built as a relief, shapes raised and sunk
@@ -139,7 +140,7 @@ foot, eight rows each.
 
 **What a repaint must keep**: the four files keep their names and size (indexed, the game's palette, steady entries
 only; colour 0 clear in the frames), and nothing else has to change. A frame must leave the view clear
-where the pilot sees out (the sight is at 480, 200) and be clear below row 399; a panel must keep what the
+where it is looked through (the sight is at 480, 200) and be clear below row 399; a panel must keep what the
 game draws in clear of art that matters: the radar's field (the rectangles above), the room of the instruments
 (`gauges` in `places.CRAFTS`; the kamikaze craft's is its radar's field, and its two readings' pieces are laid over
 the black wells of its picture), and the name's strip (the fighter's), which the game clears each frame; the pieces of the

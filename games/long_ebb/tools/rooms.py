@@ -71,7 +71,7 @@ def cockpit():
 
 
 def hornet_panel():
-    """The launched craft's panel from its seat: built in cockpit_art.py."""
+    """The launched craft's panel: built in cockpit_art.py."""
     return cockpit_art.hornet_panel(common_mats())
 
 

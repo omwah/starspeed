@@ -432,7 +432,7 @@ def hornet_frame():
 
 
 def hornet_panel():
-    """The fighter's panel from its seat, in the 140 rows under the view: a padded coaming, in the middle a hood
+    """The fighter's panel, in the 140 rows under the view: a padded coaming, in the middle a hood
     over the radar with the name's strip above it and a lit line round its field, at the left a blue plate with
     the three instruments' well, its scale and a lamp under each column, at the right a blue plate of vents,
     the guarded switch, toggles, lamps, knobs and keys. The three pieces stand in the well, whole, each where
