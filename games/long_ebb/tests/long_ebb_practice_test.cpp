@@ -404,7 +404,7 @@ TEST(long_ebb_practice, a_part_fitted_in_a_fight_counts_at_once) {
     EXPECT_EQ(ship.main_gun_delay(), 20);
     EXPECT_EQ(ship.main_gun_damage(), 150) << "its two lenses stay";
     EXPECT_EQ(ship.shield_front(), 4);
-    EXPECT_EQ(ship.shield_front_extra(), 10);
+    EXPECT_EQ(ship.shield_front_extra(), 40);
     EXPECT_EQ(ship.shield_back(), 4);
     EXPECT_EQ(ship.drive_percent(), 115);
     EXPECT_EQ(game.flying->sim().at(0).top_speed, 4 * 45 * 115 / 100);
@@ -412,7 +412,7 @@ TEST(long_ebb_practice, a_part_fitted_in_a_fight_counts_at_once) {
     EXPECT_EQ(ship.turret().barrels.size(), 4u);
     EXPECT_TRUE(ship.turret().barrels[3].present);
     auto& world = wide_world_of(*game.flying);
-    EXPECT_EQ(world.shield_front_extra, 10);
+    EXPECT_EQ(world.shield_front_extra, 40);
     EXPECT_EQ(world.player_drive_percent, 115);
     EXPECT_EQ(world.thrust_of_player(), 64 * 115 / 100);
     // The lance fires at its new pace, and the coils turn the tug faster.
@@ -541,7 +541,7 @@ TEST(long_ebb_practice, a_practice_fight_flies_the_tug_as_it_is_fitted) {
         game.fit(eyes, s, every_eye[s]);
     const auto maxed = flown("fight_maxed");
     EXPECT_EQ(maxed.delay, 20);
-    EXPECT_EQ(maxed.damage, 180);
+    EXPECT_EQ(maxed.damage, 280);
     EXPECT_EQ(maxed.power, 144);
     EXPECT_EQ(maxed.front, 4);
     EXPECT_EQ(maxed.back, 4);
@@ -594,8 +594,8 @@ TEST(long_ebb_practice, a_practice_fight_flies_the_tug_as_it_is_fitted) {
     ASSERT_NE(game.fight(), nullptr);
     const auto& over = game.fight()->ship_model();
     EXPECT_EQ(over.main_gun_delay(), 20);
-    EXPECT_EQ(over.shield_front_extra(), 10);
-    EXPECT_EQ(over.shield_back_extra(), 10);
+    EXPECT_EQ(over.shield_front_extra(), 40);
+    EXPECT_EQ(over.shield_back_extra(), 40);
     EXPECT_EQ(over.drive_percent(), 115);
     EXPECT_EQ(game.fight()->sim().at(0).top_speed, 45 * 115 / 100);
 }

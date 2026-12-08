@@ -2,6 +2,7 @@
 
 #include "games/common/campaign/campaign_view_adapter.h"
 #include "games/common/campaign/talk_events.h"
+#include "games/common/combat/ship_model.h"
 #include "games/common/hooks/game_data.h"
 #include "games/common/hooks/species_layout.h"
 #include "games/common/trade/item_table.h"
@@ -348,6 +349,24 @@ std::string loan_notice(hooks::campaign_view& view) {
         return rule_text(view, rule_word::loan_told + i);
     }
     return {};
+}
+
+void send_gunner(hooks::campaign_view& view) {
+    const int item = view.data().items->find(std::string(gunner_item));
+    if (item < 0 || view.cargo().count(item) > 0)
+        return;
+    auto* const ship = view.player_model().declared();
+    if (ship)
+        for (const auto& bay : ship->bays)
+            for (const auto& socket : bay)
+                if (socket.part == item && socket.working)
+                    return;
+    view.cargo().add(item, 1);
+    // (The engine room's own count of its loose parts follows the hold's.)
+    if (ship && static_cast<std::size_t>(item) < ship->spares.size())
+        ship->spares[static_cast<std::size_t>(item)] = 1;
+    view.vars()[std::string(gunner_given_variable)] = 1;
+    view.vars().erase("mod.long-ebb.gunner_told");
 }
 
 std::string gunner_notice(hooks::campaign_view& view) {

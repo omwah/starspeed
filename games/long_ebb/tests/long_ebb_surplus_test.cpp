@@ -281,11 +281,22 @@ TEST(long_ebb_surplus, a_third_lance_emitter_fires_the_lance_faster) {
     }
 }
 
+TEST(long_ebb_surplus, a_third_lance_lens_makes_a_shot_do_280) {
+    SKIP_WITHOUT_LARGE_FILES();
+    surplus_game game("starspeed_long_ebb_surplus_lens");
+    ASSERT_TRUE(game.open());
+    const std::array<int, 4> damage{90, 120, 150, 280};
+    for (int n = 0; n <= 3; ++n) {
+        game.fill(lance, "lance_lens", n);
+        EXPECT_EQ(game.tug().main_gun_damage(), damage[static_cast<std::size_t>(n)]) << n;
+    }
+}
+
 TEST(long_ebb_surplus, a_third_screen_turns_more_of_that_sides_hits_aside) {
     SKIP_WITHOUT_LARGE_FILES();
     surplus_game game("starspeed_long_ebb_surplus_screens");
     ASSERT_TRUE(game.open());
-    const std::array<int, 4> expected{0, 250, 500, 600};
+    const std::array<int, 4> expected{0, 250, 500, 900};
     for (int n = 0; n <= 3; ++n) {
         const auto want = expected[static_cast<std::size_t>(n)];
         game.fill(screens_bay, "fore_screen", n);
@@ -397,7 +408,7 @@ TEST(long_ebb_surplus, a_part_a_hit_knocks_out_takes_its_share_with_it) {
     game.fill(screens_bay, "fore_screen", 3);
     game.frame();
     ASSERT_EQ(game.tug().main_gun_delay(), 20);
-    ASSERT_EQ(game.tug().shield_front_extra(), 10);
+    ASSERT_EQ(game.tug().shield_front_extra(), 40);
     ASSERT_EQ(game.world().bodies[0].top_speed, 103);
     const auto bells = [&] { return game.working(drive, "thrust_bell"); };
     const auto emitters = [&] { return game.working(lance, "lance_emitter"); };
@@ -413,8 +424,8 @@ TEST(long_ebb_surplus, a_part_a_hit_knocks_out_takes_its_share_with_it) {
     game.settle();
     const auto above = [](int count, int part) { return std::max(0, count - part); };
     EXPECT_EQ(game.tug().main_gun_delay(), emitters() >= 2 ? 24 : 60 - 18 * emitters());
-    EXPECT_EQ(game.tug().shield_front_extra(), above(fores(), 2) * 10);
-    EXPECT_EQ(game.world().shield_front_extra, above(fores(), 2) * 10);
+    EXPECT_EQ(game.tug().shield_front_extra(), above(fores(), 2) * 40);
+    EXPECT_EQ(game.world().shield_front_extra, above(fores(), 2) * 40);
     EXPECT_EQ(game.tug().drive_percent(), 100 + above(bells(), 3) * 15);
     EXPECT_EQ(game.world().player_drive_percent, game.tug().drive_percent());
 }
@@ -432,7 +443,7 @@ TEST(long_ebb_surplus, the_consoles_shield_bars_show_what_is_past_two_screens) {
             bars.push_back({a.at("x").get<int>(), a.at("y").get<int>(), a.at("w").get<int>(),
                             a.at("h").get<int>()});
             colour = bar.at("over").at("colour").get<int>();
-            EXPECT_EQ(bar.at("over").at("full").get<int>(), 10);
+            EXPECT_EQ(bar.at("over").at("full").get<int>(), 40);
         }
     ASSERT_EQ(bars.size(), 2u);
     const auto palette = json_of("tools/palette.json").at("colours").at(colour);

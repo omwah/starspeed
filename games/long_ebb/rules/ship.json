@@ -68,6 +68,8 @@
     "gun_delay": 60,
     "delay_per_emitter": 18,
     "most_emitters": 2,
+    "full_lenses": 3,
+    "full_lens_damage": 280,
     "power_per_cell": 36,
     "radar_percent_per_eye": 50
   },
@@ -75,8 +77,8 @@
     "gun_rate": {"part": "lance_emitter", "above": 2, "percent": 20},
     "drive": {"part": "thrust_bell", "above": 3, "percent": 15},
     "turn": {"part": "spin_coil", "above": 3, "percent": 15},
-    "shield_front": {"part": "fore_screen", "above": 2, "percent": 10},
-    "shield_back": {"part": "aft_screen", "above": 2, "percent": 10}
+    "shield_front": {"part": "fore_screen", "above": 2, "percent": 40},
+    "shield_back": {"part": "aft_screen", "above": 2, "percent": 40}
   },
   "practice": {
     "craft": 20,

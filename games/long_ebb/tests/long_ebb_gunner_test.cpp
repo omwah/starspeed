@@ -1,8 +1,9 @@
 // The Long Ebb's Gunner, the part that works the blaster turret by itself while the player is not
 // in it: when it fires and when it holds its fire, what it takes for a target, that it lives by the
-// turret's barrels and its own part, that the Warden sends it aboard once, and that a hornet the
-// player leaves comes back and keeps a place by the tug. Set EBB_GUNNER_REPORT to a file name to
-// have the table of what the Gunner does alone and beside a pilot appended there.
+// turret's barrels and its own part, that the Warden sends one whenever the tug is at Harbour with
+// none, and that a hornet the player leaves comes back and keeps a place by the tug. Set
+// EBB_GUNNER_REPORT to a file name to have the table of what the Gunner does alone and beside a
+// pilot appended there.
 #include "games/common/campaign/campaign.h"
 #include "games/common/campaign/campaign_view_adapter.h"
 #include "games/common/combat/ship_model.h"
@@ -380,12 +381,12 @@ TEST(long_ebb_gunner, a_maul_the_player_leaves_flies_on_as_before) {
 
 // ------------------------------------------------------------------ the Warden's gift
 
-TEST(long_ebb_gunner, the_warden_sends_it_aboard_once_and_the_console_says_so_once) {
+TEST(long_ebb_gunner, the_warden_sends_one_whenever_harbour_finds_the_tug_without_one) {
     SKIP_WITHOUT_LARGE_FILES();
     play game("starspeed_long_ebb_gunner_gift");
     ASSERT_TRUE(game.begin());
+    const int mind = game.item("gun_mind");
     EXPECT_EQ(game.held("gun_mind"), 1) << "at the first visit";
-    EXPECT_EQ(game.var("mod.long-ebb.gunner_given"), 1);
     const auto visit = [&](int species) {
         auto view = game.view();
         games::hooks::talk_call call;
@@ -396,18 +397,7 @@ TEST(long_ebb_gunner, the_warden_sends_it_aboard_once_and_the_console_says_so_on
         game.service<games::hooks::talk_actions>().run(view, call);
     };
     visit(5);
-    EXPECT_EQ(game.held("gun_mind"), 1) << "only once";
-    // A game from before: at Harbour already, with none.
-    auto view = game.view();
-    view.cargo().add(game.item("gun_mind"), -1);
-    view.vars().erase("mod.long-ebb.gunner_given");
-    view.vars().erase("mod.long-ebb.gunner_told");
-    visit(3);
-    EXPECT_EQ(game.held("gun_mind"), 0) << "not from another people";
-    visit(5);
-    EXPECT_EQ(game.held("gun_mind"), 1);
-    // The console says it as the cockpit is next opened, and never again.
-    EXPECT_EQ(game.var("mod.long-ebb.gunner_told"), 0);
+    EXPECT_EQ(game.held("gun_mind"), 1) << "no second one for a tug that has one loose";
     const auto line = [&] {
         auto made = game.run.game->make_named("cockpit", {});
         auto* const cockpit = dynamic_cast<games::screens::combat_screen*>(made.get());
@@ -419,9 +409,32 @@ TEST(long_ebb_gunner, the_warden_sends_it_aboard_once_and_the_console_says_so_on
         game.run.session->screens().pop();
         return said;
     };
-    EXPECT_EQ(line(), "The Warden sent a Gunner. Fit it at the right eye.");
-    EXPECT_EQ(game.var("mod.long-ebb.gunner_told"), 1);
-    EXPECT_EQ(line().find("Gunner"), std::string::npos);
+    const char* const sent = "The Warden sent a Gunner. Fit it at the right eye.";
+    EXPECT_EQ(game.var("mod.long-ebb.gunner_told"), 1) << "the first cockpit said it";
+    EXPECT_EQ(line().find("Gunner"), std::string::npos) << "said once";
+    // Lost, taken or sold: another, and the console says so again.
+    game.view().cargo().add(mind, -1);
+    visit(3);
+    EXPECT_EQ(game.held("gun_mind"), 0) << "not from another people";
+    visit(5);
+    EXPECT_EQ(game.held("gun_mind"), 1);
+    EXPECT_EQ(line(), sent);
+    // Fitted and working it is aboard; knocked out it is not.
+    {
+        auto view = game.view();
+        view.cargo().add(mind, -1);
+        fit_gunner(view.player_model(), mind);
+    }
+    visit(5);
+    EXPECT_EQ(game.held("gun_mind"), 0);
+    {
+        auto view = game.view();
+        auto& socket = view.player_model().declared()->bays[eyes_bay][gunner_socket];
+        socket.working = false, socket.hit = true, socket.lost = mind, socket.part = -1;
+    }
+    // Being at Harbour is enough: the cockpit made there brings it, with no talk.
+    EXPECT_EQ(line(), sent);
+    EXPECT_EQ(game.held("gun_mind"), 1);
 }
 
 // ------------------------------------------------------------------ what it is worth

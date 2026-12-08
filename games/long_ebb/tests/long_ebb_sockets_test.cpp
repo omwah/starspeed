@@ -233,7 +233,8 @@ TEST(long_ebb_sockets, a_game_saved_with_the_old_sockets_loads_with_its_parts_wh
     EXPECT_EQ(fitted(ship, lance), (bay_ids{"lance_emitter", "lance_emitter", "lance_emitter",
                                             "lance_lens", "lance_lens", ""}));
     EXPECT_EQ(fitted(ship, power), (bay_ids{"cell_stack", "cell_stack", "cell_stack", ""}));
-    EXPECT_EQ(game.held("gun_mind"), 0);
+    // (The tug is at Harbour, which sends a Gunner to one with none aboard.)
+    EXPECT_EQ(game.held("gun_mind"), 1);
     std::filesystem::remove(file);
 }
 

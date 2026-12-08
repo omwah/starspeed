@@ -1236,7 +1236,7 @@
      "many": "Lance lenses"
     }
    ],
-   "about": "Makes the lance hit harder: a shot does 90, and 30 more for each working lens. The first two also work the turret."
+   "about": "Makes the lance hit harder: a shot does 90, 120 with one lens, 150 with two and 280 with three. The first two also work the turret."
   },
   {
    "cells": [
@@ -1250,7 +1250,7 @@
      "many": "Fore screens"
     }
    ],
-   "about": "Blocks some hits from the front. More screens block more: one stops 25 percent, two 50 percent, three 60 percent."
+   "about": "Blocks some hits from the front. More screens block more: one stops 25 percent, two 50 percent, three 90 percent."
   },
   {
    "cells": [
@@ -1264,7 +1264,7 @@
      "many": "Aft screens"
     }
    ],
-   "about": "Blocks some hits from behind. More screens block more: one stops 25 percent, two 50 percent, three 60 percent."
+   "about": "Blocks some hits from behind. More screens block more: one stops 25 percent, two 50 percent, three 90 percent."
   },
   {
    "cells": [

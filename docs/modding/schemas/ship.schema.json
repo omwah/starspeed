@@ -105,7 +105,7 @@
       "type": "boolean"
     },
     "numbers": {
-      "description": "Numbers by name for a game's own rules of its ship; the program's own rules read none. The Long Ebb reads gun_delay, delay_per_emitter, most_emitters, power_per_cell and radar_percent_per_eye.",
+      "description": "Numbers by name for a game's own rules of its ship; the program's own rules read none. The Long Ebb reads gun_delay, delay_per_emitter, most_emitters, power_per_cell, radar_percent_per_eye, full_lenses and full_lens_damage (with at least full_lenses working lenses a shot of its main gun does full_lens_damage).",
       "type": "object",
       "maxProperties": 32,
       "propertyNames": {"maxLength": 32},

@@ -559,7 +559,7 @@ PANEL_LIGHT_COLOURS = (BLACK, 164, 213, STOP)
 BAR_BACK, BAR_FRAME = 2, 8
 # What the screens past two on a side turn aside is laid over that side's bar from its start (rules/ship.json,
 # above_count): the whole bar at the tenth the third screen of a side, its last socket, adds.
-SHIELD_OVER = {"over": {"full": 10, "colour": TEXT}}
+SHIELD_OVER = {"over": {"full": 40, "colour": TEXT}}
 
 
 # The tug's best engines: 36 points of power for each of the four cells of its power bay (rules/ship.json,

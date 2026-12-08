@@ -132,13 +132,17 @@ void note_loan(hooks::campaign_view& view, std::string_view item_id);
 /// there is none to tell.
 std::string loan_notice(hooks::campaign_view& view);
 
-/// The Warden's species number, the item the Warden sends aboard, and the variable that says it
+/// The Warden's species number, the item the Warden sends aboard, and the variable that says one
 /// has been sent.
 inline constexpr int warden = 5;
 inline constexpr std::string_view gunner_item = "gun_mind";
 inline constexpr std::string_view gunner_given_variable = "mod.long-ebb.gunner_given";
 
-/// The line the console says, once, when the Warden has sent the Gunner aboard
+/// The tug is at Harbour: if it has no Gunner aboard (none that works in a socket and none loose:
+/// it was knocked out, lost or taken), the Warden sends one, which the console then says.
+void send_gunner(hooks::campaign_view& view);
+
+/// The line the console says, once for each, when the Warden has sent a Gunner aboard
 /// (`mod.long-ebb.gunner_told` becomes 1, which a saved game keeps). Empty when there is none to
 /// tell.
 std::string gunner_notice(hooks::campaign_view& view);

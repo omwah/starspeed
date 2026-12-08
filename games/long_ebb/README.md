@@ -108,9 +108,9 @@ mouse's wheel over it, or by the keys or a pad walking past its first or last ro
 Each socket takes one kind of part (`rules/ship.json`). In the drive coils and bells take turns; in the lance the three
 sockets on the left take emitters and the three on the right lenses; fore and aft screens take turns; the power bay takes
 cell stacks; and the eyes, drawn as a diamond, take the range eye at the top, the Gunner on the right, the Ebb clock at the
-bottom and the Wingman on the left (no way to get a Wingman is made yet). The Warden sends the Gunner aboard at the
-first visit to Harbour (a game saved before there was one gets it at its next visit), once in a run, and the console says
-so as the cockpit is next opened; a Gunner a hit knocks out is not replaced. A new tug has three coils, three bells, two
+bottom and the Wingman on the left (no way to get a Wingman is made yet). Whenever the tug is at
+Harbour with no Gunner aboard, none working in its socket and none loose (the first visit, and after one is knocked out,
+lost or taken), the Warden sends one, and the console says so. A new tug has three coils, three bells, two
 emitters, two lenses, two screens a side, two cell stacks, a range eye and an Ebb clock, with a second range eye and Ebb
 clock loose. A game saved before the sockets took one kind loads with each part that is now in a wrong socket moved to a
 free right one, or else into the hold (`refit_saved_ships`).
@@ -121,8 +121,8 @@ parts' words in `words/screens.json` must then be changed with them):
 | part past a new tug's | adds | most that fit | with all of them |
 |---|---|---|---|
 | lance emitter | about 20 percent to the lance's rate of fire (24 ticks between shots, then 20) | 3 | 20 ticks |
-| lance lens | 30 to the lance's damage (150, then 180) | 3 | 180 |
-| fore or aft screen | one hit in ten from that side turned aside (50 in 100, then 60) | 3 a side | 60 in 100 |
+| lance lens | the third makes the lance's damage 280 (90, 120, 150, then 280; `numbers.full_lens_damage`) | 3 | 280 |
+| fore or aft screen | the third turns aside 90 percent of the hits from that side (25, 50, then 90) | 3 a side | 90 percent |
 | cell stack | 45 to top speed (90, then 135 and 180); no thrust | 4 | 180 |
 | thrust bell | 15 percent to top speed and main drive thrust | 4 | 115 percent, 207 with four stacks |
 | spin coil | 15 percent to the turn rate | 4 | 115 percent |

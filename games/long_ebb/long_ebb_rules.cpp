@@ -109,8 +109,11 @@ public:
                                 emitters);
     }
     int gun_damage(const declared_ship& ship) const override {
-        return ship_numbers::gun_damage +
-               ship_numbers::damage_per_lens * working_of(ship, "lance_lens");
+        const int lenses = working_of(ship, "lance_lens");
+        // (A game may give the whole damage of so many working lenses, over what each adds.)
+        const int full = number_of(ship, "full_lenses", 0);
+        const int plain = ship_numbers::gun_damage + ship_numbers::damage_per_lens * lenses;
+        return full > 0 && lenses >= full ? number_of(ship, "full_lens_damage", plain) : plain;
     }
     int power_capacity(const declared_ship& ship) const override {
         return number_of(ship, "power_per_cell", ship_numbers::power_per_cell) *
@@ -345,6 +348,10 @@ public:
     }
     void at_system(hooks::campaign_view& view, entt::entity system, bool departing) override {
         story::restock_buoys(view, system, departing);
+        // (Being at Harbour is enough: no talk with the Warden is needed.)
+        const int home = view.species_of("warden");
+        if (home != hooks::no_species && view.world().get<star_system_info>(system).species == home)
+            story::send_gunner(view);
     }
     std::string cockpit_notice(hooks::campaign_view& view) override {
         if (auto said = story::loan_notice(view); !said.empty())
