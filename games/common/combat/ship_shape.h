@@ -82,6 +82,9 @@ struct ship_shape {
             std::vector<std::string> heavy;
             /// The socket of `bay` each barrel is, in the barrels' order; empty: the first four.
             std::vector<int> sockets;
+            /// The part that works the turret by itself while it is fitted anywhere and works;
+            /// empty: none does.
+            std::string mind;
             friend bool operator==(const turret_roles&, const turret_roles&) = default;
         };
         std::optional<turret_roles> turret; ///< default: the ship has no turret
@@ -177,6 +180,7 @@ struct ship_layout {
     ship_shape::roles role;
     std::vector<int> heavy_parts, refit_spares;
     int jam_part = -1;
+    int turret_mind = -1; ///< the item of the turret's `mind` (-1: none)
     /// The practice stock with its stores resolved to the numbers of the game's items.
     struct practice_stock {
         int craft = 0;

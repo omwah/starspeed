@@ -77,7 +77,8 @@
             "volley": {"description": "How many barrels fire at a time: 1 one after another, 2 two at a time, 3 all (default 1).", "type": "integer", "minimum": 1, "maximum": 3},
             "cooled": {"description": "Whether a barrel never runs hot (default false).", "type": "boolean"},
             "heavy": {"description": "Items that make a barrel fire the heavier bolt.", "type": "array", "uniqueItems": true, "maxItems": 16, "items": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$", "maxLength": 32}},
-            "sockets": {"description": "The socket (its place in the bay, from 0) each barrel is, in the barrels' order; fewer than four leave the last barrels missing. Default: the first four.", "type": "array", "uniqueItems": true, "minItems": 1, "maxItems": 4, "items": {"type": "integer", "minimum": 0, "maximum": 63}}
+            "sockets": {"description": "The socket (its place in the bay, from 0) each barrel is, in the barrels' order; fewer than four leave the last barrels missing. Default: the first four.", "type": "array", "uniqueItems": true, "minItems": 1, "maxItems": 4, "items": {"type": "integer", "minimum": 0, "maximum": 63}},
+            "mind": {"description": "The item that works the turret by itself while it is fitted anywhere and works, in a wide fight with `gunner_reach` (rules/fight_world.json). Default: none does.", "type": "string", "pattern": "^[a-z][a-z0-9_]*$", "maxLength": 32}
           },
           "additionalProperties": false
         },

@@ -153,6 +153,12 @@ core::result<ship_layout> ship_layout::make(const ship_shape& shape,
                         out.bays[static_cast<std::size_t>(role.turret->bay)].name + "\"");
             out.heavy_parts.push_back(*number);
         }
+        if (!role.turret->mind.empty()) {
+            auto number = fitted_item(items, role.turret->mind, "the turret's mind");
+            if (!number)
+                return core::fail(number.error().code, number.error().message);
+            out.turret_mind = *number;
+        }
     }
     if (role.weapon_jam) {
         if (auto ok = place_ok(role.weapon_jam->at, "the jamming of weapons"); !ok)

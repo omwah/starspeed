@@ -74,5 +74,14 @@
  "recall_standoff": 600,
  "hit_effects": 1,
  "hit_shake": 120,
- "hit_nudge": 25
+ "hit_nudge": 25,
+ "gunner_reach": 3000,
+ "gunner_turn": 450,
+ "gunner_error": 500,
+ "gunner_error_frames": 20,
+ "gunner_settle_frames": 15,
+ "gunner_fire_within": 384,
+ "gunner_lead": 100,
+ "gunner_wait_frames": 24,
+ "craft_station": 1100
 }

@@ -187,8 +187,8 @@ TEST(long_ebb_tide, the_numbers_of_the_stages_are_the_scripts) {
 
 TEST(long_ebb_tide, the_words_of_the_stages_are_there_in_ascii_and_fit_a_console_line) {
     // (The ten of the Ebb's stages, the three of the loans that come aboard, the late arrival's,
-    // then the two of the hail buoys.)
-    ASSERT_EQ(rule_words().size(), 16u);
+    // then the two of the hail buoys and the Warden's Gunner's.)
+    ASSERT_EQ(rule_words().size(), 17u);
     for (const auto& word : rule_words()) {
         EXPECT_LE(word.size(), 50u) << word;
         EXPECT_TRUE(std::all_of(word.begin(), word.end(), [](unsigned char c) {

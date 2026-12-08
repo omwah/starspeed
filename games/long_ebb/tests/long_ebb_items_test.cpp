@@ -451,7 +451,7 @@ TEST(long_ebb_items, the_trade_page_lists_every_loose_thing_and_the_ones_not_bou
         rows.push_back(game.run.host->data().items->at(i).id);
     EXPECT_EQ(rows,
               (std::vector<std::string>{"star_compass", "range_eye", "hornet", "seed_case", "gnat",
-                                        "maul", "scoop_pod", "hail_buoy", "plating"}));
+                                        "maul", "scoop_pod", "hail_buoy", "plating", "gun_mind"}));
     auto& session = const_cast<games::trade::session&>(page->session());
     EXPECT_EQ(session.offer(game.item("gnat")), games::trade::status::not_traded);
     const auto words = json_of("layouts/trade.json").at("words");

@@ -1340,7 +1340,7 @@
      "many": "Gunners"
     }
    ],
-   "about": "A gunner's mind. It goes in the right socket of the eyes."
+   "about": "Fires the blaster turret by itself in a fight while you are not in it."
   },
   {
    "cells": [
@@ -1743,7 +1743,7 @@
     "picture": 40,
     "glyph": "plain",
     "name": "Hornet",
-    "about": "A drone you launch and fly from the tug, with two blasters; ramming does nothing. Each launch spends one, and one still flying when the fight is won comes back aboard.",
+    "about": "A drone you launch and fly from the tug, with two blasters; ramming does nothing. When you leave it, it comes back to the tug. Each launch spends one, and one still flying when the fight is won comes back aboard.",
     "count": true
    },
    {

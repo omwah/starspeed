@@ -2737,6 +2737,197 @@ bool wide_world::recall_step(int index) {
     return false;
 }
 
+// ---- a fighter left by its pilot --------------------------------------------------------------
+
+bool wide_world::keeps_station(int index) const {
+    if (numbers_.craft_station <= 0 || index < 2 || index >= count || index == viewpoint)
+        return false;
+    const auto& o = bodies[static_cast<std::size_t>(index)];
+    return o.state() != 0 && o.owner == 1 && o.category == 3 && o.launch_type >= 0 &&
+           o.flown != 0 && o.recall == 0 && o.eject == 0;
+}
+
+void wide_world::station_step(int index) {
+    auto& o = bodies[static_cast<std::size_t>(index)];
+    const auto& tug = bodies[0];
+    // Its place by how many fighters were launched before it and are still out: to the right, to
+    // the left, and two above.
+    int slot = 0;
+    for (const int other : unguided) {
+        if (other == index)
+            break;
+        slot += bodies[static_cast<std::size_t>(other)].category == 3;
+    }
+    const i64 far = numbers_.craft_station;
+    const std::array<std::array<i64, 2>, 4> places{
+        {{far, far / 4}, {-far, far / 4}, {far / 3, far}, {-far / 3, far}}};
+    const i64 across = places[static_cast<std::size_t>(slot % 4)][0];
+    const i64 up = places[static_cast<std::size_t>(slot % 4)][1];
+    const vec goal = placed(tug, across, 0, up);
+    const i64 away = length(minus(goal, o.at)) >> fine_shift;
+    const i64 tolerance = numbers_.recall_tolerance;
+    // (The place's own velocity, with the swing of the ship's turns in it, as a bay's is.)
+    vec goal_velocity = velocity_of(tug);
+    if (!plans_.empty() && plans_[0].moves) {
+        const vec64 then = rotate(plans_[0].start, {across << fine_shift, 0, up << fine_shift});
+        const vec64 moved = minus(goal, held_in_world(plus(widen(tug.previous), then)));
+        goal_velocity = {narrow(moved.x), narrow(moved.y), narrow(moved.z)};
+    }
+    o.spin = {};
+    o.spin_frac = {};
+    o.drift_frac = {};
+    o.fall = {};
+    o.want_speed = 0;
+    o.accel = 0;
+    const i64 top = o.top_speed > 0 ? o.top_speed : 255;
+    const i64 fast = std::min<i64>(numbers_.recall_speed, top);
+    const i64 close = std::min<i64>(numbers_.recall_close_speed, fast);
+    if (away > std::max<i64>(8 * tolerance, 300)) {
+        // Far from it: nose first, round the ship's hull.
+        body to;
+        to.at = round_the_hull(o.at, goal, tug,
+                               (static_cast<i64>(std::max(tug.radius, 1)) * 3 / 2) << fine_shift);
+        const auto a = aim_between(o.at, o.facing, 0, to);
+        o.want_yaw = a.yaw_error;
+        o.want_pitch = a.pitch_error;
+        i64 v = std::min(fast, 2 * close + away / 4);
+        if (abs64(a.yaw_error) + abs64(a.pitch_error) > 0x2000)
+            v = std::min(v, close);
+        o.speed = static_cast<std::int32_t>(v);
+        o.drift = velocity_of(tug);
+        return;
+    }
+    // There: it lies as the ship does and goes with its place.
+    const i64 step =
+        std::max<i64>(abs64(o.turn_rate), 2048) * to_angle / std::max(1, env_.frame_ticks);
+    o.set_angles(turned_toward(o.heading, tug.heading, step),
+                 turned_toward(o.pitch, tug.pitch, step), turned_toward(o.roll, tug.roll, step));
+    o.want_yaw = o.want_pitch = 0;
+    o.speed = 0;
+    const i64 v = away <= tolerance ? 0 : std::min(fast, close + away / 4);
+    const vec unit = unit30(minus(goal, o.at));
+    const i64 push = v * to_fine_speed(1);
+    o.drift = {narrow(static_cast<i64>(goal_velocity.x) + mul30(push, unit.x)),
+               narrow(static_cast<i64>(goal_velocity.y) + mul30(push, unit.y)),
+               narrow(static_cast<i64>(goal_velocity.z) + mul30(push, unit.z))};
+}
+
+// ---- the turret working by itself --------------------------------------------------------------
+
+namespace {
+/// The two angles (about up, then about the right) that turn a nose along `d`, as `fire_bolt`
+/// takes them.
+std::pair<angle, angle> angles_along(const vec64& d) {
+    const auto level = static_cast<i64>(isqrt64(static_cast<std::uint64_t>(d.x * d.x + d.y * d.y)));
+    return {atan2_turn(d.y, d.x), atan2_turn(level, d.z)};
+}
+} // namespace
+
+bool wide_world::gunner_may_take(int index) const {
+    if (index < 2 || index >= count)
+        return false;
+    const auto& o = bodies[static_cast<std::size_t>(index)];
+    // (A ship that keeps its weapons' shield turns a cannon's bolt away: it is not shot at.)
+    if (o.state() == 0 || (o.owner & 0x80) || o.owner != env_.species || o.category < 3 ||
+        o.category > 6 || o.weapons != 0)
+        return false;
+    return distance(0, index) - o.radius <= numbers_.gunner_reach;
+}
+
+std::int32_t wide_world::gunner_draw() {
+    gunner_.draws = gunner_.draws * 1103515245u + 12345u;
+    const std::int32_t most = numbers_.gunner_error;
+    return static_cast<std::int32_t>((gunner_.draws >> 16) %
+                                     static_cast<std::uint32_t>(2 * most + 1)) -
+           most;
+}
+
+void wide_world::gunner_rest() {
+    gunner_.target = -1;
+    gunner_.laid = false;
+}
+
+int wide_world::gunner_aim(int chosen) {
+    if (numbers_.gunner_reach <= 0)
+        return -1;
+    auto& g = gunner_;
+    const auto& ship = bodies[0];
+    int want = gunner_may_take(chosen) ? chosen : -1;
+    if (want < 0) {
+        std::int32_t best = 0;
+        for (int i = 2; i < count; ++i) {
+            if (!gunner_may_take(i) || bodies[static_cast<std::size_t>(i)].top_speed <= 0)
+                continue;
+            // (The one it has is kept until another is a good deal nearer.)
+            std::int32_t far = distance(0, i);
+            if (i == g.target)
+                far -= far / 5;
+            if (want < 0 || far < best)
+                want = i, best = far;
+        }
+    }
+    if (!g.laid) {
+        const auto [yaw, pitch] = angles_along({ship.facing[1], ship.facing[4], ship.facing[7]});
+        g.yaw = yaw, g.pitch = pitch, g.laid = true;
+    }
+    if (want < 0) {
+        g.target = -1;
+        return -1;
+    }
+    if (want != g.target) {
+        g.target = want;
+        g.settle_left = numbers_.gunner_settle_frames;
+        g.error_left = 0;
+    }
+    if (g.error_left <= 0) {
+        g.off_yaw = gunner_draw();
+        g.off_pitch = gunner_draw();
+        g.error_left = numbers_.gunner_error_frames;
+    }
+    --g.error_left;
+    // Where the target will be when a bolt reaches it (a bolt carries the ship's own velocity).
+    const auto& o = bodies[static_cast<std::size_t>(want)];
+    const vec64 d = minus(o.at, ship.at);
+    const vec theirs = velocity_of(o), ours = velocity_of(ship);
+    const i64 bolt = to_fine_speed(env_.numbers.bolt_speed);
+    const i64 frames256 = bolt > 0 ? std::min<i64>(length(d) * 256 / bolt, 256 * 256) : 0;
+    const bool carried = numbers_.shots_inherit_velocity != 0;
+    const auto led = [&](i64 their, i64 our) {
+        return (their - (carried ? our : 0)) * frames256 / 256 * numbers_.gunner_lead / 100;
+    };
+    const vec64 ahead{d.x + led(theirs.x, ours.x), d.y + led(theirs.y, ours.y),
+                      d.z + led(theirs.z, ours.z)};
+    auto [yaw, pitch] = angles_along(ahead);
+    yaw += static_cast<angle>(static_cast<std::uint32_t>(g.off_yaw) << 16);
+    pitch += static_cast<angle>(static_cast<std::uint32_t>(g.off_pitch) << 16);
+    const i64 step = static_cast<i64>(numbers_.gunner_turn) * to_angle;
+    g.yaw = turned_toward(g.yaw, yaw, step);
+    g.pitch = turned_toward(g.pitch, pitch, step);
+    if (g.settle_left > 0) {
+        --g.settle_left;
+        return -1;
+    }
+    const i64 within = static_cast<i64>(numbers_.gunner_fire_within) * to_angle;
+    return abs64(static_cast<std::int32_t>(yaw - g.yaw)) <= within &&
+                   abs64(static_cast<std::int32_t>(pitch - g.pitch)) <= within
+               ? want
+               : -1;
+}
+
+void wide_world::gunner_fire(int side, int range, bool heavy) {
+    // The turret's body is turned along the aim for the shot and put back: how it lies is the
+    // player's view of it.
+    auto& turret = bodies[1];
+    const auto heading = turret.heading, pitch = turret.pitch, roll = turret.roll;
+    const auto facing = turret.facing;
+    constexpr i32 one = 1 << 30;
+    const mat level{one, 0, 0, 0, one, 0, 0, 0, one};
+    turret.set_facing(turned(turned(level, gunner_.yaw, 0, 0), 0, gunner_.pitch, 0));
+    fire_cannon(1, side, range, heavy);
+    turret.heading = heading, turret.pitch = pitch, turret.roll = roll;
+    turret.facing = facing;
+}
+
 int wide_world::fire_main_gun(int damage) {
     const int n = allocate();
     if (n < 0)
@@ -3081,13 +3272,17 @@ void wide_world::think_all() {
     std::erase_if(rests_, [](const rest& r) { return r.left <= 0; });
     for (int i = 0; i < count; ++i) {
         auto& o = bodies[static_cast<std::size_t>(i)];
+        if (numbers_.craft_station > 0 && i == viewpoint && i > 1 && o.category == 3)
+            o.flown = 1;
         if (beat != 0xFFFF && (beat & 7) == 0 && o.owner == 1 && o.category > 1 && i > 1 &&
-            o.recall == 0)
+            o.recall == 0 && !keeps_station(i))
             come_home(i);
         if (o.state() == 0)
             continue;
         if (o.recall != 0 && !(o.owner & 0x80) && recall_step(i))
             continue;
+        if (keeps_station(i))
+            station_step(i);
         if (!(o.owner & 0x80)) {
             if (o.category < 3 && o.category != 0) {
                 // (A missile being recalled is going home: it strikes nothing on the way and its
@@ -3215,6 +3410,11 @@ std::uint64_t wide_world::hash() const {
         add(h, 0x43425354), add(h, craft_burst_.x), add(h, craft_burst_.y), add(h, craft_burst_.z);
     if (burst_.x != 0 || burst_.y != 0 || burst_.z != 0)
         add(h, 0x42525354), add(h, burst_.x), add(h, burst_.y), add(h, burst_.z);
+    // (Only a turret at work by itself is told apart, so that a fight without hashes as it did.)
+    if (gunner_.laid)
+        add(h, 0x474E4E52), add(h, gunner_.target), add(h, gunner_.yaw), add(h, gunner_.pitch),
+            add(h, gunner_.off_yaw), add(h, gunner_.off_pitch), add(h, gunner_.error_left),
+            add(h, gunner_.settle_left), add(h, gunner_.draws);
     // (The sky is only told apart where there is some, so that a fight without hashes as it did.)
     for (const auto& b : sky_)
         add(h, b.at[0]), add(h, b.at[1]), add(h, b.at[2]), add(h, b.radius), add(h, b.mass),
@@ -3256,6 +3456,10 @@ std::uint64_t wide_world::hash() const {
         add(h, o.flash), add(h, o.weapons), add(h, o.kind), add(h, o.launch_type), add(h, o.grace);
         if (o.recall != 0) // (only a craft being recalled, so other fights hash as they did)
             add(h, o.recall), add(h, o.recall_stage);
+        // (Only a craft that was flown and has been left: while it has the view the flag says
+        // nothing the viewpoint does not.)
+        if (o.flown != 0 && &o != &bodies[static_cast<std::size_t>(viewpoint)])
+            add(h, o.flown);
         if (o.leash_told !=
             0) // (only a craft the player was told of, so other fights hash as they did)
             add(h, o.leash_told);

@@ -304,6 +304,10 @@ turret_barrels declared_ship_model::turret() const {
     if (!role)
         return out;
     out.mode = role->volley;
+    if (const int mind = ship_.layout->turret_mind; mind >= 0)
+        for (const auto& bay : ship_.bays)
+            for (const auto& socket : bay)
+                out.mind = out.mind || (socket.part == mind && socket.working);
     const auto& list = ship_.bays[static_cast<std::size_t>(role->bay)];
     const auto& heavy = ship_.layout->heavy_parts;
     for (std::size_t k = 0; k < 4; ++k) {

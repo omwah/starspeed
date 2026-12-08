@@ -54,6 +54,9 @@ struct fight_words {
     /// is turned toward the ship; the recall key brings it into its bay, and says so again when
     /// it is given up or cancelled.
     std::string leash, recall_on, recall_off, recall_failed;
+    /// What the console says the first time in a fight that the turret fires by itself, "%s" for
+    /// the name of the part that does (empty: nothing is said).
+    std::string gunner;
     /// What the console says when the ship docks at a docking place of the system's scenery (empty:
     /// nothing is said).
     std::string docked;

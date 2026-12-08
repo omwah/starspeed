@@ -91,6 +91,9 @@ struct body {
     /// 0: on the way to the place below the bay; 1: in the funnel under the bay, rising into it
     /// (the ship's hull does not bump it).
     std::int8_t recall_stage = 0;
+    /// 1 once the player has had the view of this fighter, so that it is one they can leave (kept
+    /// only where a left fighter keeps station, `craft_station`).
+    std::uint8_t flown = 0;
     /// Frames still to go in which a craft pushed out of its bay has its drive off and its
     /// steering locked (it is held at speed 0 and its drift is left alone); 0 for everything else.
     std::int32_t eject = 0;

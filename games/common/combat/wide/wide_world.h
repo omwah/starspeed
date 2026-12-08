@@ -449,6 +449,24 @@ public:
     /// The recalled craft's frame, after the move: its steering, its speed, its velocity and the
     /// end (taken aboard in the bay, or out of time). True when the craft was removed.
     bool recall_step(int index);
+    /// Whether the craft at `index` is a fighter of the player's that they have flown and left, and
+    /// so comes back to keep its place by the ship (`craft_station`).
+    bool keeps_station(int index) const;
+    /// That craft's frame, after the move: its steering, its speed and its velocity.
+    void station_step(int index);
+
+    // The turret working by itself (`gunner_reach`).
+    /// A frame of its aim: it takes `chosen` if that is an enemy ship in its reach, else the
+    /// nearest that can move, turns toward where that will be, and gives that ship's index when it
+    /// would fire now, else -1.
+    int gunner_aim(int chosen);
+    /// It is not at work this frame: it forgets its target, and next starts from the ship's nose.
+    void gunner_rest();
+    /// A bolt of the turret's cannon along its aim (as `fire_cannon`, from the turret's body).
+    void gunner_fire(int side, int range, bool heavy);
+    /// Whether it would take the body at `index`: an enemy ship of the fight's species, alive,
+    /// that a bolt can hurt, within its reach.
+    bool gunner_may_take(int index) const;
 
     int launch_missile(int type, int target);
     int launch_pod();
@@ -628,6 +646,18 @@ private:
     void pull_by_gravity(); // (`wide_gravity.cpp`)
     vec64 pull_by_sky(const body& o) const;
     bool feels_gravity(const body& o) const;
+
+    /// Where the turret that works by itself aims (in the world's own axes) and at what.
+    struct gunner_state {
+        int target = -1;
+        bool laid = false; ///< its aim has been set from the ship's nose
+        angle yaw = 0, pitch = 0;
+        std::int32_t off_yaw = 0, off_pitch = 0; ///< the error it aims with
+        int error_left = 0, settle_left = 0;
+        std::uint32_t draws = 0x47554E31; ///< its own generator
+    };
+    gunner_state gunner_;
+    std::int32_t gunner_draw();
 
     int scenery_ = 0;
     /// What a body of scenery has beyond the sphere: hull boxes and a docking place, by the body's

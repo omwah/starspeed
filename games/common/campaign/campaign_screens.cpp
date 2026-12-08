@@ -821,6 +821,12 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
     a.recall_on = recall_on_text_;
     a.recall_off = recall_off_text_;
     a.recall_failed = recall_failed_text_;
+    // (The line of the turret working by itself names the part that does.)
+    if (const auto layout = data().ship_layout; layout && layout->turret_mind >= 0) {
+        a.gunner = gunner_text_;
+        if (const auto at = a.gunner.find("%s"); at != std::string::npos)
+            a.gunner.replace(at, 2, data().items->at(layout->turret_mind).name);
+    }
     a.docked = docked_text_;
     a.window_views = window_view_text_;
     // The probe's answer: a ship in a fight (or adrift) has no system in reach to read.

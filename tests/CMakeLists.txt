@@ -45,6 +45,7 @@ target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_ext
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_practice_test.cpp) # its practice engine room and the fights flown with that tug
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_surplus_test.cpp) # what each part past a new tug's count gives in a fight
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_sockets_test.cpp) # a kind of part for each socket, saves from before, and the tug at its best speed
+target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_gunner_test.cpp) # the Gunner that works the turret by itself, the hornet left behind and the Warden's gift
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_smoke_test.cpp) # a random walk of keys and talks
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_screens_test.cpp) # no screen of a journey is left a bare picture
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_playtest_test.cpp) # what the owner met on playing: highlight, unvisited systems, fly, ship view, Escape on the chart

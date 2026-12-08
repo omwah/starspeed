@@ -112,6 +112,10 @@
       "description": "The console line when a recall runs out of time and the craft is given back to the pilot. English if absent.",
       "type": "string"
     },
+    "gunner": {
+      "description": "The console line the first time in a fight that the turret fires by itself (`gunner_reach` of the wide fights), with `%s` for the name of the part that does. Nothing is said if absent.",
+      "type": "string"
+    },
     "docked": {
       "description": "The console line when the ship docks at a docking place of the system's scenery (`scenery.second` place with `dock`; wide fights). Nothing is said if absent.",
       "type": "string"

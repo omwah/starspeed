@@ -74,6 +74,7 @@ struct turret_barrels {
     };
     int mode = 0;
     std::array<barrel, 4> barrels{};
+    bool mind = false; ///< whether a part that works the turret by itself is fitted and works
 };
 
 /// What a conversation counts of the ship that is carried and not fitted.

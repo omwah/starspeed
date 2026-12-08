@@ -983,6 +983,9 @@ public:
         std::string assist_on, assist_off;
         /// What the craft leash and the recall key say (empty: English).
         std::string leash, recall_on, recall_off, recall_failed;
+        /// What the console says the first time in a fight that the turret fires by itself
+        /// (empty: nothing).
+        std::string gunner;
         /// What the console says when the ship docks (empty: nothing is said).
         std::string docked;
         /// What the console says for a few frames when the view goes to each window of the
@@ -1284,6 +1287,12 @@ private:
     /// starts the dust anew where the eye has jumped.
     void sync_window();
     void fire_turret();
+    /// A volley of the turret by its barrels' rules, `gun` counting which barrel is next, each
+    /// bolt made by `bolt(slot, heavy)`. True when a bolt was made.
+    bool fire_volley(const combat::turret_barrels& turret, int& gun,
+                     const std::function<void(int, bool)>& bolt);
+    /// A frame of the turret working by itself (`gunner_reach`, with the ship's mind part).
+    void gunner_frame();
     /// The ship's top speed follows what the engines give.
     void apply_engines();
     int speed_percent() const; ///< the game's top speed as a percent of the engines' power
@@ -1522,6 +1531,10 @@ private:
     /// How many shots each of the turret's four barrels has in it (0..3: one comes back every
     /// eighth beat of the game's clock).
     std::array<int, 4> turret_heat_{};
+    /// The turret working by itself: frames until its next volley, which barrel is next, and
+    /// whether the console has said that it fires.
+    int gunner_clock_ = 0, gunner_gun_ = 0;
+    bool gunner_told_ = false;
     /// A sound by name, or by a species' number.
     using sound_wanted = std::variant<cues::name, int>;
     /// Plays what is waiting in `cues_`, and empties it.

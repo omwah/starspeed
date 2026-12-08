@@ -171,7 +171,7 @@ TEST(long_ebb_rules,
         {"gnat", 4},      {"hornet", 1},        {"maul", 1},        {"hail_buoy", 6},
         {"plating", 6},   {"seed_case", 6},     {"scoop_pod", 2},   {"tide_chart", 0},
         {"keel_weld", 0}, {"wake_line", 0},     {"ballast_ice", 0}, {"star_compass", 1},
-        {"range_eye", 1}, {"lance_emitter", 0}, {"cell_stack", 0},  {"gun_mind", 0}};
+        {"range_eye", 1}, {"lance_emitter", 0}, {"cell_stack", 0},  {"gun_mind", 1}};
     for (const auto& [item, count] : holds)
         EXPECT_EQ(game.run.game->hold_count_of(item), std::optional<long long>(count)) << item;
     // The speakers: the three peoples and the ark, each with its standing from its entry.

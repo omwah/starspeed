@@ -222,6 +222,7 @@ void notch(play& game, const char* code) {
 /// much as the rack has cells), the pointer then off every part.
 content::image open_room_at_end(play& game) {
     open_room(game);
+    point_away(game); // (the first place a pointer is seen at is no movement)
     point_at(game, middle(rack_cells()[4]));
     for (int i = 0; i < 30; ++i)
         notch(game, "mouse:wheel_down");
@@ -331,7 +332,7 @@ TEST(long_ebb_keepsakes, every_item_has_one_place_in_the_rack_with_the_words_of_
         EXPECT_FALSE(column.contains("area"));
     EXPECT_TRUE(record.contains("spare_count"));
     // The three words of the console are in the rules' list, after the Ebb's.
-    ASSERT_EQ(rule_words().size(), 16u);
+    ASSERT_EQ(rule_words().size(), 17u);
     for (std::size_t i = 0; i < loans.size(); ++i) {
         EXPECT_LE(rule_words()[10 + i].size(), 50u);
         EXPECT_NE(rule_words()[10 + i].find("on loan"), std::string::npos);

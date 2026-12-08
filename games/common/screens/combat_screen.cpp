@@ -995,6 +995,7 @@ void combat_screen::frame() {
         }
         if (auto* const wide = sim_->wide())
             wide->world_ref().hold_player = hold_on_;
+        gunner_frame();
         sim_->step(in, assets_.species.get());
         // When the target is gone (or its place has gone to something else) the next is chosen.
         if (target_ >= 0) {
@@ -2683,16 +2684,24 @@ screen_action combat_screen::open_over(std::unique_ptr<ui::screen> page) {
 }
 
 void combat_screen::fire_turret() {
+    // Each is a bolt of the cannon from the turret, meeting the line of fire where the sights see.
+    fire_volley(ship_->turret(), gun_, [this](int slot, bool heavy) {
+        sim_->fire_cannon(
+            1, slot, std::min<int>(sim_->in_sight(1).reach, assets_.numbers.bolt_range), heavy);
+    });
+}
+
+bool combat_screen::fire_volley(const combat::turret_barrels& turret, int& gun,
+                                const std::function<void(int, bool)>& bolt) {
     // The turret's barrels: how many are fitted says how a volley goes (one barrel after another,
-    // two at a time, or all four), and a barrel that has run out of shots does not fire. Each is
-    // a bolt of the cannon from the turret, meeting the line of fire where the sights see. The
-    // ship says which of its parts are the barrels.
-    const auto turret = ship_->turret();
+    // two at a time, or all four), and a barrel that has run out of shots does not fire. The ship
+    // says which of its parts are the barrels.
     const int mode = turret.mode;
     std::array<int, 4> barrel{-1, -1, -1, -1};
     for (int k = 0, n = 0; k < 4; ++k)
         if (turret.barrels[static_cast<std::size_t>(k)].present)
             barrel[static_cast<std::size_t>(n++)] = k;
+    bool made = false;
     const auto shoot = [&](int slot) {
         const int k = barrel[static_cast<std::size_t>(slot)];
         if (k < 0 || turret_heat_[static_cast<std::size_t>(k)] <= 0)
@@ -2701,20 +2710,51 @@ void combat_screen::fire_turret() {
         if (!turret.barrels[static_cast<std::size_t>(k)].cooled)
             --turret_heat_[static_cast<std::size_t>(k)];
         // (A barrel of the second grade and up fires a heavier bolt, where the rule is on.)
-        const bool heavy = assets_.options.heavy_cannon_from_fitting &&
-                           turret.barrels[static_cast<std::size_t>(k)].heavy;
-        sim_->fire_cannon(
-            1, slot, std::min<int>(sim_->in_sight(1).reach, assets_.numbers.bolt_range), heavy);
+        bolt(slot, assets_.options.heavy_cannon_from_fitting &&
+                       turret.barrels[static_cast<std::size_t>(k)].heavy);
+        made = true;
     };
     if (mode == 1) {
-        shoot(gun_++ & 3);
+        shoot(gun++ & 3);
     } else if (mode == 2) {
-        shoot(gun_ & 2);
-        shoot((gun_ & 2) + 1);
-        gun_ += 2;
+        shoot(gun & 2);
+        shoot((gun & 2) + 1);
+        gun += 2;
     } else if (mode == 3) {
         for (int slot = 0; slot < 4; ++slot)
             shoot(slot);
+    }
+    return made;
+}
+
+void combat_screen::gunner_frame() {
+    auto* const wide = sim_->wide();
+    if (!wide || assets_.world_numbers.gunner_reach <= 0)
+        return;
+    auto& world = wide->world_ref();
+    if (gunner_clock_ > 0)
+        --gunner_clock_;
+    const auto turret = ship_->turret();
+    const auto status = sim_->status();
+    // Only in a fight that has begun, and not while the player has the turret.
+    if (!turret.mind || turret.mode == 0 || status.phase != 2 || status.held || over_ || won_ ||
+        meeting_ || warning_ || sim_->viewpoint() == 1) {
+        world.gunner_rest();
+        return;
+    }
+    const int at = world.gunner_aim(target_);
+    if (at < 0 || gunner_clock_ > 0)
+        return;
+    const int range = std::min<int>(world.distance(0, at), assets_.numbers.bolt_range);
+    if (!fire_volley(turret, gunner_gun_,
+                     [&](int slot, bool heavy) { world.gunner_fire(slot, range, heavy); }))
+        return;
+    gunner_clock_ = assets_.world_numbers.gunner_wait_frames;
+    // (Said once, when the console has nothing else up.)
+    if (!gunner_told_ && banner_clock_ <= 0 && !assets_.gunner.empty()) {
+        gunner_told_ = true;
+        banner_ = assets_.gunner;
+        banner_clock_ = 3 * 15;
     }
 }
 

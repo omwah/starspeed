@@ -302,6 +302,31 @@ struct fight_world {
     /// bay (the last stage, in which the ship's hull does not bump it). 0: straight to the bay.
     int recall_standoff = 600;
 
+    // The ship's turret fighting by itself (off by default), where the ship's shape names a part
+    // that does it (the turret role's `mind`) and that part works.
+    /// Above 0: how far from the ship (whole units, to the target's surface) it takes a target.
+    int gunner_reach = 0;
+    /// How far its aim turns in a frame on each axis (65536 to a full turn).
+    int gunner_turn = 256;
+    /// The most its aim is off on each axis (65536 to a full turn), drawn anew now and then from a
+    /// generator of its own.
+    int gunner_error = 0;
+    /// How many frames a drawn error is kept.
+    int gunner_error_frames = 15;
+    /// How many frames it waits on a new target before it fires.
+    int gunner_settle_frames = 0;
+    /// It fires only when its aim is within this of where it means to aim, on each axis.
+    int gunner_fire_within = 512;
+    /// How much of the target's own movement it aims ahead by, in a hundred.
+    int gunner_lead = 100;
+    /// How many frames pass between two of its volleys.
+    int gunner_wait_frames = 6;
+
+    // A fighter the player has left (off by default: it flies on as it was).
+    /// Above 0: a fighter craft the player has flown and left comes back and keeps a
+    /// place this far (whole units) from the ship's middle, going with the ship. It does not fire.
+    int craft_station = 0;
+
     // Turrets (off by default: `wide_world::turret_think` does nothing).
     /// The damage a turret's hit does to the player's missile or craft it works on, in hull points
     /// (the flat world's turret does 25, 0x19; a target is gone at its hull times

@@ -108,7 +108,9 @@ mouse's wheel over it, or by the keys or a pad walking past its first or last ro
 Each socket takes one kind of part (`rules/ship.json`). In the drive coils and bells take turns; in the lance the three
 sockets on the left take emitters and the three on the right lenses; fore and aft screens take turns; the power bay takes
 cell stacks; and the eyes, drawn as a diamond, take the range eye at the top, the Gunner on the right, the Ebb clock at the
-bottom and the Wingman on the left (no way to get a Wingman is made yet). A new tug has three coils, three bells, two
+bottom and the Wingman on the left (no way to get a Wingman is made yet). The Warden sends the Gunner aboard at the
+first visit to Harbour (a game saved before there was one gets it at its next visit), once in a run, and the console says
+so as the cockpit is next opened; a Gunner a hit knocks out is not replaced. A new tug has three coils, three bells, two
 emitters, two lenses, two screens a side, two cell stacks, a range eye and an Ebb clock, with a second range eye and Ebb
 clock loose. A game saved before the sockets took one kind loads with each part that is now in a wrong socket moved to a
 free right one, or else into the hold (`refit_saved_ships`).
@@ -260,6 +262,19 @@ chosen target's red corners and edge arrow, `T` chooses the next target, the rad
 at the target (`turret_guided_launch`): the gnat leaves the tug and the view stays the turret's. What the tug says (a
 treaty, a refusal) is put up at the foot of the view. There is no target display there. No hull of the three fleets turns a
 small bolt aside (`armour_hull`), so the turret's bolts and the fighter's blasters wear every ship down.
+
+**The Gunner.** With a working Gunner in the eyes (`mind` of the turret in `rules/ship.json`), the turret fights by
+itself while you are not in it: from the cockpit, from the cabin's windows and from a hornet or a maul (the engine room
+holds the fight still). It fires only once a fight has begun, never at a ship that is not of the fleet that fights, and not
+at missiles or craft. It takes your chosen target if it can reach it, else the nearest ship that can move. It is a poor
+shot beside you: it reaches 3000, turns its aim slowly, is off by up to 3 degrees, waits a second on a new target and
+fires one pair of bolts for every 24 frames (the `gunner_` numbers of `rules/fight_world.json`), by the turret's own
+barrels and their shots; fewer barrels fire fewer bolts, and with none it is silent. The console says "The Gunner is
+firing." the first time in a fight. Alone it destroys no ship of the three fleets in three minutes
+(`tests/long_ebb_gunner_test.cpp`, `EBB_GUNNER_REPORT`).
+
+**A hornet you leave** comes back and keeps a place by the tug (`craft_station` of `rules/fight_world.json`, 1100 from
+its middle), going with it and not firing; turn the view to it to fly it again. A maul flies on as before.
 
 **Where a blow struck.** A hit that does harm shows where it struck: a flash and sparks at the place (warm for what
 your lance, missiles and craft do to a ship, cool where its shields took it, grey where its armour turned the bolt aside,

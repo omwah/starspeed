@@ -104,6 +104,15 @@ Rigid bumps (see "Rigid bumps" below):
 | `recall_close_speed` | with `recall_frames`: the speed against the bay at its mark (speed units; the approach slows toward it, a unit of speed less for each four units of distance). Not above `recall_speed` | 1 to 255 | 8 |
 | `recall_tolerance` | with `recall_frames`: how near its bay's mark (whole units) the craft must be, and lined up with the ship, to be taken aboard | 1 to 2000 | 40 |
 | `recall_standoff` | with `recall_frames`: how far below the bay (whole units, ship's axes) the craft first flies to before it rises into the bay. 0: straight to the bay | 0 to 4000 | 600 |
+| `gunner_reach` | Above 0: the ship's turret fights by itself while the player is not in it, where the ship's shape names a part that does it (the turret role's `mind`) and that part works (see "A turret that works by itself"): how far, in whole units to the target's surface, it takes a target. 0: it does not | 0 to 32767 | 0 |
+| `gunner_turn` | with `gunner_reach`: how far its aim turns in a frame on each axis (65536 to a full turn) | 1 to 16384 | 256 |
+| `gunner_error` | with `gunner_reach`: the most its aim is off on each axis (65536 to a full turn) | 0 to 8192 | 0 |
+| `gunner_error_frames` | with `gunner_error`: how many frames an error is kept before another is drawn | 1 to 1000 | 15 |
+| `gunner_settle_frames` | with `gunner_reach`: how many frames it waits on a new target before it fires | 0 to 1000 | 0 |
+| `gunner_fire_within` | with `gunner_reach`: it fires only when its aim is within this of where it means to aim, on each axis | 1 to 16384 | 512 |
+| `gunner_lead` | with `gunner_reach`: how much of the target's own movement it aims ahead by, in a hundred | 0 to 100 | 100 |
+| `gunner_wait_frames` | with `gunner_reach`: how many frames pass between two of its volleys | 1 to 1000 | 6 |
+| `craft_station` | above 0: a fighter craft the player has flown and left comes back and keeps a place this far, in whole units, from the ship's middle, going with the ship; it does not fire (see "A fighter that is left"). 0: it flies on as it was | 0 to 8000 | 0 |
 | `turret_damage` | what one hit of a turret does to the player's missile or craft it works on (the flat world's turret does 25); the target is gone at its hull times `damage_per_hull` (see "Turrets"). 0: no turret thinks | 0 to 10000 | 0 |
 | `thruster_sway` | the force of the sideways maneuvering thrusters (mass units times fine units a frame squared): the player's velocity changes along its own right axis by this over `player_mass`, with the power cells' share as the thrust has. Needs `thrust_accel` (see "Maneuvering thrusters"). 0: none | 0 to 10000000 | 0 |
 | `thruster_heave` | the same along the player's own up axis. 0: none | 0 to 10000000 | 0 |
@@ -519,6 +528,29 @@ A craft that is shot down on the way is lost, and a craft that is a missile is s
 meets, never on its own ship). A recalled craft is not thrust-cancelled or steered by the leash, and it hashes with its
 frames left and its stage only while it is recalled. The craft's events are `craft_docked` (its kind of craft) and
 `recall_timeout`.
+
+## A turret that works by itself
+
+With `gunner_reach` above 0, a ship whose shape names a part for its turret (`mind` of the `turret` role of
+`rules/ship.json`) and has that part fitted and working fires the turret by itself while the player does not have the
+turret's view: from the cockpit, from the windows and while a craft is flown. It fires only once a fight has begun (not
+while a fleet is met, warns or is under a treaty), and only at a ship of the fight's fleet that is alive, that a bolt can
+hurt and that is within `gunner_reach`: the player's chosen target if it is one of those, else the nearest that can move
+(it keeps the one it has until another is a fifth nearer). It does not shoot at missiles or craft, and launches nothing.
+Its aim starts at the ship's nose, turns toward where the target will be by `gunner_turn` a frame, is off by an error of
+up to `gunner_error` that changes every `gunner_error_frames`, and fires a volley every `gunner_wait_frames` once it has
+had the target for `gunner_settle_frames` and is within `gunner_fire_within` of its mark. The volleys are the turret's own:
+its barrels, their shots and their refilling, and its bolts. The error is drawn from a generator of the gunner's own, so
+the fight's other draws are as they were. The console says the `gunner` line of `fight_words.json` the first time in a
+fight that it fires. Its state is in the fight's hash only while it is at work.
+
+## A fighter that is left
+
+With `craft_station` above 0 a fighter craft that the player has flown and then left (for the ship or the turret) does not
+fly on: it flies back, round the ship's hull if need be, to a place `craft_station` units from the ship's middle (to the
+right, the left or above, one for each of up to four), lies as the ship lies and goes with it, at no more than
+`recall_speed` and `recall_close_speed` near its place. It does not fire, the leash leaves it alone, and the player has it
+back by turning the view to it. The recall's numbers (`recall_tolerance`) apply to its place. Missiles are as they were.
 
 ## How fast it is
 

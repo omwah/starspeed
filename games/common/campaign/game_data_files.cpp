@@ -768,6 +768,15 @@ void read_fight_world(const json& entry, combat::fight_world& world) {
         {"player_speed_percent", &fight_world::player_speed_percent, 1, 1000},
         {"blaster_bolt_mass", &fight_world::blaster_bolt_mass, 0, 1000000},
         {"blast_by_size", &fight_world::blast_by_size, 0, 1},
+        {"gunner_reach", &fight_world::gunner_reach, 0, 32767},
+        {"gunner_turn", &fight_world::gunner_turn, 1, 16384},
+        {"gunner_error", &fight_world::gunner_error, 0, 8192},
+        {"gunner_error_frames", &fight_world::gunner_error_frames, 1, 1000},
+        {"gunner_settle_frames", &fight_world::gunner_settle_frames, 0, 1000},
+        {"gunner_fire_within", &fight_world::gunner_fire_within, 1, 16384},
+        {"gunner_lead", &fight_world::gunner_lead, 0, 100},
+        {"gunner_wait_frames", &fight_world::gunner_wait_frames, 1, 1000},
+        {"craft_station", &fight_world::craft_station, 0, 8000},
     };
     for (const auto& [key, value] : entry.items())
         if (key != "world" && std::none_of(std::begin(fields), std::end(fields),
@@ -1286,7 +1295,7 @@ void read_ship_shape(const json& entry, const trade::item_table& items, combat::
         }
         if (in.contains("turret")) {
             const auto& t = in.at("turret");
-            fields_of(t, "\"turret\"", {"bay"}, {"volley", "cooled", "heavy", "sockets"});
+            fields_of(t, "\"turret\"", {"bay"}, {"volley", "cooled", "heavy", "sockets", "mind"});
             ship_shape::roles::turret_roles turret;
             turret.bay = bay_number(name_of(t.at("bay"), "bay"));
             if (t.contains("volley"))
@@ -1322,6 +1331,8 @@ void read_ship_shape(const json& entry, const trade::item_table& items, combat::
                         throw std::runtime_error("the turret names a socket twice");
                 }
             }
+            if (t.contains("mind"))
+                turret.mind = item_id_of(t.at("mind"), "mind");
             roles.turret = std::move(turret);
         }
         if (in.contains("weapon_jam")) {

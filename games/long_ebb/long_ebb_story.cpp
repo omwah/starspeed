@@ -35,7 +35,7 @@ constexpr const char* fallback_drowned_name = "Drowned";
 namespace rule_word {
 constexpr std::size_t close = 0, close_one = 1, stranded_warning = 2, stranded = 3, enveloped = 4,
                       too_late = 5, loan_told = 10, late_arrival = 13, buoys_filled = 14,
-                      buoy_found = 15;
+                      buoy_found = 15, gunner_sent = 16;
 // (Places 6 to 9 held the words the chart once wrote by a system; it writes none now, and the
 // places stay so that the loans' keep theirs.)
 } // namespace rule_word
@@ -384,6 +384,19 @@ std::string loan_notice(hooks::campaign_view& view) {
         return rule_text(view, rule_word::loan_told + i);
     }
     return {};
+}
+
+std::string gunner_notice(hooks::campaign_view& view) {
+    const int item = view.data().items->find(std::string(gunner_item));
+    const std::string told = "mod.long-ebb.gunner_told";
+    if (item < 0 || value_of(view.vars(), std::string(gunner_given_variable)) == 0 ||
+        value_of(view.vars(), told) != 0)
+        return {};
+    view.vars()[told] = 1;
+    std::string text = rule_text(view, rule_word::gunner_sent);
+    if (const auto at = text.find("%s"); at != std::string::npos)
+        text.replace(at, 2, view.data().items->at(item).name);
+    return text;
 }
 
 void on_loaded(hooks::campaign_view& view) {

@@ -53,7 +53,7 @@
       "star_compass": "While it works, the console's clock shows the Ebb's days. A second is only a spare.",
       "range_eye": "Makes the radar reach half as far again. A second is only a spare.",
       "gnat": "A small homing craft: pick out a ship and launch it, and it steers itself there for 240 damage. Each launch spends one.",
-      "hornet": "A drone you launch and fly from the tug, with two blasters; ramming does nothing. Each launch spends one, and one still flying when the fight is won comes back aboard.",
+      "hornet": "A drone you launch and fly from the tug, with two blasters; ramming does nothing. When you leave it, it comes back to the tug. Each launch spends one, and one still flying when the fight is won comes back aboard.",
       "maul": "A ram drone you fly from the tug: it does not home, so steer it into a ship for 500 damage. It is spent when it strikes.",
       "scoop_pod": "Mining gear, spent one to a deposit: on a system's page each brings up one ballast ice, and with none there is no mining.",
       "hail_buoy": "A probe launched from the cockpit: it reads a place onto the chart or calls its people, and hails a fleet on the way. Each launch spends one; Harbour makes you up to six.",
@@ -64,7 +64,7 @@
       "keel_weld": "The Orrow's loan, to hold the ark's spine; the Warden needs it, with a tide chart and a wake line, to move the ark.",
       "wake_line": "The Sesh's loan, to pull the ark clear of the dust; the Warden needs it, with a tide chart and a keel weld, to move the ark.",
       "ballast_ice": "Ice from a mined deposit, one lump to a scoop pod. It does no work aboard the tug.",
-      "gun_mind": "A gunner's mind. It goes in the right socket of the eyes.",
+      "gun_mind": "Fires the blaster turret by itself in a fight while you are not in it.",
       "wing_mind": "A wingman's mind. It goes in the left socket of the eyes."
     }
   },
@@ -147,7 +147,7 @@
       "keel_weld": "Keel weld: Orrow work to hold the ark's spine.",
       "wake_line": "Wake line: Sesh line to pull the ark clear.",
       "ballast_ice": "Ballast ice: mined ice, good for trade.",
-      "gun_mind": "Gunner: a mind for the blaster turret.",
+      "gun_mind": "Gunner: fires the turret while you are away.",
       "wing_mind": "Wingman: a mind to fly the Hornet."
     },
     "talk_tables": {

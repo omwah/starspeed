@@ -133,6 +133,17 @@ void note_loan(hooks::campaign_view& view, std::string_view item_id);
 /// there is none to tell.
 std::string loan_notice(hooks::campaign_view& view);
 
+/// The Warden's species number, the item the Warden sends aboard, and the variable that says it
+/// has been sent.
+inline constexpr int warden = 5;
+inline constexpr std::string_view gunner_item = "gun_mind";
+inline constexpr std::string_view gunner_given_variable = "mod.long-ebb.gunner_given";
+
+/// The line the console says, once, when the Warden has sent the Gunner aboard
+/// (`mod.long-ebb.gunner_told` becomes 1, which a saved game keeps). Empty when there is none to
+/// tell.
+std::string gunner_notice(hooks::campaign_view& view);
+
 /// What a loaded game has that a save from before it was kept lacks: the Ebb's stage where the tug
 /// is (for the Log), and the loans already held marked as told (their lines were said when they
 /// came aboard; a save from before the mark would say each again).

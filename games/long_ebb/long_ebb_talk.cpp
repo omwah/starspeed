@@ -156,6 +156,21 @@ int value_of(hooks::campaign_view& view, int item) {
     return std::numeric_limits<int>::max();
 }
 
+/// The Warden sends the Gunner aboard, once in a run, at the first visit to Harbour (a game saved
+/// before there was one gets it at its next visit). A tug that has one already gets no other.
+void give_gunner(hooks::campaign_view& view) {
+    auto& vars = view.vars();
+    const std::string given(story::gunner_given_variable);
+    const int item = view.data().items->find(std::string(story::gunner_item));
+    if (item < 0 || (vars.contains(given) && vars[given] != 0))
+        return;
+    vars[given] = 1;
+    if (view.cargo().count(item) + fitted_of(view.player_model().declared(), item) > 0)
+        return;
+    view.cargo().add(item, 1);
+    keep_spares(view, item);
+}
+
 /// Where a talk is: `ebb.place` (0 for a fleet met on a journey, else the system's number plus
 /// one), `ebb.drowned` (whether that system has drowned) and `ebb.day`; and the variables of what
 /// the tug holds. A system is where the talk is when the tug is at it and its people are the ones
@@ -180,6 +195,9 @@ void where(hooks::campaign_view& view, variable_map& vars, int species) {
     }
     vars["ebb.place"] = place;
     vars["ebb.drowned"] = drowned;
+    // (The Warden's own place is Harbour.)
+    if (species == story::warden && place != 0)
+        give_gunner(view);
     fill_have(view, vars);
 }
 

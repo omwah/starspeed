@@ -697,6 +697,7 @@ private:
     std::string assist_on_text_, assist_off_text_;          ///< the flight assist key's lines
     std::string leash_text_, recall_on_text_, recall_off_text_,
         recall_failed_text_;               ///< the craft leash's and recall's lines
+    std::string gunner_text_;              ///< what the console says as the turret's mind fires
     std::string docked_text_;              ///< what the console says on docking
     std::vector<std::string> window_view_text_; ///< what it says as the view goes to each window
     std::vector<std::string> third_names_; ///< Hyperspeed's third cluster: husk, homeworld, two new colonies
