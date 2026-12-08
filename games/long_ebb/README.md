@@ -98,6 +98,10 @@ empty socket that takes it is then given that one. Nothing else in the column ta
 socket goes into none. When a loan comes aboard (a gift in a talk, a deal, the Sesh's
 gauntlet) the cockpit's console also says once that it is aboard, on loan from whom.
 
+The trade page's two lists show six rows each. A list that holds more has an arrow over and under it, lit where there is
+more that way (`scroll_arrows` of `layouts/trade.json`), and scrolls a row by a click on an arrow, by a notch of the
+mouse's wheel over it, or by the keys or a pad walking past its first or last row.
+
 The empty sockets are worth filling. A new tug has three coils, three bells, three emitters and two screens a side, and
 every working part past those helps in a fight (`rules/ship.json`, `above_count`, where each number can be changed; the
 parts' words in `words/screens.json` must then be changed with them):

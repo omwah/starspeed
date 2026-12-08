@@ -112,6 +112,17 @@ struct trade_page_layout {
     /// onto it, takes that one unit off its side. Without it (the original games) only the clear
     /// button takes things off.
     bool table_takes_back = false;
+    /// How the lists' scroll arrows are shown. With it, while a list holds more than its rows, an
+    /// arrow's head is drawn in each of its two scroll areas (the last four of `buttons`): in
+    /// `arrow` where there is more that way, else in `dim`, on `fill` if that is a colour. The
+    /// mouse's wheel over a list then scrolls it a row a notch, and a click on an area scrolls
+    /// whatever the keys did last. Without it (the original games, whose picture has its own
+    /// arrows) nothing is drawn and the wheel does nothing.
+    struct arrow_look {
+        int arrow = 0, dim = 0;
+        int fill = -1; ///< -1: the picture shows through
+    };
+    std::optional<arrow_look> arrows;
 
     // The pictures of the items: one for each item of the game's list (the original games' 23).
     std::vector<render::rect> item_cuts; ///< where each picture is cut from the sheet

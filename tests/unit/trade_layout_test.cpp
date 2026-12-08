@@ -388,6 +388,11 @@ json record_json(const trade_page::assets& a) {
     }
     if (l.table_takes_back)
         out["take_back"] = true;
+    if (l.arrows) {
+        out["scroll_arrows"] = {{"arrow", l.arrows->arrow}, {"dim", l.arrows->dim}};
+        if (l.arrows->fill >= 0)
+            out["scroll_arrows"]["fill"] = l.arrows->fill;
+    }
     if (!a.item_about.empty())
         out["words"]["about"] = a.item_about;
     if (!l.values_view) {
@@ -619,6 +624,7 @@ TEST(trade_page_record, the_schema_names_every_key_the_reader_knows) {
     a.layout.unwanted = trade_page_layout::unwanted_look{{200, 201}, 9};
     a.unwanted_count_format = "%d", a.not_bought = "NO";
     a.layout.table_takes_back = true;
+    a.layout.arrows = trade_page_layout::arrow_look{200, 201, 202};
     a.item_about.assign(a.item_names.size(), "ABOUT");
     expect_schema_names(schema, schema, record_json(a), "");
     // And what the schema needs is what the reader needs: without any of it, the record is refused.
@@ -1129,6 +1135,19 @@ public:
     }
     void key(const char* code) {
         session_->tap(code);
+        session_->tick();
+        session_->draw();
+    }
+    /// A notch of the mouse's wheel: pressed and let go before the tick, as the platform gives it.
+    void notch(const char* code) {
+        session_->feed({input::input_event::kind::button, code, true, 0, 0});
+        session_->feed({input::input_event::kind::button, code, false, 0, 0});
+        session_->tick();
+        session_->draw();
+    }
+    /// A left click where the pointer already is.
+    void press_here() {
+        session_->tap("mouse:left");
         session_->tick();
         session_->draw();
     }
@@ -1943,6 +1962,194 @@ TEST(trade_layout, the_keys_walk_from_a_list_onto_the_table_and_take_entries_bac
     EXPECT_EQ(run.trade().offered(c), (std::vector<int>{1}));
     run.key("key:return"); // back at the species' list
     EXPECT_EQ(run.trade().requested(c), (std::vector<int>{0}));
+}
+
+// ---- Scrolling the lists ------------------------------------------------------------------------
+
+namespace {
+
+constexpr int arrow_lit = 200, arrow_dim = 201, arrow_back = 202;
+
+trade_page_layout arrowed_layout() {
+    auto l = test_layout();
+    l.arrows = trade_page_layout::arrow_look{arrow_lit, arrow_dim, arrow_back};
+    return l;
+}
+
+/// The item in the first row of a list: the one the page names when the pointer comes to it
+/// (the test's items are named ITEM and their number). Nothing is put on the table, which would
+/// have to be cleared, and clearing it sends the lists back to their tops.
+int top_of(trade_run& run, const trade_page_layout& l, bool theirs) {
+    run.point(middle((theirs ? l.right_slots : l.left_slots)[0]));
+    const auto name = run.caption();
+    return name.starts_with("ITEM") ? std::stoi(name.substr(4)) : -1;
+}
+
+/// How many pixels of an area are drawn in `colour`.
+int pixels_of(const trade_page& page, const games::trade::price_row& prices,
+              const games::trade::holdings& held, int left_offset,
+              const games::screens::trade_page_cut& at, int colour, bool resources = false) {
+    const auto& l = page.data().layout;
+    games::trade::session session(prices, held, 100);
+    trade_page::state st;
+    st.session = &session;
+    st.species_name = "SPECIES";
+    st.left_offset = left_offset;
+    st.resources = resources;
+    render::indexed_renderer r(l.space);
+    page.draw(r, st);
+    int found = 0;
+    for (int y = at.y0; y <= at.y1; ++y)
+        for (int x = at.x0; x <= at.x1; ++x)
+            found += r.pixels(0)[static_cast<std::size_t>(y * l.space.width + x)] == colour;
+    return found;
+}
+
+/// A species that trades the first four components only, so that no list is longer than its rows.
+games::trade::price_row only_four() {
+    games::trade::price_row p;
+    for (int i = 0; i < 4; ++i)
+        p.sells[static_cast<std::size_t>(i)] = p.buys[static_cast<std::size_t>(i)] = 1;
+    return p;
+}
+
+} // namespace
+
+TEST(trade_page_record, a_page_may_show_its_lists_scroll_arrows) {
+    const auto with = record_json(test_assets(arrowed_layout()));
+    const auto read = games::screens::read_trade_page_record(with.dump(), "t");
+    ASSERT_TRUE(read) << read.error().message;
+    ASSERT_TRUE(read->layout.arrows);
+    EXPECT_EQ(read->layout.arrows->arrow, arrow_lit);
+    EXPECT_EQ(read->layout.arrows->dim, arrow_dim);
+    EXPECT_EQ(read->layout.arrows->fill, arrow_back);
+    EXPECT_EQ(record_json(*read), with);
+    auto bare = with;
+    bare["scroll_arrows"].erase("fill");
+    const auto unfilled = games::screens::read_trade_page_record(bare.dump(), "t");
+    ASSERT_TRUE(unfilled) << unfilled.error().message;
+    EXPECT_EQ(unfilled->layout.arrows->fill, -1);
+    const auto plain =
+        games::screens::read_trade_page_record(record_json(test_assets(test_layout())).dump(), "t");
+    ASSERT_TRUE(plain) << plain.error().message;
+    EXPECT_FALSE(plain->layout.arrows);
+    for (const auto& change : std::vector<std::function<void(json&)>>{
+             [](json& j) { j["scroll_arrows"].erase("arrow"); },
+             [](json& j) { j["scroll_arrows"].erase("dim"); },
+             [](json& j) { j["scroll_arrows"]["fill"] = 300; },
+             [](json& j) { j["scroll_arrows"]["size"] = 1; },
+             [](json& j) { j["scroll_arrows"] = true; }}) {
+        auto j = with;
+        change(j);
+        EXPECT_FALSE(games::screens::read_trade_page_record(j.dump(), "t")) << j["scroll_arrows"];
+    }
+}
+
+TEST(trade_layout, the_wheel_over_a_list_scrolls_it_a_row_a_notch_and_no_other) {
+    const auto l = arrowed_layout();
+    trade_run run(l, everything());
+    const auto left = trade_page::left_items(run.trade()),
+               right = trade_page::right_items(run.trade());
+    ASSERT_GT(left.size(), 7u);
+    ASSERT_GT(right.size(), 7u);
+    // Away from both lists the wheel does nothing.
+    run.point({150, 150});
+    run.notch("mouse:wheel_down");
+    EXPECT_EQ(top_of(run, l, false), left[0]);
+    EXPECT_EQ(top_of(run, l, true), right[0]);
+    // Over the player's list: two rows down, then one up; the species' list is left alone.
+    run.point(middle(l.left_slots[2]));
+    run.notch("mouse:wheel_down");
+    run.notch("mouse:wheel_down");
+    EXPECT_EQ(top_of(run, l, false), left[2]);
+    EXPECT_EQ(top_of(run, l, true), right[0]);
+    run.point(middle(l.left_slots[2]));
+    run.notch("mouse:wheel_up");
+    EXPECT_EQ(top_of(run, l, false), left[1]);
+    // Over its arrow and its scroll bar too, and no further than the top.
+    run.point(middle(l.buttons[6].area));
+    run.notch("mouse:wheel_up");
+    run.notch("mouse:wheel_up");
+    EXPECT_EQ(top_of(run, l, false), left[0]);
+    run.point({l.left_list.scroll.x + 1, l.left_list.scroll.y + 20});
+    run.notch("mouse:wheel_down");
+    EXPECT_EQ(top_of(run, l, false), left[1]);
+    // The species' list, to its end and no further.
+    run.point(middle(l.right_slots[2]));
+    for (std::size_t i = 0; i < right.size() + 3; ++i)
+        run.notch("mouse:wheel_down");
+    EXPECT_EQ(top_of(run, l, true), right[right.size() - 6]);
+    run.point(middle(l.right_slots[2]));
+    run.notch("mouse:wheel_up");
+    EXPECT_EQ(top_of(run, l, true), right[right.size() - 7]) << "one notch back from the end";
+    // The row the pointer is on is the one marked after the list has moved under it.
+    run.point(middle(l.left_slots[0]));
+    const auto before = run.caption();
+    run.notch("mouse:wheel_down");
+    EXPECT_NE(run.caption(), before);
+}
+
+TEST(trade_layout, without_the_key_the_wheel_scrolls_nothing) {
+    const auto l = test_layout();
+    trade_run run(l, everything());
+    const auto left = trade_page::left_items(run.trade());
+    run.point(middle(l.left_slots[2]));
+    run.notch("mouse:wheel_down");
+    EXPECT_EQ(top_of(run, l, false), left[0]);
+}
+
+TEST(trade_layout, the_wheel_and_an_arrow_work_after_the_keys_and_the_keys_after_them) {
+    const auto l = arrowed_layout();
+    const auto c = games::trade::category::components;
+    trade_run run(l, everything());
+    const auto left = trade_page::left_items(run.trade());
+    // The keys walk past the sixth row and the list follows.
+    for (int i = 0; i < 7; ++i)
+        run.key("key:down");
+    run.key("key:return");
+    ASSERT_EQ(run.trade().offered(c).back(), left[7]);
+    // The wheel then has the list: it is not drawn back to the keys' cursor.
+    run.point(middle(l.left_slots[0]));
+    run.notch("mouse:wheel_up");
+    run.notch("mouse:wheel_up");
+    EXPECT_EQ(top_of(run, l, false), left[0]);
+    // The keys go on from their cursor, and the list comes back to it.
+    run.key("key:down");
+    run.key("key:return");
+    EXPECT_EQ(run.trade().offered(c).back(), left[8]);
+    // An arrow clicked where the pointer rests, the keys having been used last, scrolls all the
+    // same and puts nothing on the table.
+    run.point(middle(l.buttons[7].area));
+    run.key("key:up");
+    const auto on_table = run.trade().offered(c);
+    run.press_here();
+    EXPECT_EQ(run.trade().offered(c), on_table);
+    EXPECT_EQ(top_of(run, l, false), left[4]) << "the list was at the fourth row, and moved one";
+}
+
+TEST(trade_layout, a_list_longer_than_its_rows_has_its_arrows_and_no_other_does) {
+    const auto l = arrowed_layout();
+    const trade_page page(test_assets(l));
+    const auto prices = everything();
+    const auto held = lots();
+    const auto& up = l.buttons[6].area;
+    const auto& down = l.buttons[7].area;
+    // At the top the up arrow is dim and the down arrow lit; scrolled, both are lit.
+    EXPECT_GT(pixels_of(page, prices, held, 0, up, arrow_dim), 4);
+    EXPECT_EQ(pixels_of(page, prices, held, 0, up, arrow_lit), 0);
+    EXPECT_GT(pixels_of(page, prices, held, 0, down, arrow_lit), 4);
+    EXPECT_GT(pixels_of(page, prices, held, 1, up, arrow_lit), 4);
+    EXPECT_GT(pixels_of(page, prices, held, 0, up, arrow_back), 4);
+    // The species' list has its own.
+    EXPECT_GT(pixels_of(page, prices, held, 0, l.buttons[9].area, arrow_lit), 4);
+    // Lists that fit have none, nor the area behind one; nor does the page of the goods.
+    for (std::size_t k = 6; k < 10; ++k)
+        for (const int colour : {arrow_lit, arrow_dim, arrow_back})
+            EXPECT_EQ(pixels_of(page, only_four(), held, 0, l.buttons[k].area, colour), 0) << k;
+    EXPECT_EQ(pixels_of(page, prices, held, 0, down, arrow_lit, true), 0);
+    // Without the key nothing is drawn.
+    const trade_page plain(test_assets(test_layout()));
+    EXPECT_EQ(pixels_of(plain, prices, held, 0, down, arrow_lit), 0);
 }
 
 // ---- A line about the item marked --------------------------------------------------------------

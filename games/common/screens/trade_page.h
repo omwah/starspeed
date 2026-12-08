@@ -137,6 +137,7 @@ public:
         std::string caption;                       ///< what is said under the value bar
         bool box_alternate = false;                ///< the mark on the resting row is in its other colour (it blinks)
         int marked_offer = -1, marked_request = -1; ///< the entry of the table marked, if any
+        bool lists_covered = false; ///< another page lies over the lists: their arrows are left out
     };
 
     explicit trade_page(assets a);
@@ -166,6 +167,8 @@ private:
     content::image button_, marked_button_, blinked_button_, marker_, bar_;
     const content::image& marked(const state& s) const { return s.box_alternate ? blinked_button_ : marked_button_; }
     void draw_lists(render::renderer& r, const state& s) const;
+    /// The lists' scroll arrows, for a layout that shows them.
+    void draw_arrows(render::renderer& r, const state& s) const;
     void draw_value_bar(render::renderer& r, const state& s, trade::category c) const;
     void draw_resources(render::renderer& r, const state& s) const;
     void draw_values(render::renderer& r, const state& s) const;
@@ -259,6 +262,15 @@ private:
     /// The keys' cursor one entry up or down a list of `count`; the list scrolls to keep it among the rows shown.
     void walk_list(int by, int count);
     void follow_cursor();
+    /// The list the point is over (1 the player's, 2 the species', 0 neither): from its first
+    /// scroll area to its last, and from its scroll bar to its far side.
+    int list_under(int x, int y) const;
+    /// The wheel over a list, or a click on one of its arrows, on a page that shows them: true if
+    /// it was a click on an arrow, which is then used up.
+    bool pointer_scrolls(const ui::screen_context& ctx, std::size_t left, std::size_t right);
+    /// Moves a list (1 or 2) of `count` entries by rows, as far as it goes; the pointer then has
+    /// the page, not the keys' cursor, which the list would else follow back.
+    void scroll_list(int list, int by, std::size_t count);
     /// The entry of the table that is marked, by the pointer or the keys (only a page whose table
     /// gives entries back): the side (0 none, 1 what is offered, 2 what is requested) and the
     /// place on it.

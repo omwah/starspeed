@@ -66,6 +66,26 @@ TEST(wheel_events, makes_a_press_and_a_release_for_each_whole_notch_and_keeps_th
     EXPECT_EQ(out[0].code, "mouse:wheel_down");
 }
 
+TEST(wheel_events, a_touchpads_small_steps_make_one_notch_for_each_whole_one_and_no_more) {
+    std::vector<input::input_event> out;
+    float rest = 0;
+    // A gentle swipe: forty steps of an eighth of a notch, each its own event.
+    for (int i = 0; i < 40; ++i) {
+        const auto before = out.size();
+        platform::wheel_events(rest, -0.125f, out);
+        EXPECT_LE(out.size() - before, 2u) << "never more than one notch for a step";
+    }
+    EXPECT_EQ(out.size(), 10u) << "five notches in all, down and up for each";
+    for (const auto& e : out)
+        EXPECT_EQ(e.code, "mouse:wheel_down");
+    // A finger that trembles to and fro makes none.
+    out.clear();
+    rest = 0;
+    for (int i = 0; i < 40; ++i)
+        platform::wheel_events(rest, i % 2 ? -0.125f : 0.125f, out);
+    EXPECT_TRUE(out.empty());
+}
+
 TEST(to_rgba, expands_indexed_with_own_palette) {
     content::image i;
     i.width = 2;

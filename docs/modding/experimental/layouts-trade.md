@@ -28,6 +28,7 @@ as one made for 320 by 200 does; how many pixels a unit takes is the window's bu
 | `values_view` | optional, default `true`: `false` for a page without the values view (below) |
 | `unwanted` | optional: `{"ramp", "text"}`, to list what the species does not buy, greyed (below) |
 | `take_back` | optional, default `false`: `true` to let an entry of the table be taken back off it (below) |
+| `scroll_arrows` | optional: `{"arrow", "dim", "fill"}`, to draw the lists' scroll arrows and let the wheel scroll them (below) |
 
 A rectangle is `[x, y, width, height]`; corners, or a line's two ends, are `[x0, y0, x1, y1]`; a place is `[x, y]`.
 Words that are centred are `{"x", "y", "width"}`: centred across `width` from `x`, their top at `y`.
@@ -84,6 +85,21 @@ With the keys or a pad, left and right then pass over four columns: the player's
 asked and the species' list, passing over what is empty. On the table up and down walk the side's entries and select
 takes the marked one back; when a side is emptied the keys are at that side's list again.
 
+## Scrolling the lists
+
+Each list shows `page.rows` rows. The four areas after the page's buttons in `page.buttons` scroll them: over and under
+the player's list, then over and under the species'. A click on one moves its list a row, and the keys and a pad scroll a
+list as their cursor walks past its first or last row. The original games' picture has its arrows painted in it, so the
+page draws none.
+
+With `scroll_arrows` the page draws them: while a list holds more than its rows, an arrow's head is drawn in each of its
+two areas, in the colour `arrow` where there is more that way and in `dim` where there is not, on the colour `fill` if it
+is given (without it the picture shows through). A list that fits has none. The head is the engine room's: it is drawn in
+the middle of the area, no higher than half the area is wide. A notch of the mouse's wheel then moves the list the
+pointer is over a row (from its first area to its last, and from its scroll bar to its far side), and a click on an arrow
+works even when the keys were used last. After either the list stays where the pointer put it until the keys are used
+again. The resources page does not scroll.
+
 ## Blinking
 
 The mark on the resting row blinks between `mark` and `mark_alternate`. The marked button blinks with it: the
@@ -123,7 +139,7 @@ and the way out.
 A key the reader does not know, a value of the wrong kind, a number out of its range (places from -4096 to 4096,
 sizes from 0 to 4096, colours from 0 to 255), a list of the wrong length or a name that is not plain stops the
 launcher, which names the file and the place in it (`layouts/trade.json: page.left_rows[2][0]: must be a whole number
-from -4096 to 4096`). Every key is needed except `shape`, `tables`, `values_view`, `take_back`, `unwanted` (and its words), `words.refusals`, `words.about`,
+from -4096 to 4096`). Every key is needed except `shape`, `tables`, `values_view`, `take_back`, `scroll_arrows` (and its `fill`), `unwanted` (and its words), `words.refusals`, `words.about`,
 `pieces.blinked_button`, a font's `index`
 and a button's `number` (and `values` and the values view's words, which a page without the view leaves out).
 

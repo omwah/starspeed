@@ -278,6 +278,33 @@ TEST(long_ebb_practice, the_room_is_opened_in_a_practice_fight_and_left_for_the_
     EXPECT_EQ(game.flying->sim().viewpoint(), 1);
 }
 
+TEST(long_ebb_practice, the_wheel_over_the_rack_scrolls_it_and_nowhere_else) {
+    SKIP_WITHOUT_LARGE_FILES();
+    front game("starspeed_long_ebb_practice_wheel");
+    ASSERT_TRUE(game.begin());
+    ASSERT_TRUE(game.to_practice());
+    ASSERT_TRUE(game.to_fight());
+    ASSERT_TRUE(game.open_room());
+    const auto cells = room_record().at("rack").at("cells").get<std::vector<box>>();
+    auto* const room = dynamic_cast<games::screens::engine_room_screen*>(
+        game.run.session->screens().top());
+    ASSERT_NE(room, nullptr);
+    // (The stocked tug holds more kinds than the rack shows at once. The room takes the mouse's
+    // place when it moves.)
+    game.point_at({middle(cells[4])[0] + 1, middle(cells[4])[1]});
+    game.point_at(middle(cells[4]));
+    EXPECT_EQ(room->rack_scroll(), 0);
+    game.notch("mouse:wheel_down");
+    EXPECT_EQ(room->rack_scroll(), 1);
+    game.notch("mouse:wheel_down");
+    EXPECT_EQ(room->rack_scroll(), 2);
+    game.notch("mouse:wheel_up");
+    EXPECT_EQ(room->rack_scroll(), 1);
+    game.point_at(socket_at(lance, 0));
+    game.notch("mouse:wheel_down");
+    EXPECT_EQ(room->rack_scroll(), 1) << "the wheel away from the rack";
+}
+
 TEST(long_ebb_practice, the_tug_is_a_new_games_and_is_stocked_for_every_socket) {
     SKIP_WITHOUT_LARGE_FILES();
     front game("starspeed_long_ebb_practice_stock");

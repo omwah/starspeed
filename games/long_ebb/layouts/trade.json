@@ -22,6 +22,11 @@
   "text": 9
  },
  "take_back": true,
+ "scroll_arrows": {
+  "arrow": 224,
+  "dim": 9,
+  "fill": 1
+ },
  "pictures": {
   "sheet": "trade_sheet",
   "backdrop": "trade_back"

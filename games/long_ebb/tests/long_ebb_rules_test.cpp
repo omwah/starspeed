@@ -522,6 +522,59 @@ TEST(long_ebb_rules, the_trade_page_opens_in_the_games_words_and_a_deal_changes_
     EXPECT_EQ(game.run.game->hold_count_of("scoop_pod"), std::optional<long long>(3));
 }
 
+TEST(long_ebb_rules, a_list_of_the_trade_page_with_more_than_six_scrolls_by_wheel_and_arrows) {
+    SKIP_WITHOUT_LARGE_FILES();
+    started_game game("starspeed_long_ebb_rules_trade_scroll");
+    ASSERT_TRUE(game.begin());
+    auto* const page = open_trade(game, 2);
+    ASSERT_NE(page, nullptr) << "the trade page does not open";
+    game.walk->run_ticks(2);
+    const auto layout = nlohmann::json::parse(text_of("layouts/trade.json"));
+    const auto& rows = layout.at("page").at("left_rows");
+    const auto& buttons = layout.at("page").at("buttons");
+    const auto up = middle_of(buttons[5].at("area")), down = middle_of(buttons[6].at("area"));
+    // The new tug carries more kinds of loose thing than the list has rows.
+    const auto carried = page->player_rows(false);
+    ASSERT_GT(carried.size(), rows.size());
+    const auto notch = [&](const char* code) {
+        game.walk->feed(key(code, true));
+        game.walk->feed(key(code, false));
+        game.walk->run_ticks(2);
+    };
+    const auto point_at = [&](std::pair<int, int> at) {
+        game.walk->feed({input::input_event::kind::pointer, {}, false, at.first, at.second});
+        game.walk->run_ticks(2);
+    };
+    // The page names the item the pointer is on, by the line the record gives each.
+    const auto named = [&](std::size_t row) {
+        point_at(middle_of(rows[row]));
+        return page->caption();
+    };
+    const auto line_of = [&](int item) {
+        return layout.at("words").at("about").at(static_cast<std::size_t>(item))
+            .get<std::string>();
+    };
+    EXPECT_EQ(named(0), line_of(carried[0]));
+    keep(game.walk->picture(), "trade_list_at_its_top");
+    // A notch of the wheel moves it a row, and back.
+    notch("mouse:wheel_down");
+    EXPECT_EQ(page->caption(), line_of(carried[1]));
+    keep(game.walk->picture(), "trade_list_scrolled");
+    notch("mouse:wheel_up");
+    EXPECT_EQ(page->caption(), line_of(carried[0]));
+    // The arrow under the list brings the entries past its sixth row into view, and the arrow
+    // over it brings the first back.
+    const auto beyond = static_cast<int>(carried.size() - rows.size());
+    for (int i = 0; i < beyond; ++i)
+        click(*game.walk, down);
+    EXPECT_EQ(named(rows.size() - 1), line_of(carried.back()));
+    for (int i = 0; i < beyond; ++i)
+        click(*game.walk, up);
+    EXPECT_EQ(named(0), line_of(carried[0]));
+    EXPECT_TRUE(page->session().offered(games::trade::category::components).empty())
+        << "scrolling puts nothing on the table";
+}
+
 TEST(long_ebb_rules, a_refused_deal_at_the_sesh_says_why_and_spends_nothing) {
     SKIP_WITHOUT_LARGE_FILES();
     started_game game("starspeed_long_ebb_rules_refusals");

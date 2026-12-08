@@ -2,6 +2,7 @@
 
 #include "games/common/audio/cue_names.h"
 #include "games/common/screens/picture_slice.h"
+#include "games/common/screens/scroll_arrow.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -194,6 +195,33 @@ void trade_page::draw_lists(render::renderer& r, const state& s) const {
                                        s.session->prices().sells[static_cast<std::size_t>(item)]),
                                    0));
     }
+}
+
+void trade_page::draw_arrows(render::renderer& r, const state& s) const {
+    const auto& l = assets_.layout;
+    const auto first = l.page_buttons();
+    if (!l.arrows || s.lists_covered || l.buttons.size() < first + 4)
+        return;
+    const auto v = whole_screen(l.space);
+    const auto list = [&](std::size_t at, std::size_t count, int offset) {
+        const int most = static_cast<int>(count) - l.list_rows;
+        if (most <= 0)
+            return;
+        for (std::size_t k = 0; k < 2; ++k) {
+            const auto& a = l.buttons[first + at + k].area;
+            const bool up = k == 0, live = up ? offset > 0 : offset < most;
+            if (l.arrows->fill >= 0)
+                r.fill_rect(v, pen_of(l.arrows->fill),
+                            {a.x0, a.y0, a.x1 - a.x0 + 1, a.y1 - a.y0 + 1});
+            // (The head is about three times as wide as it is high: it is kept inside the area.)
+            const int high = std::min(a.y1 - a.y0 + 1, (a.x1 - a.x0 + 1) / 2);
+            const int top = a.y0 + (a.y1 - a.y0 + 1 - high) / 2;
+            draw_scroll_arrow(r, v, pen_of(live ? l.arrows->arrow : l.arrows->dim), a.x0, top, a.x1,
+                              top + high - 1, up);
+        }
+    };
+    list(0, player_items(*s.session, false).size(), s.left_offset);
+    list(2, right_items(*s.session).size(), s.right_offset);
 }
 
 void trade_page::draw_value_bar(render::renderer& r, const state& s, trade::category c) const {
@@ -492,6 +520,7 @@ void trade_page::draw(render::renderer& r, const state& s) const {
     if (s.values) {
         state under = s;
         under.values.reset();
+        under.lists_covered = true;
         draw(r, under);
         draw_values(r, s);
         return;
@@ -499,6 +528,7 @@ void trade_page::draw(render::renderer& r, const state& s) const {
     if (s.resources) {
         state under = s;
         under.resources = false;
+        under.lists_covered = true;
         under.marked_offer = under.marked_request = -1;
         draw(r, under);
         draw_resources(r, s);
@@ -524,6 +554,7 @@ void trade_page::draw(render::renderer& r, const state& s) const {
     for (const auto& ln : l.heading_lines)
         r.line(v, line, ln.x0, ln.y0, ln.x1, ln.y1);
     draw_lists(r, s);
+    draw_arrows(r, s);
     draw_value_bar(r, s, trade::category::components);
     draw_table(r, s);
     draw_table_mark(r, s, trade::category::components);
@@ -664,6 +695,69 @@ void original_trade_screen::follow_cursor() {
     const int rows = page_->data().layout.list_rows;
     if (cursor_ >= offset + rows)
         offset = cursor_ - rows + 1;
+}
+
+int original_trade_screen::list_under(int x, int y) const {
+    const auto& l = page_->data().layout;
+    const auto first = l.page_buttons();
+    if (l.buttons.size() < first + 4)
+        return 0;
+    for (std::size_t list = 0; list < 2; ++list) {
+        const auto& column = list == 0 ? l.left_list : l.right_list;
+        const auto& up = l.buttons[first + 2 * list].area;
+        const auto& down = l.buttons[first + 2 * list + 1].area;
+        const int x0 = std::min({column.clear.x, column.scroll.x, up.x0, down.x0});
+        const int y0 = std::min({column.clear.y, column.scroll.y, up.y0, down.y0});
+        const int x1 = std::max({column.clear.x + column.clear.w - 1,
+                                 column.scroll.x + column.scroll.w - 1, up.x1, down.x1});
+        const int y1 = std::max({column.clear.y + column.clear.h - 1,
+                                 column.scroll.y + column.scroll.h - 1, up.y1, down.y1});
+        if (x >= x0 && x <= x1 && y >= y0 && y <= y1)
+            return static_cast<int>(list) + 1;
+    }
+    return 0;
+}
+
+void original_trade_screen::scroll_list(int list, int by, std::size_t count) {
+    auto& offset = list == 1 ? left_offset_ : right_offset_;
+    const int most = std::max(static_cast<int>(count) - page_->data().layout.list_rows, 0);
+    const int to = std::clamp(offset + by, 0, most);
+    if (to == offset)
+        return;
+    offset = to;
+    keyed_ = mark_by_keys_ = on_buttons_ = false;
+    marked_ = -1;
+    table_side_ = 0;
+    said_.clear();
+    // (The row the pointer is on is the one marked, with what has come into it.)
+    const int row = list == 1 ? hover_left_ : hover_right_;
+    if (row >= 0)
+        rest_left_ = list == 1 ? row : -1, rest_right_ = list == 1 ? -1 : row;
+}
+
+bool original_trade_screen::pointer_scrolls(const ui::screen_context& ctx, std::size_t left,
+                                            std::size_t right) {
+    const auto& layout = page_->data().layout;
+    if (!layout.arrows || resources_ || layout.buttons.size() < layout.page_buttons() + 4)
+        return false;
+    const int px = ctx.input.pointer_x(), py = ctx.input.pointer_y();
+    if (const int list = list_under(px, py); list != 0) {
+        const int by = static_cast<int>(ctx.input.code_pressed("mouse:wheel_down")) -
+                       static_cast<int>(ctx.input.code_pressed("mouse:wheel_up"));
+        if (by != 0)
+            scroll_list(list, by, list == 1 ? left : right);
+    }
+    if (!ctx.input.code_pressed("mouse:left"))
+        return false;
+    for (std::size_t k = 0; k < 4; ++k) {
+        const auto& a = layout.buttons[layout.page_buttons() + k].area;
+        if (a.x0 < px && px < a.x1 && a.y0 < py && py < a.y1) {
+            const int list = k < 2 ? 1 : 2;
+            scroll_list(list, k % 2 == 0 ? -1 : 1, list == 1 ? left : right);
+            return true;
+        }
+    }
+    return false;
 }
 
 void original_trade_screen::step_values(int by) {
@@ -876,6 +970,8 @@ ui::screen_action original_trade_screen::update(ui::screen_context& ctx) {
     }
     if (ctx.input.pressed("ui.back"))
         return ui::screen_action::pop();
+    if (pointer_scrolls(ctx, left.size(), right.size()))
+        return ui::screen_action::none();
     if (ctx.input.pressed("trade.accept"))
         return press(0);
     if (ctx.input.pressed("trade.cancel"))

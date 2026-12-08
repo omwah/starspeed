@@ -20,6 +20,15 @@
       }
     },
     "take_back": {"description": "Whether an entry of the table can be taken back off it, by a click on its picture or by the keys walked onto it (default false, as in the original games).", "type": "boolean"},
+    "scroll_arrows": {
+      "description": "Optional. With it, while a list holds more than its rows, an arrow's head is drawn in each of its two scroll areas (the last four of page.buttons), the mouse's wheel over a list scrolls it a row a notch, and a click on an arrow works even when the keys were used last. Without it (the original games, whose picture has its arrows) nothing is drawn and the wheel does nothing.",
+      "type": "object", "additionalProperties": false, "required": ["arrow", "dim"],
+      "properties": {
+        "arrow": {"description": "The colour of an arrow that has more its way.", "$ref": "#/$defs/colour"},
+        "dim": {"description": "The colour of an arrow that has nothing more its way.", "$ref": "#/$defs/colour"},
+        "fill": {"description": "The colour behind an arrow; without it the picture shows through.", "$ref": "#/$defs/colour"}
+      }
+    },
     "space": {
       "description": "The page's size in units: [across, down].",
       "type": "array", "minItems": 2, "maxItems": 2,

@@ -109,6 +109,9 @@ def trade():
         "unwanted": {"ramp": [3, 4, 5, 6, 7, 8, 9], "text": DIM},
         # (A click on an entry of the table, or the keys walked onto it, takes it back off.)
         "take_back": True,
+        # (A list that holds more than its six rows shows an arrow over and under it, as the engine room's
+        # column does, and scrolls by a click on one or by the wheel.)
+        "scroll_arrows": {"arrow": MARK, "dim": DIM, "fill": BLACK},
         "pictures": {"sheet": "trade_sheet", "backdrop": "trade_back"},
         "fonts": {"labels": {"name": "body", "index": 1}, "buttons": {"name": "body", "index": 1}},
         "colours": {"background": BLACK, "text": TEXT, "scroll_bar": SIGNAL, "shadow": BLACK,

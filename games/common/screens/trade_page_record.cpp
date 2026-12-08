@@ -545,11 +545,13 @@ read_trade_page_record(std::string_view text, const std::string& file, std::size
                           ? r.object(in, "",
                                      {"space", "pictures", "fonts", "colours", "pieces", "items",
                                       "page", "value_bar", "resources", "values", "words"},
-                                     {"shape", "values_view", "tables", "unwanted", "take_back"})
+                                     {"shape", "values_view", "tables", "unwanted", "take_back",
+                                      "scroll_arrows"})
                           : r.object(in, "",
                                      {"space", "pictures", "fonts", "colours", "pieces", "items",
                                       "page", "value_bar", "resources", "words"},
-                                     {"shape", "values_view", "tables", "unwanted", "take_back"});
+                                     {"shape", "values_view", "tables", "unwanted", "take_back",
+                                      "scroll_arrows"});
     if (!good || r.failed())
         return std::unexpected(r.fault());
     auto& l = out.layout;
@@ -570,6 +572,17 @@ read_trade_page_record(std::string_view text, const std::string& file, std::size
             r.refuse("take_back", "must be true or false");
         else
             l.table_takes_back = flag.get<bool>();
+    }
+    if (in.contains("scroll_arrows")) {
+        const auto& s = in.at("scroll_arrows");
+        if (r.object(s, "scroll_arrows", {"arrow", "dim"}, {"fill"})) {
+            trade_page_layout::arrow_look look;
+            look.arrow = r.colour(s.at("arrow"), "scroll_arrows.arrow");
+            look.dim = r.colour(s.at("dim"), "scroll_arrows.dim");
+            if (s.contains("fill"))
+                look.fill = r.colour(s.at("fill"), "scroll_arrows.fill");
+            l.arrows = look;
+        }
     }
     if (in.contains("unwanted")) {
         const auto& u = in.at("unwanted");

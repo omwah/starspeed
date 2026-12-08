@@ -1,6 +1,7 @@
 #include "games/common/screens/engine_room.h"
 
 #include "games/common/screens/picture_slice.h"
+#include "games/common/screens/scroll_arrow.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -523,15 +524,8 @@ void engine_room::draw_rack(render::renderer& r, const ship_view& ship, const an
         outline(rack.cells[static_cast<std::size_t>(on)], rack.arrow, 2);
     if (rack_most(an) == 0)
         return;
-    // An arrow: a head in the middle of its box, row by row from its point.
     const auto arrow = [&](const engine_room_layout::box& b, bool up, bool live) {
-        const int tall = std::max(1, (b.y1 - b.y0 + 1) * 2 / 3);
-        const int top = b.y0 + (b.y1 - b.y0 + 1 - tall) / 2, mid = (b.x0 + b.x1 + 1) / 2;
-        const auto pen = pen_of(live ? rack.arrow : rack.dim);
-        for (int row = 0; row < tall; ++row) {
-            const int half = (up ? row : tall - 1 - row) * 3 / 2 + 1;
-            r.fill_rect(v, pen, {mid - half, top + row, 2 * half, 1});
-        }
+        draw_scroll_arrow(r, v, pen_of(live ? rack.arrow : rack.dim), b.x0, b.y0, b.x1, b.y1, up);
     };
     arrow(rack.up, true, an.scroll > 0);
     arrow(rack.down, false, an.scroll < rack_most(an));
