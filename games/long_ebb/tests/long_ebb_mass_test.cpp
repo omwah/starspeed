@@ -1,5 +1,5 @@
-// The Long Ebb's masses, read as tonnes: what the fleets' ships and the drones weigh, and that bumps
-// between the very light and the very heavy stay bumps: nothing is flung faster than it came,
+// The Long Ebb's masses, read as tonnes: what the fleets' ships and the drones weigh, and that
+// bumps between the very light and the very heavy stay bumps: nothing is flung faster than it came,
 // passes through, or goes on rattling against what it struck.
 #include "games/common/combat/wide/wide_math.h"
 #include "games/common/screens/screens.h"

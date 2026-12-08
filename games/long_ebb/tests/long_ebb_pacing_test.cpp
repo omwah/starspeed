@@ -367,11 +367,11 @@ TEST(long_ebb_pacing, the_hammer_charges_and_holds_off_whatever_the_seed_of_its_
     // seed). The same two minutes over seeds 1 to 8, printed with EBB_PACING_REPORT=1, and only
     // what holds for every seed asserted: it fires at least its first charge's three heavy bolts,
     // five or more bolts in all (six until the ships were weighed in tonnes: with the fleet's
-    // sparks light, seeds 2 and 7 give five, and the owner accepted the lower bound), holds off a handful of times and does not flip its mode every
-    // frame. (A hammer that had the still tug inside its turning circle circled it for ever, and
-    // one that chased a tug thrown from a ram at nearly its own speed fired without a pause: the
-    // script ends a charge whose gap has stopped falling, and comes about only with room to line
-    // up, by the hammer's turning circle.)
+    // sparks light, seeds 2 and 7 give five, and the owner accepted the lower bound), holds off a
+    // handful of times and does not flip its mode every frame. (A hammer that had the still tug
+    // inside its turning circle circled it for ever, and one that chased a tug thrown from a ram at
+    // nearly its own speed fired without a pause: the script ends a charge whose gap has stopped
+    // falling, and comes about only with room to line up, by the hammer's turning circle.)
     const bool report = std::getenv("EBB_PACING_REPORT") != nullptr;
     for (std::uint32_t seed = 1; seed <= 8; ++seed) {
         const auto r = game.sit(3, 1, 120, seed);

@@ -337,10 +337,9 @@ TEST(wide_impulse, a_game_may_have_a_blast_push_a_small_body_less_by_the_square_
         a.w.explode(victim);
         const double share = static_cast<double>(players / 2) * (players / 2) /
                              (static_cast<double>(players) * players);
-        return std::array<double, 5>{static_cast<double>(a.at(half).drift.x),
-                                     static_cast<double>(-a.at(equal).drift.x),
-                                     static_cast<double>(a.at(twice).drift.z),
-                                     static_cast<double>(a.at(0).drift.y), share};
+        return std::array<double, 5>{
+            static_cast<double>(a.at(half).drift.x), static_cast<double>(-a.at(equal).drift.x),
+            static_cast<double>(a.at(twice).drift.z), static_cast<double>(a.at(0).drift.y), share};
     };
     const auto off = flown(0), on = flown(1);
     ASSERT_GT(off[0], 100);

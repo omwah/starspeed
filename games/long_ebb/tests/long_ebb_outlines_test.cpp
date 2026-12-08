@@ -34,8 +34,9 @@ content::image cut_of(const games::screens::engine_room::assets& a, int picture)
     out.width = c.w, out.height = c.h;
     for (int y = 0; y < c.h; ++y)
         for (int x = 0; x < c.w; ++x)
-            out.pixels.push_back(a.sheet_b->pixels[static_cast<std::size_t>(
-                (c.y + y) * a.sheet_b->width + c.x + x)]);
+            out.pixels.push_back(
+                a.sheet_b
+                    ->pixels[static_cast<std::size_t>((c.y + y) * a.sheet_b->width + c.x + x)]);
     return out;
 }
 
@@ -80,9 +81,10 @@ TEST(long_ebb_outlines, every_socket_is_outlined_in_the_colour_of_its_kind_of_pa
         bay[static_cast<std::size_t>(place.slot)] = place.outline;
         // It is set about the middle of the socket's well, which is where the socket is picked.
         const auto& c = assets->cuts_b[static_cast<std::size_t>(place.outline)];
-        const auto& pick = assets->picks[static_cast<std::size_t>(place.group)]
-                                        [static_cast<std::size_t>(place.slot)]
-                                            .area;
+        const auto& pick =
+            assets
+                ->picks[static_cast<std::size_t>(place.group)][static_cast<std::size_t>(place.slot)]
+                .area;
         EXPECT_NEAR(place.outline_at.x + c.w / 2.0, (pick.x0 + pick.x1 + 1) / 2.0, 1.0);
         EXPECT_NEAR(place.outline_at.y + c.h / 2.0, (pick.y0 + pick.y1 + 1) / 2.0, 1.0);
         // And is a band round the well: clear over all of the well and of the part's picture
