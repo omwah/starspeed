@@ -37,9 +37,17 @@ public:
     /// What is under the pointer: a place a fitting goes (the group, the slot and the column of
     /// spares it takes from), a column of spares, a keepsake (its place in the record's list is
     /// `column`; a click does nothing to it, and the drawing leaves it out while it is not held),
-    /// or an arrow of the rack.
+    /// an arrow of the rack, or the button that fits the ship as new.
     struct target {
-        enum class kind { none, slot, spares, keepsake, rack_up, rack_down } what = kind::none;
+        enum class kind {
+            none,
+            slot,
+            spares,
+            keepsake,
+            rack_up,
+            rack_down,
+            refit
+        } what = kind::none;
         int group = 0, slot = 0, column = 0;
     };
 
@@ -62,6 +70,8 @@ public:
         int scroll = 0;
         /// With a rack to choose from: the column of the part chosen in it (-1: none).
         int chosen = -1;
+        /// Whether the record's button that fits the ship as new is there (set by the screen).
+        bool refit = false;
         void advance(const assets& a);
     };
 
@@ -151,6 +161,8 @@ private:
     /// Writes what the pointer is on as the record's tip: the name, then the part's words wrapped.
     void draw_tip(render::renderer& r, const ship_view& ship, const animation& a,
                   const target& here, int pointer_x, int pointer_y, int width) const;
+    /// The button that fits the ship as new, `lit` while it is pointed at.
+    void draw_refit(render::renderer& r, bool lit) const;
     /// The keepsakes that are held, each in its box.
     void draw_keepsakes(render::renderer& r, const animation& a) const;
     /// A count over the bottom right corner of a box, on a patch of `fill`.
@@ -192,6 +204,12 @@ public:
     const engine_room& room() const { return *room_; }
     /// How many places the rack is scrolled down.
     int rack_scroll() const { return animation_.scroll; }
+    /// Shows the record's button that fits the ship as new (a record without one shows none) and
+    /// has a click on it do `refit`.
+    void set_refit(std::function<void()> refit) {
+        refit_ = std::move(refit);
+        animation_.refit = refit_ && room_->data().refit.present;
+    }
     /// Lets the keys of the save and load dialog work in the room.
     void set_file_dialog(file_keys::opener open, std::string refusal = {}) {
         file_keys_.set(std::move(open), std::move(refusal));
@@ -204,6 +222,7 @@ private:
     combat::ship_systems* ship_ = nullptr;      ///< the original games' ship, or
     combat::declared_ship* declared_ = nullptr; ///< a ship of the game's own shape
     std::function<void()> on_leave_;
+    std::function<void()> refit_;
     std::function<int(const std::string&)> held_;
     engine_room::animation animation_;
     engine_room::sources source_row_{}; ///< the row of spares each fitting came from

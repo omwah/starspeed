@@ -288,6 +288,7 @@ def engine_room():
         "keepsakes": keepsakes(index_a, about),
         "spare_count": {"colour": MARK, "fill": BLACK},
         "rack": rack(rack_cells),
+        "refit": REFIT,
         # (Tab opens the room from the cockpit, and leaves it again.)
         "leave_actions": ["flight.engine_room"],
         "key_step": 32,
@@ -299,6 +300,12 @@ def engine_room():
 # spare parts first. An arrow goes in the rail over the first cell and one in the rail under the last; they are
 # shown when more is held than there are cells. A click on a spare part chooses it for the empty sockets.
 ARROW_HEIGHT = 26
+
+# The button of a practice fight's room (the program shows it in no other), over the grille at the room's top left.
+REFIT = {"area": [152, 44, 452, 104], "label": "Refit as a new tug",
+         "about": "Fits every socket as a new tug's from the stock. Plating, craft and the fight's other harm stay as "
+                  "they are.",
+         "colour": MARK, "fill": BLACK, "frame": STEEL}
 
 
 def rack(cells):

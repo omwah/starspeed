@@ -53,7 +53,7 @@
       "additionalProperties": false
     },
     "practice": {
-      "description": "Gives the game a practice engine room (the screen practice_engine_room), for a game with own_rules. Its ship starts as a new game's, with the new game's loose things, and is stocked besides with spares of every part some socket takes (as many of each as there are sockets that take it), at least 'craft' of each item the fight's launched craft are, and at least what 'stores' counts. A practice fight then flies a copy of that ship as fitted, leaving the spare parts behind. Left out, there is no such room and a practice fight flies a new ship.",
+      "description": "Gives the game a practice ship, for a game with own_rules, and its practice fights an engine room of their own, opened by the key that opens the engine room in a game. The ship starts as a new game's, with the new game's loose things, and is stocked besides with spares of every part some socket takes (as many of each as there are sockets that take it), at least 'craft' of each item the fight's launched craft are, and at least what 'stores' counts. A practice fight flies a copy of it as fitted, without the spare parts; the room has them to hand, and what is moved there is moved in the practice ship too. Left out, a practice fight flies a new ship and opens no engine room.",
       "type": "object",
       "properties": {
         "craft": {"description": "How many of each launched craft that is an item (default 0: as a new game has).", "type": "integer", "minimum": 0, "maximum": 32767},

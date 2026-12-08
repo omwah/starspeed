@@ -196,6 +196,18 @@ struct engine_room_layout {
         int choose = -1;
         friend bool operator==(const rack_layout&, const rack_layout&) = default;
     };
+    /// A button that fits the ship as a new one is (`present` false: the record has none). It is
+    /// drawn, and takes a click, only in a room that is told what it does: a practice fight's. Its
+    /// `label` is written in the middle of `area` in `colour` over `fill`, inside a `frame` a unit
+    /// or two wide; while it is pointed at the frame is `colour` and the tip says `label` and
+    /// `about`.
+    struct refit_button {
+        bool present = false;
+        box area;
+        std::string label, about;
+        int colour = 0, fill = 0, frame = 0;
+        friend bool operator==(const refit_button&, const refit_button&) = default;
+    };
     /// A font by the name it is kept under, and which of the fonts kept there.
     struct font_ref {
         std::string name;
@@ -231,6 +243,7 @@ struct engine_room_layout {
     keepsakes_layout keepsakes; ///< none in a record that has none
     spare_count_text spare_count;
     rack_layout rack; ///< no places in a record that has none
+    refit_button refit;
     /// Actions that leave the room as the back key does (none in the originals' records).
     std::vector<std::string> leave_actions;
     int key_step = 8;    ///< how far a key moves the pointer

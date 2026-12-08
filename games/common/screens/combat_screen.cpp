@@ -1856,8 +1856,8 @@ screen_action combat_screen::step(screen_context& ctx) {
         sim_->viewpoint() == 0)
         if (auto page = assets_.on_status())
             return open_over(std::move(page));
-    if (asked.engine_room && !practice_ && assets_.on_engine_room && pod_phase_ < 0 &&
-        sim_->viewpoint() < 2) {
+    if (asked.engine_room && (!practice_ || assets_.room_in_practice) && assets_.on_engine_room &&
+        pod_phase_ < 0 && sim_->viewpoint() < 2) {
         if (auto room = assets_.on_engine_room(*ship_)) {
             palette_.restore(ctx.renderer);
             ctx.play(cues::engine_room);

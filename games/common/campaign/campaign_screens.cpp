@@ -992,6 +992,16 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
         // (Nor does the drive take the game anywhere with this ship, and nothing is saved from
         // it; a saved game may still be loaded.)
         a.on_spindrive = {}, a.emergency_refusal = {};
+        // (A game with a practice ship opens an engine room over the copy of it that the fight
+        // flies, with the spare parts of its stock to hand.)
+        if (auto* const kept = practice_ship()) {
+            auto stock =
+                std::make_shared<std::vector<int>>(combat::spare_parts_of(*kept->declared()));
+            a.on_engine_room = [this, stock](combat::ship_model& ship) {
+                return make_practice_fight_room(ship, stock);
+            };
+            a.room_in_practice = true;
+        }
         a.on_file_dialog = [open = std::move(a.on_file_dialog)](
                                bool saving, std::shared_ptr<std::unique_ptr<ui::screen>> sink,
                                const screens::combat_screen& self) {

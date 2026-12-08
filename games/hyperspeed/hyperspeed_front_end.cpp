@@ -110,7 +110,6 @@ public:
     std::vector<std::string> names() const override {
         auto names = common::campaign::screen_names();
         std::erase(names, "opening");
-        std::erase(names, "practice_engine_room"); // (a screen of games with rules of their own)
         names.insert(names.end(), {"title_animation", "briefing", "cluster_menu"});
         return names;
     }

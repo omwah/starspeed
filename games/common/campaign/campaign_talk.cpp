@@ -797,25 +797,44 @@ combat::ship_holder* campaign::practice_ship() {
     return &*kept;
 }
 
-std::unique_ptr<ui::screen> campaign::make_practice_engine_room(bool reset) {
-    if (reset)
-        ship_part().practice_ship.reset();
-    auto* const ship = practice_ship();
-    if (!ship)
+std::unique_ptr<ui::screen>
+campaign::make_practice_fight_room(combat::ship_model& flown,
+                                   std::shared_ptr<std::vector<int>> stock) {
+    auto* const ship = flown.declared();
+    if (!ship || !practice_ship() || !stock)
         return nullptr;
-    auto room = engine_room_screen_over(**ship, nullptr);
-    if (!room)
+    // (What the fight has broken is seen in the room and mended only with parts of the stock: the
+    // craft, the plating and what the hits have done short of breaking a part stay as they are.)
+    auto before = std::make_shared<combat::declared_ship>(*ship);
+    combat::lend_spare_parts(*ship, *stock);
+    auto room = engine_room_screen_over(flown, [this, ship, stock, before] {
+        if (auto* const kept = practice_ship())
+            combat::keep_refit(*kept->declared(), *before, *ship);
+        *stock = combat::spare_parts_of(*ship);
+        combat::leave_spare_parts_behind(*ship);
+    });
+    if (!room) {
+        combat::leave_spare_parts_behind(*ship);
         return nullptr;
+    }
     room->set_name("practice_engine_room");
-    // (Only what the practice ship holds is shown: nothing of a game's hold or tank.)
+    // (Only what the ship flown holds is shown: nothing of a game's hold or tank.)
     if (!ship_part().engine_room->data().keepsakes.slots.empty())
-        room->set_keepsakes([this, declared = ship->declared()](const std::string& id) {
+        room->set_keepsakes([this, ship](const std::string& id) {
             const int item = data().items->find(id);
-            if (item < 0 || static_cast<std::size_t>(item) >= declared->spares.size() ||
+            if (item < 0 || static_cast<std::size_t>(item) >= ship->spares.size() ||
                 item == data().items->currency_item())
                 return 0;
-            return declared->spares[static_cast<std::size_t>(item)];
+            return ship->spares[static_cast<std::size_t>(item)];
         });
+    // (The ship flown is fitted as new from the stock, and the practice ship that the next fight
+    // copies is made as at first.)
+    room->set_refit([this, ship, before] {
+        ship_part().practice_ship.reset();
+        practice_ship();
+        combat::refit_as_new(*ship);
+        *before = *ship;
+    });
     return room;
 }
 

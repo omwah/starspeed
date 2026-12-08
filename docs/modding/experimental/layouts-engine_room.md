@@ -138,6 +138,14 @@ it, and a second click lets it go; an empty socket that takes the chosen part (a
 given that part, and any other empty socket the first part it takes that the hold has, as before. The choice is let go
 when the last of that part has been fitted.
 
+## The button of a practice fight's room
+
+A game whose ship gives [`practice`](packs.md#the-ship) opens the room from a practice fight, and there the record's
+`refit` button is shown, when it has one: `area` (a box), `label`, an optional `about` for the tip, and the palette
+entries `colour` (the words, and the frame while it is pointed at), `fill` and `frame`. A click on it fits every socket as
+a new ship's from the spares at hand and makes the practice ship that later fights copy as at first. No other room shows
+it.
+
 ## A ship of the game's own shape
 
 A game whose [ship](packs.md#the-ship) is its own (`rules/ship.json`) lays the room out for that ship, and the record is

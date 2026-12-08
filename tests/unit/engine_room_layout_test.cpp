@@ -809,6 +809,10 @@ nlohmann::json to_json(const layout& l) {
         if (l.rack.choose >= 0)
             out["rack"]["choose"] = l.rack.choose;
     }
+    if (l.refit.present)
+        out["refit"] = {{"area", box_json(l.refit.area)}, {"label", l.refit.label},
+                        {"about", l.refit.about},         {"colour", l.refit.colour},
+                        {"fill", l.refit.fill},           {"frame", l.refit.frame}};
     if (!l.leave_actions.empty())
         out["leave_actions"] = l.leave_actions;
     out["key_step"] = l.key_step;
@@ -835,6 +839,7 @@ TEST(engine_room_layout, the_reader_reads_keepsakes_and_refuses_the_wrong_ones) 
     with.keepsakes.slots.push_back({"seal", {10, 40, 60, 60}, 0, "", "A seal", ""});
     with.keepsakes.slots.push_back({"ice", {10, 70, 60, 90}, -1, "ice", "Ice", "", true});
     with.spare_count = {true, 7, 8};
+    with.refit = {true, {1, 2, 40, 12}, "Refit", "Words.", 3, 4, 5};
     with.leave_actions = {"flight.engine_room"};
     const auto read = sc::read_engine_room_layout(to_json(with).dump(), "layouts/engine_room.json");
     ASSERT_TRUE(read) << read.error().message;
@@ -844,6 +849,7 @@ TEST(engine_room_layout, the_reader_reads_keepsakes_and_refuses_the_wrong_ones) 
     ASSERT_TRUE(none);
     EXPECT_TRUE(none->keepsakes.slots.empty());
     EXPECT_FALSE(none->spare_count.present);
+    EXPECT_FALSE(none->refit.present);
     struct bad_case {
         std::function<void(nlohmann::json&)> change;
         const char* said;
@@ -867,6 +873,10 @@ TEST(engine_room_layout, the_reader_reads_keepsakes_and_refuses_the_wrong_ones) 
          "there is nothing called 'tile'"},
         {[](nlohmann::json& j) { j["spare_count"].erase("fill"); }, "'fill'"},
         {[](nlohmann::json& j) { j["spare_count"]["size"] = 1; }, "there is nothing called 'size'"},
+        {[](nlohmann::json& j) { j["refit"].erase("label"); }, "'label'"},
+        {[](nlohmann::json& j) { j["refit"]["area"] = {9, 9, 1, 1}; },
+         "'area' must not end before it starts"},
+        {[](nlohmann::json& j) { j["refit"]["size"] = 1; }, "there is nothing called 'size'"},
         {[](nlohmann::json& j) { j["leave_actions"] = {"a b"}; }, "plain name"},
         {[](nlohmann::json& j) { j["leave_actions"] = {"a", "b", "c", "d", "e"}; },
          "'leave_actions'"},
@@ -1143,6 +1153,7 @@ TEST(engine_room_layout, the_schema_names_every_key_the_reader_knows) {
     with_tip.keepsakes.slots.push_back({"token", {1, 2, 30, 20}, 0, "chart", "A token", "Words."});
     with_tip.keepsakes.slots.back().count = true;
     with_tip.spare_count = {true, 1, 2};
+    with_tip.refit = {true, {1, 2, 40, 12}, "Refit", "Words.", 3, 4, 5};
     with_tip.leave_actions = {"a"};
     const auto record = to_json(with_tip);
     const auto& top = schema.at("properties");
@@ -1163,6 +1174,7 @@ TEST(engine_room_layout, the_schema_names_every_key_the_reader_knows) {
     has_all(top.at("picks").at("items").at("items").at("properties"), record.at("picks")[1][0],
             "picks");
     has_all(top.at("zones").at("items").at("properties"), record.at("zones")[0], "zones");
+    has_all(top.at("refit").at("properties"), record.at("refit"), "refit");
     auto racked_record = with_tip;
     racked_record.rack = {{{1, 2, 30, 20}}, {1, 1, 4, 4}, {1, 21, 4, 24}, 1, 2, 3};
     ASSERT_TRUE(top.contains("rack"));

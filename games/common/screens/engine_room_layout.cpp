@@ -115,13 +115,12 @@ core::result<layout> read(const json& in, const std::string& file, bool own_ship
     auto& r = rd.base();
     layout out;
     const auto failed = [&]() -> core::result<layout> { return std::unexpected(r.error()); };
-    if (!r.keys(in, {"space",          "shape",         "pictures",    "font",
-                     "clear",          "backdrop_at",   "cuts_a",      "cuts_b",
-                     "offset_a",       "offset_b",      "lists",       "board",
-                     "flash_pictures", "lights",        "columns",     "picks",
-                     "pick_order",     "zones",         "zone_name",   "listing",
-                     "key_step",       "pointer_start", "rows",        "tip",
-                     "keepsakes",      "leave_actions", "spare_count", "rack"},
+    if (!r.keys(in, {"space",         "shape",         "pictures",       "font",      "clear",
+                     "backdrop_at",   "cuts_a",        "cuts_b",         "offset_a",  "offset_b",
+                     "lists",         "board",         "flash_pictures", "lights",    "columns",
+                     "picks",         "pick_order",    "zones",          "zone_name", "listing",
+                     "key_step",      "pointer_start", "rows",           "tip",       "keepsakes",
+                     "leave_actions", "spare_count",   "rack",           "refit"},
                 "") ||
         !r.space(in, out.space, ""))
         return failed();
@@ -510,6 +509,19 @@ core::result<layout> read(const json& in, const std::string& file, bool own_ship
         if (!r.keys(*counted, {"colour", "fill"}, "spare_count") ||
             !r.number(*counted, "colour", 0, 255, n.colour, "spare_count", true) ||
             !r.number(*counted, "fill", 0, 255, n.fill, "spare_count", true))
+            return failed();
+    }
+    // The button that fits the ship as new, when the record has one.
+    if (const auto button = in.find("refit"); button != in.end()) {
+        auto& n = out.refit;
+        n.present = true;
+        if (!r.keys(*button, {"area", "label", "about", "colour", "fill", "frame"}, "refit") ||
+            !rd.box(*button, "area", n.area, "refit") ||
+            !r.words(*button, "label", n.label, "refit", true) ||
+            !r.words(*button, "about", n.about, "refit") ||
+            !r.number(*button, "colour", 0, 255, n.colour, "refit", true) ||
+            !r.number(*button, "fill", 0, 255, n.fill, "refit", true) ||
+            !r.number(*button, "frame", 0, 255, n.frame, "refit", true))
             return failed();
     }
     // The actions that leave the room as the back key does.

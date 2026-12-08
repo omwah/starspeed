@@ -330,6 +330,8 @@ void engine_room::draw_view(render::renderer& r, const ship_view& ship, animatio
     else
         draw_keepsakes(r, an);
     auto here = at(pointer_x, pointer_y, an);
+    if (an.refit)
+        draw_refit(r, here.what == target::kind::refit);
     const auto is_kept = [&](int slot) {
         return slot >= 0 && static_cast<std::size_t>(slot) < an.kept.size() &&
                an.kept[static_cast<std::size_t>(slot)];
@@ -407,6 +409,24 @@ std::vector<std::string> engine_room::wrap(render::renderer& r, const std::strin
     if (!line.empty())
         lines.push_back(line);
     return lines;
+}
+
+void engine_room::draw_refit(render::renderer& r, bool lit) const {
+    const auto& button = assets_.refit;
+    const auto v = whole_screen();
+    const auto pen = [](int colour) {
+        return render::pen{static_cast<render::color_index>(colour), render::color_op::replace};
+    };
+    const auto& a = button.area;
+    const int w = a.x1 - a.x0 + 1, h = a.y1 - a.y0 + 1, edge = 2;
+    r.fill_rect(v, pen(lit ? button.colour : button.frame), {a.x0, a.y0, w, h});
+    r.fill_rect(v, pen(button.fill), {a.x0 + edge, a.y0 + edge, w - 2 * edge, h - 2 * edge});
+    render::text_style style;
+    style.fg = static_cast<render::color_index>(button.colour);
+    const int width = r.text_width(assets_.font, button.label);
+    const int height = assets_.font.units(assets_.font.rows());
+    r.draw_text(v, assets_.font, style, a.x0 + (w - width) / 2, a.y0 + (h - height) / 2,
+                button.label);
 }
 
 void engine_room::draw_keepsakes(render::renderer& r, const animation& an) const {
@@ -615,6 +635,9 @@ void engine_room::draw_tip(render::renderer& r, const ship_view& ship, const ani
                   : s.name,
               tip.name_colour);
         about = s.about;
+    } else if (here.what == target::kind::refit) {
+        write(0, assets_.refit.label, tip.name_colour);
+        about = assets_.refit.about;
     } else {
         return;
     }
@@ -653,6 +676,8 @@ engine_room::target engine_room::at(int x, int y) const {
 }
 
 engine_room::target engine_room::at(int x, int y, const animation& an) const {
+    if (an.refit && inside(assets_.refit.area, x, y))
+        return {target::kind::refit, 0, 0, 0};
     const auto found = at(x, y);
     if (found.what != target::kind::none || assets_.rack.cells.empty())
         return found;
@@ -865,10 +890,17 @@ ui::screen_action engine_room_screen::update(ui::screen_context& ctx) {
         pointer_y_ = std::min(pointer_y_ + step, space.height - 1);
     turn();
     if (ctx.input.pressed("ui.select")) {
-        const auto sound =
-            ship_       ? room_->click(*ship_, animation_, source_row_, pointer_x_, pointer_y_)
-            : declared_ ? room_->click(*declared_, animation_, pointer_x_, pointer_y_)
-                        : cues::name{};
+        cues::name sound;
+        if (animation_.refit && room_->at(pointer_x_, pointer_y_, animation_).what ==
+                                    engine_room::target::kind::refit) {
+            refit_();
+            animation_.chosen = -1;
+            sound = cues::confirm;
+        } else {
+            sound = ship_ ? room_->click(*ship_, animation_, source_row_, pointer_x_, pointer_y_)
+                    : declared_ ? room_->click(*declared_, animation_, pointer_x_, pointer_y_)
+                                : cues::name{};
+        }
         if (!sound.empty())
             ctx.play(sound);
     }

@@ -21,23 +21,14 @@ constexpr std::array<std::string_view, 10> cockpit_screens{
 constexpr std::array<std::string_view, 3> opening_screens{"intro", "opening", "credits"};
 
 /// The other screens with a rule of their own.
-constexpr std::array<std::string_view, 8> other_screens{
-    "chart", "system_page", "system_view",          "talk",
-    "trade", "engine_room", "practice_engine_room", "ending"};
+constexpr std::array<std::string_view, 7> other_screens{
+    "chart", "system_page", "system_view", "talk", "trade", "engine_room", "ending"};
 
 /// The screens a line of a menu, outside a game and with nothing to say which system or species,
 /// may open: those that need neither.
-constexpr std::array<std::string_view, 11> menu_screens{"intro",
-                                                        "opening",
-                                                        "credits",
-                                                        "main_menu",
-                                                        "alien_menu",
-                                                        "view_clusters",
-                                                        "ship_view",
-                                                        "practice_fight",
-                                                        "practice_clusters",
-                                                        "development_title",
-                                                        "practice_engine_room"};
+constexpr std::array<std::string_view, 10> menu_screens{
+    "intro",         "opening",   "credits",        "main_menu",         "alien_menu",
+    "view_clusters", "ship_view", "practice_fight", "practice_clusters", "development_title"};
 
 class withholding_catalog final : public hooks::screen_catalog_forward {
 public:
@@ -103,8 +94,7 @@ bool content_makes(const supply::content_source& content, std::string_view name)
     }
     if (name == "trade") // (its layout, and the species' prices)
         return content.trading().page.has_value() && !content.trading().prices.empty();
-    // (Its record, and the pictures and the font it names, as made.)
-    if (name == "engine_room" || name == "practice_engine_room")
+    if (name == "engine_room") // (its record, and the pictures and the font it names, as made)
         return common::engine_room_parts(content).has_value();
     if (name ==
         "ending") // (its record and what that names, as made; the page comes from the game's rules)

@@ -949,6 +949,8 @@ public:
         std::function<std::string(combat::ship_model&)> on_drive_trap;
         /// The engine room over the ship as it is in this cockpit (null: none).
         std::function<std::unique_ptr<screen>(combat::ship_model&)> on_engine_room;
+        /// Whether a practice fight opens it too (default not, as the original games' practice).
+        bool room_in_practice = false;
         /// Whether up and down steer the other way round; shared by the fights of a game (null: this one's own).
         std::shared_ptr<bool> airplane_control;
         /// The control layer of the cockpit (empty: the original's).

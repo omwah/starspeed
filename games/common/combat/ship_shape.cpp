@@ -326,6 +326,38 @@ void lend_spare_parts(declared_ship& ship, const std::vector<int>& parts) {
             ship.spares[item] = item < parts.size() ? parts[item] : 0;
 }
 
+void refit_as_new(declared_ship& ship) {
+    if (!ship.layout)
+        return;
+    const auto fresh = declared_ship::fresh(ship.layout);
+    if (fresh.bays.size() != ship.bays.size())
+        return;
+    const auto held = [&ship](int part) {
+        return part >= 0 && static_cast<std::size_t>(part) < ship.spares.size();
+    };
+    for (auto& bay : ship.bays)
+        for (auto& socket : bay) {
+            if (held(socket.part)) {
+                auto& count = ship.spares[static_cast<std::size_t>(socket.part)];
+                count = std::min(count + 1, ship_shape::most_count);
+            }
+            socket.part = -1;
+        }
+    for (std::size_t b = 0; b < ship.bays.size(); ++b)
+        for (std::size_t s = 0; s < ship.bays[b].size() && s < fresh.bays[b].size(); ++s) {
+            auto& socket = ship.bays[b][s];
+            const int wanted = fresh.bays[b][s].part;
+            if (held(wanted) && ship.spares[static_cast<std::size_t>(wanted)] > 0) {
+                --ship.spares[static_cast<std::size_t>(wanted)];
+                socket.part = wanted;
+                socket.hit = false;
+            } else if (wanted < 0) {
+                socket.hit = false;
+            }
+        }
+    ship.refresh();
+}
+
 void keep_refit(declared_ship& kept, const declared_ship& before, const declared_ship& after) {
     if (!kept.layout || before.bays.size() != kept.bays.size() ||
         after.bays.size() != kept.bays.size())
@@ -346,8 +378,10 @@ void keep_refit(declared_ship& kept, const declared_ship& before, const declared
         for (std::size_t s = 0; s < kept.bays[b].size(); ++s) {
             const auto& was = before.bays[b].at(s);
             const auto& is = after.bays[b].at(s);
-            if (was.part != is.part || was.hit != is.hit)
+            if (was.part != is.part) {
                 kept.bays[b][s] = is;
+                kept.bays[b][s].hit = false;
+            }
         }
     const auto now = fitted();
     const auto places = places_for(*kept.layout);

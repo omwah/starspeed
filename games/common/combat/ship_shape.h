@@ -249,12 +249,18 @@ std::vector<int> spare_parts_of(const declared_ship& ship);
 /// takes; the spares of other items are left as they are.
 void lend_spare_parts(declared_ship& ship, const std::vector<int>& parts);
 
-/// Keeps in `kept` a refit made on a copy of it: every socket that `after` has otherwise than
-/// `before` (another part, none, or a broken one put right) becomes in `kept` what `after` has;
-/// a socket left as it was stays as `kept` had it, whatever had become of it in the copy. The
-/// spare parts of `kept` are then what it does not fit of what it owned before, so that nothing is
-/// made or lost. All three are ships of one layout.
+/// Keeps in `kept` a refit made on a copy of it: every socket that `after` has with another part
+/// than `before` (or none where there was one) becomes in `kept` what `after` has; a socket left
+/// as it was stays as `kept` had it, whatever had become of it in the copy. The spare parts of
+/// `kept` are then what it does not fit of what it owned before, so that nothing is made or lost.
+/// All three are ships of one layout.
 void keep_refit(declared_ship& kept, const declared_ship& before, const declared_ship& after);
+
+/// Fits `ship` as a new ship of its layout is fitted, with its own parts: what is in its sockets
+/// goes to its spares first, and each socket a new ship fills is then given that part from them
+/// (left empty when there is none). Nothing is made, and the plating and the other spares are not
+/// touched.
+void refit_as_new(declared_ship& ship);
 
 /// What a ship of a declared layout does when its game gives no rules of its own: simple arithmetic
 /// that reads only how many sockets hold a working part.

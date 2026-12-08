@@ -278,6 +278,20 @@
         "choose": {"description": "With it a click on a part in the rack that some socket takes chooses it (outlined in this colour; a second click lets it go), and an empty socket that takes it, whose pick names no column, is given that part. Left out, a click on what stands in the rack does nothing.", "$ref": "#/$defs/colour"}
       }
     },
+    "refit": {
+      "description": "A button that fits the ship as a new one is. It is drawn, and takes a click, only in the room a practice fight opens (a game whose ship gives 'practice'); left out, that room has no such button.",
+      "type": "object",
+      "required": ["area", "label", "colour", "fill", "frame"],
+      "additionalProperties": false,
+      "properties": {
+        "area": {"description": "Where it is drawn and clicked.", "$ref": "#/$defs/box"},
+        "label": {"description": "The words written in its middle, and the tip's name while it is pointed at.", "type": "string"},
+        "about": {"description": "What the tip says of it.", "type": "string"},
+        "colour": {"description": "The words, and the frame while it is pointed at.", "$ref": "#/$defs/colour"},
+        "fill": {"description": "Inside the frame.", "$ref": "#/$defs/colour"},
+        "frame": {"description": "The frame, two units wide.", "$ref": "#/$defs/colour"}
+      }
+    },
     "leave_actions": {"description": "Input actions that leave the room as the back key does, such as the action that opens it from the cockpit (default none; at most 4; Alt held with the key does not count).", "type": "array", "maxItems": 4, "items": {"$ref": "#/$defs/name"}},
     "key_step": {"description": "How far a key moves the pointer (default 8; at most the space's larger side).", "type": "integer", "minimum": 1, "maximum": 4096},
     "pointer_start": {"description": "Where the pointer is when the room opens, inside the space (default its middle).", "$ref": "#/$defs/point"}

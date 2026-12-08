@@ -1807,6 +1807,19 @@
   "dim": 9,
   "choose": 212
  },
+ "refit": {
+  "area": [
+   152,
+   44,
+   452,
+   104
+  ],
+  "label": "Refit as a new tug",
+  "about": "Fits every socket as a new tug's from the stock. Plating, craft and the fight's other harm stay as they are.",
+  "colour": 224,
+  "fill": 1,
+  "frame": 24
+ },
  "leave_actions": [
   "flight.engine_room"
  ],

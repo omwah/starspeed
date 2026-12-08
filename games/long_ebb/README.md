@@ -50,12 +50,17 @@ mouse button and dragging turns the model by hand (across the page is half a tur
 model's own turn waits while the button is down and goes on from the angle it was left at when the button is let go, and
 the next model starts square. The mouse's wheel zooms it, from half to three times its usual size. Practice combat offers
 each fleet (the kites, the sparks, the hammer and its sparks, two or three skiffs) and fights it in the practice tug; it
-leaves the saved game, the hold and the story as they were. Its Engine room line opens that tug: fitted as a new game's,
-with the new game's loose things, and stocked besides (`rules/ship.json`, `practice`) with enough spares of every part to
-fill every socket that takes it, 20 each of gnats, hornets and mauls, and 24 plating. Click a part in the rack to choose
-it, then an empty socket; a click on a fitted part takes it out. Escape, the right button or Tab goes back. A fight flies
-a copy of the tug as fitted, with its craft and plating and without the spare parts, so nothing broken or spent in a fight
-is lost. The tug is kept until the program ends; Refit as a new tug makes it and its stock as at first. Both
+leaves the saved game, the hold and the story as they were. The practice tug starts fitted as a new game's, with the
+new game's loose things, and is stocked besides (`rules/ship.json`, `practice`) with enough spares of every part to
+fill every socket that takes it, 20 each of gnats, hornets and mauls, and 24 plating. A fight flies a copy of it as
+fitted, with its craft and plating and without the spare parts. Tab in the fight opens the engine room with the spares to
+hand, and the fight holds still: click a part in the rack to choose it, then an empty socket; a click on a fitted part
+takes it out. Escape, the right button or Tab goes back to the same fight, and the tug flies as it is now fitted. A part
+the fight has broken is seen as broken and is mended only with a spare; the plating, the craft spent and the rest of the
+harm stay as they are (a screen has no charge to fill: it counts from the first hit after it is fitted). What was moved
+stays fitted for the next fight; nothing broken or spent carries over. Refit as a new tug, the button at the room's top
+left, fits the sockets as a new tug's from the spares and makes the practice tug and its stock as at first. The tug is
+kept until the program ends. Both
 lines of Extras are open for now: a line may be locked until a story flag is set (`locked_until`, `locked_says` in the line).
 
 The story runs: each leg flown takes two days; Lowwater drowns on day 16 and Margin on day 30 (they are taken, emptied

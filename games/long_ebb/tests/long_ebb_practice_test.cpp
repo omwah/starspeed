@@ -1,8 +1,10 @@
-// The practice engine room of The Long Ebb: reached from Practice combat by keys, mouse and pad;
-// its tug is a new game's with spares to fill every socket with any part it takes; a practice fight
-// flies it as it is fitted and breaks or spends nothing of it; one line makes it new again; and
-// nothing of it touches the game being played or its saves. EBB_PRACTICE_SHOTS names a folder the
-// pictures are written to for a person to look at.
+// The practice engine room of The Long Ebb: opened from inside a practice fight by the key that
+// opens the engine room in a game, with the practice tug's spares to hand; the fight holds still
+// meanwhile and goes on after with the tug as it was fitted; what the fight breaks or spends is
+// mended only with spares there and is whole again in the next fight, while what was moved stays;
+// a button makes the tug new again; and nothing of it touches the game being played or its saves.
+// EBB_PRACTICE_SHOTS names a folder the pictures are written to for a person to look at.
+#include "core/rng.h"
 #include "formats/modern/png.h"
 #include "games/common/campaign/world_vars.h"
 #include "games/common/combat/ship_model.h"
@@ -11,6 +13,7 @@
 #include "games/common/screens/engine_room.h"
 #include "games/common/screens/screens.h"
 #include "games/common/sequence/menu_screen.h"
+#include "games/long_ebb/tests/long_ebb_pilot.h"
 #include "games/long_ebb/tests/long_ebb_play.h"
 
 #include <algorithm>
@@ -30,9 +33,6 @@ namespace {
 using namespace starspeed;
 using namespace long_ebb_tests;
 using box = std::array<int, 4>;
-
-/// The lines of the practice page after the five fleets.
-constexpr std::size_t room_line = 5, refit_line = 6;
 
 /// How many of each craft and of plating the practice tug is stocked with (rules/ship.json).
 constexpr int stocked_craft = 20, stocked_plating = 24;
@@ -103,8 +103,37 @@ struct front {
         return press(*walk, "key:escape") && walk->screen_name() == "pause_menu" &&
                press(*walk, "key:down") && press(*walk, "key:return");
     }
+    /// The practice ship that is kept from one fight to the next.
     games::combat::declared_ship& tug() { return *run.game->practice_ship()->declared(); }
     std::string written() { return games::combat::write_ship(tug()); }
+    /// From the practice page into the fight of a line.
+    ::testing::AssertionResult to_fight(std::size_t line = 0) {
+        if (!pick(line) || walk->screen_name() != "practice_fight")
+            return ::testing::AssertionFailure() << "no practice fight of line " << line;
+        walk->run_ticks(30);
+        flying = fight();
+        return flying ? ::testing::AssertionSuccess()
+                      : ::testing::AssertionFailure() << "the fight is not on top";
+    }
+    /// The ship the fight flies (its room's spares are its own while the room is open).
+    games::combat::declared_ship& aboard() {
+        return *const_cast<games::combat::ship_model&>(flying->ship_model()).declared();
+    }
+    /// The key that opens the engine room.
+    ::testing::AssertionResult open_room() {
+        if (!press(*walk, "key:tab") || walk->screen_name() != "practice_engine_room")
+            return ::testing::AssertionFailure() << "no room, but " << walk->screen_name();
+        walk->run_ticks(2);
+        return ::testing::AssertionSuccess();
+    }
+    /// Leaves the room by `code` for the fight it was opened from.
+    ::testing::AssertionResult close_room(const char* code = "key:escape") {
+        if (!press(*walk, code) || walk->screen_name() != "practice_fight" || fight() != flying)
+            return ::testing::AssertionFailure() << "not back in the fight";
+        walk->run_ticks(16);
+        return ::testing::AssertionSuccess();
+    }
+    int spare(const char* id) { return aboard().spares[static_cast<std::size_t>(item(id))]; }
 
     void point_at(std::array<int, 2> at) {
         walk->feed({input::input_event::kind::pointer, {}, false, at[0], at[1]});
@@ -134,9 +163,9 @@ struct front {
         for (const auto& other : order) {
             if (other == id)
                 break;
-            index += tug().spares[static_cast<std::size_t>(item(other.c_str()))] > 0 ? 1 : 0;
+            index += spare(other.c_str()) > 0 ? 1 : 0;
         }
-        if (tug().spares[static_cast<std::size_t>(item(id.c_str()))] <= 0)
+        if (spare(id.c_str()) <= 0)
             return ::testing::AssertionFailure() << "no spare " << id;
         const auto cells = room_record().at("rack").at("cells").get<std::vector<box>>();
         point_at(middle(cells[4]));
@@ -151,16 +180,16 @@ struct front {
     /// With the room open: takes every part out of the bay and fills each socket with `id`, by
     /// choosing it in the rack and clicking the sockets.
     ::testing::AssertionResult fill_bay(std::size_t bay, const std::string& id) {
-        const std::size_t sockets = tug().bays[bay].size();
+        const std::size_t sockets = aboard().bays[bay].size();
         for (std::size_t s = 0; s < sockets; ++s)
-            if (tug().bays[bay][s].part >= 0)
+            if (aboard().bays[bay][s].part >= 0)
                 click_at(socket_at(bay, s));
         if (auto ok = click_in_rack(id); !ok)
             return ok;
         for (std::size_t s = 0; s < sockets; ++s)
             click_at(socket_at(bay, s));
         for (std::size_t s = 0; s < sockets; ++s)
-            if (tug().bays[bay][s].part != item(id.c_str()))
+            if (aboard().bays[bay][s].part != item(id.c_str()))
                 return ::testing::AssertionFailure()
                        << "bay " << bay << " socket " << s << " did not take " << id;
         return ::testing::AssertionSuccess();
@@ -171,66 +200,82 @@ struct front {
         tug().refresh();
     }
 
+    /// Hits that land, as the fight gives them to the ship, until the bay has lost a part.
+    ::testing::AssertionResult break_a_part_of(std::size_t bay) {
+        auto& ship = const_cast<games::combat::ship_model&>(flying->ship_model());
+        const int before = aboard().working_in(static_cast<int>(bay));
+        core::msc_lcg rng(7);
+        for (int i = 0; i < 600; ++i) {
+            ship.hit(games::combat::hit_effect::breaks, 40, rng);
+            if (aboard().working_in(static_cast<int>(bay)) < before) {
+                walk->run_ticks(16);
+                return ::testing::AssertionSuccess();
+            }
+        }
+        return ::testing::AssertionFailure() << "nothing of bay " << bay << " broke";
+    }
+
     long_ebb_run run;
     std::unique_ptr<games::headless_run> walk;
+    games::screens::combat_screen* flying = nullptr;
 };
+
+/// The parts of a ship's sockets, bay by bay.
+std::vector<int> fitting(const games::combat::declared_ship& ship) {
+    std::vector<int> parts;
+    for (const auto& bay : ship.bays)
+        for (const auto& socket : bay)
+            parts.push_back(socket.part);
+    return parts;
+}
 
 constexpr std::size_t drive = 0, lance = 1, screens_bay = 2, power = 3, eyes = 4;
 
-TEST(long_ebb_practice, the_room_is_reached_and_left_by_keys_mouse_and_pad) {
+TEST(long_ebb_practice, the_room_is_opened_in_a_practice_fight_and_left_for_the_same_fight) {
     SKIP_WITHOUT_LARGE_FILES();
     front game("starspeed_long_ebb_practice_reach");
     ASSERT_TRUE(game.begin());
     const auto screens =
         ext::service_ref<games::hooks::screen_catalog>(game.run.host->services())->names();
-    EXPECT_NE(std::ranges::find(screens, "practice_engine_room"), screens.end());
+    EXPECT_EQ(std::ranges::find(screens, "practice_engine_room"), screens.end());
     ASSERT_TRUE(game.to_practice());
     std::vector<std::string> lines;
-    for (const auto& item : game.page()->items()) {
+    for (const auto& item : game.page()->items())
         lines.push_back(item.label);
-        EXPECT_TRUE(item.enabled) << item.label;
-    }
-    ASSERT_EQ(lines.size(), 8u);
-    EXPECT_EQ(lines[room_line], "Engine room");
-    EXPECT_EQ(lines[refit_line], "Refit as a new tug");
+    ASSERT_EQ(lines.size(), 6u) << "the five fleets and Back";
+    for (const auto& line : lines)
+        EXPECT_EQ(line.find("Engine"), std::string::npos) << line;
     game.walk->run_ticks(3);
     keep(game.walk->picture(), "practice_menu");
-    // Keys.
-    ASSERT_TRUE(game.pick(room_line));
-    ASSERT_EQ(game.walk->screen_name(), "practice_engine_room");
-    game.walk->run_ticks(3);
+    ASSERT_TRUE(game.to_fight(2));
+    // The key; the fight holds still while the room is open, and Escape goes back to it.
+    ASSERT_TRUE(game.open_room());
     keep(game.walk->picture(), "practice_room");
+    const auto held = wide_world_of(*game.flying).hash();
+    const int frames = game.flying->frames();
+    game.walk->run_ticks(300);
+    EXPECT_EQ(wide_world_of(*game.flying).hash(), held);
+    EXPECT_EQ(game.flying->frames(), frames);
     game.point_at(socket_at(lance, 4));
     game.point_at(socket_at(lance, 5)); // (an empty socket, whose words say how to choose)
     keep(game.walk->picture(), "practice_room_empty_socket");
-    ASSERT_TRUE(press(*game.walk, "key:escape"));
-    EXPECT_EQ(game.walk->screen_name(), "practice");
-    game.walk->run_ticks(3);
-    keep(game.walk->picture(), "practice_menu_after");
-    ASSERT_TRUE(game.pick(room_line));
-    ASSERT_TRUE(press(*game.walk, "key:tab"));
-    EXPECT_EQ(game.walk->screen_name(), "practice") << "the key that leaves the room in a game";
-    // Mouse: a click on the line, and the right button to go back.
-    const auto page = json_of("menus.json").at("pages").at("practice").at("lines");
-    const int x = page.at("x").get<int>() + 40;
-    const int y =
-        page.at("y").get<int>() + page.at("step").get<int>() * static_cast<int>(room_line) + 4;
-    // (The pointer's events are in the picture's pixels, two to a unit of the menu.)
-    const int per_unit = game.walk->picture().width / game.page()->layout().width;
-    game.click_at({x * per_unit, y * per_unit});
-    ASSERT_EQ(game.walk->screen_name(), "practice_engine_room");
+    ASSERT_TRUE(game.close_room());
+    EXPECT_GT(game.flying->frames(), frames) << "the same fight goes on";
+    // The key that opened it, the right button and the pad's east button leave it too.
+    ASSERT_TRUE(game.open_room());
+    ASSERT_TRUE(game.close_room("key:tab"));
+    ASSERT_TRUE(game.open_room());
     game.click_at({700, 500}, "mouse:right");
-    EXPECT_EQ(game.walk->screen_name(), "practice");
-    // Pad: down to the line, the south button, and the east button to go back.
-    for (int guard = 0;
-         guard < 12 && static_cast<std::size_t>(game.page()->selected()) != room_line; ++guard)
-        ASSERT_TRUE(press(*game.walk, static_cast<std::size_t>(game.page()->selected()) < room_line
-                                          ? "pad:dpad_down"
-                                          : "pad:dpad_up"));
-    ASSERT_TRUE(press(*game.walk, "pad:south"));
-    ASSERT_EQ(game.walk->screen_name(), "practice_engine_room");
-    ASSERT_TRUE(press(*game.walk, "pad:east"));
-    EXPECT_EQ(game.walk->screen_name(), "practice");
+    EXPECT_EQ(game.walk->screen_name(), "practice_fight");
+    ASSERT_TRUE(game.open_room());
+    ASSERT_TRUE(game.close_room("pad:east"));
+    // From the blaster turret as well.
+    ASSERT_TRUE(press(*game.walk, "key:space"));
+    game.walk->run_ticks(10);
+    ASSERT_EQ(game.flying->sim().viewpoint(), 1);
+    ASSERT_TRUE(game.open_room());
+    ASSERT_TRUE(game.close_room());
+    EXPECT_EQ(game.flying->sim().viewpoint(), 1);
 }
 
 TEST(long_ebb_practice, the_tug_is_a_new_games_and_is_stocked_for_every_socket) {
@@ -265,7 +310,10 @@ TEST(long_ebb_practice, every_socket_can_be_filled_with_any_part_it_takes) {
     front game("starspeed_long_ebb_practice_fill");
     ASSERT_TRUE(game.begin());
     ASSERT_TRUE(game.to_practice());
-    ASSERT_TRUE(game.pick(room_line));
+    const auto stocked = game.tug().spares;
+    ASSERT_TRUE(game.to_fight());
+    ASSERT_TRUE(game.open_room());
+    EXPECT_EQ(game.aboard().spares, stocked) << "the practice tug's spares are to hand";
     const auto layout = game.run.host->data().ship_layout;
     for (std::size_t bay = 0; bay < layout->bays.size(); ++bay)
         for (const int part : layout->bays[bay].sockets.front().takes)
@@ -280,20 +328,129 @@ TEST(long_ebb_practice, every_socket_can_be_filled_with_any_part_it_takes) {
     // The choice is only for a socket that takes it: a drive socket still takes its own.
     game.click_at(socket_at(drive, 0));
     game.click_at(socket_at(drive, 0));
-    EXPECT_GE(game.tug().bays[drive][0].part, 0);
-    EXPECT_NE(game.tug().bays[drive][0].part, game.item("lance_emitter"));
+    EXPECT_GE(game.aboard().bays[drive][0].part, 0);
+    EXPECT_NE(game.aboard().bays[drive][0].part, game.item("lance_emitter"));
     // A second click lets the choice go: an empty socket takes the first part there is.
     ASSERT_TRUE(game.click_in_rack("lance_emitter"));
     ASSERT_TRUE(game.click_in_rack("lance_lens"));
     ASSERT_TRUE(game.click_in_rack("lance_lens"));
     game.click_at(socket_at(lance, 0));
     game.click_at(socket_at(lance, 0));
-    EXPECT_EQ(game.tug().bays[lance][0].part, game.item("lance_emitter"));
-    // What was set is there the next time the room is opened.
-    const auto left = game.written();
-    ASSERT_TRUE(press(*game.walk, "key:escape"));
-    ASSERT_TRUE(game.pick(room_line));
-    EXPECT_EQ(game.written(), left);
+    EXPECT_EQ(game.aboard().bays[lance][0].part, game.item("lance_emitter"));
+    // What was set is the practice tug's, and is there in the room again and in the next fight.
+    const auto left = fitting(game.aboard());
+    ASSERT_TRUE(game.close_room());
+    EXPECT_EQ(fitting(game.tug()), left);
+    for (const char* id : {"spin_coil", "thrust_bell", "lance_emitter", "lance_lens"})
+        EXPECT_EQ(game.spare(id), 0) << "the spare parts stay behind in a fight: " << id;
+    ASSERT_TRUE(game.open_room());
+    EXPECT_EQ(fitting(game.aboard()), left);
+    EXPECT_EQ(game.aboard().spares, game.tug().spares);
+    ASSERT_TRUE(game.close_room());
+    ASSERT_TRUE(game.leave_fight());
+    ASSERT_TRUE(game.to_fight());
+    EXPECT_EQ(fitting(game.aboard()), left);
+}
+
+TEST(long_ebb_practice, a_part_fitted_in_a_fight_counts_at_once) {
+    SKIP_WITHOUT_LARGE_FILES();
+    front game("starspeed_long_ebb_practice_midfight");
+    ASSERT_TRUE(game.begin());
+    ASSERT_TRUE(game.to_practice());
+    ASSERT_TRUE(game.to_fight(2));
+    const auto& ship = game.flying->ship_model();
+    ASSERT_EQ(ship.main_gun_delay(), 24);
+    ASSERT_EQ(game.flying->sim().at(0).top_speed, 90);
+    ASSERT_EQ(game.flying->radar().reach(), 150);
+    const auto objects = game.flying->sim().count();
+    const int hits = game.flying->hits_taken();
+    ASSERT_TRUE(game.open_room());
+    ASSERT_TRUE(game.fill_bay(lance, "lance_emitter"));
+    ASSERT_TRUE(game.fill_bay(screens_bay, "fore_screen"));
+    ASSERT_TRUE(game.fill_bay(power, "cell_stack"));
+    ASSERT_TRUE(game.fill_bay(eyes, "range_eye"));
+    ASSERT_TRUE(game.fill_bay(drive, "thrust_bell"));
+    ASSERT_TRUE(game.close_room());
+    EXPECT_EQ(game.flying->sim().count(), objects) << "the fight was not begun again";
+    EXPECT_GE(game.flying->hits_taken(), hits);
+    EXPECT_EQ(ship.main_gun_delay(), 18);
+    EXPECT_EQ(ship.main_gun_damage(), 90) << "no lens is left";
+    EXPECT_EQ(ship.shield_front(), 4);
+    EXPECT_EQ(ship.shield_front_extra(), 40);
+    EXPECT_EQ(ship.shield_back(), 0);
+    EXPECT_EQ(ship.drive_percent(), 140);
+    EXPECT_EQ(game.flying->sim().at(0).top_speed, 4 * 30 * 140 / 100);
+    EXPECT_EQ(game.flying->radar().reach(), 200);
+    EXPECT_EQ(ship.turret().barrels.size(), 4u);
+    EXPECT_TRUE(ship.turret().barrels[3].present);
+    auto& world = wide_world_of(*game.flying);
+    EXPECT_EQ(world.shield_front_extra, 40);
+    EXPECT_EQ(world.player_drive_percent, 140);
+    EXPECT_EQ(world.thrust_of_player(), 64 * 140 / 100);
+    // The lance fires at its new pace, and the coils turn the tug faster.
+    game.walk->run_ticks(100);
+    game.walk->feed(key("key:return", true));
+    game.walk->run_ticks(20);
+    game.walk->feed(key("key:return", false));
+    EXPECT_EQ(game.flying->instruments().gun_delay, 18);
+    keep(game.walk->picture(), "practice_fight_refitted");
+    ASSERT_TRUE(game.open_room());
+    ASSERT_TRUE(game.fill_bay(drive, "spin_coil"));
+    ASSERT_TRUE(game.close_room());
+    EXPECT_EQ(world.bodies[0].turn_rate, 8192 * 140 / 100);
+    EXPECT_EQ(game.flying->sim().at(0).top_speed, 4 * 30) << "and the bells are out";
+}
+
+TEST(long_ebb_practice, what_a_fight_breaks_is_mended_only_with_spares_and_nothing_else_is) {
+    SKIP_WITHOUT_LARGE_FILES();
+    front game("starspeed_long_ebb_practice_mend");
+    ASSERT_TRUE(game.begin());
+    ASSERT_TRUE(game.to_practice());
+    const auto before = game.written();
+    ASSERT_TRUE(game.to_fight());
+    ASSERT_TRUE(press(*game.walk, "key:t"));
+    ASSERT_TRUE(press(*game.walk, "key:g"));
+    game.walk->run_ticks(30);
+    const int gnats = game.spare("gnat");
+    ASSERT_EQ(gnats, stocked_craft - 1);
+    ASSERT_TRUE(game.break_a_part_of(screens_bay));
+    const int plating = game.spare("plating");
+    const auto& bay = game.aboard().bays[screens_bay];
+    const auto broken = static_cast<std::size_t>(
+        std::ranges::find_if(bay, [](const auto& s) { return s.part < 0 && s.hit; }) - bay.begin());
+    ASSERT_LT(broken, bay.size());
+    const auto fitted = fitting(game.aboard());
+    // Looked at and left: nothing is mended, and the practice tug has the part still.
+    ASSERT_TRUE(game.open_room());
+    EXPECT_TRUE(game.aboard().bays[screens_bay][broken].hit) << "it is shown as broken";
+    keep(game.walk->picture(), "practice_room_broken");
+    ASSERT_TRUE(game.close_room());
+    EXPECT_EQ(fitting(game.aboard()), fitted);
+    EXPECT_EQ(game.written(), before);
+    // A click on the broken socket fits a spare, from the stock.
+    ASSERT_TRUE(game.open_room());
+    const int fore = game.spare("fore_screen"), aft = game.spare("aft_screen");
+    // (The hull's damage toward the next broken part, which no work in the room takes away.)
+    auto& world = wide_world_of(*game.flying);
+    world.bodies[0].damage_taken = 5;
+    game.click_at(socket_at(screens_bay, broken));
+    EXPECT_EQ(world.bodies[0].damage_taken, 5);
+    ASSERT_GE(game.aboard().bays[screens_bay][broken].part, 0);
+    EXPECT_FALSE(game.aboard().bays[screens_bay][broken].hit);
+    EXPECT_EQ(game.spare("fore_screen") + game.spare("aft_screen"), fore + aft - 1);
+    ASSERT_TRUE(game.close_room());
+    EXPECT_EQ(game.spare("gnat"), gnats) << "the craft spent stay spent";
+    EXPECT_EQ(game.spare("plating"), plating);
+    // The stock the fight has to hand is the less by that part, in this fight only.
+    ASSERT_TRUE(game.open_room());
+    EXPECT_EQ(game.spare("fore_screen") + game.spare("aft_screen"), fore + aft - 1);
+    ASSERT_TRUE(game.close_room());
+    ASSERT_TRUE(game.leave_fight());
+    ASSERT_TRUE(game.to_fight());
+    ASSERT_TRUE(game.open_room());
+    EXPECT_EQ(game.spare("gnat"), stocked_craft);
+    EXPECT_EQ(game.spare("plating"), stocked_plating);
+    EXPECT_EQ(game.aboard().fitted_count(), 22);
 }
 
 TEST(long_ebb_practice, a_practice_fight_flies_the_tug_as_it_is_fitted) {
@@ -452,21 +609,84 @@ TEST(long_ebb_practice, what_a_fight_breaks_and_spends_is_there_for_the_next) {
     EXPECT_EQ(gnats(), stocked_craft);
 }
 
-TEST(long_ebb_practice, one_line_makes_the_tug_new_again) {
+TEST(long_ebb_practice, a_button_in_the_room_makes_the_tug_new_again) {
     SKIP_WITHOUT_LARGE_FILES();
     front game("starspeed_long_ebb_practice_reset");
     ASSERT_TRUE(game.begin());
     ASSERT_TRUE(game.to_practice());
     const auto as_new = game.written();
-    ASSERT_TRUE(game.pick(room_line));
+    const auto fresh = fitting(game.tug());
+    const auto button = middle(room_record().at("refit").at("area").get<box>());
+    ASSERT_TRUE(game.to_fight());
+    ASSERT_TRUE(press(*game.walk, "key:t"));
+    ASSERT_TRUE(press(*game.walk, "key:g"));
+    game.walk->run_ticks(30);
+    ASSERT_TRUE(game.open_room());
     ASSERT_TRUE(game.fill_bay(drive, "thrust_bell"));
+    ASSERT_TRUE(game.close_room());
     EXPECT_NE(game.written(), as_new);
-    ASSERT_TRUE(press(*game.walk, "key:escape"));
-    ASSERT_TRUE(game.pick(refit_line));
-    EXPECT_EQ(game.walk->screen_name(), "practice_engine_room") << "which shows what it did";
+    ASSERT_TRUE(game.break_a_part_of(lance));
+    const int plating = game.spare("plating"), gnats = game.spare("gnat");
+    ASSERT_TRUE(game.open_room());
+    game.point_at({button[0] + 1, button[1]}); // (the room follows the pointer when it moves)
+    game.point_at(button);
+    keep(game.walk->picture(), "practice_room_refit_button");
+    game.click_at(button);
+    EXPECT_EQ(fitting(game.aboard()), fresh);
+    EXPECT_EQ(game.spare("gnat"), gnats) << "the button gives no craft";
+    EXPECT_EQ(game.spare("plating"), plating) << "and no plating";
+    EXPECT_EQ(game.written(), as_new) << "the practice tug is as at first";
+    keep(game.walk->picture(), "practice_room_refitted");
+    ASSERT_TRUE(game.close_room());
+    EXPECT_EQ(fitting(game.aboard()), fresh);
+    EXPECT_EQ(game.flying->sim().at(0).top_speed, 90);
     EXPECT_EQ(game.written(), as_new);
+    // By the keys: the pointer is moved onto the button and the select key pressed.
+    ASSERT_TRUE(game.open_room());
+    game.click_at(socket_at(drive, 0));
+    ASSERT_NE(fitting(game.aboard()), fresh);
+    game.point_at({button[0] + 33 * 4, button[1] + 33 * 3});
+    for (int i = 0; i < 4; ++i)
+        ASSERT_TRUE(press(*game.walk, "key:left"));
+    for (int i = 0; i < 3; ++i)
+        ASSERT_TRUE(press(*game.walk, "key:up"));
+    ASSERT_TRUE(press(*game.walk, "key:return"));
+    EXPECT_EQ(fitting(game.aboard()), fresh);
+    ASSERT_TRUE(game.close_room());
+}
+
+TEST(long_ebb_practice, the_room_of_a_game_has_no_such_button_and_changes_the_ship_in_flight) {
+    SKIP_WITHOUT_LARGE_FILES();
+    play game("starspeed_long_ebb_practice_campaign_room");
+    ASSERT_TRUE(game.begin());
+    auto screen = game.run.game->make_combat(2, 0, false);
+    auto* const cockpit = dynamic_cast<games::screens::combat_screen*>(screen.get());
+    ASSERT_NE(cockpit, nullptr);
+    game.run.session->screens().push(std::move(screen));
+    game.walk->run_ticks(30);
+    const auto& ship = cockpit->ship_model();
+    ASSERT_EQ(ship.main_gun_delay(), 24);
+    ASSERT_EQ(cockpit->sim().at(0).top_speed, 90);
+    ASSERT_TRUE(press(*game.walk, "key:tab"));
+    ASSERT_EQ(game.walk->screen_name(), "engine_room");
+    const auto click = [&](std::array<int, 2> at) {
+        game.walk->feed({input::input_event::kind::pointer, {}, false, at[0] + 1, at[1]});
+        game.walk->run_ticks(2);
+        game.walk->feed({input::input_event::kind::pointer, {}, false, at[0], at[1]});
+        game.walk->run_ticks(2);
+        ASSERT_TRUE(press(*game.walk, "key:return"));
+    };
+    const auto parts = ship.fitted_count();
+    click(middle(room_record().at("refit").at("area").get<box>()));
+    EXPECT_EQ(ship.fitted_count(), parts);
+    keep(game.walk->picture(), "game_room");
+    click(socket_at(lance, 0));
+    click(socket_at(power, 0));
     ASSERT_TRUE(press(*game.walk, "key:escape"));
-    EXPECT_EQ(game.walk->screen_name(), "practice");
+    ASSERT_EQ(game.walk->screen_name(), "cockpit");
+    game.walk->run_ticks(10);
+    EXPECT_EQ(ship.main_gun_delay(), 36);
+    EXPECT_EQ(cockpit->sim().at(0).top_speed, 60);
 }
 
 /// The bytes of a file.
@@ -502,7 +722,11 @@ TEST(long_ebb_practice, the_room_and_its_fights_leave_the_game_and_its_saves_as_
         game.run.session->screens().pop();
         game.walk->run_ticks(2);
     };
-    open("practice_engine_room", {});
+    games::hooks::screen_args args;
+    args.numbers = {{"species", 2}, {"level", 0}};
+    open("practice_fight", args);
+    ASSERT_EQ(game.walk->screen_name(), "practice_fight");
+    ASSERT_TRUE(press(*game.walk, "key:tab"));
     ASSERT_EQ(game.walk->screen_name(), "practice_engine_room");
     // A part comes out and goes back in; the room has no save or load of its own.
     const auto socket = socket_at(drive, 0);
@@ -513,10 +737,7 @@ TEST(long_ebb_practice, the_room_and_its_fights_leave_the_game_and_its_saves_as_
     }
     ASSERT_TRUE(press_with(*game.walk, "key:left_alt", "key:g"));
     EXPECT_EQ(game.walk->screen_name(), "practice_engine_room") << "no save from the room";
-    close();
-    games::hooks::screen_args args;
-    args.numbers = {{"species", 2}, {"level", 0}};
-    open("practice_fight", args);
+    ASSERT_TRUE(press(*game.walk, "key:escape"));
     ASSERT_EQ(game.walk->screen_name(), "practice_fight");
     ASSERT_TRUE(press_with(*game.walk, "key:left_alt", "key:g"));
     EXPECT_EQ(game.walk->screen_name(), "practice_fight") << "no save from a practice fight";
@@ -526,8 +747,6 @@ TEST(long_ebb_practice, the_room_and_its_fights_leave_the_game_and_its_saves_as_
     ASSERT_TRUE(press_with(*game.walk, "key:left_alt", "key:j"));
     game.walk->run_ticks(300);
     EXPECT_EQ(game.walk->screen_name(), "practice_fight");
-    close();
-    open("practice_engine_room", {});
     close();
     EXPECT_EQ(std::distance(std::filesystem::directory_iterator(before.parent_path()),
                             std::filesystem::directory_iterator{}),

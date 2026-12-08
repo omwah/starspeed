@@ -36,8 +36,6 @@
         {"label": "Orrow hammer and sparks", "action": "screen", "screen": "practice_fight", "with": {"species": 3, "level": 1}},
         {"label": "Sesh skiffs, two", "action": "screen", "screen": "practice_fight", "with": {"species": 4, "level": 0}},
         {"label": "Sesh skiffs, three", "action": "screen", "screen": "practice_fight", "with": {"species": 4, "level": 1}},
-        {"label": "Engine room", "action": "screen", "screen": "practice_engine_room"},
-        {"label": "Refit as a new tug", "action": "screen", "screen": "practice_engine_room", "with": {"reset": 1}},
         {"label": "Back", "action": "back"}
       ]
     }

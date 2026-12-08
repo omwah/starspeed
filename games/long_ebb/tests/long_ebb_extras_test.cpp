@@ -94,7 +94,7 @@ TEST(long_ebb_extras, the_main_menu_has_extras_which_has_the_viewer_and_practice
     keep(game.walk->picture(), "extras_menu");
     ASSERT_TRUE(game.choose(1));
     ASSERT_EQ(game.walk->screen_name(), "practice");
-    EXPECT_EQ(game.lines().size(), 8u);
+    EXPECT_EQ(game.lines().size(), 6u);
     keep(game.walk->picture(), "practice_menu");
     ASSERT_TRUE(press(*game.walk, "key:escape"));
     EXPECT_EQ(game.walk->screen_name(), "extras") << "Escape goes back a page";
