@@ -949,7 +949,33 @@ std::unique_ptr<ui::screen> campaign::with_drive_note(std::unique_ptr<ui::screen
     return rush;
 }
 
+void campaign::tell_at_system(bool departing) {
+    for (const auto p : world_.view<player_tag, location>())
+        if (const auto at = world_.get<location>(p).system;
+            at != entt::null && world_.valid(at) && world_.all_of<star_system_info>(at)) {
+            auto seen = view();
+            world_event_service().at_system(seen, at, departing);
+        }
+}
+
+std::function<bool()> campaign::probe_payment() {
+    const int probe_item = data().items && !data().fight_shape.probe_item.empty()
+                               ? data().items->find(data().fight_shape.probe_item)
+                               : -1;
+    if (probe_item < 0)
+        return nullptr;
+    return [this, probe_item] {
+        auto& cargo = world_.get_or_emplace<trade::ship_cargo>(ensure_player(world_));
+        if (cargo.goods.count(probe_item) <= 0)
+            return false;
+        cargo.goods.add(probe_item, -1);
+        hold_into_spares(); // (the ship's own count of its loose things follows the hold)
+        return true;
+    };
+}
+
 void campaign::begin_journey(entt::entity to) {
+    tell_at_system(true);
     travelling().journey() = {};
     for (const auto p : world_.view<player_tag, location>())
         if (world_.get<location>(p).system != entt::null)
@@ -1230,6 +1256,10 @@ std::unique_ptr<ui::screen> campaign::flown_meeting(int species, int level, bool
     plan.on_hail = [this, species, level, announce] {
         return hail_fleet(species, level, announce);
     };
+    if (data().rules.probes_always_spend) {
+        plan.spend_probe = probe_payment();
+        plan.no_probe_line = probe_none_text_;
+    }
     // The ship has stood still: the fleet's rule is rolled; a fleet that attacks opens its fight,
     // any other lets the ship go on. (A fleet that has engaged the ship already attacks: its rule
     // was rolled as it engaged.)
@@ -1340,19 +1370,8 @@ std::unique_ptr<ui::screen> campaign::warning_in_drive(int species, int level, i
         return hail_fleet(species, level, announce);
     };
     // (A game whose rules ask a price for it: one of the probe's item, from the hold.)
-    const int probe_item =
-        data().rules.warning_probe_spends && data().items && !data().fight_shape.probe_item.empty()
-            ? data().items->find(data().fight_shape.probe_item)
-            : -1;
-    if (probe_item >= 0) {
-        plan.spend_probe = [this, probe_item] {
-            auto& cargo = world_.get_or_emplace<trade::ship_cargo>(ensure_player(world_));
-            if (cargo.goods.count(probe_item) <= 0)
-                return false;
-            cargo.goods.add(probe_item, -1);
-            hold_into_spares(); // (the ship's own count of its loose things follows the hold)
-            return true;
-        };
+    if (data().rules.warning_probe_spends || data().rules.probes_always_spend) {
+        plan.spend_probe = probe_payment();
         plan.no_probe_line = probe_none_text_;
     }
     plan.on_engage = [this, species, level]() -> std::unique_ptr<ui::screen> {

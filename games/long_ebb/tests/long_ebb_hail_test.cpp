@@ -419,28 +419,29 @@ TEST(long_ebb_hail, a_probe_in_a_warning_spends_one_hail_buoy) {
     hail_game game("starspeed_long_ebb_hail_buoy_spent");
     ASSERT_TRUE(game.begin());
     EXPECT_TRUE(game.run.game->data().rules.warning_probe_spends) << "the pack asks for it";
-    ASSERT_EQ(game.held("hail_buoy"), 3);
+    ASSERT_EQ(game.held("hail_buoy"), 6);
     ASSERT_TRUE(game.depart(3, 2));
     ASSERT_TRUE(game.warned());
     ASSERT_TRUE(press(*game.walk, "key:p"));
     ASSERT_NE(game.talk(), nullptr);
-    EXPECT_EQ(game.held("hail_buoy"), 2);
+    EXPECT_EQ(game.held("hail_buoy"), 5);
     ASSERT_TRUE(game.say("vellid", "Go on"));
     ASSERT_TRUE(game.say("vellid", "Leave"));
     ASSERT_TRUE(game.arrives(3));
-    EXPECT_EQ(game.held("hail_buoy"), 2) << "and the journey does not give it back";
+    EXPECT_EQ(game.held("hail_buoy"), 5) << "and the journey does not give it back";
 }
 
 TEST(long_ebb_hail, with_no_hail_buoy_the_probe_in_a_warning_is_refused_and_the_warning_goes_on) {
     SKIP_WITHOUT_LARGE_FILES();
     hail_game game("starspeed_long_ebb_hail_buoy_none");
     ASSERT_TRUE(game.begin());
-    games::common::campaign_view_adapter(*game.run.game)
-        .cargo()
-        .add(game.run.host->data().items->find("hail_buoy"), -3);
-    ASSERT_EQ(game.held("hail_buoy"), 0);
     ASSERT_TRUE(game.depart(3, 2));
     ASSERT_TRUE(game.warned());
+    // (Taken out on the way: Harbour makes the tug up as it sets out.)
+    games::common::campaign_view_adapter(*game.run.game)
+        .cargo()
+        .add(game.run.host->data().items->find("hail_buoy"), -6);
+    ASSERT_EQ(game.held("hail_buoy"), 0);
     ASSERT_TRUE(press(*game.walk, "key:p"));
     game.walk->run_ticks(2);
     EXPECT_EQ(game.talk(), nullptr) << "nothing is hailed";
@@ -454,12 +455,36 @@ TEST(long_ebb_hail, a_game_without_the_rule_hails_from_a_warning_for_nothing) {
     SKIP_WITHOUT_LARGE_FILES();
     hail_game game("starspeed_long_ebb_hail_buoy_free");
     ASSERT_TRUE(game.begin());
-    const_cast<games::hooks::game_data&>(game.run.game->data()).rules.warning_probe_spends = false;
+    auto& rules = const_cast<games::hooks::game_data&>(game.run.game->data()).rules;
+    rules.warning_probe_spends = rules.probes_always_spend = false;
     ASSERT_TRUE(game.depart(3, 2));
     ASSERT_TRUE(game.warned());
     ASSERT_TRUE(press(*game.walk, "key:p"));
     ASSERT_NE(game.talk(), nullptr);
-    EXPECT_EQ(game.held("hail_buoy"), 3);
+    EXPECT_EQ(game.held("hail_buoy"), 6);
+}
+
+TEST(long_ebb_hail, a_hail_of_a_fleet_the_tug_stands_with_spends_a_buoy_and_needs_one) {
+    SKIP_WITHOUT_LARGE_FILES();
+    hail_game game("starspeed_long_ebb_hail_buoy_meeting");
+    ASSERT_TRUE(game.begin());
+    game.warn_first(false);
+    ASSERT_TRUE(game.depart(3, 2));
+    ASSERT_TRUE(game.meets());
+    auto view = games::common::campaign_view_adapter(*game.run.game);
+    const int buoy = game.run.host->data().items->find("hail_buoy");
+    view.cargo().add(buoy, -6);
+    ASSERT_EQ(game.held("hail_buoy"), 0);
+    ASSERT_TRUE(press(*game.walk, "key:p"));
+    game.walk->run_ticks(2);
+    EXPECT_EQ(game.talk(), nullptr) << "nothing is hailed";
+    ASSERT_NE(game.holding(), nullptr) << "the meeting carries on";
+    EXPECT_EQ(game.holding()->banner(), "No hail buoy aboard.");
+    view.cargo().add(buoy, 2);
+    ASSERT_TRUE(press(*game.walk, "key:p"));
+    game.walk->run_ticks(2);
+    EXPECT_NE(game.talk(), nullptr);
+    EXPECT_EQ(game.held("hail_buoy"), 1);
 }
 
 TEST(long_ebb_hail, the_hornet_launches_while_the_vellid_hail_and_the_lance_stays_cold) {

@@ -547,6 +547,9 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
     }
     a.messages = fights_part().combat_messages;
     a.message_font = message_font_;
+    // (A game may restock the ship while it is at a system, before its cockpit takes it.)
+    if (!scratch)
+        tell_at_system(false);
     // (A ship of the game's own shape fights with the loose parts and craft the hold holds.)
     if (!scratch && ships().player_model().declared())
         hold_into_spares();
@@ -808,6 +811,8 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
                 !data().saving.refusal.empty() ? data().saving.refusal : a.no_save_in_battle;
     }
     a.probe_launched = probe_launched_text_;
+    if (data().rules.probes_always_spend)
+        a.probe_none = probe_none_text_;
     a.hold_on = hold_on_text_;
     a.hold_off = hold_off_text_;
     a.assist_on = assist_on_text_;
@@ -823,9 +828,15 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
     // In a system's reach the probe reads it (one with a species is met only while nothing is hostile).
     if (system != entt::null) {
         // A game whose flow answers the probe has the page it names brought up by the probe; the
-        // probe is then out already, and costs no item.
+        // probe is then out already, and costs no item (unless every probe is paid for).
         a.probe_page = [this, system] { return probe_page_of(system); };
-        a.probe_free = [this, system] { return flow_answers_probe(system); };
+        if (!data().rules.probes_always_spend)
+            a.probe_free = [this, system] { return flow_answers_probe(system); };
+        else if (!scratch && ships().player_model().declared())
+            a.before_probe_answer = [this](const combat::ship_model& ship) {
+                ships().player_model() = combat::ship_holder(ship.clone());
+                spares_into_hold();
+            };
         // A system with no species (or one that is taken) is read: its star and planets show on
         // the chart's information page. One with a species is met (its page).
         a.probe_chart = [this, system]() -> std::unique_ptr<ui::screen> {

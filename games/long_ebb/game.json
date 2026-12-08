@@ -1,4 +1,4 @@
 {
-  "rules": {"fleets_stay_gone": true, "journeys_must_be_paid": true, "meetings_warn_first": true, "warning_probe_spends": true},
+  "rules": {"fleets_stay_gone": true, "journeys_must_be_paid": true, "meetings_warn_first": true, "warning_probe_spends": true, "probes_always_spend": true},
   "fights": {"cockpit": "vellid"}
 }

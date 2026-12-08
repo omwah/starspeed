@@ -490,7 +490,8 @@ void read_rules(const json& entry, hooks::rule_options& rules) {
         {"fleets_stay_gone", &rules.fleets_stay_gone},
         {"journeys_must_be_paid", &rules.journeys_must_be_paid},
         {"meetings_warn_first", &rules.meetings_warn_first},
-        {"warning_probe_spends", &rules.warning_probe_spends}};
+        {"warning_probe_spends", &rules.warning_probe_spends},
+        {"probes_always_spend", &rules.probes_always_spend}};
     for (const auto& [key, value] : entry.items()) {
         const auto at = std::find_if(std::begin(named), std::end(named),
                                      [&key = key](const auto& n) { return key == n.first; });

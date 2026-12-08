@@ -22,6 +22,7 @@
 #include <memory>
 #include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -233,13 +234,14 @@ TEST(long_ebb_items, a_probe_spends_one_hail_buoy_and_needs_one) {
     ASSERT_TRUE(game.begin());
     auto* const fight = open_fight(game);
     ASSERT_NE(fight, nullptr);
-    EXPECT_EQ(aboard(*fight, game, "hail_buoy"), 3);
+    EXPECT_EQ(aboard(*fight, game, "hail_buoy"), 6);
     ASSERT_TRUE(press(*game.walk, "key:p"));
     game.walk->run_ticks(4);
-    EXPECT_EQ(aboard(*fight, game, "hail_buoy"), 2);
+    EXPECT_EQ(aboard(*fight, game, "hail_buoy"), 5);
     EXPECT_EQ(probes_flying(*fight), 1);
     game.run.session->screens().pop();
-    // None aboard: none is launched.
+    // None aboard: none is launched. (Away from Harbour, which would make the tug up again.)
+    game.run.game->world().get<games::location>(game.player()).system = game.system(6);
     set_held(game, "hail_buoy", 0);
     auto* const bare = open_fight(game);
     ASSERT_NE(bare, nullptr);
@@ -247,6 +249,7 @@ TEST(long_ebb_items, a_probe_spends_one_hail_buoy_and_needs_one) {
     game.walk->run_ticks(4);
     EXPECT_EQ(aboard(*bare, game, "hail_buoy"), 0);
     EXPECT_EQ(probes_flying(*bare), 0) << "no probe is launched";
+    EXPECT_EQ(bare->banner(), "No hail buoy aboard.");
 }
 
 /// The cockpit on top, at Harbour in a new game.
@@ -481,4 +484,100 @@ TEST(long_ebb_items, every_item_has_a_line_on_the_trade_page_that_fits_the_messa
         }
     }
     EXPECT_EQ(seed_cases, 1);
+}
+
+namespace {
+
+/// A cockpit at the system at `index`, the tug put there with so much fuel and so many buoys.
+games::screens::combat_screen* cockpit_at(play& game, int index, int fuel, int buoys) {
+    auto& world = game.run.game->world();
+    world.get<games::location>(game.player()).system = game.system(index);
+    world.get<games::trade::ship_cargo>(game.player()).fuel =
+        static_cast<std::int16_t>(fuel);
+    set_held(game, "hail_buoy", buoys);
+    auto screen = game.run.game->make_cockpit(game.system(index));
+    auto* const cockpit = dynamic_cast<games::screens::combat_screen*>(screen.get());
+    if (cockpit) {
+        game.run.session->screens().push(std::move(screen));
+        game.walk->run_ticks(2);
+    }
+    return cockpit;
+}
+
+constexpr const char* filled = "Harbour has made up your hail buoys to six.";
+constexpr const char* found = "A last hail buoy turns up in the locker.";
+
+} // namespace
+
+TEST(long_ebb_items, a_probe_at_a_system_spends_a_buoy_and_with_none_brings_up_no_page) {
+    SKIP_WITHOUT_LARGE_FILES();
+    play game("starspeed_long_ebb_items_buoy_page");
+    ASSERT_TRUE(at_rest_in_a_system(game));
+    ASSERT_EQ(game.held("hail_buoy"), 6);
+    ASSERT_TRUE(press(*game.walk, "key:p"));
+    for (int wait = 0; wait < 200 && game.walk->screen_name() != "system_view"; ++wait)
+        game.walk->run_ticks(5);
+    ASSERT_EQ(game.walk->screen_name(), "system_view");
+    EXPECT_EQ(game.held("hail_buoy"), 5);
+    set_held(game, "hail_buoy", 0);
+    ASSERT_TRUE(press(*game.walk, "key:escape"));
+    game.walk->run_ticks(40);
+    auto* const cockpit = cockpit_on_top(game);
+    ASSERT_NE(cockpit, nullptr) << game.walk->screen_name();
+    ASSERT_TRUE(press(*game.walk, "key:p"));
+    game.walk->run_ticks(2);
+    EXPECT_EQ(cockpit->banner(), "No hail buoy aboard.");
+    EXPECT_EQ(probes_flying(*cockpit), 0);
+    game.walk->run_ticks(600);
+    EXPECT_NE(game.walk->screen_name(), "system_view");
+}
+
+TEST(long_ebb_items, harbour_makes_the_buoys_up_to_six_and_takes_none_away) {
+    SKIP_WITHOUT_LARGE_FILES();
+    play game("starspeed_long_ebb_items_buoy_harbour");
+    ASSERT_TRUE(game.begin());
+    auto* cockpit = cockpit_at(game, 0, 360, 2);
+    ASSERT_NE(cockpit, nullptr);
+    EXPECT_EQ(game.held("hail_buoy"), 6);
+    EXPECT_EQ(aboard(*cockpit, game, "hail_buoy"), 6) << "the cockpit's ship has them";
+    EXPECT_EQ(cockpit->banner(), filled);
+    // Said once: a cockpit made there with nothing to do says nothing of it.
+    cockpit = cockpit_at(game, 0, 360, 6);
+    ASSERT_NE(cockpit, nullptr);
+    EXPECT_NE(cockpit->banner(), filled);
+    cockpit = cockpit_at(game, 0, 360, 9);
+    ASSERT_NE(cockpit, nullptr);
+    EXPECT_EQ(game.held("hail_buoy"), 9);
+    EXPECT_NE(cockpit->banner(), filled);
+    // Setting out from Harbour makes them up as well, and arriving there does.
+    set_held(game, "hail_buoy", 4);
+    ASSERT_TRUE(game.fly_to(1));
+    EXPECT_EQ(game.held("hail_buoy"), 6);
+    set_held(game, "hail_buoy", 1);
+    ASSERT_TRUE(game.fly_to(0));
+    for (int wait = 0; wait < 400 && !game.at_rest(); ++wait)
+        game.walk->run_ticks(5);
+    EXPECT_EQ(game.held("hail_buoy"), 6);
+}
+
+TEST(long_ebb_items, a_tug_that_cannot_pay_its_way_home_finds_a_buoy_to_call_with) {
+    SKIP_WITHOUT_LARGE_FILES();
+    play game("starspeed_long_ebb_items_buoy_stranded");
+    ASSERT_TRUE(game.begin());
+    // Margin is a leg from Harbour (40 of fuel with three pairs), Lectern two (80).
+    for (const auto& [index, way_home] : {std::pair{1, 40}, std::pair{2, 80}}) {
+        SCOPED_TRACE(index);
+        ASSERT_NE(cockpit_at(game, index, way_home, 0), nullptr);
+        EXPECT_EQ(game.held("hail_buoy"), 0) << "the tank pays the way";
+        auto* const cockpit = cockpit_at(game, index, way_home - 1, 0);
+        ASSERT_NE(cockpit, nullptr);
+        EXPECT_EQ(game.held("hail_buoy"), 1);
+        EXPECT_EQ(aboard(*cockpit, game, "hail_buoy"), 1);
+        EXPECT_EQ(cockpit->banner(), found);
+        ASSERT_NE(cockpit_at(game, index, way_home - 1, 2), nullptr);
+        EXPECT_EQ(game.held("hail_buoy"), 2) << "and no more to a tug that has one";
+    }
+    // Where nobody is there is nobody to call.
+    ASSERT_NE(cockpit_at(game, 6, 0, 0), nullptr);
+    EXPECT_EQ(game.held("hail_buoy"), 0);
 }

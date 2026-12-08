@@ -168,7 +168,7 @@ TEST(long_ebb_rules,
     const auto& cargo = view.cargo();
     (void)cargo;
     const std::map<std::string, long long> holds{
-        {"gnat", 4},      {"hornet", 1},    {"maul", 1},       {"hail_buoy", 3},
+        {"gnat", 4},      {"hornet", 1},    {"maul", 1},       {"hail_buoy", 6},
         {"plating", 6},   {"seed_case", 6}, {"scoop_pod", 2},  {"tide_chart", 0},
         {"keel_weld", 0}, {"wake_line", 0}, {"ballast_ice", 0}};
     for (const auto& [item, count] : holds)
@@ -408,7 +408,7 @@ TEST(long_ebb_rules, the_numbers_the_scripts_share_agree_with_the_files_and_the_
     EXPECT_EQ(numbers.at("fuel_three_pairs"), ship::fuel_three_pairs);
     EXPECT_EQ(numbers.at("fuel_two_pairs"), ship::fuel_two_pairs);
     EXPECT_EQ(numbers.at("fuel_one_pair"), ship::fuel_one_pair);
-    EXPECT_EQ(numbers.at("leg_length"), 60);
+    EXPECT_EQ(numbers.at("leg_length"), ship::leg_length);
     EXPECT_EQ(numbers.at("days_a_leg"), 2);
     EXPECT_EQ(numbers.at("deadline"), 40);
     EXPECT_EQ(numbers.at("deadline"), ship::deadline);

@@ -330,8 +330,13 @@ public:
     std::string cockpit_warning(hooks::campaign_view& view, entt::entity system) override {
         return story::warning_at(view, system);
     }
+    void at_system(hooks::campaign_view& view, entt::entity system, bool departing) override {
+        story::restock_buoys(view, system, departing);
+    }
     std::string cockpit_notice(hooks::campaign_view& view) override {
-        return story::loan_notice(view);
+        if (auto said = story::loan_notice(view); !said.empty())
+            return said;
+        return story::buoy_notice(view);
     }
     void loaded(hooks::campaign_view& view) override { story::on_loaded(view); }
     screens::chart_overlay chart_marks(hooks::campaign_view& view) override {

@@ -430,6 +430,8 @@ bool combat_screen::can_pause() const {
 void combat_screen::probe_arrives() {
     probe_flying_ = false;
     settle_win(); // (a probe that lands as the fight ends finds the world as the win leaves it)
+    if (assets_.before_probe_answer)
+        assets_.before_probe_answer(*ship_);
     // (The game's own page for the system takes the cockpit's place, while nothing is hostile.)
     if (assets_.probe_page && sim_->status().phase == 0)
         probe_next_ = assets_.probe_page();
@@ -755,7 +757,16 @@ screen_action combat_screen::meeting_step(screen_context& ctx) {
     (void)controls_->take_turn(situation());
     run_clock(ctx);
     next_fn* next = nullptr;
-    if (asked.probe)
+    // (A hail that cannot be paid for is not made, and the meeting goes on as if unasked.)
+    bool hail = asked.probe;
+    if (hail && meeting_plan_.spend_probe && !meeting_plan_.spend_probe()) {
+        hail = false;
+        if (!meeting_plan_.no_probe_line.empty()) {
+            banner_ = meeting_plan_.no_probe_line;
+            banner_clock_ = banner_seconds * 15;
+        }
+    }
+    if (hail)
         next = &meeting_plan_.on_hail;
     else if (meeting_approach_left_ == 0)
         next = &meeting_plan_.on_approach;
@@ -1870,7 +1881,12 @@ screen_action combat_screen::step(screen_context& ctx) {
         // it.)
         int* const buoys = spares_of(assets_.probe_item);
         const bool free = assets_.probe_free && assets_.probe_free();
-        if ((free || !buoys || *buoys > 0) && sim_->launch_probe() >= 0) {
+        const bool none = !free && buoys && *buoys <= 0;
+        if (none && !assets_.probe_none.empty() && !ends_with_banner_) {
+            banner_ = assets_.probe_none;
+            banner_clock_ = 3 * 15;
+        }
+        if (!none && sim_->launch_probe() >= 0) {
             probe_flying_ = true;
             if (buoys && !free)
                 --*buoys;

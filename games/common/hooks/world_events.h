@@ -86,6 +86,12 @@ public:
         (void)view, (void)from, (void)to, (void)legs;
         return {};
     }
+    /// The ship is at `system`: asked as a cockpit is made while it is there, before the ship is
+    /// copied for it, and as a journey sets out from it (`departing`). A game may restock what the
+    /// hold holds (the ship's own counts of its loose things follow). Draws nothing.
+    virtual void at_system(campaign_view& view, entt::entity system, bool departing) {
+        (void)view, (void)system, (void)departing;
+    }
     /// A line the cockpit says as it is made at `system`, and again every twenty seconds while the
     /// ship stays (empty: none). Draws nothing, changes nothing.
     virtual std::string cockpit_warning(campaign_view& view, entt::entity system) {
@@ -147,6 +153,9 @@ public:
     std::string journey_note(campaign_view& view, entt::entity from, entt::entity to,
                              int legs) override {
         return next_->journey_note(view, from, to, legs);
+    }
+    void at_system(campaign_view& view, entt::entity system, bool departing) override {
+        next_->at_system(view, system, departing);
     }
     std::string cockpit_warning(campaign_view& view, entt::entity system) override {
         return next_->cockpit_warning(view, system);

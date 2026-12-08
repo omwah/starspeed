@@ -2,10 +2,14 @@
 
 #include "games/common/campaign/campaign_view_adapter.h"
 #include "games/common/campaign/talk_events.h"
+#include "games/common/campaign/travel.h"
+#include "games/common/combat/ship_model.h"
 #include "games/common/hooks/game_data.h"
 #include "games/common/hooks/species_layout.h"
 #include "games/common/trade/item_table.h"
+#include "games/common/trade/trade_components.h"
 #include "games/common/world/components.h"
+#include "games/long_ebb/long_ebb_rules.h"
 #include "games/long_ebb/long_ebb_talk.h"
 
 #include <algorithm>
@@ -30,7 +34,8 @@ constexpr const char* fallback_drowned_name = "Drowned";
 /// The places of the words of the Ebb's stages in the `rules` list of `content/screen_words.json`.
 namespace rule_word {
 constexpr std::size_t close = 0, close_one = 1, stranded_warning = 2, stranded = 3, enveloped = 4,
-                      too_late = 5, loan_told = 10, late_arrival = 13;
+                      too_late = 5, loan_told = 10, late_arrival = 13, buoys_filled = 14,
+                      buoy_found = 15;
 // (Places 6 to 9 held the words the chart once wrote by a system; it writes none now, and the
 // places stay so that the loans' keep theirs.)
 } // namespace rule_word
@@ -306,6 +311,66 @@ std::string_view loan_of(std::string_view item_id) {
     for (const auto& l : loans)
         if (l.item == item_id)
             return l.people;
+    return {};
+}
+
+namespace {
+
+/// The variables that keep, until the cockpit says it, what was done about the buoys.
+constexpr const char* buoys_filled_variable = "mod.long-ebb.buoys_filled";
+constexpr const char* buoy_found_variable = "mod.long-ebb.buoy_found";
+
+/// Whether the tank can pay the way from `from` to a system of `home`'s species.
+bool can_get_home(hooks::campaign_view& view, entt::entity from, int home) {
+    auto& world = view.world();
+    const auto& here = world.get<star_system_info>(from);
+    long long fuel = 0;
+    for (const auto player : world.view<player_tag>())
+        if (const auto* const cargo = world.try_get<trade::ship_cargo>(player))
+            fuel = cargo->fuel;
+    for (const auto e : view.systems()) {
+        const auto& there = world.get<star_system_info>(e);
+        if (there.species != home)
+            continue;
+        const int length =
+            common::system_distance(there.x - here.x, there.y - here.y, there.z - here.z);
+        const int legs =
+            std::max(1, (length + ship_numbers::leg_length - 1) / ship_numbers::leg_length);
+        const auto burn = view.player_model().fuel_for(length / legs);
+        return !burn || fuel >= static_cast<long long>(*burn) * legs;
+    }
+    return true;
+}
+
+} // namespace
+
+void restock_buoys(hooks::campaign_view& view, entt::entity system, bool departing) {
+    const int buoy = view.data().items->find("hail_buoy");
+    const int home = view.species_of("warden");
+    if (buoy < 0 || home == hooks::no_species)
+        return;
+    const auto have = view.cargo().count(buoy);
+    const int species = view.world().get<star_system_info>(system).species;
+    if (species == home) {
+        if (have >= ship_numbers::harbour_buoys)
+            return;
+        view.cargo().add(buoy, static_cast<int>(ship_numbers::harbour_buoys - have));
+        if (!departing)
+            view.vars()[buoys_filled_variable] = 1;
+        return;
+    }
+    // (Without this a tug short of fuel with no buoy could call nobody to buy some.)
+    if (departing || have > 0 || !view.traits(species) || can_get_home(view, system, home))
+        return;
+    view.cargo().add(buoy, 1);
+    view.vars()[buoy_found_variable] = 1;
+}
+
+std::string buoy_notice(hooks::campaign_view& view) {
+    if (view.vars().erase(buoy_found_variable) != 0)
+        return rule_text(view, rule_word::buoy_found);
+    if (view.vars().erase(buoys_filled_variable) != 0)
+        return rule_text(view, rule_word::buoys_filled);
     return {};
 }
 

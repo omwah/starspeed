@@ -45,8 +45,8 @@ struct fight_words {
     std::string pod_needs_home; ///< what the pod key says when there is no home base to go to
     std::string detail_level, frame_rate;
     std::string probe_launched, probe_no_reply; ///< the probe key's lines
-    /// What the console says when the probe of a warning is refused for want of one to spend (the
-    /// rule `warning_probe_spends`; empty: nothing is said).
+    /// What the console says when the probe is refused for want of one to spend (the rules
+    /// `warning_probe_spends` and `probes_always_spend`; empty: nothing is said).
     std::string probe_none;
     std::string hold_on, hold_off; ///< what the attitude hold key says (empty: English)
     std::string assist_on, assist_off; ///< what the flight assist key says (empty: English)

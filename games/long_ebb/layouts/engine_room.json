@@ -1671,7 +1671,7 @@
     "picture": 43,
     "glyph": "plain",
     "name": "Hail buoy",
-    "about": "A probe you launch from the cockpit. In a system's reach it reads the place onto the chart, or calls its people; between systems it hails only a fleet the cockpit warns of. Each launch spends one.",
+    "about": "A probe launched from the cockpit: it reads a place onto the chart or calls its people, and hails a fleet on the way. Each launch spends one; Harbour makes you up to six.",
     "count": true
    },
    {

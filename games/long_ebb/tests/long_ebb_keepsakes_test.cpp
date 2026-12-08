@@ -320,7 +320,7 @@ TEST(long_ebb_keepsakes, every_item_has_one_place_in_the_rack_with_the_words_of_
         EXPECT_FALSE(column.contains("area"));
     EXPECT_TRUE(record.contains("spare_count"));
     // The three words of the console are in the rules' list, after the Ebb's.
-    ASSERT_EQ(rule_words().size(), 14u);
+    ASSERT_EQ(rule_words().size(), 16u);
     for (std::size_t i = 0; i < loans.size(); ++i) {
         EXPECT_LE(rule_words()[10 + i].size(), 50u);
         EXPECT_NE(rule_words()[10 + i].find("on loan"), std::string::npos);
@@ -557,7 +557,8 @@ TEST(long_ebb_keepsakes, everything_held_is_in_the_rack_again_after_a_save_is_lo
     SKIP_WITHOUT_LARGE_FILES();
     play game("starspeed_long_ebb_keepsakes_saved_rack");
     ASSERT_TRUE(game.begin());
-    hold_everything(game, 3);
+    // (Six or more: at Harbour fewer hail buoys than that would be made up on loading.)
+    hold_everything(game, 7);
     const auto shot = [&](bool bottom) {
         open_room(game);
         point_away(game);

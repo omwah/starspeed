@@ -509,7 +509,7 @@ TEST(long_ebb_extras, practice_combat_starts_each_fleet_and_leaving_goes_back_to
         EXPECT_EQ(ship->fitted_count(), 22);
         const auto& items = *game.run.host->data().items;
         for (const auto& [id, count] : std::vector<std::pair<const char*, int>>{
-                 {"gnat", 20}, {"hornet", 20}, {"maul", 20}, {"hail_buoy", 3}, {"plating", 24}})
+                 {"gnat", 20}, {"hornet", 20}, {"maul", 20}, {"hail_buoy", 6}, {"plating", 24}})
             EXPECT_EQ(ship->spares[static_cast<std::size_t>(items.find(id))], count) << id;
         if (line == 2)
             keep(game.walk->picture(), "practice_fight");

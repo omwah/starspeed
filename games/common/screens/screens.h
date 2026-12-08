@@ -931,6 +931,12 @@ public:
         /// Whether a probe launched now costs no item: the system's probe is out already (the
         /// game's say). Without it a launch spends one of the probe item, if the game counts them.
         std::function<bool()> probe_free;
+        /// Told the ship as a probe arrives, before the screen that answers it is made, so that the
+        /// hold counts what the launch spent when that screen reads it (a game whose every probe
+        /// spends an item).
+        std::function<void(const combat::ship_model&)> before_probe_answer;
+        /// What is said when the probe key finds none to spend (empty: nothing is said).
+        std::string probe_none;
         /// Why the pod cannot be launched (empty if it can).
         std::function<std::string()> pod_refusal;
         /// The emergency spindrive: why the ship cannot use it (empty if it can), and what it does
@@ -1061,6 +1067,11 @@ public:
     /// What a meeting that may be flown leads to (see `meet`).
     struct meeting_plan {
         next_fn on_hail;  ///< the hail key (the probe's)
+        /// Asked as the hail key is pressed, before `on_hail`: pays for the probe, and answers false
+        /// where it cannot, when `no_probe_line` is said (if there are words) and the meeting goes
+        /// on. Empty: the hail costs nothing.
+        std::function<bool()> spend_probe;
+        std::string no_probe_line;
         next_fn on_still; ///< the ship has stood still for the numbers' hold: the fleet's attack is
                           ///< rolled
         next_fn on_approach; ///< the ship has approached the fleet

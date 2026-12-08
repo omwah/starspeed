@@ -82,7 +82,7 @@
     },
     "probe_none": {
       "type": "string",
-      "description": "What the cockpit says when the probe of a warning in the drive is refused because the hold has none to spend (the rule warning_probe_spends in game.json). Nothing is said if absent."
+      "description": "What the cockpit says when the probe is refused because the hold has none to spend: in a warning in the drive (the rule warning_probe_spends in game.json), and for every launch and hail with the rule probes_always_spend. Nothing is said if absent."
     },
     "hold_on": {
       "type": "string"

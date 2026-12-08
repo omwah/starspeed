@@ -49,6 +49,15 @@ struct tide_standing {
 };
 tide_standing tide_of(std::int64_t day, std::int64_t drowns_on);
 
+/// The tug is at `system`, its cockpit being made or (`departing`) a journey setting out. At
+/// Harbour its hail buoys are made up to `ship_numbers::harbour_buoys` (none is taken from a tug
+/// with more). Elsewhere among a people, a tug with no buoy whose tank cannot pay the way to Harbour
+/// finds one, so that it can still call for fuel. What was done is said by the next cockpit
+/// (`buoy_notice`), unless it was done on departing.
+void restock_buoys(hooks::campaign_view& view, entt::entity system, bool departing);
+/// What the cockpit says once of the buoys restocked since the last one (empty: nothing).
+std::string buoy_notice(hooks::campaign_view& view);
+
 /// The variables that tell the Log how the Ebb stands where the tug is: `ebb.stage_here` (a
 /// `tide_stage`, 0 to 3) and `ebb.days_here` (the days left).
 inline constexpr const char* stage_here_variable = "ebb.stage_here";

@@ -811,6 +811,11 @@ private:
     /// The components in the hold and the engine room's spares of those items are one thing (in the original,
     /// the same words): whichever of the two has just changed is copied to the other.
     void hold_into_spares();
+    /// Tells the game's rules that the ship is at the system it is at, if it is at one.
+    void tell_at_system(bool departing);
+    /// What pays for a probe with one of the item the fight's shape names, from the hold, false
+    /// where there is none (empty: the game names no item).
+    std::function<bool()> probe_payment();
     void spares_into_hold();
     void load_talk_tables();
     void read_approach_lines();

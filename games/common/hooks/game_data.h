@@ -53,8 +53,15 @@ struct rule_options {
     bool meetings_warn_first = false;
     /// The probe fired in such a warning spends one of the item the fight's shape names as the
     /// probe's (`probe_item`) from the hold, and with none it is refused (the fight words'
-    /// `probe_none`) and the warning goes on. Off, it costs nothing, as a hail in a flown meeting.
+    /// `probe_none`) and the warning goes on. Off, it costs nothing (unless
+    /// `probes_always_spend`).
     bool warning_probe_spends = false;
+    /// Every launch of the probe spends one of that item: one the game's flow answers with a page,
+    /// one fired in a warning in the drive and a hail of a fleet the ship stands with. With none the
+    /// launch is refused and `probe_none` said. Off, a probe the flow answers and a hail in a flown
+    /// meeting cost nothing. The cockpit's own launches are counted by a ship of the game's own
+    /// shape.
+    bool probes_always_spend = false;
 };
 
 /// How a game's screens differ in what they show. Not settled.

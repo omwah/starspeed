@@ -326,7 +326,7 @@ TEST(long_ebb_practice, the_tug_is_a_new_games_and_is_stocked_for_every_socket) 
         EXPECT_EQ(tug.spares[static_cast<std::size_t>(part)], count) << layout->item_ids[part];
     const std::map<std::string, int> carried{{"gnat", stocked_craft}, {"hornet", stocked_craft},
                                              {"maul", stocked_craft}, {"plating", stocked_plating},
-                                             {"hail_buoy", 3},        {"seed_case", 6},
+                                             {"hail_buoy", 6},        {"seed_case", 6},
                                              {"scoop_pod", 2}};
     for (const auto& [id, count] : carried)
         EXPECT_EQ(tug.spares[static_cast<std::size_t>(game.item(id.c_str()))], count) << id;

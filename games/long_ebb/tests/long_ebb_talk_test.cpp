@@ -699,7 +699,7 @@ TEST(long_ebb_talk, where_says_where_the_talk_is_the_day_and_what_the_tug_holds)
     act(game, 5, "ebb", "where");
     EXPECT_EQ(vars["ebb.day"], 40);
     EXPECT_EQ(vars["have.tide_chart"], 0);
-    EXPECT_EQ(vars["have.spares"], 23) << "the starting hold: four gnats, a hornet, a maul, three "
+    EXPECT_EQ(vars["have.spares"], 26) << "the starting hold: four gnats, a hornet, a maul, six "
                                           "buoys, six plating, six seed cases and two pods";
     EXPECT_FALSE(vars.contains("have.fuel")) << "the tank is not a thing held";
 }
