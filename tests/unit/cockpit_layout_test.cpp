@@ -217,6 +217,7 @@ TEST(cockpit_layout, the_schema_names_exactly_the_keys_a_record_has) {
     moved.message.in_turret = true, moved.message.turret_x = 3, moved.message.turret_y = 4;
     moved.meter_full = 60, moved.slider.full = 80; // (and so are these)
     moved.slider.true_speed.shown = true;          // (and the true speed and the flight path)
+    moved.slider.throttle_tick.shown = true;       // (and the throttle's tick)
     moved.flight_path.shown = true, moved.flight_path.has_rgb = true;
     moved.radar_field_w = 100, moved.radar_field_h = 75, moved.display_focal = 410;
     moved.sky.stars = 300, moved.sky.streak_from_motion = true, moved.sky.colours.count = 2,
@@ -2513,6 +2514,67 @@ TEST(cockpit_layout, a_slider_without_the_true_speed_pays_no_heed_to_a_reading_o
     readings.true_speed = games::screens::true_speed_reading{60, 5};
     told.compose_panel(cockpit.pixels, cockpit, readings, lights);
     EXPECT_EQ(plain.picture(), told.picture());
+}
+
+TEST(cockpit_layout, a_sliders_throttle_tick_is_read_and_written_and_off_by_default) {
+    auto varied = games::screens::original_cockpit_layout();
+    EXPECT_FALSE(varied.slider.throttle_tick.shown);
+    EXPECT_EQ(games::screens::write_cockpit_layout(varied).find("throttle_tick"),
+              std::string::npos);
+    varied.slider.throttle_tick = {true, 16, 1, 8, 2};
+    const auto back =
+        games::screens::read_cockpit_layout(games::screens::write_cockpit_layout(varied), "c.json");
+    ASSERT_TRUE(back) << back.error().message;
+    EXPECT_EQ(back->slider, varied.slider);
+    for (const char* bad :
+         {R"({"slider": {"throttle_tick": {}}})", R"({"slider": {"throttle_tick": {"colour": 1}}})",
+          R"({"slider": {"throttle_tick": {"colour": 1, "edge": 256}}})",
+          R"({"slider": {"throttle_tick": {"colour": 1, "edge": 2, "length": 7}}})",
+          R"({"slider": {"throttle_tick": {"colour": 1, "edge": 2, "length": 66}}})",
+          R"({"slider": {"throttle_tick": {"colour": 1, "edge": 2, "gap": -1}}})",
+          R"({"slider": {"throttle_tick": {"colour": 1, "edge": 2, "size": 3}}})",
+          R"({"slider": {"x": 8, "throttle_tick": {"colour": 1, "edge": 2}}})"}) {
+        const auto read = games::screens::read_cockpit_layout(bad, "c.json");
+        ASSERT_FALSE(read) << bad;
+        EXPECT_NE(read.error().message.find("throttle_tick"), std::string::npos) << bad;
+    }
+}
+
+TEST(cockpit_layout, a_slider_without_a_throttle_tick_pays_no_heed_to_a_reading_of_the_throttle) {
+    const auto l = games::screens::original_cockpit_layout();
+    content::image cockpit;
+    cockpit.width = l.space.width, cockpit.height = l.space.height;
+    cockpit.pixels.assign(static_cast<std::size_t>(cockpit.width * cockpit.height), 0x55);
+    const cockpit_compositor::light_colours lights{1, 2, 3, 4};
+    cockpit_compositor plain(l), told(l);
+    cockpit_compositor::panel_readings readings;
+    readings.speed = 20;
+    plain.compose_panel(cockpit.pixels, cockpit, readings, lights);
+    readings.throttle = games::screens::throttle_reading{60, false};
+    told.compose_panel(cockpit.pixels, cockpit, readings, lights);
+    EXPECT_EQ(plain.picture(), told.picture());
+}
+
+TEST(cockpit_layout, a_throttle_tick_is_not_there_out_of_the_bay_in_the_drive_or_in_a_passage) {
+    auto layout = games::screens::original_cockpit_layout();
+    layout.slider.throttle_tick = {true, 16, 1, 4, 2};
+    const auto tick_of = [&](const auto& set, const auto& then) {
+        auto a = test::cockpit_assets(layout);
+        set(a);
+        games::screens::combat_screen screen(std::move(a), core::shared_rng(5));
+        then(screen);
+        return screen.instruments().throttle.has_value();
+    };
+    const auto as_it_is = [](auto&) {};
+    EXPECT_TRUE(tick_of(as_it_is, as_it_is));
+    EXPECT_FALSE(tick_of(
+        [](auto& a) {
+            a.arrival_banner = "Refit";
+            a.doors = std::make_shared<content::image>();
+        },
+        as_it_is));
+    EXPECT_FALSE(tick_of([](auto& a) { a.drive_frames = 20; }, as_it_is));
+    EXPECT_FALSE(tick_of(as_it_is, [](auto& s) { s.pass_by("A world.", {}, {}); }));
 }
 
 TEST(cockpit_flight_path, the_place_is_the_velocitys_own_point_of_the_view_to_the_nearest_unit) {

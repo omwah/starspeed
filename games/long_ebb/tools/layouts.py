@@ -843,11 +843,12 @@ def cockpit(which=None):
         "meter": dict(zip("xywh", c["meter"]), full=FULL_GUN_WAIT),
         "crosses": dict(zip("xywh", c["crosses"])),
         # (The slider stands at the tug's true speed, whichever way it goes; the pale mark across it is the part of
-        # that along the nose.)
+        # that along the nose. The green pointer beside it is the throttle's setting, on the same scale.)
         "slider": {"x": c["slider"][0], "top": c["slider"][1], "w": c["slider"][2], "h": c["slider"][3],
                    "cut": [c["slider_piece"][0], c["slider_piece"][1]], "max_y": c["slider"][1] + c["slider"][3],
                    "travel": c["slider"][3] - 20, "full": FULL_SPEED,
-                   "true_speed": {"colour": WHITE, "edge": BLACK, "overhang": 3}},
+                   "true_speed": {"colour": WHITE, "edge": BLACK, "overhang": 3},
+                   "throttle_tick": {"colour": GO + 1, "edge": BLACK, "length": 10, "gap": 4}},
         "fuel": {"x": c["fuel"][0], "w": c["fuel"][2], "h": c["fuel"][3], "cut_x": c["fuel_piece"][0],
                  "cut_w": c["fuel_piece"][2], "line_x": c["fuel"][0] + c["fuel"][2] - 2,
                  "max_y": c["fuel"][1] + c["fuel"][3], "travel": c["fuel"][3] - 20, "line_colour": MARK},

@@ -96,8 +96,26 @@ along the nose: two rows of `colour` between two rows of `edge`, reaching `overh
 Flying straight the mark is at the piece's top; in a turn it falls under it; going sideways or backward it is at the
 column's rest. Above the column's top (`full`) the piece and the mark stop there. Without the key the piece stands at
 the speed along the nose, as the original games'. Nothing else that reads the speed (the bars and dials of source
-`speed`, the engines' sound, a meeting that is flown) is changed by it. The cockpit has no mark for the throttle's
-setting: with the flight assist on, the speed along the nose settles at it.
+`speed`, the engines' sound, a meeting that is flown) is changed by it.
+
+`slider.throttle_tick` shows the throttle's setting beside the column:
+
+```json
+"slider": {..., "throttle_tick": {"colour": 213, "edge": 1, "length": 10, "gap": 4}}
+```
+
+A triangle of `colour` with a rim of `edge`, `length` units long and high (even; default 10), points right at the
+column, its point `gap` units (default 4) left of the column's side. It is on the slider's own scale and moves only when
+the throttle does: with the flight assist on, the speed along the nose comes to it, and is then level with it. It stops
+at the column's top and rest as the piece does.
+
+- With the flight assist off the throttle sets the engines' thrust, not a speed: the pointer is hollow. Its place is
+  that setting on the same scale (the top speed's place is full thrust), and the speed does not stop there.
+- In a meeting that is flown the ship goes toward the throttle as a speed, so the pointer is solid.
+- There is none while another station is flown (the ship's engines are not worked), in the drive, coming out of it or
+  out of the bay, or in a passage by a world: the throttle is then not the pilot's setting for the engines.
+
+It does not need `true_speed`, and only shows the throttle.
 
 ## Larger screens
 

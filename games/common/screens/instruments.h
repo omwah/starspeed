@@ -34,6 +34,13 @@ struct true_speed_reading {
                                      const true_speed_reading&) = default;
 };
 
+/// What a speed slider with a throttle tick reads of the throttle.
+struct throttle_reading {
+    int at = 0;          ///< the setting, in the slider's units
+    bool thrust = false; ///< it sets the engines' thrust, not a speed (the flight assist off)
+    friend constexpr bool operator==(const throttle_reading&, const throttle_reading&) = default;
+};
+
 /// What the instruments in the cockpit's frame read. The pages shown in the frame (the chart, the status page,
 /// the menus) read what the cockpit under them does.
 struct instrument_readings {
@@ -51,6 +58,8 @@ struct instrument_readings {
     int thrust_use = 0;      ///< what a dial of the source `thrusters` shows (0 to 1000)
     /// What a slider with `true_speed` shows (none: the slider shows `speed` and no mark).
     std::optional<true_speed_reading> true_speed;
+    /// Where a slider with `throttle_tick` puts its tick (none: no tick).
+    std::optional<throttle_reading> throttle;
 };
 
 } // namespace starspeed::games::screens

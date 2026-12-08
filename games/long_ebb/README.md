@@ -258,8 +258,10 @@ then fall short.
 toward. Flying straight it sits on the sight; turn, and it stays behind on the side you turned from until the engines
 have dragged the tug round. When it is out of the window two blue chevrons at the view's edge point to it (the red arrow
 is the target's). The speed slider stands at the tug's true speed, whichever way she goes, and the pale mark across it
-is the part of that along the nose, which is what the throttle asks for with the flight assist on. The turret and the
-launched craft have neither.
+is the part of that along the nose, which is what the throttle asks for with the flight assist on. The green pointer
+beside the slider is the throttle's setting: it moves only when the throttle does, and the pale mark comes to it. With
+the flight assist off it is hollow, for it then sets how hard the engines push and no speed. The turret and the launched
+craft have none of these.
 
 **Flying the tug.** Besides the arrow keys (pitch and yaw, with Shift roll) and the throttle (`=` up, `-` down, Shift with either a
 stop or full), the tug has maneuvering thrusters (the numbers `thruster_*` in

@@ -1603,6 +1603,10 @@ private:
     /// What a slider of the true speed shows: none where the layout has no such slider or the
     /// fight does not tell the ship's whole motion.
     std::optional<true_speed_reading> true_speed_now() const;
+    /// Where a slider's throttle tick is: none where the layout has no tick, or while the
+    /// throttle is not the pilot's setting for the ship's engines (another station is flown, the
+    /// drive, the way out of it or out of the bay, a passage).
+    std::optional<throttle_reading> throttle_now() const;
     int missiles_ = 10;
     bool missiles_returned_ = false; ///< the unguided ones still flying at the end went back
     std::unique_ptr<controls::flight_controls> controls_; ///< reads the player's wishes

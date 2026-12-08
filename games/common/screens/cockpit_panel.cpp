@@ -87,7 +87,8 @@ const std::vector<std::uint8_t>& cockpit_panel::compose(const instrument_reading
                                .speed = readings.speed,
                                .fuel = readings.fuel,
                                .gun_delay = readings.gun_delay,
-                               .true_speed = readings.true_speed},
+                               .true_speed = readings.true_speed,
+                               .throttle = readings.throttle},
                               assets_.light_colours);
     if (assets_.layout.bar_count > 0 && readings.model) {
         std::vector<int> overs;

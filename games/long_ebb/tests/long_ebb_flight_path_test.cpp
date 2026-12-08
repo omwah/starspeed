@@ -1,7 +1,8 @@
 // What The Long Ebb's cockpit shows of where the tug is really going: the blue flight path marker,
 // on the sight while the tug goes where it points, off toward the way it still slides in a turn and
 // two chevrons at the view's edge when that is out of sight, always under the sight; and the speed
-// slider at the tug's true speed with a mark at the part along the nose. Both only show the fight.
+// slider at the tug's true speed with a mark at the part along the nose, and beside it the pointer
+// at the throttle's setting. All only show the fight.
 // Set EBB_PATH_SHOTS to a folder to have the pictures the tests look at written there
 // (1920 x 1080).
 #include "content/content.h"
@@ -43,10 +44,12 @@ struct path_game {
     explicit path_game(const char* saves, bool plain = false) : run(fresh_dir(saves)) {
         if (!plain)
             return;
-        // (The pack's cockpit without the marker and with the slider of the speed along the nose.)
+        // (The pack's cockpit without the marker, with the slider of the speed along the nose and
+        // no tick for the throttle.)
         auto layout = json_of("layouts/cockpit.json");
         layout.erase("flight_path");
         layout.at("slider").erase("true_speed");
+        layout.at("slider").erase("throttle_tick");
         auto source = std::make_unique<vfs::memory_source>();
         source->add("layouts/cockpit.json", layout.dump());
         run.files.mount("plain", std::move(source));
@@ -400,5 +403,149 @@ TEST(long_ebb_flight_path, the_marker_and_the_slider_change_nothing_of_the_fight
     EXPECT_LT(slid->ahead, slid->speed);
     EXPECT_FALSE(without.cockpit->flight_path_now());
     EXPECT_FALSE(without.cockpit->instruments().true_speed);
+    EXPECT_TRUE(with.cockpit->instruments().throttle);
+    EXPECT_FALSE(without.cockpit->instruments().throttle);
     EXPECT_EQ(blues(without.walk->picture()), 0);
+}
+
+namespace {
+
+/// The slider's tick at a reading: across its middle two rows, from the pointer's base to its
+/// point, all its colour where it is solid, with the rim's colour inside where it is hollow.
+void expect_tick(const content::image& picture, int reading, bool hollow, const std::string& name) {
+    const auto slider = json_of("layouts/cockpit.json").at("slider");
+    const auto& tick = slider.at("throttle_tick");
+    const auto colour = entry(tick.at("colour").get<int>());
+    const auto rim = entry(tick.at("edge").get<int>());
+    const int length = tick.at("length").get<int>();
+    const int left = slider.at("x").get<int>() - tick.at("gap").get<int>() - length;
+    const int row = slider_row(reading);
+    for (const int y : {row, row + 1}) {
+        EXPECT_EQ(unit(picture, left, y), colour) << name << " " << y;
+        EXPECT_EQ(unit(picture, left + length - 1, y), colour) << name << " " << y;
+        for (int k = 1; k < length - 2; ++k)
+            EXPECT_EQ(unit(picture, left + k, y), hollow ? rim : colour) << name << " " << k;
+        // (The rim is round it, and between it and the column's mark.)
+        EXPECT_EQ(unit(picture, left - 1, y), rim) << name;
+        EXPECT_EQ(unit(picture, left + length, y), rim) << name;
+    }
+}
+
+/// How many units of the picture left of the slider's column are the tick's colour.
+int tick_units(const content::image& picture) {
+    const auto slider = json_of("layouts/cockpit.json").at("slider");
+    const auto colour = entry(slider.at("throttle_tick").at("colour").get<int>());
+    const int top = slider.at("top").get<int>(), x = slider.at("x").get<int>();
+    int found = 0;
+    for (int y = top - 8; y < top + slider.at("h").get<int>(); ++y)
+        for (int across = x - 16; across < x; ++across)
+            found += unit(picture, across, y) == colour;
+    return found;
+}
+
+} // namespace
+
+TEST(long_ebb_flight_path, the_throttles_tick_stays_where_it_is_asked_while_the_speed_comes_to_it) {
+    SKIP_WITHOUT_LARGE_FILES();
+    path_game game("starspeed_long_ebb_path_tick");
+    ASSERT_TRUE(game.open());
+    // At rest with nothing asked: all three at the column's foot, and the tick is seen.
+    auto read = game.cockpit->instruments();
+    ASSERT_TRUE(read.throttle);
+    EXPECT_EQ(read.throttle->at, 0);
+    EXPECT_FALSE(read.throttle->thrust);
+    shoot(game.walk->picture(), "throttle_zero.png");
+    expect_tick(game.walk->picture(), 0, false, "zero");
+    // Full: the tick is up at once, before the speed is.
+    ASSERT_TRUE(press(*game.walk, "key:+"));
+    game.frames(14);
+    read = game.cockpit->instruments();
+    ASSERT_TRUE(read.throttle);
+    ASSERT_TRUE(read.true_speed);
+    const int asked = read.throttle->at;
+    EXPECT_GT(read.true_speed->speed, 0);
+    EXPECT_GT(asked, read.true_speed->speed + 10);
+    shoot(game.walk->picture(), "throttle_above.png");
+    expect_tick(game.walk->picture(), asked, false, "above");
+    for (int f = 0; f < 12; ++f) {
+        game.frames(10);
+        ASSERT_TRUE(game.cockpit->instruments().throttle);
+        EXPECT_EQ(game.cockpit->instruments().throttle->at, asked) << f;
+    }
+    // Settled: the speed along the nose is the one asked, so the three are level.
+    read = game.cockpit->instruments();
+    ASSERT_TRUE(read.true_speed);
+    EXPECT_EQ(read.true_speed->ahead, asked);
+    EXPECT_EQ(read.true_speed->speed, asked);
+    shoot(game.walk->picture(), "throttle_level.png");
+    expect_tick(game.walk->picture(), asked, false, "level");
+    // A step down moves the tick at once.
+    ASSERT_TRUE(press(*game.walk, "key:_"));
+    read = game.cockpit->instruments();
+    ASSERT_TRUE(read.throttle);
+    EXPECT_LT(read.throttle->at, asked);
+    EXPECT_EQ(read.throttle->at, game.cockpit->throttle() * 100 / 125);
+    // Past the column's top the tick stops there, as the bar does.
+    const int full = json_of("layouts/cockpit.json").at("slider").at("full").get<int>();
+    game.world().bodies[0].top_speed = 300;
+    ASSERT_TRUE(press(*game.walk, "key:+"));
+    read = game.cockpit->instruments();
+    ASSERT_TRUE(read.throttle);
+    EXPECT_GT(read.throttle->at, full);
+    shoot(game.walk->picture(), "throttle_full.png");
+    expect_tick(game.walk->picture(), full, false, "full");
+}
+
+TEST(long_ebb_flight_path, with_the_flight_assist_off_the_tick_is_hollow) {
+    SKIP_WITHOUT_LARGE_FILES();
+    path_game game("starspeed_long_ebb_path_tick_free");
+    ASSERT_TRUE(game.open());
+    ASSERT_TRUE(press(*game.walk, "key:="));
+    ASSERT_TRUE(press(*game.walk, "key:="));
+    ASSERT_TRUE(press_with(*game.walk, "key:left_alt", "key:b"));
+    const auto read = game.cockpit->instruments();
+    ASSERT_TRUE(read.throttle);
+    EXPECT_TRUE(read.throttle->thrust);
+    EXPECT_GT(read.throttle->at, 0);
+    game.frames(200);
+    // (The engines go on pushing: the speed passes the setting, which stays.)
+    const auto later = game.cockpit->instruments();
+    ASSERT_TRUE(later.throttle);
+    ASSERT_TRUE(later.true_speed);
+    EXPECT_EQ(later.throttle->at, read.throttle->at);
+    EXPECT_GT(later.true_speed->speed, later.throttle->at);
+    shoot(game.walk->picture(), "throttle_assist_off.png");
+    expect_tick(game.walk->picture(), later.throttle->at, true, "assist off");
+}
+
+TEST(long_ebb_flight_path, the_tick_is_only_there_while_the_throttle_works_the_tugs_engines) {
+    SKIP_WITHOUT_LARGE_FILES();
+    path_game game("starspeed_long_ebb_path_tick_where");
+    ASSERT_TRUE(game.open());
+    ASSERT_TRUE(press(*game.walk, "key:+"));
+    game.frames(30);
+    ASSERT_GT(tick_units(game.walk->picture()), 0);
+    // From the turret the engines are not worked: the tug coasts.
+    ASSERT_TRUE(press(*game.walk, "key:space"));
+    game.frames(4);
+    ASSERT_EQ(game.cockpit->sim().viewpoint(), 1);
+    EXPECT_FALSE(game.cockpit->instruments().throttle);
+    ASSERT_TRUE(press(*game.walk, "key:space"));
+    game.frames(4);
+    ASSERT_EQ(game.cockpit->sim().viewpoint(), 0);
+    EXPECT_TRUE(game.cockpit->instruments().throttle);
+    // Coming out of the drive takes no orders.
+    game.cockpit->come_out_of_drive();
+    EXPECT_FALSE(game.cockpit->instruments().throttle);
+    game.frames(1);
+    EXPECT_EQ(tick_units(game.walk->picture()), 0);
+    game.frames(200);
+    ASSERT_FALSE(game.cockpit->coming_in());
+    // A meeting is flown by the throttle, as a speed whatever the flight assist is.
+    ASSERT_TRUE(press_with(*game.walk, "key:left_alt", "key:b"));
+    game.cockpit->meet("They wait.", {});
+    const auto met = game.cockpit->instruments().throttle;
+    ASSERT_TRUE(met);
+    EXPECT_EQ(met->at, 0);
+    EXPECT_FALSE(met->thrust);
 }

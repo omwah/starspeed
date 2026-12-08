@@ -711,6 +711,24 @@ bool read_flight_path(reader& in, const json& at, cockpit_layout::flight_path_st
     return true;
 }
 
+/// The slider's throttle tick, where the record has it.
+bool read_throttle_tick(reader& in, const json& at,
+                        cockpit_layout::slider_place::throttle_tick_style& tick) {
+    const char* const w = "slider.throttle_tick";
+    if (!in.keys(at, {"colour", "edge", "length", "gap"}, w))
+        return false;
+    if (!at.contains("colour") || !at.contains("edge"))
+        return in.fail(w, "'colour' and 'edge' are needed");
+    if (!in.colour(at, "colour", tick.colour, w) || !in.colour(at, "edge", tick.edge, w) ||
+        !in.number(at, "length", 4, 64, tick.length, w) ||
+        !in.number(at, "gap", 0, 64, tick.gap, w))
+        return false;
+    if (tick.length % 2 != 0)
+        return in.fail(w, "'length' must be even");
+    tick.shown = true;
+    return true;
+}
+
 bool read_all(reader& in, const json& at, cockpit_layout& l) {
     if (!in.keys(at,
                  {"space",
@@ -883,7 +901,9 @@ bool read_all(reader& in, const json& at, cockpit_layout& l) {
     }
     if (const auto s = at.find("slider"); s != at.end()) {
         auto& b = l.slider;
-        if (!in.keys(*s, {"x", "top", "w", "h", "cut", "max_y", "travel", "full", "true_speed"},
+        if (!in.keys(*s,
+                     {"x", "top", "w", "h", "cut", "max_y", "travel", "full", "true_speed",
+                      "throttle_tick"},
                      "slider") ||
             !in.number(*s, "x", 0, most_units, b.x, "slider") ||
             !in.number(*s, "top", 0, most_units, b.top, "slider") ||
@@ -906,6 +926,9 @@ bool read_all(reader& in, const json& at, cockpit_layout& l) {
                 return false;
             mark.shown = true;
         }
+        if (const auto t = s->find("throttle_tick");
+            t != s->end() && !read_throttle_tick(in, *t, b.throttle_tick))
+            return false;
     }
     if (const auto f = at.find("fuel"); f != at.end()) {
         auto& b = l.fuel;
@@ -1014,6 +1037,14 @@ std::string cockpit_layout_problem(const cockpit_layout& l) {
     if (s.true_speed.shown &&
         !inside({s.x - s.true_speed.overhang, s.top, s.w + 2 * s.true_speed.overhang, s.h}, w, h))
         return outside("'slider.true_speed.overhang'");
+    if (const auto& t = s.throttle_tick; t.shown) {
+        // (The pointer and its rim, at the column's top and at its rest.)
+        const int half = t.length / 2;
+        if (!inside(
+                {s.x - t.gap - t.length - 1, s.top - half, t.length + 2, s.travel + t.length + 2},
+                w, h))
+            return outside("'slider.throttle_tick'");
+    }
     const auto& f = l.fuel;
     if (!inside({f.x, s.top, f.w, f.h}, w, h) || !inside({f.x, s.top, f.cut_w, 1}, w, h) ||
         !inside({f.cut_x, s.cut_y, f.cut_w, f.h}, w, h) || f.line_x >= w || f.max_y >= h)
@@ -1250,6 +1281,9 @@ std::string write_cockpit_layout(const cockpit_layout& l) {
     if (const auto& t = l.slider.true_speed; t.shown)
         out["slider"]["true_speed"] = {
             {"colour", t.colour}, {"edge", t.edge}, {"overhang", t.overhang}};
+    if (const auto& t = l.slider.throttle_tick; t.shown)
+        out["slider"]["throttle_tick"] = {
+            {"colour", t.colour}, {"edge", t.edge}, {"length", t.length}, {"gap", t.gap}};
     out["fuel"] = {
         {"x", l.fuel.x},         {"w", l.fuel.w},           {"h", l.fuel.h},
         {"cut_x", l.fuel.cut_x}, {"cut_w", l.fuel.cut_w},   {"line_x", l.fuel.line_x},

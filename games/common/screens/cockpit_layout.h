@@ -397,6 +397,19 @@ struct cockpit_layout {
             friend constexpr bool operator==(const true_speed_style&,
                                              const true_speed_style&) = default;
         } true_speed;
+        /// Where `shown` (not in the original games), a small pointer at the left of the column at
+        /// the throttle's setting, on the slider's own scale. It is a triangle `length` units
+        /// high and long, pointing right, its point `gap` units left of the column's side: of
+        /// `colour` with a rim of `edge`, solid where the setting is a speed and hollow where it
+        /// is the engines' thrust (the flight assist off).
+        struct throttle_tick_style {
+            bool shown = false;
+            std::uint8_t colour = 0, edge = 0;
+            int length = 10; ///< even
+            int gap = 4;
+            friend constexpr bool operator==(const throttle_tick_style&,
+                                             const throttle_tick_style&) = default;
+        } throttle_tick;
         friend constexpr bool operator==(const slider_place&, const slider_place&) = default;
     } slider;
     /// The fuel gauge: the piece at (`cut_x`, the slider's `cut_y`), `cut_w` x `h`, cleared over

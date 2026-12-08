@@ -56,6 +56,8 @@ public:
         int gun_delay = 0;
         /// What a slider with `true_speed` shows in place of `speed` (none: `speed`).
         std::optional<true_speed_reading> true_speed{};
+        /// Where a slider with `throttle_tick` puts its tick (none: no tick).
+        std::optional<throttle_reading> throttle{};
     };
     /// The speed at the top of the slider's column where a layout does not say (`slider.full`).
     static constexpr int speed_range = 64;

@@ -3125,6 +3125,16 @@ std::optional<true_speed_reading> combat_screen::true_speed_now() const {
     return out;
 }
 
+// The throttle's setting in the slider's units, which are `slider_speed`'s. In a meeting that is
+// flown the ship goes toward it as a speed, whatever the flight assist is.
+std::optional<throttle_reading> combat_screen::throttle_now() const {
+    if (!assets_.layout.slider.throttle_tick.shown || sim_->viewpoint() != 0 || surging_out() ||
+        driving() || coming_in_ > 0 || (passing_ > 0 && !meeting_))
+        return std::nullopt;
+    return throttle_reading{std::max(0, throttle_.target * 100 / speed_percent()),
+                            thrust_fight() && !assist_on_ && !meeting_};
+}
+
 // Where the chosen destination lies from the ship, as the compass reads it: its direction in the
 // world, turned into the ship's own axes by the camera the view uses, then the angle round from
 // the nose in the ship's level plane and the angle above it. Only the wide world has a camera in
@@ -3171,6 +3181,7 @@ instrument_readings combat_screen::instruments() const {
     now.missiles = carried_craft();
     now.speed = slider_speed();
     now.true_speed = true_speed_now();
+    now.throttle = throttle_now();
     now.gun_wait = fire_clock_;
     now.gun_delay = fire_delay_;
     return now;
@@ -3183,6 +3194,7 @@ cockpit_compositor::panel_readings combat_screen::panel_readings() const {
     now.missiles = carried_craft();
     now.speed = slider_speed();
     now.true_speed = true_speed_now();
+    now.throttle = throttle_now();
     now.fuel = assets_.fuel ? assets_.fuel() : cockpit_compositor::full_tank;
     return now;
 }

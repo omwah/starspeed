@@ -183,6 +183,12 @@
    "colour": 16,
    "edge": 1,
    "overhang": 3
+  },
+  "throttle_tick": {
+   "colour": 213,
+   "edge": 1,
+   "length": 10,
+   "gap": 4
   }
  },
  "fuel": {

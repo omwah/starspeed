@@ -138,6 +138,26 @@ void cockpit_compositor::compose_panel(std::span<const std::uint8_t> panel,
         fill(x, y, across, 2, mark.colour);
         fill(x, y + 2, across, 1, mark.edge);
     }
+    // The throttle's tick: a pointer beside the column, centred as the mark across it is, so that
+    // the two are level when the speed along the nose is the one asked for.
+    if (s.throttle_tick.shown && readings.throttle) {
+        const auto& tick = s.throttle_tick;
+        const int half = tick.length / 2;
+        const int left = s.x - tick.gap - tick.length;
+        const int first = s.top + down_at(readings.throttle->at) - (half - 1);
+        const auto wide = [&](int row) {
+            return tick.length - 2 * (row < half ? half - 1 - row : row - half);
+        };
+        // (The rim first, all round, then the triangle: solid, or its outline alone.)
+        for (int row = 0; row < tick.length; ++row)
+            fill(left - 1, first + row - 1, wide(row) + 2, 3, tick.edge);
+        for (int row = 0; row < tick.length; ++row) {
+            const int n = wide(row);
+            fill(left, first + row, n, 1, tick.colour);
+            if (readings.throttle->thrust && row > 0 && row < tick.length - 1 && n > 3)
+                fill(left + 1, first + row, n - 3, 1, tick.edge);
+        }
+    }
     // The fuel: the gauge sinks as the tank empties; a line runs down the side of it.
     const auto& f = l.fuel;
     const int fuel = std::clamp(readings.fuel, 0, full_tank);

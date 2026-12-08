@@ -15,7 +15,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "README.md"
 generator = "hand-written"
-sha256 = "dbbcdad8bd5d65702ba261ebe145210f841b810e7367861e83767cf3e9765e2c"
+sha256 = "c4c258caee5537e9222806956cda0d7441cd3e913bbb5e899e55e6879515489c"
 licence = "CC0-1.0"
 
 [[file]]
@@ -395,7 +395,7 @@ licence = "CC0-1.0"
 path = "layouts/cockpit.json"
 generator = "tools/layouts.py"
 command = "python3 tools/layouts.py"
-sha256 = "14ce48553a6b54ffa75c01c497dd0c32c3e793a4941dae9b1aef413e86ae98ba"
+sha256 = "8a75b72649eea88b9b3601b48d2e0b852ecfb2ff61a2025bb779749e350266ed"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1760,7 +1760,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_flight_path_test.cpp"
 generator = "hand-written"
-sha256 = "7d46a1201059513244d7466a518e9b2f9ba6fe33fc32478082f402d52fd6486e"
+sha256 = "daa5e8a717b91b6fbabd9af4c9ed4e29deb0f8e82a60047fc4522b1e2dec5bea"
 licence = "MIT"
 
 [[file]]
@@ -1862,7 +1862,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_pins_test.cpp"
 generator = "hand-written"
-sha256 = "d0b3cccbc736079141308a367cf8b221b75c28a4df36a6085e1bd09089e537b4"
+sha256 = "5c89bc77bd2d1cdbddeaf4b38a5d0ef4753c5b695d69504ced2c0e1c10b9f3fb"
 licence = "MIT"
 
 [[file]]
@@ -1958,7 +1958,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_tide_test.cpp"
 generator = "hand-written"
-sha256 = "6fc3b0c0db55f4e1e2776a4d79869dc1379bb5b1955753ce8b9c6dd4350976c0"
+sha256 = "ab056ab00c3e6992d26ec34819e2215aa16c2355d61dec7b9059181ece8f4faa"
 licence = "MIT"
 
 [[file]]
@@ -2132,7 +2132,7 @@ licence = "MIT"
 [[file]]
 path = "tools/cockpit_next.json"
 generator = "hand-written"
-sha256 = "14ce48553a6b54ffa75c01c497dd0c32c3e793a4941dae9b1aef413e86ae98ba"
+sha256 = "8a75b72649eea88b9b3601b48d2e0b852ecfb2ff61a2025bb779749e350266ed"
 licence = "CC0-1.0"
 
 [[file]]
@@ -2252,7 +2252,7 @@ licence = "MIT"
 [[file]]
 path = "tools/layouts.py"
 generator = "hand-written"
-sha256 = "5d082cab084d5b3d1c917268b762fd21e0a68d20fd6d102933b523e5ecfb4b13"
+sha256 = "d8351d056d91e78968338e20edb6991deb95a86f6a0bacbada4aecb676c8e22f"
 licence = "MIT"
 
 [[file]]
