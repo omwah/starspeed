@@ -1,5 +1,5 @@
 """Paints what the engine room shows in a socket whose part a hit knocked out: `broken.<part>`, 80 x 80
-each, one for each of the nine parts that go in a socket, the same part on the same seat, wrecked.
+each, one for each of the eleven parts that go in a socket, the same part on the same seat, wrecked.
 
     broken_art.py <game dir>                    # lays them into pictures/room_parts.png and names them in sheets.cuts.json
     broken_art.py <game dir> --check            # exits 1 if the sheet and its cuts do not hold what this would draw
@@ -11,8 +11,9 @@ shifted apart, a chunk knocked out of it and left lying, cracks run across it wi
 them, and soot laid round the break; everything that was lit is dead and the whole is darker and greyer, the
 seat too, so that a wreck is told from a working part by its shape and by its darkness at the size of a
 socket. WRECKS says, part by part, where it breaks. The only chance is numpy's seeded generator, so two runs
-give the same bytes. They take a row of their own under every other cut of `room_parts`, and come last in its
-order, so no cut's number changes. tools/sheets.py lays the same when it packs the sheets anew. Plating has no
+give the same bytes. They take a row of their own under every other cut of `room_parts` (the two minds' wrecks,
+for which that row has no room, stand beside their whole pictures), and come last in its order, so no other
+cut's number changes. tools/sheets.py lays the same when it packs the sheets anew. Plating has no
 socket and a loose spare is only counted, so neither has a wreck. Needs numpy, scipy and Pillow.
 """
 import json
@@ -31,14 +32,16 @@ import quantise as Q
 P = Q.pal()
 SIDE = 80
 PARTS = ("spin_coil", "thrust_bell", "lance_emitter", "lance_lens", "fore_screen", "aft_screen", "cell_stack",
-         "star_compass", "range_eye")
+         "star_compass", "range_eye", "gun_mind", "wing_mind")
 SEATS = {"spin_coil": "cradle", "thrust_bell": "cradle", "lance_emitter": "rack", "lance_lens": "rack",
          "fore_screen": "pad", "aft_screen": "pad", "cell_stack": "tray", "star_compass": "gimbal",
-         "range_eye": "gimbal"}
-# A row of its own under the row of what is held, nine squares of 80.
+         "range_eye": "gimbal", "gun_mind": "gimbal", "wing_mind": "gimbal"}
+# A row of its own under the row of what is held, nine squares of 80; the two minds' at the end of the third row,
+# after their whole pictures (tools/mind_art.py).
 TOP = 400
 HEIGHT = TOP + SIDE
-PLACES = {"broken." + part: (k * SIDE, TOP) for k, part in enumerate(PARTS)}
+PLACES = {"broken." + part: (k * SIDE, TOP) for k, part in enumerate(PARTS[:9])}
+PLACES.update({"broken.gun_mind": (640, 160), "broken.wing_mind": (720, 160)})
 # The ramps whose entries are something lit: in a wreck they are dead.
 LIT = ("signal", "go", "stop", "mark", "sesh", "dust", "vellid", "warden", "orrow")
 
@@ -122,6 +125,23 @@ WRECKS = {
                    [(33, 43), (42, 50)], [(31, 41), (22, 45)]],
         "soot": [(34, 43, 9), (52, 30, 7)],
     },
+    # the glass starred from the dot, a hair snapped off and hanging, a bite out of the rim
+    "gun_mind": {
+        "pieces": [{"of": [(42, 8), (70, 12), (72, 38), (56, 36), (48, 24)], "turn": 28, "about": (62, 38),
+                    "shift": (5, 4)}],
+        "holes": [{"of": [(14, 34), (26, 30), (31, 41), (24, 50), (14, 46)], "lies": (-4, 18), "turn": -35}],
+        "cracks": [[(38, 41), (30, 32), (27, 22)], [(38, 41), (48, 36), (54, 27)], [(38, 41), (33, 52), (36, 62)],
+                   [(38, 41), (48, 49), (52, 58)]],
+        "soot": [(38, 41, 10), (56, 28, 7)],
+    },
+    # the slate cracked across the hornet's shape, a corner of the case broken off and the shape dark
+    "wing_mind": {
+        "pieces": [{"of": [(42, 6), (72, 10), (72, 36), (58, 34), (50, 20)], "turn": 24, "about": (64, 36),
+                    "shift": (5, 3)}],
+        "holes": [{"of": [(16, 48), (28, 46), (32, 58), (24, 66), (15, 60)], "lies": (-5, 10), "turn": 40}],
+        "cracks": [[(24, 24), (33, 33), (31, 44), (40, 52), (38, 64)], [(33, 33), (44, 30)], [(40, 52), (50, 55)]],
+        "soot": [(36, 42, 10), (52, 24, 7)],
+    },
 }
 
 
@@ -181,11 +201,10 @@ def dulled(rgb, keep, light):
     return (grey + (rgb - grey) * keep) * light
 
 
-def wreck(part, whole, seat, spec=None, seed=None):
-    """A part's picture on its seat (palette entries) as its wreck. `spec` and `seed` are given for a part
-    that is not one of PARTS (mind_art.py's)."""
-    spec = spec or WRECKS[part]
-    rng = np.random.default_rng(1000 + PARTS.index(part) if seed is None else seed)
+def wreck(part, whole, seat):
+    """A part's picture on its seat (palette entries) as its wreck."""
+    spec = WRECKS[part]
+    rng = np.random.default_rng(1000 + PARTS.index(part))
     colours = np.array(P["colours"], dtype=np.float32) / 255.0
     # what is drawn of the part itself: where the picture is not its seat's, and what that closes round
     body = binary_fill_holes(whole != seat) & (whole != 0)
@@ -295,12 +314,10 @@ def laid(sheet, record):
         record["cuts"][name] = [x, y, SIDE, SIDE]
         if name not in record["order"]:
             record["order"].append(name)
-    # (mind_art.py's pictures, of the two minds, come after them)
-    own = [n for n in record["order"] if not n.endswith("_mind")]
-    assert own[-len(PLACES):] == list(PLACES), "these come last but for the minds', in their order"
+    assert record["order"][-len(PLACES):] == list(PLACES), "these come last, in their order"
     # (which wreck is which part's, where tools/sheets.py says it: before the sheet's units)
     units = record.pop("drawn_in", None)
-    record["broken"] = dict(record.get("broken", {}), **{part: "broken." + part for part in PARTS})
+    record["broken"] = {part: "broken." + part for part in PARTS}
     if units is not None:
         record["drawn_in"] = units
     return grown, record
@@ -310,7 +327,7 @@ def preview(sheet, record, path, grow=5):
     """Each part whole and wrecked side by side, `grow` times its size, on the dark of a socket's well."""
     well = np.array(P["colours"][ramp("steel", 1)], dtype=np.uint8)
     gap = 8
-    out = np.zeros((len(PARTS) // 3 * (SIDE + gap) + gap, 3 * (2 * SIDE + 2 * gap) + gap, 3), dtype=np.uint8)
+    out = np.zeros(((len(PARTS) + 2) // 3 * (SIDE + gap) + gap, 3 * (2 * SIDE + 2 * gap) + gap, 3), dtype=np.uint8)
     out[:] = well
     for k, part in enumerate(PARTS):
         ox, oy = gap + (k % 3) * (2 * SIDE + 2 * gap), gap + (k // 3) * (SIDE + gap)

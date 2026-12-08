@@ -23,9 +23,9 @@ provenance check, which list every file in the game's directory.
     python3 tools/damage_art.py .                              # pictures/hit_effects.png, hit_effects.cuts.json (no Blender; --check)
     python3 tools/keepsake_art.py .                            # the three loans' pictures, laid into pictures/room_parts.png and sheets.cuts.json (no Blender; --check)
     python3 tools/broken_art.py .                              # each part wrecked, for a socket whose part was knocked out, laid into pictures/room_parts.png and sheets.cuts.json (no Blender; --check; --preview out.png)
+    blender --background --factory-startup --python "$PWD/tools/icons.py" -- "$PWD/tools/build" --only gun_mind,wing_mind && python3 tools/mind_art.py . tools/build   # the gunner's and the wingman's pictures, laid into pictures/room_parts.png, room_marks.png, trade_sheet.png and sheets.cuts.json (--check); then broken_art.py for their wrecks
     python3 tools/outline_art.py .                             # the coloured outlines of the engine room's sockets, laid into pictures/room_marks.png and sheets.cuts.json (no Blender; --check; --preview out.png; --colours)
     python3 tools/held_art.py .                                # the engine room rack's pictures, from the trade sheet and the loans' drawings (--check)
-    python3 tools/mind_art.py .                                # the Gunner's and the Wingman's pictures (placeholders), laid into the trade sheet and the engine room's two sheets (no Blender; --check)
     python3 tools/tide_art.py .                                # pictures/chart_tide.png (no Blender; --check)
     python3 tools/chart_dial.py .                              # pictures/chart_dial.png, and the dial's face in chart_table.png (no Blender; --check)
     python3 tools/pictures_ledger.py                           # ledger/pictures.toml
@@ -791,6 +791,18 @@ planets are in 960 x 540 units.
   told from its part whole at the size of a socket, and told as which part it is. `tools/layouts.py` gives each
   socket's place of `layouts/engine_room.json` its `broken`, one for each part the socket takes. Plating has no
   socket, and a loose spare is only a count, so neither has one.
+- The two minds that go in the eyes' sockets with the Ebb clock and the range eye, the gunner (`gun_mind`) and the
+  wingman (`wing_mind`), are rendered by `tools/icons.py` as the other parts are: the gunner is a gunsight, a dark
+  drum with a steel rim round a green glass and the crosshairs lit on it (four hairs that run out past the rim, a
+  ring and the dot); the wingman is the hornet's own shape seen from over it, nose up, lit yellow on a dark slate
+  in a painted case, the shape taken from `models/hornet.glb` and laid flat. `tools/mind_art.py` makes the room's
+  pictures of them by the same steps as the other parts' and lays them where the sheets had room, moving no other
+  cut: on `room_parts`, in the third row after the range eye, `gun_mind` and `wing_mind` (80 x 80, on the gimbal's
+  seat; `fixed`: a mind does not move), `spare.gun_mind` and `spare.wing_mind` (80 x 64, for the rack), and their
+  wrecks `broken.gun_mind` and `broken.wing_mind` (`tools/broken_art.py`, whose `WRECKS` has the two); on
+  `room_marks`, `ghost.gun_mind` and `ghost.wing_mind` (the dim shape of an empty socket) in a column right of the
+  older cuts; on `trade_sheet`, after the other items, `gun_mind` and `wing_mind` (96 x 96, its `trade()`).
+  `tools/layouts.py` finds all of these by name, as it finds every part's.
 - `room_marks` (624 x 368): `ghost.<part>` for each of the nine (the outline of an empty socket), `knocked_out`,
   `lit` and `hit` (80 x 80); under them the sockets' coloured outlines.
 - The engine room's sockets are outlined in the colour of the one kind of part each is for: eleven cuts of

@@ -1,4 +1,4 @@
-"""Renders the small things the sheets are packed from, in Blender, all in code: the 21 items, the
+"""Renders the small things the sheets are packed from, in Blender, all in code: the 21 items and the two minds, the
 moving frames of the five parts that move on the engine room's board, seven stars and twelve
 planets.
 
@@ -125,6 +125,43 @@ def range_eye(M, st):
     B.ball((0, -0.12, 0), 0.52, B.mat("iris", pal("warden", 9), 0.15, 0.4), scale=(1, 0.5, 1))
     B.ball((0, -0.36, 0), 0.2, B.glow("pupil", pal("stop", 5), 1.5), scale=(1, 0.4, 1))
     B.box((0, 0.2, -0.85), (0.4, 0.4, 0.3), M["steel"], 0.05)
+
+
+def gun_mind(M, st):
+    """The gunner: a gunsight. A dark drum with a steel rim round a deep green glass, and on the glass the
+    crosshairs, lit: four hairs that run out past the rim, a ring about the middle and the dot in it."""
+    rot = (R(90), 0, 0)
+    B.cyl((0, 0.2, 0), 0.74, 0.62, M["dark"], rot=rot, bevel=0.06)
+    B.cyl((0, -0.1, 0), 0.68, 0.06, B.mat("sight", pal("sesh", 1), 0.12, 0.3), rot=rot, verts=40)
+    B.torus((0, -0.12, 0), 0.7, 0.1, M["steel"], rot=rot)
+    hair = B.glow("hair", pal("go", 6), 2.2)
+    for a in range(4):
+        dx, dz = ((0, 1), (1, 0), (0, -1), (-1, 0))[a]
+        B.box((0.57 * dx, -0.18, 0.57 * dz), (0.84 if dx else 0.085, 0.05, 0.84 if dz else 0.085), hair)
+    B.torus((0, -0.18, 0), 0.3, 0.035, hair, rot=rot)
+    B.ball((0, -0.2, 0), 0.085, B.glow("dot", pal("stop", 5), 3.0), scale=(1, 0.5, 1))
+    B.box((0, 0.2, -0.85), (0.4, 0.4, 0.3), M["steel"], 0.05)
+
+
+def wing_mind(M, st):
+    """The wingman: the hornet's own shape, seen from over it with its nose up, lit on a dark slate in a painted
+    case. The shape is the model's (models/hornet.glb), laid flat."""
+    import glb_read
+    B.box((0, 0.2, 0), (1.56, 0.5, 1.56), M["paint"], 0.16)
+    B.box((0, -0.04, 0), (1.3, 0.06, 1.3), B.mat("slate", pal("warden", 1), 0.25, 0.3), 0.05)
+    for x in (-0.68, 0.68):
+        for z in (-0.68, 0.68):
+            B.cyl((x, -0.06, z), 0.05, 0.06, M["brass"], rot=(R(90), 0, 0), verts=12)
+    parts = glb_read.read(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "models", "hornet.glb"))
+    points = [p for part in parts for p in part["points"]]
+    span = max(abs(p[0]) for p in points)
+    fore, aft = max(p[2] for p in points), min(p[2] for p in points)
+    size = 0.6 / span
+    shape = B.glow("hornet", pal("glow", 25), 1.5)
+    for part in parts:
+        # (across is the model's x, up the icon its nose, and its height a low relief towards the eye)
+        laid = [(p[0] * size, -0.1 - (p[1] + 1.0) * size * 0.12, (p[2] - (fore + aft) / 2) * size) for p in part["points"]]
+        B.poly(laid, part["triangles"], shape)
 
 
 def gnat(M, st):
@@ -257,7 +294,8 @@ ITEMS = [("spin_coil", spin_coil), ("thrust_bell", thrust_bell), ("lance_emitter
          ("aft_screen", lambda M, st: screen(M, False)), ("cell_stack", cell_stack), ("star_compass", star_compass),
          ("range_eye", range_eye), ("gnat", gnat), ("hornet", hornet), ("maul", maul), ("scoop_pod", scoop_pod),
          ("hail_buoy", hail_buoy), ("plating", plating), ("seed_case", seed_case), ("fuel", fuel),
-         ("tide_chart", tide_chart), ("keel_weld", keel_weld), ("wake_line", wake_line), ("ballast_ice", ballast_ice)]
+         ("tide_chart", tide_chart), ("keel_weld", keel_weld), ("wake_line", wake_line), ("ballast_ice", ballast_ice),
+         ("gun_mind", gun_mind), ("wing_mind", wing_mind)]
 
 # The seven suns of the Shoal, in the cluster's order: two colours of its face, how busy it is.
 STARS = [("glow", 20, 28, 5.0), ("vellid", 11, 15, 8.0), ("vellid", 9, 15, 3.0), ("orrow", 8, 14, 6.0),

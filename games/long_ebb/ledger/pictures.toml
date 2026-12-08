@@ -370,7 +370,7 @@ generator = "tools/sheets.py"
 command = "blender --background --factory-startup --python tools/icons.py -- tools/build && python3 tools/sheets.py tools/build ."
 inputs = ["tools/icons.py", "tools/keepsake_art.py", "tools/held_art.py", "tools/mind_art.py", "tools/outline_art.py", "tools/glb_read.py", "models/hornet.glb", "tools/broken_art.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
 seed = 1
-sha256 = "be4c0b0d6d8acbbdfda8c30c425da86d407b0ae793bdad2a2fffb79b9b399a62"
+sha256 = "5ae01303b6e0ebcecad46db2d3193f90341857e1ac3ea0b718b8642229d2546b"
 licence = "CC0-1.0"
 
 [[file]]
@@ -379,7 +379,7 @@ generator = "tools/sheets.py"
 command = "blender --background --factory-startup --python tools/icons.py -- tools/build && python3 tools/sheets.py tools/build ."
 inputs = ["tools/icons.py", "tools/keepsake_art.py", "tools/held_art.py", "tools/mind_art.py", "tools/outline_art.py", "tools/glb_read.py", "models/hornet.glb", "tools/broken_art.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
 seed = 1
-sha256 = "dbaa1f00a2e9dec6693fa9e2d64b2a1b41118e442d9271e9e4bab4123fe45214"
+sha256 = "fdfe5ad51d32345fe5965856047a528ba8bbcbf7d04e15f3fa262cfbff6269c0"
 licence = "CC0-1.0"
 
 [[file]]
@@ -388,7 +388,7 @@ generator = "tools/sheets.py"
 command = "blender --background --factory-startup --python tools/icons.py -- tools/build && python3 tools/sheets.py tools/build ."
 inputs = ["tools/icons.py", "tools/keepsake_art.py", "tools/held_art.py", "tools/mind_art.py", "tools/outline_art.py", "tools/glb_read.py", "models/hornet.glb", "tools/broken_art.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
 seed = 1
-sha256 = "b93a0d2b2566bc39f9fc3cf054f3bde34128b8692e5572211e39f8f3176a629e"
+sha256 = "1de17b2e5e9572cdb812df06997cce5eb5595629512e1566dbaa69a43539e118"
 licence = "CC0-1.0"
 
 [[file]]
@@ -432,7 +432,7 @@ path = "pictures/sheets.cuts.json"
 generator = "tools/sheets.py"
 command = "blender --background --factory-startup --python tools/icons.py -- tools/build && python3 tools/sheets.py tools/build ."
 inputs = ["tools/icons.py", "tools/keepsake_art.py", "tools/held_art.py", "tools/mind_art.py", "tools/outline_art.py", "tools/glb_read.py", "models/hornet.glb", "tools/broken_art.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
-sha256 = "8f0c70985a0d9d18fd2754e3d0f1b4bf68a9b59d80de3c595a1d86298f4d39d4"
+sha256 = "daef8a22277521fbba893494cb52f68cd03d4475ab0a41647787448c02177a3a"
 licence = "CC0-1.0"
 
 [[file]]

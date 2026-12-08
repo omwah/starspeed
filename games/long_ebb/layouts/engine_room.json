@@ -221,6 +221,30 @@
    64
   ],
   [
+   320,
+   160,
+   80,
+   80
+  ],
+  [
+   400,
+   160,
+   80,
+   80
+  ],
+  [
+   480,
+   160,
+   80,
+   64
+  ],
+  [
+   560,
+   160,
+   80,
+   64
+  ],
+  [
    0,
    304,
    32,
@@ -371,40 +395,16 @@
    80
   ],
   [
-   0,
-   480,
-   80,
-   80
-  ],
-  [
-   80,
-   480,
-   80,
-   80
-  ],
-  [
+   640,
    160,
-   480,
    80,
    80
   ],
   [
-   240,
-   480,
+   720,
+   160,
    80,
    80
-  ],
-  [
-   320,
-   480,
-   80,
-   64
-  ],
-  [
-   400,
-   480,
-   80,
-   64
   ]
  ],
  "cuts_b": [
@@ -625,15 +625,15 @@
    ]
   },
   {
-   "still": 59,
+   "still": 34,
    "frames": [
-    59
+    34
    ]
   },
   {
-   "still": 60,
+   "still": 35,
    "frames": [
-    60
+    35
    ]
   }
  ],
@@ -661,7 +661,7 @@
    "empty": 0,
    "empty_about": "This socket takes a spin coil. Click to fit a spare.",
    "broken": [
-    50
+    54
    ]
   },
   {
@@ -687,7 +687,7 @@
    "empty": 1,
    "empty_about": "This socket takes a thrust bell. Click to fit a spare.",
    "broken": [
-    51
+    55
    ]
   },
   {
@@ -713,7 +713,7 @@
    "empty": 0,
    "empty_about": "This socket takes a spin coil. Click to fit a spare.",
    "broken": [
-    50
+    54
    ]
   },
   {
@@ -739,7 +739,7 @@
    "empty": 1,
    "empty_about": "This socket takes a thrust bell. Click to fit a spare.",
    "broken": [
-    51
+    55
    ]
   },
   {
@@ -765,7 +765,7 @@
    "empty": 0,
    "empty_about": "This socket takes a spin coil. Click to fit a spare.",
    "broken": [
-    50
+    54
    ]
   },
   {
@@ -791,7 +791,7 @@
    "empty": 1,
    "empty_about": "This socket takes a thrust bell. Click to fit a spare.",
    "broken": [
-    51
+    55
    ]
   },
   {
@@ -817,7 +817,7 @@
    "empty": 0,
    "empty_about": "This socket takes a spin coil. Click to fit a spare.",
    "broken": [
-    50
+    54
    ]
   },
   {
@@ -843,7 +843,7 @@
    "empty": 1,
    "empty_about": "This socket takes a thrust bell. Click to fit a spare.",
    "broken": [
-    51
+    55
    ]
   },
   {
@@ -869,7 +869,7 @@
    "empty": 2,
    "empty_about": "This socket takes a lance emitter. Click to fit a spare.",
    "broken": [
-    52
+    56
    ]
   },
   {
@@ -895,7 +895,7 @@
    "empty": 2,
    "empty_about": "This socket takes a lance emitter. Click to fit a spare.",
    "broken": [
-    52
+    56
    ]
   },
   {
@@ -921,7 +921,7 @@
    "empty": 2,
    "empty_about": "This socket takes a lance emitter. Click to fit a spare.",
    "broken": [
-    52
+    56
    ]
   },
   {
@@ -947,7 +947,7 @@
    "empty": 3,
    "empty_about": "This socket takes a lance lens. Click to fit a spare.",
    "broken": [
-    53
+    57
    ]
   },
   {
@@ -973,7 +973,7 @@
    "empty": 3,
    "empty_about": "This socket takes a lance lens. Click to fit a spare.",
    "broken": [
-    53
+    57
    ]
   },
   {
@@ -999,7 +999,7 @@
    "empty": 3,
    "empty_about": "This socket takes a lance lens. Click to fit a spare.",
    "broken": [
-    53
+    57
    ]
   },
   {
@@ -1025,7 +1025,7 @@
    "empty": 4,
    "empty_about": "This socket takes a fore screen. Click to fit a spare.",
    "broken": [
-    54
+    58
    ]
   },
   {
@@ -1051,7 +1051,7 @@
    "empty": 5,
    "empty_about": "This socket takes an aft screen. Click to fit a spare.",
    "broken": [
-    55
+    59
    ]
   },
   {
@@ -1077,7 +1077,7 @@
    "empty": 4,
    "empty_about": "This socket takes a fore screen. Click to fit a spare.",
    "broken": [
-    54
+    58
    ]
   },
   {
@@ -1103,7 +1103,7 @@
    "empty": 5,
    "empty_about": "This socket takes an aft screen. Click to fit a spare.",
    "broken": [
-    55
+    59
    ]
   },
   {
@@ -1129,7 +1129,7 @@
    "empty": 4,
    "empty_about": "This socket takes a fore screen. Click to fit a spare.",
    "broken": [
-    54
+    58
    ]
   },
   {
@@ -1155,7 +1155,7 @@
    "empty": 5,
    "empty_about": "This socket takes an aft screen. Click to fit a spare.",
    "broken": [
-    55
+    59
    ]
   },
   {
@@ -1181,7 +1181,7 @@
    "empty": 6,
    "empty_about": "This socket takes a cell stack. Click to fit a spare.",
    "broken": [
-    56
+    60
    ]
   },
   {
@@ -1207,7 +1207,7 @@
    "empty": 6,
    "empty_about": "This socket takes a cell stack. Click to fit a spare.",
    "broken": [
-    56
+    60
    ]
   },
   {
@@ -1233,7 +1233,7 @@
    "empty": 6,
    "empty_about": "This socket takes a cell stack. Click to fit a spare.",
    "broken": [
-    56
+    60
    ]
   },
   {
@@ -1259,7 +1259,7 @@
    "empty": 6,
    "empty_about": "This socket takes a cell stack. Click to fit a spare.",
    "broken": [
-    56
+    60
    ]
   },
   {
@@ -1285,7 +1285,7 @@
    "empty": 8,
    "empty_about": "This socket takes a range eye. Click to fit a spare.",
    "broken": [
-    58
+    62
    ]
   },
   {
@@ -1311,7 +1311,7 @@
    "empty": 12,
    "empty_about": "This socket takes the Gunner. Click to fit a spare.",
    "broken": [
-    61
+    63
    ]
   },
   {
@@ -1337,7 +1337,7 @@
    "empty": 7,
    "empty_about": "This socket takes an Ebb clock. Click to fit a spare.",
    "broken": [
-    57
+    61
    ]
   },
   {
@@ -1363,7 +1363,7 @@
    "empty": 13,
    "empty_about": "This socket takes the Wingman. Click to fit a spare.",
    "broken": [
-    62
+    64
    ]
   }
  ],
@@ -1440,8 +1440,8 @@
     364
    ]
   ],
-  "off": 34,
-  "on": 35,
+  "off": 38,
+  "on": 39,
   "cycle": 16
  },
  "columns": [
@@ -1594,7 +1594,7 @@
   {
    "cells": [
     {
-     "picture": 63
+     "picture": 36
     }
    ],
    "tiers": [
@@ -1608,7 +1608,7 @@
   {
    "cells": [
     {
-     "picture": 64
+     "picture": 37
     }
    ],
    "tiers": [
@@ -1995,7 +1995,7 @@
   "slots": [
    {
     "item": "gnat",
-    "picture": 39,
+    "picture": 43,
     "glyph": "plain",
     "name": "Gnat",
     "about": "A small homing craft: pick out a ship and launch it, and it steers itself there for 240 damage. Each launch spends one.",
@@ -2003,7 +2003,7 @@
    },
    {
     "item": "hornet",
-    "picture": 40,
+    "picture": 44,
     "glyph": "plain",
     "name": "Hornet",
     "about": "A drone you launch and fly from the tug, with two blasters; ramming does nothing. When you leave it, it comes back to the tug. Each launch spends one, and one still flying when the fight is won comes back aboard.",
@@ -2011,7 +2011,7 @@
    },
    {
     "item": "maul",
-    "picture": 41,
+    "picture": 45,
     "glyph": "plain",
     "name": "Maul",
     "about": "A ram drone you fly from the tug: it does not home, so steer it into a ship for 500 damage. It is spent when it strikes.",
@@ -2019,7 +2019,7 @@
    },
    {
     "item": "scoop_pod",
-    "picture": 42,
+    "picture": 46,
     "glyph": "plain",
     "name": "Scoop pod",
     "about": "Mining gear, spent one to a deposit: on a system's page each brings up one ballast ice, and with none there is no mining.",
@@ -2027,7 +2027,7 @@
    },
    {
     "item": "hail_buoy",
-    "picture": 43,
+    "picture": 47,
     "glyph": "plain",
     "name": "Hail buoy",
     "about": "A probe launched from the cockpit: it reads a place onto the chart or calls its people, and hails a fleet on the way. Each launch spends one; Harbour makes you up to six.",
@@ -2035,7 +2035,7 @@
    },
    {
     "item": "seed_case",
-    "picture": 44,
+    "picture": 48,
     "glyph": "plain",
     "name": "Seed case",
     "about": "Living seed from the ark's old gardens, sealed to last a hundred years. We cannot make more while she is crippled.",
@@ -2043,7 +2043,7 @@
    },
    {
     "item": "fuel",
-    "picture": 45,
+    "picture": 49,
     "glyph": "plain",
     "name": "Fuel",
     "about": "What the drive burns: 40 a leg with three working pairs, 55 with two, 80 with one, and a leg you lack the fuel for is not flown. The tank holds 360.",
@@ -2051,7 +2051,7 @@
    },
    {
     "item": "tide_chart",
-    "picture": 46,
+    "picture": 50,
     "glyph": "chart",
     "name": "Tide chart",
     "about": "The Vellid's loan, the way out of the Shoal; the Warden needs it, with a keel weld and a wake line, to move the ark.",
@@ -2059,7 +2059,7 @@
    },
    {
     "item": "keel_weld",
-    "picture": 47,
+    "picture": 51,
     "glyph": "weld",
     "name": "Keel weld",
     "about": "The Orrow's loan, to hold the ark's spine; the Warden needs it, with a tide chart and a wake line, to move the ark.",
@@ -2067,7 +2067,7 @@
    },
    {
     "item": "wake_line",
-    "picture": 48,
+    "picture": 52,
     "glyph": "line",
     "name": "Wake line",
     "about": "The Sesh's loan, to pull the ark clear of the dust; the Warden needs it, with a tide chart and a keel weld, to move the ark.",
@@ -2075,7 +2075,7 @@
    },
    {
     "item": "ballast_ice",
-    "picture": 49,
+    "picture": 53,
     "glyph": "ice",
     "name": "Ballast ice",
     "about": "Ice from a mined deposit, one lump to a scoop pod. It does no work aboard the tug.",

@@ -267,7 +267,7 @@
   "room_parts": {
    "size": [
     800,
-    560
+    480
    ],
    "cuts": {
     "spin_coil.still": [
@@ -474,6 +474,30 @@
      80,
      64
     ],
+    "gun_mind": [
+     320,
+     160,
+     80,
+     80
+    ],
+    "wing_mind": [
+     400,
+     160,
+     80,
+     80
+    ],
+    "spare.gun_mind": [
+     480,
+     160,
+     80,
+     64
+    ],
+    "spare.wing_mind": [
+     560,
+     160,
+     80,
+     64
+    ],
     "light_off": [
      0,
      304,
@@ -624,41 +648,17 @@
      80,
      80
     ],
-    "gun_mind": [
-     0,
-     480,
-     80,
-     80
-    ],
-    "wing_mind": [
-     80,
-     480,
-     80,
-     80
-    ],
     "broken.gun_mind": [
+     640,
      160,
-     480,
      80,
      80
     ],
     "broken.wing_mind": [
-     240,
-     480,
+     720,
+     160,
      80,
      80
-    ],
-    "spare.gun_mind": [
-     320,
-     480,
-     80,
-     64
-    ],
-    "spare.wing_mind": [
-     400,
-     480,
-     80,
-     64
     ]
    },
    "order": [
@@ -696,6 +696,10 @@
     "spare.star_compass",
     "spare.range_eye",
     "spare.plating",
+    "gun_mind",
+    "wing_mind",
+    "spare.gun_mind",
+    "spare.wing_mind",
     "light_off",
     "light_on",
     "keepsake.tide_chart",
@@ -721,12 +725,8 @@
     "broken.cell_stack",
     "broken.star_compass",
     "broken.range_eye",
-    "gun_mind",
-    "wing_mind",
     "broken.gun_mind",
-    "broken.wing_mind",
-    "spare.gun_mind",
-    "spare.wing_mind"
+    "broken.wing_mind"
    ],
    "lists": {
     "spin_coil": {

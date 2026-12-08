@@ -21,9 +21,9 @@ from scipy.ndimage import binary_dilation, binary_erosion
 
 import broken_art
 import held_art
+import mind_art
 import outline_art
 import keepsake_art
-import mind_art
 import places
 import quantise as Q
 
@@ -36,8 +36,7 @@ NAMES = ["Spin coil", "Thrust bell", "Lance emitter", "Lance lens", "Fore screen
          "Ebb clock", "Range eye", "Gnat", "Hornet", "Maul", "Scoop pod", "Hail buoy", "Plating", "Seed case",
          "Fuel", "Tide chart", "Keel weld", "Wake line", "Ballast ice"]
 PARTS = ITEMS[:9]
-# (The two minds, after these in rules/items.json, have no render: mind_art.py draws them and lays them in
-# after the sheets are packed.)
+# (The two minds, after these in rules/items.json, are mind_art.py's to lay.)
 MOVING = ("spin_coil", "thrust_bell", "lance_emitter", "lance_lens", "cell_stack")
 SPARES = PARTS + ["plating"]
 STARS = ["Harbour", "Margin", "Lectern", "Anvil", "Slag", "Shepherd", "Lowwater"]
@@ -294,6 +293,10 @@ def room_parts(src):
             board[name] = name
     for i, name in enumerate(SPARES):
         s.put("spare." + name, i * 80, 240, icon(src, name, 80, 64))
+    # the two minds, fitted and loose, where the third row has room (mind_art.py)
+    for name, piece in mind_art.pieces(src)[0].items():
+        s.put(name, mind_art.PARTS_PLACES[name][0], mind_art.PARTS_PLACES[name][1], piece)
+    board.update({mind: mind for mind in mind_art.MINDS})
     s.put("light_off", 0, 304, disc(32, "steel", 2, 8))
     s.put("light_on", 32, 304, disc(32, "go", 3, 7))
     # the three loans as the room shows them while they are aboard: drawn by keepsake_art.py, last of all
@@ -311,19 +314,22 @@ def room_parts(src):
     rec["order"] = list(s.cuts)
     rec["lists"] = lists
     rec["fixed"] = board
-    rec["spares"] = ["spare." + n_ for n_ in SPARES]
+    rec["spares"] = ["spare." + n_ for n_ in SPARES + list(mind_art.MINDS)]
     rec["broken"] = {part: "broken." + part for part in broken_art.PARTS}
     return s, rec
 
 
 def room_marks(src):
-    s = Sheet(480, 160)
+    s = Sheet(mind_art.MARKS_WIDTH, 160)
     for i, name in enumerate(PARTS):
         key = name + ".still" if name in MOVING else name
         s.put("ghost." + name, (i % 6) * 80, (i // 6) * 80, ghost(icon(src, key, 80, 80) != 0))
     s.put("knocked_out", 240, 80, scorch(80))
     s.put("lit", 320, 80, flash(80, "signal", False))
     s.put("hit", 400, 80, flash(80, "stop", True))
+    # the two minds' (mind_art.py), in a column of their own
+    for name, piece in mind_art.pieces(src)[1].items():
+        s.put(name, mind_art.MARKS_PLACES[name][0], mind_art.MARKS_PLACES[name][1], piece)
     rec = s.record()
     rec["order"] = list(s.cuts)
     # the sockets' coloured outlines, in rows of their own under all of it (outline_art.py), last of all
@@ -400,10 +406,9 @@ def main():
                                ("room_marks", room_marks(src)), ("talk_buttons", talk_buttons()),
                                ("cockpit_sheet", cockpit_sheet())):
         packed[name], made[name] = sheet.a, rec
-    # the two minds' pictures, under all the others
-    minds, doc_with = mind_art.laid(packed, {"sheets": made}, game)
-    packed.update(minds)
-    made = doc_with["sheets"]
+    # the two minds' pictures on the trade page's sheet, after the other items' (mind_art.py)
+    packed["trade_sheet"], made["trade_sheet"] = mind_art.laid_trade(
+        packed["trade_sheet"], made["trade_sheet"], {mind: mind_art.trade(src, mind) for mind in mind_art.MINDS})
     for name, a in packed.items():
         Q.write_indexed(os.path.join(out, name + ".png"), a, P)
     stars, srec, planets, prec = bodies(src)
