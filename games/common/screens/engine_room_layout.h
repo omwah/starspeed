@@ -220,6 +220,25 @@ struct engine_room_layout {
         int colour = 0, fill = 0, frame = 0;
         friend bool operator==(const refit_button&, const refit_button&) = default;
     };
+    /// The hull's gauge: how sound the ship's hull is, from 100 down to 0 in a hundred, shown as a
+    /// row of `segments` lamps in `bar` (`gap` units between two) and as the number with a "%"
+    /// centred across `number`. As many lamps are lit as the hundredths come to (rounded up, so
+    /// that any hull at all lights one), in `fill`, the rest `dim`; at `low` and under the lit
+    /// lamps and the number are `warn`, and so is the frame, two units wide round `area`, which
+    /// is `frame` otherwise; at 0 no lamp is lit. `area` is also where it is pointed at and
+    /// clicked: pointed at, the frame is `point` and the tip says `label`, the number and
+    /// `about`; while the room is told a click would mend the hull (it is `armed`) the frame is
+    /// `armed`. The room itself knows no hull: it shows 100 until it is told a number, and a
+    /// click does what the room is told. A record without one (`present` false) has no gauge.
+    struct hull_gauge {
+        bool present = false;
+        box area, bar;
+        int segments = 10, gap = 2, low = 30;
+        centred_text number; ///< its colour is the number's while the hull is over `low`
+        std::string label, about;
+        int fill = 0, warn = 0, dim = 0, frame = 0, point = 0, armed = 0;
+        friend bool operator==(const hull_gauge&, const hull_gauge&) = default;
+    };
     /// A fan: a piece of the backdrop that turns by itself, whatever the ship does. Its pictures
     /// are cut from the picture `pictures.fans` names and drawn at `at`, over the backdrop and
     /// under everything else, each for `hold` ticks of the game's clock, in turn from `start`. A
@@ -268,6 +287,7 @@ struct engine_room_layout {
     rack_layout rack; ///< no places in a record that has none
     refit_button refit;
     std::vector<fan> fans; ///< none in a record that has none
+    hull_gauge hull;
     /// Actions that leave the room as the back key does (none in the originals' records).
     std::vector<std::string> leave_actions;
     int key_step = 8;    ///< how far a key moves the pointer

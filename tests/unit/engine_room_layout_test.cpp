@@ -828,6 +828,24 @@ nlohmann::json to_json(const layout& l) {
         out["refit"] = {{"area", box_json(l.refit.area)}, {"label", l.refit.label},
                         {"about", l.refit.about},         {"colour", l.refit.colour},
                         {"fill", l.refit.fill},           {"frame", l.refit.frame}};
+    if (l.hull.present)
+        out["hull"] = {
+            {"area", box_json(l.hull.area)},
+            {"bar", box_json(l.hull.bar)},
+            {"segments", l.hull.segments},
+            {"gap", l.hull.gap},
+            {"low", l.hull.low},
+            {"number",
+             {{"x", l.hull.number.x}, {"width", l.hull.number.width}, {"y", l.hull.number.y}}},
+            {"label", l.hull.label},
+            {"about", l.hull.about},
+            {"fill", l.hull.fill},
+            {"warn", l.hull.warn},
+            {"dim", l.hull.dim},
+            {"frame", l.hull.frame},
+            {"point", l.hull.point},
+            {"armed", l.hull.armed},
+            {"text", l.hull.number.colour}};
     if (!l.leave_actions.empty())
         out["leave_actions"] = l.leave_actions;
     out["key_step"] = l.key_step;
@@ -1171,6 +1189,21 @@ TEST(engine_room_layout, the_schema_names_every_key_the_reader_knows) {
     with_tip.refit = {true, {1, 2, 40, 12}, "Refit", "Words.", 3, 4, 5};
     with_tip.leave_actions = {"a"};
     with_tip.board[0].outline = 2, with_tip.board[0].outline_at = {3, 4};
+    with_tip.hull = {true,
+                     {200, 150, 259, 189},
+                     {204, 154, 253, 163},
+                     10,
+                     1,
+                     30,
+                     {200, 60, 168, 9},
+                     "Hull",
+                     "Words.",
+                     41,
+                     42,
+                     43,
+                     44,
+                     45,
+                     46};
     with_tip.pictures.fans = "fans";
     with_tip.fans = {{{1, 2}, {{0, 0, 4, 4}}, 2, 0}};
     const auto record = to_json(with_tip);
@@ -1194,6 +1227,9 @@ TEST(engine_room_layout, the_schema_names_every_key_the_reader_knows) {
     has_all(top.at("zones").at("items").at("properties"), record.at("zones")[0], "zones");
     has_all(top.at("refit").at("properties"), record.at("refit"), "refit");
     has_all(top.at("fans").at("items").at("properties"), record.at("fans")[0], "fans");
+    has_all(top.at("hull").at("properties"), record.at("hull"), "hull");
+    has_all(top.at("hull").at("properties").at("number").at("properties"),
+            record.at("hull").at("number"), "hull number");
     has_all(top.at("board").at("items").at("properties").at("outline").at("properties"),
             record.at("board")[0].at("outline"), "board outline");
     has_all(top.at("pictures").at("properties"), record.at("pictures"), "pictures");
@@ -2603,6 +2639,205 @@ TEST(engine_room_layout, the_reader_reads_outlines_and_refuses_the_wrong_ones) {
          "board 1 outline: 'at' is needed"},
         {[](nlohmann::json& j) { j["board"][2]["outline"]["colour"] = 3; },
          "board 2 outline: there is nothing called 'colour'"},
+    };
+    for (const auto& c : cases) {
+        auto record = to_json(l);
+        c.change(record);
+        const auto refused = sc::read_engine_room_layout(record.dump(), "layouts/engine_room.json");
+        ASSERT_FALSE(refused) << c.said;
+        EXPECT_NE(refused.error().message.find(c.said), std::string::npos)
+            << refused.error().message;
+    }
+}
+
+// --- The hull's gauge ---
+
+namespace {
+
+/// The plain room with a gauge of the hull in a clear part of it: ten lamps of four units, one
+/// apart, the number under them; a tip, to tell of it.
+layout gauge_layout() {
+    auto l = plain_layout();
+    l.hull = {true,
+              {200, 150, 259, 189},
+              {204, 154, 253, 163},
+              10,
+              1,
+              30,
+              {200, 60, 168, 9},
+              "Hull",
+              "Words.",
+              41,
+              42,
+              43,
+              44,
+              45,
+              46};
+    l.tip = {true, 4, 170, 300, 6, 2, 7, 8, " - ", "Empty", "Nothing."};
+    return l;
+}
+
+/// The room drawn with the hull at `value`, the pointer at a place.
+std::vector<std::uint8_t> room_with_hull(const sc::engine_room& room, int value, int x = -100,
+                                         int y = -100, bool armed = false,
+                                         std::vector<std::string>* words = nullptr) {
+    auto ship = ship_in(0);
+    auto an = room.start();
+    an.hull = value, an.hull_armed = armed;
+    recording_renderer r;
+    r.begin_frame(room.data().space);
+    r.set_palette(0, room.palette().colors);
+    room.draw(r, ship, an, x, y);
+    if (words)
+        for (const auto& d : r.seen)
+            if (d.what == 't')
+                words->push_back(d.text);
+    const auto& image = r.screen_image();
+    return image.pixels;
+}
+
+} // namespace
+
+TEST(engine_room_layout, the_hulls_gauge_lights_its_lamps_by_the_hundredths_and_warns_when_low) {
+    const auto l = gauge_layout();
+    const auto& h = l.hull;
+    const sc::engine_room room(loaded(l));
+    const sc::engine_room without(loaded([] {
+        auto plain = gauge_layout();
+        plain.hull = {};
+        return plain;
+    }()));
+    const int across = l.space.width;
+    const auto bare = room_with_hull(without, 100);
+    const auto lamp = [&](const std::vector<std::uint8_t>& p, int i) {
+        return p[static_cast<std::size_t>((h.bar.y0 + 2) * across + h.bar.x0 + i * 5 + 1)];
+    };
+    const auto frame = [&](const std::vector<std::uint8_t>& p) {
+        return p[static_cast<std::size_t>(h.area.y0 * across + h.area.x0 + 10)];
+    };
+    struct want {
+        int value, lit;
+        bool low;
+    };
+    for (const auto& w : {want{100, 10, false}, want{95, 10, false}, want{60, 6, false},
+                          want{31, 4, false}, want{30, 3, true}, want{7, 1, true}, want{1, 1, true},
+                          want{0, 0, true}, want{250, 10, false}, want{-5, 0, true}}) {
+        std::vector<std::string> words;
+        const auto now = room_with_hull(room, w.value, -100, -100, false, &words);
+        for (int i = 0; i < 10; ++i)
+            EXPECT_EQ(lamp(now, i), i < w.lit ? (w.low ? h.warn : h.fill) : h.dim)
+                << "lamp " << i << " at " << w.value;
+        // (Between two lamps the room shows through.)
+        EXPECT_EQ(now[static_cast<std::size_t>((h.bar.y0 + 2) * across + h.bar.x0 + 4)],
+                  bare[static_cast<std::size_t>((h.bar.y0 + 2) * across + h.bar.x0 + 4)]);
+        EXPECT_EQ(frame(now), w.low ? h.warn : h.frame) << w.value;
+        const auto said = std::to_string(std::clamp(w.value, 0, 100)) + "%";
+        EXPECT_NE(std::ranges::find(words, said), words.end()) << said;
+        // Nothing outside the gauge's box is drawn any differently for it, whatever it shows.
+        for (int y = 0; y < l.space.height; ++y)
+            for (int x = 0; x < across; ++x)
+                if (x < h.area.x0 || x > h.area.x1 || y < h.area.y0 || y > h.area.y1)
+                    ASSERT_EQ(now[static_cast<std::size_t>(y * across + x)],
+                              bare[static_cast<std::size_t>(y * across + x)])
+                        << x << ", " << y << " at " << w.value;
+    }
+    EXPECT_NE(room_with_hull(room, 100), room_with_hull(room, 60));
+    EXPECT_NE(room_with_hull(room, 60), room_with_hull(room, 30));
+    EXPECT_NE(room_with_hull(room, 30), room_with_hull(room, 0));
+    // A room that is told nothing shows a whole hull.
+    auto ship = ship_in(0);
+    auto an = room.start();
+    EXPECT_EQ(an.hull, 100);
+}
+
+TEST(engine_room_layout, the_hulls_gauge_is_pointed_at_told_of_and_clicked) {
+    const auto l = gauge_layout();
+    const auto& h = l.hull;
+    const sc::engine_room room(loaded(l));
+    const int across = l.space.width;
+    const auto at = centre(h.area);
+    const auto frame = [&](const std::vector<std::uint8_t>& p) {
+        return p[static_cast<std::size_t>(h.area.y0 * across + h.area.x0 + 10)];
+    };
+    EXPECT_EQ(room.at(at.x, at.y, room.start()).what, sc::engine_room::target::kind::hull);
+    EXPECT_NE(room.at(h.area.x0 - 1, at.y, room.start()).what, sc::engine_room::target::kind::hull);
+    // Pointed at, its frame is the pointer's colour and the tip names it with its number; armed,
+    // and not pointed at, the frame says a click would mend.
+    std::vector<std::string> words;
+    EXPECT_EQ(frame(room_with_hull(room, 60, at.x, at.y, false, &words)), h.point);
+    EXPECT_NE(std::ranges::find(words, "Hull - 60%"), words.end());
+    EXPECT_NE(std::ranges::find(words, "Words."), words.end());
+    EXPECT_EQ(frame(room_with_hull(room, 60, -100, -100, true)), h.armed);
+    EXPECT_EQ(frame(room_with_hull(room, 20, -100, -100, true)), h.armed);
+    EXPECT_EQ(frame(room_with_hull(room, 20, at.x, at.y, true)), h.point);
+    // The screen asks the game for the number before each drawing, and a click on the gauge
+    // (with the pointer or the keys' choosing key) does what the game says, and nothing else.
+    games::combat::ship_systems ship;
+    ship.spares[0] = 2;
+    const auto drawing = games::present::make_original_presentation();
+    games::session session(small_font(), games::ui::default_bindings(), content::font{},
+                           drawing.get());
+    auto screen = std::make_unique<sc::engine_room_screen>(
+        std::make_shared<const sc::engine_room>(loaded(l)), ship);
+    int hull = 55, mended = 0;
+    screen->set_hull([&] { return hull; },
+                     [&] {
+                         ++mended, hull = std::min(100, hull + 10);
+                         return games::cues::confirm;
+                     },
+                     [&] { return hull < 100; });
+    session.screens().push(std::move(screen));
+    const auto lamp = [&](int i) {
+        const auto& shown = session.draw();
+        return shown
+            .pixels[static_cast<std::size_t>((h.bar.y0 + 2) * shown.width + h.bar.x0 + i * 5 + 1)];
+    };
+    EXPECT_EQ(lamp(5), h.fill);
+    EXPECT_EQ(lamp(6), h.dim);
+    session.feed({input::input_event::kind::pointer, {}, false, 0, 0});
+    session.tick();
+    session.feed({input::input_event::kind::pointer, {}, false, at.x, at.y});
+    session.tick();
+    session.feed({input::input_event::kind::button, "mouse:left", true, 0, 0});
+    session.tick();
+    session.feed({input::input_event::kind::button, "mouse:left", false, 0, 0});
+    session.tick();
+    EXPECT_EQ(mended, 1);
+    EXPECT_EQ(lamp(6), h.fill);
+    session.tap("key:return");
+    EXPECT_EQ(mended, 2);
+    EXPECT_EQ(ship.spares[0], 2) << "the click is the gauge's alone";
+    // Elsewhere a click is not the gauge's.
+    session.feed({input::input_event::kind::pointer, {}, false, h.area.x0 - 3, at.y});
+    session.tick();
+    session.tap("key:return");
+    EXPECT_EQ(mended, 2);
+}
+
+TEST(engine_room_layout, the_reader_reads_a_hull_gauge_and_refuses_a_wrong_one) {
+    const auto l = gauge_layout();
+    const auto read = sc::read_engine_room_layout(to_json(l).dump(), "layouts/engine_room.json");
+    ASSERT_TRUE(read) << read.error().message;
+    EXPECT_TRUE(*read == l);
+    const auto none =
+        sc::read_engine_room_layout(to_json(plain_layout()).dump(), "layouts/engine_room.json");
+    ASSERT_TRUE(none);
+    EXPECT_FALSE(none->hull.present);
+    struct bad_case {
+        std::function<void(nlohmann::json&)> change;
+        const char* said;
+    };
+    const std::vector<bad_case> cases{
+        {[](nlohmann::json& j) { j["hull"].erase("area"); }, "hull: 'area' is needed"},
+        {[](nlohmann::json& j) { j["hull"].erase("number"); }, "hull: 'number' is needed"},
+        {[](nlohmann::json& j) { j["hull"]["number"].erase("y"); }, "hull number: 'y'"},
+        {[](nlohmann::json& j) { j["hull"].erase("warn"); }, "'warn'"},
+        {[](nlohmann::json& j) { j["hull"].erase("label"); }, "'label'"},
+        {[](nlohmann::json& j) { j["hull"]["low"] = 101; }, "hull: 'low'"},
+        {[](nlohmann::json& j) { j["hull"]["segments"] = 0; }, "hull: 'segments'"},
+        {[](nlohmann::json& j) { j["hull"]["segments"] = 60; }, "'bar' is too short"},
+        {[](nlohmann::json& j) { j["hull"]["needle"] = 1; },
+         "hull: there is nothing called 'needle'"},
     };
     for (const auto& c : cases) {
         auto record = to_json(l);

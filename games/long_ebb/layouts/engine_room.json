@@ -2420,6 +2420,37 @@
    "start": 3
   }
  ],
+ "hull": {
+  "area": [
+   698,
+   773,
+   836,
+   877
+  ],
+  "bar": [
+   708,
+   783,
+   825,
+   816
+  ],
+  "segments": 10,
+  "gap": 2,
+  "low": 30,
+  "number": {
+   "x": 698,
+   "width": 139,
+   "y": 827
+  },
+  "label": "Hull",
+  "about": "How sound the tug's hull is, in hundredths: whole at 100, and at 30 and under the gauge warns.",
+  "fill": 213,
+  "warn": 220,
+  "dim": 20,
+  "frame": 24,
+  "point": 224,
+  "armed": 212,
+  "text": 14
+ },
  "leave_actions": [
   "flight.engine_room"
  ],

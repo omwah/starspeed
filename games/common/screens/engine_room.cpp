@@ -110,6 +110,38 @@ engine_room::engine_room(assets a) : assets_(std::move(a)) {
     }
 }
 
+void engine_room::draw_hull(render::renderer& r, const animation& an, bool pointed) const {
+    const auto& h = assets_.hull;
+    const auto v = whole_screen();
+    const auto pen = [](int colour) {
+        return render::pen{static_cast<render::color_index>(colour), render::color_op::replace};
+    };
+    const int value = std::clamp(an.hull, 0, 100);
+    const bool low = value <= h.low;
+    // The frame: what is pointed at, what a click would mend, a hull that is low, or plain.
+    const auto frame = pen(pointed ? h.point : an.hull_armed ? h.armed : low ? h.warn : h.frame);
+    const auto& a = h.area;
+    const int w = a.x1 - a.x0 + 1, tall = a.y1 - a.y0 + 1, edge = 2;
+    r.fill_rect(v, frame, {a.x0, a.y0, w, edge});
+    r.fill_rect(v, frame, {a.x0, a.y1 - edge + 1, w, edge});
+    r.fill_rect(v, frame, {a.x0, a.y0, edge, tall});
+    r.fill_rect(v, frame, {a.x1 - edge + 1, a.y0, edge, tall});
+    // The lamps: as many lit as the hundredths come to, rounded up.
+    const int n = std::max(1, h.segments);
+    const int lit = (value * n + 99) / 100;
+    const int each = std::max(1, (h.bar.x1 - h.bar.x0 + 1 - h.gap * (n - 1)) / n);
+    for (int i = 0; i < n; ++i)
+        r.fill_rect(v, pen(i < lit ? (low ? h.warn : h.fill) : h.dim),
+                    {h.bar.x0 + i * (each + h.gap), h.bar.y0, each, h.bar.y1 - h.bar.y0 + 1});
+    // The number.
+    const std::string words = std::to_string(value) + "%";
+    render::text_style style;
+    style.fg = static_cast<render::color_index>(low ? h.warn : h.number.colour);
+    r.draw_text(v, assets_.font, style,
+                h.number.x + (h.number.width - r.text_width(assets_.font, words)) / 2, h.number.y,
+                words);
+}
+
 void engine_room::draw_fans(render::renderer& r, const animation& an) const {
     for (std::size_t i = 0; i < fans_.size(); ++i) {
         const auto& fan = assets_.fans[i];
@@ -358,6 +390,8 @@ void engine_room::draw_view(render::renderer& r, const ship_view& ship, animatio
     auto here = at(pointer_x, pointer_y, an);
     if (an.refit)
         draw_refit(r, here.what == target::kind::refit);
+    if (assets_.hull.present)
+        draw_hull(r, an, here.what == target::kind::hull);
     const auto is_kept = [&](int slot) {
         return slot >= 0 && static_cast<std::size_t>(slot) < an.kept.size() &&
                an.kept[static_cast<std::size_t>(slot)];
@@ -388,7 +422,7 @@ void engine_room::draw_view(render::renderer& r, const ship_view& ship, animatio
                 std::to_string(count) + listing.separator + (count == 1 ? tier.one : tier.many),
                 shown ? listing.shown_colour : listing.colour);
         }
-    } else if (here.what != target::kind::keepsake &&
+    } else if (here.what != target::kind::keepsake && here.what != target::kind::hull &&
                !(assets_.tip.present && here.what == target::kind::slot)) {
         for (const auto& z : assets_.zones) {
             if (inside(z.area, pointer_x, pointer_y)) {
@@ -660,6 +694,11 @@ void engine_room::draw_tip(render::renderer& r, const ship_view& ship, const ani
     } else if (here.what == target::kind::refit) {
         write(0, assets_.refit.label, tip.name_colour);
         about = assets_.refit.about;
+    } else if (here.what == target::kind::hull) {
+        write(0,
+              assets_.hull.label + tip.joiner + std::to_string(std::clamp(an.hull, 0, 100)) + "%",
+              tip.name_colour);
+        about = assets_.hull.about;
     } else {
         return;
     }
@@ -700,6 +739,8 @@ engine_room::target engine_room::at(int x, int y) const {
 engine_room::target engine_room::at(int x, int y, const animation& an) const {
     if (an.refit && inside(assets_.refit.area, x, y))
         return {target::kind::refit, 0, 0, 0};
+    if (assets_.hull.present && inside(assets_.hull.area, x, y))
+        return {target::kind::hull, 0, 0, 0};
     const auto found = at(x, y);
     if (found.what != target::kind::none || assets_.rack.cells.empty())
         return found;
@@ -921,6 +962,11 @@ ui::screen_action engine_room_screen::update(ui::screen_context& ctx) {
             refit_();
             animation_.chosen = -1;
             sound = cues::confirm;
+        } else if (room_->at(pointer_x_, pointer_y_, animation_).what ==
+                   engine_room::target::kind::hull) {
+            // (The gauge's click is the game's: the room knows no hull.)
+            if (mend_hull_)
+                sound = mend_hull_();
         } else {
             sound = ship_ ? room_->click(*ship_, animation_, source_row_, pointer_x_, pointer_y_)
                     : declared_ ? room_->click(*declared_, animation_, pointer_x_, pointer_y_)
@@ -943,6 +989,8 @@ void engine_room_screen::turn() {
 
 void engine_room_screen::read_held() {
     const auto& slots = room_->data().keepsakes.slots;
+    animation_.hull = hull_ ? std::clamp(hull_(), 0, 100) : 100;
+    animation_.hull_armed = hull_armed_ && hull_armed_();
     animation_.kept.assign(slots.size(), false);
     animation_.counts.assign(slots.size(), 0);
     if (held_)

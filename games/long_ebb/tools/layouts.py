@@ -301,6 +301,14 @@ def engine_room():
         _, hold, start, _ = places.ROOM_FAN_TURNS[k]
         fans.append({"at": list(places.room_fan_box(k)[:2]), "frames": frames, "hold": hold, "start": start})
     tip = r["tip"]
+    # the gauge of the hull, in its bed under the cell bank (places.room_hull)
+    gauge = places.room_hull()
+    hull = {"area": list(gauge["area"]), "bar": list(gauge["bar"]), "segments": places.ROOM_HULL_LAMPS, "gap": gauge["gap"],
+            "low": places.ROOM_HULL_LOW,
+            "number": {"x": gauge["number"][0], "width": gauge["number"][1], "y": gauge["number"][2]},
+            "label": "Hull", "about": "How sound the tug's hull is, in hundredths: whole at 100, and at 30 and under the gauge "
+                                      "warns.",
+            "fill": GO + 1, "warn": STOP, "dim": STEEL - 4, "frame": STEEL, "point": MARK, "armed": GO, "text": TEXT}
     return {
         "space": [1920, 1080],
         "shape": "square",
@@ -328,6 +336,7 @@ def engine_room():
         "rack": rack(rack_cells),
         "refit": REFIT,
         "fans": fans,
+        "hull": hull,
         # (Tab opens the room from the cockpit, and leaves it again.)
         "leave_actions": ["flight.engine_room"],
         "key_step": 32,

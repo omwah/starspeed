@@ -725,6 +725,18 @@ these rectangles from `places`. Choices made where the design left room:
   (84 pixel) wells. The tip's bed is `[44, 443, 840, 60]`: the part's name and two lines of its words (`tip` in
   `places.py`, in pixels), no larger than that; `tools/layouts.py` writes the `tip` record and each column's words
   from `words/screens.json` (`names.about`). `zones` are the boxes in which the pointer names a bay.
+  Under the cell bank is the gauge of the hull (`ROOM_HULL` in `places.py`: its bed, `[361, 368, 66, 50]` in the
+  sheet's units, 139 x 105 pixels at 698, 773 of the picture). `machines.py` builds a cast case round the bed,
+  bolted to the deck where the coolant pump's ribbed copper cylinder stood; the line from the bank's foot comes down
+  into the case's head as it came to the pump, and the tanks' line, which met the pump, now turns up into the small
+  dial beside the case, which reads the tanks. `pictures.py` makes the bed black, and the game draws the gauge in it
+  (`hull` of `layouts/engine_room.json`, written by `tools/layouts.py` from `room_hull()`): a row of ten lamps, 117
+  pixels across and 34 high, and under it the number with a `%` in the room's large letters; a frame two pixels
+  wide just inside the bed. The lamps are green (`go` 5), the unlit ones dark steel; at 30 and under the lit lamps,
+  the number and the frame are red (`stop` 4), and at 0 no lamp is lit; pointed at, the frame is the pointer's
+  yellow, and while a click would mend the hull it is the green of a thing chosen. Everything of the gauge follows
+  from the bed, so moving `ROOM_HULL` (and rendering the room again) moves it whole; the two pipes are told where
+  it is by `plumbing()`. A repaint must leave the bed dark and clear, and as large.
   The three vent fans turn (`ROOM_FANS` in `places.py`: two of bore 30 and 28 in the after corners, at `[60, 58]`
   and `[60, 392]`, and one of 16 by the eyes at `[846, 152]`). `room_back.png` has them standing; `room_fans.png`
   has each one's disc again with its five blades a step further round, enough pictures to take a blade to where the

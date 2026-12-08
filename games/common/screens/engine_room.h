@@ -38,7 +38,7 @@ public:
     /// What is under the pointer: a place a fitting goes (the group, the slot and the column of
     /// spares it takes from), a column of spares, a keepsake (its place in the record's list is
     /// `column`; a click does nothing to it, and the drawing leaves it out while it is not held),
-    /// an arrow of the rack, or the button that fits the ship as new.
+    /// an arrow of the rack, the button that fits the ship as new, or the hull's gauge.
     struct target {
         enum class kind {
             none,
@@ -47,7 +47,8 @@ public:
             keepsake,
             rack_up,
             rack_down,
-            refit
+            refit,
+            hull
         } what = kind::none;
         int group = 0, slot = 0, column = 0;
     };
@@ -73,6 +74,11 @@ public:
         int chosen = -1;
         /// Whether the record's button that fits the ship as new is there (set by the screen).
         bool refit = false;
+        /// What the record's gauge of the hull shows, 0 to 100 (set by the screen before each
+        /// drawing from what it is told; 100 while it is told nothing), and whether a click on
+        /// it would mend the hull now.
+        int hull = 100;
+        bool hull_armed = false;
         /// The ticks of the game's clock the room has been open, which turn the record's fans
         /// (stepped by the screen; the drawing does not step it).
         int fan_ticks = 0;
@@ -181,6 +187,8 @@ private:
     std::vector<content::image> a_, b_;
     std::vector<std::vector<content::image>> fans_; ///< each fan's frames
     render::view whole_screen() const;
+    /// The record's gauge of the hull, `pointed` at or not.
+    void draw_hull(render::renderer& r, const animation& a, bool pointed) const;
     /// The record's fans, each at the frame the ticks have turned it to.
     void draw_fans(render::renderer& r, const animation& a) const;
     void sprite_a(render::renderer& r, int index, int x, int y) const;
@@ -217,6 +225,15 @@ public:
         refit_ = std::move(refit);
         animation_.refit = refit_ && room_->data().refit.present;
     }
+    /// Tells the room's gauge of the hull what to show and do (a record without one shows none):
+    /// `value` gives how sound the hull is, 0 to 100, asked before each drawing; `mend` is what
+    /// a click on the gauge does, returning the sound to make (none: the click does nothing);
+    /// `armed` says whether a click would mend it now, for the gauge's frame to show. Without
+    /// this the gauge stands at 100 and takes no click.
+    void set_hull(std::function<int()> value, std::function<cues::name()> mend = nullptr,
+                  std::function<bool()> armed = nullptr) {
+        hull_ = std::move(value), mend_hull_ = std::move(mend), hull_armed_ = std::move(armed);
+    }
     /// Lets the keys of the save and load dialog work in the room.
     void set_file_dialog(file_keys::opener open, std::string refusal = {}) {
         file_keys_.set(std::move(open), std::move(refusal));
@@ -231,6 +248,9 @@ private:
     std::function<void()> on_leave_;
     std::function<void()> refit_;
     std::function<int(const std::string&)> held_;
+    std::function<int()> hull_;
+    std::function<cues::name()> mend_hull_;
+    std::function<bool()> hull_armed_;
     engine_room::animation animation_;
     engine_room::sources source_row_{}; ///< the row of spares each fitting came from
     int pointer_x_ = 0, pointer_y_ = 0;

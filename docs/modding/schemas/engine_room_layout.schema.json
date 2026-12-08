@@ -305,6 +305,39 @@
         "frame": {"description": "The frame, two units wide.", "$ref": "#/$defs/colour"}
       }
     },
+    "hull": {
+      "description": "A gauge of the ship's hull, 100 down to 0 hundredths: a row of lamps, the number with a % under it, and a frame round the box it is pointed at and clicked in. The room knows no hull: the game tells it the number (100 until it does) and what a click does. Left out (as in the original games' records), there is none.",
+      "type": "object",
+      "required": ["area", "bar", "number", "label", "fill", "warn", "dim", "frame", "point", "armed", "text"],
+      "additionalProperties": false,
+      "properties": {
+        "area": {"description": "Where it is pointed at and clicked; its frame, two units wide, is drawn just inside this box.", "$ref": "#/$defs/box"},
+        "bar": {"description": "The row of lamps, which fill it from the left.", "$ref": "#/$defs/box"},
+        "segments": {"description": "How many lamps (default 10). As many are lit as the hundredths come to, rounded up, so any hull at all lights one, and none is lit at 0.", "type": "integer", "minimum": 1, "maximum": 100},
+        "gap": {"description": "The units between two lamps (default 2).", "type": "integer", "minimum": 0, "maximum": 64},
+        "low": {"description": "At this many hundredths and under the gauge warns: the lit lamps, the number and the frame are 'warn' (default 30).", "type": "integer", "minimum": 0, "maximum": 100},
+        "number": {
+          "description": "Where the number is written: centred across 'width' from 'x', its top at 'y'.",
+          "type": "object",
+          "required": ["x", "width", "y"],
+          "additionalProperties": false,
+          "properties": {
+            "x": {"type": "integer", "minimum": -4096, "maximum": 8191},
+            "width": {"type": "integer", "minimum": 0, "maximum": 8191},
+            "y": {"type": "integer", "minimum": -4096, "maximum": 8191}
+          }
+        },
+        "label": {"description": "What the tip calls it while it is pointed at, before the number.", "type": "string"},
+        "about": {"description": "What the tip says of it.", "type": "string"},
+        "fill": {"description": "A lit lamp.", "$ref": "#/$defs/colour"},
+        "warn": {"description": "The lit lamps, the number and the frame at 'low' and under.", "$ref": "#/$defs/colour"},
+        "dim": {"description": "A lamp that is not lit.", "$ref": "#/$defs/colour"},
+        "frame": {"description": "The frame.", "$ref": "#/$defs/colour"},
+        "point": {"description": "The frame while it is pointed at.", "$ref": "#/$defs/colour"},
+        "armed": {"description": "The frame while the game says a click would mend the hull.", "$ref": "#/$defs/colour"},
+        "text": {"description": "The number.", "$ref": "#/$defs/colour"}
+      }
+    },
     "fans": {
       "description": "Pieces of the backdrop that turn by themselves, whatever the ship does (at most 8): each is drawn over the backdrop and under everything else, a picture after another as the game's clock ticks. Left out (as in the original games' records), nothing more is drawn. Needs the picture 'fans' of 'pictures'.",
       "type": "array",

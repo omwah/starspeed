@@ -141,6 +141,26 @@ it, and a second click lets it go; an empty socket that takes the chosen part (a
 given that part, and any other empty socket the first part it takes that the hold has, as before. The choice is let go
 when the last of that part has been fitted.
 
+## The hull's gauge
+
+`hull` is a gauge of how sound the ship's hull is, from 100 hundredths down to 0. A record has one only if it wants
+one (the original games' rooms have none). It is drawn by the room, over the backdrop, so the backdrop needs only a
+dark bed for it:
+
+| Key | What it is |
+|---|---|
+| `area` | the box it is pointed at and clicked in; its frame, two units wide, is drawn just inside it |
+| `bar`, `segments`, `gap` | the row of lamps (default 10, 2 units apart). As many are lit as the hundredths come to, rounded up: any hull at all lights one, and none is lit at 0 |
+| `number` | `{"x": 698, "width": 139, "y": 827}`: the number with a `%`, centred across `width` |
+| `low` | at this many hundredths and under it warns (default 30): the lit lamps, the number and the frame turn `warn` |
+| `fill`, `warn`, `dim`, `frame`, `point`, `armed`, `text` | palette entries: a lit lamp, the warning, an unlit lamp, the frame, the frame while it is pointed at, the frame while a click would mend the hull, and the number |
+| `label`, `about` | what the tip says while it is pointed at: the label and the number, then the words |
+
+The room knows no hull. The game's code tells the room's screen (`engine_room_screen::set_hull`) three things: the
+number to show, asked before each drawing (the gauge stands at 100 until it is told); what a click on the gauge does,
+and the sound it makes; and whether a click would mend the hull now, which the frame shows. The pointer reaches the
+gauge as it reaches a socket, with the mouse or with the keys and the pad, and the choosing key clicks it.
+
 ## Fans
 
 `fans` are pieces of the backdrop that turn by themselves, whatever the ship does: a vent fan, a turning dish. A

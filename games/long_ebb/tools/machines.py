@@ -3,7 +3,7 @@
 rooms.py calls engine_room() for `room_back`. The room is one mechanism rather than five cabinets: the
 drive's coil ring aft (left) round its reactor hub, the cell bank beside it, the lance's bench along the
 top towards the bow, the screens' six-sided frame amidships and the eyes' mount forward of it, joined by
-pipe runs, bus conduits and cable looms. Every socket is a bolted mounting for its kind of part, and its
+pipe runs, bus conduits and cable looms. Under the cell bank is the case of the hull's gauge, which the game draws. Every socket is a bolted mounting for its kind of part, and its
 well is where places.ROOM puts it (units of a 960 x 540 screen), so the parts the game draws sit in them.
 """
 import math
@@ -394,15 +394,26 @@ def plumbing(K, L):
     for mx, my in ((L["sockets"][2][2][0] + 20, L["sockets"][2][2][1] + 20),
                    (L["sockets"][2][3][0] + 20, L["sockets"][2][3][1] + 20)):
         K.pipe([(mx, my + 30), (mx, tank_y - 16)], 4, 6, M["steel_light"], flange=M["brass"])
+    # under the bank, the gauge of the hull: a cast case round the bed the game draws the gauge in, bolted to the
+    # deck, with the sensing line that comes down to it from the bank. The tanks' line ends at the small dial
+    # beside it, which reads them (it met the pump that stood here)
     px = bank_x + 20
-    P.box(px - 30, 366, 60, 46, 4, 4, M["steel_dark"], 1.5)
-    P.bar(px - 22, 389, px + 20, 389, 15, 14, M["paint"])
-    for fx in range(-16, 18, 6):
-        K.collar(px + fx, 389, 15, 15.4, 2.2, M["iron"], 90)
-    B.ball(P.at(px + 22, 389, 15), 12 * K.s, M["iron"], scale=(0.5, 1, 1), segs=24)
-    K.pipe([(px, bank_bottom + 12), (px, 374)], 5, 8, M["steel_light"], flange=M["brass"])
-    K.pipe([(px + 26, 398), (sx_ - 112, 398)], 4.5, 7, M["steel_light"], flange=M["brass"])
-    K.gauge(px + 44, 372, 9, 130)
+    hx, hy, hw, hh = places.ROOM_HULL
+    out = places.ROOM_HULL_CASE
+    P.box(hx - out - 3, hy - out - 3, hw + 2 * out + 6, hh + 2 * out + 6, 4, 4, M["steel_dark"], 1.5)
+    case = P.box(hx - out, hy - out, hw + 2 * out, hh + 2 * out, 13, 11, M["iron"], 2.0)
+    P.well(case, hx, hy, hw, hh, 13, 7)
+    P.box(hx - 1, hy - 1, hw + 2, hh + 2, 6.4, 0.5, M["black"], 0)
+    for bx in (hx - out / 2, hx + hw + out / 2):
+        for by in (hy - out / 2, hy + hh + out / 2):
+            P.stud(bx, by, 13, 1.6, M["brass"])
+    for bx in (hx + hw * 0.25, hx + hw * 0.5, hx + hw * 0.75):
+        P.stud(bx, hy - out / 2, 13, 1.2, M["iron_light"])
+        P.stud(bx, hy + hh + out / 2, 13, 1.2, M["iron_light"])
+    K.pipe([(px, bank_bottom + 12), (px, hy - out + 1)], 5, 8, M["steel_light"], flange=M["brass"])
+    dial = hx + hw + out + 13
+    K.pipe([(sx_ - 112, 398), (dial, 398), (dial, 381)], 4.5, 7, M["steel_light"], flange=M["brass"])
+    K.gauge(dial, 372, 9, 130)
     # two upright accumulators and a pipe to the ring
     dx, dy = L["drive"]["at"]
     for ax, ay in ((dx + 88, 42), (dx + 132, 50)):

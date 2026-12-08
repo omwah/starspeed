@@ -15,7 +15,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "README.md"
 generator = "hand-written"
-sha256 = "6ef02a5829ff055e222e471ae1d8f3f79d6214b19901fbb59fa06aaf46cbc84f"
+sha256 = "baca7a2d1663c027a519c96742de69e6181268830a1f1f1f23b0d419ad7477cf"
 licence = "CC0-1.0"
 
 [[file]]
@@ -408,7 +408,7 @@ licence = "CC0-1.0"
 path = "layouts/engine_room.json"
 generator = "tools/layouts.py"
 command = "python3 tools/layouts.py"
-sha256 = "f2f7f292db2cbdd749e03166e2b508a27b5e64f4213e13cd4dafea55d3af77eb"
+sha256 = "518d6ad2c264e68fcb8146ade2863ee0aa9ee77017ee6c8c99bde2601a21b934"
 licence = "CC0-1.0"
 
 [[file]]
@@ -455,7 +455,7 @@ licence = "CC0-1.0"
 path = "ledger/pictures.toml"
 generator = "tools/pictures_ledger.py"
 command = "python3 tools/pictures_ledger.py"
-sha256 = "c6ffceee6ebff55737ee9d6816d1840c0c006c826e797a811a9140a8f99737fb"
+sha256 = "7227c319a5a553d32c4e3eeb3e78a9d0e9b2c931f60866166a1e4885ff9f0370"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1147,7 +1147,7 @@ generator = "tools/pictures.py"
 command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
 inputs = ["tools/rooms.py", "tools/machines.py", "tools/cockpit_art.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
 seed = 941
-sha256 = "3f27e39665120365527a4f5876705481f5f3847add44bfeff8de65a8538a73e2"
+sha256 = "621281fcda30f47f2b01297dd4ab0cd26e0190a03c54356df60dd2599c1a93d4"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1788,6 +1788,12 @@ sha256 = "03494df068cacb17250ef4b1a79dd6f71c9e88a7296a6f128dc5bcbe23e38883"
 licence = "MIT"
 
 [[file]]
+path = "tests/long_ebb_hull_gauge_test.cpp"
+generator = "hand-written"
+sha256 = "0afa324d14b98a243c91bd58ebb416c912683dc7956926095d04edcee097d9f1"
+licence = "MIT"
+
+[[file]]
 path = "tests/long_ebb_items_test.cpp"
 generator = "hand-written"
 sha256 = "5ed83b5acde82e4b25418392936479abb3a6cc97178c201cc6e34894b5e8a814"
@@ -2228,7 +2234,7 @@ licence = "MIT"
 [[file]]
 path = "tools/layouts.py"
 generator = "hand-written"
-sha256 = "932fec0ead458a1b408121ca41c2fc377242ddbe90de840d2ffe6e98210fdb68"
+sha256 = "23d44c7ce2234ef229be1c98dbb94c7c6e9b8867aac8f98bc0a35c9c7fc52998"
 licence = "MIT"
 
 [[file]]
@@ -2240,7 +2246,7 @@ licence = "MIT"
 [[file]]
 path = "tools/machines.py"
 generator = "hand-written"
-sha256 = "d20e28c977d6b985c55572788e2d06a9bcdd7a6f53b71865c0dd09eea4c6341d"
+sha256 = "4fd8a1a244945a2d0f3403c4e77f4c266476fbf9818eca7ffd8f6d92fb6f2c33"
 licence = "MIT"
 
 [[file]]
@@ -2289,13 +2295,13 @@ licence = "MIT"
 [[file]]
 path = "tools/pictures.md"
 generator = "hand-written"
-sha256 = "d4b46e7afc2cf6ad993a3023b1d6a690d5bf957a5789c3935113dc5a6944c33b"
+sha256 = "0bbac224bb72ef611926aa2480a864f97a4ce4baf304c212186463421ade9797"
 licence = "CC0-1.0"
 
 [[file]]
 path = "tools/pictures.py"
 generator = "hand-written"
-sha256 = "8c1a7f0a3385c42704521ef19d79433673f4c329bb478c78f9801084fda6d7e6"
+sha256 = "4b913bca6002ac2a997802562c980a704c2faa512f983d0cef12f337501c9c4c"
 licence = "MIT"
 
 [[file]]
@@ -2307,7 +2313,7 @@ licence = "MIT"
 [[file]]
 path = "tools/places.py"
 generator = "hand-written"
-sha256 = "4136e5cc490271b760c4708a21bab4d1dfcf1c60801b51ae5fa38c3353bfbf55"
+sha256 = "5897bb7a4b89795447f1b2d305d7da252c227f61a8345f712fb1b8a8c04366da"
 licence = "MIT"
 
 [[file]]

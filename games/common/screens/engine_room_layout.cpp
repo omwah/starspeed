@@ -120,7 +120,8 @@ core::result<layout> read(const json& in, const std::string& file, bool own_ship
                      "lists",         "board",         "flash_pictures", "lights",    "columns",
                      "picks",         "pick_order",    "zones",          "zone_name", "listing",
                      "key_step",      "pointer_start", "rows",           "tip",       "keepsakes",
-                     "leave_actions", "spare_count",   "rack",           "refit",     "fans"},
+                     "leave_actions", "spare_count",   "rack",           "refit",     "fans",
+                     "hull"},
                 "") ||
         !r.space(in, out.space, ""))
         return failed();
@@ -538,6 +539,40 @@ core::result<layout> read(const json& in, const std::string& file, bool own_ship
             !r.number(*button, "fill", 0, 255, n.fill, "refit", true) ||
             !r.number(*button, "frame", 0, 255, n.frame, "refit", true))
             return failed();
+    }
+    // The hull's gauge, when the record has one.
+    if (const auto gauge = in.find("hull"); gauge != in.end()) {
+        auto& h = out.hull;
+        h.present = true;
+        if (!r.keys(*gauge,
+                    {"area", "bar", "segments", "gap", "low", "number", "label", "about", "fill",
+                     "warn", "dim", "frame", "point", "armed", "text"},
+                    "hull") ||
+            !rd.box(*gauge, "area", h.area, "hull") || !rd.box(*gauge, "bar", h.bar, "hull") ||
+            !r.number(*gauge, "segments", 1, 100, h.segments, "hull") ||
+            !r.number(*gauge, "gap", 0, 64, h.gap, "hull") ||
+            !r.number(*gauge, "low", 0, 100, h.low, "hull") ||
+            !r.words(*gauge, "label", h.label, "hull", true) ||
+            !r.words(*gauge, "about", h.about, "hull") ||
+            !r.number(*gauge, "fill", 0, 255, h.fill, "hull", true) ||
+            !r.number(*gauge, "warn", 0, 255, h.warn, "hull", true) ||
+            !r.number(*gauge, "dim", 0, 255, h.dim, "hull", true) ||
+            !r.number(*gauge, "frame", 0, 255, h.frame, "hull", true) ||
+            !r.number(*gauge, "point", 0, 255, h.point, "hull", true) ||
+            !r.number(*gauge, "armed", 0, 255, h.armed, "hull", true) ||
+            !r.number(*gauge, "text", 0, 255, h.number.colour, "hull", true))
+            return failed();
+        const auto number = gauge->find("number");
+        if (number == gauge->end())
+            return r.fail("hull", "'number' is needed"), failed();
+        if (!r.keys(*number, {"x", "width", "y"}, "hull number") ||
+            !r.number(*number, "x", lowest, highest, h.number.x, "hull number", true) ||
+            !r.number(*number, "width", 0, highest, h.number.width, "hull number", true) ||
+            !r.number(*number, "y", lowest, highest, h.number.y, "hull number", true))
+            return failed();
+        if ((h.bar.x1 - h.bar.x0 + 1 - h.gap * (h.segments - 1)) < h.segments)
+            return r.fail("hull", "'bar' is too short for its segments and the gaps between them"),
+                   failed();
     }
     // The fans, when the record has them: their frames are cut from a picture of their own.
     if (in.contains("fans") != pictures->contains("fans"))

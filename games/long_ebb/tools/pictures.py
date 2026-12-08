@@ -199,6 +199,8 @@ def room_back(src, game):
     x, y, w, h = L["text_bed"]
     px, py = places.room_px(x, y)
     fill(idx, (px, py, places.room_len(w), places.room_len(h)), BLACK)
+    # the bed of the hull's gauge
+    fill(idx, places.room_hull()["bed"], BLACK)
     Q.write_indexed(os.path.join(game, "pictures", "room_back.png"), idx, P)
 
 
