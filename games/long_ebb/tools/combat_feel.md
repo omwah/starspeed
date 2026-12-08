@@ -93,9 +93,9 @@ docs/modding/experimental/fight-world.md). The bump above is the original world'
   than it was): tug 64 at three working cells, spark 40, skiff 26, kite 49, hammer 14; the
   tug's torque goes with its power, `hold_power_ref` 80, so with no power cells it has none; Alt-H switches the tug's hold off and on).
   A ram by the hammer at 735 turns the tug by up to 13 degrees a second (up to 39 for a glance off the centre) and the hold ends it in
-  1.6 to 3.9 seconds; a ship that is rammed hard takes up to some 7 seconds. A light ship is also turned by shots: one
-  bolt off its middle sets a spark or a skiff turning at 3 to 5 degrees a second, which its hold takes some 20 frames to
-  stop, so that under steady fire it tumbles. `spin_decay_frames` is 120 (about 7 seconds), kept only for what the
+  1.6 to 3.9 seconds; a ship that is rammed hard takes up to 5.7 seconds (a spark; `EBB_HOLD_REPORT` prints the table).
+  A shot off its middle turns a light ship too, a spark or a skiff by about half a degree a second, which its hold stops
+  at once. `spin_decay_frames` is 120 (about 7 seconds), kept only for what the
   hold does not work on (a craft, wreckage): the hold, not the decay, ends the tumble of a ship. The hammer's fight is sensitive
   to how quickly it stops turning after a ram (a hammer that stops sooner holds off fewer times against a tug that sits still), so a harder hold
   than this one breaks `the_hammer_charges_and_holds_off_whatever_the_seed_of_its_two_minutes` (it replaced a one-seed test whose six-bolt bound held on only 3 of 8 seeds). The drift is true inertia (`drift_decay` 0): a thrown tug drifts until the player thrusts, and thrust takes
@@ -154,25 +154,28 @@ docs/modding/experimental/fight-world.md). The bump above is the original world'
   which weigh little, about a twelfth and a twentieth;
   one costly ram a pair in `bump_rest_frames` 30. (`rules/fight.json` has a `bump_rest_frames` of its own, the original
   world's, which a wide fight does not read; it is 30 too, so that the two files agree.)
-- Shots carry momentum. A bolt weighs 0.7 of a mass unit (`bolt_mass` 700, thousandths of a unit), a bolt of the fighter's
-  blasters 0.02 (`blaster_bolt_mass` 20), and a launched craft 12 (`missile_mass` 12000) unless its kind says otherwise
-  (`missile_mass` in `rules/fight_shape.json`: the gnat 1, the hornet 4, the maul 12): a bolt that strikes gives the body `mu * v` for the reduced mass of the bolt and the body and
+- Shots carry momentum. A bolt weighs 0.08 of a mass unit (`bolt_mass` 80, thousandths of a unit: 80 kilograms), a
+  bolt of the fighter's blasters 0.02 (`blaster_bolt_mass` 20), and a launched craft 12 (`missile_mass` 12000) unless its
+  kind says otherwise (`missile_mass` in `rules/fight_shape.json`: the gnat 1, the hornet 4, the maul 12): a bolt that
+  strikes gives the body `mu * v` for the reduced mass of the bolt and the body and
   their closing velocity, at the place it struck, so that a hit off the middle also turns the body (the same spin cap holds).
-  At the bolts' speed (1000) a bolt of 0.7 gives 1.4 speed units (0.12 m/s) to the tug, 1.75 to a kite, 17 to a skiff,
-  27 to a spark, 0.2 to a hammer and 149 to a hornet: a nudge to a heavy ship, a blow to a light one. Firing gives the shooter the equal and opposite recoil
-  (`recoil_fraction` 1000: all of it, momentum is kept): the tug takes the same 1.4 units back from each bolt it fires
+  At the bolts' speed (1000) a bolt of 0.08 gives 0.16 speed units to the tug, 0.2 to a kite, 2 to a skiff, 3.2 to a spark,
+  0.025 to a hammer and 20 to a hornet: nothing much to a heavy ship, felt by a light one. Firing gives the shooter the
+  equal and opposite recoil
+  (`recoil_fraction` 1000: all of it, momentum is kept): the tug takes the same 0.16 units back from each bolt it fires
   and a craft it launches kicks it back too (a maul by 1.9, a gnat by 0.5, a hornet by 1.2) (a pod or a probe is put out, not fired, and gives no kick: the meeting logic reads a kick as an approach) (the assist takes either off at the thrust, 3 units a frame); a kite,
-  which cannot thrust, drifts on from every knock like anything else that cannot. The numbers were chosen
-  as the least that is felt in a burst and that does not take the aim away; `bolt_mass` 700 is one of the few values (250 and 700 of the
-  250, 500, 700, 800, 1000, 1200, 1500, 2000, 3000, 4000, 6000 tried) with which `the_hammer_charges_and_holds_off_whatever_the_seed_of_its_two_minutes`
-  holds on all eight seeds: the test is chaotic, and any bolt mass moved seeds 4 and 6 between the hammer's two regimes (a tug thrown by a ram at nearly the hammer's own speed, which the hammer chased firing without a pause,
-  or a hammer circling the still tug inside its turning circle). Both are ended in the hammer's script now (see `fights.md`): a charge lasts 300 frames at most, and the hammer comes about
-  only with the tug 3000 off. (With the light ships' masses of now it holds on six of the eight seeds at 700: on two the
-  hammer's fleet fires 5 bolts, not the 6 asked.) A destroyed ship pushes the ships near it away
+  which cannot thrust, drifts on from every knock like anything else that cannot.
+  (`bolt_mass` was 0.7 when the ships weighed many times what they do. With the skiffs and sparks light, bolts of that
+  weight set them tumbling under fire, past what their steering turns them.)
+  `the_hammer_charges_and_holds_off_whatever_the_seed_of_its_two_minutes` is chaotic: it asks five bolts in all of
+  every seed (it asked six until the ships were weighed in tonnes). A hammer's charge lasts 300 frames at most, and it
+  comes about only with the tug 3000 off (see `fights.md`). A destroyed ship pushes the ships near it away
   (`blast_impulse` 3000 thousandths of a speed unit times the dead ship's mass at its middle, falling to nothing at
-  `blast_radius` 3000 units): a hammer's death throws the tug 19 speed units (1.7 m/s) at its middle and half that at 1500
-  units; a kite's 2. The push does not go by the size of what is pushed, so a light body near a heavy ship's death is
-  flung hard: at the middle of a hammer's, 240 speed units for a skiff, 384 for a spark and 2400 for a hornet. It acts at the middle of the nearest box of the ship it pushes, so a blast beside a hull turns it.
+  `blast_radius` 3000 units), each body by the share its size takes (`blast_by_size` 1: the square of its radius against
+  the tug's 512, never more than the whole). From a hammer's death, at the middle, that is 19 speed units for the tug
+  (1.7 m/s), 3 for a hammer, 24 for a kite, 154 for a skiff, 167 for a spark and 6 for a hornet; at 1000 units two thirds
+  of each. Mauls and gnats fly as shots do and are not pushed. It acts at the middle of the nearest box of the ship it
+  pushes, so a blast beside a hull turns it.
 - A ram costs by the energy its bump takes out of the pair (`damage_by_energy` 1): `damage_ref` 80 is still what the
   reference ram (a reduced mass of 441 at 330) takes out, and a head-on ram through the centres costs what it did by speed
   and reduced mass, to a point; one that turns the ship or strikes slanted takes less out and costs less (a kite at 400 that

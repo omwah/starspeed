@@ -38,8 +38,8 @@ local ss = starspeed
 -- boxes (the fight is flown in the wide world), so a small, quick ship is not hit as often as a sphere round it would
 -- be, and it takes more shots to break than its hull alone says. With these numbers a tug that sits and shoots,
 -- turning to the ship in its sights, wins in some twenty seconds against two sparks, forty against the hammer and its
--- sparks and twenty to thirty against two or three skiffs (they run when the first is lost), and loses some six of its
--- 22 parts to the hammer and one to four to the sparks or the skiffs (`tests/long_ebb_pacing_test.cpp` flies it).
+-- sparks and twenty against two or three skiffs (they run when the first is lost), and loses some seven of its
+-- 22 parts to the hammer and two or three to the sparks or the skiffs (`tests/long_ebb_pacing_test.cpp` flies it).
 local ships = {
   kite = { hull = 600, radius = 788, top_speed = 0, turn_rate = 0x0300, model = 0x100, mass = 400, hold_mass = 900 },
   hammer = { hull = 3200, radius = 1812, top_speed = 280, turn_rate = 0x1000, model = 0x100, mass = 3200 },

@@ -1480,7 +1480,8 @@ TEST(long_ebb_feel, in_play_rams_of_the_tug_and_each_ship_cost_what_the_table_sa
     SKIP_WITHOUT_LARGE_FILES();
     // What the rams cost, in points of damage, at the closing speeds below (the table of
     // `tools/fights.md`: a hammer at its top speed on a still tug 58, on a tug flying at it at 72,
-    // 91). The costs are in the order of the speeds below; -1: the two never meet.
+    // 91). The costs are in the order of the speeds below; -1: the two never meet. A skiff weighs
+    // 40 against the tug's 512, so that its rams cost little.
     struct ship_case {
         const char* name;
         int species, nose, top;
@@ -1489,8 +1490,8 @@ TEST(long_ebb_feel, in_play_rams_of_the_tug_and_each_ship_cost_what_the_table_sa
     };
     const ship_case ships[] = {
         {"hammer", 3, 1125, 280, {58, 85, 0, 91, 0, 80, 118}, {117, 117, 115}},
-        {"skiff", 4, 388, 575, {120, 120, 0, 120, 0, 71, 104}, {100, 88, 76}},
-        {"kite", 2, 517, 0, {-1, 0, 0, 0, 0, 59, 87}, {85, 79, 67}}};
+        {"skiff", 4, 388, 575, {20, 25, 0, 26, 0, 7, 10}, {10, 9, 8}},
+        {"kite", 2, 517, 0, {-1, 0, 0, 0, 0, 41, 60}, {58, 54, 46}}};
     for (const auto& s : ships) {
         feel_game game("starspeed_long_ebb_feel_ram_table");
         ASSERT_TRUE(game.begin());

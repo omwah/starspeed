@@ -149,10 +149,14 @@ speeds are in `scripts/fights.lua`, and the launched craft's in `rules/fight_sha
 
 A mass unit is a tonne. The tug weighs 512 (`player_mass`), a hammer 3200, a kite 400, a skiff 40 and a spark 25
 (`scripts/fights.lua`); the drones the tug sends out weigh 12 (the maul), 4 (the hornet) and 1 (the gnat), each its
-`missile_mass` in `rules/fight_shape.json`, in thousandths. A bolt weighs 0.7 (`bolt_mass`), and a bolt of the fighter's
-blasters 0.02 (`blaster_bolt_mass`). Mass decides what a bump, a shot and a blast do to a body's motion and what a ram
+`missile_mass` in `rules/fight_shape.json`, in thousandths. A bolt of the lance, the turret or a fleet's guns weighs
+0.08 (`bolt_mass`), 80 kilograms, and a bolt of the fighter's blasters 0.02 (`blaster_bolt_mass`). Mass decides what a bump, a shot and a blast do to a body's motion and what a ram
 costs; it does not change a ship's hull, a weapon's damage or anyone's speed or turning. The kite, skiff and spark are
 given a `hold_mass` as well, their earlier weights, so that being light does not make them stop a tumble any faster.
+
+A ship's death pushes what is near it, a smaller body by less: each takes the share its size takes of the blast, the
+square of its radius against the tug's, and none more than the tug would (`blast_by_size` of `rules/fight_world.json`).
+Mauls and gnats are not pushed by blasts.
 
 ## Tuning the gnat
 
@@ -212,7 +216,7 @@ box shows with a ship within 2400 (`blaster_sight_range` of `rules/fight.json`),
 the bolts fly 33 frames, some 4000 units and a little over two seconds (`blaster_life_extra`): far enough that a shot taken
 with the box lit reaches the deepest hull of the three fleets, the hammer from below. A bolt takes the fighter's velocity,
 and a ship that is crossing has to be led. The fighter's bolts are light, 0.02 mass units (`blaster_bolt_mass` of
-`rules/fight_world.json`, against the 0.7 of the other guns), so a volley kicks it back by only some 10 speed units and a
+`rules/fight_world.json`, against the 0.08 of the other guns), so a volley kicks it back by only some 10 speed units and a
 hit shoves what it strikes as little; the damage is the same whatever the bolt weighs. With any throttle on, the drive
 takes the kick off at once; at a dead stop nothing does and the kicks add up (some 60 after six volleys, 200 after
 twenty), and the bolts fired later carry that backward way, so that a shot at the far edge of the box at a deep hull can

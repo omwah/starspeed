@@ -1,6 +1,7 @@
 // The Long Ebb's masses, read as tonnes: what the fleets' ships and the drones weigh, and that bumps
 // between the very light and the very heavy stay bumps: nothing is flung faster than it came,
 // passes through, or goes on rattling against what it struck.
+#include "games/common/combat/wide/wide_math.h"
 #include "games/common/screens/screens.h"
 #include "games/common/session.h"
 #include "games/long_ebb/tests/long_ebb_pilot.h"
@@ -9,6 +10,9 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
 #include <gtest/gtest.h>
 #include <memory>
 #include <string>
@@ -202,5 +206,97 @@ TEST(long_ebb_mass, the_very_light_and_the_very_heavy_bump_without_flinging_or_p
                         ASSERT_NE(fight.body(hornet).state(), 0);
                         meet(fight, light, big, closing, aside);
                     }
+    }
+}
+
+namespace {
+
+/// The speed units a blast of a body of the hammer's mass gives the body at `target`, `away` units
+/// from the middle of one of its boxes (the blast on the side of its tail). The fleet's ship at
+/// `victim` stands for the dying hammer.
+double blast_on(quiet_fight& fight, int victim, int target, int away) {
+    auto& w = fight.world();
+    auto& t = fight.body(target);
+    wide::vec nearest{};
+    bool found = false;
+    for (const auto& box : w.shape_of_body(target).boxes) {
+        const auto r = wide::rotate(t.facing, {box.centre.x, box.centre.y, box.centre.z});
+        if (!found || r.y < nearest.y) {
+            nearest = {static_cast<std::int32_t>(r.x), static_cast<std::int32_t>(r.y),
+                       static_cast<std::int32_t>(r.z)};
+            found = true;
+        }
+    }
+    auto& v = fight.body(victim);
+    v.mass = 3200;
+    v.at = v.previous = {t.at.x + nearest.x, t.at.y + nearest.y - away * fine, t.at.z + nearest.z};
+    const auto before = w.velocity_of(t);
+    w.explode(victim);
+    w.events.clear();
+    const auto after = w.velocity_of(t);
+    const double x = after.x - before.x, y = after.y - before.y, z = after.z - before.z;
+    return std::sqrt(x * x + y * y + z * z) / per_speed;
+}
+
+} // namespace
+
+TEST(long_ebb_mass, a_hammers_blast_pushes_the_small_less_and_nothing_it_throws_passes_through) {
+    SKIP_WITHOUT_LARGE_FILES();
+    // A blast gives each body the share its size takes (`blast_by_size`): the tug's as ever (9600
+    // of mass times speed at the middle, for its 512), the others by the square of their radius
+    // against the tug's 512, and never more than the whole. A maul and a gnat are shots to the
+    // fight, which no blast pushes.
+    struct thrown {
+        const char* name;
+        int species, radius, craft; ///< the ship's size, or the kind of craft (-1: a ship)
+        double middle, thousand;    ///< speed units: at the middle, and 1000 units off
+    };
+    const thrown all[] = {{"tug", 3, 512, -1, 18.8, 12.5},
+                          {"hammer", 3, hammer_size, -1, 3.0, 2.0},
+                          {"spark", 3, spark_size, -1, 167.4, 111.6},
+                          {"skiff", 4, skiff_size, -1, 153.9, 102.6},
+                          {"kite", 2, kite_size, -1, 24.0, 16.0},
+                          {"maul", 3, 25, 0, 0.0, 0.0},
+                          {"gnat", 3, 25, 1, 0.0, 0.0},
+                          {"hornet", 3, 25, 2, 5.7, 3.8}};
+    int n = 0;
+    for (const auto& k : all) {
+        SCOPED_TRACE(k.name);
+        quiet_fight fight("starspeed_long_ebb_mass_blast" + std::to_string(n++));
+        ASSERT_TRUE(fight.begin(k.species));
+        auto& w = fight.world();
+        const int target = k.craft >= 0      ? w.launch_missile(k.craft, -1)
+                           : k.radius == 512 ? 0
+                                             : fight.ship_of(k.radius);
+        ASSERT_GE(target, 0);
+        EXPECT_EQ(fight.body(target).radius, k.radius);
+        int victim = -1;
+        for (const int i : fight.ships)
+            if (i != target)
+                victim = i;
+        ASSERT_GE(victim, 2);
+        double speed[2] = {};
+        for (const int far : {0, 1}) {
+            fight.apart();
+            fight.still(target, 0, 0, 0);
+            speed[far] = blast_on(fight, victim, target, far * 1000);
+        }
+        if (std::getenv("EBB_BLAST_REPORT"))
+            std::fprintf(stderr, "BLAST %s radius %d mass %d: %.1f at the middle, %.1f at 1000\n",
+                         k.name, fight.body(target).radius, w.mass_of(target), speed[0], speed[1]);
+        EXPECT_NEAR(speed[0], k.middle, 0.2);
+        EXPECT_NEAR(speed[1], k.thousand, 0.2);
+        // Thrown at what the middle of the blast gives it, into the tug (the tug into the hammer):
+        // it meets it and does not pass through. (A maul and a gnat are not thrown.)
+        if (k.craft == 0 || k.craft == 1)
+            continue;
+        const int into = target == 0 ? fight.ship_of(hammer_size) : 0;
+        ASSERT_GE(into, 0);
+        fight.apart();
+        fight.still(into, 0, 0, 0);
+        fight.still(target, 0, -40000, 0);
+        if (k.craft >= 0)
+            fight.body(target).grace = 0;
+        meet(fight, target, into, static_cast<int>(std::ceil(speed[0])), 0);
     }
 }

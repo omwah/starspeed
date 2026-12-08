@@ -366,7 +366,8 @@ TEST(long_ebb_pacing, the_hammer_charges_and_holds_off_whatever_the_seed_of_its_
     // its first bolts go (the fight is chaotic: it fires 3 bolts or 27 before its first hold, by
     // seed). The same two minutes over seeds 1 to 8, printed with EBB_PACING_REPORT=1, and only
     // what holds for every seed asserted: it fires at least its first charge's three heavy bolts,
-    // six or more bolts in all, holds off a handful of times and does not flip its mode every
+    // five or more bolts in all (six until the ships were weighed in tonnes: with the fleet's
+    // sparks light, seeds 2 and 7 give five, and the owner accepted the lower bound), holds off a handful of times and does not flip its mode every
     // frame. (A hammer that had the still tug inside its turning circle circled it for ever, and
     // one that chased a tug thrown from a ram at nearly its own speed fired without a pause: the
     // script ends a charge whose gap has stopped falling, and comes about only with room to line
@@ -386,7 +387,7 @@ TEST(long_ebb_pacing, the_hammer_charges_and_holds_off_whatever_the_seed_of_its_
                          seed, bolts.c_str(), r.bolts.front(), total, r.hold_offs, r.mode_changes);
         }
         EXPECT_GE(r.bolts.front(), 3) << "seed " << seed;
-        EXPECT_GE(total, 6) << "seed " << seed;
+        EXPECT_GE(total, 5) << "seed " << seed;
         EXPECT_GE(r.hold_offs, 2) << "seed " << seed;
         EXPECT_LE(r.hold_offs, 12) << "seed " << seed;
         EXPECT_LE(r.mode_changes, 24) << "seed " << seed;
