@@ -750,8 +750,6 @@ def console_instruments(K, L, vent, craft):
                   wells=[group(vent), group(craft), L["hull_window"]], k=0.004, name="bars")
     for k, m in enumerate((M["lamp_red"], M["lamp_amber"], M["lamp_off"], M["lamp_green"])):
         K.lamp(791 + k * 17, 387.5, 2.7, yb - 0.01, m)
-    for k in range(3):
-        K.switch(794 + k * 22, 492, yb - 0.01, k != 1)
     for sx, sy in ((858, 392), (858, 446), (858, 524), (772, 446), (772, 524)):
         K.fastener(sx, sy, yb, 1.3, M["bare"])
 

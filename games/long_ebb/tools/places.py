@@ -52,14 +52,14 @@ COCKPIT_NEXT = {
     "gauge_speed": (104, 482, 36, 36),
     "gauge_integrity": (148, 482, 36, 36),
     # the window of the number that says how sound the hull is: a well of the bars' panel as wide as the bars' two
-    # and under them, at the panel's foot, with the word painted on the panel over the switches (HULL_LABEL)
+    # and under them, at the panel's foot, with the word painted on the panel over it (HULL_LABEL)
     "hull_window": (778, 504, 76, 17),
 }
 # The word painted on the bars' panel for the hull's window: its letters, five pixels high with two between them,
-# and their left top corner. HULL_WORDS_DOWN is where a line of the cockpit's small font starts in the window, from
+# and their left top corner (as far under the craft's bars' well as over the hull's window). HULL_WORDS_DOWN is where a line of the cockpit's small font starts in the window, from
 # its top, so that its capitals and numerals (eleven units high, from two under the line's top) stand in the
 # window's middle.
-HULL_LABEL = ("HULL", (807, 481))
+HULL_LABEL = ("HULL", (807, 489))
 LABEL_LETTERS = {
     "H": ("# #", "# #", "###", "# #", "# #"),
     "U": ("# #", "# #", "# #", "# #", "###"),

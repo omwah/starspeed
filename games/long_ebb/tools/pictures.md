@@ -694,9 +694,10 @@ these rectangles from `places`. Choices made where the design left room:
   them on the picture as it stands), the twenty keys the ship's lights are painted on, six switches and the craft's well; left of the
   target's screen a painted panel with round seats for the star compass (64 across) and the two gauges (36), and
   the plate's well between them; right of the radar a painted panel with a well for the four bars and one for the
-  three craft, four lamps, three switches and, at the panel's foot, a third well as wide as the bars' two for the
-  number of the hull `[778, 504, 76, 17]` (the word HULL over the switches is painted on the picture by
-  `pictures.py`, sharp, where `places.HULL_LABEL` says; the game writes the number in the well's middle); and at
+  three craft, four lamps and, at the panel's foot, a third well as wide as the bars' two for the
+  number of the hull `[778, 504, 76, 17]` (the word HULL over it, half way up from it to the craft's well, is
+  painted on the picture by `pictures.py`, sharp, where `places.HULL_LABEL` says; the game writes the number in the
+  well's middle); and at
   the ends two reinforced housings, strapped at head and
   foot: the left with the speed's well at x 28 and the tank's at x 60 (28 wide, with room for its line at x 86),
   the right with the lance's meter `[888, 380, 24, 120]` and the power bar `[918, 380, 18, 120]`. There is no stick
