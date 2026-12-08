@@ -502,7 +502,8 @@ TEST(long_ebb_keepsakes, parts_move_between_the_sockets_and_the_rack_and_nothing
     click_at(game, socket);
     point_away(game);
     expect_rack(game.walk->picture(), alone, {"spin_coil", "gnat"}, 0);
-    // A click on what stands in the rack does nothing to it.
+    // A click on what stands in the rack moves nothing (a part is thereby chosen, the thing no
+    // socket takes is not).
     click_at(game, middle(cells[0]));
     click_at(game, middle(cells[1]));
     point_away(game);

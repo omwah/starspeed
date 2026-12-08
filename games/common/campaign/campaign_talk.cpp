@@ -708,8 +708,8 @@ std::unique_ptr<ui::screen> campaign::make_trade(int species, std::span<const st
     return table;
 }
 
-std::unique_ptr<ui::screen> campaign::make_engine_room(combat::ship_model& ship,
-                                                       std::function<void()> on_leave) {
+std::unique_ptr<screens::engine_room_screen>
+campaign::engine_room_screen_over(combat::ship_model& ship, std::function<void()> on_leave) {
     // (The room is laid out for the original games' ship, or for the game's own: a ship the room
     // was not laid out for has none.)
     if (!ship_part().engine_ui)
@@ -721,8 +721,15 @@ std::unique_ptr<ui::screen> campaign::make_engine_room(combat::ship_model& ship,
     if (!ship_part().engine_room)
         ship_part().engine_room =
             std::make_shared<const screens::engine_room>(*ship_part().engine_ui);
-    auto room =
-        std::make_unique<screens::engine_room_screen>(ship_part().engine_room, ship, on_leave);
+    return std::make_unique<screens::engine_room_screen>(ship_part().engine_room, ship,
+                                                         std::move(on_leave));
+}
+
+std::unique_ptr<ui::screen> campaign::make_engine_room(combat::ship_model& ship,
+                                                       std::function<void()> on_leave) {
+    auto room = engine_room_screen_over(ship, on_leave);
+    if (!room)
+        return nullptr;
     // (What the record shows as kept is what the ship holds of those items: a loose part of a ship
     // of the game's own shape is in its spares, which the hold may lag behind in a fight, and the
     // tank's item is the fuel aboard.)
@@ -753,6 +760,62 @@ std::unique_ptr<ui::screen> campaign::make_engine_room(combat::ship_model& ship,
                                   return hooks::screen_args{};
                               }),
                               page_refusal());
+    return room;
+}
+
+void campaign::give_new_stores(combat::declared_ship& ship) {
+    if (!data().items)
+        return;
+    const auto& items = *data().items;
+    const auto& stores = trading().starting_goods().components;
+    for (std::size_t slot = 0; slot < stores.size() && slot < items.fitted_count(); ++slot)
+        if (items.fitted_item(slot) != items.currency_item())
+            ship.spares[static_cast<std::size_t>(items.fitted_item(slot))] =
+                std::clamp(static_cast<int>(stores[slot]), 0, combat::ship_shape::most_count);
+}
+
+bool campaign::has_practice_room() const {
+    // (A game without rules of its own practises in the player's own ship, as the originals do.)
+    const auto& layout = data().ship_layout;
+    return data().program.own_rules && data().items && layout && layout->practice;
+}
+
+combat::ship_holder* campaign::practice_ship() {
+    if (!has_practice_room())
+        return nullptr;
+    auto& kept = ship_part().practice_ship;
+    if (!kept) {
+        kept.emplace(ships().escape_model()); // (a new ship, as a new game's)
+        auto& ship = *kept->declared();
+        give_new_stores(ship);
+        std::vector<int> craft; // (every kind of craft the game's fights launch from the hold)
+        for (const auto& type : data().fight_shape.launch_types)
+            if (!type.item.empty())
+                craft.push_back(data().items->find(type.item));
+        combat::stock_for_practice(ship, craft);
+    }
+    return &*kept;
+}
+
+std::unique_ptr<ui::screen> campaign::make_practice_engine_room(bool reset) {
+    if (reset)
+        ship_part().practice_ship.reset();
+    auto* const ship = practice_ship();
+    if (!ship)
+        return nullptr;
+    auto room = engine_room_screen_over(**ship, nullptr);
+    if (!room)
+        return nullptr;
+    room->set_name("practice_engine_room");
+    // (Only what the practice ship holds is shown: nothing of a game's hold or tank.)
+    if (!ship_part().engine_room->data().keepsakes.slots.empty())
+        room->set_keepsakes([this, declared = ship->declared()](const std::string& id) {
+            const int item = data().items->find(id);
+            if (item < 0 || static_cast<std::size_t>(item) >= declared->spares.size() ||
+                item == data().items->currency_item())
+                return 0;
+            return declared->spares[static_cast<std::size_t>(item)];
+        });
     return room;
 }
 

@@ -1626,7 +1626,7 @@
   "colour": 14,
   "joiner": " - ",
   "empty": "Empty socket",
-  "empty_about": "Nothing is fitted here. Click to fit a spare part from the hold."
+  "empty_about": "Nothing is fitted here. Click to fit a spare; to say which, choose it in the rack first."
  },
  "keepsakes": {
   "frame": 168,
@@ -1804,7 +1804,8 @@
    898
   ],
   "arrow": 224,
-  "dim": 9
+  "dim": 9,
+  "choose": 212
  },
  "leave_actions": [
   "flight.engine_room"

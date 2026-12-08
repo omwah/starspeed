@@ -171,6 +171,17 @@ core::result<ship_layout> ship_layout::make(const ship_shape& shape,
             return core::fail(number.error().code, number.error().message);
         out.refit_spares.push_back(*number);
     }
+    if (shape.practice) {
+        ship_layout::practice_stock stock;
+        stock.craft = shape.practice->craft;
+        for (const auto& [id, count] : shape.practice->stores) {
+            auto number = fitted_item(items, id, "the practice stores");
+            if (!number)
+                return core::fail(number.error().code, number.error().message);
+            stock.stores.emplace_back(*number, count);
+        }
+        out.practice = std::move(stock);
+    }
     return out;
 }
 
@@ -221,6 +232,47 @@ int declared_ship::fitted_count() const {
 
 int declared_ship::reserves() const {
     return plating + std::accumulate(spares.begin(), spares.end(), 0);
+}
+
+namespace {
+
+/// For each item, how many sockets of the layout take it.
+std::vector<int> places_for(const ship_layout& layout) {
+    std::vector<int> places(layout.item_ids.size(), 0);
+    for (const auto& bay : layout.bays)
+        for (const auto& socket : bay.sockets)
+            for (const int item : socket.takes)
+                ++places[static_cast<std::size_t>(item)];
+    return places;
+}
+
+} // namespace
+
+void stock_for_practice(declared_ship& ship, const std::vector<int>& craft) {
+    if (!ship.layout || !ship.layout->practice)
+        return;
+    const auto& stock = *ship.layout->practice;
+    const auto at_least = [&](int item, int count) {
+        if (item >= 0 && static_cast<std::size_t>(item) < ship.spares.size())
+            ship.spares[static_cast<std::size_t>(item)] =
+                std::max(ship.spares[static_cast<std::size_t>(item)], count);
+    };
+    const auto places = places_for(*ship.layout);
+    for (std::size_t item = 0; item < places.size() && item < ship.spares.size(); ++item)
+        ship.spares[item] = std::min(ship.spares[item] + places[item], ship_shape::most_count);
+    for (const int item : craft)
+        at_least(item, stock.craft);
+    for (const auto& [item, count] : stock.stores)
+        at_least(item, count);
+}
+
+void leave_spare_parts_behind(declared_ship& ship) {
+    if (!ship.layout)
+        return;
+    const auto places = places_for(*ship.layout);
+    for (std::size_t item = 0; item < places.size() && item < ship.spares.size(); ++item)
+        if (places[item] > 0)
+            ship.spares[item] = 0;
 }
 
 namespace standard_ship {

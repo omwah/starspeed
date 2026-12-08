@@ -121,6 +121,7 @@ With `rack` the room has one column of places for everything loose, in place of 
 | `cells` | the places, from the top: 1 to 32 boxes |
 | `up`, `down` | the boxes of the two arrows |
 | `arrow`, `dim` | palette entries: an arrow (and the outline of the place the pointer is on), and an arrow that can go no further |
+| `choose` | optional palette entry: parts can be chosen in the rack, and the chosen one is outlined in it |
 
 What stands in it is every column of spares that has a cell and has something, in the columns' order, and then every
 keepsake that is held, in theirs. Each takes the next place from the top, so there are no gaps, with its picture in the
@@ -131,8 +132,11 @@ column or a keepsake and no `at` to a column's cell, and its `rows` is 1 (it is 
 When more stand in the rack than it has places the arrows are drawn and it scrolls, a place at a time: a click on an
 arrow (or the select key with the pointer on it), a notch of the mouse's wheel with the pointer on the rack, or the up
 and down keys, which move from place to place in the rack and at its first and last place scroll it. It opens at the
-top. A click on what stands in it does nothing: parts are moved by clicking the sockets, which give a part back to the
-spares or take one from them.
+top. Parts are moved by clicking the sockets, which give a part back to the spares or take one from them. Without
+`choose` a click on what stands in the rack does nothing. With it a click on a part that some socket takes chooses
+it, and a second click lets it go; an empty socket that takes the chosen part (and whose pick names no column) is
+given that part, and any other empty socket the first part it takes that the hold has, as before. The choice is let go
+when the last of that part has been fitted.
 
 ## A ship of the game's own shape
 

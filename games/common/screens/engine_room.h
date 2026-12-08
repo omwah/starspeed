@@ -60,6 +60,8 @@ public:
         /// ship and `kept` had it when last looked at, and how many places it is scrolled down.
         std::vector<target> racked;
         int scroll = 0;
+        /// With a rack to choose from: the column of the part chosen in it (-1: none).
+        int chosen = -1;
         void advance(const assets& a);
     };
 
@@ -121,8 +123,10 @@ public:
     cues::name click(combat::ship_systems& ship, animation& a, sources& from, int x, int y) const;
     /// A click for a ship of the game's own shape: a socket that holds a part gives it back to the
     /// spares; an empty one takes the part of its pick's column (when the pick names none, the
-    /// first part it takes that the hold has), and refuses one it does not take or has none of (the
-    /// refusal's sound). A column of spares is turned as before (one row has nothing to turn).
+    /// part chosen in the rack if the socket takes it, else the first part it takes that the hold
+    /// has), and refuses one it does not take or has none of (the refusal's sound). In a rack to
+    /// choose from, a click on a part some socket takes chooses it, and a second click lets it go.
+    /// A column of spares is turned as before (one row has nothing to turn).
     cues::name click(combat::declared_ship& ship, animation& a, int x, int y) const;
     /// The words broken into lines no wider than `width` (a word wider than that stands alone).
     std::vector<std::string> wrap(render::renderer& r, const std::string& words, int width) const;
@@ -168,7 +172,9 @@ private:
 /// button) is pressed.
 class engine_room_screen final : public ui::screen {
 public:
-    std::string_view name() const override { return "engine_room"; }
+    std::string_view name() const override { return name_; }
+    /// What the screen reports itself as (`engine_room` unless it is told otherwise).
+    void set_name(std::string name) { name_ = std::move(name); }
     engine_room_screen(std::shared_ptr<const engine_room> room, combat::ship_systems& ship,
                        std::function<void()> on_leave = nullptr);
     /// The room of a ship of any shape (the original games' or a game's own).
@@ -192,6 +198,7 @@ public:
     }
 
 private:
+    std::string name_ = "engine_room";
     file_keys file_keys_;
     std::shared_ptr<const engine_room> room_;
     combat::ship_systems* ship_ = nullptr;      ///< the original games' ship, or

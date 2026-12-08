@@ -282,7 +282,7 @@ core::result<layout> read(const json& in, const std::string& file, bool own_ship
         auto& made = out.rack;
         if (out.rows != 1)
             return r.fail("rack", "a rack is for a record whose 'rows' is 1"), failed();
-        if (!r.keys(*rack, {"cells", "up", "down", "arrow", "dim"}, "rack"))
+        if (!r.keys(*rack, {"cells", "up", "down", "arrow", "dim", "choose"}, "rack"))
             return failed();
         const auto cells = rack->find("cells");
         const auto most = static_cast<std::size_t>(layout::most_rack_cells);
@@ -299,7 +299,8 @@ core::result<layout> read(const json& in, const std::string& file, bool own_ship
         }
         if (!rd.box(*rack, "up", made.up, "rack") || !rd.box(*rack, "down", made.down, "rack") ||
             !r.number(*rack, "arrow", 0, 255, made.arrow, "rack", true) ||
-            !r.number(*rack, "dim", 0, 255, made.dim, "rack", true))
+            !r.number(*rack, "dim", 0, 255, made.dim, "rack", true) ||
+            !r.number(*rack, "choose", 0, 255, made.choose, "rack"))
             return failed();
     }
     const bool racked = !out.rack.cells.empty();

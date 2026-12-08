@@ -551,14 +551,16 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
     if (!scratch && ships().player_model().declared())
         hold_into_spares();
     a.ship = scratch ? ships().escape_model() : ships().player_model();
-    // (A scratch fight's new ship has the stores a new game's has: its loose parts and craft.)
-    if (scratch && a.ship.declared() && data().items) {
-        const auto& items = *data().items;
-        const auto& stores = trading().starting_goods().components;
-        for (std::size_t slot = 0; slot < stores.size() && slot < items.fitted_count(); ++slot)
-            if (items.fitted_item(slot) != items.currency_item())
-                a.ship.declared()->spares[static_cast<std::size_t>(items.fitted_item(slot))] =
-                    std::clamp(static_cast<int>(stores[slot]), 0, combat::ship_shape::most_count);
+    if (scratch) {
+        if (const auto* const kept = practice_ship()) {
+            // (A copy of the practice ship as it is fitted, with what it carries besides; its
+            // spare parts stay behind, or they would stand between a hit and the ship.)
+            a.ship = *kept;
+            combat::leave_spare_parts_behind(*a.ship.declared());
+        } else if (a.ship.declared()) {
+            // (A new ship has the stores a new game's has: its loose parts and craft.)
+            give_new_stores(*a.ship.declared());
+        }
     }
     if (!fights_part().cockpit)
         fights_part().cockpit = load_cockpit();
@@ -646,6 +648,10 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
                            core::rng& rng) {
         return combat_service().ship_hit(ship, by, effect, amount, rng);
     };
+    // (A scratch fight may be made from a menu with no game begun, which has no score to go by: the
+    // game's own unit is asked all the same, or a hit would be weighed as the originals weigh it.)
+    if (scratch)
+        a.damage_unit = combat_service().damage_unit(current_cluster_, 0);
     for (const auto e : world_.view<variables>())
         a.damage_unit = combat_service().damage_unit(current_cluster_, world_.get<variables>(e).get("score.total"));
     if (travelling().drive_frames() > 0) {
@@ -670,8 +676,8 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
         }
     }
     // (What has come to pass since the last cockpit is said once, over the greeting or the
-    // warning.)
-    {
+    // warning. A scratch fight is not told: the game's own cockpit is yet to say it.)
+    if (!scratch) {
         auto seen = view();
         if (auto notice = world_event_service().cockpit_notice(seen); !notice.empty())
             a.greeting = std::move(notice);
@@ -983,6 +989,14 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
         // flow is not done, and it is not told of.)
         a.on_end = {}, a.after_end = {}, a.on_pod = {}, a.after_pod = {}, a.on_outcome = {};
         a.on_hostilities = {}, a.on_engine_room = {}, a.on_emergency = {}, a.on_drive_trap = {};
+        // (Nor does the drive take the game anywhere with this ship, and nothing is saved from
+        // it; a saved game may still be loaded.)
+        a.on_spindrive = {}, a.emergency_refusal = {};
+        a.on_file_dialog = [open = std::move(a.on_file_dialog)](
+                               bool saving, std::shared_ptr<std::unique_ptr<ui::screen>> sink,
+                               const screens::combat_screen& self) {
+            return saving ? std::unique_ptr<ui::screen>() : open(saving, std::move(sink), self);
+        };
     }
     auto cockpit = std::make_unique<screens::combat_screen>(std::move(a), rng_);
     cockpits().cockpit_shown() = cockpit->watch();

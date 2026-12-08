@@ -239,6 +239,16 @@ for each working part of the last bay (five at most), its damage 150 and 50 for 
 if there are fewer), the power gauge 5 for each working part, the shields one for each working part of the second bay (even
 sockets the front, odd ones the back, eight at most), and the drive the working parts of the fourth bay (eight at most).
 
+A game with `own_rules = true` may give `practice`, which makes it a practice engine room (the screen
+`practice_engine_room`, which a menu line may open; with `{"reset": 1}` its ship is made new first). The room's ship
+starts as a new game's, with the loose things a new game starts with, and is stocked besides with spares of every part
+some socket takes (as many of each as there are sockets that take it), at least `craft` of each item the fight's
+launched craft are, and at least what `stores` counts by item id (items a ship fits, as `new_ship`'s spares are). It is kept while the program runs and is no part of a
+game: nothing done in the room or flown with it is saved or touches a game's ship, hold or story. A practice fight then
+flies a copy of that ship as it is fitted, with the craft and other things it carries but not its spare parts, so that
+what a fight breaks or spends is there again for the next. A game without `practice` has no such room, and its practice
+fights fly a new ship.
+
 The file is refused, naming it and the place, for an unknown key, a count out of range, a bay named twice, an id that is no
 item or no fitted item (or the currency), a `fitted` key that names no bay, a part fitted in a socket that does not take it, or a table that names no bay. Only the pack's own file
 counts. A game with `own_rules = true` that gives none is listed by `campaign::inherited_rules()` as still having the
@@ -330,7 +340,7 @@ page reports the page's name, as the screen of a sequence reports `sequence.<nam
 | `menu` | the page named `page`, over this one |
 | `back` | back to the page under this one |
 | `sequence` | the sequence named `sequence` (`sequences/<sequence>.json`), over this page |
-| `screen` | the game's screen named `screen`, as the catalogue of screens makes it: only one that needs no game being played and no system or species named (`intro`, `opening`, `credits`, `main_menu`, `alien_menu`, `practice_clusters`, `view_clusters`, `ship_view`, `practice_fight`, `development_title`), and that the game can show |
+| `screen` | the game's screen named `screen`, as the catalogue of screens makes it: only one that needs no game being played and no system or species named (`intro`, `opening`, `credits`, `main_menu`, `alien_menu`, `practice_clusters`, `view_clusters`, `ship_view`, `practice_fight`, `practice_engine_room`, `development_title`), and that the game can show |
 | `quit` | the question whether to end the game |
 
 A `screen` line may give `with`, the numbers the screen is asked for by name: `{"species": 3, "level": 1}` for
@@ -339,7 +349,8 @@ give `locked_until`, the name of a variable of the game (a story flag): until th
 line is greyed and cannot be chosen, and reads `locked_says` (what unlocks it) in place of its label if that is given. A
 game not begun has set nothing, so a locked line stays locked in a menu before a game is loaded. A practice fight of a
 game with its own rules is fought in a new ship of its own and leaves the game as it is: its ship, hold, world, the
-species' standing, and what its flow is told, are not touched.
+species' standing, and what its flow is told, are not touched. Nor does the drive take that game anywhere from it, or
+a save be made from it. With a [practice engine room](#the-ship) it flies that room's ship.
 
 Leaving a game (Escape on the chart) goes back to the page it was started from. Mods may add lines under a pack's
 pages (the program adds none of its own there: a pack's lines are its own).

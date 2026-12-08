@@ -39,6 +39,9 @@ public:
     /// What answers a game's own ship's questions of arithmetic: the game's `ship_rules` service,
     /// asked each time (null while the ship is the original games').
     std::unique_ptr<combat::ship_rules> declared_rules;
+    /// The ship of the practice engine room, with its stock (empty until it is first asked for).
+    /// It is no part of a game: never saved, and kept through a new game and a load.
+    std::optional<combat::ship_holder> practice_ship;
     std::string pod_home_text; ///< what the pod key says when there is no home base to go to
     /// The ship viewer's list: each species' ships with the distance each comes to, and the eye's
     /// slant.

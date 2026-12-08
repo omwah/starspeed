@@ -367,7 +367,12 @@ front_parts make_front_parts() {
             [state](std::string_view name) {
                 // (A screen of a subsystem the game leaves out is not there.)
                 auto* const game = state->campaign();
-                return !game || game->screen_left_out_by(name).empty();
+                if (!game)
+                    return true;
+                // (Nor is the practice engine room of a game whose ship gives no practice stock.)
+                if (name == "practice_engine_room" && !game->has_practice_room())
+                    return false;
+                return game->screen_left_out_by(name).empty();
             });
     };
     parts.lines = [state](std::unique_ptr<hooks::menu_lines> next) {

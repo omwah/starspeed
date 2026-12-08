@@ -806,6 +806,8 @@ nlohmann::json to_json(const layout& l) {
                        {"down", box_json(l.rack.down)},
                        {"arrow", l.rack.arrow},
                        {"dim", l.rack.dim}};
+        if (l.rack.choose >= 0)
+            out["rack"]["choose"] = l.rack.choose;
     }
     if (!l.leave_actions.empty())
         out["leave_actions"] = l.leave_actions;
@@ -1162,7 +1164,7 @@ TEST(engine_room_layout, the_schema_names_every_key_the_reader_knows) {
             "picks");
     has_all(top.at("zones").at("items").at("properties"), record.at("zones")[0], "zones");
     auto racked_record = with_tip;
-    racked_record.rack = {{{1, 2, 30, 20}}, {1, 1, 4, 4}, {1, 21, 4, 24}, 1, 2};
+    racked_record.rack = {{{1, 2, 30, 20}}, {1, 1, 4, 4}, {1, 21, 4, 24}, 1, 2, 3};
     ASSERT_TRUE(top.contains("rack"));
     has_all(top.at("rack").at("properties"), to_json(racked_record).at("rack"), "rack");
     has_all(top.at("keepsakes").at("properties"), record.at("keepsakes"), "keepsakes");
@@ -1977,6 +1979,13 @@ TEST(engine_room_layout, the_reader_reads_a_rack_and_refuses_the_wrong_ones) {
         sc::read_engine_room_layout(to_json(with).dump(), "layouts/engine_room.json", true);
     ASSERT_TRUE(read) << read.error().message;
     EXPECT_TRUE(*read == with);
+    EXPECT_EQ(read->rack.choose, -1);
+    auto choosing = rack_room_layout();
+    choosing.rack.choose = 15;
+    const auto chooses =
+        sc::read_engine_room_layout(to_json(choosing).dump(), "layouts/engine_room.json", true);
+    ASSERT_TRUE(chooses) << chooses.error().message;
+    EXPECT_TRUE(*chooses == choosing);
     const auto none = sc::read_engine_room_layout(to_json(ship_room_layout()).dump(), "x", true);
     ASSERT_TRUE(none);
     EXPECT_TRUE(none->rack.cells.empty());
@@ -1997,6 +2006,7 @@ TEST(engine_room_layout, the_reader_reads_a_rack_and_refuses_the_wrong_ones) {
         {[](nlohmann::json& j) { j["rack"].erase("down"); }, "'down'"},
         {[](nlohmann::json& j) { j["rack"].erase("arrow"); }, "'arrow'"},
         {[](nlohmann::json& j) { j["rack"].erase("dim"); }, "'dim'"},
+        {[](nlohmann::json& j) { j["rack"]["choose"] = 256; }, "'choose'"},
         {[](nlohmann::json& j) { j["rack"]["size"] = 1; }, "there is nothing called 'size'"},
         {[](nlohmann::json& j) { j["columns"][0]["area"] = {1, 1, 5, 5}; }, "the rack places it"},
         {[](nlohmann::json& j) { j["columns"][0]["cells"][0]["at"] = {1, 1}; },
@@ -2155,6 +2165,42 @@ TEST(engine_room_layout, parts_move_between_the_sockets_and_a_rack_that_closes_u
         EXPECT_TRUE(f.room.click(f.ship, f.an, at.x, at.y).empty());
     }
     EXPECT_EQ(games::combat::write_ship(f.ship), before);
+}
+
+TEST(engine_room_layout, a_part_chosen_in_the_rack_is_the_one_an_empty_socket_takes) {
+    rack_fixture f;
+    f.l.rack.choose = 15;
+    const sc::engine_room room{loaded(f.l)};
+    auto an = room.start();
+    // A coil, a bell and a lens are loose, and the drive's third socket is empty.
+    f.ship.spares[0] = 1;
+    f.ship.spares[1] = 1;
+    f.ship.bays[0][2].part = -1;
+    f.ship.refresh();
+    room.turn_spares(f.ship, an);
+    const auto click_place = [&](std::size_t i) {
+        const auto at = centre(f.l.rack.cells[i]);
+        return room.click(f.ship, an, at.x, at.y);
+    };
+    // A click on a part in the rack chooses it, and another lets it go again.
+    EXPECT_EQ(click_place(1), games::cues::confirm);
+    EXPECT_EQ(an.chosen, 1);
+    EXPECT_EQ(click_place(1), games::cues::confirm);
+    EXPECT_EQ(an.chosen, -1);
+    click_place(1);
+    // The empty socket takes the bell, though the coil comes first of what it takes; the last one
+    // gone, nothing is chosen.
+    EXPECT_EQ(click_pick(room, f.l, f.ship, an, 0, 2), games::cues::confirm);
+    EXPECT_EQ(f.ship.bays[0][2].part, 1);
+    EXPECT_EQ(an.chosen, -1);
+    // A part chosen that the socket does not take is passed over, and stays chosen.
+    EXPECT_EQ(click_pick(room, f.l, f.ship, an, 0, 2), games::cues::confirm);
+    room.turn_spares(f.ship, an);
+    EXPECT_EQ(click_place(2), games::cues::confirm);
+    EXPECT_EQ(an.chosen, 2);
+    EXPECT_EQ(click_pick(room, f.l, f.ship, an, 0, 2), games::cues::confirm);
+    EXPECT_EQ(f.ship.bays[0][2].part, 0);
+    EXPECT_EQ(an.chosen, 2);
 }
 
 TEST(engine_room_layout, a_part_knocked_out_shows_its_broken_picture_where_the_record_has_one) {

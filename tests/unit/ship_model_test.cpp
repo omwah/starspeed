@@ -407,6 +407,20 @@ TEST(ship_shape, a_bad_file_is_refused_naming_the_file_and_the_place_and_changes
               std::string::npos);
     EXPECT_NE(with([](json& j) { j["hit_table"] = json::array(); }).find("hit_table"),
               std::string::npos);
+    // The practice stores.
+    EXPECT_EQ(with([](json& j) { j["practice"] = {{"craft", 20}, {"stores", {{"coil", 5}}}}; }),
+              "");
+    EXPECT_NE(with([](json& j) { j["practice"] = 1; }).find("practice"), std::string::npos);
+    EXPECT_NE(with([](json& j) { j["practice"]["stores"]["ice"] = 1; }).find("ice"),
+              std::string::npos);
+    EXPECT_NE(with([](json& j) { j["practice"]["extra"] = 1; }).find("extra"), std::string::npos);
+    EXPECT_NE(with([](json& j) { j["practice"]["craft"] = -1; }).find("craft"), std::string::npos);
+    EXPECT_NE(with([](json& j) { j["practice"]["craft"] = 32768; }).find("craft"),
+              std::string::npos);
+    EXPECT_NE(with([](json& j) { j["practice"]["stores"]["nothing"] = 1; }).find("nothing"),
+              std::string::npos);
+    EXPECT_NE(with([](json& j) { j["practice"]["stores"]["coil"] = 32768; }).find("coil"),
+              std::string::npos);
     // (Every refusal names the file.)
     EXPECT_NE(refusal("{}").find("rules/ship.json"), std::string::npos);
 }

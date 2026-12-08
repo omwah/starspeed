@@ -368,6 +368,7 @@ TEST(pack_front_end, a_menu_line_opens_only_a_screen_it_can_and_the_settings_onl
 TEST(pack_front_end, the_screens_a_menu_may_open_need_no_system_or_species) {
     EXPECT_TRUE(games::pack::opens_from_a_menu("credits"));
     EXPECT_TRUE(games::pack::opens_from_a_menu("practice_fight"));
+    EXPECT_TRUE(games::pack::opens_from_a_menu("practice_engine_room"));
     for (const char* name : {"chart", "system_page", "system_view", "cockpit", "docking", "talk",
                              "trade", "engine_room", "ending", "status_page", "no_such_screen"})
         EXPECT_FALSE(games::pack::opens_from_a_menu(name)) << name;

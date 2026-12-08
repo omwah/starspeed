@@ -49,9 +49,14 @@ and a line about it (the ark is thirty tugs long and the stations 44 to 87; the 
 mouse button and dragging turns the model by hand (across the page is half a turn of yaw, up and down tips it so that the end nearest you lifts, from any heading); the
 model's own turn waits while the button is down and goes on from the angle it was left at when the button is let go, and
 the next model starts square. The mouse's wheel zooms it, from half to three times its usual size. Practice combat offers
-each fleet (the kites, the sparks, the hammer and its sparks, two or three skiffs) and fights it in a new tug with every
-part fitted and the stores a new game starts with; it leaves the saved game, the hold and the story as they were. Both
-lines are open for now: a line may be locked until a story flag is set (`locked_until`, `locked_says` in the line).
+each fleet (the kites, the sparks, the hammer and its sparks, two or three skiffs) and fights it in the practice tug; it
+leaves the saved game, the hold and the story as they were. Its Engine room line opens that tug: fitted as a new game's,
+with the new game's loose things, and stocked besides (`rules/ship.json`, `practice`) with enough spares of every part to
+fill every socket that takes it, 20 each of gnats, hornets and mauls, and 24 plating. Click a part in the rack to choose
+it, then an empty socket; a click on a fitted part takes it out. Escape, the right button or Tab goes back. A fight flies
+a copy of the tug as fitted, with its craft and plating and without the spare parts, so nothing broken or spent in a fight
+is lost. The tug is kept until the program ends; Refit as a new tug makes it and its stock as at first. Both
+lines of Extras are open for now: a line may be locked until a story flag is set (`locked_until`, `locked_says` in the line).
 
 The story runs: each leg flown takes two days; Lowwater drowns on day 16 and Margin on day 30 (they are taken, emptied
 and called "Under the Ebb"); each deposit mined at Slag adds three to the Orrow's grievance; a deal that gives the Sesh a
@@ -83,7 +88,9 @@ how many (a loan says 1), the spare parts and the plating first, then gnats, the
 buoys, seed cases, fuel, the three loans and ballast ice, filled from the top with no gaps. With more kinds than cells the
 column scrolls: the arrows over and under it, the mouse's wheel over it, or the up and down keys moving along it. Pointing
 at a cell tells what is in it, in the words of `words/screens.json`. A click on a socket moves a part between it and the
-column; the column itself takes no click, and what is no part of a socket goes into none. When a loan comes aboard (a gift in a talk, a deal, the Sesh's
+column. An empty socket takes the first spare it can; a click on a part in the column chooses it (it is outlined), and an
+empty socket that takes it is then given that one. Nothing else in the column takes a click, and what is no part of a
+socket goes into none. When a loan comes aboard (a gift in a talk, a deal, the Sesh's
 gauntlet) the cockpit's console also says once that it is aboard, on loan from whom.
 
 The engine room and the cockpit are made (the words, pictures, models, sounds and scenes are

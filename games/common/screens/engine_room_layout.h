@@ -186,11 +186,14 @@ struct engine_room_layout {
     /// such a record have no `area`, and a column's cell no `at`. When more stand in it than it
     /// has places it scrolls, a place at a time, and `up` and `down` are the boxes of its arrows,
     /// drawn only then: in `arrow`, or in `dim` when it can go no further that way. The place the
-    /// pointer is on is outlined in `arrow`.
+    /// pointer is on is outlined in `arrow`. With `choose` (a colour; -1: the record has none) a
+    /// click on a part some socket takes chooses it, outlined in that colour, and an empty socket
+    /// that takes it is then given that part.
     struct rack_layout {
         std::vector<box> cells;
         box up, down;
         int arrow = 0, dim = 0;
+        int choose = -1;
         friend bool operator==(const rack_layout&, const rack_layout&) = default;
     };
     /// A font by the name it is kept under, and which of the fonts kept there.

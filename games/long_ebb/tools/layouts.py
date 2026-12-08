@@ -284,7 +284,7 @@ def engine_room():
                     "separator": "  "},
         "tip": {"x": tip["x"], "y": tip["y"], "width": tip["width"], "step": tip["step"], "lines": tip["lines"],
                 "name_colour": MARK, "colour": TEXT, "joiner": " - ", "empty": "Empty socket",
-                "empty_about": "Nothing is fitted here. Click to fit a spare part from the hold."},
+                "empty_about": "Nothing is fitted here. Click to fit a spare; to say which, choose it in the rack first."},
         "keepsakes": keepsakes(index_a, about),
         "spare_count": {"colour": MARK, "fill": BLACK},
         "rack": rack(rack_cells),
@@ -297,7 +297,7 @@ def engine_room():
 
 # The rack: the one column of cells down the right of the room's picture, in which everything loose stands, the
 # spare parts first. An arrow goes in the rail over the first cell and one in the rail under the last; they are
-# shown when more is held than there are cells.
+# shown when more is held than there are cells. A click on a spare part chooses it for the empty sockets.
 ARROW_HEIGHT = 26
 
 
@@ -306,7 +306,7 @@ def rack(cells):
     left, right = cells[0][0] - 13, cells[0][2] + 14
     top, bottom = cells[0][1] - 1, cells[-1][3] + 1
     return {"cells": cells, "up": [left, top - ARROW_HEIGHT + 1, right, top],
-            "down": [left, bottom, right, bottom + ARROW_HEIGHT - 1], "arrow": MARK, "dim": DIM}
+            "down": [left, bottom, right, bottom + ARROW_HEIGHT - 1], "arrow": MARK, "dim": DIM, "choose": GO}
 
 
 # What the tug holds that has no socket and no spare part's picture, in the order of rules/items.json, which is

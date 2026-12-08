@@ -215,9 +215,19 @@ public:
     /// A development menu: the title backdrop with the practice fights (fleets and each species'
     /// single fight) listed, which the original's menu does not have.
     std::unique_ptr<ui::screen> make_plain_title_screen();
-    /// A practice fight against `species` in a new ship (Escape leaves it). Null if the fight's data
-    /// is not there.
+    /// A practice fight against `species` in a new ship (Escape leaves it), or, in a game with a
+    /// practice engine room, in the practice ship as that room has it. Null if the fight's data is
+    /// not there.
     std::unique_ptr<ui::screen> make_practice(int species, int level = 3);
+    /// The engine room over the practice ship, with `reset` after the ship and its stock are made
+    /// as at first; nothing done in it touches a game. Null for a game that has no such room (it
+    /// needs `own_rules`, a `practice` entry in its ship and an engine room laid out for it).
+    std::unique_ptr<ui::screen> make_practice_engine_room(bool reset);
+    /// Whether the game has a practice ship: rules of its own and a `practice` entry in its ship.
+    bool has_practice_room() const;
+    /// The practice ship with its stock: made as a new game's ship the first time it is asked for,
+    /// and kept while the program runs. Null for a game with no practice engine room.
+    combat::ship_holder* practice_ship();
     /// The cockpit with no ship in sight, by `system` (or in open space).
     std::unique_ptr<ui::screen> make_cockpit(entt::entity system);
     /// The first screens of the game (the logos), to go over the title screen: nullptr if the
@@ -790,6 +800,12 @@ private:
     /// The engine room over `ship`; null when the program has no engine room. `on_leave` runs as it is left.
     std::unique_ptr<ui::screen> make_engine_room(combat::ship_model& ship,
                                                  std::function<void()> on_leave);
+    /// The engine room's screen over `ship`, with nothing of a game told to it (no keepsakes, no
+    /// saving); null when there is no room for the ship.
+    std::unique_ptr<screens::engine_room_screen>
+    engine_room_screen_over(combat::ship_model& ship, std::function<void()> on_leave);
+    /// Gives a ship of the game's own shape the loose things a new game's hold starts with.
+    void give_new_stores(combat::declared_ship& ship);
     /// The components in the hold and the engine room's spares of those items are one thing (in the original,
     /// the same words): whichever of the two has just changed is copied to the other.
     void hold_into_spares();

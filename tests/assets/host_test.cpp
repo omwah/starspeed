@@ -401,6 +401,9 @@ void makes_every_screen_by_name(const char* program, bool hyperspeed) {
         EXPECT_EQ(screen->name(), name);
     }
     EXPECT_FALSE(catalog.make(**host, "no_such_screen", {}));
+    // (The practice engine room is for games with rules of their own: neither listed nor made.)
+    EXPECT_EQ(std::ranges::find(names, "practice_engine_room"), names.end());
+    EXPECT_FALSE(catalog.make(**host, "practice_engine_room", {}));
     EXPECT_FALSE(catalog.make(**host, "system_page", {})) << "it needs a system";
     EXPECT_FALSE(catalog.make(**host, "system_view", {})) << "it needs a system";
     games::hooks::screen_args args;

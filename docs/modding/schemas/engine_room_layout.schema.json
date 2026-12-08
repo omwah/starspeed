@@ -274,7 +274,8 @@
         "up": {"description": "Where the arrow that scrolls up is drawn and clicked (shown only while there is more than the places hold).", "$ref": "#/$defs/box"},
         "down": {"description": "The same for the arrow that scrolls down.", "$ref": "#/$defs/box"},
         "arrow": {"description": "The colour of an arrow and of the outline of the place the pointer is on.", "$ref": "#/$defs/colour"},
-        "dim": {"description": "The colour of an arrow that can go no further.", "$ref": "#/$defs/colour"}
+        "dim": {"description": "The colour of an arrow that can go no further.", "$ref": "#/$defs/colour"},
+        "choose": {"description": "With it a click on a part in the rack that some socket takes chooses it (outlined in this colour; a second click lets it go), and an empty socket that takes it, whose pick names no column, is given that part. Left out, a click on what stands in the rack does nothing.", "$ref": "#/$defs/colour"}
       }
     },
     "leave_actions": {"description": "Input actions that leave the room as the back key does, such as the action that opens it from the cockpit (default none; at most 4; Alt held with the key does not count).", "type": "array", "maxItems": 4, "items": {"$ref": "#/$defs/name"}},

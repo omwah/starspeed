@@ -97,6 +97,7 @@ const std::vector<std::pair<std::string_view, std::string_view>>& screen_owners(
         {"talk", sn::talks},
         {"trade", sn::trade},
         {"engine_room", sn::ship},
+        {"practice_engine_room", sn::ship},
         {"ending", sn::ending},
         {"status_page", sn::ending},
         {"development_title", sn::campaign_core},

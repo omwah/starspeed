@@ -22,6 +22,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace starspeed::games::combat {
@@ -100,8 +101,18 @@ struct ship_shape {
         friend bool operator==(const roles&, const roles&) = default;
     };
 
+    /// What a practice engine room of a game stocks besides the parts (a game that gives none has
+    /// no such room): how many of each launched craft the ship carries as an item, and counts of
+    /// other fitted-kind items by id.
+    struct practice_stock {
+        int craft = 0;
+        std::map<std::string, int> stores;
+        friend bool operator==(const practice_stock&, const practice_stock&) = default;
+    };
+
     std::vector<bay> bays;
     roles role;
+    std::optional<practice_stock> practice; ///< default: no practice engine room
     /// What a new ship is fitted with: for each bay, the id fitted in each socket in turn (empty:
     /// none). A bay's list may be shorter than its sockets: the rest are empty.
     std::vector<std::vector<std::string>> fitted;
@@ -137,6 +148,12 @@ struct ship_layout {
     ship_shape::roles role;
     std::vector<int> heavy_parts, refit_spares;
     int jam_part = -1;
+    /// The practice stock with its stores resolved to the numbers of the game's items.
+    struct practice_stock {
+        int craft = 0;
+        std::vector<std::pair<int, int>> stores; ///< item number, count
+    };
+    std::optional<practice_stock> practice;
 
     /// The layout the shape gives, or why it does not fit the list: an id that is no item, a socket
     /// that takes an item the ship does not fit (an item of a kind that is not `fitted`), a part
@@ -178,6 +195,16 @@ struct declared_ship {
     /// How many of the spares and plating there are in all.
     int reserves() const;
 };
+
+/// Adds to the spares what a practice engine room holds: of every part some socket takes, as many
+/// as there are sockets that take it (so that any of them can fill every place it goes in); of
+/// each item of `craft` at least the layout's count of craft; and of each of the layout's practice
+/// stores at least its count. Does nothing for a layout with no practice stock.
+void stock_for_practice(declared_ship& ship, const std::vector<int>& craft);
+
+/// Takes every spare of a part some socket takes out of the ship: what is left is what is carried
+/// besides (craft, plating and other things).
+void leave_spare_parts_behind(declared_ship& ship);
 
 /// What a ship of a declared layout does when its game gives no rules of its own: simple arithmetic
 /// that reads only how many sockets hold a working part.

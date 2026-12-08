@@ -10,13 +10,13 @@
 namespace starspeed::games::common {
 
 std::vector<std::string> campaign::screen_names() {
-    return {"intro",          "opening",          "credits",
-            "main_menu",      "alien_menu",       "practice_clusters",
-            "view_clusters",  "ship_view",        "cockpit",
-            "practice_fight", "docking",          "chart",
-            "system_page",    "system_view",      "talk",
-            "trade",          "engine_room",      "ending",
-            "status_page",    "development_title"};
+    return {"intro",          "opening",     "credits",
+            "main_menu",      "alien_menu",  "practice_clusters",
+            "view_clusters",  "ship_view",   "cockpit",
+            "practice_fight", "docking",     "chart",
+            "system_page",    "system_view", "talk",
+            "trade",          "engine_room", "practice_engine_room",
+            "ending",         "status_page", "development_title"};
 }
 
 /// The owner of the screen, if the game leaves it out.
@@ -142,6 +142,8 @@ std::unique_ptr<ui::screen> campaign::make_named(std::string_view name,
             hold_into_spares();
         return room;
     }
+    if (name == "practice_engine_room") // (with `reset`, the practice ship is made new first)
+        return make_practice_engine_room(args.number("reset", 0) != 0);
     if (name == "ending") {
         const auto named = args.texts.find("outcome");
         return make_ending(named == args.texts.end() ? std::string() : named->second);

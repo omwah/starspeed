@@ -41,6 +41,7 @@ target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_pac
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_timing_test.cpp) # how long a whole run takes a player
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_journeys_test.cpp) # the endings reached by journeys, their days and fuel, and Harbour arrived at on the days of the run
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_extras_test.cpp) # its Extras menu: the ship viewer and practice combat
+target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_practice_test.cpp) # its practice engine room and the fights flown with that tug
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_smoke_test.cpp) # a random walk of keys and talks
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_screens_test.cpp) # no screen of a journey is left a bare picture
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_playtest_test.cpp) # what the owner met on playing: highlight, unvisited systems, fly, ship view, Escape on the chart

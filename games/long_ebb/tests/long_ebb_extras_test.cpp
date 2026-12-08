@@ -94,7 +94,7 @@ TEST(long_ebb_extras, the_main_menu_has_extras_which_has_the_viewer_and_practice
     keep(game.walk->picture(), "extras_menu");
     ASSERT_TRUE(game.choose(1));
     ASSERT_EQ(game.walk->screen_name(), "practice");
-    EXPECT_EQ(game.lines().size(), 6u);
+    EXPECT_EQ(game.lines().size(), 8u);
     keep(game.walk->picture(), "practice_menu");
     ASSERT_TRUE(press(*game.walk, "key:escape"));
     EXPECT_EQ(game.walk->screen_name(), "extras") << "Escape goes back a page";
@@ -500,7 +500,7 @@ TEST(long_ebb_extras, practice_combat_starts_each_fleet_and_leaving_goes_back_to
         ASSERT_EQ(game.walk->screen_name(), "practice_fight") << "line " << line;
         ASSERT_TRUE(game.walk->run_ticks(30));
         EXPECT_EQ(ships_of(game, side), ships) << "line " << line;
-        // The tug is whole, with the craft and plating a new game's has aboard.
+        // The tug is whole, with the practice tug's craft and plating aboard (rules/ship.json).
         const auto* const fight =
             dynamic_cast<const games::screens::combat_screen*>(game.run.session->screens().top());
         ASSERT_NE(fight, nullptr);
@@ -509,7 +509,7 @@ TEST(long_ebb_extras, practice_combat_starts_each_fleet_and_leaving_goes_back_to
         EXPECT_EQ(ship->fitted_count(), 22);
         const auto& items = *game.run.host->data().items;
         for (const auto& [id, count] : std::vector<std::pair<const char*, int>>{
-                 {"gnat", 4}, {"hornet", 1}, {"maul", 1}, {"hail_buoy", 3}, {"plating", 6}})
+                 {"gnat", 20}, {"hornet", 20}, {"maul", 20}, {"hail_buoy", 3}, {"plating", 24}})
             EXPECT_EQ(ship->spares[static_cast<std::size_t>(items.find(id))], count) << id;
         if (line == 2)
             keep(game.walk->picture(), "practice_fight");

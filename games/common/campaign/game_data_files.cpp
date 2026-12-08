@@ -1068,7 +1068,7 @@ std::string item_id_of(const json& value, const std::string& field) {
 void read_ship_shape(const json& entry, const trade::item_table& items, combat::ship_shape& shape,
                      std::shared_ptr<const combat::ship_layout>& layout) {
     using combat::ship_shape;
-    fields_of(entry, "the file", {"bays"}, {"new_ship", "hit_table", "roles"});
+    fields_of(entry, "the file", {"bays"}, {"new_ship", "hit_table", "roles", "practice"});
     const auto& bays = entry.at("bays");
     if (!bays.is_array() || bays.empty() ||
         bays.size() > static_cast<std::size_t>(ship_shape::most_bays))
@@ -1154,6 +1154,23 @@ void read_ship_shape(const json& entry, const trade::item_table& items, combat::
         }
         if (fresh.contains("plating"))
             made.plating = whole(fresh.at("plating"), "plating", 0, ship_shape::most_count);
+    }
+    if (entry.contains("practice")) {
+        const auto& in = entry.at("practice");
+        fields_of(in, "\"practice\"", {}, {"craft", "stores"});
+        ship_shape::practice_stock stock;
+        if (in.contains("craft"))
+            stock.craft = whole(in.at("craft"), "craft", 0, ship_shape::most_count);
+        if (in.contains("stores")) {
+            if (!in.at("stores").is_object())
+                throw std::runtime_error("\"stores\" must be an object of counts by item");
+            for (const auto& [id, count] : in.at("stores").items()) {
+                if (id.size() > trade::item_table::longest_id)
+                    throw std::runtime_error("\"stores\" names an id that is too long");
+                stock.stores[id] = whole(count, id, 0, ship_shape::most_count);
+            }
+        }
+        made.practice = std::move(stock);
     }
     if (entry.contains("hit_table")) {
         const auto& table = entry.at("hit_table");

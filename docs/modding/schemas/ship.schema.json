@@ -40,6 +40,15 @@
       },
       "additionalProperties": false
     },
+    "practice": {
+      "description": "Gives the game a practice engine room (the screen practice_engine_room), for a game with own_rules. Its ship starts as a new game's, with the new game's loose things, and is stocked besides with spares of every part some socket takes (as many of each as there are sockets that take it), at least 'craft' of each item the fight's launched craft are, and at least what 'stores' counts. A practice fight then flies a copy of that ship as fitted, leaving the spare parts behind. Left out, there is no such room and a practice fight flies a new ship.",
+      "type": "object",
+      "properties": {
+        "craft": {"description": "How many of each launched craft that is an item (default 0: as a new game has).", "type": "integer", "minimum": 0, "maximum": 32767},
+        "stores": {"description": "Other things the room stocks, by item id (items of kind fitted, never the currency): at least this many.", "type": "object", "propertyNames": {"pattern": "^[a-z][a-z0-9_]*$", "maxLength": 32}, "additionalProperties": {"type": "integer", "minimum": 0, "maximum": 32767}}
+      },
+      "additionalProperties": false
+    },
     "roles": {
       "description": "Which place does what, for what the cockpit and the talks read of the ship. Every part is left out for the default written with it. A socket is named by its bay and its place (from 0) in the bay.",
       "type": "object",

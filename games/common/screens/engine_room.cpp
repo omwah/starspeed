@@ -483,16 +483,24 @@ void engine_room::draw_rack(render::renderer& r, const ship_view& ship, const an
                            assets_.keepsakes.fill);
         }
     }
-    // The place the pointer is on, so that the keys can be seen where they are.
-    if (const int on = rack_cell(pointer_x, pointer_y); on >= 0) {
-        const auto& c = rack.cells[static_cast<std::size_t>(on)];
+    const auto outline = [&](const engine_room_layout::box& c, int colour, int thick) {
         const int w = c.x1 - c.x0 + 1, h = c.y1 - c.y0 + 1;
-        const auto pen = pen_of(rack.arrow);
-        r.fill_rect(v, pen, {c.x0, c.y0, w, 2});
-        r.fill_rect(v, pen, {c.x0, c.y1 - 1, w, 2});
-        r.fill_rect(v, pen, {c.x0, c.y0, 2, h});
-        r.fill_rect(v, pen, {c.x1 - 1, c.y0, 2, h});
+        const auto pen = pen_of(colour);
+        r.fill_rect(v, pen, {c.x0, c.y0, w, thick});
+        r.fill_rect(v, pen, {c.x0, c.y1 - thick + 1, w, thick});
+        r.fill_rect(v, pen, {c.x0, c.y0, thick, h});
+        r.fill_rect(v, pen, {c.x1 - thick + 1, c.y0, thick, h});
+    };
+    // The part chosen, if it stands in view.
+    for (std::size_t i = 0; rack.choose >= 0 && i < rack.cells.size(); ++i) {
+        const auto at = static_cast<std::size_t>(an.scroll) + i;
+        if (at < an.racked.size() && an.racked[at].what == target::kind::spares &&
+            an.racked[at].column == an.chosen)
+            outline(rack.cells[i], rack.choose, 3);
     }
+    // The place the pointer is on, so that the keys can be seen where they are.
+    if (const int on = rack_cell(pointer_x, pointer_y); on >= 0)
+        outline(rack.cells[static_cast<std::size_t>(on)], rack.arrow, 2);
     if (rack_most(an) == 0)
         return;
     // An arrow: a head in the middle of its box, row by row from its point.
@@ -743,12 +751,19 @@ cues::name engine_room::click(combat::declared_ship& ship, animation& an, int x,
                                 .sockets[static_cast<std::size_t>(hit.slot)]
                                 .takes;
         int part = -1;
+        const int chosen = an.chosen >= 0 && an.chosen < static_cast<int>(ship.layout->parts.size())
+                               ? ship.layout->parts[static_cast<std::size_t>(an.chosen)]
+                               : -1;
         if (hit.column >= 0 && hit.column < static_cast<int>(ship.layout->parts.size())) {
             part = ship.layout->parts[static_cast<std::size_t>(hit.column)];
             if (std::ranges::find(takes, part) == takes.end()) {
                 ship.refresh();
                 return cues::refused; // (the socket does not take that part)
             }
+        } else if (hit.column < 0 && chosen >= 0 &&
+                   std::ranges::find(takes, chosen) != takes.end() &&
+                   ship.spares[static_cast<std::size_t>(chosen)] > 0) {
+            part = chosen;
         } else if (hit.column < 0) {
             for (const int candidate : takes)
                 if (ship.spares[static_cast<std::size_t>(candidate)] > 0) {
@@ -765,7 +780,20 @@ cues::name engine_room::click(combat::declared_ship& ship, animation& an, int x,
         socket.part = part;
         socket.hit = false;
         ship.refresh();
+        if (part == chosen && ship.spares[static_cast<std::size_t>(part)] <= 0)
+            an.chosen = -1;
         return cues::confirm;
+    }
+    if (hit.what == target::kind::spares && assets_.rack.choose >= 0 && hit.column >= 0 &&
+        hit.column < static_cast<int>(ship.layout->parts.size())) {
+        // (Only a part some socket takes is there to be chosen: the plating is not.)
+        const int part = ship.layout->parts[static_cast<std::size_t>(hit.column)];
+        for (const auto& bay : ship.layout->bays)
+            for (const auto& socket : bay.sockets)
+                if (std::ranges::find(socket.takes, part) != socket.takes.end()) {
+                    an.chosen = an.chosen == hit.column ? -1 : hit.column;
+                    return cues::confirm;
+                }
     }
     // (A ship's parts have one row of spares: a column has nothing to turn to.)
     return {};

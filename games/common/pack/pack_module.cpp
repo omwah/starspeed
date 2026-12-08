@@ -17,7 +17,7 @@ void load_module(hooks::mod_host& host) {
     host.context().decorate<hooks::port_pages>(std::move(parts.pages));
     // (The campaign's screens, without those the pack's content cannot make.)
     host.context().decorate<hooks::screen_catalog>(
-        [](std::unique_ptr<hooks::screen_catalog>) { return common::make_campaign_catalog(); });
+        [](std::unique_ptr<hooks::screen_catalog>) { return common::make_campaign_catalog(true); });
     host.context().decorate<hooks::screen_catalog>(std::move(parts.catalog));
     host.context().decorate<hooks::menu_lines>(std::move(parts.lines));
 }

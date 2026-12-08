@@ -102,6 +102,12 @@
       ]
     }
   },
+  "practice": {
+    "craft": 20,
+    "stores": {
+      "plating": 24
+    }
+  },
   "roles": {
     "gauges": [
       "drive",
