@@ -571,14 +571,15 @@ TEST(wide_world, a_glancing_ram_keeps_the_forward_way_and_scrapes) {
     bool scraped = false;
     for (int f = 0; f < 40; ++f) {
         frame(*w);
-        scraped = scraped || (w->bodies[0].last_bump.frames == 0 && w->bodies[0].last_bump.scrape);
+        // (The record's frame count has moved on by the time the frame is over: it is not 0.)
+        scraped = scraped || (w->bodies[0].last_bump.frames >= 0 && w->bodies[0].last_bump.scrape);
     }
     EXPECT_GT(w->bumps, 0);
+    EXPECT_TRUE(scraped) << "the tug's record says the two slid along each other";
     // The tug is still moving forward at most of its speed (its own velocity is its nose's plus
     // the drift's).
     const i64 forward = static_cast<i64>(80) * 32 + w->bodies[0].drift.y;
     EXPECT_GT(forward, 80 * 32 * 6 / 10);
-    (void)scraped;
 }
 
 TEST(wide_world, a_bump_kicks_the_spin_within_the_cap_and_it_dies_away) {

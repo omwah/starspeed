@@ -326,7 +326,8 @@ int wide_retarget_nearest(lua_State* s, const std::weak_ptr<binding>& weak, int)
     w.retarget_nearest(i, long_at(s, 2, "the gap"));
     return 0;
 }
-/// `fight.bumped(i)`: whether `i` ran into the player's ship in this frame or the two before.
+/// `fight.bumped(i)`: whether `i` ran into the player's ship in this frame or the one before. (The
+/// ships think after the count of frames since the bump has moved on: it is 1 for this frame's.)
 int wide_bumped(lua_State* s, const std::weak_ptr<binding>& weak, int) {
     const auto& w = wide_of(s, weak);
     const int i = index_at(s, w, 1);

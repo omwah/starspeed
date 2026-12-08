@@ -1982,7 +1982,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_wingman_test.cpp"
 generator = "hand-written"
-sha256 = "f1bce4f3155d5beb6e4176ca0a58a40b252c4fc65f2c9bfe74f3a0e4686d3506"
+sha256 = "1253d2bfbd365277b6f2acff978ac8232e5603a907fd4ed8ca23cd3ed9c254f4"
 licence = "MIT"
 
 [[file]]

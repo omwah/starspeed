@@ -601,9 +601,9 @@ TEST(long_ebb_wingman, alone_it_wins_less_than_a_pilot_does) {
             const int hornet = measured.send_out(*cockpit);
             ASSERT_GT(hornet, 1);
             int ships = enemies(cockpit->sim(), species), left = ships, tick = 0, alive = 0;
-            int bolts = 0, dealt = 0, bumped = 0, home = 0;
+            int bolts = 0, dealt = 0, bumped = 0, home = 0, touched = -1;
             bool won = false, out = true;
-            std::vector<bool> flying(256, false);
+            std::vector<bool> flying(256, false), fleet(256, false);
             std::vector<int> had(256, 0);
             for (; tick < give_up_ticks && !watching.expired() && !won; ++tick) {
                 measured.game.walk->tick();
@@ -615,15 +615,10 @@ TEST(long_ebb_wingman, alone_it_wins_less_than_a_pilot_does) {
                     continue;
                 const auto& world = wide_world_of(*cockpit);
                 const auto& me = world.bodies[static_cast<std::size_t>(hornet)];
+                const bool was_out = out;
                 if (out && (me.state() == 0 || me.category != 3 || (me.owner & 0x80)))
                     out = false;
                 alive += out;
-                // (A bump of the hornet's with the tug, or with one of the fleet's ships.)
-                home += out && me.last_bump.frames == 0 && me.last_bump.other == 0;
-                if (out && me.last_bump.frames == 0 && me.last_bump.other >= 2) {
-                    const auto& other = world.bodies[static_cast<std::size_t>(me.last_bump.other)];
-                    bumped += other.category == 5;
-                }
                 for (int i = 2; i < world.count; ++i) {
                     const auto at = static_cast<std::size_t>(i);
                     const auto& b = world.bodies[at];
@@ -631,10 +626,22 @@ TEST(long_ebb_wingman, alone_it_wins_less_than_a_pilot_does) {
                     bolts += bolt && !flying[at];
                     flying[at] = bolt;
                     if (b.category == 5 && b.owner == species) {
+                        fleet[at] = true;
                         dealt += std::max(0, static_cast<int>(b.damage_taken) - had[at]);
                         had[at] = b.damage_taken;
                     }
                 }
+                // (A bump of the hornet's with the tug, or with one of the fleet's ships. The
+                // record's frame count is 1 when the frame that bumped is over, and stays 0 only
+                // in a hornet the bump destroyed. Every frame is looked at, some twice: a touch
+                // that goes on is counted once.)
+                const auto& last = me.last_bump;
+                const int met = was_out && last.frames >= 0 && last.frames <= 1 ? last.other : -1;
+                if (met >= 0 && met != touched) {
+                    home += met == 0;
+                    bumped += fleet[static_cast<std::size_t>(met)];
+                }
+                touched = met;
             }
             std::ostringstream line;
             line << "alone: species " << species << " level " << level << " seed " << seed << ": "
