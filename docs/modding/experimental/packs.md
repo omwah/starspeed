@@ -86,6 +86,40 @@ them with their versions, as it lists the player's mods. They load before the pl
 their dependencies and then of their ids; a bundled mod that needs a module the game does not run is left out
 and the launcher says so.
 
+## The game's own data files
+
+*Experimental.* A pack that names the common module (or no module) brings its own species, clusters, who is met, prices
+and rules as files at its top, so a game of files alone needs no code and no change to the program:
+
+| File | What it gives |
+|---|---|
+| `species.json` | the game's species: a species' `number` (from 2; 1 is the player's people), its `name` and its traits, as [a mod's `species.json`](README.md) gives the fields of a species (here the file gives them whole, since the game has none before it) |
+| `clusters.json` | the clusters' own data (their events, the rule for a species a cluster does not list, their names on the menus), by `number`; the clusters' systems are in `clusters/<n>.json` |
+| `encounters.json` | who is met on a journey, by cluster |
+| `prices.json` | what each species charges and pays, by the species' `name` in `species.json`; a price names an item of the game's [list of items](items.md) |
+| `talk_prices.json` | the special rows a conversation's offer opens the trade page with ([the schema](../schemas/talk_prices.schema.json)) |
+| `game.json` | the rules, talk and front options of the game (`rules`, `talk`, `fights`, `front`, `program`) |
+
+The launcher reads them with the pack's other data, in this order and after `rules/numbers.json`, `rules/items.json`,
+`rules/species_fields.json` and `rules/systems.json` (the species and the prices name what those give): `species.json`,
+`clusters.json`, `encounters.json`, `prices.json`, `talk_prices.json`, `game.json`. Each goes through the reader a mod's
+file does, so a fault stops the launcher with a message that names the file and the key (`prices.json: "sells" has no
+item 'pepper'`). A file the pack leaves out changes nothing: a game without `prices.json` trades at the program's
+prices, and one without `game.json` keeps the program's rules. The files of the pack itself count, not a mod's copy over
+them. The pack's own script and the mods it bundles, and the player's mods, change this data afterwards, as they change
+any game's. The names the data gives (a species' fight or handler, say) must be known to the program, which is told as
+the game loads.
+
+**A pack that names a module of the program** (`module = "starspeed.long_ebb"`, say) has the data that module ships. Its
+copies of these six files, where it has them, are not read: the module's data is the game's, whatever lies in the
+directory (and `starspeed-pack check` does not judge them either). A pack that wants its own data names the common module
+or none. (Refusing the files would stop a game that keeps a copy of the module's data beside it, as The Long Ebb does;
+reading them over the module's would make the game's data depend on a copy, and so this page says: not read.)
+
+`starspeed-pack check` reads and judges these files as the launcher does, loads the game's modules over them, and tells
+besides when a system of `clusters/<n>.json` names a species that `species.json` lacks (0 is no one, 1 the player's
+people).
+
 ## Rule numbers and own rules
 
 `rules/numbers.json` gives the sizes the program used to fix. A number the file leaves out is the original games'.
@@ -323,6 +357,7 @@ two to a cell, with no cell for the plating.
 | `fonts/<name>.json` and the PNGs it names | the fonts kept under one name: a list, each with an `atlas` (a PNG in `fonts/`), cell sizes, `height`, `descender`, `spacing` and `fixed_width` or `widths`, and `detail` for a font [finer than a unit](drawing.md#fonts). A pixel is ink when its index (or grey value) is not 0, or its alpha is not 0; with `"soft": 1` it is instead how much ink, 0 to 16 (a colour picture's alpha scaled to that), which a truecolour game blends at the edges of the letters ([fonts](drawing.md#fonts)) (so draw the glyphs on a clear
   background in a colour picture) | [fonts](../schemas/fonts.schema.json) |
 | `pictures/<name>.png` | a picture | |
+| `species.json`, `clusters.json`, `encounters.json`, `prices.json`, `talk_prices.json`, `game.json` | the game's species, clusters' data, journeys' encounters, prices, talk prices and rules, for a game on the common module; see [the game's own data files](#the-games-own-data-files) | [talk prices](../schemas/talk_prices.schema.json) |
 | `rules/numbers.json` | the numbers of the game's rules the program used to fix: `tank`, `craft_store`, `component_places`, `resource_places`, `starting_pods`; see [rule numbers](#rule-numbers-and-own-rules) | [rule numbers](../schemas/rule_numbers.schema.json) |
 | `rules/items.json` | the items the game trades in: an id, a family, a kind and optionally a name and the currency flag each; see [the list of items](items.md) | [items](../schemas/items.schema.json) |
 | `rules/systems.json` | the game's own systems: the places for deposits, the kinds of deposit and what each yields, the fields a system keeps; see [systems and their deposits](#systems-and-their-deposits) | [systems](../schemas/systems.schema.json) |

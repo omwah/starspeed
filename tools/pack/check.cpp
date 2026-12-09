@@ -7,9 +7,11 @@
 #include "games/builtin_modules.h"
 #include "games/common/dialog/dialog.h"
 #include "games/common/hooks/game_data.h"
+#include "games/common/host/game_host.h"
 #include "games/common/pack/pack_content.h"
 #include "games/common/pack/pack_front_end.h"
 #include "games/common/pack/pack_game.h"
+#include "games/common/pack/pack_module.h"
 #include "games/common/pack/withheld_screens.h"
 #include "games/common/sequence/menus.h"
 #include "games/common/sequence/sequence.h"
@@ -91,6 +93,7 @@ public:
             check_fonts();
             check_pictures();
             check_clusters();
+            check_game_files();
             check_cues();
             check_front_end();
             check_layout_names();
@@ -347,6 +350,59 @@ private:
         if (cluster_numbers_.empty())
             add("clusters/1.json", "(file)",
                 "the pack has no cluster, and a game needs one to start");
+    }
+
+    /// The game's own data files (`species.json`, `clusters.json`, `encounters.json`, `prices.json`,
+    /// `talk_prices.json`, `game.json`) of a pack on the pack module, read as the launcher reads
+    /// them, and the game's modules loaded over them (which finds a name the data gives that
+    /// nothing in the program answers to). A pack on a module of the program has the data that
+    /// module ships; its copies of these files are not read, so they are not judged.
+    void check_game_files() {
+        if (gp::module_of(*manifest_) != std::string(games::pack::pack_module_id))
+            return;
+        const auto given = [&](std::string_view file) { return has(std::string(file)); };
+        const bool any = given("species.json") || given("clusters.json") ||
+                         given("encounters.json") || given("prices.json") ||
+                         given("talk_prices.json") || given("game.json");
+        if (!any)
+            return;
+        const auto host = games::host::game_host::open_pack(files_, gp::module_of(*manifest_));
+        auto& data = host->data_to_set();
+        // (The same steps, in the same order, as the launcher takes before its modules load.)
+        std::vector<std::string> warnings;
+        const auto step = [&](const core::result<void>& done) {
+            if (!done)
+                add_error("(pack)", done.error());
+            return static_cast<bool>(done);
+        };
+        if (!step(gp::apply_pack_options(data, *manifest_)) ||
+            !step(gp::read_pack_cues(files_, data, warnings)) ||
+            !step(gp::read_pack_numbers(files_, data)) ||
+            !step(gp::read_pack_species_fields(files_, data)) ||
+            !step(gp::read_pack_systems(files_, data)) ||
+            !step(gp::read_pack_game_data(files_, data, *manifest_)) ||
+            !step(host->load_modules(games::builtin_modules())))
+            return;
+        // Every species a cluster's system names is one the game has (0 is no one, 1 the player's people).
+        const auto& known = host->data();
+        if (known.species_list.empty())
+            return;
+        for (const int n : cluster_numbers_) {
+            if (lfs_.contains(vfs::normalise_path("clusters/" + std::to_string(n) + ".json")))
+                continue;
+            const auto cluster = lazy_->cluster(n);
+            if (!cluster || !*cluster)
+                continue;
+            for (std::size_t i = 0; i < (*cluster)->systems.size(); ++i) {
+                const auto& system = (*cluster)->systems[i];
+                const int number = static_cast<int>(system.species);
+                if (number > 1 && !known.traits(number))
+                    add("clusters/" + std::to_string(n) + ".json",
+                        "system " + std::to_string(i) + " ('" + system.name + "')",
+                        "species " + std::to_string(number) +
+                            " is not one of the species of species.json (0 is no one, 1 is the player's people)");
+            }
+        }
     }
 
     /// A recording, MIDI file or SoundFont a cue names is a file of the pack.

@@ -1,0 +1,4 @@
+{"species": {
+  "sedge": {"sells": {"salt": 4, "fuel": 2}, "buys": {"kelp": 7}},
+  "thorn": {"sells": {"kelp": 3, "fuel": 2}, "buys": {"salt": 9}}
+}}

@@ -1,0 +1,3 @@
+A tiny game for the tests that is files alone: no module. Two species of its own (sedge and thorn), one cluster of
+three systems, a list of three items, prices, a talk's special prices and one rule of `game.json`. The pack tool and the
+launcher read these files as they read a pack's other files. The fonts, pictures, sequences and menus are the test pack's.

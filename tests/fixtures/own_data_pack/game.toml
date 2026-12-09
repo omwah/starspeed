@@ -1,0 +1,6 @@
+# A game that is files alone: no module of its own. Its species, clusters, who is met, prices and
+# rules are the files at its top, which the program reads for a game on the pack module.
+id = "salt-run"
+name = "Salt Run"
+api = 1
+subsystems = ["chart", "travel", "ship", "trade", "talks"]

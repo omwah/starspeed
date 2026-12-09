@@ -606,6 +606,15 @@ int launch(int argc, char** argv) {
             return 1;
         }
     }
+    if (pack_manifest)
+        // (A pack on the pack module brings its species, clusters, encounters, prices and rules
+        // itself; they are read after the items and fields above, before any mod's.)
+        if (auto given = games::pack::read_pack_game_data(files, (*host)->data_to_set(),
+                                                          *pack_manifest);
+            !given) {
+            std::fprintf(stderr, "%s\n", given.error().message.c_str());
+            return 1;
+        }
     if (auto loaded = (*host)->load_modules(games::builtin_modules(), *mods); !loaded) {
         std::fprintf(stderr, "%s\n", loaded.error().message.c_str());
         return 1;

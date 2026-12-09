@@ -456,4 +456,108 @@ TEST(pack_tool, a_new_pack_starts_in_the_launcher_and_draws_its_chart) {
     EXPECT_GT(fs::file_size(work / "a.png"), 100u);
     EXPECT_EQ(text_of(work / "a.png"), text_of(work / "b.png"));
 }
+
+TEST(pack_tool, a_pack_of_data_files_alone_plays_in_the_launcher_and_a_bad_file_stops_it) {
+    const fs::path work = starspeed::test_files::temp_root() / "launch_own_data";
+    fs::remove_all(work);
+    fs::create_directories(work);
+    const auto play = [&](const fs::path& pack) {
+        std::string command = quoted(STARSPEED_LAUNCHER) + " --data " + quoted(pack) +
+                              " --save-dir " + quoted(work / "saves") + " --settings " +
+                              quoted(work / "no_settings.toml") + " --no-sound --replay " +
+                              quoted(source / "tests/fixtures/own_data_trade.input") + " > " +
+                              quoted(work / "out.txt") + " 2>&1";
+#ifdef _WIN32
+        command = "\"" + command + "\"";
 #endif
+        const int status = std::system(command.c_str());
+#ifdef _WIN32
+        return status;
+#else
+        return WIFEXITED(status) ? WEXITSTATUS(status) : -1;
+#endif
+    };
+    // (The nearest system is Brine, the sedge's: the trade page opens there.)
+    ASSERT_EQ(play(source / "tests/fixtures/own_data_pack"), 0) << text_of(work / "out.txt");
+    EXPECT_NE(text_of(work / "out.txt").find("screen trade"), std::string::npos)
+        << text_of(work / "out.txt");
+    // A price for an item the pack lacks stops the launcher, naming the file and the item.
+    const fs::path broken = work / "broken";
+    fs::copy(source / "tests/fixtures/own_data_pack", broken, fs::copy_options::recursive);
+    edit(broken / "prices.json", "\"kelp\": 7", "\"pepper\": 7");
+    EXPECT_NE(play(broken), 0);
+    const auto said = text_of(work / "out.txt");
+    EXPECT_NE(said.find("prices.json"), std::string::npos) << said;
+    EXPECT_NE(said.find("pepper"), std::string::npos) << said;
+}
+#endif
+
+// A pack that brings its own species, clusters, who is met, prices and rules as files.
+
+namespace {
+
+fs::path copy_of_own_data_pack(const std::string& name) {
+    const fs::path to = starspeed::test_files::temp_root() / name;
+    fs::remove_all(to);
+    fs::copy(source / "tests/fixtures/own_data_pack", to, fs::copy_options::recursive);
+    return to;
+}
+
+} // namespace
+
+TEST(pack_tool, a_pack_that_brings_its_own_data_files_passes) {
+    const auto found = check_pack(source / "tests/fixtures/own_data_pack");
+    EXPECT_TRUE(found.empty()) << all_of(found);
+}
+
+TEST(pack_tool, a_price_for_an_item_the_pack_does_not_have_fails_naming_the_file_and_the_item) {
+    const auto pack = copy_of_own_data_pack("own_data_unknown_item");
+    edit(pack / "prices.json", "\"kelp\": 7", "\"pepper\": 7");
+    const auto found = check_pack(pack);
+    EXPECT_TRUE(has_problem(found, "prices.json", "", "pepper")) << all_of(found);
+}
+
+TEST(pack_tool, a_species_file_with_a_key_it_does_not_know_fails_naming_the_file_and_the_key) {
+    const auto pack = copy_of_own_data_pack("own_data_bad_species");
+    edit(pack / "species.json", "\"hailable\": true", "\"hailing\": true");
+    const auto found = check_pack(pack);
+    EXPECT_TRUE(has_problem(found, "species.json", "", "hailing")) << all_of(found);
+}
+
+TEST(pack_tool, a_talk_price_table_with_a_bad_name_fails_naming_the_file) {
+    const auto pack = copy_of_own_data_pack("own_data_bad_table");
+    edit(pack / "talk_prices.json", "sedge_cache", "Sedge Cache");
+    const auto found = check_pack(pack);
+    EXPECT_TRUE(has_problem(found, "talk_prices.json", "", "Sedge Cache")) << all_of(found);
+}
+
+TEST(pack_tool, a_game_json_rule_the_program_lacks_fails_naming_the_file_and_the_rule) {
+    const auto pack = copy_of_own_data_pack("own_data_bad_rule");
+    edit(pack / "game.json", "journeys_must_be_paid", "journeys_are_free");
+    const auto found = check_pack(pack);
+    EXPECT_TRUE(has_problem(found, "game.json", "", "journeys_are_free")) << all_of(found);
+}
+
+TEST(pack_tool, a_system_of_a_species_the_pack_does_not_have_fails_naming_the_cluster) {
+    const auto pack = copy_of_own_data_pack("own_data_unknown_species");
+    edit(pack / "clusters/1.json", "\"species\": 3", "\"species\": 5");
+    const auto found = check_pack(pack);
+    EXPECT_TRUE(has_problem(found, "clusters/1.json", "system 2 ('Cairn')", "species 5"))
+        << all_of(found);
+}
+
+TEST(pack_tool, a_price_row_for_a_species_the_pack_does_not_have_fails_naming_the_species) {
+    const auto pack = copy_of_own_data_pack("own_data_price_of_nobody");
+    edit(pack / "prices.json", "\"thorn\"", "\"thistle\"");
+    const auto found = check_pack(pack);
+    EXPECT_NE(all_of(found).find("thistle"), std::string::npos) << all_of(found);
+}
+
+TEST(pack_tool, a_pack_without_those_files_is_judged_as_before) {
+    const auto pack = copy_of_own_data_pack("own_data_none");
+    for (const char* file : {"species.json", "clusters.json", "encounters.json", "prices.json",
+                             "talk_prices.json", "game.json"})
+        fs::remove(pack / file);
+    const auto found = check_pack(pack);
+    EXPECT_TRUE(found.empty()) << all_of(found);
+}

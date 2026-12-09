@@ -48,7 +48,7 @@ out and the launcher prints `mod left out: <id> <why>`. So is every mod that dep
 
 | Path in the mod | What it replaces |
 |---|---|
-| `sound.json` | effects and beat callbacks of the AdLib sound: see [Sounds](#sounds). These are added to the game's rather than replacing it |
+| `sound.json` | effects and beat callbacks of the AdLib sound: see [Sounds](#sounds). These are added to the game's rather than replacing it; a [pack](experimental/packs.md#the-games-own-data-files) that names no module of the program brings them whole |
 | `mt32.json` | the same for the MT-32 |
 | `ship_stats.json` | the species' ships: for each species and role, the fields to change (`model`, `state`, `hull`, `top_speed`, `starts_at_top_speed`, `turn_rate`, `radius`, `light`), e.g. `{"didin": {"ship": {"hull": 500}}}`. The names are those of `games/originals/combat/ship_stats.json`. Three species (the first, the drones and the Trajan) take theirs from the player's data files |
 | `dialog/<name>.json` | a species' conversation graph (`dialog/species.json` lists Lightspeed's, `dialog/hs_species.json` Hyperspeed's; start from that game's `games/<game>/dialog/`) |

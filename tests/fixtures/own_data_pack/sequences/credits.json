@@ -1,0 +1,9 @@
+{
+  "space": [640, 360],
+  "shape": "square",
+  "steps": [
+    {"clear": 241},
+    {"text": "MADE FOR THE TESTS", "x": 320, "y": 180, "colour": 250, "align": "centre"},
+    {"wait": 30}
+  ]
+}

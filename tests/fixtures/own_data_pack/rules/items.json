@@ -1,0 +1,5 @@
+{"items": [
+  {"id": "fuel", "family": "ship", "kind": "tank", "name": "Fuel"},
+  {"id": "salt", "family": "cargo", "kind": "carried", "name": "Salt"},
+  {"id": "kelp", "family": "cargo", "kind": "carried", "name": "Kelp"}
+]}

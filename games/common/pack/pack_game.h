@@ -95,6 +95,17 @@ core::result<void> read_pack_species_fields(const vfs::vfs& files, hooks::game_d
 /// then it must give one, and is refused naming the file if it does not.
 core::result<void> read_pack_systems(const vfs::vfs& files, hooks::game_data& data);
 
+/// Gives `data` the game's own data files that sit in the pack itself (not a mod's over it), for a
+/// pack that runs on the pack module (it names the common module, or none): `species.json`,
+/// `clusters.json`, `encounters.json`, `prices.json`, `talk_prices.json` and `game.json`, in that
+/// order, each by `add_game_data`, so a fault names the file and the key. Call it after the
+/// numbers, the items, the species' fields and the systems are read (the species and the prices
+/// are read by them), and before the modules load. A file the pack leaves out changes nothing. A
+/// pack that names a module of the program has the data that module ships, and its copies of these
+/// files are not read.
+core::result<void> read_pack_game_data(const vfs::vfs& files, hooks::game_data& data,
+                                       const pack_manifest& manifest);
+
 /// For a pack with `own_rules`: checks that the descriptions it keeps in records are its own and
 /// not the original games' by default: a `layouts/talk.json` gives `choices` and `buttons`, and
 /// each outcome of a `layouts/ending.json` is an object with a `name`. A record the pack does not

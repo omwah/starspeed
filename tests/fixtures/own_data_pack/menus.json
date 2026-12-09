@@ -1,0 +1,29 @@
+{
+  "first": "main_menu",
+  "pages": {
+    "main_menu": {
+      "background": "title",
+      "words": [{"text": "SALT RUN", "x": 160, "y": 30, "align": "centre"}],
+      "lines": {"x": 120, "y": 80, "width": 80, "step": 12},
+      "choices": [
+        {"label": "New game", "action": "new_game", "cluster": 1},
+        {"label": "Load game", "action": "load_game"},
+        {"label": "About", "action": "menu", "page": "about"},
+        {"label": "Quit", "action": "quit"}
+      ]
+    },
+    "about": {
+      "space": [640, 360],
+      "shape": "square",
+      "clear": 241,
+      "words": [{"text": "A GAME OF FILES ALONE", "x": 320, "y": 40, "colour": 252, "align": "centre"}],
+      "lines": {"x": 280, "y": 200, "width": 80, "step": 12},
+      "colours": {"text": 250, "dim": 247, "highlight": 252, "highlight_text": 240},
+      "choices": [
+        {"label": "Credits", "action": "sequence", "sequence": "credits"},
+        {"label": "Back", "action": "back"}
+      ],
+      "back": "back"
+    }
+  }
+}

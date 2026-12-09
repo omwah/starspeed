@@ -26,6 +26,14 @@ key, a page, a step, a node, or `(file)` for the whole of it) and what is wrong.
   layouts, each by the reader the game uses (so its schema and its bounds apply). A reader stops at the first fault in the
   file it reads, so a pack with several faults in one file shows them one run after another. The files of the words and
   the layouts are read together as the game reads them: the first fault in any of them is shown, naming its file.
+- **The game's own data files** (`species.json`, `clusters.json`, `encounters.json`, `prices.json`, `talk_prices.json` and
+  `game.json`, for a pack that names the common module or none; see [the game's own data
+  files](packs.md#the-games-own-data-files)): read by the readers the launcher uses, in its order and after the numbers,
+  the items, the species' fields and the systems, with the game's modules loaded over them, so a fault is told with the
+  file and the key as the game would tell it, and a name the data gives that the program does not know is told as well.
+  Every species a system of `clusters/<n>.json` names must be one of `species.json` (0 is no one, 1 the player's
+  people), and a price names an item of the pack's list. A pack that names a module of the program has its data from
+  that module, and these files are not judged.
 - **Names that lead nowhere**: a picture a menu page, a sequence or a layout names must be in `pictures/`; a font a
   layout names must be in `fonts/`; a line that starts a game in a cluster must name a cluster the pack has; a sound a
   sequence plays must be a cue of `cues.json`; a recording, MIDI file or SoundFont a cue names must be a file of the

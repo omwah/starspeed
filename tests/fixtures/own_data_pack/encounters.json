@@ -1,0 +1,2 @@
+{"clusters": {"1": {"meet_one_in": 3, "pick_modulus": 8, "near_from": 7, "near_radius": 60,
+  "ranges": [{"low": 0, "high": 4, "species": 2}, {"low": 4, "high": 8, "species": 3}]}}}

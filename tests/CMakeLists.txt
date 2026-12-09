@@ -99,6 +99,7 @@ endif()
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_clip_test.cpp) # what blows and bursts show stays in the view: every view's panel and a craft's frame are untouched
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_burst_test.cpp) # a destroyed ship's burst: it plays, goes on with the ship, ends, and is only drawn
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_pins_test.cpp) # its fights flown with a fixed script, their objects and pictures hashed
+target_sources(starspeed_unit_tests PRIVATE unit/pack_own_data_test.cpp) # a pack on no module brings its own species, clusters, who is met, prices, talk prices and rules as files; a pack on a module of the program does not
 gtest_discover_tests(starspeed_unit_tests)
 if(TARGET starspeed::lua)
   target_sources(starspeed_unit_tests PRIVATE unit/lua_vm_test.cpp unit/lua_runtime_test.cpp)

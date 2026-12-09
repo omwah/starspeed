@@ -427,6 +427,34 @@ core::result<void> read_pack_systems(const vfs::vfs& files, hooks::game_data& da
     return {};
 }
 
+core::result<void> read_pack_game_data(const vfs::vfs& files, hooks::game_data& data,
+                                       const pack_manifest& manifest) {
+    // (A game on a module of the program has the data that module ships: its own copies are not
+    // read, so that what the program gives that game is the same whatever lies in its directory.)
+    if (module_of(manifest) != pack_module_id)
+        return {};
+    // (The pack is the lowest mount that has a game.toml; what mods mount over it is theirs, and
+    // goes over what is read here, as it loads.)
+    const auto manifests = files.read_layers(manifest_file);
+    if (!manifests || manifests->empty())
+        return core::fail(core::errc::not_found, "there is no pack here");
+    const auto& pack = manifests->front().origin;
+    // (In the order a module that hands these files over reads them: the species by their fields
+    // and numbers, then who is met, then the prices, which name the items, and the rules last.)
+    for (const std::string_view file :
+         {std::string_view("species.json"), std::string_view("clusters.json"),
+          std::string_view("encounters.json"), common::prices_file, common::talk_prices_file,
+          std::string_view("game.json")})
+        if (const auto layers = files.read_layers(std::string(file)); layers)
+            for (const auto& layer : *layers)
+                if (layer.origin == pack) {
+                    const std::string text(layer.data.begin(), layer.data.end());
+                    if (auto added = common::add_game_data(data, file, text); !added)
+                        return added;
+                }
+    return {};
+}
+
 core::result<void> read_pack_descriptions(const vfs::vfs& files, const hooks::game_data& data) {
     if (!data.program.own_rules)
         return {};

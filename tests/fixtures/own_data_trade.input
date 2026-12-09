@@ -1,0 +1,14 @@
+# Salt Run (tests/fixtures/own_data_pack): the title's New game, the chart's nearest system (Brine,
+# where the sedge are), the spindrive there, and Trade with Sedge. It ends on the trade page.
+starspeed-input 1
+seed 3
+intro 0
+10 down key:return
+11 up key:return
+40 down key:.
+41 up key:.
+80 down key:s
+81 up key:s
+300 down key:return
+301 up key:return
+400 end

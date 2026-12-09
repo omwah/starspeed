@@ -1,0 +1,4 @@
+{"species": [
+  {"number": 2, "name": "sedge", "hailable": true, "refuses_combat": "forbids"},
+  {"number": 3, "name": "thorn", "hailable": true, "refuses_combat": "forbids"}
+]}
