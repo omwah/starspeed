@@ -1238,8 +1238,11 @@ std::unique_ptr<ui::screen> campaign::attack_screen(int species, int level, bool
     auto fight = stays_after_win(make_combat(species, level, false));
     if (from_the_drive)
         fight = out_of_drive(std::move(fight));
-    if (auto* cockpit = dynamic_cast<screens::combat_screen*>(fight.get()))
+    if (auto* cockpit = dynamic_cast<screens::combat_screen*>(fight.get())) {
+        if (from_the_drive && data().rules.meetings_show_the_fleet)
+            cockpit->show_the_fleet();
         cockpit->say(attack_words(species));
+    }
     return fight;
 }
 
@@ -1290,6 +1293,8 @@ std::unique_ptr<ui::screen> campaign::flown_meeting(int species, int level, bool
     // table (a meeting a saved game is held in has the ship out of it already).
     if (from_the_drive)
         cockpit->come_out_of_drive();
+    if (data().rules.meetings_show_the_fleet)
+        cockpit->show_the_fleet();
     cockpit->meet(lines.passing, std::move(plan));
     return near;
 }

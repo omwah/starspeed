@@ -2533,8 +2533,8 @@ std::optional<combat_screen::scene_eye> combat_screen::eye_now() const {
                          {0, 0, across - 1, view_h - 1, (across - 1) / 2, (view_h - 1) / 2,
                           focal_across(across)}};
     }
-    // (In the meeting on a journey only the stars are in the view.)
-    if (passing_ != 0)
+    // (In the meeting on a journey only the stars are in the view, unless the fleet is shown.)
+    if (passing_ != 0 && !fleet_shown_)
         return std::nullopt;
     const auto window = scene_window();
     return scene_eye{0, &attitude_, {window.left, window.top, window.right, window.bottom}};
@@ -2628,7 +2628,7 @@ void combat_screen::draw_objects_into(std::uint8_t* pixels, int stride, int eye,
     }
     const view_of_frame& view = settled ? view_ : unsettled;
     // (Coming out of the drive, everything is still that much further along the way in.)
-    const int back = coming_in_ > 0 ? coming_in_distance(coming_in_) : 0;
+    const int back = held_back();
     present::paint_target target{pixels, stride};
     use_mesh_layer(target, !std::exchange(scenery_on_layer_, false));
     painter_->begin(scene_view_, target);
@@ -3509,8 +3509,8 @@ void combat_screen::draw_scene(screen_context& ctx) {
     } else
         compositor_.clear();
     // (In the meeting on a journey only the stars are in the view: the ships are known by the
-    // target's display.)
-    if (passing_ == 0) {
+    // target's display. A game may have the fleet shown: see `show_the_fleet`.)
+    if (passing_ == 0 || fleet_shown_) {
         // (The field of view may have been changed since the window was last set.)
         scene_view_.window = scene_window();
         draw_objects(0, attitude_, scene_window());
@@ -3535,7 +3535,15 @@ void combat_screen::draw_scene(screen_context& ctx) {
     if (assets_.cockpit && (leaving_bay || driving() || exploding())) {
         // (nothing over the view or in the displays)
     } else if (assets_.cockpit && passing_ > 0) {
-        draw_target_hull(r); // (no sight, bracket or radar)
+        // (No sight; no bracket or radar either, unless the fleet is shown.)
+        if (fleet_shown_) {
+            render::view window;
+            window.origin_x = w.x, window.origin_y = w.y;
+            window.max_x = w.w - 1, window.max_y = w.h - 1;
+            draw_target_bracket(r, window, w.w / 2, w.h / 2);
+            draw_radar(r, 0, l.radar.x, l.radar.y, true);
+        }
+        draw_target_hull(r);
     } else if (assets_.cockpit) {
         const auto sight = [&] {
             draw_cockpit_sight(r, w.x + (w.w + 1) / 2, w.y + (w.h + 1) / 2, 0,

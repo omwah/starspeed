@@ -237,7 +237,7 @@ void combat_screen::draw_objects_wide_into(std::uint8_t* pixels, int stride, int
     }
     const view_of_frame& view = settled ? view_ : unsettled;
     // (Coming out of the drive, everything is still that much further along the way in.)
-    const int back = coming_in_ > 0 ? coming_in_distance(coming_in_) : 0;
+    const int back = held_back();
     present::paint_target target{pixels, stride};
     use_mesh_layer(target, !std::exchange(scenery_on_layer_, false));
     painter_->begin(scene_view_, target);
@@ -436,8 +436,8 @@ void combat_screen::draw_radar_contacts_wide(flight::radar_canvas& canvas, int e
 /// drawn, which coming out of the drive is further along the way in.
 std::array<std::int32_t, 3> combat_screen::target_from_view_wide(int eye) const {
     auto d = sim_->wide()->view_from_eye(eye, target_);
-    if (eye == 0 && coming_in_ > 0)
-        d[1] += coming_in_distance(coming_in_);
+    if (eye == 0)
+        d[1] += held_back();
     return d;
 }
 

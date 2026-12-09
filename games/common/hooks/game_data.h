@@ -70,6 +70,12 @@ struct rule_options {
     /// A cockpit that has a notice to say asks for the next each time its console falls quiet out of
     /// a fight, until there is none. Off, a cockpit says one.
     bool notices_follow_each_other = false;
+    /// A cockpit the drive drops the ship into with a fleet shows that fleet from the first frame.
+    /// In a flown meeting its ships are drawn in the view, with the radar and the target's mark.
+    /// While the view runs in from the drive, into a meeting or into an attack on a journey, the
+    /// ships are where they are, not held far off with the way in. Off, a meeting has only the
+    /// stars in the view, and the ships come in with the view.
+    bool meetings_show_the_fleet = false;
 };
 
 /// How a game's screens differ in what they show. Not settled.

@@ -15,7 +15,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "README.md"
 generator = "hand-written"
-sha256 = "a82f90c96e2ce3237fd0b26fead67316883ce8cc09fa99ace9b4ae90e42da716"
+sha256 = "b6d61e89f0407ff092cbd39392c6a382567dde1bbe9e88d9d38c403c4d4e4247"
 licence = "CC0-1.0"
 
 [[file]]
@@ -370,7 +370,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "game.json"
 generator = "hand-written"
-sha256 = "5ae7671ab774b2fe8dac59ecfee190229dd72d3429ee25c944e07a520067485f"
+sha256 = "df99ca4f0febddde7605f29bab14d2b64a657573512863aba059269660d6196a"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1737,6 +1737,12 @@ licence = "MIT"
 path = "tests/long_ebb_controls_test.cpp"
 generator = "hand-written"
 sha256 = "5af1fdf853b6e02d5cbc3e6ea63932d14b64a4d054e234210f85b72eb396ba49"
+licence = "MIT"
+
+[[file]]
+path = "tests/long_ebb_dropout_test.cpp"
+generator = "hand-written"
+sha256 = "989ddf5632a36a9033c15d14751af7f0e199767cc6b6a81bf362ec9a75ccaa11"
 licence = "MIT"
 
 [[file]]

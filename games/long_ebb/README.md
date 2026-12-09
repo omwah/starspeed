@@ -373,7 +373,9 @@ for ten seconds (`meeting_warn_frames` in `rules/fight.json`). The fleet's attac
 fleet that would attack engages three seconds in (`meeting_engage_frames`) and the tug drops out into the meeting
 below, where standing still brings the attack; the probe key (`P`) in the warning drops the tug out and hails the
 fleet. Otherwise the fleet is left behind (not beaten) and the journey goes on; a later leg may meet it again. Once the
-tug is out of the drive with a fleet it stands in the cockpit with the fleet near, and the probe key (`P`) hails it. The throttle works but the tug does not turn. Raise the speed toward a fleet and the
+tug is out of the drive with a fleet it stands in the cockpit with the fleet near, and the probe key (`P`) hails it.
+The fleet is in view from the moment of the drop out, on the radar too and with the target's mark on one ship (the
+rule `meetings_show_the_fleet` in `game.json`). The throttle works but the tug does not turn. Raise the speed toward a fleet and the
 Vellid and the Sesh hail you and ask what you are doing, and a talk opens; the Orrow are warriors and do not talk first:
 they signal a warning and the fight begins. Stand still for ten seconds and the fleet's attack is rolled: the Vellid never
 attack, the Sesh by their grievance and a coin, the Orrow by their grievance. While the tug keeps moving nothing is rolled.

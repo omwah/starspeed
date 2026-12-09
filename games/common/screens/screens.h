@@ -1069,6 +1069,10 @@ public:
     /// off, the stars streaming, and the ship then stands still. No orders are taken meanwhile.
     void come_out_of_drive();
     bool coming_in() const { return coming_in_ > 0; }
+    /// The fleet is shown from the drop-out (the game's rule `meetings_show_the_fleet`): a meeting
+    /// draws the ships, the radar and the target's mark, and the view running in from the drive
+    /// does not hold the ships far off.
+    void show_the_fleet() { fleet_shown_ = true; }
     /// How much of each star's push is drawn as a line now, in per cent (see
     /// `cockpit_layout::streak_sublight`).
     int streak_percent() const;
@@ -1524,6 +1528,11 @@ private:
     audio::voice_id drive_voice_ = 0;
     bool drive_hum_begun_ = false, drive_hands_on_ = false, drive_falls_ = false;
     int coming_in_ = 0;  ///< game frames of the way in still to run (see `come_out_of_drive`)
+    bool fleet_shown_ = false; ///< see `show_the_fleet`
+    /// How far off the ships still are with the view running in from the drive (0: where they are).
+    int held_back() const {
+        return coming_in_ > 0 && !fleet_shown_ ? coming_in_distance(coming_in_) : 0;
+    }
     void take_stars();   ///< the stars of the screen before, if they are the ones to go on with
     /// Draws the layout's sky (in place of the stars' field) and dust over the view `left`, `top`,
     /// `w`, `h` as seen from `look` through a picture plane `focal` away; `dust` is the dust of the
