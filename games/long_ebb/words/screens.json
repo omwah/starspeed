@@ -65,7 +65,7 @@
       "wake_line": "The Sesh's loan, to pull the ark clear of the dust; the Warden needs it, with a tide chart and a keel weld, to move the ark.",
       "ballast_ice": "Ice from a mined deposit, one lump to a scoop pod. It does no work aboard the tug.",
       "gun_mind": "Fires the blaster turret by itself in a fight while you are not in it.",
-      "wing_mind": "Flies a Hornet you have launched, in a fight, while you are not in it. It never launches one."
+      "wing_mind": "In a fight, flies a launched Hornet while you are not in it, and steers the tug while you fly the Hornet. It never launches one."
     }
   },
   "systems": [
@@ -155,7 +155,7 @@
       "wake_line": "Wake line: Sesh line to pull the ark clear.",
       "ballast_ice": "Ballast ice: mined ice, good for trade.",
       "gun_mind": "Gunner: fires the turret while you are away.",
-      "wing_mind": "Wingman: flies a launched Hornet."
+      "wing_mind": "Wingman: flies the Hornet or the tug."
     },
     "talk_tables": {
       "vellid_chart": "The council's terms",

@@ -847,6 +847,9 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
         a.wingman = wingman_text_;
         if (const auto at = a.wingman.find("%s"); at != std::string::npos)
             a.wingman.replace(at, 2, data().items->at(layout->fighter_mind).name);
+        a.wingman_tug = wingman_tug_text_;
+        if (const auto at = a.wingman_tug.find("%s"); at != std::string::npos)
+            a.wingman_tug.replace(at, 2, data().items->at(layout->fighter_mind).name);
     }
     a.docked = docked_text_;
     a.window_views = window_view_text_;

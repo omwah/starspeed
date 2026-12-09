@@ -60,6 +60,7 @@ struct fight_words {
     /// What the console says the first time in a fight that a fighter flies and fires by itself,
     /// "%s" for the name of the part that does (empty: nothing is said).
     std::string wingman;
+    std::string wingman_tug;
     /// What the console says when the ship docks at a docking place of the system's scenery (empty:
     /// nothing is said).
     std::string docked;

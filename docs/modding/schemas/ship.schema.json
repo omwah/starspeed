@@ -86,7 +86,7 @@
           "description": "A launched fighter craft's helper. Default: none.",
           "type": "object", "required": ["mind"],
           "properties": {
-            "mind": {"description": "The item that flies a launched fighter craft by itself while it is fitted anywhere and works, in a wide fight with `wingman_range` (rules/fight_world.json).", "type": "string", "pattern": "^[a-z][a-z0-9_]*$", "maxLength": 32}
+            "mind": {"description": "The item that flies a launched fighter craft by itself while it is fitted anywhere and works, in a wide fight with `wingman_range` (rules/fight_world.json), and holds the ship while the player flies a fighter in one with `wingman_tug_look`.", "type": "string", "pattern": "^[a-z][a-z0-9_]*$", "maxLength": 32}
           },
           "additionalProperties": false
         },

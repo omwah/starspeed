@@ -322,6 +322,20 @@ frames (the `wingman_` numbers of `rules/fight_world.json`). Take the hornet bac
 works as ever. The console says "The Wingman is flying the Hornet." the first time in a fight. Alone it destroys no ship of the
 three fleets in three minutes (`tests/long_ebb_wingman_test.cpp`, `EBB_WINGMAN_REPORT`).
 
+**The Wingman holds the tug.** While you fly a hornet, a working Wingman also has the tug, which would else coast with
+its engines idle. Only then: not from the cockpit or its windows, the turret or a maul, not before a fight has begun,
+and not with no working cell stack. It steps out of the way of a ship that would run into her (a hammer above all),
+weaves while bolts come near, in a loop about the place you left her with the engines and the thrusters, and otherwise
+brings her to rest near that place. It never fires. It is a poor pilot beside you: half a second late, a slower turn,
+and no better engines than yours. It is worth a great deal against the hammer's fleet, whose heavy bolts come from far
+off, and next to nothing against skiffs or a pair of sparks close in, whose bolts are too quick for so long a hull to
+get out from under. The Wingman is a part like any other: hits can break it, and the tug then coasts on at whatever
+speed she had. The moment you take the view back, your throttle, flight assist and thrusters apply as you set them; the
+tug itself is where and as the Wingman left her, perhaps turned away and still moving. The Gunner goes on firing
+meanwhile. The console says "The Wingman has the tug." the first time in a fight. The numbers are `wingman_tug_` in
+`rules/fight_world.json` (`wingman_tug_look` 0 turns it off); `tests/long_ebb_wingman_tug_test.cpp` measures what it is
+worth (`EBB_WINGMAN_TUG_REPORT`).
+
 **The wager for the Wingman.** At Shepherd the Sesh wager a Wingman against a fight with three skiffs ("Wager me a
 Wingman."), whatever has been done about the wake line, though not while a Wingman is aboard, nor while the gauntlet or
 this wager waits. It is met as the gauntlet is: on each leg, attacking, until it is won; the toll or a bluff only puts it

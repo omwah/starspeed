@@ -995,6 +995,7 @@ public:
         /// (empty: nothing).
         std::string gunner;
         std::string wingman; ///< the same line for a fighter flying by itself
+        std::string wingman_tug; ///< and for its taking the ship while a fighter is flown
         /// Called with the cockpit's ship after `on_end`: what the end of the fight put into the
         /// ship's stores is put into this one too, which a cockpit that stays hands back again.
         std::function<void(combat::ship_model&)> take_given;
@@ -1317,6 +1318,9 @@ private:
     void gunner_frame();
     /// A frame of a fighter craft flying by itself (`wingman_range`, with the ship's mind part).
     void wingman_frame();
+    /// A frame of that mind holding the ship while the player flies a fighter
+    /// (`wingman_tug_look`).
+    void wingman_tug_frame();
     /// The ship's top speed follows what the engines give.
     void apply_engines();
     int speed_percent() const; ///< the game's top speed as a percent of the engines' power
@@ -1578,6 +1582,10 @@ private:
     bool gunner_told_ = false;
     int wingman_clock_ = 0;
     bool wingman_told_ = false;
+    /// The mind has had the ship since the player last had the cockpit (so that the throttle is
+    /// left as the player set it), and whether the console has said that it takes it.
+    bool tug_taken_ = false;
+    bool tug_told_ = false;
     /// A sound by name, or by a species' number.
     using sound_wanted = std::variant<cues::name, int>;
     /// Plays what is waiting in `cues_`, and empties it.

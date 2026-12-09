@@ -500,6 +500,22 @@ public:
     /// of its bay, not recalled and not the one the player has the view of.
     bool wingman_may_fly(int index) const;
 
+    // The player's ship held by that same mind while the player flies a fighter
+    // (`wingman_tug_look`; `wide_tug.cpp`).
+    /// A frame of it, before the frame's moving and after the cockpit's own orders: where it may
+    /// (`wingman_may_hold_tug`) it sets the ship's throttle, flight assist, thrusters and turn,
+    /// gets out of the way of what would run into the ship, weaves when bolts come near and else
+    /// settles where it was first taken. It fires nothing. Where it may not, it lets go. True
+    /// while it has the ship.
+    bool wingman_hold_tug();
+    /// Whether it may have the ship now: the player's view is a fighter craft of theirs with
+    /// blasters, the ship flies by thrust and its engines give something.
+    bool wingman_may_hold_tug() const;
+    /// It lets go of the ship: what it had left in the ship's turn and thrusters is cleared. The
+    /// throttle, the assist and the thrusters' orders are the caller's to set again.
+    void wingman_leave_tug();
+    bool wingman_has_tug() const { return tug_.active; }
+
     int launch_missile(int type, int target);
     int launch_pod();
     int launch_probe();
@@ -714,6 +730,25 @@ private:
     std::int32_t wingman_draw();
     /// The ship ahead of the craft that it is about to run into (-1: none).
     int wingman_in_the_way(int craft) const;
+    /// The player's ship held by the mind: the place it was first taken, what it is getting out of
+    /// the way of and which way, and whether it is under fire.
+    struct tug_state {
+        bool active = false;
+        bool placed = false; ///< `home` is set (until the player has the ship's view again)
+        vec home;
+        int threat = -1;
+        int seen = 0;       ///< frames it has seen that something is in the way
+        vec away;           ///< the way out of it (Q30, world axes)
+        int under_fire = 0; ///< frames of weaving left
+        int alerted = 0;    ///< frames it has been under fire
+        vec fire_from;      ///< the way the last bolt came from (Q30)
+        bool returning = false;
+        std::uint32_t draws = 0x54554731; ///< its own generator
+    };
+    tug_state tug_;
+    std::int32_t tug_draw(std::int32_t most);
+    int tug_danger(vec64& offset, vec& line, std::int64_t& need) const;
+    bool tug_under_fire(vec& from) const;
 
     int scenery_ = 0;
     /// What a body of scenery has beyond the sphere: hull boxes and a docking place, by the body's

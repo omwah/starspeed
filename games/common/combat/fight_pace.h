@@ -19,11 +19,11 @@ constexpr int at_pace(int value, int pace) {
 /// read it for what is not among these numbers.
 ///
 /// Multiplied by the pace: the speeds (of the player's ship, the craft and probe it launches, its
-/// gun's and the barrels' bolts, the recall, the Wingman, and what a meeting reads as standing
-/// still or approaching), the accelerations (the main drive, the maneuvering thrusters, the thrust
-/// cancelling, a launched craft's own drive) and the distances that are flown or seen over (how far
-/// a bolt is aimed, the leash, where a fleeing ship is gone, the sights, the Gunner's and the
-/// Wingman's reach).
+/// gun's and the barrels' bolts, the recall, the Wingman (its holding of the ship too), and what a
+/// meeting reads as standing still or approaching), the accelerations (the main drive, the
+/// maneuvering thrusters, the thrust cancelling, a launched craft's own drive) and the distances
+/// that are flown or seen over (how far a bolt is aimed, the leash, where a fleeing ship is gone,
+/// the sights, the Gunner's and the Wingman's reach).
 ///
 /// Left as they are: times (lives of shots, cooldowns, timers), turns, sizes and places on a hull,
 /// hit points, damage and the speeds a ram's cost is worked out from, masses, the push a craft is

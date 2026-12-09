@@ -1617,7 +1617,7 @@
      "many": "Wingmen"
     }
    ],
-   "about": "Flies a Hornet you have launched, in a fight, while you are not in it. It never launches one."
+   "about": "In a fight, flies a launched Hornet while you are not in it, and steers the tug while you fly the Hornet. It never launches one."
   }
  ],
  "picks": [

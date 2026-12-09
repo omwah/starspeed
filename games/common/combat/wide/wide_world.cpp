@@ -3731,6 +3731,11 @@ std::uint64_t wide_world::hash() const {
             add(h, wingman_.settle_left), add(h, wingman_.break_left), add(h, wingman_.break_from),
             add(h, wingman_.away.x), add(h, wingman_.away.y), add(h, wingman_.away.z),
             add(h, wingman_.draws);
+    // (The same for the ship while the mind has it.)
+    if (tug_.active || tug_.placed)
+        add(h, 0x54554748), add(h, tug_.active ? 1 : 0), add(h, tug_.home), add(h, tug_.threat),
+            add(h, tug_.seen), add(h, tug_.away), add(h, tug_.under_fire), add(h, tug_.alerted),
+            add(h, tug_.fire_from), add(h, tug_.returning ? 1 : 0), add(h, tug_.draws);
     // (The sky is only told apart where there is some, so that a fight without hashes as it did.)
     for (const auto& b : sky_)
         add(h, b.at[0]), add(h, b.at[1]), add(h, b.at[2]), add(h, b.radius), add(h, b.mass),

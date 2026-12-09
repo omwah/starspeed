@@ -96,5 +96,15 @@
  "wingman_settle_frames": 15,
  "wingman_fire_within": 384,
  "wingman_lead": 100,
- "wingman_wait_frames": 18
+ "wingman_wait_frames": 18,
+ "wingman_tug_look": 90,
+ "wingman_tug_room": 200,
+ "wingman_tug_react": 8,
+ "wingman_tug_turn": 400,
+ "wingman_tug_error": 1000,
+ "wingman_tug_speed": 90,
+ "wingman_tug_home": 1200,
+ "wingman_tug_near": 400,
+ "wingman_tug_weave_frames": 45,
+ "wingman_tug_loop": 600
 }

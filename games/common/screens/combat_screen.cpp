@@ -1146,6 +1146,7 @@ void combat_screen::frame() {
             wide->world_ref().hold_player = hold_on_;
         gunner_frame();
         wingman_frame();
+        wingman_tug_frame();
         sim_->step(in, assets_.species.get());
         // When the target is gone (or its place has gone to something else) the next is chosen.
         if (target_ >= 0) {
@@ -2712,8 +2713,9 @@ void combat_screen::leave_missile(bool heard) {
     system_name_clock_ = 0;
     fire_ready_ = false;
     // (A ship flown by thrust keeps the throttle it had: with the assist off that is the engines'
-    // setting, and the ship's speed along its nose is not it.)
-    if (!thrust_fight() || assist_on_)
+    // setting, and the ship's speed along its nose is not it. A ship its fighter's mind has had
+    // keeps it too: the speed it has is the mind's doing.)
+    if (!std::exchange(tug_taken_, false) && (!thrust_fight() || assist_on_))
         throttle_.target = static_cast<std::int16_t>(sim_->at(0).speed);
     thrust_throttle_ = throttle_.target; // (the engines' note picks up from the throttle as it is)
     turned_yaw_ = turned_pitch_ = turned_roll_ = 0;
@@ -2951,6 +2953,32 @@ void combat_screen::wingman_frame() {
     if (!wingman_told_ && banner_clock_ <= 0 && !assets_.wingman.empty()) {
         wingman_told_ = true;
         banner_ = assets_.wingman;
+        banner_clock_ = 3 * 15;
+    }
+}
+
+void combat_screen::wingman_tug_frame() {
+    auto* const wide = sim_->wide();
+    if (!wide || assets_.world_numbers.wingman_tug_look <= 0)
+        return;
+    auto& world = wide->world_ref();
+    if (sim_->viewpoint() == 0)
+        tug_taken_ = false;
+    const auto status = sim_->status();
+    // Only with the part that flies a craft, in a fight that has begun; the world itself says
+    // whether what is flown is a fighter and whether the ship can be flown.
+    if (!ship_->flies_craft() || status.phase != 2 || status.held || over_ || won_ || meeting_ ||
+        warning_ || hull_gone()) {
+        world.wingman_leave_tug();
+        return;
+    }
+    if (!world.wingman_hold_tug())
+        return;
+    tug_taken_ = true;
+    // (Said once, when the console has nothing else up.)
+    if (!tug_told_ && banner_clock_ <= 0 && !assets_.wingman_tug.empty()) {
+        tug_told_ = true;
+        banner_ = assets_.wingman_tug;
         banner_clock_ = 3 * 15;
     }
 }

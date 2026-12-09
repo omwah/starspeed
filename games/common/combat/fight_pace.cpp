@@ -33,6 +33,9 @@ void apply_pace(fight_numbers& numbers, fight_world& world, fight_shape& shape) 
         &fight_world::gunner_reach,          &fight_world::wingman_range,
         &fight_world::wingman_guard,         &fight_world::wingman_fire_range,
         &fight_world::wingman_clear,         &fight_world::wingman_speed,
+        &fight_world::wingman_tug_room,      &fight_world::wingman_tug_speed,
+        &fight_world::wingman_tug_home,      &fight_world::wingman_tug_near,
+        &fight_world::wingman_tug_loop,
     };
     for (const auto member : paced_world)
         world.*member = at_pace(world.*member, pace);

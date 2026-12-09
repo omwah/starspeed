@@ -126,6 +126,16 @@ Rigid bumps (see "Rigid bumps" below):
 | `wingman_fire_within` | with `wingman_range`: it fires only when its aim is within this of where it means to aim, on each axis | 1 to 16384 | 512 |
 | `wingman_lead` | with `wingman_range`: how much of the target's movement it aims ahead by, in a hundred | 0 to 100 | 100 |
 | `wingman_wait_frames` | with `wingman_range`: how many frames pass between two of its volleys | 1 to 1000 | 12 |
+| `wingman_tug_look` | Above 0: while the player flies a fighter craft, the part that flies fighters (the fighter role's `mind`) holds the ship (see "The ship held while a fighter is flown"): how many frames ahead it looks for a ship, or a solid body of scenery, that would run into it. 0: the ship coasts | 0 to 600 | 0 |
+| `wingman_tug_room` | with `wingman_tug_look`: the room, in whole units, it wants between the two sizes as something passes | 0 to 8000 | 0 |
+| `wingman_tug_react` | with `wingman_tug_look`: how many frames it takes to act on something in the way, or on bolts coming near | 0 to 600 | 0 |
+| `wingman_tug_turn` | with `wingman_tug_look`: how far it turns the ship in a frame on each axis (65536 to a full turn), no more than the ship's own turn | 1 to 16384 | 256 |
+| `wingman_tug_error` | with `wingman_tug_look`: the most the way it takes out of danger is off (65536 to a full turn) | 0 to 8192 | 0 |
+| `wingman_tug_speed` | with `wingman_tug_look`: the speed it weaves at, and twice the most it flies back at; 0: the ship's top speed | 0 to 32767 | 0 |
+| `wingman_tug_home` | with `wingman_tug_look`: how far, in whole units, from the place the ship was left it may be before it flies back there | 0 to 32767 | 0 |
+| `wingman_tug_near` | with `wingman_tug_look`: a bolt that would pass this near the ship (whole units beyond its radius) sets it weaving; 0: it does not weave | 0 to 8000 | 0 |
+| `wingman_tug_weave_frames` | with `wingman_tug_near`: how many frames it goes on weaving after the last such bolt | 0 to 10000 | 45 |
+| `wingman_tug_loop` | with `wingman_tug_near`: half the width, in whole units, of the loop it weaves in round the place the ship was left | 1 to 32767 | 600 |
 | `turret_damage` | what one hit of a turret does to the player's missile or craft it works on (the flat world's turret does 25); the target is gone at its hull times `damage_per_hull` (see "Turrets"). 0: no turret thinks | 0 to 10000 | 0 |
 | `thruster_sway` | the force of the sideways maneuvering thrusters (mass units times fine units a frame squared): the player's velocity changes along its own right axis by this over `player_mass`, with the power cells' share as the thrust has. Needs `thrust_accel` (see "Maneuvering thrusters"). 0: none | 0 to 10000000 | 0 |
 | `thruster_heave` | the same along the player's own up axis. 0: none | 0 to 10000000 | 0 |
@@ -601,6 +611,38 @@ of a ship that comes up behind it. It is not slowed by the craft's own charge: i
 drawn from a generator of its own. The console says the `wingman` line of `fight_words.json` the first time in a fight
 that it fires. Its state is in the fight's hash only while it is at work.
 
+## The ship held while a fighter is flown
+
+With `wingman_tug_look` above 0, in a wide fight whose ship flies by thrust (`thrust_accel`), the same part that flies a
+fighter by itself (`mind` of the `fighter` role) holds the player's ship while the player has the view of a fighter craft
+(one with blasters). It does nothing from the ship's own view or its windows, from the turret or from any other craft,
+before a fight has begun, or with engines that give nothing (no top speed or no thrust). Without it, or with
+`wingman_tug_look` 0, the ship coasts with its engines idle. It has the controls the player has and no more: the
+throttle with the flight assist on, the maneuvering thrusters (not the roll) and a turn of at most `wingman_tug_turn` a
+frame, never faster than the ship's own. It fires nothing. Each frame it does the first of these that applies:
+
+1. A ship, or a solid body of scenery, would come within the two sizes and `wingman_tug_room` of the ship in the next
+   `wingman_tug_look` frames: after `wingman_tug_react` frames it turns to the side away from where that will pass (the
+   way its nose is already on, for one that comes straight at it), off by up to `wingman_tug_error`, and goes there at
+   the ship's top speed with the thrusters helping. It keeps on until what it clears would no longer come near the ship
+   even if the ship stopped where it is. Of two, a heavy and near one counts for more.
+2. A bolt of the other side would pass within `wingman_tug_near`: after `wingman_tug_react` frames it weaves at
+   `wingman_tug_speed` in a loop round the place it was left, `wingman_tug_loop` from its middle to its edge and laid
+   across the line the bolts come on, going round it the way the ship is already going. It goes on for
+   `wingman_tug_weave_frames` after the last such bolt.
+3. It is more than `wingman_tug_home` from the place it was left: it flies back until it is half that far.
+4. Else it comes to rest.
+
+The place it was left is where the ship was when it first took it; it is kept until the player has the ship's own view
+again, also while the part or the engines do not work.
+
+As soon as the player's view is no longer a fighter's, the throttle, the flight assist and the thrusters are the
+player's again as they were set: the throttle is not moved to the ship's speed, as it is on return to a ship that was
+left to coast. The console says the `wingman_tug` line of `fight_words.json` the first time in a fight that it takes the
+ship (while a craft is flown the view has no console, so the line is seen only if the player is back in time). Its
+numbers are drawn from a generator of its own, and its state is in the fight's hash only while it has the ship or
+remembers the place it was left.
+
 ## The pace of a fight
 
 `pace_percent` makes a game's fights faster as a whole, with one number. The numbers in the game's files are written
@@ -615,8 +657,9 @@ Taken at the pace:
 - of `rules/fight_world.json`: `player_speed_percent`, `thrust_accel`, `thrust_cancel`, `drift_decay`,
   `unpowered_drift_decay`, `throttle_catch_up`, the maneuvering thrusters (`thruster_sway`, `thruster_heave`,
   `thruster_surge`, `thruster_top` and the `craft_thruster_*` of the same), `recall_speed`, `recall_close_speed`,
-  `gunner_reach`, `wingman_range`, `wingman_guard`, `wingman_fire_range`, `wingman_clear`, `wingman_speed` and the
-  step the Wingman's speed changes by
+  `gunner_reach`, `wingman_range`, `wingman_guard`, `wingman_fire_range`, `wingman_clear`, `wingman_speed`,
+  `wingman_tug_room`, `wingman_tug_speed`, `wingman_tug_home`, `wingman_tug_near`, `wingman_tug_loop` and the step the Wingman's speed
+  changes by
 - of `rules/fight_shape.json`: each launch type's `speed`, `top_speed` and `accel`
 - of the cockpit: a launched craft's speed gauge (`speed_full`), the flight path marker's `least_speed`, the step of a
   press of the throttle's keys and how far the radar sees. The speed slider, with its true speed, its mark along the

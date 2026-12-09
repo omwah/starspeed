@@ -49,6 +49,7 @@ target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_sur
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_sockets_test.cpp) # a kind of part for each socket, saves from before, and the tug at its best speed
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_gunner_test.cpp) # the Gunner that works the turret by itself, the hornet left behind and the Warden's gift
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_wingman_test.cpp) # the Wingman that flies a hornet by itself, and the wager that gives it
+target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_wingman_tug_test.cpp) # the Wingman holding the tug while a hornet is flown
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_smoke_test.cpp) # a random walk of keys and talks
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_screens_test.cpp) # no screen of a journey is left a bare picture
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_playtest_test.cpp) # what the owner met on playing: highlight, unvisited systems, fly, ship view, Escape on the chart

@@ -38,6 +38,7 @@
   "recall_failed": "Recall failed. The craft is yours.",
   "gunner": "The %s is firing.",
   "wingman": "The %s is flying the Hornet.",
+  "wingman_tug": "The %s has the tug.",
   "docked": "Docked with the ark.",
   "window_views": ["Looking ahead.", "Looking right.", "Looking astern.", "Looking left."],
   "hails": {

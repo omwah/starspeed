@@ -358,6 +358,32 @@ struct fight_world {
     /// How many frames pass between two of its volleys.
     int wingman_wait_frames = 12;
 
+    // The player's ship held by that mind while the player flies a fighter (off by default).
+    /// Above 0: it holds the ship, and this is how many frames ahead it looks for a ship, or a
+    /// solid body of scenery, that would run into it.
+    int wingman_tug_look = 0;
+    /// The room (whole units) it wants between the two sizes as something passes.
+    int wingman_tug_room = 0;
+    /// How many frames it takes to act on what it sees: something in the way, or bolts.
+    int wingman_tug_react = 0;
+    /// How far it turns the ship in a frame on each axis (65536 to a full turn), no more than the
+    /// ship's own turn.
+    int wingman_tug_turn = 256;
+    /// The most the way it takes out of danger is off (65536 to a full turn).
+    int wingman_tug_error = 0;
+    /// The speed (speed units) it weaves at, and twice what it flies back at; 0: the ship's top
+    /// speed.
+    int wingman_tug_speed = 0;
+    /// How far (whole units) from the place it was left it may be before it flies back there.
+    int wingman_tug_home = 0;
+    /// A bolt that would pass this near the ship (whole units beyond its radius) sets it weaving;
+    /// 0: it does not weave.
+    int wingman_tug_near = 0;
+    /// How many frames it goes on weaving after the last such bolt.
+    int wingman_tug_weave_frames = 45;
+    /// The size (whole units across half) of the loop it weaves in, round the place it was left.
+    int wingman_tug_loop = 600;
+
     // A fighter the player has left (off by default: it flies on as it was).
     /// Above 0: a fighter craft the player has flown and left comes back and keeps a
     /// place this far (whole units) from the ship's middle, going with the ship. It does not fire.

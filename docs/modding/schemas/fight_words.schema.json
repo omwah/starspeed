@@ -120,6 +120,10 @@
       "description": "The console line the first time in a fight that a fighter craft flying by itself fires (`wingman_range` of the wide fights), with `%s` for the name of the part that flies it. Nothing is said if absent.",
       "type": "string"
     },
+    "wingman_tug": {
+      "description": "The console line the first time in a fight that the part that flies a fighter takes the ship, while the player flies a fighter (`wingman_tug_look` of the wide fights), with `%s` for the name of that part. Nothing is said if absent.",
+      "type": "string"
+    },
     "hull_hit": {
       "description": "A ship with a hull (`hull` in rules/ship.json): the console line the first time in a fight that a hit wears it. Nothing is said if absent.",
       "type": "string"
