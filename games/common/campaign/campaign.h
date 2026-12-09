@@ -627,6 +627,10 @@ private:
     /// screen it leads to, or null with a `refusal`, or null if the ship is already there.
     std::unique_ptr<ui::screen> travel_to(entt::entity to, std::string& refusal);
     std::unique_ptr<ui::screen> fly_on();
+    /// Flies a journey just begun (`fly_on`) and returns the rush that leads to what it came to.
+    std::unique_ptr<ui::screen> drive_on();
+    /// What an arrival at `to` leads to, once the world has the ship there.
+    std::unique_ptr<ui::screen> arrival_screen(entt::entity to);
     /// A fleet met on a journey is hailed: its conversation opens, and when it ends the fight
     /// `fight` makes follows if the talk said the fleet attacks, otherwise the journey goes on.
     std::unique_ptr<ui::screen> hail_fleet(int species, int level,
@@ -833,6 +837,10 @@ private:
     bool scan_refused_ =
         false; ///< the scan just tried was refused, for the page that follows to say so
     bool leaving_bay_ = false; ///< the next cockpit is the one the ship leaves the bay into
+    /// Where `fly_on` puts an arrival that is to be made as the drive ends (null: at once).
+    std::function<std::unique_ptr<ui::screen>()>* arrival_waits_ = nullptr;
+    /// Such an arrival, for the cockpit of the drive being made.
+    std::function<std::unique_ptr<ui::screen>()> drive_arrival_;
 
     std::vector<std::string> intro_pictures_; ///< the pictures the game opens with
     std::vector<cluster_choice> cluster_choices_{{"Hyades", 1}, {"Cerberus", 2}};

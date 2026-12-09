@@ -935,10 +935,7 @@ std::unique_ptr<ui::screen> campaign::travel_to(entt::entity to, std::string& re
     }
     const auto note = rules_journey_note(to);
     begin_journey(to);
-    return with_drive_note(
-        drive_view(fly_on(),
-                   100 + 8 * std::max(0, static_cast<int>(travelling().journey().legs.size()) - 2)),
-        note);
+    return with_drive_note(drive_on(), note);
 }
 
 std::unique_ptr<ui::screen> campaign::with_drive_note(std::unique_ptr<ui::screen> rush,
@@ -1111,10 +1108,7 @@ std::unique_ptr<ui::screen> campaign::plain_spindrive(const combat::ship_model& 
         world_.get<trade::ship_cargo>(entity).missiles = missiles;
     const auto note = rules_journey_note(travelling().journey().to);
     begin_journey(travelling().journey().to);
-    return with_drive_note(
-        drive_view(fly_on(),
-                   100 + 8 * std::max(0, static_cast<int>(travelling().journey().legs.size()) - 2)),
-        note);
+    return with_drive_note(drive_on(), note);
 }
 
 // On at a price: ten hits of one point each on the ship, then on to the chosen system.
@@ -1141,11 +1135,7 @@ std::unique_ptr<ui::screen> campaign::emergency_spindrive(bool in_battle, combat
     cockpit.show_drive_hits(std::move(hits), [this, to] {
         const auto note = rules_journey_note(to);
         begin_journey(to);
-        return with_drive_note(
-            drive_view(
-                fly_on(),
-                100 + 8 * std::max(0, static_cast<int>(travelling().journey().legs.size()) - 2)),
-            note);
+        return with_drive_note(drive_on(), note);
     });
     return nullptr;
 }
@@ -1163,6 +1153,27 @@ std::unique_ptr<ui::screen> campaign::drive_view(std::unique_ptr<ui::screen> nex
         return kept;
     }
     return rush;
+}
+
+// The legs are flown and then the rush is shown, which leads to what they came to. Where the
+// game's arrivals wait for the drive, a journey that ends at its system leaves what the arrival
+// leads to unmade until the rush is over.
+std::unique_ptr<ui::screen> campaign::drive_on() {
+    std::function<std::unique_ptr<ui::screen>()> arrival;
+    if (data().rules.arrivals_wait_for_the_drive)
+        arrival_waits_ = &arrival;
+    auto next = fly_on();
+    arrival_waits_ = nullptr;
+    const int frames =
+        100 + 8 * std::max(0, static_cast<int>(travelling().journey().legs.size()) - 2);
+    if (!arrival)
+        return drive_view(std::move(next), frames);
+    drive_arrival_ = arrival;
+    travelling().drive_frames() = frames;
+    auto rush = make_cockpit(entt::null);
+    travelling().drive_frames() = 0;
+    drive_arrival_ = nullptr;
+    return rush ? std::move(rush) : arrival();
 }
 
 namespace {
@@ -1402,6 +1413,39 @@ std::unique_ptr<ui::screen> campaign::resume_warning(const hooks::screen_args& a
     return warned;
 }
 
+// What an arrival at `to` leads to, once the world has the ship there.
+std::unique_ptr<ui::screen> campaign::arrival_screen(entt::entity to) {
+    const auto& target = world_.get<star_system_info>(to);
+    {
+        // The game's flow may name where the arrival leads; with no answer it is as below.
+        hooks::flow_event event;
+        event.what = hooks::flow_event::kind::arrived;
+        event.cluster = current_cluster_;
+        event.system = to;
+        // (A cockpit it names shows the ship coming out of the drive, as the arrival below does.)
+        if (auto elsewhere = follow_flow(event))
+            return out_of_drive(std::move(elsewhere));
+    }
+    // Near the system, in the cockpit: the probe reads it. At the home base the ship first docks
+    // (the original's arrival movie), and leaves the bay into the cockpit.
+    if (target.species == player_species)
+        if (auto arrival = make_arrival(to))
+            return arrival;
+    // A system with a species in sight shows its base and ships (the approach: the enemy warns the
+    // ship off unless there is a treaty; the original shows them on arrival).
+    const int seen = species_in_sight(to);
+    if (seen != 1)
+        fights_part().greeting = arrival_words(to);
+    if (seen >= 2)
+        if (auto near = make_combat(seen, fleet_level(target), true, to))
+            return out_of_drive(stays_after_win(std::move(near)));
+    if (target.species != player_species)
+        if (auto cockpit = make_cockpit(to))
+            return out_of_drive(std::move(cockpit));
+    fights_part().greeting.clear();
+    return make_system_screen(to);
+}
+
 // Flies the legs one after another; a leg may meet someone. Returns the screen that follows: an
 // encounter, or the system the ship arrives at.
 std::unique_ptr<ui::screen> campaign::fly_on() {
@@ -1460,36 +1504,12 @@ std::unique_ptr<ui::screen> campaign::fly_on() {
                     return last;
             if (target.species != player_species)
                 world_.get<star_system_info>(travelling().journey().to).trailer[1] = 1; // (visited)
-            {
-                // The game's flow may name where the arrival leads; with no answer it is as below.
-                hooks::flow_event event;
-                event.what = hooks::flow_event::kind::arrived;
-                event.cluster = current_cluster_;
-                event.system = travelling().journey().to;
-                // (A cockpit it names shows the ship coming out of the drive, as the arrival below
-                // does.)
-                if (auto elsewhere = follow_flow(event))
-                    return out_of_drive(std::move(elsewhere));
+            if (arrival_waits_) {
+                *std::exchange(arrival_waits_, nullptr) =
+                    [this, to = travelling().journey().to] { return arrival_screen(to); };
+                return nullptr;
             }
-            // Near the system, in the cockpit: the probe reads it. At the home base the ship first
-            // docks (the original's arrival movie), and leaves the bay into the cockpit.
-            if (target.species == player_species)
-                if (auto arrival = make_arrival(travelling().journey().to))
-                    return arrival;
-            // A system with a species in sight shows its base and ships (the approach: the enemy warns the ship
-            // off unless there is a treaty; the original shows them on arrival).
-            const int seen = species_in_sight(travelling().journey().to);
-            if (seen != 1)
-                fights_part().greeting = arrival_words(travelling().journey().to);
-            if (seen >= 2)
-                if (auto near =
-                        make_combat(seen, fleet_level(target), true, travelling().journey().to))
-                    return out_of_drive(stays_after_win(std::move(near)));
-            if (target.species != player_species)
-                if (auto cockpit = make_cockpit(travelling().journey().to))
-                    return out_of_drive(std::move(cockpit));
-            fights_part().greeting.clear();
-            return make_system_screen(travelling().journey().to);
+            return arrival_screen(travelling().journey().to);
         }
         travelling().journey().at = journey_step(travelling().journey().at, destination, stages, k);
         travelling().space_position() = travelling().journey().at.whole;

@@ -62,6 +62,14 @@ struct rule_options {
     /// meeting cost nothing. The cockpit's own launches are counted by a ship of the game's own
     /// shape.
     bool probes_always_spend = false;
+    /// The cockpit of the drive is at no system: the rules are not told there that the ship is at
+    /// one (`world_events::at_system`) and no notice is said in it; and what an arrival that
+    /// follows the drive leads to is made as the drive ends, so that what it does to the ship is
+    /// done then. Off, it is made before the drive is shown.
+    bool arrivals_wait_for_the_drive = false;
+    /// A cockpit that has a notice to say asks for the next each time its console falls quiet out of
+    /// a fight, until there is none. Off, a cockpit says one.
+    bool notices_follow_each_other = false;
 };
 
 /// How a game's screens differ in what they show. Not settled.

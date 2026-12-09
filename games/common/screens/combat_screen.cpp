@@ -1343,6 +1343,15 @@ void combat_screen::frame() {
         over_ = true;
     if (view_clock_ > 0)
         --view_clock_;
+    // The next of the lines the game has to say once, with the ship at rest and the console quiet.
+    if (assets_.next_notice && banner_clock_ <= 0 && !driving() && coming_in_ == 0 &&
+        passing_ == 0 && !meeting_ && !warning_ && !over_ && !ends_with_banner_ && dying_ < 0 &&
+        sim_->status().phase != 2) {
+        if (auto line = assets_.next_notice(); line.empty())
+            assets_.next_notice = nullptr;
+        else
+            say(std::move(line));
+    }
     // A line the game wants said again and again while the ship stays: it comes up when the
     // console is quiet and its time has come.
     if (!assets_.reminder.empty() && ++reminder_clock_ >= reminder_seconds * 15 &&

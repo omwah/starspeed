@@ -144,7 +144,10 @@ is seen from the cockpit or the turret (a drone's link is lost), and a page offe
 menu or quit. Nothing is saved of a tug destroyed. In practice combat the end goes back to the practice page. The
 escape pod, launched while there is hull left, is the way out.
 
-Harbour mends the hull to 100 whenever the tug is there, and the console says so. Anywhere else a piece of plating mends
+Harbour mends the hull to 100 whenever the tug is there, and the console says so. What Harbour does (the hull, the hail
+buoys, the Gunner) is done as the tug comes out of the drive there and not before (`arrivals_wait_for_the_drive` in
+`game.json`), and the console says its lines one after another (`notices_follow_each_other`); a line about the hull or
+the buoys not yet said as the tug sets out is dropped. Anywhere else a piece of plating mends
 10 percent: in the engine room (in a fight too), click the plating in the rack, then the hull gauge, once a piece.
 
 A part a hit knocks out loses its share at once. The shield bars on the console show what is past two screens as a white

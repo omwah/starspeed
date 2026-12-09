@@ -1030,6 +1030,9 @@ public:
         /// A line the console says again every twenty seconds while the cockpit stays, when it is
         /// quiet (empty: none).
         std::string reminder;
+        /// The line that follows the one last said, asked for each time the console falls quiet out
+        /// of a fight, until it is empty (none: only the greeting is said).
+        std::function<std::string()> next_notice;
         std::shared_ptr<const content::image> doors;
         /// The star chart over the fight (Navigate): the chart, and a number it sets to 1 when the
         /// spindrive is asked for from it (2 for the emergency one).

@@ -62,6 +62,7 @@ target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_out
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_minds_test.cpp) # the gunner's and the wingman's pictures for every state the engine room shows
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_hull_gauge_test.cpp) # the engine room's gauge of the hull: its lamps and number, its warning, and the room round it unchanged
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_hull_test.cpp) # the tug's hull: where hits land, its wear, saving, plating, Harbour, the cockpit's plate and the tug destroyed
+target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_arrival_test.cpp) # Harbour does nothing, and says nothing, until the tug has arrived
 target_sources(starspeed_unit_tests PRIVATE unit/scenery_view_test.cpp) # the far-off body: direction, size from distance, fade, and the pack keys
 target_sources(starspeed_unit_tests PRIVATE unit/scenery_models_test.cpp) # the far-off bodies as models: their axes and turn, where they land, how they are lit, the shared fade mask, and the pack keys
 target_sources(starspeed_unit_tests PRIVATE unit/wide_math_test.cpp) # the wide world's whole-number maths: roots, sine, arctangent, matrices

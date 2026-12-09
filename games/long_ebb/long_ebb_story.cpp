@@ -360,6 +360,11 @@ std::string hull_notice(hooks::campaign_view& view) {
     return {};
 }
 
+void forget_harbour_notices(hooks::campaign_view& view) {
+    view.vars().erase(buoys_filled_variable);
+    view.vars().erase(hull_mended_variable);
+}
+
 std::string loan_notice(hooks::campaign_view& view) {
     for (std::size_t i = 0; i < loans.size(); ++i) {
         const int item = view.data().items->find(std::string(loans[i].item));

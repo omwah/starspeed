@@ -15,7 +15,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "README.md"
 generator = "hand-written"
-sha256 = "a2db587a545a5b21b62782658e0efdcf33f39eac95c942716c675df3165f31fd"
+sha256 = "a82f90c96e2ce3237fd0b26fead67316883ce8cc09fa99ace9b4ae90e42da716"
 licence = "CC0-1.0"
 
 [[file]]
@@ -370,7 +370,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "game.json"
 generator = "hand-written"
-sha256 = "832753ca3364c7cb1751e8d0b531a00a06dd43265fffb5533eaca4a8ee8c7a20"
+sha256 = "5ae7671ab774b2fe8dac59ecfee190229dd72d3429ee25c944e07a520067485f"
 licence = "CC0-1.0"
 
 [[file]]
@@ -529,7 +529,7 @@ licence = "MIT"
 [[file]]
 path = "long_ebb_rules.cpp"
 generator = "hand-written"
-sha256 = "94195dbd71c298b2e09bb85700733bd2188477e1e4081bdaf2e5cd8c1440f506"
+sha256 = "f64a410503ae8413b17aa57f6fa32db3f096f523c40e7d9f8f13a3fb7051f36a"
 licence = "MIT"
 
 [[file]]
@@ -541,13 +541,13 @@ licence = "MIT"
 [[file]]
 path = "long_ebb_story.cpp"
 generator = "hand-written"
-sha256 = "0221ca1b8f29d297065a2a6f7d3ac9a307db95fecf991165321a6639dc3c387c"
+sha256 = "d17a3f3bcf4848377002c463c89a09480e38f5a343d0db5fac4fec4b4451494f"
 licence = "MIT"
 
 [[file]]
 path = "long_ebb_story.h"
 generator = "hand-written"
-sha256 = "c3bca709c32f53fb049e8753fcdcbbf1415aae54ec0b40f0626164ee72e8d8fc"
+sha256 = "72431b7757bc235cdffc9325143e51123b03dbfb04fe72f112f16173ec4de125"
 licence = "MIT"
 
 [[file]]
@@ -1708,6 +1708,12 @@ path = "talk_prices.json"
 generator = "hand-written"
 sha256 = "bad448d0b255d5a7a655a0837514a9dddd150f09c79e895497d7823da37f71da"
 licence = "CC0-1.0"
+
+[[file]]
+path = "tests/long_ebb_arrival_test.cpp"
+generator = "hand-written"
+sha256 = "4f3e4b2326d4c34718ea92b3bf4bc759139a2386217d923156d4199b219638ef"
+licence = "MIT"
 
 [[file]]
 path = "tests/long_ebb_burst_test.cpp"

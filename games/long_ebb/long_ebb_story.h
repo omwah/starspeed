@@ -63,6 +63,10 @@ void mend_at_harbour(hooks::campaign_view& view, entt::entity system, bool depar
 /// What the cockpit says once of the hull mended since the last one (empty: nothing).
 std::string hull_notice(hooks::campaign_view& view);
 
+/// The tug sets out from a system: what Harbour did and no cockpit has said yet is left unsaid, so
+/// that it is not said somewhere else.
+void forget_harbour_notices(hooks::campaign_view& view);
+
 /// The variables that tell the Log how the Ebb stands where the tug is: `ebb.stage_here` (a
 /// `tide_stage`, 0 to 3) and `ebb.days_here` (the days left).
 inline constexpr const char* stage_here_variable = "ebb.stage_here";

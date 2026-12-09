@@ -353,6 +353,8 @@ public:
         return story::warning_at(view, system);
     }
     void at_system(hooks::campaign_view& view, entt::entity system, bool departing) override {
+        if (departing)
+            story::forget_harbour_notices(view);
         story::restock_buoys(view, system, departing);
         story::mend_at_harbour(view, system, departing);
         // (Being at Harbour is enough: no talk with the Warden is needed.)

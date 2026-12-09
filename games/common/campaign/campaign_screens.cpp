@@ -550,8 +550,12 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
     }
     a.messages = fights_part().combat_messages;
     a.message_font = message_font_;
+    // (The cockpit of the drive is at no system, where the game's rules say so: the ship may be
+    // marked at the one it is bound for already.)
+    const bool in_drive =
+        data().rules.arrivals_wait_for_the_drive && travelling().drive_frames() > 0;
     // (A game may restock the ship while it is at a system, before its cockpit takes it.)
-    if (!scratch)
+    if (!scratch && !in_drive)
         tell_at_system(false);
     // (A ship of the game's own shape fights with the loose parts and craft the hold holds.)
     if (!scratch && ships().player_model().declared())
@@ -666,9 +670,12 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
         a.damage_unit = combat_service().damage_unit(current_cluster_, world_.get<variables>(e).get("score.total"));
     if (travelling().drive_frames() > 0) {
         a.drive_frames = travelling().drive_frames();
-        a.after_drive = [next = std::move(travelling().drive_next())]() mutable {
-            return std::move(*next);
-        };
+        if (drive_arrival_)
+            a.after_drive = std::exchange(drive_arrival_, {});
+        else
+            a.after_drive = [next = std::move(travelling().drive_next())]() mutable {
+                return std::move(*next);
+            };
         travelling().drive_frames() = 0;
         travelling().drive_next().reset();
     }
@@ -687,10 +694,16 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
     }
     // (What has come to pass since the last cockpit is said once, over the greeting or the
     // warning. A scratch fight is not told: the game's own cockpit is yet to say it.)
-    if (!scratch) {
+    if (!scratch && !in_drive) {
         auto seen = view();
-        if (auto notice = world_event_service().cockpit_notice(seen); !notice.empty())
+        if (auto notice = world_event_service().cockpit_notice(seen); !notice.empty()) {
             a.greeting = std::move(notice);
+            if (data().rules.notices_follow_each_other)
+                a.next_notice = [this] {
+                    auto now = view();
+                    return world_event_service().cockpit_notice(now);
+                };
+        }
     }
     a.on_status = [this] { return make_status_page(); };
     // (A game with scenery shows the system it has come to as a far-off disc.)
