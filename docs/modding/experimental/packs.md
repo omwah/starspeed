@@ -469,6 +469,37 @@ starts is a cluster and a `body` font, which gives a plain chart: with no `menus
 Mods' `content/*.json` files go over a pack's, as they go over an original game's, and a mod's `menus.json` or
 sequence takes the place of the pack's.
 
+## The pages a pack gets by default
+
+A game on the common module that gives no layout for a screen is shown a default page for it, laid out for the frame
+the game is drawn in. A game with `[display]` and `truecolour` has its `width` by `height` as the frame; any other
+game has the original games' 320 by 200. The page's space is the frame divided by whole pixels to a unit, as many as
+set about thirty lines of the game's `body` font to the frame's height (a 1920 by 1080 game with a font twelve rows
+high gets 640 by 360 units, 3 pixels to a unit, and one with no `[display]` gets 320 by 200), so it is not the
+original games' places scaled up. The pages use the game's `body` font and the program's colours.
+
+| Screen | Default page | Replaced by |
+|---|---|---|
+| `system_view` | the system's name, its facts in a frame, the menu in a frame beside them (under them in a space under 480 units wide) and a line of keys | `layouts/system_view.json` (a layout of the game's gives the original games' six lines, each dimmed where it does not apply) |
+| `chart` (no cockpit) | the systems as a list, `>` before the chosen one, a line of keys; a list longer than the page scrolls and the heading says where in it the chosen system is | `layouts/chart.json` |
+| `trade` | two lists in frames, what is on the table, and three buttons (the deal, the clear, the other goods) | `layouts/trade.json` |
+| `talk` | the words in a frame, the choices in another (a window of them where they are many), and a line of keys; left and right turn the pages of words that do not fit | `layouts/talk.json` |
+
+A default menu offers only what the game has and what can apply: no `Mine a deposit` without the `mining`
+subsystem, no `Fly` without `fights` and a cockpit (the cockpit's picture and the ship's models), no `View ship`
+without `ship` and the models, no `Talk to` or `Trade with` at a system whose owner has no conversation or prices
+(or in a game without `talks` or `trade`). Such a line is not shown, not dimmed; `Leave` is always there. The first
+line highlighted is the first that works. The menu is made to hold its six lines at most, so it fits whatever the game
+has.
+
+These pages are moved with the arrow keys alone, and the choosing and back keys: Up and Down move (in a list, a menu
+or the chart), Return chooses (on the chart it travels to the chosen system), Escape goes back, and Left and Right go
+between the two lists and the buttons of the trade page, between pages of a long chart list, or between pages of
+words in a talk. They are the menu actions (`ui.up`, `ui.down`, `ui.left`, `ui.right`, `ui.select`, `ui.back`), so
+the player's own bindings for them apply, and the mouse's buttons and a gamepad's d-pad and face buttons work as in
+the menus. The letters, numbers, comma and period of the original games' pages (S, A, C, Tab, `,` `.`) do nothing on
+a default page. A layout the game gives brings its screen's own keys back.
+
 ## The front end: a title, menus and sequences
 
 A pack's game starts with its sequence `title` (if it has `sequences/title.json`) over the first page of its menus.

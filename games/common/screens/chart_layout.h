@@ -108,6 +108,11 @@ struct chart_layout {
         friend bool operator==(const plain_chart&, const plain_chart&) = default;
     } plain;
 
+    /// Whether the list of systems is moved with the menu's keys (up and down choose, left and right
+    /// a page at a time, the choosing key travels, the back key leaves) and not with the chart's own
+    /// (the comma and the period, S). False (the original games', and every layout a game gives).
+    bool menu_keys = false;
+
     /// Turning the view: by a turning key, by a zoom key, by a unit of the pointer's movement;
     /// and how far the pointer moves, at the least, to step through the information page's bodies.
     int key_turn = 0, key_zoom = 0, pointer_turn = 0, body_motion = 0;

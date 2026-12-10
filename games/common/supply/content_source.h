@@ -51,6 +51,10 @@ public:
     virtual const screens::chart_layout& chart_layout() const {
         return screens::original_chart_layout();
     }
+    /// Whether the content gives its own chart layout, system view layout and trading page's record
+    /// (a game that gives none is shown the default pages of a pack, where it asks for them).
+    virtual bool gives_chart_layout() const { return true; }
+    virtual bool gives_system_view() const { return true; }
     /// Where everything of the cockpit is (the layout record); none if the game gives no record.
     /// The original games' is their own cockpit's.
     virtual std::optional<screens::cockpit_layout> cockpit_layout() const {

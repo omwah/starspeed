@@ -13,6 +13,7 @@ target_link_libraries(starspeed_unit_tests PRIVATE starspeed::core starspeed::ex
 starspeed_copy_runtime_dlls(starspeed_unit_tests)
 # The system view's layout record.
 target_sources(starspeed_unit_tests PRIVATE unit/system_view_test.cpp)
+target_sources(starspeed_unit_tests PRIVATE unit/default_pages_test.cpp) # the pages a pack gets for the screens it gives no layout for
 target_sources(starspeed_unit_tests PRIVATE unit/chart_layout_test.cpp) # the chart's layout record
 target_sources(starspeed_unit_tests PRIVATE unit/dialogue_json_test.cpp) # a conversation's words in JSON
 target_sources(starspeed_unit_tests PRIVATE unit/flipbook_scene_test.cpp) # a scene of frames shown in turn

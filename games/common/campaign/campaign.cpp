@@ -169,6 +169,7 @@ core::result<std::unique_ptr<campaign>> campaign::load_with(const vfs::vfs& file
     g->fights_part().hit_box_table = g->own_data_.program.hit_box_table;
     const std::string conversations = g->own_data_.program.conversations;
     g->content_ = std::move(from.content);
+    g->default_pages_ = from.default_pages;
     g->strings_ = g->content_->strings();
 
     // Trade: each species' price row, and the ship's starting cargo.

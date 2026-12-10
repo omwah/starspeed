@@ -104,6 +104,17 @@ struct system_view_layout {
     /// The menu's lines the page leaves out (and closes up), by number: 0 talking, 1 trading,
     /// 2 mining, 3 flying, 4 viewing the ship. None (the original games'): all six lines.
     std::vector<int> left_out;
+    /// A frame round the menu (none: the original games' page has none).
+    std::optional<render::rect> menu_frame;
+    /// A line of words in the dim colour at `hint_at`, such as the keys the page is moved with
+    /// (empty: none).
+    std::string hint;
+    place hint_at;
+    /// Whether the menu leaves out the lines that cannot come to apply to this system (nobody to
+    /// talk to, nothing to trade, no flying or ship viewer in the game, no mining in the game)
+    /// instead of showing them dimmed. False (the original games' and a pack's own layout): every
+    /// line not in `left_out` is shown.
+    bool hide_closed = false;
 };
 
 /// The pointer's places that follow a menu's lines: each line's area is the bar drawn behind it

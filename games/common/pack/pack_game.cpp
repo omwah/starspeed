@@ -7,6 +7,7 @@
 #include "games/common/pack/pack_module.h"
 #include "games/common/present/mesh_painter.h"
 #include "games/common/present/presentation.h"
+#include "games/common/screens/default_pages.h"
 #include "games/common/screens/trade_page_record.h"
 #include "games/common/supply/mesh_content.h"
 
@@ -510,6 +511,14 @@ core::result<loaded_pack> load_pack(const vfs::vfs& files, pack_manifest manifes
     common::campaign::start from;
     from.build_id = manifest.build_id();
     from.subsystems = manifest.subsystems;
+    // A game on the common module is shown default pages for the screens it gives no layout for,
+    // laid out for the frame it is drawn in (a game with a module of its own has its own pages).
+    if (manifest.runs_on == common_module_id) {
+        screens::default_page_frame frame;
+        if (manifest.display && manifest.display->truecolour)
+            frame = {manifest.display->width, manifest.display->height, true};
+        from.default_pages = frame;
+    }
     if (auto applied = apply_pack_options(from.data, manifest); !applied)
         return std::unexpected(applied.error());
     std::vector<std::string>

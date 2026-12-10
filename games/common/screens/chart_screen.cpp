@@ -346,7 +346,9 @@ screen_action starmap_screen::update(screen_context& ctx) {
     motion_y_ += in.steer_dy();
     if (blink_ > 0)
         --blink_;
-    if (in.pressed("chart.leave")) {
+    // (A list moved with the menu's keys leaves, chooses and travels by the menu's actions.)
+    const bool by_menu = layout_.menu_keys;
+    if (by_menu ? in.pressed("ui.back") : in.pressed("chart.leave")) {
         if (!informing_) {
             if (leave_)
                 if (auto next = leave_())
@@ -373,6 +375,21 @@ screen_action starmap_screen::update(screen_context& ctx) {
             move_body(1);
         if (in.pressed("chart.previous") || in.pressed("chart.left"))
             move_body(-1);
+    } else if (by_menu) {
+        const auto& plain = layout_.plain;
+        const int step = plain.list_step > 0 ? plain.list_step : ctx.line_height;
+        const auto page = static_cast<std::size_t>(
+            std::max(1, (plain.list_bottom - plain.list.y) / std::max(1, step)));
+        const auto last = order_.empty() ? std::size_t{0} : order_.size() - 1;
+        if (in.pressed("ui.down"))
+            step_system(1);
+        if (in.pressed("ui.up"))
+            step_system(-1);
+        // (Left and right turn the pages of a list that is longer than the page.)
+        if (in.pressed("ui.right") && !order_.empty())
+            choose(std::min(last, position_ + page));
+        if (in.pressed("ui.left") && !order_.empty())
+            choose(position_ >= page ? position_ - page : 0);
     } else {
         if (in.pressed("chart.next"))
             step_system(1);
@@ -388,13 +405,14 @@ screen_action starmap_screen::update(screen_context& ctx) {
                 step_system(-1);
         }
     }
-    if (in.pressed("chart.home") && !order_.empty() && !informing_) {
+    if (in.pressed("chart.home") && !order_.empty() && !informing_ && !by_menu) {
         for (std::size_t i = 0; i < order_.size(); ++i)
             if (order_[i] == 0)
                 choose(i);
     }
     const bool clicked_go = roams() && !informing_ && roam(in);
-    if ((in.pressed("chart.drive") || clicked_go) && !systems_.empty() && open_)
+    if ((by_menu ? in.pressed("ui.select") : in.pressed("chart.drive") || clicked_go) &&
+        !systems_.empty() && open_)
         if (auto action = drive(in.down("chart.alt") && emergency_))
             return std::move(*action);
     // The turning keys are asked for each time round the loop (and one tapped between two is kept).
@@ -533,7 +551,20 @@ void starmap_screen::draw_plain(screen_context& ctx) {
     r.draw_text({}, ctx.font, st, plain.title.x, plain.title.y, plain.title_words);
     const int step = plain.list_step > 0 ? plain.list_step : ctx.line_height;
     int y = plain.list.y;
-    for (std::size_t p = 0; p < order_.size() && y < plain.list_bottom; ++p, y += step) {
+    // (The default list, which a game gives no layout for, scrolls to keep the chosen system in view
+    // when it is longer than the page, and the heading says where in the list it is; a layout a game
+    // gives clips its list at `list_bottom` as it always did.)
+    const auto rows = static_cast<std::size_t>(std::max(1, (plain.list_bottom - y) / std::max(1, step)));
+    std::size_t first = position_ >= rows ? position_ + 1 - rows : 0;
+    if (layout_.menu_keys && order_.size() > rows) {
+        const auto where = std::to_string(position_ + 1) + "/" + std::to_string(order_.size());
+        r.draw_text({}, ctx.font, st, plain.title.x + r.text_width(ctx.font, plain.title_words) +
+                                          2 * r.text_width(ctx.font, " "),
+                    plain.title.y, where);
+    } else {
+        first = 0;
+    }
+    for (std::size_t p = first; p < order_.size() && y < plain.list_bottom; ++p, y += step) {
         const auto& s = env_.world.get<star_system_info>(systems_[order_[p]]);
         render::text_style line;
         line.fg = p == position_ ? ctx.colors.highlight : ctx.colors.text;

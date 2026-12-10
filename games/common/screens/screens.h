@@ -35,6 +35,7 @@
 #include "games/common/screens/file_keys.h"
 #include "games/common/screens/hit_effects.h"
 #include "games/common/screens/instruments.h"
+#include "games/common/screens/default_pages.h"
 #include "games/common/screens/system_view_layout.h"
 #include "games/common/screens/talk_layout.h"
 #include "games/common/supply/screen_words.h"
@@ -189,12 +190,21 @@ public:
         return at < lines_.size() ? lines_[at] : -1;
     }
 
+    /// Whether the game has mining, which a layout that hides what cannot apply (`hide_closed`)
+    /// needs to know; true by default. A system the ship is not at keeps its mining line, dimmed.
+    void set_mining_offered(bool offered) {
+        mining_offered_ = offered;
+        make_menu();
+        menu_.select(first_line());
+    }
+
     /// The space of its layout record.
     core::layout_space layout() const override { return layout_.space; }
     screen_action update(screen_context& ctx) override;
     void draw(screen_context& ctx) override;
 
 private:
+    bool mining_offered_ = true;
     system_view_layout layout_ = original_system_view_layout();
     environment env_;
     entt::entity system_;
@@ -349,11 +359,19 @@ public:
     const translator* shown_translator() const { return tr_ ? &*tr_ : nullptr; }
     /// The translator's space (its layout's), or the plain conversation's 320 by 200.
     core::layout_space layout() const override {
-        return has_translator() ? tr_->layout.space : core::layout_space{};
+        if (has_translator())
+            return tr_->layout.space;
+        return metrics_ ? metrics_->space : core::layout_space{};
     }
+    /// Lays the plain conversation (the page shown where the game gives no translator) out by
+    /// `metrics`, a pack's frame and font: the words in a frame, the choices in another that scrolls
+    /// where they are many, and a line of keys. Up, down and the choosing key choose; left and right
+    /// turn the pages of words that do not fit.
+    void set_page_metrics(const default_metrics& metrics) { metrics_ = metrics; }
 
 private:
     void rebuild_menu();
+    void draw_default(screen_context& ctx);
     std::string inserted(std::string text) const;
     /// Node `n` as the talk shows it: the dialogue file's, with the state's own list in place of its left one.
     formats::dialog_node shown_node(std::size_t n) const;
@@ -421,6 +439,8 @@ private:
     /// The place numbered `id` (1 to 10).
     const talk_layout::place& place_numbered(int id) const;
     std::optional<translator> tr_;
+    std::optional<default_metrics> metrics_;
+    int text_page_ = 0, paged_node_ = -2; ///< the page of words shown, and the node it is of
     std::unique_ptr<animated_scene> scene_;
     /// The sprites cut from the buttons' picture: scroll up and down, a choice's button, and each
     /// lit.
@@ -1730,6 +1750,12 @@ public:
 
     screen_action update(screen_context& ctx) override;
     void draw(screen_context& ctx) override;
+    core::layout_space layout() const override {
+        return metrics_ ? metrics_->space : core::layout_space{};
+    }
+    /// Lays the page out by `metrics` (a pack's frame and font) and moves it with the arrow keys
+    /// alone: the lists, then three buttons under them (the deal, the clear and the other goods).
+    void set_page_metrics(const default_metrics& metrics) { metrics_ = metrics; }
 
     const trade::session& session() const { return session_; }
     /// What decides whether a deal is made, in place of the original's test.
@@ -1755,6 +1781,10 @@ private:
     std::size_t left_cursor_ = 0, right_cursor_ = 0;
     std::string message_;
     bool good_offer_ = false; ///< whether what is on the table would be accepted
+    void draw_default(screen_context& ctx);
+    std::optional<default_metrics> metrics_;
+    bool in_buttons_ = false; ///< the cursor is on the buttons under the lists
+    int button_ = 0;          ///< which: the deal, the clear, the other goods
 };
 
 /// Runs a conversation: shows what is said and offers the choices that are available.

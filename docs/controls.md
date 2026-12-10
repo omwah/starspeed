@@ -116,6 +116,16 @@ fight (it is not saved, and in a game without thrust in its numbers, the origina
 with it off the throttle is the engines' thrust setting (full is all of it, and there is no braking), the ship coasts,
 and to stop it you turn it against its velocity and burn. Other ships fly as they did.
 
+## A pack's default pages
+
+The chart, system, trade and talk pages that a [pack](modding/experimental/packs.md#the-pages-a-pack-gets-by-default)
+gets when it gives no layout for them are moved with the arrow keys alone: Up and Down move, Left and Right go
+between lists, buttons and pages, Return chooses (and travels, on the chart) and Escape goes back. They use the menu
+actions (`ui.up`, `ui.down`, `ui.left`, `ui.right`, `ui.select`, `ui.back`) so the bindings above change them, and
+the mouse and the gamepad work as in the menus. The chart's comma, period, S, H, I and M, and the trade page's A, C,
+Tab and Space, belong to the original games' pages and do nothing on a default page. A page the game lays out
+itself, and the original games, keep their own keys, which the table at the end lists.
+
 ## The Long Ebb
 
 The Long Ebb's tug has maneuvering thrusters (see [the fight's world](modding/experimental/fight-world.md#maneuvering-thrusters)),

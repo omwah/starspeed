@@ -34,6 +34,7 @@
 #include "games/common/hooks/save_sections.h"
 #include "games/common/hooks/screen_catalog.h"
 #include "games/common/present/presentation.h"
+#include "games/common/screens/default_pages.h"
 #include "games/common/screens/chart_screen.h"
 #include "games/common/screens/cockpit_menu.h"
 #include "games/common/screens/credits_screen.h"
@@ -106,6 +107,11 @@ public:
         /// The subsystems the game has, by name (none given: all eight). One that needs another
         /// cannot be there without it (see `subsystem_registry::unmet_needs`).
         std::optional<std::vector<std::string>> subsystems;
+        /// The frame the game is drawn in, for a pack's game on the common module: set, the pages
+        /// the game gives no layout for (the chart, the system page, the plain trade and talk
+        /// pages) are laid out for that frame and moved with the menu's keys. Unset (the original
+        /// games, and games with a module of their own): they are the original games' own.
+        std::optional<screens::default_page_frame> default_pages;
     };
     /// Starts a game from its parts, found without detecting a release of an original: a game
     /// whose content is in code or in its own files. `files` holds what the mods add and must
@@ -895,6 +901,9 @@ private:
     hooks::game_data own_data_;
     const hooks::game_data* data_ = &own_data_;
     std::unique_ptr<const supply::content_source> content_;
+    std::optional<screens::default_page_frame> default_pages_; ///< see `start::default_pages`
+    /// The measures of the default pages (none: this game has none), for the body font.
+    std::optional<screens::default_metrics> default_page_metrics() const;
     /// Forgets what a game played before has left outside the world, before another is started or loaded.
     void forget_game();
     int current_cluster_ = 1;

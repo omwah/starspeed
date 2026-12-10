@@ -2,8 +2,9 @@
 
 *Experimental.* The system view is the page a system opens on when there is no cockpit to show it from: the
 system's name, a frame with its owner, status, position and deposits, what mining said, and a menu (talk, trade,
-mine, fly, view the ship, leave). A pack lays it out with `layouts/system_view.json`; without that file the page
-is laid out as in the original games. The [schema](../schemas/system_view_layout.schema.json) lists every key.
+mine, fly, view the ship, leave). A pack lays it out with `layouts/system_view.json`; without that file a pack is
+shown [a default page](packs.md#the-pages-a-pack-gets-by-default) laid out for its frame (the original games have
+their own layout). The [schema](../schemas/system_view_layout.schema.json) lists every key.
 
 Every key may be left out, and what is left out keeps the original games' value. Places are in units of the
 page's space (`"space": [across, down]`, from 16 to 4096 each, and `"shape": "tall"` or `"square"`; 320 by 200

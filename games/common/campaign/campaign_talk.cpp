@@ -210,6 +210,9 @@ campaign::make_translator(int key, int kind, bool between_ships) {
 
 std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind, bool flow_after,
                                                         bool between_ships) {
+    // (A game without talks has no conversations, whatever its data files list.)
+    if (!has_subsystem(subsystem_names::talks))
+        return nullptr;
     const int key = current_cluster_ * 100 + species;
     auto it = talks_part().conversations.find(key);
     auto bin = talks_part().dialog_files.find(key);
@@ -305,6 +308,8 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind, b
             return talk_action(species, action, vars, sync);
         }));
     talk->draw_from(rng_);
+    if (const auto metrics = default_page_metrics())
+        talk->set_page_metrics(*metrics);
     // (A game that says where it may be saved has the keys in a talk, which a game loaded from
     // there opens again at the state it was in; a call between ships on a journey is not one to
     // resume.)
@@ -620,6 +625,9 @@ hooks::screen_args trade_args(int species, const std::string& table) {
 
 std::unique_ptr<ui::screen> campaign::make_trade(int species, std::span<const std::uint8_t> special,
                                                  bool one_table, std::string table_name) {
+    // (A game without trade has no trade page, whatever prices its data files give.)
+    if (!has_subsystem(subsystem_names::trade))
+        return nullptr;
     // A species' price row is indexed by its number less 2 (the first alien species is number 2).
     const int row = species - 2;
     if (row < 0 || static_cast<std::size_t>(row) >= trading().prices().size())
@@ -701,6 +709,8 @@ std::unique_ptr<ui::screen> campaign::make_trade(int species, std::span<const st
         strings_, screens::species_name(strings_, species), prices,
         world_.get<trade::ship_cargo>(player), on_deal, data().numbers);
     table->set_deal_rule(judge);
+    if (const auto metrics = default_page_metrics())
+        table->set_page_metrics(*metrics);
     if (data().saving.declared)
         table->set_file_dialog(
             page_file_keys([species, table_name] { return trade_args(species, table_name); }),

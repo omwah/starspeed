@@ -430,6 +430,12 @@ screens::instrument_readings campaign::instruments() {
     return now;
 }
 
+std::optional<screens::default_metrics> campaign::default_page_metrics() const {
+    if (!default_pages_)
+        return std::nullopt;
+    return screens::default_metrics_for(*default_pages_, font_);
+}
+
 std::unique_ptr<ui::screen> campaign::make_chart() {
     if (!has_subsystem(subsystem_names::chart))
         return nullptr; // (the game has no chart)
@@ -440,7 +446,9 @@ std::unique_ptr<ui::screen> campaign::make_chart() {
         [this](entt::entity system) -> std::unique_ptr<ui::screen> {
             return make_system_screen(system);
         },
-        content_->chart_layout());
+        default_pages_ && !content_->gives_chart_layout() && content_->cockpit().picture.empty()
+            ? screens::default_chart_layout(*default_page_metrics())
+            : content_->chart_layout());
     if (current_cluster_ == 3) // (the third cluster is seen from further along)
         chart->move_eye(400);
     {
@@ -885,11 +893,20 @@ std::unique_ptr<ui::screen> campaign::probe_page_of(entt::entity system) {
 }
 
 std::unique_ptr<ui::screen> campaign::make_system_screen(entt::entity system) {
+    // A pack that gives no layout for the page gets the default one, which offers only what the game
+    // has: no flying without a cockpit and fights, no ship viewer without the ship's models.
+    const bool plain = default_pages_ && content_ && !content_->gives_system_view();
+    const bool shows_ships = ship_part().ship_assets && fights_part().flight_math;
+    const bool can_fly = !plain || (has_subsystem(subsystem_names::fights) && shows_ships);
+    const bool can_view = !plain || (has_subsystem(subsystem_names::ship) && shows_ships &&
+                                     !ship_part().viewer_species.empty());
     auto page = std::make_unique<screens::system_screen>(
         screens::environment{world_, strings_}, system,
         [this](int species) { return make_conversation(species); },
-        [this](int species) { return make_trade(species); }, [this] { return make_ship_view(); },
-        [this] { return make_flight(); },
+        [this](int species) { return make_trade(species); },
+        can_view ? screens::system_screen::ship_factory([this] { return make_ship_view(); })
+                 : nullptr,
+        can_fly ? screens::system_screen::ship_factory([this] { return make_flight(); }) : nullptr,
         [this](int species, entt::entity at) {
             const auto& info = world_.get<star_system_info>(at);
             // A home world's base brings the fleet of the first kind of fight, a colony's the second.
@@ -897,7 +914,8 @@ std::unique_ptr<ui::screen> campaign::make_system_screen(entt::entity system) {
         });
     // (A game's flow may take flying from the page to a screen of its own, the `fly` event; the
     // original games' flow says nothing, and flying opens the flight view over the page.)
-    page->set_fly_leaves([this, system] { return raise_flow_event("fly", system); });
+    if (can_fly)
+        page->set_fly_leaves([this, system] { return raise_flow_event("fly", system); });
     page->set_file_dialog(page_file_keys(), page_refusal());
     page->set_starting_pods(data().numbers.starting_pods);
     page->set_scan_refused(scan_refused_);
@@ -911,7 +929,13 @@ std::unique_ptr<ui::screen> campaign::make_system_screen(entt::entity system) {
         });
     page->set_mined([this, system](int type) { tell_mined(system, type); });
     if (content_) {
-        page->set_layout(content_->system_view());
+        if (plain) {
+            page->set_layout(screens::default_system_view_layout(
+                *default_page_metrics(), !content_->screens().system_page.descriptions.empty()));
+            page->set_mining_offered(has_subsystem(subsystem_names::mining));
+        } else {
+            page->set_layout(content_->system_view());
+        }
         page->set_words(content_->screens().system_page);
         const auto& info = world_.get<star_system_info>(system);
         const auto& descriptions = content_->screens().system_page.descriptions;

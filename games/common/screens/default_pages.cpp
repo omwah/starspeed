@@ -1,0 +1,137 @@
+#include "games/common/screens/default_pages.h"
+
+#include <algorithm>
+#include <cmath>
+
+namespace starspeed::games::screens {
+
+default_metrics default_metrics_for(const default_page_frame& frame, const content::font& body) {
+    default_metrics m;
+    m.text = std::max(1, body.rows_in_units());
+    m.glyph = std::max(1, body.units(body.has('M') ? body.advance('M') : 8));
+    // As many pixels to a unit as set about thirty lines of the font to the frame's height; a
+    // finer font is drawn at least as fine as it is cut (a divisor of the frame, so that the
+    // space fills it).
+    int pixels = static_cast<int>(std::lround(frame.height / (30.0 * m.text)));
+    pixels = std::clamp(std::max(pixels, body.detail), 1, 16);
+    while (pixels > 1 && (frame.width % pixels != 0 || frame.height % pixels != 0))
+        --pixels;
+    m.space.width = std::max(1, frame.width / pixels);
+    m.space.height = std::max(1, frame.height / pixels);
+    m.space.shape = frame.square ? core::layout_space::pixel_shape::square
+                                 : core::layout_space::pixel_shape::tall;
+    const int gap = m.space.height >= 300 ? std::max(2, m.text / 4) : 1;
+    m.row = m.text + gap;
+    m.margin = std::max(6, m.space.height / 40);
+    m.pad = std::max(3, m.row / 3);
+    return m;
+}
+
+system_view_layout default_system_view_layout(const default_metrics& m, bool descriptions) {
+    system_view_layout l;
+    const int W = m.space.width, H = m.space.height, row = m.row, text = m.text;
+    const int mg = m.margin, pd = m.pad;
+    l.space = m.space;
+    l.title = {0, W, mg};
+    const int top = mg + text + mg;
+
+    // How much the page can hold: the facts take some lines (the owner, the status, the position, the
+    // heading of the deposits, the deposits, a description, what mining said), the menu six.
+    struct plan {
+        bool merged = false, hint = true;
+        int deposits = 1, description = 0;
+    };
+    const auto facts_rows = [](const plan& p) {
+        return (p.merged ? 2 : 3) + 1 + p.deposits + p.description + 1;
+    };
+    const auto facts_height = [&](const plan& p) { return 2 * pd + facts_rows(p) * row; };
+    const int menu_height = 2 * pd + 6 * row;
+    const auto fits = [&](const plan& p) {
+        const int below = p.hint ? mg + text : 0;
+        const int body = m.wide() ? std::max(facts_height(p), menu_height)
+                                  : facts_height(p) + mg + menu_height;
+        return top + body + mg + below + mg <= H;
+    };
+    plan chosen{true, false, 1, 0};
+    bool found = false;
+    for (const bool merged : {false, true}) {
+        for (const bool hint : {true, false}) {
+            for (const int description : {descriptions ? 2 : 0, 0}) {
+                for (int deposits = 4; deposits >= 1 && !found; --deposits) {
+                    const plan p{merged, hint, deposits, description};
+                    if (fits(p))
+                        chosen = p, found = true;
+                }
+                if (found)
+                    break;
+            }
+            if (found)
+                break;
+        }
+        if (found)
+            break;
+    }
+    const plan& p = chosen;
+
+    // The two frames: the facts, and the menu.
+    int facts_w = W - 2 * mg, menu_x = mg, menu_w = W - 2 * mg;
+    int facts_h = facts_height(p), menu_y = top + facts_h + mg, menu_h = menu_height;
+    if (m.wide()) {
+        const int both = std::max(facts_h, menu_h);
+        facts_h = menu_h = both;
+        facts_w = (W - 3 * mg) * 3 / 5;
+        menu_x = mg + facts_w + mg;
+        menu_w = W - mg - menu_x;
+        menu_y = top;
+    }
+    l.frame = {mg, top, facts_w, facts_h};
+    l.menu_frame = render::rect{menu_x, menu_y, menu_w, menu_h};
+
+    const int ix = mg + pd + 1, inner = facts_w - 2 * pd - 2;
+    int y = top + pd;
+    l.owner = {ix, y};
+    if (p.merged)
+        l.status = {ix + inner / 2, y};
+    else
+        l.status = {ix, y += row};
+    l.position = {ix, y += row};
+    l.deposits_heading = {ix, y += row};
+    const int columns = inner >= 40 * m.glyph ? 2 : 1;
+    l.deposits = {{ix + 2 * m.glyph, y + row}, columns, inner / columns, row};
+    l.nothing = l.deposits.first;
+    y += row * p.deposits;
+    if (p.description > 0)
+        l.description = system_view_layout::description_lines{{ix, y + row}, inner, p.description,
+                                                              row};
+    y += row * p.description;
+    l.message = {ix, y + row};
+
+    l.menu = {{menu_x + pd + 2, menu_y + pd}, menu_w - 2 * pd, row};
+    l.pointer = pointer_places_of(l.menu);
+    if (p.hint) {
+        l.hint = system_hint;
+        l.hint_at = {mg, H - mg - text};
+    }
+    l.hide_closed = true;
+    return l;
+}
+
+chart_layout default_chart_layout(const default_metrics& m) {
+    chart_layout l = original_chart_layout();
+    l.space = m.space;
+    auto& plain = l.plain;
+    const int H = m.space.height;
+    plain.title = {m.margin, m.margin};
+    plain.help = {m.margin, H - m.margin - m.text};
+    plain.list = {m.margin, m.margin + m.text + m.margin};
+    plain.list_bottom = plain.help.y - m.margin;
+    plain.list_step = m.row;
+    plain.title_words = "STAR CHART";
+    plain.help_words = chart_hint;
+    plain.chosen_mark = "> ";
+    plain.other_mark = "  ";
+    l.menu_keys = true;
+    return l;
+}
+
+} // namespace starspeed::games::screens

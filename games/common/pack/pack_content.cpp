@@ -493,6 +493,8 @@ public:
     std::optional<screens::cockpit_layout> cockpit_layout() const override {
         return cockpit_layout_;
     }
+    bool gives_chart_layout() const override { return chart_layout_.has_value(); }
+    bool gives_system_view() const override { return system_view_.has_value(); }
     const screens::system_view_layout& system_view() const override {
         return system_view_ ? *system_view_ : content_source::system_view();
     }
