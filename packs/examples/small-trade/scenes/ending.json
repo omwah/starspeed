@@ -1,0 +1,8 @@
+{
+  "picture": "ending_picture.png",
+  "space": [640, 360],
+  "at": [0, 0],
+  "frames": [[0, 0, 640, 360]],
+  "loop": [0],
+  "ticks_a_frame": 70
+}

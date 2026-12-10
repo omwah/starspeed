@@ -1,0 +1,27 @@
+{
+  "bin": "words/wickers.json",
+  "start": [
+    {"when": [{"var": "species.3.met", "op": "==", "value": 0}], "state": "first"},
+    {"state": "hub"}
+  ],
+  "states": {
+    "first": {"node": 0, "continue": "hub"},
+    "hub": {
+      "node": 1,
+      "remember": true,
+      "list": [
+        {"text": 0, "target": "lamps"},
+        {"text": 1, "target": "berth"}
+      ],
+      "choices": [{"target": "hub", "actions": ["trade"]}, {"target": "$end"}]
+    },
+    "lamps": {"node": 2, "continue": "$previous"},
+    "berth": {
+      "node": 3,
+      "list": [
+        {"text": 2, "target": "$end", "actions": ["signal_colony_ship"]},
+        {"text": 3, "target": "hub"}
+      ]
+    }
+  }
+}

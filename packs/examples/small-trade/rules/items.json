@@ -1,0 +1,8 @@
+{"items": [
+  {"id": "fuel", "family": "ship", "kind": "tank", "name": "Fuel"},
+  {"id": "oil", "family": "cargo", "kind": "carried", "name": "Lamp oil"},
+  {"id": "glass", "family": "cargo", "kind": "carried", "name": "Glassware"},
+  {"id": "wire", "family": "cargo", "kind": "carried", "name": "Copper wire"},
+  {"id": "tea", "family": "cargo", "kind": "carried", "name": "Moss tea"},
+  {"id": "cloth", "family": "cargo", "kind": "carried", "name": "Spun cloth"}
+]}

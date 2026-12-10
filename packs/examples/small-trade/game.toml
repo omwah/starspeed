@@ -1,0 +1,23 @@
+# Small Trade: a small, complete game made of files alone (no module of its own, no script).
+# Start it with `starspeed --data packs/examples/small-trade`; README.md says what each file is for.
+id = "small-trade"
+name = "Small Trade"
+api = 1
+format = 1
+# The parts of the campaign the game has. `ship` is left out: it owns the engine room, which needs a layout of
+# its own (layouts/engine_room.json) and this game's ship has no parts to fit. Fights and mining are left out too.
+subsystems = ["chart", "travel", "trade", "talks", "ending"]
+
+# The conversations the game has: dialog/conversations.json lists each one's graph, words and scene.
+[program]
+conversations = "conversations"
+
+# The picture is 1280 by 720 in true colour. Every screen of this game is laid out in 640 by 360 units,
+# which are drawn two pixels to a unit, so each fills the picture. The window opens at half the picture's
+# size; Settings, Display, Window size changes it.
+[display]
+width = 1280
+height = 720
+truecolour = true
+soft_text = true
+smooth = true

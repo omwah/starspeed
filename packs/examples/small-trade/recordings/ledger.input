@@ -1,0 +1,26 @@
+starspeed-input 1
+# expect-screen: trade
+# Small Trade: the talk with Pell at Quay (see talk.input) offers the ledger: after Go on, the second choice ("Show me
+# the ledger.") runs the action trade_special:quay_ledger, which opens the trading page with the one table that
+# talk_prices.json names, in place of the Quayfolk's own prices.
+seed 3
+intro 0
+10 down key:return
+11 up key:return
+40 down key:.
+41 up key:.
+60 down key:.
+61 up key:.
+80 down key:s
+81 up key:s
+150 down key:return
+151 up key:return
+200 pointer 358 628
+201 pointer 360 630
+210 down mouse:left
+211 up mouse:left
+260 pointer 648 472
+261 pointer 650 474
+270 down mouse:left
+271 up mouse:left
+400 end

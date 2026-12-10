@@ -1,0 +1,4 @@
+[
+ {"cluster": 1, "species": 2, "graph": "quayfolk", "bin": "words/quayfolk.json", "pan": "quayfolk", "terrain": "quay", "terrain_number": 1},
+ {"cluster": 1, "species": 3, "graph": "wickers", "bin": "words/wickers.json", "pan": "wickers", "terrain": "wick", "terrain_number": 2}
+]

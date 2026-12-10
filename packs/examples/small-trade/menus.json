@@ -1,0 +1,20 @@
+{
+  "first": "main_menu",
+  "pages": {
+    "main_menu": {
+      "space": [640, 360],
+      "shape": "square",
+      "background": "title",
+      "words": [{"text": "SMALL TRADE", "x": 28, "y": 24, "colour": 232}],
+      "lines": {"x": 30, "y": 104, "width": 130, "step": 24},
+      "colours": {"text": 224, "dim": 228, "highlight": 230, "highlight_text": 216},
+      "choices": [
+        {"label": "New game", "action": "new_game", "cluster": 1},
+        {"label": "Load game", "action": "load_game"},
+        {"label": "Settings", "action": "settings"},
+        {"label": "Credits", "action": "sequence", "sequence": "credits"},
+        {"label": "Quit", "action": "quit"}
+      ]
+    }
+  }
+}

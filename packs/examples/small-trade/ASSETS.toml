@@ -1,0 +1,522 @@
+# Every file of this pack, with what made it ("hand-written" for what no script made), its SHA-256 and its
+# licence. Written by tools/ledger.py; read by `starspeed-pack check packs/examples/small-trade --provenance
+# packs/examples/small-trade/ASSETS.toml`.
+#
+# The four painted pictures were generated for this pack with an image-generation tool, each from the prompt
+# written above its files below and kept in tools/prompts.json. The originals are not shipped (they are far
+# larger than the pack); tools/pictures.py converts them to the 640 by 360 (and 320 by 180) palette pictures
+# the pack holds. They are released under CC0-1.0 with the rest of the pack.
+
+[ledger]
+version = 1
+allowed = ["CC0-1.0", "Bitstream-Vera"]
+
+[[file]]
+path = "LICENSE"
+generator = "hand-written"
+sha256 = "d216948767e85676791f5045a8522a903e5a0ea287deecfab2793f252dc98ea0"
+licence = "CC0-1.0"
+
+[[file]]
+path = "README.md"
+generator = "hand-written"
+sha256 = "dd8b0772c7adb278f026f10a1d2821ddc3ab24e12e7ea80bf162fee30dcadf13"
+licence = "CC0-1.0"
+
+[[file]]
+path = "audio/deal.wav"
+generator = "tools/sounds.py"
+command = "python3 tools/sounds.py"
+sha256 = "32b46bc3ff79ea12b6d097d97204f3b5842b14ceca536bddcd7b87a4d2942523"
+licence = "CC0-1.0"
+
+[[file]]
+path = "audio/lamp_song.wav"
+generator = "tools/sounds.py"
+command = "python3 tools/sounds.py"
+sha256 = "ac2dabad5b1b96276bf6afffac4f6604fe7a8a7a3a3d05c0251f719178dde432"
+licence = "CC0-1.0"
+
+[[file]]
+path = "audio/menu_confirm.wav"
+generator = "tools/sounds.py"
+command = "python3 tools/sounds.py"
+sha256 = "b84e85303c552688d70086e96cadac5bb5aff7e33ea4ecb3dc3c06877d7f5a23"
+licence = "CC0-1.0"
+
+[[file]]
+path = "audio/menu_move.wav"
+generator = "tools/sounds.py"
+command = "python3 tools/sounds.py"
+sha256 = "938e8f42c998bdb4f9dfdd6a2f0d3f7709ff96276404d2cf21d449ed86c78a0a"
+licence = "CC0-1.0"
+
+[[file]]
+path = "clusters.json"
+generator = "hand-written"
+sha256 = "229f368acc32d9d3ccd6726f437eecbf2ce1d00fa3c98b4071e188c3dcaad701"
+licence = "CC0-1.0"
+
+[[file]]
+path = "clusters/1.json"
+generator = "hand-written"
+sha256 = "1a8238aaab2cfe86bf7cf73cae74500b87c0bf046207ca388efdcfe42f3a3518"
+licence = "CC0-1.0"
+
+[[file]]
+path = "content/screen_words.json"
+generator = "hand-written"
+sha256 = "65e0c086c6a13f8871432a8e1ec98f1d0623034bd40fe8978f02853918b1949b"
+licence = "CC0-1.0"
+
+[[file]]
+path = "content/starting_goods.json"
+generator = "hand-written"
+sha256 = "068db6fb0c9a131425c5a13449b5a94f892e9da442c00c88abdc40b3968b6eaa"
+licence = "CC0-1.0"
+
+[[file]]
+path = "cues.json"
+generator = "hand-written"
+sha256 = "bd902dc8e33c5c812d7283f19da6be121df432466cf1cfc435b7facd511ef809"
+licence = "CC0-1.0"
+
+[[file]]
+path = "dialog/conversations.json"
+generator = "hand-written"
+sha256 = "9a29c10ff053373f89def88aaff915aad184c477f96b36f76ae7a3c544e4755b"
+licence = "CC0-1.0"
+
+[[file]]
+path = "dialog/quayfolk.json"
+generator = "hand-written"
+sha256 = "f398bcb5a40b347bcdb78c170767f4afc7f879b55981381883338453e1b62513"
+licence = "CC0-1.0"
+
+[[file]]
+path = "dialog/wickers.json"
+generator = "hand-written"
+sha256 = "21004e0739a54b187f58e14e925ca819fafa8adc1a6e436ac6a549ca5ce90454"
+licence = "CC0-1.0"
+
+[[file]]
+path = "encounters.json"
+generator = "hand-written"
+sha256 = "b9c0b0d4899d4f6ab17ac530d8a194632d7321e85f83f5c98599021ef9f9ef9f"
+licence = "CC0-1.0"
+
+[[file]]
+path = "fonts/LICENSE-DejaVu.txt"
+generator = "hand-written"
+sha256 = "840dc2cb03b4cebb0b0991e78bdd69b229c7df729d35c3fe211c5dd11aad91ea"
+licence = "Bitstream-Vera"
+
+[[file]]
+path = "fonts/body.json"
+generator = "tools/fonts.py"
+command = "python3 tools/fonts.py"
+sha256 = "050802cb354f13ce8e24c315d86ea2e904dc20d9276fcac34b74613b876e6675"
+licence = "CC0-1.0"
+
+[[file]]
+path = "fonts/body_large.png"
+generator = "tools/fonts.py"
+command = "python3 tools/fonts.py"
+sha256 = "27e9411e2f05497a0614f7633e7465807a430bccde98a4720107aea4d4f9b639"
+licence = "Bitstream-Vera"
+
+[[file]]
+path = "fonts/body_small.png"
+generator = "tools/fonts.py"
+command = "python3 tools/fonts.py"
+sha256 = "4547adc3ba2246556f5562c304634e1fad2fef19a377f92eba3959a3a898250f"
+licence = "Bitstream-Vera"
+
+[[file]]
+path = "fonts/closing.json"
+generator = "tools/fonts.py"
+command = "python3 tools/fonts.py"
+sha256 = "d54278607bf8c2f238960f9ac260e6b94432bc5e7f779f1e46f1e387025645eb"
+licence = "CC0-1.0"
+
+[[file]]
+path = "fonts/closing_text.png"
+generator = "tools/fonts.py"
+command = "python3 tools/fonts.py"
+sha256 = "4523b50506c62a63056f36ca57e4f47ad5eea534129e193ae235f32d1c653dc0"
+licence = "Bitstream-Vera"
+
+[[file]]
+path = "fonts/closing_title.png"
+generator = "tools/fonts.py"
+command = "python3 tools/fonts.py"
+sha256 = "66e8775d7257fb9f6fb8f60a67ce67d03549afdcf9ad5c6a4d15fa7c6b34b61f"
+licence = "Bitstream-Vera"
+
+[[file]]
+path = "fonts/talk.json"
+generator = "tools/fonts.py"
+command = "python3 tools/fonts.py"
+sha256 = "5f651b3716f61daddb92efa6d4f962bec6e8ea83786b6a541225b2248d2bf8df"
+licence = "CC0-1.0"
+
+[[file]]
+path = "fonts/talk_quayfolk.png"
+generator = "tools/fonts.py"
+command = "python3 tools/fonts.py"
+sha256 = "d14aa30b42447d2c8914c219f64b178174ab5caf2e98c0f9411c88c900e3d80d"
+licence = "Bitstream-Vera"
+
+[[file]]
+path = "fonts/talk_wickers.png"
+generator = "tools/fonts.py"
+command = "python3 tools/fonts.py"
+sha256 = "56faa60ae6f4df0db8e8aeb37f078112d8ac7e2a7449b689eaa96d36278b40d7"
+licence = "Bitstream-Vera"
+
+[[file]]
+path = "game.json"
+generator = "hand-written"
+sha256 = "dd92bf99f7696f3b5f75ac6296cf55a7c6da23d010f90e246a704d67d3035e95"
+licence = "CC0-1.0"
+
+[[file]]
+path = "game.toml"
+generator = "hand-written"
+sha256 = "a0c6acaa6093533c941d43edbe14216e1fc22d84047d8c3df0240ad7d7541a14"
+licence = "CC0-1.0"
+
+[[file]]
+path = "layouts/chart.json"
+generator = "hand-written"
+sha256 = "f421f134dabdde68246c978e7f87b53c2c3f32d3a401e099cf0c1157ac28a298"
+licence = "CC0-1.0"
+
+[[file]]
+path = "layouts/ending.json"
+generator = "hand-written"
+sha256 = "ae27cb29dfa6ca57d433ac050608701808898a10442c1f199464167405fca5a0"
+licence = "CC0-1.0"
+
+[[file]]
+path = "layouts/system_view.json"
+generator = "hand-written"
+sha256 = "73d2ef1aed73af23fa27aae707cdc8132e976237eb1d9882f5004336c4ca33e2"
+licence = "CC0-1.0"
+
+[[file]]
+path = "layouts/talk.json"
+generator = "tools/talk_layout.py"
+command = "python3 tools/talk_layout.py"
+sha256 = "5d68689ee06f654f782209a8228a458d29c86f332434f74d6572909fad606179"
+licence = "CC0-1.0"
+
+[[file]]
+path = "layouts/trade.json"
+generator = "hand-written"
+sha256 = "1e8fdabe77a03bd6ae64291a54dc4111249cc9920fcf83a0a2e6a52364ea8da0"
+licence = "CC0-1.0"
+
+[[file]]
+path = "layouts/window_pages.json"
+generator = "hand-written"
+sha256 = "1513ebacbfb23053188f033fc2ee8b12a8e7a63d25bc20d3b596af7753aca7c5"
+licence = "CC0-1.0"
+
+[[file]]
+path = "menus.json"
+generator = "hand-written"
+sha256 = "28f4f4abab9e86badc890525a6fedf9bac2a936526209aa483b1435a7a5a70df"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/ending.png"
+generator = "tools/art.py"
+command = "python3 tools/art.py"
+inputs = ["tools/palette.json"]
+sha256 = "224f6bdca290ad76a5a833d31292007714d83fd17b631f7fba6945c91f254c83"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/frame.png"
+generator = "tools/art.py"
+command = "python3 tools/art.py"
+inputs = ["tools/palette.json"]
+sha256 = "10fc1937ef48fcea542b07be03c4d51842c7a79169d1ded04f379700f7ff0ee9"
+licence = "CC0-1.0"
+
+# prompt: one wide 16:9 retro science-fiction illustration, no text or lettering: the interior-facing view of a busy orbital market station with stacked crates and glowing lanterns, teal and orange palette, flat painted style
+[[file]]
+path = "pictures/systems/quay.png"
+generator = "generated for this pack with an image-generation tool, then converted by tools/pictures.py"
+command = "python3 tools/pictures.py <folder of the four generated pictures>"
+inputs = ["tools/prompts.json"]
+sha256 = "c12e3ea0fd4f593c16e507fa8e4540d7b74395205086db4d213de58c80ad025a"
+licence = "CC0-1.0"
+
+# prompt: one wide 16:9 retro science-fiction illustration, no text or lettering: a lonely frontier moon with a single settlement dome under a huge pale planet in the sky, cool violet palette, flat painted style
+[[file]]
+path = "pictures/systems/wick.png"
+generator = "generated for this pack with an image-generation tool, then converted by tools/pictures.py"
+command = "python3 tools/pictures.py <folder of the four generated pictures>"
+inputs = ["tools/prompts.json"]
+sha256 = "6b637875332c5a71d78caf510406b5165bd047f0ccfa14000364316155850a1b"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/talk_buttons.png"
+generator = "tools/art.py"
+command = "python3 tools/art.py"
+inputs = ["tools/palette.json"]
+sha256 = "b7ceb08158eb909d38eac03c94900c742e49d055cbd5ac95819bf2b8a97a61bf"
+licence = "CC0-1.0"
+
+# prompt: one wide 16:9 retro science-fiction illustration, no text or lettering: a small cargo trading ship approaching a lantern-lit orbital trading post above a ringed planet, deep blue and amber palette, flat painted style
+[[file]]
+path = "pictures/title.png"
+generator = "generated for this pack with an image-generation tool, then converted by tools/pictures.py"
+command = "python3 tools/pictures.py <folder of the four generated pictures>"
+inputs = ["tools/prompts.json"]
+sha256 = "752725376e20494c535b4ddb50ec92fe6ad3b5119c01f393af6038368d86540b"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/trade_back.png"
+generator = "tools/art.py"
+command = "python3 tools/art.py"
+inputs = ["tools/palette.json"]
+sha256 = "ffa4c580507b72d285e2f791c903d003944c539fe1b86e13cd4d5a1db25dd63a"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/trade_sheet.png"
+generator = "tools/art.py"
+command = "python3 tools/art.py"
+inputs = ["tools/palette.json"]
+sha256 = "1bdf0558eae3e9f091bf0d2a4d0ef2b7ed4ae474bfa604ebf65f68b23e5c83c3"
+licence = "CC0-1.0"
+
+[[file]]
+path = "prices.json"
+generator = "hand-written"
+sha256 = "0f4be789cd6d098ea96237b6a61ea08d9e324053d50456887ff75b313ec4c7b4"
+licence = "CC0-1.0"
+
+[[file]]
+path = "recordings/chart.input"
+generator = "hand-written"
+sha256 = "88cbc5e8d7c84c013fa4d810f84d0c174bd9b431a3d8b4b3818cd3a7f916588a"
+licence = "CC0-1.0"
+
+[[file]]
+path = "recordings/ending.input"
+generator = "hand-written"
+sha256 = "a90e5386a5ba0f4958689956625936632ad3abaaecac2206f13026455a830562"
+licence = "CC0-1.0"
+
+[[file]]
+path = "recordings/ledger.input"
+generator = "hand-written"
+sha256 = "71d03d4762a4d7c923bc5cbac9e38dd157b97e2835203230c7e9582a4e63069a"
+licence = "CC0-1.0"
+
+[[file]]
+path = "recordings/system.input"
+generator = "hand-written"
+sha256 = "6288693311a30b781a688d600580bea5ebafb8907e1f8b13b56384b797f97535"
+licence = "CC0-1.0"
+
+[[file]]
+path = "recordings/talk.input"
+generator = "hand-written"
+sha256 = "423d5e73a77fb3b6e92972ff3cbbe2f7f8c730008a48b0586803cbb5ac6299ab"
+licence = "CC0-1.0"
+
+[[file]]
+path = "recordings/trade.input"
+generator = "hand-written"
+sha256 = "89b88d2dc8153db89ecf3b9e0701a3a5a5c62229f97f46e869435d88612424d1"
+licence = "CC0-1.0"
+
+[[file]]
+path = "rules/items.json"
+generator = "hand-written"
+sha256 = "68321effc6d777a23c553de3d3a50e2f11bd330b8928f95e2df2ba2dcd5c5b28"
+licence = "CC0-1.0"
+
+[[file]]
+path = "rules/numbers.json"
+generator = "hand-written"
+sha256 = "f8d562a723b0977b9fb61666cb01981d1f502acb1f169b0a6c0fe5906c5d4da9"
+licence = "CC0-1.0"
+
+[[file]]
+path = "scenes/ending.json"
+generator = "hand-written"
+sha256 = "1755c0ee836affcb9b140415151d4a07b9d264a9855617064b79ea9436ef88fb"
+licence = "CC0-1.0"
+
+# prompt: one wide 16:9 retro science-fiction illustration, no text or lettering: a small cargo ship moored at a quiet dock at dawn, soft warm light over a calm frontier harbour, hopeful mood, flat painted style
+[[file]]
+path = "scenes/ending_picture.png"
+generator = "generated for this pack with an image-generation tool, then converted by tools/pictures.py"
+command = "python3 tools/pictures.py <folder of the four generated pictures>"
+inputs = ["tools/prompts.json"]
+sha256 = "366871cc616bdd6f137a5d9703112908aac32b179d16fcbf161e146292ef203d"
+licence = "CC0-1.0"
+
+[[file]]
+path = "scenes/quay.json"
+generator = "hand-written"
+sha256 = "99d55db3ddcdaab828c0990b608560b97a3cb3b3d7c8d9a2a5be11673a71e77f"
+licence = "CC0-1.0"
+
+# prompt: one wide 16:9 retro science-fiction illustration, no text or lettering: the interior-facing view of a busy orbital market station with stacked crates and glowing lanterns, teal and orange palette, flat painted style
+[[file]]
+path = "scenes/quay.png"
+generator = "generated for this pack with an image-generation tool, then converted by tools/pictures.py"
+command = "python3 tools/pictures.py <folder of the four generated pictures>"
+inputs = ["tools/prompts.json"]
+sha256 = "c12e3ea0fd4f593c16e507fa8e4540d7b74395205086db4d213de58c80ad025a"
+licence = "CC0-1.0"
+
+[[file]]
+path = "scenes/quayfolk.json"
+generator = "hand-written"
+sha256 = "087492d02f1a3e34eb975e196f2bf96feba8cb1d4e12b6e3aebe3bb07b3039e7"
+licence = "CC0-1.0"
+
+[[file]]
+path = "scenes/quayfolk.png"
+generator = "tools/art.py"
+command = "python3 tools/art.py"
+inputs = ["tools/palette.json"]
+sha256 = "c91a1ead995d9cc7222376d640fc6c8c50ccd597de728be29c849f6b71496dfb"
+licence = "CC0-1.0"
+
+[[file]]
+path = "scenes/wick.json"
+generator = "hand-written"
+sha256 = "cf61d1b1b7e302bc16fc5657141becc4f470cd6edb4e19145eaf33ef50946fa6"
+licence = "CC0-1.0"
+
+# prompt: one wide 16:9 retro science-fiction illustration, no text or lettering: a lonely frontier moon with a single settlement dome under a huge pale planet in the sky, cool violet palette, flat painted style
+[[file]]
+path = "scenes/wick.png"
+generator = "generated for this pack with an image-generation tool, then converted by tools/pictures.py"
+command = "python3 tools/pictures.py <folder of the four generated pictures>"
+inputs = ["tools/prompts.json"]
+sha256 = "6b637875332c5a71d78caf510406b5165bd047f0ccfa14000364316155850a1b"
+licence = "CC0-1.0"
+
+[[file]]
+path = "scenes/wickers.json"
+generator = "hand-written"
+sha256 = "729b080af99037dab680a19dd3be2cc1f6fc8d6e03dc03018b1d938f40069986"
+licence = "CC0-1.0"
+
+[[file]]
+path = "scenes/wickers.png"
+generator = "tools/art.py"
+command = "python3 tools/art.py"
+inputs = ["tools/palette.json"]
+sha256 = "9858e71e420d258ef7299d73cadb3754bdd576e85e03c914610f914eddea0682"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sequences/credits.json"
+generator = "hand-written"
+sha256 = "7151a8621663c843899458d0a6df2b347c203cd99ff04a69c6620369dedf8cdb"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sequences/title.json"
+generator = "hand-written"
+sha256 = "1b9b279f5790e45a7a7c23aaaf216f81cf4ca941ff7560cc434d6cf0e2efd5b0"
+licence = "CC0-1.0"
+
+[[file]]
+path = "species.json"
+generator = "hand-written"
+sha256 = "5f69d0d9848140f4da8cd61a2f27dee3024fafb8de243daaac75a01b04d5e91f"
+licence = "CC0-1.0"
+
+[[file]]
+path = "talk_prices.json"
+generator = "hand-written"
+sha256 = "f309572b6ea5db0295556756a4feb614ceec960b4dd14c3bd0b326b46dfdd0e7"
+licence = "CC0-1.0"
+
+[[file]]
+path = "tools/art.py"
+generator = "hand-written"
+sha256 = "e934a95bf9b320fbd3ed9a40b186f14b2202a9034bc4e626faaab46b5750a417"
+licence = "CC0-1.0"
+
+[[file]]
+path = "tools/fonts.py"
+generator = "hand-written"
+sha256 = "ea4e4b1fc04adfbde1946bc1372bffac38187595c657411e4a4cbc2543960d0e"
+licence = "CC0-1.0"
+
+[[file]]
+path = "tools/ledger.py"
+generator = "hand-written"
+sha256 = "d8adc5e984cc59c1831c62f58a811aa66ae0435681ffb1c50a30f50ebe8c38cd"
+licence = "CC0-1.0"
+
+[[file]]
+path = "tools/palette.json"
+generator = "tools/pictures.py"
+command = "python3 tools/pictures.py <folder of the four generated pictures>"
+inputs = ["tools/prompts.json"]
+sha256 = "fc79d44b836b8858fe2939614b56ffb222dc16cff644056abb2bbb7f36a170c3"
+licence = "CC0-1.0"
+
+[[file]]
+path = "tools/palette.py"
+generator = "hand-written"
+sha256 = "75335b7cd66ff47cafe35eae52a94c08643fc2be1d18c445de4fba8b68a5611b"
+licence = "CC0-1.0"
+
+[[file]]
+path = "tools/pictures.py"
+generator = "hand-written"
+sha256 = "076f5f2d546c509dffc2c381578169997189de008f3f9522b2d954990872ef38"
+licence = "CC0-1.0"
+
+[[file]]
+path = "tools/pngio.py"
+generator = "hand-written"
+sha256 = "06ced44bb56cab9d8b916a1c803a82dfeb2b74782a65acd9ea0cd616230cf676"
+licence = "CC0-1.0"
+
+[[file]]
+path = "tools/prompts.json"
+generator = "hand-written"
+sha256 = "0e15d6def69aff5841baa44dea46a7e55f64ff487a3351a7bb421bda30845556"
+licence = "CC0-1.0"
+
+[[file]]
+path = "tools/sounds.py"
+generator = "hand-written"
+sha256 = "1be223f3b395dbe2d02bf90463f7af1c027da1181edb3f3a2ae07b874efea731"
+licence = "CC0-1.0"
+
+[[file]]
+path = "tools/talk_layout.py"
+generator = "hand-written"
+sha256 = "d18159418fdd849101206dd7acbecea755988f39fa68964fe43fabb045015289"
+licence = "CC0-1.0"
+
+[[file]]
+path = "words/quayfolk.json"
+generator = "hand-written"
+sha256 = "b12095a7a91cbe15ec10c9bcae2f56fc1defa1a7211f289b3ac3e040a2ace0d7"
+licence = "CC0-1.0"
+
+[[file]]
+path = "words/wickers.json"
+generator = "hand-written"
+sha256 = "51bbb44ca11b64d38e104256fee3119b56258cae41c9c00ee0c3519ef4680321"
+licence = "CC0-1.0"

@@ -1,0 +1,52 @@
+{
+  "speaker": "Ila",
+  "species": 3,
+  "face": 2,
+  "labels": [
+    "Why the lamps?",
+    "Is there room for one more ship?",
+    "Take the berth.",
+    "Not yet.",
+    "Trade",
+    "Leave",
+    "Go on"
+  ],
+  "nodes": [
+    {
+      "name": "first",
+      "prose": [
+        "A ship, out here. Come in out of the dark.",
+        "We keep a lamp lit for every hauler who",
+        "has ever found Wick."
+      ],
+      "right": ["Go on"]
+    },
+    {
+      "name": "hub",
+      "prose": [
+        "Ila keeps the lamp house on Wick. The",
+        "moon is cold and the sky is huge, and a",
+        "light in the window means a great deal."
+      ],
+      "right": ["Trade", "Leave"]
+    },
+    {
+      "name": "lamps",
+      "prose": [
+        "Oil burns, and so the lamps are always",
+        "hungry. We pay well for oil and cloth, and",
+        "we send home glass and tea in return."
+      ],
+      "right": ["Go on"]
+    },
+    {
+      "name": "berth",
+      "prose": [
+        "There is a berth at the dawn dock, if you",
+        "want it. It is a quiet life, and a good",
+        "one. Shall I put your name on the post?"
+      ],
+      "right": []
+    }
+  ]
+}

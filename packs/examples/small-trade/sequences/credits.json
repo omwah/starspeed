@@ -1,0 +1,13 @@
+{
+  "space": [640, 360],
+  "shape": "square",
+  "steps": [
+    {"clear": 216},
+    {"text": "SMALL TRADE", "x": 320, "y": 90, "colour": 232, "align": "centre"},
+    {"text": "A small game made of files alone,", "x": 320, "y": 150, "colour": 224, "align": "centre"},
+    {"text": "to copy and make your own.", "x": 320, "y": 172, "colour": 224, "align": "centre"},
+    {"text": "Four pictures were generated for this pack.", "x": 320, "y": 226, "colour": 228, "align": "centre"},
+    {"text": "Everything else is drawn by scripts in tools/.", "x": 320, "y": 248, "colour": 228, "align": "centre"},
+    {"wait": 210}
+  ]
+}

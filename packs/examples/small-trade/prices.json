@@ -1,0 +1,4 @@
+{"species": {
+  "quayfolk": {"sells": {"oil": 3, "cloth": 6, "fuel": 2}, "buys": {"glass": 8, "tea": 7, "wire": 5}},
+  "wickers": {"sells": {"glass": 4, "tea": 3, "fuel": 2}, "buys": {"oil": 6, "cloth": 9, "wire": 6}}
+}}

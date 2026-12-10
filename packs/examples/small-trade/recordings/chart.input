@@ -1,0 +1,13 @@
+starspeed-input 1
+# expect-screen: chart
+# Small Trade: the title's New game opens the star chart; the period key chooses the next system twice, from
+# Lantern (home) to Quay, and the chart waits there with Quay chosen. Replay: starspeed --data <pack> --replay <this file>
+seed 3
+intro 0
+10 down key:return
+11 up key:return
+40 down key:.
+41 up key:.
+60 down key:.
+61 up key:.
+120 end

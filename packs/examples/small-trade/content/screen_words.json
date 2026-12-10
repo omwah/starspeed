@@ -1,0 +1,29 @@
+{
+  "file_dialog": ["Name:", "", "No such game.", "Not while a fleet is closing.", "Save game", "", "Load game", "",
+                  "That is not a saved game.", "", "The game could not be saved."],
+  "species_names": ["Quayfolk", "Wickers"],
+  "chart": {"labels": ["Fuel to cross: ", "Fuel aboard: ", "Uncharted", "Reading the chart", "Distance: "]},
+  "journey": {
+    "lines": ["", "", "", "", "", "", "", "",
+              "The tank ran dry. The ship drifts between the stars.", "",
+              "", "", "The ship is already there.", "Not enough fuel to cross."],
+    "teleported": ""
+  },
+  "system_page": {
+    "owner": "Held by: ",
+    "status": "Place: ",
+    "position": "Position: ",
+    "deposits": "Deposits:",
+    "nothing": "None",
+    "nobody": "Nobody",
+    "kinds": ["Home", "Colony", "Empty"],
+    "menu": ["Talk to the ", "Trade with the ", "Mine a deposit", "Fly", "Look at the ship", "Leave"],
+    "descriptions": [
+      "Your own berth, a quiet dock with a lamp on every post.",
+      "An orbital market. Lanterns, crates and every kind of talk.",
+      "A settlement dome on a cold moon. They are glad of company.",
+      "A small Quayfolk stall at the edge of the lanes.",
+      "A Wicker lamp house, lit all night for the ships that pass."
+    ]
+  }
+}

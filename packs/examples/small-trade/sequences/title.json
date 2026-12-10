@@ -1,0 +1,15 @@
+{
+  "space": [640, 360],
+  "shape": "square",
+  "steps": [
+    {"sound": "music.title"},
+    {"clear": 0},
+    {"picture": "title", "x": 0, "y": 0},
+    {"text": "A small ship, a long road,", "x": 320, "y": 316, "colour": 232, "align": "centre"},
+    {"input": 200},
+    {"clear": 0},
+    {"picture": "title", "x": 0, "y": 0},
+    {"text": "and a lamp lit at the far end.", "x": 320, "y": 316, "colour": 232, "align": "centre"},
+    {"input": 200}
+  ]
+}

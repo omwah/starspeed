@@ -1,0 +1,20 @@
+{
+  "bin": "words/quayfolk.json",
+  "start": [
+    {"when": [{"var": "species.2.met", "op": "==", "value": 0}], "state": "first"},
+    {"state": "hub"}
+  ],
+  "states": {
+    "first": {"node": 0, "continue": "hub"},
+    "hub": {
+      "node": 1,
+      "remember": true,
+      "list": [
+        {"text": 0, "target": "wares"},
+        {"text": 1, "target": "hub", "actions": ["trade_special:quay_ledger"]}
+      ],
+      "choices": [{"target": "hub", "actions": ["trade"]}, {"target": "$end"}]
+    },
+    "wares": {"node": 2, "continue": "$previous"}
+  }
+}

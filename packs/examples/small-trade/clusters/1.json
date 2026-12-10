@@ -1,0 +1,7 @@
+{"systems": [
+  {"name": "Lantern", "position": [60, 100, 20], "species": 1, "kind": "home"},
+  {"name": "Quay", "position": [140, 60, 30], "species": 2, "kind": "home"},
+  {"name": "Wick", "position": [230, 110, 10], "species": 3, "kind": "home"},
+  {"name": "Tallow", "position": [110, 150, 25], "species": 2, "kind": "colony"},
+  {"name": "Ember", "position": [200, 40, 15], "species": 3, "kind": "colony"}
+]}

@@ -1,0 +1,8 @@
+{
+  "cues": {
+    "music.title": {"volume": 0.7, "sources": [{"recording": "audio/lamp_song.wav", "loop": true}]},
+    "effect.ui.move": {"priority": 1, "volume": 0.4, "sources": [{"recording": "audio/menu_move.wav"}]},
+    "effect.ui.confirm": {"priority": 2, "volume": 0.6, "sources": [{"recording": "audio/menu_confirm.wav"}]},
+    "effect.trade.deal": {"priority": 3, "volume": 0.8, "sources": [{"recording": "audio/deal.wav"}]}
+  }
+}

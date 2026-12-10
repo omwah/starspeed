@@ -1,0 +1,27 @@
+starspeed-input 1
+# expect-screen: talk
+# Small Trade: at Quay (see system.input), the first line of the system's page talks to the Quayfolk. Pell speaks
+# first; the pointer is put on the button Go on and clicked, then on the first choice ("What does the quay want?").
+# A pointer is put in two steps (one tick apart) so the screen sees it move, and then clicked. The pointer's
+# places are in the pixels of the picture, 1280 by 720: a place of the layout, in units, is twice as far.
+seed 3
+intro 0
+10 down key:return
+11 up key:return
+40 down key:.
+41 up key:.
+60 down key:.
+61 up key:.
+80 down key:s
+81 up key:s
+150 down key:return
+151 up key:return
+200 pointer 358 628
+201 pointer 360 630
+210 down mouse:left
+211 up mouse:left
+260 pointer 648 408
+261 pointer 650 410
+270 down mouse:left
+271 up mouse:left
+400 end

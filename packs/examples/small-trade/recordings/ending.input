@@ -1,0 +1,36 @@
+starspeed-input 1
+# expect-screen: ending
+# Small Trade: New game, choose Wick (the period key four times) and travel there (S). Talk to the Wickers: Go on,
+# then the second choice ("Is there room for one more ship?"), then the first ("Take the berth."), which runs the
+# action signal_colony_ship and starts the ending: the moored ship at dawn, over the drifting stars.
+# The pointer is put in two steps (one tick apart) so the screen sees it move, then clicked; its places are the
+# pixels of the picture (1280 by 720), twice a place of the layout in units.
+seed 3
+intro 0
+10 down key:return
+11 up key:return
+40 down key:.
+41 up key:.
+50 down key:.
+51 up key:.
+60 down key:.
+61 up key:.
+70 down key:.
+71 up key:.
+90 down key:s
+91 up key:s
+150 down key:return
+151 up key:return
+200 pointer 358 628
+201 pointer 360 630
+210 down mouse:left
+211 up mouse:left
+260 pointer 648 472
+261 pointer 650 474
+270 down mouse:left
+271 up mouse:left
+320 pointer 648 408
+321 pointer 650 410
+330 down mouse:left
+331 up mouse:left
+500 end

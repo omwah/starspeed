@@ -1,0 +1,23 @@
+{
+  "space": [640, 360],
+  "shape": "square",
+  "window": [120, 53, 400, 253],
+  "backdrop": "frame",
+  "clear": 217,
+  "menu": {
+    "text_x": 133, "text_w": 373, "title_y": 67, "rule_y": 92, "rule_centre": 320,
+    "rule_letter": 8, "rule_extra": 4, "first_y": 120, "line_step": 22, "lines_a_page": 8,
+    "raised": 10, "line_room": 22, "green": 230, "white": 224, "faint_from": 229
+  },
+  "file_dialog": {
+    "title_y": 13, "title_w": 400, "prompt": [13, 47], "typed_x": 113, "list": [13, 80],
+    "rows": 8, "columns": 2, "column_step": 187, "row_step": 20, "error": [13, 227],
+    "longest_name": 30, "case_names": 1, "fill": 217, "green": 230, "white": 224, "red": 235
+  },
+  "mod_page": {
+    "view_x": 133, "title_y": 67, "rule_y": 92, "first_y": 107, "rule_extra": 4,
+    "cell_width": 11, "row_height": 19, "columns": 33, "rows": 9, "arrow_gap": 7,
+    "arrow_reach": 8, "green": 230, "white": 224, "shades_from": 229
+  },
+  "quit_prompt": {"margin": 13, "side": 20}
+}

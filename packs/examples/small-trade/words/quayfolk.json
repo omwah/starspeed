@@ -1,0 +1,43 @@
+{
+  "speaker": "Pell",
+  "species": 2,
+  "face": 1,
+  "labels": [
+    "What does the quay want?",
+    "Show me the ledger.",
+    "Trade",
+    "Leave",
+    "Go on"
+  ],
+  "nodes": [
+    {
+      "name": "first",
+      "prose": [
+        "Mind the crates. You are the new hauler",
+        "from Lantern? Good. The quay is short of",
+        "everything, and long on lamps."
+      ],
+      "right": ["Go on"]
+    },
+    {
+      "name": "hub",
+      "prose": [
+        "Pell keeps the stalls on Quay. Ask what",
+        "we want, trade at the stalls, or look at",
+        "the ledger: it holds the one deal the",
+        "quay will make nowhere else."
+      ],
+      "right": ["Trade", "Leave"]
+    },
+    {
+      "name": "wares",
+      "prose": [
+        "Glassware and moss tea, always. Copper",
+        "wire when we can get it. We sell lamp oil",
+        "and cloth, and a little fuel for the road",
+        "home."
+      ],
+      "right": ["Go on"]
+    }
+  ]
+}

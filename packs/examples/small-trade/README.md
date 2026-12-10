@@ -1,0 +1,105 @@
+# Small Trade
+
+A small, complete example pack: a game made of data files alone, with no module and no script. You fly a cargo ship
+between five systems of one cluster, talk to the people at two of them, trade lamp oil, glassware, copper wire, moss
+tea and spun cloth, and end the game by taking a berth at a colony.
+
+It shows one of each part a pack can give:
+
+| Part | Where |
+|---|---|
+| Title and menu | `menus.json`, `sequences/title.json`, `sequences/credits.json`, `pictures/title.png` |
+| Star chart and travel | `clusters/1.json`, `layouts/chart.json`, `game.json` |
+| System page | `layouts/system_view.json`, `content/screen_words.json`, `pictures/systems/` |
+| Trade, with one list for each item | `rules/items.json`, `prices.json`, `layouts/trade.json` |
+| Conversations that open trade and a special table | `dialog/`, `words/`, `scenes/`, `layouts/talk.json`, `talk_prices.json` |
+| Ending with words | `layouts/ending.json`, `scenes/ending.json`, `pictures/ending.png` |
+| Sounds | `cues.json`, `audio/` |
+| Recordings that prove each part | `recordings/` |
+
+## Try it
+
+From the top of the source tree:
+
+    build/linux-debug/app/starspeed --data packs/examples/small-trade
+
+Check the pack, and its ledger of files:
+
+    build/linux-debug/tools/starspeed-pack check packs/examples/small-trade \
+        --provenance packs/examples/small-trade/ASSETS.toml
+
+Make every screen the game has, and say which it cannot make, or write the ending as a picture:
+
+    build/linux-debug/app/starspeed --data packs/examples/small-trade --walk
+    build/linux-debug/app/starspeed --data packs/examples/small-trade --ending --shot ending.png
+
+Replay a recording and write the last picture:
+
+    build/linux-debug/app/starspeed --data packs/examples/small-trade --replay packs/examples/small-trade/recordings/trade.input --shot trade.png
+
+The first line of each recording under `# expect-screen:` names the screen it ends on, which the test of this pack
+(`tests/unit/example_pack_test.cpp`) checks. Each recording says in its comments what it does; the pointer is put in
+two steps, one tick apart, so the screen sees it move, before it is clicked.
+
+| Recording | Ends on | What it does |
+|---|---|---|
+| `chart.input` | the chart | New game; chooses Quay on the chart |
+| `system.input` | a system's page | travels to Quay |
+| `talk.input` | the conversation | talks to Pell at Quay |
+| `trade.input` | the trading page | trades goods with the Quayfolk and deals |
+| `ledger.input` | the trading page | the talk's second choice opens the Quayfolk's special table |
+| `ending.input` | the ending | travels to Wick, takes the berth the Wickers offer |
+
+## What the files are
+
+- `game.toml`: the pack's id, name, the parts of the campaign it has (`chart`, `travel`, `trade`, `talks`, `ending`)
+  and its 1280 by 720 true-colour display. Every screen is laid out in 640 by 360 units, two pixels to a unit.
+- `species.json`, `clusters.json`, `clusters/1.json`, `encounters.json`, `prices.json`, `talk_prices.json`, `game.json`,
+  `rules/`, `content/starting_goods.json`: the game's data. Quayfolk (2) and Wickers (3) are the two species; the
+  player's people are 1.
+- `content/screen_words.json`: the words of the screens (names of species, the chart, the journey, the system page).
+- `dialog/`, `words/`: each conversation's graph and its words. The Quayfolk's graph opens the trading page (`trade`)
+  and a special table (`trade_special:quay_ledger`); the Wickers' graph ends the game (`signal_colony_ship`).
+- `layouts/`: where everything goes on each screen. `layouts/trade.json` has the three lists with one entry for each
+  item of `rules/items.json` (`items.pictures`, `words.items`, `words.about`). `layouts/talk.json` is written by
+  `tools/talk_layout.py`.
+- `scenes/`: what is behind the talk (a picture of the system, and the speaker's flip-book) and the ending's scene.
+- `fonts/`, `pictures/`, `audio/`: the fonts, pictures and sounds.
+- `tools/`: the scripts that made the pictures, fonts, sounds, the talk's layout and `ASSETS.toml`. The scripts use
+  only the Python 3 standard library, except `tools/fonts.py`, which needs Pillow and the DejaVu fonts.
+- `ASSETS.toml`, `LICENSE`: where each file comes from and its licence. The pack is CC0-1.0, except the font atlases,
+  which are made from DejaVu fonts (`fonts/LICENSE-DejaVu.txt`).
+
+## The trading page
+
+The page has two screens. The first holds the fuel (the first table); the button Other opens the goods. A pack's
+trading page is the one game's page with its own layout: `layouts/trade.json` gives the places of the buttons, the
+rows and the bars, the pictures of the items and the words of the buttons and of the lines under the table. To make a
+game of your own, change the items in `rules/items.json`, then make each of the three lists of `layouts/trade.json`
+the same length, and check the pack: the tool says which list does not fit.
+
+## Make it your own
+
+1. Change `id` and `name` in `game.toml`.
+2. Change the items in `rules/items.json`, their prices in `prices.json` and `talk_prices.json`, and the three lists of
+   `layouts/trade.json` to match.
+3. Change the systems in `clusters/1.json` and their words in `content/screen_words.json`.
+4. Change the conversations' words in `words/` and their graphs in `dialog/`.
+5. Replace the pictures. They share one 256-colour palette (`tools/palette.py` says which colours are for what), because
+   the game puts up each picture's palette.
+
+## The ship
+
+`ship` is not in `subsystems`: that part owns the engine room, which would need a layout of its own
+(`layouts/engine_room.json`), and this game's ship has no parts to fit. The trading page's engine button is left
+without a word for that reason. Add `ship` and an engine room layout to give the game one.
+
+## The pictures
+
+The four painted pictures (the title, the ending's dock, the station at Quay and the moon at Wick) were generated for
+this pack with an image-generation tool, from the prompts in `tools/prompts.json`. The original images are far larger
+than the pack and are not in it: `tools/pictures.py` read them from a folder you give it, averaged them down to 640 by
+360, shared one palette between all four and wrote the pictures the pack holds. Run again with the four originals
+(`title.png`, `ending.png`, `station.png`, `moon.png`) in a folder it gives the same files. Everything else drawn
+(the trading page, the talk's buttons, the frames, the icons, the speakers and the planet) and the fonts are drawn by
+the scripts in `tools/` and make the same files each time.

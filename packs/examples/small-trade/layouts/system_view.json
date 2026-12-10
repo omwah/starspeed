@@ -1,0 +1,19 @@
+{
+  "space": [640, 360],
+  "shape": "square",
+  "title": {"x": 0, "width": 640, "y": 8},
+  "frame": {"x": 16, "y": 34, "width": 608, "height": 214},
+  "owner": {"x": 28, "y": 46},
+  "status": {"x": 28, "y": 62},
+  "position": {"x": 28, "y": 78},
+  "description": {"x": 28, "y": 108, "width": 250, "lines": 3, "step": 14},
+  "deposits_heading": {"x": 28, "y": 164},
+  "deposits": {"x": 36, "y": 182, "columns": 1, "across": 140, "down": 14},
+  "nothing": {"x": 36, "y": 182},
+  "message": {"x": 28, "y": 214},
+  "menu": {"x": 30, "y": 272, "width": 240, "step": 16},
+  "pointer": true,
+  "picture": {"x": 296, "y": 46, "width": 320, "height": 180, "folder": "systems"},
+  "menu_without": ["mine", "ship"],
+  "colours": {"background": 217, "text": 224, "dim": 228, "highlight": 230, "highlight_text": 216, "frame": 222}
+}
