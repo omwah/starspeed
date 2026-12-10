@@ -1,6 +1,6 @@
-// A fleet that attacks on a journey in The Long Ebb is in view from the moment the tug drops out of
-// the drive (the rule `meetings_show_the_fleet`): as the view runs in, in the meeting that follows,
-// and in an attack the drive drops the tug straight into.
+// A fleet that attacks on a journey in The Long Ebb is in view from the moment its fight opens, and
+// in the meeting that comes first the tug is its own: out of the drive at once, with only the stars
+// in the view (the rules `meetings_never_block` and `meetings_show_the_fleet`).
 #include "games/common/campaign/campaign.h"
 #include "games/common/campaign/campaign_view_adapter.h"
 #include "games/common/campaign/game_internal.h"
@@ -77,21 +77,31 @@ struct journey {
         if (!map->select(to) || !press(*walk, "key:return"))
             return ::testing::AssertionFailure() << "the drive does not start";
         for (int t = 0; t < 3000; ++t) {
-            if (cockpit() && cockpit()->warning())
+            if (cockpit() && cockpit()->meeting_open())
                 return ::testing::AssertionSuccess();
             walk->run_ticks(1);
         }
-        return ::testing::AssertionFailure() << "no fleet is warned of";
+        return ::testing::AssertionFailure() << "no fleet is met";
     }
 
     games::screens::combat_screen* cockpit() {
         return dynamic_cast<games::screens::combat_screen*>(run.session->screens().top());
     }
 
-    /// Runs to the first tick the tug is out of the drive.
+    /// Runs to the first tick the tug is out of the drive, in its own cockpit with the fleet met.
     bool drops_out() {
         for (int t = 0; t < 600; ++t) {
-            if (cockpit() && !cockpit()->warning() && !cockpit()->driving())
+            if (cockpit() && cockpit()->meeting_open() && !cockpit()->driving())
+                return true;
+            walk->run_ticks(1);
+        }
+        return false;
+    }
+
+    /// Runs to the first tick the fleet's fight is open (the tug is in a fight that has begun).
+    bool fight_opens() {
+        for (int t = 0; t < 3000; ++t) {
+            if (cockpit() && !cockpit()->meeting_open() && cockpit()->sim().status().phase == 2)
                 return true;
             walk->run_ticks(1);
         }
@@ -217,7 +227,7 @@ double nearest(const games::screens::combat_screen& cockpit, int species) {
 
 } // namespace
 
-TEST(long_ebb_dropout, a_fleet_that_engages_is_seen_from_the_drop_out_and_through_the_meeting) {
+TEST(long_ebb_dropout, a_fleet_that_engages_is_met_with_no_fall_and_seen_as_its_fight_opens) {
     SKIP_WITHOUT_LARGE_FILES();
     for (const auto& fleet : fleets) {
         SCOPED_TRACE(fleet.name);
@@ -228,14 +238,14 @@ TEST(long_ebb_dropout, a_fleet_that_engages_is_seen_from_the_drop_out_and_throug
         EXPECT_TRUE(with.run.game->data().rules.meetings_show_the_fleet) << "the pack's game.json";
         ASSERT_TRUE(with.drops_out());
         ASSERT_TRUE(without.drops_out());
-        ASSERT_TRUE(with.cockpit()->coming_in()) << "the tug is dropping out into a meeting";
-        EXPECT_GT(nearest(*with.cockpit(), fleet.species), 10000)
-            << "the fleet starts no nearer for being seen";
-        // The first frame, a second on (the view still running in) and four seconds on (the
-        // meeting).
+        EXPECT_FALSE(with.cockpit()->coming_in()) << "the tug is its own: there is no fall";
+        // The fight is opened by the fleet at its time; the ships are in the view from its first
+        // frame, a second on, and four seconds on.
+        ASSERT_TRUE(with.fight_opens());
+        ASSERT_TRUE(without.fight_opens());
+        EXPECT_FALSE(with.cockpit()->coming_in()) << "and none as the fight opens";
         const auto seen = ships_seen(with, without, {4, 70, 280});
-        ASSERT_TRUE(with.cockpit() && with.cockpit()->meeting());
-        const char* const when[]{"the first frame", "a second on", "in the meeting"};
+        const char* const when[]{"the first frame", "a second on", "four seconds on"};
         for (std::size_t i = 0; i < seen.size(); ++i) {
             EXPECT_GE(seen[i].pixels, noticed_pixels) << when[i];
             EXPECT_GE(seen[i].across, noticed_across) << when[i];
@@ -255,10 +265,10 @@ TEST(long_ebb_dropout, without_the_rule_a_meeting_has_only_the_stars_in_its_view
         EXPECT_EQ(p.pixels, 0);
 }
 
-TEST(long_ebb_dropout, an_attack_the_drive_drops_the_tug_into_is_seen_within_a_second) {
+TEST(long_ebb_dropout, an_attack_a_hail_ends_in_is_seen_within_a_second_with_no_fall) {
     SKIP_WITHOUT_LARGE_FILES();
-    // The probe fired in the warning drops the tug out into the hail; a talk that ends in an attack
-    // drops it into the fight, which runs in from the drive.
+    // The probe fired in the meeting hails the fleet; a talk that ends in an attack opens the
+    // fight at once, in the tug's own cockpit.
     for (const auto& fleet : {fleets[1], fleets[3]}) {
         SCOPED_TRACE(fleet.name);
         journey with(fleet, std::string("starspeed_long_ebb_dropout_c_") + fleet.name, true);
@@ -289,7 +299,7 @@ TEST(long_ebb_dropout, an_attack_the_drive_drops_the_tug_into_is_seen_within_a_s
             }
             ASSERT_TRUE(talked) << "the probe opens the hail";
             ASSERT_NE(game->cockpit(), nullptr);
-            ASSERT_TRUE(game->cockpit()->coming_in()) << "the fight runs in from the drive";
+            EXPECT_FALSE(game->cockpit()->coming_in()) << "the fight opens with no fall";
         }
         // (The two have been in their cockpits for as long.)
         const auto seen = ships_seen(with, without, {0, 40});

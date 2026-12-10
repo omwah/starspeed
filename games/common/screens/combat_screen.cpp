@@ -990,20 +990,26 @@ std::optional<screen_action> combat_screen::open_meeting_step(screen_context& ct
         banner_ = warning_line_;
         banner_clock_ = banner_seconds * 15;
     }
+    // (The klaxon sounds once a second, as it does in a warning.)
+    if (const int beat = (frames_ - open_start_) / klaxon_frames;
+        beat != open_beat_ && ctx.has_cue(cues::klaxon)) {
+        open_beat_ = beat;
+        stop_klaxon(ctx);
+        klaxon_voice_ = ctx.start_voice(cues::klaxon);
+    }
     bool hail = std::exchange(asked.probe, false);
-    // (A hail that cannot be paid for is not made, and the meeting goes on as if unasked. The ship
-    // of this cockpit is the one that holds the buoys now: it is paid from its own count, which the
-    // cockpit hands back as it is left.)
+    // (A hail that cannot be paid for is not made, and the meeting goes on as if unasked. The
+    // price is taken from the hold; this cockpit's own ship has its count of the buoys, which it
+    // hands back as it is left, so that follows the hold's.)
     if (hail && warning_plan_.spend_probe) {
-        int* const buoys = spares_of(assets_.probe_item);
-        if (buoys && *buoys > 0) {
-            --*buoys;
-        } else if (buoys || !warning_plan_.spend_probe()) {
+        if (!warning_plan_.spend_probe()) {
             hail = false;
             if (!warning_plan_.no_probe_line.empty()) {
                 banner_ = warning_plan_.no_probe_line;
                 banner_clock_ = banner_seconds * 15;
             }
+        } else if (int* const buoys = spares_of(assets_.probe_item); buoys && *buoys > 0) {
+            --*buoys;
         }
     }
     const int run = frames_ - open_start_;
@@ -1017,6 +1023,7 @@ std::optional<screen_action> combat_screen::open_meeting_step(screen_context& ct
     if (!next)
         return std::nullopt;
     open_meeting_ = false;
+    stop_klaxon(ctx);
     // (What the ship has done in the meeting is handed back, as it is where the cockpit is left.)
     end_fight();
     palette_.restore(ctx.renderer);

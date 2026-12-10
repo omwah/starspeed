@@ -123,6 +123,22 @@ bool of_harbour(const std::string& line) {
     return ::testing::AssertionFailure() << "the drive does not end";
 }
 
+/// Runs, a tick at a time, as long as the tug is in the meeting with a fleet on the way (its own
+/// cockpit, flown), looking at each tick that Harbour has done nothing. Ends at the first screen
+/// that is not the meeting.
+::testing::AssertionResult nothing_in_the_meeting(play& game) {
+    for (int tick = 0; tick < 6000; ++tick) {
+        const auto* const cockpit = cockpit_of(game);
+        if (!cockpit || !cockpit->meeting_open())
+            return tick > 0 ? ::testing::AssertionSuccess()
+                            : ::testing::AssertionFailure() << "the tug is not in a meeting";
+        if (auto ok = nothing_yet(game); !ok)
+            return ok << " (after " << tick << " ticks in the meeting)";
+        game.walk->run_ticks(1);
+    }
+    return ::testing::AssertionFailure() << "the meeting does not end";
+}
+
 /// The lines Harbour gives that the cockpit on top says over the next `ticks`.
 std::set<std::string> said_over(play& game, int ticks = 1600) {
     std::set<std::string> lines;
@@ -258,12 +274,12 @@ TEST(long_ebb_arrival, a_fleet_passed_on_the_way_leaves_the_mend_for_the_arrival
     for (int tick = 0; tick < 6000 && !warned; ++tick) {
         const auto* const cockpit = cockpit_of(game);
         ASSERT_NE(cockpit, nullptr) << game.walk->screen_name();
-        warned = cockpit->warning();
+        warned = cockpit->meeting_open();
         ASSERT_TRUE(nothing_yet(game));
         game.walk->run_ticks(1);
     }
     ASSERT_TRUE(warned) << "the klaxon sounds on the way";
-    ASSERT_TRUE(nothing_in_the_drive(game));
+    ASSERT_TRUE(nothing_in_the_meeting(game));
     ASSERT_TRUE(until_arrived(game));
     EXPECT_TRUE(harbour_did_all(game));
 }
@@ -314,11 +330,11 @@ TEST(long_ebb_arrival, a_tank_that_runs_dry_on_the_way_gets_the_tug_nothing_of_h
     play game("starspeed_long_ebb_arrival_dry");
     ASSERT_TRUE(in_need(game));
     ASSERT_TRUE(set_off(game, harbour, 2));
-    for (int tick = 0; tick < 6000 && !(cockpit_of(game) && cockpit_of(game)->warning()); ++tick)
+    for (int tick = 0; tick < 6000 && !(cockpit_of(game) && cockpit_of(game)->meeting_open()); ++tick)
         game.walk->run_ticks(1);
-    ASSERT_TRUE(cockpit_of(game) && cockpit_of(game)->warning());
+    ASSERT_TRUE(cockpit_of(game) && cockpit_of(game)->meeting_open());
     tank(game) = 0; // (the rest of the way cannot be paid)
-    ASSERT_TRUE(nothing_in_the_drive(game));
+    ASSERT_TRUE(nothing_in_the_meeting(game));
     EXPECT_FALSE(at_harbour(game));
     EXPECT_TRUE(said_over(game).empty());
     EXPECT_TRUE(nothing_yet(game));
@@ -329,18 +345,18 @@ TEST(long_ebb_arrival, a_save_and_a_load_on_the_way_neither_mend_the_tug_nor_los
     play game("starspeed_long_ebb_arrival_saved_on_the_way");
     ASSERT_TRUE(in_need(game));
     ASSERT_TRUE(set_off(game, harbour, 2));
-    for (int tick = 0; tick < 6000 && !(cockpit_of(game) && cockpit_of(game)->warning()); ++tick)
+    for (int tick = 0; tick < 6000 && !(cockpit_of(game) && cockpit_of(game)->meeting_open()); ++tick)
         game.walk->run_ticks(1);
-    ASSERT_TRUE(cockpit_of(game) && cockpit_of(game)->warning());
+    ASSERT_TRUE(cockpit_of(game) && cockpit_of(game)->meeting_open());
     with_alt(game, "key:g");
     ASSERT_TRUE(name_it(game, "homeward"));
     game.walk->run_ticks(30);
     with_alt(game, "key:l");
     ASSERT_TRUE(name_it(game, "homeward"));
     game.walk->run_ticks(2);
-    ASSERT_TRUE(cockpit_of(game) && cockpit_of(game)->warning()) << game.walk->screen_name();
+    ASSERT_TRUE(cockpit_of(game) && cockpit_of(game)->meeting_open()) << game.walk->screen_name();
     ASSERT_TRUE(nothing_yet(game));
-    ASSERT_TRUE(nothing_in_the_drive(game));
+    ASSERT_TRUE(nothing_in_the_meeting(game));
     ASSERT_TRUE(until_arrived(game));
     EXPECT_TRUE(harbour_did_all(game));
 }
@@ -359,5 +375,9 @@ TEST(long_ebb_arrival, a_save_at_harbour_before_every_line_is_said_keeps_the_res
     ASSERT_TRUE(name_it(game, "home"));
     game.walk->run_ticks(2);
     EXPECT_EQ(tug(game).hull, 100);
-    EXPECT_TRUE(said_over(game).contains(mended));
+    // (The hull line is the first of Harbour's, said as the tug came out of the drive: what is left
+    // for the loaded game is the buoys line, and it is said.)
+    const auto rest = said_over(game);
+    EXPECT_TRUE(rest.contains(filled));
+    EXPECT_FALSE(rest.contains(mended)) << "a line said is not said again";
 }

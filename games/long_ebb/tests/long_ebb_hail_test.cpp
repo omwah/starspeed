@@ -101,11 +101,15 @@ struct hail_game {
         return ::testing::AssertionSuccess();
     }
 
-    /// The cockpit that holds the ship while a fleet is met, if that is what is on top.
+    /// The cockpit of the meeting with a fleet, if that is what is on top: the tug's own cockpit,
+    /// out of the drive, flown by the pilot with the fleet's line up and nothing held (the rule
+    /// `meetings_never_block`).
     games::screens::combat_screen* holding() {
         auto* const cockpit =
             dynamic_cast<games::screens::combat_screen*>(run.session->screens().top());
-        return cockpit && cockpit->passing() && !cockpit->coming_in() ? cockpit : nullptr;
+        return cockpit && cockpit->meeting_open() && !cockpit->driving() && !cockpit->coming_in()
+                   ? cockpit
+                   : nullptr;
     }
     /// The cockpit of a fight that has begun, if that is what is on top.
     games::screens::combat_screen* fighting() {
@@ -135,12 +139,9 @@ struct hail_game {
     bool meets() {
         return until(3000, [&] { return holding() != nullptr; });
     }
-    /// The cockpit on top, if it is warning of a fleet near while the tug stays in the drive.
-    games::screens::combat_screen* warning() {
-        auto* const cockpit =
-            dynamic_cast<games::screens::combat_screen*>(run.session->screens().top());
-        return cockpit && cockpit->warning() ? cockpit : nullptr;
-    }
+    /// The cockpit on top, if it is the meeting with a fleet near (the same as `holding`: the
+    /// meeting is the warning, and holds nothing).
+    games::screens::combat_screen* warning() { return holding(); }
     /// Runs until the tug is warned of a fleet near (the journey meets it on its first leg).
     bool warned() {
         return until(3000, [&] { return warning() != nullptr; });
@@ -220,15 +221,18 @@ void destroy_fleet(games::screens::combat_screen& screen, int species) {
     }
 }
 
+/// The line the cockpit puts up while the fleet of `species` (by name) is met (defined below).
+std::string passing_line(const char* species);
+
 /// Whether an Orrow patrol that has set out to find the tug, left unanswered, attacks it on its
-/// journey to the system at index 3. The patrol is always warned of first, the tug in the drive;
-/// one that attacks engages and holds the tug, then fights; one that does not is passed, and the
-/// tug must arrive.
+/// journey to the system at index 3. The patrol is always met in the tug's own cockpit, which is
+/// never held; one that attacks opens its fight at its time; one that does not lets the tug go, and
+/// the tug must arrive.
 ::testing::AssertionResult orrow_attack_follows(hail_game& game, bool expected) {
     if (auto ok = game.depart(3, 3); !ok)
         return ok;
     if (!game.warned())
-        return ::testing::AssertionFailure() << "the patrol is not warned of";
+        return ::testing::AssertionFailure() << "the patrol is not met";
     const bool attacked = game.until(3000, [&] { return game.fighting() != nullptr; });
     if (attacked != expected)
         return ::testing::AssertionFailure()
@@ -356,8 +360,8 @@ TEST(long_ebb_hail, an_orrow_patrol_is_hailed_and_told_the_ark_is_dying_and_the_
     hail_game game("starspeed_long_ebb_hail_orrow");
     ASSERT_TRUE(game.begin());
     ASSERT_TRUE(game.depart(3, 3));
-    ASSERT_TRUE(game.meets()) << "the cockpit holds the ship while the patrol is near";
-    EXPECT_EQ(ships_of(*game.holding(), 3), 2) << "the patrol is in the cockpit's table";
+    ASSERT_TRUE(game.meets()) << "the tug's own cockpit has the patrol's line up";
+    EXPECT_EQ(game.holding()->banner(), passing_line("orrow")) << "the patrol is met";
     ASSERT_TRUE(press(*game.walk, "key:p")) << "the probe key hails";
     ASSERT_NE(game.talk(), nullptr) << "the hail opens the Orrow's talk";
     EXPECT_EQ(game.var(games::long_ebb::meeting_variable), 1) << "the talk is at no system";
@@ -414,7 +418,7 @@ TEST(long_ebb_hail, the_vellid_are_hailed_and_let_the_ship_go_and_their_kites_ne
     EXPECT_TRUE(game.arrives(3));
 }
 
-TEST(long_ebb_hail, a_probe_in_a_warning_spends_one_hail_buoy) {
+TEST(long_ebb_hail, a_probe_in_a_meeting_spends_one_hail_buoy) {
     SKIP_WITHOUT_LARGE_FILES();
     hail_game game("starspeed_long_ebb_hail_buoy_spent");
     ASSERT_TRUE(game.begin());
@@ -431,7 +435,7 @@ TEST(long_ebb_hail, a_probe_in_a_warning_spends_one_hail_buoy) {
     EXPECT_EQ(game.held("hail_buoy"), 5) << "and the journey does not give it back";
 }
 
-TEST(long_ebb_hail, with_no_hail_buoy_the_probe_in_a_warning_is_refused_and_the_warning_goes_on) {
+TEST(long_ebb_hail, with_no_hail_buoy_the_probe_in_a_meeting_is_refused_and_the_meeting_goes_on) {
     SKIP_WITHOUT_LARGE_FILES();
     hail_game game("starspeed_long_ebb_hail_buoy_none");
     ASSERT_TRUE(game.begin());
@@ -445,13 +449,13 @@ TEST(long_ebb_hail, with_no_hail_buoy_the_probe_in_a_warning_is_refused_and_the_
     ASSERT_TRUE(press(*game.walk, "key:p"));
     game.walk->run_ticks(2);
     EXPECT_EQ(game.talk(), nullptr) << "nothing is hailed";
-    ASSERT_NE(game.warning(), nullptr) << "the warning carries on";
+    ASSERT_NE(game.warning(), nullptr) << "the meeting carries on";
     EXPECT_EQ(game.warning()->banner(), "No hail buoy aboard.");
     EXPECT_EQ(game.held("hail_buoy"), 0);
     EXPECT_TRUE(game.arrives(3)) << "the kites are passed";
 }
 
-TEST(long_ebb_hail, a_game_without_the_rule_hails_from_a_warning_for_nothing) {
+TEST(long_ebb_hail, a_game_without_the_rule_hails_from_a_meeting_for_nothing) {
     SKIP_WITHOUT_LARGE_FILES();
     hail_game game("starspeed_long_ebb_hail_buoy_free");
     ASSERT_TRUE(game.begin());
@@ -468,7 +472,6 @@ TEST(long_ebb_hail, a_hail_of_a_fleet_the_tug_stands_with_spends_a_buoy_and_need
     SKIP_WITHOUT_LARGE_FILES();
     hail_game game("starspeed_long_ebb_hail_buoy_meeting");
     ASSERT_TRUE(game.begin());
-    game.warn_first(false);
     ASSERT_TRUE(game.depart(3, 2));
     ASSERT_TRUE(game.meets());
     auto view = games::common::campaign_view_adapter(*game.run.game);
@@ -480,11 +483,21 @@ TEST(long_ebb_hail, a_hail_of_a_fleet_the_tug_stands_with_spends_a_buoy_and_need
     EXPECT_EQ(game.talk(), nullptr) << "nothing is hailed";
     ASSERT_NE(game.holding(), nullptr) << "the meeting carries on";
     EXPECT_EQ(game.holding()->banner(), "No hail buoy aboard.");
-    view.cargo().add(buoy, 2);
-    ASSERT_TRUE(press(*game.walk, "key:p"));
-    game.walk->run_ticks(2);
-    EXPECT_NE(game.talk(), nullptr);
-    EXPECT_EQ(game.held("hail_buoy"), 1);
+    {
+        hail_game stocked("starspeed_long_ebb_hail_buoy_meeting_two");
+        ASSERT_TRUE(stocked.begin());
+        ASSERT_TRUE(stocked.depart(3, 2));
+        ASSERT_TRUE(stocked.meets());
+        // (Two buoys aboard, in the hold and in the tug the cockpit has.)
+        games::common::campaign_view_adapter(*stocked.run.game).cargo().add(buoy, -4);
+        const_cast<games::combat::declared_ship*>(stocked.holding()->ship_model().declared())
+            ->spares[static_cast<std::size_t>(buoy)] = 2;
+        ASSERT_EQ(stocked.held("hail_buoy"), 2);
+        ASSERT_TRUE(press(*stocked.walk, "key:p"));
+        stocked.walk->run_ticks(2);
+        EXPECT_NE(stocked.talk(), nullptr);
+        EXPECT_EQ(stocked.held("hail_buoy"), 1);
+    }
 }
 
 TEST(long_ebb_hail, the_hornet_launches_while_the_vellid_hail_and_the_lance_stays_cold) {
@@ -537,7 +550,7 @@ TEST(long_ebb_hail, the_sesh_toll_is_paid_in_ice_and_the_gauntlet_is_put_off) {
     ASSERT_TRUE(game.depart(3, 0))
         << "the gauntlet waits: the skiffs meet the next leg, and attack";
     ASSERT_TRUE(game.meets());
-    EXPECT_EQ(ships_of(*game.holding(), 4), 2) << "two skiffs: the small size";
+    EXPECT_EQ(game.holding()->banner(), passing_line("sesh")) << "the skiffs are met";
     ASSERT_TRUE(press(*game.walk, "key:p"));
     ASSERT_NE(game.talk(), nullptr);
     ASSERT_TRUE(game.say("sesh", "One ice."));
@@ -641,10 +654,11 @@ TEST(long_ebb_hail, the_wingmans_wager_won_puts_a_wingman_aboard_and_wrongs_no_o
         .add(game.run.host->data().items->find("wake_line"), 1);
     ASSERT_TRUE(game.depart(3, 0)) << "the wager waits: the skiffs meet the next leg, and attack";
     ASSERT_TRUE(game.meets());
-    EXPECT_EQ(ships_of(*game.holding(), 4), 3) << "three skiffs";
-    ASSERT_TRUE(game.until(1000, [&] { return game.fighting() != nullptr; }))
+    EXPECT_EQ(game.holding()->banner(), passing_line("sesh")) << "the skiffs are met";
+    ASSERT_TRUE(game.until(1500, [&] { return game.fighting() != nullptr; }))
         << "left unhailed the skiffs attack";
     auto* const fight = game.fighting();
+    EXPECT_EQ(ships_of(*fight, 4), 3) << "three skiffs";
     EXPECT_EQ(game.held("wing_mind"), 0);
     destroy_fleet(*fight, 4);
     game.walk->run_ticks(240);
@@ -812,24 +826,22 @@ TEST(long_ebb_hail, the_orrow_warn_a_tug_that_speeds_up_toward_them_and_then_the
     SKIP_WITHOUT_LARGE_FILES();
     hail_game game("starspeed_long_ebb_hail_orrow_warning");
     ASSERT_TRUE(game.begin());
-    game.warn_first(false); // (the meeting itself: with the rule off every fleet holds the tug)
-    // (A grievance of 13: the patrol would not attack by the roll of standing still, so the fight
-    // that begins is the warning's and nothing else's.)
+    // (A grievance of 13: the patrol does not attack at its time. Raising the speed toward it is no
+    // approach in a meeting that is never held: the pilot is not warned off and the patrol does
+    // not fight, and nothing the pilot does with the throttle ends the meeting early.)
     game.vars()["species.3.standing"] = 13;
     ASSERT_TRUE(game.depart(3, 3));
     ASSERT_TRUE(game.meets());
-    ASSERT_TRUE(throttle_up(game));
-    ASSERT_TRUE(game.until(200, [&] {
-        return game.holding() &&
-               game.holding()->banner() == "The Orrow signal: turn back or we fight.";
-    })) << "the warning is put up";
+    for (int i = 0; i < 4; ++i)
+        ASSERT_TRUE(throttle_up(game));
+    EXPECT_GT(game.holding()->throttle(), 0);
+    EXPECT_NE(game.holding()->banner(), "The Orrow signal: turn back or we fight.");
     EXPECT_EQ(game.talk(), nullptr) << "a warrior does not hail";
-    // (Some thirty frames on, the warning is still being given.)
     game.walk->run_ticks(100);
-    EXPECT_NE(game.holding(), nullptr) << "the warning comes first";
-    EXPECT_EQ(game.fighting(), nullptr) << "the warning comes first";
-    EXPECT_TRUE(game.until(600, [&] { return game.fighting() != nullptr; }))
-        << "and then the fight begins";
+    EXPECT_NE(game.holding(), nullptr) << "the meeting goes on, the tug flown";
+    EXPECT_EQ(game.fighting(), nullptr) << "a faster tug is no cause for a fight";
+    EXPECT_FALSE(game.until(1500, [&] { return game.fighting() != nullptr || game.talk(); }));
+    EXPECT_TRUE(game.arrives(3)) << "the patrol lets the tug go at its time";
 }
 
 TEST(long_ebb_hail,
@@ -891,28 +903,29 @@ TEST(long_ebb_hail, the_vellid_hail_a_tug_that_speeds_up_toward_them_and_ask_wha
     SKIP_WITHOUT_LARGE_FILES();
     hail_game game("starspeed_long_ebb_hail_vellid_approach");
     ASSERT_TRUE(game.begin());
-    game.warn_first(false); // (the meeting itself: with the rule off every fleet holds the tug)
     ASSERT_TRUE(game.depart(3, 2));
     ASSERT_TRUE(game.meets());
-    ASSERT_TRUE(throttle_up(game));
-    ASSERT_TRUE(game.until(200, [&] {
-        return game.holding() &&
-               game.holding()->banner() == "The Vellid hail you and ask what you are doing.";
-    }));
-    ASSERT_TRUE(game.until(600, [&] { return game.talk() != nullptr; })) << "then the talk opens";
-    EXPECT_EQ(game.var(games::long_ebb::meeting_variable), 1);
-    EXPECT_EQ(game.fighting(), nullptr);
+    for (int i = 0; i < 4; ++i)
+        ASSERT_TRUE(throttle_up(game));
+    EXPECT_NE(game.holding()->banner(), "The Vellid hail you and ask what you are doing.")
+        << "a faster tug is no approach: the Vellid do not call it to account";
+    EXPECT_FALSE(game.until(1500, [&] { return game.talk() != nullptr || game.fighting(); }))
+        << "the Vellid do not open a talk of their own";
+    EXPECT_EQ(game.var(games::long_ebb::meeting_variable), 0);
+    EXPECT_TRUE(game.arrives(3));
 }
 
 TEST(long_ebb_hail, the_sesh_hail_a_tug_that_speeds_up_toward_them) {
     SKIP_WITHOUT_LARGE_FILES();
     hail_game game("starspeed_long_ebb_hail_sesh_approach");
     ASSERT_TRUE(game.begin());
-    game.warn_first(false); // (the meeting itself: with the rule off every fleet holds the tug)
     ASSERT_TRUE(game.depart(3, 4));
     ASSERT_TRUE(game.meets());
-    ASSERT_TRUE(throttle_up(game));
-    EXPECT_TRUE(game.until(800, [&] { return game.talk() != nullptr; }));
+    for (int i = 0; i < 4; ++i)
+        ASSERT_TRUE(throttle_up(game));
+    EXPECT_FALSE(game.until(800, [&] { return game.talk() != nullptr; }))
+        << "a faster tug is no approach: the Sesh do not open a talk of their own";
+    EXPECT_NE(game.holding(), nullptr) << "and the tug is flown on in the meeting";
 }
 
 TEST(long_ebb_hail, a_tug_that_stands_still_has_the_attack_rolled_again_by_each_species_rule) {
@@ -984,7 +997,7 @@ TEST(long_ebb_hail, a_hail_met_on_a_journey_is_held_over_the_callers_ship_and_of
         ASSERT_TRUE(game.begin());
         ASSERT_TRUE(game.depart(3, c.species));
         ASSERT_TRUE(game.warned());
-        ASSERT_TRUE(press(*game.walk, "key:p")) << "the probe hails from the drive";
+        ASSERT_TRUE(press(*game.walk, "key:p")) << "the probe hails from the meeting";
         auto* const talk = game.talk();
         ASSERT_NE(talk, nullptr);
         ASSERT_NE(talk->shown_translator(), nullptr);
@@ -1021,36 +1034,33 @@ TEST(long_ebb_hail, a_meeting_on_a_journey_is_saved_and_a_load_holds_the_ship_an
     SKIP_WITHOUT_LARGE_FILES();
     hail_game game("starspeed_long_ebb_hail_saved_meeting");
     ASSERT_TRUE(game.begin());
-    game.warn_first(false); // (the meeting itself: with the rule off every fleet holds the tug)
     ASSERT_TRUE(game.depart(3, 2));
     ASSERT_TRUE(game.meets());
-    // (The ship waits a while, so that the hold has a count to keep.)
+    // (The meeting runs a while, so that it has a count to keep.)
     game.walk->run_ticks(120);
     ASSERT_NE(game.holding(), nullptr);
-    const auto before = game.holding()->meeting_now();
+    const auto before = game.holding()->warning_now();
     ASSERT_TRUE(before);
-    ASSERT_GT(before->still, 0);
-    const int fleet = ships_of(*game.holding(), 2);
-    ASSERT_GT(fleet, 0);
+    ASSERT_GT(before->frames, 0);
+    EXPECT_EQ(before->species, 2) << "the fleet that is near is kept";
     with_alt(game, "key:g");
     ASSERT_TRUE(name_it(game, "meeting"));
     ASSERT_NE(game.holding(), nullptr) << "the meeting goes on after the save";
-    const auto saved_still = game.holding()->meeting_now()->still;
+    const auto saved = game.holding()->warning_now()->frames;
     // The meeting moves on, then the saved game is loaded in it.
     game.walk->run_ticks(60);
     with_alt(game, "key:l");
     ASSERT_TRUE(name_it(game, "meeting"));
     game.walk->run_ticks(10);
-    ASSERT_NE(game.holding(), nullptr) << "the loaded game holds the ship in a meeting again";
-    const auto after = game.holding()->meeting_now();
+    ASSERT_NE(game.holding(), nullptr) << "the loaded game has the tug in the meeting again";
+    const auto after = game.holding()->warning_now();
     ASSERT_TRUE(after);
-    EXPECT_GE(after->still, before->still) << "the hold's count was kept, not begun again";
-    EXPECT_LE(after->still, saved_still + 40);
-    EXPECT_EQ(after->approach_left, -1);
-    EXPECT_EQ(ships_of(*game.holding(), 2), fleet) << "the same fleet is near";
+    EXPECT_GE(after->frames, before->frames) << "the count was kept, not begun again";
+    EXPECT_LE(after->frames, saved + 40);
+    EXPECT_EQ(after->species, 2) << "the same fleet is near";
     EXPECT_EQ(game.fighting(), nullptr);
-    // The meeting leads on as it did: the tug stands still, the Vellid let it go, and the journey
-    // it was on goes on to the system it was bound for.
+    // The meeting leads on as it did: the Vellid let the tug go, and the journey it was on goes on
+    // to the system it was bound for.
     EXPECT_TRUE(game.arrives(3)) << "the resumed journey ends at its system";
 }
 
@@ -1058,15 +1068,13 @@ TEST(long_ebb_hail, an_approach_that_is_under_way_is_saved_with_the_frames_it_ha
     SKIP_WITHOUT_LARGE_FILES();
     hail_game game("starspeed_long_ebb_hail_saved_approach");
     ASSERT_TRUE(game.begin());
-    game.warn_first(false); // (the meeting itself: with the rule off every fleet holds the tug)
     ASSERT_TRUE(game.depart(3, 2));
     ASSERT_TRUE(game.meets());
-    ASSERT_TRUE(throttle_up(game));
-    ASSERT_TRUE(game.until(200, [&] {
-        return game.holding() && game.holding()->meeting_now() &&
-               game.holding()->meeting_now()->approach_left > 0;
-    })) << "the approach is made, and its line is up";
-    const auto saved = *game.holding()->meeting_now();
+    for (int i = 0; i < 4; ++i)
+        ASSERT_TRUE(throttle_up(game));
+    ASSERT_GT(game.holding()->throttle(), 0);
+    game.walk->run_ticks(60);
+    const auto saved = *game.holding()->warning_now();
     with_alt(game, "key:g");
     ASSERT_TRUE(name_it(game, "approach"));
     ASSERT_NE(game.holding(), nullptr);
@@ -1074,14 +1082,15 @@ TEST(long_ebb_hail, an_approach_that_is_under_way_is_saved_with_the_frames_it_ha
     with_alt(game, "key:l");
     ASSERT_TRUE(name_it(game, "approach"));
     game.walk->run_ticks(2);
-    ASSERT_NE(game.holding(), nullptr);
-    const auto after = game.holding()->meeting_now();
+    ASSERT_NE(game.holding(), nullptr) << "a tug that has gone faster is in the meeting again";
+    const auto after = game.holding()->warning_now();
     ASSERT_TRUE(after);
-    EXPECT_GT(after->approach_left, 0) << "the window the approach leads on in was kept";
-    EXPECT_LE(after->approach_left, saved.approach_left);
-    EXPECT_EQ(after->throttle, saved.throttle);
-    EXPECT_TRUE(game.until(900, [&] { return game.talk() != nullptr; }))
-        << "and the fleet hails when it is over";
+    EXPECT_GE(after->frames, saved.frames) << "the frames run were kept";
+    EXPECT_LE(after->frames, saved.frames + 40);
+    EXPECT_EQ(game.talk(), nullptr) << "the speed called no talk";
+    EXPECT_FALSE(game.until(900, [&] { return game.talk() != nullptr; }))
+        << "and the Vellid do not hail, whatever the tug did";
+    EXPECT_TRUE(game.arrives(3));
 }
 
 TEST(long_ebb_hail, a_fleet_near_a_system_that_has_not_turned_on_the_ship_is_there_after_a_load) {
@@ -1205,23 +1214,24 @@ TEST(long_ebb_hail, the_game_warns_of_a_fleet_first_with_its_own_lines_and_a_kla
     EXPECT_TRUE(files.exists(recording->file));
 }
 
-TEST(long_ebb_hail,
-     a_fleet_met_on_a_journey_takes_the_tug_out_of_the_drive_at_once_where_the_rule_is_off) {
+TEST(long_ebb_hail, a_fleet_met_on_a_journey_is_met_in_the_tugs_own_cockpit_at_once_with_no_hold) {
     SKIP_WITHOUT_LARGE_FILES();
     hail_game game("starspeed_long_ebb_hail_warn_off");
     ASSERT_TRUE(game.begin());
-    warn_first(game, false);
     ASSERT_TRUE(game.depart(3, 2));
-    bool warned_on_the_way = false;
+    bool held_or_warned = false;
     ASSERT_TRUE(game.until(3000, [&] {
-        warned_on_the_way = warned_on_the_way || warning_of(game) != nullptr;
+        const auto* const top =
+            dynamic_cast<games::screens::combat_screen*>(game.run.session->screens().top());
+        held_or_warned = held_or_warned ||
+                         (top && (top->warning() || top->meeting() || top->passing()));
         return game.holding() != nullptr;
     }));
-    EXPECT_FALSE(warned_on_the_way) << "no warning: the meeting is at once";
-    EXPECT_FALSE(game.holding()->driving()) << "the tug is out of the drive, held by the fleet";
+    EXPECT_FALSE(held_or_warned) << "no warning in the drive and no hold: the meeting is at once";
+    EXPECT_FALSE(game.holding()->driving()) << "the tug is out of the drive, and flown";
 }
 
-TEST(long_ebb_hail, a_fleet_near_is_warned_of_with_the_klaxon_while_the_tug_stays_in_the_drive) {
+TEST(long_ebb_hail, a_fleet_near_is_met_with_the_klaxon_and_the_tug_is_flown_in_its_own_cockpit) {
     SKIP_WITHOUT_LARGE_FILES();
     hail_game game("starspeed_long_ebb_hail_warn_klaxon");
     ASSERT_TRUE(game.begin());
@@ -1231,12 +1241,13 @@ TEST(long_ebb_hail, a_fleet_near_is_warned_of_with_the_klaxon_while_the_tug_stay
     ASSERT_TRUE(game.depart(3, 2));
     ASSERT_TRUE(warned(game)) << "the Vellid near are warned of";
     auto* const cockpit = warning_of(game);
-    EXPECT_TRUE(cockpit->driving()) << "the stars still rush: the tug is in the drive";
-    EXPECT_EQ(game.holding(), nullptr) << "the tug is not held by the fleet";
+    EXPECT_FALSE(cockpit->driving()) << "the tug is out of the drive, and its own";
+    EXPECT_FALSE(cockpit->passing() || cockpit->meeting() || cockpit->warning())
+        << "the tug is not held by the fleet";
     EXPECT_TRUE(game.run.game->world().get<games::location>(game.player()).system == entt::null)
         << "between the stars";
     EXPECT_TRUE(game.until(60, [&] { return ears.sounding(); })) << "the klaxon sounds";
-    EXPECT_EQ(cockpit->banner(), warning_line("vellid"));
+    EXPECT_EQ(cockpit->banner(), passing_line("vellid"));
     // (It sounds again a second later: once heard out, it comes back while the warning lasts.)
     ears.listen(1100);
     ASSERT_FALSE(ears.sounding());
@@ -1244,7 +1255,7 @@ TEST(long_ebb_hail, a_fleet_near_is_warned_of_with_the_klaxon_while_the_tug_stay
     EXPECT_NE(warning_of(game), nullptr);
 }
 
-TEST(long_ebb_hail, a_fleet_that_does_not_engage_is_passed_in_the_drive_and_the_journey_arrives) {
+TEST(long_ebb_hail, a_fleet_that_does_not_engage_lets_the_tug_go_and_the_journey_arrives) {
     SKIP_WITHOUT_LARGE_FILES();
     hail_game game("starspeed_long_ebb_hail_warn_passed");
     ASSERT_TRUE(game.begin());
@@ -1253,12 +1264,15 @@ TEST(long_ebb_hail, a_fleet_that_does_not_engage_is_passed_in_the_drive_and_the_
     game.run.session->set_sound(ears.player.get());
     ASSERT_TRUE(game.depart(3, 2));
     ASSERT_TRUE(warned(game));
-    bool dropped_out = false;
+    bool held = false;
     ASSERT_TRUE(game.until(3000, [&] {
-        dropped_out = dropped_out || game.holding() || game.talk() || game.fighting();
+        const auto* const top =
+            dynamic_cast<games::screens::combat_screen*>(game.run.session->screens().top());
+        held = held || (top && (top->passing() || top->meeting() || top->warning())) ||
+               game.talk() || game.fighting();
         return warning_of(game) == nullptr;
     }));
-    EXPECT_FALSE(dropped_out) << "the Vellid never engage: the tug flies on past them";
+    EXPECT_FALSE(held) << "the Vellid never engage: the tug flies on past them, never held";
     EXPECT_TRUE(game.arrives(3)) << "the journey arrives as it would have";
     EXPECT_EQ(game.var("species.2.met"), 0) << "a fleet left behind is not met";
     ears.listen(1100);
@@ -1273,11 +1287,11 @@ TEST(long_ebb_hail, a_fleet_that_does_not_engage_is_passed_in_the_drive_and_the_
     calm.vars()["species.3.standing"] = 13;
     ASSERT_TRUE(calm.depart(3, 3));
     ASSERT_TRUE(warned(calm));
-    EXPECT_FALSE(calm.until(3000, [&] { return calm.holding() || calm.fighting(); }));
+    EXPECT_FALSE(calm.until(3000, [&] { return calm.talk() || calm.fighting(); }));
     EXPECT_TRUE(calm.arrives(3));
 }
 
-TEST(long_ebb_hail, a_fleet_that_engages_drops_the_tug_out_of_the_drive_into_the_meeting) {
+TEST(long_ebb_hail, a_fleet_that_engages_opens_its_fight_at_its_time_and_never_holds_the_tug) {
     SKIP_WITHOUT_LARGE_FILES();
     hail_game game("starspeed_long_ebb_hail_warn_engage");
     ASSERT_TRUE(game.begin());
@@ -1286,21 +1300,26 @@ TEST(long_ebb_hail, a_fleet_that_engages_drops_the_tug_out_of_the_drive_into_the
     game.run.session->set_sound(ears.player.get());
     ASSERT_EQ(game.var("species.3.standing"), 16) << "the Orrow attack at 14 and above";
     ASSERT_TRUE(game.depart(3, 3));
-    ASSERT_TRUE(warned(game)) << "the patrol is warned of first";
+    ASSERT_TRUE(warned(game)) << "the patrol is met first";
     game.walk->run_ticks(30);
-    EXPECT_NE(warning_of(game), nullptr) << "the tug is still in the drive a moment on";
-    ASSERT_TRUE(game.meets()) << "the patrol engages and holds the tug";
-    EXPECT_FALSE(game.holding()->driving()) << "out of the drive";
-    EXPECT_EQ(ships_of(*game.holding(), 3), 2) << "the patrol is in the cockpit's table";
-    ASSERT_TRUE(game.holding()->meeting_now());
-    EXPECT_TRUE(game.holding()->meeting_now()->engaged);
+    EXPECT_NE(warning_of(game), nullptr) << "the tug is still in its own cockpit a moment on";
+    EXPECT_FALSE(warning_of(game)->driving()) << "out of the drive";
+    ASSERT_TRUE(warning_of(game)->warning_now());
+    EXPECT_GE(warning_of(game)->warning_now()->engage_at, 0) << "the patrol is to engage";
+    bool held = false;
+    ASSERT_TRUE(game.until(2500, [&] {
+        const auto* const top =
+            dynamic_cast<games::screens::combat_screen*>(game.run.session->screens().top());
+        held = held || (top && (top->passing() || top->meeting() || top->warning()));
+        return game.fighting() != nullptr;
+    })) << "left unanswered the patrol attacks";
+    EXPECT_FALSE(held) << "and the tug was never held on the way to it";
+    EXPECT_EQ(ships_of(*game.fighting(), 3), 2) << "the patrol is in the fight's table";
     ears.listen(1100);
-    EXPECT_FALSE(ears.sounding()) << "the klaxon stopped as the tug dropped out";
-    // The meeting goes on as it does: left unanswered the patrol attacks.
-    EXPECT_TRUE(game.until(1500, [&] { return game.fighting() != nullptr; }));
+    EXPECT_FALSE(ears.sounding()) << "the klaxon stopped as the fight opened";
 }
 
-TEST(long_ebb_hail, the_probe_fired_in_the_warning_drops_the_tug_out_into_the_hail) {
+TEST(long_ebb_hail, the_probe_fired_in_the_meeting_hails_at_once) {
     SKIP_WITHOUT_LARGE_FILES();
     hail_game game("starspeed_long_ebb_hail_warn_probe");
     ASSERT_TRUE(game.begin());
@@ -1316,7 +1335,7 @@ TEST(long_ebb_hail, the_probe_fired_in_the_warning_drops_the_tug_out_into_the_ha
     EXPECT_TRUE(game.arrives(3)) << "the journey goes on to the system it was bound for";
 }
 
-TEST(long_ebb_hail, a_warning_is_saved_and_a_load_has_the_tug_in_the_drive_with_the_fleet_near) {
+TEST(long_ebb_hail, a_meeting_is_saved_and_a_load_has_the_tug_flown_with_the_fleet_near) {
     SKIP_WITHOUT_LARGE_FILES();
     hail_game game("starspeed_long_ebb_hail_warn_saved");
     ASSERT_TRUE(game.begin());
@@ -1327,7 +1346,7 @@ TEST(long_ebb_hail, a_warning_is_saved_and_a_load_has_the_tug_in_the_drive_with_
     ASSERT_NE(warning_of(game), nullptr);
     with_alt(game, "key:g");
     ASSERT_TRUE(name_it(game, "warned"));
-    ASSERT_NE(warning_of(game), nullptr) << "the warning goes on after the save";
+    ASSERT_NE(warning_of(game), nullptr) << "the meeting goes on after the save";
     const auto saved = *warning_of(game)->warning_now();
     EXPECT_GT(saved.frames, 0);
     EXPECT_EQ(saved.species, 2);
@@ -1336,16 +1355,16 @@ TEST(long_ebb_hail, a_warning_is_saved_and_a_load_has_the_tug_in_the_drive_with_
     with_alt(game, "key:l");
     ASSERT_TRUE(name_it(game, "warned"));
     game.walk->run_ticks(2);
-    ASSERT_NE(warning_of(game), nullptr) << "the load is in the drive with the fleet near";
+    ASSERT_NE(warning_of(game), nullptr) << "the load is in the meeting with the fleet near";
     const auto after = *warning_of(game)->warning_now();
     EXPECT_GE(after.frames, saved.frames) << "as far run as it was, not begun again";
     EXPECT_LE(after.frames, saved.frames + 20);
     EXPECT_EQ(after.species, 2);
-    EXPECT_TRUE(warning_of(game)->driving());
+    EXPECT_FALSE(warning_of(game)->driving()) << "the tug is its own, out of the drive";
     EXPECT_TRUE(game.arrives(3)) << "the resumed journey goes on to its system";
 }
 
-TEST(long_ebb_hail, a_warning_saved_before_the_fleet_engages_engages_after_a_load) {
+TEST(long_ebb_hail, a_meeting_saved_before_the_fleet_engages_has_it_engage_after_a_load) {
     SKIP_WITHOUT_LARGE_FILES();
     hail_game game("starspeed_long_ebb_hail_warn_saved_engage");
     ASSERT_TRUE(game.begin());
@@ -1360,19 +1379,20 @@ TEST(long_ebb_hail, a_warning_saved_before_the_fleet_engages_engages_after_a_loa
     ASSERT_TRUE(name_it(game, "engaging"));
     game.walk->run_ticks(2);
     ASSERT_NE(warning_of(game), nullptr);
-    ASSERT_TRUE(game.meets()) << "the loaded warning ends as the saved one would: they engage";
-    EXPECT_TRUE(game.holding()->meeting_now()->engaged);
-    // A save in the meeting they engaged in keeps that they did.
+    // A later save in the same meeting keeps that they are to engage.
+    game.walk->run_ticks(60);
     with_alt(game, "key:g");
     ASSERT_TRUE(name_it(game, "engaged"));
     with_alt(game, "key:l");
     ASSERT_TRUE(name_it(game, "engaged"));
     game.walk->run_ticks(2);
     ASSERT_NE(game.holding(), nullptr);
-    EXPECT_TRUE(game.holding()->meeting_now()->engaged);
+    EXPECT_GE(game.holding()->warning_now()->engage_at, 0);
+    ASSERT_TRUE(game.until(2500, [&] { return game.fighting() != nullptr; }))
+        << "the loaded meeting ends as the saved one would: they engage";
 }
 
-TEST(long_ebb_hail, a_menu_or_a_file_dialog_over_a_warning_keeps_the_drives_hum_and_no_fall) {
+TEST(long_ebb_hail, a_menu_or_a_file_dialog_over_a_meeting_leaves_no_hum_and_no_fall_and_the_meeting_on) {
     SKIP_WITHOUT_LARGE_FILES();
     struct opened {
         const char *name, *key;
@@ -1384,8 +1404,8 @@ TEST(long_ebb_hail, a_menu_or_a_file_dialog_over_a_warning_keeps_the_drives_hum_
         hail_game game((std::string("starspeed_long_ebb_hail_warn_hum_") + o.name).c_str());
         ASSERT_TRUE(game.begin());
         warn_first(game, true);
-        // The game's own cues over its own recordings: the hum goes round until it is stopped, and
-        // everything else the drive and the warning sound is over in two seconds.
+        // The game's own cues over its own recordings: the klaxon is over in two seconds, and
+        // there is no drive in the meeting to hum, nor a fall to sound.
         games::hooks::game_data data;
         std::vector<std::string> warnings;
         ASSERT_TRUE(games::pack::read_pack_cues(game.run.files, data, warnings));
@@ -1406,19 +1426,18 @@ TEST(long_ebb_hail, a_menu_or_a_file_dialog_over_a_warning_keeps_the_drives_hum_
         ASSERT_TRUE(warned(game));
         game.walk->run_ticks(10);
         ASSERT_NE(warning_of(game), nullptr);
-        EXPECT_EQ(listen(3000), 1) << "the hum alone is left of what sounds";
+        listen(3000); // (the rush's and the fall's sounds are over)
         if (o.alt)
             with_alt(game, o.key);
         else
             ASSERT_TRUE(press(*game.walk, o.key));
         game.walk->run_ticks(2);
         ASSERT_EQ(warning_of(game), nullptr) << "a page is over the cockpit";
-        EXPECT_EQ(listen(100), 1) << "no fall is heard beside the hum";
-        EXPECT_EQ(listen(3000), 1) << "the hum goes on under the page";
+        EXPECT_EQ(listen(3000), 0) << "no hum goes on and no fall is heard under the page";
         ASSERT_TRUE(press(*game.walk, "key:escape"));
         game.walk->run_ticks(4);
-        ASSERT_NE(warning_of(game), nullptr) << "the warning goes on";
-        EXPECT_EQ(listen(3000), 1) << "and so does one hum";
+        ASSERT_NE(warning_of(game), nullptr) << "the meeting goes on";
+        EXPECT_FALSE(warning_of(game)->driving());
     }
 }
 
@@ -1426,28 +1445,27 @@ TEST(long_ebb_hail, a_menu_or_a_file_dialog_over_a_warning_keeps_the_drives_hum_
 
 namespace {
 
-/// What the top screen is, as the story of a drop-out is told: the drive's rush, the warning of a
-/// fleet near, a meeting or a fall (told apart by whether the fleet is in its table), or anything
-/// else.
+/// What the top screen is, as the story of the journey is told: the drive's rush, the meeting
+/// with a fleet near (the tug's own cockpit), a fall or a cockpit (told apart by whether the fleet
+/// is in its table), or anything else.
 std::string stage_of(hail_game& game, int owner) {
     const auto* const cockpit =
         dynamic_cast<games::screens::combat_screen*>(game.run.session->screens().top());
     if (!cockpit)
         return "other:" + game.walk->screen_name();
-    if (cockpit->warning())
-        return "warning";
+    if (cockpit->meeting_open())
+        return "meeting";
     if (cockpit->driving())
         return "rush";
     const std::string fleet = ships_of(*cockpit, owner) > 0 ? "-with-fleet" : "-empty";
     if (cockpit->coming_in())
         return "falling" + fleet;
-    return (cockpit->passing() ? "meeting" : "cockpit") + fleet + "-ph" +
-           std::to_string(cockpit->sim().status().phase);
+    return std::string("cockpit") + fleet + "-ph" + std::to_string(cockpit->sim().status().phase);
 }
 
 } // namespace
 
-TEST(long_ebb_hail, a_fleet_that_engages_is_met_in_one_drop_out_with_the_fleet_in_view) {
+TEST(long_ebb_hail, a_fleet_that_engages_is_met_with_no_fall_and_its_fight_opens_with_the_fleet_in_view) {
     SKIP_WITHOUT_LARGE_FILES();
     struct fleet_case {
         const char* name;
@@ -1470,27 +1488,21 @@ TEST(long_ebb_hail, a_fleet_that_engages_is_met_in_one_drop_out_with_the_fleet_i
         std::string told;
         for (const auto& s : story)
             told += s + " > ";
-        int empties = 0, rushes_after_warning = 0, falls = 0, falls_after_the_meeting = 0;
-        bool warned_yet = false, met_yet = false;
+        int falls = 0, rushes_after_meeting = 0;
+        bool met_yet = false, fight_with_fleet = false;
         for (const auto& s : story) {
-            warned_yet = warned_yet || s == "warning";
-            met_yet = met_yet || s.rfind("meeting", 0) == 0;
-            if (s.rfind("falling", 0) == 0) {
-                ++falls;
-                falls_after_the_meeting += met_yet;
-            }
-            if (s.find("-empty") != std::string::npos)
-                ++empties;
-            if (warned_yet && s == "rush")
-                ++rushes_after_warning;
+            met_yet = met_yet || s == "meeting";
+            falls += s.rfind("falling", 0) == 0;
+            if (met_yet && s == "rush")
+                ++rushes_after_meeting;
+            if (met_yet && s == "cockpit-with-fleet-ph2")
+                fight_with_fleet = true;
         }
-        EXPECT_TRUE(warned_yet) << told;
-        EXPECT_EQ(empties, 0) << "no drop-out into empty space: " << told;
-        EXPECT_EQ(rushes_after_warning, 0) << "the drive is not entered again: " << told;
-        EXPECT_EQ(falls, 1) << "the tug drops out of the drive once: " << told;
-        EXPECT_EQ(falls_after_the_meeting, 0)
-            << "and not again as the fight opens, after the meeting: " << told;
         EXPECT_TRUE(met_yet) << told;
+        EXPECT_EQ(rushes_after_meeting, 0) << "the drive is not entered again: " << told;
+        EXPECT_EQ(falls, 0) << "the tug is its own: it falls out of the drive at no point: "
+                            << told;
+        EXPECT_TRUE(fight_with_fleet) << "the fight opens with the fleet in its table: " << told;
     }
 }
 

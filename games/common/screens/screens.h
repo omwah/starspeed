@@ -1484,6 +1484,7 @@ private:
     /// `warning_line_`; it began at frame `open_start_` of `frames_`, and lasts `open_frames_`.
     bool open_meeting_ = false;
     int open_start_ = 0, open_frames_ = 0;
+    int open_beat_ = -1; ///< the second of the meeting the klaxon last sounded in
     /// What an open meeting asks of this step: the hail, the engaging, the end of its time.
     std::optional<screen_action> open_meeting_step(screen_context& ctx,
                                                    controls::flight_orders& asked);

@@ -52,20 +52,22 @@ int lit_pixels(const content::image& image, int left, int top, int right, int bo
     return ::testing::AssertionSuccess();
 }
 
-/// Whether the cockpit that holds the ship for a fleet says something on its message line.
+/// Whether the cockpit that meets a fleet says something on its message line.
 ::testing::AssertionResult says_what_to_press(const content::image& image) {
     const int words = lit_pixels(image, 340, 700, 1580, 745);
     if (words < 300)
         return ::testing::AssertionFailure()
-               << "the held cockpit has " << words << " lit pixels on its message line";
+               << "the cockpit of the meeting has " << words << " lit pixels on its message line";
     return ::testing::AssertionSuccess();
 }
 
-/// The cockpit on top if a fleet holds the ship in it.
+/// The cockpit on top if a fleet is met in it (the ship is its own there, and not held).
 games::screens::combat_screen* holding(play& game) {
     auto* const cockpit =
         dynamic_cast<games::screens::combat_screen*>(game.run.session->screens().top());
-    return cockpit && cockpit->passing() && !cockpit->coming_in() ? cockpit : nullptr;
+    return cockpit && cockpit->meeting_open() && !cockpit->driving() && !cockpit->coming_in()
+               ? cockpit
+               : nullptr;
 }
 
 /// Sets the tug off for the system at `index` from the chart.
@@ -157,7 +159,7 @@ TEST(long_ebb_screens, the_first_journeys_of_a_new_game_never_leave_a_bare_pictu
     }
 }
 
-TEST(long_ebb_screens, a_fleet_that_holds_the_ship_says_what_to_press_and_the_hail_ends_on_a_page) {
+TEST(long_ebb_screens, a_fleet_that_is_met_says_what_to_press_and_the_hail_ends_on_a_page) {
     SKIP_WITHOUT_LARGE_FILES();
     play game("starspeed_long_ebb_screens_hail");
     ASSERT_TRUE(game.begin());
@@ -165,7 +167,7 @@ TEST(long_ebb_screens, a_fleet_that_holds_the_ship_says_what_to_press_and_the_ha
     ASSERT_TRUE(set_off(game, 3));
     for (int tick = 0; tick < 3000 && !holding(game); tick += 5)
         ASSERT_TRUE(game.walk->run_ticks(5));
-    ASSERT_NE(holding(game), nullptr) << "the patrol holds the ship";
+    ASSERT_NE(holding(game), nullptr) << "the patrol is met in the tug's own cockpit";
     game.walk->picture();
     ASSERT_TRUE(says_what_to_press(game.walk->picture()));
     ASSERT_TRUE(press(*game.walk, "key:p")) << "the probe key hails";
