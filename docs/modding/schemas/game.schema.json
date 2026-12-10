@@ -23,6 +23,11 @@
             "description": "The version of the pack contract.",
             "const": 1
         },
+        "format": {
+            "description": "The pack format the game needs, from 1. A starspeed that reads packs only up to a lower format refuses the pack.",
+            "type": "integer",
+            "minimum": 1
+        },
         "module": {
             "description":
                 "The module the game runs on: starspeed.common (the default, which brings the pack's front end), or a built-in module the program lets a game run on. A name the program does not list stops the launcher.",

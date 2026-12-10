@@ -103,6 +103,7 @@ or with more than 200000 files are refused, each naming the ledger and the place
 ## `new`
 
 `starspeed-pack new <dir>` writes the smallest game that starts into an empty (or not yet made) directory, and refuses
-a directory that has anything in it. It writes a `game.toml` (its `id` made from the directory's name), the first
+a directory that has anything in it. It writes a `game.toml` (its `id` made from the directory's name, and `format`, the pack format the program
+writes packs for), the first
 cluster, a `body` font whose letters are placeholder boxes (`fonts/body.json` and `fonts/body.png`) and a `README.md`
 that says what to fill in. The new pack passes `starspeed-pack check`, and `starspeed --data <dir>` shows its chart.

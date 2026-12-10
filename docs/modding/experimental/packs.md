@@ -9,6 +9,7 @@ A directory is a pack when it has a `game.toml`:
     id = "my-game"          # for saves and files: lower-case letters, digits, '-' and '_'
     name = "My game"        # shown in the window's title
     api = 1                 # the version of this page's contract
+    format = 1              # optional: the pack format the game needs (see below)
     module = "starspeed.common"   # optional: the common module, or a built-in module a game may name
     script = "game.lua"     # optional: the game's own Lua script
     mods = ["mods/extras"]  # optional: mods the game bundles
@@ -22,6 +23,25 @@ Anything else in the file stops the launcher, which says what it did not underst
 described by [its schema](../schemas/game.schema.json). A saved game of a pack names the
 pack (`pack:my-game`), and another pack, or a game of an original, refuses it. A pack keeps its saved games in a
 folder of its own (`packs/<id>` in the saves directory).
+
+## Which starspeed a pack needs
+
+A pack may say the pack format it needs: `format = N` in `game.toml`, a whole number from 1. A starspeed reads packs up
+to a format of its own, and refuses a pack that needs a later one, before it reads anything else in the file:
+
+    game.toml: this game needs pack format 2, and this starspeed reads packs up to format 1: use a newer starspeed
+
+The format is read first, so a pack written for a later format is refused for that reason even when it also
+holds keys this starspeed does not know. A starspeed reads every format up to its own. The format is raised when a pack
+can hold something an earlier starspeed would not read. A pack that leaves `format` out is read as before; `starspeed-pack
+new` writes the key.
+
+| Format | What a pack may hold |
+|---|---|
+| 1 | this release, with the pack's own `species.json`, `clusters.json`, `encounters.json`, `prices.json`, `talk_prices.json` and `game.json` |
+
+A starspeed from before formats existed says `game.toml: there is nothing called 'format'` to a pack that gives the key.
+That message means the starspeed is too old for the pack: use a newer one.
 
 ## The window and the picture: `[display]`
 
@@ -99,6 +119,9 @@ and rules as files at its top, so a game of files alone needs no code and no cha
 | `prices.json` | what each species charges and pays, by the species' `name` in `species.json`; a price names an item of the game's [list of items](items.md) |
 | `talk_prices.json` | the special rows a conversation's offer opens the trade page with ([the schema](../schemas/talk_prices.schema.json)) |
 | `game.json` | the rules, talk and front options of the game (`rules`, `talk`, `fights`, `front`, `program`) |
+
+A conversation that opens a trade table by name (`trade_special:<name>`) must name a table of `talk_prices.json`: for a
+pack on the common module, the launcher otherwise stops, naming the conversation's file and the table.
 
 The launcher reads them with the pack's other data, in this order and after `rules/numbers.json`, `rules/items.json`,
 `rules/species_fields.json` and `rules/systems.json` (the species and the prices name what those give): `species.json`,

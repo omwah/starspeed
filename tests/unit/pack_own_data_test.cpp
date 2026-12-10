@@ -229,3 +229,35 @@ TEST(pack_own_data, a_pack_on_a_module_of_the_program_keeps_that_modules_data) {
     EXPECT_TRUE(run.data().prices.empty());
     EXPECT_FALSE(run.data().rules.journeys_must_be_paid);
 }
+
+namespace {
+
+/// A copy of the own-data pack with a conversation for species 2 whose choice runs
+/// `trade_special:<table>`, listed in `dialog/talks.json` and named by `[program] conversations`.
+fs::path with_conversation(const std::string& name, const std::string& table) {
+    const auto pack = copy_of(own_data, name);
+    write(pack / "dialog/talks.json",
+          R"([{"cluster": 1, "species": 2, "graph": "sedge", "bin": "words/sedge.json", "pan": "sedge"}])");
+    write(pack / "dialog/sedge.json",
+          R"({"bin": "words/sedge.json", "start": [{"state": "hall"}], "states": {"hall": {"node": 0, "list": [{"text": 0, "target": "hall", "actions": ["trade_special:)" +
+              table + R"("]}], "choices": [{"target": "$end"}]}}})");
+    write(pack / "words/sedge.json",
+          R"({"labels": ["Trade", "Leave"], "nodes": [{"name": "hall", "prose": "Well met.", "right": ["Leave"]}]})");
+    replace_in(pack / "game.toml", "subsystems = [\"chart\", \"travel\", \"trade\", \"talks\"]",
+               "subsystems = [\"chart\", \"travel\", \"trade\", \"talks\"]\n\n[program]\nconversations = \"talks\"");
+    return pack;
+}
+
+} // namespace
+
+TEST(pack_own_data, a_conversation_opening_a_table_the_pack_lacks_stops_the_launcher) {
+    const pack_data run(with_conversation("table_lacks", "nonesuch"));
+    EXPECT_NE(run.failure.find("dialog/sedge.json"), std::string::npos) << run.failure;
+    EXPECT_NE(run.failure.find("nonesuch"), std::string::npos) << run.failure;
+    EXPECT_NE(run.failure.find("talk_prices.json"), std::string::npos) << run.failure;
+}
+
+TEST(pack_own_data, a_conversation_opening_a_table_the_pack_gives_starts) {
+    const pack_data run(with_conversation("table_given", "sedge_cache"));
+    EXPECT_TRUE(run.failure.empty()) << run.failure;
+}

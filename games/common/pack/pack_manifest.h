@@ -68,6 +68,11 @@ struct pack_manifest {
 /// The name of the file that makes a directory a pack.
 inline constexpr const char* manifest_file = "game.toml";
 
+/// The pack format this program reads, up to and including: a pack may say `format = N` in its
+/// `game.toml` for the format it needs. It is raised when a pack can hold something an earlier
+/// program would not read; `docs/modding/experimental/packs.md` lists the formats.
+inline constexpr int pack_format = 1;
+
 /// The most mods a game may bundle.
 inline constexpr std::size_t most_bundled_mods = 16;
 
@@ -75,7 +80,9 @@ inline constexpr std::size_t most_bundled_mods = 16;
 /// backslash, and not long.
 bool stays_in_pack(std::string_view path);
 
-/// Reads the text of a `game.toml`. Its keys are `id`, `name`, `api` (which must be 1), `module`,
+/// Reads the text of a `game.toml`. Its keys are `id`, `name`, `api` (which must be 1), `format` (the
+/// pack format the game needs, a whole number from 1, read first: one above `pack_format` is refused
+/// as needing a newer starspeed), `module`,
 /// `script`, `mods`, `subsystems` and `own_rules` (true or false), the table `display` (`width` and
 /// `height` from 160 to 7680, `truecolour`, `soft_text` and `smooth`), and the tables of the game's
 /// options, named as the tables of a `game.json` are. Anything else, or a missing `id`, `name` or

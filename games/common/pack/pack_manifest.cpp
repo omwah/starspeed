@@ -52,6 +52,18 @@ core::result<pack_manifest> read_pack_manifest(std::string_view text,
         return core::fail(core::errc::bad_format,
                           std::string("game.toml: ") + std::string(e.description()));
     }
+    // The format comes first: a pack written for a later one is refused for that, whatever else in
+    // it this program does not know.
+    if (const auto* format = table.get("format")) {
+        const auto n = format->value_exact<std::int64_t>();
+        if (!n || *n < 1)
+            return core::fail(core::errc::invalid, "game.toml: 'format' must be a whole number from 1");
+        if (*n > pack_format)
+            return core::fail(core::errc::invalid,
+                              "game.toml: this game needs pack format " + std::to_string(*n) +
+                                  ", and this starspeed reads packs up to format " +
+                                  std::to_string(pack_format) + ": use a newer starspeed");
+    }
     const auto text_of = [&](const char* key, std::string& into) -> core::result<void> {
         const auto* node = table.get(key);
         if (!node)
@@ -200,7 +212,7 @@ core::result<pack_manifest> read_pack_manifest(std::string_view text,
         const std::string name(key.str());
         if (name == "id" || name == "name" || name == "api" || name == "module" ||
             name == "display" || name == "script" || name == "mods" || name == "own_rules" ||
-            name == "subsystems")
+            name == "subsystems" || name == "format")
             continue;
         if (!value.is_table())
             return core::fail(core::errc::invalid,

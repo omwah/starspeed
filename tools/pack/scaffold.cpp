@@ -1,6 +1,7 @@
 // `starspeed-pack new`: the smallest game that starts.
 #include "content/content.h"
 #include "formats/modern/png.h"
+#include "games/common/pack/pack_manifest.h"
 #include "pack/pack_tool.h"
 
 #include <cctype>
@@ -126,7 +127,10 @@ core::result<void> scaffold_pack(const fs::path& dir) {
     if (error)
         return core::fail(core::errc::io, dir.string() + ": cannot be made: " + error.message());
     const std::string id = id_from(dir);
-    const std::string manifest = "id = \"" + id + "\"\nname = \"" + id + "\"\napi = 1\n";
+    const std::string manifest = "id = \"" + id + "\"\nname = \"" + id + "\"\napi = 1\n" +
+                                 "# The pack format this game needs; an older starspeed refuses a newer one.\n"
+                                 "format = " +
+                                 std::to_string(games::pack::pack_format) + "\n";
     if (auto r = write_text(dir / "game.toml", manifest); !r)
         return r;
     if (auto r = write_text(dir / "clusters" / "1.json", cluster_text); !r)
