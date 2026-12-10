@@ -634,9 +634,12 @@ screen_action trade_screen::update(screen_context& ctx) {
     const auto& list = on_right_ ? right : left;
 
     const auto put = [&] {
-        if (list.empty())
+        // (Read again: the pointer may have moved the cursor to the other list.)
+        const auto& now = on_right_ ? right : left;
+        const auto at = on_right_ ? right_cursor_ : left_cursor_;
+        if (now.empty())
             return;
-        const int item = list[cursor];
+        const int item = now[at];
         message_ = status_message(on_right_ ? session_.request(item) : session_.offer(item));
     };
     const auto switch_category = [&] {
@@ -693,7 +696,38 @@ screen_action trade_screen::update(screen_context& ctx) {
             else
                 on_right_ = true;
         }
-        if (in.pressed("ui.select")) {
+        // The pointer: over a line of a list or a button it points there, and a click does what the
+        // choosing key does there; a click anywhere else does nothing.
+        const auto g = default_trade_geometry_for(*metrics_);
+        const bool moved = in.pointer_dx() != 0 || in.pointer_dy() != 0;
+        const bool click = in.code_pressed("mouse:left") && in.pressed("ui.select");
+        bool over = false;
+        for (int b = 0; b < 3 && !over; ++b)
+            if (in_rect(g.button(*metrics_, b), in.pointer_x(), in.pointer_y())) {
+                over = true;
+                if (moved || click)
+                    in_buttons_ = true, button_ = b;
+            }
+        for (const bool side : {false, true}) {
+            if (over)
+                break;
+            const auto& items = side ? right : left;
+            auto& at = side ? right_cursor_ : left_cursor_;
+            const std::size_t first =
+                at >= static_cast<std::size_t>(g.rows) ? at + 1 - static_cast<std::size_t>(g.rows) : 0;
+            const int x = g.list_x(*metrics_, side);
+            for (int k = 0; k < g.rows && first + static_cast<std::size_t>(k) < items.size(); ++k)
+                if (in_rect(g.row_band(*metrics_, x, k), in.pointer_x(), in.pointer_y())) {
+                    over = true;
+                    if (moved || click) {
+                        in_buttons_ = false;
+                        on_right_ = side;
+                        at = first + static_cast<std::size_t>(k);
+                    }
+                    break;
+                }
+        }
+        if (in.pressed("ui.select") && !(click && !over)) {
             if (!in_buttons_)
                 put();
             else if (button_ == 0)
@@ -736,15 +770,9 @@ void trade_screen::draw_default(screen_context& ctx) {
     const auto title = "TRADE WITH " + species_ + (comps ? " - COMPONENTS" : " - RESOURCES");
     draw_text(ctx, std::max(mg, (W - r.text_width(ctx.font, title)) / 2), mg, title,
               ctx.colors.highlight);
-    // From the bottom up: the keys, the buttons, five lines of what is on the table; the lists take
-    // what is left.
-    const int top = mg + text + mg;
-    const int hint_y = H - mg - text;
-    const int button_h = row + 2, button_y = hint_y - mg - button_h;
-    const int info_y = button_y - mg / 2 - 5 * row;
-    const int frame_h = std::max(row * 3, info_y - mg - top);
-    const int rows = std::max(1, (frame_h - 2 * pd - row) / row);
-    const int frame_w = (W - 3 * mg) / 2;
+    const auto g = default_trade_geometry_for(m);
+    const int top = g.top, hint_y = g.hint_y, info_y = g.info_y, button_y = g.button_y,
+              button_h = g.button_h, frame_h = g.frame_h, rows = g.rows, frame_w = g.frame_w;
     const auto draw_list = [&](const std::vector<int>& items, std::size_t cursor, bool active,
                                int x, bool selling) {
         const bool lit = active && !in_buttons_;
@@ -812,9 +840,9 @@ void trade_screen::draw_default(screen_context& ctx) {
     draw_text(ctx, mg, info_y + 4 * row, fit(message_), ctx.colors.highlight);
 
     const std::string labels[3] = {"DEAL", "CLEAR", comps ? "RESOURCES" : "COMPONENTS"};
-    const int button_w = (W - 4 * mg) / 3;
+    const int button_w = g.button_w;
     for (int b = 0; b < 3; ++b) {
-        const int x = mg + b * (button_w + mg);
+        const int x = g.button(m, b).x;
         const bool here = in_buttons_ && b == button_;
         if (here)
             r.fill_rect({}, {ctx.colors.highlight, render::color_op::replace},
@@ -1258,6 +1286,8 @@ screen_action conversation_screen::update(screen_context& ctx) {
             const int at = in.code_pressed("key:pageup") ? 1 : 2;
             begin_scroll(at); // (the pointer stays where it is)
         }
+    } else if (metrics_ && point_at_choice(ctx.input, chosen)) {
+        // (the pointer took a line, or a click that took none did nothing)
     } else if (menu_.handle(ctx.input) == ui::menu::result::chosen) {
         chosen = menu_.selected();
     }
@@ -1341,6 +1371,34 @@ screen_action conversation_screen::update(screen_context& ctx) {
     return screen_action::none();
 }
 
+bool conversation_screen::point_at_choice(const input::input_state& in, int& chosen) {
+    // The pointer chooses the enabled line it is over, a click on one says it, a click anywhere
+    // else does nothing, and a notch of the wheel moves three lines. (The line under the pointer is
+    // found by the same measures that draw the lines.)
+    const auto& m = *metrics_;
+    const int count = static_cast<int>(menu_.items().size());
+    const auto g = default_talk_geometry_for(m, count);
+    const int first = menu_.selected() >= g.choice_rows ? menu_.selected() + 1 - g.choice_rows : 0;
+    int under = -1;
+    for (int k = 0; k < g.choice_rows && first + k < count; ++k)
+        if (in_rect(g.choice_band(m, k), in.pointer_x(), in.pointer_y()))
+            under = first + k;
+    const bool enabled = under >= 0 && menu_.items()[static_cast<std::size_t>(under)].enabled;
+    if (enabled && (in.pointer_dx() != 0 || in.pointer_dy() != 0))
+        menu_.select(under);
+    if (in.code_pressed("mouse:wheel_up"))
+        menu_.select(std::max(0, menu_.selected() - 3));
+    if (in.code_pressed("mouse:wheel_down"))
+        menu_.select(std::min(count - 1, menu_.selected() + 3));
+    if (!in.code_pressed("mouse:left") || !in.pressed("ui.select"))
+        return false;
+    if (enabled) {
+        menu_.select(under);
+        chosen = under;
+    }
+    return true;
+}
+
 void conversation_screen::draw_default(screen_context& ctx) {
     auto& r = ctx.renderer;
     const auto& m = *metrics_;
@@ -1348,14 +1406,10 @@ void conversation_screen::draw_default(screen_context& ctx) {
               text = m.text;
     draw_text(ctx, std::max(mg, (W - r.text_width(ctx.font, speaker_)) / 2), mg, speaker_,
               ctx.colors.highlight);
-    const int top = mg + text + mg;
-    const int hint_y = H - mg - text;
-    const int room = hint_y - mg - top; // for both frames and the gap between them
     const int count = static_cast<int>(menu_.items().size());
-    const int most_choices = std::max(1, ((room - mg) / 2 - 2 * pd) / row);
-    const int choice_rows = std::clamp(count, 1, most_choices);
-    const int choices_h = 2 * pd + choice_rows * row;
-    const int words_h = std::max(2 * pd + row, room - mg - choices_h);
+    const auto g = default_talk_geometry_for(m, count);
+    const int top = g.top, hint_y = g.hint_y, words_h = g.words_h, choice_rows = g.choice_rows,
+              choices_h = g.choices_h;
     const int inner = W - 2 * mg - 2 * pd - 2;
 
     // The words, in pages of as many lines as the frame holds.
@@ -1384,7 +1438,7 @@ void conversation_screen::draw_default(screen_context& ctx) {
     }
 
     // The choices, a window of them where there are more than the frame holds.
-    const int choices_y = top + words_h + mg;
+    const int choices_y = g.choices_y;
     ui::draw_frame(r, {}, {mg, choices_y, W - 2 * mg, choices_h}, ctx.colors.frame);
     const int selected = menu_.selected();
     const int first = selected >= choice_rows ? selected + 1 - choice_rows : 0;

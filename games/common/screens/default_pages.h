@@ -51,4 +51,45 @@ system_view_layout default_system_view_layout(const default_metrics& m, bool des
 /// they are more than the page holds), and a line of keys. The chart is moved with the menu's keys.
 chart_layout default_chart_layout(const default_metrics& m);
 
+/// Where the default conversation page puts its parts, for `count` choices. The drawing and the
+/// pointer both read it, so that what is shown and what is pointed at cannot disagree.
+struct default_talk_geometry {
+    int top = 0, hint_y = 0;
+    int words_h = 0;
+    int choice_rows = 1; ///< lines of choices the frame holds
+    int choices_y = 0, choices_h = 0;
+    /// Where the choice `k` lines from the top of the frame is: its highlight's rectangle.
+    render::rect choice_band(const default_metrics& m, int k) const {
+        return {m.margin + m.pad, choices_y + m.pad - 1 + k * m.row, m.space.width - 2 * m.margin - 2 * m.pad,
+                m.row};
+    }
+};
+default_talk_geometry default_talk_geometry_for(const default_metrics& m, int count);
+
+/// Where the default trade page puts its parts.
+struct default_trade_geometry {
+    int top = 0, hint_y = 0, info_y = 0;
+    int button_y = 0, button_h = 0, button_w = 0;
+    int frame_w = 0, frame_h = 0;
+    int rows = 1; ///< lines of a list the frame holds
+    /// The left edge of the frame of the left list (`right` false) or the right one.
+    int list_x(const default_metrics& m, bool right) const {
+        return right ? m.margin + frame_w + m.margin : m.margin;
+    }
+    /// The highlight's rectangle of the list's line `k` from its top, in the list at `x`.
+    render::rect row_band(const default_metrics& m, int x, int k) const {
+        return {x + m.pad, top + m.pad + m.row - 1 + k * m.row, frame_w - 2 * m.pad, m.row};
+    }
+    /// The rectangle of button `b` (0 to 2).
+    render::rect button(const default_metrics& m, int b) const {
+        return {m.margin + b * (button_w + m.margin), button_y, button_w, button_h};
+    }
+};
+default_trade_geometry default_trade_geometry_for(const default_metrics& m);
+
+/// Whether (x, y) lies inside `r`.
+inline bool in_rect(const render::rect& r, int x, int y) {
+    return x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
+}
+
 } // namespace starspeed::games::screens

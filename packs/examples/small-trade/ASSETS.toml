@@ -189,7 +189,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "layouts/chart.json"
 generator = "hand-written"
-sha256 = "f421f134dabdde68246c978e7f87b53c2c3f32d3a401e099cf0c1157ac28a298"
+sha256 = "6d50bf1a5165f82aaaee2f8979e608411de9fc7259d30b2daae253a5206353ef"
 licence = "CC0-1.0"
 
 [[file]]
@@ -332,37 +332,37 @@ licence = "CC0-1.0"
 [[file]]
 path = "recordings/chart.input"
 generator = "hand-written"
-sha256 = "88cbc5e8d7c84c013fa4d810f84d0c174bd9b431a3d8b4b3818cd3a7f916588a"
+sha256 = "6db04272f8d28ce4d89300f0916f00a2d7ecffacaa7a41dce41dbda826a8c2b2"
 licence = "CC0-1.0"
 
 [[file]]
 path = "recordings/ending.input"
 generator = "hand-written"
-sha256 = "a90e5386a5ba0f4958689956625936632ad3abaaecac2206f13026455a830562"
+sha256 = "da1c53fb8eab715fe7661986f0a0b5bacb5581dd9112ff7e3c649ec8825150eb"
 licence = "CC0-1.0"
 
 [[file]]
 path = "recordings/ledger.input"
 generator = "hand-written"
-sha256 = "71d03d4762a4d7c923bc5cbac9e38dd157b97e2835203230c7e9582a4e63069a"
+sha256 = "c14b859ee24e3a18e9d9b1819eb7537c993f428054c4bb70b69de74881bc40cd"
 licence = "CC0-1.0"
 
 [[file]]
 path = "recordings/system.input"
 generator = "hand-written"
-sha256 = "6288693311a30b781a688d600580bea5ebafb8907e1f8b13b56384b797f97535"
+sha256 = "4fb3756f012b44b3b9a60612d648c1048d275cc2192b73352fd5da2077a28548"
 licence = "CC0-1.0"
 
 [[file]]
 path = "recordings/talk.input"
 generator = "hand-written"
-sha256 = "423d5e73a77fb3b6e92972ff3cbbe2f7f8c730008a48b0586803cbb5ac6299ab"
+sha256 = "f5cc07d8424065400abd553c504bbb87ca0f52b773f0fa4cd3827c8173385a3d"
 licence = "CC0-1.0"
 
 [[file]]
 path = "recordings/trade.input"
 generator = "hand-written"
-sha256 = "89b88d2dc8153db89ecf3b9e0701a3a5a5c62229f97f46e869435d88612424d1"
+sha256 = "2a1ec630e84d5ed9218c647971c84ed161178b25c0d3024f4921f5d51d1ea211"
 licence = "CC0-1.0"
 
 [[file]]

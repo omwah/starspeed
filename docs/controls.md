@@ -122,9 +122,12 @@ The chart, system, trade and talk pages that a [pack](modding/experimental/packs
 gets when it gives no layout for them are moved with the arrow keys alone: Up and Down move, Left and Right go
 between lists, buttons and pages, Return chooses (and travels, on the chart) and Escape goes back. They use the menu
 actions (`ui.up`, `ui.down`, `ui.left`, `ui.right`, `ui.select`, `ui.back`) so the bindings above change them, and
-the mouse and the gamepad work as in the menus. The chart's comma, period, S, H, I and M, and the trade page's A, C,
-Tab and Space, belong to the original games' pages and do nothing on a default page. A page the game lays out
-itself, and the original games, keep their own keys, which the table at the end lists.
+the gamepad works as in the menus. The mouse works as in the menus too: point at a line to choose it, click it to
+do what Return does there (on the chart, travel), click empty space or a dimmed line to do nothing, and turn the
+wheel to move the chosen line of a list three lines at a time. The chart's comma, period, S, H, I and M, and the
+trade page's A, C, Tab and Space, belong to the original games' pages and do nothing on a default page. A page a
+pack gives its own layout for takes the arrow keys, Return and Escape as well as those keys; the original games
+keep their own keys, which the table at the end lists.
 
 ## The Long Ebb
 

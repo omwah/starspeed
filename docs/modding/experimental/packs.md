@@ -497,9 +497,19 @@ These pages are moved with the arrow keys alone, and the choosing and back keys:
 or the chart), Return chooses (on the chart it travels to the chosen system), Escape goes back, and Left and Right go
 between the two lists and the buttons of the trade page, between pages of a long chart list, or between pages of
 words in a talk. They are the menu actions (`ui.up`, `ui.down`, `ui.left`, `ui.right`, `ui.select`, `ui.back`), so
-the player's own bindings for them apply, and the mouse's buttons and a gamepad's d-pad and face buttons work as in
-the menus. The letters, numbers, comma and period of the original games' pages (S, A, C, Tab, `,` `.`) do nothing on
-a default page. A layout the game gives brings its screen's own keys back.
+the player's own bindings for them apply, and the gamepad's d-pad and face buttons work as in the
+menus.
+
+The mouse works as in the menus too: moving the pointer over a line of a list, a choice or a button
+chooses it, a left click on a line does what Return does on it (on the chart it travels), a click on
+empty space or on a dimmed line does nothing, and the wheel moves the chosen line of a list three
+lines at a time (on the chart the list scrolls to follow it). A pointer at rest where a page opens
+chooses nothing.
+
+The letters, numbers, comma and period of the original games' pages (S, A, C, Tab, `,` `.`) do
+nothing on a default page. A page the pack gives a layout for takes the same arrow keys, the mouse
+and the wheel where the layout gives the lines (the chart's `plain` list, the system page's menu),
+and keeps the original games' keys besides, so the help line a layout shows may name either.
 
 ## The front end: a title, menus and sequences
 

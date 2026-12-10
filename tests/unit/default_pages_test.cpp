@@ -21,6 +21,8 @@
 #include <filesystem>
 #include <fstream>
 #include <gtest/gtest.h>
+#include <map>
+#include <nlohmann/json.hpp>
 #include <memory>
 #include <set>
 #include <sstream>
@@ -509,4 +511,384 @@ TEST(default_pages, a_pack_with_no_display_keeps_the_original_size_and_a_pack_wi
     ASSERT_NE(own_view, nullptr);
     EXPECT_EQ(own_view->layout_record().menu, screens::original_system_view_layout().menu);
     EXPECT_TRUE(drawn(own.draw(*own_view), "FLY"));
+}
+
+// ------------------------------------------------------------------------------ the mouse
+
+namespace {
+
+/// The pointer moved to (x, y) from somewhere else, in the units of the page (a session with no
+/// presentation has a pixel to a unit).
+void point_at(session& s, int x, int y) {
+    for (const auto& to : {std::pair{1, 1}, std::pair{x, y}}) {
+        s.feed({input::input_event::kind::pointer, {}, false, to.first, to.second});
+        s.tick();
+    }
+}
+
+/// A left click where the pointer already is.
+void click(session& s) {
+    s.tap("mouse:left");
+    s.tick();
+}
+
+/// A notch of the wheel, pressed and let go before the tick, as the platform gives it.
+void notch(session& s, const char* code) {
+    s.feed({input::input_event::kind::button, code, true, 0, 0});
+    s.feed({input::input_event::kind::button, code, false, 0, 0});
+    s.tick();
+}
+
+screens::default_metrics metrics_for(const loaded& run) {
+    return screens::default_metrics_for({1920, 1080, true}, run.game->font());
+}
+
+/// The middle of the line `k` from the top of the chart's list.
+std::pair<int, int> chart_line(const loaded& run, int k) {
+    const auto plain = screens::default_chart_layout(metrics_for(run)).plain;
+    return {plain.list.x + 4, plain.list.y + k * plain.list_step + plain.list_step / 2};
+}
+
+/// The text call of the chart's list that is marked as chosen, if any.
+const call* chosen_line(const std::vector<call>& words) {
+    for (const auto& c : words)
+        if (c.text.starts_with("> "))
+            return &c;
+    return nullptr;
+}
+
+} // namespace
+
+TEST(default_pages_mouse, the_pointer_chooses_a_line_of_the_chart_and_a_click_travels) {
+    loaded run(make_pack("chart_mouse", head + hd_display, cluster_of(6)));
+    ASSERT_NE(run.game, nullptr);
+    session s(run.game->font(), ui::default_bindings());
+    auto made = run.game->make_chart();
+    auto* chart = dynamic_cast<screens::starmap_screen*>(made.get());
+    ASSERT_NE(chart, nullptr);
+    s.screens().push(std::move(made));
+    s.tick();
+    const auto first = chart->selected();
+    // Moving the pointer over the third line chooses it; keeping it there does not choose it again.
+    const auto [x, y] = chart_line(run, 2);
+    point_at(s, x, y);
+    const auto third = chart->selected();
+    EXPECT_NE(third, first);
+    s.tap("key:up");
+    const auto second = chart->selected();
+    EXPECT_NE(second, third);
+    s.tick();
+    EXPECT_EQ(chart->selected(), second) << "a pointer at rest chose a line";
+    // The highlight drawn is the line under the pointer.
+    point_at(s, x, y);
+    const auto& info = run.game->world().get<star_system_info>(chart->selected());
+    EXPECT_TRUE(drawn(run.draw(*chart), "> " + info.name));
+    // A click on empty space does nothing: not on the heading, not under the last line.
+    const auto before = chart->selected();
+    point_at(s, x, 2);
+    click(s);
+    EXPECT_EQ(s.screens().top(), chart);
+    const auto [bx, by] = chart_line(run, 20);
+    point_at(s, bx, by);
+    click(s);
+    EXPECT_EQ(s.screens().top(), chart);
+    EXPECT_EQ(chart->selected(), before);
+    // A click on a line chooses it and travels, as Return does there.
+    point_at(s, x, y);
+    click(s);
+    EXPECT_EQ(chart->selected(), third);
+    EXPECT_NE(s.screens().top(), chart) << "the click did not travel";
+}
+
+TEST(default_pages_mouse, the_wheel_scrolls_a_long_chart_list_and_the_pointer_follows_its_lines) {
+    loaded run(make_pack("long_mouse", head + hd_display, cluster_of(80)));
+    ASSERT_NE(run.game, nullptr);
+    session s(run.game->font(), ui::default_bindings());
+    auto made = run.game->make_chart();
+    auto* chart = dynamic_cast<screens::starmap_screen*>(made.get());
+    ASSERT_NE(chart, nullptr);
+    s.screens().push(std::move(made));
+    s.tick();
+    // The wheel moves the chosen line three at a time, and the list follows it.
+    std::vector<entt::entity> seen{chart->selected()};
+    for (int i = 0; i < 20; ++i) {
+        notch(s, "mouse:wheel_down");
+        seen.push_back(chart->selected());
+    }
+    EXPECT_EQ(std::set<entt::entity>(seen.begin(), seen.end()).size(), 21u);
+    notch(s, "mouse:wheel_up");
+    EXPECT_EQ(chart->selected(), seen[19]);
+    // Whatever line the pointer is over is the one the page draws at that place.
+    const int step = screens::default_chart_layout(metrics_for(run)).plain.list_step;
+    for (const int k : {0, 3, 8}) {
+        const auto [x, y] = chart_line(run, k);
+        point_at(s, x, y);
+        const auto words = run.draw(*chart);
+        const auto* chosen = chosen_line(words);
+        ASSERT_NE(chosen, nullptr);
+        EXPECT_NEAR(chosen->y + step / 2, y, step) << "line " << k;
+        const auto& info = run.game->world().get<star_system_info>(chart->selected());
+        EXPECT_NE(chosen->text.find(info.name), std::string::npos);
+    }
+}
+
+namespace {
+
+/// A talk of five choices (three on the left, two on the right) of a node saying a word, and a reply.
+std::shared_ptr<const formats::dialog_bin> talk_bin() {
+    const std::vector<std::string> texts{"HELLO", "A", "B", "C", "R", "S", "Z"};
+    std::string pool;
+    std::vector<int> at;
+    for (const auto& t : texts) {
+        at.push_back(static_cast<int>(pool.size()));
+        pool += t;
+        pool.push_back('\0');
+    }
+    std::vector<std::uint8_t> f;
+    const auto put = [&](int v) {
+        f.push_back(static_cast<std::uint8_t>(v)), f.push_back(static_cast<std::uint8_t>(v >> 8));
+    };
+    put(2);
+    const auto node = [&](std::vector<int> left, std::vector<int> right, int prose) {
+        const int lc = static_cast<int>(left.size()), rc = static_cast<int>(right.size());
+        left.resize(6, 0xFFFF), right.resize(2, 0xFFFF);
+        for (const int w : left)
+            put(w);
+        for (const int w : right)
+            put(w);
+        put(prose), put(lc), put(rc);
+    };
+    node({at[1], at[2], at[3]}, {at[4], at[5]}, at[0]);
+    node({}, {at[4]}, at[6]);
+    put(static_cast<int>(pool.size() - 1));
+    f.insert(f.end(), pool.begin(), pool.end());
+    auto bin = formats::parse_dialog_bin(f);
+    EXPECT_TRUE(bin);
+    return std::make_shared<const formats::dialog_bin>(*bin);
+}
+
+std::shared_ptr<const dialog::conversation> talk_conversation() {
+    auto c = dialog::parse_conversation(nlohmann::json::parse(R"({
+      "bin": "x.bin", "start": [ { "state": "menu" } ],
+      "states": {
+        "menu": { "node": 0, "remember": true, "choices": [ { "target": "reply" }, { "target": "reply" },
+                  { "target": "reply" }, { "target": "reply" }, { "target": "$end" } ] },
+        "reply": { "node": 1, "choices": [ { "target": "$previous" } ] } } })"));
+    EXPECT_TRUE(c);
+    return std::make_shared<const dialog::conversation>(*c);
+}
+
+} // namespace
+
+TEST(default_pages_mouse, the_pointer_chooses_a_reply_of_the_plain_talk_and_a_click_says_it) {
+    loaded run(make_pack("talk_mouse", head + hd_display));
+    ASSERT_NE(run.game, nullptr);
+    session s(run.game->font(), ui::default_bindings());
+    std::map<std::string, std::int64_t> vars;
+    auto made = std::make_unique<screens::conversation_screen>(talk_conversation(), talk_bin(), vars,
+                                                               "TESTER", nullptr);
+    const auto m = metrics_for(run);
+    made->set_page_metrics(m);
+    auto* talk = made.get();
+    s.screens().push(std::move(made));
+    s.tick();
+    ASSERT_EQ(talk->runner().node(), 0);
+    const auto g = screens::default_talk_geometry_for(m, 5);
+    ASSERT_GE(g.choice_rows, 5);
+    const auto line = [&](int k) {
+        const auto band = g.choice_band(m, k);
+        return std::pair{band.x + band.w / 2, band.y + band.h / 2};
+    };
+    // The pointer over the fourth line highlights it (the page draws the highlight there).
+    point_at(s, line(3).first, line(3).second);
+    std::vector<call> all;
+    run.draw(*talk, &all);
+    const auto band = g.choice_band(m, 3);
+    EXPECT_TRUE(std::ranges::any_of(all, [&](const call& c) {
+        return c.kind == call::what::rect && c.x == band.x && c.y == band.y;
+    })) << "the highlight is not under the pointer";
+    // A click on empty space (between the frames, and in the heading) does nothing.
+    point_at(s, line(0).first, g.top + g.words_h + m.margin / 2);
+    click(s);
+    point_at(s, 3, 2);
+    click(s);
+    EXPECT_EQ(talk->runner().node(), 0);
+    // A click on a line says it: the first reply goes to the reply node.
+    point_at(s, line(0).first, line(0).second);
+    click(s);
+    EXPECT_EQ(talk->runner().node(), 1);
+}
+
+namespace {
+
+/// The trade page of "Brine" in a pack of a 1920 by 1080 frame, on top of a session.
+struct trade_run {
+    loaded run;
+    session s;
+    screens::trade_screen* table = nullptr;
+    screens::default_metrics m;
+    screens::default_trade_geometry g;
+    explicit trade_run(const std::string& name)
+        : run(make_pack(name, head + hd_display)), s(run.game->font(), ui::default_bindings()) {
+        run.go_to("Brine");
+        s.screens().push(run.game->make_page_here());
+        s.tap("key:return"); // (the first line is trading)
+        table = dynamic_cast<screens::trade_screen*>(s.screens().top());
+        m = metrics_for(run);
+        g = screens::default_trade_geometry_for(m);
+    }
+    std::pair<int, int> row(bool right, int k) const {
+        const auto band = g.row_band(m, g.list_x(m, right), k);
+        return {band.x + band.w / 2, band.y + band.h / 2};
+    }
+    std::pair<int, int> button(int b) const {
+        const auto r = g.button(m, b);
+        return {r.x + r.w / 2, r.y + r.h / 2};
+    }
+    /// Whether a filled rectangle (a highlight) is drawn at the band.
+    bool lit(const render::rect& band) {
+        std::vector<call> all;
+        run.draw(*table, &all);
+        return std::ranges::any_of(all, [&](const call& c) {
+            return c.kind == call::what::rect && c.x == band.x && c.y == band.y;
+        });
+    }
+};
+
+} // namespace
+
+TEST(default_pages_mouse, the_pointer_and_a_click_work_the_lists_and_buttons_of_the_trade_page) {
+    trade_run t("trade_mouse");
+    ASSERT_NE(t.table, nullptr);
+    const auto category = trade::category::resources;
+    // The third button (the other goods) lights under the pointer, and the click presses it.
+    auto [bx, by] = t.button(2);
+    point_at(t.s, bx, by);
+    EXPECT_TRUE(t.lit(t.g.button(t.m, 2))) << "the button under the pointer is not lit";
+    click(t.s);
+    EXPECT_TRUE(t.table->session().requested(category).empty());
+    // The pointer over the first line of what they sell lights it, and a click asks for it.
+    auto [rx, ry] = t.row(true, 0);
+    point_at(t.s, rx, ry);
+    EXPECT_TRUE(t.lit(t.g.row_band(t.m, t.g.list_x(t.m, true), 0)));
+    EXPECT_FALSE(t.lit(t.g.button(t.m, 2)));
+    EXPECT_TRUE(t.table->session().requested(category).empty()) << "pointing alone asked for it";
+    click(t.s);
+    EXPECT_FALSE(t.table->session().requested(category).empty());
+    // A click on empty space (the lines of what is on the table) does nothing.
+    const auto asked = t.table->session().requested(category);
+    point_at(t.s, rx, t.g.info_y + t.m.row);
+    click(t.s);
+    EXPECT_EQ(t.table->session().requested(category), asked);
+    // A click on Clear presses it.
+    auto [cx, cy] = t.button(1);
+    point_at(t.s, cx, cy);
+    click(t.s);
+    EXPECT_TRUE(t.table->session().requested(category).empty());
+    EXPECT_EQ(t.s.screens().top(), t.table);
+}
+
+TEST(default_pages_mouse, the_pointer_moves_between_the_trade_pages_buttons_and_lists_and_the_keys_go_on) {
+    trade_run t("trade_mouse_sides");
+    ASSERT_NE(t.table, nullptr);
+    const auto line = t.g.row_band(t.m, t.g.list_x(t.m, true), 0);
+    // The pointer on a button lights it and not the lines; on a line, the line and not the button.
+    auto [bx, by] = t.button(0);
+    point_at(t.s, bx, by);
+    EXPECT_TRUE(t.lit(t.g.button(t.m, 0)));
+    EXPECT_FALSE(t.lit(line));
+    auto [rx, ry] = t.row(true, 0);
+    point_at(t.s, rx, ry);
+    EXPECT_TRUE(t.lit(line));
+    EXPECT_FALSE(t.lit(t.g.button(t.m, 0)));
+    // The keys go on from where the pointer put the cursor: Left goes to the other list.
+    t.s.tap("key:left");
+    EXPECT_FALSE(t.lit(line));
+}
+
+TEST(default_pages_mouse, the_pointer_chooses_a_line_of_the_system_page_and_a_click_takes_it) {
+    const std::string toml =
+        head + "subsystems = [\"chart\", \"travel\", \"trade\", \"talks\"]\n" + hd_display;
+    loaded run(make_pack("system_mouse", toml));
+    ASSERT_NE(run.game, nullptr);
+    run.go_to("Brine");
+    session s(run.game->font(), ui::default_bindings());
+    auto made = run.game->make_page_here();
+    auto* view = dynamic_cast<screens::system_screen*>(made.get());
+    ASSERT_NE(view, nullptr);
+    s.screens().push(std::move(made));
+    s.tick();
+    const auto l = view->layout_record();
+    ASSERT_TRUE(l.pointer.has_value());
+    const int step = std::max(l.pointer->step, 1);
+    EXPECT_EQ(view->chosen_action(), 1);
+    // The lines are Trade and Leave: the pointer over the last chooses it.
+    point_at(s, l.pointer->at.x + 2, l.pointer->at.y + step + step / 2);
+    EXPECT_EQ(view->chosen_action(), 5);
+    // A click on empty space (under the menu) does nothing.
+    point_at(s, l.pointer->at.x + 2, l.pointer->at.y + 5 * step + step / 2);
+    click(s);
+    EXPECT_EQ(s.screens().top(), view);
+    // A click on the trade line opens the trade page.
+    point_at(s, l.pointer->at.x + 2, l.pointer->at.y + step / 2);
+    click(s);
+    EXPECT_EQ(std::string(s.screens().top()->name()), "trade");
+}
+
+namespace {
+
+/// A copy of the pack whose chart is the plain list of a layout of the pack's own.
+fs::path pack_with_own_chart(const std::string& name) {
+    const auto dir = make_pack(name, head, cluster_of(6));
+    fs::create_directories(dir / "layouts");
+    std::ofstream(dir / "layouts/chart.json") << R"({
+      "space": [640, 360], "shape": "square",
+      "plain": {"title": {"x": 40, "y": 24, "words": "STAR CHART"},
+                "list": {"x": 56, "y": 76, "bottom": 300, "step": 22},
+                "help": {"x": 40, "y": 328, "words": "UP DOWN CHOOSE"},
+                "chosen_mark": "> ", "other_mark": "   "}})";
+    return dir;
+}
+
+} // namespace
+
+TEST(default_pages_mouse, a_plain_chart_list_of_the_packs_own_layout_takes_the_arrows_and_the_mouse) {
+    loaded run(pack_with_own_chart("own_chart"));
+    ASSERT_NE(run.game, nullptr);
+    session s(run.game->font(), ui::default_bindings());
+    auto made = run.game->make_chart();
+    auto* chart = dynamic_cast<screens::starmap_screen*>(made.get());
+    ASSERT_NE(chart, nullptr);
+    s.screens().push(std::move(made));
+    s.tick();
+    const auto start = chart->selected();
+    // Down and Up choose the next and previous system, and the old keys still do.
+    s.tap("key:down");
+    const auto next = chart->selected();
+    EXPECT_NE(next, start);
+    s.tap("key:up");
+    EXPECT_EQ(chart->selected(), start);
+    s.tap("key:.");
+    EXPECT_EQ(chart->selected(), next);
+    s.tap("key:,");
+    EXPECT_EQ(chart->selected(), start);
+    // The pointer chooses a line (the layout's: from y 76, 22 to a line) and a click travels.
+    point_at(s, 60, 76 + 2 * 22 + 5);
+    EXPECT_NE(chart->selected(), start);
+    click(s);
+    EXPECT_NE(s.screens().top(), chart) << "the click did not travel";
+}
+
+TEST(default_pages_mouse, a_plain_chart_of_the_packs_own_layout_travels_with_return) {
+    loaded run(pack_with_own_chart("own_chart_keys"));
+    ASSERT_NE(run.game, nullptr);
+    session s(run.game->font(), ui::default_bindings());
+    auto made = run.game->make_chart();
+    auto* chart = dynamic_cast<screens::starmap_screen*>(made.get());
+    ASSERT_NE(chart, nullptr);
+    s.screens().push(std::move(made));
+    s.tick();
+    s.tap("key:down");
+    s.tap("key:return");
+    EXPECT_NE(s.screens().top(), chart) << "Return did not travel";
 }

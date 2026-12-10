@@ -7,12 +7,12 @@ seed 3
 intro 0
 10 down key:return
 11 up key:return
-40 down key:.
-41 up key:.
-60 down key:.
-61 up key:.
-80 down key:s
-81 up key:s
+40 down key:down
+41 up key:down
+60 down key:down
+61 up key:down
+80 down key:return
+81 up key:return
 150 down key:return
 151 up key:return
 200 pointer 358 628

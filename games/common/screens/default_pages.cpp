@@ -134,4 +134,34 @@ chart_layout default_chart_layout(const default_metrics& m) {
     return l;
 }
 
+default_talk_geometry default_talk_geometry_for(const default_metrics& m, int count) {
+    default_talk_geometry g;
+    g.top = m.margin + m.text + m.margin;
+    g.hint_y = m.space.height - m.margin - m.text;
+    const int room = g.hint_y - m.margin - g.top; // for both frames and the gap between them
+    const int most_choices = std::max(1, ((room - m.margin) / 2 - 2 * m.pad) / m.row);
+    g.choice_rows = std::clamp(count, 1, most_choices);
+    g.choices_h = 2 * m.pad + g.choice_rows * m.row;
+    g.words_h = std::max(2 * m.pad + m.row, room - m.margin - g.choices_h);
+    g.choices_y = g.top + g.words_h + m.margin;
+    return g;
+}
+
+default_trade_geometry default_trade_geometry_for(const default_metrics& m) {
+    default_trade_geometry g;
+    const int W = m.space.width, H = m.space.height;
+    // From the bottom up: the keys, the buttons, five lines of what is on the table; the lists take
+    // what is left.
+    g.top = m.margin + m.text + m.margin;
+    g.hint_y = H - m.margin - m.text;
+    g.button_h = m.row + 2;
+    g.button_y = g.hint_y - m.margin - g.button_h;
+    g.info_y = g.button_y - m.margin / 2 - 5 * m.row;
+    g.frame_h = std::max(m.row * 3, g.info_y - m.margin - g.top);
+    g.rows = std::max(1, (g.frame_h - 2 * m.pad - m.row) / m.row);
+    g.frame_w = (W - 3 * m.margin) / 2;
+    g.button_w = (W - 4 * m.margin) / 3;
+    return g;
+}
+
 } // namespace starspeed::games::screens

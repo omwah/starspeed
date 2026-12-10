@@ -372,6 +372,9 @@ public:
 private:
     void rebuild_menu();
     void draw_default(screen_context& ctx);
+    /// Lets the pointer choose among the plain page's lines: `chosen` is set to the line a click
+    /// took. True when the pointer took the input this tick (a click, on a line or not).
+    bool point_at_choice(const input::input_state& in, int& chosen);
     std::string inserted(std::string text) const;
     /// Node `n` as the talk shows it: the dialogue file's, with the state's own list in place of its left one.
     formats::dialog_node shown_node(std::size_t n) const;

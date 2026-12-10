@@ -1,15 +1,15 @@
 starspeed-input 1
 # expect-screen: system_view
-# Small Trade: New game, choose Quay on the chart (the period key twice), and travel there (the S key). The ship
+# Small Trade: New game, choose Quay on the chart (Down twice), and travel there (Return). The ship
 # arrives at once, and the system's page opens: its name, its owner, a line about it and a picture of the station.
 seed 3
 intro 0
 10 down key:return
 11 up key:return
-40 down key:.
-41 up key:.
-60 down key:.
-61 up key:.
-80 down key:s
-81 up key:s
+40 down key:down
+41 up key:down
+60 down key:down
+61 up key:down
+80 down key:return
+81 up key:return
 200 end

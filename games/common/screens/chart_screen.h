@@ -190,6 +190,18 @@ private:
     chart::point place_in_view(const flight::flight_math& math, int x, int y, int z) const;
     void draw_below(screen_context& ctx);
     void draw_plain(screen_context& ctx);
+    /// How the plain list is laid out: the step between lines, how many the page holds, and the
+    /// position of the line at its top (the list scrolls to keep the chosen system in view). The
+    /// drawing and the pointer both read it, so they cannot disagree.
+    struct plain_rows {
+        int step = 1;
+        std::size_t rows = 1;
+        std::size_t first = 0;
+    };
+    plain_rows plain_rows_for(int line_height);
+    std::size_t list_first_ = 0; ///< the position of the list's top line, moved only to keep the chosen in view
+    /// The position of the list's line at (x, y) of the page, if one is there.
+    std::optional<std::size_t> plain_line_at(int x, int y, int line_height);
     void draw_information(screen_context& ctx);
     bool visited_selected() const;
     void move_body(int direction);
