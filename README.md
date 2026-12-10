@@ -118,6 +118,7 @@ viewer, Settings and Quit game.
 | `--import-sav FILE` | start from a saved game of the original (`*.SAV`) |
 | `--ending` | show the ending of a new game |
 | `--keys CODES --shot FILE.png` | no window: feed the keys (comma-separated codes such as `key:return`), one a tick, and write the last screen as a PNG; the opening is left out unless `--intro` is given, and no settings are written |
+| `--walk` | no window: start a new game, make every screen the game can be asked for (the chart, each system's page, each species' trade page and conversation, the ending), print a line for each and exit 1 if any cannot be made; see [testing](docs/modding/experimental/testing.md#walking-every-screen) |
 | `--seed N` | start the random stream at N (by the clock without it) |
 | `--record FILE` | write the run's input down when the window closes (`--mark-every N` adds a mark every N ticks); see [testing](docs/modding/experimental/testing.md) |
 | `--replay FILE` | no window: play a recorded input; `--hashes FILE` writes the state's hash at each mark, `--shot FILE.png` the last picture |

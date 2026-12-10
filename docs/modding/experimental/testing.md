@@ -77,6 +77,39 @@ again.play(recording);
 assert(again.marks() == run.marks());
 ```
 
+## Walking every screen
+
+`starspeed --data <game> --walk` starts the game as a normal launch does (the same files, mods and options), with no
+window, no settings written and its saved games only where `--save-dir` says. It then starts a new game in cluster 1 (or
+the cluster the first line that starts a game, on the first page of the game's `menus.json`, names) and asks the game
+for each screen it can be asked for without a player:
+
+- `chart`;
+- `system_view`, for each system of the cluster;
+- `trade`, for each species that has a row of prices;
+- `talk`, for each species that has a conversation in the cluster;
+- `ending`, if the game has the `ending` subsystem.
+
+It prints a line for each, then a count:
+
+    walk: chart: made
+    walk: system_view (Alpha): made
+    walk: trade (species 2, sedge): made
+    walk: ending: not made: the outcome 'foothold' of layouts/ending.json has no 'paragraphs', and the game has no other words for its ending: give it 'paragraphs'
+    walk: 7 made, 1 not made
+
+A screen can be `made`; `not made` with the reason, where the game can name one (the ending always can); `withheld
+(starspeed-pack check names what it lacks)` when the game's content lacks what the screen is drawn from; or `left out`
+when `game.toml` does not list the screen's subsystem, which is not a failure; a species whose row of prices holds none has `no page`, which is not a failure either (it trades nothing). The exit status is 0 if every screen
+asked for was made and 1 if any was not; the walk does not mix with `--keys`, `--replay`, `--record`, `--shot`,
+`--ending`, `--fight` or `--import-sav` (status 2).
+
+The walk runs on a game it throws away, so a conversation it opens or a page that tells the ship a species' prices
+changes nothing that is kept. What it cannot reach: the cockpit, fights and the engine room (they need a ship in a
+place), the pages of menus and sequences, and a conversation in the state a game's play brings it to (the walk opens
+each as a new game does). `--ending` says why too: when the ending cannot be made it prints `this copy of the game
+lacks what the ending needs: ` and the reason.
+
 ## The files a run may read
 
 The file system can write down every file a run asks for, found or not, and can limit a run to a list of them.

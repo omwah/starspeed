@@ -45,9 +45,12 @@ ending_state campaign::ending_state_of_world() const {
                 vars.get("treaty." + std::to_string(r + 2)) != 0 ||
                 vars.get(hooks::species_layout::named(static_cast<int>(r) + 2, "treaty")) != 0;
     }
-    for (const auto e : world_.view<trade::ship_cargo>())
-        for (std::size_t r = 0; r < 4; ++r)
-            state.resources[r] = world_.get<trade::ship_cargo>(e).goods.resources[r];
+    for (const auto e : world_.view<trade::ship_cargo>()) {
+        // (A game with fewer than the original's four resources has fewer to count.)
+        const auto& held = world_.get<trade::ship_cargo>(e).goods.resources;
+        for (std::size_t r = 0; r < 4 && r < held.size(); ++r)
+            state.resources[r] = held[r];
+    }
     for (std::size_t r = 0; r < 17; ++r) {
         // (Which species live in the cluster is a table of the program: a byte for each cluster.)
         const std::size_t at = r * 3 + static_cast<std::size_t>(current_cluster_);
@@ -84,6 +87,50 @@ std::unique_ptr<ui::screen> campaign::make_ending(const std::string& outcome_nam
         return ending_screen_of(ending_state_of_world(), outcome);
     }
     return pages_service().ending(seen, outcome);
+}
+
+std::string campaign::ending_problem() {
+    if (!has_subsystem("ending"))
+        return "the game leaves out the ending (the subsystems of game.toml)";
+    if (!ending_part().layout)
+        return "there is no layout for the ending (layouts/ending.json)";
+    if (ending_part().ending_picture_name.empty())
+        return "there is no picture for the ending (pictures/ending.png)";
+    if (const auto parts = ending_parts_of(*content_); !parts)
+        return parts.error().message;
+    if (!fights_part().flight_math)
+        return "the ending is drawn with the flight rules of the 'fights' subsystem, which the "
+               "game does not have";
+    const auto& layout = *ending_part().layout;
+    auto seen = view();
+    const auto outcome = ending_service().outcome(seen);
+    const auto at = layout.outcome_index(outcome.name, outcome.variant);
+    // (The outcome as the layout calls it, else by its number.)
+    const auto declared_name = at >= 0 ? layout.outcomes[static_cast<std::size_t>(at)].name : "";
+    const auto shown = !outcome.name.empty()   ? "'" + outcome.name + "'"
+                       : !declared_name.empty() ? "'" + declared_name + "'"
+                                                : "number " + std::to_string(outcome.variant);
+    if (!outcome.name.empty() && at < 0)
+        return "the outcome " + shown + " is not declared by layouts/ending.json";
+    // (A page of the outcome's own words, from the rules or the layout, needs no others.)
+    if (!outcome.paragraphs.empty() ||
+        (at >= 0 && !layout.outcomes[static_cast<std::size_t>(at)].paragraphs.empty()))
+        return {};
+    // (Else the page is made from the original's sentence plan, and a pack has no words for it.)
+    ending_words plan;
+    if (auto words = content_->ending_words())
+        plan.file = std::move(*words);
+    plan.program = ending_part().ending_program_words;
+    if (!plan.complete())
+        return "the outcome " + shown +
+               " of layouts/ending.json has no 'paragraphs', and the game has no other words for "
+               "its ending: give it 'paragraphs'";
+    return {};
+}
+
+bool campaign::has_conversation(int species) const {
+    const int key = current_cluster_ * 100 + species;
+    return talks_part().conversations.contains(key) && talks_part().dialog_files.contains(key);
 }
 
 std::unique_ptr<ui::screen> campaign::make_ending(const ending_state& state) {

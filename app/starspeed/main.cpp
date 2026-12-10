@@ -23,6 +23,7 @@
 #include "games/common/controls/catalog.h"
 #include "games/common/hooks/front_end.h"
 #include "games/common/hooks/sound_setup.h"
+#include "games/common/module/front_end_requests.h"
 #include "games/common/host/game_host.h"
 #include "games/common/old_names.h"
 #include "games/common/pack/pack_game.h"
@@ -77,6 +78,7 @@ struct options {
     int fight_species = 0, fight_level = 2; // --fight SPECIES[:LEVEL]: start in a practice fight
     fs::path import_sav;                 // --import-sav FILE: start from a saved game of the original
     bool ending = false;                 // --ending: show the end of the game
+    bool walk = false;                   // --walk: make every screen the game can be asked for, say which cannot be
     bool approach = false;               // --approach: nobody has fired yet
     bool intro = true;                   // the logos before the title (--no-intro: without)
     bool intro_asked = false;            // --intro: also in a headless run
@@ -122,6 +124,8 @@ int usage() {
         "                 [--flight-controls NAME] (the control layer of the fights)\n"
         "                 [--import-sav FILE]      (start from a saved game of the original)\n"
         "                 [--ending]               (show the end of the game)\n"
+        "                 [--walk]                 (make every screen the game can be asked for with no "
+        "window, and say which cannot be made; exit 1 if any)\n"
         "                 [--no-intro | --intro]   (the logos at the start; not shown in a "
         "headless run unless asked)\n"
         "                 [--no-sound]             (open no sound device)\n"
@@ -238,6 +242,8 @@ bool parse_args(int argc, char** argv, options& o) {
             o.import_sav = v;
         else if (a == "--ending")
             o.ending = true;
+        else if (a == "--walk")
+            o.walk = true;
         else if (a == "--approach")
             o.approach = true;
         else if (a == "--no-intro")
@@ -290,6 +296,10 @@ bool parse_args(int argc, char** argv, options& o) {
     if (!o.hashes.empty() && o.replay.empty())
         return false;
     if (o.mark_every > 0 && o.record.empty())
+        return false;
+    // (A walk has no window and no input of its own, and asks for no screen but its own.)
+    if (o.walk && (!o.replay.empty() || !o.record.empty() || !o.keys.empty() || !o.shot.empty() ||
+                   o.ending || !o.import_sav.empty() || o.fight_species != 0))
         return false;
     return !o.data.empty();
 }
@@ -445,7 +455,7 @@ int launch(int argc, char** argv) {
         replaying = std::move(*parsed);
     }
     // (A run with no window changes no one's settings.)
-    const bool headless = !o.shot.empty() || replaying;
+    const bool headless = !o.shot.empty() || replaying || o.walk;
     const bool save_dir_given = !o.save_dir.empty();
     if (o.save_dir.empty())
         o.save_dir = default_save_dir();
@@ -723,6 +733,18 @@ int launch(int argc, char** argv) {
 
     if (asked_for_refused_file(files))
         return 3;
+    if (o.walk) {
+        if (!engine) {
+            std::fprintf(stderr, "walk: this copy of the game cannot run a campaign: %s\n",
+                         (*host)->why_no_campaign().c_str());
+            return 1;
+        }
+        const auto walked = games::common::walk_screens(
+            *engine, games::common::walk_cluster_of(files));
+        for (const auto& line : walked.lines)
+            std::printf("%s\n", line.c_str());
+        return walked.not_made == 0 ? 0 : 1;
+    }
     if (replaying)
         return run_replay(
             session, [engine] { return engine ? engine->state_hash() : 0; }, *replaying, o, files);

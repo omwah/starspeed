@@ -250,6 +250,12 @@ public:
     std::unique_ptr<ui::screen> make_ending(const std::string& outcome_name = {});
     /// The same for a given account of the expedition.
     std::unique_ptr<ui::screen> make_ending(const ending_state& state);
+    /// Why `make_ending()` cannot make a screen for the game as it stands: what the game's files
+    /// lack, as a line an author can act on. Empty if nothing it can name is wrong (it makes one,
+    /// or something its words cannot say stops it). Changes nothing.
+    std::string ending_problem();
+    /// Whether the game has a conversation with `species` in the cluster it is in.
+    bool has_conversation(int species) const;
 
     /// A visit to the home base: what the game's world events make of the ship as it arrives (the
     /// original's: the tanks, the missiles and the mining pods are filled and the armour reserve
