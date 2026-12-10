@@ -48,7 +48,8 @@ words are put in entries the picture leaves free, looked for downwards from `fai
 
 ## What a layout gives a pack
 
-A pack has no cockpit. With a layout of its own that is not over the cockpit (and its
+A pack has a cockpit only when it gives one (`layouts/cockpit.json`, see [the cockpit's
+layout](layouts-cockpit.md)). With a layout of its own that is not over the cockpit (and its
 [file dialog's words](packs.md#what-a-packs-files-hold) in `content/screen_words.json`, eleven lines as a game's
 `file_dialog` has them), its menus may have a `settings` line, and its `load_game` line opens the program's file
 dialog (laid out by the pack) rather than a list. The program's Pause can be made for it too, though a pack's game is

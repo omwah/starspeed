@@ -46,7 +46,7 @@ past the list is drawn as `other_planet`. `light` is where the light falls from 
 picture. On the star: `star_kind` (a `label` and a `value`, each `x` and `y`) and `base`; on a planet: `planet_kind`,
 `temperature`, `atmosphere` and `deposit`.
 
-**The plain chart** (shown when a game has no cockpit picture, as a pack's has none yet) has a `title` and a `help`
+**The plain chart** (shown when a game has no cockpit picture, as a pack's has none unless it gives `layouts/cockpit.json`) has a `title` and a `help`
 line (`x`, `y` and `words`; a refusal takes the help line's place), and the systems listed from `list` (`x`, `y`) down to
 above its `bottom`, `step` apart (0: the font's line height), the chosen one after `chosen_mark` and the others after
 `other_mark`. It is drawn in the toolkit's colours.

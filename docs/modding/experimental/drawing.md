@@ -2,8 +2,8 @@
 
 *Experimental.* The original games are drawn as they always were: pictures of palette indices, a pixel to a unit of
 their 320 x 200 space, and their own software renderer for their models. A game that draws with the truecolour
-presentation (a pack, later HD) is drawn as this page says. No screen uses it yet: the screens learn their layouts
-from data first.
+presentation (a pack, later HD) is drawn as this page says. The screens of a game that chooses it (a pack with `truecolour` under `[display]`, The Long Ebb) are
+drawn this way.
 
 ## Two planes
 

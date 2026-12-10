@@ -152,5 +152,5 @@ from -4096 to 4096`). Every key is needed except `shape`, `tables`, `values_view
 `pieces.blinked_button`, a font's `index`
 and a button's `number` (and `values` and the values view's words, which a page without the view leaves out).
 
-A pack's catalogue offers its trading page only when it has a layout and the species' prices, which a pack cannot give
-yet.
+A pack's catalogue offers its trading page only when it has a layout and the species' prices, which a pack gives in
+`prices.json` (see [the game's own data files](packs.md#the-games-own-data-files)).
