@@ -1493,3 +1493,131 @@ TEST(long_ebb_hail, a_fleet_that_engages_is_met_in_one_drop_out_with_the_fleet_i
         EXPECT_TRUE(met_yet) << told;
     }
 }
+
+// ---- A fleet near never holds the tug (the rule `meetings_never_block`) ----
+
+namespace {
+
+/// The cockpit on top, if it is an open meeting that has the tug out of the drive and its own.
+games::screens::combat_screen* open_meeting_of(hail_game& game) {
+    auto* const cockpit =
+        dynamic_cast<games::screens::combat_screen*>(game.run.session->screens().top());
+    return cockpit && cockpit->meeting_open() && !cockpit->driving() && !cockpit->coming_in()
+               ? cockpit
+               : nullptr;
+}
+
+/// Whether the cockpit on top is any of the screens that hold the tug for a fleet.
+bool held_by_a_fleet(hail_game& game) {
+    const auto* const cockpit =
+        dynamic_cast<const games::screens::combat_screen*>(game.run.session->screens().top());
+    return cockpit && (cockpit->passing() || cockpit->meeting() || cockpit->warning());
+}
+
+std::string passing_line(const char* species) {
+    std::ifstream in(game_dir + "/content/fight_words.json");
+    std::ostringstream text;
+    text << in.rdbuf();
+    return json::parse(text.str()).at("hails").at(species).at("passing").get<std::string>();
+}
+
+} // namespace
+
+TEST(long_ebb_hail, the_rule_is_on_in_the_pack_and_off_by_default) {
+    SKIP_WITHOUT_LARGE_FILES();
+    hail_game game("starspeed_long_ebb_hail_never_block_rule");
+    ASSERT_TRUE(game.begin());
+    EXPECT_TRUE(game.run.game->data().rules.meetings_never_block);
+    EXPECT_FALSE(games::hooks::game_data{}.rules.meetings_never_block);
+}
+
+TEST(long_ebb_hail, a_fleet_near_never_holds_the_tug_which_is_flown_throughout_the_meeting) {
+    SKIP_WITHOUT_LARGE_FILES();
+    hail_game game("starspeed_long_ebb_hail_never_block_flown");
+    ASSERT_TRUE(game.begin());
+    ASSERT_TRUE(game.depart(3, 2)); // (the Vellid never engage)
+    ASSERT_TRUE(game.until(3000, [&] { return open_meeting_of(game) != nullptr; }))
+        << "the Vellid are met in the tug's own cockpit";
+    auto* const cockpit = open_meeting_of(game);
+    EXPECT_EQ(cockpit->banner(), passing_line("vellid")) << "the line is up";
+    EXPECT_FALSE(held_by_a_fleet(game)) << "no hold, no meeting that takes only the throttle";
+    auto& body = wide_world_of(*cockpit).bodies[0];
+    // The throttle answers, and the tug goes.
+    const auto start = body.at;
+    for (int i = 0; i < 4; ++i)
+        ASSERT_TRUE(press(*game.walk, "key:="));
+    EXPECT_GT(cockpit->throttle(), 0);
+    game.walk->run_ticks(120);
+    ASSERT_NE(open_meeting_of(game), nullptr) << "the meeting is still on and the tug flown";
+    EXPECT_NE(body.at, start) << "the tug moved";
+    // The turn answers.
+    const auto heading = body.heading;
+    game.walk->feed(key("key:left", true));
+    game.walk->run_ticks(40);
+    game.walk->feed(key("key:left", false));
+    EXPECT_NE(body.heading, heading) << "the tug turned";
+    // The chart opens over the cockpit and Escape goes back to it.
+    ASSERT_TRUE(press(*game.walk, "key:n"));
+    EXPECT_EQ(game.walk->screen_name(), "chart");
+    ASSERT_TRUE(press(*game.walk, "key:escape"));
+    EXPECT_NE(open_meeting_of(game), nullptr);
+    // The pause menu opens, and goes.
+    ASSERT_TRUE(press(*game.walk, "key:escape"));
+    EXPECT_EQ(open_meeting_of(game), nullptr)
+        << "a menu is over the cockpit: " << game.walk->screen_name();
+    ASSERT_TRUE(press(*game.walk, "key:escape"));
+    EXPECT_NE(open_meeting_of(game), nullptr);
+}
+
+TEST(long_ebb_hail, a_fleet_that_lets_the_tug_go_does_so_when_its_time_has_run_with_no_hold) {
+    SKIP_WITHOUT_LARGE_FILES();
+    hail_game game("starspeed_long_ebb_hail_never_block_passed");
+    ASSERT_TRUE(game.begin());
+    ASSERT_TRUE(game.depart(3, 2));
+    ASSERT_TRUE(game.until(3000, [&] { return open_meeting_of(game) != nullptr; }));
+    bool held = false;
+    ASSERT_TRUE(game.until(3000, [&] {
+        held = held || held_by_a_fleet(game) || game.talk() || game.fighting();
+        return open_meeting_of(game) == nullptr;
+    })) << "the meeting ends";
+    EXPECT_FALSE(held) << "the Vellid never engage and never hold the tug";
+    EXPECT_TRUE(game.arrives(3)) << "the journey goes on to the system it was bound for";
+}
+
+TEST(long_ebb_hail, a_fleet_that_engages_attacks_at_its_time_and_the_hail_key_hails_at_once) {
+    SKIP_WITHOUT_LARGE_FILES();
+    {
+        hail_game game("starspeed_long_ebb_hail_never_block_engage");
+        ASSERT_TRUE(game.begin());
+        ASSERT_EQ(game.var("species.3.standing"), 16) << "the Orrow attack at 14 and above";
+        ASSERT_TRUE(game.depart(3, 3));
+        ASSERT_TRUE(game.until(3000, [&] { return open_meeting_of(game) != nullptr; }));
+        EXPECT_TRUE(game.until(1500, [&] { return game.fighting() != nullptr; }))
+            << "the patrol attacks when its time comes";
+    }
+    {
+        hail_game game("starspeed_long_ebb_hail_never_block_hail");
+        ASSERT_TRUE(game.begin());
+        ASSERT_TRUE(game.depart(3, 3));
+        ASSERT_TRUE(game.until(3000, [&] { return open_meeting_of(game) != nullptr; }));
+        ASSERT_TRUE(press(*game.walk, "key:p"));
+        EXPECT_NE(game.talk(), nullptr) << "a press of the hail key hails at once";
+        EXPECT_EQ(game.held("hail_buoy"), 5) << "and spends a buoy as a hail does";
+    }
+}
+
+TEST(long_ebb_hail, a_meeting_that_is_open_is_saved_and_a_load_has_it_open_again) {
+    SKIP_WITHOUT_LARGE_FILES();
+    hail_game game("starspeed_long_ebb_hail_never_block_saved");
+    ASSERT_TRUE(game.begin());
+    ASSERT_TRUE(game.depart(3, 2));
+    ASSERT_TRUE(game.until(3000, [&] { return open_meeting_of(game) != nullptr; }));
+    game.walk->run_ticks(60);
+    with_alt(game, "key:g");
+    ASSERT_TRUE(name_it(game, "openmeet"));
+    game.walk->run_ticks(30);
+    with_alt(game, "key:l");
+    ASSERT_TRUE(name_it(game, "openmeet"));
+    game.walk->run_ticks(4);
+    EXPECT_NE(open_meeting_of(game), nullptr) << game.walk->screen_name();
+}

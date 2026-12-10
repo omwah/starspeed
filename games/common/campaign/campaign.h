@@ -668,6 +668,12 @@ private:
     /// no cockpit to warn in.
     std::unique_ptr<ui::screen> warning_in_drive(int species, int level, int engage_at,
                                                  int run = 0);
+    /// In a game with `meetings_never_block`: the cockpit of a fleet of `species` met on a journey,
+    /// flown as any cockpit is, with the fleet's line up (see `combat_screen::meet_open`), the
+    /// meeting `run` frames in. The probe key hails the fleet; a fleet that engages (`engage_at`
+    /// above -1) attacks at that frame, and otherwise the journey goes on when the time has run.
+    /// Null if there is no cockpit to meet in.
+    std::unique_ptr<ui::screen> open_meeting(int species, int level, int engage_at, int run = 0);
     /// Puts the journey a save made on one was on, as `args` say (where it set out, how many legs
     /// were flown, where it was bound); false if they do not name one of this world.
     bool resume_journey(const hooks::screen_args& args);
@@ -853,6 +859,8 @@ private:
     bool leaving_bay_ = false; ///< the next cockpit is the one the ship leaves the bay into
     /// Where `fly_on` puts an arrival that is to be made as the drive ends (null: at once).
     std::function<std::unique_ptr<ui::screen>()>* arrival_waits_ = nullptr;
+    /// The cockpit being made is a meeting's on a journey: it is at no system, as the drive's is.
+    bool journey_cockpit_ = false;
     /// Such an arrival, for the cockpit of the drive being made.
     std::function<std::unique_ptr<ui::screen>()> drive_arrival_;
 

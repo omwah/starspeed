@@ -365,9 +365,10 @@ public:
     std::string cockpit_notice(hooks::campaign_view& view) override {
         if (auto said = story::loan_notice(view); !said.empty())
             return said;
-        if (auto said = story::buoy_notice(view); !said.empty())
-            return said;
+        // (The hull first, as Harbour does it first: then the buoys.)
         if (auto said = story::hull_notice(view); !said.empty())
+            return said;
+        if (auto said = story::buoy_notice(view); !said.empty())
             return said;
         if (auto said = story::gunner_notice(view); !said.empty())
             return said;

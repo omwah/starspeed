@@ -553,7 +553,8 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
     // (The cockpit of the drive is at no system, where the game's rules say so: the ship may be
     // marked at the one it is bound for already.)
     const bool in_drive =
-        data().rules.arrivals_wait_for_the_drive && travelling().drive_frames() > 0;
+        (data().rules.arrivals_wait_for_the_drive && travelling().drive_frames() > 0) ||
+        journey_cockpit_;
     // (A game may restock the ship while it is at a system, before its cockpit takes it.)
     if (!scratch && !in_drive)
         tell_at_system(false);
@@ -809,7 +810,7 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
         // (A save made in a meeting, or near a fleet that has not turned on the ship, has it again
         // as it was.)
         // (So does one made in a warning in the drive, though its cockpit has nothing near.)
-        if (saving && data().saving.declared && (!empty || self.warning())) {
+        if (saving && data().saving.declared && (!empty || self.warning() || self.meeting_open())) {
             auto at = cockpit_resume(self, species, level, approach, system);
             if (!at.numbers.empty()) {
                 resume_point site{"cockpit", std::move(at)};

@@ -1182,6 +1182,16 @@ public:
     std::optional<warning_state> warning_now() const;
     /// Puts a warning (`warn` has been called) where a saved game had it: as far run.
     void restore_warning(const warning_state& state);
+    /// Makes this cockpit, which is not in the drive, an open meeting with a fleet: the ship is
+    /// flown as in any cockpit, with nothing held (the turn, the throttle, the thrusters, the
+    /// weapons, the chart, the pause and the rest answer as everywhere), `line` is put up again
+    /// whenever the console falls quiet, and the plan leads on: the probe key at once to
+    /// `on_probe` (the cockpit's own probe is not launched), the frame `engage_at` of the
+    /// `frames` to `on_engage`, and the end of the `frames` to `on_passed`. The meeting may be
+    /// saved at (`warning_now` says how far it has run).
+    void meet_open(std::string line, warning_plan plan, int frames);
+    /// An open meeting is on (`meet_open`).
+    bool meeting_open() const { return open_meeting_; }
     /// How often the klaxon of a warning sounds: once a second.
     static constexpr int klaxon_frames = 15;
     /// How long a line of an approach is up before what it leads to follows: two seconds.
@@ -1470,6 +1480,13 @@ private:
     warning_plan warning_plan_;
     std::string warning_line_;
     int warning_frames_ = 0;
+    /// An open meeting (see `meet_open`): the plan and line are `warning_plan_` and
+    /// `warning_line_`; it began at frame `open_start_` of `frames_`, and lasts `open_frames_`.
+    bool open_meeting_ = false;
+    int open_start_ = 0, open_frames_ = 0;
+    /// What an open meeting asks of this step: the hail, the engaging, the end of its time.
+    std::optional<screen_action> open_meeting_step(screen_context& ctx,
+                                                   controls::flight_orders& asked);
     audio::voice_id klaxon_voice_ = 0;
     bool drive_goes_on_ = false;
     screen_action warning_step(screen_context& ctx);

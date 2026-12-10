@@ -1,4 +1,4 @@
 {
-  "rules": {"fleets_stay_gone": true, "journeys_must_be_paid": true, "meetings_warn_first": true, "warning_probe_spends": true, "probes_always_spend": true, "arrivals_wait_for_the_drive": true, "notices_follow_each_other": true, "meetings_show_the_fleet": true},
+  "rules": {"fleets_stay_gone": true, "journeys_must_be_paid": true, "meetings_warn_first": true, "warning_probe_spends": true, "probes_always_spend": true, "arrivals_wait_for_the_drive": true, "notices_follow_each_other": true, "meetings_show_the_fleet": true, "meetings_never_block": true},
   "fights": {"cockpit": "vellid"}
 }

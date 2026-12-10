@@ -146,7 +146,8 @@ escape pod, launched while there is hull left, is the way out.
 
 Harbour mends the hull to 100 whenever the tug is there, and the console says so. What Harbour does (the hull, the hail
 buoys, the Gunner) is done as the tug comes out of the drive there and not before (`arrivals_wait_for_the_drive` in
-`game.json`), and the console says its lines one after another (`notices_follow_each_other`); a line about the hull or
+`game.json`), and the console says its lines one after another (`notices_follow_each_other`: the hull mended first, then
+the buoys made up, then the Gunner sent, each for four seconds); a line about the hull or
 the buoys not yet said as the tug sets out is dropped. Anywhere else a piece of plating mends
 10 percent: in the engine room (in a fight too), click the plating in the rack, then the hull gauge, once a piece.
 
@@ -366,7 +367,14 @@ flashes in three places before it goes, and its burst is the largest and the lon
 strips of `pictures/hit_effects.png` (`tools/pictures.md`, "The pieces of a destroyed ship"). It is only drawn: the
 fight goes as it did.
 
-**Meeting a fleet.** A fleet met on a journey does not pull the tug out of the drive (the rule `meetings_warn_first`
+**Meeting a fleet.** A fleet met on a journey never holds the tug (the rule `meetings_never_block` in `game.json`). The tug
+is in its own cockpit, flown as ever (turn, throttle, thrusters, weapons, chart, pause), with the fleet's line up
+("An Orrow patrol runs beside you. Press P to hail it.") for ten seconds (`meeting_warn_frames`). The probe key (`P`) hails
+the fleet at once. A fleet that would attack opens its fight thirteen seconds in (`meeting_engage_frames` and `meeting_still_frames`); any other lets the
+tug go when the ten seconds have run, and the journey goes on. The paragraph below describes the meeting as it is in a
+game without that rule (`meetings_warn_first` and the meeting that holds the tug).
+
+A fleet met on a journey does not pull the tug out of the drive (the rule `meetings_warn_first`
 in `game.json`). The stars keep rushing, the console says who is near (the `warning` hail lines of
 `content/fight_words.json`, written in `words/screens.json` under `fight.warnings`) and the klaxon sounds once a second
 for ten seconds (`meeting_warn_frames` in `rules/fight.json`). The fleet's attack is rolled as the warning begins: a

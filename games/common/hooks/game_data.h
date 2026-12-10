@@ -76,6 +76,14 @@ struct rule_options {
     /// ships are where they are, not held far off with the way in. Off, a meeting has only the
     /// stars in the view, and the ships come in with the view.
     bool meetings_show_the_fleet = false;
+    /// A fleet met on a journey (a species that may be hailed, in a game whose meeting may be flown)
+    /// never holds the ship: the ship is in its own cockpit, flown as anywhere (the turn, the
+    /// throttle, the thrusters, the weapons, the chart, the pause and the rest), with the fleet's
+    /// line up. The hail key hails at once; when the fleet's time (`meeting_warn_frames`) has run,
+    /// a fleet that attacks has engaged the ship (at `meeting_engage_frames`) and any other lets
+    /// the ship go on. Off, the cockpit holds the ship while the fleet is near (the warning in the
+    /// drive takes no orders, and the meeting that follows takes only the throttle).
+    bool meetings_never_block = false;
 };
 
 /// How a game's screens differ in what they show. Not settled.

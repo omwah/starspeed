@@ -950,6 +950,9 @@ void combat_screen::warn(std::string line, warning_plan plan) {
 }
 
 std::optional<combat_screen::warning_state> combat_screen::warning_now() const {
+    if (open_meeting_)
+        return warning_state{frames_ - open_start_, warning_plan_.engage_at,
+                             warning_plan_.species, warning_plan_.level};
     if (!warning_)
         return std::nullopt;
     return warning_state{warning_frames_, warning_plan_.engage_at, warning_plan_.species,
@@ -957,10 +960,70 @@ std::optional<combat_screen::warning_state> combat_screen::warning_now() const {
 }
 
 void combat_screen::restore_warning(const warning_state& state) {
+    if (open_meeting_) {
+        open_start_ = frames_ - std::clamp(state.frames, 0, std::max(0, open_frames_ - 1));
+        return;
+    }
     if (!warning_)
         return;
     warning_frames_ = std::clamp(state.frames, 0, std::max(0, assets_.drive_frames - 1));
     drive_left_ = assets_.drive_frames - warning_frames_;
+}
+
+void combat_screen::meet_open(std::string line, warning_plan plan, int frames) {
+    open_meeting_ = true;
+    warning_plan_ = std::move(plan);
+    warning_line_ = std::move(line);
+    open_start_ = frames_;
+    open_frames_ = std::max(1, frames);
+    banner_ = warning_line_;
+    banner_clock_ = banner_seconds * 15;
+}
+
+// A step of an open meeting, taken with the orders the cockpit has read for the step: the probe key
+// is the hail (it is not launched as a probe), and the fleet engages, or lets the ship go, as the
+// frames run. Nothing else of the cockpit is held: the step goes on as any cockpit's.
+std::optional<screen_action> combat_screen::open_meeting_step(screen_context& ctx,
+                                                              controls::flight_orders& asked) {
+    // (The line stays up while the meeting lasts, unless another has been put over it.)
+    if (banner_clock_ == 0) {
+        banner_ = warning_line_;
+        banner_clock_ = banner_seconds * 15;
+    }
+    bool hail = std::exchange(asked.probe, false);
+    // (A hail that cannot be paid for is not made, and the meeting goes on as if unasked. The ship
+    // of this cockpit is the one that holds the buoys now: it is paid from its own count, which the
+    // cockpit hands back as it is left.)
+    if (hail && warning_plan_.spend_probe) {
+        int* const buoys = spares_of(assets_.probe_item);
+        if (buoys && *buoys > 0) {
+            --*buoys;
+        } else if (buoys || !warning_plan_.spend_probe()) {
+            hail = false;
+            if (!warning_plan_.no_probe_line.empty()) {
+                banner_ = warning_plan_.no_probe_line;
+                banner_clock_ = banner_seconds * 15;
+            }
+        }
+    }
+    const int run = frames_ - open_start_;
+    next_fn* next = nullptr;
+    if (hail)
+        next = &warning_plan_.on_probe;
+    else if (warning_plan_.engage_at >= 0 && run >= warning_plan_.engage_at)
+        next = &warning_plan_.on_engage;
+    else if (run >= open_frames_)
+        next = &warning_plan_.on_passed;
+    if (!next)
+        return std::nullopt;
+    open_meeting_ = false;
+    // (What the ship has done in the meeting is handed back, as it is where the cockpit is left.)
+    end_fight();
+    palette_.restore(ctx.renderer);
+    if (*next)
+        if (auto screen = (*next)())
+            return screen_action::replace(std::move(screen));
+    return screen_action::pop();
 }
 
 void combat_screen::stop_klaxon(screen_context& ctx) {
@@ -1345,7 +1408,7 @@ void combat_screen::frame() {
         --view_clock_;
     // The next of the lines the game has to say once, with the ship at rest and the console quiet.
     if (assets_.next_notice && banner_clock_ <= 0 && !driving() && coming_in_ == 0 &&
-        passing_ == 0 && !meeting_ && !warning_ && !over_ && !ends_with_banner_ && dying_ < 0 &&
+        passing_ == 0 && !meeting_ && !warning_ && !open_meeting_ && !over_ && !ends_with_banner_ && dying_ < 0 &&
         sim_->status().phase != 2) {
         if (auto line = assets_.next_notice(); line.empty())
             assets_.next_notice = nullptr;
@@ -1948,6 +2011,8 @@ screen_action combat_screen::step(screen_context& ctx) {
                         there && (there->coming_in() || there->warning())) {
                         there->stars_ = stars_;
                         drive_hands_on_ = true; // (the way in plays the fall)
+                    } else if (there && there->meeting_open()) {
+                        there->stars_ = stars_; // (an open meeting has no fall: the ship is at once its own)
                     }
                     return screen_action::replace(std::move(next));
                 }
@@ -1992,6 +2057,9 @@ screen_action combat_screen::step(screen_context& ctx) {
     const auto chosen = std::exchange(chosen_, choice::none);
     asked.save_game = asked.save_game || chosen == choice::save;
     asked.load_game = asked.load_game || chosen == choice::load;
+    if (open_meeting_)
+        if (auto led_on = open_meeting_step(ctx, asked))
+            return std::move(*led_on);
     // (The original's pod key leaves a practice fight: here it pauses, and the pause offers to leave.)
     if (chosen == choice::leave || (practice_ && asked.leave_practice && !assets_.on_pause)) {
         palette_.restore(ctx.renderer);

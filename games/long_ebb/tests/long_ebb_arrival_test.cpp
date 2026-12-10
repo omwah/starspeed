@@ -13,6 +13,7 @@
 #include <gtest/gtest.h>
 #include <set>
 #include <string>
+#include <vector>
 
 namespace {
 
@@ -133,6 +134,27 @@ std::set<std::string> said_over(play& game, int ticks = 1600) {
     return lines;
 }
 
+
+/// One line of Harbour's the cockpit put up, as it came: the ticks it was first and last seen.
+struct shown_line {
+    std::string text;
+    int first = 0, last = 0;
+};
+
+/// The lines of Harbour's the cockpit on top shows over the next `ticks`, in the order they come.
+std::vector<shown_line> shown_in_order(play& game, int ticks = 1600) {
+    std::vector<shown_line> lines;
+    for (int tick = 0; tick < ticks; ++tick) {
+        if (const auto* const cockpit = cockpit_of(game); cockpit && of_harbour(cockpit->banner())) {
+            if (lines.empty() || lines.back().text != cockpit->banner())
+                lines.push_back({cockpit->banner(), tick, tick});
+            lines.back().last = tick;
+        }
+        game.walk->run_ticks(1);
+    }
+    return lines;
+}
+
 /// The tug has arrived at Harbour: it is whole, its buoys are six, a Gunner is aboard and the
 /// cockpit there says all three.
 ::testing::AssertionResult harbour_did_all(play& game) {
@@ -193,6 +215,24 @@ TEST(long_ebb_arrival, harbour_does_nothing_while_the_tug_is_in_the_drive) {
     ASSERT_TRUE(nothing_in_the_drive(game));
     ASSERT_TRUE(until_arrived(game));
     EXPECT_TRUE(harbour_did_all(game));
+}
+
+TEST(long_ebb_arrival, a_hull_mended_at_harbour_is_said_first_and_then_the_buoys_each_for_a_while) {
+    SKIP_WITHOUT_LARGE_FILES();
+    play game("starspeed_long_ebb_arrival_in_turn");
+    ASSERT_TRUE(in_need(game));
+    ASSERT_TRUE(set_off(game, harbour));
+    game.walk->run_ticks(2);
+    ASSERT_TRUE(nothing_in_the_drive(game)); // (not a word of Harbour's while the tug is in it)
+    ASSERT_TRUE(until_arrived(game));
+    ASSERT_EQ(tug(game).hull, 100);
+    const auto lines = shown_in_order(game);
+    ASSERT_GE(lines.size(), 2u);
+    EXPECT_EQ(lines[0].text, mended);
+    EXPECT_EQ(lines[1].text, filled);
+    // (A tick is a seventieth of a second: each line stays up for two seconds at the least.)
+    for (std::size_t i = 0; i < 2; ++i)
+        EXPECT_GE(lines[i].last - lines[i].first + 1, 140) << lines[i].text;
 }
 
 TEST(long_ebb_arrival, harbours_lines_are_not_kept_for_another_place) {
