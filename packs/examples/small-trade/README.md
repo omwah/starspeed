@@ -96,10 +96,11 @@ without a word for that reason. Add `ship` and an engine room layout to give the
 
 ## The pictures
 
-The four painted pictures (the title, the ending's dock, the station at Quay and the moon at Wick) were generated for
+The seven painted pictures (the title, the ending's dock, the station at Quay, the moon at Wick, the harbour world of
+Lantern, the rendering colony of Tallow and the volcanic outpost of Ember) were generated for
 this pack with an image-generation tool, from the prompts in `tools/prompts.json`. The original images are far larger
 than the pack and are not in it: `tools/pictures.py` read them from a folder you give it, averaged them down to 640 by
-360, shared one palette between all four and wrote the pictures the pack holds. Run again with the four originals
-(`title.png`, `ending.png`, `station.png`, `moon.png`) in a folder it gives the same files. Everything else drawn
+360, shared one palette between all seven and wrote the pictures the pack holds. Run again with the seven originals
+(`title.png`, `ending.png`, `station.png`, `moon.png`, `lantern.png`, `tallow.png`, `ember.png`) in a folder it gives the same files. Everything else drawn
 (the trading page, the talk's buttons, the frames, the icons, the speakers and the planet) and the fonts are drawn by
 the scripts in `tools/` and make the same files each time.

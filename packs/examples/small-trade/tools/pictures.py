@@ -1,13 +1,14 @@
-"""Turns the four painted pictures into the pack's indexed pictures, with the Python standard library alone.
+"""Turns the seven painted pictures into the pack's indexed pictures, with the Python standard library alone.
 
-    python3 tools/pictures.py <folder holding title.png, ending.png, station.png and moon.png> [<out>]
+    python3 tools/pictures.py <folder holding title.png, ending.png, station.png, moon.png,
+    lantern.png, tallow.png and ember.png> [<out>]
 
-The four originals were made for this pack with an image-generation tool, from the prompts in
+The seven originals were made for this pack with an image-generation tool, from the prompts in
 tools/prompts.json; they are 1672 x 941 pictures in full colour and are not part of the pack (they are
 large, and the pack ships what the game reads). This script is what the pack keeps of them:
 
   1. each original is scaled down to 640 x 360 by averaging the pixels each new pixel covers;
-  2. one palette of 183 colours is made for all four at once (median cut over their colours, each
+  2. one palette of 183 colours is made for all seven at once (median cut over their colours, each
      colour weighted by how many pixels have it), and written to tools/palette.json. The game puts up
      a picture's palette when it shows one, so the pictures share it (see tools/palette.py);
   3. each picture is written as an 8-bit palette picture whose indices lie only in the scenic slots
@@ -18,6 +19,9 @@ large, and the pack ships what the game reads). This script is what the pack kee
          pictures/systems/quay.png        station.png at 320 x 180 (the system page of Quay)
          pictures/systems/wick.png        moon.png at 320 x 180 (the system page of Wick)
          scenes/quay.png, scenes/wick.png the same two at 320 x 180 (the terrain of their talks)
+         pictures/systems/lantern.png     lantern.png at 320 x 180 (the system page of Lantern)
+         pictures/systems/tallow.png      tallow.png at 320 x 180 (the system page of Tallow)
+         pictures/systems/ember.png       ember.png at 320 x 180 (the system page of Ember)
 
 No dithering is used: the pictures are flat paint, and plain indices compress best.
 The same originals give the same files. A different set of originals gives a different palette, and then
@@ -42,6 +46,9 @@ OUTPUTS = {
     "ending": [("scenes/ending_picture.png", 1)],
     "station": [("pictures/systems/quay.png", 2), ("scenes/quay.png", 2)],
     "moon": [("pictures/systems/wick.png", 2), ("scenes/wick.png", 2)],
+    "lantern": [("pictures/systems/lantern.png", 2)],
+    "tallow": [("pictures/systems/tallow.png", 2)],
+    "ember": [("pictures/systems/ember.png", 2)],
 }
 
 

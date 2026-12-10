@@ -2,7 +2,7 @@
 # licence. Written by tools/ledger.py; read by `starspeed-pack check packs/examples/small-trade --provenance
 # packs/examples/small-trade/ASSETS.toml`.
 #
-# The four painted pictures were generated for this pack with an image-generation tool, each from the prompt
+# The seven painted pictures were generated for this pack with an image-generation tool, each from the prompt
 # written above its files below and kept in tools/prompts.json. The originals are not shipped (they are far
 # larger than the pack); tools/pictures.py converts them to the 640 by 360 (and 320 by 180) palette pictures
 # the pack holds. They are released under CC0-1.0 with the rest of the pack.
@@ -20,7 +20,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "README.md"
 generator = "hand-written"
-sha256 = "dd8b0772c7adb278f026f10a1d2821ddc3ab24e12e7ea80bf162fee30dcadf13"
+sha256 = "e0dcef51fa5163ea36a5c662f21fb1e9dffa9fa72558e3ecbba1de226ee0b9e8"
 licence = "CC0-1.0"
 
 [[file]]
@@ -234,7 +234,7 @@ path = "pictures/ending.png"
 generator = "tools/art.py"
 command = "python3 tools/art.py"
 inputs = ["tools/palette.json"]
-sha256 = "224f6bdca290ad76a5a833d31292007714d83fd17b631f7fba6945c91f254c83"
+sha256 = "8b49f359d31a1fadb51a4b07a1889902b7b0f19445fa88b547d91c08b9a07daa"
 licence = "CC0-1.0"
 
 [[file]]
@@ -242,25 +242,52 @@ path = "pictures/frame.png"
 generator = "tools/art.py"
 command = "python3 tools/art.py"
 inputs = ["tools/palette.json"]
-sha256 = "10fc1937ef48fcea542b07be03c4d51842c7a79169d1ded04f379700f7ff0ee9"
+sha256 = "cabc16cc816d16ea3ccc335f0c008164915e640c9c062048982d0b0cfec57176"
+licence = "CC0-1.0"
+
+# prompt: one wide 16:9 retro science-fiction illustration, no text or lettering: a volcanic outpost world with glowing lava rivers and a few small domed huts, cool violet sky with ember-red light, flat painted style
+[[file]]
+path = "pictures/systems/ember.png"
+generator = "generated for this pack with an image-generation tool, then converted by tools/pictures.py"
+command = "python3 tools/pictures.py <folder of the seven generated pictures>"
+inputs = ["tools/prompts.json"]
+sha256 = "2b04bcca27089405a039449a89b210cf5fe618166d47f280bd3dbbf84c542a22"
+licence = "CC0-1.0"
+
+# prompt: one wide 16:9 retro science-fiction illustration, no text or lettering: a calm home world seen from orbit with a warm lit harbour town of many hanging lanterns, deep blue and amber palette, flat painted style
+[[file]]
+path = "pictures/systems/lantern.png"
+generator = "generated for this pack with an image-generation tool, then converted by tools/pictures.py"
+command = "python3 tools/pictures.py <folder of the seven generated pictures>"
+inputs = ["tools/prompts.json"]
+sha256 = "83d8ffad6369dadda5dc8946740e417cb5066fe71d7af72dfa1bd27e9a59b7bf"
 licence = "CC0-1.0"
 
 # prompt: one wide 16:9 retro science-fiction illustration, no text or lettering: the interior-facing view of a busy orbital market station with stacked crates and glowing lanterns, teal and orange palette, flat painted style
 [[file]]
 path = "pictures/systems/quay.png"
 generator = "generated for this pack with an image-generation tool, then converted by tools/pictures.py"
-command = "python3 tools/pictures.py <folder of the four generated pictures>"
+command = "python3 tools/pictures.py <folder of the seven generated pictures>"
 inputs = ["tools/prompts.json"]
-sha256 = "c12e3ea0fd4f593c16e507fa8e4540d7b74395205086db4d213de58c80ad025a"
+sha256 = "829e88bf4f4b8f04b25b828697c7546c372681d3adfad4af1bdccaf3cb0f6e80"
+licence = "CC0-1.0"
+
+# prompt: one wide 16:9 retro science-fiction illustration, no text or lettering: a small frontier colony on a rocky world, rows of candle-wax rendering sheds and tall chimneys glowing at dusk, teal and orange palette, flat painted style
+[[file]]
+path = "pictures/systems/tallow.png"
+generator = "generated for this pack with an image-generation tool, then converted by tools/pictures.py"
+command = "python3 tools/pictures.py <folder of the seven generated pictures>"
+inputs = ["tools/prompts.json"]
+sha256 = "dee802246bafaad42564650e51101e8336624a887443f4b184319fd06e4e5e53"
 licence = "CC0-1.0"
 
 # prompt: one wide 16:9 retro science-fiction illustration, no text or lettering: a lonely frontier moon with a single settlement dome under a huge pale planet in the sky, cool violet palette, flat painted style
 [[file]]
 path = "pictures/systems/wick.png"
 generator = "generated for this pack with an image-generation tool, then converted by tools/pictures.py"
-command = "python3 tools/pictures.py <folder of the four generated pictures>"
+command = "python3 tools/pictures.py <folder of the seven generated pictures>"
 inputs = ["tools/prompts.json"]
-sha256 = "6b637875332c5a71d78caf510406b5165bd047f0ccfa14000364316155850a1b"
+sha256 = "ff08262e8be2336855ad96fa5cf7558b5807cda818fef53c926784280e954957"
 licence = "CC0-1.0"
 
 [[file]]
@@ -268,16 +295,16 @@ path = "pictures/talk_buttons.png"
 generator = "tools/art.py"
 command = "python3 tools/art.py"
 inputs = ["tools/palette.json"]
-sha256 = "b7ceb08158eb909d38eac03c94900c742e49d055cbd5ac95819bf2b8a97a61bf"
+sha256 = "b8595610309870cac2d3b11d11b1b4ed40ec987e409274593bb3e553ff74da18"
 licence = "CC0-1.0"
 
 # prompt: one wide 16:9 retro science-fiction illustration, no text or lettering: a small cargo trading ship approaching a lantern-lit orbital trading post above a ringed planet, deep blue and amber palette, flat painted style
 [[file]]
 path = "pictures/title.png"
 generator = "generated for this pack with an image-generation tool, then converted by tools/pictures.py"
-command = "python3 tools/pictures.py <folder of the four generated pictures>"
+command = "python3 tools/pictures.py <folder of the seven generated pictures>"
 inputs = ["tools/prompts.json"]
-sha256 = "752725376e20494c535b4ddb50ec92fe6ad3b5119c01f393af6038368d86540b"
+sha256 = "77c80b348b520848f1cb2fa8e7b242c11e8856649726bb8ab194821f6268c9bc"
 licence = "CC0-1.0"
 
 [[file]]
@@ -285,7 +312,7 @@ path = "pictures/trade_back.png"
 generator = "tools/art.py"
 command = "python3 tools/art.py"
 inputs = ["tools/palette.json"]
-sha256 = "ffa4c580507b72d285e2f791c903d003944c539fe1b86e13cd4d5a1db25dd63a"
+sha256 = "e6e6f249fcd14d22e97f447fefdc4417811200bed419f8f0188a3c22ee7d9fb9"
 licence = "CC0-1.0"
 
 [[file]]
@@ -293,7 +320,7 @@ path = "pictures/trade_sheet.png"
 generator = "tools/art.py"
 command = "python3 tools/art.py"
 inputs = ["tools/palette.json"]
-sha256 = "1bdf0558eae3e9f091bf0d2a4d0ef2b7ed4ae474bfa604ebf65f68b23e5c83c3"
+sha256 = "620a9517db5d0abf63a178956a7cfe021a0cc4a7dc6c7ea5bea7b7b56daa6d05"
 licence = "CC0-1.0"
 
 [[file]]
@@ -360,9 +387,9 @@ licence = "CC0-1.0"
 [[file]]
 path = "scenes/ending_picture.png"
 generator = "generated for this pack with an image-generation tool, then converted by tools/pictures.py"
-command = "python3 tools/pictures.py <folder of the four generated pictures>"
+command = "python3 tools/pictures.py <folder of the seven generated pictures>"
 inputs = ["tools/prompts.json"]
-sha256 = "366871cc616bdd6f137a5d9703112908aac32b179d16fcbf161e146292ef203d"
+sha256 = "a4c1dc52b94ea1ea663b2d921a76d6b6cb98ad94ffdf64e4b2a567833d135c37"
 licence = "CC0-1.0"
 
 [[file]]
@@ -375,9 +402,9 @@ licence = "CC0-1.0"
 [[file]]
 path = "scenes/quay.png"
 generator = "generated for this pack with an image-generation tool, then converted by tools/pictures.py"
-command = "python3 tools/pictures.py <folder of the four generated pictures>"
+command = "python3 tools/pictures.py <folder of the seven generated pictures>"
 inputs = ["tools/prompts.json"]
-sha256 = "c12e3ea0fd4f593c16e507fa8e4540d7b74395205086db4d213de58c80ad025a"
+sha256 = "829e88bf4f4b8f04b25b828697c7546c372681d3adfad4af1bdccaf3cb0f6e80"
 licence = "CC0-1.0"
 
 [[file]]
@@ -391,7 +418,7 @@ path = "scenes/quayfolk.png"
 generator = "tools/art.py"
 command = "python3 tools/art.py"
 inputs = ["tools/palette.json"]
-sha256 = "c91a1ead995d9cc7222376d640fc6c8c50ccd597de728be29c849f6b71496dfb"
+sha256 = "4009dcb76bd426900f312624201a5c484a62a48df9cdb31214a46e773126b456"
 licence = "CC0-1.0"
 
 [[file]]
@@ -404,9 +431,9 @@ licence = "CC0-1.0"
 [[file]]
 path = "scenes/wick.png"
 generator = "generated for this pack with an image-generation tool, then converted by tools/pictures.py"
-command = "python3 tools/pictures.py <folder of the four generated pictures>"
+command = "python3 tools/pictures.py <folder of the seven generated pictures>"
 inputs = ["tools/prompts.json"]
-sha256 = "6b637875332c5a71d78caf510406b5165bd047f0ccfa14000364316155850a1b"
+sha256 = "ff08262e8be2336855ad96fa5cf7558b5807cda818fef53c926784280e954957"
 licence = "CC0-1.0"
 
 [[file]]
@@ -420,7 +447,7 @@ path = "scenes/wickers.png"
 generator = "tools/art.py"
 command = "python3 tools/art.py"
 inputs = ["tools/palette.json"]
-sha256 = "9858e71e420d258ef7299d73cadb3754bdd576e85e03c914610f914eddea0682"
+sha256 = "b80635e430e72f0fbba422fcf552eff52a6d0f947a6dba1c92f210681c86a9c1"
 licence = "CC0-1.0"
 
 [[file]]
@@ -450,7 +477,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "tools/art.py"
 generator = "hand-written"
-sha256 = "e934a95bf9b320fbd3ed9a40b186f14b2202a9034bc4e626faaab46b5750a417"
+sha256 = "e8373bd3ca130e258c7e0b681fedb571779b0962571c619d7d9a80af6ff8461b"
 licence = "CC0-1.0"
 
 [[file]]
@@ -462,27 +489,27 @@ licence = "CC0-1.0"
 [[file]]
 path = "tools/ledger.py"
 generator = "hand-written"
-sha256 = "d8adc5e984cc59c1831c62f58a811aa66ae0435681ffb1c50a30f50ebe8c38cd"
+sha256 = "03b0497fb9a170e936707c98f8d2a10e761e4b32139e61127fc5bd4fa8c48484"
 licence = "CC0-1.0"
 
 [[file]]
 path = "tools/palette.json"
 generator = "tools/pictures.py"
-command = "python3 tools/pictures.py <folder of the four generated pictures>"
+command = "python3 tools/pictures.py <folder of the seven generated pictures>"
 inputs = ["tools/prompts.json"]
-sha256 = "fc79d44b836b8858fe2939614b56ffb222dc16cff644056abb2bbb7f36a170c3"
+sha256 = "52ed8d07e84a905ad6802cdf2bdfc0eff2216f46474e4651caeebbf3b29d4f2b"
 licence = "CC0-1.0"
 
 [[file]]
 path = "tools/palette.py"
 generator = "hand-written"
-sha256 = "75335b7cd66ff47cafe35eae52a94c08643fc2be1d18c445de4fba8b68a5611b"
+sha256 = "96a730f7d9c48288b64bd2c08c5e34068c09b90680825b537bb5b2b75260f41f"
 licence = "CC0-1.0"
 
 [[file]]
 path = "tools/pictures.py"
 generator = "hand-written"
-sha256 = "076f5f2d546c509dffc2c381578169997189de008f3f9522b2d954990872ef38"
+sha256 = "b71d1d1027f78b318066c14bdd87d705c9a810a163e26eec40164c2433250579"
 licence = "CC0-1.0"
 
 [[file]]
@@ -494,7 +521,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "tools/prompts.json"
 generator = "hand-written"
-sha256 = "0e15d6def69aff5841baa44dea46a7e55f64ff487a3351a7bb421bda30845556"
+sha256 = "4e3f61f5b2580ac5ffa0173fc51dc2ad1bc16b5fda164bbe4809fdd2004b09e1"
 licence = "CC0-1.0"
 
 [[file]]

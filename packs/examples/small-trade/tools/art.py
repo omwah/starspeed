@@ -1,5 +1,5 @@
 """Draws the pack's drawn pictures with the Python standard library alone: every picture that is not one of
-the four painted ones (those are made by tools/pictures.py).
+the seven painted ones (those are made by tools/pictures.py).
 
     python3 tools/art.py [<out folder: the pack's directory>]
 

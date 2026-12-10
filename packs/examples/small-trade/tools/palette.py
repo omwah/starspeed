@@ -9,7 +9,7 @@ the same 256 entries and the colours do not change from screen to screen:
     96-215     scenic colours
     216-255    the colours of the drawn parts: frames, buttons, icons, words
 
-The scenic colours are made from the four painted pictures by tools/pictures.py and kept in
+The scenic colours are made from the seven painted pictures by tools/pictures.py and kept in
 tools/palette.json (a list of [r, g, b] for the 183 scenic slots, in slot order).
 """
 import json
