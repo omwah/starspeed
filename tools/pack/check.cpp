@@ -102,6 +102,7 @@ public:
             check_front_end();
             check_layout_names();
             check_screens();
+            check_system_pictures();
             check_dialogs();
             if (found_.empty())
                 check_start();
@@ -746,6 +747,45 @@ private:
                     "; give what is missing, or " +
                     (listed ? "leave '" + owner + "' out of 'subsystems'"
                             : "give 'subsystems' and leave '" + owner + "' out of it"));
+        }
+    }
+
+    /// A system's picture that the system page looks for and the pack does not have. The page looks
+    /// for `pictures/<folder>/<the system's name in lower case>.png` where `layouts/system_view.json`
+    /// gives a `picture` area; a game with no system view, or with no such area, looks for none.
+    void check_system_pictures() {
+        if (!whole_ || !numbers_read_)
+            return;
+        const auto& listed = manifest_->subsystems;
+        if (listed && std::ranges::find(*listed, std::string(games::common::owner_of_screen(
+                                                     "system_view"))) == listed->end())
+            return; // (the game leaves the system view out)
+        if (!gp::content_lacks(content(), "system_view").empty() || !content().gives_system_view())
+            return; // (the screen is not made, which check_screens says)
+        const auto& area = content().system_view().picture;
+        if (!area)
+            return;
+        for (const int n : cluster_numbers_) {
+            const std::string file = "clusters/" + std::to_string(n) + ".json";
+            if (lfs_.contains(vfs::normalise_path(file)))
+                continue;
+            const auto cluster = lazy_->cluster(n);
+            if (!cluster || !*cluster)
+                continue;
+            for (std::size_t i = 0; i < (*cluster)->systems.size(); ++i) {
+                std::string name = (*cluster)->systems[i].name;
+                std::ranges::transform(name, name.begin(), [](unsigned char ch) {
+                    return static_cast<char>(std::tolower(ch));
+                });
+                const std::string path = "pictures/" + area->folder + "/" + name + ".png";
+                if (has(path) || lfs_.contains(vfs::normalise_path(path)) ||
+                    content().picture(area->folder + "/" + name))
+                    continue;
+                add(file, "system " + std::to_string(i) + " ('" + (*cluster)->systems[i].name + "')",
+                    "the system page looks for the picture " + path +
+                        " (the 'picture' of layouts/system_view.json) and the pack has none: add "
+                        "that picture, or leave 'picture' out of the layout");
+            }
         }
     }
 

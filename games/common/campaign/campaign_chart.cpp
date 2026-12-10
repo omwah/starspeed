@@ -13,7 +13,14 @@
 
 namespace starspeed::games::common {
 
-namespace {} // namespace
+namespace {
+
+/// An outcome of a pack's ending record that has no words but gives its own picture (`scene` or `cut`).
+bool gives_picture_only(const ending_outcome_record& outcome) {
+    return outcome.paragraphs.empty() && (!outcome.scene.empty() || outcome.cut);
+}
+
+} // namespace
 
 namespace {
 constexpr int trap_harm = 10;           // what a tampered drive does to the ship
@@ -117,15 +124,23 @@ std::string campaign::ending_problem() {
         (at >= 0 && !layout.outcomes[static_cast<std::size_t>(at)].paragraphs.empty()))
         return {};
     // (Else the page is made from the original's sentence plan, and a pack has no words for it.)
+    if (!ending_plan_complete()) {
+        // (An outcome that gives its picture and no words is shown as its picture alone.)
+        if (at >= 0 && gives_picture_only(layout.outcomes[static_cast<std::size_t>(at)]))
+            return {};
+        return "the outcome " + shown +
+               " of layouts/ending.json has no 'paragraphs' and no picture, and the game has no "
+               "other words for its ending: give it 'paragraphs', or its picture ('scene' or 'cut')";
+    }
+    return {};
+}
+
+bool campaign::ending_plan_complete() {
     ending_words plan;
     if (auto words = content_->ending_words())
         plan.file = std::move(*words);
     plan.program = ending_part().ending_program_words;
-    if (!plan.complete())
-        return "the outcome " + shown +
-               " of layouts/ending.json has no 'paragraphs', and the game has no other words for "
-               "its ending: give it 'paragraphs'";
-    return {};
+    return plan.complete();
 }
 
 bool campaign::has_conversation(int species) const {
@@ -159,6 +174,12 @@ std::unique_ptr<ui::screen> campaign::ending_screen_of(const ending_state& state
             ending_page page;
             page.paragraphs = declared.paragraphs;
             page.prompt = declared.prompt;
+            return make_ending_screen(std::move(page), at, declared.scene);
+        }
+        if (gives_picture_only(declared) && !ending_plan_complete()) {
+            // (No words anywhere, but the picture is given: it is shown alone, with no page.)
+            ending_page page;
+            page.picture_only = true;
             return make_ending_screen(std::move(page), at, declared.scene);
         }
         if (!outcome.name.empty()) {

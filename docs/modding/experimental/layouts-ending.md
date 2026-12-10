@@ -59,7 +59,13 @@ name the record does not declare is refused when it is asked for, and the ending
 of at most 1000 bytes) is the page of its words, and `prompt` the line that asks for a key; an outcome without them has
 the page the game's rules make for it: in the original games, their sentence plan. A pack has no words for that plan,
 so in a pack an outcome with no `paragraphs` has no page unless the rules of a module of the program write one (see
-below; a Lua script cannot, as it has no override for the outcome). `starspeed --walk` says so. `scene` is the
+below; a Lua script cannot, as it has no override for the outcome). **An outcome may give only its picture:** with
+`scene` or `cut` and no `paragraphs`, the ending shows no words page at all. The scene plays, then the planet (or the
+outcome's `cut`) rises and its colours change, as for any outcome; a key leaves it once the colours are held (as
+for an outcome with words), and then the game goes back to its title. An outcome with neither `paragraphs` nor
+`scene` or `cut` is a problem: `starspeed --walk` and `--ending` say `the outcome 'x' of layouts/ending.json has no
+'paragraphs' and no picture`, and what to give. (This holds for a game with no sentence plan of its own, which is a
+pack's; the original games and a module that writes its page are not changed.) `scene` is the
 animation it plays instead of the ending's own; without it the ending's own plays. `cut` (x, y, width, height) is its own part of the
 ending's picture, which rises in the planet's place and along the planet's path; without it the planet's `cut` does. An outcome number past the list is kept within it, so its cut and its fades come
 from the same outcome.

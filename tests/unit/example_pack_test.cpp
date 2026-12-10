@@ -88,6 +88,39 @@ std::string expected_screen(const fs::path& recording) {
     return {};
 }
 
+/// A copy of the example in a folder of this test's, to break.
+fs::path copy_of_example(const std::string& name) {
+    const fs::path to = starspeed::test_files::temp_root() / "example_pack" / name;
+    fs::remove_all(to);
+    fs::create_directories(to.parent_path());
+    fs::copy(example, to, fs::copy_options::recursive);
+    return to;
+}
+
+void write(const fs::path& file, const std::string& text) {
+    fs::create_directories(file.parent_path());
+    std::ofstream(file, std::ios::binary) << text;
+}
+
+/// Whether some problem names `file` and a place with `place` in it, and says `what`.
+bool has_problem(const std::vector<problem>& found, std::string_view file, std::string_view place,
+                 std::string_view what) {
+    return std::ranges::any_of(found, [&](const problem& p) {
+        return p.file == file && p.place.find(place) != std::string::npos &&
+               p.what.find(what) != std::string::npos;
+    });
+}
+
+/// Gives the copy's one ending outcome the text `outcome` (after its name and passes).
+void set_outcome(const fs::path& pack, const std::string& outcome) {
+    auto text = text_of(pack / "layouts/ending.json");
+    const auto at = text.find("\"outcomes\"");
+    ASSERT_NE(at, std::string::npos);
+    text.erase(at);
+    text += "\"outcomes\": [{\"name\": \"dawn_berth\", \"passes\": [[0], []]" + outcome + "}]}\n";
+    write(pack / "layouts/ending.json", text);
+}
+
 } // namespace
 
 TEST(example_pack, the_pack_passes_the_check) {
@@ -120,6 +153,58 @@ TEST(example_pack, the_ending_is_made_and_written_as_a_picture) {
     EXPECT_EQ(launch(example, "--ending --shot " + quoted(shot), said), 0) << said;
     EXPECT_TRUE(fs::is_regular_file(shot)) << said;
     EXPECT_GT(fs::exists(shot) ? fs::file_size(shot) : 0u, 1000u);
+}
+
+TEST(example_pack, the_check_reports_each_system_picture_the_page_looks_for_and_does_not_find) {
+    const auto pack = copy_of_example("no_system_pictures");
+    for (const char* name : {"lantern", "quay", "wick"})
+        fs::remove(pack / "pictures/systems" / (std::string(name) + ".png"));
+    const auto found = check_pack(pack);
+    EXPECT_TRUE(has_problem(found, "clusters/1.json", "'Lantern'", "pictures/systems/lantern.png"))
+        << all_of(found);
+    EXPECT_TRUE(has_problem(found, "clusters/1.json", "'Quay'", "pictures/systems/quay.png"))
+        << all_of(found);
+    EXPECT_TRUE(has_problem(found, "clusters/1.json", "'Wick'", "pictures/systems/wick.png"))
+        << all_of(found);
+    EXPECT_EQ(found.size(), 3u) << all_of(found); // (once for each; Tallow and Ember have theirs)
+}
+
+TEST(example_pack, a_game_with_no_system_page_picture_is_told_nothing_of_system_pictures) {
+    const auto pack = copy_of_example("no_system_picture_area");
+    fs::remove_all(pack / "pictures/systems");
+    fs::remove(pack / "layouts/system_view.json");
+    const auto found = check_pack(pack);
+    EXPECT_FALSE(std::ranges::any_of(found, [](const problem& p) {
+        return p.what.find("pictures/systems") != std::string::npos;
+    })) << all_of(found);
+}
+
+TEST(example_pack, an_ending_outcome_that_gives_a_picture_and_no_words_is_accepted_and_shown) {
+    const auto pack = copy_of_example("picture_only_ending");
+    set_outcome(pack, ", \"cut\": [0, 0, 220, 220]");
+    const auto found = check_pack(pack);
+    EXPECT_TRUE(found.empty()) << all_of(found);
+    std::string said;
+    EXPECT_EQ(launch(pack, "--walk", said), 0) << said;
+    EXPECT_NE(said.find("walk: ending: made"), std::string::npos) << said;
+    const fs::path shot = starspeed::test_files::temp_root() / "example_pack" / "picture_only.png";
+    fs::remove(shot);
+    EXPECT_EQ(launch(pack, "--ending --shot " + quoted(shot), said), 0) << said;
+    EXPECT_TRUE(fs::is_regular_file(shot)) << said;
+    EXPECT_GT(fs::exists(shot) ? fs::file_size(shot) : 0u, 1000u);
+}
+
+TEST(example_pack, an_ending_outcome_with_neither_words_nor_a_picture_is_refused_saying_what_to_give) {
+    const auto pack = copy_of_example("no_words_no_picture_ending");
+    set_outcome(pack, "");
+    std::string said;
+    EXPECT_EQ(launch(pack, "--walk", said), 1) << said;
+    EXPECT_NE(said.find("walk: ending: not made: the outcome 'dawn_berth' of layouts/ending.json has "
+                        "no 'paragraphs' and no picture, and the game has no other words for its "
+                        "ending: give it 'paragraphs', or its picture ('scene' or 'cut')"),
+              std::string::npos)
+        << said;
+    EXPECT_EQ(launch(pack, "--ending --shot " + quoted(pack / "x.png"), said), 1) << said;
 }
 
 TEST(example_pack, the_pack_has_a_recording_for_each_part_of_the_game) {

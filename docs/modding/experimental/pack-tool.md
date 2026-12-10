@@ -49,6 +49,10 @@ key, a page, a step, a node, or `(file)` for the whole of it) and what is wrong.
   having none of their files: the game has a plain page of its own for each, which a system's page opens. A pack
   that gives some of their files must give all they need. Nothing is reported for a subsystem the game leaves out,
   or when the pack's numbers or content could not be read (that is told on its own).
+- **System pictures**: where `layouts/system_view.json` gives a `picture` area, the system page looks for
+  `pictures/<folder>/<the system's name in lower case>.png`. Each system of each cluster whose picture the pack lacks
+  is one problem, naming the cluster's file, the system and the path. A game that leaves the system view out, or whose
+  layout gives no `picture`, is told nothing.
 - **Names that lead nowhere**: a picture a menu page, a sequence or a layout names must be in `pictures/`; a font a
   layout names must be in `fonts/`; a line that starts a game in a cluster must name a cluster the pack has; a sound a
   sequence plays must be a cue of `cues.json`; a recording, MIDI file or SoundFont a cue names must be a file of the

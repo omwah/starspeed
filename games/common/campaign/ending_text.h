@@ -34,6 +34,9 @@ struct ending_page {
     /// Hyperspeed: after the colours have changed, these are set over the planet and a key is waited for
     /// (instead of the planet being carried off).
     std::string closing_title, closing_line;
+    /// A pack's outcome that gives its picture and no words: there is no page, and the scene goes
+    /// on to the planet.
+    bool picture_only = false;
     /// Hyperspeed: an animation played after that, to its end or a key (its file's name; empty for none).
     std::string closing_scene;
 };

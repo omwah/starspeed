@@ -76,8 +76,8 @@ Which codes work depends on the page. Replayed on the example and on a pack made
 1. `layouts/trade.json` has three lists with one entry for each item of `rules/items.json`:
    `items.pictures`, `words.items` and `words.about`
    ([lists](layouts-trade.md#lists-with-one-entry-per-item)).
-2. Every outcome of `layouts/ending.json` needs `paragraphs` (its `prompt` goes with it).
-   `check` does not see this; `--walk` does.
+2. Every outcome of `layouts/ending.json` needs `paragraphs` (its `prompt` goes with it), or its
+   picture alone (`scene` or `cut`, no words page). `check` does not see this; `--walk` does.
 3. Species numbers start at 2 (1 is the player's people).
 
 ## 7. `format`
@@ -101,12 +101,13 @@ The start of each message, as `check` or `--walk` prints it.
 |---|---|
 | `there is no scenes/ending.json, the ending's scene` | add it, or drop `ending` in `subsystems` |
 | `there is no layouts/ending.json, the ending's layout` | the same, for the layout |
-| `has no 'paragraphs'`, `'prompt' goes with 'paragraphs'` | give the outcome `paragraphs` |
+| `has no 'paragraphs' and no picture` | give the outcome `paragraphs`, or a `cut` |
+| `'prompt' goes with 'paragraphs'` | give the outcome `paragraphs` |
 | `the game has 6 items (rules/items.json), and these lists need one` | fix the list it names |
 | `there is no such file; [program] conversations in game.toml` | fix the name or add the file |
 | `this game needs pack format 2, and this starspeed reads packs up to` | use a newer starspeed |
 | `there is nothing called 'formt'` | a misspelt name; fix it |
 | `'id' must be 1 to 40 lower-case letters, digits, '-' or '_'` | rewrite `id` |
 | `a species needs a "number" from 2 and a "name"` | number from 2 |
-| `the system page has no picture pictures/systems/` | add it (`--walk` says; `check` is silent) |
+| `the system page looks for the picture pictures/systems/` | add that picture (`--walk` too) |
 | `this game cannot show the settings` after another line | fix the other line first |

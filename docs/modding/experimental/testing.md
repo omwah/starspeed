@@ -110,7 +110,7 @@ It prints a line for each, then a count:
     walk: chart: made
     walk: system_view (Alpha): made
     walk: trade (species 2, sedge): made
-    walk: ending: not made: the outcome 'foothold' of layouts/ending.json has no 'paragraphs', and the game has no other words for its ending: give it 'paragraphs'
+    walk: ending: not made: the outcome 'foothold' of layouts/ending.json has no 'paragraphs' and no picture, and the game has no other words for its ending: give it 'paragraphs', or its picture ('scene' or 'cut')
     walk: 7 made, 1 not made
 
 A screen can be `made`; `not made` with the reason, where the game can name one (the ending always can); `withheld

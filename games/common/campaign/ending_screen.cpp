@@ -162,6 +162,10 @@ void ending_screen::upload_text_colour(int level) {
 }
 
 void ending_screen::begin_page() {
+    if (assets_.page.picture_only) { // (no words: the picture is all there is)
+        begin_planet();
+        return;
+    }
     phase_ = phase::page_in;
     ticks_ = 0;
     upload_text_colour(0);

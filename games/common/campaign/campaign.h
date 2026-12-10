@@ -538,6 +538,8 @@ private:
     /// The page the original's sentence plan makes for the outcome, over the ending's scene.
     std::unique_ptr<ui::screen> ending_screen_of_words(const ending_state& state,
                                                        const ending_outcome& outcome);
+    /// Whether the original's sentence plan has all the words it needs (a pack has none).
+    bool ending_plan_complete();
     hooks::game_pages& pages_service() const {
         return *ext::service_ref<hooks::game_pages>(*services_);
     }

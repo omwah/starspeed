@@ -1014,3 +1014,28 @@ TEST(ending_layout, an_outcome_past_the_originals_three_runs_its_own_fades) {
         EXPECT_GT(screen->colour(63)[2], 50) << variant << ": the blue one is";
     }
 }
+
+// ------------------------------------------------------------------ an outcome of the picture alone
+
+TEST(ending_layout, an_outcome_that_gives_only_its_picture_has_no_page_and_can_be_left) {
+    auto a = assets_for(original());
+    a.page = {};
+    a.page.picture_only = true;
+    run shown(std::move(a), core::shared_rng(7));
+    bool page_seen = false, held = false;
+    int ticks = 0;
+    for (; ticks < 40000 && shown.session.screens().top() == shown.screen; ++ticks) {
+        const auto now = shown.screen->current();
+        page_seen = page_seen || now == phase::page_in || now == phase::page_wait ||
+                    now == phase::page_out;
+        if (now == phase::hold) {
+            held = true;
+            shown.session.tap("key:return"); // (a key leaves the held picture)
+        } else {
+            shown.session.tick();
+        }
+    }
+    EXPECT_FALSE(page_seen) << "an outcome with no words has no page";
+    EXPECT_TRUE(held) << "the planet still rises and its colours still change";
+    EXPECT_NE(shown.session.screens().top(), shown.screen) << "the ending is left, in " << ticks;
+}
