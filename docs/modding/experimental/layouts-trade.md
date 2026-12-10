@@ -9,6 +9,15 @@ The page is laid out in a space of its own (`"space": [across, down]`, from 16 t
 `"square"`): every place in the file is in its units, and so is the pointer. A record made for 1280 by 720 works
 as one made for 320 by 200 does; how many pixels a unit takes is the window's business.
 
+## Lists with one entry per item
+
+Three lists need exactly one entry for each item of the game's [list of items](items.md) (`rules/items.json`; 23 in
+the original games): `items.pictures` (which cut each item has), `words.items` (the names) and, if the page has it,
+`words.about`. A pack with 14 items gives 14 in each. The checker (and the launcher) tells every list of the wrong
+length in one message, with the length it found and the number of items the game has. `items.cuts` is not tied to the
+item count: it may hold any number of cuts from 1 to 256, and each entry of `items.pictures` must be below that number
+(with 2 cuts, a picture is 0 or 1).
+
 ## What the record holds
 
 | Key | What it is |

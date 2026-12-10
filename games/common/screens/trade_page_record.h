@@ -4,8 +4,10 @@
 #include "core/error.h"
 #include "games/common/screens/trade_page.h"
 
+#include <nlohmann/json_fwd.hpp>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace starspeed::games::screens {
 
@@ -21,9 +23,20 @@ core::result<trade_page::assets>
 read_trade_page_record(std::string_view text, const std::string& file,
                        std::size_t items = trade::item_table::original()->size());
 
+/// What is wrong with the lists of a record that need an entry for each item: `counts` has each of
+/// `items.pictures`, `words.items` and `words.about` (if given) whose length is not `items` (or that
+/// is not a list), as `items.pictures has 23`; `indexes` has each picture that is not one of the
+/// cuts, as `items.pictures[3]: is 5, and items.cuts has only 2 cuts (...)`.
+struct trade_page_list_problems {
+    std::vector<std::string> counts;
+    std::vector<std::string> indexes;
+};
+trade_page_list_problems trade_page_list_lengths(const nlohmann::json& record, std::size_t items);
+
 /// What is wrong with a page's record for a game's list of items (empty: nothing): an item whose
 /// family no table of the page is named for, goods in the components table or parts in the
-/// resources table, or carried goods where the page has one table only.
+/// resources table, or carried goods where the page has one table only. Every such item is told,
+/// separated by "; ".
 std::string trade_page_items_problem(const trade_page_layout& layout,
                                      const trade::item_table& items);
 

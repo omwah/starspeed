@@ -83,6 +83,7 @@
       }
     },
     "symbols": {
+      "description": "The mark of each species' systems (the header byte a system of that species is drawn with): entry n is for species n, counted from 0, so a pack whose systems name species up to 4 needs 5 entries. Leave it out and no species has a mark; the pack tool then does not check the species of the systems against it.",
       "type": "array",
       "items": {
         "type": "integer",

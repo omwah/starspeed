@@ -84,7 +84,7 @@
       "type": "object", "additionalProperties": false, "required": ["cuts", "pictures"],
       "properties": {
         "cuts": {"description": "The items' pictures, as rectangles of the sheet.", "type": "array", "minItems": 1, "maxItems": 256, "items": {"$ref": "#/$defs/rect"}},
-        "pictures": {"description": "Which of the cuts each item has: one for each item of the game's list (23 in the original games; the reader is told how many).", "type": "array", "minItems": 1, "maxItems": 64, "items": {"type": "integer", "minimum": 0, "maximum": 255}}
+        "pictures": {"description": "Which of the cuts each item has: one for each item of rules/items.json (23 in the original games). Each entry must be below the number of cuts.","type": "array", "minItems": 1, "maxItems": 64, "items": {"type": "integer", "minimum": 0, "maximum": 255}}
       }
     },
     "page": {
@@ -204,8 +204,8 @@
             "no_use": {"description": "The people buy nothing the ship holds.", "$ref": "#/$defs/words"}
           }
         },
-        "items": {"description": "The items' names, for the caption: one for each item of the game's list (23 in the original games).", "type": "array", "minItems": 1, "maxItems": 64, "items": {"$ref": "#/$defs/words"}},
-        "about": {"description": "Optional. A short line about each item, said in the caption in the item's name's place (an empty line: the name). One for each item of the game's list; each is drawn on one line, so keep it within the caption's width.", "type": "array", "minItems": 1, "maxItems": 64, "items": {"$ref": "#/$defs/words"}}
+        "items": {"description": "The items' names, for the caption: one for each item of rules/items.json (23 in the original games).", "type": "array", "minItems": 1, "maxItems": 64, "items": {"$ref": "#/$defs/words"}},
+        "about": {"description": "Optional. A short line about each item, said in the caption in the item's name's place (an empty line: the name). One for each item of rules/items.json; each is drawn on one line, so keep it within the caption's width.", "type": "array", "minItems": 1, "maxItems": 64, "items": {"$ref": "#/$defs/words"}}
       }
     }
   },

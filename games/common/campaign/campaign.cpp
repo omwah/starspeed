@@ -192,12 +192,34 @@ core::result<std::unique_ptr<campaign>> campaign::load_with(const vfs::vfs& file
 
     // The species that can be talked to: each has a dialogue file and a state machine transcribed
     // from the original; `species.json` lists them.
-    const auto index =
-        conversations.empty()
-            ? nlohmann::json::array()
-            : nlohmann::json::parse(dialog_text(files, conversations), nullptr, false);
-    if (!index.is_array())
-        return fail(errc::bad_format, "dialog/" + conversations + ".json is not a list");
+    nlohmann::json index = nlohmann::json::array();
+    if (!conversations.empty()) {
+        // (A file of the game's `dialog/`, else the build's own: with neither there is no list.)
+        const std::string where = "dialog/" + conversations + ".json";
+        if (!files.exists(where) && dialogs::shipped(conversations).empty())
+            return fail(errc::not_found,
+                        where + ": there is no such file; [program] conversations in game.toml (or "
+                                "game.json) names it: give the list of the game's conversations "
+                                "there, or remove the name");
+        try {
+            index = nlohmann::json::parse(dialog_text(files, conversations));
+        } catch (const nlohmann::json::parse_error& bad) {
+            return fail(errc::bad_format,
+                        where + ": is not JSON (at byte " + std::to_string(bad.byte) + ")");
+        }
+        if (!index.is_array()) {
+            const char* is = index.is_object()    ? "an object"
+                             : index.is_string()  ? "text"
+                             : index.is_number()  ? "a number"
+                             : index.is_boolean() ? "true or false"
+                                                  : "null";
+            return fail(errc::bad_format,
+                        where + ": must be a list of conversations, one object for each "
+                                "({\"cluster\": 1, \"species\": 2, \"graph\": \"<a file of "
+                                "dialog/>\", \"bin\": \"<its words file>\"}); it is " +
+                            is);
+        }
+    }
     if (const auto old = old_names::used_in(index); !old.empty())
         return fail(errc::bad_format, std::string("dialog/") + conversations + ".json: '" + old +
                                           "' is now '" + old_names::renamed(old) + "'");

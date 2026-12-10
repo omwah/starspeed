@@ -8,6 +8,7 @@
 #include "games/builtin_modules.h"
 #include "games/common/campaign/subsystem.h"
 #include "games/common/dialog/dialog.h"
+#include "games/common/dialog/shipped_dialogs.h"
 #include "games/common/hooks/game_data.h"
 #include "games/common/old_names.h"
 #include "games/common/host/game_host.h"
@@ -322,6 +323,14 @@ private:
     }
 
     /// Every cluster reads, and names the species the pack has.
+    /// The highest species a system of `cluster` names.
+    static std::size_t highest_species(const auto& cluster) {
+        std::size_t most = 0;
+        for (const auto& system : cluster.systems)
+            most = std::max<std::size_t>(most, system.species);
+        return most;
+    }
+
     void check_clusters() {
         for (const auto& path : in_folder("clusters", ".json")) {
             const std::string stem = stem_of(path);
@@ -350,9 +359,14 @@ private:
                 const auto& system = (*cluster)->systems[i];
                 if (system.species >= symbols.size())
                     add(path, "system " + std::to_string(i) + " ('" + system.name + "')",
-                        "species " + std::to_string(system.species) + " is not one of the pack's " +
+                        "species " + std::to_string(system.species) +
+                            " has no entry in 'symbols' of content/world_names.json: the list is "
+                            "indexed by species number from 0, so it needs at least " +
+                            std::to_string(system.species + 1) + " entries and has " +
                             std::to_string(symbols.size()) +
-                            " (content/world_names.json lists them in 'symbols')");
+                            "; give entries up to the highest species a system names (" +
+                            std::to_string(highest_species(**cluster)) +
+                            " here), or leave 'symbols' out");
             }
         }
         if (cluster_numbers_.empty())
@@ -738,6 +752,20 @@ private:
     /// The conversations in `dialog/`: each reads, every part of it can be reached, and every
     /// choice leads somewhere.
     void check_dialogs() {
+        // (The index the game names: the launcher reads it, and tells it as it is told here.)
+        std::string index_path;
+        {
+            games::hooks::game_data data;
+            if (gp::apply_pack_options(data, *manifest_) && !data.program.conversations.empty()) {
+                const std::string& name = data.program.conversations;
+                index_path = "dialog/" + name + ".json";
+                if (!has(index_path) && games::dialogs::shipped(name).empty())
+                    add(index_path, "(file)",
+                        "there is no such file; [program] conversations in game.toml (or "
+                        "game.json) names it: give the list of the game's conversations there, "
+                        "or remove the name");
+            }
+        }
         for (const auto& path : in_folder("dialog", ".json")) {
             if (lfs_.contains(vfs::normalise_path(path)))
                 continue;
@@ -745,6 +773,23 @@ private:
             if (!text)
                 continue;
             const auto in = json::parse(*text, nullptr, false);
+            if (path == index_path && (in.is_discarded() || !in.is_array())) {
+                if (in.is_discarded()) {
+                    add(path, "(file)", "is not JSON");
+                    continue;
+                }
+                const char* is = in.is_object()    ? "an object"
+                                 : in.is_string()  ? "text"
+                                 : in.is_number()  ? "a number"
+                                 : in.is_boolean() ? "true or false"
+                                                   : "null";
+                add(path, "(file)",
+                    std::string("must be a list of conversations, one object for each "
+                                "({\"cluster\": 1, \"species\": 2, \"graph\": \"<a file of "
+                                "dialog/>\", \"bin\": \"<its words file>\"}); it is ") +
+                        is);
+                continue;
+            }
             if (!in.is_discarded() && in.is_array()) {
                 check_conversation_index(path, in);
                 continue;

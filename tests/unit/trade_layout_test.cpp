@@ -489,8 +489,9 @@ TEST(trade_page_record, refuses_what_it_does_not_know_naming_the_file_and_the_pl
                         "page.left_rows: must be a list of 7 to 64"));
     EXPECT_TRUE(refused([](json& j) { j["resources"]["hits"].erase(0); },
                         "resources.hits: must be a list of 14"));
-    EXPECT_TRUE(refused([](json& j) { j["items"]["pictures"][0] = 23; },
-                        "items.pictures[0]: must be a whole number from 0 to 22"));
+    EXPECT_TRUE(refused(
+        [](json& j) { j["items"]["pictures"][0] = 23; },
+        "items.pictures[0]: is 23, and items.cuts has only 23 cuts (a picture is from 0 to 22)"));
     EXPECT_TRUE(refused([](json& j) { j["pictures"]["sheet"] = "../sheet"; },
                         "pictures.sheet: must be a plain name"));
     EXPECT_TRUE(refused([](json& j) { j["space"] = json::array({8, 200}); },
@@ -498,7 +499,8 @@ TEST(trade_page_record, refuses_what_it_does_not_know_naming_the_file_and_the_pl
     EXPECT_TRUE(
         refused([](json& j) { j["shape"] = "round"; }, "shape: must be \"tall\" or \"square\""));
     EXPECT_TRUE(refused([](json& j) { j["words"]["items"].erase(0); },
-                        "words.items: must be a list of 23"));
+                        "the game has 23 items (rules/items.json), and these lists need one entry "
+                        "for each, but words.items has 22"));
     EXPECT_TRUE(refused([](json& j) { j["page"]["button_moves"][0] = 7; },
                         "page.button_moves[0]: must be a whole number from 0 to 6"));
     EXPECT_TRUE(refused([](json& j) { j["fonts"]["labels"]["size"] = 3; },
@@ -582,7 +584,8 @@ TEST(trade_page_record, a_pack_gives_its_trading_page_and_the_catalogue_makes_it
     bad.mount("pack", std::move(broken));
     const auto refused = games::pack::read_pack_content(bad);
     ASSERT_FALSE(refused);
-    EXPECT_EQ(refused.error().message, "layouts/trade.json: values.picture: must be a list of 2");
+    EXPECT_EQ(refused.error().message,
+              "layouts/trade.json: values.picture: must be a list of 2; it has 1");
 }
 
 namespace {
@@ -1701,18 +1704,61 @@ TEST(trade_page_record, the_record_gives_a_picture_and_a_name_for_each_item_the_
     // for nine.
     const auto wrong = games::screens::read_trade_page_record(record.dump(), "layouts/trade.json");
     ASSERT_FALSE(wrong);
-    EXPECT_NE(wrong.error().message.find("items.pictures: must be a list of 23"), std::string::npos)
+    EXPECT_NE(wrong.error().message.find("the game has 23 items"), std::string::npos)
+        << wrong.error().message;
+    EXPECT_NE(wrong.error().message.find("items.pictures has 9"), std::string::npos)
         << wrong.error().message;
     const auto original = record_json(test_assets(test_layout()));
     const auto too_many =
         games::screens::read_trade_page_record(original.dump(), "layouts/trade.json", 9);
     ASSERT_FALSE(too_many);
-    EXPECT_NE(too_many.error().message.find("items.pictures: must be a list of 9"),
-              std::string::npos);
+    EXPECT_NE(too_many.error().message.find("the game has 9 items"), std::string::npos);
+    EXPECT_NE(too_many.error().message.find("items.pictures has 23"), std::string::npos);
     // Pictures are cuts, as many as the record gives.
     auto cut_past = record;
     cut_past["items"]["pictures"][0] = 23;
     EXPECT_FALSE(games::screens::read_trade_page_record(cut_past.dump(), "layouts/trade.json", 9));
+}
+
+TEST(trade_page_record, a_picture_index_past_the_cuts_names_the_index_and_the_cuts) {
+    auto record = record_json(test_assets(nine_item_layout()));
+    record["items"]["cuts"] = json::array({json::array({0, 0, 4, 4}), json::array({4, 0, 4, 4})});
+    for (auto& picture : record["items"]["pictures"])
+        picture = 1;
+    ASSERT_TRUE(games::screens::read_trade_page_record(record.dump(), "layouts/trade.json", 9));
+    record["items"]["pictures"][3] = 5;
+    const auto read =
+        games::screens::read_trade_page_record(record.dump(), "layouts/trade.json", 9);
+    ASSERT_FALSE(read);
+    const auto& said = read.error().message;
+    EXPECT_NE(said.find("items.pictures[3]"), std::string::npos) << said;
+    EXPECT_NE(said.find('5'), std::string::npos) << said;
+    EXPECT_NE(said.find("2 cuts"), std::string::npos) << said;
+}
+
+TEST(trade_page_record, every_per_item_list_of_the_wrong_length_is_told_with_its_length) {
+    auto record = record_json(test_assets(nine_item_layout()));
+    record["items"]["pictures"].push_back(0);
+    record["words"]["items"].push_back("extra");
+    record["words"]["about"] = json::array({"a", "b"});
+    const auto read =
+        games::screens::read_trade_page_record(record.dump(), "layouts/trade.json", 9);
+    ASSERT_FALSE(read);
+    const auto& said = read.error().message;
+    EXPECT_NE(said.find("the game has 9 items"), std::string::npos) << said;
+    EXPECT_NE(said.find("items.pictures has 10"), std::string::npos) << said;
+    EXPECT_NE(said.find("words.items has 10"), std::string::npos) << said;
+    EXPECT_NE(said.find("words.about has 2"), std::string::npos) << said;
+}
+
+TEST(trade_page_record, a_list_that_is_not_a_list_is_told_as_such) {
+    auto record = record_json(test_assets(nine_item_layout()));
+    record["words"]["items"] = "nine";
+    const auto read =
+        games::screens::read_trade_page_record(record.dump(), "layouts/trade.json", 9);
+    ASSERT_FALSE(read);
+    EXPECT_NE(read.error().message.find("words.items is not a list"), std::string::npos)
+        << read.error().message;
 }
 
 TEST(trade_page_record, the_tables_of_the_page_must_fit_the_families_of_the_items) {
@@ -1726,6 +1772,11 @@ TEST(trade_page_record, the_tables_of_the_page_must_fit_the_families_of_the_item
     const auto unnamed = problem(test_layout(), *nine_items());
     EXPECT_NE(unnamed.find("item 'hull' (family 'parts') is on no table of the page"),
               std::string::npos)
+        << unnamed;
+    // Every such item is told, not the first alone.
+    EXPECT_NE(unnamed.find("item 'drive' (family 'parts') is on no table"), std::string::npos)
+        << unnamed;
+    EXPECT_NE(unnamed.find("item 'ice' (family 'goods') is on no table"), std::string::npos)
         << unnamed;
     // Goods on the first table, or parts on the second.
     auto swapped = nine_item_layout();
@@ -2033,12 +2084,12 @@ TEST(trade_page_record, a_page_may_show_its_lists_scroll_arrows) {
         games::screens::read_trade_page_record(record_json(test_assets(test_layout())).dump(), "t");
     ASSERT_TRUE(plain) << plain.error().message;
     EXPECT_FALSE(plain->layout.arrows);
-    for (const auto& change : std::vector<std::function<void(json&)>>{
-             [](json& j) { j["scroll_arrows"].erase("arrow"); },
-             [](json& j) { j["scroll_arrows"].erase("dim"); },
-             [](json& j) { j["scroll_arrows"]["fill"] = 300; },
-             [](json& j) { j["scroll_arrows"]["size"] = 1; },
-             [](json& j) { j["scroll_arrows"] = true; }}) {
+    for (const auto& change :
+         std::vector<std::function<void(json&)>>{[](json& j) { j["scroll_arrows"].erase("arrow"); },
+                                                 [](json& j) { j["scroll_arrows"].erase("dim"); },
+                                                 [](json& j) { j["scroll_arrows"]["fill"] = 300; },
+                                                 [](json& j) { j["scroll_arrows"]["size"] = 1; },
+                                                 [](json& j) { j["scroll_arrows"] = true; }}) {
         auto j = with;
         change(j);
         EXPECT_FALSE(games::screens::read_trade_page_record(j.dump(), "t")) << j["scroll_arrows"];

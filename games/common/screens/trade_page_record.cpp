@@ -142,11 +142,15 @@ public:
         std::vector<T> out;
         if (failed())
             return out;
-        if (!in.is_array() || in.size() < low || in.size() > high)
-            return refuse(at, low == high ? "must be a list of " + std::to_string(low)
-                                          : "must be a list of " + std::to_string(low) + " to " +
-                                                std::to_string(high)),
+        if (!in.is_array() || in.size() < low || in.size() > high) {
+            const std::string wanted = low == high
+                                           ? std::to_string(low)
+                                           : std::to_string(low) + " to " + std::to_string(high);
+            return refuse(at, "must be a list of " + wanted + "; " +
+                                  (in.is_array() ? "it has " + std::to_string(in.size())
+                                                 : std::string("it is not a list"))),
                    out;
+        }
         for (std::size_t i = 0; i < in.size() && !failed(); ++i)
             out.push_back(each(in[i], at + "[" + std::to_string(i) + "]"));
         return out;
@@ -505,25 +509,71 @@ void read_words(record_reader& r, const json& in, trade_page::assets& a) {
 
 } // namespace
 
+trade_page_list_problems trade_page_list_lengths(const json& record, std::size_t items) {
+    trade_page_list_problems out;
+    const auto length_of = [&](const json* list, const std::string& name) {
+        if (!list)
+            return;
+        if (!list->is_array())
+            out.counts.push_back(name + " is not a list");
+        else if (list->size() != items)
+            out.counts.push_back(name + " has " + std::to_string(list->size()));
+    };
+    const auto child = [](const json& parent, const char* key) -> const json* {
+        if (!parent.is_object())
+            return nullptr;
+        const auto at = parent.find(key);
+        return at == parent.end() ? nullptr : &*at;
+    };
+    const json* const kept = child(record, "items");
+    const json* const pictures = kept ? child(*kept, "pictures") : nullptr;
+    const json* const words = child(record, "words");
+    length_of(pictures, "items.pictures");
+    length_of(words ? child(*words, "items") : nullptr, "words.items");
+    length_of(words ? child(*words, "about") : nullptr, "words.about");
+    // (Each picture is one of the cuts: from 0 to one less than their number.)
+    const json* const cuts = kept ? child(*kept, "cuts") : nullptr;
+    if (pictures && pictures->is_array() && cuts && cuts->is_array() && !cuts->empty() &&
+        cuts->size() <= 256)
+        for (std::size_t k = 0; k < pictures->size(); ++k) {
+            const auto& picture = (*pictures)[k];
+            if (picture.is_number_integer() && picture.is_number_unsigned() &&
+                picture.get<unsigned long long>() >= cuts->size())
+                out.indexes.push_back("items.pictures[" + std::to_string(k) + "]: is " +
+                                      std::to_string(picture.get<unsigned long long>()) +
+                                      ", and items.cuts has only " + std::to_string(cuts->size()) +
+                                      " cuts (a picture is from 0 to " +
+                                      std::to_string(cuts->size() - 1) + ")");
+        }
+    return out;
+}
+
 std::string trade_page_items_problem(const trade_page_layout& layout,
                                      const trade::item_table& items) {
+    // (Every item that does not fit is told, in the order of the list.)
+    std::string told;
+    const auto tell = [&](std::string what) {
+        told += (told.empty() ? "" : "; ") + std::move(what);
+    };
     for (std::size_t i = 0; i < items.size(); ++i) {
         const auto& item = items.at(static_cast<int>(i));
         const auto table = std::ranges::find(layout.tables, item.family);
         const std::string who = "item '" + item.id + "' (family '" + item.family + "')";
-        if (table == layout.tables.end())
-            return who + " is on no table of the page: tables names " +
-                   (layout.tables.size() == 1
-                        ? "'" + layout.tables[0] + "'"
-                        : "'" + layout.tables[0] + "' and '" + layout.tables[1] + "'");
+        if (table == layout.tables.end()) {
+            tell(who + " is on no table of the page: tables names " +
+                 (layout.tables.size() == 1
+                      ? "'" + layout.tables[0] + "'"
+                      : "'" + layout.tables[0] + "' and '" + layout.tables[1] + "'"));
+            continue;
+        }
         const bool carried = item.kind == trade::item_kind::carried;
         if (table == layout.tables.begin() && carried)
-            return who + " is carried goods, which belong on the second table of the page";
-        if (table != layout.tables.begin() && !carried)
-            return who +
-                   " is a part or the tank's contents, which belong on the first table of the page";
+            tell(who + " is carried goods, which belong on the second table of the page");
+        else if (table != layout.tables.begin() && !carried)
+            tell(who +
+                 " is a part or the tank's contents, which belong on the first table of the page");
     }
-    return {};
+    return told;
 }
 
 core::result<trade_page::assets>
@@ -541,19 +591,38 @@ read_trade_page_record(std::string_view text, const std::string& file, std::size
         else
             r.values_view = flag.get<bool>();
     }
-    const bool good = r.values_view
-                          ? r.object(in, "",
-                                     {"space", "pictures", "fonts", "colours", "pieces", "items",
-                                      "page", "value_bar", "resources", "values", "words"},
-                                     {"shape", "values_view", "tables", "unwanted", "take_back",
-                                      "scroll_arrows"})
-                          : r.object(in, "",
-                                     {"space", "pictures", "fonts", "colours", "pieces", "items",
-                                      "page", "value_bar", "resources", "words"},
-                                     {"shape", "values_view", "tables", "unwanted", "take_back",
-                                      "scroll_arrows"});
+    const bool good =
+        r.values_view
+            ? r.object(in, "",
+                       {"space", "pictures", "fonts", "colours", "pieces", "items", "page",
+                        "value_bar", "resources", "values", "words"},
+                       {"shape", "values_view", "tables", "unwanted", "take_back", "scroll_arrows"})
+            : r.object(
+                  in, "",
+                  {"space", "pictures", "fonts", "colours", "pieces", "items", "page", "value_bar",
+                   "resources", "words"},
+                  {"shape", "values_view", "tables", "unwanted", "take_back", "scroll_arrows"});
     if (!good || r.failed())
         return std::unexpected(r.fault());
+    // (The lists that need one entry for each item are judged together, before any is read.)
+    if (const auto lists = trade_page_list_lengths(in, items);
+        !lists.counts.empty() || !lists.indexes.empty()) {
+        std::string said;
+        const auto join = [](const std::vector<std::string>& parts, const char* between) {
+            std::string joined;
+            for (const auto& part : parts)
+                joined += (joined.empty() ? "" : between) + part;
+            return joined;
+        };
+        if (lists.counts.empty())
+            said = file + ": " + join(lists.indexes, "; ");
+        else
+            said = file + ": the game has " + std::to_string(items) +
+                   " items (rules/items.json), and these lists need one entry for each, but " +
+                   join(lists.counts, ", ") +
+                   (lists.indexes.empty() ? "" : "; " + join(lists.indexes, "; "));
+        return core::fail(core::errc::invalid, said);
+    }
     auto& l = out.layout;
     l.values_view = r.values_view;
     if (in.contains("tables")) {

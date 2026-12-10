@@ -627,3 +627,116 @@ TEST(pack_tool, a_bundled_mod_that_adds_a_species_fails_naming_the_mods_file) {
     const auto found = check_pack(pack);
     EXPECT_TRUE(has_problem(found, "mods/extra/species.json", "", "species 9")) << all_of(found);
 }
+
+// Messages that say where and what to do.
+
+namespace {
+
+/// The own-data pack with `[program] conversations = "conversations"` in its manifest and no
+/// `dialog/` folder.
+fs::path pack_naming_a_conversations_file(const std::string& name) {
+    const auto pack = copy_of_own_data_pack(name);
+    write(pack / "game.toml",
+          text_of(pack / "game.toml") + "[program]\nconversations = \"conversations\"\n");
+    return pack;
+}
+
+#ifdef STARSPEED_LAUNCHER
+/// The launcher's exit status and what it says when it starts `pack`.
+std::pair<int, std::string> launcher_says(const fs::path& pack, const std::string& name) {
+    const fs::path work = starspeed::test_files::temp_root() / ("says_" + name);
+    fs::remove_all(work);
+    fs::create_directories(work);
+    std::string command = "\"" + std::string(STARSPEED_LAUNCHER) + "\" --data \"" + pack.string() +
+                          "\" --save-dir \"" + (work / "saves").string() + "\" --settings \"" +
+                          (work / "no_settings.toml").string() +
+                          "\" --no-sound --seed 3 --keys key:return > \"" +
+                          (work / "out.txt").string() + "\" 2>&1";
+#ifdef _WIN32
+    command = "\"" + command + "\"";
+#endif
+    const int status = std::system(command.c_str());
+#ifdef _WIN32
+    return {status, text_of(work / "out.txt")};
+#else
+    return {WIFEXITED(status) ? WEXITSTATUS(status) : -1, text_of(work / "out.txt")};
+#endif
+}
+#endif
+
+} // namespace
+
+TEST(pack_tool, a_conversations_file_the_manifest_names_and_the_pack_lacks_fails_naming_it) {
+    const auto pack = pack_naming_a_conversations_file("conversations_missing");
+    const auto found = check_pack(pack);
+    EXPECT_TRUE(has_problem(found, "dialog/conversations.json", "", "[program] conversations"))
+        << all_of(found);
+    EXPECT_FALSE(has_problem(found, "(pack)", "", "")) << all_of(found);
+#ifdef STARSPEED_LAUNCHER
+    const auto [status, said] = launcher_says(pack, "conversations_missing");
+    EXPECT_NE(status, 0);
+    EXPECT_NE(said.find("dialog/conversations.json: there is no such file"), std::string::npos)
+        << said;
+    EXPECT_NE(said.find("[program] conversations"), std::string::npos) << said;
+#endif
+}
+
+TEST(pack_tool, a_conversations_file_that_is_not_a_list_fails_saying_what_it_is) {
+    const auto pack = pack_naming_a_conversations_file("conversations_object");
+    write(pack / "dialog/conversations.json", "{}");
+    const auto found = check_pack(pack);
+    EXPECT_TRUE(has_problem(found, "dialog/conversations.json", "", "must be a list"))
+        << all_of(found);
+    EXPECT_TRUE(has_problem(found, "dialog/conversations.json", "", "object")) << all_of(found);
+#ifdef STARSPEED_LAUNCHER
+    const auto [status, said] = launcher_says(pack, "conversations_object");
+    EXPECT_NE(status, 0);
+    EXPECT_NE(said.find("dialog/conversations.json: must be a list of conversations"),
+              std::string::npos)
+        << said;
+    EXPECT_NE(said.find("it is an object"), std::string::npos) << said;
+#endif
+}
+
+TEST(pack_tool, a_conversations_file_that_is_not_json_fails_saying_so) {
+    const auto pack = pack_naming_a_conversations_file("conversations_text");
+    write(pack / "dialog/conversations.json", "[{\"cluster\": 1,");
+    const auto found = check_pack(pack);
+    EXPECT_TRUE(has_problem(found, "dialog/conversations.json", "", "is not JSON"))
+        << all_of(found);
+#ifdef STARSPEED_LAUNCHER
+    const auto [status, said] = launcher_says(pack, "conversations_text");
+    EXPECT_NE(status, 0);
+    EXPECT_NE(said.find("dialog/conversations.json: is not JSON"), std::string::npos) << said;
+#endif
+}
+
+TEST(pack_tool, symbols_that_are_too_short_for_a_species_say_how_many_entries_it_needs) {
+    const auto pack = copy_of_pack("symbols_short");
+    write(pack / "content/world_names.json", R"({"symbols": [2]})");
+    edit(pack / "clusters/1.json", "\"species\": 1, \"kind\": \"home\"",
+         "\"species\": 2, \"kind\": \"home\"");
+    const auto found = check_pack(pack);
+    const auto it = std::ranges::find_if(found, [](const problem& p) {
+        return p.file == "clusters/1.json" && p.place.find("system 0") != std::string::npos;
+    });
+    ASSERT_NE(it, found.end()) << all_of(found);
+    EXPECT_NE(it->what.find("species 2 has no entry in 'symbols'"), std::string::npos) << it->what;
+    EXPECT_NE(it->what.find("at least 3 entries"), std::string::npos) << it->what;
+    EXPECT_NE(it->what.find("has 1"), std::string::npos) << it->what;
+    EXPECT_NE(it->what.find("leave 'symbols' out"), std::string::npos) << it->what;
+}
+
+TEST(pack_tool, a_trade_layout_with_the_originals_counts_reports_every_list_at_once) {
+    const auto pack = copy_of_own_data_pack("trade_counts");
+    write(pack / "layouts/trade.json", text_of(source / "games/long_ebb/layouts/trade.json"));
+    const auto found = check_pack(pack);
+    const auto has_all = [&](const problem& p) {
+        return p.file == "layouts/trade.json" &&
+               p.what.find("items.pictures has 23") != std::string::npos &&
+               p.what.find("words.items has 23") != std::string::npos &&
+               p.what.find("words.about has 23") != std::string::npos &&
+               p.what.find("3 items") != std::string::npos;
+    };
+    EXPECT_EQ(std::ranges::count_if(found, has_all), 1) << all_of(found);
+}
