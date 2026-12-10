@@ -143,6 +143,64 @@ reading them over the module's would make the game's data depend on a copy, and 
 besides when a system of `clusters/<n>.json` names a species that `species.json` lacks (0 is no one, 1 the player's
 people).
 
+## What a game outside the program can and cannot do
+
+A game kept outside the program's repository is a pack that the program is given with `--data <pack>`. What it can do
+depends on what it is made of. There are three levels. Each asks for more of the program than the one before.
+
+**With files alone** (a pack on the common module: no `module` key, or `module = "starspeed.common"`), a game can
+have its own:
+
+- items, numbers, species, clusters and systems (`rules/items.json`, `rules/numbers.json`, `species.json`,
+  `clusters.json` and `clusters/<n>.json`, `rules/systems.json`, `rules/species_fields.json`), who is met
+  (`encounters.json`), prices and talk prices (`prices.json`, `talk_prices.json`) and the rule switches of `game.json`
+  (see [the game's own data files](#the-games-own-data-files));
+- fight numbers, the ship and where it may be saved (`rules/fight*.json`, `rules/ship.json`, `rules/saving.json`);
+- words, conversations (`dialog/`), fonts, pictures, scenes, sounds, menus and sequences, and the display;
+- the layouts of the pages it gives: the chart, the cockpit, the engine room, the ending, the system view, the talk,
+  the trade page and the window pages (see [the files a pack holds](#what-a-packs-files-hold), and
+  [the ending](layouts-ending.md) for what an ending needs);
+- which parts of the campaign it has (`subsystems`), the mods it bundles (`mods`) and the pack format it needs
+  (`format`).
+
+Such a game plays by the original games' rules, set by those numbers and switches. Its screens are made from its
+files, except that the talk and the trading page have a plain page of the game's own when the pack gives no layout.
+`starspeed-pack check` judges the files (see [the pack tool](pack-tool.md)) and `starspeed --data <pack> --walk` makes
+every screen it can and says which it cannot.
+
+**With a Lua script** (`script` in `game.toml`, or a bundled mod of kind `lua`) it can also:
+
+- override the rules of [the table of overrides](../README.md#overriding-rules): the cost of a leg, a journey's legs,
+  encounters, who attacks, prices, what a trade accepts, the damage unit, what a hit does, mining, where the game ends,
+  a conversation's actions and inserted words, and what happens when a leg is flown, a system is reached or a fight
+  is won;
+- handle the actions of its conversations, register keys, show [pages](README.md#pages) and menu lines, and listen to
+  [events](../README.md#events);
+- give a species' ships their own way of thinking and setting up a fight (`species`, `species_maker`).
+
+A script cannot add a species or a cluster (the files do that), and it cannot replace what the table has no
+override for. Among those are the ship's rules, the game's flow, the pages of the port (title, Pause, Settings, file
+dialog) and the game's pages, which have no override at all, and parts of other rules, such as the ending's outcome
+and what a hit does to the ship's systems. It has no files, programs or network (see
+[the sandbox](../README.md#the-sandbox)). Its pages are shown in the cockpit's dark view.
+
+**Only with a C++ module built into the program** can a game:
+
+- have a module of its own, which brings what no script can: replacing a rule that has no Lua override, or the whole
+  of the originals' rules. `module` in `game.toml` must name the common module or a module the program lists for packs.
+  Today that is `starspeed.long_ebb`; any other name stops the launcher, which says which names are allowed.
+- set `own_rules = true`. Every rule of the originals that the game reaches then stops the program unless the module
+  has replaced it (`campaign::inherited_rules()` lists those left, [see above](#rule-numbers-and-own-rules)). A script
+  can replace only some of them, so a game with its own rules needs a module as well. Without one, a pack that gives
+  the files `own_rules` asks for stops at the first original rule it reaches, with
+  `the game has its own rules, but has not replaced the rule "species_rules" of the original games`.
+
+To add a module, the module's sources are written and two files of the program are changed:
+`games/builtin_modules.cpp` (one more entry in its table, with `for_packs` true so that a pack may name it) and
+`games/CMakeLists.txt` (the module's sources in the `starspeed_game_modules` library). The program is then built again.
+That makes the game part of the program, not a game outside it. A game that is to stay outside the program must stay
+within files and a script.
+
 ## Rule numbers and own rules
 
 `rules/numbers.json` gives the sizes the program used to fix. A number the file leaves out is the original games'.
@@ -173,9 +231,11 @@ The launcher also refuses a game with `own_rules = true` whose own `layouts/talk
 ## Species and their fields
 
 *Experimental.* The original games keep each alien species in a record of 29 bytes with a row of 23 counters, the
-aliens numbered from 2, the player's people 1; a pack without `rules/species_fields.json` has those, and its
-`species.json` may name a record's bytes by position (`offset`, the keys of `starting_record`) or by the name the
-original games give them (`standing` at 1, `treaty` at 8, `met` at 10 and so on) with `field`.
+aliens numbered from 2, the player's people 1; a pack without `rules/species_fields.json` has those. The pack's own
+`species.json` (a pack on the common module has one: see [the game's own data files](#the-games-own-data-files); a pack
+on a module of the program has that module's species) may name a record's bytes by position (`offset`, the keys of
+`starting_record`) or by the name the original games give them (`standing` at 1, `treaty` at 8, `met` at 10 and so on)
+with `field`.
 
 `rules/species_fields.json` ([schema](../schemas/species_fields.schema.json)) describes a game's own instead:
 
@@ -459,10 +519,12 @@ a save be made from it. With a [practice ship](#the-ship) it flies a copy of tha
 Leaving a game (Escape on the chart) goes back to the page it was started from. Mods may add lines under a pack's
 pages (the program adds none of its own there: a pack's lines are its own).
 
-**What a pack cannot do yet.** A pack's game is played on its chart only: it has no cockpit, so no journey, and the
-chart has no way to pause or to save from inside the game. With a [layout of the window pages](layouts-window-pages.md),
-a pack has the program's Settings and its file dialog (from its menus), and the program can make its Pause; what it
-loads was saved some other way (a mod, or a pack's later version). Alt-Q asks whether to end the program from anywhere,
+**What a pack cannot do yet.** A pack that gives no cockpit (a picture, the ship models and `layouts/cockpit.json`) is
+played on its plain chart. The journey is made there, by the drive, and the chart opens a system's page, where the game
+trades and talks (the Salt Run test pack, `tests/fixtures/own_data_pack`, does so). The Pause menu is the cockpit's, so
+the chart has none. The chart can save and load only where
+[`rules/saving.json`](saves.md#where-a-game-may-be-saved-rulessavingjson) lists `chart`. With a [layout of the window pages](layouts-window-pages.md), a pack has the program's Settings and its
+file dialog (from its menus), and the program can make its Pause. Alt-Q asks whether to end the program from anywhere,
 in the frame the layout gives the question.
 
 A sequence's steps are objects of one kind each:
@@ -489,10 +551,23 @@ the launcher, which names the file and the place in it.
 
 ### Screens a pack cannot show
 
-A pack's catalogue of screens (what a line's `screen` opens) lists only the screens its content can make: today the
-chart and the system page, since a pack has no cockpit, conversations, trade page, engine room, ending or opening
-scenes yet. Asking for another gives nothing, and asks for none of its files. The rules are those of the table of
-[what a game's content gives the screens](README.md#what-a-games-content-gives-the-screens).
+A pack's catalogue of screens (what a line's `screen` opens) lists only the screens its content can make. The chart and
+the system page need a cluster; the cockpit, the engine room, the ending, the opening scenes and the screens drawn in
+the cockpit need the files the table of
+[what a game's content gives the screens](README.md#what-a-games-content-gives-the-screens) names. Asking for another
+gives nothing, and asks for none of its files.
+
+The talk and the trading page are different. A pack that gives no `layouts/talk.json` or `layouts/trade.json` still
+has them: the game has a plain page of its own for each, which a system's page opens. A pack that gives some of their
+files must give all they need.
+
+Two tools say which screens a game cannot make. `starspeed-pack check` reports, as `screen '<name>'`, a talk, trading
+page, ending, engine room, cockpit or system view that the pack gives some of the files for but not all. For the
+ending, the engine room, the cockpit and the system view it also reports one whose subsystem `subsystems` lists while
+the pack lacks what the screen needs. It names what is missing (see [the pack tool](pack-tool.md)).
+`starspeed --data <pack> --walk` makes every screen the game can be asked for, with no window, and says which it cannot.
+Without a `subsystems` key a game has every subsystem, so a pack with no ending files passes `check` and `--walk`
+still says the ending cannot be made.
 
 ## Formats the game reads
 

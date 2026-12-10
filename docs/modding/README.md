@@ -83,7 +83,8 @@ A mod (of any kind) may give these files at its top level, and `species.json` an
 [experimental](experimental/README.md). Each is read over the program's, and over the mods loaded before.
 A file that cannot be read, or that names something the game does not have, stops the launcher with the mod and the
 file named. Species and clusters are numbered as in `games/<game>/species.json` and `clusters.json`; mods cannot add
-one yet. Most mods of this kind are for one game (see [A mod for one game](#a-mod-for-one-game)).
+one yet. (A game made of files, a [pack](experimental/packs.md), gives its own `species.json` and `clusters/`, and so
+can: see [the game's own data files](experimental/packs.md#the-games-own-data-files).) Most mods of this kind are for one game (see [A mod for one game](#a-mod-for-one-game)).
 
 **`encounters.json`**: who is met on a journey, by cluster. For a cluster the game has a table for, it gives the
 fields it changes; a list it gives (`ranges`) replaces the game's. `games/<game>/encounters.json` shows them all.
@@ -111,13 +112,14 @@ fleet that the ship beat at a system gone through the rest of the visit, whateve
 page of the system); the next arrival, anywhere, meets the fleet again. A save made mid-visit keeps it. `journeys_must_be_paid` (off in the original games) makes the chart's fuel to cross the sum of every leg's burn, and refuses a journey whose fuel the tank does not hold, before the drive spins up, with the journey words' `no_fuel` line. `meetings_warn_first` (off in the original games, on in The Long Ebb) changes a fleet met on a journey, where the fleet's species is `hailable` and the game's meeting [may be flown](experimental/README.md): the ship does not drop out of the drive. It flies on with the stars rushing while the cockpit warns of the fleet (the species' `warning` line of the hails in `content/fight_words.json`, or its `passing` line) and the klaxon (`effect.cockpit.klaxon` in `cues.json`, if the game has it) sounds once a second, for `meeting_warn_frames` in `rules/fight.json`. The fleet's attack rule is rolled as the warning begins: a fleet that attacks engages the ship `meeting_engage_frames` into the warning and drops it out of the drive into the meeting, which goes on as a meeting does except that standing still is answered by the attack, with no second roll. The probe key in the warning drops the ship out into the hail, as the probe does in a meeting; with the rule `warning_probe_spends` too (off unless a game turns it on; on in The Long Ebb) it first spends one of the item `rules/fight_shape.json` names as `probe_item` from the hold, and with none it is refused, the cockpit says the `probe_none` line of `content/fight_words.json` if there is one, and the warning goes on. `probes_always_spend` (off unless a game turns it on; on in The Long Ebb) asks the same price of every launch: one the game's flow answers with a system's page, the warning's, and the hail of a fleet the ship stands with, each refused with the `probe_none` line when the hold has none (without it, a probe the flow answers and a meeting's hail cost nothing). A fleet that does not engage is left behind, not beaten (it is no fleet of a system, so `fleets_stay_gone` does not count it), and the journey goes on and arrives; a later leg may meet a fleet again by the game's encounter rule. A save made in the warning has it again, as far run. `meetings_show_the_fleet` (off in the original games, on in The Long Ebb) shows the fleet from the moment the ship drops out of the drive with it. Without it the view of a meeting that is flown has only the stars (the fleet is known by the target's display), and ships come in with the view as it runs in from the drive, too far off to be seen for most of the way. With it a meeting draws the fleet's ships in the view, with the radar and the target's mark (still no sight: nothing is fired in a meeting), and while the view runs in, into a meeting or into an attack on a journey, the ships are drawn where they are. It changes only what is drawn: where the ships start, when they move and when the fight begins are the same. The arrival at a system is not changed. `arrivals_wait_for_the_drive` (off in the original games, on in The Long Ebb) keeps what an arrival does to the ship until the drive is over: the cockpit shown while the ship is in the drive is at no system (the rules are not told there that the ship is at one, and no notice is said in it), and what a journey that ends at its system leads to is made as the rush ends, not before it is shown. `notices_follow_each_other` (off in the original games, on in The Long Ebb) lets a cockpit that has a line to say once ask for the next one each time its console falls quiet out of a fight, until there is none; without it a cockpit says one, and the rest wait for later cockpits. What else the file may give is
 [experimental](experimental/README.md#game-data).
 
-**`prices.json`**: what a species charges and pays, by its name in `species.json`. Each list has 23 prices from 0 to
-127 (0: not traded): 18 components, then fuel, then four resources. A talk may still change a row as the game goes.
+**`prices.json`**: what a species charges and pays, by its name in `species.json`. In the original games each list has
+23 prices from 0 to 127 (0: not traded): 18 components, then fuel, then four resources. A talk may still change a row as the game goes.
 
     {"species": {"didin": {"sells": [0, ...], "buys": [0, ...]}}}
 
-A game with a [list of items of its own](experimental/items.md) has one price for each of its items instead of 23, and
-may give a row as an object keyed by the items' ids (`"sells": {"hull": 3}`: an item left out is not traded).
+A game with a [list of items of its own](experimental/items.md) (a pack's `rules/items.json`) has one price for each
+of its items instead of 23, as a list of that length or as an object keyed by the items' ids (`"sells": {"hull": 3}`:
+an item left out is not traded).
 
 ## Example
 
@@ -437,5 +439,6 @@ names holding the word, such as `insert_race`), and `second_race` in `ship_stats
 ## What a mod cannot change
 
 A mod changes the rules only where there is an [override](#overriding-rules), an action or a species' function for it.
-What these do not reach is code. A mod cannot add a species or a cluster yet. The import manifests and the names of the
+What these do not reach is code. A mod cannot add a species or a cluster yet (a pack's own `species.json` and `clusters/` can: see
+[the game's own data files](experimental/packs.md#the-games-own-data-files)). The import manifests and the names of the
 world's variables are compiled into the program and are not read from a mod.

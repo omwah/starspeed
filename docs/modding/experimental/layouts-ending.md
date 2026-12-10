@@ -57,8 +57,10 @@ An outcome is two lists of fades (the original games' three are written so), or 
 and a talk that ends the game says `{"follow_up": "ending", "follow_args": {"outcome": "stranded"}}` to name one. A
 name the record does not declare is refused when it is asked for, and the ending is not shown. `paragraphs` (1 to 32,
 of at most 1000 bytes) is the page of its words, and `prompt` the line that asks for a key; an outcome without them has
-the page the game's rules make for it (the original games', their sentence plan). `scene` is the animation it plays
-instead of the ending's own; without it the ending's own plays. `cut` (x, y, width, height) is its own part of the
+the page the game's rules make for it: in the original games, their sentence plan. A pack has no words for that plan,
+so in a pack an outcome with no `paragraphs` has no page unless the rules of a module of the program write one (see
+below; a Lua script cannot, as it has no override for the outcome). `starspeed --walk` says so. `scene` is the
+animation it plays instead of the ending's own; without it the ending's own plays. `cut` (x, y, width, height) is its own part of the
 ending's picture, which rises in the planet's place and along the planet's path; without it the planet's `cut` does. An outcome number past the list is kept within it, so its cut and its fades come
 from the same outcome.
 It must lie in the picture, or the ending is not offered. The original games declare `foothold`, `safe_haven` and
@@ -77,7 +79,8 @@ The ending needs no pointer: a key moves it on (from its page on, and over a sce
 A pack's catalogue of screens offers the ending only when the pack gives its record (`layouts/ending.json`), its
 picture (`pictures/ending.png`, which the planet is cut from) and its scene (`scenes/ending.json`, a
 [flip-book](packs.md); one that goes on for ever is ended by a key once the words under it are set, so a scene like that
-needs `narration`). The words of the page are not the pack's to give as a file: its rules write them, see below.
+needs `narration`). The words of the page are the outcomes' `paragraphs`, or what the rules of a module of the
+program write, see below.
 
 ### A page written by the game's rules
 
@@ -87,4 +90,6 @@ and `closing_line` (set over the planet once the colours have changed, with a ke
 chooses the record's outcome, which gives the fades and the scene. A game whose rules write the page may keep the words
 in the `ending` list of `content/screen_words.json` ([schema](../schemas/screen_words.schema.json): at most 256 words
 of at most 1000 bytes, read by place by the rules), and fill the page from them with the numbers and names the run
-has made. An outcome with no `paragraphs` has the page its record declares, or else the original games' sentence plan.
+has made. An outcome with no `paragraphs` has the page its record declares, or else, in the original games, their
+sentence plan. A pack has no words for that plan: its outcome has no ending unless the rules of a module of the
+program write its page.

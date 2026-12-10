@@ -84,7 +84,8 @@ The screens a game goes to after a talk, a fight, a journey or a new game are it
 
 ## Game data
 
-Species are numbered as in `games/<game>/species.json`, and clusters as in `clusters.json`.
+Species are numbered as in `games/<game>/species.json`, or, in a pack on the common module, its own `species.json`,
+and clusters as in `clusters.json` (or the pack's own).
 
 **`species.json`**: of each species it names, the fields it gives.
 
@@ -244,7 +245,7 @@ Content a game does not give is left out, and so is what needs it, except the bo
 | Trade | the trading page: its pictures, places and words; the species' prices | no trade page |
 | The engine room | its [layout record](layouts-engine_room.md) (a pack's `layouts/engine_room.json`), and the pictures and font it names | no engine room |
 | The status page | the cockpit's picture and the ship models (it is drawn in the cockpit); the status words and goals (and divisors, if the game has them); the resources' picture; the ship's colours | no status page |
-| The ending | the ending's words, scene, picture, presence table and fades; the talk font | no ending |
+| The ending | the ending's words, scene, picture, presence table and fades; the talk font (a pack's words are the `paragraphs` of the outcomes of its layout record) | no ending |
 | The opening and the credits | the ship models of the title, a logo, the title's scenes, the bay's doors and the credits' words | the first menu directly |
 | The ship viewer | the cockpit's picture and the ship models and colours (it is drawn in the cockpit); the lists of ships to show (a pack's `content/viewer.json`: [the viewer's list](ship-content.md#the-ships-the-ship-viewer-shows-contentviewerjson)) | no viewer |
 | The first menus, Pause, Settings and the file dialog | the cockpit's picture and the ship models (they are drawn in the cockpit); the menu pages' words. Pause, Settings and the file dialog (with its words) are drawn without the cockpit by a [layout of the window pages](layouts-window-pages.md) that is not over it | no menus |
@@ -257,9 +258,15 @@ the ship models; `intro`, `opening` and `credits` need the title's models; `talk
 ([its layout](layouts-talk.md)), a `talk` font and the buttons' picture; `trade` the trading page
 ([its layout](layouts-trade.md)) and the species' prices; `engine_room` the engine room's
 [layout record](layouts-engine_room.md) with the pictures it names loading, a backdrop with colours of its own and
-the font it names holding its index; and `ending` the ending's words and its [layout record](layouts-ending.md)
-(`layouts/ending.json`) with its picture (the planet's cut lying inside it), the program's words, the scene and fonts
+the font it names holding its index; and `ending` the ending's layout record ([the ending's layout](layouts-ending.md), `layouts/ending.json`; for a pack its words are the
+`paragraphs` of the record's outcomes, or what a module's rules write) with its picture (the planet's cut lying inside it), the program's words, the scene and fonts
 enough for the record's text and title fonts.
+
+That is what the catalogue lists. A pack that gives no talk or trading layout still has a talk and a trading page: the
+system page opens the game's own plain page for each (`starspeed --walk` makes them), so a pack's `subsystems` may list
+`talks` and `trade` with none of their files. The ending, the engine room and the cockpit have no such page: without
+their files the game cannot make them. (The system view needs a cluster 1, and has the original games' layout without
+its file.)
 
 The layout records a game's content may give, one page each:
 

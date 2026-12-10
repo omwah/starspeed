@@ -2,14 +2,18 @@
 // of an original game.
 #include "audio/cue_map.h"
 #include "audio/mixer.h"
+#include "ext/mod_discovery.h"
 #include "ext/registry.h"
 #include "formats/modern/png.h"
 #include "formats/modern/wav.h"
 #include "games/common/campaign/campaign.h"
 #include "games/common/campaign/game_data_files.h"
+#include "games/common/host/game_host.h"
+#include "games/common/module/builtin_module.h"
 #include "games/common/pack/font_atlas.h"
 #include "games/common/pack/pack_game.h"
 #include "games/common/pack/pack_manifest.h"
+#include "games/common/pack/pack_module.h"
 #include "games/common/present/presentation.h"
 #include "games/common/supply/content_source.h"
 #include "render/two_plane_renderer.h"
@@ -705,4 +709,70 @@ TEST(pack_manifest,
                                                    games::present::make_original_presentation());
     games::pack::apply_display(services, {});
     EXPECT_EQ(services.chain<games::present::presentation>().size(), 1u);
+}
+
+namespace starspeed::games::common {
+void load_module(hooks::mod_host& host);
+}
+
+namespace {
+
+/// What the launcher says when the game's data is read with a bundled mod's `species.json` laid
+/// over the pack's own (empty: it was read).
+std::string launcher_says_of_a_bundled_species_file(const std::string& species_json) {
+    namespace fs = std::filesystem;
+    const fs::path pack = test_files::temp_root() / "bundled_species";
+    fs::remove_all(pack);
+    fs::create_directories(pack.parent_path());
+    fs::copy(fs::path(STARSPEED_SOURCE_DIR) / "tests/fixtures/own_data_pack", pack,
+             fs::copy_options::recursive);
+    fs::create_directories(pack / "mods/extra");
+    std::ofstream(pack / "mods/extra/mod.toml")
+        << "id = \"extra\"\nname = \"Extra\"\nversion = \"1.0.0\"\nkind = \"data\"\napi = 1\n"
+           "experimental = true\n";
+    std::ofstream(pack / "mods/extra/species.json") << species_json;
+
+    vfs::vfs files;
+    files.mount("pack", std::move(*vfs::directory_source::open(pack.string())));
+    const auto manifest = games::pack::read_manifest(files);
+    if (!manifest)
+        return manifest.error().message;
+    auto host = games::host::game_host::open_pack(files, games::pack::module_of(*manifest));
+    auto& data = host->data_to_set();
+    std::vector<std::string> warnings;
+    for (const auto& done : {games::pack::apply_pack_options(data, *manifest),
+                             games::pack::read_pack_cues(files, data, warnings),
+                             games::pack::read_pack_numbers(files, data),
+                             games::pack::read_pack_species_fields(files, data),
+                             games::pack::read_pack_systems(files, data),
+                             games::pack::read_pack_game_data(files, data, *manifest)})
+        if (!done)
+            return done.error().message;
+    ext::found_mod mod;
+    mod.manifest.id = "extra";
+    mod.manifest.api = 1;
+    mod.manifest.experimental = true;
+    mod.dir = pack / "mods/extra";
+    mod.by_game = true;
+    ext::player_mods mods;
+    mods.mods.push_back(mod);
+    const games::builtin_module table[] = {
+        {games::common_module_id, games::common::load_module},
+        {games::pack::pack_module_id, games::pack::load_module}};
+    const auto loaded = host->load_modules(table, mods);
+    return loaded ? std::string() : loaded.error().message;
+}
+
+} // namespace
+
+TEST(pack, a_bundled_mod_cannot_add_a_species_the_pack_lacks_but_may_change_one_it_has) {
+    // The pack's own species are 2 and 3. A mod that the game bundles changes the fields of one
+    // of them, and cannot add a ninth.
+    EXPECT_EQ(launcher_says_of_a_bundled_species_file(
+                  R"({"species": [{"number": 3, "hailable": false}]})"),
+              "");
+    const auto said = launcher_says_of_a_bundled_species_file(R"({"species": [{"number": 9}]})");
+    EXPECT_NE(said.find("mod extra"), std::string::npos) << said;
+    EXPECT_NE(said.find("species.json"), std::string::npos) << said;
+    EXPECT_NE(said.find("a mod cannot add one yet"), std::string::npos) << said;
 }
