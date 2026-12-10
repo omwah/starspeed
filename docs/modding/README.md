@@ -1,5 +1,8 @@
 # Modding
 
+To make a whole game of your own as a pack, start with the
+[pack quickstart](experimental/pack-quickstart.md).
+
 starspeed layers mods over a game's files: a mod replaces a file by giving one of the same name. That is what a
 **data mod** is. A mod of the kind `lua` also runs a script (its `entry`, `main.lua` if it names none) in a sandbox of
 its own ([Mods written in Lua](#mods-written-in-lua)). The manifest also knows the kinds `plugin` and `static`: the files

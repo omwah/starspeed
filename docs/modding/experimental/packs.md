@@ -2,7 +2,8 @@
 
 *Experimental.* A pack is a directory that holds a whole game: its words, its places, its pictures and its sounds, with no
 copy of an original game. `starspeed --data <pack>` starts it. This page says what a pack's files may hold and which
-formats they are in.
+formats they are in. To make one by copying a small complete example, start with the
+[pack quickstart](pack-quickstart.md).
 
 A directory is a pack when it has a `game.toml`:
 

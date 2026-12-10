@@ -34,6 +34,21 @@ intro 0
 The reader refuses what it does not know, a number out of range, a name that is not in the form and steps out of order,
 and says which line. It is bounded: a file of up to 64 MB, 1,000,000 steps and 100,000,000 ticks.
 
+### Driving a game with a recording
+
+The codes a recording names are the ones of [the controls](../../controls.md), listed there in the table
+of actions and printed by `starspeed --controls`. Which of them a page takes depends on the page: a
+page a pack gives no layout for takes the arrow keys, Return and Escape, and a page with a layout of
+its own takes the keys its game gives it.
+
+Put `# expect-screen: NAME` under the first line of a recording, naming the screen it ends on
+(`--replay` prints the screen it ended on, so a test can compare the two). The recordings of
+[the example pack](../../../packs/examples/small-trade/README.md) all have the line.
+
+`--keys` cannot cross screens that need ticks: it taps one key a tick, draws once at the end and
+waits for nothing, so a page that fills in over a few ticks (a talk, a journey) may be half drawn.
+Use `--replay` and give the page the ticks it needs.
+
 ### On the command line
 
 | Option | Meaning |
