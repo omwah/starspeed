@@ -33,7 +33,19 @@ key, a page, a step, a node, or `(file)` for the whole of it) and what is wrong.
   file and the key as the game would tell it, and a name the data gives that the program does not know is told as well.
   Every species a system of `clusters/<n>.json` names must be one of `species.json` (0 is no one, 1 the player's
   people), and a price names an item of the pack's list. A pack that names a module of the program has its data from
-  that module, and these files are not judged.
+  that module, and these files are not judged. The data files of the mods the game bundles (`mods` in `game.toml`) are
+  judged as well, laid over the pack's as the launcher does, and a fault is told with the mod's file
+  (`mods/extra/species.json`), even when the pack gives none of these files itself.
+- **Screens the game cannot make**: the talk, the trading page, the ending, the engine room, the cockpit and the system
+  view are each made from files of the pack (the talk from `layouts/talk.json`, `fonts/talk.json` and its buttons'
+  picture; the ending from `layouts/ending.json`, `scenes/ending.json` and `pictures/ending.png`). A screen is
+  reported, as `screen '<name>'`, when its subsystem is one the game has and the pack gives some of its files but not
+  all it needs, or when `subsystems` lists its subsystem and the pack still lacks what the screen needs. The problem
+  names what is missing, for example `the game will have no ending: there is no scenes/ending.json, the ending's scene;
+  give what is missing, or leave 'ending' out of 'subsystems'`. The talk and the trading page are not reported for
+  having none of their files: the game has a plain page of its own for each, which a system's page opens. A pack
+  that gives some of their files must give all they need. Nothing is reported for a subsystem the game leaves out,
+  or when the pack's numbers or content could not be read (that is told on its own).
 - **Names that lead nowhere**: a picture a menu page, a sequence or a layout names must be in `pictures/`; a font a
   layout names must be in `fonts/`; a line that starts a game in a cluster must name a cluster the pack has; a sound a
   sequence plays must be a cue of `cues.json`; a recording, MIDI file or SoundFont a cue names must be a file of the

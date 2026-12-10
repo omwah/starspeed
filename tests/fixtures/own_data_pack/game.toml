@@ -3,4 +3,4 @@
 id = "salt-run"
 name = "Salt Run"
 api = 1
-subsystems = ["chart", "travel", "ship", "trade", "talks"]
+subsystems = ["chart", "travel", "trade", "talks"]

@@ -2,3 +2,4 @@ Files the tests of the pack tool put into a copy of `tests/fixtures/pack`, each 
 in the two forms (`graph_*.json` and `conversation_*.json`; `graph_ok.json` is a sound one). The test of a Git LFS
 pointer standing where a picture should be writes its own pointer file.
 The wide world's file in three forms (`fight_world_ok.json`, `fight_world_bad_key.json`, `fight_world_bad_range.json`).
+The screens the pack tool checks: `ending_layout.json` (a small ending record, with no scene), `talk_layout.json` (a talk record whose buttons picture is `talk_buttons`) and `small_picture.png` (a small 8-bit picture put where a layout needs one).

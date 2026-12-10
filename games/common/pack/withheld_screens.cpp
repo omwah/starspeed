@@ -74,32 +74,66 @@ bool content_draws_window_pages(const supply::content_source& content) {
     return content_draws_cockpit(content) || !content.window_pages().over_cockpit();
 }
 
-bool content_makes(const supply::content_source& content, std::string_view name) {
+std::string content_lacks(const supply::content_source& content, std::string_view name) {
     if (name == "chart" || name == "system_page" || name == "system_view")
-        return content.has_cluster(1);
-    // (A fight's cockpit is laid out by its record: the game must give one.)
-    if (name == "cockpit" || name == "practice_fight")
-        return content_draws_cockpit(content) && content.cockpit_layout().has_value();
-    if (among(cockpit_screens, name))
-        return content_draws_cockpit(content);
+        return content.has_cluster(1) ? std::string()
+                                      : "there is no clusters/1.json, the first cluster";
+    // (The cockpit is drawn from its picture and the ship models; a fight's is laid out by its
+    // record, which the game must give.)
+    if (among(cockpit_screens, name)) {
+        if (content.cockpit().picture.empty())
+            return "the cockpit has no picture (content/cockpit.json names it)";
+        if (!content.has_models("ships"))
+            return "there is no models/ships.json, the ship models";
+        if ((name == "cockpit" || name == "practice_fight") && !content.cockpit_layout())
+            return "there is no layouts/cockpit.json, the cockpit's layout";
+        return {};
+    }
     if (among(opening_screens, name))
-        return content.has_models("title");
+        return content.has_models("title") ? std::string()
+                                           : "there is no models/title.json, the title's models";
     if (name == "talk") {
         // (what is not there asks for no file: the layout is looked at first)
         if (!content.translator().layout)
-            return false;
+            return "there is no layouts/talk.json, the talk's layout";
         const auto fonts = content.fonts("talk");
-        return fonts && !fonts->empty() &&
-               content.picture(content.translator().layout->buttons_picture) != nullptr;
+        if (!fonts || fonts->empty())
+            return "there is no usable fonts/talk.json, the talk's font";
+        const auto& buttons = content.translator().layout->buttons_picture;
+        if (!content.picture(buttons))
+            return "there is no picture '" + buttons + "' (pictures/" + buttons +
+                   ".png), the talk's buttons";
+        return {};
     }
-    if (name == "trade") // (its layout, and the species' prices)
-        return content.trading().page.has_value() && !content.trading().prices.empty();
-    if (name == "engine_room") // (its record, and the pictures and the font it names, as made)
-        return common::engine_room_parts(content).has_value();
-    if (name ==
-        "ending") // (its record and what that names, as made; the page comes from the game's rules)
-        return common::ending_parts_of(content).has_value();
-    return true;
+    if (name == "trade") { // (its layout, and the species' prices)
+        if (!content.trading().page)
+            return "there is no layouts/trade.json, the trading page's layout";
+        if (content.trading().prices.empty())
+            return "no species has prices (prices.json)";
+        return {};
+    }
+    if (name == "engine_room") { // (its record, and the pictures and the font it names, as made)
+        if (!content.engine_room())
+            return "there is no layouts/engine_room.json, the engine room's layout";
+        const auto parts = common::engine_room_parts(content);
+        return parts ? std::string() : parts.error().message;
+    }
+    if (name == "ending") { // (its record and what that names, as made; the words come from the rules)
+        const auto& ending = content.ending();
+        if (!ending.layout)
+            return "there is no layouts/ending.json, the ending's layout";
+        if (ending.picture.empty())
+            return "the ending names no picture (pictures/ending.png)";
+        if (!content.animation("ending"))
+            return "there is no scenes/ending.json, the ending's scene";
+        const auto parts = common::ending_parts_of(content);
+        return parts ? std::string() : parts.error().message;
+    }
+    return {};
+}
+
+bool content_makes(const supply::content_source& content, std::string_view name) {
+    return content_lacks(content, name).empty();
 }
 
 std::vector<std::string_view> screens_with_rules() {

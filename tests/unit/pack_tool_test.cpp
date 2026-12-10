@@ -561,3 +561,69 @@ TEST(pack_tool, a_pack_without_those_files_is_judged_as_before) {
     const auto found = check_pack(pack);
     EXPECT_TRUE(found.empty()) << all_of(found);
 }
+
+// Screens the game has but cannot make from what the pack gives, and the data of bundled mods.
+
+namespace {
+
+/// Puts a file of `tests/fixtures/pack_check` in `pack` at `path`, as it is.
+void put_fixture_file(const fs::path& pack, const std::string& fixture, const std::string& path) {
+    fs::create_directories((pack / path).parent_path());
+    fs::copy_file(source / "tests/fixtures/pack_check" / fixture, pack / path,
+                  fs::copy_options::overwrite_existing);
+}
+
+/// The own-data pack with the ending listed among its subsystems.
+fs::path own_data_pack_with_ending(const std::string& name) {
+    const auto pack = copy_of_own_data_pack(name);
+    edit(pack / "game.toml", "\"talks\"]", "\"talks\", \"ending\"]");
+    return pack;
+}
+
+} // namespace
+
+TEST(pack_tool, an_ending_layout_without_its_scene_fails_naming_the_scene) {
+    const auto pack = own_data_pack_with_ending("screens_ending_no_scene");
+    put_fixture_file(pack, "ending_layout.json", "layouts/ending.json");
+    put_fixture_file(pack, "small_picture.png", "pictures/ending.png");
+    const auto found = check_pack(pack);
+    EXPECT_TRUE(has_problem(found, "layouts/ending.json", "screen 'ending'", "scenes/ending.json"))
+        << all_of(found);
+}
+
+TEST(pack_tool, a_listed_ending_with_none_of_its_files_fails_naming_them) {
+    const auto pack = own_data_pack_with_ending("screens_ending_none");
+    const auto found = check_pack(pack);
+    EXPECT_TRUE(has_problem(found, "game.toml", "screen 'ending'", "layouts/ending.json"))
+        << all_of(found);
+    EXPECT_TRUE(has_problem(found, "game.toml", "screen 'ending'",
+                            "leave 'ending' out of 'subsystems'"))
+        << all_of(found);
+}
+
+TEST(pack_tool, an_ending_that_is_not_listed_needs_none_of_its_files) {
+    // (The own-data pack lists its subsystems and leaves the ending out.)
+    const auto found = check_pack(copy_of_own_data_pack("screens_ending_left_out"));
+    EXPECT_TRUE(found.empty()) << all_of(found);
+}
+
+TEST(pack_tool, a_talk_layout_without_its_font_fails_naming_the_font) {
+    const auto pack = copy_of_own_data_pack("screens_talk_no_font");
+    put_fixture_file(pack, "talk_layout.json", "layouts/talk.json");
+    put_fixture_file(pack, "small_picture.png", "pictures/talk_buttons.png");
+    const auto found = check_pack(pack);
+    EXPECT_TRUE(has_problem(found, "layouts/talk.json", "screen 'talk'", "fonts/talk.json"))
+        << all_of(found);
+}
+
+TEST(pack_tool, a_bundled_mod_that_adds_a_species_fails_naming_the_mods_file) {
+    const auto pack = copy_of_own_data_pack("screens_mod_species");
+    edit(pack / "game.toml", "api = 1\n", "api = 1\nmods = [\"mods/extra\"]\n");
+    write(pack / "mods/extra/mod.toml",
+          "id = \"extra\"\nname = \"Extra\"\nversion = \"1.0.0\"\nkind = \"data\"\napi = 1\n"
+          "experimental = true\n");
+    write(pack / "mods/extra/species.json",
+          "{\"species\": [{\"number\": 9, \"name\": \"ninth\"}]}\n");
+    const auto found = check_pack(pack);
+    EXPECT_TRUE(has_problem(found, "mods/extra/species.json", "", "species 9")) << all_of(found);
+}

@@ -2,11 +2,14 @@
 // find only later.
 #include "audio/cue_map.h"
 #include "content/content.h"
+#include "ext/mod_discovery.h"
 #include "ext/mod_manifest.h"
 #include "formats/modern/png_read.h"
 #include "games/builtin_modules.h"
+#include "games/common/campaign/subsystem.h"
 #include "games/common/dialog/dialog.h"
 #include "games/common/hooks/game_data.h"
+#include "games/common/old_names.h"
 #include "games/common/host/game_host.h"
 #include "games/common/pack/pack_content.h"
 #include "games/common/pack/pack_front_end.h"
@@ -97,6 +100,7 @@ public:
             check_cues();
             check_front_end();
             check_layout_names();
+            check_screens();
             check_dialogs();
             if (found_.empty())
                 check_start();
@@ -116,6 +120,8 @@ private:
     std::optional<audio::cue_map> cues_;
     std::optional<content::font> body_;
     std::set<int> cluster_numbers_;
+    bool numbers_read_ = false; ///< the numbers and the list of items were read, so the content is whole
+    std::map<std::string, std::string> mod_dirs_; ///< each bundled mod's id, and its directory
 
     /// Notes a problem.
     void add(std::string file, std::string place, std::string what) {
@@ -229,6 +235,7 @@ private:
                 add_error(where, mod.error());
                 continue;
             }
+            mod_dirs_[mod->id] = manifest_->bundled_mods[i];
             if (!ids.insert(mod->id).second)
                 add(where, "id",
                     "'" + mod->id + "' is the id of the pack or of another of its mods");
@@ -257,6 +264,7 @@ private:
         // trading page's record is then not read, so that it is not judged by the originals' 23.)
         games::hooks::game_data data;
         const bool numbers_read = static_cast<bool>(gp::read_pack_numbers(files_, data));
+        numbers_read_ = numbers_read;
         // (A list of items that could not be read gives no item to check the trading page against.)
         if (numbers_read) {
             lazy_ = gp::open_pack_content(files_, data.items);
@@ -360,13 +368,47 @@ private:
     void check_game_files() {
         if (gp::module_of(*manifest_) != std::string(games::pack::pack_module_id))
             return;
-        const auto given = [&](std::string_view file) { return has(std::string(file)); };
-        const bool any = given("species.json") || given("clusters.json") ||
-                         given("encounters.json") || given("prices.json") ||
-                         given("talk_prices.json") || given("game.json");
+        constexpr std::array<std::string_view, 6> data_files{
+            "species.json",  "clusters.json",     "encounters.json",
+            "prices.json",   "talk_prices.json",  "game.json"};
+        bool any = std::ranges::any_of(
+            data_files, [&](std::string_view file) { return has(std::string(file)); });
+        // (A bundled mod's data files go over the pack's as the launcher loads them, so a mod that
+        // gives one is judged even when the pack gives none.)
+        auto dirs = gp::bundled_mod_dirs(dir_, *manifest_);
+        if (dirs)
+            for (const auto& mod_dir : *dirs)
+                for (const auto file : data_files) {
+                    std::error_code error;
+                    if (fs::exists(mod_dir / std::string(file), error))
+                        any = true;
+                }
         if (!any)
             return;
-        const auto host = games::host::game_host::open_pack(files_, gp::module_of(*manifest_));
+        // (The pack's files with the bundled mods layered over them, as the launcher mounts them.)
+        vfs::vfs files;
+        if (auto source = vfs::directory_source::open(dir_))
+            files.mount("pack", std::move(*source));
+        ext::player_mods mods;
+        if (dirs && !dirs->empty()) {
+            ext::builtin_names builtins;
+            for (const auto& module : games::builtin_modules())
+                builtins.known.emplace_back(module.id);
+            builtins.running = {std::string(games::common_module_id), gp::module_of(*manifest_)};
+            // (No folder of the player's mods: only the game's own are looked for.)
+            auto found = ext::find_player_mods(dir_ / "no-player-mods", std::nullopt,
+                                               games::old_names::files, builtins, *dirs);
+            if (!found) {
+                add_error("game.toml", found.error());
+                return;
+            }
+            mods = std::move(*found);
+            if (const auto mounted = ext::mount_player_mods(files, mods); !mounted) {
+                add_error("game.toml", mounted.error());
+                return;
+            }
+        }
+        const auto host = games::host::game_host::open_pack(files, gp::module_of(*manifest_));
         auto& data = host->data_to_set();
         // (The same steps, in the same order, as the launcher takes before its modules load.)
         std::vector<std::string> warnings;
@@ -376,13 +418,16 @@ private:
             return static_cast<bool>(done);
         };
         if (!step(gp::apply_pack_options(data, *manifest_)) ||
-            !step(gp::read_pack_cues(files_, data, warnings)) ||
-            !step(gp::read_pack_numbers(files_, data)) ||
-            !step(gp::read_pack_species_fields(files_, data)) ||
-            !step(gp::read_pack_systems(files_, data)) ||
-            !step(gp::read_pack_game_data(files_, data, *manifest_)) ||
-            !step(host->load_modules(games::builtin_modules())))
+            !step(gp::read_pack_cues(files, data, warnings)) ||
+            !step(gp::read_pack_numbers(files, data)) ||
+            !step(gp::read_pack_species_fields(files, data)) ||
+            !step(gp::read_pack_systems(files, data)) ||
+            !step(gp::read_pack_game_data(files, data, *manifest_)))
             return;
+        if (const auto loaded = host->load_modules(games::builtin_modules(), mods); !loaded) {
+            add_module_error(loaded.error());
+            return;
+        }
         // Every species a cluster's system names is one the game has (0 is no one, 1 the player's people).
         const auto& known = host->data();
         if (known.species_list.empty())
@@ -403,6 +448,27 @@ private:
                             " is not one of the species of species.json (0 is no one, 1 is the player's people)");
             }
         }
+    }
+
+    /// Notes what loading the modules said. A bundled mod's data file that is wrong is said as
+    /// `mod <id>: <file>: <what>`: it is told as the mod's file in the pack.
+    void add_module_error(const core::error& error) {
+        const std::string& said = error.message;
+        if (said.starts_with("mod ")) {
+            const auto colon = said.find(": ");
+            const auto inner = colon == std::string::npos ? colon : said.find(": ", colon + 2);
+            const auto found = colon == std::string::npos
+                                   ? mod_dirs_.end()
+                                   : mod_dirs_.find(said.substr(4, colon - 4));
+            if (found != mod_dirs_.end() && inner != std::string::npos) {
+                const std::string file = said.substr(colon + 2, inner - colon - 2);
+                if (looks_like_file(file)) {
+                    add(found->second + "/" + file, "(file)", said.substr(inner + 2));
+                    return;
+                }
+            }
+        }
+        add_error("(pack)", error);
     }
 
     /// A recording, MIDI file or SoundFont a cue names is a file of the pack.
@@ -611,6 +677,62 @@ private:
         if (const auto in = read("layouts/ending.json"))
             if (in->contains("fonts") && in->at("fonts").is_string())
                 layout_font("layouts/ending.json", "'fonts'", in->at("fonts").get<std::string>());
+    }
+
+    /// A screen the game has but cannot make from what the pack gives: it is reported when the pack
+    /// gives some of the screen's own files but not all it is made from, or when `subsystems` lists
+    /// the screen's subsystem and the pack still lacks what it is made from. The talk and the
+    /// trading page are the exception to the second reason: a game that gives no layout for them
+    /// is played with the game's own plain page (a system's page opens them), so listing their
+    /// subsystems with none of their files is not a fault.
+    void check_screens() {
+        // (A pack whose content could not be read whole has told why; what the content then lacks
+        // is not what the game lacks. So it is when the items are not known, and the trading page's
+        // record is not read.)
+        if (!whole_ || !numbers_read_)
+            return;
+        struct screen_files {
+            std::string_view name;
+            std::string_view words; ///< the screen as the message calls it
+            bool plain_page;        ///< the game has a page of its own where the pack gives none
+            std::vector<std::string_view> files;
+        };
+        static const std::vector<screen_files> screens{
+            {"talk", "talk", true, {"layouts/talk.json", "fonts/talk.json"}},
+            {"trade", "trading page", true, {"layouts/trade.json"}},
+            {"ending",
+             "ending",
+             false,
+             {"layouts/ending.json", "scenes/ending.json", "pictures/ending.png"}},
+            {"engine_room", "engine room", false, {"layouts/engine_room.json"}},
+            {"cockpit", "cockpit", false, {"layouts/cockpit.json"}},
+            {"system_view", "system view", false, {"layouts/system_view.json"}},
+        };
+        const auto& listed = manifest_->subsystems;
+        for (const auto& screen : screens) {
+            const std::string owner(games::common::owner_of_screen(screen.name));
+            const bool in_list = listed && std::ranges::find(*listed, owner) != listed->end();
+            if (listed && !in_list)
+                continue; // (the game leaves the subsystem out)
+            const auto lacks = gp::content_lacks(content(), screen.name);
+            if (lacks.empty())
+                continue;
+            std::string file;
+            for (const auto name : screen.files)
+                if (has(std::string(name))) {
+                    file = name;
+                    break;
+                }
+            if (file.empty() && (!in_list || screen.plain_page))
+                continue;
+            if (file.empty())
+                file = "game.toml";
+            add(file, "screen '" + std::string(screen.name) + "'",
+                "the game will have no " + std::string(screen.words) + ": " + lacks +
+                    "; give what is missing, or " +
+                    (listed ? "leave '" + owner + "' out of 'subsystems'"
+                            : "give 'subsystems' and leave '" + owner + "' out of it"));
+        }
     }
 
     /// The conversations in `dialog/`: each reads, every part of it can be reached, and every

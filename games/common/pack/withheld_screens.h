@@ -6,6 +6,7 @@
 
 #include <functional>
 #include <memory>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -18,6 +19,11 @@ bool content_draws_cockpit(const supply::content_source& content);
 /// Whether `content` can draw the pages of the cockpit's window (Pause, Settings, the file dialog
 /// and mods' pages): it has the cockpit, or a layout of those pages that is not over the cockpit.
 bool content_draws_window_pages(const supply::content_source& content);
+
+/// What `content` lacks of what the catalogue's screen `name` is made from: empty when the screen
+/// can be made, else one sentence that names what is missing by its file in a pack. A name it does
+/// not know lacks nothing.
+std::string content_lacks(const supply::content_source& content, std::string_view name);
 
 /// Whether `content` holds what the catalogue's screen `name` is made from (see the table of what a
 /// game's content gives the screens). A name it does not know is taken to be there.
