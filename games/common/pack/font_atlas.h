@@ -25,7 +25,9 @@ namespace starspeed::games::pack {
 /// else, or a picture too small for the glyphs, is refused. With `soft` 1 a pixel's value (or a
 /// colour picture's alpha, scaled) is instead how much of it is ink, 0 to 16, and the font keeps
 /// those shades for the renderers that blend them (the font's bits are the pixels at least half
-/// ink); a value above 16 is refused.
+/// ink); a value above 16 is refused. `fine_of` (a place in the file's list) is accepted and left to
+/// the loader of the file, which takes the font as a finer finish of another (see `fonts` of the
+/// pack's content).
 core::result<content::font> read_font_atlas(const content::image& atlas, std::string_view measures);
 
 } // namespace starspeed::games::pack

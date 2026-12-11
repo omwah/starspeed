@@ -623,7 +623,13 @@ public:
         if (!list.is_array() || list.empty())
             return core::fail(core::errc::invalid, path + ": must be a list of fonts");
         std::vector<content::font> out;
+        // The finer finishes of fonts of the file (`fine_of`): the font each finishes, and the
+        // record's place in the file.
+        std::vector<std::pair<int, content::font>> finer;
+        std::vector<std::size_t> finer_places;
+        std::size_t place = 0;
         for (const auto& measures : list) {
+            ++place;
             const std::string atlas = measures.is_object() && measures.contains("atlas") &&
                                               measures.at("atlas").is_string()
                                           ? measures.at("atlas").get<std::string>()
@@ -648,7 +654,50 @@ public:
             auto font = read_font_atlas(*image, measures.dump());
             if (!font)
                 return core::fail(font.error().code, path + ": " + font.error().message);
-            out.push_back(std::move(*font));
+            const auto fine_of = measures.find("fine_of");
+            if (fine_of == measures.end()) {
+                if (!finer.empty())
+                    return core::fail(core::errc::invalid,
+                                      path + ": the fonts that have a 'fine_of' come after all the "
+                                             "others");
+                out.push_back(std::move(*font));
+                continue;
+            }
+            if (!fine_of->is_number_integer() || fine_of->get<long long>() < 0 ||
+                fine_of->get<long long>() >= static_cast<long long>(out.size()))
+                return core::fail(core::errc::invalid,
+                                  path + ": 'fine_of' of '" + atlas +
+                                      "' must be the place of a font of the file that has none");
+            finer.emplace_back(fine_of->get<int>(), std::move(*font));
+            finer_places.push_back(place - 1);
+        }
+        for (std::size_t i = 0; i < finer.size(); ++i) {
+            auto& [target_at, fine] = finer[i];
+            auto& target = out[static_cast<std::size_t>(target_at)];
+            const std::string said =
+                path + ": the font at place " + std::to_string(finer_places[i]) + " ('fine_of' " +
+                std::to_string(target_at) + ")";
+            if (target.detail != 1 || target.fine)
+                return core::fail(core::errc::invalid,
+                                  said + " finishes a font that has a 'detail' above 1 or "
+                                         "a finer finish already");
+            if (fine.detail < 2)
+                return core::fail(core::errc::invalid, said + " needs a 'detail' of 2 or more");
+            const int d = fine.detail;
+            bool alike = fine.first_char == target.first_char &&
+                         fine.glyph_count == target.glyph_count && fine.soft() == target.soft() &&
+                         fine.rows() == target.rows() * d && fine.spacing == target.spacing * d &&
+                         fine.fixed_width == target.fixed_width * d &&
+                         fine.widths.size() == target.widths.size();
+            for (std::size_t w = 0; alike && w < fine.widths.size(); ++w)
+                alike = fine.widths[w] == target.widths[w] * d;
+            if (!alike)
+                return core::fail(core::errc::invalid,
+                                  said + " does not measure as its font does: 'first_char', "
+                                         "'glyphs', 'soft' and 'fixed_width' alike, and "
+                                         "height + descender, 'spacing' and every width " +
+                                         std::to_string(d) + " times as many pixels");
+            target.fine = std::make_shared<const content::font>(std::move(fine));
         }
         return out;
     }

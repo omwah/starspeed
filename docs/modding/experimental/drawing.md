@@ -49,6 +49,15 @@ too. Only a font drawn by the fine routine is blended: one whose `detail` is abo
 columns; a soft font of narrower cells at `detail` 1 is drawn as its bits. The indexed renderer, which cannot blend,
 draws the bits.
 
+A font of `detail` 1 on a screen drawn 2 or more pixels to a unit has each of its pixels drawn as a block of
+pixels, so a soft font's shaded edges are shaded in steps of whole blocks and the letters look stair-stepped. A pack
+that wants the letters as fine as the picture gives the font a finer finish: the same face drawn `detail` times as
+large, listed in the same file with `fine_of` (see below). Where the picture has as many pixels to a unit as the
+finish's `detail`, the truecolour renderer draws the finish in place of the font, one of its pixels to one of the
+picture's, and everywhere else the font as it is. The finish measures as the font does (the loader refuses it unless
+`height + descender`, `spacing` and every width are `detail` times the font's, and the glyphs, `first_char` and `soft`
+are the same), so no text is laid out differently, and a font without a finish is drawn as before.
+
 ### A font's measures
 
 A font is a picture (the atlas) cut into equal cells, one for each glyph, left to right and then
@@ -67,6 +76,12 @@ down, and the measures in `fonts/<name>.json` say how to read it. All are in the
 - `spacing`: blank columns after each glyph. `fixed_width`: every glyph advances by this many
   columns (0: each glyph has its own width in `widths`, one for each glyph, at most
   `cell_width`).
+
+- `fine_of`: the place (counting from 0) of another font in the file, which has a `detail` of 1 and no finish
+  already, of which this font is the finer finish (see above). The font is then not one of the file's fonts (the
+  others keep their places, so the finishes come last in the list) but belongs to the one it finishes. Its `detail`
+  is the pixels to a unit it is drawn for (2 or more). Cells and heights up to 128 are read, so that a font of
+  `detail` 2 can be as high as 64 units.
 
 There is no setting for the baseline. The baseline is the row the capitals sit on, which you
 choose when drawing: draw every letter on the same row, and let the tails of g, j, p, q and y go

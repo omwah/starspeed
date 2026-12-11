@@ -10,6 +10,7 @@
 #include <array>
 #include <cstdint>
 #include <map>
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
@@ -82,6 +83,12 @@ struct font {
     int coverage_stride = 0;
     std::vector<std::vector<std::uint8_t>> coverage;
     bool soft() const { return !coverage.empty(); }
+    /// The same face finished finer (a pack's own, see `fine_of` in the fonts' measures): on a
+    /// picture of `fine->detail` pixels to a unit the truecolour renderer draws it in place of this
+    /// font, pixel for pixel, where this one's pixels would each be a block. It measures as this
+    /// font does (its heights and widths are `fine->detail` times this font's, which the loader
+    /// checks), so nothing is laid out differently. Null: none, and the font is drawn as it is.
+    std::shared_ptr<const font> fine;
 
     /// Rows above the baseline and below it, in the font's own pixels.
     int rows() const { return height + descender; }

@@ -36,42 +36,42 @@
                     "the width of one glyph's cell in the atlas, in the font's pixels",
                 "type": "integer",
                 "minimum": 1,
-                "maximum": 64
+                "maximum": 128
             },
             "cell_height": {
                 "description":
                     "the height of one glyph's cell in the atlas, in the font's pixels; height + descender is at most this",
                 "type": "integer",
                 "minimum": 1,
-                "maximum": 64
+                "maximum": 128
             },
             "height": {
                 "description":
                     "how many rows of a glyph's cell are drawn, counted from the top row: every pixel of a glyph that is to show, tails of g j p q y included, must be in rows 0 to height - 1 (starspeed-pack check names the glyphs that have ink below)",
                 "type": "integer",
                 "minimum": 1,
-                "maximum": 64
+                "maximum": 128
             },
             "descender": {
                 "description":
                     "more rows after height, not drawn: they only add to the height of a line (a line is height + descender rows); leave them blank",
                 "type": "integer",
                 "minimum": 0,
-                "maximum": 64
+                "maximum": 128
             },
             "spacing": {
                 "description":
                     "blank columns after each glyph",
                 "type": "integer",
                 "minimum": 0,
-                "maximum": 64
+                "maximum": 128
             },
             "fixed_width": {
                 "description":
                     "the advance of every glyph in columns; 0 (default): each glyph has its own width in widths",
                 "type": "integer",
                 "minimum": 0,
-                "maximum": 64
+                "maximum": 128
             },
             "detail": {
                 "description":
@@ -87,6 +87,13 @@
                 "minimum": 0,
                 "maximum": 1
             },
+            "fine_of": {
+                "description":
+                    "this font is the same face finished finer for another font of the file, the one at this place in the list (counting from 0, and not itself a finer one): it is not one of the file's fonts, and a screen drawn detail pixels to a unit shows the other font in it instead; its detail is above 1, its height and descender and each glyph's width are detail times the other font's, which must have a detail of 1, and it has the same first_char and glyphs. List the finer fonts after all the others",
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 63
+            },
             "widths": {
                 "description":
                     "the width of each glyph in columns, one for each of glyphs, each at most cell_width; needed when fixed_width is 0",
@@ -94,7 +101,7 @@
                 "items": {
                     "type": "integer",
                     "minimum": 0,
-                    "maximum": 64
+                    "maximum": 128
                 }
             }
         }

@@ -24,7 +24,8 @@ core::result<content::font> read_font_atlas(const content::image& atlas,
         return std::unexpected(bad("the measures are not a JSON object"));
     static const char* const known[] = {"first_char", "glyphs",    "cell_width", "cell_height",
                                         "height",     "descender", "spacing",    "fixed_width",
-                                        "widths",     "atlas",     "detail",     "soft"};
+                                        "widths",     "atlas",     "detail",     "soft",
+                                        "fine_of"};
     for (const auto& [key, value] : parsed.items()) {
         bool found = false;
         for (const char* name : known)
@@ -48,12 +49,12 @@ core::result<content::font> read_font_atlas(const content::image& atlas,
     content::font font;
     const auto first = number("first_char", 0, 0xFFFF, true, 0);
     const auto glyphs = number("glyphs", 1, 4096, true, 0);
-    const auto cell_w = number("cell_width", 1, 64, true, 0);
-    const auto cell_h = number("cell_height", 1, 64, true, 0);
-    const auto height = number("height", 1, 64, true, 0);
-    const auto descender = number("descender", 0, 64, false, 0);
-    const auto spacing = number("spacing", 0, 64, false, 0);
-    const auto fixed = number("fixed_width", 0, 64, false, 0);
+    const auto cell_w = number("cell_width", 1, 128, true, 0);
+    const auto cell_h = number("cell_height", 1, 128, true, 0);
+    const auto height = number("height", 1, 128, true, 0);
+    const auto descender = number("descender", 0, 128, false, 0);
+    const auto spacing = number("spacing", 0, 128, false, 0);
+    const auto fixed = number("fixed_width", 0, 128, false, 0);
     const auto detail = number("detail", 1, 16, false, 1);
     const auto soft = number("soft", 0, 1, false, 0);
     for (const auto* r :

@@ -27,6 +27,7 @@
 #include <nlohmann/json.hpp>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -341,6 +342,91 @@ TEST(font_atlas, refuses_measures_that_do_not_fit_the_picture) {
          R"({"first_char": 65, "glyphs": 2, "cell_width": 8, "cell_height": 8, "height": 6, "fixed_width": 6, "detail": 0})",
          R"({"glyphs": 2})", "[]", "nonsense"})
         EXPECT_FALSE(games::pack::read_font_atlas(atlas, measures)) << measures;
+}
+
+namespace {
+
+/// A picture of ink 16 in each pixel of its upper left `w` by `h`, `width` by `height` in all (a
+/// soft font's atlas).
+vfs::bytes soft_atlas(int width, int height, int w, int h) {
+    content::image atlas;
+    atlas.width = width;
+    atlas.height = height;
+    atlas.pixels.assign(static_cast<std::size_t>(width * height), 0);
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x)
+            atlas.pixels[static_cast<std::size_t>(y * width + x)] = 16;
+    const auto png = formats::encode_png(atlas);
+    return png ? vfs::bytes(png->begin(), png->end()) : vfs::bytes{};
+}
+
+/// The fixture pack with the body fonts of a file that has a font, another and (maybe) a finer finish
+/// of the second, each of one glyph: the finish's measures are `fine`.
+std::string font_file(const std::string& fine) {
+    return R"([
+  {"atlas": "a.png", "first_char": 65, "glyphs": 1, "cell_width": 4, "cell_height": 4, "height": 4, "fixed_width": 3, "soft": 1},
+  {"atlas": "a.png", "first_char": 65, "glyphs": 1, "cell_width": 4, "cell_height": 4, "height": 4, "fixed_width": 3, "soft": 1})" +
+           (fine.empty() ? std::string() : ",\n  " + fine) + "\n]\n";
+}
+
+/// The fixture pack with fonts/body.json given, and the pictures it names.
+struct pack_with_fonts {
+    vfs::vfs files;
+    core::result<games::pack::loaded_pack> loaded;
+    explicit pack_with_fonts(const std::string& file)
+        : loaded(std::unexpected(core::error{core::errc::invalid, "not loaded"})) {
+        auto over = std::make_unique<vfs::memory_source>();
+        over->add("fonts/body.json", file);
+        over->add("fonts/a.png", soft_atlas(4, 4, 3, 3));
+        over->add("fonts/f.png", soft_atlas(8, 8, 6, 6));
+        auto source = vfs::directory_source::open(std::string(STARSPEED_SOURCE_DIR) +
+                                                  "/tests/fixtures/pack");
+        if (source)
+            files.mount("pack", std::move(*source));
+        files.mount("fonts", std::move(over));
+        loaded = games::pack::load_pack(files, fresh_dir("starspeed_pack_fine_font_test"));
+    }
+};
+
+} // namespace
+
+TEST(pack, a_font_can_be_given_a_finer_finish_that_measures_as_it_does) {
+    const std::string finish =
+        R"({"atlas": "f.png", "first_char": 65, "glyphs": 1, "cell_width": 8, "cell_height": 8, "height": 8, "fixed_width": 6, "soft": 1, "detail": 2, "fine_of": 1})";
+    const pack_with_fonts made(font_file(finish));
+    const auto& loaded = made.loaded;
+    ASSERT_TRUE(loaded) << loaded.error().message;
+    const auto& font = loaded->campaign->font();
+    ASSERT_TRUE(font.fine) << "the finish is kept with the font it finishes";
+    EXPECT_EQ(font.fine->detail, 2);
+    EXPECT_EQ(font.fine->rows(), 8);
+    EXPECT_FALSE(loaded->campaign->cockpit_font().fine) << "the other font has none";
+    // Without a finish nothing changes.
+    const pack_with_fonts plain(font_file(""));
+    ASSERT_TRUE(plain.loaded) << plain.loaded.error().message;
+    EXPECT_FALSE(plain.loaded->campaign->font().fine);
+}
+
+TEST(pack, a_finer_finish_that_does_not_measure_as_its_font_does_is_refused) {
+    const auto with = [](const std::string& changes) {
+        std::string record =
+            R"({"atlas": "f.png", "first_char": 65, "glyphs": 1, "cell_width": 8, "cell_height": 8, "height": 8, "fixed_width": 6, "soft": 1, "detail": 2, "fine_of": 1})";
+        for (const auto& [from, to] : std::vector<std::pair<std::string, std::string>>{
+                 {"\"height\": 8", "\"height\": 7"}, {"\"fixed_width\": 6", "\"fixed_width\": 5"},
+                 {"\"detail\": 2", "\"detail\": 1"}, {"\"fine_of\": 1", "\"fine_of\": 2"},
+                 {"\"soft\": 1, ", ""}})
+            if (changes == from)
+                record.replace(record.find(from), from.size(), to);
+        return record;
+    };
+    for (const char* wrong : {"\"height\": 8", "\"fixed_width\": 6", "\"detail\": 2", "\"fine_of\": 1",
+                              "\"soft\": 1, "}) {
+        const pack_with_fonts made(font_file(with(wrong)));
+        const auto& loaded = made.loaded;
+        ASSERT_FALSE(loaded) << wrong;
+        EXPECT_NE(loaded.error().message.find("fonts/body.json"), std::string::npos)
+            << loaded.error().message;
+    }
 }
 
 TEST(pack, a_game_of_files_reaches_its_chart_and_asks_for_nothing_else) {

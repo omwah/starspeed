@@ -410,8 +410,12 @@ std::optional<rect> two_plane_renderer::draw_sprite_scaled(const view& given, in
     return raster::scaled_area(v, x, y, w, h);
 }
 
-int two_plane_renderer::draw_text(const view& given, const content::font& font, text_style& style,
-                                  int x, int y, std::string_view text, unsigned clipping) {
+int two_plane_renderer::draw_text(const view& given, const content::font& coarse,
+                                  text_style& style, int x, int y, std::string_view text,
+                                  unsigned clipping) {
+    // (A font that has a finer finish of itself for this many pixels to a unit is drawn in it:
+    // the same measures, so the same places, but each of its pixels is one of the picture's.)
+    const content::font& font = coarse.fine && coarse.fine->detail == k_ ? *coarse.fine : coarse;
     const view v = sized(given);
     auto& pg = page(v.page);
     if (font.needs_fine_text())
