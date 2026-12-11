@@ -339,33 +339,43 @@ The flow:
    kept for the whole meeting.
 5. The ship stays in the drive. The meeting is in warp: the drive view stays up, the stars rush
    on at the drive's speed, the species' `passing` line is up, the klaxon sounds once a second,
-   and the target's display shows one of the fleet's ships turning (the rule
-   `meeting_scanner_off` in `game.json` turns that off). The ship is not flown in warp; the
-   chart, the pause menu and the save and load keys answer, so the meeting never blocks them.
-   The ship drops out of warp only for the two things below.
-6. The probe key (P) hails the fleet. The hail is free unless the pack names an item for it:
-   `probe_item` in `rules/fight_shape.json` (the item must be one the ship fits; see
-   [Fight shape](#fight-shape)). With it named, every hail costs one of that item, whatever the
-   rules `warning_probe_spends` and `probes_always_spend` say; with none aboard the cockpit says
-   `probe_none`, the ship stays in warp and the meeting goes on, its timer unchanged. A species
-   that is not `hailable` takes no hail: the key costs nothing, the ship stays in warp and the
-   console says the no-reply line (`probe_no_reply`).
-7. A hail that is paid for drops the ship out of warp. A fleet that decided not to attack answers
-   it: its conversation opens and the talk's own result decides. If it ends with `hostile = 2`
-   the fight opens; otherwise the journey goes on to the next leg. A fleet that has no
-   conversation gives no answer, and does not turn into a fight for want of one. A fleet that
-   decided to attack ignores the hail: the buoy (if one is asked for) is spent, the console says
-   the no-reply line (`probe_no_reply`), and the ship is out of warp, in its own open cockpit,
-   until the time that is left has run (the ambush still comes when the `meeting_seconds` end,
-   counted from the meeting's start, not from the hail). More presses are not charged. A save
-   keeps that the hail was made.
-8. When `meeting_seconds` have run in warp with no hail, a fleet that did not decide to attack
-   lets the ship go: the drive view never went away, and the journey goes on to the next leg
-   with no screen change. One that did decide to attack opens its fight, an ambush: the ship
-   drops out of warp into it, the fleet in view from the drop-out.
+   and the target's display shows one of the fleet's ships turning, at every graphics detail (the
+   rule `meeting_scanner_off` in `game.json` turns that off). The ship is not flown in warp; the
+   pause menu and the save and load keys answer, so the meeting never blocks them. The chart
+   opens too, to read the fuel and the distances, but every journey chosen on it, the plain
+   spindrive and the emergency one, is refused with the line `fleet_near` ("A fleet is near.",
+   `content/fight_words.json`) and changes nothing, not even the journey's destination. The ship
+   drops out of warp only for the two things below: there is no other way out of the meeting.
+6. The hail has a key of its own, O (the action `flight.hail`; rebindable in Settings,
+   Controls). It is by radio and costs nothing, ever: no buoy, whatever `probe_item` in
+   `rules/fight_shape.json` and the rules `warning_probe_spends` and `probes_always_spend` say.
+   The hail buoys are for probing the properties of a system, which is the probe key (P): a probe
+   spends a buoy and brings up the system's page, and in a meeting P does nothing (no probe is sent
+   from the drive). A hail is made once: pressing O again does nothing more, and a save keeps that
+   it was made.
+7. A hail is answered, and then and only then the ship drops out of warp, when the fleet decided
+   not to attack, has a conversation (a species that is not `hailable` has none to open), and
+   the rules say it answers (the hook `travel.answers_hail`, below). Its conversation opens and the
+   talk's own result decides: if it ends with `hostile = 2` the fight opens; otherwise the journey
+   goes on in warp, from the next leg. Any other hail, whether the fleet has no conversation, the
+   hook says no, the species cannot be hailed, or the fleet decided to attack and ignores it
+   (unless the hook says it answers), is not answered: the console says the no-reply line
+   (`probe_no_reply`, "No reply to the hail."), the ship stays in warp, nothing is spent, and
+   the meeting carries on to its end. The line goes after a few seconds and the fleet's own line
+   comes back.
+8. When `meeting_seconds` have run in warp, a fleet that did not decide to attack lets the ship
+   go and one that did opens its fight, an ambush: the ship drops out of warp into it, the fleet
+   in view from the drop-out. The time is counted from the meeting's start, whatever was done in
+   it (a hail at the ninth second still has the ambush at the tenth).
+9. After a let-go, or a talk that ends in peace, the drive view carries on for the legs that are
+   left (with its hum, the stars rushing, for the time of those legs: the journey's whole rush
+   shared out among its legs), further meetings being rolled at each leg end as before, and the
+   ship arrives at the end of it. A meeting adds no time and no fuel to a journey: each leg is
+   paid for once, as it is flown.
 
-In short: the ship drops out of warp for a hail that is paid for, and for an ambush when the
-time ends, and for nothing else.
+In short: the ship is in warp, the drive view up, until a hail is answered (its talk), or the
+time ends in an ambush; a let-go or a peaceful talk puts it back in warp for the rest of the
+journey.
 
 ### The numbers
 
@@ -447,9 +457,11 @@ species' rule or a treaty.
 Hook `travel.answers_hail`. Input: `cluster`, `species`, `attacks` (the decision above).
 Output: `answers`. Default: it answers if it does not attack. What the talk then decides is the
 conversation's own, by its menus and the game's rules (`hostile = 2` is a fight). A game that
-wants a talk with a fleet that attacks answers true here. Where a species has no conversation
-there is no talk to open: a fleet that did not decide to attack gives no answer, and one that did
-ambushes at the end of the time. The hook is asked once for each hail.
+wants a talk with a fleet that attacks answers true here. A hail that is not answered (no, or no
+conversation to open, or a species that is not `hailable`) leaves the ship in warp, and the
+meeting goes on to its end: a fleet that did not decide to attack lets the ship go, one that
+did ambushes it. The hook is asked once for each hail (a hail is made once in a meeting). The
+hail is free: it is not a probe.
 
 ### Node: the time
 
@@ -462,7 +474,15 @@ gives another is refused.
 
 Every hook is an override as in [Overriding rules](../README.md#overriding-rules). A save made
 in a meeting keeps how far it has run, how long it lasts, whether a hail has been made and whether
-the fleet is to attack.
+the fleet is to attack; a load is in warp, with the meeting as far run.
+
+### Hailing at a system
+
+In a pack on the flow, O away from a meeting (a cockpit at a system, nothing hostile) is the same
+radio hail: free, it opens the conversation with the people of the system the ship is at, as the
+probe does in the original games, and with no one to answer the console says the no-reply line.
+It does not show the system's page: that is the probe's (P), which spends a buoy. In a game
+without the flow, O does nothing.
 
 ## Fight shape
 
@@ -483,8 +503,8 @@ item the ship fits) and the file a `probe_item`: with them a launch of that craf
 ship's spares of the item and is refused when there is none, a craft given back (or still flying when a fight is won)
 returns aboard as one, and the cockpit (and the pages that show the craft) count the craft the ship holds in all: the
 spares of the items, and the ship's one store as well for any kind that names no item; without any the one store serves,
-as in the original games. In a pack on the flow of [Meetings on a journey](#meetings-on-a-journey) the same `probe_item` is the item a hail of a
-fleet spends, and a pack that names none has its hails free. A wide fight whose eye is far from the ship's centre gives `probe_ahead` (a fight number) so that
+as in the original games. In a pack on the flow of [Meetings on a journey](#meetings-on-a-journey) the hail of a fleet is by radio and spends nothing: the
+item is the probe's alone. A wide fight whose eye is far from the ship's centre gives `probe_ahead` (a fight number) so that
 the probe leaves from that far ahead of the eye, to be seen going. The ids are checked against the game's list of items when the pack is read, and a pack that
 names an item here must give its own `rules/items.json` and `rules/ship.json` (whose spares hold the item), or it is
 refused. A species' own set-ups still place their ships by index, so a table smaller than a species needs keeps what

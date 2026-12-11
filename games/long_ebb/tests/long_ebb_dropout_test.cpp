@@ -100,6 +100,21 @@ struct journey {
         return false;
     }
 
+    /// Runs until the fight the ambush opens is on: the tug out of the meeting, the fleet's ships in the fight's
+    /// table and the hostile phase begun.
+    bool fight_opens() {
+        for (int t = 0; t < 3000; ++t) {
+            if (cockpit() && !cockpit()->journey_meeting() && cockpit()->sim().status().phase == 2) {
+                int ships = 0;
+                for (int i = 2; i < cockpit()->sim().count(); ++i)
+                    ships += cockpit()->sim().at(i).category == 5 && cockpit()->sim().at(i).owner == fleet.species;
+                return ships > 0;
+            }
+            walk->run_ticks(1);
+        }
+        return false;
+    }
+
     /// One tick, and the picture after it. With `without_ships` the fleet is left out of that
     /// tick's view, and put back after the picture is drawn: the fight itself goes as it did.
     content::image tick(bool without_ships) {
@@ -242,6 +257,9 @@ TEST(long_ebb_dropout, a_fleet_that_engages_is_seen_from_the_drop_out_into_its_f
             EXPECT_GE(seen[i].pixels, noticed_pixels) << when[i];
             EXPECT_GE(seen[i].across, noticed_across) << when[i];
         }
+        // And the fight itself opens, hostile, with the fleet in its table.
+        EXPECT_TRUE(with.fight_opens()) << "the ambush opens the fight";
+        EXPECT_EQ(with.cockpit()->sim().status().phase, 2);
     }
 }
 
@@ -267,7 +285,7 @@ TEST(long_ebb_dropout, an_attack_a_hail_ends_in_is_seen_within_a_second_with_no_
         journey without(fleet, std::string("starspeed_long_ebb_dropout_d_") + fleet.name);
         for (auto* const game : {&with, &without}) {
             ASSERT_TRUE(game->warned());
-            ASSERT_TRUE(press(*game->walk, "key:p"));
+            ASSERT_TRUE(press(*game->walk, "key:o"));
             // (The talk is left by its last line each time. Its end is what is tested, not what
             // is said in it: it is made to end hostile.)
             bool talked = false;

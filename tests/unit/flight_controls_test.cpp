@@ -156,6 +156,10 @@ TEST(flight_controls, shift_and_alt_make_different_orders_of_a_key) {
     EXPECT_TRUE(with(nullptr, "key:c").status_page);
     EXPECT_TRUE(with(nullptr, "key:e").engine_room);
     EXPECT_TRUE(with(nullptr, "key:p").probe);
+    // The hail is its own key (O), by radio: it is not the probe's, and the probe is not the hail's.
+    EXPECT_TRUE(with(nullptr, "key:o").hail);
+    EXPECT_FALSE(with(nullptr, "key:o").probe);
+    EXPECT_FALSE(with(nullptr, "key:p").hail);
     EXPECT_TRUE(with(nullptr, "key:n").navigate);
     EXPECT_TRUE(with(nullptr, "key:space").next_view);
     EXPECT_TRUE(with(nullptr, "key:m").match_speed);
@@ -277,6 +281,7 @@ TEST(rebinding, a_new_code_takes_the_place_of_those_of_its_kind_only) {
               (codes{"key:f", "pad:south", "mouse:left"}));
     EXPECT_EQ(ui::rebound("flight.radar_out", {"key:.", "key:x"}, "key:o"), (codes{"key:o"}));
     EXPECT_EQ(ui::rebound("flight.probe", {"key:p"}, "pad:north"), (codes{"key:p", "pad:north"}));
+    EXPECT_EQ(ui::rebound("flight.hail", {"key:o"}, "key:y"), (codes{"key:y"}));
 }
 
 TEST(rebinding, the_menus_keep_the_means_to_be_worked_and_left) {

@@ -48,6 +48,9 @@ struct fight_words {
     /// What the console says when the probe is refused for want of one to spend (the rules
     /// `warning_probe_spends` and `probes_always_spend`; empty: nothing is said).
     std::string probe_none;
+    /// What the chart says when a journey is chosen while a fleet is meeting the ship in the drive (a game with
+    /// `journey_meetings`; empty: English).
+    std::string fleet_near;
     std::string hold_on, hold_off; ///< what the attitude hold key says (empty: English)
     std::string assist_on, assist_off; ///< what the flight assist key says (empty: English)
     /// The wide fight's craft leash and recall (empty: English): a flown craft that strays too far

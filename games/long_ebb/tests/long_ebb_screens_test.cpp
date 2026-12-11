@@ -173,7 +173,7 @@ TEST(long_ebb_screens, a_fleet_that_is_met_says_what_to_press_and_the_hail_ends_
     ASSERT_NE(holding(game), nullptr) << "the patrol is met in the tug's own cockpit";
     game.walk->picture();
     ASSERT_TRUE(says_what_to_press(game.walk->picture()));
-    ASSERT_TRUE(press(*game.walk, "key:p")) << "the probe key hails";
+    ASSERT_TRUE(press(*game.walk, "key:o")) << "the hail key hails";
     ASSERT_NE(game.talk(), nullptr);
     game.speaker = 3;
     ASSERT_TRUE(game.say("My ark is dying."));

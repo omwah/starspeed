@@ -19,8 +19,9 @@
   "fleet_destroyed": "The fleet is broken.",
   "pod_needs_home": "The pod has nowhere to go.",
   "probe_launched": "Hail buoy away.",
-  "probe_no_reply": "No reply to the hail buoy.",
+  "probe_no_reply": "No reply to the hail.",
   "probe_none": "No hail buoy aboard.",
+  "fleet_near": "A fleet is near.",
   "hull_hit": "Hit on the hull.",
   "hull_low": "WARNING: hull at %d percent.",
   "hull_breached": "Hull breached. The Marrow is breaking up.",
@@ -43,22 +44,22 @@
   "window_views": ["Looking ahead.", "Looking right.", "Looking astern.", "Looking left."],
   "hails": {
     "vellid": {
-      "closing": "Vellid kites hold off your bow. Press P to hail them.",
-      "passing": "Vellid kites hold off your bow. Press P to hail them.",
+      "closing": "Vellid kites hold off your bow. Press O to hail them.",
+      "passing": "Vellid kites hold off your bow. Press O to hail them.",
       "approach": "The Vellid hail you and ask what you are doing.",
-      "warning": "Vellid kites are near. Press P to hail them."
+      "warning": "Vellid kites are near. Press O to hail them."
     },
     "orrow": {
-      "closing": "Orrow hammers come on. Press P to hail them before they fire.",
-      "passing": "An Orrow patrol runs beside you. Press P to hail it.",
+      "closing": "Orrow hammers come on. Press O to hail them before they fire.",
+      "passing": "An Orrow patrol runs beside you. Press O to hail it.",
       "approach": "The Orrow signal: turn back or we fight.",
-      "warning": "An Orrow patrol is near. Press P to hail it."
+      "warning": "An Orrow patrol is near. Press O to hail it."
     },
     "sesh": {
-      "closing": "Sesh skiffs wheel in for their toll. Press P to hail them.",
-      "passing": "Sesh skiffs wheel past. Press P to hail them.",
+      "closing": "Sesh skiffs wheel in for their toll. Press O to hail them.",
+      "passing": "Sesh skiffs wheel past. Press O to hail them.",
       "approach": "The Sesh hail you and ask what you are doing.",
-      "warning": "Sesh skiffs are near. Press P to hail them."
+      "warning": "Sesh skiffs are near. Press O to hail them."
     }
   }
 }

@@ -642,7 +642,16 @@ private:
     std::unique_ptr<ui::screen> travel_to(entt::entity to, std::string& refusal);
     std::unique_ptr<ui::screen> fly_on();
     /// Flies a journey just begun (`fly_on`) and returns the rush that leads to what it came to.
-    std::unique_ptr<ui::screen> drive_on();
+    /// With `in_the_drive` (the flow of `journey_meetings`: a meeting held in the drive has let the ship go) the rush
+    /// carries on the drive that was running: its hum and its stars go on.
+    std::unique_ptr<ui::screen> drive_on(bool in_the_drive = false);
+    /// What follows a meeting that lets the ship go, or a talk that ends in peace: in the flow of `journey_meetings`
+    /// the rest of the journey is played in the drive (`drive_on`), for the time of the legs it flies, to the next
+    /// meeting or the arrival; otherwise the journey is flown on at once (`fly_on`).
+    std::unique_ptr<ui::screen> go_on(bool in_the_drive);
+    /// In the flow of `journey_meetings`: the frames the drive's rush lasts for the legs `from` to `to` (exclusive) of
+    /// the journey, the rush of the whole journey (as the original games have it) shared out among its legs.
+    int drive_frames_for(std::size_t from, std::size_t to) const;
     /// What an arrival at `to` leads to, once the world has the ship there.
     std::unique_ptr<ui::screen> arrival_screen(entt::entity to);
     /// A fleet met on a journey is hailed: its conversation opens, and when it ends the fight
@@ -698,7 +707,7 @@ private:
     /// not attack lets the ship go on in the drive, the journey going on from the leg. Null if there is no cockpit to
     /// hold it in.
     std::unique_ptr<ui::screen> warp_meeting(int species, int level, bool attacks, int run = 0,
-                                             int length = 0);
+                                             int length = 0, bool hailed = false);
     /// The stretches a journey of `distance` is flown in: the cluster's `leg_length` in a game with
     /// `journey_meetings` that has an encounter table, else the rules'.
     std::vector<int> legs_for(int distance) const;
@@ -753,6 +762,7 @@ private:
     void give_components(int species, int count);
     std::string probe_launched_text_, probe_no_reply_text_; ///< the probe key's lines
     std::string probe_none_text_; ///< the warning's probe refused: there is none to spend
+    std::string fleet_near_text_; ///< the chart's refusal of a journey while a fleet is meeting the ship
     std::string hold_on_text_, hold_off_text_;              ///< the attitude hold key's lines
     std::string assist_on_text_, assist_off_text_;          ///< the flight assist key's lines
     std::string leash_text_, recall_on_text_, recall_off_text_,
@@ -771,7 +781,7 @@ private:
     /// The escape pod: a new ship at the home base, at the cost of time. Returns what to say, or
     /// empty if the ship is not stranded.
     screens::combat_screen::assets::navigation navigate_from_fight(const combat::ship_model& ship,
-                                                                   bool fighting, bool no_save);
+                                                                   bool fighting, bool no_save, bool held);
     /// The keys of the save and load dialog on the chart and the pages of a system, in a game that
     /// says where it may be saved (none in a game that does not: the original games' dialog is the
     /// cockpit's alone). A save made with them resumes where the screen says (see `save_from`).

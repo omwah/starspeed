@@ -1295,22 +1295,45 @@ std::unique_ptr<ui::screen> campaign::drive_view(std::unique_ptr<ui::screen> nex
 // The legs are flown and then the rush is shown, which leads to what they came to. Where the
 // game's arrivals wait for the drive, a journey that ends at its system leaves what the arrival
 // leads to unmade until the rush is over.
-std::unique_ptr<ui::screen> campaign::drive_on() {
+std::unique_ptr<ui::screen> campaign::drive_on(bool in_the_drive) {
     std::function<std::unique_ptr<ui::screen>()> arrival;
     if (data().rules.arrivals_wait_for_the_drive)
         arrival_waits_ = &arrival;
+    const auto from = travelling().journey().next;
     auto next = fly_on();
     arrival_waits_ = nullptr;
-    const int frames =
-        100 + 8 * std::max(0, static_cast<int>(travelling().journey().legs.size()) - 2);
-    if (!arrival)
-        return drive_view(std::move(next), frames);
-    drive_arrival_ = arrival;
-    travelling().drive_frames() = frames;
-    auto rush = make_cockpit(entt::null);
-    travelling().drive_frames() = 0;
-    drive_arrival_ = nullptr;
-    return rush ? std::move(rush) : arrival();
+    const int frames = drive_frames_for(from, travelling().journey().next);
+    std::unique_ptr<ui::screen> rush;
+    if (!arrival) {
+        rush = drive_view(std::move(next), frames);
+    } else {
+        drive_arrival_ = arrival;
+        travelling().drive_frames() = frames;
+        rush = make_cockpit(entt::null);
+        travelling().drive_frames() = 0;
+        drive_arrival_ = nullptr;
+        if (!rush)
+            return arrival();
+    }
+    if (in_the_drive)
+        if (auto* const cockpit = dynamic_cast<screens::combat_screen*>(rush.get());
+            cockpit && cockpit->driving())
+            cockpit->continue_drive();
+    return rush;
+}
+
+int campaign::drive_frames_for(std::size_t from, std::size_t to) const {
+    const int legs = static_cast<int>(travelling().journey().legs.size());
+    const int whole = 100 + 8 * std::max(0, legs - 2);
+    if (!data().rules.journey_meetings || legs <= 0)
+        return whole;
+    // (The legs flown from `from` to `to` have their share: the shares of a journey's stretches make its whole rush.)
+    const int a = std::clamp(static_cast<int>(from), 0, legs), b = std::clamp(static_cast<int>(to), 0, legs);
+    return std::max(1, whole * b / legs - whole * a / legs);
+}
+
+std::unique_ptr<ui::screen> campaign::go_on(bool in_the_drive) {
+    return data().rules.journey_meetings ? drive_on(in_the_drive) : fly_on();
 }
 
 namespace {
@@ -1338,7 +1361,7 @@ campaign::hail_fleet(int species, int level, std::function<std::unique_ptr<ui::s
     if (!contact) {
         vars[hooks::journey_meeting_variable] = 0;
         // (In the flow a fleet that did not decide to attack does not turn into a fight for want of a talk.)
-        return goes_on_without_talk ? fly_on() : fight();
+        return goes_on_without_talk ? go_on(false) : fight();
     }
     return std::make_unique<then_screen>(
         std::move(contact),
@@ -1355,7 +1378,7 @@ campaign::hail_fleet(int species, int level, std::function<std::unique_ptr<ui::s
                 travelling().journey().active = false;
                 return elsewhere;
             }
-            return attacks ? fight() : fly_on();
+            return attacks ? fight() : go_on(false);
         });
 }
 
@@ -1607,7 +1630,7 @@ std::unique_ptr<ui::screen> campaign::open_meeting(int species, int level, int e
     const auto announce = [this, species, level, by_the_flow]() -> std::unique_ptr<ui::screen> {
         if (auto fight = attack_screen(species, level, false))
             return fight;
-        return by_the_flow ? fly_on() : nullptr;
+        return by_the_flow ? go_on(false) : nullptr;
     };
     screens::combat_screen::warning_plan plan;
     // (In the flow a species that is not hailable takes no hail: the key does nothing but say so.)
@@ -1616,21 +1639,21 @@ std::unique_ptr<ui::screen> campaign::open_meeting(int species, int level, int e
             return hail_fleet(species, level, announce, by_the_flow && !attacks);
         };
     if (by_the_flow) {
-        // (A fleet with no talk to open gets no answer either: the buoy is spent and the meeting goes on.)
+        // (A fleet with no talk to open gets no answer either: the meeting goes on.) In the flow the hail is by radio,
+        // with a key of its own, and costs nothing: the buoys are the probe's.
         plan.hail_ignored = [this, species, attacks] {
             return !has_talk_with(species) ||
                    !travel_service().answers_hail(current_cluster_, species, attacks);
         };
         plan.ignored_line = probe_no_reply_text_;
-    }
-    // (A pack on the flow pays for a hail with the buoy item its fight shape names (`probe_item`), and with none
-    // named the hail is free; the other games ask for it by their rules.)
-    if (by_the_flow || data().rules.warning_probe_spends || data().rules.probes_always_spend) {
+        plan.hail_key = true;
+    } else if (data().rules.warning_probe_spends || data().rules.probes_always_spend) {
+        // (The other games ask a price for it by their rules.)
         plan.spend_probe = probe_payment();
         plan.no_probe_line = probe_none_text_;
     }
     plan.on_engage = announce;
-    plan.on_passed = [this] { return fly_on(); };
+    plan.on_passed = [this, by_the_flow] { return by_the_flow ? go_on(false) : fly_on(); };
     plan.engage_at = engage_at;
     plan.species = species;
     plan.level = level;
@@ -1642,7 +1665,7 @@ std::unique_ptr<ui::screen> campaign::open_meeting(int species, int level, int e
 }
 
 std::unique_ptr<ui::screen> campaign::warp_meeting(int species, int level, bool attacks, int run,
-                                                   int length) {
+                                                   int length, bool hailed) {
     const auto* const traits = data().traits(species);
     if (!traits)
         return nullptr;
@@ -1675,7 +1698,7 @@ std::unique_ptr<ui::screen> campaign::warp_meeting(int species, int level, bool 
     const auto after_talk = [this, species, level]() -> std::unique_ptr<ui::screen> {
         if (auto fight = attack_screen(species, level, false))
             return fight;
-        return fly_on();
+        return go_on(false);
     };
     screens::combat_screen::warning_plan plan;
     // (A species that is not hailable takes no hail: the key does nothing but say so.)
@@ -1683,34 +1706,21 @@ std::unique_ptr<ui::screen> campaign::warp_meeting(int species, int level, bool 
         plan.on_probe = [this, species, level, after_talk, attacks] {
             return hail_fleet(species, level, after_talk, !attacks);
         };
-    // (A fleet with no talk to open gets no answer either: the buoy is spent and the ship drops out to wait.)
+    // The hail is by radio: it costs nothing. A fleet with no talk to open, one the rules say does not answer (a fleet
+    // that decided to attack, unless the game says otherwise), or one that cannot be hailed gives no answer: the
+    // console says so and the ship stays in the drive, the meeting going on to its end.
     plan.hail_ignored = [this, species, attacks] {
         return !has_talk_with(species) ||
                !travel_service().answers_hail(current_cluster_, species, attacks);
     };
     plan.ignored_line = probe_no_reply_text_;
-    plan.spend_probe = probe_payment();
-    plan.no_probe_line = probe_none_text_;
-    plan.on_ignored = [this, species, level, attacks, frames,
-                       cockpit]() -> std::unique_ptr<ui::screen> {
-        const auto now = cockpit->warning_now();
-        if (auto open = open_meeting(species, level, attacks ? 0 : -1, now ? now->frames : 0,
-                                     frames, true)) {
-            if (auto* const dropped = dynamic_cast<screens::combat_screen*>(open.get()))
-                dropped->say(probe_no_reply_text_);
-            return out_of_drive(std::move(open));
-        }
-        if (attacks)
-            if (auto fight = attack_screen(species, level, true))
-                return fight;
-        return fly_on();
-    };
+    plan.hail_key = true;
     plan.on_engage = [this, species, level]() -> std::unique_ptr<ui::screen> {
         if (auto fight = attack_screen(species, level, true))
             return fight;
-        return fly_on();
+        return go_on(true);
     };
-    plan.on_passed = [this] { return fly_on(); };
+    plan.on_passed = [this] { return go_on(true); };
     plan.engage_at = attacks ? frames : -1;
     plan.species = species;
     plan.level = level;
@@ -1718,8 +1728,8 @@ std::unique_ptr<ui::screen> campaign::warp_meeting(int species, int level, bool 
     cockpit->meet_in_warp(lines.passing.empty() ? lines.warning : lines.passing, std::move(plan));
     if (data().rules.meeting_scanner_off)
         cockpit->leave_target_empty();
-    if (run > 0)
-        cockpit->restore_warning({run, engage_at, species, level, frames, false, true});
+    if (run > 0 || hailed)
+        cockpit->restore_warning({run, engage_at, species, level, frames, hailed, true});
     return held;
 }
 
@@ -1734,7 +1744,7 @@ std::unique_ptr<ui::screen> campaign::resume_warning(const hooks::screen_args& a
     if (args.numbers.contains("warp") && data().rules.journey_meetings) {
         const int attacking = args.number("engage_at", -1);
         auto held = warp_meeting(species, level, attacking >= 0, args.number("run", 0),
-                                 args.number("length", 0));
+                                 args.number("length", 0), args.number("hailed", 0) != 0);
         if (!held)
             travelling().journey().active = false;
         return held;

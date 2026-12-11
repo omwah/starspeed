@@ -78,11 +78,16 @@
       "type": "string"
     },
     "probe_no_reply": {
-      "type": "string"
+      "type": "string",
+      "description": "What the cockpit says when a probe finds no one to answer it, and in a game with the rule journey_meetings when a fleet met on a journey gives no answer to the hail (a hail is by radio and costs nothing)."
+    },
+    "fleet_near": {
+      "type": "string",
+      "description": "In a game with the rule journey_meetings: what the chart says when a journey is chosen while a fleet is meeting the ship in the drive (the ship goes on only by the meeting's own ways). English if absent."
     },
     "probe_none": {
       "type": "string",
-      "description": "What the cockpit says when the probe is refused because the hold has none to spend: in a warning in the drive (the rule warning_probe_spends in game.json), and for every launch and hail with the rule probes_always_spend. Nothing is said if absent."
+      "description": "What the cockpit says when the probe is refused because the hold has none to spend: in a warning in the drive (the rule warning_probe_spends in game.json), and for every launch with the rule probes_always_spend (a hail of a fleet met on a journey in the flow of journey_meetings costs nothing). Nothing is said if absent."
     },
     "hold_on": {
       "type": "string"

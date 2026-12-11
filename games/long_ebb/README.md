@@ -39,7 +39,7 @@ talk begun from it, goes back to the cockpit; Escape on the chart goes to the co
 is the pause menu, which has the main menu). Mining turns one scoop pod and one deposit into one ballast ice (the tug starts
 with two pods), and each deposit mined at Slag is counted as `slag_mined`, for the story to answer. The ice is a trade good, which each of the three peoples buys, and one lump pays the Sesh's toll; the engine room shows the lumps aboard in a tile of their own. Tab opens the engine room from the cockpit and leaves it again (so does Escape). Under the cell bank a gauge shows the hull from 100 down to 0 percent, in ten lamps and a number, red at 30 and under (see "The hull" below). Its three vent fans turn while it is open, and each socket is outlined in the colour of the one kind of part it is for.
 
-**Hail buoys.** Every probe spends one hail buoy, and with none the key says there is none aboard (`probes_always_spend`
+**Hail buoys.** Every probe (P) spends one hail buoy (a hail, O, costs none: it is by radio), and with none the key says there is none aboard (`probes_always_spend`
 in `game.json`). The tug starts with six, and being at Harbour makes it up to six again (a tug with more keeps them): as
 its cockpit is made there, with a line on the console, and as it sets out. Nothing else gives one:
 a tug with none and too little fuel is stuck.
@@ -380,19 +380,21 @@ fight goes as it did.
    their grievance (`standing`) is 14 or more (a new game starts them at 16, so they attack from the first day until the grievance is mended); the Sesh when it is 6 or more and a coin says so. The Sesh of the
    gauntlet and the wager always attack.
 4. The tug stays in the drive: the drive view stays up with the stars rushing, the fleet's line is up ("An Orrow
-   patrol runs beside you. Press P to hail it."), the klaxon sounds once a second, and the target's display shows one
+   patrol runs beside you. Press O to hail it."), the klaxon sounds once a second, and the target's display shows one
    of the fleet's ships turning, as in Hyperspeed. The tug is not flown; the chart, the pause menu and the save keys
    answer.
-5. P hails the fleet and spends a hail buoy, and the tug drops out of the drive; with none, "No hail buoy aboard." and
-   the tug stays in the drive with the meeting going on. A fleet that decided not to attack answers, and the talk
-   decides: a fight (the talk ends with `ebb:attack`) or the next leg. A fleet that decided to attack ignores the hail
-   (the buoy is spent, the console says "No reply to the hail buoy." and the tug is out of the drive, in its own
-   cockpit, until the ten seconds end), except the Sesh of the gauntlet and the wager, whose talks are the gauntlet's
-   and the wager's. So an Orrow patrol met while their grievance is 14 or more cannot be talked to from the tug; their
-   feud is spoken of at Anvil.
-6. Ten seconds (`meeting_seconds`) after the meeting began, with no hail, a fleet that does not attack lets the tug go
-   (it never left the drive: the drive view goes on, and the journey to the next leg); one that attacks opens its
-   fight, an ambush, the tug dropping out of the drive into it with the fleet in view.
+5. O hails the fleet, by radio and for nothing (the hail buoys are the probe's, on P). A fleet that decided not to
+   attack answers, the tug drops out of the drive and the talk decides: a fight (the talk ends with `ebb:attack`) or
+   the next leg, in the drive again. A fleet that decided to attack ignores the hail ("No reply to the hail."), and
+   so does one with no talk: the tug stays in the drive, nothing is spent and the meeting goes on, except that the
+   Sesh of the gauntlet and the wager answer, their talks being the gauntlet's and the wager's. So an Orrow patrol met
+   while their grievance is 14 or more cannot be talked to from the tug; their feud is spoken of at Anvil. The chart
+   opens in the meeting but refuses every journey ("A fleet is near.").
+6. Ten seconds (`meeting_seconds`) after the meeting began, whatever was done in it, a fleet that does not attack lets
+   the tug go (it never left the drive: the drive view goes on for the legs that are left, and then the tug
+   arrives); one that attacks opens its fight, an ambush, the tug dropping out of the drive into it with the fleet in
+   view. Away from a meeting, O at a system calls the people there at once, as the probe's talk does, with no buoy;
+   P is the probe, which spends a buoy and brings up the system's page.
 
 Every talk is a call through the translator, never in person. At a system the call is from the tug to the people's hall
 (the Vellid's lectern, the Orrow's anvil, the Sesh's shepherd), and goods are traded in it. A fleet met on a journey

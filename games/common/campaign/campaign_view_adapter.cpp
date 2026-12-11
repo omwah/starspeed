@@ -142,6 +142,10 @@ void campaign_view_adapter::meet_by_force(int species) {
     game_.travel_part().forced_meeting = species;
 }
 
+void campaign_view_adapter::set_detail(int level) {
+    *game_.detail_ = level;
+}
+
 const std::vector<std::string>& campaign_view_adapter::fourth_cluster_names() const {
     return game_.fourth_cluster_names();
 }

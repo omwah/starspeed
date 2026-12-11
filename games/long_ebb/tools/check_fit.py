@@ -36,7 +36,7 @@ NAMES = ["Vellid", "Orrow", "Sesh", "Warden", "Harbour", "Margin", "Lectern", "A
          "Patient Hand", "Marrow", "Fair wind", "Cast off", "Wintering", "The Long Ebb"]
 ZONES = ["DRIVE", "LANCE", "SCREENS", "POWER", "EYES"]
 BUTTONS = ["Trade", "Leave", "Offer", "Take", "Deal", "Clear", "Values"]
-MESSAGES = ["Hail buoy launched", "No reply to the hail buoy", "Toll or tumble.", "State your debt.",
+MESSAGES = ["Hail buoy launched", "No reply to the hail", "Toll or tumble.", "State your debt.",
             "Lance emitter knocked out", "The Sesh demand a Thrust bell", "Fuel required: 80", "Fuel on board: 360",
             "The Wingman is flying the Hornet.", "The Sesh put a Wingman aboard. Fit it at the left eye."]
 PROMPTS = ["Save game", "Load game", "Name of the saved game:", "No saved games", "That file exists. Replace it? (Y/N)",

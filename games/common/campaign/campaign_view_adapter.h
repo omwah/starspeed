@@ -67,6 +67,8 @@ public:
     campaign& game() { return game_; }
     /// A species is about to find the ship (see `encounter_world::forced`).
     void meet_by_force(int species);
+    /// Sets the graphics detail (3, the most, to 1) the cockpits are drawn at (for a test).
+    void set_detail(int level);
     /// What the second game's events read of the player's program: the names they give worlds, the
     /// mark of each species' systems, and the word before the name of a world that was taken.
     const std::vector<std::string>& third_cluster_names() const;

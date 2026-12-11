@@ -54,20 +54,26 @@ void campaign::visit_home() {
 // each refused for the reasons the original gives; the destination chosen is the ship's.
 
 screens::combat_screen::assets::navigation
-campaign::navigate_from_fight(const combat::ship_model& ship, bool fighting, bool no_save) {
+campaign::navigate_from_fight(const combat::ship_model& ship, bool fighting, bool no_save, bool held) {
     auto go = std::make_shared<int>(0);
     // (What the cockpit's ship was as the chart opened: the refusals are about that ship.)
     const auto kept = std::make_shared<const combat::ship_holder>(ship.clone());
     auto chart = make_chart();
     auto* map = static_cast<screens::starmap_screen*>(chart.get());
-    const auto asking = [this, kept, fighting, go](bool emergency) {
-        return [this, kept, fighting, go,
+    const auto asking = [this, kept, fighting, held, go](bool emergency) {
+        return [this, kept, fighting, held, go,
                 emergency](entt::entity to, std::string& refusal) -> std::unique_ptr<ui::screen> {
+            // (A fleet that has the ship in the drive lets it go its own ways only: no journey is taken, and the
+            // one the ship is on keeps its destination.)
+            // (The refusals are about the way to the chosen system, so it is set to ask them, and given back when one
+            // refuses: a refused choice changes nothing.)
+            const auto before = travelling().journey().to;
             travelling().journey().to = to;
-            auto why = emergency_refusal(**kept);
+            auto why = held ? fleet_near_text_ : emergency_refusal(**kept);
             if (why.empty() && !emergency && fighting)
                 why = travel_words(14);
             if (!why.empty()) {
+                travelling().journey().to = before;
                 refusal = why;
                 return nullptr;
             }

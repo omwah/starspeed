@@ -449,6 +449,7 @@ void campaign::load_ship_assets() {
     probe_launched_text_ = fight.probe_launched;
     probe_no_reply_text_ = fight.probe_no_reply;
     probe_none_text_ = fight.probe_none;
+    fleet_near_text_ = fight.fleet_near.empty() ? std::string("A fleet is near.") : fight.fleet_near;
     hold_on_text_ = fight.hold_on;
     hold_off_text_ = fight.hold_off;
     assist_on_text_ = fight.assist_on;

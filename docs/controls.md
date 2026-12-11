@@ -162,6 +162,7 @@ at their whole force is full), eases back after them; while the fighter is flown
 | `flight.jettison` | Ctrl-J | J |
 | `flight.engine_room` | Tab | E |
 | `flight.fighter` | H (Alt-H is still the attitude hold) | F |
+| `flight.hail` | O: hail by radio, free: the fleet that meets the tug in the drive, or the people of the system the tug is at (P is the probe: it spends a hail buoy and shows the system's page) | O in a game with fleets met on a journey; the original games hail with the probe key |
 | `flight.kamikaze` | M | K |
 | `flight.missile_return` (recall) | Ctrl-R | R |
 | `flight.match_speed` | Ctrl-M | M |
@@ -224,6 +225,7 @@ settings still override them as ever.
 | `flight.load` | `key:l` | Fight: with Alt held, the load dialog (not in battle) |
 | `flight.status` | `key:c` | Fight: the cluster's status page (what has been found, treaties, species gone, time and rating) |
 | `flight.probe` | `key:p` | Fight: launch the probe (it looks for a system to answer) |
+| `flight.hail` | `key:o` | Fight: hail by radio, free (the fleet that is meeting the tug, in a game that has them) |
 | `flight.pause` | `key:escape`, `pad:start` | Fight: the Pause menu |
 | `flight.escape_pod` | `key:escape` | Fight: abandon the ship in the escape pod, with Shift held (it takes you home to a new one) |
 | `flight.spindrive` | `key:s` | Fight: spindrive to the chosen system (not while the enemy fights); with Alt held, the emergency spindrive (at a cost in components) (The Long Ebb: J) |

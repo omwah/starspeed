@@ -113,10 +113,11 @@ refused when it starts, naming the file and the screen. Only the pack's own file
   run), `engage_at` (0 or more: the fleet decided to attack and ambushes as the meeting's time ends;
   -1: it did not, and lets the ship go), `length` (how long the meeting lasts in all, in frames, as
   the rules gave it when it began: a load does not ask them again), `warp` (1 when the ship is held
-  in the drive, the meeting a hail has not ended: the load is in the drive, the drive view up, with
-  the meeting as far run) and `hailed` (1 when a hail was made and the fleet ignored it, so that a
-  second press spends nothing; the ship is then out of the drive, and the load has it in its own
-  open cockpit with the time that is left). A save with no `warp` (one made before the ship was held
+  in the drive, the meeting no answered hail has ended: the load is in the drive, the drive view
+  up, with the meeting as far run) and `hailed` (1 when a hail was made and not answered, so that
+  a second press does nothing; the ship stays in the drive, the ambush or the let-go coming at
+  `length` as before. A save of an open meeting that has `hailed` loads in the open cockpit, as
+  saves of the old flow were made). A save with no `warp` (one made before the ship was held
   in the drive, or of the open meeting) loads in the open cockpit, as it was saved. A save made
   before `length` was kept loads with the time the rules give now, asked once; one made before
   `hailed` was kept loads as not hailed. A save of a held meeting (`meeting`) or of a warning in the

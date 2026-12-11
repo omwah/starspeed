@@ -959,6 +959,14 @@ void combat_screen::meet_in_warp(std::string line, warning_plan plan) {
     still_target_.reset();
 }
 
+void combat_screen::continue_drive() {
+    if (drive_left_ <= 0)
+        return;
+    drive_goes_on_ = true; // (the cockpit before it spun the drive up: its steady note goes on)
+    sim_->set_speed(0, coming_in_speed);
+    throttle_.target = coming_in_speed;
+}
+
 std::optional<combat_screen::warning_state> combat_screen::warning_now() const {
     if (open_meeting_)
         return warning_state{frames_ - open_start_, warning_plan_.engage_at, warning_plan_.species,
@@ -967,7 +975,7 @@ std::optional<combat_screen::warning_state> combat_screen::warning_now() const {
         return std::nullopt;
     return warning_state{warning_frames_,        warning_plan_.engage_at, warning_plan_.species,
                          warning_plan_.level,    warp_meeting_ ? assets_.drive_frames : 0,
-                         false,                  warp_meeting_};
+                         warp_meeting_ && open_hailed_, warp_meeting_};
 }
 
 void combat_screen::restore_warning(const warning_state& state) {
@@ -978,6 +986,8 @@ void combat_screen::restore_warning(const warning_state& state) {
     }
     if (!warning_)
         return;
+    if (warp_meeting_)
+        open_hailed_ = state.hailed;
     warning_frames_ = std::clamp(state.frames, 0, std::max(0, assets_.drive_frames - 1));
     drive_left_ = assets_.drive_frames - warning_frames_;
 }
@@ -1009,7 +1019,9 @@ std::optional<screen_action> combat_screen::open_meeting_step(screen_context& ct
         stop_klaxon(ctx);
         klaxon_voice_ = ctx.start_voice(cues::klaxon);
     }
-    bool hail = std::exchange(asked.probe, false);
+    // (In the flow of a journey the hail has its own key, the probe key being the probe's still; elsewhere the probe
+    // key is the hail.)
+    bool hail = warning_plan_.hail_key ? std::exchange(asked.hail, false) : std::exchange(asked.probe, false);
     // (A fleet that cannot be hailed, or has ignored a hail, takes no more.)
     if (hail && (!warning_plan_.on_probe || open_hailed_)) {
         hail = false;
@@ -1110,30 +1122,14 @@ screen_action combat_screen::warning_step(screen_context& ctx) {
         }
         paused_.reset();
     }
-    if (warp_meeting_) {
-        // (The star chart, over the meeting held in the drive: a destination chosen there and the spindrive asked for
-        // ends the meeting, as it does where the tug is flown.)
-        if (departure_ && *departure_ != 0) {
-            const bool emergency = *departure_ == 2;
-            departure_.reset();
-            if (drive_trap_springs())
-                return screen_action::none();
+    if (warp_meeting_ && asked.navigate && assets_.on_navigate) {
+        // (The star chart, over the meeting held in the drive: it tells the fuel and the distances, and refuses every
+        // journey while the fleet is near; the only ways out of the meeting are its own.)
+        auto nav = assets_.on_navigate(*ship_, false, false, true);
+        departure_ = nav.departure;
+        if (nav.chart) {
             stop_klaxon(ctx);
-            palette_.restore(ctx.renderer);
-            end_fight();
-            auto next = emergency ? assets_.on_emergency(false, *ship_, missiles_, rng_, *this)
-                                  : assets_.on_spindrive(*ship_, missiles_);
-            if (next)
-                return screen_action::replace(std::move(next));
-            return screen_action::pop();
-        }
-        if (asked.navigate && assets_.on_navigate) {
-            auto nav = assets_.on_navigate(*ship_, false, false);
-            departure_ = nav.departure;
-            if (nav.chart) {
-                stop_klaxon(ctx);
-                return open_over(std::move(nav.chart));
-            }
+            return open_over(std::move(nav.chart));
         }
     }
     // (A turn or a change of the throttle asked for is not made in the drive, and is forgotten.)
@@ -1165,41 +1161,40 @@ screen_action combat_screen::warning_step(screen_context& ctx) {
         banner_clock_ = banner_seconds * 15;
     }
     next_fn* next = nullptr;
-    // (A probe that cannot be paid for is not fired, and the warning goes on as if unasked.)
     bool probe = asked.probe;
-    bool ignored = false;
-    if (probe && warp_meeting_ && !warning_plan_.on_probe) {
-        // (A fleet that takes no hail: the key costs nothing, and the meeting goes on.)
-        probe = false;
-        if (!warning_plan_.ignored_line.empty()) {
-            banner_ = warning_plan_.ignored_line;
-            banner_clock_ = banner_seconds * 15;
+    if (warp_meeting_) {
+        // (The hail has its own key and is by radio: it costs nothing, and is made once. The probe key does nothing
+        // in the drive: a probe is sent from the cockpit.)
+        probe = asked.hail;
+        // (The hail is by radio: it costs nothing, and is made once. A fleet that answers takes the ship out of the drive
+        // to its talk; any other is heard to say nothing, and the meeting goes on in the drive to its end.)
+        if (probe && !std::exchange(open_hailed_, true)) {
+            const bool ignored = !warning_plan_.on_probe ||
+                                 (warning_plan_.hail_ignored && warning_plan_.hail_ignored());
+            if (ignored) {
+                if (!warning_plan_.ignored_line.empty()) {
+                    banner_ = warning_plan_.ignored_line;
+                    banner_clock_ = banner_seconds * 15;
+                }
+            } else {
+                next = &warning_plan_.on_probe;
+            }
         }
-    }
-    if (probe && warning_plan_.spend_probe) {
-        if (!warning_plan_.spend_probe()) {
+    } else if (probe) {
+        // (A probe that cannot be paid for is not fired, and the warning goes on as if unasked.)
+        if (warning_plan_.spend_probe && !warning_plan_.spend_probe()) {
             probe = false;
             if (!warning_plan_.no_probe_line.empty()) {
                 banner_ = warning_plan_.no_probe_line;
                 banner_clock_ = banner_seconds * 15;
             }
-        } else if (int* const buoys = warp_meeting_ ? spares_of(assets_.probe_item) : nullptr;
-                   buoys && *buoys > 0) {
-            --*buoys; // (this cockpit's own ship follows the hold, which was charged)
         }
+        if (probe)
+            next = &warning_plan_.on_probe;
     }
-    // (A hail that is paid for and ignored: the ship drops out of the drive, and the meeting goes on without it.)
-    if (probe && warp_meeting_ && warning_plan_.hail_ignored && warning_plan_.hail_ignored()) {
-        probe = false;
-        ignored = true;
-    }
-    if (ignored)
-        next = &warning_plan_.on_ignored;
-    else if (probe)
-        next = &warning_plan_.on_probe;
-    else if (warning_plan_.engage_at >= 0 && warning_frames_ >= warning_plan_.engage_at)
+    if (!next && warning_plan_.engage_at >= 0 && warning_frames_ >= warning_plan_.engage_at)
         next = &warning_plan_.on_engage;
-    else if (drive_left_ <= 0)
+    else if (!next && drive_left_ <= 0)
         next = &warning_plan_.on_passed;
     if (!next)
         return screen_action::none();
@@ -1214,7 +1209,8 @@ screen_action combat_screen::warning_step(screen_context& ctx) {
             // falls.)
             if (next != &warning_plan_.on_probe)
                 if (auto* there = dynamic_cast<combat_screen*>(screen.get());
-                    there && (there->coming_in() || there->warning())) {
+                    there && (there->coming_in() || there->warning() ||
+                              (warp_meeting_ && there->driving()))) {
                     there->stars_ = stars_;
                     drive_hands_on_ = true;
                 }
@@ -1255,6 +1251,9 @@ void combat_screen::warp_frame() {
     refresh_lights();
     if (target_ >= 0)
         target_spin_ = static_cast<std::uint16_t>(target_spin_ + 0x80 * ticks_per_frame);
+    // (A line put over the fleet's runs its time, and the fleet's comes back.)
+    if (banner_clock_ > 0)
+        --banner_clock_;
     move_stars(true);
 }
 
@@ -2100,7 +2099,8 @@ screen_action combat_screen::step(screen_context& ctx) {
         // The spindrive takes no orders: the stars rush by, and then on to where it leads.
         const int before = frames_;
         throttle_.target = static_cast<std::int16_t>(
-            std::min(coming_in_speed, 10 + 7 * (assets_.drive_frames - drive_left_)));
+            drive_goes_on_ ? coming_in_speed
+                           : std::min(coming_in_speed, 10 + 7 * (assets_.drive_frames - drive_left_)));
         // (The drive is not the engines: in a fight with thrust its top speed goes with it, or the
         // engines would hold the ship to theirs and the stars' streaks would shorten past it.)
         if (sim_->wide() && sim_->wide()->world_ref().numbers().thrust_accel > 0)
@@ -2247,6 +2247,18 @@ screen_action combat_screen::step(screen_context& ctx) {
             }
         }
     }
+    if (asked.hail && assets_.hail_by_radio && !practice_ && pod_phase_ < 0 && sim_->viewpoint() == 0 &&
+        !probe_next_ && !probe_chart_) {
+        // (Hailing is by radio and costs nothing: the talk of the system the ship is at, as a probe that finds one
+        // would open it, and where no one answers the line says so. A fight that has begun is not talked to.)
+        if (assets_.probe_system && sim_->status().phase == 0)
+            probe_next_ = assets_.probe_system();
+        if (!probe_next_ && assets_.probe_reply)
+            if (auto line = assets_.probe_reply(); !line.empty()) {
+                banner_ = std::move(line);
+                banner_clock_ = banner_seconds * 15;
+            }
+    }
     if ((asked.spindrive && assets_.on_spindrive) || (asked.emergency_spindrive && assets_.on_emergency)) {
         // The plain spindrive and the emergency one (the refusals are the same; the plain one is also refused while
         // the enemy is fighting).
@@ -2304,7 +2316,7 @@ screen_action combat_screen::step(screen_context& ctx) {
         return screen_action::replace(std::move(probe_next_));
     }
     if (asked.navigate && !practice_ && assets_.on_navigate && pod_phase_ < 0) {
-        auto nav = assets_.on_navigate(*ship_, sim_->status().phase == 2, save_refused());
+        auto nav = assets_.on_navigate(*ship_, sim_->status().phase == 2, save_refused(), false);
         departure_ = nav.departure;
         if (nav.chart)
             return open_over(std::move(nav.chart));
@@ -2749,10 +2761,11 @@ void combat_screen::settle_view() {
     }
     if (shows_missile_scene() || !assets_.cockpit || target_ < 0)
         return;
-    if (detail() == 3 || !still_target_) {
+    // (The fleet's ship that a meeting held in the drive shows turns at every detail: it is the one thing there.)
+    if (detail() == 3 || warp_meeting_ || !still_target_) {
         still_target_ = sim_->wide() ? shown_target_wide(true)
                                      : show_target(dos_world(), target_, target_spin_);
-        if (detail() < 3) {
+        if (detail() < 3 && !warp_meeting_) {
             // (Drawn this once: without the flash of a hit, and its turn goes on by one frame's.)
             still_target_->lit = false;
             target_spin_ = static_cast<std::uint16_t>(target_spin_ + 0x80 * ticks_per_frame);

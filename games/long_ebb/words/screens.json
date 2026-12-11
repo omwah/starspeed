@@ -98,8 +98,9 @@
     "fleet_destroyed": "The fleet is broken.",
     "pod_needs_home": "The pod has nowhere to go.",
     "probe_launched": "Hail buoy away.",
-    "probe_no_reply": "No reply to the hail buoy.",
+    "probe_no_reply": "No reply to the hail.",
     "probe_none": "No hail buoy aboard.",
+    "fleet_near": "A fleet is near.",
     "hull_hit": "Hit on the hull.",
     "hull_low": "WARNING: hull at %d percent.",
     "hull_breached": "Hull breached. The Marrow is breaking up.",
@@ -109,9 +110,9 @@
     "destroyed_quit": "Quit game",
     "windows": ["Looking ahead.", "Looking right.", "Looking astern.", "Looking left."],
     "warnings": {
-      "vellid": "Vellid kites are near. Press P to hail them.",
-      "orrow": "An Orrow patrol is near. Press P to hail it.",
-      "sesh": "Sesh skiffs are near. Press P to hail them."
+      "vellid": "Vellid kites are near. Press O to hail them.",
+      "orrow": "An Orrow patrol is near. Press O to hail it.",
+      "sesh": "Sesh skiffs are near. Press O to hail them."
     }
   },
   "journey": {

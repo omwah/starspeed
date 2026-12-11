@@ -130,6 +130,10 @@ const std::vector<binding_entry>& binding_table() {
          "rating)",
          1},
         {"flight.probe", {"key:p"}, "Fight: launch the probe (it looks for a system to answer)", 1},
+        {"flight.hail",
+         {"key:o"},
+         "Fight: hail by radio, free (the fleet that is meeting the tug, in a game that has them)",
+         1},
         {"flight.pause", {"key:escape", "pad:start"}, "Fight: the Pause menu", 1},
         {"flight.escape_pod",
          {"key:escape"},
@@ -364,7 +368,7 @@ std::vector<std::string> keys_page_actions(const std::vector<binding_entry>& tab
         if (!a.starts_with(group))
             continue;
         if ((!offer.windows && a == "flight.window_next") ||
-            (!offer.hold && a == "flight.attitude_hold") ||
+            (!offer.hold && a == "flight.attitude_hold") || (!offer.meetings && a == "flight.hail") ||
             (!offer.thrust && a == "flight.flight_assist") || (!ctrl_used && a == "flight.ctrl") ||
             (!offer.thrusters && (a.starts_with("flight.sway_") || a.starts_with("flight.heave_") ||
                                   a.starts_with("flight.roll_") || a.starts_with("flight.surge_"))))
@@ -442,6 +446,7 @@ std::string binding_label(const std::string& action) {
         {"flight.load", "Alt: load"},
         {"flight.status", "Status page"},
         {"flight.probe", "Probe"},
+        {"flight.hail", "Hail"},
         {"flight.pause", "Pause"},
         {"flight.escape_pod", "Shift: escape pod"},
         {"flight.spindrive", "Spindrive"},

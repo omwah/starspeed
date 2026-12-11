@@ -236,6 +236,22 @@ TEST(controls, the_keys_page_offers_the_ctrl_only_where_a_key_is_shared) {
     EXPECT_TRUE(has(keys_page_actions(table, shared, "flight.", all), "flight.ctrl"));
 }
 
+TEST(controls, the_keys_page_offers_the_hail_only_where_fleets_are_met_on_a_journey) {
+    const auto has = [](const std::vector<std::string>& v, const char* a) {
+        return std::find(v.begin(), v.end(), a) != v.end();
+    };
+    const auto table = binding_table();
+    const auto b = default_bindings();
+    EXPECT_EQ(b.codes("flight.hail"), (std::vector<std::string>{"key:o"}));
+    EXPECT_TRUE(binding_conflicts(b, table).empty()) << "the hail's key is its own";
+    keys_offer none;
+    EXPECT_FALSE(has(keys_page_actions(table, b, "flight.", none), "flight.hail"));
+    keys_offer meetings;
+    meetings.meetings = true;
+    EXPECT_TRUE(has(keys_page_actions(table, b, "flight.", meetings), "flight.hail"));
+    EXPECT_EQ(binding_label("flight.hail"), "Hail");
+}
+
 TEST(controls, the_keys_page_offers_the_thruster_keys_where_a_craft_has_thrusters) {
     const auto has = [](const std::vector<std::string>& v, const char* a) {
         return std::find(v.begin(), v.end(), a) != v.end();
