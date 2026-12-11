@@ -267,6 +267,18 @@ private:
         games::hooks::game_data data;
         const bool numbers_read = static_cast<bool>(gp::read_pack_numbers(files_, data));
         numbers_read_ = numbers_read;
+        // (A game with fights and a ship flies its fights only with a table of launched craft: with none, every fight
+        // is refused at the moment it is asked for, and nothing else says why.)
+        if (numbers_read && manifest_->subsystems) {
+            const auto& listed = *manifest_->subsystems;
+            const auto has_part = [&](const char* name) {
+                return std::ranges::find(listed, std::string(name)) != listed.end();
+            };
+            if (has_part("fights") && has_part("ship") && data.fight_shape.launch_types.empty())
+                add("rules/fight_shape.json", "launch_types",
+                    "a game with 'fights' and 'ship' needs at least one kind of launched craft here (a craft the "
+                    "ship never launches will do), or no fight can be made");
+        }
         // (A list of items that could not be read gives no item to check the trading page against.)
         if (numbers_read) {
             lazy_ = gp::open_pack_content(files_, data.items);
@@ -515,19 +527,29 @@ private:
         if (auto source = vfs::directory_source::open(dir_))
             files.mount("pack", std::move(*source));
         ext::player_mods mods;
-        if (dirs && !dirs->empty()) {
+        // (The pack's own script is loaded as the launcher loads it: what it registers, such as the
+        // makers of its species' fights, is what the data's names are judged against.)
+        auto script = gp::own_script_mod(dir_, *manifest_);
+        const bool has_script = script && script->has_value();
+        if ((dirs && !dirs->empty()) || has_script) {
             ext::builtin_names builtins;
             for (const auto& module : games::builtin_modules())
                 builtins.known.emplace_back(module.id);
             builtins.running = {std::string(games::common_module_id), gp::module_of(*manifest_)};
             // (No folder of the player's mods: only the game's own are looked for.)
             auto found = ext::find_player_mods(dir_ / "no-player-mods", std::nullopt,
-                                               games::old_names::files, builtins, *dirs);
+                                               games::old_names::files, builtins,
+                                               dirs ? *dirs : std::vector<fs::path>{});
             if (!found) {
                 add_error("game.toml", found.error());
                 return;
             }
             mods = std::move(*found);
+            if (has_script)
+                if (const auto added = gp::add_own_script(mods, std::move(*script)); !added) {
+                    add_error("game.toml", added.error());
+                    return;
+                }
             if (const auto mounted = ext::mount_player_mods(files, mods); !mounted) {
                 add_error("game.toml", mounted.error());
                 return;

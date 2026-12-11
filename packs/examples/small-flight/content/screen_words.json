@@ -1,0 +1,28 @@
+{
+  "file_dialog": ["Name:", "", "No such game.", "Not while a fleet is closing.", "Save game", "", "Load game", "",
+                  "That is not a saved game.", "", "The game could not be saved."],
+  "species_names": ["Raiders", "Wardens"],
+  "chart": {"labels": ["Fuel to cross: ", "Fuel aboard: ", "Uncharted", "Reading the chart", "Distance: "]},
+  "journey": {
+    "lines": ["", "", "", "", "", "", "", "",
+              "The tank ran dry. The courier drifts between the stars.", "",
+              "", "", "The courier is already there.", "Not enough fuel to cross."],
+    "teleported": ""
+  },
+  "system_page": {
+    "owner": "Held by: ",
+    "status": "Place: ",
+    "position": "Position: ",
+    "deposits": "Deposits:",
+    "nothing": "None",
+    "nobody": "Nobody",
+    "kinds": ["Home", "Colony", "Empty"],
+    "menu": ["Talk to the ", "Trade with the ", "Mine a deposit", "Fly", "Look at the ship", "Leave"],
+    "descriptions": [
+      "Your own berth: a fuel depot with a docking arm, hanging over a pale moon.",
+      "Gaunt is a cold, empty system. The lane to Ashgate runs through the raiders' reach.",
+      "A wardens' post on the far side of the lane. They watch for raiders and pay for scrap.",
+      "A rock the raiders hide behind. Nothing here is for sale, and nobody answers a hail."
+    ]
+  }
+}

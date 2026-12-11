@@ -1,0 +1,19 @@
+{
+  "bays": [
+    {"name": "cells", "sockets": [{"takes": ["cell"], "repeat": 4}]},
+    {"name": "screens", "sockets": [{"takes": ["screen"], "repeat": 4}]},
+    {"name": "eyes", "sockets": [{"takes": ["eye"], "repeat": 2}]},
+    {"name": "drive", "sockets": [{"takes": ["coil"], "repeat": 6}]},
+    {"name": "lance", "sockets": [{"takes": ["emitter"], "repeat": 5}]}
+  ],
+  "new_ship": {
+    "fitted": {
+      "cells": ["cell", "cell", "cell", null],
+      "screens": ["screen", "screen", "screen", "screen"],
+      "eyes": ["eye", "eye"],
+      "drive": ["coil", "coil", "coil", "coil", null, null],
+      "lance": ["emitter", "emitter", "emitter", null, null]
+    },
+    "spares": {"cell": 1, "emitter": 1}
+  }
+}

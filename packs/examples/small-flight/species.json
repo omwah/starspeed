@@ -1,0 +1,6 @@
+{"species": [
+  {"number": 2, "name": "raiders", "hailable": true, "fight": "raider_wing", "takes_no_system": true,
+   "presentation": {"fleet_files": ["raiders"]},
+   "attacks": {"1": {"what": "always"}}},
+  {"number": 3, "name": "wardens", "hailable": true, "refuses_combat": "forbids"}
+]}

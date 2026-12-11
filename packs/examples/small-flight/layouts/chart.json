@@ -1,0 +1,31 @@
+{
+  "space": [640, 360],
+  "shape": "square",
+  "clear_colour": 217,
+  "view": {"x": 0, "y": 0, "width": 640, "height": 360},
+  "centre": {"x": 320, "y": 180},
+  "eye": {"pitch": 49152, "zoom": -3840, "lens": 84, "at": [155, 90, 18]},
+  "steps": {"key_turn": 0, "key_zoom": 0, "pointer_turn": 0, "spin": 0},
+  "bar": {"x": 120, "y": 304, "width": 400, "colour": 224},
+  "fuel_required": {"x": 180, "y": 8, "colour": 233},
+  "fuel_onboard": {"x": 420, "y": 8, "colour": 233},
+  "marks": {"course": 230, "track": 233, "ship": 233, "start": 229, "chosen": 232, "box_half": 6},
+  "map": {
+    "picture": "chart_table",
+    "names": {"dy": -30, "colour": 229, "chosen_colour": 232},
+    "title_colour": 232,
+    "help_colour": 228,
+    "dots": {"colour": 224, "radius": 4},
+    "pointer": {"colour": 224, "reach": 60, "size": 8}
+  },
+  "plain": {
+    "title": {"x": 16, "y": 8, "words": "STAR CHART"},
+    "list": {"x": 56, "y": 76, "bottom": 300, "step": 22},
+    "help": {"x": 40, "y": 334, "words": "ARROWS CHOOSE   RETURN TRAVEL   ESC BACK"},
+    "fuel_required": {"x": 380, "y": 76},
+    "fuel_onboard": {"x": 380, "y": 98},
+    "distance": {"x": 380, "y": 120},
+    "chosen_mark": "> ",
+    "other_mark": "   "
+  }
+}

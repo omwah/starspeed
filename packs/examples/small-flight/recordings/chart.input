@@ -1,0 +1,11 @@
+starspeed-input 1
+# expect-screen: chart
+# Small Flight: the title's New game opens the star chart, a map; Down chooses the next system, Gaunt. The chart waits
+# there: the course drawn, the fuel it takes and the fuel aboard. Replay: starspeed --data <pack> --replay <this file>
+seed 3
+intro 0
+10 down key:return
+11 up key:return
+40 down key:down
+41 up key:down
+100 end

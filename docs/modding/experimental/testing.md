@@ -43,7 +43,9 @@ its own takes the keys its game gives it.
 
 Put `# expect-screen: NAME` under the first line of a recording, naming the screen it ends on
 (`--replay` prints the screen it ended on, so a test can compare the two). The recordings of
-[the example pack](../../../packs/examples/small-trade/README.md) all have the line.
+[the example pack](../../../packs/examples/small-trade/README.md) and of
+[the flying one](../../../packs/examples/small-flight/README.md) all have the line. A key is read as pressed once when it goes
+down: a recording that turns or fires taps the key (a `down` and an `up` a tick apart) for each step.
 
 `--keys` cannot cross screens that need ticks: it taps one key a tick, draws once at the end and
 waits for nothing, so a page that fills in over a few ticks (a talk, a journey) may be half drawn.

@@ -1,0 +1,19 @@
+{
+  "bin": "words/wardens.json",
+  "start": [
+    {"when": [{"var": "species.3.met", "op": "==", "value": 0}], "state": "first"},
+    {"state": "hub"}
+  ],
+  "states": {
+    "first": {"node": 0, "continue": "hub"},
+    "hub": {
+      "node": 1,
+      "remember": true,
+      "list": [
+        {"text": 0, "target": "raiders"}
+      ],
+      "choices": [{"target": "hub", "actions": ["trade"]}, {"target": "$end"}]
+    },
+    "raiders": {"node": 2, "continue": "$previous"}
+  }
+}

@@ -1,0 +1,6 @@
+{"systems": [
+  {"name": "Haven", "position": [60, 120, 20], "species": 1, "kind": "home"},
+  {"name": "Gaunt", "position": [150, 50, 10], "kind": "empty"},
+  {"name": "Ashgate", "position": [250, 130, 25], "species": 3, "kind": "colony"},
+  {"name": "Skerry", "position": [200, 70, 12], "species": 2, "kind": "colony"}
+]}

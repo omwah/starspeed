@@ -1,7 +1,10 @@
 # Modding
 
 To make a whole game of your own as a pack, start with the
-[pack quickstart](experimental/pack-quickstart.md).
+[pack quickstart](experimental/pack-quickstart.md). Two complete example packs are in the source tree:
+[`packs/examples/small-trade`](../../packs/examples/small-trade/README.md), a game of files alone that trades and talks,
+and [`packs/examples/small-flight`](../../packs/examples/small-flight/README.md), a game of files and one Lua script that
+flies and fights, with its own cockpit, ship, engine room, 3D models and raiders.
 
 starspeed layers mods over a game's files: a mod replaces a file by giving one of the same name. That is what a
 **data mod** is. A mod of the kind `lua` also runs a script (its `entry`, `main.lua` if it names none) in a sandbox of
@@ -312,7 +315,7 @@ Both run with `fight`, which stands for the fight and only for the call it is gi
 |---|---|
 | `fight.object(i)` | object `i`, 0 to `fight.size` - 1 (29 in the original games); 0 and 1 are the player's |
 | `fight.size`, `fight.count`, `fight.phase`, `fight.level` | the places the table has, the places in use, how far the approach has come (2: fighting, 3: the enemy runs), the fight's level |
-| `fight.aim_at(i, j)` | how `i` sees `j`: `dx`, `dy`, `dz`, `yaw_error`, `pitch_error`, `gap` |
+| `fight.aim_at(i, j)` | how `i` sees `j`: `dx`, `dy`, `dz`, `yaw_error`, `pitch_error`, and `gap`, the distance between their middles less the two radii (so a ship of radius 160 that holds a `gap` of 250 off a ship of radius 256 is 666 units away) |
 | `fight.gap_to_player(i)` | the game's estimate of the room between `i` and the ship |
 | `fight.paths_cross(i, j)` | whether their paths in this frame come near each other |
 | `fight.flee(i, gap)` | ship `i`, `gap` away, turns tail |

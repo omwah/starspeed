@@ -208,8 +208,8 @@ TEST(pack_tool, a_font_whose_height_reaches_its_lowest_ink_passes_with_or_withou
     EXPECT_TRUE(check_pack(pack).empty()) << all_of(check_pack(pack));
 }
 
-TEST(pack_tool, the_example_pack_and_the_long_ebb_pack_have_no_glyph_cut) {
-    for (const char* dir : {"packs/examples/small-trade", "games/long_ebb"}) {
+TEST(pack_tool, the_example_packs_and_the_long_ebb_pack_have_no_glyph_cut) {
+    for (const char* dir : {"packs/examples/small-trade", "packs/examples/small-flight", "games/long_ebb"}) {
         const auto found = check_pack(source / dir);
         EXPECT_TRUE(found.empty()) << dir << "\n" << all_of(found);
     }

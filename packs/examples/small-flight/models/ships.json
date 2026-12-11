@@ -1,0 +1,88 @@
+{
+ "meshes": [
+  {
+   "name": "dart",
+   "file": "dart.glb",
+   "scale": 24,
+   "radius": 21
+  },
+  {
+   "name": "courier",
+   "file": "courier.glb",
+   "scale": 24,
+   "radius": 160
+  },
+  {
+   "name": "missile",
+   "file": "missile.glb",
+   "scale": 24,
+   "radius": 29
+  },
+  {
+   "name": "foe_bolt",
+   "file": "foe_bolt.glb",
+   "scale": 24,
+   "radius": 29
+  },
+  {
+   "name": "bolt",
+   "file": "bolt.glb",
+   "scale": 24,
+   "radius": 36
+  },
+  {
+   "name": "spark",
+   "file": "spark.glb",
+   "scale": 24,
+   "radius": 10
+  },
+  {
+   "name": "explosion_0",
+   "file": "burst.glb",
+   "scale": 12.0,
+   "radius": 21
+  },
+  {
+   "name": "explosion_1",
+   "file": "burst.glb",
+   "scale": 28.8,
+   "radius": 50
+  },
+  {
+   "name": "explosion_2",
+   "file": "burst.glb",
+   "scale": 45.6,
+   "radius": 80
+  },
+  {
+   "name": "explosion_3",
+   "file": "burst.glb",
+   "scale": 62.4,
+   "radius": 109
+  },
+  {
+   "name": "explosion_4",
+   "file": "burst.glb",
+   "scale": 79.2,
+   "radius": 139
+  },
+  {
+   "name": "explosion_5",
+   "file": "burst.glb",
+   "scale": 96.0,
+   "radius": 168
+  },
+  {
+   "name": "explosion_6",
+   "file": "burst.glb",
+   "scale": 112.8,
+   "radius": 197
+  },
+  {
+   "name": "buoy",
+   "file": "buoy.glb",
+   "scale": 24,
+   "radius": 18
+  }
+ ]
+}

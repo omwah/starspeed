@@ -117,6 +117,25 @@ at the column's top and rest as the piece does.
 
 It does not need `true_speed`, and only shows the throttle.
 
+## What the picture must hold for these instruments
+
+The slider, the fuel gauge, the gun's meter, the missile crosses and the message bar are always drawn (there is no
+key that leaves one out), and each is made of the cockpit's picture, so the picture must be drawn for them:
+
+- the slider and the fuel gauge are pieces cut from the picture at `slider.cut` and at `fuel.cut_x` (down: the slider's
+  `cut`), each `w` by `h`, colour 0 clear. Cut them from where the picture holds the drawing of a pointer, and from
+  somewhere the live view covers (under the window), so the piece does not show where it is cut. A piece cut from
+  black is a black block;
+- the meter is a block of the picture: draw it as segments of the unlit light's colour (`lights.colours[0]`), which the
+  game lights as the gun charges (see above); a recess round each of these is drawn in the picture too;
+- the message bar is cleared to black (colour 0) over `message.clear` and the line is written in `message.colour`: draw
+  a dark strip there;
+- the radar draws its rings, its marks and the box round the chosen target in the palette's entries 2 (rings, and
+  the stem of a near mark), 9 (a friend), 10 (the stem of a far mark), 13 (a missile) and 15 (a ship's mark, and the
+  box round the target), whatever the pack's palette holds there. The cockpit is shown in the palette of its picture,
+  so a pack keeps those five entries for the radar: a painted picture's colours there make the radar a smudge.
+  (`packs/examples/small-flight/tools/palette.py` does.)
+
 ## Larger screens
 
 The radar and the target's display are 100 x 75 units in the original games. Two optional keys let a pack give them

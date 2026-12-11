@@ -177,7 +177,9 @@ every screen it can and says which it cannot.
   is won;
 - handle the actions of its conversations, register keys, show [pages](README.md#pages) and menu lines, and listen to
   [events](../README.md#events);
-- give a species' ships their own way of thinking and setting up a fight (`species`, `species_maker`).
+- give a species' ships their own way of thinking and setting up a fight (`species`, `species_maker`). With the ship
+  and the cockpit of the files above that is a game that flies and fights with no C++: see
+  [`packs/examples/small-flight`](../../../packs/examples/small-flight/README.md).
 
 A script cannot add a species or a cluster (the files do that), and it cannot replace what the table has no
 override for. Among those are the ship's rules, the game's flow, the pages of the port (title, Pause, Settings, file
@@ -331,8 +333,9 @@ The flow:
    below) are asked after it and are told whether it passed (`met`). No: the next leg, unless a
    rule meets someone whatever the chance says (a gauntlet, a people sent after the ship).
 3. Yes: the encounter roll, made once. It picks the species from the table. Not met: a species
-   the ship has a treaty with, one with no system left, one marked `never_met_on_journeys`, and
-   one whose range's `when` fails. No species means no meeting: the next leg. (A game that
+   the ship has a treaty with, one with no system left (a species none of whose systems is on the chart, one
+   that never had a system as well: give a species that ambushes ships a system, a lair, even if `takes_no_system`
+   says it cannot be taken), one marked `never_met_on_journeys`, and one whose range's `when` fails. No species means no meeting: the next leg. (A game that
    cannot fly a fight at all, with no `fights` subsystem or no cockpit, meets no one: there
    would be nothing to ambush it with and no cockpit to meet it in.)
 4. Then the attack decision, made once, by the species' `attacks` rule for the cluster, and
@@ -496,7 +499,9 @@ without the flow, O does nothing.
 *Experimental.* `rules/fight_shape.json` gives the shape of a fight: `objects`, the places in the table of objects (3 to
 64; the original games' is 30, the first two are always the player's, and the third is read by the species' fights; the
 Lua `fight.size` reports it), and `launch_types`, one to three kinds of launched craft, each with `damage`, `parts`,
-`guidance` and `speed`, in the order of the keys that choose them. A part the file leaves out is the original games'. A
+`guidance` and `speed`, in the order of the keys that choose them. A pack with `fights` and `ship` must give at least one
+kind, even if the ship never launches it: the program has no table of weapons without it and makes no fight, and
+`starspeed-pack check` says so. A part the file leaves out is the original games'. A
 kind of craft may also give `launch_at`, three whole numbers (-4000 to 4000) for where it starts relative to the ship's
 centre, in the ship's own axes and units (x across, y ahead, z up, as in `content/hit_boxes.json`): the craft is turned
 with the ship and starts there, so a bay on the ship's keel can launch its own craft; it keeps the ship's heading and

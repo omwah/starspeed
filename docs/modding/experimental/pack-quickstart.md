@@ -7,7 +7,8 @@ that is checked, walked and replayed, by copying a small complete one. The long 
 
 `starspeed` and `starspeed-pack` (built, or from a release). The commands below assume both are on
 your path; if not, write their folders (for example `build/linux-debug/app/starspeed`). The example
-pack is `packs/examples/small-trade` in the source tree.
+pack is `packs/examples/small-trade` in the source tree; a second, `packs/examples/small-flight`,
+flies and fights (section 11).
 
 ## 2. Copy the example
 
@@ -94,7 +95,8 @@ Which codes work depends on the page. Replayed on the example and on a pack made
 ## 8. What a pack cannot do
 
 A pack of files alone has no code of its own: no new rules, and no fights or ships beyond what its
-numbers give. See [what a game outside the program can and cannot
+files give it (a ship, a cockpit, fight numbers and models are files; how an enemy ship thinks is a
+script, section 11). See [what a game outside the program can and cannot
 do](packs.md#what-a-game-outside-the-program-can-and-cannot-do).
 
 ## 9. Messages and what to do
@@ -132,3 +134,10 @@ included. A g in an 8 by 12 cell, with `height` 11 and `descender` 1:
 With `height` 9 the tail is cut and `Quit` shows as `Ouit`. `check` says `the font of body.png: 20
 glyphs have ink below its 'height' of 9 rows ...: 'g' rows 9-10; ...` and the `height` and
 `descender` to set. Details: [a font's measures](drawing.md#a-fonts-measures).
+
+## 11. A pack that flies and fights
+
+`packs/examples/small-flight` has a cockpit, a ship, an engine room, 3D models and raiders that
+fight, with one 50-line script and no C++. Copy it as in section 2. Its README lists what such a
+pack needs and the messages that say it is missing (`launch_types`, `layouts/engine_room.json`,
+a species maker).

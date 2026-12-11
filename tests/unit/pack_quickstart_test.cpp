@@ -106,13 +106,15 @@ TEST(PackQuickstart, EveryCodeInTheExamplesRecordingsIsInTheControls) {
     // What the page tells a reader to copy is the example's recordings: their codes must be real too.
     const std::string controls = text_of(source / "docs/controls.md");
     int checked = 0;
-    for (const auto& entry : fs::directory_iterator(source / "packs/examples/small-trade/recordings")) {
-        for (const auto& line : lines_of(text_of(entry.path()))) {
-            const auto at = line.find(" key:");
-            if (line.empty() || line[0] == '#' || at == std::string::npos) continue;
-            const std::string code = line.substr(at + 1);
-            ++checked;
-            EXPECT_NE(controls.find("`" + code + "`"), std::string::npos) << entry.path() << ": " << code;
+    for (const char* pack : {"packs/examples/small-trade", "packs/examples/small-flight"}) {
+        for (const auto& entry : fs::directory_iterator(source / pack / "recordings")) {
+            for (const auto& line : lines_of(text_of(entry.path()))) {
+                const auto at = line.find(" key:");
+                if (line.empty() || line[0] == '#' || at == std::string::npos) continue;
+                const std::string code = line.substr(at + 1);
+                ++checked;
+                EXPECT_NE(controls.find("`" + code + "`"), std::string::npos) << entry.path() << ": " << code;
+            }
         }
     }
     EXPECT_GT(checked, 0);

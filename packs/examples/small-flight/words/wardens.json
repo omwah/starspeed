@@ -1,0 +1,41 @@
+{
+  "speaker": "Warden Oss",
+  "species": 3,
+  "face": 1,
+  "labels": [
+    "Who is flying in the lanes?",
+    "Trade",
+    "Leave",
+    "Go on"
+  ],
+  "nodes": [
+    {
+      "name": "first",
+      "prose": [
+        "Ashgate watches the lanes. You came",
+        "through the raiders' reach and your",
+        "hull still holds. That is rare."
+      ],
+      "right": ["Go on"]
+    },
+    {
+      "name": "hub",
+      "prose": [
+        "Warden Oss keeps the watch at Ashgate.",
+        "We sell fuel and a few spare cells, and",
+        "we buy scrap, which is what the raiders",
+        "leave behind when they lose."
+      ],
+      "right": ["Trade", "Leave"]
+    },
+    {
+      "name": "raiders",
+      "prose": [
+        "Raiders. They fall on every ship that",
+        "crosses the lane. Keep your nose to them,",
+        "fire the lance and break their wing."
+      ],
+      "right": ["Go on"]
+    }
+  ]
+}

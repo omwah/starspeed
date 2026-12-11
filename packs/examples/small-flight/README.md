@@ -1,0 +1,162 @@
+# Small Flight
+
+A small example pack that flies and fights with data files and one Lua script, and no module of its own. You are a
+courier in a cluster of four systems: Haven (your berth), Gaunt (a cold, empty stop), Skerry (the raiders' rock) and
+Ashgate (a wardens' post that sells fuel and buys scrap). The lanes run through the raiders' reach: on a journey the
+raiders run alongside the ship in the drive, and then drop it out of warp into a fight. The courier has a cockpit with a
+radar, a lance, shields and parts that the raiders knock out and the engine room replaces; the raiders are three ships
+that close on you, hold off and shoot.
+
+It is the answer to a question the other example, `small-trade`, leaves open: *can a pack fly and fight with no C++?*
+Yes. Everything the player sees here (the cockpit, the fight, the ship's parts, the engine room, the raiders' ships and
+how they think) comes from the files in this directory. The only code is `scripts/raiders.lua`, 50 lines. What a pack
+needs to do it is listed under "What a flying pack needs" below, with the places where a first try goes wrong.
+
+It shows one of each part a pack can give:
+
+| Part | Where |
+|---|---|
+| Title and menu | `menus.json`, `sequences/title.json`, `pictures/title.png` |
+| Star chart and travel | `clusters/1.json`, `layouts/chart.json`, `game.json`, `pictures/chart_table.png` |
+| Meetings on a journey | `encounters.json`, `species.json`, `content/fight_words.json` |
+| System page, trade, talk | default pages (no layout files), `content/screen_words.json`, `prices.json`, `dialog/`, `words/` |
+| The courier: its parts | `rules/items.json`, `rules/ship.json`, `content/starting_goods.json` |
+| Cockpit | `content/cockpit.json`, `layouts/cockpit.json`, `pictures/cockpit.png` |
+| Engine room | `layouts/engine_room.json`, `pictures/room_back.png`, `pictures/room_parts.png`, `pictures/room_marks.png` |
+| 3D models and hit boxes | `models/`, `content/hit_boxes.json` |
+| Fight numbers | `rules/fight.json`, `rules/fight_shape.json` |
+| The raiders' fight | `scripts/raiders.lua` |
+| Recordings that prove it | `recordings/` |
+
+## Try it
+
+From the top of the source tree:
+
+    build/linux-debug/app/starspeed --data packs/examples/small-flight
+
+New game opens the star chart at Haven. Down chooses the next system, Return sets out. Once the raiders have dropped you
+out of warp: arrow keys turn (one tap, a little), Return fires the lance, Plus is full throttle, E opens the engine
+room, N the chart (S there sets out again). A practice fight with no journey: `--fight 2:1`.
+
+Check the pack, and its ledger of files:
+
+    build/linux-debug/tools/starspeed-pack check packs/examples/small-flight \
+        --provenance packs/examples/small-flight/ASSETS.toml
+
+Make every screen the game has, or replay a recording and write its last picture:
+
+    build/linux-debug/app/starspeed --data packs/examples/small-flight --walk
+    build/linux-debug/app/starspeed --data packs/examples/small-flight \
+        --replay packs/examples/small-flight/recordings/flight.input --shot flight.png
+
+The first line of each recording under `# expect-screen:` names the screen it ends on, which the test of this pack
+(`tests/unit/example_pack_test.cpp`) checks.
+
+| Recording | Ends on | What it does |
+|---|---|---|
+| `chart.input` | the chart | New game; chooses Gaunt on the map |
+| `fight.input` | the cockpit | sets out for Gaunt, is ambushed, taps the fire key and breaks the raiders |
+| `engine_room.input` | the engine room | the same, then E: a lance emitter the raiders knocked out shows its mark |
+| `flight.input` | a system's page | the same, then N and S: the chart over the fight, and the journey goes on to Gaunt |
+
+A held key does not repeat in a recording: a turn or a shot is one press of the key, so a recording taps. The raiders
+here hold off on the line the lance goes along, so a recording that only fires hits them.
+
+## What the files are
+
+- `game.toml`: the pack's id, name, the parts of the campaign it has (`chart`, `travel`, `ship`, `fights`, `trade`,
+  `talks`), its one script and its 1280 by 720 true-colour display. Every screen is laid out in 640 by 360 units, two
+  pixels to a unit.
+- `species.json`, `clusters.json`, `clusters/1.json`, `encounters.json`, `prices.json`, `game.json`: the game's data.
+  The raiders (2) and the wardens (3) are the species; the player's people are 1. The raiders' entry names their fight,
+  `raider_wing`, and says they attack always (`attacks`); `encounters.json` says every leg of a journey meets someone
+  (`meet_percent` 100) and who (the raiders, on every pick). A species is met on a journey only while it has a system on
+  the chart, so Skerry is theirs, and a ship that goes there finds nothing to fight (`takes_no_system`).
+- `rules/items.json`, `rules/ship.json`, `content/starting_goods.json`, `rules/numbers.json`: the courier's parts (power
+  cell, screen, range eye, drive coil, lance emitter), her five bays of sockets and how she is fitted new, and the
+  tank. The ship has no rules of her own, so the program's simple ones apply: a part is a point of what its bay does
+  (see "The ship" below).
+- `content/cockpit.json`, `layouts/cockpit.json`: the cockpit, which is a picture (`pictures/cockpit.png`) with the
+  view cut into it and the instruments drawn on it: where the window, the radar, the target's display, the message line,
+  the bars, the lights and the gun's meter are, and the colours of the sky. `tools/cockpit.py` draws on the painted picture
+  what the game cuts pieces from (the slider and the fuel gauge) and the wells round the instruments.
+- `layouts/engine_room.json`: the engine room, written by `tools/room.py` with its three pictures (a backdrop, a
+  sheet of the parts and a sheet of the marks): a band for each bay, the sockets in it, the spare part at the end.
+- `models/`: the 3D models, as glTF binaries (`.glb`) with their lists. `models/ships.json` is the list of the player's
+  side, in a fixed order the program knows (see below); `models/fleet.raiders.json` is the raiders' own list. Written by
+  `tools/models.py`, which builds each model from a few boxes and wedges with the Python standard library alone.
+- `content/hit_boxes.json`: the boxes a shot is tested against, for the courier's models and the raiders'.
+- `rules/fight.json`, `rules/fight_shape.json`: the numbers of the fight (the courier's size and hull; the fight's table of
+  objects and its one kind of launched craft, which a pack must give).
+- `scripts/raiders.lua`: the raiders. `starspeed.species_maker("raider_wing", ...)` names the maker the raiders' entry in
+  `species.json` asks for and gives it `spawn` (where the ships start, by the fleet's level) and `think` (called for
+  each ship each frame: turn toward the courier, close in to a stand-off, fire a bolt at a set range and cooldown).
+- `content/fight_words.json`: what the raiders say while a journey meets them (`hails.raiders`) and the lines of a fleet
+  gone or destroyed. `content/screen_words.json`: the words of the screens.
+- `dialog/`, `words/`: the wardens' conversation and its graph (it opens trade). The default talk, trade and system
+  pages need no layout of their own: arrow keys and the pointer work on them.
+- `menus.json`, `sequences/title.json`, `pictures/`, `fonts/`: the title and its menu, the pictures and the fonts.
+- `tools/`: the scripts that made the pictures, models, fonts and `ASSETS.toml`. They use only the Python 3 standard
+  library, except `tools/fonts.py`, which needs Pillow and the DejaVu fonts.
+- `ASSETS.toml`, `LICENSE`: where each file comes from and its licence. The pack is CC0-1.0, except the font atlases,
+  which are made from DejaVu fonts (`fonts/LICENSE-DejaVu.txt`).
+
+## What a flying pack needs
+
+Besides the chart and the trade a pack already has, a pack that flies and fights has these. Each is checked by
+`starspeed-pack check`, which says what is missing, except where this list says it is not.
+
+1. `ship` and `fights` in `subsystems`, and `rules/ship.json` with its items (`family: "ship"`, `kind: "fitted"`, one
+   `tank`).
+2. A cockpit: `content/cockpit.json` with its `picture`, `layouts/cockpit.json`, and `models/ships.json`. A ship also
+   needs an engine room, `layouts/engine_room.json`, with its pictures: the check says there is none, and `--walk`
+   fails, without it. The cockpit's slider, fuel gauge, gun meter and missile crosses cannot be left out: they are drawn
+   from pieces of the picture, so the picture must hold pieces to cut and room for them (`tools/cockpit.py`).
+3. The radar draws in palette entries 2, 9, 10, 13 and 15, whatever the pack's palette holds there: if they are the
+   colours of a painting the radar is a dark smudge. `tools/palette.py` keeps entries 1 to 15 for them.
+4. `models/ships.json` lists the player's side's meshes in a fixed order: 0 the craft the courier launches, 1 the
+   courier, 2 her missile, 3 an enemy bolt, 4 the courier's own bolt, 5 a spark, 6 to 12 seven explosions, small to
+   large, 13 the probe. The program draws a number from it, so an order of another kind draws the wrong thing. The
+   raiders' own list is `models/fleet.<name>.json` for each name in the species' `presentation.fleet_files`, and the
+   first mesh of it is model `0x100` in the script.
+5. `content/hit_boxes.json`: boxes for the courier's models (indexed as `ships.json`) and for each species' models
+   (`species` is indexed by species number from 0, so the raiders are entry 2). The raiders in the script are spheres of
+   160 for collisions, and the lance hits what the boxes say: keep them to the models' real size.
+6. `rules/fight_shape.json` with at least one `launch_types` entry, even if the ship never launches one: without it the
+   program has no weapon table and no fight can be made.
+7. The species' `fight` names a maker the script registers with `starspeed.species_maker`. The program has no rules of
+   its own for the name, so `spawn` and `think` are everything the ships do. A script that is the only file of the
+   game's code is the pack's own, loaded with the game.
+8. A species met on a journey must have a system on the chart (the program asks whether the species has one left).
+
+## The ship
+
+The courier has no rules of her own (`own_rules` is not set), so the program's simple ones read her bays by their
+place, not by what the parts are called: the power is five for every working part of every bay; the shields are the
+second bay (its first, third, ... sockets face front, the others back); the drive is the fourth bay, a point of speed
+for each working part; the lance's shot comes faster for each working part of the last bay (780 less 120 for each, at
+most five) and hits harder for each working part of the fourth (150 and 50 for each). So the bays are ordered to
+match: cells, screens, eyes, drive, lance. The eyes do nothing in these rules (the radar's range is the cockpit's
+`radar_ranges`); they are in the ship for the engine room to show. A hit from a raider breaks parts of one bay chosen
+at random, the engine room shows each with its mark, and parts and spares are what is left to spend: the program's
+simple rules have no hull, so the courier cannot be destroyed, only stripped. A game that wants a hull and a ship that
+can be lost gives its own rules (`own_rules`, see the guides), which is more than an example should hold.
+
+## The pictures
+
+The four painted pictures (the title, the cockpit, the depot at Haven and the star chart's table) were generated for
+this pack with an image-generation tool, from the prompts in `tools/prompts.json`. The original images are far larger
+than the pack and are not in it: `tools/pictures.py` reads them from a folder you give it (`title.png`, `cockpit.png`,
+`depot.png`, `navmap.png`), averages them down to 640 by 360, shares one palette between them and writes the pictures the
+pack holds, then calls `tools/cockpit.py` (the cockpit's drawn parts) and `tools/room.py` (the engine room). Run again
+with the four originals it gives the same files. Everything else drawn, the models and the fonts are made by the
+scripts in `tools/` and make the same files each time.
+
+## Make it your own
+
+1. Change `id` and `name` in `game.toml`, the systems in `clusters/1.json` and the words in `content/screen_words.json`.
+2. Change the ship: items in `rules/items.json`, bays in `rules/ship.json`, and the engine room's `SOCKETS`, `BAY_NAMES`
+   and `PARTS` at the top of `tools/room.py`, which writes `layouts/engine_room.json`.
+3. Change the raiders: `RAIDER` and the places in `scripts/raiders.lua`, their model in `tools/models.py` (and its hit
+   boxes, which that script writes).
+4. Replace the pictures. They share one 256-colour palette (`tools/palette.py` says which entries are for what).

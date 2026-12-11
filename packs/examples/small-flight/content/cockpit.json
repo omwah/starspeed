@@ -1,0 +1,171 @@
+{
+ "picture": "cockpit",
+ "radar": {
+  "range": [
+   4000,
+   8000,
+   16000
+  ],
+  "box_width": [
+   8,
+   8,
+   8,
+   8,
+   8,
+   8,
+   8
+  ],
+  "box_height": [
+   6,
+   6,
+   6,
+   6,
+   6,
+   6,
+   6
+  ]
+ },
+ "system_names": [
+  "Cells",
+  "Screens",
+  "Eyes",
+  "Drive",
+  "Lance",
+  "Hull"
+ ],
+ "glow_shades": [
+  236,
+  235,
+  231,
+  230,
+  232
+ ],
+ "lights": [
+  {
+   "x": 340,
+   "y": 264,
+   "width": 9,
+   "height": 7
+  },
+  {
+   "x": 340,
+   "y": 273,
+   "width": 9,
+   "height": 7
+  },
+  {
+   "x": 340,
+   "y": 282,
+   "width": 9,
+   "height": 7
+  },
+  {
+   "x": 340,
+   "y": 291,
+   "width": 9,
+   "height": 7
+  },
+  {
+   "x": 354,
+   "y": 264,
+   "width": 9,
+   "height": 7
+  },
+  {
+   "x": 354,
+   "y": 273,
+   "width": 9,
+   "height": 7
+  },
+  {
+   "x": 354,
+   "y": 282,
+   "width": 9,
+   "height": 7
+  },
+  {
+   "x": 354,
+   "y": 291,
+   "width": 9,
+   "height": 7
+  },
+  {
+   "x": 368,
+   "y": 264,
+   "width": 9,
+   "height": 7
+  },
+  {
+   "x": 368,
+   "y": 273,
+   "width": 9,
+   "height": 7
+  },
+  {
+   "x": 382,
+   "y": 264,
+   "width": 9,
+   "height": 7
+  },
+  {
+   "x": 382,
+   "y": 273,
+   "width": 9,
+   "height": 7
+  },
+  {
+   "x": 382,
+   "y": 282,
+   "width": 9,
+   "height": 7
+  },
+  {
+   "x": 382,
+   "y": 291,
+   "width": 9,
+   "height": 7
+  },
+  {
+   "x": 382,
+   "y": 300,
+   "width": 9,
+   "height": 7
+  },
+  {
+   "x": 382,
+   "y": 309,
+   "width": 9,
+   "height": 7
+  },
+  {
+   "x": 396,
+   "y": 264,
+   "width": 9,
+   "height": 7
+  },
+  {
+   "x": 396,
+   "y": 273,
+   "width": 9,
+   "height": 7
+  },
+  {
+   "x": 396,
+   "y": 282,
+   "width": 9,
+   "height": 7
+  },
+  {
+   "x": 396,
+   "y": 291,
+   "width": 9,
+   "height": 7
+  },
+  {
+   "x": 396,
+   "y": 300,
+   "width": 9,
+   "height": 7
+  }
+ ]
+}

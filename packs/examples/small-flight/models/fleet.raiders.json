@@ -1,0 +1,10 @@
+{
+ "meshes": [
+  {
+   "name": "raider",
+   "file": "raider.glb",
+   "scale": 24,
+   "radius": 136
+  }
+ ]
+}

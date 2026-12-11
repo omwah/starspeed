@@ -1,6 +1,8 @@
-// The example pack, packs/examples/small-trade: a small game of files alone that a new author copies. It
-// passes the pack tool's check and its provenance check, every screen the game can be asked for is made,
-// the ending is made, and each recording in its recordings/ ends on the screen its first line names.
+// The example packs, packs/examples/small-trade and small-flight: small games that a new author copies, the
+// first of files alone, the second of files and one script that flies and fights. Each passes the pack tool's
+// check and its provenance check, every screen the game can be asked for is made, and each recording in its
+// recordings/ ends on the screen its first line names. (small-trade's ending is made too; small-flight's fight
+// and the way the check judges what a flying pack must give are tried at the end.)
 #include "pack/pack_tool.h"
 #include "temp_root.h"
 
@@ -26,6 +28,7 @@ using namespace starspeed::tools::pack;
 
 const fs::path source = STARSPEED_SOURCE_DIR;
 const fs::path example = source / "packs/examples/small-trade";
+const fs::path flight = source / "packs/examples/small-flight";
 
 std::string text_of(const fs::path& file) {
     std::ifstream in(file, std::ios::binary);
@@ -88,13 +91,17 @@ std::string expected_screen(const fs::path& recording) {
     return {};
 }
 
-/// A copy of the example in a folder of this test's, to break.
-fs::path copy_of_example(const std::string& name) {
+/// A copy of the example `from` in a folder of this test's, to break.
+fs::path copy_of(const fs::path& from, const std::string& name) {
     const fs::path to = starspeed::test_files::temp_root() / "example_pack" / name;
     fs::remove_all(to);
     fs::create_directories(to.parent_path());
-    fs::copy(example, to, fs::copy_options::recursive);
+    fs::copy(from, to, fs::copy_options::recursive);
     return to;
+}
+
+fs::path copy_of_example(const std::string& name) {
+    return copy_of(example, name);
 }
 
 void write(const fs::path& file, const std::string& text) {
@@ -359,6 +366,135 @@ TEST(example_pack, a_game_with_no_fights_that_meets_a_fleet_on_every_leg_meets_n
     EXPECT_NE(said.find(", screen system_view,"), std::string::npos)
         << "the journey did not arrive at the system\n"
         << said;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// small-flight: a pack that flies and fights with files and one script, and no module of its own.
+
+TEST(example_flight_pack, the_pack_passes_the_check_and_every_file_is_in_the_ledger) {
+    ASSERT_TRUE(fs::is_regular_file(flight / "game.toml")) << flight;
+    const auto found = check_pack(flight);
+    EXPECT_TRUE(found.empty()) << all_of(found);
+    const auto provenance = check_provenance(flight, flight / "ASSETS.toml");
+    EXPECT_TRUE(provenance.empty()) << all_of(provenance);
+}
+
+TEST(example_flight_pack, the_walk_makes_every_screen_the_game_has) {
+    std::string said;
+    EXPECT_EQ(launch(flight, "--walk", said), 0) << said;
+    EXPECT_NE(said.find(" made, 0 not made"), std::string::npos) << said;
+    EXPECT_NE(said.find("walk: chart: made"), std::string::npos) << said;
+    EXPECT_NE(said.find("walk: system_view (Skerry): made"), std::string::npos) << said;
+    EXPECT_NE(said.find("walk: trade (species 3"), std::string::npos) << said;
+    EXPECT_NE(said.find("walk: talk (species 3"), std::string::npos) << said;
+}
+
+TEST(example_flight_pack, the_pack_has_a_recording_for_the_chart_a_fight_the_engine_room_and_the_journey) {
+    std::vector<std::string> screens;
+    for (const auto& recording : recordings_of(flight))
+        screens.push_back(expected_screen(recording));
+    for (const std::string want : {"chart", "cockpit", "engine_room", "system_view"})
+        EXPECT_NE(std::ranges::find(screens, want), screens.end()) << "no recording ends on " << want;
+}
+
+TEST(example_flight_pack, each_recording_ends_on_the_screen_its_first_line_names) {
+    const auto recordings = recordings_of(flight);
+    ASSERT_FALSE(recordings.empty()) << (flight / "recordings");
+    for (const auto& recording : recordings) {
+        const auto want = expected_screen(recording);
+        ASSERT_FALSE(want.empty()) << recording << " has no '# expect-screen: <name>' line";
+        std::string said;
+        EXPECT_EQ(launch(flight, "--replay " + quoted(recording), said), 0) << recording << "\n" << said;
+        EXPECT_NE(said.find(", screen " + want + ","), std::string::npos)
+            << recording << " should end on " << want << "\n" << said;
+    }
+}
+
+namespace {
+
+/// The recording `name` of the flight pack, less the lines that tap the fire key (Return) after tick 100: the
+/// same journey flown by a pilot who never fires.
+std::string recording_without_shots(const std::string& name) {
+    std::ifstream in(flight / "recordings" / name);
+    std::string out;
+    for (std::string line; std::getline(in, line);) {
+        const bool shot = !line.empty() && line[0] != '#' && line.find("key:return") != std::string::npos &&
+                          std::atoi(line.c_str()) > 100;
+        if (!shot)
+            out += line + "\n";
+    }
+    return out;
+}
+
+/// What a replay of `text` on the flight pack ended with (the screen and the state).
+std::string replayed(const std::string& text, const std::string& name) {
+    const auto file = starspeed::test_files::temp_root() / "example_pack" / (name + ".input");
+    write(file, text);
+    std::string said;
+    EXPECT_EQ(launch(flight, "--replay " + quoted(file), said), 0) << said;
+    return ending_of(said);
+}
+
+} // namespace
+
+TEST(example_flight_pack, the_lance_shots_change_the_fight_the_raiders_are_in) {
+    // The raiders are the script's ships: they close on the courier, and the lance's bolts break them or leave them.
+    // A pilot who fires and one who does not end the same journey in different states.
+    const auto fired = replayed(text_of(flight / "recordings/fight.input"), "fight_fired");
+    const auto idle = replayed(recording_without_shots("fight.input"), "fight_idle");
+    EXPECT_NE(fired.find(", screen cockpit,"), std::string::npos) << fired;
+    EXPECT_NE(idle.find(", screen cockpit,"), std::string::npos) << idle;
+    EXPECT_NE(fired, idle) << "the shots made no difference to the fight";
+}
+
+TEST(example_flight_pack, a_practice_fight_is_made_against_the_raiders) {
+    const auto file = starspeed::test_files::temp_root() / "example_pack" / "practice.input";
+    write(file, "starspeed-input 1\nseed 3\nintro 0\n300 end\n");
+    std::string said;
+    EXPECT_EQ(launch(flight, "--fight 2:1 --replay " + quoted(file), said), 0) << said;
+    EXPECT_NE(said.find(", screen cockpit,"), std::string::npos) << said;
+}
+
+TEST(example_flight_pack, the_check_knows_the_makers_the_packs_own_script_registers_and_those_it_does_not) {
+    // The species names the maker `raider_wing`; the script registers it. Without the script the name is nobody's.
+    const auto bare = copy_of(flight, "flight_without_script");
+    fs::remove(bare / "scripts/raiders.lua");
+    auto manifest = text_of(bare / "game.toml");
+    const auto at = manifest.find("script = ");
+    ASSERT_NE(at, std::string::npos);
+    manifest.erase(at, manifest.find('\n', at) - at);
+    write(bare / "game.toml", manifest);
+    const auto found = check_pack(bare);
+    EXPECT_TRUE(std::ranges::any_of(found, [](const problem& p) {
+        return p.what.find("no species maker 'raider_wing'") != std::string::npos;
+    })) << all_of(found);
+}
+
+TEST(example_flight_pack, the_check_says_what_a_game_with_a_ship_lacks_to_fly_and_fight) {
+    // No weapon table: every fight would be refused with no word of why.
+    const auto no_shape = copy_of(flight, "flight_without_shape");
+    fs::remove(no_shape / "rules/fight_shape.json");
+    auto found = check_pack(no_shape);
+    EXPECT_TRUE(has_problem(found, "rules/fight_shape.json", "launch_types", "no fight can be made"))
+        << all_of(found);
+    // No engine room: a ship has one, and nothing makes a default.
+    const auto no_room = copy_of(flight, "flight_without_room");
+    fs::remove(no_room / "layouts/engine_room.json");
+    found = check_pack(no_room);
+    EXPECT_TRUE(has_problem(found, "game.toml", "engine_room", "no layouts/engine_room.json"))
+        << all_of(found);
+}
+
+TEST(example_flight_pack, the_radars_five_colours_are_entries_the_palette_keeps_for_them) {
+    // The radar draws in entries 2, 9, 10, 13 and 15 whatever the pack puts there (a painting's colours there would
+    // make it a smudge), so the cockpit's picture, whose palette the cockpit is shown in, holds a colour in each.
+    const auto png = text_of(flight / "pictures/cockpit.png");
+    const auto at = png.find("PLTE");
+    ASSERT_NE(at, std::string::npos);
+    for (const int entry : {2, 9, 10, 13, 15}) {
+        const auto rgb = png.substr(at + 4 + 3 * static_cast<std::size_t>(entry), 3);
+        EXPECT_NE(rgb, std::string(3, '\0')) << "entry " << entry << " is black";
+    }
 }
 
 #endif

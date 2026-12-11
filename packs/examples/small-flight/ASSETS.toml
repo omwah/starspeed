@@ -1,0 +1,432 @@
+# Every file of this pack, with what made it ("hand-written" for what no script made), its SHA-256 and its
+# licence. Written by tools/ledger.py; read by `starspeed-pack check packs/examples/small-flight --provenance
+# packs/examples/small-flight/ASSETS.toml`.
+#
+# The four painted pictures were generated for this pack with an image-generation tool, each from the prompt
+# written above its files below and kept in tools/prompts.json. The originals are not shipped (they are far
+# larger than the pack); tools/pictures.py converts them to the 640 by 360 (and 320 by 180) palette pictures
+# the pack holds. They are released under CC0-1.0 with the rest of the pack.
+
+[ledger]
+version = 1
+allowed = ["CC0-1.0", "Bitstream-Vera"]
+
+[[file]]
+path = "LICENSE"
+generator = "hand-written"
+sha256 = "c8c4dfa148f22950c2a2db8a03508fdf362b64e73cc8c08446d0d1be4e648bd2"
+licence = "CC0-1.0"
+
+[[file]]
+path = "README.md"
+generator = "hand-written"
+sha256 = "785426629c2dacc39ab4fa9d32eb55a974eceefdd3b4e9b9735f2127b503fed6"
+licence = "CC0-1.0"
+
+[[file]]
+path = "clusters.json"
+generator = "hand-written"
+sha256 = "9d780027717d8a962a26eaef72069732155b6090a39b721b519df5fa93b7de02"
+licence = "CC0-1.0"
+
+[[file]]
+path = "clusters/1.json"
+generator = "hand-written"
+sha256 = "b07873459b3c88e39e42361889477ff6e84a18628f15595e642c8aa8f2db55f0"
+licence = "CC0-1.0"
+
+[[file]]
+path = "content/cockpit.json"
+generator = "hand-written"
+sha256 = "cd2e78deae7de273cd38f64522571dc035e265e9dee9f06d90a21f97f4505d55"
+licence = "CC0-1.0"
+
+[[file]]
+path = "content/fight_words.json"
+generator = "hand-written"
+sha256 = "4f1ac4528e667c3ed4b63ca71f458b2bfcb158ec78773da6e6a37f65a650f6bd"
+licence = "CC0-1.0"
+
+[[file]]
+path = "content/hit_boxes.json"
+generator = "tools/models.py"
+command = "python3 tools/models.py"
+sha256 = "876448a43050190dee7e3e6ba4bcf0bfdc26e90d27f5f22760c5192e38c0d7f2"
+licence = "CC0-1.0"
+
+[[file]]
+path = "content/screen_words.json"
+generator = "hand-written"
+sha256 = "c9ad216fd3787e5d771ec01d7f07bf4ab9eea9e2ca685a916f46ad5e4e3dc274"
+licence = "CC0-1.0"
+
+[[file]]
+path = "content/starting_goods.json"
+generator = "hand-written"
+sha256 = "988c802013b9c60a3908a802061b9fc01088970df30f6a129209387949cce3d3"
+licence = "CC0-1.0"
+
+[[file]]
+path = "dialog/conversations.json"
+generator = "hand-written"
+sha256 = "c5803e2ff8339ac4adbf87c9bb90506c62538978cea283631cffebaa045ff90f"
+licence = "CC0-1.0"
+
+[[file]]
+path = "dialog/wardens.json"
+generator = "hand-written"
+sha256 = "4585a3b0f8ec91412fae7234607b2162847803360fbd590daa46d4e7d16ae297"
+licence = "CC0-1.0"
+
+[[file]]
+path = "encounters.json"
+generator = "hand-written"
+sha256 = "c8000323a1d191c05c854e64c108dc1592ccde900f164be91fbd2dd7f616e481"
+licence = "CC0-1.0"
+
+[[file]]
+path = "fonts/LICENSE-DejaVu.txt"
+generator = "hand-written"
+sha256 = "840dc2cb03b4cebb0b0991e78bdd69b229c7df729d35c3fe211c5dd11aad91ea"
+licence = "Bitstream-Vera"
+
+[[file]]
+path = "fonts/body.json"
+generator = "tools/fonts.py"
+command = "python3 tools/fonts.py"
+sha256 = "050802cb354f13ce8e24c315d86ea2e904dc20d9276fcac34b74613b876e6675"
+licence = "CC0-1.0"
+
+[[file]]
+path = "fonts/body_large.png"
+generator = "tools/fonts.py"
+command = "python3 tools/fonts.py"
+sha256 = "27e9411e2f05497a0614f7633e7465807a430bccde98a4720107aea4d4f9b639"
+licence = "Bitstream-Vera"
+
+[[file]]
+path = "fonts/body_small.png"
+generator = "tools/fonts.py"
+command = "python3 tools/fonts.py"
+sha256 = "4547adc3ba2246556f5562c304634e1fad2fef19a377f92eba3959a3a898250f"
+licence = "Bitstream-Vera"
+
+[[file]]
+path = "game.json"
+generator = "hand-written"
+sha256 = "dd92bf99f7696f3b5f75ac6296cf55a7c6da23d010f90e246a704d67d3035e95"
+licence = "CC0-1.0"
+
+[[file]]
+path = "game.toml"
+generator = "hand-written"
+sha256 = "b5b0e47df98d3138d2724f52e9b1b4091dc32052e96a387f7a0605c6dd6e6681"
+licence = "CC0-1.0"
+
+[[file]]
+path = "layouts/chart.json"
+generator = "hand-written"
+sha256 = "ff7f165d2b8e2246b9b97776885644302885695124ca72d445e3d2b3df855482"
+licence = "CC0-1.0"
+
+[[file]]
+path = "layouts/cockpit.json"
+generator = "hand-written"
+sha256 = "b45a7b9dbde61b7336e415cd5095a651dc21844e2cee56bafa027eb8c1b62dca"
+licence = "CC0-1.0"
+
+[[file]]
+path = "layouts/engine_room.json"
+generator = "tools/room.py"
+command = "python3 tools/pictures.py <folder of the four generated pictures>"
+sha256 = "b019e0f4815a7b883b92aefd6945d4557bade40510d99868b1afee4bb9bb5c61"
+licence = "CC0-1.0"
+
+[[file]]
+path = "menus.json"
+generator = "hand-written"
+sha256 = "aa120b088a2a4b659cc7f979d235fe42aa59bd6818515a141664a20029b9eaad"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/bolt.glb"
+generator = "tools/models.py"
+command = "python3 tools/models.py"
+sha256 = "3f38cc950ed2d5e9e9fb7890ede54a9d38667b244a8cd6f90acee9a4228d1365"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/buoy.glb"
+generator = "tools/models.py"
+command = "python3 tools/models.py"
+sha256 = "f79f578b7774444d739ad0986496b14934973a5b622e0fbf1c77f3c51b836924"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/burst.glb"
+generator = "tools/models.py"
+command = "python3 tools/models.py"
+sha256 = "d9d079bbbc84a23683cb64f3fa3c8df0b01a42bd546577d9c45216202d7c3bac"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/courier.glb"
+generator = "tools/models.py"
+command = "python3 tools/models.py"
+sha256 = "ccf29275d9a3d84d3e60db7e4b357b0c7b2913e8effdd3f768f7047744a43066"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/dart.glb"
+generator = "tools/models.py"
+command = "python3 tools/models.py"
+sha256 = "cd4894d94df93ca1606ec38107639083d9a412e4f6e59a6d09f4f1095fb482cd"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/fleet.raiders.json"
+generator = "tools/models.py"
+command = "python3 tools/models.py"
+sha256 = "12de8901e44436846f17e491881248b89e0e29bf4623159dc0a3f40c632f9083"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/foe_bolt.glb"
+generator = "tools/models.py"
+command = "python3 tools/models.py"
+sha256 = "bb9b92f0bd8b4296be4c513216501a39a514057a2a9bd0c8916387e784bbff37"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/missile.glb"
+generator = "tools/models.py"
+command = "python3 tools/models.py"
+sha256 = "32d0031c682f2e48a8c0e8b88d3f921cf4c456da0fe7eec9cec39d13b0bf5964"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/raider.glb"
+generator = "tools/models.py"
+command = "python3 tools/models.py"
+sha256 = "66890d70cbfa5a4d02823bad486f0a8ae97df10c89a57faab3d4e278f06861a9"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/ships.json"
+generator = "tools/models.py"
+command = "python3 tools/models.py"
+sha256 = "6e5bad11a032df98d8130aaa7a5e1bc38fa4efaafaa7abd994980f6ac22df1ed"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/spark.glb"
+generator = "tools/models.py"
+command = "python3 tools/models.py"
+sha256 = "e2985b2cfa7d47ed8e6a1eb6da3618b6b236f5a2cd8514d0a9df003ee8dd744e"
+licence = "CC0-1.0"
+
+# prompt: one wide 16:9 retro science-fiction illustration, no text or lettering: a painted navigation star-chart seen from straight above that fills the whole picture edge to edge, with no frame, no border, no lamps and no machinery. A dark deep-blue starfield dusted with many tiny faint stars and a soft violet nebula haze, thin pale-blue gridlines and a few clearly visible concentric range rings centred in the middle, the middle two thirds calm so that markers can be drawn over it, slightly darker toward the edges, no large bright stars, no planets, no ships, flat painted style
+[[file]]
+path = "pictures/chart_table.png"
+generator = "generated for this pack with an image-generation tool, then converted by tools/pictures.py"
+command = "python3 tools/pictures.py <folder of the four generated pictures>"
+inputs = ["tools/prompts.json"]
+sha256 = "fc0aac91ead03542be8226f0a3991a08da055fa3834d788c69b39d1f6f6fcbae"
+licence = "CC0-1.0"
+
+# prompt: one wide 16:9 retro science-fiction illustration, no text or lettering: the inside of a small spaceship cockpit seen from the pilot seat, painted flat and symmetrical. A big wide viewing window fills the upper two thirds of the picture, and through it there is only plain black empty space with no stars, no planets and no ships. Heavy riveted metal struts frame the window. Under it a dark console runs the full width, with a plain empty recessed panel in the middle and an empty recessed panel at each end, all of them blank, with no instruments, no gauges, no screens, no buttons and no readouts at all, only dark metal, rivets and a few warm amber lamps. Deep blue and amber palette, flat painted style
+[[file]]
+path = "pictures/cockpit.png"
+generator = "generated for this pack with an image-generation tool, then converted by tools/pictures.py"
+command = "python3 tools/pictures.py <folder of the four generated pictures>"
+inputs = ["tools/prompts.json"]
+sha256 = "0b288d5259c1c136106bdfd3f8d344b76de7dfbef000d0df32a939309f6b2519"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/room_back.png"
+generator = "tools/room.py"
+command = "python3 tools/pictures.py <folder of the four generated pictures>"
+inputs = ["tools/palette.json"]
+sha256 = "5f9cf32933ea1399936bd855311b02524a23deee391c955e0cb1a6a40a01f808"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/room_marks.png"
+generator = "tools/room.py"
+command = "python3 tools/pictures.py <folder of the four generated pictures>"
+inputs = ["tools/palette.json"]
+sha256 = "9297f7d9c72e189c73400a4bb50537bb9f62c93507062c53783dcf2e032b6e26"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/room_parts.png"
+generator = "tools/room.py"
+command = "python3 tools/pictures.py <folder of the four generated pictures>"
+inputs = ["tools/palette.json"]
+sha256 = "d2db531cfc07fc1361c37db8d26df724ab8fef487490ee138bca09c9983b241a"
+licence = "CC0-1.0"
+
+# prompt: one wide 16:9 retro science-fiction illustration, no text or lettering: a lonely fuel depot in orbit, a cluster of round tanks and gantries with a few warm lit windows, hanging above a pale cratered moon, a small docking arm reaching out, teal and orange palette, flat painted style
+[[file]]
+path = "pictures/systems/haven.png"
+generator = "generated for this pack with an image-generation tool, then converted by tools/pictures.py"
+command = "python3 tools/pictures.py <folder of the four generated pictures>"
+inputs = ["tools/prompts.json"]
+sha256 = "b921f249c9b85f52a41cf48c092e86e029528c65b28782d52735afbc7c4e2678"
+licence = "CC0-1.0"
+
+# prompt: one wide 16:9 retro science-fiction illustration, no text or lettering: a small armed courier ship banking away from a pack of angular raider ships over a cratered moon, deep blue and amber palette, flat painted style
+[[file]]
+path = "pictures/title.png"
+generator = "generated for this pack with an image-generation tool, then converted by tools/pictures.py"
+command = "python3 tools/pictures.py <folder of the four generated pictures>"
+inputs = ["tools/prompts.json"]
+sha256 = "1db91be248c934bbb15677977b0c3afc39e1e09ebbdbe1bf3b57e5f9e9700527"
+licence = "CC0-1.0"
+
+[[file]]
+path = "prices.json"
+generator = "hand-written"
+sha256 = "5e6ee8d21e8b9ce1608af3c7f774d7b3c9eb107db3d40188d487a161bfd78b46"
+licence = "CC0-1.0"
+
+[[file]]
+path = "recordings/chart.input"
+generator = "hand-written"
+sha256 = "cab0dcc862fbe22c27012ccc8cb3d0ada0ab9905b1c0e83fb931420bb889dc18"
+licence = "CC0-1.0"
+
+[[file]]
+path = "recordings/engine_room.input"
+generator = "hand-written"
+sha256 = "0f25f4bbd530899737afd87c1684b4f6fdc3bf141bb33dfa7f8e11b28e309d45"
+licence = "CC0-1.0"
+
+[[file]]
+path = "recordings/fight.input"
+generator = "hand-written"
+sha256 = "e3418e1d6c8036c8ebc249f1f801fe903aa4a117e6597d025fa849409a54d2dc"
+licence = "CC0-1.0"
+
+[[file]]
+path = "recordings/flight.input"
+generator = "hand-written"
+sha256 = "6a231bf92d38a9dc0560935209f322675a3e8f0e879fe5b20067bf0994eb1723"
+licence = "CC0-1.0"
+
+[[file]]
+path = "rules/fight.json"
+generator = "hand-written"
+sha256 = "4cf85447b257dd14fcf1bc66a5f4a068086cea0e40da5d7413bd156e12d16c16"
+licence = "CC0-1.0"
+
+[[file]]
+path = "rules/fight_shape.json"
+generator = "hand-written"
+sha256 = "2607dc51a08d1a3333a5026cb7c1b221b283eef3411fe66f9de485c556d10e53"
+licence = "CC0-1.0"
+
+[[file]]
+path = "rules/items.json"
+generator = "hand-written"
+sha256 = "15187791c3dc0a9e0e3d742e3f7a93a4582247c6a05ac8c11829320779f4feca"
+licence = "CC0-1.0"
+
+[[file]]
+path = "rules/numbers.json"
+generator = "hand-written"
+sha256 = "1eff1a0545def2601f3a5faa37d8621f140e0b91a63a25ad1518e0b08c256a2e"
+licence = "CC0-1.0"
+
+[[file]]
+path = "rules/ship.json"
+generator = "hand-written"
+sha256 = "c047356027d6431a184b5b659c7c652350c05abc6275fa3078f906001410a9e8"
+licence = "CC0-1.0"
+
+[[file]]
+path = "scripts/raiders.lua"
+generator = "hand-written"
+sha256 = "c9d11318b44231581f04313132c756464ef0d62c3c98d8dbb57773f9e2d8b65a"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sequences/title.json"
+generator = "hand-written"
+sha256 = "bb51736352bd18991fee90cca9ce2beb094a34d7a041313274772a2fd5955205"
+licence = "CC0-1.0"
+
+[[file]]
+path = "species.json"
+generator = "hand-written"
+sha256 = "32d3ac71b725c5da5bd8eae264f9e40aa691796233457c67df2e2624664221c3"
+licence = "CC0-1.0"
+
+[[file]]
+path = "tools/cockpit.py"
+generator = "hand-written"
+sha256 = "8aa1592959bdc7e882745a5ba3215240edaf7a25452a8aa8d85c6e893cde0139"
+licence = "CC0-1.0"
+
+[[file]]
+path = "tools/fonts.py"
+generator = "hand-written"
+sha256 = "38ca4b3d8761623b2ab2e8ab4606a02b8708bd9e40c4f34258de6c5bfd2d2967"
+licence = "CC0-1.0"
+
+[[file]]
+path = "tools/ledger.py"
+generator = "hand-written"
+sha256 = "c694837c9477aca372547be5ce9c37e2f6066b18e5768100aa35703710b60567"
+licence = "CC0-1.0"
+
+[[file]]
+path = "tools/models.py"
+generator = "hand-written"
+sha256 = "1621ab12a8f13df0add8fb86ec36e8f769e636851320b61acf40493dd0acebc0"
+licence = "CC0-1.0"
+
+[[file]]
+path = "tools/palette.json"
+generator = "tools/pictures.py"
+command = "python3 tools/pictures.py <folder of the four generated pictures>"
+inputs = ["tools/prompts.json"]
+sha256 = "e491cca58d0c09df089e48fc6f250f4bdd8bdf86bd742bef26d27502c8c96074"
+licence = "CC0-1.0"
+
+[[file]]
+path = "tools/palette.py"
+generator = "hand-written"
+sha256 = "1dd48cd2433177ab7cbe90d82ce2562485365e9eb8ad13b69b844b6c9953362d"
+licence = "CC0-1.0"
+
+[[file]]
+path = "tools/pictures.py"
+generator = "hand-written"
+sha256 = "e571f4b6e83bf8595549eeea984351ae5746945960de49da1e2b46024e0aefc6"
+licence = "CC0-1.0"
+
+[[file]]
+path = "tools/pngio.py"
+generator = "hand-written"
+sha256 = "06ced44bb56cab9d8b916a1c803a82dfeb2b74782a65acd9ea0cd616230cf676"
+licence = "CC0-1.0"
+
+[[file]]
+path = "tools/prompts.json"
+generator = "hand-written"
+sha256 = "fb873cb240f69e48461b0ee776d478dc8ef2e9b357bb16d3866dd12e99aef442"
+licence = "CC0-1.0"
+
+[[file]]
+path = "tools/room.py"
+generator = "hand-written"
+sha256 = "64ac55164cdd2fff09a403ede2c23aa62cded14260246f5b50c61a662419a7e0"
+licence = "CC0-1.0"
+
+[[file]]
+path = "words/wardens.json"
+generator = "hand-written"
+sha256 = "b571feaa59db941b551a49f1cbf132260099765f81f2f34ba0592c1d50d3b8f7"
+licence = "CC0-1.0"

@@ -66,6 +66,24 @@ does (on the layer over the picture, under the sight), the ship among them, wher
 `ships` is the player's ship as its craft see it. A shot or a craft touches the ship where the boxes listed for that
 number are.
 
+**What the fight draws from `ships`, by number.** The program makes the fight's objects with numbers of its own, so a
+`ships` list that flies and fights keeps this order (a list of fewer meshes leaves the higher numbers undrawn):
+
+| Number | What it is |
+|---|---|
+| 0 | a craft the ship launches that does no damage (a fighter, a kamikaze), and the escape pod |
+| 1 | the player's ship (the view from a launched craft draws it) |
+| 2 | a launched craft that does damage (a missile) |
+| 3 | a bolt fired by `fight.fire_bolt` (an enemy's light bolt) |
+| 4 | the bolt of the ship's own gun |
+| 5 | the spark of a glancing blow |
+| 6 to 12 | the explosions, from small to large (a ship's blast steps up through them as it burns) |
+| 13 | the probe (the buoy) |
+| 0x11 (17) | the heavy cannon barrels' bolt, only where the rule `turned_cannon_bolts` is on |
+
+A species' ships are numbered from `0x100` in the script: the first mesh of its `fleet.<name>` list is `0x100`. The
+example pack `packs/examples/small-flight` builds a set in this order with `tools/models.py`.
+
 A set that is listed is read as the game starts for `ships` and `title` (a bad list stops the launcher naming the
 file); its files are read when the set is asked for, and a file that is missing or is not a glTF model is refused,
 naming it.

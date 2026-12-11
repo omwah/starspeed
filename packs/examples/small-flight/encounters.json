@@ -1,0 +1,3 @@
+{"clusters": {"1": {"meet_percent": 100, "pick_modulus": 8, "near_from": 8, "near_radius": 60,
+  "leg_length": 60, "meeting_seconds": 6,
+  "ranges": [{"low": 0, "high": 8, "species": 2}]}}}

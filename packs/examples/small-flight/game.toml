@@ -1,0 +1,21 @@
+# Small Flight: a small game of files and one Lua script that flies and fights, with no module of its own.
+# Start it with `starspeed --data packs/examples/small-flight`; README.md says what each file is for.
+id = "small-flight"
+name = "Small Flight"
+api = 1
+format = 1
+# The parts of the campaign the game has. `ship` and `fights` bring the cockpit, the ship and the fights.
+subsystems = ["chart", "travel", "ship", "fights", "trade", "talks"]
+# The one script: it says how the raiders' ships are set up and how they fly (scripts/raiders.lua).
+script = "scripts/raiders.lua"
+
+[program]
+conversations = "conversations"
+
+# The picture is 1280 by 720 in true colour. Every screen is laid out in 640 by 360 units, two pixels to a unit.
+[display]
+width = 1280
+height = 720
+truecolour = true
+soft_text = true
+smooth = true

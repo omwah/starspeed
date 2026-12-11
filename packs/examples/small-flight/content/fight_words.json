@@ -1,0 +1,14 @@
+{
+ "fleet_gone": "The fleet has gone.",
+ "fleet_destroyed": "The raiders are broken.",
+ "hail_no_reply": "No reply to the hail.",
+ "fleet_near": "A fleet is near.",
+ "hails": {
+  "raiders": {
+   "closing": "Raiders close on the courier. Hold on, or fight.",
+   "passing": "Raiders run beside the courier.",
+   "approach": "The raiders signal: turn back or we fight.",
+   "warning": "Raiders are near."
+  }
+ }
+}
