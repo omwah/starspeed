@@ -15,7 +15,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "README.md"
 generator = "hand-written"
-sha256 = "bb1b865530f76ce9972ee6a526e84c38437015aa58d7209c9d3338dadc2ac37e"
+sha256 = "8a2c5126e470e1b2e372a58c406dce1deb268dc97ba90a4bb010a5b5de121656"
 licence = "CC0-1.0"
 
 [[file]]
@@ -178,7 +178,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "content/fight_words.json"
 generator = "hand-written"
-sha256 = "61f66c1566a26f19801bd931a50024cdc433a066676c63d40ef54fa40c70bee4"
+sha256 = "9ea8b3fae0f9fb96d74b2ad577bb9f4d4d91e4d61d0a0e24bcfd5ab11d6b85e6"
 licence = "CC0-1.0"
 
 [[file]]
@@ -370,7 +370,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "game.json"
 generator = "hand-written"
-sha256 = "3bce7043381b3a273724b735cc3b5ec88c2a329a1012366f27d4c21c57507b2b"
+sha256 = "1f1d63853875c1f3121f70da9e06a7d19b33444b7b67ccd0590ba72725493eaf"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1730,7 +1730,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_cockpit_test.cpp"
 generator = "hand-written"
-sha256 = "346fcaf2b24cf175bb5cf064282b810930c979369521de1dd4c1edb8e52088bb"
+sha256 = "7f4fec8ea31017e6f3e6ce389ce1e526449c4201817268080fa007ace0356923"
 licence = "MIT"
 
 [[file]]
@@ -1880,7 +1880,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_pins_test.cpp"
 generator = "hand-written"
-sha256 = "34e0b3a53ffdb5f0525892c1652883c2ec6ee07eae07d9196cc2ebf32e2a926f"
+sha256 = "a7fa6aca1c9cea740558a34b3f5f57a54ba3b8bed4762399e6189126fee4ac7e"
 licence = "MIT"
 
 [[file]]
@@ -1916,7 +1916,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_saving_test.cpp"
 generator = "hand-written"
-sha256 = "1891afb16fabadceb36944d9a3c836e427a26d1b55291dc89896375528b149f7"
+sha256 = "6f95def10d54a23ad5403a1380f127bfd0362fcc347e01720f599dbdd5bce539"
 licence = "MIT"
 
 [[file]]
@@ -1970,7 +1970,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_test.cpp"
 generator = "hand-written"
-sha256 = "01f2a668e00ca9ed86a2b6c4c698c76b96bad4b5f2185705ea9b5611be603185"
+sha256 = "4688adfba641760376dd11213f4f119815d1ac81b50605688aa24f587ebfb443"
 licence = "MIT"
 
 [[file]]
@@ -1982,7 +1982,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_tide_test.cpp"
 generator = "hand-written"
-sha256 = "ab056ab00c3e6992d26ec34819e2215aa16c2355d61dec7b9059181ece8f4faa"
+sha256 = "bff43be40caea7159bcfeecbcb80d1ec96ab4fec056ef818518fbc45c72114f2"
 licence = "MIT"
 
 [[file]]

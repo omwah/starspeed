@@ -4,6 +4,7 @@
 #include "games/common/campaign/species.h"
 #include "games/common/campaign/species_ratings.h"
 #include "games/common/campaign/travel.h"
+#include "games/common/campaign/view_label.h"
 #include "games/hyperspeed/hyperspeed_rules.h"
 #include "games/originals/combat/original_species.h"
 #include "games/originals/standing.h"
@@ -750,6 +751,44 @@ TEST(game_data, a_journey_of_a_game_with_meetings_is_cut_into_equal_legs) {
 TEST(game_data, the_original_games_do_not_meet_by_the_flow_of_a_journey) {
     for (const char* module : {"starspeed.lightspeed", "starspeed.hyperspeed"})
         EXPECT_FALSE(common::shipped_game_data(module).value().rules.journey_meetings) << module;
+}
+
+TEST(game_data, the_original_games_do_not_name_the_views_of_their_fights) {
+    for (const char* module : {"starspeed.lightspeed", "starspeed.hyperspeed"})
+        EXPECT_FALSE(common::shipped_game_data(module).value().rules.view_label) << module;
+    EXPECT_FALSE(hooks::rule_options{}.view_label) << "a game must ask for it";
+}
+
+TEST(game_data, the_settings_offer_the_view_label_only_where_the_rule_and_a_window_or_turret_are) {
+    hooks::game_data data;
+    screens::cockpit_layout layout;
+    EXPECT_FALSE(common::view_label_offered(data, layout)) << "no rule";
+    data.rules.view_label = true;
+    EXPECT_FALSE(common::view_label_offered(data, layout)) << "nothing to look out of but the eye";
+    layout.window_count = 2;
+    EXPECT_TRUE(common::view_label_offered(data, layout)) << "windows";
+    layout.window_count = 0;
+    data.ship.role.turret = combat::ship_shape::roles::turret_roles{};
+    EXPECT_TRUE(common::view_label_offered(data, layout)) << "a turret";
+    data.rules.view_label = false;
+    EXPECT_FALSE(common::view_label_offered(data, layout)) << "the rule turned off";
+    layout.window_count = 4;
+    EXPECT_FALSE(common::view_label_offered(data, layout));
+    for (const char* module : {"starspeed.lightspeed", "starspeed.hyperspeed"}) {
+        const auto original = common::shipped_game_data(module).value();
+        EXPECT_FALSE(common::view_label_offered(original, layout)) << module;
+        EXPECT_FALSE(common::view_label_offered(original, screens::original_cockpit_layout()))
+            << module;
+    }
+}
+
+TEST(game_data, a_games_json_may_give_the_view_label_rule_and_nothing_else_is_taken_for_it) {
+    auto data = common::shipped_game_data("starspeed.lightspeed").value();
+    ASSERT_TRUE(add_game_data(data, "game.json", R"({"rules": {"view_label": true}})"));
+    EXPECT_TRUE(data.rules.view_label);
+    ASSERT_TRUE(add_game_data(data, "game.json", R"({"rules": {"view_label": false}})"));
+    EXPECT_FALSE(data.rules.view_label);
+    EXPECT_FALSE(add_game_data(data, "game.json", R"({"rules": {"view_label": 1}})"));
 }
 
 TEST(game_data, a_meetings_time_is_one_to_six_hundred_seconds_like_the_rules_answer) {

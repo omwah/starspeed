@@ -215,12 +215,12 @@ TEST(long_ebb, the_display_settings_offer_a_field_of_view_from_sixty_to_one_hund
     for (int i = 0; i < 3 && walk.screen_name() != "settings"; ++i)
         ASSERT_TRUE(walk.run_ticks(1));
     ASSERT_EQ(walk.screen_name(), "settings");
-    // (Controls, Keys, Sound, Display: the fourth page; its sixth line is the field of view, after
-    // the hit effects.)
+    // (Controls, Keys, Sound, Display: the fourth page; its seventh line is the field of view, after
+    // the hit effects and the view label.)
     for (int i = 0; i < 3; ++i)
         ASSERT_TRUE(press(walk, "key:down"));
     ASSERT_TRUE(press(walk, "key:return"));
-    for (int i = 0; i < 5; ++i)
+    for (int i = 0; i < 6; ++i)
         ASSERT_TRUE(press(walk, "key:down"));
     EXPECT_EQ(run.preferences->values().video.field_of_view, 0);
     ASSERT_TRUE(press(walk, "key:return"));

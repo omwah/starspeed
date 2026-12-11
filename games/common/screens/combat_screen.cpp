@@ -3317,6 +3317,9 @@ void combat_screen::draw_missile_scene(screen_context& ctx) {
         if (place.show_radar)
             draw_radar(r, sim_->viewpoint(), place.radar_x, place.radar_y, false, place.radar_w,
                        place.radar_h);
+        // The word that names the view, as far from the corner as the cockpit's is from the window's.
+        if (!leaving)
+            draw_view_label(r, ctx.font, view_label_x(l) - l.window.x, view_label_y(l) - l.window.y);
         // What the ship says is put up in the turret's view where the layout says so.
         if (turret && !leaving && l.message.in_turret && banner_clock_ > 0 && !banner_.empty()) {
             const auto& font =
@@ -3479,6 +3482,54 @@ std::pair<int, int> combat_screen::impact_shake_offset() const {
 bool combat_screen::hit_effects_shown() const {
     return sim_->wide() && assets_.world_numbers.hit_effects != 0 && blow_view_.has_effects() &&
            (!assets_.hit_effects_on || *assets_.hit_effects_on);
+}
+
+namespace {
+
+/// The palette entry nearest to the same colour at 55 per cent, among those darker than `entry`
+/// (the glow's and the blinking lights' entries, which change colour, and entry 0 are left out).
+int nearest_darker_entry(const content::palette& palette, int entry, int glow_from, int glow_to,
+                         const std::array<int, 4>& blink) {
+    const auto light = [](const content::rgb& c) { return 299 * c.r + 587 * c.g + 114 * c.b; };
+    const auto& base = palette.colors[static_cast<std::size_t>(entry)];
+    const int base_light = light(base);
+    int best = entry, best_gap = -1;
+    for (int i = 1; i < 192; ++i) {
+        if (i == entry || (i >= glow_from && i < glow_to) ||
+            std::find(blink.begin(), blink.end(), i) != blink.end())
+            continue;
+        const auto& c = palette.colors[static_cast<std::size_t>(i)];
+        if (light(c) >= base_light)
+            continue;
+        const int dr = c.r - base.r * 55 / 100, dg = c.g - base.g * 55 / 100,
+                  db = c.b - base.b * 55 / 100;
+        const int gap = dr * dr + dg * dg + db * db;
+        if (best_gap < 0 || gap < best_gap)
+            best = i, best_gap = gap;
+    }
+    return best;
+}
+
+} // namespace
+
+void combat_screen::draw_view_label(render::renderer& r, const content::font& big, int x, int y) {
+    if (!assets_.view_label_on || !*assets_.view_label_on || !sim_->wide())
+        return;
+    const auto& l = assets_.layout;
+    const auto label = view_label_for(assets_.view_words, l, sim_->viewpoint(), window_now_);
+    if (label.text.empty())
+        return;
+    const int colour = l.view_label.colour >= 0 ? l.view_label.colour : l.message.colour;
+    int shown = colour;
+    if (label.dim)
+        shown = l.view_label.dim_colour >= 0
+                    ? l.view_label.dim_colour
+                    : nearest_darker_entry(palette_colours_, colour, l.glow_first,
+                                           l.glow_first + flight::palette_cycle::length, l.blink);
+    render::text_style st;
+    st.fg = static_cast<std::uint8_t>(shown);
+    const auto& small = assets_.message_font.glyphs.empty() ? big : assets_.message_font;
+    r.draw_text({}, l.view_label.font == 1 ? big : small, st, x, y, label.text);
 }
 
 void combat_screen::show_strikes() {
@@ -3820,6 +3871,9 @@ void combat_screen::draw_scene(screen_context& ctx) {
             ctx.renderer.draw_text({}, font, st, l.message.text_x + (l.message.clear.w - width) / 2,
                                    l.message.text_y, line);
         }
+        // The word that names the view, in the window's corner.
+        if (!surging_out())
+            draw_view_label(ctx.renderer, ctx.font, view_label_x(l), view_label_y(l));
         return;
     }
     const auto me = sim_->at(0);

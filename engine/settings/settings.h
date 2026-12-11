@@ -27,6 +27,9 @@ namespace starspeed::settings {
 ///                            # have a fixed view)
 ///     hit_effects = true     # the flashes, sparks and what the window shows when a blow strikes,
 ///                            # in a game that has them (written only when false)
+///     view_label = true      # the word at the top left of a fight's view that says which view it
+///                            # is (FORE, PORT, TURRET ...), in a game that has it (written only
+///                            # when false)
 ///
 ///     [audio]
 ///     volume = 0.8           # 0.0 .. 1.0
@@ -61,6 +64,7 @@ struct settings {
         int detail = 3;
         int field_of_view = 0; ///< degrees across a flown view; 0: the game's own
         bool hit_effects = true; ///< show what a blow does where it strikes (a game that has it)
+        bool view_label = true;  ///< name the view at its top left (a game that has it)
     } video;
     struct {
         double volume = 0.8;

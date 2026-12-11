@@ -396,6 +396,26 @@ without `windows` has no window key.
   The choice is the screen's: it is no part of the fight and is not saved. The console says which window the view has
   gone to, in the line `window_views` of `fight_words.json` gives for it (nothing if the game has none), for a second and
   a half; the name is not put over a warning, and the line that was up is there again when it has gone.
+- The view can be named by a small label at its top left, so that the views are told apart at a glance: `FORE`, `STARBOARD`,
+  `AFT` or `PORT` for a window, by the way it looks (its `yaw` to the nearest quarter of the turn: a window at 15690 is
+  `STARBOARD`, one at 49846 `PORT`; the view from `eye`, before the first press, looks ahead), `TURRET` in the blaster turret's
+  view and nothing in a launched craft's. The word of the forward view is drawn in a dimmer colour. The words are the game's
+  (`view_fore`, `view_starboard`, `view_aft`, `view_port` and `view_turret` of `fight_words.json`; the English ones above if it
+  gives none, and an empty word draws no label for that view). It is drawn over the view, as the message line is, in a fight of
+  the wide world only, and only in a game with the rule `view_label` (see `docs/modding/README.md`; on for a pack on the common
+  module) whose ship has windows or a turret, where the player has the Settings' *View label* on (the default). Its place and
+  look are the layout's `view_label`, every key optional:
+
+  ```json
+  "view_label": {"x": 72, "y": 18, "colour": 14, "dim_colour": 8, "font": 0}
+  ```
+
+  `x` and `y` are where the word starts (default: 4 and 3 units inside the top left corner of `window`; in the turret's view,
+  which has no window, as far from its own corner as the window's is from its own, so that a label put clear of the frame
+  stays clear of it). `colour` is the palette entry of the word (default: the message line's colour) and `dim_colour` that of
+  the forward view's (default: the palette's entry nearest to the same colour at 55 per cent that is darker than it, leaving out
+  the glow's and the blinking lights' entries). `font` 0 is the small font of the message line, 1 the game's own. A place must be
+  inside the space; keep it inside the window's opening, clear of the picture's frame.
 - Only what is drawn follows the window, in the view of the ship (not in the blaster turret's or a craft's): the ships, the
   sky and the dust, the far-off bodies, the beams and the target's bracket (which is not drawn for a target behind the window)
   or the target's mark (`target_mark`, which has an arrow there).

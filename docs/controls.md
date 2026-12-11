@@ -97,6 +97,8 @@ Alt-D in a fight (Ctrl-D in The Long Ebb) steps the graphics detail down, and af
 
 The detail, airplane control (Alt-A; The Long Ebb has it only in the Settings) and sound on or off (Alt-V) are remembered from one run to the next.
 
+A game with windows or a blaster turret on its ship (The Long Ebb) names the view at its top left (FORE, STARBOARD, AFT, PORT, TURRET; none in a launched craft's view). Settings, Display, View label switches it off and on (on by default; `view_label = false` under `[video]` in the settings file); the original games have no such label.
+
 ## Attitude hold
 
 A game whose fights are flown in the wide world can give its ships an attitude hold (`hold_torque` in

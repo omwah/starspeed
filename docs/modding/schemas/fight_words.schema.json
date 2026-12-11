@@ -172,6 +172,26 @@
         "type": "string"
       }
     },
+    "view_fore": {
+      "description": "The view label (`view_label` of the cockpit layout, a game with the rule `view_label`) of a window that looks ahead (its yaw is within an eighth of a turn of the nose), and of the view from the layout's eye. It is drawn in the dim colour. FORE if absent; an empty string draws no label there.",
+      "type": "string"
+    },
+    "view_starboard": {
+      "description": "The view label of a window that looks to the right (its yaw is round about a quarter turn). STARBOARD if absent; an empty string draws no label there.",
+      "type": "string"
+    },
+    "view_aft": {
+      "description": "The view label of a window that looks astern. AFT if absent; an empty string draws no label there.",
+      "type": "string"
+    },
+    "view_port": {
+      "description": "The view label of a window that looks to the left (its yaw is round about three quarters of a turn). PORT if absent; an empty string draws no label there.",
+      "type": "string"
+    },
+    "view_turret": {
+      "description": "The view label of the view from the ship's blaster turret. TURRET if absent; an empty string draws no label there. (The view from a launched craft has no label.)",
+      "type": "string"
+    },
     "hails": {
       "type": "object",
       "additionalProperties": {

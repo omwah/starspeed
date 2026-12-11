@@ -265,6 +265,34 @@ TEST(settings, hit_effects_are_on_unless_turned_off_and_written_only_when_off) {
     EXPECT_FALSE(back->video.hit_effects);
 }
 
+TEST(settings, the_view_label_is_on_unless_turned_off_and_written_only_when_off) {
+    EXPECT_TRUE(parse_settings("")->video.view_label);
+    EXPECT_FALSE(parse_settings("[video]\nview_label = false")->video.view_label);
+    settings s;
+    EXPECT_EQ(to_toml(s).find("view_label"), std::string::npos)
+        << "the file of a game without it is as it was";
+    s.video.view_label = false;
+    auto back = parse_settings(to_toml(s));
+    ASSERT_TRUE(back) << back.error().message;
+    EXPECT_FALSE(back->video.view_label);
+    EXPECT_TRUE(back->video.hit_effects);
+}
+
+TEST(settings_file, turning_the_view_label_off_is_written_into_the_file_and_back_on_again) {
+    const std::string text = "[video]\nscale = 4\n";
+    const auto before = parse_settings(text);
+    ASSERT_TRUE(before) << before.error().message;
+    auto off = *before;
+    off.video.view_label = false;
+    const auto made = edit_settings(text, *before, off);
+    ASSERT_TRUE(made) << made.error().message;
+    EXPECT_FALSE(parse_settings(*made)->video.view_label);
+    EXPECT_TRUE(parse_settings(*made)->video.hit_effects);
+    const auto again = edit_settings(*made, off, *before);
+    ASSERT_TRUE(again) << again.error().message;
+    EXPECT_TRUE(parse_settings(*again)->video.view_label);
+}
+
 TEST(settings_file, turning_the_hit_effects_off_is_written_into_the_file_and_back_on_again) {
     const std::string text = "[video]\nscale = 4\n";
     const auto before = parse_settings(text);

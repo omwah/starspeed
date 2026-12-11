@@ -479,6 +479,27 @@ TEST(long_ebb_saving, the_fight_keys_page_offers_the_attitude_hold_where_the_pac
     EXPECT_TRUE(assist) << "and thrust, and the flight assist's key is listed";
 }
 
+TEST(long_ebb_saving, the_display_page_offers_the_view_label_on_and_it_is_kept_as_the_player_sets_it) {
+    SKIP_WITHOUT_LARGE_FILES();
+    play game("starspeed_long_ebb_saving_view_label");
+    ASSERT_TRUE(game.begin());
+    ASSERT_TRUE(game.fly_to(1));
+    ASSERT_TRUE(back_to_the_cockpit(game));
+    EXPECT_TRUE(game.run.preferences->values().video.view_label);
+    press(*game.walk, "key:escape");
+    game.walk->run_ticks(6);
+    ASSERT_TRUE(choose(game, "Settings"));
+    ASSERT_TRUE(choose(game, "Display"));
+    ASSERT_NE(menu_of(game), nullptr);
+    EXPECT_GE(line_of(game, "View label: On"), 0) << "the game has the label, on by default";
+    EXPECT_GE(line_of(game, "Hit effects: On"), 0);
+    ASSERT_TRUE(choose(game, "View label: On"));
+    EXPECT_FALSE(game.run.preferences->values().video.view_label);
+    EXPECT_GE(line_of(game, "View label: Off"), 0);
+    ASSERT_TRUE(choose(game, "View label: Off"));
+    EXPECT_TRUE(game.run.preferences->values().video.view_label);
+}
+
 TEST(long_ebb_saving, the_attitude_hold_key_says_it_in_the_packs_own_words) {
     SKIP_WITHOUT_LARGE_FILES();
     play game("starspeed_long_ebb_saving_hold_words");

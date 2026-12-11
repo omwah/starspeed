@@ -72,6 +72,18 @@
         "colour": {"description": "The line's colour (default 2).", "$ref": "#/$defs/colour"}
       }
     },
+    "view_label": {
+      "description": "The word at the top left of the view that names it (FORE, STARBOARD, AFT, PORT for a window of the ship by the way it looks, TURRET for the blaster turret; none in a craft's view), over the view as the message line is, in a game that has the rule `view_label` and where the player has it on (Settings, Display, View label). Every key is optional; the forward view's word is drawn in the dim colour.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "x": {"description": "Where the word starts, across (default: the window's x + 4). In the turret's view, which has no window, the same distance from its top left corner.", "$ref": "#/$defs/place"},
+        "y": {"description": "Where the word starts, down (default: the window's y + 3).", "$ref": "#/$defs/place"},
+        "colour": {"description": "The palette entry of the word (default: the message line's colour).", "$ref": "#/$defs/colour"},
+        "dim_colour": {"description": "The palette entry of the forward view's word (default: the palette's nearest entry that is darker than 'colour').", "$ref": "#/$defs/colour"},
+        "font": {"description": "0: the small font of the message line (the default); 1: the game's own font.", "type": "integer", "minimum": 0, "maximum": 1}
+      }
+    },
     "meter": {"description": "The gun's meter: a block of the picture bright while the gun is ready (default x 303, y 19, w 12, h 21). With `full` it drains in proportion.", "$ref": "#/$defs/meter_rect"},
     "crosses": {"description": "The missiles carried: two rows four units high, at y and y + 6, four columns to a missile, five to a row: at least 20 wide and 10 high (default x 295, y 49, w 20, h 10).", "$ref": "#/$defs/rect"},
     "slider": {

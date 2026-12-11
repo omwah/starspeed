@@ -339,6 +339,10 @@ screens::cockpit_layout campaign::cockpit_layout_in_use() const {
     return screens::original_cockpit_layout();
 }
 
+bool campaign::view_label_offered() const {
+    return common::view_label_offered(data(), cockpit_layout_in_use());
+}
+
 std::shared_ptr<const screens::blow_art>
 campaign::blow_art_for(const combat::fight_effects& effects) {
     if (!effects.given || effects.sheet.empty())
@@ -867,6 +871,11 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
     }
     a.docked = docked_text_;
     a.window_views = window_view_text_;
+    // (Only a game with the rule, and windows or a turret to name, has the label.)
+    if (view_label_offered()) {
+        a.view_words = view_label_text_;
+        a.view_label_on = view_label_;
+    }
     // The probe's answer: a ship in a fight (or adrift) has no system in reach to read.
     a.probe_reply = [this] { return probe_no_reply_text_; };
     a.hail_by_radio = data().rules.journey_meetings;

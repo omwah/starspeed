@@ -468,6 +468,8 @@ void campaign::load_ship_assets() {
                   fight.destroyed_title, fight.destroyed_load, fight.destroyed_menu,
                   fight.destroyed_quit};
     window_view_text_ = fight.window_views;
+    view_label_text_ = {fight.view_fore, fight.view_starboard, fight.view_aft, fight.view_port,
+                        fight.view_turret};
     const auto& screen_words = content_->screens();
     menu_words_ = screen_words.menus.cockpit;
     word_pages_ = screen_words.menus.pages;
@@ -557,6 +559,7 @@ void campaign::set_preferences(std::shared_ptr<preferences> kept) {
         *airplane_control_ = s.controls.airplane;
         *detail_ = s.video.detail;
         *hit_effects_ = s.video.hit_effects;
+        *view_label_ = s.video.view_label;
         *field_of_view_ = s.video.field_of_view;
         flight_tuning_->mouse_speed = s.controls.mouse_speed;
         // (A name that is no layer's leaves the fights the original's.)

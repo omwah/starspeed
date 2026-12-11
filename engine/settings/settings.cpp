@@ -72,6 +72,8 @@ core::result<settings> parse_settings(std::string_view toml_text) {
         return std::unexpected(r.error());
     if (!(r = read(t, "video", "hit_effects", s.video.hit_effects)))
         return std::unexpected(r.error());
+    if (!(r = read(t, "video", "view_label", s.video.view_label)))
+        return std::unexpected(r.error());
     if (!(r = read(t, "audio", "sound", s.audio.sound)))
         return std::unexpected(r.error());
     if (!(r = read(t, "controls", "airplane", s.controls.airplane)))
@@ -178,6 +180,9 @@ std::string to_toml(const settings& s) {
     // (Likewise the hit effects, which are on unless the player turned them off.)
     if (!s.video.hit_effects)
         video.insert("hit_effects", s.video.hit_effects);
+    // (And the view's label.)
+    if (!s.video.view_label)
+        video.insert("view_label", s.video.view_label);
     t.insert("video", std::move(video));
     t.insert("audio", toml::table{{"volume", s.audio.volume},
                                   {"music", s.audio.music},

@@ -150,6 +150,8 @@ written by hand:
     fullscreen = false
     hit_effects = true     # a game that shows where a blow struck (The Long Ebb): the flashes, sparks and the
                            # static over the view; only written when false
+    view_label = true      # a game that names the view at its top left (The Long Ebb): FORE, STARBOARD, AFT,
+                           # PORT or TURRET; only written when false
     detail = 3             # graphics detail in a fight (Alt-D): 3 Full; 2 Still Target (the chosen
                            # target is shown still); 1 Simple Ships (and ships in simpler shapes)
 

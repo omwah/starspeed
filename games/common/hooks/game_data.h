@@ -95,6 +95,12 @@ struct rule_options {
     /// ambushes it. Off in the original games; on for a pack on the common module unless its
     /// `game.json` says otherwise.
     bool journey_meetings = false;
+    /// A fight of the wide world names the view at the top left of it (the window the ship looks
+    /// out of, or the blaster turret; nothing in a craft's view), where the player has it on in
+    /// the Settings, and the Settings have the choice. Only a game whose ship has windows or a
+    /// turret has it. Off in the original games; on for a pack on the common module unless its
+    /// `game.json` says otherwise.
+    bool view_label = false;
 };
 
 /// How a game's screens differ in what they show. Not settled.

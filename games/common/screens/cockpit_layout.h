@@ -360,6 +360,18 @@ struct cockpit_layout {
         int turret_x = 0, turret_y = 0;
         friend constexpr bool operator==(const message_place&, const message_place&) = default;
     } message;
+    /// The word at the top left of the view that names it (a window of the ship, the turret), in a
+    /// game that has `view_label` and where the player has it on. What the record does not give
+    /// is `-1`: the place is a small way inside the window's top left corner, the colour is the
+    /// message's, the dim colour (the forward view's) is the palette's nearest entry that is darker
+    /// than the colour. `font` 0 is the small font of the message line, 1 the game's own.
+    struct view_label_place {
+        bool given = false; ///< the record has a `view_label` object
+        int x = -1, y = -1;
+        int colour = -1, dim_colour = -1;
+        int font = 0;
+        friend constexpr bool operator==(const view_label_place&, const view_label_place&) = default;
+    } view_label;
     /// The gun's meter: a block of the picture bright while the gun is ready and dark from the top
     /// by what it has still to wait.
     cockpit_rect meter{0x12F, 0x13, 12, 0x15};
@@ -525,6 +537,39 @@ struct cockpit_layout {
 
     friend constexpr bool operator==(const cockpit_layout&, const cockpit_layout&) = default;
 };
+
+/// How far inside the window's top left corner the view's label stands when the layout does not
+/// say.
+constexpr int view_label_margin_x = 4, view_label_margin_y = 3;
+
+/// Where the view's label starts in the cockpit's space.
+constexpr int view_label_x(const cockpit_layout& l) {
+    return l.view_label.x >= 0 ? l.view_label.x : l.window.x + view_label_margin_x;
+}
+constexpr int view_label_y(const cockpit_layout& l) {
+    return l.view_label.y >= 0 ? l.view_label.y : l.window.y + view_label_margin_y;
+}
+
+/// Which way a window of the ship looks, by its yaw: the nearest of the four quarters of the turn.
+enum class view_direction : std::uint8_t { fore, starboard, aft, port };
+view_direction window_direction(const cockpit_window& window);
+
+/// The words that name the views (empty: that view has no label).
+struct view_label_words {
+    std::string fore = "FORE", starboard = "STARBOARD", aft = "AFT", port = "PORT",
+                turret = "TURRET";
+    friend bool operator==(const view_label_words&, const view_label_words&) = default;
+};
+
+/// What the label says of a view. `viewpoint` is the fight's (0 the ship, 1 the blaster turret,
+/// above that a launched craft) and `window` the window of the layout the ship's view looks out of
+/// (-1 or past the list: from the layout's eye, which looks ahead). A craft's view has no label.
+struct view_label_text {
+    std::string text;
+    bool dim = false; ///< in the forward view, which is told apart less loudly
+};
+view_label_text view_label_for(const view_label_words& words, const cockpit_layout& layout,
+                               int viewpoint, int window);
 
 /// The size the radar is drawn at: the layout's `radar_field` where it has one, the field's own
 /// size where it has not.

@@ -520,6 +520,9 @@ TEST(long_ebb_cockpit, the_view_from_a_launched_craft_has_the_colours_of_the_shi
     for (const int species : {2, 3, 4}) {
         cockpit_game game("starspeed_long_ebb_cockpit_craft");
         ASSERT_TRUE(game.begin());
+        // (The cockpit that is back when the fleet is gone names its view in grey, a colour the
+        // fleets' ships have too, and this counts the fleets' colours: the label is off here.)
+        game.run.preferences->change([](settings::settings& s) { s.video.view_label = false; });
         auto* const screen = game.fight(species, 1, 4);
         ASSERT_NE(screen, nullptr) << species;
         auto& world = cockpit_game::world_of(*screen);
@@ -1317,6 +1320,9 @@ TEST(long_ebb_cockpit, the_window_shows_each_systems_world_and_its_sun_on_arriva
     SKIP_WITHOUT_LARGE_FILES();
     cockpit_game game("starspeed_long_ebb_cockpit_pair");
     ASSERT_TRUE(game.begin());
+    // (The view's label, at the window's top left, is in a grey that a world's picture has too, and
+    // this looks for runs of the pictures' colours: the label is off here.)
+    game.run.preferences->change([](settings::settings& s) { s.video.view_label = false; });
     const auto colours = palette();
     const auto frame = json_of("layouts/cockpit.json").at("window");
     const games::screens::cockpit_rect window{frame.at("x").get<int>(), frame.at("y").get<int>(),
@@ -6040,4 +6046,120 @@ TEST(long_ebb_cockpit, a_gnat_flies_to_the_marked_ship_and_not_to_a_nearer_one) 
     }
     EXPECT_GT(first, 5000);
     EXPECT_LT(nearest, 1500);
+}
+
+namespace {
+
+/// Where two pictures differ: how many pixels, the box they are in, and the brightest of them in
+/// `shown` (the sum of its red, green and blue).
+struct changed {
+    int count = 0, x = 1 << 20, y = 1 << 20, right = -1, bottom = -1, brightest = 0;
+};
+changed difference_of(const content::image& was, const content::image& shown) {
+    changed out;
+    for (int y = 0; y < shown.height; ++y)
+        for (int x = 0; x < shown.width; ++x) {
+            const auto a = at(was, x, y), b = at(shown, x, y);
+            if (a == b)
+                continue;
+            ++out.count;
+            out.x = std::min(out.x, x), out.y = std::min(out.y, y);
+            out.right = std::max(out.right, x), out.bottom = std::max(out.bottom, y);
+            out.brightest = std::max(out.brightest, b.r + b.g + b.b);
+        }
+    return out;
+}
+
+/// The picture as it is with the view label switched `on` or off (the fight does not move: the
+/// picture is only drawn again).
+content::image drawn_with_label(cockpit_game& game, bool on) {
+    game.run.preferences->change([=](settings::settings& s) { s.video.view_label = on; });
+    return game.walk->picture();
+}
+
+} // namespace
+
+TEST(long_ebb_cockpit, the_view_is_named_at_the_windows_top_left_in_each_window_and_the_turret) {
+    SKIP_WITHOUT_LARGE_FILES();
+    cockpit_game game("starspeed_long_ebb_view_label");
+    ASSERT_TRUE(game.begin());
+    auto* const fight = game.fight(2, 0, 4);
+    ASSERT_NE(fight, nullptr);
+    EXPECT_TRUE(game.run.preferences->values().video.view_label) << "it is on unless turned off";
+    const places p;
+    const auto& window = p.layout.at("window");
+    const int left = 2 * window.at("x").get<int>(), top = 2 * window.at("y").get<int>();
+    const int right = 2 * (window.at("x").get<int>() + window.at("w").get<int>());
+    const int bottom = 2 * (window.at("y").get<int>() + window.at("h").get<int>());
+    const char* const names[] = {"fore", "starboard", "aft", "port"};
+    std::array<changed, 4> label{};
+    for (int press_number = 0; press_number < 5; ++press_number) {
+        const int w = press_number % 4;
+        SCOPED_TRACE(names[w]);
+        ASSERT_TRUE(press(*game.walk, "key:v"));
+        game.walk->run_ticks(4);
+        const auto with = drawn_with_label(game, true);
+        const auto without = drawn_with_label(game, false);
+        shoot_full(with, std::string("view_label_") + names[w] + ".png");
+        const auto shown = difference_of(without, with);
+        EXPECT_GT(shown.count, 40) << "a word is drawn";
+        // It is in the window's top left corner, a little inside it, and no wider than a word.
+        EXPECT_GE(shown.x, left + 2 * 2);
+        EXPECT_LE(shown.x, left + 2 * 8);
+        EXPECT_GE(shown.y, top + 2);
+        EXPECT_LE(shown.y, top + 2 * 8);
+        EXPECT_LT(shown.right, left + 2 * 200);
+        EXPECT_LT(shown.bottom, top + 2 * 30);
+        EXPECT_LT(shown.right, right);
+        EXPECT_LT(shown.bottom, bottom);
+        label[static_cast<std::size_t>(w)] = shown;
+        drawn_with_label(game, true);
+    }
+    // The words are four: STARBOARD is the longest and AFT the shortest, and the forward one is
+    // the dimmer.
+    EXPECT_GT(label[1].right - label[1].x, label[3].right - label[3].x);
+    EXPECT_GT(label[3].right - label[3].x, label[2].right - label[2].x);
+    for (int w = 1; w < 4; ++w)
+        EXPECT_LT(label[0].brightest, label[static_cast<std::size_t>(w)].brightest) << names[w];
+    // The turret is named in its own view, as far from its corner as the window's is from its own.
+    ASSERT_TRUE(press(*game.walk, "key:space"));
+    game.walk->run_ticks(4);
+    ASSERT_EQ(fight->sim().viewpoint(), 1);
+    const auto turret_with = drawn_with_label(game, true);
+    const auto turret_without = drawn_with_label(game, false);
+    shoot_full(turret_with, "view_label_turret.png");
+    const auto turret = difference_of(turret_without, turret_with);
+    EXPECT_GT(turret.count, 40);
+    EXPECT_GE(turret.x, 2 * 2);
+    EXPECT_LE(turret.x, 2 * 8);
+    EXPECT_GE(turret.y, 2);
+    EXPECT_LE(turret.y, 2 * 8);
+    EXPECT_EQ(turret.brightest, label[1].brightest) << "bright, like the side windows' words";
+    drawn_with_label(game, true);
+}
+
+TEST(long_ebb_cockpit, a_craft_has_no_label_and_the_setting_off_draws_nothing_anywhere) {
+    SKIP_WITHOUT_LARGE_FILES();
+    cockpit_game game("starspeed_long_ebb_view_label_craft");
+    ASSERT_TRUE(game.begin());
+    auto* const screen = game.fight(2, 1, 4);
+    ASSERT_NE(screen, nullptr);
+    auto& world = cockpit_game::world_of(*screen);
+    // (The tug's view first: the setting changes it, and nothing else.)
+    const auto tug_with = drawn_with_label(game, true);
+    EXPECT_GT(difference_of(drawn_with_label(game, false), tug_with).count, 40);
+    // The view out of a launched gnat, the one the fight has a body for.
+    const int craft = world.launch_missile(1, -1);
+    ASSERT_GE(craft, 2);
+    world.bodies[static_cast<std::size_t>(craft)].eject = 0;
+    world.bodies[static_cast<std::size_t>(craft)].release_left = 0;
+    world.viewpoint = craft;
+    world.bodies[static_cast<std::size_t>(craft)].turn_rate = 0;
+    game.walk->run_ticks(12);
+    ASSERT_GT(screen->sim().viewpoint(), 1);
+    const auto with = drawn_with_label(game, true);
+    shoot_full(with, "view_label_craft_none.png");
+    const auto without = drawn_with_label(game, false);
+    EXPECT_EQ(difference_of(without, with).count, 0) << "no label in a craft's view";
+    drawn_with_label(game, true);
 }

@@ -1050,6 +1050,11 @@ public:
         /// What the console says for a few frames when the view goes to each window of the
         /// layout (in its order; none: nothing is said).
         std::vector<std::string> window_views;
+        /// The label of the view (`view_label` of the cockpit layout): the words for each view
+        /// and whether the player has it on. Null: the game has none (the original games), and
+        /// nothing is drawn.
+        view_label_words view_words;
+        std::shared_ptr<bool> view_label_on;
         std::string frame_rate_text; ///< said with Alt-Z, before ten times the frames in a second
         /// What the pause menu asks of the cockpit as it closes.
         struct pause_request {
@@ -1489,6 +1494,10 @@ private:
     /// Whether the blows are shown now: the fight keeps them, the pack has effects, and the
     /// player has not switched them off in the settings.
     bool hit_effects_shown() const;
+    /// Puts the view's label over the view, starting at (`x`, `y`) of the space: nothing in a game
+    /// without it, where the player has it off, or in a craft's view. `big` is the game's own
+    /// font.
+    void draw_view_label(render::renderer& r, const content::font& big, int x, int y);
     /// Takes the frame's blows from the fight: ages and shows them, marks the window, shakes.
     void show_strikes();
     void draw_hit_effects(render::renderer& r, int eye, const space3d::view_window& window);

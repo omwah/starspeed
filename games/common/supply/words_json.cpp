@@ -36,7 +36,8 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(fight_words, from_the_hail, from_the_warning,
                                    leash, recall_on, recall_off, recall_failed, gunner, wingman,
                                    wingman_tug, docked, hull_hit, hull_low, hull_breached,
                                    destroyed_title, destroyed_load, destroyed_menu, destroyed_quit,
-                                   window_views, hails, former_name, new_name, salvage)
+                                   window_views, view_fore, view_starboard, view_aft, view_port,
+                                   view_turret, hails, former_name, new_name, salvage)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(system_naming, name, mark)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(world_names, emptied, founded, gift_base, settled_colony,
                                    reclaimed_colony, given_in_talks, second_cluster, third_cluster,

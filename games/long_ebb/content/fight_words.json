@@ -43,6 +43,11 @@
   "wingman_tug": "The %s has the tug.",
   "docked": "Docked with the ark.",
   "window_views": ["Looking ahead.", "Looking right.", "Looking astern.", "Looking left."],
+  "view_fore": "FORE",
+  "view_starboard": "STARBOARD",
+  "view_aft": "AFT",
+  "view_port": "PORT",
+  "view_turret": "TURRET",
   "hails": {
     "vellid": {
       "closing": "Vellid kites hold off your bow. Press O to hail them.",

@@ -294,6 +294,23 @@ TEST(pack_own_data, a_pack_may_turn_the_flow_off_and_a_pack_on_a_module_of_the_p
     EXPECT_FALSE(other.data().rules.journey_meetings);
 }
 
+TEST(pack_own_data, a_pack_on_the_common_module_names_its_views_unless_its_game_json_says_not) {
+    const pack_data run(source / own_data);
+    ASSERT_TRUE(run.failure.empty()) << run.failure;
+    EXPECT_TRUE(run.data().rules.view_label);
+    const auto off = copy_of(own_data, "view_label_off");
+    write(off / "game.json", R"({"rules": {"view_label": false}})");
+    const pack_data quiet(off);
+    ASSERT_TRUE(quiet.failure.empty()) << quiet.failure;
+    EXPECT_FALSE(quiet.data().rules.view_label);
+    EXPECT_TRUE(quiet.data().rules.journey_meetings) << "the other rules stay";
+    const auto pack = copy_of(own_data, "view_label_on_a_module");
+    replace_in(pack / "game.toml", "api = 1", "api = 1\nmodule = \"starspeed.other\"");
+    const pack_data other(pack);
+    ASSERT_TRUE(other.failure.empty()) << other.failure;
+    EXPECT_FALSE(other.data().rules.view_label);
+}
+
 TEST(pack_own_data, a_pack_may_turn_the_scanner_off_in_a_meeting_held_in_the_drive) {
     // (Left alone the target's display shows one of the fleet's ships turning while the ship is met in the drive.)
     const pack_data run(source / own_data);

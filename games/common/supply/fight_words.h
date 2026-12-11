@@ -81,6 +81,11 @@ struct fight_words {
     /// order) when the view goes to it; the window numbered past the list says nothing, and a game
     /// with none says nothing.
     std::vector<std::string> window_views;
+    /// The words of the view's label (`view_label`) for a window that looks ahead (and for the
+    /// view from the layout's eye), to the right, astern and to the left, and for the blaster
+    /// turret; empty: no label for that view.
+    std::string view_fore = "FORE", view_starboard = "STARBOARD", view_aft = "AFT",
+                view_port = "PORT", view_turret = "TURRET";
     /// What each hailable species' cockpit says as it is met on a journey, by the species' name in
     /// `species.json`.
     std::map<std::string, hail_lines> hails;

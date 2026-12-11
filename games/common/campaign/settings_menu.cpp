@@ -315,6 +315,11 @@ std::unique_ptr<ui::screen> campaign::make_settings_menu() {
                      return "Hit effects: " + on_off(s.video.hit_effects);
                  },
                  [](settings::settings& s, int) { s.video.hit_effects = !s.video.hit_effects; }});
+        // (Only a game that names the views of its fights has the switch for it.)
+        if (view_label_offered())
+            lines.push_back(
+                {[](const settings::settings& s) { return "View label: " + on_off(s.video.view_label); },
+                 [](settings::settings& s, int) { s.video.view_label = !s.video.view_label; }});
         // (Only a game whose cockpit lets the player choose it has the field of view.)
         if (cockpit_layout_in_use().field_of_view_setting)
             lines.push_back(

@@ -21,6 +21,7 @@
 #include "games/common/campaign/trade_subsystem.h"
 #include "games/common/campaign/travel.h"
 #include "games/common/campaign/travel_subsystem.h"
+#include "games/common/campaign/view_label.h"
 #include "games/common/combat/species_makers.h"
 #include "games/common/controls/catalog.h"
 #include "games/common/dialog/dialog.h"
@@ -779,6 +780,7 @@ private:
         std::string hit, low, breached, title, load, menu, quit;
     } hull_text_;
     std::vector<std::string> window_view_text_; ///< what it says as the view goes to each window
+    screens::view_label_words view_label_text_; ///< what the view's label says for each view
     std::vector<std::string> third_names_; ///< Hyperspeed's third cluster: husk, homeworld, two new colonies
     std::vector<std::uint8_t> species_symbols_; ///< the header byte of each species' systems
     /// The escape pod: a new ship at the home base, at the cost of time. Returns what to say, or
@@ -864,6 +866,7 @@ private:
     /// The page of the actions whose names start with `group`.
     std::unique_ptr<ui::screen> make_keys_page(const std::string& title, const std::string& group);
     std::shared_ptr<bool> airplane_control_ = std::make_shared<bool>(false);
+    std::shared_ptr<bool> view_label_ = std::make_shared<bool>(true); ///< name the view (Settings)
     std::shared_ptr<bool> hit_effects_ =
         std::make_shared<bool>(true);                        ///< show what a blow does (Settings)
     std::shared_ptr<int> detail_ = std::make_shared<int>(3); ///< the graphics detail chosen in a cockpit
@@ -925,6 +928,9 @@ private:
     std::shared_ptr<const content::image> load_cockpit();
     /// The cockpit's layout: the content's record, or the original games' cockpit.
     screens::cockpit_layout cockpit_layout_in_use() const;
+    /// Whether the game names the views of its fights: its rule `view_label`, and a ship with windows
+    /// or a turret to look out of. The Settings then have the choice.
+    bool view_label_offered() const;
     /// The sheet of each dial of the cockpit's layout, in their order (a missing picture: null).
     std::vector<std::shared_ptr<const content::image>> dial_sheets_in_use() const;
     /// The sprites of a blow the pack's effects name (null: it names none, or they are not there:

@@ -739,6 +739,7 @@ bool read_all(reader& in, const json& at, cockpit_layout& l) {
                   "display",
                   "hull_bar",
                   "message",
+                  "view_label",
                   "meter",
                   "crosses",
                   "slider",
@@ -899,6 +900,17 @@ bool read_all(reader& in, const json& at, cockpit_layout& l) {
             !in.colour(*m, "colour", b.colour, "message"))
             return false;
     }
+    if (const auto v = at.find("view_label"); v != at.end()) {
+        auto& b = l.view_label;
+        b.given = true;
+        if (!in.keys(*v, {"x", "y", "colour", "dim_colour", "font"}, "view_label") ||
+            !in.number(*v, "x", 0, most_units, b.x, "view_label") ||
+            !in.number(*v, "y", 0, most_units, b.y, "view_label") ||
+            !in.number(*v, "colour", 0, 255, b.colour, "view_label") ||
+            !in.number(*v, "dim_colour", 0, 255, b.dim_colour, "view_label") ||
+            !in.number(*v, "font", 0, 1, b.font, "view_label"))
+            return false;
+    }
     if (const auto s = at.find("slider"); s != at.end()) {
         auto& b = l.slider;
         if (!in.keys(*s,
@@ -1004,6 +1016,8 @@ std::string cockpit_layout_problem(const cockpit_layout& l) {
         return outside("'hull_bar'");
     if (!inside(l.message.clear, w, h))
         return outside("'message.clear'");
+    if (l.view_label.x >= w || l.view_label.y >= h)
+        return outside("'view_label'");
     if (!inside(l.meter, w, h))
         return outside("'meter'");
     // (The crosses are drawn four units to a missile, five to a row in the original games, in two
@@ -1201,6 +1215,20 @@ std::string write_cockpit_layout(const cockpit_layout& l) {
                       {"colour", l.message.colour}};
     if (l.message.in_turret)
         out["message"]["turret"] = {l.message.turret_x, l.message.turret_y};
+    // (Written only where the record has it, with the keys it gives.)
+    if (const auto& v = l.view_label; v.given) {
+        out["view_label"] = json::object();
+        if (v.x >= 0)
+            out["view_label"]["x"] = v.x;
+        if (v.y >= 0)
+            out["view_label"]["y"] = v.y;
+        if (v.colour >= 0)
+            out["view_label"]["colour"] = v.colour;
+        if (v.dim_colour >= 0)
+            out["view_label"]["dim_colour"] = v.dim_colour;
+        if (v.font != 0)
+            out["view_label"]["font"] = v.font;
+    }
     out["meter"] = rect_json(l.meter);
     if (l.meter_full > 0)
         out["meter"]["full"] = l.meter_full;

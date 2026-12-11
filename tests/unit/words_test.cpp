@@ -115,6 +115,29 @@ TEST(game_words, a_line_that_is_absent_may_be_given) {
     EXPECT_EQ(words.from_the_hail->second_refusal, "e");
 }
 
+TEST(game_words, a_game_that_gives_no_view_words_has_the_directions_and_may_say_its_own) {
+    const games::supply::fight_words words;
+    EXPECT_EQ(words.view_fore, "FORE");
+    EXPECT_EQ(words.view_starboard, "STARBOARD");
+    EXPECT_EQ(words.view_aft, "AFT");
+    EXPECT_EQ(words.view_port, "PORT");
+    EXPECT_EQ(words.view_turret, "TURRET");
+    // (A game's file that leaves them out keeps them; a mod may change one, or empty it.)
+    auto files = with_mods({{"words", R"({"surrender": "We yield."})"}});
+    games::supply::fight_words kept;
+    ASSERT_TRUE(games::supply::apply_word_changes(files, kept));
+    EXPECT_EQ(kept.view_aft, "AFT");
+    auto changed = with_mods({{"words", R"({"view_aft": "ASTERN", "view_turret": ""})"}});
+    games::supply::fight_words said;
+    ASSERT_TRUE(games::supply::apply_word_changes(changed, said));
+    EXPECT_EQ(said.view_aft, "ASTERN");
+    EXPECT_EQ(said.view_turret, "");
+    EXPECT_EQ(said.view_fore, "FORE");
+    auto wrong = with_mods({{"words", R"({"view_port": 3})"}});
+    games::supply::fight_words refused;
+    EXPECT_FALSE(games::supply::apply_word_changes(wrong, refused));
+}
+
 TEST(game_words, the_schemas_name_what_the_forms_have) {
     expect_same_names(games::supply::words_to_json(games::supply::fight_words{}),
                       json::parse(read_schema("fight_words")), "fight_words");

@@ -131,7 +131,15 @@ ship go or ambushes it, and a ship let go (or let go by a talk) plays the rest o
 the drive, to the next meeting or the arrival. In the drive the target's display shows one of the fleet's ships turning
 (`meeting_scanner_off`, off unless a game turns it on, shows none), and the ambush shows the fleet
 from the drop-out as `meetings_show_the_fleet` does. See [Meetings on a
-journey](experimental/packs.md#meetings-on-a-journey). What else the file may give is
+journey](experimental/packs.md#meetings-on-a-journey). `view_label` (off in the original games, on in The Long Ebb; on for a pack
+on the common module unless its `game.json` says `false`) has a fight of the wide world name the view at its top left, over the
+view: `FORE`, `STARBOARD`, `AFT` or `PORT` for the window the ship looks out of, `TURRET` in the blaster turret and nothing in a
+launched craft's view. It takes effect only where the ship has windows (`windows` of `layouts/cockpit.json`) or a turret
+(`turret` of `rules/ship.json`), the player has it on (Settings, Display, View label, on by default; `view_label = false`
+under `[video]` in the settings file) and the game is not one of the original games. The words are `view_fore`,
+`view_starboard`, `view_aft`, `view_port` and `view_turret` of `content/fight_words.json` (the English ones above when it gives none;
+an empty one draws nothing for that view); the place, colours and font are the cockpit layout's `view_label`
+([the cockpit layout](experimental/layouts-cockpit.md#the-windows-of-the-ship)). What else the file may give is
 [experimental](experimental/README.md#game-data).
 
 **`prices.json`**: what a species charges and pays, by its name in `species.json`. In the original games each list has

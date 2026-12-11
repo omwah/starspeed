@@ -215,6 +215,7 @@ TEST(cockpit_layout, the_schema_names_exactly_the_keys_a_record_has) {
     moved.target_mark.shown = true;                // (and the mark on the target)
     moved.target_mark.turret = true;               // (in the turret's view too, with its line)
     moved.message.in_turret = true, moved.message.turret_x = 3, moved.message.turret_y = 4;
+    moved.view_label = {true, 40, 8, 3, 2, 1};     // (and the view's label, with every key)
     moved.meter_full = 60, moved.slider.full = 80; // (and so are these)
     moved.slider.true_speed.shown = true;          // (and the true speed and the flight path)
     moved.slider.throttle_tick.shown = true;       // (and the throttle's tick)
@@ -1750,6 +1751,60 @@ TEST(cockpit_layout, the_schema_names_the_keys_of_the_lights_and_the_bars) {
         for (const auto& [key, v] : bar.items())
             written_keys.insert(key);
     EXPECT_EQ(written_keys, schema_keys);
+}
+
+TEST(cockpit_layout, the_view_label_is_read_written_kept_to_the_space_and_left_out_by_default) {
+    const auto none = games::screens::read_cockpit_layout("{}", "c.json");
+    ASSERT_TRUE(none);
+    EXPECT_FALSE(none->view_label.given);
+    EXPECT_EQ(none->view_label.x, -1);
+    EXPECT_EQ(none->view_label.y, -1);
+    EXPECT_EQ(none->view_label.colour, -1);
+    EXPECT_EQ(none->view_label.dim_colour, -1);
+    EXPECT_EQ(none->view_label.font, 0);
+    // (Written only where the record has it: the original games' record is as it was.)
+    EXPECT_FALSE(nlohmann::json::parse(games::screens::write_cockpit_layout(*none))
+                     .contains("view_label"));
+    EXPECT_FALSE(nlohmann::json::parse(
+                     games::screens::write_cockpit_layout(games::screens::original_cockpit_layout()))
+                     .contains("view_label"));
+    // An empty object is a label in its default place and colours.
+    const auto empty = games::screens::read_cockpit_layout(R"({"view_label": {}})", "c.json");
+    ASSERT_TRUE(empty) << empty.error().message;
+    EXPECT_TRUE(empty->view_label.given);
+    EXPECT_EQ(games::screens::view_label_x(*empty), empty->window.x + 4);
+    EXPECT_EQ(games::screens::view_label_y(*empty), empty->window.y + 3);
+    EXPECT_EQ(nlohmann::json::parse(games::screens::write_cockpit_layout(*empty)).at("view_label"),
+              nlohmann::json::object());
+    const auto full = games::screens::read_cockpit_layout(
+        R"({"view_label": {"x": 40, "y": 8, "colour": 3, "dim_colour": 2, "font": 1}})", "c.json");
+    ASSERT_TRUE(full) << full.error().message;
+    EXPECT_EQ(full->view_label, (games::screens::cockpit_layout::view_label_place{true, 40, 8, 3, 2, 1}));
+    EXPECT_EQ(games::screens::view_label_x(*full), 40);
+    EXPECT_EQ(games::screens::view_label_y(*full), 8);
+    const auto again =
+        games::screens::read_cockpit_layout(games::screens::write_cockpit_layout(*full), "c.json");
+    ASSERT_TRUE(again);
+    EXPECT_EQ(*again, *full);
+    // A key it does not know, a value of the wrong kind or out of its range, or a place outside
+    // the space is refused by name.
+    const std::vector<std::pair<std::string, std::string>> bad{
+        {R"({"view_label": {"size": 3}})", "view_label"},
+        {R"({"view_label": {"x": -1}})", "view_label: 'x'"},
+        {R"({"view_label": {"y": "top"}})", "view_label: 'y'"},
+        {R"({"view_label": {"colour": 256}})", "view_label: 'colour'"},
+        {R"({"view_label": {"dim_colour": -2}})", "view_label: 'dim_colour'"},
+        {R"({"view_label": {"font": 2}})", "view_label: 'font'"},
+        {R"({"view_label": {"x": 320}})", "'view_label' does not lie inside the space"},
+        {R"({"view_label": {"y": 200}})", "'view_label' does not lie inside the space"},
+        {R"({"view_label": []})", "view_label"},
+    };
+    for (const auto& [record, words] : bad) {
+        const auto read = games::screens::read_cockpit_layout(record, "c.json");
+        ASSERT_FALSE(read) << record;
+        EXPECT_NE(read.error().message.find(words), std::string::npos)
+            << record << ": " << read.error().message;
+    }
 }
 
 TEST(cockpit_layout, a_bar_fills_by_its_reading_from_the_end_the_layout_names) {

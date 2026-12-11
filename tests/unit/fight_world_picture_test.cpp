@@ -124,7 +124,8 @@ struct flown {
                    int drive_frames = 0, bool is_wide = true, bool models = true,
                    const fight_world& numbers = {}, bool windows = false,
                    std::vector<std::string> window_names = {},
-                   const std::function<void(screens::cockpit_layout&)>& change = {}) {
+                   const std::function<void(screens::cockpit_layout&)>& change = {},
+                   const std::function<void(screens::combat_screen::assets&)>& tweak = {}) {
         layout = screens::original_cockpit_layout();
         if (windows) {
             // (The windows of the tug's cabin: ahead, left, right, astern.)
@@ -152,6 +153,8 @@ struct flown {
         a.approach = true;
         a.world_numbers = numbers;
         a.window_views = std::move(window_names);
+        if (tweak)
+            tweak(a);
         if (is_wide)
             a.world_numbers.world = fight_world::kind::wide;
         a.drive_frames = drive_frames;
@@ -1233,4 +1236,287 @@ TEST(fight_target_mark, nothing_of_it_is_drawn_over_the_panel_round_the_view) {
         EXPECT_EQ(outside, 0) << p.x << " " << p.z;
         EXPECT_GT(inside, 0) << p.x << " " << p.z;
     }
+}
+
+// ---- The label that names the view ----
+
+namespace {
+
+/// A cockpit with the four windows (ahead, left, right, astern), no dust and no ships, whose game
+/// has the view label (unless `in_the_game` is false) and where the player has it `is_on`.
+struct labelled {
+    std::shared_ptr<bool> on;
+    flown f;
+    explicit labelled(bool is_on = true,
+                      const std::function<void(screens::cockpit_layout&)>& change = {},
+                      const screens::view_label_words& words = {}, bool in_the_game = true)
+        : on(std::make_shared<bool>(is_on)),
+          f({}, 0, 0, 0, true, false, {}, true, {},
+            [&](screens::cockpit_layout& l) {
+                l.stars = 1;
+                if (change)
+                    change(l);
+            },
+            [&](screens::combat_screen::assets& a) {
+                // (A grey ramp: entry i is grey i, so a darker colour is a lower entry.)
+                for (int i = 0; i < 256; ++i)
+                    a.player.palette.colors[static_cast<std::size_t>(i)] = {
+                        static_cast<std::uint8_t>(i), static_cast<std::uint8_t>(i),
+                        static_cast<std::uint8_t>(i)};
+                a.enemy_palette = a.player.palette;
+                a.view_words = words;
+                if (in_the_game)
+                    a.view_label_on = on;
+            }) {
+        f.frames(3);
+    }
+};
+
+/// How many pixels of `box` are in colour `c`, and the box they stand in.
+struct ink {
+    int count = 0, x = 1 << 20, y = 1 << 20, right = -1, bottom = -1;
+};
+ink ink_of(const content::image& pic, const screens::cockpit_rect& box, int c) {
+    ink k;
+    for (int y = box.y; y < box.y + box.h; ++y)
+        for (int x = box.x; x < box.x + box.w; ++x)
+            if (pixel(pic, x, y) == c) {
+                ++k.count, k.x = std::min(k.x, x), k.y = std::min(k.y, y);
+                k.right = std::max(k.right, x), k.bottom = std::max(k.bottom, y);
+            }
+    return k;
+}
+
+/// What the block font makes of a word: 3 x 5 pixels for each letter.
+constexpr int block_pixels(int letters) {
+    return letters * 15;
+}
+
+} // namespace
+
+TEST(view_label, each_window_is_named_by_the_way_it_looks_and_only_the_forward_one_is_dim) {
+    labelled g;
+    const auto& w = g.f.layout.window;
+    const int bright = g.f.layout.message.colour; // (the colour a label has where none is given)
+    struct view {
+        const char* words;
+        bool dim;
+    };
+    // (The windows of this cockpit look ahead, left, right and astern.)
+    const std::array<view, 4> views{
+        {{"FORE", true}, {"PORT", false}, {"STARBOARD", false}, {"AFT", false}}};
+    // Before the first press the view is from the eye, which looks ahead.
+    EXPECT_EQ(ink_of(g.f.picture(), w, bright).count, 0) << "the forward view is dim";
+    EXPECT_EQ(ink_of(g.f.picture(), w, bright - 1).count, block_pixels(4)) << "FORE";
+    for (int n = 0; n < 5; ++n) {
+        const auto& v = views[static_cast<std::size_t>(n % 4)];
+        SCOPED_TRACE(v.words);
+        look_out_of_next(g.f, 1);
+        g.f.frames(2);
+        const auto pic = g.f.picture();
+        const int letters = static_cast<int>(std::string(v.words).size());
+        EXPECT_EQ(ink_of(pic, w, bright).count, v.dim ? 0 : block_pixels(letters));
+        EXPECT_EQ(ink_of(pic, w, bright - 1).count, v.dim ? block_pixels(letters) : 0);
+        // It stands at the window's top left, a little way in.
+        const auto at = ink_of(pic, w, v.dim ? bright - 1 : bright);
+        EXPECT_EQ(at.x, w.x + screens::view_label_margin_x);
+        EXPECT_EQ(at.y, w.y + screens::view_label_margin_y);
+        EXPECT_EQ(at.right, at.x + letters * 4 - 2);
+        EXPECT_EQ(at.bottom, at.y + 4);
+    }
+}
+
+TEST(view_label, the_layout_gives_its_place_and_colours_and_the_dim_one_of_the_forward_view) {
+    labelled g(true, [](screens::cockpit_layout& l) {
+        l.view_label.given = true;
+        l.view_label.x = 60, l.view_label.y = 20;
+        l.view_label.colour = 100, l.view_label.dim_colour = 70;
+    });
+    const auto& w = g.f.layout.window;
+    auto at = ink_of(g.f.picture(), w, 70);
+    EXPECT_EQ(at.count, block_pixels(4)) << "the dim colour the layout gives, in the forward view";
+    EXPECT_EQ(at.x, 60);
+    EXPECT_EQ(at.y, 20);
+    EXPECT_EQ(ink_of(g.f.picture(), w, 100).count, 0);
+    look_out_of_next(g.f, 2);
+    g.f.frames(2);
+    at = ink_of(g.f.picture(), w, 100);
+    EXPECT_EQ(at.count, block_pixels(4)) << "PORT";
+    EXPECT_EQ(at.x, 60);
+    EXPECT_EQ(ink_of(g.f.picture(), w, 70).count, 0);
+}
+
+TEST(view_label, a_dim_colour_the_layout_does_not_give_is_the_nearest_darker_entry_of_the_palette) {
+    // (The test palette is a ramp: entry i is grey i. The dim colour is the entry nearest to 55
+    // per cent of the colour, and no entry the glow or the lights cycle.)
+    labelled g(true, [](screens::cockpit_layout& l) {
+        l.view_label.given = true;
+        l.view_label.colour = 100;
+    });
+    const auto& w = g.f.layout.window;
+    const auto pic = g.f.picture();
+    EXPECT_EQ(ink_of(pic, w, 100).count, 0);
+    int found = -1;
+    for (int c = 1; c < 100; ++c)
+        if (ink_of(pic, w, c).count == block_pixels(4))
+            found = c;
+    EXPECT_EQ(found, 55);
+    // (The nearest darker entries of 28 would be the cycling ones, 26 to 30 and 16 to 18.)
+    labelled near_glow(true, [](screens::cockpit_layout& l) {
+        l.view_label.given = true;
+        l.view_label.colour = 28;
+    });
+    const auto picture = near_glow.f.picture();
+    int dimmer = -1;
+    for (int c = 1; c < 28; ++c)
+        if (ink_of(picture, near_glow.f.layout.window, c).count == block_pixels(4))
+            dimmer = c;
+    EXPECT_GT(dimmer, 0);
+    EXPECT_LT(dimmer, 28);
+    for (const int skipped : {13, 16, 17, 18, 26, 27, 28, 29, 30})
+        EXPECT_NE(dimmer, skipped);
+}
+
+TEST(view_label, the_turret_is_named_in_its_own_view_the_same_distance_from_the_corner) {
+    labelled g;
+    g.f.key("key:space", true);
+    g.f.frames(1);
+    g.f.key("key:space", false);
+    ASSERT_EQ(g.f.screen->sim().viewpoint(), 1);
+    g.f.frames(2);
+    const auto& l = g.f.layout;
+    const screens::cockpit_rect corner{0, 0, 120, 20};
+    const auto at = ink_of(g.f.picture(), corner, l.message.colour);
+    EXPECT_EQ(at.count, block_pixels(6)) << "TURRET, in the bright colour";
+    EXPECT_EQ(at.x, screens::view_label_margin_x);
+    EXPECT_EQ(at.y, screens::view_label_margin_y);
+    EXPECT_EQ(at.right, at.x + 6 * 4 - 2);
+}
+
+TEST(view_label, a_launched_craft_has_no_label) {
+    labelled g;
+    auto& w = g.f.world();
+    const int c = w.allocate();
+    auto& craft = w.bodies[static_cast<std::size_t>(c)];
+    craft.set_state(0x103);
+    craft.model = 0;
+    craft.at = craft.previous = {0, 800 * 256, 0};
+    craft.hull = 1000, craft.radius = 10;
+    w.viewpoint = c;
+    g.f.frames(3);
+    ASSERT_GT(g.f.screen->sim().viewpoint(), 1);
+    const screens::cockpit_rect corner{0, 0, 120, 20};
+    for (const int colour : {static_cast<int>(g.f.layout.message.colour), g.f.layout.message.colour - 1})
+        EXPECT_EQ(ink_of(g.f.picture(), corner, colour).count, 0) << colour;
+}
+
+TEST(view_label, the_words_are_the_games_and_an_empty_one_draws_nothing) {
+    screens::view_label_words words;
+    words.fore = "AHEAD", words.starboard = "RIGHT", words.aft = "", words.port = "LEFT",
+    words.turret = "GUNS";
+    labelled g(true, {}, words);
+    const auto& w = g.f.layout.window;
+    const int bright = g.f.layout.message.colour;
+    EXPECT_EQ(ink_of(g.f.picture(), w, bright - 1).count, block_pixels(5)) << "AHEAD";
+    look_out_of_next(g.f, 1);
+    g.f.frames(2);
+    EXPECT_EQ(ink_of(g.f.picture(), w, bright - 1).count, block_pixels(5)) << "window 0 is ahead too";
+    look_out_of_next(g.f, 1);
+    g.f.frames(2);
+    EXPECT_EQ(ink_of(g.f.picture(), w, bright).count, block_pixels(4)) << "LEFT";
+    look_out_of_next(g.f, 1);
+    g.f.frames(2);
+    EXPECT_EQ(ink_of(g.f.picture(), w, bright).count, block_pixels(5)) << "RIGHT";
+    look_out_of_next(g.f, 1);
+    g.f.frames(2);
+    for (const int colour : {bright, bright - 1})
+        EXPECT_EQ(ink_of(g.f.picture(), w, colour).count, 0) << "no word for astern";
+}
+
+TEST(view_label,
+     with_the_setting_off_or_in_a_game_without_it_nothing_is_drawn_and_the_picture_is_unchanged) {
+    labelled off(false);
+    labelled none(true, {}, {}, false);
+    labelled on(true);
+    // The same fight drawn three ways: only the one with the label differs, and only in the label.
+    const auto plain = none.f.picture();
+    EXPECT_EQ(off.f.picture().pixels, plain.pixels);
+    EXPECT_NE(on.f.picture().pixels, plain.pixels);
+    EXPECT_EQ(difference(on.f.picture(), plain, on.f.layout.window).count, block_pixels(4));
+    EXPECT_EQ(difference(on.f.picture(), plain, {0, 0, 320, 200}).count, block_pixels(4));
+    // The setting is read as the fight goes on.
+    *on.on = false;
+    on.f.frames(2);
+    none.f.frames(2);
+    EXPECT_EQ(on.f.picture().pixels, none.f.picture().pixels);
+    *on.on = true;
+    on.f.frames(2);
+    none.f.frames(2);
+    EXPECT_NE(on.f.picture().pixels, none.f.picture().pixels);
+    // (A fight of the original games' flat world has none whatever its assets say.)
+    flown flat({}, 0, 0, 0, false, false, {}, false, {},
+               [](screens::cockpit_layout& l) { l.stars = 1; },
+               [](screens::combat_screen::assets& a) {
+                   a.view_label_on = std::make_shared<bool>(true);
+               });
+    flown original({}, 0, 0, 0, false, false, {}, false, {},
+                   [](screens::cockpit_layout& l) { l.stars = 1; });
+    flat.frames(3);
+    original.frames(3);
+    EXPECT_EQ(flat.picture().pixels, original.picture().pixels);
+}
+
+TEST(view_label, a_windows_word_is_by_its_yaw_and_the_label_by_the_view) {
+    using screens::view_direction;
+    const auto way = [](int yaw) {
+        screens::cockpit_window w;
+        w.yaw = yaw;
+        return screens::window_direction(w);
+    };
+    EXPECT_EQ(way(0), view_direction::fore);
+    EXPECT_EQ(way(8191), view_direction::fore);
+    EXPECT_EQ(way(8192), view_direction::starboard);
+    EXPECT_EQ(way(15690), view_direction::starboard) << "the tug's right window";
+    EXPECT_EQ(way(16384), view_direction::starboard);
+    EXPECT_EQ(way(24575), view_direction::starboard);
+    EXPECT_EQ(way(24576), view_direction::aft);
+    EXPECT_EQ(way(32768), view_direction::aft);
+    EXPECT_EQ(way(40959), view_direction::aft);
+    EXPECT_EQ(way(40960), view_direction::port);
+    EXPECT_EQ(way(49846), view_direction::port) << "the tug's left window";
+    EXPECT_EQ(way(57343), view_direction::port);
+    EXPECT_EQ(way(57344), view_direction::fore);
+    EXPECT_EQ(way(65535), view_direction::fore);
+    EXPECT_EQ(way(65536 + 16384), view_direction::starboard);
+
+    screens::cockpit_layout layout;
+    layout.window_count = 4;
+    const std::array<int, 4> yaws{0, 15690, 32768, 49846};
+    for (std::size_t i = 0; i < 4; ++i)
+        layout.windows[i].yaw = yaws[i];
+    const screens::view_label_words words;
+    const std::array<std::pair<const char*, bool>, 4> wanted{
+        {{"FORE", true}, {"STARBOARD", false}, {"AFT", false}, {"PORT", false}}};
+    for (int window = 0; window < 4; ++window) {
+        const auto label = screens::view_label_for(words, layout, 0, window);
+        EXPECT_EQ(label.text, wanted[static_cast<std::size_t>(window)].first) << window;
+        EXPECT_EQ(label.dim, wanted[static_cast<std::size_t>(window)].second) << window;
+    }
+    // The eye (no window chosen yet) looks ahead; so does a number past the list.
+    EXPECT_EQ(screens::view_label_for(words, layout, 0, -1).text, "FORE");
+    EXPECT_TRUE(screens::view_label_for(words, layout, 0, -1).dim);
+    EXPECT_EQ(screens::view_label_for(words, layout, 0, 7).text, "FORE");
+    // The turret is bright; a craft has none, in any window.
+    const auto turret = screens::view_label_for(words, layout, 1, 2);
+    EXPECT_EQ(turret.text, "TURRET");
+    EXPECT_FALSE(turret.dim);
+    for (const int viewpoint : {2, 3, 9})
+        for (int window = -1; window < 4; ++window)
+            EXPECT_TRUE(screens::view_label_for(words, layout, viewpoint, window).text.empty());
+    // The default place is a little inside the window's top left.
+    EXPECT_EQ(screens::view_label_x(layout), layout.window.x + 4);
+    EXPECT_EQ(screens::view_label_y(layout), layout.window.y + 3);
+    layout.view_label.x = 50, layout.view_label.y = 9;
+    EXPECT_EQ(screens::view_label_x(layout), 50);
+    EXPECT_EQ(screens::view_label_y(layout), 9);
 }

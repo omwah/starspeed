@@ -307,7 +307,7 @@ A mod changes the words of a game by giving a file of the family under `content/
 
 | File | What it holds | Schema |
 |---|---|---|
-| `content/fight_words.json` | what a fight says (approach, demands, surrender, the probe's lines), and what a beaten fleet leaves | [schema](../schemas/fight_words.schema.json) |
+| `content/fight_words.json` | what a fight says (approach, demands, surrender, the probe's lines, the words of the view label), and what a beaten fleet leaves | [schema](../schemas/fight_words.schema.json) |
 | `content/world_names.json` | what systems and colonies are called, and the words talks give | [schema](../schemas/world_names.schema.json) |
 | `content/screen_words.json` | the words of the menus, the status page, the chart, the journey and the refit, and the `rules` list of what a game's own rules say | [schema](../schemas/screen_words.schema.json) |
 
