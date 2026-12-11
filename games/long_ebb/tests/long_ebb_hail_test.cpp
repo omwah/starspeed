@@ -1456,11 +1456,14 @@ TEST(long_ebb_hail, a_meeting_is_saved_and_a_load_has_the_tug_flown_with_the_fle
     ASSERT_TRUE(warned(game));
     game.walk->run_ticks(60);
     ASSERT_NE(warning_of(game), nullptr);
+    // (The save keeps the meeting as far run as it is as the dialog opens; the meeting goes on counting under the dialog.)
+    const auto at_the_key = *warning_of(game)->warning_now();
     with_alt(game, "key:g");
     ASSERT_TRUE(name_it(game, "warned"));
     ASSERT_NE(warning_of(game), nullptr) << "the meeting goes on after the save";
     const auto saved = *warning_of(game)->warning_now();
     EXPECT_GT(saved.frames, 0);
+    EXPECT_GT(saved.frames, at_the_key.frames) << "the time under the save dialog was counted";
     EXPECT_EQ(saved.species, 2);
     EXPECT_EQ(saved.engage_at, -1) << "the Vellid never engage";
     game.walk->run_ticks(60);
@@ -1469,8 +1472,8 @@ TEST(long_ebb_hail, a_meeting_is_saved_and_a_load_has_the_tug_flown_with_the_fle
     game.walk->run_ticks(2);
     ASSERT_NE(warning_of(game), nullptr) << "the load is in the meeting with the fleet near";
     const auto after = *warning_of(game)->warning_now();
-    EXPECT_GE(after.frames, saved.frames) << "as far run as it was, not begun again";
-    EXPECT_LE(after.frames, saved.frames + 20);
+    EXPECT_GE(after.frames, at_the_key.frames) << "as far run as it was as the save began, not begun again";
+    EXPECT_LE(after.frames, saved.frames) << "and not further than the time under the dialog it was made in";
     EXPECT_EQ(after.species, 2);
     EXPECT_TRUE(warning_of(game)->driving()) << "the load is in the drive, the drive view up";
     EXPECT_TRUE(warning_of(game)->warp_meeting());
@@ -2506,6 +2509,115 @@ TEST(long_ebb_hail, over_a_meeting_the_chart_opens_but_refuses_every_departure_a
     EXPECT_EQ(meeting->ship_model().plating(), plating) << "no hit of an emergency drive was taken";
     EXPECT_EQ(game.run.game->subsystems().get<games::common::travel_subsystem>().journey().to, held.bound_for);
     EXPECT_TRUE(meeting->warning_now()) << "and the meeting runs on";
+}
+
+namespace {
+
+/// The frames a meeting held in the drive has run.
+int warp_frames(const games::screens::combat_screen& meeting) {
+    return meeting.warning_now()->frames;
+}
+
+/// The frames a stretch of `ticks` of the game's clock makes: the clock misses one tick in seven and runs a frame in
+/// four of the others, which is 15 frames a second of 70 ticks. (The count may be a few frames out at its edges.)
+int frames_in(int ticks) {
+    return ticks * 6 / 7 / 4;
+}
+
+} // namespace
+
+TEST(long_ebb_hail, the_meetings_time_stands_still_only_while_the_pause_menu_is_open) {
+    SKIP_WITHOUT_LARGE_FILES();
+    hail_game game("starspeed_long_ebb_hail_state_pause_stands");
+    ASSERT_TRUE(game.begin());
+    ASSERT_TRUE(game.depart(3, 3)); // (an Orrow patrol that attacks at ten seconds)
+    ASSERT_TRUE(game.until(3000, [&] { return game.in_warp() != nullptr; }));
+    auto* const meeting = game.in_warp();
+    game.walk->run_ticks(70);
+    const int before = warp_frames(*meeting);
+    ASSERT_GT(before, 5);
+    ASSERT_LT(before, 60);
+    // The pause menu stays open for a quarter of a minute: no frame of the meeting runs, and it does not end.
+    ASSERT_TRUE(press(*game.walk, "key:escape"));
+    ASSERT_EQ(game.in_warp(), nullptr) << "a menu is over the cockpit: " << game.walk->screen_name();
+    game.walk->run_ticks(70 * 15);
+    ASSERT_EQ(game.fighting(), nullptr);
+    EXPECT_EQ(warp_frames(*meeting), before) << "nothing runs under the pause menu";
+    ASSERT_TRUE(press(*game.walk, "key:escape"));
+    ASSERT_EQ(game.in_warp(), meeting) << "back in the meeting, which has not ended";
+    EXPECT_LE(warp_frames(*meeting), before + 3) << "the fifteen seconds under the menu were not counted";
+    // What is left of the ten seconds is run: the ambush comes at the meeting's own ten seconds, not before.
+    const int left = 150 - warp_frames(*meeting);
+    game.walk->run_ticks((left - 20) * 28 / 6);
+    EXPECT_NE(game.in_warp(), nullptr) << "no ambush yet";
+    EXPECT_TRUE(game.until(700, [&] { return game.fighting() != nullptr; })) << "the ambush at its time";
+}
+
+TEST(long_ebb_hail, the_meetings_time_runs_on_under_the_chart_and_a_file_dialog) {
+    SKIP_WITHOUT_LARGE_FILES();
+    hail_game game("starspeed_long_ebb_hail_state_chart_runs");
+    ASSERT_TRUE(game.begin());
+    ASSERT_TRUE(game.depart(3, 3)); // (the ambush comes at ten seconds)
+    ASSERT_TRUE(game.until(3000, [&] { return game.in_warp() != nullptr; }));
+    auto* const meeting = game.in_warp();
+    game.walk->run_ticks(30);
+    int before = warp_frames(*meeting);
+    // Two seconds' worth of ticks under the chart: about thirty frames of the meeting are counted on leaving it.
+    ASSERT_TRUE(press(*game.walk, "key:n"));
+    ASSERT_EQ(game.walk->screen_name(), "chart");
+    game.walk->run_ticks(140);
+    ASSERT_TRUE(press(*game.walk, "key:escape"));
+    ASSERT_EQ(game.in_warp(), meeting);
+    int after = warp_frames(*meeting);
+    EXPECT_GE(after - before, frames_in(140) - 2) << "the time under the chart is counted";
+    EXPECT_LE(after - before, frames_in(140) + 6);
+    // The same under a save dialog.
+    before = after;
+    with_alt(game, "key:g");
+    ASSERT_EQ(game.walk->screen_name(), "file_dialog");
+    game.walk->run_ticks(140);
+    ASSERT_TRUE(press(*game.walk, "key:escape"));
+    ASSERT_EQ(game.in_warp(), meeting);
+    after = warp_frames(*meeting);
+    EXPECT_GE(after - before, frames_in(140) - 2) << "the time under the file dialog is counted";
+    EXPECT_LE(after - before, frames_in(140) + 12);
+    // A meeting in the cockpit alone runs frames_in(ticks) frames of ticks, counted the same.
+    before = after;
+    game.walk->run_ticks(140);
+    EXPECT_NEAR(warp_frames(*meeting) - before, frames_in(140), 3);
+}
+
+TEST(long_ebb_hail, a_meeting_that_runs_out_under_the_chart_ends_as_the_chart_is_left) {
+    SKIP_WITHOUT_LARGE_FILES();
+    {
+        // The patrol that attacks: its ambush comes as soon as the chart goes, the ten seconds having passed.
+        hail_game game("starspeed_long_ebb_hail_state_chart_ambush");
+        ASSERT_TRUE(game.begin());
+        ASSERT_TRUE(game.depart(3, 3));
+        ASSERT_TRUE(game.until(3000, [&] { return game.in_warp() != nullptr; }));
+        ASSERT_TRUE(press(*game.walk, "key:n"));
+        ASSERT_EQ(game.walk->screen_name(), "chart");
+        game.walk->run_ticks(70 * 12);
+        EXPECT_EQ(game.walk->screen_name(), "chart") << "the chart is not closed for the meeting";
+        ASSERT_TRUE(press(*game.walk, "key:escape"));
+        EXPECT_TRUE(game.until(700, [&] { return game.fighting() != nullptr; }))
+            << "the ambush: " << game.walk->screen_name();
+    }
+    {
+        // A patrol that lets the tug go does so, and the journey goes on to the end.
+        hail_game game("starspeed_long_ebb_hail_state_chart_let_go");
+        ASSERT_TRUE(game.begin());
+        game.vars()["species.3.standing"] = 13;
+        ASSERT_TRUE(game.depart(3, 3));
+        ASSERT_TRUE(game.until(3000, [&] { return game.in_warp() != nullptr; }));
+        ASSERT_TRUE(press(*game.walk, "key:n"));
+        ASSERT_EQ(game.walk->screen_name(), "chart");
+        game.walk->run_ticks(70 * 12);
+        ASSERT_TRUE(press(*game.walk, "key:escape"));
+        EXPECT_TRUE(game.until(700, [&] { return game.in_warp() == nullptr; })) << "the let-go";
+        EXPECT_EQ(game.fighting(), nullptr);
+        EXPECT_TRUE(game.arrives(3));
+    }
 }
 
 TEST(long_ebb_hail, a_line_over_the_fleets_in_warp_clears_and_the_fleets_comes_back) {

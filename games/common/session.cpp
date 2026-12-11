@@ -98,6 +98,7 @@ void session::tap(const std::string& code) {
 }
 
 bool session::tick() {
+    ++ticks_;
     fit_space();
     const std::uint64_t before = on_display();
     // Alt-V turns the sound off and on (the original's keyboard poll does it wherever keys are
@@ -127,6 +128,7 @@ bool session::tick() {
     ctx.cockpit_font = cockpit_font_.glyphs.empty() ? &font_ : &cockpit_font_;
     ctx.sound = sound_on_ ? sound_ : nullptr;
     ctx.layout = layout_;
+    ctx.tick = ticks_;
     // A key may open a page over the screen, which does not see the key then.
     if (auto* const top = stack_.top(); page_keys_ && top && top->takes_pages())
         if (auto page = page_keys_(state_)) {
@@ -152,6 +154,7 @@ const content::image& session::draw() {
     ctx.cockpit_font = cockpit_font_.glyphs.empty() ? &font_ : &cockpit_font_;
     ctx.sound = sound_on_ ? sound_ : nullptr;
     ctx.layout = layout_;
+    ctx.tick = ticks_;
     stack_.draw(ctx);
     return renderer_->screen_image();
 }

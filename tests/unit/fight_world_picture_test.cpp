@@ -1466,6 +1466,175 @@ TEST(view_label,
     EXPECT_EQ(flat.picture().pixels, original.picture().pixels);
 }
 
+namespace {
+
+/// The palette entry the word of `letters` letters at the view's corner is drawn in (the one entry that has exactly its
+/// pixels in the window or in the box given), or 0 where there is none.
+int label_entry(labelled& g, int letters, const screens::cockpit_rect* box = nullptr) {
+    const auto pic = g.f.picture();
+    const auto& w = box ? *box : g.f.layout.window;
+    std::array<int, 256> count{};
+    for (int y = w.y; y < w.y + w.h; ++y)
+        for (int x = w.x; x < w.x + w.w; ++x)
+            ++count[static_cast<std::size_t>(pixel(pic, x, y))];
+    int found = 0;
+    for (int c = 1; c < 256; ++c)
+        if (count[static_cast<std::size_t>(c)] == block_pixels(letters))
+            found = c;
+    return found;
+}
+
+/// The ticks of the game's clock that make `seconds` of the screen's own frames (15 a second; a frame is four ticks, and
+/// one tick in seven is missed).
+int ticks_in(double seconds) {
+    return static_cast<int>(seconds * 15 * 4 * 7 / 6);
+}
+
+} // namespace
+
+TEST(view_label, the_forward_word_fades_out_after_ten_seconds_in_steps_of_the_palette) {
+    labelled g(true, [](screens::cockpit_layout& l) {
+        l.view_label.given = true;
+        l.view_label.colour = 100;
+    });
+    EXPECT_EQ(screens::default_fore_fade_seconds, 10);
+    EXPECT_EQ(g.f.layout.view_label.fore_fade_seconds, 10);
+    // (The test palette is a ramp of greys: the dim colour is 55, and each step is 55 per cent of the one before.)
+    EXPECT_EQ(label_entry(g, 4), 55) << "FORE is there, dim, at once";
+    // It stays whole for nine seconds, and goes over the tenth.
+    std::vector<int> seen;
+    for (int t = 3; t < ticks_in(10) + 40; ++t) {
+        g.f.frames(1);
+        const int entry = label_entry(g, 4);
+        if (seen.empty() || seen.back() != entry)
+            seen.push_back(entry);
+        if (t == ticks_in(8.5))
+            EXPECT_EQ(entry, 55) << "still whole at eight and a half seconds";
+    }
+    // (The glow's and the lights' entries, 26 to 30, 16 to 18 and 13, are left out of the steps as of the dim colour.)
+    EXPECT_EQ(seen, (std::vector<int>{55, 31, 15, 8, 0})) << "the last second in three darker steps, then gone";
+    // And it stays gone while the view is looked out of.
+    g.f.frames(ticks_in(5));
+    EXPECT_EQ(label_entry(g, 4), 0);
+    for (const int c : {55, 31, 15, 8, 100})
+        EXPECT_EQ(ink_of(g.f.picture(), g.f.layout.window, c).count, 0) << c;
+}
+
+TEST(view_label, the_forward_word_is_shown_again_each_time_the_view_is_switched_back_to_it) {
+    labelled g(true, [](screens::cockpit_layout& l) {
+        l.view_label.given = true;
+        l.view_label.colour = 100;
+    });
+    g.f.frames(ticks_in(11));
+    ASSERT_EQ(label_entry(g, 4), 0) << "gone after ten seconds";
+    // The first press looks out of the window ahead: the view is the forward one anew, and the word is back, dim.
+    look_out_of_next(g.f, 1);
+    g.f.frames(2);
+    EXPECT_EQ(label_entry(g, 4), 55) << "FORE";
+    g.f.frames(ticks_in(11));
+    EXPECT_EQ(label_entry(g, 4), 0) << "and goes again";
+    // The other words never fade: each stays for as long as its view is on, and well past ten seconds.
+    const std::array<std::pair<const char*, int>, 3> others{{{"PORT", 4}, {"STARBOARD", 9}, {"AFT", 3}}};
+    for (const auto& [words, letters] : others) {
+        look_out_of_next(g.f, 1);
+        g.f.frames(2);
+        SCOPED_TRACE(words);
+        EXPECT_EQ(label_entry(g, letters), 100);
+        g.f.frames(ticks_in(25));
+        EXPECT_EQ(label_entry(g, letters), 100) << "not faded after twenty-five seconds";
+    }
+    // Round to the forward window again: back, and it fades again at its own ten seconds.
+    look_out_of_next(g.f, 1);
+    g.f.frames(2);
+    EXPECT_EQ(label_entry(g, 4), 55);
+    g.f.frames(ticks_in(8.5));
+    EXPECT_EQ(label_entry(g, 4), 55);
+    g.f.frames(ticks_in(2.5));
+    EXPECT_EQ(label_entry(g, 4), 0);
+    // The turret's word stays, however long it is looked from; coming back from it brings the forward word back.
+    g.f.key("key:space", true);
+    g.f.frames(1);
+    g.f.key("key:space", false);
+    ASSERT_EQ(g.f.screen->sim().viewpoint(), 1);
+    g.f.frames(ticks_in(25));
+    const screens::cockpit_rect corner{0, 0, 120, 20};
+    EXPECT_EQ(label_entry(g, 6, &corner), 100) << "TURRET, whole";
+    g.f.key("key:space", true);
+    g.f.frames(1);
+    g.f.key("key:space", false);
+    ASSERT_EQ(g.f.screen->sim().viewpoint(), 0);
+    g.f.frames(2);
+    EXPECT_EQ(label_entry(g, 4), 55) << "FORE again on leaving the turret";
+}
+
+TEST(view_label, the_seconds_are_the_layouts_and_with_no_darker_entry_the_word_is_just_gone) {
+    // Three seconds, by the layout.
+    labelled three(true, [](screens::cockpit_layout& l) {
+        l.view_label.given = true;
+        l.view_label.colour = 100;
+        l.view_label.fore_fade_seconds = 3;
+    });
+    three.f.frames(ticks_in(2.1));
+    EXPECT_EQ(label_entry(three, 4), 31) << "in the last second's first step, at two seconds and a tenth";
+    three.f.frames(ticks_in(1));
+    EXPECT_EQ(label_entry(three, 4), 0);
+    // None: never.
+    labelled never(true, [](screens::cockpit_layout& l) {
+        l.view_label.given = true;
+        l.view_label.colour = 100;
+        l.view_label.fore_fade_seconds = 0;
+    });
+    never.f.frames(ticks_in(40));
+    EXPECT_EQ(label_entry(never, 4), 55);
+    // One second: no last second to fade over, so it is just gone at the end.
+    labelled one(true, [](screens::cockpit_layout& l) {
+        l.view_label.given = true;
+        l.view_label.colour = 100;
+        l.view_label.fore_fade_seconds = 1;
+    });
+    one.f.frames(ticks_in(0.8));
+    EXPECT_EQ(label_entry(one, 4), 55) << "whole until its second is up";
+    one.f.frames(ticks_in(0.4));
+    EXPECT_EQ(label_entry(one, 4), 0);
+    // A dim colour with no darker entry in the palette: no steps either, and it is gone at the end.
+    labelled bare(true, [](screens::cockpit_layout& l) {
+        l.view_label.given = true;
+        l.view_label.colour = 100;
+        l.view_label.dim_colour = 1; // (the darkest entry but black: nothing is darker)
+    });
+    bare.f.frames(ticks_in(9.5));
+    EXPECT_EQ(label_entry(bare, 4), 1) << "no ramp: it stays as it was";
+    bare.f.frames(ticks_in(1));
+    EXPECT_EQ(label_entry(bare, 4), 0) << "and is gone at the end";
+}
+
+TEST(view_label, the_fade_changes_only_what_is_drawn_not_the_fight) {
+    labelled fading(true, [](screens::cockpit_layout& l) {
+        l.view_label.given = true;
+        l.view_label.colour = 100;
+    });
+    labelled steady(true, [](screens::cockpit_layout& l) {
+        l.view_label.given = true;
+        l.view_label.colour = 100;
+        l.view_label.fore_fade_seconds = 0;
+    });
+    fading.f.frames(ticks_in(12));
+    steady.f.frames(ticks_in(12));
+    ASSERT_EQ(label_entry(fading, 4), 0);
+    ASSERT_EQ(label_entry(steady, 4), 55);
+    // The two fights are the same to the last body; the pictures differ in the word's pixels alone.
+    ASSERT_EQ(fading.f.world().count, steady.f.world().count);
+    for (int i = 0; i < fading.f.world().count; ++i) {
+        EXPECT_EQ(fading.f.world().bodies[static_cast<std::size_t>(i)].at,
+                  steady.f.world().bodies[static_cast<std::size_t>(i)].at)
+            << i;
+        EXPECT_EQ(fading.f.world().bodies[static_cast<std::size_t>(i)].heading,
+                  steady.f.world().bodies[static_cast<std::size_t>(i)].heading)
+            << i;
+    }
+    EXPECT_EQ(difference(fading.f.picture(), steady.f.picture(), {0, 0, 320, 200}).count, block_pixels(4));
+}
+
 TEST(view_label, a_windows_word_is_by_its_yaw_and_the_label_by_the_view) {
     using screens::view_direction;
     const auto way = [](int yaw) {

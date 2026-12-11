@@ -282,6 +282,11 @@ TEST(rebinding, a_new_code_takes_the_place_of_those_of_its_kind_only) {
     EXPECT_EQ(ui::rebound("flight.radar_out", {"key:.", "key:x"}, "key:o"), (codes{"key:o"}));
     EXPECT_EQ(ui::rebound("flight.probe", {"key:p"}, "pad:north"), (codes{"key:p", "pad:north"}));
     EXPECT_EQ(ui::rebound("flight.hail", {"key:o"}, "key:y"), (codes{"key:y"}));
+    // (The pad's shoulder button stays when a key is given: one code of each kind.)
+    EXPECT_EQ(ui::rebound("flight.hail", {"key:o", "pad:right_shoulder"}, "key:y"),
+              (codes{"key:y", "pad:right_shoulder"}));
+    EXPECT_EQ(ui::rebound("flight.hail", {"key:o", "pad:right_shoulder"}, "pad:north"),
+              (codes{"key:o", "pad:north"}));
 }
 
 TEST(rebinding, the_menus_keep_the_means_to_be_worked_and_left) {

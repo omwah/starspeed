@@ -217,7 +217,7 @@ TEST(cockpit_layout, the_schema_names_exactly_the_keys_a_record_has) {
     moved.target_mark.shown = true;                // (and the mark on the target)
     moved.target_mark.turret = true;               // (in the turret's view too, with its line)
     moved.message.in_turret = true, moved.message.turret_x = 3, moved.message.turret_y = 4;
-    moved.view_label = {true, 40, 8, 3, 2, 1};     // (and the view's label, with every key)
+    moved.view_label = {true, 40, 8, 3, 2, 1, 4};  // (and the view's label, with every key)
     moved.meter_full = 60, moved.slider.full = 80; // (and so are these)
     moved.slider.true_speed.shown = true;          // (and the true speed and the flight path)
     moved.slider.throttle_tick.shown = true;       // (and the throttle's tick)
@@ -1764,6 +1764,7 @@ TEST(cockpit_layout, the_view_label_is_read_written_kept_to_the_space_and_left_o
     EXPECT_EQ(none->view_label.colour, -1);
     EXPECT_EQ(none->view_label.dim_colour, -1);
     EXPECT_EQ(none->view_label.font, 0);
+    EXPECT_EQ(none->view_label.fore_fade_seconds, 10) << "the forward word fades after ten seconds";
     // (Written only where the record has it: the original games' record is as it was.)
     EXPECT_FALSE(nlohmann::json::parse(games::screens::write_cockpit_layout(*none))
                      .contains("view_label"));
@@ -1779,9 +1780,21 @@ TEST(cockpit_layout, the_view_label_is_read_written_kept_to_the_space_and_left_o
     EXPECT_EQ(nlohmann::json::parse(games::screens::write_cockpit_layout(*empty)).at("view_label"),
               nlohmann::json::object());
     const auto full = games::screens::read_cockpit_layout(
-        R"({"view_label": {"x": 40, "y": 8, "colour": 3, "dim_colour": 2, "font": 1}})", "c.json");
+        R"({"view_label": {"x": 40, "y": 8, "colour": 3, "dim_colour": 2, "font": 1,
+                          "fore_fade_seconds": 4}})",
+        "c.json");
     ASSERT_TRUE(full) << full.error().message;
-    EXPECT_EQ(full->view_label, (games::screens::cockpit_layout::view_label_place{true, 40, 8, 3, 2, 1}));
+    EXPECT_EQ(full->view_label, (games::screens::cockpit_layout::view_label_place{true, 40, 8, 3, 2, 1, 4}));
+    EXPECT_EQ(nlohmann::json::parse(games::screens::write_cockpit_layout(*full)).at("view_label").at("fore_fade_seconds"), 4);
+    // (The fade's seconds: 0 is never, and the default ten is not written.)
+    const auto never = games::screens::read_cockpit_layout(R"({"view_label": {"fore_fade_seconds": 0}})", "c.json");
+    ASSERT_TRUE(never) << never.error().message;
+    EXPECT_EQ(never->view_label.fore_fade_seconds, 0);
+    EXPECT_EQ(nlohmann::json::parse(games::screens::write_cockpit_layout(*never)).at("view_label").at("fore_fade_seconds"), 0);
+    const auto ten = games::screens::read_cockpit_layout(R"({"view_label": {"fore_fade_seconds": 10}})", "c.json");
+    ASSERT_TRUE(ten) << ten.error().message;
+    EXPECT_EQ(nlohmann::json::parse(games::screens::write_cockpit_layout(*ten)).at("view_label"),
+              nlohmann::json::object());
     EXPECT_EQ(games::screens::view_label_x(*full), 40);
     EXPECT_EQ(games::screens::view_label_y(*full), 8);
     const auto again =
@@ -1797,6 +1810,9 @@ TEST(cockpit_layout, the_view_label_is_read_written_kept_to_the_space_and_left_o
         {R"({"view_label": {"colour": 256}})", "view_label: 'colour'"},
         {R"({"view_label": {"dim_colour": -2}})", "view_label: 'dim_colour'"},
         {R"({"view_label": {"font": 2}})", "view_label: 'font'"},
+        {R"({"view_label": {"fore_fade_seconds": -1}})", "view_label: 'fore_fade_seconds'"},
+        {R"({"view_label": {"fore_fade_seconds": 3601}})", "view_label: 'fore_fade_seconds'"},
+        {R"({"view_label": {"fore_fade_seconds": "ten"}})", "view_label: 'fore_fade_seconds'"},
         {R"({"view_label": {"x": 320}})", "'view_label' does not lie inside the space"},
         {R"({"view_label": {"y": 200}})", "'view_label' does not lie inside the space"},
         {R"({"view_label": []})", "view_label"},

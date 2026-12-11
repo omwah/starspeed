@@ -242,7 +242,7 @@ TEST(controls, the_keys_page_offers_the_hail_only_where_fleets_are_met_on_a_jour
     };
     const auto table = binding_table();
     const auto b = default_bindings();
-    EXPECT_EQ(b.codes("flight.hail"), (std::vector<std::string>{"key:o"}));
+    EXPECT_EQ(b.codes("flight.hail"), (std::vector<std::string>{"key:o", "pad:right_shoulder"}));
     EXPECT_TRUE(binding_conflicts(b, table).empty()) << "the hail's key is its own";
     keys_offer none;
     EXPECT_FALSE(has(keys_page_actions(table, b, "flight.", none), "flight.hail"));

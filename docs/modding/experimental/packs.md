@@ -354,14 +354,15 @@ The flow:
    on at the drive's speed, the species' `passing` line is up, the klaxon sounds once a second,
    and the target's display shows one of the fleet's ships turning, at every graphics detail (the
    rule `meeting_scanner_off` in `game.json` turns that off). The ship is not flown in warp; the
-   pause menu and the save and load keys answer, so the meeting never blocks them. The chart
+   pause menu and the save and load keys answer, so the meeting never blocks them; its time
+   (below) stands still only for the pause menu. The chart
    opens too, to read the fuel and the distances (it does not save: a save there would lose the
    journey and the meeting, so the pause menu and the file keys of the cockpit are the ways to
-   save in a meeting), but every journey chosen on it, the plain
+   save in a meeting), and the meeting's time goes on under it, but every journey chosen on it, the plain
    spindrive and the emergency one, is refused with the line `fleet_near` ("A fleet is near.",
    `content/fight_words.json`) and changes nothing, not even the journey's destination. The ship
    drops out of warp only for the two things below: there is no other way out of the meeting.
-6. The hail has a key of its own, O (the action `flight.hail`; rebindable in Settings,
+6. The hail has a key of its own, O, and the gamepad's right shoulder button (the action `flight.hail`; rebindable in Settings,
    Controls). It is by radio and costs nothing, ever: no buoy, whatever `probe_item` in
    `rules/fight_shape.json` and the rules `warning_probe_spends` and `probes_always_spend` say.
    The hail buoys are for probing the properties of a system, which is the probe key (P): a probe
@@ -382,7 +383,12 @@ The flow:
 8. When `meeting_seconds` have run in warp, a fleet that did not decide to attack lets the ship
    go and one that did opens its fight, an ambush: the ship drops out of warp into it, the fleet
    in view from the drop-out. The time is counted from the meeting's start, whatever was done in
-   it (a hail at the ninth second still has the ambush at the tenth). The meeting ends in the
+   it (a hail at the ninth second still has the ambush at the tenth). The time stands still
+   only while the pause menu is open (the Settings opened from it too): any other screen over the
+   meeting, the chart, a save or load dialog or a page of the game's own, leaves it running, and
+   on coming back the seconds that went by are counted, so a meeting that ran out under the chart
+   ends as the screen is left (its let-go or its ambush, as the fleet decided when the meeting
+   began). The meeting ends in the
    step that runs its last frame, and a hail pressed in that very step is read in it: a fleet
    that answers still answers (its talk opens in place of the let-go); any other hail gets the
    no-reply line and the let-go or the ambush comes as it was to.

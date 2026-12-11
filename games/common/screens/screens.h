@@ -1573,6 +1573,16 @@ private:
     bool ships_in_view() const { return (passing_ == 0 && !warp_meeting_) || fleet_shown_; }
     /// A frame of a meeting held in the drive: the stars, the target's turn and the clock.
     void warp_frame();
+    /// A meeting on a journey (held in the drive, or open) goes on while a page is over the cockpit, the chart or a
+    /// file dialog or the Settings among them, and stands still only while the pause menu is up: on coming back, the
+    /// ticks the page was over it are counted into the meeting's time, as the frames they would have run (the world
+    /// of a meeting is not run; only its clock is). `from_pause` says the page was the pause menu, whose time is not.
+    void count_time_covered(const screen_context& ctx, bool from_pause);
+    std::uint64_t last_tick_ = 0; ///< the game's tick (`screen_context::tick`) at this cockpit's last update
+    /// The frame (`frames_`) the forward view came on at, for the fade of its label (-1: the view looks elsewhere, at
+    /// the turret or a craft). Drawing only: nothing of the fight reads it.
+    int fore_since_ = -1, fore_window_ = -1;
+    void track_forward_view();
     /// An open meeting (see `meet_open`): the plan and line are `warning_plan_` and
     /// `warning_line_`; it began at frame `open_start_` of `frames_`, and lasts `open_frames_`.
     bool open_meeting_ = false;

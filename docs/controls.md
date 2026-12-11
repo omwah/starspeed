@@ -97,7 +97,7 @@ Alt-D in a fight (Ctrl-D in The Long Ebb) steps the graphics detail down, and af
 
 The detail, airplane control (Alt-A; The Long Ebb has it only in the Settings) and sound on or off (Alt-V) are remembered from one run to the next.
 
-A game with windows or a blaster turret on its ship (The Long Ebb) names the view at its top left (FORE, STARBOARD, AFT, PORT, TURRET; none in a launched craft's view). Settings, Display, View label switches it off and on (on by default; `view_label = false` under `[video]` in the settings file); the original games have no such label.
+A game with windows or a blaster turret on its ship (The Long Ebb) names the view at its top left (FORE, STARBOARD, AFT, PORT, TURRET; none in a launched craft's view). FORE fades out after ten seconds in the forward view and comes back each time that view is switched to again; the others stay as long as their view is on. Settings, Display, View label switches it off and on (on by default; `view_label = false` under `[video]` in the settings file); the original games have no such label.
 
 ## Attitude hold
 
@@ -148,7 +148,8 @@ view shows which window is in use. The view from a craft that is flown, and from
 
 In the blaster turret (Space) the fire key fires its barrels, T chooses the next target as in the cockpit, and G lets a
 gnat go at the chosen target without leaving the turret. On a gamepad the South button fires; the view, the target and
-the guided missile have no button there, in the turret as in the cockpit.
+the guided missile have no button there, in the turret as in the cockpit. The right shoulder button hails (O), in the
+cockpit; the same button switches the lists in the trading screen, which has no hail, so the two never meet.
 
 The tug's console shows the use of the thrusters on a round dial: its needle rises with the held keys (all four axes
 at their whole force is full), eases back after them; while the fighter is flown it reads the fighter's thrusters, and with any other craft it rests.
@@ -164,7 +165,7 @@ at their whole force is full), eases back after them; while the fighter is flown
 | `flight.jettison` | Ctrl-J | J |
 | `flight.engine_room` | Tab | E |
 | `flight.fighter` | H (Alt-H is still the attitude hold) | F |
-| `flight.hail` | O: hail by radio, free: the fleet that meets the tug in the drive, or the people of the system the tug is at (P is the probe: it spends a hail buoy and shows the system's page) | O in a game with fleets met on a journey; the original games hail with the probe key |
+| `flight.hail` | O, gamepad right shoulder button: hail by radio, free: the fleet that meets the tug in the drive, or the people of the system the tug is at (P is the probe: it spends a hail buoy and shows the system's page) | O in a game with fleets met on a journey; the original games hail with the probe key |
 | `flight.kamikaze` | M | K |
 | `flight.missile_return` (recall) | Ctrl-R | R |
 | `flight.match_speed` | Ctrl-M | M |
@@ -227,7 +228,7 @@ settings still override them as ever.
 | `flight.load` | `key:l` | Fight: with Alt held, the load dialog (not in battle) |
 | `flight.status` | `key:c` | Fight: the cluster's status page (what has been found, treaties, species gone, time and rating) |
 | `flight.probe` | `key:p` | Fight: launch the probe (it looks for a system to answer) |
-| `flight.hail` | `key:o` | Fight: hail by radio, free (the fleet that is meeting the tug, in a game that has them) |
+| `flight.hail` | `key:o`, `pad:right_shoulder` | Fight: hail by radio, free (the fleet that is meeting the tug, in a game that has them) |
 | `flight.pause` | `key:escape`, `pad:start` | Fight: the Pause menu |
 | `flight.escape_pod` | `key:escape` | Fight: abandon the ship in the escape pod, with Shift held (it takes you home to a new one) |
 | `flight.spindrive` | `key:s` | Fight: spindrive to the chosen system (not while the enemy fights); with Alt held, the emergency spindrive (at a cost in components) (The Long Ebb: J) |

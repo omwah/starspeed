@@ -121,7 +121,9 @@ page of the system); the next arrival, anywhere, meets the fleet again. A save m
 the meeting never blocks the ship's pause and save, and its chart opens (for the fuel and the
 distances) but refuses every journey with the `fleet_near` line ("A fleet is near."). The ship
 stays in the drive, in warp, and drops out of it only for a hail the fleet answers or an ambush.
-The hail has a key of its own, O (`flight.hail`), is by radio and costs nothing: the hail buoys
+The meeting's time stands still only while the pause menu is open; under the chart, the Settings
+or a file dialog it runs on.
+The hail has a key of its own, O or the gamepad's right shoulder button (`flight.hail`), is by radio and costs nothing: the hail buoys
 are for probing, on P. A fleet that did not decide to attack and has a conversation answers it
 (`travel.answers_hail`) and then the talk decides, with the drive view back for the rest of the
 journey if it ends in peace; any other fleet ignores it ("No reply to the hail.": the

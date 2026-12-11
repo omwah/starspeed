@@ -2016,10 +2016,50 @@ void combat_screen::launch(int type) {
     }
 }
 
+void combat_screen::track_forward_view() {
+    // (Drawing only: the frame the forward view came on at is read by the label's fade and by nothing else.)
+    if (!sim_->wide())
+        return;
+    const bool forward =
+        view_label_for(assets_.view_words, assets_.layout, sim_->viewpoint(), window_now_).dim;
+    if (!forward) {
+        fore_since_ = -1;
+    } else if (fore_since_ < 0 || window_now_ != fore_window_) {
+        // (Each switch to the forward view starts its time anew, a press of the window key from the eye's own view too.)
+        fore_since_ = frames_;
+        fore_window_ = window_now_;
+    }
+}
+
+void combat_screen::count_time_covered(const screen_context& ctx, bool from_pause) {
+    const std::uint64_t last = std::exchange(last_tick_, ctx.tick);
+    // (The ticks between two updates were run by what was over this cockpit; none were with no count of them.)
+    if (last == 0 || from_pause || ctx.tick <= last + 1 || !(warp_meeting_ || open_meeting_))
+        return;
+    // The frames the clock would have run in those ticks: the clock that `run_clock` keeps, carried on.
+    int frames = 0;
+    for (std::uint64_t t = last + 1; t < ctx.tick; ++t) {
+        if (++clock_skip_ >= ticks_per_skip)
+            clock_skip_ = 0;
+        else if (++frame_clock_ >= ticks_per_frame) {
+            frame_clock_ = 0;
+            ++frames;
+        }
+    }
+    if (warp_meeting_) {
+        warning_frames_ += frames;
+        drive_left_ -= frames;
+    } else {
+        open_start_ -= frames;
+    }
+}
+
 screen_action combat_screen::update(screen_context& ctx) {
+    count_time_covered(ctx, paused_ != nullptr);
     tell_of_hostilities();
     take_stars();
     sync_window();
+    track_forward_view();
     if (back_from_room_) {
         back_from_room_ = false;
         // The view is set up afresh, with stars of its own.
@@ -3525,11 +3565,33 @@ void combat_screen::draw_view_label(render::renderer& r, const content::font& bi
         return;
     const int colour = l.view_label.colour >= 0 ? l.view_label.colour : l.message.colour;
     int shown = colour;
-    if (label.dim)
-        shown = l.view_label.dim_colour >= 0
-                    ? l.view_label.dim_colour
-                    : nearest_darker_entry(palette_colours_, colour, l.glow_first,
-                                           l.glow_first + flight::palette_cycle::length, l.blink);
+    const auto darker = [&](int entry) {
+        return nearest_darker_entry(palette_colours_, entry, l.glow_first,
+                                    l.glow_first + flight::palette_cycle::length, l.blink);
+    };
+    if (label.dim) {
+        shown = l.view_label.dim_colour >= 0 ? l.view_label.dim_colour : darker(colour);
+        // The forward view's word fades out after its seconds in that view: in steps of ever darker entries over the
+        // last second, or just gone where the palette has none darker. The frames are the screen's own (15 a second).
+        if (const int seconds = l.view_label.fore_fade_seconds; seconds > 0 && fore_since_ >= 0) {
+            const int total = seconds * timing.rate, ramp_frames = timing.rate;
+            const int elapsed = std::max(0, frames_ - fore_since_);
+            if (elapsed >= total)
+                return;
+            if (total > ramp_frames && elapsed >= total - ramp_frames) {
+                std::array<int, 3> ramp{};
+                int steps = 0;
+                for (int from = shown; steps < 3;) {
+                    const int next = darker(from);
+                    if (next == from)
+                        break;
+                    ramp[static_cast<std::size_t>(steps++)] = from = next;
+                }
+                if (steps > 0)
+                    shown = ramp[static_cast<std::size_t>((elapsed - (total - ramp_frames)) * steps / ramp_frames)];
+            }
+        }
+    }
     render::text_style st;
     st.fg = static_cast<std::uint8_t>(shown);
     const auto& small = assets_.message_font.glyphs.empty() ? big : assets_.message_font;

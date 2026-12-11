@@ -223,6 +223,9 @@ struct cockpit_dial {
     friend constexpr bool operator==(const cockpit_dial&, const cockpit_dial&) = default;
 };
 
+/// How many seconds the forward view's label stays before it fades (the layout's `fore_fade_seconds`).
+constexpr int default_fore_fade_seconds = 10;
+
 /// The layout record of the cockpit and its views.
 struct cockpit_layout {
     /// The space the cockpit is drawn in: its pictures (the cockpit's, the missile's panel and the
@@ -365,11 +368,16 @@ struct cockpit_layout {
     /// is `-1`: the place is a small way inside the window's top left corner, the colour is the
     /// message's, the dim colour (the forward view's) is the palette's nearest entry that is darker
     /// than the colour. `font` 0 is the small font of the message line, 1 the game's own.
+    /// The forward view's word fades out after `fore_fade_seconds` in that view (0: never), in
+    /// steps of ever darker palette entries over its last second (just gone where the palette
+    /// has no darker entry), and comes back, dim, each time the view is looked at again; the
+    /// words of the other views stay for as long as their view is on.
     struct view_label_place {
         bool given = false; ///< the record has a `view_label` object
         int x = -1, y = -1;
         int colour = -1, dim_colour = -1;
         int font = 0;
+        int fore_fade_seconds = default_fore_fade_seconds;
         friend constexpr bool operator==(const view_label_place&, const view_label_place&) = default;
     } view_label;
     /// The gun's meter: a block of the picture bright while the gun is ready and dark from the top

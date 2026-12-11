@@ -90,6 +90,7 @@ private:
     present::presentation* drawing_ = nullptr;
     std::unique_ptr<render::renderer> renderer_;
     core::layout_space layout_; ///< of what is on display, as last fitted
+    std::uint64_t ticks_ = 0;   ///< the ticks the game has run (see `ui::screen_context::tick`)
     int per_unit_ = 1;          ///< pixels of the picture to a unit of it
     ui::screen_stack stack_;
     audio::cue_player* sound_ = nullptr;

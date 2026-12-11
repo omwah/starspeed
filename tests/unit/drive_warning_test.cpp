@@ -280,3 +280,107 @@ TEST(drive_warning, a_rush_that_leads_into_a_warning_plays_no_fall_and_the_warni
     EXPECT_EQ(r.frame(), 200) << "the warning hums the steady note, not the spin-up again";
     EXPECT_TRUE(warning->driving());
 }
+
+namespace {
+
+/// A page that is opened over a cockpit and does nothing.
+class page_over final : public ui::screen {
+public:
+    std::string_view name() const override { return "page_over"; }
+    ui::screen_action update(ui::screen_context&) override { return ui::screen_action::none(); }
+    void draw(ui::screen_context&) override {}
+};
+
+/// A meeting held in the drive (the flow of the rule `journey_meetings`) of 1000 frames that never engages, with a
+/// pause menu to open over it; or, with `warp` false, the plain warning of the original games.
+struct held_meeting {
+    std::unique_ptr<screens::combat_screen> screen;
+    explicit held_meeting(bool warp = true) {
+        auto a = test::cockpit_assets(screens::original_cockpit_layout());
+        a.approach = true;
+        a.drive_frames = 1000;
+        a.on_pause = [](std::shared_ptr<screens::combat_screen::assets::pause_request>, bool,
+                        bool) -> std::unique_ptr<ui::screen> { return std::make_unique<page_over>(); };
+        screen = std::make_unique<screens::combat_screen>(std::move(a), core::shared_rng(5));
+        screens::combat_screen::warning_plan plan;
+        plan.species = 3;
+        plan.level = 1;
+        plan.hail_key = true;
+        if (warp)
+            screen->meet_in_warp("Ships near.", std::move(plan));
+        else
+            screen->warn("Ships near.", std::move(plan));
+    }
+    int frames() const { return screen->warning_now()->frames; }
+    /// One update at the game's tick `tick`.
+    ui::screen_action at(rig& r, std::uint64_t tick, const char* code = nullptr) {
+        r.ctx.tick = tick;
+        return r.tick(*screen, code);
+    }
+};
+
+} // namespace
+
+TEST(drive_warning, the_ticks_a_page_was_over_a_meeting_held_in_the_drive_are_counted_into_its_time) {
+    rig r(klaxon_cues);
+    held_meeting m;
+    std::uint64_t tick = 1;
+    for (; tick <= 20; ++tick)
+        m.at(r, tick);
+    const int before = m.frames();
+    ASSERT_GT(before, 0);
+    // The cockpit is not updated for 140 ticks (a page is over it, and the game's tick goes on): when it is, its time has
+    // gone on by the frames those ticks make, 15 a second of 70 ticks, and its own tick's frame at most.
+    tick += 140;
+    m.at(r, tick);
+    EXPECT_GE(m.frames() - before, 30) << "the time under the page is counted";
+    EXPECT_LE(m.frames() - before, 32);
+    // Without a gap, a tick runs at most a frame, as it did.
+    const int then = m.frames();
+    m.at(r, ++tick);
+    EXPECT_LE(m.frames() - then, 1);
+}
+
+TEST(drive_warning, no_time_is_counted_where_the_game_keeps_no_tick_or_for_a_warning_that_is_not_a_meeting) {
+    rig r(klaxon_cues);
+    {
+        // (A host or a test that does not count ticks leaves the context's tick at 0: nothing is taken to have passed.)
+        held_meeting m;
+        for (int i = 0; i < 20; ++i)
+            m.at(r, 0);
+        const int before = m.frames();
+        for (int i = 0; i < 20; ++i)
+            m.at(r, 0);
+        EXPECT_LE(m.frames() - before, 6) << "twenty ticks, a frame in about every five";
+    }
+    {
+        // (A warning in the drive of the original games is held by what is over it, as ever.)
+        held_meeting w(false);
+        std::uint64_t tick = 1;
+        for (; tick <= 20; ++tick)
+            w.at(r, tick);
+        const int before = w.frames();
+        w.at(r, tick + 700);
+        EXPECT_LE(w.frames() - before, 1);
+    }
+}
+
+TEST(drive_warning, the_time_under_the_pause_menu_is_not_counted_but_that_under_any_other_page_is) {
+    rig r(klaxon_cues);
+    held_meeting m;
+    std::uint64_t tick = 1;
+    for (; tick <= 20; ++tick)
+        m.at(r, tick);
+    const int before = m.frames();
+    // The pause key opens the menu over the meeting; the menu is up for a quarter of a minute of ticks.
+    ASSERT_EQ(m.at(r, tick, "key:escape").what, ui::screen_action::kind::push);
+    tick += 70 * 15;
+    ASSERT_EQ(m.at(r, tick).what, ui::screen_action::kind::none);
+    EXPECT_LE(m.frames() - before, 2) << "nothing runs under the pause menu";
+    // A page of any other kind (the chart, the Settings, a file dialog) is over it as a later tick's gap is: counted.
+    const int then = m.frames();
+    tick += 140;
+    m.at(r, tick);
+    EXPECT_GE(m.frames() - then, 30);
+    EXPECT_LE(m.frames() - then, 32);
+}

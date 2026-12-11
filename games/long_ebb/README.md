@@ -295,7 +295,7 @@ craft have none of these.
 stop or full), the tug has maneuvering thrusters (the numbers `thruster_*` in
 `rules/fight_world.json`): `W` and `S` push it up and down along its own up axis, `A` and `D` left and right, `Q` and `E`
 roll it about its nose (on a gamepad the d-pad and the West and North buttons), and `R` and `F` give a burst forward
-and astern along the nose (the throttle is not moved by them). They are small forces on the tug's mass,
+and astern along the nose (the throttle is not moved by them). `O` hails (a fleet met on a journey, or the people of the system the tug is at), on a gamepad the right shoulder button. They are small forces on the tug's mass,
 scaled by its power cells and stopped at a modest speed; they ease in over a few frames (`thruster_ramp`), and when you
 let go the speed they gave fades gently, about 8% of what is left each frame (`thruster_settle`), as the roll does under the
 attitude hold. With the flight assist on it leaves the axis you push alone and lets the speed fade when you let go; with it off the tug coasts. The main drive only pushes ahead; the `F` burst is the
@@ -305,7 +305,7 @@ the retro thrusters catch up at one unit of speed a frame (`throttle_catch_up` 3
 rises with the keys and eases back after them; all four axes at their whole force is full; while you fly the fighter it reads the fighter's thrusters, and with the kamikaze craft it reads
 nothing), and the big dial on the left is the *Ebb clock*, a part in the eyes' bay: while one works its needle shows how far the
 forty days have run, its plate says `DAY n/40` and its lamp lights when a system is close to drowning; with none fitted the
-dial is an empty seat. (The part was the star compass; its id `star_compass` is kept for saves.) The speed is the slider's. `V` looks out of the four windows of the tug's cabin in turn (ahead, right, astern, left, clockwise, then ahead again; Alt-V is still the sound switch): only the picture changes, the tug, its sights and the radar do not, and one of four lamps over the console's keys lights to say which window you are at (the console's line also says it for a second and a half, "Looking astern.", and gives way to a warning). A small word at the top left of the view names it as well, so the four are easy to tell apart: `FORE` (a little dimmer), `STARBOARD`, `AFT` and `PORT`, and `TURRET` in the blaster turret's view; a launched craft's view has none. It can be switched off in the Settings, Display, View label (on by default); the words are `view_fore`, `view_starboard`, `view_aft`, `view_port` and `view_turret` in `content/fight_words.json` and the place and colours the `view_label` of `layouts/cockpit.json`. What moves in the view follows the window: the sky sweeps the same way in all four when the tug yaws, goes the other way in the aft window for a pitch or a roll, the stars' lines of speed run toward the middle astern and away from it ahead, and a blow shakes the view by the side of the view it comes from. To make room, some keys moved from the original games':
+dial is an empty seat. (The part was the star compass; its id `star_compass` is kept for saves.) The speed is the slider's. `V` looks out of the four windows of the tug's cabin in turn (ahead, right, astern, left, clockwise, then ahead again; Alt-V is still the sound switch): only the picture changes, the tug, its sights and the radar do not, and one of four lamps over the console's keys lights to say which window you are at (the console's line also says it for a second and a half, "Looking astern.", and gives way to a warning). A small word at the top left of the view names it as well, so the four are easy to tell apart: `FORE` (a little dimmer, and gone after ten seconds in the forward view; it comes back each time you look ahead again), `STARBOARD`, `AFT` and `PORT`, and `TURRET` in the blaster turret's view, which stay as long as the view is on; a launched craft's view has none. It can be switched off in the Settings, Display, View label (on by default); the words are `view_fore`, `view_starboard`, `view_aft`, `view_port` and `view_turret` in `content/fight_words.json` and the place, colours and fade (`fore_fade_seconds`, 10) the `view_label` of `layouts/cockpit.json`. What moves in the view follows the window: the sky sweeps the same way in all four when the tug yaws, goes the other way in the aft window for a pitch or a roll, the stars' lines of speed run toward the middle astern and away from it ahead, and a blow shakes the view by the side of the view it comes from. To make room, some keys moved from the original games':
 the spindrive is `J` (Alt-J the emergency spindrive), the jettison is Ctrl-J, the engine room is Tab, the fighter is `H`
 (Alt-H is still the attitude hold), the kamikaze is `M`, the recall is Ctrl-R, the match speed is Ctrl-M, the graphics
 detail is Ctrl-D, and the airplane steering has no key (Settings, Controls, Airplane control). `L` opens the Log (a page of the game's own, listed with its key under Mods in the Settings, Controls). The table is in
@@ -400,7 +400,7 @@ fight goes as it did.
    patrol runs beside you. Press O to hail it."), the klaxon sounds once a second, and the target's display shows one
    of the fleet's ships turning, as in Hyperspeed. The tug is not flown; the chart, the pause menu and the save keys
    answer.
-5. O hails the fleet, by radio and for nothing (the hail buoys are the probe's, on P). A fleet that decided not to
+5. O (or the gamepad's right shoulder button) hails the fleet, by radio and for nothing (the hail buoys are the probe's, on P). A fleet that decided not to
    attack answers, the tug drops out of the drive and the talk decides: a fight (the talk ends with `ebb:attack`) or
    the next leg, in the drive again. A fleet that decided to attack ignores the hail ("No reply to the hail."), and
    so does one with no talk: the tug stays in the drive, nothing is spent and the meeting goes on, except that the
@@ -410,7 +410,8 @@ fight goes as it did.
 6. Ten seconds (`meeting_seconds`) after the meeting began, whatever was done in it, a fleet that does not attack lets
    the tug go (it never left the drive: the drive view goes on for the legs that are left, and then the tug
    arrives); one that attacks opens its fight, an ambush, the tug dropping out of the drive into it with the fleet in
-   view. Away from a meeting, O at a system calls the people there at once, as the probe's talk does, with no buoy;
+   view. The ten seconds stand still only while the pause menu is open: with the chart, the Settings or a save dialog
+   over the meeting they run on, and the fleet's let-go or ambush comes as that screen is left. Away from a meeting, O at a system calls the people there at once, as the probe's talk does, with no buoy;
    P is the probe, which spends a buoy and brings up the system's page.
 
 Every talk is a call through the translator, never in person. At a system the call is from the tug to the people's hall

@@ -30,6 +30,10 @@ struct screen_context {
     audio::cue_player* sound = nullptr;          ///< where a screen starts sounds (null: none)
     const content::font* cockpit_font = nullptr; ///< the small lettering of the cockpit's messages (null: `font`)
     core::layout_space layout{};                 ///< the space of what is on display
+    /// The simulation tick the game is at, from 1 and counted for every tick the game runs, whichever screen is on top
+    /// (0 where a host or a test does not count: no time is taken to have passed under a screen then). A screen that is
+    /// covered by another reads from it how long it was covered.
+    std::uint64_t tick = 0;
 
     /// Starts the sound of this name (`games/common/audio/cue_names.h`), if there is a player.
     void play(std::string_view name) const {

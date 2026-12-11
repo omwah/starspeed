@@ -905,12 +905,14 @@ bool read_all(reader& in, const json& at, cockpit_layout& l) {
     if (const auto v = at.find("view_label"); v != at.end()) {
         auto& b = l.view_label;
         b.given = true;
-        if (!in.keys(*v, {"x", "y", "colour", "dim_colour", "font"}, "view_label") ||
+        if (!in.keys(*v, {"x", "y", "colour", "dim_colour", "font", "fore_fade_seconds"},
+                     "view_label") ||
             !in.number(*v, "x", 0, most_units, b.x, "view_label") ||
             !in.number(*v, "y", 0, most_units, b.y, "view_label") ||
             !in.number(*v, "colour", 0, 255, b.colour, "view_label") ||
             !in.number(*v, "dim_colour", 0, 255, b.dim_colour, "view_label") ||
-            !in.number(*v, "font", 0, 1, b.font, "view_label"))
+            !in.number(*v, "font", 0, 1, b.font, "view_label") ||
+            !in.number(*v, "fore_fade_seconds", 0, 3600, b.fore_fade_seconds, "view_label"))
             return false;
     }
     if (const auto s = at.find("slider"); s != at.end()) {
@@ -1230,6 +1232,8 @@ std::string write_cockpit_layout(const cockpit_layout& l) {
             out["view_label"]["dim_colour"] = v.dim_colour;
         if (v.font != 0)
             out["view_label"]["font"] = v.font;
+        if (v.fore_fade_seconds != default_fore_fade_seconds)
+            out["view_label"]["fore_fade_seconds"] = v.fore_fade_seconds;
     }
     out["meter"] = rect_json(l.meter);
     if (l.meter_full > 0)

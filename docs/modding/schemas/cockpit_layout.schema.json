@@ -81,7 +81,8 @@
         "y": {"description": "Where the word starts, down (default: the window's y + 3).", "$ref": "#/$defs/place"},
         "colour": {"description": "The palette entry of the word (default: the message line's colour).", "$ref": "#/$defs/colour"},
         "dim_colour": {"description": "The palette entry of the forward view's word (default: the palette's nearest entry that is darker than 'colour').", "$ref": "#/$defs/colour"},
-        "font": {"description": "0: the small font of the message line (the default); 1: the game's own font.", "type": "integer", "minimum": 0, "maximum": 1}
+        "font": {"description": "0: the small font of the message line (the default); 1: the game's own font.", "type": "integer", "minimum": 0, "maximum": 1},
+        "fore_fade_seconds": {"description": "How many seconds the forward view's word stays after the view comes on, before it fades out (default 10; 0: it never fades). It fades in steps of ever darker palette entries over the last second (just gone where the palette has no darker entry) and comes back, dim, each time the view is switched to again; the words of the other views stay for as long as their view is on.", "type": "integer", "minimum": 0, "maximum": 3600}
       }
     },
     "meter": {"description": "The gun's meter: a block of the picture bright while the gun is ready (default x 303, y 19, w 12, h 21). With `full` it drains in proportion.", "$ref": "#/$defs/meter_rect"},

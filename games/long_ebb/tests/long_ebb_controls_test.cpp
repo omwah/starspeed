@@ -98,6 +98,40 @@ TEST(long_ebb_controls, the_moved_actions_have_their_new_keys_and_the_originals_
     EXPECT_TRUE(actions.set_defaults("g", "flight.spindrive", {"key:x"}));
 }
 
+TEST(long_ebb_controls, the_hail_is_on_o_and_the_right_shoulder_button_and_that_button_clashes_with_nothing) {
+    using list = std::vector<input::input_code>;
+    const auto ebb_actions = long_ebb_actions();
+    const auto ebb = ebb_actions.defaults();
+    const auto original = ui::default_bindings();
+    // The game does not move the hail: it has the program's two codes.
+    EXPECT_EQ(ebb.codes("flight.hail"), (list{"key:o", "pad:right_shoulder"}));
+    EXPECT_EQ(original.codes("flight.hail"), (list{"key:o", "pad:right_shoulder"}));
+    // The button is the trading screen's list switch too, which is another screen, so no clash: those two actions
+    // are the only ones on it, and the one is of the fight, the other of the menus.
+    for (const auto& bound : {ebb, original}) {
+        std::vector<std::string> on_it;
+        for (const auto& [action, codes] : bound.all())
+            if (std::find(codes.begin(), codes.end(), "pad:right_shoulder") != codes.end())
+                on_it.push_back(action);
+        std::sort(on_it.begin(), on_it.end());
+        EXPECT_EQ(on_it, (std::vector<std::string>{"flight.hail", "trade.category"}));
+    }
+    EXPECT_EQ(ui::binding_conflicts(ebb, ebb_actions.table()), std::vector<std::string>{});
+    EXPECT_TRUE(ui::binding_conflicts(original).empty());
+    // A press of the button is the hail, as O is, in each game (and the left shoulder button is the roll's, not the hail's).
+    for (const auto& keys : {ebb, original}) {
+        for (const char* code : {"key:o", "pad:right_shoulder"}) {
+            input::input_state in(keys);
+            EXPECT_FALSE(controls::original_orders(in).hail);
+            in.handle({input::input_event::kind::button, code, true, 0, 0, false});
+            EXPECT_TRUE(controls::original_orders(in).hail) << code;
+        }
+        input::input_state left(keys);
+        left.handle({input::input_event::kind::button, "pad:left_shoulder", true, 0, 0, false});
+        EXPECT_FALSE(controls::original_orders(left).hail);
+    }
+}
+
 TEST(long_ebb_controls, v_asks_for_the_next_window_and_alt_v_is_the_sound_switchs_alone) {
     const auto actions = long_ebb_actions();
     {

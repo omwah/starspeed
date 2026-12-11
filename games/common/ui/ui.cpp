@@ -131,7 +131,7 @@ const std::vector<binding_entry>& binding_table() {
          1},
         {"flight.probe", {"key:p"}, "Fight: launch the probe (it looks for a system to answer)", 1},
         {"flight.hail",
-         {"key:o"},
+         {"key:o", "pad:right_shoulder"},
          "Fight: hail by radio, free (the fleet that is meeting the tug, in a game that has them)",
          1},
         {"flight.pause", {"key:escape", "pad:start"}, "Fight: the Pause menu", 1},

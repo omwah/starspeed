@@ -407,7 +407,7 @@ without `windows` has no window key.
   look are the layout's `view_label`, every key optional:
 
   ```json
-  "view_label": {"x": 72, "y": 18, "colour": 14, "dim_colour": 8, "font": 0}
+  "view_label": {"x": 72, "y": 18, "colour": 14, "dim_colour": 8, "font": 0, "fore_fade_seconds": 10}
   ```
 
   `x` and `y` are where the word starts (default: 4 and 3 units inside the top left corner of `window`; in the turret's view,
@@ -415,7 +415,14 @@ without `windows` has no window key.
   stays clear of it). `colour` is the palette entry of the word (default: the message line's colour) and `dim_colour` that of
   the forward view's (default: the palette's entry nearest to the same colour at 55 per cent that is darker than it, leaving out
   the glow's and the blinking lights' entries). `font` 0 is the small font of the message line, 1 the game's own. A place must be
-  inside the space; keep it inside the window's opening, clear of the picture's frame.
+  inside the space; keep it inside the window's opening, clear of the picture's frame. The forward view's word fades out
+  for good after `fore_fade_seconds` in that view (default 10; 0: it never fades; 0 to 3600), counted in the screen's own
+  frames of that view (15 a second, so 150 by default), and is shown again, dim, each time the view is switched back to
+  the forward one (a press of the window key, or a return from the turret or a craft). It fades over its last second in up
+  to three steps, each the palette's nearest entry to 55 per cent of the one before, as the default dim colour is (the
+  glow's and the blinking lights' entries left out); where the palette has no entry darker than the dim colour, or the
+  time is a second or less, it is just gone at the end. The words of the other views (STARBOARD, AFT, PORT, TURRET) never
+  fade. It only changes what is drawn: the fight, its hashes and its recordings are the same.
 - Only what is drawn follows the window, in the view of the ship (not in the blaster turret's or a craft's): the ships, the
   sky and the dust, the far-off bodies, the beams and the target's bracket (which is not drawn for a target behind the window)
   or the target's mark (`target_mark`, which has an arrow there).

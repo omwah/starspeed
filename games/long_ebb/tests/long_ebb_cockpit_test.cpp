@@ -6306,6 +6306,44 @@ TEST(long_ebb_cockpit, the_view_is_named_at_the_windows_top_left_in_each_window_
     drawn_with_label(game, true);
 }
 
+TEST(long_ebb_cockpit, the_forward_word_fades_after_ten_seconds_and_comes_back_with_the_view_the_others_stay) {
+    SKIP_WITHOUT_LARGE_FILES();
+    cockpit_game game("starspeed_long_ebb_view_label_fade");
+    ASSERT_TRUE(game.begin());
+    auto* const fight = game.fight(2, 0, 4);
+    ASSERT_NE(fight, nullptr);
+    const places p;
+    EXPECT_FALSE(p.layout.contains("view_label") && p.layout.at("view_label").contains("fore_fade_seconds"))
+        << "the layout leaves the ten seconds as they are";
+    const auto word = [&] {
+        return difference_of(drawn_with_label(game, false), drawn_with_label(game, true)).count;
+    };
+    // The window ahead, first from the eye: FORE is there, dim.
+    EXPECT_GT(word(), 40) << "FORE at the start";
+    game.walk->run_ticks(70 * 9);
+    EXPECT_GT(word(), 40) << "and at nine seconds";
+    game.walk->run_ticks(70 * 2);
+    EXPECT_EQ(word(), 0) << "gone after ten";
+    // The key for the next window: the one ahead (the first press), FORE again, which goes after its own ten seconds.
+    ASSERT_TRUE(press(*game.walk, "key:v"));
+    game.walk->run_ticks(4);
+    EXPECT_GT(word(), 40) << "FORE comes back with the view";
+    game.walk->run_ticks(70 * 11);
+    EXPECT_EQ(word(), 0);
+    // The windows at the sides and astern keep their words, for as long as they are looked out of.
+    for (int w = 0; w < 3; ++w) {
+        ASSERT_TRUE(press(*game.walk, "key:v"));
+        game.walk->run_ticks(4);
+        EXPECT_GT(word(), 40) << "a side word";
+        game.walk->run_ticks(70 * 25);
+        EXPECT_GT(word(), 40) << "a side word is still there after twenty-five seconds";
+    }
+    ASSERT_TRUE(press(*game.walk, "key:v"));
+    game.walk->run_ticks(4);
+    EXPECT_GT(word(), 40) << "FORE again at the first window";
+    drawn_with_label(game, true);
+}
+
 TEST(long_ebb_cockpit, a_craft_has_no_label_and_the_setting_off_draws_nothing_anywhere) {
     SKIP_WITHOUT_LARGE_FILES();
     cockpit_game game("starspeed_long_ebb_view_label_craft");
