@@ -1,29 +1,64 @@
 #include "games/common/combat/fight_pace.h"
 
+#include <algorithm>
 #include <array>
 
 namespace starspeed::games::combat {
 
 namespace {
 
-/// The player's ship faster than the pace has it: its top speed, its thrust and the catch-up of
-/// its retro thrusters, by `tug_speed_percent`. (`thrust_power_ref` and `hold_power_ref` are read
-/// at the top speed's percent, so the thrust keeps its share of the power and the torque is as it
-/// was.)
-void apply_tug_speed(fight_world& world) {
-    const int tug = world.tug_speed_percent;
-    if (tug == 100)
+/// The most speed a ship may have, in speed units: the top speed of the player's ship is cut there
+/// (`combat_screen::apply_engines`), and a launched craft's is cut at the same place.
+constexpr long long fastest_ship = 32767;
+
+/// Every ship faster than the files have it, by `ship_speed_percent`: the player's ship's top
+/// speed, thrust and retro catch-up, and the speeds the recall and the Wingman fly at.
+/// (`thrust_power_ref` and `hold_power_ref` are read at the top speed's percent, so the thrust
+/// keeps its share of the power and the torque is as it was.) The craft's own numbers are done
+/// with the pace, in `speed_craft`.
+void apply_ship_speed(fight_world& world) {
+    const int ships = world.ship_speed_percent;
+    if (ships == 100)
         return;
-    for (const auto member : {&fight_world::player_speed_percent, &fight_world::thrust_accel,
-                              &fight_world::throttle_catch_up})
-        world.*member = at_pace(world.*member, tug);
+    for (const auto member :
+         {&fight_world::player_speed_percent, &fight_world::thrust_accel,
+          &fight_world::throttle_catch_up, &fight_world::recall_speed, &fight_world::wingman_speed,
+          &fight_world::wingman_tug_speed})
+        world.*member = at_pace(world.*member, ships);
+}
+
+/// The launched craft's speeds at the ships' percent and then the pace. A top speed cut at
+/// `fastest_ship` takes the acceleration down with it, by as much, so that the craft still takes
+/// the time to its top speed that the percent says.
+void speed_craft(fight_shape& shape, int ships, int pace) {
+    if (ships == 100 && pace == 100)
+        return;
+    for (auto& craft : shape.launch_types) {
+        const auto faster = [&](int value) {
+            return static_cast<long long>(at_pace(at_pace(value, ships), pace));
+        };
+        const long long top = faster(craft.top_speed);
+        long long accel = faster(craft.accel);
+        long long speed = faster(craft.speed);
+        long long kept = top;
+        if (ships != 100) {
+            kept = std::min(top, fastest_ship);
+            speed = std::min(speed, fastest_ship);
+            if (top > kept)
+                accel = accel * kept / top;
+        }
+        craft.speed = static_cast<int>(speed);
+        craft.top_speed = static_cast<int>(kept);
+        craft.accel = static_cast<int>(accel);
+    }
 }
 
 } // namespace
 
 void apply_pace(fight_numbers& numbers, fight_world& world, fight_shape& shape) {
     const int pace = world.pace_percent;
-    apply_tug_speed(world);
+    apply_ship_speed(world);
+    speed_craft(shape, world.ship_speed_percent, pace);
     if (pace == 100)
         return;
     constexpr std::array paced_numbers{
@@ -57,11 +92,6 @@ void apply_pace(fight_numbers& numbers, fight_world& world, fight_shape& shape) 
     };
     for (const auto member : paced_world)
         world.*member = at_pace(world.*member, pace);
-    for (auto& craft : shape.launch_types) {
-        craft.speed = at_pace(craft.speed, pace);
-        craft.top_speed = at_pace(craft.top_speed, pace);
-        craft.accel = at_pace(craft.accel, pace);
-    }
 }
 
 } // namespace starspeed::games::combat

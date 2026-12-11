@@ -15,6 +15,10 @@
 -- THE PACE. Every speed, acceleration and distance written here is for a fight at a pace of 100; `paced` takes it to the
 -- pace the game's rules give (`pace_percent` in `rules/fight_world.json`), so that the one number there makes the whole
 -- fight faster and bigger by as much. Turns, times (frames), sizes, hit points and damage are not paced.
+-- THE SHIPS' SPEED. A ship's top speed and its `accel` are also taken at `ship_speed_percent` of the same file
+-- (`sped`), as the tug's and the craft's are, so that the ships keep their proportions when every ship is made faster:
+-- each takes the time it took to reach its top speed and to stop, over that many times the distance. Bolts, turns,
+-- ranges and gaps are not.
 --
 -- The ships fly by thrust, as the tug does with its flight assist on (`thrust_flight`): a ship's velocity is its own,
 -- turning leaves it where it was, and each frame its engines move it by at most `accel` toward the nose times the speed
@@ -37,6 +41,15 @@ local ss = starspeed
 
 -- A speed, an acceleration or a distance of this file, at the fight's pace.
 local function paced(n) return n * fight.pace // 100 end
+
+-- The most speed a ship may have (the tug's top speed is cut there too).
+local FASTEST = 32767
+
+-- A speed or an acceleration of a ship's own, at the ships' percent (`ship_speed_percent` in `rules/fight_world.json`,
+-- 100 unless the game says: every ship's top speed and the engines that take it there and back, so that a ship takes the
+-- time to its top speed and to stop that it did, over that many times the distance) and then at the pace. Not a bolt's
+-- speed, a turn or a distance.
+local function sped(n) return (n * fight.ship_speed // 100) * fight.pace // 100 end
 
 -- The ships' numbers: hull (a ship is gone when it has taken twice its hull; the tug's lance does 150 a hit with its
 -- two lenses and a shot comes every 0.35 seconds, so a hammer takes some forty-three hits, a skiff seventeen and a spark
@@ -70,6 +83,9 @@ local bolts = {
 
 -- How fast a bolt flies (units a second: 125 a frame, at a pace of 100).
 local BOLT_SPEED = 1000
+
+-- The furthest from a ship that the place it aims its bolt at is taken (`bolt_place`), well inside the world.
+local AIM_REACH = 1000000
 
 -- The share (percent) of the tug's own velocity (or a craft's) that a ship leads when it fires: none.
 local TARGET_LEAD = 0
@@ -107,11 +123,14 @@ local function ship_at(kind, species, x, y, z, heading)
   local s = fight.object(n)
   local stats = ships[kind]
   s.category, s.owner, s.model = 5, species, stats.model
-  local top = paced(stats.top_speed)
+  local top, accel = sped(stats.top_speed), sped(stats.accel)
+  -- (A top speed cut at FASTEST takes the engines down with it, so the time to reach it is the one the percent says.)
+  if top > FASTEST then top, accel = FASTEST, accel * FASTEST // top end
+  if stats.accel > 0 and accel < 1 then accel = 1 end
   s.hull, s.radius, s.top_speed, s.turn_rate = stats.hull, stats.radius, top, stats.turn_rate
   s.mass = stats.mass
   s.hold_mass = stats.hold_mass or 0
-  s.accel = paced(stats.accel)
+  s.accel = accel
   s.thrust_flight = stats.accel > 0 and 1 or 0
   s.bank_gain, s.bank_limit = BANK_GAIN, BANK_LIMIT
   s.x, s.y, s.z = x, y, z
@@ -192,6 +211,10 @@ local function bolt_place(i, at)
     local far = length(x, y, z)
     x, y, z = dx + vx * far // bolt_speed, dy + vy * far // bolt_speed, dz + vz * far // bolt_speed
   end
+  -- (A ship faster than its bolt has no place that the bolt meets: the guess grows with every go and could leave
+  -- the world, which the engine refuses. Only the way matters, so what is past AIM_REACH is brought back along it.)
+  local far = length(x, y, z)
+  if far > AIM_REACH then x, y, z = x * AIM_REACH // far, y * AIM_REACH // far, z * AIM_REACH // far end
   return s.x + x, s.y + y, s.z + z
 end
 
@@ -392,7 +415,7 @@ local function hammer_thinks(i, s)
   if a.gap < paced(HAMMER_NEAR) then
     -- (Close in and not lined up: it goes on the way it is going, and out.)
     local v = fight.velocity(i)
-    if v.x * dx + v.y * dy + v.z * dz < 0 and length(v.x, v.y, v.z) > paced(FOLLOW_PACE) then
+    if v.x * dx + v.y * dy + v.z * dz < 0 and length(v.x, v.y, v.z) > sped(FOLLOW_PACE) then
       take_line(s, v.x, v.y, v.z)
     else
       take_line(s, -dx, -dy, -dz)
@@ -435,13 +458,13 @@ local function spark_thinks(i, s)
     local gap = fight.aim_at(i, hammers.leader).gap
     if gap > paced(FORMATION_GAP) then
       local far = math.max(1, fight.distance(i, hammers.leader))
-      local close = slowing(s, gap - paced(FORMATION_GAP), paced(60))
+      local close = slowing(s, gap - paced(FORMATION_GAP), sped(60))
       vx = vx + (head.x - s.x) * close // far
       vy = vy + (head.y - s.y) * close // far
       vz = vz + (head.z - s.z) * close // far
     end
     local way = length(vx, vy, vz)
-    if way >= paced(FOLLOW_PACE) then
+    if way >= sped(FOLLOW_PACE) then
       head_for(i, s.x + vx * 8, s.y + vy * 8, s.z + vz * 8, 2)
     else
       local x, y, z = bolt_place(i, 0)

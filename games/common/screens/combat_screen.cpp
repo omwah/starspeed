@@ -3213,9 +3213,12 @@ void combat_screen::draw_missile_gauges(const cockpit_layout::missile_place& pla
     craft.hull_rise = std::clamp(left * rise / hull, 0, 0x7FFF);
     // (The speed's piece is whole at 200 and a faster craft's rises past it, as in the original
     // games, unless the place says at what speed it is whole: then it stops there.)
-    // (Both are speeds of the game's files, so a fight with a pace reads them at it.)
-    const int whole = combat::at_pace(place.speed_full > 0 ? place.speed_full : 200,
-                                      assets_.world_numbers.pace_percent);
+    // (Both are speeds of the game's files, so a fight with a pace reads them at it, and at the
+    // ships' speed percent, which the craft are made at.)
+    const int whole = combat::at_pace(
+        combat::at_pace(place.speed_full > 0 ? place.speed_full : 200,
+                        assets_.world_numbers.ship_speed_percent),
+        assets_.world_numbers.pace_percent);
     craft.speed_rise =
         (place.speed_full > 0 ? std::clamp<int>(m.speed, 0, whole) : m.speed) * rise / whole;
     // The blasters' charge, for a craft that has blasters.

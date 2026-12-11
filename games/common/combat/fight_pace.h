@@ -30,8 +30,16 @@ constexpr int at_pace(int value, int pace) {
 /// put out of its bay with, what bumps, hits and blasts show and do, the escape pod, scenery and
 /// gravity.
 ///
-/// Also done here: the player's ship's top speed, thrust and retro catch-up are taken at
-/// `tug_speed_percent` (100: they are not), whatever the pace is.
+/// Also done here: every ship at `ship_speed_percent` (100: nothing is changed), whatever the pace
+/// is, before it. Multiplied by it: the player's ship's top speed (`player_speed_percent`), thrust
+/// (`thrust_accel`) and retro catch-up (`throttle_catch_up`); each launched craft's `speed`,
+/// `top_speed` and `accel` (the top speed cut at 32767 speed units, as the player's is, and the
+/// acceleration with it); the speeds the recall and the Wingman fly a craft or the tug at
+/// (`recall_speed`, `wingman_speed`, `wingman_tug_speed`; the Wingman's step is read at it where
+/// it is taken). A species written in Lua reads `fight.ship_speed` for its own ships. Not shots,
+/// the probe, turns, the thrusters' speeds, `recall_close_speed`, distances, times, masses or
+/// what a ram costs: a ship takes the same time to its top speed and to stop, over that many
+/// times the distance. `world.ship_speed_percent` is left as it is.
 void apply_pace(fight_numbers& numbers, fight_world& world, fight_shape& shape);
 
 } // namespace starspeed::games::combat

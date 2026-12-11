@@ -15,7 +15,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "README.md"
 generator = "hand-written"
-sha256 = "d87c11e5a519e324b1750c39a127ce5772ae7b6b9d32bef0ddd95669250a0b4c"
+sha256 = "bb1b865530f76ce9972ee6a526e84c38437015aa58d7209c9d3338dadc2ac37e"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1391,7 +1391,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "rules/fight_world.json"
 generator = "hand-written"
-sha256 = "4f4e618d78d59a65fbf9c0fc7578b4b261fe4fd492a69abb07997beab77df733"
+sha256 = "2ccf8513bd19304410435e3dfbb24ae1991b96b4d761feb2e3525c763f51c1e3"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1682,7 +1682,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "scripts/fights.lua"
 generator = "hand-written"
-sha256 = "cab73844dc0d1e480242c8b6681acd06dd67e8744fd4f9cb0e7e0205b18bca9c"
+sha256 = "43e04cfec586f2291dc5c59371353bda1c54756bf31a8665b91560b8111a37df"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1946,7 +1946,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_speed_test.cpp"
 generator = "hand-written"
-sha256 = "a8c5ab34a634d91c993c2c52886c617657ad4d7462b0d1d25c83bee432fcf3f4"
+sha256 = "caae366f27e3e19892c94a65365276702d19e8a060e6dd3c3f498b18327c8d0d"
 licence = "MIT"
 
 [[file]]
@@ -2460,7 +2460,7 @@ licence = "MIT"
 [[file]]
 path = "tools/speed_report.md"
 generator = "hand-written"
-sha256 = "2e359a63e69cb330d83b10462fecde10bd1af42ea52ec373a6ed4233b7463427"
+sha256 = "35b65e5938b462dac4327c99acbb195b7dd93a457514b68e759bb3a71680d1ff"
 licence = "CC0-1.0"
 
 [[file]]

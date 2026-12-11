@@ -3232,7 +3232,8 @@ int wide_world::wingman_fly(int chosen) {
     const std::int32_t ticks = std::max(1, env_.frame_ticks);
     me.want_yaw = std::clamp(yaw, -turn, turn) * ticks;
     me.want_pitch = std::clamp(pitch, -turn, turn) * ticks;
-    const std::int32_t step = at_pace(wingman_speed_step, numbers_.pace_percent);
+    const std::int32_t step =
+        at_pace(at_pace(wingman_speed_step, numbers_.ship_speed_percent), numbers_.pace_percent);
     me.speed =
         me.speed < speed ? std::min(speed, me.speed + step) : std::max(speed, me.speed - step);
 

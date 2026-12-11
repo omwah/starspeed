@@ -188,14 +188,19 @@ the top speed and add no thrust, so the faster tug takes as much longer to reach
 speeds are in `scripts/fights.lua`, and the launched craft's in `rules/fight_shape.json`. The enemy ships fly by thrust, as
 the tug does: turning leaves a ship's velocity where it was, and it takes its engines (`accel`) to change it.
 
-**The speed switch.** `tug_speed_percent` in `rules/fight_world.json` (100: off, as the game is)
-takes the tug's top speed, thrust and retro catch-up to that percent, and nothing else: the tug
-takes the same three seconds to its top and six to stop from it, over that many times the
-distance. At 1150 the farthest base is passed in about 31 seconds from rest (it is about five
-minutes at 100) and a stop at it takes three seconds more. The other ships, the craft, the
-maneuvering thrusters, the damage a ram costs and the shots are as they are, so a faster tug rams
-harder, outruns a hammer and passes the gnat; `tools/speed_report.md` has the times, and what each
-speed-bound number does at 1150.
+**The ships' speed.** `ship_speed_percent` in `rules/fight_world.json` (100: off, as the game is)
+takes every ship's top speed and the engines that bring it there and back to that percent: the
+tug's top speed, thrust and retro catch-up, each enemy ship's `top_speed` and `accel` in
+`scripts/fights.lua` (the script reads it as `fight.ship_speed`), the launched craft's speed, top
+speed and acceleration in `rules/fight_shape.json`, and the speeds the recall and the Wingman fly
+them at. Each ship takes the same time to its top speed and to stop from it, over that many times
+the distance (the tug takes three seconds to its top and six to stop at any setting). The shots,
+the probe, the turns, the maneuvering thrusters, the sights, the leash and every distance are as
+they are, so the ships keep their proportions to each other and the shots do not. At 1150 the
+farthest base is passed in about 31 seconds from rest (it is about five minutes at 100) and a stop
+at it takes three seconds more. A ram costs by the closing speed and the ships lead none of the
+tug's way, so a faster fight rams harder and its crossing ships escape the bolts;
+`tools/speed_report.md` has the times, and what each speed-bound number does at 1150.
 
 ## Masses
 

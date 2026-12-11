@@ -84,7 +84,7 @@ Rigid bumps (see "Rigid bumps" below):
 | `thrust_power_ref` | with `thrust_accel`: the power capacity (the player's top speed before `player_speed_percent`) at which the engines have the whole thrust; with power `p` they have `thrust_accel * min(p, thrust_power_ref) / thrust_power_ref`. 0: no tie to power | 0 to 32767 | 0 |
 | `player_speed_percent` | the player's top speed in a fight as a percent of its ship's power (the power the working parts give). Only the player's ship has it: a launched craft and the other ships keep their own speeds. `thrust_power_ref` and `hold_power_ref` stay in the ship's power, so this changes the top speed and not the thrust or the torque; the cockpit's speed slider shows the speed at the same share, so its `full` stays in power too | 1 to 1000 | 100 |
 | `pace_percent` | how fast the fights are: speeds, accelerations and the distances flown over are taken at this percent ([more](#the-pace-of-a-fight)) | 50 to 400 | 100 |
-| `tug_speed_percent` | how much faster than the other ships the player's ship is: its top speed (`player_speed_percent`), its thrust (`thrust_accel`) and the retro catch-up (`throttle_catch_up`) are taken at this percent, and nothing else ([more](#the-players-ship-faster)) | 1 to 5000 | 100 |
+| `ship_speed_percent` | how fast every ship flies, in percent of what the files give: the player's top speed, thrust and retro catch-up, each launched craft's speed, top speed and acceleration, the recall's and the Wingman's speeds, and a Lua species' own ships (`fight.ship_speed`); not shots, turns, the thrusters or any distance ([more](#every-ship-faster)) | 1 to 5000 | 100 |
 | `reverse_fraction` | with `thrust_accel` and the assist off: per mille of the thrust the engines have pointing backward, used with the throttle at its least to take off forward motion along the nose. 0: none | 0 to 1000 | 0 |
 | `bolt_mass` | the mass of a bolt in thousandths of a mass unit; a bolt that strikes gives the body its momentum (see "Shots, blasts and recoil"). 0: none | 0 to 1000000 | 0 |
 | `blaster_bolt_mass` | the mass of a bolt of the blasters of a launched craft that is flown (a fighter), in the same thousandths: its recoil and the push on what it strikes follow from it. Damage, speed, life and all other bolts are the same. 0: `bolt_mass` | 0 to 1000000 | 0 |
@@ -671,33 +671,44 @@ Not taken: times (shot lives, cooldowns, timers), turn rates, sizes and places o
 masses, `damage_ref_speed` and `damage_floor_speed` (so a ram at the same share of top speed costs more at a faster
 pace), the push a craft is put out of its bay with, what a bump, a hit or a blast does and shows, the escape pod, the
 drive and arrival motions, scenery, sky and gravity. A species written in Lua takes its own speeds and distances at
-`fight.pace`; a species built into the program has numbers of its own, which are not paced.
+`fight.pace` (and its ships' at `fight.ship_speed` too); a species built into the program has
+numbers of its own, which are not paced.
 
 Each paced number is cut to a whole number, so a very small one (an `accel` of 1) does not take every pace exactly.
 
-## The player's ship faster
+## Every ship faster
 
-`tug_speed_percent` makes the player's ship faster than the fight's pace has it, with one number,
-as each fight is made (with the pace, to the same copies of the game's numbers). Taken at it, and
-nothing else:
+`ship_speed_percent` makes every ship faster than the files have it, with one number, as each fight
+is made (before the pace, to the same copies of the game's numbers), so that the ships keep their
+proportions. Taken at it:
 
-- `player_speed_percent`: the top speed the ship's power makes. The speed slider follows by
-  itself, and `thrust_power_ref` and `hold_power_ref` are read at it, so the thrust and the torque
-  keep their share of the power (a top speed is cut at 32767 speed units, and so are those
-  references, so they keep it at a very high percent too).
-- `thrust_accel`: the most the engines change the velocity in a frame.
-- `throttle_catch_up`: the most the retro thrusters take off the speed along the nose in a frame.
+- the player's ship: `player_speed_percent` (the top speed the ship's power makes; the speed slider
+  follows by itself, and `thrust_power_ref` and `hold_power_ref` are read at it, so the thrust and
+  the torque keep their share of the power; a top speed is cut at 32767 speed units, and so are
+  those references, so they keep it at a very high percent too), `thrust_accel` (the most the
+  engines change the velocity in a frame) and `throttle_catch_up` (the most the retro thrusters
+  take off the speed along the nose in a frame)
+- each launched craft of `rules/fight_shape.json`: `speed`, `top_speed` and `accel`. A top speed is
+  cut at 32767 as the player's is, and `accel` is taken down by as much, so the craft still takes
+  the time to its top speed that the percent says
+- the speeds a craft or the tug is flown at by the game: `recall_speed`, `wingman_speed` and
+  `wingman_tug_speed`, and the step the Wingman's craft changes its speed by (its acceleration)
+- the species written in Lua: a script reads `fight.ship_speed` and takes the top speed and the
+  `accel` of each ship it makes (and the speeds it compares them with) at it
 
-So the ship takes as long to reach its top speed and to stop from it as it did, and flies as many
-times farther in each as the percent says: 1000 is ten times the speed, the thrust and the
-braking, over ten times the distance in the same times to the top and to stop (The Long Ebb's tug,
-which takes three seconds to its top and six to stop, still takes three and six). Left as
-they are: the other ships, a launched craft, the maneuvering thrusters (`thruster_top` too), the
-turn, the masses, what a ram costs (`damage_ref_speed` and `damage_floor_speed`: a faster ship
-rams harder), the shots and the throttle's step (a key moves it as many speed units as before). To
-make a ship faster and no stronger, `player_speed_percent` alone raises the top speed and leaves
-the thrust and the braking: the ship then takes as many times longer to reach and to leave its
-speed. 100: nothing is changed.
+So each ship takes as long to reach its top speed and to stop from it as it did, and flies as many
+times farther in each as the percent says: 1000 is ten times the speed, the thrust and the braking,
+over ten times the distance, in the same times (The Long Ebb's tug, which takes three seconds to its
+top and six to stop, still takes three and six, and so does each of the enemy ships and the craft).
+Left as they are: shots and bolts (`gun_speed`, `bolt_speed`, a script's bolt speed), the probe,
+turns, the maneuvering thrusters (`thruster_top` too) and the craft's, `recall_close_speed`, the
+push a craft is put out of its bay with, every distance (sights, the leash, how far a bolt is
+aimed, the reach of the Gunner and the Wingman), times, masses, what a ram costs
+(`damage_ref_speed` and `damage_floor_speed`: a faster ship rams harder) and the throttle's step (a
+key moves it as many speed units as before). The percent may be under 100 as well: the ships are
+slower. To make the player's ship alone faster and no stronger, `player_speed_percent` raises the
+top speed and leaves the thrust and the braking: the ship then takes as many times longer to reach
+and to leave its speed. 100: nothing is changed.
 
 ## How fast it is
 

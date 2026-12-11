@@ -370,10 +370,13 @@ int wide_sound(lua_State* s, const std::weak_ptr<binding>& weak, int) {
     return 0;
 }
 
-/// The values only a wide fight's `fight` has: `wide`, true, and `pace`, the fight's pace in
-/// percent (`fight_world::pace_percent`), which a script's own speeds and distances are taken at.
+/// The values only a wide fight's `fight` has: `wide`, true, `pace`, the fight's pace in percent
+/// (`fight_world::pace_percent`), which a script's own speeds and distances are taken at, and
+/// `ship_speed`, the percent its ships' top speeds and accelerations are taken at as well
+/// (`fight_world::ship_speed_percent`).
 constexpr const char* wide_flag_name = "wide";
 constexpr const char* wide_pace_name = "pace";
+constexpr const char* wide_ship_speed_name = "ship_speed";
 
 /// The functions only a wide fight has.
 const fight_function wide_only_functions[] = {
@@ -654,6 +657,10 @@ void binding::make(const std::shared_ptr<binding>& self) {
         }
         if (std::strcmp(name, wide_pace_name) == 0) {
             lua_pushinteger(s, w.numbers().pace_percent);
+            return 1;
+        }
+        if (std::strcmp(name, wide_ship_speed_name) == 0) {
+            lua_pushinteger(s, w.numbers().ship_speed_percent);
             return 1;
         }
         for (const auto& value : fight_values)
@@ -950,6 +957,7 @@ std::vector<std::string_view> wide_fight_names() {
         names.push_back(function.name);
     names.push_back(wide_flag_name);
     names.push_back(wide_pace_name);
+    names.push_back(wide_ship_speed_name);
     return names;
 }
 
