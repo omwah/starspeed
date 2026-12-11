@@ -545,3 +545,89 @@ TEST(wide_recall, a_craft_recalled_to_a_ship_in_the_final_approach_flies_through
     EXPECT_TRUE(cradle.first) << "the craft arrived and was taken aboard";
     EXPECT_EQ(cradle.second, 0);
 }
+
+// ---- a fighter that is left -------------------------------------------------------------------
+
+namespace {
+
+fight_world station_numbers() {
+    auto n = recall_numbers();
+    n.craft_station = 1100;
+    return n;
+}
+
+struct attitude {
+    wide::angle heading, pitch, roll;
+    bool operator==(const attitude&) const = default;
+};
+
+attitude attitude_of(const wide::body& o) {
+    return {o.heading, o.pitch, o.roll};
+}
+
+/// A hornet flown from `start` (whole units from the tug), turned to `own` and then left, while the
+/// tug points `tug_way`.
+int leave_hornet(arena& a, std::array<int, 3> start, const attitude& own, const attitude& tug_way) {
+    a.at(0).set_angles(tug_way.heading, tug_way.pitch, tug_way.roll);
+    const int n = a.fly(2, start);
+    a.at(n).set_angles(own.heading, own.pitch, own.roll);
+    a.frame(); // (the view is on it: it counts as flown)
+    EXPECT_NE(a.at(n).flown, 0);
+    a.w.viewpoint = 0;
+    EXPECT_TRUE(a.w.keeps_station(n));
+    return n;
+}
+
+} // namespace
+
+TEST(wide_station, a_hornet_left_at_its_place_keeps_its_heading_pitch_and_roll_as_the_tug_turns) {
+    arena a(station_numbers());
+    const attitude own{0x30000000, 0x0A000000, 0x05000000};
+    // (Its first place, to the right of the tug and a quarter of the way up.)
+    const int n = leave_hornet(a, {1100, 0, 275}, own, {0, 0, 0});
+    ASSERT_LE(a.w.distance(0, n) / unit, 1200);
+    for (int f = 0; f < 300; ++f) {
+        a.w.set_turning(0, {400, 150, 60});
+        a.frame();
+        ASSERT_TRUE(a.w.keeps_station(n)) << "frame " << f;
+        ASSERT_EQ(attitude_of(a.at(n)), own) << "it turned on frame " << f;
+        EXPECT_EQ(a.at(n).want_yaw, 0);
+        EXPECT_EQ(a.at(n).want_pitch, 0);
+    }
+    EXPECT_NE(attitude_of(a.at(0)), attitude_of(a.at(n))) << "the tug has turned away from it";
+}
+
+TEST(wide_station, it_still_holds_its_place_as_the_tug_turns_and_goes) {
+    arena a(station_numbers());
+    const attitude own{0x30000000, 0x0A000000, 0x05000000};
+    const int n = leave_hornet(a, {1100, 0, 275}, own, {0, 0, 0});
+    a.at(0).speed = 30;
+    int most = 0;
+    for (int f = 0; f < 400; ++f) {
+        a.w.set_turning(0, {300, 40, 0});
+        a.frame();
+        most = std::max<int>(most, static_cast<int>(a.w.distance(0, n) / unit));
+    }
+    EXPECT_LT(most, 2400) << "it goes with the tug, whichever way the tug points";
+    EXPECT_LT(a.w.distance(0, n) / unit, 1500);
+    EXPECT_EQ(attitude_of(a.at(n)), own);
+}
+
+TEST(wide_station, a_hornet_left_far_off_flies_nose_first_and_keeps_the_heading_it_ends_with) {
+    arena a(station_numbers());
+    const attitude own{0x30000000, 0x0A000000, 0x05000000};
+    const int n = leave_hornet(a, {-2500, 2500, 800}, own, {0x50000000, 0, 0});
+    for (int f = 0; f < 1500; ++f) {
+        a.frame();
+        ASSERT_TRUE(a.w.keeps_station(n)) << "frame " << f;
+    }
+    ASSERT_LT(a.w.distance(0, n) / unit, 1500) << "it is at its place";
+    const auto kept = attitude_of(a.at(n));
+    EXPECT_NE(kept, own) << "it flew nose first on the way";
+    for (int f = 0; f < 200; ++f) {
+        a.w.set_turning(0, {500, -200, 100});
+        a.frame();
+        ASSERT_EQ(attitude_of(a.at(n)), kept) << "it turned on frame " << f;
+    }
+    EXPECT_NE(kept, attitude_of(a.at(0)));
+}

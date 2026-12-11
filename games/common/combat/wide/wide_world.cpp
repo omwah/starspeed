@@ -2877,11 +2877,8 @@ void wide_world::station_step(int index) {
         o.drift = velocity_of(tug);
         return;
     }
-    // There: it lies as the ship does and goes with its place.
-    const i64 step =
-        std::max<i64>(abs64(o.turn_rate), 2048) * to_angle / std::max(1, env_.frame_ticks);
-    o.set_angles(turned_toward(o.heading, tug.heading, step),
-                 turned_toward(o.pitch, tug.pitch, step), turned_toward(o.roll, tug.roll, step));
+    // There: it keeps the heading, pitch and roll it has (whatever it ended its flight with, or
+    // had when its pilot left it) and goes with its place.
     o.want_yaw = o.want_pitch = 0;
     o.speed = 0;
     const i64 v = away <= tolerance ? 0 : std::min(fast, close + away / 4);

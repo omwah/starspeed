@@ -586,8 +586,9 @@ fight that it fires. Its state is in the fight's hash only while it is at work.
 
 With `craft_station` above 0 a fighter craft that the player has flown and then left (for the ship or the turret) does not
 fly on: it flies back, round the ship's hull if need be, to a place `craft_station` units from the ship's middle (to the
-right, the left or above, one for each of up to four), lies as the ship lies and goes with it, at no more than
-`recall_speed` and `recall_close_speed` near its place. It does not fire, the leash leaves it alone, and the player has it
+right, the left or above, one for each of up to four) and goes with it, at no more than
+`recall_speed` and `recall_close_speed` near its place. It flies nose first on the way and, once at its place, keeps the
+heading, pitch and roll it has: it does not turn to the ship's, whichever way the ship turns. It does not fire, the leash leaves it alone, and the player has it
 back by turning the view to it. The recall's numbers (`recall_tolerance`) apply to its place. Missiles are as they were.
 
 ## A fighter that flies by itself

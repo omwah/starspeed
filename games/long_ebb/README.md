@@ -332,7 +332,7 @@ firing." the first time in a fight. Alone it destroys no ship of the three fleet
 (`tests/long_ebb_gunner_test.cpp`, `EBB_GUNNER_REPORT`).
 
 **A hornet you leave** comes back and keeps a place by the tug (`craft_station` of `rules/fight_world.json`, 1100 from
-its middle), going with it and not firing; turn the view to it to fly it again. A maul flies on as before.
+its middle), going with it, keeping the way it pointed when you left it, and not firing; turn the view to it to fly it again. A maul flies on as before.
 
 **The Wingman.** With a working Wingman in the eyes (`mind` of the fighter in `rules/ship.json`), a hornet you have
 launched fights by itself while you are not flying it. It never launches one. With a target chosen it attacks that ship;
