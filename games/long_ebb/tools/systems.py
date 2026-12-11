@@ -8,7 +8,7 @@ Every place but Harbour shows its world and its sun as the cockpit shows them: s
 the two out large with the cockpit's own sums and writes them to the build folder, which has to be run
 first (python3 tools/system_bodies.py . tools/build), and the scene stands them square to the eye
 (`world_of`, `sun_of`), the sun to the left of the world as the cockpit has it. Harbour's world is
-built here, with the ark of ark.py before it. How large a world and a sun are drawn follows the game's
+built here, with the ark of ark_mk2.py before it. How large a world and a sun are drawn follows the game's
 numbers (SCALE), not to scale: a world's radius goes as its number to the power WORLD_POWER, so that
 the giant fills the frame and the comet is still seen, and a sun's face goes as its number.
 Every scene has one sun of the place's own colour in a sky of dust, the cold front of the Ebb somewhere
@@ -613,35 +613,42 @@ def comet(at, radius, tail, width, seed=0, strength=1.0, ion=None):
 # The ark and the tug
 
 
-def ark(at, size, rot=(0, 0, 0)):
-    """The Patient Hand as she lies at Harbour, crippled: the ship of ark.py (the cockpit's world and
-    the model `ark` are the same one), so the wound amidships with its frames bare, the great ring with
-    five of its twelve rim lamps, the sail furled on its mast, the four cold bells of her drive, the
-    tug dock under her and the few windows still lit. She is built along +x with her mast along +z
-    and her right side to -y, one unit her hull's radius."""
+def ark(at, size, rot=(0, 0, 0), sails=False, mended=False, change=None, lamp=None, shine=0.0):
+    """The Patient Hand: the ship of ark_mk2.py (the cockpit's disc of her and the model `ark` are the same
+    one). As she lies at Harbour, crippled: the hull of decks with its rows of windows, few of them lit, the
+    wound open on her decks and her bare frames, the airlock in her right flank, the great ring with five of
+    its twelve rim lamps and her four sails stowed in it, the four cold bells of her drive. `sails` spreads
+    the four sails out of the ring, their bands giving `shine` of light of their own; `mended` plates the
+    wound over; `change(parts)` may alter what the builder gave before the mesh is made; `lamp` is the
+    (colour, strength) every lamp of hers is given in place of its own (a colour of None: its own). She is built along +x with her up
+    along +z and her right side to -y, one unit ark.py's K, her middle the middle of her length."""
     import numpy as np
 
     import ark as A
+    import ark_mk2 as A2
     looks = {
         A.HULL: lambda col: B.mat("arkhull", col, 0.5, 0.6, bump=0.25, bscale=18, grain=0.4, wear=pal("steel", 5), wscale=3,
                                   wamount=0.55),
         A.HULL_DARK: lambda col: B.mat("arkhull_dark", col, 0.55, 0.6, bump=0.25, bscale=18, grain=0.4, wear=pal("steel", 4),
                                        wscale=3, wamount=0.6),
         A.PLATE: lambda col: B.mat("arkplate", col, 0.55, 0.6, bump=0.3, bscale=22, grain=0.4),
+        A2.HATCH: lambda col: B.mat("arkhatch", col, 0.55, 0.6, bump=0.3, bscale=22, grain=0.4),
+        A2.DECK: lambda col: B.mat("arkdeck", col, 0.6, 0.5, grain=0.3),
         A.BAND: lambda col: B.mat("arkband", col, 0.6, wear=pal("steel", 5), wscale=5, wamount=0.5, grain=0.3),
-        A.STERN: lambda col: B.mat("arkstern", col, 0.6, wear=pal("steel", 5), wscale=4, wamount=0.5, grain=0.3),
+        A2.HOUSING: lambda col: B.mat("arkhousing", col, 0.6, wear=pal("steel", 5), wscale=5, wamount=0.4, grain=0.3),
         A.FRAME: lambda col: B.mat("arkframe", col, 0.6, wear=pal("grey", 3), wscale=9, wamount=0.55),
-        A.FOIL: lambda col: B.mat("arkfoil", col, 0.3, 0.9, bump=0.5, bscale=40, grain=0.2),
-        A.FOIL_DARK: lambda col: B.mat("arkfoil_dark", col, 0.3, 0.9, bump=0.5, bscale=40, grain=0.2),
+        A2.BATTEN: lambda col: B.mat("arkbatten", col, 0.6),
     }
-    parts = A.build(detail=3)
+    parts = A2.build(detail=3, sails=sails, mended=mended)
+    if change:
+        change(parts)
     kinds = []
     for kind in parts.mats:
         if kind not in kinds:
             kinds.append(kind)
-    # (the model's axes are +x her left, +y up, +z forward, in units of A.K to the hull's radius)
+    # (the model's axes are +x her left, +y up, +z forward, in units of A.K)
     points = np.array(parts.tris).reshape(-1, 3)
-    points = np.stack([points[:, 2] / A.K + A.MID, points[:, 0] / A.K, points[:, 1] / A.K], axis=1)
+    points = np.stack([points[:, 2] / A.K, points[:, 0] / A.K, points[:, 1] / A.K], axis=1)
     before = set(bpy.data.objects)
     o = B.poly([tuple(float(v) for v in q) for q in points], [(3 * n, 3 * n + 1, 3 * n + 2) for n in range(len(parts.tris))],
                name="ark")
@@ -650,7 +657,12 @@ def ark(at, size, rot=(0, 0, 0)):
         first, count = B.PALETTE["ramps"][ramp_name]
         col = pal(ramp_name, int(round(place * (count - 1))))
         if how == "lamp":
-            o.data.materials.append(B.glow("arklamp%d" % len(o.data.materials), col, 3.5))
+            o.data.materials.append(B.glow("arklamp%d" % len(o.data.materials), lamp[0] if lamp and lamp[0] else col,
+                                           lamp[1] if lamp else 3.5))
+        elif how == "fire":
+            # (a band of a spread sail: foil that gives back the sun and a little light of its own)
+            o.data.materials.append(B.mat("arksail%d" % len(o.data.materials), col, 0.35, 0.85, bump=0.4, bscale=9,
+                                          grain=0.25, emit=0.35 + shine, ecol=col))
         else:
             o.data.materials.append(looks.get(kind, lambda col_: B.mat("arkdark%d" % len(o.data.materials), col_, 0.85))(col))
     for n, face in enumerate(o.data.polygons):

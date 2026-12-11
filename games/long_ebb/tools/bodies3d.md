@@ -136,14 +136,13 @@ to be used as a ship later too, so she keeps the ships' axes as well as the bodi
   ships' 2,000, and all keep the 64 colours. The number is hers because she must read as a ship of many decks that
   carries thousands: 564 windows in rows along the whole hull, a row a deck, each window two triangles (1,128 of
   the 3,153), where the model before had the ten lit ones only. "What it costs" below has what a frame takes.
-- **The model is ahead of the pictures.** `ark_mk2.build(1)` is this model, the ship as she was rebuilt (a hull of
-  flat sides in tiers, the airlock in her flank, the drive astern of the ring). Her pictures are still drawn from
-  `ark.py`, the ship as she was first built: `ark.build(3)` is what `bodies.py` draws her disc from
-  (`pictures/bodies/harbour_ark.png`), what `systems.py` builds for Harbour's page and what the ending's ark
-  follows. They stay as they are until the new shape is approved. The swap is then a small step: `bodies.py` and
-  `systems.py` take `ark_mk2.build(3)` (the same ship with the round things rounder) in place of `ark.build(3)`,
-  the pictures are made again, and `ark.py` keeps only what both share (`K`, `LENGTH`, `BODY`, `MASS`, the
-  materials and the helpers).
+- **One builder for the model and the pictures:** `ark_mk2.build(1)` is this model; `ark_mk2.build(3)` is the
+  same ship with the round things rounder, from which `bodies.py` draws her disc
+  (`pictures/bodies/harbour_ark.png`) and `systems.py` builds her for Harbour's page; the ending's ark
+  (`ending_art.py`) is the same builder's, mended (`mended=True`) and, where she flies, with her sails spread
+  (`sails=True`). A change to `ark_mk2.py` changes them all. `ark.py`, the ship as she was first built, is kept
+  for what `ark_mk2.py` takes from it (`K`, `LENGTH`, `BODY`, `MASS`, the materials and the helpers); nothing is
+  drawn from its `build()` any more.
 
 | Part | Where (z along the hull, bow +) | Colours |
 |---|---|---|

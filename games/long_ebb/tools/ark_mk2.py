@@ -6,11 +6,13 @@ where the tug docks.
     parts = ark_mk2.build(detail=1, sails=True)    # the same ship with her four sails spread out of the ring
                                                    # (models/ark_unfurled.glb, under SAILS_LIMIT)
     parts = ark_mk2.build(detail=3)                # the same ship with round things rounder, for a picture
+    parts = ark_mk2.build(detail=3, mended=True)   # and with the wound plated over and welded (the ending's)
 
-This is the ark of the set `bodies` (tools/bodies3d.py writes models/ark.glb from it) and of the fight's space
-(her hit boxes and her docking mark in content/cockpit.json). The pictures of her (her disc in the cockpit's
-window, Harbour's page, the ending) are still drawn from tools/ark.py, the ship as she was first built: the model
-is ahead of the pictures until this shape is approved (tools/bodies3d.md).
+This is the ark of the set `bodies` (tools/bodies3d.py writes models/ark.glb from it), of the fight's space
+(her hit boxes and her docking mark in content/cockpit.json) and of her pictures: her disc in the cockpit's
+window (tools/bodies.py), Harbour's page (tools/systems.py) and the ending (tools/ending_art.py) are drawn from
+`build(3)`. tools/ark.py, the ship as she was first built, is kept for what this file takes from it (her size,
+her place, her pull, her colours and the helpers).
 
 She is as long as ark.py's ark and of the same colours, and she is another shape: a hull of flat sides with decks
 in tiers (flanks, shoulders, a flat back with deckhouses on it and a keel under it), not a drum; rows of windows
@@ -62,6 +64,7 @@ HATCH = ("lit", "steel", 0.7)
 COLLAR = ("lit", "grey", 0.2)
 NECK = ("lit", "grey", 0.36)
 HOUSING = ("lit", "paint", 0.66)
+WELD = ("lamp", "glow", 0.56)
 BATTEN = ("lit", "paint", 0.42)
 # A sail's face from its end by the ring outward: places on the glow ramp, each one colour however it is lit.
 SAIL_GLOW = (0.5, 0.454, 0.408, 0.361, 0.315, 0.269, 0.223, 0.176, 0.13)
@@ -190,8 +193,9 @@ def wound_piece(along):
     return -1
 
 
-def hull_plates(parts):
-    """The hull from where it leaves the hub to the flat of her nose, with the bands, less the wound's plates."""
+def hull_plates(parts, mended=False):
+    """The hull from where it leaves the hub to the flat of her nose, with the bands, less the wound's plates; or,
+    `mended`, with new plate where the wound was and a weld round each end of it."""
     rows = stations()
     for a, b in zip(rows, rows[1:]):
         mat = b[4]
@@ -207,12 +211,20 @@ def hull_plates(parts):
             tone = mat
             if mat is HULL:
                 tone = PLATE if side in (3, 6) else HULL_DARK if side in (0, 9, 10) else HULL
-            if piece >= 0 and side in WOUND_OPEN[piece]:
+            if piece >= 0 and mended and side in (1, 2, 3, 4):
+                tone = PLATE
+            elif piece >= 0 and side in WOUND_OPEN[piece]:
                 if (piece, side) in WOUND_TORN:             # (half the plate is left, torn across)
                     keep = (p[0], p[1], p[3]) if WOUND_TORN[(piece, side)] == 0 else (p[1], p[2], p[3])
                     parts.tri(keep[0], keep[1], keep[2], out, tone)
                 continue
             parts.quad(p[0], p[1], p[2], p[3], out, tone)
+    if mended:
+        for along in (WOUND[0], WOUND[-1]):
+            for side in (1, 2, 3, 4):
+                a, b = np.array(SECTION[side]) * 1.012, np.array(SECTION[side + 1]) * 1.012
+                parts.quad(P(along - 0.035, *a), P(along + 0.035, *a), P(along + 0.035, *b), P(along - 0.035, *b),
+                           way(0, *(a + b)), WELD)
     nose = rows[-1]
     for side in range(1, SIDES - 1):
         parts.tri(P(nose[0], *corner(0, nose[1:4])), P(nose[0], *corner(side, nose[1:4])),
@@ -631,15 +643,16 @@ def drive(parts, fine):
                       P(-HALF + 0.004, middle[0] + mouth * np.cos(t1), middle[1] + mouth * np.sin(t1)), way(-1.0), SOOT)
 
 
-def build(detail=1, sails=False):
+def build(detail=1, sails=False, mended=False):
     """The ark. `detail` 1 is the model; 3 has the round things rounder. With `sails` her four sails are spread
-    out of the ring."""
+    out of the ring; `mended`, the wound is plated over and welded."""
     fine = detail > 1
     parts = Parts()
-    hull_plates(parts)
+    hull_plates(parts, mended)
     for run, wide, narrow, top in HOUSES:
         house(parts, run, wide, narrow, top)
-    wound(parts)
+    if not mended:
+        wound(parts)
     windows(parts, fine)
     airlock(parts)
     ring(parts, fine)

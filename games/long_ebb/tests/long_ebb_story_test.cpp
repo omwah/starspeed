@@ -695,7 +695,7 @@ TEST(long_ebb_story, a_fair_wind_the_archive_the_oath_and_drive_parts_pay_for_th
     auto view = game.view();
     EXPECT_EQ(game.service<games::hooks::ending_rules>().outcome(view).variant, 2) << "a fair wind";
     // The ending shows the fair wind: the three treaties' lines, the day, the gold glow of the
-    // sail.
+    // sails.
     ASSERT_EQ(game.walk->screen_name(), "ending");
     const auto seen = watch_ending(game);
     ASSERT_TRUE(seen.held);
@@ -841,7 +841,7 @@ TEST(long_ebb_story, a_wintering_the_days_run_out_and_the_ebb_takes_the_systems_
         << seen.page;
     EXPECT_NE(seen.page.find("No one had taken the ark in."), std::string::npos);
     EXPECT_EQ(seen.page.find("The Marrow was lost"), std::string::npos) << "the tug was not lost";
-    EXPECT_NE(seen.narration.find("The sail stayed furled."), std::string::npos);
+    EXPECT_NE(seen.narration.find("The sails stayed furled."), std::string::npos);
     EXPECT_TRUE(glow_near(seen.glow, {6, 8, 14}))
         << "the fade to near black: " << seen.glow[0] << " " << seen.glow[1] << " " << seen.glow[2];
     EXPECT_GT(seen.glow_units, 1000);
@@ -863,7 +863,7 @@ TEST(long_ebb_story, each_ending_shows_its_page_its_scene_and_the_fade_of_its_ou
          "The Vellid entered her going in their record, under the word friend.",
          "The Marrow went with her"},
         {"cast", 1, {30, 36, 50}, "The Vellid chart had been read by the Sesh", "Nobody came out"},
-        {"winter", 0, {6, 8, 14}, "No one had taken the ark in.", "The sail stayed furled."},
+        {"winter", 0, {6, 8, 14}, "No one had taken the ark in.", "The sails stayed furled."},
     }};
     std::array<ending_seen, 3> all;
     for (const auto& o : outcomes) {
@@ -900,9 +900,9 @@ TEST(long_ebb_story, each_ending_shows_its_page_its_scene_and_the_fade_of_its_ou
                 << "no treaty with the Orrow: the plain line";
         all[static_cast<std::size_t>(o.variant)] = seen;
     }
-    // Each outcome has its own scene and its own ark to rise: the wintering's ark has her sail
+    // Each outcome has its own scene and its own ark to rise: the wintering's ark has her sails
     // furled under a sky the Ebb has filled, the cast off's is going away, and the fair wind's is
-    // near, its sail spread.
+    // near, its sails spread.
     EXPECT_LT(all[0].glow_units * 2, all[1].glow_units) << "the wintering's ark is the smallest";
     EXPECT_LT(all[1].glow_units, all[2].glow_units) << "the fair wind's is the largest";
     EXPECT_GT(all[0].scene_units, all[1].scene_units) << "the wintering's scene has no clear part";

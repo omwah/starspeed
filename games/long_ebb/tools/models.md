@@ -213,7 +213,7 @@ run of palette entries from its unlit colour to its lit one), and the game does 
 +z forward), so that she can be used as a ship or as scenery later; her length, origin and parts are in
 `tools/bodies3d.md`. She alone of them has a triangle budget of her own (under 3,500, where a sun, a station and the
 comet's tails keep the ships' 2,000 and a world has 20,000): her model is `tools/ark_mk2.py`'s, the ship as she was
-rebuilt with rows of windows along the whole hull and an airlock in her flank, while her pictures are still
-`tools/ark.py`'s (`tools/bodies3d.md`, "The ark"). One file more stands beside the nineteen and is in no set's
+rebuilt with rows of windows along the whole hull and an airlock in her flank, and her pictures are drawn
+from the same builder (`tools/bodies3d.md`, "The ark"). One file more stands beside the nineteen and is in no set's
 list: `ark_unfurled.glb`, the ark with the four sails that are stowed in her ring spread out of it (under 3,800
 triangles; it alone reaches beyond the unit circle), which the game does not read yet.

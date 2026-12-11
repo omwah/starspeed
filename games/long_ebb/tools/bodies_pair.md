@@ -23,9 +23,9 @@ change.
 |---|---|---|---|
 | The worlds' discs | `pictures/bodies/<place>.png` (334 x 334), `pictures/bodies/bodies.cuts.json` | `tools/bodies.py` | the world alone, lit from exactly the left; the game draws these today. `tools/pictures.md` |
 | The suns' discs | `pictures/suns/<place>.png` (114 x 114), `pictures/suns/suns.cuts.json` | `tools/suns.py` | limb-darkened, with a solid corona; drawn by the game. `tools/pictures.md` |
-| The ark's disc | `pictures/bodies/harbour_ark.png` (166 x 166), under `seconds` in `pictures/bodies/bodies.cuts.json` | `tools/bodies.py` (her shape and her place: `tools/ark.py`) | Harbour's second body, lit from exactly the left as the world is; **not drawn by the game** (the fight's space draws her model) |
+| The ark's disc | `pictures/bodies/harbour_ark.png` (166 x 166), under `seconds` in `pictures/bodies/bodies.cuts.json` | `tools/bodies.py` (her shape: `tools/ark_mk2.py`; her place: `tools/ark.py`) | Harbour's second body, lit from exactly the left as the world is; **not drawn by the game** (the fight's space draws her model) |
 | The worlds' models | `models/harbour_world.glb`, `margin`, `lectern`, `anvil`, `slag`, `shepherd` with `shepherd_tail`, `lowwater` | `tools/bodies3d.py` | no sun in any of them; drawn by the game when `scenery.models` is on (it is off). `tools/bodies3d.md` |
-| The ark's model | `models/ark.glb` | `tools/bodies3d.py` (her shape: `tools/ark_mk2.py`, the ship as she was rebuilt; her disc and Harbour's page still show `tools/ark.py`'s: `tools/bodies3d.md`) | Harbour's second body; placed by the game in the fight's own space (`scenery.second`) |
+| The ark's model | `models/ark.glb` | `tools/bodies3d.py` (her shape: `tools/ark_mk2.py`, which her disc, Harbour's page and the ending are drawn from too: `tools/bodies3d.md`) | Harbour's second body; placed by the game in the fight's own space (`scenery.second`) |
 | The three stations | `models/<place>_station.glb` (Lectern, Anvil, Shepherd), `content/stations.json` | `tools/bodies3d.py` (their shapes: `tools/stations.py`) | each as a second body would be given, with its hit boxes and its dock; **not placed by the game yet**: `tools/stations.md` |
 | The suns' models | `models/<place>_sun.glb` (seven, 1,280 triangles each) | `tools/bodies3d.py` | a ball in the sun's ramp, no corona; drawn by the game when `scenery.models` is on (it is off) |
 | The keys below, written out | `tools/scenery_next.json` | `tools/bodies3d.py` | to be copied into `content/cockpit.json`; `check_models.py` holds it to what the script writes |
@@ -355,7 +355,7 @@ so many words. What it says: Harbour's kind is Home; "The ark lies here. Home, w
 crippled at Harbour" and "cannot move"; at the end she "lit what was left of her drive and rose out of Harbour";
 the Marrow's pod "drifted home to Harbour, and by the time it docked the days were gone"; the Warden says "You made
 it up from the tug bay"; her sun is gold; and Harbour has no deposits. Read together: one rises out of a well, so
-there is a body she lies above; a ship with a great ring and a sail does not land, so she lies in orbit and the
+there is a body she lies above; a ship with a great ring and sails does not land, so she lies in orbit and the
 harbour is her anchorage; what docks is the pod, at her own airlock; "home" is the ark, not the ground (the peoples
 are asked to winter her among their moons and comets, which nobody would ask who had a world to live on); and there
 is nothing there to mine. So the world is modest and bare, and everything about its look is chosen here:
@@ -394,11 +394,11 @@ is nothing there to mine. So the world is modest and bare, and everything about 
    from its sun would be a thin crescent), and more easily seen on her. To light her from the sun's side give her
    a `light` with x over 0.
 
-**The ark** (`tools/ark_mk2.py` for her model, her boxes and her dock; `tools/ark.py` for her pictures, which
-still show the ship as she was first built: `tools/bodies3d.md`, "The ark". The story says only that she is an
-ark, human, named *Patient Hand*, crippled, with a spine that needs a keel weld, a tug bay and a bridge; Harbour's
-page and the ending show a hull with a wound, a ring, a furled sail on a mast and a drive). The model follows the owner's
-board of her second design, which sets her look and not her size or where her windows are:
+**The ark** (`tools/ark_mk2.py`, for her model, her boxes, her dock and her pictures: `tools/bodies3d.md`,
+"The ark". The story says only that she is an ark, human, named *Patient Hand*, crippled, with a spine that needs
+a keel weld, a tug bay and a bridge, and that she has sails, which stayed furled if she wintered). The model
+follows the owner's board of her second design, which sets her look and not her size or where her windows are,
+and the owner's picture of her with her sails out:
 
 1. Her hull is not a drum: eleven flat sides (flanks, shoulders, a flat back, bilges, a flat bottom) with
    deckhouses on her back and a keel under her, four orange bands, and a bow drawn in and down to a flat nose.

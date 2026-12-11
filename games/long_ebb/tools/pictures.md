@@ -72,7 +72,7 @@ to a pixel, so pictures laid over each other agree. The ramps run dark to light:
 | 17-32 | `steel` | hulls, panels, buttons |
 | 33-48 | `paint` | the tug's worn paint |
 | 49-63 | `dust` | the Shoal's dust and night |
-| 64-95 | `glow` | 32 shades from black through ember to pale gold: the ending's `glow` range, the sail, lamps |
+| 64-95 | `glow` | 32 shades from black through ember to pale gold: the ending's `glow` range, the sails, lamps |
 | 96-111 | `vellid` | 112-127 `orrow`, 128-143 `sesh`, 144-159 `warden`: a ramp for each speaker |
 | 160-175 | `signal` | the interface's cyan: lit buttons, gauges |
 | 176-183 | `shimmer_warm` | a loop of 8, cycled on the terrains (turn it with `way` 1) |
@@ -285,9 +285,9 @@ its sky, and `ending_<outcome>_sail` alone and clear around.
 
 | Outcome | Scene | What rises |
 |---|---|---|
-| `fair` (fair wind) | the sail spread and full of light before her gold sun, the hull mended and welded, most windows lit, the drive burning, the *Marrow* at her bow | the same ark; the glow turns gold |
-| `cast` (cast off) | the same sail from astern, going away under a cold sky with the Ebb across it, few windows lit, nobody by | the same; the glow turns grey-blue |
-| `winter` (wintering) | the ark lying still as the Ebb comes over the last of the dust and stars, in a cold light from a veiled sun, her sail furled, the wound open, one window lit, the *Marrow* beside her with her drive out and her lamp on the hull | the same ark; the glow turns near black, and the window stays lit |
+| `fair` (fair wind) | her four sails spread out of the great ring and full of light before her gold sun, the hull mended and welded, most windows lit, the drive burning, the *Marrow* off her bow | the same ark; the glow turns gold |
+| `cast` (cast off) | the same sails from astern, going away under a cold sky with the Ebb across it, few windows lit, nobody by | the same; the glow turns grey-blue |
+| `winter` (wintering) | the ark lying still as the Ebb comes over the last of the dust and stars, in a cold light from a veiled sun, her sails furled in the ring, the wound open, one window lit, the *Marrow* beside her with her drive out and her lamp on the hull | the same ark; the glow turns near black, and the window stays lit |
 
 `pictures.py ending_scene` lets each scene go dark to the left of the ark (between the columns `DARK` and `LIT`),
 keeps it to a few ramps (`ENDING_RAMPS`) and makes it clear where it is black (the wintering's has no grey ramp, so
@@ -319,7 +319,7 @@ and what was chosen for it, is in `tools/bodies_pair.md`).
 
 Every picture shows the place from space as the tug comes to it: its world as the cockpit's window and the models
 have it now, its sun to the left of the world and far off, and what is built or flies there. Harbour's world is
-built in the scene, to the cockpit's picture of it, with the ark of `tools/ark.py` before it. The other six worlds
+built in the scene, to the cockpit's picture of it, with the ark of `tools/ark_mk2.py` before it. The other six worlds
 and their suns are the cockpit's own: `tools/system_bodies.py` works each out with the sums of `bodies.py` and
 `suns.py` at a larger size (1200 and 384 pixels square, kept as colour with a cover, not put on the palette) and
 writes `tools/build/body_<place>.png` and `sun_<place>.png`, and the scene stands the two square to the eye
@@ -345,7 +345,7 @@ The three peoples are told apart by what they build:
 
 | Place | What is seen |
 |---|---|
-| `harbour` | the world the ark lies at, large behind her bow and her ring: small, dry and bare, straw-pale plains and darker uplands under a thin gold rim of air, a long dry rift with two arms across its day side, its night to the right, nothing built on it; before it the *Patient Hand* across the frame, crippled, in a dark sky of stars and dust with her gold sun small and far off at the upper left; she is the ship of `tools/ark.py` (the cockpit's world and the model `ark`): the wound amidships open on her dark inside with the frames and stringers bare and plate bent outward, the great ring with five of its twelve rim lamps, the sail furled on its mast under lashings, the four cold bells of her drive, the tug dock under her with its four lamps, a few windows lit; the *Marrow* coming in below, burning, her lamp on the hull |
+| `harbour` | the world the ark lies at, large behind her bow and her ring: small, dry and bare, straw-pale plains and darker uplands under a thin gold rim of air, a long dry rift with two arms across its day side, its night to the right, nothing built on it; before it the *Patient Hand* across the frame, crippled, in a dark sky of stars and dust with her gold sun small and far off at the upper left; she is the ship of `tools/ark_mk2.py` (the cockpit's disc of her and the model `ark`): a hull of decks with rows of windows, a few of them lit, the wound forward of her middle open on her dark inside with her deck floors and the frames and stringers bare, the airlock in her right flank with its lamps, the great ring at her stern with five of its twelve rim lamps and her four sails stowed in it (a housing with its lamps where each spoke meets the ring), the four cold bells of her drive; the *Marrow* coming in below, burning, her lamp on the hull |
 | `margin` | the small pale moon, pocked with craters and dark seas, the lanterns of the Vellid copy houses strung along its night side (towers joined by lit walks); its small white sun with a four-pointed star of corona to the left; Vellid couriers coming and going before it, and the Ebb tall in the sky behind |
 | `lectern` | the library-world, a giant banded in lilac cloud that fills the frame, its night side ruled with the lamps of the stacks; the necklace of archive lanterns round it, passing behind and before, and the great lantern (three bulbs) standing off it at the upper left; its lilac sun with six petals of corona small at the lower left; couriers near the eye |
 | `anvil` | the Orrow's grey moon with a great hollow bitten out of its night limb, the forge fire at the hollow's bottom and its glow in the sky beyond, forge lights round the lip, fire in the seams of the crust; its forge-orange sun with ragged tongues of corona to the left; the Orrow's forge station standing off the moon in front (the station of `tools/stations.py`, which the model `anvil_station` is too): an eight-sided hooped shaft with the crucible amidships and its belt of heat, the great ring round it on three spokes with a hearth at each spoke's end, radiator panels and stacks aft, ore tanks and the forged head forward; smoke from its hearths and stacks |
@@ -387,9 +387,8 @@ Blender is not used. `bodies.py` works each body out point by point: spheres, ri
 sight, lit from one side, with noise made from a hash of whole numbers (a seed for each place, `SEEDS`), so a run
 gives the same files again. Harbour's world is worked out in its own axes (`HARBOUR_AXIS`, `harbour_ground`,
 `rift_of`), which its model shares, so the picture and the model show the same ground. The ark is the one made of
-triangles: `tools/ark.py` gives her shape (the ship as she was first built; the model `ark` is now
-`tools/ark_mk2.py`'s, the ship as she was rebuilt, and this picture follows it when that shape is approved:
-`tools/bodies3d.md`, "The ark"), and `bodies.py` finds the triangle each line of sight meets first and
+triangles: `tools/ark_mk2.py` gives her shape (the same builder
+gives the model `ark`, with fewer sides: `tools/bodies3d.md`, "The ark"), and `bodies.py` finds the triangle each line of sight meets first and
 lights it as it lights a world. Each picture is drawn at three times its size, reduced, and put on a few ramps
 (`RAMPS`) by `quantise.py`. Nothing is see-through, since the pictures are indexed: a comet's tail, a lamp's glow and
 a body's last edge are an ordered pattern of drawn and clear pixels.
@@ -407,7 +406,7 @@ draw them yet, and these discs stay as what is drawn where a model is not.
 | Place | What is seen | Ramps |
 |---|---|---|
 | `harbour` | the world the ark lies at: small, dry and bare. Straw-pale plains and darker uplands, pale dust laid along its parallels, a few old shallow basins, one long dry rift with two arms across its day side, a thin gold haze of air on its day limb; nothing built and no lamp on its night side | `paint`, `grey`, `glow` |
-| `harbour_ark` (166 x 166) | the ark *Patient Hand*, crippled, from off her right bow with her stern to the sun and her bow low: the long drum of her hull with its bands, the wound amidships open on her dark inside with the frames and stringers bare and plate bent outward, the great ring on its spokes, the sail furled on its mast under lashings, the wide stern band and the four cold bells of her drive; a few windows lit, five lamps left on the ring's rim, and the four lamps of the tug dock under her | `steel`, `paint`, `grey`, `glow` |
+| `harbour_ark` (166 x 166) | the ark *Patient Hand*, crippled, from off her right bow with her stern to the sun and her bow low: the long hull of decks with its four bands and its rows of windows, the wound forward of her middle open on her dark inside with the deck floors, the frames and the stringers bare, the airlock in her flank, the great ring on its spokes at her stern with her four sails stowed in it, and the four cold bells of her drive; a few windows lit, five lamps left on the ring's rim, the lamps of the sails' housings and the airlock's | `steel`, `paint`, `grey`, `glow` |
 | `margin` | a small pale moon, pocked with craters and dark seas; on its night side the lanterns of the Vellid copy houses, towers joined by lit walks | `vellid`, `dust`, `glow` |
 | `lectern` | the library-world banded in lilac cloud; its night side ruled with the lamps of the stacks; the necklace of archive lanterns round it, passing behind and before, and the great lantern (three bulbs) to the upper left | `vellid`, `dust`, `glow` |
 | `anvil` | the Orrow's grey moon with a great hollow bitten out of its night limb, the forge fire at the hollow's bottom and its glow in the sky beyond, forge lights round the lip, fire in the seams of the crust, more of it near the hollow | `grey`, `orrow`, `glow` |

@@ -17,10 +17,10 @@ lit from the left, with its night side to the right. Its sun is not in it: the s
 of their own (suns.py), which the cockpit draws to the left of the world. Every picture's light
 comes from exactly the left (LIGHTS: no part of it up or down), so that one rule places every sun.
 Harbour has two bodies besides its sun: its world, and the ark, which lies near it (ark.py says
-where and how large; tools/bodies_pair.md has the contract).
+where and how large and ark_mk2.py has her shape; tools/bodies_pair.md has the contract).
 
 Nothing is rendered: every body is worked out point by point from the sums below (spheres, rings
-and hollows met by the line of sight, the ark's triangles from ark.py met the same way, noise from
+and hollows met by the line of sight, the ark's triangles from ark_mk2.py met the same way, noise from
 a whole-number hash with fixed seeds), drawn at three times the size, reduced, and put on the
 palette by quantise.py. A soft thing (a corona, a
 comet's tail, a ring's thin parts) is not see-through: it is an ordered pattern of drawn and clear
@@ -38,6 +38,7 @@ sys.dont_write_bytecode = True
 import numpy as np
 
 import ark as A
+import ark_mk2 as A2
 import quantise as Q
 
 P = Q.pal()
@@ -79,7 +80,7 @@ LIGHTS = {
 # The same for all seven, as the cockpit's picture has it (x to the right, y down): the lit limb is
 # the left one.
 LIGHT_ON_PICTURE = (-1, 0)
-# How the ark lies in her picture: the way her mast points (as LIGHTS gives a way) and how far she is
+# How the ark lies in her picture: the way her up points (as LIGHTS gives a way) and how far she is
 # turned about it from bow-on, as a share of a whole turn (what faces the eye goes to the right).
 ARK_VIEW = {"axis": (0.1, 0.96, 0.26), "turned": 0.185}
 # How Harbour's world lies in its picture: the way its own axis points (as LIGHTS gives a way). Its
@@ -474,10 +475,11 @@ def harbour(cv, seed):
 
 def harbour_ark(cv, seed):
     """Harbour's second body: the ark Patient Hand, crippled: seen from off her right bow with her
-    stern to the sun, the wound amidships open on her dark inside and bare frames, the sail furled,
-    the drive cold, a few windows, five of the ring's lamps and the tug dock's four still lit."""
+    stern to the sun, the wound open on her dark inside, her decks and her bare frames, her four sails
+    stowed in the great ring, the drive cold, a few windows, five of the ring's lamps, the lamps of
+    the sails' housings and the airlock's still lit."""
     light = unit(LIGHTS["harbour_ark"])
-    parts = A.build(3)
+    parts = A2.build(3)
     axes = view_axes(ARK_VIEW["axis"])
     tris = turned_y(np.array(parts.tris), ARK_VIEW["turned"]) @ axes
     which, near = raster(tris)

@@ -161,7 +161,7 @@ def main():
         V.draw(strip, depth, game, "harbour", 100, (k + 0.5) * strip.shape[1] / frames, turn / 2, angle=2 * np.pi * k / frames,
                second=True)
     sheet[top:top + turn, gap:gap + strip.shape[1]] = strip
-    words.append((gap, top - head + 3, "the model `ark` through one turn about its mast from where the pack sets it, lit from the left "
+    words.append((gap, top - head + 3, "the model `ark` through one turn about its up from where the pack sets it, lit from the left "
                   "(the pack lets her lie still: turn_seconds 0)"))
     picture = Image.fromarray(sheet)
     pen = ImageDraw.Draw(picture)

@@ -5,11 +5,10 @@ what each is made of.
     parts = ark.build(detail=3)      # the picture's shape (round things rounder, every window)
     parts = ark.build(detail=1)      # the same with few sides and the lit windows only (her model, before)
 
-This builder serves the picture of her that is a disc in the cockpit's window (tools/bodies.py:
-pictures/bodies/harbour_ark.png) and Harbour's page (tools/systems.py). Her model of the set `bodies`
-(models/ark.glb), her hit boxes and her dock are no longer built here: they are tools/ark_mk2.py's, the ship
-as she was rebuilt, which takes her size, her place, her pull, her colours and the helpers from this file. The
-pictures follow when that shape is approved (tools/bodies3d.md). What is here of a hall the tug flew into
+Nothing is drawn from this builder any more. Her model of the set `bodies` (models/ark.glb), her hit boxes,
+her dock and her pictures (her disc in the cockpit's window, Harbour's page, the ending) are tools/ark_mk2.py's,
+the ship as she was rebuilt, which takes her size, her place, her pull, her colours and the helpers from this
+file: that is what this file is kept for. What is here of a hall the tug flew into
 (BAY, bay(), bay_box(), dock(), hull()) is this first shape's own and is used by nothing the game reads: the
 rebuilt ark has an airlock in her flank. She lies at Harbour's world as a second body of
 that place, smaller than the world and nearer to the ship: BODY says how large and where.

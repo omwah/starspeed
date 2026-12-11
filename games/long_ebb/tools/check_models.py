@@ -19,7 +19,7 @@ it and nothing standing over her back but the deckhouses; and so is the ark with
 (models/ark_unfurled.glb, which is not of the set, has a number of triangles of its own and alone may reach
 further than 1 from its origin), whose sails reach as far up as down and to each side; her hit boxes are at most 64 with numbers the game takes, nine tenths of her surface is within 60
 units of one, and none stands where the docked tug lies or in its way in down her right side (her pictures are
-still drawn from ark.py: tools/bodies3d.md). The set's list (models/bodies.json) and the keys for the cockpit
+drawn from the same builder: tools/bodies3d.md). The set's list (models/bodies.json) and the keys for the cockpit
 (tools/scenery_next.json) are what bodies3d.py writes and name the models there are: a world and a sun for every
 place, and the ark as Harbour's second body; each place still has its two discs (pictures/bodies and
 pictures/suns); and a second body is lit as its world is, lies clear of the world between it and the resting

@@ -180,7 +180,7 @@ TEST(long_ebb_extras,
                                                "Orrow hammer", "Orrow spark", "Sesh skiff"}));
     EXPECT_EQ(lines.size(), 14u) << "each has a line of its own";
     // The ark is brought as near as she is large, as every model is: she covers as much of the
-    // view as the tug does, give or take (she is a thin hull with a ring and a mast).
+    // view as the tug does, give or take (she is a thin hull with a great ring).
     EXPECT_GT(tug_lit, 5000);
     EXPECT_GT(ark_lit, tug_lit / 4);
     EXPECT_LT(ark_lit, tug_lit * 4);

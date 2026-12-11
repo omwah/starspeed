@@ -13,12 +13,12 @@ ROOM_INPUTS = ["tools/rooms.py", "tools/machines.py", "tools/cockpit_art.py", "t
 SHEET_INPUTS = ["tools/icons.py", "tools/keepsake_art.py", "tools/held_art.py", "tools/mind_art.py", "tools/outline_art.py", "tools/glb_read.py", "models/hornet.glb", "tools/broken_art.py", "tools/blend.py", "tools/places.py", "tools/quantise.py",
                 "tools/palette.json"]
 SYSTEM_INPUTS = ["tools/rooms.py", "tools/systems.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json"]
-SYSTEM_BODY_INPUTS = ["tools/system_bodies.py", "tools/bodies.py", "tools/suns.py", "tools/ark.py"]
+SYSTEM_BODY_INPUTS = ["tools/system_bodies.py", "tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/ark_mk2.py"]
 SYSTEMS = ("harbour", "margin", "lectern", "anvil", "slag", "shepherd", "lowwater")
 ENDING = BLENDER + "tools/rooms.py -- %s tools/build && python3 tools/pictures.py tools/build . %s"
 ENDING_INPUTS = ["tools/rooms.py", "tools/views.py", "tools/ending_art.py", "tools/ending_places.py", "tools/systems.py",
-                 "tools/blend.py", "tools/quantise.py", "tools/palette.json"]
-BODY_INPUTS = ["tools/ark.py", "tools/quantise.py", "tools/palette.json"]
+                 "tools/ark.py", "tools/ark_mk2.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json"]
+BODY_INPUTS = ["tools/ark.py", "tools/ark_mk2.py", "tools/quantise.py", "tools/palette.json"]
 SUN_INPUTS = ["tools/bodies.py", "tools/quantise.py", "tools/palette.json"]
 FONT_INPUTS = ["tools/strokes/base.json", "tools/strokes/faces.json", "tools/quantise.py", "tools/palette.json"]
 
@@ -41,7 +41,7 @@ def entries():
         out.append(("pictures/systems/%s.png" % n, "tools/pictures.py",
                     "%s%stools/rooms.py -- %s tools/build && python3 tools/pictures.py tools/build . %s" % (
                         first, BLENDER, scene, scene),
-                    SYSTEM_INPUTS + (["tools/ark.py"] if n == "harbour" else SYSTEM_BODY_INPUTS), sum(scene.encode())))
+                    SYSTEM_INPUTS + (["tools/ark.py", "tools/ark_mk2.py"] if n == "harbour" else SYSTEM_BODY_INPUTS), sum(scene.encode())))
     # the worlds of the cockpit's window and the ark, Harbour's second body (the seeds are bodies.py's own), and
     # their suns (suns.py's)
     for at, n in enumerate(SYSTEMS + ("harbour_ark",)):
