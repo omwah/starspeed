@@ -1,9 +1,12 @@
 // What the game says of the path it draws on: the log line, the reasons for software, the forced
 // choice, and the frame-time readout's numbers.
 #include "games/common/present/graphics_report.h"
+#include "render/raster.h"
 
 #include <gtest/gtest.h>
 #include <span>
+#include <string>
+#include <vector>
 
 using namespace starspeed;
 using namespace starspeed::games::present;
@@ -123,4 +126,52 @@ TEST(FrameMeter, FramesPerSecondAreMeasuredFromTheTimesOfTheFramesHeld) {
     const auto text = meter.text_lines("p");
     const auto first = text.find('\n') + 1;
     EXPECT_LE(text.find('\n', first) - first, 39u);
+}
+
+namespace {
+
+/// A proportional font of ASCII: 'i', 'l' and '.' are 2 wide, 'W' and 'M' 8, the rest 5, a column
+/// of space after each, so that the widths are not a count of characters.
+content::font proportional_font() {
+    content::font f;
+    f.first_char = 32, f.glyph_count = 95, f.height = 8, f.spacing = 1;
+    f.widths.assign(95, 5);
+    for (const char narrow : {'i', 'l', '.'})
+        f.widths[static_cast<std::size_t>(narrow - 32)] = 2;
+    for (const char wide : {'W', 'M'})
+        f.widths[static_cast<std::size_t>(wide - 32)] = 8;
+    f.glyphs.assign(95, std::vector<std::uint8_t>(8, 0));
+    return f;
+}
+
+} // namespace
+
+TEST(GraphicsReport, TextIsCutToAWidthInTheFontsOwnGlyphsWithDots) {
+    const auto font = proportional_font();
+    const auto width = [&font](std::string_view text) {
+        return render::raster::text_width(font, text);
+    };
+    // Text that fits is not touched, to the last column.
+    EXPECT_EQ(ellipsize_to_width("Graphics: vulkan", font, 1000), "Graphics: vulkan");
+    EXPECT_EQ(ellipsize_to_width("WWW", font, width("WWW")), "WWW");
+    EXPECT_EQ(ellipsize_to_width("", font, 0), "");
+    // A long card name is cut, ends in dots and fits; one more letter would not.
+    const std::string long_card =
+        "Graphics: vulkan, NVIDIA GeForce RTX 4090 Laptop GPU, 555.42.06 (proprietary)";
+    for (const int room : {60, 100, 137, 200, 300}) {
+        const auto cut = ellipsize_to_width(long_card, font, room);
+        EXPECT_LE(width(cut), room) << room;
+        ASSERT_TRUE(cut.ends_with("...")) << room;
+        const auto kept = cut.substr(0, cut.size() - 3);
+        EXPECT_EQ(long_card.substr(0, kept.size()), kept) << "what is kept is the start";
+        EXPECT_GT(width(long_card.substr(0, kept.size() + 1) + "..."), room)
+            << "as much as fits is kept, " << room;
+    }
+    // Wide letters take more of the room than narrow ones: the same room keeps fewer of them.
+    EXPECT_LT(ellipsize_to_width("WWWWWWWWWWWWWWWWWWWW", font, 100).size(),
+              ellipsize_to_width("illllllllllllllllllll", font, 100).size());
+    // Where not even the dots fit, as many of them as do.
+    EXPECT_EQ(ellipsize_to_width("WWWWWWWW", font, width("...")), "...");
+    EXPECT_EQ(ellipsize_to_width("WWWWWWWW", font, width("..")), "..");
+    EXPECT_EQ(ellipsize_to_width("WWWWWWWW", font, 2), "");
 }

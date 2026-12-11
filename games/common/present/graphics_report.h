@@ -2,6 +2,7 @@
 /// What the game says of the path it draws on (the GPU or the software painter), and the frame-time
 /// readout the player can switch on.
 
+#include "content/content.h"
 #include "render/gpu_surface.h"
 
 #include <cstddef>
@@ -32,6 +33,11 @@ std::string graphics_line(const render::gpu_surface* gpu, std::string_view why_s
 /// `text` cut to at most `most` characters, with "..." in place of what is cut (a `most` under 3
 /// just cuts it).
 std::string ellipsize(std::string_view text, std::size_t most);
+
+/// `text` cut so that it is at most `pixels` wide drawn in `font` (the font's real glyph widths,
+/// in units), with "..." in place of what is cut. Text that fits is returned as it is; when not
+/// even the dots fit, as many of them as do (none, when not one does).
+std::string ellipsize_to_width(std::string_view text, const content::font& font, int pixels);
 
 /// The times of the frames of the last second, for the readout.
 class frame_meter {

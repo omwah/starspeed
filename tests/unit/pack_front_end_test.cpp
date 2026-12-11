@@ -14,10 +14,12 @@
 #include "games/common/pack/pack_module.h"
 #include "games/common/pack/withheld_screens.h"
 #include "games/common/preferences.h"
+#include "games/common/screens/cockpit_menu.h"
 #include "games/common/sequence/menu_screen.h"
 #include "games/common/session.h"
 #include "games/common/ui/quit_prompt.h"
 #include "games/common/ui/ui.h"
+#include "render/raster.h"
 #include "temp_root.h"
 #include "vfs/vfs.h"
 
@@ -565,6 +567,79 @@ TEST(pack_front_end, the_settings_offer_a_window_in_percent_to_a_game_that_names
         run.press("key:left");
         EXPECT_EQ(kept->values().video.window_percent, 25);
         EXPECT_EQ(kept->values().video.scale, 3) << "the multiple of 320 x 200 is left alone";
+    }
+}
+
+TEST(pack_front_end, every_settings_line_fits_the_menus_text_area_with_a_very_long_device_name) {
+    const std::string long_card =
+        "vulkan, NVIDIA GeForce RTX 4090 Laptop GPU with a name no window holds, 555.42.06 "
+        "(proprietary driver built for a kernel nobody has heard of)";
+    for (const bool long_names : {true, false}) {
+        const auto dir = fresh_dir("starspeed_pack_front_settings_fit_test");
+        pack_run run(dir, laid_out_pages());
+        const auto kept = std::make_shared<games::preferences>(settings::settings{});
+        kept->set_graphics(
+            [&] { return long_names ? long_card : std::string("vulkan, Card, 1.0"); });
+        kept->set_mt32_missing(long_names ? std::string(200, 'W') : std::string("no MT-32 ROMs"));
+        run.before_front = [&] { run.game->set_preferences(kept); };
+        ASSERT_TRUE(run.start());
+        run.press("key:space");
+        ASSERT_EQ(run.on_display(), "main_menu");
+        run.press("key:down");
+        run.press("key:return");
+        ASSERT_EQ(run.on_display(), "settings");
+        // The lines the page shows, each of them as wide as the text area at the most.
+        const auto page_lines = [&run] {
+            const auto* const menu = dynamic_cast<const games::screens::cockpit_menu_screen*>(
+                run.session->screens().top());
+            std::vector<std::string> out;
+            if (!menu) {
+                ADD_FAILURE() << "not a menu";
+                return out;
+            }
+            for (const auto& item : menu->items()) {
+                out.push_back(item.label);
+                EXPECT_LE(render::raster::text_width(menu->font(), item.label),
+                          menu->page_layout().menu.text_w)
+                    << item.label;
+            }
+            return out;
+        };
+        const auto find = [](const std::vector<std::string>& lines, const std::string& start) {
+            for (const auto& line : lines)
+                if (line.starts_with(start))
+                    return line;
+            return std::string("(none)");
+        };
+        EXPECT_EQ(page_lines().size(), 5u);
+        // Each page: Controls, Keys, Sound and Display.
+        std::vector<std::string> graphics, device;
+        for (int page = 0; page < 4; ++page) {
+            for (int i = 0; i < page; ++i)
+                run.press("key:down");
+            run.press("key:return");
+            const auto lines = page_lines();
+            EXPECT_GT(lines.size(), 1u) << "page " << page;
+            if (page == 2)
+                device.push_back(find(lines, "Device: "));
+            if (page == 3)
+                graphics.push_back(find(lines, "Graphics: "));
+            run.press("key:escape");
+            ASSERT_EQ(run.on_display(), "settings");
+            for (int i = 0; i < page; ++i)
+                run.press("key:up");
+        }
+        ASSERT_EQ(graphics.size(), 1u);
+        ASSERT_EQ(device.size(), 1u);
+        if (long_names) {
+            EXPECT_TRUE(graphics[0].starts_with("Graphics: vulkan, NVIDIA")) << graphics[0];
+            EXPECT_TRUE(graphics[0].ends_with("...")) << "the card's name is cut: " << graphics[0];
+            EXPECT_TRUE(device[0].starts_with("Device: AdLib (WWW")) << device[0];
+            EXPECT_TRUE(device[0].ends_with("...")) << device[0];
+        } else {
+            EXPECT_EQ(graphics[0], "Graphics: vulkan, Card, 1.0") << "a short name is not touched";
+            EXPECT_EQ(device[0], "Device: AdLib (no MT-32 ROMs)");
+        }
     }
 }
 

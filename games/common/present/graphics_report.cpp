@@ -1,5 +1,7 @@
 #include "games/common/present/graphics_report.h"
 
+#include "render/raster.h"
+
 #include <algorithm>
 #include <cctype>
 #include <cstdio>
@@ -30,6 +32,24 @@ std::string ellipsize(std::string_view text, std::size_t most) {
     if (most < 3)
         return std::string(text.substr(0, most));
     return std::string(text.substr(0, most - 3)) + "...";
+}
+
+std::string ellipsize_to_width(std::string_view text, const content::font& font, int pixels) {
+    const auto wide = [&font](std::string_view words) {
+        return render::raster::text_width(font, words);
+    };
+    if (wide(text) <= pixels)
+        return std::string(text);
+    // (The most of the text that, with the dots after it, fits.)
+    for (std::size_t keep = text.size(); keep-- > 0;) {
+        const std::string cut = std::string(text.substr(0, keep)) + "...";
+        if (wide(cut) <= pixels)
+            return cut;
+    }
+    std::string dots = "...";
+    while (!dots.empty() && wide(dots) > pixels)
+        dots.pop_back();
+    return dots;
 }
 
 std::string graphics_path(const render::gpu_surface* gpu, std::string_view why_software) {

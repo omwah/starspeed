@@ -1,6 +1,7 @@
 #include "games/common/campaign/game_internal.h"
 #include "games/common/controls/catalog.h"
 #include "games/common/preferences.h"
+#include "games/common/present/graphics_report.h"
 #include "games/common/screens/cockpit_menu.h"
 #include "games/common/screens/screens.h"
 #include "games/common/ui/ui.h"
@@ -25,6 +26,16 @@ struct line {
 };
 
 std::string on_off(bool on) { return on ? "On" : "Off"; }
+
+/// How a page's lines are fitted to the menu's text area: a line wider than it, in the menu's own font, is cut at the
+/// end (a card's or a file's name is the end of its line) and finished with "...".
+struct fit {
+    std::shared_ptr<const content::font> font;
+    int width = 0;
+    std::string operator()(std::string words) const {
+        return present::ellipsize_to_width(words, *font, width);
+    }
+};
 
 /// An action's line: its name and keys, and what else on the same screens has one of them, in at
 /// most `line_room` letters (what a line of the view holds) where it can be.
@@ -91,16 +102,17 @@ std::unique_ptr<ui::screen> campaign::make_settings_page(const std::string& titl
         a.instruments = instruments();
     const auto shared = std::make_shared<std::vector<settings_line>>(std::move(lines));
     const auto kept = preferences_;
+    const fit fitted{std::make_shared<const content::font>(a.font), a.layout.menu.text_w};
     const auto alter = [shared, kept](std::size_t i, int way) {
         if (const auto& change = (*shared)[i].change) {
             kept->change([&](settings::settings& s) { change(s, way); });
             kept->save();
         }
     };
-    const auto items = [shared, kept] {
+    const auto items = [shared, kept, fitted] {
         std::vector<screens::cockpit_menu_screen::item> out;
         for (const auto& l : *shared)
-            out.push_back({l.words(kept->values()), true});
+            out.push_back({fitted(l.words(kept->values())), true});
         return out;
     };
     auto menu = std::make_unique<screens::cockpit_menu_screen>("settings", std::move(a), title, items(), [shared, alter](std::size_t i) -> ui::screen_action {
@@ -139,10 +151,11 @@ std::unique_ptr<ui::screen> campaign::make_keys_page(const std::string& title, c
     const auto actions = ui::keys_page_actions(actions_->table(), bound, group, offer);
     const auto kept = preferences_;
     const auto room = static_cast<std::size_t>(std::max(1, a.layout.menu.line_room));
-    const auto items = [known = actions_, kept, actions, room] {
+    const fit fitted{std::make_shared<const content::font>(a.font), a.layout.menu.text_w};
+    const auto items = [known = actions_, kept, actions, room, fitted] {
         std::vector<screens::cockpit_menu_screen::item> out;
         for (const auto& action : actions)
-            out.push_back({key_line(*known, kept->values(), action, room), true});
+            out.push_back({fitted(key_line(*known, kept->values(), action, room)), true});
         out.push_back({"Restore defaults", true});
         return out;
     };

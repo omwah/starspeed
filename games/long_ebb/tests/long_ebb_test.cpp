@@ -13,10 +13,12 @@
 #include "games/common/present/presentation.h"
 #include "games/common/replay.h"
 #include "games/common/screens/chart_screen.h"
+#include "games/common/screens/cockpit_menu.h"
 #include "games/common/session.h"
 #include "games/common/world/components.h"
 #include "games/long_ebb/long_ebb_module.h"
 #include "games/long_ebb/tests/long_ebb_run.h"
+#include "render/raster.h"
 #include "temp_root.h"
 #include "vfs/vfs.h"
 
@@ -144,6 +146,74 @@ TEST(long_ebb, the_settings_page_is_drawn_in_the_games_own_frame_at_the_same_siz
     EXPECT_EQ(page.height, 1080);
     // (The window is drawn over the menu: the picture is another.)
     EXPECT_NE(walk.picture_hash(), menu_hash);
+}
+
+TEST(long_ebb, every_settings_line_fits_the_frame_with_a_very_long_device_name) {
+    SKIP_WITHOUT_LARGE_FILES();
+    long_ebb_run run(fresh_dir("starspeed_long_ebb_settings_fit"));
+    ASSERT_TRUE(run.start());
+    const std::string long_card =
+        "vulkan, NVIDIA GeForce RTX 4090 Laptop GPU with a name no window holds, 555.42.06 "
+        "(proprietary driver built for a kernel nobody has heard of)";
+    run.preferences->set_graphics([&long_card] { return long_card; });
+    run.preferences->set_mt32_missing(std::string(200, 'W'));
+    games::headless_run walk(*run.session);
+    ASSERT_TRUE(through_the_title(walk));
+    ASSERT_TRUE(press(walk, "key:down"));
+    ASSERT_TRUE(press(walk, "key:return"));
+    for (int i = 0; i < 3 && walk.screen_name() != "settings"; ++i)
+        ASSERT_TRUE(walk.run_ticks(1));
+    ASSERT_EQ(walk.screen_name(), "settings");
+    // Every line of every page, as wide as the menu's text area at the most, in the menu's font.
+    const auto lines_of_page = [&run] {
+        const auto* const menu =
+            dynamic_cast<const games::screens::cockpit_menu_screen*>(run.session->screens().top());
+        std::vector<std::string> out;
+        if (!menu) {
+            ADD_FAILURE() << "not a menu";
+            return out;
+        }
+        for (const auto& item : menu->items()) {
+            out.push_back(item.label);
+            EXPECT_LE(render::raster::text_width(menu->font(), item.label),
+                      menu->page_layout().menu.text_w)
+                << item.label;
+        }
+        return out;
+    };
+    EXPECT_GE(lines_of_page().size(), 5u);
+    std::string graphics, device;
+    for (int page = 0; page < 4; ++page) { // (Controls, Keys, Sound, Display)
+        for (int i = 0; i < page; ++i)
+            ASSERT_TRUE(press(walk, "key:down"));
+        ASSERT_TRUE(press(walk, "key:return"));
+        for (const auto& line : lines_of_page()) {
+            if (line.starts_with("Graphics: "))
+                graphics = line;
+            if (line.starts_with("Device: "))
+                device = line;
+        }
+        ASSERT_TRUE(press(walk, "key:escape"));
+        ASSERT_EQ(walk.screen_name(), "settings");
+        for (int i = 0; i < page; ++i)
+            ASSERT_TRUE(press(walk, "key:up"));
+    }
+    EXPECT_TRUE(graphics.starts_with("Graphics: vulkan, NVIDIA")) << graphics;
+    EXPECT_TRUE(graphics.ends_with("...")) << "the card's name is cut: " << graphics;
+    EXPECT_TRUE(device.starts_with("Device: AdLib (WWW")) << device;
+    EXPECT_TRUE(device.ends_with("...")) << device;
+    // A name that fits is not touched.
+    run.preferences->set_graphics([] { return std::string("vulkan, Card, 1.0"); });
+    for (int i = 0; i < 3; ++i)
+        ASSERT_TRUE(press(walk, "key:down"));
+    ASSERT_TRUE(press(walk, "key:return"));
+    bool seen = false;
+    for (const auto& line : lines_of_page())
+        if (line.starts_with("Graphics: ")) {
+            EXPECT_EQ(line, "Graphics: vulkan, Card, 1.0");
+            seen = true;
+        }
+    EXPECT_TRUE(seen);
 }
 
 TEST(long_ebb, plays_its_tune_at_the_title_from_its_own_files) {
