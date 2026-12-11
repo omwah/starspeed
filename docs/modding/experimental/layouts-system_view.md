@@ -42,8 +42,19 @@ deposits, the menu...): `{"space": [200, 150]}` alone is refused, naming `title`
 | `scan_probes` | `1` or `2`: with `hide_unscanned`, how many probes a scan takes. `2` has the first probe read who is there and the second the deposits, `1` has the first read both. A people in feud that refuse the scan are not asked twice: a refused probe reads who is there only, and a later probe may try again | 2 |
 | `hide_unscanned` | `true`: a system whose deposits have not been scanned (a scan sets the system's third trailer byte) shows the `unscanned` word of the page's words where its deposits would be (its second item, instead, when the scan was refused), and its mining line is closed. Without the layout key the deposits are always shown | false |
 | `leave_by_flow` | `true`: the leaving line, Escape, and the end of a conversation begun from the page take the page's place with the screen the game's [flow](game-flow.md) names for the `fly` event (a page brought up by the probe has nothing under it to go back to) | false: leaving pops the page |
-| `menu_without` | a list of menu lines to leave out and close up, of `talk`, `trade`, `mine`, `fly`, `ship` (the line for leaving stays) | none |
+| `menu_without` | a list of menu lines to leave out and close up, of `talk`, `trade`, `mine`, `fly`, `ship` (the line for leaving stays). In a pack's game the lines the game cannot do are left out and closed up as well, without being listed (see below); the list adds to them | none |
+| `show_closed_lines` | `true`: a pack's page keeps the lines its game cannot do, dimmed, as the original games' page does | false |
 | `colours` | palette entries for `background`, `text`, `dim`, `highlight` (the name, the message and the menu's bar), `highlight_text` (the chosen line) and `frame`; one left out is the toolkit's own | the toolkit's |
+
+**Lines the game cannot do.** In a pack's game the page leaves out, and closes up, the menu lines
+the game has nothing behind, whatever the layout: `Talk to` without the `talks` subsystem, `Trade
+with` without `trade`, `Mine a deposit` without `mining`, `Fly` without `fights` and a cockpit (the
+cockpit's picture and the ship's models), `View ship` without `ship` and its models. The line for
+leaving stays, the first line the cursor is on is the first that works, and the keys and the
+pointer's places follow the lines that are shown (the pointer's places, if the layout gives them
+apart from the bars, start at the first shown line). `menu_without` leaves out more; the union is
+closed up. A layout that wants the lines shown anyway says `"show_closed_lines": true`. The original
+games' page is not changed: it keeps its lines, dimmed when they cannot apply.
 
 **The pointer.** Unless the record has `pointer`, the page has no places for it: its menu is moved through with the keys,
 as in the original games. With `"pointer": true` each menu line's area is its bar (from two units left of its words

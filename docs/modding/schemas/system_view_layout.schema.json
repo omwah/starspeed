@@ -101,6 +101,10 @@
       "maxItems": 5,
       "items": {"enum": ["talk", "trade", "mine", "fly", "ship"]}
     },
+    "show_closed_lines": {
+      "description": "true: a pack's page keeps the menu lines its game cannot do (talk without `talks`, trade without `trade`, mine without `mining`, fly without `fights` and cockpit models, ship without `ship` and its models), shown dimmed. Default false: they are left out and closed up, as by `menu_without`.",
+      "type": "boolean"
+    },
     "hide_unvisited": {
       "description": "true: a system the ship has not been to shows only its name, its position and the not-yet-surveyed word, and offers no talking, trading or mining. Default false (the original games').",
       "type": "boolean"

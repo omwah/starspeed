@@ -119,6 +119,10 @@ struct system_view_layout {
     /// instead of showing them dimmed. False (the original games' and a pack's own layout): every
     /// line not in `left_out` is shown.
     bool hide_closed = false;
+    /// Whether a pack's own layout keeps the lines its game cannot do (no talks, trade, mining,
+    /// cockpit or ship in the game), shown dimmed. False: they are left out and closed up, as if
+    /// listed in `left_out`. (The original games always keep theirs.)
+    bool show_closed_lines = false;
 };
 
 /// The pointer's places that follow a menu's lines: each line's area is the bar drawn behind it

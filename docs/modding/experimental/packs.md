@@ -659,6 +659,9 @@ without `ship` and the models, no `Talk to` or `Trade with` at a system whose ow
 (or in a game without `talks` or `trade`). Such a line is not shown, not dimmed; `Leave` is always there. The first
 line highlighted is the first that works. The menu is made to hold its six lines at most, so it fits whatever the game
 has.
+A pack's own system page layout has the same lines left out and closed up for what the game cannot
+do (not those a single system cannot, which stay dimmed), whether or not its `menu_without` lists
+them; see the [system view's layout](layouts-system_view.md).
 
 These pages are moved with the arrow keys alone, and the choosing and back keys: Up and Down move (in a list, a menu
 or the chart), Return chooses (on the chart it travels to the chosen system), Escape goes back, and Left and Right go

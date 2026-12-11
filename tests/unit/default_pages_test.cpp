@@ -500,18 +500,23 @@ TEST(default_pages, a_pack_with_no_display_keeps_the_original_size_and_a_pack_wi
     auto* view = dynamic_cast<screens::system_screen*>(page.get());
     ASSERT_NE(view, nullptr);
     EXPECT_EQ(view->layout_record().space, core::layout_space{});
-    // A layout the pack gives is used as it is: all six lines, none left out.
-    const auto dir = make_pack("own", head);
-    fs::create_directories(dir / "layouts");
-    std::ofstream(dir / "layouts/system_view.json") << "{}";
-    loaded own(dir);
-    ASSERT_NE(own.game, nullptr);
-    own.go_to("Brine");
-    const auto own_page = own.game->make_page_here();
-    auto* own_view = dynamic_cast<screens::system_screen*>(own_page.get());
-    ASSERT_NE(own_view, nullptr);
-    EXPECT_EQ(own_view->layout_record().menu, screens::original_system_view_layout().menu);
-    EXPECT_TRUE(drawn(own.draw(*own_view), "FLY"));
+    // A layout the pack gives is used as it is (its places are the original games' here), with the
+    // lines the game cannot do left out: this game has no cockpit, so no flying, unless the layout
+    // says it keeps them.
+    for (const bool keeps : {false, true}) {
+        const auto dir = make_pack(keeps ? "own_keeps" : "own", head);
+        fs::create_directories(dir / "layouts");
+        std::ofstream(dir / "layouts/system_view.json")
+            << (keeps ? R"({"show_closed_lines": true})" : "{}");
+        loaded own(dir);
+        ASSERT_NE(own.game, nullptr);
+        own.go_to("Brine");
+        const auto own_page = own.game->make_page_here();
+        auto* own_view = dynamic_cast<screens::system_screen*>(own_page.get());
+        ASSERT_NE(own_view, nullptr);
+        EXPECT_EQ(own_view->layout_record().menu, screens::original_system_view_layout().menu);
+        EXPECT_EQ(drawn(own.draw(*own_view), "FLY"), keeps);
+    }
 }
 
 // ------------------------------------------------------------------------------ the mouse
@@ -836,6 +841,129 @@ TEST(default_pages_mouse, the_pointer_chooses_a_line_of_the_system_page_and_a_cl
     point_at(s, l.pointer->at.x + 2, l.pointer->at.y + step / 2);
     click(s);
     EXPECT_EQ(std::string(s.screens().top()->name()), "trade");
+}
+
+namespace {
+
+/// A copy of the pack with `toml` whose system page is a layout of the pack's own (lines from y 200,
+/// 20 apart, the pointer on their bars), with `extra` (a key and value, or nothing) added to it.
+fs::path pack_with_own_system_page(const std::string& name, const std::string& toml,
+                                   const std::string& extra = {}) {
+    const auto dir = make_pack(name, toml);
+    fs::create_directories(dir / "layouts");
+    std::ofstream(dir / "layouts/system_view.json") << R"({
+      "space": [640, 360], "shape": "square",
+      "title": {"x": 0, "width": 640, "y": 8},
+      "frame": {"x": 16, "y": 34, "width": 608, "height": 120},
+      "menu": {"x": 30, "y": 200, "width": 240, "step": 20},
+      "pointer": true)" << (extra.empty() ? "" : ", " + extra) << "}";
+    return dir;
+}
+
+/// The lines of the page, as which they are (0 talk to 5 leave), in order: those whose words are drawn.
+std::vector<int> lines_drawn(const std::vector<call>& words) {
+    std::vector<int> found;
+    for (int what = 0; what < 6; ++what)
+        if (drawn(words, menu_words[what]))
+            found.push_back(what);
+    return found;
+}
+
+} // namespace
+
+TEST(default_pages_mouse, a_pack_with_its_own_system_page_has_the_lines_its_game_cannot_do_closed_up) {
+    // A game of a chart, travel and trade (no talks, mining, cockpit or ship): at Brine, whose
+    // people trade, the lines are Trade and Leave, and the first is the one highlighted.
+    loaded run(pack_with_own_system_page(
+        "own_page_closed", head + "subsystems = [\"chart\", \"travel\", \"trade\"]\n"));
+    ASSERT_NE(run.game, nullptr);
+    run.go_to("Brine");
+    session s(run.game->font(), ui::default_bindings());
+    auto made = run.game->make_page_here();
+    auto* view = dynamic_cast<screens::system_screen*>(made.get());
+    ASSERT_NE(view, nullptr);
+    const auto words = run.draw(*view);
+    EXPECT_EQ(lines_drawn(words), (std::vector<int>{1, 5}));
+    EXPECT_FALSE(drawn(words, "MINE A DEPOSIT"));
+    EXPECT_FALSE(drawn(words, "FLY"));
+    EXPECT_FALSE(drawn(words, "VIEW SHIP"));
+    EXPECT_EQ(view->chosen_action(), 1);
+    // The lines are closed up: the trade line is the first of the menu, the leaving line the second.
+    const auto trade = std::ranges::find_if(
+        words, [](const call& c) { return c.text.starts_with("TRADE WITH "); });
+    const auto leave = std::ranges::find_if(words, [](const call& c) { return c.text == "LEAVE"; });
+    ASSERT_NE(trade, words.end());
+    ASSERT_NE(leave, words.end());
+    EXPECT_EQ(trade->y, 200);
+    EXPECT_EQ(leave->y, 220);
+    // The keys go over the lines that are shown.
+    s.screens().push(std::move(made));
+    s.tick();
+    s.tap("key:down");
+    EXPECT_EQ(view->chosen_action(), 5);
+    s.tap("key:up");
+    EXPECT_EQ(view->chosen_action(), 1);
+    // The pointer's places follow them: the second line is Leave, the third has nothing, and a click
+    // on the first opens the trade page.
+    const auto l = view->layout_record();
+    ASSERT_TRUE(l.pointer.has_value());
+    point_at(s, l.pointer->at.x + 2, l.pointer->at.y + l.pointer->step + l.pointer->step / 2);
+    EXPECT_EQ(view->chosen_action(), 5);
+    point_at(s, l.pointer->at.x + 2, l.pointer->at.y + 2 * l.pointer->step + 2);
+    click(s);
+    EXPECT_EQ(s.screens().top(), view);
+    point_at(s, l.pointer->at.x + 2, l.pointer->at.y + 2);
+    click(s);
+    EXPECT_EQ(std::string(s.screens().top()->name()), "trade");
+}
+
+TEST(default_pages_mouse, a_pack_game_of_a_chart_and_travel_alone_has_only_the_leaving_line_on_its_own_page) {
+    loaded run(pack_with_own_system_page("own_page_bare",
+                                         head + "subsystems = [\"chart\", \"travel\"]\n"));
+    ASSERT_NE(run.game, nullptr);
+    run.go_to("Brine");
+    const auto made = run.game->make_page_here();
+    auto* view = dynamic_cast<screens::system_screen*>(made.get());
+    ASSERT_NE(view, nullptr);
+    EXPECT_EQ(lines_drawn(run.draw(*view)), (std::vector<int>{5}));
+    EXPECT_EQ(view->chosen_action(), 5);
+}
+
+TEST(default_pages_mouse, a_pack_page_shows_mining_where_the_game_has_it_and_menu_without_still_applies) {
+    const std::string toml = head + "subsystems = [\"chart\", \"travel\", \"trade\", \"mining\"]\n";
+    {
+        loaded run(pack_with_own_system_page("own_page_mine", toml));
+        ASSERT_NE(run.game, nullptr);
+        run.go_to("Alpha");
+        const auto made = run.game->make_page_here();
+        auto* view = dynamic_cast<screens::system_screen*>(made.get());
+        ASSERT_NE(view, nullptr);
+        EXPECT_EQ(lines_drawn(run.draw(*view)), (std::vector<int>{1, 2, 5})); // (no talks, fly, ship)
+    }
+    // What the layout leaves out itself is left out besides: the union of the two.
+    {
+        loaded run(pack_with_own_system_page("own_page_union", toml, R"("menu_without": ["mine"])"));
+        ASSERT_NE(run.game, nullptr);
+        run.go_to("Alpha");
+        const auto made = run.game->make_page_here();
+        auto* view = dynamic_cast<screens::system_screen*>(made.get());
+        ASSERT_NE(view, nullptr);
+        EXPECT_EQ(lines_drawn(run.draw(*view)), (std::vector<int>{1, 5}));
+        EXPECT_EQ(view->chosen_action(), 5) << "trade is dimmed at the player's own home";
+    }
+}
+
+TEST(default_pages_mouse, a_pack_page_that_says_show_closed_lines_keeps_every_line) {
+    loaded run(pack_with_own_system_page("own_page_show_all",
+                                         head + "subsystems = [\"chart\", \"travel\"]\n",
+                                         R"("show_closed_lines": true)"));
+    ASSERT_NE(run.game, nullptr);
+    run.go_to("Brine");
+    const auto made = run.game->make_page_here();
+    auto* view = dynamic_cast<screens::system_screen*>(made.get());
+    ASSERT_NE(view, nullptr);
+    EXPECT_EQ(lines_drawn(run.draw(*view)), (std::vector<int>{0, 1, 2, 3, 4, 5}));
+    EXPECT_EQ(view->chosen_action(), 2) << "the first line that works: mining, where the ship is";
 }
 
 namespace {

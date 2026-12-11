@@ -915,13 +915,15 @@ std::unique_ptr<ui::screen> campaign::probe_page_of(entt::entity system) {
 }
 
 std::unique_ptr<ui::screen> campaign::make_system_screen(entt::entity system) {
-    // A pack that gives no layout for the page gets the default one, which offers only what the game
-    // has: no flying without a cockpit and fights, no ship viewer without the ship's models.
-    const bool plain = default_pages_ && content_ && !content_->gives_system_view();
+    // A pack's game (on the common module) offers only what it has, whatever layout its page has:
+    // no flying without a cockpit and fights, no ship viewer without the ship's models. A pack that
+    // gives no layout for the page gets the default one.
+    const bool pack_game = default_pages_ && content_;
+    const bool plain = pack_game && !content_->gives_system_view();
     const bool shows_ships = ship_part().ship_assets && fights_part().flight_math;
-    const bool can_fly = !plain || (has_subsystem(subsystem_names::fights) && shows_ships);
-    const bool can_view = !plain || (has_subsystem(subsystem_names::ship) && shows_ships &&
-                                     !ship_part().viewer_species.empty());
+    const bool can_fly = !pack_game || (has_subsystem(subsystem_names::fights) && shows_ships);
+    const bool can_view = !pack_game || (has_subsystem(subsystem_names::ship) && shows_ships &&
+                                         !ship_part().viewer_species.empty());
     auto page = std::make_unique<screens::system_screen>(
         screens::environment{world_, strings_}, system,
         [this](int species) { return make_conversation(species); },
@@ -963,7 +965,19 @@ std::unique_ptr<ui::screen> campaign::make_system_screen(entt::entity system) {
                 page->set_picture(std::move(found));
             page->set_mining_offered(has_subsystem(subsystem_names::mining));
         } else {
-            page->set_layout(content_->system_view());
+            auto given = content_->system_view();
+            // (A pack's own layout has the lines its game cannot do closed up, as if it listed them
+            // in `menu_without`, unless it keeps them with `show_closed_lines`.)
+            if (pack_game && !given.show_closed_lines) {
+                const std::array<bool, 5> offered{
+                    has_subsystem(subsystem_names::talks), has_subsystem(subsystem_names::trade),
+                    has_subsystem(subsystem_names::mining), can_fly, can_view};
+                for (int what = 0; what < 5; ++what)
+                    if (!offered[static_cast<std::size_t>(what)] &&
+                        std::ranges::find(given.left_out, what) == given.left_out.end())
+                        given.left_out.push_back(what);
+            }
+            page->set_layout(given);
         }
         page->set_words(content_->screens().system_page);
         const auto& info = world_.get<star_system_info>(system);

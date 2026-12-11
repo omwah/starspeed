@@ -713,7 +713,7 @@ TEST(system_view_layout, the_schema_names_every_key_the_reader_knows) {
     ASSERT_TRUE(in);
     const auto schema = nlohmann::json::parse(in);
     const auto& top = schema.at("properties");
-    EXPECT_EQ(top.size(), 22u);
+    EXPECT_EQ(top.size(), 23u);
     const auto keys = [&](const char* part) {
         std::vector<std::string> out;
         for (const auto& [key, value] : top.at(part).at("properties").items())
@@ -734,7 +734,8 @@ TEST(system_view_layout, the_schema_names_every_key_the_reader_knows) {
     for (const auto& [key, value] : top.items()) {
         if (key == "space" || key == "shape" || key == "picture" || key == "description" ||
             key == "font" || key == "menu_without" || key == "hide_unvisited" ||
-            key == "hide_unscanned" || key == "scan_probes" || key == "leave_by_flow")
+            key == "hide_unscanned" || key == "scan_probes" || key == "leave_by_flow" ||
+            key == "show_closed_lines")
             continue; // (the last three have their own test: their keys are needed)
         const auto& props = value.contains("properties")
                                 ? value.at("properties")

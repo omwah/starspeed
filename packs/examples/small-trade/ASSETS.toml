@@ -201,7 +201,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "layouts/system_view.json"
 generator = "hand-written"
-sha256 = "bfbf4ee927aaae1a18a026582401afe94584d0fb6c514be1c768a7be008de4f3"
+sha256 = "e81a7ebdd337de95cbee5ba4ca1a9ac4dbe2a259ccd7f62d38abeee489399ae9"
 licence = "CC0-1.0"
 
 [[file]]
