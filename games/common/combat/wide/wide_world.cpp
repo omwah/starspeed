@@ -902,9 +902,15 @@ contact_numbers wide_world::contact_numbers_of() const {
 }
 
 /// A reference the pack gives in the player ship's power (`thrust_power_ref`, `hold_power_ref`)
-/// as the top speed that power makes (`player_speed_percent`), which is what the body holds.
+/// as the top speed that power makes (`player_speed_percent`), which is what the body holds. The
+/// body's top speed is cut at 32767 (`combat_screen::apply_engines`), so what it would hold is cut
+/// where `powered_top` gives it back, or a reference above that would never be reached: the thrust
+/// and the torque would lose their share of the power at a very high speed percent.
 std::int64_t wide_world::as_top_speed(std::int32_t power) const {
-    return std::max<i64>(1, i64{power} * numbers_.player_speed_percent / 100);
+    const i64 most = player_drive_percent > 100
+                         ? (i64{32767} * 100 + player_drive_percent - 1) / player_drive_percent
+                         : i64{32767};
+    return std::clamp<i64>(i64{power} * numbers_.player_speed_percent / 100, 1, most);
 }
 
 /// The top speed was made as the powered one times the percent, rounded down, so that dividing

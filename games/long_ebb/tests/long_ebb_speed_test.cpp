@@ -354,6 +354,15 @@ void expect_figures(const measured& m, const std::vector<long>& expected) {
     EXPECT_EQ(got, expected) << m.label << ": " << all;
 }
 
+/// How far short of its mark, at the most, the tug stops in the arrivals with the throttle cut
+/// (whole frames of full throttle), in whole units.
+long most_short_by(const measured& m) {
+    double most = 0;
+    for (const auto& a : m.arrive_cut)
+        most = std::max(most, a.short_by);
+    return std::lround(most);
+}
+
 /// The tables of `tools/speed_report.md` for what was measured.
 void print(const measured& m) {
     std::printf("\n### %s\n\n", m.label.c_str());
@@ -370,12 +379,9 @@ void print(const measured& m) {
     if (m.stop_retro > 0)
         std::printf("; retro %d frames (%.1f s) %.0f units", m.stop_retro, seconds(m.stop_retro),
                     m.stop_retro_units);
-    double shortest = 0;
-    for (const auto& a : m.arrive_cut)
-        shortest = std::max(shortest, a.short_by);
-    std::printf(". Arrivals stop short of the mark by at most %.0f units (whole frames of full "
+    std::printf(". Arrivals stop short of the mark by at most %ld units (whole frames of full "
                 "throttle).",
-                shortest);
+                most_short_by(m));
     std::printf("\n\n| Base | Middle (units) | Dock mark (units) | Pass the middle | Pass the mark "
                 "| Arrive at rest, throttle cut | flipped%s |\n|---|---|---|---|---|---|---|%s\n",
                 m.arrive_retro.empty() ? "" : " | retro", m.arrive_retro.empty() ? "" : "---|");
@@ -516,6 +522,8 @@ TEST(long_ebb_speed, as_shipped_the_tug_takes_five_minutes_to_the_farthest_base)
     if (report)
         print(m);
     expect_figures(m, as_shipped);
+    // (The report says an arrival stops short of its mark by at most 22 units as shipped.)
+    EXPECT_EQ(most_short_by(m), 22);
 }
 
 TEST(long_ebb_speed, with_the_switch_on_the_farthest_base_is_reached_in_about_30_seconds) {
@@ -525,6 +533,8 @@ TEST(long_ebb_speed, with_the_switch_on_the_farthest_base_is_reached_in_about_30
     if (report)
         print(m);
     expect_figures(m, switch_on);
+    // (And by at most 165 units at 1150.)
+    EXPECT_EQ(most_short_by(m), 165);
     // The farthest base, by its middle and by its docking mark, passed at full throttle from rest
     // in 30 seconds to within a tenth.
     const auto farthest_middle = *std::ranges::max_element(m.pass_middle);

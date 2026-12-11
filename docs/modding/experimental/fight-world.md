@@ -683,13 +683,15 @@ nothing else:
 
 - `player_speed_percent`: the top speed the ship's power makes. The speed slider follows by
   itself, and `thrust_power_ref` and `hold_power_ref` are read at it, so the thrust and the torque
-  keep their share of the power.
+  keep their share of the power (a top speed is cut at 32767 speed units, and so are those
+  references, so they keep it at a very high percent too).
 - `thrust_accel`: the most the engines change the velocity in a frame.
 - `throttle_catch_up`: the most the retro thrusters take off the speed along the nose in a frame.
 
 So the ship takes as long to reach its top speed and to stop from it as it did, and flies as many
 times farther in each as the percent says: 1000 is ten times the speed, the thrust and the
-braking, the same three seconds to the top and six to stop, over ten times the distance. Left as
+braking, over ten times the distance in the same times to the top and to stop (The Long Ebb's tug,
+which takes three seconds to its top and six to stop, still takes three and six). Left as
 they are: the other ships, a launched craft, the maneuvering thrusters (`thruster_top` too), the
 turn, the masses, what a ram costs (`damage_ref_speed` and `damage_floor_speed`: a faster ship
 rams harder), the shots and the throttle's step (a key moves it as many speed units as before). To

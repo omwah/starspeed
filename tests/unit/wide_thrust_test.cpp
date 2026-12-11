@@ -113,6 +113,29 @@ TEST(wide_thrust, a_speed_percent_leaves_each_share_of_the_cells_its_thrust) {
     EXPECT_EQ(f.w.thrust_of_player(), 0);
 }
 
+TEST(wide_thrust, a_speed_percent_that_cuts_the_top_speed_short_keeps_the_whole_thrust_at_the_cut) {
+    // A top speed is cut at 32767. At a percent so high that the reference power (72) would make
+    // 36000, the engines of the reference power reach the cut, which is the whole thrust.
+    auto n = thrust_numbers(96, 72);
+    n.player_speed_percent = 50000;
+    sortie f(n, 32767);
+    EXPECT_EQ(f.w.thrust_of_player(), 96) << "the cut top speed is the reference";
+    f.ship().top_speed = 16383;
+    EXPECT_EQ(f.w.thrust_of_player(), 96 * 16383 / 32767) << "about half the cut, half the thrust";
+    // With a drive of 150 percent the body's top speed is cut at 32767 as well, and what the power
+    // alone makes of it is 21845.
+    f.w.player_drive_percent = 150;
+    f.ship().top_speed = 32767;
+    EXPECT_EQ(f.w.thrust_of_player(), 96 * 150 / 100);
+    // A percent that makes the reference no more than the cut is as it was.
+    auto m = thrust_numbers(96, 72);
+    m.player_speed_percent = 45000; // (72 times 450 is 32400)
+    sortie g(m, 32400);
+    EXPECT_EQ(g.w.thrust_of_player(), 96);
+    g.ship().top_speed = 16200;
+    EXPECT_EQ(g.w.thrust_of_player(), 48);
+}
+
 TEST(wide_thrust, with_the_assist_on_the_ship_speeds_up_and_stops_in_the_frames_the_thrust_gives) {
     sortie f(thrust_numbers(96, 80), 80);
     const std::int64_t full = 80 * f.fps();

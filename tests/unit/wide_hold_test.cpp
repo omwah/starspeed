@@ -199,6 +199,18 @@ TEST(wide_hold, a_speed_percent_does_not_give_the_players_hold_more_torque) {
     EXPECT_EQ(h.w.hold_torque_of(0), full / 2);
 }
 
+TEST(wide_hold, a_speed_percent_that_cuts_the_top_speed_short_keeps_the_whole_torque_at_the_cut) {
+    // A top speed is cut at 32767; the reference power (80) at 50000 percent would make 40000.
+    auto n = hold_numbers(160);
+    n.hold_mass_ref = 512, n.hold_power_ref = 80, n.player_speed_percent = 50000;
+    hold_world h(n);
+    h.at(0).top_speed = 32767;
+    const int full = h.w.hold_torque_of(0);
+    EXPECT_EQ(full, (160 << 12) * 512 / h.w.mass_of(0));
+    h.at(0).top_speed = 16383;
+    EXPECT_EQ(h.w.hold_torque_of(0), static_cast<std::int64_t>(full) * 16383 / 32767);
+}
+
 TEST(wide_hold, the_torque_goes_with_the_ships_mass_and_the_players_power_and_switch) {
     auto n = hold_numbers(160);
     n.hold_mass_ref = 512, n.hold_power_ref = 80;
