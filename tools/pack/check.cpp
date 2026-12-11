@@ -102,6 +102,7 @@ public:
             check_front_end();
             check_layout_names();
             check_screens();
+            check_chart_mode();
             check_system_pictures();
             check_dialogs();
             if (found_.empty())
@@ -1120,6 +1121,74 @@ private:
             for (std::size_t i = 0; i < state.choices.size(); ++i)
                 check(state.choices[i].target, "choice " + std::to_string(i + 1));
         }
+    }
+
+    /// Which chart draws: the layout's `mode`, or without one the first the game allows (a map whose
+    /// picture is there, the cockpit's chart, the list). Said when the mode asked for can never draw, and
+    /// when the chart that draws is not the one the layout's keys suggest.
+    void check_chart_mode() {
+        const std::string file = "layouts/chart.json";
+        if (!whole_ || !has(file) || lfs_.contains(file))
+            return;
+        const auto& listed = manifest_->subsystems;
+        if (listed && std::ranges::find(*listed, std::string("chart")) == listed->end())
+            return; // (the game has no chart)
+        const auto text = read_text(dir_ / file);
+        if (!text)
+            return;
+        const auto in = json::parse(*text, nullptr, false);
+        if (in.is_discarded() || !in.is_object())
+            return; // (the game's own reader has told of it)
+        const bool gives_map = in.contains("map") && in.at("map").is_object();
+        std::string map_picture;
+        if (gives_map && in.at("map").contains("picture") && in.at("map").at("picture").is_string())
+            map_picture = in.at("map").at("picture").get<std::string>();
+        const bool map_there =
+            gives_map && !map_picture.empty() && has("pictures/" + map_picture + ".png");
+        const bool has_cockpit = !content().cockpit().picture.empty();
+        const std::size_t labels = content().screens().chart.labels.size();
+        const bool cockpit_chart = has_cockpit && labels >= 4;
+        // Why the cockpit's chart cannot draw, or nothing.
+        const std::string no_cockpit =
+            !has_cockpit ? "the game has no cockpit (content/cockpit.json gives no 'picture')"
+            : labels < 4 ? "chart.labels of content/screen_words.json has " +
+                               std::to_string(labels) + " words, and the cockpit's chart needs four"
+                         : std::string();
+        // Why the map cannot draw, or nothing.
+        const std::string no_map =
+            !gives_map   ? "the layout has no 'map'"
+            : !map_there ? "there is no picture '" + map_picture + "' (pictures/" + map_picture + ".png)"
+                         : std::string();
+        if (in.contains("mode") && in.at("mode").is_string()) {
+            const auto mode = in.at("mode").get<std::string>();
+            if (mode == "map" && !no_map.empty())
+                add(file, "mode", "\"map\" can never draw: " + no_map + "; the list is drawn");
+            else if (mode == "cockpit" && !no_cockpit.empty())
+                add(file, "mode",
+                    "\"cockpit\" can never draw: " + no_cockpit + "; the list is drawn");
+            else if (mode == "plain" && !in.contains("plain") && in.contains("space") &&
+                     in.at("space") != json::parse("[320, 200]"))
+                add(file, "mode",
+                    "\"plain\" draws the list, and the layout has no 'plain': the title, the list "
+                    "and the help take the places of the original games' chart, which are for a "
+                    "space 320 by 200");
+            return;
+        }
+        // No mode: the chart is the first of the map, the cockpit's and the list that the game can draw.
+        const std::string drawn = map_there ? "map" : cockpit_chart ? "cockpit's chart" : "list";
+        // (A map writes the list's title and help and its journey lines, so its 'plain' is used.)
+        if (in.contains("plain") && !map_there && cockpit_chart)
+            add(file, "plain",
+                "is never drawn: the cockpit's chart draws (the game has a cockpit and " +
+                    std::to_string(labels) + " chart.labels); give \"mode\": \"plain\" for the list");
+        if (gives_map && !map_there)
+            add(file, "map",
+                "cannot be drawn: " + no_map + "; the " + drawn +
+                    " draws instead (give the picture, or leave 'map' out)");
+        if (in.contains("cockpit") && !cockpit_chart && !gives_map)
+            add(file, "cockpit",
+                "places the cockpit's picture, and the cockpit's chart cannot draw: " + no_cockpit +
+                    "; the list draws");
     }
 
     /// The problems, once each, in the order they were found; those of a file that is an LFS

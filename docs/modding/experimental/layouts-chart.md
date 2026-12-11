@@ -32,6 +32,31 @@ are palette entries (0 to 255). The words the chart shows are the game's own; on
 | `steps` | `key_turn` (65536 to a turn) and `key_zoom`, what a key turns or moves the view by each time round the chart's loop; `pointer_turn`, what the pointer's movement turns it by, in steering units (the pointer's movement scaled to a space 320 units wide, whatever the layout's space); `body_motion`, how far the pointer must move sideways to step to the next body on the information page, in the same steering units; `spin`, how far the view turns by itself each time round the loop (300 in the original games, 0 for a view that keeps still) |
 | `eye` | where the eye starts (see below) |
 | `map` | the chart drawn as a map (see below) |
+| `mode` | which chart draws: `"plain"`, `"map"` or `"cockpit"` (see below); left out, the first the game allows |
+
+**Which chart draws.** There are three charts: the *list* (the systems listed, placed by `plain`), the *map* (a picture
+of the game, placed by `map`) and the *cockpit's chart* (drawn in the cockpit's window, placed by `cockpit`, `view` and
+the rest). `"mode": "plain"`, `"map"` or `"cockpit"` says which one draws, whatever else the game has. The mode `map`
+needs a `map` in the layout (the file is refused without one); `cockpit` needs a cockpit and four words in `chart.labels`
+(below). A mode that cannot draw is not refused: the list draws, and the error output says why once (for `map` with a
+picture that is not there, `the chart has no picture pictures/<name>.png`). `starspeed-pack check` says so too, and also
+when the mode is left out and the chart that draws is not the one the layout suggests.
+
+With no `mode` the game takes the first of these it can draw:
+
+1. the **map**, if the layout has `map` and its picture `pictures/<picture>.png` is there;
+2. the **cockpit's chart**, if the game has a cockpit (`content/cockpit.json` gives a `picture`) *and* `chart.labels` of
+   `content/screen_words.json` has four or more words (the first four are the two fuel lines, the word for a system not
+   yet charted and the word for the wait for the data; the fifth is the distance);
+3. the **list**.
+
+So a layout that gives `plain` for a game with a cockpit and five labels, with no `map`, draws the cockpit's chart and
+never the list; `plain` does nothing. Give `"mode": "plain"` for the list, or fewer than four labels in a game that has
+no use for the cockpit's chart. A map also draws the list's `title` and `help` words and its journey lines, so there
+`plain` is used. The keys differ with the chart, so a recording made on one fails on another: the list is answered by the menu's keys
+(Up and Down choose, Left and Right turn a page, Return travels, Escape leaves); in the cockpit's chart Up and Down
+do not choose (they steer the view; the chart's next and previous keys choose); a map chooses with those keys and,
+where its `key_turn` is 0, with Right and Down, Left and Up.
 
 **The piece below the view.** `x`, `y`, `width` and `height` are given together. Inside it the row of the star and
 its planets is centred on `middle`, at `row_y`. A system whose last planet is the n-th (from 0) has a row that spans
@@ -46,7 +71,7 @@ past the list is drawn as `other_planet`. `light` is where the light falls from 
 picture. On the star: `star_kind` (a `label` and a `value`, each `x` and `y`) and `base`; on a planet: `planet_kind`,
 `temperature`, `atmosphere` and `deposit`.
 
-**The plain chart** (shown when a game has no cockpit picture, as a pack's has none unless it gives `layouts/cockpit.json`) has a `title` and a `help`
+**The plain chart** (the list: drawn by `"mode": "plain"`, or, with no mode, when the game has no map that can be drawn and either no cockpit or fewer than four `chart.labels`) has a `title` and a `help`
 line (`x`, `y` and `words`; a refusal takes the help line's place), and the systems listed from `list` (`x`, `y`) down to
 above its `bottom`, `step` apart (0: the font's line height), the chosen one after `chosen_mark` and the others after
 `other_mark`. It is drawn in the toolkit's colours.

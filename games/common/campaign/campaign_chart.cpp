@@ -530,8 +530,13 @@ std::unique_ptr<ui::screen> campaign::make_chart() {
         auto seen = view();
         return world_event_service().chart_marks(seen);
     });
+    // Which chart draws is the layout's `mode`; with none, the first that the game's parts allow: the map,
+    // the cockpit's chart, the list.
+    using chart_mode = screens::chart_layout::mode_kind;
+    const auto mode = content_->chart_layout().mode;
     // A chart whose layout has a map is shown on the map's picture, not in the cockpit.
-    if (const auto& look = content_->chart_layout().map; look && fights_part().flight_math) {
+    if (const auto& look = content_->chart_layout().map;
+        look && fights_part().flight_math && (!mode || *mode == chart_mode::map)) {
         if (auto picture = content_->picture(look->picture)) {
             screens::starmap_screen::map_assets map;
             map.picture = std::move(picture);
@@ -567,12 +572,17 @@ std::unique_ptr<ui::screen> campaign::make_chart() {
                          look->picture.c_str());
         }
     }
+    // (A mode that is not the cockpit's draws the list, whatever else the game has.)
+    if (mode && *mode != chart_mode::cockpit)
+        return chart;
     if (!fights_part().cockpit)
         fights_part().cockpit = load_cockpit();
     if (!chart_part().chart_palette)
         load_chart_palette();
+    bool in_cockpit = false;
     if (chart_part().chart_palette && ship_part().ship_assets && fights_part().flight_math) {
         if (fights_part().cockpit && chart_part().chart_text.size() >= 4) {
+            in_cockpit = true;
             screens::starmap_screen::assets a;
             a.cockpit.picture = fights_part().cockpit;
             a.cockpit.layout = cockpit_layout_in_use();
@@ -592,6 +602,10 @@ std::unique_ptr<ui::screen> campaign::make_chart() {
             chart->set_assets(std::move(a));
         }
     }
+    if (mode && !in_cockpit && missing_pictures_.insert("chart.mode.cockpit").second)
+        std::fprintf(stderr,
+                     "the chart's layout asks for \"mode\": \"cockpit\", but the game has no cockpit "
+                     "picture or fewer than four chart.labels: the list is drawn\n");
     return chart;
 }
 

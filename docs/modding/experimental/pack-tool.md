@@ -53,6 +53,12 @@ key, a page, a step, a node, or `(file)` for the whole of it) and what is wrong.
   `pictures/<folder>/<the system's name in lower case>.png`. Each system of each cluster whose picture the pack lacks
   is one problem, naming the cluster's file, the system and the path. A game that leaves the system view out, or whose
   layout gives no `picture`, is told nothing.
+- **Which chart draws**: where `layouts/chart.json` gives a `mode` (`plain`, `map` or `cockpit`) that can never draw (a
+  `map` mode whose picture is not there, a `cockpit` mode in a game with no cockpit or with fewer than four
+  `chart.labels`), or a `plain` mode that gives no `plain` in a space other than 320 by 200; and, with no `mode`,
+  where the layout's keys suggest a chart other than the one that draws (a `plain` the cockpit's chart makes useless, a
+  `map` whose picture is missing, a `cockpit` place for a chart that is a list). See
+  [the chart's layout](layouts-chart.md).
 - **Names that lead nowhere**: a picture a menu page, a sequence or a layout names must be in `pictures/`; a font a
   layout names must be in `fonts/`; a line that starts a game in a cluster must name a cluster the pack has; a sound a
   sequence plays must be a cue of `cues.json`; a recording, MIDI file or SoundFont a cue names must be a file of the

@@ -226,7 +226,7 @@ core::result<screens::chart_layout> read_chart_layout(std::string_view text,
     if (!r.keys(in,
                 {"space", "shape", "cockpit", "view", "centre", "bar", "fuel_required",
                  "fuel_onboard", "clear_colour", "marks", "below", "stars", "information", "plain",
-                 "steps", "eye", "map"},
+                 "steps", "eye", "map", "mode"},
                 ""))
         return failed();
     if (!r.space(in, l.space, "") || !c.point(in, "cockpit", l.cockpit, "") ||
@@ -523,6 +523,19 @@ core::result<screens::chart_layout> read_chart_layout(std::string_view text,
             if (d.at.x + d.frame_w > l.space.width || d.at.y + d.frame_h > l.space.height)
                 return refuse(here, "does not lie within the chart's space");
         }
+    }
+    if (const auto mode = in.find("mode"); mode != in.end()) {
+        const std::string name = mode->is_string() ? mode->get<std::string>() : std::string();
+        if (name == "plain")
+            l.mode = chart_layout::mode_kind::plain;
+        else if (name == "map")
+            l.mode = chart_layout::mode_kind::map;
+        else if (name == "cockpit")
+            l.mode = chart_layout::mode_kind::cockpit;
+        else
+            return refuse("mode", "must be \"plain\", \"map\" or \"cockpit\"");
+        if (*l.mode == chart_layout::mode_kind::map && !l.map)
+            return refuse("mode", "is \"map\" and the layout has no 'map' to draw");
     }
     if (!check_places(l, r))
         return failed();

@@ -188,11 +188,11 @@ if(UNIX)
 endif()
 
 # The pack tool (its checks, its ledger and its scaffold; the scaffold started in the launcher).
-add_executable(starspeed_pack_tool_tests unit/pack_tool_test.cpp unit/pack_format_test.cpp unit/example_pack_test.cpp ../games/long_ebb/tests/long_ebb_pack_test.cpp)
+add_executable(starspeed_pack_tool_tests unit/pack_tool_test.cpp unit/pack_format_test.cpp unit/example_pack_test.cpp unit/chart_mode_check_test.cpp ../games/long_ebb/tests/long_ebb_pack_test.cpp)
 target_include_directories(starspeed_pack_tool_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_definitions(starspeed_pack_tool_tests PRIVATE STARSPEED_SOURCE_DIR="${PROJECT_SOURCE_DIR}"
                            STARSPEED_LAUNCHER="$<TARGET_FILE:starspeed>")
-target_link_libraries(starspeed_pack_tool_tests PRIVATE starspeed::pack_tool starspeed::core GTest::gtest_main)
+target_link_libraries(starspeed_pack_tool_tests PRIVATE starspeed::pack_tool starspeed::core nlohmann_json::nlohmann_json GTest::gtest_main)
 add_dependencies(starspeed_pack_tool_tests starspeed)
 starspeed_copy_runtime_dlls(starspeed_pack_tool_tests)
 gtest_discover_tests(starspeed_pack_tool_tests)

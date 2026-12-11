@@ -752,11 +752,11 @@ TEST(chart_layout, the_schema_names_every_key_the_reader_knows) {
                     walk(inner, s->at("properties").at(key), where + "." + key);
                 }
                 const bool in_a_list = where.find("[]") != std::string::npos;
-                // (The eye's depth and the map are not the original games': the example, which is
-                // their chart, leaves them out, and they have a test of their own.)
+                // (The eye's depth, the map and the mode are not the original games': the example,
+                // which is their chart, leaves them out, and they have a test of their own.)
                 for (const auto& [key, inner] : s->at("properties").items())
                     EXPECT_TRUE(value.contains(key) || in_a_list || key == "upper" ||
-                                key == "zoom" || key == "map" || key == "adrift" || key == "distance" ||
+                                key == "zoom" || key == "map" || key == "mode" || key == "adrift" || key == "distance" ||
                                 key == "fuel_required" || key == "fuel_onboard" ||
                                 key == "warning_colour")
                         << where << " lacks " << key;
@@ -1824,4 +1824,163 @@ TEST(chart_layout, the_schema_has_the_journeys_places_and_the_warning_colour_in_
     const auto& plain = schema.at("properties").at("plain").at("properties");
     for (const char* key : {"fuel_required", "fuel_onboard", "distance", "warning_colour"})
         EXPECT_TRUE(plain.contains(key)) << key;
+}
+
+// ---------------------------------------------------------------------------------------------
+// The chart's `mode`: which chart draws, said by the layout.
+// ---------------------------------------------------------------------------------------------
+
+namespace {
+
+/// What a chart of the flying example pack (a cockpit, five chart labels, a map) is.
+struct chart_seen {
+    bool loaded = false;
+    bool is_map = false;
+    long sprites = 0;
+    std::string errors;
+};
+
+/// The chart of the example with the layout's keys changed by `edit`, and the chart labels cut to `labels` of them
+/// (0: left as they are).
+chart_seen chart_with(const std::function<void(nlohmann::json&)>& edit, std::size_t labels = 0) {
+    chart_seen seen;
+    const auto dir = starspeed::test_files::temp_root() / "starspeed_chart_mode_test";
+    const auto copy = starspeed::test_files::temp_root() / "starspeed_chart_mode_pack";
+    std::filesystem::remove_all(dir);
+    std::filesystem::remove_all(copy);
+    std::filesystem::create_directories(dir);
+    // (A copy of the pack: the chart words are changed by a layer over them, which may not shorten the list.)
+    std::filesystem::copy(source_dir + "/packs/examples/small-flight", copy,
+                          std::filesystem::copy_options::recursive);
+    auto layout = nlohmann::json::parse(read_text((copy / "layouts/chart.json").string()));
+    edit(layout);
+    std::ofstream(copy / "layouts/chart.json") << layout.dump();
+    if (labels != 0) {
+        auto words = nlohmann::json::parse(read_text((copy / "content/screen_words.json").string()));
+        auto& list = words["chart"]["labels"];
+        list.erase(list.begin() + static_cast<long>(labels), list.end());
+        std::ofstream(copy / "content/screen_words.json") << words.dump();
+    }
+    vfs::vfs files;
+    auto own = vfs::directory_source::open(copy.string());
+    if (!own)
+        return seen;
+    files.mount("pack", std::move(*own));
+    testing::internal::CaptureStderr();
+    auto loaded = pack::load_pack(files, dir);
+    if (!loaded) {
+        seen.errors = testing::internal::GetCapturedStderr() + loaded.error().message;
+        return seen;
+    }
+    const auto chart = loaded->campaign->begin_new_game(1);
+    auto* const map = dynamic_cast<screens::starmap_screen*>(chart.get());
+    if (map) {
+        seen.loaded = true;
+        seen.is_map = map->is_map();
+        const auto calls = record(*map, test::chart_font());
+        seen.sprites =
+            std::ranges::count_if(calls, [](const call& c) { return c.kind == "sprite"; });
+    }
+    seen.errors = testing::internal::GetCapturedStderr();
+    return seen;
+}
+
+} // namespace
+
+TEST(chart_mode, without_a_mode_the_map_draws_when_the_layout_has_one_as_before) {
+    const auto seen = chart_with([](nlohmann::json&) {});
+    ASSERT_TRUE(seen.loaded) << seen.errors;
+    EXPECT_TRUE(seen.is_map);
+    EXPECT_EQ(seen.sprites, 1);
+}
+
+TEST(chart_mode, without_a_mode_and_a_map_the_cockpit_draws_with_four_labels_else_the_list) {
+    const auto no_map = [](nlohmann::json& layout) { layout.erase("map"); };
+    const auto cockpit = chart_with(no_map);
+    ASSERT_TRUE(cockpit.loaded) << cockpit.errors;
+    EXPECT_FALSE(cockpit.is_map);
+    EXPECT_GE(cockpit.sprites, 1) << "the cockpit's picture is drawn";
+    EXPECT_EQ(cockpit.errors, "") << "nothing is said of a choice nobody made";
+    const auto list = chart_with(no_map, 3);
+    ASSERT_TRUE(list.loaded) << list.errors;
+    EXPECT_FALSE(list.is_map);
+    EXPECT_EQ(list.sprites, 0);
+    EXPECT_EQ(list.errors, "");
+}
+
+TEST(chart_mode, map_draws_the_map) {
+    const auto seen = chart_with([](nlohmann::json& layout) { layout["mode"] = "map"; });
+    ASSERT_TRUE(seen.loaded) << seen.errors;
+    EXPECT_TRUE(seen.is_map);
+    EXPECT_EQ(seen.sprites, 1);
+}
+
+TEST(chart_mode, plain_draws_the_list_though_the_game_has_a_map_and_a_cockpit) {
+    const auto seen = chart_with([](nlohmann::json& layout) { layout["mode"] = "plain"; });
+    ASSERT_TRUE(seen.loaded) << seen.errors;
+    EXPECT_FALSE(seen.is_map);
+    EXPECT_EQ(seen.sprites, 0);
+    EXPECT_EQ(seen.errors, "");
+}
+
+TEST(chart_mode, cockpit_draws_the_cockpit_chart_though_the_layout_has_a_map) {
+    const auto seen = chart_with([](nlohmann::json& layout) { layout["mode"] = "cockpit"; });
+    ASSERT_TRUE(seen.loaded) << seen.errors;
+    EXPECT_FALSE(seen.is_map);
+    EXPECT_GE(seen.sprites, 1);
+    EXPECT_EQ(seen.errors, "");
+}
+
+TEST(chart_mode, cockpit_with_too_few_labels_draws_the_list_and_says_so) {
+    const auto seen = chart_with([](nlohmann::json& layout) { layout["mode"] = "cockpit"; }, 3);
+    ASSERT_TRUE(seen.loaded) << seen.errors;
+    EXPECT_FALSE(seen.is_map);
+    EXPECT_EQ(seen.sprites, 0);
+    EXPECT_NE(seen.errors.find("\"mode\": \"cockpit\""), std::string::npos) << seen.errors;
+}
+
+TEST(chart_mode, map_whose_picture_is_missing_draws_the_list_and_not_the_cockpit_chart) {
+    const auto seen = chart_with([](nlohmann::json& layout) {
+        layout["mode"] = "map";
+        layout["map"]["picture"] = "nowhere";
+    });
+    ASSERT_TRUE(seen.loaded) << seen.errors;
+    EXPECT_FALSE(seen.is_map);
+    EXPECT_EQ(seen.sprites, 0);
+    EXPECT_NE(seen.errors.find("the chart has no picture pictures/nowhere.png"), std::string::npos)
+        << seen.errors;
+    // (Without a mode the same layout falls back to the cockpit's chart, as ever.)
+    const auto implicit =
+        chart_with([](nlohmann::json& layout) { layout["map"]["picture"] = "nowhere"; });
+    ASSERT_TRUE(implicit.loaded) << implicit.errors;
+    EXPECT_GE(implicit.sprites, 1);
+}
+
+TEST(chart_mode, the_reader_takes_the_three_names_and_refuses_the_rest_by_name) {
+    for (const auto& [name, kind] : {std::pair{"plain", chart_layout::mode_kind::plain},
+                                     std::pair{"map", chart_layout::mode_kind::map},
+                                     std::pair{"cockpit", chart_layout::mode_kind::cockpit}}) {
+        const auto read = supply::read_chart_layout(
+            std::string(R"({"map": {"picture": "m"}, "mode": ")") + name + R"("})", "a.json");
+        ASSERT_TRUE(read) << name << ": " << read.error().message;
+        EXPECT_EQ(read->mode, std::optional(kind));
+    }
+    const auto none = supply::read_chart_layout("{}", "a.json");
+    ASSERT_TRUE(none);
+    EXPECT_FALSE(none->mode) << "no mode is the original games' choosing";
+    for (const auto& [text, place] : std::vector<std::pair<std::string, std::string>>{
+             {R"({"mode": "list"})", "a.json: mode: must be \"plain\", \"map\" or \"cockpit\""},
+             {R"({"mode": 3})", "a.json: mode: must be \"plain\", \"map\" or \"cockpit\""},
+             {R"({"mode": "map"})", "a.json: mode: is \"map\" and the layout has no 'map'"}}) {
+        const auto bad = supply::read_chart_layout(text, "a.json");
+        ASSERT_FALSE(bad) << text;
+        EXPECT_NE(bad.error().message.find(place), std::string::npos) << bad.error().message;
+    }
+}
+
+TEST(chart_mode, the_schema_names_the_mode_and_its_three_values) {
+    const auto schema = nlohmann::json::parse(
+        read_text(source_dir + "/docs/modding/schemas/chart_layout.schema.json"));
+    const auto& mode = schema.at("properties").at("mode");
+    EXPECT_EQ(mode.at("enum"), nlohmann::json::parse(R"(["plain", "map", "cockpit"])"));
 }

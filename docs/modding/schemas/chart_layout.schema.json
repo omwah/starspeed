@@ -158,6 +158,10 @@
         "at": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "integer", "minimum": -16384, "maximum": 16383}}
       }
     },
+    "mode": {
+      "description": "Which chart draws. \"plain\": the systems listed (the `plain` key places it); \"map\": the game's picture (needs `map`); \"cockpit\": drawn in the cockpit's window (needs layouts/cockpit.json and four chart.labels, else the list is drawn and the game says so). Left out: a map if `map` is given and its picture is there, else the cockpit chart if the game has a cockpit and four chart.labels, else the list.",
+      "enum": ["plain", "map", "cockpit"]
+    },
     "map": {
       "description": "The chart drawn as a map, not in the cockpit: a picture of the game under the view's marks, the bar and the fuel lines, with each system's name by its place.",
       "type": "object",
