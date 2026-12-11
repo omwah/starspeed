@@ -52,6 +52,15 @@ as pressed once when it goes down: a recording that turns or fires taps the key 
 waits for nothing, so a page that fills in over a few ticks (a talk, a journey) may be half drawn.
 Use `--replay` and give the page the ticks it needs.
 
+### A recording and what it proves
+
+A recording proves an outcome only if it ends on a screen that shows it. `# expect-screen:` names the screen the run
+ended on, and nothing more: a recording that ends on a menu proves nothing about the ending reached, a recording that
+ends on `cockpit` does not say a fight was won, and one that ends on `ending` says nothing of which ending it was. For
+an outcome, end the recording on the screen that shows it (the ending's page after the last choice, the system's page
+after a trade) and look at `--shot out.png`, or have the script write the result in the log, which `--replay`
+prints (as [the flying example](../../../packs/examples/small-flight/README.md) does for a won fight).
+
 ### On the command line
 
 | Option | Meaning |

@@ -1,18 +1,19 @@
 # Pack quickstart
 
-*Experimental.* A pack is a game made of files alone. This page takes you from nothing to a pack
-that is checked, walked and replayed, by copying a small complete one. The long pages are linked.
+*Experimental.* A pack is a game made of files; one that flies and fights also needs a short Lua
+script. This page takes you from nothing to a pack that is checked, walked and replayed, by copying
+a small complete one. The long pages are linked.
 
 ## 1. What you need
 
 `starspeed` and `starspeed-pack` (built, or from a release). The commands below assume both are on
 your path; if not, write their folders (for example `build/linux-debug/app/starspeed`). The example
-pack is `packs/examples/small-trade` in the source tree; a second, `packs/examples/small-flight`,
-flies and fights (section 11).
+pack is `packs/examples/small-trade` in the source tree: files alone, it trades and talks. For a
+game that flies, copy `packs/examples/small-flight` instead: files and one Lua script (section 11).
 
 ## 2. Copy the example
 
-    cp -r packs/examples/small-trade mygame
+    cp -r packs/examples/small-trade mygame     # or packs/examples/small-flight, if it flies
 
 Open `mygame/game.toml`; change `id` (lower case letters, digits, `-`, `_`) and `name`. Keep
 `format = 1`. Then `starspeed-pack check mygame` prints nothing and exits 0: the pack is good.
@@ -92,11 +93,13 @@ Which codes work depends on the page. Replayed on the example and on a pack made
 `this game needs pack format N`. See
 [which starspeed a pack needs](packs.md#which-starspeed-a-pack-needs).
 
-## 8. What a pack cannot do
+## 8. What files alone cannot do
 
-A pack of files alone has no code of its own: no new rules, and no fights or ships beyond what its
-files give it (a ship, a cockpit, fight numbers and models are files; how an enemy ship thinks is a
-script, section 11). See [what a game outside the program can and cannot
+A pack of files alone (no `script` in `game.toml`) charts, travels, trades, talks and ends. It has
+no code of its own, so no new rules, and **no fights**: a cockpit and a fight (`fights` in
+`subsystems`) need a Lua `species_maker` for each enemy species, because the program has no
+data-defined enemy ships yet. A pack with `fights` is files plus a script (section 11). A pack
+that must have no Lua has no fights. See [what a game outside the program can and cannot
 do](packs.md#what-a-game-outside-the-program-can-and-cannot-do).
 
 ## 9. Messages and what to do
@@ -140,4 +143,5 @@ glyphs have ink below its 'height' of 9 rows ...: 'g' rows 9-10; ...` and the `h
 `packs/examples/small-flight` has a cockpit, a ship, an engine room, 3D models and raiders that
 fight, with a short Lua script and no C++. Copy it as in section 2. Its README lists what such a
 pack needs and the messages that say it is missing (`launch_types`, `layouts/engine_room.json`,
-a species maker).
+a species maker). What a recording proves, and what it does not:
+[testing](testing.md#a-recording-and-what-it-proves).
