@@ -22,6 +22,8 @@ struct theme {
     render::color_index highlight_text = 240;
     render::color_index frame = 246;
     render::color_index background = 241;
+    render::color_index panel = 242;  ///< the fill of a panel (the default pages)
+    render::color_index button = 243; ///< the fill of a button that is not chosen (the default pages)
 };
 
 /// The bindings the toolkit's actions use by default: arrows and Enter/Escape on the keyboard,

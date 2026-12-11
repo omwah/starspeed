@@ -951,8 +951,15 @@ std::unique_ptr<ui::screen> campaign::make_system_screen(entt::entity system) {
     page->set_mined([this, system](int type) { tell_mined(system, type); });
     if (content_) {
         if (plain) {
+            // (The page has a picture area where the pack has this system's picture, as
+            // pictures/systems/<name in lower case>.png.)
+            const auto& named = world_.get<star_system_info>(system).name;
+            std::shared_ptr<const content::image> found = content_->picture(screens::default_picture_name("systems", named));
             page->set_layout(screens::default_system_view_layout(
-                *default_page_metrics(), !content_->screens().system_page.descriptions.empty()));
+                *default_page_metrics(), !content_->screens().system_page.descriptions.empty(),
+                found != nullptr));
+            if (found)
+                page->set_picture(std::move(found));
             page->set_mining_offered(has_subsystem(subsystem_names::mining));
         } else {
             page->set_layout(content_->system_view());

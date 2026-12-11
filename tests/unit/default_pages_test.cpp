@@ -101,6 +101,7 @@ public:
     }
     std::optional<render::rect> draw_sprite_scaled(const render::view& v, int x, int y, int w,
                                                    int h, const content::image& sprite) override {
+        calls.push_back({call::what::sprite, x, y, w, h, 0, {}});
         return below_.draw_sprite_scaled(v, x, y, w, h, sprite);
     }
     int draw_text(const render::view& v, const content::font& font, render::text_style& style,
@@ -705,7 +706,8 @@ TEST(default_pages_mouse, the_pointer_chooses_a_reply_of_the_plain_talk_and_a_cl
     run.draw(*talk, &all);
     const auto band = g.choice_band(m, 3);
     EXPECT_TRUE(std::ranges::any_of(all, [&](const call& c) {
-        return c.kind == call::what::rect && c.x == band.x && c.y == band.y;
+        return c.kind == call::what::rect && c.x == band.x && c.y == band.y &&
+               c.colour == ui::theme{}.highlight;
     })) << "the highlight is not under the pointer";
     // A click on empty space (between the frames, and in the heading) does nothing.
     point_at(s, line(0).first, g.top + g.words_h + m.margin / 2);
@@ -750,7 +752,8 @@ struct trade_run {
         std::vector<call> all;
         run.draw(*table, &all);
         return std::ranges::any_of(all, [&](const call& c) {
-            return c.kind == call::what::rect && c.x == band.x && c.y == band.y;
+            return c.kind == call::what::rect && c.x == band.x && c.y == band.y &&
+                   c.colour == ui::theme{}.highlight;
         });
     }
 };
@@ -775,9 +778,9 @@ TEST(default_pages_mouse, the_pointer_and_a_click_work_the_lists_and_buttons_of_
     EXPECT_TRUE(t.table->session().requested(category).empty()) << "pointing alone asked for it";
     click(t.s);
     EXPECT_FALSE(t.table->session().requested(category).empty());
-    // A click on empty space (the lines of what is on the table) does nothing.
+    // A click on empty space (the panel of what is on the table) does nothing.
     const auto asked = t.table->session().requested(category);
-    point_at(t.s, rx, t.g.info_y + t.m.row);
+    point_at(t.s, t.g.middle.x + t.g.middle.w / 2, t.g.middle.y + t.g.middle.h / 2);
     click(t.s);
     EXPECT_EQ(t.table->session().requested(category), asked);
     // A click on Clear presses it.
@@ -891,4 +894,314 @@ TEST(default_pages_mouse, a_plain_chart_of_the_packs_own_layout_travels_with_ret
     s.tap("key:down");
     s.tap("key:return");
     EXPECT_NE(s.screens().top(), chart) << "Return did not travel";
+}
+
+// ----------------------------------------------------------------- the arrangement of the pages
+
+namespace {
+
+bool inside_rect(const core::layout_space& space, const render::rect& r) {
+    return inside(space, r.x, r.y, r.w, r.h);
+}
+
+bool apart(const render::rect& a, const render::rect& b) {
+    return a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y;
+}
+
+constexpr std::pair<int, int> frames[] = {
+    {320, 200}, {640, 360}, {1280, 720}, {1920, 1080}, {3840, 2160}};
+
+/// The call that draws the (first) sprite, if one was drawn.
+const call* sprite_of(const std::vector<call>& all) {
+    for (const auto& c : all)
+        if (c.kind == call::what::sprite)
+            return &c;
+    return nullptr;
+}
+
+} // namespace
+
+TEST(default_pages_arrangement, the_talk_page_has_its_scene_words_and_buttons_inside_any_frame) {
+    loaded run(make_pack("arrange_talk", head + hd_display));
+    ASSERT_NE(run.game, nullptr);
+    for (const auto [w, h] : frames)
+        for (const int count : {0, 1, 4, 5, 40}) {
+            const auto m = screens::default_metrics_for({w, h, w != 320}, run.game->font());
+            const auto g = screens::default_talk_geometry_for(m, count);
+            SCOPED_TRACE(std::to_string(w) + "x" + std::to_string(h) + " " + std::to_string(count));
+            EXPECT_EQ(g.wide, m.wide());
+            EXPECT_TRUE(inside_rect(m.space, g.words));
+            // The scene is on the left of the words in a wide space, and not there in a narrow one.
+            if (g.wide) {
+                EXPECT_TRUE(inside_rect(m.space, g.scene));
+                EXPECT_TRUE(apart(g.scene, g.words));
+                EXPECT_LT(g.scene.x, g.words.x);
+                EXPECT_EQ(g.scene.h, g.words.h);
+            } else {
+                EXPECT_EQ(g.scene.w, 0);
+            }
+            EXPECT_GE(g.words.h, 2 * m.pad + m.row);
+            ASSERT_GE(g.choice_rows, 1);
+            render::rect last{};
+            for (int k = 0; k < g.choice_rows; ++k) {
+                const auto band = g.choice_band(m, k);
+                EXPECT_TRUE(inside_rect(m.space, band)) << "button " << k;
+                EXPECT_TRUE(apart(band, g.words));
+                EXPECT_GE(band.h, m.text);
+                if (k > 0)
+                    EXPECT_TRUE(apart(band, last)) << "buttons " << k - 1 << " and " << k;
+                last = band;
+            }
+            // The arrows are beside the buttons, not over them and not over each other.
+            for (const auto& arrow : {g.up_arrow(m), g.down_arrow(m)}) {
+                EXPECT_TRUE(inside_rect(m.space, arrow));
+                EXPECT_TRUE(apart(arrow, g.choice_band(m, 0)));
+            }
+            EXPECT_TRUE(apart(g.up_arrow(m), g.down_arrow(m)));
+            EXPECT_LE(last.y + last.h, g.hint_y);
+            // Replies that fit are all shown.
+            if (count > 0 && count <= g.choice_rows)
+                EXPECT_EQ(g.choice_rows, count);
+        }
+}
+
+TEST(default_pages_arrangement,
+     the_trade_page_has_its_title_lists_table_buttons_and_message_inside_any_frame) {
+    loaded run(make_pack("arrange_trade", head + hd_display));
+    ASSERT_NE(run.game, nullptr);
+    for (const auto [w, h] : frames) {
+        const auto m = screens::default_metrics_for({w, h, w != 320}, run.game->font());
+        const auto g = screens::default_trade_geometry_for(m);
+        SCOPED_TRACE(std::to_string(w) + "x" + std::to_string(h));
+        EXPECT_EQ(g.wide, m.wide());
+        const render::rect left{g.list_x(m, false), g.top, g.frame_w, g.frame_h};
+        const render::rect right{g.list_x(m, true), g.top, g.frame_w, g.frame_h};
+        EXPECT_TRUE(inside_rect(m.space, left));
+        EXPECT_TRUE(inside_rect(m.space, right));
+        EXPECT_TRUE(apart(left, right));
+        EXPECT_GE(g.rows, 1);
+        render::rect before = left;
+        for (int b = 0; b < 3; ++b) {
+            const auto button = g.button(m, b);
+            EXPECT_TRUE(inside_rect(m.space, button));
+            EXPECT_TRUE(apart(button, left));
+            EXPECT_TRUE(apart(button, right));
+            if (b > 0)
+                EXPECT_TRUE(apart(button, before));
+            before = button;
+            EXPECT_LE(button.y + button.h, g.hint_y);
+        }
+        if (g.wide) {
+            // The title over the lists, the table between them, a bar for the message under the buttons.
+            for (const auto& r : {g.title_bar, g.middle, g.message_bar})
+                EXPECT_TRUE(inside_rect(m.space, r));
+            EXPECT_LE(g.title_bar.y + g.title_bar.h, g.top);
+            EXPECT_TRUE(apart(g.middle, left));
+            EXPECT_TRUE(apart(g.middle, right));
+            EXPECT_LT(left.x, g.middle.x);
+            EXPECT_LT(g.middle.x, right.x);
+            EXPECT_LE(g.rule_y, g.button_y);
+            EXPECT_LE(g.button_y + g.button_h, g.message_bar.y);
+            EXPECT_LE(g.message_bar.y + g.message_bar.h, g.hint_y);
+        }
+    }
+}
+
+TEST(default_pages_arrangement,
+     the_system_page_has_its_facts_menu_and_hint_and_a_picture_beside_the_facts) {
+    loaded run(make_pack("arrange_system", head + hd_display));
+    ASSERT_NE(run.game, nullptr);
+    for (const auto [w, h] : frames)
+        for (const bool picture : {false, true}) {
+            const auto m = screens::default_metrics_for({w, h, w != 320}, run.game->font());
+            const auto l = screens::default_system_view_layout(m, true, picture);
+            SCOPED_TRACE(std::to_string(w) + "x" + std::to_string(h) + (picture ? " picture" : ""));
+            ASSERT_TRUE(l.menu_frame.has_value());
+            EXPECT_TRUE(inside_rect(m.space, l.frame));
+            EXPECT_TRUE(inside_rect(m.space, *l.menu_frame));
+            EXPECT_TRUE(apart(l.frame, *l.menu_frame));
+            EXPECT_GE(l.menu_frame->y, l.frame.y + l.frame.h) << "the menu is under the facts";
+            EXPECT_TRUE(l.panels);
+            // The picture area is there where the page is wide and asked for one, beside the facts.
+            EXPECT_EQ(l.picture.has_value(), picture && m.wide());
+            if (l.picture) {
+                EXPECT_TRUE(inside_rect(m.space, l.picture->area));
+                EXPECT_TRUE(apart(l.picture->area, l.frame));
+                EXPECT_TRUE(apart(l.picture->area, *l.menu_frame));
+                EXPECT_EQ(l.picture->area.y, l.frame.y);
+                EXPECT_EQ(l.picture->area.h, l.frame.h);
+                EXPECT_EQ(l.picture->folder, "systems");
+                EXPECT_TRUE(l.picture->fitted);
+            }
+            EXPECT_TRUE(l.hint.empty() || inside(m.space, l.hint_at.x, l.hint_at.y, 1, m.text));
+        }
+}
+
+namespace {
+
+/// A copy of the pack with a picture of 320 by 180 pixels (the example pack's of Quay) at
+/// `pictures/<folder>/<file>`.
+fs::path pack_with_picture(const std::string& name, const std::string& folder, const std::string& file) {
+    const auto dir = make_pack(name, head + hd_display);
+    fs::create_directories(dir / "pictures" / folder);
+    fs::copy_file(
+        fs::path(STARSPEED_SOURCE_DIR) / "packs/examples/small-trade/pictures/systems/quay.png",
+        dir / "pictures" / folder / file);
+    return dir;
+}
+
+} // namespace
+
+TEST(default_pages_arrangement, the_system_page_shows_the_packs_picture_of_the_system_in_its_area) {
+    {
+        loaded run(make_pack("no_picture", head + hd_display));
+        ASSERT_NE(run.game, nullptr);
+        run.go_to("Brine");
+        const auto page = run.game->make_page_here();
+        auto* view = dynamic_cast<screens::system_screen*>(page.get());
+        ASSERT_NE(view, nullptr);
+        EXPECT_FALSE(view->layout_record().picture.has_value());
+        EXPECT_EQ(view->picture(), nullptr);
+        std::vector<call> all;
+        run.draw(*view, &all);
+        EXPECT_EQ(sprite_of(all), nullptr);
+    }
+    loaded run(pack_with_picture("with_picture", "systems", "brine.png"));
+    ASSERT_NE(run.game, nullptr);
+    run.go_to("Brine");
+    const auto page = run.game->make_page_here();
+    auto* view = dynamic_cast<screens::system_screen*>(page.get());
+    ASSERT_NE(view, nullptr);
+    ASSERT_NE(view->picture(), nullptr);
+    const auto& l = view->layout_record();
+    ASSERT_TRUE(l.picture.has_value());
+    std::vector<call> all;
+    run.draw(*view, &all);
+    // The picture is drawn scaled, in proportion (16 to 9), inside its area.
+    const call* sprite = sprite_of(all);
+    ASSERT_NE(sprite, nullptr);
+    const auto& area = l.picture->area;
+    EXPECT_GE(sprite->x, area.x);
+    EXPECT_GE(sprite->y, area.y);
+    EXPECT_LE(sprite->x + sprite->x1, area.x + area.w);
+    EXPECT_LE(sprite->y + sprite->y1, area.y + area.h);
+    EXPECT_NEAR(static_cast<double>(sprite->x1) / sprite->y1, 320.0 / 180.0, 0.05);
+    // A system the pack has no picture of has a page without one.
+    run.go_to("Cairn");
+    const auto other = run.game->make_page_here();
+    auto* second = dynamic_cast<screens::system_screen*>(other.get());
+    ASSERT_NE(second, nullptr);
+    EXPECT_EQ(second->picture(), nullptr);
+    EXPECT_FALSE(second->layout_record().picture.has_value());
+}
+
+namespace {
+
+/// A conversation screen of the plain page, in a pack of 1920 by 1080, opened at its first node.
+struct talk_page {
+    loaded run;
+    session s;
+    screens::conversation_screen* talk = nullptr;
+    screens::default_metrics m;
+    std::map<std::string, std::int64_t> vars;
+    explicit talk_page(const std::string& name, std::shared_ptr<const content::image> picture = nullptr,
+                       std::pair<int, int> frame = {1920, 1080})
+        : run(make_pack(name, head + hd_display)), s(run.game->font(), ui::default_bindings()) {
+        auto made = std::make_unique<screens::conversation_screen>(talk_conversation(), talk_bin(),
+                                                                   vars, "TESTER", nullptr);
+        m = screens::default_metrics_for({frame.first, frame.second, true}, run.game->font());
+        made->set_page_metrics(m);
+        made->set_scene_picture(std::move(picture));
+        talk = made.get();
+        s.screens().push(std::move(made));
+        s.tick();
+    }
+};
+
+bool rect_drawn(const std::vector<call>& all, const render::rect& r) {
+    return std::ranges::any_of(all, [&](const call& c) {
+        return c.kind == call::what::rect && c.x == r.x && c.y == r.y && c.x1 == r.w && c.y1 == r.h;
+    });
+}
+
+} // namespace
+
+TEST(default_pages_arrangement, the_talk_page_shows_the_speakers_name_in_its_scene_where_there_is_no_picture) {
+    talk_page t("talk_name");
+    ASSERT_NE(t.talk, nullptr);
+    const auto g = screens::default_talk_geometry_for(t.m, 5);
+    std::vector<call> all;
+    const auto words = t.run.draw(*t.talk, &all);
+    // The name is in the scene's frame, and over the words as their heading.
+    int in_scene = 0, in_words = 0;
+    for (const auto& w : words)
+        if (w.text == "TESTER") {
+            in_scene += screens::in_rect(g.scene, w.x, w.y);
+            in_words += screens::in_rect(g.words, w.x, w.y);
+        }
+    EXPECT_EQ(in_scene, 1);
+    EXPECT_EQ(in_words, 1);
+    EXPECT_EQ(sprite_of(all), nullptr);
+    // The words are in their frame, and each of the five replies is a button where the geometry says.
+    const auto hello = std::ranges::find_if(words, [](const call& c) { return c.text == "HELLO"; });
+    ASSERT_NE(hello, words.end());
+    EXPECT_TRUE(screens::in_rect(g.words, hello->x, hello->y));
+    for (int k = 0; k < 5; ++k)
+        EXPECT_TRUE(rect_drawn(all, g.choice_band(t.m, k))) << "button " << k;
+}
+
+TEST(default_pages_arrangement, the_talk_page_shows_the_packs_picture_in_its_scene_in_proportion) {
+    auto picture = std::make_shared<content::image>();
+    picture->width = 32, picture->height = 16, picture->format = content::pixel_format::indexed8;
+    picture->pixels.assign(32 * 16, 7);
+    talk_page t("talk_picture", picture);
+    ASSERT_NE(t.talk, nullptr);
+    const auto g = screens::default_talk_geometry_for(t.m, 5);
+    std::vector<call> all;
+    const auto words = t.run.draw(*t.talk, &all);
+    const call* sprite = sprite_of(all);
+    ASSERT_NE(sprite, nullptr) << "the picture is not drawn";
+    EXPECT_GE(sprite->x, g.scene.x);
+    EXPECT_GE(sprite->y, g.scene.y);
+    EXPECT_LE(sprite->x + sprite->x1, g.scene.x + g.scene.w);
+    EXPECT_LE(sprite->y + sprite->y1, g.scene.y + g.scene.h);
+    EXPECT_EQ(sprite->x1, 2 * sprite->y1);
+    // The name is then only the words' heading.
+    EXPECT_EQ(std::ranges::count_if(words, [](const call& c) { return c.text == "TESTER"; }), 1);
+}
+
+TEST(default_pages_arrangement, the_talk_page_draws_scroll_arrows_only_for_replies_that_do_not_fit) {
+    const auto arrow_drawn = [](const talk_page& t, bool up, const std::vector<call>& all) {
+        const auto g = screens::default_talk_geometry_for(t.m, 5);
+        const auto area = up ? g.up_arrow(t.m) : g.down_arrow(t.m);
+        return std::ranges::any_of(all, [&](const call& c) {
+            return c.kind == call::what::rect && c.x1 > 0 && c.y1 == 1 && c.x >= area.x &&
+                   c.x < area.x + area.w && c.y >= area.y && c.y < area.y + area.h;
+        });
+    };
+    {
+        // Five replies fit in the full frame: no arrow (an arrow is lines one unit tall in its place).
+        talk_page t("talk_arrows");
+        ASSERT_NE(t.talk, nullptr);
+        ASSERT_GE(screens::default_talk_geometry_for(t.m, 5).choice_rows, 5);
+        std::vector<call> all;
+        t.run.draw(*t.talk, &all);
+        EXPECT_FALSE(arrow_drawn(t, true, all));
+        EXPECT_FALSE(arrow_drawn(t, false, all));
+    }
+    // In a small frame they do not: both arrows are drawn, a click on the lower one moves the
+    // chosen reply on three, as the wheel does, and says none.
+    talk_page t("talk_arrows_small", nullptr, {320, 180});
+    ASSERT_NE(t.talk, nullptr);
+    const auto g = screens::default_talk_geometry_for(t.m, 5);
+    ASSERT_LT(g.choice_rows, 5);
+    std::vector<call> all;
+    t.run.draw(*t.talk, &all);
+    EXPECT_TRUE(arrow_drawn(t, true, all));
+    EXPECT_TRUE(arrow_drawn(t, false, all));
+    const auto down = g.down_arrow(t.m);
+    point_at(t.s, down.x + down.w / 2, down.y + down.h / 2);
+    click(t.s);
+    EXPECT_EQ(t.talk->runner().node(), 0);
+    EXPECT_EQ(t.talk->chosen_reply(), 3);
 }

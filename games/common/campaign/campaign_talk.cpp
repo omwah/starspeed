@@ -308,8 +308,16 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind, b
             return talk_action(species, action, vars, sync);
         }));
     talk->draw_from(rng_);
-    if (const auto metrics = default_page_metrics())
+    if (const auto metrics = default_page_metrics()) {
         talk->set_page_metrics(*metrics);
+        // (The scene frame of the plain page holds the picture the pack has for the speaker,
+        // pictures/talk/<name in lower case>.png, or else for the system the talk is at,
+        // pictures/systems/<name>.png.)
+        auto picture = content_->picture(screens::default_picture_name("talk", name));
+        if (!picture && here && !between_ships)
+            picture = content_->picture(screens::default_picture_name("systems", here->name));
+        talk->set_scene_picture(std::move(picture));
+    }
     // (A game that says where it may be saved has the keys in a talk, which a game loaded from
     // there opens again at the state it was in; a call between ships on a journey is not one to
     // resume.)

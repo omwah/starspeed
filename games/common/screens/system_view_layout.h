@@ -58,6 +58,9 @@ struct system_view_layout {
     struct picture_area {
         render::rect area{};
         std::string folder;
+        /// The picture is scaled to lie inside the area, in proportion and in the middle of it,
+        /// and a frame is drawn round the area (the default page's; false: as it is, no frame).
+        bool fitted = false;
         friend bool operator==(const picture_area&, const picture_area&) = default;
     };
     /// The system's description: the game's line for the system, word-wrapped to `width` units from
@@ -84,6 +87,7 @@ struct system_view_layout {
     /// moved through with keys alone.
     std::optional<pointer_lines> pointer;
     colour_roles colours;
+    bool panels = false; ///< the frames are filled panels, and the colours are the toolkit's (the default page's)
     std::optional<picture_area> picture;          ///< none (the original games'): no picture
     std::optional<description_lines> description; ///< none (the original games'): no description
     body_font font = body_font::large;

@@ -27,7 +27,8 @@ default_metrics default_metrics_for(const default_page_frame& frame, const conte
     return m;
 }
 
-system_view_layout default_system_view_layout(const default_metrics& m, bool descriptions) {
+system_view_layout default_system_view_layout(const default_metrics& m, bool descriptions,
+                                              bool picture) {
     system_view_layout l;
     const int W = m.space.width, H = m.space.height, row = m.row, text = m.text;
     const int mg = m.margin, pd = m.pad;
@@ -48,8 +49,7 @@ system_view_layout default_system_view_layout(const default_metrics& m, bool des
     const int menu_height = 2 * pd + 6 * row;
     const auto fits = [&](const plan& p) {
         const int below = p.hint ? mg + text : 0;
-        const int body = m.wide() ? std::max(facts_height(p), menu_height)
-                                  : facts_height(p) + mg + menu_height;
+        const int body = facts_height(p) + mg + menu_height;
         return top + body + mg + below + mg <= H;
     };
     plan chosen{true, false, 1, 0};
@@ -73,18 +73,16 @@ system_view_layout default_system_view_layout(const default_metrics& m, bool des
     }
     const plan& p = chosen;
 
-    // The two frames: the facts, and the menu.
-    int facts_w = W - 2 * mg, menu_x = mg, menu_w = W - 2 * mg;
-    int facts_h = facts_height(p), menu_y = top + facts_h + mg, menu_h = menu_height;
-    if (m.wide()) {
-        const int both = std::max(facts_h, menu_h);
-        facts_h = menu_h = both;
-        facts_w = (W - 3 * mg) * 3 / 5;
-        menu_x = mg + facts_w + mg;
-        menu_w = W - mg - menu_x;
-        menu_y = top;
-    }
+    // The frames: the facts (with the picture beside them in a wide space), and the menu under them.
+    const bool beside = picture && m.wide();
+    const int facts_h = facts_height(p);
+    const int facts_w = beside ? (W - 3 * mg) / 2 : W - 2 * mg;
     l.frame = {mg, top, facts_w, facts_h};
+    if (beside) {
+        const int x = mg + facts_w + mg;
+        l.picture = system_view_layout::picture_area{{x, top, W - mg - x, facts_h}, "systems", true};
+    }
+    const int menu_x = mg, menu_w = W - 2 * mg, menu_y = top + facts_h + mg, menu_h = menu_height;
     l.menu_frame = render::rect{menu_x, menu_y, menu_w, menu_h};
 
     const int ix = mg + pd + 1, inner = facts_w - 2 * pd - 2;
@@ -113,6 +111,7 @@ system_view_layout default_system_view_layout(const default_metrics& m, bool des
         l.hint_at = {mg, H - mg - text};
     }
     l.hide_closed = true;
+    l.panels = true;
     return l;
 }
 
@@ -136,32 +135,101 @@ chart_layout default_chart_layout(const default_metrics& m) {
 
 default_talk_geometry default_talk_geometry_for(const default_metrics& m, int count) {
     default_talk_geometry g;
-    g.top = m.margin + m.text + m.margin;
-    g.hint_y = m.space.height - m.margin - m.text;
-    const int room = g.hint_y - m.margin - g.top; // for both frames and the gap between them
-    const int most_choices = std::max(1, ((room - m.margin) / 2 - 2 * m.pad) / m.row);
+    const int W = m.space.width, mg = m.margin, pd = m.pad;
+    g.wide = m.wide();
+    g.top = g.wide ? mg : mg + m.text + mg;
+    g.hint_y = m.space.height - mg - m.text;
+    g.button_h = m.row + 4;
+    g.step = g.button_h + 2;
+    const int room = g.hint_y - mg - g.top; // for the words, the buttons and the gap between them
+    const int most_choices = std::max(1, ((room - mg) / 2) / g.step);
     g.choice_rows = std::clamp(count, 1, most_choices);
-    g.choices_h = 2 * m.pad + g.choice_rows * m.row;
-    g.words_h = std::max(2 * m.pad + m.row, room - m.margin - g.choices_h);
-    g.choices_y = g.top + g.words_h + m.margin;
+    g.choices_h = g.choice_rows * g.step - (g.step - g.button_h);
+    g.words_h = std::max(2 * pd + m.row, room - mg - g.choices_h);
+    g.choices_y = g.top + g.words_h + mg;
+    g.arrow_w = g.button_h;
+    g.buttons_x = mg + g.arrow_w + mg;
+    g.buttons_w = W - mg - g.buttons_x;
+    if (g.wide) {
+        const int scene_w = (W - 3 * mg) / 2;
+        g.scene = {mg, g.top, scene_w, g.words_h};
+        g.words = {mg + scene_w + mg, g.top, W - mg - (mg + scene_w + mg), g.words_h};
+    } else {
+        g.words = {mg, g.top, W - 2 * mg, g.words_h};
+    }
     return g;
 }
 
 default_trade_geometry default_trade_geometry_for(const default_metrics& m) {
     default_trade_geometry g;
     const int W = m.space.width, H = m.space.height;
-    // From the bottom up: the keys, the buttons, five lines of what is on the table; the lists take
-    // what is left.
-    g.top = m.margin + m.text + m.margin;
+    g.wide = m.wide();
     g.hint_y = H - m.margin - m.text;
     g.button_h = m.row + 2;
-    g.button_y = g.hint_y - m.margin - g.button_h;
-    g.info_y = g.button_y - m.margin / 2 - 5 * m.row;
-    g.frame_h = std::max(m.row * 3, g.info_y - m.margin - g.top);
+    if (g.wide) {
+        // From the bottom up: the keys, the message in a bar, the buttons and a rule over them; the
+        // lists and the table between them take what is left under the title's bar.
+        const int title_h = m.text + 2 * m.pad;
+        g.title_bar = {m.margin, m.margin, W - 2 * m.margin, title_h};
+        g.top = m.margin + title_h + m.margin;
+        const int message_h = m.row + 2;
+        g.message_bar = {m.margin, g.hint_y - 3 - message_h, W - 2 * m.margin, message_h};
+        g.button_y = g.message_bar.y - m.margin - g.button_h;
+        g.rule_y = g.button_y - m.margin / 2 - 1;
+        g.frame_h = std::max(m.row * 3, g.rule_y - m.margin - g.top);
+        g.frame_w = (W - 4 * m.margin) * 34 / 100;
+        g.middle_w = W - 4 * m.margin - 2 * g.frame_w;
+        g.middle = {m.margin + g.frame_w + m.margin, g.top, g.middle_w, g.frame_h};
+        g.info_y = g.middle.y;
+        g.button_w = std::min((W - 4 * m.margin) / 3, 12 * m.glyph + 2 * m.pad);
+    } else {
+        // From the bottom up: the keys, the buttons, five lines of what is on the table; the lists
+        // take what is left.
+        g.top = m.margin + m.text + m.margin;
+        g.button_y = g.hint_y - m.margin - g.button_h;
+        g.info_y = g.button_y - m.margin / 2 - 5 * m.row;
+        g.frame_h = std::max(m.row * 3, g.info_y - m.margin - g.top);
+        g.frame_w = (W - 3 * m.margin) / 2;
+        g.button_w = (W - 4 * m.margin) / 3;
+    }
     g.rows = std::max(1, (g.frame_h - 2 * m.pad - m.row) / m.row);
-    g.frame_w = (W - 3 * m.margin) / 2;
-    g.button_w = (W - 4 * m.margin) / 3;
     return g;
+}
+
+void draw_default_panel(render::renderer& r, const ui::theme& colours, const render::rect& area,
+                        bool lit) {
+    r.fill_rect({}, {colours.panel, render::color_op::replace}, area);
+    ui::draw_frame(r, {}, area, lit ? colours.highlight : colours.frame);
+}
+
+bool draw_default_picture(render::renderer& r, const ui::theme& colours, const render::rect& area,
+                          const content::image& picture) {
+    if (picture.format != content::pixel_format::indexed8 || picture.width <= 0 ||
+        picture.height <= 0)
+        return false;
+    ui::install_image_palette(r, picture);
+    ui::install_ui_palette(r);
+    ui::draw_frame(r, {}, area, colours.frame);
+    const int room_w = std::max(1, area.w - 2), room_h = std::max(1, area.h - 2);
+    int w = room_w, h = static_cast<int>(static_cast<long long>(room_w) * picture.height / picture.width);
+    if (h > room_h) {
+        h = room_h;
+        w = static_cast<int>(static_cast<long long>(room_h) * picture.width / picture.height);
+    }
+    w = std::max(1, w), h = std::max(1, h);
+    r.draw_sprite_scaled({}, area.x + 1 + (room_w - w) / 2, area.y + 1 + (room_h - h) / 2, w, h,
+                         picture);
+    return true;
+}
+
+void draw_default_arrow(render::renderer& r, const render::rect& area, bool up,
+                        render::color_index colour) {
+    const int size = std::max(3, std::min(area.w, area.h) / 2);
+    const int x = area.x + area.w / 2, top = area.y + (area.h - size) / 2;
+    for (int i = 0; i < size; ++i) {
+        const int w = up ? 2 * i + 1 : 2 * (size - 1 - i) + 1;
+        r.fill_rect({}, {colour, render::color_op::replace}, {x - w / 2, top + i, w, 1});
+    }
 }
 
 } // namespace starspeed::games::screens

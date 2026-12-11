@@ -368,6 +368,14 @@ public:
     /// where they are many, and a line of keys. Up, down and the choosing key choose; left and right
     /// turn the pages of words that do not fit.
     void set_page_metrics(const default_metrics& metrics) { metrics_ = metrics; }
+    /// The picture of the speaker (or of the place), drawn in the plain page's scene frame; none:
+    /// the frame holds the speaker's name.
+    void set_scene_picture(std::shared_ptr<const content::image> picture) {
+        scene_picture_ = std::move(picture);
+    }
+    const content::image* scene_picture() const { return scene_picture_.get(); }
+    /// The reply the cursor is on, from 0.
+    int chosen_reply() const { return menu_.selected(); }
 
 private:
     void rebuild_menu();
@@ -443,6 +451,7 @@ private:
     const talk_layout::place& place_numbered(int id) const;
     std::optional<translator> tr_;
     std::optional<default_metrics> metrics_;
+    std::shared_ptr<const content::image> scene_picture_;
     int text_page_ = 0, paged_node_ = -2; ///< the page of words shown, and the node it is of
     std::unique_ptr<animated_scene> scene_;
     /// The sprites cut from the buttons' picture: scroll up and down, a choice's button, and each

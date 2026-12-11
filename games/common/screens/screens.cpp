@@ -417,7 +417,9 @@ void system_screen::draw(screen_context& ctx) {
                         render::color_index colour) { draw_in(p.x, p.y, text, colour); };
     // The menu, with its frame and the line of keys under the page where the layout has them.
     const auto draw_menu = [&] {
-        if (L.menu_frame)
+        if (L.menu_frame && L.panels)
+            draw_default_panel(r, c, *L.menu_frame);
+        else if (L.menu_frame)
             ui::draw_frame(r, {}, *L.menu_frame, c.frame);
         menu_.draw(r, {}, font, c, L.menu.at.x, L.menu.at.y, L.menu.width,
                    L.menu.step > 0 ? L.menu.step : ctx.line_height);
@@ -428,17 +430,29 @@ void system_screen::draw(screen_context& ctx) {
     // (A page with a picture is in the picture's colours, whichever screen was drawn before it: a
     // page that opens first, such as a loaded game's, would otherwise be drawn in black.)
     const bool known = surveyed();
-    if (L.picture && picture_ && picture_->format == content::pixel_format::indexed8)
+    if (L.picture && picture_ && picture_->format == content::pixel_format::indexed8) {
         ui::install_image_palette(r, *picture_);
+        if (L.picture->fitted)
+            ui::install_ui_palette(r); // (the default page's colours are the toolkit's)
+    }
     r.clear(0, c.background);
+    if (L.picture && L.picture->fitted) {
+        draw_default_panel(r, c, L.picture->area);
+        if (known && picture_)
+            draw_default_picture(r, c, L.picture->area, *picture_);
+    }
     // (A picture is drawn first, so that nothing the layout puts over it is hidden; a system the
     // ship has not been to has none.)
-    if (known && L.picture && picture_ && picture_->format == content::pixel_format::indexed8)
+    if (known && L.picture && !L.picture->fitted && picture_ &&
+        picture_->format == content::pixel_format::indexed8)
         r.draw_sprite({}, L.picture->area.x, L.picture->area.y, *picture_);
     const int name_w = r.text_width(font, s.name);
     draw_in(std::max(L.title.x, L.title.x + (L.title.width - name_w) / 2), L.title.y, s.name,
             c.highlight);
-    ui::draw_frame(r, {}, L.frame, c.frame);
+    if (L.panels)
+        draw_default_panel(r, c, L.frame);
+    else
+        ui::draw_frame(r, {}, L.frame, c.frame);
     if (!known) {
         // (All that is known of a place the ship has not been to is where it lies.)
         at(L.position,
@@ -763,21 +777,27 @@ screen_action trade_screen::update(screen_context& ctx) {
 void trade_screen::draw_default(screen_context& ctx) {
     auto& r = ctx.renderer;
     const auto& m = *metrics_;
-    const int W = m.space.width, H = m.space.height, mg = m.margin, pd = m.pad, row = m.row,
-              text = m.text;
-    r.clear(0, ctx.colors.background);
+    const int W = m.space.width, mg = m.margin, pd = m.pad, row = m.row, text = m.text;
+    const auto& c = ctx.colors;
+    r.clear(0, c.background);
     const bool comps = category_ == trade::category::components;
     const auto title = "TRADE WITH " + species_ + (comps ? " - COMPONENTS" : " - RESOURCES");
-    draw_text(ctx, std::max(mg, (W - r.text_width(ctx.font, title)) / 2), mg, title,
-              ctx.colors.highlight);
     const auto g = default_trade_geometry_for(m);
-    const int top = g.top, hint_y = g.hint_y, info_y = g.info_y, button_y = g.button_y,
-              button_h = g.button_h, frame_h = g.frame_h, rows = g.rows, frame_w = g.frame_w;
+    const int top = g.top, hint_y = g.hint_y, button_y = g.button_y, button_h = g.button_h,
+              frame_h = g.frame_h, rows = g.rows, frame_w = g.frame_w;
+    if (g.wide) {
+        draw_default_panel(r, c, g.title_bar);
+        draw_text(ctx,
+                  g.title_bar.x + std::max(pd, (g.title_bar.w - r.text_width(ctx.font, title)) / 2),
+                  g.title_bar.y + pd, title, c.highlight);
+    } else {
+        draw_text(ctx, std::max(mg, (W - r.text_width(ctx.font, title)) / 2), mg, title, c.highlight);
+    }
     const auto draw_list = [&](const std::vector<int>& items, std::size_t cursor, bool active,
                                int x, bool selling) {
         const bool lit = active && !in_buttons_;
-        ui::draw_frame(r, {}, {x, top, frame_w, frame_h}, active ? ctx.colors.highlight : ctx.colors.frame);
-        draw_text(ctx, x + pd + 1, top + pd, selling ? "THEY SELL" : "YOU OFFER", ctx.colors.dim);
+        draw_default_panel(r, c, {x, top, frame_w, frame_h}, active);
+        draw_text(ctx, x + pd + 1, top + pd, selling ? "THEY SELL" : "YOU OFFER", c.dim);
         const auto shown = static_cast<std::size_t>(rows);
         const std::size_t first = cursor >= shown ? cursor + 1 - shown : 0;
         for (std::size_t i = first; i < items.size() && i < first + shown; ++i) {
@@ -792,10 +812,10 @@ void trade_screen::draw_default(screen_context& ctx) {
                 selling ? session_.species_sells(item) : session_.available(item) > 0;
             const bool here = lit && i == cursor;
             if (here)
-                r.fill_rect({}, {ctx.colors.highlight, render::color_op::replace},
+                r.fill_rect({}, {c.highlight, render::color_op::replace},
                             {x + pd, y - 1, frame_w - 2 * pd, row});
             render::text_style st;
-            st.fg = here ? ctx.colors.highlight_text : usable ? ctx.colors.text : ctx.colors.dim;
+            st.fg = here ? c.highlight_text : usable ? c.text : c.dim;
             const int tail_w = r.text_width(ctx.font, tail);
             std::string line = item_name(item);
             const int room = (frame_w - 2 * pd - 2 - tail_w) / std::max(1, m.glyph);
@@ -805,58 +825,96 @@ void trade_screen::draw_default(screen_context& ctx) {
             r.draw_text({}, ctx.font, st, x + frame_w - pd - 1 - tail_w, y, tail);
         }
         if (items.empty())
-            draw_text(ctx, x + pd + 1, top + pd + row, "NOTHING", ctx.colors.dim);
+            draw_text(ctx, x + pd + 1, top + pd + row, "NOTHING", c.dim);
     };
-    draw_list(left_items(), left_cursor_, !on_right_, mg, false);
-    draw_list(right_items(), right_cursor_, on_right_, mg + frame_w + mg, true);
+    draw_list(left_items(), left_cursor_, !on_right_, g.list_x(m, false), false);
+    draw_list(right_items(), right_cursor_, on_right_, g.list_x(m, true), true);
 
     const int offered = session_.offered_value(category_),
               requested = session_.requested_value(category_);
-    const int chars = std::max(8, (W - 2 * mg) / std::max(1, m.glyph));
-    const auto fit = [&](std::string line) {
-        if (static_cast<int>(line.size()) > chars)
-            line.resize(static_cast<std::size_t>(chars));
-        return line;
-    };
-    draw_text(ctx, mg, info_y,
-              fit("TABLE: YOU OFFER " + std::to_string(offered) + "  THEY ASK " +
-                  std::to_string(requested)),
-              good_offer_ ? ctx.colors.highlight : ctx.colors.text);
     const auto names = [&](const std::vector<int>& items) {
         std::string out;
         for (int item : items)
             out += (out.empty() ? "" : ", ") + item_name(item);
         return out.empty() ? std::string("-") : out;
     };
-    draw_text(ctx, mg, info_y + row, fit("GIVE: " + names(session_.offered(category_))),
-              ctx.colors.dim);
-    draw_text(ctx, mg, info_y + 2 * row, fit("GET: " + names(session_.requested(category_))),
-              ctx.colors.dim);
     const int currency = session_.committed().items().currency_item();
-    draw_text(ctx, mg, info_y + 3 * row,
-              fit("CASINGS: " + std::to_string(currency < 0 ? 0 : session_.available(currency)) +
-                  "   FUEL: " + std::to_string(session_.fuel_level())),
-              ctx.colors.text);
-    draw_text(ctx, mg, info_y + 4 * row, fit(message_), ctx.colors.highlight);
+    const std::string casings =
+        "CASINGS: " + std::to_string(currency < 0 ? 0 : session_.available(currency));
+    const std::string fuel = "FUEL: " + std::to_string(session_.fuel_level());
+    const std::string table_line = "TABLE: YOU OFFER " + std::to_string(offered) + "  THEY ASK " +
+                                   std::to_string(requested);
+    if (g.wide) {
+        // The table between the lists: what is offered and asked for, what is on it, and what the
+        // ship holds, as many lines as the panel has room for.
+        draw_default_panel(r, c, g.middle);
+        const int mx = g.middle.x + pd + 1, inner = g.middle.w - 2 * pd - 2;
+        int y = g.middle.y + pd;
+        const int bottom = g.middle.y + g.middle.h - pd - 2 * row;
+        draw_text(ctx, mx, y, "ON THE TABLE", c.dim);
+        y += row;
+        draw_text(ctx, mx, y, "YOU OFFER " + std::to_string(offered),
+                  good_offer_ ? c.highlight : c.text);
+        y += row;
+        draw_text(ctx, mx, y, "THEY ASK " + std::to_string(requested), good_offer_ ? c.highlight : c.text);
+        y += 2 * row;
+        for (const auto& [heading, items] :
+             {std::pair{"GIVE", session_.offered(category_)}, std::pair{"GET", session_.requested(category_)}}) {
+            draw_text(ctx, mx, y, heading, c.dim);
+            y += row;
+            for (const auto& line : ui::wrap_text(r, ctx.font, names(items), inner)) {
+                if (y + row > bottom)
+                    break;
+                draw_text(ctx, mx, y, line, c.text);
+                y += row;
+            }
+            y += row / 2;
+        }
+        draw_text(ctx, mx, g.middle.y + g.middle.h - pd - 2 * row, casings, c.text);
+        draw_text(ctx, mx, g.middle.y + g.middle.h - pd - row, fuel, c.text);
+    } else {
+        const int chars = std::max(8, (W - 2 * mg) / std::max(1, m.glyph));
+        const auto fit = [&](std::string line) {
+            if (static_cast<int>(line.size()) > chars)
+                line.resize(static_cast<std::size_t>(chars));
+            return line;
+        };
+        const int info_y = g.info_y;
+        draw_text(ctx, mg, info_y, fit(table_line), good_offer_ ? c.highlight : c.text);
+        draw_text(ctx, mg, info_y + row, fit("GIVE: " + names(session_.offered(category_))), c.dim);
+        draw_text(ctx, mg, info_y + 2 * row, fit("GET: " + names(session_.requested(category_))), c.dim);
+        draw_text(ctx, mg, info_y + 3 * row, fit(casings + "   " + fuel), c.text);
+        draw_text(ctx, mg, info_y + 4 * row, fit(message_), c.highlight);
+    }
 
+    if (g.wide) {
+        r.fill_rect({}, {c.frame, render::color_op::replace}, {mg, g.rule_y, W - 2 * mg, 1});
+        draw_default_panel(r, c, g.message_bar);
+        std::string line = message_;
+        const int room = (g.message_bar.w - 2 * pd - 2) / std::max(1, m.glyph);
+        if (static_cast<int>(line.size()) > room)
+            line.resize(static_cast<std::size_t>(std::max(0, room)));
+        draw_text(ctx, g.message_bar.x + pd + 1, g.message_bar.y + (g.message_bar.h - text) / 2, line,
+                  c.highlight);
+    }
     const std::string labels[3] = {"DEAL", "CLEAR", comps ? "RESOURCES" : "COMPONENTS"};
     const int button_w = g.button_w;
     for (int b = 0; b < 3; ++b) {
         const int x = g.button(m, b).x;
         const bool here = in_buttons_ && b == button_;
-        if (here)
-            r.fill_rect({}, {ctx.colors.highlight, render::color_op::replace},
-                        {x, button_y, button_w, button_h});
-        else
-            ui::draw_frame(r, {}, {x, button_y, button_w, button_h}, ctx.colors.frame);
+        if (here) {
+            r.fill_rect({}, {c.highlight, render::color_op::replace}, {x, button_y, button_w, button_h});
+        } else {
+            r.fill_rect({}, {c.button, render::color_op::replace}, {x, button_y, button_w, button_h});
+            ui::draw_frame(r, {}, {x, button_y, button_w, button_h}, c.frame);
+        }
         const int w = r.text_width(ctx.font, labels[b]);
         render::text_style st;
-        st.fg = here ? ctx.colors.highlight_text
-                     : (b == 0 && good_offer_ ? ctx.colors.highlight : ctx.colors.text);
+        st.fg = here ? c.highlight_text : (b == 0 && good_offer_ ? c.highlight : c.text);
         r.draw_text({}, ctx.font, st, x + std::max(0, (button_w - w) / 2),
                     button_y + (button_h - text) / 2, labels[b]);
     }
-    draw_text(ctx, mg, hint_y, trade_hint, ctx.colors.dim);
+    draw_text(ctx, mg, hint_y, trade_hint, c.dim);
 }
 
 void trade_screen::draw(screen_context& ctx) {
@@ -1395,6 +1453,12 @@ bool conversation_screen::point_at_choice(const input::input_state& in, int& cho
     if (enabled) {
         menu_.select(under);
         chosen = under;
+    } else if (count > g.choice_rows) {
+        // (A click on a scroll arrow moves the list as a notch of the wheel does.)
+        if (in_rect(g.up_arrow(m), in.pointer_x(), in.pointer_y()))
+            menu_.select(std::max(0, menu_.selected() - 3));
+        else if (in_rect(g.down_arrow(m), in.pointer_x(), in.pointer_y()))
+            menu_.select(std::min(count - 1, menu_.selected() + 3));
     }
     return true;
 }
@@ -1402,18 +1466,35 @@ bool conversation_screen::point_at_choice(const input::input_state& in, int& cho
 void conversation_screen::draw_default(screen_context& ctx) {
     auto& r = ctx.renderer;
     const auto& m = *metrics_;
-    const int W = m.space.width, H = m.space.height, mg = m.margin, pd = m.pad, row = m.row,
-              text = m.text;
-    draw_text(ctx, std::max(mg, (W - r.text_width(ctx.font, speaker_)) / 2), mg, speaker_,
-              ctx.colors.highlight);
+    const int W = m.space.width, mg = m.margin, pd = m.pad, row = m.row, text = m.text;
     const int count = static_cast<int>(menu_.items().size());
     const auto g = default_talk_geometry_for(m, count);
-    const int top = g.top, hint_y = g.hint_y, words_h = g.words_h, choice_rows = g.choice_rows,
-              choices_h = g.choices_h;
-    const int inner = W - 2 * mg - 2 * pd - 2;
+    const auto& c = ctx.colors;
 
-    // The words, in pages of as many lines as the frame holds.
-    ui::draw_frame(r, {}, {mg, top, W - 2 * mg, words_h}, ctx.colors.frame);
+    // The scene: the picture the pack has for the speaker or the place, or the speaker's name.
+    if (g.wide) {
+        draw_default_panel(r, c, g.scene);
+        if (!scene_picture_ || !draw_default_picture(r, c, g.scene, *scene_picture_)) {
+            const auto lines = ui::wrap_text(r, ctx.font, speaker_, g.scene.w - 2 * pd - 2);
+            int y = g.scene.y + std::max(pd, (g.scene.h - static_cast<int>(lines.size()) * row) / 2);
+            for (const auto& line : lines) {
+                draw_text(ctx, g.scene.x + std::max(0, (g.scene.w - r.text_width(ctx.font, line)) / 2),
+                          y, line, c.highlight);
+                y += row;
+            }
+        }
+    } else {
+        draw_text(ctx, std::max(mg, (W - r.text_width(ctx.font, speaker_)) / 2), mg, speaker_,
+                  c.highlight);
+    }
+
+    // The words, in pages of as many lines as the frame holds (the speaker's name over them where the
+    // page is wide: the picture may not show it).
+    draw_default_panel(r, c, g.words);
+    const int inner = g.words.w - 2 * pd - 2;
+    const int head = g.wide ? row : 0;
+    if (g.wide)
+        draw_text(ctx, g.words.x + pd + 1, g.words.y + pd, speaker_, c.highlight);
     if (const auto* st = runner_.current();
         st && runner_.node() >= 0 && static_cast<std::size_t>(runner_.node()) < bin_->nodes.size()) {
         if (paged_node_ != runner_.node())
@@ -1421,43 +1502,52 @@ void conversation_screen::draw_default(screen_context& ctx) {
         const auto lines = ui::wrap_text(
             r, ctx.font, formats::unwrap_text(said(static_cast<std::size_t>(runner_.node()))),
             inner);
-        const int per_page = std::max(1, (words_h - 2 * pd) / row);
+        const int per_page = std::max(1, (g.words.h - 2 * pd - head) / row);
         const int pages = std::max(1, (static_cast<int>(lines.size()) + per_page - 1) / per_page);
         text_page_ = std::clamp(text_page_, 0, pages - 1);
         for (int i = 0; i < per_page; ++i) {
             const auto at = static_cast<std::size_t>(text_page_ * per_page + i);
             if (at >= lines.size())
                 break;
-            draw_text(ctx, mg + pd + 1, top + pd + i * row, lines[at], ctx.colors.text);
+            draw_text(ctx, g.words.x + pd + 1, g.words.y + pd + head + i * row, lines[at], c.text);
         }
         if (pages > 1) {
             const auto where = "<  " + std::to_string(text_page_ + 1) + "/" + std::to_string(pages) + "  >";
-            draw_text(ctx, W - mg - pd - 1 - r.text_width(ctx.font, where), top + words_h - pd - text,
-                      where, ctx.colors.dim);
+            draw_text(ctx, g.words.x + g.words.w - pd - 1 - r.text_width(ctx.font, where),
+                      g.words.y + g.words.h - pd - text, where, c.dim);
         }
     }
 
-    // The choices, a window of them where there are more than the frame holds.
-    const int choices_y = g.choices_y;
-    ui::draw_frame(r, {}, {mg, choices_y, W - 2 * mg, choices_h}, ctx.colors.frame);
+    // The replies, a button to a row; a window of them where there are more than the page holds, with
+    // the scroll arrows to the side.
     const int selected = menu_.selected();
-    const int first = selected >= choice_rows ? selected + 1 - choice_rows : 0;
-    for (int i = first; i < count && i < first + choice_rows; ++i) {
-        const int y = choices_y + pd + (i - first) * row;
-        render::text_style st;
-        if (i == selected) {
-            r.fill_rect({}, {ctx.colors.highlight, render::color_op::replace},
-                        {mg + pd, y - 1, W - 2 * mg - 2 * pd, row});
-            st.fg = ctx.colors.highlight_text;
+    const int first = selected >= g.choice_rows ? selected + 1 - g.choice_rows : 0;
+    for (int i = first; i < count && i < first + g.choice_rows; ++i) {
+        const auto band = g.choice_band(m, i - first);
+        const bool here = i == selected;
+        const bool enabled = menu_.items()[static_cast<std::size_t>(i)].enabled;
+        if (here) {
+            r.fill_rect({}, {c.highlight, render::color_op::replace}, band);
         } else {
-            st.fg = menu_.items()[static_cast<std::size_t>(i)].enabled ? ctx.colors.text
-                                                                       : ctx.colors.dim;
+            r.fill_rect({}, {c.button, render::color_op::replace}, band);
+            ui::draw_frame(r, {}, band, c.frame);
         }
-        r.draw_text({}, ctx.font, st, mg + pd + 1, y, menu_.items()[static_cast<std::size_t>(i)].label,
-                    render::clip_all);
+        render::text_style st;
+        st.fg = here ? c.highlight_text : enabled ? c.text : c.dim;
+        r.draw_text({}, ctx.font, st, band.x + pd + 2, band.y + (band.h - text) / 2,
+                    menu_.items()[static_cast<std::size_t>(i)].label, render::clip_all);
     }
-    draw_text(ctx, mg, hint_y, "UP DOWN CHOOSE   RETURN SAY   LEFT RIGHT PAGE   ESC BACK",
-              ctx.colors.dim);
+    if (count > g.choice_rows) {
+        const auto arrow = [&](const render::rect& area, bool up, bool more) {
+            if (more)
+                r.fill_rect({}, {c.button, render::color_op::replace}, area);
+            ui::draw_frame(r, {}, area, more ? c.highlight : c.frame);
+            draw_default_arrow(r, area, up, more ? c.highlight : c.dim);
+        };
+        arrow(g.up_arrow(m), true, first > 0);
+        arrow(g.down_arrow(m), false, first + g.choice_rows < count);
+    }
+    draw_text(ctx, mg, g.hint_y, "UP DOWN CHOOSE   RETURN SAY   LEFT RIGHT PAGE   ESC BACK", c.dim);
 }
 
 void conversation_screen::draw(screen_context& ctx) {

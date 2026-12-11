@@ -481,10 +481,36 @@ original games' places scaled up. The pages use the game's `body` font and the p
 
 | Screen | Default page | Replaced by |
 |---|---|---|
-| `system_view` | the system's name, its facts in a frame, the menu in a frame beside them (under them in a space under 480 units wide) and a line of keys | `layouts/system_view.json` (a layout of the game's gives the original games' six lines, each dimmed where it does not apply) |
+| `system_view` | the system's name, its facts and picture in panels, the menu in a panel under them, a line of keys | `layouts/system_view.json` (a layout of the game's gives the original games' six lines, each dimmed where it does not apply) |
 | `chart` (no cockpit) | the systems as a list, `>` before the chosen one, a line of keys; a list longer than the page scrolls and the heading says where in it the chosen system is | `layouts/chart.json` |
-| `trade` | two lists in frames, what is on the table, and three buttons (the deal, the clear, the other goods) | `layouts/trade.json` |
-| `talk` | the words in a frame, the choices in another (a window of them where they are many), and a line of keys; left and right turn the pages of words that do not fit | `layouts/talk.json` |
+| `trade` | a title bar, two lists, the table between them, three buttons, a message bar, a line of keys | `layouts/trade.json` |
+| `talk` | a scene panel and the words side by side, the replies as buttons under them, a line of keys | `layouts/talk.json` |
+
+The pages are drawn with plain panels and the program's colours; the program has no pictures for a
+pack, so a pack that wants a picture puts it in its `pictures/` folder (a picture the pack has is
+drawn scaled to fit its panel, in proportion, and a page the pack has no picture for has no
+picture). In a space under 480 units wide the pages keep a plainer arrangement, without the scene,
+the picture panel and the table panel.
+
+- The system page has the name above, the facts (owner, status, position, deposits, the game's line
+  about the system, what mining said) in a panel on the left, the system's picture in a panel on its
+  right, the menu in a panel under them and the keys under that. The picture is the pack's
+  `pictures/systems/<name>.png`, the system's name in lower case (the same file
+  `layouts/system_view.json` names with `picture`; `starspeed-pack check` says each system whose
+  picture the page looks for and does not find). A system with no picture has the facts across the
+  whole row.
+- The talk page has a scene panel on the left and the words in a panel on the right, with the
+  speaker's name above them; the replies are buttons under them, one to a row, the chosen one filled
+  in the highlight colour. When there are more replies than fit, scroll arrows show to the left of
+  the buttons (the arrow that has more to show is lit; a click on one moves the choice three
+  replies, like a turn of the wheel). The scene holds the pack's picture `pictures/talk/<the
+  speaker's name>.png` (the name in lower case) if it has one, else its
+  `pictures/systems/<system>.png` when the talk is at a system, else the speaker's name alone in the
+  panel.
+- The trade page has a title bar, the two lists (what you offer, what they sell) with a panel
+  between them for the table (the values offered and asked, what is given and got, the casings and
+  the fuel), a rule, the buttons (deal, clear, the other goods), a bar for the message, and the
+  keys. The chosen list has the highlighted frame; the chosen line or button is filled.
 
 A default menu offers only what the game has and what can apply: no `Mine a deposit` without the `mining`
 subsystem, no `Fly` without `fights` and a cockpit (the cockpit's picture and the ship's models), no `View ship`
