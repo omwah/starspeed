@@ -60,8 +60,8 @@ struct image {
 struct font {
     int first_char = 0; ///< code of the first glyph
     int glyph_count = 0;
-    int height = 0;                   ///< rows above the baseline
-    int descender = 0;                ///< extra rows below it
+    int height = 0;                   ///< rows drawn, from the top of a glyph's cell
+    int descender = 0;                ///< more rows after them: drawn only if a text style asks
     int spacing = 0;                  ///< blank columns the original adds after each glyph
     int fixed_width = 0;              ///< advance for every glyph, or 0 if proportional
     std::vector<std::uint8_t> widths; ///< per-glyph pixel width (proportional fonts)

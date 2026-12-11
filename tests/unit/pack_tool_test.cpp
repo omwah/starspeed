@@ -65,6 +65,15 @@ std::string all_of(const std::vector<problem>& found) {
     return out;
 }
 
+/// Replaces every `from` in the file with `to`.
+void edit_all(const fs::path& file, const std::string& from, const std::string& to) {
+    for (auto text = text_of(file); text.find(from) != std::string::npos; text = text_of(file)) {
+        const auto at = text.find(from);
+        text.replace(at, from.size(), to);
+        write(file, text);
+    }
+}
+
 /// Replaces the first `from` in the file with `to`.
 void edit(const fs::path& file, const std::string& from, const std::string& to) {
     auto text = text_of(file);
@@ -156,6 +165,54 @@ TEST(pack_tool, a_font_whose_picture_is_missing_fails) {
     fs::remove(pack / "fonts/body.png");
     const auto found = check_pack(pack);
     EXPECT_TRUE(has_problem(found, "fonts/body.json", "", "")) << all_of(found);
+}
+
+TEST(pack_tool, a_font_that_draws_tails_below_its_height_fails_naming_the_glyphs_and_rows) {
+    // (The fixture's glyphs draw down to row 10 of 12; the game draws only the first `height` rows.)
+    const auto pack = copy_of_pack("font_cut_tails");
+    edit_all(pack / "fonts/body.json", "\"height\": 11, \"descender\": 1",
+         "\"height\": 9, \"descender\": 3");
+    const auto found = check_pack(pack);
+    EXPECT_TRUE(has_problem(found, "fonts/body.json", "the font of body.png", "'g' rows 9-10"))
+        << all_of(found);
+    EXPECT_TRUE(has_problem(found, "fonts/body.json", "", "'_' row 10")) << all_of(found);
+    EXPECT_TRUE(has_problem(found, "fonts/body.json", "", "'height' of 9 rows")) << all_of(found);
+    EXPECT_TRUE(
+        has_problem(found, "fonts/body.json", "", "Set 'height' to 11 and 'descender' to 1"))
+        << all_of(found);
+    // (A glyph with no ink below the rows is not named, and the two fonts of the file are one fault.)
+    EXPECT_FALSE(has_problem(found, "fonts/body.json", "", "'H' row"));
+    EXPECT_FALSE(has_problem(found, "fonts/body.json", "", "'A' row"));
+    EXPECT_EQ(found.size(), 1u) << all_of(found);
+}
+
+TEST(pack_tool, ink_past_height_and_descender_is_told_as_rows_the_game_does_not_read) {
+    const auto pack = copy_of_pack("font_past_descender");
+    edit_all(pack / "fonts/body.json", "\"height\": 11, \"descender\": 1",
+         "\"height\": 9, \"descender\": 1");
+    const auto found = check_pack(pack);
+    EXPECT_TRUE(has_problem(found, "fonts/body.json", "", "'g' rows 9-10")) << all_of(found);
+    EXPECT_TRUE(has_problem(found, "fonts/body.json", "", "rows from 10 on")) << all_of(found);
+    EXPECT_TRUE(
+        has_problem(found, "fonts/body.json", "", "Set 'height' to 11 and 'descender' to 0"))
+        << all_of(found);
+}
+
+TEST(pack_tool, a_font_whose_height_reaches_its_lowest_ink_passes_with_or_without_a_descender) {
+    const auto pack = copy_of_pack("font_height_ok");
+    edit_all(pack / "fonts/body.json", "\"height\": 11, \"descender\": 1",
+         "\"height\": 12, \"descender\": 0");
+    EXPECT_TRUE(check_pack(pack).empty()) << all_of(check_pack(pack));
+    edit_all(pack / "fonts/body.json", "\"height\": 12, \"descender\": 0",
+         "\"height\": 11, \"descender\": 0");
+    EXPECT_TRUE(check_pack(pack).empty()) << all_of(check_pack(pack));
+}
+
+TEST(pack_tool, the_example_pack_and_the_long_ebb_pack_have_no_glyph_cut) {
+    for (const char* dir : {"packs/examples/small-trade", "games/long_ebb"}) {
+        const auto found = check_pack(source / dir);
+        EXPECT_TRUE(found.empty()) << dir << "\n" << all_of(found);
+    }
 }
 
 TEST(pack_tool, a_body_font_of_one_font_fails_as_the_game_would_refuse_it) {

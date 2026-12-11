@@ -62,6 +62,9 @@ key, a page, a step, a node, or `(file)` for the whole of it) and what is wrong.
 - **Pictures and fonts that decode**: every `pictures/*.png` is decoded and every `fonts/*.json` is read with its
   picture. The `body` font is needed, and lists two fonts (the first for messages, the second for the game's words),
   as the game requires.
+  A glyph with ink below the font's `height` rows (the tail of a g drawn below them) is a problem: the game
+  does not draw it. The message lists the glyphs and their rows and says what `height` and `descender` to set
+  ([a font's measures](drawing.md#a-fonts-measures)).
 - **Conversations** in `dialog/*.json`, in either form (a graph of `nodes` and a `start`, or a conversation of `states`):
   each file reads, every node or state can be reached from the start, a link to a node that does not exist is
   refused, and in a graph a choice must have a `target` (a node with no choices is how a talk ends). The index a

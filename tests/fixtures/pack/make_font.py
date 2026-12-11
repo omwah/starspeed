@@ -13,6 +13,7 @@ sheet.putpalette([0, 0, 0, 255, 255, 255] + [0] * 762)
 pen = ImageDraw.Draw(sheet)
 pen.fontmode = "1"
 for g in range(count):
-    # The baseline sits 9 pixels down the cell, leaving three rows for the tails of g, j, p, q and y.
+    # The baseline sits 9 pixels down the cell, leaving three rows for the tails of g, j, p, q and y: the font's
+    # measures say height 11 (the rows drawn, down to the lowest tail) and descender 1.
     pen.text(((g % cols) * cell_w + 1, (g // cols) * cell_h + 9), chr(32 + g), font=font, fill=1, anchor="ls")
 sheet.save(sys.argv[2], optimize=True)

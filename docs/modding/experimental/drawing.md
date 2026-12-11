@@ -49,6 +49,48 @@ too. Only a font drawn by the fine routine is blended: one whose `detail` is abo
 columns; a soft font of narrower cells at `detail` 1 is drawn as its bits. The indexed renderer, which cannot blend,
 draws the bits.
 
+### A font's measures
+
+A font is a picture (the atlas) cut into equal cells, one for each glyph, left to right and then down,
+and the measures in `fonts/<name>.json` say how to read it. All are in the font's own pixels.
+
+- `cell_width` and `cell_height`: the size of one cell of the atlas. The atlas is as many cells wide as
+  fit across it (`width / cell_width`), and `glyphs` of them are read, from the first.
+- `height`: how many rows of each cell the game draws, counted from the top row (row 0). Every pixel of
+  a glyph that is to show must be in rows 0 to `height - 1`. This includes the tails of g, j, p, q and y.
+- `descender`: more rows after those, that the game does not draw. They only add to the height of a line
+  (a line of text is `height + descender` rows). Leave them blank in the picture. `0` is usual.
+- `height + descender` must be no more than `cell_height`; rows of the cell below that are not read.
+- `spacing`: blank columns after each glyph. `fixed_width`: every glyph advances by this many columns
+  (0: each glyph has its own width in `widths`, one for each glyph, at most `cell_width`).
+
+There is no setting for the baseline. The baseline is the row the capitals sit on, which you choose
+when drawing: draw every letter on the same row, and let the tails of g, j, p, q and y go below it. The
+whole of a tail has to be inside `height`, so `height` is the number of the lowest row any glyph uses,
+plus one. Example, a g in a cell 8 wide and 12 high, with `height` 11 and `descender` 1:
+
+        row  0  ........   above the letters
+        row  1  ........   (a capital H starts at row 2)
+        row  2  ........
+        row  3  ........
+        row  4  ...####.   top of the body of the g
+        row  5  ..#...#.
+        row  6  ..#...#.
+        row  7  ..#...#.
+        row  8  ...####.   last row of the body: the baseline (a capital H ends here)
+        row  9  ......#.   the tail: below the baseline
+        row 10  ...###..   the lowest row any glyph uses, so `height` is 11
+        row 11  ........   the one `descender` row: drawn as nothing, only space between lines
+
+With `height` 9 (the rows down to the baseline and one more) the game would draw rows 0 to 8 only, and
+the g would show without its tail: "Quit" reads as "Ouit".
+
+`starspeed-pack check` says so. For each font it lists the glyphs that have ink in a row from `height`
+down, which is not drawn, with their rows (counted from 0 at the top of the cell) and the `height` and
+`descender` that would draw them whole and keep the line as high as it was. To fix it, either set those
+two numbers (the sum is unchanged, so the layouts do not move), or redraw the glyphs higher in the
+cell. A soft font's pixels count as ink when they are at least half ink, as the game's bits do.
+
 ## Transitions
 
 A dissolve over the original's 320 x 200 picture keeps its order and pace exactly. Over any other number of pixels it

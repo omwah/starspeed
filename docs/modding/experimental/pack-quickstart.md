@@ -42,6 +42,7 @@ Edit a file, then run all three. Each must end as shown.
 | `layouts/*.json` | where each screen puts things | [trade](layouts-trade.md) |
 | `dialog/`, `words/`, `scenes/` | talks, backdrops | [files](packs.md#what-a-packs-files-hold) |
 | `menus.json`, `sequences/` | title, menus | [packs](packs.md) |
+| `fonts/*.json`, `fonts/*.png` | the letters and their measures | [fonts](drawing.md#fonts) |
 | `recordings/` | recorded input that proves each screen | [testing](testing.md) |
 
 [The pack tool](pack-tool.md) says what `check` looks at. The example's README lists every file.
@@ -114,3 +115,20 @@ The start of each message, as `check` or `--walk` prints it.
 | `a species needs a "number" from 2 and a "name"` | number from 2 |
 | `the system page looks for the picture pictures/systems/` | add that picture (`--walk` too) |
 | `this game cannot show the settings` after another line | fix the other line first |
+
+## 10. Draw a font so that no letter is cut
+
+The game draws only the first `height` rows of each glyph's cell, counted from row 0 at the top.
+`descender` is extra blank rows after them (space between lines); `height + descender` is at most
+`cell_height`. So `height` must reach the lowest row any glyph uses, tails of g, j, p, q and y
+included. A g in an 8 by 12 cell, with `height` 11 and `descender` 1:
+
+    row 4   ...####.   top of the body
+    row 8   ...####.   last row of the body: the baseline (a capital H ends here)
+    row 9   ......#.   the tail, below the baseline
+    row 10  ...###..   the lowest row used: `height` is 11
+    row 11  ........   the `descender` row: space only
+
+With `height` 9 the tail is cut and `Quit` shows as `Ouit`. `check` says `the font of body.png: 20
+glyphs have ink below its 'height' of 9 rows ...: 'g' rows 9-10; ...` and the `height` and
+`descender` to set. Details: [a font's measures](drawing.md#a-fonts-measures).

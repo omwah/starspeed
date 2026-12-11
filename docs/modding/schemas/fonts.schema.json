@@ -32,31 +32,43 @@
                 "maximum": 4096
             },
             "cell_width": {
+                "description":
+                    "the width of one glyph's cell in the atlas, in the font's pixels",
                 "type": "integer",
                 "minimum": 1,
                 "maximum": 64
             },
             "cell_height": {
+                "description":
+                    "the height of one glyph's cell in the atlas, in the font's pixels; height + descender is at most this",
                 "type": "integer",
                 "minimum": 1,
                 "maximum": 64
             },
             "height": {
+                "description":
+                    "how many rows of a glyph's cell are drawn, counted from the top row: every pixel of a glyph that is to show, tails of g j p q y included, must be in rows 0 to height - 1 (starspeed-pack check names the glyphs that have ink below)",
                 "type": "integer",
                 "minimum": 1,
                 "maximum": 64
             },
             "descender": {
+                "description":
+                    "more rows after height, not drawn: they only add to the height of a line (a line is height + descender rows); leave them blank",
                 "type": "integer",
                 "minimum": 0,
                 "maximum": 64
             },
             "spacing": {
+                "description":
+                    "blank columns after each glyph",
                 "type": "integer",
                 "minimum": 0,
                 "maximum": 64
             },
             "fixed_width": {
+                "description":
+                    "the advance of every glyph in columns; 0 (default): each glyph has its own width in widths",
                 "type": "integer",
                 "minimum": 0,
                 "maximum": 64
@@ -76,6 +88,8 @@
                 "maximum": 1
             },
             "widths": {
+                "description":
+                    "the width of each glyph in columns, one for each of glyphs, each at most cell_width; needed when fixed_width is 0",
                 "type": "array",
                 "items": {
                     "type": "integer",

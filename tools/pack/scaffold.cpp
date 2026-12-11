@@ -89,8 +89,8 @@ constexpr std::string_view cluster_text = R"({"systems": [
 
 constexpr std::string_view font_text =
     R"([
-  {"atlas": "body.png", "first_char": 32, "glyphs": 95, "cell_width": 8, "cell_height": 12, "height": 9, "descender": 3, "spacing": 1, "fixed_width": 7},
-  {"atlas": "body.png", "first_char": 32, "glyphs": 95, "cell_width": 8, "cell_height": 12, "height": 9, "descender": 3, "spacing": 1, "fixed_width": 7}
+  {"atlas": "body.png", "first_char": 32, "glyphs": 95, "cell_width": 8, "cell_height": 12, "height": 10, "descender": 2, "spacing": 1, "fixed_width": 7},
+  {"atlas": "body.png", "first_char": 32, "glyphs": 95, "cell_width": 8, "cell_height": 12, "height": 10, "descender": 2, "spacing": 1, "fixed_width": 7}
 ]
 )";
 
