@@ -18,14 +18,15 @@ along the whole of it, a row a deck, most of them dark; four orange bands; the w
 right side and her shoulder, with the bare frames, the deck floors and the bulkheads showing in it; the airlock
 flush in her right flank between two bands, an eight-sided port in a dark frame with lamps round it; the great
 ring on four spokes at a hub abaft her hull, with her four sails stowed in it: where each spoke meets the ring the
-ring is orange and has a sail's housing set into its inner rim, with a lamp before and abaft, and the slot the
-sail comes out of in its outer rim; and the drive astern of the ring, four cold bells in a bundle (one above, one
-below, one to each side: from her side or from above three show). Nothing stands on her back but the deckhouses:
-she has no mast. With `sails` the four sails are spread: each a flat panel that stands straight out from the ring
-across her axis, on a spar out of its slot with a lamp at the spar's end, the panel to one side of the spar (the
-four the same way round, a wheel), in an orange frame, dark with battens slanted across it and a glow that is
-brightest at its end by the ring. The game draws the furled ship only; the spread one is a model beside it that
-nothing reads yet (tools/bodies3d.md).
+ring is orange and has a sail's housing set into its inner rim, with a lamp before and abaft, and in its outer
+rim the two slots the sail's two arms come out of, a lamp beside each; and the drive astern of the ring, four cold
+bells in a bundle (one above, one below, one to each side: from her side or from above three show). Nothing stands
+on her back but the deckhouses: she has no mast. With `sails` the four sails are spread: each a flat panel that
+stands straight out from the ring across her axis, held by two arms out of its two slots: each arm goes out to a
+corner of the panel's end by the ring and on as the spar along that side of it, with a lamp at the spar's end. The
+panel is dark with battens slanted across it and a glow in nine bands that is brightest by the ring. The game
+draws the furled ship only; the spread one is a model beside it that nothing reads yet, and it alone reaches
+beyond the unit circle the set's models keep to (tools/bodies3d.md).
 
 Axes are ark.py's: +y up, +z forward (the bow), so +x is her left. The origin is on the hull's axis at
 the middle of her length. One unit is the radius of the picture's circle; she is LENGTH units from her nose to
@@ -46,7 +47,7 @@ Parts = A.Parts
 # The most triangles her model may have, less one (tools/bodies3d.md says why it is hers alone).
 LIMIT = 3500
 # And the most the model with the sails spread may have, less one.
-SAILS_LIMIT = 3600
+SAILS_LIMIT = 3800
 # Half her length, in units of K: her nose and the bells' mouths are this far from her middle.
 HALF = LENGTH / K / 2
 # Materials, as ark.py has them.
@@ -63,7 +64,7 @@ NECK = ("lit", "grey", 0.36)
 HOUSING = ("lit", "paint", 0.66)
 BATTEN = ("lit", "paint", 0.42)
 # A sail's face from its end by the ring outward: places on the glow ramp, each one colour however it is lit.
-SAIL_GLOW = (0.5, 0.42, 0.34, 0.26, 0.19, 0.13)
+SAIL_GLOW = (0.5, 0.454, 0.408, 0.361, 0.315, 0.269, 0.223, 0.176, 0.13)
 # The hull's section: its corners (across, up) from the foot of her right flank over her back to the foot of her
 # left one. Side n is from corner n to the next: 0 her right bilge, 1 and 2 her right flank (lower, upper), 3 her
 # right shoulder, 4 and 5 her back (right, left), 6 to 9 the same down her left, 10 her bottom.
@@ -99,12 +100,14 @@ RING = {"along": -3.8, "radius": 2.85, "half_along": 0.24, "half_out": 0.18, "hu
 # The lamps of the ring's rim that still burn, of twelve.
 RIM_LIT = A.RIM_LIT
 # A sail's housing in the ring's inner rim, where a spoke meets the ring: half its length round the ring, half its
-# width along her, and how far it stands in from the rim; and the slot in the outer rim: half its length and width.
-STOWED = {"half_round": 0.52, "half_along": 0.3, "deep": 0.26, "slot": (0.4, 0.05)}
-# A sail spread: how far off the ring's outer rim the panel begins, how long it is, how wide at its end by the
-# ring and at its outer end, half the thickness of its spar and of its frame's other three sides, and how many
-# battens slant across it.
-SAILS = {"from": 0.3, "long": 2.95, "wide": (1.4, 1.6), "spar": 0.06, "frame": 0.035, "battens": 5}
+# width along her, and how far it stands in from the rim; and the two slots in the outer rim: how far each is
+# to its side of the spoke's line, and half its length and width.
+STOWED = {"half_round": 0.52, "half_along": 0.3, "deep": 0.26, "slots": 0.3, "slot": (0.11, 0.05)}
+# A sail spread: how far off the ring's outer rim the panel begins, how long each of its glowing bands is (there
+# is one for each entry of SAIL_GLOW), how wide the panel is at its end by the ring and how much wider each band
+# is than the one before, half the thickness of its two spars and of the frame's two ends, and how far apart the
+# battens that slant across it begin.
+SAILS = {"from": 0.3, "band": 2.95 / 6, "wide": 1.4, "wider": 0.2 / 6, "spar": 0.06, "frame": 0.035, "batten": 0.59}
 # The drive: the core the bells stand round, the four nacelles (how far from her axis, and (along, radius, what
 # of) from the hub to the bell's mouth), and the bells' throats.
 DRIVE = {"core": 0.6, "from": -4.45, "off": 0.66, "mouth": 0.46,
@@ -531,62 +534,76 @@ def stowed(parts, a):
     for d0, d1 in ((-along, -RING["half_along"]), (RING["half_along"], along)):
         parts.quad(at_(d0, r1, -round_), at_(d1, r1, -round_), at_(d1, r1, round_), at_(d0, r1, round_),
                    way(0, out[0], out[1]), BAND)
+    # the two slots in the outer rim, and the lamp beside each
     long, wide = STOWED["slot"]
     rim = radius + half_out + 0.004
-    parts.quad(at_(-wide, rim, -long), at_(wide, rim, -long), at_(wide, rim, long), at_(-wide, rim, long),
-               way(0, out[0], out[1]), SOOT)
+    for t in (-STOWED["slots"], STOWED["slots"]):
+        parts.quad(at_(-wide, rim, t - long), at_(wide, rim, t - long), at_(wide, rim, t + long), at_(-wide, rim, t + long),
+                   way(0, out[0], out[1]), SOOT)
+        beside = t + (long + 0.07 if t > 0 else -long - 0.07)
+        parts.quad(at_(-0.09, rim, beside - 0.035), at_(0.09, rim, beside - 0.035), at_(0.09, rim, beside + 0.035),
+                   at_(-0.09, rim, beside + 0.035), way(0, out[0], out[1]), DOCK_LAMP)
+        parts.lamps.append((at_(0.0, rim, beside), 0.05 * K, DOCK_LAMP[2]))
 
 
 def spread_sails(parts):
-    """The four sails spread out of their slots: each a spar straight out from the ring's outer rim with a lamp at
-    its end, and to one side of it (the four the same way round) a flat panel across her axis in an orange frame:
-    its face glows by the ring and darkens outward, the same before and behind, with battens slanted across it."""
+    """The four sails spread out of their slots: each a flat panel across her axis, straight out from the ring,
+    held at two places: an arm out of each of its two slots goes to a corner of the panel's end by the ring and
+    on as the spar along that side of the panel, with a lamp at the spar's end. Between the spars the panel's face
+    glows by the ring and darkens outward in bands, the same before and behind, with battens slanted across it and
+    a bar across each of its ends."""
     at, radius, half_out = RING["along"], RING["radius"], RING["half_out"]
     rim = radius + half_out
-    r0, r1 = rim + SAILS["from"], rim + SAILS["from"] + SAILS["long"]
-    w0, w1 = SAILS["wide"]
+    bands = len(SAIL_GLOW)
+    r0 = rim + SAILS["from"]
+    r1 = r0 + SAILS["band"] * bands
     spar, frame = SAILS["spar"], SAILS["frame"]
+
+    def half(r):
+        """Half the panel's width, `r` from her axis."""
+        return (SAILS["wide"] + SAILS["wider"] * (r - r0) / SAILS["band"]) / 2
+
     for k in range(4):
         a = k * np.pi / 2
         out, side = np.array([np.cos(a), np.sin(a)]), np.array([-np.sin(a), np.cos(a)])
 
         def at_(r, t, d=0.0):
-            """A place `r` from her axis along the spar, `t` to the panel's side of it and `d` along her."""
+            """A place `r` from her axis, `t` round the ring from the spoke's line and `d` along her."""
             return P(at + d, *(out * r + side * t))
 
-        def width(r):
-            return w0 + (w1 - w0) * (r - r0) / (r1 - r0)
-
-        beam(parts, at_(rim - 0.02, 0.0), at_(r1 + spar, 0.0), way(spar) * K, way(0, *(side * spar)) * K, FRAME, ends=True)
-        block_ = 0.11
-        for face in (-1.0, 1.0):
-            for t0, t1 in ((-block_, block_),):
-                parts.quad(at_(r1 + spar, t0, face * block_), at_(r1 + spar + 2 * block_, t0, face * block_),
-                           at_(r1 + spar + 2 * block_, t1, face * block_), at_(r1 + spar, t1, face * block_), way(face), DOCK_LAMP)
-            parts.quad(at_(r1 + spar, face * block_, -block_), at_(r1 + spar + 2 * block_, face * block_, -block_),
-                       at_(r1 + spar + 2 * block_, face * block_, block_), at_(r1 + spar, face * block_, block_),
-                       way(0, *(side * face)), COLLAR)
-        parts.quad(at_(r1 + spar + 2 * block_, -block_, -block_), at_(r1 + spar + 2 * block_, block_, -block_),
-                   at_(r1 + spar + 2 * block_, block_, block_), at_(r1 + spar + 2 * block_, -block_, block_),
-                   way(0, *out), COLLAR)
-        parts.lamps.append((at_(r1 + spar + block_, 0.0), 0.11 * K, DOCK_LAMP[2]))
-        # the face, in strips from the ring outward
-        strips = len(SAIL_GLOW)
-        for n, glow in enumerate(SAIL_GLOW):
-            ra, rb = r0 + (r1 - r0) * n / strips, r0 + (r1 - r0) * (n + 1) / strips
+        for hand in (-1.0, 1.0):
+            # the arm from its slot to the panel's corner, and the spar on from there, with its lamp
+            across = way(0, *(side * spar)) * K
+            beam(parts, at_(rim - 0.02, hand * STOWED["slots"]), at_(r0, hand * half(r0)), way(spar) * K, across, FRAME)
+            beam(parts, at_(r0, hand * half(r0)), at_(r1 + spar, hand * half(r1 + spar)), way(spar) * K, across, FRAME,
+                 ends=True)
+            box_, t = 0.11, hand * half(r1 + spar)
+            e0, e1 = r1 + spar, r1 + spar + 2 * 0.11
             for face in (-1.0, 1.0):
-                parts.quad(at_(ra, spar, 0.0), at_(rb, spar, 0.0), at_(rb, width(rb), 0.0), at_(ra, width(ra), 0.0),
+                parts.quad(at_(e0, t - box_, face * box_), at_(e1, t - box_, face * box_), at_(e1, t + box_, face * box_),
+                           at_(e0, t + box_, face * box_), way(face), DOCK_LAMP)
+                parts.quad(at_(e0, t + face * box_, -box_), at_(e1, t + face * box_, -box_), at_(e1, t + face * box_, box_),
+                           at_(e0, t + face * box_, box_), way(0, *(side * face)), COLLAR)
+            parts.quad(at_(e1, t - box_, -box_), at_(e1, t + box_, -box_), at_(e1, t + box_, box_), at_(e1, t - box_, box_),
+                       way(0, *out), COLLAR)
+            parts.lamps.append((at_((e0 + e1) / 2, t), 0.11 * K, DOCK_LAMP[2]))
+        # the face, in bands from the ring outward
+        for n, glow in enumerate(SAIL_GLOW):
+            ra, rb = r0 + SAILS["band"] * n, r0 + SAILS["band"] * (n + 1)
+            for face in (-1.0, 1.0):
+                parts.quad(at_(ra, -half(ra)), at_(rb, -half(rb)), at_(rb, half(rb)), at_(ra, half(ra)),
                            way(face), ("fire", "glow", glow))
-        # the frame's other three sides, and the battens
-        for p, q in (((r0, 0.0), (r0, w0)), ((r1, 0.0), (r1, w1)), ((r0, w0), (r1, w1))):
-            A.bar(parts, at_(*p), at_(*q), frame * K, 4, FRAME, ends=True)
-        battens = SAILS["battens"]
-        for n in range(battens):
-            ra = r0 + (r1 - r0) * (n + 0.15) / battens
-            rb = min(r1, ra + (r1 - r0) * 1.3 / battens)
+        # the bars across its two ends, and the battens
+        for r in (r0, r1):
+            A.bar(parts, at_(r, -half(r)), at_(r, half(r)), frame * K, 4, FRAME)
+        n = 0
+        while r0 + SAILS["batten"] * (n + 0.15) < r1 - 0.2:
+            ra = r0 + SAILS["batten"] * (n + 0.15)
+            rb = min(r1, ra + SAILS["batten"] * 1.3)
             for face in (-0.012, 0.012):
-                parts.quad(at_(ra, spar, face), at_(ra + 0.035, spar, face), at_(rb, width(rb), face),
-                           at_(rb - 0.035, width(rb), face), way(face), BATTEN)
+                parts.quad(at_(ra, -half(ra), face), at_(ra + 0.035, -half(ra), face), at_(rb, half(rb), face),
+                           at_(rb - 0.035, half(rb), face), way(face), BATTEN)
+            n += 1
 
 
 def drive(parts, fine):

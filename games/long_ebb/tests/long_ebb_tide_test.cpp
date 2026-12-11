@@ -149,7 +149,8 @@ int pixels_of(const content::image& image, std::uint32_t colour, int left, int t
 /// again when the view's label was added at the window's top left: only the word differs, and
 /// with the label switched off the cockpit had the hash it had; and both again when the ark was
 /// rebuilt as a hull of decks with an airlock in her flank, and again when her mast came off and
-/// her sails went into the ring: her model, in the window, is what changed).
+/// her sails went into the ring, and again when each housing got the two slots of its sail's arms
+/// and their lamps: her model, in the window, is what changed).
 TEST(long_ebb_tide, the_screens_the_stages_leave_alone_keep_their_pictures) {
     SKIP_WITHOUT_LARGE_FILES();
     play game("starspeed_long_ebb_tide_pictures");
@@ -160,9 +161,9 @@ TEST(long_ebb_tide, the_screens_the_stages_leave_alone_keep_their_pictures) {
     ASSERT_TRUE(press(*game.walk, "key:escape"));
     game.walk->run_ticks(30);
     ASSERT_EQ(game.walk->screen_name(), "cockpit");
-    EXPECT_EQ(game.walk->picture_hash(), 17390081824975896318ULL) << "the cockpit";
+    EXPECT_EQ(game.walk->picture_hash(), 7025645780985460320ULL) << "the cockpit";
     game.run.preferences->change([](settings::settings& s) { s.video.view_label = false; });
-    EXPECT_EQ(game.walk->picture_hash(), 6631903550694083149ULL)
+    EXPECT_EQ(game.walk->picture_hash(), 8912005105109382231ULL)
         << "the cockpit, with the view's label off";
     game.run.preferences->change([](settings::settings& s) { s.video.view_label = true; });
     ASSERT_TRUE(press(*game.walk, "key:escape"));

@@ -215,5 +215,5 @@ run of palette entries from its unlit colour to its lit one), and the game does 
 comet's tails keep the ships' 2,000 and a world has 20,000): her model is `tools/ark_mk2.py`'s, the ship as she was
 rebuilt with rows of windows along the whole hull and an airlock in her flank, while her pictures are still
 `tools/ark.py`'s (`tools/bodies3d.md`, "The ark"). One file more stands beside the nineteen and is in no set's
-list: `ark_unfurled.glb`, the ark with the four sails that are stowed in her ring spread out of it (under 3,600
-triangles), which the game does not read yet.
+list: `ark_unfurled.glb`, the ark with the four sails that are stowed in her ring spread out of it (under 3,800
+triangles; it alone reaches beyond the unit circle), which the game does not read yet.

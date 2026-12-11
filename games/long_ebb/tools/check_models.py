@@ -16,8 +16,8 @@ shared palette, the colours it lists are its entries', and every entry of the ru
 for a sun, its sun) may use; a face that is lit steps from dark to light. The ark is what ark_mk2.py builds: as
 many triangles, as long as it says along its +z about its origin, the great ring the highest and the widest of
 it and nothing standing over her back but the deckhouses; and so is the ark with her sails spread
-(models/ark_unfurled.glb, which is not of the set and has a number of triangles of its own), whose sails reach
-as far up as down and to each side; her hit boxes are at most 64 with numbers the game takes, nine tenths of her surface is within 60
+(models/ark_unfurled.glb, which is not of the set, has a number of triangles of its own and alone may reach
+further than 1 from its origin), whose sails reach as far up as down and to each side; her hit boxes are at most 64 with numbers the game takes, nine tenths of her surface is within 60
 units of one, and none stands where the docked tug lies or in its way in down her right side (her pictures are
 still drawn from ark.py: tools/bodies3d.md). The set's list (models/bodies.json) and the keys for the cockpit
 (tools/scenery_next.json) are what bodies3d.py writes and name the models there are: a world and a sun for every
@@ -212,7 +212,10 @@ def bodies():
                 bad.append("material %s glows and is not of one colour" % material["name"])
         if colours > bodies3d.MOST_COLOURS:
             bad.append("%d colours" % colours)
-        if far > 1.0:
+        # (a model of the set fits the picture's circle. The ark with her sails spread, which is beside the set and
+        # which nothing draws, does not: her sails stand 1.04 from her axis, and she is kept at the ark's own
+        # scale so that the two are one ship. Whoever draws her gives her a radius of her reach.)
+        if far > 1.0 and name not in bodies3d.BESIDE:
             bad.append("reaches %.4f from its origin" % far)
         if name in ("ark", "ark_unfurled"):
             size = high - low

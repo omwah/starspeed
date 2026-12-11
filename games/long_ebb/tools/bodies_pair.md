@@ -341,10 +341,10 @@ Tests to write:
 - **A frame:** one more disc. At rest it is 57 x 57: 3,249 pixels looked at against the world's 27,889, so an eighth
   more than today; on arrival both are a few pixels.
 - **Models, if they are drawn:** a second pass for the sun (1,280 triangles, at most 11 colours, a disc of 57
-  pixels), over the world's pass; the nineteen files are 9.52 MB and 118,181 triangles together, read with the set
+  pixels), over the world's pass; the nineteen files are 9.52 MB and 118,205 triangles together, read with the set
   (`tools/bodies3d.md` says why a world's ball is cut so fine).
 - **The second body, when it is placed:** one more picture of 166 x 166 (3 KB on disc), one more disc (83 x 83 at
-  rest: 6,889 pixels looked at), or as a model a third pass of 3,129 triangles, which makes Harbour 20,089.
+  rest: 6,889 pixels looked at), or as a model a third pass of 3,153 triangles, which makes Harbour 20,113.
 
 ## The choices made here
 
@@ -406,8 +406,9 @@ board of her second design, which sets her look and not her size or where her wi
    with the great ring on four spokes, then the hull with the airlock, the wound and the bow.
    She has no mast (the owner's change of 2026-12-11): her sails are four and are stowed in the great ring, one
    where each spoke meets it, at the ring's four orange places. Stowed, a sail does not show: only its orange
-   housing in the ring's inner rim, with a lamp before and abaft, and the slot in the outer rim that it comes out of. The model of her with the
-   four spread (`models/ark_unfurled.glb`: four flat panels on spars, a wheel about the ring) is made beside
+   housing in the ring's inner rim, with a lamp before and abaft, and the two slots in the outer rim that its two
+   arms come out of, a lamp beside each. The model of her with the
+   four spread (`models/ark_unfurled.glb`: four flat panels, each held by two arms, a cross about the ring) is made beside
    this one and the game does not read it yet (`tools/bodies3d.md`, "The ark").
 2. She is to look like a ship that carries several thousand people on many decks (the owner's point of
    2026-12-11): 564 windows in rows along the whole hull, a row a deck (six down each flank, two on each shoulder,
@@ -417,7 +418,7 @@ board of her second design, which sets her look and not her size or where her wi
    and the right of her back, ragged at its ends, with her inside dark and five ribs and the stringers bare; all
    four drive bells are cold and sooted (the ending lights three); and most windows are dark (20 lit of the 564).
 4. What is still lit: those windows, five of the twelve lamps of the ring's rim, the airlock's twelve lamps, and
-   the eight lamps of the sails' housings in the ring.
+   the sixteen lamps of the sails' housings in the ring (two on each housing and one beside each slot).
 5. The airlock is where the tug docks: flush in her right flank between the second and third bands, abaft the
    wound, an eight-sided port in a dark collar 1,326 units across with a hatch of four
    leaves 884 across, a lamp along each side of the collar and a panel of two lamps before it and abaft it. The
@@ -431,8 +432,8 @@ board of her second design, which sets her look and not her size or where her wi
    she lies still (`turn_seconds` 0). A slow turn would show the model off; a wreck that lies still seemed truer.
 9. No size is given in the story. The model is 1.83 units long, and a unit of it is 17,000 of the fight's (708 m at
    the ships' 24 units to a metre): she is 1,294 m long, her hull 175 m across its flanks and 147 m from back to
-   bottom, her ring 558 m across (the highest of her: 279 m above her axis). A sail spread is a panel 272 m long and 129 to 147 m wide,
-   and the four are 1,200 m across from spar's end to spar's end. A window of the model is then 11 m wide
+   bottom, her ring 558 m across (the highest of her: 279 m above her axis). A sail spread is a panel 407 m long and 129 to 157 m wide,
+   and the four are 1,480 m across from spar's end to spar's end. A window of the model is then 11 m wide
    and 6 m high and a row of them 12 to 13 m above the next: they are lit decks at that size, not panes. The
    hatch of the airlock is 37 m across; the tug is 43 m long.
 
@@ -572,7 +573,7 @@ put out the way it came).
 
 Left out: the bridge's panes and every lamp. The sails spread have no boxes (that model is not in the game). The
 wound is not open: the hull's boxes run
-through it. 99.6 per cent of the model's surface lies within 255 units of a box, 98.3 per cent within 100, 95.7
+through it. 99.6 per cent of the model's surface lies within 255 units of a box, 98.2 per cent within 100, 95.6
 per cent within 50 and 78.7 per cent in one (`coverage()` in `ark_mk2.py`; `check_models.py` asks for nine tenths
 within 60).
 
