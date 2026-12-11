@@ -131,7 +131,8 @@ picture must be drawn for them:
   (`lights.colours[0]`), which the game lights as the gun charges (see above); a recess round each
   of these is drawn in the picture too;
 - the message bar is cleared to black (colour 0) over `message.clear` and the line is written in
-  `message.colour`: draw a dark strip there;
+  `message.colour`: draw a dark strip there, or put it inside the window's opening, where the picture is
+  black and the frame is not covered (a pack's strip should be as wide as its longest line needs, no more);
 - the radar draws its rings, its marks and the box round the chosen target in the palette's entries
   2 (rings, and the stem of a near mark), 9 (a friend), 10 (the stem of a far mark), 13 (a missile)
   and 15 (a ship's mark, and the box round the target), whatever the pack's palette holds there. The

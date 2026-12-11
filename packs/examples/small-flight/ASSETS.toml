@@ -132,7 +132,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "layouts/cockpit.json"
 generator = "hand-written"
-sha256 = "b45a7b9dbde61b7336e415cd5095a651dc21844e2cee56bafa027eb8c1b62dca"
+sha256 = "c6f2e8adbd6b4bfd934ac6540113111bdf17552ad895678eccb234b6af7d408f"
 licence = "CC0-1.0"
 
 [[file]]
@@ -240,7 +240,7 @@ path = "pictures/cockpit.png"
 generator = "generated for this pack with an image-generation tool, then converted by tools/pictures.py"
 command = "python3 tools/pictures.py <folder of the four generated pictures>"
 inputs = ["tools/prompts.json"]
-sha256 = "0b288d5259c1c136106bdfd3f8d344b76de7dfbef000d0df32a939309f6b2519"
+sha256 = "ef947057aaf4581ecdce887e3ee02a2e9560d5cf25c406cedd07233fde534bde"
 licence = "CC0-1.0"
 
 [[file]]
@@ -366,7 +366,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "tools/cockpit.py"
 generator = "hand-written"
-sha256 = "8aa1592959bdc7e882745a5ba3215240edaf7a25452a8aa8d85c6e893cde0139"
+sha256 = "dccbab65237fc456afca7b803d2dde635155fc79339ab5055a4c08914f830806"
 licence = "CC0-1.0"
 
 [[file]]
