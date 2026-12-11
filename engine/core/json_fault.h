@@ -32,7 +32,7 @@ inline std::string json_excerpt(std::string_view text, std::size_t at) {
 /// <what the parser says>, near `<the words there>`)". Empty when `text` is JSON after all.
 inline std::string json_fault_note(std::string_view text) {
     try {
-        (void)nlohmann::json::parse(text.begin(), text.end());
+        [[maybe_unused]] const auto parsed = nlohmann::json::parse(text.begin(), text.end());
         return {};
     } catch (const nlohmann::json::parse_error& bad) {
         // (`byte` counts the characters the parser had read when it stopped, from 1.)
