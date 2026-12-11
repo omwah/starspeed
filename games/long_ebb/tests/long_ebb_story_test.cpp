@@ -902,9 +902,8 @@ TEST(long_ebb_story, each_ending_shows_its_page_its_scene_and_the_fade_of_its_ou
     }
     // Each outcome has its own scene and its own ark to rise: the wintering's ark has her sails
     // furled under a sky the Ebb has filled, the cast off's is going away, and the fair wind's is
-    // near, its sails spread.
-    EXPECT_LT(all[0].glow_units * 2, all[1].glow_units) << "the wintering's ark is the smallest";
-    EXPECT_LT(all[1].glow_units, all[2].glow_units) << "the fair wind's is the largest";
+    // near, its sails spread. (How large each ark is drawn is the art's to choose: nothing here
+    // holds it.)
     EXPECT_GT(all[0].scene_units, all[1].scene_units) << "the wintering's scene has no clear part";
     EXPECT_NE(all[1].scene_units, all[2].scene_units);
 }

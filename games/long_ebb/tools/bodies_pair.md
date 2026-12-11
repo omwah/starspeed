@@ -353,8 +353,8 @@ Where the pack's words and pictures say nothing, something was chosen. Each can 
 **Harbour's world** (`harbour` in `tools/bodies.py` and `tools/bodies3d.py`). The story gives Harbour no world in
 so many words. What it says: Harbour's kind is Home; "The ark lies here. Home, while it lasts."; the ark "lies
 crippled at Harbour" and "cannot move"; at the end she "lit what was left of her drive and rose out of Harbour";
-the Marrow's pod "drifted home to Harbour, and by the time it docked the days were gone"; the Warden says "You made
-it up from the tug bay"; her sun is gold; and Harbour has no deposits. Read together: one rises out of a well, so
+the Marrow's pod "drifted home to Harbour, and by the time it docked the days were gone"; the Warden says "Good, you
+made it up from the airlock"; her sun is gold; and Harbour has no deposits. Read together: one rises out of a well, so
 there is a body she lies above; a ship with a great ring and sails does not land, so she lies in orbit and the
 harbour is her anchorage; what docks is the pod, at her own airlock; "home" is the ark, not the ground (the peoples
 are asked to winter her among their moons and comets, which nobody would ask who had a world to live on); and there
@@ -396,7 +396,7 @@ is nothing there to mine. So the world is modest and bare, and everything about 
 
 **The ark** (`tools/ark_mk2.py`, for her model, her boxes, her dock and her pictures: `tools/bodies3d.md`,
 "The ark". The story says only that she is an ark, human, named *Patient Hand*, crippled, with a spine that needs
-a keel weld, a tug bay and a bridge, and that she has sails, which stayed furled if she wintered). The model
+a keel weld, an airlock the tug's pilot comes up from and a bridge, and that she has sails, which stayed furled if she wintered). The model
 follows the owner's board of her second design, which sets her look and not her size or where her windows are,
 and the owner's picture of her with her sails out:
 
@@ -423,8 +423,8 @@ and the owner's picture of her with her sails out:
    wound, an eight-sided port in a dark collar 1,326 units across with a hatch of four
    leaves 884 across, a lamp along each side of the collar and a panel of two lamps before it and abaft it. The
    tug (1,040 by 430 by 373) lies alongside it. The hall the tug flew into under her first shape is gone. The
-   Warden's "you made it up from the tug bay" is the story's only word for where the tug is kept, and it is as it
-   was: the owner has not decided it.
+   Warden's "Good, you made it up from the airlock" is the story's word for it (the owner's, of 2026-12-11; the
+   line said "the tug bay" before).
 6. The four bells stand as a cross, one above, one below and one to each side, so that three show from her side
    and three from above, as the board draws them; the board's notes, the story and the ending give her four.
 7. Her badge (an open hand) is not on the hull: it would be two pixels.

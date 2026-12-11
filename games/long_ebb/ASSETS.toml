@@ -455,13 +455,13 @@ licence = "CC0-1.0"
 path = "ledger/pictures.toml"
 generator = "tools/pictures_ledger.py"
 command = "python3 tools/pictures_ledger.py"
-sha256 = "fb728840ff5adb6598e670f841e910987ed381435af6632a704f9a8504d85dab"
+sha256 = "03bb351496bc836f9ee19f5be5872c0a05c3beaf58e74091ea392899295cd2ae"
 licence = "CC0-1.0"
 
 [[file]]
 path = "ledger/words.toml"
 generator = "hand-written"
-sha256 = "1452069b9edc76d4f0c8e9feb42a5b9121fadd06763543864f3fc851405c825b"
+sha256 = "3b246040dbe3ede45f3619f1b427ff3a7357f787060fa3041da4f5e33786cff6"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1352,7 +1352,7 @@ generator = "tools/pictures.py"
 command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
 inputs = ["tools/rooms.py", "tools/machines.py", "tools/cockpit_art.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json", "tools/font.py", "tools/strokes/base.json", "tools/strokes/faces.json"]
 seed = 546
-sha256 = "c7a3e5f0eefafe9057c8af088eb5f9172fe0865485beb9bb83fffd438ac5ec8b"
+sha256 = "a96a777cfe9fcff2e5d8f5ef231b3e61c155710f406a456d0486c3cbbbd7454c"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1961,7 +1961,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_story_test.cpp"
 generator = "hand-written"
-sha256 = "6c5ca791d445b566897a8d2d23182a41347e6ad1437c0c3b242bda63d40f1d11"
+sha256 = "9578bca4d9415661948f572847c24c24f25b3e39aac798f6cf4c11524cf517b7"
 licence = "MIT"
 
 [[file]]
@@ -2087,7 +2087,7 @@ licence = "MIT"
 [[file]]
 path = "tools/bodies_pair.md"
 generator = "hand-written"
-sha256 = "9e750685c86fd2847ccb064dda3aed6bf4e7e0ba9d1bfbaa6d5889cc0ca19950"
+sha256 = "49302e0918354e732133e3abdc65ee8842dbc837f13caf2272ee4180f5859c78"
 licence = "CC0-1.0"
 
 [[file]]
@@ -2547,7 +2547,7 @@ licence = "MIT"
 [[file]]
 path = "tools/views.py"
 generator = "hand-written"
-sha256 = "510d3ee6abb4b8a022c5ecfaf2ce793de0e368f900e02a147a8c8d4db4a675c3"
+sha256 = "1deee0c0ed5205b19dd4c19ae0805c14fd4f9cafc25f39903a2791cc13aa6ce4"
 licence = "MIT"
 
 [[file]]
@@ -2601,5 +2601,5 @@ licence = "CC0-1.0"
 [[file]]
 path = "words/warden.json"
 generator = "hand-written"
-sha256 = "13028ab7b30192262edbf2faeb0cda36c0af3b86e1b4862d1033587934d91dac"
+sha256 = "c06db949633eec959e7e72dd0b4da546d10d2c70a9c5fc433df2694917d0b4f3"
 licence = "CC0-1.0"

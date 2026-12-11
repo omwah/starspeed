@@ -14,6 +14,7 @@ import ending_art
 import orrow
 import places
 import sesh
+import systems as S
 import vellid
 import warden as warden_figure
 
@@ -154,42 +155,11 @@ def bridge(frame=None):
 # The ark, the title, the ending
 
 
-def ark(at, size, rot=(0, 0, 0), sail=0.0):
-    """The Patient Hand: a long hull of drums and rings with a mast; made about the origin along
-    x, then moved, turned and sized together. `sail` 0 is furled."""
-    hullm = B.mat("arkhull", pal("steel", 9), 0.5, 0.6, bump=0.25, bscale=18, grain=0.4, wear=pal("steel", 5), wscale=3,
-                  wamount=0.55)
-    band = B.mat("arkband", pal("paint", 7), 0.6, wear=pal("steel", 5), wscale=5, wamount=0.5, grain=0.3)
-    dark = B.mat("arkdark", pal("grey", 2), 0.8)
-    lit = B.glow("arklit", pal("glow", 24), 5.0)
-    foil = B.mat("arkfoil", pal("glow", 20), 0.3, 0.9, grain=0.2)
-    before = set(bpy.data.objects)
-    rx = (0, R(90), 0)
-    B.cyl((0, 0, 0), 1.0, 9.0, hullm, rot=rx, verts=48)
-    B.cyl((5.3, 0, 0), 1.0, 1.6, hullm, rot=rx, verts=48, r2=0.45)
-    B.ball((6.1, 0, 0), 0.45, hullm)
-    B.cyl((-5.2, 0, 0), 1.25, 1.4, band, rot=rx, verts=48)
-    B.cyl((-6.3, 0, 0), 0.8, 1.0, dark, rot=rx, verts=24, r2=1.1)
-    for x in (-3.2, -1.0, 1.2, 3.4):
-        B.cyl((x, 0, 0), 1.08, 0.3, band, rot=rx, verts=48)
-    B.torus((1.2, 0, 0), 2.4, 0.22, hullm, rot=rx)
-    for k in range(4):
-        a = k * math.pi / 2 + 0.4
-        B.cyl((1.2, 1.2 * math.cos(a) * 1.4, 1.2 * math.sin(a) * 1.4), 0.07, 1.4, band, rot=(a - math.pi / 2, 0, 0))
-    # the wound: plates gone amidships
-    for x, a in ((-2.2, 0.5), (-1.9, 0.9), (-2.5, 0.2), (2.4, -0.6)):
-        B.box((x, -1.0 * math.cos(a), 1.0 * math.sin(a)), (0.7, 0.3, 0.5), dark, rot=(a, 0, 0.2))
-    for i in range(14):
-        B.box((-4.0 + i * 0.62, -0.99, 0.25 * math.sin(i * 1.7)), (0.16, 0.06, 0.08), lit)
-    B.cyl((3.0, 0, 2.6), 0.07, 5.2, band)
-    B.cyl((3.0, 0, 2.6), 0.2 + 0.0 * sail, 4.2, foil, verts=10, smooth=False)
-    made = [o for o in bpy.data.objects if o not in before]
-    root = bpy.data.objects.new("ark", None)
-    bpy.context.scene.collection.objects.link(root)
-    for o in made:
-        o.parent = root
-    root.location, root.rotation_euler, root.scale = at, rot, (size, size, size)
-    return root
+def ark(at, size, rot=(0, 0, 0), sails=False):
+    """The Patient Hand: the ship of ark_mk2.py, as systems.py builds her (the game's model and her other
+    pictures are the same one), moved, turned and sized together. `sails` spreads her four sails out of the
+    great ring; else they are stowed in it."""
+    return S.ark(at, size, rot, sails=sails, shine=0.6 if sails else 0.0)
 
 
 def tug(at, size, rot=(0, 0, 0)):
@@ -221,7 +191,7 @@ def title():
     spots = ((-30, 0), (-42, 14), (-58, 24), (26, 16), (44, 4), (6, -12), (-74, -14))
     for i, ((col, sz), (x, z)) in enumerate(zip(SUNS, spots)):
         B.ball((x, 200, z + 6), 2.6 * sz + 1.0, B.glow("sun%d" % i, col, 1.6))
-    ark((2.5, 16, -4.2), 1.5, rot=(R(8), R(-4), R(24)))
+    ark((2.5, 16, -4.2), 1.5, rot=(R(8), R(-4), R(24)), sails=False)
     tug((-7.5, 9, -2.2), 0.42, rot=(0, R(-6), R(30)))
     B.sun((R(75), 0, R(60)), 4.0, pal("glow", 24))
     B.sun((R(60), 0, R(-140)), 0.8, pal("dust", 10))
