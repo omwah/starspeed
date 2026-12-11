@@ -15,7 +15,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "README.md"
 generator = "hand-written"
-sha256 = "f875c14ef0fdc20bb69ecd606475dc2db4044afd25c52114c3d143abbee5fd38"
+sha256 = "d87c11e5a519e324b1750c39a127ce5772ae7b6b9d32bef0ddd95669250a0b4c"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1844,7 +1844,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_minds_test.cpp"
 generator = "hand-written"
-sha256 = "6ebdd41649da51efd7d5294e5153211b2624b62bd18e8b0ad6119bc0dde7d6b1"
+sha256 = "828ef3ac4b8cee71fa06714e67059974cac19677c900b00b5b9c808ffd28d532"
 licence = "MIT"
 
 [[file]]
@@ -1946,7 +1946,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_speed_test.cpp"
 generator = "hand-written"
-sha256 = "1497006725a1db829e5f9810041170f9ea7aea98f3ef5f6c3b505c2f4fcc2cf4"
+sha256 = "a8c5ab34a634d91c993c2c52886c617657ad4d7462b0d1d25c83bee432fcf3f4"
 licence = "MIT"
 
 [[file]]
@@ -2300,7 +2300,7 @@ licence = "MIT"
 [[file]]
 path = "tools/mind_art.py"
 generator = "hand-written"
-sha256 = "1217c53ae026626cc373a2408e9ef308eb8e600024ea667a6fc7766d0851a01d"
+sha256 = "ecf43b85139ccc90724d3cb8de5e04ef27acf2ddfc8440290c785d1cb7a60f87"
 licence = "MIT"
 
 [[file]]
@@ -2343,7 +2343,7 @@ licence = "MIT"
 [[file]]
 path = "tools/pictures.md"
 generator = "hand-written"
-sha256 = "99fd320ee7126cc307909adea3f59739927866396ed47432c82c4e30882d8163"
+sha256 = "36713005ef7870997a84c549b341a3e8310780fb590ad967a7320e8805e2f470"
 licence = "CC0-1.0"
 
 [[file]]
@@ -2460,7 +2460,7 @@ licence = "MIT"
 [[file]]
 path = "tools/speed_report.md"
 generator = "hand-written"
-sha256 = "e2bedd7f76b24f89a1eb669d9dcf43ef124a878354a3273ed0fb44c9d4752f3d"
+sha256 = "2e359a63e69cb330d83b10462fecde10bd1af42ea52ec373a6ed4233b7463427"
 licence = "CC0-1.0"
 
 [[file]]
