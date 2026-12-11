@@ -163,6 +163,15 @@ struct chart_layout {
             friend bool operator==(const free_pointer&, const free_pointer&) = default;
         };
         std::optional<free_pointer> pointer;
+        /// Each system drawn as a filled dot of `radius` units at its place in the view, in
+        /// `colour` (the screen's text colour where it is left out), for a picture that does not
+        /// show the systems itself. A map without it draws none.
+        struct system_dots {
+            std::optional<int> colour;
+            int radius = 3;
+            friend bool operator==(const system_dots&, const system_dots&) = default;
+        };
+        std::optional<system_dots> dots;
         /// The tide a game's rules raise over the view from its lower edge (see `chart_overlay`):
         /// lines `spacing` units apart, in `colour`, across the part of the view it covers; with
         /// `picture` (pictures/<name>.png, on the game's palette) the picture's lower part is

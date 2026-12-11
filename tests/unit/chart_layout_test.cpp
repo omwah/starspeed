@@ -1348,6 +1348,65 @@ TEST(chart_map, a_map_draws_its_picture_the_marks_the_names_and_the_lines_where_
     EXPECT_EQ(plain_words[3].at[0], 100 + (400 - width_of(font, "TOO FAR")) / 2);
 }
 
+TEST(chart_map, a_maps_dots_are_read_with_their_defaults_and_refused_when_wrong) {
+    auto read = supply::read_chart_layout(
+        R"({"map": {"picture": "table", "dots": {"colour": 9, "radius": 4}}})", "x.json");
+    ASSERT_TRUE(read) << read.error().message;
+    ASSERT_TRUE(read->map && read->map->dots);
+    EXPECT_EQ(read->map->dots->colour, 9);
+    EXPECT_EQ(read->map->dots->radius, 4);
+    read = supply::read_chart_layout(R"({"map": {"picture": "table", "dots": {}}})", "x.json");
+    ASSERT_TRUE(read) << read.error().message;
+    EXPECT_FALSE(read->map->dots->colour) << "a colour left out is the screen's text colour";
+    EXPECT_EQ(read->map->dots->radius, 3);
+    read = supply::read_chart_layout(R"({"map": {"picture": "table"}})", "x.json");
+    ASSERT_TRUE(read);
+    EXPECT_FALSE(read->map->dots) << "no dots key, no dots";
+    for (const char* bad :
+         {R"({"radius": 0})", R"({"radius": 65})", R"({"colour": 300})", R"({"size": 1})"}) {
+        const auto refused = supply::read_chart_layout(
+            std::string(R"({"map": {"picture": "table", "dots": )") + bad + "}}", "x.json");
+        EXPECT_FALSE(refused) << bad;
+    }
+}
+
+TEST(chart_map, a_map_with_dots_draws_each_system_as_a_filled_dot_under_the_marks) {
+    auto l = map_layout();
+    l.map->dots = chart_layout::map_look::system_dots{0x77, 2};
+    test::chart_rig rig;
+    auto map = rig.chart(l, true);
+    map->set_map(map_parts(rig));
+    const auto font = test::chart_font();
+    const auto calls = record(*map, font);
+    std::vector<call> dots;
+    std::ranges::copy_if(calls, std::back_inserter(dots),
+                         [](const call& c) { return c.kind == "line" && c.colour == 0x77; });
+    // A dot of radius 2 is five rows across the system's place, the middle one five wide.
+    ASSERT_EQ(dots.size(), 5u * rig.systems.size());
+    for (std::size_t i = 0; i < rig.systems.size(); ++i) {
+        const auto at = *map->shown_at(rig.systems[i]);
+        EXPECT_EQ(dots[5 * i + 2],
+                  (call{"line", 40, 50, {at.x - 2, at.y, at.x + 2, at.y}, 0x77, {}}));
+        EXPECT_EQ(dots[5 * i].at[1], at.y - 2);
+        EXPECT_EQ(dots[5 * i + 4].at[1], at.y + 2);
+    }
+    // They are drawn before the boxes of the marks, which are lines of the view too.
+    const auto first_box = std::ranges::find_if(
+        calls, [](const call& c) { return c.kind == "line" && c.colour == 0x63; });
+    ASSERT_NE(first_box, calls.end());
+    EXPECT_LT(std::ranges::find(calls, dots.back()) - calls.begin(), first_box - calls.begin());
+    // Left out, the colour is the toolkit's text colour.
+    l.map->dots = chart_layout::map_look::system_dots{{}, 1};
+    auto text_coloured = rig.chart(l, true);
+    text_coloured->set_map(map_parts(rig));
+    const ui::theme toolkit;
+    EXPECT_EQ(std::ranges::count_if(record(*text_coloured, font),
+                                    [&](const call& c) {
+                                        return c.kind == "line" && c.colour == toolkit.text;
+                                    }),
+              3 * static_cast<long>(rig.systems.size()));
+}
+
 TEST(chart_map, a_chart_is_a_map_only_with_a_layout_that_has_one_and_a_picture_of_entries) {
     test::chart_rig rig;
     // A layout without a map takes none.
@@ -1540,6 +1599,7 @@ TEST(chart_map, the_schema_names_the_eyes_depth_and_every_key_of_a_map) {
         R"({"picture": "m", "x": 1, "y": 2, "title_colour": 3, "help_colour": 4,
             "names": {"dx": 1, "dy": 2, "colour": 3, "chosen_colour": 4},
             "pointer": {"colour": 5, "reach": 6, "size": 7},
+            "dots": {"colour": 5, "radius": 6},
             "tide": {"colour": 8, "spacing": 9, "picture": "t"},
             "dim": {"picture": "d", "reach": 10},
             "dial": {"x": 1, "y": 2, "sheet": "d", "frame": [3, 4], "frames": 5, "columns": 2,
@@ -1554,6 +1614,11 @@ TEST(chart_map, the_schema_names_the_eyes_depth_and_every_key_of_a_map) {
     for (const auto& [key, value] : example.at("names").items())
         EXPECT_TRUE(names.at("properties").contains(key)) << key;
     EXPECT_EQ(names.at("properties").size(), example.at("names").size());
+    const auto& dots = map.at("properties").at("dots");
+    EXPECT_EQ(dots.at("additionalProperties"), false);
+    for (const auto& [key, value] : example.at("dots").items())
+        EXPECT_TRUE(dots.at("properties").contains(key)) << key;
+    EXPECT_EQ(dots.at("properties").size(), example.at("dots").size());
     const auto& tide = map.at("properties").at("tide");
     EXPECT_EQ(tide.at("additionalProperties"), false);
     for (const auto& [key, value] : example.at("tide").items())

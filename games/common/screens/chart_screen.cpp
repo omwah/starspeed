@@ -959,6 +959,25 @@ void starmap_screen::draw_map(screen_context& ctx) {
     draw_dim(ctx, *m.math, overlay);
     // The tide goes over them, under the marks and the names.
     draw_tide(ctx, overlay.tide);
+    // The systems as dots where the layout asks for them, under the marks.
+    if (look.dots) {
+        render::view v;
+        v.origin_x = l.view.x, v.origin_y = l.view.y, v.max_x = l.view.width - 1,
+        v.max_y = l.view.height - 1;
+        const render::pen pen{look.dots->colour ? entry(*look.dots->colour) : ctx.colors.text,
+                              render::color_op::replace};
+        const int radius = look.dots->radius;
+        for (const auto system : systems_) {
+            const auto& s = env_.world.get<star_system_info>(system);
+            const auto at = place_in_view(*m.math, s.x, s.y, s.z);
+            if (!at.visible)
+                continue;
+            for (int dy = -radius; dy <= radius; ++dy) {
+                const int half = static_cast<int>(std::sqrt(radius * radius - dy * dy) + 0.5);
+                r.line(v, pen, at.x - half, at.y + dy, at.x + half, at.y + dy);
+            }
+        }
+    }
     // The marks, and each system's name by its place (the chosen one's in its own colour).
     draw_view(ctx, *m.math, false);
     draw_marks(ctx, *m.math, overlay);

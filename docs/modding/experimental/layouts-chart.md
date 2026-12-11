@@ -79,7 +79,7 @@ cluster, and three quarters of that down.
 **The map.** With `map` the chart is not drawn in the cockpit (whether or not the game has one) but on a picture of the
 game: `picture` names `pictures/<name>.png`, an indexed PNG on the game's palette, drawn with its top left at `x`, `y`
 (0, 0 unless given) over `clear_colour`. Over it the chart draws the view's marks (the course, the way come and the
-three boxes, but not the systems as points: the picture shows them), the chosen system's name or a refusal centred in
+three boxes, but not the systems as points unless `dots` says so: otherwise the picture shows them), the chosen system's name or a refusal centred in
 `bar`, the two fuel lines, and the `plain` chart's `title` and `help` words at their places, in `title_colour` and
 `help_colour` (the toolkit's colours where these are left out). With `names` each system's name is written by its place
 in the view: centred `dx` units across from it and `dy` down (either may be negative), in `colour`, the chosen system's
@@ -95,6 +95,10 @@ the pointer. A click on the chosen system goes (as Enter does); a click away fro
 pointer over no system leaves the choice as it was. The keys work as before (a click on a system after a key chose
 another chooses the system under the pointer and does not go), and the mouse no longer steers the view. Without
 `pointer` the map chooses by keys only, and the bar shows the name alone.
+A picture that is only a background, with no stars on it, takes `"dots": {"colour": 224, "radius": 3}` (both optional;
+the radius is 1 to 64): the chart then draws each system as a filled dot that size at its place in the view, in
+`colour` (the toolkit's text colour if left out), under the marks and the names. Without `dots` no system is drawn
+and the picture must show them.
 With `"tide": {"colour": 200, "spacing": 8}` a game's rules may raise a tide over the map (see
 [the world events](game-flow.md#refusing-a-journey-warning-at-a-system-marking-the-chart)): the view is covered from its
 lower edge by lines `spacing` units apart in `colour`, as high as the percent the rules give (0 draws nothing). With

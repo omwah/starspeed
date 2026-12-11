@@ -418,8 +418,8 @@ core::result<screens::chart_layout> read_chart_layout(std::string_view text,
         const std::string w = "map";
         auto& m = l.map.emplace();
         if (!r.keys(*map,
-                    {"picture", "x", "y", "names", "title_colour", "help_colour", "pointer", "tide",
-                     "dim", "dial"},
+                    {"picture", "x", "y", "names", "title_colour", "help_colour", "pointer", "dots",
+                     "tide", "dim", "dial"},
                     w) ||
             !r.words(*map, "picture", m.picture, w, true, true) ||
             !r.number(*map, "x", 0, most - 1, m.at.x, w) ||
@@ -457,6 +457,20 @@ core::result<screens::chart_layout> read_chart_layout(std::string_view text,
                 if (!c.colour(*pointer, "colour", entry, here))
                     return failed();
                 p.colour = entry;
+            }
+        }
+        if (const auto dots = map->find("dots"); dots != map->end()) {
+            const std::string here = w + ".dots";
+            m.dots = decltype(m.dots)::value_type{};
+            auto& d = *m.dots;
+            if (!r.keys(*dots, {"colour", "radius"}, here) ||
+                !r.number(*dots, "radius", 1, 64, d.radius, here))
+                return failed();
+            if (dots->contains("colour")) {
+                int entry = 0;
+                if (!c.colour(*dots, "colour", entry, here))
+                    return failed();
+                d.colour = entry;
             }
         }
         if (const auto tide = map->find("tide"); tide != map->end()) {

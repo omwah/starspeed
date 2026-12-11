@@ -189,6 +189,15 @@
             "size": {"type": "integer", "minimum": 1, "maximum": 4096}
           }
         },
+        "dots": {
+          "description": "Each system drawn as a filled dot of radius units at its place in the view, in colour (the screen's text colour if left out), for a picture that does not show the systems itself.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "colour": {"$ref": "#/$defs/colour"},
+            "radius": {"type": "integer", "minimum": 1, "maximum": 64}
+          }
+        },
         "tide": {
           "description": "The tide a game's rules raise over the view from its lower edge: lines spacing units apart in colour across the part it covers, or, with picture, the lower part of that picture.",
           "type": "object",
