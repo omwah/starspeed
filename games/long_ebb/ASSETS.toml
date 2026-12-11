@@ -15,7 +15,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "README.md"
 generator = "hand-written"
-sha256 = "a98a83a59ab0cdf0cb5d7b02721819271f0eb648bfd054cdb1fe0cf1aebc560f"
+sha256 = "e2b7c7aa977cb529493f83ce55bd5a094af3adeb57add9881dc6517a463600d8"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1979,7 +1979,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_test.cpp"
 generator = "hand-written"
-sha256 = "4688adfba641760376dd11213f4f119815d1ac81b50605688aa24f587ebfb443"
+sha256 = "b511bb4fdcd854b61c60201637b1cde17d7f94f9e0d24be12f1e18229691c23f"
 licence = "MIT"
 
 [[file]]
