@@ -2,7 +2,7 @@
 
 A pack gives what a speaker says in a JSON file under `words/`. A conversation graph (`dialog/<name>.json`) names the
 file in its `bin` entry, for example `"bin": "words/orrow.json"`; the graph chooses which node is shown and what the
-choices do, and this file holds the words. Schema: [`dialogue.schema.json`](../schemas/dialogue.schema.json).
+choices do, and this file holds the words. Schema: [`dialogue.schema.json`](../schemas/dialogue.schema.json). The graph is in [a conversation's graph](dialogue-graph.md).
 
 ```json
 {"speaker": "Orrow", "species": 3, "face": 1,

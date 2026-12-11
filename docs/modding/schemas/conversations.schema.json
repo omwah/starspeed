@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "conversation index",
+  "description": "The list of a game's conversations, in the dialog/<name>.json that game.toml's [program] conversations names (dialog/conversations.json in the examples): one entry for each species that can be talked to, and the files that make its conversation. The game reads only the keys named here and ignores any other; the schema refuses them so that a misspelt key is found. Experimental.",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["species", "graph", "bin"],
+    "properties": {
+      "cluster": {"description": "The cluster the conversation is in (default 1). The conversation is of the species in that cluster: cluster * 100 + species.", "type": "integer", "minimum": 0},
+      "species": {"description": "The species spoken to (from 2).", "type": "integer", "minimum": 0},
+      "graph": {"description": "The conversation graph: dialog/<graph>.json (see dialog.schema.json).", "type": "string"},
+      "bin": {"description": "The speaker's words file, in the pack: words/<name>.json (see dialogue.schema.json).", "type": "string"},
+      "pan": {"description": "The scene's animation: scenes/<pan>.json. An entry without one has no translator picture.", "type": "string"},
+      "terrain": {"description": "The scene's terrain picture, a scene of kind terrain (scenes/<terrain>.json). Without one the system's kind chooses the picture, as the original games do.", "type": "string"},
+      "terrain_number": {"description": "The terrain's number in the talk layout's terrains (default 1).", "type": "integer"},
+      "ship_terrain": {"description": "The terrain used for a call between ships; needs terrain, and the same size.", "type": "string"},
+      "font": {"description": "The talk font's place in fonts/talk.json (default: the species' number less 2).", "type": "integer", "minimum": 0}
+    }
+  }
+}

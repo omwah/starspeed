@@ -1,0 +1,60 @@
+{
+  "_comment": "A conversation graph that gives every key the reader knows, once or more. Used by the schema's test.",
+  "bin": "words/everything.json",
+  "on_start": ["tally:1"],
+  "world_inputs": ["systems.free.2+3", "rand.4"],
+  "derived": {
+    "half": {"of": "a", "plus": ["b"], "add": 1, "div": 2},
+    "tuned": {"of": "a", "table": [1, 2, 3], "tail": 3}
+  },
+  "insert_species": {"4": "named_species"},
+  "init": [
+    {"when": [{"var": "a", "op": "==", "value": 0}], "effects": [{"var": "b", "set": 1}], "actions": ["tally:2"]}
+  ],
+  "on_end": [
+    {"when": [{"var": "b", "op": "!=", "value": 0}], "effects": [{"var": "b", "add": -1}], "actions": ["tally:3"]}
+  ],
+  "start": [
+    {"when": [{"var": "a", "op": "==", "value": 0, "mask": 3}], "state": "first"},
+    {"state": "menu"}
+  ],
+  "states": {
+    "first": {
+      "node": 0,
+      "node_var": "v",
+      "entry": 1,
+      "entry_var": "e",
+      "music": 2,
+      "music_var": "m",
+      "remember": true,
+      "on_enter": [
+        {"var": "a", "set": 1},
+        {"var": "a", "add": 1},
+        {"var": "a", "copy": "b"},
+        {"var": "a", "clamp": [0, 9]}
+      ],
+      "actions": ["tally:4"],
+      "continue": "menu",
+      "figures": ["a"]
+    },
+    "menu": {
+      "node": 1,
+      "list": [
+        {
+          "text": 0,
+          "when": [{"var": "a", "op": ">=", "other": "b"}, {"var": "a", "op": "<", "value": 5}],
+          "target": "route",
+          "effects": [{"var": "a", "set": 2}],
+          "actions": ["tally:5"]
+        },
+        {"text": 1, "when": [{"var": "a", "op": ">", "value": 1}, {"var": "a", "op": "<=", "value": 9}], "target": "$end"}
+      ],
+      "choices": [
+        {"target": "$previous", "effects": [{"var": "a", "set": 3}], "actions": ["tally:6"]},
+        {}
+      ]
+    },
+    "route": {"switch": [{"when": [{"var": "a", "op": "==", "value": 2}], "target": "menu"}, {"target": "$end"}]},
+    "done": {"end": true}
+  }
+}

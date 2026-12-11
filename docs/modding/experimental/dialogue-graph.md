@@ -1,0 +1,158 @@
+# A conversation's graph (experimental)
+
+A conversation is two files and a line in a list. The words are in `words/<speaker>.json` (see
+[a conversation's words](dialogue.md)): what the speaker says, and the texts the player can pick. The graph is
+`dialog/<graph>.json`: which node of the words is shown, what each choice does, and where it leads. The list is the
+game's index of conversations, `dialog/conversations.json` (the name is `[program] conversations` in `game.toml`).
+Schemas: [the graph](../schemas/dialog.schema.json), [the index](../schemas/conversations.schema.json) and
+[the words](../schemas/dialogue.schema.json). A key the game does not know is ignored, not refused, so a misspelt key
+does nothing: the schemas refuse it (a top-level key that begins with `_` is a comment).
+
+A pack copies its first conversations from `packs/examples/small-trade` (`dialog/`, `words/`, `scenes/`).
+
+The game reads only this form, the one of `states`. (A file of `nodes` and a `start` that is a name is an older form
+that `starspeed-pack check` still reads and the game does not.)
+
+## The index
+
+A list of objects, one for each species that can be talked to.
+
+| Key | Meaning |
+|---|---|
+| `species` | the species spoken to (from 2); needed |
+| `cluster` | the cluster it is spoken to in (default 1) |
+| `graph` | the file of this folder that holds the graph: `"wickers"` is `dialog/wickers.json`; needed |
+| `bin` | the words file, for example `"words/wickers.json"`; needed |
+| `pan` | the scene's animation, `scenes/<pan>.json`; an entry without one shows no translator picture |
+| `terrain`, `terrain_number`, `ship_terrain`, `font` | the scene's terrain picture and its number in [the talk layout](layouts-talk.md#the-scene-a-pack-gives), the picture for a call between ships, and the talk font's place (default: the species' number less 2) |
+
+## The graph
+
+```json
+{"bin": "words/wickers.json",
+ "start": [{"when": [{"var": "species.3.met", "op": "==", "value": 0}], "state": "first"},
+           {"state": "hub"}],
+ "states": {
+   "first": {"node": 0, "continue": "hub"},
+   "hub": {"node": 1, "remember": true,
+           "list": [{"text": 0, "target": "lamps"}, {"text": 1, "target": "berth"}],
+           "choices": [{"target": "hub", "actions": ["trade"]}, {"target": "$end"}]},
+   "lamps": {"node": 2, "continue": "$previous"},
+   "berth": {"node": 3,
+             "list": [{"text": 2, "target": "$end", "actions": ["signal_colony_ship"]},
+                      {"text": 3, "target": "hub"}]}}}
+```
+
+| Key | Meaning |
+|---|---|
+| `bin` | the words file the nodes are in; needed |
+| `start` | rules, each `{"when": [...], "state": "<name>"}`: the first rule whose conditions all hold gives the first state. At least one; if none holds the conversation ends at once |
+| `states` | the states by name (below); needed |
+| `on_start` | actions run first of all, before `start` is looked at |
+| `init` | rules `{"when", "effects", "actions"}` applied as the conversation opens: the first state is chosen from the variables as they stand, then the rules whose `when` held then are applied |
+| `on_end` | rules of the same form, applied when the conversation ends, whichever way |
+| `world_inputs` | variables the game fills in as it opens (see [the variables](#the-variables)) |
+| `derived` | variables computed from others: `"name": {"of": "var", "plus": ["var"...], "add": n, "div": n}` is `(of + plus... + add) / div`, truncating toward zero (`div` 0 gives 0); with `table` the value is `table[sum]`, and `sum - tail` past its end. Computed on entering a state |
+| `insert_species` | `{"<node>": "<variable>"}`: the `%s` in that node's words is the name of the species whose place in the game's list of names (its number less 2) the variable holds |
+
+A `target` (of a choice, a line or a branch, and `continue`) is the name of a state, `$end` (or empty: the
+conversation ends) or `$previous`: the last state entered that had `remember`.
+
+### A state
+
+A state does one of three things. It shows a node of the words (`node`), it branches (`switch`) or it ends the
+conversation (`end: true`); a state that is none of these, or that has a `switch` and a `node` or `choices`, is refused.
+
+| Key | Meaning |
+|---|---|
+| `node` | the node of the words file that is shown, from 0 (`node_var`: plus that variable's value) |
+| `choices` | what each option does, by option number: first the node's left-hand choices, then its right-hand buttons. When the state has `list`, they are the buttons only. Each is `{"target", "effects", "actions"}`; taking one applies the effects, runs the actions, then goes to the target |
+| `list` | the left-hand lines of the state, in place of the node's own `left`: each `{"text", "when", "target", "effects", "actions"}`. `text` is the number of the text among the words file's texts (its `labels` first, from 0). A line is shown while its `when` holds, and is looked at again as it is chosen. Lines past the places the talk layout has for the left-hand list (6 by default) are not shown |
+| `continue` | any option leads here: the node is only read, and its one button ("Go on") takes the player on |
+| `switch` | a state with no node: `[{"when": [...], "target": "..."}]`, the first branch whose conditions hold; the conversation ends if none does. A target is needed |
+| `on_enter` | effects applied on entering |
+| `actions` | actions run on entering, after `on_enter` |
+| `remember` | entering the state makes it what `$previous` goes back to |
+| `end` | entering the state ends the conversation |
+| `entry`, `entry_var` | the option highlighted first (from 0; or the variable's value) |
+| `music`, `music_var` | a number (plus the variable's value) given to the scene's animation as its variable 0, for a scene that has variants; leave out otherwise |
+| `figures` | variables set into the node's words: each `[` in them is followed by a character, which becomes the next variable's value as a digit |
+
+A button (a `choices` entry) has no `when`: it is always offered. To offer something only once a thing is true, make it
+a `list` line, or branch to it with a `switch`.
+
+### Conditions and effects
+
+A condition is `{"var": "<name>", "op": "<op>", "value": n}`: `var` names the variable, and `op` is one of `==`, `!=`,
+`<`, `<=`, `>` and `>=`. `other` (a second variable's name) in place of `value` compares with that variable. `mask` (a
+number) ANDs the variable with it first. A `when` holds if all its conditions do. A variable that nobody has set is 0.
+
+An effect is `{"var": "<name>", ...}` with `var` naming the variable and one of `set` (it becomes the number),
+`add` (the number is added; a negative number takes away), `copy` (it becomes the value of the variable named) or
+`clamp` (`[low, high]`: it is held between them). If more than one is given, the first in that order is used. Only
+whole numbers.
+
+### Actions
+
+An action is a name, or `name:argument`, given in `actions`. It runs when it is listed: as the state is entered, or when
+the choice is taken. The ones every pack on the program's own rules has:
+
+| Action | What it does |
+|---|---|
+| `trade` | opens the trade page at the prices of the speaker's species (its row of `prices.json`); a game without `trade`, or a species that trades nothing, opens none |
+| `trade_special:<table>` | the same with the row `<table>` of [`talk_prices.json`](packs.md#the-games-own-data-files) |
+| `signal_colony_ship` | opens the ending |
+
+The original games' own actions are there too (`gift:`, `gift_components:`, `gift_resources`, `event:`, `settle:`,
+`species_events`, `ship_renew`, `ship_remove_four`, `ship_restore:`, `ship_take:`, `ship_strip:`, `abandon_system:`,
+`mark_system:`, `reshuffle_prices:`, `draw:rand.N`, `clamp_standings` and others): they work on the original
+ships, records and story, and a pack does not need them. A script adds actions named `mod.<id>.<name>` (see
+[the modding guide](../README.md#overriding-rules)); a game with `own_rules = true` has only what its module and
+script give. An action that nothing handles is written once on the error output, and does nothing.
+
+## The variables
+
+A condition may read any name; an effect may set any name. The variables are the player's, so they are saved with the
+game and a conversation sees what an earlier one set. What the program sets itself:
+
+| Variable | What it is |
+|---|---|
+| `species.<N>.<field>` | a field of species N's record: `met` is set to 1 whenever a conversation with N ends; the others are the game's. A pack with no `rules/species_fields.json` has the original games' (`standing`, `treaty`, `met`, `stage`, `contacts`, `encounters`, `fights_0` to `fights_2`); one with that file has the fields it declares (see [the species' fields](packs.md#species-and-their-fields)). `standing` is held to its range as a talk opens and ends. `treaty` is the flag the translator's FIGHT button reads |
+| `trade.deals` | how many deals the player has made on the trade page, with anyone, in the whole game |
+| `talk.on_journey` | 1 while the conversation is with a fleet hailed on a journey (the ship is at no system) |
+| `panels_broken` | how many places of the engine room are broken |
+
+`world_inputs` asks for more as the conversation opens: `systems.free.A+B` (how many systems of species A or B
+have their contact flag clear), `species_color.N`, `ship.away` (1 if the ship is anywhere but the first system),
+`rand.M` (a draw from 0 to M less 1, one draw for the conversation), `score.gain`, `system.row`, `ship.parts`,
+`ship.kept`, `ship.cleared`, `system.is_named:NAME`, `system.visit_mark` and `systems.met`. A game's own rules may
+add names.
+
+A condition on what the player has done is a variable too: let a state's `on_enter` or a choice's `effects`
+set `"var": "trade.promised", "set": 1`, and test it later. To make an ending earned by trading, make the last choice a
+`list` line that holds only after some deals:
+
+    {"text": 2, "when": [{"var": "trade.deals", "op": ">=", "value": 3}],
+     "target": "$end", "actions": ["signal_colony_ship"]}
+
+## The worked example
+
+`packs/examples/small-trade/dialog/wickers.json` above, with the words of `words/wickers.json` (labels 0 to 6: "Why
+the lamps?", "Is there room for one more ship?", "Take the berth.", "Not yet.", "Trade", "Leave", "Go on").
+
+- Opening: Ila has not been met (`species.3.met` is 0), so the state is `first`: node 0, one button, "Go on", and any
+  option continues to `hub`. After the conversation ends once, `met` is 1 and it opens at `hub`.
+- `hub` is node 1 ("Ila keeps the lamp house..."). `remember` makes it what `$previous` returns to. Its `list`
+  gives the two left-hand lines, texts 0 and 1, which lead to `lamps` and `berth`. Its `choices` are the node's two
+  buttons, "Trade" (runs `trade`, then comes back to `hub`) and "Leave" (`$end`).
+- `lamps` is node 2: read, then any option goes `$previous`, back to `hub`.
+- `berth` is node 3, with no buttons of its own. Its lines, texts 2 and 3: "Take the berth." runs
+  `signal_colony_ship` (the ending) and ends; "Not yet." goes back to `hub`.
+
+## What `check` says
+
+`starspeed-pack check` reads each graph with the game's own reader, so a key of the wrong kind, a missing `bin` or
+`start`, a state with nothing to do, or a target that is not a state is told with the file and the state. It also says
+which states no start rule, choice, line, branch or `continue` can reach. It does not judge a variable's name: a
+misspelt one reads 0. Each graph's `bin` and nodes are read by the game as it starts, and a word file with a choice
+the layout has no place for stops it (see [the words](dialogue.md)).

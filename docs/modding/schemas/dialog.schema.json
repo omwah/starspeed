@@ -1,0 +1,176 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "conversation graph",
+  "description": "A conversation as states, in a pack's dialog/<graph>.json: which node of the speaker's words is shown, what each choice does and where it leads. The game reads only the keys named here and ignores any other; the schema refuses them so that a misspelt key is found (a key beginning with an underscore is a comment, and is allowed). Experimental.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["bin", "start", "states"],
+  "patternProperties": {"^_": {"description": "A comment: not read.", "type": "string"}},
+  "properties": {
+    "bin": {"description": "The speaker's words file, for example \"words/wickers.json\" (see dialogue.schema.json).", "type": "string"},
+    "on_start": {"description": "Actions run first of all, as the conversation opens (before the start rules are looked at).", "$ref": "#/$defs/actions"},
+    "start": {
+      "description": "Which state the conversation opens at: the first rule whose conditions all hold. If none holds the conversation ends at once.",
+      "type": "array", "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["state"],
+        "properties": {
+          "when": {"$ref": "#/$defs/when"},
+          "state": {"description": "A state of this graph.", "type": "string"}
+        }
+      }
+    },
+    "init": {
+      "description": "Assignments made as the conversation opens, after the first state is chosen from the values as they stand and before it is entered: each rule whose conditions hold applies its effects and runs its actions.",
+      "type": "array", "items": {"$ref": "#/$defs/rule"}
+    },
+    "on_end": {
+      "description": "Run once when the conversation ends: each rule whose conditions hold applies its effects and runs its actions.",
+      "type": "array", "items": {"$ref": "#/$defs/rule"}
+    },
+    "world_inputs": {
+      "description": "Variables the game fills in as the conversation opens, by name: systems.free.A+B (how many systems of species A or B have their contact flag still clear), species_color.N, ship.away, rand.M (a draw below M, one draw for the whole conversation), score.gain, system.row, ship.parts, ship.kept, ship.cleared, system.is_named:NAME, system.visit_mark, systems.met, and any the game's own rules add. A name the game does not know is not filled in (it reads 0).",
+      "type": "array", "items": {"type": "string"}
+    },
+    "derived": {
+      "description": "Variables computed from others before conditions are tested: (of + plus... + add) / div, truncating toward zero; or table[sum] when a table is given (sum - tail beyond it).",
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["of"],
+        "properties": {
+          "of": {"description": "The variable it starts from.", "type": "string"},
+          "plus": {"description": "More variables added to it first.", "type": "array", "items": {"type": "string"}},
+          "add": {"type": "integer", "default": 0},
+          "div": {"description": "0 gives 0.", "type": "integer", "default": 1},
+          "table": {"type": "array", "items": {"type": "integer"}},
+          "tail": {"type": "integer", "default": 0}
+        }
+      }
+    },
+    "insert_species": {
+      "description": "For a node whose words have \"%s\": the node's number (as text) and the variable holding the place, from 0, of a species in the game's list of names (its number less 2); the node then shows that species' name.",
+      "type": "object",
+      "additionalProperties": {"type": "string"}
+    },
+    "states": {
+      "description": "The states, by name. A state shows a node, branches (switch) or ends (end).",
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {"$ref": "#/$defs/state"}
+    }
+  },
+  "$defs": {
+    "variable": {"description": "A variable of the game being played, by name; one nobody has set is 0.", "type": "string"},
+    "target": {"description": "A state of this graph, \"$previous\" (the last state with remember set), \"$end\", or empty (the conversation ends).", "type": "string"},
+    "actions": {
+      "description": "Actions by name, run in order: \"name\" or \"name:argument\" (see dialogue-graph.md).",
+      "type": "array", "items": {"type": "string"}
+    },
+    "condition": {
+      "description": "variable & mask, compared with op to value (or to the variable other). All the conditions of a list must hold.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["var", "op"],
+      "anyOf": [{"required": ["value"]}, {"required": ["other"]}],
+      "properties": {
+        "var": {"$ref": "#/$defs/variable"},
+        "op": {"enum": ["==", "!=", "<", "<=", ">", ">="]},
+        "value": {"type": "integer"},
+        "other": {"description": "Another variable to compare with instead of a number.", "$ref": "#/$defs/variable"},
+        "mask": {"description": "The variable is ANDed with this first (default: all bits).", "type": "integer"}
+      }
+    },
+    "when": {"description": "Conditions: all must hold (none: always).", "type": "array", "items": {"$ref": "#/$defs/condition"}},
+    "effect": {
+      "description": "A change to a variable: set, add, copy or clamp (if more than one is given, the first of them in that order is used).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["var"],
+      "anyOf": [{"required": ["set"]}, {"required": ["add"]}, {"required": ["copy"]}, {"required": ["clamp"]}],
+      "properties": {
+        "var": {"$ref": "#/$defs/variable"},
+        "set": {"description": "Becomes this.", "type": "integer"},
+        "add": {"description": "Has this added (it may be negative).", "type": "integer"},
+        "copy": {"description": "Becomes the value of this variable.", "$ref": "#/$defs/variable"},
+        "clamp": {"description": "Held between the lowest and the highest of the two numbers.", "type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "integer"}}
+      }
+    },
+    "effects": {"type": "array", "items": {"$ref": "#/$defs/effect"}},
+    "rule": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "when": {"$ref": "#/$defs/when"},
+        "effects": {"$ref": "#/$defs/effects"},
+        "actions": {"$ref": "#/$defs/actions"}
+      }
+    },
+    "choice": {
+      "description": "What taking an option does: its effects are applied, its actions run, then the conversation goes to target.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "target": {"$ref": "#/$defs/target"},
+        "effects": {"$ref": "#/$defs/effects"},
+        "actions": {"$ref": "#/$defs/actions"}
+      }
+    },
+    "line": {
+      "description": "A line of a state's own left-hand list: shown while its conditions hold.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["text"],
+      "properties": {
+        "text": {"description": "The text shown: its number among the words file's texts (the labels first, from 0).", "type": "integer", "minimum": 0},
+        "when": {"$ref": "#/$defs/when"},
+        "target": {"$ref": "#/$defs/target"},
+        "effects": {"$ref": "#/$defs/effects"},
+        "actions": {"$ref": "#/$defs/actions"}
+      }
+    },
+    "state": {
+      "description": "One of: a state that shows a node (node), one that branches (switch), or one that ends the conversation (end).",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "end": {"description": "Entering it ends the conversation.", "type": "boolean"},
+        "switch": {
+          "description": "No node of its own: goes to the first branch whose conditions hold, and ends the conversation if none does. May not be given with a node or choices.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["target"],
+            "properties": {
+              "when": {"$ref": "#/$defs/when"},
+              "target": {"description": "A state, \"$previous\" or \"$end\" (not empty).", "type": "string", "minLength": 1}
+            }
+          }
+        },
+        "node": {"description": "The node of the words file shown here, from 0.", "type": "integer", "minimum": 0},
+        "node_var": {"description": "Shows node plus the value of this variable.", "$ref": "#/$defs/variable"},
+        "entry": {"description": "The option highlighted first (from 0).", "type": "integer", "default": 0},
+        "entry_var": {"description": "The option highlighted first is this variable's value.", "$ref": "#/$defs/variable"},
+        "music": {"description": "A number given to the scene's animation as its variable 0 (the original games' scenes choose a variant by it); 0 for a scene with none.", "type": "integer", "default": 0},
+        "music_var": {"description": "Adds this variable's value to music.", "$ref": "#/$defs/variable"},
+        "remember": {"description": "Entering it records it as the state \"$previous\" goes back to.", "type": "boolean"},
+        "on_enter": {"description": "Effects applied on entering.", "$ref": "#/$defs/effects"},
+        "actions": {"description": "Actions run on entering, after on_enter.", "$ref": "#/$defs/actions"},
+        "continue": {"description": "Any option leads here: the node is only read.", "$ref": "#/$defs/target"},
+        "choices": {
+          "description": "What each option does, by option number: the node's left-hand choices first, then its right-hand buttons; with list, the buttons only.",
+          "type": "array", "items": {"$ref": "#/$defs/choice"}
+        },
+        "list": {
+          "description": "The lines of the left-hand list that hold, in place of the node's own left list.",
+          "type": "array", "items": {"$ref": "#/$defs/line"}
+        },
+        "figures": {"description": "Variables set into the node's words, one at each \"[\": the character after the bracket becomes the variable's value as a digit.", "type": "array", "items": {"type": "string"}}
+      }
+    }
+  }
+}

@@ -156,7 +156,8 @@ have its own:
   `clusters.json` and `clusters/<n>.json`, `rules/systems.json`, `rules/species_fields.json`), who is met
   (`encounters.json`), prices and talk prices (`prices.json`, `talk_prices.json`) and the rule switches of `game.json`
   (see [the game's own data files](#the-games-own-data-files));
-- fight numbers, the ship and where it may be saved (`rules/fight*.json`, `rules/ship.json`, `rules/saving.json`);
+- fight numbers, the ship and where it may be saved (`rules/fight*.json`, `rules/ship.json`, `rules/saving.json`); the
+  fight numbers are only used by a game that has `fights`, which needs a script (below);
 - words, conversations (`dialog/`), fonts, pictures, scenes, sounds, menus and sequences, and the display;
 - the layouts of the pages it gives: the chart, the cockpit, the engine room, the ending, the system view, the talk,
   the trade page and the window pages (see [the files a pack holds](#what-a-packs-files-hold), and
@@ -168,6 +169,13 @@ Such a game plays by the original games' rules, set by those numbers and switche
 files, except that the talk and the trading page have a plain page of the game's own when the pack gives no layout.
 `starspeed-pack check` judges the files (see [the pack tool](pack-tool.md)) and `starspeed --data <pack> --walk` makes
 every screen it can and says which it cannot.
+
+What files alone cannot do is fight. A game with `fights` in `subsystems` (the cockpit, the flown fight, the practice
+fights) needs, for each species that is fought, a Lua `species_maker` that sets up the enemy ships and thinks for them:
+the program has no data-defined enemy ships yet, so a pack with `fights` and no script has fights nothing can start.
+A game that must be made of files with no Lua is a game of the chart, travel, trade, talks, mining and an ending
+(copy [`packs/examples/small-trade`](../../../packs/examples/small-trade/README.md)). To make a game that flies, copy
+[`packs/examples/small-flight`](../../../packs/examples/small-flight/README.md) instead.
 
 **With a Lua script** (`script` in `game.toml`, or a bundled mod of kind `lua`) it can also:
 
@@ -629,6 +637,7 @@ two to a cell, with no cell for the plating.
 | `fonts/<name>.json` and the PNGs it names | the fonts kept under one name: a list, each with an `atlas` (a PNG in `fonts/`), cell sizes, `height`, `descender`, `spacing` and `fixed_width` or `widths`, and `detail` for a font [finer than a unit](drawing.md#fonts). A pixel is ink when its index (or grey value) is not 0, or its alpha is not 0; with `"soft": 1` it is instead how much ink, 0 to 16 (a colour picture's alpha scaled to that), which a truecolour game blends at the edges of the letters ([fonts](drawing.md#fonts)) (so draw the glyphs on a clear
   background in a colour picture) | [fonts](../schemas/fonts.schema.json) |
 | `pictures/<name>.png` | a picture | |
+| `dialog/conversations.json` (the name is `[program] conversations`), `dialog/<graph>.json`, `words/<speaker>.json` | the list of conversations, each one's graph (which node is shown, what each choice does, the variables it reads and sets) and its words: see [a conversation's graph](dialogue-graph.md) and [its words](dialogue.md) | [index](../schemas/conversations.schema.json), [graph](../schemas/dialog.schema.json), [words](../schemas/dialogue.schema.json) |
 | `species.json`, `clusters.json`, `encounters.json`, `prices.json`, `talk_prices.json`, `game.json` | the game's species, clusters' data, journeys' encounters, prices, talk prices and rules, for a game on the common module; see [the game's own data files](#the-games-own-data-files) | [talk prices](../schemas/talk_prices.schema.json) |
 | `rules/numbers.json` | the numbers of the game's rules the program used to fix: `tank`, `craft_store`, `component_places`, `resource_places`, `starting_pods`; see [rule numbers](#rule-numbers-and-own-rules) | [rule numbers](../schemas/rule_numbers.schema.json) |
 | `rules/items.json` | the items the game trades in: an id, a family, a kind and optionally a name and the currency flag each; see [the list of items](items.md) | [items](../schemas/items.schema.json) |
@@ -643,7 +652,7 @@ two to a cell, with no cell for the plating.
 | any path `cues.json` names | the recordings (WAV, OGG, FLAC, MP3), MIDI files and SoundFont it plays (`audio/` and `music/` are good places) | |
 | `menus.json` | the menus: their pages, what is on them, and what each line does | [menus](../schemas/menus.schema.json) |
 | `sequences/<name>.json` | a sequence: timed steps of pictures, words, sounds, waits and keys (`title` is played as the game starts) | [sequence](../schemas/sequence.schema.json) |
-| `layouts/chart.json` | the star chart's layout and its information page: the view, the bar under it, the plain chart's places, the steering ([the chart's layout](layouts-chart.md)) | [chart layout](../schemas/chart_layout.schema.json) |
+| `layouts/chart.json` | the star chart's layout and its information page: the view, the bar under it, the plain chart's places, the steering, and which chart draws (`mode`) ([the chart's layout](layouts-chart.md)) | [chart layout](../schemas/chart_layout.schema.json) |
 | `layouts/cockpit.json` | the cockpit's layout: its space, the view's window, the instruments, the radar, the missile's panel ([the cockpit's layout](layouts-cockpit.md)) | [cockpit layout](../schemas/cockpit_layout.schema.json) |
 | `layouts/engine_room.json` | the engine room's layout, with the pictures and the font it names ([the engine room's layout](layouts-engine_room.md)) | [engine room layout](../schemas/engine_room_layout.schema.json) |
 | `layouts/ending.json` | the ending's layout: its words, the planet's path, its colours and fades ([the ending's layout](layouts-ending.md)) | [ending layout](../schemas/ending_layout.schema.json) |

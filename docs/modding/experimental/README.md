@@ -284,6 +284,7 @@ The layout records a game's content may give, one page each:
 - [the parts of a game](subsystems.md) (`subsystems` in `game.toml`)
 - [the tables a fight is made from](ship-content.md) (`content/hit_boxes.json`, `content/cockpit.json`, `models/<set>.json`, `content/starting_goods.json`, `content/ship_stats.json`, `content/cockpit.json`)
 - [a conversation's words](dialogue.md) (`words/<speaker>.json`)
+- [a conversation's graph](dialogue-graph.md) (`dialog/<graph>.json` and the index of conversations)
 - [the window pages](layouts-window-pages.md) (`layouts/window_pages.json`)
 
 What a game's own words, pictures and tables are called is the game's business; the names the screens ask for are

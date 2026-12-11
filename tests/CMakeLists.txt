@@ -17,6 +17,7 @@ target_sources(starspeed_unit_tests PRIVATE unit/default_pages_test.cpp) # the p
 target_sources(starspeed_unit_tests PRIVATE unit/pack_quickstart_test.cpp) # the pack quickstart page: its size, links, paths and key codes
 target_sources(starspeed_unit_tests PRIVATE unit/chart_layout_test.cpp) # the chart's layout record
 target_sources(starspeed_unit_tests PRIVATE unit/dialogue_json_test.cpp) # a conversation's words in JSON
+target_sources(starspeed_unit_tests PRIVATE unit/dialog_schema_test.cpp) # the schemas of a conversation's graph and index, against the shipped files
 target_sources(starspeed_unit_tests PRIVATE unit/flipbook_scene_test.cpp) # a scene of frames shown in turn
 target_sources(starspeed_unit_tests PRIVATE unit/wide_turned_box_test.cpp) # hit boxes turned about their own middle
 target_sources(starspeed_unit_tests PRIVATE unit/wide_hull_test.cpp) # a body of scenery with hit boxes and a docking place
