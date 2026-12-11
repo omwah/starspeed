@@ -1,8 +1,9 @@
 // How fast the tug of The Long Ebb flies, and how long it takes to reach and to stop at the bases:
 // the tug of the shipped game's own fight is flown straight in the wide world from rest at its full
 // throttle (it never brakes), and again until it comes to rest at a base (it accelerates, then
-// brakes as late as it can), with the pack's numbers as they are and with `ship_speed_percent` at
-// the setting that brings the farthest base in about 30 seconds (the game ships with it: 1150). The
+// brakes as late as it can), with the pack's numbers as they are (the game ships with
+// `ship_speed_percent` at 100) and with `ship_speed_percent` at the fast setting that brings the
+// farthest base in about 30 seconds (1150, which these tests put on themselves). The
 // times are counted in frames (15 a second: the 70 Hz clock, one tick in seven missed, four ticks
 // to a frame), so that they are exact; EBB_SPEED_REPORT=1 prints them as the tables of
 // `tools/speed_report.md`.
@@ -47,8 +48,9 @@ constexpr int frames_a_second = 15;
 constexpr double units_a_metre = 24.0;
 constexpr std::int64_t fine = 256;
 
-/// The setting of `ship_speed_percent` that brings the farthest base in about 30 seconds.
-constexpr int fast = 1150;
+/// The setting of `ship_speed_percent` that brings the farthest base in about 30 seconds (the fast
+/// setting, which the game does not ship with).
+constexpr int fast = fast_ship_speed;
 
 /// A base the tug can fly to: how far its middle and its docking mark are from where the tug
 /// arrives (whole units).
@@ -404,14 +406,14 @@ void print(const measured& m) {
 /// (with the throttle cut, turned about, and with the retro thrusters where the pack has
 /// them); then a row for each base (`figures_of` says which).
 // clang-format off
-const std::vector<long> at_100{
+const std::vector<long> as_shipped{
     180, 128, 64, 48, 507, 90, 1024, 64, 758,
     38021, 36647, 1716, 1655, 1698, 1684,
     100000, 85509, 4470, 3826, 3870, 3856,
     100000, 115374, 4470, 5154, 5197, 5183,
     100000, 96119, 4470, 4298, 4341, 4327,
 };
-const std::vector<long> as_shipped{
+const std::vector<long> switch_on{
     2069, 1472, 736, 48, 5829, 90, 11762, 64, 8674,
     38021, 36647, 173, 168, 211, 197,
     100000, 85509, 413, 357, 400, 386,
@@ -482,40 +484,37 @@ void with_ship_speed(fight_world& w, int percent) {
     w.ship_speed_percent = percent;
 }
 
-/// Where the numbers of the shipped game are told in the speed report (the line the report says
-/// the setting in), so that the report and the rules cannot say two things.
-std::string the_reports_setting() {
+/// The number the speed report gives after `marker`, so that the report and the rules cannot say
+/// two things.
+std::string the_reports_number(const std::string& marker) {
     const auto text = text_of("tools/speed_report.md");
-    const std::string marker = "`ship_speed_percent` of `rules/fight_world.json` (";
     const auto at = text.find(marker);
     if (at == std::string::npos)
         return {};
-    const auto end = text.find(' ', at + marker.size());
+    const auto end = text.find_first_not_of("0123456789", at + marker.size());
     return text.substr(at + marker.size(), end - at - marker.size());
 }
 
 } // namespace
 
-TEST(long_ebb_speed, the_game_ships_at_1150_and_100_changes_nothing) {
+TEST(long_ebb_speed, the_game_ships_at_100_and_100_changes_nothing) {
     SKIP_WITHOUT_LARGE_FILES();
     const auto rules = json_of("rules/fight_world.json");
     ASSERT_TRUE(rules.contains("ship_speed_percent"));
-    EXPECT_EQ(rules.at("ship_speed_percent"), shipped_ship_speed);
-    EXPECT_EQ(rules.at("ship_speed_percent"), fast);
+    EXPECT_EQ(rules.at("ship_speed_percent"), 100) << "the fast setting is not what ships";
     EXPECT_FALSE(rules.contains("tug_speed_percent")) << "the tug's own switch is gone";
     EXPECT_EQ(fight_world{}.ship_speed_percent, 100) << "an engine default changes nothing";
     // At 100 (with a pace of 100) nothing is changed: the numbers, the world's and the craft's are
-    // byte for byte as the pack gave them (the pack's own setting is put to 100 for this).
+    // byte for byte as the pack gave them.
     static_assert(std::is_trivially_copyable_v<fight_world>);
     play game("starspeed_long_ebb_speed_numbers");
     ASSERT_TRUE(game.begin());
     const auto& data = game.run.host->data();
     ASSERT_FALSE(data.fight_shape.launch_types.empty());
-    EXPECT_EQ(data.fight_world.ship_speed_percent, shipped_ship_speed);
+    EXPECT_EQ(data.fight_world.ship_speed_percent, 100);
     auto numbers = data.fight_numbers;
     auto world = data.fight_world;
     auto shape = data.fight_shape;
-    world.ship_speed_percent = 100;
     world.pace_percent = 100;
     const auto given = world;
     games::combat::apply_pace(numbers, world, shape);
@@ -530,7 +529,6 @@ TEST(long_ebb_speed, the_game_ships_at_1150_and_100_changes_nothing) {
     }
     // At the pack's pace and 100 the craft are at the pace alone.
     world = data.fight_world;
-    world.ship_speed_percent = 100;
     shape = data.fight_shape;
     games::combat::apply_pace(numbers, world, shape);
     const int pace = data.fight_world.pace_percent;
@@ -590,10 +588,9 @@ TEST(long_ebb_speed, the_percent_takes_the_ships_speeds_and_thrust_and_no_shot_a
         EXPECT_EQ(fast_numbers, paced_numbers) << "at a pace of " << pace;
         // Nothing else of the world's: with the six numbers put back, the world is the paced one.
         fast.ship_speed_percent = paced.ship_speed_percent;
-        for (const auto member :
-             {&fight_world::player_speed_percent, &fight_world::thrust_accel,
-              &fight_world::throttle_catch_up, &fight_world::recall_speed,
-              &fight_world::wingman_speed, &fight_world::wingman_tug_speed})
+        for (const auto member : {&fight_world::player_speed_percent, &fight_world::thrust_accel,
+                                  &fight_world::throttle_catch_up, &fight_world::recall_speed,
+                                  &fight_world::wingman_speed, &fight_world::wingman_tug_speed})
             fast.*member = paced.*member;
         EXPECT_EQ(std::memcmp(&fast, &paced, sizeof(fight_world)), 0)
             << "nothing else is scaled, at a pace of " << pace;
@@ -626,27 +623,26 @@ TEST(long_ebb_speed, a_craft_cut_at_the_fastest_speed_takes_its_acceleration_dow
     EXPECT_EQ(shape.launch_types[1].accel, 40 * 100 * 32767 / (900 * 100));
 }
 
-TEST(long_ebb_speed, at_100_the_tug_takes_five_minutes_to_the_farthest_base) {
-    SKIP_WITHOUT_LARGE_FILES();
-    // (The game's own setting is 1150; this is the tug as it was before the setting was put on.)
-    const auto m = measure("Setting 100 (ship_speed_percent 100)", "starspeed_long_ebb_speed_off",
-                           [](fight_world& w) { with_ship_speed(w, 100); });
-    if (report)
-        print(m);
-    expect_figures(m, at_100);
-    // (The report says an arrival stops short of its mark by at most 22 units at 100.)
-    EXPECT_EQ(most_short_by(m), 22);
-}
-
-TEST(long_ebb_speed, as_shipped_the_farthest_base_is_reached_in_about_30_seconds) {
+TEST(long_ebb_speed, as_shipped_the_tug_takes_five_minutes_to_the_farthest_base) {
     SKIP_WITHOUT_LARGE_FILES();
     // The game's own rules, with nothing changed: this is the tug a player flies.
-    const auto m = measure("As shipped (ship_speed_percent 1150)", "starspeed_long_ebb_speed_on",
-                           [](fight_world& w) { EXPECT_EQ(w.ship_speed_percent, fast); });
+    const auto m = measure("As shipped (ship_speed_percent 100)", "starspeed_long_ebb_speed_off",
+                           [](fight_world& w) { EXPECT_EQ(w.ship_speed_percent, 100); });
     if (report)
         print(m);
     expect_figures(m, as_shipped);
-    // (And by at most 176 units as shipped.)
+    // (The report says an arrival stops short of its mark by at most 22 units as shipped.)
+    EXPECT_EQ(most_short_by(m), 22);
+}
+
+TEST(long_ebb_speed, with_the_fast_setting_the_farthest_base_is_reached_in_about_30_seconds) {
+    SKIP_WITHOUT_LARGE_FILES();
+    const auto m = measure("Fast setting (ship_speed_percent 1150)", "starspeed_long_ebb_speed_on",
+                           [](fight_world& w) { with_ship_speed(w, fast); });
+    if (report)
+        print(m);
+    expect_figures(m, switch_on);
+    // (And by at most 176 units at 1150.)
     EXPECT_EQ(most_short_by(m), 176);
     // The farthest base, by its middle and by its docking mark, passed at full throttle from rest
     // in 30 seconds to within a tenth.
@@ -667,10 +663,7 @@ TEST(long_ebb_speed,
     // catch-up as they are), then with more thrust and the catch-up as strong as the thrust, then
     // with the retro thrusters that burn off the speed along the nose with the assist off.
     const int top_only = 125 * fast / 100;
-    const auto only = [&](fight_world& w) {
-        w.ship_speed_percent = 100; // (the pack's own 1150 is taken out: the top speed alone)
-        w.player_speed_percent = top_only;
-    };
+    const auto only = [&](fight_world& w) { w.player_speed_percent = top_only; };
     const auto m1 = measure("Top speed alone (player_speed_percent 1437)",
                             "starspeed_long_ebb_speed_top", only);
     std::vector<measured> more;
@@ -707,16 +700,16 @@ TEST(long_ebb_speed,
     EXPECT_GT(seconds(*std::ranges::max_element(m1.pass_mark)), 40.0);
 }
 
-TEST(long_ebb_speed, as_shipped_a_stronger_brake_or_more_thrust_comes_to_rest_sooner) {
+TEST(long_ebb_speed, with_the_fast_setting_a_stronger_brake_or_more_thrust_comes_to_rest_sooner) {
     SKIP_WITHOUT_LARGE_FILES();
-    // The ships' percent as shipped, with the catch-up as strong as the thrust (it is half of it),
-    // and with twice the thrust as well.
-    const auto strong = measure("As shipped and catch-up as strong as the thrust",
+    // The fast setting of the ships' percent, with the catch-up as strong as the thrust (it is half
+    // of it), and with twice the thrust as well.
+    const auto strong = measure("Fast setting and catch-up as strong as the thrust",
                                 "starspeed_long_ebb_speed_brake", [](fight_world& w) {
                                     with_ship_speed(w, fast);
                                     w.throttle_catch_up = w.thrust_accel;
                                 });
-    const auto twice = measure("As shipped, thrust x2 and catch-up as strong as the thrust",
+    const auto twice = measure("Fast setting, thrust x2 and catch-up as strong as the thrust",
                                "starspeed_long_ebb_speed_twice", [](fight_world& w) {
                                    with_ship_speed(w, fast);
                                    w.thrust_accel *= 2;
@@ -744,8 +737,7 @@ struct fleet_reading {
 
 /// A fight of the species at `level`, flown with the ships' percent at `percent`, for as long as
 /// it takes the fleet to fire `bolts_wanted` bolts.
-fleet_reading read_fleet(const char* saves, int percent, int species, int level,
-                         int bolts_wanted) {
+fleet_reading read_fleet(const char* saves, int percent, int species, int level, int bolts_wanted) {
     fleet_reading out;
     play game(saves);
     game.run.change_fight_world = [percent](fight_world& w) { w.ship_speed_percent = percent; };
@@ -770,8 +762,8 @@ fleet_reading read_fleet(const char* saves, int percent, int species, int level,
     }
     const auto& weapons = *w.env().weapons;
     for (std::size_t k = 0; k < 3; ++k)
-        out.craft.push_back({weapons.speed[k], weapons.top_speed[k], weapons.accel[k],
-                             weapons.turn_rate[k]});
+        out.craft.push_back(
+            {weapons.speed[k], weapons.top_speed[k], weapons.accel[k], weapons.turn_rate[k]});
     // The fleet's bolts are the bodies of category 1 that belong to a species and were not there
     // a tick before.
     std::vector<bool> known(static_cast<std::size_t>(w.count), true);
@@ -852,21 +844,26 @@ TEST(long_ebb_speed, a_fleet_ship_cut_at_the_fastest_speed_takes_its_acceleratio
     }
 }
 
-TEST(long_ebb_speed, the_shipped_setting_is_the_one_the_speed_report_gives) {
+TEST(long_ebb_speed, the_shipped_setting_is_100_and_the_speed_reports_fast_setting_is_1150) {
     SKIP_WITHOUT_LARGE_FILES();
-    // The rules file, the constant the tests of the tug's numbers use, and the report's own words
-    // ("`ship_speed_percent` of `rules/fight_world.json` (1150 as shipped: on)") say the same.
-    EXPECT_EQ(json_of("rules/fight_world.json").at("ship_speed_percent"), shipped_ship_speed);
-    EXPECT_EQ(the_reports_setting(), std::to_string(shipped_ship_speed));
-    // And the report's headline numbers are the ones this setting measures: the tug's top speed of
-    // 2,069 speed units, 161.6 m/s, and the farthest base in 31.5 seconds (Anvil's dock mark).
+    // The rules file says 100, as the report does ("`ship_speed_percent` of `rules/
+    // fight_world.json` (100 as shipped: off)"); the report's fast setting is the 1150 the tests of
+    // the fast regime put on (`fast_ship_speed`).
+    EXPECT_EQ(json_of("rules/fight_world.json").at("ship_speed_percent"), 100);
+    EXPECT_EQ(the_reports_number("`ship_speed_percent` of `rules/fight_world.json` ("), "100");
+    EXPECT_EQ(the_reports_number("The fast setting is `ship_speed_percent` "),
+              std::to_string(fast_ship_speed));
+    EXPECT_EQ(fast_ship_speed, 1150);
+    // And the report's headline numbers for the fast setting are the ones it measures: the tug's
+    // top speed of 2,069 speed units, 161.6 m/s, and the farthest base in 31.5 seconds (Anvil's
+    // dock mark).
     const auto text = text_of("tools/speed_report.md");
     EXPECT_NE(text.find("2,069"), std::string::npos);
     EXPECT_NE(text.find("161.6"), std::string::npos);
-    EXPECT_EQ(as_shipped[0], 2069);
-    EXPECT_EQ(as_shipped[1], 1472) << "the thrust at the pace of 200";
-    EXPECT_NEAR(as_shipped[0] * 1.875 / units_a_metre, 161.6, 0.05);
-    EXPECT_NEAR(seconds(static_cast<int>(as_shipped[24])), 31.5,
+    EXPECT_EQ(switch_on[0], 2069);
+    EXPECT_EQ(switch_on[1], 1472) << "the thrust at the pace of 200";
+    EXPECT_NEAR(switch_on[0] * 1.875 / units_a_metre, 161.6, 0.05);
+    EXPECT_NEAR(seconds(static_cast<int>(switch_on[24])), 31.5,
                 0.05); // (Anvil's mark: 472 frames)
 }
 
@@ -880,16 +877,16 @@ int ships_in_the_table(const games::screens::combat_screen& cockpit, int species
     return found;
 }
 
-/// A new game's fight against `species` at `level` at the game's own setting (nothing is changed
-/// in the rules), on top of the session and a second old.
-struct shipped_fight {
-    explicit shipped_fight(const char* saves) : game(saves) {}
+/// A new game's fight against `species` at `level` at the fast setting of the ships' speed, on top
+/// of the session and a second old.
+struct fast_fight {
+    explicit fast_fight(const char* saves) : game(saves) { at_the_fast_ship_speed(game.run); }
 
     ::testing::AssertionResult open(int species, int level) {
         if (auto ok = game.begin(); !ok)
             return ok;
-        if (game.run.host->data().fight_world.ship_speed_percent != shipped_ship_speed)
-            return ::testing::AssertionFailure() << "the game is not at the shipped speed";
+        if (game.run.host->data().fight_world.ship_speed_percent != fast_ship_speed)
+            return ::testing::AssertionFailure() << "the game is not at the fast speed";
         auto screen = game.run.game->make_combat(species, level, false);
         cockpit = dynamic_cast<games::screens::combat_screen*>(screen.get());
         if (!cockpit)
@@ -905,12 +902,12 @@ struct shipped_fight {
     std::weak_ptr<games::screens::combat_screen* const> watching;
 };
 
-/// A fleet's fight at the shipped speed is started, with its ships in the table, won (the fleet is
+/// A fleet's fight at the fast speed is started, with its ships in the table, won (the fleet is
 /// taken out of the fight and the fight ends as won), and lost (the tug's hull is gone and she
 /// breaks up).
 void smoke(const char* saves, int species, int level, int ships) {
     {
-        shipped_fight fight((std::string(saves) + "_won").c_str());
+        fast_fight fight((std::string(saves) + "_won").c_str());
         ASSERT_TRUE(fight.open(species, level));
         ASSERT_EQ(ships_in_the_table(*fight.cockpit, species), ships)
             << "the fleet is in the fight";
@@ -928,7 +925,7 @@ void smoke(const char* saves, int species, int level, int ships) {
         EXPECT_TRUE(won || fight.watching.expired()) << "the fight is won";
     }
     {
-        shipped_fight fight((std::string(saves) + "_lost").c_str());
+        fast_fight fight((std::string(saves) + "_lost").c_str());
         ASSERT_TRUE(fight.open(species, level));
         const_cast<games::combat::declared_ship&>(*fight.cockpit->ship_model().declared()).hull = 0;
         fight.game.walk->run_ticks(8);
@@ -940,31 +937,32 @@ void smoke(const char* saves, int species, int level, int ships) {
 
 } // namespace
 
-// Smoke tests of the fights at the shipped speed: each fleet is in its fight, which can be won and
-// lost. How long they take and what they cost is not asked here: the fights are not yet
-// rebalanced for the fast setting (the tests of that balance are pinned to 100), and the pilot of
-// the pacing tests does not bring the hammers' or the skiffs' fight to an end in three minutes
-// at it (the kites' it does: see the test after).
-TEST(long_ebb_speed, the_kites_fight_is_started_won_and_lost_at_the_shipped_speed) {
+// Smoke tests of the fights at the fast setting: each fleet is in its fight, which can be won and
+// lost. How long they take and what they cost is not asked here: the fights are not rebalanced
+// for the fast setting (which is why the game ships at 100), and the pilot of the pacing tests
+// does not bring the hammers' or the skiffs' fight to an end in three minutes at it (the kites'
+// it does: see the test after).
+TEST(long_ebb_speed, the_kites_fight_is_started_won_and_lost_at_the_fast_speed) {
     SKIP_WITHOUT_LARGE_FILES();
     smoke("starspeed_long_ebb_speed_fight_kites", 2, 1, 2);
 }
 
-TEST(long_ebb_speed, the_hammers_fight_is_started_won_and_lost_at_the_shipped_speed) {
+TEST(long_ebb_speed, the_hammers_fight_is_started_won_and_lost_at_the_fast_speed) {
     SKIP_WITHOUT_LARGE_FILES();
     smoke("starspeed_long_ebb_speed_fight_hammers", 3, 1, 3);
 }
 
-TEST(long_ebb_speed, the_skiffs_fight_is_started_won_and_lost_at_the_shipped_speed) {
+TEST(long_ebb_speed, the_skiffs_fight_is_started_won_and_lost_at_the_fast_speed) {
     SKIP_WITHOUT_LARGE_FILES();
     smoke("starspeed_long_ebb_speed_fight_skiffs", 4, 1, 3);
 }
 
-TEST(long_ebb_speed, the_pilot_wins_the_kites_fight_at_the_shipped_speed_by_shooting) {
+TEST(long_ebb_speed, the_pilot_wins_the_kites_fight_at_the_fast_speed_by_shooting) {
     SKIP_WITHOUT_LARGE_FILES();
     play game("starspeed_long_ebb_speed_pilot_kites");
+    at_the_fast_ship_speed(game.run);
     ASSERT_TRUE(game.begin());
-    ASSERT_EQ(game.run.host->data().fight_world.ship_speed_percent, shipped_ship_speed);
+    ASSERT_EQ(game.run.host->data().fight_world.ship_speed_percent, fast_ship_speed);
     game.run.host->random().seed(1);
     auto screen = game.run.game->make_combat(2, 1, false);
     auto* const cockpit = dynamic_cast<games::screens::combat_screen*>(screen.get());

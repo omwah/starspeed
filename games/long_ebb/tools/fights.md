@@ -2,10 +2,6 @@
 
 What a fight of The Long Ebb is made of, and which tool writes which file.
 
-The ships' speeds, times and balance quoted in these notes are those at `ship_speed_percent` 100 of `rules/fight_world.json`;
-the game ships with 1150, which takes every ship's top speed and engines 11.5 times as fast, and its fights are not yet
-rebalanced for it (`tools/speed_report.md`; the tests of the balance fly at 100).
-
 | File | What it is | Written by |
 |---|---|---|
 | `models/ships.json` | the list of the tug's side (`ships`): the tug itself (number 1, seen from a craft it has launched), hornet, gnat, maul, hail buoy and bolt, and after them (number 18) the ark at a seventeenth of her size, which only the ship viewer shows | `tools/fight_tables.py` |

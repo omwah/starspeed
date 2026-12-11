@@ -152,14 +152,9 @@ TEST(long_ebb_fights, a_fight_against_the_orrow_or_the_sesh_is_won_by_destroying
 TEST(long_ebb_fights, the_sesh_run_when_the_first_skiff_is_destroyed) {
     SKIP_WITHOUT_LARGE_FILES();
     fight_game game("starspeed_long_ebb_fights_flee");
-    // (Balance tests run at the old speed until the fast setting is rebalanced: at the shipped
-    // setting the rest of the fleet runs out of the fight within the 400 ticks and the fight is
-    // over; `the_sesh_run_ends_the_fight_at_the_shipped_speed` says so.)
-    at_a_ship_speed_of_100(game.run);
     ASSERT_TRUE(game.begin());
     auto* const screen = game.fight(4, 1, false, 20);
     ASSERT_NE(screen, nullptr);
-    const auto watching = screen->watch();
     auto& world = wide_world_of(*screen);
     int first = -1;
     for (int i = 2; i < world.count && first < 0; ++i)
@@ -168,20 +163,19 @@ TEST(long_ebb_fights, the_sesh_run_when_the_first_skiff_is_destroyed) {
     ASSERT_GE(first, 0);
     world.remove(first);
     game.walk->run_ticks(400);
-    // (A fight that ends takes its screen with it: the screen is read only while it is there.)
-    ASSERT_NE(watching.lock(), nullptr)
-        << "the fight is over before the 400 ticks are run: the screen is gone";
     EXPECT_TRUE(ships_of(*screen, 4) == 0 || screen->sim().status().phase == 3)
         << "the rest are gone or retreating";
 }
 
-TEST(long_ebb_fights, the_sesh_run_ends_the_fight_at_the_shipped_speed) {
+TEST(long_ebb_fights, the_sesh_run_ends_the_fight_at_the_fast_setting) {
     SKIP_WITHOUT_LARGE_FILES();
-    // At the shipped ships' speed (`ship_speed_percent` of `rules/fight_world.json`) the skiffs are
-    // so fast that when the first is destroyed the rest are out of the fight within seconds: the
-    // fight is left, whole, before the 400 ticks are out.
+    // At the fast setting of the ships' speed (`ship_speed_percent` 1150, which the game does not
+    // ship with) the skiffs are so fast that when the first is destroyed the rest are out of the
+    // fight within seconds: the fight is left, whole, before the 400 ticks are out.
     fight_game game("starspeed_long_ebb_fights_flee_fast");
+    at_the_fast_ship_speed(game.run);
     ASSERT_TRUE(game.begin());
+    ASSERT_EQ(game.run.host->data().fight_world.ship_speed_percent, fast_ship_speed);
     auto* const screen = game.fight(4, 1, false, 20);
     ASSERT_NE(screen, nullptr);
     const auto watching = screen->watch();
@@ -231,8 +225,6 @@ std::array<double, 3> bow_of(const games::space3d::trig& trig, const games::comb
 TEST(long_ebb_fights, every_ship_and_bolt_flies_with_its_bow_along_its_way) {
     SKIP_WITHOUT_LARGE_FILES();
     fight_game game("starspeed_long_ebb_fights_facing");
-    // (Balance tests run at the old speed until the fast setting is rebalanced.)
-    at_a_ship_speed_of_100(game.run);
     ASSERT_TRUE(game.begin());
     const auto tables = games::space3d::computed_trig_tables();
     const games::space3d::trig trig(tables.tables, tables.octants);

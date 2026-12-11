@@ -239,9 +239,6 @@ TEST(long_ebb_dropout, a_fleet_that_engages_is_seen_from_the_drop_out_into_its_f
         SCOPED_TRACE(fleet.name);
         journey with(fleet, std::string("starspeed_long_ebb_dropout_a_") + fleet.name);
         journey without(fleet, std::string("starspeed_long_ebb_dropout_b_") + fleet.name);
-        // (Balance tests run at the old speed until the fast setting is rebalanced.)
-        at_a_ship_speed_of_100(with.run);
-        at_a_ship_speed_of_100(without.run);
         ASSERT_TRUE(with.warned());
         ASSERT_TRUE(without.warned());
         EXPECT_FALSE(with.run.game->data().rules.meetings_show_the_fleet)
@@ -286,9 +283,6 @@ TEST(long_ebb_dropout, an_attack_a_hail_ends_in_is_seen_within_a_second_with_no_
         SCOPED_TRACE(fleet.name);
         journey with(fleet, std::string("starspeed_long_ebb_dropout_c_") + fleet.name);
         journey without(fleet, std::string("starspeed_long_ebb_dropout_d_") + fleet.name);
-        // (Balance tests run at the old speed until the fast setting is rebalanced.)
-        at_a_ship_speed_of_100(with.run);
-        at_a_ship_speed_of_100(without.run);
         for (auto* const game : {&with, &without}) {
             ASSERT_TRUE(game->warned());
             ASSERT_TRUE(press(*game->walk, "key:o"));

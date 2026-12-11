@@ -223,8 +223,6 @@ struct gnat_game {
 TEST(long_ebb_gnat, reaches_the_ship_it_is_sent_at_in_every_fleet) {
     SKIP_WITHOUT_LARGE_FILES();
     gnat_game game("starspeed_long_ebb_gnat");
-    // (Balance tests run at the old speed until the fast setting is rebalanced.)
-    at_a_ship_speed_of_100(game.run);
     ASSERT_TRUE(game.begin());
     const char* const more = std::getenv("EBB_GNAT_TRIALS");
     const int each = more ? std::atoi(more) : 4;
@@ -320,8 +318,6 @@ TEST(long_ebb_gnat, does_not_pass_through_a_ship_between_two_frames) {
 TEST(long_ebb_gnat, is_still_shot_down_by_a_bolt_at_its_top_speed) {
     SKIP_WITHOUT_LARGE_FILES();
     gnat_game game("starspeed_long_ebb_gnat_shot");
-    // (Balance tests run at the old speed until the fast setting is rebalanced.)
-    at_a_ship_speed_of_100(game.run);
     ASSERT_TRUE(game.begin());
     still_kite at;
     ASSERT_NO_FATAL_FAILURE(at.set(game, 4000));

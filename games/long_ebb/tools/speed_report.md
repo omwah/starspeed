@@ -1,13 +1,17 @@
 # The ships' speed
 
 How fast The Long Ebb's tug flies, how long it takes to reach and to stop at each base, what a
-faster fight (every ship faster by one setting) moves, and what to change with it. **The game now
-ships with the setting on, at 1150** (owner decision of 2026-12-11): the farthest base is about 30
-seconds from rest. Every time below but the runs at the bases' hulls (marked) is measured by flying
-the tug of the shipped game's own fight in the wide world (`tests/long_ebb_speed_test.cpp`), frame
-by frame, not worked out by a formula.
+faster fight (every ship faster by one setting) moves, and what to change with it. **The game ships
+with the setting off, at 100.** It was shipped on, at 1150, for a day (the farthest base is about 30
+seconds from rest at it), and put back to 100 by the owner's decision of 2026-12-11: the fights were
+never rebalanced for the fast regime and are far too fast at 1150. The setting and the code behind
+it stay, and the fast regime stays available as an option (set `ship_speed_percent` to 1150 in
+`rules/fight_world.json`, and see "Turning it on" below): it is for a later design with two speeds,
+one for the fights and one for the long flights between bases. Every time below but the runs at the
+bases' hulls (marked) is measured by flying the tug of the game's own fight in the wide world
+(`tests/long_ebb_speed_test.cpp`), frame by frame, not worked out by a formula.
 
-## The numbers at 100 (the game before the setting was put on)
+## The numbers as shipped (100)
 
 A frame is a fifteenth of a second: the clock is 70 ticks a second, one tick in seven is missed and
 four ticks make a frame (`17.5` in older notes is the clock without the missed tick). A speed unit
@@ -32,15 +36,15 @@ units to the metre.
   dock. (`resting` 50,000 and `arrival` 400,000 of the cockpit's `distances` are how the world's
   picture is drawn, not distances flown; the world stands 25,000 off.)
 
-So at 100 the farthest base takes **five minutes to pass (298 s to the middle of Lectern, Anvil
-or Shepherd, 344 s to Anvil's dock) and a little more to stop at**, and the Ark two minutes. As
-shipped (1150) they are 27.5 s, 31.5 s and 11.5 s: see the tables below.
+So as shipped (100) the farthest base takes **five minutes to pass (298 s to the middle of Lectern,
+Anvil or Shepherd, 344 s to Anvil's dock) and a little more to stop at**, and the Ark two minutes.
+At the fast setting (1150) they are 27.5 s, 31.5 s and 11.5 s: see the tables below.
 
 ## The switch
 
-`ship_speed_percent` of `rules/fight_world.json` (1150 as shipped: on). It is read as each fight is
-made, before the pace and to the same copies of the numbers, and takes every ship's top speed and
-the engines that bring it there and back to that percent:
+`ship_speed_percent` of `rules/fight_world.json` (100 as shipped: off). The fast setting is `ship_speed_percent` 1150
+(on). It is read as each fight is made, before the pace and to the same copies of the numbers, and takes every ship's top
+speed and the engines that bring it there and back to that percent:
 
 | Scaled by it | Not scaled by it |
 |---|---|
@@ -52,12 +56,11 @@ the engines that bring it there and back to that percent:
 So each ship takes the same time to its top speed and to stop from it (the tug 3.2 s and 6 s; the
 hammer, spark and skiff their own 8 s, 3.7 s and 2.7 s to the top), over as many times the distance.
 There is no cruise mode and no limit: the pilot brakes to dock. At 100 nothing changes (a test
-compares every number of the fight's copies with the pack's, byte for byte, with the setting put
-to 100 for it). `player_speed_percent`
+compares every number of the fight's copies with the pack's, byte for byte). `player_speed_percent`
 alone raises the tug's top speed and leaves the thrust and the braking, which the next section shows
 is not enough; it cannot go above 1000 in the file either.
 
-At **1150** the tug tops at 2,069 speed units: 3,879 units a second, 161.6 m/s (about eleven times
+At the fast setting, **1150**, the tug tops at 2,069 speed units: 3,879 units a second, 161.6 m/s (about eleven times
 the played speed), with a thrust of 1,472 and a catch-up of 736 fine units a frame (5.5 g). The
 tug's numbers are exactly those the tug's own switch gave before it was made one for every ship (the
 tables below did not move).
@@ -68,17 +71,17 @@ Times are in seconds at 15 frames a second. "Pass" is the time at full throttle 
 tug has gone as far as the middle of the base, or as its dock mark (flying straight, never braking).
 "Arrive" is the time to come to rest as near the mark as whole frames of full throttle allow without
 passing it (the throttle cut as late as it can be, or the tug turned about for the burn); it stops
-short of the mark by at most 22 units at 100 and 176 as shipped (1150; a pilot trims that with the
-throttle).
+short of the mark by at most 22 units at 100 (as shipped) and 176 at the fast setting (1150; a pilot
+trims that with the throttle).
 
-| | Middle | Dock mark | Pass the middle, at 100 | Pass the middle, as shipped (1150) | Pass the mark, at 100 | Pass the mark, as shipped | Arrive (cut), at 100 | Arrive (cut), as shipped | Arrive (turned about), as shipped |
+| | Middle | Dock mark | Pass the middle, at 100 | Pass the middle, fast setting (1150) | Pass the mark, at 100 | Pass the mark, fast setting | Arrive (cut), at 100 | Arrive (cut), fast setting | Arrive (turned about), fast setting |
 |---|---|---|---|---|---|---|---|---|---|
 | Ark | 38,021 | 36,647 | 114.4 | 11.5 | 110.3 | 11.2 | 113.2 | 14.1 | 13.1 |
 | Lectern | 100,000 | 85,509 | 298.0 | 27.5 | 255.1 | 23.8 | 258.0 | 26.7 | 25.7 |
 | Anvil | 100,000 | 115,374 | 298.0 | 27.5 | 343.6 | 31.5 | 346.5 | 34.4 | 33.5 |
 | Shepherd | 100,000 | 96,119 | 298.0 | 27.5 | 286.5 | 26.5 | 289.4 | 29.4 | 28.5 |
 
-| | At 100 | As shipped (1150) | Top speed alone (`player_speed_percent` 1437, setting 100) |
+| | As shipped (100) | Fast setting (1150) | Top speed alone (`player_speed_percent` 1437, setting 100) |
 |---|---|---|---|
 | Top speed, speed units (units a second, m/s) | 180 (337.5, 14.1) | 2,069 (3,879, 161.6) | 2,069 (3,879, 161.6) |
 | Thrust, catch-up (fine units a frame) | 128, 64 | 1,472, 736 | 128, 64 |
@@ -88,7 +91,7 @@ throttle).
 | Farthest pass (Anvil's mark) | 343.6 s | 31.5 s | 47.2 s |
 | Farthest arrival (Anvil's mark) | 346.5 s | 34.4 s | 78.5 s (64.3 turned about) |
 
-**Acceptance: as shipped (1150) the farthest base is passed in 31.5 s (Anvil's dock mark: 5 percent over 30 s)
+**Acceptance: at the fast setting (1150) the farthest base is passed in 31.5 s (Anvil's dock mark: 5 percent over 30 s)
 and 27.5 s (the middle of the three at 100,000: 8 percent under), both within a tenth of 30 s.**
 Arriving at rest costs about three seconds more (34.4 s at Anvil's dock, 29.4 at Shepherd's, 26.7 at
 Lectern's, 14.1 at the Ark's): the thrust and the braking grow with the speed, so the tug is as
@@ -126,22 +129,22 @@ with the numbers as they are: a separate retro brake force would need an engine 
 not measured: a force twice the thrust would stop the tug from the top at 1150 in 22.5 frames, 1.5
 s). `reverse_fraction` (retro thrusters with the assist off) and the turn about both brake at the
 whole thrust. The turn about costs four seconds of turning, so it beats the throttle cut only while
-the catch-up is less than the thrust (it is half of it at 100 and as shipped) and loses to it once
+the catch-up is less than the thrust (it is half of it as shipped and at the fast setting) and loses to it once
 they are equal (thrust x2 and up above); `reverse_fraction` needs the assist off, whose throttle is
 a thrust setting and whose tug coasts. An automatic brake assist (the tug slows by itself near a
 base) is what the owner has excluded; it would need the engine too.
 
 ## What moves with the speed, today and at 1150 (proposals are not applied)
 
-Speed units are the files' (paced, the numbers as played); the tug's top is 180 at 100 and 2,069
-as shipped (1150). At 1150 every ship's top speed and engines are 11.5 times as much, so the enemy-to-tug and
+Speed units are the files' (paced, the numbers as played); the tug's top is 180 as shipped (100)
+and 2,069 at the fast setting (1150). At 1150 every ship's top speed and engines are 11.5 times as much, so the enemy-to-tug and
 craft-to-tug ratios are as today; the shots, the turns and the distances are as they are.
 
 | What | Today | At 1150 | Proposed |
 |---|---|---|---|
 | Ram damage (`rules/fight_world.json`: `damage_ref` 80, `damage_ref_speed` 330, `damage_floor_speed` 220, `damage_cap` 120, `damage_ref_mass` 441, none of them paced or scaled; `contact.cpp`: `ram_damage`) | `80 * (closing / 330)^2 * (m1 * m2 / (m1 + m2)) / 441`, nothing below a closing speed of 220, at most 120. The tug (mass 512) at its top into a still ship: closing 180, below the floor: **no damage**. Head-on with a hammer (top 240, mass 3200): closing 420: 120 (the cap). Skiff (mass 40) head-on: 109 | the cost still grows with the square of the closing speed and every ship is fast now, so a ram that touches at all is at the cap: the tug at its top (2,069) into a still hammer (3,145 uncapped), skiff (264) or spark (170), and the ships' own passes (a hammer at 2,760 past the tug) cost **120**, the cap, to any ship rammed; a station's hull costs nothing (see below) | Data only: raise `damage_floor_speed` and `damage_ref_speed` by the setting (a floor of 2,530 and a reference of 3,795, 11.5 times): a ram then costs what it did at 100. A lower `damage_cap` (120 is about an eighth of the tug's 512 hull at `damage_per_hull` 2), 60 say, makes a ram a blow and not a loss of an eighth |
 | Hammer dodgeability (top 240, thrust accel 2, turn rate 0x0800, mass 3200, radius 1,812) | tug sideways by the thrust: 2,324 units (the two radii) in 96 frames, 6.4 s; a hammer starts about 18,000 units off and closes with a tug at its top at 52 units a frame (the hammer's 30 and the tug's 22.5): 343 frames, 22.9 s to meet it | the hammer is 11.5 times faster too and closes from 18,000 units (a distance: not scaled) at 604 units a frame, in 30 frames, 2 s; its turn is as it was, so it cannot follow a tug that crosses it; the tug's sideways clearance of 2,324 units takes 28 frames, 1.9 s | The fleets' starting distances (7,000 to 20,000 units) want to go up with the setting, or the fights are over in seconds |
-| Enemy top speeds (speed units; ratio to the tug at 100, as shipped) | kite 0; hammer 240 (1.33; 0.12); spark 450 (2.5; 0.22); skiff 1,150 (6.4; 0.56) | kite 0; hammer 2,760; spark 5,175; skiff 13,225; with the tug at 2,069 the ratios to it are as shipped (1.33, 2.5 and 6.4) and the accelerations are 22, 92 and 322 | none: the proportions are kept |
+| Enemy top speeds (speed units; ratio to the tug at 100; the same at 1150) | kite 0; hammer 240 (1.33; 0.12); spark 450 (2.5; 0.22); skiff 1,150 (6.4; 0.56) | kite 0; hammer 2,760; spark 5,175; skiff 13,225; with the tug at 2,069 the ratios to it are as they are at 100 (1.33, 2.5 and 6.4) and the accelerations are 22, 92 and 322 | none: the proportions are kept |
 | The tug's drones (speed on launch; top) | maul 500 (250 paced); gnat 510 launch, 1,800 top, accel 80; hornet 300; recall speed 400 (`recall_speed` 200 paced); the Wingman's own speed 200 and the speed it holds the tug at, 180 (`wingman_tug_speed` 90 paced) | maul 5,750; gnat 5,865 launch, 20,700 top, accel 920; hornet 3,450; recall speed 4,600; the Wingman's own speed 2,300 and the speed it holds the tug at, 2,070, its step 184 a frame; a craft's speed gauge reads at the same percent | none: the drones keep their proportion to the tug (a gnat at 20,700 is ten times the tug's top, as 1,800 was ten times 180). `recall_close_speed` (8 paced to 16) stays: the last approach into the bay is as gentle as it was, over the longer approach |
 | Bolts (`bolt_speed` 1000, gun 800, paced to 2,000 and 1,600 speed units: 250 and 200 units a frame; `bolt_range` 6000 paced to 12,000 units; a bolt takes its shooter's velocity) | the tug at its top is 22.5 units a frame: a bolt crosses 3,600 units in 14.4 frames while the tug moves 324 | the ships are faster than the bolt and the bolt is not: the tug moves 3,724 units in those 14.4 frames, so a bolt aimed at its place (the fleets lead none of its velocity: `TARGET_LEAD` 0 in `scripts/fights.lua`) misses a tug or a ship that crosses; a bolt fired from behind never catches a tug at its top (2,000 against 2,069), and a skiff at 13,225 outruns its own bolts and the tug's | Make the fleets lead (`TARGET_LEAD` a share of the tug's velocity, 100 for a true lead), and raise `bolt_speed` and `gun_speed` over the ships' tops if the fights are to be fought with shots (not done: the owner asked for ships only) |
 | Gnat guidance (turn rate 32768, `turn_gain` 15, top 1,800, accel 80) | reaches any ship it is sent at (`long_ebb_gnat_test`) | top 20,700 and accel 920 with the same turn: it reaches a ship in the same time over eleven times the distance, and overshoots one it passes at that speed by more | check by flying it (the gnat test is measured at 100 only) |
@@ -153,10 +156,41 @@ craft-to-tug ratios are as today; the shots, the turns and the distances are as 
 | Sound | the engines' start, hum and stop cues are on or off by whether the speed is 0, not by how fast | the same | a rising pitch with speed if wanted |
 | Pictures | the speed slider is the share of the top (the slider's `full` stays in power); the flight path marker hides under a speed of 16 | the same share; the marker's 16 is a hundredth of the new top | look at the stars (`content/cockpit.json` `stars`) and the slider at 1150 by playing: not checked here |
 
-## What the setting did to the tests (done, 2026-12-11)
+## The tests and the setting (2026-12-11)
 
-With the setting on in the rules file, 71 tests failed (and the ledger's hash of the file). None was
-loosened or deleted. They were dealt with in two ways, and nothing is disabled.
+The game was shipped at 1150 for a day and put back to 100. Nothing was loosened, disabled or
+deleted either way. At 1150 in the rules file 71 tests failed (and the ledger's hash of the file);
+they were dealt with then, and dealt with again for the way back.
+
+**Tests of the tug's numbers and motion (30): the numbers are as shipped, at 100.** A new tug's top
+speed is 72 of power at 125 percent, 90; its thrust 64; the catch-up 32; two cells 45; four cells and
+the fourth bell 207; three cells 90 and with the bell 103; at a pace of 200 the top is 180 and a
+skiff's 1,150. They stand in `long_ebb_thrust`, `long_ebb_surplus`, `long_ebb_practice`,
+`long_ebb_cockpit`, `long_ebb_pace`, `long_ebb_flight_path`, `long_ebb_items`, `long_ebb_sockets`,
+`long_ebb_wingman_tug` and `long_ebb_speed` as they did before the setting was ever put on, and are
+asked of the pack's own rules.
+
+**Tests of the balance of the fights (41, and the three golden pins): they fly as shipped, at 100,
+and guard the shipped regime.** They ask how long a fight lasts, when the first hit comes, how many
+rams, whether the fights of a whole game are won, and the golden pins hash three fights, each
+second by second. While the game was at 1150 each of them set `ship_speed_percent` to 100 for
+itself; the setting is back in the rules file, so they no longer do, and they pass as they were.
+
+**Tests of the fast regime itself: they put 1150 on themselves** (`at_the_fast_ship_speed` and
+`fast_ship_speed` in `tests/long_ebb_run.h`, `ship_speed_percent` through `change_fight_world`) and
+go on testing it, so that the option stays good:
+
+- `long_ebb_speed.with_the_fast_setting_the_farthest_base_is_reached_in_about_30_seconds`, the
+  fast setting's other table (`..._a_stronger_brake_or_more_thrust_comes_to_rest_sooner`) and the
+  tests of the percent's own rules, which already set their numbers (the percent takes the ships'
+  speeds, a craft cut at the fastest speed, every class of ship, a fleet ship cut)
+- `long_ebb_speed`: the kites', the hammers' and the skiffs' fights started, won and lost at the
+  fast setting (3), and the pilot's win of the kites' fight at it
+- `long_ebb_fights.the_sesh_run_ends_the_fight_at_the_fast_setting`
+- `long_ebb_cockpit.flown_in_at_full_speed_from_far_off_the_tug_docks_at_the_ark` and `..._at_a_station`
+  (24,000 units out at the fast setting, braking with `dock_hand`, see "Docking at speed")
+- `long_ebb_speed.the_shipped_setting_is_100_and_the_speed_reports_fast_setting_is_1150`: the rules
+  file says 100, the report says 100 for the setting as shipped and 1150 for the fast setting.
 
 **A bug the first run found, fixed earlier.** A ship faster than its own bolt has no place that the
 bolt meets, and `bolt_place` in `scripts/fights.lua` iterated its guess outward three times: for a
@@ -165,90 +199,60 @@ skiff at 13,225 against a bolt of 2,000 the place left the world (the engine ref
 is now brought back along its own way to 1,000,000 units from the ship, which no fight at 100
 reaches.
 
-**Tests of the tug's numbers and motion (30): the pinned numbers are the new ones.** The numbers are
-the file's taken by the setting (`at_the_ships_speed` and `tug_top_speed` in
-`tests/long_ebb_run.h`), not pasted: a new tug's top speed is 72 of power at 1,437 percent,
-1,034 (it was 90); its thrust 736 (64); the catch-up 368 (32); two cells 517 (45); four cells and
-the fourth bell 2,379 (207); three cells 1,034 and with the bell 1,189 (103); at a pace of 200 the
-top is 2,069 (180) and a skiff's 13,224 (1,150). The time from rest to the top is the same 48
-frames. Where a test of the old speed asked for a share of the top (the ram that slows the tug to
-about 40 of 90), it asks for the same share of the new top. `long_ebb_thrust` (4), `long_ebb_surplus`
-(5), `long_ebb_practice` (4), `long_ebb_cockpit` (7), `long_ebb_pace` (3), `long_ebb_flight_path`
-(2), `long_ebb_items` (1), `long_ebb_sockets` (1), `long_ebb_wingman_tug` (1) and `long_ebb_speed`
-(2: renamed, the rules' own number and the tables). The flights that were flown at the ark, a
-station and the world are flown at the new speed: the docking flights are flown with a hand on the
-throttle that creeps the last of the way (see "Docking at speed" below), and the bounds that were
-shares of the world's radius or of the ark's thinnest box are the same shares at 11.5 times the
-speed, or, for the ark's box, the box itself (a frame of the tug at its top is 259 units, her
-spokes 398).
-
-**Tests of the balance of the fights (41): flown at the ships' old speed, until the new one is
-rebalanced.** These ask how long a fight lasts, when the first hit comes, how many rams, whether the
-fights of a whole game are won; they were set for ships 11.5 times slower over the same distances.
-Each of them sets `ship_speed_percent` to 100 for itself (`at_a_ship_speed_of_100` in
-`tests/long_ebb_run.h`, with a note in the test), so that its assertions are exactly as they were
-and still guard the fights' logic: `long_ebb_pacing` (8), `long_ebb_timing` (4), `long_ebb_journeys`
-(2), `long_ebb_pins` (3: the three golden hashes; the field of view test is not pinned),
-`long_ebb_feel` (5), `long_ebb_gnat` (2), `long_ebb_wingman` (5), `long_ebb_wingman_tug` (4),
-`long_ebb_turret` (2), `long_ebb_cockpit` (2: the colours and the lights and bars of the ships
-seen), `long_ebb_dropout` (2), and `long_ebb_fights` (2: the ships' bows along their ways, and the
-Sesh's run). Those that already flew a pace of 100 fly it still. When the fights are rebalanced for
-the fast setting these are the tests to take off 100, one at a time, and set right.
-
 **The test that aborted the whole program.** `long_ebb_fights.the_sesh_run_when_the_first_skiff_is_
-destroyed` read the fight's `sim()` after the fleet had run out of the fight: at the shipped speed
-the rest of the fleet is retreating at once (phase 3, four ticks after the first skiff is gone) and
-is out of the fight within the 400 ticks it waits; the fight ends and its screen is destroyed with
-it, so the test read a screen that was gone. The test now keeps a watch on the screen and fails with a message when it is gone, and runs
-at 100, where the fleet is still retreating after 400 ticks. A new test says what happens as
-shipped: `the_sesh_run_ends_the_fight_at_the_shipped_speed` (the fleet is gone, or retreating, or
-the fight is over within seconds of the first skiff's destruction).
+destroyed` read the fight's `sim()` after the fleet had run out of the fight: at the fast setting the
+rest of the fleet is retreating at once (phase 3, four ticks after the first skiff is gone) and is
+out of the fight within the 400 ticks it waits; the fight ends and its screen is destroyed with it.
+At 100 the fleet is still retreating after 400 ticks and the test reads a screen that is there; the
+fast setting's test (`the_sesh_run_ends_the_fight_at_the_fast_setting`) keeps a watch on the screen.
 
-**New tests at the shipped setting.** The speed report's setting is the rules file's, the constant
-the tests use, and the line above that says it (`the_shipped_setting_is_the_one_the_speed_report_
-gives`); the farthest base is reached in 31.5 s with the game's own rules, unchanged; the tug flies
-in from 24,000 units at its full speed, brakes and docks at the ark and at each of the three
-stations; each fleet's fight is started, won and lost; and the pilot of the pacing tests wins the
-kites' fight by shooting.
+### Turning it on
+
+Set `ship_speed_percent` to 1150 in `rules/fight_world.json` (the ledger's hash of the file moves:
+`python3 -B games/long_ebb/tools/assets_ledger.py`). The tests that guard the shipped regime then
+fail (the 30 of the tug's numbers, the balance tests and the golden pins, which are those of 100):
+that is the list of what a two-speed design has to rebalance. The tests of the fast regime above
+put 1150 on themselves and pass either way.
 
 ### Docking at speed
 
-At the shipped speed the dock's terms (40 units, a speed of 2, 15 frames, lined within 2048) are not
+At the fast setting the dock's terms (40 units, a speed of 2, 15 frames, lined within 2048) are not
 changed and can be met, but not by a single cut of the throttle: a frame of the tug at its top is
 258 units, the tug stops from the top in 11,762 units, and a controller that shuts the throttle as
 late as the engines can stop it came to rest 59 to 61 units from the mark (the ark's, and
-Shepherd's), some 20 units over the tolerance, in the flights of the old tests (6,000 units out). The flights
-now shut the throttle to come to rest about 400 units short and then press the throttle key's one
-step (20 speed units, 1 percent of the top: 2.5 units a frame) to creep to the mark and
-shut it there; Shepherd's station docks this way from 6,000 units out (the old test), the ark from 6,000 units
-down her side (and then in to her airlock from 1,000 units to her right by the thruster to the tug's right, held
-until what is left is what its speed fades in), and the ark
-and the three stations from 24,000 (the new tests' flight, which reaches 66,207 fine units a frame
-before it brakes) in under 600 frames. A pilot does the same by hand. The docking work that loosens the dock's terms
-(a larger tolerance, a speed that scales with the setting) would make the creep unnecessary.
+Shepherd's), some 20 units over the tolerance (6,000 units out). A flight with a hand
+(`dock_hand` in `tests/long_ebb_cockpit_test.cpp`) shuts the throttle to come to rest about 400
+units short and then presses the throttle key's one step (20 speed units, 1 percent of the top: 2.5
+units a frame) to creep to the mark and shut it there; the ark and the three stations dock this way
+from 24,000 units out (the flight reaches 66,207 fine units a frame before it brakes) in under 600
+frames at the fast setting. A pilot does the same by hand. The docking work that loosens the dock's
+terms (a larger tolerance, a speed that scales with the setting) would make the creep unnecessary.
 
 ### Found by the work
 
 - The speed meter and the throttle's tick read the tug's speed in the engines' power by cutting a
-  whole number: at the new percent a new tug at its top, 1,034, read 71 of 72 (the top speed is the
-  power at 1,437 percent cut to a whole number, and the power read back from it cut again fell
-  short). They now read to the nearest, so that full throttle reads full (the best tug's 166 is the
-  column's top). The three golden pictures of `long_ebb_pins` (taken at 100, where the pace's 125 percent has the same cut) had
-  one picture each take the new reading; their objects' hashes did not move, and the pictures' were taken again.
+  whole number: at 1150 a new tug at its top, 1,034, read 71 of 72 (the top speed is the power at
+  1,437 percent cut to a whole number, and the power read back from it cut again fell short). They
+  now read to the nearest, so that full throttle reads full (the best tug's 166 is the column's top).
+  This stays: it is right at any setting (at 100 the pace's 125 percent has the same cut), and the
+  three golden pictures of `long_ebb_pins` had one picture each take the new reading (their objects'
+  hashes did not move).
 - A Wingman that had the tug and was turning it when the player took the tug back left the turn it
   had asked for in the ship, which went on turning the way the Wingman had been (the player's own
-  steering is not in `want_yaw`). At the old speed the tug had always finished its turn; at the new
-  one it nearly always has not. `wingman_leave_tug` now clears the turn whatever the view.
-- At the shipped speed the sun is 3.5 to 4 minutes from the world at full throttle (it was out of reach
-  for 39 minutes of frames at the old best speed: the test now asks for those minutes over 11.5).
-- The throttle's key step is 20 speed units a press whatever the setting, a hundredth of the new
-  top (a ninth of the old): the pointer moves less than one place of the meter's 72 for a press
-  and `-` is nearly useless as a speed control (104 presses from rest to full), as the table above
-  said; the stop and the full-throttle keys still work.
+  steering is not in `want_yaw`). At the old speed the tug had always finished its turn; at the fast
+  setting it nearly always has not. `wingman_leave_tug` now clears the turn whatever the view. This
+  stays too.
+- At the fast setting the sun is 3.5 to 4 minutes from the world at full throttle (it is out of
+  reach for 39 minutes of frames at the shipped speed).
+- The throttle's key step is 20 speed units a press whatever the setting, a hundredth of the fast
+  top (a ninth of the shipped one): the pointer moves less than one place of the meter's 72 for a
+  press and `-` is nearly useless as a speed control (104 presses from rest to full), as the table
+  above said; the stop and the full-throttle keys still work.
 - The pilot of the pacing tests does not bring the hammers' or the skiffs' fight to an end in three
-  minutes at the shipped speed (115 shots and no kill against the hammers; no shot at all, and none
+  minutes at the fast setting (115 shots and no kill against the hammers; no shot at all, and none
   of the skiffs', in three minutes against the skiffs, which come within 258 units of the tug and
-  pass): they are the fights to rebalance. The kites' fight is won as before.
+  pass): they are the fights to rebalance for it, and the reason the game ships at 100. The kites'
+  fight is won as before.
 
 ## How to regenerate
 

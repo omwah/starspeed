@@ -367,8 +367,6 @@ TEST(long_ebb_turret, the_sights_box_in_the_turrets_view_says_what_the_bolts_rea
 TEST(long_ebb_turret, a_gnat_let_go_from_the_turret_follows_the_chosen_target) {
     SKIP_WITHOUT_LARGE_FILES();
     turret_fight fight("starspeed_long_ebb_turret_gnat");
-    // (Balance tests run at the old speed until the fast setting is rebalanced.)
-    at_a_ship_speed_of_100(fight.run);
     ASSERT_TRUE(fight.begin());
     fight.only(2);
     const int other = fight.stand(0, -1500, 2500, 0);
@@ -420,8 +418,6 @@ TEST(long_ebb_turret, a_refusal_is_said_in_the_turrets_view_and_spends_no_gnat) 
 TEST(long_ebb_turret, the_hornets_blasters_are_not_turned_aside_by_the_fleets_hulls) {
     SKIP_WITHOUT_LARGE_FILES();
     turret_fight fight("starspeed_long_ebb_turret_hornet");
-    // (Balance tests run at the old speed until the fast setting is rebalanced.)
-    at_a_ship_speed_of_100(fight.run);
     ASSERT_TRUE(fight.begin());
     fight.only(1);
     const int ahead = fight.stand(0, 0, 6000, 0);

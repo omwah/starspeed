@@ -664,15 +664,14 @@ TEST(long_ebb_items, a_coil_and_a_bell_bought_from_the_orrow_fit_and_tell_in_a_f
     ASSERT_NE(game.walk->screen_name(), "engine_room");
     EXPECT_EQ(game.held("spin_coil"), 1);
     EXPECT_EQ(game.held("thrust_bell"), 1);
-    // A fight flies her with four pairs: faster and quicker to turn than a new tug's 1,034 (90 at
-    // the old speed) and 8192.
+    // A fight flies her with four pairs: faster and quicker to turn than a new tug's 90 and 8192.
     auto* const fight = open_fight(game);
     ASSERT_NE(fight, nullptr);
     game.walk->run_ticks(12);
     EXPECT_EQ(fight->ship_model().drive_percent(), 115);
     EXPECT_EQ(fight->ship_model().turn_percent(), 115);
     const auto& tug = wide_world_of(*fight).bodies[0];
-    EXPECT_EQ(tug.top_speed, 1189); // (103 at the old speed: 72 * 115 * 1,437 / 10,000)
+    EXPECT_EQ(tug.top_speed, 103);
     EXPECT_GT(tug.turn_rate, 8192);
     // A leg burns what it did with three pairs.
     EXPECT_EQ(fight->ship_model().fuel_for(60), fight->ship_model().fuel_for(1));

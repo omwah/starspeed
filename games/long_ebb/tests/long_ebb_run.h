@@ -183,37 +183,26 @@ inline void at_a_pace_of_100(long_ebb_run& run) {
     run.pace = 100;
 }
 
-/// The ships' percent the game ships at: `ship_speed_percent` of `rules/fight_world.json`, which
-/// the tests of the shipped speeds expect to find there (`long_ebb_speed_test.cpp` checks it, and
-/// `tools/speed_report.md` says why it is 1150: the farthest base in about 30 seconds).
-constexpr int shipped_ship_speed = 1150;
+/// The ships' percent of the fast regime: `ship_speed_percent` of 1150 brings the farthest base in
+/// about 30 seconds from rest (`tools/speed_report.md`). The game ships at 100 (`rules/
+/// fight_world.json`, which `long_ebb_speed_test.cpp` checks); the tests of the fast regime put it
+/// to this through `at_the_fast_ship_speed`, so that they go on testing it.
+constexpr int fast_ship_speed = 1150;
 
 /// A speed, thrust or catch-up of the pack's rules (`player_speed_percent`, `thrust_accel`,
-/// `throttle_catch_up`) as the game's own percent takes it, before the pace: what a test of the
-/// tug's numbers at the shipped speed expects of a number it knew as the file gave it.
-constexpr int at_the_ships_speed(int value) {
-    return static_cast<int>(static_cast<long long>(value) * shipped_ship_speed / 100);
+/// `throttle_catch_up`) as the fast regime's percent takes it, before the pace.
+constexpr int at_the_fast_speed(int value) {
+    return static_cast<int>(static_cast<long long>(value) * fast_ship_speed / 100);
 }
 
-/// The tug's top speed for `power`, as the shipped rules give it at a pace of `pace`: the power at
-/// `player_speed_percent` (125 in the file), taken by the ships' percent and then by the pace,
-/// rounded toward zero as the fight does.
-constexpr int tug_top_speed(int power, int pace = 100) {
-    return static_cast<int>(static_cast<long long>(power) *
-                            (static_cast<long long>(at_the_ships_speed(125)) * pace / 100) / 100);
-}
-
-/// Flies the game's fights at a ships' speed of 100 (`ship_speed_percent` of
-/// `rules/fight_world.json`, which the game ships at 1150), said before the game is started: for a
-/// test of the balance of the fights, whose bounds were set for the ships' old speed, or of the old
-/// speed itself. The fights are not rebalanced for the fast setting yet; the tests that run at the
-/// shipped setting say so by not calling this.
-inline void at_a_ship_speed_of_100(long_ebb_run& run) {
+/// Flies the game's fights at the fast regime's ships' speed (`fast_ship_speed`, which the pack's
+/// own rules do not have), said before the game is started: for a test of the fast regime itself.
+inline void at_the_fast_ship_speed(long_ebb_run& run) {
     const auto before = run.change_fight_world;
     run.change_fight_world = [before](games::combat::fight_world& w) {
         if (before)
             before(w);
-        w.ship_speed_percent = 100;
+        w.ship_speed_percent = fast_ship_speed;
     };
 }
 

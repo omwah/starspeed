@@ -1,9 +1,6 @@
 # How the fights feel: what was found and what was done
 
-The speeds, accelerations and distances below are those of a pace of 100, as the game's files are written, and of a ships' speed
-of 100: the game ships with `ship_speed_percent` 1150 in `rules/fight_world.json`, which takes every ship's top speed and
-engines 11.5 times as fast (`speed_report.md`), so the tug flies at 11.5 times the numbers of the tug below (the tests of the
-fights' balance, and the notes of the fights, are those of 100 until the fast setting is rebalanced). The game's
+The speeds, accelerations and distances below are those of a pace of 100, as the game's files are written. The game's
 fights fly at `pace_percent` 200 (`rules/fight_world.json`): twice as fast over twice the distances, in the same times
 (the README, "Tuning the tug"). What a ram costs is by the speeds as they are flown, which are not paced back.
 

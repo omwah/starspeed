@@ -38,7 +38,7 @@
  "thrust_power_ref": 72,
  "player_speed_percent": 125,
  "pace_percent": 200,
- "ship_speed_percent": 1150,
+ "ship_speed_percent": 100,
  "thruster_sway": 12288,
  "thruster_heave": 12288,
  "thruster_surge": 12288,

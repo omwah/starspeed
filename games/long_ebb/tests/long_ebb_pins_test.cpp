@@ -33,14 +33,8 @@ constexpr int frames = 900;
 /// A new game's fight against `species` at `level`, flown with the script on a run of its own.
 /// @return false, with the reason in `why`, if the game or the fight does not start.
 bool flown(const std::string& saves, int species, int level, test::pinned_fight& out,
-           std::string& why, int field_of_view = 0, bool at_the_old_speed = false) {
+           std::string& why, int field_of_view = 0) {
     long_ebb_run run(fresh_dir(saves.c_str()));
-    // (The recorded pins are those of the fights at the ships' old speed: `ship_speed_percent` 100.
-    // They are taken again when the fast setting is rebalanced. The pictures' hashes were taken
-    // again once, for the speed meter's reading to the nearest instead of cut, which moves one picture
-    // in each; the objects' hashes did not move.)
-    if (at_the_old_speed)
-        at_a_ship_speed_of_100(run);
     if (auto ok = run.start(); !ok) {
         why = ok.message();
         return false;
@@ -72,11 +66,11 @@ void pinned(const char* name, int species, int level) {
     SKIP_WITHOUT_LARGE_FILES();
     test::pinned_fight first, second;
     std::string why;
-    ASSERT_TRUE(flown(std::string("starspeed_long_ebb_pins_") + name + "_a", species, level, first,
-                      why, 0, true))
+    ASSERT_TRUE(
+        flown(std::string("starspeed_long_ebb_pins_") + name + "_a", species, level, first, why))
         << why;
-    ASSERT_TRUE(flown(std::string("starspeed_long_ebb_pins_") + name + "_b", species, level, second,
-                      why, 0, true))
+    ASSERT_TRUE(
+        flown(std::string("starspeed_long_ebb_pins_") + name + "_b", species, level, second, why))
         << why;
     ASSERT_EQ(test::pin_line(name, first), test::pin_line(name, second))
         << "the same script gives two fights";

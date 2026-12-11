@@ -387,7 +387,7 @@ TEST(long_ebb_practice, a_part_fitted_in_a_fight_counts_at_once) {
     ASSERT_TRUE(game.to_fight(2));
     const auto& ship = game.flying->ship_model();
     ASSERT_EQ(ship.main_gun_delay(), 24);
-    ASSERT_EQ(game.flying->sim().at(0).top_speed, 1034); // (90 at the old speed)
+    ASSERT_EQ(game.flying->sim().at(0).top_speed, 90);
     ASSERT_EQ(game.flying->radar().reach(), 150);
     const auto objects = game.flying->sim().count();
     const int hits = game.flying->hits_taken();
@@ -406,16 +406,14 @@ TEST(long_ebb_practice, a_part_fitted_in_a_fight_counts_at_once) {
     EXPECT_EQ(ship.shield_front_extra(), 40);
     EXPECT_EQ(ship.shield_back(), 4);
     EXPECT_EQ(ship.drive_percent(), 115);
-    // (Four cell stacks and the bells' 15 percent: 2,379 at the shipped speed, 207 at the old.)
-    EXPECT_EQ(game.flying->sim().at(0).top_speed, 4 * 36 * 115 * at_the_ships_speed(125) / 10000);
-    EXPECT_EQ(game.flying->sim().at(0).top_speed, 2379);
+    EXPECT_EQ(game.flying->sim().at(0).top_speed, 4 * 45 * 115 / 100);
     EXPECT_EQ(game.flying->radar().reach(), 150);
     EXPECT_EQ(ship.turret().barrels.size(), 4u);
     EXPECT_TRUE(ship.turret().barrels[3].present);
     auto& world = wide_world_of(*game.flying);
     EXPECT_EQ(world.shield_front_extra, 40);
     EXPECT_EQ(world.player_drive_percent, 115);
-    EXPECT_EQ(world.thrust_of_player(), at_the_ships_speed(64) * 115 / 100); // (846; was 73)
+    EXPECT_EQ(world.thrust_of_player(), 64 * 115 / 100);
     // The lance fires at its new pace, and the coils turn the tug faster.
     game.walk->run_ticks(100);
     game.walk->feed(key("key:return", true));
@@ -548,10 +546,7 @@ TEST(long_ebb_practice, a_practice_fight_flies_the_tug_as_it_is_fitted) {
     EXPECT_EQ(maxed.front, 4);
     EXPECT_EQ(maxed.back, 4);
     EXPECT_EQ(maxed.reach, 150);
-    // (Power 144 at 1,437 percent, and the bells' 15: 144 * 115 * 1,437 / 10,000 = 2,379; it was
-    // 207 at the old speed.)
-    EXPECT_EQ(maxed.top, 144 * 115 * at_the_ships_speed(125) / 10000);
-    EXPECT_EQ(maxed.top, 2379);
+    EXPECT_EQ(maxed.top, 207);
     EXPECT_EQ(maxed.barrels, 4);
     for (std::size_t i = 0; i < 5; ++i)
         EXPECT_GE(maxed.gauges[i], as_new.gauges[i]) << "gauge " << i;
@@ -578,14 +573,11 @@ TEST(long_ebb_practice, a_practice_fight_flies_the_tug_as_it_is_fitted) {
 
     // No bell is needed for speed: coils alone fly as fast as three pairs do.
     // (The drive still has the four bells of the maxed tug above, one past the count.)
-    // (One cell stack, 36 of power, with the bells' 15: 594; without them 517. It was 51 and 45.)
-    EXPECT_EQ(bare.top, 36 * 115 * at_the_ships_speed(125) / 10000);
-    EXPECT_EQ(bare.top, 594);
+    EXPECT_EQ(bare.top, 45 * 115 / 100);
     for (std::size_t s = 0; s < 8; ++s)
         game.fit(drive, s, s % 2 ? nullptr : "spin_coil");
     const auto coils = flown("fight_coils");
-    EXPECT_EQ(coils.top, tug_top_speed(36));
-    EXPECT_EQ(coils.top, 517);
+    EXPECT_EQ(coils.top, 45);
     EXPECT_EQ(coils.power, bare.power);
     EXPECT_EQ(coils.delay, bare.delay);
 
@@ -605,7 +597,7 @@ TEST(long_ebb_practice, a_practice_fight_flies_the_tug_as_it_is_fitted) {
     EXPECT_EQ(over.shield_front_extra(), 40);
     EXPECT_EQ(over.shield_back_extra(), 40);
     EXPECT_EQ(over.drive_percent(), 115);
-    EXPECT_EQ(game.fight()->sim().at(0).top_speed, 594); // (51 at the old speed)
+    EXPECT_EQ(game.fight()->sim().at(0).top_speed, 45 * 115 / 100);
 }
 
 TEST(long_ebb_practice, what_a_fight_breaks_and_spends_is_there_for_the_next) {
@@ -675,7 +667,7 @@ TEST(long_ebb_practice, a_button_in_the_room_makes_the_tug_new_again) {
     keep(game.walk->picture(), "practice_room_refitted");
     ASSERT_TRUE(game.close_room());
     EXPECT_EQ(fitting(game.aboard()), fresh);
-    EXPECT_EQ(game.flying->sim().at(0).top_speed, 1034); // (90 at the old speed)
+    EXPECT_EQ(game.flying->sim().at(0).top_speed, 90);
     EXPECT_EQ(game.written(), as_new);
     // By the keys: the pointer is moved onto the button and the select key pressed.
     ASSERT_TRUE(game.open_room());
@@ -703,7 +695,7 @@ TEST(long_ebb_practice, the_room_of_a_game_has_no_such_button_and_changes_the_sh
     game.walk->run_ticks(30);
     const auto& ship = cockpit->ship_model();
     ASSERT_EQ(ship.main_gun_delay(), 24);
-    ASSERT_EQ(cockpit->sim().at(0).top_speed, 1034); // (90 at the old speed)
+    ASSERT_EQ(cockpit->sim().at(0).top_speed, 90);
     ASSERT_TRUE(press(*game.walk, "key:tab"));
     ASSERT_EQ(game.walk->screen_name(), "engine_room");
     const auto click = [&](std::array<int, 2> at) {
@@ -723,7 +715,7 @@ TEST(long_ebb_practice, the_room_of_a_game_has_no_such_button_and_changes_the_sh
     ASSERT_EQ(game.walk->screen_name(), "cockpit");
     game.walk->run_ticks(10);
     EXPECT_EQ(ship.main_gun_delay(), 42);
-    EXPECT_EQ(cockpit->sim().at(0).top_speed, 517); // (45 at the old speed)
+    EXPECT_EQ(cockpit->sim().at(0).top_speed, 45);
 }
 
 /// The bytes of a file.

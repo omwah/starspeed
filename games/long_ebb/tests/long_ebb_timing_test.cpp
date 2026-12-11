@@ -347,8 +347,6 @@ TEST(long_ebb_timing, a_fair_wind_run_from_the_title_to_the_ending) {
     timed_run run("starspeed_long_ebb_timing_fair_wind");
     run.name = "fair wind";
     auto& game = run.game;
-    // (Balance tests run at the old speed until the fast setting is rebalanced.)
-    at_a_ship_speed_of_100(game.run);
     ASSERT_TRUE(game.begin());
     ASSERT_TRUE(game.fly_to(1));
     ASSERT_TRUE(listen_to_the_vellid(game));
@@ -388,8 +386,6 @@ TEST(long_ebb_timing, a_cast_off_run_from_the_title_to_the_ending) {
     timed_run run("starspeed_long_ebb_timing_cast_off");
     run.name = "cast off";
     auto& game = run.game;
-    // (Balance tests run at the old speed until the fast setting is rebalanced.)
-    at_a_ship_speed_of_100(game.run);
     ASSERT_TRUE(game.begin());
     ASSERT_TRUE(game.fly_to(1));
     ASSERT_TRUE(game.fly_to(2));
@@ -439,8 +435,6 @@ TEST(long_ebb_timing, a_wintering_run_from_the_title_to_the_ending) {
     timed_run run("starspeed_long_ebb_timing_wintering");
     run.name = "wintering";
     auto& game = run.game;
-    // (Balance tests run at the old speed until the fast setting is rebalanced.)
-    at_a_ship_speed_of_100(game.run);
     ASSERT_TRUE(game.begin());
     // The leg from Margin to Lowwater meets the Vellid, who are hailed and left; the leg out to
     // Anvil meets the skiffs of the gauntlet, which attack, and are fought.
@@ -479,8 +473,6 @@ TEST(long_ebb_timing,
     // without a meeting, so a journey of two legs has one).
     timed_run run("starspeed_long_ebb_timing_gauntlet");
     auto& game = run.game;
-    // (Balance tests run at the old speed until the fast setting is rebalanced.)
-    at_a_ship_speed_of_100(game.run);
     ASSERT_TRUE(game.begin());
     game.vars()["ebb.gauntlet"] = 1;
     games::common::campaign_view_adapter(*game.run.game)

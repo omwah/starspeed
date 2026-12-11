@@ -334,8 +334,7 @@ TEST(long_ebb_sockets, the_tug_at_its_best_speed_strikes_a_ship_in_its_way_and_d
     ASSERT_NE(cockpit, nullptr);
     game.run.session->screens().push(std::move(screen));
     game.walk->run_ticks(4);
-    // Four cell stacks and the fourth bell: 2,379 (144 * 115 * 1,437 / 10,000; it was 207 at the
-    // old speed). At 297 units a frame the tug crosses the 4,000 units to the ship in 14 frames.
+    // Four cell stacks and the fourth bell: 207.
     auto& tug = *const_cast<games::combat::ship_model&>(cockpit->ship_model()).declared();
     tug.bays[power][2].part = game.item("cell_stack");
     tug.bays[power][3].part = game.item("cell_stack");
@@ -353,12 +352,12 @@ TEST(long_ebb_sockets, the_tug_at_its_best_speed_strikes_a_ship_in_its_way_and_d
         b.speed = b.top_speed = b.want_speed = b.accel = b.turn_rate = 0;
     }
     game.walk->run_ticks(12);
-    ASSERT_EQ(w.bodies[0].top_speed, 2379);
+    ASSERT_EQ(w.bodies[0].top_speed, 207);
     // Dead ahead of the tug, already at its best speed, and standing still.
     const int ahead = ships.front();
     put_body(w, 0, 0, 0, 0);
     turn_body(w, 0, 0, 0, 0);
-    w.bodies[0].speed = w.bodies[0].want_speed = 2379;
+    w.bodies[0].speed = w.bodies[0].want_speed = 207;
     put_body(w, ahead, 0, 4000, 0);
     ASSERT_TRUE(press(*game.walk, "key:+"));
     const auto before = w.bumps;

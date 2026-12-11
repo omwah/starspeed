@@ -520,8 +520,6 @@ TEST(long_ebb_cockpit, the_view_from_a_launched_craft_has_the_colours_of_the_shi
     SKIP_WITHOUT_LARGE_FILES();
     for (const int species : {2, 3, 4}) {
         cockpit_game game("starspeed_long_ebb_cockpit_craft");
-        // (Balance tests run at the old speed until the fast setting is rebalanced.)
-        at_a_ship_speed_of_100(game.run);
         ASSERT_TRUE(game.begin());
         // (The cockpit that is back when the fleet is gone names its view in grey, a colour the
         // fleets' ships have too, and this counts the fleets' colours: the label is off here.)
@@ -608,8 +606,6 @@ TEST(long_ebb_cockpit,
     };
     for (const auto& f : {fleet{2, 1}, fleet{3, 0}, fleet{3, 1}, fleet{4, 0}, fleet{4, 1}}) {
         cockpit_game game("starspeed_long_ebb_cockpit_pilot");
-        // (Balance tests run at the old speed until the fast setting is rebalanced.)
-        at_a_ship_speed_of_100(game.run);
         ASSERT_TRUE(game.begin());
         game.run.host->random().seed(7);
         auto screen = game.run.game->make_combat(f.species, f.level, false);
@@ -914,33 +910,33 @@ TEST(long_ebb_cockpit,
     ASSERT_NE(screen, nullptr);
     auto& declared = *cockpit_game::tug(*screen).declared();
     // Two cells of the four, as the game gives the tug: a power of 72 and, at the pack's 125
-    // percent taken by the ships' percent (1,437), a top speed of 1,034 (it was 90).
-    EXPECT_EQ(cockpit_game::world_of(*screen).bodies[0].top_speed, 1034);
+    // percent, a top speed of 90.
+    EXPECT_EQ(cockpit_game::world_of(*screen).bodies[0].top_speed, 90);
     // The slider stands by the share of the best engines.
-    cockpit_game::world_of(*screen).bodies[0].speed = 1034;
+    cockpit_game::world_of(*screen).bodies[0].speed = 90;
     EXPECT_EQ(screen->instruments().speed, 72);
     // The third and fourth cells, fitted and working, and the fourth bell: the best the tug can
-    // have, 2,379 (207 at the old speed), at which the slider is at the top of its column.
+    // have, 207, at which the slider is at the top of its column.
     declared.bays[3][2].part = game.item("cell_stack");
     declared.bays[3][3].part = game.item("cell_stack");
     declared.refresh();
     game.walk->run_ticks(6);
-    EXPECT_EQ(cockpit_game::world_of(*screen).bodies[0].top_speed, 2069); // (180)
+    EXPECT_EQ(cockpit_game::world_of(*screen).bodies[0].top_speed, 180);
     declared.bays[0][7].part = game.item("thrust_bell");
     declared.refresh();
     game.walk->run_ticks(6);
-    EXPECT_EQ(cockpit_game::world_of(*screen).bodies[0].top_speed, 2379);
-    cockpit_game::world_of(*screen).bodies[0].speed = 2379;
-    // (Read to the nearest: 2,379 at 1,437 percent is 165.6 of power, which the meter reads as the
-    // 166 that is the column's top, where a cut to 165 left the best tug a hair short of full.)
+    EXPECT_EQ(cockpit_game::world_of(*screen).bodies[0].top_speed, 207);
+    cockpit_game::world_of(*screen).bodies[0].speed = 207;
+    // (Read to the nearest: 207 at 125 percent is 165.6 of power, which the meter reads as the 166
+    // that is the column's top, where a cut to 165 left the best tug a hair short of full.)
     EXPECT_EQ(screen->instruments().speed, 166) << "full at the best the tug can do";
-    // The bell and three cells lost: 517 (45 at the old speed).
+    // The bell and three cells lost: 45.
     declared.bays[0][7].part = -1;
     for (int s = 1; s < 4; ++s)
         declared.bays[3][static_cast<std::size_t>(s)].part = -1;
     declared.refresh();
     game.walk->run_ticks(6);
-    EXPECT_EQ(cockpit_game::world_of(*screen).bodies[0].top_speed, 517);
+    EXPECT_EQ(cockpit_game::world_of(*screen).bodies[0].top_speed, 45);
 }
 
 TEST(long_ebb_cockpit, the_clock_dial_works_only_while_an_ebb_clock_is_fitted_and_working) {
@@ -2443,20 +2439,18 @@ TEST(long_ebb_cockpit,
         }
         EXPECT_GE(stopped_at, 0) << "it came to the surface";
         EXPECT_LT(nearest - least, 64 * 256);
-        // The tug's own top speed carried it: well under the world's radius a frame (a hundredth of
-        // it at the old speed; the same share of it as the speeds grew, 11.5 times: a tenth).
-        EXPECT_LT(fastest, at_the_ships_speed(5000 * 256 / 100));
+        // The tug's own top speed carried it: well under the world's radius a frame.
+        EXPECT_LT(fastest, std::int64_t{5000} * 256 / 100);
         // The sun is a thousand thousand units off, 68,000 across: at the pack's pace of 200 the
-        // engines of this tug at its old best speed needed more than 39 minutes of frames to
-        // reach its surface; at the shipped speed (11.5 times as fast) it is the 39 minutes over
-        // 11.5, about 3.4 (the sun is no longer out of a pilot's reach at full speed).
+        // engines of this tug at its best speed need more than 39 minutes of frames to reach its
+        // surface.
         const auto sun_gap =
             games::combat::wide::length({std::int64_t{sun_at.x} - world.bodies[0].at.x,
                                          std::int64_t{sun_at.y} - world.bodies[0].at.y,
                                          std::int64_t{sun_at.z} - world.bodies[0].at.z});
         const std::int64_t frames_of_39_minutes = 39 * 60 * 17;
         EXPECT_GT((sun_gap - std::int64_t{68000} * 256) / std::max<std::int64_t>(1, fastest),
-                  frames_of_39_minutes * 100 / shipped_ship_speed);
+                  frames_of_39_minutes);
         if (std::getenv("EBB_PROBE_REPORT"))
             std::fprintf(stderr,
                          "PROBE %s: surface after %d frames, top pace %lld fine a frame, sun %lld "
@@ -2970,12 +2964,9 @@ TEST(long_ebb_cockpit, flown_at_the_ark_from_the_arrival_the_tug_reaches_her_and
     // are that far from her axis, her flanks 2,100).)
     EXPECT_LT(nearest, least - std::int64_t{5000} * 256) << "a sphere is not what stopped it";
     EXPECT_GT(nearest, std::int64_t{1768} * 256);
-    // No tunnelling: the tug's pace is less than her thinnest box a frame (her spokes, 398
-    // units through). At the old top speed it was a ninth
-    // of that (the bound was 100 units a frame); at the shipped speed a frame of the tug at its top
-    // is 259 units, a little less than the box, and the checks above (in none of her boxes in any
-    // frame, and at rest on her hull) are what say that it did not go through.
-    EXPECT_LT(fastest, std::int64_t{300} * 256);
+    // No tunnelling: the tug's pace is a small part of her thinnest box a frame (her spokes are
+    // 398 units through, a frame at the top speed 9).
+    EXPECT_LT(fastest, std::int64_t{100} * 256);
     // The world is far from her: 28,000 units, where this pack's bodies are in the fight's space.
     EXPECT_GT(units_away(bodies[0]->at) - 5000.0, 10000.0);
     if (std::getenv("EBB_PROBE_REPORT"))
@@ -3015,9 +3006,9 @@ std::int64_t fine_between(const games::combat::wide::vec& a, const games::combat
 /// at the mark: full throttle (pressed by the caller), then the throttle shut as late as the
 /// engines can still stop the tug `slack` units short of the mark, then, when it is at rest, one
 /// step of the throttle key to creep the rest of the way, and the throttle shut again where the
-/// engines stop it at the mark. At the shipped speeds a frame of the tug at its top is 258 units
-/// and the dock asks for 40, so the stop from full speed cannot be as exact as the frames it is
-/// asked in: the last of the way is a crawl, as a pilot flies it (`tools/speed_report.md`).
+/// engines stop it at the mark. At the fast regime's speed a frame of the tug at its top is 258
+/// units and the dock asks for 40, so the stop from full speed cannot be as exact as the frames it
+/// is asked in: the last of the way is a crawl, as a pilot flies it (`tools/speed_report.md`).
 struct dock_hand {
     int stage = 0; ///< 0 full throttle, 1 coasting to rest short of the mark, 2 creeping, 3 shut
     std::int64_t slack = 400; ///< units short of the mark that the first stop aims at
@@ -4704,13 +4695,14 @@ struct long_approach {
 };
 
 /// The tug put `away` units before the docking mark of the base of `system` (the ark at Harbour, a
-/// station at the others), still and lying as the place asks, and flown at the game's own speed
-/// by the throttle alone: full throttle, shut as late as the engines can stop it, and a step of
-/// the key to creep the last of the way (`dock_hand`).
+/// station at the others), still and lying as the place asks, and flown at the fast regime's speed
+/// (`fast_ship_speed`) by the throttle alone: full throttle, shut as late as the engines can stop
+/// it, and a step of the key to creep the last of the way (`dock_hand`).
 long_approach dock_from_afar(const char* saves, const std::string& system, std::int64_t away) {
     namespace wide = games::combat::wide;
     long_approach out;
     cockpit_game game(saves, bodies::live);
+    at_the_fast_ship_speed(game.run); // (the game ships with the ships' percent at 100)
     if (!game.begin())
         return out;
     auto* const cockpit = open_cockpit(game, system);
@@ -4773,9 +4765,9 @@ long_approach dock_from_afar(const char* saves, const std::string& system, std::
 
 } // namespace
 
-// The dock asks for 40 units and a speed of 2, and at the shipped speed the tug moves 258 units a
-// frame at its top and needs 11,762 units to stop from it: a pilot flies the last of the way
-// slowly, as the flights below do. They start 24,000 units out, far enough for the tug to reach
+// The dock asks for 40 units and a speed of 2, and at the fast regime's speed the tug moves 258
+// units a frame at its top and needs 11,762 units to stop from it: a pilot flies the last of the
+// way slowly, as the flights below do. They start 24,000 units out, far enough for the tug to reach
 // its top speed and to brake from it, and ask nothing of the dock's own terms but what they were.
 TEST(long_ebb_cockpit, flown_in_at_full_speed_from_far_off_the_tug_docks_at_the_ark) {
     SKIP_WITHOUT_LARGE_FILES();
@@ -5798,9 +5790,6 @@ TEST(long_ebb_cockpit, a_crafts_pieces_stand_on_the_floor_of_their_wells_and_rea
                              .at("speed")
                              .get<int>();
         EXPECT_EQ(m.speed_full, best) << item << ": the speed's piece is whole at its best speed";
-        // (A craft flies at the ships' percent, and its speed gauge reads at the same percent: the
-        // speeds set below are the file's, taken by it.)
-        const int flown_best = at_the_ships_speed(best);
         // The panel's picture: the well is black from the top a piece reaches to the floor, and
         // the rows over and under it are its ring.
         const std::string saves = std::string("starspeed_long_ebb_craft_bars_") + item;
@@ -5820,9 +5809,8 @@ TEST(long_ebb_cockpit, a_crafts_pieces_stand_on_the_floor_of_their_wells_and_rea
         };
         // (The hull's piece shows the hull less half the damage taken; the kamikaze craft's hull
         // is one point, whole or gone.)
-        for (const reading& r :
-             {reading{"empty", 0, 2 * whole}, reading{"half", flown_best / 2, whole},
-              reading{"full", flown_best, 0}, reading{"over", flown_best + flown_best / 2, 0}}) {
+        for (const reading& r : {reading{"empty", 0, 2 * whole}, reading{"half", best / 2, whole},
+                                 reading{"full", best, 0}, reading{"over", best + best / 2, 0}}) {
             b.speed = b.want_speed = r.speed;
             b.damage_taken = r.damage;
             game.walk->run_ticks(1);
@@ -5832,7 +5820,7 @@ TEST(long_ebb_cockpit, a_crafts_pieces_stand_on_the_floor_of_their_wells_and_rea
             const int hull_rise = std::clamp((now.hull - (now.damage_taken >> 1)) * m.piece_rise /
                                                  std::max(1, now.hull),
                                              0, m.piece_rise);
-            const int speed_rise = std::clamp(now.speed, 0, flown_best) * m.piece_rise / flown_best;
+            const int speed_rise = std::clamp(now.speed, 0, best) * m.piece_rise / best;
             if (std::string_view(r.name) == "empty") {
                 EXPECT_EQ(hull_rise, 0) << item;
                 EXPECT_EQ(speed_rise, 0) << item;
