@@ -30,6 +30,7 @@ deposits, the menu...): `{"space": [200, 150]}` alone is refused, naming `title`
 | `title` | the system's name, centred across `width` units from `x` (never left of `x`), at `y` | 0, 320, 8 |
 | `frame` | a one-unit frame: `x`, `y`, `width`, `height` | 12, 20, 296, 120 |
 | `owner`, `status`, `position`, `deposits_heading` | where each line's words start: `x`, `y` | 20, 28; 20, 38; 20, 48; 20, 62 |
+| `fuel` | where the fuel aboard is told (the second of `chart.labels` in `content/screen_words.json`, `FUEL ABOARD: ` if left out, then the number): `x`, `y`; left out, not told | none |
 | `deposits` | the first deposit at `x`, `y`; then `columns` to a row (1 to 11), `across` units apart, the rows `down` apart | 26, 72, 2, 140, 9 |
 | `nothing` | the word for no deposits | 26, 72 |
 | `message` | what mining said | 20, 132 |

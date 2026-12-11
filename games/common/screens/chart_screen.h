@@ -89,6 +89,13 @@ public:
     /// Moves the eye by `by` along the view (Hyperspeed's third cluster is viewed from 400 nearer).
     void move_eye(int by) { camera_.zoom = static_cast<std::int16_t>(camera_.zoom + by); }
     void set_fuel_cost(std::function<int(entt::entity)> cost) { fuel_cost_ = std::move(cost); }
+    /// The words that stand before the numbers the plain list tells of the chosen journey (where its
+    /// layout places them).
+    struct journey_words {
+        std::string fuel_required = "FUEL TO CROSS: ", fuel_onboard = "FUEL ABOARD: ",
+                    distance = "DISTANCE: ";
+    };
+    void set_journey_words(journey_words words) { journey_words_ = std::move(words); }
     /// A line of warning for the journey to a system that is let go (empty: none): the bar says it
     /// while the system is chosen, in place of its name.
     void set_journey_note(std::function<std::string(entt::entity)> note) {
@@ -190,6 +197,7 @@ private:
     chart::point place_in_view(const flight::flight_math& math, int x, int y, int z) const;
     void draw_below(screen_context& ctx);
     void draw_plain(screen_context& ctx);
+    void draw_journey_lines(screen_context& ctx);
     /// How the plain list is laid out: the step between lines, how many the page holds, and the
     /// position of the line at its top (the list scrolls to keep the chosen system in view). The
     /// drawing and the pointer both read it, so they cannot disagree.
@@ -231,6 +239,7 @@ private:
     std::function<state()> state_;
     std::function<chart_overlay()> overlay_;
     std::function<int(entt::entity)> fuel_cost_;
+    journey_words journey_words_;
     std::function<std::string(entt::entity)> journey_note_;
     std::optional<assets> assets_;
     std::optional<map_assets> map_;

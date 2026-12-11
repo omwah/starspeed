@@ -81,6 +81,9 @@ struct system_view_layout {
     place owner, status, position, deposits_heading;
     deposit_grid deposits;
     place nothing; ///< what is written when there are no deposits
+    /// Where the fuel aboard is told (`Fuel aboard: ` and the number), for a game that has fuel;
+    /// none (the original games' and a layout that gives no place): not told.
+    std::optional<place> fuel;
     place message; ///< what mining said
     menu_lines menu;
     /// Where the pointer is at home on the menu's lines; none (the original games'): the page is

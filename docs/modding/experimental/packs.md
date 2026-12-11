@@ -640,6 +640,15 @@ the picture panel and the table panel.
   `layouts/system_view.json` names with `picture`; `starspeed-pack check` says each system whose
   picture the page looks for and does not find). A system with no picture has the facts across the
   whole row.
+- The chart (the list of systems) tells the journey to the chosen system in the right half beside
+  the list: the fuel it needs, the fuel aboard and how far it is, with the first, second and fifth
+  of the `chart` words of `content/screen_words.json` before them (`FUEL TO CROSS: `, `FUEL
+  ABOARD: ` and `DISTANCE: ` where the pack gives none). The fuel needed is what the drive would
+  burn, the same number the chart's map shows and the journey asks for; it is drawn in the warning
+  colour when the ship has less. Nothing is told while the ship is at the chosen system. A pack's
+  own `plain` layout tells the same lines where it gives their places (see [the chart's
+  layout](layouts-chart.md)). A game that has the `travel` subsystem also has the fuel aboard in
+  the system page's facts, in the same words, under the position.
 - The talk page has a scene panel on the left and the words in a panel on the right, with the
   speaker's name above them; the replies are buttons under them, one to a row, the chosen one filled
   in the highlight colour. When there are more replies than fit, scroll arrows show to the left of

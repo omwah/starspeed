@@ -179,6 +179,12 @@ public:
     /// The page's words; each one left empty (or beyond its list) is the original games' own. Set
     /// before the page is first drawn (the menu's lines are made from them).
     void set_words(const supply::system_page_words& words);
+    /// The fuel aboard, told where the layout's `fuel` puts it (a layout without one tells none):
+    /// `words` and then what `aboard` says, asked each time the page is drawn.
+    void set_fuel_aboard(std::string words, std::function<int()> aboard) {
+        fuel_words_ = std::move(words);
+        fuel_aboard_ = std::move(aboard);
+    }
     /// What mining last said (empty before any mining).
     const std::string& message() const { return status_; }
     /// The menu's line the cursor is on, from 0.
@@ -230,6 +236,8 @@ private:
     supply::system_page_words words_;
     std::shared_ptr<const content::image> picture_;
     std::string description_;
+    std::string fuel_words_;
+    std::function<int()> fuel_aboard_;
     /// The word at `index` of `list`, or `fallback` where the list has none or it is empty.
     static std::string word(const std::vector<std::string>& list, std::size_t index,
                             std::string_view fallback);

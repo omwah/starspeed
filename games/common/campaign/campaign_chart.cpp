@@ -457,6 +457,19 @@ std::optional<screens::default_metrics> campaign::default_page_metrics() const {
     return screens::default_metrics_for(*default_pages_, font_);
 }
 
+// What stands before the numbers of a plain list's journey, and of the fuel a system page tells:
+// the game's own words where it gives them.
+screens::starmap_screen::journey_words campaign::chart_journey_words() const {
+    screens::starmap_screen::journey_words words;
+    const auto& given = chart_part().chart_text;
+    for (const auto& [at, into] : {std::pair{std::size_t{0}, &words.fuel_required},
+                                   std::pair{std::size_t{1}, &words.fuel_onboard},
+                                   std::pair{std::size_t{4}, &words.distance}})
+        if (at < given.size() && !given[at].empty())
+            *into = given[at];
+    return words;
+}
+
 std::unique_ptr<ui::screen> campaign::make_chart() {
     if (!has_subsystem(subsystem_names::chart))
         return nullptr; // (the game has no chart)
@@ -489,6 +502,7 @@ std::unique_ptr<ui::screen> campaign::make_chart() {
     chart->set_travel([this](entt::entity to, std::string& refusal) { return travel_to(to, refusal); });
     chart->set_mine([this](entt::entity system, int body) { return mine_from_chart(system, body); });
     chart->set_journey_note([this](entt::entity to) { return rules_journey_note(to); });
+    chart->set_journey_words(chart_journey_words());
     chart->set_fuel_cost([this](entt::entity to) {
         const auto shown = instruments();
         return fuel_for_journey(shown.model ? *shown.model : *ships().player_model(), to);
@@ -952,6 +966,8 @@ std::unique_ptr<ui::screen> campaign::make_system_screen(entt::entity system) {
             return result;
         });
     page->set_mined([this, system](int type) { tell_mined(system, type); });
+    // (A game that travels burns fuel, and its pages say how much is aboard, in the chart's words.)
+    const bool offers_fuel = has_subsystem(subsystem_names::travel);
     if (content_) {
         if (plain) {
             // (The page has a picture area where the pack has this system's picture, as
@@ -960,7 +976,7 @@ std::unique_ptr<ui::screen> campaign::make_system_screen(entt::entity system) {
             std::shared_ptr<const content::image> found = content_->picture(screens::default_picture_name("systems", named));
             page->set_layout(screens::default_system_view_layout(
                 *default_page_metrics(), !content_->screens().system_page.descriptions.empty(),
-                found != nullptr));
+                found != nullptr, offers_fuel));
             if (found)
                 page->set_picture(std::move(found));
             page->set_mining_offered(has_subsystem(subsystem_names::mining));
@@ -980,6 +996,13 @@ std::unique_ptr<ui::screen> campaign::make_system_screen(entt::entity system) {
             page->set_layout(given);
         }
         page->set_words(content_->screens().system_page);
+        if (offers_fuel)
+            page->set_fuel_aboard(chart_journey_words().fuel_onboard, [this] {
+                int fuel = 0;
+                for (const auto e : world_.view<trade::ship_cargo>())
+                    fuel = world_.get<trade::ship_cargo>(e).fuel;
+                return fuel;
+            });
         const auto& info = world_.get<star_system_info>(system);
         const auto& descriptions = content_->screens().system_page.descriptions;
         if (static_cast<std::size_t>(info.index) < descriptions.size())

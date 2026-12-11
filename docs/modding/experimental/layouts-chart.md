@@ -51,6 +51,22 @@ line (`x`, `y` and `words`; a refusal takes the help line's place), and the syst
 above its `bottom`, `step` apart (0: the font's line height), the chosen one after `chosen_mark` and the others after
 `other_mark`. It is drawn in the toolkit's colours.
 
+The plain chart can tell the journey to the chosen system, so that a player sees what it costs
+before going: `fuel_required` (the fuel the journey needs), `fuel_onboard` (the fuel aboard) and
+`distance` (how far the chosen system is), each `{"x": 400, "y": 76}`, the top left of its line. A
+line is told only where the layout places it, so a layout without them tells nothing, as before.
+The words before each number are the game's own, the first, second and fifth of `chart.labels` in
+`content/screen_words.json` (a game that leaves them out has `FUEL TO CROSS: `, `FUEL ABOARD: `
+and `DISTANCE: `). The fuel needed is the number the journey itself asks for (the drive's rules,
+the whole of a journey's legs where journeys must be paid), the same as the fuel line of a chart
+drawn as a map. When the ship has less fuel than that the line of the fuel needed is drawn in
+`warning_colour` (a palette entry; left out, the toolkit's warning colour, a clear red); the lines
+are drawn afresh every frame, so they follow the chosen system as the list scrolls. While the ship
+is at the chosen system no line is drawn.
+
+    "plain": {"fuel_required": {"x": 400, "y": 76}, "fuel_onboard": {"x": 400, "y": 98},
+              "distance": {"x": 400, "y": 120}, "warning_colour": 249}
+
 **The eye.** The view starts turned by `yaw` and `pitch` (65536 to a turn; 0 and 0 in the original games, which look
 along the cluster's y axis with z up the screen; a `pitch` of 49152 looks at the cluster from straight above, x across
 and y down), with the eye `zoom` back (a negative depth; left out, twice the cluster's farthest coordinate and 50 more,

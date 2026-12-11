@@ -52,9 +52,9 @@ inline constexpr const char* trade_hint = "ARROWS MOVE   RETURN CHOOSE   ESC BAC
 /// frame under them, room for the six lines the page can have, and a line of keys. With `picture`
 /// the facts take the left of their row and the system's picture, scaled to its area and framed,
 /// the right (in a narrow space it is left out). `descriptions` says whether the game describes
-/// its systems.
+/// its systems. With `fuel` the facts have a line more, for the fuel aboard.
 system_view_layout default_system_view_layout(const default_metrics& m, bool descriptions,
-                                              bool picture = false);
+                                              bool picture = false, bool fuel = false);
 
 /// The star chart as a list in `m`: a heading, the systems one to a line (the list scrolls where
 /// they are more than the page holds), and a line of keys. The chart is moved with the menu's keys.

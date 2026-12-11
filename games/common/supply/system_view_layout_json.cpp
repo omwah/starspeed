@@ -36,6 +36,13 @@ public:
                in_.number(*at, "y", 0, most, out.y, where);
     }
 
+    /// Reads `{"x", "y"}` at `key` into `out` if it is there (it is then set).
+    bool optional_place(const json& from, std::string_view key, std::optional<layout::place>& out) {
+        if (!from.contains(key))
+            return true;
+        return place(from, key, out.emplace());
+    }
+
     /// Reads `{"x", "width", "y"}` at `title`.
     bool title(const json& from, layout::centred_line& out) {
         const auto at = from.find("title");
@@ -239,6 +246,7 @@ public:
                inside(l.deposits.first, "deposits") &&
                within(l.deposits.across < w && l.deposits.down < h, "deposits") &&
                inside(l.nothing, "nothing") && inside(l.message, "message") &&
+               (!l.fuel || inside(*l.fuel, "fuel")) &&
                inside(l.menu.at, "menu") &&
                within(l.menu.at.x + l.menu.width <= w && l.menu.step < h, "menu") &&
                (!l.pointer ||
@@ -265,7 +273,8 @@ core::result<screens::system_view_layout> read_system_view_layout(std::string_vi
     layout l = screens::original_system_view_layout();
     const bool ok =
         in.keys(doc, {"space",         "shape",          "title",          "frame",
-                      "owner",         "status",         "position",       "deposits_heading",
+                      "owner",         "status",         "position",       "fuel",
+                      "deposits_heading",
                       "deposits",      "nothing",        "message",        "menu",
                       "pointer",       "colours",        "picture",        "description",
                       "font",          "hide_unvisited", "hide_unscanned", "scan_probes",
@@ -273,7 +282,7 @@ core::result<screens::system_view_layout> read_system_view_layout(std::string_vi
                 "") &&
         in.space(doc, l.space, "") && r.title(doc, l.title) && r.frame(doc, l.frame) &&
         r.place(doc, "owner", l.owner) && r.place(doc, "status", l.status) &&
-        r.place(doc, "position", l.position) &&
+        r.place(doc, "position", l.position) && r.optional_place(doc, "fuel", l.fuel) &&
         r.place(doc, "deposits_heading", l.deposits_heading) && r.deposits(doc, l.deposits) &&
         r.place(doc, "nothing", l.nothing) && r.place(doc, "message", l.message) &&
         r.menu(doc, l.menu) && r.pointer(doc, l) && r.colours(doc, l.colours) &&

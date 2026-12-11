@@ -724,6 +724,9 @@ private:
     /// distance's cost as one leg; a game whose journeys must be paid shows and asks for every
     /// leg's.
     int fuel_for_journey(const combat::ship_model& ship, entt::entity to) const;
+    /// The words before the numbers a plain chart tells of a journey (the fuel it needs, the fuel
+    /// aboard, the distance), the game's own where it has them.
+    screens::starmap_screen::journey_words chart_journey_words() const;
     /// Makes the system the chart's cursor was left on the drive's destination.
     void aim_at_chosen_system();
     /// A drive a talk has tampered with, asked for: it does not go, `ship` takes its harm, and what is said

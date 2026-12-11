@@ -713,7 +713,9 @@ TEST(system_view_layout, the_schema_names_every_key_the_reader_knows) {
     ASSERT_TRUE(in);
     const auto schema = nlohmann::json::parse(in);
     const auto& top = schema.at("properties");
-    EXPECT_EQ(top.size(), 23u);
+    EXPECT_EQ(top.size(), 24u); // (the 22 there were, `show_closed_lines` and `fuel`)
+    EXPECT_TRUE(top.contains("fuel"));
+    EXPECT_TRUE(top.contains("show_closed_lines"));
     const auto keys = [&](const char* part) {
         std::vector<std::string> out;
         for (const auto& [key, value] : top.at(part).at("properties").items())

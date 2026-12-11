@@ -127,7 +127,11 @@
         },
         "help": {"description": "Where a refusal is shown too.", "$ref": "#/$defs/words"},
         "chosen_mark": {"description": "Put before the chosen system's name.", "type": "string", "maxLength": 1000},
-        "other_mark": {"description": "Put before the others' names.", "type": "string", "maxLength": 1000}
+        "other_mark": {"description": "Put before the others' names.", "type": "string", "maxLength": 1000},
+        "fuel_required": {"description": "Where the fuel the journey to the chosen system needs is told (its left and top); left out, not told. Nothing is told while the ship is at the chosen system.", "$ref": "#/$defs/journey_place"},
+        "fuel_onboard": {"description": "Where the fuel aboard is told, with the line above.", "$ref": "#/$defs/journey_place"},
+        "distance": {"description": "Where the distance to the chosen system is told, with the lines above.", "$ref": "#/$defs/journey_place"},
+        "warning_colour": {"description": "The palette entry the fuel the journey needs is drawn in when the ship has less than that (left out: the toolkit's warning colour).", "$ref": "#/$defs/colour"}
       }
     },
     "steps": {
@@ -237,6 +241,12 @@
     "point": {
       "type": "object",
       "additionalProperties": false,
+      "properties": {"x": {"$ref": "#/$defs/place"}, "y": {"$ref": "#/$defs/place"}}
+    },
+    "journey_place": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["x", "y"],
       "properties": {"x": {"$ref": "#/$defs/place"}, "y": {"$ref": "#/$defs/place"}}
     },
     "area": {

@@ -189,7 +189,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "layouts/chart.json"
 generator = "hand-written"
-sha256 = "6d50bf1a5165f82aaaee2f8979e608411de9fc7259d30b2daae253a5206353ef"
+sha256 = "90af55d13c3299b504e2d64e96576f66e66be829f7c9c78ade4e1ae1c0b0c82d"
 licence = "CC0-1.0"
 
 [[file]]

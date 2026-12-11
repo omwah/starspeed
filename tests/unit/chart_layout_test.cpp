@@ -13,6 +13,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -755,7 +756,9 @@ TEST(chart_layout, the_schema_names_every_key_the_reader_knows) {
                 // their chart, leaves them out, and they have a test of their own.)
                 for (const auto& [key, inner] : s->at("properties").items())
                     EXPECT_TRUE(value.contains(key) || in_a_list || key == "upper" ||
-                                key == "zoom" || key == "map" || key == "adrift")
+                                key == "zoom" || key == "map" || key == "adrift" || key == "distance" ||
+                                key == "fuel_required" || key == "fuel_onboard" ||
+                                key == "warning_colour")
                         << where << " lacks " << key;
             } else if (value.is_array() && s->contains("items") && s->at("items").is_object()) {
                 for (const auto& item : value)
@@ -1595,4 +1598,165 @@ TEST(chart_map, a_layouts_adrift_mark_is_a_cross_at_a_ship_that_is_at_no_system_
     // A layout without the mark draws none.
     l.adrift_mark.reset();
     EXPECT_TRUE(crosses(rig, l).empty());
+}
+
+// ------------------------------------------------------------------ the journey told on the plain chart
+
+namespace {
+
+/// The plain layout of `moved_layout` with the journey's three lines placed.
+chart_layout journey_layout() {
+    auto l = moved_layout();
+    l.plain.fuel_required = chart_layout::point{200, 30};
+    l.plain.fuel_onboard = chart_layout::point{200, 40};
+    l.plain.distance = chart_layout::point{200, 50};
+    return l;
+}
+
+/// What the plain chart says of the journey: the text calls that start with one of the three
+/// words, by the words.
+std::map<std::string, call> told(screens::starmap_screen& map) {
+    std::map<std::string, call> out;
+    for (const auto& c : record(map, test::chart_font()))
+        if (c.kind == "text")
+            for (const char* words : {"FUEL TO CROSS: ", "FUEL ABOARD: ", "DISTANCE: "})
+                if (c.text.rfind(words, 0) == 0)
+                    out[words] = c;
+    return out;
+}
+
+} // namespace
+
+TEST(chart_layout, a_plain_chart_tells_the_fuel_the_journey_needs_the_fuel_aboard_and_the_distance) {
+    test::chart_rig rig;
+    auto map = rig.chart(journey_layout(), true);
+    // Where the ship is at the chosen system nothing is told.
+    EXPECT_TRUE(told(*map).empty());
+    // EAST is the chosen one: it costs 8, the ship holds 37 and it lies a little over 100 off.
+    ASSERT_TRUE(map->select(rig.systems[1]));
+    auto says = told(*map);
+    ASSERT_EQ(says.size(), 3u);
+    EXPECT_EQ(says["FUEL TO CROSS: "].text, "FUEL TO CROSS: 8");
+    EXPECT_EQ(says["FUEL TO CROSS: "].at[0], 200);
+    EXPECT_EQ(says["FUEL TO CROSS: "].at[1], 30);
+    EXPECT_EQ(says["FUEL ABOARD: "].text, "FUEL ABOARD: 37");
+    EXPECT_EQ(says["FUEL ABOARD: "].at[1], 40);
+    EXPECT_EQ(says["DISTANCE: "].at[1], 50);
+    EXPECT_EQ(says["DISTANCE: "].text,
+              "DISTANCE: " + std::to_string(static_cast<int>(
+                                 std::sqrt(100.0 * 100.0 + 20.0 * 20.0))));
+    const ui::theme toolkit;
+    EXPECT_EQ(says["FUEL TO CROSS: "].colour, toolkit.text);
+    // Another system: the other cost, with the same ship (the lines follow what is chosen).
+    ASSERT_TRUE(map->select(rig.systems[2]));
+    EXPECT_EQ(told(*map)["FUEL TO CROSS: "].text, "FUEL TO CROSS: 3");
+}
+
+TEST(chart_layout, a_journey_the_ship_has_not_the_fuel_for_is_told_in_the_warning_colour) {
+    test::chart_rig rig;
+    auto layout = journey_layout();
+    auto map = rig.chart(layout, true);
+    ASSERT_TRUE(map->select(rig.systems[1])); // (it costs 8)
+    const auto fuel_now = [&](screens::starmap_screen& chart, int fuel) {
+        chart.set_state([&rig, fuel] {
+            screens::starmap_screen::state s;
+            s.ship = rig.ship, s.here = rig.here;
+            s.instruments.fuel = fuel;
+            return s;
+        });
+    };
+    const ui::theme toolkit;
+    EXPECT_NE(toolkit.warning, toolkit.text);
+    EXPECT_NE(toolkit.warning, toolkit.highlight);
+    fuel_now(*map, 8); // exactly enough
+    EXPECT_EQ(told(*map)["FUEL TO CROSS: "].colour, toolkit.text);
+    fuel_now(*map, 7);
+    auto says = told(*map);
+    EXPECT_EQ(says["FUEL TO CROSS: "].colour, toolkit.warning);
+    EXPECT_EQ(says["FUEL TO CROSS: "].text, "FUEL TO CROSS: 8");
+    // Only the fuel the journey needs is warned of.
+    EXPECT_EQ(says["FUEL ABOARD: "].colour, toolkit.text);
+    EXPECT_EQ(says["FUEL ABOARD: "].text, "FUEL ABOARD: 7");
+    // A layout may name the colour.
+    layout.plain.warning_colour = 77;
+    auto own = rig.chart(layout, true);
+    fuel_now(*own, 0);
+    ASSERT_TRUE(own->select(rig.systems[1]));
+    EXPECT_EQ(told(*own)["FUEL TO CROSS: "].colour, 77);
+}
+
+TEST(chart_layout, the_games_words_stand_before_the_numbers_of_the_journey) {
+    test::chart_rig rig;
+    auto map = rig.chart(journey_layout(), true);
+    ASSERT_TRUE(map->select(rig.systems[1]));
+    map->set_journey_words({"NEEDED ", "ABOARD ", "FAR "});
+    std::map<std::string, std::string> said;
+    for (const auto& c : record(*map, test::chart_font()))
+        if (c.kind == "text")
+            said[c.text.substr(0, c.text.find(' '))] = c.text;
+    EXPECT_EQ(said["NEEDED"], "NEEDED 8");
+    EXPECT_EQ(said["ABOARD"], "ABOARD 37");
+    EXPECT_EQ(said["FAR"].rfind("FAR ", 0), 0u);
+}
+
+TEST(chart_layout, a_plain_layout_without_the_journey_places_tells_nothing_of_it) {
+    test::chart_rig rig;
+    auto map = rig.chart(moved_layout(), true);
+    ASSERT_TRUE(map->select(rig.systems[1]));
+    EXPECT_TRUE(told(*map).empty());
+    // One place alone tells one line.
+    auto only = moved_layout();
+    only.plain.fuel_onboard = chart_layout::point{200, 40};
+    auto one = rig.chart(only, true);
+    ASSERT_TRUE(one->select(rig.systems[1]));
+    const auto says = told(*one);
+    ASSERT_EQ(says.size(), 1u);
+    EXPECT_EQ(says.begin()->first, "FUEL ABOARD: ");
+    // (The original games' layout places none of the journey's lines.)
+    const auto& o = screens::original_chart_layout();
+    EXPECT_FALSE(o.plain.fuel_required);
+    EXPECT_FALSE(o.plain.fuel_onboard);
+    EXPECT_FALSE(o.plain.distance);
+    EXPECT_FALSE(o.plain.warning_colour);
+}
+
+TEST(chart_layout, a_file_places_the_journey_and_refuses_what_is_wrong_by_name) {
+    const auto read = supply::read_chart_layout(
+        R"({"plain": {"fuel_required": {"x": 200, "y": 30}, "fuel_onboard": {"x": 200, "y": 40},
+            "distance": {"x": 5, "y": 6}, "warning_colour": 249}})",
+        "layouts/chart.json");
+    ASSERT_TRUE(read) << read.error().message;
+    ASSERT_TRUE(read->plain.fuel_required);
+    EXPECT_EQ(*read->plain.fuel_required, (chart_layout::point{200, 30}));
+    EXPECT_EQ(*read->plain.fuel_onboard, (chart_layout::point{200, 40}));
+    EXPECT_EQ(*read->plain.distance, (chart_layout::point{5, 6}));
+    EXPECT_EQ(read->plain.warning_colour, std::optional<int>(249));
+    // (A file without them has none.)
+    const auto none =
+        supply::read_chart_layout(R"({"plain": {"title": {"x": 1, "y": 2}}})", "a.json");
+    ASSERT_TRUE(none) << none.error().message;
+    EXPECT_FALSE(none->plain.fuel_required);
+    EXPECT_FALSE(none->plain.warning_colour);
+    for (const auto& [text, place] : std::vector<std::pair<std::string, std::string>>{
+             {R"({"plain": {"fuel_required": {"x": 1}}})", "plain.fuel_required: 'y' is needed"},
+             {R"({"plain": {"fuel_onboard": {"x": 1, "y": 2, "z": 3}}})",
+              "plain.fuel_onboard: there is nothing called 'z'"},
+             {R"({"plain": {"distance": {"x": "a", "y": 2}}})", "plain.distance: 'x'"},
+             {R"({"plain": {"distance": {"x": 400, "y": 2}}})",
+              "plain.distance: lies outside 320 by 200"},
+             {R"({"plain": {"warning_colour": 256}})",
+              "plain: 'warning_colour' must be a whole number from 0 to 255"},
+             {R"({"plain": {"warning": 3}})", "plain: there is nothing called 'warning'"}}) {
+        const auto bad = supply::read_chart_layout(text, "layouts/chart.json");
+        ASSERT_FALSE(bad) << text;
+        EXPECT_NE(bad.error().message.find(place), std::string::npos) << bad.error().message;
+    }
+}
+
+TEST(chart_layout, the_schema_has_the_journeys_places_and_the_warning_colour_in_the_plain_chart) {
+    const auto schema = nlohmann::json::parse(
+        read_text(source_dir + "/docs/modding/schemas/chart_layout.schema.json"));
+    const auto& plain = schema.at("properties").at("plain").at("properties");
+    for (const char* key : {"fuel_required", "fuel_onboard", "distance", "warning_colour"})
+        EXPECT_TRUE(plain.contains(key)) << key;
 }

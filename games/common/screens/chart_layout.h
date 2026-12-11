@@ -100,11 +100,18 @@ struct chart_layout {
 
     /// The chart without the cockpit (a game with no cockpit picture): a heading, the systems
     /// listed by distance from `list` down to above `list_bottom` a line apart (`list_step`, or
-    /// the font's line height when 0), and a line of help, in the screen's own colours.
+    /// the font's line height when 0), and a line of help, in the screen's own colours; and where
+    /// the chosen system's journey is told, where the layout says.
     struct plain_chart {
         point title, list, help;
         int list_bottom = 0, list_step = 0;
         std::string title_words, help_words, chosen_mark, other_mark;
+        /// Where the journey to the chosen system is told: the fuel it needs, the fuel aboard and
+        /// how far it is (none: not told). Nothing is told while the ship is at the chosen system.
+        std::optional<point> fuel_required, fuel_onboard, distance;
+        /// The palette entry the fuel the journey needs is drawn in when the ship has less than it
+        /// asks (none: the toolkit's warning colour).
+        std::optional<int> warning_colour;
         friend bool operator==(const plain_chart&, const plain_chart&) = default;
     } plain;
 

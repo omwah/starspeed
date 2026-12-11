@@ -186,6 +186,12 @@ bool check_places(const chart_layout& l, sequence::json_reader& r) {
     for (const auto& [place, name] : places)
         if (!point_in(*place, w, h, name))
             return false;
+    for (const auto& [place, name] :
+         {std::pair{&p.fuel_required, "plain.fuel_required"},
+          std::pair{&p.fuel_onboard, "plain.fuel_onboard"},
+          std::pair{&p.distance, "plain.distance"}})
+        if (*place && !point_in(**place, w, h, name))
+            return false;
     if (l.map && !point_in(l.map->at, w, h, "map"))
         return false;
     if (!area_in(l.view, "view") || !area_in(l.below.at, "below"))
@@ -326,10 +332,34 @@ core::result<screens::chart_layout> read_chart_layout(std::string_view text,
     if (const auto plain = in.find("plain"); plain != in.end()) {
         auto& p = l.plain;
         const std::string w = "plain";
-        if (!r.keys(*plain, {"title", "list", "help", "chosen_mark", "other_mark"}, w) ||
+        if (!r.keys(*plain,
+                    {"title", "list", "help", "chosen_mark", "other_mark", "fuel_required",
+                     "fuel_onboard", "distance", "warning_colour"},
+                    w) ||
             !r.words(*plain, "chosen_mark", p.chosen_mark, w) ||
             !r.words(*plain, "other_mark", p.other_mark, w))
             return failed();
+        // The journey's lines: each is told only where the layout places it, `x` and `y` both given.
+        for (const auto& [key, into] : {std::pair{"fuel_required", &p.fuel_required},
+                                        std::pair{"fuel_onboard", &p.fuel_onboard},
+                                        std::pair{"distance", &p.distance}}) {
+            const auto it = plain->find(key);
+            if (it == plain->end())
+                continue;
+            const std::string here = w + "." + key;
+            chart_layout::point at;
+            if (!r.keys(*it, {"x", "y"}, here) ||
+                !r.number(*it, "x", 0, most - 1, at.x, here, true) ||
+                !r.number(*it, "y", 0, most - 1, at.y, here, true))
+                return failed();
+            *into = at;
+        }
+        if (plain->contains("warning_colour")) {
+            int entry = 0;
+            if (!c.colour(*plain, "warning_colour", entry, w))
+                return failed();
+            p.warning_colour = entry;
+        }
         for (const auto& [key, at, words] : {std::tuple{"title", &p.title, &p.title_words},
                                              std::tuple{"help", &p.help, &p.help_words}}) {
             const auto it = plain->find(key);

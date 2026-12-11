@@ -453,6 +453,8 @@ void system_screen::draw(screen_context& ctx) {
         draw_default_panel(r, c, L.frame);
     else
         ui::draw_frame(r, {}, L.frame, c.frame);
+    if (L.fuel && fuel_aboard_)
+        at(*L.fuel, fuel_words_ + std::to_string(fuel_aboard_()), c.text);
     if (!known) {
         // (All that is known of a place the ship has not been to is where it lies.)
         at(L.position,

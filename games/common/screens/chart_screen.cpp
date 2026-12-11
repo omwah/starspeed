@@ -612,10 +612,42 @@ void starmap_screen::draw_plain(screen_context& ctx) {
         r.draw_text({}, ctx.font, line, plain.list.x, y,
                     (p == position_ ? plain.chosen_mark : plain.other_mark) + s.name);
     }
+    draw_journey_lines(ctx);
     render::text_style help;
     help.fg = ctx.colors.dim;
     r.draw_text({}, ctx.font, help, plain.help.x, plain.help.y,
                 status_.empty() ? plain.help_words : status_);
+}
+
+void starmap_screen::draw_journey_lines(screen_context& ctx) {
+    const auto& plain = layout_.plain;
+    if (systems_.empty() || !(plain.fuel_required || plain.fuel_onboard || plain.distance))
+        return;
+    // (The chosen system is told afresh each time it is drawn, whatever has moved the choice; at
+    // the system itself there is no journey to tell of.)
+    const auto st = current_state();
+    const auto& there = env_.world.get<star_system_info>(systems_[selected_]);
+    if (there.x == st.ship[0] && there.y == st.ship[1] && there.z == st.ship[2])
+        return;
+    auto& r = ctx.renderer;
+    auto tell = [&](const std::optional<chart_layout::point>& at, const std::string& words,
+                    int number, render::color_index colour) {
+        if (!at)
+            return;
+        render::text_style style;
+        style.fg = colour;
+        r.draw_text({}, ctx.font, style, at->x, at->y, words + std::to_string(number));
+    };
+    // What the journey needs is what the travel asks of the ship (the same sum the chart's map and
+    // the drive use); a ship with less is told so in the warning colour.
+    const int needed = cost_of_selected(), aboard = st.instruments.fuel;
+    const auto warning = plain.warning_colour ? static_cast<render::color_index>(*plain.warning_colour)
+                                              : ctx.colors.warning;
+    if (fuel_cost_)
+        tell(plain.fuel_required, journey_words_.fuel_required, needed,
+             aboard < needed ? warning : ctx.colors.text);
+    tell(plain.fuel_onboard, journey_words_.fuel_onboard, aboard, ctx.colors.text);
+    tell(plain.distance, journey_words_.distance, distance_between(there, st.ship), ctx.colors.text);
 }
 
 chart::point starmap_screen::place_in_view(const flight::flight_math& math, int x, int y,

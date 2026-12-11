@@ -28,7 +28,7 @@ default_metrics default_metrics_for(const default_page_frame& frame, const conte
 }
 
 system_view_layout default_system_view_layout(const default_metrics& m, bool descriptions,
-                                              bool picture) {
+                                              bool picture, bool fuel) {
     system_view_layout l;
     const int W = m.space.width, H = m.space.height, row = m.row, text = m.text;
     const int mg = m.margin, pd = m.pad;
@@ -42,8 +42,8 @@ system_view_layout default_system_view_layout(const default_metrics& m, bool des
         bool merged = false, hint = true;
         int deposits = 1, description = 0;
     };
-    const auto facts_rows = [](const plan& p) {
-        return (p.merged ? 2 : 3) + 1 + p.deposits + p.description + 1;
+    const auto facts_rows = [fuel](const plan& p) {
+        return (p.merged ? 2 : 3) + (fuel ? 1 : 0) + 1 + p.deposits + p.description + 1;
     };
     const auto facts_height = [&](const plan& p) { return 2 * pd + facts_rows(p) * row; };
     const int menu_height = 2 * pd + 6 * row;
@@ -93,6 +93,8 @@ system_view_layout default_system_view_layout(const default_metrics& m, bool des
     else
         l.status = {ix, y += row};
     l.position = {ix, y += row};
+    if (fuel)
+        l.fuel = system_view_layout::place{ix, y += row};
     l.deposits_heading = {ix, y += row};
     const int columns = inner >= 40 * m.glyph ? 2 : 1;
     l.deposits = {{ix + 2 * m.glyph, y + row}, columns, inner / columns, row};
@@ -129,6 +131,12 @@ chart_layout default_chart_layout(const default_metrics& m) {
     plain.help_words = chart_hint;
     plain.chosen_mark = "> ";
     plain.other_mark = "  ";
+    // The chosen system's journey is told in the right half beside the list, from its top (a
+    // narrow page has less room, but the names are short).
+    const int right = m.space.width / 2;
+    plain.fuel_required = {right, plain.list.y};
+    plain.fuel_onboard = {right, plain.list.y + m.row};
+    plain.distance = {right, plain.list.y + 2 * m.row};
     l.menu_keys = true;
     return l;
 }

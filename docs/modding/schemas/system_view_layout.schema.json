@@ -31,6 +31,7 @@
     "owner": {"description": "The owner's line (default 20, 28).", "$ref": "#/$defs/place"},
     "status": {"description": "The status line (default 20, 38).", "$ref": "#/$defs/place"},
     "position": {"description": "The position line (default 20, 48).", "$ref": "#/$defs/place"},
+    "fuel": {"description": "Where the fuel aboard is told (the chart's `fuel aboard` words and the number); left out, not told.", "$ref": "#/$defs/place"},
     "deposits_heading": {"description": "The deposits' heading (default 20, 62).", "$ref": "#/$defs/place"},
     "deposits": {
       "description": "The list of deposits: the first at x, y, then `columns` to a row, `across` units apart, the rows `down` apart (default 26, 72, 2, 140, 9).",

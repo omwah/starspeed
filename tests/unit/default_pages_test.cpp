@@ -9,6 +9,8 @@
 #include "games/common/screens/default_pages.h"
 #include "games/common/screens/screens.h"
 #include "games/common/session.h"
+#include "games/common/supply/system_view_layout_json.h"
+#include "games/common/trade/trade_components.h"
 #include "games/common/ui/ui.h"
 #include "games/common/world/components.h"
 #include "render/indexed_renderer.h"
@@ -1332,4 +1334,198 @@ TEST(default_pages_arrangement, the_talk_page_draws_scroll_arrows_only_for_repli
     click(t.s);
     EXPECT_EQ(t.talk->runner().node(), 0);
     EXPECT_EQ(t.talk->chosen_reply(), 3);
+}
+
+// ------------------------------------------------------------------ the journey on the default chart
+
+namespace {
+
+/// The number after `words` in the text drawn by a page (-1: the words are not on it).
+int number_after(const std::vector<call>& words, std::string_view start) {
+    for (const auto& c : words)
+        if (c.text.starts_with(start))
+            return std::stoi(c.text.substr(start.size()));
+    return -1;
+}
+
+const call* line_starting(const std::vector<call>& words, std::string_view start) {
+    for (const auto& c : words)
+        if (c.text.starts_with(start))
+            return &c;
+    return nullptr;
+}
+
+void put_fuel(loaded& run, int fuel) {
+    for (const auto e : run.game->world().view<trade::ship_cargo>())
+        run.game->world().get<trade::ship_cargo>(e).fuel = fuel;
+}
+
+} // namespace
+
+TEST(default_pages, the_default_chart_tells_the_fuel_the_journey_needs_and_the_fuel_aboard) {
+    loaded run(make_pack("fuel_chart", head + hd_display, cluster_of(6)));
+    ASSERT_NE(run.game, nullptr);
+    run.go_to("System0");
+    session s(run.game->font(), ui::default_bindings());
+    auto made = run.game->make_chart();
+    auto* chart = dynamic_cast<screens::starmap_screen*>(made.get());
+    ASSERT_NE(chart, nullptr);
+    s.screens().push(std::move(made));
+    // A new game's ship starts a little way off its home system (which the cursor is on), so
+    // even that is a journey with a cost.
+    auto words = run.draw(*chart);
+    EXPECT_GT(number_after(words, "FUEL TO CROSS: "), 0);
+    EXPECT_GT(number_after(words, "DISTANCE: "), 0);
+    s.tap("key:down");
+    words = run.draw(*chart);
+    const int tank = run.game->data().numbers.tank;
+    EXPECT_EQ(number_after(words, "FUEL ABOARD: "), tank);
+    const int needed = number_after(words, "FUEL TO CROSS: ");
+    EXPECT_GT(needed, 0);
+    EXPECT_GT(number_after(words, "DISTANCE: "), 0);
+    // They stand in the page, beside the list and one under another.
+    const auto* required = line_starting(words, "FUEL TO CROSS: ");
+    const auto* aboard = line_starting(words, "FUEL ABOARD: ");
+    const auto* distance = line_starting(words, "DISTANCE: ");
+    ASSERT_TRUE(required && aboard && distance);
+    EXPECT_EQ(required->x, aboard->x);
+    EXPECT_EQ(required->x, distance->x);
+    EXPECT_LT(required->y, aboard->y);
+    EXPECT_LT(aboard->y, distance->y);
+    for (const auto* line : {required, aboard, distance})
+        EXPECT_TRUE(inside(chart->layout(), line->x, line->y, 1, run.game->font().rows_in_units()));
+    // The numbers follow the system chosen.
+    s.tap("key:down");
+    const int next = number_after(run.draw(*chart), "FUEL TO CROSS: ");
+    EXPECT_GT(next, 0);
+}
+
+TEST(default_pages, a_journey_the_ship_cannot_pay_for_is_warned_of_where_the_travel_refuses_it) {
+    loaded run(make_pack("fuel_warning", head + hd_display, cluster_of(6)));
+    ASSERT_NE(run.game, nullptr);
+    run.go_to("System0");
+    session s(run.game->font(), ui::default_bindings());
+    auto made = run.game->make_chart();
+    auto* chart = dynamic_cast<screens::starmap_screen*>(made.get());
+    ASSERT_NE(chart, nullptr);
+    s.screens().push(std::move(made));
+    s.tap("key:down");
+    const ui::theme toolkit;
+    const int needed = number_after(run.draw(*chart), "FUEL TO CROSS: ");
+    ASSERT_GT(needed, 1);
+    // One short: the line is in the warning colour (the fuel aboard is not), and travelling is
+    // refused (the help line says so in place of the keys).
+    put_fuel(run, needed - 1);
+    auto words = run.draw(*chart);
+    EXPECT_EQ(line_starting(words, "FUEL TO CROSS: ")->colour, toolkit.warning);
+    EXPECT_EQ(line_starting(words, "FUEL ABOARD: ")->colour, toolkit.text);
+    EXPECT_EQ(number_after(words, "FUEL ABOARD: "), needed - 1);
+    EXPECT_EQ(number_after(words, "FUEL TO CROSS: "), needed);
+    // Enough: the line is as the others.
+    put_fuel(run, needed);
+    words = run.draw(*chart);
+    EXPECT_EQ(line_starting(words, "FUEL TO CROSS: ")->colour, toolkit.text);
+}
+
+TEST(default_pages, the_games_own_chart_words_stand_before_the_numbers_of_the_default_chart) {
+    const auto dir = make_pack("fuel_words", head + hd_display, cluster_of(6));
+    fs::create_directories(dir / "content");
+    std::ofstream(dir / "content/screen_words.json")
+        << R"({"chart": {"labels": ["Burn: ", "Tank: ", "?", "...", "Reach: "]}})";
+    loaded run(dir);
+    ASSERT_NE(run.game, nullptr);
+    run.go_to("System0");
+    session s(run.game->font(), ui::default_bindings());
+    auto made = run.game->make_chart();
+    auto* chart = dynamic_cast<screens::starmap_screen*>(made.get());
+    ASSERT_NE(chart, nullptr);
+    s.screens().push(std::move(made));
+    s.tap("key:down");
+    const auto words = run.draw(*chart);
+    EXPECT_GT(number_after(words, "Burn: "), 0);
+    EXPECT_GT(number_after(words, "Tank: "), 0);
+    EXPECT_GT(number_after(words, "Reach: "), 0);
+    EXPECT_EQ(line_starting(words, "FUEL TO CROSS: "), nullptr);
+}
+
+TEST(default_pages, the_default_system_page_tells_the_fuel_aboard_and_a_game_that_cannot_travel_does_not) {
+    {
+        loaded run(make_pack("fuel_page", head + hd_display));
+        ASSERT_NE(run.game, nullptr);
+        run.go_to("Brine");
+        auto page = run.game->make_page_here();
+        auto* view = dynamic_cast<screens::system_screen*>(page.get());
+        ASSERT_NE(view, nullptr);
+        ASSERT_TRUE(view->layout_record().fuel);
+        EXPECT_EQ(number_after(run.draw(*view), "FUEL ABOARD: "), run.game->data().numbers.tank);
+        put_fuel(run, 17);
+        EXPECT_EQ(number_after(run.draw(*view), "FUEL ABOARD: "), 17);
+    }
+    {
+        // (A game with no travel burns no fuel and says nothing of it.)
+        loaded run(make_pack("fuel_none", head + "subsystems = [\"chart\"]\n" + hd_display));
+        ASSERT_NE(run.game, nullptr);
+        run.go_to("Brine");
+        auto page = run.game->make_page_here();
+        auto* view = dynamic_cast<screens::system_screen*>(page.get());
+        ASSERT_NE(view, nullptr);
+        EXPECT_FALSE(view->layout_record().fuel);
+        EXPECT_EQ(line_starting(run.draw(*view), "FUEL ABOARD: "), nullptr);
+    }
+}
+
+TEST(default_pages, a_layout_the_pack_gives_for_the_system_page_places_the_fuel_only_if_it_says) {
+    const auto place = [](const std::string& json) {
+        return supply::read_system_view_layout(json, "layouts/system_view.json");
+    };
+    const auto without = place("{}");
+    ASSERT_TRUE(without) << without.error().message;
+    EXPECT_FALSE(without->fuel);
+    const auto with = place(R"({"fuel": {"x": 20, "y": 90}})");
+    ASSERT_TRUE(with) << with.error().message;
+    ASSERT_TRUE(with->fuel);
+    EXPECT_EQ(with->fuel->x, 20);
+    EXPECT_EQ(with->fuel->y, 90);
+    for (const auto& [text, why] : std::vector<std::pair<std::string, std::string>>{
+             {R"({"fuel": {"x": 20, "z": 1}})", "'fuel'"},
+             {R"({"fuel": {"x": 4000, "y": 1}})", "'fuel'"}}) {
+        const auto bad = place(text);
+        ASSERT_FALSE(bad) << text;
+        EXPECT_NE(bad.error().message.find(why), std::string::npos) << bad.error().message;
+    }
+}
+
+TEST(example_pack_chart, the_small_trade_chart_tells_the_journey_with_the_packs_own_words) {
+    const auto dir = test_files::temp_root() / "default_pages_small_trade";
+    fs::remove_all(dir);
+    fs::copy(fs::path(STARSPEED_SOURCE_DIR) / "packs/examples/small-trade", dir,
+             fs::copy_options::recursive);
+    loaded run(dir);
+    ASSERT_NE(run.game, nullptr);
+    run.go_to("Lantern");
+    session s(run.game->font(), ui::default_bindings());
+    auto made = run.game->make_chart();
+    auto* chart = dynamic_cast<screens::starmap_screen*>(made.get());
+    ASSERT_NE(chart, nullptr);
+    s.screens().push(std::move(made));
+    s.tap("key:down");
+    const auto words = run.draw(*chart);
+    const auto* required = line_starting(words, "Fuel to cross: ");
+    ASSERT_NE(required, nullptr);
+    EXPECT_GT(number_after(words, "Fuel to cross: "), 0);
+    EXPECT_GT(number_after(words, "Fuel aboard: "), 0);
+    EXPECT_GT(number_after(words, "Distance: "), 0);
+    EXPECT_EQ(required->x, 380);
+    EXPECT_EQ(required->y, 76);
+    // The line is warned of exactly where the journey is refused: one unit short, the colour is
+    // the warning's and the help line says the pack's refusal; with enough, neither.
+    const int needed = number_after(words, "Fuel to cross: ");
+    const ui::theme toolkit;
+    put_fuel(run, needed - 1);
+    EXPECT_EQ(line_starting(run.draw(*chart), "Fuel to cross: ")->colour, toolkit.warning);
+    s.tap("key:return");
+    ASSERT_EQ(s.screens().top(), chart);
+    EXPECT_TRUE(drawn(run.draw(*chart), "Not enough fuel to cross."));
+    put_fuel(run, needed);
+    EXPECT_EQ(line_starting(run.draw(*chart), "Fuel to cross: ")->colour, toolkit.text);
 }

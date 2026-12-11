@@ -24,6 +24,7 @@ struct theme {
     render::color_index background = 241;
     render::color_index panel = 242;  ///< the fill of a panel (the default pages)
     render::color_index button = 243; ///< the fill of a button that is not chosen (the default pages)
+    render::color_index warning = 251; ///< what is wrong and will not do (a journey that cannot be paid)
 };
 
 /// The bindings the toolkit's actions use by default: arrows and Enter/Escape on the keyboard,
