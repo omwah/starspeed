@@ -1,0 +1,62 @@
+#pragma once
+// Where a text that is not JSON goes wrong, told so that a person can find the place: the line,
+// the column and the words around it. Shared by the readers of a game's and a pack's files.
+
+#include <algorithm>
+#include <cstddef>
+#include <nlohmann/json.hpp>
+#include <string>
+#include <string_view>
+
+namespace starspeed::core {
+
+/// The part of a line of `text` near the byte `at` (counted from 0), cut to a short run: some
+/// words before it and a few after, on one line, with the ends marked by "..." where it is cut.
+inline std::string json_excerpt(std::string_view text, std::size_t at) {
+    constexpr std::size_t before = 24, after = 10;
+    at = std::min(at, text.empty() ? std::size_t{0} : text.size() - 1);
+    std::size_t from = at, to = at;
+    while (from > 0 && at - from < before && text[from - 1] != '\n')
+        --from;
+    while (to < text.size() && to - at < after && text[to] != '\n')
+        ++to;
+    std::string out(text.substr(from, to - from));
+    while (!out.empty() && (out.back() == '\r'))
+        out.pop_back();
+    const bool cut_front = from > 0 && text[from - 1] != '\n';
+    const bool cut_back = to < text.size() && text[to] != '\n';
+    return (cut_front ? "..." : "") + out + (cut_back ? "..." : "");
+}
+
+/// What to add after "is not JSON" for `text`, which a JSON parser refused: " (line 3, column 7,
+/// <what the parser says>, near `<the words there>`)". Empty when `text` is JSON after all.
+inline std::string json_fault_note(std::string_view text) {
+    try {
+        (void)nlohmann::json::parse(text.begin(), text.end());
+        return {};
+    } catch (const nlohmann::json::parse_error& bad) {
+        // (`byte` counts the characters the parser had read when it stopped, from 1.)
+        const std::size_t read = std::min<std::size_t>(bad.byte, text.size());
+        std::size_t line = 1, column = 0;
+        for (std::size_t i = 0; i < read; ++i) {
+            if (text[i] == '\n') {
+                ++line;
+                column = 0;
+            } else {
+                ++column;
+            }
+        }
+        // The parser's own words, after its "parse error at line L, column C: ".
+        std::string what = bad.what();
+        if (const auto at = what.find("parse error"); at != std::string::npos)
+            if (const auto colon = what.find(": ", at); colon != std::string::npos)
+                what = what.substr(colon + 2);
+        std::string out = " (line " + std::to_string(line) + ", column " +
+                          std::to_string(std::max<std::size_t>(column, 1)) + ", " + what;
+        if (!text.empty())
+            out += ", near `" + json_excerpt(text, read == 0 ? 0 : read - 1) + "`";
+        return out + ")";
+    }
+}
+
+} // namespace starspeed::core

@@ -68,6 +68,12 @@ A click takes the place under the pointer; the arrow keys move along `moves`; Re
 The words are drawn in the species' font of the `talk` fonts, the labels in the font `label_font` names; the buttons'
 picture is `buttons_picture`.
 
+The window does not wrap a line: each line of a node's `prose` is drawn from `text_x` as it is given and what lies
+past the window's right edge (`window`'s `x` plus its width) is cut off, and the lines below the first
+`text_depth` / (a line's height) + 1 are reached only by scrolling. `starspeed-pack check` measures every line of the
+`words/*.json` of a game's conversations, and every choice's label against its button, and warns of each that does
+not fit, naming the file, the node, the line and by how many units (see [the pack tool](pack-tool.md)).
+
 ## Checks
 
 The file is read as the game starts. A key that is not known, a value of the wrong kind or out of range, a part that

@@ -1,5 +1,6 @@
 #include "games/common/screens/trade_page_record.h"
 
+#include "core/json_fault.h"
 #include "games/common/trade/trade.h"
 
 #include <algorithm>
@@ -582,7 +583,7 @@ read_trade_page_record(std::string_view text, const std::string& file, std::size
     record_reader r(file, items);
     trade_page::assets out;
     if (in.is_discarded())
-        return core::fail(core::errc::invalid, file + ": is not JSON");
+        return core::fail(core::errc::invalid, file + ": is not JSON" + core::json_fault_note(text));
     // (Whether the page has the values view decides which other keys it needs.)
     if (in.is_object() && in.contains("values_view")) {
         const auto& flag = in.at("values_view");

@@ -82,6 +82,10 @@ one, has nothing written. The line is broken at spaces to `width` units and cut 
 
 Its other words are the game's own and are not part of the layout.
 
+`starspeed-pack check` also warns when the `status` line lies over a place of the list of deposits (the places are
+`deposits.x`, `deposits.y`, `columns` to a row, `across` and `down` apart, as many as the game's `rules/systems.json`
+gives `places`, 11 without it), giving the two rectangles as `[x, y, width, height]`.
+
 Open this page by itself from a game's flow with the screen name `system_view` and a system (`.system`); see
 [game flow](game-flow.md). The name is in the catalogue beside `system_page` (the chart with the system's
 information up), belongs to the `chart` subsystem and needs cluster 1.
@@ -97,7 +101,7 @@ original games' word. The [schema](../schemas/screen_words.schema.json) lists ev
 | `owner`, `status`, `position`, `deposits` | what stands before the owner's name, the kind of place, the position, and the deposits' heading | `OWNER: `, `STATUS: `, `POSITION: `, `DEPOSITS:` |
 | `nobody` | the owner of a place that has none | `NONE` |
 | `kinds` | up to three words for a home, a colony and an uninhabited place | `HOME`, `COLONY`, `UNINHABITED` |
-| `deposit_kinds` | up to 32: what each kind of deposit is called, by its number | `TYPE n` |
+| `deposit_kinds` | up to 32: what each kind of deposit is called, by its number (`starspeed-pack check` warns of a kind of `rules/systems.json` that has no name here) | `TYPE n` |
 | `mined_mark` | what follows a deposit that is mined | ` (MINED)` |
 | `nothing` | what is written when the place has no deposit | `NOTHING` |
 | `menu` | up to six: what stands before the owner's name on the talking and trading lines, then the mining, flying, ship and leaving lines | `TALK TO `, `TRADE WITH `, `MINE A DEPOSIT`, `FLY`, `VIEW SHIP`, `LEAVE` |

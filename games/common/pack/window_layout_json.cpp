@@ -1,5 +1,6 @@
 #include "games/common/pack/window_layout_json.h"
 
+#include "core/json_fault.h"
 #include "games/common/sequence/front_json.h"
 
 #include <algorithm>
@@ -259,7 +260,7 @@ core::result<screens::window_pages_layout> read_window_pages_layout(std::string_
     sequence::json_reader read(file);
     const auto in = nlohmann::json::parse(text, nullptr, false);
     if (in.is_discarded())
-        return core::fail(core::errc::invalid, file + ": is not JSON");
+        return core::fail(core::errc::invalid, file + ": is not JSON" + core::json_fault_note(text));
     screens::window_pages_layout out;
     if (!read.keys(in,
                    {"space", "shape", "window", "backdrop", "clear", "menu", "file_dialog",

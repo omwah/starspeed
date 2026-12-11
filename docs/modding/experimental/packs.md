@@ -719,7 +719,9 @@ the picture panel and the table panel.
   keys. The chosen list has the highlighted frame; the chosen line or button is filled.
 
 A default menu offers only what the game has and what can apply: no `Mine a deposit` without the `mining`
-subsystem, no `Fly` without `fights` and a cockpit (the cockpit's picture and the ship's models), no `View ship`
+subsystem, no `Fly` without `fights` and a cockpit (the cockpit's picture and the ship's models; the line opens the
+cockpit at the system, which a game that names no cockpit species, `fights.cockpit` of `game.json`, cannot make: the
+line does nothing there and `starspeed --walk` says so), no `View ship`
 without `ship` and the models, no `Talk to` or `Trade with` at a system whose owner has no conversation or prices
 (or in a game without `talks` or `trade`). Such a line is not shown, not dimmed; `Leave` is always there. The first
 line highlighted is the first that works. The menu is made to hold its six lines at most, so it fits whatever the game

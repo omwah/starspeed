@@ -1,5 +1,7 @@
 #include "games/common/supply/words_json.h"
 
+#include "core/json_fault.h"
+
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -186,7 +188,10 @@ core::result<void> apply(const vfs::vfs& files, const std::string& family, T& wo
         const std::string where = layer.origin + ": " + path;
         const auto patch = json::parse(layer.data.begin(), layer.data.end(), nullptr, false);
         if (patch.is_discarded())
-            return core::fail(core::errc::bad_format, where + " is not JSON");
+            return core::fail(core::errc::bad_format, where + " is not JSON" +
+                                core::json_fault_note(std::string_view(
+                                    reinterpret_cast<const char*>(layer.data.data()),
+                                    layer.data.size())));
         if (auto ok = patch_words(form, patch, where); !ok)
             return ok;
     }

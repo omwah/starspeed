@@ -44,6 +44,15 @@ fs::path copy_of_pack(const std::string& name) {
     return to;
 }
 
+/// A copy of the example pack `name` (of packs/examples), in a folder of this test's, to change.
+fs::path copy_of_example(const std::string& name) {
+    const fs::path to = starspeed::test_files::temp_root() / "walk" / ("example_" + name);
+    fs::remove_all(to);
+    fs::create_directories(to.parent_path());
+    fs::copy(source / "packs/examples" / name, to, fs::copy_options::recursive);
+    return to;
+}
+
 /// Runs the program on `pack` with `options`; what it printed goes to `out`.
 int launch(const fs::path& pack, const std::string& options, std::string& out) {
     const fs::path work = starspeed::test_files::temp_root() / "walk" / "run";
@@ -140,6 +149,61 @@ TEST(pack_walk, a_complete_ending_is_made) {
     std::string said;
     EXPECT_EQ(launch(pack, "--walk", said), 0) << said;
     EXPECT_NE(said.find("walk: ending: made"), std::string::npos) << said;
+}
+
+TEST(pack_walk, the_walk_of_a_flying_pack_makes_the_cockpit_the_page_of_flying_and_the_engine_room) {
+    const auto pack = copy_of_example("small-flight");
+    std::string said;
+    EXPECT_EQ(launch(pack, "--walk", said), 0) << said;
+    for (const char* line :
+         {"walk: cockpit: made", "walk: flat_flight: made", "walk: engine_room: made"})
+        EXPECT_NE(said.find(line), std::string::npos) << line << "\n" << said;
+}
+
+TEST(pack_walk, a_game_that_has_no_flying_parts_has_them_left_out_and_that_is_not_a_failure) {
+    const auto pack = copy_of_example("small-trade");
+    std::string said;
+    EXPECT_EQ(launch(pack, "--walk", said), 0) << said;
+    for (const char* line : {"walk: cockpit: left out", "walk: flat_flight: left out",
+                             "walk: engine_room: left out"})
+        EXPECT_NE(said.find(line), std::string::npos) << line << "\n" << said;
+}
+
+TEST(pack_walk, a_game_with_fights_and_no_cockpit_species_fails_the_walk_naming_what_to_give) {
+    const auto pack = copy_of_example("small-flight");
+    write(pack / "game.json", "{\"rules\": {\"journeys_must_be_paid\": true}}");
+    std::string said;
+    EXPECT_EQ(launch(pack, "--walk", said), 1) << said;
+    EXPECT_NE(said.find("walk: cockpit: not made"), std::string::npos) << said;
+    EXPECT_NE(line_with(said, "walk: flat_flight").find("fights.cockpit"), std::string::npos)
+        << said;
+}
+
+TEST(pack_walk, a_screen_made_that_is_all_one_colour_fails_the_walk_naming_it_and_its_size) {
+    const auto pack = copy_of_example("small-trade");
+    // (A page whose ground, words and frame are the one colour draws nothing a player could read.)
+    write(pack / "layouts/system_view.json",
+          "{\"space\": [640, 360], \"shape\": \"square\","
+          " \"title\": {\"x\": 0, \"width\": 640, \"y\": 8},"
+          " \"frame\": {\"x\": 16, \"y\": 34, \"width\": 608, \"height\": 214},"
+          " \"owner\": {\"x\": 28, \"y\": 46}, \"status\": {\"x\": 28, \"y\": 62},"
+          " \"position\": {\"x\": 28, \"y\": 78},"
+          " \"deposits_heading\": {\"x\": 28, \"y\": 164},"
+          " \"deposits\": {\"x\": 36, \"y\": 182, \"columns\": 1, \"across\": 140,"
+          " \"down\": 14},"
+          " \"nothing\": {\"x\": 36, \"y\": 182}, \"message\": {\"x\": 28, \"y\": 214},"
+          " \"menu\": {\"x\": 30, \"y\": 272, \"width\": 240, \"step\": 16},"
+          " \"colours\": {\"background\": 5, \"text\": 5, \"dim\": 5, \"highlight\": 5,"
+          " \"highlight_text\": 5, \"frame\": 5}}");
+    std::string said;
+    EXPECT_EQ(launch(pack, "--walk", said), 1) << said;
+    const auto line = line_with(said, "walk: system_view (Lantern)");
+    EXPECT_NE(line.find("not made: the picture is a single colour over its whole "),
+              std::string::npos)
+        << said;
+    EXPECT_NE(line.find(" by "), std::string::npos) << line;
+    // (The screens that draw something are made all the same.)
+    EXPECT_NE(said.find("walk: chart: made"), std::string::npos) << said;
 }
 
 TEST(pack_walk, the_walk_does_not_mix_with_the_other_ways_of_running) {

@@ -5,19 +5,22 @@ smallest pack that starts. It is built with the game (`starspeed-pack` next to `
 game itself loads a pack with, so a pack it passes is a pack the game reads, and a file it refuses is refused for the
 reason the game would give.
 
-    starspeed-pack check <dir> [--provenance <ledger.toml>]
+    starspeed-pack check <dir> [--provenance <ledger.toml>] [--unused <trace>...]
     starspeed-pack new <dir>
 
 | Exit status | Meaning |
 |---|---|
-| 0 | nothing is wrong (`new`: the pack was written) |
+| 0 | nothing is wrong (`new`: the pack was written); warnings may have been printed |
 | 1 | problems were found (printed, one to a line), or `new` could not write the pack |
 | 2 | the command line is not understood (the usage is printed) |
 
 ## `check`
 
 Prints one line for each problem, in the form `file: place: what`: the file as a path in the pack, the place in it (a
-key, a page, a step, a node, or `(file)` for the whole of it) and what is wrong. It reads and judges:
+key, a page, a step, a node, or `(file)` for the whole of it) and what is wrong. A **warning** is printed as `warning:
+file: place: what`: the game runs with it (words that are cut off on the screen, a name the page cannot say, a file
+nothing reads), so it does not make the check fail (the exit status is 0 if there are only warnings), and a pack that
+is clean has none. It reads and judges:
 
 - **`game.toml`**: the keys, their kinds and ranges, the `module` named, the `script` and the bundled `mods` (each with a
   readable `mod.toml`, ids not repeated).
@@ -79,10 +82,51 @@ key, a page, a step, a node, or `(file)` for the whole of it) and what is wrong.
 - **Strings that fit**: the text of a menu line must be no wider than the page's `lines.width` in the `body` font,
   and any words put on a menu page or in a sequence must lie inside the page's space, by the place they are put
   against (left, centre or right).
+- **Talk that fits its window** (warnings): the `words/*.json` of the game's conversations are measured against
+  `layouts/talk.json`, in the species' font of `fonts/talk.json` (the conversation index's `font`, else the species' number
+  less 2, as the game takes it; a words file the index does not name is measured in the first). The translator draws
+  each line of a node's `prose` as it is given, from `text_x` to the window's right edge, and does not wrap it, so:
+  a line that ends past the window's right edge is told with its node, the line, its width and by how much it is too
+  wide (`words/kethri.json: nodes[1] ('hub') prose line 2: '...' is 482 units wide in the 'talk' font: it starts at x
+  338 and ends at 820, past the window's right edge, 632, by 188 units, and the end of the line is cut off`; a `prose`
+  that is one text is one line unless it has `\r` in it, as the game takes it); a node with more lines than the window
+  shows (`text_depth` over the font's line height, plus one) is told that the rest is reached only by scrolling; and a
+  choice's label that ends past the right edge of its button (from where `left_label` or the right-hand label's place
+  starts it, in the layout's `label_font`) is told by the node and the side. A game with no `layouts/talk.json` is not
+  measured. Words the game puts into a line when it is shown are measured as written. At most twelve places of a
+  file are told, then how many more there are.
+- **The system page's deposits** (warnings): each kind of deposit that `rules/systems.json` names and
+  `system_page.deposit_kinds` of `content/screen_words.json` gives no name for is told (the page shows `TYPE n`), and
+  where the pack lays the system page out itself (`layouts/system_view.json`), the status line is told if its words
+  overlap a place of the deposit list: the rectangles are given as `[x, y, width, height]` in the page's units (the
+  status line is as wide as its lead and the longest word for a kind of place, a place of the list as wide as the longest
+  deposit word and `(MINED)`, and the list has the `places` of `rules/systems.json`, 11 without them).
 - **The game starts**: when nothing above is wrong, the pack is loaded as the launcher loads it (its saved games go to
   a folder made for the purpose and removed), which finds what no check looks for.
+- **Files that are not JSON**: a file the game reads as JSON and cannot is told with where it goes wrong: `is not JSON
+  (line 3, column 14, <what the parser says>, near `<the words there>`)`, the line and column counted from 1 and the
+  words cut short round the place with `...` (a `]` where a `}` belongs, a comma too many, a text cut off). The game
+  tells it the same way when it starts with `--data` (the three words `is not JSON` start the message, as they did).
 - **Git LFS pointers**: a file whose first line is `version https://git-lfs.github.com/spec/v1` is a pointer left where
   the large file should be, and is told as `LFS pointer, not the file` (and nothing else is said of that file).
+
+### `--unused`
+
+    starspeed-pack check <dir> --unused <trace>...
+
+Also says which files of the pack no run reads, as warnings (`warning: scenes/old.png: (file): no run read this file`),
+from the traces of runs: files that `starspeed --trace-files <file>` writes, one request to a line (where the file was
+found, a tab and its path in lower case), for a run of the walk and for each recording the pack's tests play:
+
+    starspeed --data <dir> --walk --trace-files walk.txt
+    starspeed --data <dir> --replay recordings/trade.input --no-sound --trace-files trade.txt
+    starspeed-pack check <dir> --unused walk.txt trade.txt
+
+A file that is not in any of the traces is listed, so the list is as long as what the runs did not reach: it is a
+list to look through, not a list of files to delete (a picture of a screen no recording opens is on it). The author's
+own files are left out: the README, the licences (a file named `LICENSE...` or `LICENCE...` in any folder), the ledger
+(`ASSETS.toml`), and everything in `tests/`, `tools/`,
+`recordings/` and `docs/`. Without the option nothing of this is said.
 
 ### `--provenance`
 

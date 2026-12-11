@@ -1,5 +1,6 @@
 #include "games/common/pack/pack_content.h"
 
+#include "core/json_fault.h"
 #include "formats/modern/gltf_read.h"
 #include "formats/modern/png_read.h"
 #include "games/common/campaign/game_data_files.h"
@@ -616,6 +617,9 @@ public:
         if (!file)
             return std::unexpected(file.error());
         const auto list = json::parse(text_of(*file), nullptr, false);
+        if (list.is_discarded())
+            return core::fail(core::errc::invalid,
+                              path + ": is not JSON" + core::json_fault_note(text_of(*file)));
         if (!list.is_array() || list.empty())
             return core::fail(core::errc::invalid, path + ": must be a list of fonts");
         std::vector<content::font> out;
@@ -657,6 +661,9 @@ public:
         if (!file)
             return core::result<content::cluster>(std::unexpected(file.error()));
         const auto in = json::parse(text_of(*file), nullptr, false);
+        if (in.is_discarded())
+            return core::result<content::cluster>(std::unexpected(
+                bad(path, "is not JSON" + core::json_fault_note(text_of(*file)))));
         if (!in.is_object() || !in.contains("systems") || !in.at("systems").is_array() ||
             in.size() != 1)
             return core::result<content::cluster>(

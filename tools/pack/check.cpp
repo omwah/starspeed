@@ -2,6 +2,7 @@
 // find only later.
 #include "audio/cue_map.h"
 #include "content/content.h"
+#include "core/json_fault.h"
 #include "ext/mod_discovery.h"
 #include "ext/mod_manifest.h"
 #include "formats/modern/png_read.h"
@@ -35,6 +36,7 @@
 #include <nlohmann/json.hpp>
 #include <optional>
 #include <set>
+#include <sstream>
 #include <string>
 #include <string_view>
 #include <system_error>
@@ -80,7 +82,8 @@ bool looks_like_file(std::string_view word) {
 /// The checks, which add what they find to `found`.
 class checker {
 public:
-    explicit checker(fs::path dir) : dir_(std::move(dir)) {}
+    checker(fs::path dir, check_options options)
+        : dir_(std::move(dir)), options_(std::move(options)) {}
 
     std::vector<problem> run() {
         std::error_code error;
@@ -105,14 +108,19 @@ public:
             check_chart_mode();
             check_system_pictures();
             check_dialogs();
-            if (found_.empty())
+            check_talk_text();
+            check_deposit_words();
+            if (!has_errors(found_))
                 check_start();
+            if (options_.unused)
+                check_unused();
         }
         return finish();
     }
 
 private:
     fs::path dir_;
+    check_options options_;
     std::vector<problem> found_;
     std::vector<std::string> names_; ///< every file of the pack, as a path in it
     std::set<std::string> lfs_;      ///< those that are Git LFS pointers, normalised
@@ -129,6 +137,11 @@ private:
     /// Notes a problem.
     void add(std::string file, std::string place, std::string what) {
         found_.push_back({std::move(file), std::move(place), std::move(what)});
+    }
+
+    /// Notes something the game runs with but the author would want to know.
+    void add_warning(std::string file, std::string place, std::string what) {
+        found_.push_back({std::move(file), std::move(place), std::move(what), true});
     }
 
     /// Notes what a reader said is wrong. A reader names its file and the place in it, often as
@@ -148,7 +161,9 @@ private:
             }
         }
         if (place.empty()) {
-            const auto inner = what.find(": ");
+            // (A reader's "is not JSON (line 3, column 5, ..., near `"a": 1`)" has no place of its
+            // own: the colon in it belongs to the words of the file.)
+            const auto inner = what.starts_with("is not JSON") ? std::string::npos : what.find(": ");
             if (inner != std::string::npos) {
                 place = what.substr(0, inner);
                 what = what.substr(inner + 2);
@@ -989,7 +1004,7 @@ private:
             const auto in = json::parse(*text, nullptr, false);
             if (path == index_path && (in.is_discarded() || !in.is_array())) {
                 if (in.is_discarded()) {
-                    add(path, "(file)", "is not JSON");
+                    add(path, "(file)", "is not JSON" + core::json_fault_note(*text));
                     continue;
                 }
                 const char* is = in.is_object()    ? "an object"
@@ -1008,7 +1023,11 @@ private:
                 check_conversation_index(path, in);
                 continue;
             }
-            if (in.is_discarded() || !in.is_object()) {
+            if (in.is_discarded()) {
+                add(path, "(file)", "is not JSON" + core::json_fault_note(*text));
+                continue;
+            }
+            if (!in.is_object()) {
                 add(path, "(file)", "is not a JSON object");
                 continue;
             }
@@ -1191,6 +1210,358 @@ private:
                     "; the list draws");
     }
 
+    // ---------------------------------------------------------------- what is said does not fit
+
+    /// The path of the index of the conversations (`dialog/<name>.json`, from `[program]
+    /// conversations`), empty if the pack names none.
+    std::string conversation_index_path() const {
+        games::hooks::game_data data;
+        if (gp::apply_pack_options(data, *manifest_) && !data.program.conversations.empty())
+            return "dialog/" + data.program.conversations + ".json";
+        return {};
+    }
+
+    /// The text of a choice of a node (`left` or `right`): a label's number or its text.
+    static std::string choice_text(const json& choice, const json& labels) {
+        if (choice.is_string())
+            return choice.get<std::string>();
+        if (choice.is_number_integer() && labels.is_array() && choice.get<long long>() >= 0 &&
+            static_cast<std::size_t>(choice.get<long long>()) < labels.size() &&
+            labels[static_cast<std::size_t>(choice.get<long long>())].is_string())
+            return labels[static_cast<std::size_t>(choice.get<long long>())].get<std::string>();
+        return {};
+    }
+
+    /// The lines of a node's `prose`: a text (a line, or lines with carriage returns) or a list.
+    static std::vector<std::string> prose_lines(const json& node) {
+        std::vector<std::string> lines;
+        const auto prose = node.find("prose");
+        if (prose == node.end())
+            return lines;
+        if (prose->is_string()) {
+            const std::string text = prose->get<std::string>();
+            for (std::size_t from = 0;;) {
+                const auto cut = text.find('\r', from);
+                lines.push_back(text.substr(from, cut == std::string::npos ? std::string::npos
+                                                                           : cut - from));
+                if (cut == std::string::npos)
+                    break;
+                from = cut + 1;
+            }
+        } else if (prose->is_array()) {
+            for (const auto& line : *prose)
+                if (line.is_string())
+                    lines.push_back(line.get<std::string>());
+        }
+        return lines;
+    }
+
+    /// The font number each conversation's words are said in, by the path of the words file: the
+    /// index gives a conversation's `font`, else it is the species' number less 2, as the game
+    /// takes it. A words file the index does not name is said in the first font.
+    std::map<std::string, int> talk_fonts_by_file() const {
+        std::map<std::string, int> font_of;
+        const std::string index = conversation_index_path();
+        if (!index.empty() && has(index) && !lfs_.contains(index))
+            if (const auto text = read_text(dir_ / index)) {
+                const auto list = json::parse(*text, nullptr, false);
+                for (const auto& entry : list.is_array() ? list : json::array()) {
+                    if (!entry.is_object() || !entry.contains("bin") || !entry.at("bin").is_string())
+                        continue;
+                    const auto number = [&](const char* key, long long otherwise) {
+                        const auto at = entry.find(key);
+                        return at != entry.end() && at->is_number_integer() ? at->get<long long>()
+                                                                            : otherwise;
+                    };
+                    font_of[entry.at("bin").get<std::string>()] =
+                        static_cast<int>(number("font", number("species", 0) - 2));
+                }
+            }
+        for (const auto& path : in_folder("words", ".json"))
+            font_of.try_emplace(path, 0);
+        return font_of;
+    }
+
+    /// What a speaker says and the choices of a conversation (the `words/` files of the game's
+    /// conversations) against the translator's layout: the window the words are drawn in, from
+    /// `text_x` to the window's right edge and down `text_depth`, in the species' font of the
+    /// `talk` fonts; and the buttons' labels, each from where the layout starts it to the right
+    /// edge of its place. The translator draws a line as it is given, so words wider than the
+    /// window are cut off and lines past the window's depth are reached only by scrolling. Each is
+    /// a warning: the game runs with them. Words the game puts into a line (the ship's name, a
+    /// number) are not known and are measured as written; a game that centres its translator's
+    /// words is measured from `text_x` all the same.
+    void check_talk_text() {
+        if (!whole_ || !numbers_read_)
+            return;
+        const auto& layout = content().translator().layout;
+        if (!layout)
+            return;
+        const auto talk = content().fonts("talk");
+        if (!talk || talk->empty())
+            return;
+        const auto body = content().fonts("body");
+        const int right = layout->window.x + layout->window.w;
+        const int depth = layout->text_depth;
+        for (const auto& [path, font_number] : talk_fonts_by_file()) {
+            if (!has(path) || lfs_.contains(vfs::normalise_path(path)))
+                continue;
+            const auto text = read_text(dir_ / path);
+            if (!text)
+                continue;
+            const auto in = json::parse(*text, nullptr, false);
+            if (!in.is_object() || !in.contains("nodes") || !in.at("nodes").is_array())
+                continue; // (not a conversation's words, or a reader has told of it)
+            const auto& font = (*talk)[std::min<std::size_t>(
+                static_cast<std::size_t>(std::max(font_number, 0)), talk->size() - 1)];
+            const int pitch = std::max(1, font.rows_in_units());
+            const json no_labels = json::array();
+            const auto& labels = in.contains("labels") ? in.at("labels") : no_labels;
+            std::size_t told = 0, more = 0;
+            const auto warn = [&](const std::string& place, const std::string& what) {
+                if (told++ < 12)
+                    add_warning(path, place, what);
+                else
+                    ++more;
+            };
+            std::set<std::string> labels_told;
+            const auto& nodes = in.at("nodes");
+            for (std::size_t n = 0; n < nodes.size(); ++n) {
+                const auto& node = nodes[n];
+                if (!node.is_object())
+                    continue;
+                std::string at = "nodes[" + std::to_string(n) + "]";
+                if (node.contains("name") && node.at("name").is_string())
+                    at += " ('" + node.at("name").get<std::string>() + "')";
+                const auto lines = prose_lines(node);
+                for (std::size_t i = 0; i < lines.size(); ++i) {
+                    const int wide = render::raster::text_width(font, lines[i]);
+                    if (layout->text_x + wide > right)
+                        warn(at + " prose line " + std::to_string(i + 1),
+                             "'" + lines[i] + "' is " + std::to_string(wide) +
+                                 " units wide in the 'talk' font: it starts at x " +
+                                 std::to_string(layout->text_x) + " and ends at " +
+                                 std::to_string(layout->text_x + wide) +
+                                 ", past the window's right edge, " + std::to_string(right) +
+                                 ", by " + std::to_string(layout->text_x + wide - right) +
+                                 " units, and the end of the line is cut off; the game does not "
+                                 "wrap a line, so break it into shorter lines of the 'prose' list");
+                }
+                // (The translator draws lines from the top of the window and stops after the one
+                // whose end is lower than `text_depth`: that many lines are shown, the rest are
+                // reached by scrolling.)
+                const int shown = depth / pitch + 1;
+                if (static_cast<int>(lines.size()) > shown)
+                    warn(at + " prose",
+                         std::to_string(lines.size()) + " lines of " + std::to_string(pitch) +
+                             " units in the 'talk' font, and the window shows " +
+                             std::to_string(shown) + " ('text_depth' is " + std::to_string(depth) +
+                             "): the last " + std::to_string(static_cast<int>(lines.size()) - shown) +
+                             " can only be read by scrolling; say less, or give the window more "
+                             "'text_depth'");
+                // The choices' labels against their buttons.
+                if (!body || body->empty())
+                    continue;
+                const auto& label_font = (*body)[layout->label_font == 1
+                                                     ? std::min<std::size_t>(1, body->size() - 1)
+                                                     : 0];
+                for (const bool is_left : {true, false}) {
+                    const auto side = node.find(is_left ? "left" : "right");
+                    if (side == node.end() || !side->is_array())
+                        continue;
+                    for (std::size_t e = 0; e < side->size(); ++e) {
+                        const int number = (is_left ? layout->first_choice() : layout->first_button()) +
+                                           static_cast<int>(e);
+                        if (number > layout->total_places() ||
+                            static_cast<std::size_t>(number) > layout->places.size())
+                            continue;
+                        const auto& place = layout->places[static_cast<std::size_t>(number - 1)];
+                        const std::string label = choice_text((*side)[e], labels);
+                        if (label.empty() || !labels_told.insert(label).second)
+                            continue;
+                        const int x = is_left ? place.corner.x + layout->left_label.x
+                                      : layout->right_label_dx
+                                          ? place.corner.x + *layout->right_label_dx
+                                          : layout->right_label_x;
+                        const int wide = render::raster::text_width(label_font, label);
+                        if (x + wide > place.right)
+                            warn(at + (is_left ? " left " : " right ") + std::to_string(e + 1),
+                                 "the label '" + label + "' is " + std::to_string(wide) +
+                                     " units wide: it starts at x " + std::to_string(x) +
+                                     " and ends at " + std::to_string(x + wide) +
+                                     ", past its button's right edge, " +
+                                     std::to_string(place.right) + ", by " +
+                                     std::to_string(x + wide - place.right) +
+                                     " units; shorten the label");
+                    }
+                }
+            }
+            if (more > 0)
+                add_warning(path, "(file)",
+                            std::to_string(more) +
+                                " more places of this file are too much for the window or a button");
+        }
+    }
+
+    // ------------------------------------------------------------ the system page's deposits
+
+    /// The kinds of deposit a game's `rules/systems.json` names (the names in order, empty if it
+    /// gives none), and its `places` (0 when it names none).
+    std::pair<std::vector<std::string>, int> deposit_kinds_of_game() const {
+        std::vector<std::string> names;
+        int places = 0;
+        if (!has("rules/systems.json") || lfs_.contains("rules/systems.json"))
+            return {names, places};
+        const auto text = read_text(dir_ / "rules/systems.json");
+        if (!text)
+            return {names, places};
+        const auto in = json::parse(*text, nullptr, false);
+        if (!in.is_object())
+            return {names, places};
+        if (const auto at = in.find("places"); at != in.end() && at->is_number_integer())
+            places = static_cast<int>(std::clamp<long long>(at->get<long long>(), 0, 32));
+        if (const auto kinds = in.find("kinds"); kinds != in.end() && kinds->is_array())
+            for (const auto& kind : *kinds)
+                names.push_back(kind.is_object() && kind.contains("name") &&
+                                        kind.at("name").is_string()
+                                    ? kind.at("name").get<std::string>()
+                                    : std::string());
+        return {names, places};
+    }
+
+    /// Whether the rectangles `a` and `b` (x, y, width, height) share any area.
+    static bool overlap(const std::array<int, 4>& a, const std::array<int, 4>& b) {
+        return a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3];
+    }
+
+    static std::string rectangle(const std::array<int, 4>& r) {
+        return "[" + std::to_string(r[0]) + ", " + std::to_string(r[1]) + ", " +
+               std::to_string(r[2]) + ", " + std::to_string(r[3]) + "]";
+    }
+
+    /// The kinds of deposit the game names against the words the system page says them in
+    /// (`system_page.deposit_kinds` of `content/screen_words.json`; a kind with none is shown as
+    /// `TYPE n`), and where the page puts its status line against the places of the deposit list.
+    void check_deposit_words() {
+        if (!whole_ || !numbers_read_)
+            return;
+        const auto& listed = manifest_->subsystems;
+        if (listed && std::ranges::find(*listed, std::string(games::common::owner_of_screen(
+                                                     "system_view"))) == listed->end())
+            return; // (the game leaves the system view out)
+        const auto [kinds, places] = deposit_kinds_of_game();
+        const auto& said = content().screens().system_page.deposit_kinds;
+        for (std::size_t i = 0; i < kinds.size(); ++i)
+            if (i >= said.size() || said[i].empty())
+                add_warning("content/screen_words.json", "system_page.deposit_kinds",
+                            "kind " + std::to_string(i) + " ('" + kinds[i] +
+                                "') of rules/systems.json has no name here, so the system page "
+                                "shows it as 'TYPE " +
+                                std::to_string(i) +
+                                "'; give 'deposit_kinds' a name for each of the " +
+                                std::to_string(kinds.size()) + " kinds, in the order of 'kinds'");
+        // The status line against the deposit list: where the pack lays the page out itself.
+        if (!content().gives_system_view() || !body_ ||
+            !gp::content_lacks(content(), "system_view").empty())
+            return;
+        const auto& view = content().system_view();
+        const auto fonts = content().fonts("body");
+        const content::font* const font =
+            fonts && !fonts->empty()
+                ? &(*fonts)[view.font == games::screens::system_view_layout::body_font::small
+                                ? 0
+                                : std::min<std::size_t>(1, fonts->size() - 1)]
+                : &*body_;
+        const auto& page = content().screens().system_page;
+        const int high = std::max(1, font->rows_in_units());
+        // (The longest the status can be: its words and the longest kind of place.)
+        const std::string lead = page.status.empty() ? "STATUS: " : page.status;
+        int status_wide = render::raster::text_width(*font, lead);
+        for (const auto& word : page.kinds.empty()
+                                    ? std::vector<std::string>{"HOME", "COLONY", "UNINHABITED"}
+                                    : page.kinds)
+            status_wide = std::max(status_wide, render::raster::text_width(*font, lead + word));
+        const std::array<int, 4> status{view.status.x, view.status.y, status_wide, high};
+        int cell_wide = render::raster::text_width(*font, "TYPE 00");
+        for (const auto& word : said)
+            cell_wide = std::max(cell_wide, render::raster::text_width(*font, word));
+        cell_wide += render::raster::text_width(
+            *font, page.mined_mark.empty() ? " (MINED)" : page.mined_mark);
+        const int columns = std::max(1, view.deposits.columns);
+        const int count = places > 0 ? places : 11;
+        for (int i = 0; i < count; ++i) {
+            const std::array<int, 4> cell{view.deposits.first.x + (i % columns) * view.deposits.across,
+                                          view.deposits.first.y + (i / columns) * view.deposits.down,
+                                          cell_wide, high};
+            if (!overlap(status, cell))
+                continue;
+            add_warning("layouts/system_view.json", "status",
+                        "the status line " + rectangle(status) +
+                            " (x, y, width, height in units) overlaps place " +
+                            std::to_string(i + 1) + " of the deposit list, " + rectangle(cell) +
+                            ", where the page writes a deposit; move 'status' or 'deposits' (the "
+                            "list has " +
+                            std::to_string(count) + " places, " + std::to_string(columns) +
+                            " to a row)");
+            break;
+        }
+    }
+
+    // ------------------------------------------------------------------ files no run reads
+
+    /// Whether `path` is a file of the author's own work, which the game never asks for.
+    static bool is_workfile(const std::string& path) {
+        for (const std::string_view folder : {"tests/", "tools/", "recordings/", "docs/"})
+            if (path.starts_with(folder))
+                return true;
+        std::string lower = path;
+        std::ranges::transform(lower, lower.begin(), [](unsigned char c) {
+            return static_cast<char>(std::tolower(c));
+        });
+        for (const std::string_view name :
+             {"readme.md", "license", "licence", "assets.toml", "notices.md", "changelog.md"})
+            if (lower == name)
+                return true;
+        // (A licence beside a font or a picture, in any folder: LICENSE-DejaVu.txt, licence.md.)
+        const auto base = lower.substr(lower.rfind('/') == std::string::npos ? 0 : lower.rfind('/') + 1);
+        return base.starts_with("license") || base.starts_with("licence");
+    }
+
+    /// With `--unused`: the pack's files that none of the runs whose traces are given read, as
+    /// warnings (a trace is what `starspeed --trace-files` writes: one request to a line, the
+    /// place it was found, a tab and the file's path in lower case). A file is read by a run that
+    /// asked for it; the author's own files (the README, the licences, the ledger, `tests/`,
+    /// `tools/`, `recordings/` and `docs/`) are not the game's and are left out.
+    void check_unused() {
+        std::set<std::string> read;
+        for (const auto& trace : options_.traces) {
+            const auto text = read_text(trace);
+            if (!text) {
+                add(trace.generic_string(), "(file)", "the trace of a run cannot be read");
+                continue;
+            }
+            std::istringstream lines(*text);
+            for (std::string line; std::getline(lines, line);) {
+                if (!line.empty() && line.back() == '\r')
+                    line.pop_back();
+                const auto tab = line.find('\t');
+                if (tab != std::string::npos)
+                    read.insert(vfs::normalise_path(line.substr(tab + 1)));
+            }
+        }
+        if (read.empty())
+            return;
+        for (const auto& name : names_) {
+            if (is_workfile(name) || lfs_.contains(vfs::normalise_path(name)) ||
+                read.contains(vfs::normalise_path(name)))
+                continue;
+            add_warning(name, "(file)",
+                        "no run read this file (" + std::to_string(options_.traces.size()) +
+                            (options_.traces.size() > 1 ? " traces" : " trace") +
+                            " given): leave it out of the pack, or play what reads it");
+        }
+    }
+
     /// The problems, once each, in the order they were found; those of a file that is an LFS
     /// pointer are only that.
     std::vector<problem> finish() {
@@ -1208,7 +1579,11 @@ private:
 } // namespace
 
 std::vector<problem> check_pack(const fs::path& dir) {
-    return checker(dir).run();
+    return checker(dir, {}).run();
+}
+
+std::vector<problem> check_pack(const fs::path& dir, const check_options& options) {
+    return checker(dir, options).run();
 }
 
 } // namespace starspeed::tools::pack

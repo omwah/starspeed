@@ -263,6 +263,10 @@ public:
     std::string ending_problem();
     /// Whether the game has a conversation with `species` in the cluster it is in.
     bool has_conversation(int species) const;
+    /// Whether a system's page has a Fly line (what it opens is the screen `flat_flight`): the
+    /// original games' page always has, a pack's game has one when it has `fights` and the ship's
+    /// models and its layout does not leave `fly` out of its menu.
+    bool system_page_offers_flying() const;
 
     /// A visit to the home base: what the game's world events make of the ship as it arrives (the
     /// original's: the tanks, the missiles and the mining pods are filled and the armour reserve
@@ -817,6 +821,10 @@ private:
     std::unique_ptr<ui::screen> make_trade(int species, std::span<const std::uint8_t> special = {},
                                            bool one_table = false, std::string table = {});
     std::unique_ptr<ui::screen> make_flight();
+    /// What a system page's Fly line opens: in a pack's game the cockpit at the system (the page
+    /// of flying is a stand-in that draws nothing a pack's ships can be seen in), in the original
+    /// games the flight page.
+    std::unique_ptr<ui::screen> make_flying_page(entt::entity system);
 
     const vfs::vfs* files_ = nullptr;
     std::filesystem::path save_dir_;

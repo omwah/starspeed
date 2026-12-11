@@ -1,5 +1,6 @@
 #include "games/common/supply/talk_layout_json.h"
 
+#include "core/json_fault.h"
 #include "games/common/sequence/front_json.h"
 
 #include <array>
@@ -446,7 +447,9 @@ core::result<std::optional<layout>> read_talk_layout(const vfs::vfs& files) {
                           std::string(talk_layout_path) + ": " + bytes.error().message);
     const auto in = json::parse(bytes->begin(), bytes->end(), nullptr, false);
     if (in.is_discarded())
-        return core::fail(core::errc::invalid, std::string(talk_layout_path) + ": is not JSON");
+        return core::fail(core::errc::invalid, std::string(talk_layout_path) + ": is not JSON" +
+                              core::json_fault_note(std::string_view(
+                                  reinterpret_cast<const char*>(bytes->data()), bytes->size())));
     auto made = talk_layout_from_json(in, talk_layout_path);
     if (!made)
         return std::unexpected(made.error());

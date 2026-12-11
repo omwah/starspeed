@@ -1,5 +1,7 @@
 #include "games/common/sequence/sequence.h"
 
+#include "core/json_fault.h"
+
 #include <algorithm>
 #include <array>
 #include <map>
@@ -142,7 +144,7 @@ core::result<sequence> read_sequence(std::string_view text, const std::string& f
     json_reader in(file);
     const auto parsed = json::parse(text.begin(), text.end(), nullptr, false);
     if (parsed.is_discarded())
-        return core::fail(core::errc::invalid, file + ": is not JSON");
+        return core::fail(core::errc::invalid, file + ": is not JSON" + core::json_fault_note(text));
     sequence made;
     if (!in.keys(parsed, {"space", "shape", "steps"}, "") || !in.space(parsed, made.space, ""))
         return std::unexpected(in.error());

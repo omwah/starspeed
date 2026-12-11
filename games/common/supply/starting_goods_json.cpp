@@ -1,5 +1,7 @@
 #include "games/common/supply/starting_goods_json.h"
 
+#include "core/json_fault.h"
+
 #include <nlohmann/json.hpp>
 #include <utility>
 
@@ -13,7 +15,7 @@ read_starting_goods_json(std::string_view text, const std::string& where,
     };
     const auto in = nlohmann::json::parse(text, nullptr, false);
     if (in.is_discarded())
-        return bad("is not JSON");
+        return bad("is not JSON" + core::json_fault_note(text));
     if (!in.is_object())
         return bad("must be an object of item ids and counts");
     trade::holdings out(std::move(items));

@@ -210,7 +210,8 @@ own `game.json` also has `program`, which says what is read from its files and h
 keep the world; a mod cannot change that.
 
 `fights` names the species of the fights a game sets up itself: `cockpit` (whose ships the empty cockpit is made
-with), `opening` (`{"species": "monad", "level": 3}`, the fight a new game begins in, which needs both; levels 0 to 3) and `development`
+with; a pack's game with `fights` needs it, or the cockpit cannot be made with no fleet at a system, which
+`starspeed --walk` reports), `opening` (`{"species": "monad", "level": 3}`, the fight a new game begins in, which needs both; levels 0 to 3) and `development`
 (the species of the development title's fights). In `species.json`, a species' `presentation.viewer_models` lists its
 ships' models for the ship viewer where the game's data has none.
 

@@ -76,6 +76,8 @@ std::unique_ptr<ui::screen> campaign::make_named(std::string_view name,
         return args.numbers.contains("approach") ? make_system_cockpit(args.system)
                                                  : make_cockpit(args.system);
     }
+    if (name == "flat_flight") // (what a system page's Fly line opens: not a screen of the catalogue)
+        return has_subsystem(subsystem_names::fights) ? make_flying_page(args.system) : nullptr;
     if (name == "practice_fight")
         return make_practice(species, args.number("level", 3));
     if (name ==

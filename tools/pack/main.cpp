@@ -1,6 +1,6 @@
 // starspeed-pack: checks a pack, checks its provenance ledger and writes a new one.
 //
-//   starspeed-pack check <dir> [--provenance <ledger.toml>]
+//   starspeed-pack check <dir> [--provenance <ledger.toml>] [--unused <trace>...]
 //   starspeed-pack new <dir>
 #include "pack/pack_tool.h"
 

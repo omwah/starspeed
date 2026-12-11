@@ -20,7 +20,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "README.md"
 generator = "hand-written"
-sha256 = "742852ac03d773298cfcec37440d1543f6982fc5502476165a6e0d812d8c809c"
+sha256 = "98a43aa081d4e381c9f6f241b802fed383a07c64ef927351888195f6c091e9c8"
 licence = "CC0-1.0"
 
 [[file]]
@@ -114,7 +114,7 @@ licence = "Bitstream-Vera"
 [[file]]
 path = "game.json"
 generator = "hand-written"
-sha256 = "dd92bf99f7696f3b5f75ac6296cf55a7c6da23d010f90e246a704d67d3035e95"
+sha256 = "a9438a633cef131ca8f7c6edda8066936784235173aaa12b7fcc0328a50d673c"
 licence = "CC0-1.0"
 
 [[file]]
@@ -312,7 +312,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "recordings/flight.input"
 generator = "hand-written"
-sha256 = "44b03f501cee49f010ce0a5b609970e11bccb8a7fba8549fd6f5c4544094bf60"
+sha256 = "edb50361686526f2cae9272c741acc80ed8a8047c2ecaa24635176ceeccfeb44"
 licence = "CC0-1.0"
 
 [[file]]

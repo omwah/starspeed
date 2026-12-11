@@ -1,5 +1,6 @@
 #include "games/common/supply/cockpit_content_json.h"
 
+#include "core/json_fault.h"
 #include "games/common/supply/hit_boxes_json.h"
 
 #include <algorithm>
@@ -742,7 +743,7 @@ core::result<cockpit_content> read_cockpit_content_json(std::string_view text,
     reader r(where);
     const auto in = json::parse(text, nullptr, false);
     if (in.is_discarded())
-        return std::unexpected(core::error{core::errc::invalid, where + ": is not JSON"});
+        return std::unexpected(core::error{core::errc::invalid, where + ": is not JSON" + core::json_fault_note(text)});
     cockpit_content out;
     const auto done = [&]() -> core::result<cockpit_content> {
         return r.failed() ? core::result<cockpit_content>(std::unexpected(r.error()))

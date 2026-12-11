@@ -196,7 +196,9 @@ TEST(cockpit_layout,
               "layouts/cockpit.json: a piece of 'missile' does not lie inside the space");
     EXPECT_EQ(refused(R"({"shape": "round"})"),
               "layouts/cockpit.json: 'shape' must be \"tall\" or \"square\"");
-    EXPECT_EQ(refused("[1, 2"), "layouts/cockpit.json: is not JSON");
+    EXPECT_EQ(refused("[1, 2"),
+              "layouts/cockpit.json: is not JSON (line 1, column 5, syntax error while parsing "
+              "array - unexpected end of input; expected ']', near `[1, 2`)");
 }
 
 TEST(cockpit_layout, the_schema_names_exactly_the_keys_a_record_has) {

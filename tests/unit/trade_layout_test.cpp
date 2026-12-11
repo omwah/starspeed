@@ -507,7 +507,9 @@ TEST(trade_page_record, refuses_what_it_does_not_know_naming_the_file_and_the_pl
                         "fonts.labels: there is nothing called 'size'"));
     const auto bad = games::screens::read_trade_page_record("{", "layouts/trade.json");
     ASSERT_FALSE(bad);
-    EXPECT_EQ(bad.error().message, "layouts/trade.json: is not JSON");
+    EXPECT_EQ(bad.error().message,
+              "layouts/trade.json: is not JSON (line 1, column 1, syntax error while parsing "
+              "object key - unexpected end of input; expected string literal, near `{`)");
 }
 
 TEST(trade_page_record, refuses_a_number_past_what_64_bits_hold_rather_than_wrapping_it) {

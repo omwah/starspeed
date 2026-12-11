@@ -1,5 +1,7 @@
 #include "games/common/supply/viewer_json.h"
 
+#include "core/json_fault.h"
+
 #include <cstddef>
 #include <cstdint>
 #include <nlohmann/json.hpp>
@@ -56,7 +58,7 @@ std::string words_of(const json& ship, const char* key, std::size_t longest, std
 core::result<viewer_list> read_viewer_json(std::string_view text, const std::string& where) {
     const auto in = json::parse(text, nullptr, false);
     if (in.is_discarded())
-        return std::unexpected(bad(where, "is not JSON"));
+        return std::unexpected(bad(where, "is not JSON" + core::json_fault_note(text)));
     if (!in.is_object())
         return std::unexpected(bad(where, "must be an object"));
     for (const auto& [key, value] : in.items())

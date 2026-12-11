@@ -1,5 +1,7 @@
 #include "games/common/screens/cockpit_layout_json.h"
 
+#include "core/json_fault.h"
+
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -1127,7 +1129,7 @@ core::result<cockpit_layout> read_cockpit_layout(std::string_view text, std::str
     reader in(file);
     const auto parsed = json::parse(text, nullptr, false);
     if (parsed.is_discarded())
-        return core::fail(core::errc::bad_format, std::string(file) + ": is not JSON");
+        return core::fail(core::errc::bad_format, std::string(file) + ": is not JSON" + core::json_fault_note(text));
     cockpit_layout layout = original_cockpit_layout();
     if (!read_all(in, parsed, layout))
         return core::fail(core::errc::invalid, in.error());

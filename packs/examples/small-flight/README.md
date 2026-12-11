@@ -57,7 +57,7 @@ ends on, which the test of this pack (`tests/unit/example_pack_test.cpp`) checks
 | `chart.input` | the chart | New game; chooses Gaunt on the map |
 | `fight.input` | the cockpit | sets out for Gaunt, is ambushed, taps the fire key: three bolts, three raiders destroyed |
 | `engine_room.input` | the engine room | the same, but stops firing with a raider still up, then E: a lance emitter the raiders knocked out shows its mark |
-| `flight.input` | a system's page | as `fight.input`, then N and S: the chart over the won fight, and the journey goes on to Gaunt |
+| `flight.input` | a system's page | as `fight.input`, then N and S: the journey goes on to Gaunt, which is met in the cockpit; then back to Haven (N, H, S), the same ambush, and Haven's page |
 
 A held key does not repeat in a recording: a turn or a shot is one press of the key, so a recording taps. The raiders
 here hold off on the line the lance goes along, so a recording that only fires hits them. The lance charges slowly (a
@@ -110,7 +110,8 @@ Besides the chart and the trade a pack already has, a pack that flies and fights
 `starspeed-pack check`, which says what is missing, except where this list says it is not.
 
 1. `ship` and `fights` in `subsystems`, and `rules/ship.json` with its items (`family: "ship"`, `kind: "fitted"`, one
-   `tank`).
+   `tank`). `game.json` names the species the empty cockpit is made with (`"fights": {"cockpit": "raiders"}`): without
+   it the cockpit cannot be made where no fleet is met, and `starspeed --walk` says so.
 2. A cockpit: `content/cockpit.json` with its `picture`, `layouts/cockpit.json`, and `models/ships.json`. A ship also
    needs an engine room, `layouts/engine_room.json`, with its pictures: without it the check says there is none (the
    walk does not). The cockpit's slider, fuel gauge, gun meter and missile crosses cannot be left out: they are drawn

@@ -1,5 +1,6 @@
 #include "games/common/supply/chart_layout_json.h"
 
+#include "core/json_fault.h"
 #include "games/common/sequence/front_json.h"
 
 #include <algorithm>
@@ -222,7 +223,7 @@ core::result<screens::chart_layout> read_chart_layout(std::string_view text,
         return failed();
     };
     if (in.is_discarded())
-        return core::fail(core::errc::invalid, file + ": is not JSON");
+        return core::fail(core::errc::invalid, file + ": is not JSON" + core::json_fault_note(text));
     if (!r.keys(in,
                 {"space", "shape", "cockpit", "view", "centre", "bar", "fuel_required",
                  "fuel_onboard", "clear_colour", "marks", "below", "stars", "information", "plain",

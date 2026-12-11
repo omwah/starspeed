@@ -1,5 +1,7 @@
 #include "games/common/sequence/menus.h"
 
+#include "core/json_fault.h"
+
 #include <algorithm>
 #include <array>
 #include <nlohmann/json.hpp>
@@ -183,7 +185,7 @@ core::result<menus> read_menus(std::string_view text, const std::string& file) {
     json_reader in(file);
     const auto parsed = json::parse(text.begin(), text.end(), nullptr, false);
     if (parsed.is_discarded())
-        return core::fail(core::errc::invalid, file + ": is not JSON");
+        return core::fail(core::errc::invalid, file + ": is not JSON" + core::json_fault_note(text));
     menus made;
     if (!in.keys(parsed, {"first", "pages"}, "") ||
         !in.words(parsed, "first", made.first, "", false, true))

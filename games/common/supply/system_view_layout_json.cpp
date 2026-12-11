@@ -1,5 +1,6 @@
 #include "games/common/supply/system_view_layout_json.h"
 
+#include "core/json_fault.h"
 #include "games/common/sequence/front_json.h"
 
 #include <algorithm>
@@ -269,7 +270,7 @@ core::result<screens::system_view_layout> read_system_view_layout(std::string_vi
     record_reader r(file);
     auto& in = r.in();
     if (doc.is_discarded())
-        return core::fail(core::errc::invalid, file + ": is not JSON");
+        return core::fail(core::errc::invalid, file + ": is not JSON" + core::json_fault_note(text));
     layout l = screens::original_system_view_layout();
     const bool ok =
         in.keys(doc, {"space",         "shape",          "title",          "frame",

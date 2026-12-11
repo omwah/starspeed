@@ -1,5 +1,6 @@
 #include "games/common/screens/engine_room_layout.h"
 
+#include "core/json_fault.h"
 #include "games/common/combat/ship_systems.h"
 #include "games/common/sequence/front_json.h"
 
@@ -625,7 +626,7 @@ core::result<engine_room_layout> read_engine_room_layout(std::string_view text,
                                                          const std::string& file, bool own_ship) {
     const auto in = json::parse(text, nullptr, false);
     if (in.is_discarded())
-        return core::fail(core::errc::invalid, file + ": is not JSON");
+        return core::fail(core::errc::invalid, file + ": is not JSON" + core::json_fault_note(text));
     return read(in, file, own_ship);
 }
 

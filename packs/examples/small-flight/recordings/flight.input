@@ -5,8 +5,10 @@ starspeed-input 1
 # the raiders: the courier stays in the drive while they run alongside, then the ambush drops it out of warp into the
 # fight, the raiders ahead. The pilot taps the fire key (Return) every 30 ticks, one tap a shot, and the lance, which
 # goes straight ahead, destroys the raiders one by one (a bolt each, about every 110 frames): they hold their stand-off
-# on that line. With the fight won N opens the chart and S sets out again for Gaunt, where the run ends on the system
-# page.
+# on that line. With the fight won N opens the chart and S sets out again for Gaunt, where the ship comes out of the
+# drive into the cockpit (a system of another people is met in the cockpit; the page of a system comes only on arriving
+# at one's own). N opens the chart, H chooses the home base, S sets out for Haven: the same ambush, the same taps, N and
+# S again, and the run ends on Haven's system page.
 # Replay: starspeed --data <pack> --replay <this file>
 seed 3
 intro 0
@@ -100,4 +102,94 @@ intro 0
 2201 up key:n
 2300 down key:s
 2301 up key:s
-3400 end
+3400 down key:n
+3401 up key:n
+3450 down key:h
+3451 up key:h
+3500 down key:s
+3501 up key:s
+4340 down key:return
+4341 up key:return
+4370 down key:return
+4371 up key:return
+4400 down key:return
+4401 up key:return
+4430 down key:return
+4431 up key:return
+4460 down key:return
+4461 up key:return
+4490 down key:return
+4491 up key:return
+4520 down key:return
+4521 up key:return
+4550 down key:return
+4551 up key:return
+4580 down key:return
+4581 up key:return
+4610 down key:return
+4611 up key:return
+4640 down key:return
+4641 up key:return
+4670 down key:return
+4671 up key:return
+4700 down key:return
+4701 up key:return
+4730 down key:return
+4731 up key:return
+4760 down key:return
+4761 up key:return
+4790 down key:return
+4791 up key:return
+4820 down key:return
+4821 up key:return
+4850 down key:return
+4851 up key:return
+4880 down key:return
+4881 up key:return
+4910 down key:return
+4911 up key:return
+4940 down key:return
+4941 up key:return
+4970 down key:return
+4971 up key:return
+5000 down key:return
+5001 up key:return
+5030 down key:return
+5031 up key:return
+5060 down key:return
+5061 up key:return
+5090 down key:return
+5091 up key:return
+5120 down key:return
+5121 up key:return
+5150 down key:return
+5151 up key:return
+5180 down key:return
+5181 up key:return
+5210 down key:return
+5211 up key:return
+5240 down key:return
+5241 up key:return
+5270 down key:return
+5271 up key:return
+5300 down key:return
+5301 up key:return
+5330 down key:return
+5331 up key:return
+5360 down key:return
+5361 up key:return
+5390 down key:return
+5391 up key:return
+5420 down key:return
+5421 up key:return
+5450 down key:return
+5451 up key:return
+5480 down key:return
+5481 up key:return
+5510 down key:return
+5511 up key:return
+5700 down key:n
+5701 up key:n
+5800 down key:s
+5801 up key:s
+6300 end

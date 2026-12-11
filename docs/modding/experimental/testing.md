@@ -115,6 +115,9 @@ for each screen it can be asked for without a player:
 - `system_view`, for each system of the cluster;
 - `trade`, for each species that has a row of prices;
 - `talk`, for each species that has a conversation in the cluster;
+- `cockpit` (the empty cockpit, in the cluster's first system's open space), `flat_flight` (what the system page's `Fly`
+  line opens: the cockpit at the first system in a pack's game, the stand-in flight page in the original games) and
+  `engine_room`, each if the game has its subsystem (`fights` for the first two, `ship` for the third);
 - `ending`, if the game has the `ending` subsystem.
 
 It prints a line for each, then a count:
@@ -125,6 +128,11 @@ It prints a line for each, then a count:
     walk: ending: not made: the outcome 'foothold' of layouts/ending.json has no 'paragraphs' and no picture, and the game has no other words for its ending: give it 'paragraphs', or its picture ('scene' or 'cut')
     walk: 7 made, 1 not made
 
+Each screen the walk makes is also drawn, alone, a few ticks in, and **a picture that is all one colour is `not made`**
+(`walk: system_view (Lantern): not made: the picture is a single colour over its whole 960 by 540 (palette entry 5):
+the screen draws nothing`): a screen that draws nothing a player can read is not a screen that works. `flat_flight` is `left out` when the game's system page has no `Fly` line
+(the game has no `fights`, no ship's models, or its layout leaves `fly` out of `menu_without`).
+
 A screen can be `made`; `not made` with the reason, where the game can name one (the ending always can); `withheld
 (starspeed-pack check names what it lacks)` when the game's content lacks what the screen is drawn from; or `left out`
 when `game.toml` does not list the screen's subsystem, which is not a failure; a species whose row of prices holds none has `no page`, which is not a failure either (it trades nothing). The exit status is 0 if every screen
@@ -132,9 +140,8 @@ asked for was made and 1 if any was not; the walk does not mix with `--keys`, `-
 `--ending`, `--fight` or `--import-sav` (status 2).
 
 The walk runs on a game it throws away, so a conversation it opens or a page that tells the ship a species' prices
-changes nothing that is kept. What it cannot reach: the cockpit, fights and the engine room (they need a ship in a
-place), the pages of menus and sequences, and a conversation in the state a game's play brings it to (the walk opens
-each as a new game does). `--ending` says why too: when the ending cannot be made it prints `this copy of the game
+changes nothing that is kept. What it cannot reach: fights (a fleet to meet), the pages of menus and
+sequences, and a conversation in the state a game's play brings it to (the walk opens each as a new game does). `--ending` says why too: when the ending cannot be made it prints `this copy of the game
 lacks what the ending needs: ` and the reason.
 
 ## The files a run may read

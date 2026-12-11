@@ -1,6 +1,8 @@
 #pragma once
 #include "games/common/hooks/front_end.h"
 
+#include <functional>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -34,10 +36,17 @@ struct walk_report {
 /// the game's first menu page, names (cluster 1 for a game with no menus).
 int walk_cluster_of(const vfs::vfs& files);
 
+/// What draws a screen the walk has made and says what is wrong with its picture: empty if
+/// nothing is, else the words (the picture is all one colour). Without one the walk only asks for
+/// the screens.
+using screen_probe = std::function<std::string(std::unique_ptr<ui::screen>)>;
+
 /// Starts a new game in `cluster` and asks `engine` for each screen it can be asked for with no
 /// window: the chart, the page of each system, the trade page of each species that has prices, the
-/// conversation of each species that has one, and the ending if the game has one. It changes the
-/// game it makes, which is thrown away.
-walk_report walk_screens(campaign& engine, int cluster);
+/// conversation of each species that has one, the cockpit, the page of flying a system's Fly line
+/// opens (`flat_flight`) and the engine room if the game has the parts they belong to, and the
+/// ending if the game has one. A screen `probe` finds fault with is not made. It changes the game
+/// it makes, which is thrown away.
+walk_report walk_screens(campaign& engine, int cluster, const screen_probe& probe = {});
 
 } // namespace starspeed::games::common

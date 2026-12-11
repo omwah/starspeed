@@ -942,6 +942,22 @@ std::unique_ptr<ui::screen> campaign::probe_page_of(entt::entity system) {
     return page;
 }
 
+bool campaign::system_page_offers_flying() const {
+    if (default_pages_ && content_ &&
+        (!has_subsystem(subsystem_names::fights) || !ship_part().ship_assets ||
+         !fights_part().flight_math))
+        return false;
+    if (!content_ || !content_->gives_system_view())
+        return true;
+    const auto& left_out = content_->system_view().left_out;
+    return std::ranges::find(left_out, 3) == left_out.end(); // (the menu's fourth line is Fly)
+}
+
+std::unique_ptr<ui::screen> campaign::make_flying_page(entt::entity system) {
+    // (A pack's game is the common module with a content source of its own.)
+    return default_pages_ && content_ ? make_system_cockpit(system) : make_flight();
+}
+
 std::unique_ptr<ui::screen> campaign::make_system_screen(entt::entity system) {
     // A pack's game (on the common module) offers only what it has, whatever layout its page has:
     // no flying without a cockpit and fights, no ship viewer without the ship's models. A pack that
@@ -958,7 +974,9 @@ std::unique_ptr<ui::screen> campaign::make_system_screen(entt::entity system) {
         [this](int species) { return make_trade(species); },
         can_view ? screens::system_screen::ship_factory([this] { return make_ship_view(); })
                  : nullptr,
-        can_fly ? screens::system_screen::ship_factory([this] { return make_flight(); }) : nullptr,
+        can_fly ? screens::system_screen::ship_factory(
+                      [this, system] { return make_flying_page(system); })
+                : nullptr,
         [this](int species, entt::entity at) {
             const auto& info = world_.get<star_system_info>(at);
             // A home world's base brings the fleet of the first kind of fight, a colony's the second.

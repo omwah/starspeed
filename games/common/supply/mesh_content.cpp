@@ -1,5 +1,7 @@
 #include "games/common/supply/mesh_content.h"
 
+#include "core/json_fault.h"
+
 #include <algorithm>
 #include <cctype>
 #include <cmath>
@@ -31,7 +33,7 @@ bool plain_glb(const std::string& name) {
 core::result<mesh_list> read_mesh_list_json(std::string_view text, const std::string& where) {
     const auto in = json::parse(text, nullptr, false);
     if (in.is_discarded())
-        return std::unexpected(bad(where, "is not JSON"));
+        return std::unexpected(bad(where, "is not JSON" + core::json_fault_note(text)));
     if (!in.is_object() || in.size() != 1 || !in.contains("meshes") || !in.at("meshes").is_array())
         return std::unexpected(bad(where, "must be {\"meshes\": [...]}"));
     const auto& list = in.at("meshes");

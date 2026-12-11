@@ -13,6 +13,7 @@
 #include "audio/mt32_synth.h"
 #include "audio/opl_synth.h"
 #include "audio/sound_switch.h"
+#include "content/content.h"
 #include "core/fnv.h"
 #include "core/sim_clock.h"
 #include "ext/mod_discovery.h"
@@ -28,6 +29,7 @@
 #include "games/common/old_names.h"
 #include "games/common/pack/pack_game.h"
 #include "games/common/preferences.h"
+#include "games/common/ui/screen.h"
 #include "games/common/present/graphics_report.h"
 #include "games/common/present/presentation.h"
 #include "games/common/replay.h"
@@ -347,6 +349,42 @@ bool asked_for_refused_file(const vfs::vfs& files) {
                      files.refused().front().c_str());
     }
     return true;
+}
+
+/// Whether the picture `frame` is all one colour, and if it is, the words that say so.
+std::string one_colour_in(const content::image& frame) {
+    if (frame.width <= 0 || frame.height <= 0 || !frame.valid())
+        return {};
+    const auto step = static_cast<std::ptrdiff_t>(frame.bytes_per_pixel());
+    const auto first = frame.pixels.begin();
+    for (auto at = first + step; at + step <= frame.pixels.end(); at += step)
+        if (!std::equal(first, first + step, at))
+            return {};
+    return "the picture is a single colour over its whole " + std::to_string(frame.width) + " by " +
+           std::to_string(frame.height) + " (" +
+           (frame.format == content::pixel_format::rgba8
+                ? "one colour"
+                : "palette entry " + std::to_string(frame.pixels.front())) +
+           "): the screen draws nothing";
+}
+
+/// Puts `made` alone on the session's screens, lets it run a few ticks, draws it and takes it off
+/// again. Empty if the picture has more than one colour in it (or the screen closes itself
+/// first), else what says it has not.
+std::string one_colour_of(games::session& session, std::unique_ptr<games::ui::screen> made) {
+    auto& stack = session.screens();
+    while (!stack.empty())
+        stack.pop();
+    stack.push(std::move(made));
+    std::string wrong;
+    bool open = true;
+    for (int tick = 0; tick < 3 && open; ++tick)
+        open = session.tick() && !stack.empty();
+    if (open)
+        wrong = one_colour_in(session.draw());
+    while (!stack.empty())
+        stack.pop();
+    return wrong;
 }
 
 int run_headless(games::session& session, const options& o) {
@@ -739,8 +777,12 @@ int launch(int argc, char** argv) {
                          (*host)->why_no_campaign().c_str());
             return 1;
         }
+        // (Each screen made is drawn alone, a few ticks in, and fails if it is all one colour.)
+        const games::common::screen_probe probe = [&session](std::unique_ptr<games::ui::screen> made) {
+            return one_colour_of(session, std::move(made));
+        };
         const auto walked = games::common::walk_screens(
-            *engine, games::common::walk_cluster_of(files));
+            *engine, games::common::walk_cluster_of(files), probe);
         for (const auto& line : walked.lines)
             std::printf("%s\n", line.c_str());
         return walked.not_made == 0 ? 0 : 1;

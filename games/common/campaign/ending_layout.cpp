@@ -1,5 +1,6 @@
 #include "games/common/campaign/ending_layout.h"
 
+#include "core/json_fault.h"
 #include "games/common/sequence/front_json.h"
 
 #include <algorithm>
@@ -302,7 +303,7 @@ int ending_layout::outcome_index(std::string_view name, int variant) const {
 core::result<ending_layout> read_ending_layout(std::string_view text, const std::string& file) {
     const auto top = json::parse(text, nullptr, false);
     if (top.is_discarded())
-        return core::fail(core::errc::invalid, file + ": is not JSON");
+        return core::fail(core::errc::invalid, file + ": is not JSON" + core::json_fault_note(text));
     return layout_reader(file).read(top);
 }
 

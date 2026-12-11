@@ -1,5 +1,6 @@
 #include "games/common/supply/flipbook_scene.h"
 
+#include "core/json_fault.h"
 #include "games/common/animation/animation_system.h"
 
 #include <algorithm>
@@ -82,7 +83,7 @@ core::result<formats::pan_file> read_flipbook_scene(std::string_view text, const
                                                     const sheet_loader& load) {
     const auto in = json::parse(text, nullptr, false);
     if (in.is_discarded())
-        return std::unexpected(bad(where, "is not JSON"));
+        return std::unexpected(bad(where, "is not JSON" + core::json_fault_note(text)));
     if (!in.is_object())
         return std::unexpected(bad(where, "must be an object"));
     for (const auto& [key, value] : in.items())
@@ -169,7 +170,7 @@ core::result<content::image> read_terrain_scene(std::string_view text, const std
                                                 const sheet_loader& load) {
     const auto in = json::parse(text, nullptr, false);
     if (in.is_discarded())
-        return std::unexpected(bad(where, "is not JSON"));
+        return std::unexpected(bad(where, "is not JSON" + core::json_fault_note(text)));
     if (!in.is_object())
         return std::unexpected(bad(where, "must be an object"));
     for (const auto& [key, value] : in.items()) {

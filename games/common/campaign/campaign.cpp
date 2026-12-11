@@ -1,3 +1,4 @@
+#include "core/json_fault.h"
 #include "games/common/campaign/game_data_files.h"
 #include "games/common/campaign/game_internal.h"
 #include "games/common/campaign/screen_parts.h"
@@ -204,9 +205,10 @@ core::result<std::unique_ptr<campaign>> campaign::load_with(const vfs::vfs& file
                                 "there, or remove the name");
         try {
             index = nlohmann::json::parse(dialog_text(files, conversations));
-        } catch (const nlohmann::json::parse_error& bad) {
+        } catch (const nlohmann::json::parse_error&) {
             return fail(errc::bad_format,
-                        where + ": is not JSON (at byte " + std::to_string(bad.byte) + ")");
+                        where + ": is not JSON" +
+                            core::json_fault_note(dialog_text(files, conversations)));
         }
         if (!index.is_array()) {
             const char* is = index.is_object()    ? "an object"
@@ -244,8 +246,12 @@ core::result<std::unique_ptr<campaign>> campaign::load_with(const vfs::vfs& file
             if (!fits)
                 return fail(fits.error().code, file + ": " + fits.error().message);
         }
-        auto conversation = dialog::parse_conversation(
-            nlohmann::json::parse(dialog_text(files, graph), nullptr, false));
+        const auto graph_text = dialog_text(files, graph);
+        auto graph_json = nlohmann::json::parse(graph_text, nullptr, false);
+        if (graph_json.is_discarded())
+            return fail(errc::bad_format, graph + " conversation: dialog: is not JSON" +
+                                              core::json_fault_note(graph_text));
+        auto conversation = dialog::parse_conversation(std::move(graph_json));
         if (!conversation)
             return fail(conversation.error().code,
                         graph + " conversation: " + conversation.error().message);
