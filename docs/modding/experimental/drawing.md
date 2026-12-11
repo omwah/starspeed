@@ -51,23 +51,28 @@ draws the bits.
 
 ### A font's measures
 
-A font is a picture (the atlas) cut into equal cells, one for each glyph, left to right and then down,
-and the measures in `fonts/<name>.json` say how to read it. All are in the font's own pixels.
+A font is a picture (the atlas) cut into equal cells, one for each glyph, left to right and then
+down, and the measures in `fonts/<name>.json` say how to read it. All are in the font's own pixels.
 
-- `cell_width` and `cell_height`: the size of one cell of the atlas. The atlas is as many cells wide as
-  fit across it (`width / cell_width`), and `glyphs` of them are read, from the first.
-- `height`: how many rows of each cell the game draws, counted from the top row (row 0). Every pixel of
-  a glyph that is to show must be in rows 0 to `height - 1`. This includes the tails of g, j, p, q and y.
-- `descender`: more rows after those, that the game does not draw. They only add to the height of a line
-  (a line of text is `height + descender` rows). Leave them blank in the picture. `0` is usual.
-- `height + descender` must be no more than `cell_height`; rows of the cell below that are not read.
-- `spacing`: blank columns after each glyph. `fixed_width`: every glyph advances by this many columns
-  (0: each glyph has its own width in `widths`, one for each glyph, at most `cell_width`).
+- `cell_width` and `cell_height`: the size of one cell of the atlas. The atlas is as many cells
+  wide as fit across it (`width / cell_width`), and `glyphs` of them are read, from the first.
+- `height`: how many rows of each cell the game draws, counted from the top row (row 0). Every
+  pixel of a glyph that is to show must be in rows 0 to `height - 1`. This includes the tails of
+  g, j, p, q and y.
+- `descender`: more rows after those, that the game does not draw. They only add to the height of
+  a line (a line of text is `height + descender` rows). Leave them blank in the picture. `0` is
+  usual.
+- `height + descender` must be no more than `cell_height`; rows of the cell below that are not
+  read.
+- `spacing`: blank columns after each glyph. `fixed_width`: every glyph advances by this many
+  columns (0: each glyph has its own width in `widths`, one for each glyph, at most
+  `cell_width`).
 
-There is no setting for the baseline. The baseline is the row the capitals sit on, which you choose
-when drawing: draw every letter on the same row, and let the tails of g, j, p, q and y go below it. The
-whole of a tail has to be inside `height`, so `height` is the number of the lowest row any glyph uses,
-plus one. Example, a g in a cell 8 wide and 12 high, with `height` 11 and `descender` 1:
+There is no setting for the baseline. The baseline is the row the capitals sit on, which you
+choose when drawing: draw every letter on the same row, and let the tails of g, j, p, q and y go
+below it. The whole of a tail has to be inside `height`, so `height` is the number of the lowest
+row any glyph uses, plus one. Example, a g in a cell 8 wide and 12 high, with `height` 11 and
+`descender` 1:
 
         row  0  ........   above the letters
         row  1  ........   (a capital H starts at row 2)
@@ -82,14 +87,24 @@ plus one. Example, a g in a cell 8 wide and 12 high, with `height` 11 and `desce
         row 10  ...###..   the lowest row any glyph uses, so `height` is 11
         row 11  ........   the one `descender` row: drawn as nothing, only space between lines
 
-With `height` 9 (the rows down to the baseline and one more) the game would draw rows 0 to 8 only, and
-the g would show without its tail: "Quit" reads as "Ouit".
+With `height` 9 (rows 0 to 8, which end at the baseline) the game would draw no tail, and the g
+would show without it: "Quit" reads as "Ouit".
 
-`starspeed-pack check` says so. For each font it lists the glyphs that have ink in a row from `height`
-down, which is not drawn, with their rows (counted from 0 at the top of the cell) and the `height` and
-`descender` that would draw them whole and keep the line as high as it was. To fix it, either set those
-two numbers (the sum is unchanged, so the layouts do not move), or redraw the glyphs higher in the
-cell. A soft font's pixels count as ink when they are at least half ink, as the game's bits do.
+`starspeed-pack check` says so. For each font it lists the glyphs that have ink in a row from
+`height` down, which is not drawn, with their rows (counted from 0 at the top of the cell); a long
+list is cut short ("and 8 more"). It also gives the `height` and `descender` that would draw them
+whole: `height` is the lowest row with ink plus one, and `descender` what is left of the line
+(`height + descender`, as the file has it), or 0. If the file's `height + descender` already
+reaches the lowest row, the line is as high as it was and the layouts do not move; if the ink is
+below it (rows the game does not even read), the line grows to the new `height`, and the message
+says from how many rows to how many. To fix it, either set those two numbers, or redraw the
+glyphs higher in the cell. If a file lists several fonts of one picture with different measures,
+the problem says which entry it is.
+
+In a soft font any pixel that is not blank counts as ink, even a faint one: the blended drawing
+shows it. (A soft font drawn as its bits, see above, shows only the pixels at least half ink, so
+the check may name a glyph whose faint tail would not show there; it errs on the side of
+reporting.) In a font that is not soft, every pixel that is not blank is ink.
 
 ## Transitions
 

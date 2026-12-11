@@ -1,10 +1,12 @@
 // The pack tool: a good pack and a new one pass, and a pack broken one way at a time fails with the
 // right file and place; the provenance ledger's rules; the exit codes; and a new pack starts.
 #include "core/sha256.h"
+#include "formats/modern/png.h"
 #include "pack/pack_tool.h"
 #include "temp_root.h"
 
 #include <algorithm>
+#include <array>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -83,6 +85,47 @@ void edit(const fs::path& file, const std::string& from, const std::string& to) 
     write(file, text);
 }
 
+/// Puts a font picture at `fonts/body.png` of `pack`: cells of 8 by 12, 16 to a row, `glyphs` of
+/// them, blank but for the pixels in `inks` (glyph, row, value), as a grey picture or, if `colour`,
+/// a colour one with the value as its alpha.
+void put_font_picture(const fs::path& pack, int glyphs, bool colour,
+                      const std::vector<std::array<int, 3>>& inks) {
+    starspeed::content::image image;
+    image.width = 8 * 16;
+    image.height = 12 * ((glyphs + 15) / 16);
+    image.format = colour ? starspeed::content::pixel_format::rgba8
+                          : starspeed::content::pixel_format::indexed8;
+    image.pixels.assign(static_cast<std::size_t>(image.width * image.height) * (colour ? 4 : 1), 0);
+    for (const auto& [glyph, row, value] : inks) {
+        const auto at =
+            static_cast<std::size_t>((glyph / 16 * 12 + row) * image.width + glyph % 16 * 8 + 3);
+        if (colour) {
+            image.pixels[at * 4 + 0] = image.pixels[at * 4 + 1] = image.pixels[at * 4 + 2] = 255;
+            image.pixels[at * 4 + 3] = static_cast<std::uint8_t>(value);
+        } else {
+            image.pixels[at] = static_cast<std::uint8_t>(value);
+        }
+    }
+    const auto png = starspeed::formats::encode_png(image);
+    ASSERT_TRUE(png);
+    write(pack / "fonts/body.png", std::string(png->begin(), png->end()));
+}
+
+/// The text of a font's measures in the pack's `fonts/body.json`: two fonts of one picture.
+std::string font_measures(int first, int glyphs, int height, int descender, bool soft) {
+    const std::string one =
+        R"({"atlas": "body.png", "first_char": )" + std::to_string(first) + R"(, "glyphs": )" +
+        std::to_string(glyphs) + R"(, "cell_width": 8, "cell_height": 12, "height": )" +
+        std::to_string(height) + R"(, "descender": )" + std::to_string(descender) +
+        R"(, "spacing": 1, "fixed_width": 7, "soft": )" + (soft ? "1" : "0") + "}";
+    return "[" + one + ", " + one + "]";
+}
+
+/// The text of the one problem the check finds in `fonts/body.json`, or all of them if not one.
+std::string font_problem(const fs::path& pack) {
+    const auto found = check_pack(pack);
+    return found.size() == 1 ? found[0].what : all_of(found);
+}
 } // namespace
 
 TEST(pack_tool, the_fixture_pack_passes) {
@@ -171,14 +214,17 @@ TEST(pack_tool, a_font_that_draws_tails_below_its_height_fails_naming_the_glyphs
     // (The fixture's glyphs draw down to row 10 of 12; the game draws only the first `height` rows.)
     const auto pack = copy_of_pack("font_cut_tails");
     edit_all(pack / "fonts/body.json", "\"height\": 11, \"descender\": 1",
-         "\"height\": 9, \"descender\": 3");
+             "\"height\": 9, \"descender\": 3");
     const auto found = check_pack(pack);
-    EXPECT_TRUE(has_problem(found, "fonts/body.json", "the font of body.png", "'g' rows 9-10"))
+    EXPECT_TRUE(has_problem(found, "fonts/body.json", "the font of body.png", "'Q' row 9"))
         << all_of(found);
     EXPECT_TRUE(has_problem(found, "fonts/body.json", "", "'_' row 10")) << all_of(found);
     EXPECT_TRUE(has_problem(found, "fonts/body.json", "", "'height' of 9 rows")) << all_of(found);
-    EXPECT_TRUE(
-        has_problem(found, "fonts/body.json", "", "Set 'height' to 11 and 'descender' to 1"))
+    EXPECT_TRUE(has_problem(found, "fonts/body.json", "", "the 3 'descender' rows"))
+        << all_of(found);
+    EXPECT_TRUE(has_problem(found, "fonts/body.json", "",
+                            "Set 'height' to 11 and 'descender' to 1 (every glyph is then drawn "
+                            "whole and a line is as high as it was, 12 rows)"))
         << all_of(found);
     // (A glyph with no ink below the rows is not named, and the two fonts of the file are one fault.)
     EXPECT_FALSE(has_problem(found, "fonts/body.json", "", "'H' row"));
@@ -186,30 +232,147 @@ TEST(pack_tool, a_font_that_draws_tails_below_its_height_fails_naming_the_glyphs
     EXPECT_EQ(found.size(), 1u) << all_of(found);
 }
 
+TEST(pack_tool, a_long_list_of_glyphs_is_cut_short_and_the_count_kept) {
+    const auto pack = copy_of_pack("font_many_glyphs");
+    edit_all(pack / "fonts/body.json", "\"height\": 11, \"descender\": 1",
+             "\"height\": 9, \"descender\": 3");
+    const auto what = font_problem(pack);
+    EXPECT_NE(what.find("20 glyphs have ink below its 'height' of 9 rows"), std::string::npos)
+        << what;
+    EXPECT_NE(what.find("; '_' row 10"), std::string::npos) << what;
+    EXPECT_NE(what.find(" and 8 more. The game draws"), std::string::npos) << what;
+}
+
+TEST(pack_tool, a_font_with_no_descender_does_not_speak_of_descender_rows) {
+    const auto pack = copy_of_pack("font_no_descender");
+    edit_all(pack / "fonts/body.json", "\"height\": 11, \"descender\": 1",
+             "\"height\": 9, \"descender\": 0");
+    const auto what = font_problem(pack);
+    EXPECT_NE(what.find("rows 0-8 here; rows from 9 on ('height' + 'descender') are not even read"),
+              std::string::npos)
+        << what;
+    EXPECT_EQ(what.find("'descender' rows only add"), std::string::npos) << what;
+    EXPECT_NE(what.find("Set 'height' to 11 and 'descender' to 0 (every glyph is then drawn whole "
+                        "and a line grows from 9 to 11 rows)"),
+              std::string::npos)
+        << what;
+}
+
 TEST(pack_tool, ink_past_height_and_descender_is_told_as_rows_the_game_does_not_read) {
     const auto pack = copy_of_pack("font_past_descender");
     edit_all(pack / "fonts/body.json", "\"height\": 11, \"descender\": 1",
-         "\"height\": 9, \"descender\": 1");
+             "\"height\": 9, \"descender\": 1");
     const auto found = check_pack(pack);
-    EXPECT_TRUE(has_problem(found, "fonts/body.json", "", "'g' rows 9-10")) << all_of(found);
-    EXPECT_TRUE(has_problem(found, "fonts/body.json", "", "rows from 10 on")) << all_of(found);
-    EXPECT_TRUE(
-        has_problem(found, "fonts/body.json", "", "Set 'height' to 11 and 'descender' to 0"))
+    EXPECT_TRUE(has_problem(found, "fonts/body.json", "", "'Q' row 9")) << all_of(found);
+    EXPECT_TRUE(has_problem(found, "fonts/body.json", "",
+                            "the 1 'descender' rows only add to the height of a line, and rows "
+                            "from 10 on ('height' + 'descender') are not even read"))
         << all_of(found);
+    // (The line was 10 rows and the suggested numbers make it 11: the message says it grows.)
+    EXPECT_TRUE(has_problem(found, "fonts/body.json", "",
+                            "Set 'height' to 11 and 'descender' to 0 (every glyph is then drawn "
+                            "whole and a line grows from 10 to 11 rows)"))
+        << all_of(found);
+    EXPECT_FALSE(has_problem(found, "fonts/body.json", "", "as high as it was")) << all_of(found);
 }
 
 TEST(pack_tool, a_font_whose_height_reaches_its_lowest_ink_passes_with_or_without_a_descender) {
     const auto pack = copy_of_pack("font_height_ok");
     edit_all(pack / "fonts/body.json", "\"height\": 11, \"descender\": 1",
-         "\"height\": 12, \"descender\": 0");
+             "\"height\": 12, \"descender\": 0");
     EXPECT_TRUE(check_pack(pack).empty()) << all_of(check_pack(pack));
     edit_all(pack / "fonts/body.json", "\"height\": 12, \"descender\": 0",
-         "\"height\": 11, \"descender\": 0");
+             "\"height\": 11, \"descender\": 0");
     EXPECT_TRUE(check_pack(pack).empty()) << all_of(check_pack(pack));
 }
 
+TEST(pack_tool, entries_of_one_picture_with_different_measures_are_told_apart) {
+    const auto pack = copy_of_pack("font_entries");
+    const auto entry = [](int height, int descender) {
+        return R"({"atlas": "body.png", "first_char": 32, "glyphs": 95, "cell_width": 8, )"
+               R"("cell_height": 12, "height": )" +
+               std::to_string(height) + R"(, "descender": )" + std::to_string(descender) +
+               R"(, "spacing": 1, "fixed_width": 7})";
+    };
+    // (The first font draws its tails whole; the second cuts them.)
+    write(pack / "fonts/body.json", "[" + entry(11, 1) + ", " + entry(9, 3) + "]");
+    const auto found = check_pack(pack);
+    EXPECT_TRUE(has_problem(found, "fonts/body.json",
+                            "the font of body.png (entry 2 of 2 in the file)",
+                            "'height' of 9 rows"))
+        << all_of(found);
+    EXPECT_EQ(found.size(), 1u) << all_of(found);
+    // (Both cut, differently: a problem for each entry.)
+    write(pack / "fonts/body.json", "[" + entry(10, 2) + ", " + entry(9, 3) + "]");
+    const auto both = check_pack(pack);
+    EXPECT_TRUE(
+        has_problem(both, "fonts/body.json", "(entry 1 of 2 in the file)", "'height' of 10 rows"))
+        << all_of(both);
+    EXPECT_TRUE(
+        has_problem(both, "fonts/body.json", "(entry 2 of 2 in the file)", "'height' of 9 rows"))
+        << all_of(both);
+    EXPECT_EQ(both.size(), 2u) << all_of(both);
+}
+
+TEST(pack_tool, a_soft_fonts_faint_ink_below_its_height_counts_and_the_height_covers_it) {
+    const auto pack = copy_of_pack("font_soft_palette");
+    // (Glyph 71, 'g', has a solid body in row 8, a faint tail of 3 in 16 in row 10 and a pixel of 1
+    // in 16 in row 11; glyph 1, '!', a pixel of 2 in 16 in row 9: all under half ink.)
+    put_font_picture(pack, 95, false, {{71, 8, 16}, {71, 10, 3}, {71, 11, 1}, {1, 9, 2}});
+    write(pack / "fonts/body.json", font_measures(32, 95, 9, 3, true));
+    const auto what = font_problem(pack);
+    EXPECT_NE(what.find("2 glyphs have ink below its 'height' of 9 rows"), std::string::npos)
+        << what;
+    EXPECT_NE(what.find("'!' row 9; 'g' rows 10-11. The game draws"), std::string::npos) << what;
+    EXPECT_NE(what.find("Set 'height' to 12 and 'descender' to 0 (every glyph is then drawn whole "
+                        "and a line is as high as it was, 12 rows)"),
+              std::string::npos)
+        << what;
+    // (With the height to row 11 the faint ink is drawn, and the font passes.)
+    write(pack / "fonts/body.json", font_measures(32, 95, 12, 0, true));
+    EXPECT_TRUE(check_pack(pack).empty()) << all_of(check_pack(pack));
+    // (A font that is not soft draws a pixel that is not blank: the value 3 is ink there too.)
+    write(pack / "fonts/body.json", font_measures(32, 95, 9, 3, false));
+    EXPECT_NE(font_problem(pack).find("'g' rows 10-11"), std::string::npos) << font_problem(pack);
+    // (A blank pixel is no ink in either.)
+    put_font_picture(pack, 95, false, {{71, 8, 16}, {71, 10, 0}});
+    write(pack / "fonts/body.json", font_measures(32, 95, 9, 3, true));
+    EXPECT_TRUE(check_pack(pack).empty()) << all_of(check_pack(pack));
+}
+
+TEST(pack_tool, a_soft_fonts_alpha_counts_as_ink_from_the_first_share_of_ink_it_scales_to) {
+    const auto pack = copy_of_pack("font_soft_alpha");
+    write(pack / "fonts/body.json", font_measures(32, 95, 9, 3, true));
+    // (An alpha of 7 in 255 scales to no share of ink in 16 and is not ink; 8 scales to 1, which
+    // is.)
+    put_font_picture(pack, 95, true, {{71, 8, 255}, {71, 10, 7}});
+    EXPECT_TRUE(check_pack(pack).empty()) << all_of(check_pack(pack));
+    put_font_picture(pack, 95, true, {{71, 8, 255}, {71, 10, 8}});
+    EXPECT_NE(font_problem(pack).find("'g' row 10"), std::string::npos) << font_problem(pack);
+}
+
+TEST(pack_tool, glyphs_are_named_by_their_code_when_they_are_the_space_or_past_the_letters) {
+    const auto pack = copy_of_pack("font_names");
+    // (Codes 31 to 34: a control code, the space, '!' and '"'; the space and the codes from 127
+    // have no letter to name them by.)
+    put_font_picture(pack, 4, false, {{0, 10, 1}, {1, 10, 1}, {2, 10, 1}, {3, 10, 1}});
+    write(pack / "fonts/body.json", font_measures(31, 4, 9, 3, false));
+    auto what = font_problem(pack);
+    EXPECT_NE(what.find("4 glyphs have ink below its 'height' of 9 rows"), std::string::npos)
+        << what;
+    EXPECT_NE(what.find("code 31 row 10; ' ' (the space) row 10; '!' row 10; '\"' row 10"),
+              std::string::npos)
+        << what;
+    write(pack / "fonts/body.json", font_measures(126, 4, 9, 3, false));
+    what = font_problem(pack);
+    EXPECT_NE(what.find("'~' row 10; code 127 row 10; code 128 row 10; code 129 row 10"),
+              std::string::npos)
+        << what;
+}
+
 TEST(pack_tool, the_example_packs_and_the_long_ebb_pack_have_no_glyph_cut) {
-    for (const char* dir : {"packs/examples/small-trade", "packs/examples/small-flight", "games/long_ebb"}) {
+    for (const char* dir :
+         {"packs/examples/small-trade", "packs/examples/small-flight", "games/long_ebb"}) {
         const auto found = check_pack(source / dir);
         EXPECT_TRUE(found.empty()) << dir << "\n" << all_of(found);
     }

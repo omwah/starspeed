@@ -353,7 +353,11 @@ private:
     /// A font's glyphs have ink only in the rows the game draws. The game draws the first `height`
     /// rows of a glyph's cell (row 0 is its top) and keeps `descender` as more rows of the line,
     /// which it does not draw; the rows of the cell past `height` + `descender` it does not even
-    /// read. Ink in any of them (the tail of a g drawn below the `height` rows) is cut off.
+    /// read. Ink in any of them (the tail of a g drawn below the `height` rows) is cut off. Ink
+    /// is what the loader keeps and the drawing could show: a pixel that is not blank in a font
+    /// that is not soft, and in a soft font any share of ink at all (the blended drawing shows
+    /// even a faint pixel; a soft font drawn as its bits shows only those half ink or more, and
+    /// a faint pixel there is flagged all the same, to be on the safe side).
     void check_font_ink(const std::string& path) {
         const auto file = files_.read(path);
         if (!file)
@@ -361,7 +365,9 @@ private:
         const auto list = json::parse(std::string(file->begin(), file->end()), nullptr, false);
         if (!list.is_array())
             return;
+        int entry = 0;
         for (const auto& measures : list) {
+            ++entry;
             if (!measures.is_object())
                 continue;
             const auto whole = [&](const char* key, int otherwise) {
@@ -381,7 +387,6 @@ private:
             const bool soft = whole("soft", 0) != 0;
             const int columns = image->width / cell_w;
             const bool colour = image->format == content::pixel_format::rgba8;
-            // (Ink is what the reader takes for ink: a soft font's pixel at least half ink.)
             const auto ink = [&](int x, int y) {
                 const std::size_t at = static_cast<std::size_t>(y) *
                                            static_cast<std::size_t>(image->width) +
@@ -390,7 +395,8 @@ private:
                 const int full = content::font::full_coverage;
                 if (!soft)
                     return v != 0;
-                return (colour ? (v * full + 127) / 255 : v) * 2 >= full;
+                // (How much of the pixel is ink as the loader takes it; any above 0 shows.)
+                return (colour ? (v * full + 127) / 255 : v) > 0;
             };
             // The rows below `height` that each glyph has ink in, and the lowest of all.
             std::vector<std::pair<int, std::vector<int>>> cut;
@@ -413,27 +419,55 @@ private:
             }
             if (cut.empty())
                 continue;
+            // The glyphs and their rows: the first few, then how many more there are.
+            constexpr std::size_t named = 12;
             std::string which;
             bool past = false;
-            for (const auto& [code, rows] : cut) {
-                which += (which.empty() ? "" : "; ") + glyph_name(code) +
-                         (rows.size() > 1 ? " rows " : " row ") + row_ranges(rows);
+            for (std::size_t i = 0; i < cut.size(); ++i) {
+                const auto& [code, rows] = cut[i];
+                if (i < named)
+                    which += (which.empty() ? "" : "; ") + glyph_name(code) +
+                             (rows.size() > 1 ? " rows " : " row ") + row_ranges(rows);
                 past = past || rows.back() >= height + descender;
             }
-            add(path, "the font of " + atlas,
+            if (cut.size() > named)
+                which += " and " + std::to_string(cut.size() - named) + " more";
+            const int line = height + descender, new_height = lowest + 1;
+            const int new_descender = std::max(0, line - new_height);
+            const int new_line = new_height + new_descender;
+            std::string where = "the font of " + atlas;
+            // (Entries of one picture that measure it differently are told apart by their place
+            // in the file; entries that measure alike are one fault, which `finish` joins.)
+            const bool differs = std::ranges::any_of(list, [&](const auto& other) {
+                return other.is_object() && other.value("atlas", std::string()) == atlas &&
+                       other != measures;
+            });
+            if (differs)
+                where += " (entry " + std::to_string(entry) + " of " + std::to_string(list.size()) +
+                         " in the file)";
+            add(path, where,
                 std::to_string(cut.size()) + " glyph" + (cut.size() > 1 ? "s have" : " has") +
-                    " ink below its 'height' of " + std::to_string(height) + " rows, which is not "
-                    "drawn (rows count from 0 at the top of a glyph's cell): " + which +
-                    ". The game draws only the first 'height' rows of a glyph, rows 0-" +
-                    std::to_string(height - 1) + " here; the " + std::to_string(descender) +
-                    " 'descender' rows only add to the height of a line" +
-                    (past ? ", and rows from " + std::to_string(height + descender) +
+                    " ink below its 'height' of " + std::to_string(height) +
+                    " rows, which is not drawn (rows count from 0 at the top of a glyph's "
+                    "cell): " +
+                    which +
+                    ". The game draws only the first 'height' rows of a "
+                    "glyph, rows 0-" +
+                    std::to_string(height - 1) + " here" +
+                    (descender > 0 ? "; the " + std::to_string(descender) +
+                                         " 'descender' rows only add to the height of a line"
+                                   : std::string()) +
+                    (past ? (descender > 0 ? ", and rows from " : "; rows from ") +
+                                std::to_string(line) +
                                 " on ('height' + 'descender') are not even read"
                           : std::string()) +
-                    ". Set 'height' to " + std::to_string(lowest + 1) + " and 'descender' to " +
-                    std::to_string(std::max(0, height + descender - lowest - 1)) +
-                    " (every glyph is then drawn whole and a line is as high as it was), or "
-                    "redraw the glyphs in the rows that are drawn");
+                    ". Set 'height' to " + std::to_string(new_height) + " and 'descender' to " +
+                    std::to_string(new_descender) +
+                    " (every glyph is then drawn whole and a line " +
+                    (new_line > line ? "grows from " + std::to_string(line) + " to " +
+                                           std::to_string(new_line) + " rows"
+                                     : "is as high as it was, " + std::to_string(line) + " rows") +
+                    "), or redraw the glyphs in the rows that are drawn");
         }
     }
 
