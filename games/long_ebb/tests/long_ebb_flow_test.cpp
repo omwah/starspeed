@@ -367,10 +367,10 @@ TEST(long_ebb_flow, a_people_in_feud_keep_the_scan_of_their_home_and_the_scan_is
     SKIP_WITHOUT_LARGE_FILES();
     play game("starspeed_long_ebb_flow_scan");
     ASSERT_TRUE(game.begin());
-    // The Orrow are in feud with the tug (a grievance of 20, where they attack): Anvil is their home.
+    // The Orrow quarrel with the tug from the first day (a grievance of 16): Anvil is their home.
     const int anvil = index_named(game, "Anvil");
     ASSERT_GE(anvil, 0);
-    game.vars()["species.3.standing"] = 20;
+    ASSERT_GE(game.var("species.3.standing"), 14);
     ASSERT_TRUE(game.fly_to(anvil));
     ASSERT_TRUE(game.probe());
     EXPECT_EQ(game.info(anvil).trailer[2], 0) << "the first probe is refused the scan";
@@ -398,7 +398,7 @@ TEST(long_ebb_flow, a_people_in_feud_still_keep_the_scan_of_their_home_after_a_s
     ASSERT_TRUE(game.begin());
     const int anvil = index_named(game, "Anvil");
     ASSERT_GE(anvil, 0);
-    game.vars()["species.3.standing"] = 20; // (the feud: where the Orrow attack)
+    ASSERT_GE(game.var("species.3.standing"), 14);
     ASSERT_TRUE(game.fly_to(anvil));
     ASSERT_TRUE(game.run.game->save_to(game.run.game->save_file_named("feud")));
     auto loaded = game.run.game->load_from(game.run.game->save_file_named("feud"));

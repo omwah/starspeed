@@ -90,7 +90,8 @@ encounter roll_encounter(const encounter_world& w) {
     encounter out;
     static const encounter_table none;
     const auto& table = w.table ? *w.table : none; // (the two numbers are drawn whether or not there is a table)
-    if (table.meet_percent > 0 ? w.random() % 100 >= table.meet_percent : w.random() % table.meet_one_in != 0)
+    if (w.met ? !*w.met
+              : (table.meet_percent > 0 ? w.random() % 100 >= table.meet_percent : w.random() % table.meet_one_in != 0))
         return out;
     if (w.forced && *w.forced != 0) {
         out.species = *w.forced;

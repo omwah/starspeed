@@ -296,7 +296,7 @@ collision costs, how far a craft may stray, how far a ship sees and flees, the w
 counts and clocks, the score and salvage a fight gives, the length of the slow beat, and the seven `meeting_` numbers of a fleet met on a journey that may be flown
 (`meeting_still_frames`, `meeting_still_speed`, `meeting_approach_gain`, `meeting_approach_frames` and `meeting_max_frames`: the original games'
 are 0, 0, 0, 30 and 0, which leave the fixed hold; see [the species' `hailable` and `warrior`](README.md); and
-`meeting_warn_frames` and `meeting_engage_frames`, 150 and 45, read only by a game with the rule `meetings_warn_first`: how long the
+`meeting_warn_frames` and `meeting_engage_frames`, 150 and 45, read only by a game with the rule `meetings_warn_first` (a game with own rules may leave both out): how long the
 warning in the drive lasts and the frame of it a fleet that attacks engages at), and `fighter_launch_in_hail` (0 or 1, original games 0: 1 lets the
 fighter craft be launched and flown while a fleet hails the ship or a treaty holds, where the lance and the missiles are still refused), and the two of the
 blaster turret, `turret_guided_launch` (0 or 1, original games 0: 1 lets a guided missile be launched at the chosen target from the turret's view) and
@@ -326,22 +326,32 @@ The flow:
 
 1. The journey is cut into equal legs of at most `leg_length` units. Nothing is rolled after
    the last leg: the ship arrives.
-2. After every other leg the chance rolls: one in `meet_one_in`, or `meet_percent` in a hundred.
-   No: the next leg.
+2. After every other leg the program rolls the chance, from the table's data alone: one in
+   `meet_one_in`, or `meet_percent` in a hundred. The rules (the hook `travel.roll_encounter`,
+   below) are asked after it and are told whether it passed (`met`). No: the next leg, unless a
+   rule meets someone whatever the chance says (a gauntlet, a people sent after the ship).
 3. Yes: the encounter roll, made once. It picks the species from the table. Not met: a species
    the ship has a treaty with, one with no system left, one marked `never_met_on_journeys`, and
-   one whose range's `when` fails. No species means no meeting: the next leg.
+   one whose range's `when` fails. No species means no meeting: the next leg. (A game that
+   cannot fly a fight at all, with no `fights` subsystem or no cockpit, meets no one: there
+   would be nothing to ambush it with and no cockpit to meet it in.)
 4. Then the attack decision, made once, by the species' `attacks` rule for the cluster, and
    kept for the whole meeting.
 5. The meeting never holds the ship. The cockpit is the tug's own, flown as ever, with the
    species' `passing` line up and the klaxon sounding once a second.
-6. The probe key (P) hails and costs one hail buoy (`probe_item`; the rules
-   `warning_probe_spends` and `probes_always_spend`). With none, the cockpit says `probe_none`
-   and the meeting goes on, its timer unchanged.
+6. The probe key (P) hails the fleet. The hail is free unless the pack names an item for it:
+   `probe_item` in `rules/fight_shape.json` (the item must be one the ship fits; see
+   [Fight shape](#fight-shape)). With it named, every hail costs one of that item, whatever the
+   rules `warning_probe_spends` and `probes_always_spend` say; with none aboard the cockpit says
+   `probe_none` and the meeting goes on, its timer unchanged. A species that is not `hailable`
+   takes no hail: the key costs nothing and the console says the no-reply line
+   (`probe_no_reply`).
 7. A fleet that decided not to attack answers the hail: its conversation opens and the talk's
    own result decides. If it ends with `hostile = 2` the fight opens; otherwise the journey
-   goes on to the next leg. A fleet that decided to attack ignores the hail: the buoy is spent,
-   more presses are not charged, and the timer goes on.
+   goes on to the next leg. A fleet that has no conversation gives no answer, and does not turn
+   into a fight for want of one. A fleet that decided to attack ignores the hail: the buoy (if
+   one is asked for) is spent, the console says the no-reply line (`probe_no_reply`), more
+   presses are not charged, and the timer goes on. A save keeps that the hail was made.
 8. When `meeting_seconds` have run with no answered hail, a fleet that did not decide to attack
    lets the ship go (the next leg); one that did opens its fight, an ambush.
 
@@ -354,7 +364,7 @@ All are in `encounters.json`, by cluster.
 | `leg_length` | units in a leg | 60 |
 | `meet_one_in` | one leg in this many meets | one of these two is needed |
 | `meet_percent` | or this many in a hundred (1 to 100) | |
-| `meeting_seconds` | seconds before the meeting ends | 10 |
+| `meeting_seconds` | seconds before the meeting ends (1 to 600) | 10 |
 | `pick_modulus`, `ranges`, `near_from`, `near_radius`, `default_species` | the pick | needed |
 
 With no table for the cluster nobody is met and the legs are the program's own.
@@ -374,12 +384,23 @@ after the pick:
 
 The species 4 are met on picks 0 to 3. The species 3 are met on picks 4 to 6, but only when
 their standing is 5 or more, and then half the time. A pick whose `when` fails meets nobody.
-Treaties are always honoured. Default with no data: nobody is met.
+Default with no data: nobody is met.
+
+The table roll honours treaties (a species the ship has a treaty with is not met) and the
+species that have no system left. A hook is not bound by them: one that answers a species
+itself (a gauntlet, a people sent after the ship, `forced`) meets it whatever the table, the
+chance, a treaty or a system left say, and the program does not check the answer against them.
 
 Hook `travel.roll_encounter`. Input: `cluster`, `position`, `systems` (each `x`, `y`, `z`,
-`species`, `lives`), `treaties`, `forced`. Output: `species` (-1 for nobody), `level` (0 to 3)
-and `forced`. `base(args)` is the table roll above, with the leg chance in it; a hook that
-wants "always meet" answers a species itself. Default: the table roll.
+`species`, `lives`), `treaties`, `forced`, and `met`: whether the leg's chance passed (the
+program rolls it from `meet_one_in` or `meet_percent` before the hook is asked, so the chance is
+plain data and a hook does not have to own it; the hook is asked even when it failed). Output:
+`species` (-1 for nobody), `level` (0 to 3) and `forced`. `base(args)` is the table roll above,
+which meets no one when `met` is false; a hook that wants "always meet" ignores `met` and answers
+a species itself. Default: the table roll. (A leg's chance draws one number, and the pick one
+more when it passes; a hook that answers before `base` leaves the pick undrawn. The chance is
+drawn as a 15-bit number modulo 100 for `meet_percent`, which is a very slight bias, 68 numbers
+in 32768 being one more likely, and is not changed.)
 
 ### Node: the attack decision
 
@@ -394,25 +415,42 @@ one of `accept`) or `{"percent": 30}` (30 times in a hundred). Example:
 
     "attacks": {"1": {"what": "standing", "field": "standing", "test": "at_least", "value": 20}}
 
-The species attacks when its standing is 20 or more. Default with no entry: it always attacks.
+The species attacks when its standing is 20 or more. Default with no entry, in this flow: a
+chance of 25 percent (`{"chance": {"percent": 25}}`), the same as a species whose cluster
+gives no rule for those without one. The cluster's rule for species that have none of their
+own is `unlisted_attacks` in `clusters.json`, an attack rule as above:
+
+    {"clusters": [{"number": 1, "unlisted_attacks": {"what": "never"}}]}
+
+A rule you give, in either place, is used as it is; the 25 percent is only for a pack that
+gives neither. (The original games, which do not use this flow, keep their own default: a
+species with no rule attacks.)
 
 Hook `travel.attacks`. Input: `cluster`, `species`. Output: `attacks`. `base(args)` is the rule
-above. Default: the rule.
+above. Default: the rule. The answer is final: the program does not check it against the
+species' rule or a treaty.
 
 ### Node: whether the hail is answered
 
 Hook `travel.answers_hail`. Input: `cluster`, `species`, `attacks` (the decision above).
 Output: `answers`. Default: it answers if it does not attack. What the talk then decides is the
 conversation's own, by its menus and the game's rules (`hostile = 2` is a fight). A game that
-wants a talk with a fleet that attacks answers true here.
+wants a talk with a fleet that attacks answers true here. Where a species has no conversation
+there is no talk to open: a fleet that did not decide to attack gives no answer, and one that did
+ambushes at the end of the time. The hook is asked once for each hail.
 
 ### Node: the time
 
 Data: `meeting_seconds`. Hook `travel.meeting_seconds`. Input: `cluster`, `species`, `seconds`
-(the cluster's number). Output: `seconds`, 1 to 600. Default: the cluster's number.
+(the cluster's number). Output: `seconds`, 1 to 600. Default: the cluster's number. The hook is
+asked once for each meeting, as the meeting begins, and what it said is kept for the meeting
+(a save keeps it too, so a hook that does not answer the same each time cannot change a meeting
+that is on). The number in `encounters.json` is held to the same range, 1 to 600; a file that
+gives another is refused.
 
 Every hook is an override as in [Overriding rules](../README.md#overriding-rules). A save made
-in a meeting keeps how far it has run and whether the fleet is to attack.
+in a meeting keeps how far it has run, how long it lasts, whether a hail has been made and whether
+the fleet is to attack.
 
 ## Fight shape
 
@@ -433,7 +471,8 @@ item the ship fits) and the file a `probe_item`: with them a launch of that craf
 ship's spares of the item and is refused when there is none, a craft given back (or still flying when a fight is won)
 returns aboard as one, and the cockpit (and the pages that show the craft) count the craft the ship holds in all: the
 spares of the items, and the ship's one store as well for any kind that names no item; without any the one store serves,
-as in the original games. A wide fight whose eye is far from the ship's centre gives `probe_ahead` (a fight number) so that
+as in the original games. In a pack on the flow of [Meetings on a journey](#meetings-on-a-journey) the same `probe_item` is the item a hail of a
+fleet spends, and a pack that names none has its hails free. A wide fight whose eye is far from the ship's centre gives `probe_ahead` (a fight number) so that
 the probe leaves from that far ahead of the eye, to be seen going. The ids are checked against the game's list of items when the pack is read, and a pack that
 names an item here must give its own `rules/items.json` and `rules/ship.json` (whose spares hold the item), or it is
 refused. A species' own set-ups still place their ships by index, so a table smaller than a species needs keeps what

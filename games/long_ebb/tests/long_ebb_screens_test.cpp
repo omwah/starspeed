@@ -163,6 +163,7 @@ TEST(long_ebb_screens, a_fleet_that_is_met_says_what_to_press_and_the_hail_ends_
     SKIP_WITHOUT_LARGE_FILES();
     play game("starspeed_long_ebb_screens_hail");
     ASSERT_TRUE(game.begin());
+    game.vars()["species.3.standing"] = 13; // (a patrol that answers a hail: the Orrow attack from 14, and ignore it)
     games::common::campaign_view_adapter(*game.run.game).meet_by_force(3);
     ASSERT_TRUE(set_off(game, 3));
     for (int tick = 0; tick < 3000 && !holding(game); tick += 5)

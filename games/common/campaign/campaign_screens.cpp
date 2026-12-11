@@ -1587,6 +1587,11 @@ hooks::screen_args campaign::cockpit_resume(const screens::combat_screen& cockpi
                       {"start_z", journey.start[2]},
                       {"engage_at", warned->engage_at},
                       {"run", warned->frames}};
+        // (An open meeting keeps how long it lasts, as the rules said when it began, and whether a hail was made.)
+        if (warned->length > 0)
+            at.numbers["length"] = warned->length;
+        if (warned->hailed)
+            at.numbers["hailed"] = 1;
         return at;
     }
     if (approach && system != entt::null && world_.valid(system) && is_alien(species)) {

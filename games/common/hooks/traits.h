@@ -94,7 +94,9 @@ struct species_traits : combat::fight_traits { // (the base: what a fight asks)
 struct cluster_data {
     int number = 1;
     std::vector<std::string> events; ///< story events, by name
-    attack_rule unlisted_attacks;    ///< for a species with no rule of its own here
+    /// For a species with no rule of its own here (none given: `always`, or in a game with `journey_meetings` a
+    /// chance of a quarter).
+    std::optional<attack_rule> unlisted_attacks;
     std::string name;                ///< its name on the menus
 };
 

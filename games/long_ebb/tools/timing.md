@@ -16,8 +16,8 @@ the title to the ending through the real screens, and adds up what each part wou
 | Charting | 20 s for each journey planned (the chart, a probe's system page, fuel and days) |
 | Engine room | 30 s a look; mining a deposit 45 s |
 | Journeys | the ticks waited through after the drive is started (the game plays no drive scene: it is about a second a trip) |
-| Meetings | measured: the hold before an attack (the tug standing still for 10 s, then the attack is rolled), the fight as the pilot flew it, a hail 2 s plus its talk |
-| More meetings | one leg in three meets someone; the scripted meetings count among them; each further one is taken as 35 s |
+| Meetings | measured: the meeting's ten seconds (a fleet that attacks ambushes at their end; the tug is never held), the fight as the pilot flew it, a hail 2 s plus its talk |
+| More meetings | one leg in three but the last of a journey meets someone; the scripted meetings count among them; each further one is taken as 35 s |
 | Ending | the ticks to the hold, plus the page and the narration read at 15 letters a second |
 
 A journey's last leg brings the tug in without a roll, so a journey of two legs has one chance of a meeting.

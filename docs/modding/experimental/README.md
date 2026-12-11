@@ -190,9 +190,11 @@ replaced as a whole. `what` is one of:
 | `standing` | when a byte of the species' record, read from -128 to 127, passes the test, and then `chance` passes | `value`; `test` (`at_least`, the default, `above`, `equals`, `not_equals`); `field` (the field's name, or `offset`, the byte, 1 by default: the standing; a game with [its own species' fields](packs.md#species-and-their-fields) gives only `field`, and the field is read as the whole number it holds, with `value` within its range); `chance` |
 
 `chance` is `{"mask": 3, "accept": [0]}`: a random number is drawn, and passes when its bits under `mask` make one of
-the numbers in `accept` (here, one time in four). A mask of 0 draws nothing and passes.
+the numbers in `accept` (here, one time in four). A mask of 0 draws nothing and passes. Or `{"percent": 30}`: it passes 30 times in a hundred (1 to 100; the number drawn is of 15 bits, modulo 100).
 
-**`clusters.json`**: `unlisted_attacks`, the rule for species with none of their own in the cluster; and `events`,
+**`clusters.json`**: `unlisted_attacks`, the rule for species with none of their own in the cluster (left out, in a game
+with the rule `journey_meetings`, a pack's species with no rule attack a quarter of the time, `{"what": "chance",
+"chance": {"percent": 25}}`; in the original games they always attack); and `events`,
 the story events the cluster runs on each leg of a journey, by name, replacing the list: `first_cluster`,
 `second_cluster` and, in Hyperspeed, `third_cluster` and `fourth_cluster`. These exist only in the two original
 games' modules; a pack game or a mod of another game names events its own module registers.

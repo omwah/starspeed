@@ -208,6 +208,13 @@ campaign::make_translator(int key, int kind, bool between_ships) {
     return t;
 }
 
+bool campaign::has_talk_with(int species) const {
+    if (!has_subsystem(subsystem_names::talks))
+        return false;
+    const int key = current_cluster_ * 100 + species;
+    return talks_part().conversations.count(key) != 0 && talks_part().dialog_files.count(key) != 0;
+}
+
 std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind, bool flow_after,
                                                         bool between_ships) {
     // (A game without talks has no conversations, whatever its data files list.)

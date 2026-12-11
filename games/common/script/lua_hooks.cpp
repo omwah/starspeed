@@ -199,6 +199,7 @@ public:
                     world.signed_treaty(species.number))
                     args.treaties.push_back(species.number);
         args.forced = world.forced ? *world.forced : 0;
+        args.met = world.met.value_or(true);
 
         const auto answer =
             layer_->ask<points::travel_roll_encounter_result, points::travel_roll_encounter_args>(
@@ -220,6 +221,8 @@ public:
                         return std::find(a.treaties.begin(), a.treaties.end(), species) !=
                                a.treaties.end();
                     };
+                    if (world.met)
+                        below.met = a.met;
                     int forced = a.forced;
                     below.forced = &forced;
                     const auto met = base().roll_encounter(below);

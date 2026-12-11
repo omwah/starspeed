@@ -34,22 +34,21 @@ Speeds and distances in the files and the script are written for a pace of 100; 
 `pace_percent` 200 (`rules/fight_world.json`), twice as fast over twice the distances. The gaps above are the script's
 numbers (at 200: 2800 and 3000).
 
-Meeting a fleet on a journey (all three species are `hailable`):
+Meeting a fleet on a journey (all three species are `hailable`; the program's own flow, see the README's "Meeting a fleet"):
 
-- The fleet is not rolled for when it is met. The cockpit holds the tug with the fleet in sight, the throttle works (the tug does
-  not turn: a turn is no approach), and the probe key (`P`) hails the fleet: the fleet's talk opens (the variable
-  `talk.on_journey` makes `ebb:where` give it no place), and its end decides. The talks set `ebb.parley`: 1 is peace (the tug
+- Whether the fleet attacks is decided once, as it is met, by its `attacks` rule in `species.json`, and kept. The tug is never held:
+  its own cockpit is flown as ever with the fleet's line up and the klaxon each second, for `meeting_seconds` (ten) of
+  `encounters.json`. A fleet that decided to attack ambushes at the end of them; any other lets the tug go.
+- The probe key (`P`) hails the fleet and spends a hail buoy: a fleet that did not decide to attack opens its talk (the variable
+  `talk.on_journey` makes `ebb:where` give it no place), and the talk's end decides. The talks set `ebb.parley`: 1 is peace (the tug
   flies on), 2 is an attack. The Sesh's toll is paid with a ballast ice or a loose part, or bluffed with a wager (won with
-  respect or a wake line); the Orrow are answered at their challenge; the Vellid are only left.
-- Approach: the tug's speed rising by 10 (20 at the game's pace) within 30 frames (2 s; one step of the throttle) is an approach (`meeting_approach_gain`
-  and `meeting_approach_frames` in `rules/fight.json`). The Vellid and the Sesh hail the tug and ask what it is doing (the
-  `approach` line of their `hails`, up for 2 s, then the talk as a hail opens it). The Orrow are `warrior`s in `species.json`:
-  they do not hail but warn the tug off (their `approach` line, 2 s) and the fight begins.
-- Standing still: the tug at a speed of 2 (4 at the game's pace) or less for 150 frames (10 s; `meeting_still_speed`, `meeting_still_frames`) has the
-  species' attack rule rolled then (`species.json` `attacks`): when it attacks the fight opens, else the tug goes on. The Vellid never
-  attack; the Sesh by standing and a coin; the Orrow at a grievance of 14 or more (a new game starts them at 16). While the tug
-  moves the hold does not run, but a meeting is held at most 900 frames (60 s; `meeting_max_frames`): a tug that creeps along
-  below an approach, and is never still, has the same roll taken at the end of it.
+  respect or a wake line); the Orrow are answered at their challenge; the Vellid are only left. A fleet that decided to attack
+  ignores the hail (the console says so), except the Sesh of the gauntlet and of the wager. The Vellid never attack; the Sesh by
+  standing and a coin; the Orrow at a grievance of 14 or more (a new game starts them at 16, so they attack, and are not to be
+  talked to from the tug, until the grievance is mended).
+- The held meeting this replaced (`meeting_still_frames`, `meeting_approach_gain` and the rest in `rules/fight.json`) is kept only so
+  that a game saved in one still loads: a standing-still hold of 150 frames, an approach (the speed rising by 10 within 30
+  frames) and a limit of 900 frames. Nothing makes a new meeting of that kind.
 - The gauntlet: once asked for (`ebb.gauntlet`), every leg meets two skiffs, the small size, until they are broken, and they
   attack. A fight won against the Sesh while it waits puts one wake line in the hold and sets `ebb.skiffs_beaten`
   (the species rules' `after_fight`); the wake line is not counted as a wrong. Paying the toll puts the gauntlet off to the next leg.

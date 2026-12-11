@@ -646,9 +646,20 @@ private:
     /// What an arrival at `to` leads to, once the world has the ship there.
     std::unique_ptr<ui::screen> arrival_screen(entt::entity to);
     /// A fleet met on a journey is hailed: its conversation opens, and when it ends the fight
-    /// `fight` makes follows if the talk said the fleet attacks, otherwise the journey goes on.
+    /// `fight` makes follows if the talk said the fleet attacks, otherwise the journey goes on. A fleet with no
+    /// conversation opens `fight`, except where `goes_on_without_talk` (the flow of `journey_meetings`, for a fleet that
+    /// did not decide to attack): the journey goes on.
     std::unique_ptr<ui::screen> hail_fleet(int species, int level,
-                                           std::function<std::unique_ptr<ui::screen>()> fight);
+                                           std::function<std::unique_ptr<ui::screen>()> fight,
+                                           bool goes_on_without_talk = false);
+    /// Whether the game has a conversation for `species` in this cluster (one a hail would open).
+    bool has_talk_with(int species) const;
+    /// Whether the game can fly a fight at all (it has the fights and the ship, and their data is ready): a
+    /// game that cannot meets no one on a journey in the flow of `journey_meetings`.
+    bool can_fly_fights() const;
+    /// In a game with `journey_meetings`: whether the leg just flown meets a fleet, by the cluster's `meet_one_in` or
+    /// `meet_percent` (the numbers are drawn here, before the rules are asked who is met).
+    bool leg_meets_a_fleet();
     /// Whether a fleet of `species` met on a journey attacks, by its rule for the cluster (the
     /// rule's chance is drawn each time).
     bool attack_rolled(int species);
@@ -673,10 +684,12 @@ private:
     /// meeting `run` frames in. The probe key hails the fleet; a fleet that engages (`engage_at`
     /// above -1) attacks at that frame, and otherwise the journey goes on when the time has run.
     /// Null if there is no cockpit to meet in.
-    /// In a game with `journey_meetings` the meeting lasts the cluster's seconds (as the rules say), a fleet
-    /// that attacks (`engage_at` 0 or more, whatever it is) ambushes at the end of them, and a hail is
-    /// answered only as `travel_rules::answers_hail` says.
-    std::unique_ptr<ui::screen> open_meeting(int species, int level, int engage_at, int run = 0);
+    /// In a game with `journey_meetings` the meeting lasts the cluster's seconds (as the rules say, asked once: a save
+    /// that was made in one keeps `length`, in frames, and a load does not ask again), a fleet that attacks
+    /// (`engage_at` 0 or more, whatever it is) ambushes at the end of them, and a hail is answered only as
+    /// `travel_rules::answers_hail` says (`hailed`: a fleet that ignored one is not hailed again).
+    std::unique_ptr<ui::screen> open_meeting(int species, int level, int engage_at, int run = 0,
+                                             int length = 0, bool hailed = false);
     /// The stretches a journey of `distance` is flown in: the cluster's `leg_length` in a game with
     /// `journey_meetings` that has an encounter table, else the rules'.
     std::vector<int> legs_for(int distance) const;

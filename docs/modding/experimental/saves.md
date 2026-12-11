@@ -106,7 +106,17 @@ refused when it starts, naming the file and the screen. Only the pack's own file
   warning of a fleet near, given while the ship stays in the drive, is saved too: the `resume` has `warning`, the
   journey as a meeting's has it, `species` and `level`, `engage_at` (the frame of the warning the fleet engages at,
   -1: never) and `run` (the frames of it already run), and a load is in the drive with the warning as far run. A save
-  with neither key (an older one) loads as before. A ship in the drive is not saved at all otherwise, nor is the short
+  with neither key (an older one) loads as before.
+  In a game with the rule `journey_meetings` (the flow of [Meetings on a journey](packs.md#meetings-on-a-journey)) the
+  tug is never held, and a meeting is saved as an open one: the `resume` has `warning` (the key is the same), the
+  journey, `species` and `level`, `run` (the frames of the meeting already run), `engage_at` (0 or more: the fleet decided
+  to attack and ambushes as the meeting's time ends; -1: it did not, and lets the ship go), `length` (how long the meeting
+  lasts in all, in frames, as the rules gave it when it began: a load does not ask them again) and `hailed` (1 when a
+  hail was made and the fleet ignored it, so that a second press spends nothing). The load has the tug in its own cockpit
+  with the meeting as far run. A save made before `length` was kept loads with the time the rules give now, asked once;
+  one made before `hailed` was kept loads as not hailed. A save of a held meeting (`meeting`) or of a warning in the drive
+  made in a game before the flow still loads (the first as the held meeting it was, with the pack's `meeting_still_*`
+  numbers; the second as an open meeting). A ship in the drive is not saved at all otherwise, nor is the short
   moment a fleet that is not hailed passes the ship in.
 * `system_view` (the page of a system by itself: the one a probe brings up) is a checkpoint a game may name; it resumes
   as the page of the same system. `system_page` is the chart's page of a system, which a chart that shows the systems

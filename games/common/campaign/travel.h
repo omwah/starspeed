@@ -6,6 +6,7 @@
 #include <array>
 #include <cstdint>
 #include <functional>
+#include <optional>
 #include <vector>
 
 namespace starspeed::games::common {
@@ -54,6 +55,10 @@ struct encounter_world {
     std::function<bool(int species)> signed_treaty; ///< the ship has a treaty with it
     /// Reads a byte or field of a species' record (as `species_attacks` does), for the ranges' `when`.
     std::function<int(int species, unsigned offset)> standing;
+    /// In a game with the rule `journey_meetings` the program rolls the leg's chance (`meet_one_in` or `meet_percent`)
+    /// itself, before the rule is asked, and says here whether it passed; the roll then draws no number for it. Not set
+    /// (the original games): the roll draws it.
+    std::optional<bool> met;
     /// A species that has made up its mind to find the ship (0 for none): the next meeting is with it,
     /// whatever the table or the treaties say. It is cleared once it has been met.
     int* forced = nullptr;

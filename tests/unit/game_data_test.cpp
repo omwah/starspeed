@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <gtest/gtest.h>
 #include <numeric>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -749,4 +750,100 @@ TEST(game_data, a_journey_of_a_game_with_meetings_is_cut_into_equal_legs) {
 TEST(game_data, the_original_games_do_not_meet_by_the_flow_of_a_journey) {
     for (const char* module : {"starspeed.lightspeed", "starspeed.hyperspeed"})
         EXPECT_FALSE(common::shipped_game_data(module).value().rules.journey_meetings) << module;
+}
+
+TEST(game_data, a_meetings_time_is_one_to_six_hundred_seconds_like_the_rules_answer) {
+    auto data = common::shipped_game_data("starspeed.lightspeed").value();
+    const auto table = [](int seconds) {
+        return R"({"clusters": {"2": {"meet_one_in": 2, "pick_modulus": 4, "near_from": 4, "near_radius": 0,
+                 "meeting_seconds": )" +
+               std::to_string(seconds) + R"(, "ranges": [{"low": 0, "high": 4, "species": 4}]}}})";
+    };
+    for (const int ok : {1, 600})
+        EXPECT_TRUE(add_game_data(data, "encounters.json", table(ok))) << ok;
+    EXPECT_EQ(data.encounters_of(2)->meeting_seconds, 600);
+    for (const int bad : {0, 601, 32767}) {
+        const auto refused = add_game_data(data, "encounters.json", table(bad));
+        ASSERT_FALSE(refused) << bad;
+        EXPECT_NE(refused.error().message.find("\"meeting_seconds\" must be a whole number from 1 to 600"),
+                  std::string::npos)
+            << refused.error().message;
+    }
+}
+
+TEST(game_data, the_chance_of_a_leg_may_be_rolled_before_the_rule_and_the_roll_then_draws_no_number_for_it) {
+    auto data = common::shipped_game_data("starspeed.lightspeed").value();
+    ASSERT_TRUE(add_game_data(data, "encounters.json",
+                              R"({"clusters": {"2": {"meet_one_in": 3, "pick_modulus": 4, "near_from": 4, "near_radius": 0,
+                  "ranges": [{"low": 0, "high": 4, "species": 4}]}}})"));
+    int drawn = 0;
+    int forced = 0;
+    const auto roll = [&](std::optional<bool> met, int number) {
+        common::encounter_world w;
+        w.cluster = 2;
+        w.table = data.encounters_of(2);
+        w.lives = [](int) { return true; };
+        w.signed_treaty = [](int) { return false; };
+        w.met = met;
+        w.forced = &forced;
+        drawn = 0;
+        w.random = [&drawn, number] {
+            ++drawn;
+            return number;
+        };
+        return common::roll_encounter(w);
+    };
+    // (Not told: the roll draws the chance itself, as the original games' does; a number that leaves a remainder is no meeting.)
+    EXPECT_EQ(roll(std::nullopt, 1).species, -1);
+    EXPECT_EQ(drawn, 1);
+    EXPECT_EQ(roll(std::nullopt, 3).species, 4);
+    EXPECT_EQ(drawn, 2) << "the chance and the pick";
+    // (Told: it draws only the pick, or nothing when the chance failed, whatever the number says.)
+    EXPECT_EQ(roll(true, 1).species, 4);
+    EXPECT_EQ(drawn, 1);
+    EXPECT_EQ(roll(false, 3).species, -1);
+    EXPECT_EQ(drawn, 0);
+    // (A people sent after the ship is met by the table's roll only where the chance passed.)
+    forced = 2;
+    EXPECT_EQ(roll(false, 0).species, -1);
+    EXPECT_EQ(forced, 2);
+    EXPECT_EQ(roll(true, 0).species, 2);
+    EXPECT_EQ(forced, 0);
+}
+
+TEST(game_data, a_species_with_no_rule_attacks_one_time_in_four_in_a_game_with_meetings_and_always_in_the_originals) {
+    // The original games: a species with no rule of its own always attacks.
+    {
+        const auto original = common::shipped_game_data("starspeed.lightspeed").value();
+        EXPECT_EQ(original.attack_rule_of(99, 4).what, common::attack_rule::kind::always);
+    }
+    auto data = common::shipped_game_data("starspeed.lightspeed").value();
+    data.rules.journey_meetings = true;
+    data.clusters.clear();
+    data.species_list.clear();
+    const auto quarter = [](const common::attack_rule& rule) {
+        EXPECT_EQ(rule.what, common::attack_rule::kind::chance);
+        EXPECT_EQ(rule.chance.percent, 25);
+        EXPECT_EQ(rule.chance.mask, 0);
+        // (A quarter of the draws: 15-bit numbers, modulo 100.)
+        int attacks = 0;
+        for (int n = 0; n < 100; ++n)
+            attacks += common::species_attacks(
+                           rule, 9, [](int, unsigned) { return 0; }, [n] { return n; })
+                           ? 1
+                           : 0;
+        EXPECT_EQ(attacks, 25);
+    };
+    // A cluster the data has no entry for, and one that has an entry with no `unlisted_attacks`: a chance of 25 percent.
+    quarter(data.attack_rule_of(5, 9));
+    data.clusters.emplace_back();
+    data.clusters.back().number = 5;
+    quarter(data.attack_rule_of(5, 9));
+    // A rule the data gives, in either place, is used as it is.
+    ASSERT_TRUE(add_game_data(data, "clusters.json",
+                              R"({"clusters": [{"number": 5, "unlisted_attacks": {"what": "never"}}]})"));
+    EXPECT_EQ(data.attack_rule_of(5, 9).what, common::attack_rule::kind::never);
+    ASSERT_TRUE(add_game_data(data, "clusters.json",
+                              R"({"clusters": [{"number": 5, "unlisted_attacks": {"what": "always"}}]})"));
+    EXPECT_EQ(data.attack_rule_of(5, 9).what, common::attack_rule::kind::always);
 }

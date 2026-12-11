@@ -97,7 +97,7 @@ fields it changes; a list it gives (`ranges`) replaces the game's. `games/<game>
 
 At the end of each leg of a journey a random number is drawn, and someone is met when it divides by `meet_one_in`.
 In a game with the rule `journey_meetings` the table may also give `meet_percent` (instead of `meet_one_in`), `leg_length`,
-`meeting_seconds`, and a `when` rule in a range: see [Meetings on a journey](experimental/packs.md#meetings-on-a-journey).
+`meeting_seconds` (1 to 600), and a `when` rule in a range: see [Meetings on a journey](experimental/packs.md#meetings-on-a-journey).
 Another number from 0 to `pick_modulus` less 1 is the pick. The species is that of the last range holding the pick
 (`low` included, `high` not), or of `default_species` (`{"from": 12, "species": 27}`: picks of 12 or more) where no
 range holds it. A pick of `near_from` or more instead meets the species of the nearest system, if it is within
@@ -239,7 +239,7 @@ override, with the same tables.
 |---|---|---|
 | `travel.fuel_for` | `length`, `working_pairs` | `fuel`, 0 to 65535 |
 | `travel.legs` | `distance` | `legs`: the stretches' lengths, at least one, each 0 to 32767 |
-| `travel.roll_encounter` | `cluster`, `position` (three numbers), `systems` (each `x`, `y`, `z`, `species`, `lives`), `treaties` (species), `forced` | `species` (-1 for no one), `level` (0 to 3; 2 near a base), `forced` |
+| `travel.roll_encounter` | `cluster`, `position` (three numbers), `systems` (each `x`, `y`, `z`, `species`, `lives`), `treaties` (species), `forced`, `met` (in a game with `journey_meetings`: whether the leg's chance passed, rolled by the program first; else true) | `species` (-1 for no one), `level` (0 to 3; 2 near a base), `forced` |
 | `travel.attacks` | `cluster`, `species` | `attacks`: true or false |
 | `travel.answers_hail` | `cluster`, `species`, `attacks` (what the fleet decided) | `answers`: whether the fleet answers a hail (a game with `journey_meetings`) |
 | `travel.meeting_seconds` | `cluster`, `species`, `seconds` (the cluster's) | `seconds`, 1 to 600: how long a meeting lasts unhailed (a game with `journey_meetings`) |

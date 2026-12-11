@@ -43,7 +43,8 @@ constexpr double engine_room_seconds = 30; ///< a look at the engine room
 constexpr double mining_seconds = 45;      ///< a deposit mined
 constexpr double chart_seconds = 20; ///< a journey planned: the chart, a page, the fuel and days
 constexpr double hail_reaction_seconds = 2;   ///< to see a fleet and press the hail key
-constexpr double random_meeting_seconds = 35; ///< a meeting the roll adds: some held, some fought
+constexpr double random_meeting_seconds = 35; ///< a meeting the roll adds: its ten seconds, and for a fleet that
+                                              ///< attacks an ambush at the ten seconds, and the fight
 
 /// How a meeting on a leg is met.
 enum class reply {
@@ -262,8 +263,9 @@ struct timed_run {
         s.charting = spent.journeys * chart_seconds;
         for (const auto& m : meetings)
             s.meetings += m.seconds;
-        // Meetings the roll adds: one leg in three, and the scripted ones are among them.
-        const double legs = spent.days / 2.0;
+        // Meetings the roll adds: one leg in three but the last of a journey (it meets no one), and the scripted ones
+        // are among them.
+        const double legs = spent.days / 2.0 - spent.journeys;
         s.extras = std::max(0.0, legs / 3.0 - static_cast<double>(meetings.size())) *
                    random_meeting_seconds;
         s.other = engine_rooms * engine_room_seconds + deposits * mining_seconds;

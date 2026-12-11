@@ -940,3 +940,47 @@ TEST(own_rules, a_game_must_give_its_translators_places_and_declare_its_endings)
         << R"({"outcomes": [{"name": "a", "passes": [[0], [0]]}]})";
     EXPECT_TRUE(check(true));
 }
+
+TEST(own_rules, a_game_with_own_rules_that_replaces_no_rule_of_a_journey_is_still_told_it_has_the_travel_rules) {
+    // The four rules of a meeting (who is met, whether a fleet attacks, whether it answers a hail, how long a meeting
+    // lasts) are the program's own, driven by the game's data: reaching them is no mistake in a game with its own rules.
+    // The two that are the originals' numbers (what a leg burns and how a journey is cut) still stop it, and the
+    // service is still listed as the originals' for as long as the game replaces none of them.
+    throwing_stop stop;
+    const auto services = common::default_rules({}, nullptr, nullptr, true);
+    const auto listed = common::inherited_rules(*services);
+    EXPECT_NE(std::find(listed.begin(), listed.end(), "travel_rules"), listed.end());
+    auto& travel = *ext::service_ref<hooks::travel_rules>(*services);
+    EXPECT_EQ(reached([&] { (void)travel.fuel_for(50, 3); }), "travel_rules");
+    EXPECT_EQ(reached([&] { (void)travel.legs(100); }), "travel_rules");
+    common::encounter_world world;
+    world.table = nullptr;
+    world.met = false;
+    world.random = [] { return 0; };
+    EXPECT_EQ(reached([&] { EXPECT_EQ(travel.roll_encounter(world).species, -1); }), "");
+    const common::attack_rule never{common::attack_rule::kind::never};
+    EXPECT_EQ(reached([&] {
+                  EXPECT_FALSE(travel.attacks(1, 2, never, [](int, unsigned) { return 0; }, [] { return 0; }));
+              }),
+              "");
+    EXPECT_EQ(reached([&] {
+                  EXPECT_TRUE(travel.answers_hail(1, 2, false));
+                  EXPECT_FALSE(travel.answers_hail(1, 2, true));
+                  EXPECT_EQ(travel.meeting_seconds(1, 2, 7), 7);
+              }),
+              "");
+    // Replacing the service with one that wraps it and calls on still reaches the rules a game must replace.
+    struct fuel_asking final : hooks::travel_rules_forward {
+        using travel_rules_forward::travel_rules_forward;
+    };
+    const auto wrapped = common::default_rules(
+        [](ext::context& context) {
+            context.decorate<hooks::travel_rules>([](std::unique_ptr<hooks::travel_rules> next) {
+                return std::unique_ptr<hooks::travel_rules>(std::make_unique<fuel_asking>(std::move(next)));
+            });
+        },
+        nullptr, nullptr, true);
+    auto& through = *ext::service_ref<hooks::travel_rules>(*wrapped);
+    EXPECT_EQ(reached([&] { (void)through.fuel_for(50, 3); }), "travel_rules");
+    EXPECT_EQ(reached([&] { (void)through.meeting_seconds(1, 2, 7); }), "");
+}

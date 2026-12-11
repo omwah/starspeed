@@ -96,11 +96,12 @@ ss.override("travel.fuel_for", function(_, a)
   return { fuel = 65535 }
 end)
 
--- Who is met at the end of a leg is the program's own roll (one leg in `meet_one_in`, the species by the
--- cluster's table in `encounters.json` or the nearest home within the table's radius, never one that has a
--- treaty or does not travel); the game adds only its special cases and sizes the fleet: the Sesh of the gauntlet
--- and of the wager wait on the next leg and each one after it, and a species that has set out to find the
--- ship is the next one met. The fleet is small until `small_fleets_until`, then full.
+-- Who is met at the end of a leg is the program's own roll: the program rolls the leg's chance first (one leg in
+-- `meet_one_in` of `encounters.json`; `a.met` says whether it passed, and `base` meets no one when it did not), then
+-- the species by the cluster's table or the nearest home within the table's radius, never one that has a treaty or
+-- does not travel. The game adds only its special cases, which are met whatever the chance said, and sizes the
+-- fleet: the Sesh of the gauntlet and of the wager wait on the next leg and each one after it, and a species that
+-- has set out to find the ship is the next one met. The fleet is small until `small_fleets_until`, then full.
 ss.override("travel.roll_encounter", function(base, a)
   local out = { species = -1, level = 0, forced = a.forced }
   if gauntlet_waits() then

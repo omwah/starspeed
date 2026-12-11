@@ -1469,9 +1469,9 @@ encounter_table read_encounters(const json& entry, const encounter_table* beneat
     if (entry.empty())
         throw std::runtime_error("a cluster's encounters give nothing");
     encounter_table t = beneath ? *beneath : encounter_table{};
-    const auto number = [&](const char* key, int low, int& into) {
+    const auto number = [&](const char* key, int low, int& into, int high = 0x7fff) {
         if (entry.contains(key))
-            into = whole(entry.at(key), key, low, most);
+            into = whole(entry.at(key), key, low, high);
     };
     if (entry.contains("meet_one_in") && entry.contains("meet_percent"))
         throw std::runtime_error("give \"meet_one_in\" or \"meet_percent\", not both");
@@ -1490,7 +1490,7 @@ encounter_table read_encounters(const json& entry, const encounter_table* beneat
     number("near_radius", 0, t.near_radius);
     number("systems_looked_at", 1, t.systems_looked_at);
     number("leg_length", 1, t.leg_length);
-    number("meeting_seconds", 1, t.meeting_seconds);
+    number("meeting_seconds", 1, t.meeting_seconds, 600); // (the rule's answer is held to the same range)
     if (t.systems_looked_at > 256) // (a cluster has at most 256 systems)
         throw std::runtime_error("\"systems_looked_at\" must be a whole number from 1 to 256");
     const json none = json::array();

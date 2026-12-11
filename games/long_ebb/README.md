@@ -377,14 +377,15 @@ fight goes as it did.
    Lua adds only the gauntlet and the wager (always the Sesh), a people that set out to find the tug, and the size of
    the fleet (small before day 20).
 3. Whether the fleet attacks is decided once, by its `attacks` rule in `species.json`: the Vellid never; the Orrow when
-   their grievance (`standing`) is 20 or more; the Sesh when it is 6 or more and a coin says so. The Sesh of the
+   their grievance (`standing`) is 14 or more (a new game starts them at 16, so they attack from the first day until the grievance is mended); the Sesh when it is 6 or more and a coin says so. The Sesh of the
    gauntlet and the wager always attack.
 4. The tug is never held: it is in its own cockpit, flown as ever, with the fleet's line up ("An Orrow patrol runs
    beside you. Press P to hail it.") and the klaxon once a second.
 5. P hails the fleet and spends a hail buoy; with none, "No hail buoy aboard." and the meeting goes on. A fleet that
    decided not to attack answers, and the talk decides: a fight (the talk ends with `ebb:attack`) or the next leg. A
-   fleet that decided to attack ignores the hail (the buoy is spent), except the Sesh of the gauntlet and the wager,
-   whose talks are the gauntlet's and the wager's.
+   fleet that decided to attack ignores the hail (the buoy is spent and the console says "No reply to the hail buoy."),
+   except the Sesh of the gauntlet and the wager, whose talks are the gauntlet's and the wager's. So an Orrow patrol
+   met while their grievance is 14 or more cannot be talked to from the tug; their feud is spoken of at Anvil.
 6. Ten seconds (`meeting_seconds`) after the meeting began, with no answered hail, a fleet that does not attack lets the
    tug go and the journey goes on to the next leg; one that attacks opens its fight, an ambush.
 

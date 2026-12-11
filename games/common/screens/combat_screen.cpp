@@ -951,8 +951,8 @@ void combat_screen::warn(std::string line, warning_plan plan) {
 
 std::optional<combat_screen::warning_state> combat_screen::warning_now() const {
     if (open_meeting_)
-        return warning_state{frames_ - open_start_, warning_plan_.engage_at,
-                             warning_plan_.species, warning_plan_.level};
+        return warning_state{frames_ - open_start_, warning_plan_.engage_at, warning_plan_.species,
+                             warning_plan_.level,   open_frames_,           open_hailed_};
     if (!warning_)
         return std::nullopt;
     return warning_state{warning_frames_, warning_plan_.engage_at, warning_plan_.species,
@@ -962,6 +962,7 @@ std::optional<combat_screen::warning_state> combat_screen::warning_now() const {
 void combat_screen::restore_warning(const warning_state& state) {
     if (open_meeting_) {
         open_start_ = frames_ - std::clamp(state.frames, 0, std::max(0, open_frames_ - 1));
+        open_hailed_ = state.hailed;
         return;
     }
     if (!warning_)
@@ -999,8 +1000,13 @@ std::optional<screen_action> combat_screen::open_meeting_step(screen_context& ct
     }
     bool hail = std::exchange(asked.probe, false);
     // (A fleet that cannot be hailed, or has ignored a hail, takes no more.)
-    if (hail && (!warning_plan_.on_probe || open_hailed_))
+    if (hail && (!warning_plan_.on_probe || open_hailed_)) {
         hail = false;
+        if (!warning_plan_.ignored_line.empty()) {
+            banner_ = warning_plan_.ignored_line;
+            banner_clock_ = banner_seconds * 15;
+        }
+    }
     // (A hail that cannot be paid for is not made, and the meeting goes on as if unasked. The
     // price is taken from the hold; this cockpit's own ship has its count of the buoys, which it
     // hands back as it is left, so that follows the hold's.)
@@ -1019,6 +1025,10 @@ std::optional<screen_action> combat_screen::open_meeting_step(screen_context& ct
     if (hail && warning_plan_.hail_ignored && warning_plan_.hail_ignored()) {
         hail = false;
         open_hailed_ = true;
+        if (!warning_plan_.ignored_line.empty()) {
+            banner_ = warning_plan_.ignored_line;
+            banner_clock_ = banner_seconds * 15;
+        }
     }
     const int run = frames_ - open_start_;
     next_fn* next = nullptr;

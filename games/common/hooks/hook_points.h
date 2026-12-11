@@ -57,12 +57,17 @@ struct travel_roll_encounter_args {
     std::vector<encounter_system> systems;  ///< the cluster's, in its file's order
     std::vector<int> treaties;              ///< the species with a signed treaty
     int forced = 0; ///< the species that has set out to find the ship (0: none)
+    /// Whether the leg's chance passed. In a game with `journey_meetings` the program rolls it before the hook is asked
+    /// (a hook that meets someone whatever the chance, such as a gauntlet, ignores it, and `base(args)` meets no one when it
+    /// is false); in the original games the roll draws it, and it is true.
+    bool met = true;
     template <class Self, class Field> static void fields(Self& s, Field&& f) {
         f("cluster", s.cluster);
         f("position", s.position);
         f("systems", s.systems);
         f("treaties", s.treaties);
         f("forced", s.forced);
+        f("met", s.met);
     }
 };
 struct travel_roll_encounter_result {

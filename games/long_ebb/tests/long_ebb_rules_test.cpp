@@ -329,17 +329,17 @@ TEST(long_ebb_rules,
         return travel.attacks(1, species, data.attack_rule_of(1, species), standing, zero);
     };
     // The Vellid and the Warden never attack, whatever the standing; the Orrow attack from a
-    // standing of 20.
+    // standing of 14.
     vars["species.2.standing"] = 24;
-    vars["species.3.standing"] = 20;
+    vars["species.3.standing"] = 14;
     vars["species.5.standing"] = 24;
     EXPECT_FALSE(attacks(2));
     EXPECT_TRUE(attacks(3));
     EXPECT_FALSE(attacks(5));
-    vars["species.3.standing"] = 19;
+    vars["species.3.standing"] = 13;
     EXPECT_FALSE(attacks(3));
-    vars["species.3.standing"] = 16; // (where a new game starts them: they answer a hail)
-    EXPECT_FALSE(attacks(3));
+    vars["species.3.standing"] = 16; // (where a new game starts them)
+    EXPECT_TRUE(attacks(3));
     // The Sesh need a standing of 6 and then a coin (the low bit of the number drawn is 0).
     vars["species.4.standing"] = 6;
     EXPECT_TRUE(attacks(4));

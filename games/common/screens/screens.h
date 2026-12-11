@@ -1166,6 +1166,7 @@ public:
         /// In an open meeting: asked once the hail is paid for; true when the fleet ignores it (the buoy is spent and
         /// the meeting goes on as if unasked, no more hails being taken). An empty `on_probe` takes no hail at all.
         std::function<bool()> hail_ignored;
+        std::string ignored_line; ///< what the console says then (empty: nothing)
         /// Asked as the probe key is pressed, before `on_probe`: pays for the probe, and answers
         /// false where it cannot, when `no_probe_line` is said (if there are words) and the
         /// warning goes on. Empty: the probe costs nothing.
@@ -1192,6 +1193,10 @@ public:
     struct warning_state {
         int frames = 0; ///< frames of the warning run
         int engage_at = -1, species = 0, level = 0;
+        /// Of an open meeting: how long it lasts in all (frames; 0: not known, as in a save made before it was kept),
+        /// and whether a hail has been made in it (a fleet that ignored it takes no more).
+        int length = 0;
+        bool hailed = false;
     };
     /// The warning's state, or none where no warning is on.
     std::optional<warning_state> warning_now() const;

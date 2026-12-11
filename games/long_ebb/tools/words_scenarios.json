@@ -96,12 +96,13 @@
     {"name": "Margin after it has drowned", "vars": {"ebb.place": 2, "ebb.drowned": 1, "species.2.met": 1}}
   ],
   "orrow": [
-    {"name": "a patrol met on a journey", "vars": {"ebb.place": 0, "species.3.standing": 16, "have.plating": 6}},
+    {"name": "a patrol met on a journey", "note": "not met by a hail now: the Orrow attack from a grievance of 14 and ignore a hail on a journey; kept so the talk's states stay checked", "vars": {"ebb.place": 0, "species.3.standing": 16, "have.plating": 6}},
     {
       "name": "a patrol met on a journey, knowing the answer",
+      "note": "not met by a hail now: the Orrow attack from a grievance of 14 and ignore a hail on a journey; kept so the talk's states stay checked", 
       "vars": {"ebb.place": 0, "species.3.standing": 16, "have.plating": 6, "ebb.knows_debt": 1}
     },
-    {"name": "a patrol met with no plating left", "vars": {"ebb.place": 0, "species.3.standing": 16}},
+    {"name": "a patrol met with no plating left", "note": "not met by a hail now: the Orrow attack from a grievance of 14 and ignore a hail on a journey; kept so the talk's states stay checked", "vars": {"ebb.place": 0, "species.3.standing": 16}},
     {
       "name": "the first meeting, at Anvil",
       "vars": {"ebb.place": 4, "species.3.standing": 16, "have.plating": 6, "ebb.knows_debt": 1}
@@ -124,6 +125,7 @@
     {"name": "at Slag, met", "vars": {"ebb.place": 5, "species.3.met": 1, "species.3.standing": 12}},
     {
       "name": "at feud, met on a journey, with plating",
+      "note": "not met by a hail now: the Orrow attack from a grievance of 14 and ignore a hail on a journey; kept so the talk's states stay checked", 
       "vars": {"ebb.place": 0, "species.3.met": 1, "species.3.standing": 20, "have.plating": 6}
     },
     {

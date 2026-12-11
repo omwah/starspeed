@@ -190,16 +190,24 @@ struct game_data {
     /// a request of one category may be paid with items of the other.
     std::set<std::string> one_table_offers;
 
-    /// Whether a species attacks in a cluster: its own rule, or else the cluster's for species without one.
+    /// Whether a species attacks in a cluster: its own rule, or else the cluster's for species without one. With
+    /// neither, the original games' species always attack; in a game with `journey_meetings` a species attacks
+    /// one time in four (a chance of 25 percent).
     const common::attack_rule& attack_rule_of(int cluster, int species) const {
         if (const auto* s = traits(species))
             if (const auto it = s->attacks.find(cluster); it != s->attacks.end())
                 return it->second;
         for (const auto& c : clusters)
-            if (c.number == cluster)
-                return c.unlisted_attacks;
+            if (c.number == cluster && c.unlisted_attacks)
+                return *c.unlisted_attacks;
         static const common::attack_rule always;
-        return always;
+        static const common::attack_rule a_quarter = [] {
+            common::attack_rule rule;
+            rule.what = common::attack_rule::kind::chance;
+            rule.chance.percent = 25;
+            return rule;
+        }();
+        return rules.journey_meetings ? a_quarter : always;
     }
 
     /// Who is met in a cluster (null: no one).

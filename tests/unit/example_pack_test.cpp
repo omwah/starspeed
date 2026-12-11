@@ -229,4 +229,27 @@ TEST(example_pack, each_recording_ends_on_the_screen_its_first_line_names) {
     }
 }
 
+TEST(example_pack, a_game_with_no_fights_that_meets_a_fleet_on_every_leg_meets_no_one_and_arrives) {
+    // The pack has travel and species and no fights: a fleet that attacks has no cockpit to meet it in and nothing
+    // to ambush the ship with, so the flow of a journey meets no one, and the journey goes on to the arrival.
+    const auto pack = copy_of_example("no_fights_meets_all");
+    write(pack / "encounters.json",
+          R"({"clusters": {"1": {"meet_one_in": 1, "pick_modulus": 8, "near_from": 8, "near_radius": 60,
+  "leg_length": 20, "ranges": [{"low": 0, "high": 4, "species": 2}, {"low": 4, "high": 8, "species": 3}]}}})");
+    write(pack / "species.json",
+          R"({"species": [
+  {"number": 2, "name": "quayfolk", "hailable": true, "refuses_combat": "forbids", "attacks": {"1": {"what": "always"}}},
+  {"number": 3, "name": "wickers", "hailable": true, "refuses_combat": "forbids", "attacks": {"1": {"what": "always"}}}
+]})");
+    const auto flight = starspeed::test_files::temp_root() / "example_pack" / "no_fights_flight.input";
+    write(flight, "starspeed-input 1\n# expect-screen: system_view\nseed 3\nintro 0\n"
+                  "10 down key:return\n11 up key:return\n40 down key:down\n41 up key:down\n"
+                  "60 down key:down\n61 up key:down\n80 down key:return\n81 up key:return\n1500 end\n");
+    std::string said;
+    EXPECT_EQ(launch(pack, "--replay " + quoted(flight), said), 0) << said;
+    EXPECT_NE(said.find(", screen system_view,"), std::string::npos)
+        << "the journey did not arrive at the system\n"
+        << said;
+}
+
 #endif

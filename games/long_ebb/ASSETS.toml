@@ -15,7 +15,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "README.md"
 generator = "hand-written"
-sha256 = "3dc2daa44203f335dec7002b057a849264d7681ba3422e60f27c0f102ed85a5d"
+sha256 = "279db650a2648ae4a7ba5bfcabfdd4b9d5faa09835a0279dfd3c68860e9c0c4e"
 licence = "CC0-1.0"
 
 [[file]]
@@ -370,7 +370,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "game.json"
 generator = "hand-written"
-sha256 = "e878f20b392d89da460a1ee518660211336dc01b5c46c158601739d745433513"
+sha256 = "3bce7043381b3a273724b735cc3b5ec88c2a329a1012366f27d4c21c57507b2b"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1373,7 +1373,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "rules/fight.json"
 generator = "hand-written"
-sha256 = "f5f69f81ff751ac8426d06034d467215f21bf85d4f5150c82de0e3aa8b7d29b4"
+sha256 = "2c2d0e2e4ec6ee0fc6e1075bc7911227bd5aa4c245b2717aa388691100355b66"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1688,7 +1688,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "scripts/main.lua"
 generator = "hand-written"
-sha256 = "36fb3c6c10bae20f618268fbf0623e7cb324713baa41a81b0ad811604180b587"
+sha256 = "d4d0aecd47b01bebc7be5e0a3d9885087372e802798d23da4870a9780d1e0362"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1700,7 +1700,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "species.json"
 generator = "hand-written"
-sha256 = "ee0337966d5c21859285125e0b769ce596c29694f0b78c6497214236c4edd803"
+sha256 = "27be2f1fcbe836590dbfa8b377ff4d202df5bf02bc61c227d65b18ed93e76d48"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1742,7 +1742,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_dropout_test.cpp"
 generator = "hand-written"
-sha256 = "644dd79867e67a6edfa5289acb2680d328c66b1c0493819a27d843f3b8eef18e"
+sha256 = "82ff0092283c50139dd2139f99f81f7c659af5db5d4bc345b871bfc18fd802a5"
 licence = "MIT"
 
 [[file]]
@@ -1778,7 +1778,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_flow_test.cpp"
 generator = "hand-written"
-sha256 = "acbdf1327cd53bc48d608ab7d9210cdef9b067cc75fc99c041f0a6e5d687d2c3"
+sha256 = "4f96ee37b0717555325a4c9e1b1e76b66f8fa662293a2ef442ddddbf88504901"
 licence = "MIT"
 
 [[file]]
@@ -1796,7 +1796,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_hail_test.cpp"
 generator = "hand-written"
-sha256 = "f53bcca48b622ab7ca260cc333b1811cceacf28f8bb3b3cb2a15c7f09bfbdd34"
+sha256 = "320ebd83ce43f3c09aa876fc666b9c7d44e346c44e971f397b45abe5f7abc0f9"
 licence = "MIT"
 
 [[file]]
@@ -1904,7 +1904,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_rules_test.cpp"
 generator = "hand-written"
-sha256 = "af8265fee28aa3a7f3f87c2f77c72ad355e8fcf673b780e864627016bb35b75e"
+sha256 = "96f0650e6e1d1e366c23bea3e9ac21681633c95d54c81d360e020f09445eb2ad"
 licence = "MIT"
 
 [[file]]
@@ -1922,7 +1922,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_screens_test.cpp"
 generator = "hand-written"
-sha256 = "77d9587c229219fa4e8c64c8c3e71dadba90703053d0ab3d643e19d77820e6fa"
+sha256 = "2ba510cfc6f8021099e51dc8b456fd2d5da97f7c8926be9d21e2183729fad360"
 licence = "MIT"
 
 [[file]]
@@ -1982,7 +1982,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_timing_test.cpp"
 generator = "hand-written"
-sha256 = "d7f02fa5564aa459165e320641a3a8e4a24e12339092b01f3b3d4e342620479c"
+sha256 = "20d2e60121c68daf1732708aa9178224d200c058e485b564fbb249284faa45a1"
 licence = "MIT"
 
 [[file]]
@@ -2234,7 +2234,7 @@ licence = "MIT"
 [[file]]
 path = "tools/fights.md"
 generator = "hand-written"
-sha256 = "2223471a73ce91c7c4f2742d7539c4d8ba22ae1508fb7935a169c636566af498"
+sha256 = "b9a800b364b2bc7924f723496903d8d92ab5367ec227d17a99134c25fadf7aec"
 licence = "CC0-1.0"
 
 [[file]]
@@ -2502,7 +2502,7 @@ licence = "MIT"
 [[file]]
 path = "tools/timing.md"
 generator = "hand-written"
-sha256 = "6e34c11c30cd9a099da699ebf8bf846704e9978c4dd6de9004cab1352b2647e0"
+sha256 = "a06cb1912a2f0690a02edc612510d510b50554a50bf3b72cc4ed02bb6471f87a"
 licence = "CC0-1.0"
 
 [[file]]
@@ -2538,7 +2538,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "tools/words_scenarios.json"
 generator = "hand-written"
-sha256 = "f1cac8f60e79d1237b7ed37c79decee1d8b1cf191ee0bb300da9c6c42c24dcdd"
+sha256 = "74095b168a05b170877475ab883716c5870025db312cfbf944a0c4e2767b48ff"
 licence = "CC0-1.0"
 
 [[file]]

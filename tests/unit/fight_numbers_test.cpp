@@ -583,6 +583,24 @@ TEST(fight_numbers,
     EXPECT_FALSE(shape_listed(full));
 }
 
+TEST(fight_numbers, a_game_may_leave_out_the_two_numbers_of_a_warning_in_the_drive_it_does_not_have) {
+    nlohmann::json all = nlohmann::json::object();
+    for (const auto& f : combat::fight_number_fields())
+        all[std::string(f.key)] = f.least;
+    // Every number but those two is a whole file; with another missing it is not.
+    all.erase("meeting_warn_frames");
+    all.erase("meeting_engage_frames");
+    hooks::game_data data;
+    ASSERT_TRUE(common::add_game_data(data, common::fight_file, all.dump()));
+    EXPECT_TRUE(data.fight_numbers.complete());
+    EXPECT_EQ(data.fight_numbers.meeting_warn_frames, 150) << "the originals' number stays";
+    EXPECT_EQ(data.fight_numbers.meeting_engage_frames, 45);
+    all.erase("meeting_still_frames");
+    hooks::game_data short_of_one;
+    ASSERT_TRUE(common::add_game_data(short_of_one, common::fight_file, all.dump()));
+    EXPECT_FALSE(short_of_one.fight_numbers.complete());
+}
+
 TEST(fight_shape, is_the_original_games_unless_the_game_gives_another) {
     const combat::fight_shape original;
     EXPECT_EQ(original.objects, 30);

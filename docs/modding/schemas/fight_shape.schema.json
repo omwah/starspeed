@@ -37,7 +37,7 @@
       }
     },
     "probe_item": {
-      "description": "Optional. The id of an item of the ship (kind fitted) that the probe is: each launch spends one of the ship's spares of it, and with none no probe is launched. Without it the probe is not counted (the original games).",
+      "description": "Optional. The id of an item of the ship (kind fitted) that the probe is: each launch spends one of the ship's spares of it, and with none no probe is launched. Without it the probe is not counted (the original games). In a game with the rule journey_meetings it is also what a hail of a fleet met on a journey spends, and without it a hail is free.",
       "type": "string"
     }
   },

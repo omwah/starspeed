@@ -106,10 +106,11 @@ std::span<const fight_number_field> fight_number_fields() {
     return fields;
 }
 
-/// Whether every number was given: a bit is set for each field.
+/// Whether every number was given: a bit is set for each field. The two numbers of a warning in the drive (the rule
+/// `meetings_warn_first`) are read only by a game that has that rule, and a game that has not may leave them out.
 bool fight_numbers::complete() const {
     for (std::size_t i = 0; i < fields.size(); ++i)
-        if (!given.test(i))
+        if (!given.test(i) && fields[i].key != "meeting_warn_frames" && fields[i].key != "meeting_engage_frames")
             return false;
     return true;
 }

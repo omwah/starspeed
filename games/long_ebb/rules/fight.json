@@ -79,8 +79,6 @@
  "meeting_approach_gain": 10,
  "meeting_approach_frames": 30,
  "meeting_max_frames": 900,
- "meeting_warn_frames": 150,
- "meeting_engage_frames": 45,
  "fighter_launch_in_hail": 1,
  "turret_guided_launch": 1,
  "turret_sight_range": 2400,

@@ -1,6 +1,6 @@
 // A fleet that attacks on a journey in The Long Ebb is in view from the moment its fight opens, and
 // in the meeting that comes first the tug is its own: out of the drive at once, with only the stars
-// in the view (the rules `meetings_never_block` and `meetings_show_the_fleet`).
+// in the view (the meeting's flow, the rule `journey_meetings`).
 #include "games/common/campaign/campaign.h"
 #include "games/common/campaign/campaign_view_adapter.h"
 #include "games/common/campaign/game_internal.h"
@@ -35,7 +35,7 @@ struct attackers {
     int species, level;
     const char* variable;
     std::int64_t value;
-    std::int64_t orrow_standing = 20; ///< the grievance of the Orrow (20: the feud, where they attack)
+    std::int64_t orrow_standing = 16; ///< the grievance of the Orrow (16: where a new game has them, and they attack from 14)
 };
 
 /// Every size of every fleet that engages on a journey: the Orrow (at the grievance a new game
@@ -48,8 +48,8 @@ constexpr attackers fleets[]{{"orrow_small", 3, 0, "mod.long-ebb.day", 0},
 
 /// A game sent on a journey on which `fleet` is met, up to the warning of it in the drive.
 struct journey {
-    journey(const attackers& fleet, const std::string& saves, bool shown)
-        : fleet(fleet), run(fresh_dir(saves.c_str())), shown(shown) {}
+    journey(const attackers& fleet, const std::string& saves)
+        : fleet(fleet), run(fresh_dir(saves.c_str())) {}
 
     ::testing::AssertionResult warned() {
         if (auto ok = run.start(); !ok)
@@ -63,9 +63,6 @@ struct journey {
             world.get<games::variables>(player).values[fleet.variable] = fleet.value;
         for (const auto player : world.view<games::player_tag>())
             world.get<games::variables>(player).values["species.3.standing"] = fleet.orrow_standing;
-        if (!shown)
-            const_cast<games::hooks::game_data&>(run.game->data()).rules.meetings_show_the_fleet =
-                false;
         games::common::campaign_view_adapter(*run.game).meet_by_force(fleet.species);
         auto chart = run.game->make_named("chart", {});
         auto* const map = dynamic_cast<games::screens::starmap_screen*>(chart.get());
@@ -143,7 +140,6 @@ struct journey {
 
     attackers fleet;
     long_ebb_run run;
-    bool shown;
     std::unique_ptr<games::headless_run> walk;
 };
 
@@ -234,11 +230,13 @@ TEST(long_ebb_dropout, a_fleet_that_engages_is_met_with_no_fall_and_seen_as_its_
     SKIP_WITHOUT_LARGE_FILES();
     for (const auto& fleet : fleets) {
         SCOPED_TRACE(fleet.name);
-        journey with(fleet, std::string("starspeed_long_ebb_dropout_a_") + fleet.name, true);
-        journey without(fleet, std::string("starspeed_long_ebb_dropout_b_") + fleet.name, true);
+        journey with(fleet, std::string("starspeed_long_ebb_dropout_a_") + fleet.name);
+        journey without(fleet, std::string("starspeed_long_ebb_dropout_b_") + fleet.name);
         ASSERT_TRUE(with.warned());
         ASSERT_TRUE(without.warned());
-        EXPECT_TRUE(with.run.game->data().rules.meetings_show_the_fleet) << "the pack's game.json";
+        EXPECT_FALSE(with.run.game->data().rules.meetings_show_the_fleet)
+            << "the pack's game.json leaves the rule out: a meeting on a journey has no use for it";
+        EXPECT_TRUE(with.run.game->data().rules.journey_meetings) << "the pack's game.json";
         ASSERT_TRUE(with.drops_out());
         ASSERT_TRUE(without.drops_out());
         EXPECT_FALSE(with.cockpit()->coming_in()) << "the tug is its own: there is no fall";
@@ -256,10 +254,10 @@ TEST(long_ebb_dropout, a_fleet_that_engages_is_met_with_no_fall_and_seen_as_its_
     }
 }
 
-TEST(long_ebb_dropout, without_the_rule_a_meeting_has_only_the_stars_in_its_view) {
+TEST(long_ebb_dropout, a_meeting_has_only_the_stars_in_its_view) {
     SKIP_WITHOUT_LARGE_FILES();
-    journey with(fleets[1], "starspeed_long_ebb_dropout_off_a", false);
-    journey without(fleets[1], "starspeed_long_ebb_dropout_off_b", false);
+    journey with(fleets[1], "starspeed_long_ebb_dropout_off_a");
+    journey without(fleets[1], "starspeed_long_ebb_dropout_off_b");
     ASSERT_TRUE(with.warned());
     ASSERT_TRUE(without.warned());
     ASSERT_TRUE(with.drops_out());
@@ -273,10 +271,10 @@ TEST(long_ebb_dropout, an_attack_a_hail_ends_in_is_seen_within_a_second_with_no_
     // The probe fired in the meeting hails the fleet; a talk that ends in an attack opens the
     // fight at once, in the tug's own cockpit.
     for (auto fleet : {fleets[1], fleets[3]}) {
-        fleet.orrow_standing = 16; // (a fleet that answers the hail: the Orrow not yet in feud)
+        fleet.orrow_standing = 13; // (a fleet that answers the hail: the Orrow do not attack below 14)
         SCOPED_TRACE(fleet.name);
-        journey with(fleet, std::string("starspeed_long_ebb_dropout_c_") + fleet.name, true);
-        journey without(fleet, std::string("starspeed_long_ebb_dropout_d_") + fleet.name, true);
+        journey with(fleet, std::string("starspeed_long_ebb_dropout_c_") + fleet.name);
+        journey without(fleet, std::string("starspeed_long_ebb_dropout_d_") + fleet.name);
         for (auto* const game : {&with, &without}) {
             ASSERT_TRUE(game->warned());
             ASSERT_TRUE(press(*game->walk, "key:p"));
