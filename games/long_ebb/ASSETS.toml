@@ -2022,30 +2022,6 @@ sha256 = "c7cd0fc55d4b88bc4ed87b1cdc33670d9046174ab762188a0f2ce10290bb56e0"
 licence = "CC0-1.0"
 
 [[file]]
-path = "tools/__pycache__/glb_read.cpython-314.pyc"
-generator = "hand-written"
-sha256 = "c51299ba18a956b84350b764eab2b3a9bae62d401aa8dc882bdef096d9a433fc"
-licence = "CC0-1.0"
-
-[[file]]
-path = "tools/__pycache__/mind_art.cpython-314.pyc"
-generator = "hand-written"
-sha256 = "060b1ebd6a6ac84aee51c7f478cc27e02ca34c9ef1c344c8380e7e8a0c3b30a4"
-licence = "CC0-1.0"
-
-[[file]]
-path = "tools/__pycache__/palette.cpython-314.pyc"
-generator = "hand-written"
-sha256 = "527b1830b7de21311906cbdf04d48e9f19bd397b057bd626a25dfc7d773e6a68"
-licence = "CC0-1.0"
-
-[[file]]
-path = "tools/__pycache__/quantise.cpython-314.pyc"
-generator = "hand-written"
-sha256 = "a38f44872ecb6d6b9bfc42100d12f8bf29c57d32c17627fccb6eb6d1ee372d16"
-licence = "CC0-1.0"
-
-[[file]]
 path = "tools/ark.py"
 generator = "hand-written"
 sha256 = "5e1ffa137283bcc4f70e8fa9d2b531b99c0430c3288c1ed59ccaf51e063fba46"
