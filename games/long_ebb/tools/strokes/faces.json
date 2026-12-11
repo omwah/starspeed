@@ -1,9 +1,10 @@
 {
-  "about": "How each font draws the skeleton letters of base.json. scale: pixels to a unit of the skeleton; across: widening; slant: lean (x for each unit of y); pen: 'round' (radius), 'nib' (a flat pen: half length, half width, angle in degrees) or 'square' (half side); rounding: how many times a rounded stroke's corners are cut (0 leaves it angular); wave: a ripple of the baseline (height in units, turns for each unit across); gap: room after a letter, in units; detail: the font's pixels to a unit of the screen; blank: letters drawn as nothing, of no width (the talk faces' \"[\", which marks where a figure is set into the words).",
+  "about": "How each font draws the skeleton letters of base.json. scale: pixels to a unit of the skeleton; across: widening; slant: lean (x for each unit of y); pen: 'round' (radius), 'nib' (a flat pen: half length, half width, angle in degrees) or 'square' (half side); rounding: how many times a rounded stroke's corners are cut (0 leaves it angular); wave: a ripple of the baseline (height in units, turns for each unit across); gap: room after a letter, in units; detail: the font's pixels to a unit of the screen; fine_of: the place of the face in this list whose finer finish this one is (listed after all the others; scale and detail are then its twin's times detail, and it takes its twin's measures times detail: the program draws it in place of the twin on a screen drawn detail pixels to a unit); blank: letters drawn as nothing, of no width (the talk faces' \"[\", which marks where a figure is set into the words).",
   "fonts": {
     "body": [
       {"atlas": "body_small.png", "scale": 3.0, "across": 1.0, "slant": 0.0, "pen": ["round", 1.45], "rounding": 3, "gap": 1.05, "detail": 2},
-      {"atlas": "body_large.png", "scale": 3.2, "across": 1.0, "slant": 0.0, "pen": ["round", 1.55], "rounding": 3, "gap": 0.9, "detail": 1}
+      {"atlas": "body_large.png", "scale": 3.2, "across": 1.0, "slant": 0.0, "pen": ["round", 1.55], "rounding": 3, "gap": 0.9, "detail": 1},
+      {"atlas": "body_large_fine.png", "fine_of": 1, "scale": 6.4, "across": 1.0, "slant": 0.0, "pen": ["round", 3.1], "rounding": 3, "gap": 1.8, "detail": 2}
     ],
     "talk": [
       {"atlas": "talk_vellid.png", "blank": "[", "speaker": "Vellid", "scale": 4.0, "across": 0.86, "slant": 0.2, "pen": ["nib", 2.3, 0.75, 40], "rounding": 3, "gap": 0.95, "detail": 1},

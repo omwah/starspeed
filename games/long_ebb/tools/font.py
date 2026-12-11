@@ -130,8 +130,13 @@ def measures(face):
     return height, descender, left
 
 
-def make_face(face):
-    """Returns the atlas (H x W of 0 to 16, how much of a pixel is ink) and the font's record."""
+def make_face(face, twin=None):
+    """Returns the atlas (H x W of 0 to 16, how much of a pixel is ink) and the font's record.
+
+    A face that is the finer finish of another (`twin`, that face's own record and measures:
+    "fine_of" in the faces) is the same letters drawn `detail` times as large, on the measures of
+    its twin times `detail`: the screens then lay a text out as they did and draw each of its pixels
+    as one of the picture's, where the twin's would each be a block."""
     gl = strokes()
     s = face["scale"]
     height, descender, left = measures(face)
@@ -142,10 +147,18 @@ def make_face(face):
         adv = gl[chr(32 + g)][0]
         widths.append(0 if chr(32 + g) in blank else
                       int(round(adv * face.get("across", 1.0) * s + 2 * rx + face["gap"] * s)))
+    if twin:
+        d = face["detail"]
+        assert face["scale"] == twin[0]["scale"] * d, "a finer finish draws at detail times its twin's scale"
+        t_height, t_descender, t_left = measures(twin[0])
+        t_widths = twin[1]["widths"]
+        # (the twin's baseline and room, times detail: every glyph then stands where it stood)
+        height, descender, left = t_height * d, t_descender * d, t_left * d
+        widths = [w * d for w in t_widths]
     slant_room = int(math.ceil(abs(face.get("slant", 0.0)) * 4.6 * s))
     cell_w = max(widths) + slant_room + 2
     cell_h = height + descender
-    assert cell_w <= 64 and cell_h <= 64, (cell_w, cell_h)
+    assert cell_w <= 128 and cell_h <= 128, (cell_w, cell_h)
     rows = (95 + COLUMNS - 1) // COLUMNS
     big = Image.new("L", (cell_w * COLUMNS * SUPER, cell_h * rows * SUPER), 0)
     d = ImageDraw.Draw(big)
@@ -168,6 +181,8 @@ def make_face(face):
     record = {"atlas": face["atlas"], "first_char": 32, "glyphs": 95, "cell_width": cell_w, "cell_height": cell_h,
               "height": height + descender, "descender": 0, "spacing": 0, "fixed_width": 0, "detail": face["detail"],
               "soft": 1, "widths": widths}
+    if twin:
+        record["fine_of"] = face["fine_of"]
     return ink, record
 
 
@@ -177,7 +192,10 @@ def write_fonts(out):
     for name, group in faces().items():
         records = []
         for face in group:
-            ink, record = make_face(face)
+            twin = None
+            if "fine_of" in face:
+                twin = (group[face["fine_of"]], records[face["fine_of"]])
+            ink, record = make_face(face, twin)
             quantise.write_indexed(os.path.join(out, face["atlas"]), ink)
             records.append(record)
             made.append(face["atlas"])

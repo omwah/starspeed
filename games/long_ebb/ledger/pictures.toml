@@ -734,7 +734,7 @@ path = "fonts/body.json"
 generator = "tools/font.py"
 command = "python3 tools/font.py fonts"
 inputs = ["tools/strokes/base.json", "tools/strokes/faces.json", "tools/quantise.py", "tools/palette.json"]
-sha256 = "09c85fd2c04827481e44a896e18704b3ecd59ad3268be1a49f2624d400fcb3c7"
+sha256 = "fdb0844a95fc32fc01999bbb0a8d295b277182cf2c0855e58382ccb44d75249c"
 licence = "CC0-1.0"
 
 [[file]]
@@ -767,6 +767,14 @@ generator = "tools/font.py"
 command = "python3 tools/font.py fonts"
 inputs = ["tools/strokes/base.json", "tools/strokes/faces.json", "tools/quantise.py", "tools/palette.json"]
 sha256 = "1b3711479ec6f16e271019f182ddf98662976bbb4518c3fb774df1094f585a7a"
+licence = "CC0-1.0"
+
+[[file]]
+path = "fonts/body_large_fine.png"
+generator = "tools/font.py"
+command = "python3 tools/font.py fonts"
+inputs = ["tools/strokes/base.json", "tools/strokes/faces.json", "tools/quantise.py", "tools/palette.json"]
+sha256 = "63e1e366bf50cf103f752ebf40762937fe5a3af5f9d9cc0e6ab7c678b31847d9"
 licence = "CC0-1.0"
 
 [[file]]

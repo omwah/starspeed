@@ -73,7 +73,7 @@ content::image text_on_field(const content::font& font, bool soft, const std::st
 
 TEST(long_ebb_soft_text, each_face_has_a_solid_inside_and_shaded_edges) {
     const auto all = faces();
-    ASSERT_EQ(all.size(), 8u);
+    ASSERT_EQ(all.size(), 9u); // (the body font's finer finish is the ninth)
     for (const auto& [name, font] : all) {
         ASSERT_TRUE(font.soft()) << name;
         int solid = 0, shaded = 0;

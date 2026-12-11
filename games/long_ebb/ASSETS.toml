@@ -15,7 +15,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "README.md"
 generator = "hand-written"
-sha256 = "112c11d721a8a5f6223b1b154997cfc6c8a217f2df0e78a51c786a7ad7888a76"
+sha256 = "49dfb4810800a00a9db6a2db880b7002e6b95cb716274c40c2a13a40f9f81912"
 licence = "CC0-1.0"
 
 [[file]]
@@ -284,7 +284,7 @@ path = "fonts/body.json"
 generator = "tools/font.py"
 command = "python3 tools/font.py fonts"
 inputs = ["tools/strokes/base.json", "tools/strokes/faces.json", "tools/quantise.py", "tools/palette.json"]
-sha256 = "09c85fd2c04827481e44a896e18704b3ecd59ad3268be1a49f2624d400fcb3c7"
+sha256 = "fdb0844a95fc32fc01999bbb0a8d295b277182cf2c0855e58382ccb44d75249c"
 licence = "CC0-1.0"
 
 [[file]]
@@ -293,6 +293,14 @@ generator = "tools/font.py"
 command = "python3 tools/font.py fonts"
 inputs = ["tools/strokes/base.json", "tools/strokes/faces.json", "tools/quantise.py", "tools/palette.json"]
 sha256 = "1b3711479ec6f16e271019f182ddf98662976bbb4518c3fb774df1094f585a7a"
+licence = "CC0-1.0"
+
+[[file]]
+path = "fonts/body_large_fine.png"
+generator = "tools/font.py"
+command = "python3 tools/font.py fonts"
+inputs = ["tools/strokes/base.json", "tools/strokes/faces.json", "tools/quantise.py", "tools/palette.json"]
+sha256 = "63e1e366bf50cf103f752ebf40762937fe5a3af5f9d9cc0e6ab7c678b31847d9"
 licence = "CC0-1.0"
 
 [[file]]
@@ -455,7 +463,7 @@ licence = "CC0-1.0"
 path = "ledger/pictures.toml"
 generator = "tools/pictures_ledger.py"
 command = "python3 tools/pictures_ledger.py"
-sha256 = "03bb351496bc836f9ee19f5be5872c0a05c3beaf58e74091ea392899295cd2ae"
+sha256 = "de7c85b176c679675f22e0b3e20c871d66ab9e346d33cd95ccc37575245001e7"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1779,6 +1787,12 @@ sha256 = "dd4d6ad278bc301275ad650c4b1824dcc93124f48d6cf6dd671819f6c59ad0be"
 licence = "MIT"
 
 [[file]]
+path = "tests/long_ebb_fine_text_test.cpp"
+generator = "hand-written"
+sha256 = "392bdac29dcc2f718f617629ea98a8c070581f3361bddda552ee596352f6816e"
+licence = "MIT"
+
+[[file]]
 path = "tests/long_ebb_flight_path_test.cpp"
 generator = "hand-written"
 sha256 = "401dec9362830fb15130dc790049d02598c8d55c096c9bd6bdaac1b83cf4d72e"
@@ -1949,7 +1963,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_soft_text_test.cpp"
 generator = "hand-written"
-sha256 = "48d30f2aea793d200378b90aaf3d9c106eabfa866cb751a8cb5fb9fcf2f4e95c"
+sha256 = "7fd1f2809ccf242efb4411d0da610324bd8d32cb59bbcf98ce11d4199bf102e9"
 licence = "MIT"
 
 [[file]]
@@ -2261,7 +2275,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "tools/font.py"
 generator = "hand-written"
-sha256 = "1981f72de2e747c7c95e6d82a7602bc5eb627ff495949a501af6dcf02cb4e3dc"
+sha256 = "e73200760a64b4526a704554914538d7e167c77fd0a7f284fcdf7daaf1c304ea"
 licence = "MIT"
 
 [[file]]
@@ -2370,7 +2384,7 @@ licence = "MIT"
 [[file]]
 path = "tools/pictures_ledger.py"
 generator = "hand-written"
-sha256 = "eae711f8e2f4c935880999718af7da045823e362d3323911cf15d5298ec2977d"
+sha256 = "ba52e6904cf36a892067a72df8351537ba230816e7bbb86fe9721aa5ad146e59"
 licence = "MIT"
 
 [[file]]
@@ -2499,7 +2513,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "tools/strokes/faces.json"
 generator = "hand-written"
-sha256 = "63dae7afacb05e9db37ad6c6c92d9612111acb5396e769c3647b1e84d8166c35"
+sha256 = "c6a8c15b47cd0c6bee94c62493dea9b53bb2fe8b9eebcafb08503c498c417f89"
 licence = "CC0-1.0"
 
 [[file]]

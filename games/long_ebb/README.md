@@ -18,7 +18,11 @@ game opens the Warden's talk on the bridge of the Patient Hand, which ends in th
 chart is one key, N, from it), and the four peoples' talks are shown over their own
 scenes, in their own faces of the talk font, with the trading page opened from them. The picture is 1920 by 1080 in
 true colour; the window shows it whole at any size, filtered where it is scaled (`smooth` in `game.toml`), and the
-letters have shaded edges (the fonts are soft; `soft_text = false` in `game.toml` draws them whole again).
+letters have shaded edges (the fonts are soft; `soft_text = false` in `game.toml` draws them whole again). The body font
+has a finer finish for the screens in 960 by 540 units, which are drawn 2 pixels to a unit (the menus, the title's
+words, the pause and settings pages): `fonts/body_large_fine.png` is the same letters at twice the size on twice
+the measures (`fine_of` in `fonts/body.json`), drawn a pixel to a pixel, where the font itself would be drawn in 2 by
+2 blocks and look stair-stepped.
 
 The star chart (`layouts/chart.json`, `pictures/chart_table.png`) is a map of the Shoal on a navigator's table: the
 seven systems as stars in their holders' colours with their names, the course to the chosen one, and the fuel it
