@@ -122,7 +122,8 @@ The hail has a key of its own, O (`flight.hail`), is by radio and costs nothing:
 are for probing, on P. A fleet that did not decide to attack and has a conversation answers it
 (`travel.answers_hail`) and then the talk decides, with the drive view back for the rest of the
 journey if it ends in peace; any other fleet ignores it ("No reply to the hail.": the
-`probe_no_reply` line) and the ship stays in the drive. After `meeting_seconds` a fleet lets the
+`hail_no_reply` line; the probe's own is `probe_no_reply`) and the ship stays in the drive.
+After `meeting_seconds` a fleet lets the
 ship go or ambushes it, and a ship let go (or let go by a talk) plays the rest of the journey in
 the drive, to the next meeting or the arrival. In the drive the target's display shows one of the fleet's ships turning
 (`meeting_scanner_off`, off unless a game turns it on, shows none), and the ambush shows the fleet

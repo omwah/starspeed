@@ -845,10 +845,12 @@ public:
         std::function<std::string()> probe_reply;
         /// What the probe opens when it has a system to read (the system's page); null for none.
         std::function<std::unique_ptr<screen>()> probe_system;
-        /// The hail key (`flight.hail`) works in the cockpit too (a game with `journey_meetings`): by radio, free, it
-        /// opens the talk with the system the ship is at (the same as the probe's `probe_system`, with no probe sent),
-        /// where nothing is hostile; with no one to answer, `probe_reply` is said.
+        /// The hail key (`flight.hail`) works in the cockpit too (a game with `journey_meetings`):
+        /// by radio, free, it opens the talk with the system the ship is at (the same as the
+        /// probe's `probe_system`, with no probe sent), where nothing is hostile; with no one to
+        /// answer, `hail_reply` is said (`probe_reply` if there is none).
         bool hail_by_radio = false;
+        std::function<std::string()> hail_reply;
         /// Tried first: a screen to go over the cockpit (the chart's information), or null.
         std::function<std::unique_ptr<screen>()> probe_chart;
         /// Tried before that, while nothing is hostile: the page the game's flow gives the system
@@ -1177,7 +1179,9 @@ public:
     void restore_meeting(const meeting_state& state);
     /// What a warning of a fleet near, given in the drive, leads to (see `warn`).
     struct warning_plan {
-        next_fn on_probe;  ///< the probe key: the ship drops out of the drive and hails the fleet
+        /// The hail: the ship drops out of the drive and hails the fleet (the probe key in the
+        /// original games, the hail key in a meeting on a journey).
+        next_fn on_probe;
         /// Asked once, as the hail is made: true when the fleet ignores it (the console says `ignored_line`, nothing is
         /// spent and the meeting goes on as if unasked, no more hails being taken). An empty `on_probe` takes no hail at
         /// all.
@@ -1224,17 +1228,20 @@ public:
     std::optional<warning_state> warning_now() const;
     /// Puts a warning (`warn` has been called) where a saved game had it: as far run.
     void restore_warning(const warning_state& state);
-    /// Makes this cockpit, which must be in the drive (`assets::drive_frames` above 0, the frames of the meeting), the
-    /// meeting with a fleet that a journey in the flow of `journey_meetings` has: the ship stays in the drive, the view
-    /// is the rush of the stars with none of the fleet's ships in it, and the target's display shows one of them
-    /// turning (when the cockpit has a fleet in its table). Nothing is flown. `line` stays up, the klaxon sounds as in a
-    /// warning, and the chart (which refuses every journey while the fleet is near), the pause and the save keys answer
-    /// as in a warning. The probe key is the hail, by radio: it costs nothing and is made once. A fleet that answers
-    /// it (a plan with an `on_probe` whose `hail_ignored` says no) takes the ship out of the drive to `on_probe`;
-    /// otherwise the console says `ignored_line` and the ship stays in the drive, the meeting going on to its end. The
-    /// frame `engage_at` leads to `on_engage` (the ambush), and the end of the drive's frames to `on_passed` (the
-    /// fleet lets the ship go). Saved at, as a warning is (`warning_now`: the frames run, and whether the hail was
-    /// made).
+    /// Makes this cockpit, which must be in the drive (`assets::drive_frames` above 0, the frames
+    /// of the meeting), the meeting with a fleet that a journey in the flow of `journey_meetings`
+    /// has: the ship stays in the drive, the view is the rush of the stars with none of the fleet's
+    /// ships in it, and the target's display shows one of them turning (when the cockpit has a
+    /// fleet in its table). Nothing is flown. `line` stays up, the klaxon sounds as in a warning,
+    /// and the chart (which refuses every journey while the fleet is near, and does not save: a
+    /// save there would not keep the meeting), the pause and the save keys answer as in a warning.
+    /// The hail key (the probe key does nothing) is the hail, by radio: it costs nothing and is
+    /// made once. A fleet that answers it (a plan with an `on_probe` whose `hail_ignored` says no)
+    /// takes the ship out of the drive to `on_probe`; otherwise the console says `ignored_line` and
+    /// the ship stays in the drive, the meeting going on to its end. The frame `engage_at` leads to
+    /// `on_engage` (the ambush), and the end of the drive's frames to `on_passed` (the fleet lets
+    /// the ship go). Saved at, as a warning is (`warning_now`: the frames run, and whether the hail
+    /// was made).
     void meet_in_warp(std::string line, warning_plan plan);
     /// This cockpit, a rush of the drive, carries on a drive that was running in the cockpit before it (a meeting held
     /// in the drive that has let the ship go): its hum goes on as the steady note, and the stars are at their rush

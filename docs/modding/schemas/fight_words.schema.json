@@ -79,7 +79,11 @@
     },
     "probe_no_reply": {
       "type": "string",
-      "description": "What the cockpit says when a probe finds no one to answer it, and in a game with the rule journey_meetings when a fleet met on a journey gives no answer to the hail (a hail is by radio and costs nothing)."
+      "description": "What the cockpit says when a probe finds no one to answer it."
+    },
+    "hail_no_reply": {
+      "type": "string",
+      "description": "In a game with the rule journey_meetings: what the cockpit says when a fleet met on a journey gives no answer to the hail (the hail key, by radio; it costs nothing). English (No reply to the hail.) if absent."
     },
     "fleet_near": {
       "type": "string",

@@ -1645,7 +1645,7 @@ std::unique_ptr<ui::screen> campaign::open_meeting(int species, int level, int e
             return !has_talk_with(species) ||
                    !travel_service().answers_hail(current_cluster_, species, attacks);
         };
-        plan.ignored_line = probe_no_reply_text_;
+        plan.ignored_line = hail_no_reply_text_;
         plan.hail_key = true;
     } else if (data().rules.warning_probe_spends || data().rules.probes_always_spend) {
         // (The other games ask a price for it by their rules.)
@@ -1713,7 +1713,7 @@ std::unique_ptr<ui::screen> campaign::warp_meeting(int species, int level, bool 
         return !has_talk_with(species) ||
                !travel_service().answers_hail(current_cluster_, species, attacks);
     };
-    plan.ignored_line = probe_no_reply_text_;
+    plan.ignored_line = hail_no_reply_text_;
     plan.hail_key = true;
     plan.on_engage = [this, species, level]() -> std::unique_ptr<ui::screen> {
         if (auto fight = attack_screen(species, level, true))

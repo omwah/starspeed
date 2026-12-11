@@ -448,6 +448,8 @@ void campaign::load_ship_assets() {
     frame_rate_text_ = fight.frame_rate;
     probe_launched_text_ = fight.probe_launched;
     probe_no_reply_text_ = fight.probe_no_reply;
+    hail_no_reply_text_ =
+        fight.hail_no_reply.empty() ? std::string("No reply to the hail.") : fight.hail_no_reply;
     probe_none_text_ = fight.probe_none;
     fleet_near_text_ = fight.fleet_near.empty() ? std::string("A fleet is near.") : fight.fleet_near;
     hold_on_text_ = fight.hold_on;

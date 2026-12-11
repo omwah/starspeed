@@ -342,7 +342,9 @@ The flow:
    and the target's display shows one of the fleet's ships turning, at every graphics detail (the
    rule `meeting_scanner_off` in `game.json` turns that off). The ship is not flown in warp; the
    pause menu and the save and load keys answer, so the meeting never blocks them. The chart
-   opens too, to read the fuel and the distances, but every journey chosen on it, the plain
+   opens too, to read the fuel and the distances (it does not save: a save there would lose the
+   journey and the meeting, so the pause menu and the file keys of the cockpit are the ways to
+   save in a meeting), but every journey chosen on it, the plain
    spindrive and the emergency one, is refused with the line `fleet_near` ("A fleet is near.",
    `content/fight_words.json`) and changes nothing, not even the journey's destination. The ship
    drops out of warp only for the two things below: there is no other way out of the meeting.
@@ -360,13 +362,17 @@ The flow:
    goes on in warp, from the next leg. Any other hail, whether the fleet has no conversation, the
    hook says no, the species cannot be hailed, or the fleet decided to attack and ignores it
    (unless the hook says it answers), is not answered: the console says the no-reply line
-   (`probe_no_reply`, "No reply to the hail."), the ship stays in warp, nothing is spent, and
+   (`hail_no_reply`, "No reply to the hail."; the probe's own line is `probe_no_reply`), the
+   ship stays in warp, nothing is spent, and
    the meeting carries on to its end. The line goes after a few seconds and the fleet's own line
    comes back.
 8. When `meeting_seconds` have run in warp, a fleet that did not decide to attack lets the ship
    go and one that did opens its fight, an ambush: the ship drops out of warp into it, the fleet
    in view from the drop-out. The time is counted from the meeting's start, whatever was done in
-   it (a hail at the ninth second still has the ambush at the tenth).
+   it (a hail at the ninth second still has the ambush at the tenth). The meeting ends in the
+   step that runs its last frame, and a hail pressed in that very step is read in it: a fleet
+   that answers still answers (its talk opens in place of the let-go); any other hail gets the
+   no-reply line and the let-go or the ambush comes as it was to.
 9. After a let-go, or a talk that ends in peace, the drive view carries on for the legs that are
    left (with its hum, the stars rushing, for the time of those legs: the journey's whole rush
    shared out among its legs), further meetings being rolled at each leg end as before, and the
@@ -480,7 +486,8 @@ the fleet is to attack; a load is in warp, with the meeting as far run.
 
 In a pack on the flow, O away from a meeting (a cockpit at a system, nothing hostile) is the same
 radio hail: free, it opens the conversation with the people of the system the ship is at, as the
-probe does in the original games, and with no one to answer the console says the no-reply line.
+probe does in the original games, and with no one to answer the console says the hail's no-reply
+line (`hail_no_reply`).
 It does not show the system's page: that is the probe's (P), which spends a buoy. In a game
 without the flow, O does nothing.
 

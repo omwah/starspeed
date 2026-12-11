@@ -87,12 +87,13 @@ struct rule_options {
     /// In the flow of `journey_meetings` the target's display shows one of the fleet's ships, turning, while the ship is
     /// met in the drive. On, it shows none (the console and the klaxon still tell of the fleet).
     bool meeting_scanner_off = false;
-    /// A fleet met on a journey is met by the engine's own flow (see `campaign::fly_on`): the journey is cut into
-    /// legs of the cluster's `leg_length`; after each leg but the last one in `meet_one_in` meets a fleet, the
-    /// species and whether it attacks are decided once, and the ship, never held, may hail it (a hail buoy) or let
-    /// the cluster's `meeting_seconds` run, when a fleet that does not attack lets it go and one that does
-    /// ambushes it. Off in the original games; on for a pack on the common module unless its `game.json` says
-    /// otherwise.
+    /// A fleet met on a journey is met by the engine's own flow (see `campaign::fly_on`): the
+    /// journey is cut into legs of the cluster's `leg_length`; after each leg but the last one in
+    /// `meet_one_in` meets a fleet, the species and whether it attacks are decided once, and the
+    /// ship, never held, may hail it (the hail key, by radio: free) or let the cluster's
+    /// `meeting_seconds` run, when a fleet that does not attack lets it go and one that does
+    /// ambushes it. Off in the original games; on for a pack on the common module unless its
+    /// `game.json` says otherwise.
     bool journey_meetings = false;
 };
 

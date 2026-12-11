@@ -45,6 +45,9 @@ struct fight_words {
     std::string pod_needs_home; ///< what the pod key says when there is no home base to go to
     std::string detail_level, frame_rate;
     std::string probe_launched, probe_no_reply; ///< the probe key's lines
+    /// What the console says when a hail of a fleet met on a journey gets no answer (a game with
+    /// `journey_meetings`, where the hail key is not the probe key; empty: English).
+    std::string hail_no_reply;
     /// What the console says when the probe is refused for want of one to spend (the rules
     /// `warning_probe_spends` and `probes_always_spend`; empty: nothing is said).
     std::string probe_none;

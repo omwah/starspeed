@@ -386,7 +386,7 @@ TEST(long_ebb_hail, an_orrow_patrol_is_hailed_and_told_the_ark_is_dying_and_the_
     ASSERT_TRUE(game.depart(3, 3));
     ASSERT_TRUE(game.meets()) << "the tug's own cockpit has the patrol's line up";
     EXPECT_EQ(game.holding()->banner(), passing_line("orrow")) << "the patrol is met";
-    ASSERT_TRUE(press(*game.walk, "key:o")) << "the probe key hails";
+    ASSERT_TRUE(press(*game.walk, "key:o")) << "the hail key hails";
     ASSERT_NE(game.talk(), nullptr) << "the hail opens the Orrow's talk";
     EXPECT_EQ(game.var(games::long_ebb::meeting_variable), 1) << "the talk is at no system";
     ASSERT_TRUE(game.say("orrow", "My ark is dying."));
@@ -1037,7 +1037,7 @@ TEST(long_ebb_hail, a_hail_met_on_a_journey_is_held_over_the_callers_ship_and_of
         game.vars()["species.3.standing"] = 13; // (a patrol that answers a hail: the Orrow attack from 14)
         ASSERT_TRUE(game.depart(3, c.species));
         ASSERT_TRUE(game.warned());
-        ASSERT_TRUE(press(*game.walk, "key:o")) << "the probe hails from the meeting";
+        ASSERT_TRUE(press(*game.walk, "key:o")) << "the hail key hails from the meeting";
         auto* const talk = game.talk();
         ASSERT_NE(talk, nullptr);
         ASSERT_NE(talk->shown_translator(), nullptr);
@@ -1236,7 +1236,7 @@ TEST(long_ebb_hail, the_game_warns_of_a_fleet_first_with_its_own_lines_and_a_kla
         SCOPED_TRACE(people);
         ASSERT_TRUE(written.contains(people));
         EXPECT_EQ(warning_line(people), written.at(people).get<std::string>());
-        EXPECT_NE(warning_line(people).find("Press O"), std::string::npos) << "the probe hails";
+        EXPECT_NE(warning_line(people).find("Press O"), std::string::npos) << "the hail key hails";
     }
     // The klaxon is a cue of the game's.
     vfs::vfs files;
@@ -1431,14 +1431,14 @@ TEST(long_ebb_hail, a_fleet_that_engages_opens_its_fight_at_its_time_dropping_th
     EXPECT_FALSE(ears.sounding()) << "the klaxon stopped as the fight opened";
 }
 
-TEST(long_ebb_hail, the_probe_fired_in_the_meeting_hails_at_once) {
+TEST(long_ebb_hail, the_hail_key_pressed_in_the_meeting_hails_at_once) {
     SKIP_WITHOUT_LARGE_FILES();
-    hail_game game("starspeed_long_ebb_hail_warn_probe");
+    hail_game game("starspeed_long_ebb_hail_warn_hail_key");
     ASSERT_TRUE(game.begin());
     warn_first(game, true);
     ASSERT_TRUE(game.depart(3, 2));
     ASSERT_TRUE(warned(game));
-    ASSERT_TRUE(press(*game.walk, "key:o")) << "the probe key";
+    ASSERT_TRUE(press(*game.walk, "key:o")) << "the hail key";
     ASSERT_NE(game.talk(), nullptr) << "the hail opens the Vellid's talk";
     EXPECT_EQ(game.var(games::long_ebb::meeting_variable), 1) << "a talk between ships";
     ASSERT_TRUE(game.say("vellid", "Go on"));
@@ -1783,15 +1783,17 @@ int frames_until_over(hail_game& game) {
     return last;
 }
 
-/// Runs a tick at a time to the end of the meeting `meeting`, which has `length` frames: at every tick the top screen
-/// must be that meeting, in warp, with the screen stack as it was. True if it was, to the end (the screen that follows
-/// it is then on top).
+/// Runs a tick at a time to the end of the meeting `meeting`, which has `length` frames: at every
+/// tick the top screen must be that meeting, in warp, with the screen stack as it was. True if it
+/// was, to the end (the screen that follows it is then on top), and the meeting ended exactly as
+/// its last frame ran: the frames it had run on the tick before the one that ended it are one short
+/// of `length`.
 bool stays_in_warp_to_the_end(hail_game& game, games::screens::combat_screen* meeting, int length) {
     const auto depth = game.run.session->screens().size();
     int last = 0;
     for (int t = 0; t < 4000; ++t) {
         if (game.run.session->screens().top() != meeting)
-            return last >= length - 2;
+            return last == length - 1;
         if (game.run.session->screens().size() != depth || !game.in_warp())
             return false;
         last = meeting->warning_now()->frames;
@@ -2632,6 +2634,303 @@ TEST(long_ebb_hail, o_at_a_system_hails_by_radio_and_p_still_probes_for_a_buoy) 
         game.walk->run_ticks(5);
     EXPECT_EQ(game.walk->screen_name(), "system_view");
     EXPECT_EQ(game.held("hail_buoy"), buoys - 1);
+}
+
+namespace {
+
+/// How many files the saved games' folder holds.
+std::size_t files_saved(hail_game& game) {
+    const auto folder = game.run.game->save_file_named("probe").parent_path();
+    std::error_code ignored;
+    if (!std::filesystem::exists(folder, ignored))
+        return 0;
+    return static_cast<std::size_t>(std::distance(std::filesystem::directory_iterator(folder),
+                                                  std::filesystem::directory_iterator()));
+}
+
+/// The cockpit on top, if there is one.
+games::screens::combat_screen* cockpit_on_top(hail_game& game) {
+    return dynamic_cast<games::screens::combat_screen*>(game.run.session->screens().top());
+}
+
+/// Takes the tug to the system at `index` and to rest in its cockpit, no fleet being met on the
+/// way.
+bool at_rest_at(hail_game& game, int index) {
+    no_chance_meetings(game);
+    if (!game.depart(index, 0) || !game.arrives(index))
+        return false;
+    for (int wait = 0; wait < 400 && !game.at_rest(); ++wait)
+        game.walk->run_ticks(5);
+    game.walk->run_ticks(30);
+    return game.at_rest() && cockpit_on_top(game) != nullptr;
+}
+
+} // namespace
+
+TEST(long_ebb_hail,
+     the_chart_opened_over_a_meeting_offers_no_save_and_a_save_in_the_meeting_still_loads) {
+    SKIP_WITHOUT_LARGE_FILES();
+    hail_game game("starspeed_long_ebb_hail_chart_no_save");
+    ASSERT_TRUE(game.begin());
+    ASSERT_TRUE(game.depart(3, 2));
+    ASSERT_TRUE(game.until(3000, [&] { return game.in_warp() != nullptr; }));
+    auto* const meeting = game.in_warp();
+    game.walk->run_ticks(30);
+    const auto written = files_saved(game);
+    // The chart opens over the meeting, and neither the save key nor the load key is offered on it:
+    // a save made there would have no journey and no meeting in it.
+    ASSERT_TRUE(press(*game.walk, "key:n"));
+    ASSERT_EQ(game.walk->screen_name(), "chart");
+    with_alt(game, "key:g");
+    EXPECT_EQ(game.walk->screen_name(), "chart") << "no save dialog over a meeting's chart";
+    with_alt(game, "key:l");
+    EXPECT_EQ(game.walk->screen_name(), "chart") << "no load dialog either";
+    EXPECT_EQ(files_saved(game), written) << "nothing was written";
+    ASSERT_TRUE(press(*game.walk, "key:escape"));
+    ASSERT_EQ(game.in_warp(), meeting);
+    // A save made in the meeting itself keeps the journey and the meeting.
+    const auto journey = standing_of(game);
+    with_alt(game, "key:g");
+    ASSERT_TRUE(name_it(game, "chartnosave"));
+    EXPECT_EQ(files_saved(game), written + 1);
+    game.walk->run_ticks(30);
+    with_alt(game, "key:l");
+    ASSERT_TRUE(name_it(game, "chartnosave"));
+    game.walk->run_ticks(4);
+    ASSERT_NE(game.in_warp(), nullptr) << game.walk->screen_name();
+    EXPECT_TRUE(meeting_state(game).warp) << "the load is in the drive, the meeting held";
+    const auto loaded = standing_of(game);
+    EXPECT_EQ(loaded.bound_for, journey.bound_for) << "the journey was kept";
+    EXPECT_EQ(loaded.legs, journey.legs);
+}
+
+TEST(long_ebb_hail, o_at_a_system_with_people_opens_their_talk_at_once_and_costs_no_buoy) {
+    SKIP_WITHOUT_LARGE_FILES();
+    hail_game game("starspeed_long_ebb_hail_o_people");
+    ASSERT_TRUE(game.begin());
+    game.vars()["species.2.standing"] = 0; // (Margin: the Vellid are at peace)
+    ASSERT_TRUE(at_rest_at(game, 1));
+    auto* const cockpit = cockpit_on_top(game);
+    ASSERT_NE(cockpit, nullptr);
+    const auto buoys = game.held("hail_buoy");
+    ASSERT_EQ(game.talk(), nullptr);
+    ASSERT_TRUE(press(*game.walk, "key:o"));
+    ASSERT_TRUE(game.until(300, [&] { return game.talk() != nullptr; }))
+        << "the people of the system answer";
+    EXPECT_EQ(game.held("hail_buoy"), buoys) << "a hail by radio costs no buoy";
+    EXPECT_NE(game.run.session->screens().top(), cockpit);
+}
+
+TEST(long_ebb_hail, o_does_nothing_where_the_game_has_no_journey_meetings_and_costs_no_buoy) {
+    SKIP_WITHOUT_LARGE_FILES();
+    // (A system with people, and one with none: the key is the hail only in the flow of
+    // `journey_meetings`.)
+    for (const int index : {1, 6}) {
+        SCOPED_TRACE(index);
+        hail_game game(("starspeed_long_ebb_hail_o_off_" + std::to_string(index)).c_str());
+        ASSERT_TRUE(game.begin());
+        game.vars()["species.2.standing"] = 0;
+        ASSERT_TRUE(at_rest_at(game, index));
+        // (The game's journey is flown, then the rule is off and the cockpit at the system is made
+        // again, by a load: it is a cockpit of a game without the flow.)
+        const_cast<games::hooks::game_data&>(game.run.game->data()).rules.journey_meetings = false;
+        const auto file = game.run.game->save_file_named("rule_off");
+        ASSERT_TRUE(game.run.game->save_to(file));
+        auto loaded = game.run.game->load_from(file);
+        ASSERT_TRUE(loaded);
+        game.run.session->screens().push(std::move(*loaded));
+        game.walk->run_ticks(60);
+        for (int wait = 0; wait < 400 && !game.at_rest(); ++wait)
+            game.walk->run_ticks(5);
+        auto* const cockpit = cockpit_on_top(game);
+        ASSERT_NE(cockpit, nullptr);
+        const auto buoys = game.held("hail_buoy");
+        const auto depth = game.run.session->screens().size();
+        const auto banner = cockpit->banner();
+        ASSERT_TRUE(press(*game.walk, "key:o"));
+        game.walk->run_ticks(300);
+        EXPECT_EQ(game.talk(), nullptr) << "no talk opens";
+        EXPECT_EQ(game.run.session->screens().top(), cockpit);
+        EXPECT_EQ(game.run.session->screens().size(), depth);
+        EXPECT_EQ(cockpit->banner(), banner) << "nothing is said";
+        EXPECT_EQ(game.held("hail_buoy"), buoys) << "and no buoy is spent";
+    }
+}
+
+TEST(long_ebb_hail,
+     a_probe_with_no_one_to_answer_says_no_reply_to_the_buoy_and_a_hail_says_no_reply_to_the_hail) {
+    SKIP_WITHOUT_LARGE_FILES();
+    // The words of the game say the two apart, in both of its words files.
+    for (const char* file : {"/content/fight_words.json", "/words/screens.json"}) {
+        SCOPED_TRACE(file);
+        std::ifstream in(game_dir + file);
+        std::ostringstream text;
+        text << in.rdbuf();
+        auto words = json::parse(text.str());
+        if (words.contains("fight"))
+            words = words.at("fight");
+        EXPECT_EQ(words.at("probe_no_reply").get<std::string>(), "No reply to the hail buoy.");
+        EXPECT_EQ(words.at("hail_no_reply").get<std::string>(), "No reply to the hail.");
+    }
+    // And the cockpit says them so: the hail at a system no one holds, the probe where there is no
+    // system to read.
+    hail_game game("starspeed_long_ebb_hail_two_no_replies");
+    ASSERT_TRUE(game.begin());
+    ASSERT_TRUE(at_rest_at(game, 6));
+    auto* const cockpit = cockpit_on_top(game);
+    ASSERT_NE(cockpit, nullptr);
+    ASSERT_TRUE(press(*game.walk, "key:o"));
+    game.walk->run_ticks(2);
+    EXPECT_EQ(cockpit->banner(), "No reply to the hail.");
+    game.run.game->world().get<games::location>(game.player()).system = entt::null;
+    const auto file = game.run.game->save_file_named("adrift");
+    ASSERT_TRUE(game.run.game->save_to(file));
+    auto loaded = game.run.game->load_from(file);
+    ASSERT_TRUE(loaded);
+    game.run.session->screens().push(std::move(*loaded));
+    game.walk->run_ticks(60);
+    auto* const adrift = cockpit_on_top(game);
+    ASSERT_NE(adrift, nullptr);
+    ASSERT_TRUE(press(*game.walk, "key:p"));
+    std::string said;
+    for (int t = 0; t < 600 && said.empty() && cockpit_on_top(game) == adrift; ++t) {
+        game.walk->run_ticks(1);
+        if (adrift->banner().find("No reply") != std::string::npos)
+            said = adrift->banner();
+    }
+    EXPECT_EQ(said, "No reply to the hail buoy.");
+}
+
+namespace {
+
+/// What running a meeting out a tick at a time found.
+struct meeting_end {
+    int tick =
+        0; ///< the number of the tick that ended it (from 1: the first run after it was first seen)
+    int frames_before = 0; ///< the frames it had run before that tick
+    int most_per_tick = 0; ///< the most frames any tick ran
+};
+
+/// Runs the meeting `meeting` a tick at a time to its end; with `press_at` above 0, the hail key is
+/// pressed in the tick of that number (counted from 1), in that tick alone.
+meeting_end run_meeting_out(hail_game& game, games::screens::combat_screen* meeting, int press_at) {
+    meeting_end end;
+    int last = meeting->warning_now()->frames;
+    for (int tick = 1; tick <= 4000; ++tick) {
+        if (game.run.session->screens().top() != meeting)
+            break;
+        end.frames_before = meeting->warning_now()->frames;
+        end.most_per_tick = std::max(end.most_per_tick, end.frames_before - last);
+        last = end.frames_before;
+        if (tick == press_at) {
+            game.walk->feed(key("key:o", true));
+            game.walk->feed(key("key:o", false));
+        }
+        game.walk->run_ticks(1);
+        end.tick = tick;
+    }
+    return end;
+}
+
+/// A new game with a meeting begun with the Orrow (`grievance`: 16 attacks, 13 does not): the
+/// cockpit of it.
+games::screens::combat_screen* orrow_meeting(hail_game& game, int grievance) {
+    if (!game.begin())
+        return nullptr;
+    game.vars()["species.3.standing"] = grievance;
+    if (!game.depart(3, 3) || !game.until(3000, [&] { return game.in_warp() != nullptr; }))
+        return nullptr;
+    return game.in_warp();
+}
+
+} // namespace
+
+TEST(long_ebb_hail, the_ambush_opens_on_the_frame_the_meetings_length_has_run) {
+    SKIP_WITHOUT_LARGE_FILES();
+    hail_game game("starspeed_long_ebb_hail_exact_ambush");
+    auto* const meeting = orrow_meeting(game, 16);
+    ASSERT_NE(meeting, nullptr);
+    const int length = packs_frames(game);
+    ASSERT_EQ(length, 150);
+    ASSERT_EQ(meeting_state(game).length, length);
+    ASSERT_EQ(meeting_state(game).engage_at, length);
+    const auto end = run_meeting_out(game, meeting, 0);
+    EXPECT_LE(end.most_per_tick, 1) << "no tick ran two frames, so none was skipped over";
+    EXPECT_EQ(end.frames_before, length - 1)
+        << "the meeting was on top until the tick that ran its last frame";
+    const auto* const next = cockpit_on_top(game);
+    ASSERT_NE(next, nullptr);
+    EXPECT_NE(next, meeting);
+    EXPECT_FALSE(next->warp_meeting());
+    EXPECT_TRUE(next->coming_in() || next->sim().status().phase == 2)
+        << "the ambush's fight is opening";
+}
+
+TEST(
+    long_ebb_hail,
+    o_pressed_on_the_frame_the_meeting_ends_is_answered_by_a_fleet_that_answers_else_the_end_stands) {
+    SKIP_WITHOUT_LARGE_FILES();
+    // The outcome, chosen: the time is counted in frames and the hail is read in the same step as
+    // the frame that reaches the end. A fleet that answers the hail answers it (its talk opens in
+    // place of the let-go), as it would a tick earlier; a fleet that does not answer (it attacks,
+    // or the rules say no) is told so, and the end that was coming comes: the ambush, or the
+    // let-go.
+    int ends_at = 0;
+    {
+        hail_game game("starspeed_long_ebb_hail_last_frame_probe");
+        auto* const meeting = orrow_meeting(game, 13);
+        ASSERT_NE(meeting, nullptr);
+        const auto end = run_meeting_out(game, meeting, 0);
+        ASSERT_EQ(end.frames_before, packs_frames(game) - 1);
+        ends_at = end.tick;
+    }
+    ASSERT_GT(ends_at, 100);
+    { // (answers: its talk opens in place of the let-go, and the journey goes on from it)
+        hail_game game("starspeed_long_ebb_hail_last_frame_answered");
+        auto* const meeting = orrow_meeting(game, 13);
+        ASSERT_NE(meeting, nullptr);
+        const auto end = run_meeting_out(game, meeting, ends_at);
+        EXPECT_EQ(end.tick, ends_at) << "the same tick ended it";
+        EXPECT_EQ(end.frames_before, packs_frames(game) - 1) << "on the frame the time ends";
+        ASSERT_NE(game.talk(), nullptr) << "the hail was answered";
+        EXPECT_EQ(game.held("hail_buoy"), 6);
+        ASSERT_TRUE(game.say("orrow", "My ark is dying."));
+        ASSERT_TRUE(game.say("orrow", "Leave"));
+        EXPECT_EQ(game.talk(), nullptr);
+        EXPECT_TRUE(game.arrives(3)) << "the journey goes on";
+    }
+    { // (does not answer: the let-go comes as it would have)
+        hail_game game("starspeed_long_ebb_hail_last_frame_ignored");
+        ASSERT_TRUE(game.begin());
+        watched_travel::counts seen;
+        seen.hail = [](int, bool, bool) { return false; };
+        watch_the_travel(game, seen);
+        game.vars()["species.3.standing"] = 13;
+        ASSERT_TRUE(game.depart(3, 3));
+        ASSERT_TRUE(game.until(3000, [&] { return game.in_warp() != nullptr; }));
+        auto* const meeting = game.in_warp();
+        const auto end = run_meeting_out(game, meeting, ends_at);
+        EXPECT_EQ(end.tick, ends_at);
+        EXPECT_EQ(game.talk(), nullptr);
+        EXPECT_EQ(game.fighting(), nullptr);
+        EXPECT_TRUE(game.arrives(3)) << "let go, the journey goes on";
+    }
+    { // (attacks: the ambush opens on that tick as it would have)
+        hail_game plain_game("starspeed_long_ebb_hail_last_frame_attack_plain");
+        auto* const meeting = orrow_meeting(plain_game, 16);
+        ASSERT_NE(meeting, nullptr);
+        const auto plain = run_meeting_out(plain_game, meeting, 0);
+        hail_game pressed("starspeed_long_ebb_hail_last_frame_attack");
+        auto* const there = orrow_meeting(pressed, 16);
+        ASSERT_NE(there, nullptr);
+        const auto end = run_meeting_out(pressed, there, plain.tick);
+        EXPECT_EQ(end.tick, plain.tick) << "the hail did not hold the ambush back";
+        EXPECT_EQ(pressed.talk(), nullptr) << "a fleet that attacks gives no answer";
+        const auto* const next = cockpit_on_top(pressed);
+        ASSERT_NE(next, nullptr);
+        EXPECT_FALSE(next->warp_meeting());
+        EXPECT_TRUE(next->coming_in() || next->sim().status().phase == 2) << "the ambush";
+    }
 }
 
 namespace {

@@ -31,12 +31,12 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(demand_lines, refused, first_half, second_hal
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(hail_lines, closing, passing, approach, warning)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(fight_words, from_the_hail, from_the_warning, demand, surrender,
                                    fleet_gone, fleet_destroyed, pod_needs_home, detail_level,
-                                   frame_rate, probe_launched, probe_no_reply, probe_none, fleet_near, hold_on,
-                                   hold_off, assist_on, assist_off, leash, recall_on, recall_off,
-                                   recall_failed, gunner, wingman, wingman_tug, docked, hull_hit,
-                                   hull_low, hull_breached, destroyed_title, destroyed_load,
-                                   destroyed_menu, destroyed_quit, window_views, hails, former_name,
-                                   new_name, salvage)
+                                   frame_rate, probe_launched, probe_no_reply, hail_no_reply,
+                                   probe_none, fleet_near, hold_on, hold_off, assist_on, assist_off,
+                                   leash, recall_on, recall_off, recall_failed, gunner, wingman,
+                                   wingman_tug, docked, hull_hit, hull_low, hull_breached,
+                                   destroyed_title, destroyed_load, destroyed_menu, destroyed_quit,
+                                   window_views, hails, former_name, new_name, salvage)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(system_naming, name, mark)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(world_names, emptied, founded, gift_base, settled_colony,
                                    reclaimed_colony, given_in_talks, second_cluster, third_cluster,

@@ -1002,9 +1002,10 @@ void combat_screen::meet_open(std::string line, warning_plan plan, int frames) {
     banner_clock_ = banner_seconds * 15;
 }
 
-// A step of an open meeting, taken with the orders the cockpit has read for the step: the probe key
-// is the hail (it is not launched as a probe), and the fleet engages, or lets the ship go, as the
-// frames run. Nothing else of the cockpit is held: the step goes on as any cockpit's.
+// A step of an open meeting, taken with the orders the cockpit has read for the step: the hail key
+// (the probe key in the original games, not launched as a probe) is the hail, and the fleet
+// engages, or lets the ship go, as the frames run. Nothing else of the cockpit is held: the step
+// goes on as any cockpit's.
 std::optional<screen_action> combat_screen::open_meeting_step(screen_context& ctx,
                                                               controls::flight_orders& asked) {
     // (The line stays up while the meeting lasts, unless another has been put over it.)
@@ -1083,8 +1084,9 @@ void combat_screen::stop_klaxon(screen_context& ctx) {
 }
 
 // A step of a warning in the drive: the save, load and pause keys answer as in a meeting, the
-// klaxon sounds on its beat, the stars rush on at the drive's speed, and the probe key, the fleet
-// engaging or the warning's end leads on.
+// klaxon sounds on its beat, the stars rush on at the drive's speed, and the hail (the probe key
+// in the original games, the hail key in a meeting on a journey), the fleet engaging or the
+// warning's end leads on.
 screen_action combat_screen::warning_step(screen_context& ctx) {
     const auto asked = controls_->orders(ctx.input, situation());
     const auto chosen = std::exchange(chosen_, assets::pause_request::choice::none);
@@ -1123,9 +1125,12 @@ screen_action combat_screen::warning_step(screen_context& ctx) {
         paused_.reset();
     }
     if (warp_meeting_ && asked.navigate && assets_.on_navigate) {
-        // (The star chart, over the meeting held in the drive: it tells the fuel and the distances, and refuses every
-        // journey while the fleet is near; the only ways out of the meeting are its own.)
-        auto nav = assets_.on_navigate(*ship_, false, false, true);
+        // (The star chart, over the meeting held in the drive: it tells the fuel and the distances,
+        // and refuses every journey while the fleet is near; the only ways out of the meeting are
+        // its own. It does not save: a save from the chart would not record the journey or the
+        // meeting, and the game would load without them; the pause menu and the file keys of the
+        // cockpit save the meeting itself.)
+        auto nav = assets_.on_navigate(*ship_, false, true, true);
         departure_ = nav.departure;
         if (nav.chart) {
             stop_klaxon(ctx);
@@ -2253,8 +2258,9 @@ screen_action combat_screen::step(screen_context& ctx) {
         // would open it, and where no one answers the line says so. A fight that has begun is not talked to.)
         if (assets_.probe_system && sim_->status().phase == 0)
             probe_next_ = assets_.probe_system();
-        if (!probe_next_ && assets_.probe_reply)
-            if (auto line = assets_.probe_reply(); !line.empty()) {
+        const auto& reply = assets_.hail_reply ? assets_.hail_reply : assets_.probe_reply;
+        if (!probe_next_ && reply)
+            if (auto line = reply(); !line.empty()) {
                 banner_ = std::move(line);
                 banner_clock_ = banner_seconds * 15;
             }

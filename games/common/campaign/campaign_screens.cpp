@@ -870,6 +870,7 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
     // The probe's answer: a ship in a fight (or adrift) has no system in reach to read.
     a.probe_reply = [this] { return probe_no_reply_text_; };
     a.hail_by_radio = data().rules.journey_meetings;
+    a.hail_reply = [this] { return hail_no_reply_text_; };
     // In a system's reach the probe reads it (one with a species is met only while nothing is hostile).
     if (system != entt::null) {
         // A game whose flow answers the probe has the page it names brought up by the probe; the

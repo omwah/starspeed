@@ -2403,6 +2403,50 @@ TEST(lightspeed_slice, the_probe_at_a_system_with_a_species_opens_its_conversati
         << "leaving the conversation returns to the cockpit";
 }
 
+// The hail key is the hail only in a game with journey meetings: in the original game it does
+// nothing at a system with people (the probe key is the hail there), whatever the key is bound to.
+TEST(lightspeed_slice, the_hail_key_does_nothing_at_a_system_with_people_in_the_original_game) {
+    const auto dir = lightspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto game = test_support::load_original(files, starspeed::test_files::temp_root() /
+                                                       "starspeed_hail_key_slice_test");
+    ASSERT_TRUE(game) << game.error().message;
+    games::session session(game.value()->font(), games::ui::default_bindings());
+    session.screens().push(game.value()->make_title_screen());
+    session.tap("key:return");
+    starspeed::testing::leave_menu(session);
+    auto& world = game.value()->world();
+    const auto player = *world.view<games::player_tag>().begin();
+    entt::entity site = entt::null;
+    for (const auto e : world.view<games::star_system_info>()) {
+        const auto& info = world.get<games::star_system_info>(e);
+        if (info.species == 2 && info.trailer[3] == 0)
+            site = e;
+    }
+    ASSERT_TRUE(site != entt::null);
+    world.get<games::location>(player).system = site;
+    auto cockpit = game.value()->make_combat(2, 2, false, site, true);
+    ASSERT_NE(cockpit, nullptr);
+    auto* const top = dynamic_cast<games::screens::combat_screen*>(cockpit.get());
+    ASSERT_NE(top, nullptr);
+    session.screens().push(std::move(cockpit));
+    const auto size = session.screens().size();
+    for (int i = 0; i < 30; ++i)
+        session.tick();
+    const auto banner = top->banner();
+    session.tap("key:o");
+    for (int i = 0; i < 600; ++i)
+        session.tick();
+    EXPECT_EQ(session.screens().size(), size) << "no conversation opens";
+    EXPECT_EQ(session.screens().top(), top);
+    EXPECT_EQ(top->banner(), banner) << "nothing is said";
+}
+
 // A species with no talk answers the probe with nothing: the cockpit stays (no engine-made page).
 TEST(lightspeed_slice, the_probe_at_a_species_with_no_talk_gets_no_reply) {
     const auto dir = lightspeed_dir();

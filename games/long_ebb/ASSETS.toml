@@ -178,7 +178,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "content/fight_words.json"
 generator = "hand-written"
-sha256 = "8d0383fcdbb09d9c4481dac9d2aefa1f9d09d82198962cf34403e1da8c653ab7"
+sha256 = "61f66c1566a26f19801bd931a50024cdc433a066676c63d40ef54fa40c70bee4"
 licence = "CC0-1.0"
 
 [[file]]
@@ -461,7 +461,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "ledger/words.toml"
 generator = "hand-written"
-sha256 = "1887cb09a43c858b87a54edc5760ca13c0d049cc5194f881931374fcfcbcdef4"
+sha256 = "feebd01a076f2d46f8d08726eebec5cd99631c40befe85bb36ef5b7f92f18150"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1796,7 +1796,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_hail_test.cpp"
 generator = "hand-written"
-sha256 = "7ac9e5a1881eb9cb3690ca54548f1c0cd85f1b328c4f2493f363e4c925c78720"
+sha256 = "906b285450302d6ebb97ad02bc0a8ade0f4ace43e63a916ba6169d0ecaed3812"
 licence = "MIT"
 
 [[file]]
@@ -2556,7 +2556,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "words/screens.json"
 generator = "hand-written"
-sha256 = "ae71f15d15cfa1f886c2445b33ffb239b2fc127dde82438f7c76a6c2116a066f"
+sha256 = "319291905c32ab605fea0ac237db149df9e858c9058f58ac29e53a87c0095b43"
 licence = "CC0-1.0"
 
 [[file]]
