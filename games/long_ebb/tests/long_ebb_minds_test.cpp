@@ -1,8 +1,8 @@
 // The pictures of the two minds, the gunner (crosshairs) and the wingman (the hornet's shape), are
 // on the engine room's sheets in every state the room shows a part in: fitted on the eyes' seat,
 // loose in the rack, broken, and as the dim shape of an empty socket.
-#include "games/common/screens/engine_room.h"
 #include "formats/modern/png.h"
+#include "games/common/screens/engine_room.h"
 #include "games/long_ebb/tests/long_ebb_play.h"
 #include "render/indexed_renderer.h"
 

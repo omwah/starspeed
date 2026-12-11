@@ -20,8 +20,9 @@ the other items'. They go where
 the first sheet had room (the third row, after the range eye) and in a column the second sheet is widened for,
 so no other picture moves; the first sheet's order has them after the spares, before the lamps. tools/sheets.py
 lays the same when it packs the sheets anew. Laying again from the same renders gives the same bytes; `--check`
-has no renders, so it looks only that every cut is named where it belongs and is not empty, and (through
-broken_art.py --check) that the wrecks are the fitted pictures' own. Needs numpy, scipy and Pillow.
+has no renders, so it looks that every cut is named where it belongs and is not empty, that the wingman's ghost
+(`ghost.wing_mind`, which needs no render) is the one made from models/hornet.glb, and (through broken_art.py
+--check) that the wrecks are the fitted pictures' own. Needs numpy, scipy and Pillow.
 """
 import json
 import os
@@ -91,8 +92,8 @@ def ghost(src, mind):
         return sheets.ghost(hornet_shape())
     piece = sheets.icon(src, mind, 80, 80)
     out = sheets.ghost(piece != 0)
-    # (and, in the rim's steel, the edge of what is lit on it: the hairs, the hornet's shape, which are what
-    # tell a mind from another part)
+    # (and, in the rim's steel, the edge of what is lit on it: the hairs, which are what tell this mind from
+    # another part; the wingman's ghost is made above)
     lit = np.isin(piece, [e for name in LIT for e in range(P["ramps"][name][0], P["ramps"][name][0] + P["ramps"][name][1])])
     lit |= (piece >= P["ramps"]["glow"][0] + 20)
     out[lit & ~binary_erosion(lit)] = sheets.ramp("steel", 6)
@@ -210,6 +211,11 @@ def main():
                 if y + h > sheet.shape[0] or x + w > sheet.shape[1] or np.count_nonzero(sheet[y:y + h, x:x + w]) < w * h // 16:
                     print("pictures/%s.png has no %s" % (name, cut))
                     bad = True
+        # (the wingman's ghost is made from the hornet's model alone, so it is made again and compared)
+        x, y, w, h = MARKS_PLACES["ghost.wing_mind"]
+        if not np.array_equal(old_b[y:y + h, x:x + w], ghost(None, "wing_mind")):
+            print("pictures/room_marks.png has not the ghost.wing_mind that mind_art.py makes from models/hornet.glb")
+            bad = True
         sys.exit(1 if bad else 0)
     Q.write_indexed(a_path, sheet_a, P)
     Q.write_indexed(b_path, sheet_b, P)
