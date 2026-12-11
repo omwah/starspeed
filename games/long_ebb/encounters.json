@@ -2,6 +2,7 @@
   "clusters": {
     "1": {
       "meet_one_in": 3, "pick_modulus": 8, "near_from": 7, "near_radius": 60,
+      "leg_length": 60, "meeting_seconds": 10,
       "ranges": [
         {"low": 0, "high": 4, "species": 4},
         {"low": 4, "high": 6, "species": 3},

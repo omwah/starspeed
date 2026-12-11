@@ -6,7 +6,7 @@
      "starting_record": {"standing": 4}},
     {"number": 3, "name": "orrow", "hailable": true, "warrior": true, "hits": "breaks", "fight": "ebb_hammers",
      "presentation": {"fleet_files": ["hammers"]}, "takes_no_system": true,
-     "attacks": {"1": {"what": "standing", "field": "standing", "test": "at_least", "value": 14}},
+     "attacks": {"1": {"what": "standing", "field": "standing", "test": "at_least", "value": 20}},
      "starting_record": {"standing": 16}},
     {"number": 4, "name": "sesh", "hailable": true, "hits": "upsets", "fight": "ebb_skiffs",
      "presentation": {"fleet_files": ["skiffs"]}, "takes_no_system": true,

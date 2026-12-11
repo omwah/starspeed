@@ -6,6 +6,7 @@
 #include "audio/sound_driver.h"
 #include "formats/modern/png.h"
 #include "games/common/campaign/campaign_view_adapter.h"
+#include "games/common/campaign/encounters.h"
 #include "games/common/hooks/game_data.h"
 #include "games/common/pack/pack_game.h"
 #include "games/common/screens/chart_screen.h"
@@ -289,6 +290,8 @@ TEST(long_ebb_flow, the_drive_hums_from_the_stars_streaking_to_the_arrival_and_f
     SKIP_WITHOUT_LARGE_FILES();
     play game("starspeed_long_ebb_flow_drive_sound");
     ASSERT_TRUE(game.begin());
+    // (No fleet is met on the way: the drive's sound alone is counted.)
+    const_cast<games::common::encounter_table*>(game.run.game->data().encounters_of(1))->meet_one_in = 0x7fff;
     // The game's own cues over its own recordings, played into a mixer the session sounds in.
     games::hooks::game_data data;
     std::vector<std::string> warnings;
@@ -364,10 +367,10 @@ TEST(long_ebb_flow, a_people_in_feud_keep_the_scan_of_their_home_and_the_scan_is
     SKIP_WITHOUT_LARGE_FILES();
     play game("starspeed_long_ebb_flow_scan");
     ASSERT_TRUE(game.begin());
-    // The Orrow quarrel with the tug from the first day (a grievance of 16): Anvil is their home.
+    // The Orrow are in feud with the tug (a grievance of 20, where they attack): Anvil is their home.
     const int anvil = index_named(game, "Anvil");
     ASSERT_GE(anvil, 0);
-    ASSERT_GE(game.var("species.3.standing"), 14);
+    game.vars()["species.3.standing"] = 20;
     ASSERT_TRUE(game.fly_to(anvil));
     ASSERT_TRUE(game.probe());
     EXPECT_EQ(game.info(anvil).trailer[2], 0) << "the first probe is refused the scan";
@@ -395,7 +398,7 @@ TEST(long_ebb_flow, a_people_in_feud_still_keep_the_scan_of_their_home_after_a_s
     ASSERT_TRUE(game.begin());
     const int anvil = index_named(game, "Anvil");
     ASSERT_GE(anvil, 0);
-    ASSERT_GE(game.var("species.3.standing"), 14);
+    game.vars()["species.3.standing"] = 20; // (the feud: where the Orrow attack)
     ASSERT_TRUE(game.fly_to(anvil));
     ASSERT_TRUE(game.run.game->save_to(game.run.game->save_file_named("feud")));
     auto loaded = game.run.game->load_from(game.run.game->save_file_named("feud"));

@@ -33,6 +33,7 @@
 
 #include <algorithm>
 #include <array>
+#include <random>
 #include <cctype>
 #include <cmath>
 #include <cstdint>
@@ -242,6 +243,13 @@ TEST(long_ebb_rules,
     started_game game("starspeed_long_ebb_rules_legs");
     ASSERT_TRUE(game.begin());
     auto& travel = game.service<games::hooks::travel_rules>();
+    // The legs are the cluster's number (`leg_length` of `encounters.json`), cut equally by the program.
+    const auto& data = game.run.host->data();
+    ASSERT_NE(data.encounters_of(1), nullptr);
+    EXPECT_EQ(data.encounters_of(1)->leg_length, 60);
+    const auto legs_of = [&](int length) {
+        return games::common::even_journey_legs(length, data.encounters_of(1)->leg_length);
+    };
     const auto sum = [](const std::vector<int>& legs) {
         int total = 0;
         for (const int leg : legs)
@@ -249,7 +257,7 @@ TEST(long_ebb_rules,
         return total;
     };
     for (const int length : {1, 59, 60, 61, 119, 120, 121, 200}) {
-        const auto legs = travel.legs(length);
+        const auto legs = legs_of(length);
         EXPECT_EQ(static_cast<int>(legs.size()), std::max(1, (length + 59) / 60)) << length;
         EXPECT_EQ(sum(legs), length) << length;
         for (const int leg : legs)
@@ -266,14 +274,14 @@ TEST(long_ebb_rules,
         {"Anvil", "Slag", 1},       {"Anvil", "Shepherd", 2},   {"Harbour", "Shepherd", 2},
         {"Shepherd", "Slag", 2},    {"Lectern", "Harbour", 2}};
     for (const auto& [from, to, legs] : journeys)
-        EXPECT_EQ(static_cast<int>(travel.legs(distance(place.at(from), place.at(to))).size()),
+        EXPECT_EQ(static_cast<int>(legs_of(distance(place.at(from), place.at(to))).size()),
                   legs)
             << from << " to " << to;
     // Every journey between two systems of the cluster is one to three legs.
     for (const auto& [from, a] : place)
         for (const auto& [to, b] : place)
             if (from != to) {
-                const auto count = static_cast<int>(travel.legs(distance(a, b)).size());
+                const auto count = static_cast<int>(legs_of(distance(a, b)).size());
                 EXPECT_GE(count, 1) << from << " to " << to;
                 EXPECT_LE(count, 3) << from << " to " << to;
             }
@@ -311,19 +319,34 @@ TEST(long_ebb_rules,
     auto& travel = game.service<games::hooks::travel_rules>();
     auto view = game.view();
     auto& vars = view.vars();
-    const games::common::attack_rule unused;
-    const games::hooks::standing_fn none = [](int, unsigned) { return 0; };
+    // The rule is the entry's in `species.json`, read by the program; the standing is the species' record.
+    const auto& data = game.run.host->data();
+    const games::hooks::standing_fn standing = [&](int species, unsigned offset) {
+        return static_cast<int>(vars[data.layout.variable(species, offset)]);
+    };
     const games::hooks::random15_fn zero = [] { return 0; };
+    const auto attacks = [&](int species) {
+        return travel.attacks(1, species, data.attack_rule_of(1, species), standing, zero);
+    };
     // The Vellid and the Warden never attack, whatever the standing; the Orrow attack from a
-    // standing of 14.
+    // standing of 20.
     vars["species.2.standing"] = 24;
-    vars["species.3.standing"] = 16;
+    vars["species.3.standing"] = 20;
     vars["species.5.standing"] = 24;
-    EXPECT_FALSE(travel.attacks(1, 2, unused, none, zero));
-    EXPECT_TRUE(travel.attacks(1, 3, unused, none, zero));
-    EXPECT_FALSE(travel.attacks(1, 5, unused, none, zero));
-    vars["species.3.standing"] = 13;
-    EXPECT_FALSE(travel.attacks(1, 3, unused, none, zero));
+    EXPECT_FALSE(attacks(2));
+    EXPECT_TRUE(attacks(3));
+    EXPECT_FALSE(attacks(5));
+    vars["species.3.standing"] = 19;
+    EXPECT_FALSE(attacks(3));
+    vars["species.3.standing"] = 16; // (where a new game starts them: they answer a hail)
+    EXPECT_FALSE(attacks(3));
+    // The Sesh need a standing of 6 and then a coin (the low bit of the number drawn is 0).
+    vars["species.4.standing"] = 6;
+    EXPECT_TRUE(attacks(4));
+    vars["species.4.standing"] = 5;
+    EXPECT_FALSE(attacks(4));
+    vars["species.4.standing"] = 10;
+    EXPECT_FALSE(travel.attacks(1, 4, data.attack_rule_of(1, 4), standing, [] { return 1; }));
 }
 
 TEST(long_ebb_rules, one_leg_in_three_meets_a_fleet_of_the_species_the_table_names) {
@@ -334,7 +357,13 @@ TEST(long_ebb_rules, one_leg_in_three_meets_a_fleet_of_the_species_the_table_nam
     auto view = game.view();
     games::common::encounter_world world;
     world.cluster = 1;
-    world.random = [] { return 0; };
+    world.table = game.run.host->data().encounters_of(1);
+    world.never_met = [&](int species) {
+        const auto* const traits = game.run.host->data().traits(species);
+        return traits != nullptr && traits->never_met_on_journeys;
+    };
+    std::mt19937 dice(7);
+    world.random = [&dice] { return static_cast<int>(dice() & 0x7fff); };
     world.lives = [](int) { return true; };
     world.signed_treaty = [](int) { return false; };
     int forced = 0;
@@ -421,18 +450,21 @@ TEST(long_ebb_rules, the_numbers_the_scripts_share_agree_with_the_files_and_the_
     EXPECT_EQ(numbers.at("days_a_leg"), 2);
     EXPECT_EQ(numbers.at("deadline"), 40);
     EXPECT_EQ(numbers.at("deadline"), ship::deadline);
-    // The meeting roll is the one `encounters.json` gives the program.
+    // The meeting roll is the one `encounters.json` gives the program (the script keeps no copy of it): the legs
+    // are the script's `leg_length` too, which the economy solver reads.
     const auto encounters = nlohmann::json::parse(text_of("encounters.json"));
     const auto& one = encounters.at("clusters").at("1");
-    EXPECT_EQ(one.at("meet_one_in").get<int>(), numbers.at("meet_one_in"));
-    EXPECT_EQ(one.at("pick_modulus").get<int>(), numbers.at("pick_modulus"));
-    EXPECT_EQ(one.at("near_from").get<int>(), numbers.at("near_from"));
-    EXPECT_EQ(one.at("near_radius").get<int>(), numbers.at("near_radius"));
+    EXPECT_EQ(one.at("leg_length").get<int>(), numbers.at("leg_length"));
+    EXPECT_EQ(one.at("meet_one_in").get<int>(), 3);
+    EXPECT_EQ(one.at("pick_modulus").get<int>(), 8);
+    EXPECT_EQ(one.at("near_from").get<int>(), 7);
+    EXPECT_EQ(one.at("near_radius").get<int>(), 60);
+    EXPECT_EQ(one.at("meeting_seconds").get<int>(), 10);
     const auto& ranges = one.at("ranges");
     ASSERT_EQ(ranges.size(), 3u);
-    EXPECT_EQ(ranges[0].at("high").get<int>(), numbers.at("sesh_to"));
-    EXPECT_EQ(ranges[1].at("high").get<int>(), numbers.at("orrow_to"));
-    EXPECT_EQ(ranges[2].at("high").get<int>(), numbers.at("vellid_to"));
+    EXPECT_EQ(ranges[0].at("high").get<int>(), 4);
+    EXPECT_EQ(ranges[1].at("high").get<int>(), 6);
+    EXPECT_EQ(ranges[2].at("high").get<int>(), 7);
 }
 
 TEST(long_ebb_rules, the_game_inherits_no_rule_of_the_original_games) {

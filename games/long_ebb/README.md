@@ -367,26 +367,26 @@ flashes in three places before it goes, and its burst is the largest and the lon
 strips of `pictures/hit_effects.png` (`tools/pictures.md`, "The pieces of a destroyed ship"). It is only drawn: the
 fight goes as it did.
 
-**Meeting a fleet.** A fleet met on a journey never holds the tug (the rule `meetings_never_block` in `game.json`). The tug
-is in its own cockpit, flown as ever (turn, throttle, thrusters, weapons, chart, pause), with the fleet's line up
-("An Orrow patrol runs beside you. Press P to hail it.") for ten seconds (`meeting_warn_frames`). The probe key (`P`) hails
-the fleet at once. A fleet that would attack opens its fight thirteen seconds in (`meeting_engage_frames` and `meeting_still_frames`); any other lets the
-tug go when the ten seconds have run, and the journey goes on. The paragraph below describes the meeting as it is in a
-game without that rule (`meetings_warn_first` and the meeting that holds the tug).
+**Meeting a fleet.** The tug meets fleets by the program's flow for a journey (the rule `journey_meetings` in
+`game.json`; [Meetings on a journey](../../docs/modding/experimental/packs.md#meetings-on-a-journey)):
 
-A fleet met on a journey does not pull the tug out of the drive (the rule `meetings_warn_first`
-in `game.json`). The stars keep rushing, the console says who is near (the `warning` hail lines of
-`content/fight_words.json`, written in `words/screens.json` under `fight.warnings`) and the klaxon sounds once a second
-for ten seconds (`meeting_warn_frames` in `rules/fight.json`). The fleet's attack is rolled as the warning begins: a
-fleet that would attack engages three seconds in (`meeting_engage_frames`) and the tug drops out into the meeting
-below, where standing still brings the attack; the probe key (`P`) in the warning drops the tug out and hails the
-fleet. Otherwise the fleet is left behind (not beaten) and the journey goes on; a later leg may meet it again. Once the
-tug is out of the drive with a fleet it stands in the cockpit with the fleet near, and the probe key (`P`) hails it.
-The fleet is in view from the moment of the drop out, on the radar too and with the target's mark on one ship (the
-rule `meetings_show_the_fleet` in `game.json`). The throttle works but the tug does not turn. Raise the speed toward a fleet and the
-Vellid and the Sesh hail you and ask what you are doing, and a talk opens; the Orrow are warriors and do not talk first:
-they signal a warning and the fight begins. Stand still for ten seconds and the fleet's attack is rolled: the Vellid never
-attack, the Sesh by their grievance and a coin, the Orrow by their grievance. While the tug keeps moving nothing is rolled.
+1. A journey is cut into legs of 60 units (`leg_length` in `encounters.json`). After each leg but the last, one in
+   three (`meet_one_in`) meets a fleet.
+2. The species is picked by the table in `encounters.json` (Sesh four in eight, Orrow two, Vellid one, the nearest
+   home within 60 for the last pick); a people with a treaty, or one that never travels (the Warden), is not met. The
+   Lua adds only the gauntlet and the wager (always the Sesh), a people that set out to find the tug, and the size of
+   the fleet (small before day 20).
+3. Whether the fleet attacks is decided once, by its `attacks` rule in `species.json`: the Vellid never; the Orrow when
+   their grievance (`standing`) is 20 or more; the Sesh when it is 6 or more and a coin says so. The Sesh of the
+   gauntlet and the wager always attack.
+4. The tug is never held: it is in its own cockpit, flown as ever, with the fleet's line up ("An Orrow patrol runs
+   beside you. Press P to hail it.") and the klaxon once a second.
+5. P hails the fleet and spends a hail buoy; with none, "No hail buoy aboard." and the meeting goes on. A fleet that
+   decided not to attack answers, and the talk decides: a fight (the talk ends with `ebb:attack`) or the next leg. A
+   fleet that decided to attack ignores the hail (the buoy is spent), except the Sesh of the gauntlet and the wager,
+   whose talks are the gauntlet's and the wager's.
+6. Ten seconds (`meeting_seconds`) after the meeting began, with no answered hail, a fleet that does not attack lets the
+   tug go and the journey goes on to the next leg; one that attacks opens its fight, an ambush.
 
 Every talk is a call through the translator, never in person. At a system the call is from the tug to the people's hall
 (the Vellid's lectern, the Orrow's anvil, the Sesh's shepherd), and goods are traded in it. A fleet met on a journey

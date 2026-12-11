@@ -35,6 +35,7 @@ struct attackers {
     int species, level;
     const char* variable;
     std::int64_t value;
+    std::int64_t orrow_standing = 20; ///< the grievance of the Orrow (20: the feud, where they attack)
 };
 
 /// Every size of every fleet that engages on a journey: the Orrow (at the grievance a new game
@@ -60,6 +61,8 @@ struct journey {
         auto& world = run.game->world();
         for (const auto player : world.view<games::player_tag>())
             world.get<games::variables>(player).values[fleet.variable] = fleet.value;
+        for (const auto player : world.view<games::player_tag>())
+            world.get<games::variables>(player).values["species.3.standing"] = fleet.orrow_standing;
         if (!shown)
             const_cast<games::hooks::game_data&>(run.game->data()).rules.meetings_show_the_fleet =
                 false;
@@ -269,7 +272,8 @@ TEST(long_ebb_dropout, an_attack_a_hail_ends_in_is_seen_within_a_second_with_no_
     SKIP_WITHOUT_LARGE_FILES();
     // The probe fired in the meeting hails the fleet; a talk that ends in an attack opens the
     // fight at once, in the tug's own cockpit.
-    for (const auto& fleet : {fleets[1], fleets[3]}) {
+    for (auto fleet : {fleets[1], fleets[3]}) {
+        fleet.orrow_standing = 16; // (a fleet that answers the hail: the Orrow not yet in feud)
         SCOPED_TRACE(fleet.name);
         journey with(fleet, std::string("starspeed_long_ebb_dropout_c_") + fleet.name, true);
         journey without(fleet, std::string("starspeed_long_ebb_dropout_d_") + fleet.name, true);

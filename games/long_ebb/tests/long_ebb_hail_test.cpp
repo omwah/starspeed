@@ -9,6 +9,7 @@
 #include "formats/modern/wav.h"
 #include "games/common/campaign/campaign.h"
 #include "games/common/campaign/campaign_view_adapter.h"
+#include "games/common/campaign/encounters.h"
 #include "games/common/campaign/game_internal.h"
 #include "games/common/hooks/game_data.h"
 #include "games/common/pack/pack_game.h"
@@ -265,26 +266,26 @@ void with_alt(hail_game& game, const char* key_name) {
 
 } // namespace
 
-TEST(long_ebb_hail, the_orrow_attack_from_a_grievance_of_fourteen_and_not_below_it) {
+TEST(long_ebb_hail, the_orrow_attack_from_a_grievance_of_twenty_and_not_below_it) {
     SKIP_WITHOUT_LARGE_FILES();
-    // The design: the Orrow attack when their grievance is at least 14; a new game starts them
-    // at 16.
+    // The design: the Orrow attack when their grievance is at least 20 (the feud); a new game starts
+    // them at 16, where they let the tug go.
     {
         hail_game game("starspeed_long_ebb_hail_orrow_new");
         ASSERT_TRUE(game.begin());
         EXPECT_EQ(game.var("species.3.standing"), 16);
+        EXPECT_TRUE(orrow_attack_follows(game, false));
+    }
+    {
+        hail_game game("starspeed_long_ebb_hail_orrow_twenty");
+        ASSERT_TRUE(game.begin());
+        game.vars()["species.3.standing"] = 20;
         EXPECT_TRUE(orrow_attack_follows(game, true));
     }
     {
-        hail_game game("starspeed_long_ebb_hail_orrow_fourteen");
+        hail_game game("starspeed_long_ebb_hail_orrow_nineteen");
         ASSERT_TRUE(game.begin());
-        game.vars()["species.3.standing"] = 14;
-        EXPECT_TRUE(orrow_attack_follows(game, true));
-    }
-    {
-        hail_game game("starspeed_long_ebb_hail_orrow_thirteen");
-        ASSERT_TRUE(game.begin());
-        game.vars()["species.3.standing"] = 13;
+        game.vars()["species.3.standing"] = 19;
         EXPECT_TRUE(orrow_attack_follows(game, false));
     }
 }
@@ -294,17 +295,17 @@ TEST(long_ebb_hail, ice_mined_at_slag_brings_the_orrow_to_attack_once_it_lifts_t
     {
         hail_game game("starspeed_long_ebb_hail_orrow_slag_before");
         ASSERT_TRUE(game.begin());
-        game.vars()["species.3.standing"] = 11;
+        game.vars()["species.3.standing"] = 17;
         EXPECT_TRUE(orrow_attack_follows(game, false));
     }
-    // Mined at Slag, answered at the next arrival or talk: 11 and one deposit's 3 is 14.
+    // Mined at Slag, answered at the next arrival or talk: 17 and one deposit's 3 is 20.
     hail_game game("starspeed_long_ebb_hail_orrow_slag");
     ASSERT_TRUE(game.begin());
-    game.vars()["species.3.standing"] = 11;
+    game.vars()["species.3.standing"] = 17;
     game.vars()["mod.long-ebb.slag_mined"] = 1;
     games::common::campaign_view_adapter view(*game.run.game);
     games::long_ebb::story::reconcile(view);
-    EXPECT_EQ(game.var("species.3.standing"), 14);
+    EXPECT_EQ(game.var("species.3.standing"), 20);
     EXPECT_TRUE(orrow_attack_follows(game, true));
 }
 
@@ -341,6 +342,7 @@ TEST(long_ebb_hail, a_fight_won_against_the_orrow_while_their_weld_is_held_is_a_
     games::common::campaign_view_adapter(*game.run.game)
         .cargo()
         .add(game.run.host->data().items->find("keel_weld"), 1);
+    game.vars()["species.3.standing"] = 20; // (the feud: the patrol attacks)
     ASSERT_TRUE(game.depart(3, 3));
     ASSERT_TRUE(game.meets());
     ASSERT_TRUE(game.until(1500, [&] { return game.fighting() != nullptr; }));
@@ -378,6 +380,7 @@ TEST(long_ebb_hail, the_orrow_who_are_left_unanswered_attack_and_the_fight_is_wo
     SKIP_WITHOUT_LARGE_FILES();
     hail_game game("starspeed_long_ebb_hail_orrow_fight");
     ASSERT_TRUE(game.begin());
+    game.vars()["species.3.standing"] = 20; // (the feud: a patrol that attacks)
     ASSERT_TRUE(game.depart(3, 3));
     ASSERT_TRUE(game.meets());
     ASSERT_TRUE(game.until(1000, [&] { return game.fighting() != nullptr; }))
@@ -850,12 +853,13 @@ TEST(long_ebb_hail,
     hail_game game("starspeed_long_ebb_hail_orrow_turn");
     ASSERT_TRUE(game.begin());
     game.warn_first(false); // (the meeting itself: with the rule off every fleet holds the tug)
+    game.vars()["species.3.standing"] = 20;
     ASSERT_TRUE(game.depart(3, 3));
     ASSERT_TRUE(game.meets());
     ASSERT_TRUE(turn_the_tug(game));
     ASSERT_TRUE(game.holding());
     EXPECT_NE(game.holding()->banner(), "The Orrow signal: turn back or we fight.");
-    // (Standing still, it is rolled by the standing, 16: the patrol attacks.)
+    // (A turn changes nothing: the decision was made as they were met, by the standing, 20: the patrol attacks.)
     EXPECT_TRUE(game.until(1500, [&] { return game.fighting() != nullptr; }));
     {
         // At 13 the same hold rolls no attack, and the tug goes on: a turn ended nothing early and
@@ -923,7 +927,7 @@ TEST(long_ebb_hail, the_sesh_hail_a_tug_that_speeds_up_toward_them) {
     ASSERT_TRUE(game.meets());
     for (int i = 0; i < 4; ++i)
         ASSERT_TRUE(throttle_up(game));
-    EXPECT_FALSE(game.until(800, [&] { return game.talk() != nullptr; }))
+    EXPECT_FALSE(game.until(300, [&] { return game.talk() != nullptr; }))
         << "a faster tug is no approach: the Sesh do not open a talk of their own";
     EXPECT_NE(game.holding(), nullptr) << "and the tug is flown on in the meeting";
 }
@@ -948,9 +952,10 @@ TEST(long_ebb_hail, a_tug_that_stands_still_has_the_attack_rolled_again_by_each_
         EXPECT_TRUE(orrow_attack_follows(game, false));
     }
     {
-        // And at 16 they do.
+        // And at 20 they do.
         hail_game game("starspeed_long_ebb_hail_orrow_still_high");
         ASSERT_TRUE(game.begin());
+        game.vars()["species.3.standing"] = 20;
         EXPECT_TRUE(orrow_attack_follows(game, true));
     }
 }
@@ -1183,7 +1188,7 @@ TEST(long_ebb_hail, the_game_warns_of_a_fleet_first_with_its_own_lines_and_a_kla
     SKIP_WITHOUT_LARGE_FILES();
     hail_game game("starspeed_long_ebb_hail_warn_rule");
     ASSERT_TRUE(game.begin());
-    EXPECT_TRUE(game.run.game->data().rules.meetings_warn_first) << "the pack's game.json";
+    EXPECT_TRUE(game.run.game->data().rules.journey_meetings) << "the pack's game.json";
     // Each people met on a journey has a line of its own for the warning, written with the
     // other words of the screens (words/screens.json, checked by tools/check_words.py).
     std::ifstream in(game_dir + "/words/screens.json");
@@ -1298,7 +1303,7 @@ TEST(long_ebb_hail, a_fleet_that_engages_opens_its_fight_at_its_time_and_never_h
     warn_first(game, true);
     klaxon_ears ears;
     game.run.session->set_sound(ears.player.get());
-    ASSERT_EQ(game.var("species.3.standing"), 16) << "the Orrow attack at 14 and above";
+    game.vars()["species.3.standing"] = 20;
     ASSERT_TRUE(game.depart(3, 3));
     ASSERT_TRUE(warned(game)) << "the patrol is met first";
     game.walk->run_ticks(30);
@@ -1369,6 +1374,7 @@ TEST(long_ebb_hail, a_meeting_saved_before_the_fleet_engages_has_it_engage_after
     hail_game game("starspeed_long_ebb_hail_warn_saved_engage");
     ASSERT_TRUE(game.begin());
     warn_first(game, true);
+    game.vars()["species.3.standing"] = 20; // (the feud: the patrol is to attack)
     ASSERT_TRUE(game.depart(3, 3));
     ASSERT_TRUE(warned(game));
     with_alt(game, "key:g");
@@ -1476,6 +1482,7 @@ TEST(long_ebb_hail, a_fleet_that_engages_is_met_with_no_fall_and_its_fight_opens
         hail_game game((std::string("starspeed_long_ebb_hail_one_drop_") + c.name).c_str());
         ASSERT_TRUE(game.begin());
         game.vars()["ebb.gauntlet"] = c.gauntlet;
+        game.vars()["species.3.standing"] = 20; // (the feud: the Orrow attack)
         ASSERT_TRUE(game.depart(3, c.species));
         std::vector<std::string> story;
         for (int t = 0; t < 2500; ++t) {
@@ -1539,8 +1546,8 @@ TEST(long_ebb_hail, the_rule_is_on_in_the_pack_and_off_by_default) {
     SKIP_WITHOUT_LARGE_FILES();
     hail_game game("starspeed_long_ebb_hail_never_block_rule");
     ASSERT_TRUE(game.begin());
-    EXPECT_TRUE(game.run.game->data().rules.meetings_never_block);
-    EXPECT_FALSE(games::hooks::game_data{}.rules.meetings_never_block);
+    EXPECT_TRUE(game.run.game->data().rules.journey_meetings);
+    EXPECT_FALSE(games::hooks::game_data{}.rules.journey_meetings);
 }
 
 TEST(long_ebb_hail, a_fleet_near_never_holds_the_tug_which_is_flown_throughout_the_meeting) {
@@ -1601,7 +1608,7 @@ TEST(long_ebb_hail, a_fleet_that_engages_attacks_at_its_time_and_the_hail_key_ha
     {
         hail_game game("starspeed_long_ebb_hail_never_block_engage");
         ASSERT_TRUE(game.begin());
-        ASSERT_EQ(game.var("species.3.standing"), 16) << "the Orrow attack at 14 and above";
+        game.vars()["species.3.standing"] = 20; // (the Orrow attack at 20 and above)
         ASSERT_TRUE(game.depart(3, 3));
         ASSERT_TRUE(game.until(3000, [&] { return open_meeting_of(game) != nullptr; }));
         EXPECT_TRUE(game.until(1500, [&] { return game.fighting() != nullptr; }))
@@ -1632,4 +1639,192 @@ TEST(long_ebb_hail, a_meeting_that_is_open_is_saved_and_a_load_has_it_open_again
     ASSERT_TRUE(name_it(game, "openmeet"));
     game.walk->run_ticks(4);
     EXPECT_NE(open_meeting_of(game), nullptr) << game.walk->screen_name();
+}
+
+// ---- The flow of a meeting on a journey (the rule `journey_meetings`): one attack decision, a hail
+// answered only by a fleet that does not attack, and one time for the meeting ----
+
+namespace {
+
+/// The frames an open meeting has run and when its fleet is to attack (-1: never), as the meeting says.
+games::screens::combat_screen::warning_state meeting_state(hail_game& game) {
+    return *open_meeting_of(game)->warning_now();
+}
+
+/// Runs a tick at a time until the open meeting is over; the frames it had run when last seen.
+int frames_until_over(hail_game& game) {
+    int last = 0;
+    for (int t = 0; t < 4000 && open_meeting_of(game) != nullptr; ++t) {
+        last = meeting_state(game).frames;
+        game.walk->run_ticks(1);
+    }
+    return last;
+}
+
+/// The time the pack's table gives a meeting, in frames.
+int packs_frames(hail_game& game) {
+    return game.run.game->data().encounters_of(1)->meeting_seconds * 15;
+}
+
+} // namespace
+
+TEST(long_ebb_hail, a_meeting_lasts_the_packs_ten_seconds_and_a_fleet_that_does_not_attack_lets_the_tug_go) {
+    SKIP_WITHOUT_LARGE_FILES();
+    hail_game game("starspeed_long_ebb_hail_flow_let_go");
+    ASSERT_TRUE(game.begin());
+    ASSERT_EQ(packs_frames(game), 150) << "ten seconds at fifteen frames a second";
+    ASSERT_TRUE(game.depart(3, 3)); // (the Orrow at a grievance of 16 do not attack)
+    ASSERT_TRUE(game.until(3000, [&] { return open_meeting_of(game) != nullptr; }));
+    EXPECT_EQ(meeting_state(game).engage_at, -1) << "no attack was decided";
+    const int frames = frames_until_over(game);
+    EXPECT_GE(frames, 148);
+    EXPECT_LE(frames, 150) << "the old let-go was ten seconds too, the old attack thirteen";
+    EXPECT_EQ(game.fighting(), nullptr);
+    EXPECT_EQ(game.talk(), nullptr);
+    EXPECT_TRUE(game.arrives(3)) << "the journey goes on";
+}
+
+TEST(long_ebb_hail, a_fleet_that_decided_to_attack_ambushes_at_the_same_ten_seconds) {
+    SKIP_WITHOUT_LARGE_FILES();
+    hail_game game("starspeed_long_ebb_hail_flow_ambush");
+    ASSERT_TRUE(game.begin());
+    game.vars()["species.3.standing"] = 20;
+    ASSERT_TRUE(game.depart(3, 3));
+    ASSERT_TRUE(game.until(3000, [&] { return open_meeting_of(game) != nullptr; }));
+    EXPECT_EQ(meeting_state(game).engage_at, 150) << "the decision is kept for the meeting, and its time is ten seconds";
+    EXPECT_LT(meeting_state(game).frames, 20) << "the meeting has just begun";
+    const int frames = frames_until_over(game);
+    EXPECT_GE(frames, 148);
+    EXPECT_LE(frames, 150) << "the old attack came at thirteen seconds (195 frames)";
+    EXPECT_NE(game.fighting(), nullptr) << "the fight opens as the time ends";
+}
+
+TEST(long_ebb_hail, the_decision_to_attack_is_made_once_and_standing_changed_after_it_does_not_unmake_it) {
+    SKIP_WITHOUT_LARGE_FILES();
+    hail_game game("starspeed_long_ebb_hail_flow_once");
+    ASSERT_TRUE(game.begin());
+    game.vars()["species.3.standing"] = 20;
+    ASSERT_TRUE(game.depart(3, 3));
+    ASSERT_TRUE(game.until(3000, [&] { return open_meeting_of(game) != nullptr; }));
+    ASSERT_EQ(meeting_state(game).engage_at, 150);
+    game.vars()["species.3.standing"] = 0; // (a rule asked again would now say no)
+    game.walk->run_ticks(60);
+    ASSERT_NE(open_meeting_of(game), nullptr);
+    EXPECT_EQ(meeting_state(game).engage_at, 150);
+    EXPECT_TRUE(game.until(1500, [&] { return game.fighting() != nullptr; }));
+}
+
+TEST(long_ebb_hail, a_hail_of_a_fleet_that_decided_to_attack_is_ignored_the_buoy_is_spent_and_the_ambush_comes_at_the_time) {
+    SKIP_WITHOUT_LARGE_FILES();
+    hail_game game("starspeed_long_ebb_hail_flow_ignored");
+    ASSERT_TRUE(game.begin());
+    game.vars()["species.3.standing"] = 20;
+    ASSERT_EQ(game.held("hail_buoy"), 6);
+    ASSERT_TRUE(game.depart(3, 3));
+    ASSERT_TRUE(game.until(3000, [&] { return open_meeting_of(game) != nullptr; }));
+    ASSERT_TRUE(press(*game.walk, "key:p"));
+    game.walk->run_ticks(4);
+    EXPECT_EQ(game.talk(), nullptr) << "the patrol does not answer";
+    EXPECT_EQ(game.held("hail_buoy"), 5) << "the buoy is spent";
+    ASSERT_NE(open_meeting_of(game), nullptr) << "the meeting goes on";
+    ASSERT_TRUE(press(*game.walk, "key:p")) << "a second press";
+    game.walk->run_ticks(4);
+    EXPECT_EQ(game.held("hail_buoy"), 5) << "is not charged again";
+    const int frames = frames_until_over(game);
+    EXPECT_LE(frames, 150);
+    EXPECT_NE(game.fighting(), nullptr) << "the ambush comes when the ten seconds end";
+}
+
+TEST(long_ebb_hail, with_no_buoy_a_fleet_that_attacks_is_refused_the_hail_and_the_timer_carries_on) {
+    SKIP_WITHOUT_LARGE_FILES();
+    hail_game game("starspeed_long_ebb_hail_flow_no_buoy");
+    ASSERT_TRUE(game.begin());
+    game.vars()["species.3.standing"] = 20;
+    ASSERT_TRUE(game.depart(3, 3));
+    games::common::campaign_view_adapter(*game.run.game)
+        .cargo()
+        .add(game.run.host->data().items->find("hail_buoy"), -6);
+    ASSERT_TRUE(game.until(3000, [&] { return open_meeting_of(game) != nullptr; }));
+    ASSERT_TRUE(press(*game.walk, "key:p"));
+    game.walk->run_ticks(2);
+    ASSERT_NE(open_meeting_of(game), nullptr);
+    EXPECT_EQ(open_meeting_of(game)->banner(), "No hail buoy aboard.");
+    EXPECT_EQ(game.talk(), nullptr);
+    EXPECT_GT(meeting_state(game).frames, 0) << "the timer was not reset";
+    EXPECT_TRUE(game.until(1500, [&] { return game.fighting() != nullptr; })) << "and runs on to the ambush";
+}
+
+TEST(long_ebb_hail, a_hail_of_a_fleet_that_did_not_decide_to_attack_is_answered_and_the_talk_decides) {
+    SKIP_WITHOUT_LARGE_FILES();
+    {
+        // Peaceful: the journey goes on to the next leg and arrives.
+        hail_game game("starspeed_long_ebb_hail_flow_answered_peace");
+        ASSERT_TRUE(game.begin());
+        ASSERT_TRUE(game.depart(3, 3));
+        ASSERT_TRUE(game.until(3000, [&] { return open_meeting_of(game) != nullptr; }));
+        ASSERT_TRUE(press(*game.walk, "key:p"));
+        ASSERT_NE(game.talk(), nullptr);
+        EXPECT_EQ(game.held("hail_buoy"), 5);
+        ASSERT_TRUE(game.say("orrow", "My ark is dying."));
+        ASSERT_TRUE(game.say("orrow", "Leave"));
+        EXPECT_EQ(game.fighting(), nullptr);
+        EXPECT_TRUE(game.arrives(3));
+    }
+    {
+        // Aggressive: the fight opens, though the fleet had not decided to attack.
+        hail_game game("starspeed_long_ebb_hail_flow_answered_fight");
+        ASSERT_TRUE(game.begin());
+        ASSERT_TRUE(game.depart(3, 3));
+        ASSERT_TRUE(game.until(3000, [&] { return open_meeting_of(game) != nullptr; }));
+        EXPECT_EQ(meeting_state(game).engage_at, -1);
+        ASSERT_TRUE(press(*game.walk, "key:p"));
+        ASSERT_NE(game.talk(), nullptr);
+        ASSERT_TRUE(game.say("orrow", "I owe the forge nothing."));
+        ASSERT_TRUE(game.say("orrow", "Then I will go."));
+        EXPECT_TRUE(game.until(400, [&] { return game.fighting() != nullptr; }));
+    }
+}
+
+TEST(long_ebb_hail, the_meetings_time_is_the_packs_number) {
+    SKIP_WITHOUT_LARGE_FILES();
+    hail_game game("starspeed_long_ebb_hail_flow_seconds");
+    ASSERT_TRUE(game.begin());
+    const_cast<games::common::encounter_table*>(game.run.game->data().encounters_of(1))->meeting_seconds = 4;
+    game.vars()["species.3.standing"] = 20;
+    ASSERT_TRUE(game.depart(3, 3));
+    ASSERT_TRUE(game.until(3000, [&] { return open_meeting_of(game) != nullptr; }));
+    EXPECT_EQ(meeting_state(game).engage_at, 60) << "four seconds";
+    EXPECT_LE(frames_until_over(game), 60);
+    EXPECT_NE(game.fighting(), nullptr);
+}
+
+TEST(long_ebb_hail, the_sesh_decide_once_by_their_rule_and_the_same_game_decides_the_same_way) {
+    SKIP_WITHOUT_LARGE_FILES();
+    std::vector<int> decided;
+    for (const char* saves : {"starspeed_long_ebb_hail_flow_sesh_a", "starspeed_long_ebb_hail_flow_sesh_b"}) {
+        hail_game game(saves);
+        ASSERT_TRUE(game.begin());
+        ASSERT_EQ(game.var("species.4.standing"), 10);
+        ASSERT_TRUE(game.depart(3, 4));
+        ASSERT_TRUE(game.until(3000, [&] { return open_meeting_of(game) != nullptr; }));
+        const int first = meeting_state(game).engage_at;
+        EXPECT_TRUE(first == -1 || first == 150) << first;
+        game.walk->run_ticks(60);
+        ASSERT_NE(open_meeting_of(game), nullptr);
+        EXPECT_EQ(meeting_state(game).engage_at, first) << "kept for the meeting";
+        decided.push_back(first);
+    }
+    EXPECT_EQ(decided[0], decided[1]) << "the same seed, the same decision";
+}
+
+TEST(long_ebb_hail, the_sesh_of_the_gauntlet_attack_and_still_answer_a_hail_with_their_own_talk) {
+    SKIP_WITHOUT_LARGE_FILES();
+    hail_game game("starspeed_long_ebb_hail_flow_gauntlet");
+    ASSERT_TRUE(game.begin());
+    game.vars()["ebb.gauntlet"] = 1;
+    ASSERT_TRUE(game.depart(3, 4));
+    ASSERT_TRUE(game.until(3000, [&] { return open_meeting_of(game) != nullptr; }));
+    EXPECT_EQ(meeting_state(game).engage_at, 150) << "the gauntlet always attacks";
+    ASSERT_TRUE(press(*game.walk, "key:p"));
+    EXPECT_NE(game.talk(), nullptr) << "the game's hook has them answer";
 }
