@@ -4,10 +4,12 @@
 work move, the spare parts in the hold are shown down one side, and the player takes items off and fits spares with
 the pointer or the keys. Where all of that is, and what it is drawn with, is the room's **layout record**. Lightspeed
 and Hyperspeed have theirs built in (the originals' own places); a [pack](packs.md) gives its own in
-`layouts/engine_room.json`, and then its catalogue of screens offers `engine_room`. A pack with `ship` in its
-`subsystems` must give the file: there is no default room for a ship of the pack's own shape, `starspeed-pack check`
-says `the game will have no engine room` without it, and `--walk` fails. `packs/examples/small-flight` is a small
-one (`tools/room.py` writes it, with its three pictures, for a ship of five bays).
+`layouts/engine_room.json`, and then its catalogue of screens offers `engine_room`. A pack with
+`ship` in its `subsystems` must give the file: there is no default room for a ship of the pack's own
+shape, and `starspeed-pack check` says `the game will have no engine room` without it (only the
+check says so: `--walk` makes the screens the game has and the room is not one of them).
+`packs/examples/small-flight` is a small one (`tools/room.py` writes it, with its three pictures,
+for a ship of five bays).
 
 The file is checked as the game starts: a key that is not known, a value of the wrong kind or out of range, a
 picture or list that is not there, or a picture or font the pack does not have stops the launcher, which names the

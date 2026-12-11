@@ -14,13 +14,13 @@ allowed = ["CC0-1.0", "Bitstream-Vera"]
 [[file]]
 path = "LICENSE"
 generator = "hand-written"
-sha256 = "c8c4dfa148f22950c2a2db8a03508fdf362b64e73cc8c08446d0d1be4e648bd2"
+sha256 = "1156ca404c89349d53c4be87618fd6a6b0011a16c7a5a2d64cee2b2dda91af62"
 licence = "CC0-1.0"
 
 [[file]]
 path = "README.md"
 generator = "hand-written"
-sha256 = "785426629c2dacc39ab4fa9d32eb55a974eceefdd3b4e9b9735f2127b503fed6"
+sha256 = "742852ac03d773298cfcec37440d1543f6982fc5502476165a6e0d812d8c809c"
 licence = "CC0-1.0"
 
 [[file]]
@@ -300,19 +300,19 @@ licence = "CC0-1.0"
 [[file]]
 path = "recordings/engine_room.input"
 generator = "hand-written"
-sha256 = "0f25f4bbd530899737afd87c1684b4f6fdc3bf141bb33dfa7f8e11b28e309d45"
+sha256 = "e1d7149835921dda7a9b11778726e9ced6c0f21cedcfc37d8c17f69044eb1a2f"
 licence = "CC0-1.0"
 
 [[file]]
 path = "recordings/fight.input"
 generator = "hand-written"
-sha256 = "e3418e1d6c8036c8ebc249f1f801fe903aa4a117e6597d025fa849409a54d2dc"
+sha256 = "ddc0f879d44b967106845576dd60472f86cb2584638eadfd71d062c628d5d3df"
 licence = "CC0-1.0"
 
 [[file]]
 path = "recordings/flight.input"
 generator = "hand-written"
-sha256 = "6a231bf92d38a9dc0560935209f322675a3e8f0e879fe5b20067bf0994eb1723"
+sha256 = "44b03f501cee49f010ce0a5b609970e11bccb8a7fba8549fd6f5c4544094bf60"
 licence = "CC0-1.0"
 
 [[file]]
@@ -348,7 +348,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "scripts/raiders.lua"
 generator = "hand-written"
-sha256 = "c9d11318b44231581f04313132c756464ef0d62c3c98d8dbb57773f9e2d8b65a"
+sha256 = "5b499ac0f12d0d48dfce6d889e477d79cfede803d524b04588a7f1de78ae9384"
 licence = "CC0-1.0"
 
 [[file]]

@@ -269,10 +269,17 @@ private:
         numbers_read_ = numbers_read;
         // (A game with fights and a ship flies its fights only with a table of launched craft: with none, every fight
         // is refused at the moment it is asked for, and nothing else says why.)
-        if (numbers_read && manifest_->subsystems) {
-            const auto& listed = *manifest_->subsystems;
+        // (A pack on the pack module that does not list its subsystems has all of them, but only one that
+        // gives the rules of a ship is taken to fly: the others are charts and trade. A pack on a module
+        // of the program has that module's table of craft.)
+        if (numbers_read) {
+            const bool own_module =
+                gp::module_of(*manifest_) == std::string(games::pack::pack_module_id);
             const auto has_part = [&](const char* name) {
-                return std::ranges::find(listed, std::string(name)) != listed.end();
+                if (!manifest_->subsystems)
+                    return own_module && has("rules/ship.json");
+                return std::ranges::find(*manifest_->subsystems, std::string(name)) !=
+                       manifest_->subsystems->end();
             };
             if (has_part("fights") && has_part("ship") && data.fight_shape.launch_types.empty())
                 add("rules/fight_shape.json", "launch_types",

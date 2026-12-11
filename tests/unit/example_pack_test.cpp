@@ -447,6 +447,40 @@ TEST(example_flight_pack, the_lance_shots_change_the_fight_the_raiders_are_in) {
     EXPECT_NE(fired, idle) << "the shots made no difference to the fight";
 }
 
+TEST(example_flight_pack, the_lance_destroys_all_three_raiders_in_the_recorded_fight_and_not_in_one_without_shots) {
+    // The script logs `fight won: the raiders are gone` when the fight is won, which is when the last raider is
+    // destroyed (a fight with raiders left is not over). The recording's three bolts each destroy one raider.
+    const std::string won = "fight won: the raiders are gone";
+    const auto replay_said = [&](const std::string& text, const std::string& name) {
+        const auto file = starspeed::test_files::temp_root() / "example_pack" / (name + ".input");
+        write(file, text);
+        std::string said;
+        EXPECT_EQ(launch(flight, "--replay " + quoted(file), said), 0) << said;
+        return said;
+    };
+    const auto fired = replay_said(text_of(flight / "recordings/fight.input"), "won_fired");
+    EXPECT_NE(fired.find(won), std::string::npos) << "the recorded fight does not destroy the raiders\n" << fired;
+    // Fewer shots leave a raider up: stop the taps early (the recording with its taps after tick 1771 left off).
+    std::string two_shots;
+    {
+        std::ifstream in(flight / "recordings/fight.input");
+        for (std::string line; std::getline(in, line);) {
+            const bool late_tap = !line.empty() && line[0] != '#' && line.find("key:return") != std::string::npos &&
+                                  std::atoi(line.c_str()) > 1771;
+            if (!late_tap)
+                two_shots += line + "\n";
+        }
+    }
+    const auto partly = replay_said(two_shots, "won_two_shots");
+    EXPECT_EQ(partly.find(won), std::string::npos) << "two bolts cannot have destroyed three raiders\n" << partly;
+    const auto idle = replay_said(recording_without_shots("fight.input"), "won_idle");
+    EXPECT_EQ(idle.find(won), std::string::npos) << "a pilot who never fires won the fight\n" << idle;
+    // The recording of the engine room stops firing with a raider up.
+    std::string room;
+    EXPECT_EQ(launch(flight, "--replay " + quoted(flight / "recordings/engine_room.input"), room), 0) << room;
+    EXPECT_EQ(room.find(won), std::string::npos) << room;
+}
+
 TEST(example_flight_pack, a_practice_fight_is_made_against_the_raiders) {
     const auto file = starspeed::test_files::temp_root() / "example_pack" / "practice.input";
     write(file, "starspeed-input 1\nseed 3\nintro 0\n300 end\n");
@@ -482,6 +516,21 @@ TEST(example_flight_pack, the_check_says_what_a_game_with_a_ship_lacks_to_fly_an
     fs::remove(no_room / "layouts/engine_room.json");
     found = check_pack(no_room);
     EXPECT_TRUE(has_problem(found, "game.toml", "engine_room", "no layouts/engine_room.json"))
+        << all_of(found);
+}
+
+TEST(example_flight_pack, a_game_that_lists_no_subsystems_has_a_ship_and_fights_and_needs_a_weapon_table) {
+    // With no `subsystems` key a pack on the pack module has all of them: one that gives a ship's rules (as this
+    // one does) flies and fights too, and needs its weapon table.
+    const auto pack = copy_of(flight, "flight_without_subsystems");
+    auto manifest = text_of(pack / "game.toml");
+    const auto at = manifest.find("subsystems = ");
+    ASSERT_NE(at, std::string::npos);
+    manifest.erase(at, manifest.find('\n', at) - at);
+    write(pack / "game.toml", manifest);
+    write(pack / "rules/fight_shape.json", "{\"objects\": 24}\n");
+    const auto found = check_pack(pack);
+    EXPECT_TRUE(has_problem(found, "rules/fight_shape.json", "launch_types", "no fight can be made"))
         << all_of(found);
 }
 

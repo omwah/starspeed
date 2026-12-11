@@ -138,6 +138,6 @@ glyphs have ink below its 'height' of 9 rows ...: 'g' rows 9-10; ...` and the `h
 ## 11. A pack that flies and fights
 
 `packs/examples/small-flight` has a cockpit, a ship, an engine room, 3D models and raiders that
-fight, with one 50-line script and no C++. Copy it as in section 2. Its README lists what such a
+fight, with a short Lua script and no C++. Copy it as in section 2. Its README lists what such a
 pack needs and the messages that say it is missing (`launch_types`, `layouts/engine_room.json`,
 a species maker).

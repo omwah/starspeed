@@ -8,7 +8,9 @@ local PHASE_FIGHT = 2   -- the fight's phase once shots may be exchanged
 local BOLT_MODEL = 3    -- the model of a raider's bolt: number 3 of the player's side (models/ships.json)
 
 -- A raider's numbers. Angles are 65536 to a turn; a speed unit is an eighth of a unit in a frame, so a speed of 160
--- covers twenty units a frame. A ship is gone when it has taken twice its hull (`damage_per_hull`): two lance hits.
+-- covers twenty units a frame. A ship is gone when it has taken twice its hull (`damage_per_hull`): 240 here. A lance
+-- bolt does 150 and 50 more for each working part of the courier's fourth bay, so with the courier as fitted (four
+-- coils, 350) one hit destroys a raider, and so does one from a ship with only two coils (250).
 local RAIDER = { hull = 120, radius = 160, speed = 160, turn = 1400, model = 0x100 }
 -- How near a raider comes to the courier before it stops, and how far off it fires from. Both are gaps: the distance
 -- between the two ships less their two radii (`fight.aim_at` tells it), so a stand-off of 250 is 666 units centre to centre.
@@ -59,3 +61,8 @@ starspeed.species_maker("raider_wing", {
     end
   end,
 })
+
+-- Says in the log when a fight is won, which is when the last raider has gone: the pack's test reads the line.
+starspeed.on("fight_ended", function(e)
+  if e.won then print("fight won: the raiders are gone") end
+end)

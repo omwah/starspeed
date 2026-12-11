@@ -9,7 +9,7 @@ that close on you, hold off and shoot.
 
 It is the answer to a question the other example, `small-trade`, leaves open: *can a pack fly and fight with no C++?*
 Yes. Everything the player sees here (the cockpit, the fight, the ship's parts, the engine room, the raiders' ships and
-how they think) comes from the files in this directory. The only code is `scripts/raiders.lua`, 50 lines. What a pack
+how they think) comes from the files in this directory. The only code is `scripts/raiders.lua`, a short Lua script. What a pack
 needs to do it is listed under "What a flying pack needs" below, with the places where a first try goes wrong.
 
 It shows one of each part a pack can give:
@@ -49,18 +49,21 @@ Make every screen the game has, or replay a recording and write its last picture
     build/linux-debug/app/starspeed --data packs/examples/small-flight \
         --replay packs/examples/small-flight/recordings/flight.input --shot flight.png
 
-The first line of each recording under `# expect-screen:` names the screen it ends on, which the test of this pack
-(`tests/unit/example_pack_test.cpp`) checks.
+Each recording has a line `# expect-screen: <name>` under its first line. It names the screen the recording
+ends on, which the test of this pack (`tests/unit/example_pack_test.cpp`) checks.
 
 | Recording | Ends on | What it does |
 |---|---|---|
 | `chart.input` | the chart | New game; chooses Gaunt on the map |
-| `fight.input` | the cockpit | sets out for Gaunt, is ambushed, taps the fire key and breaks the raiders |
-| `engine_room.input` | the engine room | the same, then E: a lance emitter the raiders knocked out shows its mark |
-| `flight.input` | a system's page | the same, then N and S: the chart over the fight, and the journey goes on to Gaunt |
+| `fight.input` | the cockpit | sets out for Gaunt, is ambushed, taps the fire key: three bolts, three raiders destroyed |
+| `engine_room.input` | the engine room | the same, but stops firing with a raider still up, then E: a lance emitter the raiders knocked out shows its mark |
+| `flight.input` | a system's page | as `fight.input`, then N and S: the chart over the won fight, and the journey goes on to Gaunt |
 
 A held key does not repeat in a recording: a turn or a shot is one press of the key, so a recording taps. The raiders
-here hold off on the line the lance goes along, so a recording that only fires hits them.
+here hold off on the line the lance goes along, so a recording that only fires hits them. The lance charges slowly (a
+shot about every 110 frames of the fight) and one bolt destroys a raider, so the three of them take three shots. When the
+last one is gone the script writes `fight won: the raiders are gone` in the log, which `--replay` prints and the test of
+this pack looks for.
 
 ## What the files are
 
@@ -90,7 +93,7 @@ here hold off on the line the lance goes along, so a recording that only fires h
   objects and its one kind of launched craft, which a pack must give).
 - `scripts/raiders.lua`: the raiders. `starspeed.species_maker("raider_wing", ...)` names the maker the raiders' entry in
   `species.json` asks for and gives it `spawn` (where the ships start, by the fleet's level) and `think` (called for
-  each ship each frame: turn toward the courier, close in to a stand-off, fire a bolt at a set range and cooldown).
+  each ship each frame: turn toward the courier, close in to a stand-off, fire a bolt at a set range and cooldown). It also listens for `fight_ended` and logs a won fight.
 - `content/fight_words.json`: what the raiders say while a journey meets them (`hails.raiders`) and the lines of a fleet
   gone or destroyed. `content/screen_words.json`: the words of the screens.
 - `dialog/`, `words/`: the wardens' conversation and its graph (it opens trade). The default talk, trade and system
@@ -109,8 +112,8 @@ Besides the chart and the trade a pack already has, a pack that flies and fights
 1. `ship` and `fights` in `subsystems`, and `rules/ship.json` with its items (`family: "ship"`, `kind: "fitted"`, one
    `tank`).
 2. A cockpit: `content/cockpit.json` with its `picture`, `layouts/cockpit.json`, and `models/ships.json`. A ship also
-   needs an engine room, `layouts/engine_room.json`, with its pictures: the check says there is none, and `--walk`
-   fails, without it. The cockpit's slider, fuel gauge, gun meter and missile crosses cannot be left out: they are drawn
+   needs an engine room, `layouts/engine_room.json`, with its pictures: without it the check says there is none (the
+   walk does not). The cockpit's slider, fuel gauge, gun meter and missile crosses cannot be left out: they are drawn
    from pieces of the picture, so the picture must hold pieces to cut and room for them (`tools/cockpit.py`).
 3. The radar draws in palette entries 2, 9, 10, 13 and 15, whatever the pack's palette holds there: if they are the
    colours of a painting the radar is a dark smudge. `tools/palette.py` keeps entries 1 to 15 for them.
@@ -125,8 +128,8 @@ Besides the chart and the trade a pack already has, a pack that flies and fights
 6. `rules/fight_shape.json` with at least one `launch_types` entry, even if the ship never launches one: without it the
    program has no weapon table and no fight can be made.
 7. The species' `fight` names a maker the script registers with `starspeed.species_maker`. The program has no rules of
-   its own for the name, so `spawn` and `think` are everything the ships do. A script that is the only file of the
-   game's code is the pack's own, loaded with the game.
+   its own for the name, so `spawn` and `think` are everything the ships do. Name the script in `game.toml` (`script`):
+   the game loads it when it starts, and the pack tool's check reads it to know which makers it registers.
 8. A species met on a journey must have a system on the chart (the program asks whether the species has one left).
 
 ## The ship

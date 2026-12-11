@@ -1,7 +1,8 @@
 starspeed-input 1
 # expect-screen: engine_room
-# Small Flight: the engine room, opened with E from the cockpit after the fight. Its sockets show the fitted parts, its
-# empty ones the corners of a square, and the spares at the right of each bay.
+# Small Flight: the engine room, opened with E from the cockpit while the last raider is still up (the pilot stops
+# firing after tick 1770, so the fight is not won). A lance emitter the raiders knocked out shows its mark; the sockets
+# show the fitted parts, the empty ones the corners of a square, and the spares sit at the right of each bay.
 seed 3
 intro 0
 10 down key:return

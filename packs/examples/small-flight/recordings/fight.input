@@ -1,7 +1,10 @@
 starspeed-input 1
 # expect-screen: cockpit
-# Small Flight: the same journey, ending in the cockpit after the fight is won: the raiders are gone and the
-# courier hangs between Haven and Gaunt with its lance meter full.
+# Small Flight: the same journey, ending in the cockpit after the fight is won. The pilot taps the fire key every 30
+# ticks; the lance charges slowly, so a tap fires about every 110 frames of the fight, and each of the three bolts
+# destroys the raider on the line ahead (the first two while the raiders close in, the third as the last one holds
+# off), so by the end all three are gone, the script's fight_ended line is in the log, and the courier hangs between
+# Haven and Gaunt with its lance meter full.
 seed 3
 intro 0
 10 down key:return
@@ -70,4 +73,24 @@ intro 0
 1741 up key:return
 1770 down key:return
 1771 up key:return
+1800 down key:return
+1801 up key:return
+1830 down key:return
+1831 up key:return
+1860 down key:return
+1861 up key:return
+1890 down key:return
+1891 up key:return
+1920 down key:return
+1921 up key:return
+1950 down key:return
+1951 up key:return
+1980 down key:return
+1981 up key:return
+2010 down key:return
+2011 up key:return
+2040 down key:return
+2041 up key:return
+2070 down key:return
+2071 up key:return
 2100 end

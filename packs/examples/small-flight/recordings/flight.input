@@ -4,8 +4,9 @@ starspeed-input 1
 # system (Gaunt) and Return sets out. The lane is two legs long, so a leg's roll (always a meeting in this pack) meets
 # the raiders: the courier stays in the drive while they run alongside, then the ambush drops it out of warp into the
 # fight, the raiders ahead. The pilot taps the fire key (Return) every 30 ticks, one tap a shot, and the lance, which
-# goes straight ahead, breaks the raiders, who hold their stand-off on that line. N opens the chart over the fight and
-# S sets out again for Gaunt, where the run ends on the system page.
+# goes straight ahead, destroys the raiders one by one (a bolt each, about every 110 frames): they hold their stand-off
+# on that line. With the fight won N opens the chart and S sets out again for Gaunt, where the run ends on the system
+# page.
 # Replay: starspeed --data <pack> --replay <this file>
 seed 3
 intro 0
@@ -75,6 +76,26 @@ intro 0
 1741 up key:return
 1770 down key:return
 1771 up key:return
+1800 down key:return
+1801 up key:return
+1830 down key:return
+1831 up key:return
+1860 down key:return
+1861 up key:return
+1890 down key:return
+1891 up key:return
+1920 down key:return
+1921 up key:return
+1950 down key:return
+1951 up key:return
+1980 down key:return
+1981 up key:return
+2010 down key:return
+2011 up key:return
+2040 down key:return
+2041 up key:return
+2070 down key:return
+2071 up key:return
 2200 down key:n
 2201 up key:n
 2300 down key:s
