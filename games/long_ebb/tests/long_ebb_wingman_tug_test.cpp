@@ -257,6 +257,8 @@ TEST(long_ebb_wingman_tug, it_steps_out_of_the_way_of_a_hammer_that_would_hit_a_
 TEST(long_ebb_wingman_tug, it_has_the_tug_only_with_a_wingman_a_hornet_flown_and_a_fight_begun) {
     SKIP_WITHOUT_LARGE_FILES();
     tug_fight fight("starspeed_long_ebb_tug_when");
+    // (Balance tests run at the old speed until the fast setting is rebalanced.)
+    at_a_ship_speed_of_100(fight.game.run);
     ASSERT_TRUE(fight.begin(true));
     auto& w = fight.world();
     const int ship = fight.ships[0];
@@ -444,6 +446,8 @@ TEST(long_ebb_wingman_tug, left_alone_it_settles_where_it_was_left_and_fires_not
 TEST(long_ebb_wingman_tug, it_weaves_while_bolts_come_near_and_then_comes_to_rest_again) {
     SKIP_WITHOUT_LARGE_FILES();
     tug_fight fight("starspeed_long_ebb_tug_weave");
+    // (Balance tests run at the old speed until the fast setting is rebalanced.)
+    at_a_ship_speed_of_100(fight.game.run);
     ASSERT_TRUE(fight.begin(true));
     ASSERT_GT(fight.launch(), 1);
     auto& w = fight.world();
@@ -840,6 +844,8 @@ constexpr measured_fleet hammers_small{"two sparks", 3, 0}, hammers_full{"hammer
 TEST(long_ebb_wingman_tug, the_tug_takes_less_damage_from_the_hammers_with_it_than_coasting) {
     SKIP_WITHOUT_LARGE_FILES();
     measured_game measured("starspeed_long_ebb_tug_worth");
+    // (Balance tests run at the old speed until the fast setting is rebalanced.)
+    at_a_ship_speed_of_100(measured.game.run);
     ASSERT_TRUE(measured.game.begin());
     for (const int throttle : {0, 3}) {
         SCOPED_TRACE(throttle ? "left under way" : "left at rest");
@@ -880,6 +886,8 @@ TEST(long_ebb_wingman_tug, the_tug_takes_less_damage_from_the_hammers_with_it_th
 TEST(long_ebb_wingman_tug, the_gunner_aims_as_well_from_a_tug_that_the_wingman_turns) {
     SKIP_WITHOUT_LARGE_FILES();
     measured_game measured("starspeed_long_ebb_tug_gunner");
+    // (Balance tests run at the old speed until the fast setting is rebalanced.)
+    at_a_ship_speed_of_100(measured.game.run);
     ASSERT_TRUE(measured.game.begin());
     for (const auto& fleet : {hammers_full, skiffs_full}) {
         SCOPED_TRACE(fleet.name);

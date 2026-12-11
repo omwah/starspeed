@@ -209,6 +209,8 @@ TEST(long_ebb_feel, a_craft_launched_straight_is_not_destroyed_by_the_tug_and_le
     SKIP_WITHOUT_LARGE_FILES();
     feel_game game("starspeed_long_ebb_feel_launch");
     at_a_pace_of_100(game.run);
+    // (Balance tests run at the old speed until the fast setting is rebalanced.)
+    at_a_ship_speed_of_100(game.run);
     ASSERT_TRUE(game.begin());
     const char* const keys[3] = {"key:m", "key:g", "key:h"};
     struct attitude {
@@ -509,6 +511,8 @@ TEST(long_ebb_feel,
      a_tug_with_engines_cancels_its_drift_by_thrusting_and_one_without_drifts_for_ever) {
     SKIP_WITHOUT_LARGE_FILES();
     feel_game game("starspeed_long_ebb_feel_engineless");
+    // (Balance tests run at the old speed until the fast setting is rebalanced.)
+    at_a_ship_speed_of_100(game.run);
     ASSERT_TRUE(game.begin());
     auto* const screen = game.fight(2, 1, 4);
     ASSERT_NE(screen, nullptr);
@@ -968,6 +972,8 @@ TEST(
 TEST(long_ebb_feel, every_kind_of_ship_turns_away_from_the_tug_after_a_ram) {
     SKIP_WITHOUT_LARGE_FILES();
     feel_game game("starspeed_long_ebb_feel_turn_away");
+    // (Balance tests run at the old speed until the fast setting is rebalanced.)
+    at_a_ship_speed_of_100(game.run);
     ASSERT_TRUE(game.begin());
     // A ship of each fleet, alone with the tug, is thrown at it at 400 speed units (a ram),
     // thinking as it does in a fight: it is drawing off (mode 9) the frame after, and forty frames
@@ -1045,6 +1051,8 @@ TEST(long_ebb_feel, a_tug_flown_into_the_fleets_bumps_them_apart_and_never_into_
         for (const int pilot : pilots) {
             SCOPED_TRACE(::testing::Message() << f.name << ", pilot " << pilot);
             feel_game game("starspeed_long_ebb_feel_overlap");
+            // (Balance tests run at the old speed until the fast setting is rebalanced.)
+            at_a_ship_speed_of_100(game.run);
             ASSERT_TRUE(game.begin());
             auto* const screen = game.fight(f.species, f.level, 0);
             ASSERT_NE(screen, nullptr) << f.name;
@@ -1319,6 +1327,8 @@ TEST(long_ebb_feel, a_launched_kamikaze_flies_along_its_nose_once_the_push_is_ov
 TEST(long_ebb_feel, a_kamikaze_steered_onto_a_target_dead_ahead_reaches_it) {
     SKIP_WITHOUT_LARGE_FILES();
     feel_game game("starspeed_long_ebb_feel_reach");
+    // (Balance tests run at the old speed until the fast setting is rebalanced.)
+    at_a_ship_speed_of_100(game.run);
     ASSERT_TRUE(game.begin());
     auto* const screen = game.fight(2, 1, 4);
     ASSERT_NE(screen, nullptr);

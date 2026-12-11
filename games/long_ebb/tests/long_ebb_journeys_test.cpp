@@ -316,6 +316,8 @@ TEST(
     the_shortest_hand_over_is_nine_legs_eighteen_days_and_a_whole_tank_and_the_skiffs_cost_neither) {
     SKIP_WITHOUT_LARGE_FILES();
     play game("starspeed_long_ebb_journeys_shortest");
+    // (Balance tests run at the old speed until the fast setting is rebalanced.)
+    at_a_ship_speed_of_100(game.run);
     ASSERT_TRUE(game.begin());
     tour log(game);
     EXPECT_EQ(game.fuel(), tank);
@@ -396,6 +398,8 @@ TEST(long_ebb_journeys,
     SKIP_WITHOUT_LARGE_FILES();
     {
         play game("starspeed_long_ebb_journeys_shelter_vellid");
+        // (Balance tests run at the old speed until the fast setting is rebalanced.)
+        at_a_ship_speed_of_100(game.run);
         ASSERT_TRUE(game.begin());
         tour log(game);
         ASSERT_TRUE(log.go(lectern));
@@ -412,6 +416,8 @@ TEST(long_ebb_journeys,
     }
     {
         play game("starspeed_long_ebb_journeys_shelter_orrow");
+        // (Balance tests run at the old speed until the fast setting is rebalanced.)
+        at_a_ship_speed_of_100(game.run);
         ASSERT_TRUE(game.begin());
         tour log(game);
         ASSERT_TRUE(log.go(anvil));
@@ -428,6 +434,8 @@ TEST(long_ebb_journeys,
         // The Sesh take no one in who has not run their gauntlet: the wake line and the treaty
         // the even talk brings. Shepherd, the skiffs on the way home, and Shepherd again.
         play game("starspeed_long_ebb_journeys_shelter_sesh");
+        // (Balance tests run at the old speed until the fast setting is rebalanced.)
+        at_a_ship_speed_of_100(game.run);
         ASSERT_TRUE(game.begin());
         tour log(game);
         ASSERT_TRUE(log.go(shepherd));

@@ -593,6 +593,12 @@ void combat_screen::probe_arrives() {
         }
 }
 
+int combat_screen::in_power(long long speed, int percent) {
+    // (To the nearest: a top speed is the power at the percent cut to a whole number, so the
+    // power read back from it by cutting again would fall one short of full at a large percent.)
+    return static_cast<int>((speed * 100 + percent / 2) / percent);
+}
+
 int combat_screen::speed_percent() const {
     const auto* const wide = sim_->wide();
     return wide ? wide->world_ref().numbers().player_speed_percent : 100;
@@ -3350,7 +3356,7 @@ int combat_screen::slider_speed() const {
                                                     : cockpit_compositor::speed_range;
     // (The column's best is in the engines' power: a speed is shown at the share of it that the
     // game's speed percent makes, so the slider reads full at the best engines' top speed.)
-    return surging ? 0 : std::clamp<int>(sim_->at(0).speed * 100 / speed_percent(), 0, best);
+    return surging ? 0 : std::clamp<int>(in_power(sim_->at(0).speed, speed_percent()), 0, best);
 }
 
 // The ship's whole motion in the slider's units, which are `slider_speed`'s.
@@ -3365,9 +3371,7 @@ std::optional<true_speed_reading> combat_screen::true_speed_now() const {
         return true_speed_reading{slider_speed(), slider_speed()};
     const auto motion = sim_->wide()->world_ref().motion_by_nose(0);
     const int percent = speed_percent();
-    const auto shown = [percent](int speed) {
-        return static_cast<int>(std::max(0LL, speed * 100LL / percent));
-    };
+    const auto shown = [percent](int speed) { return std::max(0, in_power(speed, percent)); };
     true_speed_reading out;
     out.ahead = shown(motion.ahead);
     // (The two are rounded apart: the whole is never shown under its part.)
@@ -3381,7 +3385,7 @@ std::optional<throttle_reading> combat_screen::throttle_now() const {
     if (!assets_.layout.slider.throttle_tick.shown || sim_->viewpoint() != 0 || surging_out() ||
         driving() || coming_in_ > 0 || (passing_ > 0 && !meeting_))
         return std::nullopt;
-    return throttle_reading{std::max(0, throttle_.target * 100 / speed_percent()),
+    return throttle_reading{std::max(0, in_power(throttle_.target, speed_percent())),
                             thrust_fight() && !assist_on_ && !meeting_};
 }
 

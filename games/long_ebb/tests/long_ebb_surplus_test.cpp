@@ -259,9 +259,13 @@ TEST(long_ebb_surplus, a_new_tug_flies_and_fights_as_it_did) {
     EXPECT_EQ(game.tug().drive_percent(), 100);
     EXPECT_EQ(game.tug().turn_percent(), 100);
     EXPECT_EQ(game.world().player_drive_percent, 100);
-    EXPECT_EQ(game.world().bodies[0].top_speed, 90);
+    // (The speed and the thrust are the file's 90 and 64 at the ships' percent: 72 * 1,437 / 100 =
+    // 1,034 and 64 * 11.5 = 736; the turn is not taken by it.)
+    EXPECT_EQ(game.world().bodies[0].top_speed, tug_top_speed(72));
+    EXPECT_EQ(game.world().bodies[0].top_speed, 1034);
     EXPECT_EQ(game.world().bodies[0].turn_rate, 8192);
-    EXPECT_EQ(game.world().thrust_of_player(), 64);
+    EXPECT_EQ(game.world().thrust_of_player(), at_the_ships_speed(64));
+    EXPECT_EQ(game.world().thrust_of_player(), 736);
 }
 
 TEST(long_ebb_surplus, a_third_lance_emitter_fires_the_lance_faster) {
@@ -319,8 +323,10 @@ TEST(long_ebb_surplus, a_fourth_thrust_bell_adds_to_top_speed_and_thrust) {
     surplus_game game("starspeed_long_ebb_surplus_bells");
     at_a_pace_of_100(game.run);
     ASSERT_TRUE(game.open());
-    const std::array<int, 5> tops{90, 90, 90, 90, 103};
-    const std::array<int, 5> thrusts{64, 64, 64, 64, 73};
+    // (A new tug's 90 and 64 and the fourth bell's 103 and 73, at the ships' percent: 1,034 and
+    // 736; 72 * 115 * 1,437 / 10,000 = 1,189 and a thrust of 736 * 115 / 100 = 846.)
+    const std::array<int, 5> tops{1034, 1034, 1034, 1034, 1189};
+    const std::array<int, 5> thrusts{736, 736, 736, 736, 846};
     double early_before = 0, top_before = 0;
     for (int n = 0; n <= 4; ++n) {
         game.fill(drive, "thrust_bell", n);
@@ -334,8 +340,9 @@ TEST(long_ebb_surplus, a_fourth_thrust_bell_adds_to_top_speed_and_thrust) {
                std::to_string(early));
         EXPECT_NEAR(top, tops[at], 1.0) << n;
         if (n > 3) {
-            EXPECT_GT(top, top_before + 5) << n;
-            EXPECT_GT(early, early_before + 1) << n;
+            // (The margins of 5 and 1 speed units, at 11.5 times the speed.)
+            EXPECT_GT(top, top_before + 5 * 11.5) << n;
+            EXPECT_GT(early, early_before + 1 * 11.5) << n;
         } else if (n > 0) {
             EXPECT_NEAR(top, top_before, 0.5) << "no penalty for fewer: " << n;
             EXPECT_NEAR(early, early_before, 0.5) << n;
@@ -392,9 +399,13 @@ TEST(long_ebb_surplus, the_power_and_the_drive_parts_work_together) {
         game.fill(power, "cell_stack", cells);
         game.frame();
         game.frame();
-        EXPECT_EQ(game.world().bodies[0].top_speed, cells * 45 * 115 / 100) << cells;
+        // (A cell stack is 36 of power at 1,437 percent: 517 a stack; the bells add 15 percent.)
+        EXPECT_EQ(game.world().bodies[0].top_speed,
+                  cells * 36 * 115 * at_the_ships_speed(125) / 10000)
+            << cells;
         // (The thrust is capped at a new tug's power, and the bells are over the cap.)
-        EXPECT_EQ(game.world().thrust_of_player(), 64 * std::min(cells * 45, 90) * 115 / (90 * 100))
+        EXPECT_EQ(game.world().thrust_of_player(),
+                  at_the_ships_speed(64) * std::min(cells * 517, 1034) * 115 / (1034 * 100))
             << cells;
         report("4 bells, cells " + std::to_string(cells) + ": top " +
                std::to_string(game.world().bodies[0].top_speed) + ", thrust " +
@@ -413,7 +424,7 @@ TEST(long_ebb_surplus, a_part_a_hit_knocks_out_takes_its_share_with_it) {
     game.frame();
     ASSERT_EQ(game.tug().main_gun_delay(), 20);
     ASSERT_EQ(game.tug().shield_front_extra(), 40);
-    ASSERT_EQ(game.world().bodies[0].top_speed, 103);
+    ASSERT_EQ(game.world().bodies[0].top_speed, 1189); // (103 at the old speed)
     const auto bells = [&] { return game.working(drive, "thrust_bell"); };
     const auto emitters = [&] { return game.working(lance, "lance_emitter"); };
     const auto fores = [&] { return game.working(screens_bay, "fore_screen"); };
@@ -521,7 +532,7 @@ TEST(long_ebb_surplus, a_ship_that_gives_no_above_count_has_nothing_past_a_new_t
     EXPECT_EQ(game.tug().main_gun_delay(), 24);
     EXPECT_EQ(game.tug().shield_front_extra(), 0);
     EXPECT_EQ(game.tug().drive_percent(), 100);
-    EXPECT_EQ(game.world().bodies[0].top_speed, 90);
+    EXPECT_EQ(game.world().bodies[0].top_speed, 1034); // (90 at the old speed)
     EXPECT_NEAR(game.turned_aside(0), 500, 12);
     game.fill(drive, "spin_coil", 4);
     EXPECT_EQ(game.world().bodies[0].turn_rate, 8192);

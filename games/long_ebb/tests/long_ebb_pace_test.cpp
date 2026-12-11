@@ -11,6 +11,7 @@
 #include "games/long_ebb/tests/long_ebb_pilot.h"
 #include "games/long_ebb/tests/long_ebb_run.h"
 
+#include <cmath>
 #include <gtest/gtest.h>
 #include <memory>
 #include <string>
@@ -107,6 +108,9 @@ TEST(long_ebb_pace, a_pace_of_a_hundred_changes_nothing_and_another_takes_speeds
     auto numbers = data.fight_numbers;
     auto world = data.fight_world;
     auto shape = data.fight_shape;
+    // (The pace alone: the ships' percent, which the game ships at 1150, has its own tests in
+    // `long_ebb_speed_test.cpp` and is taken out here, as the pace's own tests are of the pace.)
+    world.ship_speed_percent = 100;
     world.pace_percent = 100;
     const auto same_world = world;
     games::combat::apply_pace(numbers, world, shape);
@@ -151,19 +155,22 @@ TEST(long_ebb_pace, the_tug_the_fleets_and_the_craft_fly_at_the_packs_pace) {
     const int pace = game.run.host->data().fight_world.pace_percent;
     ASSERT_TRUE(game.fight(4, 0));
     auto& w = game.world();
-    // A new tug's two cell stacks are 90 at a pace of 100, a skiff 575.
-    EXPECT_EQ(w.bodies[0].top_speed, 90 * pace / 100);
+    // A new tug's two cell stacks are 1,034 at a pace of 100 (90 before the ships' percent) and a
+    // skiff 6,612 (575): the file's speed at the ships' percent, and then at the pace.
+    EXPECT_EQ(w.bodies[0].top_speed, tug_top_speed(72, pace));
     const auto ships = fleet_of(w);
     ASSERT_EQ(ships.size(), 2u);
     for (const int i : ships)
-        EXPECT_EQ(w.bodies[static_cast<std::size_t>(i)].top_speed, 575 * pace / 100);
+        EXPECT_EQ(w.bodies[static_cast<std::size_t>(i)].top_speed,
+                  at_the_ships_speed(575) * pace / 100);
     EXPECT_EQ(w.env().numbers.gun_speed,
               game.run.host->data().fight_numbers.gun_speed * pace / 100);
     // A gnat's speed is past a byte at any pace above 100.
     const int gnat = w.launch_missile(1, ships.front());
     ASSERT_GE(gnat, 2);
     EXPECT_EQ(w.bodies[static_cast<std::size_t>(gnat)].speed,
-              game.run.host->data().fight_shape.launch_types[1].speed * pace / 100);
+              at_the_ships_speed(game.run.host->data().fight_shape.launch_types[1].speed) * pace /
+                  100);
     game.leave();
 }
 
@@ -229,14 +236,16 @@ TEST(long_ebb_pace, the_speed_meter_and_the_flight_path_marker_read_at_the_fight
         w.bodies[0].speed = 0;
         w.bodies[0].drift = {right * 32, ahead * 32, 0};
     };
-    // The meter reads in the engines' power, so a new tug's top speed (90 at a pace of 100) is
-    // 72 on it whatever the pace, and so is its mark for the part along the nose.
-    going(90 * pace / 100, 0);
+    // The meter reads in the engines' power, so a new tug's top speed (1,034 at a pace of 100, 90
+    // before the ships' percent) is 72 on it whatever the pace, and so is its mark for the part
+    // along the nose.
+    const int top = tug_top_speed(72, pace);
+    going(top, 0);
     auto read = game.cockpit->instruments().true_speed;
     ASSERT_TRUE(read);
     EXPECT_EQ(read->speed, 72);
     EXPECT_EQ(read->ahead, 72);
-    going(0, 90 * pace / 100);
+    going(0, top);
     read = game.cockpit->instruments().true_speed;
     ASSERT_TRUE(read);
     EXPECT_EQ(read->speed, 72);
@@ -246,12 +255,15 @@ TEST(long_ebb_pace, the_speed_meter_and_the_flight_path_marker_read_at_the_fight
     EXPECT_FALSE(game.cockpit->flight_path_now());
     going(4 * pace / 100, 0);
     EXPECT_TRUE(game.cockpit->flight_path_now());
-    // The throttle's pointer is on the same scale: full is at the top speed's place, and a step of
-    // the keys is as large a share of it as at a pace of 100.
+    // The throttle's pointer is on the same scale: full is at the top speed's place. A step of the
+    // keys is 10 speed units a pace of 100 whatever the ships' percent (it was a ninth of a top of
+    // 90 and is a hundredth of 1,034): the pointer moves from 72 to 71 by it.
     ASSERT_TRUE(press(*game.walk, "key:+"));
     ASSERT_TRUE(game.cockpit->instruments().throttle);
     EXPECT_EQ(game.cockpit->instruments().throttle->at, 72);
     ASSERT_TRUE(press(*game.walk, "key:_"));
-    EXPECT_EQ(game.cockpit->instruments().throttle->at, 64);
+    const int step = 10 * pace / 100;
+    EXPECT_EQ(game.cockpit->instruments().throttle->at,
+              static_cast<int>(std::lround(72.0 * (top - step) / top)));
     game.leave();
 }

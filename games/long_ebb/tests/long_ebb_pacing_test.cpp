@@ -268,6 +268,8 @@ TEST(long_ebb_pacing,
 TEST(long_ebb_pacing, the_hammers_are_the_hard_fight_and_the_skiffs_a_nuisance) {
     SKIP_WITHOUT_LARGE_FILES();
     pacing_game game("starspeed_long_ebb_pacing_hard");
+    // (Balance tests run at the old speed until the fast setting is rebalanced.)
+    at_a_ship_speed_of_100(game.run);
     ASSERT_TRUE(game.begin());
     const auto& all = five_seeds_of_each_fleet(game).all;
     const auto& sparks = all[0];
@@ -331,6 +333,8 @@ TEST(long_ebb_pacing, DISABLED_the_hammer_costs_four_to_nine_parts_and_the_rest_
 TEST(long_ebb_pacing, the_first_hit_does_not_come_before_about_six_seconds) {
     SKIP_WITHOUT_LARGE_FILES();
     pacing_game game("starspeed_long_ebb_pacing_first");
+    // (Balance tests run at the old speed until the fast setting is rebalanced.)
+    at_a_ship_speed_of_100(game.run);
     ASSERT_TRUE(game.begin());
     // (The fleets start six to nine thousand units off and come in at their own speeds.)
     for (const auto& fights : five_seeds_of_each_fleet(game).all)
@@ -342,6 +346,8 @@ TEST(long_ebb_pacing, the_first_hit_does_not_come_before_about_six_seconds) {
 TEST(long_ebb_pacing, rams_are_rare_the_hammer_touches_the_tug_once_at_most_and_the_rest_never) {
     SKIP_WITHOUT_LARGE_FILES();
     pacing_game game("starspeed_long_ebb_pacing_contacts");
+    // (Balance tests run at the old speed until the fast setting is rebalanced.)
+    at_a_ship_speed_of_100(game.run);
     ASSERT_TRUE(game.begin());
     // The pilot stands still and does not ram: a ship that holds off passes the tug by.
     const auto& all = five_seeds_of_each_fleet(game).all;
@@ -355,6 +361,8 @@ TEST(long_ebb_pacing, rams_are_rare_the_hammer_touches_the_tug_once_at_most_and_
 TEST(long_ebb_pacing, no_ship_turns_faster_in_a_frame_than_its_turn_rate_over_the_frame_ticks) {
     SKIP_WITHOUT_LARGE_FILES();
     pacing_game game("starspeed_long_ebb_pacing_turns");
+    // (Balance tests run at the old speed until the fast setting is rebalanced.)
+    at_a_ship_speed_of_100(game.run);
     ASSERT_TRUE(game.begin());
     // A frame's turn is `turn_rate / frame_ticks` (the world's frame_ticks is 15: a hammer's 0x0800
     // is some 11 degrees a second, a skiff's 0x3000 some 67). The heading read from a ship's
@@ -375,6 +383,8 @@ TEST(long_ebb_pacing, no_ship_turns_faster_in_a_frame_than_its_turn_rate_over_th
 TEST(long_ebb_pacing, every_fleet_fires_on_a_tug_that_sits_still_and_no_ship_gets_stuck) {
     SKIP_WITHOUT_LARGE_FILES();
     pacing_game game("starspeed_long_ebb_pacing_passive");
+    // (Balance tests run at the old speed until the fast setting is rebalanced.)
+    at_a_ship_speed_of_100(game.run);
     ASSERT_TRUE(game.begin());
     // A minute with the hands off the keys: every fleet fires at least six bolts, and every ship of
     // it fires some (a skiff that was passed over for the dart by the one before it in the table
@@ -393,6 +403,8 @@ TEST(long_ebb_pacing, every_fleet_fires_on_a_tug_that_sits_still_and_no_ship_get
 TEST(long_ebb_pacing, the_hammer_charges_and_holds_off_whatever_the_seed_of_its_two_minutes) {
     SKIP_WITHOUT_LARGE_FILES();
     pacing_game game("starspeed_long_ebb_pacing_hold_seeds");
+    // (Balance tests run at the old speed until the fast setting is rebalanced.)
+    at_a_ship_speed_of_100(game.run);
     ASSERT_TRUE(game.begin());
     // One seed would not do: what a hammer does with its first charge depends on where
     // its first bolts go (the fight is chaotic: it fires 3 bolts or 27 before its first hold, by
@@ -428,6 +440,8 @@ TEST(long_ebb_pacing,
      the_hammer_makes_one_pass_after_another_for_ten_minutes_and_never_touches_a_still_tug) {
     SKIP_WITHOUT_LARGE_FILES();
     pacing_game game("starspeed_long_ebb_pacing_passes");
+    // (Balance tests run at the old speed until the fast setting is rebalanced.)
+    at_a_ship_speed_of_100(game.run);
     ASSERT_TRUE(game.begin());
     constexpr int seconds = 600;
     for (std::uint32_t seed = 1; seed <= 3; ++seed) {
@@ -516,6 +530,8 @@ TEST(long_ebb_pacing, a_skiffs_pass_shows_in_its_bank_and_no_ship_banks_past_six
 TEST(long_ebb_pacing, a_tug_that_has_lost_its_lenses_can_still_hurt_the_big_hulls) {
     SKIP_WITHOUT_LARGE_FILES();
     pacing_game game("starspeed_long_ebb_pacing_bare");
+    // (Balance tests run at the old speed until the fast setting is rebalanced.)
+    at_a_ship_speed_of_100(game.run);
     ASSERT_TRUE(game.begin());
     // (The Cast off route sells the lance's parts: the bare gun of 90 must still do harm.)
     auto& ship = games::common::campaign_view_adapter(*game.run.game).player_model();

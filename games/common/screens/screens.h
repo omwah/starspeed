@@ -1440,6 +1440,8 @@ private:
     /// The ship's top speed follows what the engines give.
     void apply_engines();
     int speed_percent() const; ///< the game's top speed as a percent of the engines' power
+    /// A speed in the engines' power (the slider's units) at a percent, to the nearest.
+    static int in_power(long long speed, int percent);
     void recharge_weapons(int ticks);
     void probe_arrives();
     bool save_refused() const; ///< no saving or loading once there is fighting

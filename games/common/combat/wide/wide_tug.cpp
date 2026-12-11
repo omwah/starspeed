@@ -123,10 +123,11 @@ void wide_world::wingman_leave_tug() {
         return;
     // (What it had asked of the ship and its engines is not carried on after it: no turn still to
     // do, no thruster eased in and no speed of a thruster still fading. The throttle, the assist
-    // and the thrusters' orders are the caller's, set anew each frame. With the player back at the
-    // ship's view the turn asked for is already the player's for this frame, and is left.)
-    if (viewpoint != 0)
-        bodies[0].want_yaw = bodies[0].want_pitch = 0;
+    // and the thrusters' orders are the caller's, set anew each frame. The player's own turn is
+    // not in `want_yaw` (it is the pilot's `asked_` of the viewpoint), so the player who has the
+    // ship back is not left turning the way the Wingman was: at the speed of The Long Ebb as
+    // shipped the ship is nearly always still turning when the pilot returns.)
+    bodies[0].want_yaw = bodies[0].want_pitch = 0;
     for (auto& level : thruster_level_)
         level = 0;
     burst_ = {};

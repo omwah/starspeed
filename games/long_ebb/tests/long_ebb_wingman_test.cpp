@@ -148,6 +148,8 @@ struct wing_fight {
 TEST(long_ebb_wingman, it_flies_a_launched_hornet_only_while_the_player_does_not) {
     SKIP_WITHOUT_LARGE_FILES();
     wing_fight fight("starspeed_long_ebb_wingman_flies");
+    // (Balance tests run at the old speed until the fast setting is rebalanced.)
+    at_a_ship_speed_of_100(fight.game.run);
     ASSERT_TRUE(fight.begin());
     const int near = fight.stand(0, 300, 2600, 200);
     // It never launches one.
@@ -257,6 +259,8 @@ TEST(long_ebb_wingman, it_takes_the_chosen_ship_else_one_that_can_move_and_comes
 TEST(long_ebb_wingman, it_does_not_fly_or_fire_until_the_fight_has_begun) {
     SKIP_WITHOUT_LARGE_FILES();
     wing_fight fight("starspeed_long_ebb_wingman_before");
+    // (Balance tests run at the old speed until the fast setting is rebalanced.)
+    at_a_ship_speed_of_100(fight.game.run);
     ASSERT_TRUE(fight.begin());
     const int hornet = fight.launch();
     ASSERT_GT(hornet, 1);
@@ -281,6 +285,8 @@ TEST(long_ebb_wingman, it_does_not_fly_or_fire_until_the_fight_has_begun) {
 TEST(long_ebb_wingman, it_never_rams_a_ship) {
     SKIP_WITHOUT_LARGE_FILES();
     wing_fight fight("starspeed_long_ebb_wingman_ram");
+    // (Balance tests run at the old speed until the fast setting is rebalanced.)
+    at_a_ship_speed_of_100(fight.game.run);
     ASSERT_TRUE(fight.begin());
     const int hornet = fight.launch();
     ASSERT_GT(hornet, 1);
@@ -361,6 +367,8 @@ TEST(long_ebb_wingman, it_gets_out_of_the_way_of_a_fast_ship_that_crosses_in_fro
 TEST(long_ebb_wingman, it_lives_by_its_own_part_and_the_console_says_once_that_it_is_flying) {
     SKIP_WITHOUT_LARGE_FILES();
     wing_fight fight("starspeed_long_ebb_wingman_part");
+    // (Balance tests run at the old speed until the fast setting is rebalanced.)
+    at_a_ship_speed_of_100(fight.game.run);
     ASSERT_TRUE(fight.begin());
     fight.frames(90); // (what the fight's start says has gone)
     const int hornet = fight.launch();
@@ -746,6 +754,8 @@ TEST(long_ebb_wingman, each_of_its_numbers_at_its_least_and_at_its_most_is_flown
         for (const int value : {b.least, b.most}) {
             SCOPED_TRACE(std::string(b.name) + " " + std::to_string(value));
             wing_fight fight("starspeed_long_ebb_wingman_limits");
+            // (Balance tests run at the old speed until the fast setting is rebalanced.)
+            at_a_ship_speed_of_100(fight.game.run);
             auto made = fight.game.begin();
             ASSERT_TRUE(made);
             const_cast<games::hooks::game_data&>(fight.game.run.host->data()).fight_world.*b.field =

@@ -18,6 +18,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
@@ -359,18 +360,19 @@ TEST(long_ebb_flight_path, the_slider_stands_at_the_true_speed_with_a_mark_at_th
             EXPECT_EQ(unit(picture, x + w / 2, top - 1), black) << name << ": over the column";
         }
     };
-    game.going(90, 0, 0);
+    // (A new tug's top speed is 1,034 at the shipped ships' percent: it was 90.)
+    game.going(1034, 0, 0);
     expect_column(72, 72, "meter_straight");
-    // Half of it along the nose (a turn of 60 degrees): 45 ahead, 78 across.
-    game.going(45, 78, 0);
+    // Half of it along the nose (a turn of 60 degrees): 517 ahead, 896 across.
+    game.going(517, 896, 0);
     expect_column(72, 36, "meter_turn");
     // Wholly across, or backward, the mark is at the column's rest.
-    game.going(0, 0, 90);
+    game.going(0, 0, 1034);
     expect_column(72, 0, "meter_across");
-    game.going(-90, 0, 0);
+    game.going(-1034, 0, 0);
     expect_column(72, 0, "meter_backward");
-    // Faster than the column's top (166 of power, 207 of speed): both stand at the top.
-    game.going(300, 300, 0);
+    // Faster than the column's top (166 of power, 2,379 of speed): both stand at the top.
+    game.going(3450, 3450, 0);
     const auto over = game.cockpit->instruments();
     ASSERT_TRUE(over.true_speed);
     EXPECT_GT(over.true_speed->speed, slider.at("full").get<int>());
@@ -487,10 +489,12 @@ TEST(long_ebb_flight_path, the_throttles_tick_stays_where_it_is_asked_while_the_
     read = game.cockpit->instruments();
     ASSERT_TRUE(read.throttle);
     EXPECT_LT(read.throttle->at, asked);
-    EXPECT_EQ(read.throttle->at, game.cockpit->throttle() * 100 / 125);
+    // (The throttle in the engines' power: at 1,437 percent, to the nearest.)
+    EXPECT_EQ(read.throttle->at,
+              static_cast<int>(std::lround(game.cockpit->throttle() * 100.0 / 1437)));
     // Past the column's top the tick stops there, as the bar does.
     const int full = json_of("layouts/cockpit.json").at("slider").at("full").get<int>();
-    game.world().bodies[0].top_speed = 300;
+    game.world().bodies[0].top_speed = 3450; // (300 at the old speed)
     ASSERT_TRUE(press(*game.walk, "key:+"));
     read = game.cockpit->instruments();
     ASSERT_TRUE(read.throttle);
