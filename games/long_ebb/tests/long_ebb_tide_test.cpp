@@ -150,7 +150,9 @@ int pixels_of(const content::image& image, std::uint32_t colour, int left, int t
 /// with the label switched off the cockpit had the hash it had; and both again when the ark was
 /// rebuilt as a hull of decks with an airlock in her flank, and again when her mast came off and
 /// her sails went into the ring, and again when each housing got the two slots of its sail's arms
-/// and their lamps: her model, in the window, is what changed).
+/// and their lamps: her model, in the window, is what changed; the pause menu's was taken again
+/// when the letters of the screens in 960 by 540 units were drawn in the body font's finer
+/// finish: only its words differ).
 TEST(long_ebb_tide, the_screens_the_stages_leave_alone_keep_their_pictures) {
     SKIP_WITHOUT_LARGE_FILES();
     play game("starspeed_long_ebb_tide_pictures");
@@ -169,7 +171,7 @@ TEST(long_ebb_tide, the_screens_the_stages_leave_alone_keep_their_pictures) {
     ASSERT_TRUE(press(*game.walk, "key:escape"));
     game.walk->run_ticks(10);
     ASSERT_EQ(game.walk->screen_name(), "pause_menu");
-    EXPECT_EQ(game.walk->picture_hash(), 18109777910355014500ULL) << "the pause menu";
+    EXPECT_EQ(game.walk->picture_hash(), 15879468089027137715ULL) << "the pause menu";
 }
 
 // ------------------------------------------------------------------ the stages
