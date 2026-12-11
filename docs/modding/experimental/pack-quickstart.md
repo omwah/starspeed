@@ -61,11 +61,12 @@ Which codes work depends on the page. Replayed on the example and on a pack made
   keys (`key:up`, `key:down`, `key:left`, `key:right`), `key:return` to choose or travel, and
   `key:escape` to go back. Letters do nothing there.
 - A page with a layout of the pack's own takes the same arrow keys. In the example the chart takes
-  `key:down` (next system), `key:up` (previous) and `key:return` (travel), and `key:escape` goes
-  back to the menu. The trade page takes `key:up`, `key:down`, `key:left`, `key:right`,
-  `key:return` and `key:escape`; on a system page `key:down` and `key:return` move to a line and
-  choose it. The original games' keys (`key:.`, `key:,`, `key:s`, `key:a`, `key:c`) still work on
-  a page with a layout of the pack's own.
+  `key:down` and `key:right` (next system), `key:up` and `key:left` (previous) and `key:return`
+  (travel), and `key:escape` goes back to the menu. The example's chart is a map: the pointer
+  chooses the system it is put on and a click on the chosen system travels. The trade page takes
+  `key:up`, `key:down`, `key:left`, `key:right`, `key:return` and `key:escape`; on a system page
+  `key:down` and `key:return` move to a line and choose it. The original games' keys (`key:.`,
+  `key:,`, `key:s`, `key:a`, `key:c`) still work on a page with a layout of the pack's own.
 - Every code is in [the controls](../../controls.md) and printed by `starspeed --controls`.
 - The pointer: `pointer X Y` (pixels of the picture, put in two steps one tick apart), then
   `mouse:left`. `trade.input` and `talk.input` do this.

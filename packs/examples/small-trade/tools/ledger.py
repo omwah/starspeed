@@ -33,10 +33,11 @@ PAINTED = {
     "pictures/systems/lantern.png": "lantern",
     "pictures/systems/tallow.png": "tallow",
     "pictures/systems/ember.png": "ember",
+    "pictures/chart_table.png": "navmap",
 }
 # (path, generator, command, inputs, licence), tried in order; `*` stands for anything.
 RULES = [
-    ("tools/palette.json", "tools/pictures.py", "python3 tools/pictures.py <folder of the seven generated pictures>",
+    ("tools/palette.json", "tools/pictures.py", "python3 tools/pictures.py <folder of the eight generated pictures>",
      ["tools/prompts.json"], "CC0-1.0"),
     ("pictures/ending.png", "tools/art.py", "python3 tools/art.py", ["tools/palette.json"], "CC0-1.0"),
     ("pictures/frame.png", "tools/art.py", "python3 tools/art.py", ["tools/palette.json"], "CC0-1.0"),
@@ -77,7 +78,7 @@ def entry(path):
     """(generator, command, inputs, licence, comments) of a file."""
     if path in PAINTED:
         key = PAINTED[path]
-        return (GENERATED, "python3 tools/pictures.py <folder of the seven generated pictures>", ["tools/prompts.json"],
+        return (GENERATED, "python3 tools/pictures.py <folder of the eight generated pictures>", ["tools/prompts.json"],
                 "CC0-1.0", ["prompt: " + PROMPTS[key]])
     for pattern, generator, command, inputs, licence in RULES:
         if match(pattern, path):
@@ -92,7 +93,7 @@ def text():
              "# licence. Written by tools/ledger.py; read by `starspeed-pack check packs/examples/small-trade --provenance",
              "# packs/examples/small-trade/ASSETS.toml`.",
              "#",
-             "# The seven painted pictures were generated for this pack with an image-generation tool, each from the prompt",
+             "# The eight painted pictures were generated for this pack with an image-generation tool, each from the prompt",
              "# written above its files below and kept in tools/prompts.json. The originals are not shipped (they are far",
              "# larger than the pack); tools/pictures.py converts them to the 640 by 360 (and 320 by 180) palette pictures",
              "# the pack holds. They are released under CC0-1.0 with the rest of the pack.",

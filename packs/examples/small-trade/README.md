@@ -43,7 +43,7 @@ two steps, one tick apart, so the screen sees it move, before it is clicked.
 
 | Recording | Ends on | What it does |
 |---|---|---|
-| `chart.input` | the chart | New game; chooses Quay on the chart |
+| `chart.input` | the chart | New game; chooses Quay on the map with the arrow keys, then Ember by pointing at it |
 | `system.input` | a system's page | travels to Quay |
 | `talk.input` | the conversation | talks to Pell at Quay |
 | `trade.input` | the trading page | trades goods with the Quayfolk and deals |
@@ -96,11 +96,15 @@ without a word for that reason. Add `ship` and an engine room layout to give the
 
 ## The pictures
 
-The seven painted pictures (the title, the ending's dock, the station at Quay, the moon at Wick, the harbour world of
-Lantern, the rendering colony of Tallow and the volcanic outpost of Ember) were generated for
+The eight painted pictures (the title, the ending's dock, the station at Quay, the moon at Wick, the harbour world of
+Lantern, the rendering colony of Tallow, the volcanic outpost of Ember and the star chart's table) were generated for
 this pack with an image-generation tool, from the prompts in `tools/prompts.json`. The original images are far larger
 than the pack and are not in it: `tools/pictures.py` read them from a folder you give it, averaged them down to 640 by
-360, shared one palette between all seven and wrote the pictures the pack holds. Run again with the seven originals
-(`title.png`, `ending.png`, `station.png`, `moon.png`, `lantern.png`, `tallow.png`, `ember.png`) in a folder it gives the same files. Everything else drawn
+360, shared one palette between all eight and wrote the pictures the pack holds. Run again with the eight originals
+(`title.png`, `ending.png`, `station.png`, `moon.png`, `lantern.png`, `tallow.png`, `ember.png`, `navmap.png`) in a folder it gives the same files.
+The star chart is a map (`layouts/chart.json`, its `map` key) drawn on `pictures/chart_table.png`, a starless table
+of grid lines and range rings: the chart itself draws each system as a dot (`dots`) where `clusters/1.json` puts it,
+with its name, the course to the chosen system, the ship and the two fuel lines. The arrow keys choose a system,
+Return travels, Escape leaves, and the pointer chooses by pointing and travels by a click on the chosen system. Everything else drawn
 (the trading page, the talk's buttons, the frames, the icons, the speakers and the planet) and the fonts are drawn by
 the scripts in `tools/` and make the same files each time.

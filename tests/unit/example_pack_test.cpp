@@ -229,6 +229,115 @@ TEST(example_pack, each_recording_ends_on_the_screen_its_first_line_names) {
     }
 }
 
+namespace {
+
+/// Replays `keys` (recording lines) on `pack` after New game on the title; returns what the replay
+/// printed (its last line says the screen it ended on and the game's state hash).
+std::string replay_chart(const fs::path& pack, const std::string& keys, const std::string& name) {
+    const auto file = starspeed::test_files::temp_root() / "example_pack" / (name + ".input");
+    write(file, "starspeed-input 1\nseed 3\nintro 0\n10 down key:return\n11 up key:return\n" + keys +
+                    "300 end\n");
+    std::string said;
+    EXPECT_EQ(launch(pack, "--replay " + quoted(file), said), 0) << said;
+    return said;
+}
+
+/// The ", screen <name>," and ", state <hash>" a replay ended with, together.
+std::string ending_of(const std::string& said) {
+    const auto at = said.rfind(", screen ");
+    return at == std::string::npos ? said : said.substr(at);
+}
+
+/// A key tapped at `tick`.
+std::string tap(int tick, const std::string& key) {
+    return std::to_string(tick) + " down " + key + "\n" + std::to_string(tick + 1) + " up " + key +
+           "\n";
+}
+
+} // namespace
+
+TEST(example_pack, the_chart_is_a_map_on_a_generated_picture_with_the_fuel_lines_and_a_plain_chart) {
+    const auto layout = text_of(example / "layouts/chart.json");
+    auto has = [&](const std::string& key) { return layout.find("\"" + key + "\"") != std::string::npos; };
+    EXPECT_TRUE(has("map")) << "the chart is a map";
+    EXPECT_NE(layout.find("\"picture\": \"chart_table\""), std::string::npos);
+    EXPECT_TRUE(fs::is_regular_file(example / "pictures" / "chart_table.png"));
+    EXPECT_TRUE(has("names")) << "each system is named by its place";
+    EXPECT_TRUE(has("dots")) << "the picture is a background: the chart draws the systems";
+    EXPECT_TRUE(has("pointer")) << "the mouse roams the map";
+    for (const char* line : {"fuel_required", "fuel_onboard"})
+        EXPECT_TRUE(has(line)) << line << ": the fuel needed and aboard are shown";
+    EXPECT_TRUE(has("plain")) << "the plain chart stays for a game without the picture";
+    const auto words = text_of(example / "content/screen_words.json");
+    EXPECT_NE(words.find("Fuel to cross: "), std::string::npos) << "the fuel lines have words";
+    EXPECT_NE(words.find("Fuel aboard: "), std::string::npos);
+}
+
+TEST(example_pack, the_chart_map_is_drawn_from_its_picture_and_marks_the_chosen_system) {
+    const auto work = starspeed::test_files::temp_root() / "example_pack";
+    const auto shot = work / "map_chosen.png";
+    fs::remove(shot);
+    const auto file = work / "map_chosen.input";
+    write(file, "starspeed-input 1\nseed 3\nintro 0\n10 down key:return\n11 up key:return\n" +
+                    tap(40, "key:down") + "200 end\n");
+    std::string said;
+    EXPECT_EQ(launch(example, "--replay " + quoted(file) + " --shot " + quoted(shot), said), 0)
+        << said;
+    EXPECT_EQ(said.find("chart_table"), std::string::npos)
+        << "the map's picture is found (a missing one is told on the error output)\n"
+        << said;
+    EXPECT_GT(fs::exists(shot) ? fs::file_size(shot) : 0u, 20000u) << "the picture is a rich map";
+    // (A pack whose picture is gone is shown the plain chart, and says so.)
+    const auto bare = copy_of_example("chart_without_its_picture");
+    fs::remove(bare / "pictures" / "chart_table.png");
+    EXPECT_EQ(launch(bare, "--replay " + quoted(file), said), 0) << said;
+    EXPECT_NE(said.find("chart_table"), std::string::npos) << said;
+}
+
+TEST(example_pack, the_arrow_keys_choose_a_system_on_the_map_and_return_travels) {
+    // Two steps out from home is Quay (the recording of the system page); one step is Tallow.
+    const auto quay = ending_of(replay_chart(example, tap(40, "key:down") + tap(60, "key:down") +
+                                                          tap(80, "key:return"),
+                                             "arrows_down"));
+    EXPECT_NE(quay.find(", screen system_view,"), std::string::npos) << quay;
+    const auto tallow = ending_of(
+        replay_chart(example, tap(40, "key:down") + tap(80, "key:return"), "arrows_one"));
+    EXPECT_NE(tallow.find(", screen system_view,"), std::string::npos) << tallow;
+    EXPECT_NE(quay, tallow) << "one step and two steps travel to different systems";
+    // Right steps like Down, and Left and Up step back.
+    EXPECT_EQ(ending_of(replay_chart(example, tap(40, "key:right") + tap(60, "key:right") +
+                                                  tap(80, "key:return"),
+                                     "arrows_right")),
+              quay);
+    EXPECT_EQ(ending_of(replay_chart(example,
+                                     tap(40, "key:down") + tap(60, "key:down") +
+                                         tap(70, "key:down") + tap(80, "key:up") +
+                                         tap(90, "key:left") + tap(100, "key:return"),
+                                     "arrows_back")),
+              tallow);
+    // Escape leaves the chart.
+    const auto left = replay_chart(example, tap(40, "key:down") + tap(60, "key:escape"), "arrows_escape");
+    EXPECT_EQ(left.find(", screen chart,"), std::string::npos) << left;
+}
+
+TEST(example_pack, the_mouse_chooses_a_system_by_pointing_and_a_click_on_it_travels) {
+    // (Pixels of the 1280 by 720 picture; Quay lies at 612, 214 on the map.) Pointing at a system
+    // chooses it, a click elsewhere does nothing, a click on the chosen system travels.
+    const auto quay = ending_of(replay_chart(example, tap(40, "key:down") + tap(60, "key:down") +
+                                                          tap(80, "key:return"),
+                                             "mouse_keys"));
+    const std::string point = "100 pointer 600 200\n101 pointer 612 214\n";
+    const auto by_mouse = ending_of(replay_chart(example, point + tap(120, "mouse:left"), "mouse_click"));
+    EXPECT_EQ(by_mouse, quay) << "pointing at Quay chose it and the click travelled";
+    const auto elsewhere = replay_chart(
+        example, "100 pointer 1200 600\n101 pointer 1210 610\n" + tap(120, "mouse:left"), "mouse_empty");
+    EXPECT_NE(elsewhere.find(", screen chart,"), std::string::npos)
+        << "a click away from every system does nothing\n"
+        << elsewhere;
+    const auto pointed = replay_chart(example, point, "mouse_point");
+    EXPECT_NE(pointed.find(", screen chart,"), std::string::npos) << pointed;
+}
+
 TEST(example_pack, a_game_with_no_fights_that_meets_a_fleet_on_every_leg_meets_no_one_and_arrives) {
     // The pack has travel and species and no fights: a fleet that attacks has no cockpit to meet it in and nothing
     // to ambush the ship with, so the flow of a journey meets no one, and the journey goes on to the arrival.

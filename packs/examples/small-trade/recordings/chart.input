@@ -1,7 +1,9 @@
 starspeed-input 1
 # expect-screen: chart
-# Small Trade: the title's New game opens the star chart; Down chooses the next system twice, from
-# Lantern (home) to Quay, and the chart waits there with Quay chosen. Replay: starspeed --data <pack> --replay <this file>
+# Small Trade: the title's New game opens the star chart, a map; Down chooses the next system twice, from
+# Lantern (home) to Quay, then the pointer is put in two steps (one tick apart, so the screen sees it move) on
+# Ember, which chooses it at once, with no click. The chart waits there: the course drawn to Ember, the fuel it
+# takes and the fuel aboard, the pointer's cross. Replay: starspeed --data <pack> --replay <this file>
 seed 3
 intro 0
 10 down key:return
@@ -10,4 +12,6 @@ intro 0
 41 up key:down
 60 down key:down
 61 up key:down
-120 end
+100 pointer 930 120
+101 pointer 948 131
+160 end
