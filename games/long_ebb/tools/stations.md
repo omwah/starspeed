@@ -1,7 +1,7 @@
 # The three stations
 
 Three space stations, one a people, each larger than the ark and each with a bay the tug can dock in. They are
-made as the ark is (`tools/ark.py`, `tools/bodies3d.md`, `tools/bodies_pair.md`): a shape in code, a model of the
+made as the ark is (`tools/ark_mk2.py`, `tools/bodies3d.md`, `tools/bodies_pair.md`): a shape in code, a model of the
 set `bodies`, hit boxes that follow the shape, a dock, lamps. **The game places them:** each is the second body of
 its people's system (`scenery.second.places.lectern`, `.anvil`, `.shepherd` of `content/cockpit.json`, as Harbour's
 is the ark), in the fight's own space, solid, with its boxes, its dock, its pull and a mark on the radar. Their data
@@ -140,10 +140,10 @@ no box is in the bay or in the way into it, and that every number is in the 16-b
 ### The dock
 
 Each station has a cradle on a boom straight out to its right, with the tug bay in its outer face, open outward:
-2,000 deep, 912 wide (along the spine) and 800 high (the ark's is 2,000 x 900 x 800; the tug is 1,040 x 430 x 373
-and lies in it nose inward). Two arms at the mouth, a lamp at each one's root and tip, four lamps at the mouth's
-corners, two on the back wall and a beacon over the mouth. The mark and the terms are worked out as the ark's are
-(`ark.py`, `dock()`): the tug's middle where its boxes are as far from the back wall as from the mouth and from
+2,000 deep, 912 wide (along the spine) and 800 high (the tug is 1,040 x 430 x 373
+and lies in it nose inward; the ark has no bay, the tug lies alongside her airlock). Two arms at the mouth, a lamp at each one's root and tip, four lamps at the mouth's
+corners, two on the back wall and a beacon over the mouth. The mark is worked out in `stations.py`, `dock()`:
+the tug's middle where its boxes are as far from the back wall as from the mouth and from
 the floor as from the roof, turned a quarter to the left of the station's own attitude, with the ark's
 `tolerance`, `approach`, `speed`, `lined` and `hold`. The tug comes in from the station's right, along the boom's
 line, between the arms. The way in is clear of every box for 24,000 units out from the mouth (a test and

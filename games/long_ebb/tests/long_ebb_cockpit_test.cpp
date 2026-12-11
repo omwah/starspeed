@@ -30,6 +30,7 @@
 #include <algorithm>
 #include <array>
 #include <cctype>
+#include <chrono>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -1901,13 +1902,16 @@ TEST(long_ebb_cockpit, the_packs_nineteen_bodies_load_through_the_games_glTF_rea
                                                         double{p[2]} * p[2]));
         }
         triangles[entry.at("name").get<std::string>()] = count;
-        // (The pack's rule: a sun, the ark, a station and the comet's tails under 2,000 triangles,
-        // a world under 20,000, and at most 64 colours a file; no point further than the list's
-        // radius, which is what the body's size on the picture is worked from.)
+        // (The pack's rule: a sun, a station and the comet's tails under 2,000 triangles, a world
+        // under 20,000, the ark, whose rows of windows are a window each, under 3,500, and at most
+        // 64 colours a file; no point further than the list's radius, which is what the body's
+        // size on the picture is worked from.)
         const std::string body = entry.at("name").get<std::string>();
         const bool world = body != "ark" && body != "shepherd_tail" && !body.ends_with("_sun") &&
                            !body.ends_with("_station");
-        EXPECT_LT(count, world ? 20000 : 2000) << file;
+        EXPECT_LT(count, world ? 20000 : body == "ark" ? 3500 : 2000) << file;
+        if (body == "ark")
+            EXPECT_GT(count, 3000) << "she has her rows of windows";
         EXPECT_LE(model->meshes.size(), 64u) << file;
         EXPECT_GT(count, 100) << file;
         // A world's ball is cut fine, so that its ground is drawn by its faces: at rest a face
@@ -2635,7 +2639,7 @@ TEST(long_ebb_cockpit, fights_with_the_ark_in_the_arena_leave_no_ship_inside_her
             inside += near_ark.inside;
             // (A frame may leave a ship a fine unit into a box, by the rounding of its turn after
             // it was put out: never as much as a whole unit, and in few of the 900 frames; a
-            // hammer that turns along her drum is so left in nine.)
+            // hammer that turns along her hull is so left in nine.)
             EXPECT_LT(near_ark.deepest, 256) << "a ship was left in her boxes";
             // (A spark that keeps its velocity slides along her a little longer.)
             EXPECT_LE(near_ark.touching, 20);
@@ -2811,7 +2815,9 @@ TEST(long_ebb_cockpit,
     // was 1,826 units long and 10,100 off (some 180 of the picture's pixels, and 60 high).
     EXPECT_GT(right - left, 2 * world.radius);
     EXPECT_GT(right - left, 360);
-    EXPECT_GT(bottom - top, 400) << "(her ring and her mast, seen from off her bow)";
+    // (Her great ring, 13,400 units across, seen from off her bow, is the height of her: 396
+    // of the picture's pixels. The mast's head is under the ring's top from there.)
+    EXPECT_GT(bottom - top, 380) << "(her ring, seen from off her bow)";
 }
 
 TEST(long_ebb_cockpit, the_ark_is_drawn_in_the_fights_space_and_grows_as_the_tug_nears) {
@@ -2850,6 +2856,53 @@ TEST(long_ebb_cockpit, the_ark_is_drawn_in_the_fights_space_and_grows_as_the_tug
         EXPECT_GT(shown, last) << "she grows as the tug nears: " << away;
         last = shown;
         shoot(p, "ark_approach_" + std::to_string(static_cast<int>(away)) + ".png");
+        if (std::getenv("EBB_PROBE_REPORT")) {
+            // What a frame's picture costs with her in view and without her, from here.
+            const auto cost = [](cockpit_game& g) {
+                const auto begun = std::chrono::steady_clock::now();
+                for (int n = 0; n < 40; ++n)
+                    (void)g.walk->picture();
+                return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() -
+                                                                 begun)
+                           .count() /
+                       40.0;
+            };
+            const double with_her = cost(with), bare = cost(without);
+            std::fprintf(stderr,
+                         "PROBE ark picture: %d units off, %.3f ms a frame with her, %.3f without "
+                         "(%d pixels of her)\n",
+                         static_cast<int>(away), with_her, bare, shown);
+        }
+    }
+    if (std::getenv("EBB_PROBE_REPORT")) {
+        // Broadside: 8,000 units off her right side, facing her middle, where she fills the
+        // window from side to side.
+        const auto off = games::combat::wide::rotate(scenery_of(*a)[1]->facing,
+                                                     {std::int64_t{8000} * 256, 0, 0});
+        for (auto* g : {&with, &without}) {
+            auto& world = wide_world_of(*(g == &with ? a : b));
+            world.bodies[0].at =
+                world.bodies[0].previous = {static_cast<std::int32_t>(ark_at.x + off.x),
+                                            static_cast<std::int32_t>(ark_at.y + off.y),
+                                            static_cast<std::int32_t>(ark_at.z + off.z)};
+            aim_tug_at(world, ark_at);
+            g->walk->run_ticks(12);
+        }
+        const auto frame_of = [](cockpit_game& g) {
+            const auto begun = std::chrono::steady_clock::now();
+            for (int n = 0; n < 40; ++n)
+                (void)g.walk->picture();
+            return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() -
+                                                             begun)
+                       .count() /
+                   40.0;
+        };
+        const double with_her = frame_of(with), bare = frame_of(without);
+        std::fprintf(stderr,
+                     "PROBE ark picture: broadside 8000 units off, %.3f ms a frame with her, %.3f "
+                     "without\n",
+                     with_her, bare);
+        shoot(with.walk->picture(), "ark_broadside_8000.png");
     }
     with.run.session->screens().pop();
     without.run.session->screens().pop();
@@ -2908,14 +2961,15 @@ TEST(long_ebb_cockpit, flown_at_the_ark_from_the_arrival_the_tug_reaches_her_and
     EXPECT_GE(stopped_at, 0) << "it came to her hull";
     // (Flown at her middle from the arrival, which is off her bow, it meets her hull with its own
     // bow, which is 534 units ahead of its middle: well inside where a sphere would hold it, and
-    // not at her middle, which is 2,155 units inside her drum.)
+    // not at her middle, which is 1,768 units or more inside her hull (her back and her bottom
+    // are that far from her axis, her flanks 2,100).)
     EXPECT_LT(nearest, least - std::int64_t{5000} * 256) << "a sphere is not what stopped it";
-    EXPECT_GT(nearest, std::int64_t{2155} * 256);
-    // No tunnelling: the tug's pace is less than her thinnest box a frame (her spokes and her
-    // arms are some 300 units through). At the old top speed it was a ninth of that (the bound
-    // was 100 units a frame); at the shipped speed a frame of the tug at its top is 259 units, a
-    // little less than the box, and the checks above (in none of her boxes in any frame, and at
-    // rest on her hull) are what say that it did not go through.
+    EXPECT_GT(nearest, std::int64_t{1768} * 256);
+    // No tunnelling: the tug's pace is less than her thinnest box a frame (her mast and the
+    // boom's end are some 300 units through, her spokes 400). At the old top speed it was a ninth
+    // of that (the bound was 100 units a frame); at the shipped speed a frame of the tug at its top
+    // is 259 units, a little less than the box, and the checks above (in none of her boxes in any
+    // frame, and at rest on her hull) are what say that it did not go through.
     EXPECT_LT(fastest, std::int64_t{300} * 256);
     // The world is far from her: 28,000 units, where this pack's bodies are in the fight's space.
     EXPECT_GT(units_away(bodies[0]->at) - 5000.0, 10000.0);
@@ -3012,14 +3066,14 @@ TEST(long_ebb_cockpit, the_arks_boxes_hold_her_hull_and_leave_her_gaps_open) {
     const auto& ark = record.at("scenery").at("second").at("places").at("harbour");
     const auto boxes = games::supply::read_hit_box_list(ark.at("hull"), "cockpit.json", "'hull'");
     ASSERT_TRUE(boxes.has_value());
-    EXPECT_EQ(boxes->size(), 63u);
+    EXPECT_EQ(boxes->size(), 64u);
     const auto hull = wide::shape_of(std::span<const games::combat::hit_box>(*boxes), ark_radius);
-    // Every box is within her model's circle, or little beyond it (her tips are 15,526 off; the
+    // Every box is within her model's circle, or little beyond it (her ends are 15,525 off; the
     // bound is counted from each box's middle and half diagonal, so it is a little over).
     EXPECT_LT(hull.bound, std::int64_t{ark_radius} * 11 / 10 * 256);
-    // A probe of two units' half side, square to her, at places of her model (tools/ark.py: one
-    // unit of hers is 2,210 here, her middle is the middle of her length, x is to her right, y to
-    // her bow and z up).
+    // A probe of two units' half side, square to her, at places of her model (tools/ark_mk2.py:
+    // one unit of hers is 2,210 here, her middle is the middle of her length, x is to her right,
+    // y to her bow and z up).
     const auto probe = wide::shape_of({}, 2);
     const auto touched = [&](int x, int y, int z) {
         wide::pose at;
@@ -3031,51 +3085,71 @@ TEST(long_ebb_cockpit, the_arks_boxes_hold_her_hull_and_leave_her_gaps_open) {
         int x, y, z;
     };
     const place solid[] = {
-        {"the drum's top amidships", 0, 5000, 2100},
-        {"the drum's side, a fourteenth of a turn up", 1900, -3000, 900},
-        {"the stern band", 0, -11000, 2450},
-        {"the drive's bells", 0, -14500, 1500},
-        {"the bow's cone", 0, 13000, 800},
-        {"the bow's ball", 0, 14300, 0},
-        {"the spike", 0, 15300, 0},
-        {"the ring, an eighth up from her right", 3750, 2928, 3750},
-        {"the ring, at its top", 0, 2928, 5300},
-        {"the ring, low on her right", 4984, 2928, -1814},
-        {"the ring, low on her left", -4984, 2928, -1814},
-        {"the spoke up and to her right", 1363, 2928, 3224},
-        {"the spoke to her left and up", -3224, 2928, 1363},
-        {"the spoke to her right and down", 3224, 2928, -1363},
-        {"the spoke down and to her left", -1363, 2928, -3224},
-        {"the mast and its sail", 0, 6906, 6000},
-        {"the mast's tip", 0, 6906, 11500},
-        {"the cradle's floor under the bay", 0, 497, -3450},
-        {"the cradle's roof over the bay", 0, 497, -2300},
-        {"the bay's back wall", -1000, 497, -2900},
-        {"the bay's after end", 500, -400, -2900},
-        {"the bay's forward end", 500, 1500, -2900},
-        {"the cradle's after arm", 2155, -939, -3790},
-        {"the cradle's forward arm", 2155, 1934, -3790},
+        {"her right flank abaft the airlock", 2090, -3000, 0},
+        {"her left flank", -2090, 3000, 500},
+        {"her back", 0, -6500, 1760},
+        {"her bottom", 0, 10500, -1760},
+        {"her right shoulder", 1700, -3000, 1320},
+        {"her left shoulder", -1700, 6000, 1320},
+        {"her right bilge", 1700, 3000, -1320},
+        {"her left bilge", -1700, -3000, -1320},
+        {"her flank where the wound is (the wound is not open)", 2090, 8000, 300},
+        {"the band abaft the airlock", 2185, -1238, 0},
+        {"the band before the airlock", 2185, 2873, 0},
+        {"the after deckhouse", 0, -4000, 2150},
+        {"its second tier", 0, -4000, 2400},
+        {"the forward deckhouse", 0, 4500, 2150},
+        {"the deckhouse on her bow", 0, 12400, 2100},
+        {"the keel under her", 0, 0, -2150},
+        {"the bow, its first step", 1900, 12000, 0},
+        {"the bow, its last step", 0, 14500, 700},
+        {"her nose", 0, 15400, -300},
+        {"the airlock's collar", 2135, 818, 0},
+        {"the collar's forward edge", 2135, 1400, 0},
+        {"the hub", 0, -8398, 2300},
+        {"the ring, an eighth up from her right", 4454, -8398, 4454},
+        {"the ring, at its top", 0, -8398, 6298},
+        {"the ring, low on her left", -5612, -8398, -2859},
+        {"the spoke up", 0, -8398, 4000},
+        {"the spoke down", 0, -8398, -4000},
+        {"the spoke to her right", 4000, -8398, 0},
+        {"the spoke to her left", -4000, -8398, 0},
+        {"the mast's mount, beside the mast", 900, -331, 2000},
+        {"the mount, higher", 400, -331, 3500},
+        {"the mast over the sail", 0, -331, 7000},
+        {"the mast's cap", 0, -331, 7600},
+        {"the furled sail", 0, 3000, 5415},
+        {"the boom's end", 0, 7000, 5500},
+        {"the upper bell", 0, -15000, 2300},
+        {"the lower bell", 0, -15000, -2300},
+        {"the bell on her right", 2300, -15000, 0},
+        {"the bell on her left", -2300, -15000, 0},
+        {"the upper nacelle", 0, -11000, 1500},
+        {"the drive's core, between the nacelles", 700, -12000, 700},
     };
     for (const auto& p : solid)
         EXPECT_TRUE(touched(p.x, p.y, p.z)) << p.what;
     // What a sphere of her radius would shut and her boxes leave open.
     const place open[] = {
-        {"the middle of the tug bay", 105, 497, -2900},
-        {"the bay by its back wall", -850, 497, -2900},
-        {"the bay under its roof, by its forward end", 500, 900, -2550},
-        {"the bay over its floor, by its after end", 500, 90, -3250},
-        {"the bay's mouth", 1100, 497, -2900},
-        {"before the mouth, between the arms", 2500, 497, -2900},
-        {"between the drum and the ring", 2600, 2928, 2600},
-        {"where a spoke would be were she mirrored", 3224, 2928, 1363},
-        {"where a spoke would be were she mirrored", -1363, 2928, 3224},
-        {"where an arm would be on her left", -2155, -939, -3790},
-        {"abaft the ring", 3750, 2028, 3750},
-        {"before the ring", 3750, 3828, 3750},
-        {"under her at the mast's place", 0, 6906, -6000},
-        {"over the drum amidships", 0, 0, 5000},
+        {"where the tug lies at the airlock", 2529, 832, -28},
+        {"between the tug and the collar", 2250, 832, 0},
+        {"off her flank before the collar", 2135, 1700, 0},
+        {"off her flank over the collar", 2135, 818, 800},
+        {"off her right flank by the wound", 2300, 8000, 0},
+        {"off her right flank between the bands", 2185, 0, 600},
+        {"over her back, between the after deckhouse and the mount", 0, -1850, 2300},
+        {"over her back, under the sail", 0, 3000, 3200},
+        {"over the sail", 0, 3000, 6800},
+        {"beside the mast, over the mount", 900, -331, 5000},
+        {"under her keel, where the old hall was", 119, 497, -2928},
+        {"under her at the mast's place", 0, -331, -6000},
+        {"between the hub and the ring", 3000, -8398, 3000},
+        {"abaft the ring", 4454, -9400, 4454},
+        {"before the ring", 4454, -7300, 4454},
+        {"between two bells", 1800, -15000, 1800},
+        {"astern of the bells", 0, -15700, 0},
         {"off her right side", 8000, 0, 0},
-        {"ahead of the spike", 0, 16000, 0},
+        {"ahead of her nose", 0, 16000, 0},
     };
     for (const auto& p : open) {
         EXPECT_FALSE(touched(p.x, p.y, p.z)) << p.what;
@@ -3083,12 +3157,16 @@ TEST(long_ebb_cockpit, the_arks_boxes_hold_her_hull_and_leave_her_gaps_open) {
                   std::int64_t{ark_radius} * ark_radius)
             << p.what << " is in the sphere";
     }
-    // The docking place is in the bay, and the tug as it lies there touches none of her boxes:
-    // the approach's leave to pass her hull is not what lets it lie there.
+    // The docking place is beside the airlock, and the tug as it lies there touches none of her
+    // boxes: the approach's leave to pass her hull is not what lets it lie there.
     const auto& dock = ark.at("dock");
-    EXPECT_EQ(dock.at("at"), (json{119, 497, -2928}));
+    EXPECT_EQ(dock.at("at"), (json{2529, 832, -28}));
+    EXPECT_EQ(dock.at("turn"), (json{-32768, 0, 0}));
     EXPECT_EQ(dock.at("tolerance"), 40);
+    EXPECT_EQ(dock.at("approach"), 120);
+    EXPECT_EQ(dock.at("speed"), 2);
     EXPECT_EQ(dock.at("lined"), 2048) << "(eleven degrees)";
+    EXPECT_EQ(dock.at("hold"), 15);
     const auto turn = [&](std::size_t k) {
         return static_cast<wide::angle>(
                    static_cast<std::uint16_t>(dock.at("turn").at(k).get<int>()))
@@ -3103,40 +3181,45 @@ TEST(long_ebb_cockpit, the_arks_boxes_hold_her_hull_and_leave_her_gaps_open) {
                  dock.at("at").at(2).get<int>() * 256};
     docked.facing = wide::from_angles(turn(0), turn(1), turn(2));
     EXPECT_FALSE(wide::touch(tug, docked, hull, wide::pose{}).hit);
-    // (Its nose is to her left and its up is hers.)
-    EXPECT_LT(docked.facing[1], -wide::one + 1024);
+    // (Its nose is to her stern, its up is hers, and so its right side is to her.)
+    EXPECT_LT(docked.facing[4], -wide::one + 1024);
     EXPECT_GT(docked.facing[8], wide::one - 1024);
-    // The tug is 1,040 long, 430 wide and 373 high and the bay 2,000 deep, 900 wide and 800 high:
-    // it lies inside with 480 units to the back wall and to the mouth, 235 to each end and 213 to
-    // the floor and the roof. Moved by less than that it is clear, and by more it is in a wall.
+    EXPECT_LT(docked.facing[0], -wide::one + 1024);
+    // The tug is 1,040 long, 430 wide and 373 high. It lies alongside her right flank, which is
+    // 2,100 units from her axis: its right side, 215 from its middle, is 170 units off the face
+    // of the airlock's collar (x 2,144; the collar is 1,326 long and high about y 818, z 0, and
+    // the tug's boxes are as far before the airlock's middle as abaft it and as far above it as
+    // below). Moved toward her by less than that it is clear, and by more it is in the collar.
     const auto moved = [&](int x, int y, int z) {
         auto at = docked;
         at.at.x += x * 256, at.at.y += y * 256, at.at.z += z * 256;
         return wide::touch(tug, at, hull, wide::pose{}).hit;
     };
-    struct shift {
-        const char* what;
-        int x, y, z, room;
-    };
-    for (const auto& m :
-         {shift{"the back wall", -1, 0, 0, 480}, shift{"the forward end", 0, 1, 0, 235},
-          shift{"the after end", 0, -1, 0, 235}, shift{"the roof", 0, 0, 1, 213},
-          shift{"the floor", 0, 0, -1, 213}}) {
-        EXPECT_FALSE(moved(m.x * (m.room - 8), m.y * (m.room - 8), m.z * (m.room - 8))) << m.what;
-        EXPECT_TRUE(moved(m.x * (m.room + 8), m.y * (m.room + 8), m.z * (m.room + 8))) << m.what;
-    }
-    // The way out of the mouth, to her right, is clear all along; with the tolerance's 40 units
-    // and the eleven degrees of a docked tug it is still clear of every wall.
+    EXPECT_FALSE(moved(-(170 - 8), 0, 0)) << "the collar";
+    EXPECT_TRUE(moved(-(170 + 8), 0, 0)) << "the collar";
+    // Nothing else of hers is near it: it is clear all the way out to her right, all the way
+    // toward her bow, down her right side (the way it comes in by: past the band before the
+    // airlock, the wound, the band at her bow and the bow itself), and a long way up, down and
+    // toward her stern.
     for (int out = 0; out <= 6000; out += 250)
         EXPECT_FALSE(moved(out, 0, 0)) << out << " units out of the mark to her right";
+    for (int ahead = 0; ahead <= 24000; ahead += 250)
+        EXPECT_FALSE(moved(0, ahead, 0)) << ahead << " units from the mark toward her bow";
+    for (int off = 0; off <= 3000; off += 250) {
+        EXPECT_FALSE(moved(0, 0, off)) << off << " units over the mark";
+        EXPECT_FALSE(moved(0, 0, -off)) << off << " units under the mark";
+        EXPECT_FALSE(moved(0, -off, 0)) << off << " units from the mark toward her stern";
+    }
+    // With the tolerance's 40 units (toward her, and along her and up or down) and the eleven
+    // degrees of a docked tug it is still clear of the collar and of her flank.
     for (const int yaw : {-2048, 2048})
         for (const int pitch : {-2048, 2048})
             for (const int side : {-40, 40}) {
                 auto at = docked;
                 at.facing = wide::from_angles(
-                    static_cast<wide::angle>(static_cast<std::uint16_t>(-16384 + yaw)) << 16,
+                    static_cast<wide::angle>(static_cast<std::uint16_t>(-32768 + yaw)) << 16,
                     static_cast<wide::angle>(static_cast<std::uint16_t>(pitch)) << 16, 0);
-                at.at.y += side * 256, at.at.z += side * 256;
+                at.at.x -= 40 * 256, at.at.y += side * 256, at.at.z += side * 256;
                 EXPECT_FALSE(wide::touch(tug, at, hull, wide::pose{}).hit)
                     << yaw << " " << pitch << " " << side;
             }
@@ -3196,7 +3279,8 @@ TEST(long_ebb_cockpit, the_three_stations_are_larger_than_the_ark_and_each_has_b
         EXPECT_TRUE(touched(0, 0, 0)) << s.system << ": its spine";
         EXPECT_TRUE(touched(s.chord_end[0], s.chord_end[1], s.chord_end[2])) << s.system;
         EXPECT_FALSE(touched(s.open[0], s.open[1], s.open[2])) << s.system;
-        // The bay is the ark's and more: 2,000 deep, 912 wide and 800 high, open to the right.
+        // The bay is 2,000 deep, 912 wide and 800 high, open to the right (the tug is 1,040 long,
+        // 430 wide and 373 high).
         const auto bay = body.at("bay").get<std::array<std::array<int, 2>, 3>>();
         EXPECT_EQ(bay[0][1] - bay[0][0], 2000) << s.system;
         EXPECT_EQ(bay[1][1] - bay[1][0], 912) << s.system;
@@ -3249,26 +3333,31 @@ TEST(long_ebb_cockpit, the_three_stations_are_larger_than_the_ark_and_each_has_b
     }
 }
 
-TEST(long_ebb_cockpit, flown_in_from_her_right_the_tug_docks_in_the_bay_of_the_arks_cradle) {
+TEST(long_ebb_cockpit, flown_in_from_her_right_the_tug_docks_alongside_at_the_arks_airlock) {
     SKIP_WITHOUT_LARGE_FILES();
     namespace wide = games::combat::wide;
     struct flight {
         bool flown = false, docked = false;
-        std::int64_t from_mark = 0;   ///< the tug's middle from the mark at the end (fine units)
-        std::int64_t from_middle = 0; ///< and from her middle
-        std::int64_t sphere = 0;      ///< how near her middle the sphere would have let it come
+        std::int64_t from_mark = 0;    ///< the tug's middle from the mark at the end (fine units)
+        std::int64_t from_middle = 0;  ///< and from her middle
+        std::int64_t sphere = 0;       ///< how near her middle the sphere would have let it come
+        std::int64_t out_at_first = 0; ///< how far to her right of the mark it began (units)
         std::string banner;
         int frames = 0, said = 0;
+        int swayed = 0;                      ///< frames in which the thruster to its right was held
         int in_a_box = 0;                    ///< frames in which its boxes were in one of hers
         std::array<std::int64_t, 3> rests{}; ///< where its middle rests in her frame (units)
     };
-    // The pack as it ships, or changed, with the tug put 6,000 units to her right of the docking
-    // place (5,000 before the bay's mouth), lying as the place asks, still; then flown by the
-    // throttle alone: opened, shut when what is left is what the engines need to stop in, and a
-    // step of the key to creep the last of the way.
-    // (With `shots`, and EBB_COCKPIT_SHOTS set, pictures are written on the way: the bay from
-    // 3,000 units out, the tug's own view as it is told it has docked, and the tug in the bay as
-    // a craft it has launched sees it from before the mouth.)
+    // The pack as it ships, or changed, with the tug put off her right side: 1,000 units farther
+    // out to her right than the docking place and 6,000 units before it (toward her bow), lying
+    // as the place asks (its nose to her stern, its right side to her), still. Then flown as a
+    // pilot flies it. Down her side by the throttle alone: opened, shut when what is left is what
+    // the engines need to stop in, and a step of the key to creep the last of the way, to where
+    // the airlock is abeam. Then in from her right by the thruster to its right (the D key): held
+    // until what is left is what the speed it has given fades in, and let go.
+    // (With `shots`, and EBB_COCKPIT_SHOTS set, pictures are written on the way: her side from
+    // 3,000 units out, the tug's own view as it is told it has docked, and the tug at the airlock
+    // as a craft it has launched sees it from off her side.)
     const auto fly = [](const char* saves, const std::function<void(json&)>& change, bool shots) {
         flight out;
         cockpit_game game(saves, bodies::live, change);
@@ -3293,51 +3382,91 @@ TEST(long_ebb_cockpit, flown_in_from_her_right_the_tug_docks_in_the_bay_of_the_a
                        static_cast<std::uint16_t>(dock.at("turn").at(k).get<int>()))
                    << 16;
         };
-        const auto mark =
-            from_the_arks_frame(*ark, dock.at("at").at(0).get<int>(),
-                                dock.at("at").at(1).get<int>(), dock.at("at").at(2).get<int>());
+        const int mark_x = dock.at("at").at(0).get<int>(), mark_y = dock.at("at").at(1).get<int>(),
+                  mark_z = dock.at("at").at(2).get<int>();
+        const auto mark = from_the_arks_frame(*ark, mark_x, mark_y, mark_z);
+        // (Where the airlock is abeam: 1,000 units to her right of the mark.)
+        const auto abeam = from_the_arks_frame(*ark, mark_x + 1000, mark_y, mark_z);
         const auto aim = wide::multiply(ark->facing, wide::from_angles(turn(0), turn(1), turn(2)));
         auto& tug = world.bodies[0];
         const auto back = wide::rotate(aim, {0, -std::int64_t{6000} * 256, 0});
-        tug.at = tug.previous = {static_cast<std::int32_t>(mark.x + back.x),
-                                 static_cast<std::int32_t>(mark.y + back.y),
-                                 static_cast<std::int32_t>(mark.z + back.z)};
+        tug.at = tug.previous = {static_cast<std::int32_t>(abeam.x + back.x),
+                                 static_cast<std::int32_t>(abeam.y + back.y),
+                                 static_cast<std::int32_t>(abeam.z + back.z)};
         tug.set_facing(aim);
         tug.drift = {}, tug.speed = 0, tug.spin = {};
         out.sphere = std::int64_t{ark_radius} * 256 + world.shape_of_body(0).bound;
         const auto hull = hull_of_the_ark();
         const wide::pose ark_pose{ark->at, ark->facing};
+        // How far the tug's middle is to her right of the mark (fine units).
+        const auto to_her_right = [&] {
+            const auto own = wide::unrotate(ark->facing, {std::int64_t{tug.at.x} - ark->at.x,
+                                                          std::int64_t{tug.at.y} - ark->at.y,
+                                                          std::int64_t{tug.at.z} - ark->at.z});
+            return own.x - std::int64_t{mark_x} * 256;
+        };
+        out.out_at_first = to_her_right() / 256;
         if (!press(*game.walk, "key:+")) // (full throttle; the assist is on)
             return out;
         out.flown = true;
-        bool approach_shot = false;
+        bool approach_shot = false, swaying = false, held = false;
         dock_hand hand;
+        std::int64_t nearest = fine_between(tug.at, abeam), before = 0, least = 0;
+        int stalled = 0;
         for (; out.frames < 2400; ++out.frames) {
             game.walk->run_ticks(4);
             out.in_a_box +=
                 wide::touch(world.shape_of_body(0), world.pose_of(0), hull, ark_pose).hit;
             if (cockpit->banner() == "Docked with the ark.") {
                 if (shots && !out.docked)
-                    shoot(game.walk->picture(), "ark_dock_docked_from_the_tug.png");
+                    shoot(game.walk->picture(), "ark_airlock_docked_from_the_tug.png");
                 out.docked = true;
                 ++out.said;
             }
             const auto v = world.velocity_of(tug);
             const std::int64_t pace = wide::length({v.x, v.y, v.z});
-            const std::int64_t left = fine_between(tug.at, mark);
-            if (shots && !approach_shot && left <= std::int64_t{3000} * 256) {
+            if (shots && !approach_shot && fine_between(tug.at, mark) <= std::int64_t{3000} * 256) {
                 approach_shot = true;
-                shoot(game.walk->picture(), "ark_dock_approach_3000.png");
+                shoot(game.walk->picture(), "ark_airlock_approach_3000.png");
             }
-            hand.step(*game.walk, world, left, pace);
-            if (hand.done(pace))
+            if (!swaying) {
+                // Down her side, to where the airlock is abeam.
+                const std::int64_t left = fine_between(tug.at, abeam);
+                hand.step(*game.walk, world, left, pace);
+                nearest = std::min(nearest, left);
+                // (Kept from her side by a hull that is not hers, it only goes by: it is given up.)
+                if (left > nearest + std::int64_t{2000} * 256)
+                    break;
+                if (hand.done(pace)) {
+                    swaying = true;
+                    least = before = to_her_right();
+                }
+                continue;
+            }
+            // In from her right. The speed the thruster has given fades by `thruster_settle`
+            // thousandths a frame once the key is let go, so it carries the tug 1000 / 80 = 12.5
+            // times a frame's way: the key is held while more than that, and three units, is left.
+            const std::int64_t left = to_her_right();
+            const std::int64_t way = std::max<std::int64_t>(before - left, 0);
+            const bool want = left > 12 * way + std::int64_t{3} * 256;
+            if (want != held) {
+                game.walk->feed(key("key:d", want));
+                held = want;
+            }
+            out.swayed += held;
+            stalled = left < least - 64 ? 0 : stalled + 1;
+            least = std::min(least, left);
+            before = left;
+            if ((!held && pace == 0) || stalled > 120)
                 break;
         }
+        if (held)
+            game.walk->feed(key("key:d", false));
         for (int rest = 0; rest < 60; ++rest) {
             game.walk->run_ticks(4);
             const bool told = cockpit->banner() == "Docked with the ark.";
             if (shots && told && !out.docked)
-                shoot(game.walk->picture(), "ark_dock_docked_from_the_tug.png");
+                shoot(game.walk->picture(), "ark_airlock_docked_from_the_tug.png");
             out.docked = out.docked || told;
         }
         out.banner = cockpit->banner();
@@ -3347,17 +3476,17 @@ TEST(long_ebb_cockpit, flown_in_from_her_right_the_tug_docks_in_the_bay_of_the_a
                                                       std::int64_t{tug.at.y} - ark->at.y,
                                                       std::int64_t{tug.at.z} - ark->at.z});
         out.rests = {own.x / 256, own.y / 256, own.z / 256};
-        if (shots && std::getenv("EBB_COCKPIT_SHOTS") && press(*game.walk, "key:f")) {
-            // A craft is launched and flown, and put before the mouth, a little forward and above,
-            // looking at the tug.
+        if (shots && std::getenv("EBB_COCKPIT_SHOTS") && press(*game.walk, "key:h")) {
+            // A craft is launched and flown, and put off her right side, forward of the tug and
+            // above it, looking at the tug: near, and from far enough to see her length.
             game.walk->run_ticks(8);
             if (const int craft = world.viewpoint; craft >= 2) {
                 for (const auto& [name, x, y, z] :
-                     {std::tuple{"ark_dock_tug_inside.png", 3400, 1100, -2500},
-                      std::tuple{"ark_dock_tug_inside_far.png", 9000, 2500, -1500}}) {
+                     {std::tuple{"ark_airlock_tug_alongside.png", 2600, 1900, 900},
+                      std::tuple{"ark_airlock_tug_alongside_far.png", 9000, 6500, 3200}}) {
                     auto& eye = world.bodies[static_cast<std::size_t>(craft)];
                     eye.at = eye.previous =
-                        from_the_arks_frame(*ark, dock.at("at").at(0).get<int>() + x, y, z);
+                        from_the_arks_frame(*ark, mark_x + x, mark_y + y, mark_z + z);
                     const std::int64_t dx = (std::int64_t{tug.at.x} - eye.at.x) / 256,
                                        dy = (std::int64_t{tug.at.y} - eye.at.y) / 256,
                                        dz = (std::int64_t{tug.at.z} - eye.at.z) / 256;
@@ -3375,17 +3504,24 @@ TEST(long_ebb_cockpit, flown_in_from_her_right_the_tug_docks_in_the_bay_of_the_a
     };
     const auto real = fly("starspeed_long_ebb_dock_real", {}, true);
     ASSERT_TRUE(real.flown);
+    EXPECT_NEAR(real.out_at_first, 1000, 1) << "it began 1,000 units to her right of the mark";
+    EXPECT_GT(real.swayed, 100) << "it came in from her right by its thruster";
     EXPECT_TRUE(real.docked) << "the console said: " << real.banner;
     EXPECT_LE(real.from_mark, std::int64_t{40} * 256) << "within the dock's tolerance";
-    EXPECT_EQ(real.in_a_box, 0) << "it flew into the bay and touched no wall";
-    // It rests inside the bay (x -895 to 1,105 from her middle to her right, y 47 to 947 along
-    // her, z -3,300 to -2,500), all of its 1,040 by 430 by 373 within the walls.
-    EXPECT_GT(real.rests[0] - 534, -895);
-    EXPECT_LT(real.rests[0] + 506, 1105);
-    EXPECT_GT(real.rests[1] - 215, 47);
-    EXPECT_LT(real.rests[1] + 215, 947);
-    EXPECT_GT(real.rests[2] - 159, -3300);
-    EXPECT_LT(real.rests[2] + 214, -2500);
+    EXPECT_EQ(real.in_a_box, 0)
+        << "it flew down her side and in to the airlock and touched nothing";
+    // It rests alongside her right flank at the airlock. Its right side, 215 units from its
+    // middle, is off the face of the airlock's collar (x 2,144) by the 170 units the mark gives
+    // it, give or take the tolerance; it lies along her, nose to her stern (534 units ahead of its
+    // middle, 506 behind), across the whole of the hatch (y 376 to 1,260 along her); and the
+    // hatch's middle, at the height of her axis, is between its keel (159 under its middle) and
+    // its back (214 over).
+    EXPECT_GE(real.rests[0] - 215, 2144 + 170 - 40);
+    EXPECT_LE(real.rests[0] - 215, 2144 + 170 + 40);
+    EXPECT_LT(real.rests[1] - 534, 376);
+    EXPECT_GT(real.rests[1] + 506, 1260);
+    EXPECT_LT(real.rests[2] - 159, 0);
+    EXPECT_GT(real.rests[2] + 214, 0);
     // The sphere is not what stops it: it lies far inside where a sphere would keep it.
     EXPECT_LT(real.from_middle, real.sphere - std::int64_t{500} * 256);
     // The same flight at a sphere of her radius (no boxes, the docking place kept): it is put out
@@ -3402,9 +3538,9 @@ TEST(long_ebb_cockpit, flown_in_from_her_right_the_tug_docks_in_the_bay_of_the_a
     EXPECT_GT(sphere.from_mark, std::int64_t{500} * 256);
     if (std::getenv("EBB_PROBE_REPORT"))
         std::fprintf(stderr,
-                     "PROBE dock: %d frames, %lld fine from the mark, %lld from her middle (the "
-                     "sphere: %lld); at the sphere %lld from the mark\n",
-                     real.frames, static_cast<long long>(real.from_mark),
+                     "PROBE dock: %d frames (%d with the thruster), %lld fine from the mark, %lld "
+                     "from her middle (the sphere: %lld); at the sphere %lld from the mark\n",
+                     real.frames, real.swayed, static_cast<long long>(real.from_mark),
                      static_cast<long long>(real.from_middle), static_cast<long long>(real.sphere),
                      static_cast<long long>(sphere.from_mark));
 }
@@ -3413,9 +3549,10 @@ TEST(long_ebb_cockpit, a_ship_in_front_of_the_ark_is_in_front_and_one_behind_her
     SKIP_WITHOUT_LARGE_FILES();
     const auto window = cockpit_window();
     const int species = 4;
-    // The tug 4,500 units off her right side, 6,000 forward of her middle (between her ring and
-    // her mast, where her drum is 2,210 in radius), facing her. 0: a ship 2,000 units nearer her
-    // than the tug; 1: one 4,500 off her left side, straight beyond her drum (9,000 from the tug:
+    // The tug 4,500 units off her right side, 6,000 forward of her middle (between the band
+    // before her airlock and her wound, where her flanks are 2,100 from her axis), facing her. 0:
+    // a ship 2,000 units nearer her than the tug; 1: one 4,500 off her left side, straight beyond
+    // her hull (9,000 from the tug:
     // a ship of a broken fleet is gone at 10,000); 2: no ship. With her (`ark`) or without.
     std::array<games::combat::wide::vec, 3> spots{};
     const auto picture = [&](int where, bool ark) {
@@ -4464,8 +4601,8 @@ TEST(long_ebb_cockpit, flown_in_from_its_right_the_tug_docks_in_the_bay_of_sheph
         int frames = 0, in_a_box = 0;
         std::array<std::int64_t, 3> rests{};
     };
-    // As the ark's: the tug put 6,000 units to the station's right of the docking place, lying as
-    // the place asks, still; flown by the throttle alone, opened, shut when what is left is what
+    // The tug put 6,000 units to the station's right of the docking place, lying as the place
+    // asks, still; flown by the throttle alone, opened, shut when what is left is what
     // the engines need to stop in, and a step of the key to creep the last of the way.
     const auto fly = [&](const char* saves, const std::function<void(json&)>& change) {
         flight out;

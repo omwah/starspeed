@@ -16,7 +16,7 @@ made, what they hold and what draws them is in tools/bodies3d.md.
 
 Blender is not used. A body is worked out here: a sphere of flat triangles whose points are moved
 (craters, a hollow, a lump), with rings, hoops, lanterns and tails built beside it; the ark's shape
-comes from ark.py and the stations' from stations.py. A world's ball is cut fine (some fifteen thousand faces), so that its ground,
+comes from ark_mk2.py (her pictures are still ark.py's: bodies3d.md) and the stations' from stations.py. A world's ball is cut fine (some fifteen thousand faces), so that its ground,
 its cloud, its seams and the lamps of its night side are drawn by its faces. Every face is given
 its colours from the palette by the same noise as the pictures (bodies.py, with a seed for each
 place): a colour run, which the game steps through as the face turns to the light, the first entry
@@ -32,6 +32,7 @@ sys.dont_write_bytecode = True
 import numpy as np
 
 import ark as A
+import ark_mk2 as A2
 import bodies as B
 import stations as T
 import suns as S
@@ -51,9 +52,11 @@ WORLDS = {place: "harbour_world" if place == "harbour" else place for place in P
 # origin. The set's list gives the game 100 units to 1 (see bodies3d.md for why that few).
 SCALE = 100
 # Under this many triangles a model, as the ships are; a world's ball is cut far finer, so that its
-# ground is drawn by its faces (WORLD_LIMIT).
+# ground is drawn by its faces (WORLD_LIMIT); and the ark, whose rows of windows are a window each, has a
+# number of her own (ARK_LIMIT, ark_mk2.py's).
 LIMIT = 2000
 WORLD_LIMIT = 20000
+ARK_LIMIT = A2.LIMIT
 # How often each edge of the twenty-sided solid is cut for a world's ball: 20 x FINE x FINE faces,
 # each some 3 units across where the world rests in the window.
 FINE = 28
@@ -92,13 +95,13 @@ for _place, _look in LOOKS.items():
 # LOOKS gives them), its disc's picture, its radius in the units of a world's, and where its middle
 # lies from the world's middle in those units as a level ship that faces the world sees it: to the
 # right, upward, and towards the ship. The ark's are ark.py's and her picture's (bodies.py): she
-# lies still.
+# lies still. Her hit boxes and her dock are her model's (ark_mk2.py).
 SECONDS = {
     "harbour": {"model": "ark", "picture": A.BODY["picture"], "body_radius": A.BODY["body_radius"],
                 "place": A.BODY["place"], "axis": B.ARK_VIEW["axis"], "light": B.LIGHTS[A.BODY["picture"]],
                 "turn_seconds": 0, "turned": B.ARK_VIEW["turned"],
-                # (her pull on a ship, tools/combat_feel.md; her own hit boxes and where the tug docks, ark.py)
-                "body_mass": A.MASS, "hull": A.hull(), "dock": A.DOCK},
+                # (her pull on a ship, tools/combat_feel.md; her own hit boxes and where the tug docks, ark_mk2.py)
+                "body_mass": A.MASS, "hull": A2.hull(), "dock": A2.DOCK},
 }
 # The three stations are second bodies too, each at its own people's system (stations.py has their places, boxes
 # and docks; tools/stations.md): no disc picture was made for them, and their boxes are in units of 16.
@@ -435,7 +438,7 @@ def harbour(frame, seed):
     pale dust laid along its parallels, a few old shallow basins and the long dry rift with its two
     arms as real shape, nothing built and no lamp: its night side is dark. Its ground is the
     picture's (bodies.py, with the picture's seed and in the world's own axes), so the two show the
-    same world. And the ark Patient Hand, crippled (ark.py has her shape), who lies near it: a face
+    same world. And the ark Patient Hand, crippled (ark_mk2.py has her shape), who lies near it: a face
     of hers is lit by the sun, a lamp shows one colour however it is lit."""
     r, ground_seed = 0.76, B.SEEDS["harbour"]
     dirs = icosphere(FINE)
@@ -457,7 +460,7 @@ def harbour(frame, seed):
             mats.append(lit("paint", tone[k] ** 0.62, night=entry("grey", 0.1)))
     world = Mesh()
     world.add(ground(dirs, r, moved - 0.05 * corners), mats, away_from=(0, 0, 0))
-    parts = A.build(1)
+    parts = A2.build(1)
     mesh = Mesh()
     tris = np.array(parts.tris)
     mats = [colours_of(mesh, mat) for mat in parts.mats]
@@ -757,7 +760,7 @@ def lowwater(frame, seed):
 
 
 def colours_of(mesh, mat):
-    """The colour run of a material as ark.py and stations.py give one: `lit` by the place's sun, a
+    """The colour run of a material as ark.py, ark_mk2.py and stations.py give one: `lit` by the place's sun, a
     `lamp` that gives light of its own, a `fire` (one colour however it is lit, with no glow about
     it), or `night`: lit by the sun, and a lamp's colour where it is turned from it."""
     if mat[0] == "lamp":
@@ -786,7 +789,7 @@ MAKERS = {"harbour": harbour, "margin": margin, "lectern": lectern, "anvil": anv
 
 def limit_of(model):
     """How many triangles a model stays under."""
-    return WORLD_LIMIT if model in WORLDS.values() else LIMIT
+    return WORLD_LIMIT if model in WORLDS.values() else ARK_LIMIT if model == "ark" else LIMIT
 
 
 def place_of(model):

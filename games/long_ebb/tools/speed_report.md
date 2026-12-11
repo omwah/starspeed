@@ -27,7 +27,7 @@ units to the metre.
   thrust it stops in 64 frames, 4.3 s (the turn at `player_turn_rate` 8192 a second takes 60 of
   them), 758 units.
 - The bases are where the tug arrives from, in units (`content/cockpit.json`): the Ark 38,021 to her
-  middle, Lectern, Anvil and Shepherd 100,000 each. The dock marks are at 38,562 (Ark), 85,509
+  middle, Lectern, Anvil and Shepherd 100,000 each. The dock marks are at 36,647 (Ark, beside her airlock), 85,509
   (Lectern), 115,374 (Anvil) and 96,119 (Shepherd): the farthest thing the tug flies to is Anvil's
   dock. (`resting` 50,000 and `arrival` 400,000 of the cockpit's `distances` are how the world's
   picture is drawn, not distances flown; the world stands 25,000 off.)
@@ -68,12 +68,12 @@ Times are in seconds at 15 frames a second. "Pass" is the time at full throttle 
 tug has gone as far as the middle of the base, or as its dock mark (flying straight, never braking).
 "Arrive" is the time to come to rest as near the mark as whole frames of full throttle allow without
 passing it (the throttle cut as late as it can be, or the tug turned about for the burn); it stops
-short of the mark by at most 22 units at 100 and 165 as shipped (1150; a pilot trims that with the
+short of the mark by at most 22 units at 100 and 176 as shipped (1150; a pilot trims that with the
 throttle).
 
 | | Middle | Dock mark | Pass the middle, at 100 | Pass the middle, as shipped (1150) | Pass the mark, at 100 | Pass the mark, as shipped | Arrive (cut), at 100 | Arrive (cut), as shipped | Arrive (turned about), as shipped |
 |---|---|---|---|---|---|---|---|---|---|
-| Ark | 38,021 | 38,562 | 114.4 | 11.5 | 116.0 | 11.7 | 118.9 | 14.6 | 13.7 |
+| Ark | 38,021 | 36,647 | 114.4 | 11.5 | 110.3 | 11.2 | 113.2 | 14.1 | 13.1 |
 | Lectern | 100,000 | 85,509 | 298.0 | 27.5 | 255.1 | 23.8 | 258.0 | 26.7 | 25.7 |
 | Anvil | 100,000 | 115,374 | 298.0 | 27.5 | 343.6 | 31.5 | 346.5 | 34.4 | 33.5 |
 | Shepherd | 100,000 | 96,119 | 298.0 | 27.5 | 286.5 | 26.5 | 289.4 | 29.4 | 28.5 |
@@ -91,7 +91,7 @@ throttle).
 **Acceptance: as shipped (1150) the farthest base is passed in 31.5 s (Anvil's dock mark: 5 percent over 30 s)
 and 27.5 s (the middle of the three at 100,000: 8 percent under), both within a tenth of 30 s.**
 Arriving at rest costs about three seconds more (34.4 s at Anvil's dock, 29.4 at Shepherd's, 26.7 at
-Lectern's, 14.6 at the Ark's): the thrust and the braking grow with the speed, so the tug is as
+Lectern's, 14.1 at the Ark's): the thrust and the braking grow with the speed, so the tug is as
 quick to stop as it was. 1100 puts Anvil's dock at 32.8 and 1200 puts the middle at 26.4 (12 percent
 under); 1150 is the one that keeps both within a tenth.
 
@@ -109,15 +109,15 @@ only. Times to pass and to arrive are at Anvil's dock, the farthest, and at the 
 
 | Setting | Thrust, catch-up | To the top | Stop from the top (cut) | Anvil: pass, arrive (cut), arrive (turned) | Ark: arrive (cut) |
 |---|---|---|---|---|---|
-| Top speed alone | 128, 64 | 34.7 s | 69.0 s, 133,903 | 47.2, 78.5, 64.3 | 45.5 |
-| Top speed alone, retro thrusters (`reverse_fraction` 1000, assist off: brakes with no turn at the whole thrust) | 128, 64 | 34.7 s | 34.5 s, 67,016 (retro; cut: 69.0 s, 133,903) | 47.2, 64.1 (retro; cut 78.5) | 37.2 (retro; cut 45.5) |
-| Thrust x2, catch-up as strong as the thrust | 256, 256 | 17.5 s | 17.3 s, 33,573 | 38.6, 47.1, 47.2 | 26.3 |
-| Thrust x4, catch-up as strong as the thrust | 512, 512 | 8.8 s | 8.7 s, 16,851 | 34.3, 38.5, 38.7 | 18.7 |
-| Thrust x8, catch-up as strong as the thrust | 1,024, 1,024 | 4.5 s | 4.3 s, 8,491 | 32.1, 34.2, 34.5 | 14.4 |
-| Thrust x16, catch-up as strong as the thrust | 2,048, 2,048 | 2.3 s | 2.2 s, 4,311 | 31.1, 32.1, 33.3 | 12.3 |
-| The switch at 1150 (thrust x11.5, catch-up half of it) | 1,472, 736 | 3.2 s | 6.0 s, 11,762 | 31.5, 34.4, 33.5 | 14.6 |
-| The switch at 1150 and catch-up as strong as the thrust | 1,472, 1,472 | 3.2 s | 3.0 s, 5,946 | 31.5, 32.9, 33.5 | 13.1 |
-| The switch at 1150, thrust x2 and catch-up as strong | 2,944, 2,944 | 1.7 s | 1.5 s, 3,039 | 30.7, 31.4, 31.9 | 11.6 |
+| Top speed alone | 128, 64 | 34.7 s | 69.0 s, 133,903 | 47.2, 78.5, 64.3 | 44.3 |
+| Top speed alone, retro thrusters (`reverse_fraction` 1000, assist off: brakes with no turn at the whole thrust) | 128, 64 | 34.7 s | 34.5 s, 67,016 (retro; cut: 69.0 s, 133,903) | 47.2, 64.1 (retro; cut 78.5) | 36.3 (retro; cut 44.3) |
+| Thrust x2, catch-up as strong as the thrust | 256, 256 | 17.5 s | 17.3 s, 33,573 | 38.6, 47.1, 47.2 | 25.6 |
+| Thrust x4, catch-up as strong as the thrust | 512, 512 | 8.8 s | 8.7 s, 16,851 | 34.3, 38.5, 38.7 | 18.3 |
+| Thrust x8, catch-up as strong as the thrust | 1,024, 1,024 | 4.5 s | 4.3 s, 8,491 | 32.1, 34.2, 34.5 | 13.9 |
+| Thrust x16, catch-up as strong as the thrust | 2,048, 2,048 | 2.3 s | 2.2 s, 4,311 | 31.1, 32.1, 33.3 | 11.8 |
+| The switch at 1150 (thrust x11.5, catch-up half of it) | 1,472, 736 | 3.2 s | 6.0 s, 11,762 | 31.5, 34.4, 33.5 | 14.1 |
+| The switch at 1150 and catch-up as strong as the thrust | 1,472, 1,472 | 3.2 s | 3.0 s, 5,946 | 31.5, 32.9, 33.5 | 12.6 |
+| The switch at 1150, thrust x2 and catch-up as strong | 2,944, 2,944 | 1.7 s | 1.5 s, 3,039 | 30.7, 31.4, 31.9 | 11.1 |
 
 Reading it: to arrive at rest at the farthest dock in 30 to 40 s with the top speed alone the thrust
 must be four to eight times today's (rows 4 and 5: 38.5 and 34.2 s) with the catch-up raised to
@@ -146,7 +146,7 @@ craft-to-tug ratios are as today; the shots, the turns and the distances are as 
 | Bolts (`bolt_speed` 1000, gun 800, paced to 2,000 and 1,600 speed units: 250 and 200 units a frame; `bolt_range` 6000 paced to 12,000 units; a bolt takes its shooter's velocity) | the tug at its top is 22.5 units a frame: a bolt crosses 3,600 units in 14.4 frames while the tug moves 324 | the ships are faster than the bolt and the bolt is not: the tug moves 3,724 units in those 14.4 frames, so a bolt aimed at its place (the fleets lead none of its velocity: `TARGET_LEAD` 0 in `scripts/fights.lua`) misses a tug or a ship that crosses; a bolt fired from behind never catches a tug at its top (2,000 against 2,069), and a skiff at 13,225 outruns its own bolts and the tug's | Make the fleets lead (`TARGET_LEAD` a share of the tug's velocity, 100 for a true lead), and raise `bolt_speed` and `gun_speed` over the ships' tops if the fights are to be fought with shots (not done: the owner asked for ships only) |
 | Gnat guidance (turn rate 32768, `turn_gain` 15, top 1,800, accel 80) | reaches any ship it is sent at (`long_ebb_gnat_test`) | top 20,700 and accel 920 with the same turn: it reaches a ship in the same time over eleven times the distance, and overshoots one it passes at that speed by more | check by flying it (the gnat test is measured at 100 only) |
 | Dock (`content/cockpit.json` `dock`: tolerance 40 units, approach 120, speed 2 speed units, lined 2048, hold 15 frames) | the tug is inside the tolerance sphere (80 across) for 3.6 frames at its top: it must brake to dock; it stops from the top in 1,024 units | 0.3 of a frame at the top; the stop from the top is 11,762 units, 6 s: the pilot starts braking about 12,000 units out, a tenth of the trip, and the throttle's step is 20 speed units a key press, so the last approach is flown at a speed of 20 or less, or with the stop key | Leave the dock's terms: they ask for rest. Scale the throttle's key step with the tug (`flight::throttle::key_step`, 10 paced to 20 now: 104 presses from rest to the top at 1150; the full-throttle and stop keys, `+` and Shift with `-`, are one press each) |
-| Hull of a base (the tug aimed at each base's middle at full throttle in the cockpit's own fight, 3,000 frames; **measured once by hand, not by the test**: put the tug at the place it arrives at with its nose at the base's middle, keep the scenery, hold full throttle for 3,000 frames in the wide world and read the nearest distance to the middle and the damage taken) | the tug reaches the Ark's hull and is held out of it (nearest approach 2,597 to her middle); the other three are not reached in 3,000 frames | held out the same way (2,623 to the Ark's middle; 4,656, 11,395 and 1,255 to the three stations'); **no damage and no passing through** in any of the four runs | none needed (a station's hull pushes the tug out and does not ram it) |
+| Hull of a base (the tug aimed at each base's middle at full throttle in the cockpit's own fight, 3,000 frames; **measured once by hand, not by the test**: put the tug at the place it arrives at with its nose at the base's middle, keep the scenery, hold full throttle for 3,000 frames in the wide world and read the nearest distance to the middle and the damage taken) | the tug reaches the Ark's hull and is held out of it (nearest approach 2,597 to her middle, against the hull she had then: not measured again since she was rebuilt); the other three are not reached in 3,000 frames | held out the same way (2,623 to the Ark's middle with the hull she had then, and 2,617 with the one she has now, which `long_ebb_cockpit.flown_at_the_ark_from_the_arrival_the_tug_reaches_her_and_rests_on_her` flies; 4,656, 11,395 and 1,255 to the three stations'); **no damage and no passing through** in any of the four runs | none needed (a station's hull pushes the tug out and does not ram it) |
 | Radar (`radar.h` tables 3,800, 6,400, 16,384; paced to 7,600, 12,800, 32,768; the default level is the second; bases are marked at the rim) | the tug crosses the default range in 569 frames, 38 s; the widest in 97 s | 49.5 frames, 3.3 s; 8.4 s for the widest | A fourth, wider level (131,072 units, 34 s across at the top) or a radar `reach` x4, so that a fleet is seen before it is on the tug |
 | Fight arena, leash and the fleets' places (the space is +-4,194,304 units; `come_home_distance` 17,001 paced to 34,002 units for craft; `flee_distance` 20,000; fleets start 14,000 to 20,000 units off) | the edge is 12,428 s away at the top; a maul at its 500 (937 units a second) is past the 34,002 leash after 36 s at full speed | the edge is 1,081 s (18 minutes) away for the tug; a maul at 5,750 (10,781 units a second) is past the leash in 3.2 s, and the recall brings it back over that distance at 4,600 | scale `come_home_distance` and the fleets' places with the setting if the drones are to roam as far as they did, in time |
 | The drive's rush and the journey | not tied to the tug's speed: the arrival comes in at `coming_in_speed` 190 over 40 frames, and a journey's legs and meetings are timed by their own rules | the same | none |
@@ -180,7 +180,7 @@ station and the world are flown at the new speed: the docking flights are flown 
 throttle that creeps the last of the way (see "Docking at speed" below), and the bounds that were
 shares of the world's radius or of the ark's thinnest box are the same shares at 11.5 times the
 speed, or, for the ark's box, the box itself (a frame of the tug at its top is 259 units, her
-spokes 300).
+mast and the end of her sail's boom 310).
 
 **Tests of the balance of the fights (41): flown at the ships' old speed, until the new one is
 rebalanced.** These ask how long a fight lasts, when the first hit comes, how many rams, whether the
@@ -220,7 +220,9 @@ late as the engines can stop it came to rest 59 to 61 units from the mark (the a
 Shepherd's), some 20 units over the tolerance, in the flights of the old tests (6,000 units out). The flights
 now shut the throttle to come to rest about 400 units short and then press the throttle key's one
 step (20 speed units, 1 percent of the top: 2.5 units a frame) to creep to the mark and
-shut it there; the ark and Shepherd's station dock this way from 6,000 units out (the old tests), and the ark
+shut it there; Shepherd's station docks this way from 6,000 units out (the old test), the ark from 6,000 units
+down her side (and then in to her airlock from 1,000 units to her right by the thruster to the tug's right, held
+until what is left is what its speed fades in), and the ark
 and the three stations from 24,000 (the new tests' flight, which reaches 66,207 fine units a frame
 before it brakes) in under 600 frames. A pilot does the same by hand. The docking work that loosens the dock's terms
 (a larger tolerance, a speed that scales with the setting) would make the creep unnecessary.

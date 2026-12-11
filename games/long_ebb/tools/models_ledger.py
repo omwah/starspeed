@@ -56,7 +56,7 @@ def main():
                   "path = \"%s\"" % path,
                   "generator = \"tools/bodies3d.py\"",
                   "command = \"%s\"" % command,
-                  "inputs = [\"tools/bodies.py\", \"tools/suns.py\", \"tools/ark.py\", \"tools/stations.py\", "
+                  "inputs = [\"tools/bodies.py\", \"tools/suns.py\", \"tools/ark.py\", \"tools/ark_mk2.py\", \"tools/stations.py\", "
                   "\"tools/palette.json\"]",
                   "seed = %d" % seed,
                   "sha256 = \"%s\"" % digest(path),

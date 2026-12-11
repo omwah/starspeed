@@ -42,7 +42,7 @@ RULES = [
     ("layouts/cockpit.json", "tools/layouts.py", "python3 tools/layouts.py", [], "CC0-1.0"),
     ("tools/scenery_next.json", "tools/bodies3d.py", "python3 tools/bodies3d.py .", [], "CC0-1.0"),
     ("models/ships.json", "tools/fight_tables.py", "python3 tools/fight_tables.py",
-     ["content/ships.json", "tools/ark.py", "tools/stations.py"], "CC0-1.0"),
+     ["content/ships.json", "tools/ark.py", "tools/ark_mk2.py", "tools/stations.py"], "CC0-1.0"),
     ("models/fleet.*.json", "tools/fight_tables.py", "python3 tools/fight_tables.py", ["content/ships.json"], "CC0-1.0"),
     ("content/hit_boxes.json", "tools/fight_tables.py", "python3 tools/fight_tables.py", ["content/ships.json"], "CC0-1.0"),
     ("*.py", "hand-written", None, [], "MIT"),

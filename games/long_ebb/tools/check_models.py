@@ -8,13 +8,16 @@ one of its written boxes; every colour is one of the shared colours. Needs trime
 gltf_validator on the path. Exits 1 on any failure.
 
 For each model of a world or a sun (tools/bodies3d.py, tools/bodies3d.md): the validator reports nothing; it
-has fewer triangles than bodies3d.py allows it (a sun, the ark and the comet's tails under 2,000, a world
-under 20,000) and no more colours; no point is further than 1 from its
-origin; every triangle has an area, its own three points, and normals that are its own face's, the way its
+has fewer triangles than bodies3d.py allows it (a sun, a station and the comet's tails under 2,000, a world
+under 20,000, and the ark under her own number, ark_mk2.py's LIMIT) and no more colours; no point is further
+than 1 from its origin; every triangle has an area, its own three points, and normals that are its own face's, the way its
 corners wind; every material is named by its colour run, its base colour is the run's last entry in the
 shared palette, the colours it lists are its entries', and every entry of the run is in a ramp its place (or,
-for a sun, its sun) may use; a face that is lit steps from dark to light. The ark is as long as ark.py says, along
-its +z, with its mast along +y. The set's list (models/bodies.json) and the keys for the cockpit
+for a sun, its sun) may use; a face that is lit steps from dark to light. The ark is what ark_mk2.py builds: as
+many triangles, as long as it says along its +z about its origin, its mast's head the highest of it and on its
+middle line; her hit boxes are at most 64 with numbers the game takes, nine tenths of her surface is within 60
+units of one, and none stands where the docked tug lies or in its way in down her right side (her pictures are
+still drawn from ark.py: tools/bodies3d.md). The set's list (models/bodies.json) and the keys for the cockpit
 (tools/scenery_next.json) are what bodies3d.py writes and name the models there are: a world and a sun for every
 place, and the ark as Harbour's second body; each place still has its two discs (pictures/bodies and
 pictures/suns); and a second body is lit as its world is, lies clear of the world between it and the resting
@@ -35,7 +38,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 import glb_read  # noqa: E402
-import ark  # noqa: E402
+import ark_mk2  # noqa: E402
 import bodies3d  # noqa: E402
 import stations  # noqa: E402
 
@@ -107,6 +110,34 @@ def the_stations():
             "FAIL: " + "; ".join(bad) if bad else "ok"))
         failures += [stations.BODIES[name]["model"] + ": " + b for b in bad]
     return failures
+
+
+def the_ark():
+    """The ark's hit boxes and her dock (tools/ark_mk2.py): what is wrong with them."""
+    boxes, dock, bad = ark_mk2.hull(), ark_mk2.DOCK, []
+    with open(os.path.join(ROOT, "content", "cockpit.json"), encoding="utf-8") as f:
+        live = json.load(f)["scenery"]["second"]["places"]["harbour"]
+    if live.get("hull") != boxes or live.get("dock") != dock:
+        bad.append("content/cockpit.json has other boxes or another dock than ark_mk2.py gives")
+    if len(boxes) > 64:
+        bad.append("%d boxes" % len(boxes))
+    if any(not -32768 <= v <= 32767 for b in boxes for v in b["from"]) or \
+            any(not 1 <= v <= 32767 for b in boxes for v in b["size"]):
+        bad.append("a box's numbers are out of range")
+    if any(b.get("turn", [0, 0, 0])[:2] != [0, 0] for b in boxes):
+        bad.append("a box is turned otherwise than rolled")
+    covered = ark_mk2.coverage(ark_mk2.build(1), boxes, 60)
+    if covered < 0.9:
+        bad.append("%.3f of its surface is within 60 units of a box" % covered)
+    if not ark_mk2.way_is_clear(boxes):
+        bad.append("a box stands where the docked tug lies or in its way in")
+    # (the tug lies beside the airlock: its near side DOCK_GAP units off the collar's face)
+    face, (y0, y1), (z0, z1) = ark_mk2.airlock_face()
+    at = dock["at"]
+    if at[0] - ark_mk2.TUG["side"] - face != ark_mk2.DOCK_GAP or not (y0 < at[1] < y1 and z0 < at[2] < z1):
+        bad.append("the dock's mark %s is not beside the airlock" % at)
+    print("%-14s %2d boxes  %.3f covered  dock %s  %s" % ("ark", len(boxes), covered, at, "FAIL: " + "; ".join(bad) if bad else "ok"))
+    return ["ark: " + b for b in bad]
 
 
 def bodies():
@@ -183,9 +214,18 @@ def bodies():
             bad.append("reaches %.4f from its origin" % far)
         if name == "ark":
             size = high - low
-            if abs(size[2] - ark.LENGTH) > 1e-3 or abs(high[2] + low[2]) > 1e-3:
-                bad.append("is %.4f long about %.4f, not %.4f about its origin" % (size[2], (high[2] + low[2]) / 2, ark.LENGTH))
-            if not (high[1] > 2 * max(high[0], -low[0], -low[1]) and size[2] > 1.7 * size[1]):
+            built = ark_mk2.build(1)
+            if triangles != len(built.tris):
+                bad.append("%d triangles, ark_mk2.py builds %d" % (triangles, len(built.tris)))
+            if abs(far - ark_mk2.reach(built)) > 1e-4:
+                bad.append("reaches %.4f, ark_mk2.py's %.4f" % (far, ark_mk2.reach(built)))
+            if abs(size[2] - ark_mk2.LENGTH) > 1e-3 or abs(high[2] + low[2]) > 1e-3:
+                bad.append("is %.4f long about %.4f, not %.4f about its origin" % (
+                    size[2], (high[2] + low[2]) / 2, ark_mk2.LENGTH))
+            # (the mast's head is the highest of her, over the great ring's top, and her hull lies along z)
+            head = ark_mk2.MAST["cap"][1] * ark_mk2.K
+            if not (abs(high[1] - head) < 1e-3 and high[1] > max(high[0], -low[0], -low[1]) + 0.03 and
+                    abs(high[0] + low[0]) < 1e-3 and size[2] > 1.7 * size[1]):
                 bad.append("its mast is not along +y or its hull not along z")
         if len(trimesh.load(path, force="mesh").faces) != triangles:
             bad.append("trimesh reads another number of triangles")
@@ -301,6 +341,7 @@ def main():
             "yes" if mesh.is_watertight else "no", "FAIL: " + "; ".join(bad) if bad else "ok"))
         failures += [name + ": " + b for b in bad]
     failures += bodies()
+    failures += the_ark()
     failures += the_stations()
     for f in failures:
         print("FAIL", f)

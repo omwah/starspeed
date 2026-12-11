@@ -66,7 +66,7 @@ NAMES = tuple(BODIES)
 HULL_UNIT = 16
 # The tug bay of a station's cradle, in the fight's units: how deep it goes in from the cradle's outer face, how
 # wide it is along the spine, how high, and how thick the cradle is under it, over it, behind it and at each end.
-# The tug is 1,040 long, 430 wide and 373 high and lies in it nose inward (the ark's bay is 2,000 x 900 x 800).
+# The tug is 1,040 long, 430 wide and 373 high and lies in it nose inward.
 BAY = {"deep": 2000, "wide": 912, "high": 800, "floor": 400, "roof": 400, "back": 2000, "end": 1152}
 # The boom that carries the cradle (half its thickness) and the two arms at the bay's mouth (how far each reaches
 # outward and downward, and half its thickness), in the fight's units.
@@ -586,7 +586,7 @@ def hull(made):
 
 
 def dock(made):
-    """Where the tug docks, in the body's frame and the fight's units, as ark.py's dock() gives the ark's: the mark
+    """Where the tug docks, in the body's frame and the fight's units, with the ark's terms: the mark
     its middle comes to in the bay, how it lies there (a quarter turn to the left of the station's own attitude:
     its nose inward, towards the spine, its up the station's), and the terms of having docked."""
     (x0, x1), (y0, y1), (z0, z1) = made.bay

@@ -1,12 +1,17 @@
-"""The shape of the ark Patient Hand as she lies crippled at Harbour: triangles and what each is made of.
+"""The shape of the ark Patient Hand as she lies crippled at Harbour, as her pictures show her: triangles and
+what each is made of.
 
     import ark
-    parts = ark.build(detail=1)      # the model's shape (under 2,000 triangles)
     parts = ark.build(detail=3)      # the picture's shape (round things rounder, every window)
+    parts = ark.build(detail=1)      # the same with few sides and the lit windows only (her model, before)
 
-One builder serves the model of the set `bodies` (tools/bodies3d.py), the picture of her that is a
-disc in the cockpit's window (tools/bodies.py: pictures/bodies/harbour_ark.png) and Harbour's page
-(tools/systems.py), so the three are the same ship. She lies at Harbour's world as a second body of
+This builder serves the picture of her that is a disc in the cockpit's window (tools/bodies.py:
+pictures/bodies/harbour_ark.png) and Harbour's page (tools/systems.py). Her model of the set `bodies`
+(models/ark.glb), her hit boxes and her dock are no longer built here: they are tools/ark_mk2.py's, the ship
+as she was rebuilt, which takes her size, her place, her pull, her colours and the helpers from this file. The
+pictures follow when that shape is approved (tools/bodies3d.md). What is here of a hall the tug flew into
+(BAY, bay(), bay_box(), dock(), hull()) is this first shape's own and is used by nothing the game reads: the
+rebuilt ark has an airlock in her flank. She lies at Harbour's world as a second body of
 that place, smaller than the world and nearer to the ship: BODY says how large and where.
 It follows the ark of the ending (tools/ending_art.py): a long drum of a hull with bands, a tapered bow
 with a ball and a spike, the great ring on four spokes forward of the middle, the mast with the sail
@@ -57,7 +62,7 @@ BODY = {"picture": "harbour_ark", "rest_radius": 41, "body_radius": 17000, "plac
 # Her pull on a ship (`body_mass` of content/cockpit.json): what gives the tug the pull at its arrival that she
 # gave when she was a seventeenth of this and stood 10,115 units off (tools/bodies_pair.md).
 MASS = 5650000
-# The tug bay in her cradle, in the fight's units: how deep it goes in from the cradle's right face, how wide
+# The hall in her cradle (this first shape's), in the fight's units: how deep it goes in from the cradle's right face, how wide
 # it is along her length, how high, and how thick the cradle's floor is under it. The tug is 1,040 long, 430
 # wide and 373 high and lies in it nose inward.
 BAY = {"deep": 2000, "wide": 900, "high": 800, "floor": 280}
@@ -163,7 +168,7 @@ def wound_gap(along, angle):
 
 
 def bay():
-    """The tug bay as `at` takes places: its two ends along her, from her right face inward (across), its floor
+    """The hall as `at` takes places: its two ends along her, from her right face inward (across), its floor
     and its roof. It is in the cradle's right face, at the middle of the cradle's length."""
     unit = K * BODY["body_radius"]
     wide, deep, high, floor = (BAY[k] / unit for k in ("wide", "deep", "high", "floor"))
@@ -280,8 +285,8 @@ def build(detail=1):
             parts.quad(p[0], p[1], p[2], p[3], (np.cos(mid), np.sin(mid), -0.3), BELL)
             parts.tri(at(-7.02, y, z), at(-7.02, y + 0.36 * np.cos(t0), z + 0.36 * np.sin(t0)),
                       at(-7.02, y + 0.36 * np.cos(t1), z + 0.36 * np.sin(t1)), (0, 0, -1), SOOT)
-    # the tug dock under her, forward of the wound: a cradle with the tug bay in it, open to her right, two arms
-    # and their four lamps, four lamps at the bay's mouth and two on its back wall
+    # the cradle under her, forward of the wound, with the hall in it, open to her right, two arms
+    # and their four lamps, four lamps at the hall's mouth and two on its back wall
     lo, hi = (-0.55, -0.5, -1.62), (0.75, 0.5, -0.9)
     (a0, a1), (c0, c1), (u0, u1) = bay()
     box(parts, lo, hi, HULL_DARK, skip=(0, 3))
@@ -348,7 +353,7 @@ TUG = {"ahead": 534, "behind": 506, "up": 214, "down": 159, "side": 215}
 
 
 def bay_box():
-    """The tug bay in the body's frame (see hull()), in whole units of the fight: (low, high) of x, of y and of z.
+    """The hall in the body's frame (see hull()), in whole units of the fight: (low, high) of x, of y and of z.
     Its mouth is the high x, in the cradle's right face."""
     k = K * BODY["body_radius"]
     (a0, a1), (c0, c1), (u0, u1) = bay()
@@ -357,7 +362,8 @@ def bay_box():
 
 
 def dock():
-    """Where the tug docks, in the body's frame (see hull()): the mark its middle comes to, how it lies there (yaw,
+    """Where the tug docked in this first shape (the rebuilt ark's dock is ark_mk2.py's), in the body's frame (see
+    hull()): the mark its middle comes to, how it lies there (yaw,
     pitch and roll in 16-bit units from the body's own attitude: a quarter turn to the left, so its nose is to her
     left and its up is hers), and the terms of having docked (content/cockpit.json's `dock`). The mark is in the
     bay, where the tug's boxes are as far from the back wall as from the mouth, from the floor as from the roof
@@ -372,7 +378,8 @@ def dock():
 
 
 def hull():
-    """Her hit boxes as a body of the fight's space (content/cockpit.json's `hull`): boxes in the body's frame, x to
+    """This first shape's hit boxes as a body of the fight's space (the rebuilt ark's, which content/cockpit.json's
+    `hull` holds, are ark_mk2.py's): boxes in the body's frame, x to
     her right, y to her bow, z up (the model's -x, z and y), in whole units of the fight, of which the model's unit
     is BODY's `body_radius`. A box is `from` (its low corner) and `size`, and `turn` where it is turned about its
     own middle (yaw, pitch, roll in 16-bit units; only rolls, about her length, are used). They follow build():
@@ -380,7 +387,7 @@ def hull():
     bells as two squares, one turned an eighth; the bow's cone in three steps of eight sides each (four slabs);
     the bow's ball; the spike; the great ring as the model's own twenty straight pieces; its four spokes; the
     mast with the furled sail, and its tip;
-    the cradle as the five walls round the tug bay (its floor, its roof, its back and its two ends), which leave
+    the cradle as the five walls round the hall (its floor, its roof, its back and its two ends), which leave
     the bay open to her right; and its two arms. The bent plates of the wound, the bands round the drum (which
     stand 177 units proud of it) and the folded yards are left out, and the wound is not open."""
     k = K * BODY["body_radius"]
@@ -448,7 +455,7 @@ def hull():
     # The mast with the sail on it (to 4.9 up) and its tip (to 5.4).
     out.append(box((0, along(3.0), (0.9 + 4.9) / 2 * k), (0.28 * k, 0.28 * k, (4.9 - 0.9) / 2 * k)))
     out.append(box((0, along(3.0), (4.9 + 5.4) / 2 * k), (0.07 * k, 0.07 * k, (5.4 - 4.9) / 2 * k)))
-    # The cradle under her (its roof joined to the drum) round the tug bay, and its two arms, which go out to her
+    # The cradle under her (its roof joined to the drum) round the hall, and its two arms, which go out to her
     # right and down.
     cx = (int(round(-0.5 * k)), int(round(0.5 * k)))
     cy = (int(round(along(-0.55))), int(round(along(0.75))))

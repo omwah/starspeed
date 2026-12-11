@@ -387,8 +387,9 @@ Blender is not used. `bodies.py` works each body out point by point: spheres, ri
 sight, lit from one side, with noise made from a hash of whole numbers (a seed for each place, `SEEDS`), so a run
 gives the same files again. Harbour's world is worked out in its own axes (`HARBOUR_AXIS`, `harbour_ground`,
 `rift_of`), which its model shares, so the picture and the model show the same ground. The ark is the one made of
-triangles: `tools/ark.py` gives her shape (the same builder
-gives the model `ark`, with fewer sides), and `bodies.py` finds the triangle each line of sight meets first and
+triangles: `tools/ark.py` gives her shape (the ship as she was first built; the model `ark` is now
+`tools/ark_mk2.py`'s, the ship as she was rebuilt, and this picture follows it when that shape is approved:
+`tools/bodies3d.md`, "The ark"), and `bodies.py` finds the triangle each line of sight meets first and
 lights it as it lights a world. Each picture is drawn at three times its size, reduced, and put on a few ramps
 (`RAMPS`) by `quantise.py`. Nothing is see-through, since the pictures are indexed: a comet's tail, a lamp's glow and
 a body's last edge are an ordered pattern of drawn and clear pixels.
