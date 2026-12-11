@@ -34,6 +34,7 @@ target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_fee
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_hold_test.cpp) # how its ships come out of a ram: the attitude hold ends the tumble in a time the torque gives, and the tug's goes with its power and its switch
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_controls_test.cpp) # the Long Ebb's fight keys: thrusters, the throttle's second pair, the moved actions told apart by Alt or Ctrl, the originals' keys unchanged
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_thrust_test.cpp) # how the tug flies by thrust: the assist stops it in about the old frames, off it coasts, and the key says so in the pack's words
+target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_speed_test.cpp) # how fast the tug flies: its times to the bases and its stops, measured in the wide world, with the speed switch off and on
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_flight_path_test.cpp) # its cockpit shows where the tug really goes: the flight path marker under the sight, and the slider of the true speed
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_mass_test.cpp) # its masses, and bumps between the very light and the very heavy
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_turret_test.cpp) # its blaster turret: bolts, damage, sound, range, the target mark and a gnat let go from it

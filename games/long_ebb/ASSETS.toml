@@ -15,7 +15,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "README.md"
 generator = "hand-written"
-sha256 = "2fa2d19a9b8f6fb69e2958d26e9dc62aafbbfc605ebfed117d5fa45c3eb3423c"
+sha256 = "f875c14ef0fdc20bb69ecd606475dc2db4044afd25c52114c3d143abbee5fd38"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1391,7 +1391,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "rules/fight_world.json"
 generator = "hand-written"
-sha256 = "1bbbbafff216fc9a38d84e3b5d1379b58a4051f0364d78600459ab74d192ffe5"
+sha256 = "4f4e618d78d59a65fbf9c0fc7578b4b261fe4fd492a69abb07997beab77df733"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1910,7 +1910,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_run.h"
 generator = "hand-written"
-sha256 = "c2b43eb411d02acf2ccc5c070eec14b3f0abb9b9142be7eb53a56ea3cc0b8478"
+sha256 = "70545a072503d8aac734e6b0216c45d8f972d3758e8f9155abd2e29737db78a1"
 licence = "MIT"
 
 [[file]]
@@ -1941,6 +1941,12 @@ licence = "MIT"
 path = "tests/long_ebb_soft_text_test.cpp"
 generator = "hand-written"
 sha256 = "48d30f2aea793d200378b90aaf3d9c106eabfa866cb751a8cb5fb9fcf2f4e95c"
+licence = "MIT"
+
+[[file]]
+path = "tests/long_ebb_speed_test.cpp"
+generator = "hand-written"
+sha256 = "1497006725a1db829e5f9810041170f9ea7aea98f3ef5f6c3b505c2f4fcc2cf4"
 licence = "MIT"
 
 [[file]]
@@ -2450,6 +2456,12 @@ path = "tools/solve_economy.py"
 generator = "hand-written"
 sha256 = "609567d88c2db3f6b385481501a4d2fe2db665ee0e940dafb555fb510ff3a38e"
 licence = "MIT"
+
+[[file]]
+path = "tools/speed_report.md"
+generator = "hand-written"
+sha256 = "e2bedd7f76b24f89a1eb669d9dcf43ef124a878354a3273ed0fb44c9d4752f3d"
+licence = "CC0-1.0"
 
 [[file]]
 path = "tools/stations.md"

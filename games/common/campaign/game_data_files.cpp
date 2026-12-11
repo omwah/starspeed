@@ -802,6 +802,7 @@ void read_fight_world(const json& entry, combat::fight_world& world) {
         {"wingman_lead", &fight_world::wingman_lead, 0, 100},
         {"wingman_wait_frames", &fight_world::wingman_wait_frames, 1, 1000},
         {"pace_percent", &fight_world::pace_percent, 50, 400},
+        {"tug_speed_percent", &fight_world::tug_speed_percent, 1, 5000},
         {"wingman_tug_look", &fight_world::wingman_tug_look, 0, 600},
         {"wingman_tug_room", &fight_world::wingman_tug_room, 0, 8000},
         {"wingman_tug_react", &fight_world::wingman_tug_react, 0, 600},

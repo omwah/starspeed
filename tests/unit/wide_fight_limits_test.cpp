@@ -312,7 +312,7 @@ double seconds_since(std::chrono::steady_clock::time_point start) {
 
 TEST(wide_fight_limits, the_schema_the_loader_and_the_struct_agree_on_every_number) {
     const auto numbers = documented_numbers();
-    ASSERT_EQ(numbers.size(), 117u) << "(a number was added: add its extremes below)";
+    ASSERT_EQ(numbers.size(), 118u) << "(a number was added: add its extremes below)";
     for (const auto& d : numbers) {
         // The shake numbers are held in order: the other one is moved with the one tried.
         const auto with = [&](long long v) {
@@ -363,7 +363,7 @@ TEST(wide_fight_limits, a_fight_flown_with_each_number_at_its_least_and_at_its_m
             values.push_back({d.key, most ? d.most : d.least});
         files.push_back({most ? "every number at its most" : "every number at its least", values});
     }
-    ASSERT_EQ(files.size(), 236u);
+    ASSERT_EQ(files.size(), 238u);
     const toys::wide_species skiffs(toys::kind::skiff, 30000), hammers(toys::kind::hammer, 30000);
     for (const auto& [name, values] : files) {
         const auto given = read_numbers(file_of(values));

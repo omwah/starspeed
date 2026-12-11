@@ -7,6 +7,7 @@
 #include "ext/mod_discovery.h"
 #include "games/builtin_modules.h"
 #include "games/common/campaign/campaign.h"
+#include "games/common/combat/fight_world.h"
 #include "games/common/hooks/front_end.h"
 #include "games/common/hooks/game_data.h"
 #include "games/common/host/game_host.h"
@@ -25,6 +26,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <filesystem>
+#include <functional>
 #include <gtest/gtest.h>
 #include <memory>
 #include <nlohmann/json.hpp>
@@ -79,6 +81,9 @@ struct long_ebb_run {
     std::shared_ptr<games::preferences> preferences;
     /// The pace of the fights, where a test flies them at its own (see `at_a_pace_of_100`).
     std::optional<int> pace;
+    /// A change a test makes to the fight's numbers (`rules/fight_world.json`) as the pack gave
+    /// them, before the game is started.
+    std::function<void(games::combat::fight_world&)> change_fight_world;
 
     explicit long_ebb_run(std::filesystem::path saves) : saves_(std::move(saves)) {
         auto source = vfs::directory_source::open(game_dir);
@@ -119,6 +124,8 @@ struct long_ebb_run {
             return ::testing::AssertionFailure() << numbers.error().message;
         if (pace)
             host->data_to_set().fight_world.pace_percent = *pace;
+        if (change_fight_world)
+            change_fight_world(host->data_to_set().fight_world);
         if (auto fields = games::pack::read_pack_species_fields(files, host->data_to_set());
             !fields)
             return ::testing::AssertionFailure() << fields.error().message;

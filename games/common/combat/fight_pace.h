@@ -29,6 +29,9 @@ constexpr int at_pace(int value, int pace) {
 /// hit points, damage and the speeds a ram's cost is worked out from, masses, the push a craft is
 /// put out of its bay with, what bumps, hits and blasts show and do, the escape pod, scenery and
 /// gravity.
+///
+/// Also done here: the player's ship's top speed, thrust and retro catch-up are taken at
+/// `tug_speed_percent` (100: they are not), whatever the pace is.
 void apply_pace(fight_numbers& numbers, fight_world& world, fight_shape& shape);
 
 } // namespace starspeed::games::combat

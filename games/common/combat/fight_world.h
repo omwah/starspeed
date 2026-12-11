@@ -155,6 +155,14 @@ struct fight_world {
     /// and which stay), so that what takes a second still takes a second. The numbers of the
     /// files are written for 100. 100: nothing is changed.
     int pace_percent = 100;
+    /// How much faster than the fight's other ships the player's ship is, in percent: its top
+    /// speed (`player_speed_percent`), its thrust (`thrust_accel`) and the retro thrusters' catch-up
+    /// (`throttle_catch_up`) are all taken at this share as each fight is made (with the pace), so
+    /// that it takes the time it took to reach its top speed and to stop from it and flies this much
+    /// farther in each. Nothing else changes: not the other ships, the craft it launches, the
+    /// maneuvering thrusters, the turn, the masses, the damage a ram costs, the shots. 100: nothing
+    /// is changed.
+    int tug_speed_percent = 100;
 
     // Scenery: bodies that are in the fight's space and not part of its fighting.
     /// The most bodies of scenery a fight may hold: a world, a sun, a ring that does not turn with

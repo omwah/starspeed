@@ -188,6 +188,13 @@ the top speed and add no thrust, so the faster tug takes as much longer to reach
 speeds are in `scripts/fights.lua`, and the launched craft's in `rules/fight_shape.json`. The enemy ships fly by thrust, as
 the tug does: turning leaves a ship's velocity where it was, and it takes its engines (`accel`) to change it.
 
+**The speed switch.** `tug_speed_percent` in `rules/fight_world.json` (100: off, as the game is) takes the tug's top
+speed, thrust and retro catch-up to that percent, and nothing else: the tug takes the same three seconds to its top and
+six to stop from it, over that many times the distance. At 1150 the farthest base is passed in about 31 seconds from
+rest (it is about five minutes at 100) and a stop at it takes three seconds more. The other ships, the craft, the maneuvering
+thrusters, the damage a ram costs and the shots are as they are, so a faster tug rams harder, outruns a hammer and
+passes the gnat; `tools/speed_report.md` has the times, and what each speed-bound number does at 1150.
+
 ## Masses
 
 A mass unit is a tonne. The tug weighs 512 (`player_mass`), a hammer 3200, a kite 400, a skiff 40 and a spark 25
