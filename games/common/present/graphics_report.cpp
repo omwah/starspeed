@@ -71,6 +71,15 @@ double frame_meter::average_frame_ms() const {
     return sum / static_cast<double>(samples_.size());
 }
 
+double frame_meter::average_fps() const {
+    if (samples_.size() < 2)
+        return 0;
+    const std::uint64_t span = samples_.back().at - samples_.front().at;
+    if (span == 0)
+        return 0;
+    return static_cast<double>(samples_.size() - 1) * 1e9 / static_cast<double>(span);
+}
+
 double frame_meter::worst_frame_ms() const {
     std::uint64_t worst = 0;
     for (const auto& s : samples_)
@@ -90,8 +99,14 @@ std::string frame_meter::text_lines(std::string_view path) const {
     const double n = static_cast<double>(samples_.size());
     char line[160];
     std::string out = std::string(path) + "\n";
-    std::snprintf(line, sizeof line, "frame %.1f ms avg, %.1f worst\n", average_frame_ms(),
-                  worst_frame_ms());
+    // (Under 40 characters with a frame time of two digits, as the smallest window shows.)
+    const double fps = average_fps();
+    if (fps > 0)
+        std::snprintf(line, sizeof line, "frame %.1f ms avg, %.1f worst, %.1f fps\n",
+                      average_frame_ms(), worst_frame_ms(), fps);
+    else
+        std::snprintf(line, sizeof line, "frame %.1f ms avg, %.1f worst, - fps\n",
+                      average_frame_ms(), worst_frame_ms());
     out += line;
     std::snprintf(line, sizeof line, "sim %.2f  draw %.2f  present %.2f ms", sim / n, draw / n,
                   present / n);

@@ -87,9 +87,40 @@ TEST(FrameMeter, AveragesAndWorstOverTheLastSecond) {
     meter.add(1300 * ms, 30 * ms, 3 * ms, 4 * ms, 5 * ms);
     EXPECT_DOUBLE_EQ(meter.average_frame_ms(), 20.0);
     EXPECT_DOUBLE_EQ(meter.worst_frame_ms(), 30.0);
-    EXPECT_EQ(
-        meter.text_lines("software (forced)"),
-        "software (forced)\nframe 20.0 ms avg, 30.0 worst\nsim 2.00  draw 3.00  present 4.00 ms");
+    // (Two frames 100 ms apart: one gap, ten frames a second.)
+    EXPECT_DOUBLE_EQ(meter.average_fps(), 10.0);
+    EXPECT_EQ(meter.text_lines("software (forced)"),
+              "software (forced)\nframe 20.0 ms avg, 30.0 worst, 10.0 fps\n"
+              "sim 2.00  draw 3.00  present 4.00 ms");
     meter.clear();
     EXPECT_TRUE(meter.empty());
+}
+
+TEST(FrameMeter, FramesPerSecondAreMeasuredFromTheTimesOfTheFramesHeld) {
+    constexpr std::uint64_t ms = 1'000'000;
+    frame_meter meter;
+    EXPECT_DOUBLE_EQ(meter.average_fps(), 0);
+    // One frame says nothing of a rate.
+    meter.add(1000 * ms, 16 * ms, 0, 0, 0);
+    EXPECT_DOUBLE_EQ(meter.average_fps(), 0);
+    EXPECT_EQ(meter.text_lines("p"),
+              "p\nframe 16.0 ms avg, 16.0 worst, - fps\nsim 0.00  draw 0.00  present 0.00 ms");
+    // A steady 60 Hz (a frame every 1/60 s) over more than a second is 60.
+    meter.clear();
+    for (std::uint64_t i = 0; i < 90; ++i)
+        meter.add(1'000'000'000 + i * 1'000'000'000 / 60, 16'666'667, 0, 0, 0);
+    EXPECT_NEAR(meter.average_fps(), 60.0, 0.01);
+    EXPECT_NE(meter.text_lines("p").find(", 60.0 fps\n"), std::string::npos);
+    // The frames that are older than a second no longer count.
+    meter.add(10'000'000'000, 100 * ms, 0, 0, 0);
+    EXPECT_DOUBLE_EQ(meter.average_fps(), 0) << "only the one frame is left";
+    meter.add(10'500'000'000, 500 * ms, 0, 0, 0);
+    EXPECT_DOUBLE_EQ(meter.average_fps(), 2.0);
+    // The readout's lines fit the smallest window's 39 characters at an ordinary frame time.
+    meter.clear();
+    for (std::uint64_t i = 0; i < 90; ++i)
+        meter.add(1'000'000'000 + i * 1'000'000'000 / 60, 16'666'667, 0, 0, 0);
+    const auto text = meter.text_lines("p");
+    const auto first = text.find('\n') + 1;
+    EXPECT_LE(text.find('\n', first) - first, 39u);
 }

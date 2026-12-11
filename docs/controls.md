@@ -7,8 +7,9 @@ with gamepad buttons beside them. A game may give some actions other keys; [The 
 ## Frame times
 
 **F3** shows or hides the frame-time readout over the window: the path that draws, the frame time (average and worst of the last
-second) and the split between simulation, drawing and present. It is the program's own key, not an action: it cannot be
-rebound, the game never sees it, and it is not part of a recording.
+second) with the frames per second (counted from the times of the frames of that second; a dash until there are two), and the
+split between simulation, drawing and present. It is the program's own key, not an action: it cannot be rebound, the game never
+sees it, and it is not part of a recording.
 
 ## Changing the keys
 

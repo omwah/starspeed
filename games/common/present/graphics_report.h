@@ -47,6 +47,9 @@ public:
     std::string text_lines(std::string_view path) const;
 
     double average_frame_ms() const;
+    /// Frames per second over the last second: the gaps between the frames held, divided by the
+    /// time from the first to the last (0 with fewer than two frames).
+    double average_fps() const;
     double worst_frame_ms() const;
 
 private:
