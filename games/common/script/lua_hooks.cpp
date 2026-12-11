@@ -269,6 +269,47 @@ private:
     layer_ref layer_;
 };
 
+class hail_override final : public hooks::travel_rules_forward {
+public:
+    hail_override(std::unique_ptr<travel_rules> next, layer_ref l)
+        : travel_rules_forward(std::move(next)), layer_(std::move(l)) {}
+    bool answers_hail(int cluster, hooks::species_number species, bool attacks) const override {
+        return layer_
+            ->ask<points::travel_answers_hail_result, points::travel_answers_hail_args>(
+                {cluster, species, attacks},
+                [this](const auto& a) {
+                    return points::travel_answers_hail_result{
+                        base().answers_hail(a.cluster, a.species, a.attacks)};
+                })
+            .answers;
+    }
+
+private:
+    layer_ref layer_;
+};
+
+class seconds_override final : public hooks::travel_rules_forward {
+public:
+    seconds_override(std::unique_ptr<travel_rules> next, layer_ref l)
+        : travel_rules_forward(std::move(next)), layer_(std::move(l)) {}
+    int meeting_seconds(int cluster, hooks::species_number species, int seconds) const override {
+        return layer_
+            ->ask<points::travel_meeting_seconds_result, points::travel_meeting_seconds_args>(
+                {cluster, species, seconds},
+                [this](const auto& a) {
+                    return points::travel_meeting_seconds_result{
+                        base().meeting_seconds(a.cluster, a.species, a.seconds)};
+                },
+                [](const auto& r) -> std::string {
+                    return r.seconds < 1 || r.seconds > 600 ? "seconds is not 1 to 600" : "";
+                })
+            .seconds;
+    }
+
+private:
+    layer_ref layer_;
+};
+
 /// Whether `species` is one of the game's aliens.
 bool is_known(const hooks::game_data* data, int species) {
     return hooks::is_alien(species) && (!data || data->traits(species) != nullptr);
@@ -802,6 +843,8 @@ constexpr rule_name rules[] = {
     {"travel.legs", &plain<legs_override, hooks::travel_rules>},
     {"travel.roll_encounter", &with_data<encounter_override, hooks::travel_rules>},
     {"travel.attacks", &plain<attacks_override, hooks::travel_rules>},
+    {"travel.answers_hail", &plain<hail_override, hooks::travel_rules>},
+    {"travel.meeting_seconds", &plain<seconds_override, hooks::travel_rules>},
     {"trade.prices", &plain<prices_override, hooks::trade_rules>},
     {"trade.acceptable", &plain<acceptable_override, hooks::trade_rules>},
     {"combat.damage_unit", &plain<damage_unit_override, hooks::combat_rules>},

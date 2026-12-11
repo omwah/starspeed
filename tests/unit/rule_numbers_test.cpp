@@ -420,6 +420,8 @@ struct own_travel final : hooks::travel_rules {
                  const hooks::random15_fn&) override {
         return false;
     }
+    bool answers_hail(int, hooks::species_number, bool) const override { return false; }
+    int meeting_seconds(int, hooks::species_number, int) const override { return 1; }
 };
 struct own_trade final : hooks::trade_rules {
     trade::price_row prices(hooks::species_number,

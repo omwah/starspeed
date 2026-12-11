@@ -8,7 +8,9 @@
 #include "games/originals/combat/original_species.h"
 #include "games/originals/standing.h"
 
+#include <algorithm>
 #include <gtest/gtest.h>
+#include <numeric>
 #include <string>
 #include <vector>
 
@@ -661,4 +663,90 @@ TEST(game_data, applying_an_outcome_moves_the_standing_within_bounds_and_the_var
     effect.standing = -40;
     common::apply_outcome(bytes, vars, 5, effect);
     EXPECT_EQ(bytes.get(common::species_field(5, 1)), 1);
+}
+
+TEST(game_data, a_cluster_may_meet_by_percent_and_a_range_may_carry_a_rule_of_its_own) {
+    auto data = common::shipped_game_data("starspeed.lightspeed").value();
+    ASSERT_TRUE(add_game_data(
+        data, "encounters.json",
+        R"({"clusters": {"2": {"meet_percent": 40, "pick_modulus": 10, "near_from": 10, "near_radius": 0,
+              "leg_length": 30, "meeting_seconds": 7,
+              "ranges": [{"low": 0, "high": 10, "species": 4,
+                          "when": {"what": "standing", "test": "at_least", "value": 5,
+                                   "chance": {"percent": 50}}}]}}})"));
+    const auto* const table = data.encounters_of(2);
+    ASSERT_NE(table, nullptr);
+    EXPECT_EQ(table->meet_percent, 40);
+    EXPECT_EQ(table->leg_length, 30);
+    EXPECT_EQ(table->meeting_seconds, 7);
+    // A table that says nothing of them has the defaults: legs of 60, ten seconds, one in so many.
+    EXPECT_EQ(data.encounters_of(1)->leg_length, 60);
+    EXPECT_EQ(data.encounters_of(1)->meeting_seconds, 10);
+    EXPECT_EQ(data.encounters_of(1)->meet_percent, 0);
+
+    const auto meet = [&](std::vector<int> draws, int standing, int& drawn) {
+        common::encounter_world w;
+        w.cluster = 2;
+        w.table = table;
+        w.lives = [](int) { return true; };
+        w.signed_treaty = [](int) { return false; };
+        w.standing = [standing](int, unsigned) { return standing; };
+        drawn = 0;
+        w.random = [&drawn, draws] {
+            return drawn < static_cast<int>(draws.size()) ? draws[static_cast<std::size_t>(drawn++)] : 0;
+        };
+        return common::roll_encounter(w).species;
+    };
+    int drawn = 0;
+    EXPECT_EQ(meet({40}, 9, drawn), -1) << "40 is not under 40 in a hundred";
+    EXPECT_EQ(drawn, 1);
+    EXPECT_EQ(meet({39, 3, 10}, 9, drawn), 4);
+    EXPECT_EQ(drawn, 3) << "the leg, the pick and the range's chance";
+    EXPECT_EQ(meet({39, 3, 60}, 9, drawn), -1) << "the chance fails";
+    EXPECT_EQ(meet({39, 3, 10}, 4, drawn), -1) << "the standing is too low";
+    EXPECT_EQ(drawn, 2) << "a failed standing draws no chance";
+
+    for (const char* bad :
+         {R"({"clusters": {"2": {"meet_one_in": 2, "meet_percent": 50}}})",
+          R"({"clusters": {"2": {"meet_percent": 101}}})", R"({"clusters": {"2": {"leg_length": 0}}})",
+          R"({"clusters": {"2": {"meeting_seconds": 0}}})",
+          R"({"clusters": {"2": {"meet_percent": 5, "pick_modulus": 1, "near_from": 0, "near_radius": 0,
+               "ranges": [{"low": 0, "high": 1, "species": 4, "when": {"what": "chance",
+               "chance": {"percent": 0}}}]}}})"})
+        EXPECT_FALSE(add_game_data(data, "encounters.json", bad)) << bad;
+}
+
+TEST(game_data, a_species_may_attack_a_number_of_times_in_a_hundred) {
+    common::attack_rule rule;
+    rule.what = common::attack_rule::kind::chance;
+    rule.chance.percent = 30;
+    for (const auto& [drawn, attacks] : {std::pair{29, true}, {30, false}, {129, true}, {130, false}}) {
+        int draws = 0;
+        EXPECT_EQ(common::species_attacks(
+                      rule, 4, [](int, unsigned) { return 0; },
+                      [&] {
+                          ++draws;
+                          return drawn;
+                      }),
+                  attacks)
+            << drawn;
+        EXPECT_EQ(draws, 1);
+    }
+}
+
+TEST(game_data, a_journey_of_a_game_with_meetings_is_cut_into_equal_legs) {
+    for (const int length : {1, 59, 60, 61, 119, 120, 121, 200}) {
+        const auto legs = common::even_journey_legs(length, 60);
+        EXPECT_EQ(static_cast<int>(legs.size()), std::max(1, (length + 59) / 60)) << length;
+        EXPECT_EQ(std::accumulate(legs.begin(), legs.end(), 0), length) << length;
+        for (const int leg : legs)
+            EXPECT_LE(leg, 60) << length;
+    }
+    EXPECT_EQ(common::even_journey_legs(121, 60), (std::vector<int>{40, 40, 41}));
+    EXPECT_EQ(common::even_journey_legs(0, 60), (std::vector<int>{0}));
+}
+
+TEST(game_data, the_original_games_do_not_meet_by_the_flow_of_a_journey) {
+    for (const char* module : {"starspeed.lightspeed", "starspeed.hyperspeed"})
+        EXPECT_FALSE(common::shipped_game_data(module).value().rules.journey_meetings) << module;
 }

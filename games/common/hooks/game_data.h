@@ -84,6 +84,13 @@ struct rule_options {
     /// the ship go on. Off, the cockpit holds the ship while the fleet is near (the warning in the
     /// drive takes no orders, and the meeting that follows takes only the throttle).
     bool meetings_never_block = false;
+    /// A fleet met on a journey is met by the engine's own flow (see `campaign::fly_on`): the journey is cut into
+    /// legs of the cluster's `leg_length`; after each leg but the last one in `meet_one_in` meets a fleet, the
+    /// species and whether it attacks are decided once, and the ship, never held, may hail it (a hail buoy) or let
+    /// the cluster's `meeting_seconds` run, when a fleet that does not attack lets it go and one that does
+    /// ambushes it. Off in the original games; on for a pack on the common module unless its `game.json` says
+    /// otherwise.
+    bool journey_meetings = false;
 };
 
 /// How a game's screens differ in what they show. Not settled.

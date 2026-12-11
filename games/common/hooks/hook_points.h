@@ -92,6 +92,42 @@ struct travel_attacks_result {
     }
 };
 
+/// `travel.answers_hail`: whether a fleet met on a journey answers a hail (a game with `journey_meetings`).
+struct travel_answers_hail_args {
+    int cluster = 1;
+    species_number species = no_species;
+    bool attacks = false; ///< what the fleet decided when it was met
+    template <class Self, class Field> static void fields(Self& s, Field&& f) {
+        f("cluster", s.cluster);
+        f("species", s.species);
+        f("attacks", s.attacks);
+    }
+};
+struct travel_answers_hail_result {
+    bool answers = false;
+    template <class Self, class Field> static void fields(Self& s, Field&& f) {
+        f("answers", s.answers);
+    }
+};
+
+/// `travel.meeting_seconds`: how long a meeting lasts when it is not hailed.
+struct travel_meeting_seconds_args {
+    int cluster = 1;
+    species_number species = no_species;
+    int seconds = 10; ///< the cluster's number
+    template <class Self, class Field> static void fields(Self& s, Field&& f) {
+        f("cluster", s.cluster);
+        f("species", s.species);
+        f("seconds", s.seconds);
+    }
+};
+struct travel_meeting_seconds_result {
+    int seconds = 10;
+    template <class Self, class Field> static void fields(Self& s, Field&& f) {
+        f("seconds", s.seconds);
+    }
+};
+
 /// The answer of a rule that answers nothing: whatever the function returns will do.
 struct nothing {
     template <class Self, class Field> static void fields(Self&, Field&&) {}

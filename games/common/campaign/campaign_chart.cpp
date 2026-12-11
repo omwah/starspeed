@@ -1077,7 +1077,7 @@ void campaign::begin_journey(entt::entity to) {
         if (world_.get<location>(p).system != entt::null)
             travel_part().journey_from = world_.get<location>(p).system;
     travelling().journey().to = to;
-    travelling().journey().legs = travel_service().legs(journey_distance(to));
+    travelling().journey().legs = legs_for(journey_distance(to));
     const auto from = ship_position();
     for (std::size_t i = 0; i < 3; ++i)
         travelling().journey().at.sixteenths[i] = static_cast<std::int16_t>(from[i] * 16);
@@ -1105,7 +1105,7 @@ std::string campaign::rules_refuse_journey(entt::entity to) {
     entt::entity from = entt::null;
     for (const auto p : world_.view<player_tag, location>())
         from = world_.get<location>(p).system;
-    const int legs = static_cast<int>(travel_service().legs(journey_distance(to)).size());
+    const int legs = static_cast<int>(legs_for(journey_distance(to)).size());
     auto seen = view();
     return world_event_service().refuse_journey(seen, from, to, legs);
 }
@@ -1119,7 +1119,7 @@ std::string campaign::rules_journey_note(entt::entity to) {
         from = world_.get<location>(p).system;
     if (from == to)
         return {}; // (nowhere to go)
-    const int legs = static_cast<int>(travel_service().legs(journey_distance(to)).size());
+    const int legs = static_cast<int>(legs_for(journey_distance(to)).size());
     auto seen = view();
     return world_event_service().journey_note(seen, from, to, legs);
 }
@@ -1184,7 +1184,7 @@ int campaign::fuel_for_journey(const combat::ship_model& ship, entt::entity to) 
     if (!data().rules.journeys_must_be_paid)
         return fuel_for_leg(ship, distance);
     int total = 0;
-    for (const int leg : travel_service().legs(distance))
+    for (const int leg : legs_for(distance))
         total += fuel_for_leg(ship, leg);
     return total;
 }
@@ -1412,7 +1412,7 @@ bool campaign::resume_journey(const hooks::screen_args& args) {
     journey.start = {static_cast<std::int16_t>(args.number("start_x", 0)),
                      static_cast<std::int16_t>(args.number("start_y", 0)),
                      static_cast<std::int16_t>(args.number("start_z", 0))};
-    journey.legs = travel_service().legs(system_distance(
+    journey.legs = legs_for(system_distance(
         target.x - journey.start[0], target.y - journey.start[1], target.z - journey.start[2]));
     if (static_cast<std::size_t>(next) > journey.legs.size())
         return false;
@@ -1507,11 +1507,29 @@ std::unique_ptr<ui::screen> campaign::warning_in_drive(int species, int level, i
 // The ship is met by a fleet and stays its own: the cockpit is flown as any is while the fleet is
 // near, and the fleet's time decides (see `combat_screen::meet_open`). The cockpit is at no system,
 // where the journey is, and says no notice.
+std::vector<int> campaign::legs_for(int distance) const {
+    if (data().rules.journey_meetings)
+        if (const auto* const table = data().encounters_of(current_cluster_))
+            return even_journey_legs(distance, table->leg_length);
+    return travel_service().legs(distance);
+}
+
+int campaign::meeting_frames(int species) const {
+    const auto* const table = data().encounters_of(current_cluster_);
+    const int seconds = travel_service().meeting_seconds(current_cluster_, species,
+                                                         table ? table->meeting_seconds : 10);
+    return std::max(1, seconds) * 15;
+}
+
 std::unique_ptr<ui::screen> campaign::open_meeting(int species, int level, int engage_at,
                                                    int run) {
     const auto* const traits = data().traits(species);
     if (!traits)
         return nullptr;
+    const bool by_the_flow = data().rules.journey_meetings;
+    const bool attacks = engage_at >= 0;
+    if (by_the_flow && attacks)
+        engage_at = meeting_frames(species); // (the ambush comes as the time ends)
     const auto words = content_->fight().hails.find(traits->name);
     const auto none = supply::hail_lines{};
     const auto& lines = words == content_->fight().hails.end() ? none : words->second;
@@ -1525,9 +1543,15 @@ std::unique_ptr<ui::screen> campaign::open_meeting(int species, int level, int e
         return attack_screen(species, level, false);
     };
     screens::combat_screen::warning_plan plan;
-    plan.on_probe = [this, species, level, announce] {
-        return hail_fleet(species, level, announce);
-    };
+    // (In the flow a species that is not hailable takes no hail: the key does nothing.)
+    if (!by_the_flow || traits->hailable)
+        plan.on_probe = [this, species, level, announce] {
+            return hail_fleet(species, level, announce);
+        };
+    if (by_the_flow)
+        plan.hail_ignored = [this, species, attacks] {
+            return !travel_service().answers_hail(current_cluster_, species, attacks);
+        };
     if (data().rules.warning_probe_spends || data().rules.probes_always_spend) {
         plan.spend_probe = probe_payment();
         plan.no_probe_line = probe_none_text_;
@@ -1538,7 +1562,8 @@ std::unique_ptr<ui::screen> campaign::open_meeting(int species, int level, int e
     plan.species = species;
     plan.level = level;
     // (A fleet that engages does so before the meeting's time is out, however late its frame.)
-    const int frames = std::max({1, data().fight_numbers.meeting_warn_frames, engage_at + 1});
+    const int frames = by_the_flow ? meeting_frames(species)
+                                   : std::max({1, data().fight_numbers.meeting_warn_frames, engage_at + 1});
     cockpit->meet_open(lines.passing.empty() ? lines.warning : lines.passing, std::move(plan),
                        frames);
     if (run > 0)
@@ -1552,7 +1577,7 @@ std::unique_ptr<ui::screen> campaign::resume_warning(const hooks::screen_args& a
     const int species = args.number("species", no_meeting), level = args.number("level", 3);
     if (!is_alien(species) || !resume_journey(args))
         return nullptr;
-    auto warned = data().rules.meetings_never_block
+    auto warned = data().rules.meetings_never_block || data().rules.journey_meetings
                       ? open_meeting(species, level, args.number("engage_at", -1),
                                      args.number("run", 0))
                       : warning_in_drive(species, level, args.number("engage_at", -1),
@@ -1688,6 +1713,11 @@ std::unique_ptr<ui::screen> campaign::fly_on() {
             return false;
         };
         w.signed_treaty = [this](int species) { return treaty_with(species); };
+        w.standing = [this](int of, unsigned offset) {
+            const auto& now = world_.get<variables>(ensure_player(world_)).values;
+            const auto name = data().layout.variable(of, offset);
+            return static_cast<int>(now.count(name) ? now.at(name) : 0);
+        };
         w.forced = &travel_part().forced_meeting;
         const auto met = travel_service().roll_encounter(w);
         if (met.species == no_meeting)
@@ -1709,6 +1739,15 @@ std::unique_ptr<ui::screen> campaign::fly_on() {
         // through the warning (see `warning_in_drive`).
         // In a game whose meetings never block the ship is not held: its own cockpit has the
         // fleet's line up and the ship is flown as ever (see `open_meeting`).
+        if (data().rules.journey_meetings) {
+            // The flow of a journey (see `open_meeting`): whether the fleet attacks is decided now, once.
+            const bool ambush = roll_attack();
+            if (auto open = open_meeting(species, level, ambush ? 0 : -1))
+                return open;
+            if (ambush)
+                return attack_screen(species, level);
+            continue; // (no cockpit to meet in: a fleet that does not attack lets the ship go)
+        }
         if (data().rules.meetings_never_block) {
             if (const auto* const traits = data().traits(species); traits && traits->hailable) {
                 // (A fleet that attacks engages as the warning would have had it, and attacks

@@ -97,14 +97,20 @@ public:
         reached();
         return journey_legs(distance);
     }
+    // (The four below are the program's own, driven by the game's data: a game with its own rules may use them
+    // as they are, in the flow of a journey, and so reaching them is no mistake.)
     encounter roll_encounter(const encounter_world& world) override {
-        reached();
         return common::roll_encounter(world);
     }
     bool attacks(int, hooks::species_number species, const attack_rule& rule, const hooks::standing_fn& standing,
                  const hooks::random15_fn& random) override {
-        reached();
         return species_attacks(rule, species, standing, random);
+    }
+    bool answers_hail(int, hooks::species_number, bool attacks) const override {
+        return !attacks;
+    }
+    int meeting_seconds(int, hooks::species_number, int seconds) const override {
+        return seconds;
     }
 };
 

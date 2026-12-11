@@ -118,6 +118,8 @@ core::result<void> apply_pack_options(hooks::game_data& data, const pack_manifes
     data.program.conversations.clear();
     data.program.save_layout = 0;
     data.program.own_rules = manifest.own_rules;
+    // (A pack on the common module meets fleets on its journeys by the engine's flow unless its game.json says not.)
+    data.rules.journey_meetings = manifest.runs_on == common_module_id;
     if (!manifest.options.empty() && manifest.options != "{}")
         if (auto added = common::add_game_data(data, "game.json", manifest.options); !added)
             return core::fail(added.error().code, "game.toml: " + added.error().message);

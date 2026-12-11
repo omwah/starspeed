@@ -998,6 +998,9 @@ std::optional<screen_action> combat_screen::open_meeting_step(screen_context& ct
         klaxon_voice_ = ctx.start_voice(cues::klaxon);
     }
     bool hail = std::exchange(asked.probe, false);
+    // (A fleet that cannot be hailed, or has ignored a hail, takes no more.)
+    if (hail && (!warning_plan_.on_probe || open_hailed_))
+        hail = false;
     // (A hail that cannot be paid for is not made, and the meeting goes on as if unasked. The
     // price is taken from the hold; this cockpit's own ship has its count of the buoys, which it
     // hands back as it is left, so that follows the hold's.)
@@ -1011,6 +1014,11 @@ std::optional<screen_action> combat_screen::open_meeting_step(screen_context& ct
         } else if (int* const buoys = spares_of(assets_.probe_item); buoys && *buoys > 0) {
             --*buoys;
         }
+    }
+    // (A fleet that ignores the hail it is paid for has it spent: the meeting goes on to its time.)
+    if (hail && warning_plan_.hail_ignored && warning_plan_.hail_ignored()) {
+        hail = false;
+        open_hailed_ = true;
     }
     const int run = frames_ - open_start_;
     next_fn* next = nullptr;

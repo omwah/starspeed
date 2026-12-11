@@ -673,7 +673,15 @@ private:
     /// meeting `run` frames in. The probe key hails the fleet; a fleet that engages (`engage_at`
     /// above -1) attacks at that frame, and otherwise the journey goes on when the time has run.
     /// Null if there is no cockpit to meet in.
+    /// In a game with `journey_meetings` the meeting lasts the cluster's seconds (as the rules say), a fleet
+    /// that attacks (`engage_at` 0 or more, whatever it is) ambushes at the end of them, and a hail is
+    /// answered only as `travel_rules::answers_hail` says.
     std::unique_ptr<ui::screen> open_meeting(int species, int level, int engage_at, int run = 0);
+    /// The stretches a journey of `distance` is flown in: the cluster's `leg_length` in a game with
+    /// `journey_meetings` that has an encounter table, else the rules'.
+    std::vector<int> legs_for(int distance) const;
+    /// In a game with `journey_meetings`: how many frames a meeting with `species` lasts.
+    int meeting_frames(int species) const;
     /// Puts the journey a save made on one was on, as `args` say (where it set out, how many legs
     /// were flown, where it was bound); false if they do not name one of this world.
     bool resume_journey(const hooks::screen_args& args);

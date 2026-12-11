@@ -9,6 +9,9 @@ namespace starspeed::games::common {
 struct draw_test {
     int mask = 0;
     std::vector<int> accept;
+    /// Or, when above 0 (and `mask` is 0): the number passes `percent` times in a hundred (it is drawn, as a
+    /// 15-bit number, modulo 100).
+    int percent = 0;
 };
 
 /// Whether a species attacks when met, in one cluster.

@@ -261,3 +261,35 @@ TEST(pack_own_data, a_conversation_opening_a_table_the_pack_gives_starts) {
     const pack_data run(with_conversation("table_given", "sedge_cache"));
     EXPECT_TRUE(run.failure.empty()) << run.failure;
 }
+
+TEST(pack_own_data, a_bare_pack_on_the_common_module_meets_fleets_by_the_flow_with_no_lua) {
+    // The pack has travel and species and no script: the flow of a journey is on, with the numbers' defaults.
+    const pack_data run(source / own_data);
+    ASSERT_TRUE(run.failure.empty()) << run.failure;
+    EXPECT_TRUE(run.data().rules.journey_meetings);
+    const auto* const table = run.data().encounters_of(1);
+    ASSERT_NE(table, nullptr);
+    EXPECT_EQ(table->leg_length, 60);
+    EXPECT_EQ(table->meeting_seconds, 10);
+    EXPECT_EQ(table->meet_one_in, 3);
+    // With no table in the pack nobody is met.
+    const auto none = copy_of(own_data, "no_table");
+    fs::remove(none / "encounters.json");
+    const pack_data bare(none);
+    ASSERT_TRUE(bare.failure.empty()) << bare.failure;
+    EXPECT_TRUE(bare.data().rules.journey_meetings);
+    EXPECT_EQ(bare.data().encounters_of(1), nullptr);
+}
+
+TEST(pack_own_data, a_pack_may_turn_the_flow_off_and_a_pack_on_a_module_of_the_program_has_it_off) {
+    const auto off = copy_of(own_data, "flow_off");
+    write(off / "game.json", R"({"rules": {"journey_meetings": false}})");
+    const pack_data run(off);
+    ASSERT_TRUE(run.failure.empty()) << run.failure;
+    EXPECT_FALSE(run.data().rules.journey_meetings);
+    const auto pack = copy_of(own_data, "flow_on_a_module");
+    replace_in(pack / "game.toml", "api = 1", "api = 1\nmodule = \"starspeed.other\"");
+    const pack_data other(pack);
+    ASSERT_TRUE(other.failure.empty()) << other.failure;
+    EXPECT_FALSE(other.data().rules.journey_meetings);
+}

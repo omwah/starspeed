@@ -30,6 +30,18 @@ int spindrive_fuel(int length, int working) {
     return length;
 }
 
+std::vector<int> even_journey_legs(int distance, int leg_length) {
+    const int count = std::max(1, (distance + leg_length - 1) / leg_length);
+    std::vector<int> legs;
+    int left = distance;
+    for (int i = 0; i < count; ++i) {
+        const int length = left / (count - i);
+        legs.push_back(length);
+        left -= length;
+    }
+    return legs;
+}
+
 std::vector<int> journey_legs(int distance) {
     const int legs = distance / 50;
     int rest = distance % 50, leg = 0;
@@ -78,7 +90,7 @@ encounter roll_encounter(const encounter_world& w) {
     encounter out;
     static const encounter_table none;
     const auto& table = w.table ? *w.table : none; // (the two numbers are drawn whether or not there is a table)
-    if (w.random() % table.meet_one_in != 0)
+    if (table.meet_percent > 0 ? w.random() % 100 >= table.meet_percent : w.random() % table.meet_one_in != 0)
         return out;
     if (w.forced && *w.forced != 0) {
         out.species = *w.forced;
@@ -89,11 +101,17 @@ encounter roll_encounter(const encounter_world& w) {
     if (!w.table)
         return out;
     int species = -1;
+    const attack_rule* when = nullptr;
     if (table.default_species && pick >= table.default_species->from)
         species = table.default_species->species;
     for (const auto& r : table.ranges)
-        if (pick >= r.low && pick < r.high)
+        if (pick >= r.low && pick < r.high) {
             species = r.species;
+            when = r.when ? &*r.when : nullptr;
+        }
+    // (A range's own rule: a standing that is too low, or a chance that fails, meets no one.)
+    if (when && w.standing && !species_attacks(*when, species, w.standing, w.random))
+        species = -1;
     if (pick >= table.near_from) {
         species = near_species(w, table.near_radius, table.systems_looked_at);
         if (species != nobody)
@@ -131,6 +149,8 @@ bool species_attacks(const attack_rule& rule, int species, const std::function<i
     case attack_rule::kind::chance:
         break;
     }
+    if (rule.chance.percent > 0)
+        return random() % 100 < rule.chance.percent;
     if (rule.chance.mask == 0)
         return true;
     const int left = random() & rule.chance.mask;

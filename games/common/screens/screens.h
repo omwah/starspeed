@@ -1163,6 +1163,9 @@ public:
     /// What a warning of a fleet near, given in the drive, leads to (see `warn`).
     struct warning_plan {
         next_fn on_probe;  ///< the probe key: the ship drops out of the drive and hails the fleet
+        /// In an open meeting: asked once the hail is paid for; true when the fleet ignores it (the buoy is spent and
+        /// the meeting goes on as if unasked, no more hails being taken). An empty `on_probe` takes no hail at all.
+        std::function<bool()> hail_ignored;
         /// Asked as the probe key is pressed, before `on_probe`: pays for the probe, and answers
         /// false where it cannot, when `no_probe_line` is said (if there are words) and the
         /// warning goes on. Empty: the probe costs nothing.
@@ -1497,6 +1500,7 @@ private:
     bool open_meeting_ = false;
     int open_start_ = 0, open_frames_ = 0;
     int open_beat_ = -1; ///< the second of the meeting the klaxon last sounded in
+    bool open_hailed_ = false; ///< a hail has been made in the open meeting (a fleet that ignores it is hailed once)
     /// What an open meeting asks of this step: the hail, the engaging, the end of its time.
     std::optional<screen_action> open_meeting_step(screen_context& ctx,
                                                    controls::flight_orders& asked);

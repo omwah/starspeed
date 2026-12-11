@@ -654,6 +654,14 @@ struct plain_travel final : hooks::travel_rules {
         asked.push_back("attacks " + std::to_string(species));
         return false;
     }
+    bool answers_hail(int, hooks::species_number species, bool attacks) const override {
+        asked.push_back("hail " + std::to_string(species) + (attacks ? " attacks" : " peaceful"));
+        return !attacks;
+    }
+    int meeting_seconds(int, hooks::species_number species, int seconds) const override {
+        asked.push_back("seconds " + std::to_string(species) + " " + std::to_string(seconds));
+        return seconds;
+    }
     std::vector<std::string>& asked;
 };
 
@@ -805,6 +813,40 @@ TEST_F(lua_travel, keeps_a_nested_calls_lack_of_memory_inside_the_mod) {
     // What is underneath ran, once, and its answer is had, whatever the mod then ran out of.
     EXPECT_EQ(fuel, 6);
     EXPECT_EQ(asked_, std::vector<std::string>{"fuel 3 1"});
+}
+
+// The hooks of a meeting on a journey: whether a fleet answers a hail, and how long the meeting lasts.
+TEST_F(lua_travel, a_meeting_answers_a_hail_as_the_rules_say_until_a_mod_changes_it) {
+    EXPECT_TRUE(rules().answers_hail(1, 2, false));
+    EXPECT_FALSE(rules().answers_hail(1, 2, true));
+    ASSERT_TRUE(load_one(R"(starspeed.override("travel.answers_hail", function(base, a)
+        assert(a.cluster == 1 and type(a.attacks) == "boolean")
+        if a.species == 3 then return {answers = true} end
+        return {answers = not base(a).answers}
+    end))"));
+    EXPECT_FALSE(rules().answers_hail(1, 2, false)); // (base said yes, the mod turns it round)
+    EXPECT_TRUE(rules().answers_hail(1, 2, true));
+    EXPECT_TRUE(rules().answers_hail(1, 3, true)); // (answered without asking underneath)
+    EXPECT_FALSE(switched_off());
+}
+
+TEST_F(lua_travel, a_meetings_seconds_are_the_clusters_until_a_mod_changes_them) {
+    EXPECT_EQ(rules().meeting_seconds(1, 2, 10), 10);
+    ASSERT_TRUE(load_one(R"(starspeed.override("travel.meeting_seconds", function(base, a)
+        assert(a.cluster == 1 and a.seconds == 10)
+        if a.species == 3 then return {seconds = 4} end
+        return base(a)
+    end))"));
+    EXPECT_EQ(rules().meeting_seconds(1, 2, 10), 10);
+    EXPECT_EQ(rules().meeting_seconds(1, 3, 10), 4);
+    EXPECT_FALSE(switched_off());
+}
+
+TEST_F(lua_travel, a_meeting_of_no_seconds_or_over_ten_minutes_is_refused) {
+    ASSERT_TRUE(load_one(
+        "starspeed.override('travel.meeting_seconds', function() return {seconds = 0} end)"));
+    EXPECT_EQ(rules().meeting_seconds(1, 2, 10), 10);
+    EXPECT_TRUE(switched_off());
 }
 
 TEST_F(lua_travel, refuses_a_journey_of_no_stretches) {

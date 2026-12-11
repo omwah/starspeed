@@ -123,6 +123,12 @@ attack_rule read_attack_rule(const json& entry, const hooks::species_layout& lay
         rule.value = whole(entry.at("value"), "value", least, most);
     if (entry.contains("chance")) {
         const auto& chance = entry.at("chance");
+        if (chance.is_object() && chance.contains("percent")) {
+            // (A chance in a hundred, in place of a mask and what it accepts.)
+            fields_of(chance, "\"chance\"", {"percent"});
+            rule.chance.percent = whole(chance.at("percent"), "percent", 1, 100);
+            return rule;
+        }
         fields_of(chance, "\"chance\"", {"mask", "accept"});
         rule.chance.mask = whole(chance.at("mask"), "mask", 0, 0x7fff);
         if (!chance.at("accept").is_array())
@@ -498,7 +504,8 @@ void read_rules(const json& entry, hooks::rule_options& rules) {
         {"arrivals_wait_for_the_drive", &rules.arrivals_wait_for_the_drive},
         {"notices_follow_each_other", &rules.notices_follow_each_other},
         {"meetings_show_the_fleet", &rules.meetings_show_the_fleet},
-        {"meetings_never_block", &rules.meetings_never_block}};
+        {"meetings_never_block", &rules.meetings_never_block},
+        {"journey_meetings", &rules.journey_meetings}};
     for (const auto& [key, value] : entry.items()) {
         const auto at = std::find_if(std::begin(named), std::end(named),
                                      [&key = key](const auto& n) { return key == n.first; });
@@ -1452,11 +1459,13 @@ encounter_table read_encounters(const json& entry, const encounter_table* beneat
     if (beneath)
         fields_of(entry, "a cluster's encounters", {},
                   {"meet_one_in", "pick_modulus", "ranges", "near_from", "near_radius",
-                   "default_species", "systems_looked_at"});
+                   "default_species", "systems_looked_at", "leg_length",
+                   "meeting_seconds", "meet_percent"});
     else
         fields_of(entry, "a cluster's encounters",
-                  {"meet_one_in", "pick_modulus", "ranges", "near_from", "near_radius"},
-                  {"default_species", "systems_looked_at"});
+                  {"pick_modulus", "ranges", "near_from", "near_radius"},
+                  {"meet_one_in", "meet_percent", "default_species", "systems_looked_at", "leg_length",
+                   "meeting_seconds"});
     if (entry.empty())
         throw std::runtime_error("a cluster's encounters give nothing");
     encounter_table t = beneath ? *beneath : encounter_table{};
@@ -1464,11 +1473,24 @@ encounter_table read_encounters(const json& entry, const encounter_table* beneat
         if (entry.contains(key))
             into = whole(entry.at(key), key, low, most);
     };
+    if (entry.contains("meet_one_in") && entry.contains("meet_percent"))
+        throw std::runtime_error("give \"meet_one_in\" or \"meet_percent\", not both");
+    if (!beneath && !entry.contains("meet_one_in") && !entry.contains("meet_percent"))
+        throw std::runtime_error("a cluster's encounters need \"meet_one_in\" or \"meet_percent\"");
     number("meet_one_in", 1, t.meet_one_in);
+    if (entry.contains("meet_percent")) {
+        number("meet_percent", 1, t.meet_percent);
+        if (t.meet_percent > 100)
+            throw std::runtime_error("\"meet_percent\" must be a whole number from 1 to 100");
+    }
+    if (entry.contains("meet_one_in"))
+        t.meet_percent = 0;
     number("pick_modulus", 1, t.pick_modulus);
     number("near_from", 0, t.near_from);
     number("near_radius", 0, t.near_radius);
     number("systems_looked_at", 1, t.systems_looked_at);
+    number("leg_length", 1, t.leg_length);
+    number("meeting_seconds", 1, t.meeting_seconds);
     if (t.systems_looked_at > 256) // (a cluster has at most 256 systems)
         throw std::runtime_error("\"systems_looked_at\" must be a whole number from 1 to 256");
     const json none = json::array();
@@ -1478,10 +1500,12 @@ encounter_table read_encounters(const json& entry, const encounter_table* beneat
     if (entry.contains("ranges"))
         t.ranges.clear();
     for (const auto& r : ranges) {
-        fields_of(r, "a range", {"low", "high", "species"});
+        fields_of(r, "a range", {"low", "high", "species"}, {"when"});
         t.ranges.push_back(
             {whole(r.at("low"), "low", 0, most), whole(r.at("high"), "high", 1, most),
-             whole(r.at("species"), "species", hooks::player_species + 1, layout.last_species())});
+             whole(r.at("species"), "species", hooks::player_species + 1, layout.last_species()),
+             r.contains("when") ? std::optional<attack_rule>(read_attack_rule(r.at("when"), layout))
+                                : std::nullopt});
         if (t.ranges.back().low >= t.ranges.back().high)
             throw std::runtime_error("a range's \"high\" must be more than its \"low\"");
     }

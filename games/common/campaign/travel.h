@@ -22,6 +22,10 @@ int spindrive_fuel(int length, int working);
 /// stretch adds to the time is its length; what it burns is `spindrive_fuel` of it.
 std::vector<int> journey_legs(int distance);
 
+/// The stretches of a journey in a game with the rule `journey_meetings`: as many as `leg_length` is reached by
+/// (at least one), each as long as the others (the rest goes to the later ones). Their sum is the distance.
+std::vector<int> even_journey_legs(int distance, int leg_length);
+
 /// A system as an encounter sees it.
 struct encounter_site {
     std::int16_t x = 0, y = 0, z = 0;
@@ -48,6 +52,8 @@ struct encounter_world {
     std::array<std::int16_t, 3> position{};      ///< the ship
     std::function<bool(int species)> lives;         ///< the species has a system left
     std::function<bool(int species)> signed_treaty; ///< the ship has a treaty with it
+    /// Reads a byte or field of a species' record (as `species_attacks` does), for the ranges' `when`.
+    std::function<int(int species, unsigned offset)> standing;
     /// A species that has made up its mind to find the ship (0 for none): the next meeting is with it,
     /// whatever the table or the treaties say. It is cleared once it has been met.
     int* forced = nullptr;
