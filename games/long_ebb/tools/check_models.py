@@ -14,8 +14,10 @@ than 1 from its origin; every triangle has an area, its own three points, and no
 corners wind; every material is named by its colour run, its base colour is the run's last entry in the
 shared palette, the colours it lists are its entries', and every entry of the run is in a ramp its place (or,
 for a sun, its sun) may use; a face that is lit steps from dark to light. The ark is what ark_mk2.py builds: as
-many triangles, as long as it says along its +z about its origin, its mast's head the highest of it and on its
-middle line; her hit boxes are at most 64 with numbers the game takes, nine tenths of her surface is within 60
+many triangles, as long as it says along its +z about its origin, the great ring the highest and the widest of
+it and nothing standing over her back but the deckhouses; and so is the ark with her sails spread
+(models/ark_unfurled.glb, which is not of the set and has a number of triangles of its own), whose sails reach
+as far up as down and to each side; her hit boxes are at most 64 with numbers the game takes, nine tenths of her surface is within 60
 units of one, and none stands where the docked tug lies or in its way in down her right side (her pictures are
 still drawn from ark.py: tools/bodies3d.md). The set's list (models/bodies.json) and the keys for the cockpit
 (tools/scenery_next.json) are what bodies3d.py writes and name the models there are: a world and a sun for every
@@ -144,7 +146,7 @@ def bodies():
     """The models of the systems' worlds and suns: what is wrong with them."""
     failures = []
     palette = bodies3d.P
-    for name in bodies3d.MODELS:
+    for name in bodies3d.MODELS + bodies3d.BESIDE:
         path = os.path.join(ROOT, "models", name + ".glb")
         ramps = bodies3d.ramps_of(name)
         bad = []
@@ -212,9 +214,9 @@ def bodies():
             bad.append("%d colours" % colours)
         if far > 1.0:
             bad.append("reaches %.4f from its origin" % far)
-        if name == "ark":
+        if name in ("ark", "ark_unfurled"):
             size = high - low
-            built = ark_mk2.build(1)
+            built = ark_mk2.build(1, sails=name == "ark_unfurled")
             if triangles != len(built.tris):
                 bad.append("%d triangles, ark_mk2.py builds %d" % (triangles, len(built.tris)))
             if abs(far - ark_mk2.reach(built)) > 1e-4:
@@ -222,11 +224,16 @@ def bodies():
             if abs(size[2] - ark_mk2.LENGTH) > 1e-3 or abs(high[2] + low[2]) > 1e-3:
                 bad.append("is %.4f long about %.4f, not %.4f about its origin" % (
                     size[2], (high[2] + low[2]) / 2, ark_mk2.LENGTH))
-            # (the mast's head is the highest of her, over the great ring's top, and her hull lies along z)
-            head = ark_mk2.MAST["cap"][1] * ark_mk2.K
-            if not (abs(high[1] - head) < 1e-3 and high[1] > max(high[0], -low[0], -low[1]) + 0.03 and
-                    abs(high[0] + low[0]) < 1e-3 and size[2] > 1.7 * size[1]):
-                bad.append("its mast is not along +y or its hull not along z")
+            # (the great ring is the highest and the widest of her, as far up as down and to each side: she has no
+            # mast; with the sails spread it is their tips that are, the same four ways; her hull lies along z)
+            ring = (ark_mk2.RING["radius"] + ark_mk2.RING["half_out"]) * ark_mk2.K
+            if name == "ark" and abs(high[1] - ring) > 1e-3:
+                bad.append("something stands %.4f up, over the great ring's %.4f" % (high[1], ring))
+            if name == "ark_unfurled" and not high[1] > 2 * ring:
+                bad.append("its sails are not spread")
+            if not (max(abs(high[1] + low[1]), abs(high[0] + low[0]), abs(high[1] - high[0])) < 1e-3 and
+                    (size[2] > 1.7 * size[1] or name == "ark_unfurled")):
+                bad.append("it is not the same up, down and to each side, or its hull is not along z")
         if len(trimesh.load(path, force="mesh").faces) != triangles:
             bad.append("trimesh reads another number of triangles")
         print("%-14s %4d triangles  %2d colours  reach %.3f  %s" % (
@@ -297,7 +304,7 @@ def main():
         failures.append("ships.json does not list exactly the ten models in order")
     # (The lists of the sets, models/<set>.json, stand beside the models: tools/fight_tables.py writes the fleets'.)
     found = sorted(n for n in os.listdir(os.path.join(ROOT, "models")) if n.endswith(".glb"))
-    if found != sorted(n + ".glb" for n in NAMES + list(bodies3d.MODELS)):
+    if found != sorted(n + ".glb" for n in NAMES + list(bodies3d.MODELS + bodies3d.BESIDE)):
         failures.append("models/ holds %s" % found)
     for name in NAMES:
         path = os.path.join(ROOT, "models", name + ".glb")

@@ -2815,9 +2815,14 @@ TEST(long_ebb_cockpit,
     // was 1,826 units long and 10,100 off (some 180 of the picture's pixels, and 60 high).
     EXPECT_GT(right - left, 2 * world.radius);
     EXPECT_GT(right - left, 360);
-    // (Her great ring, 13,400 units across, seen from off her bow, is the height of her: 396
-    // of the picture's pixels. The mast's head is under the ring's top from there.)
-    EXPECT_GT(bottom - top, 380) << "(her ring, seen from off her bow)";
+    // (Her great ring, 13,400 units across, seen from off her bow, is the height of her: 403
+    // of the picture's pixels, with the glow of the lamps of the sails' housings at its top and
+    // its foot. Nothing stands over it: she has no mast, her sails are in the ring.)
+    EXPECT_GT(bottom - top, 390) << "(her ring, seen from off her bow)";
+    EXPECT_LT(bottom - top, 415) << "(and nothing stands over her ring)";
+    if (std::getenv("EBB_PROBE_REPORT"))
+        std::fprintf(stderr, "PROBE arrival: she is %d pixels wide and %d high\n", right - left,
+                     bottom - top);
 }
 
 TEST(long_ebb_cockpit, the_ark_is_drawn_in_the_fights_space_and_grows_as_the_tug_nears) {
@@ -2965,8 +2970,8 @@ TEST(long_ebb_cockpit, flown_at_the_ark_from_the_arrival_the_tug_reaches_her_and
     // are that far from her axis, her flanks 2,100).)
     EXPECT_LT(nearest, least - std::int64_t{5000} * 256) << "a sphere is not what stopped it";
     EXPECT_GT(nearest, std::int64_t{1768} * 256);
-    // No tunnelling: the tug's pace is less than her thinnest box a frame (her mast and the
-    // boom's end are some 300 units through, her spokes 400). At the old top speed it was a ninth
+    // No tunnelling: the tug's pace is less than her thinnest box a frame (her spokes, 398
+    // units through). At the old top speed it was a ninth
     // of that (the bound was 100 units a frame); at the shipped speed a frame of the tug at its top
     // is 259 units, a little less than the box, and the checks above (in none of her boxes in any
     // frame, and at rest on her hull) are what say that it did not go through.
@@ -3066,7 +3071,7 @@ TEST(long_ebb_cockpit, the_arks_boxes_hold_her_hull_and_leave_her_gaps_open) {
     const auto& ark = record.at("scenery").at("second").at("places").at("harbour");
     const auto boxes = games::supply::read_hit_box_list(ark.at("hull"), "cockpit.json", "'hull'");
     ASSERT_TRUE(boxes.has_value());
-    EXPECT_EQ(boxes->size(), 64u);
+    EXPECT_EQ(boxes->size(), 62u);
     const auto hull = wide::shape_of(std::span<const games::combat::hit_box>(*boxes), ark_radius);
     // Every box is within her model's circle, or little beyond it (her ends are 15,525 off; the
     // bound is counted from each box's middle and half diagonal, so it is a little over).
@@ -3114,12 +3119,10 @@ TEST(long_ebb_cockpit, the_arks_boxes_hold_her_hull_and_leave_her_gaps_open) {
         {"the spoke down", 0, -8398, -4000},
         {"the spoke to her right", 4000, -8398, 0},
         {"the spoke to her left", -4000, -8398, 0},
-        {"the mast's mount, beside the mast", 900, -331, 2000},
-        {"the mount, higher", 400, -331, 3500},
-        {"the mast over the sail", 0, -331, 7000},
-        {"the mast's cap", 0, -331, 7600},
-        {"the furled sail", 0, 3000, 5415},
-        {"the boom's end", 0, 7000, 5500},
+        {"the sail's housing in the ring's top, beside the spoke", 800, -8398, 5500},
+        {"the housing on her right, abaft the ring's own width", 5500, -9000, 0},
+        {"the housing on her left", -5500, -8398, 800},
+        {"the housing under her", -800, -8398, -5500},
         {"the upper bell", 0, -15000, 2300},
         {"the lower bell", 0, -15000, -2300},
         {"the bell on her right", 2300, -15000, 0},
@@ -3137,10 +3140,12 @@ TEST(long_ebb_cockpit, the_arks_boxes_hold_her_hull_and_leave_her_gaps_open) {
         {"off her flank over the collar", 2135, 818, 800},
         {"off her right flank by the wound", 2300, 8000, 0},
         {"off her right flank between the bands", 2185, 0, 600},
-        {"over her back, between the after deckhouse and the mount", 0, -1850, 2300},
-        {"over her back, under the sail", 0, 3000, 3200},
-        {"over the sail", 0, 3000, 6800},
-        {"beside the mast, over the mount", 900, -331, 5000},
+        {"over her back, before the after deckhouse", 0, -1850, 2300},
+        {"over her back, where the mast's mount stood", 900, -331, 2000},
+        {"where the mast stood", 0, -331, 5500},
+        {"where the furled sail lay", 0, 3000, 5415},
+        {"in the ring, beside a housing", 2000, -8398, 5000},
+        {"abaft a housing", 800, -9300, 5500},
         {"under her keel, where the old hall was", 119, 497, -2928},
         {"under her at the mast's place", 0, -331, -6000},
         {"between the hub and the ring", 3000, -8398, 3000},

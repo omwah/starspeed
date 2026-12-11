@@ -14,7 +14,7 @@ BLENDER = "blender --background --factory-startup --python tools/ships.py --"
 # The models of the systems' worlds, the place each belongs to and its seed (as tools/bodies3d.py has them), and
 # of their suns (whose seeds are tools/suns.py's).
 PLACES = ["harbour", "margin", "lectern", "anvil", "slag", "shepherd", "lowwater"]
-BODIES = [("ark", "harbour", 211), ("margin", "margin", 252), ("lectern", "lectern", 293), ("anvil", "anvil", 334),
+BODIES = [("ark", "harbour", 211), ("ark_unfurled", "harbour", 211), ("margin", "margin", 252), ("lectern", "lectern", 293), ("anvil", "anvil", 334),
           ("slag", "slag", 375), ("shepherd", "shepherd", 416), ("shepherd_tail", "shepherd", 416),
           ("lowwater", "lowwater", 457)] + [(place + "_sun", place, 503 + 29 * at) for at, place in enumerate(PLACES)] + \
     [("harbour_world", "harbour", 101)]  # (Harbour's world has its picture's ground, and so its picture's seed)

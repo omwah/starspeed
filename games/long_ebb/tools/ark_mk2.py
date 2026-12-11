@@ -2,8 +2,10 @@
 where the tug docks.
 
     import ark_mk2
-    parts = ark_mk2.build(detail=1)      # the model's shape (models/ark.glb, under LIMIT triangles)
-    parts = ark_mk2.build(detail=3)      # the same ship with round things rounder, for a picture
+    parts = ark_mk2.build(detail=1)                # the model's shape (models/ark.glb, under LIMIT triangles)
+    parts = ark_mk2.build(detail=1, sails=True)    # the same ship with her four sails spread out of the ring
+                                                   # (models/ark_unfurled.glb, under SAILS_LIMIT)
+    parts = ark_mk2.build(detail=3)                # the same ship with round things rounder, for a picture
 
 This is the ark of the set `bodies` (tools/bodies3d.py writes models/ark.glb from it) and of the fight's space
 (her hit boxes and her docking mark in content/cockpit.json). The pictures of her (her disc in the cockpit's
@@ -14,12 +16,18 @@ She is as long as ark.py's ark and of the same colours, and she is another shape
 in tiers (flanks, shoulders, a flat back with deckhouses on it and a keel under it), not a drum; rows of windows
 along the whole of it, a row a deck, most of them dark; four orange bands; the wound forward of her middle, on her
 right side and her shoulder, with the bare frames, the deck floors and the bulkheads showing in it; the airlock
-flush in her right flank between two bands, an eight-sided port in a dark frame with lamps round it; the mast on
-its four-legged mount on her back with the sail furled along a boom; the great ring on four spokes at a hub abaft
-her hull; and the drive astern of the ring, four cold bells in a bundle (one above, one below, one to each side:
-from her side or from above three show).
+flush in her right flank between two bands, an eight-sided port in a dark frame with lamps round it; the great
+ring on four spokes at a hub abaft her hull, with her four sails stowed in it: where each spoke meets the ring the
+ring is orange and has a sail's housing set into its inner rim, with a lamp before and abaft, and the slot the
+sail comes out of in its outer rim; and the drive astern of the ring, four cold bells in a bundle (one above, one
+below, one to each side: from her side or from above three show). Nothing stands on her back but the deckhouses:
+she has no mast. With `sails` the four sails are spread: each a flat panel that stands straight out from the ring
+across her axis, on a spar out of its slot with a lamp at the spar's end, the panel to one side of the spar (the
+four the same way round, a wheel), in an orange frame, dark with battens slanted across it and a glow that is
+brightest at its end by the ring. The game draws the furled ship only; the spread one is a model beside it that
+nothing reads yet (tools/bodies3d.md).
 
-Axes are ark.py's: +y up (the mast), +z forward (the bow), so +x is her left. The origin is on the hull's axis at
+Axes are ark.py's: +y up, +z forward (the bow), so +x is her left. The origin is on the hull's axis at
 the middle of her length. One unit is the radius of the picture's circle; she is LENGTH units from her nose to
 the bells' mouths. A place is given here as (along, across, up) in units of ark.py's K (2,210 units of the fight,
 92 m): along from the middle of her length to the bow, across to her left, up. A triangle's corners wind so that
@@ -37,6 +45,8 @@ TUG = A.TUG
 Parts = A.Parts
 # The most triangles her model may have, less one (tools/bodies3d.md says why it is hers alone).
 LIMIT = 3500
+# And the most the model with the sails spread may have, less one.
+SAILS_LIMIT = 3600
 # Half her length, in units of K: her nose and the bells' mouths are this far from her middle.
 HALF = LENGTH / K / 2
 # Materials, as ark.py has them.
@@ -50,6 +60,10 @@ DECK = ("lit", "steel", 0.36)
 HATCH = ("lit", "steel", 0.7)
 COLLAR = ("lit", "grey", 0.2)
 NECK = ("lit", "grey", 0.36)
+HOUSING = ("lit", "paint", 0.66)
+BATTEN = ("lit", "paint", 0.42)
+# A sail's face from its end by the ring outward: places on the glow ramp, each one colour however it is lit.
+SAIL_GLOW = (0.5, 0.42, 0.34, 0.26, 0.19, 0.13)
 # The hull's section: its corners (across, up) from the foot of her right flank over her back to the foot of her
 # left one. Side n is from corner n to the next: 0 her right bilge, 1 and 2 her right flank (lower, upper), 3 her
 # right shoulder, 4 and 5 her back (right, left), 6 to 9 the same down her left, 10 her bottom.
@@ -84,14 +98,13 @@ DOCK_GAP = 170
 RING = {"along": -3.8, "radius": 2.85, "half_along": 0.24, "half_out": 0.18, "hub": 1.12, "pieces": 20}
 # The lamps of the ring's rim that still burn, of twelve.
 RIM_LIT = A.RIM_LIT
-# The mast: where along her, its foot (the top of the mount's block), its head and half its thickness; the cap on
-# its head; the mount's block and the feet of its four legs.
-MAST = {"along": -0.15, "foot": 0.95, "head": 3.3, "half": 0.07, "cap": (0.12, 3.5),
-        "block": (0.3, 0.35), "feet": (0.5, 0.55), "knee": 2.0}
-# The furled sail on its boom: how high, from where to where along her, and (along, radius) of the roll.
-SAIL = {"up": 2.45, "boom": (-0.5, 3.45), "half": 0.07,
-        "roll": ((-0.45, 0.14), (-0.2, 0.3), (0.5, 0.36), (1.3, 0.33), (2.2, 0.25), (2.9, 0.13))}
-LASHINGS = (0.05, 1.45, 2.5)
+# A sail's housing in the ring's inner rim, where a spoke meets the ring: half its length round the ring, half its
+# width along her, and how far it stands in from the rim; and the slot in the outer rim: half its length and width.
+STOWED = {"half_round": 0.52, "half_along": 0.3, "deep": 0.26, "slot": (0.4, 0.05)}
+# A sail spread: how far off the ring's outer rim the panel begins, how long it is, how wide at its end by the
+# ring and at its outer end, half the thickness of its spar and of its frame's other three sides, and how many
+# battens slant across it.
+SAILS = {"from": 0.3, "long": 2.95, "wide": (1.4, 1.6), "spar": 0.06, "frame": 0.035, "battens": 5}
 # The drive: the core the bells stand round, the four nacelles (how far from her axis, and (along, radius, what
 # of) from the hub to the bell's mouth), and the bells' throats.
 DRIVE = {"core": 0.6, "from": -4.45, "off": 0.66, "mouth": 0.46,
@@ -476,6 +489,7 @@ def ring(parts, fine):
         c, s = np.cos(a), np.sin(a)
         beam(parts, P(at, 0.9 * c, 0.9 * s), P(at, (radius - half_out) * c, (radius - half_out) * s),
              way(0.11) * K, way(0, -s, c) * 0.09 * K, HULL)
+        stowed(parts, a)
     hub = RING["hub"]
     turned(parts, [(at - 0.65, 0.62), (at - 0.45, hub), (at + 0.45, hub), (at + 0.65, 0.8)], 16 if fine else 8,
            [HULL_DARK, HULL, HULL_DARK], turn=np.pi / 8 if not fine else np.pi / 16)
@@ -488,56 +502,91 @@ def ring(parts, fine):
         parts.lamps.append((P(at, radius * np.cos(a), radius * np.sin(a)), 0.1 * K, RIM_LAMP[2]))
 
 
-def mast(parts, fine):
-    """The mast on its mount on her back (a block and four legs), the cap on its head, and the sail furled along
-    its boom under three lashings."""
-    at, foot, head, half = MAST["along"], MAST["foot"], MAST["head"], MAST["half"]
-    bx, ba = MAST["block"]
-    block(parts, (at - ba, -bx, 0.8), (at + ba, bx, foot), HULL_DARK, skip=(4,), top=HULL)
-    beam(parts, P(at, 0, foot), P(at, 0, head), way(half) * K, way(0, half) * K, HULL)
-    cap, top = MAST["cap"]
-    block(parts, (at - cap, -cap, head), (at + cap, cap, top), HULL_DARK, top=HULL)
-    fx, fa = MAST["feet"]
-    for across in (-fx, fx):
-        for along in (-fa, fa):
-            A.bar(parts, P(at + along, across, 0.8), P(at + along * 0.08, across * 0.08, MAST["knee"]), 0.05 * K, 3, HULL_DARK)
-    up = SAIL["up"]
-    b0, b1 = SAIL["boom"]
-    beam(parts, P(b0, 0, up), P(b1, 0, up), way(0, SAIL["half"]) * K, way(0, 0, SAIL["half"]) * K, HULL_DARK, ends=True)
-    # the roll, with a lashing let into it at three places
-    profile, mats = [], []
-    roll = SAIL["roll"]
+def stowed(parts, a):
+    """A sail's housing where the spoke at the angle `a` meets the ring: a case set into the ring's inner rim,
+    a little wider than the ring, and in the outer rim the dark slot the sail comes out of."""
+    at, radius, half_out = RING["along"], RING["radius"], RING["half_out"]
+    round_, along, deep = STOWED["half_round"], STOWED["half_along"], STOWED["deep"]
+    out, side = np.array([np.cos(a), np.sin(a)]), np.array([-np.sin(a), np.cos(a)])
 
-    def radius_at(along):
-        for (a0, r0), (a1, r1) in zip(roll, roll[1:]):
-            if a0 <= along <= a1:
-                return r0 + (r1 - r0) * (along - a0) / (a1 - a0)
-        return roll[-1][1]
+    def at_(d, r, t):
+        """A place `d` along her from the ring's middle, `r` from her axis and `t` round the ring."""
+        return P(at + d, *(out * r + side * t))
 
-    cuts = sorted([a for a, _ in roll] + [l + d for l in LASHINGS for d in (-0.07, 0.07)])
-    for n, along in enumerate(cuts):
-        lashed = any(abs(along - l) < 0.071 for l in LASHINGS)
-        profile.append((along, radius_at(along) * (0.86 if lashed else 1.0)))
-        if n:
-            both = lashed and any(abs(cuts[n - 1] - l) < 0.071 for l in LASHINGS)
-            mats.append("lash" if both else "cloth")
-    sides = 12 if fine else 7
-    folds = (1.0, 0.86, 1.05, 0.9, 1.0, 0.82, 1.04, 0.92, 1.0, 0.88, 1.03, 0.95)
+    r0, r1 = radius - half_out - deep, radius - half_out + 0.03
+    parts.quad(at_(-along, r0, -round_), at_(along, r0, -round_), at_(along, r0, round_), at_(-along, r0, round_),
+               way(0, -out[0], -out[1]), HOUSING)
+    for t in (-round_, round_):
+        parts.quad(at_(-along, r0, t), at_(along, r0, t), at_(along, r1, t), at_(-along, r1, t),
+                   way(0, side[0] * t, side[1] * t), BAND)
+    for d in (-along, along):
+        parts.quad(at_(d, r0, -round_), at_(d, r0, round_), at_(d, r1, round_), at_(d, r1, -round_), way(d), HOUSING)
+        # (its lamp, before and abaft)
+        face = d + (0.006 if d > 0 else -0.006)
+        mid = (r0 + r1) / 2
+        parts.quad(at_(face, mid - 0.07, -0.2), at_(face, mid - 0.07, 0.2), at_(face, mid + 0.07, 0.2),
+                   at_(face, mid + 0.07, -0.2), way(d), DOCK_LAMP)
+        parts.lamps.append((at_(face, mid, 0.0), 0.07 * K, DOCK_LAMP[2]))
+    # (the part of its outer face that shows beside the ring, before it and abaft it)
+    for d0, d1 in ((-along, -RING["half_along"]), (RING["half_along"], along)):
+        parts.quad(at_(d0, r1, -round_), at_(d1, r1, -round_), at_(d1, r1, round_), at_(d0, r1, round_),
+                   way(0, out[0], out[1]), BAND)
+    long, wide = STOWED["slot"]
+    rim = radius + half_out + 0.004
+    parts.quad(at_(-wide, rim, -long), at_(wide, rim, -long), at_(wide, rim, long), at_(-wide, rim, long),
+               way(0, out[0], out[1]), SOOT)
 
-    def cloth(n, j):
-        if mats[n] == "lash":
-            return BELL
-        return FOIL if (j + n // 2) % 3 else FOIL_DARK
 
-    turned(parts, profile, sides, cloth, middle=(0.0, up), turn=0.3,
-           wobble=lambda n, j: folds[(j * 5 + (n // 3) * 2) % len(folds)])
-    for end, out in ((0, -1.0), (len(profile) - 1, 1.0)):
-        along, radius = profile[end]
-        ringed = [P(along, radius * folds[(j * 5 + (end // 3) * 2) % len(folds)] * np.cos(0.3 + 2 * np.pi * j / sides),
-                    up + radius * folds[(j * 5 + (end // 3) * 2) % len(folds)] * np.sin(0.3 + 2 * np.pi * j / sides))
-                  for j in range(sides)]
-        for j in range(1, sides - 1):
-            parts.tri(ringed[0], ringed[j], ringed[j + 1], way(out), FOIL_DARK)
+def spread_sails(parts):
+    """The four sails spread out of their slots: each a spar straight out from the ring's outer rim with a lamp at
+    its end, and to one side of it (the four the same way round) a flat panel across her axis in an orange frame:
+    its face glows by the ring and darkens outward, the same before and behind, with battens slanted across it."""
+    at, radius, half_out = RING["along"], RING["radius"], RING["half_out"]
+    rim = radius + half_out
+    r0, r1 = rim + SAILS["from"], rim + SAILS["from"] + SAILS["long"]
+    w0, w1 = SAILS["wide"]
+    spar, frame = SAILS["spar"], SAILS["frame"]
+    for k in range(4):
+        a = k * np.pi / 2
+        out, side = np.array([np.cos(a), np.sin(a)]), np.array([-np.sin(a), np.cos(a)])
+
+        def at_(r, t, d=0.0):
+            """A place `r` from her axis along the spar, `t` to the panel's side of it and `d` along her."""
+            return P(at + d, *(out * r + side * t))
+
+        def width(r):
+            return w0 + (w1 - w0) * (r - r0) / (r1 - r0)
+
+        beam(parts, at_(rim - 0.02, 0.0), at_(r1 + spar, 0.0), way(spar) * K, way(0, *(side * spar)) * K, FRAME, ends=True)
+        block_ = 0.11
+        for face in (-1.0, 1.0):
+            for t0, t1 in ((-block_, block_),):
+                parts.quad(at_(r1 + spar, t0, face * block_), at_(r1 + spar + 2 * block_, t0, face * block_),
+                           at_(r1 + spar + 2 * block_, t1, face * block_), at_(r1 + spar, t1, face * block_), way(face), DOCK_LAMP)
+            parts.quad(at_(r1 + spar, face * block_, -block_), at_(r1 + spar + 2 * block_, face * block_, -block_),
+                       at_(r1 + spar + 2 * block_, face * block_, block_), at_(r1 + spar, face * block_, block_),
+                       way(0, *(side * face)), COLLAR)
+        parts.quad(at_(r1 + spar + 2 * block_, -block_, -block_), at_(r1 + spar + 2 * block_, block_, -block_),
+                   at_(r1 + spar + 2 * block_, block_, block_), at_(r1 + spar + 2 * block_, -block_, block_),
+                   way(0, *out), COLLAR)
+        parts.lamps.append((at_(r1 + spar + block_, 0.0), 0.11 * K, DOCK_LAMP[2]))
+        # the face, in strips from the ring outward
+        strips = len(SAIL_GLOW)
+        for n, glow in enumerate(SAIL_GLOW):
+            ra, rb = r0 + (r1 - r0) * n / strips, r0 + (r1 - r0) * (n + 1) / strips
+            for face in (-1.0, 1.0):
+                parts.quad(at_(ra, spar, 0.0), at_(rb, spar, 0.0), at_(rb, width(rb), 0.0), at_(ra, width(ra), 0.0),
+                           way(face), ("fire", "glow", glow))
+        # the frame's other three sides, and the battens
+        for p, q in (((r0, 0.0), (r0, w0)), ((r1, 0.0), (r1, w1)), ((r0, w0), (r1, w1))):
+            A.bar(parts, at_(*p), at_(*q), frame * K, 4, FRAME, ends=True)
+        battens = SAILS["battens"]
+        for n in range(battens):
+            ra = r0 + (r1 - r0) * (n + 0.15) / battens
+            rb = min(r1, ra + (r1 - r0) * 1.3 / battens)
+            for face in (-0.012, 0.012):
+                parts.quad(at_(ra, spar, face), at_(ra + 0.035, spar, face), at_(rb, width(rb), face),
+                           at_(rb - 0.035, width(rb), face), way(face), BATTEN)
 
 
 def drive(parts, fine):
@@ -565,8 +614,9 @@ def drive(parts, fine):
                       P(-HALF + 0.004, middle[0] + mouth * np.cos(t1), middle[1] + mouth * np.sin(t1)), way(-1.0), SOOT)
 
 
-def build(detail=1):
-    """The ark. `detail` 1 is the model; 3 has the round things rounder."""
+def build(detail=1, sails=False):
+    """The ark. `detail` 1 is the model; 3 has the round things rounder. With `sails` her four sails are spread
+    out of the ring."""
     fine = detail > 1
     parts = Parts()
     hull_plates(parts)
@@ -576,8 +626,9 @@ def build(detail=1):
     windows(parts, fine)
     airlock(parts)
     ring(parts, fine)
-    mast(parts, fine)
     drive(parts, fine)
+    if sails:
+        spread_sails(parts)
     return parts
 
 
@@ -618,10 +669,9 @@ def hull():
     the hull's plain length as its flanks, its back and bottom, and a box under each shoulder and over each bilge;
     the four bands; the deckhouses and the keel; the bow in three steps and her nose; the airlock's collar; the
     hub as eight sides (four slabs through her axis); the great ring as the model's own twenty straight pieces
-    and its four spokes; the mast, its cap, and its mount as two steps (the block and the legs' lower half, and
-    their upper half: the space between the legs is shut); the furled sail and the boom's end before it; and the
-    drive, its nacelles and its bells as a cross of two boxes with the core as a third, turned an eighth. The
-    wound is not open."""
+    and its four spokes; the four housings of the sails in the ring's inner rim; and the drive, its nacelles and
+    its bells as a cross of two boxes with the core as a third, turned an eighth. The wound is not open. (The
+    sails spread have no boxes: the game does not draw them.)"""
     k = K * BODY["body_radius"]
 
     def box(middle, half, roll=0.0):
@@ -690,17 +740,12 @@ def hull():
         phi = n * np.pi / 2
         out.append(box(((r0 + r1) / 2 * k * np.cos(phi), at * k, (r0 + r1) / 2 * k * np.sin(phi)),
                        (0.09 * k, 0.11 * k, (r1 - r0) / 2 * k), 90.0 - np.degrees(phi)))
-    # The mast, its cap and its mount.
-    m = MAST
-    out.append(span(m["along"] - m["half"], m["along"] + m["half"], m["half"], m["foot"], m["head"]))
-    out.append(span(m["along"] - m["cap"][0], m["along"] + m["cap"][0], m["cap"][0], m["head"], m["cap"][1]))
-    middle = (0.8 + m["knee"]) / 2
-    out.append(span(m["along"] - m["feet"][1], m["along"] + m["feet"][1], m["feet"][0], 0.75, middle - 0.2))
-    out.append(span(m["along"] - m["feet"][1] * 0.5, m["along"] + m["feet"][1] * 0.5, m["feet"][0] * 0.5, middle - 0.2, m["knee"]))
-    # The sail on its boom, and the boom's end.
-    widest = max(r for _, r in SAIL["roll"]) * 1.05
-    out.append(span(SAIL["roll"][0][0], SAIL["roll"][-1][0], widest, SAIL["up"] - widest, SAIL["up"] + widest))
-    out.append(span(SAIL["roll"][-1][0], SAIL["boom"][1], SAIL["half"], SAIL["up"] - SAIL["half"], SAIL["up"] + SAIL["half"]))
+    # The sails' housings: each stands in from the ring's inner rim about its spoke's end.
+    r0, r1 = radius - RING["half_out"] - STOWED["deep"], radius - RING["half_out"] + 0.03
+    for n in range(4):
+        phi = n * np.pi / 2
+        out.append(box(((r0 + r1) / 2 * k * np.cos(phi), at * k, (r0 + r1) / 2 * k * np.sin(phi)),
+                       (STOWED["half_round"] * k, STOWED["half_along"] * k, (r1 - r0) / 2 * k), 90.0 - np.degrees(phi)))
     # The drive: the nacelles and their bells, and the core between them.
     far, thick = DRIVE["off"] + DRIVE["mouth"], DRIVE["mouth"]
     out.append(span(-HALF, DRIVE["from"], far, -thick, thick))

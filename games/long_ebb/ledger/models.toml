@@ -144,7 +144,16 @@ generator = "tools/bodies3d.py"
 command = "python3 tools/bodies3d.py . harbour"
 inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/ark_mk2.py", "tools/stations.py", "tools/palette.json"]
 seed = 211
-sha256 = "23ab5cc8db8b91065c9e4b54bce853538ee489ec49df4b5ae0cf147227ed288d"
+sha256 = "908920ad2cb621c87ae3d925998903708d424344dd88df991214cafe394216f5"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/ark_unfurled.glb"
+generator = "tools/bodies3d.py"
+command = "python3 tools/bodies3d.py . harbour"
+inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/ark_mk2.py", "tools/stations.py", "tools/palette.json"]
+seed = 211
+sha256 = "e20b72a24c1f9b6e54d8a7f8d983e9536c09842b966b2503ab04612e8140bce1"
 licence = "CC0-1.0"
 
 [[file]]

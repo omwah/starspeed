@@ -341,10 +341,10 @@ Tests to write:
 - **A frame:** one more disc. At rest it is 57 x 57: 3,249 pixels looked at against the world's 27,889, so an eighth
   more than today; on arrival both are a few pixels.
 - **Models, if they are drawn:** a second pass for the sun (1,280 triangles, at most 11 colours, a disc of 57
-  pixels), over the world's pass; the nineteen files are 9.53 MB and 118,331 triangles together, read with the set
+  pixels), over the world's pass; the nineteen files are 9.52 MB and 118,181 triangles together, read with the set
   (`tools/bodies3d.md` says why a world's ball is cut so fine).
 - **The second body, when it is placed:** one more picture of 166 x 166 (3 KB on disc), one more disc (83 x 83 at
-  rest: 6,889 pixels looked at), or as a model a third pass of 3,279 triangles, which makes Harbour 20,239.
+  rest: 6,889 pixels looked at), or as a model a third pass of 3,129 triangles, which makes Harbour 20,089.
 
 ## The choices made here
 
@@ -386,8 +386,8 @@ is nothing there to mine. So the world is modest and bare, and everything about 
    owner's decision of 2026-12-05. The story gives her no size, only her look and that her people mean to wait
    out a hundred years in her.
 3. She keeps the attitude her picture has and lies still, as before. Seen from where the tug now arrives that
-   attitude shows her from off her bow, 20 degrees from bow-on: her ring whole behind her, her mast and its sail
-   before it, her bow toward the tug. Her wound and her airlock are on her right side, which the tug sees as it
+   attitude shows her from off her bow, 20 degrees from bow-on: her ring whole behind her, her bow toward
+   the tug. Her wound and her airlock are on her right side, which the tug sees as it
    arrives and as it flies down her.
 4. Her `light` is the world's, from the left as the tug arrives. The sun is drawn to her right there, so her lit
    faces are not the ones turned to the sun's disc: the same licence the worlds' pictures take (a body 25 degrees
@@ -397,13 +397,18 @@ is nothing there to mine. So the world is modest and bare, and everything about 
 **The ark** (`tools/ark_mk2.py` for her model, her boxes and her dock; `tools/ark.py` for her pictures, which
 still show the ship as she was first built: `tools/bodies3d.md`, "The ark". The story says only that she is an
 ark, human, named *Patient Hand*, crippled, with a spine that needs a keel weld, a tug bay and a bridge; Harbour's
-page and the ending show a hull with a wound, a ring, a furled sail and a drive). The model follows the owner's
+page and the ending show a hull with a wound, a ring, a furled sail on a mast and a drive). The model follows the owner's
 board of her second design, which sets her look and not her size or where her windows are:
 
 1. Her hull is not a drum: eleven flat sides (flanks, shoulders, a flat back, bilges, a flat bottom) with
    deckhouses on her back and a keel under her, four orange bands, and a bow drawn in and down to a flat nose.
    Her parts stand in another order than in her pictures: from the stern, the four bells, the nacelles, the hub
-   with the great ring on four spokes, then the hull with the mast, the airlock, the wound and the bow.
+   with the great ring on four spokes, then the hull with the airlock, the wound and the bow.
+   She has no mast (the owner's change of 2026-12-11): her sails are four and are stowed in the great ring, one
+   where each spoke meets it, at the ring's four orange places. Stowed, a sail does not show: only its orange
+   housing in the ring's inner rim, with a lamp before and abaft, and the slot in the outer rim that it comes out of. The model of her with the
+   four spread (`models/ark_unfurled.glb`: four flat panels on spars, a wheel about the ring) is made beside
+   this one and the game does not read it yet (`tools/bodies3d.md`, "The ark").
 2. She is to look like a ship that carries several thousand people on many decks (the owner's point of
    2026-12-11): 564 windows in rows along the whole hull, a row a deck (six down each flank, two on each shoulder,
    two on each bilge, and the deckhouses' and the bow's), and in the wound six deck floors, the deck under her
@@ -411,9 +416,10 @@ board of her second design, which sets her look and not her size or where her wi
 3. Crippled is shown three ways: the wound forward of her middle, open over her right flank, her right shoulder
    and the right of her back, ragged at its ends, with her inside dark and five ribs and the stringers bare; all
    four drive bells are cold and sooted (the ending lights three); and most windows are dark (20 lit of the 564).
-4. What is still lit: those windows, five of the twelve lamps of the ring's rim, and the airlock's twelve lamps.
-5. The airlock is where the tug docks: flush in her right flank between the second and third bands, forward of
-   the mast and abaft the wound, an eight-sided port in a dark collar 1,326 units across with a hatch of four
+4. What is still lit: those windows, five of the twelve lamps of the ring's rim, the airlock's twelve lamps, and
+   the eight lamps of the sails' housings in the ring.
+5. The airlock is where the tug docks: flush in her right flank between the second and third bands, abaft the
+   wound, an eight-sided port in a dark collar 1,326 units across with a hatch of four
    leaves 884 across, a lamp along each side of the collar and a panel of two lamps before it and abaft it. The
    tug (1,040 by 430 by 373) lies alongside it. The hall the tug flew into under her first shape is gone. The
    Warden's "you made it up from the tug bay" is the story's only word for where the tug is kept, and it is as it
@@ -425,7 +431,8 @@ board of her second design, which sets her look and not her size or where her wi
    she lies still (`turn_seconds` 0). A slow turn would show the model off; a wreck that lies still seemed truer.
 9. No size is given in the story. The model is 1.83 units long, and a unit of it is 17,000 of the fight's (708 m at
    the ships' 24 units to a metre): she is 1,294 m long, her hull 175 m across its flanks and 147 m from back to
-   bottom, her ring 558 m across and her mast's head 322 m above her axis. A window of the model is then 11 m wide
+   bottom, her ring 558 m across (the highest of her: 279 m above her axis). A sail spread is a panel 272 m long and 129 to 147 m wide,
+   and the four are 1,200 m across from spar's end to spar's end. A window of the model is then 11 m wide
    and 6 m high and a row of them 12 to 13 m above the next: they are lit decks at that size, not panes. The
    hatch of the airlock is 37 m across; the tug is 43 m long.
 
@@ -542,8 +549,8 @@ were not changed.
 **Her boxes** (`hull()` in `tools/ark_mk2.py`, written into `second.places.harbour.hull` by `tools/bodies3d.py`) are in
 her own frame, x to her right, y to her bow, z up (the model's -x, z and y), in whole units of the fight: a unit of
 the model is `body_radius`, 17,000, and a unit of her own (`K` in `ark.py`) 2,210. So her hull is 4,200 across its
-flanks and 3,536 from her back to her bottom, her ring 13,393 across and her mast's head 7,735 above her axis.
-There are 64 (the engine takes 64), and they follow the model's parts:
+flanks and 3,536 from her back to her bottom, her ring 13,393 across, the highest and the widest of her.
+There are 62 (the engine takes 64), and they follow the model's parts:
 
 | Part | Boxes | Where (units) |
 | --- | --- | --- |
@@ -555,9 +562,7 @@ There are 64 (the engine takes 64), and they follow the model's parts:
 | Hub | 4 slabs through her axis, 4,654 by 2,326, an eighth of a turn apart | y -9,834 to -6,962 |
 | Great ring | 20 straight pieces, the model's own: 2,098 long, 1,060 fore and aft, 786 deep | y -8,928 to -7,868; 5,828 to 6,614 from her axis |
 | Spokes | 4 (up, down and to each side), 398 by 486 | from 1,989 to 6,011 from her axis |
-| Mast and its cap | 1 of 310 by 310, and the cap, 530 by 530 | y -486 to -176, z 2,099 to 7,293; the cap to 7,735 |
-| The mast's mount | 2 steps: 2,210 across and 2,432 long to z 2,652, then 1,104 by 1,216 to z 4,420 | about y -332 |
-| Furled sail, and the boom's end | 1 of 1,670 by 1,670, and 1 of 310 by 310 | y -995 to 6,409, to 7,625; z 5,415 at their middles |
+| The sails' housings | 4, one where each spoke meets the ring: 2,298 round the ring, 1,326 along her, 640 deep | y -9,061 to -7,735; 5,327 to 5,967 from her axis |
 | Drive | 2 crossed, 4,950 by 2,034 (the nacelles and bells above and below, and those to each side), and the core, 2,210 square, turned an eighth | y -15,525 to -9,835; the core -13,812 to -9,834 |
 
 The four turned boxes of the hull do not pass through her axis as a round hull's slabs do: each lies along its
@@ -565,10 +570,10 @@ plate with the plate as its outer face, so no corner of it stands out of the hul
 the sides they stand for, so that their ends lie inside their neighbours (a ship that comes down where two meet is
 put out the way it came).
 
-Left out: the four legs of the mast's mount as legs (the mount is two solid steps, so the space between the legs
-is shut), the boom abaft the mast, the bridge's panes and every lamp. The wound is not open: the hull's boxes run
-through it. 99.7 per cent of the model's surface lies within 255 units of a box, 98.4 per cent within 100, 95.9
-per cent within 50 and 80.6 per cent in one (`coverage()` in `ark_mk2.py`; `check_models.py` asks for nine tenths
+Left out: the bridge's panes and every lamp. The sails spread have no boxes (that model is not in the game). The
+wound is not open: the hull's boxes run
+through it. 99.6 per cent of the model's surface lies within 255 units of a box, 98.3 per cent within 100, 95.7
+per cent within 50 and 78.7 per cent in one (`coverage()` in `ark_mk2.py`; `check_models.py` asks for nine tenths
 within 60).
 
 **The airlock and her docking place** (`AIRLOCK`, `DOCK_GAP`, `airlock_face()` and `dock()` in `tools/ark_mk2.py`;

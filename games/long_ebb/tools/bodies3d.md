@@ -102,7 +102,8 @@ right, as its picture has it:
 | File | Place | What | Triangles | Colours |
 |---|---|---|---|---|
 | `harbour_world.glb` | Harbour | the world the ark lies at: dry and bare, straw-pale plains and darker uplands, pale dust along its parallels, a few old shallow basins and one long dry rift with two arms pressed into it; nothing built, no lamp, its night side dark grey. Its ground is its picture's, worked out in the world's own axes with the picture's seed, so the two show the same world | 15,680 | 11 |
-| `ark.glb` | Harbour, its second body | the ark *Patient Hand*, crippled (below) | 3,279 | 16 |
+| `ark.glb` | Harbour, its second body | the ark *Patient Hand*, crippled, her four sails stowed in her ring (below) | 3,129 | 15 |
+| `ark_unfurled.glb` | beside the set: not in its list, not read by the game | the same ship with her four sails spread out of the ring (below) | 3,537 | 22 |
 | `margin.glb` | Margin | the pale moon: sixty craters pressed into it (bowls with raised rims, which catch the light), dark seas, and the Vellid copy houses' lanterns: thirteen lit places on the side that begins in the dark, the nearer ones joined in pairs by a dotted lit walk. They are faces of the ground (nothing stands on it): lamps by night, the ground's colour by day | 15,680 | 18 |
 | `lectern.glb` | Lectern | the library-world banded in lilac cloud round its axis (its ball is cut along its parallels, 64 rows of 128, so a band is a row of faces), with paler ovals and wisps; the lamps of the stacks ruled along every third row in districts, faces that are lit windows by night; the necklace of twenty-five archive lanterns round its middle and the great lantern (three bulbs one over another, as on a cord) where the twenty-sixth would be, all of which glow | 16,472 | 35 |
 | `anvil.glb` | Anvil | the grey moon, cratered, with the great hollow bitten out of its limb as real shape, the forge fire at the hollow's bottom (it glows), fourteen forge lights round its lip (faces of the ground, which glow) and fire in the seams of the crust near it | 15,680 | 35 |
@@ -119,21 +120,22 @@ The ark is the one model here that is a ship. She is Harbour's second body: she 
 than it and near the ship, 31,050 units long (`tools/bodies_pair.md` says where; `BODY` in `ark.py` has the numbers). She is made
 to be used as a ship later too, so she keeps the ships' axes as well as the bodies' rules:
 
-- **Axes:** +y up (the mast), +z forward (the bow), so +x is her left, as the ships have them (`tools/models.md`).
-  +y is also what a body turns about, so the cockpit's keys turn her about her mast. Nothing is scaled or turned
+- **Axes:** +y up, +z forward (the bow), so +x is her left, as the ships have them (`tools/models.md`).
+  +y is also what a body turns about, so the cockpit's keys turn her about her own up. Nothing is scaled or turned
   by a node.
 - **Origin:** on the hull's axis, at the middle of her length.
 - **Length:** 1.8265 units from the flat of her nose (z 0.913) to the mouths of the drive's bells (z -0.913),
   `LENGTH` (`ark.py`'s, which `ark_mk2.py` keeps), which `check_models.py` holds the file to. The hull is 0.247
   across its flanks and 0.208 from its back to its bottom (0.27 with the deckhouses and the keel), the great ring
-  0.79 across; the mast's head is 0.455 above the axis, the highest of her. One unit is the radius of the picture's
+  0.79 across, the highest and the widest of her: she has no mast, and nothing stands on her back but the
+  deckhouses. One unit is the radius of the picture's
   circle, as for every model of the set, so she fits the disc her picture fits (her reach is 0.924). No size in
   metres is given anywhere in the pack; as a ship she would be scaled by her set's list.
-- **Budget:** 3,279 triangles and 16 colours. She alone of the set's models that are not worlds has a number of her
+- **Budget:** 3,129 triangles and 15 colours. She alone of the set's models that are not worlds has a number of her
   own, under 3,500 triangles (`LIMIT` in `ark_mk2.py`, `ARK_LIMIT` in `bodies3d.py`); every other one keeps the
   ships' 2,000, and all keep the 64 colours. The number is hers because she must read as a ship of many decks that
   carries thousands: 564 windows in rows along the whole hull, a row a deck, each window two triangles (1,128 of
-  the 3,279), where the model before had the ten lit ones only. "What it costs" below has what a frame takes.
+  the 3,129), where the model before had the ten lit ones only. "What it costs" below has what a frame takes.
 - **The model is ahead of the pictures.** `ark_mk2.build(1)` is this model, the ship as she was rebuilt (a hull of
   flat sides in tiers, the airlock in her flank, the drive astern of the ring). Her pictures are still drawn from
   `ark.py`, the ship as she was first built: `ark.build(3)` is what `bodies.py` draws her disc from
@@ -151,10 +153,23 @@ to be used as a ship later too, so she keeps the ships' axes as well as the bodi
 | Bow: the hull's section drawn in and down in four steps to the flat of her nose, with the bridge's panes | 0.67 to 0.913 | `steel`, `grey` |
 | The wound: plate missing from her right flank, her right shoulder and the right of her back, ragged at its ends; in it her dark inside, six deck floors with their edges to the light and the deck under her back, three bulkheads, five ribs and the stringers that make a grid with them | 0.36 to 0.60 | `grey`, `paint`, `steel` |
 | The airlock, flush in her right flank between the second and third bands: an eight-sided dark collar 0.078 across that stands 0.003 out of the plate, the hatch in it with the seams of its four leaves, a lamp along each of the collar's eight sides, and a panel of two lamps before it and abaft it | 0.048, at the height of her axis | `grey`, `steel`, `glow` |
-| Great ring (twenty straight pieces of a square section, orange where a spoke meets it) on four spokes (up, down and to each side) at an eight-sided hub, five rim lamps lit | -0.49 | `steel`, `paint`, `glow` |
-| Mast on a mount of a block and four legs, a cap on its head, and the sail furled along a boom under three lashings | -0.02, the sail forward of it to 0.38, the boom's end 0.45; up to y 0.455 | `steel`, `glow`, `grey` |
+| Great ring (twenty straight pieces of a square section, orange where a spoke meets it) on four spokes (up, down and to each side) at an eight-sided hub, five rim lamps lit; and where each spoke meets it a sail's housing, an orange case 0.135 long set into the ring's inner rim and a little wider than the ring, with a yellow lamp before and abaft, and the dark slot the sail comes out of in the outer rim | -0.49 | `steel`, `paint`, `glow`, `grey` |
 | The drive: a dark core and round it four nacelles, each with a band, a neck and a cold bell (one above, one below, one to each side) | -0.913 to -0.58 | `steel`, `paint`, `grey` |
 | Windows: 564, of which 20 are lit; six rows down each flank, two on each shoulder and two on each bilge, in runs of five; a row along each side of two deckhouses; the bow's wider panes | along the hull | `grey`, `glow` |
+
+**Her sails** are four, and they are stowed in the great ring, one where each spoke meets it (the ring's four
+orange places): stowed, a sail does not show, only its housing in the ring's inner rim, with a yellow lamp before
+and abaft, and its slot in the outer rim. `ark_mk2.build(1, sails=True)` is the same ship with the four spread,
+and `bodies3d.py` writes it as `models/ark_unfurled.glb`, after the owner's picture of her with her sails out:
+each sail is a flat panel that stands straight out from the ring, across her axis, 0.38 long and 0.18 to 0.21
+wide, on a spar out of its slot with a lamp at the spar's end. The panel is to one side of its spar, the four the
+same way round, so they make a wheel. It has an orange frame, five battens slanted across it, and a face of six
+strips that glow by the ring and darken outward (each strip one colour however it is lit: `fire` in `colours_of`,
+so no glow is laid about it), the same before and behind. The spars' lamps are 0.85 from her axis (the wheel is
+1.7 across, twice the ring and more), and the model's reach is 0.993, so it fits the same circle. It has 3,537
+triangles (408 of them the sails) and 22 colours, under a number of its own, 3,600 (`SAILS_LIMIT` in
+`ark_mk2.py`). It is not in the set's list and the game does not read it: it is made and checked
+(`check_models.py`) for the day she spreads them, and it has no hit boxes.
 
 The four bells stand as a cross, so that from her side three show (the upper, the lower, and the two of her sides
 as one) and from above three show, as the board of her design draws them; the board's notes and the story give
@@ -181,7 +196,7 @@ was chosen for her, and what the story gives, is listed in `tools/bodies_pair.md
   twenty-sided solid with each face cut 28 x 28 (`FINE`: 15,680 triangles), or for Lectern 64 rows of 128 along its
   parallels (16,128). A face is then some 3 units across where the world rests in the window, 6 pixels at two to a
   unit. The most a world's model has is 17,090 (Lowwater, with its ring), and with its sun's 1,280 a place draws at
-  most 18,370; Harbour, with the ark, 20,239. A sun's ball is cut 8 x 8 (1,280): its disc is 8 to 17 units in radius.
+  most 18,370; Harbour, with the ark, 20,089. A sun's ball is cut 8 x 8 (1,280): its disc is 8 to 17 units in radius.
 - **Colours:** at most 64 a file (each is a material and so a draw of its own); the most is 40 (Shepherd's comet).
 - **A tone's edge:** each face's tone has a little noise of its own (`speckle`), so that where a ground goes from one
   entry of its ramp to the next the two are scattered among each other.
@@ -366,9 +381,9 @@ The ships have no `extras` and are drawn as they are.
 
 ### What it costs
 
-- **Reading:** nineteen files, 9.53 MB together, read with the set the first time a body is drawn (the set is read
-  whole: 118,331 triangles, 354,993 points; the three stations are 4,054 of them). One place draws at most 18,370 triangles (Lowwater's world and its
-  sun); Harbour, with its second body, 20,239 (its world, its sun and the ark). The cockpit's tests, which draw the
+- **Reading:** nineteen files, 9.52 MB together, read with the set the first time a body is drawn (the set is read
+  whole: 118,181 triangles, 354,543 points; the three stations are 4,054 of them). One place draws at most 18,370 triangles (Lowwater's world and its
+  sun); Harbour, with its second body, 20,089 (its world, its sun and the ark). The cockpit's tests, which draw the
   arrivals in software, take as long as they did with the worlds of under 2,000 triangles (62 seconds for the 54 in
   a release build).
 - **Software painter, a frame:** each triangle is turned and lit once, and
@@ -380,22 +395,22 @@ The ships have no `extras` and are drawn as they are.
   layer drawn and read back, since each pass of the painter is its own layer. If that is too dear, the body can be
   drawn in the ships' pass instead, which needs a scale on `draw_object` and a depth range of the pass's own.
 - **The ark in the fight's space, a frame:** she is drawn in the ships' pass, large, and her model went from 1,448
-  triangles to 3,279 when her windows were made a window each. What a frame's whole picture takes in software
+  triangles to 3,129 when her windows were made a window each. What a frame's whole picture takes in software
   (1920 x 1080, a release build, the mean of 40; `long_ebb_cockpit.the_ark_is_drawn_in_the_fights_space_and_grows_as_the_tug_nears`
   prints it with `EBB_PROBE_REPORT` set), in milliseconds, with her model before, with it now, and without her:
 
   | The tug | Before | Now | Without her |
   |---|---|---|---|
-  | 38,000 units off her (the arrival) | 17.0 | 17.3 | 14.1 |
-  | 30,000 | 16.4 | 17.4 | 12.7 |
-  | 24,000 | 18.3 | 20.0 | 12.6 |
-  | 19,000 | 20.5 | 23.7 | 12.3 |
-  | 15,000 (off her bow, 365,000 pixels of her) | 23.3 | 28.1 | 12.3 |
-  | 8,000 off her right side, facing her middle (she fills the window) | 33.1 | 31.8 | 12.5 |
+  | 38,000 units off her (the arrival) | 15.7 | 16.1 | 13.2 |
+  | 30,000 | 15.4 | 16.2 | 11.9 |
+  | 24,000 | 17.1 | 18.5 | 11.9 |
+  | 19,000 | 19.3 | 22.0 | 11.5 |
+  | 15,000 (off her bow, 367,000 pixels of her) | 21.7 | 26.1 | 11.4 |
+  | 8,000 off her right side, facing her middle (she fills the window) | 31.1 | 29.0 | 11.7 |
 
-  Far off the windows cost a millisecond or less; off her bow, where her whole length of rows is in view, 4.8 more; and
+  Far off the windows cost a millisecond or less; off her bow, where her whole length of rows is in view, 4.4 more; and
   where she fills the window what counts is the pixels filled, not the triangles (her hull is slimmer than the drum
-  was, and it is a little less than before). The budget of 3,500 is what this was measured for: more rows of
+  was and she has no mast and sail over her, and it is less than before). The budget of 3,500 is what this was measured for: more rows of
   windows would cost in the view off her bow first.
 - **Fight's frame rate:** the angle steps once a frame of the fight; the quickest turn here (Shepherd's, 120
   seconds) moves the rim a quarter of a pixel a frame at rest.

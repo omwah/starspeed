@@ -180,7 +180,7 @@ station and the world are flown at the new speed: the docking flights are flown 
 throttle that creeps the last of the way (see "Docking at speed" below), and the bounds that were
 shares of the world's radius or of the ark's thinnest box are the same shares at 11.5 times the
 speed, or, for the ark's box, the box itself (a frame of the tug at its top is 259 units, her
-mast and the end of her sail's boom 310).
+spokes 398).
 
 **Tests of the balance of the fights (41): flown at the ships' old speed, until the new one is
 rebalanced.** These ask how long a fight lasts, when the first hit comes, how many rams, whether the

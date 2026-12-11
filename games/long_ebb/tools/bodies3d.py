@@ -6,7 +6,9 @@ its window in place of the two flat discs, the world turning and lit from its su
 Writes <game dir>/models/<name>.glb for the nineteen models of the seven places (or the named ones):
 each place's world (Harbour's is `harbour_world`; Shepherd's has its tails as a second model), its
 sun (`<place>_sun`), the ark (`ark`), which lies at Harbour's world as a second body of that
-place, and the stations of Lectern, Anvil and Shepherd (`<place>_station`: tools/stations.py);
+place, and the stations of Lectern, Anvil and Shepherd (`<place>_station`: tools/stations.py); and one
+model more that is not of the set and that the game does not read, `ark_unfurled`, the ark with her four
+sails spread out of the ring (BESIDE);
 <game dir>/models/bodies.json (the list of the set `bodies`);
 <game dir>/tools/scenery_next.json (the keys the cockpit's `scenery` takes for a world and a sun in
 every system, and the staged ones for a place's second body: tools/bodies_pair.md); and
@@ -46,6 +48,9 @@ PLACES = B.PLACES
 MODELS = ("ark", "margin", "lectern", "anvil", "slag", "shepherd", "shepherd_tail", "lowwater") + \
     tuple(place + "_sun" for place in PLACES) + ("harbour_world",) + \
     tuple(T.BODIES[place]["model"] for place in T.NAMES)
+# Models written beside the set's: not in its list (models/bodies.json), not read by the game. The ark with her
+# sails spread, for the day she spreads them.
+BESIDE = ("ark_unfurled",)
 # The model of each place's world.
 WORLDS = {place: "harbour_world" if place == "harbour" else place for place in PLACES}
 # A model's points are in units of the picture's circle: nothing lies further than 1 from the
@@ -57,6 +62,7 @@ SCALE = 100
 LIMIT = 2000
 WORLD_LIMIT = 20000
 ARK_LIMIT = A2.LIMIT
+ARK_SAILS_LIMIT = A2.SAILS_LIMIT
 # How often each edge of the twenty-sided solid is cut for a world's ball: 20 x FINE x FINE faces,
 # each some 3 units across where the world rests in the window.
 FINE = 28
@@ -460,12 +466,15 @@ def harbour(frame, seed):
             mats.append(lit("paint", tone[k] ** 0.62, night=entry("grey", 0.1)))
     world = Mesh()
     world.add(ground(dirs, r, moved - 0.05 * corners), mats, away_from=(0, 0, 0))
-    parts = A2.build(1)
-    mesh = Mesh()
-    tris = np.array(parts.tris)
-    mats = [colours_of(mesh, mat) for mat in parts.mats]
-    mesh.add(tris, mats, facing=np.cross(tris[:, 1] - tris[:, 0], tris[:, 2] - tris[:, 0]))
-    return {"harbour_world": world, "ark": mesh}
+    made = {"harbour_world": world}
+    for name, sails in (("ark", False), ("ark_unfurled", True)):
+        parts = A2.build(1, sails=sails)
+        mesh = Mesh()
+        tris = np.array(parts.tris)
+        mats = [colours_of(mesh, mat) for mat in parts.mats]
+        mesh.add(tris, mats, facing=np.cross(tris[:, 1] - tris[:, 0], tris[:, 2] - tris[:, 0]))
+        made[name] = mesh
+    return made
 
 
 def margin(frame, seed):
@@ -789,12 +798,14 @@ MAKERS = {"harbour": harbour, "margin": margin, "lectern": lectern, "anvil": anv
 
 def limit_of(model):
     """How many triangles a model stays under."""
-    return WORLD_LIMIT if model in WORLDS.values() else ARK_LIMIT if model == "ark" else LIMIT
+    if model in ("ark", "ark_unfurled"):
+        return ARK_LIMIT if model == "ark" else ARK_SAILS_LIMIT
+    return WORLD_LIMIT if model in WORLDS.values() else LIMIT
 
 
 def place_of(model):
     """The place a model belongs to."""
-    return "harbour" if model == "ark" else model.split("_")[0]
+    return "harbour" if model in ("ark", "ark_unfurled") else model.split("_")[0]
 
 
 def ramps_of(model):
