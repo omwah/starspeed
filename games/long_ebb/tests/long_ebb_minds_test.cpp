@@ -2,11 +2,16 @@
 // on the engine room's sheets in every state the room shows a part in: fitted on the eyes' seat,
 // loose in the rack, broken, and as the dim shape of an empty socket.
 #include "games/common/screens/engine_room.h"
+#include "formats/modern/png.h"
 #include "games/long_ebb/tests/long_ebb_play.h"
+#include "render/indexed_renderer.h"
 
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
 #include <gtest/gtest.h>
 #include <string>
 #include <vector>
@@ -55,6 +60,34 @@ cut_picture named(const games::screens::engine_room::assets& a, const json& shee
     return out;
 }
 
+/// The room drawn with the ship as it is, as the pixels of the whole screen.
+std::vector<std::uint8_t> drawn(const games::screens::engine_room& room,
+                                const games::combat::declared_ship& ship) {
+    auto an = room.start();
+    render::indexed_renderer r(room.data().space);
+    r.set_palette(0, room.palette().colors);
+    room.draw(r, ship, an, -100, -100);
+    const auto pixels = r.pixels(0);
+    return {pixels.begin(), pixels.end()};
+}
+
+/// With EBB_SHOTS naming a folder, the room as drawn is written there as <name>.png.
+void keep(const games::screens::engine_room& room, const std::vector<std::uint8_t>& pixels,
+          const std::string& name) {
+    const char* const folder = std::getenv("EBB_SHOTS");
+    if (!folder)
+        return;
+    content::image image;
+    image.width = room.data().space.width, image.height = room.data().space.height;
+    image.pixels = pixels;
+    image.pal = room.palette();
+    if (const auto png = formats::encode_png(image)) {
+        std::ofstream out(std::filesystem::path(folder) / (name + ".png"), std::ios::binary);
+        out.write(reinterpret_cast<const char*>(png->data()),
+                  static_cast<std::streamsize>(png->size()));
+    }
+}
+
 } // namespace
 
 TEST(long_ebb_minds, the_gunner_and_the_wingman_have_a_picture_for_every_state_the_room_shows) {
@@ -95,9 +128,11 @@ TEST(long_ebb_minds, the_gunner_and_the_wingman_have_a_picture_for_every_state_t
         EXPECT_LT(spare.drawn(), 2600) << mind;
         EXPECT_GT(broken.differing(fitted), 1600) << mind;
         EXPECT_GT(broken.drawn(), 3000) << mind;
-        EXPECT_GT(ghost.drawn(), 300) << mind;
-        EXPECT_LT(ghost.drawn(), 2000) << mind;
-        EXPECT_EQ(ghost.of(17, 32), ghost.drawn()) << mind;
+        // (Exactly: the gunner's is its drum's shape and the edge of its hairs, 807 pixels; the
+        // wingman's the hornet's outline alone, 798, with no case round it. Both are of the two
+        // steel entries 20 and 23 only.)
+        EXPECT_EQ(ghost.drawn(), mind == "gun_mind" ? 807 : 798) << mind;
+        EXPECT_EQ(ghost.of(20, 20) + ghost.of(23, 23), ghost.drawn()) << mind;
         fitted_all.push_back(fitted);
     }
     // The two are told apart: the gunner's hairs are lit green (the ramp `go`, 208 to 215) and
@@ -134,4 +169,117 @@ TEST(long_ebb_minds, the_gunner_and_the_wingman_have_a_picture_for_every_state_t
             }
     EXPECT_GT(up, lit / 4);
     EXPECT_GT(across, lit / 4);
+}
+
+// An empty Wingman socket shows the outline of the hornet alone (the dim steel of the other empty
+// sockets' shapes: a thin rim and a faint hatching inside it), with no box round it; a fitted one
+// is the picture of the Wingman as it was.
+TEST(long_ebb_minds, an_empty_wingman_socket_draws_the_hornets_outline_and_no_box) {
+    SKIP_WITHOUT_LARGE_FILES();
+    play game("starspeed_long_ebb_minds_empty_socket");
+    ASSERT_TRUE(game.begin());
+    const auto* const assets = game.run.game->engine_room_assets();
+    ASSERT_NE(assets, nullptr);
+    auto* const ship = game.view().player_model().declared();
+    ASSERT_NE(ship, nullptr);
+    const auto sheets = json_of("pictures/sheets.cuts.json").at("sheets");
+    constexpr std::size_t eyes = 4, wingman_socket = 3;
+    const auto wingman = std::ranges::find_if(assets->board, [](const auto& place) {
+        return place.group == static_cast<int>(eyes) &&
+               place.slot == static_cast<int>(wingman_socket);
+    });
+    ASSERT_NE(wingman, assets->board.end());
+    ASSERT_GE(wingman->empty, 0);
+    EXPECT_EQ(wingman->empty_about, "This socket takes the Wingman. Click to fit a spare.");
+    // What it draws when empty is the second sheet's `ghost.wing_mind`: the hornet, nose up.
+    const auto ghost = named(*assets, sheets, true, "ghost.wing_mind");
+    const auto& cut = assets->cuts_b[static_cast<std::size_t>(wingman->empty)];
+    ASSERT_EQ(ghost.w, cut.w);
+    ASSERT_EQ(ghost.h, cut.h);
+    for (int y = 0; y < cut.h; ++y)
+        for (int x = 0; x < cut.w; ++x)
+            ASSERT_EQ(ghost.pixels[static_cast<std::size_t>(y * ghost.w + x)],
+                      assets->sheet_b->pixels[static_cast<std::size_t>(
+                          (cut.y + y) * assets->sheet_b->width + cut.x + x)]);
+    // Exactly: 798 pixels of two steel entries, 554 of the rim (23) and 244 of the hatching (20),
+    // in rows 13 to 69 and columns 8 to 71 of its 80 x 80; the nose is two pixels across and the
+    // wings 64, and the corners of the square, where a box would stand, are clear.
+    EXPECT_EQ(ghost.drawn(), 798);
+    EXPECT_EQ(ghost.of(23, 23), 554);
+    EXPECT_EQ(ghost.of(20, 20), 244);
+    int first_row = ghost.h, last_row = -1, first_col = ghost.w, last_col = -1;
+    const auto at = [&](int x, int y) {
+        return ghost.pixels[static_cast<std::size_t>(y * ghost.w + x)];
+    };
+    // (How far across a row's drawn pixels reach.)
+    const auto row_width = [&](int y) {
+        int first = ghost.w, last = -1;
+        for (int x = 0; x < ghost.w; ++x)
+            if (at(x, y) != 0)
+                first = std::min(first, x), last = x;
+        return last - first + 1;
+    };
+    for (int y = 0; y < ghost.h; ++y)
+        for (int x = 0; x < ghost.w; ++x)
+            if (at(x, y) != 0)
+                first_row = std::min(first_row, y), last_row = std::max(last_row, y),
+                first_col = std::min(first_col, x), last_col = std::max(last_col, x);
+    EXPECT_EQ(first_row, 13);
+    EXPECT_EQ(last_row, 69);
+    EXPECT_EQ(first_col, 8);
+    EXPECT_EQ(last_col, 71);
+    EXPECT_EQ(row_width(13), 2);
+    EXPECT_EQ(row_width(50), 64);
+    for (int y = 0; y < 8; ++y)
+        for (int x = 0; x < 8; ++x)
+            for (const int down : {0, 72})
+                for (const int right : {0, 72})
+                    EXPECT_EQ(at(x + right, y + down), 0);
+    // Empty, the room has it drawn at the socket's place, and nothing else is drawn differently.
+    auto& socket = ship->bays[eyes][wingman_socket];
+    socket.part = -1;
+    socket.hit = false;
+    ship->refresh();
+    ASSERT_EQ(socket.part, -1);
+    auto bare = *assets;
+    bare.board[static_cast<std::size_t>(wingman - assets->board.begin())].empty = -1;
+    const games::screens::engine_room room(*assets), plain(bare);
+    const auto with = drawn(room, *ship), without = drawn(plain, *ship);
+    ASSERT_EQ(with.size(), without.size());
+    keep(room, with, "wingman_socket_empty");
+    const int across = assets->space.width;
+    int changed = 0;
+    for (std::size_t i = 0; i < with.size(); ++i) {
+        const int x = static_cast<int>(i) % across - wingman->at.x,
+                  y = static_cast<int>(i) / across - wingman->at.y;
+        if (x >= 0 && x < ghost.w && y >= 0 && y < ghost.h && at(x, y) != 0) {
+            ASSERT_EQ(with[i], at(x, y));
+            ++changed;
+        } else {
+            ASSERT_EQ(with[i], without[i]) << "only the hornet's outline is drawn";
+        }
+    }
+    EXPECT_EQ(changed, 798);
+    // Fitted, the Wingman is drawn as before: the room does not use the empty picture, and what
+    // stands in the socket is the sheet's `wing_mind` (4404 pixels, hashed here as it was).
+    socket.part = game.item("wing_mind");
+    ship->refresh();
+    ASSERT_EQ(socket.part, game.item("wing_mind"));
+    const auto filled = drawn(room, *ship);
+    keep(room, filled, "wingman_socket_fitted");
+    EXPECT_EQ(filled, drawn(plain, *ship));
+    EXPECT_NE(filled, with);
+    const auto fitted = named(*assets, sheets, false, "wing_mind");
+    ASSERT_EQ(fitted.w, 80);
+    EXPECT_EQ(fitted.drawn(), 4404);
+    std::uint64_t hash = 0xcbf29ce484222325ull;
+    for (const auto p : fitted.pixels)
+        hash = (hash ^ p) * 0x100000001b3ull;
+    EXPECT_EQ(hash, 0x818bb7227757546eull);
+    for (int y = 0; y < fitted.h; ++y)
+        for (int x = 0; x < fitted.w; ++x)
+            if (const auto p = fitted.pixels[static_cast<std::size_t>(y * fitted.w + x)]; p != 0)
+                ASSERT_EQ(filled[static_cast<std::size_t>((wingman->at.y + y) * across +
+                                                          wingman->at.x + x)],
+                          p);
 }

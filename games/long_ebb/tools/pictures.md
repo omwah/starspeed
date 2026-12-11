@@ -816,8 +816,9 @@ planets are in 960 x 540 units.
   cut: on `room_parts`, in the third row after the range eye, `gun_mind` and `wing_mind` (80 x 80, on the gimbal's
   seat; `fixed`: a mind does not move), `spare.gun_mind` and `spare.wing_mind` (80 x 64, for the rack), and their
   wrecks `broken.gun_mind` and `broken.wing_mind` (`tools/broken_art.py`, whose `WRECKS` has the two); on
-  `room_marks`, `ghost.gun_mind` and `ghost.wing_mind` (the dim shape of an empty socket) in a column right of the
-  older cuts; on `trade_sheet`, after the other items, `gun_mind` and `wing_mind` (96 x 96, its `trade()`).
+  `room_marks`, `ghost.gun_mind` (the dim shape of an empty socket, with the edge of the hairs) and
+  `ghost.wing_mind` (the outline of the hornet alone, flat and nose up, taken from `models/hornet.glb` and drawn as the
+  other parts' ghosts are, with no case round it) in a column right of the older cuts; on `trade_sheet`, after the other items, `gun_mind` and `wing_mind` (96 x 96, its `trade()`).
   `tools/layouts.py` finds all of these by name, as it finds every part's.
 - `room_marks` (624 x 368): `ghost.<part>` for each of the nine (the outline of an empty socket), `knocked_out`,
   `lit` and `hit` (80 x 80); under them the sockets' coloured outlines.

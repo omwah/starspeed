@@ -10,7 +10,9 @@ steps of tools/sheets.py as the other parts of the eyes:
 
     <mind>          80 x 80, on the gimbal's seat: fitted in its socket (a mind does not move, so it has one picture)
     spare.<mind>    80 x 64, no seat: in the rack
-    ghost.<mind>    80 x 80, the dim shape with a brighter rim, and the edge of its hairs or its hornet: an empty socket (`room_marks`)
+    ghost.<mind>    80 x 80, the dim shape with a brighter rim: an empty socket (`room_marks`). The gunner's is its drum, with the
+                    edge of its hairs; the wingman's is the outline of the hornet alone, flat, nose up, from models/hornet.glb
+                    (no case, no box: it says "a hornet goes here"), as the other parts' ghosts are their own shapes
     broken.<mind>   80 x 80: knocked out by a hit, made from the fitted picture by tools/broken_art.py (its WRECKS)
 
 and the 96 x 96 picture of each on the trade page's sheet (`trade(<renders dir>, <mind>)`), which has them after
@@ -61,10 +63,32 @@ def spare(src, mind):
     return sheets.icon(src, mind, 80, 64)
 
 
+def hornet_shape():
+    """The hornet's silhouette, 80 x 80: the model (models/hornet.glb) seen from over it with its nose up, as the
+    wingman's picture lays it, its longest side 64 pixels, in the middle."""
+    import glb_read
+    from PIL import Image, ImageDraw
+    parts = glb_read.read(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "models", "hornet.glb"))
+    points = [p for part in parts for p in part["points"]]
+    span = max(abs(p[0]) for p in points)
+    fore, aft = max(p[2] for p in points), min(p[2] for p in points)
+    scale = 64.0 * 8 / max(fore - aft, 2 * span)
+    image = Image.new("L", (80 * 8, 80 * 8), 0)
+    draw = ImageDraw.Draw(image)
+    for part in parts:
+        for tri in part["triangles"]:
+            draw.polygon([(40 * 8 + part["points"][i][0] * scale, 40 * 8 - (part["points"][i][2] - (fore + aft) / 2) * scale)
+                          for i in tri], fill=255)
+    return np.array(image.resize((80, 80), Image.BOX)) > 127
+
+
 def ghost(src, mind):
     """The mind's dim shape, as an empty socket shows it."""
     import sheets
     from scipy.ndimage import binary_erosion
+    if mind == "wing_mind":
+        # (the hornet's outline alone: no case round it, which would show as a box)
+        return sheets.ghost(hornet_shape())
     piece = sheets.icon(src, mind, 80, 80)
     out = sheets.ghost(piece != 0)
     # (and, in the rim's steel, the edge of what is lit on it: the hairs, the hornet's shape, which are what

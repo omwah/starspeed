@@ -455,7 +455,7 @@ licence = "CC0-1.0"
 path = "ledger/pictures.toml"
 generator = "tools/pictures_ledger.py"
 command = "python3 tools/pictures_ledger.py"
-sha256 = "0c1077396d228f4f7d8720cf4b4c3acbdcc881e066b1ec62dd40d262efbf770b"
+sha256 = "c29369e9de599efc26dd3a6d4457a7b413042830ce0637724e3feffac9f37161"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1165,7 +1165,7 @@ generator = "tools/sheets.py"
 command = "blender --background --factory-startup --python tools/icons.py -- tools/build && python3 tools/sheets.py tools/build ."
 inputs = ["tools/icons.py", "tools/keepsake_art.py", "tools/held_art.py", "tools/mind_art.py", "tools/outline_art.py", "tools/glb_read.py", "models/hornet.glb", "tools/broken_art.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
 seed = 1
-sha256 = "1de17b2e5e9572cdb812df06997cce5eb5595629512e1566dbaa69a43539e118"
+sha256 = "633fed6ccb0f4261b4a34e9e894c750c4eb1f3124093e24fc21a975cdf85fe54"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1844,7 +1844,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_minds_test.cpp"
 generator = "hand-written"
-sha256 = "32a056c8a3aaf1099d8b7c10aaee822b46183b2a21aad32e69251434576dbed6"
+sha256 = "6ebdd41649da51efd7d5294e5153211b2624b62bd18e8b0ad6119bc0dde7d6b1"
 licence = "MIT"
 
 [[file]]
@@ -2294,7 +2294,7 @@ licence = "MIT"
 [[file]]
 path = "tools/mind_art.py"
 generator = "hand-written"
-sha256 = "598c290fc79cabb9e3b9fc8aa765a2d9b3983904078c09ddc812632a448202d2"
+sha256 = "1217c53ae026626cc373a2408e9ef308eb8e600024ea667a6fc7766d0851a01d"
 licence = "MIT"
 
 [[file]]
@@ -2337,7 +2337,7 @@ licence = "MIT"
 [[file]]
 path = "tools/pictures.md"
 generator = "hand-written"
-sha256 = "ec6e18b989f50df489760292f44637b53b3f5c49e30127c42a90378284881e7e"
+sha256 = "99fd320ee7126cc307909adea3f59739927866396ed47432c82c4e30882d8163"
 licence = "CC0-1.0"
 
 [[file]]

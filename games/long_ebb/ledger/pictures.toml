@@ -388,7 +388,7 @@ generator = "tools/sheets.py"
 command = "blender --background --factory-startup --python tools/icons.py -- tools/build && python3 tools/sheets.py tools/build ."
 inputs = ["tools/icons.py", "tools/keepsake_art.py", "tools/held_art.py", "tools/mind_art.py", "tools/outline_art.py", "tools/glb_read.py", "models/hornet.glb", "tools/broken_art.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
 seed = 1
-sha256 = "1de17b2e5e9572cdb812df06997cce5eb5595629512e1566dbaa69a43539e118"
+sha256 = "633fed6ccb0f4261b4a34e9e894c750c4eb1f3124093e24fc21a975cdf85fe54"
 licence = "CC0-1.0"
 
 [[file]]
