@@ -1103,6 +1103,8 @@ public:
     /// The window the target's display is drawn in.
     static space3d::view_window display_window(const cockpit_layout& layout);
     int target() const { return target_; }
+    /// What the target's display shows now: the model and the turn it has got to (none: no target).
+    std::optional<shown_target> target_shown();
     /// The spindrive's rush is on (the stars streaming past, no orders taken).
     bool driving() const { return drive_left_ > 0; }
     /// The ship comes out of the spindrive into this cockpit: before anything else happens the view runs in from far
@@ -1180,6 +1182,9 @@ public:
         /// warning goes on. Empty: the probe costs nothing.
         std::function<bool()> spend_probe;
         std::string no_probe_line;
+        /// In a meeting held in the drive (`meet_in_warp`): the hail was paid for and the fleet ignores it, so the ship
+        /// drops out of the drive into the open meeting, for the time that is left.
+        next_fn on_ignored;
         next_fn on_engage; ///< the fleet engages: the ship drops out of the drive into the meeting
         next_fn on_passed; ///< the warning has run its time: the journey goes on
         /// The frame of the warning the fleet engages at (-1: it does not, and is passed).
@@ -1205,11 +1210,32 @@ public:
         /// and whether a hail has been made in it (a fleet that ignored it takes no more).
         int length = 0;
         bool hailed = false;
+        /// Of a meeting held in the drive (`meet_in_warp`; its `length` is the frames it lasts in all).
+        bool warp = false;
     };
     /// The warning's state, or none where no warning is on.
     std::optional<warning_state> warning_now() const;
     /// Puts a warning (`warn` has been called) where a saved game had it: as far run.
     void restore_warning(const warning_state& state);
+    /// Makes this cockpit, which must be in the drive (`assets::drive_frames` above 0, the frames of the meeting), the
+    /// meeting with a fleet that a journey in the flow of `journey_meetings` has: the ship stays in the drive, the view
+    /// is the rush of the stars with none of the fleet's ships in it, and the target's display shows one of them
+    /// turning (when the cockpit has a fleet in its table). Nothing is flown. `line` stays up, the klaxon sounds as in a
+    /// warning, and the chart, the pause and the save keys answer as in a warning. The probe key is the hail: with none
+    /// to pay for it (`spend_probe`) or no hail taken (an empty `on_probe`) the console says so and the meeting goes
+    /// on in the drive; a hail paid for leads to `on_probe`, or to `on_ignored` where the fleet ignores it
+    /// (`hail_ignored`). The frame `engage_at` leads to `on_engage` (the ambush), and the end of the drive's frames
+    /// to `on_passed` (the fleet lets the ship go). Saved at, as a warning is (`warning_now`).
+    void meet_in_warp(std::string line, warning_plan plan);
+    /// The target's display shows nothing (the fleet is not scanned).
+    void leave_target_empty() {
+        target_ = -1;
+        still_target_.reset();
+    }
+    /// A meeting with a fleet on a journey is on, held in the drive (`meet_in_warp`) or open (`meet_open`).
+    bool journey_meeting() const { return open_meeting_ || warp_meeting_; }
+    /// A meeting is held in the drive (`meet_in_warp`).
+    bool warp_meeting() const { return warp_meeting_; }
     /// Makes this cockpit, which is not in the drive, an open meeting with a fleet: the ship is
     /// flown as in any cockpit, with nothing held (the turn, the throttle, the thrusters, the
     /// weapons, the chart, the pause and the rest answer as everywhere), `line` is put up again
@@ -1508,6 +1534,14 @@ private:
     warning_plan warning_plan_;
     std::string warning_line_;
     int warning_frames_ = 0;
+    /// The warning is a meeting held in the drive (see `meet_in_warp`): the sim is not run, the ships of the fleet are
+    /// not drawn, and the target's display turns.
+    bool warp_meeting_ = false;
+    /// The ships of the table are drawn in the view (not while the ship is passed by a fleet, or held in the drive in
+    /// a meeting, unless the fleet is shown).
+    bool ships_in_view() const { return (passing_ == 0 && !warp_meeting_) || fleet_shown_; }
+    /// A frame of a meeting held in the drive: the stars, the target's turn and the clock.
+    void warp_frame();
     /// An open meeting (see `meet_open`): the plan and line are `warning_plan_` and
     /// `warning_line_`; it began at frame `open_start_` of `frames_`, and lasts `open_frames_`.
     bool open_meeting_ = false;

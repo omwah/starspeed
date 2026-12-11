@@ -129,7 +129,7 @@ bool of_harbour(const std::string& line) {
 ::testing::AssertionResult nothing_in_the_meeting(play& game) {
     for (int tick = 0; tick < 6000; ++tick) {
         const auto* const cockpit = cockpit_of(game);
-        if (!cockpit || !cockpit->meeting_open())
+        if (!cockpit || !cockpit->journey_meeting())
             return tick > 0 ? ::testing::AssertionSuccess()
                             : ::testing::AssertionFailure() << "the tug is not in a meeting";
         if (auto ok = nothing_yet(game); !ok)
@@ -274,7 +274,7 @@ TEST(long_ebb_arrival, a_fleet_passed_on_the_way_leaves_the_mend_for_the_arrival
     for (int tick = 0; tick < 6000 && !warned; ++tick) {
         const auto* const cockpit = cockpit_of(game);
         ASSERT_NE(cockpit, nullptr) << game.walk->screen_name();
-        warned = cockpit->meeting_open();
+        warned = cockpit->journey_meeting();
         ASSERT_TRUE(nothing_yet(game));
         game.walk->run_ticks(1);
     }
@@ -330,9 +330,9 @@ TEST(long_ebb_arrival, a_tank_that_runs_dry_on_the_way_gets_the_tug_nothing_of_h
     play game("starspeed_long_ebb_arrival_dry");
     ASSERT_TRUE(in_need(game));
     ASSERT_TRUE(set_off(game, harbour, 2));
-    for (int tick = 0; tick < 6000 && !(cockpit_of(game) && cockpit_of(game)->meeting_open()); ++tick)
+    for (int tick = 0; tick < 6000 && !(cockpit_of(game) && cockpit_of(game)->journey_meeting()); ++tick)
         game.walk->run_ticks(1);
-    ASSERT_TRUE(cockpit_of(game) && cockpit_of(game)->meeting_open());
+    ASSERT_TRUE(cockpit_of(game) && cockpit_of(game)->journey_meeting());
     tank(game) = 0; // (the rest of the way cannot be paid)
     ASSERT_TRUE(nothing_in_the_meeting(game));
     EXPECT_FALSE(at_harbour(game));
@@ -345,16 +345,16 @@ TEST(long_ebb_arrival, a_save_and_a_load_on_the_way_neither_mend_the_tug_nor_los
     play game("starspeed_long_ebb_arrival_saved_on_the_way");
     ASSERT_TRUE(in_need(game));
     ASSERT_TRUE(set_off(game, harbour, 2));
-    for (int tick = 0; tick < 6000 && !(cockpit_of(game) && cockpit_of(game)->meeting_open()); ++tick)
+    for (int tick = 0; tick < 6000 && !(cockpit_of(game) && cockpit_of(game)->journey_meeting()); ++tick)
         game.walk->run_ticks(1);
-    ASSERT_TRUE(cockpit_of(game) && cockpit_of(game)->meeting_open());
+    ASSERT_TRUE(cockpit_of(game) && cockpit_of(game)->journey_meeting());
     with_alt(game, "key:g");
     ASSERT_TRUE(name_it(game, "homeward"));
     game.walk->run_ticks(30);
     with_alt(game, "key:l");
     ASSERT_TRUE(name_it(game, "homeward"));
     game.walk->run_ticks(2);
-    ASSERT_TRUE(cockpit_of(game) && cockpit_of(game)->meeting_open()) << game.walk->screen_name();
+    ASSERT_TRUE(cockpit_of(game) && cockpit_of(game)->journey_meeting()) << game.walk->screen_name();
     ASSERT_TRUE(nothing_yet(game));
     ASSERT_TRUE(nothing_in_the_meeting(game));
     ASSERT_TRUE(until_arrived(game));

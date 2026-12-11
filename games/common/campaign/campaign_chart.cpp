@@ -1398,7 +1398,8 @@ std::unique_ptr<ui::screen> campaign::attack_screen(int species, int level, bool
     if (from_the_drive)
         fight = out_of_drive(std::move(fight));
     if (auto* cockpit = dynamic_cast<screens::combat_screen*>(fight.get())) {
-        if (from_the_drive && data().rules.meetings_show_the_fleet)
+        if (from_the_drive &&
+            (data().rules.meetings_show_the_fleet || data().rules.journey_meetings))
             cockpit->show_the_fleet();
         cockpit->say(attack_words(species));
     }
@@ -1640,12 +1641,104 @@ std::unique_ptr<ui::screen> campaign::open_meeting(int species, int level, int e
     return met;
 }
 
+std::unique_ptr<ui::screen> campaign::warp_meeting(int species, int level, bool attacks, int run,
+                                                   int length) {
+    const auto* const traits = data().traits(species);
+    if (!traits)
+        return nullptr;
+    const int frames = length > 0 ? length : meeting_frames(species);
+    const auto words = content_->fight().hails.find(traits->name);
+    const auto none = supply::hail_lines{};
+    const auto& lines = words == content_->fight().hails.end() ? none : words->second;
+    // The cockpit has the fleet in its table (the target's display shows one of its ships); where no fight can be made
+    // the cockpit is the empty one of the rush, and shows none.
+    const auto in_the_drive = [this, frames, species, level](bool with_fleet) {
+        travelling().drive_frames() = frames;
+        travelling().drive_next() = std::make_shared<std::unique_ptr<ui::screen>>();
+        journey_cockpit_ = true;
+        // (As a fleet that has not turned on the ship: nothing hostile is begun, and nothing is told of a fight.)
+        auto held = with_fleet ? make_combat(species, level, true) : make_cockpit(entt::null);
+        journey_cockpit_ = false;
+        travelling().drive_frames() = 0;
+        travelling().drive_next().reset();
+        return held;
+    };
+    auto held = in_the_drive(true);
+    const auto* const first = dynamic_cast<screens::combat_screen*>(held.get());
+    if (!first || !first->driving())
+        held = in_the_drive(false);
+    auto* const cockpit = dynamic_cast<screens::combat_screen*>(held.get());
+    if (!cockpit || !cockpit->driving())
+        return nullptr;
+    // What follows a talk that ends in a fight: the ship is out of the drive by then, and falls no more. A fleet that
+    // cannot be fought lets the ship go on.
+    const auto after_talk = [this, species, level]() -> std::unique_ptr<ui::screen> {
+        if (auto fight = attack_screen(species, level, false))
+            return fight;
+        return fly_on();
+    };
+    screens::combat_screen::warning_plan plan;
+    // (A species that is not hailable takes no hail: the key does nothing but say so.)
+    if (traits->hailable)
+        plan.on_probe = [this, species, level, after_talk, attacks] {
+            return hail_fleet(species, level, after_talk, !attacks);
+        };
+    // (A fleet with no talk to open gets no answer either: the buoy is spent and the ship drops out to wait.)
+    plan.hail_ignored = [this, species, attacks] {
+        return !has_talk_with(species) ||
+               !travel_service().answers_hail(current_cluster_, species, attacks);
+    };
+    plan.ignored_line = probe_no_reply_text_;
+    plan.spend_probe = probe_payment();
+    plan.no_probe_line = probe_none_text_;
+    plan.on_ignored = [this, species, level, attacks, frames,
+                       cockpit]() -> std::unique_ptr<ui::screen> {
+        const auto now = cockpit->warning_now();
+        if (auto open = open_meeting(species, level, attacks ? 0 : -1, now ? now->frames : 0,
+                                     frames, true)) {
+            if (auto* const dropped = dynamic_cast<screens::combat_screen*>(open.get()))
+                dropped->say(probe_no_reply_text_);
+            return out_of_drive(std::move(open));
+        }
+        if (attacks)
+            if (auto fight = attack_screen(species, level, true))
+                return fight;
+        return fly_on();
+    };
+    plan.on_engage = [this, species, level]() -> std::unique_ptr<ui::screen> {
+        if (auto fight = attack_screen(species, level, true))
+            return fight;
+        return fly_on();
+    };
+    plan.on_passed = [this] { return fly_on(); };
+    plan.engage_at = attacks ? frames : -1;
+    plan.species = species;
+    plan.level = level;
+    const int engage_at = plan.engage_at;
+    cockpit->meet_in_warp(lines.passing.empty() ? lines.warning : lines.passing, std::move(plan));
+    if (data().rules.meeting_scanner_off)
+        cockpit->leave_target_empty();
+    if (run > 0)
+        cockpit->restore_warning({run, engage_at, species, level, frames, false, true});
+    return held;
+}
+
 // A warning a saved game was made in: the journey is the one the ship was on, and the ship is in
 // the drive with the fleet near, the warning as far run as it was.
 std::unique_ptr<ui::screen> campaign::resume_warning(const hooks::screen_args& args) {
     const int species = args.number("species", no_meeting), level = args.number("level", 3);
     if (!is_alien(species) || !resume_journey(args))
         return nullptr;
+    // (A meeting held in the drive is resumed in it; a save of an open one, or one made before the flow held the ship in
+    // the drive, in the open cockpit.)
+    if (args.numbers.contains("warp") && data().rules.journey_meetings) {
+        const int attacking = args.number("engage_at", -1);
+        auto held = warp_meeting(species, level, attacking >= 0, args.number("run", 0),
+                                 args.number("length", 0));
+        if (!held)
+            travelling().journey().active = false;
+        return held;
+    }
     auto warned = data().rules.meetings_never_block || data().rules.journey_meetings
                       ? open_meeting(species, level, args.number("engage_at", -1),
                                      args.number("run", 0), args.number("length", 0),
@@ -1819,6 +1912,9 @@ std::unique_ptr<ui::screen> campaign::fly_on() {
         if (data().rules.journey_meetings) {
             // The flow of a journey (see `open_meeting`): whether the fleet attacks is decided now, once.
             const bool ambush = roll_attack();
+            // The ship stays in the drive: it drops out only for a hail or an ambush (see `warp_meeting`).
+            if (auto warped = warp_meeting(species, level, ambush))
+                return warped;
             if (auto open = open_meeting(species, level, ambush ? 0 : -1))
                 return open;
             // (No cockpit to meet in: a fleet that attacks ambushes the ship if a fight can be made, and any other

@@ -949,14 +949,25 @@ void combat_screen::warn(std::string line, warning_plan plan) {
     throttle_.target = coming_in_speed;
 }
 
+void combat_screen::meet_in_warp(std::string line, warning_plan plan) {
+    if (drive_left_ <= 0)
+        return; // (held in the drive only)
+    warn(std::move(line), std::move(plan));
+    warp_meeting_ = warning_;
+    // (The fleet's ship that the target's display shows, turning, is the one the cockpit chose as its target: none
+    // where its table has no fleet.)
+    still_target_.reset();
+}
+
 std::optional<combat_screen::warning_state> combat_screen::warning_now() const {
     if (open_meeting_)
         return warning_state{frames_ - open_start_, warning_plan_.engage_at, warning_plan_.species,
                              warning_plan_.level,   open_frames_,           open_hailed_};
     if (!warning_)
         return std::nullopt;
-    return warning_state{warning_frames_, warning_plan_.engage_at, warning_plan_.species,
-                         warning_plan_.level};
+    return warning_state{warning_frames_,        warning_plan_.engage_at, warning_plan_.species,
+                         warning_plan_.level,    warp_meeting_ ? assets_.drive_frames : 0,
+                         false,                  warp_meeting_};
 }
 
 void combat_screen::restore_warning(const warning_state& state) {
@@ -1099,11 +1110,44 @@ screen_action combat_screen::warning_step(screen_context& ctx) {
         }
         paused_.reset();
     }
+    if (warp_meeting_) {
+        // (The star chart, over the meeting held in the drive: a destination chosen there and the spindrive asked for
+        // ends the meeting, as it does where the tug is flown.)
+        if (departure_ && *departure_ != 0) {
+            const bool emergency = *departure_ == 2;
+            departure_.reset();
+            if (drive_trap_springs())
+                return screen_action::none();
+            stop_klaxon(ctx);
+            palette_.restore(ctx.renderer);
+            end_fight();
+            auto next = emergency ? assets_.on_emergency(false, *ship_, missiles_, rng_, *this)
+                                  : assets_.on_spindrive(*ship_, missiles_);
+            if (next)
+                return screen_action::replace(std::move(next));
+            return screen_action::pop();
+        }
+        if (asked.navigate && assets_.on_navigate) {
+            auto nav = assets_.on_navigate(*ship_, false, false);
+            departure_ = nav.departure;
+            if (nav.chart) {
+                stop_klaxon(ctx);
+                return open_over(std::move(nav.chart));
+            }
+        }
+    }
     // (A turn or a change of the throttle asked for is not made in the drive, and is forgotten.)
     (void)controls_->fly(ctx.input, situation());
     (void)controls_->take_turn(situation());
     const int before = frames_;
-    if (warning_frames_ % klaxon_frames == 0 && ctx.has_cue(cues::klaxon)) {
+    if (warp_meeting_) {
+        // (Once a second, as in an open meeting: the beat is the second the meeting is in.)
+        if (const int beat = warning_frames_ / klaxon_frames; beat != open_beat_ && ctx.has_cue(cues::klaxon)) {
+            open_beat_ = beat;
+            stop_klaxon(ctx);
+            klaxon_voice_ = ctx.start_voice(cues::klaxon);
+        }
+    } else if (warning_frames_ % klaxon_frames == 0 && ctx.has_cue(cues::klaxon)) {
         stop_klaxon(ctx);
         klaxon_voice_ = ctx.start_voice(cues::klaxon);
     }
@@ -1123,14 +1167,35 @@ screen_action combat_screen::warning_step(screen_context& ctx) {
     next_fn* next = nullptr;
     // (A probe that cannot be paid for is not fired, and the warning goes on as if unasked.)
     bool probe = asked.probe;
-    if (probe && warning_plan_.spend_probe && !warning_plan_.spend_probe()) {
+    bool ignored = false;
+    if (probe && warp_meeting_ && !warning_plan_.on_probe) {
+        // (A fleet that takes no hail: the key costs nothing, and the meeting goes on.)
         probe = false;
-        if (!warning_plan_.no_probe_line.empty()) {
-            banner_ = warning_plan_.no_probe_line;
+        if (!warning_plan_.ignored_line.empty()) {
+            banner_ = warning_plan_.ignored_line;
             banner_clock_ = banner_seconds * 15;
         }
     }
-    if (probe)
+    if (probe && warning_plan_.spend_probe) {
+        if (!warning_plan_.spend_probe()) {
+            probe = false;
+            if (!warning_plan_.no_probe_line.empty()) {
+                banner_ = warning_plan_.no_probe_line;
+                banner_clock_ = banner_seconds * 15;
+            }
+        } else if (int* const buoys = warp_meeting_ ? spares_of(assets_.probe_item) : nullptr;
+                   buoys && *buoys > 0) {
+            --*buoys; // (this cockpit's own ship follows the hold, which was charged)
+        }
+    }
+    // (A hail that is paid for and ignored: the ship drops out of the drive, and the meeting goes on without it.)
+    if (probe && warp_meeting_ && warning_plan_.hail_ignored && warning_plan_.hail_ignored()) {
+        probe = false;
+        ignored = true;
+    }
+    if (ignored)
+        next = &warning_plan_.on_ignored;
+    else if (probe)
         next = &warning_plan_.on_probe;
     else if (warning_plan_.engage_at >= 0 && warning_frames_ >= warning_plan_.engage_at)
         next = &warning_plan_.on_engage;
@@ -1180,7 +1245,24 @@ void combat_screen::passing_frame() {
         --passing_;
 }
 
+// A frame of a meeting held in the drive: the fight is not run (the fleet is a display and nothing more), the stars
+// rush by at the drive's speed and the target's display turns.
+void combat_screen::warp_frame() {
+    ++frames_;
+    view_stale_ = true;
+    if (assets_.cockpit)
+        glow_.step();
+    refresh_lights();
+    if (target_ >= 0)
+        target_spin_ = static_cast<std::uint16_t>(target_spin_ + 0x80 * ticks_per_frame);
+    move_stars(true);
+}
+
 void combat_screen::frame() {
+    if (warp_meeting_) {
+        warp_frame();
+        return;
+    }
     if (passing_ > 0 && !(meeting_ && coming_in_ > 0)) {
         passing_frame();
         return;
@@ -2473,18 +2555,22 @@ void combat_screen::draw_target_model() {
     draw_target_model_into(compositor_.picture().data(), compositor_.width());
 }
 
-void combat_screen::draw_target_model_into(std::uint8_t* pixels, int stride) {
+std::optional<shown_target> combat_screen::target_shown() {
     if (target_ < 0)
-        return;
-    shown_target shown;
+        return std::nullopt;
     if (still_target_)
-        shown = *still_target_;
-    else if (sim_->wide())
-        shown = shown_target_wide(false);
-    else {
-        combat::world copy = dos_world(); // (not settled yet: shown without changing the target)
-        shown = show_target(copy, target_, target_spin_);
-    }
+        return *still_target_;
+    if (sim_->wide())
+        return shown_target_wide(false);
+    combat::world copy = dos_world(); // (not settled yet: shown without changing the target)
+    return show_target(copy, target_, target_spin_);
+}
+
+void combat_screen::draw_target_model_into(std::uint8_t* pixels, int stride) {
+    const auto now = target_shown();
+    if (!now)
+        return;
+    const shown_target& shown = *now;
     const formats::model_catalog& catalog =
         (shown.model >> 8) == 1 ? *assets_.enemy : *assets_.player.models;
     const std::size_t object = shown.model & 0x7F;
@@ -2627,7 +2713,7 @@ std::optional<combat_screen::scene_eye> combat_screen::eye_now() const {
                           focal_across(across)}};
     }
     // (In the meeting on a journey only the stars are in the view, unless the fleet is shown.)
-    if (passing_ != 0 && !fleet_shown_)
+    if (!ships_in_view())
         return std::nullopt;
     const auto window = scene_window();
     return scene_eye{0, &attitude_, {window.left, window.top, window.right, window.bottom}};
@@ -3603,7 +3689,7 @@ void combat_screen::draw_scene(screen_context& ctx) {
         compositor_.clear();
     // (In the meeting on a journey only the stars are in the view: the ships are known by the
     // target's display. A game may have the fleet shown: see `show_the_fleet`.)
-    if (passing_ == 0 || fleet_shown_) {
+    if (ships_in_view()) {
         // (The field of view may have been changed since the window was last set.)
         scene_view_.window = scene_window();
         draw_objects(0, attitude_, scene_window());

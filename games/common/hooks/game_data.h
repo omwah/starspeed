@@ -84,6 +84,9 @@ struct rule_options {
     /// the ship go on. Off, the cockpit holds the ship while the fleet is near (the warning in the
     /// drive takes no orders, and the meeting that follows takes only the throttle).
     bool meetings_never_block = false;
+    /// In the flow of `journey_meetings` the target's display shows one of the fleet's ships, turning, while the ship is
+    /// met in the drive. On, it shows none (the console and the klaxon still tell of the fleet).
+    bool meeting_scanner_off = false;
     /// A fleet met on a journey is met by the engine's own flow (see `campaign::fly_on`): the journey is cut into
     /// legs of the cluster's `leg_length`; after each leg but the last one in `meet_one_in` meets a fleet, the
     /// species and whether it attacks are decided once, and the ship, never held, may hail it (a hail buoy) or let

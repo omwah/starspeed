@@ -337,23 +337,35 @@ The flow:
    would be nothing to ambush it with and no cockpit to meet it in.)
 4. Then the attack decision, made once, by the species' `attacks` rule for the cluster, and
    kept for the whole meeting.
-5. The meeting never holds the ship. The cockpit is the tug's own, flown as ever, with the
-   species' `passing` line up and the klaxon sounding once a second.
+5. The ship stays in the drive. The meeting is in warp: the drive view stays up, the stars rush
+   on at the drive's speed, the species' `passing` line is up, the klaxon sounds once a second,
+   and the target's display shows one of the fleet's ships turning (the rule
+   `meeting_scanner_off` in `game.json` turns that off). The ship is not flown in warp; the
+   chart, the pause menu and the save and load keys answer, so the meeting never blocks them.
+   The ship drops out of warp only for the two things below.
 6. The probe key (P) hails the fleet. The hail is free unless the pack names an item for it:
    `probe_item` in `rules/fight_shape.json` (the item must be one the ship fits; see
    [Fight shape](#fight-shape)). With it named, every hail costs one of that item, whatever the
    rules `warning_probe_spends` and `probes_always_spend` say; with none aboard the cockpit says
-   `probe_none` and the meeting goes on, its timer unchanged. A species that is not `hailable`
-   takes no hail: the key costs nothing and the console says the no-reply line
-   (`probe_no_reply`).
-7. A fleet that decided not to attack answers the hail: its conversation opens and the talk's
-   own result decides. If it ends with `hostile = 2` the fight opens; otherwise the journey
-   goes on to the next leg. A fleet that has no conversation gives no answer, and does not turn
-   into a fight for want of one. A fleet that decided to attack ignores the hail: the buoy (if
-   one is asked for) is spent, the console says the no-reply line (`probe_no_reply`), more
-   presses are not charged, and the timer goes on. A save keeps that the hail was made.
-8. When `meeting_seconds` have run with no answered hail, a fleet that did not decide to attack
-   lets the ship go (the next leg); one that did opens its fight, an ambush.
+   `probe_none`, the ship stays in warp and the meeting goes on, its timer unchanged. A species
+   that is not `hailable` takes no hail: the key costs nothing, the ship stays in warp and the
+   console says the no-reply line (`probe_no_reply`).
+7. A hail that is paid for drops the ship out of warp. A fleet that decided not to attack answers
+   it: its conversation opens and the talk's own result decides. If it ends with `hostile = 2`
+   the fight opens; otherwise the journey goes on to the next leg. A fleet that has no
+   conversation gives no answer, and does not turn into a fight for want of one. A fleet that
+   decided to attack ignores the hail: the buoy (if one is asked for) is spent, the console says
+   the no-reply line (`probe_no_reply`), and the ship is out of warp, in its own open cockpit,
+   until the time that is left has run (the ambush still comes when the `meeting_seconds` end,
+   counted from the meeting's start, not from the hail). More presses are not charged. A save
+   keeps that the hail was made.
+8. When `meeting_seconds` have run in warp with no hail, a fleet that did not decide to attack
+   lets the ship go: the drive view never went away, and the journey goes on to the next leg
+   with no screen change. One that did decide to attack opens its fight, an ambush: the ship
+   drops out of warp into it, the fleet in view from the drop-out.
+
+In short: the ship drops out of warp for a hail that is paid for, and for an ambush when the
+time ends, and for nothing else.
 
 ### The numbers
 

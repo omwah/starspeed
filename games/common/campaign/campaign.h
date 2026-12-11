@@ -690,6 +690,15 @@ private:
     /// `travel_rules::answers_hail` says (`hailed`: a fleet that ignored one is not hailed again).
     std::unique_ptr<ui::screen> open_meeting(int species, int level, int engage_at, int run = 0,
                                              int length = 0, bool hailed = false);
+    /// In a game with `journey_meetings`: the meeting with a fleet of `species` met on a journey, held in the drive (see
+    /// `combat_screen::meet_in_warp`), `run` frames in, lasting `length` frames (0: as the rules say now, asked once).
+    /// The ship does not drop out of the drive unless the hail is paid for (a fleet that answers opens its talk; one
+    /// that ignores it is met in the open cockpit, `open_meeting` with `hailed`, for the time that is left), or the time
+    /// runs out on a fleet that `attacks` (its fight opens, the ship dropping out of the drive into it). A fleet that does
+    /// not attack lets the ship go on in the drive, the journey going on from the leg. Null if there is no cockpit to
+    /// hold it in.
+    std::unique_ptr<ui::screen> warp_meeting(int species, int level, bool attacks, int run = 0,
+                                             int length = 0);
     /// The stretches a journey of `distance` is flown in: the cluster's `leg_length` in a game with
     /// `journey_meetings` that has an encounter table, else the rules'.
     std::vector<int> legs_for(int distance) const;

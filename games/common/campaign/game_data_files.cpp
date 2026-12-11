@@ -505,6 +505,7 @@ void read_rules(const json& entry, hooks::rule_options& rules) {
         {"notices_follow_each_other", &rules.notices_follow_each_other},
         {"meetings_show_the_fleet", &rules.meetings_show_the_fleet},
         {"meetings_never_block", &rules.meetings_never_block},
+        {"meeting_scanner_off", &rules.meeting_scanner_off},
         {"journey_meetings", &rules.journey_meetings}};
     for (const auto& [key, value] : entry.items()) {
         const auto at = std::find_if(std::begin(named), std::end(named),

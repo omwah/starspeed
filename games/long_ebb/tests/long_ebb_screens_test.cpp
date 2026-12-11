@@ -61,11 +61,13 @@ int lit_pixels(const content::image& image, int left, int top, int right, int bo
     return ::testing::AssertionSuccess();
 }
 
-/// The cockpit on top if a fleet is met in it (the ship is its own there, and not held).
+/// The cockpit on top if a fleet is met in it (the ship is held in the drive, or after a hail the fleet ignored is its
+/// own out of it, and not held).
 games::screens::combat_screen* holding(play& game) {
     auto* const cockpit =
         dynamic_cast<games::screens::combat_screen*>(game.run.session->screens().top());
-    return cockpit && cockpit->meeting_open() && !cockpit->driving() && !cockpit->coming_in()
+    return cockpit && (cockpit->warp_meeting() ||
+                       (cockpit->meeting_open() && !cockpit->driving() && !cockpit->coming_in()))
                ? cockpit
                : nullptr;
 }

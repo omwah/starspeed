@@ -119,7 +119,7 @@ struct timed_run {
             // (The fleet is met in the tug's own cockpit, which is never held: the probe hails it
             // from there, and one that attacks opens its fight at its time.)
             if (!wait(6000, 5,
-                      [&] { return cockpit() && cockpit()->meeting_open(); }))
+                      [&] { return cockpit() && cockpit()->journey_meeting(); }))
                 return ::testing::AssertionFailure() << "no fleet is near the ship";
             meeting_note note;
             note.what = how == reply::fight     ? "attacked, fought"

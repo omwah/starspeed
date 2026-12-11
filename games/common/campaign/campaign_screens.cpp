@@ -1592,6 +1592,8 @@ hooks::screen_args campaign::cockpit_resume(const screens::combat_screen& cockpi
             at.numbers["length"] = warned->length;
         if (warned->hailed)
             at.numbers["hailed"] = 1;
+        if (warned->warp)
+            at.numbers["warp"] = 1; // (held in the drive: the load is in it)
         return at;
     }
     if (approach && system != entt::null && world_.valid(system) && is_alien(species)) {

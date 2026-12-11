@@ -293,3 +293,16 @@ TEST(pack_own_data, a_pack_may_turn_the_flow_off_and_a_pack_on_a_module_of_the_p
     ASSERT_TRUE(other.failure.empty()) << other.failure;
     EXPECT_FALSE(other.data().rules.journey_meetings);
 }
+
+TEST(pack_own_data, a_pack_may_turn_the_scanner_off_in_a_meeting_held_in_the_drive) {
+    // (Left alone the target's display shows one of the fleet's ships turning while the ship is met in the drive.)
+    const pack_data run(source / own_data);
+    ASSERT_TRUE(run.failure.empty()) << run.failure;
+    EXPECT_FALSE(run.data().rules.meeting_scanner_off);
+    const auto off = copy_of(own_data, "scanner_off");
+    write(off / "game.json", R"({"rules": {"meeting_scanner_off": true}})");
+    const pack_data quiet(off);
+    ASSERT_TRUE(quiet.failure.empty()) << quiet.failure;
+    EXPECT_TRUE(quiet.data().rules.meeting_scanner_off);
+    EXPECT_TRUE(quiet.data().rules.journey_meetings) << "the flow stays on";
+}

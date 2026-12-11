@@ -379,15 +379,20 @@ fight goes as it did.
 3. Whether the fleet attacks is decided once, by its `attacks` rule in `species.json`: the Vellid never; the Orrow when
    their grievance (`standing`) is 14 or more (a new game starts them at 16, so they attack from the first day until the grievance is mended); the Sesh when it is 6 or more and a coin says so. The Sesh of the
    gauntlet and the wager always attack.
-4. The tug is never held: it is in its own cockpit, flown as ever, with the fleet's line up ("An Orrow patrol runs
-   beside you. Press P to hail it.") and the klaxon once a second.
-5. P hails the fleet and spends a hail buoy; with none, "No hail buoy aboard." and the meeting goes on. A fleet that
-   decided not to attack answers, and the talk decides: a fight (the talk ends with `ebb:attack`) or the next leg. A
-   fleet that decided to attack ignores the hail (the buoy is spent and the console says "No reply to the hail buoy."),
-   except the Sesh of the gauntlet and the wager, whose talks are the gauntlet's and the wager's. So an Orrow patrol
-   met while their grievance is 14 or more cannot be talked to from the tug; their feud is spoken of at Anvil.
-6. Ten seconds (`meeting_seconds`) after the meeting began, with no answered hail, a fleet that does not attack lets the
-   tug go and the journey goes on to the next leg; one that attacks opens its fight, an ambush.
+4. The tug stays in the drive: the drive view stays up with the stars rushing, the fleet's line is up ("An Orrow
+   patrol runs beside you. Press P to hail it."), the klaxon sounds once a second, and the target's display shows one
+   of the fleet's ships turning, as in Hyperspeed. The tug is not flown; the chart, the pause menu and the save keys
+   answer.
+5. P hails the fleet and spends a hail buoy, and the tug drops out of the drive; with none, "No hail buoy aboard." and
+   the tug stays in the drive with the meeting going on. A fleet that decided not to attack answers, and the talk
+   decides: a fight (the talk ends with `ebb:attack`) or the next leg. A fleet that decided to attack ignores the hail
+   (the buoy is spent, the console says "No reply to the hail buoy." and the tug is out of the drive, in its own
+   cockpit, until the ten seconds end), except the Sesh of the gauntlet and the wager, whose talks are the gauntlet's
+   and the wager's. So an Orrow patrol met while their grievance is 14 or more cannot be talked to from the tug; their
+   feud is spoken of at Anvil.
+6. Ten seconds (`meeting_seconds`) after the meeting began, with no hail, a fleet that does not attack lets the tug go
+   (it never left the drive: the drive view goes on, and the journey to the next leg); one that attacks opens its
+   fight, an ambush, the tug dropping out of the drive into it with the fleet in view.
 
 Every talk is a call through the translator, never in person. At a system the call is from the tug to the people's hall
 (the Vellid's lectern, the Orrow's anvil, the Sesh's shepherd), and goods are traded in it. A fleet met on a journey
