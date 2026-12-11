@@ -455,7 +455,7 @@ licence = "CC0-1.0"
 path = "ledger/pictures.toml"
 generator = "tools/pictures_ledger.py"
 command = "python3 tools/pictures_ledger.py"
-sha256 = "c29369e9de599efc26dd3a6d4457a7b413042830ce0637724e3feffac9f37161"
+sha256 = "5c3489e0137207c4554866b164b91704dfe61d5bd471cb1875e16434a978f0d0"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1165,7 +1165,7 @@ generator = "tools/sheets.py"
 command = "blender --background --factory-startup --python tools/icons.py -- tools/build && python3 tools/sheets.py tools/build ."
 inputs = ["tools/icons.py", "tools/keepsake_art.py", "tools/held_art.py", "tools/mind_art.py", "tools/outline_art.py", "tools/glb_read.py", "models/hornet.glb", "tools/broken_art.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
 seed = 1
-sha256 = "633fed6ccb0f4261b4a34e9e894c750c4eb1f3124093e24fc21a975cdf85fe54"
+sha256 = "7c19ee6964d7cef710e80117fc04a34c0b186ace516d661cb093f002b6daf4e1"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1844,7 +1844,7 @@ licence = "MIT"
 [[file]]
 path = "tests/long_ebb_minds_test.cpp"
 generator = "hand-written"
-sha256 = "828ef3ac4b8cee71fa06714e67059974cac19677c900b00b5b9c808ffd28d532"
+sha256 = "2eb104655989edb28010e014434fa4af06fc208beadd183ea44c11500f155c3c"
 licence = "MIT"
 
 [[file]]
@@ -2019,6 +2019,30 @@ licence = "CC0-1.0"
 path = "tools/.gitignore"
 generator = "hand-written"
 sha256 = "c7cd0fc55d4b88bc4ed87b1cdc33670d9046174ab762188a0f2ce10290bb56e0"
+licence = "CC0-1.0"
+
+[[file]]
+path = "tools/__pycache__/glb_read.cpython-314.pyc"
+generator = "hand-written"
+sha256 = "c51299ba18a956b84350b764eab2b3a9bae62d401aa8dc882bdef096d9a433fc"
+licence = "CC0-1.0"
+
+[[file]]
+path = "tools/__pycache__/mind_art.cpython-314.pyc"
+generator = "hand-written"
+sha256 = "060b1ebd6a6ac84aee51c7f478cc27e02ca34c9ef1c344c8380e7e8a0c3b30a4"
+licence = "CC0-1.0"
+
+[[file]]
+path = "tools/__pycache__/palette.cpython-314.pyc"
+generator = "hand-written"
+sha256 = "527b1830b7de21311906cbdf04d48e9f19bd397b057bd626a25dfc7d773e6a68"
+licence = "CC0-1.0"
+
+[[file]]
+path = "tools/__pycache__/quantise.cpython-314.pyc"
+generator = "hand-written"
+sha256 = "a38f44872ecb6d6b9bfc42100d12f8bf29c57d32c17627fccb6eb6d1ee372d16"
 licence = "CC0-1.0"
 
 [[file]]
@@ -2300,7 +2324,7 @@ licence = "MIT"
 [[file]]
 path = "tools/mind_art.py"
 generator = "hand-written"
-sha256 = "ecf43b85139ccc90724d3cb8de5e04ef27acf2ddfc8440290c785d1cb7a60f87"
+sha256 = "3d2d6c6f4cac4a6c2ba4a8f0c18da9f054b53d90ce7a11e3931c2fdc7e4d459d"
 licence = "MIT"
 
 [[file]]
@@ -2343,7 +2367,7 @@ licence = "MIT"
 [[file]]
 path = "tools/pictures.md"
 generator = "hand-written"
-sha256 = "36713005ef7870997a84c549b341a3e8310780fb590ad967a7320e8805e2f470"
+sha256 = "c40df88ffd0d3a38d92663909e461501f985edee26a06c464906e40dd659ad0d"
 licence = "CC0-1.0"
 
 [[file]]

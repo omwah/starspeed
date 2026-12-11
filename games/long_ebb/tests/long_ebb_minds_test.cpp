@@ -129,9 +129,9 @@ TEST(long_ebb_minds, the_gunner_and_the_wingman_have_a_picture_for_every_state_t
         EXPECT_GT(broken.differing(fitted), 1600) << mind;
         EXPECT_GT(broken.drawn(), 3000) << mind;
         // (Exactly: the gunner's is its drum's shape and the edge of its hairs, 807 pixels; the
-        // wingman's the hornet's outline alone, 798, with no case round it. Both are of the two
-        // steel entries 20 and 23 only.)
-        EXPECT_EQ(ghost.drawn(), mind == "gun_mind" ? 807 : 798) << mind;
+        // wingman's the hornet's outline alone, 455, tilted as the wingman's own picture has it,
+        // with no case round it. Both are of the two steel entries 20 and 23 only.)
+        EXPECT_EQ(ghost.drawn(), mind == "gun_mind" ? 807 : 455) << mind;
         EXPECT_EQ(ghost.of(20, 20) + ghost.of(23, 23), ghost.drawn()) << mind;
         fitted_all.push_back(fitted);
     }
@@ -172,8 +172,9 @@ TEST(long_ebb_minds, the_gunner_and_the_wingman_have_a_picture_for_every_state_t
 }
 
 // An empty Wingman socket shows the outline of the hornet alone (the dim steel of the other empty
-// sockets' shapes: a thin rim and a faint hatching inside it), with no box round it; a fitted one
-// is the picture of the Wingman as it was.
+// sockets' shapes: a thin rim and a faint hatching inside it), tilted as the hornet is on the
+// Wingman's own picture and smaller than the first outline was (798 pixels, 64 across), with no box
+// round it; a fitted one is the picture of the Wingman as it was.
 TEST(long_ebb_minds, an_empty_wingman_socket_draws_the_hornets_outline_and_no_box) {
     SKIP_WITHOUT_LARGE_FILES();
     play game("starspeed_long_ebb_minds_empty_socket");
@@ -201,12 +202,17 @@ TEST(long_ebb_minds, an_empty_wingman_socket_draws_the_hornets_outline_and_no_bo
             ASSERT_EQ(ghost.pixels[static_cast<std::size_t>(y * ghost.w + x)],
                       assets->sheet_b->pixels[static_cast<std::size_t>(
                           (cut.y + y) * assets->sheet_b->width + cut.x + x)]);
-    // Exactly: 798 pixels of two steel entries, 554 of the rim (23) and 244 of the hatching (20),
-    // in rows 13 to 69 and columns 8 to 71 of its 80 x 80; the nose is two pixels across and the
-    // wings 64, and the corners of the square, where a box would stand, are clear.
-    EXPECT_EQ(ghost.drawn(), 798);
-    EXPECT_EQ(ghost.of(23, 23), 554);
-    EXPECT_EQ(ghost.of(20, 20), 244);
+    // Exactly: 455 pixels of two steel entries, 359 of the rim (23) and 96 of the hatching (20),
+    // in rows 16 to 63 and columns 19 to 60 of its 80 x 80: 42 across and 48 down (the first
+    // outline, flat and nose up, was 798 pixels in 64 across and 57 down). The hornet is seen
+    // as it is on the Wingman's picture: its nose is one pixel across at the top, its left wing
+    // reaches out to column 19 in rows 35 to 40 and its right wing back to column 60 in rows 49
+    // to 54, so the two sides are not the same shape (602 places differ from their mirror image),
+    // and the corners of the square, where a box would stand, are clear.
+    EXPECT_EQ(ghost.drawn(), 455);
+    EXPECT_LT(ghost.drawn(), 798);
+    EXPECT_EQ(ghost.of(23, 23), 359);
+    EXPECT_EQ(ghost.of(20, 20), 96);
     int first_row = ghost.h, last_row = -1, first_col = ghost.w, last_col = -1;
     const auto at = [&](int x, int y) {
         return ghost.pixels[static_cast<std::size_t>(y * ghost.w + x)];
@@ -219,17 +225,25 @@ TEST(long_ebb_minds, an_empty_wingman_socket_draws_the_hornets_outline_and_no_bo
                 first = std::min(first, x), last = x;
         return last - first + 1;
     };
+    int unmirrored = 0;
     for (int y = 0; y < ghost.h; ++y)
-        for (int x = 0; x < ghost.w; ++x)
+        for (int x = 0; x < ghost.w; ++x) {
             if (at(x, y) != 0)
                 first_row = std::min(first_row, y), last_row = std::max(last_row, y),
                 first_col = std::min(first_col, x), last_col = std::max(last_col, x);
-    EXPECT_EQ(first_row, 13);
-    EXPECT_EQ(last_row, 69);
-    EXPECT_EQ(first_col, 8);
-    EXPECT_EQ(last_col, 71);
-    EXPECT_EQ(row_width(13), 2);
-    EXPECT_EQ(row_width(50), 64);
+            if ((at(x, y) != 0) != (at(ghost.w - 1 - x, y) != 0))
+                ++unmirrored;
+        }
+    EXPECT_EQ(first_row, 16);
+    EXPECT_EQ(last_row, 63);
+    EXPECT_EQ(first_col, 19);
+    EXPECT_EQ(last_col, 60);
+    EXPECT_LT(last_row - first_row + 1, 57);
+    EXPECT_LT(last_col - first_col + 1, 64);
+    EXPECT_EQ(row_width(16), 1);
+    EXPECT_EQ(row_width(40), 35);
+    EXPECT_EQ(row_width(50), 37);
+    EXPECT_EQ(unmirrored, 602);
     for (int y = 0; y < 8; ++y)
         for (int x = 0; x < 8; ++x)
             for (const int down : {0, 72})
@@ -259,7 +273,7 @@ TEST(long_ebb_minds, an_empty_wingman_socket_draws_the_hornets_outline_and_no_bo
             ASSERT_EQ(with[i], without[i]) << "only the hornet's outline is drawn";
         }
     }
-    EXPECT_EQ(changed, 798);
+    EXPECT_EQ(changed, 455);
     // Fitted, the Wingman is drawn as before: the room does not use the empty picture, and what
     // stands in the socket is the sheet's `wing_mind` (4404 pixels, hashed here as it was).
     socket.part = game.item("wing_mind");

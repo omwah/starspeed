@@ -817,9 +817,10 @@ planets are in 960 x 540 units.
   seat; `fixed`: a mind does not move), `spare.gun_mind` and `spare.wing_mind` (80 x 64, for the rack), and their
   wrecks `broken.gun_mind` and `broken.wing_mind` (`tools/broken_art.py`, whose `WRECKS` has the two); on
   `room_marks`, `ghost.gun_mind` (the dim shape of an empty socket, with the edge of the hairs) and
-  `ghost.wing_mind` (the outline of the hornet alone, flat and nose up, taken from `models/hornet.glb` and drawn as the
-  other parts' ghosts are, with no case round it) in a column right of the older cuts; on `trade_sheet`, after the
-  other items, `gun_mind` and `wing_mind` (96 x 96, its `trade()`). `mind_art.py --check` makes the wingman's ghost
+  `ghost.wing_mind` (the outline of the hornet alone, taken from `models/hornet.glb` and posed as it is on the wingman's
+  own picture: laid flat, nose up and seen by `icons.py`'s camera, so it is tilted the same way, 1.45 times as large as
+  there, about 48 pixels across; drawn as the other parts' ghosts are, with no case round it) in a column right of
+  the older cuts; on `trade_sheet`, after the other items, `gun_mind` and `wing_mind` (96 x 96, its `trade()`). `mind_art.py --check` makes the wingman's ghost
   again and compares it with the sheet.
   `tools/layouts.py` finds all of these by name, as it finds every part's.
 - `room_marks` (624 x 368): `ghost.<part>` for each of the nine (the outline of an empty socket), `knocked_out`,

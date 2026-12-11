@@ -11,8 +11,10 @@ steps of tools/sheets.py as the other parts of the eyes:
     <mind>          80 x 80, on the gimbal's seat: fitted in its socket (a mind does not move, so it has one picture)
     spare.<mind>    80 x 64, no seat: in the rack
     ghost.<mind>    80 x 80, the dim shape with a brighter rim: an empty socket (`room_marks`). The gunner's is its drum, with the
-                    edge of its hairs; the wingman's is the outline of the hornet alone, flat, nose up, from models/hornet.glb
-                    (no case, no box: it says "a hornet goes here"), as the other parts' ghosts are their own shapes
+                    edge of its hairs; the wingman's is the outline of the hornet alone, from models/hornet.glb, posed as it
+                    is on the wingman's own picture (laid flat, nose up, and seen by the same camera, so it is tilted
+                    like that, 1.45 times as large: about 48 pixels across; no case, no box: it says "a hornet goes
+                    here"), as the other parts' ghosts are their own shapes
     broken.<mind>   80 x 80: knocked out by a hit, made from the fitted picture by tools/broken_art.py (its WRECKS)
 
 and the 96 x 96 picture of each on the trade page's sheet (`trade(<renders dir>, <mind>)`), which has them after
@@ -64,22 +66,46 @@ def spare(src, mind):
     return sheets.icon(src, mind, 80, 64)
 
 
+# How tools/icons.py looks at a part: an orthographic camera at VIEW_FROM looking at the middle, VIEW_WIDTH across
+# (all of the icon). The wingman's picture lays the hornet flat on the slate, which hangs in the x/z plane, so this
+# is the angle the hornet is seen at there; the ghost shows the hornet at it, too.
+VIEW_FROM = (3.0, -4.2, 2.8)
+VIEW_WIDTH = 2.7
+HORNET_ACROSS = 0.6   # (half the wings' span in the icon, as tools/icons.py wing_mind sets it)
+HORNET_RELIEF = 0.12  # (its height laid as a low relief towards the eye, as there)
+GHOST_SIZE = 1.45     # the ghost's hornet is this many times the one of the fitted picture: about 48 pixels across
+
+
 def hornet_shape():
-    """The hornet's silhouette, 80 x 80: the model (models/hornet.glb) seen from over it with its nose up, as the
-    wingman's picture lays it, its longest side 64 pixels, in the middle."""
+    """The hornet's silhouette, 80 x 80: the model (models/hornet.glb) laid and seen as the wingman's own picture
+    has it (tools/icons.py wing_mind: flat, nose up, in a vertical plane, seen by VIEW_FROM with its low relief),
+    GHOST_SIZE times as large as there, with the middle of its box in the middle."""
     import glb_read
     from PIL import Image, ImageDraw
     parts = glb_read.read(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "models", "hornet.glb"))
     points = [p for part in parts for p in part["points"]]
     span = max(abs(p[0]) for p in points)
     fore, aft = max(p[2] for p in points), min(p[2] for p in points)
-    scale = 64.0 * 8 / max(fore - aft, 2 * span)
+    size = HORNET_ACROSS / span
+    eye = np.array(VIEW_FROM)
+    ahead = -eye / np.linalg.norm(eye)
+    right = np.cross(ahead, (0.0, 0.0, 1.0))
+    right /= np.linalg.norm(right)
+    up = np.cross(right, ahead)
+    scale = 80 / VIEW_WIDTH * GHOST_SIZE
+    flat = []
+    for part in parts:
+        laid = np.array([(p[0] * size, -0.1 - (p[1] + 1.0) * size * HORNET_RELIEF, (p[2] - (fore + aft) / 2) * size)
+                         for p in part["points"]])
+        flat.append(np.stack([laid @ right * scale, -(laid @ up) * scale], axis=1))
+    every = np.concatenate(flat)
+    # (to the pixel: the middle of the shape's box is the middle of the 80 x 80 picture)
+    at = 40 - np.round((every.min(axis=0) + every.max(axis=0)) / 2 * 8) / 8
     image = Image.new("L", (80 * 8, 80 * 8), 0)
     draw = ImageDraw.Draw(image)
-    for part in parts:
+    for part, xy in zip(parts, flat):
         for tri in part["triangles"]:
-            draw.polygon([(40 * 8 + part["points"][i][0] * scale, 40 * 8 - (part["points"][i][2] - (fore + aft) / 2) * scale)
-                          for i in tri], fill=255)
+            draw.polygon([tuple((xy[i] + at) * 8) for i in tri], fill=255)
     return np.array(image.resize((80, 80), Image.BOX)) > 127
 
 
@@ -216,6 +242,11 @@ def main():
         if not np.array_equal(old_b[y:y + h, x:x + w], ghost(None, "wing_mind")):
             print("pictures/room_marks.png has not the ghost.wing_mind that mind_art.py makes from models/hornet.glb")
             bad = True
+        # (and it is seen from where tools/icons.py puts its camera, whose numbers are these)
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "icons.py")) as f:
+            if "B.camera(%r, look=(0, 0, 0), ortho=%r)" % (VIEW_FROM, VIEW_WIDTH) not in f.read():
+                print("tools/icons.py has not the camera that mind_art.py's VIEW_FROM and VIEW_WIDTH are")
+                bad = True
         sys.exit(1 if bad else 0)
     Q.write_indexed(a_path, sheet_a, P)
     Q.write_indexed(b_path, sheet_b, P)
