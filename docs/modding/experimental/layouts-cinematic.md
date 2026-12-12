@@ -203,10 +203,10 @@ Warned (the game runs, but the author probably did not mean it):
 
 - a camera that sits at the point it aims at;
 - `look_at` given with `"frame": "ship_and_target"`: it is used only while the ship has no target to frame;
-- a flyby whose `ahead`, `side` and `up` put the camera as far from the ship as `replace_beyond` or farther: it would be put
+- a flyby whose `ahead`, `side` and `up` put the camera farther from the ship than `replace_beyond`: it would be put
   again at every tick and never stay still in the world;
 - a camera more than 20000 units (830 metres) from the ship: the ship is a few pixels across;
 - a view that is not in the cycle and has no automatic shot, so only a port's `camera` can show it;
 - every view for one kind of ship out of the cycle, so that the key does nothing;
-- two views for the same ship started by the same event: the second never starts;
+- two views for the same ship started by the same event: the second never starts (a view for both is never started when views for the ship and for the craft before it have its event between them);
 - `photo_mode` without `allowed`.

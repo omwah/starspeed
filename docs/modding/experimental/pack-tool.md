@@ -64,9 +64,10 @@ is clean has none. It reads and judges:
   is one problem, naming the cluster's file, the system and the path. A game that leaves the system view out, or whose
   layout gives no `picture`, is told nothing.
 - **Pictures a screen cannot draw** (see [the game's palette](packs.md#the-games-palette)): a picture the game draws
-  only as a palette picture that is full colour (RGB or RGBA) or grey with no palette is a problem that says what the
-  picture is and what to do (`starspeed-pack picture`): a page's `background` in `menus.json`, a system's picture, the
-  chart's `map`, the engine room's `backdrop`, `pictures/ending.png` and the `picture` of `scenes/ending.json`, and of
+  only as a palette picture that is not one is a problem that says what the picture is and what to do
+  (`starspeed-pack picture`): a page's `background` in `menus.json` (full colour, alpha or grey), a system's picture and
+  the chart's `map` (full colour or alpha; a grey 8-bit picture is drawn there and is not reported), the engine room's
+  `backdrop`, `pictures/ending.png` and the `picture` of `scenes/ending.json`, and of
   every `scenes/*.json` a conversation of `dialog/` names (`pan`, `terrain`, `ship_terrain`; one that names a scene
   that is not there is a problem too). A scene that cannot be read is told in its reader's words, naming its file.
   A **warning** is given for a palette picture of `pictures/` or `scenes/` whose palette differs from the pack's (that of

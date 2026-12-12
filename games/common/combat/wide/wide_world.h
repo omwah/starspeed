@@ -333,7 +333,7 @@ public:
     /// its own axes (right, ahead, up), looking at the place `look_at`, also whole units from its
     /// centre along its own axes, with the roll `roll` about the line of sight. It is made from the
     /// body as it is now and does not follow it (make it again each frame to keep it). None for a
-    /// `viewer` that is no body of the world.
+    /// `viewer` outside the body table (an empty slot inside it still gets an eye).
     std::optional<free_eye> eye_beside(int viewer, const std::array<std::int32_t, 3>& offset,
                                        const std::array<std::int32_t, 3>& look_at,
                                        angle roll = 0) const;

@@ -8,9 +8,11 @@
 #include <cctype>
 #include <cstdint>
 #include <nlohmann/json.hpp>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace starspeed::games::supply {
 
@@ -393,9 +395,9 @@ std::vector<cinematic_warning> cinematic_warnings(const screens::cinematic_layou
             const std::int64_t ahead = v.motion.ahead, side = v.motion.side, up = v.motion.up;
             const std::int64_t beyond = v.motion.replace_beyond;
             const std::int64_t squared = ahead * ahead + side * side + up * up;
-            if (squared >= beyond * beyond)
+            if (squared > beyond * beyond)
                 warn(place, name + ": the flyby puts the camera " + std::to_string(isqrt(squared)) +
-                                " units from the ship, which is not less than 'replace_beyond' (" +
+                                " units from the ship, which is farther than 'replace_beyond' (" +
                                 std::to_string(v.motion.replace_beyond) +
                                 "): it would be put again at every tick and never stay still in "
                                 "the world");
@@ -426,26 +428,42 @@ std::vector<cinematic_warning> cinematic_warnings(const screens::cinematic_layou
                      " is in the cinematic key's cycle ('cycle' is false in every one), "
                      "so the key does nothing there");
     }
-    // (An event shows the first view that has it; a second view for the same ship never starts.)
-    for (std::size_t i = 0; i < layout.views.size(); ++i)
-        for (const auto& trigger : layout.views[i].autos)
+    // (An event shows the first view that has it; a later view for the same ship never starts. A view
+    // for both is shadowed only where the earlier views with the event together cover the ship and
+    // the craft: one for the ship and one for the craft take every start of a later one for both.)
+    const auto kinds_of = [](cinematic_for f) {
+        return f == cinematic_for::ship ? 1 : f == cinematic_for::craft ? 2 : 3;
+    };
+    for (std::size_t i = 0; i < layout.views.size(); ++i) {
+        std::vector<screens::cinematic_event> told;
+        for (const auto& trigger : layout.views[i].autos) {
+            if (std::ranges::find(told, trigger.on) != told.end())
+                continue;
+            told.push_back(trigger.on);
+            int covered = 0;
+            std::optional<std::size_t> first;
             for (std::size_t before = 0; before < i; ++before) {
                 const auto& other = layout.views[before];
-                // (Only where the earlier view is for every kind of ship this one is for: a view for the
-                // ship before one for both leaves the craft's half of the later one to start.)
-                const bool same_ship = other.for_ == layout.views[i].for_ ||
-                                       other.for_ == cinematic_for::both;
                 const bool has = std::ranges::any_of(
                     other.autos, [&](const auto& t) { return t.on == trigger.on; });
-                if (same_ship && has)
-                    warn("views[" + std::to_string(i) + "]",
-                         "views[" + std::to_string(i) + "] (\"" + layout.views[i].id +
-                             "\"): the event \"" +
-                             std::string(screens::cinematic_event_names[static_cast<std::size_t>(
-                                 trigger.on)]) +
-                             "\" already starts views[" + std::to_string(before) + "] (\"" +
-                             other.id + "\"), which is used first, so this shot never starts");
+                const int kinds = kinds_of(other.for_);
+                if (has && (kinds & kinds_of(layout.views[i].for_)) != 0) {
+                    covered |= kinds;
+                    if (!first)
+                        first = before;
+                }
             }
+            const int mine = kinds_of(layout.views[i].for_);
+            if (first && (mine & ~covered) == 0)
+                warn("views[" + std::to_string(i) + "]",
+                     "views[" + std::to_string(i) + "] (\"" + layout.views[i].id +
+                         "\"): the event \"" +
+                         std::string(screens::cinematic_event_names[static_cast<std::size_t>(
+                             trigger.on)]) +
+                         "\" already starts views[" + std::to_string(*first) + "] (\"" +
+                         layout.views[*first].id + "\"), which is used first, so this shot never starts");
+        }
+    }
     if (layout.free && layout.free->photo_mode && !layout.free->allowed)
         warn("free", "'photo_mode' is true and 'allowed' is not: photo mode needs the free camera");
     return out;

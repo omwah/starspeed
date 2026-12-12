@@ -415,25 +415,52 @@ core::result<std::string> convert_picture(const fs::path& in, const fs::path& ou
     std::error_code ec;
     if (!out.parent_path().empty())
         fs::create_directories(out.parent_path(), ec);
-    // (Written beside the picture and moved over it, so that a write that fails leaves nothing new, and a
-    // picture made in place is never half of one.)
-    fs::path part = out;
-    part += ".part";
-    {
-        std::ofstream file(part, std::ios::binary);
+    // (A link is followed, so that the picture it leads to is the one made and the link stays.)
+    fs::path target = out;
+    if (fs::is_symlink(fs::symlink_status(out, ec))) {
+        const auto resolved = fs::weakly_canonical(out, ec);
+        if (!ec)
+            target = resolved;
+    }
+    const auto write_to = [&](const fs::path& path, std::ios::openmode mode) {
+        std::ofstream file(path, std::ios::binary | mode);
+        if (!file)
+            return false;
         file.write(reinterpret_cast<const char*>(bytes->data()),
                    static_cast<std::streamsize>(bytes->size()));
         file.close();
-        if (!file) {
-            fs::remove(part, ec);
-            return core::fail(core::errc::io, out.generic_string() + ": cannot be written");
+        return static_cast<bool>(file);
+    };
+    // (Written beside the picture and moved over it, so that a write that fails leaves nothing new, and a
+    // picture made in place is never half of one; the old picture's permissions go to the new one where
+    // they can. Where the part file cannot be made, in a folder that cannot be written to, the picture
+    // is written directly if it can be: nothing else is left beside it.)
+    fs::path part = target;
+    part += ".part";
+    bool written = false;
+    {
+        std::ofstream probe(part, std::ios::binary | std::ios::trunc);
+        if (probe) {
+            probe.close();
+            if (write_to(part, std::ios::trunc)) {
+                std::error_code ignored;
+                if (fs::exists(target, ignored))
+                    fs::permissions(part, fs::status(target, ignored).permissions(),
+                                    fs::perm_options::replace, ignored);
+                std::error_code moved;
+                fs::rename(part, target, moved);
+                written = !moved;
+            }
+            if (!written) {
+                std::error_code ignored;
+                fs::remove(part, ignored);
+            }
+        } else if (fs::is_regular_file(target, ec)) {
+            written = write_to(target, std::ios::trunc);
         }
     }
-    fs::rename(part, out, ec);
-    if (ec) {
-        fs::remove(part, ec);
+    if (!written)
         return core::fail(core::errc::io, out.generic_string() + ": cannot be written");
-    }
 
     char error_text[32];
     std::snprintf(error_text, sizeof error_text, "%.1f",

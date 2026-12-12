@@ -295,17 +295,80 @@ TEST(pack_picture, a_picture_made_in_place_is_moved_over_the_old_one_and_a_failu
     EXPECT_NE(r.err.find("cannot be written"), std::string::npos) << r.err;
     EXPECT_TRUE(fs::is_directory(dir / "folder.png"));
     EXPECT_FALSE(fs::exists(dir / "folder.png.part"));
-    // A folder that cannot be written to: the picture already there is still the old one, whole.
+    // A folder that cannot be written to, with a picture in it that can: the picture is written
+    // directly, and nothing is left beside it. (Where the folder does not bind the user, the part file
+    // is made and moved over the picture as usual, which is no less right.)
     const auto before = read_back(pic);
     fs::permissions(dir, fs::perms::owner_write, fs::perm_options::remove);
+    const auto direct = run_tool({"picture", (dir / "in.png").string(), pic, "--palette", reference});
+    fs::permissions(dir, fs::perms::owner_write, fs::perm_options::add);
+    EXPECT_EQ(direct.status, 0) << direct.err;
+    EXPECT_NE(read_back(pic).pixels, before.pixels);
+    EXPECT_FALSE(fs::exists(dir / "pic.png.part"));
+}
+
+TEST(pack_picture, a_picture_that_cannot_be_written_is_left_as_it_was) {
+    const auto dir = fresh("pic_unwritable");
+    const auto reference = reference_in(dir).string();
+    write_rgba_picture(dir / "pic.png", 4, 4,
+                       [](int, int) { return std::array<int, 4>{200, 10, 10, 255}; });
+    write_rgba_picture(dir / "in.png", 4, 4, [](int, int) { return std::array<int, 4>{1, 2, 3, 255}; });
+    const auto pic = (dir / "pic.png").string();
+    ASSERT_EQ(run_tool({"picture", pic, pic, "--palette", reference}).status, 0);
+    const auto before = read_back(pic);
+    // Neither the folder nor the picture can be written to.
+    fs::permissions(dir, fs::perms::owner_write, fs::perm_options::remove);
+    fs::permissions(pic, fs::perms::owner_write, fs::perm_options::remove);
     const auto refused = run_tool({"picture", (dir / "in.png").string(), pic, "--palette", reference});
     fs::permissions(dir, fs::perms::owner_write, fs::perm_options::add);
+    fs::permissions(pic, fs::perms::owner_write, fs::perm_options::add);
     if (refused.status == 0)
-        GTEST_SKIP() << "the folder could be written to anyway (running as a user it does not bind)";
+        GTEST_SKIP() << "the files could be written to anyway (running as a user they do not bind)";
     EXPECT_EQ(refused.status, 1);
-    const auto after = read_back(pic);
-    EXPECT_EQ(after.pixels, before.pixels);
+    EXPECT_NE(refused.err.find("cannot be written"), std::string::npos) << refused.err;
+    EXPECT_EQ(read_back(pic).pixels, before.pixels);
     EXPECT_FALSE(fs::exists(dir / "pic.png.part"));
+}
+
+TEST(pack_picture, a_picture_written_over_another_keeps_its_permissions) {
+    const auto dir = fresh("pic_mode");
+    const auto reference = reference_in(dir).string();
+    write_rgba_picture(dir / "in.png", 4, 4, [](int, int) { return std::array<int, 4>{1, 2, 3, 255}; });
+    const auto pic = dir / "pic.png";
+    write_rgba_picture(pic, 4, 4, [](int, int) { return std::array<int, 4>{200, 10, 10, 255}; });
+    std::error_code ec;
+    fs::permissions(pic, fs::perms::owner_all | fs::perms::group_read | fs::perms::group_write,
+                    fs::perm_options::replace, ec);
+    ASSERT_FALSE(ec);
+    const auto mode = fs::status(pic).permissions();
+    ASSERT_EQ(run_tool({"picture", (dir / "in.png").string(), pic.string(), "--palette", reference})
+                  .status,
+              0);
+    EXPECT_TRUE(read_back(pic.string()).pal.has_value());
+    EXPECT_EQ(fs::status(pic).permissions(), mode);
+}
+
+TEST(pack_picture, a_picture_made_over_a_link_changes_what_the_link_leads_to) {
+    const auto dir = fresh("pic_link");
+    const auto reference = reference_in(dir).string();
+    write_rgba_picture(dir / "in.png", 4, 4, [](int, int) { return std::array<int, 4>{1, 2, 3, 255}; });
+    fs::create_directories(dir / "shared");
+    fs::create_directories(dir / "pictures");
+    write_rgba_picture(dir / "shared/title.png", 4, 4,
+                       [](int, int) { return std::array<int, 4>{200, 10, 10, 255}; });
+    std::error_code ec;
+    fs::create_symlink("../shared/title.png", dir / "pictures/title.png", ec);
+    if (ec)
+        GTEST_SKIP() << "no symbolic links here: " << ec.message();
+    ASSERT_EQ(run_tool({"picture", (dir / "in.png").string(), (dir / "pictures/title.png").string(),
+                        "--palette", reference})
+                  .status,
+              0);
+    EXPECT_TRUE(fs::is_symlink(dir / "pictures/title.png"));
+    EXPECT_TRUE(read_back((dir / "shared/title.png").string()).pal.has_value());
+    EXPECT_TRUE(read_back((dir / "pictures/title.png").string()).pal.has_value());
+    EXPECT_FALSE(fs::exists(dir / "shared/title.png.part"));
+    EXPECT_FALSE(fs::exists(dir / "pictures/title.png.part"));
 }
 
 /// A pack with a menu background, a system picture on the same palette, one on another palette,

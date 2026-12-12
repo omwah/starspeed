@@ -466,14 +466,16 @@ TEST(cinematic_layout, a_flyby_that_is_put_again_at_every_tick_is_warned_of) {
     const auto got = warnings_of(flyby(R"("ahead": 3000, "side": 4000, "replace_beyond": 4999)"));
     EXPECT_TRUE(warned(got, "views[0]",
                        "views[0] (\"a\"): the flyby puts the camera 5000 units from the ship, "
-                       "which is not less than 'replace_beyond' (4999): it would be put again at "
+                       "which is farther than 'replace_beyond' (4999): it would be put again at "
                        "every tick and never stay still in the world"));
-    EXPECT_FALSE(
+    // (Exactly as far as `replace_beyond` is no problem: the camera is put again only when the ship is farther.)
+    EXPECT_TRUE(
         warnings_of(flyby(R"("ahead": 3000, "side": 4000, "replace_beyond": 5000)")).empty());
     EXPECT_TRUE(
         warnings_of(flyby(R"("ahead": 3000, "side": 4000, "replace_beyond": 5001)")).empty());
     // A turn about the ship does not change it: up counts too.
     EXPECT_FALSE(warnings_of(flyby(R"("ahead": 1, "up": 6000, "replace_beyond": 6000)")).empty());
+    EXPECT_TRUE(warnings_of(flyby(R"("ahead": 0, "up": 6000, "replace_beyond": 6000)")).empty());
 }
 
 TEST(cinematic_layout, a_camera_very_far_from_the_ship_is_warned_of) {
@@ -538,6 +540,22 @@ TEST(cinematic_layout, two_views_started_by_the_same_event_are_warned_of) {
         {"id": "a", "at": [1, 2, 3], "for": "both", "auto": [{"on": "arrive"}]},
         {"id": "b", "at": [1, 2, 3], "for": "ship", "auto": [{"on": "arrive"}]}]})"),
                        "views[1]", "so this shot never starts"));
+    // (Views for the ship and for the craft together take every start of a later one for both; the
+    // warning is one line, naming the first of the earlier views.)
+    const auto split = warnings_of(R"({"views": [
+        {"id": "a", "at": [1, 2, 3], "for": "ship", "auto": [{"on": "arrive"}]},
+        {"id": "b", "at": [1, 2, 3], "for": "craft", "auto": [{"on": "arrive"}]},
+        {"id": "c", "at": [1, 2, 3], "for": "both", "auto": [{"on": "arrive"}]}]})");
+    EXPECT_TRUE(warned(split, "views[2]",
+                       "views[2] (\"c\"): the event \"arrive\" already starts views[0] (\"a\"), "
+                       "which is used first, so this shot never starts"));
+    EXPECT_EQ(split.size(), 1u);
+    // (With only the ship's view before it, a view for both still starts for the craft.)
+    EXPECT_TRUE(warnings_of(R"({"views": [
+        {"id": "a", "at": [1, 2, 3], "for": "ship", "auto": [{"on": "arrive"}]},
+        {"id": "b", "at": [1, 2, 3], "for": "craft", "auto": [{"on": "launch"}]},
+        {"id": "c", "at": [1, 2, 3], "for": "both", "auto": [{"on": "arrive"}]}]})")
+                    .empty());
     // (Another event, or another ship, is no clash.)
     EXPECT_TRUE(warnings_of(R"({"views": [
         {"id": "a", "at": [1, 2, 3], "auto": [{"on": "launch"}]},
