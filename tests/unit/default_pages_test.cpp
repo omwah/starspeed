@@ -2003,6 +2003,72 @@ TEST(default_trade_page, a_button_that_names_an_action_tells_the_scripts_and_the
     EXPECT_EQ(heard.size(), 2u);
 }
 
+namespace {
+
+/// Sets the tank of the ship's cargo (whatever a page or a script does to it).
+void set_tank(kinds_run& t, int fuel) {
+    for (const auto e : t.run.game->world().view<trade::ship_cargo>())
+        t.run.game->world().get<trade::ship_cargo>(e).fuel = fuel;
+}
+int tank_of(kinds_run& t) {
+    int fuel = -1;
+    for (const auto e : t.run.game->world().view<trade::ship_cargo>())
+        fuel = t.run.game->world().get<trade::ship_cargo>(e).fuel;
+    return fuel;
+}
+
+/// Offers the four coins for the salt (by the pointer) and presses the deal: the next deal after a page or
+/// an action. The coins are gone from the ship when it is done.
+bool deal_coins_for_salt(kinds_run& t) {
+    auto [cx, cy] = t.row(false, 2);
+    for (int i = 0; i < 4; ++i) {
+        point_at(t.s, cx, cy);
+        click(t.s);
+    }
+    auto [sx, sy] = t.row(true, 5);
+    point_at(t.s, sx, sy);
+    click(t.s);
+    auto [x, y] = t.button(0);
+    point_at(t.s, x, y);
+    click(t.s);
+    return t.count_of("coin") == 0 && t.count_of("salt") == 4;
+}
+
+} // namespace
+
+TEST(default_trade_page, an_action_a_button_tells_that_changes_the_tank_is_not_undone_by_the_next_deal) {
+    kinds_run t(kinds_pack("extras_fuel_action", with_buttons(two_buttons)), 4);
+    ASSERT_NE(t.table, nullptr);
+    ASSERT_EQ(t.table->session().fuel_level(), tank_of(t));
+    const int was = t.table->session().fuel_level();
+    t.run.host->events().subscribe<hooks::trade_button>([&](hooks::trade_button&) { set_tank(t, 7); });
+    auto [x, y] = t.button(3);
+    point_at(t.s, x, y);
+    click(t.s);
+    ASSERT_NE(was, 7);
+    EXPECT_EQ(t.table->session().fuel_level(), 7);
+    EXPECT_TRUE(deal_coins_for_salt(t)) << "the deal was not done";
+    EXPECT_EQ(tank_of(t), 7);
+}
+
+TEST(default_trade_page, a_page_a_button_opens_that_changes_the_tank_is_not_undone_by_the_next_deal) {
+    kinds_run t(kinds_pack("extras_fuel_page", with_buttons(two_buttons)), 4);
+    ASSERT_NE(t.table, nullptr);
+    for (int i = 0; i < 4; ++i)
+        t.s.tap("key:down");
+    t.s.tap("key:right");
+    t.s.tap("key:right");
+    t.s.tap("key:return");
+    ASSERT_EQ(std::string(t.s.screens().top()->name()), "chart");
+    set_tank(t, 7); // (what the page does while it is up)
+    t.s.tap("key:escape");
+    ASSERT_EQ(t.s.screens().top(), t.table);
+    t.s.tap("key:up"); // (up from the buttons to the lists: the page takes the ship's tank as it runs)
+    EXPECT_EQ(t.table->session().fuel_level(), 7);
+    EXPECT_TRUE(deal_coins_for_salt(t)) << "the deal was not done";
+    EXPECT_EQ(tank_of(t), 7);
+}
+
 TEST(default_trade_page, a_page_the_game_cannot_open_here_says_so_and_stays) {
     // (This game has no cockpit or ship: no engine room to open.)
     kinds_run t(kinds_pack("extras_cannot",

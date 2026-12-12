@@ -254,3 +254,18 @@ TEST(trade_session, takes_another_test_of_a_deal) {
     EXPECT_TRUE(s.acceptable(category::components));
     EXPECT_EQ(asked, 1);
 }
+
+TEST(trade_session, a_tank_changed_away_from_the_table_is_taken_and_a_full_one_drops_the_request) {
+    session s(make_row(), make_holdings(), 120);
+    ASSERT_EQ(s.request(fuel_item), status::ok);
+    s.set_fuel(60); // (not full: the request stays, and the level is the new one)
+    EXPECT_EQ(s.fuel_level(), 60);
+    EXPECT_EQ(s.requested(category::components).size(), 1u);
+    s.set_fuel(full_fuel); // (filled elsewhere: nothing is left to buy)
+    EXPECT_EQ(s.fuel_level(), full_fuel);
+    EXPECT_TRUE(s.requested(category::components).empty());
+    EXPECT_FALSE(s.species_sells(fuel_item));
+    s.set_fuel(10); // (and emptied again: it can be asked for again)
+    EXPECT_TRUE(s.species_sells(fuel_item));
+    EXPECT_EQ(s.request(fuel_item), status::ok);
+}

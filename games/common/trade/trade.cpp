@@ -99,6 +99,16 @@ void session::set_holdings(const holdings& player) {
                 t->offered.erase(t->offered.begin() + static_cast<std::ptrdiff_t>(i));
 }
 
+void session::set_fuel(int fuel_level) {
+    fuel_ = fuel_level;
+    if (fuel_ < numbers_.tank)
+        return;
+    auto& list = components_.requested;
+    for (std::size_t i = list.size(); i-- > 0;)
+        if (items().is_tank(list[i]))
+            list.erase(list.begin() + static_cast<std::ptrdiff_t>(i));
+}
+
 int session::available(int item) const {
     if (!items().valid(item) || items().is_tank(item))
         return 0;

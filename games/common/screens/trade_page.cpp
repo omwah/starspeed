@@ -413,7 +413,8 @@ void trade_page::draw_resources(render::renderer& r, const state& s) const {
     for (std::size_t i = 0; i < l.buttons.size() && i < assets_.resource_labels.size(); ++i)
         draw_button(r, l.buttons[i], static_cast<int>(i) == s.selected_button ? marked(s) : button_,
                     assets_.resource_labels[i]);
-    draw_extras(r, s, std::min(l.buttons.size(), assets_.resource_labels.size()));
+    if (!s.lists_covered)
+        draw_extras(r, s, std::min(l.buttons.size(), assets_.resource_labels.size()));
     render::text_style ts;
     ts.fg = static_cast<render::color_index>(l.colours.text);
     r.draw_text(v, assets_.label_font, ts, page.title.x, page.title.y, assets_.resource_title);
@@ -601,7 +602,7 @@ original_trade_screen::original_trade_screen(
     std::function<std::unique_ptr<ui::screen>()> engine, const trade::rule_numbers& numbers)
     : page_(std::move(page)), species_(std::move(species)), cargo_(&cargo),
       session_(prices, cargo.goods, cargo.fuel, numbers), on_deal_(std::move(on_deal)),
-      known_(std::move(known)), row_(row), engine_(std::move(engine)) {}
+      known_(std::move(known)), engine_(std::move(engine)), row_(row) {}
 
 namespace {
 bool deals_in_resources(const trade::price_row& p, const trade::item_table& items) {
@@ -666,8 +667,6 @@ std::vector<trade_page::button_action> original_trade_screen::actions() const {
 }
 
 int original_trade_screen::buttons_shown() const {
-    const bool resources_too =
-        trade_page::trades_resources(session_.prices(), session_.committed().items());
     return viewing_ ? 3 : static_cast<int>(actions().size());
 }
 
@@ -851,6 +850,7 @@ ui::screen_action original_trade_screen::press_extra(std::size_t k) {
     if (ways_.act)
         ways_.act(extra.action);
     session_.set_holdings(cargo_->goods);
+    session_.set_fuel(cargo_->fuel);
     return ui::screen_action::none();
 }
 
@@ -937,6 +937,7 @@ ui::screen_action original_trade_screen::update(ui::screen_context& ctx) {
         // Back from the engine room: what the ship holds may have changed (the table is cleared).
         engine_open_ = false;
         session_.set_holdings(cargo_->goods);
+        session_.set_fuel(cargo_->fuel);
     }
     const auto left = page_->player_items(session_, resources_);
     const auto right =

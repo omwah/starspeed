@@ -144,6 +144,9 @@ public:
     /// The holdings changed away from the table (parts fitted or taken off): the table stays, less any offered
     /// item the ship no longer has.
     void set_holdings(const holdings& player);
+    /// The tank changed away from the table (a page or action the trade page opened): the level is taken as
+    /// it is, and a tank on the table is dropped when the tank is now full.
+    void set_fuel(int fuel_level);
 
     /// Units of `item` the player could still put on the table.
     int available(int item) const;

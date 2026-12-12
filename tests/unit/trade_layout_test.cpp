@@ -1186,6 +1186,7 @@ public:
     bool up() { return session_->screens().top() == screen_; }
     const games::trade::session& trade() const { return screen_->session(); }
     const std::string& said() const { return screen_->said(); }
+    games::trade::ship_cargo& cargo() { return cargo_; }
     std::vector<int> rows(bool resources = false) const { return screen_->player_rows(resources); }
     const trade_page& page() const { return *page_; }
     games::session& session() { return *session_; }
@@ -2389,6 +2390,24 @@ TEST(trade_layout, an_extra_button_is_drawn_with_its_words_on_both_pages_and_not
     EXPECT_FALSE(std::ranges::any_of(r.calls, [](const recorder::call& c) { return c.what == "ROOM"; }));
 }
 
+TEST(trade_layout, the_values_view_over_the_resources_page_draws_no_extra_button_either) {
+    const scene s;
+    const trade_page page(test_assets(extra_layout()));
+    const auto said = [&](const trade_page::state& state, const char* words) {
+        recorder r;
+        page.draw(r, state);
+        return std::ranges::any_of(r.calls, [&](const recorder::call& c) { return c.kind == 't' && c.what == words; });
+    };
+    // (The resources page, with and without the values view lying over it.)
+    auto over = s.states[13];
+    ASSERT_TRUE(over.values.has_value());
+    over.resources = true;
+    EXPECT_FALSE(said(over, "ROOM"));
+    EXPECT_FALSE(said(over, "HAGGLE"));
+    EXPECT_TRUE(said(s.states[9], "ROOM"));
+    EXPECT_TRUE(said(s.states[9], "HAGGLE"));
+}
+
 TEST(trade_layout, the_pointer_and_a_click_reach_an_extra_button_by_its_area_alone) {
     const auto l = extra_layout();
     trade_run run(l, everything());
@@ -2417,6 +2436,58 @@ TEST(trade_layout, the_pointer_and_a_click_reach_an_extra_button_by_its_area_alo
     run.click(middle(l.buttons[2].area));
     run.click({250 + 37, 152 + 15});
     EXPECT_EQ(actions.size(), 2u);
+}
+
+namespace {
+
+/// A page that is left with Back.
+class backing_page final : public games::ui::screen {
+public:
+    std::string_view name() const override { return "backing"; }
+    games::ui::screen_action update(games::ui::screen_context& ctx) override {
+        return ctx.input.pressed("ui.back") ? games::ui::screen_action::pop() : games::ui::screen_action::none();
+    }
+    void draw(games::ui::screen_context&) override {}
+};
+
+/// One left row offered, one right row asked for, and the deal accepted.
+void deal_one(trade_run& run, const trade_page_layout& l) {
+    run.click(middle(l.left_slots[0]));
+    run.click(middle(l.right_slots[0]));
+    run.click(middle(l.buttons[0].area));
+}
+
+} // namespace
+
+TEST(trade_layout, an_action_a_button_tells_that_changes_the_tank_is_not_undone_by_the_next_deal) {
+    const auto l = extra_layout();
+    trade_run run(l, everything());
+    ASSERT_EQ(run.trade().fuel_level(), 100);
+    run.ways({{}, [&](const std::string&) { run.cargo().fuel = 5; }});
+    run.click({250 + 37, 152 + 15});
+    EXPECT_EQ(run.trade().fuel_level(), 5);
+    deal_one(run, l);
+    ASSERT_EQ(run.deals, 1);
+    EXPECT_EQ(run.cargo().fuel, 5);
+}
+
+TEST(trade_layout, a_page_a_button_opens_that_changes_the_tank_is_not_undone_by_the_next_deal) {
+    const auto l = extra_layout();
+    trade_run run(l, everything());
+    run.ways({[&](const std::string&) -> std::unique_ptr<games::ui::screen> {
+                  run.cargo().fuel = 5; // (what the page does while it is up)
+                  return std::make_unique<backing_page>();
+              },
+              {}});
+    run.click({250 + 17, 130 + 9});
+    EXPECT_FALSE(run.up());
+    run.key("key:escape");
+    EXPECT_TRUE(run.up());
+    run.session().tick(); // (the page takes the ship's holdings when it is next run)
+    EXPECT_EQ(run.trade().fuel_level(), 5);
+    deal_one(run, l);
+    ASSERT_EQ(run.deals, 1);
+    EXPECT_EQ(run.cargo().fuel, 5);
 }
 
 TEST(trade_layout, the_keys_go_from_the_way_out_to_the_extra_buttons_and_back) {

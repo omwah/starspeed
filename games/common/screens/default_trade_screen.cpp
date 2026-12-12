@@ -155,6 +155,7 @@ screen_action trade_screen::press_button(int button) {
     if (ways_.act)
         ways_.act(extra.action);
     session_.set_holdings(cargo_->goods);
+    session_.set_fuel(cargo_->fuel);
     return screen_action::none();
 }
 
@@ -174,6 +175,7 @@ screen_action trade_screen::update_pack_page(screen_context& ctx) {
         // Back from a page a button opened: what the ship holds may have changed (the engine room).
         page_pushed_ = false;
         session_.set_holdings(cargo_->goods);
+        session_.set_fuel(cargo_->fuel);
     }
     const auto& m = *metrics_;
     const int buttons = static_cast<int>(2 + extras_.size());
