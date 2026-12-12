@@ -194,6 +194,14 @@ TEST(view_banner,
     EXPECT_EQ(count_of(drawn(banner, look, 6), 77), 0);
 }
 
+TEST(view_banner, a_cut_at_a_space_leaves_no_gap_before_the_dots) {
+    view_banner banner, dotted;
+    banner.show("ABCD EFGHIJ");
+    dotted.show("ABCD...");
+    // 40 pixels across leaves room for eight glyphs: "ABCD " and the three dots.
+    EXPECT_EQ(drawn(banner, plain(), 40).pixels, drawn(dotted, plain(), 40).pixels);
+}
+
 TEST(view_banner,
      a_letter_the_font_lacks_is_drawn_in_capitals_and_a_character_it_lacks_is_left_out) {
     const auto look = plain();

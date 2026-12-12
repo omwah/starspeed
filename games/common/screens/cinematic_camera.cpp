@@ -232,7 +232,7 @@ i64 coarse(i64 v) {
 
 /// Whether `mine` times the square of the length of `a` is more than `yours` times that of `b`
 /// (both Q16 fine units a tick, or the turn's Q8 angle units): by default, whether `a` is more
-/// than a quarter above `b`, as 16 |a|^2 > 25 |b|^2.
+/// than a quarter above `b` (that is, `b` is below four fifths of `a`), as 16 |a|^2 > 25 |b|^2.
 bool well_above(const vec64& a, const vec64& b, i64 mine = 16, i64 yours = 25) {
     const auto square = [](const vec64& v) {
         return coarse(v.x) * coarse(v.x) + coarse(v.y) * coarse(v.y) + coarse(v.z) * coarse(v.z);
@@ -519,7 +519,9 @@ void cinematic_camera::start(const camera_snapshot& now) {
     prev_at_ = lag_at_;
     speed_ = measured_ = {};
     measured_known_ = false;
-    speed_state_ = turn_state_ = lead_state::fresh;
+    // (A view that begins in the ticks the ship is drawn standing after a page or the pause takes
+    // no speed from them: its leads are taken from the first tick the ship moves.)
+    speed_state_ = turn_state_ = now.resumed ? lead_state::covered : lead_state::fresh;
     prev_att_ = now.facing;
     turn_lead_ = {};
     placed_ = false;
@@ -566,12 +568,11 @@ void cinematic_camera::ease(const camera_snapshot& now) {
     }
     if (now.resumed && ticks > 0) {
         // (Time went by with the ship drawn standing, and what it moved by when it was drawn again
-        // is no speed: the camera is moved on by it, keeping its place from the ship, and the
-        // leads are taken afresh from the first tick the ship moves.)
-        if (flying)
-            lag_at_ = held_in(plus(lag_at_, moved));
-        if (turning)
-            lag_att_ = multiply(lag_att_, turned_matrix(identity(), turn.axis, turn.by));
+        // is no speed: the camera is moved on by it, however far (it is time that was not seen,
+        // not a ship set down in sight), keeping its place from the ship, and the leads are taken
+        // afresh from the first tick the ship moves.)
+        lag_at_ = held_in(plus(lag_at_, moved));
+        lag_att_ = multiply(lag_att_, turned_matrix(identity(), turn.axis, turn.by));
         flying = turning = false;
         measured_known_ = false;
         speed_ = turn_lead_ = {};
@@ -623,12 +624,13 @@ void cinematic_camera::follow_speed(const vec64& speed, u64 share, bool jumped) 
         return;
     }
     // The speed the filter is led by follows the ship's speed late (by the place's lag, a share of
-    // the gap a tick), and at once where the ship slows by more than a quarter or its course bends
-    // by more than 60 degrees: the camera then keeps to the ship and does not run on past it. A
-    // speed that is a jump from the tick before is not followed (it is no speed the ship flies at),
-    // but it still cuts the lead where it is far below it (a dead stop from a great speed).
+    // the gap a tick), and at once where the ship slows by more than a fifth (the lead is more
+    // than a quarter above the speed) or its course bends by more than 60 degrees: the camera then
+    // keeps to the ship and does not run on past it. A speed that is a jump from the tick before is
+    // not followed (it is no speed the ship flies at), but it still cuts the lead where it is far
+    // below it or turned back (a dead stop from a great speed, a bounce).
     if (jumped) {
-        if (well_above(speed_, speed))
+        if (well_above(speed_, speed) || bent_sharply(speed_, speed))
             speed_ = speed;
         return;
     }
@@ -652,7 +654,7 @@ void cinematic_camera::follow_turn(const vec64& rate, u64 share) {
     }
     // The ship's turn is smooth from tick to tick (the screen draws it between the fight's frames),
     // so the lead follows the rate of the tick, quickly (a quarter of the turn's lag), and at once
-    // where the turn slows by more than a quarter: a turn that stops leaves the camera on the ship.
+    // where the turn slows by more than a fifth: a turn that stops leaves the camera on the ship.
     const u64 quick = std::min<u64>(share * 4, 65536);
     const auto toward = [&](i64 own, i64 goal) {
         const i64 gap = goal - own;

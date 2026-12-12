@@ -65,32 +65,31 @@
 //    ship would drift away as it sped up and come back as it slowed). The lag is then how late
 //    the camera is to follow a change: when the ship speeds up the camera falls behind it by at
 //    most about a tenth of the change in speed times the lag, and comes back as the lag runs out.
-//    The lead is cut to the ship's speed at once where the ship slows by more than a quarter, or
+//    The lead is cut to the ship's speed at once where the ship slows by more than a fifth, or
 //    its course bends by more than 60 degrees, so a stop or a turn back leaves the camera with the
-//    ship and not running on past it. A ship that brakes evenly is slowed less than a quarter at a
+//    ship and not running on past it. A ship that brakes evenly is slowed less than a fifth at a
 //    time and is run ahead of by about the braking times the square of the filter's time constant
 //    (a quarter of the lag), 3 units for a ship of 8 units a tick that stops in two seconds at
 //    the default lag; a course that curves at a steady rate is kept to within about the speed times
 //    the turn in radians a tick times the same square, twice. A change of more than 16 units a
 //    tick from one tick's speed to the next is a jump (a push, a place that could not be blended),
-//    no speed to follow: it cuts the lead only where it falls far below it. A move of more than
-//    65536 fine units (256 units) in a tick is a ship set down elsewhere and no speed: the lead is
-//    dropped and the gap is closed as the filter always closed it.
-//    The attitude is led in the same way: the ship's turn between the steps, in its own axes, is
-//    a rate, and the lagged attitude is aimed at the ship's turned on by that rate times the ticks
-//    of the lag, so a steady turn leaves the camera at the angle the view says. The lead follows
-//    the rate quickly (a quarter of the turn's lag) and is cut to it at once where the rate falls
-//    by more than a quarter, so the camera is within a tick's turn of where the ship has turned
-//    to when a turn starts and does not go past its heading when it stops. The camera is given the
-//    ship as it is drawn, which turns a little at every tick (the combat screen draws it between
-//    the fight's frames): input that came once in a frame's ticks and stood between would be a
-//    rate of 5 or 0 and the lead would lurch. A turn of more than a sixteenth of a turn in a tick
-//    is an attitude the ship was put in: the lead is dropped and the gap is closed.
-//    When `camera_snapshot::resumed` says that time went by with the ship not drawn moving (a page
-//    or the pause), the move or turn of that step is no speed: the camera is moved on by it, so it
-//    keeps its place from the ship, the leads are dropped, and they are taken from the first tick
-//    in which the ship moves (not from the ticks it stands, which would cut them to nothing and
-//    rebuild them over a lag).
+//    no speed to follow: it cuts the lead only where it falls far below it or bends back. A move of
+//    more than 65536 fine units (256 units) in a tick is a ship set down elsewhere and no speed:
+//    the lead is dropped and the gap is closed as the filter always closed it. The attitude is led
+//    in the same way: the ship's turn between the steps, in its own axes, is a rate, and the lagged
+//    attitude is aimed at the ship's turned on by that rate times the ticks of the lag, so a steady
+//    turn leaves the camera at the angle the view says. The lead follows the rate quickly (a
+//    quarter of the turn's lag) and is cut to it at once where the rate falls by more than a fifth,
+//    so the camera is within a tick's turn of where the ship has turned to when a turn starts and
+//    does not go past its heading when it stops. The camera is given the ship as it is drawn, which
+//    turns a little at every tick (the combat screen draws it between the fight's frames): input
+//    that came once in a frame's ticks and stood between would be a rate of 5 or 0 and the lead
+//    would lurch. A turn of more than a sixteenth of a turn in a tick is an attitude the ship was
+//    put in: the lead is dropped and the gap is closed. When `camera_snapshot::resumed` says that
+//    time went by with the ship not drawn moving (a page or the pause), the move or turn of that
+//    step is no speed: the camera is moved on by it, however far, so it keeps its place from the
+//    ship, the leads are dropped, and they are taken from the first tick in which the ship moves
+//    (not from the ticks it stands, which would cut them to nothing and rebuild them over a lag).
 //  * `flyby`: when the view is chosen (and again when the ship is more than `replace_beyond` units
 //    from the camera) the camera is put `ahead`, `side` and `up` units from the ship along the
 //    ship's axes as they are then, and left still in the world; it turns to keep the ship (the

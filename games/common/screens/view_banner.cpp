@@ -42,6 +42,8 @@ void view_banner::draw(render::renderer& r, const content::font& font, int acros
         const std::string dots = font.has('.') ? "..." : "";
         while (!text.empty() && r.text_width(font, text + dots) > room)
             text.pop_back();
+        while (!text.empty() && text.back() == ' ')
+            text.pop_back(); // (no gap before the dots)
         text += dots;
         if (r.text_width(font, text) > room)
             text.clear();

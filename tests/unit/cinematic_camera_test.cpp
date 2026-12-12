@@ -658,9 +658,9 @@ TEST(CinematicCamera, ChaseTurningSwingsLateAndSettlesOnTheOffsetWhileTheShipFli
 
 TEST(CinematicCamera, ChaseBendingTheCourseIsBoundedAndSettles) {
     // The ship's way turns from east to north at 100 units a tick in one tick (a change of 141
-    // units a tick, more than 60 degrees: the lead is cut, but a change of that size is first
-    // taken for a jump and cut a tick late): the camera is off its place by at most 0.37 of that
-    // times the filter's time constant (a quarter of the lag), and then is back on it.
+    // units a tick, a jump, and a bend of more than 60 degrees: the lead is cut at once): the
+    // camera is off its place by at most 0.37 of that times the filter's time constant (a quarter
+    // of the lag), and then is back on it.
     cinematic_camera camera;
     camera.reset(chase_view(50, 30), 0, 70);
     std::int64_t x = ship_at.x, y = ship_at.y, worst = 0;
@@ -914,6 +914,75 @@ TEST(CinematicCamera, ChaseCutsTheLeadWhereTheCourseTurnsBack) {
     std::int64_t x = ship_at.x, worst = 0;
     for (int tick = 0; tick < 500; ++tick) {
         x += (tick < 250 ? 8 : -8) * 256;
+        const auto at = along_x(x);
+        camera.step(snap(tick, at, heading_east()));
+        if (tick >= 250 && tick < 300)
+            worst = std::max(worst, std::abs(std::int64_t{camera.eye().at.x} -
+                                             (std::int64_t{at.x} - 1000 * 256)));
+    }
+    EXPECT_LE(worst, settled_within);
+}
+
+TEST(CinematicCamera, ChaseBegunInTheTicksAfterAPageTakesItsLeadsFromTheFirstMovingTick) {
+    // A view that comes up as a page closes, while the ship is drawn standing for some ticks and
+    // then flies on east at 8 units a tick: the standing ticks are no speed, so the camera is
+    // rigid with the ship from the first tick it moves (the lead built from nothing over a lag
+    // leaves it 25 units behind).
+    for (const bool told : {true, false}) {
+        cinematic_camera camera;
+        camera.reset(chase_view(50, 30), 0, 70);
+        std::int64_t x = ship_at.x;
+        std::int64_t worst = 0;
+        for (int tick = 0; tick < 300; ++tick) {
+            if (tick > 3)
+                x += 8 * 256;
+            const auto at = along_x(x);
+            auto s = snap(tick, at, heading_east());
+            s.resumed = told && tick == 0;
+            camera.step(s);
+            if (tick >= 6 && tick < 100)
+                worst = std::max(worst, std::abs(std::int64_t{camera.eye().at.x} -
+                                                 (std::int64_t{at.x} - 1000 * 256)));
+        }
+        if (told)
+            EXPECT_LE(worst, 256);
+        else
+            EXPECT_GT(worst, 10 * 256);
+    }
+}
+
+TEST(CinematicCamera, ChaseCarriesTheCameraWithAnyMoveMadeInTimeThatWasNotSeen) {
+    // The ship is drawn 400 units further on (more than a ship flies in a tick) when a page closes:
+    // that is time that went by, not a ship set down in sight, and the camera keeps its place from
+    // the ship at once instead of closing a gap of 400 units over the lag.
+    cinematic_camera camera;
+    camera.reset(chase_view(50, 30), 0, 70);
+    std::int64_t x = ship_at.x;
+    for (int tick = 0; tick < 200; ++tick) {
+        if (tick == 100)
+            x += 400 * 256;
+        else if (tick < 100 || tick >= 104)
+            x += 8 * 256;
+        const auto at = along_x(x);
+        auto s = snap(tick, at, heading_east());
+        s.resumed = tick == 100;
+        camera.step(s);
+        if (tick >= 100 && tick < 104)
+            EXPECT_LE(std::abs(std::int64_t{camera.eye().at.x} - (std::int64_t{at.x} - 1000 * 256)),
+                      settled_within)
+                << tick;
+    }
+}
+
+TEST(CinematicCamera, ChaseCutsTheLeadAtOnceWhereAJumpOfSpeedBouncesTheShipBack) {
+    // A ship flying east at 8 units a tick is turned back and flies west at 9: a change of 17
+    // units a tick is a jump, but the lead is cut where the course bends back all the same, so
+    // the camera does not go on east for the tick.
+    cinematic_camera camera;
+    camera.reset(chase_view(50, 30), 0, 70);
+    std::int64_t x = ship_at.x, worst = 0;
+    for (int tick = 0; tick < 400; ++tick) {
+        x += (tick < 250 ? 8 : -9) * 256;
         const auto at = along_x(x);
         camera.step(snap(tick, at, heading_east()));
         if (tick >= 250 && tick < 300)
