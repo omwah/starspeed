@@ -31,6 +31,9 @@ struct platform_config {
     /// Open a GPU for the mesh painter (Vulkan), and present on it where it can share the window.
     /// Chosen before the window is made; without one the game goes on without (`gpu()` is null).
     bool gpu = false;
+    /// Presents wait for the display's refresh (vsync); false: they do not (the low-latency
+    /// choice: mailbox or immediate, which may tear).
+    bool vsync = true;
 };
 
 /// The operating-system side of the game, on SDL3: one window showing the
@@ -95,6 +98,19 @@ public:
     /// Lines of text drawn over the window's top left corner after the picture (none: nothing
     /// drawn). The picture itself is not touched.
     void set_overlay(std::vector<std::string> lines);
+
+    /// Asks for presents that wait for the display's refresh (vsync) or for ones that do not (low
+    /// latency: mailbox where the device has it, else immediate, which may tear). Returns whether
+    /// the window's renderer does as asked; where it cannot sync, presents do not wait and the
+    /// caller paces them itself (`vsync_working` says so).
+    bool set_vsync(bool on);
+    /// Whether presents wait for the display's refresh now.
+    bool vsync_working() const;
+    /// The refresh interval of the window's display in nanoseconds (0 where it is not known).
+    std::uint64_t refresh_interval_ns() const;
+    /// Whether the window has been shown, uncovered, resized or moved to another display, or the
+    /// renderer's device was reset, since the last call: the picture is to be presented again.
+    bool take_window_changed();
 
     /// Wall-clock time since SDL started, in nanoseconds.
     std::uint64_t now_ns() const;

@@ -500,6 +500,34 @@ TEST(long_ebb_saving, the_display_page_offers_the_view_label_on_and_it_is_kept_a
     EXPECT_TRUE(game.run.preferences->values().video.view_label);
 }
 
+TEST(long_ebb_saving, the_display_page_offers_vsync_only_with_a_window_and_switches_to_low_latency) {
+    SKIP_WITHOUT_LARGE_FILES();
+    play game("starspeed_long_ebb_saving_vsync");
+    ASSERT_TRUE(game.begin());
+    ASSERT_TRUE(game.fly_to(1));
+    ASSERT_TRUE(back_to_the_cockpit(game));
+    EXPECT_TRUE(game.run.preferences->values().video.vsync) << "on by default";
+    press(*game.walk, "key:escape");
+    game.walk->run_ticks(6);
+    ASSERT_TRUE(choose(game, "Settings"));
+    ASSERT_TRUE(choose(game, "Display"));
+    ASSERT_NE(menu_of(game), nullptr);
+    EXPECT_LT(line_of(game, "Vsync: On"), 0) << "a run with no window has no pictures to pace";
+    // (The page is made as it is opened: back out, say there is a window, and in again.)
+    press(*game.walk, "key:escape");
+    game.walk->run_ticks(6);
+    game.run.preferences->set_vsync_offered(true);
+    ASSERT_TRUE(choose(game, "Display"));
+    const int full_screen = line_of(game, "Full screen: Off");
+    ASSERT_GE(full_screen, 0);
+    EXPECT_EQ(line_of(game, "Vsync: On"), full_screen + 1) << "under the full screen's line";
+    ASSERT_TRUE(choose(game, "Vsync: On"));
+    EXPECT_FALSE(game.run.preferences->values().video.vsync);
+    EXPECT_GE(line_of(game, "Vsync: Low latency"), 0);
+    ASSERT_TRUE(choose(game, "Vsync: Low latency"));
+    EXPECT_TRUE(game.run.preferences->values().video.vsync);
+}
+
 TEST(long_ebb_saving, the_attitude_hold_key_says_it_in_the_packs_own_words) {
     SKIP_WITHOUT_LARGE_FILES();
     play game("starspeed_long_ebb_saving_hold_words");

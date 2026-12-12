@@ -335,6 +335,13 @@ std::unique_ptr<ui::screen> campaign::make_settings_menu() {
              {},
              -1},
         };
+        // (Only a run with a window has pictures to pace.)
+        if (preferences_->vsync_offered())
+            lines.insert(lines.begin() + 3,
+                         {[](const settings::settings& s) {
+                              return std::string(s.video.vsync ? "Vsync: On" : "Vsync: Low latency");
+                          },
+                          [](settings::settings& s, int) { s.video.vsync = !s.video.vsync; }});
         // (Only a game that shows what a blow does has the switch for it.)
         if (data().fight_effects.given)
             lines.push_back(

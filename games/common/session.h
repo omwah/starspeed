@@ -80,6 +80,9 @@ public:
     /// Draws the current screen and returns the frame.
     const content::image& draw();
 
+    /// Whether the screen on top changes between the ticks (`ui::screen::moves_between_ticks`).
+    bool moves_between_ticks() const { return stack_.top() && stack_.top()->moves_between_ticks(); }
+
 private:
     content::font font_;
     content::font cockpit_font_;

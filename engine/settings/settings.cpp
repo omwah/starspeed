@@ -78,6 +78,8 @@ core::result<settings> parse_settings(std::string_view toml_text) {
         return std::unexpected(r.error());
     if (!(r = read(t, "video", "fullscreen", s.video.fullscreen)))
         return std::unexpected(r.error());
+    if (!(r = read(t, "video", "vsync", s.video.vsync)))
+        return std::unexpected(r.error());
     if (!(r = read(t, "video", "detail", s.video.detail)))
         return std::unexpected(r.error());
     if (!(r = read(t, "video", "field_of_view", s.video.field_of_view)))
@@ -206,6 +208,9 @@ std::string to_toml(const settings& s) {
     // (Likewise the field of view, which only a game that lets it be chosen has.)
     if (s.video.field_of_view != 0)
         video.insert("field_of_view", s.video.field_of_view);
+    // (Likewise vsync, which is on unless the player asked for low latency.)
+    if (!s.video.vsync)
+        video.insert("vsync", s.video.vsync);
     // (Likewise the hit effects, which are on unless the player turned them off.)
     if (!s.video.hit_effects)
         video.insert("hit_effects", s.video.hit_effects);

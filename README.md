@@ -112,6 +112,7 @@ viewer, Settings and Quit game.
 | `--mods DIR` | the directory of mods (default `./mods`, if there is one) |
 | `--no-sound` | play in silence: no sound device is opened |
 | `--software` | draw the models with the software painter, not the GPU (also `STARSPEED_SOFTWARE=1`; empty, `0`, `false`, `no` and `off` leave it off); the start-up log says which path is in use |
+| `--vsync on\|low-latency` | pictures wait for the display's refresh (`on`, the default), or do not (`low-latency`: less delay, and they may tear); also `STARSPEED_VSYNC`; overrides the settings |
 | `--no-intro` | leave out the logos and the opening |
 | `--fight SPECIES[:LEVEL]` | start in a fight against species 2 to 18 (2 to 30 in Hyperspeed) at level 0 to 3 (2 unless given) |
 | `--approach` | with `--fight`: start before anyone has fired |
@@ -148,6 +149,8 @@ written by hand:
     window_percent = 50    # only for a game made of files that names its own picture size: the window as a percent
                            # of that size (25 to 400), in place of `scale`
     fullscreen = false
+    vsync = true           # pictures wait for the display's refresh; false: low latency (they do not, and may
+                           # tear); only written when false (Settings, Display, Vsync)
     hit_effects = true     # a game that shows where a blow struck (The Long Ebb): the flashes, sparks and the
                            # static over the view; only written when false
     view_label = true      # a game that names the view at its top left (The Long Ebb): FORE, STARBOARD, AFT,

@@ -60,6 +60,63 @@ TEST_F(platform_headless, opens_presents_and_polls) {
     EXPECT_GT((*p)->now_ns(), 0u);
 }
 
+TEST_F(platform_headless, vsync_is_on_by_default_and_can_be_switched_off_and_on) {
+    {
+        auto p = platform::sdl_platform::create({});
+        ASSERT_TRUE(p) << p.error().message;
+        // (SDL keeps time with the display's refresh itself where the renderer cannot.)
+        EXPECT_TRUE((*p)->vsync_working());
+        EXPECT_TRUE((*p)->set_vsync(false));
+        EXPECT_FALSE((*p)->vsync_working());
+        EXPECT_TRUE((*p)->set_vsync(true));
+        EXPECT_TRUE((*p)->vsync_working());
+    }
+    platform::platform_config low_latency;
+    low_latency.vsync = false;
+    low_latency.sound = false;
+    auto q = platform::sdl_platform::create(low_latency);
+    ASSERT_TRUE(q) << q.error().message;
+    EXPECT_FALSE((*q)->vsync_working());
+}
+
+TEST_F(platform_headless, a_presented_picture_with_vsync_waits_for_the_refresh) {
+    platform::platform_config config;
+    config.sound = false;
+    auto p = platform::sdl_platform::create(config);
+    ASSERT_TRUE(p) << p.error().message;
+    content::image frame;
+    frame.width = 320;
+    frame.height = 200;
+    frame.pixels.assign(320 * 200, 7);
+    frame.pal = content::palette{};
+    ASSERT_TRUE((*p)->present(frame));
+    const std::uint64_t refresh =
+        (*p)->refresh_interval_ns() > 0 ? (*p)->refresh_interval_ns() : 1'000'000'000 / 60;
+    const auto from = (*p)->now_ns();
+    for (int i = 0; i < 10; ++i)
+        ASSERT_TRUE((*p)->present(frame));
+    // Ten presents take about ten refreshes (at least eight: the first may come just before one).
+    EXPECT_GE((*p)->now_ns() - from, 8 * refresh);
+    // Without vsync they do not wait.
+    (*p)->set_vsync(false);
+    const auto unpaced = (*p)->now_ns();
+    for (int i = 0; i < 10; ++i)
+        ASSERT_TRUE((*p)->present(frame));
+    EXPECT_LT((*p)->now_ns() - unpaced, 8 * refresh);
+}
+
+TEST_F(platform_headless, the_window_asks_for_its_first_picture_once) {
+    platform::platform_config config;
+    config.sound = false;
+    auto p = platform::sdl_platform::create(config);
+    ASSERT_TRUE(p) << p.error().message;
+    std::vector<input::input_event> events;
+    (*p)->poll(events);
+    EXPECT_TRUE((*p)->take_window_changed()) << "a new window has nothing on it";
+    (*p)->poll(events);
+    EXPECT_FALSE((*p)->take_window_changed()) << "and is shown again only when it changes";
+}
+
 TEST_F(platform_headless, pulls_audio_from_the_source) {
     auto p = platform::sdl_platform::create({});
     ASSERT_TRUE(p) << p.error().message;

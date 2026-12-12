@@ -8,6 +8,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <deque>
+#include <optional>
 #include <string>
 #include <string_view>
 
@@ -38,6 +39,15 @@ std::string ellipsize(std::string_view text, std::size_t most);
 /// in units), with "..." in place of what is cut. Text that fits is returned as it is; when not
 /// even the dots fit, as many of them as do (none, when not one does).
 std::string ellipsize_to_width(std::string_view text, const content::font& font, int pixels);
+
+/// The way pictures reach the display, as the readout tells it: "vsync on"; "vsync asked, not
+/// possible: paced" where the display cannot sync; "low latency (no vsync)".
+std::string pacing_words(bool vsync_asked, bool vsync_working);
+
+/// What `--vsync` or the environment variable STARSPEED_VSYNC asks for: "on", "1" or "vsync" vsync
+/// (true); "low-latency", "low_latency", "off" or "0" low latency (false); in any case. None for
+/// anything else (an empty or unset value too).
+std::optional<bool> vsync_choice(const char* words);
 
 /// The times of the frames of the last second, for the readout.
 class frame_meter {

@@ -13,6 +13,7 @@
 #include <cmath>
 #include <cstdio>
 #include <map>
+#include <utility>
 #include <vector>
 
 namespace starspeed::platform {
@@ -47,6 +48,22 @@ struct sdl_platform::impl {
 #endif
     std::string gpu_trouble;          ///< why asked for and not had
     std::vector<std::string> overlay; ///< lines drawn over the window (not the picture)
+    bool vsync_wanted = true;         ///< presents asked to wait for the refresh
+    bool vsync_working = false;       ///< and they do
+    bool window_changed = true;       ///< the picture is to be presented again (see `take_window_changed`)
+
+    /// Puts the renderer's presents in the way asked for (`vsync_wanted`).
+    void apply_vsync() {
+        if (!renderer) {
+            vsync_working = false;
+            return;
+        }
+        const bool done = SDL_SetRenderVSync(renderer, vsync_wanted ? 1 : SDL_RENDERER_VSYNC_DISABLED);
+        vsync_working = vsync_wanted && done;
+        if (!done)
+            std::fprintf(stderr, "graphics: vsync %s not possible (%s); the frames are paced by the clock\n",
+                         vsync_wanted ? "on" : "off", SDL_GetError());
+    }
 
     /// Makes the window's renderer: on the GPU's device where there is one that can present to
     /// the window, else SDL's own choice.
@@ -98,6 +115,8 @@ struct sdl_platform::impl {
         if (make_renderer())
             SDL_SetRenderLogicalPresentation(renderer, picture_w, picture_h,
                                              SDL_LOGICAL_PRESENTATION_LETTERBOX);
+        apply_vsync();
+        window_changed = true;
     }
 };
 
@@ -183,6 +202,8 @@ core::result<std::unique_ptr<sdl_platform>> sdl_platform::create(const platform_
         return fail(errc::io, std::string("SDL_CreateRenderer: ") + SDL_GetError());
     SDL_SetRenderLogicalPresentation(i.renderer, c.logical_width, c.logical_height,
                                      SDL_LOGICAL_PRESENTATION_LETTERBOX);
+    i.vsync_wanted = c.vsync;
+    i.apply_vsync();
 
     if (c.sound) {
         SDL_AudioSpec spec{SDL_AUDIO_S16, 2, c.sample_rate};
@@ -266,6 +287,20 @@ bool sdl_platform::poll(std::vector<input::input_event>& out) {
             if (i.texture)
                 SDL_DestroyTexture(i.texture);
             i.texture = nullptr;
+            i.window_changed = true;
+            break;
+        case SDL_EVENT_RENDER_TARGETS_RESET:
+        case SDL_EVENT_WINDOW_SHOWN:
+        case SDL_EVENT_WINDOW_EXPOSED:
+        case SDL_EVENT_WINDOW_RESIZED:
+        case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
+        case SDL_EVENT_WINDOW_RESTORED:
+        case SDL_EVENT_WINDOW_MAXIMIZED:
+        case SDL_EVENT_WINDOW_DISPLAY_CHANGED:
+        case SDL_EVENT_WINDOW_ENTER_FULLSCREEN:
+        case SDL_EVENT_WINDOW_LEAVE_FULLSCREEN:
+            // (What was presented may be gone, or shown at another size: it is presented again.)
+            i.window_changed = true;
             break;
         case SDL_EVENT_RENDER_DEVICE_LOST:
             i.renderer_lost();
@@ -404,6 +439,30 @@ int sdl_platform::largest_scale() const {
         return 1;
     const int fits = std::min(room.w / i.logical_w, room.h / i.logical_h);
     return std::clamp(fits, 1, 16);
+}
+
+bool sdl_platform::set_vsync(bool on) {
+    auto& i = *impl_;
+    i.vsync_wanted = on;
+    i.apply_vsync();
+    return i.vsync_working == on;
+}
+
+bool sdl_platform::vsync_working() const {
+    return impl_->vsync_working;
+}
+
+std::uint64_t sdl_platform::refresh_interval_ns() const {
+    const auto& i = *impl_;
+    const SDL_DisplayMode* mode = SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(i.window));
+    if (!mode || mode->refresh_rate_numerator <= 0 || mode->refresh_rate_denominator <= 0)
+        return 0;
+    return static_cast<std::uint64_t>(1'000'000'000LL * mode->refresh_rate_denominator /
+                                      mode->refresh_rate_numerator);
+}
+
+bool sdl_platform::take_window_changed() {
+    return std::exchange(impl_->window_changed, false);
 }
 
 std::uint64_t sdl_platform::now_ns() const {

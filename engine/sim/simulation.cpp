@@ -1,5 +1,7 @@
 #include "sim/simulation.h"
 
+#include <algorithm>
+
 namespace starspeed::sim {
 
 void simulation::step() {
@@ -26,6 +28,12 @@ int simulation::advance(std::chrono::nanoseconds elapsed, int max_ticks) {
 
 double simulation::fraction() const {
     return static_cast<double>(carry_) / static_cast<double>(ns_per_second);
+}
+
+std::chrono::nanoseconds simulation::until_next_tick() const {
+    const std::int64_t rate = world_->clock().rate_hz();
+    const std::int64_t left = ns_per_second - carry_; // (in ns times the rate)
+    return std::chrono::nanoseconds(std::max<std::int64_t>(1, (left + rate - 1) / rate));
 }
 
 } // namespace starspeed::sim

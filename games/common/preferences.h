@@ -50,8 +50,14 @@ public:
     std::string graphics() const { return graphics_ ? graphics_() : std::string(); }
     void set_graphics(std::function<std::string()> tell) { graphics_ = std::move(tell); }
 
+    /// Whether the run shows its pictures on a display, so that the settings menu offers the way
+    /// they are paced (vsync or low latency); a run with no window has none to offer.
+    bool vsync_offered() const { return vsync_offered_; }
+    void set_vsync_offered(bool offered) { vsync_offered_ = offered; }
+
 private:
     std::function<std::string()> graphics_;
+    bool vsync_offered_ = false;
     settings::settings values_, saved_;
     std::filesystem::path file_;
     std::vector<listener> listeners_;

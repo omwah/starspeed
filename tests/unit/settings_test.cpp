@@ -268,6 +268,32 @@ TEST(settings, hit_effects_are_on_unless_turned_off_and_written_only_when_off) {
     EXPECT_FALSE(back->video.hit_effects);
 }
 
+TEST(settings, vsync_is_on_unless_low_latency_is_asked_for_and_written_only_then) {
+    EXPECT_TRUE(parse_settings("")->video.vsync);
+    EXPECT_FALSE(parse_settings("[video]\nvsync = false")->video.vsync);
+    settings s;
+    EXPECT_EQ(to_toml(s).find("vsync"), std::string::npos) << "the usual file is as it was";
+    s.video.vsync = false;
+    auto back = parse_settings(to_toml(s));
+    ASSERT_TRUE(back) << back.error().message;
+    EXPECT_FALSE(back->video.vsync);
+}
+
+TEST(settings_file, low_latency_is_written_into_the_file_and_vsync_back_again) {
+    const std::string text = "[video]\nscale = 4\n";
+    const auto before = parse_settings(text);
+    ASSERT_TRUE(before) << before.error().message;
+    auto off = *before;
+    off.video.vsync = false;
+    const auto made = edit_settings(text, *before, off);
+    ASSERT_TRUE(made) << made.error().message;
+    EXPECT_FALSE(parse_settings(*made)->video.vsync);
+    EXPECT_EQ(parse_settings(*made)->video.scale, 4);
+    const auto again = edit_settings(*made, off, *before);
+    ASSERT_TRUE(again) << again.error().message;
+    EXPECT_TRUE(parse_settings(*again)->video.vsync);
+}
+
 TEST(settings, the_view_label_is_on_unless_turned_off_and_written_only_when_off) {
     EXPECT_TRUE(parse_settings("")->video.view_label);
     EXPECT_FALSE(parse_settings("[video]\nview_label = false")->video.view_label);

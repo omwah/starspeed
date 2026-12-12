@@ -182,6 +182,7 @@ core::result<std::string> edit_settings(std::string_view old_text, const setting
     compare("video", "window_percent", wide(before.video.window_percent),
             wide(after.video.window_percent));
     compare("video", "fullscreen", before.video.fullscreen, after.video.fullscreen);
+    compare("video", "vsync", before.video.vsync, after.video.vsync);
     compare("video", "detail", wide(before.video.detail), wide(after.video.detail));
     compare("video", "field_of_view", wide(before.video.field_of_view),
             wide(after.video.field_of_view));

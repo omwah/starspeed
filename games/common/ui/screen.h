@@ -86,6 +86,9 @@ public:
     virtual bool uses_escape() const { return true; }
     /// Whether a mod's page may be opened over the screen by a key now.
     virtual bool takes_pages() const { return false; }
+    /// Whether what the screen draws changes between the ticks (it is then drawn at the display's
+    /// rate). Otherwise a picture is only drawn again when a tick has run or input has come.
+    virtual bool moves_between_ticks() const { return false; }
     /// Opens such a page over the screen, which waits until it is left.
     virtual screen_action open_page(screen_context& ctx, std::unique_ptr<screen> page);
 

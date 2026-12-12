@@ -4,6 +4,7 @@
 #include "render/raster.h"
 
 #include <gtest/gtest.h>
+#include <optional>
 #include <span>
 #include <string>
 #include <vector>
@@ -232,6 +233,27 @@ TEST(TickMeter, TheNumbersAreOfTheLastSecondOnly) {
     meter.add(3300 * ms, 1);
     EXPECT_EQ(meter.frames(), 1);
     EXPECT_DOUBLE_EQ(meter.longest_gap_ms(), 1086.0);
+}
+
+TEST(GraphicsReport, ThePacingIsToldAsVsyncLowLatencyOrPacedByTheClock) {
+    EXPECT_EQ(pacing_words(true, true), "vsync on");
+    EXPECT_EQ(pacing_words(true, false), "vsync asked, not possible: paced");
+    EXPECT_EQ(pacing_words(false, false), "low latency (no vsync)");
+    EXPECT_EQ(pacing_words(false, true), "low latency (no vsync)");
+    // (Each fits the readout's narrowest line of 39 characters.)
+    for (const bool asked : {true, false})
+        for (const bool working : {true, false})
+            EXPECT_LE(pacing_words(asked, working).size(), 39u);
+}
+
+TEST(GraphicsReport, VsyncIsChosenOnOrLowLatencyByTheCommandLineOrTheEnvironment) {
+    for (const char* on : {"on", "1", "vsync", "ON", "Vsync"})
+        EXPECT_EQ(vsync_choice(on), std::optional<bool>(true)) << on;
+    for (const char* off : {"low-latency", "low_latency", "off", "0", "Low-Latency", "OFF"})
+        EXPECT_EQ(vsync_choice(off), std::optional<bool>(false)) << off;
+    for (const char* neither : {"", "yes", "2", "low latency", " on"})
+        EXPECT_EQ(vsync_choice(neither), std::nullopt) << neither;
+    EXPECT_EQ(vsync_choice(nullptr), std::nullopt);
 }
 
 TEST(TickMeter, OnlyTheValueOneAsksForTheLog) {

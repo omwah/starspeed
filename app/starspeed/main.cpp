@@ -37,6 +37,7 @@
 #include "input/recording.h"
 #include "settings/settings.h"
 #include "settings/settings_file.h"
+#include "sim/frame_pacing.h"
 #include "sim/simulation.h"
 #include "vfs/vfs.h"
 
@@ -94,6 +95,7 @@ struct options {
     std::optional<std::uint32_t> seed;   // --seed N: the random stream's start
     fs::path allow_files;                // --allow-files FILE: the files the run may read
     fs::path trace_files; // --trace-files FILE: where the files asked for are written
+    std::optional<bool> vsync; // --vsync on|low-latency: over the settings (also STARSPEED_VSYNC)
 };
 
 std::vector<std::string> split(const std::string& s, char sep) {
@@ -134,6 +136,8 @@ int usage() {
         "                 [--no-sound]             (open no sound device)\n"
         "                 [--software]             (draw new models in software, not on the GPU; "
         "also STARSPEED_SOFTWARE=1; F3 shows frame times)\n"
+        "                 [--vsync on|low-latency] (pictures wait for the display's refresh, or "
+        "do not and may tear; also STARSPEED_VSYNC; over the settings)\n"
         "                 [--seed N]               (start the random stream here)\n"
         "                 [--record FILE]          (write the run's input down; with --mark-every "
         "N, "
@@ -289,6 +293,11 @@ bool parse_args(int argc, char** argv, options& o) {
             o.flight_controls = v;
         else if (a == "--scale" && (v = value()))
             o.scale = std::atoi(v);
+        else if (a == "--vsync" && (v = value())) {
+            o.vsync = games::present::vsync_choice(v);
+            if (!o.vsync)
+                return false;
+        }
         else
             return false;
     }
@@ -533,6 +542,9 @@ int launch(int argc, char** argv) {
         prefs.video.scale = o.scale;
     if (!o.flight_controls.empty())
         prefs.controls.flight = o.flight_controls;
+    // (The command line's vsync, else the environment's, over the file's.)
+    if (const auto asked = o.vsync ? o.vsync : games::present::vsync_choice(std::getenv("STARSPEED_VSYNC")))
+        prefs.video.vsync = *asked;
     // (A run that only draws a picture changes no one's settings.)
     const auto preferences =
         std::make_shared<games::preferences>(prefs, headless ? fs::path() : settings_path);
@@ -862,6 +874,7 @@ int launch(int argc, char** argv) {
         games::present::software_forced(o.software, std::getenv("STARSPEED_SOFTWARE"));
     // (The path is chosen before the window is made.)
     pc.gpu = drawing->wants_gpu() && !software_forced;
+    pc.vsync = prefs.video.vsync;
     auto plat = platform::sdl_platform::create(pc);
     if (!plat) {
         std::fprintf(stderr, "%s\n", plat.error().message.c_str());
@@ -898,6 +911,7 @@ int launch(int argc, char** argv) {
     // What changes in the settings while the game runs. (The window is left as it is until its settings change: the
     // player may have sized it by hand.)
     preferences->set_largest_scale((*plat)->largest_scale());
+    preferences->set_vsync_offered(true);
     if (sized_by_game)
         preferences->set_largest_percent((*plat)->largest_percent());
     const auto window_of = [sized_by_game](const settings::settings& s) {
@@ -905,7 +919,7 @@ int launch(int argc, char** argv) {
                           sized_by_game ? (s.video.window_percent > 0 ? s.video.window_percent : 50)
                                         : 0};
     };
-    preferences->listen([&, window = window_of(prefs), window_of,
+    preferences->listen([&, window = window_of(prefs), window_of, vsync = prefs.video.vsync,
                          device = std::pair{prefs.audio.device, prefs.audio.mt32_roms}](
                             const settings::settings& s) mutable {
         if (const auto wanted = window_of(s); wanted != window) {
@@ -919,6 +933,10 @@ int launch(int argc, char** argv) {
         sound.set_enabled(s.audio.music, s.audio.effects);
         player.set_enabled(s.audio.music, s.audio.effects);
         (*plat)->set_volume(s.audio.volume);
+        if (s.video.vsync != vsync) {
+            vsync = s.video.vsync;
+            (*plat)->set_vsync(vsync);
+        }
     });
 
     // The simulation runs at a fixed rate; the screens advance once per tick.
@@ -944,11 +962,29 @@ int launch(int argc, char** argv) {
 
     std::vector<input::input_event> pending;
     auto last = std::chrono::steady_clock::now();
+    // The pacing of the pictures (see `sim/frame_pacing.h`): a pass draws only when something on
+    // display may have changed, and waits for the display's refresh (vsync) or the clock.
+    auto last_drawn = last;          // when the last pass that drew began to draw
+    std::uint64_t last_drawn_ns = 0; // the same on the pacing's clock (0: none yet)
+    bool first_pass = true;
+    sim::display_pacing pacing{(*plat)->vsync_working(), (*plat)->refresh_interval_ns()};
+    const auto wait_for = [&now_ns](std::uint64_t until) {
+        // (Slept to a millisecond before the time, and the rest yielded away: a sleep may overrun.)
+        constexpr std::uint64_t yielded = 1'000'000;
+        for (std::uint64_t at = now_ns(); at < until; at = now_ns()) {
+            if (until - at > yielded)
+                std::this_thread::sleep_for(std::chrono::nanoseconds(until - at - yielded));
+            else
+                std::this_thread::yield();
+        }
+    };
     while (running) {
         pending.clear();
         if (!(*plat)->poll(pending))
             break;
+        sim::loop_pass pass;
         for (const auto& e : pending) {
+            pass.input = true;
             if (e.type == input::input_event::kind::button && e.code == "key:f3") {
                 // (The key is the program's own: the game does not see it.)
                 if (e.pressed && !e.repeat) {
@@ -972,12 +1008,28 @@ int launch(int argc, char** argv) {
         const auto since_last = std::chrono::duration_cast<std::chrono::nanoseconds>(now - last);
         const int ticks_run = simulation.advance(since_last);
         last = now;
+        // (The time the simulation was advanced to, on the pacing's clock.)
+        const auto advanced_to = static_cast<std::uint64_t>(
+            std::chrono::duration_cast<std::chrono::nanoseconds>(now.time_since_epoch()).count());
         if (gpu && !gpu_loss_told && gpu->lost()) {
             gpu_loss_told = true;
             std::fprintf(stderr, "graphics: the GPU was lost; drawing with the software painter\n");
         }
+        pass.ticks_run = ticks_run;
+        pass.window_changed = (*plat)->take_window_changed();
+        pass.moves_between_ticks = session.moves_between_ticks();
+        pass.first = std::exchange(first_pass, false);
+        // (Vsync may be switched in the settings, and the window moved to another display.)
+        pacing.vsync = (*plat)->vsync_working();
+        if (pass.window_changed)
+            pacing.refresh_ns = (*plat)->refresh_interval_ns();
+        const bool draws = sim::pass_draws(pass);
 
-        if (metering) {
+        if (draws && metering) {
+            const auto since_drawn =
+                std::chrono::duration_cast<std::chrono::nanoseconds>(now - last_drawn);
+            last_drawn = now;
+            last_drawn_ns = now_ns();
             const auto after_simulation = std::chrono::steady_clock::now();
             const auto& frame = session.draw();
             const auto after_drawing = std::chrono::steady_clock::now();
@@ -991,7 +1043,7 @@ int launch(int argc, char** argv) {
                     std::chrono::duration_cast<std::chrono::nanoseconds>(to - from).count());
             };
             meter.add(static_cast<std::uint64_t>(now.time_since_epoch().count()),
-                      static_cast<std::uint64_t>(since_last.count()), ns(now, after_simulation),
+                      static_cast<std::uint64_t>(since_drawn.count()), ns(now, after_simulation),
                       ns(after_simulation, after_drawing), ns(after_drawing, after_present));
             ticks_meter.add(static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(
                                                            after_present.time_since_epoch())
@@ -1001,6 +1053,7 @@ int launch(int argc, char** argv) {
             auto text = meter.text_lines(games::present::graphics_path(gpu.get(), software_why));
             if (const auto more = ticks_meter.text_lines(); !more.empty())
                 text += "\n" + more;
+            text += "\n" + games::present::pacing_words(preferences->values().video.vsync, pacing.vsync);
             // (A line is cut to the picture's width: the readout's letters are 8 pixels wide.)
             const std::size_t across =
                 frame.width > 16 ? static_cast<std::size_t>(frame.width - 8) / 8 : 1;
@@ -1013,21 +1066,31 @@ int launch(int argc, char** argv) {
                 from = to == std::string::npos ? text.size() : to + 1;
             }
             (*plat)->set_overlay(std::move(lines));
-        } else if (auto r = (*plat)->present(session.draw()); !r) {
-            std::fprintf(stderr, "%s\n", r.error().message.c_str());
-            return 1;
+        } else if (draws) {
+            last_drawn = now;
+            last_drawn_ns = now_ns();
+            if (auto r = (*plat)->present(session.draw()); !r) {
+                std::fprintf(stderr, "%s\n", r.error().message.c_str());
+                return 1;
+            }
         }
         if (tick_stats) {
             const auto at = now_ns();
-            if (!metering)
+            if (!metering && draws)
                 ticks_meter.add(at, ticks_run);
             if (at - tick_stats_told >= 1'000'000'000) {
                 tick_stats_told = at;
                 if (!ticks_meter.empty())
-                    std::fprintf(stderr, "%s\n", ticks_meter.log_line().c_str());
+                    std::fprintf(stderr, "%s, %s\n", ticks_meter.log_line().c_str(),
+                                 games::present::pacing_words(preferences->values().video.vsync,
+                                                              pacing.vsync)
+                                     .c_str());
             }
         }
-        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+        wait_for(sim::wait_until(
+            pacing, draws, pass.moves_between_ticks, now_ns(),
+            advanced_to + static_cast<std::uint64_t>(simulation.until_next_tick().count()),
+            last_drawn_ns));
     }
     if (!o.record.empty()) {
         std::ofstream out(o.record, std::ios::binary);

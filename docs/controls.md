@@ -13,7 +13,11 @@ pictures presented, the ticks never drawn (a pass of the loop that runs two tick
 judder in smooth motion: a display that presents at 60 Hz, or a picture that takes longer than 14.3 ms, does it), and the longest
 gap between two presented pictures in milliseconds. Starting the game with the environment variable `STARSPEED_TICK_STATS=1`
 also writes those four numbers to the standard error stream once a second (`ticks 70/s, frames 60/s, never drawn 10/s, longest
-gap 20.1 ms`), with or without the readout, so a player can capture them; counting changes nothing in the game. F3 is the program's own key, not an action: it cannot be rebound, the game never
+gap 20.1 ms, vsync on`), with or without the readout, so a player can capture them; counting changes nothing in the game.
+The last line says how pictures reach the display: `vsync on` (each waits for the display's refresh, the default), `low
+latency (no vsync)` (Settings, Display, Vsync, or `--vsync low-latency`: they do not wait, and may tear), or `vsync asked, not
+possible: paced` (the display cannot sync, and the game paces them by its clock). A picture is drawn only when something may
+have changed: a tick ran, input came, the window was shown or resized, or a view outside the ship moves between the ticks. F3 is the program's own key, not an action: it cannot be rebound, the game never
 sees it, and it is not part of a recording.
 
 ## Changing the keys

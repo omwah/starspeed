@@ -21,6 +21,8 @@ namespace starspeed::settings {
 ///                            # is shown at this percent of it (left out: the window's size is
 ///                            # `scale`; the original games always use `scale`)
 ///     fullscreen = false
+///     vsync = true           # pictures wait for the display's refresh; false: low latency (they
+///                            # do not wait, and may tear); written only when false
 ///     detail = 3             # graphics detail in a fight, 1 .. 3 (3 the most)
 ///     field_of_view = 90     # degrees across a flown view, 30 .. 150, in a game that lets the
 ///                            # player choose it (left out: the game's own; the original games
@@ -75,6 +77,9 @@ struct settings {
         int window_percent =
             0; ///< 0: the window is `scale` times the picture's size; else that percent of it
         bool fullscreen = false;
+        /// Pictures wait for the display's refresh (vsync); false: low latency (they do not, and
+        /// may tear).
+        bool vsync = true;
         int detail = 3;
         int field_of_view = 0; ///< degrees across a flown view; 0: the game's own
         bool hit_effects = true; ///< show what a blow does where it strikes (a game that has it)

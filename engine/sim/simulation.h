@@ -42,6 +42,10 @@ public:
     /// How far through the next tick we are, 0.0 <= x < 1.0 (for interpolated drawing).
     double fraction() const;
 
+    /// The time still to go before the next tick is due (at least 1 ns, at most a tick), so that
+    /// a loop with nothing to do can wait for it.
+    std::chrono::nanoseconds until_next_tick() const;
+
 private:
     static constexpr std::int64_t ns_per_second = 1'000'000'000;
 

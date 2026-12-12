@@ -134,6 +134,23 @@ std::string frame_meter::text_lines(std::string_view path) const {
     return out;
 }
 
+std::string pacing_words(bool vsync_asked, bool vsync_working) {
+    if (!vsync_asked)
+        return "low latency (no vsync)";
+    return vsync_working ? "vsync on" : "vsync asked, not possible: paced";
+}
+
+std::optional<bool> vsync_choice(const char* words) {
+    std::string v = words ? words : "";
+    for (auto& ch : v)
+        ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+    if (v == "on" || v == "1" || v == "vsync")
+        return true;
+    if (v == "low-latency" || v == "low_latency" || v == "off" || v == "0")
+        return false;
+    return std::nullopt;
+}
+
 bool tick_stats_wanted(const char* environment_value) {
     return environment_value && std::string_view(environment_value) == "1";
 }
