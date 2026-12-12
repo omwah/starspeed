@@ -6,7 +6,9 @@
 
 #include <filesystem>
 #include <iosfwd>
+#include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace starspeed::tools::pack {
@@ -53,6 +55,47 @@ std::vector<problem> check_provenance(const std::filesystem::path& dir,
 
 /// Writes the smallest pack that starts into `dir`, which must be empty or not yet there.
 core::result<void> scaffold_pack(const std::filesystem::path& dir);
+
+/// How `starspeed-pack picture` fits a picture into the size asked for.
+enum class picture_fit {
+    contain, ///< the whole picture, at its own proportions, centred; the rest is padding
+    stretch, ///< the whole picture, made exactly the size asked for
+};
+/// What the padding of a `contain` is: entry 0 (clear, which the game does not draw), or black
+/// (the allowed entry nearest to black, which it does).
+enum class picture_pad { clear, black };
+
+/// What `starspeed-pack picture` is asked.
+struct picture_options {
+    /// The palette the picture is written on: a palette picture of the pack, or a `.json` list of
+    /// `[red, green, blue]` (entry 0 first).
+    std::filesystem::path palette;
+    int width = 0, height = 0; ///< the size asked for; 0 keeps the picture's own
+    picture_fit fit = picture_fit::contain;
+    picture_pad pad = picture_pad::clear;
+    /// The entries a pixel that is not clear may take, as runs `{first, last}` from 1 to 255.
+    std::vector<std::pair<int, int>> entries{{1, 239}};
+    bool dither = false; ///< ordered dithering, off unless asked for
+};
+
+/// The runs of entries a command line gives as `1-239` or `1-63,96-215`; none if the text is not
+/// that, or names entry 0 (which is clear) or an entry above 255.
+std::optional<std::vector<std::pair<int, int>>> parse_entry_runs(const std::string& text);
+
+/// Reads the PNG `in` (palette, grey, full colour or with alpha), scales it by area averaging to
+/// the size asked for, maps each pixel that is not clear to the nearest allowed entry of the
+/// palette, and writes `out` as an 8-bit palette PNG carrying all 256 entries of that palette.
+/// Returns the line that says what was written.
+core::result<std::string> convert_picture(const std::filesystem::path& in,
+                                          const std::filesystem::path& out,
+                                          const picture_options& options);
+
+/// Tells, for each picture of the pack in `dir` (the .png files of `pictures/` and `scenes/`),
+/// which is not a palette picture and which has a palette other than the pack's. The pack's is
+/// that of `reference` (a picture of the pack, or a path), or without one that of the picture
+/// behind the menus.
+core::result<std::string> palette_report(const std::filesystem::path& dir,
+                                         const std::filesystem::path& reference);
 
 /// Runs the tool with the arguments after its name; the problems and the usage are written to
 /// `out` and `err`. Returns the exit status: 0 clean, 1 problems, 2 usage.

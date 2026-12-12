@@ -23,8 +23,112 @@ namespace {
 /// Tells how the tool is used; the status for a bad command line.
 int usage(std::ostream& err) {
     err << "usage: starspeed-pack check <dir> [--provenance <ledger.toml>] [--unused <trace>...]\n"
-           "       starspeed-pack new <dir>\n";
+           "       starspeed-pack new <dir>\n"
+           "       starspeed-pack picture <in.png> <out.png> --palette <picture.png | "
+           "palette.json>\n"
+           "                              [--size WxH] [--fit contain|stretch] [--entries 1-239]\n"
+           "                              [--pad clear|black] [--dither]\n"
+           "       starspeed-pack palette <dir> [--reference <picture.png>]\n";
     return 2;
+}
+
+/// Whole number text (1 to 16384) from `text`, or 0.
+int size_part(const std::string& text) {
+    if (text.empty() || text.size() > 5 ||
+        !std::ranges::all_of(text, [](char c) { return c >= '0' && c <= '9'; }))
+        return 0;
+    const int value = std::stoi(text);
+    return value >= 1 && value <= 16384 ? value : 0;
+}
+
+/// `starspeed-pack picture`: brings a picture onto a palette.
+int run_picture(const std::vector<std::string>& args, std::ostream& out, std::ostream& err) {
+    picture_options options;
+    std::vector<std::string> files;
+    for (std::size_t i = 1; i < args.size(); ++i) {
+        const std::string& a = args[i];
+        const bool more = i + 1 < args.size();
+        if (a == "--palette" && more && options.palette.empty()) {
+            options.palette = args[++i];
+        } else if (a == "--size" && more) {
+            const std::string& text = args[++i];
+            const auto cross = text.find('x');
+            const int w = cross == std::string::npos ? 0 : size_part(text.substr(0, cross));
+            const int h = cross == std::string::npos ? 0 : size_part(text.substr(cross + 1));
+            if (w == 0 || h == 0) {
+                err << "--size is the width and height in pixels, 1 to 16384 each, as 640x360\n";
+                return 2;
+            }
+            options.width = w, options.height = h;
+        } else if (a == "--fit" && more) {
+            const std::string& how = args[++i];
+            if (how != "contain" && how != "stretch") {
+                err << "--fit is contain (the whole picture, its proportions kept, padded) or "
+                       "stretch (the whole picture, made the size asked for)\n";
+                return 2;
+            }
+            options.fit = how == "contain" ? picture_fit::contain : picture_fit::stretch;
+        } else if (a == "--pad" && more) {
+            const std::string& how = args[++i];
+            if (how != "clear" && how != "black") {
+                err << "--pad is clear (entry 0, which is not drawn) or black\n";
+                return 2;
+            }
+            options.pad = how == "clear" ? picture_pad::clear : picture_pad::black;
+        } else if (a == "--entries" && more) {
+            const auto runs = parse_entry_runs(args[++i]);
+            if (!runs) {
+                err << "--entries is the entries a pixel may take, 1 to 255 (entry 0 is clear), as "
+                       "1-239 or 1-63,96-215\n";
+                return 2;
+            }
+            options.entries = *runs;
+        } else if (a == "--dither") {
+            options.dither = true;
+        } else if (!a.starts_with("--")) {
+            files.push_back(a);
+        } else {
+            return usage(err);
+        }
+    }
+    if (files.size() != 2 || options.palette.empty()) {
+        if (files.size() == 2)
+            err << "starspeed-pack picture needs --palette: the picture of the pack whose palette "
+                   "the new picture is to have\n";
+        else
+            usage(err);
+        return 2;
+    }
+    const auto done = convert_picture(files[0], files[1], options);
+    if (!done) {
+        err << done.error().message << "\n";
+        return 1;
+    }
+    out << *done << "\n";
+    return 0;
+}
+
+/// `starspeed-pack palette`: tells which pictures of a pack are not on its palette.
+int run_palette(const std::vector<std::string>& args, std::ostream& out, std::ostream& err) {
+    std::filesystem::path reference;
+    std::string dir;
+    for (std::size_t i = 1; i < args.size(); ++i) {
+        if (args[i] == "--reference" && i + 1 < args.size() && reference.empty())
+            reference = args[++i];
+        else if (!args[i].starts_with("--") && dir.empty())
+            dir = args[i];
+        else
+            return usage(err);
+    }
+    if (dir.empty())
+        return usage(err);
+    const auto report = palette_report(dir, reference);
+    if (!report) {
+        err << report.error().message << "\n";
+        return 1;
+    }
+    out << *report;
+    return 0;
 }
 
 } // namespace
@@ -42,6 +146,10 @@ int run(const std::vector<std::string>& args, std::ostream& out, std::ostream& e
         out << "wrote a pack in " << args[1] << " (its README says what to fill in)\n";
         return 0;
     }
+    if (args[0] == "picture")
+        return run_picture(args, out, err);
+    if (args[0] == "palette")
+        return run_palette(args, out, err);
     if (args[0] != "check" || args.size() < 2)
         return usage(err);
     std::filesystem::path ledger;
