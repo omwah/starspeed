@@ -4,8 +4,9 @@
 // is in docs/contributing/fight_pins.md.
 //
 // A pin is one line of text: its name, the hash of the objects every `world_every` frames and the
-// hash of the picture every `picture_every` frames, in hexadecimal. A fight that ends before the
-// script does has zeros for the rest. The objects of a fight in the original games' world are
+// hash of the picture every `picture_every` frames, in hexadecimal (a pin taken without pictures
+// has none after the bar, and the bar is left out). A fight that ends before the script does has
+// zeros for the rest. The objects of a fight in the original games' world are
 // hashed as that world's; a fight in another world is hashed by its own `hash()`.
 #include "games/common/combat/combat.h"
 #include "games/common/combat/dos_fight.h"
@@ -39,12 +40,17 @@ struct pinned_fight {
     friend bool operator==(const pinned_fight&, const pinned_fight&) = default;
 };
 
-/// A pin as its line of text, `name worlds... | pictures...`.
+/// A pin as its line of text, `name worlds... | pictures...` (`name worlds...` if it has no pictures).
 inline std::string pin_line(const std::string& name, const pinned_fight& fight) {
     std::ostringstream out;
     out << name << ' ' << std::hex;
     for (const auto h : fight.worlds)
         out << h << ' ';
+    if (fight.pictures.empty()) {
+        auto line = out.str();
+        line.pop_back();
+        return line;
+    }
     out << '|';
     for (const auto h : fight.pictures)
         out << ' ' << h;
@@ -89,10 +95,12 @@ struct pin_keys {
 /// frames with a fixed script: turn to the left for forty frames, throttle up, fire for sixty,
 /// launch a craft and fly it for a hundred and twenty with its gun going, give it up, then steer
 /// at the nearest ship at full throttle with the gun going until the end. Takes the hashes on the
-/// way. Nothing in the script reads a random number or a clock.
+/// way (the pictures too, unless `take_pictures` is false: then the picture is not drawn for the
+/// pin at all). Nothing in the script reads a random number or a clock.
 inline pinned_fight fly_pinned_fight(games::headless_run& run,
                                      std::weak_ptr<games::screens::combat_screen* const> cockpit,
-                                     int frames, const pin_keys& keys = {}) {
+                                     int frames, const pin_keys& keys = {},
+                                     bool take_pictures = true) {
     pinned_fight out;
     const auto hold = [&](const char* code, bool down) {
         run.feed({input::input_event::kind::button, code, down, 0, 0});
@@ -107,7 +115,7 @@ inline pinned_fight fly_pinned_fight(games::headless_run& run,
             out.worlds.push_back(over         ? 0
                                  : sim->dos() ? games::combat::hash_of(sim->dos()->world_ref())
                                               : sim->hash());
-        if (frame % pin_picture_every == 0)
+        if (take_pictures && frame % pin_picture_every == 0)
             out.pictures.push_back(over ? 0 : run.picture_hash());
         if (over)
             continue;

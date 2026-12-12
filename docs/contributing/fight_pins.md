@@ -1,11 +1,14 @@
 # Fight pins
 
-A pin freezes how a fight goes and how it looks. A fixed script of keys is flown in a practice
-fight, and every thirty frames the state of the fight's objects is hashed
+A pin freezes how a fight goes, and for the original games' fights how it looks. A fixed script of
+keys is flown in a practice fight, and every thirty frames the state of the fight's objects is hashed
 (`combat::hash_of` in `games/common/combat/fight_hash.h` for a fight in the original games' world,
-the fight's own `hash()` for one in the wide world, as The Long Ebb's are), and every hundred and
-fifty frames the picture. The hashes are kept in the tests and compared on every run, so a change that was meant for
-some other part of the code, and moved a fight, is found by the test that follows it.
+the fight's own `hash()` for one in the wide world, as The Long Ebb's are). For the original games'
+fights the picture is hashed too, every hundred and fifty frames; The Long Ebb's pins hold the
+objects only, so a repaint or a remodel moves none of them (the script is told not to take the
+pictures, and the picture is not drawn for the pin). The hashes are kept in the tests and compared on
+every run, so a change that was meant for some other part of the code, and moved a fight, is found by
+the test that follows it.
 
 The script is in `tests/fight_pin_script.h`: turn left, throttle up, fire, launch a craft and fly
 it with its gun going, give it up, then steer at the nearest ship at full throttle. Nothing in it
@@ -15,8 +18,8 @@ the two must agree.
 ## The pins
 
 - `games/long_ebb/tests/long_ebb_pins_test.cpp`: The Long Ebb's fights against the hammers, the
-  skiffs and the kites, 900 frames each. The pins are in the test. It needs the game's own large
-  files (Git LFS) and nothing else.
+  skiffs and the kites, 900 frames each, with the hashes of the objects only. The pins are in the
+  test. It needs the game's own large files (Git LFS) and nothing else.
 - `tests/assets/fight_pins_test.cpp`: the fights of every species of Lightspeed and of Hyperspeed
   at level 2, 600 frames each. The pins are in `tests/assets/fight_pins.txt`. It reads the games'
   files named by `STARSPEED_DATA` and is skipped without them, as the other tests of the games'
