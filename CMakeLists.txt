@@ -14,12 +14,35 @@ else()
   add_compile_options(-Wall -Wextra -Wpedantic)
 endif()
 
+# Link-time optimisation in the Release configuration, where the toolchain can link with it (a
+# build for the tests, which is a Debug one, is left as it is). STARSPEED_LTO=OFF leaves it out.
+option(STARSPEED_LTO "Link-time optimisation in Release builds where the toolchain supports it" ON)
+if(STARSPEED_LTO AND NOT MSVC)
+  include(CheckIPOSupported)
+  check_ipo_supported(RESULT starspeed_ipo_ok OUTPUT starspeed_ipo_why LANGUAGES CXX)
+  if(starspeed_ipo_ok)
+    set(CMAKE_INTERPROCEDURAL_OPTIMIZATION_RELEASE ON)
+  else()
+    message(STATUS "No link-time optimisation: ${starspeed_ipo_why}")
+  endif()
+endif()
+
 list(APPEND CMAKE_MODULE_PATH ${PROJECT_SOURCE_DIR}/cmake)
 include(deps)
 include(mt32)
 include(runtime_dlls)
 
 add_subdirectory(third_party)
+
+# Float arithmetic is never fused into multiply-adds: the mesh painter's pixels (its edge tests and
+# depths are doubles) must come out the same on a machine that has the instruction and on one that
+# does not. (GCC does not fuse across statements in ISO mode, as here, and Clang fuses within one
+# unless told not to.) Set after the libraries are found, for the program's own directories: the
+# MT-32 library's setup clears the options set before it.
+if(NOT MSVC)
+  add_compile_options(-ffp-contract=off)
+endif()
+
 add_subdirectory(engine)
 add_subdirectory(games)
 add_subdirectory(app)

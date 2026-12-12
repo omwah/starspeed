@@ -26,6 +26,11 @@ if(NOT STARSPEED_LUA STREQUAL "OFF")
     target_compile_options(starspeed_lua PRIVATE /w "/FI${CMAKE_CURRENT_SOURCE_DIR}/lua/starspeed_config.h")
   else()
     target_compile_options(starspeed_lua PRIVATE -w -include ${CMAKE_CURRENT_SOURCE_DIR}/lua/starspeed_config.h)
+    # (With link-time optimisation the warnings of the code are made at the link, where the -w
+    # above is not in force: Lua's gsub, which GCC cannot see is bounded, would be told of.)
+    if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+      target_link_options(starspeed_lua INTERFACE -Wno-stringop-overflow)
+    endif()
   endif()
 endif()
 
