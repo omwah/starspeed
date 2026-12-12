@@ -12,6 +12,7 @@
 #include "games/common/screens/trade_page_record.h"
 #include "games/common/space3d/computed_tables.h"
 #include "games/common/supply/chart_layout_json.h"
+#include "games/common/supply/cinematic_layout_json.h"
 #include "games/common/supply/cockpit_content_json.h"
 #include "games/common/supply/dialogue_json.h"
 #include "games/common/supply/flipbook_scene.h"
@@ -435,6 +436,20 @@ public:
         system_view_ = std::move(*read);
         return {};
     }
+    /// Reads the cinematic views, `layouts/cinematic.json`, if the pack gives them. (That the game
+    /// has a wide world to draw them in, and craft for the views of craft, is judged where the
+    /// game's rules are known: see `check_cinematic_game`.)
+    core::result<void> read_cinematic_layout() {
+        const std::string path(supply::cinematic_layout_path);
+        auto text = text_at(path);
+        if (!text || !*text)
+            return text ? core::result<void>{} : std::unexpected(text.error());
+        auto read = supply::read_cinematic_layout(**text, path);
+        if (!read)
+            return std::unexpected(read.error());
+        cinematic_ = std::move(*read);
+        return {};
+    }
     /// Reads the translator's layout record, `layouts/talk.json`, if the pack gives one.
     core::result<void> read_talk_layout() {
         auto talk = supply::read_talk_layout(files_);
@@ -506,6 +521,9 @@ public:
     /// The cockpit's layout record (none: the pack has no cockpit of its own).
     std::optional<screens::cockpit_layout> cockpit_layout() const override {
         return cockpit_layout_;
+    }
+    std::optional<screens::cinematic_layout> cinematic_layout() const override {
+        return cinematic_;
     }
     bool gives_chart_layout() const override { return chart_layout_.has_value(); }
     bool gives_system_view() const override { return system_view_.has_value(); }
@@ -835,6 +853,7 @@ private:
     std::optional<screens::chart_layout> chart_layout_;
     std::optional<screens::cockpit_layout> cockpit_layout_;
     std::optional<screens::system_view_layout> system_view_;
+    std::optional<screens::cinematic_layout> cinematic_;
     screens::window_pages_layout window_pages_;
     std::size_t items_; ///< how many items the game has (the trading page's record gives a picture
                         ///< and a name for each)
@@ -850,8 +869,9 @@ read_all(std::unique_ptr<pack_content> content) {
          {&pack_content::read_words, &pack_content::read_ship_tables,
           &pack_content::read_chart_layout, &pack_content::read_cockpit_layout,
           &pack_content::read_engine_room_layout, &pack_content::read_ending_layout,
-          &pack_content::read_system_view_layout, &pack_content::read_talk_layout,
-          &pack_content::read_trade_layout, &pack_content::read_trade_buttons,
+          &pack_content::read_system_view_layout, &pack_content::read_cinematic_layout,
+          &pack_content::read_talk_layout, &pack_content::read_trade_layout,
+          &pack_content::read_trade_buttons,
           &pack_content::read_window_pages_layout})
         if (auto ok = ((*content).*read)(); !ok)
             return std::unexpected(ok.error());

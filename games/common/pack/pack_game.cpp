@@ -9,6 +9,7 @@
 #include "games/common/present/presentation.h"
 #include "games/common/screens/default_pages.h"
 #include "games/common/screens/trade_page_record.h"
+#include "games/common/supply/cinematic_layout_json.h"
 #include "games/common/supply/mesh_content.h"
 
 #include <algorithm>
@@ -547,6 +548,16 @@ core::result<loaded_pack> load_pack(const vfs::vfs& files, pack_manifest manifes
             !problem.empty())
             return core::fail(core::errc::invalid,
                               std::string(screens::trade_page_record_file) + ": " + problem);
+    // (The views are drawn in the wide world only, and a view of the craft needs a game that
+    // launches craft: told here, where the game's rules are known.)
+    if (const auto views = (*content)->cinematic_layout())
+        if (const auto fits = supply::check_cinematic_game(
+                *views,
+                {from.data.fight_world.world == combat::fight_world::kind::wide,
+                 from.data.fight_shape.launch_types.size()},
+                std::string(supply::cinematic_layout_path));
+            !fits)
+            return std::unexpected(fits.error());
     from.content = std::move(*content);
     auto campaign =
         common::campaign::load_with(files, save_dir, std::move(from), std::move(chance));

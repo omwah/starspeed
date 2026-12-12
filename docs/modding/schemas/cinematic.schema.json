@@ -1,0 +1,107 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "cinematic",
+  "description": "The cinematic views of a game's fights, in layouts/cinematic.json of a pack: cameras outside the ship, shots that start by themselves, and a free camera. Only a game whose fights are flown in the wide world (rules/fight_world.json) may have the file; a pack without it has no cinematic views. A view has no label or readout of any kind: the picture is the ship and its surroundings and nothing drawn over them. Places are in the ship's units and axes (x to the right, y ahead, z up). Experimental.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "muzzle": {
+      "description": "Where the ship's lance beam starts, so that a beam seen from outside leaves the lance and not the ship's centre.",
+      "$ref": "#/$defs/point"
+    },
+    "glow": {
+      "description": "Lamps at points of the ship, as bright as the throttle if they say so: the ship's drive seen from outside. At most 8.",
+      "type": "array",
+      "maxItems": 8,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["at", "radius", "colour"],
+        "properties": {
+          "at": {"$ref": "#/$defs/point"},
+          "radius": {"description": "How large the glow is drawn, in units.", "type": "integer", "minimum": 1, "maximum": 2000},
+          "colour": {"description": "A palette entry.", "type": "integer", "minimum": 0, "maximum": 255},
+          "throttle": {"description": "True (the default): the glow follows the throttle; false: it is always as bright.", "type": "boolean"}
+        }
+      }
+    },
+    "free": {
+      "description": "The free camera, which the pilot moves with the thrusters and is not tied to the ship. Left out: there is none.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "allowed": {"description": "Whether the free camera may be used (default false).", "type": "boolean"},
+        "photo_mode": {"description": "Whether it may also be used with the fight paused (default false; needs allowed).", "type": "boolean"},
+        "speed": {"description": "How fast it moves, in units a second (default 240, which is 10 metres a second).", "type": "integer", "minimum": 1, "maximum": 9600},
+        "max_distance": {"description": "How far from the ship it may go, in units (default 48000).", "type": "integer", "minimum": 1, "maximum": 60000},
+        "solid": {"description": "Whether it is kept out of every body's hit boxes (default true).", "type": "boolean"}
+      }
+    },
+    "views": {
+      "description": "The views, at most 16. The file must give at least one, or allow the free camera.",
+      "type": "array",
+      "maxItems": 16,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "at"],
+        "properties": {
+          "id": {"description": "The view's name: lower case letters, digits and '_', starting with a letter, 1 to 24 characters; no two views have the same.", "type": "string", "pattern": "^[a-z][a-z0-9_]{0,23}$"},
+          "at": {"description": "Where the camera is, from the ship's centre.", "$ref": "#/$defs/point"},
+          "look_at": {"description": "The point the camera aims at (default 0, 0, 0: the ship's centre). Not used with frame ship_and_target.", "$ref": "#/$defs/point"},
+          "frame": {"description": "ship (the default): aim at look_at. ship_and_target: aim between the ship and what it is docking with, or its target.", "enum": ["ship", "ship_and_target"]},
+          "roll": {"description": "The camera's tilt, whole degrees, clockwise as seen (default 0).", "type": "integer", "minimum": -180, "maximum": 180},
+          "fov": {"description": "The field of view across the picture, whole degrees (default 60).", "type": "integer", "minimum": 20, "maximum": 120},
+          "for": {"description": "What the view is for: ship (the game's own ship, the default), craft (the craft it launches and flies) or both.", "enum": ["ship", "craft", "both"]},
+          "mode": {"description": "steer (the pilot flies and fights as usual), look (the flying and fighting keys do nothing) or player (the player's Settings choice; the default).", "enum": ["steer", "look", "player"]},
+          "motion": {"$ref": "#/$defs/motion"},
+          "shake": {"description": "How much of the hit shake of the cockpit is shown, per cent (default 100).", "type": "integer", "minimum": 0, "maximum": 200},
+          "cycle": {"description": "Whether the cinematic key reaches the view (default true). False: only an automatic shot or a docking port's camera shows it.", "type": "boolean"},
+          "auto": {
+            "description": "The events that show the view by themselves, at most 8, each event once.",
+            "type": "array",
+            "maxItems": 8,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["on"],
+              "properties": {
+                "on": {"description": "launch (a craft leaves its bay), recall_home (a craft is taken back in), arrive (out of the drive in a system), docked, destroyed, or dock_approach (a targeted port's corridor is entered).", "enum": ["launch", "recall_home", "arrive", "docked", "destroyed", "dock_approach"]},
+                "seconds": {"description": "How long the shot lasts, whole seconds (default 4). 0: as long as the event lasts; only docked and dock_approach.", "type": "integer", "minimum": 0, "maximum": 60}
+              }
+            }
+          },
+          "avoid_hulls": {"description": "Whether the camera is kept out of every body's hit boxes (default true).", "type": "boolean"}
+        }
+      }
+    }
+  },
+  "$defs": {
+    "point": {
+      "description": "A place in the ship's units and axes: x, y, z, whole numbers.",
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 3,
+      "items": {"type": "integer", "minimum": -32767, "maximum": 32767}
+    },
+    "motion": {
+      "description": "How the camera moves while the view is shown (default: fixed to the ship). Each kind has its own keys; a key of another kind is refused.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {"description": "fixed (moves and turns with the ship), orbit, drift, chase or flyby.", "enum": ["fixed", "orbit", "drift", "chase", "flyby"]},
+        "degrees_per_second": {"description": "orbit (needed): how fast the camera goes round the ship, whole degrees a second, not 0.", "type": "integer", "minimum": -180, "maximum": 180},
+        "axis": {"description": "orbit: the axis it goes round, up (the default) or ahead.", "enum": ["up", "ahead"]},
+        "to": {"description": "drift (needed): where the camera ends.", "$ref": "#/$defs/point"},
+        "seconds": {"description": "drift (needed): how long it takes, whole seconds.", "type": "integer", "minimum": 1, "maximum": 120},
+        "then": {"description": "drift: what it does at `to`: hold (the default), back or loop.", "enum": ["hold", "back", "loop"]},
+        "place_lag": {"description": "chase: how late the camera follows the ship's place, in hundredths of a second (default 50).", "type": "integer", "minimum": 0, "maximum": 1000},
+        "turn_lag": {"description": "chase: how late it follows the ship's turning, in hundredths of a second (default 30).", "type": "integer", "minimum": 0, "maximum": 1000},
+        "ahead": {"description": "flyby (needed): how far ahead of the ship the camera is put, in units.", "type": "integer", "minimum": -32767, "maximum": 32767},
+        "side": {"description": "flyby: how far to the right of the ship's line (default 0).", "type": "integer", "minimum": -32767, "maximum": 32767},
+        "up": {"description": "flyby: how far above the ship's line (default 0).", "type": "integer", "minimum": -32767, "maximum": 32767},
+        "replace_beyond": {"description": "flyby (needed): the camera is put ahead again once the ship is farther than this, in units.", "type": "integer", "minimum": 1, "maximum": 60000}
+      }
+    }
+  }
+}

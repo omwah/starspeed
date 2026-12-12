@@ -275,6 +275,7 @@ The layout records a game's content may give, one page each:
 
 - [the star chart](layouts-chart.md) (`layouts/chart.json`)
 - [the cockpit](layouts-cockpit.md) (`layouts/cockpit.json`)
+- [the cinematic views](layouts-cinematic.md) (`layouts/cinematic.json`)
 - [the engine room](layouts-engine_room.md) (`layouts/engine_room.json`)
 - [the ending](layouts-ending.md) (`layouts/ending.json`)
 - [the system view](layouts-system_view.md) (`layouts/system_view.json`)

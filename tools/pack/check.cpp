@@ -21,6 +21,7 @@
 #include "games/common/screens/trade_page_record.h"
 #include "games/common/sequence/menus.h"
 #include "games/common/sequence/sequence.h"
+#include "games/common/supply/cinematic_layout_json.h"
 #include "pack/pack_tool.h"
 #include "render/raster.h"
 #include "vfs/vfs.h"
@@ -109,6 +110,7 @@ public:
             check_trade_buttons();
             check_chart_mode();
             check_system_pictures();
+            check_cinematic();
             check_dialogs();
             check_talk_text();
             check_deposit_words();
@@ -133,6 +135,8 @@ private:
     std::optional<audio::cue_map> cues_;
     std::optional<content::font> body_;
     std::set<int> cluster_numbers_;
+    /// What the cinematic views are judged against (when the numbers were read).
+    std::optional<games::supply::cinematic_game> cinematic_game_;
     bool numbers_read_ = false; ///< the numbers and the list of items were read, so the content is whole
     std::map<std::string, std::string> mod_dirs_; ///< each bundled mod's id, and its directory
 
@@ -310,6 +314,10 @@ private:
         } else {
             lazy_ = gp::open_pack_content(files_, std::size_t{0});
         }
+        if (numbers_read)
+            cinematic_game_ = games::supply::cinematic_game{
+                data.fight_world.world == games::combat::fight_world::kind::wide,
+                data.fight_shape.launch_types.size()};
         auto whole = numbers_read ? gp::read_pack_content(files_, data.items, data.ship_layout)
                                   : gp::read_pack_content(files_, std::size_t{0});
         if (!whole)
@@ -1040,6 +1048,23 @@ private:
                     (listed ? "leave '" + owner + "' out of 'subsystems'"
                             : "give 'subsystems' and leave '" + owner + "' out of it"));
         }
+    }
+
+    /// The cinematic views (`layouts/cinematic.json`): the views are drawn in the wide world only,
+    /// a view of the craft needs a game that launches craft, and what the file allows but is
+    /// probably not meant (the warnings of `cinematic_warnings`).
+    void check_cinematic() {
+        if (!whole_ || !cinematic_game_)
+            return;
+        const auto layout = whole_->cinematic_layout();
+        if (!layout)
+            return;
+        const std::string path(games::supply::cinematic_layout_path);
+        if (const auto fits = games::supply::check_cinematic_game(*layout, *cinematic_game_, path);
+            !fits)
+            add_error(path, fits.error());
+        for (const auto& warning : games::supply::cinematic_warnings(*layout))
+            add_warning(path, warning.place, warning.what);
     }
 
     /// A system's picture that the system page looks for and the pack does not have. The page looks

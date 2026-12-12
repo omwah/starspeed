@@ -55,6 +55,7 @@ core::result<system_layout> read_pack_system_layout(const vfs::vfs& files);
 ///    cockpit, see `read_cockpit_layout`), `layouts/engine_room.json` (the engine room, see
 ///    `read_engine_room_layout`), `layouts/ending.json` (the ending, see `read_ending_layout`),
 ///    `layouts/system_view.json` (the system view, see `read_system_view_layout`),
+///    `layouts/cinematic.json` (the cinematic views of the fights, see `read_cinematic_layout`),
 ///    `layouts/talk.json` (the translator, see `read_talk_layout`), `layouts/trade.json` (the
 ///    trading page, see `read_trade_page_record`) and `layouts/window_pages.json` (the pages drawn
 ///    in the cockpit's window, see `read_window_pages_layout`).

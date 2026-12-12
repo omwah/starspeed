@@ -52,6 +52,10 @@ is clean has none. It reads and judges:
   having none of their files: the game has a plain page of its own for each, which a system's page opens. A pack
   that gives some of their files must give all they need. Nothing is reported for a subsystem the game leaves out,
   or when the pack's numbers or content could not be read (that is told on its own).
+- **Cinematic views**: where the pack gives `layouts/cinematic.json`, the file is read as the game reads it, and a pack
+  whose fights are not in the wide world, or a view `for` craft in a game that launches none, is a problem. Warnings: a
+  camera at the point it aims at or very far from the ship, a view nothing ever shows, a key that would do nothing, two
+  views started by the same event, `photo_mode` without `allowed`; see [the cinematic views](layouts-cinematic.md).
 - **System pictures**: where `layouts/system_view.json` gives a `picture` area, the system page looks for
   `pictures/<folder>/<the system's name in lower case>.png`. Each system of each cluster whose picture the pack lacks
   is one problem, naming the cluster's file, the system and the path. A game that leaves the system view out, or whose

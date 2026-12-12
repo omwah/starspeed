@@ -10,6 +10,7 @@
 #include "formats/original/pan.h"
 #include "formats/original/pic.h"
 #include "games/common/screens/chart_layout.h"
+#include "games/common/screens/cinematic_layout.h"
 #include "games/common/screens/system_view_layout.h"
 #include "games/common/screens/window_layout.h"
 #include "games/common/supply/cockpit_content.h"
@@ -122,6 +123,11 @@ public:
     virtual const screens::system_view_layout& system_view() const {
         static const auto original = screens::original_system_view_layout();
         return original;
+    }
+    /// The cinematic views of the game's fights (`layouts/cinematic.json`); none if the game gives
+    /// none (the original games', and every pack's without the file).
+    virtual std::optional<screens::cinematic_layout> cinematic_layout() const {
+        return std::nullopt;
     }
     /// Where the pages drawn in the cockpit's window (the menus, Pause, Settings, the file dialog,
     /// the status page, mods' pages) and the quit question put what they show: the original
