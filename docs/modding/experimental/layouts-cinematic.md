@@ -9,8 +9,30 @@ A cinematic view draws no readout or mark of any kind over the picture: no label
 message line. The picture is the ship and what is round it. (That is why a view's name is never shown, and the file
 has no words.)
 
-**What is read today.** The file is read, checked by `starspeed-pack check` and kept with the pack's content. The
-program does not show the views yet: until it does, a pack that gives the file plays as it did without it.
+**What the program does today.** The file is read and checked by `starspeed-pack check`, and the views are shown:
+
+- F2 (Back, View or Select on a gamepad: the action `flight.cinematic_next`) goes through the views that are in the
+  cycle for what is flown, in the order of the file, and back to the ordinary view after the last. In a fight of the
+  wide world with a cockpit picture only; in the turret's view, and while the drive, a meeting or the escape pod have the
+  cockpit, it does nothing.
+- A shown view fills the whole screen with the world as the camera sees it, with the view's `fov` and `roll`, and draws
+  nothing else over it. The ship (or craft) is drawn from outside, and lit for a moment when it is struck.
+- A view whose `mode` is `look` (or `player`, with the Settings choice at its default, look only) leaves the ship as it is:
+  the steering, the throttle and the action keys (fire, launching and recalling craft, matching speed, the jettison, the
+  next target, the escape pod, the attitude hold and the flight assist) are not heard. The pause, the chart, the status
+  page, the engine room, the probe, the hail, the spindrive and F2 itself work. A view whose `mode` is `steer` hears them
+  all as in the ordinary view; it aims by the ship's own nose, and has no mark for it.
+- Space (the turret and the craft) and V (the windows) end a cinematic view and then do what they always do. So does
+  what is flown changing (a craft launched, lost or recalled) and the drive, a meeting or the pod taking the cockpit over.
+  A page over the cockpit (the pause menu, the chart, the Settings) leaves the view as it was, and its camera stands
+  while the page is over it. When the ship breaks up the view stays and the camera stands where it was: the blast is
+  watched from there.
+- The camera is worked out each tick from whole numbers and changes only what is drawn: the fight, its saved state and its
+  recordings are the same with a view shown and without.
+
+Not yet: the Settings lines for the choice between steer and look only and for the shots that come by themselves, the
+shots themselves (`auto`), the free camera and the docking ports' `camera`. A pack that gives these keys is read in full,
+and its fights show only the views the key reaches.
 
 - A pack without the file has no cinematic views, no key for them and no Settings line: nothing changes.
 - Only a game whose fights are flown in the wide world may have the file (`rules/fight_world.json` says

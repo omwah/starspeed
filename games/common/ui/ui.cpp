@@ -100,6 +100,11 @@ const std::vector<binding_entry>& binding_table() {
          "Fight: the view looks out of the next window of the ship, in a game whose ship has "
          "windows (none by default, The Long Ebb has V)",
          1},
+        {"flight.cinematic_next",
+         {"key:f2", "pad:back"},
+         "Fight: the next cinematic view (a camera outside the ship), in a game that has them, "
+         "and from the last of them back to the ordinary view",
+         1},
         {"flight.kamikaze",
          {"key:k"},
          "Fight: launch a kamikaze (a missile you fly yourself) (The Long Ebb: M)",
@@ -368,7 +373,9 @@ std::vector<std::string> keys_page_actions(const std::vector<binding_entry>& tab
         if (!a.starts_with(group))
             continue;
         if ((!offer.windows && a == "flight.window_next") ||
-            (!offer.hold && a == "flight.attitude_hold") || (!offer.meetings && a == "flight.hail") ||
+            (!offer.cinematic && a == "flight.cinematic_next") ||
+            (!offer.hold && a == "flight.attitude_hold") ||
+            (!offer.meetings && a == "flight.hail") ||
             (!offer.thrust && a == "flight.flight_assist") || (!ctrl_used && a == "flight.ctrl") ||
             (!offer.thrusters && (a.starts_with("flight.sway_") || a.starts_with("flight.heave_") ||
                                   a.starts_with("flight.roll_") || a.starts_with("flight.surge_"))))
@@ -437,6 +444,7 @@ std::string binding_label(const std::string& action) {
         {"flight.fire", "Fire"},
         {"flight.view_next", "Next view"},
         {"flight.window_next", "Next window"},
+        {"flight.cinematic_next", "Cinematic view"},
         {"flight.kamikaze", "Kamikaze"},
         {"flight.guided_missile", "Guided (Alt: save)"},
         {"flight.fighter", "Fighter"},

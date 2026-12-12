@@ -878,6 +878,9 @@ private:
     std::unique_ptr<ui::screen> make_keys_page(const std::string& title, const std::string& group);
     std::shared_ptr<bool> airplane_control_ = std::make_shared<bool>(false);
     std::shared_ptr<bool> view_label_ = std::make_shared<bool>(true); ///< name the view (Settings)
+    /// What the player has chosen of the cinematic views (Settings), read by the fights.
+    std::shared_ptr<screens::cinematic_choice> cinematic_choice_ =
+        std::make_shared<screens::cinematic_choice>();
     std::shared_ptr<bool> hit_effects_ =
         std::make_shared<bool>(true);                        ///< show what a blow does (Settings)
     std::shared_ptr<int> detail_ = std::make_shared<int>(3); ///< the graphics detail chosen in a cockpit

@@ -25,6 +25,9 @@ struct flight_orders {
     bool next_view = false, match_speed = false, return_chassis = false;
     bool next_window =
         false; ///< the view goes to the next window of the ship (a game that has them)
+    /// The view goes to the next cinematic view of the game (a camera outside the ship), or from
+    /// the last of them back to the ordinary view.
+    bool next_cinematic = false;
     bool go_to_origin = false;
     bool lower_detail = false, toggle_airplane = false, toggle_hold = false, toggle_assist = false;
     bool fire = false;

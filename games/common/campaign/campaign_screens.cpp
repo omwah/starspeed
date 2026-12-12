@@ -871,6 +871,11 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
     }
     a.docked = docked_text_;
     a.window_views = window_view_text_;
+    // (A game with cinematic views has them in its wide fights.)
+    if (auto views = content_->cinematic_layout(); views && !views->views.empty()) {
+        a.cinematic = std::make_shared<const screens::cinematic_layout>(std::move(*views));
+        a.cinematic_chosen = cinematic_choice_;
+    }
     // (Only a game with the rule, and windows or a turret to name, has the label.)
     if (view_label_offered()) {
         a.view_words = view_label_text_;

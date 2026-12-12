@@ -148,6 +148,14 @@ looks out of the window ahead, then the one to the right, the one astern and the
 Only the picture changes: the ship, its sights and guns, the radar, the compass and the thrusters keep the tug's own nose. A lamp on the console under the
 view shows which window is in use. The view from a craft that is flown, and from the blaster turret, is as it was.
 
+A game with [cinematic views](modding/experimental/layouts-cinematic.md) (cameras outside the ship) has F2 (the gamepad's
+Back, View or Select button) for them: the first press shows the first view, each press after it the next, and the press
+after the last goes back to the ordinary view. The picture is then the whole screen, the world from the camera, with
+nothing over it (no cockpit, sight, radar or message). Whether the flying and fighting keys work meanwhile depends on the
+view, or on the Settings: in a look-only view they do nothing (the pause, the chart and the other pages still open, and F2
+goes on), in a steer view they fly the ship as ever. Space and V leave a cinematic view and then do what they always do. The
+original games have no such views, and F2 does nothing in them.
+
 In the blaster turret (Space) the fire key fires its barrels, T chooses the next target as in the cockpit, and G lets a
 gnat go at the chosen target without leaving the turret. On a gamepad the South button fires; the view, the target and
 the guided missile have no button there, in the turret as in the cockpit. The right shoulder button hails (O), in the
@@ -221,6 +229,7 @@ settings still override them as ever.
 | `flight.fire` | `key:return`, `pad:south`, `mouse:left` | Fight: fire the main gun, the turret's barrels or a fighter's blasters |
 | `flight.view_next` | `key:space` | Fight: the next view: blaster turret, each craft in flight, then the ship |
 | `flight.window_next` |  | Fight: the view looks out of the next window of the ship, in a game whose ship has windows (none by default, The Long Ebb has V) |
+| `flight.cinematic_next` | `key:f2`, `pad:back` | Fight: the next cinematic view (a camera outside the ship), in a game that has them, and from the last of them back to the ordinary view |
 | `flight.kamikaze` | `key:k` | Fight: launch a kamikaze (a missile you fly yourself) (The Long Ebb: M) |
 | `flight.guided_missile` | `key:g` | Fight: launch a guided missile (it follows the chosen target); with Alt held, the save dialog (not in battle) |
 | `flight.fighter` | `key:f` | Fight: launch a fighter (a small ship you fly, with blasters) (The Long Ebb: H) |

@@ -49,6 +49,7 @@ const std::vector<binding_entry>& binding_table();
 /// What of a game's fights the Keys page needs to know to offer only the keys that do something.
 struct keys_offer {
     bool windows = false;   ///< the cockpit has windows to look out of
+    bool cinematic = false; ///< the game has cinematic views (cameras outside the ship)
     bool hold = false;      ///< the fights have an attitude hold
     bool thrust = false;    ///< the fights have thrust to set
     bool thrusters = false; ///< the ship or a craft has thrusters

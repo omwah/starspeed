@@ -45,6 +45,11 @@ controls::flight_situation combat_screen::situation_wide() const {
 void combat_screen::steer_wide() {
     const auto now = situation_wide();
     const auto asked = controls_->take_turn(now);
+    // (A look-only cinematic view does not hear the steering: what was asked is let go.)
+    if (cinematic_looks_only())
+        return;
+    if (asked.yaw != 0 || asked.pitch != 0 || asked.roll != 0)
+        note_flying();
     if (sim_->status().held)
         return; // (a beam holds what is flown as it is)
     flight::turn_rates rates;
@@ -78,7 +83,12 @@ void combat_screen::move_flown_wide() {
         world.player_throttle = viewpoint == 0 ? throttle_.target : -1;
         // (The maneuvering thrusters: the keys held since the last frame go to the tug, or, while
         // a craft is flown, to the craft, whose own numbers say whether it has them.)
-        const auto thrusters = controls_->take_thrusters();
+        auto thrusters = controls_->take_thrusters();
+        if (cinematic_looks_only())
+            thrusters = {};
+        else if (thrusters.sway != 0 || thrusters.heave != 0 || thrusters.roll != 0 ||
+                 thrusters.surge != 0)
+            note_flying();
         const decltype(world.player_thrusters) held{thrusters.sway, thrusters.heave, thrusters.roll,
                                                     thrusters.surge};
         world.player_thrusters = viewpoint == 0 ? held : decltype(world.player_thrusters){};
@@ -233,10 +243,15 @@ void combat_screen::draw_objects_wide_into(std::uint8_t* pixels, int stride, int
     // (A screen drawn before its frame has been settled is shown from a copy of the fight, without
     // a ray.)
     view_of_frame unsettled;
-    const bool settled = !view_stale_ && view_.eye == eye;
+    // (A cinematic view's camera moves every tick, the fight's frames come less often: between
+    // them the objects are taken from a copy again, from where the camera is now.)
+    const bool settled = !view_stale_ && view_.eye == eye && !cinematic_moved_;
     if (!settled) {
         const auto copy = sim_->clone();
         unsettled = look_out_wide(*copy->wide(), {eye, &look, window}, false);
+        // (The ray was drawn once, in the frame's own view: it is kept in the ticks between.)
+        if (cinematic_moved_ && view_.eye == eye)
+            unsettled.ray = view_.ray;
     }
     const view_of_frame& view = settled ? view_ : unsettled;
     // (Coming out of the drive, everything is still that much further along the way in.)

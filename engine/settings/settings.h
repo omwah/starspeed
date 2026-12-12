@@ -31,6 +31,9 @@ namespace starspeed::settings {
 ///                            # is (FORE, PORT, TURRET ...), in a game that has it (written only
 ///                            # when false)
 ///
+///     (`cinematic` and `cinematic_auto` below are kept in memory only: the file does not read or
+///     write them yet.)
+///
 ///     [audio]
 ///     volume = 0.8           # 0.0 .. 1.0
 ///     music = true
@@ -55,6 +58,11 @@ namespace starspeed::settings {
 ///     [bindings]             # overrides; unlisted actions keep the game's defaults
 ///     "flight.fire" = ["key:f", "pad:south"]   # action names: docs/controls.md
 // clang-format on
+/// How a game's cinematic views (cameras outside the ship) are used in a fight: the pilot flies and
+/// fights while one is shown (`steer`), the flying and fighting keys do nothing (`look`), or the
+/// views are not offered at all (`off`). It decides the views whose own mode is `player`.
+enum class cinematic_way { steer, look, off };
+
 struct settings {
     struct {
         int scale = 3;
@@ -65,6 +73,10 @@ struct settings {
         int field_of_view = 0; ///< degrees across a flown view; 0: the game's own
         bool hit_effects = true; ///< show what a blow does where it strikes (a game that has it)
         bool view_label = true;  ///< name the view at its top left (a game that has it)
+        /// How the cinematic views are used (a game that has them); not in the file yet.
+        cinematic_way cinematic = cinematic_way::look;
+        /// Cinematic views that come by themselves at a moment of the fight; not in the file yet.
+        bool cinematic_auto = true;
     } video;
     struct {
         double volume = 0.8;

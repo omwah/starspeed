@@ -573,6 +573,12 @@ void campaign::set_preferences(std::shared_ptr<preferences> kept) {
         *detail_ = s.video.detail;
         *hit_effects_ = s.video.hit_effects;
         *view_label_ = s.video.view_label;
+        using way = screens::cinematic_choice::way;
+        cinematic_choice_->views = s.video.cinematic == settings::cinematic_way::steer  ? way::steer
+                                   : s.video.cinematic == settings::cinematic_way::look ? way::look
+                                                                                        : way::off;
+        cinematic_choice_->automatic = s.video.cinematic_auto;
+        cinematic_choice_->ticks_per_second = std::max(1, s.simulation.tick_rate);
         *field_of_view_ = s.video.field_of_view;
         flight_tuning_->mouse_speed = s.controls.mouse_speed;
         // (A name that is no layer's leaves the fights the original's.)

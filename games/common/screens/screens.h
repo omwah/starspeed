@@ -27,18 +27,20 @@
 #include "games/common/screens/animated_scene.h"
 #include "games/common/screens/blow_art.h"
 #include "games/common/screens/burst_effects.h"
+#include "games/common/screens/cinematic_camera.h"
+#include "games/common/screens/cinematic_layout.h"
 #include "games/common/screens/cockpit_compositor.h"
 #include "games/common/screens/cockpit_instruments.h"
 #include "games/common/screens/cockpit_layout.h"
+#include "games/common/screens/default_pages.h"
 #include "games/common/screens/fight_view.h"
 #include "games/common/screens/fight_view_wide.h"
 #include "games/common/screens/file_keys.h"
 #include "games/common/screens/hit_effects.h"
 #include "games/common/screens/instruments.h"
-#include "games/common/screens/default_pages.h"
-#include "games/common/screens/trade_extras.h"
 #include "games/common/screens/system_view_layout.h"
 #include "games/common/screens/talk_layout.h"
+#include "games/common/screens/trade_extras.h"
 #include "games/common/supply/screen_words.h"
 #include "games/common/survey/survey.h"
 #include "games/common/trade/trade.h"
@@ -1056,6 +1058,12 @@ public:
         /// nothing is drawn.
         view_label_words view_words;
         std::shared_ptr<bool> view_label_on;
+        /// The game's cinematic views (cameras outside the ship, `layouts/cinematic.json`) and what
+        /// the player has chosen of them. Null (or no views): the fights have none, and the
+        /// cinematic key does nothing. Only a fight of the wide world with a cockpit picture shows
+        /// them.
+        std::shared_ptr<const cinematic_layout> cinematic;
+        std::shared_ptr<const cinematic_choice> cinematic_chosen;
         std::string frame_rate_text; ///< said with Alt-Z, before ten times the frames in a second
         /// What the pause menu asks of the cockpit as it closes.
         struct pause_request {
@@ -1355,6 +1363,46 @@ public:
     const std::string& banner() const { return banner_; }
     /// The line the cockpit's message bar shows now (empty: none).
     std::string message_line() const;
+
+    // ---- the cinematic views ---------------------------------------------------------------
+    //
+    // A cinematic view is a camera outside what is flown (`cinematic_layout`): the screen puts the
+    // wide fight's free eye where the view's camera is, each tick, and draws the world from there
+    // over the whole screen with the view's field of view and nothing else (no cockpit, sight,
+    // label, readout or message). It is drawing only: the fight and its hash are as they are
+    // without it. A view the pilot picks (`next_cinematic`, the cinematic key) leaves the flying
+    // and fighting keys unheard when it is a look-only view (its `mode` `look`, or `player` with
+    // the player's choice `look`); a view shown by itself (`show_cinematic` with `automatic`) is
+    // ended by the first flying or fighting key, which also acts. The turret's, the craft's and the
+    // window keys (Space, V) end the view and then do what they always do; so does a change of what
+    // is flown (a craft launched, lost or recalled) and everything that takes the cockpit over (the
+    // drive, a meeting, the pod). The pause menu, the chart and the other pages go over the view
+    // and leave it as it was.
+
+    /// The views the cinematic key goes through from what is flown now, as indices into the
+    /// layout's views, in the file's order: the views with `cycle` that are for the ship (when it
+    /// is flown) or for the craft flown. Empty where the game has no views, the player has them
+    /// off, the fight is not in the wide world or has no cockpit picture, or the turret is looked
+    /// from.
+    std::vector<int> cinematic_cycle() const;
+    /// The view shown now (an index into the layout's views), or -1: the ordinary view.
+    int cinematic_shown() const { return cinematic_now_; }
+    /// The view shown was begun by `show_cinematic` with `automatic`.
+    bool cinematic_automatic() const { return cinematic_now_ >= 0 && cinematic_auto_; }
+    /// A look-only view is shown: the flying and fighting keys do nothing.
+    bool cinematic_looks_only() const;
+    /// Shows the view `index`, if it can be shown now (it is for what is flown, the fight allows
+    /// views, the player has not turned them off, nothing has taken the cockpit over, the ship is
+    /// not breaking up). `automatic` is a shot that comes by itself: a flying key ends it. Returns
+    /// whether it is shown.
+    bool show_cinematic(int index, bool automatic = false);
+    /// Back to the ordinary view (or what was flown). Does nothing where none is shown.
+    void end_cinematic();
+    /// What the cinematic key does: the first view of the cycle, then each next, then the ordinary
+    /// view again after the last (and nothing where the cycle is empty).
+    void next_cinematic();
+    /// The eye of the camera of the view shown (none when no view is).
+    std::optional<combat::wide::free_eye> cinematic_eye() const;
 
 private:
     /// Puts the enemy colours of ships that are fading from sight at their levels.
@@ -1852,6 +1900,37 @@ private:
     std::vector<int> bar_overs_;    ///< and what is laid over them
     int window_now_ = -1;    ///< the window the view looks out of (-1: from the layout's eye)
     int window_synced_ = -1; ///< the window the dust has followed
+    // The cinematic views (see `show_cinematic`).
+    int cinematic_now_ = -1;       ///< the view shown (an index into the layout's views), or -1
+    bool cinematic_auto_ = false;  ///< it came by itself
+    bool cinematic_fresh_ = false; ///< it was begun in this tick: its first place is set
+    int cinematic_viewer_ = 0;     ///< the body it is of (what was flown when it began)
+    int cinematic_ticks_ = 0;      ///< ticks it has run (the pause and other pages stop them)
+    /// The eye has moved since the view's objects were last taken from the fight: they are drawn
+    /// from a copy, which changes nothing of the fight.
+    bool cinematic_moved_ = false;
+    std::vector<cinematic_camera> cinematic_cameras_; ///< one for each of the layout's views
+    /// The views are possible in this fight at all (a layout with views, the wide world, a cockpit
+    /// picture, the player has not turned them off).
+    bool cinematic_possible() const;
+    /// The cockpit is taken over by something that has no place for a camera outside (the drive, a
+    /// meeting, the pod, a craft's hit).
+    bool cinematic_blocked() const;
+    /// Whether the view `v` is for what is flown now.
+    bool cinematic_fits(const cinematic_view& v) const;
+    /// Whether the flying keys of the view shown are ignored (see `cinematic_looks_only`).
+    bool cinematic_mode_look(const cinematic_view& v) const;
+    /// Works the view's camera out for this tick and puts the free eye there.
+    void step_cinematic();
+    /// Sets (or not) the blow the viewer's own body shows, from what struck it.
+    void flash_cinematic_viewer(int victim, bool shield);
+    /// The picture of the view shown: the whole screen, the world only.
+    void draw_cinematic_scene(screen_context& ctx);
+    /// The window the view is drawn in: the whole screen, with the view's field of view.
+    space3d::view_window cinematic_window() const;
+    /// A flying key or order (the throttle, a launch, a turn) was given: it ends a shot that came
+    /// by itself.
+    void note_flying();
     std::vector<int> indicator_values_; ///< what the panel's lamps read this frame
     std::vector<flight::turn_rates> pending_;
 };

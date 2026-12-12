@@ -66,6 +66,9 @@ TEST(long_ebb_controls, the_moved_actions_have_their_new_keys_and_the_originals_
         {"flight.guided_missile", {{"key:g"}, {"key:g"}}},
         {"flight.view_next", {{"key:space"}, {"key:space"}}},
         {"flight.window_next", {{}, {"key:v"}}}, // (no windows in the originals)
+        // (The cinematic views' key is the program's own in every game; the originals have no
+        // views.)
+        {"flight.cinematic_next", {{"key:f2", "pad:back"}, {"key:f2", "pad:back"}}},
         // (The throttle keeps its keys: R and F are the surge thrusters', not a second pair.)
         {"flight.throttle_up", {{"key:=", "key:keypad_+"}, {"key:=", "key:keypad_+"}}},
         {"flight.throttle_down", {{"key:_", "key:keypad__"}, {"key:_", "key:keypad__"}}},
@@ -159,6 +162,37 @@ TEST(long_ebb_controls, v_asks_for_the_next_window_and_alt_v_is_the_sound_switch
     controls::quick_flight_controls quick;
     b.key("key:v");
     EXPECT_TRUE(quick.orders(b.in, {}).next_window);
+}
+
+TEST(long_ebb_controls, f2_and_the_back_button_ask_for_the_next_cinematic_view_and_nothing_else) {
+    const auto actions = long_ebb_actions();
+    for (const char* code : {"key:f2", "pad:back"}) {
+        bench b(actions);
+        EXPECT_FALSE(b.orders().next_cinematic);
+        b.key(code);
+        const auto o = b.orders();
+        EXPECT_TRUE(o.next_cinematic) << code;
+        EXPECT_FALSE(o.next_view);
+        EXPECT_FALSE(o.next_window);
+        EXPECT_FALSE(o.fire);
+        EXPECT_FALSE(o.pause);
+    }
+    {
+        bench b(actions);
+        b.key("key:left_alt");
+        b.key("key:f2");
+        EXPECT_FALSE(b.orders().next_cinematic) << "Alt-F2 is the window system's";
+    }
+    // The same in the original games, whose fights have no views for it to go through.
+    input::bindings original = ui::default_bindings();
+    input::input_state in(original);
+    in.handle({input::input_event::kind::button, "key:f2", true, 0, 0, false});
+    EXPECT_TRUE(controls::original_orders(in).next_cinematic);
+    // The Quick layer takes the same orders.
+    bench b(actions);
+    controls::quick_flight_controls quick;
+    b.key("pad:back");
+    EXPECT_TRUE(quick.orders(b.in, {}).next_cinematic);
 }
 
 TEST(long_ebb_controls, the_thrusters_are_held_keys_that_count_for_a_frame_and_cancel_in_pairs) {

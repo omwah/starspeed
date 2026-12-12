@@ -278,6 +278,15 @@ TEST(settings, the_view_label_is_on_unless_turned_off_and_written_only_when_off)
     EXPECT_TRUE(back->video.hit_effects);
 }
 
+TEST(settings,
+     the_cinematic_views_are_on_look_only_with_shots_by_themselves_and_not_in_the_file_yet) {
+    const settings s;
+    EXPECT_EQ(s.video.cinematic, cinematic_way::look);
+    EXPECT_TRUE(s.video.cinematic_auto);
+    EXPECT_EQ(to_toml(s).find("cinematic"), std::string::npos)
+        << "the file of a game without the lines is as it was";
+}
+
 TEST(settings_file, turning_the_view_label_off_is_written_into_the_file_and_back_on_again) {
     const std::string text = "[video]\nscale = 4\n";
     const auto before = parse_settings(text);

@@ -42,6 +42,7 @@ flight_orders original_orders(const input::input_state& in) {
     o.next_view = in.pressed("flight.view_next");
     // (Alt with it is the program's sound switch, which takes the key first.)
     o.next_window = !alt && in.pressed("flight.window_next");
+    o.next_cinematic = !alt && in.pressed("flight.cinematic_next");
     o.match_speed = chorded("flight.match_speed", "flight.kamikaze");
     o.return_chassis = chorded("flight.missile_return", "flight.throttle_up") &&
                        chorded("flight.missile_return", "flight.surge_forward");

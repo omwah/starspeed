@@ -137,4 +137,16 @@ struct cinematic_layout {
     friend bool operator==(const cinematic_layout&, const cinematic_layout&) = default;
 };
 
+/// What the player has chosen of a game's cinematic views (in Settings), kept where the fights can
+/// read it as it changes: how a view whose own mode is `player` is used, whether views come by
+/// themselves, and the tick rate that the views' seconds are counted in.
+struct cinematic_choice {
+    /// `steer`: the pilot flies and fights while a view is shown; `look`: the flying and fighting
+    /// keys do nothing; `off`: no view is offered or shown.
+    enum class way { steer, look, off };
+    way views = way::look;
+    bool automatic = true;
+    int ticks_per_second = 70;
+};
+
 } // namespace starspeed::games::screens

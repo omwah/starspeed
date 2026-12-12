@@ -120,6 +120,12 @@ struct camera_hull {
     bool own = false;
 };
 
+/// The focal length (the picture plane's distance, as `flight::project_point` takes it) of a view
+/// `across` pixels wide that shows `fov` whole degrees across, in whole numbers: `across /
+/// tan(fov / 2)`, held to 64 up to 8192. The 90 degrees of a view as wide as the focal length is
+/// `across`.
+int cinematic_focal(int fov, int across);
+
 /// What the camera reads of the fight at one tick.
 struct camera_snapshot {
     int tick = 0;   ///< the fight's tick this is for

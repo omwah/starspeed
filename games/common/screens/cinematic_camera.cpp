@@ -376,6 +376,15 @@ constexpr i64 wobble_most = i64{91} << 16;
 
 } // namespace
 
+int cinematic_focal(int fov, int across) {
+    // The projection puts a point at (side / depth) * focal / 2 from the middle, so the half width
+    // of the picture is tan(fov / 2) * focal / 2: focal = across / tan(fov / 2).
+    const angle half = degrees_angle(std::clamp(fov, 1, 179)) / 2;
+    const i64 sine = std::max<i64>(1, sin30(half));
+    const i64 focal = static_cast<i64>(std::max(across, 1)) * cos30(half) / sine;
+    return static_cast<int>(std::clamp<i64>(focal, 64, 8192));
+}
+
 void cinematic_camera::reset(const cinematic_view& view, int tick0, int ticks_per_second) {
     view_ = view;
     tick0_ = tick0;
