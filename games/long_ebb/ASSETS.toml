@@ -902,7 +902,7 @@ generator = "tools/pictures.py"
 command = "python3 tools/system_bodies.py . tools/build --suns && blender --background --factory-startup --python tools/rooms.py -- title tools/build && python3 tools/pictures.py tools/build . title"
 inputs = ["tools/rooms.py", "tools/machines.py", "tools/cockpit_art.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json", "tools/systems.py", "tools/system_bodies.py", "tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/ark_mk2.py", "tools/glb_read.py", "models/tug.glb", "clusters/1.json", "tools/font.py", "tools/strokes/base.json", "tools/strokes/faces.json"]
 seed = 546
-sha256 = "4cf99855011f7e0515209dc80ab60a8e3691dea6b97a9dbe050bb21328e6d568"
+sha256 = "01ff88d389979260772d5b2b423c538fb98c2320332956ab632bf3ec4bc06dc2"
 licence = "CC0-1.0"
 
 [[file]]

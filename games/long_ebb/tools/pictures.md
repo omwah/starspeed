@@ -274,7 +274,7 @@ dial of another size or place is `ORIGIN`, `CENTRE` and `FRAME` in the script (`
 
 ## The title (`tools/views.py`, `pictures/title.png`)
 
-The title is one scene of `views.py`: the Patient Hand low in the right of the frame, the *Marrow* off her stern,
+The title is one scene of `views.py`: the Patient Hand in the lower right of the frame, the *Marrow* off her stern,
 and the Shoal's seven suns in the sky over them, under the game's name. `pictures.py title` writes the name over
 the render in the game's own letters (they take x 46 to 882, y 50 to 136); the menu's lines are written by the
 game over the left of the picture (from x 20, y 170; the widest page reaches x 460).
@@ -310,8 +310,13 @@ game over the left of the picture (from x 20, y 170; the widest page reaches x 4
 | Shepherd | `sesh` (green, two rays) | 78.7 | 492, 196 | 8.6 |
 | Lowwater | `ice` (pale blue, ringed) | 66.0 | 524, 259 | 6.1 |
 
-The sums are chosen so that every sun, its corona with it, is a quarter of the ark's width in the picture or more
-from the ark and her ring, and clear of the game's name, the menu's lines and the tug.
+The ark is placed by the one line of `title()`: `stand(706, 440, 38.0)` (the point of the picture her own middle
+is seen at, and how far off the eye) and her size, 1.9. So she takes x 426 to 913 of the picture (488 wide) from
+y 331 down, her ring's top under Lowwater and Slag and its foot cut by the bottom edge by a little. Every sun,
+its corona with it, is an eighth of her width (61 pixels) or more from her and her ring: Lowwater 69, Margin 80,
+Slag and Harbour 93, Shepherd 135, Lectern 160, Anvil 192. She is 195 pixels under the game's name and 64 from
+the tug, and only her drive's bells reach left of x 460, from y 439 down, under the menu's lines. The suns
+are not moved to make room for her: it is she who is placed under them.
 
 ## The ending (`tools/ending_art.py`, `tools/ending_places.py`)
 

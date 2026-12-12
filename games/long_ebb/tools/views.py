@@ -214,7 +214,7 @@ def tug(at, size, rot=(0, 0, 0)):
 # out large by system_bodies.py). Harbour's, which the ark lies at, has a face of `home` pixels' radius; another's
 # is `face` * its number (systems.SCALE) / its distance from Harbour in the chart's units, so the farther are
 # the smaller. Every sun stands where these sums put it: none is moved by hand. They are chosen so that each
-# sun, its corona with it, is a quarter of the ark's width or more from the ark, and clear of the game's name,
+# sun, its corona with it, is an eighth of the ark's width or more from the ark, and clear of the game's name,
 # of the menu's lines (the widest page's reach x 460) and of the tug.
 SKY = {"heading": -16.0, "above": 8.0, "scale": 2.7, "harbour": (685, 235), "home": 22.0, "face": 8.0}
 HARBOUR_FACE = 0.44  # the share of its picture's half side that Harbour's sun's face takes (suns.py)
@@ -252,7 +252,7 @@ def title():
     for place, x, y, face in sky_places():
         share = HARBOUR_FACE if place == "harbour" else S.SUN_FACE[place]
         S.flat("sun_" + place, stand(x, y, SKY_FAR), 18.0 / LENS * SKY_FAR / 480.0 * face / share, 1.6)
-    ark(stand(630, 462, 38.0), 1.5, rot=(R(8), R(-4), R(24)), sails=False)
+    ark(stand(706, 440, 38.0), 1.9, rot=(R(8), R(-4), R(24)), sails=False)
     tx, ty, tz = stand(300, 440, 14.0)
     tug((tx, ty, tz), 2.2, rot=(R(-8), R(4), R(-28)))
     B.lamp((tx + 0.4, ty - 3.2, tz + 0.5), 260, pal("glow", 24), radius=0.6)  # (her near flank is turned from the sun)
