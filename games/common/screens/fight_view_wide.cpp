@@ -47,14 +47,24 @@ std::vector<seen_wide> look_from_wide(combat::wide_fight& fight, int eye, bool l
     struct placed {
         int index;
         std::uint64_t distance;
+        bool own; ///< the body the view is of, seen from outside it: drawn, but changed in nothing
     };
     std::vector<placed> order;
-    // (From the ship and from its turret, which is inside it, neither is drawn.)
-    for (int i = eye < 2 ? 2 : 0; i < world.count; ++i) {
+    // (From the ship and from its turret, which is inside it, neither is drawn. From a free eye
+    // the body whose view it is, the ship for the turret too, is seen from outside like any other,
+    // and the rest as they are: what is counted down below is the same with and without the eye.)
+    const bool outside = fight.eye_is_free(eye);
+    const int viewer = eye < 2 ? 0 : eye;
+    for (int i = 0; i < world.count; ++i) {
         const auto& b = world.bodies[static_cast<std::size_t>(i)];
-        if (i == eye || b.state() == 0 || (b.category != 8 && (b.model & 0x80)))
+        const bool own = outside && i == viewer;
+        if ((!own && (i == eye || (eye < 2 && i < 2))) || b.state() == 0 ||
+            (b.category != 8 && (b.model & 0x80)))
             continue;
-        order.push_back({i, square_of(fight.view_from_eye(eye, i))});
+        // (A body whose end is being shown has no picture to look at without moving it on.)
+        if (own && b.state() == 0x8000)
+            continue;
+        order.push_back({i, square_of(fight.view_from_eye(eye, i)), own});
     }
     // Farthest first; the ones as far keep the table's order.
     std::stable_sort(order.begin(), order.end(),
@@ -68,6 +78,27 @@ std::vector<seen_wide> look_from_wide(combat::wide_fight& fight, int eye, bool l
         const auto d = fight.view_from_eye(eye, p.index);
         s.x = d[0], s.y = d[1], s.z = d[2];
         auto facing = b.facing;
+        if (p.own) {
+            // (Read-only: what is shown of a blow is the view's own count, not the body's flash,
+            // and the chain of what was lit before is left as it was.)
+            s.model = b.model;
+            s.light = b.light;
+            s.parts_shown = b.category > 2;
+            bool shown_lit = false;
+            if (const auto flash = world.camera_flash; flash < 0) {
+                ++world.camera_flash;
+                s.how = seen_object::as::shield;
+            } else {
+                shown_lit = flash != 0;
+                if (flash > 0)
+                    --world.camera_flash;
+                facing = drawn_facing(b, tipped);
+            }
+            s.orientation = combat::orientation_of(facing);
+            s.lit = shown_lit;
+            seen.push_back(s);
+            continue;
+        }
         if (b.category == 8) {
             // (Scenery: its mesh at its size, never lit up by a hit; the flash of what was drawn
             // before it is left for what comes after.)
@@ -164,8 +195,9 @@ std::vector<beam_shape> beams_wide(const combat::wide_fight& fight, const flight
         beam_shape s;
         s.colour = 0x0D;
         s.at[0] = shows_at(fight, camera, eye, from, 0, max_x, max_y, square_pixels);
-        if (to == world.viewpoint) {
-            // On what is flown: it spreads to the foot of the view.
+        if (to == world.viewpoint && !fight.eye_is_free(eye)) {
+            // On what is flown: it spreads to the foot of the view. (From a free eye, outside the
+            // body it is flown in, it is a beam like any other, to the body's own place.)
             const i16 middle = w16(max_x >> 1);
             s.at[1] = {w16(middle - 10), w16(max_y)};
             s.at[2] = {w16(middle + 10), w16(max_y)};
@@ -184,15 +216,27 @@ beam_shape ray_shape_wide(const combat::wide_fight& fight, const flight::matrix&
     beam_shape s;
     s.colour = 0x10;
     s.at[0] = shows_at(fight, camera, eye, from, 0, max_x, max_y, square_pixels);
+    // (The same two numbers are drawn from the chance whatever the eye is, so that the stream of
+    // chance goes on as it would without a free eye.)
     const int edge = chance(4);
-    if (edge == 1 || edge == 3) {
+    const bool along_x = edge == 1 || edge == 3;
+    const int across = chance(along_x ? max_x : max_y);
+    if (fight.eye_is_free(eye)) {
+        // From outside the body flown, the ray goes to the body itself, where the view has it
+        // (a few pixels wide, across the way the edge it would have gone to runs).
+        const auto struck = shows_at(fight, camera, eye, fight.world_ref().viewpoint, 0, max_x,
+                                     max_y, square_pixels);
+        s.at[1] = struck;
+        s.at[2] = along_x ? std::array<i16, 2>{w16(struck[0] + 6), struck[1]}
+                          : std::array<i16, 2>{struck[0], w16(struck[1] + 6)};
+    } else if (along_x) {
         const i16 y = edge == 1 ? w16(max_y) : i16{0};
-        const i16 x = w16(chance(max_x));
+        const i16 x = w16(across);
         s.at[1] = {x, y};
         s.at[2] = {w16(x + 6), y};
     } else {
         const i16 x = edge == 0 ? w16(max_x) : i16{0};
-        const i16 y = w16(chance(max_y));
+        const i16 y = w16(across);
         s.at[1] = {x, y};
         s.at[2] = {x, w16(y + 6)};
     }

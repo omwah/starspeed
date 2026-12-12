@@ -179,12 +179,12 @@ flight::matrix wide_fight::projection(int eye) const {
     return projection_of(body_at(w_, eye).facing);
 }
 
-/// The camera of the view that is drawn: the attitude with the window's turn in it, looked out of
-/// the right way up as `camera` does it.
+/// The camera of the view that is drawn: the attitude with the window's turn in it, or the free
+/// eye's, looked out of the right way up as `camera` does it.
 space3d::mat3 wide_fight::view_camera(int eye) const {
-    if (eye != 0 || !w_.window)
+    if (!w_.view_is_moved(eye))
         return camera(eye);
-    const auto facing = w_.view_facing(0);
+    const auto facing = w_.view_facing(eye);
     wide::angle heading = 0, pitch = 0, roll = 0;
     wide::angles_of(facing, heading, pitch, roll);
     if (const int tilt = static_cast<std::int16_t>(wide::body::angle16(pitch));
@@ -195,13 +195,21 @@ space3d::mat3 wide_fight::view_camera(int eye) const {
 }
 
 flight::matrix wide_fight::view_projection(int eye) const {
-    if (eye != 0 || !w_.window)
+    if (!w_.view_is_moved(eye))
         return projection(eye);
-    return projection_of(w_.view_facing(0));
+    return projection_of(w_.view_facing(eye));
 }
 
 std::array<std::int32_t, 3>
 wide_fight::in_view(const std::array<std::int32_t, 3>& ship_axes) const {
+    if (w_.view_is_free(0)) {
+        // (Through the world's axes: the ship's turn, then the eye's turned back.)
+        const auto world =
+            wide::rotate(w_.bodies[0].facing, {ship_axes[0], ship_axes[1], ship_axes[2]});
+        const auto v = wide::unrotate(w_.camera->facing, world);
+        return {static_cast<std::int32_t>(v.x), static_cast<std::int32_t>(v.y),
+                static_cast<std::int32_t>(v.z)};
+    }
     if (!w_.window)
         return ship_axes;
     const auto turn = wide::from_angles(static_cast<wide::angle>(w_.window->yaw) << 16,

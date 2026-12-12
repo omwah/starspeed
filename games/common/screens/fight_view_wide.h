@@ -46,6 +46,13 @@ constexpr std::int32_t sky_draw_distance = 60000, sky_draw_step = 500;
 /// own right axis made after its attitude (the tip follows the ship's roll). A view that adds the
 /// tip to the pitch angle before the attitude is made tips about another axis when the ship is
 /// rolled (they are the same for a ship that is not).
+///
+/// From a free eye (`wide_fight::set_free_eye`) the body whose view it is (the ship, for the
+/// turret too) is in the list as well, drawn from outside like any other ship. It is drawn read-
+/// only: its `flash` is not counted down (the view's own count, `wide_world::camera_flash`, is),
+/// it is not moved on if it is a blast (it is left out), and the `lit` chain is not touched. What
+/// is counted down, moved on and drawn of every other body is what it is without the eye, so the
+/// fight's hash comes out the same.
 std::vector<seen_wide> look_from_wide(combat::wide_fight& fight, int eye, bool lit = false,
                                       tipped_ships tipped = {});
 
@@ -58,12 +65,18 @@ void shrink_explosion_wide(seen_wide& item);
 
 /// The beams of the frame as seen from `eye` looking through `camera` (what
 /// `combat::wide_fight::projection` gives), over a view whose last column and row are `max_x` and
-/// `max_y`. `square_pixels` as for `flight::project_point`.
+/// `max_y`. `square_pixels` as for `flight::project_point`. A beam on what is flown spreads to the
+/// foot of the view, as it would strike the glass; from a free eye outside the body flown it is a
+/// beam like any other, to the body's own place.
 std::vector<beam_shape> beams_wide(const combat::wide_fight& fight, const flight::matrix& camera,
                                    int eye, int max_x, int max_y, bool square_pixels = false);
 
 /// The ray `from` an enemy part on what is being flown: it runs from the part to a place by chance
-/// on one of the view's edges (`chance(n)` gives 0 to n - 1).
+/// on one of the view's edges (`chance(n)` gives 0 to n - 1). It asks `chance` twice, once for the
+/// edge and once for the place along it, whatever the eye: from a free eye outside the body flown
+/// the ray runs to that body instead (a few pixels wide, across the way the edge's run), and the
+/// numbers are drawn all the same, so that the game's stream of chance goes on as it would without
+/// the eye.
 beam_shape ray_shape_wide(const combat::wide_fight& fight, const flight::matrix& camera, int eye,
                           int from, int max_x, int max_y, const std::function<int(int)>& chance,
                           bool square_pixels = false);

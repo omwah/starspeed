@@ -157,12 +157,13 @@ void combat_screen::draw_sky_wide(const flight::attitude& look, flight::dust& du
     if (sky_on()) {
         sky_marks_.clear();
         // (Out of a window the lines are drawn from the way the ship goes as that window sees
-        // it: a window that looks astern has the stars stream toward its middle. Without one the
-        // lines run from the point below, as they always did.)
+        // it: a window that looks astern has the stars stream toward its middle. So does a free
+        // eye, outside the body it is the view of. Without either the lines run from the point
+        // below, as they always did.)
         std::optional<flight::sky::streak> going;
-        if (eye == 0 && sim_->wide()->view_window()) {
+        if (sim_->wide()->view_is_moved(eye)) {
             const auto& world = sim_->wide()->world_ref();
-            const auto& body = world.bodies[0];
+            const auto& body = world.bodies[static_cast<std::size_t>(eye)];
             auto way = l.sky.streak_from_motion
                            ? world.velocity_of(body)
                            : combat::wide::vec{body.facing[1], body.facing[4], body.facing[7]};
@@ -211,7 +212,9 @@ combat_screen::view_of_frame combat_screen::look_out_wide(combat::wide_fight& fi
     const bool square = assets_.layout.square_models;
     view.beams = beams_wide(fight, camera, from.eye, max_x, max_y, square);
     if (fight.ray_struck())
-        view.glare = true;
+        // (The glare fills the view, as a ray on the glass: from outside the body struck there is
+        // no glass, and the view shows what it shows of a blow.)
+        view.glare = !fight.eye_is_free(from.eye);
     else if (const auto ray = fight.ray(); ray && rays)
         view.ray = ray_shape_wide(
             fight, camera, from.eye, *ray, max_x, max_y,
@@ -513,9 +516,9 @@ void combat_screen::draw_target_bracket_wide(render::renderer& r, const render::
     }
     if (!assets_.bracket)
         return;
-    // (Out of a window the bracket is where the target is in that view, and none for a target
-    // behind it.)
-    if (fight.view_window()) {
+    // (Out of a window, or a free eye, the bracket is where the target is in that view, and none
+    // for a target behind it.)
+    if (fight.view_is_moved(0)) {
         const auto d = fight.view_from_eye(0, target_);
         draw_bracket_wide(r, window, *assets_.bracket, fight.view_projection(0), d[0], d[1], d[2],
                           cx, cy, view_focal(), assets_.layout.square_models);

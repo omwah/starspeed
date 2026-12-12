@@ -612,8 +612,11 @@ vec wide_world::eye_at(int index) const {
     return held_in_world(plus(widen(o.at), off));
 }
 
-/// Where the view of `index` is from: the window's place, for the ship, while it has a window.
+/// Where the view of `index` is from: the free eye's place, if it is the view of this body, else
+/// the window's place, for the ship, while it has a window.
 vec wide_world::view_eye_at(int index) const {
+    if (view_is_free(index))
+        return camera->at;
     if (index != 0 || !window)
         return eye_at(index);
     const auto& o = bodies[0];
@@ -625,11 +628,44 @@ vec wide_world::view_eye_at(int index) const {
 
 /// The attitude of the view of `index`: the ship's, turned by the window's yaw and then its pitch.
 mat wide_world::view_facing(int index) const {
+    if (view_is_free(index))
+        return camera->facing;
     const auto& o = bodies[static_cast<std::size_t>(index)];
     if (index != 0 || !window)
         return o.facing;
     return multiply(o.facing, from_angles(static_cast<angle>(window->yaw) << 16,
                                           static_cast<angle>(window->pitch) << 16, 0));
+}
+
+free_eye wide_world::aimed_eye(int viewer, const vec& at, const vec& look_at, angle roll) {
+    free_eye e;
+    e.viewer = viewer;
+    e.at = at;
+    vec64 d = minus(look_at, at);
+    // (Cut down to what the squares below hold; the way it points is kept to well within a part in
+    // a billion.)
+    while (std::max({std::llabs(d.x), std::llabs(d.y), std::llabs(d.z)}) >= (i64{1} << 30))
+        d = {d.x >> 1, d.y >> 1, d.z >> 1};
+    const angle heading = atan2_turn(d.y, d.x);
+    const auto ground =
+        static_cast<i64>(isqrt64(static_cast<std::uint64_t>(d.x * d.x + d.y * d.y)));
+    const angle pitch = atan2_turn(ground, d.z);
+    e.facing = from_angles(heading, pitch, roll);
+    return e;
+}
+
+free_eye wide_world::eye_beside(int viewer, const std::array<std::int32_t, 3>& offset,
+                                const std::array<std::int32_t, 3>& look_at, angle roll) const {
+    if (viewer < 0 || viewer >= capacity())
+        return {};
+    const auto& o = bodies[static_cast<std::size_t>(viewer)];
+    const auto place = [&](const std::array<std::int32_t, 3>& along) {
+        const auto off =
+            rotate(o.facing, {static_cast<i64>(along[0]) * 256, static_cast<i64>(along[1]) * 256,
+                              static_cast<i64>(along[2]) * 256});
+        return held_in_world(plus(widen(o.at), off));
+    };
+    return aimed_eye(viewer, place(offset), place(look_at), roll);
 }
 
 namespace {

@@ -115,8 +115,32 @@ public:
     void set_view_window(const wide::view_window& window) { w_.window = window; }
     void clear_view_window() { w_.window.reset(); }
     const std::optional<wide::view_window>& view_window() const { return w_.window; }
+    /// Looks from a free eye (`wide::free_eye`: a place outside every ship and a full attitude),
+    /// or no longer. While it is set, what `view_camera`, `view_projection` and `view_from_eye`
+    /// give for the body it names (`viewer`: the ship, 0, or the craft flown) is from the eye's
+    /// place and way, in place of the body's own eye or the ship's window, and the drawing shows
+    /// the viewer's own body from outside, read-only (`look_from_wide`, `beams_wide` and
+    /// `ray_shape_wide` take it from here). It is render-only as a window is: the fight, its
+    /// hash and the readings keep the ship's own eye, and so does every other body's view. It may
+    /// be set again as often as the eye moves; with it cleared everything is drawn as it was
+    /// without one. `wide_world::eye_beside` and `aimed_eye` make one.
+    void set_free_eye(const wide::free_eye& eye) { w_.camera = eye; }
+    void clear_free_eye() { w_.camera.reset(), w_.camera_flash = 0; }
+    const std::optional<wide::free_eye>& free_eye() const { return w_.camera; }
+    /// Has the view from the free eye show a blow on the body it is the view of: `flash` as a
+    /// body's own (above 0 its hull bright, below 0 its shield as boxes), counted down by the
+    /// drawing. Nothing counts a body's own `flash` down from its own eye, so it cannot be shown
+    /// as it stands. Render-only, as the eye is.
+    void show_viewer_flash(std::int8_t flash) { w_.camera_flash = flash; }
+    std::int8_t viewer_flash() const { return w_.camera_flash; }
+    /// Whether the view of `eye` is from the free eye.
+    bool eye_is_free(int eye) const { return w_.view_is_free(eye); }
+    /// Whether the view of `eye` is from anywhere but its body's own eye (the free eye, or the
+    /// window): then the way the ship goes, and what is in front of it, is not the middle of the
+    /// view.
+    bool view_is_moved(int eye) const { return w_.view_is_moved(eye); }
     /// `camera`, `projection` and `from_eye` for the view that is drawn (the same as they are
-    /// when there is no window).
+    /// when there is no window or free eye).
     space3d::mat3 view_camera(int eye) const;
     flight::matrix view_projection(int eye) const;
     std::array<std::int32_t, 3> view_from_eye(int eye, int to) const;

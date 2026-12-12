@@ -1689,3 +1689,54 @@ TEST(view_label, a_windows_word_is_by_its_yaw_and_the_label_by_the_view) {
     EXPECT_EQ(screens::view_label_x(layout), 50);
     EXPECT_EQ(screens::view_label_y(layout), 9);
 }
+
+// The free eye: the view looks from a place outside the ship and the ship is drawn like any other
+// from outside. Here the ship stands for a ship of the enemy's catalogue (a triangle in colour 2),
+// alone in the fight, so that colour 2 in the view is the ship.
+TEST(fight_world_picture, the_ship_is_drawn_from_a_free_eye_outside_it_and_not_from_its_own) {
+    flown f({});
+    f.world().bodies[0].model = 0x100;
+    const auto& w = f.layout.window;
+    const int mid_x = w.x + w.w / 2, mid_y = w.y + w.h / 2;
+    f.frames(3);
+    EXPECT_EQ(find_marks(f.picture(), w, 2, 2).count, 0) << "from its own eye the ship is not seen";
+
+    // Behind the ship and a little above it, looking at it: it is in the middle of the view.
+    f.world().camera = f.world().eye_beside(0, {0, -1500, 200}, {0, 0, 0});
+    f.frames(2);
+    const auto ship = find_marks(f.picture(), w, 2, 2);
+    ASSERT_GT(ship.count, 100);
+    EXPECT_NEAR(ship.mean_x, mid_x, 12);
+    EXPECT_NEAR(ship.mean_y, mid_y, 12);
+
+    // Looking elsewhere (further astern) it is not in the view; to one side of it, it is at the
+    // other side of the view.
+    f.world().camera = f.world().eye_beside(0, {0, -1500, 200}, {0, -3000, 200});
+    f.frames(2);
+    EXPECT_EQ(find_marks(f.picture(), w, 2, 2).count, 0);
+    f.world().camera = f.world().eye_beside(0, {0, -1500, 200}, {-600, 0, 200});
+    f.frames(2);
+    const auto aside = find_marks(f.picture(), w, 2, 2);
+    ASSERT_GT(aside.count, 100);
+    EXPECT_GT(aside.mean_x, mid_x + 40) << "the eye looks to the left of the ship";
+}
+
+TEST(fight_world_picture, a_view_that_was_from_a_free_eye_and_is_not_is_drawn_as_it_was) {
+    flown never({});
+    never.world().bodies[0].model = 0x100;
+    never.frames(3);
+    flown set({});
+    set.world().bodies[0].model = 0x100;
+    set.frames(1);
+    set.world().camera = set.world().eye_beside(0, {0, -1500, 200}, {0, 0, 0});
+    set.frames(1);
+    set.world().camera.reset();
+    set.frames(1);
+    EXPECT_EQ(hash_of(set.picture(), set.layout.window),
+              hash_of(never.picture(), never.layout.window))
+        << "the view";
+    EXPECT_EQ(hash_of(set.picture(), set.layout.radar),
+              hash_of(never.picture(), never.layout.radar))
+        << "the radar";
+    EXPECT_EQ(set.screen->sim().hash(), never.screen->sim().hash());
+}

@@ -95,6 +95,7 @@ target_sources(starspeed_unit_tests PRIVATE unit/wide_rigid_contact_test.cpp) # 
 target_sources(starspeed_unit_tests PRIVATE unit/wide_contact_test.cpp) # the wide world's contacts: box overlap, shots, bumps, damage
 target_sources(starspeed_unit_tests PRIVATE unit/wide_world_test.cpp) # the wide world: bodies, motion, inertia, bumps, shots and the rules of a fight
 target_sources(starspeed_unit_tests PRIVATE unit/wide_fight_test.cpp) # the wide fight behind the interface and what is seen of it
+target_sources(starspeed_unit_tests PRIVATE unit/wide_free_eye_test.cpp) # the free eye of a wide fight: a view from outside every ship that changes what is drawn and nothing of the fight
 target_sources(starspeed_unit_tests PRIVATE unit/drive_sound_test.cpp) # the spindrive's hum: begun with the rush, faded as it ends, the fall once, nothing without the cues
 target_sources(starspeed_unit_tests PRIVATE unit/drive_warning_test.cpp) # a warning of a fleet near in the drive: the line, the klaxon, the probe, the engaging and the passing, its state for a save
 target_sources(starspeed_unit_tests PRIVATE unit/fight_world_test.cpp unit/fight_world_screen_test.cpp unit/fight_world_picture_test.cpp) # the flag that puts fights in the wide world: its file, its refusals, and a headless fight in each world

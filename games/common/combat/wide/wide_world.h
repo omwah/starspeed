@@ -168,6 +168,23 @@ struct view_window {
     friend bool operator==(const view_window&, const view_window&) = default;
 };
 
+/// A place of the view's own, outside any ship: where the eye of the body `viewer` is for what is
+/// drawn, and the way it looks (a full attitude, roll included, as a body's `facing`). While it is
+/// set the view of `viewer` (`wide_world::view_eye_at`, `view_facing` and everything drawn from
+/// them) is from here and not from the ship's eye or a window, and the view draws the viewer's own
+/// body like any other ship, read-only. It is a presentation's choice and no part of the fight:
+/// nothing reads it but the drawing, the hash does not, and the sights, the guns and the readings
+/// keep the ship's own eye. `wide_world::aimed_eye` and `eye_beside` make one.
+struct free_eye {
+    /// The body whose view it is: 0 for the player's ship, a craft's number while it is flown.
+    int viewer = 0;
+    /// The eye's place, in fine units (256 to a unit), as a body's `at`.
+    vec at;
+    /// The attitude, as a body's `facing`: right, ahead and up in the world.
+    mat facing = identity();
+    friend bool operator==(const free_eye&, const free_eye&) = default;
+};
+
 /// A frame's turn asked for the flown craft (16-bit units, about its own axes: yaw to the right
 /// positive, pitch up positive, roll down to the right positive).
 struct turn_asked {
@@ -260,8 +277,8 @@ public:
     const sky_spec& sky_body(int index) const { return sky_[static_cast<std::size_t>(index)]; }
     /// How the eye of `eye` (see `eye_at`) sees body `index` of the sky.
     sky_sight sky_from_eye(int eye, int index) const;
-    /// As `sky_from_eye`, from where the view is (the window's place for the ship's, if it has a
-    /// window).
+    /// As `sky_from_eye`, from where the view is (the free eye's place, or the window's place for
+    /// the ship's, if it has a window).
     sky_sight sky_from_view(int eye, int index) const;
     /// How a body of the sky is seen from the place `at`.
     sky_sight sky_seen_from(const vec& at, int index) const;
@@ -280,15 +297,41 @@ public:
     /// Where the eye of `index` is (fine units): the ship's place moved by `eye_offset` along its
     /// own axes for the player's ship, the body's place for anything else.
     vec eye_at(int index) const;
-    /// Where the view of `index` is from (fine units): `eye_at`, but the player's ship has the
-    /// window's place while it looks out of one.
+    /// Where the view of `index` is from (fine units): `eye_at`, but the free eye's place for the
+    /// body it is the view of, and the window's place for the player's ship while it looks out of
+    /// one.
     vec view_eye_at(int index) const;
-    /// The attitude the view of `index` has: the body's, but the player's ship turned by the
-    /// window it looks out of.
+    /// The attitude the view of `index` has: the body's, but the free eye's for the body it is the
+    /// view of, and the player's ship turned by the window it looks out of.
     mat view_facing(int index) const;
     /// The window the ship's view looks out of, if any. A presentation's choice, no part of the
     /// fight: the hash does not read it.
     std::optional<view_window> window;
+    /// The place the view of a body looks from, outside every ship, if the presentation has put it
+    /// somewhere (it replaces `window` for the viewer it names). No part of the fight: the hash
+    /// does not read it, and the same fight with it set or not comes out the same.
+    std::optional<free_eye> camera;
+    /// What the view from the free eye shows of the viewer's own flash, read as a body's `flash`
+    /// is (above 0: struck on the hull, drawn all bright; below 0: its shield drawn as boxes) and
+    /// counted down by the drawing in place of the body's own, which the drawing never changes.
+    /// Nothing counts a ship's own `flash` down from its own eye, so it holds the last blow for
+    /// good and cannot be shown as it is: whoever shows the blows sets this when one lands.
+    std::int8_t camera_flash = 0;
+    /// Whether the view of `index` is from the free eye (`camera`).
+    bool view_is_free(int index) const { return camera && camera->viewer == index; }
+    /// Whether the view of `index` is from anywhere but the body's own eye: the free eye, or the
+    /// window the ship looks out of.
+    bool view_is_moved(int index) const { return view_is_free(index) || (index == 0 && window); }
+    /// A free eye at `at` (fine units) for the body `viewer`, looking at the place `look_at` (fine
+    /// units), with the roll `roll` about the line of sight (a positive roll lowers the right
+    /// side, as a body's). Whole numbers only. A `look_at` that is `at` itself looks along +y.
+    static free_eye aimed_eye(int viewer, const vec& at, const vec& look_at, angle roll = 0);
+    /// A free eye for the body `viewer` placed from it: `offset` whole units from its centre along
+    /// its own axes (right, ahead, up), looking at the place `look_at`, also whole units from its
+    /// centre along its own axes, with the roll `roll` about the line of sight. It is made from the
+    /// body as it is now and does not follow it (make it again each frame to keep it).
+    free_eye eye_beside(int viewer, const std::array<std::int32_t, 3>& offset,
+                        const std::array<std::int32_t, 3>& look_at, angle roll = 0) const;
     /// The offset from `from` to `to` in whole units (exact; each component floored).
     std::array<std::int32_t, 3> offset(int from, int to) const;
     /// The units a body moved in the last frame, per axis (the dust uses it): the whole units of

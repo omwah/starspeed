@@ -115,6 +115,39 @@ played play(const input::recording& walk, toys::kind k) {
     return out;
 }
 
+/// What playing a walk gave when, as the fight goes on, the ship is struck now and then (its own
+/// flash set by the test after every 50th tick: on the hull, then on the shield, as a blow does,
+/// the same in every run) and the view looks from a free eye, outside the ship, or from the ship.
+/// The eye is 1,600 units astern of the ship and 300 above it, looking at it, put there again after
+/// every tick so that it goes where the ship goes. (The run's test for stopping is asked after
+/// each tick and is used here only to be called then: it never stops.)
+struct played_struck : played {
+    bool was_struck = false; ///< the ship's flash was other than 0 at some tick
+};
+
+played_struck play_struck(const input::recording& walk, toys::kind k, bool from_outside) {
+    wide_practice fight(k);
+    headless_run run(fight.run, fight.probe());
+    auto* const wide = const_cast<combat::wide_fight*>(fight.screen->sim().wide());
+    played_struck out;
+    run.stop_when([&] {
+        auto& world = wide->world_ref();
+        if (from_outside)
+            wide->set_free_eye(world.eye_beside(0, {0, -1600, 300}, {0, 0, 0}));
+        auto& ship = world.bodies[0];
+        if (ship.category == 5 && run.ticks() % 50 == 7)
+            ship.flash = static_cast<std::uint8_t>(run.ticks() % 100 == 7 ? 6 : -3);
+        out.was_struck = out.was_struck || ship.flash != 0;
+        return false;
+    });
+    out.done = run.play(walk);
+    out.marks = run.marks();
+    out.picture = run.picture_hash();
+    out.state = run.state_hash();
+    out.where = run.screen_name();
+    return out;
+}
+
 } // namespace
 
 TEST(wide_fight_replay,
@@ -149,6 +182,36 @@ TEST(wide_fight_replay, another_walk_or_another_fleet_is_another_fight_in_hash_a
               play(a_walk(6, 300), toys::kind::skiff).picture);
     const auto other_fleet = play(walk, toys::kind::hammer);
     EXPECT_NE(same.marks.back().hash, other_fleet.marks.back().hash);
+}
+
+// The hash of a recorded fight is the same with the view looking from a free eye outside the ship
+// as it is looking from the ship, over 2,000 ticks, for each kind of fleet: the eye changes the
+// picture and nothing of the fight. (The ship's own flash is part of the hash: its being left
+// alone is what keeps the two the same, and the picture is not.)
+TEST(wide_fight_replay, a_free_eye_outside_the_ship_changes_the_picture_and_not_the_hash) {
+    constexpr std::uint64_t ticks = 2000;
+    bool struck = false;
+    for (const auto k : {toys::kind::hammer, toys::kind::skiff}) {
+        const auto walk = a_walk(5, ticks);
+        const auto inside = play_struck(walk, k, false);
+        const auto outside = play_struck(walk, k, true);
+        // (A fight that is over before the 2,000 ticks are is over at the same tick in both.)
+        EXPECT_EQ(inside.done, outside.done);
+        EXPECT_GE(inside.marks.size(), 1u);
+        EXPECT_EQ(inside.marks, outside.marks) << "the hash at every mark";
+        EXPECT_EQ(inside.state, outside.state);
+        EXPECT_EQ(inside.where, outside.where);
+        // (The picture and the length of a fight are those of a fight that is still going.)
+        if (inside.done) {
+            EXPECT_NE(inside.picture, outside.picture) << "it did look from somewhere else";
+            EXPECT_NE(inside.marks.front().hash, inside.marks.back().hash) << "a fight";
+        }
+        struck = struck || outside.was_struck;
+    }
+    // (The ship's own flash is part of the hash, and the one thing a view from outside could
+    // count down: it was set every 50 ticks and still held at the marks, so the equal hashes above
+    // are about it too.)
+    EXPECT_TRUE(struck) << "the ship was struck in a fight";
 }
 
 namespace {
