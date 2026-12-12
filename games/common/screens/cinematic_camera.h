@@ -50,14 +50,34 @@
 //    fro for ever (it is never moved in a jump).
 //  * `chase`: the camera is `at` from a lagged copy of the ship: a place and an attitude that
 //    follow the ship's late (`place_lag` and `turn_lag`, hundredths of a second). Each tick the
-//    lagged place closes a fixed share of what is left of the gap to the ship (on each axis) and
-//    the lagged attitude a fixed share of the angle that is left (about the one axis that
-//    carries the ship's nose to where it is now, and about its nose for the part that is a twist);
-//    the share is the one that closes all but a sixty-fourth of any gap in the lag (and at least
-//    one fine unit, or one unit of angle, a tick, so that it closes it all in the end). It never
-//    overshoots (a step is never more than what is left) and has no oscillation. A lag of 0 is
-//    the ship itself. The ship leaves the middle of the picture while it is turning and comes
+//    lagged place closes a fixed share of what is left of the gap to where it is aimed (on each
+//    axis) and the lagged attitude a fixed share of the angle that is left (about the one axis
+//    that carries the ship's nose to where it is now, and about its nose for the part that is a
+//    twist); the share is the one that closes all but a sixty-fourth of any gap in the lag (and at
+//    least one fine unit, or one unit of angle, a tick, so that it closes it all in the end). It
+//    never overshoots (a step is never more than what is left) and has no oscillation. A lag of 0
+//    is the ship itself. The ship leaves the middle of the picture while it is turning and comes
 //    back as the lag runs out. The camera aims at `look_at`, in the lagged frame.
+//    The place is aimed at the ship led on by what the filter would trail behind it at the ship's
+//    speed (its speed as it moved between the steps, itself followed late by the place's lag, and
+//    at once where the ship slows by more than a quarter): at a steady speed the filter trails by
+//    nothing, so the camera keeps `at` from the ship however fast it goes (a plain filter would
+//    trail it by the speed times a quarter of the lag, and the ship would drift away as it sped up
+//    and come back as it slowed). The lag is then how late the camera is to follow a change: when
+//    the ship speeds up the camera falls behind it by at most about a tenth of the change in
+//    speed times the lag, and comes back as the lag runs out; when it slows the camera is with
+//    it. A move of more than 65536 fine units (256 units) in a tick is a ship set down elsewhere
+//    and no speed: the gap is closed as the filter always closed it.
+//    The attitude is led in the same way: the ship's turn between the steps, in its own axes, is
+//    a rate (taken a quarter of the way a tick, so that a mouse's turns that the fight applies
+//    once a frame, 4 or 5 ticks apart, are a steady rate), followed late by the turn's lag; the
+//    lagged attitude is aimed at the ship's turned on by that rate times the ticks of the lag, so
+//    a steady turn leaves the camera at the angle the view says, and the lag is how late it is
+//    to follow a change of the rate. When the rate falls by more than a quarter (against the
+//    fastest of the last five ticks') the lead is cut to it; the turn of a stop is told from the
+//    gap between two turns after five ticks, in which the camera goes on by about three ticks'
+//    turn (at the default lag). A turn of more than a sixteenth of a turn in a tick is an
+//    attitude the ship was put in, and is a gap to close.
 //  * `flyby`: when the view is chosen (and again when the ship is more than `replace_beyond` units
 //    from the camera) the camera is put `ahead`, `side` and `up` units from the ship along the
 //    ship's axes as they are then, and left still in the world; it turns to keep the ship (the
@@ -98,6 +118,8 @@
 #include "games/common/combat/wide/wide_world.h"
 #include "games/common/screens/cinematic_layout.h"
 
+#include <array>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <span>
@@ -172,15 +194,26 @@ private:
 
     void start(const camera_snapshot& now);
     void ease(const camera_snapshot& now);
+    void follow_turn(const combat::wide::vec64& rate, std::uint64_t share);
 
     cinematic_view view_;
     int tick0_ = 0, rate_ = default_ticks_per_second;
     bool ready_ = false;
     int last_tick_ = 0;
     combat::wide::free_eye eye_;
-    // The chase's lagged ship.
+    // The chase's lagged ship, where the ship was at the last step, and the speed (Q16 fine units a
+    // tick) the lagged place is led by, once there is one.
     combat::wide::vec64 lag_at_;
     combat::wide::mat lag_att_ = combat::wide::identity();
+    combat::wide::vec64 prev_at_, speed_;
+    bool speed_known_ = false;
+    // The attitude at the last step, the ship's turn rate in its own axes (Q8 angle units a
+    // tick), the rate the lagged attitude is led by, and the last few rates (see `follow_turn`).
+    combat::wide::mat prev_att_ = combat::wide::identity();
+    combat::wide::vec64 turn_, turn_lead_;
+    std::array<combat::wide::vec64, 5> turn_ring_{};
+    std::size_t turn_at_ = 0;
+    bool turn_known_ = false;
     // The flyby's place in the world.
     bool placed_ = false;
     combat::wide::vec64 fly_at_;

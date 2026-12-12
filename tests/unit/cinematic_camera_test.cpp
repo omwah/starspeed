@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdlib>
 #include <cstdint>
 #include <gtest/gtest.h>
 #include <limits>
@@ -531,24 +532,296 @@ TEST(CinematicCamera, ChaseAttitudeSwingsLateAndSettlesWithoutOvershoot) {
     }
 }
 
-TEST(CinematicCamera, ChaseKeepsTheShipsOffsetWhileItMoves) {
-    // A ship flying steadily east: the camera trails it by a steady gap along its path and never
-    // gets ahead of it.
+namespace {
+/// How far (fine units, each axis) the chase's camera may be from the place it is to keep once it
+/// has settled: the filter closes at least a unit a tick and gets within 1 / share (about 35) of
+/// a speed it is led by.
+constexpr std::int64_t settled_within = 64;
+
+/// A ship that flies at `per_tick` fine units a tick on each axis from `ship_at`, at tick `tick`.
+wide::vec flown(const wide::vec& per_tick, int tick) {
+    return {static_cast<std::int32_t>(ship_at.x + per_tick.x * tick),
+            static_cast<std::int32_t>(ship_at.y + per_tick.y * tick),
+            static_cast<std::int32_t>(ship_at.z + per_tick.z * tick)};
+}
+
+/// The most any one axis of `a` is from `b`.
+std::int64_t apart(const wide::vec& a, const wide::vec& b) {
+    return std::max({std::abs(std::int64_t{a.x} - b.x), std::abs(std::int64_t{a.y} - b.y),
+                     std::abs(std::int64_t{a.z} - b.z)});
+}
+
+/// A ship at (x, ship's y and z) as a place.
+wide::vec along_x(std::int64_t x) {
+    return {static_cast<std::int32_t>(x), ship_at.y, ship_at.z};
+}
+} // namespace
+
+TEST(CinematicCamera, ChaseKeepsTheViewsOffsetFromAShipThatFliesAtAnySteadySpeed) {
+    // The camera is 1000 units behind the ship and 300 above, whatever the ship's speed: a filter
+    // that lagged the ship's place alone would trail it by the speed times its time constant (a
+    // quarter of the lag: 8.4 ticks at 50 hundredths of a second), from 7 units at 1 a tick to
+    // 1850 at 250.
+    for (const int units : {1, 10, 60, 250}) {
+        for (const bool east : {true, false}) {
+            cinematic_camera camera;
+            camera.reset(chase_view(50, 30), 0, 70);
+            // East: the ship's nose along its way, to the world's +x. Else the ship holds its
+            // attitude and goes sideways and up, as the thrusters may take it.
+            const wide::vec per_tick = east ? wide::vec{units * 256, 0, 0}
+                                            : wide::vec{-units * 256, units * 128, units * 64};
+            for (int tick = 0; tick < 400; ++tick) {
+                const auto at = flown(per_tick, tick);
+                camera.step(snap(tick, at, east ? heading_east() : wide::identity()));
+                const wide::vec want =
+                    east ? plus_units(at, -1000, 0, 300) : plus_units(at, 0, -1000, 300);
+                EXPECT_LE(apart(camera.eye().at, want), settled_within)
+                    << units << (east ? " east " : " sideways ") << tick;
+            }
+        }
+    }
+}
+
+TEST(CinematicCamera, ChaseSpeedingUpFallsBehindByLessThanAThirdOfTheChangeTimesTheLagAndCatchesUp) {
+    // At rest, then 50 ticks of 2 units a tick more each tick (to 100 units a tick), then steady,
+    // flying east: the camera falls behind along the way, by less than the step response of a
+    // filter led by a speed that follows late (0.37 of the change in speed times the filter's time
+    // constant, a quarter of the lag, 8.4 ticks here: the change is made over 50 ticks, so less),
+    // and comes back to its place.
     cinematic_camera camera;
     camera.reset(chase_view(50, 30), 0, 70);
-    wide::vec at = ship_at;
-    std::int64_t last_gap = 0;
-    for (int tick = 0; tick < 300; ++tick) {
-        at.x += 100 * 256;
+    std::int64_t x = ship_at.x, speed = 0, deepest = 0;
+    for (int tick = 0; tick < 900; ++tick) {
+        if (tick >= 100 && tick < 150)
+            speed += 2 * 256;
+        x += speed;
+        const auto at = along_x(x);
         camera.step(snap(tick, at, heading_east()));
-        // The camera is 1000 units behind the ship's centre along the path (-x), which is the
-        // lagged ship's place less 1000 units; so it is 1000 units behind where the ship was.
-        const std::int64_t gap = at.x - 1000 * 256 - camera.eye().at.x;
-        EXPECT_GE(gap, 0) << tick;
-        last_gap = gap;
+        const std::int64_t behind = (at.x - 1000 * 256) - camera.eye().at.x;
+        deepest = std::max(deepest, behind);
+        EXPECT_GE(behind, -settled_within) << tick; // never ahead of its place
+        if (tick < 100)
+            EXPECT_LE(apart(camera.eye().at, plus_units(at, -1000, 0, 300)), settled_within);
     }
-    EXPECT_GT(last_gap, 0);
-    EXPECT_LT(last_gap, 100 * 256 * 14);
+    EXPECT_GT(deepest, 100 * 256); // it did fall behind
+    EXPECT_LT(deepest, 100 * 256 * 9 * 37 / 100);
+    // (After 750 ticks it is back.)
+    EXPECT_LE(apart(camera.eye().at, plus_units(along_x(x), -1000, 0, 300)), settled_within);
+}
+
+TEST(CinematicCamera, ChaseSlowingOrStoppingKeepsWithTheShipAndNeverRunsOnPastIt) {
+    // Flying east at 100 units a tick, the ship stops dead (and, in the second run, slows to a
+    // third of its speed): the camera is where it would be for the ship at once, not carried on
+    // ahead of it by the speed it had.
+    for (const int slowed_to : {0, 33}) {
+        cinematic_camera camera;
+        camera.reset(chase_view(50, 30), 0, 70);
+        std::int64_t x = ship_at.x;
+        for (int tick = 0; tick < 700; ++tick) {
+            x += (tick < 300 ? 100 : slowed_to) * 256;
+            const auto at = along_x(x);
+            camera.step(snap(tick, at, heading_east()));
+            const std::int64_t ahead = camera.eye().at.x - (at.x - 1000 * 256);
+            EXPECT_LE(ahead, settled_within) << slowed_to << " " << tick;
+            if (tick < 300 || tick >= 300 + 8 * 35)
+                EXPECT_LE(std::abs(ahead), settled_within) << slowed_to << " " << tick;
+        }
+    }
+}
+
+TEST(CinematicCamera, ChaseTurningSwingsLateAndSettlesOnTheOffsetWhileTheShipFliesOn) {
+    // Flying east at 50 units a tick with its nose east (the camera behind it, to the west), the
+    // ship turns its nose to the north at tick 300 and flies on east: the camera swings after the
+    // nose, 30 hundredths of a second late, and settles 1000 units south of the ship.
+    cinematic_camera camera;
+    camera.reset(chase_view(50, 30), 0, 70);
+    std::int64_t previous_off = -1;
+    for (int tick = 0; tick < 700; ++tick) {
+        const wide::vec at = flown({50 * 256, 0, 0}, tick);
+        const bool turned = tick >= 300;
+        camera.step(snap(tick, at, turned ? wide::identity() : heading_east()));
+        const wide::vec want =
+            turned ? plus_units(at, 0, -1000, 300) : plus_units(at, -1000, 0, 300);
+        const std::int64_t off = apart(camera.eye().at, want);
+        if (tick < 300)
+            EXPECT_LE(off, settled_within) << tick;
+        if (tick == 302)
+            EXPECT_GT(off, 50 * 256); // late: still near where it was
+        if (tick > 302) // and it comes in without going back out
+            EXPECT_LE(off, previous_off + 1) << tick;
+        if (tick >= 300 + 8 * 21 + 20)
+            EXPECT_LE(off, settled_within) << tick;
+        previous_off = off;
+    }
+}
+
+TEST(CinematicCamera, ChaseBendingTheCourseIsBoundedAndSettles) {
+    // The ship's way turns from east to north at 100 units a tick (a change of 141 units a tick):
+    // the camera is off its place by at most 0.37 of that times the filter's time constant (a
+    // quarter of the lag), and then is back on it.
+    cinematic_camera camera;
+    camera.reset(chase_view(50, 30), 0, 70);
+    std::int64_t x = ship_at.x, y = ship_at.y, worst = 0;
+    for (int tick = 0; tick < 900; ++tick) {
+        (tick < 200 ? x : y) += 100 * 256;
+        const wide::vec at{static_cast<std::int32_t>(x), static_cast<std::int32_t>(y), ship_at.z};
+        camera.step(snap(tick, at));
+        const std::int64_t off = apart(camera.eye().at, plus_units(at, 0, -1000, 300));
+        worst = std::max(worst, off);
+        if (tick < 200 || tick >= 200 + 8 * 35)
+            EXPECT_LE(off, settled_within) << tick;
+    }
+    EXPECT_GT(worst, 1000 * 256 / 10);
+    EXPECT_LT(worst, 141 * 256 * 9 * 37 / 100);
+}
+
+TEST(CinematicCamera, ChaseNeverComesNearerTheShipThanTheViewsOffsetWhileItSpeedsUpAndStops) {
+    // With the ship's own hull (a sphere of 600 units) in the list of hulls to keep out of, the
+    // camera stays the offset's distance (1044 units) from the ship or more at every tick of a run
+    // up to speed, a cruise and a stop: it is never in the hull and never has to be moved out.
+    auto view = chase_view(50, 30);
+    view.avoid_hulls = true;
+    cinematic_camera camera;
+    camera.reset(view, 0, 70);
+    std::int64_t x = ship_at.x, speed = 0;
+    for (int tick = 0; tick < 900; ++tick) {
+        if (tick >= 50 && tick < 100)
+            speed += 4 * 256;
+        if (tick == 500)
+            speed = 0;
+        x += speed;
+        const auto at = along_x(x);
+        const std::array<camera_hull, 1> hulls{camera_hull{at, heading_east(), nullptr, 600, true}};
+        auto s = snap(tick, at, heading_east());
+        s.hulls = hulls;
+        camera.step(s);
+        const auto d = std::sqrt(std::pow(double(camera.eye().at.x) - at.x, 2) +
+                                 std::pow(double(camera.eye().at.y) - at.y, 2) +
+                                 std::pow(double(camera.eye().at.z) - at.z, 2));
+        EXPECT_GE(d, std::sqrt(1000.0 * 1000 + 300.0 * 300) * 256 - 64) << tick;
+    }
+}
+
+TEST(CinematicCamera, ChaseTakesTheMoveOfAShipSetDownAsAGapAndNotASpeed) {
+    // A ship set down 300 units off (more than a ship flies in a tick) while it holds still: the
+    // camera closes the gap as the filter always did, with no run on past the place.
+    cinematic_camera camera;
+    camera.reset(chase_view(50, 30), 0, 70);
+    const auto after = plus_units(ship_at, 300, 0, 0);
+    for (int tick = 0; tick < 300; ++tick) {
+        camera.step(snap(tick, tick < 50 ? ship_at : after));
+        EXPECT_LE(camera.eye().at.x, plus_units(after, 0, -1000, 300).x) << tick;
+    }
+    EXPECT_EQ(camera.eye().at, plus_units(after, 0, -1000, 300));
+}
+
+namespace {
+/// The ship's attitude after a heading of `turns` of a whole turn (to the right), as 2^32 to the
+/// turn; `heading` is how many such units it has turned.
+wide::mat heading_of(std::int64_t units) {
+    return wide::from_angles(static_cast<std::uint32_t>(units), 0, 0);
+}
+
+/// How far (degrees, signed: positive is ahead in the turn to the right) the chase's camera is
+/// round the ship from where it keeps `at` in the ship's axes (1000 units behind, 300 up), for a
+/// ship that has turned `units` of 2^32 to the turn. The camera's horizontal bearing from the
+/// ship is counted from +y toward +x, like a heading.
+double swing_degrees(const wide::free_eye& eye, const wide::vec& ship, std::int64_t units) {
+    const double bearing = std::atan2(double(eye.at.x) - ship.x, double(eye.at.y) - ship.y);
+    const double kept = 2.0 * pi * double(units) / 4294967296.0 + pi;
+    double gap = (bearing - kept) * 180.0 / pi;
+    while (gap > 180)
+        gap -= 360;
+    while (gap < -180)
+        gap += 360;
+    return gap;
+}
+
+/// `degrees` a tick, in units of 2^32 to the turn.
+std::int64_t units_of(double degrees) {
+    return std::llround(degrees / 360.0 * 4294967296.0);
+}
+} // namespace
+
+TEST(CinematicCamera, ChaseKeepsTheViewsAngleToAShipThatTurnsAtAnySteadyRate) {
+    // The camera is round the ship at the angle the view says (behind it) however fast it turns
+    // (here at the rate of a mouse swept steadily): a filter that lagged the attitude alone would
+    // hold the camera back by the rate times its time constant (a quarter of the lag: 5 ticks at
+    // 30 hundredths of a second): 0.2 degrees at 0.05 degrees a tick, 12 degrees at 3.
+    for (const double rate : {0.05, 0.3, 1.0, 3.0}) {
+        cinematic_camera camera;
+        camera.reset(chase_view(50, 30), 0, 70);
+        double worst = 0;
+        for (int tick = 0; tick < 400; ++tick) {
+            const auto units = units_of(rate) * tick;
+            camera.step(snap(tick, ship_at, heading_of(units)));
+            const double gap = swing_degrees(camera.eye(), ship_at, units);
+            worst = std::max(worst, std::abs(gap));
+            EXPECT_NEAR(gap, 0.0, 0.05) << rate << " degrees a tick, tick " << tick;
+        }
+        EXPECT_LT(worst, 0.05) << rate;
+    }
+}
+
+TEST(CinematicCamera, ChaseTurnStartingAndStoppingSwingsLateAndOvershootsBySomeTicksAtMost) {
+    // A steady turn of a degree a tick from tick 100 to 250, then none: the camera falls behind
+    // when the turn starts, by less than the rate times the filter's time constant (a quarter of
+    // the lag, 5 ticks) and then catches up; when the turn stops it goes on for the few ticks the
+    // stop takes to be told from a gap between a mouse's turns (by three ticks of the turn at
+    // most, 2 degrees here), and comes back to the ship's heading.
+    constexpr double rate = 1.0;
+    cinematic_camera camera;
+    camera.reset(chase_view(50, 30), 0, 70);
+    std::int64_t units = 0;
+    double behind = 0, ahead = 0;
+    for (int tick = 0; tick < 700; ++tick) {
+        if (tick >= 100 && tick < 250)
+            units += units_of(rate);
+        camera.step(snap(tick, ship_at, heading_of(units)));
+        const double gap = swing_degrees(camera.eye(), ship_at, units);
+        behind = std::min(behind, gap);
+        ahead = std::max(ahead, gap);
+        if (tick < 100 || tick >= 250 + 8 * 21)
+            EXPECT_NEAR(gap, 0.0, 0.05) << tick;
+    }
+    EXPECT_LT(behind, -1.0) << "it fell behind a little";
+    EXPECT_GT(behind, -rate * 5 * 0.45);
+    EXPECT_LT(ahead, 3 * rate);
+}
+
+TEST(CinematicCamera, ChaseTurnThatComesOnlyAtTheFramesIsASteadyTurnToTheCamera) {
+    // A mouse's turn is applied by the fight at its frames, 4 or 5 ticks apart (5, 5, 4, ...): the
+    // ship's attitude jumps at those ticks and stays between. At 0.3 degrees a tick (1.4 degrees
+    // a frame) the camera's angle changes at every tick, never goes back, and is never more than
+    // a little over half a frame's turn from where the ship is (the plain filter: more than a
+    // whole one).
+    constexpr double rate = 0.3;
+    constexpr std::array<int, 3> spacing{5, 5, 4};
+    cinematic_camera camera;
+    camera.reset(chase_view(50, 30), 0, 70);
+    std::int64_t units = 0;
+    int next = 0, which = 0;
+    double last = 0;
+    for (int tick = 0; tick < 500; ++tick) {
+        if (tick == next) {
+            const int span = spacing[static_cast<std::size_t>(which++ % 3)];
+            units += units_of(rate * span);
+            next += span;
+        }
+        camera.step(snap(tick, ship_at, heading_of(units)));
+        const double gap = swing_degrees(camera.eye(), ship_at, units);
+        // (The camera's own bearing, to see which way it moves.)
+        const double bearing = std::atan2(double(camera.eye().at.x) - ship_at.x,
+                                          double(camera.eye().at.y) - ship_at.y);
+        double moved = bearing - last;
+        if (moved < -pi)
+            moved += 2 * pi;
+        if (tick >= 100) {
+            EXPECT_GT(moved, 0.0) << "turns every tick, tick " << tick;
+            EXPECT_LT(std::abs(gap), rate * 4.67 * 0.6) << tick;
+        }
+        last = bearing;
+    }
 }
 
 TEST(CinematicCamera, ChaseDoesNotDependOnTheFrameRate) {
