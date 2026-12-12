@@ -501,6 +501,76 @@ TEST(two_plane, planes_of_mismatched_sizes_composite_and_copy_only_what_they_hol
     r.restore(cut); // (not whole: nothing put back)
 }
 
+/// The composite as it is told: each pixel in its palette colour or its own, opaque; black where
+/// the planes hold none.
+std::vector<std::uint8_t> composite_by_the_book(const frame_planes& f) {
+    const auto w = static_cast<std::size_t>(std::max(0, f.width));
+    const auto h = static_cast<std::size_t>(std::max(0, f.height));
+    std::vector<std::uint8_t> out(w * h * 4, 0);
+    for (std::size_t i = 0; i < w * h; ++i)
+        out[i * 4 + 3] = 255;
+    for (std::size_t i = 0; i < f.pixel_count(); ++i) {
+        if (f.indexed[i]) {
+            const auto c = f.pal.colors[f.index[i]];
+            out[i * 4] = c.r, out[i * 4 + 1] = c.g, out[i * 4 + 2] = c.b;
+        } else {
+            for (std::size_t c = 0; c < 3; ++c)
+                out[i * 4 + c] = f.rgba[i * 4 + c];
+        }
+    }
+    return out;
+}
+
+TEST(two_plane, the_composite_into_a_kept_picture_is_the_one_told_whatever_the_picture_held_before) {
+    std::mt19937 rng(7);
+    const auto byte = [&rng] { return static_cast<std::uint8_t>(rng() & 0xFF); };
+    content::image kept;
+    // Sizes that grow, shrink and stay, planes whole and cut short, and a picture that held
+    // other pixels before each time.
+    for (const auto [w, h, cut_to] : {std::array{13, 7, -1}, std::array{13, 7, 40}, std::array{5, 3, -1},
+                                      std::array{40, 25, 300}, std::array{40, 25, -1}, std::array{0, 4, -1}}) {
+        frame_planes f;
+        f.width = w, f.height = h;
+        const auto n = static_cast<std::size_t>(w * h);
+        for (std::size_t i = 0; i < n; ++i) {
+            f.index.push_back(byte());
+            f.indexed.push_back(rng() & 1);
+            for (int c = 0; c < 4; ++c)
+                f.rgba.push_back(byte()); // (any alpha: the picture is opaque)
+        }
+        for (auto& colour : f.pal.colors)
+            colour = {byte(), byte(), byte()};
+        if (cut_to >= 0 && static_cast<std::size_t>(cut_to) < n) {
+            f.index.resize(static_cast<std::size_t>(cut_to));
+            f.rgba.resize(static_cast<std::size_t>(cut_to) * 4 + 4);
+        }
+        f.composite_into(kept);
+        EXPECT_EQ(kept.width, w);
+        EXPECT_EQ(kept.height, h);
+        EXPECT_EQ(kept.format, content::pixel_format::rgba8);
+        EXPECT_FALSE(kept.pal);
+        EXPECT_EQ(kept.pixels, composite_by_the_book(f)) << w << "x" << h << " cut to " << cut_to;
+        EXPECT_EQ(f.composite().pixels, kept.pixels);
+    }
+}
+
+TEST(two_plane, the_screen_picture_follows_the_page_frame_after_frame) {
+    two_plane_renderer r(2, {16, 8, core::layout_space::pixel_shape::square});
+    r.set_palette(0, ramp());
+    r.clear(0, 3);
+    r.draw_sprite({}, 1, 1, rgba_picture(3, 3, {10, 20, 30, 255}));
+    r.draw_sprite({}, 5, 2, rgba_picture(2, 2, {200, 100, 50, 90}));
+    EXPECT_EQ(r.screen_image().pixels, composite_by_the_book(r.planes()));
+    // The next frame is another picture, over what the last one had.
+    r.clear(0, 9);
+    r.draw_sprite({}, 8, 4, rgba_picture(4, 2, {1, 2, 3, 255}));
+    r.set_palette(0, ramp());
+    EXPECT_EQ(r.screen_image().pixels, composite_by_the_book(r.planes()));
+    r.begin_frame({20, 10, core::layout_space::pixel_shape::square});
+    EXPECT_EQ(r.screen_image().width, 40);
+    EXPECT_EQ(r.screen_image().pixels, composite_by_the_book(r.planes()));
+}
+
 TEST(two_plane,
      a_rule_for_the_pixels_to_a_unit_follows_each_space_and_makes_the_pages_again_when_it_changes) {
     two_plane_renderer r(1);

@@ -3,8 +3,11 @@
 #include "render/raster.h"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
+#include <span>
 #include <stdexcept>
 #include <utility>
 #include <vector>
@@ -32,26 +35,58 @@ std::size_t frame_planes::pixel_count() const {
     return std::min({size, index.size(), indexed.size(), rgba.size() / 4});
 }
 
-content::image frame_planes::composite() const {
-    content::image out;
+namespace {
+
+/// The palette as 32-bit pixels (red, green, blue, opaque, in that order in memory), to be looked
+/// up a pixel at a time.
+std::array<std::uint32_t, 256> palette_pixels(const content::palette& pal) {
+    std::array<std::uint32_t, 256> table;
+    for (std::size_t c = 0; c < table.size(); ++c) {
+        const auto colour = pal.colors[c];
+        const std::uint8_t bytes[4] = {colour.r, colour.g, colour.b, 255};
+        std::memcpy(&table[c], bytes, sizeof bytes);
+    }
+    return table;
+}
+
+/// The planes of a `width` x `height` frame composited into `out`, kept in place (resized, not
+/// made again): each pixel in its palette colour or its own, opaque; black where the planes hold
+/// no pixel (they may be shorter than the frame).
+void composite_planes(int width, int height, std::span<const std::uint8_t> index,
+                      std::span<const std::uint8_t> indexed, std::span<const std::uint8_t> rgba,
+                      const content::palette& pal, content::image& out) {
     out.width = std::max(0, width);
     out.height = std::max(0, height);
     out.format = content::pixel_format::rgba8;
-    out.pixels.resize(static_cast<std::size_t>(out.width) * static_cast<std::size_t>(out.height) *
-                      4);
-    for (std::size_t i = 0; i < out.pixels.size() / 4; ++i)
-        out.pixels[i * 4 + 3] = 255;
-    const auto count = pixel_count();
+    out.pal.reset();
+    const auto total = static_cast<std::size_t>(out.width) * static_cast<std::size_t>(out.height);
+    out.pixels.resize(total * 4);
+    const auto count = std::min({total, index.size(), indexed.size(), rgba.size() / 4});
+    const auto table = palette_pixels(pal);
+    auto* dst = out.pixels.data();
     for (std::size_t i = 0; i < count; ++i) {
-        auto* d = &out.pixels[i * 4];
         if (indexed[i]) {
-            const auto c = pal.colors[index[i]];
-            d[0] = c.r, d[1] = c.g, d[2] = c.b;
+            std::memcpy(dst + i * 4, &table[index[i]], 4);
         } else {
-            d[0] = rgba[i * 4], d[1] = rgba[i * 4 + 1], d[2] = rgba[i * 4 + 2];
+            std::memcpy(dst + i * 4, rgba.data() + i * 4, 4);
+            dst[i * 4 + 3] = 255;
         }
-        d[3] = 255;
     }
+    for (std::size_t i = count; i < total; ++i) {
+        const std::uint8_t black[4] = {0, 0, 0, 255};
+        std::memcpy(dst + i * 4, black, sizeof black);
+    }
+}
+
+} // namespace
+
+void frame_planes::composite_into(content::image& out) const {
+    composite_planes(width, height, index, indexed, rgba, pal, out);
+}
+
+content::image frame_planes::composite() const {
+    content::image out;
+    composite_into(out);
     return out;
 }
 
@@ -471,7 +506,9 @@ std::span<const std::uint8_t> two_plane_renderer::colours(page_id id) const {
 }
 
 const content::image& two_plane_renderer::screen_image() {
-    screen_image_ = planes(0).composite();
+    // (Composited from the page where it is, into the picture kept from the last frame.)
+    const auto& pg = page(0);
+    composite_planes(pg.width, pg.height, pg.index, pg.indexed, pg.rgba, palette_, screen_image_);
     return screen_image_;
 }
 

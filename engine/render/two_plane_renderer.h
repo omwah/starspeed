@@ -38,6 +38,9 @@ struct frame_planes {
     /// The frame as it is shown: each pixel in its palette colour or its own, fully opaque
     /// (black where the planes hold none).
     content::image composite() const;
+    /// The same, into `out`: its pixels are kept (resized, and all written), so that a frame made
+    /// after another does not make its picture afresh.
+    void composite_into(content::image& out) const;
 };
 
 /// The truecolour renderer: pictures of any size, `pixels_per_unit` pixels to a unit of the
