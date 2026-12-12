@@ -702,12 +702,14 @@ read_trade_page_record(std::string_view text, const std::string& file, std::size
         l.extra_buttons = r.extra_buttons(in.at("extra_buttons"), "extra_buttons", true, most_extra_buttons);
     if (in.contains("scroll_arrows")) {
         const auto& s = in.at("scroll_arrows");
-        if (r.object(s, "scroll_arrows", {"arrow", "dim"}, {"fill"})) {
+        if (r.object(s, "scroll_arrows", {"arrow", "dim"}, {"fill", "outline"})) {
             trade_page_layout::arrow_look look;
             look.arrow = r.colour(s.at("arrow"), "scroll_arrows.arrow");
             look.dim = r.colour(s.at("dim"), "scroll_arrows.dim");
             if (s.contains("fill"))
                 look.fill = r.colour(s.at("fill"), "scroll_arrows.fill");
+            if (s.contains("outline"))
+                look.outline = r.colour(s.at("outline"), "scroll_arrows.outline");
             l.arrows = look;
         }
     }

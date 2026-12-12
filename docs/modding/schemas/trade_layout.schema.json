@@ -43,7 +43,8 @@
       "properties": {
         "arrow": {"description": "The colour of an arrow that has more its way.", "$ref": "#/$defs/colour"},
         "dim": {"description": "The colour of an arrow that has nothing more its way.", "$ref": "#/$defs/colour"},
-        "fill": {"description": "The colour behind an arrow; without it the picture shows through.", "$ref": "#/$defs/colour"}
+        "fill": {"description": "The colour behind an arrow; without it the picture shows through.", "$ref": "#/$defs/colour"},
+        "outline": {"description": "The colour of an outline one unit wide round each arrow's head (a lit one and a dim one), drawn under the head, to keep it readable where the picture shows through. Without it the head has no outline.", "$ref": "#/$defs/colour"}
       }
     },
     "space": {

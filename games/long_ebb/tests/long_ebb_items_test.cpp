@@ -458,6 +458,17 @@ TEST(long_ebb_items, the_trade_page_lists_every_loose_thing_and_the_ones_not_bou
     EXPECT_TRUE(json_of("layouts/trade.json").at("take_back").get<bool>());
 }
 
+TEST(long_ebb_items, the_trade_pages_scroll_arrows_show_the_picture_through_with_a_dark_outline) {
+    // (No solid block behind an arrow: the backdrop shows through, and the yellow head is kept
+    // readable on its rust-coloured frame by an outline of the darkest grey, entry 1.)
+    const auto arrows = json_of("layouts/trade.json").at("scroll_arrows");
+    EXPECT_FALSE(arrows.contains("fill"));
+    ASSERT_TRUE(arrows.contains("outline"));
+    EXPECT_EQ(arrows.at("outline").get<int>(), 1);
+    EXPECT_NE(arrows.at("outline"), arrows.at("arrow"));
+    EXPECT_NE(arrows.at("outline"), arrows.at("dim"));
+}
+
 TEST(long_ebb_items, every_item_has_a_line_on_the_trade_page_that_fits_the_message_area) {
     SKIP_WITHOUT_LARGE_FILES();
     play game("starspeed_long_ebb_items_trade_lines");

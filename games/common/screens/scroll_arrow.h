@@ -18,4 +18,16 @@ inline void draw_scroll_arrow(render::renderer& r, const render::view& v, const 
     }
 }
 
+/// The same head with an outline of one unit round its triangle, in `outline`, drawn first so the
+/// head lies on top of it: the head set one unit out in each of the eight ways.
+inline void draw_scroll_arrow_outlined(render::renderer& r, const render::view& v,
+                                       const render::pen& pen, const render::pen& outline, int x0,
+                                       int y0, int x1, int y1, bool up) {
+    for (int dy = -1; dy <= 1; ++dy)
+        for (int dx = -1; dx <= 1; ++dx)
+            if (dx != 0 || dy != 0)
+                draw_scroll_arrow(r, v, outline, x0 + dx, y0 + dy, x1 + dx, y1 + dy, up);
+    draw_scroll_arrow(r, v, pen, x0, y0, x1, y1, up);
+}
+
 } // namespace starspeed::games::screens

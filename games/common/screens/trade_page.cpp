@@ -216,8 +216,12 @@ void trade_page::draw_arrows(render::renderer& r, const state& s) const {
             // (The head is about three times as wide as it is high: it is kept inside the area.)
             const int high = std::min(a.y1 - a.y0 + 1, (a.x1 - a.x0 + 1) / 2);
             const int top = a.y0 + (a.y1 - a.y0 + 1 - high) / 2;
-            draw_scroll_arrow(r, v, pen_of(live ? l.arrows->arrow : l.arrows->dim), a.x0, top, a.x1,
-                              top + high - 1, up);
+            const auto head = pen_of(live ? l.arrows->arrow : l.arrows->dim);
+            if (l.arrows->outline >= 0)
+                draw_scroll_arrow_outlined(r, v, head, pen_of(l.arrows->outline), a.x0, top, a.x1,
+                                           top + high - 1, up);
+            else
+                draw_scroll_arrow(r, v, head, a.x0, top, a.x1, top + high - 1, up);
         }
     };
     list(0, player_items(*s.session, false).size(), s.left_offset);

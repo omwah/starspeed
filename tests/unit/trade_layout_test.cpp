@@ -392,6 +392,8 @@ json record_json(const trade_page::assets& a) {
         out["scroll_arrows"] = {{"arrow", l.arrows->arrow}, {"dim", l.arrows->dim}};
         if (l.arrows->fill >= 0)
             out["scroll_arrows"]["fill"] = l.arrows->fill;
+        if (l.arrows->outline >= 0)
+            out["scroll_arrows"]["outline"] = l.arrows->outline;
     }
     if (!l.extra_buttons.empty()) {
         out["extra_buttons"] = json::array();
@@ -2038,7 +2040,7 @@ TEST(trade_layout, the_keys_walk_from_a_list_onto_the_table_and_take_entries_bac
 
 namespace {
 
-constexpr int arrow_lit = 200, arrow_dim = 201, arrow_back = 202;
+constexpr int arrow_lit = 200, arrow_dim = 201, arrow_back = 202, arrow_edge = 203;
 
 trade_page_layout arrowed_layout() {
     auto l = test_layout();
@@ -2113,6 +2115,95 @@ TEST(trade_page_record, a_page_may_show_its_lists_scroll_arrows) {
         change(j);
         EXPECT_FALSE(games::screens::read_trade_page_record(j.dump(), "t")) << j["scroll_arrows"];
     }
+}
+
+TEST(trade_page_record, a_page_may_outline_its_scroll_arrows_with_a_colour) {
+    auto l = arrowed_layout();
+    l.arrows->outline = arrow_edge;
+    const auto with = record_json(test_assets(l));
+    ASSERT_EQ(with.at("scroll_arrows").at("outline"), arrow_edge);
+    const auto read = games::screens::read_trade_page_record(with.dump(), "t");
+    ASSERT_TRUE(read) << read.error().message;
+    ASSERT_TRUE(read->layout.arrows);
+    EXPECT_EQ(read->layout.arrows->outline, arrow_edge);
+    EXPECT_EQ(record_json(*read), with);
+    // Without the key there is none, and the other values are as they were.
+    const auto plain = games::screens::read_trade_page_record(
+        record_json(test_assets(arrowed_layout())).dump(), "t");
+    ASSERT_TRUE(plain) << plain.error().message;
+    EXPECT_EQ(plain->layout.arrows->outline, -1);
+    EXPECT_EQ(plain->layout.arrows->fill, arrow_back);
+    // The edges of a palette entry are allowed; past them, or of another kind, it is refused.
+    for (const int colour : {0, 255}) {
+        auto j = with;
+        j["scroll_arrows"]["outline"] = colour;
+        const auto edge = games::screens::read_trade_page_record(j.dump(), "t");
+        ASSERT_TRUE(edge) << colour << ": " << edge.error().message;
+        EXPECT_EQ(edge->layout.arrows->outline, colour);
+    }
+    for (const auto& bad :
+         {json(256), json(-1), json("dark"), json(1.5), json(true), json::array()}) {
+        auto j = with;
+        j["scroll_arrows"]["outline"] = bad;
+        const auto refused = games::screens::read_trade_page_record(j.dump(), "t");
+        ASSERT_FALSE(refused) << bad;
+        EXPECT_NE(refused.error().message.find("scroll_arrows.outline"), std::string::npos)
+            << refused.error().message;
+    }
+}
+
+TEST(trade_layout, a_scroll_arrow_with_an_outline_has_it_round_its_head_and_without_it_none) {
+    auto l = arrowed_layout();
+    l.arrows->outline = arrow_edge;
+    const trade_page outlined(test_assets(l));
+    const trade_page plain(test_assets(arrowed_layout()));
+    const auto prices = everything();
+    const auto held = lots();
+    // (The outline reaches a unit past the head: count over the area and a margin of two.)
+    const auto around = [](games::screens::trade_page_cut a) {
+        return games::screens::trade_page_cut{a.x0 - 2, a.y0 - 2, a.x1 + 2, a.y1 + 2};
+    };
+    for (const std::size_t k : {6u, 7u, 8u, 9u}) {
+        const auto area = around(l.buttons[k].area);
+        // A list with more than its rows: at the top the up arrow is dim, the down arrow lit; both
+        // have the outline, and the heads are drawn over it, not under.
+        EXPECT_GT(pixels_of(outlined, prices, held, 0, area, arrow_edge), 4) << k;
+        EXPECT_EQ(pixels_of(plain, prices, held, 0, area, arrow_edge), 0) << k;
+        EXPECT_EQ(pixels_of(outlined, prices, held, 0, area, arrow_lit) +
+                      pixels_of(outlined, prices, held, 0, area, arrow_dim),
+                  pixels_of(plain, prices, held, 0, area, arrow_lit) +
+                      pixels_of(plain, prices, held, 0, area, arrow_dim))
+            << k << ": the head is as large with the outline as without";
+        // A list that fits has no arrows, so no outline either.
+        EXPECT_EQ(pixels_of(outlined, only_four(), held, 0, area, arrow_edge), 0) << k;
+    }
+    // Round the up arrow's head the outline is a ring: it is on the rows above the head, below it
+    // and to each side of its widest row, none of it inside the head.
+    const auto up = l.buttons[6].area;
+    games::trade::session session(prices, held, 100);
+    trade_page::state st;
+    st.session = &session;
+    st.species_name = "SPECIES";
+    render::indexed_renderer r(l.space);
+    outlined.draw(r, st);
+    const auto at = [&](int x, int y) {
+        return r.pixels(0)[static_cast<std::size_t>(y * l.space.width + x)];
+    };
+    int head_top = -1, head_bottom = -1, edge_top = -1, edge_bottom = -1;
+    for (int y = up.y0 - 2; y <= up.y1 + 2; ++y)
+        for (int x = up.x0 - 2; x <= up.x1 + 2; ++x) {
+            if (at(x, y) == arrow_dim) {
+                head_top = head_top < 0 ? y : head_top;
+                head_bottom = y;
+            }
+            if (at(x, y) == arrow_edge) {
+                edge_top = edge_top < 0 ? y : edge_top;
+                edge_bottom = y;
+            }
+        }
+    ASSERT_GE(head_top, 0);
+    EXPECT_EQ(edge_top, head_top - 1) << "a unit above the head";
+    EXPECT_EQ(edge_bottom, head_bottom + 1) << "a unit below the head";
 }
 
 TEST(trade_layout, the_wheel_over_a_list_scrolls_it_a_row_a_notch_and_no_other) {

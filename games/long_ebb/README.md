@@ -106,7 +106,8 @@ column. Each socket takes one kind of part, and an empty one shows that part's s
 gauntlet) the cockpit's console also says once that it is aboard, on loan from whom.
 
 The trade page's two lists show six rows each. A list that holds more has an arrow over and under it, lit where there is
-more that way (`scroll_arrows` of `layouts/trade.json`), and scrolls a row by a click on an arrow, by a notch of the
+more that way (`scroll_arrows` of `layouts/trade.json`; the head is drawn straight over the picture, with a dark
+outline of palette entry 1 to keep it readable on the frame), and scrolls a row by a click on an arrow, by a notch of the
 mouse's wheel over it, or by the keys or a pad walking past its first or last row.
 
 Each socket takes one kind of part (`rules/ship.json`). In the drive coils and bells take turns; in the lance the three
