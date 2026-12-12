@@ -27,6 +27,7 @@ struct hit_look {
     /// small with distance); with none, as the picture has it. Empty: nothing more is drawn.
     std::string picture;
     bool shown() const { return life > 0 && !colours.empty(); }
+    friend bool operator==(const hit_look&, const hit_look&) = default;
 };
 
 /// What a blow on the ship's hull does to the cockpit's window: a flash, and marks that stay.
@@ -48,6 +49,7 @@ struct viewport_look {
     std::string picture;
     bool holds_marks() const { return most_marks > 0 && life_frames > 0; }
     bool shown() const { return damage_per_mark > 0 && (holds_marks() || flash_frames > 0); }
+    friend bool operator==(const viewport_look&, const viewport_look&) = default;
 };
 
 /// What a destroyed body shows where it was, in place of the models of a blast: a short flash, a
