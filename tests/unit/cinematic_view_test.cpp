@@ -2478,9 +2478,90 @@ TEST(cinematic_view, a_body_that_is_new_removed_or_set_down_elsewhere_is_drawn_w
         if (i < 3) // (no frame has gone on from there yet but one)
             EXPECT_LE(at.x, far.x + 4800) << "it is not drawn back where it was: tick " << i;
     }
-    // One that has gone is not drawn from where it was.
-    w.bodies[static_cast<std::size_t>(fresh)].set_state(0);
-    EXPECT_TRUE(*f->screen->drawn_at(fresh) == w.bodies[static_cast<std::size_t>(fresh)].at);
+    // One that has gone is not drawn from where it was (here a body that was in the frame's
+    // record: it has moved in the frame, and is blended until it is gone).
+    w.bodies[2].at = w.bodies[2].previous = {900 * 256, 1800 * 256, 0};
+    f->frames(12);
+    run_past_a_frame(*f, 2);
+    EXPECT_FALSE(*f->screen->drawn_at(2) == w.bodies[2].at) << "it is blended while it is there";
+    w.bodies[2].set_state(0);
+    EXPECT_TRUE(*f->screen->drawn_at(2) == w.bodies[2].at) << "and not when it has gone";
+}
+
+TEST(cinematic_view, a_slot_taken_by_another_body_in_a_frame_is_drawn_where_the_new_body_stands) {
+    // A body that is gone and another that is made in its place (the same kind of body: the same
+    // state and model) within a frame is not slid from the place the old one stood at.
+    auto f =
+        a_fight_in_motion(a_view("behind", 0, -1500, 200, 60, cinematic_mode::look), {4800, 0, 0});
+    f->frames(9);
+    run_past_a_frame(*f, 2);
+    auto& w = f->world();
+    const auto old_at = w.bodies[2].at;
+    const combat::wide::vec made{-2000 * 256, 3000 * 256, 400 * 256};
+    auto& b = w.bodies[2];
+    b = combat::wide::body{};
+    b.set_state(0x205);
+    b.model = 0x100;
+    b.at = b.previous = made;
+    b.hull = 100, b.radius = 40;
+    b.drift = {4800, 0, 0};
+    b.set_angles(0, 0, 0);
+    EXPECT_TRUE(*f->screen->drawn_at(2) == made);
+    for (int i = 0; i < 14; ++i) {
+        f->frames(1);
+        const auto at = *f->screen->drawn_at(2);
+        EXPECT_GE(at.x, made.x) << "tick " << i;
+        EXPECT_LE(at.x, made.x + 4800 * 3) << "it is not slid from " << old_at.x << ": tick " << i;
+        EXPECT_EQ(at.y, made.y);
+    }
+}
+
+TEST(cinematic_view, a_mark_where_a_ship_was_struck_goes_by_with_the_hull_drawn_in_a_view) {
+    // The hull goes by quickly and is drawn between the frames, a step in every tick; the flash of
+    // the blow goes by in the same steps (it is drawn where the hull is drawn), and not by a
+    // frame's move at the frame and standing still in the ticks between.
+    constexpr int flash_colour = 0xE0;
+    options o;
+    o.places = {{-900, 1800, 0}};
+    o.numbers.hit_effects = 1;
+    o.change_assets = [](screens::combat_screen::assets& a) {
+        auto effects = std::make_shared<combat::fight_effects>();
+        combat::hit_look look;
+        look.colours = {flash_colour};
+        look.size = 150, look.life = 20, look.sparks = 0, look.reach = 0;
+        for (int w = 0; w < combat::fight_effects::weapons; ++w)
+            for (int r = 0; r < combat::fight_effects::results; ++r)
+                effects->dealt[static_cast<std::size_t>(w)][static_cast<std::size_t>(r)] = look;
+        effects->given = true;
+        a.effects = effects;
+    };
+    fight f({a_view("behind", 0, -1500, 200, 60, cinematic_mode::look)}, o);
+    f.frames(2);
+    f.world().bodies[2].drift = {40000, 0, 0}; // (13 pixels a frame)
+    f.tap("key:f2");
+    ASSERT_EQ(f.screen->cinematic_shown(), 0);
+    f.frames(6);
+    combat::strike blow;
+    blow.how = combat::strike::weapon::bolt, blow.what = combat::strike::result::hull;
+    blow.victim = 2, blow.ours = false, blow.damage = 40;
+    f.world().strikes.push_back(blow);
+    int seen = 0, last = -1;
+    for (int i = 0; i < 40; ++i) {
+        f.frames(1);
+        const auto picture = f.picture();
+        if (count_of(picture, flash_colour) < 20) {
+            last = -1;
+            continue;
+        }
+        const int at = middle_of(picture, flash_colour).first;
+        if (last >= 0) {
+            ++seen;
+            EXPECT_GE(at - last, 1) << "tick " << i;
+            EXPECT_LE(at - last, 5) << "tick " << i;
+        }
+        last = at;
+    }
+    EXPECT_GT(seen, 12) << "the flash was drawn in the ticks that followed";
 }
 
 TEST(cinematic_view, a_turn_of_a_body_is_seen_a_share_of_the_way_and_is_still_a_rotation) {
@@ -2508,21 +2589,24 @@ TEST(cinematic_view, a_turn_of_a_body_is_seen_a_share_of_the_way_and_is_still_a_
 }
 
 TEST(cinematic_view, the_ship_stays_where_it_is_in_the_picture_as_the_camera_follows_it_in_flight) {
-    // The ship goes by a fixed distance a frame and the camera is fixed to it: the ship is the
-    // same in every tick's picture, and the camera is at the same place from it, as long as the
-    // two are drawn at the same place between the frames.
-    auto f = a_fight_in_motion(a_view("behind", 0, -1500, 200, 60, cinematic_mode::look), {},
+    // The ship goes by a fixed distance a frame and turns (a key is held in a steer view), and the
+    // camera is fixed to it: the ship is the same in every tick's picture, and the camera is as
+    // far from it, as long as the two are drawn at the same place between the frames.
+    auto f = a_fight_in_motion(a_view("behind", 0, -1500, 200, 60, cinematic_mode::steer), {},
                                {3000, 2400, 0});
     ASSERT_EQ(f->screen->cinematic_shown(), 0);
+    f->key("key:left", true);
     f->frames(6);
     ASSERT_GT(count_of(f->picture(), tug_colour), 0);
     const auto first = middle_of(f->picture(), tug_colour);
-    const auto offset = [&] {
+    const auto turned_first = *f->screen->drawn_attitude(0);
+    const auto distance = [&] {
         const auto at = *f->screen->drawn_at(0);
         const auto eye = f->wide().free_eye()->at;
-        return combat::wide::vec{eye.x - at.x, eye.y - at.y, eye.z - at.z};
+        const double dx = eye.x - at.x, dy = eye.y - at.y, dz = eye.z - at.z;
+        return std::sqrt(dx * dx + dy * dy + dz * dz);
     };
-    const auto kept = offset();
+    const double kept = distance();
     std::optional<combat::wide::vec> before;
     for (int i = 0; i < 80; ++i) {
         f->frames(1);
@@ -2530,21 +2614,22 @@ TEST(cinematic_view, the_ship_stays_where_it_is_in_the_picture_as_the_camera_fol
         if (before)
             EXPECT_FALSE(at == *before) << "the ship goes by in tick " << i;
         before = at;
-        const auto now = offset();
-        EXPECT_LE(std::abs(now.x - kept.x) + std::abs(now.y - kept.y) + std::abs(now.z - kept.z), 4)
-            << "tick " << i;
+        EXPECT_NEAR(distance(), kept, 8) << "tick " << i;
         const auto m = middle_of(f->picture(), tug_colour);
         EXPECT_LE(std::abs(m.first - first.first), 1) << "tick " << i;
         EXPECT_LE(std::abs(m.second - first.second), 1) << "tick " << i;
     }
+    EXPECT_NE(*f->screen->drawn_attitude(0), turned_first) << "the ship turned";
 }
 
 TEST(cinematic_view, an_orbiting_camera_keeps_its_distance_from_the_ship_it_goes_round_in_flight) {
-    auto orbit = a_view("round", 0, -1500, 200, 60, cinematic_mode::look);
+    auto orbit = a_view("round", 0, -1500, 200, 60, cinematic_mode::steer);
     orbit.motion.kind = screens::cinematic_motion_kind::orbit;
     orbit.motion.degrees_per_second = 30;
     auto f = a_fight_in_motion(orbit, {}, {3000, 2400, 0});
+    f->key("key:left", true);
     f->frames(6);
+    const auto turned_first = *f->screen->drawn_attitude(0);
     std::vector<std::int64_t> distances;
     for (int i = 0; i < 80; ++i) {
         f->frames(1);
@@ -2555,7 +2640,8 @@ TEST(cinematic_view, an_orbiting_camera_keeps_its_distance_from_the_ship_it_goes
     }
     const auto [least, most] = std::minmax_element(distances.begin(), distances.end());
     EXPECT_GT(*least, 1400 * 256);
-    EXPECT_LE(*most - *least, 4) << "the camera is as far from the ship drawn in every tick";
+    EXPECT_LE(*most - *least, 8) << "the camera is as far from the ship drawn in every tick";
+    EXPECT_NE(*f->screen->drawn_attitude(0), turned_first) << "the ship turned";
 }
 
 TEST(cinematic_view,
@@ -2571,6 +2657,7 @@ TEST(cinematic_view,
         f.world().bodies[0].drift = {1200, 2400, 0};
         f.world().bodies[2].drift = {-4800, 0, 0};
         std::vector<std::uint64_t> hashes;
+        int blended = 0;
         for (int t = 0; t < 400; ++t) {
             if (t == 40)
                 f.key("key:f2", true);
@@ -2585,8 +2672,14 @@ TEST(cinematic_view,
             f.frames(1);
             if (with_views && t == 100)
                 EXPECT_EQ(f.screen->cinematic_shown(), 0);
+            // (Something was drawn at a place other than where it stands, or the test is empty.)
+            if (with_views && t > 100 &&
+                (!(*f.screen->drawn_at(0) == f.world().bodies[0].at) ||
+                 !(*f.screen->drawn_at(2) == f.world().bodies[2].at)))
+                ++blended;
             hashes.push_back(f.screen->sim().hash());
         }
+        EXPECT_EQ(blended > 150, with_views) << "ticks with a blended body: " << blended;
         return hashes;
     };
     const auto shown = run(true), plain = run(false);

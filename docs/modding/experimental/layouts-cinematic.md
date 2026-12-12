@@ -227,17 +227,24 @@ player's choice "automatic shots" is on and the views are not off.
 
 ## Smooth motion between the frames
 
-The fight runs a frame about every 4.7 ticks of the game's clock (a little over 13 a second), and the cockpit shows it
-at that pace: the ship and everything else move in steps, as in the original. A view from outside would show the same
-steps, with a camera that moves smoothly every tick over bodies that jump, so a view draws every body part of the way
-from where it stood at the frame before to where it stands at this frame, by the share of the frame's ticks that have
-gone by (the tick the clock skips counts as a tick). The camera is worked out from the bodies as they are drawn, so it
-keeps its place from the ship it follows. The dust that streaks past goes by as the camera moves, at every tick.
+The game's clock runs 70 ticks a second (`tick_rate` in the settings). A fight's frame is four ticks of the clock, and the
+clock skips one tick in seven, so a frame comes every 4.67 ticks on average (4 or 5 ticks, 57 or 71 milliseconds): 15
+frames a second, 67 milliseconds a frame. The cockpit shows the fight at that pace, in steps, as the original does. A view
+from outside would show the same steps, with a camera that moves smoothly every tick over bodies that jump, so a view
+draws the ships, craft, shots and missiles that move, and the bodies of scenery that turn, part of the way from where they
+stood at the frame before to where they stand at this frame, by the share of the frame's ticks that have gone by (the
+tick the clock skips counts as a tick). The camera is worked out from the bodies as they are drawn, so it keeps its place
+from the ship it follows. The flash and sparks of a blow stay on the hull of the body that was struck, as it is drawn. The
+dust that streaks past goes by as the camera moves, at every tick.
 
-- **One frame late.** The picture shows the fight as it was one frame before, about 77 milliseconds. Nothing but the
-  picture is late: the sights, the guns, the flash of a blow and the sounds are as they are.
+- **One frame late.** The picture shows the fight as it was one frame before: 67 milliseconds on average (57 to 71).
+  Nothing but the picture is late: the sights, the guns, the lit state of a ship that was struck and the sounds are as
+  they are.
 - **Only what moved.** A body that appeared in the frame, was removed, or was set down somewhere else (a launch, a
   recall into a bay) is drawn where it stands. So is a body that turned by more than a third of a turn in the frame.
+- **Not smoothed.** The worlds and the sun of the sky turn in steps. So do the stars of a layout with no sky (the 2D
+  starfield). The bursts that show a body's end, and the sparks of a blow, go by their own motion at the frames. A beam
+  that comes from a part on a ship runs from where the part stands at the frame.
 - **Drawing only.** The fight's state, saves and recordings are the same with the views and without them. The
   cockpit is not smoothed: it is drawn exactly as it always was.
 

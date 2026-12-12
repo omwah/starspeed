@@ -2071,6 +2071,10 @@ void combat_screen::track_forward_view() {
 
 void combat_screen::count_time_covered(const screen_context& ctx, bool from_pause) {
     const std::uint64_t last = std::exchange(last_tick_, ctx.tick);
+    // (Time that went by with something else on top, a page or the pause: the frame that was being
+    // shown has gone by, and the views draw the fight as it stands until the next frame begins.)
+    if (last != 0 && ctx.tick > last + 1)
+        frame_ticks_ = frame_span_;
     // (The ticks between two updates were run by what was over this cockpit; none were with no count of them.)
     if (last == 0 || from_pause || ctx.tick <= last + 1 || !(warp_meeting_ || open_meeting_))
         return;
@@ -4175,7 +4179,25 @@ void combat_screen::draw_hit_effects(render::renderer& r, int eye,
     burst_view_.draw(r, {at.x, at.y, at.z}, wide.view_projection(eye), window, square);
     if (!hit_effects_shown())
         return;
+    // (In a view from outside the bodies are drawn between the frames, a frame late: a mark follows
+    // its victim as it is drawn. The world's bodies are at their drawn places while the picture of
+    // the view is made.)
+    std::vector<std::array<std::int32_t, 3>> placed;
+    if (cinematic_now_ >= 0) {
+        const auto& world = wide.world_ref();
+        for (auto& it : blow_view_.items()) {
+            placed.push_back(it.where);
+            const auto& b = world.bodies[static_cast<std::size_t>(it.victim)];
+            if (b.state() != 0)
+                it.where = {b.at.x + it.offset[0], b.at.y + it.offset[1], b.at.z + it.offset[2]};
+        }
+    }
     blow_view_.draw_flash(r, {at.x, at.y, at.z}, wide.view_projection(eye), window, square);
+    if (cinematic_now_ >= 0) {
+        std::size_t k = 0;
+        for (auto& it : blow_view_.items())
+            it.where = placed[k++];
+    }
     // The window's own marks are on the ship's window only, and from a free eye outside the ship
     // there is no glass to carry them.
     if (eye == 0 && !wide.eye_is_free(0))

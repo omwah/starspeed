@@ -75,6 +75,9 @@ smoothed_places::scope::scope(combat::wide::wide_world& world, const smoothed_pl
     : world_(world) {
     if (places.empty())
         return;
+    // (Room for all of them before the first is changed: nothing can fail half way, and nothing is
+    // grown tick by tick.)
+    changed_.reserve(static_cast<std::size_t>(std::max(0, world.count)));
     for (int i = 0; i < world.count; ++i) {
         auto& b = world.bodies[static_cast<std::size_t>(i)];
         const auto drawn = places.blend(static_cast<std::size_t>(i), b, how_far);
