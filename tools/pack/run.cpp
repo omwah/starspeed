@@ -31,7 +31,8 @@ int usage(std::ostream& err) {
            "palette.json>\n"
            "                              [--size WxH] [--fit contain|stretch] [--entries 1-239]\n"
            "                              [--pad clear|black] [--dither]\n"
-           "       starspeed-pack palette <dir> [--reference <picture.png>]\n";
+           "       starspeed-pack palette <dir> [--reference <picture.png>]\n"
+           "       starspeed-pack cuts <dir> <out dir>\n";
     return 2;
 }
 
@@ -139,6 +140,19 @@ int run_palette(const std::vector<std::string>& args, std::ostream& out, std::os
     return 0;
 }
 
+/// `starspeed-pack cuts`: writes the picture cuts a pack's layouts and scenes use, to look at.
+int run_cuts(const std::vector<std::string>& args, std::ostream& out, std::ostream& err) {
+    if (args.size() != 3)
+        return usage(err);
+    const auto lines = write_cuts(args[1], args[2]);
+    if (!lines) {
+        err << lines.error().message << "\n";
+        return 1;
+    }
+    out << *lines;
+    return 0;
+}
+
 } // namespace
 
 int run(const std::vector<std::string>& args, std::ostream& out, std::ostream& err) {
@@ -158,6 +172,8 @@ int run(const std::vector<std::string>& args, std::ostream& out, std::ostream& e
         return run_picture(args, out, err);
     if (args[0] == "palette")
         return run_palette(args, out, err);
+    if (args[0] == "cuts")
+        return run_cuts(args, out, err);
     if (args[0] != "check" || args.size() < 2)
         return usage(err);
     std::filesystem::path ledger;

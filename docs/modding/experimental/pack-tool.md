@@ -10,6 +10,7 @@ reason the game would give.
     starspeed-pack picture <in.png> <out.png> --palette <picture.png | palette.json>
                            [--size WxH] [--fit contain|stretch] [--entries 1-239] [--pad clear|black] [--dither]
     starspeed-pack palette <dir> [--reference <picture.png>]
+    starspeed-pack cuts <dir> <out dir>
 
 | Exit status | Meaning |
 |---|---|
@@ -258,6 +259,23 @@ picture on another palette it names the entries in which they differ (`in entrie
 are not listed; the last line counts all. Exit status 0 whenever it can tell (a picture that is full colour is not an
 error here: only some screens need a palette picture, and `check` says which), 1 if the pack or the reference cannot be
 read.
+
+## `cuts`
+
+`starspeed-pack cuts <dir> <out dir>` writes, as PNG files in `<out dir>`, every picture cut the pack's layouts and
+scenes use, so that a person or a model can look at what the game really draws from them: the trading page's pieces and
+item pictures (`trade_pieces_button.png`, `trade_items_cuts_3.png`, named by their key), the talk page's button sprites
+(`talk_button.png`), each frame of each speaker scene (`speaker_<scene>_<n>.png`) and each terrain's picture
+(`terrain_<scene>.png`). Each is scaled up 2 times by nearest neighbour (a terrain is scaled to be 640 wide), a clear
+pixel (entry 0) is transparent, and `contact.png` tiles them all on a mid-grey ground with a gap of one unit (2 pixels)
+between them. It prints a line for each file: the cut's rectangle, the picture it is cut from, the place it is drawn
+into and whether the two sizes agree (within 2 units, as `check` takes them):
+
+    trade_pieces_button.png: pieces.button [0, 40, 28, 28] of pictures/trade_sheet.png, is 28 by 28, drawn into the page's buttons (page.buttons, extra_buttons) (63 by 24, 64 by 24): sizes differ
+
+A cut that lies outside its picture is told as `not drawn` and no file is written for it (the game draws what lies
+outside a picture as clear). A layout that cannot be read is told in its reader's words. The exit status is 0 when the
+files could be written, 1 when the pack's directory is not one or a file cannot be written.
 
 ## `new`
 

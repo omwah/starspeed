@@ -97,6 +97,15 @@ core::result<std::string> convert_picture(const std::filesystem::path& in,
 core::result<std::string> palette_report(const std::filesystem::path& dir,
                                          const std::filesystem::path& reference);
 
+/// Writes into `out`, as PNG files, every picture cut the pack in `dir` uses (the trading page's
+/// pieces and item pictures, the talk page's button sprites, each frame of a speaker scene, and
+/// each terrain's picture), each scaled up 2 times by nearest neighbour (a terrain: to 640 wide),
+/// and `contact.png` that tiles them on a mid grey ground. Returns one line for each cut: its
+/// rectangle, the place it is drawn into, and whether the two sizes agree; a cut that lies outside
+/// its picture is told as not drawn, and no file is written for it.
+core::result<std::string> write_cuts(const std::filesystem::path& dir,
+                                     const std::filesystem::path& out);
+
 /// Runs the tool with the arguments after its name; the problems and the usage are written to
 /// `out` and `err`. Returns the exit status: 0 clean, 1 problems, 2 usage.
 int run(const std::vector<std::string>& args, std::ostream& out, std::ostream& err);
