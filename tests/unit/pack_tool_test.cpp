@@ -1045,6 +1045,23 @@ TEST(pack_tool, a_button_over_a_click_area_of_the_page_or_over_another_button_is
         << all_of(found);
 }
 
+TEST(pack_tool, a_button_over_a_row_of_a_list_is_a_warning_naming_the_row_and_one_clear_of_them_is_not) {
+    // (The page's buttons are tried before its rows, so a button over a row takes that row's clicks.)
+    const auto pack = trade_with_buttons(
+        "trade_buttons_over_rows",
+        R"([{"label": "ONE", "place": [60, 70], "target": "chart"},
+            {"label": "TWO", "place": [500, 100], "target": "talk"},
+            {"label": "FREE", "place": [540, 330], "target": "chart"}])");
+    const auto found = check_pack(pack);
+    EXPECT_TRUE(has_warning(found, "layouts/trade.json", "extra_buttons[0] ('ONE')", "overlaps page.left_rows[0]"))
+        << all_of(found);
+    EXPECT_TRUE(has_warning(found, "layouts/trade.json", "extra_buttons[1] ('TWO')", "overlaps page.right_rows["))
+        << all_of(found);
+    EXPECT_FALSE(has_problem(found, "layouts/trade.json", "extra_buttons[2]", "overlaps")) << all_of(found);
+    EXPECT_FALSE(has_warning(found, "layouts/trade.json", "extra_buttons[2]", "overlaps")) << all_of(found);
+    EXPECT_FALSE(has_errors(found)) << all_of(found);
+}
+
 TEST(pack_tool, an_action_no_script_handles_is_a_warning_that_says_whether_there_is_a_script) {
     // small-trade has no script at all.
     const auto bare = trade_with_buttons(

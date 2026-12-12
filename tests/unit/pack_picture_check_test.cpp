@@ -133,6 +133,40 @@ TEST(pack_picture_check, a_full_colour_chart_map_is_told_as_the_list_being_drawn
         << joined(mode_lines);
 }
 
+/// Makes the picture at `file` a grey 8-bit picture (no palette) as large as it was.
+void make_grey(const fs::path& file) {
+    const auto old = read_picture(file);
+    content::image grey;
+    grey.width = old.width;
+    grey.height = old.height;
+    grey.format = content::pixel_format::indexed8;
+    for (int y = 0; y < old.height; ++y)
+        for (int x = 0; x < old.width; ++x)
+            grey.pixels.push_back(static_cast<std::uint8_t>(1 + (x + y) % 200));
+    write_png(file, grey);
+}
+
+TEST(pack_picture_check, a_grey_8_bit_chart_map_or_system_picture_is_drawn_by_the_game_and_not_told) {
+    // (The game draws any 8-bit picture there, the grey values as the entries of the page's palette.)
+    const auto pack = copy_of("small-trade", "pcheck_grey");
+    make_grey(pack / "pictures/chart_table.png");
+    make_grey(pack / "pictures/systems/quay.png");
+    auto layout = nlohmann::json::parse(std::ifstream(pack / "layouts/chart.json"));
+    layout["mode"] = "map";
+    std::ofstream(pack / "layouts/chart.json") << layout.dump(1);
+    const auto lines = lines_of(pack);
+    EXPECT_FALSE(says(lines, {"chart_table"})) << joined(lines);
+    EXPECT_FALSE(says(lines, {"can never draw"})) << joined(lines);
+    EXPECT_FALSE(says(lines, {"quay.png"})) << joined(lines);
+    // (A full-colour one is still told, as the tests above have it.)
+    make_full_colour(pack / "pictures/chart_table.png");
+    make_full_colour(pack / "pictures/systems/quay.png");
+    const auto told = lines_of(pack);
+    EXPECT_TRUE(says(told, {"layouts/chart.json", "can never draw", "is a full-colour picture"}))
+        << joined(told);
+    EXPECT_TRUE(says(told, {"pictures/systems/quay.png", "is a full-colour picture"})) << joined(told);
+}
+
 TEST(pack_picture_check,
      a_full_colour_ending_scene_is_told_in_the_readers_words_not_as_a_missing_file) {
     const auto pack = copy_of("small-trade", "pcheck_scene");

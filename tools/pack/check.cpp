@@ -154,6 +154,12 @@ private:
     bool reference_read_ = false;
     std::optional<std::pair<std::string, content::palette>> reference_; ///< the pack's palette
 
+    /// Whether the game draws a picture of this kind where it asks for an 8-bit picture (the chart's map, a
+    /// system's picture): any picture of 8-bit entries is, with a palette or without one (a grey picture).
+    static bool is_8_bit(picture_kind kind) {
+        return kind == picture_kind::palette || kind == picture_kind::grey;
+    }
+
     /// Notes a problem.
     void add(std::string file, std::string place, std::string what) {
         found_.push_back({std::move(file), std::move(place), std::move(what)});
@@ -1061,6 +1067,24 @@ private:
                                 std::string(b < l.page_buttons() ? "button " : "scroll arrow ") +
                                 std::to_string(b < l.page_buttons() ? b : b - l.page_buttons()) +
                                 "): move it");
+                // (The buttons are tried before the rows, so a button over a row takes that row's clicks.)
+                const auto rows = [&](const std::vector<games::screens::trade_page_cut>& slots,
+                                      const char* name) {
+                    for (std::size_t r = 0; r < slots.size(); ++r)
+                        if (!apart(a, slots[r]))
+                            add_warning(own, where(k),
+                                        std::string("overlaps ") + name + "[" + std::to_string(r) +
+                                            "], a row of a list: a click there presses the button, "
+                                            "not the row; move it");
+                };
+                rows(l.left_slots, "page.left_rows");
+                rows(l.right_slots, "page.right_rows");
+                for (std::size_t r = 0; r < l.resources.hits.size(); ++r)
+                    if (!apart(a, l.resources.hits[r].area))
+                        add_warning(own, where(k),
+                                    "overlaps resources.hits[" + std::to_string(r) +
+                                        "], a click area of the resources page: a click there presses the "
+                                        "button, not the row; move it");
                 for (std::size_t j = 0; j < k; ++j)
                     if (!apart(a, area(j)))
                         add(own, where(k), "overlaps extra_buttons[" + std::to_string(j) + "] ('" +
@@ -1187,10 +1211,10 @@ private:
                 });
                 const std::string path = "pictures/" + area->folder + "/" + name + ".png";
                 if (has(path) && !lfs_.contains(vfs::normalise_path(path))) {
-                    // (The page draws only a palette picture: any other it leaves out, with no
+                    // (The page draws only an 8-bit picture: any other it leaves out, with no
                     // word.)
                     if (const auto f = facts_of(path);
-                        f && f->kind != picture_kind::palette && told_.insert(path).second)
+                        f && !is_8_bit(f->kind) && told_.insert(path).second)
                         add(path, "(file)",
                             "is " + kind_words(f->kind) +
                                 "; the system page draws only palette "
@@ -1497,9 +1521,9 @@ private:
             map_picture = in.at("map").at("picture").get<std::string>();
         const std::string map_path = "pictures/" + map_picture + ".png";
         const bool map_exists = gives_map && !map_picture.empty() && has(map_path);
-        // (The map is drawn only on a palette picture: with any other the chart is the list.)
+        // (The map is drawn only on an 8-bit picture: with any other the chart is the list.)
         const auto map_facts = map_exists ? facts_of(map_path) : std::nullopt;
-        const bool map_wrong_kind = map_facts && map_facts->kind != picture_kind::palette;
+        const bool map_wrong_kind = map_facts && !is_8_bit(map_facts->kind);
         const bool map_there = map_exists && !map_wrong_kind;
         const bool has_cockpit = !content().cockpit().picture.empty();
         const std::size_t labels = content().screens().chart.labels.size();

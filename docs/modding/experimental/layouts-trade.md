@@ -146,7 +146,8 @@ reachable this way: use an action, below.
 A button is drawn with the page's own button picture and in its own way (the marked colour while the keys or the pointer
 are on it), on both pages of the trading page. The page's buttons keep their places: the extra buttons must lie inside the
 page's space, clear of the page's own click areas (its buttons and scroll arrows) and of each other.
-`starspeed-pack check` says each that does not (see below). There may be at most 6.
+`starspeed-pack check` says each that does not (see below); one over a list's row (`page.left_rows`, `page.right_rows`, or a click
+area `resources.hits`) is a warning, since a click there presses the button and not the row. There may be at most 6.
 
 **Reaching them.** The pointer works as for the page's own buttons: pointing marks, a click presses. With the keys, the
 buttons of the page are walked by `page.button_moves`, which does not know the new buttons; so they are added after the
