@@ -160,6 +160,7 @@ private:
     };
     std::map<std::string, std::optional<picture_facts>> facts_; ///< what is known of pictures read
     std::set<std::string> told_; ///< pictures a problem has been told of, so that it is told once
+    std::set<std::string> frames_told_; ///< scenes whose frame outside the picture has been told
     bool reference_read_ = false;
     std::optional<std::pair<std::string, content::palette>> reference_; ///< the pack's palette
 
@@ -1392,6 +1393,12 @@ private:
         return r.x >= 0 && r.y >= 0 && r.x + r.w <= w && r.y + r.h <= h;
     }
 
+    /// Whether the rectangle `r` shares no pixel with a picture of `w` by `h` (nothing of it is
+    /// drawn; a cut that only reaches past the edge has the rest drawn clear).
+    static bool misses_picture(const render::rect& r, int w, int h) {
+        return r.x >= w || r.y >= h || r.x + r.w <= 0 || r.y + r.h <= 0;
+    }
+
     static bool near_size(int a, int b) { return std::abs(a - b) <= size_slack; }
 
     static std::string by(int w, int h) { return std::to_string(w) + " by " + std::to_string(h); }
@@ -1440,9 +1447,33 @@ private:
         return "scale it to " + by(w, h) + " in a picture editor";
     }
 
-    /// The trading page's sheet and what is cut from it: every piece and item picture must lie
-    /// inside the sheet (what lies outside is clear), and a sheet far larger than the cuts reach
-    /// is one made at another scale.
+    /// What to do when cuts reach past a picture of `sw` by `sh` (they reach `rx` by `ry`).
+    /// Scaling the picture is the right fix only when it is the cuts' canvas at another scale
+    /// (the same proportions, within 3%, and larger or smaller both ways); otherwise it would
+    /// move the cuts that are inside it, and the cuts or the sheet's grid are what to change.
+    std::string outside_fix(const std::string& path, picture_kind kind, int sw, int sh, int rx,
+                            int ry) {
+        const long long across = static_cast<long long>(sw) * ry,
+                        down = static_cast<long long>(sh) * rx;
+        const bool alike = rx > 0 && ry > 0 && (sw < rx) == (sh < ry) && sw != rx && sh != ry &&
+                           std::abs(across - down) * 100 <= 3 * down;
+        const std::string sizes =
+            "the picture is " + by(sw, sh) + " and the cuts reach " + by(rx, ry);
+        if (alike)
+            return sizes +
+                   ", the same proportions, so it may be the cuts' canvas at another scale: " +
+                   (kind == picture_kind::palette
+                        ? convert_words(path, rx, ry) + " --fit stretch"
+                        : "scale it to " + by(rx, ry) + " in a picture editor");
+        return sizes +
+               ": change the layout's cuts to the picture's own size, or redraw the sheet to the "
+               "layout's grid (scaling it would move the cuts that lie inside it)";
+    }
+
+    /// The trading page's sheet and what is cut from it: every piece and item picture should lie
+    /// inside the sheet (what lies outside is drawn clear; a cut that misses it is drawn as
+    /// nothing, an error), and a sheet far larger than the cuts reach is one made at another
+    /// scale.
     void check_trade_sheet(const std::string& file, const games::screens::trade_page_layout& l) {
         const std::string path = "pictures/" + l.sheet + ".png";
         const auto f = facts_of(path);
@@ -1462,24 +1493,36 @@ private:
             reach_x = std::max(reach_x, cut.second.x + cut.second.w);
             reach_y = std::max(reach_y, cut.second.y + cut.second.h);
         }
-        std::size_t outside = 0, told = 0;
+        std::size_t outside = 0, told = 0, unseen = 0;
         for (const auto& [name, r] : cuts) {
             if (inside_picture(r, f->width, f->height))
                 continue;
             ++outside;
-            if (told++ >= 6)
+            const bool nothing = misses_picture(r, f->width, f->height);
+            if (told++ >= 6) {
+                unseen += nothing ? 1 : 0;
                 continue;
-            add(file, name,
-                "the cut " + rectangle(r) + " is not inside the sheet " + path + " (" +
-                    by(f->width, f->height) +
-                    "): what lies outside is drawn clear, so the piece is missing or cut short. "
-                    "Make the sheet the size the cuts are made for (they reach " +
-                    by(reach_x, reach_y) + "): " + scale_words(path, f->kind, reach_x, reach_y) +
-                    ", or change the cut");
+            }
+            const std::string what =
+                "the cut " + rectangle(r) +
+                (nothing ? " is wholly outside" : " reaches past the edge of") + " the sheet " +
+                path + " (" + by(f->width, f->height) + "): " +
+                (nothing ? "nothing of it is drawn"
+                         : "the game draws what lies outside as clear, so the piece is cut short") +
+                ". " + outside_fix(path, f->kind, f->width, f->height, reach_x, reach_y);
+            if (nothing)
+                add(file, name, what);
+            else
+                add_warning(file, name, what);
         }
-        if (outside > told)
-            add(file, "(cuts)",
-                std::to_string(outside - told) + " more cuts lie outside the sheet " + path);
+        if (outside > told) {
+            const auto what =
+                std::to_string(outside - told) + " more cuts reach past the sheet " + path;
+            if (unseen > 0)
+                add(file, "(cuts)", what);
+            else
+                add_warning(file, "(cuts)", what);
+        }
         if (outside == 0 && (f->width > 2 * reach_x || f->height > 2 * reach_y))
             add_warning(
                 file, "pictures.sheet",
@@ -1496,6 +1539,7 @@ private:
     struct button_word {
         std::string where, text;
         int area_w;
+        bool extra = false; ///< an extra button: its area starts where its picture does
     };
 
     /// The trading page's buttons against the pieces drawn on them, and the buttons' words against
@@ -1504,11 +1548,19 @@ private:
                                  const games::screens::trade_page::assets& a) {
         const auto& l = a.layout;
         const std::size_t faces = std::min(l.page_buttons(), l.buttons.size());
+        // (A piece is never larger than the sheet it is cut from: the game cuts it down to it.)
+        const auto sheet = facts_of("pictures/" + l.sheet + ".png");
+        const auto drawn = [&](render::rect r) {
+            if (sheet)
+                r.w = std::clamp(r.w, 0, sheet->width), r.h = std::clamp(r.h, 0, sheet->height);
+            return r;
+        };
         // The pieces drawn on the buttons (each at its own size, from the button's corner).
         std::vector<std::pair<std::string, render::rect>> pieces{
-            {"pieces.button", l.pieces.button}, {"pieces.marked_button", l.pieces.marked_button}};
+            {"pieces.button", drawn(l.pieces.button)},
+            {"pieces.marked_button", drawn(l.pieces.marked_button)}};
         if (l.pieces.blinked_button)
-            pieces.emplace_back("pieces.blinked_button", *l.pieces.blinked_button);
+            pieces.emplace_back("pieces.blinked_button", drawn(*l.pieces.blinked_button));
         // The size of each button's click area, and of each extra button's.
         std::vector<std::pair<int, std::array<int, 2>>> own, extra;
         for (std::size_t i = 0; i < faces; ++i)
@@ -1518,8 +1570,8 @@ private:
         for (std::size_t k = 0; k < l.extra_buttons.size(); ++k) {
             const auto& e = l.extra_buttons[k];
             extra.push_back({static_cast<int>(k),
-                             {e.size ? e.size->x : l.pieces.button.w,
-                              e.size ? e.size->y : l.pieces.button.h}});
+                             {e.size ? e.size->x : drawn(l.pieces.button).w,
+                              e.size ? e.size->y : drawn(l.pieces.button).h}});
         }
         for (const auto& [name, r] : pieces) {
             std::string unlike = unlike_places("page.buttons", own, r.w, r.h);
@@ -1536,8 +1588,9 @@ private:
                                 "outside it. Cut the piece to the size of the areas, or give the "
                                 "areas the piece's size");
         }
+        // (The blink area is used only where the marked button's other colour is made from it.)
         if (const auto& blink = l.pieces.blink_area;
-            blink.w > 0 && blink.h > 0 &&
+            !l.pieces.blinked_button && blink.w > 0 && blink.h > 0 &&
             !inside_picture(blink, l.pieces.marked_button.w, l.pieces.marked_button.h))
             add_warning(file, "pieces.blink_area",
                         "the area " + rectangle(blink) + " is not inside the marked button (" +
@@ -1552,33 +1605,41 @@ private:
             static_cast<std::size_t>(std::max(l.button_font.index, 0)), fonts->size() - 1)];
         std::vector<button_word> words;
         const std::size_t stride = l.page_buttons();
-        for (std::size_t set = 0; set < 2; ++set)
+        // (The second set of buttons' words and the resources page are for a page with two tables.)
+        const bool two_tables = l.tables.size() >= 2;
+        for (std::size_t set = 0; set < (two_tables ? 2u : 1u); ++set)
             for (std::size_t i = 0; i < stride && i < faces; ++i) {
                 const std::size_t at = set * stride + i;
                 // (The first set has no button to the other table, the last of its buttons.)
-                if ((set == 0 && i + 1 == stride) || at >= a.labels.size())
+                if ((set == 0 && i + 1 == stride && two_tables) || at >= a.labels.size())
                     continue;
                 words.push_back(
                     {"words.buttons[" + std::to_string(at) + "]", a.labels[at], own[i].second[0]});
             }
-        for (std::size_t i = 0; i < a.resource_labels.size() && i < faces; ++i)
+        for (std::size_t i = 0; two_tables && i < a.resource_labels.size() && i < faces; ++i)
             words.push_back({"words.resource_buttons[" + std::to_string(i) + "]",
                              a.resource_labels[i], own[i].second[0]});
-        for (std::size_t i = 0; i < a.value_labels.size(); ++i)
+        // (The values view draws its words on the first three buttons, the fourth on the third.)
+        for (std::size_t i = 0; l.values_view && i < a.value_labels.size(); ++i)
             words.push_back({"words.value_buttons[" + std::to_string(i) + "]", a.value_labels[i],
-                             own[std::min(i, faces - 1)].second[0]});
+                             own[std::min<std::size_t>(i, std::min<std::size_t>(2, faces - 1))]
+                                 .second[0]});
         for (std::size_t k = 0; k < l.extra_buttons.size(); ++k)
             words.push_back({"extra_buttons[" + std::to_string(k) + "].label",
-                             l.extra_buttons[k].label, extra[k].second[0]});
-        const int picture_w = l.pieces.button.w;
+                             l.extra_buttons[k].label, extra[k].second[0], true});
+        const int picture_w = drawn(l.pieces.button).w;
         std::size_t told = 0, more = 0;
         for (const auto& w : words) {
             if (w.text.empty())
                 continue;
             const int wide = render::raster::text_width(font, w.text);
             // (Centred, the words go across the picture; else from `words.x` in the button.)
+            // (An extra button's corner is its picture's place less the face's offset, and its area
+            // starts at the picture: so the words may reach the picture's offset past the area.)
             const int room =
-                std::min(w.area_w, l.face.centre ? picture_w : l.face.picture.x + picture_w);
+                l.face.centre ? std::min(w.area_w, picture_w)
+                : w.extra     ? l.face.picture.x + std::min(w.area_w, picture_w)
+                              : std::min(w.area_w, l.face.picture.x + picture_w);
             const int used = l.face.centre ? wide : l.face.words.x + wide;
             if (used <= room)
                 continue;
@@ -1617,7 +1678,8 @@ private:
         };
         const std::string font_words = "in the labels' font ('" + l.label_font.name + "', " +
                                        std::to_string(l.label_font.index) + ")";
-        // A row's words (a format filled with two digits each), from the row's corner.
+        // A row's words (a format filled with the widest numbers a row holds), from the row's
+        // corner: a count of up to two digits, and a price that is a signed byte.
         const auto row_words = [&](const std::string& where, const std::string& format, int a_n,
                                    int b_n, int room) {
             if (format.empty() || room <= 0)
@@ -1626,34 +1688,39 @@ private:
             const int wide = wide_of(text);
             if (wide > room)
                 add_warning(file, where,
-                            "a row's words ('" + text + "') are " + std::to_string(wide) +
-                                " units wide " + font_words + ", and the row has " +
-                                std::to_string(room) +
+                            "a row's words ('" + text +
+                                "', with the widest numbers a row holds) are " +
+                                std::to_string(wide) + " units wide " + font_words +
+                                ", and the row has " + std::to_string(room) +
                                 " units from where they start to its far edge: the end is drawn "
                                 "out of the column. Shorten the format, or make the rows wider");
         };
+        constexpr int widest_count = 99, widest_price = -128;
         const auto room_of = [](const std::vector<games::screens::trade_page_cut>& rows, int dx) {
             int room = rows.empty() ? 0 : 1 << 20;
             for (const auto& row : rows)
                 room = std::min(room, row.x1 - row.x0 - dx);
             return room;
         };
-        row_words("words.count", a.count_format, 99, 99, room_of(l.left_slots, l.list_text.x));
+        row_words("words.count", a.count_format, widest_count, widest_price,
+                  room_of(l.left_slots, l.list_text.x));
         if (l.unwanted)
-            row_words("words.unwanted_count", a.unwanted_count_format, 99, 99,
+            row_words("words.unwanted_count", a.unwanted_count_format, widest_count, widest_price,
                       room_of(l.left_slots, l.list_text.x));
-        row_words("words.price", a.price_format, 99, 0, room_of(l.right_slots, l.list_text.x));
-        // (The resources page's rows end at the edge of the list's cleared area.)
-        const auto resource_room = [&](const std::vector<games::screens::trade_page_place>& slots,
-                                       const render::rect& column) {
-            int room = slots.empty() ? 0 : 1 << 20;
-            for (const auto& slot : slots)
-                room = std::min(room, column.x + column.w - (slot.x + l.resources.text.x));
-            return room;
-        };
-        row_words("words.resource_count", a.resource_count_format, 99, 99,
-                  std::min(resource_room(l.resources.left_slots, l.resources.left_clear),
-                           resource_room(l.resources.right_slots, l.resources.right_clear)));
+        row_words("words.price", a.price_format, widest_price, 0,
+                  room_of(l.right_slots, l.list_text.x));
+        // The resources page draws a held row (its count and price, or the unwanted words) only in
+        // its left list, to the edge of the list's cleared area; its right list holds the price.
+        int resource_room = l.resources.left_slots.empty() ? 0 : 1 << 20;
+        for (const auto& slot : l.resources.left_slots)
+            resource_room = std::min(resource_room,
+                                     l.resources.left_clear.x + l.resources.left_clear.w -
+                                         (slot.x + l.resources.text.x));
+        row_words("words.resource_count", a.resource_count_format, widest_count, widest_price,
+                  resource_room);
+        if (l.unwanted)
+            row_words("words.unwanted_count", a.unwanted_count_format, widest_count, widest_price,
+                      resource_room);
         // The caption's words are centred across its width, and not wrapped or cut.
         std::vector<std::pair<std::string, std::string>> caption;
         for (std::size_t i = 0; i < a.item_names.size(); ++i)
@@ -1730,34 +1797,52 @@ private:
             std::string name;
             render::rect cut;
             int first, count; ///< the places it is drawn in (numbered from 1)
-            std::string what;
+            std::string drawn; ///< where it is drawn, as the game draws it
         };
-        const std::string up = "the scroll-up place", down = "the scroll-down place";
-        const std::string choices = "the choices' places", buttons = "the buttons' places";
+        const std::string up = "at scroll_up_at (the scroll-up place is what it should fill)";
+        const std::string down = "at scroll_down_at (the scroll-down place is what it should fill)";
+        const std::string up_lit = "from the corner of the scroll-up place";
+        const std::string down_lit = "from the corner of the scroll-down place";
+        const std::string choices = "from the corner of each of the choices' places";
+        const std::string buttons = "from the corner of each of the buttons' places";
         const int at_choice = t.first_choice(), at_button = t.first_button();
         const std::vector<sprite> sprites{
             {"scroll_up", t.scroll_up_cut, 1, 1, up},
             {"scroll_down", t.scroll_down_cut, 2, 1, down},
             {"button", t.button_cut, at_choice, t.choice_count, choices},
-            {"scroll_up_lit", t.scroll_up_lit_cut, 1, 1, up},
-            {"scroll_down_lit", t.scroll_down_lit_cut, 2, 1, down},
+            {"scroll_up_lit", t.scroll_up_lit_cut, 1, 1, up_lit},
+            {"scroll_down_lit", t.scroll_down_lit_cut, 2, 1, down_lit},
             {"button_lit", t.button_lit_cut, at_choice, t.choice_count, choices},
             {t.right_button_cut ? "right_button" : "button",
              t.right_button_cut.value_or(t.button_cut), at_button, t.button_count, buttons},
             {t.right_button_lit_cut ? "right_button_lit" : "button_lit",
              t.right_button_lit_cut.value_or(t.button_lit_cut), at_button, t.button_count,
              buttons}};
+        int reach_x = 0, reach_y = 0;
+        for (const auto& s : sprites) {
+            reach_x = std::max(reach_x, s.cut.x + s.cut.w);
+            reach_y = std::max(reach_y, s.cut.y + s.cut.h);
+        }
         for (const auto& s : sprites) {
             const std::string place = "sprites '" + s.name + "'";
             if (sheet && !inside_picture(s.cut, sheet->width, sheet->height) &&
-                told_.insert(file + "|outside|" + s.name).second)
-                add(file, place,
-                    "the cut " + rectangle(s.cut) + " is not inside the buttons' picture " + path +
-                        " (" + by(sheet->width, sheet->height) +
-                        "): what lies outside is clear, so the button is drawn cut short or not at "
-                        "all. Change the cut, or make the picture the size the cut is made for: " +
-                        scale_words(path, sheet->kind, std::max(sheet->width, s.cut.x + s.cut.w),
-                                    std::max(sheet->height, s.cut.y + s.cut.h)));
+                told_.insert(file + "|outside|" + s.name).second) {
+                const bool nothing = misses_picture(s.cut, sheet->width, sheet->height);
+                const std::string what =
+                    "the cut " + rectangle(s.cut) +
+                    (nothing ? " is wholly outside" : " reaches past the edge of") +
+                    " the buttons' picture " + path + " (" + by(sheet->width, sheet->height) +
+                    "): " +
+                    (nothing ? "nothing of it is drawn"
+                             : "the game draws what lies outside as clear, so the button is cut "
+                               "short") +
+                    ". " + outside_fix(path, sheet->kind, sheet->width, sheet->height, reach_x,
+                                       reach_y);
+                if (nothing)
+                    add(file, place, what);
+                else
+                    add_warning(file, place, what);
+            }
             std::vector<std::pair<int, std::array<int, 2>>> sizes;
             for (int n = s.first; n < s.first + s.count; ++n)
                 if (const auto size = place_size(n))
@@ -1767,8 +1852,8 @@ private:
                 told_.insert(file + "|size|" + s.name + "|" + std::to_string(s.first)).second)
                 add_warning(file, place,
                             "is cut " + by(s.cut.w, s.cut.h) +
-                                " from the buttons' picture and drawn at its own size from the "
-                                "corner of " + s.what + ", but " + unlike +
+                                " from the buttons' picture and drawn at its own size " + s.drawn +
+                                ", but " + unlike +
                                 " (right - left by bottom - top): the picture does not fill its "
                                 "place, or runs past it. Cut it the size of the places, or change "
                                 "the places");
@@ -1801,7 +1886,15 @@ private:
             const auto in = json::parse(*text, nullptr, false);
             if (!in.is_object() || !in.contains("picture") || !in.at("picture").is_string())
                 continue; // (not a scene, or the reader tells of it)
-            const std::string picture = "scenes/" + in.at("picture").get<std::string>();
+            // (A picture is a plain file name of the scenes' folder; the reader tells of any other.)
+            const auto name = in.at("picture").get<std::string>();
+            if (name.empty() || name.front() == '.' ||
+                !std::ranges::all_of(name, [](char c) {
+                    return std::isalnum(static_cast<unsigned char>(c)) || c == '.' || c == '-' ||
+                           c == '_';
+                }))
+                continue;
+            const std::string picture = "scenes/" + name;
             if (in.contains("kind") && in.at("kind") == "terrain")
                 check_terrain_scene(path, in, picture);
             else if (in.contains("frames") && in.at("frames").is_array())
@@ -1821,21 +1914,24 @@ private:
             if (const auto r = whole_numbers(in.at("frames")[i], 4);
                 r && (*r)[2] > 0 && (*r)[3] > 0)
                 frames.push_back({i, {(*r)[0], (*r)[1], (*r)[2], (*r)[3]}});
-        int reach_x = 0, reach_y = 0;
+        int reach_x = 0, reach_y = 0, frames_x = 0, frames_y = 0;
+        for (const auto& [i, f] : frames) {
+            frames_x = std::max(frames_x, f[0] + f[2]);
+            frames_y = std::max(frames_y, f[1] + f[3]);
+        }
         std::vector<int> clear, flat;
         std::set<int> flat_entries;
         for (const auto& [i, f] : frames) {
             if (f[0] < 0 || f[1] < 0 || f[0] + f[2] > image->width || f[1] + f[3] > image->height) {
-                // (Told here, with the fix, in place of the words of the reader the conversation's
-                // check would give for the scene.)
-                told_.insert(file);
+                // (Told here, with the fix, in place of the reader's words for the same frame
+                // when a conversation names the scene; the reader's other faults are still told.)
+                frames_told_.insert(file);
                 add(file, "frames[" + std::to_string(i) + "]",
                     "the frame " + rectangle(f) + " is not inside the picture " + picture + " (" +
                         by(image->width, image->height) +
-                        "): the scene cannot be made and the game stops. Change the frame, or "
-                        "make the sheet the size the frames are cut for: " +
-                        scale_words(picture, kind_of(*image), std::max(image->width, f[0] + f[2]),
-                                    std::max(image->height, f[1] + f[3])));
+                        "): the scene cannot be made and the game stops. " +
+                        outside_fix(picture, kind_of(*image), image->width, image->height, frames_x,
+                                    frames_y));
                 continue;
             }
             reach_x = std::max(reach_x, f[0] + f[2]);
@@ -2024,6 +2120,9 @@ private:
                     : static_cast<bool>(lazy_->animation(name)))
             return;
         const auto fault = terrain ? lazy_->terrain_fault(name) : lazy_->animation_fault(name);
+        if (frames_told_.contains(scene) && fault.find("is not wholly inside the picture") !=
+                                                std::string::npos)
+            return; // (told, with the fix, by the check of the scene's frames)
         add_error(scene, core::error{core::errc::invalid,
                                      fault.empty() ? "cannot be read as a scene" : fault});
     }

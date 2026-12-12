@@ -84,27 +84,36 @@ is clean has none. It reads and judges:
 - **Cuts and sizes that do not fit** (the numbers a layout or a scene gives, against the pictures they are cut from and
   the places they are drawn in; the game draws a cut or a picture at its own size in the layout's units and never
   scales it, so a picture made by an image generator at another size is the usual cause). Each message names the file,
-  the key, both sizes and the fix: for a palette picture the `starspeed-pack picture <in.png> <out.png> --palette <ref>
-  --size WxH` command (with `--fit stretch` when the proportions differ), else the size to scale it to, or the change
-  to the layout's cut. A size within 2 units of its place is not told. In a pack that gives the layout:
-  - **The trading page** (`layouts/trade.json`). *Error*: a cut outside the sheet `pictures.sheet` names (`pieces.button`,
-    `marked_button`, `blinked_button`, `marker`, `bar`, each `items.cuts[n]`): what lies outside is drawn clear.
+  the key, both sizes and the fix. A picture is told to be rescaled (the `starspeed-pack picture <in.png> <out.png>
+  --palette <ref> --size WxH --fit stretch` command) only when the picture and the cuts' reach are in the same
+  proportions, as one canvas at two scales; otherwise the message gives the picture's size and the cuts' reach side by
+  side and says to change the layout's cuts to the picture's own size, or to redraw the sheet to the layout's grid, as
+  scaling it would move the cuts that lie inside it. A size within 2 units of its place is not told. A cut that reaches
+  past the edge of its picture is a *warning* (the game draws the rest clear, so the part inside is shown); a cut that
+  misses the picture altogether is an *error*. In a pack that gives the layout:
+  - **The trading page** (`layouts/trade.json`). *Error or warning*, as above: a cut outside the sheet `pictures.sheet`
+    names (`pieces.button`, `marked_button`, `blinked_button`, `marker`, `bar`, each `items.cuts[n]`).
     *Warnings*: a sheet more than twice the extent the cuts reach in either axis (`the cuts reach only 221 by 244 of
     the sheet ... (5% of it)`); a button piece (`button`, `marked_button`, `blinked_button`) that is not the size of the
     click areas (`page.buttons[0..]`, the first five or six, and the extra buttons) it is drawn on, with both sizes (an
-    area is `x1 - x0` by `y1 - y0`); a `blink_area` that is not inside the marked button; a button's word
-    (`words.buttons`, `resource_buttons`, `value_buttons`, an extra button's `label`) wider, in the buttons' font, than
-    the button's click area or picture (centred on the picture, or set from `button_face.words`); a row's count or price
-    (`words.count`, `unwanted_count`, `price`, `resource_count`, measured with two digits each) that runs past its row;
-    and an item's name or line (`words.items`, `about`), a refusal or `not_bought` wider than the caption.
-  - **The talk page** (`layouts/talk.json`). *Error*: a `sprites` cut outside the buttons' picture
+    area is `x1 - x0` by `y1 - y0`); a `blink_area` that is not inside the marked button (not told where
+    `blinked_button` is given); a button's word (`words.buttons`, `resource_buttons`, `value_buttons` where the layout
+    has the values view, an extra button's `label`) wider, in the buttons' font, than the button's click area or picture
+    (centred on the picture, or set from `button_face.words`; an extra button's area begins at its picture, so
+    `button_face.picture` counts as room); the second `words.buttons` set only where there are two tables; a row's
+    count or price (`words.count`, `unwanted_count`, `price`, measured with the widest numbers a row holds: a count of
+    99 and a price of -128; `resource_count` against the left list only, as the right list draws prices) that runs past
+    its row; and an item's name or line (`words.items`, `about`), a refusal or `not_bought` wider than the caption.
+  - **The talk page** (`layouts/talk.json`). *Error or warning*, as above: a `sprites` cut outside the buttons' picture
     (`buttons_picture`). *Warning*: a cut whose size is not that of the places it is drawn in (`places`: right minus left
     by bottom minus top; `button` and `button_lit` against the choices' places, `right_button` and its lit one, or
-    `button` where they are not given, against the buttons', the scroll cuts against the first two). A choice's label is
+    `button` where they are not given, against both the choices' and the buttons' places, the unlit scroll cuts against the
+    `scroll_up_at` and `scroll_down_at` places they are drawn at, the lit ones against the scroll places). A choice's label is
     also measured to the right edge of its button's picture when that is nearer than the place's edge (the talk-text
     check below).
-  - **A speaker scene** (`scenes/<name>.json` with `frames`). *Error*: a frame not wholly inside the picture (told with
-    the scene's own words and the fix; the game stops on it). *Warnings*: frames that cover less than half of the
+  - **A speaker scene** (`scenes/<name>.json` with `frames`). *Error*: a frame not wholly inside the picture (the check's
+    message, which replaces the scene reader's, and the fix; the game stops on it, and another fault of the same scene
+    is still told). *Warnings*: frames that cover less than half of the
     picture in either axis (`the frames cover only 3% of the picture ...: scale the sheet to 384 by 150 or change the
     frames`: the game cuts from the picture's own pixels, so the rest is never shown), and a frame that is entirely
     clear (`frame 3 of quayfolk shows nothing: it is all clear`) or entirely one colour.
@@ -274,8 +283,17 @@ into and whether the two sizes agree (within 2 units, as `check` takes them):
     trade_pieces_button.png: pieces.button [0, 40, 28, 28] of pictures/trade_sheet.png, is 28 by 28, drawn into the page's buttons (page.buttons, extra_buttons) (63 by 24, 64 by 24): sizes differ
 
 A cut that lies outside its picture is told as `not drawn` and no file is written for it (the game draws what lies
-outside a picture as clear). A layout that cannot be read is told in its reader's words. The exit status is 0 when the
-files could be written, 1 when the pack's directory is not one or a file cannot be written.
+outside a picture as clear), and one that only reaches past it is written with the part outside clear and told so. A
+layout that cannot be read is told in its reader's words. Two keys that make one file name get a number after the
+second (`terrain_a_b.png`, `terrain_a_b_2.png`), and files already in `<out dir>` are left alone.
+
+The tool keeps its memory bounded: a source picture of more than 16 million pixels is refused (before anything is
+written), each picture is read once and let go, a terrain is scaled to fit 640 by 640 and a cut to no more than 1280 by
+1280, `contact.png` is tiled from thumbnails of at most 640 by 640 and is no higher than 16384 (a line says how many
+cuts it tiles), and a scene whose `picture` is not a plain file name is skipped. The exit status is 0 when the files
+could be written, 1 when the pack's directory is not one, a file cannot be written or memory runs out, and 2 when the
+command line is not understood or the tool refuses (an oversize picture, an `<out dir>` that is the pack or its
+`pictures`, `scenes` or `layouts` folder).
 
 ## `new`
 

@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <array>
 #include <cctype>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
@@ -19,8 +20,10 @@
 #include <fstream>
 #include <iterator>
 #include <map>
+#include <new>
 #include <nlohmann/json.hpp>
 #include <optional>
+#include <set>
 #include <string>
 #include <system_error>
 #include <utility>
@@ -41,6 +44,14 @@ constexpr int zoom = 2;
 constexpr int terrain_width = 640;
 constexpr int contact_width = 1280;
 constexpr int contact_gap = zoom;
+/// What keeps the tool's memory bounded: a source picture of more pixels than this is refused, a
+/// scaled cut or terrain is made no larger than the first of these each way (a cut that would be
+/// larger is scaled to fit), a tile of the contact sheet no larger than the second, and the
+/// contact sheet no higher than the third.
+constexpr long long most_source_pixels = 16LL * 1024 * 1024;
+constexpr int most_tile = 1280;
+constexpr int most_thumb = 640;
+constexpr int most_contact_height = 16384;
 
 using size2 = std::array<int, 2>;
 
@@ -61,27 +72,49 @@ struct rgba {
     std::vector<std::uint8_t> pixels;
 };
 
-rgba to_rgba(const content::image& image, const render::rect& r) {
+/// The cut `r` of `image` made `w` by `h` (nearest neighbour), computed pixel by pixel so that
+/// the cut is not first made at its own size.
+rgba tile_of(const content::image& image, const render::rect& r, int w, int h) {
     rgba out;
-    out.width = r.w, out.height = r.h;
-    out.pixels.reserve(static_cast<std::size_t>(r.w) * static_cast<std::size_t>(r.h) * 4);
-    for (int y = r.y; y < r.y + r.h; ++y)
-        for (int x = r.x; x < r.x + r.w; ++x) {
-            const auto at = static_cast<std::size_t>(y) * static_cast<std::size_t>(image.width) +
-                            static_cast<std::size_t>(x);
+    out.width = w, out.height = h;
+    out.pixels.resize(static_cast<std::size_t>(w) * static_cast<std::size_t>(h) * 4);
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) {
+            const int sx = r.x + static_cast<int>(static_cast<long long>(x) * r.w / w);
+            const int sy = r.y + static_cast<int>(static_cast<long long>(y) * r.h / h);
+            auto* const to =
+                &out.pixels[(static_cast<std::size_t>(y) * static_cast<std::size_t>(w) +
+                             static_cast<std::size_t>(x)) *
+                            4];
+            if (sx < 0 || sy < 0 || sx >= image.width || sy >= image.height) {
+                to[0] = to[1] = to[2] = to[3] = 0; // (what lies outside the picture is clear)
+                continue;
+            }
+            const auto at = static_cast<std::size_t>(sy) * static_cast<std::size_t>(image.width) +
+                            static_cast<std::size_t>(sx);
             if (image.format == content::pixel_format::rgba8) {
                 for (std::size_t c = 0; c < 4; ++c)
-                    out.pixels.push_back(image.pixels[at * 4 + c]);
+                    to[c] = image.pixels[at * 4 + c];
                 continue;
             }
             const auto entry = image.pixels[at];
             const auto colour =
                 image.pal ? image.pal->colors[entry] : content::rgb{entry, entry, entry};
-            for (const auto c : {colour.r, colour.g, colour.b})
-                out.pixels.push_back(c);
-            out.pixels.push_back(entry == 0 ? 0 : 255);
+            to[0] = colour.r, to[1] = colour.g, to[2] = colour.b;
+            to[3] = entry == 0 ? 0 : 255;
         }
     return out;
+}
+
+/// `w` by `h` made to fit within `most_w` by `most_h`, keeping its proportions (each at least 1);
+/// as it is when it fits and `grow` is not asked for.
+size2 fitted(int w, int h, int most_w, int most_h, bool grow) {
+    if (!grow && w <= most_w && h <= most_h)
+        return {w, h};
+    const double factor =
+        std::min(static_cast<double>(most_w) / w, static_cast<double>(most_h) / h);
+    return {std::max(1, static_cast<int>(std::lround(w * factor))),
+            std::max(1, static_cast<int>(std::lround(h * factor)))};
 }
 
 /// `from` scaled to `w` by `h`, each pixel the one of `from` it falls on (nearest).
@@ -175,6 +208,30 @@ std::optional<std::string> read_text(const fs::path& path) {
     return std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
 }
 
+/// Whether `name` is a plain file name of a folder: letters, digits, '.', '-' and '_', not
+/// beginning with '.'.
+bool plain_name(const std::string& name) {
+    return !name.empty() && name.size() <= 64 && name.front() != '.' &&
+           std::ranges::all_of(name, [](char c) {
+               return std::isalnum(static_cast<unsigned char>(c)) || c == '.' || c == '-' ||
+                      c == '_';
+           });
+}
+
+/// The pixels a PNG file says it has (from its header, nothing is decoded); 0 if it is not one.
+long long png_pixels(const fs::path& path) {
+    std::ifstream in(path, std::ios::binary);
+    std::array<std::uint8_t, 24> head{};
+    in.read(reinterpret_cast<char*>(head.data()), static_cast<std::streamsize>(head.size()));
+    if (!in || head[1] != 'P' || head[2] != 'N' || head[3] != 'G')
+        return 0;
+    const auto word = [&](std::size_t at) {
+        return (static_cast<long long>(head[at]) << 24) | (head[at + 1] << 16) |
+               (head[at + 2] << 8) | head[at + 3];
+    };
+    return word(16) * word(20);
+}
+
 std::optional<content::image> read_picture(const fs::path& path) {
     std::ifstream in(path, std::ios::binary);
     const std::vector<std::uint8_t> bytes((std::istreambuf_iterator<char>(in)),
@@ -256,7 +313,8 @@ void talk_cuts(const fs::path& dir, std::vector<cut>& cuts, std::string& told) {
     const std::string sheet = "pictures/" + t.buttons_picture + ".png";
     const std::string up = "the scroll-up place", down = "the scroll-down place";
     const std::string choices = "the choices' places (places)",
-                      buttons = "the buttons' places (places)";
+                      buttons = "the buttons' places (places)",
+                      both = "the choices' and the buttons' places (places)";
     const auto add = [&](const std::string& name, const render::rect& r, std::string place,
                          std::vector<size2> sizes) {
         cuts.push_back(
@@ -265,10 +323,19 @@ void talk_cuts(const fs::path& dir, std::vector<cut>& cuts, std::string& told) {
     const int choice_at = t.first_choice(), button_at = t.first_button();
     add("scroll_up", t.scroll_up_cut, up, talk_places(t, 1, 1));
     add("scroll_down", t.scroll_down_cut, down, talk_places(t, 2, 1));
-    add("button", t.button_cut, choices, talk_places(t, choice_at, t.choice_count));
+    // (Where the right-hand buttons give no sprites of their own they are drawn with these.)
+    const auto shared = [&](const std::optional<render::rect>& own) {
+        auto sizes = talk_places(t, choice_at, t.choice_count);
+        if (!own)
+            for (const auto& size : talk_places(t, button_at, t.button_count))
+                sizes.push_back(size);
+        return sizes;
+    };
+    add("button", t.button_cut, t.right_button_cut ? choices : both, shared(t.right_button_cut));
     add("scroll_up_lit", t.scroll_up_lit_cut, up, talk_places(t, 1, 1));
     add("scroll_down_lit", t.scroll_down_lit_cut, down, talk_places(t, 2, 1));
-    add("button_lit", t.button_lit_cut, choices, talk_places(t, choice_at, t.choice_count));
+    add("button_lit", t.button_lit_cut, t.right_button_lit_cut ? choices : both,
+        shared(t.right_button_lit_cut));
     if (t.right_button_cut)
         add("right_button", *t.right_button_cut, buttons,
             talk_places(t, button_at, t.button_count));
@@ -310,6 +377,8 @@ void scene_cuts(const fs::path& dir, std::vector<cut>& cuts) {
         const auto in = text ? json::parse(*text, nullptr, false) : json();
         if (!in.is_object() || !in.contains("picture") || !in.at("picture").is_string())
             continue;
+        if (!plain_name(in.at("picture").get<std::string>()))
+            continue; // (a picture is a plain file name of the scenes' folder)
         const std::string picture = "scenes/" + in.at("picture").get<std::string>();
         if (in.contains("kind") && in.at("kind") == "terrain") {
             cut c{"terrain_" + file_name_of(name),
@@ -354,14 +423,20 @@ void scene_cuts(const fs::path& dir, std::vector<cut>& cuts) {
     }
 }
 
-/// The tiles of the contact sheet laid out in rows on a ground of mid grey.
-rgba contact_sheet(const std::vector<rgba>& tiles) {
+/// The tiles of the contact sheet laid out in rows on a ground of mid grey, as many as fit within
+/// `most_contact_height` (`tiled` says how many).
+rgba contact_sheet(const std::vector<rgba>& tiles, std::size_t& tiled) {
     int x = contact_gap, y = contact_gap, row = 0, wide = contact_width;
     std::vector<std::array<int, 2>> at;
     for (const auto& t : tiles) {
-        if (x > contact_gap && x + t.width + contact_gap > contact_width) {
+        int next_y = y;
+        if (x > contact_gap && x + t.width + contact_gap > contact_width)
+            next_y = y + row + contact_gap;
+        if (next_y + t.height + contact_gap > most_contact_height)
+            break;
+        if (next_y != y) {
             x = contact_gap;
-            y += row + contact_gap;
+            y = next_y;
             row = 0;
         }
         at.push_back({x, y});
@@ -369,12 +444,13 @@ rgba contact_sheet(const std::vector<rgba>& tiles) {
         row = std::max(row, t.height);
         wide = std::max(wide, x);
     }
+    tiled = at.size();
     rgba out;
     out.width = wide;
     out.height = y + row + contact_gap;
     out.pixels.assign(
         static_cast<std::size_t>(out.width) * static_cast<std::size_t>(out.height) * 4, 128);
-    for (std::size_t i = 0; i < tiles.size(); ++i)
+    for (std::size_t i = 0; i < at.size(); ++i)
         for (int ty = 0; ty < tiles[i].height; ++ty)
             for (int tx = 0; tx < tiles[i].width; ++tx) {
                 const auto from =
@@ -400,6 +476,14 @@ core::result<std::string> write_cuts(const fs::path& dir, const fs::path& out) {
     std::error_code error;
     if (!fs::is_directory(dir, error))
         return core::fail(core::errc::not_found, dir.generic_string() + ": is not a directory");
+    // (The files are written under names of their own: never over a file of the pack's folders.)
+    const auto where = fs::weakly_canonical(out, error);
+    for (const char* folder : {"", "pictures", "scenes", "layouts"})
+        if (!error && where == fs::weakly_canonical(dir / folder, error))
+            return core::fail(core::errc::invalid,
+                              out.generic_string() +
+                                  ": is the pack or one of its folders: name another folder for "
+                                  "the pictures");
     fs::create_directories(out, error);
     if (error)
         return core::fail(core::errc::io,
@@ -410,58 +494,101 @@ core::result<std::string> write_cuts(const fs::path& dir, const fs::path& out) {
     talk_cuts(dir, cuts, told);
     scene_cuts(dir, cuts);
 
-    std::map<std::string, std::optional<content::image>> pictures;
+    // The pictures the cuts are from, in the order they are first named; one too large is refused
+    // before anything is written.
+    std::vector<std::string> pictures;
+    for (const auto& c : cuts)
+        if (std::ranges::find(pictures, c.picture) == pictures.end())
+            pictures.push_back(c.picture);
+    for (const auto& picture : pictures)
+        if (const auto pixels = png_pixels(dir / picture); pixels > most_source_pixels)
+            return core::fail(core::errc::invalid,
+                              picture + ": has " + std::to_string(pixels) +
+                                  " pixels, more than the " + std::to_string(most_source_pixels) +
+                                  " that cuts will look at: scale it down first (starspeed-pack "
+                                  "picture), or cut a smaller sheet");
+
+    // Each picture is decoded, its cuts written, and the picture let go before the next is read.
+    std::vector<std::string> lines(cuts.size());
+    std::vector<std::optional<rgba>> thumbs(cuts.size());
+    std::set<std::string> used;
+    for (const auto& picture : pictures) {
+        const auto image = read_picture(dir / picture);
+        for (std::size_t i = 0; i < cuts.size(); ++i) {
+            const auto& c = cuts[i];
+            if (c.picture != picture)
+                continue;
+            const std::string what =
+                c.key + (c.rect ? " " + rect_text(*c.rect) : "") + " of " + c.picture;
+            if (!image) {
+                lines[i] = what + ": not drawn: the picture is not there or does not decode\n";
+                continue;
+            }
+            const render::rect r = c.rect.value_or(render::rect{0, 0, image->width, image->height});
+            // (A cut that misses the picture is drawn as nothing; one that reaches past it has the
+            // rest drawn clear.)
+            if (r.w < 1 || r.h < 1 || r.x >= image->width || r.y >= image->height ||
+                r.x + r.w <= 0 || r.y + r.h <= 0) {
+                lines[i] = what + " (" + by(image->width, image->height) +
+                           "): not drawn: the cut is outside the picture, so nothing of it is "
+                           "written\n";
+                continue;
+            }
+            const bool reaches =
+                r.x < 0 || r.y < 0 || r.x + r.w > image->width || r.y + r.h > image->height;
+            // (A terrain is scaled to fit 640 by 640, a cut made 2 times as large, or smaller to
+            // fit.)
+            const auto size = c.rect ? fitted(r.w * zoom, r.h * zoom, most_tile, most_tile, false)
+                                     : fitted(r.w, r.h, terrain_width, terrain_width, true);
+            auto tile = tile_of(*image, r, size[0], size[1]);
+            // (Two keys that make the same file name are given numbers.)
+            std::string name = c.file;
+            for (int n = 2; !used.insert(name).second; ++n)
+                name = c.file + "_" + std::to_string(n);
+            const std::string file = name + ".png";
+            if (!write_png(out / file, tile))
+                return core::fail(core::errc::io,
+                                  (out / file).generic_string() + ": cannot be written");
+            const auto thumb = fitted(tile.width, tile.height, most_thumb, most_thumb, false);
+            thumbs[i] = thumb == size2{tile.width, tile.height} ? std::move(tile)
+                                                                : scaled(tile, thumb[0], thumb[1]);
+            lines[i] = file + ": " + what + (c.rect ? "" : " (" + by(r.w, r.h) + ")") +
+                       (reaches ? " (" + by(image->width, image->height) +
+                                      "), reaching past the picture: the part outside is clear"
+                                : "") +
+                       ", ";
+            lines[i] +=
+                c.sizes.empty() && c.at_most.empty()
+                    ? "drawn at its own size (" + by(r.w, r.h) + "): nothing to compare with\n"
+                    : "is " + by(r.w, r.h) + ", drawn into " + c.place + " (" +
+                          sizes_text(c.sizes.empty() ? c.at_most : c.sizes) +
+                          (c.sizes.empty() ? " at most" : "") + "): sizes " +
+                          (agrees(r.w, r.h, c) ? "agree" : "differ") + "\n";
+        }
+    }
+    std::string text = told;
     std::vector<rgba> tiles;
-    std::string lines = told;
-    for (const auto& c : cuts) {
-        auto found = pictures.find(c.picture);
-        if (found == pictures.end())
-            found = pictures.emplace(c.picture, read_picture(dir / c.picture)).first;
-        const auto& image = found->second;
-        const std::string what =
-            c.key + (c.rect ? " " + rect_text(*c.rect) : "") + " of " + c.picture;
-        if (!image) {
-            lines += what + ": not drawn: the picture is not there or does not decode\n";
-            continue;
-        }
-        const render::rect r = c.rect.value_or(render::rect{0, 0, image->width, image->height});
-        if (r.x < 0 || r.y < 0 || r.w < 1 || r.h < 1 || r.x + r.w > image->width ||
-            r.y + r.h > image->height) {
-            lines += what + " (" + by(image->width, image->height) +
-                     "): not drawn: the cut is not inside the picture, so nothing of it is "
-                     "written (what lies outside is clear)\n";
-            continue;
-        }
-        const auto whole = to_rgba(*image, r);
-        const bool fit = !c.rect;
-        const auto tile =
-            fit ? scaled(whole, terrain_width,
-                         std::max(
-                             1, static_cast<int>(
-                                    (static_cast<long long>(r.h) * terrain_width + r.w / 2) / r.w)))
-                : scaled(whole, r.w * zoom, r.h * zoom);
-        const std::string file = c.file + ".png";
-        if (!write_png(out / file, tile))
-            return core::fail(core::errc::io,
-                              (out / file).generic_string() + ": cannot be written");
-        tiles.push_back(tile);
-        lines += file + ": " + what + (c.rect ? "" : " (" + by(r.w, r.h) + ")") + ", ";
-        lines += c.sizes.empty() && c.at_most.empty()
-                     ? "drawn at its own size (" + by(r.w, r.h) + "): nothing to compare with\n"
-                     : "is " + by(r.w, r.h) + ", drawn into " + c.place + " (" +
-                           sizes_text(c.sizes.empty() ? c.at_most : c.sizes) +
-                           (c.sizes.empty() ? " at most" : "") + "): sizes " +
-                           (agrees(r.w, r.h, c) ? "agree" : "differ") + "\n";
+    for (std::size_t i = 0; i < cuts.size(); ++i) {
+        text += lines[i];
+        if (thumbs[i])
+            tiles.push_back(std::move(*thumbs[i]));
     }
     if (!tiles.empty()) {
-        if (!write_png(out / "contact.png", contact_sheet(tiles)))
+        std::size_t tiled = 0;
+        const auto sheet = contact_sheet(tiles, tiled);
+        if (!write_png(out / "contact.png", sheet))
             return core::fail(core::errc::io,
                               (out / "contact.png").generic_string() + ": cannot be written");
-        lines += "contact.png: " + std::to_string(tiles.size()) + " cuts tiled\n";
+        text += "contact.png: " + std::to_string(tiled) + " cuts tiled" +
+                (tiled < tiles.size() ? " (the first of " + std::to_string(tiles.size()) +
+                                            ": the sheet is no higher than " +
+                                            std::to_string(most_contact_height) + ")"
+                                      : "") +
+                "\n";
     } else {
-        lines += "no cut to write: the pack's layouts and scenes cut no picture\n";
+        text += "no cut to write: the pack's layouts and scenes cut no picture\n";
     }
-    return lines;
+    return text;
 }
 
 } // namespace starspeed::tools::pack

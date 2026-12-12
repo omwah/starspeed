@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <new>
 #include <ostream>
 #include <string>
 #include <utility>
@@ -144,12 +145,19 @@ int run_palette(const std::vector<std::string>& args, std::ostream& out, std::os
 int run_cuts(const std::vector<std::string>& args, std::ostream& out, std::ostream& err) {
     if (args.size() != 3)
         return usage(err);
-    const auto lines = write_cuts(args[1], args[2]);
-    if (!lines) {
-        err << lines.error().message << "\n";
+    try {
+        const auto lines = write_cuts(args[1], args[2]);
+        if (!lines) {
+            err << lines.error().message << "\n";
+            // (A request the tool will not make, as a picture too large or a folder it would
+            // write over, is a bad command, as a command line it does not understand is.)
+            return lines.error().code == core::errc::invalid ? 2 : 1;
+        }
+        out << *lines;
+    } catch (const std::bad_alloc&) {
+        err << "starspeed-pack cuts: ran out of memory; the pictures are too large\n";
         return 1;
     }
-    out << *lines;
     return 0;
 }
 

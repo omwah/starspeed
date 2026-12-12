@@ -32,10 +32,10 @@ namespace content = starspeed::content;
 const fs::path source = STARSPEED_SOURCE_DIR;
 
 /// A copy of an example pack to change.
-fs::path copy_of(const std::string& name) {
+fs::path copy_of(const std::string& name, const std::string& example = "small-trade") {
     const fs::path to = temp_root() / name;
     fs::remove_all(to);
-    fs::copy(source / "packs/examples/small-trade", to, fs::copy_options::recursive);
+    fs::copy(source / "packs/examples" / example, to, fs::copy_options::recursive);
     return to;
 }
 
@@ -103,6 +103,8 @@ bool is_warning(const fs::path& pack, const std::string& part) {
 
 TEST(pack_cuts_check, the_examples_say_nothing_of_their_cuts) {
     EXPECT_TRUE(lines_of(copy_of("cuts_good")).empty()) << joined(lines_of(copy_of("cuts_good")));
+    const auto flight = copy_of("cuts_good_flight", "small-flight");
+    EXPECT_TRUE(lines_of(flight).empty()) << joined(lines_of(flight));
 }
 
 // ---- the trading page
@@ -144,22 +146,56 @@ TEST(pack_cuts_check, a_piece_of_the_size_of_the_buttons_within_two_units_is_not
     EXPECT_TRUE(lines_of(pack).empty()) << joined(lines_of(pack));
 }
 
-TEST(pack_cuts_check, a_piece_or_item_picture_outside_the_sheet_is_an_error) {
-    const auto pack = copy_of("cuts_outside");
+TEST(pack_cuts_check, a_cut_reaching_past_the_sheet_is_a_warning_that_does_not_say_to_rescale) {
+    const auto pack = copy_of("cuts_past");
     edit(pack, "layouts/trade.json", [](json& in) {
         in["pieces"]["marker"] = {230, 40, 8, 13};
         in["items"]["cuts"][2] = {64, 240, 32, 32};
     });
     const auto lines = lines_of(pack);
-    EXPECT_TRUE(says(lines, {"layouts/trade.json: pieces.marker: the cut [230, 40, 8, 13] is not "
-                             "inside the sheet pictures/trade_sheet.png (232 by 250)",
-                             "starspeed-pack picture <in.png> pictures/trade_sheet.png --palette",
-                             "--size 238x272", "or change the cut"}))
+    // (the game draws what lies outside the sheet as clear: the rest of the piece is shown)
+    EXPECT_TRUE(says(lines, {"warning: layouts/trade.json: pieces.marker: the cut [230, 40, 8, 13] "
+                             "reaches past the edge of the sheet pictures/trade_sheet.png (232 by "
+                             "250): the game draws what lies outside as clear",
+                             "the picture is 232 by 250 and the cuts reach 238 by 272",
+                             "change the layout's cuts to the picture's own size, or redraw the "
+                             "sheet to the layout's grid"}))
         << joined(lines);
-    EXPECT_TRUE(says(lines, {"layouts/trade.json: items.cuts[2]: the cut [64, 240, 32, 32] is not "
-                             "inside the sheet"}))
+    EXPECT_TRUE(says(lines, {"layouts/trade.json: items.cuts[2]: the cut [64, 240, 32, 32] reaches "
+                             "past the edge of the sheet"}))
+        << joined(lines);
+    // (no size that would shrink the sheet and move every other cut is offered)
+    EXPECT_FALSE(says(lines, {"--size"})) << joined(lines);
+    EXPECT_TRUE(is_warning(pack, "pieces.marker: the cut"));
+    EXPECT_FALSE(has_errors(check_pack(pack)));
+    // one row too long is the same
+    const auto bar = copy_of("cuts_past_bar");
+    edit(bar, "layouts/trade.json", [](json& in) { in["pieces"]["bar"] = {216, 40, 5, 211}; });
+    EXPECT_TRUE(is_warning(bar, "pieces.bar: the cut [216, 40, 5, 211] reaches past"));
+    EXPECT_FALSE(has_errors(check_pack(bar)));
+}
+
+TEST(pack_cuts_check, a_cut_wholly_outside_the_sheet_is_an_error) {
+    const auto pack = copy_of("cuts_outside");
+    edit(pack, "layouts/trade.json", [](json& in) { in["pieces"]["marker"] = {300, 40, 8, 13}; });
+    const auto lines = lines_of(pack);
+    EXPECT_TRUE(says(lines, {"layouts/trade.json: pieces.marker: the cut [300, 40, 8, 13] is "
+                             "wholly outside the sheet pictures/trade_sheet.png (232 by 250): "
+                             "nothing of it is drawn",
+                             "the picture is 232 by 250 and the cuts reach 308 by 244"}))
         << joined(lines);
     EXPECT_FALSE(is_warning(pack, "pieces.marker: the cut"));
+}
+
+TEST(pack_cuts_check, a_sheet_made_at_another_scale_than_its_cuts_is_told_to_be_scaled) {
+    const auto pack = copy_of("cuts_scale");
+    // (the cuts reach 221 by 244; the sheet is half of that, in the same proportions)
+    resize_picture(pack / "pictures/trade_sheet.png", 110, 122);
+    const auto lines = lines_of(pack);
+    EXPECT_TRUE(says(lines, {"the picture is 110 by 122 and the cuts reach 221 by 244, the same "
+                             "proportions, so it may be the cuts' canvas at another scale",
+                             "--size 221x244 --fit stretch"}))
+        << joined(lines);
 }
 
 TEST(pack_cuts_check, a_sheet_much_larger_than_what_is_cut_from_it_is_a_warning) {
@@ -206,6 +242,111 @@ TEST(pack_cuts_check, an_extra_button_label_is_measured_against_the_button) {
         << joined(lines);
 }
 
+TEST(pack_cuts_check, an_extra_buttons_area_starts_at_its_picture_not_at_the_faces_corner) {
+    const auto pack = copy_of("cuts_extra_offset");
+    // (the face puts the picture 8 units in from the corner and the words at the corner: a button
+    // of the page has 64 from the corner to its far edge, an extra button 64 from its picture)
+    edit(pack, "layouts/trade.json", [](json& in) {
+        in["page"]["button_face"] = {
+            {"picture", {8, 0}}, {"words", {0, 6}}, {"shadow", {1, 1}}, {"centre", false}};
+        in["extra_buttons"] = json::array(
+            {{{"label", "Ledger now"}, {"place", {10, 330}}, {"target", "engine_room"}}});
+        in["words"]["buttons"][0] = "Ledger now";
+    });
+    const auto lines = lines_of(pack);
+    EXPECT_TRUE(says(lines, {"words.buttons[0]: the label 'Ledger now' is 68 units wide"}))
+        << joined(lines);
+    EXPECT_FALSE(says(lines, {"extra_buttons[0].label"})) << joined(lines);
+}
+
+/// The trading layout of the small trade example made one with the values view: six buttons, the
+/// buttons' words and the view's own, laid out so that the third button is narrow and the fourth
+/// wide.
+void with_values_view(json& in) {
+    in.erase("values_view");
+    auto& buttons = in["page"]["buttons"];
+    json six = json::array();
+    const int left[6] = {100, 187, 274, 340, 448, 535};
+    const int right[6] = {164, 251, 338, 520, 512, 599};
+    for (int i = 0; i < 6; ++i)
+        six.push_back({{"area", {left[i], 304, right[i], 328}}, {"number", i}});
+    for (int i = 5; i < 9; ++i) {
+        auto arrow = buttons[static_cast<std::size_t>(i)];
+        arrow["number"] = i + 1;
+        six.push_back(arrow);
+    }
+    buttons = six;
+    auto& hits = in["resources"]["hits"];
+    json hits18 = json::array();
+    for (int i = 0; i < 6; ++i)
+        hits18.push_back(six[static_cast<std::size_t>(i)]);
+    for (int i = 5; i < 17; ++i) {
+        auto row = hits[static_cast<std::size_t>(i)];
+        row["number"] = i + 1;
+        hits18.push_back(row);
+    }
+    hits = hits18;
+    in["words"]["buttons"] = {"Deal", "Clear", "Engine", "Values", "Leave",  "",
+                              "Deal", "Clear", "Other",  "Engine", "Values", "Leave"};
+    in["words"]["resource_buttons"] = {"Deal", "Clear", "Values", "Back"};
+    in["words"]["value_buttons"] = {"Trade", "Other", "Next", "Back"};
+    for (const char* key :
+         {"value_trade", "value_resources", "value_other", "value_valued", "value_offered"})
+        in["words"][key] = "Values";
+    json places = json::array();
+    for (int i = 0; i < 8; ++i)
+        places.push_back({64 + (i % 2) * 40, 34 + (i / 2) * 18});
+    in["values"] = {{"name_clear", {100, 116, 150, 5}},
+                    {"clear", {60, 11, 180, 100}},
+                    {"panel", {1, 125, 310, 70}},
+                    {"inner_clear", {61, 12, 178, 98}},
+                    {"lines", json::array()},
+                    {"inner_lines", json::array()},
+                    {"heading", {{"x", 61}, {"y", 14}, {"width", 178}}},
+                    {"other", {{"x", 60}, {"y", 104}, {"width", 180}}},
+                    {"valued", {{"x", 60}, {"y", 25}, {"width", 90}}},
+                    {"offered", {{"x", 150}, {"y", 25}, {"width", 90}}},
+                    {"picture", {0, 2}},
+                    {"number", {22, 8}},
+                    {"component_valued", places},
+                    {"component_offered", places},
+                    {"resource_valued", places},
+                    {"resource_offered", places}};
+}
+
+TEST(pack_cuts_check, the_values_views_words_are_measured_on_the_buttons_they_are_drawn_on) {
+    const auto pack = copy_of("cuts_values");
+    edit(pack, "layouts/trade.json", with_values_view);
+    const auto good = lines_of(pack);
+    // (a layout with the view is judged with no word out of its button)
+    EXPECT_FALSE(says(good, {"words.value_buttons"})) << joined(good);
+    EXPECT_FALSE(says(good, {"the label"})) << joined(good);
+    // The fourth word is drawn on the third button (the narrow one), not on the fourth.
+    edit(pack, "layouts/trade.json", [](json& in) {
+        in["words"]["value_buttons"][3] = "Back to the whole of the trading page";
+    });
+    const auto lines = lines_of(pack);
+    EXPECT_TRUE(says(lines, {"words.value_buttons[3]: the label 'Back to the whole of the trading "
+                             "page' is",
+                             "but its button is 64 wide"}))
+        << joined(lines);
+}
+
+TEST(pack_cuts_check, the_resources_pages_right_column_does_not_hold_the_held_format) {
+    const auto pack = copy_of("cuts_resource_column");
+    edit(pack, "layouts/trade.json",
+         [](json& in) { in["resources"]["right_clear"] = {440, 64, 40, 204}; });
+    const auto lines = lines_of(pack);
+    EXPECT_FALSE(says(lines, {"words.resource_count"})) << joined(lines);
+    // the left list does
+    edit(pack, "layouts/trade.json",
+         [](json& in) { in["resources"]["left_clear"] = {27, 64, 60, 204}; });
+    const auto left = lines_of(pack);
+    EXPECT_TRUE(says(left, {"warning: layouts/trade.json: words.resource_count: a row's words ('",
+                            "with the widest numbers a row holds"}))
+        << joined(left);
+}
+
 TEST(pack_cuts_check, a_row_or_caption_word_wider_than_its_place_is_a_warning) {
     const auto pack = copy_of("cuts_rows");
     edit(pack, "layouts/trade.json", [](json& in) {
@@ -233,39 +374,73 @@ TEST(pack_cuts_check, a_button_cut_not_the_size_of_its_places_is_a_warning) {
         in["sprites"]["right_button"] = {0, 56, 270, 24};
     });
     const auto lines = lines_of(pack);
-    EXPECT_TRUE(says(lines, {"warning: layouts/talk.json: sprites 'button': is cut 560 by 24",
-                             "the corner of the choices' places", "places[2, 3, 4] are 560 by 28",
-                             "the picture does not fill its place"}))
+    EXPECT_TRUE(
+        says(lines, {"warning: layouts/talk.json: sprites 'button': is cut 560 by 24",
+                     "the corner of each of the choices' places", "places[2, 3, 4] are 560 by 28",
+                     "the picture does not fill its place"}))
         << joined(lines);
     EXPECT_TRUE(says(lines, {"sprites 'button_lit': is cut 560 by 24"})) << joined(lines);
-    EXPECT_TRUE(says(lines, {"sprites 'right_button': is cut 270 by 24",
-                             "the corner of the buttons' places", "places[5, 6] are 270 by 28"}))
+    EXPECT_TRUE(
+        says(lines, {"sprites 'right_button': is cut 270 by 24",
+                     "the corner of each of the buttons' places", "places[5, 6] are 270 by 28"}))
         << joined(lines);
     EXPECT_TRUE(is_warning(pack, "sprites 'button': is cut"));
 }
 
-TEST(pack_cuts_check, a_talk_cut_outside_the_buttons_picture_is_an_error) {
+TEST(pack_cuts_check, a_talk_cut_reaching_past_the_picture_is_a_warning_and_one_outside_an_error) {
     const auto pack = copy_of("cuts_talk_outside");
     edit(pack, "layouts/talk.json", [](json& in) { in["sprites"]["button"] = {0, 100, 560, 28}; });
     const auto lines = lines_of(pack);
-    EXPECT_TRUE(
-        says(lines, {"layouts/talk.json: sprites 'button': the cut [0, 100, 560, 28] is not "
-                     "inside the buttons' picture pictures/talk_buttons.png (560 by 116)",
-                     "--size 560x128"}))
+    EXPECT_TRUE(says(lines, {"warning: layouts/talk.json: sprites 'button': the cut [0, 100, 560, "
+                             "28] reaches past the edge of the buttons' picture "
+                             "pictures/talk_buttons.png (560 by 116)",
+                             "the picture is 560 by 116 and the cuts reach 560 by 128",
+                             "change the layout's cuts to the picture's own size"}))
         << joined(lines);
+    EXPECT_FALSE(says(lines, {"--size"})) << joined(lines);
+    EXPECT_FALSE(has_errors(check_pack(pack)));
+    edit(pack, "layouts/talk.json", [](json& in) { in["sprites"]["button"] = {0, 200, 560, 28}; });
+    EXPECT_TRUE(says(lines_of(pack), {"layouts/talk.json: sprites 'button': the cut [0, 200, 560, "
+                                      "28] is wholly outside the buttons' picture"}));
     EXPECT_FALSE(is_warning(pack, "sprites 'button': the cut"));
+}
+
+TEST(pack_cuts_check, the_scroll_sprites_are_drawn_at_the_scroll_places_the_layout_gives) {
+    const auto pack = copy_of("cuts_talk_scroll");
+    edit(pack, "layouts/talk.json", [](json& in) {
+        in["sprites"]["scroll_up"] = {0, 84, 20, 20};
+        in["sprites"]["scroll_up_lit"] = {56, 84, 20, 20};
+    });
+    const auto lines = lines_of(pack);
+    EXPECT_TRUE(says(lines, {"sprites 'scroll_up': is cut 20 by 20", "at scroll_up_at"}))
+        << joined(lines);
+    EXPECT_TRUE(says(lines, {"sprites 'scroll_up_lit': is cut 20 by 20",
+                             "from the corner of the scroll-up place"}))
+        << joined(lines);
 }
 
 TEST(pack_cuts_check, a_label_is_measured_to_the_edge_of_its_buttons_picture) {
     const auto pack = copy_of("cuts_talk_label");
     edit(pack, "layouts/talk.json", [](json& in) {
-        in["sprites"]["button"] = {0, 0, 300, 28};
-        in["sprites"]["button_lit"] = {0, 28, 300, 28};
+        in["sprites"]["right_button"] = {0, 56, 200, 28};
+        in["sprites"]["right_button_lit"] = {270, 56, 200, 28};
     });
+    // a label of 20 capitals fits the 270 units of its place and not the 200 of its picture
+    edit(pack, "words/quayfolk.json",
+         [](json& in) { in["nodes"][1]["right"][0] = std::string(20, 'W'); });
     const auto lines = lines_of(pack);
     EXPECT_TRUE(
-        says(lines, {"sprites 'button': is cut 300 by 28", "places[2, 3, 4] are 560 by 28"}))
+        says(lines, {"sprites 'right_button': is cut 200 by 28", "places[5, 6] are 270 by 28"}))
         << joined(lines);
+    EXPECT_TRUE(says(lines, {"warning: words/quayfolk.json:", "the label 'WWWW",
+                             "past its button's picture's right edge, 244"}))
+        << joined(lines);
+    // with the whole of the place cut, the same label is not told
+    edit(pack, "layouts/talk.json", [](json& in) {
+        in["sprites"]["right_button"] = {0, 56, 270, 28};
+        in["sprites"]["right_button_lit"] = {270, 56, 270, 28};
+    });
+    EXPECT_FALSE(says(lines_of(pack), {"the label 'WWWW"})) << joined(lines_of(pack));
 }
 
 // ---- scenes
@@ -276,7 +451,8 @@ TEST(pack_cuts_check, a_frame_outside_its_picture_is_an_error_told_once_with_the
     const auto lines = lines_of(pack);
     EXPECT_TRUE(says(lines, {"scenes/quayfolk.json: frames[3]: the frame [288, 0, 120, 150] is not "
                              "inside the picture scenes/quayfolk.png (384 by 150)",
-                             "--size 408x150"}))
+                             "the picture is 384 by 150 and the cuts reach 408 by 150",
+                             "change the layout's cuts to the picture's own size"}))
         << joined(lines);
     EXPECT_EQ(std::ranges::count_if(lines,
                                     [](const std::string& l) {
@@ -428,7 +604,8 @@ TEST(pack_cuts_tool, a_cut_that_is_not_the_size_of_its_place_is_told_and_one_out
     const auto pack = copy_of("cuts_tool_bad");
     edit(pack, "layouts/trade.json", [](json& in) {
         in["pieces"]["button"] = {0, 40, 28, 28};
-        in["pieces"]["marker"] = {230, 40, 8, 13};
+        in["pieces"]["marker"] = {300, 40, 8, 13};
+        in["pieces"]["bar"] = {216, 40, 5, 211};
     });
     edit(pack, "layouts/talk.json", [](json& in) { in["sprites"]["button"] = {0, 6, 560, 24}; });
     const auto to = temp_root() / "cuts_tool_bad_out";
@@ -441,11 +618,17 @@ TEST(pack_cuts_tool, a_cut_that_is_not_the_size_of_its_place_is_told_and_one_out
     EXPECT_NE(done.out.find("(63 by 24, 64 by 24): sizes differ"), std::string::npos) << done.out;
     EXPECT_NE(done.out.find("talk_button.png: sprites.button [0, 6, 560, 24]"), std::string::npos)
         << done.out;
-    EXPECT_NE(done.out.find("pieces.marker [230, 40, 8, 13] of pictures/trade_sheet.png (232 by "
-                            "250): not drawn: the cut is not inside the picture"),
+    EXPECT_NE(done.out.find("pieces.marker [300, 40, 8, 13] of pictures/trade_sheet.png (232 by "
+                            "250): not drawn: the cut is outside the picture"),
               std::string::npos)
         << done.out;
     EXPECT_FALSE(fs::exists(to / "trade_pieces_marker.png"));
+    // one that only reaches past the picture is drawn, its rest clear
+    EXPECT_NE(done.out.find("trade_pieces_bar.png: pieces.bar [216, 40, 5, 211] of "
+                            "pictures/trade_sheet.png (232 by 250), reaching past the picture"),
+              std::string::npos)
+        << done.out;
+    EXPECT_EQ(png_size(to / "trade_pieces_bar.png"), (size{10, 422}));
     EXPECT_TRUE(fs::exists(to / "trade_pieces_button.png"));
 }
 
@@ -464,6 +647,82 @@ TEST(pack_cuts_tool, a_terrain_is_scaled_to_640_wide_and_a_bad_command_line_is_r
     EXPECT_EQ(run({"cuts", pack.string()}, out, err), 2);
     EXPECT_EQ(run({"cuts", (pack / "nothing").string(), to.string()}, out, err), 1);
     EXPECT_NE(err.str().find("is not a directory"), std::string::npos) << err.str();
+}
+
+} // namespace
+
+namespace {
+
+TEST(pack_cuts_tool, a_very_tall_terrain_is_kept_within_640_by_640) {
+    const auto pack = copy_of("cuts_tool_tall");
+    resize_picture(pack / "scenes/quay.png", 4, 3000);
+    const auto to = temp_root() / "cuts_tool_tall_out";
+    const auto done = run_cuts(pack, to);
+    ASSERT_EQ(done.status, 0) << done.err;
+    EXPECT_EQ(png_size(to / "terrain_quay.png"), (size{1, 640}));
+}
+
+TEST(pack_cuts_tool, a_picture_of_too_many_pixels_is_refused_before_anything_is_written) {
+    const auto pack = copy_of("cuts_tool_big");
+    resize_picture(pack / "scenes/quay.png", 4100, 4100);
+    const auto to = temp_root() / "cuts_tool_big_out";
+    const auto done = run_cuts(pack, to);
+    EXPECT_EQ(done.status, 2);
+    EXPECT_NE(done.err.find("scenes/quay.png: has 16810000 pixels, more than the 16777216"),
+              std::string::npos)
+        << done.err;
+    EXPECT_FALSE(fs::exists(to / "contact.png"));
+    EXPECT_FALSE(fs::exists(to / "trade_pieces_button.png"));
+}
+
+TEST(pack_cuts_tool, scenes_whose_names_make_one_file_name_get_numbers) {
+    const auto pack = copy_of("cuts_tool_names");
+    fs::copy_file(pack / "scenes/quay.json", pack / "scenes/qu-ay.json");
+    fs::copy_file(pack / "scenes/quay.json", pack / "scenes/qu_ay.json");
+    const auto to = temp_root() / "cuts_tool_names_out";
+    const auto done = run_cuts(pack, to);
+    ASSERT_EQ(done.status, 0) << done.err;
+    EXPECT_TRUE(fs::exists(to / "terrain_qu_ay.png"));
+    EXPECT_TRUE(fs::exists(to / "terrain_qu_ay_2.png"));
+    EXPECT_NE(done.out.find("terrain_qu_ay_2.png: scene qu_ay"), std::string::npos) << done.out;
+}
+
+TEST(pack_cuts_tool, a_folder_of_the_pack_is_not_written_into_and_a_scene_cannot_name_outside) {
+    const auto pack = copy_of("cuts_tool_folder");
+    std::ostringstream out, err;
+    for (const char* folder : {"", "pictures", "scenes"}) {
+        EXPECT_EQ(run({"cuts", pack.string(), (pack / folder).string()}, out, err), 2) << folder;
+        EXPECT_NE(err.str().find("is the pack or one of its folders"), std::string::npos)
+            << err.str();
+    }
+    EXPECT_FALSE(fs::exists(pack / "contact.png"));
+    EXPECT_FALSE(fs::exists(pack / "scenes/terrain_quay.png"));
+    // a picture named with a path is not read
+    edit(pack, "scenes/quay.json", [](json& in) { in["picture"] = "../pictures/title.png"; });
+    const auto to = temp_root() / "cuts_tool_folder_out";
+    const auto done = run_cuts(pack, to);
+    ASSERT_EQ(done.status, 0) << done.err;
+    EXPECT_FALSE(fs::exists(to / "terrain_quay.png"));
+}
+
+TEST(pack_cuts_tool,
+     a_button_cut_without_right_hand_sprites_is_compared_with_every_place_it_fills) {
+    const auto pack = copy_of("cuts_tool_shared");
+    edit(pack, "layouts/talk.json", [](json& in) {
+        in["sprites"].erase("right_button");
+        in["sprites"].erase("right_button_lit");
+    });
+    const auto to = temp_root() / "cuts_tool_shared_out";
+    const auto done = run_cuts(pack, to);
+    ASSERT_EQ(done.status, 0) << done.err;
+    // 560 wide against the choices' places, and against the buttons' 270: the same as `check` says
+    EXPECT_NE(done.out.find("talk_button.png: sprites.button [0, 0, 560, 28] of "
+                            "pictures/talk_buttons.png, is 560 by 28, drawn into the choices' and "
+                            "the buttons' places (places) (270 by 28, 560 by 28): sizes differ"),
+              std::string::npos)
+        << done.out;
+    EXPECT_TRUE(
+        says(lines_of(pack), {"sprites 'button': is cut 560 by 28", "places[5, 6] are 270 by 28"}));
 }
 
 } // namespace
