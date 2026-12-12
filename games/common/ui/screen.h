@@ -34,6 +34,12 @@ struct screen_context {
     /// (0 where a host or a test does not count: no time is taken to have passed under a screen then). A screen that is
     /// covered by another reads from it how long it was covered.
     std::uint64_t tick = 0;
+    /// For a picture: how far it is drawn from the tick before `tick` to `tick`, in 65536ths. The
+    /// default, 65536, is `tick` itself; a window that draws at the display's rate gives the part
+    /// of the next tick gone by, so that what moves between the ticks (the views from outside the
+    /// ship) is drawn that far between the last two, a tick late and as smooth between the ticks as
+    /// at them. Updates leave it as it is.
+    std::int32_t sub_tick = 65536;
 
     /// Starts the sound of this name (`games/common/audio/cue_names.h`), if there is a player.
     void play(std::string_view name) const {
@@ -87,7 +93,8 @@ public:
     /// Whether a mod's page may be opened over the screen by a key now.
     virtual bool takes_pages() const { return false; }
     /// Whether what the screen draws changes between the ticks (it is then drawn at the display's
-    /// rate). Otherwise a picture is only drawn again when a tick has run or input has come.
+    /// rate, with `screen_context::sub_tick`). Otherwise a picture is only drawn again when a tick
+    /// has run or input has come.
     virtual bool moves_between_ticks() const { return false; }
     /// Opens such a page over the screen, which waits until it is left.
     virtual screen_action open_page(screen_context& ctx, std::unique_ptr<screen> page);

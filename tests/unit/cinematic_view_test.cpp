@@ -2399,47 +2399,253 @@ void run_past_a_frame(fight& f, int body) {
 } // namespace
 
 TEST(cinematic_view, a_body_going_in_a_straight_line_is_seen_at_evenly_spaced_places_in_a_view) {
-    // The fight runs a frame every four ticks of the clock, five where the clock skips one: in a
-    // view the body is seen a tick's share of the way from where the last frame left it to where
-    // this one has it, so it goes by the same step in every tick of a frame (not four ticks in
-    // one place and then a jump) and the step is the frame's move over the ticks of the frame.
+    // The fight runs a frame every four ticks of the clock, five where the clock skips one, and the
+    // body goes by the same way in each frame: in a view it is drawn on a steady clock a frame
+    // behind, so it goes by the same step in every tick whatever the length of the frame (on the
+    // old blend by the ticks into the frame, a step a quarter longer in a frame of 4 ticks than in
+    // one of 5), and as evenly at the parts of a tick between.
     auto f =
         a_fight_in_motion(a_view("behind", 0, -1500, 200, 60, cinematic_mode::look), {4800, 0, 0});
     ASSERT_EQ(f->screen->cinematic_shown(), 0);
-    f->frames(10);
+    f->frames(30);
     const auto t = trace_of(*f, 2, 140);
     int spans_of_four = 0, spans_of_five = 0;
-    for (std::size_t i = 1; i < t.drawn.size(); ++i)
-        if (t.frame[i])
-            EXPECT_EQ(t.standing[i].x - t.standing[i - 1].x, 4800)
-                << "a frame moves it by its drift";
-    // The ticks of each frame: from the one the fight ran in to the one it ran in next.
     std::size_t begin = 0;
-    bool first = true;
-    for (std::size_t i = 1; i <= t.drawn.size(); ++i) {
-        if (i < t.drawn.size() && !t.frame[i])
+    for (std::size_t i = 1; i < t.drawn.size(); ++i) {
+        if (!t.frame[i])
             continue;
-        const int span = static_cast<int>(i - begin);
-        if (!first && i < t.drawn.size()) { // (the last frame of the run is not all of it)
-            // (The frame ran in tick `begin`: the body is seen where the frame before left it, and
-            // by the end of the span it is where this frame has it.)
-            EXPECT_EQ(t.drawn[begin].x, t.standing[begin - 1].x) << "tick " << begin;
-            EXPECT_TRUE(span == 4 || span == 5) << "span " << span;
-            spans_of_four += span == 4, spans_of_five += span == 5;
-            for (std::size_t k = begin + 1; k < i; ++k)
-                EXPECT_LE(std::abs((t.drawn[k].x - t.drawn[k - 1].x) - 4800 / span), 1)
-                    << "tick " << k << " of a frame of " << span;
-            EXPECT_LE(std::abs((t.drawn[i].x - t.drawn[i - 1].x) - 4800 / span), 1)
-                << "into the next frame, after tick " << i - 1;
-        }
-        first = false;
+        EXPECT_EQ(t.standing[i].x - t.standing[i - 1].x, 4800) << "a frame moves it by its drift";
+        if (begin > 0)
+            (i - begin == 4 ? spans_of_four : spans_of_five) += 1;
         begin = i;
     }
     EXPECT_GT(spans_of_four, 0);
     EXPECT_GT(spans_of_five, 0) << "the tick the clock skips is in some frames";
+    // 3 frames in 14 ticks: 4800 * 3 / 14 = 1028.6 a tick, in every tick.
+    int least = 1 << 30, most = 0;
+    for (std::size_t i = 1; i < t.drawn.size(); ++i) {
+        const int step = t.drawn[i].x - t.drawn[i - 1].x;
+        least = std::min(least, step), most = std::max(most, step);
+        EXPECT_LE(t.drawn[i].x, t.standing[i].x) << "never ahead of the fight: tick " << i;
+    }
+    EXPECT_LE(static_cast<double>(most) / least, 1.05) << least << " to " << most;
+    EXPECT_NEAR((least + most) / 2.0, 4800.0 * 3 / 14, 15);
     for (const auto& at : t.drawn) {
         EXPECT_EQ(at.y, t.standing[0].y);
         EXPECT_EQ(at.z, t.standing[0].z);
+    }
+    // Between the ticks: pictures a quarter of a tick apart go by a quarter of the step.
+    least = 1 << 30, most = 0;
+    std::optional<int> last;
+    for (int tick = 0; tick < 40; ++tick) {
+        f->frames(1);
+        for (const std::int32_t part : {0, 16384, 32768, 49152}) {
+            const int x = f->screen->drawn_at(2, part)->x;
+            if (last)
+                least = std::min(least, x - *last), most = std::max(most, x - *last);
+            last = x;
+        }
+    }
+    EXPECT_LE(static_cast<double>(most) / least, 1.05) << least << " to " << most;
+    EXPECT_NEAR((least + most) / 2.0, 4800.0 * 3 / 14 / 4, 5);
+}
+
+TEST(cinematic_view, a_body_set_down_elsewhere_is_never_drawn_between_its_two_places) {
+    // The body goes by in a straight line and is then set down far ahead, its `previous` left
+    // where the frame began (as a move would leave it): only its count of set-downs says it was
+    // put there. Before the clock reaches the frame it was put there in it is drawn on its old
+    // way; from then on at its new place and on from there; never in between, at any part of a
+    // tick.
+    auto f =
+        a_fight_in_motion(a_view("behind", 0, -1500, 200, 60, cinematic_mode::look), {4800, 0, 0});
+    f->frames(30);
+    run_past_a_frame(*f, 2);
+    auto& w = f->world();
+    const auto old_x = w.bodies[2].at.x;
+    const std::int32_t far_x = old_x + 3000 * 256;
+    w.bodies[2].at.x = far_x;
+    ++w.bodies[2].set_downs;
+    int on_the_old_way = 0, at_the_new_place = 0;
+    for (int tick = 0; tick < 30; ++tick) {
+        f->frames(1);
+        for (const std::int32_t part : {0, 21845, 43690, 65536}) {
+            const int x = f->screen->drawn_at(2, part)->x;
+            EXPECT_TRUE(x <= old_x || x >= far_x)
+                << "drawn between its two places at tick " << tick << ", part " << part;
+            on_the_old_way += x <= old_x;
+            at_the_new_place += x >= far_x;
+        }
+    }
+    EXPECT_GT(at_the_new_place, 0);
+    // (The same done without the count raised is a move of 3000 units, blended: the heuristic of
+    // the place it began the frame from cannot tell it from one.)
+    auto g =
+        a_fight_in_motion(a_view("behind", 0, -1500, 200, 60, cinematic_mode::look), {4800, 0, 0});
+    g->frames(30);
+    run_past_a_frame(*g, 2);
+    auto& v = g->world();
+    const auto was_g = v.bodies[2].at;
+    v.bodies[2].at.x = was_g.x + 3000 * 256;
+    bool between = false;
+    for (int tick = 0; tick < 30; ++tick) {
+        g->frames(1);
+        const int x = g->screen->drawn_at(2, 32768)->x;
+        between = between || (x > was_g.x + 4800 && x < was_g.x + 3000 * 256);
+    }
+    EXPECT_TRUE(between) << "a move of that size is blended where nothing says it was a set-down";
+}
+
+TEST(cinematic_view, a_body_sent_to_the_origin_is_set_down_and_never_blended_there) {
+    auto f =
+        a_fight_in_motion(a_view("behind", 0, -1500, 200, 60, cinematic_mode::look), {4800, 0, 0});
+    f->frames(30);
+    run_past_a_frame(*f, 2);
+    auto& w = f->world();
+    const auto counted = w.bodies[2].set_downs;
+    const auto old_x = w.bodies[2].at.x;
+    w.to_origin(2);
+    EXPECT_EQ(w.bodies[2].set_downs, counted + 1);
+    for (int tick = 0; tick < 20; ++tick) {
+        f->frames(1);
+        for (const std::int32_t part : {0, 32768, 65536}) {
+            const int x = f->screen->drawn_at(2, part)->x;
+            EXPECT_TRUE(x >= old_x - 3 * 4800 || std::abs(x - w.bodies[2].at.x) < 256)
+                << "tick " << tick << ", part " << part << ": " << x;
+        }
+    }
+    // A new body in a slot counts on from the last one's.
+    const auto before = w.bodies[2].set_downs;
+    w.remove(2);
+    const int again = w.allocate();
+    ASSERT_EQ(again, 2);
+    EXPECT_EQ(w.bodies[2].set_downs, before + 1);
+}
+
+TEST(cinematic_view, after_a_page_the_view_draws_the_bodies_on_from_where_they_were_never_back) {
+    // The ticks the game counts go on under a page (the pause) that covers the cockpit: the view's
+    // clock stands while it is covered, draws the fight as it stands when it is back, and goes on
+    // evenly from there, a frame behind again; no picture goes back.
+    auto f =
+        a_fight_in_motion(a_view("behind", 0, -1500, 200, 60, cinematic_mode::look), {4800, 0, 0});
+    std::uint64_t game_tick = 1;
+    const auto run_ticks = [&](int n, std::vector<int>& xs) {
+        for (int i = 0; i < n; ++i) {
+            f->ctx->tick = ++game_tick;
+            f->frames(1);
+            for (const std::int32_t part : {0, 32768})
+                xs.push_back(f->screen->drawn_at(2, part)->x);
+        }
+    };
+    std::vector<int> xs;
+    run_ticks(60, xs);
+    const auto standing = f->world().bodies[2].at.x;
+    // Five seconds under the pause: the cockpit is not updated.
+    game_tick += 350;
+    std::vector<int> after;
+    run_ticks(60, after);
+    EXPECT_GE(after.front(), xs.back()) << "the first picture after the page is not drawn back";
+    EXPECT_LE(after.front(), standing + 2 * 4800) << "nor ahead of the fight";
+    for (std::size_t i = 1; i < after.size(); ++i)
+        EXPECT_GE(after[i], after[i - 1]) << "picture " << i;
+    // From a few frames on, evenly again.
+    int least = 1 << 30, most = 0;
+    for (std::size_t i = 40; i < after.size(); ++i)
+        least = std::min(least, after[i] - after[i - 1]), most = std::max(most, after[i] - after[i - 1]);
+    EXPECT_LE(static_cast<double>(most) / least, 1.1) << least << " to " << most;
+}
+
+TEST(cinematic_view, the_camera_is_drawn_between_its_last_two_steps_and_left_at_the_last) {
+    auto orbit = a_view("round", 0, -1500, 200, 60, cinematic_mode::look);
+    orbit.motion.kind = screens::cinematic_motion_kind::orbit;
+    orbit.motion.degrees_per_second = 30;
+    auto f = a_fight_in_motion(orbit, {}, {3000, 2400, 0});
+    f->frames(10);
+    EXPECT_TRUE(f->screen->moves_between_ticks()) << "a view is drawn at the display's rate";
+    const auto last = *f->wide().free_eye();
+    std::vector<content::image> pictures;
+    for (const std::int32_t part : {0, 32768, 65535}) {
+        f->ctx->sub_tick = part;
+        f->screen->draw(*f->ctx);
+        pictures.push_back(f->picture());
+        EXPECT_TRUE(*f->wide().free_eye() == last) << "the eye is put back after the picture";
+    }
+    f->ctx->sub_tick = 65536;
+    f->screen->draw(*f->ctx);
+    EXPECT_NE(pictures[0].pixels, pictures[1].pixels) << "the camera moved between the steps";
+    // Under a page (the game's ticks went on, and the cockpit was not updated in the last) the
+    // view is drawn as it stands, whatever the part of the tick.
+    f->ctx->tick = 1000;
+    f->frames(1);
+    f->ctx->tick = 1003;
+    f->ctx->sub_tick = 0;
+    f->screen->draw(*f->ctx);
+    const auto covered = f->picture().pixels;
+    f->ctx->sub_tick = 65536;
+    f->screen->draw(*f->ctx);
+    EXPECT_EQ(covered, f->picture().pixels);
+    // The camera's own blend: on the straight line between its steps.
+    screens::cinematic_camera camera;
+    camera.reset(orbit, 0);
+    screens::camera_snapshot now;
+    now.at = {0, 0, 0};
+    camera.step(now);
+    EXPECT_TRUE(camera.eye_between(0) == camera.eye()) << "after the first step, nothing before";
+    now.tick = 1;
+    camera.step(now);
+    const auto from = camera.eye_before(), to = camera.eye();
+    ASSERT_FALSE(from.at == to.at);
+    const auto half = camera.eye_between(32768);
+    EXPECT_NEAR(half.at.x, (from.at.x + to.at.x) / 2.0, 1);
+    EXPECT_NEAR(half.at.y, (from.at.y + to.at.y) / 2.0, 1);
+    EXPECT_TRUE(camera.eye_between(0) == from);
+    EXPECT_TRUE(camera.eye_between(65536) == to);
+    // The ship's own cockpit is not drawn between the ticks.
+    auto g = a_fight_in_motion(orbit, {}, {3000, 2400, 0});
+    g->tap("key:f2");
+    ASSERT_EQ(g->screen->cinematic_shown(), -1);
+    EXPECT_FALSE(g->screen->moves_between_ticks());
+}
+
+TEST(cinematic_view, pictures_drawn_between_the_ticks_change_nothing_of_the_fight) {
+    // The same fight run twice, a view shown and the ship steered: once drawn once a tick, once
+    // drawn four times a tick at parts of it as a fast display would. The fight's hash is the same
+    // at every tick, and the picture at the end of each tick too.
+    const auto run = [](bool between) {
+        options o = with_ships();
+        fight f({a_view("behind", 0, -1500, 200, 60, cinematic_mode::steer)}, o);
+        f.frames(2);
+        f.world().bodies[0].drift = {1200, 2400, 0};
+        f.world().bodies[2].drift = {-4800, 0, 0};
+        std::vector<std::uint64_t> hashes;
+        std::vector<std::vector<std::uint8_t>> pictures;
+        for (int t = 0; t < 200; ++t) {
+            if (t == 20)
+                f.key("key:f2", true);
+            if (t == 21)
+                f.key("key:f2", false);
+            if (t == 60)
+                f.key("key:left", true);
+            if (t == 150)
+                f.key("key:left", false);
+            f.frames(1);
+            if (between)
+                for (const std::int32_t part : {0, 16384, 32768, 49152}) {
+                    f.ctx->sub_tick = part;
+                    f.screen->draw(*f.ctx);
+                }
+            f.ctx->sub_tick = 65536;
+            f.screen->draw(*f.ctx);
+            hashes.push_back(f.screen->sim().hash());
+            pictures.push_back(f.picture().pixels);
+        }
+        EXPECT_EQ(f.screen->cinematic_shown(), 0);
+        return std::pair{hashes, pictures};
+    };
+    const auto plain = run(false), drawn = run(true);
+    ASSERT_EQ(plain.first.size(), drawn.first.size());
+    for (std::size_t i = 0; i < plain.first.size(); ++i) {
+        ASSERT_EQ(plain.first[i], drawn.first[i]) << "after tick " << i;
+        ASSERT_EQ(plain.second[i], drawn.second[i]) << "the picture after tick " << i;
     }
 }
 

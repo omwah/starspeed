@@ -195,6 +195,16 @@ public:
     bool ready() const { return ready_; }
     /// The free eye at the last step (place in fine units and a full attitude).
     const combat::wide::free_eye& eye() const { return eye_; }
+    /// The free eye at the step before the last (the last's, after the first step).
+    const combat::wide::free_eye& eye_before() const { return eye_before_; }
+    /// The free eye `part` 65536ths of the way from the step before the last to the last: a
+    /// picture drawn that far into the tick after the last step is drawn from there (one tick
+    /// late, as the bodies are, so that it is as smooth between the ticks as at them). The place
+    /// goes in a straight line and the attitude turns the short way (made a rotation again);
+    /// where the camera jumped (more than 256 units in the step) or turned more than a sixteenth of
+    /// a turn it is not blended: it is the last eye. 65536 or more is the last eye, 0 the one
+    /// before.
+    combat::wide::free_eye eye_between(std::int32_t part) const;
     /// The view's field of view, whole degrees across the picture (kept as data).
     int fov() const { return view_.fov; }
     const cinematic_view& view() const { return view_; }
@@ -215,7 +225,13 @@ private:
     int tick0_ = 0, rate_ = default_ticks_per_second;
     bool ready_ = false;
     int last_tick_ = 0;
-    combat::wide::free_eye eye_;
+    combat::wide::free_eye eye_, eye_before_;
+    /// A step of the eye of more than this (fine units, on an axis) is a jump: 256 units.
+    static constexpr std::int64_t jump_fine = 256 * 256;
+    /// Two attitudes whose likeness (the sum of the products of their parts, Q30: 1 + 2 cos of the
+    /// angle between them) is below this are more than a sixteenth of a turn apart: 1 + 2
+    /// cos(22.5 degrees), in Q30.
+    static constexpr std::int64_t turn_likeness_least = 3'057'758'012LL;
     // The chase's lagged ship, where the ship was at the last step, and the speed (Q16 fine units a
     // tick) the lagged place is led by, once there is one.
     combat::wide::vec64 lag_at_;

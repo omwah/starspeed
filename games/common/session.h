@@ -7,6 +7,7 @@
 #include "input/input.h"
 #include "render/renderer.h"
 
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <vector>
@@ -77,8 +78,10 @@ public:
     /// screen asks as it opens). The pointer then counts as there, without having moved.
     std::optional<std::pair<int, int>> take_pointer_place();
 
-    /// Draws the current screen and returns the frame.
-    const content::image& draw();
+    /// Draws the current screen and returns the frame. `sub_tick` is how far the picture is from the
+    /// tick before the last to the last, in 65536ths (see `ui::screen_context::sub_tick`; 65536,
+    /// the default: at the last tick).
+    const content::image& draw(std::int32_t sub_tick = 65536);
 
     /// Whether the screen on top changes between the ticks (`ui::screen::moves_between_ticks`).
     bool moves_between_ticks() const { return stack_.top() && stack_.top()->moves_between_ticks(); }

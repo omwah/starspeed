@@ -4,6 +4,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <limits>
 
 namespace starspeed::games::screens {
@@ -501,7 +502,7 @@ void cinematic_camera::reset(const cinematic_view& view, int tick0, int ticks_pe
     ready_ = false;
     placed_ = false;
     last_tick_ = tick0;
-    eye_ = {};
+    eye_ = eye_before_ = {};
     lag_at_ = {};
     lag_att_ = identity();
     prev_at_ = {};
@@ -668,6 +669,10 @@ void cinematic_camera::follow_turn(const vec64& rate, u64 share) {
 }
 
 void cinematic_camera::step(const camera_snapshot& now) {
+    // (The eye of the step before, which a picture drawn between the two steps is blended from;
+    // none at the first step.)
+    const bool had_eye = ready_;
+    eye_before_ = eye_;
     if (!ready_)
         start(now);
     else if (view_.motion.kind == cinematic_motion_kind::chase)
@@ -780,6 +785,38 @@ void cinematic_camera::step(const camera_snapshot& now) {
     eye_.viewer = now.viewer;
     eye_.at = in_world(camera);
     eye_.facing = facing;
+    if (!had_eye)
+        eye_before_ = eye_;
+}
+
+free_eye cinematic_camera::eye_between(std::int32_t part) const {
+    if (part >= 65536 || eye_before_ == eye_ || eye_before_.viewer != eye_.viewer)
+        return eye_;
+    if (part <= 0)
+        return eye_before_;
+    // (A jump, a turn of more than a sixteenth of a turn, or an attitude that is no small step
+    // from the last: the camera was put there, not moved, and is shown where it is.)
+    const vec64 moved = minus(widen(eye_.at), widen(eye_before_.at));
+    if (std::max({std::llabs(moved.x), std::llabs(moved.y), std::llabs(moved.z)}) > jump_fine)
+        return eye_;
+    i64 likeness = 0;
+    for (std::size_t i = 0; i < 9; ++i)
+        likeness += mul30(eye_before_.facing[i], eye_.facing[i]);
+    if (likeness < turn_likeness_least)
+        return eye_;
+    const auto part_of = [part](std::int32_t from, std::int32_t to) {
+        return static_cast<std::int32_t>(from + (static_cast<i64>(to) - from) * part / 65536);
+    };
+    free_eye out = eye_;
+    out.at = {part_of(eye_before_.at.x, eye_.at.x), part_of(eye_before_.at.y, eye_.at.y),
+              part_of(eye_before_.at.z, eye_.at.z)};
+    if (eye_before_.facing != eye_.facing) {
+        mat blended;
+        for (std::size_t i = 0; i < 9; ++i)
+            blended[i] = part_of(eye_before_.facing[i], eye_.facing[i]);
+        out.facing = orthonormal(blended);
+    }
+    return out;
 }
 
 } // namespace starspeed::games::screens

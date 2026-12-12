@@ -132,7 +132,10 @@ body& wide_world::beside(int index) {
 int wide_world::allocate() {
     for (int i = 0; i < capacity(); ++i) {
         if (bodies[static_cast<std::size_t>(i)].state() == 0) {
+            // (A new body is set down in the slot: the count goes on from the last one's.)
+            const auto set_downs = bodies[static_cast<std::size_t>(i)].set_downs;
             bodies[static_cast<std::size_t>(i)] = body{};
+            bodies[static_cast<std::size_t>(i)].set_downs = set_downs + 1;
             asked_[static_cast<std::size_t>(i)] = {};
             if (bumped_by == i)
                 bumped_by = -1; // (a new body is not what bumped the ship)
@@ -303,6 +306,7 @@ void wide_world::face(int index, std::uint16_t heading, std::uint16_t pitch, std
 void wide_world::to_origin(int index) {
     auto& o = bodies.at(static_cast<std::size_t>(index));
     o.at = o.previous = {};
+    ++o.set_downs;
     o.drift = {};
     o.drift_frac = {};
     o.fall = {};
@@ -387,7 +391,9 @@ int wide_world::add_scenery(const scenery_spec& spec) {
 void wide_world::clear_scenery() {
     for (int i = 0; i < count; ++i)
         if (bodies[static_cast<std::size_t>(i)].category == 8) {
+            const auto set_downs = bodies[static_cast<std::size_t>(i)].set_downs;
             bodies[static_cast<std::size_t>(i)] = body{};
+            bodies[static_cast<std::size_t>(i)].set_downs = set_downs + 1;
             asked_[static_cast<std::size_t>(i)] = {};
         }
     while (count > 0 && bodies[static_cast<std::size_t>(count - 1)].state() == 0)
@@ -2134,6 +2140,7 @@ void wide_world::move_all() {
         if (abs64(o.at.x) > world_edge || abs64(o.at.y) > world_edge ||
             abs64(o.at.z) > world_edge) {
             if (i == 0) {
+                ++o.set_downs; // (held at the edge: not a move to be drawn)
                 o.at = {static_cast<i32>(clamp_to(o.at.x, world_edge)),
                         static_cast<i32>(clamp_to(o.at.y, world_edge)),
                         static_cast<i32>(clamp_to(o.at.z, world_edge))};

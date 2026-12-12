@@ -432,6 +432,10 @@ TEST(long_ebb_cinematic, the_chase_view_keeps_its_place_from_a_tug_that_flies_an
     for (int tick = 0; tick < 700; ++tick) {
         game.world().bodies[0].speed = 36;
         ASSERT_TRUE(game.walk->run_ticks(1));
+        ASSERT_EQ(screen.cinematic_shown(), index_of(layout, "chase"));
+        // (Measured as the tick left it, before the turn is put into the frame that ran: the
+        // camera was stepped before it.)
+        const double off = off_the_view(screen, chase, 0);
         if (screen.frames() != frames) {
             frames = screen.frames();
             if (tick >= 200 && tick < 400)
@@ -439,8 +443,6 @@ TEST(long_ebb_cinematic, the_chase_view_keeps_its_place_from_a_tug_that_flies_an
             game.world().bodies[0].facing =
                 wide::from_angles(static_cast<std::uint32_t>(heading), 0, 0);
         }
-        ASSERT_EQ(screen.cinematic_shown(), index_of(layout, "chase"));
-        const double off = off_the_view(screen, chase, 0);
         if (tick >= 100 && tick < 200)
             flying = std::max(flying, off);
         if (tick >= 200 && tick < 230)

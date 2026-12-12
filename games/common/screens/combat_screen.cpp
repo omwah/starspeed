@@ -2073,10 +2073,8 @@ void combat_screen::count_time_covered(const screen_context& ctx, bool from_paus
     const std::uint64_t last = std::exchange(last_tick_, ctx.tick);
     // (Time that went by with something else on top, a page or the pause: the frame that was being
     // shown has gone by, and the views draw the fight as it stands until the next frame begins.)
-    if (last != 0 && ctx.tick > last + 1) {
-        frame_ticks_ = frame_span_;
+    if (last != 0 && ctx.tick > last + 1)
         cinematic_covered_ = true; // (the camera takes what the ship does next as new)
-    }
     // (The ticks between two updates were run by what was over this cockpit; none were with no count of them.)
     if (last == 0 || from_pause || ctx.tick <= last + 1 || !(warp_meeting_ || open_meeting_))
         return;
@@ -2099,9 +2097,13 @@ void combat_screen::count_time_covered(const screen_context& ctx, bool from_paus
 }
 
 screen_action combat_screen::update(screen_context& ctx) {
+    // (The clock of the views from outside counts this tick, and the ticks a page or the pause
+    // covered the screen for, where the game counts them.)
+    outside_tick_ += last_tick_ != 0 && ctx.tick > last_tick_ + 1
+                         ? static_cast<std::int64_t>(ctx.tick - last_tick_)
+                         : 1;
+    cinematic_stepped_ = false;
     count_time_covered(ctx, paused_ != nullptr);
-    // (A tick of the game's clock into the frame, for the views from outside.)
-    frame_ticks_ = std::min(frame_ticks_ + 1, 4 * ticks_per_frame * ticks_per_skip);
     tell_of_hostilities();
     take_stars();
     sync_window();
@@ -2132,6 +2134,7 @@ screen_action combat_screen::update(screen_context& ctx) {
         hum_the_drive(ctx);
     const bool humming = drive_hum_begun_;
     auto action = step(ctx);
+    outside_clock_.step(outside_tick_); // (after the frame of this tick, if one ran)
     tell_of_hostilities();
     // The rush's end, or its being left, is the hum's end; its fall is heard after what was playing
     // has been stopped. (A page opened over the cockpit leaves the ship in the drive.)
@@ -2659,46 +2662,36 @@ void combat_screen::note_frame_begins() {
 }
 
 void combat_screen::note_frame_ran() {
-    frame_ticks_ = 0;
-    frame_span_ = ticks_to_next_frame();
+    // (The frame the world now stands at, on the clock of the views from outside.)
+    if (sim_->wide() && assets_.cinematic && !assets_.cinematic->views.empty())
+        outside_clock_.frame_ran(smoothed_.frames(), outside_tick_);
 }
 
-int combat_screen::ticks_to_next_frame() const {
-    // The clock of `run_clock`, run on from where it stands until it comes to a frame: the ticks it
-    // misses (one in seven) are ticks of the picture as any other.
-    int skip = clock_skip_, clock = frame_clock_, ticks = 0;
-    do {
-        ++ticks;
-        if (++skip >= ticks_per_skip)
-            skip = 0;
-        else if (++clock >= ticks_per_frame)
-            break;
-    } while (ticks < 2 * ticks_per_frame * ticks_per_skip);
-    return ticks;
+render_clock::place combat_screen::outside_place(std::int32_t part) const {
+    // (Before the clock has a reading, the world as it stands.)
+    if (!outside_clock_.ready())
+        return {smoothed_.frames() - 1, smoothed_.frames(), static_cast<std::int32_t>(render_clock::one)};
+    return outside_clock_.at(outside_clock_.between(part));
 }
 
-frame_fraction combat_screen::frame_fraction_now() const {
-    return {std::min(frame_ticks_, frame_span_), frame_span_};
-}
-
-std::optional<combat::wide::vec> combat_screen::drawn_at(int index) const {
+std::optional<combat::wide::vec> combat_screen::drawn_at(int index, std::int32_t part) const {
     if (!sim_->wide() || index < 0 || index >= sim_->wide()->world_ref().count)
         return std::nullopt;
     const auto& b = sim_->wide()->world_ref().bodies[static_cast<std::size_t>(index)];
     if (cinematic_now_ >= 0)
         if (const auto shown =
-                smoothed_.blend(static_cast<std::size_t>(index), b, frame_fraction_now()))
+                smoothed_.blend(static_cast<std::size_t>(index), b, outside_place(part)))
             return shown->at;
     return b.at;
 }
 
-std::optional<combat::wide::mat> combat_screen::drawn_attitude(int index) const {
+std::optional<combat::wide::mat> combat_screen::drawn_attitude(int index, std::int32_t part) const {
     if (!sim_->wide() || index < 0 || index >= sim_->wide()->world_ref().count)
         return std::nullopt;
     const auto& b = sim_->wide()->world_ref().bodies[static_cast<std::size_t>(index)];
     if (cinematic_now_ >= 0)
         if (const auto shown =
-                smoothed_.blend(static_cast<std::size_t>(index), b, frame_fraction_now()))
+                smoothed_.blend(static_cast<std::size_t>(index), b, outside_place(part)))
             return shown->facing;
     return b.facing;
 }
@@ -3452,7 +3445,7 @@ void combat_screen::step_cinematic() {
     auto& whole_world = sim_->wide()->world_ref();
     // (The bodies are where the views from outside draw them, between the frames: the camera
     // keeps to the ship as it is drawn. Put back as it was at the end of this function.)
-    const smoothed_places::scope drawn(whole_world, smoothed_, frame_fraction_now());
+    const smoothed_places::scope drawn(whole_world, smoothed_, outside_place());
     const auto& world = whole_world;
     const auto index = static_cast<std::size_t>(cinematic_now_);
     const auto& view = assets_.cinematic->views[index];
@@ -3491,6 +3484,7 @@ void combat_screen::step_cinematic() {
 
     auto& camera = cinematic_cameras_[index];
     camera.step(now);
+    cinematic_stepped_ = true;
     sim_->wide()->set_free_eye(camera.eye());
     cinematic_moved_ = true;
     // The dust goes by as the camera moves, at every tick of it and not at the frames' (a trail
@@ -3523,8 +3517,35 @@ void combat_screen::draw_cinematic_scene(screen_context& ctx) {
     const int across = l.space.width, down = l.space.height;
     const int viewer = cinematic_viewer_;
     // (Every body is drawn where it is between the frames, as the camera was worked out about
-    // them; put back as it was when the picture is made.)
-    const smoothed_places::scope drawn(sim_->wide()->world_ref(), smoothed_, frame_fraction_now());
+    // them, and the camera where it is between its steps, the part of the next tick gone by, a
+    // tick late; put back as they were when the picture is made.)
+    // (Only a screen that was updated in the game's last tick is drawn between it and the one
+    // before: one under a page is drawn as it stands.)
+    const std::int32_t part = ctx.tick == last_tick_ ? ctx.sub_tick : static_cast<std::int32_t>(render_clock::one);
+    const smoothed_places::scope drawn(sim_->wide()->world_ref(), smoothed_, outside_place(part));
+    struct eye_between {
+        combat::wide_fight& fight;
+        const cinematic_camera* camera;
+        eye_between(combat::wide_fight& f, const cinematic_camera* c, std::int32_t part)
+            : fight(f), camera(c) {
+            if (camera)
+                fight.set_free_eye(camera->eye_between(part));
+        }
+        ~eye_between() {
+            if (camera)
+                fight.set_free_eye(camera->eye());
+        }
+        eye_between(const eye_between&) = delete;
+        eye_between& operator=(const eye_between&) = delete;
+    };
+    const auto index = static_cast<std::size_t>(cinematic_now_);
+    // (The camera only where it was stepped in that tick: one that stands, as while the ship
+    // breaks up, is drawn where it stands.)
+    const bool blends = part < render_clock::one && cinematic_stepped_ &&
+                        index < cinematic_cameras_.size() && cinematic_cameras_[index].ready() &&
+                        sim_->wide()->free_eye() &&
+                        *sim_->wide()->free_eye() == cinematic_cameras_[index].eye();
+    const eye_between camera_now(*sim_->wide(), blends ? &cinematic_cameras_[index] : nullptr, part);
     const auto& look = viewer == 0 ? attitude_ : missile_attitude_;
     auto& dust = viewer == 0 ? dust_ : missile_dust_;
     const auto& stars = viewer == 0 ? stars_ : missile_stars_;

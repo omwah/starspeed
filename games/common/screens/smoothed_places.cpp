@@ -3,6 +3,7 @@
 #include "games/common/combat/wide/wide_math.h"
 
 #include <algorithm>
+#include <utility>
 
 namespace starspeed::games::screens {
 
@@ -10,10 +11,10 @@ namespace {
 using combat::wide::mat;
 using combat::wide::vec;
 
-/// `from` and `to` as `ticks` of `span` of the way, each part cut towards `from` (whole numbers).
-std::int32_t part_of(std::int32_t from, std::int32_t to, frame_fraction f) {
+/// `from` and `to` as `part` 65536ths of the way, each part cut towards `from` (whole numbers).
+std::int32_t part_of(std::int32_t from, std::int32_t to, std::int32_t part) {
     const std::int64_t gap = std::int64_t{to} - from;
-    return static_cast<std::int32_t>(from + gap * f.ticks / f.span);
+    return static_cast<std::int32_t>(from + gap * part / render_clock::one);
 }
 
 /// The turn from `a` to `b` as the sum of the products of their parts, in Q30: 3 for none, 0 at a
@@ -27,51 +28,82 @@ std::int64_t likeness(const mat& a, const mat& b) {
 } // namespace
 
 void smoothed_places::keep(const combat::wide::wide_world& world) {
-    kept_.resize(static_cast<std::size_t>(std::max(0, world.count)));
-    for (std::size_t i = 0; i < kept_.size(); ++i) {
+    std::swap(kept_[0], kept_[1]);
+    auto& kept = kept_[0];
+    kept.resize(static_cast<std::size_t>(std::max(0, world.count)));
+    for (std::size_t i = 0; i < kept.size(); ++i) {
         const auto& b = world.bodies[i];
-        kept_[i] = {b.state(), b.model, b.kind, b.at, b.facing};
+        kept[i] = {b.state(), b.model, b.kind, b.set_downs, b.at, b.previous, b.facing};
     }
+    held_ = std::min(held_ + 1, 2);
+    ++frames_;
+}
+
+std::optional<smoothed_places::stood>
+smoothed_places::at_frame(std::size_t index, const combat::wide::body& now,
+                          std::int64_t frame) const {
+    stood out;
+    if (frame == frames_)
+        out = {now.state(), now.model, now.kind, now.set_downs, now.at, now.previous, now.facing};
+    else if (const auto back = frames_ - frame; back >= 1 && back <= held_ &&
+                                                index < kept_[static_cast<std::size_t>(back - 1)].size())
+        out = kept_[static_cast<std::size_t>(back - 1)][index];
+    else
+        return std::nullopt;
+    // (Only the body that is there now: not an empty slot, nor another body in it.)
+    if (out.state == 0 || out.state != now.state() || out.model != now.model ||
+        out.kind != now.kind)
+        return std::nullopt;
+    return out;
 }
 
 std::optional<smoothed_places::shown> smoothed_places::blend(std::size_t index,
                                                              const combat::wide::body& now,
-                                                             frame_fraction how_far) const {
-    if (index >= kept_.size() || how_far.span <= 0 || how_far.ticks >= how_far.span)
+                                                             render_clock::place when) const {
+    if (held_ == 0 || now.state() == 0 || when.to > frames_ ||
+        (when.to == frames_ && when.part >= render_clock::one))
         return std::nullopt;
-    const auto& then = kept_[index];
-    if (then.state == 0 || then.state != now.state() || then.model != now.model ||
-        then.kind != now.kind)
-        return std::nullopt; // (not there, or another body in that place)
-    // (A body that moved in the frame began it where it stood: the world sets `previous` as a
-    // frame begins. One that stands elsewhere than it began was put there, not moved.)
-    const bool stayed = then.at == now.at;
-    if (!stayed && then.at != now.previous)
+    const auto then = at_frame(index, now, when.from);
+    const auto later = at_frame(index, now, when.to);
+    // (Not there at the later frame: it came after it, and is drawn where it stands.)
+    if (!later)
         return std::nullopt;
-    const bool still = then.facing == now.facing;
-    if (stayed && still)
-        return std::nullopt;
-    if (!still && likeness(then.facing, now.facing) <= 0)
-        return std::nullopt; // (a turn of that size is no small step to be blended)
+    const auto as_it_was = [&]() -> std::optional<shown> {
+        if (when.to == frames_)
+            return std::nullopt;
+        return shown{later->at, later->previous, later->facing};
+    };
+    // (Not there at the earlier frame, or set down in the frame between: where the later one has
+    // it. A body that moved began the frame where it stood at the one before: the world sets
+    // `previous` as a frame begins.)
+    if (!then || then->set_downs != later->set_downs)
+        return as_it_was();
+    const bool stayed = then->at == later->at;
+    if (!stayed && then->at != later->previous)
+        return as_it_was();
+    const bool still = then->facing == later->facing;
+    if ((stayed && still) || (!still && likeness(then->facing, later->facing) <= 0))
+        return as_it_was(); // (a turn of that size is no small step to be blended)
     shown out;
-    out.at = {part_of(then.at.x, now.at.x, how_far), part_of(then.at.y, now.at.y, how_far),
-              part_of(then.at.z, now.at.z, how_far)};
+    out.at = {part_of(then->at.x, later->at.x, when.part), part_of(then->at.y, later->at.y, when.part),
+              part_of(then->at.z, later->at.z, when.part)};
     // (What the drawing reads of its velocity, the way it moved in the frame, stays what it is.)
-    out.previous = {out.at.x - (now.at.x - now.previous.x), out.at.y - (now.at.y - now.previous.y),
-                    out.at.z - (now.at.z - now.previous.z)};
+    out.previous = {out.at.x - (later->at.x - later->previous.x),
+                    out.at.y - (later->at.y - later->previous.y),
+                    out.at.z - (later->at.z - later->previous.z)};
     if (still) {
-        out.facing = now.facing;
+        out.facing = later->facing;
     } else {
         mat blended;
         for (std::size_t i = 0; i < 9; ++i)
-            blended[i] = part_of(then.facing[i], now.facing[i], how_far);
+            blended[i] = part_of(then->facing[i], later->facing[i], when.part);
         out.facing = combat::wide::orthonormal(blended);
     }
     return out;
 }
 
 smoothed_places::scope::scope(combat::wide::wide_world& world, const smoothed_places& places,
-                              frame_fraction how_far)
+                              render_clock::place when)
     : world_(world) {
     if (places.empty())
         return;
@@ -80,7 +112,7 @@ smoothed_places::scope::scope(combat::wide::wide_world& world, const smoothed_pl
     changed_.reserve(static_cast<std::size_t>(std::max(0, world.count)));
     for (int i = 0; i < world.count; ++i) {
         auto& b = world.bodies[static_cast<std::size_t>(i)];
-        const auto drawn = places.blend(static_cast<std::size_t>(i), b, how_far);
+        const auto drawn = places.blend(static_cast<std::size_t>(i), b, when);
         if (!drawn)
             continue;
         changed_.push_back({static_cast<std::size_t>(i), b.at, b.previous, b.facing});

@@ -978,6 +978,11 @@ int launch(int argc, char** argv) {
                 std::this_thread::yield();
         }
     };
+    // (How far into the next tick a picture is drawn: what moves between the ticks is drawn that far
+    // between the last two.)
+    const auto sub_tick = [&simulation] {
+        return static_cast<std::int32_t>(std::clamp(simulation.fraction(), 0.0, 1.0) * 65535.0);
+    };
     while (running) {
         pending.clear();
         if (!(*plat)->poll(pending))
@@ -1031,7 +1036,7 @@ int launch(int argc, char** argv) {
             last_drawn = now;
             last_drawn_ns = now_ns();
             const auto after_simulation = std::chrono::steady_clock::now();
-            const auto& frame = session.draw();
+            const auto& frame = session.draw(sub_tick());
             const auto after_drawing = std::chrono::steady_clock::now();
             if (auto r = (*plat)->present(frame); !r) {
                 std::fprintf(stderr, "%s\n", r.error().message.c_str());
@@ -1069,7 +1074,7 @@ int launch(int argc, char** argv) {
         } else if (draws) {
             last_drawn = now;
             last_drawn_ns = now_ns();
-            if (auto r = (*plat)->present(session.draw()); !r) {
+            if (auto r = (*plat)->present(session.draw(sub_tick())); !r) {
                 std::fprintf(stderr, "%s\n", r.error().message.c_str());
                 return 1;
             }

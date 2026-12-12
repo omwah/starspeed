@@ -1412,9 +1412,15 @@ public:
     /// that much of the way from where it stood at the frame before (see `smoothed_places`); any
     /// other where it stands, as the cockpit draws every body. None for a number outside the
     /// table, or in a fight of the original games.
-    std::optional<combat::wide::vec> drawn_at(int index) const;
+    /// `part` is how far into the tick after the last the picture is drawn, in 65536ths (see
+    /// `ui::screen_context::sub_tick`; 65536, the default: at the last tick).
+    std::optional<combat::wide::vec> drawn_at(int index,
+                                              std::int32_t part = render_clock::one) const;
     /// The same for the way body `index` is turned (its `facing`).
-    std::optional<combat::wide::mat> drawn_attitude(int index) const;
+    std::optional<combat::wide::mat> drawn_attitude(int index,
+                                                    std::int32_t part = render_clock::one) const;
+    /// A view from outside the ship is shown: it is drawn at the display's rate, between the ticks.
+    bool moves_between_ticks() const override { return cinematic_now_ >= 0; }
 
     // ---- the automatic shots ---------------------------------------------------------------
     //
@@ -1948,21 +1954,23 @@ private:
     bool cinematic_auto_ = false;  ///< it came by itself
     bool cinematic_fresh_ = false; ///< it was begun in this tick: its first place is set
     bool cinematic_covered_ = false; ///< time went by under a page or the pause since the step
+    bool cinematic_stepped_ = false; ///< the camera was stepped in the last update
     int cinematic_viewer_ = 0;     ///< the body it is of (what was flown when it began)
     int cinematic_ticks_ = 0;      ///< ticks it has run (the pause and other pages stop them)
     /// The eye has moved since the view's objects were last taken from the fight: they are drawn
     /// from a look that changes nothing of the fight.
     bool cinematic_moved_ = false;
     std::vector<cinematic_camera> cinematic_cameras_; ///< one for each of the layout's views
-    // The views from outside draw the bodies between the fight's frames, one frame late (see
-    // `smoothed_places`). The ticks of the game's clock go by at every update, and the frame that
-    // runs sets them to 0 and says how many ticks this one will last.
+    // The views from outside draw the bodies between the fight's frames, on a steady clock about a
+    // frame behind the newest (see `smoothed_places` and `render_clock`). The clock is read once
+    // each update (its ticks are the screen's own, with the time a page or the pause covered it),
+    // and a picture between the ticks is drawn between the last two readings.
     smoothed_places smoothed_;
-    int frame_ticks_ = 0, frame_span_ = 1;
-    /// How far through the frame the picture is, for the blending.
-    frame_fraction frame_fraction_now() const;
-    /// How many ticks the game's clock takes to run the next frame, from where it stands.
-    int ticks_to_next_frame() const;
+    render_clock outside_clock_;
+    std::int64_t outside_tick_ = 0; ///< the ticks the clock has been read at
+    /// Where the views from outside draw the bodies: at the clock's reading `part` 65536ths of the
+    /// way from the tick before the last to the last (65536: at the last).
+    render_clock::place outside_place(std::int32_t part = render_clock::one) const;
     /// Called as a frame of the fight is about to run, and after it.
     void note_frame_begins();
     void note_frame_ran();

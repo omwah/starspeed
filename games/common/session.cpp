@@ -148,13 +148,14 @@ void session::note_screen(std::uint64_t before) {
         state_.ignore_held();
 }
 
-const content::image& session::draw() {
+const content::image& session::draw(std::int32_t sub_tick) {
     fit_space();
     ui::screen_context ctx{*renderer_, state_, font_, theme_};
     ctx.cockpit_font = cockpit_font_.glyphs.empty() ? &font_ : &cockpit_font_;
     ctx.sound = sound_on_ ? sound_ : nullptr;
     ctx.layout = layout_;
     ctx.tick = ticks_;
+    ctx.sub_tick = sub_tick;
     stack_.draw(ctx);
     return renderer_->screen_image();
 }

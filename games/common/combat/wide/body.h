@@ -107,6 +107,12 @@ struct body {
     vec release_push;
     std::array<std::int32_t, 3> part_offset{}; ///< for a part: where it sits from its ship (units)
     bump_record last_bump;                     ///< what happened to it last
+    /// How many times a body has been set down in this slot: put somewhere rather than moved there
+    /// (a new body made in it, one sent to the origin, the player's ship held at the world's edge).
+    /// The drawing reads it so as never to draw a body between two places it did not move between;
+    /// it counts on even when a frame is not drawn. Nothing in the fight reads it, and the hash
+    /// leaves it out.
+    std::uint32_t set_downs = 0;
 
     /// `category` and `owner` in one word, as the original keeps them.
     std::uint16_t state() const { return static_cast<std::uint16_t>(category | owner << 8); }
