@@ -247,14 +247,22 @@ void combat_screen::keep_frames_lights(view_of_frame& now) const {
     }
     for (auto& item : now.wide_seen) {
         const auto at = static_cast<std::size_t>(item.index);
-        if (item.sky || item.scenery || at >= was.size() || !was[at] || was[at]->how != item.how)
+        if (item.sky || item.scenery || at >= was.size() || !was[at])
             continue;
         const bool blast = item.how == seen_object::as::explosion;
+        if (blast != (was[at]->how == seen_object::as::explosion))
+            continue;
         if (!blast && was[at]->model != item.model)
             continue; // (another body in that place now)
         item.lit = was[at]->lit;
-        if (blast)
+        if (blast) {
             item.model = was[at]->model;
+        } else {
+            // (Struck shields stay as the boxes for the frames they are counted down in, turned as
+            // the frame drew them: they are drawn by the body's own facing, not the tipped one.)
+            item.how = was[at]->how;
+            item.orientation = was[at]->orientation;
+        }
     }
 }
 
@@ -279,7 +287,8 @@ void combat_screen::draw_objects_wide_into(std::uint8_t* pixels, int stride, int
         if ((cinematic_moved_ || view_from_copy_) && view_.eye == eye)
             keep_frames_lights(unsettled);
         // (The ray was drawn once, in the frame's own view: it is kept in the ticks between.)
-        if (cinematic_moved_ && view_.eye == eye)
+        // (Not when the view was begun between frames: that ray was shaped for the cockpit's window.)
+        if (cinematic_moved_ && !view_from_copy_ && view_.eye == eye)
             unsettled.ray = view_.ray;
     }
     const view_of_frame& view = settled ? view_ : unsettled;

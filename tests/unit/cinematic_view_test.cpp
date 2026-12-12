@@ -25,6 +25,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -51,7 +52,7 @@ constexpr int tug_colour = 2;
 
 /// The bytes of a catalog with one object: a triangle of 300 units in colour 2 (the player's ship
 /// stands for it, from outside, in these fights).
-std::vector<std::uint8_t> big_triangle() {
+std::vector<std::uint8_t> big_triangle(int colour = tug_colour) {
     std::vector<std::uint8_t> d;
     const auto w16 = [&](int v) {
         d.push_back(static_cast<std::uint8_t>(v)), d.push_back(static_cast<std::uint8_t>(v >> 8));
@@ -68,7 +69,8 @@ std::vector<std::uint8_t> big_triangle() {
     w16(3);
     w16(0 | 1 << 8), w16(1 | 2 << 8), w16(2 | 0 << 8);
     w16(static_cast<int>(d.size()) + 2);
-    d.push_back(3), d.push_back(0), d.push_back(1), d.push_back(2), d.push_back(2);
+    d.push_back(3), d.push_back(0), d.push_back(1), d.push_back(2),
+        d.push_back(static_cast<std::uint8_t>(colour));
     d.push_back(0xFF);
     return d;
 }
@@ -81,7 +83,8 @@ struct place {
 /// Ships that stand where they are put, at no speed, each a body of the first model.
 class sentries final : public combat::enemy_species {
 public:
-    explicit sentries(std::vector<place> places) : places_(std::move(places)) {}
+    explicit sentries(std::vector<place> places, bool ray = false)
+        : places_(std::move(places)), ray_(ray) {}
     int number() const override { return 2; }
     bool flies_wide() const override { return true; }
     void spawn_encounter(combat::world& w, int, int) const override {
@@ -109,10 +112,15 @@ public:
             b.set_angles(0, 0, 0);
         }
     }
-    void think_wide(combat::wide::wide_world&, int, const combat::senses&) const override {}
+    void think_wide(combat::wide::wide_world& w, int index, const combat::senses&) const override {
+        // (A ray on the ship from this one, each frame it thinks: the first sentry's.)
+        if (ray_ && index == 2)
+            w.ray = index;
+    }
 
 private:
     std::vector<place> places_;
+    bool ray_;
 };
 
 /// A view of the test fixture: the camera at (x, y, z) from the ship's middle, looking at it.
@@ -162,6 +170,7 @@ struct options {
     bool automatic = true;
     int sky_stars = 300, dust = 64;
     std::vector<place> places;
+    bool ray = false; ///< the first of the places has a ray on the ship at every frame
     fight_world numbers;
     bool with_views = true;
     bool windows = false;
@@ -208,7 +217,7 @@ struct fight {
         auto catalog = formats::parse_model_catalog(big_triangle());
         EXPECT_TRUE(catalog);
         a.enemy = std::make_shared<formats::model_catalog>(std::move(*catalog));
-        a.species = std::make_shared<sentries>(o.places);
+        a.species = std::make_shared<sentries>(o.places, o.ray);
         a.approach = true;
         a.world_numbers = o.numbers;
         a.world_numbers.world = fight_world::kind::wide;
@@ -2020,6 +2029,84 @@ TEST(cinematic_view, a_ship_that_is_struck_is_lit_in_a_view_for_as_long_as_in_th
         EXPECT_EQ(outside[i], outside[i - 1] + 1);
 }
 
+namespace {
+
+/// The ticks, of `ticks` after a ship's shields were struck, at which the picture has the boxes of
+/// its shields in it (drawn here in colour 9; the hull is in colour 2). `view`: shown from
+/// outside, else the cockpit's own.
+std::vector<int> shield_ticks(bool view, int ticks) {
+    options o = armed({{250, 900, -100}});
+    const auto armed_assets = o.change_assets;
+    o.change_assets = [armed_assets](screens::combat_screen::assets& a) {
+        armed_assets(a);
+        auto boxes = formats::parse_model_catalog(big_triangle(9));
+        EXPECT_TRUE(boxes);
+        a.shield_box = std::make_shared<formats::model_catalog>(std::move(*boxes));
+    };
+    fight f({a_view("a", 0, -1500, 900, 60, cinematic_mode::look)}, o);
+    f.frames(6);
+    if (view)
+        f.tap("key:f2");
+    f.frames(3);
+    const int without = count_of(f.picture(), 9);
+    std::vector<int> shown;
+    // (A shield hit is -2: two frames of the boxes, counted up to nothing.)
+    f.world().bodies[2].flash = static_cast<std::uint8_t>(-2);
+    for (int t = 0; t < ticks; ++t) {
+        f.frames(1);
+        if (count_of(f.picture(), 9) > without)
+            shown.push_back(t);
+    }
+    return shown;
+}
+
+} // namespace
+
+TEST(cinematic_view, shields_that_are_struck_show_as_long_in_a_view_as_in_the_cockpit) {
+    const auto inside = shield_ticks(false, 24);
+    const auto outside = shield_ticks(true, 24);
+    ASSERT_FALSE(inside.empty()) << "the boxes of the shields are drawn in the cockpit";
+    EXPECT_EQ(outside.size(), inside.size())
+        << "both frames' worth of ticks, not the last frame's one tick";
+    for (std::size_t i = 1; i < outside.size(); ++i)
+        EXPECT_EQ(outside[i], outside[i - 1] + 1);
+}
+
+TEST(cinematic_view, a_view_begun_between_frames_has_no_ray_shaped_for_the_cockpit_over_it) {
+    // An enemy ray is on the ship (the ray is drawn in colour 0x10) when the pilot asks for a
+    // view at each tick of the frame in turn. The ray the cockpit's last frame shaped was for the
+    // cockpit's window: where the frame has not run, the view shows no ray.
+    int between = 0;
+    for (int phase = 0; phase < 4; ++phase) {
+        const auto begun = [&](bool ray, bool& frame) {
+            // (A ship far behind, out of every view, whose flash is counted down by the frames.)
+            options o = armed({{600, 900, 0}, {0, -30000, 0}});
+            o.ray = ray;
+            fight f({a_view("a", 0, -1500, 300, 60, cinematic_mode::look)}, o);
+            const auto settle = [&] {
+                f.world().bodies[3].flash = 3;
+                f.frames(1);
+                frame = f.world().bodies[3].flash != 3;
+            };
+            for (int t = 0; t < 8 + phase; ++t)
+                settle();
+            f.key("key:f2", true);
+            settle();
+            f.key("key:f2", false);
+            EXPECT_EQ(f.screen->cinematic_shown(), 0);
+            return count_of(f.picture(), 0x10);
+        };
+        bool frame = false, unused = false;
+        const int with = begun(true, frame);
+        const int without = begun(false, unused);
+        if (frame)
+            continue;
+        ++between;
+        EXPECT_EQ(with, without) << "begun " << phase << " ticks into the frames";
+    }
+    EXPECT_GE(between, 3) << "the key was pressed between frames";
+}
+
 TEST(cinematic_view, drawing_a_view_never_counts_anything_down_in_the_fight) {
     // Every tick drawn, at every tick of the frame: the fight's flashes, blasts and shots are the
     // fight's alone.
@@ -2059,6 +2146,44 @@ TEST(cinematic_view, the_camera_is_not_kept_out_of_a_ship_that_has_gone) {
     const auto gone = camera_at(true);
     EXPECT_NE(alive, gone) << "the camera avoids a ship that is there";
     EXPECT_EQ(gone.y / 256, -1500) << "and takes the view's place where none is";
+}
+
+namespace {
+
+/// The camera of a view whose place a ship stands in, while the view is shown; the ship is made
+/// `gone` (removed, or blown up) after the view has begun, and the camera taken `after` ticks
+/// later.
+combat::wide::vec camera_after_the_ship_in_its_way_is_gone(bool gone, bool explodes, int after) {
+    // (Another ship is made after it, so that the slot that goes is not the last, and is looked at.)
+    options o = armed({{0, -1500, 200}, {0, 30000, 0}});
+    fight f({a_view("behind", 0, -1500, 200, 60, cinematic_mode::look)}, o);
+    f.frames(2);
+    f.tap("key:f2");
+    EXPECT_EQ(f.screen->cinematic_shown(), 0);
+    f.frames(12);
+    if (gone) {
+        if (explodes)
+            f.world().explode(2); // (and the ship is removed, as the fight does: the blast stands)
+        f.world().remove(2);
+    }
+    f.frames(after);
+    const auto eye = f.wide().free_eye();
+    EXPECT_TRUE(eye.has_value());
+    return eye ? eye->at : combat::wide::vec{};
+}
+
+} // namespace
+
+TEST(cinematic_view, the_camera_comes_back_to_where_a_ship_in_its_way_was_when_it_has_gone) {
+    // The camera was taken out of the ship that stood at its place; once that ship is gone (its
+    // slot keeps its place and its size, and so does a blast) the camera goes to the view's place.
+    const auto kept = camera_after_the_ship_in_its_way_is_gone(false, false, 40);
+    EXPECT_NE(kept.y / 256, -1500) << "the ship is in the camera's way";
+    for (const bool explodes : {false, true}) {
+        const auto after = camera_after_the_ship_in_its_way_is_gone(true, explodes, 40);
+        EXPECT_EQ(after.y / 256, -1500) << (explodes ? "blown up" : "removed");
+        EXPECT_NE(after, kept);
+    }
 }
 
 // ---- the ship breaking up, seen from outside ----
@@ -2101,6 +2226,72 @@ TEST(cinematic_view, the_bursts_of_a_ship_breaking_up_are_about_the_wreck_in_a_v
     };
     EXPECT_GT(farthest(false), 2 * 60) << "before the eye in the cockpit";
     EXPECT_LE(farthest(true), 60) << "about the wreck from outside";
+}
+
+namespace {
+
+/// Where the middle of the flashes of the bursts (colour 0x20) of a ship breaking up, seen from
+/// outside, is in the picture, over all the frames of its breaking up, with the ship turned to
+/// `heading` (the camera does not move). The count of the pixels is `n`.
+struct flashes {
+    double x = 0, y = 0;
+    long n = 0;
+};
+
+flashes flashes_of_a_ship_turned(std::uint32_t heading) {
+    options o;
+    o.with_hull = true;
+    o.change_assets = [](screens::combat_screen::assets& a) {
+        auto effects = std::make_shared<combat::fight_effects>();
+        effects->given = true;
+        combat::burst_look look;
+        look.life = 40;
+        look.flash_colours = {0x20};
+        look.flash_size = 800, look.flash_frames = 2, look.flash_least = 2;
+        effects->destroyed = {look};
+        a.effects = effects;
+    };
+    fight f({a_view("behind", 0, -1500, 200, 60, cinematic_mode::look)}, o);
+    f.frames(2);
+    f.world().bodies[0].set_angles(heading, 0, 0);
+    f.world().bodies[0].radius = 60;
+    f.tap("key:f2");
+    const_cast<combat::ship_model&>(f.screen->ship_model()).declared()->hull = 0;
+    for (int i = 0; i < 12 && !f.screen->exploding(); ++i)
+        f.frames(1);
+    EXPECT_TRUE(f.screen->exploding());
+    flashes sum;
+    double sx = 0, sy = 0;
+    for (int i = 0; i < 70; ++i) {
+        f.frames(1);
+        const auto picture = f.picture();
+        for (int y = 0; y < picture.height; ++y)
+            for (int x = 0; x < picture.width; ++x)
+                if (pixel(picture, x, y) == 0x20)
+                    ++sum.n, sx += x, sy += y;
+    }
+    if (sum.n > 0)
+        sum.x = sx / static_cast<double>(sum.n), sum.y = sy / static_cast<double>(sum.n);
+    return sum;
+}
+
+} // namespace
+
+TEST(cinematic_view, the_bursts_of_a_ship_breaking_up_turn_with_the_ship_in_a_view_from_outside) {
+    // The bursts are laid out in the ship's own axes, some to one side of the wreck and some to
+    // the other. The camera of this view is fixed to the ship (it turns with it), so a ship turned
+    // a quarter of a turn, or half, is seen with its bursts in the same places on the screen; had
+    // they stayed in the world's axes they would be elsewhere.
+    const auto ahead = flashes_of_a_ship_turned(0);
+    const auto quarter = flashes_of_a_ship_turned(0x40000000u);
+    const auto half = flashes_of_a_ship_turned(0x80000000u);
+    ASSERT_GT(ahead.n, 0);
+    EXPECT_EQ(quarter.n, ahead.n);
+    EXPECT_EQ(half.n, ahead.n);
+    EXPECT_NEAR(quarter.x, ahead.x, 0.5);
+    EXPECT_NEAR(quarter.y, ahead.y, 0.5);
+    EXPECT_NEAR(half.x, ahead.x, 0.5);
+    EXPECT_NEAR(half.y, ahead.y, 0.5);
 }
 
 // ---- events and pages ----

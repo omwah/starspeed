@@ -31,8 +31,9 @@ has no words.)
 - Between two of the fight's frames (the fight is run a frame in four ticks) the view is drawn again from where the
   camera now is. The ships' flashes and the pictures of the blasts are those of the last frame, so that a ship that is
   struck is lit for as long as in the cockpit.
-- The stars of a game with no sky (no `sky` in the cockpit layout, or `"stars": 0` in it) are the cockpit's: they turn with the ship's
-  attitude and not with the camera, and fill the screen. A game that wants stars that follow a view has a sky.
+- The stars of a game with no sky (no `sky` in the cockpit layout, or `"stars": 0` in it) are the cockpit's: they turn
+  with the ship's attitude and not with the camera, and fill the screen. A game that wants stars that follow a view
+  has a sky.
 - The camera is worked out each tick from whole numbers and changes only what is drawn: the fight, its saved state and its
   recordings are the same with a view shown and without.
 
@@ -179,7 +180,8 @@ pilot had. Each entry is `{"on": <event>, "seconds": <whole seconds>}`; `seconds
 - Any flying or fighting key ends an automatic shot at once, and that key does what it always does. So do the cinematic
   key (the cycle goes on from the view the pilot had), Space and V. A turn asked for with the mouse or a stick ends
   it once it comes to more than a little (about two pixels of the original's mouse, since the shot began; a pixel
-  back and forth, or a stick a hair off its middle, does not): the ship is steered all the same.
+  back and forth, or a stick within the dead zone round its middle, does not; a stick held out of that zone
+  adds up and ends it): the ship is steered all the same.
 - An automatic shot does not start while the pilot flies a craft (except for a craft's own view) or while a hostile
   ship is within the radar's range, except for `destroyed`.
 - The player can turn automatic shots off in Settings, Display, Automatic shots (`cinematic_auto = false` under
