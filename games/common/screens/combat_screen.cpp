@@ -501,6 +501,10 @@ struct death_place {
 };
 constexpr std::array<death_place, 4> death_places{
     {{1, 0, 3200, 0}, {7, -2300, 4200, 500}, {12, 2100, 3600, -400}, {17, 200, 2600, 200}}};
+/// The same bursts for a ship seen from outside (a cinematic view): about the wreck itself, in the
+/// ship's own axes.
+constexpr std::array<death_place, 4> death_places_outside{
+    {{1, 0, 0, 0}, {7, -600, 300, 500}, {12, 600, -300, -400}, {17, 100, 600, 200}}};
 } // namespace
 
 void combat_screen::begin_explosion() {
@@ -543,8 +547,11 @@ void combat_screen::death_frame() {
     const auto* const wide = sim_->wide();
     const int radius = wide ? std::max<int>(1, wide->world_ref().bodies[0].radius) : 1;
     std::vector<burst_effects::blast> blasts;
-    for (std::size_t i = 0; i < death_places.size(); ++i) {
-        const auto& p = death_places[i];
+    // (Seen from outside the ship the bursts are about the wreck; from the cockpit, before the
+    // eye.)
+    const auto& places = cinematic_now_ >= 0 ? death_places_outside : death_places;
+    for (std::size_t i = 0; i < places.size(); ++i) {
+        const auto& p = places[i];
         if (dying_ < p.from)
             continue;
         const auto fine = [radius](int per_mille) {
@@ -2147,6 +2154,10 @@ screen_action combat_screen::update(screen_context& ctx) {
         if (shot_over())
             end_automatic();
         settle_view();
+    } else {
+        // (An event noted in a tick that opens a page or leaves the cockpit is not shown when the
+        // page closes: what is not shown is not kept.)
+        cinematic_notes_.clear();
     }
     return action;
 }
@@ -2878,6 +2889,7 @@ void combat_screen::settle_view() {
         view_ = sim_->wide() ? look_out_wide(*sim_->wide(), *from, true)
                              : look_out(dos_world(), *from, true);
         view_stale_ = false;
+        view_from_copy_ = false;
         cinematic_moved_ = false;
     }
     if (shows_missile_scene() || !assets_.cockpit || target_ < 0)
@@ -3076,7 +3088,7 @@ void combat_screen::sync_window() {
     // (The eye has jumped: the dust does not follow the jump, and what was seen is seen anew.)
     if (std::exchange(window_synced_, window_now_) != window_now_) {
         dust_eye_ = -1;
-        view_stale_ = true;
+        view_from_copy_ = true;
     }
 }
 
@@ -3189,9 +3201,11 @@ bool combat_screen::begin_cinematic(int index, bool automatic, bool loss) {
     cinematic_before_ = -1;
     cinematic_timed_ = false;
     cinematic_loss_ = loss;
-    // (The eye has jumped: the dust does not follow the jump, and what was seen is seen anew.)
+    cinematic_turned_ = {};
+    // (The eye has jumped: the dust does not follow the jump, and what was seen is seen anew, from
+    // a look that leaves the fight alone: the fight's frames are counted at the frames.)
     dust_eye_ = -1;
-    view_stale_ = true;
+    view_from_copy_ = true;
     step_cinematic();
     cinematic_fresh_ = true; // (the tick that begins it does not step it again)
     return true;
@@ -3210,12 +3224,29 @@ void combat_screen::end_cinematic() {
     if (sim_->wide())
         sim_->wide()->clear_free_eye();
     dust_eye_ = -1;
-    view_stale_ = true;
+    view_from_copy_ = true;
 }
 
 void combat_screen::note_flying() {
     if (cinematic_now_ >= 0 && cinematic_auto_)
         end_automatic();
+}
+
+void combat_screen::note_turned(const flight::asked_turn& asked) {
+    if (cinematic_now_ < 0 || !cinematic_auto_)
+        return;
+    // A hand resting on the mouse, or a stick a hair off its middle, is no steering: what is asked
+    // is added up (a turn back and forth cancels) and it is steering when it comes to this much.
+    // (A key asks for far more than that in a tick, and a stick has its own dead middle.)
+    constexpr int least_turn = 0x180;
+    cinematic_turned_[0] += asked.yaw;
+    cinematic_turned_[1] += asked.pitch;
+    cinematic_turned_[2] += asked.roll;
+    for (const int sum : cinematic_turned_)
+        if (sum > least_turn || sum < -least_turn) {
+            note_flying();
+            return;
+        }
 }
 
 void combat_screen::end_automatic() {
@@ -3431,13 +3462,14 @@ void combat_screen::draw_cinematic_scene(screen_context& ctx) {
     // world, where they happened.
     draw_hit_effects(r, viewer, whole);
     if (dying_ >= 0 && assets_.math) {
-        // The ship's breaking up, where the ship is (the bursts are laid out about it).
+        // The ship's breaking up, where the ship is (the bursts are laid out about it, in its
+        // axes).
         const auto& world = sim_->wide()->world_ref();
         const auto eye = world.view_eye_at(viewer);
         const auto& body = world.bodies[static_cast<std::size_t>(viewer)];
         death_burst_.draw(r, {eye.x - body.at.x, eye.y - body.at.y, eye.z - body.at.z},
                           sim_->wide()->view_projection(viewer), whole,
-                          assets_.layout.square_models);
+                          assets_.layout.square_models, &body.facing);
     }
 }
 

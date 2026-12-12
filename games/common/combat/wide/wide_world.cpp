@@ -289,6 +289,11 @@ std::uint16_t wide_world::next_explosion_model(int index) {
     return e.model;
 }
 
+std::uint16_t wide_world::explosion_model_next(int index) const {
+    const auto& e = bodies[static_cast<std::size_t>(index)];
+    return static_cast<std::uint16_t>(std::min<std::int32_t>(e.cooldown, 6) + 6);
+}
+
 void wide_world::face(int index, std::uint16_t heading, std::uint16_t pitch, std::uint16_t roll) {
     bodies.at(static_cast<std::size_t>(index))
         .set_angles(static_cast<angle>(heading) << 16, static_cast<angle>(pitch) << 16,

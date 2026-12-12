@@ -8,6 +8,7 @@
 #include "games/common/combat/fight_effects.h"
 #include "games/common/combat/fight_world.h"
 #include "games/common/combat/wide/wide_fight.h"
+#include "games/common/combat/wide/wide_math.h"
 #include "games/common/hooks/game_data.h"
 #include "games/common/screens/blow_art.h"
 #include "games/common/screens/cockpit_layout.h"
@@ -1159,6 +1160,34 @@ TEST(hit_effects, no_mark_or_crack_on_the_window_is_drawn_outside_it) {
         EXPECT_EQ(out, 0) << way[0] << ", " << way[1];
         EXPECT_GT(in, 100);
     }
+}
+
+TEST(hit_effects, bursts_laid_out_in_a_bodys_axes_are_drawn_where_the_body_turns_them) {
+    // A burst 400 units ahead of the middle: drawn in the middle of the window as laid out, and
+    // to the right of it when the body is turned a quarter turn to its right.
+    auto effects = std::make_shared<fight_effects>();
+    effects->given = true;
+    effects->destroyed = {test_burst()};
+    const auto middle_across = [&](const std::array<std::int32_t, 9>* axes) {
+        screens::burst_effects shown;
+        shown.set_effects(effects);
+        shown.step({{2, 20, {0, 400 * 256, 0}, {0, 0, 0}, 60}});
+        render::indexed_renderer r(core::layout_space{320, 200});
+        r.clear(0, 0);
+        shown.draw(r, {0, -2000 * 256, 0}, flight::identity(), clip_window, true, axes);
+        long sum = 0, n = 0;
+        for (int y = 0; y < 200; ++y)
+            for (int x = 0; x < 320; ++x)
+                if (r.get_pixel(0, x, y) != 0)
+                    sum += x, ++n;
+        EXPECT_GT(n, 0);
+        return n ? static_cast<int>(sum / n) : -1;
+    };
+    const auto quarter = combat::wide::from_angles(0x40000000u, 0, 0);
+    const auto identity = combat::wide::identity();
+    EXPECT_NEAR(middle_across(nullptr), 160, 3);
+    EXPECT_NEAR(middle_across(&identity), 160, 3);
+    EXPECT_GT(middle_across(&quarter), 160 + 10);
 }
 
 TEST(hit_effects, no_layer_of_a_burst_is_drawn_outside_its_window) {

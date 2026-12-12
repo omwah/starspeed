@@ -42,7 +42,7 @@ combat::wide::mat drawn_facing(const combat::wide::body& b, tipped_ships tipped)
 }
 
 std::vector<seen_wide> look_from_wide(combat::wide_fight& fight, int eye, bool lit,
-                                      tipped_ships tipped) {
+                                      tipped_ships tipped, bool advance) {
     auto& world = fight.world_ref();
     struct placed {
         int index;
@@ -86,11 +86,12 @@ std::vector<seen_wide> look_from_wide(combat::wide_fight& fight, int eye, bool l
             s.parts_shown = b.category > 2;
             bool shown_lit = false;
             if (const auto flash = world.camera_flash; flash < 0) {
-                ++world.camera_flash;
+                if (advance)
+                    ++world.camera_flash;
                 s.how = seen_object::as::shield;
             } else {
                 shown_lit = flash != 0;
-                if (flash > 0)
+                if (flash > 0 && advance)
                     --world.camera_flash;
                 facing = drawn_facing(b, tipped);
             }
@@ -111,7 +112,8 @@ std::vector<seen_wide> look_from_wide(combat::wide_fight& fight, int eye, bool l
         }
         if (b.state() == 0x8000) {
             s.how = seen_object::as::explosion;
-            s.model = world.next_explosion_model(p.index);
+            s.model =
+                advance ? world.next_explosion_model(p.index) : world.explosion_model_next(p.index);
             s.radius = b.radius;
         } else {
             s.model = b.model;
@@ -119,12 +121,13 @@ std::vector<seen_wide> look_from_wide(combat::wide_fight& fight, int eye, bool l
             s.parts_shown = b.category > 2;
             const auto flash = static_cast<std::int8_t>(b.flash);
             if (flash < 0) {
-                ++b.flash;
+                if (advance)
+                    ++b.flash;
                 lit = false;
                 s.how = seen_object::as::shield;
             } else {
                 lit = flash != 0;
-                if (flash > 0)
+                if (flash > 0 && advance)
                     --b.flash;
                 facing = drawn_facing(b, tipped);
             }

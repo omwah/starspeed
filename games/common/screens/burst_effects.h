@@ -62,10 +62,14 @@ public:
     const std::vector<item>& items() const { return items_; }
 
     /// Draws the bursts as seen from `eye_at` (fine units) through `camera` in `window`, over
-    /// what is already drawn. `square_pixels` as for `flight::project_point`.
+    /// what is already drawn. `square_pixels` as for `flight::project_point`. The bursts are laid
+    /// out in the axes of the eye (right, ahead, up); `body_axes`, if given, is the rotation (as
+    /// `combat::wide::mat`) that turns them into the world's, for a view from outside the body
+    /// they are laid out about.
     void draw(render::renderer& r, const std::array<std::int32_t, 3>& eye_at,
               const flight::matrix& camera, const space3d::view_window& window,
-              bool square_pixels = false) const;
+              bool square_pixels = false,
+              const std::array<std::int32_t, 9>* body_axes = nullptr) const;
 
 private:
     std::shared_ptr<const combat::fight_effects> effects_;

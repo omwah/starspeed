@@ -7,6 +7,7 @@
 #include "cockpit_test_assets.h"
 #include "core/rng.h"
 #include "formats/original/model.h"
+#include "games/common/combat/fight_effects.h"
 #include "games/common/combat/fight_world.h"
 #include "games/common/combat/ship_model.h"
 #include "games/common/combat/ship_shape.h"
@@ -1768,4 +1769,384 @@ TEST(cinematic_auto, the_loss_is_not_shown_with_the_automatic_choice_off) {
         f->frames(1);
     ASSERT_TRUE(f->screen->exploding());
     EXPECT_EQ(f->screen->cinematic_shown(), -1);
+}
+
+// ---- a view begun or ended between frames leaves the fight's state alone ----
+
+namespace {
+
+/// One thing done to a fight at a tick.
+struct deed {
+    int tick;
+    std::string what; ///< "down:key:x", "up:key:x" or "note:recall_home"
+};
+
+/// What a run of a fight gave: the hash after each tick.
+struct tick_hashes {
+    std::vector<std::uint64_t> hashes;
+    int shown = 0; ///< ticks a view was shown
+    bool blast_went_on = false;
+};
+
+/// A fight with a flash lit on one ship, kept lit at the start of every tick, and a blast that
+/// goes on all through: the things whose count a stray look at the fight would move. Runs `ticks`
+/// ticks doing `deeds` and gives the fight's hash after each.
+tick_hashes hashes_of(std::vector<cinematic_view> views, options o, const std::vector<deed>& deeds,
+                      int ticks) {
+    o.places.push_back({0, 30000, 0});
+    o.places.push_back({500, 30000, 0});
+    auto f = a_fight(std::move(views), o);
+    auto& w = f->world();
+    const int blast = w.allocate();
+    auto& e = w.bodies[static_cast<std::size_t>(blast)];
+    e.set_state(0x8000);
+    e.timer = 30000;
+    e.cooldown = 0;
+    e.owner = 0x80;
+    e.model = 0x100;
+    e.at = e.previous = {600 * 256, 900 * 256, 100 * 256};
+    e.radius = 40;
+    e.set_angles(0, 0, 0);
+    tick_hashes out;
+    for (int t = 0; t < ticks; ++t) {
+        for (const auto& d : deeds) {
+            if (d.tick != t)
+                continue;
+            if (d.what.rfind("down:", 0) == 0)
+                f->key(d.what.c_str() + 5, true);
+            else if (d.what.rfind("up:", 0) == 0)
+                f->key(d.what.c_str() + 3, false);
+            else if (d.what == "note:recall_home")
+                f->screen->note_cinematic_event(cinematic_event::recall_home);
+        }
+        f->world().bodies[2].flash = 3;
+        f->frames(1);
+        out.shown += f->screen->cinematic_shown() >= 0;
+        out.hashes.push_back(f->screen->sim().hash());
+    }
+    out.blast_went_on = f->world().bodies[static_cast<std::size_t>(blast)].state() == 0x8000;
+    return out;
+}
+
+/// The same fight with the views and without, and every tick's hash the same.
+void expect_same_fight(const std::vector<cinematic_view>& views, const options& with_views,
+                       const options& without, const std::vector<deed>& deeds, int ticks,
+                       const std::string& what) {
+    const auto with = hashes_of(views, with_views, deeds, ticks);
+    const auto none = hashes_of(views, without, deeds, ticks);
+    EXPECT_GT(with.shown, 0) << what << ": a view was shown";
+    EXPECT_EQ(none.shown, 0) << what;
+    EXPECT_TRUE(with.blast_went_on && none.blast_went_on) << what << ": the blast was live";
+    ASSERT_EQ(with.hashes.size(), none.hashes.size());
+    for (std::size_t i = 0; i < with.hashes.size(); ++i)
+        ASSERT_EQ(with.hashes[i], none.hashes[i]) << what << ", after tick " << i;
+}
+
+std::vector<cinematic_view> views_and_a_shot() {
+    return {a_view("a", 0, -1500, 200, 60, cinematic_mode::look),
+            a_shot("home", cinematic_for::ship, {{cinematic_event::recall_home, 1}})};
+}
+
+} // namespace
+
+TEST(cinematic_view, the_cinematic_key_begins_and_ends_a_view_at_every_tick_of_a_frame_unseen) {
+    // The fight is run a frame in four ticks: a view that begins or ends between two frames must
+    // not count the flashes and the blasts down once more.
+    for (int begin = 0; begin < 4; ++begin)
+        for (int end = 0; end < 4; ++end) {
+            options with = armed(), without = armed();
+            without.with_views = false;
+            expect_same_fight(
+                views_and_a_shot(), with, without,
+                {{20 + begin, "down:key:f2"},
+                 {21 + begin, "up:key:f2"},
+                 {60 + end, "down:key:f2"},
+                 {61 + end, "up:key:f2"}},
+                90, "begin at " + std::to_string(begin) + ", end at " + std::to_string(end));
+        }
+}
+
+TEST(cinematic_view, the_window_key_and_the_turret_key_end_a_view_at_every_tick_of_a_frame_unseen) {
+    for (int at = 0; at < 4; ++at)
+        for (const char* key : {"key:v", "key:space"}) {
+            options with = armed(), without = armed();
+            with.windows = without.windows = true;
+            without.with_views = false;
+            expect_same_fight(views_and_a_shot(), with, without,
+                              {{20, "down:key:f2"},
+                               {21, "up:key:f2"},
+                               {40 + at, std::string("down:") + key},
+                               {41 + at, std::string("up:") + key}},
+                              70, std::string(key) + " at " + std::to_string(at));
+        }
+}
+
+TEST(cinematic_auto, a_shot_that_begins_or_ends_at_any_tick_leaves_the_fight_unseen) {
+    // The note comes at every tick of a frame in turn; the shot is a second (ten ticks) long and
+    // ends by itself or at a flying key at every tick of a frame in turn.
+    for (int begin = 0; begin < 4; ++begin)
+        for (int ending = 0; ending < 5; ++ending) {
+            options with = armed(), without = armed();
+            without.automatic = false;
+            std::vector<deed> deeds{{20 + begin, "note:recall_home"}};
+            if (ending < 4) {
+                deeds.push_back({24 + ending, "down:key:left"});
+                deeds.push_back({27 + ending, "up:key:left"});
+            }
+            expect_same_fight(views_and_a_shot(), with, without, deeds, 60,
+                              "note at " + std::to_string(begin) + ", end " +
+                                  std::to_string(ending));
+        }
+}
+
+TEST(cinematic_view, the_window_key_acts_on_the_frames_only_like_the_fight_without_it) {
+    // (The key acts at the tick it is pressed in; the fight's flashes and blasts are counted at
+    // the frames and nowhere else.)
+    for (int at = 0; at < 4; ++at) {
+        options o = armed();
+        o.windows = true;
+        o.with_views = false;
+        const auto pressed =
+            hashes_of(views_and_a_shot(), o, {{20 + at, "down:key:v"}, {21 + at, "up:key:v"}}, 50);
+        const auto left = hashes_of(views_and_a_shot(), o, {}, 50);
+        ASSERT_EQ(pressed.hashes.size(), left.hashes.size());
+        for (std::size_t i = 0; i < left.hashes.size(); ++i)
+            ASSERT_EQ(pressed.hashes[i], left.hashes[i]) << "at " << at << ", after tick " << i;
+    }
+}
+
+TEST(cinematic_auto, a_recorded_walk_is_the_same_fight_at_every_tick_with_shots_and_without) {
+    // As the walk above, but with a flash and a blast live all through, and the fight's hash
+    // taken after every tick, not only at the end.
+    const std::vector<cinematic_view> views{
+        a_shot("drop", cinematic_for::craft, {{cinematic_event::launch, 2}}),
+        a_shot("ship_drop", cinematic_for::ship, {{cinematic_event::launch, 2}})};
+    const auto walk = a_launching_walk(11, 1200);
+    const auto played_with = [&](bool automatic) {
+        wide_practice fight(toys::kind::plain, true, screens::cinematic_choice::way::look,
+                            cinematic_mode::look, views, true);
+        fight.chosen->automatic = automatic;
+        fight.chosen->ticks_per_second = 15; // (a shot of 30 ticks: it ends between frames)
+        auto& w = const_cast<combat::wide::wide_world&>(fight.screen->sim().wide()->world_ref());
+        int lit = -1;
+        // (The fight is set up at the first tick: the flash and the blast are put in then.)
+        const auto set_up = [&] {
+            const int blast = w.allocate();
+            auto& e = w.bodies[static_cast<std::size_t>(blast)];
+            e.set_state(0x8000);
+            e.timer = 30000;
+            e.owner = 0x80;
+            e.model = 0x100;
+            e.at = e.previous = {600 * 256, 900 * 256, 100 * 256};
+            e.radius = 40;
+            e.set_angles(0, 0, 0);
+            lit = w.allocate();
+            auto& ship = w.bodies[static_cast<std::size_t>(lit)];
+            ship.set_state(0x205);
+            ship.model = 0x100;
+            ship.at = ship.previous = {0, 30000 * 256, 0};
+            ship.hull = 100, ship.radius = 40;
+            ship.set_angles(0, 0, 0);
+        };
+        headless_run run(fight.run, fight.probe());
+        std::vector<std::uint64_t> hashes;
+        int shots = 0;
+        run.stop_when([&] {
+            if (fight.run.screens().top() == fight.screen) {
+                shots += fight.screen->cinematic_automatic();
+                if (lit < 0)
+                    set_up();
+                hashes.push_back(fight.screen->sim().hash());
+                // (After the hash is taken, so that the flash is there at the start of the next
+                // tick.)
+                w.bodies[static_cast<std::size_t>(lit)].flash = 3;
+                if (run.ticks() % 3 == 0)
+                    (void)run.picture();
+            }
+            return false;
+        });
+        const bool done = run.play(walk);
+        return std::tuple{done, hashes, shots};
+    };
+    const auto with = played_with(true);
+    const auto without = played_with(false);
+    EXPECT_GE(std::get<2>(with), 20) << "the launches were shown";
+    EXPECT_EQ(std::get<2>(without), 0);
+    EXPECT_EQ(std::get<0>(with), std::get<0>(without));
+    const auto& a = std::get<1>(with);
+    const auto& b = std::get<1>(without);
+    ASSERT_EQ(a.size(), b.size());
+    for (std::size_t i = 0; i < a.size(); ++i)
+        ASSERT_EQ(a[i], b[i]) << "after tick " << i;
+}
+
+// ---- what a view shows between the fight's frames ----
+
+namespace {
+
+/// The ticks, of `ticks` after a ship's flash was lit, at which the picture has a lit ship in it
+/// (the lit hull is drawn in colour 0x10). `view`: shown from outside, else the cockpit's own.
+std::vector<int> lit_ticks(bool view, int ticks) {
+    options o = armed({{600, 900, 0}});
+    o.with_views = true;
+    fight f({a_view("a", 0, -1500, 300, 60, cinematic_mode::look)}, o);
+    f.frames(6);
+    if (view)
+        f.tap("key:f2");
+    // (Up to the tick before a frame, so that the flash is lit just after one.)
+    f.frames(3);
+    // (The other things drawn in that colour are there all the same.)
+    const int without = count_of(f.picture(), 0x10);
+    std::vector<int> lit;
+    f.world().bodies[2].flash = 1;
+    for (int t = 0; t < ticks; ++t) {
+        f.frames(1);
+        if (count_of(f.picture(), 0x10) > without)
+            lit.push_back(t);
+    }
+    return lit;
+}
+
+} // namespace
+
+TEST(cinematic_view, a_ship_that_is_struck_is_lit_in_a_view_for_as_long_as_in_the_cockpit) {
+    const auto inside = lit_ticks(false, 24);
+    const auto outside = lit_ticks(true, 24);
+    ASSERT_FALSE(inside.empty()) << "the ship is lit in the cockpit";
+    EXPECT_EQ(outside.size(), inside.size())
+        << "a frame's worth of ticks, not the one tick the frame counted it down in";
+    // (And in one run of ticks.)
+    for (std::size_t i = 1; i < outside.size(); ++i)
+        EXPECT_EQ(outside[i], outside[i - 1] + 1);
+}
+
+TEST(cinematic_view, drawing_a_view_never_counts_anything_down_in_the_fight) {
+    // Every tick drawn, at every tick of the frame: the fight's flashes, blasts and shots are the
+    // fight's alone.
+    options o = armed({{600, 900, 0}, {0, 30000, 0}});
+    fight f({a_view("a", 0, -1500, 300, 60, cinematic_mode::look)}, o);
+    f.frames(3);
+    f.tap("key:f2");
+    ASSERT_EQ(f.screen->cinematic_shown(), 0);
+    f.world().bodies[2].flash = 3;
+    const auto before = f.screen->sim().hash();
+    for (int i = 0; i < 12; ++i)
+        f.screen->draw(*f.ctx);
+    EXPECT_EQ(f.screen->sim().hash(), before);
+    EXPECT_EQ(f.world().bodies[2].flash, 3);
+}
+
+// ---- the camera and the ships that are gone ----
+
+TEST(cinematic_view, the_camera_is_not_kept_out_of_a_ship_that_has_gone) {
+    // A ship stands where the camera is to be (behind the ship, 1,500 units back). Alive, the
+    // camera is taken out of it; destroyed, the place is empty (the slot is cleared, its category
+    // with it, and keeps only its place and size until it is used again) and the camera is where
+    // the view puts it.
+    const auto camera_at = [](bool gone) {
+        options o = armed({{0, -1500, 200}});
+        fight f({a_view("behind", 0, -1500, 200, 60, cinematic_mode::look)}, o);
+        f.frames(2);
+        if (gone)
+            f.world().remove(2);
+        f.tap("key:f2");
+        EXPECT_EQ(f.screen->cinematic_shown(), 0);
+        const auto eye = f.wide().free_eye();
+        EXPECT_TRUE(eye.has_value());
+        return eye ? eye->at : combat::wide::vec{};
+    };
+    const auto alive = camera_at(false);
+    const auto gone = camera_at(true);
+    EXPECT_NE(alive, gone) << "the camera avoids a ship that is there";
+    EXPECT_EQ(gone.y / 256, -1500) << "and takes the view's place where none is";
+}
+
+// ---- the ship breaking up, seen from outside ----
+
+TEST(cinematic_view, the_bursts_of_a_ship_breaking_up_are_about_the_wreck_in_a_view_from_outside) {
+    // From the cockpit the bursts are laid out before the eye (2.6 to 4.2 radii ahead); from
+    // outside they are about the wreck itself, whichever way the ship faces.
+    const auto farthest = [](bool view) {
+        options o;
+        o.with_hull = true;
+        o.change_assets = [](screens::combat_screen::assets& a) {
+            auto effects = std::make_shared<combat::fight_effects>();
+            effects->given = true;
+            combat::burst_look look;
+            look.life = 40;
+            look.flash_colours = {0x20};
+            look.flash_size = 800, look.flash_frames = 2, look.flash_least = 2;
+            effects->destroyed = {look};
+            a.effects = effects;
+        };
+        fight f({a_view("behind", 0, -1500, 200, 60, cinematic_mode::look)}, o);
+        f.frames(2);
+        f.world().bodies[0].set_angles(0x40000000u, 0, 0);
+        f.world().bodies[0].radius = 60;
+        if (view)
+            f.tap("key:f2");
+        const_cast<combat::ship_model&>(f.screen->ship_model()).declared()->hull = 0;
+        for (int i = 0; i < 12 && !f.screen->exploding(); ++i)
+            f.frames(1);
+        EXPECT_TRUE(f.screen->exploding());
+        std::int64_t most = 0;
+        for (int i = 0; i < 70; ++i) {
+            f.frames(1);
+            for (const auto& item : f.screen->death_bursts().items())
+                for (const auto v : item.where)
+                    most = std::max<std::int64_t>(most, v < 0 ? -v : v);
+        }
+        EXPECT_FALSE(f.screen->death_bursts().items().empty());
+        return most / 256; // (units)
+    };
+    EXPECT_GT(farthest(false), 2 * 60) << "before the eye in the cockpit";
+    EXPECT_LE(farthest(true), 60) << "about the wreck from outside";
+}
+
+// ---- events and pages ----
+
+TEST(cinematic_auto, an_event_noted_in_the_tick_a_page_opens_is_not_kept_for_after_it) {
+    auto o = armed();
+    o.pausable = true;
+    auto f = a_fight({a_shot("drop", cinematic_for::ship, {{cinematic_event::launch, 2}})}, o);
+    f->screen->note_cinematic_event(cinematic_event::launch);
+    f->key("key:escape", true);
+    const auto action = f->tick();
+    f->key("key:escape", false);
+    ASSERT_EQ(action.what, ui::screen_action::kind::push);
+    // The page closes: the cockpit goes on, and the launch that was told while the page was
+    // being opened is not shown now.
+    f->frames(3);
+    EXPECT_EQ(f->screen->cinematic_shown(), -1);
+}
+
+// ---- a shot and the mouse ----
+
+TEST(cinematic_auto, a_mouse_that_jitters_does_not_end_a_shot_and_one_that_is_moved_does) {
+    const auto shot = [] {
+        auto f = a_fight({a_shot("drop", cinematic_for::ship, {{cinematic_event::launch, 30}})});
+        f->screen->note_cinematic_event(cinematic_event::launch);
+        f->frames(1);
+        EXPECT_EQ(f->screen->cinematic_shown(), 0);
+        return f;
+    };
+    const auto move = [](fight& f, int x, int y) {
+        f.input->handle({input::input_event::kind::pointer, "", false, x, y});
+    };
+    auto jittering = shot();
+    move(*jittering, 100, 100);
+    jittering->frames(1);
+    for (int i = 0; i < 40; ++i) {
+        move(*jittering, 100 + (i % 2), 100);
+        jittering->frames(1);
+    }
+    EXPECT_EQ(jittering->screen->cinematic_shown(), 0) << "a pixel back and forth is not steering";
+    auto steering = shot();
+    move(*steering, 100, 100);
+    steering->frames(1);
+    for (int i = 1; i <= 10; ++i) {
+        move(*steering, 100 + 2 * i, 100);
+        steering->frames(1);
+    }
+    EXPECT_EQ(steering->screen->cinematic_shown(), -1) << "a hand that moves the mouse ends it";
 }

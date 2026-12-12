@@ -239,6 +239,8 @@ public:
     bool keeps_drift(const body& o) const;
     /// The model to draw for an explosion's next frame (6 plus the frame counter); advances it.
     std::uint16_t next_explosion_model(int index);
+    /// The model `next_explosion_model` will give, without advancing anything.
+    std::uint16_t explosion_model_next(int index) const;
 
     /// Sets the attitude of the body at `index` from the flat world's three 16-bit angles.
     void face(int index, std::uint16_t heading, std::uint16_t pitch, std::uint16_t roll);

@@ -48,8 +48,7 @@ void combat_screen::steer_wide() {
     // (A look-only cinematic view does not hear the steering: what was asked is let go.)
     if (cinematic_looks_only())
         return;
-    if (asked.yaw != 0 || asked.pitch != 0 || asked.roll != 0)
-        note_flying();
+    note_turned(asked);
     if (sim_->status().held)
         return; // (a beam holds what is flown as it is)
     flight::turn_rates rates;
@@ -211,11 +210,12 @@ void combat_screen::draw_sky_wide(const flight::attitude& look, flight::dust& du
 /// What the view of `eye` holds in this frame of a wide fight (as `look_out` does for the
 /// original's): the things in view, the beams and a ray, seen through the body's own camera.
 combat_screen::view_of_frame combat_screen::look_out_wide(combat::wide_fight& fight,
-                                                          const scene_eye& from, bool rays) {
+                                                          const scene_eye& from, bool rays,
+                                                          bool advance) {
     view_of_frame view;
     view.eye = from.eye;
-    view.wide_seen = look_from_wide(fight, from.eye, false,
-                                    {species_number_of(assets_), assets_.traits.view_tipped});
+    view.wide_seen = look_from_wide(
+        fight, from.eye, false, {species_number_of(assets_), assets_.traits.view_tipped}, advance);
     const auto camera = fight.view_projection(from.eye);
     const int max_x = from.window.right - from.window.left,
               max_y = from.window.bottom - from.window.top;
@@ -232,6 +232,32 @@ combat_screen::view_of_frame combat_screen::look_out_wide(combat::wide_fight& fi
     return view;
 }
 
+/// What was lit and which picture each blast showed in the frame's own look stay so in the ticks
+/// until the next frame (as the cockpit's view, taken once a frame, shows them): a hit lights a
+/// ship for the frames it is counted down in, not for the one tick it is counted in.
+void combat_screen::keep_frames_lights(view_of_frame& now) const {
+    std::vector<const seen_wide*> was;
+    for (const auto& item : view_.wide_seen) {
+        if (item.sky || item.scenery)
+            continue;
+        const auto at = static_cast<std::size_t>(item.index);
+        if (at >= was.size())
+            was.resize(at + 1, nullptr);
+        was[at] = &item;
+    }
+    for (auto& item : now.wide_seen) {
+        const auto at = static_cast<std::size_t>(item.index);
+        if (item.sky || item.scenery || at >= was.size() || !was[at] || was[at]->how != item.how)
+            continue;
+        const bool blast = item.how == seen_object::as::explosion;
+        if (!blast && was[at]->model != item.model)
+            continue; // (another body in that place now)
+        item.lit = was[at]->lit;
+        if (blast)
+            item.model = was[at]->model;
+    }
+}
+
 /// The things of a wide fight drawn from `eye` into `pixels`: the models in their places from the
 /// camera of the body, the shields as their boxes, then the beams, the ray and the glare.
 void combat_screen::draw_objects_wide_into(std::uint8_t* pixels, int stride, int eye,
@@ -240,15 +266,18 @@ void combat_screen::draw_objects_wide_into(std::uint8_t* pixels, int stride, int
     scene_view_.camera = sim_->wide()->view_camera(eye);
     const bool plain = detail() < 2;
 
-    // (A screen drawn before its frame has been settled is shown from a copy of the fight, without
-    // a ray.)
+    // (A screen drawn before its frame has been settled is shown from the fight as it stands,
+    // looked at without counting anything down, and without a ray.)
     view_of_frame unsettled;
     // (A cinematic view's camera moves every tick, the fight's frames come less often: between
-    // them the objects are taken from a copy again, from where the camera is now.)
-    const bool settled = !view_stale_ && view_.eye == eye && !cinematic_moved_;
+    // them the objects are taken again, from where the camera is now. So are they after a view
+    // has begun or ended, or the window has changed, between two frames: the fight is looked at
+    // as a frame looks at it only when a frame runs.)
+    const bool settled = !view_stale_ && !view_from_copy_ && view_.eye == eye && !cinematic_moved_;
     if (!settled) {
-        const auto copy = sim_->clone();
-        unsettled = look_out_wide(*copy->wide(), {eye, &look, window}, false);
+        unsettled = look_out_wide(*sim_->wide(), {eye, &look, window}, false, false);
+        if ((cinematic_moved_ || view_from_copy_) && view_.eye == eye)
+            keep_frames_lights(unsettled);
         // (The ray was drawn once, in the frame's own view: it is kept in the ticks between.)
         if (cinematic_moved_ && view_.eye == eye)
             unsettled.ray = view_.ray;

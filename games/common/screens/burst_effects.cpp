@@ -1,5 +1,6 @@
 #include "games/common/screens/burst_effects.h"
 
+#include "games/common/combat/wide/wide_math.h"
 #include "games/common/flight/projection.h"
 #include "games/common/screens/effect_brush.h"
 
@@ -143,7 +144,7 @@ void burst_effects::step(const std::vector<blast>& blasts) {
 
 void burst_effects::draw(render::renderer& r, const std::array<std::int32_t, 3>& eye_at,
                          const flight::matrix& camera, const space3d::view_window& window,
-                         bool square_pixels) const {
+                         bool square_pixels, const std::array<std::int32_t, 9>* body_axes) const {
     if (!effects_ || !effects_->given || items_.empty())
         return;
     brush draw(r, window);
@@ -176,9 +177,14 @@ void burst_effects::draw(render::renderer& r, const std::array<std::int32_t, 3>&
     };
     for (const auto& it : items_) {
         const auto& look = effects_->destroyed[it.look];
+        std::array<std::int64_t, 3> where = it.where;
+        if (body_axes) {
+            const auto world = combat::wide::rotate(*body_axes, {where[0], where[1], where[2]});
+            where = {world.x, world.y, world.z};
+        }
         std::array<std::int64_t, 3> middle{};
         for (std::size_t k = 0; k < 3; ++k)
-            middle[k] = it.where[k] - eye_at[k];
+            middle[k] = where[k] - eye_at[k];
         const auto mid = see(middle);
         if (!mid.ok)
             continue;

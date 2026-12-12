@@ -468,7 +468,8 @@ TEST(cinematic_layout, a_flyby_that_is_put_again_at_every_tick_is_warned_of) {
                        "views[0] (\"a\"): the flyby puts the camera 5000 units from the ship, "
                        "which is farther than 'replace_beyond' (4999): it would be put again at "
                        "every tick and never stay still in the world"));
-    // (Exactly as far as `replace_beyond` is no problem: the camera is put again only when the ship is farther.)
+    // (Exactly as far as `replace_beyond` is no problem: the camera is put again only when the ship
+    // is farther.)
     EXPECT_TRUE(
         warnings_of(flyby(R"("ahead": 3000, "side": 4000, "replace_beyond": 5000)")).empty());
     EXPECT_TRUE(

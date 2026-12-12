@@ -42,6 +42,10 @@ constexpr std::int32_t sky_draw_distance = 60000, sky_draw_step = 500;
 /// and the explosions go on to their next picture. `lit` is whether the last thing drawn before
 /// was lit.
 ///
+/// With `advance` false the look is read-only: nothing is counted down or moved on (a flash is
+/// shown as it stands, a blast shows the picture it would be moved on to), and the fight is as it
+/// was.
+///
 /// A ship of the `tipped` owner is drawn nose down by `tipped.pitch`, a turn of the ship about its
 /// own right axis made after its attitude (the tip follows the ship's roll). A view that adds the
 /// tip to the pitch angle before the attitude is made tips about another axis when the ship is
@@ -54,7 +58,7 @@ constexpr std::int32_t sky_draw_distance = 60000, sky_draw_step = 500;
 /// is counted down, moved on and drawn of every other body is what it is without the eye, so the
 /// fight's hash comes out the same.
 std::vector<seen_wide> look_from_wide(combat::wide_fight& fight, int eye, bool lit = false,
-                                      tipped_ships tipped = {});
+                                      tipped_ships tipped = {}, bool advance = true);
 
 /// How a ship's body is turned where it is drawn: as it is, or nose down for one of the `tipped`
 /// owner.

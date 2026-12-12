@@ -1393,8 +1393,8 @@ public:
     bool cinematic_looks_only() const;
     /// Shows the view `index`, if it can be shown now (it is for what is flown, the fight allows
     /// views, the player has not turned them off, nothing has taken the cockpit over, the ship is
-    /// not breaking up). `automatic` is a shot that comes by itself: a flying key ends it, and it is
-    /// not shown when the player has turned automatic shots off. Returns whether it is shown.
+    /// not breaking up). `automatic` is a shot that comes by itself: a flying key ends it, and it
+    /// is not shown when the player has turned automatic shots off. Returns whether it is shown.
     bool show_cinematic(int index, bool automatic = false);
     /// Back to the ordinary view (or what was flown). Does nothing where none is shown.
     void end_cinematic();
@@ -1420,7 +1420,8 @@ public:
 
     /// `what` has happened (`body`: the scenery body a docking is at, where it matters).
     void note_cinematic_event(cinematic_event what, int body = -1);
-    /// What the automatic shot shown is for (none: none is shown, or one begun by `show_cinematic`).
+    /// What the automatic shot shown is for (none: none is shown, or one begun by
+    /// `show_cinematic`).
     std::optional<cinematic_event> cinematic_shot_event() const;
     /// A hostile ship is within the radar's longest range (what keeps the shots away).
     bool hostile_near() const;
@@ -1465,6 +1466,11 @@ private:
     };
     view_of_frame view_;
     bool view_stale_ = true;
+    /// What the objects are drawn from has changed between two frames (a cinematic view began or
+    /// ended, or the window was changed): they are drawn from a look at the fight that counts
+    /// nothing down, until the next frame takes `view_` again. (`view_stale_` is for a frame that
+    /// has run: it takes the look at once.)
+    bool view_from_copy_ = false;
     /// The view the objects are seen in as the screen now is: from which craft, how it points and over what part of
     /// the picture. None while no objects are shown.
     struct scene_eye {
@@ -1855,7 +1861,10 @@ private:
     void steer_wide();
     void move_flown_wide();
     void move_dust_wide(bool glide);
-    view_of_frame look_out_wide(combat::wide_fight& fight, const scene_eye& eye, bool rays);
+    /// `advance` false looks without counting anything down in the fight (see `look_from_wide`).
+    view_of_frame look_out_wide(combat::wide_fight& fight, const scene_eye& eye, bool rays,
+                                bool advance = true);
+    void keep_frames_lights(view_of_frame& now) const;
     void draw_objects_wide_into(std::uint8_t* pixels, int stride, int eye,
                                 const flight::attitude& look, const space3d::view_window& window);
     void draw_radar_contacts_wide(flight::radar_canvas& canvas, int eye);
@@ -1928,7 +1937,7 @@ private:
     int cinematic_viewer_ = 0;     ///< the body it is of (what was flown when it began)
     int cinematic_ticks_ = 0;      ///< ticks it has run (the pause and other pages stop them)
     /// The eye has moved since the view's objects were last taken from the fight: they are drawn
-    /// from a copy, which changes nothing of the fight.
+    /// from a look that changes nothing of the fight.
     bool cinematic_moved_ = false;
     std::vector<cinematic_camera> cinematic_cameras_; ///< one for each of the layout's views
     /// The views are possible in this fight at all (a layout with views, the wide world, a cockpit
@@ -1952,6 +1961,10 @@ private:
     /// A flying key or order (the throttle, a launch, a turn) was given: it ends a shot that came
     /// by itself.
     void note_flying();
+    /// The same for a turn asked for (the mouse and the stick ask in small steps): it ends a shot
+    /// when what was asked since the shot began comes to more than a little.
+    void note_turned(const flight::asked_turn& asked);
+    std::array<int, 3> cinematic_turned_{}; ///< yaw, pitch and roll asked since a shot began
     /// What an event of the fight did to the shots (see `note_cinematic_event`).
     struct cinematic_note {
         cinematic_event what;

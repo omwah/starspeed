@@ -428,9 +428,10 @@ std::vector<cinematic_warning> cinematic_warnings(const screens::cinematic_layou
                      " is in the cinematic key's cycle ('cycle' is false in every one), "
                      "so the key does nothing there");
     }
-    // (An event shows the first view that has it; a later view for the same ship never starts. A view
-    // for both is shadowed only where the earlier views with the event together cover the ship and
-    // the craft: one for the ship and one for the craft take every start of a later one for both.)
+    // (An event shows the first view that has it; a later view for the same ship never starts. A
+    // view for both is shadowed only where the earlier views with the event together cover the ship
+    // and the craft: one for the ship and one for the craft take every start of a later one for
+    // both.)
     const auto kinds_of = [](cinematic_for f) {
         return f == cinematic_for::ship ? 1 : f == cinematic_for::craft ? 2 : 3;
     };
@@ -458,10 +459,11 @@ std::vector<cinematic_warning> cinematic_warnings(const screens::cinematic_layou
                 warn("views[" + std::to_string(i) + "]",
                      "views[" + std::to_string(i) + "] (\"" + layout.views[i].id +
                          "\"): the event \"" +
-                         std::string(screens::cinematic_event_names[static_cast<std::size_t>(
-                             trigger.on)]) +
+                         std::string(
+                             screens::cinematic_event_names[static_cast<std::size_t>(trigger.on)]) +
                          "\" already starts views[" + std::to_string(*first) + "] (\"" +
-                         layout.views[*first].id + "\"), which is used first, so this shot never starts");
+                         layout.views[*first].id +
+                         "\"), which is used first, so this shot never starts");
         }
     }
     if (layout.free && layout.free->photo_mode && !layout.free->allowed)

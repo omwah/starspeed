@@ -375,11 +375,12 @@ std::unique_ptr<ui::screen> campaign::make_settings_menu() {
                      s.video.cinematic = static_cast<settings::cinematic_way>(
                          round_about(static_cast<int>(s.video.cinematic), way, 3));
                  }});
-            lines.push_back(
-                {[](const settings::settings& s) {
-                     return "Automatic shots: " + on_off(s.video.cinematic_auto);
-                 },
-                 [](settings::settings& s, int) { s.video.cinematic_auto = !s.video.cinematic_auto; }});
+            lines.push_back({[](const settings::settings& s) {
+                                 return "Automatic shots: " + on_off(s.video.cinematic_auto);
+                             },
+                             [](settings::settings& s, int) {
+                                 s.video.cinematic_auto = !s.video.cinematic_auto;
+                             }});
         }
         return lines;
     }));
