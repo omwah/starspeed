@@ -1,17 +1,20 @@
 # The pack tool: `starspeed-pack`
 
 *Experimental.* A command line program that checks a [pack](packs.md), checks where its files came from, and writes the
-smallest pack that starts. It is built with the game (`starspeed-pack` next to `starspeed-import`) and uses the readers the
+smallest pack that starts, and brings a picture onto a pack's palette. It is built with the game (`starspeed-pack` next to `starspeed-import`) and uses the readers the
 game itself loads a pack with, so a pack it passes is a pack the game reads, and a file it refuses is refused for the
 reason the game would give.
 
     starspeed-pack check <dir> [--provenance <ledger.toml>] [--unused <trace>...]
     starspeed-pack new <dir>
+    starspeed-pack picture <in.png> <out.png> --palette <picture.png | palette.json>
+                           [--size WxH] [--fit contain|stretch] [--entries 1-239] [--pad clear|black] [--dither]
+    starspeed-pack palette <dir> [--reference <picture.png>]
 
 | Exit status | Meaning |
 |---|---|
 | 0 | nothing is wrong (`new`: the pack was written); warnings may have been printed |
-| 1 | problems were found (printed, one to a line), or `new` could not write the pack |
+| 1 | problems were found (printed, one to a line), or `new`, `picture` or `palette` could not do what was asked |
 | 2 | the command line is not understood (the usage is printed) |
 
 ## `check`
@@ -48,7 +51,7 @@ is clean has none. It reads and judges:
   reported, as `screen '<name>'`, when its subsystem is one the game has and the pack gives some of its files but not
   all it needs, or when `subsystems` lists its subsystem and the pack still lacks what the screen needs. The problem
   names what is missing, for example `the game will have no ending: there is no scenes/ending.json, the ending's scene;
-  give what is missing, or leave 'ending' out of 'subsystems'`. The talk and the trading page are not reported for
+  give or fix what is missing, or leave 'ending' out of 'subsystems'`. What is wrong is told in the reader's words when the file is there and bad. The talk and the trading page are not reported for
   having none of their files: the game has a plain page of its own for each, which a system's page opens. A pack
   that gives some of their files must give all they need. Nothing is reported for a subsystem the game leaves out,
   or when the pack's numbers or content could not be read (that is told on its own).
@@ -60,6 +63,17 @@ is clean has none. It reads and judges:
   `pictures/<folder>/<the system's name in lower case>.png`. Each system of each cluster whose picture the pack lacks
   is one problem, naming the cluster's file, the system and the path. A game that leaves the system view out, or whose
   layout gives no `picture`, is told nothing.
+- **Pictures a screen cannot draw** (see [the game's palette](packs.md#the-games-palette)): a picture the game draws
+  only as a palette picture that is full colour (RGB or RGBA) or grey with no palette is a problem that says what the
+  picture is and what to do (`starspeed-pack picture`): a page's `background` in `menus.json`, a system's picture, the
+  chart's `map`, the engine room's `backdrop`, `pictures/ending.png` and the `picture` of `scenes/ending.json`, and of
+  every `scenes/*.json` a conversation of `dialog/` names (`pan`, `terrain`, `ship_terrain`; one that names a scene
+  that is not there is a problem too). A scene that cannot be read is told in its reader's words, naming its file.
+  A **warning** is given for a palette picture of `pictures/` or `scenes/` whose palette differs from the pack's (that of
+  the picture behind the menus) in some entries, naming them, and for a picture drawn whole (a page's `background`,
+  the chart's `map`, the engine room's and the trading page's `backdrop`) or a cut of the talk's buttons that is more
+  than twice as wide or as high as the space it is drawn in: the game draws a picture at its own size in the
+  layout's units. Twice the space or less is not warned of.
 - **Which chart draws**: where `layouts/chart.json` gives a `mode` (`plain`, `map` or `cockpit`) that can never draw (a
   `map` mode whose picture is not there, a `cockpit` mode in a game with no cockpit or with fewer than four
   `chart.labels`), or a `plain` mode that gives no `plain` in a space other than 320 by 200; and, with no `mode`,
@@ -160,6 +174,50 @@ The ledger's form ([schema](../schemas/provenance_ledger.schema.json)):
 
 Any other key, a `version` that is not 1, a path that leaves the pack or is listed twice, and a ledger larger than 8 MiB
 or with more than 200000 files are refused, each naming the ledger and the place in it.
+
+## `picture`
+
+`starspeed-pack picture <in.png> <out.png> --palette <picture.png | palette.json>` brings any PNG (palette, grey,
+full colour or with alpha, as an image generator gives them) onto the palette of a pack, and writes an 8-bit palette
+PNG that the game draws on its palette screens. It
+
+- scales the picture by **averaging** the pixels each new pixel covers, to `--size WxH` (default: its own size). It
+  never crops. `--fit contain` (the default) keeps the proportions, centres the picture and pads the rest, with entry 0
+  (clear: not drawn) or with `--pad black` the allowed entry nearest to black; `--fit stretch` makes the picture exactly
+  the size, whatever its proportions. Making a picture larger repeats its pixels;
+- maps each pixel to the **nearest** colour (red, green and blue weighted 2, 3 and 1) among the entries `--entries` allows
+  (runs of 1 to 255, as `1-239` (the default) or `1-63,96-215`). An opaque pixel never takes entry 0, which is clear; a
+  pixel of an RGBA picture that is less than half opaque (after scaling) is clear, and so is entry 0 of a palette picture.
+  Name only the scenic entries (the example's `tools/palette.py` lists them), so that scenery does not take the colours
+  of the drawn parts or the ending's ramp;
+- writes the **whole 256-entry palette** of `--palette`, unchanged, so that all of a pack's pictures stay on the same
+  palette. `--palette` is a picture of the pack (a palette picture; its palette is the one used) or a `.json` list of 1 to
+  256 `[red, green, blue]`, entry 0 first, the entries it does not give black. No colours are made up and no median cut is
+  done: a picture of colours the palette lacks is drawn in the palette's nearest ones;
+- does not dither unless `--dither` is given (an ordered 4 by 4 dither, which hides the steps between entries in
+  gradients and adds a texture to flat paint).
+
+It prints what it wrote, for example `wrote pictures/title.png: 640 by 360, palette picture on pictures/chart_table.png,
+60 of 239 entries used, mean error 36.8` (the mean distance of a pixel's colour from the entry it took, over 765). The
+input and output may be the same file. The command's exit status is 0 when it wrote the picture, 1 when it could not
+(the picture or the palette cannot be read, nothing is written), and 2 for a command line it does not understand.
+
+For the example `small-trade`, whose entries 216 to 255 are its drawn parts and 64 to 95 the ending's ramp, bring a
+painted scene on with `--entries 1-63,96-215`. `packs/examples/small-trade/tools/pictures.py` makes its own palette from
+eight originals instead (it is the way to make a palette; this command is the way to use one).
+
+## `palette`
+
+`starspeed-pack palette <dir> [--reference <picture.png>]` tells which pictures of the pack in `dir` (the `.png` files
+of `pictures/` and `scenes/`, folders below them included) are not on the pack's palette. The pack's palette is that of
+`--reference` (a path in the pack, or any path) or, without it, of the picture behind the menus (the `background` of
+the page `menus.json` starts at, or else of the first page that has one), or, with no menus background, of the first
+palette picture. For each picture that is not a palette picture it says so (`a full-colour picture`, `a full-colour
+picture with alpha` for an RGBA one that is not wholly opaque, `a grey picture without a palette`), and for each palette
+picture on another palette it names the entries in which they differ (`in entries 216-239`). Pictures on the palette
+are not listed; the last line counts all. Exit status 0 whenever it can tell (a picture that is full colour is not an
+error here: only some screens need a palette picture, and `check` says which), 1 if the pack or the reference cannot be
+read.
 
 ## `new`
 

@@ -91,7 +91,7 @@ A conversation's index (`dialog/<name>.json`, named by `[program] conversations`
 `pan`, the name of the species' scene (`scenes/<name>.json`, kind `speaker`), and may give `terrain`, the name of a
 terrain scene (`scenes/<name>.json`, kind `terrain`) with `terrain_number` (default 1), the number the layout's
 `terrains` turn colours under. A terrain scene is `{"kind": "terrain", "picture": "<file>.png", ...}`: an indexed
-picture with a palette, the size of the layout's scene; the other keys (`system`, `space`, `size`, `at`, `turns`) are
+picture with a palette, on [the game's palette](packs.md#the-games-palette) (not full colour), the size of the layout's scene; the other keys (`system`, `space`, `size`, `at`, `turns`) are
 notes that are checked and not used. A terrain an entry names that cannot be read stops the launcher.
 
 An entry may also give `ship_terrain`, the name of a second terrain scene (the same kind, the same size as the first)

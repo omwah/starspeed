@@ -785,7 +785,7 @@ Every page and sequence is laid out in a space of its own (`"space": [across, do
 `"shape": "tall"` or `"square"` for the shape of a unit; 320 by 200 and tall unless it says otherwise), so a page is
 laid out for whatever size it is shown at, and the pointer and the places on it are in its units. Words are drawn in
 the `body` font; colours are palette entries, where 240 to 255 are always the toolkit's own (250 is its text, 241 its
-dark background): a picture's colours take the other entries.
+dark background): a picture's colours take the other entries ([the game's palette](#the-games-palette)).
 
     {"first": "main_menu",
      "pages": {
@@ -887,6 +887,48 @@ the pack lacks what the screen needs. It names what is missing (see [the pack to
 `starspeed --data <pack> --walk` makes every screen the game can be asked for, with no window, and says which it cannot.
 Without a `subsystems` key a game has every subsystem, so a pack with no ending files passes `check` and `--walk`
 still says the ending cannot be made.
+
+## The game's palette
+
+Most screens are drawn with a palette of 256 colours, the entries 0 to 255, each one colour. A screen
+puts up the palette of the picture it shows, and the colour numbers of `menus.json` and of the
+layouts (a `colour`, a `text_colour`, the ending's `fades`, ...) are entries of that palette. A pack
+therefore has **one palette**: every palette picture of the pack carries the same 256 entries, so
+that a colour number means the same colour on every screen. "The game's palette" in these pages is
+that palette, the 256 entries of the pack's palette pictures (the example's is made by
+`tools/palette.py` in `packs/examples/small-trade`, which says what each range is for).
+
+- **What a palette picture is.** A PNG of colour type 3 (an indexed picture) with 8 bits to a pixel,
+  which carries its table of 256 colours (`file picture.png` says `8-bit colormap`). Its pixels are
+  entry numbers. A PNG that is RGB or RGBA is **full colour**: the game reads it, but it has no
+  palette and no entry numbers, and the screens below do not draw it.
+- **Entry 0 is clear**: a picture's pixel of entry 0 is not drawn, so no opaque pixel of a picture
+  uses it. On a menu page entries 240 to 255 are the toolkit's own (see the front end below).
+- **Where a palette picture is needed**, and what the game does without one:
+
+  | Picture | Without a palette picture |
+  |---|---|
+  | `background` of a page of `menus.json` | the page's words are drawn in the colours the last screen left (often near black) |
+  | `picture` of `layouts/system_view.json` (`pictures/<folder>/<system>.png`) | the system page shows no picture |
+  | `map.picture` of `layouts/chart.json` | the chart is drawn as the list |
+  | `pictures.backdrop` of `layouts/engine_room.json` | the engine room cannot be made |
+  | `pictures/ending.png` and `scenes/ending.json`'s `picture` | the ending cannot be made |
+  | the `picture` of a `scenes/*.json` (a speaker's frames, a terrain) | the conversation cannot be shown; a terrain that cannot be read stops the launcher |
+
+  `starspeed-pack check` says so for each, and the game says so once on stderr where it leaves one
+  out. Sheets that layouts only cut sprites from may be full colour, but an RGBA picture takes no part
+  in palette effects ([drawing](drawing.md)).
+- **All on the same 256 entries.** A palette picture whose table differs draws the entries the
+  layouts name in other colours on its own screen; `check` warns, and `starspeed-pack palette <dir>`
+  lists the pictures that differ.
+- **Sizes.** A picture and a cut of a sheet are drawn at their own pixel size in the layout's units
+  (a page's `space`), never fitted to it. Make each at the size of its place. `check` warns of one
+  that is more than twice as wide or as high as the space it is drawn in.
+
+An image generator gives full-colour pictures, much larger than the screen. `starspeed-pack picture`
+scales one to the size asked for and writes it on the palette of a picture of the pack
+([the pack tool](pack-tool.md#picture)); the example's `tools/pictures.py` does the same for its
+eight painted pictures.
 
 ## Formats the game reads
 

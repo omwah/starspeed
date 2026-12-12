@@ -102,7 +102,7 @@ original games' is `[0, 0, 0]`. A system is `128 * lens / depth` units across fr
 cluster, and three quarters of that down.
 
 **The map.** With `map` the chart is not drawn in the cockpit (whether or not the game has one) but on a picture of the
-game: `picture` names `pictures/<name>.png`, an indexed PNG on the game's palette, drawn with its top left at `x`, `y`
+game: `picture` names `pictures/<name>.png`, a palette picture (8-bit indexed, not full colour) on [the game's palette](packs.md#the-games-palette), drawn with its top left at `x`, `y`
 (0, 0 unless given) over `clear_colour`. Over it the chart draws the view's marks (the course, the way come and the
 three boxes, but not the systems as points unless `dots` says so: otherwise the picture shows them), the chosen system's name or a refusal centred in
 `bar`, the two fuel lines, and the `plain` chart's `title` and `help` words at their places, in `title_colour` and
@@ -127,7 +127,7 @@ and the picture must show them.
 With `"tide": {"colour": 200, "spacing": 8}` a game's rules may raise a tide over the map (see
 [the world events](game-flow.md#refusing-a-journey-warning-at-a-system-marking-the-chart)): the view is covered from its
 lower edge by lines `spacing` units apart in `colour`, as high as the percent the rules give (0 draws nothing). With
-`"picture": "<name>"` in `tide` (`pictures/<name>.png`, on the game's palette) the lower part of that picture is drawn in
+`"picture": "<name>"` in `tide` (`pictures/<name>.png`, on [the game's palette](packs.md#the-games-palette)) the lower part of that picture is drawn in
 place of the lines, its bottom edge on the view's; this is where a game's own picture of the tide goes. The same rules
 may put marks by the systems: words under a system's name, a box round its place and another colour for its name.
 A mark's name colour is used for every system but the chosen one (which keeps `chosen_colour`) unless the mark is
@@ -139,7 +139,7 @@ names. Without `dim` in the map the system's name alone is dimmed; without a mar
 With `"dial"` a map has a dial over its picture whose needle reads the game's clock (`day` of the
 [chart overlay](game-flow.md#refusing-a-journey-warning-at-a-system-marking-the-chart); 0 for a game with no clock):
 `{"x": 1556, "y": 744, "sheet": "chart_dial", "frame": [160, 160], "frames": 41, "columns": 8, "source": "ebb_days",
-"full": 40}`. `sheet` is a picture (`pictures/<name>.png`, on the game's palette) of `frames` needle frames, each `frame`
+"full": 40}`. `sheet` is a picture (`pictures/<name>.png`, on [the game's palette](packs.md#the-games-palette)) of `frames` needle frames, each `frame`
 (width, height) pixels, `columns` to a row (all in one row if left out), colour 0 clear. The frame shown is the one a
 [cockpit gauge](layouts-cockpit.md) of the same `source` and `full` shows: the day held between 0 and `full`, then the
 nearest of the `frames` frames (frame 0 at day 0, the last at `full`). It is laid over the picture with its top left at

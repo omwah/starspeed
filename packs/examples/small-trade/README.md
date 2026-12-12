@@ -89,7 +89,10 @@ the same length, and check the pack: the tool says which list does not fit.
 3. Change the systems in `clusters/1.json` and their words in `content/screen_words.json`.
 4. Change the conversations' words in `words/` and their graphs in `dialog/`.
 5. Replace the pictures. They share one 256-colour palette (`tools/palette.py` says which colours are for what), because
-   the game puts up each picture's palette.
+   the game puts up each picture's palette ([the game's palette](../../../docs/modding/experimental/packs.md#the-games-palette)).
+   A generated picture is full colour and must be brought onto it: `tools/pictures.py` does it for the eight painted
+   pictures below, and `starspeed-pack picture <in.png> <out.png> --palette pictures/title.png --size 640x360
+   --entries 1-63,96-215` does it for any one picture (`starspeed-pack palette .` lists those not on the palette).
 
 ## The ship
 

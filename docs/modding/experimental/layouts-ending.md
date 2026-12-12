@@ -33,13 +33,13 @@ their program, and one made-up fade, run by every outcome, stands for them here:
 | `text_colour` | the palette entry the words are drawn in; it fades from black to `text_shade` and back |
 | `fonts`, `text_font`, `title_font` | the fonts the words are in (`fonts/<fonts>.json`), and which of them, from 0, the words and the closing title take |
 | `stars` | `centre`, where the middle of the stars is drawn; `field`, the size they wrap in (16 to 512 each way: they are kept in 64ths of a unit in 16 bits); `spread` (1 to 8, default 1), how many times as far from the middle each is drawn, for a space larger than the field |
-| `scene` | where the corner of the scenes' pictures goes |
+| `scene` | where the corner of the scenes' pictures goes (`scenes/ending.json`'s `picture` must be a palette picture too) |
 | `page` | the page of the outcome: the top left of its first line (`at`), and the `width` its lines are broken to fit |
 | `narration` | the same for the words set over the scene (a game whose page has none ignores it) |
 | `closing_title`, `closing_line` | the top left of the closing words, where a game has them |
 | `page_heading` | optional: the top left of the page's heading, which is the outcome's closing title in the title's font; without it, or for a page with no title, there is no heading |
 | `page_panel` | optional: a ground under the page for its words to be read on. `rect` (x, y, width, height) is filled with the palette entry `colour`, and a frame `edge` units wide (0 to 16, default 0: none) is drawn inside it in the words' colour, so it fades in and out with them. With `foot` (0 to 4096) it ends that many units under the page's last line, where that is above the bottom of `rect`, so a short page has a short ground. It is there only while the page is |
-| `planet` | the planet's part of the ending's picture (`cut`: x, y, width, height; it must lie in the picture), its `x`, and its top as it comes in (`start`), where it stops (`stop`, above `start`) and where it is gone (`gone`, above `stop`) |
+| `planet` | the planet's part of the ending's picture (`cut`: x, y, width, height; it must lie in the picture, which is `pictures/ending.png` and must be a palette picture on [the game's palette](packs.md#the-games-palette), not a full-colour one), its `x`, and its top as it comes in (`start`), where it stops (`stop`, above `start`) and where it is gone (`gone`, above `stop`) |
 | `glow` | the first and last palette entries that start black as the planet comes in, for its glow to grow from |
 | `fades` | the colour fades (1 to 64): while one runs, the last entry of its `colours` goes from `from` to `to` in 64 steps, and the entries between its first and last are a gradient |
 | `outcomes` | the outcomes the game can end in, 1 to 16 (see below); each runs the fades of its first pass together, then its second, by their place in `fades` (at most 16 a pass) |

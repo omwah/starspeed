@@ -26,7 +26,7 @@ a room laid out in 1280 by 720 is clicked and stepped through in those units, wh
 
 | Key | What it is |
 |---|---|
-| `pictures` | `backdrop`, `sheet_a` and `sheet_b`: names of pictures in `pictures/`. The backdrop must be a palette picture: its colours are the room's. With [`fans`](#fans), also `fans`, the picture their frames are cut from. |
+| `pictures` | `backdrop`, `sheet_a` and `sheet_b`: names of pictures in `pictures/`. The backdrop must be a palette picture (not a full-colour one) on [the game's palette](packs.md#the-games-palette): its colours are the room's. With [`fans`](#fans), also `fans`, the picture their frames are cut from. |
 | `font` | `name` (fonts in `fonts/<name>.json`) and `index`, which of them (default 0) |
 | `clear` | the palette entry under everything (default 0) |
 | `backdrop_at` | where the backdrop's corner goes (default `[0, 0]`) |
