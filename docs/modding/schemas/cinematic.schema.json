@@ -85,9 +85,10 @@
       "items": {"type": "integer", "minimum": -32767, "maximum": 32767}
     },
     "motion": {
-      "description": "How the camera moves while the view is shown (default: fixed to the ship). Each kind has its own keys; a key of another kind is refused.",
+      "description": "How the camera moves while the view is shown (default: fixed to the ship). Each kind has its own keys; a key of another kind is refused, and any key but `kind` needs `kind` (without it the motion is fixed).",
       "type": "object",
       "additionalProperties": false,
+      "dependentRequired": {"degrees_per_second": ["kind"], "axis": ["kind"], "to": ["kind"], "seconds": ["kind"], "then": ["kind"], "place_lag": ["kind"], "turn_lag": ["kind"], "ahead": ["kind"], "side": ["kind"], "up": ["kind"], "replace_beyond": ["kind"]},
       "properties": {
         "kind": {"description": "fixed (moves and turns with the ship), orbit, drift, chase or flyby.", "enum": ["fixed", "orbit", "drift", "chase", "flyby"]},
         "degrees_per_second": {"description": "orbit (needed): how fast the camera goes round the ship, whole degrees a second, not 0.", "type": "integer", "minimum": -180, "maximum": 180},

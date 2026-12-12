@@ -17,7 +17,8 @@ menu_screen::menu_screen(menu_page page, std::function<std::vector<live_line>()>
     if (!page_.background.empty() && pictures)
         background_ = pictures(page_.background);
     // (A background that is not a palette picture puts up no palette, so the page's colour numbers
-    // are drawn in whatever colours the last screen left; said once for each picture.)
+    // are drawn in whatever colours the last screen left; said once for each picture in a run of the program,
+    // whichever game is started in it: a page is made with no handle on a game to key the telling by.)
     if (background_ && !background_->pal) {
         static std::set<std::string> told;
         if (told.insert(page_.background).second)

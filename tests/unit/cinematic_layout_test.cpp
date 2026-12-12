@@ -274,6 +274,11 @@ TEST(cinematic_layout, every_refusal_names_the_file_the_place_and_what_is_wrong)
          "views[0].motion: 'place_lag' is a key of a chase motion, and this one is fixed"},
         {motion(R"("kind": "orbit", "degrees_per_second": 2, "ahead": 3)"),
          "views[0].motion: 'ahead' is a key of a flyby motion, and this one is orbit"},
+        {motion(R"("degrees_per_second": 3)"),
+         "views[0].motion: 'degrees_per_second' is a key of an orbit motion, and this one is "
+         "fixed"},
+        {motion(R"("axis": "up")"),
+         "views[0].motion: 'axis' is a key of an orbit motion, and this one is fixed"},
         {motion(R"("speed": 3)"), "views[0].motion: there is nothing called 'speed'"},
         {view(R"("motion": "fixed")"), "views[0].motion: must be an object"},
         // automatic shots
@@ -375,6 +380,18 @@ TEST(cinematic_layout, the_views_need_the_wide_world) {
         narrow.error().message,
         "layouts/cinematic.json: views: only a game whose fights are in the wide world has views; "
         "rules/fight_world.json must say \"world\": \"wide\"");
+    EXPECT_TRUE(supply::check_cinematic_game(*layout, {true, 3}, file));
+}
+
+TEST(cinematic_layout, a_file_with_only_the_free_camera_is_refused_in_a_narrow_game_in_its_own_words) {
+    const auto layout = read(R"({"free": {"allowed": true}})");
+    ASSERT_TRUE(layout) << layout.error().message;
+    const auto narrow = supply::check_cinematic_game(*layout, {false, 3}, file);
+    ASSERT_FALSE(narrow);
+    EXPECT_EQ(narrow.error().message,
+              "layouts/cinematic.json: free: only a game whose fights are in the wide world has a "
+              "free camera; rules/fight_world.json must say \"world\": \"wide\"");
+    EXPECT_EQ(narrow.error().message.find("views"), std::string::npos);
     EXPECT_TRUE(supply::check_cinematic_game(*layout, {true, 3}, file));
 }
 
@@ -511,6 +528,16 @@ TEST(cinematic_layout, two_views_started_by_the_same_event_are_warned_of) {
     EXPECT_TRUE(warned(got, "views[1]",
                        "views[1] (\"b\"): the event \"launch\" already starts views[0] (\"a\"), "
                        "which is used first, so this shot never starts"));
+    // (A view for the ship and then one for both: the craft's half of the later still starts. The other way
+    // round, the earlier view takes every start the later one has.)
+    EXPECT_TRUE(warnings_of(R"({"views": [
+        {"id": "a", "at": [1, 2, 3], "for": "ship", "auto": [{"on": "arrive"}]},
+        {"id": "b", "at": [1, 2, 3], "for": "both", "auto": [{"on": "arrive"}]}]})")
+                    .empty());
+    EXPECT_TRUE(warned(warnings_of(R"({"views": [
+        {"id": "a", "at": [1, 2, 3], "for": "both", "auto": [{"on": "arrive"}]},
+        {"id": "b", "at": [1, 2, 3], "for": "ship", "auto": [{"on": "arrive"}]}]})"),
+                       "views[1]", "so this shot never starts"));
     // (Another event, or another ship, is no clash.)
     EXPECT_TRUE(warnings_of(R"({"views": [
         {"id": "a", "at": [1, 2, 3], "auto": [{"on": "launch"}]},
@@ -611,6 +638,20 @@ TEST(cinematic_layout, the_schema_names_exactly_the_keys_the_reader_knows) {
     EXPECT_EQ(keys_of(s.at("$defs").at("motion").at("properties")), motion_keys);
     EXPECT_EQ(view_schema.at("additionalProperties"), false);
     EXPECT_EQ(s.at("$defs").at("motion").at("additionalProperties"), false);
+}
+
+TEST(cinematic_layout, the_schema_needs_a_kind_with_any_other_key_of_a_motion_as_the_reader_does) {
+    const auto s = schema();
+    const auto& motion = s.at("$defs").at("motion");
+    ASSERT_TRUE(motion.contains("dependentRequired"));
+    for (const auto& [key, v] : motion.at("properties").items()) {
+        if (key == "kind") {
+            EXPECT_FALSE(motion.at("dependentRequired").contains(key));
+            continue;
+        }
+        ASSERT_TRUE(motion.at("dependentRequired").contains(key)) << key;
+        EXPECT_EQ(motion.at("dependentRequired").at(key), json::array({"kind"})) << key;
+    }
 }
 
 TEST(cinematic_layout, the_schemas_names_are_the_readers_names) {

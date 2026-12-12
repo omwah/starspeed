@@ -29,6 +29,12 @@ constexpr int most_place = 32767;
 constexpr int far_place = 20000;
 constexpr std::size_t most_id = 24, most_triggers = 8;
 
+/// "a drift", "an orbit".
+std::string article(std::string_view noun) {
+    const bool vowel = !noun.empty() && std::string_view("aeiou").find(noun.front()) != std::string_view::npos;
+    return std::string(vowel ? "an " : "a ") + std::string(noun);
+}
+
 std::string quoted(std::string_view key) {
     return "'" + std::string(key) + "'";
 }
@@ -139,9 +145,8 @@ public:
             if (at->contains(o.key) && o.kind != out.kind)
                 return in_.fail(
                     where,
-                    quoted(o.key) + " is a key of a " +
-                        std::string(
-                            screens::cinematic_motion_names[static_cast<std::size_t>(o.kind)]) +
+                    quoted(o.key) + " is a key of " +
+                        article(screens::cinematic_motion_names[static_cast<std::size_t>(o.kind)]) +
                         " motion, and this one is " +
                         std::string(
                             screens::cinematic_motion_names[static_cast<std::size_t>(out.kind)]));
@@ -348,8 +353,10 @@ core::result<void> check_cinematic_game(const screens::cinematic_layout& layout,
                                         const cinematic_game& game, const std::string& file) {
     if (!game.wide_world)
         return core::fail(core::errc::invalid,
-                          file +
-                              ": views: only a game whose fights are in the wide world has views; "
+                          file + (layout.views.empty() ? ": free: only a game whose fights are in the "
+                                                          "wide world has a free camera; "
+                                                        : ": views: only a game whose fights are in "
+                                                          "the wide world has views; ") +
                               "rules/fight_world.json must say \"world\": \"wide\"");
     if (game.launch_kinds == 0)
         for (std::size_t i = 0; i < layout.views.size(); ++i)
@@ -424,9 +431,10 @@ std::vector<cinematic_warning> cinematic_warnings(const screens::cinematic_layou
         for (const auto& trigger : layout.views[i].autos)
             for (std::size_t before = 0; before < i; ++before) {
                 const auto& other = layout.views[before];
+                // (Only where the earlier view is for every kind of ship this one is for: a view for the
+                // ship before one for both leaves the craft's half of the later one to start.)
                 const bool same_ship = other.for_ == layout.views[i].for_ ||
-                                       other.for_ == cinematic_for::both ||
-                                       layout.views[i].for_ == cinematic_for::both;
+                                       other.for_ == cinematic_for::both;
                 const bool has = std::ranges::any_of(
                     other.autos, [&](const auto& t) { return t.on == trigger.on; });
                 if (same_ship && has)
