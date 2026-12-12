@@ -267,20 +267,27 @@ core::result<std::unique_ptr<campaign>> campaign::load_with(const vfs::vfs& file
                         "dialog/" + conversations + ".json: the conversation of species " +
                             std::to_string(species % 100) +
                             " gives a 'ship_terrain' and no 'terrain'");
+        // (Why a terrain cannot be read, in its reader's words, as the end of a message.)
+        const auto terrain_fault_words = [&](const std::string& name) {
+            const auto fault = g->content_->terrain_fault(name);
+            return fault.empty() ? std::string() : ": " + fault;
+        };
         if (const std::string terrain = entry.value("terrain", ""); !terrain.empty()) {
             if (!g->content_->terrain(terrain))
                 return fail(errc::not_found, "dialog/" + conversations + ".json: the terrain '" +
                                                  terrain + "' of the conversation of species " +
-                                                 std::to_string(species % 100) + " cannot be read");
+                                                 std::to_string(species % 100) + " cannot be read" +
+                                                 terrain_fault_words(terrain));
             g->talks_part().talk_terrains[species] = terrain;
             g->talks_part().talk_terrain_numbers[species] = entry.value("terrain_number", 1);
             // (And the terrain of the same conversation as a call between ships.)
             if (const std::string ship = entry.value("ship_terrain", ""); !ship.empty()) {
                 if (!g->content_->terrain(ship))
-                    return fail(errc::not_found,
-                                "dialog/" + conversations + ".json: the ship terrain '" + ship +
-                                    "' of the conversation of species " +
-                                    std::to_string(species % 100) + " cannot be read");
+                    return fail(errc::not_found, "dialog/" + conversations +
+                                                     ".json: the ship terrain '" + ship +
+                                                     "' of the conversation of species " +
+                                                     std::to_string(species % 100) +
+                                                     " cannot be read" + terrain_fault_words(ship));
                 const auto hall = g->content_->terrain(terrain);
                 const auto aboard = g->content_->terrain(ship);
                 if (hall->width != aboard->width || hall->height != aboard->height)

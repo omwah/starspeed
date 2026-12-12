@@ -78,6 +78,13 @@ public:
     }
     /// An animated scene; null likewise.
     virtual std::shared_ptr<const formats::pan_file> animation(std::string_view name) const = 0;
+    /// Why `animation(name)` is null when the game has a scene of that name that cannot be read,
+    /// in the words of its reader (which name the file); empty if there is no such scene, or the
+    /// game cannot say.
+    virtual std::string animation_fault(std::string_view name) const {
+        (void)name;
+        return {};
+    }
     /// The terrain picture a conversation names in its entry of the game's list of conversations
     /// (a picture with its own colours, which the species' scene is drawn over); null if the game
     /// has none of that name or it cannot be read. The original games name theirs by a table of
@@ -85,6 +92,11 @@ public:
     virtual std::shared_ptr<const content::image> terrain(std::string_view name) const {
         (void)name;
         return nullptr;
+    }
+    /// Why `terrain(name)` is null, as `animation_fault` says it of a scene.
+    virtual std::string terrain_fault(std::string_view name) const {
+        (void)name;
+        return {};
     }
     /// A catalogue of models, named as asked for; null likewise.
     virtual std::shared_ptr<const formats::model_catalog>

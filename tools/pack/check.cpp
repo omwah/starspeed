@@ -11,8 +11,8 @@
 #include "games/common/dialog/dialog.h"
 #include "games/common/dialog/shipped_dialogs.h"
 #include "games/common/hooks/game_data.h"
-#include "games/common/old_names.h"
 #include "games/common/host/game_host.h"
+#include "games/common/old_names.h"
 #include "games/common/pack/pack_content.h"
 #include "games/common/pack/pack_front_end.h"
 #include "games/common/pack/pack_game.h"
@@ -22,7 +22,9 @@
 #include "games/common/sequence/menus.h"
 #include "games/common/sequence/sequence.h"
 #include "games/common/supply/cinematic_layout_json.h"
+#include "games/common/supply/picture_words.h"
 #include "pack/pack_tool.h"
+#include "pack/palettes.h"
 #include "render/raster.h"
 #include "vfs/vfs.h"
 
@@ -112,6 +114,8 @@ public:
             check_system_pictures();
             check_cinematic();
             check_dialogs();
+            check_palettes();
+            check_sizes();
             check_talk_text();
             check_deposit_words();
             if (!has_errors(found_))
@@ -139,6 +143,16 @@ private:
     std::optional<games::supply::cinematic_game> cinematic_game_;
     bool numbers_read_ = false; ///< the numbers and the list of items were read, so the content is whole
     std::map<std::string, std::string> mod_dirs_; ///< each bundled mod's id, and its directory
+    /// What the checks need to know of a picture of the pack.
+    struct picture_facts {
+        picture_kind kind;
+        int width, height;
+        std::optional<content::palette> pal;
+    };
+    std::map<std::string, std::optional<picture_facts>> facts_; ///< what is known of pictures read
+    std::set<std::string> told_; ///< pictures a problem has been told of, so that it is told once
+    bool reference_read_ = false;
+    std::optional<std::pair<std::string, content::palette>> reference_; ///< the pack's palette
 
     /// Notes a problem.
     void add(std::string file, std::string place, std::string what) {
@@ -746,6 +760,78 @@ private:
             add(file, where, "there is no picture '" + name + "' (pictures/" + name + ".png)");
     }
 
+    /// What `path` (a picture of the pack) is, as the game reads it; none if it is not there, is an
+    /// LFS pointer or does not decode (`check_pictures` says so). Each is read once.
+    std::optional<picture_facts> facts_of(const std::string& path) {
+        if (const auto found = facts_.find(path); found != facts_.end())
+            return found->second;
+        std::optional<picture_facts> out;
+        if (has(path) && !lfs_.contains(vfs::normalise_path(path)))
+            if (const auto bytes = files_.read(path))
+                if (const auto image = formats::decode_png(*bytes))
+                    out = picture_facts{kind_of(*image), image->width, image->height, image->pal};
+        return facts_.emplace(path, std::move(out)).first->second;
+    }
+
+    /// The picture the pack's palette is taken from: the one behind the menus, if it is a palette
+    /// picture. Its path in the pack, and what its palette is.
+    const std::pair<std::string, content::palette>* reference() {
+        if (!reference_read_) {
+            reference_read_ = true;
+            if (const auto background = menu_background_of(dir_))
+                if (const auto f = facts_of(background->path); f && f->pal)
+                    reference_ = std::make_pair(background->path, *f->pal);
+        }
+        return reference_ ? &*reference_ : nullptr;
+    }
+
+    /// How a message tells of bringing a picture to the pack's palette, for the picture at `path`.
+    std::string convert_words(const std::string& path, int width = 0, int height = 0) {
+        const auto* const ref = reference();
+        return "starspeed-pack picture <in.png> " + path + " --palette " +
+               (ref ? ref->first : std::string("<a palette picture of the pack>")) +
+               (width > 0 ? " --size " + std::to_string(width) + "x" + std::to_string(height)
+                          : std::string());
+    }
+
+    /// Notes a picture drawn whole, at its own size in a space `space_w` by `space_h`, that is more
+    /// than twice as wide or as high as the space: most of it would lie off the screen.
+    void check_picture_size(const std::string& file, const std::string& place,
+                            const std::string& path, int space_w, int space_h) {
+        const auto f = facts_of(path);
+        if (!f || (f->width <= 2 * space_w && f->height <= 2 * space_h))
+            return;
+        add_warning(
+            file, place,
+            path + " is " + std::to_string(f->width) + " by " + std::to_string(f->height) +
+                ", more than twice the space it is drawn in (" + std::to_string(space_w) + " by " +
+                std::to_string(space_h) +
+                "): the game draws a picture at its own size in the layout's units, so most "
+                "of it would lie off the screen. Scale it to the space: " +
+                convert_words(path, space_w, space_h));
+    }
+
+    /// A page's background must be a palette picture (the page's colours are entries of its
+    /// palette) and not much larger than the page.
+    void check_background(const std::string& file, const std::string& place,
+                          const std::string& name, const core::layout_space& space) {
+        const std::string path = "pictures/" + name + ".png";
+        const auto f = facts_of(path);
+        if (!f)
+            return;
+        if (f->kind != picture_kind::palette) {
+            add(file, place,
+                "the background '" + name + "' (" + path + ") is " + kind_words(f->kind) +
+                    "; the page's colours are palette entries of its background's palette, so with "
+                    "none they are drawn in whatever colours the last screen left. Make it an "
+                    "8-bit "
+                    "palette PNG on the game's palette: " +
+                    convert_words(path, space.width, space.height));
+            return;
+        }
+        check_picture_size(file, place, path, space.width, space.height);
+    }
+
     /// The menus, the sequences, and what they name.
     void check_front_end() {
         const std::string menus_path(gp::menus_file);
@@ -777,13 +863,16 @@ private:
     /// What reading the front end as the game starts it finds (names of pages, sequences and
     /// screens).
     void read_front_files() {
+        // (Content that could not be read whole has told why. What it would make is not known
+        // then: the screens a menu may open are all taken to be made, and the settings to be drawn,
+        // so that nothing is said of them that is not about the menus.)
         std::vector<std::string> screens;
         for (const auto name : gp::screens_with_rules())
-            if (gp::opens_from_a_menu(name) && gp::content_makes(content(), name))
+            if (gp::opens_from_a_menu(name) && (!whole_ || gp::content_makes(content(), name)))
                 screens.emplace_back(name);
         const auto pictures = [this](std::string_view name) { return content().picture(name); };
         auto front = gp::read_front_files(files_, pictures, screens,
-                                          gp::content_draws_window_pages(content()));
+                                          !whole_ || gp::content_draws_window_pages(content()));
         if (!front)
             add_error("menus.json", front.error());
     }
@@ -792,8 +881,10 @@ private:
     void check_menus(const std::string& file, const games::sequence::menus& menus) {
         for (const auto& [name, page] : menus.pages) {
             const std::string at = "page '" + name + "'";
-            if (!page.background.empty())
+            if (!page.background.empty()) {
                 need_picture(file, at, page.background);
+                check_background(file, at, page.background, page.space);
+            }
             for (std::size_t i = 0; i < page.words.size(); ++i)
                 check_in_space(file, at + ", words " + std::to_string(i + 1), page.words[i].words,
                                page.words[i].x, page.words[i].place, page.space.width);
@@ -1044,7 +1135,7 @@ private:
                 file = "game.toml";
             add(file, "screen '" + std::string(screen.name) + "'",
                 "the game will have no " + std::string(screen.words) + ": " + lacks +
-                    "; give what is missing, or " +
+                    "; give or fix what is missing, or " +
                     (listed ? "leave '" + owner + "' out of 'subsystems'"
                             : "give 'subsystems' and leave '" + owner + "' out of it"));
         }
@@ -1095,7 +1186,22 @@ private:
                     return static_cast<char>(std::tolower(ch));
                 });
                 const std::string path = "pictures/" + area->folder + "/" + name + ".png";
-                if (has(path) || lfs_.contains(vfs::normalise_path(path)) ||
+                if (has(path) && !lfs_.contains(vfs::normalise_path(path))) {
+                    // (The page draws only a palette picture: any other it leaves out, with no
+                    // word.)
+                    if (const auto f = facts_of(path);
+                        f && f->kind != picture_kind::palette && told_.insert(path).second)
+                        add(path, "(file)",
+                            "is " + kind_words(f->kind) +
+                                "; the system page draws only palette "
+                                "pictures, so the page of " +
+                                (*cluster)->systems[i].name +
+                                " would show none. Make it an 8-bit palette PNG on the game's "
+                                "palette: " +
+                                convert_words(path));
+                    continue;
+                }
+                if (lfs_.contains(vfs::normalise_path(path)) ||
                     content().picture(area->folder + "/" + name))
                     continue;
                 add(file, "system " + std::to_string(i) + " ('" + (*cluster)->systems[i].name + "')",
@@ -1103,6 +1209,79 @@ private:
                         " (the 'picture' of layouts/system_view.json) and the pack has none: add "
                         "that picture, or leave 'picture' out of the layout");
             }
+        }
+    }
+
+    /// The pack's pictures share one palette: a layout or menu names a colour by its entry number,
+    /// and the game puts up the palette of the picture a screen shows. A palette picture whose
+    /// palette differs from the one behind the menus (the pack's) in some entries is a warning:
+    /// what is drawn in those entries on its screen changes colour. (A picture that is not a
+    /// palette picture is told where the game needs one.)
+    void check_palettes() {
+        const auto* const ref = reference();
+        if (!ref)
+            return;
+        for (const auto& path : picture_files(dir_)) {
+            if (path == ref->first)
+                continue;
+            const auto f = facts_of(path);
+            if (!f || f->kind != picture_kind::palette || !f->pal)
+                continue;
+            const auto runs = differing_entries(*f->pal, ref->second);
+            if (!runs.empty())
+                add_warning(
+                    path, "(file)",
+                    "its palette differs from the pack's (that of " + ref->first +
+                        ", behind the menus) in entries " + runs_text(runs) +
+                        "; layouts and menus.json name colours by entry number, so what they "
+                        "draw in those entries on the screen that shows this picture changes "
+                        "colour. Bring it onto the pack's palette: " +
+                        convert_words(path));
+        }
+    }
+
+    /// A layout's pictures and cuts are drawn at their own size in the layout's units: one more
+    /// than twice as wide or as high as the space it is drawn in is a warning (a picture made by an
+    /// image generator at its own size, not scaled to the space).
+    void check_sizes() {
+        if (!whole_ || !numbers_read_)
+            return;
+        if (const auto& room = content().engine_room();
+            room && !room->layout.pictures.backdrop.empty())
+            check_picture_size("layouts/engine_room.json", "pictures backdrop",
+                               "pictures/" + room->layout.pictures.backdrop + ".png",
+                               room->layout.space.width, room->layout.space.height);
+        if (const auto& trade = content().trading().page;
+            trade && !trade->page.layout.backdrop.empty())
+            check_picture_size("layouts/trade.json", "pictures backdrop",
+                               "pictures/" + trade->page.layout.backdrop + ".png",
+                               trade->page.layout.space.width, trade->page.layout.space.height);
+        if (const auto& talk = content().translator().layout) {
+            const std::pair<const char*, render::rect> cuts[] = {
+                {"scroll_up", talk->scroll_up_cut},
+                {"scroll_down", talk->scroll_down_cut},
+                {"button", talk->button_cut},
+                {"scroll_up_lit", talk->scroll_up_lit_cut},
+                {"scroll_down_lit", talk->scroll_down_lit_cut},
+                {"button_lit", talk->button_lit_cut}};
+            const auto big = [&](const char* name, const render::rect& r) {
+                if (r.w > 2 * talk->space.width || r.h > 2 * talk->space.height)
+                    add_warning(
+                        "layouts/talk.json", std::string("sprites '") + name + "'",
+                        "is cut " + std::to_string(r.w) + " by " + std::to_string(r.h) +
+                            " from the buttons' picture, more than twice the page's space (" +
+                            std::to_string(talk->space.width) + " by " +
+                            std::to_string(talk->space.height) +
+                            "): the game draws a cut at its own size in the layout's units. "
+                            "Make the buttons' picture at the size the page draws it, and "
+                            "cut it there");
+            };
+            for (const auto& [name, r] : cuts)
+                big(name, r);
+            if (talk->right_button_cut)
+                big("right_button", *talk->right_button_cut);
+            if (talk->right_button_lit_cut)
+                big("right_button_lit", *talk->right_button_lit_cut);
         }
     }
 
@@ -1166,6 +1345,27 @@ private:
         }
     }
 
+    /// A scene a conversation names (`pan`: the speaker's flip-book; `terrain` and `ship_terrain`:
+    /// the picture behind it) reads as the game reads it. Told in the reader's own words, which
+    /// name the scene's file (and say when its picture is not a palette picture), once for each
+    /// scene.
+    void check_scene(const std::string& file, const std::string& place, const std::string& key,
+                     const std::string& name, bool terrain) {
+        const std::string scene = "scenes/" + name + ".json";
+        if (lfs_.contains(vfs::normalise_path(scene)) || !told_.insert(scene).second)
+            return;
+        if (!has(scene)) {
+            add(file, place, "'" + key + "' names " + scene + ", which is not there");
+            return;
+        }
+        if (terrain ? static_cast<bool>(lazy_->terrain(name))
+                    : static_cast<bool>(lazy_->animation(name)))
+            return;
+        const auto fault = terrain ? lazy_->terrain_fault(name) : lazy_->animation_fault(name);
+        add_error(scene, core::error{core::errc::invalid,
+                                     fault.empty() ? "cannot be read as a scene" : fault});
+    }
+
     /// The index of the conversations a game's `[program] conversations` names: a list of entries,
     /// each an object whose `graph` is a conversation of this folder.
     void check_conversation_index(const std::string& path, const json& in) {
@@ -1184,6 +1384,11 @@ private:
                 add(path, place,
                     "'graph' names dialog/" + graph->get<std::string>() +
                         ".json, which is not there");
+            for (const char* key : {"pan", "terrain", "ship_terrain"})
+                if (const auto name = in[i].find(key);
+                    name != in[i].end() && name->is_string() && !name->get<std::string>().empty())
+                    check_scene(path, place, key, name->get<std::string>(),
+                                std::string(key) != "pan");
         }
     }
 
@@ -1290,8 +1495,12 @@ private:
         std::string map_picture;
         if (gives_map && in.at("map").contains("picture") && in.at("map").at("picture").is_string())
             map_picture = in.at("map").at("picture").get<std::string>();
-        const bool map_there =
-            gives_map && !map_picture.empty() && has("pictures/" + map_picture + ".png");
+        const std::string map_path = "pictures/" + map_picture + ".png";
+        const bool map_exists = gives_map && !map_picture.empty() && has(map_path);
+        // (The map is drawn only on a palette picture: with any other the chart is the list.)
+        const auto map_facts = map_exists ? facts_of(map_path) : std::nullopt;
+        const bool map_wrong_kind = map_facts && map_facts->kind != picture_kind::palette;
+        const bool map_there = map_exists && !map_wrong_kind;
         const bool has_cockpit = !content().cockpit().picture.empty();
         const std::size_t labels = content().screens().chart.labels.size();
         const bool cockpit_chart = has_cockpit && labels >= 4;
@@ -1303,9 +1512,19 @@ private:
                          : std::string();
         // Why the map cannot draw, or nothing.
         const std::string no_map =
-            !gives_map   ? "the layout has no 'map'"
-            : !map_there ? "there is no picture '" + map_picture + "' (pictures/" + map_picture + ".png)"
-                         : std::string();
+            !gives_map       ? "the layout has no 'map'"
+            : map_wrong_kind ? "the picture '" + map_picture + "' (" + map_path + ") is " +
+                                   kind_words(map_facts->kind) +
+                                   ", and the map is drawn only on a palette picture (an 8-bit PNG "
+                                   "on the game's "
+                                   "palette: " +
+                                   convert_words(map_path, 0, 0) + ")"
+            : !map_exists
+                ? "there is no picture '" + map_picture + "' (pictures/" + map_picture + ".png)"
+                : std::string();
+        if (map_there)
+            check_picture_size(file, "map", map_path, content().chart_layout().space.width,
+                               content().chart_layout().space.height);
         if (in.contains("mode") && in.at("mode").is_string()) {
             const auto mode = in.at("mode").get<std::string>();
             if (mode == "map" && !no_map.empty())
@@ -1330,8 +1549,9 @@ private:
                     std::to_string(labels) + " chart.labels); give \"mode\": \"plain\" for the list");
         if (gives_map && !map_there)
             add(file, "map",
-                "cannot be drawn: " + no_map + "; the " + drawn +
-                    " draws instead (give the picture, or leave 'map' out)");
+                "cannot be drawn: " + no_map + "; the " + drawn + " draws instead (" +
+                    (map_wrong_kind ? "convert the picture" : "give the picture") +
+                    ", or leave 'map' out)");
         if (in.contains("cockpit") && !cockpit_chart && !gives_map)
             add(file, "cockpit",
                 "places the cockpit's picture, and the cockpit's chart cannot draw: " + no_cockpit +

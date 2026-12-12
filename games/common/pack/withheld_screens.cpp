@@ -124,8 +124,11 @@ std::string content_lacks(const supply::content_source& content, std::string_vie
             return "there is no layouts/ending.json, the ending's layout";
         if (ending.picture.empty())
             return "the ending names no picture (pictures/ending.png)";
-        if (!content.animation("ending"))
-            return "there is no scenes/ending.json, the ending's scene";
+        if (!content.animation("ending")) {
+            // (A scene the reader refuses is told in the reader's words, not as a missing file.)
+            const auto fault = content.animation_fault("ending");
+            return fault.empty() ? "there is no scenes/ending.json, the ending's scene" : fault;
+        }
         const auto parts = common::ending_parts_of(content);
         return parts ? std::string() : parts.error().message;
     }

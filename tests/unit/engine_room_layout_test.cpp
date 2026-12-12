@@ -1432,7 +1432,9 @@ TEST(engine_room_layout, a_pack_whose_room_would_not_load_stops_naming_what_is_w
     EXPECT_EQ(read([](nlohmann::json&, vfs::memory_source& m) {
                   m.add("pictures/room.png", png(320, 200, false));
               }),
-              "layouts/engine_room.json: the backdrop 'room' has no colours of its own");
+              "layouts/engine_room.json: the backdrop 'room' (pictures/room.png) is a grey picture "
+              "with no palette; the room takes its colours from its backdrop, which must be an "
+              "8-bit palette PNG on the pack's palette, which starspeed-pack picture makes");
     EXPECT_EQ(read([](nlohmann::json&, vfs::memory_source& m) {
                   m.add("pictures/parts.png", core::byte_vector{1, 2, 3});
               }),

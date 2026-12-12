@@ -1,6 +1,7 @@
 #include "games/common/campaign/screen_parts.h"
 
 #include "games/common/campaign/ending_text.h"
+#include "games/common/supply/picture_words.h"
 
 #include <algorithm>
 #include <array>
@@ -32,7 +33,11 @@ engine_room_parts(const supply::content_source& content) {
                           "the picture '" + a.pictures.fans + "' is not there or cannot be read");
     if (!a.backdrop->pal)
         return core::fail(core::errc::invalid,
-                          "the backdrop '" + a.pictures.backdrop + "' has no colours of its own");
+                          "the backdrop '" + a.pictures.backdrop + "' (pictures/" +
+                              a.pictures.backdrop + ".png) is " +
+                              supply::not_palette_words(*a.backdrop) +
+                              "; the room takes its colours from its backdrop, which must be " +
+                              supply::make_palette_words);
     const auto fonts = content.fonts(a.text_font.name);
     if (!fonts)
         return core::fail(core::errc::invalid, "the font '" + a.text_font.name +
@@ -52,8 +57,12 @@ core::result<ending_parts> ending_parts_of(const supply::content_source& content
     const auto& layout = *ending.layout;
     ending_parts parts;
     parts.scene = content.animation("ending");
-    if (!parts.scene)
-        return core::fail(core::errc::invalid, "the ending's scene is not there");
+    if (!parts.scene) {
+        // (The reader's own words, where the scene is there and bad.)
+        const auto fault = content.animation_fault("ending");
+        return core::fail(core::errc::invalid,
+                          fault.empty() ? "the ending's scene is not there" : fault);
+    }
     parts.picture = content.picture(ending.picture);
     if (!parts.picture)
         return core::fail(core::errc::invalid, "the ending's picture '" + ending.picture +
@@ -68,7 +77,14 @@ core::result<ending_parts> ending_parts_of(const supply::content_source& content
                           "the ending's fonts '" + layout.fonts + "' are too few for its layout");
     parts.fonts = std::move(*fonts);
     // (The planet is cut from the picture: the cut must lie in it, and so must each outcome's own.)
-    if (!parts.picture->valid() || parts.picture->format != content::pixel_format::indexed8)
+    if (parts.picture->valid() && parts.picture->format != content::pixel_format::indexed8)
+        return core::fail(
+            core::errc::invalid,
+            "the ending's picture '" + ending.picture + "' (pictures/" + ending.picture +
+                ".png) is " + supply::not_palette_words(*parts.picture) +
+                "; the ending's planet is cut from a palette picture, which must be " +
+                supply::make_palette_words);
+    if (!parts.picture->valid())
         return core::fail(core::errc::invalid,
                           "the ending's planet is not cut from inside its picture");
     const auto inside = [&](int x, int y, int width, int height) {

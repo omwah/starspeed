@@ -2,6 +2,7 @@
 
 #include "core/json_fault.h"
 #include "games/common/animation/animation_system.h"
+#include "games/common/supply/picture_words.h"
 
 #include <algorithm>
 #include <cctype>
@@ -110,7 +111,9 @@ core::result<formats::pan_file> read_flipbook_scene(std::string_view text, const
     if (!sheet)
         return std::unexpected(bad(where, "'picture': " + sheet.error().message));
     if (sheet->format != content::pixel_format::indexed8 || !sheet->valid())
-        return std::unexpected(bad(where, "'picture' must be a palette picture"));
+        return std::unexpected(bad(where, "'picture' must be a palette picture (" +
+                                              std::string(make_palette_words) + "), and '" +
+                                              picture + "' is " + not_palette_words(*sheet)));
 
     formats::pan_file pan;
     if (sheet->pal)
@@ -213,7 +216,9 @@ core::result<content::image> read_terrain_scene(std::string_view text, const std
     if (!sheet)
         return std::unexpected(bad(where, "'picture': " + sheet.error().message));
     if (sheet->format != content::pixel_format::indexed8 || !sheet->valid() || !sheet->pal)
-        return std::unexpected(bad(where, "'picture' must be a palette picture with its colours"));
+        return std::unexpected(bad(where, "'picture' must be a palette picture with its colours (" +
+                                              std::string(make_palette_words) + "), and '" +
+                                              picture + "' is " + not_palette_words(*sheet)));
     return std::move(*sheet);
 }
 
