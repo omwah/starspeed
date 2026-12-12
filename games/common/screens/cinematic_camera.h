@@ -59,25 +59,38 @@
 //    is the ship itself. The ship leaves the middle of the picture while it is turning and comes
 //    back as the lag runs out. The camera aims at `look_at`, in the lagged frame.
 //    The place is aimed at the ship led on by what the filter would trail behind it at the ship's
-//    speed (its speed as it moved between the steps, itself followed late by the place's lag, and
-//    at once where the ship slows by more than a quarter): at a steady speed the filter trails by
-//    nothing, so the camera keeps `at` from the ship however fast it goes (a plain filter would
-//    trail it by the speed times a quarter of the lag, and the ship would drift away as it sped up
-//    and come back as it slowed). The lag is then how late the camera is to follow a change: when
-//    the ship speeds up the camera falls behind it by at most about a tenth of the change in
-//    speed times the lag, and comes back as the lag runs out; when it slows the camera is with
-//    it. A move of more than 65536 fine units (256 units) in a tick is a ship set down elsewhere
-//    and no speed: the gap is closed as the filter always closed it.
+//    speed (its speed as it moved between the steps, itself followed late by the place's lag): at
+//    a steady speed the filter trails by nothing, so the camera keeps `at` from the ship however
+//    fast it goes (a plain filter would trail it by the speed times a quarter of the lag, and the
+//    ship would drift away as it sped up and come back as it slowed). The lag is then how late
+//    the camera is to follow a change: when the ship speeds up the camera falls behind it by at
+//    most about a tenth of the change in speed times the lag, and comes back as the lag runs out.
+//    The lead is cut to the ship's speed at once where the ship slows by more than a quarter, or
+//    its course bends by more than 60 degrees, so a stop or a turn back leaves the camera with the
+//    ship and not running on past it. A ship that brakes evenly is slowed less than a quarter at a
+//    time and is run ahead of by about the braking times the square of the filter's time constant
+//    (a quarter of the lag), 3 units for a ship of 8 units a tick that stops in two seconds at
+//    the default lag; a course that curves at a steady rate is kept to within about the speed times
+//    the turn in radians a tick times the same square, twice. A change of more than 16 units a
+//    tick from one tick's speed to the next is a jump (a push, a place that could not be blended),
+//    no speed to follow: it cuts the lead only where it falls far below it. A move of more than
+//    65536 fine units (256 units) in a tick is a ship set down elsewhere and no speed: the lead is
+//    dropped and the gap is closed as the filter always closed it.
 //    The attitude is led in the same way: the ship's turn between the steps, in its own axes, is
-//    a rate (taken a quarter of the way a tick, so that a mouse's turns that the fight applies
-//    once a frame, 4 or 5 ticks apart, are a steady rate), followed late by the turn's lag; the
-//    lagged attitude is aimed at the ship's turned on by that rate times the ticks of the lag, so
-//    a steady turn leaves the camera at the angle the view says, and the lag is how late it is
-//    to follow a change of the rate. When the rate falls by more than a quarter (against the
-//    fastest of the last five ticks') the lead is cut to it; the turn of a stop is told from the
-//    gap between two turns after five ticks, in which the camera goes on by about three ticks'
-//    turn (at the default lag). A turn of more than a sixteenth of a turn in a tick is an
-//    attitude the ship was put in, and is a gap to close.
+//    a rate, and the lagged attitude is aimed at the ship's turned on by that rate times the ticks
+//    of the lag, so a steady turn leaves the camera at the angle the view says. The lead follows
+//    the rate quickly (a quarter of the turn's lag) and is cut to it at once where the rate falls
+//    by more than a quarter, so the camera is within a tick's turn of where the ship has turned
+//    to when a turn starts and does not go past its heading when it stops. The camera is given the
+//    ship as it is drawn, which turns a little at every tick (the combat screen draws it between
+//    the fight's frames): input that came once in a frame's ticks and stood between would be a
+//    rate of 5 or 0 and the lead would lurch. A turn of more than a sixteenth of a turn in a tick
+//    is an attitude the ship was put in: the lead is dropped and the gap is closed.
+//    When `camera_snapshot::resumed` says that time went by with the ship not drawn moving (a page
+//    or the pause), the move or turn of that step is no speed: the camera is moved on by it, so it
+//    keeps its place from the ship, the leads are dropped, and they are taken from the first tick
+//    in which the ship moves (not from the ticks it stands, which would cut them to nothing and
+//    rebuild them over a lag).
 //  * `flyby`: when the view is chosen (and again when the ship is more than `replace_beyond` units
 //    from the camera) the camera is put `ahead`, `side` and `up` units from the ship along the
 //    ship's axes as they are then, and left still in the world; it turns to keep the ship (the
@@ -118,8 +131,6 @@
 #include "games/common/combat/wide/wide_world.h"
 #include "games/common/screens/cinematic_layout.h"
 
-#include <array>
-#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <span>
@@ -161,6 +172,10 @@ struct camera_snapshot {
     std::span<const camera_hull> hulls;
     /// The hit shake at this tick, 0 (none) to 256 (the strongest blow).
     int blow = 0;
+    /// Time went by since the last step in which the ship was not drawn moving (a page or the pause
+    /// was over the cockpit): the move or turn since then is no speed, and the chase takes its
+    /// leads afresh from the first tick in which the ship moves.
+    bool resumed = false;
 };
 
 class cinematic_camera {
@@ -194,6 +209,7 @@ private:
 
     void start(const camera_snapshot& now);
     void ease(const camera_snapshot& now);
+    void follow_speed(const combat::wide::vec64& speed, std::uint64_t share, bool jumped);
     void follow_turn(const combat::wide::vec64& rate, std::uint64_t share);
 
     cinematic_view view_;
@@ -206,14 +222,18 @@ private:
     combat::wide::vec64 lag_at_;
     combat::wide::mat lag_att_ = combat::wide::identity();
     combat::wide::vec64 prev_at_, speed_;
-    bool speed_known_ = false;
-    // The attitude at the last step, the ship's turn rate in its own axes (Q8 angle units a
-    // tick), the rate the lagged attitude is led by, and the last few rates (see `follow_turn`).
+    // The speed measured at the last tick (Q16), and whether there was one.
+    combat::wide::vec64 measured_;
+    bool measured_known_ = false;
+    // Whether a lead (the speed's, the turn's) is still to be taken from the ship: `fresh`, from
+    // the first measure; `covered`, after time that went by under a page or the pause, from the
+    // first measure of a ship that moves; `known`, followed as it moves.
+    enum class lead_state { fresh, covered, known };
+    lead_state speed_state_ = lead_state::fresh, turn_state_ = lead_state::fresh;
+    // The attitude at the last step, and the rate (Q8 angle units a tick, in the ship's own
+    // axes) the lagged attitude is led by.
     combat::wide::mat prev_att_ = combat::wide::identity();
-    combat::wide::vec64 turn_, turn_lead_;
-    std::array<combat::wide::vec64, 5> turn_ring_{};
-    std::size_t turn_at_ = 0;
-    bool turn_known_ = false;
+    combat::wide::vec64 turn_lead_;
     // The flyby's place in the world.
     bool placed_ = false;
     combat::wide::vec64 fly_at_;

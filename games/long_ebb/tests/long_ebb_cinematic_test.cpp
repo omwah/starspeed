@@ -20,17 +20,16 @@
 #include "games/long_ebb/tests/long_ebb_run.h"
 
 #include <algorithm>
-#include <cstddef>
-#include <cstdint>
 #include <cctype>
 #include <cmath>
+#include <cstddef>
+#include <cstdint>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <gtest/gtest.h>
 #include <map>
 #include <memory>
-#include <optional>
 #include <string>
 #include <vector>
 
@@ -331,7 +330,8 @@ TEST(long_ebb_cinematic, every_view_has_a_name_that_fits_the_corner_and_the_bann
     EXPECT_EQ(layout.find("dock")->label, "DOCKING");
 }
 
-TEST(long_ebb_cinematic, f2_flashes_the_name_of_each_view_in_the_top_right_corner_for_five_seconds) {
+TEST(long_ebb_cinematic,
+     f2_flashes_the_name_of_each_view_in_the_top_right_corner_for_five_seconds) {
     SKIP_WITHOUT_LARGE_FILES();
     const auto layout = the_layout();
     quiet_fight game("starspeed_long_ebb_cinematic_banner");
@@ -378,55 +378,91 @@ TEST(long_ebb_cinematic, f2_flashes_the_name_of_each_view_in_the_top_right_corne
     EXPECT_LT(top, 1080 / 20);
 }
 
-TEST(long_ebb_cinematic, the_chase_view_keeps_its_distance_from_a_tug_at_any_speed_it_flies) {
+namespace {
+/// How far (units) the camera is from where the view keeps it from body `index`, as the screen
+/// draws that body: `at` of the view in the body's own axes.
+double off_the_view(screens::combat_screen& screen, const screens::cinematic_view& view,
+                    int index) {
+    const auto eye = screen.cinematic_eye();
+    const auto at = screen.drawn_at(index);
+    const auto att = screen.drawn_attitude(index);
+    if (!eye || !at || !att)
+        return 1e9;
+    const auto kept =
+        wide::rotate(*att, wide::vec64{std::int64_t{view.at.x} * 256, std::int64_t{view.at.y} * 256,
+                                       std::int64_t{view.at.z} * 256});
+    return std::sqrt(std::pow(double(eye->at.x) - (at->x + kept.x), 2) +
+                     std::pow(double(eye->at.y) - (at->y + kept.y), 2) +
+                     std::pow(double(eye->at.z) - (at->z + kept.z), 2)) /
+           256.0;
+}
+
+/// How far (degrees) the body `index` is drawn turned from `then`.
+double turned_from(screens::combat_screen& screen, int index, const wide::mat& then) {
+    const auto att = screen.drawn_attitude(index);
+    if (!att)
+        return 0;
+    double trace = 0;
+    for (int i = 0; i < 3; ++i)
+        for (int k = 0; k < 3; ++k)
+            trace += double((*att)[static_cast<std::size_t>(i * 3 + k)]) *
+                     double(then[static_cast<std::size_t>(i * 3 + k)]);
+    trace /= 1073741824.0 * 1073741824.0 / 1.0;
+    return std::acos(std::clamp((trace - 1) / 2, -1.0, 1.0)) * 180.0 / 3.14159265358979;
+}
+} // namespace
+
+TEST(long_ebb_cinematic, the_chase_view_keeps_its_place_from_a_tug_that_flies_and_is_steered) {
     SKIP_WITHOUT_LARGE_FILES();
     const auto layout = the_layout();
     const auto& chase = *layout.find("chase");
-    const double kept = std::sqrt(double(chase.at.x) * chase.at.x + double(chase.at.y) * chase.at.y +
-                                  double(chase.at.z) * chase.at.z);
-    for (const int speed : {0, 12, 36}) {
-        quiet_fight game("starspeed_long_ebb_cinematic_chase");
-        ASSERT_TRUE(game.begin());
-        ASSERT_TRUE(game.screen().show_cinematic(index_of(layout, "chase")));
-        auto& screen = game.screen();
-        // (The tug is held at the speed: its throttle is set by hand, a tick at a time.)
-        double least = 1e9, most = 0, moved = 0;
-        std::optional<wide::vec> last;
-        for (int tick = 0; tick < 400; ++tick) {
-            game.world().bodies[0].speed = speed;
-            ASSERT_TRUE(game.walk->run_ticks(1));
-            ASSERT_EQ(screen.cinematic_shown(), index_of(layout, "chase"));
-            const auto eye = screen.cinematic_eye();
-            const auto ship = screen.drawn_at(0);
-            ASSERT_TRUE(eye && ship);
-            if (tick < 150)
-                continue; // (the way up to speed)
-            const double d = std::sqrt(std::pow(double(eye->at.x) - ship->x, 2) +
-                                       std::pow(double(eye->at.y) - ship->y, 2) +
-                                       std::pow(double(eye->at.z) - ship->z, 2)) / 256.0;
-            least = std::min(least, d), most = std::max(most, d);
-            if (last)
-                moved = std::max(moved, std::sqrt(std::pow(double(ship->x - last->x), 2) +
-                                                  std::pow(double(ship->y - last->y), 2) +
-                                                  std::pow(double(ship->z - last->z), 2)) /
-                                            256.0);
-            last = ship;
+    quiet_fight game("starspeed_long_ebb_cinematic_chase");
+    ASSERT_TRUE(game.begin());
+    ASSERT_TRUE(game.screen().show_cinematic(index_of(layout, "chase")));
+    auto& screen = game.screen();
+    // The tug is flown at a speed and turned 1.4 degrees at each of the fight's frames, as a hand
+    // on the mouse turns it (the turn is made in the frame and drawn between the frames): 0.3
+    // degrees a tick, a fifth of a frame's turn or a quarter of it.
+    constexpr std::int64_t per_frame = 1.4 / 360.0 * 4294967296.0;
+    std::int64_t heading = 0;
+    game.world().bodies[0].facing = wide::from_angles(0, 0, 0);
+    int frames = screen.frames();
+    const auto before = *screen.drawn_attitude(0);
+    double flying = 0, starting = 0, turning = 0, after_the_stop = 0;
+    for (int tick = 0; tick < 700; ++tick) {
+        game.world().bodies[0].speed = 36;
+        ASSERT_TRUE(game.walk->run_ticks(1));
+        if (screen.frames() != frames) {
+            frames = screen.frames();
+            if (tick >= 200 && tick < 400)
+                heading += per_frame;
+            game.world().bodies[0].facing =
+                wide::from_angles(static_cast<std::uint32_t>(heading), 0, 0);
         }
-        if (speed > 0)
-            EXPECT_GT(moved, 0.1) << "the tug is flying at " << speed;
-        // The camera is where the view says, with the little the ship's drawn motion (it is drawn
-        // in steps of the frames, smoothed over the ticks) shakes it.
-        EXPECT_GT(least, kept * 0.99) << "speed " << speed;
-        EXPECT_LT(most, kept * 1.01) << "speed " << speed;
+        ASSERT_EQ(screen.cinematic_shown(), index_of(layout, "chase"));
+        const double off = off_the_view(screen, chase, 0);
+        if (tick >= 100 && tick < 200)
+            flying = std::max(flying, off);
+        if (tick >= 200 && tick < 230)
+            starting = std::max(starting, off);
+        if (tick >= 300 && tick < 400)
+            turning = std::max(turning, off);
+        if (tick >= 400 && tick < 460)
+            after_the_stop = std::max(after_the_stop, off);
     }
+    EXPECT_GT(turned_from(screen, 0, before), 50.0) << "the tug turned";
+    // (A camera that lagged the place and the attitude alone would be 7 units off at a steady
+    // speed and 45 off under the steady turn, at its start and after its stop.)
+    EXPECT_LT(flying, 1.0);
+    EXPECT_LT(starting, 4.0);
+    EXPECT_LT(turning, 2.0);
+    EXPECT_LT(after_the_stop, 2.0);
 }
 
-TEST(long_ebb_cinematic, the_craft_chase_view_keeps_its_distance_from_a_craft_at_full_speed) {
+TEST(long_ebb_cinematic, the_craft_chase_view_keeps_its_place_from_the_craft_after_the_pause) {
     SKIP_WITHOUT_LARGE_FILES();
     const auto layout = the_layout();
     const auto& chase = *layout.find("craft_chase");
-    const double kept = std::sqrt(double(chase.at.x) * chase.at.x + double(chase.at.y) * chase.at.y +
-                                  double(chase.at.z) * chase.at.z);
     quiet_fight game("starspeed_long_ebb_cinematic_chase");
     ASSERT_TRUE(game.begin());
     const int craft = game.fly_craft(2);
@@ -434,31 +470,34 @@ TEST(long_ebb_cinematic, the_craft_chase_view_keeps_its_distance_from_a_craft_at
     game.screen().end_cinematic();
     ASSERT_TRUE(game.screen().show_cinematic(index_of(layout, "craft_chase")));
     auto& screen = game.screen();
-    double least = 1e9, most = 0, moved = 0;
-    std::optional<wide::vec> last;
-    for (int tick = 0; tick < 400; ++tick) {
+    // The pause is opened six times, at places in the fight's frames that are not the same, for
+    // 30 ticks each; the camera is measured for 80 ticks after each.
+    double steady = 0, worst_after = 0;
+    int next_pause = 250, last_pause = -1000;
+    for (int tick = 0; tick < 1500; ++tick) {
         game.world().bodies[static_cast<std::size_t>(craft)].speed = 255;
+        if (tick == next_pause) {
+            ASSERT_TRUE(press(*game.walk, "key:escape"));
+            ASSERT_NE(game.run.session->screens().top(), &screen)
+                << "the pause is over the cockpit";
+            ASSERT_TRUE(game.walk->run_ticks(30));
+            ASSERT_TRUE(press(*game.walk, "key:escape"));
+            ASSERT_EQ(game.run.session->screens().top(), &screen) << "back from the pause";
+            last_pause = tick;
+            next_pause += 203;
+        }
         ASSERT_TRUE(game.walk->run_ticks(1));
-        ASSERT_EQ(screen.cinematic_shown(), index_of(layout, "craft_chase"));
-        const auto eye = screen.cinematic_eye();
-        const auto body = screen.drawn_at(craft);
-        ASSERT_TRUE(eye && body);
-        if (tick < 150)
-            continue;
-        const double d = std::sqrt(std::pow(double(eye->at.x) - body->x, 2) +
-                                   std::pow(double(eye->at.y) - body->y, 2) +
-                                   std::pow(double(eye->at.z) - body->z, 2)) / 256.0;
-        least = std::min(least, d), most = std::max(most, d);
-        if (last)
-            moved = std::max(moved, std::sqrt(std::pow(double(body->x - last->x), 2) +
-                                              std::pow(double(body->y - last->y), 2) +
-                                              std::pow(double(body->z - last->z), 2)) /
-                                        256.0);
-        last = body;
+        ASSERT_EQ(screen.cinematic_shown(), index_of(layout, "craft_chase")) << tick;
+        const double off = off_the_view(screen, chase, craft);
+        if (tick >= 200 && tick < 250)
+            steady = std::max(steady, off);
+        if (tick - last_pause < 80)
+            worst_after = std::max(worst_after, off);
     }
-    EXPECT_GT(moved, 3.0) << "the craft is flying";
-    EXPECT_GT(least, kept * 0.97);
-    EXPECT_LT(most, kept * 1.03);
+    // (Without the camera taking the first moving tick after a pause as it is, the camera is up
+    // to 19 units off a craft that flies at 8 units a tick, in some of the places in a frame.)
+    EXPECT_LT(steady, 4.0);
+    EXPECT_LT(worst_after, 6.0);
 }
 
 TEST(long_ebb_cinematic, a_craft_has_its_own_two_views_in_its_own_cycle) {

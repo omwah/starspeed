@@ -61,8 +61,10 @@ public:
     int ticks_left() const { return left_; }
     const std::string& label() const { return label_; }
 
-    /// Draws the banner at the top right of a picture `across` pixels wide, in `font`, if it is up;
-    /// a label wider than the picture leaves room for is cut short at the end.
+    /// Draws the banner at the top right of a picture `across` pixels wide, in `font`, if it is up.
+    /// A letter the font has no glyph for is drawn in capitals if it has that, and a character it
+    /// has no glyph for in either case is left out. A label wider than the picture leaves room for
+    /// is cut short at the end and given "..." if the font has the full stop.
     void draw(render::renderer& r, const content::font& font, int across,
               const banner_look& look) const;
 

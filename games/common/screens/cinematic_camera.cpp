@@ -37,12 +37,16 @@ constexpr i64 settled_ticks_over = 64;
 constexpr i64 flying_most = i64{1} << 16;
 /// The speed of the chase's estimate has this many bits after the point (fine units a tick).
 constexpr int speed_bits = 16;
+/// The most the ship's speed may change from one tick to the next and still be a change of speed:
+/// 16 units a tick (Q16 fine units). A ship's drive changes its speed by a small part of a unit a
+/// tick, and a blow by what it is flying at; more than this is a jump in one tick (a body pushed or
+/// put elsewhere for a tick, a place the screen could not blend), and what is measured in that tick
+/// is no speed to follow (though a speed far below the lead still cuts it).
+constexpr i64 spike_most = (i64{16} * 256) << 16;
 /// The most a ship may turn in a tick (a sixteenth of a turn) and still be taken as turning: more
 /// is an attitude it was put in, and the chase follows it as a gap to close.
 constexpr i64 turning_most = i64{1} << 28;
-/// The turn rate's estimate has this many bits after the point (angle units a tick), and the
-/// estimate for a tick is a quarter of the way from the one before to what the ship did: light
-/// enough to take a mouse's turns that come only once a frame (4 or 5 ticks) for a steady turn.
+/// The turn rate's estimate has this many bits after the point (angle units a tick).
 constexpr int turn_bits = 8;
 
 i64 magnitude(i64 v) {
@@ -234,6 +238,25 @@ bool well_above(const vec64& a, const vec64& b, i64 mine = 16, i64 yours = 25) {
         return coarse(v.x) * coarse(v.x) + coarse(v.y) * coarse(v.y) + coarse(v.z) * coarse(v.z);
     };
     return mine * square(a) > yours * square(b);
+}
+
+/// Whether `a` and `b` (both Q16 fine units a tick) point more than 60 degrees apart: the product
+/// of their parts is not above 0, or it is below half the product of their sizes. Nothing points
+/// anywhere. (Taken to steps of 4 fine units a tick, so that the squares multiply in 64 bits.)
+bool bent_sharply(const vec64& a, const vec64& b) {
+    const auto part = [](i64 v) { return v / (i64{1} << 18); };
+    const auto dot = [&](const vec64& u, const vec64& v) {
+        return part(u.x) * part(v.x) + part(u.y) * part(v.y) + part(u.z) * part(v.z);
+    };
+    const i64 sa = dot(a, a), sb = dot(b, b);
+    if (sa == 0 || sb == 0)
+        return false;
+    const i64 both = dot(a, b);
+    return both <= 0 || 4 * both * both < sa * sb;
+}
+
+bool moving(const vec64& v) {
+    return v.x != 0 || v.y != 0 || v.z != 0;
 }
 
 /// The turn that takes the attitude `a` to `b`, in the axes of `a`: the axis (Q30, `a`'s up for
@@ -482,12 +505,11 @@ void cinematic_camera::reset(const cinematic_view& view, int tick0, int ticks_pe
     lag_at_ = {};
     lag_att_ = identity();
     prev_at_ = {};
-    speed_ = {};
-    speed_known_ = false;
+    speed_ = measured_ = {};
+    measured_known_ = false;
+    speed_state_ = turn_state_ = lead_state::fresh;
     prev_att_ = identity();
-    turn_ = turn_lead_ = {};
-    turn_ring_.fill({});
-    turn_known_ = false;
+    turn_lead_ = {};
     fly_at_ = {};
 }
 
@@ -495,12 +517,11 @@ void cinematic_camera::start(const camera_snapshot& now) {
     lag_at_ = widen(now.at);
     lag_att_ = now.facing;
     prev_at_ = lag_at_;
-    speed_ = {};
-    speed_known_ = false;
+    speed_ = measured_ = {};
+    measured_known_ = false;
+    speed_state_ = turn_state_ = lead_state::fresh;
     prev_att_ = now.facing;
-    turn_ = turn_lead_ = {};
-    turn_ring_.fill({});
-    turn_known_ = false;
+    turn_lead_ = {};
     placed_ = false;
     last_tick_ = now.tick;
     ready_ = true;
@@ -515,26 +536,56 @@ void cinematic_camera::ease(const camera_snapshot& now) {
     const vec64 ship = widen(now.at);
     // How the ship has moved in the ticks since the last step, a tick's share of it (Q16): a speed
     // if it is one a ship flies at, and else the ship was set down elsewhere (no speed at all).
-    bool flying = false;
-    vec64 speed;
+    bool flying = false, jumped = false;
+    vec64 speed, moved;
     if (ticks > 0) {
-        const vec64 moved = minus(ship, prev_at_);
+        moved = minus(ship, prev_at_);
         flying = std::max({magnitude(moved.x), magnitude(moved.y), magnitude(moved.z)}) <=
                  flying_most * ticks;
-        if (flying)
+        if (flying) {
             speed = {(moved.x << speed_bits) / ticks, (moved.y << speed_bits) / ticks,
                      (moved.z << speed_bits) / ticks};
+            const vec64 change = minus(speed, measured_);
+            jumped = measured_known_ && std::max({magnitude(change.x), magnitude(change.y),
+                                                  magnitude(change.z)}) > spike_most;
+            measured_ = speed;
+        }
+        measured_known_ = flying;
         prev_at_ = ship;
     }
     // The same for the attitude: how much it turned about its own axes in a tick.
     bool turning = false;
     vec64 rate;
+    body_turn turn;
     if (ticks > 0) {
-        const auto turn = turn_between(prev_att_, now.facing);
+        turn = turn_between(prev_att_, now.facing);
         turning = static_cast<i64>(turn.by) <= turning_most * ticks;
         if (turning)
             rate = rate_of(turn, ticks);
         prev_att_ = now.facing;
+    }
+    if (now.resumed && ticks > 0) {
+        // (Time went by with the ship drawn standing, and what it moved by when it was drawn again
+        // is no speed: the camera is moved on by it, keeping its place from the ship, and the
+        // leads are taken afresh from the first tick the ship moves.)
+        if (flying)
+            lag_at_ = held_in(plus(lag_at_, moved));
+        if (turning)
+            lag_att_ = multiply(lag_att_, turned_matrix(identity(), turn.axis, turn.by));
+        flying = turning = false;
+        measured_known_ = false;
+        speed_ = turn_lead_ = {};
+        speed_state_ = turn_state_ = lead_state::covered;
+    } else if (ticks > 0) {
+        // (A ship set down has no speed and no turn to lead on: the leads of before are dropped.)
+        if (!flying) {
+            speed_ = {};
+            speed_state_ = lead_state::fresh;
+        }
+        if (!turning) {
+            turn_lead_ = {};
+            turn_state_ = lead_state::fresh;
+        }
     }
     const i64 settled =
         settled_lags * lag_ticks(std::max(view_.motion.place_lag, view_.motion.turn_lag), rate_) +
@@ -543,32 +594,15 @@ void cinematic_camera::ease(const camera_snapshot& now) {
         lag_at_ = ship;
         lag_att_ = now.facing;
         last_tick_ = now.tick;
-        speed_known_ = turn_known_ = false; // (taken again from the next step)
+        speed_ = turn_lead_ = {};
+        speed_state_ = turn_state_ = lead_state::fresh; // (taken again from the next step)
         return;
     }
     const u64 place_share = share_of(view_.motion.place_lag, rate_);
     const u64 turn_share = share_of(view_.motion.turn_lag, rate_);
     for (i64 i = 0; i < ticks; ++i) {
-        if (flying) {
-            // The speed the filter is led by follows the ship's speed late (by the place's lag, a
-            // share of the gap a tick), and at once where the ship slows by more than a quarter (a
-            // stop, a brake): the camera then keeps to the ship and does not run on past it.
-            if (!speed_known_) {
-                speed_ = speed;
-                speed_known_ = true;
-            } else {
-                const auto follow = [&](i64 own, i64 towards) {
-                    const i64 gap = towards - own;
-                    const auto part = static_cast<i64>(
-                        (static_cast<u64>(magnitude(gap)) * place_share) >> 16);
-                    return own + (gap < 0 ? -part : part);
-                };
-                speed_ = {follow(speed_.x, speed.x), follow(speed_.y, speed.y),
-                          follow(speed_.z, speed.z)};
-                if (well_above(speed_, speed))
-                    speed_ = speed;
-            }
-        }
+        if (flying)
+            follow_speed(speed, place_share, jumped);
         if (turning)
             follow_turn(rate, turn_share);
         const vec64 aim = led_place(ship, speed_, place_share);
@@ -580,36 +614,55 @@ void cinematic_camera::ease(const camera_snapshot& now) {
     last_tick_ = now.tick;
 }
 
-void cinematic_camera::follow_turn(const vec64& rate, u64 share) {
-    if (!turn_known_) {
-        turn_ = turn_lead_ = rate;
-        turn_ring_.fill(rate);
-        turn_at_ = 0;
-        turn_known_ = true;
+void cinematic_camera::follow_speed(const vec64& speed, u64 share, bool jumped) {
+    if (speed_state_ == lead_state::covered && !moving(speed))
+        return; // (still: nothing yet to lead on)
+    if (speed_state_ != lead_state::known) {
+        speed_ = speed;
+        speed_state_ = lead_state::known;
         return;
     }
-    const auto toward = [](i64 own, i64 goal, u64 by) {
-        const i64 gap = goal - own;
-        const auto part = static_cast<i64>((static_cast<u64>(magnitude(gap)) * by) >> 16);
+    // The speed the filter is led by follows the ship's speed late (by the place's lag, a share of
+    // the gap a tick), and at once where the ship slows by more than a quarter or its course bends
+    // by more than 60 degrees: the camera then keeps to the ship and does not run on past it. A
+    // speed that is a jump from the tick before is not followed (it is no speed the ship flies at),
+    // but it still cuts the lead where it is far below it (a dead stop from a great speed).
+    if (jumped) {
+        if (well_above(speed_, speed))
+            speed_ = speed;
+        return;
+    }
+    const auto follow = [&](i64 own, i64 towards) {
+        const i64 gap = towards - own;
+        const auto part = static_cast<i64>((static_cast<u64>(magnitude(gap)) * share) >> 16);
         return own + (gap < 0 ? -part : part);
     };
-    // The rate of this tick is taken lightly (a quarter of the way), so that a mouse's turns that
-    // come at the frames' ticks are a steady rate, and the camera's lead follows that late.
-    turn_ = {toward(turn_.x, rate.x, 16384), toward(turn_.y, rate.y, 16384),
-             toward(turn_.z, rate.z, 16384)};
-    turn_ring_[turn_at_] = turn_;
-    turn_at_ = (turn_at_ + 1) % turn_ring_.size();
-    turn_lead_ = {toward(turn_lead_.x, turn_.x, share), toward(turn_lead_.y, turn_.y, share),
-                  toward(turn_lead_.z, turn_.z, share)};
-    // Where the turn slows, the lead is cut to the fastest of the last few ticks' (more than a
-    // frame's, so that the gaps between a mouse's turns are no slowing): the camera then keeps to
-    // the ship, as it does in a stop of the ship's place.
-    vec64 fastest = turn_ring_[0];
-    for (const auto& r : turn_ring_)
-        if (well_above(r, fastest, 16, 16))
-            fastest = r;
-    if (well_above(turn_lead_, fastest))
-        turn_lead_ = fastest;
+    speed_ = {follow(speed_.x, speed.x), follow(speed_.y, speed.y), follow(speed_.z, speed.z)};
+    if (well_above(speed_, speed) || bent_sharply(speed_, speed))
+        speed_ = speed;
+}
+
+void cinematic_camera::follow_turn(const vec64& rate, u64 share) {
+    if (turn_state_ == lead_state::covered && !moving(rate))
+        return;
+    if (turn_state_ != lead_state::known) {
+        turn_lead_ = rate;
+        turn_state_ = lead_state::known;
+        return;
+    }
+    // The ship's turn is smooth from tick to tick (the screen draws it between the fight's frames),
+    // so the lead follows the rate of the tick, quickly (a quarter of the turn's lag), and at once
+    // where the turn slows by more than a quarter: a turn that stops leaves the camera on the ship.
+    const u64 quick = std::min<u64>(share * 4, 65536);
+    const auto toward = [&](i64 own, i64 goal) {
+        const i64 gap = goal - own;
+        const auto part = static_cast<i64>((static_cast<u64>(magnitude(gap)) * quick) >> 16);
+        return own + (gap < 0 ? -part : part);
+    };
+    turn_lead_ = {toward(turn_lead_.x, rate.x), toward(turn_lead_.y, rate.y),
+                  toward(turn_lead_.z, rate.z)};
+    if (well_above(turn_lead_, rate))
+        turn_lead_ = rate;
 }
 
 void cinematic_camera::step(const camera_snapshot& now) {

@@ -1,6 +1,7 @@
 #include "games/common/screens/view_banner.h"
 
 #include <algorithm>
+#include <cctype>
 
 namespace starspeed::games::screens {
 
@@ -24,9 +25,27 @@ void view_banner::draw(render::renderer& r, const content::font& font, int acros
     if (left_ <= 0 || label_.empty())
         return;
     const int room = std::max(0, across - 2 * look.margin);
-    std::string text = label_;
-    while (!text.empty() && r.text_width(font, text) > room)
-        text.pop_back();
+    // (A letter the font has no glyph for is drawn in capitals, as a font of capitals only has it,
+    // and one it has no glyph for in either case is left out: the renderer would draw nothing.)
+    std::string text;
+    for (const char ch : label_) {
+        const auto c = static_cast<unsigned char>(ch);
+        const auto upper = static_cast<unsigned char>(std::toupper(c));
+        if (font.has(c))
+            text += ch;
+        else if (font.has(upper))
+            text += static_cast<char>(upper);
+    }
+    // (A name too wide for the corner is cut short and ends in "..." if the font has the dots, and
+    // is cut without them if it has not.)
+    if (r.text_width(font, text) > room) {
+        const std::string dots = font.has('.') ? "..." : "";
+        while (!text.empty() && r.text_width(font, text + dots) > room)
+            text.pop_back();
+        text += dots;
+        if (r.text_width(font, text) > room)
+            text.clear();
+    }
     if (text.empty())
         return;
     const int width = r.text_width(font, text);

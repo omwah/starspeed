@@ -112,7 +112,7 @@
         "seconds": {"description": "drift (needed): how long it takes, whole seconds.", "type": "integer", "minimum": 1, "maximum": 120},
         "then": {"description": "drift: what it does at `to`: hold (the default), back or loop.", "enum": ["hold", "back", "loop"]},
         "place_lag": {"description": "chase: how late the camera is to follow a change of the ship's place (speeding up, bending its course, being set down), in hundredths of a second (default 50). At a steady speed the camera keeps `at` from the ship whatever the speed.", "type": "integer", "minimum": 0, "maximum": 1000},
-        "turn_lag": {"description": "chase: how late it follows the ship's turning, in hundredths of a second (default 30).", "type": "integer", "minimum": 0, "maximum": 1000},
+        "turn_lag": {"description": "chase: how late it follows a change of the ship's turning, in hundredths of a second (default 30). At a steady turn the camera keeps its angle to the ship whatever the rate.", "type": "integer", "minimum": 0, "maximum": 1000},
         "ahead": {"description": "flyby (needed): how far ahead of the ship the camera is put, in units.", "type": "integer", "minimum": -32767, "maximum": 32767},
         "side": {"description": "flyby: how far to the right of the ship's line (default 0).", "type": "integer", "minimum": -32767, "maximum": 32767},
         "up": {"description": "flyby: how far above the ship's line (default 0).", "type": "integer", "minimum": -32767, "maximum": 32767},

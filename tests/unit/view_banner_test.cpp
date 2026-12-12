@@ -24,9 +24,9 @@ core::layout_space space() {
 }
 
 /// The pixels of a picture of the banner drawn on an empty screen.
-content::image drawn(const view_banner& banner, const banner_look& look, int width = across) {
+content::image drawn(const view_banner& banner, const banner_look& look, int width = across,
+                     const content::font& font = test::block_font()) {
     render::indexed_renderer r(space());
-    const auto font = test::block_font();
     r.clear(0, 0);
     banner.draw(r, font, width, look);
     return r.snapshot();
@@ -162,15 +162,52 @@ TEST(view_banner, a_shadow_is_a_pixel_down_and_right_and_an_outline_is_all_round
     EXPECT_EQ(count_of(drawn(banner, look), 33), 0);
 }
 
-TEST(view_banner, a_name_wider_than_the_room_is_cut_short_at_its_end) {
+namespace {
+/// The block font with only the capital letters (no lowercase, no full stop).
+content::font capitals_font() {
+    auto f = test::block_font();
+    f.glyphs.erase(f.glyphs.begin(), f.glyphs.begin() + ('A' - f.first_char));
+    f.glyphs.resize(26);
+    f.first_char = 'A';
+    f.glyph_count = 26;
+    return f;
+}
+} // namespace
+
+TEST(view_banner,
+     a_name_wider_than_the_room_is_cut_short_at_its_end_with_dots_if_the_font_has_them) {
     view_banner banner;
     banner.show("ABCDEFGHIJ");
     const auto look = plain();
-    // 40 pixels across leaves 32 for the letters: eight letters of 4 pixels, the last gap and all.
-    const auto picture = drawn(banner, look, 40);
-    EXPECT_EQ(count_of(picture, 77), 8 * 3 * 5);
+    // 40 pixels across leaves 32 for the letters: eight glyphs of 4 pixels, the last gap and all.
+    // A font with the full stop shows five letters and three dots; one without it, eight letters.
+    view_banner dotted;
+    dotted.show("ABCDE...");
+    EXPECT_EQ(drawn(banner, look, 40).pixels, drawn(dotted, look, 40).pixels);
+    const auto capitals = capitals_font();
+    view_banner plain_cut;
+    plain_cut.show("ABCDEFGH");
+    EXPECT_EQ(drawn(banner, look, 40, capitals).pixels,
+              drawn(plain_cut, look, 40, capitals).pixels);
+    EXPECT_EQ(count_of(drawn(banner, look, 40, capitals), 77), 8 * 3 * 5);
     // A picture with no room draws nothing.
     EXPECT_EQ(count_of(drawn(banner, look, 6), 77), 0);
+}
+
+TEST(view_banner,
+     a_letter_the_font_lacks_is_drawn_in_capitals_and_a_character_it_lacks_is_left_out) {
+    const auto look = plain();
+    const auto capitals = capitals_font();
+    view_banner lower, upper, dashed, without;
+    lower.show("chase");
+    upper.show("CHASE");
+    EXPECT_EQ(drawn(lower, look, across, capitals).pixels,
+              drawn(upper, look, across, capitals).pixels);
+    EXPECT_GT(count_of(drawn(lower, look, across, capitals), 77), 0);
+    dashed.show("CRAFT-SIDE 2");
+    without.show("CRAFTSIDE");
+    EXPECT_EQ(drawn(dashed, look, across, capitals).pixels,
+              drawn(without, look, across, capitals).pixels);
 }
 
 TEST(view_banner, the_letters_dim_in_steps_over_the_last_ticks_and_go_at_the_end) {

@@ -1947,6 +1947,7 @@ private:
     int cinematic_now_ = -1;       ///< the view shown (an index into the layout's views), or -1
     bool cinematic_auto_ = false;  ///< it came by itself
     bool cinematic_fresh_ = false; ///< it was begun in this tick: its first place is set
+    bool cinematic_covered_ = false; ///< time went by under a page or the pause since the step
     int cinematic_viewer_ = 0;     ///< the body it is of (what was flown when it began)
     int cinematic_ticks_ = 0;      ///< ticks it has run (the pause and other pages stop them)
     /// The eye has moved since the view's objects were last taken from the fight: they are drawn

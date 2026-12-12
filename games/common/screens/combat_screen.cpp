@@ -2073,8 +2073,10 @@ void combat_screen::count_time_covered(const screen_context& ctx, bool from_paus
     const std::uint64_t last = std::exchange(last_tick_, ctx.tick);
     // (Time that went by with something else on top, a page or the pause: the frame that was being
     // shown has gone by, and the views draw the fight as it stands until the next frame begins.)
-    if (last != 0 && ctx.tick > last + 1)
+    if (last != 0 && ctx.tick > last + 1) {
         frame_ticks_ = frame_span_;
+        cinematic_covered_ = true; // (the camera takes what the ship does next as new)
+    }
     // (The ticks between two updates were run by what was over this cockpit; none were with no count of them.)
     if (last == 0 || from_pause || ctx.tick <= last + 1 || !(warp_meeting_ || open_meeting_))
         return;
@@ -3462,6 +3464,7 @@ void combat_screen::step_cinematic() {
     now.viewer = cinematic_viewer_;
     now.at = me.at;
     now.facing = me.facing;
+    now.resumed = std::exchange(cinematic_covered_, false);
     if (view.frame == cinematic_frame::ship_and_target && target_ >= 0 && target_ < world.count &&
         target_ != cinematic_viewer_ &&
         world.bodies[static_cast<std::size_t>(target_)].state() != 0)
