@@ -1,8 +1,12 @@
 #include "games/common/sequence/menu_screen.h"
 
+#include "games/common/supply/picture_words.h"
 #include "games/common/ui/quit_prompt.h"
 
 #include <algorithm>
+#include <cstdio>
+#include <set>
+#include <string>
 #include <utility>
 
 namespace starspeed::games::sequence {
@@ -12,6 +16,17 @@ menu_screen::menu_screen(menu_page page, std::function<std::vector<live_line>()>
     : page_(std::move(page)), make_lines_(std::move(lines)) {
     if (!page_.background.empty() && pictures)
         background_ = pictures(page_.background);
+    // (A background that is not a palette picture puts up no palette, so the page's colour numbers
+    // are drawn in whatever colours the last screen left; said once for each picture.)
+    if (background_ && !background_->pal) {
+        static std::set<std::string> told;
+        if (told.insert(page_.background).second)
+            std::fprintf(stderr,
+                         "the menu's background pictures/%s.png is %s: it puts up no palette, so "
+                         "the page's colours are drawn in whatever colours the last screen left "
+                         "(starspeed-pack picture makes a palette picture)\n",
+                         page_.background.c_str(), supply::not_palette_words(*background_).c_str());
+    }
     refresh(); // (the cursor starts on the first line that can be chosen)
 }
 

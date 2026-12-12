@@ -2,6 +2,7 @@
 #include "games/common/campaign/screen_parts.h"
 #include "games/common/campaign/species_ratings.h"
 #include "games/common/combat/fight_shape.h"
+#include "games/common/supply/picture_words.h"
 #include "games/common/world/species_ids.h"
 
 #include <algorithm>
@@ -213,8 +214,12 @@ std::unique_ptr<ui::screen> campaign::make_ending_screen(ending_page page, int v
     const auto& layout = *ending_part().layout;
     // (What the catalogue looks at before it offers the ending.)
     const auto parts = ending_parts_of(*content_);
-    if (!parts)
+    if (!parts) {
+        // (The ending is left out of the game's screens with no word, so it is said here, once.)
+        if (missing_pictures_.insert("ending:" + parts.error().message).second)
+            std::fprintf(stderr, "the ending cannot be made: %s\n", parts.error().message.c_str());
         return nullptr;
+    }
     auto pan = parts->scene;
     if (!scene.empty()) { // (the outcome's own animation)
         const auto own = content_->animation(scene);
@@ -564,6 +569,16 @@ std::unique_ptr<ui::screen> campaign::make_chart() {
                     std::fprintf(stderr, "the chart has no dial picture pictures/%s.png\n",
                                  look->dial->sheet.c_str());
             }
+            // (A map is drawn only on a palette picture: with any other the list is drawn, which
+            // the chart does not say, so it is said here, once for each picture.)
+            if (map.picture->format != content::pixel_format::indexed8 &&
+                missing_pictures_.insert("palette:" + look->picture).second)
+                std::fprintf(stderr,
+                             "the chart's map pictures/%s.png is %s: the map is drawn only on a "
+                             "palette picture, so the list is drawn (starspeed-pack picture makes "
+                             "a palette picture)\n",
+                             look->picture.c_str(),
+                             supply::not_palette_words(*map.picture).c_str());
             chart->set_map(std::move(map));
             if (chart->is_map())
                 return chart;
@@ -1046,6 +1061,15 @@ std::unique_ptr<ui::screen> campaign::make_system_screen(entt::entity system) {
             });
             name = area->folder + "/" + name;
             auto picture = content_->picture(name);
+            // (The page draws only a palette picture and leaves out any other, which it does not
+            // say, so it is said here, once for each picture.)
+            if (picture && picture->format != content::pixel_format::indexed8 &&
+                missing_pictures_.insert("palette:" + name).second)
+                std::fprintf(stderr,
+                             "the system page's picture pictures/%s.png is %s: the page draws only "
+                             "palette pictures, so it shows none (starspeed-pack picture makes a "
+                             "palette picture)\n",
+                             name.c_str(), supply::not_palette_words(*picture).c_str());
             if (picture)
                 page->set_picture(std::move(picture));
             else if (missing_pictures_.insert(name).second)

@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <gtest/gtest.h>
@@ -259,3 +260,63 @@ TEST(pack_picture_check, a_talk_button_cut_more_than_twice_the_page_is_a_warning
 }
 
 } // namespace
+
+#ifdef STARSPEED_LAUNCHER
+
+namespace {
+
+/// What the game prints on `--walk` of the pack in `pack` (its output and its stderr together).
+std::string walk_output(const fs::path& pack) {
+    const fs::path work = temp_root() / "pcheck_walk_run";
+    fs::remove_all(work);
+    fs::create_directories(work);
+    const std::string command = "\"" + std::string(STARSPEED_LAUNCHER) + "\" --data \"" +
+                                pack.string() + "\" --save-dir \"" + (work / "saves").string() +
+                                "\" --settings \"" + (work / "no_settings.toml").string() +
+                                "\" --no-sound --seed 3 --walk > \"" + (work / "out.txt").string() +
+                                "\" 2>&1";
+    std::system(command.c_str());
+    std::ifstream in(work / "out.txt", std::ios::binary);
+    return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+}
+
+/// How many times `part` is in `text`.
+int times(const std::string& text, const std::string& part) {
+    int n = 0;
+    for (auto at = text.find(part); at != std::string::npos; at = text.find(part, at + 1))
+        ++n;
+    return n;
+}
+
+TEST(pack_picture_notes,
+     a_picture_the_game_leaves_out_is_said_once_on_stderr_and_a_good_pack_says_nothing) {
+    const auto good = walk_output(copy_of("small-trade", "pnote_good"));
+    EXPECT_EQ(good.find("palette picture"), std::string::npos) << good;
+    const auto pack = copy_of("small-trade", "pnote_walk");
+    make_full_colour(pack / "pictures/title.png");
+    make_full_colour(pack / "pictures/systems/quay.png");
+    make_full_colour(pack / "pictures/chart_table.png");
+    const auto said = walk_output(pack);
+    EXPECT_EQ(times(said, "the menu's background pictures/title.png is a full-colour picture"), 1)
+        << said;
+    EXPECT_EQ(
+        times(said, "the system page's picture pictures/systems/quay.png is a full-colour picture"),
+        1)
+        << said;
+    EXPECT_EQ(times(said, "the chart's map pictures/chart_table.png is a full-colour picture"), 1)
+        << said;
+}
+
+TEST(pack_picture_notes, an_ending_that_cannot_be_made_is_said_once_with_the_readers_words) {
+    const auto pack = copy_of("small-trade", "pnote_ending");
+    make_full_colour(pack / "pictures/ending.png");
+    const auto said = walk_output(pack);
+    EXPECT_EQ(
+        times(said, "the ending's picture 'ending' (pictures/ending.png) is a full-colour picture"),
+        1)
+        << said;
+}
+
+} // namespace
+
+#endif
