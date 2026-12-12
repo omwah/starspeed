@@ -54,7 +54,12 @@ public:
     /// and the run lasts until the recording's end. @return false if the game ended first.
     bool play(const input::recording& recording);
     /// Takes the state's hash now, under `name`. @return false for a name that cannot name a mark.
+    /// With `hash_pictures` on, the hash of the picture is taken too (see `picture_marks`).
     bool mark(const std::string& name);
+    /// Has each mark also take a hash of the picture then (drawn afresh), kept in `picture_marks`.
+    /// A hash of the state does not see the picture, so a change to how a picture is drawn that
+    /// should leave it as it was is shown by these and by no other hash.
+    void hash_pictures(bool on) { hash_pictures_ = on; }
 
     /// Ticks done so far.
     std::uint64_t ticks() const { return ticks_; }
@@ -69,6 +74,8 @@ public:
     std::uint64_t picture_hash();
     /// The marks taken so far, in order.
     const std::vector<state_mark>& marks() const { return marks_; }
+    /// The marks again, each with the hash of the picture at it, once `hash_pictures` is on.
+    const std::vector<state_mark>& picture_marks() const { return picture_marks_; }
 
 private:
     session* session_;
@@ -78,9 +85,11 @@ private:
     bool stopped_ = false;
     std::uint64_t ticks_ = 0;
     std::vector<state_mark> marks_;
+    bool hash_pictures_ = false;
+    std::vector<state_mark> picture_marks_;
 };
 
-/// The marks as text, a line to each: `<name> <tick> <hash in sixteen hex digits>`. A replay writes
+/// The marks (or the picture marks) as text, a line to each: `<name> <tick> <hash in sixteen hex digits>`. A replay writes
 /// this, and a test compares it with an earlier run's.
 std::string marks_text(const std::vector<state_mark>& marks);
 

@@ -92,6 +92,17 @@ void replayed_and_limited(const char* marker, const char* name) {
               0);
     const auto one = text_of(rig.work / "one.txt");
     EXPECT_EQ(one, text_of(rig.work / "two.txt"));
+    // The pictures at the marks are written on request, a line for each, with the same names and
+    // ticks, and the state's hashes are what they were.
+    ASSERT_EQ(launch(rig.common() + "--replay " + quoted(rig.work / "walk.txt") + " --hashes " +
+                     quoted(rig.work / "four.txt") + " --picture-hashes " +
+                     quoted(rig.work / "pictures.txt")),
+              0);
+    EXPECT_EQ(text_of(rig.work / "four.txt"), one);
+    const auto pictures = text_of(rig.work / "pictures.txt");
+    EXPECT_NE(pictures.find("a 5 "), std::string::npos);
+    EXPECT_NE(pictures.find("b 20 "), std::string::npos);
+    EXPECT_NE(pictures, one) << "(a picture's hash is not the state's)";
     EXPECT_NE(one.find("a 5 "), std::string::npos);
     EXPECT_NE(one.find("b 20 "), std::string::npos);
     const auto hash_of = [&one](const std::string& mark) {
@@ -191,6 +202,7 @@ void keys_still_draw(const char* marker, const char* name) {
     // (The ways of running do not mix.)
     EXPECT_EQ(launch(rig.common() + "--keys key:a --replay x.txt"), 2);
     EXPECT_EQ(launch(rig.common() + "--hashes x.txt"), 2);
+    EXPECT_EQ(launch(rig.common() + "--picture-hashes x.txt"), 2);
     EXPECT_EQ(launch(rig.common() + "--record x.txt --shot y.png"), 2);
     EXPECT_EQ(launch(rig.common() + "--mark-every 5"), 2);
 }

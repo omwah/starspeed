@@ -56,6 +56,8 @@ bool headless_run::mark(const std::string& name) {
     if (!input::valid_mark_name(name))
         return false;
     marks_.push_back({name, ticks_, state_hash()});
+    if (hash_pictures_)
+        picture_marks_.push_back({name, ticks_, picture_hash()});
     if (recorder_)
         recorder_->mark(ticks_, name);
     return true;

@@ -66,8 +66,13 @@ prints (as [the flying example](../../../packs/examples/small-flight/README.md) 
 | Option | Meaning |
 | --- | --- |
 | `--record FILE` | play in the window as usual, and write the input down when the window closes. `--mark-every N` also puts a mark every N ticks (named `tickN`). Not with `--shot` or `--keys` |
-| `--replay FILE` | no window: play the recording, each step at its tick, until its end, and print the screen and the state's hash. No settings are written. `--shot FILE.png` writes the last picture, and `--hashes FILE` the hash at every mark, one to a line (`NAME TICK HASH`). Not with `--keys` or `--record` |
+| `--replay FILE` | no window: play the recording, each step at its tick, until its end, and print the screen and the state's hash. No settings are written. `--shot FILE.png` writes the last picture, `--hashes FILE` the hash of the state at every mark, one to a line (`NAME TICK HASH`), and `--picture-hashes FILE` the same lines with the hash of the picture at the mark (its size, pixels and colours; a change to how a picture is drawn that should leave it as it was shows in these and in no other hash). Not with `--keys` or `--record` |
 | `--seed N` | start the random stream at N. A run without it starts it by the clock (a recording keeps the seed it was made with, and a replay uses it) |
+
+`tools/picture_hashes.sh` uses `--picture-hashes` to compare how pictures are drawn between two builds: it plays five
+workloads of the Long Ebb (the cockpit fight, the cinematic view, the star chart, the engine room and the title page) at a
+fixed seed, a mark at every tick, and writes the hash of every picture; `tools/picture_hashes.sh compare DIR` checks the
+files against an earlier run's.
 
 A replay is made with the same options as the recording (`--data`, `--mods`, `--fight`, `--import-sav` and the like);
 they are not kept in the file, nor is the settings file, which should be named the same in both. The pointer is put where

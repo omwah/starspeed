@@ -121,7 +121,7 @@ viewer, Settings and Quit game.
 | `--walk` | no window: start a new game, make every screen the game can be asked for (the chart, each system's page, each species' trade page and conversation, the ending), print a line for each and exit 1 if any cannot be made; see [testing](docs/modding/experimental/testing.md#walking-every-screen) |
 | `--seed N` | start the random stream at N (by the clock without it) |
 | `--record FILE` | write the run's input down when the window closes (`--mark-every N` adds a mark every N ticks); see [testing](docs/modding/experimental/testing.md) |
-| `--replay FILE` | no window: play a recorded input; `--hashes FILE` writes the state's hash at each mark, `--shot FILE.png` the last picture |
+| `--replay FILE` | no window: play a recorded input; `--hashes FILE` writes the state's hash at each mark, `--picture-hashes FILE` the hash of the picture at each mark, `--shot FILE.png` the last picture |
 | `--allow-files FILE`, `--trace-files FILE` | limit a run to the files `FILE` lists (any other fails it, status 3), and write down every file it asked for |
 | `--controls` (alone) | print the actions and their default keys as Markdown |
 

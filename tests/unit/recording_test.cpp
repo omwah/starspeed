@@ -268,6 +268,27 @@ TEST(replay, marks_a_run_the_same_each_time) {
     EXPECT_EQ(one.marks()[1].tick, 40u);
 }
 
+TEST(replay, takes_the_picture_at_each_mark_when_asked_to) {
+    rig a, b, c;
+    games::headless_run plain(a.session, a.probe()), pictured(b.session, b.probe()),
+        again(c.session, c.probe());
+    pictured.hash_pictures(true);
+    again.hash_pictures(true);
+    ASSERT_TRUE(plain.play(a_walk(3)));
+    ASSERT_TRUE(pictured.play(a_walk(3)));
+    ASSERT_TRUE(again.play(a_walk(3)));
+    EXPECT_TRUE(plain.picture_marks().empty()) << "not unless asked";
+    ASSERT_EQ(pictured.picture_marks().size(), pictured.marks().size());
+    ASSERT_EQ(pictured.marks().size(), 2u);
+    EXPECT_EQ(pictured.marks(), plain.marks()) << "taking the pictures changes nothing else";
+    for (std::size_t i = 0; i < 2; ++i) {
+        EXPECT_EQ(pictured.picture_marks()[i].name, pictured.marks()[i].name);
+        EXPECT_EQ(pictured.picture_marks()[i].tick, pictured.marks()[i].tick);
+    }
+    EXPECT_EQ(pictured.picture_marks(), again.picture_marks());
+    EXPECT_EQ(games::marks_text(pictured.picture_marks()).substr(0, 14), "after_presses ");
+}
+
 TEST(replay, hashes_the_screens_without_a_probe) {
     rig a;
     games::headless_run bare(a.session);

@@ -89,6 +89,7 @@ struct options {
     fs::path record;                     // --record FILE: write the input of the run down
     fs::path replay;                     // --replay FILE: play a recording, with no window
     fs::path hashes;                     // --hashes FILE: with --replay, where the marks' hashes go
+    fs::path picture_hashes;             // --picture-hashes FILE: with --replay, the hash of the picture at each mark
     int mark_every = 0;                  // --mark-every N: with --record, a mark every N ticks
     std::optional<std::uint32_t> seed;   // --seed N: the random stream's start
     fs::path allow_files;                // --allow-files FILE: the files the run may read
@@ -140,8 +141,8 @@ int usage() {
         "                 [--allow-files FILE]     (the files the run may ask for; any other fails "
         "the run)\n"
         "                 [--trace-files FILE]     (write down every file asked for)\n"
-        "       starspeed --data <game-dir> --replay FILE [--hashes FILE] [--shot FILE.png]   "
-        "(headless)\n"
+        "       starspeed --data <game-dir> --replay FILE [--hashes FILE] [--picture-hashes FILE] "
+        "[--shot FILE.png]   (headless)\n"
         "       starspeed --controls   (list the actions and their default keys, as Markdown)\n"
         "       starspeed --data <game-dir> --keys <code,code,...> --shot <file.png>   "
         "(headless)\n");
@@ -262,6 +263,8 @@ bool parse_args(int argc, char** argv, options& o) {
             o.replay = v;
         else if (a == "--hashes" && (v = value()))
             o.hashes = v;
+        else if (a == "--picture-hashes" && (v = value()))
+            o.picture_hashes = v;
         else if (a == "--mark-every" && (v = value())) {
             // Digits only, and no more than a recording's last tick.
             const std::string_view digits(v);
@@ -295,7 +298,7 @@ bool parse_args(int argc, char** argv, options& o) {
         return false;
     if (!o.record.empty() && (!o.shot.empty() || !o.keys.empty()))
         return false;
-    if (!o.hashes.empty() && o.replay.empty())
+    if ((!o.hashes.empty() || !o.picture_hashes.empty()) && o.replay.empty())
         return false;
     if (o.mark_every > 0 && o.record.empty())
         return false;
@@ -408,11 +411,13 @@ int run_headless(games::session& session, const options& o) {
 }
 
 /// Plays a recording with no window: its input at its ticks, until its end. Writes the hashes taken
-/// at its marks to `--hashes` and the last picture to `--shot` when they are given.
+/// at its marks to `--hashes`, the hashes of the picture at its marks to `--picture-hashes`, and the
+/// last picture to `--shot` when they are given.
 int run_replay(games::session& session, const games::headless_run::probe& state,
                const input::recording& recording, const options& o, const vfs::vfs& files) {
     games::headless_run run(session, state);
     run.stop_when([&files] { return asked_for_refused_file(files); });
+    run.hash_pictures(!o.picture_hashes.empty());
     const bool finished = run.play(recording);
     if (run.stopped())
         return 3;
@@ -427,6 +432,14 @@ int run_replay(games::session& session, const games::headless_run::probe& state,
         out << games::marks_text(run.marks());
         if (!out) {
             std::fprintf(stderr, "cannot write %s\n", o.hashes.string().c_str());
+            return 1;
+        }
+    }
+    if (!o.picture_hashes.empty()) {
+        std::ofstream out(o.picture_hashes);
+        out << games::marks_text(run.picture_marks());
+        if (!out) {
+            std::fprintf(stderr, "cannot write %s\n", o.picture_hashes.string().c_str());
             return 1;
         }
     }
