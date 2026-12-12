@@ -23,6 +23,7 @@
 #include "games/common/sequence/sequence.h"
 #include "games/common/supply/cinematic_layout_json.h"
 #include "games/common/supply/picture_words.h"
+#include "games/common/ui/ui.h"
 #include "pack/pack_tool.h"
 #include "pack/palettes.h"
 #include "render/raster.h"
@@ -148,6 +149,10 @@ private:
         picture_kind kind;
         int width, height;
         std::optional<content::palette> pal;
+        /// The pixels of each entry from 240 to 255 whose colour in the picture's palette is not
+        /// the toolkit's (the game puts the toolkit's in those entries where it draws a menu page,
+        /// a sequence or a default page).
+        std::map<int, std::size_t> toolkit_pixels;
     };
     std::map<std::string, std::optional<picture_facts>> facts_; ///< what is known of pictures read
     std::set<std::string> told_; ///< pictures a problem has been told of, so that it is told once
@@ -766,6 +771,23 @@ private:
             add(file, where, "there is no picture '" + name + "' (pictures/" + name + ".png)");
     }
 
+    /// The entries from 240 to 255 that a palette picture's pixels name, and takes in colours other
+    /// than the toolkit's, with how many pixels name each.
+    static std::map<int, std::size_t> toolkit_entries_used(const content::image& image) {
+        std::map<int, std::size_t> out;
+        if (image.format != content::pixel_format::indexed8 || !image.pal)
+            return out;
+        const auto toolkit = games::ui::toolkit_colours();
+        std::array<std::size_t, 16> count{};
+        for (const auto pixel : image.pixels)
+            if (pixel >= 240)
+                ++count[pixel - 240];
+        for (std::size_t i = 0; i < 16; ++i)
+            if (count[i] > 0 && image.pal->colors[240 + i] != toolkit[i])
+                out[240 + static_cast<int>(i)] = count[i];
+        return out;
+    }
+
     /// What `path` (a picture of the pack) is, as the game reads it; none if it is not there, is an
     /// LFS pointer or does not decode (`check_pictures` says so). Each is read once.
     std::optional<picture_facts> facts_of(const std::string& path) {
@@ -775,7 +797,8 @@ private:
         if (has(path) && !lfs_.contains(vfs::normalise_path(path)))
             if (const auto bytes = files_.read(path))
                 if (const auto image = formats::decode_png(*bytes))
-                    out = picture_facts{kind_of(*image), image->width, image->height, image->pal};
+                    out = picture_facts{kind_of(*image), image->width, image->height, image->pal,
+                                        toolkit_entries_used(*image)};
         return facts_.emplace(path, std::move(out)).first->second;
     }
 
@@ -817,6 +840,35 @@ private:
                 convert_words(path, space_w, space_h));
     }
 
+    /// A picture a menu page or a sequence draws is drawn with the toolkit's colours in the entries
+    /// 240 to 255 (the page's words and bar use them), whatever the picture's palette says there:
+    /// a pixel of the picture in one of them is drawn in the toolkit's colour, not its own.
+    void check_toolkit_entries(const std::string& file, const std::string& place,
+                               const std::string& path) {
+        const auto f = facts_of(path);
+        if (!f || f->toolkit_pixels.empty() || !told_.insert(file + "|toolkit|" + path).second)
+            return;
+        std::string entries;
+        std::size_t pixels = 0;
+        for (const auto& [entry, n] : f->toolkit_pixels) {
+            entries += (entries.empty() ? "" : ", ") + std::to_string(entry) + " (" +
+                       std::to_string(n) + " pixels)";
+            pixels += n;
+        }
+        add_warning(
+            file, place,
+            path + " names " + (f->toolkit_pixels.size() == 1 ? "the entry " : "the entries ") +
+                entries +
+                ", and where the game draws a menu page or a sequence the entries 240 to 255 "
+                "are the toolkit's own colours, whatever the picture's palette has there: "
+                "those " +
+                std::to_string(pixels) +
+                " pixels are drawn in other colours than the picture's. Bring the picture onto "
+                "the scenic entries only, for example with --entries 1-239 (or the pack's "
+                "scenic ranges): " +
+                convert_words(path, f->width, f->height) + " --entries 1-239");
+    }
+
     /// A page's background must be a palette picture (the page's colours are entries of its
     /// palette) and not much larger than the page.
     void check_background(const std::string& file, const std::string& place,
@@ -836,6 +888,7 @@ private:
             return;
         }
         check_picture_size(file, place, path, space.width, space.height);
+        check_toolkit_entries(file, place, path);
     }
 
     /// The menus, the sequences, and what they name.
@@ -919,8 +972,10 @@ private:
         for (std::size_t i = 0; i < sequence.steps.size(); ++i) {
             const auto& step = sequence.steps[i];
             const std::string at = "step " + std::to_string(i + 1);
-            if (step.what == kind::picture)
+            if (step.what == kind::picture) {
                 need_picture(file, at, step.name);
+                check_toolkit_entries(file, at, "pictures/" + step.name + ".png");
+            }
             else if (step.what == kind::text)
                 check_in_space(file, at, step.name, step.x, step.place, sequence.space.width);
             else if (step.what == kind::sound && (!cues_ || !cues_->find(step.name)))

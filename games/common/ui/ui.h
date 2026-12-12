@@ -5,6 +5,7 @@
 #include "input/input.h"
 #include "render/renderer.h"
 
+#include <array>
 #include <map>
 #include <memory>
 #include <string>
@@ -109,6 +110,9 @@ std::string controls_markdown();
 
 /// Installs the colours an image defines (its palette range) into the renderer's palette.
 void install_image_palette(render::renderer& r, const content::image& img);
+
+/// The toolkit's colours for palette entries 240..255 (index 0 is entry 240).
+std::array<content::rgb, 16> toolkit_colours();
 
 /// Sets palette entries 240..255 to the toolkit colours (and matches `theme`'s defaults).
 void install_ui_palette(render::renderer& r);

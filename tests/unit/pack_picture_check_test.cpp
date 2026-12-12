@@ -261,6 +261,60 @@ TEST(pack_picture_check, a_picture_on_another_palette_than_the_menus_is_a_warnin
         << line;
 }
 
+/// The menu background of `pack`, with `count` pixels (the first ones) naming `entry` and its
+/// palette's colour for that entry set to `colour`.
+void put_entry_in_background(const fs::path& pack, int entry, int count,
+                             const content::rgb& colour) {
+    auto title = read_picture(pack / "pictures/title.png");
+    ASSERT_TRUE(title.pal);
+    title.pal->colors[static_cast<std::size_t>(entry)] = colour;
+    for (int i = 0; i < count; ++i)
+        title.pixels[static_cast<std::size_t>(i)] = static_cast<std::uint8_t>(entry);
+    write_png(pack / "pictures/title.png", title);
+}
+
+TEST(pack_picture_check, a_menu_picture_that_names_the_toolkits_entries_is_a_warning_once_a_place) {
+    const auto pack = copy_of("small-trade", "pcheck_toolkit");
+    put_entry_in_background(pack, 249, 500, {2, 4, 12});
+    const auto found = check_pack(pack);
+    // one for the menu page and one for the sequence, which names the picture twice
+    ASSERT_EQ(found.size(), 2u) << joined(lines_of(pack));
+    for (const auto& problem : found)
+        EXPECT_TRUE(problem.warning);
+    const auto line = format(found[0]);
+    EXPECT_NE(line.find("warning: menus.json: page 'main_menu': pictures/title.png names the entry "
+                        "249 (500 pixels)"),
+              std::string::npos)
+        << line;
+    EXPECT_NE(line.find("the entries 240 to 255 are the toolkit's own colours"), std::string::npos)
+        << line;
+    EXPECT_NE(line.find("starspeed-pack picture <in.png> pictures/title.png --palette "
+                        "pictures/title.png --size 640x360 --entries 1-239"),
+              std::string::npos)
+        << line;
+    EXPECT_EQ(found[1].file, "sequences/title.json");
+}
+
+TEST(pack_picture_check, a_menu_picture_entry_that_is_the_toolkits_own_colour_is_not_told) {
+    const auto pack = copy_of("small-trade", "pcheck_toolkit_same");
+    put_entry_in_background(pack, 249, 500, {255, 255, 255}); // (the toolkit's entry 249)
+    // (the other pictures now differ from the menus' palette in that entry, which is another
+    // warning; it is not the toolkit's)
+    EXPECT_EQ(joined(lines_of(pack)).find("toolkit's own colours"), std::string::npos)
+        << joined(lines_of(pack));
+}
+
+TEST(pack_picture_check, a_picture_a_menu_does_not_draw_may_name_the_toolkits_entries) {
+    const auto pack = copy_of("small-trade", "pcheck_toolkit_elsewhere");
+    auto wick = read_picture(pack / "pictures/systems/wick.png");
+    ASSERT_TRUE(wick.pal);
+    wick.pal->colors[249] = {2, 4, 12};
+    for (int i = 0; i < 300; ++i)
+        wick.pixels[static_cast<std::size_t>(i)] = 249;
+    write_png(pack / "pictures/systems/wick.png", wick);
+    EXPECT_TRUE(lines_of(pack).empty()) << joined(lines_of(pack));
+}
+
 TEST(pack_picture_check, a_background_more_than_twice_its_space_is_a_warning) {
     const auto pack = copy_of("small-trade", "pcheck_big");
     make_palette_picture(pack / "pictures/title.png", 1300, 400);

@@ -75,6 +75,11 @@ is clean has none. It reads and judges:
   the chart's `map`, the engine room's and the trading page's `backdrop`) or a cut of the talk's buttons that is more
   than twice as wide or as high as the space it is drawn in: the game draws a picture at its own size in the
   layout's units. Twice the space or less is not warned of.
+  A **warning** is also given for a picture a menu page or a sequence draws (a page's `background`, a sequence's
+  `picture` step) whose pixels name entries 240 to 255 in colours other than the toolkit's: where the game draws a
+  menu page or a sequence those entries are the toolkit's own, so those pixels are drawn in other colours than the
+  picture's (a dark `shadow` entry there turns white). The message names the entries and how many pixels use each,
+  and the fix: `starspeed-pack picture` with `--entries` (the default, 1 to 239, keeps off them).
 - **Which chart draws**: where `layouts/chart.json` gives a `mode` (`plain`, `map` or `cockpit`) that can never draw (a
   `map` mode whose picture is not there, a `cockpit` mode in a game with no cockpit or with fewer than four
   `chart.labels`), or a `plain` mode that gives no `plain` in a space other than 320 by 200; and, with no `mode`,

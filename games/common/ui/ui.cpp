@@ -575,22 +575,27 @@ void install_image_palette(render::renderer& r, const content::image& img) {
                                                        static_cast<std::size_t>(last - first + 1)));
 }
 
-void install_ui_palette(render::renderer& r) {
+std::array<content::rgb, 16> toolkit_colours() {
     static const content::rgb colors[16] = {
         {0, 0, 0},       {10, 14, 40},    {20, 30, 60},    {40, 60, 100},
         {70, 90, 140},   {100, 120, 170}, {120, 120, 120}, {160, 160, 170},
         {200, 200, 210}, {255, 255, 255}, {240, 200, 60},  {230, 90, 60},
         {90, 200, 110},  {90, 160, 230},  {200, 110, 220}, {250, 250, 160}};
     // 240 black, 241 deep blue (background), 246 frame grey, 247 dim, 250 text, 252 highlight.
-    content::rgb pal[16];
+    std::array<content::rgb, 16> pal;
     for (int i = 0; i < 16; ++i)
-        pal[i] = colors[i];
+        pal[static_cast<std::size_t>(i)] = colors[i];
     pal[0] = {0, 0, 0};
     pal[1] = {8, 12, 36};
     pal[6] = {110, 130, 190};
     pal[7] = {130, 140, 160};
     pal[10] = {235, 235, 245};
     pal[12] = {250, 200, 70};
+    return pal;
+}
+
+void install_ui_palette(render::renderer& r) {
+    const auto pal = toolkit_colours();
     r.set_palette(240, pal);
 }
 

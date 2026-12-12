@@ -131,7 +131,7 @@ do](packs.md#what-a-game-outside-the-program-can-and-cannot-do).
 | `the system page looks for the picture pictures/systems/` | add that picture (`--walk` too) |
 | `this game cannot show the settings` after another line | fix the other line first |
 | `is a full-colour picture` | convert it on the pack's palette (section 5) |
-| `its palette differs from the pack's` | `starspeed-pack picture` with `--palette` (section 5) |
+| `palette differs`, `toolkit's own colours` | `starspeed-pack picture` again (section 5) |
 
 ## 11. Draw a font so that no letter is cut
 
