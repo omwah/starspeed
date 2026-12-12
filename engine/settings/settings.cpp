@@ -50,6 +50,18 @@ core::result<std::vector<std::string>> strings(const toml::array& arr, const std
 
 } // namespace
 
+std::string cinematic_word(cinematic_way way) {
+    switch (way) {
+    case cinematic_way::steer:
+        return "steer";
+    case cinematic_way::off:
+        return "off";
+    case cinematic_way::look:
+        break;
+    }
+    return "look";
+}
+
 core::result<settings> parse_settings(std::string_view toml_text) {
     toml::table t;
     try {
@@ -74,6 +86,23 @@ core::result<settings> parse_settings(std::string_view toml_text) {
         return std::unexpected(r.error());
     if (!(r = read(t, "video", "view_label", s.video.view_label)))
         return std::unexpected(r.error());
+    {
+        // (The cinematic views: one of three words, and a switch.)
+        std::string way = "look";
+        if (!(r = read(t, "video", "cinematic", way)))
+            return std::unexpected(r.error());
+        if (way == "steer")
+            s.video.cinematic = cinematic_way::steer;
+        else if (way == "look")
+            s.video.cinematic = cinematic_way::look;
+        else if (way == "off")
+            s.video.cinematic = cinematic_way::off;
+        else
+            return fail(errc::invalid,
+                        "settings: [video] cinematic must be \"steer\", \"look\" or \"off\"");
+        if (!(r = read(t, "video", "cinematic_auto", s.video.cinematic_auto)))
+            return std::unexpected(r.error());
+    }
     if (!(r = read(t, "audio", "sound", s.audio.sound)))
         return std::unexpected(r.error());
     if (!(r = read(t, "controls", "airplane", s.controls.airplane)))
@@ -183,6 +212,12 @@ std::string to_toml(const settings& s) {
     // (And the view's label.)
     if (!s.video.view_label)
         video.insert("view_label", s.video.view_label);
+    // (And the cinematic views' two choices, written only where they are not the usual ones: the
+    // file of a game without views is as it was.)
+    if (s.video.cinematic != cinematic_way::look)
+        video.insert("cinematic", cinematic_word(s.video.cinematic));
+    if (!s.video.cinematic_auto)
+        video.insert("cinematic_auto", s.video.cinematic_auto);
     t.insert("video", std::move(video));
     t.insert("audio", toml::table{{"volume", s.audio.volume},
                                   {"music", s.audio.music},

@@ -89,6 +89,19 @@ int field_of_view_chosen(const settings::settings& s) {
     return s.video.field_of_view > 0 ? s.video.field_of_view : field_of_view_usual;
 }
 
+/// What a Settings line says of the way the cinematic views are used.
+const char* cinematic_name(settings::cinematic_way way) {
+    switch (way) {
+    case settings::cinematic_way::steer:
+        return "Steer";
+    case settings::cinematic_way::off:
+        return "Off";
+    case settings::cinematic_way::look:
+        break;
+    }
+    return "Look only";
+}
+
 /// The next of `count` values from `at`, going round.
 int round_about(int at, int way, int count) { return ((at + way) % count + count) % count; }
 
@@ -139,8 +152,7 @@ std::unique_ptr<ui::screen> campaign::make_keys_page(const std::string& title, c
     const auto& world = data().fight_world;
     ui::keys_offer offer;
     offer.windows = cockpit_layout_in_use().window_count > 0;
-    if (const auto views = content_->cinematic_layout())
-        offer.cinematic = !views->views.empty();
+    offer.cinematic = cinematic_views_offered();
     offer.hold = world.hold_torque > 0;
     offer.meetings = data().rules.journey_meetings;
     offer.thrust = world.thrust_accel > 0;
@@ -352,6 +364,23 @@ std::unique_ptr<ui::screen> campaign::make_settings_menu() {
                      s.video.field_of_view =
                          field_of_view_smallest + round_about(at, way, steps) * field_of_view_step;
                  }});
+        // (Only a game that has cinematic views has the choices of them: how they are used while
+        // shown, and whether some come by themselves.)
+        if (cinematic_views_offered()) {
+            lines.push_back(
+                {[](const settings::settings& s) {
+                     return "Cinematic views: " + std::string(cinematic_name(s.video.cinematic));
+                 },
+                 [](settings::settings& s, int way) {
+                     s.video.cinematic = static_cast<settings::cinematic_way>(
+                         round_about(static_cast<int>(s.video.cinematic), way, 3));
+                 }});
+            lines.push_back(
+                {[](const settings::settings& s) {
+                     return "Automatic shots: " + on_off(s.video.cinematic_auto);
+                 },
+                 [](settings::settings& s, int) { s.video.cinematic_auto = !s.video.cinematic_auto; }});
+        }
         return lines;
     }));
     // (What the menu does not show, the speed of the game and the mods, stays as it is.)

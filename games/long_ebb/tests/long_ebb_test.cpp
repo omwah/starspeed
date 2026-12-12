@@ -257,6 +257,32 @@ TEST(long_ebb, plays_its_tune_at_the_title_from_its_own_files) {
     EXPECT_EQ(recording_of(6), "audio/lance.wav");
 }
 
+TEST(long_ebb, the_display_settings_have_no_cinematic_lines_while_the_game_has_no_views) {
+    SKIP_WITHOUT_LARGE_FILES();
+    long_ebb_run run(fresh_dir("starspeed_long_ebb_no_cinematic_lines"));
+    ASSERT_TRUE(run.start());
+    games::headless_run walk(*run.session);
+    ASSERT_TRUE(through_the_title(walk));
+    ASSERT_TRUE(press(walk, "key:down"));
+    ASSERT_TRUE(press(walk, "key:return"));
+    for (int i = 0; i < 3 && walk.screen_name() != "settings"; ++i)
+        ASSERT_TRUE(walk.run_ticks(1));
+    ASSERT_EQ(walk.screen_name(), "settings");
+    for (int i = 0; i < 3; ++i)
+        ASSERT_TRUE(press(walk, "key:down"));
+    ASSERT_TRUE(press(walk, "key:return"));
+    const auto* const menu =
+        dynamic_cast<const games::screens::cockpit_menu_screen*>(run.session->screens().top());
+    ASSERT_NE(menu, nullptr);
+    std::vector<std::string> words;
+    for (const auto& item : menu->items())
+        words.push_back(item.label.substr(0, item.label.find(':')));
+    // The Display page as it was: the size, the card, the screen, the detail, the blows, the label
+    // and the field of view.
+    EXPECT_EQ(words, (std::vector<std::string>{"Window size", "Graphics", "Full screen", "Detail",
+                                               "Hit effects", "View label", "Field of view"}));
+}
+
 TEST(long_ebb, the_display_settings_offer_a_field_of_view_from_sixty_to_one_hundred_and_twenty) {
     SKIP_WITHOUT_LARGE_FILES();
     long_ebb_run run(fresh_dir("starspeed_long_ebb_fov_page"));

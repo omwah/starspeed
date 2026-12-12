@@ -30,9 +30,12 @@ namespace starspeed::settings {
 ///     view_label = true      # the word at the top left of a fight's view that says which view it
 ///                            # is (FORE, PORT, TURRET ...), in a game that has it (written only
 ///                            # when false)
-///
-///     (`cinematic` and `cinematic_auto` below are kept in memory only: the file does not read or
-///     write them yet.)
+///     cinematic = "look"     # a game's cinematic views (cameras outside the ship, F2 in a fight):
+///                            # "steer" (the pilot flies while one is shown), "look" (only
+///                            # looks: the flying keys do nothing) or "off" (none); written
+///                            # only when not "look"; only a game that has views offers it
+///     cinematic_auto = true  # views that come by themselves at a moment of the fight (written
+///                            # only when false)
 ///
 ///     [audio]
 ///     volume = 0.8           # 0.0 .. 1.0
@@ -63,6 +66,9 @@ namespace starspeed::settings {
 /// views are not offered at all (`off`). It decides the views whose own mode is `player`.
 enum class cinematic_way { steer, look, off };
 
+/// The word of a way in the settings file: "steer", "look" or "off".
+std::string cinematic_word(cinematic_way way);
+
 struct settings {
     struct {
         int scale = 3;
@@ -73,9 +79,9 @@ struct settings {
         int field_of_view = 0; ///< degrees across a flown view; 0: the game's own
         bool hit_effects = true; ///< show what a blow does where it strikes (a game that has it)
         bool view_label = true;  ///< name the view at its top left (a game that has it)
-        /// How the cinematic views are used (a game that has them); not in the file yet.
+        /// How the cinematic views are used (a game that has them).
         cinematic_way cinematic = cinematic_way::look;
-        /// Cinematic views that come by themselves at a moment of the fight; not in the file yet.
+        /// Cinematic views that come by themselves at a moment of the fight.
         bool cinematic_auto = true;
     } video;
     struct {

@@ -945,6 +945,9 @@ private:
     /// Whether the game names the views of its fights: its rule `view_label`, and a ship with windows
     /// or a turret to look out of. The Settings then have the choice.
     bool view_label_offered() const;
+    /// Whether the game has cinematic views (cameras outside the ship): the keys page offers F2 and
+    /// the Settings' Display page offers the two choices of them.
+    bool cinematic_views_offered() const;
     /// The sheet of each dial of the cockpit's layout, in their order (a missing picture: null).
     std::vector<std::shared_ptr<const content::image>> dial_sheets_in_use() const;
     /// The sprites of a blow the pack's effects name (null: it names none, or they are not there:

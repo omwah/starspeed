@@ -1393,8 +1393,8 @@ public:
     bool cinematic_looks_only() const;
     /// Shows the view `index`, if it can be shown now (it is for what is flown, the fight allows
     /// views, the player has not turned them off, nothing has taken the cockpit over, the ship is
-    /// not breaking up). `automatic` is a shot that comes by itself: a flying key ends it. Returns
-    /// whether it is shown.
+    /// not breaking up). `automatic` is a shot that comes by itself: a flying key ends it, and it is
+    /// not shown when the player has turned automatic shots off. Returns whether it is shown.
     bool show_cinematic(int index, bool automatic = false);
     /// Back to the ordinary view (or what was flown). Does nothing where none is shown.
     void end_cinematic();

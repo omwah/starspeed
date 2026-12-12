@@ -156,6 +156,11 @@ view, or on the Settings: in a look-only view they do nothing (the pause, the ch
 goes on), in a steer view they fly the ship as ever. Space and V leave a cinematic view and then do what they always do. The
 original games have no such views, and F2 does nothing in them.
 
+Such a game has two more lines on Settings, Display: "Cinematic views" (Look only, the usual choice; Steer; or Off, which
+gives no view at all and ends one that is shown) and "Automatic shots" (On or Off: the views a game shows by itself).
+They are kept in the settings file under `[video]` as `cinematic = "steer"` or `"off"` and `cinematic_auto = false`
+(left out while they are the usual choices). A game without views does not show the lines.
+
 In the blaster turret (Space) the fire key fires its barrels, T chooses the next target as in the cockpit, and G lets a
 gnat go at the chosen target without leaving the turret. On a gamepad the South button fires; the view, the target and
 the guided missile have no button there, in the turret as in the cockpit. The right shoulder button hails (O), in the

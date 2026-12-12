@@ -738,6 +738,54 @@ TEST(cinematic_view, the_players_choice_decides_a_view_whose_mode_is_player) {
     }
 }
 
+TEST(cinematic_view, a_choice_made_in_the_settings_holds_for_the_view_shown_at_once) {
+    using way = screens::cinematic_choice::way;
+    fight f({a_view("a", 0, -1500, 200), a_view("b", 1500, 0, 100)}, with_ships());
+    f.frames(2);
+    f.tap("key:f2");
+    ASSERT_EQ(f.screen->cinematic_shown(), 0);
+    EXPECT_TRUE(f.screen->cinematic_looks_only());
+    // Look only to steer: the keys are heard now, and the view stays.
+    f.chosen->views = way::steer;
+    f.frames(2);
+    EXPECT_EQ(f.screen->cinematic_shown(), 0);
+    EXPECT_FALSE(f.screen->cinematic_looks_only());
+    f.chosen->views = way::look;
+    f.frames(2);
+    EXPECT_TRUE(f.screen->cinematic_looks_only());
+    // Off: the view ends (the free eye with it), the cycle is empty and F2 does nothing.
+    f.chosen->views = way::off;
+    f.frames(2);
+    EXPECT_EQ(f.screen->cinematic_shown(), -1);
+    EXPECT_FALSE(f.wide().free_eye());
+    EXPECT_TRUE(f.screen->cinematic_cycle().empty());
+    f.tap("key:f2");
+    EXPECT_EQ(f.screen->cinematic_shown(), -1);
+    // And on again: F2 shows the first view.
+    f.chosen->views = way::look;
+    f.tap("key:f2");
+    EXPECT_EQ(f.screen->cinematic_shown(), 0);
+}
+
+TEST(cinematic_view, the_automatic_shots_choice_stops_the_shots_that_come_by_themselves_only) {
+    fight f({a_view("a", 0, -1500, 200, 60, cinematic_mode::look)}, with_ships());
+    f.frames(2);
+    f.chosen->automatic = false;
+    EXPECT_FALSE(f.screen->show_cinematic(0, true)) << "a shot by itself is not shown";
+    EXPECT_EQ(f.screen->cinematic_shown(), -1);
+    f.tap("key:f2");
+    EXPECT_EQ(f.screen->cinematic_shown(), 0) << "the pilot's own key still shows the view";
+    f.tap("key:f2");
+    ASSERT_EQ(f.screen->cinematic_shown(), -1);
+    f.chosen->automatic = true;
+    EXPECT_TRUE(f.screen->show_cinematic(0, true));
+    EXPECT_TRUE(f.screen->cinematic_automatic());
+    // Turned off while one is shown: it is not cut short.
+    f.chosen->automatic = false;
+    f.frames(4);
+    EXPECT_EQ(f.screen->cinematic_shown(), 0);
+}
+
 TEST(cinematic_view, the_pause_and_the_chart_and_the_cinematic_key_work_in_a_look_only_view) {
     options o = with_ships();
     o.pausable = true;

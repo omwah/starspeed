@@ -339,6 +339,11 @@ screens::cockpit_layout campaign::cockpit_layout_in_use() const {
     return screens::original_cockpit_layout();
 }
 
+bool campaign::cinematic_views_offered() const {
+    const auto views = content_->cinematic_layout();
+    return views && !views->views.empty();
+}
+
 bool campaign::view_label_offered() const {
     return common::view_label_offered(data(), cockpit_layout_in_use());
 }

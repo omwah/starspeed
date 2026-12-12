@@ -6,6 +6,9 @@
 #include <fstream>
 #include <gtest/gtest.h>
 #include <iterator>
+#include <string>
+#include <utility>
+#include <vector>
 
 using namespace starspeed::settings;
 
@@ -279,12 +282,75 @@ TEST(settings, the_view_label_is_on_unless_turned_off_and_written_only_when_off)
 }
 
 TEST(settings,
-     the_cinematic_views_are_on_look_only_with_shots_by_themselves_and_not_in_the_file_yet) {
+     the_cinematic_views_are_on_look_only_with_shots_by_themselves_and_the_usual_is_not_written) {
     const settings s;
     EXPECT_EQ(s.video.cinematic, cinematic_way::look);
     EXPECT_TRUE(s.video.cinematic_auto);
     EXPECT_EQ(to_toml(s).find("cinematic"), std::string::npos)
         << "the file of a game without the lines is as it was";
+}
+
+TEST(settings, the_cinematic_choices_are_read_checked_and_written_only_when_not_the_usual) {
+    const auto none = parse_settings("[video]\nscale = 2\n");
+    ASSERT_TRUE(none) << none.error().message;
+    EXPECT_EQ(none->video.cinematic, cinematic_way::look) << "an old file keeps the defaults";
+    EXPECT_TRUE(none->video.cinematic_auto);
+    for (const auto way : {cinematic_way::steer, cinematic_way::look, cinematic_way::off}) {
+        for (const bool automatic : {true, false}) {
+            settings s;
+            s.video.cinematic = way;
+            s.video.cinematic_auto = automatic;
+            const auto text = to_toml(s);
+            EXPECT_EQ(text.find("cinematic = ") != std::string::npos, way != cinematic_way::look)
+                << text;
+            EXPECT_EQ(text.find("cinematic_auto") != std::string::npos, !automatic) << text;
+            const auto back = parse_settings(text);
+            ASSERT_TRUE(back) << back.error().message << "\n" << text;
+            EXPECT_EQ(back->video.cinematic, way);
+            EXPECT_EQ(back->video.cinematic_auto, automatic);
+        }
+    }
+    const auto words = parse_settings("[video]\ncinematic = \"off\"\ncinematic_auto = false\n");
+    ASSERT_TRUE(words) << words.error().message;
+    EXPECT_EQ(words->video.cinematic, cinematic_way::off);
+    EXPECT_FALSE(words->video.cinematic_auto);
+    EXPECT_EQ(parse_settings("[video]\ncinematic = \"steer\"")->video.cinematic,
+              cinematic_way::steer);
+    EXPECT_EQ(cinematic_word(cinematic_way::steer), "steer");
+    EXPECT_EQ(cinematic_word(cinematic_way::look), "look");
+    EXPECT_EQ(cinematic_word(cinematic_way::off), "off");
+}
+
+TEST(settings, a_cinematic_choice_that_is_not_one_is_refused_naming_the_key) {
+    for (const auto& [text, key] : std::vector<std::pair<std::string, std::string>>{
+             {"[video]\ncinematic = \"sideways\"", "cinematic must be"},
+             {"[video]\ncinematic = \"\"", "cinematic must be"},
+             {"[video]\ncinematic = 1", "cinematic has the wrong type"},
+             {"[video]\ncinematic_auto = \"yes\"", "cinematic_auto has the wrong type"}}) {
+        const auto s = parse_settings(text);
+        ASSERT_FALSE(s) << text;
+        EXPECT_NE(s.error().message.find(key), std::string::npos) << s.error().message;
+    }
+}
+
+TEST(settings_file, the_cinematic_choices_are_written_into_the_file_and_back_again) {
+    const std::string text = "[video]\nscale = 4\n";
+    const auto before = parse_settings(text);
+    ASSERT_TRUE(before) << before.error().message;
+    auto changed = *before;
+    changed.video.cinematic = cinematic_way::off;
+    changed.video.cinematic_auto = false;
+    const auto made = edit_settings(text, *before, changed);
+    ASSERT_TRUE(made) << made.error().message;
+    const auto read = parse_settings(*made);
+    ASSERT_TRUE(read) << read.error().message;
+    EXPECT_EQ(read->video.cinematic, cinematic_way::off);
+    EXPECT_FALSE(read->video.cinematic_auto);
+    EXPECT_EQ(read->video.scale, 4);
+    const auto again = edit_settings(*made, changed, *before);
+    ASSERT_TRUE(again) << again.error().message;
+    EXPECT_EQ(parse_settings(*again)->video.cinematic, cinematic_way::look);
+    EXPECT_TRUE(parse_settings(*again)->video.cinematic_auto);
 }
 
 TEST(settings_file, turning_the_view_label_off_is_written_into_the_file_and_back_on_again) {

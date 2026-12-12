@@ -2134,10 +2134,12 @@ screen_action combat_screen::update(screen_context& ctx) {
     // (A screen that stays on top is drawn next: the original draws each frame as it is run.)
     if (action.what == screen_action::kind::none) {
         // A cinematic view ends where what is flown has changed (a craft launched, lost or
-        // recalled) or something has taken the cockpit over; the ship breaking up is watched from
-        // where the camera stood.
+        // recalled) or something has taken the cockpit over, or the player has turned the views off
+        // (the Settings over the view); the ship breaking up is watched from where the camera
+        // stood.
         if (cinematic_now_ >= 0 && !exploding() &&
-            (cinematic_blocked() || sim_->viewpoint() != cinematic_viewer_))
+            (cinematic_blocked() || sim_->viewpoint() != cinematic_viewer_ ||
+             !cinematic_possible()))
             end_cinematic();
         answer_cinematic_events();
         if (!std::exchange(cinematic_fresh_, false))
@@ -3166,6 +3168,9 @@ bool combat_screen::begin_cinematic(int index, bool automatic, bool loss) {
     if (!cinematic_possible() || index < 0 ||
         index >= static_cast<int>(assets_.cinematic->views.size()) || (exploding() && !loss) ||
         cinematic_blocked())
+        return false;
+    // (The player can turn the shots that come by themselves off.)
+    if (automatic && assets_.cinematic_chosen && !assets_.cinematic_chosen->automatic)
         return false;
     const auto& view = assets_.cinematic->views[static_cast<std::size_t>(index)];
     if (!cinematic_fits(view))

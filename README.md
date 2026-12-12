@@ -152,6 +152,9 @@ written by hand:
                            # static over the view; only written when false
     view_label = true      # a game that names the view at its top left (The Long Ebb): FORE, STARBOARD, AFT,
                            # PORT or TURRET; only written when false
+    cinematic = "look"     # a game with cinematic views (cameras outside the ship, F2 in a fight): "steer",
+                           # "look" (only look: the flying keys do nothing) or "off"; only written when not "look"
+    cinematic_auto = true  # such a game's views that come by themselves; only written when false
     detail = 3             # graphics detail in a fight (Alt-D): 3 Full; 2 Still Target (the chosen
                            # target is shown still); 1 Simple Ships (and ships in simpler shapes)
 

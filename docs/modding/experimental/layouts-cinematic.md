@@ -34,9 +34,23 @@ has no words.)
   what each one means, and when a shot does not begin, is under [Automatic shots](#automatic-shots). `dock_approach` is
   read and kept, and nothing shows it yet.
 
-Not yet: the Settings lines for the choice between steer and look only and for the shots that come by themselves (the
-program has the two choices, kept in memory with their defaults, but no menu line or settings key for them yet), the free camera and the docking
-ports' `camera`. A pack that gives these keys is read in full, and its fights show only what is listed above.
+**The player's choices.** Settings, Display has two lines in a game that has views (and none in a game that has not;
+the original games' Settings are as they were):
+
+- *Cinematic views: Steer / Look only / Off* (arrows, Return or a click go through the three, round). *Look only*, the
+  default, is what a view whose `mode` is `player` does when the pilot picks it: the flying keys do nothing. *Steer*
+  makes such a view hear the keys as the ordinary view does. *Off* gives no view: F2 does nothing, and a view shown
+  when the player turns this off (in the Settings opened over it) ends. A view whose `mode` is `steer` or `look` is as
+  it says whatever the player chose, until the player chooses *Off*.
+- *Automatic shots: On / Off*. Off stops the shots that come by themselves (the `auto` events); the pilot's own F2 is
+  not affected.
+
+The lines are in the program's own English, like the other Settings lines: a pack cannot rename them. They are kept in
+the settings file under `[video]`, as `cinematic = "steer"`, `"look"` or `"off"` (left out when `"look"`) and
+`cinematic_auto = false` (left out when true); any other word is an error naming the key, as for the other settings.
+
+Not yet: the free camera and the docking ports' `camera`. A pack that gives these keys is read in full, and its fights
+show only what is listed above.
 
 - A pack without the file has no cinematic views, no key for them and no Settings line: nothing changes.
 - Only a game whose fights are flown in the wide world may have the file (`rules/fight_world.json` says
@@ -160,7 +174,8 @@ pilot had. Each entry is `{"on": <event>, "seconds": <whole seconds>}`; `seconds
   key (the cycle goes on from the view the pilot had), Space and V.
 - An automatic shot does not start while the pilot flies a craft (except for a craft's own view) or while a hostile
   ship is within the radar's range, except for `destroyed`.
-- The player can turn automatic shots off in Settings.
+- The player can turn automatic shots off in Settings, Display, Automatic shots (`cinematic_auto = false` under
+  `[video]` in the settings file).
 
 ### What the program does today
 

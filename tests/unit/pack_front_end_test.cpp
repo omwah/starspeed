@@ -25,6 +25,7 @@
 
 #include <algorithm>
 #include <filesystem>
+#include <fstream>
 #include <functional>
 #include <gtest/gtest.h>
 #include <map>
@@ -51,13 +52,17 @@ struct pack_run {
     games::common::campaign* game = nullptr;
 
     /// Saves go to `saves`; `more` is mounted over the pack (null: nothing). With `only`, the
-    /// pack is no more than those of its files.
+    /// pack is no more than those of its files; `pack_dir` is the pack's folder (empty: the test
+    /// pack).
     explicit pack_run(std::filesystem::path saves,
                       std::unique_ptr<vfs::memory_source> more = nullptr,
-                      const std::vector<std::string>& only = {})
+                      const std::vector<std::string>& only = {},
+                      const std::filesystem::path& pack_dir = {})
         : saves_(std::move(saves)) {
         auto source =
-            vfs::directory_source::open(std::string(STARSPEED_SOURCE_DIR) + "/tests/fixtures/pack");
+            vfs::directory_source::open(pack_dir.empty() ? std::string(STARSPEED_SOURCE_DIR) +
+                                                               "/tests/fixtures/pack"
+                                                         : pack_dir.string());
         if (source && only.empty())
             files.mount("pack", std::move(*source));
         else if (source) {
@@ -640,6 +645,150 @@ TEST(pack_front_end, every_settings_line_fits_the_menus_text_area_with_a_very_lo
             EXPECT_EQ(graphics[0], "Graphics: vulkan, Card, 1.0") << "a short name is not touched";
             EXPECT_EQ(device[0], "Device: AdLib (no MT-32 ROMs)");
         }
+    }
+}
+
+namespace {
+
+/// A copy of the test pack in a folder of its own: with views in the wide world when `views` is
+/// true (a game's own rules are only read from the pack, not from what is laid over it).
+std::filesystem::path pack_copy(bool views) {
+    const auto to = fresh_dir(views ? "starspeed_pack_front_views_pack"
+                                    : "starspeed_pack_front_plain_pack");
+    std::filesystem::copy(std::string(STARSPEED_SOURCE_DIR) + "/tests/fixtures/pack", to,
+                          std::filesystem::copy_options::recursive);
+    if (views) {
+        std::filesystem::create_directories(to / "rules");
+        std::filesystem::create_directories(to / "layouts");
+        std::ofstream(to / "rules/fight_world.json") << R"({"world": "wide"})";
+        std::ofstream(to / "layouts/cinematic.json")
+            << R"({"views": [{"id": "bow", "at": [720, 1104, 360], "look_at": [0, 96, 24]}]})";
+    }
+    return to;
+}
+
+/// The labels of the lines of the menu on top.
+std::vector<std::string> labels_of(games::session& session) {
+    std::vector<std::string> out;
+    if (const auto* const menu =
+            dynamic_cast<const games::screens::cockpit_menu_screen*>(session.screens().top()))
+        for (const auto& item : menu->items())
+            out.push_back(item.label);
+    return out;
+}
+
+} // namespace
+
+TEST(pack_front_end, the_display_settings_have_the_cinematic_lines_only_in_a_game_with_views) {
+    std::vector<std::string> without_views;
+    for (const bool views : {false, true}) {
+        pack_run run(fresh_dir("starspeed_pack_front_cinematic_settings_test"), laid_out_pages(), {},
+                     pack_copy(views));
+        const auto kept = std::make_shared<games::preferences>(settings::settings{});
+        run.before_front = [&] { run.game->set_preferences(kept); };
+        ASSERT_TRUE(run.start());
+        run.press("key:space");
+        ASSERT_EQ(run.on_display(), "main_menu");
+        run.press("key:down");
+        run.press("key:return");
+        ASSERT_EQ(run.on_display(), "settings");
+        for (int i = 0; i < 3; ++i)
+            run.press("key:down"); // (Controls, Keys, Sound, then Display)
+        run.press("key:return");
+        auto lines = labels_of(*run.session);
+        ASSERT_FALSE(lines.empty());
+        if (!views) {
+            without_views = lines;
+            for (const auto& line : lines) {
+                EXPECT_FALSE(line.starts_with("Cinematic")) << line;
+                EXPECT_FALSE(line.starts_with("Automatic")) << line;
+            }
+            continue;
+        }
+        // The old lines are all there, in their order, and the two new ones follow them.
+        ASSERT_EQ(lines.size(), without_views.size() + 2);
+        EXPECT_TRUE(std::equal(without_views.begin(), without_views.end(), lines.begin()));
+        EXPECT_EQ(lines[lines.size() - 2], "Cinematic views: Look only");
+        EXPECT_EQ(lines[lines.size() - 1], "Automatic shots: On");
+        const int first = static_cast<int>(lines.size()) - 2;
+        for (int i = 0; i < first; ++i)
+            run.press("key:down");
+        // The arrows go through steer, look only and off, both ways, round.
+        const auto choice = [&] { return kept->values().video.cinematic; };
+        // (A line reads its new words a tick after it is chosen.)
+        const auto words = [&] {
+            run.session->tick();
+            run.session->draw();
+            return labels_of(*run.session);
+        };
+        using settings::cinematic_way;
+        EXPECT_EQ(choice(), cinematic_way::look);
+        run.press("key:right");
+        EXPECT_EQ(choice(), cinematic_way::off);
+        EXPECT_EQ(words()[static_cast<std::size_t>(first)], "Cinematic views: Off");
+        run.press("key:right");
+        EXPECT_EQ(choice(), cinematic_way::steer);
+        EXPECT_EQ(words()[static_cast<std::size_t>(first)], "Cinematic views: Steer");
+        run.press("key:right");
+        EXPECT_EQ(choice(), cinematic_way::look);
+        run.press("key:left");
+        EXPECT_EQ(choice(), cinematic_way::steer);
+        run.press("key:return"); // (a click or Return goes forward)
+        EXPECT_EQ(choice(), cinematic_way::look);
+        // The second line is a switch.
+        run.press("key:down");
+        EXPECT_TRUE(kept->values().video.cinematic_auto);
+        run.press("key:return");
+        EXPECT_FALSE(kept->values().video.cinematic_auto);
+        EXPECT_EQ(words().back(), "Automatic shots: Off");
+        run.press("key:left");
+        EXPECT_TRUE(kept->values().video.cinematic_auto);
+        run.press("key:right");
+        EXPECT_FALSE(kept->values().video.cinematic_auto);
+        // Every line, long names or not, is within the text area.
+        const auto* const menu = dynamic_cast<const games::screens::cockpit_menu_screen*>(
+            run.session->screens().top());
+        ASSERT_NE(menu, nullptr);
+        for (const auto& item : menu->items())
+            EXPECT_LE(render::raster::text_width(menu->font(), item.label),
+                      menu->page_layout().menu.text_w)
+                << item.label;
+        // Restore all defaults, on the first page, puts both back.
+        run.press("key:escape");
+        ASSERT_EQ(run.on_display(), "settings");
+        kept->change([](settings::settings& s) { s.video.cinematic = cinematic_way::off; });
+        run.press("key:down"); // (past Display, to Restore all defaults)
+        run.press("key:return");
+        EXPECT_EQ(choice(), cinematic_way::look);
+        EXPECT_TRUE(kept->values().video.cinematic_auto);
+    }
+}
+
+TEST(pack_front_end, the_fight_keys_page_offers_the_cinematic_key_only_in_a_game_with_views) {
+    for (const bool views : {false, true}) {
+        pack_run run(fresh_dir("starspeed_pack_front_cinematic_keys_test"), laid_out_pages(), {},
+                     pack_copy(views));
+        const auto kept = std::make_shared<games::preferences>(settings::settings{});
+        run.before_front = [&] { run.game->set_preferences(kept); };
+        ASSERT_TRUE(run.start());
+        run.press("key:space");
+        ASSERT_EQ(run.on_display(), "main_menu");
+        run.press("key:down");
+        run.press("key:return");
+        ASSERT_EQ(run.on_display(), "settings");
+        run.press("key:down"); // (Keys)
+        run.press("key:return");
+        for (int i = 0; i < 3; ++i)
+            run.press("key:down"); // (Menus, Chart, Trading, then Fight)
+        run.press("key:return");
+        bool offered = false;
+        for (const auto& line : labels_of(*run.session))
+            if (line.starts_with("Cinematic view")) {
+                offered = true;
+                EXPECT_NE(line.find("F2"), std::string::npos) << line;
+                EXPECT_NE(line.find("Pad back"), std::string::npos) << line;
+            }
+        EXPECT_EQ(offered, views);
     }
 }
 
