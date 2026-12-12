@@ -107,9 +107,9 @@ gauntlet) the cockpit's console also says once that it is aboard, on loan from w
 
 The trade page is one page (`"one_page": true` in `layouts/trade.json`): there is no second page and no Other button.
 Each of the two lists shows the items of both families, `ship` and `cargo`, in the order of `rules/items.json`, with a
-heading line for each family in light cyan (`colours.heading`, palette entry 171) in the lists' own font; a family with
+heading line for each family in teal (`colours.heading`, palette entry 168, not the cyan of the blinking mark) in the lists' own font; a family with
 nothing to show has no heading. A heading is no item: the keys, the wheel and the pointer pass over it, and it scrolls
-with its list. The one table takes parts and goods together and one deal settles them. The four buttons are Deal, Clear,
+with its list. The one table takes parts and goods together, fifteen places a side (five rows of three, the pictures drawn at 86 so they fit the pane; the rules allow fourteen), and one deal settles them; the parts are drawn first on it, whatever order they were put on in. The four buttons are Deal, Clear,
 Engine and Leave; the backdrop paints five button sockets, so the place the Other button had is left bare. The two lists
 show six rows each. A list that holds more has an arrow over and under it, lit where there is
 more that way (`scroll_arrows` of `layouts/trade.json`; the head is drawn straight over the picture, with a dark

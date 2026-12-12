@@ -1025,6 +1025,47 @@ TEST(pack_tool, a_heading_too_wide_for_a_row_of_a_trading_page_of_one_page_is_wa
     EXPECT_TRUE(short_name.empty()) << all_of(short_name);
 }
 
+TEST(pack_tool, a_heading_in_the_colour_of_the_ground_or_of_the_blinking_box_is_warned_of) {
+    for (const char* colour : {"background", "panel", "mark", "mark_alternate"}) {
+        const auto pack = trade_of_one_page(std::string("trade_one_page_heading_") + colour);
+        auto layout = nlohmann::json::parse(text_of(pack / "layouts/trade.json"));
+        layout["colours"]["heading"] = layout.at("colours").at(colour);
+        write(pack / "layouts/trade.json", layout.dump(1));
+        const auto found = check_pack(pack);
+        EXPECT_TRUE(has_problem(found, "layouts/trade.json", "colours.heading",
+                                std::string("colours.") + colour))
+            << colour << ": " << all_of(found);
+        EXPECT_FALSE(has_errors(found)) << all_of(found);
+    }
+}
+
+TEST(pack_tool, a_one_table_with_fewer_places_than_the_rules_allow_is_warned_of) {
+    const auto pack = trade_of_one_page("trade_one_page_few_places");
+    write(pack / "rules/numbers.json",
+          "{\"tank\": 200, \"component_places\": 4, \"resource_places\": 3}");
+    const auto found = check_pack(pack);
+    EXPECT_TRUE(has_problem(found, "layouts/trade.json", "page.offer", "the rules allow 7 on a side"))
+        << all_of(found);
+    EXPECT_TRUE(has_problem(found, "layouts/trade.json", "page.request", "the rules allow 7 on a side"))
+        << all_of(found);
+    // (A table as large as the rules' two together is not told of.)
+    write(pack / "rules/numbers.json",
+          "{\"tank\": 200, \"component_places\": 3, \"resource_places\": 3}");
+    const auto fitting = check_pack(pack);
+    EXPECT_TRUE(fitting.empty()) << all_of(fitting);
+}
+
+TEST(pack_tool, the_leave_word_of_a_trading_page_of_one_page_is_measured_against_its_button) {
+    const auto pack = trade_of_one_page("trade_one_page_leave_word");
+    auto layout = nlohmann::json::parse(text_of(pack / "layouts/trade.json"));
+    layout["words"]["buttons"][3] = "Leave the quay for good and all";
+    write(pack / "layouts/trade.json", layout.dump(1));
+    const auto found = check_pack(pack);
+    EXPECT_TRUE(has_problem(found, "layouts/trade.json", "words.buttons[3]", "Leave the quay"))
+        << all_of(found);
+    EXPECT_FALSE(has_errors(found)) << all_of(found);
+}
+
 // ---- The buttons a pack adds to the trading page --------------------------------------------
 
 namespace {

@@ -152,6 +152,7 @@ private:
     bool numbers_read_ = false; ///< the numbers and the list of items were read, so the content is whole
     /// The game's list of items (when the numbers were read): a page of one page has a heading for each family.
     std::shared_ptr<const games::trade::item_table> items_;
+    int component_places_ = 0, resource_places_ = 0; ///< the places a side of a table has, by the rules
     std::map<std::string, std::string> mod_dirs_; ///< each bundled mod's id, and its directory
     /// What the checks need to know of a picture of the pack.
     struct picture_facts {
@@ -324,8 +325,11 @@ private:
         games::hooks::game_data data;
         const bool numbers_read = static_cast<bool>(gp::read_pack_numbers(files_, data));
         numbers_read_ = numbers_read;
-        if (numbers_read)
+        if (numbers_read) {
             items_ = data.items;
+            component_places_ = data.numbers.component_places;
+            resource_places_ = data.numbers.resource_places;
+        }
         // (A game with fights and a ship flies its fights only with a table of launched craft: with none, every fight
         // is refused at the moment it is asked for, and nothing else says why.)
         // (A pack on the pack module that does not list its subsystems has all of them, but only one that
@@ -1201,6 +1205,37 @@ private:
             return;
         const auto& l = trading.page->page.layout;
         const std::string own = games::screens::trade_page_record_file;
+        // A heading in a colour the page also draws behind it, or round the row beneath it, is not
+        // seen: the background, the panel, and the two colours of the mark that blinks round a row.
+        const int heading = l.one_page->heading;
+        for (const auto& [name, colour] : std::vector<std::pair<std::string, int>>{
+                 {"background", l.colours.background},
+                 {"panel", l.colours.panel},
+                 {"mark", l.colours.mark},
+                 {"mark_alternate", l.colours.mark_alternate}})
+            if (colour == heading)
+                add_warning(own, "colours.heading",
+                            "is " + std::to_string(heading) + ", the same palette entry as colours." +
+                                name + ", which the page draws " +
+                                (name.starts_with("mark") ? "the blinking box round a row in"
+                                                          : "its ground in") +
+                                ": the headings would be lost in it; give them a colour of their own");
+        // The table is one table for every kind of item, and a side of it may hold what the rules'
+        // two tables would together (the parts' places and the goods'): with fewer places, a deal the
+        // session allows cannot be put on it.
+        const int needed = component_places_ + resource_places_;
+        for (const auto& [name, slots] : std::vector<std::pair<std::string, std::size_t>>{
+                 {"page.offer", l.offer_slots.size()}, {"page.request", l.request_slots.size()}})
+            if (static_cast<int>(slots) < needed)
+                add_warning(own, name,
+                            "has " + std::to_string(slots) +
+                                " places, and a page of one page has one table for every kind of "
+                                "item: the rules allow " + std::to_string(needed) +
+                                " on a side (component_places and resource_places of "
+                                "rules/numbers.json together), so a deal of that many cannot be "
+                                "put on it; give it " + std::to_string(needed) +
+                                " places or more (page.offer, page.request; \"table_tile\" draws "
+                                "the pictures smaller to fit them), or lower the rule numbers");
         const auto fonts = content().fonts(l.label_font.name);
         if (!fonts || l.label_font.index < 0 ||
             static_cast<std::size_t>(l.label_font.index) >= fonts->size())
@@ -1654,8 +1689,9 @@ private:
             static_cast<std::size_t>(std::max(l.button_font.index, 0)), fonts->size() - 1)];
         std::vector<button_word> words;
         const std::size_t stride = l.page_buttons();
-        // (The second set of buttons' words and the resources page are for a page with two tables.)
-        const bool two_tables = l.tables.size() >= 2;
+        // (The second set of buttons' words and the resources page are for a page with two tables;
+        // a page of one page has one set of words, and no tables of its own to count.)
+        const bool two_tables = !l.one_page && l.tables.size() >= 2;
         for (std::size_t set = 0; set < (two_tables ? 2u : 1u); ++set)
             for (std::size_t i = 0; i < stride && i < faces; ++i) {
                 const std::size_t at = set * stride + i;

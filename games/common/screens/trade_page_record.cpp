@@ -698,7 +698,7 @@ read_trade_page_record(std::string_view text, const std::string& file, std::size
                        {"space", "pictures", "fonts", "colours", "pieces", "items", "page",
                         "value_bar", "words", "one_page"},
                        {"shape", "values_view", "tables", "unwanted", "take_back", "scroll_arrows",
-                        "extra_buttons", "heading_align", "resources", "values"})
+                        "extra_buttons", "heading_align", "table_tile", "resources", "values"})
         : r.values_view
             ? r.object(in, "",
                        {"space", "pictures", "fonts", "colours", "pieces", "items", "page",
@@ -749,6 +749,8 @@ read_trade_page_record(std::string_view text, const std::string& file, std::size
             else if (align != "left")
                 r.refuse("heading_align", "must be \"left\" or \"centre\"");
         }
+        if (in.contains("table_tile"))
+            look.table_tile = r.number(in.at("table_tile"), "table_tile", 16, 512);
         l.one_page = look;
     }
     if (in.contains("tables")) {

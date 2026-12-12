@@ -344,9 +344,10 @@ struct play {
                 }
     }
 
-    /// Opens the trade page of a people (at an offer's table, if one is named), gives the items,
-    /// asks for the items and presses the page's accept; the page is closed after. False if the
-    /// page does not open or the deal is not made.
+    /// Opens the trade page of a people (at an offer's table, if one is named), puts the items on
+    /// the table by clicks (what is given, then what is asked for) and presses the page's accept;
+    /// the page is closed after. False if the page does not open, the table does not take an item
+    /// or the deal is not made.
     ::testing::AssertionResult deal(int species, const std::string& table,
                                     const std::vector<const char*>& give,
                                     const std::vector<const char*>& ask) {
@@ -366,15 +367,15 @@ struct play {
         if (!page)
             return ::testing::AssertionFailure() << "the trade page does not open";
         run.session->screens().push(std::move(screen));
-        auto& session = const_cast<games::trade::session&>(page->session());
-        for (const char* id : give)
-            if (session.offer(item(id)) != games::trade::status::ok)
-                return ::testing::AssertionFailure() << "cannot offer " << id;
-        for (const char* id : ask)
-            if (session.request(item(id)) != games::trade::status::ok)
-                return ::testing::AssertionFailure() << "cannot ask for " << id;
+        const auto& session = page->session();
         walk->run_ticks(2);
         const auto layout = json_of("layouts/trade.json");
+        for (const char* id : give)
+            if (!put_by_click(*walk, *page, layout, false, item(id)))
+                return ::testing::AssertionFailure() << "cannot offer " << id;
+        for (const char* id : ask)
+            if (!put_by_click(*walk, *page, layout, true, item(id)))
+                return ::testing::AssertionFailure() << "cannot ask for " << id;
         // (A button of the page is clicked: the page is one page, so goods are dealt as parts are.)
         const auto click_button = [&](std::size_t number) {
             const auto& area = layout.at("page").at("buttons")[number].at("area");

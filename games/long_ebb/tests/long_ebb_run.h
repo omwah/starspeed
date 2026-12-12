@@ -16,6 +16,7 @@
 #include "games/common/present/presentation.h"
 #include "games/common/replay.h"
 #include "games/common/screens/screens.h"
+#include "games/common/screens/trade_page.h"
 #include "games/common/session.h"
 #include "games/common/world/components.h"
 #include "games/long_ebb/long_ebb_module.h"
@@ -66,6 +67,56 @@ inline bool large_files_are_required() {
 /// A key's press or release, as the session is given it.
 inline input::input_event key(const char* code, bool down) {
     return {input::input_event::kind::button, code, down, 0, 0};
+}
+
+/// Puts one of an item on the table of an open trade page as a player does: the pointer over the
+/// list, the wheel to bring the item's line into a row, a click on the row. False if the item is
+/// not in the list or the page's table did not take it (it has only so many places).
+inline bool put_by_click(games::headless_run& walk, games::screens::original_trade_screen& page,
+                         const nlohmann::json& layout, bool asking, int item) {
+    const auto& rows = layout.at("page").at(asking ? "right_rows" : "left_rows");
+    const auto lines = asking ? page.species_lines() : page.player_lines();
+    std::size_t at = lines.size();
+    for (std::size_t i = 0; i < lines.size(); ++i)
+        if (lines[i].item == item)
+            at = i;
+    if (at == lines.size())
+        return false;
+    const auto middle = [&](std::size_t row) {
+        const auto& r = rows[row];
+        return std::pair{(r[0].get<int>() + r[2].get<int>()) / 2,
+                         (r[1].get<int>() + r[3].get<int>()) / 2};
+    };
+    const auto point = [&](std::pair<int, int> to) {
+        walk.feed({input::input_event::kind::pointer, {}, false, to.first, to.second});
+        walk.run_ticks(2);
+    };
+    const auto notch = [&](const char* code) {
+        walk.feed({input::input_event::kind::button, code, true, 0, 0});
+        walk.feed({input::input_event::kind::button, code, false, 0, 0});
+        walk.run_ticks(2);
+    };
+    const auto on_table = [&] {
+        using games::trade::category;
+        const auto& session = page.session();
+        return asking ? session.requested(category::components).size() +
+                            session.requested(category::resources).size()
+                      : session.offered(category::components).size() +
+                            session.offered(category::resources).size();
+    };
+    point(middle(0));
+    for (std::size_t i = 0; i < lines.size(); ++i)
+        notch("mouse:wheel_up");
+    const std::size_t down = at >= rows.size() ? at - rows.size() + 1 : 0;
+    for (std::size_t i = 0; i < down; ++i)
+        notch("mouse:wheel_down");
+    point(middle(at - down));
+    const auto before = on_table();
+    walk.feed({input::input_event::kind::button, "mouse:left", true, 0, 0});
+    walk.run_ticks(1);
+    walk.feed({input::input_event::kind::button, "mouse:left", false, 0, 0});
+    walk.run_ticks(2);
+    return on_table() == before + 1;
 }
 
 /// The game, run as the launcher runs a pack: its host and modules (the program's own list), its

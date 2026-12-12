@@ -44,6 +44,7 @@ item count: it may hold any number of cuts from 1 to 256, and each entry of `ite
 | `tables` | optional: the families of the page's tables, the components page's and then the resources page's (default `["components", "resources"]`; not for a page of one page) |
 | `values_view` | optional, default `true`: `false` for a page without the values view (below); a page of one page has none |
 | `one_page` | optional, default `false`: `true` for a page of one page, which lists every family of the game's items in each list under a heading, with no second page and no Other button ([below](#one-page-for-every-family)) |
+| `table_tile` | optional, for a page of one page: the size the items' pictures are drawn at on the table (their longer side, 16 to 512; scaled down from the cut), so that the places the rules allow fit the pane; clicks and the marking box follow it. Left out: as large as they are cut |
 | `heading_align` | optional, for a page of one page: `"left"` (default) draws a heading from where an item's words start, `"centre"` in the middle of its row |
 | `unwanted` | optional: `{"ramp", "text"}`, to list what the species does not buy, greyed (below) |
 | `take_back` | optional, default `false`: `true` to let an entry of the table be taken back off it (below) |
@@ -116,7 +117,7 @@ With `scroll_arrows` the page draws them: while a list holds more than its rows,
 two areas, in the colour `arrow` where there is more that way and in `dim` where there is not, on the colour `fill` if it
 is given (without it the picture shows through), and with an outline one unit wide round the head, in the colour
 `outline`, if that is given (drawn under the head, for a picture that shows through and has little contrast with the
-arrow; a dim arrow gets it too). A list that fits has none. The head is the engine room's: it is drawn in
+arrow; a dim arrow gets it too; it is kept inside the arrow's area, so a head that fills the area has no outline on that side). A list that fits has none. The head is the engine room's: it is drawn in
 the middle of the area, no higher than half the area is wide. A notch of the mouse's wheel then moves the list the
 pointer is over a row (from its first area to its last, and from its scroll bar to its far side), and a click on an arrow
 works even when the keys were used last. After either the list stays where the pointer put it until the keys are used
@@ -242,14 +243,19 @@ buttons and the values view. A pack's page may differ, by these keys, none of wh
   the table, and a list the keys have walked to the first item of a family keeps that heading in view above it.
 * **One table.** The table takes items of any family (the parts, the tank's contents and carried goods together) and one
   deal settles them: the offer is worth what the species would pay for everything on it. Its places are the page's
-  (`page.offer`, `page.request`): the parts come first on the table, then the goods.
+  (`page.offer`, `page.request`), as many a side as the layout gives, and the table takes no more than that: give it
+  at least the rules' `component_places` and `resource_places` together (`starspeed-pack check` warns of fewer; `table_tile`
+  draws the pictures smaller to make room), or a deal they allow cannot be put on it. The parts are drawn first on the table and then the goods, whatever order
+  they were put on in, and an entry is taken back by its place in that order. `"one_table"` in a `talk_prices.json` row
+  does nothing on such a page, which is always one table.
 * **No tables, resources or values.** The keys `tables`, `resources`, `values` and `values_view` (true) and the words
   `resource_title`, `resource_buttons` and `resource_count` have no meaning here and are refused, rather than ignored.
   The number of items the page's lists can show at once is `page.rows`.
 
 `starspeed-pack check` warns of a family whose heading is wider than the room a row leaves it (the narrowest row of either
 list, less `page.list_text`'s x unless the headings are centred), naming the family: a long name in `rules/items.json`
-runs past the row.
+runs past the row. It also warns when `colours.heading` is the page's `background`, `panel`, `mark` or `mark_alternate`
+(the headings are lost in the ground or under the blinking box) and when the table has fewer places than the rules' two tables together.
 
 ## What is fixed
 
@@ -262,7 +268,7 @@ and the way out. A page of one page has the deal, the clear, the engine room and
 A key the reader does not know, a value of the wrong kind, a number out of its range (places from -4096 to 4096,
 sizes from 0 to 4096, colours from 0 to 255), a list of the wrong length or a name that is not plain stops the
 launcher, which names the file and the place in it (`layouts/trade.json: page.left_rows[2][0]: must be a whole number
-from -4096 to 4096`). Every key is needed except `shape`, `tables`, `values_view`, `one_page`, `heading_align`, `take_back`, `scroll_arrows` (and its `fill` and `outline`), `extra_buttons`, `unwanted` (and its words), `words.refusals`, `words.about`,
+from -4096 to 4096`). Every key is needed except `shape`, `tables`, `values_view`, `one_page`, `heading_align`, `table_tile`, `take_back`, `scroll_arrows` (and its `fill` and `outline`), `extra_buttons`, `unwanted` (and its words), `words.refusals`, `words.about`,
 `pieces.blinked_button`, a font's `index`
 and a button's `number` (and `values` and the values view's words, which a page without the view leaves out; and
 `resources` and the resources page's words, which a page of one page leaves out, and `colours.heading`, which only a page of

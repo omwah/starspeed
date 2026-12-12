@@ -188,6 +188,9 @@ TEST(example_pack, the_trading_page_is_one_page_with_a_heading_for_each_family_a
         << said;
     EXPECT_TRUE(fs::is_regular_file(shot)) << said;
     EXPECT_NE(said.find("screen trade"), std::string::npos) << said;
+    // The deal was made, not only the page opened: the recording ends in the state a deal on this page
+    // leaves (the lamp oils are in the hold, the glassware out of it), whose hash the replay prints.
+    EXPECT_NE(said.find("state ff9eda832e626a3c"), std::string::npos) << said;
 }
 
 TEST(example_pack, the_ending_is_made_and_written_as_a_picture) {

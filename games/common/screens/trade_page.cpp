@@ -277,6 +277,7 @@ void trade_page::draw_arrows(render::renderer& r, const state& s) const {
         for (std::size_t k = 0; k < 2; ++k) {
             const auto& a = l.buttons[first + at + k].area;
             const bool up = k == 0, live = up ? offset > 0 : offset < most;
+            // (An outline stays inside the area, so with a fill it is on the fill's edge.)
             if (l.arrows->fill >= 0)
                 r.fill_rect(v, pen_of(l.arrows->fill),
                             {a.x0, a.y0, a.x1 - a.x0 + 1, a.y1 - a.y0 + 1});
@@ -286,7 +287,7 @@ void trade_page::draw_arrows(render::renderer& r, const state& s) const {
             const auto head = pen_of(live ? l.arrows->arrow : l.arrows->dim);
             if (l.arrows->outline >= 0)
                 draw_scroll_arrow_outlined(r, v, head, pen_of(l.arrows->outline), a.x0, top, a.x1,
-                                           top + high - 1, up);
+                                           top + high - 1, up, {a.x0, a.y0, a.x1, a.y1});
             else
                 draw_scroll_arrow(r, v, head, a.x0, top, a.x1, top + high - 1, up);
         }
@@ -333,14 +334,28 @@ void trade_page::draw_value_bar(render::renderer& r, const state& s, trade::cate
         light(l.colours.value_over, at);
 }
 
+std::pair<int, int> trade_page::tile_size(const content::image& picture) const {
+    const auto& l = assets_.layout;
+    const int longer = std::max(picture.width, picture.height);
+    if (!l.one_page || l.one_page->table_tile <= 0 || longer <= 0)
+        return {picture.width, picture.height};
+    const int tile = l.one_page->table_tile;
+    return {std::max(1, picture.width * tile / longer), std::max(1, picture.height * tile / longer)};
+}
+
 void trade_page::draw_table(render::renderer& r, const state& s) const {
     const auto& l = assets_.layout;
     const auto v = whole_screen(l.space);
     auto put = [&](const std::vector<place>& slots, const std::vector<int>& items) {
-        for (std::size_t i = 0; i < items.size() && i < slots.size(); ++i)
-            r.draw_sprite(v, slots[i].x, slots[i].y,
-                          pictures_[static_cast<std::size_t>(
-                              l.item_picture[static_cast<std::size_t>(items[i])])]);
+        for (std::size_t i = 0; i < items.size() && i < slots.size(); ++i) {
+            const auto& picture =
+                pictures_[static_cast<std::size_t>(l.item_picture[static_cast<std::size_t>(items[i])])];
+            const auto [w, h] = tile_size(picture);
+            if (w == picture.width && h == picture.height)
+                r.draw_sprite(v, slots[i].x, slots[i].y, picture);
+            else
+                r.draw_sprite_scaled(v, slots[i].x, slots[i].y, w, h, picture);
+        }
     };
     put(l.offer_slots, table_entries(*s.session, false));
     put(l.request_slots, table_entries(*s.session, true));
@@ -360,8 +375,8 @@ int trade_page::table_hit(const trade::session& s, bool resources, bool requeste
     for (std::size_t i = 0; i < items.size() && i < slots.size(); ++i) {
         const auto& picture =
             pictures_[static_cast<std::size_t>(l.item_picture[static_cast<std::size_t>(items[i])])];
-        if (slots[i].x <= x && x < slots[i].x + picture.width && slots[i].y <= y &&
-            y < slots[i].y + picture.height)
+        const auto [w, h] = tile_size(picture);
+        if (slots[i].x <= x && x < slots[i].x + w && slots[i].y <= y && y < slots[i].y + h)
             return static_cast<int>(i);
     }
     return -1;
@@ -384,8 +399,9 @@ void trade_page::draw_table_mark(render::renderer& r, const state& s, trade::cat
             pictures_[static_cast<std::size_t>(l.item_picture[static_cast<std::size_t>(items[i])])];
         const auto box = pen_of(s.box_alternate ? l.colours.mark_alternate : l.colours.mark);
         const auto v = whole_screen(l.space);
-        const int x0 = slots[i].x - 2, y0 = slots[i].y - 2, x1 = slots[i].x + picture.width + 1,
-                  y1 = slots[i].y + picture.height + 1;
+        const auto [w, h] = tile_size(picture);
+        const int x0 = slots[i].x - 2, y0 = slots[i].y - 2, x1 = slots[i].x + w + 1,
+                  y1 = slots[i].y + h + 1;
         r.line(v, box, x0, y0, x0, y1);
         r.line(v, box, x0, y1, x1, y1);
         r.line(v, box, x1, y1, x1, y0);

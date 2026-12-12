@@ -34,7 +34,8 @@ NUMBERS = json.load(open(os.path.join(ROOT, "rules", "numbers.json")))
 TEXT, DIM, MARK, MARK_ALT, BLACK = 14, 9, 224, 171, 1
 STEEL = 24
 SIGNAL = 168
-HEADING = 171  # (light cyan: the family headings of the trade page's lists)
+TILE = 86  # (the size the pictures of items are drawn at on the table)
+HEADING = 168  # (teal, not the blinking mark's cyan: the family headings of the trade page's lists)
 GO, STOP = 212, 220
 WHITE = 16
 FLIGHT_PATH = 239  # (free: 225 to 238 are the blinking lights', the glow's and the sky's)
@@ -60,7 +61,13 @@ def trade():
     cut = sheet["cuts"]
     ids = [i["id"] for i in ITEMS]
     assert ids == sheet["items"], "the sheet's icons are in the order of rules/items.json"
-    component_places = NUMBERS["component_places"]
+    # (The page is one table: its places are the page's, whatever kind of item is on it, so a side has
+    # the places of both of the rules' tables together: six parts and eight goods. The pane is 286 wide
+    # and 544 high on the backdrop: the pictures of the items are drawn on it at TILE, three across
+    # and five down.)
+    allowed = NUMBERS["component_places"] + NUMBERS["resource_places"]
+    table_places = 3 * 5
+    assert allowed <= table_places, "the table's pane holds three icons across and five down"
     rows, step = 6, 102
     left_x, left_y, left_w, left_h = rect(t["left_list"])
     right_x, right_y, right_w, right_h = rect(t["right_list"])
@@ -70,8 +77,8 @@ def trade():
         return [[x, left_y + step * i, x + w - 1, left_y + step * i + step - 2] for i in range(rows)]
 
     def table(x0, y0, count):
-        # two icons across (96 wide, a gap of 8), then one row of 112 for each pair
-        return [[x0 + 8 + 104 * (i % 2), y0 + 12 + 112 * (i // 2)] for i in range(count)]
+        # three tiles across (TILE wide, a gap of 8), then a row of 104 for each three
+        return [[x0 + 4 + (TILE + 8) * (i % 3), y0 + 10 + 104 * (i // 3)] for i in range(count)]
 
     offer_x, offer_y = d(t["offer"][0]), d(t["offer"][1])
     request_x, request_y = d(t["request"][0]), d(t["request"][1])
@@ -102,6 +109,8 @@ def trade():
         # (One page: every family of rules/items.json in each list under a heading, one table, no
         # other table's page and no button for it.)
         "one_page": True,
+        # (The items' pictures are drawn on the table smaller than they are, to hold the places.)
+        "table_tile": TILE,
         # (Everything aboard that is loose is listed; what these people do not buy is greyed: its
         # picture in the dark half of the grey ramp, its words dim.)
         "unwanted": {"ramp": [3, 4, 5, 6, 7, 8, 9], "text": DIM},
@@ -137,8 +146,8 @@ def trade():
             "left_rows": row_corners(left_x, left_w),
             "right_rows": row_corners(right_x, right_w),
             "list_text": [108, 32],
-            "offer": table(offer_x, offer_y, component_places),
-            "request": table(request_x, request_y, component_places),
+            "offer": table(offer_x, offer_y, table_places),
+            "request": table(request_x, request_y, table_places),
             "table_line": [mid, d(t["offer"][1]), mid, d(t["offer"][1] + t["offer"][3]) - 1],
             "buttons": buttons,
             "button_moves": moves,

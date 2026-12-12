@@ -16,6 +16,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace starspeed::games::screens {
@@ -170,6 +171,9 @@ public:
     /// What is on a side of the table: the parts and then the goods on a page of one page, else the
     /// components' table (the page that is up has the table).
     std::vector<int> table_entries(const trade::session& s, bool requested) const;
+    /// The size an item's picture is drawn at on the table: its own, or (a page of one page with
+    /// `table_tile`) scaled so that its longer side is that.
+    std::pair<int, int> tile_size(const content::image& picture) const;
     /// The place of the table, on the side asked for (`requested`), whose entry's picture the
     /// point is on, of the table of the components or of the resources; -1 for none.
     int table_hit(const trade::session& s, bool resources, bool requested, int x, int y) const;

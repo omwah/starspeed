@@ -421,6 +421,8 @@ json record_json(const trade_page::assets& a) {
         out["colours"]["heading"] = l.one_page->heading;
         if (l.one_page->centred)
             out["heading_align"] = "centre";
+        if (l.one_page->table_tile > 0)
+            out["table_tile"] = l.one_page->table_tile;
         out.erase("tables");
         out.erase("resources");
         for (const char* key : {"resource_title", "resource_buttons", "resource_count"})
@@ -1144,7 +1146,9 @@ public:
               const std::function<void(trade_page::assets&)>& change = {})
         : drawing_(k), cargo_{std::move(goods), 100, 10} {
         auto assets = test_assets(std::move(layout));
-        // (Each colour of the page is one of its own in the picture, red the colour's number.)
+        // (Each colour of the page is one of its own in the picture, red the colour's number. The
+        // palette is read when the page is made, and `pixels_in`, which most tests end in, reads the
+        // colours back from it: so every run is given it, though a test that does not draw ignores it.)
         for (std::size_t i = 0; i < 256; ++i)
             assets.palette.colors[i] = {static_cast<std::uint8_t>(i), 7, 99};
         if (change)
@@ -2809,7 +2813,20 @@ TEST(trade_page_record, a_page_may_be_one_page_and_is_then_read_without_a_second
                     "page.buttons: must be a list of 8"));
     EXPECT_TRUE(one([](json& j) { j["words"]["buttons"].push_back("B"); },
                     "words.buttons: must be a list of 4"));
+    // The size of the table's pictures: a whole number from 16 to 512, read and written back.
+    auto tiled = good;
+    tiled["table_tile"] = 40;
+    const auto tiled_read =
+        games::screens::read_trade_page_record(tiled.dump(), "layouts/trade.json", 14);
+    ASSERT_TRUE(tiled_read) << tiled_read.error().message;
+    EXPECT_EQ(tiled_read->layout.one_page->table_tile, 40);
+    EXPECT_EQ(record_json(*tiled_read), tiled);
+    EXPECT_EQ(read->layout.one_page->table_tile, 0) << "left out: as the pictures are";
+    for (const auto& bad : {json(15), json(513), json("big"), json(20.5), json(true)})
+        EXPECT_TRUE(one([&](json& j) { j["table_tile"] = bad; }, "table_tile")) << bad;
     // The keys of the one page mean nothing to a page of two.
+    EXPECT_TRUE(refused(two, [](json& j) { j["table_tile"] = 40; },
+                        "there is nothing called 'table_tile'", 23));
     EXPECT_TRUE(refused(two, [](json& j) { j["heading_align"] = "left"; },
                         "there is nothing called 'heading_align'", 23));
     EXPECT_TRUE(refused(two, [](json& j) { j["colours"]["heading"] = 3; },
@@ -2843,6 +2860,7 @@ TEST(trade_page_record, the_schema_names_every_key_of_a_page_of_one_page) {
     }
     EXPECT_TRUE(schema.at("properties").contains("one_page"));
     EXPECT_TRUE(schema.at("properties").contains("heading_align"));
+    EXPECT_TRUE(schema.at("properties").contains("table_tile"));
 }
 
 TEST(trade_layout, a_page_of_one_page_lists_every_family_under_a_heading_in_each_list) {
@@ -3083,6 +3101,57 @@ TEST(trade_layout, the_table_of_a_page_of_one_page_has_the_places_the_layout_dra
         run.notch("mouse:wheel_down");
     run.click(middle(l.left_slots[5]));
     EXPECT_TRUE(run.trade().offered(r).empty());
+}
+
+TEST(trade_layout, the_pictures_of_the_table_of_a_page_of_one_page_are_drawn_at_the_tile_size) {
+    auto l = one_page_layout();
+    l.one_page->table_tile = 8; // (the pictures are 16 by 16)
+    trade_run run(l, traded_at_one(), 1, held_times(3));
+    run.click(middle(l.left_slots[1]));
+    const auto c = games::trade::category::components;
+    ASSERT_EQ(run.trade().offered(c).size(), 1u);
+    const auto& slot = l.offer_slots[0];
+    const auto& page = run.page();
+    // Over the tile it is hit, past the tile (still inside the picture's own size) it is not, and
+    // a click there leaves the item on the table.
+    EXPECT_EQ(page.table_hit(run.trade(), false, false, slot.x + 4, slot.y + 4), 0);
+    EXPECT_EQ(page.table_hit(run.trade(), false, false, slot.x + 7, slot.y + 7), 0);
+    EXPECT_EQ(page.table_hit(run.trade(), false, false, slot.x + 8, slot.y + 4), -1);
+    EXPECT_EQ(page.table_hit(run.trade(), false, false, slot.x + 12, slot.y + 12), -1);
+    run.click({slot.x + 12, slot.y + 12});
+    EXPECT_EQ(run.trade().offered(c).size(), 1u);
+    run.click({slot.x + 4, slot.y + 4});
+    EXPECT_TRUE(run.trade().offered(c).empty()) << "a click on the tile takes it back";
+    // Without a tile size the whole 16 by 16 picture is the place.
+    auto whole = one_page_layout();
+    trade_run full(whole, traded_at_one(), 1, held_times(3));
+    full.click(middle(whole.left_slots[1]));
+    EXPECT_EQ(full.page().table_hit(full.trade(), false, false, whole.offer_slots[0].x + 12,
+                                    whole.offer_slots[0].y + 12),
+              0);
+}
+
+TEST(trade_layout, an_arrow_whose_head_fills_its_area_has_no_outline_outside_it) {
+    // A head as tall as its area, with an outline and a fill: the outline stays in the area (the
+    // fill's edge), it does not run one unit past.
+    auto l = arrowed_layout();
+    l.arrows->outline = arrow_edge;
+    // (Areas two units across and high: the head is a row as wide as the area.)
+    for (const std::size_t k : {6u, 7u, 8u, 9u})
+        l.buttons[k].area = {l.buttons[k].area.x0, l.buttons[k].area.y0, l.buttons[k].area.x0 + 1,
+                             l.buttons[k].area.y0 + 1};
+    const trade_page outlined(test_assets(l));
+    const auto prices = everything();
+    const auto held = lots();
+    for (const std::size_t k : {6u, 7u, 8u, 9u}) {
+        const auto& area = l.buttons[k].area;
+        const games::screens::trade_page_cut above{area.x0 - 2, area.y0 - 2, area.x1 + 2, area.y0 - 1},
+            below{area.x0 - 2, area.y1 + 1, area.x1 + 2, area.y1 + 2},
+            left{area.x0 - 2, area.y0 - 2, area.x0 - 1, area.y1 + 2},
+            right{area.x1 + 1, area.y0 - 2, area.x1 + 2, area.y1 + 2};
+        for (const auto& outside : {above, below, left, right})
+            EXPECT_EQ(pixels_of(outlined, prices, held, 0, outside, arrow_edge), 0) << k;
+    }
 }
 
 TEST(trade_layout, a_long_list_of_a_page_of_one_page_scrolls_with_its_headings_in_it) {

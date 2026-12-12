@@ -39,6 +39,16 @@ fs::path copy_of(const std::string& name, const std::string& example = "small-tr
     return to;
 }
 
+/// A copy of the small-trade example whose trading page is of two pages (its tables, the resources
+/// page and the other-table button), as the example's was before it became one page: for the checks
+/// of what only that kind of page has.
+fs::path copy_of_two_pages(const std::string& name) {
+    const auto pack = copy_of(name);
+    fs::copy_file(source / "tests/fixtures/layouts/small_trade_two_pages.json",
+                  pack / "layouts/trade.json", fs::copy_options::overwrite_existing);
+    return pack;
+}
+
 /// Changes the JSON file `file` of `pack` by `change`.
 void edit(const fs::path& pack, const std::string& file, const std::function<void(json&)>& change) {
     json in;
@@ -110,7 +120,7 @@ TEST(pack_cuts_check, the_examples_say_nothing_of_their_cuts) {
 // ---- the trading page
 
 TEST(pack_cuts_check, button_pieces_that_are_not_the_size_of_the_buttons_are_a_warning) {
-    const auto pack = copy_of("cuts_buttons");
+    const auto pack = copy_of_two_pages("cuts_buttons");
     edit(pack, "layouts/trade.json", [](json& in) {
         in["pieces"]["button"] = {0, 40, 28, 28};
         in["pieces"]["marked_button"] = {64, 40, 28, 28};
@@ -213,7 +223,7 @@ TEST(pack_cuts_check, a_sheet_much_larger_than_what_is_cut_from_it_is_a_warning)
 }
 
 TEST(pack_cuts_check, a_button_word_wider_than_its_button_is_a_warning) {
-    const auto pack = copy_of("cuts_label");
+    const auto pack = copy_of_two_pages("cuts_label");
     edit(pack, "layouts/trade.json", [](json& in) {
         in["words"]["buttons"][0] = "Deal with everything on the table";
         in["words"]["resource_buttons"][2] = "Back to the components";
@@ -315,7 +325,7 @@ void with_values_view(json& in) {
 }
 
 TEST(pack_cuts_check, the_values_views_words_are_measured_on_the_buttons_they_are_drawn_on) {
-    const auto pack = copy_of("cuts_values");
+    const auto pack = copy_of_two_pages("cuts_values");
     edit(pack, "layouts/trade.json", with_values_view);
     const auto good = lines_of(pack);
     // (a layout with the view is judged with no word out of its button)
@@ -333,7 +343,7 @@ TEST(pack_cuts_check, the_values_views_words_are_measured_on_the_buttons_they_ar
 }
 
 TEST(pack_cuts_check, the_resources_pages_right_column_does_not_hold_the_held_format) {
-    const auto pack = copy_of("cuts_resource_column");
+    const auto pack = copy_of_two_pages("cuts_resource_column");
     edit(pack, "layouts/trade.json",
          [](json& in) { in["resources"]["right_clear"] = {440, 64, 40, 204}; });
     const auto lines = lines_of(pack);

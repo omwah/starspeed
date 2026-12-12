@@ -20,7 +20,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "README.md"
 generator = "hand-written"
-sha256 = "b7cfaa3a6bec41bb463718759250711194ec4d92342824d51bbf8a1e79c8ddd0"
+sha256 = "608a008a0f55f34857f61c30e35575ac042b0d8ee94e85d030adcd0f0002456b"
 licence = "CC0-1.0"
 
 [[file]]
@@ -383,7 +383,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "rules/numbers.json"
 generator = "hand-written"
-sha256 = "f8d562a723b0977b9fb61666cb01981d1f502acb1f169b0a6c0fe5906c5d4da9"
+sha256 = "d0cad6a0c45ce636af3350750d1c68ed59b424e563e29c5ad8e571b80caf89a9"
 licence = "CC0-1.0"
 
 [[file]]

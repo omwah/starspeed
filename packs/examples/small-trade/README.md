@@ -76,7 +76,8 @@ The page is one page (`"one_page": true` in `layouts/trade.json`): there is no s
 the two lists shows the items of every family of `rules/items.json`, `ship` and `cargo`, under a heading for each (in
 the colour `colours.heading`, from where an item's words start); a family with nothing to show has no heading. The
 keys, the wheel and the pointer pass over a heading, which scrolls with its list, and the one table takes fuel and
-goods together and settles them in one deal. The four buttons are Deal, Clear, the engine room (without a word, as there
+goods together and settles them in one deal. Its six places a side are the places `rules/numbers.json` gives the two
+kinds of item together (3 and 3): the check warns when a side of the table has fewer places than the rules allow. The four buttons are Deal, Clear, the engine room (without a word, as there
 is no engine room) and Leave. A list of more lines than its six rows has an arrow over and under it
 (`scroll_arrows`, drawn straight over the picture with a dark outline of palette entry 216). (A pack that gives no layout of
 its own gets a page like this too, and may add buttons to it: see [`small-flight`](../small-flight/README.md) and

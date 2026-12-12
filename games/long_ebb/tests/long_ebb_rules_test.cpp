@@ -727,33 +727,48 @@ TEST(long_ebb_rules, a_loan_is_paid_with_ice_or_with_parts_on_the_one_table_and_
         EXPECT_EQ(data.items->category_of(item(id)), games::trade::category::resources) << id;
     EXPECT_EQ(data.items->category_of(item("seed_case")), games::trade::category::components);
     // The page is one page with one table (parts and goods settle in one deal): a seed case (five)
-    // does not pay for a loan (nine), seven ice (fourteen) does, and so do parts worth enough.
+    // does not pay for a loan (fourteen), seven ice (fourteen) does, and so do two Ebb clocks
+    // (sixteen). Everything is put on the table by clicks, as a player does it, so the table must
+    // have the places: seven ice are seven places.
     auto view = game.view();
     view.cargo().add(item("star_compass"), 2);
     view.cargo().add(item("ballast_ice"), 7);
-    auto* const page = open_trade(game, 2);
+    view.cargo().add(item("seed_case"), 1);
+    auto* page = open_trade(game, 2);
     ASSERT_NE(page, nullptr);
-    auto& session = const_cast<games::trade::session&>(page->session());
+    game.walk->run_ticks(2);
+    const auto layout = nlohmann::json::parse(text_of("layouts/trade.json"));
+    const auto accept = middle_of(layout.at("page").at("buttons")[0].at("area"));
+    const auto& session = page->session();
+    using games::trade::category;
     EXPECT_TRUE(session.one_table());
-    EXPECT_EQ(session.offer(item("seed_case")), games::trade::status::ok);
-    EXPECT_EQ(session.request(item("tide_chart")), games::trade::status::ok);
-    EXPECT_FALSE(session.acceptable(games::trade::category::resources));
-    EXPECT_FALSE(session.acceptable(games::trade::category::components));
-    EXPECT_FALSE(session.accept(games::trade::category::resources).accepted);
-    session.cancel(games::trade::category::components);
-    session.cancel(games::trade::category::resources);
+    EXPECT_TRUE(put_by_click(*game.walk, *page, layout, false, item("seed_case")));
+    EXPECT_TRUE(put_by_click(*game.walk, *page, layout, true, item("tide_chart")));
+    EXPECT_FALSE(session.acceptable(category::resources));
+    EXPECT_FALSE(session.acceptable(category::components));
+    click(*game.walk, accept);
+    EXPECT_EQ(game.run.game->hold_count_of("tide_chart").value_or(0), 0) << "five does not pay";
+    game.run.session->screens().pop();
+    page = open_trade(game, 2);
+    ASSERT_NE(page, nullptr);
+    game.walk->run_ticks(2);
     for (int i = 0; i < 7; ++i)
-        EXPECT_EQ(session.offer(item("ballast_ice")), games::trade::status::ok);
-    EXPECT_EQ(session.request(item("tide_chart")), games::trade::status::ok);
-    EXPECT_TRUE(session.acceptable(games::trade::category::resources)) << "seven ice, fourteen";
-    session.cancel(games::trade::category::resources);
-    EXPECT_EQ(session.offer(item("star_compass")), games::trade::status::ok);
-    EXPECT_EQ(session.offer(item("star_compass")), games::trade::status::ok);
-    EXPECT_EQ(session.request(item("tide_chart")), games::trade::status::ok);
-    EXPECT_TRUE(session.acceptable(games::trade::category::components))
-        << "two Ebb clocks, ten, on the one table too";
-    session.cancel(games::trade::category::components);
-    session.cancel(games::trade::category::resources);
+        EXPECT_TRUE(put_by_click(*game.walk, *page, layout, false, item("ballast_ice"))) << i;
+    EXPECT_TRUE(put_by_click(*game.walk, *page, layout, true, item("tide_chart")));
+    EXPECT_EQ(page->session().offered(category::resources).size(), 7u);
+    EXPECT_TRUE(page->session().acceptable(category::resources)) << "seven ice, fourteen";
+    click(*game.walk, accept);
+    EXPECT_EQ(game.run.game->hold_count_of("tide_chart"), std::optional<long long>(1));
+    EXPECT_EQ(game.run.game->hold_count_of("ballast_ice").value_or(0), 0);
+    game.run.session->screens().pop();
+    // Parts pay as well: two Ebb clocks, sixteen, on the one table too.
+    page = open_trade(game, 2);
+    ASSERT_NE(page, nullptr);
+    game.walk->run_ticks(2);
+    EXPECT_TRUE(put_by_click(*game.walk, *page, layout, false, item("star_compass")));
+    EXPECT_TRUE(put_by_click(*game.walk, *page, layout, false, item("star_compass")));
+    EXPECT_TRUE(put_by_click(*game.walk, *page, layout, true, item("tide_chart")));
+    EXPECT_TRUE(page->session().acceptable(category::components));
     game.run.session->screens().pop();
     // Through the offer the same loan is paid with parts, two Ebb clocks (ten) for the chart
     // (nine), and settles whole: the hold shows the loan and, of the three Ebb clocks it had, the
@@ -767,10 +782,9 @@ TEST(long_ebb_rules, a_loan_is_paid_with_ice_or_with_parts_on_the_one_table_and_
     EXPECT_EQ(joined.request(item("tide_chart")), games::trade::status::ok);
     EXPECT_TRUE(joined.acceptable(games::trade::category::components));
     game.walk->run_ticks(2);
-    const auto layout = nlohmann::json::parse(text_of("layouts/trade.json"));
     click(*game.walk, middle_of(layout.at("page").at("buttons")[0].at("area")));
     EXPECT_EQ(game.run.game->hold_count_of("star_compass"), std::optional<long long>(1));
-    EXPECT_EQ(game.run.game->hold_count_of("tide_chart"), std::optional<long long>(1));
+    EXPECT_EQ(game.run.game->hold_count_of("tide_chart"), std::optional<long long>(2));
 }
 
 TEST(long_ebb_rules, a_conversations_offer_trades_at_its_own_row_of_the_species) {
@@ -2049,8 +2063,10 @@ TEST(long_ebb_rules, the_trade_page_is_one_page_with_a_heading_for_each_family_a
         EXPECT_FALSE(layout.contains(gone)) << gone;
     for (const char* gone : {"resource_title", "resource_buttons", "resource_count"})
         EXPECT_FALSE(layout.at("words").contains(gone)) << gone;
-    EXPECT_EQ(layout.at("colours").at("heading").get<int>(), 171)
-        << "the light cyan of the palette: (89, 189, 197)";
+    // The teal of the palette, (13, 140, 157): not the light cyan of the box that blinks round a row
+    // (colours.mark_alternate), under which a heading would be lost.
+    EXPECT_EQ(layout.at("colours").at("heading").get<int>(), 168);
+    EXPECT_NE(layout.at("colours").at("heading"), layout.at("colours").at("mark_alternate"));
     const auto& rows = layout.at("page").at("left_rows");
     const auto& far_rows = layout.at("page").at("right_rows");
     const auto& data = game.run.host->data();
@@ -2089,22 +2105,52 @@ TEST(long_ebb_rules, the_trade_page_is_one_page_with_a_heading_for_each_family_a
             return std::array<int, 4>{r[0].get<int>() + 108, r[1].get<int>(), r[0].get<int>() + 400,
                                       r[3].get<int>()};
         };
-        EXPECT_GT(pixels_of_rgb(rest, in_row(rows, 0), 89, 189, 197), 30) << name;
-        EXPECT_GT(pixels_of_rgb(rest, in_row(far_rows, 0), 89, 189, 197), 30) << name;
-        EXPECT_EQ(pixels_of_rgb(rest, in_row(rows, 1), 89, 189, 197), 0) << name;
+        EXPECT_GT(pixels_of_rgb(rest, in_row(rows, 0), 13, 140, 157), 30) << name;
+        EXPECT_GT(pixels_of_rgb(rest, in_row(far_rows, 0), 13, 140, 157), 30) << name;
+        // (and not on the rows under them, through the whole blink of the box round a row)
+        for (int tick = 0; tick < 14; ++tick) {
+            EXPECT_EQ(pixels_of_rgb(game.walk->picture(), in_row(rows, 1), 13, 140, 157), 0)
+                << name << " tick " << tick;
+            game.walk->run_ticks(1);
+        }
+        const auto still = game.walk->picture(); // (the page after the blink)
         // The place of the old button is bare: nothing is drawn there, and a click there does
         // nothing.
         for (int y = socket[1] + 20; y < socket[3] - 20; ++y)
             for (int x = socket[0] + 20; x < socket[2] - 20; ++x)
-                EXPECT_FALSE(is_light(rest, x, y)) << name << " " << x << "," << y;
+                EXPECT_FALSE(is_light(still, x, y)) << name << " " << x << "," << y;
         click(*game.walk, {(socket[0] + socket[2]) / 2, (socket[1] + socket[3]) / 2});
         EXPECT_EQ(game.walk->screen_name(), "trade") << name;
         const auto after = game.walk->picture();
-        EXPECT_TRUE(same_over(rest, after, {0, 100, 1920, 1000})) << name << " a click there";
+        EXPECT_TRUE(same_over(still, after, {0, 100, 1920, 1000})) << name << " a click there";
         game.run.session->screens().pop();
-        ++number;
+        if (!::testing::Test::HasFailure())
+            ++number; // (a page is counted only when every check above held)
     }
+    EXPECT_EQ(number, static_cast<int>(trade_pages.size()));
     EXPECT_EQ(number, 6);
+    // A full table: seven ice (the loan's price) are seven places of the one table, put there by
+    // clicks, and a side has the places of both of the rules' tables, six parts and eight goods.
+    {
+        auto view = game.view();
+        view.cargo().add(data.items->find("ballast_ice"), 7);
+        auto* const full = open_trade(game, 2);
+        ASSERT_NE(full, nullptr);
+        game.walk->run_ticks(3);
+        const auto places = static_cast<std::size_t>(data.numbers.component_places +
+                                                     data.numbers.resource_places);
+        EXPECT_GE(layout.at("page").at("offer").size(), places);
+        EXPECT_GE(layout.at("page").at("request").size(), places);
+        for (int i = 0; i < 7; ++i)
+            ASSERT_TRUE(put_by_click(*game.walk, *full, layout, false,
+                                     data.items->find("ballast_ice")))
+                << i;
+        ASSERT_TRUE(put_by_click(*game.walk, *full, layout, true, data.items->find("tide_chart")));
+        game.walk->run_ticks(3);
+        keep_shot(game.walk->picture(), "trade_full_table_seven_ice");
+        EXPECT_TRUE(full->session().acceptable(games::trade::category::resources));
+        game.run.session->screens().pop();
+    }
     // Every heading's words fit the row it is drawn in, from where an item's words start.
     render::indexed_renderer measure;
     auto* const page = open_trade(game, 2);

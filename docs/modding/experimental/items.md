@@ -32,7 +32,10 @@ at most one `tank` and at most one `currency` (not the tank's).
 contents is never held or offered. A game with no `tank` item has no fuel to ask for.
 
 **The tables of a deal.** The `fitted` and `tank` items are on the components table, the `carried` ones on the
-resources table (each deal is within one table, unless an offer's row asks for `one_table`); each side has the places the rule numbers give.
+resources table. On the original pages and on a page of two pages each deal is within one table, unless an offer's
+row asks for `one_table`, and each side has the places the rule numbers give. A page of one page
+([`one_page`](layouts-trade.md#one-page-for-every-family)) and the default page have one table for every kind of
+item and one deal for all of it, always.
 
 ## What follows the list
 
@@ -44,7 +47,8 @@ resources table (each deal is within one table, unless an offer's row asks for `
   trade page with, each written as a row of `prices.json`. A page opened by an offer's name (the screen argument
   `table`) trades at that row in place of the species' own. A row may say `"one_table": true`: the page then
   makes the parts-and-stores table and the resources table one deal (what is on both is offered, requested, judged and
-  settled together), so a request of one category may be paid with items of the other. Ordinary pages never do. It must
+  settled together), so a request of one category may be paid with items of the other. Ordinary pages of two pages never
+  do; a page of one page and the default page always do, so there the key changes nothing. It must
   come after the items. A table's name is 1 to 32 characters of `a` to `z`, `0` to `9` and `_`, and a game with its own
   rules must give every table that its conversations open (`trade_special:<name>`): one that is missing stops the launcher,
   naming the dialog file and the name.

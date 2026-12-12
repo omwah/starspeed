@@ -112,6 +112,9 @@ struct trade_page_layout {
     struct one_page_look {
         int heading = 0;
         bool centred = false;
+        /// The size the pictures of items are drawn at on the table (their longer side; 0: as the
+        /// pictures are), so that a table holds as many places as the rules allow.
+        int table_tile = 0;
     };
     std::optional<one_page_look> one_page;
     /// The page's buttons, not counting the lists' four scroll arrows: the deal, the clear, the
