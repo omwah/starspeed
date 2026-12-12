@@ -476,7 +476,8 @@ core::result<screens::chart_layout> read_chart_layout(std::string_view text,
         }
         if (const auto tide = map->find("tide"); tide != map->end()) {
             const std::string here = w + ".tide";
-            auto& t = m.tide.emplace();
+            m.tide = chart_layout::map_look::tide_look{};
+            auto& t = *m.tide;
             if (!r.keys(*tide, {"colour", "spacing", "picture"}, here) ||
                 !r.number(*tide, "colour", 0, 255, t.colour, here, true) ||
                 !r.number(*tide, "spacing", 2, 256, t.spacing, here) ||
@@ -486,7 +487,8 @@ core::result<screens::chart_layout> read_chart_layout(std::string_view text,
         }
         if (const auto dim = map->find("dim"); dim != map->end()) {
             const std::string here = w + ".dim";
-            auto& d = m.dim.emplace();
+            m.dim = chart_layout::map_look::dim_look{};
+            auto& d = *m.dim;
             if (!r.keys(*dim, {"picture", "reach"}, here) ||
                 !r.words(*dim, "picture", d.picture, here, true, true) ||
                 !r.number(*dim, "reach", 1, most, d.reach, here))
@@ -494,7 +496,8 @@ core::result<screens::chart_layout> read_chart_layout(std::string_view text,
         }
         if (const auto dial = map->find("dial"); dial != map->end()) {
             const std::string here = w + ".dial";
-            auto& d = m.dial.emplace();
+            m.dial = chart_layout::map_look::dial_look{};
+            auto& d = *m.dial;
             if (!r.keys(*dial, {"x", "y", "sheet", "frame", "frames", "columns", "source", "full"},
                         here) ||
                 !r.number(*dial, "x", 0, most - 1, d.at.x, here, true) ||

@@ -41,7 +41,8 @@ public:
     bool optional_place(const json& from, std::string_view key, std::optional<layout::place>& out) {
         if (!from.contains(key))
             return true;
-        return place(from, key, out.emplace());
+        out = layout::place{};
+        return place(from, key, *out);
     }
 
     /// Reads `{"x", "width", "y"}` at `title`.
