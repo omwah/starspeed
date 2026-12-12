@@ -8,7 +8,7 @@ The program code in this directory (long_ebb_module.cpp and long_ebb_module.h, t
 scripts in tools/ that make and check the files) is licensed as the rest of the Starspeed repository is:
 see the LICENSE file at the top of the repository (MIT).
 
-ASSETS.toml lists every file of this directory with the licence it is under, what made it and its SHA-256.
+ASSETS.toml lists every picture, model, sound and piece of music of this directory with the licence it is under, what made it and its SHA-256.
 
 ----------------------------------------------------------------------------------------------------
 

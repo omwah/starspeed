@@ -2,8 +2,8 @@
 
 Everything here is made by the scripts beside this file, from nothing but their own code, the stroke lists in
 `strokes/` and the palette. It is all dedicated to the public domain (CC0 1.0). Paths below are from the game's
-directory. Renders go to `tools/build/`, which is not kept: delete it before `tools/assets_ledger.py` and the
-provenance check, which list every file in the game's directory.
+directory. Renders go to `tools/build/`, which is not kept (and which the ledgers do not look at: the provenance
+ledger lists only the art and audio files, which `tools/art_and_audio.toml` names by directory and extension).
 
 ## Rebuilding
 

@@ -1,9 +1,13 @@
 """Checks the ledgers: every listed file has the hash written, and nothing is unlisted.
 
-    python3 tools/check_ledger.py [area ...]
+    python3 tools/check_ledger.py [area ... | assets]
 
-With no areas every ledger/*.toml is checked. A ledger may name `directories`: every file under
-one of them must be listed in it. Standard library only. Exits 1 on any failure.
+With no arguments every ledger/*.toml and ASSETS.toml are checked. A ledger may name `directories`: every
+file under one of them must be listed in it. `assets` checks ASSETS.toml, the provenance ledger: every art
+and audio file (tools/art_and_audio.toml says which) is listed once with the hash it has, and a listed file
+is there, is art or audio, and has a generator and an allowed licence. Files that are not art or audio
+(tests, tools, documents, layouts, rules, words) are not in it and are not looked at. Standard library
+only. Exits 1 on any failure.
 """
 
 import hashlib
@@ -13,7 +17,12 @@ import sys
 sys.dont_write_bytecode = True
 import tomllib
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+sys.path.insert(0, HERE)
+import art_and_audio  # noqa: E402
+
+PROVENANCE = "ASSETS.toml"
 NEEDED = ("path", "generator", "command", "inputs", "sha256", "licence")
 
 
@@ -57,11 +66,44 @@ def check(area):
     return [area + ": " + p for p in problems]
 
 
+def check_assets():
+    """ASSETS.toml against the art and audio files that are there now."""
+    problems = []
+    with open(os.path.join(ROOT, PROVENANCE), "rb") as f:
+        ledger = tomllib.load(f)
+    allowed = ledger.get("ledger", {}).get("allowed", [])
+    table = art_and_audio.rules()
+    listed = {}
+    for entry in ledger.get("file", []):
+        path = entry.get("path", "?")
+        if path in listed:
+            problems.append(path + ": listed twice")
+        listed[path] = entry
+        if not art_and_audio.is_art_or_audio(path, table):
+            problems.append(path + ": listed, and is not art or audio")
+        full = os.path.join(ROOT, path)
+        if not os.path.isfile(full):
+            problems.append(path + ": listed, and not there")
+        else:
+            with open(full, "rb") as f:
+                if hashlib.sha256(f.read()).hexdigest() != entry.get("sha256"):
+                    problems.append(path + ": hash differs from the ledger")
+        if not entry.get("generator"):
+            problems.append(path + ": says nothing of what made it")
+        if entry.get("licence") not in allowed:
+            problems.append(path + ": licence is not one the ledger allows")
+    for path in art_and_audio.files(ROOT):
+        if path not in listed:
+            problems.append(path + ": art or audio, and not listed")
+    print("%s: %d files, %s" % (PROVENANCE, len(listed), "ok" if not problems else "%d problems" % len(problems)))
+    return ["%s: %s" % (PROVENANCE, p) for p in problems]
+
+
 def main():
-    areas = sys.argv[1:] or sorted(n[:-5] for n in os.listdir(os.path.join(ROOT, "ledger")) if n.endswith(".toml"))
+    areas = sys.argv[1:] or sorted(n[:-5] for n in os.listdir(os.path.join(ROOT, "ledger")) if n.endswith(".toml")) + ["assets"]
     problems = []
     for area in areas:
-        problems += check(area)
+        problems += check_assets() if area == "assets" else check(area)
     for p in problems:
         print("FAIL", p)
     sys.exit(1 if problems else 0)

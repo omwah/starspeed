@@ -432,10 +432,11 @@ To look at the game without a window:
 ## Checking it
 
     starspeed-pack check games/long_ebb
-    starspeed-pack check games/long_ebb --provenance games/long_ebb/ASSETS.toml
+    python3 tools/check_ledger.py
 
-The first reads every file as the game reads it; the second compares every file with `ASSETS.toml`. The unit tests
-(`games/long_ebb/tests/`) run both, and start the game headless to its menu and its chart.
+The first reads every file as the game reads it; the second compares every picture, model and sound with
+`ASSETS.toml` (and the area ledgers with their files). The unit tests (`games/long_ebb/tests/`) run the first and
+the provenance part of the second, and start the game headless to its menu and its chart.
 
 ## Licences
 
@@ -444,7 +445,13 @@ music, and the stroke, note and colour data the scripts read) is dedicated to th
 `LICENSE`. The C++ module, its tests and the Python scripts have the repository's licence. Nothing is downloaded,
 sampled or taken from elsewhere: every file is written by hand or made by a script of `tools/` from numbers in that
 script (the letters are drawn from the game's own stroke lists, and their soft edges are computed from them: no
-typeface is used, so there is no font licence to record). `ASSETS.toml` lists each file with the script that made it (or `hand-written`), its SHA-256 and its licence.
+typeface is used, so there is no font licence to record). `ASSETS.toml` is the provenance ledger of the **art and the
+audio**: each picture, scene, font atlas, model, sound and piece of music with the script that made it (or
+`hand-written`), the command that makes it again, its SHA-256 and its licence. Nothing else is in it: tests, tools,
+documents, layouts, rules, words and scripts are neither listed nor hashed, so editing one of them does not make the
+ledger stale. Which files are art or audio is one table, `tools/art_and_audio.toml` (a directory and the extensions of
+its art): `pictures/`, `scenes/` and `fonts/` `*.png`, `models/*.glb`, `audio/*.wav`, `music/*.mid` and `*.sf2`. The
+ledger's scripts and the unit test read that table, and a file of a new kind of art is added there.
 
 ## Rebuilding the files
 
@@ -459,12 +466,13 @@ Scripts of `tools/` make the fonts, pictures, models, sounds and music, from thi
 | `dialog/`, `words/` | by hand, checked by `tools/check_words.py` | [words](tools/words.md) |
 | `cues.json` | `python3 tools/cues_merge.py` | below |
 | `ledger/*.toml` | the area's `*_ledger.py` or `check_ledger_audio.py --update` | |
-| `ASSETS.toml` | `python3 tools/assets_ledger.py` | |
+| `ASSETS.toml` | `python3 tools/assets_ledger.py` | the art and audio only: `tools/art_and_audio.toml` |
 
-After a change, run the area's ledger script, then `python3 tools/assets_ledger.py`, and check with
-`python3 tools/check_ledger.py` and `starspeed-pack check games/long_ebb --provenance games/long_ebb/ASSETS.toml`.
-Run the scripts with `PYTHONDONTWRITEBYTECODE=1`, or delete `tools/__pycache__` before the provenance check, which
-lists every file in the directory.
+After a change to a picture, model or sound, run the area's ledger script, then `python3 tools/assets_ledger.py`, and
+check with `python3 tools/check_ledger.py`. A change to anything else (a test, a script, a document, a layout, a rules
+or a words file) needs no run of `assets_ledger.py`. `starspeed-pack check games/long_ebb --provenance
+games/long_ebb/ASSETS.toml` is not the check for this game: it asks for every file of the directory to be listed,
+and the ledger lists the art and audio only.
 The ship models' colours are entries of the shared palette: `python3 tools/colours.py` sets them, and `--check`
 (which `tools/check_models.py` runs) tests it.
 

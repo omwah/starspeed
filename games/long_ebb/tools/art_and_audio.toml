@@ -1,0 +1,34 @@
+# What the provenance ledger (../ASSETS.toml) lists: the art and the audio of the game, and nothing else.
+#
+# The ledger is a record of where each picture, model and sound comes from and under what licence, so it
+# lists and hashes only those files. Tests, tools, documents, layouts, rules, words, scripts, tables and
+# the C++ module are not in it, and editing one of them cannot make it stale.
+#
+# A file is art or audio when its path is inside one of the directories below (subfolders too) and its
+# extension, in lower case, is one of the rule's extensions. This file is the one definition: it is read
+# by tools/art_and_audio.py (so by assets_ledger.py and check_ledger.py) and by the unit test
+# long_ebb_pack.lists_every_file_in_its_provenance_ledger_with_the_hash_it_has.
+
+[[rule]]
+directory = "pictures"          # the pictures, with pictures/bodies, pictures/suns and pictures/systems
+extensions = [".png"]
+
+[[rule]]
+directory = "scenes"            # the pictures of the conversations' places
+extensions = [".png"]
+
+[[rule]]
+directory = "fonts"             # the font atlases (the .json beside each is its table of measures, not art)
+extensions = [".png"]
+
+[[rule]]
+directory = "models"            # the ships and stations (the .json tables there are data, not art)
+extensions = [".glb"]
+
+[[rule]]
+directory = "audio"             # the sounds
+extensions = [".wav"]
+
+[[rule]]
+directory = "music"             # the tune and the sound bank it is played on
+extensions = [".mid", ".sf2"]

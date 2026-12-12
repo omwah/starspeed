@@ -198,7 +198,8 @@ slanted faces of the bow are glass too and are not windows.
 - Left and right in box names are the ship's own, looking forward.
 - The bolt is the Orrow hammer's heavy shot, so it has ember colours of its own (`bolt_core`, `bolt_edge`).
 - `tools/check_ledger.py` checks any area's ledger, or all of them: a ledger may list `directories` whose every
-  file must be listed in it.
+  file must be listed in it. `check_ledger.py assets` (also part of the default) checks `ASSETS.toml`, the provenance
+  ledger: it lists the art and audio files only, as `tools/art_and_audio.toml` defines them (see the README).
 
 ## The worlds and the suns
 

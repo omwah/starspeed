@@ -194,7 +194,7 @@ add_executable(starspeed_pack_tool_tests unit/pack_tool_test.cpp unit/pack_forma
 target_include_directories(starspeed_pack_tool_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_definitions(starspeed_pack_tool_tests PRIVATE STARSPEED_SOURCE_DIR="${PROJECT_SOURCE_DIR}"
                            STARSPEED_LAUNCHER="$<TARGET_FILE:starspeed>")
-target_link_libraries(starspeed_pack_tool_tests PRIVATE starspeed::pack_tool starspeed::core nlohmann_json::nlohmann_json GTest::gtest_main)
+target_link_libraries(starspeed_pack_tool_tests PRIVATE starspeed::pack_tool starspeed::core nlohmann_json::nlohmann_json tomlplusplus::tomlplusplus GTest::gtest_main)
 add_dependencies(starspeed_pack_tool_tests starspeed)
 starspeed_copy_runtime_dlls(starspeed_pack_tool_tests)
 gtest_discover_tests(starspeed_pack_tool_tests)

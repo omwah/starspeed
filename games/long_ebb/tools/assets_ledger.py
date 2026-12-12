@@ -1,19 +1,23 @@
-"""Writes ASSETS.toml: every file the game ships, with its hash, its licence and what made it.
+"""Writes ASSETS.toml: the provenance of the game's art and audio, with the hash of each file.
 
     python3 tools/assets_ledger.py            # writes ASSETS.toml
     python3 tools/assets_ledger.py --check    # exits 1 if ASSETS.toml is not what this would write
 
-The form is the one `starspeed-pack check --provenance` reads (docs/modding/experimental/pack-tool.md), which
-lists every file under the game's directory but the ledger itself. The files the four area ledgers
-(ledger/*.toml) list are taken from them, with the hash of the file as it is now; every other file is given
-its generator and licence by the rules in RULES below. The words in the content are dedicated to the public
-domain (CC0-1.0); program code (the C++ module, its tests and the Python scripts) has the repository's licence
-(MIT). `author` of a hand-written entry stays in its area ledger: the provenance form has no place for it.
-Files that tools write and that are not shipped (`__pycache__`, `tools/build`) are left out. Standard
-library only (Python 3.11 or later).
+The ledger lists the pictures, scenes, font atlases, models, sounds and music, and nothing else: which files
+those are is defined once, in tools/art_and_audio.toml (read through tools/art_and_audio.py). Tests, tools,
+documents, layouts, rules, words, scripts, tables and the C++ module are not in it, so editing one of them
+leaves it as it was. The form is the one `starspeed-pack check --provenance` reads
+(docs/modding/experimental/pack-tool.md), but that command asks for every file of a pack to be listed: for
+this game the check is `python3 tools/check_ledger.py` and the unit test in tests/long_ebb_pack_test.cpp,
+which ask for every art and audio file.
+
+Each entry is taken from the area ledgers (ledger/*.toml) with the hash of the file as it is now: the
+script that made it, the command that makes it again, the files that command reads, its seed and its
+licence. An art or audio file that no area ledger lists is an error (run the area's ledger script). `author`
+of a hand-written entry stays in its area ledger: the provenance form has no place for it. Standard library
+only (Python 3.11 or later).
 """
 
-import fnmatch
 import hashlib
 import json
 import os
@@ -23,34 +27,12 @@ sys.dont_write_bytecode = True
 import tomllib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)  # (python3 -I leaves the script's own directory out)
+import art_and_audio  # noqa: E402
+
 ROOT = os.path.dirname(HERE)
 LEDGER = "ASSETS.toml"
-SKIP_DIRS = set()
-
-# (pattern, generator, command, inputs, licence), tried in order. A pattern is matched against the
-# path in the game's directory, with `*` standing for anything, `/` included.
-RULES = [
-    ("ledger/models.toml", "tools/models_ledger.py", "python3 tools/models_ledger.py", [], "CC0-1.0"),
-    ("ledger/pictures.toml", "tools/pictures_ledger.py", "python3 tools/pictures_ledger.py", [], "CC0-1.0"),
-    ("ledger/audio.toml", "tools/check_ledger_audio.py", "python3 tools/check_ledger_audio.py --update", [], "CC0-1.0"),
-    ("cues.json", "tools/cues_merge.py", "python3 tools/cues_merge.py", ["tools/cues.fragment.json"], "CC0-1.0"),
-    ("tools/ships_colours.json", "tools/colours.py", "python3 tools/colours.py", ["tools/palette.json"], "CC0-1.0"),
-    ("log_words.lua", "tools/log_words.py", "python3 tools/log_words.py", ["words/screens.json", "clusters/1.json"], "CC0-1.0"),
-    ("layouts/trade.json", "tools/layouts.py", "python3 tools/layouts.py", [], "CC0-1.0"),
-    ("layouts/engine_room.json", "tools/layouts.py", "python3 tools/layouts.py", [], "CC0-1.0"),
-    ("layouts/system_view.json", "tools/layouts.py", "python3 tools/layouts.py", [], "CC0-1.0"),
-    ("layouts/cockpit.json", "tools/layouts.py", "python3 tools/layouts.py", [], "CC0-1.0"),
-    ("tools/scenery_next.json", "tools/bodies3d.py", "python3 tools/bodies3d.py .", [], "CC0-1.0"),
-    ("models/ships.json", "tools/fight_tables.py", "python3 tools/fight_tables.py",
-     ["content/ships.json", "tools/ark.py", "tools/ark_mk2.py", "tools/stations.py"], "CC0-1.0"),
-    ("models/fleet.*.json", "tools/fight_tables.py", "python3 tools/fight_tables.py", ["content/ships.json"], "CC0-1.0"),
-    ("content/hit_boxes.json", "tools/fight_tables.py", "python3 tools/fight_tables.py", ["content/ships.json"], "CC0-1.0"),
-    ("*.py", "hand-written", None, [], "MIT"),
-    ("*.cpp", "hand-written", None, [], "MIT"),
-    ("*.h", "hand-written", None, [], "MIT"),
-    ("*", "hand-written", None, [], "CC0-1.0"),
-]
-ALLOWED = ["CC0-1.0", "MIT"]
+ALLOWED = ["CC0-1.0"]
 
 
 def digest(path):
@@ -76,38 +58,18 @@ def area_entries():
     return found
 
 
-def shipped():
-    out = []
-    for where, dirs, names in os.walk(ROOT):
-        dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS)
-        for name in sorted(names):
-            path = os.path.relpath(os.path.join(where, name), ROOT).replace(os.sep, "/")
-            if path != LEDGER:
-                out.append(path)
-    return sorted(out)
-
-
-def rule_for(path):
-    for pattern, generator, command, inputs, licence in RULES:
-        if fnmatch.fnmatchcase(path, pattern):
-            return generator, command, inputs, licence
-    raise SystemExit(path + ": no rule")
-
-
 def text():
     areas = area_entries()
-    lines = ["# Every file of this game, with the script that made it (or \"hand-written\"), its SHA-256 and its licence.",
-             "# Written by tools/assets_ledger.py from ledger/*.toml and the rules in that script; read by",
-             "# `starspeed-pack check games/long_ebb --provenance games/long_ebb/ASSETS.toml`.",
+    lines = ["# The art and the audio of this game, with the script that made each (or \"hand-written\"), its SHA-256 and its licence.",
+             "# Only those files: tools/art_and_audio.toml says which. Written by tools/assets_ledger.py from ledger/*.toml;",
+             "# checked by tools/check_ledger.py and by the unit test in tests/long_ebb_pack_test.cpp.",
              "", "[ledger]", "version = 1", "allowed = %s" % json.dumps(ALLOWED), ""]
-    for path in shipped():
-        if path in areas:
-            entry = areas[path]
-            generator, command, inputs = entry["generator"], entry.get("command"), entry.get("inputs", [])
-            seed, licence = entry.get("seed"), entry["licence"]
-        else:
-            generator, command, inputs, licence = rule_for(path)
-            seed = None
+    for path in art_and_audio.files(ROOT):
+        if path not in areas:
+            raise SystemExit("%s: art or audio that no ledger/*.toml lists: run its area's ledger script" % path)
+        entry = areas[path]
+        generator, command, inputs = entry["generator"], entry.get("command"), entry.get("inputs", [])
+        seed, licence = entry.get("seed"), entry["licence"]
         lines += ["[[file]]", "path = %s" % json.dumps(path), "generator = %s" % json.dumps(generator)]
         if command:
             lines.append("command = %s" % json.dumps(command))

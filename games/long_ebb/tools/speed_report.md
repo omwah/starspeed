@@ -208,8 +208,7 @@ fast setting's test (`the_sesh_run_ends_the_fight_at_the_fast_setting`) keeps a 
 
 ### Turning it on
 
-Set `ship_speed_percent` to 1150 in `rules/fight_world.json` (the ledger's hash of the file moves:
-`python3 -B games/long_ebb/tools/assets_ledger.py`). The tests that guard the shipped regime then
+Set `ship_speed_percent` to 1150 in `rules/fight_world.json` (no ledger lists a rules file). The tests that guard the shipped regime then
 fail (the 30 of the tug's numbers, the balance tests and the golden pins, which are those of 100):
 that is the list of what a two-speed design has to rebalance. The tests of the fast regime above
 put 1150 on themselves and pass either way.
