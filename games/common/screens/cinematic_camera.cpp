@@ -23,8 +23,13 @@ constexpr i64 reach = (i64{1} << 30) + (i64{1} << 29);
 /// all of them.
 constexpr int march_steps_most = 512;
 
-/// The most ticks of a chase's filter taken in one step (it has long since settled by then).
-constexpr i64 ease_ticks_most = 4096;
+/// The ticks after which a chase's filter has settled for certain, in lags (a gap as large as the
+/// world is down to the one unit a tick that finishes it in a little over five lags and a quarter,
+/// for the place and for the attitude alike): a step of that many ticks or more gives the ship
+/// itself, as the filter stepped one tick at a time would.
+constexpr i64 settled_lags = 8;
+/// Added to that, for a lag of next to nothing.
+constexpr i64 settled_ticks_over = 64;
 
 i64 magnitude(i64 v) {
     return v < 0 ? -v : v;
@@ -48,6 +53,11 @@ vec64 minus(const vec64& a, const vec64& b) {
 
 bool is_zero(const vec64& v) {
     return v.x == 0 && v.y == 0 && v.z == 0;
+}
+
+/// `v` with each part held within the world.
+vec64 held_in(const vec64& v) {
+    return {held(v.x), held(v.y), held(v.z)};
 }
 
 /// A place of 64 bits held within the world, as 32 bits.
@@ -122,11 +132,17 @@ angle between(const vec64& a, const vec64& b) {
 /// The share (in 65536ths) of a gap that a filter of lag `lag` hundredths of a second closes in a
 /// tick: the one with which (1 - share)^ticks is at most a sixty-fourth in the lag (the share is
 /// 4.1589 / ticks, the natural logarithm of 64 over the lag, rounded up). A lag of 0 closes it all.
+/// (ln 64 is 4.158883, and 65536 * 100 * ln 64 is 27255656.2, taken up to 27255657.)
 u64 share_of(int lag, int rate) {
     if (lag <= 0)
         return 65536;
     const u64 per_hundred = static_cast<u64>(lag) * static_cast<u64>(rate);
-    return std::min<u64>(65536, (27255300 + per_hundred - 1) / per_hundred);
+    return std::min<u64>(65536, (27255657 + per_hundred - 1) / per_hundred);
+}
+
+/// The ticks of a lag of `lag` hundredths of a second, rounded up.
+i64 lag_ticks(int lag, int rate) {
+    return (static_cast<i64>(std::max(lag, 0)) * rate + 99) / 100;
 }
 
 /// A step of `gap` closed by `share` (65536ths), at least 1 and at most the gap itself.
@@ -266,8 +282,10 @@ struct marched {
 };
 
 /// `from` moved along `dir` (a unit vector, Q30) until it is out of every hull of `hulls` but the
-/// pilot's own if `skip_own`, by the way out of the nearest box each time. Stops, not out, after
-/// `limit` fine units of travel (a limit below 0: none) or after `march_steps_most` steps.
+/// pilot's own if `skip_own`, by the way out of the nearest box each time, and held within the
+/// world after each move (so that where it ends is a place the camera can be at). Stops, not out,
+/// after `limit` fine units of travel (a limit below 0: none), after `march_steps_most` steps, or
+/// when the world's edge stops it altogether.
 marched march(vec64 from, const vec64& dir, std::span<const camera_hull> hulls, bool skip_own,
               i64 limit) {
     i64 travelled = 0;
@@ -285,7 +303,11 @@ marched march(vec64 from, const vec64& dir, std::span<const camera_hull> hulls, 
         const i64 by = out + 1;
         if (limit >= 0 && travelled + by > limit)
             return {from, false};
-        from = {from.x + mul30(dir.x, by), from.y + mul30(dir.y, by), from.z + mul30(dir.z, by)};
+        const vec64 moved = held_in(
+            {from.x + mul30(dir.x, by), from.y + mul30(dir.y, by), from.z + mul30(dir.z, by)});
+        if (moved == from) // against the world's edge, and going nowhere
+            return {from, false};
+        from = moved;
         travelled += by;
     }
     return {from, false};
@@ -302,7 +324,10 @@ bool in_any(const vec64& p, const vec64& dir, std::span<const camera_hull> hulls
 /// The place the camera at `camera` is taken to so that it is out of every hull: along the line
 /// to `ship` until it is out of the hulls but the pilot's own, then, while it is still in any,
 /// along the line from `ship` outwards (`behind` if it is at `ship`), and if that does not do it
-/// either, out beyond them all.
+/// either, out beyond them all; every place held within the world. If the world's edge puts what
+/// that gives back into a hull, the camera is marched the other way along the same line instead.
+/// Only a hull that holds the whole line through the camera within the world (a sphere larger than
+/// the world, say) leaves it in: it is then at the last place tried, inside, held within the world.
 vec64 kept_out(vec64 camera, const vec64& ship, const vec64& behind,
                std::span<const camera_hull> hulls) {
     if (!in_any(camera, behind, hulls))
@@ -329,8 +354,15 @@ vec64 kept_out(vec64 camera, const vec64& ship, const vec64& behind,
                               : std::min<i64>(static_cast<i64>(h.radius) * 256, i64{1} << 31);
         beyond = std::max(beyond, length(minus(ship, widen(h.at))) + bound + hull_clearance + 1);
     }
-    return {ship.x + mul30(outward.x, beyond), ship.y + mul30(outward.y, beyond),
-            ship.z + mul30(outward.z, beyond)};
+    const vec64 far_out =
+        held_in({ship.x + mul30(outward.x, beyond), ship.y + mul30(outward.y, beyond),
+                 ship.z + mul30(outward.z, beyond)});
+    if (!in_any(far_out, behind, hulls))
+        return far_out;
+    // The world's edge has put it back in a hull: the other way, from where it was.
+    const vec64 inward{-outward.x, -outward.y, -outward.z};
+    const auto other = march(camera, inward, hulls, false, -1);
+    return other.out ? other.at : far_out;
 }
 
 /// The wobble of a blow: a fixed pattern for each of yaw, pitch and roll, in quarters of the
@@ -366,17 +398,30 @@ void cinematic_camera::start(const camera_snapshot& now) {
 }
 
 void cinematic_camera::ease(const camera_snapshot& now) {
-    const i64 ticks = std::min<i64>(static_cast<i64>(now.tick) - last_tick_, ease_ticks_most);
+    if (now.tick < last_tick_) { // gone back (a replay run again): begin again at the ship
+        start(now);
+        return;
+    }
+    const i64 ticks = static_cast<i64>(now.tick) - last_tick_;
+    const vec64 ship = widen(now.at);
+    const i64 settled =
+        settled_lags * lag_ticks(std::max(view_.motion.place_lag, view_.motion.turn_lag), rate_) +
+        settled_ticks_over;
+    if (ticks >= settled) { // long enough for the filter to have caught up with it entirely
+        lag_at_ = ship;
+        lag_att_ = now.facing;
+        last_tick_ = now.tick;
+        return;
+    }
     const u64 place_share = share_of(view_.motion.place_lag, rate_);
     const u64 turn_share = share_of(view_.motion.turn_lag, rate_);
-    const vec64 ship = widen(now.at);
     for (i64 i = 0; i < ticks; ++i) {
         lag_at_ = {lag_at_.x + closing(ship.x - lag_at_.x, place_share),
                    lag_at_.y + closing(ship.y - lag_at_.y, place_share),
                    lag_at_.z + closing(ship.z - lag_at_.z, place_share)};
         lag_att_ = eased(lag_att_, now.facing, turn_share);
     }
-    last_tick_ = std::max(last_tick_, now.tick);
+    last_tick_ = now.tick;
 }
 
 void cinematic_camera::step(const camera_snapshot& now) {

@@ -81,11 +81,6 @@ double angle_between(const std::array<double, 3>& a, const std::array<double, 3>
     return std::atan2(std::sqrt(dot(c, c)), dot(a, b)) * 180.0 / pi;
 }
 
-/// How far the matrices `a` and `b` are apart in the angle of their noses and of their ups.
-double matrix_gap(const wide::mat& a, const wide::mat& b) {
-    return std::max(angle_between(col(a, 1), col(b, 1)), angle_between(col(a, 2), col(b, 2)));
-}
-
 wide::vec plus_units(const wide::vec& v, std::int64_t x, std::int64_t y, std::int64_t z) {
     return {static_cast<std::int32_t>(v.x + x * fine), static_cast<std::int32_t>(v.y + y * fine),
             static_cast<std::int32_t>(v.z + z * fine)};
@@ -245,9 +240,7 @@ TEST(CinematicCamera, OrbitReturnsToTheStartAfterAWholeTurnAtAnyRate) {
     camera.step(snap(100 + 12600));
     EXPECT_EQ(camera.eye().at, start.at);
     EXPECT_EQ(camera.eye().facing, start.facing);
-    // A rate that does not divide a turn into whole ticks: 7 degrees a second at 70 ticks a
-    // second is a turn in 360 / 7 seconds, which is 3600 ticks (360 degrees in 51.43 s), not whole;
-    // 45 degrees a second is a turn in 8 seconds, 560 ticks, whole.
+    // 45 degrees a second at 70 ticks a second is a turn in 8 seconds, 560 ticks.
     camera.reset(orbit_view({123, -456, 78}, 45, cinematic_orbit_axis::up), 0, 70);
     camera.step(snap(0));
     const auto first = camera.eye().at;
@@ -255,6 +248,25 @@ TEST(CinematicCamera, OrbitReturnsToTheStartAfterAWholeTurnAtAnyRate) {
     EXPECT_EQ(camera.eye().at, first);
     camera.step(snap(560 * 7));
     EXPECT_EQ(camera.eye().at, first);
+}
+
+TEST(CinematicCamera, OrbitIsExactWhereAWholeTurnIsNotAWholeNumberOfTicks) {
+    // 11 degrees a second at 70 ticks a second: a turn is 2290.9 ticks, so no tick is exactly a
+    // turn on, but 25200 ticks are 11 turns (3960 degrees), and the angle is not added up tick by
+    // tick (that would be out by a rounding for each) but worked out whole.
+    cinematic_camera camera;
+    camera.reset(orbit_view({123, -456, 78}, 11, cinematic_orbit_axis::up), 0, 70);
+    camera.step(snap(0));
+    const auto first = camera.eye();
+    camera.step(snap(2291)); // just past a turn: the camera is close to the start, not on it
+    EXPECT_NE(camera.eye().at, first.at);
+    EXPECT_LT(std::abs(camera.eye().at.x - first.at.x) + std::abs(camera.eye().at.y - first.at.y),
+              2 * 256 * 5);
+    camera.step(snap(25200));
+    EXPECT_EQ(camera.eye().at, first.at);
+    EXPECT_EQ(camera.eye().facing, first.facing);
+    camera.step(snap(25200 * 5));
+    EXPECT_EQ(camera.eye().at, first.at);
 }
 
 TEST(CinematicCamera, OrbitTurnsWithTheShip) {
@@ -446,7 +458,8 @@ TEST(CinematicCamera, ChaseSettlesToTheSameSpotWhateverTheLag) {
 
 TEST(CinematicCamera, ChaseAttitudeSwingsLateAndSettlesWithoutOvershoot) {
     // The ship changes its attitude at tick 20 and keeps it. The camera's attitude is the lagged
-    // ship's times the view's constant aim, so the gap to where it is going is the lagged ship's.
+    // ship's times the view's constant aim, so the gap to where it is going is the lagged ship's
+    // (the nose never turns back; the up may go a little way off while the nose swings).
     const std::array<wide::mat, 5> goals{
         heading_east(),                                            // 90 degrees to the right
         wide::from_angles(std::uint32_t{1} << 31, 0, 0),           // right about
@@ -458,10 +471,39 @@ TEST(CinematicCamera, ChaseAttitudeSwingsLateAndSettlesWithoutOvershoot) {
         camera.reset(chase_view(50, 30), 0, 70);
         goal.reset(make_view({0, -1000, 300}, {0, 500, 0}), 0, 70);
         goal.step(snap(0, ship_at, goal_attitude));
-        const double start = matrix_gap(wide::identity(), goal_attitude);
+        // A camera that looks straight along the lagged ship's nose, with its up the ship's, so
+        // that its attitude is the lagged ship's own.
+        cinematic_camera plain;
+        {
+            cinematic_motion m;
+            m.kind = cinematic_motion_kind::chase;
+            m.place_lag = 50;
+            m.turn_lag = 30;
+            plain.reset(with_motion(make_view({0, -1000, 0}), m), 0, 70);
+        }
+        // What the nose and the up have to turn: the nose's swing S, then the twist T of the up
+        // about the nose that is left once the swing is done (the turn about the axis that carries
+        // the nose, or about the up for a nose turned right about).
+        const auto start_nose = col(wide::identity(), 1), goal_nose = col(goal_attitude, 1);
+        const double swing = angle_between(start_nose, goal_nose);
+        std::array<double, 3> axis{start_nose[1] * goal_nose[2] - start_nose[2] * goal_nose[1],
+                                   start_nose[2] * goal_nose[0] - start_nose[0] * goal_nose[2],
+                                   start_nose[0] * goal_nose[1] - start_nose[1] * goal_nose[0]};
+        axis = dot(axis, axis) < 1e-12 ? col(wide::identity(), 2) : unit(axis);
+        const double rad = swing * pi / 180.0;
+        const auto up0 = col(wide::identity(), 2);
+        const std::array<double, 3> across{axis[1] * up0[2] - axis[2] * up0[1],
+                                           axis[2] * up0[0] - axis[0] * up0[2],
+                                           axis[0] * up0[1] - axis[1] * up0[0]};
+        std::array<double, 3> up_after;
+        for (std::size_t i = 0; i < 3; ++i)
+            up_after[i] = up0[i] * std::cos(rad) + across[i] * std::sin(rad) +
+                          axis[i] * dot(axis, up0) * (1 - std::cos(rad));
+        const double twist = angle_between(up_after, col(goal_attitude, 2));
         double nose_before = 1e9, up_before = 1e9;
         for (int tick = 0; tick < 1200; ++tick) {
             camera.step(snap(tick, ship_at, tick < 20 ? wide::identity() : goal_attitude));
+            plain.step(snap(tick, ship_at, tick < 20 ? wide::identity() : goal_attitude));
             if (tick < 20)
                 continue;
             const double nose =
@@ -474,7 +516,15 @@ TEST(CinematicCamera, ChaseAttitudeSwingsLateAndSettlesWithoutOvershoot) {
             // 30 hundredths of a second at 70 ticks a second is 21 ticks: the filter has been
             // stepped 21 times at tick 40.
             if (tick == 40) { // stepped from tick 20 to 40: 21 times
-                EXPECT_LE(std::max(nose, up), 2 * start / 64 + 0.1);
+                // All but a sixty-fourth of the swing, and of the twist, is done: what is left of
+                // the nose's gap is a sixty-fourth of the swing, and of the up's gap the two
+                // sixty-fourths together (a hundredth of a degree is for the rounding).
+                const double nose_left =
+                    angle_between(col(plain.eye().facing, 1), col(goal_attitude, 1));
+                const double up_left =
+                    angle_between(col(plain.eye().facing, 2), col(goal_attitude, 2));
+                EXPECT_LE(nose_left, swing / 64 + 0.01);
+                EXPECT_LE(up_left, (swing + twist) / 64 + 0.01);
             }
         }
         EXPECT_EQ(camera.eye().facing, goal.eye().facing);
@@ -516,6 +566,70 @@ TEST(CinematicCamera, ChaseDoesNotDependOnTheFrameRate) {
             EXPECT_EQ(fifth.eye().at, every.eye().at) << tick;
             EXPECT_EQ(fifth.eye().facing, every.eye().facing) << tick;
         }
+    }
+}
+
+TEST(CinematicCamera, ChaseWithALongLagAtAHighRateDoesNotDependOnTheStepSizeEither) {
+    // A lag of 10 seconds at 500 ticks a second is 5000 ticks, more than any cap of a few
+    // thousand ticks: the ship jumps right across the world (and turns right about) at tick 5, and
+    // the camera stepped every tick, every 1000th and in one go has to be in the same place at the
+    // ticks all three step at, from a long way before it settles to long after.
+    const wide::vec far_west{-static_cast<std::int32_t>(reach), -static_cast<std::int32_t>(reach),
+                             -static_cast<std::int32_t>(reach)};
+    const wide::vec far_east{static_cast<std::int32_t>(reach), static_cast<std::int32_t>(reach),
+                             static_cast<std::int32_t>(reach)};
+    const auto about = wide::from_angles(std::uint32_t{1} << 31, 0x10000000u, 0x30000000u);
+    cinematic_camera every, thousandth, once;
+    for (auto* c : {&every, &thousandth, &once})
+        c->reset(chase_view(1000, 1000), 0, 500);
+    const int last = 100000; // 20 lags, and well past the 8 lags and a bit that count as settled
+    for (int tick = 0; tick <= last; ++tick) {
+        const bool jumped = tick >= 5;
+        const auto at = jumped ? far_east : far_west;
+        const auto facing = jumped ? about : wide::identity();
+        every.step(snap(tick, at, facing));
+        if (tick <= 5 || tick % 1000 == 0)
+            thousandth.step(snap(tick, at, facing));
+        if (tick <= 5 || tick == 7000 || tick == 49999 || tick == last)
+            once.step(snap(tick, at, facing));
+        if (tick == 7000 || tick == 49999 || tick == last || (tick % 1000 == 0 && tick > 5)) {
+            EXPECT_EQ(thousandth.eye().at, every.eye().at) << tick;
+            EXPECT_EQ(thousandth.eye().facing, every.eye().facing) << tick;
+        }
+        if (tick == 7000 || tick == 49999 || tick == last) {
+            EXPECT_EQ(once.eye().at, every.eye().at) << tick;
+            EXPECT_EQ(once.eye().facing, every.eye().facing) << tick;
+        }
+    }
+    // And by then it has arrived: it is where a camera fixed to the ship is.
+    cinematic_camera fixed;
+    fixed.reset(make_view({0, -1000, 300}, {0, 500, 0}), 0, 500);
+    fixed.step(snap(last, far_east, about));
+    EXPECT_EQ(every.eye().at, fixed.eye().at);
+    EXPECT_EQ(every.eye().facing, fixed.eye().facing);
+}
+
+TEST(CinematicCamera, ChaseBeginsAgainAtTheShipWhenTheTickGoesBack) {
+    // A replay run again without a reset: the tick goes back. The chase starts again from the ship
+    // (as at its first step) instead of waiting for the tick to pass the old one.
+    cinematic_camera camera, fresh;
+    camera.reset(chase_view(100, 100), 0, 70);
+    fresh.reset(chase_view(100, 100), 0, 70);
+    const auto moved = plus_units(ship_at, 3000, 0, 0);
+    camera.step(snap(0));
+    for (int tick = 1; tick < 40; ++tick)
+        camera.step(snap(tick, moved)); // on its way: still behind the ship
+    EXPECT_NE(camera.eye().at, plus_units(moved, 0, -1000, 300));
+    camera.step(snap(10, ship_at, heading_east())); // back at tick 10, the ship elsewhere
+    fresh.step(snap(10, ship_at, heading_east()));
+    EXPECT_EQ(camera.eye().at, fresh.eye().at);
+    EXPECT_EQ(camera.eye().facing, fresh.eye().facing);
+    // And it goes on from there as a camera started there does.
+    for (int tick = 11; tick < 60; ++tick) {
+        camera.step(snap(tick, moved, wide::identity()));
+        fresh.step(snap(tick, moved, wide::identity()));
+        EXPECT_EQ(camera.eye().at, fresh.eye().at) << tick;
+        EXPECT_EQ(camera.eye().facing, fresh.eye().facing) << tick;
     }
 }
 
@@ -686,17 +800,21 @@ std::vector<camera_hull> hulls_of(const std::vector<body_case>& bodies) {
     return out;
 }
 
-/// Whether the place (fine units) is in the body, by the test's own arithmetic on whole units.
+/// Whether the place (fine units) is in the body or nearer to it than the clearance of 4 units the
+/// camera keeps, by the test's own arithmetic on whole units.
 bool inside(const wide::vec& place, const body_case& b) {
+    const double clear = 4.0; // hull_clearance, in whole units
     const double wx = (double(place.x) - b.at.x) / 256, wy = (double(place.y) - b.at.y) / 256,
                  wz = (double(place.z) - b.at.z) / 256;
     // A body facing east has its right along -y and its nose along +x.
     const double lx = b.east ? -wy : wx, ly = b.east ? wx : wy, lz = wz;
     if (b.boxes.empty())
-        return std::sqrt(lx * lx + ly * ly + lz * lz) < b.radius;
+        // (A sphere is held to 2^31 fine units, which is 2^23 whole ones.)
+        return std::sqrt(lx * lx + ly * ly + lz * lz) <
+               std::min<double>(b.radius, 8388608.0) + clear;
     for (const auto& k : b.boxes)
-        if (lx > k.x && lx < k.x + k.dx && ly > k.y && ly < k.y + k.dy && lz > k.z &&
-            lz < k.z + k.dz)
+        if (lx > k.x - clear && lx < k.x + k.dx + clear && ly > k.y - clear &&
+            ly < k.y + k.dy + clear && lz > k.z - clear && lz < k.z + k.dz + clear)
             return true;
     return false;
 }
@@ -853,6 +971,91 @@ TEST(CinematicCamera, AvoidHullsEndsOutsideEveryBodyForManyInputs) {
     EXPECT_GT(moved, 20); // the inputs did put the camera in a body now and then
 }
 
+namespace {
+
+void expect_world(const wide::vec& at) {
+    EXPECT_LE(std::abs(std::int64_t{at.x}), reach);
+    EXPECT_LE(std::abs(std::int64_t{at.y}), reach);
+    EXPECT_LE(std::abs(std::int64_t{at.z}), reach);
+}
+
+/// The eye of a fixed view at `at` (whole units, the ship's axes) for a ship at `ship` with the
+/// attitude `facing`, with the bodies about.
+wide::vec eye_of_ship(const std::vector<body_case>& bodies, cinematic_point at, wide::vec ship,
+                      wide::mat facing) {
+    auto view = make_view(at);
+    view.avoid_hulls = true;
+    cinematic_camera camera;
+    camera.reset(view, 0);
+    const auto hulls = hulls_of(bodies);
+    auto s = snap(0, ship, facing);
+    s.hulls = hulls;
+    camera.step(s);
+    expect_world(camera.eye().at);
+    return camera.eye().at;
+}
+
+} // namespace
+
+TEST(CinematicCamera, AvoidHullsEndsOutsideEvenWhenTheWorldsEdgeIsInTheWay) {
+    // The ship is 50 units from the world's east edge (reach), facing east, in a box of half side
+    // 100; the view is 50 units ahead of its centre, which is at the edge. The way out along the
+    // line from the ship, to +x, ends beyond the edge, and holding it in the world would put it
+    // back in the box: it has to go the other way instead.
+    const wide::vec ship{static_cast<std::int32_t>(reach - 50 * 256), 0, 0};
+    std::vector<body_case> bodies;
+    bodies.push_back(make_body({box(-100, -100, -100, 200, 200, 200)}, ship, true, true));
+    for (const cinematic_point at : {cinematic_point{0, 50, 0},
+                                     {0, 20, 10},
+                                     {0, 99, 0},
+                                     {0, 150, 0},
+                                     {30, 60, -30},
+                                     {0, 0, 0}}) {
+        const auto eye = eye_of_ship(bodies, at, ship, heading_east());
+        EXPECT_FALSE(inside_any(eye, bodies)) << at.x << " " << at.y << " " << at.z;
+    }
+    // The same at the world's other edges, and with another body about as well.
+    const std::array<wide::vec, 3> places{{{-static_cast<std::int32_t>(reach - 30 * 256), 0, 0},
+                                           {0, static_cast<std::int32_t>(reach - 10 * 256), 0},
+                                           {0, 0, -static_cast<std::int32_t>(reach - 70 * 256)}}};
+    for (const auto& at_edge : places) {
+        std::vector<body_case> two;
+        two.push_back(make_body({box(-100, -100, -100, 200, 200, 200)}, at_edge, true, true));
+        two.push_back(make_body({}, plus_units(at_edge, 0, 0, 40), false, false, 150));
+        for (const cinematic_point at :
+             {cinematic_point{0, 50, 0}, {40, 0, 30}, {0, -60, 0}, {-70, 0, 0}, {0, 0, 80}}) {
+            const auto eye = eye_of_ship(two, at, at_edge, heading_east());
+            EXPECT_FALSE(inside_any(eye, two)) << at.x << " " << at.y << " " << at.z;
+        }
+    }
+}
+
+TEST(CinematicCamera, AvoidHullsTakesTheCameraTheOtherWayFromAHugeSphereAtTheWorldsEdge) {
+    // A sphere of the largest radius (2^31 fine units, a bit more than the world's half width)
+    // centred on a ship by the east edge: outwards from the ship is the way out only to the world's
+    // edge, which is still inside the sphere, but the world's far side is outside it.
+    const wide::vec ship{static_cast<std::int32_t>(reach - 1000 * 256), 0, 0};
+    std::vector<body_case> bodies;
+    bodies.push_back(make_body({}, ship, false, false, std::numeric_limits<std::int32_t>::max()));
+    const auto eye = eye_of_ship(bodies, {5000, 0, 0}, ship, wide::identity());
+    EXPECT_FALSE(inside_any(eye, bodies));
+    EXPECT_LT(eye.x, ship.x);
+}
+
+TEST(CinematicCamera, AvoidHullsCannotLeaveAHugeSphereThatHoldsTheWholeWorldAroundTheShip) {
+    // The same sphere with the ship in the middle of the world: there is no place of the world
+    // outside it along the line from the ship, either way (a line along an axis, here). The camera
+    // stays inside it, held in the world, and the picture is still made.
+    std::vector<body_case> bodies;
+    bodies.push_back(
+        make_body({}, wide::vec{}, false, false, std::numeric_limits<std::int32_t>::max()));
+    const auto eye = eye_of_ship(bodies, {0, -1000, 0}, wide::vec{}, wide::identity());
+    EXPECT_TRUE(inside_any(eye, bodies));
+    EXPECT_EQ(eye.x, 0);
+    EXPECT_EQ(eye.z, 0);
+    EXPECT_EQ(eye.y, -static_cast<std::int32_t>(reach)); // at the world's edge, behind the ship
+}
+
 // ---- the shake --------------------------------------------------------------------------------
 
 TEST(CinematicCamera, ShakeWobblesTheAttitudeByAFixedTable) {
@@ -1005,9 +1208,13 @@ void expect_sound(const wide::free_eye& e, const std::string& what) {
     EXPECT_LE(std::abs(std::int64_t{e.at.x}), reach) << what;
     EXPECT_LE(std::abs(std::int64_t{e.at.y}), reach) << what;
     EXPECT_LE(std::abs(std::int64_t{e.at.z}), reach) << what;
-    // The attitude is still a rotation: unit columns (to a few parts in a million).
-    for (int c = 0; c < 3; ++c)
+    // The attitude is still a rotation: unit columns (to a few parts in a million), at right
+    // angles to each other.
+    for (int c = 0; c < 3; ++c) {
         EXPECT_NEAR(dot(col(e.facing, c), col(e.facing, c)), 1.0, 1e-4) << what << " column " << c;
+        EXPECT_NEAR(dot(col(e.facing, c), col(e.facing, (c + 1) % 3)), 0.0, 1e-4)
+            << what << " columns " << c << " and " << (c + 1) % 3;
+    }
 }
 
 } // namespace

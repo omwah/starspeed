@@ -19,7 +19,10 @@
 // the ship as it is then (a chase begins at rest, a flyby is put out ahead of the ship). A tick
 // that is not one more than the last still works: the motions that depend on time only (fixed,
 // orbit, drift) read the tick itself, and a chase takes as many steps of its filter as ticks have
-// gone by, towards the ship as it is now.
+// gone by, towards the ship as it is now (once that is as many as it takes for the filter to have
+// caught up with the ship for certain, it is the ship itself, as the steps would have made it). A
+// tick that is less than the last one (a replay run again without a `reset`) starts a chase again
+// at the ship as it is, as the first step does; the other motions read the tick and need nothing.
 //
 // ## Units
 //
@@ -38,8 +41,9 @@
 //  * `orbit`: `at` turns about the ship's up (or ahead) axis, `degrees_per_second` of a turn each
 //    second (positive: about up, the camera goes from behind, round to the left, as the ship's
 //    heading counts to the right; about ahead, the camera's right side goes down, as a roll does),
-//    and the camera keeps aiming at `look_at`. After `360 / degrees_per_second` seconds it is
-//    exactly where it began.
+//    and the camera keeps aiming at `look_at`. At any tick where the turn is a whole number of
+//    turns (11 degrees a second at 70 ticks a second: every 25200 ticks; 45 degrees a second:
+//    every 560) it is exactly where it began.
 //  * `drift`: the camera goes in a straight line from `at` to `to` in `seconds` (each axis at
 //    `from + (to - from) * ticks / total`, cut towards zero), aiming at `look_at`. At `to`: `hold`
 //    stays there; `back` goes back to `at` in the same time and stays there; `loop` goes to and
@@ -65,13 +69,24 @@
 // middle of the directions to the ship and to the target, and is drawn back along the line from
 // the middle between them (away from it) in steps of a quarter until the angle between the two
 // directions is at most four fifths of the field of view, so both are within half the field of view
-// of the line of sight (`look_at` is not used). With no target it aims at `look_at`.
+// of the line of sight (`look_at` is not used while there is a target; with none, the camera aims
+// at `look_at` as a `ship` view does). The field of view is the one across the picture (the
+// view's `fov`); a picture wider than it is tall has a smaller one up and down, so a ship or a
+// target that is nearly straight above or below the other, and as far from the line of sight as
+// they are allowed, can lie just outside the picture's top or bottom edge. It is not made
+// smaller for that.
 //
 // With `avoid_hulls` the camera is then taken out of every hull given: it is moved along the line
 // to the ship until it is outside the boxes (or spheres) of every body but the pilot's own ship,
 // and then, if it is still in any, along the line from the ship outwards (or behind the ship, for
-// a camera at its centre) until it is outside all of them. Outside means at least `hull_clearance`
-// fine units from every box. It ends outside every hull given, whatever the input.
+// a camera at its centre) until it is outside all of them, and failing that out beyond the bounds
+// of them all. Each move is held within the world, and if the world's edge leaves the camera in a
+// hull, it is moved the other way along the same line. Outside means at least `hull_clearance`
+// fine units from every box. It ends outside every hull given, wherever the ship is in the
+// world, with one exception: a hull so large that the whole line through the camera (both ways)
+// is inside it within the world (a sphere of the largest radius, 2^31 fine units, and the ship
+// near the middle of the world) cannot be left, and the camera is then held within the world, in
+// it, at the last place tried.
 //
 // The shake is a wobble of the attitude by a fixed table (nothing random, nothing of the fight's
 // own generator): its size is the view's `shake` per cent of `snapshot.blow` (0 to 256, the hit

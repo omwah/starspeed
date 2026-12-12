@@ -82,7 +82,7 @@ The glow, the muzzle and the free camera are for the game's own ship. A craft's 
 | `id` | the view's name; used by `auto`, and by a docking port's `camera` | lower case letters, digits and `_`, starting with a letter, 1 to 24 long; no two views have the same | needed |
 | `at` | where the camera is, from the ship's centre | `[x, y, z]`, each a whole number from -32767 to 32767 | needed |
 | `look_at` | the point the camera aims at | `[x, y, z]` as `at` | `[0, 0, 0]` |
-| `frame` | `"ship"`: aim at `look_at`. `"ship_and_target"`: aim between the ship and what it is docking with, or its target, so that both stay in the picture (`look_at` is then not used) | `"ship"`, `"ship_and_target"` | `"ship"` |
+| `frame` | `"ship"`: aim at `look_at`. `"ship_and_target"`: aim between the ship and what it is docking with, or its target, so that both stay in the picture (`look_at` is used only while there is no target: the camera then aims at it, as a `"ship"` view does). The camera is drawn back until the angle between the two directions is at most four fifths of `fov`, so each is within two fifths of `fov` of the line of sight. `fov` is the angle across the picture: in a picture wider than it is tall, a ship and a target that are nearly one above the other can lie just outside its top or bottom edge | `"ship"`, `"ship_and_target"` | `"ship"` |
 | `roll` | the camera's tilt, whole degrees, clockwise as seen | -180 to 180 | 0 |
 | `fov` | the field of view across the picture, whole degrees | 20 to 120 | 60 |
 | `for` | what the view is for: `"ship"` (the game's own ship), `"craft"` (the craft the ship launches and the player flies: the hornet, the maul...) or `"both"`. The places of a craft's view are in the craft's own units and axes | `"ship"`, `"craft"`, `"both"` | `"ship"` |
@@ -91,7 +91,7 @@ The glow, the muzzle and the free camera are for the game's own ship. A craft's 
 | `shake` | how much of the cockpit's hit shake the view shows, per cent | 0 to 200 | 100 |
 | `cycle` | whether the cinematic key reaches the view. `false`: only an automatic shot, or a docking port's `camera`, shows it | `true`, `false` | `true` |
 | `auto` | the events that show the view by themselves (below) | a list of at most 8 | none |
-| `avoid_hulls` | the camera is moved toward `look_at` until it is out of every body's hit boxes (for a view that can end up inside a station) | `true`, `false` | `true` |
+| `avoid_hulls` | the camera is kept out of every body's hit boxes and 4 units beyond them (for a view that can end up inside a station): it is moved toward the ship's centre until it is out of every body but the ship's own, then, if it is still in one, outward from the ship's centre (behind the ship, for a camera at the centre), and failing that to a place beyond the bounds of them all. The world's edge does not stop it (it is moved the other way along the line instead); only a body larger than the world, with the ship in the middle of it, can hold the camera | `true`, `false` | `true` |
 
 The cinematic key (F2; Back on a gamepad) goes through the views in the order of the list, the views for the ship
 you are flying only (the ship's, or a craft's: a view `for` `"both"` is in both), and the press after the last goes
@@ -180,7 +180,9 @@ Refused (stops the game, so the checker reports it as a problem):
 Warned (the game runs, but the author probably did not mean it):
 
 - a camera that sits at the point it aims at;
-- `look_at` given with `"frame": "ship_and_target"`: it is not used;
+- `look_at` given with `"frame": "ship_and_target"`: it is used only while the ship has no target to frame;
+- a flyby whose `ahead`, `side` and `up` put the camera as far from the ship as `replace_beyond` or farther: it would be put
+  again at every tick and never stay still in the world;
 - a camera more than 20000 units (830 metres) from the ship: the ship is a few pixels across;
 - a view that is not in the cycle and has no automatic shot, so only a port's `camera` can show it;
 - every view for one kind of ship out of the cycle, so that the key does nothing;

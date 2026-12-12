@@ -377,8 +377,22 @@ std::vector<cinematic_warning> cinematic_warnings(const screens::cinematic_layou
                                "nothing to aim at (give 'look_at', which is the ship's centre "
                                "when left out)");
         if (v.frame == screens::cinematic_frame::ship_and_target && v.look_at != cinematic_point{})
-            warn(place, name + ": 'look_at' is ignored when 'frame' is \"ship_and_target\"");
+            warn(place, name +
+                            ": 'look_at' is used by a \"ship_and_target\" view only while it has "
+                            "no target (with one, the camera aims between the ship and the "
+                            "target)");
         const std::int64_t x = v.at.x, y = v.at.y, z = v.at.z;
+        if (v.motion.kind == screens::cinematic_motion_kind::flyby) {
+            const std::int64_t ahead = v.motion.ahead, side = v.motion.side, up = v.motion.up;
+            const std::int64_t beyond = v.motion.replace_beyond;
+            const std::int64_t squared = ahead * ahead + side * side + up * up;
+            if (squared >= beyond * beyond)
+                warn(place, name + ": the flyby puts the camera " + std::to_string(isqrt(squared)) +
+                                " units from the ship, which is not less than 'replace_beyond' (" +
+                                std::to_string(v.motion.replace_beyond) +
+                                "): it would be put again at every tick and never stay still in "
+                                "the world");
+        }
         const auto distance = isqrt(x * x + y * y + z * z);
         if (distance > far_place)
             warn(place, name + ": 'at' is " + std::to_string(distance) +

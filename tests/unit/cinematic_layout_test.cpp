@@ -434,8 +434,29 @@ TEST(cinematic_layout, a_camera_at_the_point_it_aims_at_is_warned_of) {
 TEST(cinematic_layout, a_look_at_that_is_not_used_is_warned_of) {
     const auto got = warnings_of(R"({"views": [{"id": "a", "at": [100, 0, 0], "look_at": [0, 1, 0],
                                                 "frame": "ship_and_target"}]})");
+    EXPECT_TRUE(warned(got, "views[0]",
+                       "'look_at' is used by a \"ship_and_target\" view only while it has no "
+                       "target (with one, the camera aims between the ship and the target)"));
+}
+
+TEST(cinematic_layout, a_flyby_that_is_put_again_at_every_tick_is_warned_of) {
+    const auto flyby = [](const std::string& keys) {
+        return R"({"views": [{"id": "a", "at": [0, 0, 0], "look_at": [0, 1, 0],
+                              "motion": {"kind": "flyby", )" +
+               keys + "}}]}";
+    };
+    // The offset is the length of (ahead, side, up): 3000, 4000, 0 is 5000 units.
+    const auto got = warnings_of(flyby(R"("ahead": 3000, "side": 4000, "replace_beyond": 4999)"));
+    EXPECT_TRUE(warned(got, "views[0]",
+                       "views[0] (\"a\"): the flyby puts the camera 5000 units from the ship, "
+                       "which is not less than 'replace_beyond' (4999): it would be put again at "
+                       "every tick and never stay still in the world"));
+    EXPECT_FALSE(
+        warnings_of(flyby(R"("ahead": 3000, "side": 4000, "replace_beyond": 5000)")).empty());
     EXPECT_TRUE(
-        warned(got, "views[0]", "'look_at' is ignored when 'frame' is \"ship_and_target\""));
+        warnings_of(flyby(R"("ahead": 3000, "side": 4000, "replace_beyond": 5001)")).empty());
+    // A turn about the ship does not change it: up counts too.
+    EXPECT_FALSE(warnings_of(flyby(R"("ahead": 1, "up": 6000, "replace_beyond": 6000)")).empty());
 }
 
 TEST(cinematic_layout, a_camera_very_far_from_the_ship_is_warned_of) {
