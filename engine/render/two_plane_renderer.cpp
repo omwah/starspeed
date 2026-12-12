@@ -432,6 +432,33 @@ std::optional<rect> two_plane_renderer::draw_sprite_scaled(const view& given, in
     if (rgba && !sprite.valid())
         return {};
     auto& pg = page(v.page);
+    if (rgba && w * k_ == sprite.width && h * k_ == sprite.height) {
+        // A picture of the page's own pixels (a mesh painter's layer): the stretch steps one to
+        // one, so the part inside the view is walked by rows, and a pixel with no coverage is
+        // passed over before anything is called.
+        const view f = fine(v);
+        const auto c = raster::clip(f.max_x, f.max_y, x * k_, y * k_, sprite.width, sprite.height);
+        if (!c)
+            return {};
+        const int cols = sprite.width - c->left - c->right,
+                  rows = sprite.height - c->top - c->bottom;
+        if (cols <= 0 || rows <= 0)
+            return {};
+        for (int r = 0; r < rows; ++r) {
+            const int sy = c->top + r, py = f.origin_y + y * k_ + sy;
+            if (py < 0 || py >= pg.height)
+                continue;
+            const int x0 = f.origin_x + x * k_ + c->left;
+            const std::uint8_t* src = &sprite.pixels[at(c->left, sy, sprite.width) * 4];
+            for (int n = 0; n < cols; ++n, src += 4) {
+                const int px = x0 + n;
+                if (src[3] == 0 || px < 0 || px >= pg.width)
+                    continue;
+                blend_pixel(pg, px, py, src);
+            }
+        }
+        return raster::scaled_area(v, x, y, w, h);
+    }
     // (Sampled at the picture's pixels; the part drawn is told in units.)
     raster::scaled(fine(v), x * k_, y * k_, w * k_, h * k_, sprite.width, sprite.height,
                    [&](int px, int py, int col, int row) {

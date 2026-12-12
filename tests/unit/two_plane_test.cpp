@@ -5,6 +5,7 @@
 #include "render/indexed_renderer.h"
 #include "render/two_plane_renderer.h"
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <gtest/gtest.h>
@@ -569,6 +570,75 @@ TEST(two_plane, the_screen_picture_follows_the_page_frame_after_frame) {
     r.begin_frame({20, 10, core::layout_space::pixel_shape::square});
     EXPECT_EQ(r.screen_image().width, 40);
     EXPECT_EQ(r.screen_image().pixels, composite_by_the_book(r.planes()));
+}
+
+/// A random view of a page `units_w` x `units_h` units: an origin and a window that may reach past
+/// the page or be cut short of it.
+view random_view(std::mt19937& rng, int units_w, int units_h) {
+    const auto below = [&rng](int n) { return static_cast<int>(rng() % static_cast<unsigned>(n)); };
+    view v;
+    v.origin_x = below(units_w + 6) - 3;
+    v.origin_y = below(units_h + 6) - 3;
+    if (rng() % 3) {
+        v.max_x = below(units_w + 4) - 1;
+        v.max_y = below(units_h + 4) - 1;
+    }
+    return v;
+}
+
+TEST(two_plane, a_layer_of_the_pages_own_pixels_is_blended_over_the_page_where_it_covers_it) {
+    std::mt19937 rng(5);
+    const auto below = [&rng](int n) { return static_cast<int>(rng() % static_cast<unsigned>(n)); };
+    for (const int k : {1, 2, 3}) {
+        const int uw = 9, uh = 6;
+        const int pw = uw * k, ph = uh * k;
+        for (int round = 0; round < 40; ++round) {
+            two_plane_renderer r(k, {uw, uh, core::layout_space::pixel_shape::square});
+            r.set_palette(0, ramp());
+            r.clear(0, 40);
+            r.draw_sprite({}, 2, 1, rgba_picture(3, 2, {200, 10, 20, 255}));
+            const auto under = r.screen_image().pixels;
+            // A layer of the page's size (or, in the same units, one that sticks out of it), with
+            // coverage of none, all and part.
+            const int lw = (uw + below(3)) * k, lh = (uh + below(3)) * k;
+            content::image layer;
+            layer.width = lw, layer.height = lh;
+            layer.format = content::pixel_format::rgba8;
+            for (int n = 0; n < lw * lh; ++n) {
+                const int kind = below(4);
+                const std::uint8_t alpha = kind == 0 ? 255 : kind == 1 ? 0 : static_cast<std::uint8_t>(1 + below(254));
+                layer.pixels.insert(layer.pixels.end(), {static_cast<std::uint8_t>(below(256)),
+                                                         static_cast<std::uint8_t>(below(256)),
+                                                         static_cast<std::uint8_t>(below(256)), alpha});
+            }
+            const view v = random_view(rng, uw, uh);
+            const int x = below(5) - 2, y = below(5) - 2;
+            r.draw_sprite_scaled(v, x, y, lw / k, lh / k, layer);
+            const auto after = r.screen_image().pixels;
+            const int max_x = v.max_x == view::whole_page ? uw - 1 : v.max_x;
+            const int max_y = v.max_y == view::whole_page ? uh - 1 : v.max_y;
+            for (int py = 0; py < ph; ++py)
+                for (int px = 0; px < pw; ++px) {
+                    // The layer's pixel here, if it covers it and the window lets it through.
+                    const int col = px - (v.origin_x + x) * k, row = py - (v.origin_y + y) * k;
+                    const int wx = px / k - v.origin_x, wy = py / k - v.origin_y; // (units, in the window)
+                    const bool inside = col >= 0 && col < lw && row >= 0 && row < lh && wx >= 0 &&
+                                        wx <= max_x && wy >= 0 && wy <= max_y;
+                    const auto at = static_cast<std::size_t>(py * pw + px) * 4;
+                    std::array<int, 3> want{under[at], under[at + 1], under[at + 2]}; // (as ints)
+                    if (inside) {
+                        const auto* c = &layer.pixels[static_cast<std::size_t>(row * lw + col) * 4];
+                        if (c[3] == 255)
+                            want = {c[0], c[1], c[2]};
+                        else if (c[3] != 0)
+                            for (std::size_t ch = 0; ch < 3; ++ch)
+                                want[ch] = (c[ch] * c[3] + under[at + ch] * (255 - c[3]) + 127) / 255;
+                    }
+                    ASSERT_EQ((std::array<int, 3>{after[at], after[at + 1], after[at + 2]}), want)
+                        << "k " << k << " round " << round << " pixel " << px << "," << py;
+                }
+        }
+    }
 }
 
 TEST(two_plane,
