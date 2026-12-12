@@ -289,7 +289,7 @@ TEST_F(lua_mods, hear_every_event_with_what_it_tells) {
         for _, name in ipairs{"game_started", "game_loaded", "before_save", "leg_flown", "system_reached",
                               "before_encounter", "talk_opened", "talk_said", "talk_chose", "talk_action",
                               "talk_closed", "fight_started",
-                              "fight_ended", "trade_completed", "deposit_mined"} do show(name) end)");
+                              "fight_ended", "trade_completed", "trade_button", "deposit_mined"} do show(name) end)");
     ASSERT_TRUE(loaded) << loaded.error().message;
     publish(hooks::game_started{2});
     publish(hooks::game_loaded{});
@@ -305,6 +305,7 @@ TEST_F(lua_mods, hear_every_event_with_what_it_tells) {
     publish(hooks::fight_started{3, 1});
     publish(hooks::fight_ended{3, 1, true});
     publish(hooks::trade_completed{5, {1, 2}, {9}});
+    publish(hooks::trade_button{4, "raise"});
     publish(hooks::deposit_mined{{6}, 4});
     EXPECT_EQ(log_, (std::vector<std::string>{
                         "m: game_started\tcluster=2",
@@ -322,6 +323,7 @@ TEST_F(lua_mods, hear_every_event_with_what_it_tells) {
                         "m: fight_started\tlevel=1 species=3",
                         "m: fight_ended\tlevel=1 species=3 won=true",
                         "m: trade_completed\tgiven=1,2 received=9 species=5",
+                        "m: trade_button\taction=raise species=4",
                         "m: deposit_mined\tsystem=6 type=4",
                     }));
 }

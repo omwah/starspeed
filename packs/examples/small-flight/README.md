@@ -20,6 +20,7 @@ It shows one of each part a pack can give:
 | Star chart and travel | `clusters/1.json`, `layouts/chart.json`, `game.json`, `pictures/chart_table.png` |
 | Meetings on a journey | `encounters.json`, `species.json`, `content/fight_words.json` |
 | System page, trade, talk | default pages (no layout files), `content/screen_words.json`, `prices.json`, `dialog/`, `words/` |
+| Buttons on the trade page | `layouts/trade_buttons.json`: the default trade page (one page, a heading for each kind of item) gets two buttons, each opening a page; a button may instead run an action a script handles |
 | The courier: its parts | `rules/items.json`, `rules/ship.json`, `content/starting_goods.json` |
 | Cockpit | `content/cockpit.json`, `layouts/cockpit.json`, `pictures/cockpit.png` |
 | Engine room | `layouts/engine_room.json`, `pictures/room_back.png`, `pictures/room_parts.png`, `pictures/room_marks.png` |

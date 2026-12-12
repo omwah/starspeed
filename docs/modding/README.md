@@ -417,6 +417,7 @@ A handler is given a table of what happened. Species are numbers, as in `species
 | `fight_started` | `species`, `level` |
 | `fight_ended` | `species`, `level`, `won` |
 | `trade_completed` | `species`, `given`, `received`: items, one entry a unit |
+| `trade_button` | `species`, `action`: a button of the trading page that a pack added with an `action` target was pressed ([the trading page's layout](experimental/layouts-trade.md#extra-buttons-a-page-or-an-action-for-the-pack)) |
 | `deposit_mined` | `system`, `type` (0 to 4) |
 
 `fight_started` comes with the first shooting, theirs or yours, and `fight_ended` follows only a fight that

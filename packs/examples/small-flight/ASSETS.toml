@@ -20,7 +20,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "README.md"
 generator = "hand-written"
-sha256 = "98a43aa081d4e381c9f6f241b802fed383a07c64ef927351888195f6c091e9c8"
+sha256 = "b109cfafb7cdc89bb106ab328e86932b2a99c591b12ccef7d3b714ea798b8125"
 licence = "CC0-1.0"
 
 [[file]]
@@ -140,6 +140,12 @@ path = "layouts/engine_room.json"
 generator = "tools/room.py"
 command = "python3 tools/pictures.py <folder of the four generated pictures>"
 sha256 = "b019e0f4815a7b883b92aefd6945d4557bade40510d99868b1afee4bb9bb5c61"
+licence = "CC0-1.0"
+
+[[file]]
+path = "layouts/trade_buttons.json"
+generator = "hand-written"
+sha256 = "e84de97b534781e7eb033601ad6e62fde4cffd290a6070e8d871eae7352ecde2"
 licence = "CC0-1.0"
 
 [[file]]

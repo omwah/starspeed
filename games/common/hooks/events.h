@@ -86,6 +86,12 @@ struct trade_completed {
     std::vector<int> given;    ///< items handed over, one entry a unit
     std::vector<int> received; ///< items taken, one entry a unit
 };
+/// A button of the trading page that a pack added (its `extra_buttons`, with an `action` for its target) has
+/// been pressed. A script that hears it does what the action means; nothing else changes.
+struct trade_button {
+    species_number species = no_species; ///< the species the page trades with
+    std::string action;                  ///< the action's name, as the pack wrote it
+};
 struct deposit_mined {
     system_index system;
     int type = 0; ///< 0-4

@@ -168,12 +168,13 @@ default_talk_geometry default_talk_geometry_for(const default_metrics& m, int co
     return g;
 }
 
-default_trade_geometry default_trade_geometry_for(const default_metrics& m) {
+default_trade_geometry default_trade_geometry_for(const default_metrics& m, int buttons) {
     default_trade_geometry g;
     const int W = m.space.width, H = m.space.height;
     g.wide = m.wide();
     g.hint_y = H - m.margin - m.text;
     g.button_h = m.row + 2;
+    const int across = std::max(buttons, 3);
     if (g.wide) {
         // From the bottom up: the keys, the message in a bar, the buttons and a rule over them; the
         // lists and the table between them take what is left under the title's bar.
@@ -189,7 +190,7 @@ default_trade_geometry default_trade_geometry_for(const default_metrics& m) {
         g.middle_w = W - 4 * m.margin - 2 * g.frame_w;
         g.middle = {m.margin + g.frame_w + m.margin, g.top, g.middle_w, g.frame_h};
         g.info_y = g.middle.y;
-        g.button_w = std::min((W - 4 * m.margin) / 3, 12 * m.glyph + 2 * m.pad);
+        g.button_w = std::min((W - (across + 1) * m.margin) / across, 12 * m.glyph + 2 * m.pad);
     } else {
         // From the bottom up: the keys, the buttons, five lines of what is on the table; the lists
         // take what is left.
@@ -198,7 +199,7 @@ default_trade_geometry default_trade_geometry_for(const default_metrics& m) {
         g.info_y = g.button_y - m.margin / 2 - 5 * m.row;
         g.frame_h = std::max(m.row * 3, g.info_y - m.margin - g.top);
         g.frame_w = (W - 3 * m.margin) / 2;
-        g.button_w = (W - 4 * m.margin) / 3;
+        g.button_w = (W - (across + 1) * m.margin) / across;
     }
     g.rows = std::max(1, (g.frame_h - 2 * m.pad - m.row) / m.row);
     return g;

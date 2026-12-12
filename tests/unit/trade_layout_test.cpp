@@ -393,6 +393,17 @@ json record_json(const trade_page::assets& a) {
         if (l.arrows->fill >= 0)
             out["scroll_arrows"]["fill"] = l.arrows->fill;
     }
+    if (!l.extra_buttons.empty()) {
+        out["extra_buttons"] = json::array();
+        for (const auto& e : l.extra_buttons) {
+            json b{{"label", e.label},
+                   {"place", e.at ? json::array({e.at->x, e.at->y}) : json::array({0, 0})},
+                   {"target", e.page.empty() ? json{{"action", e.action}} : json(e.page)}};
+            if (e.size)
+                b["size"] = json::array({e.size->x, e.size->y});
+            out["extra_buttons"].push_back(b);
+        }
+    }
     if (!a.item_about.empty())
         out["words"]["about"] = a.item_about;
     if (!l.values_view) {
@@ -630,6 +641,9 @@ TEST(trade_page_record, the_schema_names_every_key_the_reader_knows) {
     a.unwanted_count_format = "%d", a.not_bought = "NO";
     a.layout.table_takes_back = true;
     a.layout.arrows = trade_page_layout::arrow_look{200, 201, 202};
+    a.layout.extra_buttons = {{"ROOM", "engine_room", "", games::screens::trade_page_place{250, 130}, {}},
+                              {"HAGGLE", "", "haggle", games::screens::trade_page_place{250, 152},
+                               games::screens::trade_page_place{40, 20}}};
     a.item_about.assign(a.item_names.size(), "ABOUT");
     expect_schema_names(schema, schema, record_json(a), "");
     // And what the schema needs is what the reader needs: without any of it, the record is refused.
@@ -1166,6 +1180,8 @@ public:
         }
         session_->draw();
     }
+    /// What the page's extra buttons do: open a page (asked for by name, none made here) or tell an action.
+    void ways(const games::screens::trade_extra_ways& w) { screen_->set_extra_ways(w); }
     std::string caption() const { return screen_->caption(); }
     bool up() { return session_->screens().top() == screen_; }
     const games::trade::session& trade() const { return screen_->session(); }
@@ -2264,4 +2280,177 @@ TEST(trade_layout, the_item_marked_is_told_of_by_its_line_and_what_is_said_goes_
     run.click(middle(l.buttons[2].area)); // the resources
     run.point(middle(l.resources.hits[l.page_buttons()].area));
     EXPECT_EQ(run.caption(), "ABOUT" + std::to_string(games::trade::first_resource));
+}
+
+// ---- Buttons a pack adds to the page --------------------------------------------------------
+
+namespace {
+
+/// The test page with two buttons of the pack's, in the free corner at the right: one opens a page, one
+/// runs an action (and is larger than the button's picture).
+trade_page_layout extra_layout() {
+    auto l = test_layout();
+    l.extra_buttons = {{"ROOM", "engine_room", "", games::screens::trade_page_place{250, 130}, {}},
+                       {"HAGGLE", "", "haggle", games::screens::trade_page_place{250, 152},
+                        games::screens::trade_page_place{40, 20}}};
+    return l;
+}
+
+} // namespace
+
+TEST(trade_page_record, a_page_may_add_buttons_and_the_reader_gives_back_what_was_written) {
+    const auto with = record_json(test_assets(extra_layout()));
+    const auto read = games::screens::read_trade_page_record(with.dump(), "t");
+    ASSERT_TRUE(read) << read.error().message;
+    ASSERT_EQ(read->layout.extra_buttons.size(), 2u);
+    const auto& first = read->layout.extra_buttons[0];
+    EXPECT_EQ(first.label, "ROOM");
+    EXPECT_EQ(first.page, "engine_room");
+    EXPECT_TRUE(first.action.empty());
+    ASSERT_TRUE(first.at);
+    EXPECT_EQ(first.at->x, 250);
+    EXPECT_FALSE(first.size);
+    const auto& second = read->layout.extra_buttons[1];
+    EXPECT_TRUE(second.page.empty());
+    EXPECT_EQ(second.action, "haggle");
+    ASSERT_TRUE(second.size);
+    EXPECT_EQ(second.size->y, 20);
+    EXPECT_EQ(record_json(*read), with);
+    // A page that adds none has none.
+    const auto plain =
+        games::screens::read_trade_page_record(record_json(test_assets(test_layout())).dump(), "t");
+    ASSERT_TRUE(plain) << plain.error().message;
+    EXPECT_TRUE(plain->layout.extra_buttons.empty());
+    // The pages' shorter names are the catalogue's.
+    auto j = with;
+    j["extra_buttons"][0]["target"] = "system";
+    j["extra_buttons"][1]["target"] = "status";
+    const auto named = games::screens::read_trade_page_record(j.dump(), "t");
+    ASSERT_TRUE(named) << named.error().message;
+    EXPECT_EQ(named->layout.extra_buttons[0].page, "system_view");
+    EXPECT_EQ(named->layout.extra_buttons[1].page, "status_page");
+}
+
+TEST(trade_page_record, a_button_a_page_adds_is_refused_with_the_place_and_what_is_wrong) {
+    const auto good = record_json(test_assets(extra_layout()));
+    const auto refused = [&](const std::function<void(json&)>& change) {
+        auto j = good;
+        change(j);
+        const auto read = games::screens::read_trade_page_record(j.dump(), "layouts/trade.json");
+        return read ? std::string("(read)") : read.error().message;
+    };
+    const auto has = [&](const std::function<void(json&)>& change, const std::string& words) {
+        const auto said = refused(change);
+        EXPECT_NE(said.find(words), std::string::npos) << said;
+    };
+    has([](json& j) { j["extra_buttons"][0]["target"] = "market"; },
+        "extra_buttons[0].target: 'market' is not a page a button can open");
+    has([](json& j) { j["extra_buttons"][1].erase("label"); }, "extra_buttons[1]: 'label' is missing");
+    has([](json& j) { j["extra_buttons"][1].erase("target"); }, "extra_buttons[1]: 'target' is missing");
+    has([](json& j) { j["extra_buttons"][1].erase("place"); }, "extra_buttons[1]: 'place' is missing");
+    has([](json& j) { j["extra_buttons"][0]["label"] = ""; }, "extra_buttons[0].label: must not be empty");
+    has([](json& j) { j["extra_buttons"][0]["size"] = json::array({0, 5}); }, "extra_buttons[0].size");
+    has([](json& j) { j["extra_buttons"][0]["target"] = 3; }, "extra_buttons[0].target");
+    has([](json& j) { j["extra_buttons"][1]["target"] = {{"action", "no good"}}; },
+        "extra_buttons[1].target.action: must be a plain name");
+    has([](json& j) { j["extra_buttons"][1]["target"] = {{"act", "x"}}; }, "extra_buttons[1].target");
+    has([](json& j) { j["extra_buttons"][0]["colour"] = 3; }, "extra_buttons[0]");
+    has([](json& j) { j["extra_buttons"] = 4; }, "extra_buttons");
+    has(
+        [](json& j) {
+            for (int i = 0; i < 5; ++i)
+                j["extra_buttons"].push_back(j["extra_buttons"][0]);
+        },
+        "extra_buttons: must be a list of 0 to 6; it has 7");
+    // (Each message names the file.)
+    EXPECT_EQ(refused([](json& j) { j["extra_buttons"][0]["target"] = "market"; }).rfind("layouts/trade.json: ", 0),
+              0u);
+}
+
+TEST(trade_layout, an_extra_button_is_drawn_with_its_words_on_both_pages_and_not_in_the_values_view) {
+    const scene s;
+    const trade_page page(test_assets(extra_layout()));
+    const auto said = [&](std::size_t state, const char* words) {
+        recorder r;
+        page.draw(r, s.states[state]);
+        return std::ranges::any_of(r.calls, [&](const recorder::call& c) { return c.kind == 't' && c.what == words; });
+    };
+    // (The scene's states: 0 is the components page, 9 the resources page, 13 the values view.)
+    EXPECT_TRUE(said(0, "ROOM"));
+    EXPECT_TRUE(said(0, "HAGGLE"));
+    EXPECT_TRUE(said(9, "ROOM"));
+    EXPECT_TRUE(said(9, "HAGGLE"));
+    EXPECT_FALSE(said(13, "ROOM"));
+    EXPECT_FALSE(said(13, "HAGGLE"));
+    // A page that adds none draws neither.
+    const trade_page plain(test_assets(test_layout()));
+    recorder r;
+    plain.draw(r, s.states[0]);
+    EXPECT_FALSE(std::ranges::any_of(r.calls, [](const recorder::call& c) { return c.what == "ROOM"; }));
+}
+
+TEST(trade_layout, the_pointer_and_a_click_reach_an_extra_button_by_its_area_alone) {
+    const auto l = extra_layout();
+    trade_run run(l, everything());
+    std::vector<std::string> pages, actions;
+    run.ways({[&](const std::string& page) -> std::unique_ptr<games::ui::screen> {
+                  pages.push_back(page);
+                  return nullptr;
+              },
+              [&](const std::string& action) { actions.push_back(action); }});
+    // The first: the picture's size (34 by 18) from its place; the second: its own size (40 by 20).
+    run.click({250 + 17, 130 + 9});
+    EXPECT_EQ(pages, (std::vector<std::string>{"engine_room"}));
+    EXPECT_TRUE(actions.empty());
+    run.click({250 + 36, 130 + 9}); // (past the first's right edge)
+    EXPECT_EQ(pages.size(), 1u);
+    run.click({250 + 37, 152 + 15}); // (inside the second, though outside a picture's size)
+    EXPECT_EQ(actions, (std::vector<std::string>{"haggle"}));
+    EXPECT_EQ(pages.size(), 1u);
+    // Pointing alone presses nothing; and the page's own buttons still work.
+    run.point({250 + 5, 152 + 5});
+    EXPECT_EQ(actions.size(), 1u);
+    run.click(middle(l.buttons[1].area));
+    EXPECT_EQ(actions.size(), 1u);
+    EXPECT_TRUE(run.up());
+    // On the other page they are there too.
+    run.click(middle(l.buttons[2].area));
+    run.click({250 + 37, 152 + 15});
+    EXPECT_EQ(actions.size(), 2u);
+}
+
+TEST(trade_layout, the_keys_go_from_the_way_out_to_the_extra_buttons_and_back) {
+    const auto l = extra_layout();
+    trade_run run(l, everything());
+    std::vector<std::string> actions;
+    run.ways({{}, [&](const std::string& action) { actions.push_back(action); }});
+    run.key("key:space"); // (to the buttons: the first is marked)
+    // Right goes along the page's six buttons, then the way out (the last) goes on to the extras.
+    for (int i = 0; i < 5; ++i)
+        run.key("key:right");
+    for (int i = 0; i < 2; ++i)
+        run.key("key:right"); // (the first extra, then the second)
+    run.key("key:return");
+    EXPECT_EQ(actions, (std::vector<std::string>{"haggle"}));
+    run.key("key:right"); // (the last: stays)
+    run.key("key:return");
+    EXPECT_EQ(actions.size(), 2u);
+    run.key("key:left"); // (the first extra, a page: nothing to open it here)
+    run.key("key:return");
+    EXPECT_EQ(actions.size(), 2u);
+    run.key("key:left"); // (the way out)
+    run.key("key:return");
+    EXPECT_FALSE(run.up());
+}
+
+TEST(trade_layout, a_page_without_extra_buttons_has_the_keys_as_they_were) {
+    const auto l = test_layout();
+    trade_run run(l, everything());
+    run.key("key:space");
+    for (int i = 0; i < 6; ++i)
+        run.key("key:right"); // (round the six buttons to the first: the deal, which does nothing with an empty table)
+    EXPECT_TRUE(run.up());
+    run.key("key:left"); // (the way out)
+    run.key("key:return");
+    EXPECT_FALSE(run.up());
 }

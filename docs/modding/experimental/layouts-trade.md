@@ -5,6 +5,13 @@ it is cut from, its colours and its words. The original games' record is their o
 they always have. A [pack](packs.md) gives its own in `layouts/trade.json`
 ([schema](../schemas/trade_layout.schema.json)).
 
+A game that gives no `layouts/trade.json` is not left without a trading page: it gets the **default page**, one page
+laid out for the frame the game runs at ([the pages a pack gets by default](packs.md#the-pages-a-pack-gets-by-default)).
+This file is for a page a pack lays out itself, which has the two pages of the original games' (the parts and the tank's
+contents, then the goods, reached with the button to the other table); the default page has one page, with each list
+holding the items of every family under a heading. The default page's own pack-level setting is the one file
+`layouts/trade_buttons.json` ([extra buttons](#extra-buttons-a-page-or-an-action-for-the-pack)).
+
 The page is laid out in a space of its own (`"space": [across, down]`, from 16 to 4096 each, `"shape": "tall"` or
 `"square"`): every place in the file is in its units, and so is the pointer. A record made for 1280 by 720 works
 as one made for 320 by 200 does; how many pixels a unit takes is the window's business.
@@ -38,6 +45,7 @@ item count: it may hold any number of cuts from 1 to 256, and each entry of `ite
 | `unwanted` | optional: `{"ramp", "text"}`, to list what the species does not buy, greyed (below) |
 | `take_back` | optional, default `false`: `true` to let an entry of the table be taken back off it (below) |
 | `scroll_arrows` | optional: `{"arrow", "dim", "fill"}`, to draw the lists' scroll arrows and let the wheel scroll them (below) |
+| `extra_buttons` | optional: buttons the pack adds after the page's own, each opening a page of the game or running an action a script handles (below) |
 
 A rectangle is `[x, y, width, height]`; corners, or a line's two ends, are `[x0, y0, x1, y1]`; a place is `[x, y]`.
 Words that are centred are `{"x", "y", "width"}`: centred across `width` from `x`, their top at `y`.
@@ -109,6 +117,79 @@ pointer is over a row (from its first area to its last, and from its scroll bar 
 works even when the keys were used last. After either the list stays where the pointer put it until the keys are used
 again. The resources page does not scroll.
 
+## Extra buttons: a page, or an action, for the pack
+
+A pack can add buttons to the trading page. A button has some words and a target, and does one of two things when it is
+pressed (by a click or by Return): it **opens a page** of the game over the trading page (the easy way, with no script),
+or it **runs an action** that a script of the pack handles (the advanced way). Escape on the page it opened comes back to
+the trading page, with the ship's holdings as that page left them.
+
+### A button that opens a page
+
+    "extra_buttons": [
+      {"label": "Engine room", "place": [546, 304], "target": "engine_room"}
+    ]
+
+| Key | What it is |
+|---|---|
+| `label` | the words on the button, drawn in the buttons' font and colours; must not be empty |
+| `place` | where the button's picture goes, `[x, y]` in the page's space; its click area starts there |
+| `size` | optional: the click area's `[width, height]`, each at least 1. Without it, the size of the page's button picture (`pieces.button`) |
+| `target` | a page's name, or `{"action": "<name>"}` (below) |
+
+The pages a button can open are `chart`, `engine_room`, `system` (the page of the system the ship is at), `talk` (a
+conversation with the species being traded with), `status` and `ship_view`. The game's own names `system_view` and
+`status_page` are accepted too. A page the game cannot make here (no engine room in a game without a ship, a system page
+in open space) is not opened; the program says so once on its error stream. A page the pack defines itself is not
+reachable this way: use an action, below.
+
+A button is drawn with the page's own button picture and in its own way (the marked colour while the keys or the pointer
+are on it), on both pages of the trading page. The page's buttons keep their places: the extra buttons must lie inside the
+page's space, clear of the page's own click areas (its buttons and scroll arrows) and of each other.
+`starspeed-pack check` says each that does not (see below). There may be at most 6.
+
+**Reaching them.** The pointer works as for the page's own buttons: pointing marks, a click presses. With the keys, the
+buttons of the page are walked by `page.button_moves`, which does not know the new buttons; so they are added after the
+way out, in order: **Right or Down from the way out (the last of the page's own buttons) marks the first extra button,
+Right or Down goes on to the next, Left or Up goes back, and Left or Up from the first returns to the way out**. They
+cannot be reached from any other button, and they are not in the values view.
+
+### A button that runs an action
+
+    {"label": "Haggle", "place": [546, 336], "target": {"action": "haggle"}}
+
+An action does nothing in the program itself: it tells the scripts. A script of the pack (`script` in `game.toml`) or of
+a mod hears the **event `trade_button`** ([the events](../README.md#events)), whose fields are `species` (the number of
+the species the page trades with) and `action` (the name, exactly as the pack wrote it). The script does what the name
+means:
+
+    starspeed.on("trade_button", function(e)
+        if e.action == "haggle" then
+            starspeed.log("haggling with species " .. e.species)
+        end
+    end)
+
+A name is plain: letters, digits, `.`, `-` and `_`, up to 64. Every script that listens hears every button; each does
+something only for the names it knows. The page does not change for the press, except that what the ship holds is read
+again (a script may have changed it).
+
+### What the pack tool says
+
+`starspeed-pack check` reads the buttons as the game does (a button without `label`, with an empty one, with neither a
+page nor an action, or with a page that is not in the list above stops the pack, naming the file and the place:
+`layouts/trade.json: extra_buttons[0].target: 'market' is not a page a button can open (one of chart, ...)`), and adds:
+
+| Said | Is |
+|---|---|
+| `extra_buttons[k] ('label'): the button, W by H at x,y, is not inside the page's space of W by H` | an error |
+| `extra_buttons[k] ('label'): overlaps a click area of the page's own (button n)` (or `scroll arrow n`), or `overlaps extra_buttons[j]` | an error |
+| `extra_buttons[k] ('label'): no Lua file of the pack handles the action 'name': ...` | a warning, when the pack has a Lua file |
+| `extra_buttons[k] ('label'): the pack has no Lua script ... to handle the action 'name', so the button does nothing unless a mod handles it` | a warning, when the pack has none |
+
+A warning does not fail the check. The tool does not run the scripts: it takes a Lua file of the pack to handle an action
+when the file mentions `trade_button` and the action's name in quotes, so a script that builds the name in code gets a
+warning it can ignore. An action with no script is a warning and not an error because a player's mod may handle it.
+
 ## Blinking
 
 The mark on the resting row blinks between `mark` and `mark_alternate`. The marked button blinks with it: the
@@ -148,7 +229,7 @@ and the way out.
 A key the reader does not know, a value of the wrong kind, a number out of its range (places from -4096 to 4096,
 sizes from 0 to 4096, colours from 0 to 255), a list of the wrong length or a name that is not plain stops the
 launcher, which names the file and the place in it (`layouts/trade.json: page.left_rows[2][0]: must be a whole number
-from -4096 to 4096`). Every key is needed except `shape`, `tables`, `values_view`, `take_back`, `scroll_arrows` (and its `fill`), `unwanted` (and its words), `words.refusals`, `words.about`,
+from -4096 to 4096`). Every key is needed except `shape`, `tables`, `values_view`, `take_back`, `scroll_arrows` (and its `fill`), `extra_buttons`, `unwanted` (and its words), `words.refusals`, `words.about`,
 `pieces.blinked_button`, a font's `index`
 and a button's `number` (and `values` and the values view's words, which a page without the view leaves out).
 

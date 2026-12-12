@@ -381,6 +381,25 @@ void trade_page::draw_button(render::renderer& r, const button& b, const content
     r.draw_text(v, assets_.button_font, st, x, y, words);
 }
 
+trade_page_cut trade_page::extra_area(std::size_t k) const {
+    const auto& e = assets_.layout.extra_buttons[k];
+    const int x = e.at ? e.at->x : 0, y = e.at ? e.at->y : 0;
+    const int w = e.size ? e.size->x : button_.width, h = e.size ? e.size->y : button_.height;
+    return {x, y, x + w, y + h};
+}
+
+void trade_page::draw_extras(render::renderer& r, const state& s, std::size_t first) const {
+    const auto& l = assets_.layout;
+    for (std::size_t k = 0; k < l.extra_buttons.size(); ++k) {
+        // (The page's buttons are placed by their click areas, with the picture a little off them: an
+        // extra button is placed by its picture, so its click area is shifted the other way.)
+        const auto area = extra_area(k);
+        const button b{{area.x0 - l.face.picture.x, area.y0 - l.face.picture.y, 0, 0}, 0};
+        draw_button(r, b, static_cast<int>(first + k) == s.selected_button ? marked(s) : button_,
+                    l.extra_buttons[k].label);
+    }
+}
+
 void trade_page::draw_resources(render::renderer& r, const state& s) const {
     const auto& l = assets_.layout;
     const auto& page = l.resources;
@@ -394,6 +413,7 @@ void trade_page::draw_resources(render::renderer& r, const state& s) const {
     for (std::size_t i = 0; i < l.buttons.size() && i < assets_.resource_labels.size(); ++i)
         draw_button(r, l.buttons[i], static_cast<int>(i) == s.selected_button ? marked(s) : button_,
                     assets_.resource_labels[i]);
+    draw_extras(r, s, std::min(l.buttons.size(), assets_.resource_labels.size()));
     render::text_style ts;
     ts.fg = static_cast<render::color_index>(l.colours.text);
     r.draw_text(v, assets_.label_font, ts, page.title.x, page.title.y, assets_.resource_title);
@@ -544,6 +564,8 @@ void trade_page::draw(render::renderer& r, const state& s) const {
         draw_button(r, l.buttons[static_cast<std::size_t>(i)],
                     i == s.selected_button ? marked(s) : button_,
                     assets_.labels[static_cast<std::size_t>(mode * stride + i)]);
+    if (!s.lists_covered)
+        draw_extras(r, s, static_cast<std::size_t>(std::min<int>(count, static_cast<int>(l.buttons.size()))));
     r.draw_sprite(v, l.left_list.bar_at.x, l.left_list.bar_at.y, bar_);
     r.draw_sprite(v, l.right_list.bar_at.x, l.right_list.bar_at.y, bar_);
     render::text_style st;
@@ -654,9 +676,20 @@ ui::screen_action original_trade_screen::at_buttons(ui::screen_context& ctx) {
     mark_by_keys_ = true;
     for (const auto& [action, to] : {std::pair{"ui.up", way::up}, std::pair{"ui.down", way::down},
                                      std::pair{"ui.right", way::right}, std::pair{"ui.left", way::left}})
-        if (ctx.input.pressed(action))
-            marked_ = trade_page::button_toward(page_->data().layout.button_moves, buttons_shown(),
-                                                std::max(marked_, 0), to);
+        if (ctx.input.pressed(action)) {
+            const int shown = buttons_shown(), from = std::max(marked_, 0);
+            const int extras = viewing_ ? 0 : static_cast<int>(page_->data().layout.extra_buttons.size());
+            const bool onward = to == way::right || to == way::down;
+            if (from >= shown) // (on a button a pack added: they go in order, and back to the way out)
+                marked_ = onward ? std::min(from + 1, shown + extras - 1) : from == shown ? shown - 1 : from - 1;
+            else {
+                marked_ = trade_page::button_toward(page_->data().layout.button_moves, shown, from, to);
+                // (Right and down from the way out go on to the first button a pack added, whatever the page's own
+                // table does there: it leaves nowhere, or wraps round to the first button.)
+                if (from == shown - 1 && onward && extras > 0)
+                    marked_ = shown;
+            }
+        }
     if (ctx.input.pressed("trade.choose"))
         return press(std::max(marked_, 0));
     return ui::screen_action::none();
@@ -784,9 +817,41 @@ int original_trade_screen::resource_row_at(const std::vector<trade_page::place>&
     return -1;
 }
 
+int original_trade_screen::extra_at(int x, int y) const {
+    if (viewing_)
+        return -1;
+    for (std::size_t k = 0; k < page_->data().layout.extra_buttons.size(); ++k) {
+        const auto a = page_->extra_area(k);
+        if (a.x0 < x && x < a.x1 && a.y0 < y && y < a.y1)
+            return buttons_shown() + static_cast<int>(k);
+    }
+    return -1;
+}
+
 int original_trade_screen::button_at(int x, int y) const {
-    return trade_page::button_hit(page_->data().layout.buttons,
-                                  static_cast<std::size_t>(buttons_shown()), x, y);
+    const int page_button = trade_page::button_hit(page_->data().layout.buttons,
+                                                   static_cast<std::size_t>(buttons_shown()), x, y);
+    return page_button >= 0 ? page_button : extra_at(x, y);
+}
+
+ui::screen_action original_trade_screen::press_extra(std::size_t k) {
+    const auto& extras = page_->data().layout.extra_buttons;
+    if (k >= extras.size())
+        return ui::screen_action::none();
+    said_.clear();
+    table_side_ = 0;
+    const auto& extra = extras[k];
+    if (!extra.page.empty()) {
+        auto page = ways_.open ? ways_.open(extra.page) : nullptr;
+        if (!page)
+            return ui::screen_action::none();
+        engine_open_ = true; // (what the ship holds may have changed by the time the page is left)
+        return ui::screen_action::push(std::move(page));
+    }
+    if (ways_.act)
+        ways_.act(extra.action);
+    session_.set_holdings(cargo_->goods);
+    return ui::screen_action::none();
 }
 
 std::string original_trade_screen::why_refused(trade::category kind) const {
@@ -818,7 +883,9 @@ ui::screen_action original_trade_screen::press(int button) {
         return ui::screen_action::none();
     }
     const auto done = actions();
-    if (button < 0 || static_cast<std::size_t>(button) >= done.size())
+    if (button >= 0 && static_cast<std::size_t>(button) >= done.size())
+        return press_extra(static_cast<std::size_t>(button) - done.size());
+    if (button < 0)
         return ui::screen_action::none();
     said_.clear();
     table_side_ = 0; // (a button may empty the table or leave the page)

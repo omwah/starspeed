@@ -28,6 +28,18 @@ struct trade_page_button {
     int number = 0;
 };
 
+/// A button a pack adds to the trading page: its words and what it does, which is to open a page of
+/// the game (`page`, the catalogue's name of it) or to run an action a script handles (`action`);
+/// exactly one of the two is given. A page's layout also places it (`at`, and `size` if it is not
+/// the size of the page's button picture); the default page lays its own out.
+struct trade_extra_button {
+    std::string label;
+    std::string page;
+    std::string action;
+    std::optional<trade_page_place> at, size;
+    friend bool operator==(const trade_extra_button&, const trade_extra_button&) = default;
+};
+
 /// The trading page's layout record: every place, size, piece of the sheet and colour the page is
 /// drawn and hit-tested with, in the units of its space.
 struct trade_page_layout {
@@ -123,6 +135,10 @@ struct trade_page_layout {
         int fill = -1; ///< -1: the picture shows through
     };
     std::optional<arrow_look> arrows;
+
+    /// Buttons a pack adds after the page's own (see `trade_extra_button`), each placed by `at`. They are
+    /// drawn on both pages and reached by the keys after the way out. None in the original games.
+    std::vector<trade_extra_button> extra_buttons;
 
     // The pictures of the items: one for each item of the game's list (the original games' 23).
     std::vector<render::rect> item_cuts; ///< where each picture is cut from the sheet

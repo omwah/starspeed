@@ -18,6 +18,7 @@
 #include "games/common/pack/pack_game.h"
 #include "games/common/pack/pack_module.h"
 #include "games/common/pack/withheld_screens.h"
+#include "games/common/screens/trade_page_record.h"
 #include "games/common/sequence/menus.h"
 #include "games/common/sequence/sequence.h"
 #include "pack/pack_tool.h"
@@ -105,6 +106,7 @@ public:
             check_front_end();
             check_layout_names();
             check_screens();
+            check_trade_buttons();
             check_chart_mode();
             check_system_pictures();
             check_dialogs();
@@ -881,6 +883,107 @@ private:
         if (const auto in = read("layouts/ending.json"))
             if (in->contains("fonts") && in->at("fonts").is_string())
                 layout_font("layouts/ending.json", "'fonts'", in->at("fonts").get<std::string>());
+    }
+
+    /// Whether a Lua file of the pack hears the button action `action`: it asks for the `trade_button`
+    /// event and names the action in quotes. (Reading the scripts' text finds what they say, not what
+    /// they do: a script that builds the name does not count.)
+    bool script_handles(const std::string& action) const {
+        for (const auto& name : names_) {
+            if (!name.ends_with(".lua") || lfs_.contains(vfs::normalise_path(name)))
+                continue;
+            const auto text = read_text(dir_ / name);
+            if (text && text->find("trade_button") != std::string::npos &&
+                (text->find("\"" + action + "\"") != std::string::npos ||
+                 text->find("'" + action + "'") != std::string::npos))
+                return true;
+        }
+        return false;
+    }
+
+    /// Whether the pack has a Lua file at all.
+    bool has_script() const {
+        return std::ranges::any_of(names_, [](const std::string& n) { return n.ends_with(".lua"); });
+    }
+
+    /// An action of a trade page's button that no script of the pack handles is a warning (the button then
+    /// does nothing unless a mod handles it); the words say whether the pack has any script.
+    void check_button_action(const std::string& file, const std::string& place,
+                             const std::string& action) {
+        if (script_handles(action))
+            return;
+        add_warning(file, place,
+                    has_script()
+                        ? "no Lua file of the pack handles the action '" + action +
+                              "': a script needs starspeed.on(\"trade_button\", function(e) ... end) "
+                              "that does something when e.action == \"" + action + "\""
+                        : "the pack has no Lua script (game.toml `script`) to handle the action '" +
+                              action + "', so the button does nothing unless a mod handles it");
+    }
+
+    /// The buttons a pack adds to the trading page: those of its own layout lie inside the page's space and
+    /// clear of the page's buttons and of each other; those of the default page, and the actions of both,
+    /// are handled by a script (a warning if not). The words and pages of a button are judged as the file is
+    /// read.
+    void check_trade_buttons() {
+        if (!whole_ || !numbers_read_)
+            return;
+        const auto& trading = whole_->trading();
+        const std::string own = games::screens::trade_page_record_file;
+        if (trading.page) {
+            const auto& page = trading.page->page;
+            const auto& l = page.layout;
+            const auto area = [&](std::size_t k) {
+                const auto& e = l.extra_buttons[k];
+                const int x = e.at ? e.at->x : 0, y = e.at ? e.at->y : 0;
+                const int w = e.size ? e.size->x : l.pieces.button.w;
+                const int h = e.size ? e.size->y : l.pieces.button.h;
+                return games::screens::trade_page_cut{x, y, x + w, y + h};
+            };
+            const auto apart = [](const games::screens::trade_page_cut& a,
+                                  const games::screens::trade_page_cut& b) {
+                return a.x1 <= b.x0 || b.x1 <= a.x0 || a.y1 <= b.y0 || b.y1 <= a.y0;
+            };
+            const auto where = [&](std::size_t k) {
+                return "extra_buttons[" + std::to_string(k) + "] ('" + l.extra_buttons[k].label + "')";
+            };
+            for (std::size_t k = 0; k < l.extra_buttons.size(); ++k) {
+                const auto a = area(k);
+                if (a.x0 < 0 || a.y0 < 0 || a.x1 > l.space.width || a.y1 > l.space.height)
+                    add(own, where(k),
+                        "the button, " + std::to_string(a.x1 - a.x0) + " by " + std::to_string(a.y1 - a.y0) +
+                            " at " + std::to_string(a.x0) + "," + std::to_string(a.y0) +
+                            ", is not inside the page's space of " + std::to_string(l.space.width) + " by " +
+                            std::to_string(l.space.height));
+                for (std::size_t b = 0; b < l.buttons.size(); ++b)
+                    if (!apart(a, l.buttons[b].area))
+                        add(own, where(k),
+                            "overlaps a click area of the page's own (" +
+                                std::string(b < l.page_buttons() ? "button " : "scroll arrow ") +
+                                std::to_string(b < l.page_buttons() ? b : b - l.page_buttons()) +
+                                "): move it");
+                for (std::size_t j = 0; j < k; ++j)
+                    if (!apart(a, area(j)))
+                        add(own, where(k), "overlaps extra_buttons[" + std::to_string(j) + "] ('" +
+                                               l.extra_buttons[j].label + "'): move it");
+                if (!l.extra_buttons[k].action.empty())
+                    check_button_action(own, where(k), l.extra_buttons[k].action);
+            }
+        }
+        const std::string plain = games::screens::trade_buttons_file;
+        if (has(plain) && !lfs_.contains(plain)) {
+            if (trading.page)
+                add_warning(plain, "(file)",
+                            "the pack lays the trading page out itself (" + own +
+                                "), so the default page these buttons are for is not used: give them as "
+                                "extra_buttons of that layout, with a place each");
+            for (std::size_t k = 0; k < trading.default_extra_buttons.size(); ++k)
+                if (!trading.default_extra_buttons[k].action.empty())
+                    check_button_action(plain,
+                                        "extra_buttons[" + std::to_string(k) + "] ('" +
+                                            trading.default_extra_buttons[k].label + "')",
+                                        trading.default_extra_buttons[k].action);
+        }
     }
 
     /// A screen the game has but cannot make from what the pack gives: it is reported when the pack

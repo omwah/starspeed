@@ -579,9 +579,7 @@ void dialog_screen::draw(screen_context& ctx) {
 
 // ------------------------------------------------------------------- trade
 
-namespace {
-
-const char* status_message(trade::status st) {
+const char* trade_status_message(trade::status st) {
     switch (st) {
     case trade::status::ok:
         return "";
@@ -598,8 +596,6 @@ const char* status_message(trade::status st) {
     }
     return "";
 }
-
-} // namespace
 
 trade_screen::trade_screen(const content::string_table& strings, std::string species,
                            const trade::price_row& prices, trade::ship_cargo& cargo,
@@ -640,6 +636,8 @@ std::vector<int> trade_screen::right_items() const {
 screen_action trade_screen::update(screen_context& ctx) {
     if (auto filed = file_keys_.poll(ctx.input, name(), entt::null))
         return std::move(*filed);
+    if (metrics_)
+        return update_pack_page(ctx);
     const auto left = left_items();
     const auto right = right_items();
     if (!left.empty())
@@ -656,7 +654,7 @@ screen_action trade_screen::update(screen_context& ctx) {
         if (now.empty())
             return;
         const int item = now[at];
-        message_ = status_message(on_right_ ? session_.request(item) : session_.offer(item));
+        message_ = trade_status_message(on_right_ ? session_.request(item) : session_.offer(item));
     };
     const auto switch_category = [&] {
         category_ = category_ == trade::category::components ? trade::category::resources
@@ -682,241 +680,26 @@ screen_action trade_screen::update(screen_context& ctx) {
     };
     if (ctx.input.pressed("ui.back"))
         return screen_action::pop();
-    if (metrics_) {
-        // The page laid out for a pack's frame is moved with the arrows alone: up and down in a
-        // list (down from its last entry reaches the buttons under the lists), left and right
-        // between the lists, or between the buttons, and the choosing key does what the entry or
-        // the button says.
-        const auto& in = ctx.input;
-        if (in.pressed("ui.up")) {
-            if (in_buttons_)
-                in_buttons_ = false;
-            else if (cursor > 0)
-                --cursor;
-        }
-        if (in.pressed("ui.down")) {
-            if (!in_buttons_ && (list.empty() || cursor + 1 >= list.size()))
-                in_buttons_ = true;
-            else if (!in_buttons_)
-                ++cursor;
-        }
-        if (in.pressed("ui.left")) {
-            if (in_buttons_)
-                button_ = button_ > 0 ? button_ - 1 : 0;
-            else
-                on_right_ = false;
-        }
-        if (in.pressed("ui.right")) {
-            if (in_buttons_)
-                button_ = button_ < 2 ? button_ + 1 : 2;
-            else
-                on_right_ = true;
-        }
-        // The pointer: over a line of a list or a button it points there, and a click does what the
-        // choosing key does there; a click anywhere else does nothing.
-        const auto g = default_trade_geometry_for(*metrics_);
-        const bool moved = in.pointer_dx() != 0 || in.pointer_dy() != 0;
-        const bool click = in.code_pressed("mouse:left") && in.pressed("ui.select");
-        bool over = false;
-        for (int b = 0; b < 3 && !over; ++b)
-            if (in_rect(g.button(*metrics_, b), in.pointer_x(), in.pointer_y())) {
-                over = true;
-                if (moved || click)
-                    in_buttons_ = true, button_ = b;
-            }
-        for (const bool side : {false, true}) {
-            if (over)
-                break;
-            const auto& items = side ? right : left;
-            auto& at = side ? right_cursor_ : left_cursor_;
-            const std::size_t first =
-                at >= static_cast<std::size_t>(g.rows) ? at + 1 - static_cast<std::size_t>(g.rows) : 0;
-            const int x = g.list_x(*metrics_, side);
-            for (int k = 0; k < g.rows && first + static_cast<std::size_t>(k) < items.size(); ++k)
-                if (in_rect(g.row_band(*metrics_, x, k), in.pointer_x(), in.pointer_y())) {
-                    over = true;
-                    if (moved || click) {
-                        in_buttons_ = false;
-                        on_right_ = side;
-                        at = first + static_cast<std::size_t>(k);
-                    }
-                    break;
-                }
-        }
-        if (in.pressed("ui.select") && !(click && !over)) {
-            if (!in_buttons_)
-                put();
-            else if (button_ == 0)
-                settle();
-            else if (button_ == 1)
-                clear_table();
-            else
-                switch_category();
-        }
-    } else {
-        if (ctx.input.pressed("ui.left"))
-            on_right_ = false;
-        if (ctx.input.pressed("ui.right"))
-            on_right_ = true;
-        if (ctx.input.pressed("ui.up") && cursor > 0)
-            --cursor;
-        if (ctx.input.pressed("ui.down") && !list.empty() && cursor + 1 < list.size())
-            ++cursor;
-        if (ctx.input.pressed("trade.category"))
-            switch_category();
-        if (ctx.input.pressed("ui.select"))
-            put();
-        if (ctx.input.pressed("trade.cancel"))
-            clear_table();
-        if (ctx.input.pressed("trade.accept"))
-            settle();
-    }
+    if (ctx.input.pressed("ui.left"))
+        on_right_ = false;
+    if (ctx.input.pressed("ui.right"))
+        on_right_ = true;
+    if (ctx.input.pressed("ui.up") && cursor > 0)
+        --cursor;
+    if (ctx.input.pressed("ui.down") && !list.empty() && cursor + 1 < list.size())
+        ++cursor;
+    if (ctx.input.pressed("trade.category"))
+        switch_category();
+    if (ctx.input.pressed("ui.select"))
+        put();
+    if (ctx.input.pressed("trade.cancel"))
+        clear_table();
+    if (ctx.input.pressed("trade.accept"))
+        settle();
+
     // (Asked here rather than as the screen draws: a mod may be what decides.)
     good_offer_ = session_.acceptable(category_);
     return screen_action::none();
-}
-
-void trade_screen::draw_default(screen_context& ctx) {
-    auto& r = ctx.renderer;
-    const auto& m = *metrics_;
-    const int W = m.space.width, mg = m.margin, pd = m.pad, row = m.row, text = m.text;
-    const auto& c = ctx.colors;
-    r.clear(0, c.background);
-    const bool comps = category_ == trade::category::components;
-    const auto title = "TRADE WITH " + species_ + (comps ? " - COMPONENTS" : " - RESOURCES");
-    const auto g = default_trade_geometry_for(m);
-    const int top = g.top, hint_y = g.hint_y, button_y = g.button_y, button_h = g.button_h,
-              frame_h = g.frame_h, rows = g.rows, frame_w = g.frame_w;
-    if (g.wide) {
-        draw_default_panel(r, c, g.title_bar);
-        draw_text(ctx,
-                  g.title_bar.x + std::max(pd, (g.title_bar.w - r.text_width(ctx.font, title)) / 2),
-                  g.title_bar.y + pd, title, c.highlight);
-    } else {
-        draw_text(ctx, std::max(mg, (W - r.text_width(ctx.font, title)) / 2), mg, title, c.highlight);
-    }
-    const auto draw_list = [&](const std::vector<int>& items, std::size_t cursor, bool active,
-                               int x, bool selling) {
-        const bool lit = active && !in_buttons_;
-        draw_default_panel(r, c, {x, top, frame_w, frame_h}, active);
-        draw_text(ctx, x + pd + 1, top + pd, selling ? "THEY SELL" : "YOU OFFER", c.dim);
-        const auto shown = static_cast<std::size_t>(rows);
-        const std::size_t first = cursor >= shown ? cursor + 1 - shown : 0;
-        for (std::size_t i = first; i < items.size() && i < first + shown; ++i) {
-            const int item = items[i];
-            const int y = top + pd + row + static_cast<int>(i - first) * row;
-            const int price = selling ? session_.prices().sells[static_cast<std::size_t>(item)]
-                                      : session_.prices().buys[static_cast<std::size_t>(item)];
-            const std::string tail = selling ? " " + std::to_string(price)
-                                             : " x" + std::to_string(session_.available(item)) +
-                                                   " " + std::to_string(price);
-            const bool usable =
-                selling ? session_.species_sells(item) : session_.available(item) > 0;
-            const bool here = lit && i == cursor;
-            if (here)
-                r.fill_rect({}, {c.highlight, render::color_op::replace},
-                            {x + pd, y - 1, frame_w - 2 * pd, row});
-            render::text_style st;
-            st.fg = here ? c.highlight_text : usable ? c.text : c.dim;
-            const int tail_w = r.text_width(ctx.font, tail);
-            std::string line = item_name(item);
-            const int room = (frame_w - 2 * pd - 2 - tail_w) / std::max(1, m.glyph);
-            if (static_cast<int>(line.size()) > room)
-                line.resize(static_cast<std::size_t>(std::max(0, room)));
-            r.draw_text({}, ctx.font, st, x + pd + 1, y, line);
-            r.draw_text({}, ctx.font, st, x + frame_w - pd - 1 - tail_w, y, tail);
-        }
-        if (items.empty())
-            draw_text(ctx, x + pd + 1, top + pd + row, "NOTHING", c.dim);
-    };
-    draw_list(left_items(), left_cursor_, !on_right_, g.list_x(m, false), false);
-    draw_list(right_items(), right_cursor_, on_right_, g.list_x(m, true), true);
-
-    const int offered = session_.offered_value(category_),
-              requested = session_.requested_value(category_);
-    const auto names = [&](const std::vector<int>& items) {
-        std::string out;
-        for (int item : items)
-            out += (out.empty() ? "" : ", ") + item_name(item);
-        return out.empty() ? std::string("-") : out;
-    };
-    const int currency = session_.committed().items().currency_item();
-    const std::string casings =
-        "CASINGS: " + std::to_string(currency < 0 ? 0 : session_.available(currency));
-    const std::string fuel = "FUEL: " + std::to_string(session_.fuel_level());
-    const std::string table_line = "TABLE: YOU OFFER " + std::to_string(offered) + "  THEY ASK " +
-                                   std::to_string(requested);
-    if (g.wide) {
-        // The table between the lists: what is offered and asked for, what is on it, and what the
-        // ship holds, as many lines as the panel has room for.
-        draw_default_panel(r, c, g.middle);
-        const int mx = g.middle.x + pd + 1, inner = g.middle.w - 2 * pd - 2;
-        int y = g.middle.y + pd;
-        const int bottom = g.middle.y + g.middle.h - pd - 2 * row;
-        draw_text(ctx, mx, y, "ON THE TABLE", c.dim);
-        y += row;
-        draw_text(ctx, mx, y, "YOU OFFER " + std::to_string(offered),
-                  good_offer_ ? c.highlight : c.text);
-        y += row;
-        draw_text(ctx, mx, y, "THEY ASK " + std::to_string(requested), good_offer_ ? c.highlight : c.text);
-        y += 2 * row;
-        for (const auto& [heading, items] :
-             {std::pair{"GIVE", session_.offered(category_)}, std::pair{"GET", session_.requested(category_)}}) {
-            draw_text(ctx, mx, y, heading, c.dim);
-            y += row;
-            for (const auto& line : ui::wrap_text(r, ctx.font, names(items), inner)) {
-                if (y + row > bottom)
-                    break;
-                draw_text(ctx, mx, y, line, c.text);
-                y += row;
-            }
-            y += row / 2;
-        }
-        draw_text(ctx, mx, g.middle.y + g.middle.h - pd - 2 * row, casings, c.text);
-        draw_text(ctx, mx, g.middle.y + g.middle.h - pd - row, fuel, c.text);
-    } else {
-        const int chars = std::max(8, (W - 2 * mg) / std::max(1, m.glyph));
-        const auto fit = [&](std::string line) {
-            if (static_cast<int>(line.size()) > chars)
-                line.resize(static_cast<std::size_t>(chars));
-            return line;
-        };
-        const int info_y = g.info_y;
-        draw_text(ctx, mg, info_y, fit(table_line), good_offer_ ? c.highlight : c.text);
-        draw_text(ctx, mg, info_y + row, fit("GIVE: " + names(session_.offered(category_))), c.dim);
-        draw_text(ctx, mg, info_y + 2 * row, fit("GET: " + names(session_.requested(category_))), c.dim);
-        draw_text(ctx, mg, info_y + 3 * row, fit(casings + "   " + fuel), c.text);
-        draw_text(ctx, mg, info_y + 4 * row, fit(message_), c.highlight);
-    }
-
-    if (g.wide) {
-        r.fill_rect({}, {c.frame, render::color_op::replace}, {mg, g.rule_y, W - 2 * mg, 1});
-        draw_default_panel(r, c, g.message_bar);
-        std::string line = message_;
-        const int room = (g.message_bar.w - 2 * pd - 2) / std::max(1, m.glyph);
-        if (static_cast<int>(line.size()) > room)
-            line.resize(static_cast<std::size_t>(std::max(0, room)));
-        draw_text(ctx, g.message_bar.x + pd + 1, g.message_bar.y + (g.message_bar.h - text) / 2, line,
-                  c.highlight);
-    }
-    const std::string labels[3] = {"DEAL", "CLEAR", comps ? "RESOURCES" : "COMPONENTS"};
-    const int button_w = g.button_w;
-    for (int b = 0; b < 3; ++b) {
-        const int x = g.button(m, b).x;
-        const bool here = in_buttons_ && b == button_;
-        if (here) {
-            r.fill_rect({}, {c.highlight, render::color_op::replace}, {x, button_y, button_w, button_h});
-        } else {
-            r.fill_rect({}, {c.button, render::color_op::replace}, {x, button_y, button_w, button_h});
-            ui::draw_frame(r, {}, {x, button_y, button_w, button_h}, c.frame);
-        }
-        const int w = r.text_width(ctx.font, labels[b]);
-        render::text_style st;
-        st.fg = here ? c.highlight_text : (b == 0 && good_offer_ ? c.highlight : c.text);
-        r.draw_text({}, ctx.font, st, x + std::max(0, (button_w - w) / 2),
-                    button_y + (button_h - text) / 2, labels[b]);
-    }
-    draw_text(ctx, mg, hint_y, trade_hint, c.dim);
 }
 
 void trade_screen::draw(screen_context& ctx) {

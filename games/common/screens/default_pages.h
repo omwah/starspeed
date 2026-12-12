@@ -119,7 +119,9 @@ struct default_trade_geometry {
         return {m.margin + b * (button_w + m.margin), button_y, button_w, button_h};
     }
 };
-default_trade_geometry default_trade_geometry_for(const default_metrics& m);
+/// `buttons` is how many buttons the row under the lists holds: the deal, the clear and a pack's extra buttons; they are
+/// as wide as three would be, or narrower where there are more.
+default_trade_geometry default_trade_geometry_for(const default_metrics& m, int buttons = 2);
 
 /// Draws a panel: `area` filled in the theme's panel colour and framed, in the frame colour or
 /// (`lit`) the highlight.

@@ -2,6 +2,7 @@
 
 #include "content/content.h"
 #include "games/common/screens/file_keys.h"
+#include "games/common/screens/trade_extras.h"
 #include "games/common/screens/trade_page_layout.h"
 #include "games/common/trade/trade.h"
 #include "games/common/trade/trade_components.h"
@@ -146,6 +147,10 @@ public:
     const content::palette& palette() const { return assets_.palette; }
     void draw(render::renderer& r, const state& s) const;
 
+    /// The click area of the layout's `extra_buttons[k]`: from its place, of its size (the size of the page's
+    /// button picture where it gives none). The picture goes at the place; the area is `at` to `at + size`.
+    trade_page_cut extra_area(std::size_t k) const;
+
     /// The items the lists show, in order.
     static std::vector<int> left_items(const trade::session& s);
     static std::vector<int> right_items(const trade::session& s);
@@ -169,6 +174,9 @@ private:
     void draw_lists(render::renderer& r, const state& s) const;
     /// The lists' scroll arrows, for a layout that shows them.
     void draw_arrows(render::renderer& r, const state& s) const;
+    /// The buttons a pack adds, after the `first` buttons the page has up (the marked one, if it is among
+    /// them, is `state::selected_button` counted on from the page's own).
+    void draw_extras(render::renderer& r, const state& s, std::size_t first) const;
     void draw_value_bar(render::renderer& r, const state& s, trade::category c) const;
     void draw_resources(render::renderer& r, const state& s) const;
     void draw_values(render::renderer& r, const state& s) const;
@@ -226,9 +234,16 @@ public:
     void set_file_dialog(file_keys::opener open, std::string refusal = {}) {
         file_keys_.set(std::move(open), std::move(refusal));
     }
+    /// What the buttons the layout's `extra_buttons` add do: open a page, or tell an action.
+    void set_extra_ways(trade_extra_ways ways) { ways_ = std::move(ways); }
 
 private:
     file_keys file_keys_;
+    trade_extra_ways ways_;
+    /// The extra button the point is inside (not on the edge), counted on from the page's own buttons up;
+    /// -1 for none, and always none while the values view is up.
+    int extra_at(int x, int y) const;
+    ui::screen_action press_extra(std::size_t k);
     int row_at(const std::vector<trade_page::cut>& slots, int x, int y) const;
     int button_at(int x, int y) const;
     int resource_row_at(const std::vector<trade_page::place>& slots, int x, int y) const;

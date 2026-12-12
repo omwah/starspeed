@@ -2,6 +2,7 @@
 // A trading page's layout record and words from a pack's `layouts/trade.json`.
 
 #include "core/error.h"
+#include "games/common/screens/trade_extras.h"
 #include "games/common/screens/trade_page.h"
 
 #include <nlohmann/json_fwd.hpp>
@@ -22,6 +23,15 @@ inline constexpr const char* trade_page_record_file = "layouts/trade.json";
 core::result<trade_page::assets>
 read_trade_page_record(std::string_view text, const std::string& file,
                        std::size_t items = trade::item_table::original()->size());
+
+/// Where a pack keeps the buttons the default trading page has besides the deal and the clear.
+inline constexpr const char* trade_buttons_file = "layouts/trade_buttons.json";
+
+/// Reads the buttons a pack adds to the default trading page: `{"extra_buttons": [{"label", "target"}]}`
+/// (at most `most_default_extra_buttons`; the page puts them in a row itself, so there is no `place`).
+/// Refusals name `file` and the place in it, as `read_trade_page_record` does.
+core::result<std::vector<trade_extra_button>> read_trade_buttons_record(std::string_view text,
+                                                                        const std::string& file);
 
 /// What is wrong with the lists of a record that need an entry for each item: `counts` has each of
 /// `items.pictures`, `words.items` and `words.about` (if given) whose length is not `items` (or that

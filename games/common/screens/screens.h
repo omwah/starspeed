@@ -36,6 +36,7 @@
 #include "games/common/screens/hit_effects.h"
 #include "games/common/screens/instruments.h"
 #include "games/common/screens/default_pages.h"
+#include "games/common/screens/trade_extras.h"
 #include "games/common/screens/system_view_layout.h"
 #include "games/common/screens/talk_layout.h"
 #include "games/common/supply/screen_words.h"
@@ -1855,11 +1856,17 @@ private:
     std::vector<flight::turn_rates> pending_;
 };
 
+/// What a refused or made request on the trading table is told as.
+const char* trade_status_message(trade::status st);
+
 /// The trading table with one species: the player's items on the left, the species' on the right.
 ///
 /// Keys: Up/Down move in a list, Left/Right switch lists, Enter puts one unit on the table (an
 /// offer from the left list, a request from the right), A settles the deal, C clears the table, Tab
 /// switches between components and resources, Escape leaves.
+///
+/// Laid out for a pack's frame (`set_page_metrics`) it is one page instead: each list holds the
+/// items of every family under a heading for the family, and the table holds items of any family.
 class trade_screen final : public screen {
 public:
     std::string_view name() const override { return "trade"; }
@@ -1876,8 +1883,36 @@ public:
         return metrics_ ? metrics_->space : core::layout_space{};
     }
     /// Lays the page out by `metrics` (a pack's frame and font) and moves it with the arrow keys
-    /// alone: the lists, then three buttons under them (the deal, the clear and the other goods).
-    void set_page_metrics(const default_metrics& metrics) { metrics_ = metrics; }
+    /// alone: the lists, then the buttons under them (the deal, the clear and the pack's extra
+    /// buttons). The two kinds of goods are one table: a deal may hold items of any family.
+    void set_page_metrics(const default_metrics& metrics) {
+        metrics_ = metrics;
+        session_.set_one_table(true);
+    }
+    /// The buttons a pack adds after the deal and the clear (at most `most_default_extra_buttons`),
+    /// and what they call. Only the page laid out for a pack's frame has them.
+    void set_extra_buttons(std::vector<trade_extra_button> buttons, trade_extra_ways ways) {
+        extras_ = std::move(buttons);
+        ways_ = std::move(ways);
+    }
+
+    /// One line of a list of the page laid out for a pack's frame: the heading of a family (`item`
+    /// -1, the words in `words`) or an item (`item` its number).
+    struct line {
+        int item = -1;
+        std::string words;
+    };
+    /// The lines of the player's list (`right` false) or the species' list, in the order of the
+    /// game's families, each family's heading before its items; a family with no items has none.
+    std::vector<line> lines(bool right) const;
+    /// The line each list's cursor is on, the first line each shows, whether the keys are at the
+    /// buttons and which button is marked.
+    std::size_t cursor_line(bool right) const { return right ? right_cursor_ : left_cursor_; }
+    std::size_t first_line(bool right) const { return right ? right_first_ : left_first_; }
+    bool at_buttons() const { return in_buttons_; }
+    int marked_button() const { return button_; }
+    /// The words of the buttons, in order.
+    std::vector<std::string> button_words() const;
 
     const trade::session& session() const { return session_; }
     /// What decides whether a deal is made, in place of the original's test.
@@ -1904,9 +1939,21 @@ private:
     std::string message_;
     bool good_offer_ = false; ///< whether what is on the table would be accepted
     void draw_default(screen_context& ctx);
+    screen_action update_pack_page(screen_context& ctx);
+    /// Puts each list's cursor on an item line (the first, at first), and the keys on the list that has any.
+    void place_cursors();
+    /// What one side of the table holds (what is offered, or what is requested), of every family.
+    std::vector<int> table_items(bool requested) const;
+    /// Presses a button of the page laid out for a pack's frame.
+    screen_action press_button(int button);
     std::optional<default_metrics> metrics_;
     bool in_buttons_ = false; ///< the cursor is on the buttons under the lists
-    int button_ = 0;          ///< which: the deal, the clear, the other goods
+    int button_ = 0;          ///< which button: the deal, the clear, then the pack's
+    std::size_t left_first_ = 0, right_first_ = 0; ///< the first line each list shows
+    bool placed_ = false;      ///< the cursors have been put on the first items
+    bool page_pushed_ = false; ///< a page a button opened was over this one
+    std::vector<trade_extra_button> extras_;
+    trade_extra_ways ways_;
 };
 
 /// Runs a conversation: shows what is said and offers the choices that are available.

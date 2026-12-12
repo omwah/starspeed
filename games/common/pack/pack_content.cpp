@@ -463,6 +463,19 @@ public:
             trade_.prices.emplace_back(items_);
         return {};
     }
+    /// Reads the buttons the pack adds to the default trading page, `layouts/trade_buttons.json`, if it
+    /// gives them.
+    core::result<void> read_trade_buttons() {
+        const std::string path = screens::trade_buttons_file;
+        auto text = text_at(path);
+        if (!text || !*text)
+            return text ? core::result<void>{} : std::unexpected(text.error());
+        auto buttons = screens::read_trade_buttons_record(**text, path);
+        if (!buttons)
+            return std::unexpected(buttons.error());
+        trade_.default_extra_buttons = std::move(*buttons);
+        return {};
+    }
     /// Reads the layout of the window pages, `layouts/window_pages.json`, if the pack gives one.
     core::result<void> read_window_pages_layout() {
         const std::string path(window_pages_file);
@@ -838,7 +851,8 @@ read_all(std::unique_ptr<pack_content> content) {
           &pack_content::read_chart_layout, &pack_content::read_cockpit_layout,
           &pack_content::read_engine_room_layout, &pack_content::read_ending_layout,
           &pack_content::read_system_view_layout, &pack_content::read_talk_layout,
-          &pack_content::read_trade_layout, &pack_content::read_window_pages_layout})
+          &pack_content::read_trade_layout, &pack_content::read_trade_buttons,
+          &pack_content::read_window_pages_layout})
         if (auto ok = ((*content).*read)(); !ok)
             return std::unexpected(ok.error());
     return content;

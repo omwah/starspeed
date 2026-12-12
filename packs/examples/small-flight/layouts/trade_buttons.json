@@ -1,0 +1,6 @@
+{
+  "extra_buttons": [
+    {"label": "ENGINE ROOM", "target": "engine_room"},
+    {"label": "CHART", "target": "chart"}
+  ]
+}

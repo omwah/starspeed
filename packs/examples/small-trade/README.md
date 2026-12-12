@@ -72,7 +72,10 @@ two steps, one tick apart, so the screen sees it move, before it is clicked.
 
 ## The trading page
 
-The page has two screens. The first holds the fuel (the first table); the button Other opens the goods. A pack's
+The page has two screens. The first holds the fuel (the first table); the button Other opens the goods. (A pack that gives
+no layout of its own gets one page instead, with every kind of item under a heading, and may add buttons to it: see
+[`small-flight`](../small-flight/README.md) and [the trading page's layout](../../../docs/modding/experimental/layouts-trade.md).
+A layout like this one adds buttons with `extra_buttons`, each with a `place`.) A pack's
 trading page is the one game's page with its own layout: `layouts/trade.json` gives the places of the buttons, the
 rows and the bars, the pictures of the items and the words of the buttons and of the lines under the table. To make a
 game of your own, change the items in `rules/items.json`, then make each of the three lists of `layouts/trade.json`

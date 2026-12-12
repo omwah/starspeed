@@ -820,6 +820,9 @@ private:
     /// `table` names the special table `special` is, for a saved game to open the page again at it.
     std::unique_ptr<ui::screen> make_trade(int species, std::span<const std::uint8_t> special = {},
                                            bool one_table = false, std::string table = {});
+    /// What the buttons a pack adds to the trading page do (see `screens::trade_extra_button`): open a
+    /// page of the game, with the species being traded with, or tell the scripts an action.
+    screens::trade_extra_ways trade_button_ways(int species);
     std::unique_ptr<ui::screen> make_flight();
     /// What a system page's Fly line opens: in a pack's game the cockpit at the system (the page
     /// of flying is a stand-in that draws nothing a pack's ships can be seen in), in the original

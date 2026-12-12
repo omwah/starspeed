@@ -1,6 +1,7 @@
 #pragma once
 // What trade works from: the species' prices, what a ship starts with, and the trading page.
 
+#include "games/common/screens/trade_extras.h"
 #include "games/common/screens/trade_page.h"
 #include "games/common/trade/trade.h"
 #include "games/common/trade/trade_components.h"
@@ -30,6 +31,9 @@ struct trade_content {
     /// Prices and items that some talks set, by what asks for them.
     std::map<std::string, std::vector<std::uint8_t>> talk_tables;
     std::optional<trade_page_content> page;
+    /// The buttons a pack adds to the default trading page, the one a game gets when it gives no
+    /// layout of its own (`layouts/trade_buttons.json`); none for a game that gives none.
+    std::vector<screens::trade_extra_button> default_extra_buttons;
 };
 
 } // namespace starspeed::games::supply

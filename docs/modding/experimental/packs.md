@@ -665,6 +665,7 @@ two to a cell, with no cell for the plating.
 | `layouts/system_view.json` | the system view's layout: the system, its planets and the page's lines ([the system view's layout](layouts-system_view.md)) | [system view layout](../schemas/system_view_layout.schema.json) |
 | `layouts/talk.json` | the conversation's translator: the scene, the window, the panel's places and the keys' moves ([the conversation's layout](layouts-talk.md)) | [talk layout](../schemas/talk_layout.schema.json) |
 | `layouts/trade.json` | the trading page's layout, the pictures and fonts it names, and its words ([the trading page's layout](layouts-trade.md)) | [trade layout](../schemas/trade_layout.schema.json) |
+| `layouts/trade_buttons.json` | buttons the default trading page has besides the deal and the clear: each opens a page of the game or runs an action a script handles; for a game with no `layouts/trade.json` ([extra buttons](layouts-trade.md#extra-buttons-a-page-or-an-action-for-the-pack)) | |
 | `layouts/window_pages.json` | where the pages drawn in the cockpit's window (the menus, Settings, the file dialog, Pause, the status page, mods' pages) and the quit question put what they show, in a space of their own; see [the window pages' layout](layouts-window-pages.md) | [window pages](../schemas/window_pages.schema.json) |
 
 What a pack does not give is left out, and so are the screens that need it: see
@@ -686,7 +687,7 @@ original games' places scaled up. The pages use the game's `body` font and the p
 |---|---|---|
 | `system_view` | the system's name, its facts and picture in panels, the menu in a panel under them, a line of keys | `layouts/system_view.json` (a layout of the game's gives the original games' six lines, each dimmed where it does not apply) |
 | `chart` (no cockpit) | the systems as a list, `>` before the chosen one, a line of keys; a list longer than the page scrolls and the heading says where in it the chosen system is | `layouts/chart.json` |
-| `trade` | a title bar, two lists, the table between them, three buttons, a message bar, a line of keys | `layouts/trade.json` |
+| `trade` | one page: a title bar, two lists with a heading for each family of items, the table between them, the deal and the clear (and the pack's extra buttons), a message bar, a line of keys | `layouts/trade.json` |
 | `talk` | a scene panel and the words side by side, the replies as buttons under them, a line of keys | `layouts/talk.json` |
 
 The pages are drawn with plain panels and the program's colours; the program has no pictures for a
@@ -719,10 +720,32 @@ the picture panel and the table panel.
   speaker's name>.png` (the name in lower case) if it has one, else its
   `pictures/systems/<system>.png` when the talk is at a system, else the speaker's name alone in the
   panel.
-- The trade page has a title bar, the two lists (what you offer, what they sell) with a panel
+- The trade page is one page. It has a title bar, the two lists (what you offer, what they sell) with a panel
   between them for the table (the values offered and asked, what is given and got, the casings and
-  the fuel), a rule, the buttons (deal, clear, the other goods), a bar for the message, and the
-  keys. The chosen list has the highlighted frame; the chosen line or button is filled.
+  the fuel), a rule, the buttons (deal and clear), a bar for the message, and the keys. Each list holds
+  the items of every family of the game's list of items ([`rules/items.json`](items.md)) under a heading for
+  the family (its name in capitals, the underscores spaces), in the order the families first occur in the
+  list; a family with nothing in a list has no heading there, so a list of one family has one heading. The
+  headings are not lines to choose: Up and Down, the wheel and the pointer pass over them, and a long list
+  scrolls with its headings (a small arrow in the list's heading line says it goes on, up or down). The page opens on the first heading's rows, on the list you offer, or on what they sell when the
+  ship holds nothing they buy. The table holds items of any family at once, and the deal settles them all
+  together: what is offered must be worth at least what is asked, whatever families they are of. The
+  chosen list has the highlighted frame; the chosen line or button is filled.
+  A pack may add buttons after the clear (at most four), each opening a page of the game or running an
+  action a script handles, with the file `layouts/trade_buttons.json`:
+
+      {"extra_buttons": [
+        {"label": "ENGINE ROOM", "target": "engine_room"},
+        {"label": "HAGGLE", "target": {"action": "haggle"}}
+      ]}
+
+  A button takes `label` and `target` only: the page puts the buttons in its row of buttons, each as wide as
+  three would be (narrower where there are more), so there is no `place`. Right goes along the buttons from
+  the deal. What a target may be, how a script hears an action and what `starspeed-pack check` says are in
+  [the trading page's layout](layouts-trade.md#extra-buttons-a-page-or-an-action-for-the-pack). A pack that
+  gives its own `layouts/trade.json` has the original games' page, with their two pages; it puts the extra
+  buttons in that file (`extra_buttons`, with a `place` each) and the file `layouts/trade_buttons.json` is
+  not used (the check says so).
 
 A default menu offers only what the game has and what can apply: no `Mine a deposit` without the `mining`
 subsystem, no `Fly` without `fights` and a cockpit (the cockpit's picture and the ship's models; the line opens the

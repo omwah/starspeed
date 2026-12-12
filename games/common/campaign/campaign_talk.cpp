@@ -638,6 +638,29 @@ hooks::screen_args trade_args(int species, const std::string& table) {
 }
 } // namespace
 
+screens::trade_extra_ways campaign::trade_button_ways(int species) {
+    screens::trade_extra_ways ways;
+    ways.open = [this, species](const std::string& page) -> std::unique_ptr<ui::screen> {
+        // (The page is the one the game opens by that name, for the species being traded with and the
+        // system the ship is at.)
+        hooks::screen_args args;
+        args.numbers["species"] = species;
+        for (const auto p : world_.view<player_tag, location>())
+            args.system = world_.get<location>(p).system;
+        auto made = make_named(page, args);
+        if (!made && refused_screens_.insert("trade_button:" + page).second)
+            std::fprintf(stderr,
+                         "a button of the trade page cannot open the page \"%s\" here: the game "
+                         "has no such page, or it cannot be made for this system or species\n",
+                         page.c_str());
+        return made;
+    };
+    ways.act = [this, species](const std::string& action) {
+        publish(hooks::trade_button{species, action});
+    };
+    return ways;
+}
+
 std::unique_ptr<ui::screen> campaign::make_trade(int species, std::span<const std::uint8_t> special,
                                                  bool one_table, std::string table_name) {
     // (A game without trade has no trade page, whatever prices its data files give.)
@@ -714,6 +737,7 @@ std::unique_ptr<ui::screen> campaign::make_trade(int species, std::span<const st
             world_.get<trade::ship_cargo>(player), on_deal, known, row, engine, data().numbers);
         page->set_deal_rule(judge);
         page->set_one_table(one_table);
+        page->set_extra_ways(trade_button_ways(species));
         if (data().saving.declared)
             page->set_file_dialog(
                 page_file_keys([species, table_name] { return trade_args(species, table_name); }),
@@ -726,6 +750,7 @@ std::unique_ptr<ui::screen> campaign::make_trade(int species, std::span<const st
     table->set_deal_rule(judge);
     if (const auto metrics = default_page_metrics())
         table->set_page_metrics(*metrics);
+    table->set_extra_buttons(content_->trading().default_extra_buttons, trade_button_ways(species));
     if (data().saving.declared)
         table->set_file_dialog(
             page_file_keys([species, table_name] { return trade_args(species, table_name); }),

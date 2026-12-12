@@ -1,6 +1,7 @@
 #include "games/common/screens/trade_page_record.h"
 
 #include "core/json_fault.h"
+#include "games/common/screens/trade_extras.h"
 #include "games/common/trade/trade.h"
 
 #include <algorithm>
@@ -207,6 +208,58 @@ public:
         if (in.contains("number"))
             out.number = number(in.at("number"), at + ".number", 0, 255);
         return out;
+    }
+
+    /// `{label, target}` with `place` (and `size`) where the page places its own: a button a pack adds. The
+    /// target is the name of a page, or `{"action": name}`.
+    trade_extra_button extra_button(const json& in, const std::string& at, bool placed) {
+        if (failed())
+            return {};
+        if (!placed && in.is_object() && (in.contains("place") || in.contains("size")))
+            return refuse(at, "the default page puts these buttons in a row itself: 'place' and 'size' "
+                              "belong to a layout of the page's own (layouts/trade.json)"),
+                   trade_extra_button{};
+        if (!(placed ? object(in, at, {"label", "place", "target"}, {"size"})
+                     : object(in, at, {"label", "target"})))
+            return {};
+        trade_extra_button out;
+        out.label = words(in.at("label"), at + ".label");
+        if (!failed() && out.label.empty())
+            refuse(at + ".label", "must not be empty: it is the words on the button");
+        const auto& target = in.at("target");
+        if (target.is_string()) {
+            const auto written = target.get<std::string>();
+            out.page = trade_extra_page_of(written);
+            if (out.page.empty()) {
+                std::string known;
+                for (const auto& name : trade_extra_page_names())
+                    known += (known.empty() ? "" : ", ") + name;
+                refuse(at + ".target", "'" + (written.size() > 40 ? written.substr(0, 40) + "..." : written) +
+                                           "' is not a page a button can open (one of " + known +
+                                           "), or give {\"action\": \"<name>\"}");
+            }
+        } else if (target.is_object()) {
+            if (object(target, at + ".target", {"action"}))
+                out.action = words(target.at("action"), at + ".target.action", true);
+        } else {
+            refuse(at + ".target", "must be the name of a page, or {\"action\": \"<name>\"}");
+        }
+        if (placed && !failed()) {
+            out.at = place(in.at("place"), at + ".place");
+            if (in.contains("size")) {
+                const auto size_in = extent(in.at("size"), at + ".size");
+                if (!failed() && (size_in.x < 1 || size_in.y < 1))
+                    refuse(at + ".size", "must be at least 1 by 1");
+                out.size = size_in;
+            }
+        }
+        return out;
+    }
+    std::vector<trade_extra_button> extra_buttons(const json& in, const std::string& at, bool placed,
+                                                  std::size_t most) {
+        return list<trade_extra_button>(in, at, 0, most, [this, placed](const json& v, const std::string& w) {
+            return extra_button(v, w, placed);
+        });
     }
 
     std::vector<trade_page_place> places(const json& in, const std::string& at,
@@ -597,12 +650,14 @@ read_trade_page_record(std::string_view text, const std::string& file, std::size
             ? r.object(in, "",
                        {"space", "pictures", "fonts", "colours", "pieces", "items", "page",
                         "value_bar", "resources", "values", "words"},
-                       {"shape", "values_view", "tables", "unwanted", "take_back", "scroll_arrows"})
+                       {"shape", "values_view", "tables", "unwanted", "take_back", "scroll_arrows",
+                        "extra_buttons"})
             : r.object(
                   in, "",
                   {"space", "pictures", "fonts", "colours", "pieces", "items", "page", "value_bar",
                    "resources", "words"},
-                  {"shape", "values_view", "tables", "unwanted", "take_back", "scroll_arrows"});
+                  {"shape", "values_view", "tables", "unwanted", "take_back", "scroll_arrows",
+                   "extra_buttons"});
     if (!good || r.failed())
         return std::unexpected(r.fault());
     // (The lists that need one entry for each item are judged together, before any is read.)
@@ -643,6 +698,8 @@ read_trade_page_record(std::string_view text, const std::string& file, std::size
         else
             l.table_takes_back = flag.get<bool>();
     }
+    if (in.contains("extra_buttons"))
+        l.extra_buttons = r.extra_buttons(in.at("extra_buttons"), "extra_buttons", true, most_extra_buttons);
     if (in.contains("scroll_arrows")) {
         const auto& s = in.at("scroll_arrows");
         if (r.object(s, "scroll_arrows", {"arrow", "dim"}, {"fill"})) {
@@ -673,6 +730,20 @@ read_trade_page_record(std::string_view text, const std::string& file, std::size
     read_resources(r, in, l);
     read_values(r, in, l);
     read_words(r, in, out);
+    if (r.failed())
+        return std::unexpected(r.fault());
+    return out;
+}
+
+core::result<std::vector<trade_extra_button>> read_trade_buttons_record(std::string_view text,
+                                                                        const std::string& file) {
+    const auto in = json::parse(text, nullptr, false);
+    if (in.is_discarded())
+        return core::fail(core::errc::invalid, file + ": is not JSON" + core::json_fault_note(text));
+    record_reader r(file, trade::item_table::original()->size());
+    if (!r.object(in, "", {"extra_buttons"}))
+        return std::unexpected(r.fault());
+    auto out = r.extra_buttons(in.at("extra_buttons"), "extra_buttons", false, most_default_extra_buttons);
     if (r.failed())
         return std::unexpected(r.fault());
     return out;

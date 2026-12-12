@@ -145,6 +145,10 @@ void fill(lua_State* l, const hooks::trade_completed& e) {
     set(l, "given", e.given);
     set(l, "received", e.received);
 }
+void fill(lua_State* l, const hooks::trade_button& e) {
+    set(l, "species", lua_Integer{e.species});
+    set(l, "action", std::string_view(e.action));
+}
 void fill(lua_State* l, const hooks::deposit_mined& e) {
     set(l, "system", lua_Integer{e.system.value});
     set(l, "type", lua_Integer{e.type});
@@ -192,6 +196,7 @@ constexpr event_name events[] = {
     {"fight_started", &hear<hooks::fight_started>},
     {"fight_ended", &hear<hooks::fight_ended>},
     {"trade_completed", &hear<hooks::trade_completed>},
+    {"trade_button", &hear<hooks::trade_button>},
     {"deposit_mined", &hear<hooks::deposit_mined>},
 };
 

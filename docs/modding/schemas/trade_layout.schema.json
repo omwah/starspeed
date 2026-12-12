@@ -20,6 +20,23 @@
       }
     },
     "take_back": {"description": "Whether an entry of the table can be taken back off it, by a click on its picture or by the keys walked onto it (default false, as in the original games).", "type": "boolean"},
+    "extra_buttons": {
+      "description": "Optional. Buttons the pack adds to the page, after its own: each opens a page of the game or runs an action a script of the pack handles. They are drawn with the page's button picture and words, on both pages of the page, hit by the pointer and reached by the keys after the way out. At most 6.",
+      "type": "array", "maxItems": 6,
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["label", "place", "target"],
+        "properties": {
+          "label": {"description": "The words on the button (not empty).", "type": "string", "minLength": 1, "maxLength": 256},
+          "place": {"description": "Where the button's picture goes, [x, y] in the page's space; its click area starts there.", "type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "integer", "minimum": -4096, "maximum": 4096}},
+          "size": {"description": "The click area's [width, height] (each at least 1); without it, the size of the page's button picture.", "type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "integer", "minimum": 1, "maximum": 4096}},
+          "target": {
+            "description": "What the button does. A string is the name of a page to open over this one: chart, engine_room, system (the system the ship is at), talk, status or ship_view (the game's own names system_view and status_page also work). An object {\"action\": name} tells the scripts of the pack, which hear it as the event trade_button.",
+            "type": ["string", "object"], "additionalProperties": false,
+            "properties": {"action": {"description": "A plain name: letters, digits, '.', '-' and '_', up to 64.", "type": "string", "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]{0,63}$"}}
+          }
+        }
+      }
+    },
     "scroll_arrows": {
       "description": "Optional. With it, while a list holds more than its rows, an arrow's head is drawn in each of its two scroll areas (the last four of page.buttons), the mouse's wheel over a list scrolls it a row a notch, and a click on an arrow works even when the keys were used last. Without it (the original games, whose picture has its arrows) nothing is drawn and the wheel does nothing.",
       "type": "object", "additionalProperties": false, "required": ["arrow", "dim"],

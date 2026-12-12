@@ -3,12 +3,15 @@
 #include "games/common/campaign/campaign.h"
 #include "games/common/host/game_host.h"
 #include "games/common/module/builtin_module.h"
+#include "games/common/pack/pack_content.h"
 #include "games/common/pack/pack_game.h"
 #include "games/common/pack/pack_module.h"
 #include "games/common/screens/chart_screen.h"
 #include "games/common/screens/default_pages.h"
 #include "games/common/screens/screens.h"
+#include "games/common/screens/trade_page_record.h"
 #include "games/common/session.h"
+#include "games/common/supply/original_trade_layout.h"
 #include "games/common/supply/system_view_layout_json.h"
 #include "games/common/trade/trade_components.h"
 #include "games/common/ui/ui.h"
@@ -462,29 +465,40 @@ TEST(default_pages, the_trade_page_is_moved_with_the_arrow_keys_and_has_its_butt
     s.screens().push(run.game->make_page_here());
     ASSERT_STREQ(std::string(s.screens().top()->name()).c_str(), "system_view");
     s.tap("key:return"); // (the first line is trading)
+    // (A tank that is not full, so that they have fuel to sell: opened again with it so.)
+    s.tap("key:escape");
+    for (const auto e : run.game->world().view<trade::ship_cargo>())
+        run.game->world().get<trade::ship_cargo>(e).fuel = 10;
+    s.tap("key:return");
     auto* table = dynamic_cast<screens::trade_screen*>(s.screens().top());
     ASSERT_NE(table, nullptr);
     EXPECT_GE(table->layout().width, 480);
-    const auto category = trade::category::resources;
-    // Down from the last entry reaches the buttons under the lists; right twice to the third (the
-    // other goods), Return switches to the resources; up goes back to the lists.
+    // The ship holds nothing they buy, so the page opens on what they sell: under the heading of the
+    // first family (the fuel), the cursor on the fuel. One page: Return asks for it.
+    EXPECT_FALSE(table->at_buttons());
+    s.tap("key:return");
+    ASSERT_FALSE(table->session().requested(trade::category::components).empty());
+    // Down goes to the next family's heading and on to its first item, the salt, past the heading;
+    // Return asks for it, on the same page.
     s.tap("key:down");
-    s.tap("key:right");
-    s.tap("key:right");
     s.tap("key:return");
-    s.tap("key:up");
-    // Right to what they sell, Return asks for the first of it.
-    s.tap("key:right");
-    s.tap("key:return");
-    ASSERT_FALSE(table->session().requested(category).empty());
+    ASSERT_FALSE(table->session().requested(trade::category::resources).empty());
     // The old keys do nothing: C does not clear the table.
     s.tap("key:c");
-    EXPECT_FALSE(table->session().requested(category).empty());
-    // Down to the buttons, left to Clear, Return clears.
+    EXPECT_FALSE(table->session().requested(trade::category::resources).empty());
+    // Down from the last entry reaches the buttons under the lists (the deal, the clear: there is no
+    // button to other goods); right to Clear, and Return clears the table of both kinds.
     s.tap("key:down");
-    s.tap("key:left");
+    EXPECT_TRUE(table->at_buttons());
+    s.tap("key:right");
+    s.tap("key:right");
+    EXPECT_EQ(table->marked_button(), 1) << "there are only two buttons";
     s.tap("key:return");
-    EXPECT_TRUE(table->session().requested(category).empty());
+    EXPECT_TRUE(table->session().requested(trade::category::components).empty());
+    EXPECT_TRUE(table->session().requested(trade::category::resources).empty());
+    // Up goes back to the lists.
+    s.tap("key:up");
+    EXPECT_FALSE(table->at_buttons());
     // The page's words are inside its frame.
     for (const auto& w : run.draw(*table))
         EXPECT_TRUE(inside(table->layout(), w.x, w.y, 1, run.game->font().rows_in_units()))
@@ -771,17 +785,28 @@ TEST(default_pages_mouse, the_pointer_and_a_click_work_the_lists_and_buttons_of_
     trade_run t("trade_mouse");
     ASSERT_NE(t.table, nullptr);
     const auto category = trade::category::resources;
-    // The third button (the other goods) lights under the pointer, and the click presses it.
+    // There is no third button (the other goods are on the page already): the place where it was
+    // lights nothing, and a click there does nothing.
     auto [bx, by] = t.button(2);
     point_at(t.s, bx, by);
-    EXPECT_TRUE(t.lit(t.g.button(t.m, 2))) << "the button under the pointer is not lit";
+    EXPECT_FALSE(t.lit(t.g.button(t.m, 2)));
     click(t.s);
     EXPECT_TRUE(t.table->session().requested(category).empty());
-    // The pointer over the first line of what they sell lights it, and a click asks for it.
-    auto [rx, ry] = t.row(true, 0);
+    EXPECT_TRUE(t.table->session().requested(trade::category::components).empty());
+    // The first line of what they sell is the heading of the first family; the pointer over it lights
+    // nothing, and a click on it asks for nothing.
+    const auto heading = t.g.row_band(t.m, t.g.list_x(t.m, true), 0);
+    auto [hx, hy] = t.row(true, 0);
+    point_at(t.s, hx, hy);
+    EXPECT_FALSE(t.lit(heading));
+    click(t.s);
+    EXPECT_TRUE(t.table->session().requested(trade::category::components).empty());
+    // The pointer over the line of the salt (heading, fuel, heading, salt) lights it, and a click asks
+    // for it: the goods are on the one page.
+    auto [rx, ry] = t.row(true, 3);
     point_at(t.s, rx, ry);
-    EXPECT_TRUE(t.lit(t.g.row_band(t.m, t.g.list_x(t.m, true), 0)));
-    EXPECT_FALSE(t.lit(t.g.button(t.m, 2)));
+    EXPECT_TRUE(t.lit(t.g.row_band(t.m, t.g.list_x(t.m, true), 3)));
+    EXPECT_FALSE(t.lit(t.g.button(t.m, 1)));
     EXPECT_TRUE(t.table->session().requested(category).empty()) << "pointing alone asked for it";
     click(t.s);
     EXPECT_FALSE(t.table->session().requested(category).empty());
@@ -801,13 +826,13 @@ TEST(default_pages_mouse, the_pointer_and_a_click_work_the_lists_and_buttons_of_
 TEST(default_pages_mouse, the_pointer_moves_between_the_trade_pages_buttons_and_lists_and_the_keys_go_on) {
     trade_run t("trade_mouse_sides");
     ASSERT_NE(t.table, nullptr);
-    const auto line = t.g.row_band(t.m, t.g.list_x(t.m, true), 0);
+    const auto line = t.g.row_band(t.m, t.g.list_x(t.m, true), 1);
     // The pointer on a button lights it and not the lines; on a line, the line and not the button.
     auto [bx, by] = t.button(0);
     point_at(t.s, bx, by);
     EXPECT_TRUE(t.lit(t.g.button(t.m, 0)));
     EXPECT_FALSE(t.lit(line));
-    auto [rx, ry] = t.row(true, 0);
+    auto [rx, ry] = t.row(true, 1);
     point_at(t.s, rx, ry);
     EXPECT_TRUE(t.lit(line));
     EXPECT_FALSE(t.lit(t.g.button(t.m, 0)));
@@ -1565,4 +1590,499 @@ TEST(example_pack_chart, the_small_trade_plain_chart_tells_the_journey_with_the_
     EXPECT_TRUE(drawn(run.draw(*chart), "Not enough fuel to cross."));
     put_fuel(run, needed);
     EXPECT_EQ(line_starting(run.draw(*chart), "Fuel to cross: ")->colour, toolkit.text);
+}
+
+// ---- One page: every kind of item under its heading ----------------------------------------------
+
+namespace {
+
+/// What a pack of several kinds of items is made of: the list of items (families ship, parts, cargo
+/// and stores, in that order), the sedge's prices, what the ship starts with, and any more files.
+struct kinds_spec {
+    std::string items = R"({"items": [
+        {"id": "fuel", "family": "ship", "kind": "tank", "name": "Fuel"},
+        {"id": "plate", "family": "parts", "kind": "fitted", "name": "Hull plate"},
+        {"id": "coin", "family": "parts", "kind": "fitted", "name": "Coin", "currency": true},
+        {"id": "salt", "family": "cargo", "kind": "carried", "name": "Salt"},
+        {"id": "kelp", "family": "cargo", "kind": "carried", "name": "Kelp"},
+        {"id": "ink", "family": "stores", "kind": "carried", "name": "Ink"}]})";
+    std::string prices = R"({"species": {
+        "sedge": {"sells": {"fuel": 2, "plate": 5, "salt": 4, "ink": 3},
+                  "buys": {"kelp": 7, "plate": 2, "coin": 1, "salt": 3, "ink": 1}},
+        "thorn": {"sells": {"kelp": 3}, "buys": {"salt": 9}}}})";
+    std::string goods = R"({"plate": 2, "coin": 4, "salt": 3, "ink": 1})";
+    std::string toml = head + hd_display;
+    std::map<std::string, std::string> files; ///< more files of the pack, by path
+};
+
+fs::path kinds_pack(const std::string& name, const kinds_spec& spec = {}) {
+    const auto dir = make_pack(name, spec.toml);
+    std::ofstream(dir / "rules/items.json") << spec.items;
+    std::ofstream(dir / "prices.json") << spec.prices;
+    std::ofstream(dir / "content/starting_goods.json") << spec.goods;
+    for (const auto& [path, text] : spec.files) {
+        fs::create_directories((dir / path).parent_path());
+        std::ofstream(dir / path) << text;
+    }
+    return dir;
+}
+
+/// The trade page of "Brine" (the sedge) in a pack of several kinds of items, 1920 by 1080.
+struct kinds_run {
+    loaded run;
+    session s;
+    screens::trade_screen* table = nullptr;
+    screens::default_metrics m;
+    screens::default_trade_geometry g;
+    explicit kinds_run(const fs::path& dir, int buttons = 2)
+        : run(dir), s(run.game->font(), ui::default_bindings()) {
+        run.go_to("Brine");
+        s.screens().push(run.game->make_page_here());
+        s.tap("key:return"); // (the first line is trading)
+        table = dynamic_cast<screens::trade_screen*>(s.screens().top());
+        m = metrics_for(run);
+        g = screens::default_trade_geometry_for(m, buttons);
+        run.draw(*table); // (the cursors are put on the first rows when the page is first drawn)
+    }
+    std::pair<int, int> row(bool right, int k) const {
+        const auto band = g.row_band(m, g.list_x(m, right), k);
+        return {band.x + band.w / 2, band.y + band.h / 2};
+    }
+    std::pair<int, int> button(int b) const {
+        const auto r = g.button(m, b);
+        return {r.x + r.w / 2, r.y + r.h / 2};
+    }
+    bool lit(const render::rect& band) {
+        std::vector<call> all;
+        run.draw(*table, &all);
+        return std::ranges::any_of(all, [&](const call& c) {
+            return c.kind == call::what::rect && c.x == band.x && c.y == band.y &&
+                   c.colour == ui::theme{}.highlight;
+        });
+    }
+    int count_of(const std::string& id) const {
+        const auto& items = table->session().committed().items();
+        return table->session().committed().count(items.find(id));
+    }
+    int item(const std::string& id) const {
+        return table->session().committed().items().find(id);
+    }
+    /// The words and items of a list's lines, as `HEADING` or `id`.
+    std::vector<std::string> shown(bool right) const {
+        std::vector<std::string> out;
+        const auto& items = table->session().committed().items();
+        for (const auto& l : table->lines(right))
+            out.push_back(l.item < 0 ? l.words : items.at(l.item).id);
+        return out;
+    }
+};
+
+using strings = std::vector<std::string>;
+
+int times_drawn(const std::vector<call>& words, std::string_view text) {
+    return static_cast<int>(std::ranges::count_if(words, [&](const call& c) { return c.text == text; }));
+}
+
+} // namespace
+
+TEST(default_trade_page, is_one_page_with_every_kind_of_item_under_its_heading) {
+    kinds_run t(kinds_pack("kinds_one_page"));
+    ASSERT_NE(t.table, nullptr);
+    // What the ship holds and they buy, then what they sell, by family in the order of the list of
+    // items (ship, parts, cargo, stores); a family with nothing in a list has no heading there.
+    EXPECT_EQ(t.shown(false), (strings{"PARTS", "plate", "coin", "CARGO", "salt", "STORES", "ink"}));
+    EXPECT_EQ(t.shown(true), (strings{"SHIP", "fuel", "PARTS", "plate", "CARGO", "salt", "STORES", "ink"}));
+    const auto words = t.run.draw(*t.table);
+    EXPECT_EQ(times_drawn(words, "SHIP"), 1);
+    EXPECT_EQ(times_drawn(words, "PARTS"), 2);
+    EXPECT_EQ(times_drawn(words, "CARGO"), 2);
+    EXPECT_EQ(times_drawn(words, "STORES"), 2);
+    for (const char* name : {"Hull plate", "Coin", "Salt", "Ink", "Fuel"})
+        EXPECT_TRUE(std::ranges::any_of(words, [&](const call& c) { return c.text == name; })) << name;
+    // The headings are drawn in their own colour, apart from the rows' text.
+    const auto heading = std::ranges::find_if(words, [](const call& c) { return c.text == "PARTS"; });
+    const auto name = std::ranges::find_if(words, [](const call& c) { return c.text == "Salt"; });
+    EXPECT_NE(heading->colour, name->colour);
+    // The page opens on the first heading's rows: the player's list, its heading in the first row and
+    // the cursor on the first item under it.
+    EXPECT_EQ(t.table->first_line(false), 0u);
+    EXPECT_EQ(t.table->cursor_line(false), 1u);
+    EXPECT_FALSE(t.table->at_buttons());
+    // There is no button to another page of goods: the deal and the clear.
+    EXPECT_EQ(t.table->button_words(), (strings{"DEAL", "CLEAR"}));
+    for (const char* other : {"RESOURCES", "COMPONENTS", "OTHER", "OTHER GOODS"})
+        EXPECT_FALSE(drawn(words, other)) << other;
+    EXPECT_TRUE(std::ranges::any_of(words, [](const call& c) { return c.text.starts_with("TRADE WITH "); }));
+}
+
+TEST(default_trade_page, opens_on_the_list_that_has_rows_when_the_ship_holds_nothing_they_buy) {
+    kinds_spec spec;
+    spec.goods = "{}";
+    kinds_run t(kinds_pack("kinds_empty_left", spec));
+    ASSERT_NE(t.table, nullptr);
+    EXPECT_TRUE(t.shown(false).empty());
+    // (It opens on what they sell, at its first heading's rows: never on an empty table.)
+    EXPECT_EQ(t.table->first_line(true), 0u);
+    EXPECT_EQ(t.table->cursor_line(true), 1u);
+    const auto words = t.run.draw(*t.table);
+    EXPECT_TRUE(drawn(words, "NOTHING"));
+    t.s.tap("key:return");
+    EXPECT_EQ(t.table->session().requested(trade::category::components).size() +
+                  t.table->session().requested(trade::category::resources).size(),
+              0u) << "the fuel is not on offer while the tank is full";
+    t.s.tap("key:down");
+    t.s.tap("key:return");
+    EXPECT_EQ(t.table->session().requested(trade::category::components).size(), 1u) << "the plate";
+}
+
+TEST(default_trade_page, headings_are_not_selectable_and_the_keys_and_the_wheel_skip_them) {
+    kinds_run t(kinds_pack("kinds_skip"));
+    ASSERT_NE(t.table, nullptr);
+    // Lines of the player's list: 0 PARTS, 1 plate, 2 coin, 3 CARGO, 4 salt, 5 STORES, 6 ink.
+    EXPECT_EQ(t.table->cursor_line(false), 1u);
+    t.s.tap("key:down");
+    EXPECT_EQ(t.table->cursor_line(false), 2u);
+    t.s.tap("key:down"); // (past the heading of cargo)
+    EXPECT_EQ(t.table->cursor_line(false), 4u);
+    t.s.tap("key:down");
+    EXPECT_EQ(t.table->cursor_line(false), 6u);
+    t.s.tap("key:up");
+    EXPECT_EQ(t.table->cursor_line(false), 4u);
+    t.s.tap("key:up");
+    t.s.tap("key:up");
+    EXPECT_EQ(t.table->cursor_line(false), 1u);
+    t.s.tap("key:up"); // (the heading above is not a place to stand; at the top the keys stay)
+    EXPECT_EQ(t.table->cursor_line(false), 1u);
+    EXPECT_FALSE(t.table->at_buttons());
+    // The pointer: over a heading nothing is marked and a click does nothing (it does not offer what
+    // the cursor is on); over an item it marks it, and a click offers it.
+    const auto heading = t.g.row_band(t.m, t.g.list_x(t.m, false), 3);
+    auto [hx, hy] = t.row(false, 3);
+    point_at(t.s, hx, hy);
+    EXPECT_FALSE(t.lit(heading));
+    EXPECT_EQ(t.table->cursor_line(false), 1u);
+    click(t.s);
+    EXPECT_TRUE(t.table->session().offered(trade::category::components).empty());
+    EXPECT_TRUE(t.table->session().offered(trade::category::resources).empty());
+    auto [sx, sy] = t.row(false, 4);
+    point_at(t.s, sx, sy);
+    EXPECT_TRUE(t.lit(t.g.row_band(t.m, t.g.list_x(t.m, false), 4)));
+    EXPECT_EQ(t.table->cursor_line(false), 4u);
+    click(t.s);
+    EXPECT_EQ(t.table->session().offered(trade::category::resources).size(), 1u);
+    // The wheel moves a list three entries, past its headings, and no further than its ends.
+    point_at(t.s, hx, hy);
+    notch(t.s, "mouse:wheel_up");
+    EXPECT_EQ(t.table->cursor_line(false), 1u);
+    notch(t.s, "mouse:wheel_down");
+    EXPECT_EQ(t.table->cursor_line(false), 5u + 1u) << "plate to coin, salt, ink";
+    notch(t.s, "mouse:wheel_down");
+    EXPECT_EQ(t.table->cursor_line(false), 6u);
+}
+
+TEST(default_trade_page, a_deal_of_an_item_of_a_later_kind_works_from_the_one_page) {
+    kinds_run t(kinds_pack("kinds_deal"));
+    ASSERT_NE(t.table, nullptr);
+    const int salt = t.item("salt"), ink = t.item("ink");
+    ASSERT_GE(salt, 0);
+    ASSERT_GE(ink, 0);
+    // Offer the salt (cargo, the third kind), ask for the ink (stores, the fourth): worth 3 each.
+    t.s.tap("key:down");
+    t.s.tap("key:down");
+    t.s.tap("key:return");
+    EXPECT_EQ(t.table->session().offered(trade::category::resources), std::vector<int>{salt});
+    t.s.tap("key:right");
+    t.s.tap("key:down");
+    t.s.tap("key:down");
+    t.s.tap("key:down");
+    t.s.tap("key:return");
+    EXPECT_EQ(t.table->session().requested(trade::category::resources), std::vector<int>{ink});
+    EXPECT_TRUE(t.table->session().acceptable(trade::category::components));
+    // Down to the buttons; the first is the deal.
+    t.s.tap("key:down");
+    ASSERT_TRUE(t.table->at_buttons());
+    EXPECT_EQ(t.table->marked_button(), 0);
+    t.s.tap("key:return");
+    EXPECT_EQ(t.count_of("salt"), 2);
+    EXPECT_EQ(t.count_of("ink"), 2);
+    EXPECT_TRUE(t.table->session().offered(trade::category::resources).empty());
+    EXPECT_TRUE(t.table->session().requested(trade::category::resources).empty());
+}
+
+TEST(default_trade_page, the_table_holds_items_of_any_kind_and_one_deal_settles_them_all) {
+    kinds_run t(kinds_pack("kinds_mixed"));
+    ASSERT_NE(t.table, nullptr);
+    // Two hull plates (a part, the second kind) are offered for the ink (stores, the fourth): 2 x 2 is
+    // worth more than 3.
+    t.s.tap("key:return");
+    t.s.tap("key:return");
+    EXPECT_EQ(t.table->session().offered(trade::category::components).size(), 2u);
+    t.s.tap("key:right");
+    for (int i = 0; i < 3; ++i)
+        t.s.tap("key:down"); // (fuel to plate, salt and ink)
+    t.s.tap("key:return");
+    EXPECT_EQ(t.table->session().requested(trade::category::resources).size(), 1u);
+    t.s.tap("key:down"); // (to the buttons)
+    t.s.tap("key:return");
+    EXPECT_EQ(t.count_of("plate"), 0);
+    EXPECT_EQ(t.count_of("ink"), 2);
+    // The plates are gone from the player's list, and so is the heading of a family with nothing left
+    // to offer: parts still has the coin.
+    EXPECT_EQ(t.shown(false), (strings{"PARTS", "coin", "CARGO", "salt", "STORES", "ink"}));
+}
+
+TEST(default_trade_page, scrolling_a_long_list_shows_the_later_headings_and_back_the_first) {
+    kinds_spec spec;
+    // Four families of fifteen items each, all on sale.
+    std::string sells;
+    std::vector<std::string> listed;
+    for (const char* family : {"alpha", "beta", "gamma", "delta"})
+        for (int i = 1; i <= 15; ++i) {
+            std::string id = std::string(1, family[0]) + (i < 10 ? "0" : "") + std::to_string(i);
+            if (family[0] == 'a' && i <= 2)
+                id = i == 1 ? "salt" : "kelp"; // (the pack's talk prices name these)
+            listed.push_back(std::string(R"({"id": ")") + id + R"(", "family": ")" + family +
+                             R"(", "kind": "carried", "name": "Item )" + id + R"("})");
+            sells += (sells.empty() ? "" : ", ") + std::string("\"") + id + "\": 1";
+        }
+    std::string items = R"({"items": [)";
+    for (std::size_t i = 0; i < listed.size(); ++i)
+        items += (i ? ", " : "") + listed[i];
+    spec.items = items + "]}";
+    spec.prices = R"({"species": {"sedge": {"sells": {)" + sells + R"(}, "buys": {}}, "thorn": {"sells": {}, "buys": {"salt": 9}}}})";
+    spec.goods = "{}";
+    kinds_run t(kinds_pack("kinds_scroll", spec));
+    ASSERT_NE(t.table, nullptr);
+    const auto lines = t.table->lines(true);
+    ASSERT_EQ(lines.size(), 64u);
+    ASSERT_GT(static_cast<int>(lines.size()), t.g.rows + 2) << "the page must hold fewer lines than there are";
+    // First shown: the first heading and the items under it; the last heading is not on the page.
+    auto words = t.run.draw(*t.table);
+    EXPECT_EQ(times_drawn(words, "ALPHA"), 1);
+    EXPECT_EQ(times_drawn(words, "DELTA"), 0);
+    EXPECT_EQ(t.table->first_line(true), 0u);
+    // Down to the first item of the third family: the heading above it has come into view with it, and
+    // the first heading has left.
+    for (int i = 0; i < 30; ++i)
+        t.s.tap("key:down");
+    EXPECT_EQ(t.table->cursor_line(true), 33u);
+    words = t.run.draw(*t.table);
+    EXPECT_EQ(times_drawn(words, "GAMMA"), 1);
+    EXPECT_EQ(times_drawn(words, "ALPHA"), 0);
+    // Down through every entry to the last: the list scrolls with the cursor, the last row is shown and
+    // the cursor never leaves the page.
+    for (int i = 0; i < 29; ++i)
+        t.s.tap("key:down");
+    EXPECT_EQ(t.table->cursor_line(true), 63u);
+    EXPECT_FALSE(t.table->at_buttons());
+    EXPECT_GT(t.table->first_line(true), 0u);
+    words = t.run.draw(*t.table);
+    EXPECT_EQ(times_drawn(words, "Item d15"), 1);
+    EXPECT_EQ(times_drawn(words, "ALPHA"), 0);
+    // The cursor is among the rows shown at every step on the way back, and at the top the first
+    // heading is shown again above the first item.
+    for (int i = 0; i < 59; ++i) {
+        t.s.tap("key:up");
+        const auto first = t.table->first_line(true), at = t.table->cursor_line(true);
+        ASSERT_GE(at, first);
+        ASSERT_LT(at, first + static_cast<std::size_t>(t.g.rows));
+    }
+    EXPECT_EQ(t.table->cursor_line(true), 1u);
+    EXPECT_EQ(t.table->first_line(true), 0u);
+    EXPECT_EQ(times_drawn(t.run.draw(*t.table), "ALPHA"), 1);
+    // Scroll arrows' heads say the list goes on: one down at the top, one up at the bottom, drawn at
+    // the panel's corners.
+    EXPECT_TRUE(t.table->lines(true).size() > static_cast<std::size_t>(t.g.rows));
+}
+
+TEST(default_trade_page, the_originals_style_pages_of_a_pack_with_its_own_layout_keep_their_other_button) {
+    // The page a pack lays out itself (here the example's) is not the default page: it has its two pages
+    // and the button to the other, and none of the new keys.
+    EXPECT_EQ(screens::trade_page::button_actions(false, true, true),
+              (std::vector<screens::trade_page::button_action>{
+                  screens::trade_page::button_action::deal, screens::trade_page::button_action::clear,
+                  screens::trade_page::button_action::other_table,
+                  screens::trade_page::button_action::engine_room, screens::trade_page::button_action::values,
+                  screens::trade_page::button_action::leave}));
+    EXPECT_TRUE(supply::original_trade_layout().extra_buttons.empty());
+}
+
+// ---- Buttons a pack adds to the trade page ---------------------------------------------------
+
+namespace {
+
+kinds_spec with_buttons(const std::string& buttons, const std::string& subsystems = {}) {
+    kinds_spec spec;
+    spec.files["layouts/trade_buttons.json"] = buttons;
+    if (!subsystems.empty())
+        spec.toml = head + subsystems + hd_display;
+    return spec;
+}
+
+const std::string two_buttons =
+    R"({"extra_buttons": [{"label": "CHART", "target": "chart"},
+                          {"label": "RAISE", "target": {"action": "raise_prices"}}]})";
+
+} // namespace
+
+TEST(default_trade_page, a_packs_extra_buttons_follow_the_deal_and_the_clear_and_the_keys_reach_them) {
+    kinds_run t(kinds_pack("extras_keys", with_buttons(two_buttons)), 4);
+    ASSERT_NE(t.table, nullptr);
+    EXPECT_EQ(t.table->button_words(), (strings{"DEAL", "CLEAR", "CHART", "RAISE"}));
+    const auto words = t.run.draw(*t.table);
+    EXPECT_TRUE(drawn(words, "CHART"));
+    EXPECT_TRUE(drawn(words, "RAISE"));
+    // They are in the row of buttons, inside the page, clear of each other and of the lists.
+    const auto space = t.table->layout();
+    render::rect before{};
+    for (int b = 0; b < 4; ++b) {
+        const auto r = t.g.button(t.m, b);
+        EXPECT_TRUE(inside(space, r.x, r.y, r.w, r.h)) << b;
+        if (b > 0)
+            EXPECT_GE(r.x, before.x + before.w) << b;
+        EXPECT_GE(r.y, t.g.top + t.g.frame_h) << b;
+        before = r;
+    }
+    // Down from the last entry of the list reaches the buttons; Right goes along them, one at a time,
+    // to the last and no further; Left comes back.
+    t.s.tap("key:down");
+    t.s.tap("key:down");
+    t.s.tap("key:down");
+    t.s.tap("key:down");
+    ASSERT_TRUE(t.table->at_buttons());
+    for (const int want : {1, 2, 3, 3}) {
+        t.s.tap("key:right");
+        EXPECT_EQ(t.table->marked_button(), want);
+    }
+    t.s.tap("key:left");
+    EXPECT_EQ(t.table->marked_button(), 2);
+    // The marked one is lit.
+    EXPECT_TRUE(t.lit(t.g.button(t.m, 2)));
+}
+
+TEST(default_trade_page, a_button_that_names_a_page_opens_it_over_the_trade_page_and_back_comes_here) {
+    kinds_run t(kinds_pack("extras_page", with_buttons(two_buttons)), 4);
+    ASSERT_NE(t.table, nullptr);
+    for (int i = 0; i < 4; ++i)
+        t.s.tap("key:down");
+    t.s.tap("key:right");
+    t.s.tap("key:right");
+    EXPECT_EQ(t.table->marked_button(), 2);
+    t.s.tap("key:return");
+    EXPECT_EQ(std::string(t.s.screens().top()->name()), "chart");
+    t.s.tap("key:escape");
+    EXPECT_EQ(t.s.screens().top(), t.table) << "leaving the chart comes back to the trade page";
+}
+
+TEST(default_trade_page, a_button_that_names_an_action_tells_the_scripts_and_the_pointer_reaches_it) {
+    kinds_run t(kinds_pack("extras_action", with_buttons(two_buttons)), 4);
+    ASSERT_NE(t.table, nullptr);
+    std::vector<std::pair<int, std::string>> heard;
+    t.run.host->events().subscribe<hooks::trade_button>(
+        [&](hooks::trade_button& e) { heard.emplace_back(e.species, e.action); });
+    // By the pointer: point at the fourth button (lit), click it.
+    auto [x, y] = t.button(3);
+    point_at(t.s, x, y);
+    EXPECT_TRUE(t.lit(t.g.button(t.m, 3)));
+    EXPECT_TRUE(heard.empty()) << "pointing alone presses nothing";
+    click(t.s);
+    ASSERT_EQ(heard.size(), 1u);
+    EXPECT_EQ(heard[0].first, 2) << "the sedge, the species the page trades with";
+    EXPECT_EQ(heard[0].second, "raise_prices");
+    EXPECT_EQ(t.s.screens().top(), t.table);
+    // By the keys: Return on the marked button.
+    t.s.tap("key:return");
+    EXPECT_EQ(heard.size(), 2u);
+    // The deal and the clear do not tell anyone.
+    auto [dx, dy] = t.button(0);
+    point_at(t.s, dx, dy);
+    click(t.s);
+    auto [cx, cy] = t.button(1);
+    point_at(t.s, cx, cy);
+    click(t.s);
+    EXPECT_EQ(heard.size(), 2u);
+}
+
+TEST(default_trade_page, a_page_the_game_cannot_open_here_says_so_and_stays) {
+    // (This game has no cockpit or ship: no engine room to open.)
+    kinds_run t(kinds_pack("extras_cannot",
+                           with_buttons(R"({"extra_buttons": [{"label": "ROOM", "target": "engine_room"}]})")),
+                3);
+    ASSERT_NE(t.table, nullptr);
+    for (int i = 0; i < 4; ++i)
+        t.s.tap("key:down");
+    t.s.tap("key:right");
+    t.s.tap("key:right");
+    t.s.tap("key:return");
+    EXPECT_EQ(t.s.screens().top(), t.table);
+    EXPECT_TRUE(drawn(t.run.draw(*t.table), "THAT PAGE CANNOT BE OPENED HERE"));
+}
+
+TEST(default_trade_page, extra_buttons_are_read_with_every_fault_told_by_file_and_place) {
+    const auto read = [](const std::string& text) {
+        return screens::read_trade_buttons_record(text, "layouts/trade_buttons.json");
+    };
+    const auto good = read(two_buttons);
+    ASSERT_TRUE(good) << good.error().message;
+    ASSERT_EQ(good->size(), 2u);
+    EXPECT_EQ((*good)[0].label, "CHART");
+    EXPECT_EQ((*good)[0].page, "chart");
+    EXPECT_EQ((*good)[1].action, "raise_prices");
+    EXPECT_TRUE((*good)[1].page.empty());
+    // The pages' own names and the shorter ones both work.
+    const auto names = read(R"({"extra_buttons": [{"label": "A", "target": "system"},
+                                                   {"label": "B", "target": "system_view"},
+                                                   {"label": "C", "target": "status"},
+                                                   {"label": "D", "target": "status_page"}]})");
+    ASSERT_TRUE(names) << names.error().message;
+    EXPECT_EQ((*names)[0].page, "system_view");
+    EXPECT_EQ((*names)[1].page, "system_view");
+    EXPECT_EQ((*names)[2].page, "status_page");
+    EXPECT_EQ((*names)[3].page, "status_page");
+    const auto refused = [&](const std::string& text) {
+        const auto r = read(text);
+        return r ? std::string("(read)") : r.error().message;
+    };
+    EXPECT_NE(refused(R"({"extra_buttons": [{"label": "X", "target": "market"}]})")
+                  .find("layouts/trade_buttons.json: extra_buttons[0].target: 'market' is not a page a "
+                        "button can open (one of chart, engine_room, system, talk, status, ship_view)"),
+              std::string::npos);
+    EXPECT_EQ(refused(R"({"extra_buttons": [{"label": "", "target": "chart"}]})"),
+              "layouts/trade_buttons.json: extra_buttons[0].label: must not be empty: it is the words on "
+              "the button");
+    EXPECT_EQ(refused(R"({"extra_buttons": [{"target": "chart"}]})"),
+              "layouts/trade_buttons.json: extra_buttons[0]: 'label' is missing");
+    EXPECT_EQ(refused(R"({"extra_buttons": [{"label": "X"}]})"),
+              "layouts/trade_buttons.json: extra_buttons[0]: 'target' is missing");
+    EXPECT_NE(refused(R"({"extra_buttons": [{"label": "X", "target": {"action": "has space"}}]})")
+                  .find("extra_buttons[0].target.action: must be a plain name"),
+              std::string::npos);
+    EXPECT_NE(refused(R"({"extra_buttons": [{"label": "X", "target": 4}]})")
+                  .find("extra_buttons[0].target: must be the name of a page, or {\"action\""),
+              std::string::npos);
+    EXPECT_NE(refused(R"({"extra_buttons": [{"label": "X", "target": "chart", "place": [1, 2]}]})")
+                  .find("the default page puts these buttons in a row itself"),
+              std::string::npos);
+    EXPECT_NE(refused(R"({"buttons": []})").find("there is nothing called 'buttons'"), std::string::npos);
+    EXPECT_NE(refused(R"({"extra_buttons": [{"label": "1", "target": "chart"}, {"label": "2", "target": "chart"},
+                          {"label": "3", "target": "chart"}, {"label": "4", "target": "chart"},
+                          {"label": "5", "target": "chart"}]})")
+                  .find("must be a list of 0 to 4; it has 5"),
+              std::string::npos);
+    EXPECT_NE(refused("{").find("is not JSON"), std::string::npos);
+}
+
+TEST(default_trade_page, a_pack_with_a_bad_buttons_file_does_not_start) {
+    auto spec = with_buttons(R"({"extra_buttons": [{"label": "X", "target": "market"}]})");
+    spec.goods = "{}"; // (read here with the original games' list of items, which has no coin)
+    const auto dir = kinds_pack("extras_bad", spec);
+    vfs::vfs files;
+    auto source = vfs::directory_source::open(dir.string());
+    ASSERT_TRUE(source);
+    files.mount("pack", std::move(*source));
+    const auto content = pack::read_pack_content(files);
+    ASSERT_FALSE(content);
+    EXPECT_NE(content.error().message.find("layouts/trade_buttons.json: extra_buttons[0].target"),
+              std::string::npos)
+        << content.error().message;
 }

@@ -960,3 +960,139 @@ TEST(pack_tool, a_trade_layout_with_the_originals_counts_reports_every_list_at_o
     };
     EXPECT_EQ(std::ranges::count_if(found, has_all), 1) << all_of(found);
 }
+
+// ---- The buttons a pack adds to the trading page --------------------------------------------
+
+namespace {
+
+/// A copy of the small-trade example (its own trade layout, a space of 640 by 360, no script) whose
+/// layout also holds `buttons`, the text of a list of `extra_buttons`.
+fs::path trade_with_buttons(const std::string& name, const std::string& buttons) {
+    const fs::path to = starspeed::test_files::temp_root() / name;
+    fs::remove_all(to);
+    fs::copy(source / "packs/examples/small-trade", to, fs::copy_options::recursive);
+    auto text = text_of(to / "layouts/trade.json");
+    const auto end = text.rfind('}');
+    text.insert(end, ", \"extra_buttons\": " + buttons + "\n");
+    write(to / "layouts/trade.json", text);
+    return to;
+}
+
+/// The problems of the check that are about the buttons and not an error of the file.
+bool has_warning(const std::vector<problem>& found, std::string_view file, std::string_view place,
+                 std::string_view what) {
+    return std::ranges::any_of(found, [&](const problem& p) {
+        return p.warning && p.file == file && p.place.find(place) != std::string::npos &&
+               p.what.find(what) != std::string::npos;
+    });
+}
+
+} // namespace
+
+TEST(pack_tool, buttons_a_trade_layout_adds_that_lie_where_they_can_be_pressed_pass) {
+    const auto pack = trade_with_buttons(
+        "trade_buttons_good",
+        R"([{"label": "CHART", "place": [540, 304], "target": "chart"},
+            {"label": "WAGE", "place": [540, 330], "size": [60, 24], "target": "talk"}])");
+    const auto found = check_pack(pack);
+    EXPECT_TRUE(found.empty()) << all_of(found);
+}
+
+TEST(pack_tool, a_button_that_names_no_page_the_game_has_fails_naming_the_file_and_the_place) {
+    const auto pack = trade_with_buttons(
+        "trade_buttons_page", R"([{"label": "SHOP", "place": [540, 304], "target": "market"}])");
+    const auto found = check_pack(pack);
+    EXPECT_TRUE(has_problem(found, "layouts/trade.json", "extra_buttons[0].target",
+                            "'market' is not a page a button can open"))
+        << all_of(found);
+}
+
+TEST(pack_tool, a_button_without_words_fails_naming_the_file_and_the_place) {
+    const auto pack = trade_with_buttons(
+        "trade_buttons_label", R"([{"label": "", "place": [540, 304], "target": "chart"}])");
+    EXPECT_TRUE(has_problem(check_pack(pack), "layouts/trade.json", "extra_buttons[0].label",
+                            "must not be empty"));
+    const auto missing = trade_with_buttons(
+        "trade_buttons_nolabel", R"([{"place": [540, 304], "target": "chart"}])");
+    EXPECT_TRUE(has_problem(check_pack(missing), "layouts/trade.json", "extra_buttons[0]",
+                            "'label' is missing"));
+}
+
+TEST(pack_tool, a_button_outside_the_pages_space_is_an_error_with_its_size_and_place) {
+    const auto pack = trade_with_buttons(
+        "trade_buttons_out", R"([{"label": "CHART", "place": [620, 304], "target": "chart"}])");
+    const auto found = check_pack(pack);
+    EXPECT_TRUE(has_problem(found, "layouts/trade.json", "extra_buttons[0] ('CHART')",
+                            "the button, 64 by 24 at 620,304, is not inside the page's space of 640 by 360"))
+        << all_of(found);
+    EXPECT_TRUE(has_errors(found));
+}
+
+TEST(pack_tool, a_button_over_a_click_area_of_the_page_or_over_another_button_is_an_error) {
+    const auto pack = trade_with_buttons(
+        "trade_buttons_overlap",
+        R"([{"label": "ONE", "place": [140, 310], "target": "chart"},
+            {"label": "TWO", "place": [560, 304], "target": "talk"},
+            {"label": "THREE", "place": [580, 310], "target": "chart"}])");
+    const auto found = check_pack(pack);
+    EXPECT_TRUE(has_problem(found, "layouts/trade.json", "extra_buttons[0] ('ONE')",
+                            "overlaps a click area of the page's own (button "))
+        << all_of(found);
+    EXPECT_TRUE(has_problem(found, "layouts/trade.json", "extra_buttons[2] ('THREE')",
+                            "overlaps extra_buttons[1] ('TWO')"))
+        << all_of(found);
+    EXPECT_FALSE(has_problem(found, "layouts/trade.json", "extra_buttons[1]", "overlaps"))
+        << all_of(found);
+}
+
+TEST(pack_tool, an_action_no_script_handles_is_a_warning_that_says_whether_there_is_a_script) {
+    // small-trade has no script at all.
+    const auto bare = trade_with_buttons(
+        "trade_buttons_action_bare",
+        R"([{"label": "HAGGLE", "place": [540, 304], "target": {"action": "haggle"}}])");
+    const auto found = check_pack(bare);
+    EXPECT_TRUE(has_warning(found, "layouts/trade.json", "extra_buttons[0] ('HAGGLE')",
+                            "the pack has no Lua script"))
+        << all_of(found);
+    EXPECT_FALSE(has_errors(found)) << all_of(found);
+    // A pack with a script that does not hear the action: the warning says what to write.
+    const auto flying = starspeed::test_files::temp_root() / "trade_buttons_action_script";
+    fs::remove_all(flying);
+    fs::copy(source / "packs/examples/small-flight", flying, fs::copy_options::recursive);
+    write(flying / "layouts/trade_buttons.json",
+          R"({"extra_buttons": [{"label": "HAGGLE", "target": {"action": "haggle"}}]})");
+    const auto without = check_pack(flying);
+    EXPECT_TRUE(has_warning(without, "layouts/trade_buttons.json", "extra_buttons[0] ('HAGGLE')",
+                            "no Lua file of the pack handles the action 'haggle'"))
+        << all_of(without);
+    EXPECT_FALSE(has_errors(without)) << all_of(without);
+    // And one that does, in either kind of quotes: nothing is said.
+    write(flying / "scripts/haggle.lua",
+          "starspeed.on('trade_button', function(e)\n  if e.action == \"haggle\" then end\nend)\n");
+    for (const auto& found_again : {check_pack(flying)})
+        EXPECT_FALSE(std::ranges::any_of(found_again, [](const problem& p) {
+            return p.file == "layouts/trade_buttons.json";
+        })) << all_of(found_again);
+}
+
+TEST(pack_tool, buttons_for_the_default_page_are_read_and_a_layout_of_the_packs_own_leaves_them_unused) {
+    const auto flying = starspeed::test_files::temp_root() / "trade_buttons_default";
+    fs::remove_all(flying);
+    fs::copy(source / "packs/examples/small-flight", flying, fs::copy_options::recursive);
+    // A page and no place: it is the page's to lay out, so a place is refused.
+    write(flying / "layouts/trade_buttons.json",
+          R"({"extra_buttons": [{"label": "ROOM", "target": "engine_room", "place": [1, 2]}]})");
+    EXPECT_TRUE(has_problem(check_pack(flying), "layouts/trade_buttons.json", "extra_buttons[0]",
+                            "the default page puts these buttons in a row itself"));
+    write(flying / "layouts/trade_buttons.json",
+          R"({"extra_buttons": [{"label": "ROOM", "target": "engine_room"}]})");
+    const auto good = check_pack(flying);
+    EXPECT_TRUE(good.empty()) << all_of(good);
+    // The same file beside the pack's own layout is not used: a warning.
+    const auto own = trade_with_buttons("trade_buttons_unused", "[]");
+    write(own / "layouts/trade_buttons.json",
+          R"({"extra_buttons": [{"label": "CHART", "target": "chart"}]})");
+    const auto found = check_pack(own);
+    EXPECT_TRUE(has_warning(found, "layouts/trade_buttons.json", "(file)", "is not used"))
+        << all_of(found);
+}
