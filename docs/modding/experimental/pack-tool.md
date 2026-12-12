@@ -184,7 +184,9 @@ PNG that the game draws on its palette screens. It
 - scales the picture by **averaging** the pixels each new pixel covers, to `--size WxH` (default: its own size). It
   never crops. `--fit contain` (the default) keeps the proportions, centres the picture and pads the rest, with entry 0
   (clear: not drawn) or with `--pad black` the allowed entry nearest to black; `--fit stretch` makes the picture exactly
-  the size, whatever its proportions. Making a picture larger repeats its pixels;
+  the size, whatever its proportions. A picture made larger is averaged in the same way: by a whole number of times
+  it repeats its pixels, and by any other ratio a new pixel where two old ones meet is the average of both. The size
+  is at most 16384 by 16384 and at most 67108864 pixels in all (8192 by 8192), the most the game reads of a picture;
 - maps each pixel to the **nearest** colour (red, green and blue weighted 2, 3 and 1) among the entries `--entries` allows
   (runs of 1 to 255, as `1-239` (the default) or `1-63,96-215`). An opaque pixel never takes entry 0, which is clear; a
   pixel of an RGBA picture that is less than half opaque (after scaling) is clear, and so is entry 0 of a palette picture.
@@ -198,8 +200,9 @@ PNG that the game draws on its palette screens. It
   gradients and adds a texture to flat paint).
 
 It prints what it wrote, for example `wrote pictures/title.png: 640 by 360, palette picture on pictures/chart_table.png,
-60 of 239 entries used, mean error 36.8` (the mean distance of a pixel's colour from the entry it took, over 765). The
-input and output may be the same file. The command's exit status is 0 when it wrote the picture, 1 when it could not
+60 of 239 entries used, mean error 36.8` (the mean distance of a pixel's colour from the entry it took, in red, green and blue steps; at most
+about 442). The input and output may be the same file: the picture is written beside it and moved over it, so that a
+failure leaves the old one. The command's exit status is 0 when it wrote the picture, 1 when it could not
 (the picture or the palette cannot be read, nothing is written), and 2 for a command line it does not understand.
 
 For the example `small-trade`, whose entries 216 to 255 are its drawn parts and 64 to 95 the ending's ramp, bring a

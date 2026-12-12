@@ -255,6 +255,59 @@ TEST(pack_picture, a_bad_command_line_or_input_is_told) {
     EXPECT_FALSE(fs::exists(dir / "out.png"));
 }
 
+TEST(pack_picture, a_size_past_what_the_game_reads_of_a_picture_is_refused_before_any_work) {
+    const auto dir = fresh("pic_size_cap");
+    const auto reference = reference_in(dir).string();
+    write_rgba_picture(dir / "in.png", 4, 4,
+                       [](int, int) { return std::array<int, 4>{1, 2, 3, 255}; });
+    const auto in = (dir / "in.png").string(), out = (dir / "out.png").string();
+    for (const char* size : {"16384x16384", "8193x8192", "8192x8193", "16384x4097"}) {
+        const auto r = run_tool({"picture", in, out, "--palette", reference, "--size", size});
+        EXPECT_EQ(r.status, 2) << size;
+        EXPECT_NE(r.err.find("more than the game reads of a picture (67108864 pixels in all"),
+                  std::string::npos)
+            << r.err;
+        EXPECT_FALSE(fs::exists(dir / "out.png")) << size;
+    }
+    // (A size the reader takes goes on: this one is small.)
+    EXPECT_EQ(run_tool({"picture", in, out, "--palette", reference, "--size", "8x8"}).status, 0);
+}
+
+TEST(pack_picture, a_picture_made_in_place_is_moved_over_the_old_one_and_a_failure_keeps_it) {
+    const auto dir = fresh("pic_atomic");
+    const auto reference = reference_in(dir).string();
+    write_rgba_picture(dir / "pic.png", 4, 4,
+                       [](int, int) { return std::array<int, 4>{200, 10, 10, 255}; });
+    const auto pic = (dir / "pic.png").string();
+    ASSERT_EQ(run_tool({"picture", pic, pic, "--palette", reference}).status, 0);
+    EXPECT_TRUE(read_back(pic).pal.has_value());
+    std::vector<std::string> left;
+    for (const auto& entry : fs::directory_iterator(dir))
+        left.push_back(entry.path().filename().string());
+    std::ranges::sort(left);
+    EXPECT_EQ(left, (std::vector<std::string>{"pic.png", "reference.png"})) << "no part file is left";
+    // The output is a folder: it cannot be written, and nothing is left beside it.
+    fs::create_directories(dir / "folder.png");
+    write_rgba_picture(dir / "in.png", 4, 4, [](int, int) { return std::array<int, 4>{1, 2, 3, 255}; });
+    const auto r = run_tool({"picture", (dir / "in.png").string(), (dir / "folder.png").string(),
+                             "--palette", reference});
+    EXPECT_EQ(r.status, 1);
+    EXPECT_NE(r.err.find("cannot be written"), std::string::npos) << r.err;
+    EXPECT_TRUE(fs::is_directory(dir / "folder.png"));
+    EXPECT_FALSE(fs::exists(dir / "folder.png.part"));
+    // A folder that cannot be written to: the picture already there is still the old one, whole.
+    const auto before = read_back(pic);
+    fs::permissions(dir, fs::perms::owner_write, fs::perm_options::remove);
+    const auto refused = run_tool({"picture", (dir / "in.png").string(), pic, "--palette", reference});
+    fs::permissions(dir, fs::perms::owner_write, fs::perm_options::add);
+    if (refused.status == 0)
+        GTEST_SKIP() << "the folder could be written to anyway (running as a user it does not bind)";
+    EXPECT_EQ(refused.status, 1);
+    const auto after = read_back(pic);
+    EXPECT_EQ(after.pixels, before.pixels);
+    EXPECT_FALSE(fs::exists(dir / "pic.png.part"));
+}
+
 /// A pack with a menu background, a system picture on the same palette, one on another palette,
 /// and a full-colour one.
 fs::path pack_with_pictures(const std::string& name) {
@@ -296,6 +349,21 @@ TEST(pack_palette, a_picture_with_another_palette_and_a_full_colour_one_are_list
                          "palette pictures"),
               std::string::npos)
         << r.out;
+}
+
+TEST(pack_palette, a_pack_named_with_a_slash_at_its_end_is_shown_as_the_same_paths) {
+    const auto dir = pack_with_pictures("pal_slash");
+    const auto plain = run_tool({"palette", dir.string()});
+    const auto slashed = run_tool({"palette", dir.string() + "/"});
+    ASSERT_EQ(slashed.status, 0) << slashed.err;
+    EXPECT_EQ(slashed.out, plain.out);
+    EXPECT_NE(slashed.out.find("reference palette: pictures/title.png (menus.json"), std::string::npos)
+        << slashed.out;
+    EXPECT_NE(slashed.out.find("differs from pictures/title.png in"), std::string::npos) << slashed.out;
+    EXPECT_NE(slashed.out.find("--palette " + dir.generic_string() + "/pictures/title.png"),
+              std::string::npos)
+        << slashed.out;
+    EXPECT_EQ(slashed.out.find("//"), std::string::npos) << slashed.out;
 }
 
 TEST(pack_palette, a_picture_with_alpha_is_told_as_such_and_a_reference_can_be_named) {

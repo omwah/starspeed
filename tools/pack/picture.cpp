@@ -209,8 +209,9 @@ std::vector<std::vector<std::pair<int, float>>> spans(int size, int to) {
 }
 
 /// `from` made `to_width` by `to_height` pixels by averaging the pixels each new pixel covers
-/// (in proportion to how much of each it covers), across and then down. Making a picture larger
-/// repeats its pixels.
+/// (in proportion to how much of each it covers), across and then down. Making a picture larger by a
+/// whole number of times repeats its pixels; by any other ratio the new pixels where two old ones meet are
+/// the average of both.
 planes scaled(const planes& from, int to_width, int to_height) {
     const auto across = spans(from.width, to_width);
     planes wide;
@@ -414,12 +415,25 @@ core::result<std::string> convert_picture(const fs::path& in, const fs::path& ou
     std::error_code ec;
     if (!out.parent_path().empty())
         fs::create_directories(out.parent_path(), ec);
-    std::ofstream file(out, std::ios::binary);
-    file.write(reinterpret_cast<const char*>(bytes->data()),
-               static_cast<std::streamsize>(bytes->size()));
-    file.close();
-    if (!file)
+    // (Written beside the picture and moved over it, so that a write that fails leaves nothing new, and a
+    // picture made in place is never half of one.)
+    fs::path part = out;
+    part += ".part";
+    {
+        std::ofstream file(part, std::ios::binary);
+        file.write(reinterpret_cast<const char*>(bytes->data()),
+                   static_cast<std::streamsize>(bytes->size()));
+        file.close();
+        if (!file) {
+            fs::remove(part, ec);
+            return core::fail(core::errc::io, out.generic_string() + ": cannot be written");
+        }
+    }
+    fs::rename(part, out, ec);
+    if (ec) {
+        fs::remove(part, ec);
         return core::fail(core::errc::io, out.generic_string() + ": cannot be written");
+    }
 
     char error_text[32];
     std::snprintf(error_text, sizeof error_text, "%.1f",
@@ -506,7 +520,7 @@ core::result<std::string> palette_report(const fs::path& dir, const fs::path& re
                                                        " is " + kind_words(kind_of(*given)) +
                                                        ", and gives no palette (" + said_by + ")");
         wanted = given->pal;
-        const std::string root = dir.generic_string() + "/";
+        const std::string root = (dir / "").generic_string(); // (one slash, with or without the one typed)
         shown_reference =
             reference_path.starts_with(root) ? reference_path.substr(root.size()) : reference_path;
     } else {

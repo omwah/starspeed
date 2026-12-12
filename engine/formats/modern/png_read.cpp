@@ -10,10 +10,6 @@
 
 namespace starspeed::formats {
 
-namespace {
-constexpr std::uint64_t most_pixels = 64ull * 1024 * 1024; ///< (a picture of 8192 by 8192)
-}
-
 core::result<content::image> decode_png(std::span<const std::uint8_t> file) {
     lodepng::State state;
     state.decoder.color_convert = 0; // (what the file holds, so that a palette's indices are kept)
@@ -25,7 +21,7 @@ core::result<content::image> decode_png(std::span<const std::uint8_t> file) {
             return core::fail(core::errc::bad_format,
                               std::string("not a PNG file: ") + lodepng_error_text(error));
         if (width == 0 || height == 0 || width > 16384 || height > 16384 ||
-            static_cast<std::uint64_t>(width) * height > most_pixels)
+            static_cast<std::uint64_t>(width) * height > most_png_pixels)
             return core::fail(core::errc::bad_format,
                               "a PNG file of a size the game does not read");
     }

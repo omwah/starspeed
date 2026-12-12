@@ -1,7 +1,10 @@
 #include "pack/pack_tool.h"
 
+#include "formats/modern/png_read.h"
+
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
 #include <filesystem>
 #include <ostream>
 #include <string>
@@ -56,7 +59,12 @@ int run_picture(const std::vector<std::string>& args, std::ostream& out, std::os
             const int w = cross == std::string::npos ? 0 : size_part(text.substr(0, cross));
             const int h = cross == std::string::npos ? 0 : size_part(text.substr(cross + 1));
             if (w == 0 || h == 0) {
-                err << "--size is the width and height in pixels, 1 to 16384 each, as 640x360\n";
+                err << "--size is the width and height in pixels, 1 to 16384 each and at most 67108864 pixels in all, as 640x360\n";
+                return 2;
+            }
+            if (static_cast<std::uint64_t>(w) * static_cast<std::uint64_t>(h) > formats::most_png_pixels) {
+                err << "--size " << w << "x" << h << " is more than the game reads of a picture ("
+                    << formats::most_png_pixels << " pixels in all, as 8192x8192): ask for a smaller size\n";
                 return 2;
             }
             options.width = w, options.height = h;
