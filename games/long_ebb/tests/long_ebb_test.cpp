@@ -257,9 +257,9 @@ TEST(long_ebb, plays_its_tune_at_the_title_from_its_own_files) {
     EXPECT_EQ(recording_of(6), "audio/lance.wav");
 }
 
-TEST(long_ebb, the_display_settings_have_no_cinematic_lines_while_the_game_has_no_views) {
+TEST(long_ebb, the_display_settings_have_the_two_cinematic_lines_now_that_the_game_has_views) {
     SKIP_WITHOUT_LARGE_FILES();
-    long_ebb_run run(fresh_dir("starspeed_long_ebb_no_cinematic_lines"));
+    long_ebb_run run(fresh_dir("starspeed_long_ebb_cinematic_lines"));
     ASSERT_TRUE(run.start());
     games::headless_run walk(*run.session);
     ASSERT_TRUE(through_the_title(walk));
@@ -277,10 +277,11 @@ TEST(long_ebb, the_display_settings_have_no_cinematic_lines_while_the_game_has_n
     std::vector<std::string> words;
     for (const auto& item : menu->items())
         words.push_back(item.label.substr(0, item.label.find(':')));
-    // The Display page as it was: the size, the card, the screen, the detail, the blows, the label
-    // and the field of view.
+    // The Display page as it was (the size, the card, the screen, the detail, the blows, the label
+    // and the field of view), and after them the two lines of a game that has cinematic views.
     EXPECT_EQ(words, (std::vector<std::string>{"Window size", "Graphics", "Full screen", "Detail",
-                                               "Hit effects", "View label", "Field of view"}));
+                                               "Hit effects", "View label", "Field of view",
+                                               "Cinematic views", "Automatic shots"}));
 }
 
 TEST(long_ebb, the_display_settings_offer_a_field_of_view_from_sixty_to_one_hundred_and_twenty) {

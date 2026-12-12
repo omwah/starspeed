@@ -45,6 +45,7 @@ target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_fli
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_mass_test.cpp) # its masses, and bumps between the very light and the very heavy
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_turret_test.cpp) # its blaster turret: bolts, damage, sound, range, the target mark and a gnat let go from it
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_cockpit_test.cpp) # its cockpit: lights, bars, the target display, a launched craft's view
+target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_cinematic_test.cpp) # its cinematic views: the file, the cycle, the cameras and a picture of each view
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_hail_test.cpp) # a fleet met on a journey: hail, pay, bluff, fight
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_dropout_test.cpp) # a fleet that attacks is in view from the drop out of the drive
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_story_test.cpp) # its story: the days, the tide, the oath, the Log and three play-throughs

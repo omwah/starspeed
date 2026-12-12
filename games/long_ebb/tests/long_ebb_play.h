@@ -56,6 +56,9 @@ struct play {
     ::testing::AssertionResult begin() {
         if (auto ok = run.start(); !ok)
             return ok;
+        // (These tests look at the cockpit; the shots that come by themselves, on arriving and on
+        // letting a craft go, have tests of their own in long_ebb_cinematic_test.cpp.)
+        run.preferences->change([](settings::settings& s) { s.video.cinematic_auto = false; });
         walk = std::make_unique<games::headless_run>(*run.session);
         if (!through_the_title(*walk))
             return ::testing::AssertionFailure() << "the title does not end";

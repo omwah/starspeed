@@ -1,0 +1,31 @@
+{
+  "muzzle": [-172, 534, 75],
+  "glow": [
+    {"at": [-151, -490, 26], "radius": 48, "colour": 173},
+    {"at": [-50, -490, 26], "radius": 48, "colour": 173},
+    {"at": [50, -490, 26], "radius": 48, "colour": 173}
+  ],
+  "views": [
+    {"id": "bow", "at": [500, 1400, 360], "look_at": [60, 120, -30], "fov": 46},
+    {"id": "stern", "at": [-420, -1500, 260], "look_at": [0, -60, 30], "fov": 50,
+     "motion": {"kind": "orbit", "degrees_per_second": 3, "axis": "up"}},
+    {"id": "hero", "at": [1100, 600, 450], "look_at": [0, 20, 20], "fov": 60, "mode": "look",
+     "motion": {"kind": "drift", "to": [680, 1250, 360], "seconds": 20, "then": "loop"},
+     "auto": [{"on": "arrive", "seconds": 4}]},
+    {"id": "chase", "at": [0, -1920, 432], "look_at": [0, 720, 0], "fov": 45, "mode": "steer",
+     "motion": {"kind": "chase", "place_lag": 50, "turn_lag": 30}},
+    {"id": "dock", "at": [-350, -1500, 850], "frame": "ship_and_target", "fov": 60,
+     "motion": {"kind": "chase", "place_lag": 20, "turn_lag": 20}, "cycle": false,
+     "auto": [{"on": "docked", "seconds": 0}, {"on": "dock_approach", "seconds": 0}]},
+    {"id": "launch", "at": [720, 1300, -300], "look_at": [-20, 250, -20], "fov": 55, "mode": "look",
+     "cycle": false, "auto": [{"on": "launch", "seconds": 4}]},
+    {"id": "wreck", "at": [-1300, -1300, 700], "look_at": [0, 0, 0], "fov": 55, "mode": "look",
+     "motion": {"kind": "orbit", "degrees_per_second": 6, "axis": "up"}, "cycle": false,
+     "auto": [{"on": "destroyed", "seconds": 4}]},
+    {"id": "craft_chase", "for": "craft", "at": [0, -420, 110], "look_at": [0, 120, 0], "fov": 55,
+     "mode": "steer", "motion": {"kind": "chase", "place_lag": 40, "turn_lag": 25},
+     "auto": [{"on": "launch", "seconds": 4}, {"on": "recall_home", "seconds": 4}]},
+    {"id": "craft_side", "for": "craft", "at": [220, 220, 120], "look_at": [0, 0, 0], "fov": 55,
+     "mode": "look", "motion": {"kind": "orbit", "degrees_per_second": 6, "axis": "up"}}
+  ]
+}
