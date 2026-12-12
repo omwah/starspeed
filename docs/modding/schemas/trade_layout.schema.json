@@ -4,11 +4,23 @@
   "description": "A pack's trading page, in layouts/trade.json: where everything on it goes, what it is cut from, its colours and its words. Places are in the units of its space. Experimental.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["space", "pictures", "fonts", "colours", "pieces", "items", "page", "value_bar", "resources", "words"],
-  "if": {"properties": {"values_view": {"const": false}}, "required": ["values_view"]},
-  "then": {"not": {"required": ["values"]}},
-  "else": {"required": ["values"]},
+  "required": ["space", "pictures", "fonts", "colours", "pieces", "items", "page", "value_bar", "words"],
+  "if": {"properties": {"one_page": {"const": true}}, "required": ["one_page"]},
+  "then": {
+    "description": "A page of one page has no second page: no resources record, values record, tables or values view, one set of button words and four buttons before the four arrows; the colours have a heading.",
+    "not": {"anyOf": [{"required": ["resources"]}, {"required": ["values"]}, {"required": ["tables"]}]},
+    "properties": {"values_view": {"const": false}, "colours": {"required": ["heading"]}, "words": {"not": {"anyOf": [{"required": ["resource_title"]}, {"required": ["resource_buttons"]}, {"required": ["resource_count"]}]}}}
+  },
+  "else": {
+    "required": ["resources"],
+    "properties": {"words": {"required": ["resource_title", "resource_buttons", "resource_count"]}},
+    "if": {"properties": {"values_view": {"const": false}}, "required": ["values_view"]},
+    "then": {"not": {"required": ["values"]}},
+    "else": {"required": ["values"]}
+  },
   "properties": {
+    "one_page": {"description": "Whether the page is one page, as the default page is (default false, as in the original games): each list holds the items of every family of the game's list under a heading for the family (in the order of the families; a family with no rows has no heading), a heading is no row to choose and scrolls with the list, the table takes items of any family and settles them in one deal, and there is no other table, resources page or values view. The page then has four buttons (the deal, the clear, the engine room and the way out), a heading colour in colours, and leaves out tables, resources, values and the second page's words.", "type": "boolean"},
+    "heading_align": {"description": "With one_page: where a family's heading stands in its row, from the row's list_text place (\"left\", the default) or in the middle of the row (\"centre\").", "enum": ["left", "centre"]},
     "values_view": {"description": "Whether the page has the values view (default true, as in the original games). Without it the page has five buttons, not six, and no \"values\" record or \"value_*\" words: leave them out.", "type": "boolean"},
     "tables": {"description": "The tables of a deal, each named for the family of the items on it: the components page's family, then the resources page's (default [\"components\", \"resources\"]). One family leaves the page without the resources page. The parts and the tank's contents of the game's list of items must be of the first family and the carried goods of the second.", "type": "array", "minItems": 1, "maxItems": 2, "items": {"$ref": "#/$defs/name"}},
     "unwanted": {
@@ -82,7 +94,8 @@
         "panel": {"description": "The panel under the buttons of the resources page and the values view.", "$ref": "#/$defs/colour"},
         "value_even": {"description": "The value marker's light when both sides are worth the same.", "$ref": "#/$defs/colour"},
         "value_short": {"description": "Its light when the offer is worth less than what is asked.", "$ref": "#/$defs/colour"},
-        "value_over": {"description": "Its light when the offer is worth more.", "$ref": "#/$defs/colour"}
+        "value_over": {"description": "Its light when the offer is worth more.", "$ref": "#/$defs/colour"},
+        "heading": {"description": "With one_page (needed there, refused otherwise): the colour of a family's heading over its rows in a list, drawn in the labels' font.", "$ref": "#/$defs/colour"}
       }
     },
     "pieces": {
@@ -123,7 +136,7 @@
         "offer": {"description": "The table's places for what is offered.", "$ref": "#/$defs/places"},
         "request": {"description": "The table's places for what is asked for.", "$ref": "#/$defs/places"},
         "table_line": {"$ref": "#/$defs/corners"},
-        "buttons": {"description": "The page's buttons (six, or five without the values view), then the scroll arrows: the left list's up and down, the right list's up and down.", "type": "array", "minItems": 9, "maxItems": 10, "items": {"$ref": "#/$defs/button"}},
+        "buttons": {"description": "The page's buttons (six, five without the values view, or four with one_page), then the scroll arrows: the left list's up and down, the right list's up and down.", "type": "array", "minItems": 8, "maxItems": 10, "items": {"$ref": "#/$defs/button"}},
         "button_moves": {"description": "Where the arrow keys move the mark: for pages of 2 to 6 buttons, for each of six buttons, up, down, right and left; the button (from 1), or 0 to stay.", "type": "array", "maxItems": 120, "items": {"type": "integer", "minimum": 0, "maximum": 6}},
         "button_face": {
           "description": "From a button's corner: its picture, its words, and their shadow from the words.",
@@ -192,11 +205,11 @@
     },
     "words": {
       "type": "object", "additionalProperties": false,
-      "required": ["title", "resource_title", "buttons", "resource_buttons", "count", "price", "resource_count", "items"],
+      "required": ["title", "buttons", "count", "price", "items"],
       "properties": {
         "title": {"$ref": "#/$defs/words"},
         "resource_title": {"$ref": "#/$defs/words"},
-        "buttons": {"description": "The words of the buttons: a set for a species without goods for the second table, then a set for one with them. A set has as many words as the page has buttons: six, or five without the values view.", "type": "array", "minItems": 10, "maxItems": 12, "items": {"$ref": "#/$defs/words"}},
+        "buttons": {"description": "The words of the buttons: a set for a species without goods for the second table, then a set for one with them. A set has as many words as the page has buttons: six, or five without the values view. With one_page there is one set of four.", "type": "array", "minItems": 4, "maxItems": 12, "items": {"$ref": "#/$defs/words"}},
         "resource_buttons": {"description": "The resources page's buttons' words: four, or three without the values view.", "type": "array", "minItems": 3, "maxItems": 4, "items": {"$ref": "#/$defs/words"}},
         "value_buttons": {"description": "Next, previous, back (components), back (resources). Only with the values view.", "type": "array", "minItems": 4, "maxItems": 4, "items": {"$ref": "#/$defs/words"}},
         "value_trade": {"description": "After the species' name, over the values of its components.", "$ref": "#/$defs/words"},

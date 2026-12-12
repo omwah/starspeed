@@ -537,15 +537,19 @@ TEST(long_ebb_rules, the_trade_page_opens_in_the_games_words_and_a_deal_changes_
     const auto layout = nlohmann::json::parse(text_of("layouts/trade.json"));
     EXPECT_EQ(layout.at("words").at("title"), "Trade with");
     // The Vellid sell the scoop pod and buy the seed cases; the page lists what each side has, a
-    // row to each item.
+    // row to each item, under a heading for its family (the heading takes a row of its own).
     const auto& data = game.run.host->data();
     const int seeds = data.items->find("seed_case"), chart = data.items->find("scoop_pod");
     EXPECT_TRUE(page->session().species_sells(chart));
     EXPECT_TRUE(page->session().species_buys(seeds));
-    const auto left = games::screens::trade_page::left_items(page->session());
-    const auto right = games::screens::trade_page::right_items(page->session());
-    const auto row_of = [](const std::vector<int>& list, int item) {
-        const auto at = std::ranges::find(list, item);
+    const auto left = page->player_lines();
+    const auto right = page->species_lines();
+    ASSERT_FALSE(left.empty());
+    ASSERT_FALSE(right.empty());
+    EXPECT_LT(left[0].item, 0) << "the first row of each list is a heading";
+    EXPECT_LT(right[0].item, 0);
+    const auto row_of = [](const std::vector<games::screens::trade_line>& list, int item) {
+        const auto at = std::ranges::find(list, item, &games::screens::trade_line::item);
         return at == list.end() ? -1 : static_cast<int>(at - list.begin());
     };
     const int case_row = row_of(left, seeds), chart_row = row_of(right, chart);
@@ -573,10 +577,16 @@ TEST(long_ebb_rules, a_list_of_the_trade_page_with_more_than_six_scrolls_by_whee
     const auto layout = nlohmann::json::parse(text_of("layouts/trade.json"));
     const auto& rows = layout.at("page").at("left_rows");
     const auto& buttons = layout.at("page").at("buttons");
-    const auto up = middle_of(buttons[5].at("area")), down = middle_of(buttons[6].at("area"));
-    // The new tug carries more kinds of loose thing than the list has rows.
-    const auto carried = page->player_rows(false);
-    ASSERT_GT(carried.size(), rows.size());
+    // (The page's four buttons come first, then the arrows over and under each list.)
+    const auto up = middle_of(buttons[4].at("area")), down = middle_of(buttons[5].at("area"));
+    // The new tug carries more kinds of loose thing than the list has rows: its lines are those
+    // of each family, a heading before them (the first line is the heading of the parts).
+    const auto lines = page->player_lines();
+    ASSERT_GT(lines.size(), rows.size());
+    ASSERT_LT(lines[0].item, 0);
+    ASSERT_GE(lines[1].item, 0);
+    ASSERT_GE(lines[2].item, 0);
+    ASSERT_GE(lines.back().item, 0);
     const auto notch = [&](const char* code) {
         game.walk->feed(key(code, true));
         game.walk->feed(key(code, false));
@@ -595,23 +605,25 @@ TEST(long_ebb_rules, a_list_of_the_trade_page_with_more_than_six_scrolls_by_whee
         return layout.at("words").at("about").at(static_cast<std::size_t>(item))
             .get<std::string>();
     };
-    EXPECT_EQ(named(0), line_of(carried[0]));
+    EXPECT_EQ(named(1), line_of(lines[1].item));
     keep(game.walk->picture(), "trade_list_at_its_top");
-    // A notch of the wheel moves it a row, and back.
+    // A notch of the wheel moves it a line, and back; the pointer on the heading's row names
+    // nothing new (a heading is not an item).
     notch("mouse:wheel_down");
-    EXPECT_EQ(page->caption(), line_of(carried[1]));
+    EXPECT_EQ(page->caption(), line_of(lines[2].item));
     keep(game.walk->picture(), "trade_list_scrolled");
     notch("mouse:wheel_up");
-    EXPECT_EQ(page->caption(), line_of(carried[0]));
-    // The arrow under the list brings the entries past its sixth row into view, and the arrow
-    // over it brings the first back.
-    const auto beyond = static_cast<int>(carried.size() - rows.size());
+    EXPECT_EQ(page->caption(), line_of(lines[1].item));
+    EXPECT_EQ(named(0), line_of(lines[1].item)) << "a heading's row names no item";
+    // The arrow under the list brings the lines past its sixth row into view, and the arrow over
+    // it brings the first back.
+    const auto beyond = static_cast<int>(lines.size() - rows.size());
     for (int i = 0; i < beyond; ++i)
         click(*game.walk, down);
-    EXPECT_EQ(named(rows.size() - 1), line_of(carried.back()));
+    EXPECT_EQ(named(rows.size() - 1), line_of(lines.back().item));
     for (int i = 0; i < beyond; ++i)
         click(*game.walk, up);
-    EXPECT_EQ(named(0), line_of(carried[0]));
+    EXPECT_EQ(named(1), line_of(lines[1].item));
     EXPECT_TRUE(page->session().offered(games::trade::category::components).empty())
         << "scrolling puts nothing on the table";
 }
@@ -703,7 +715,7 @@ TEST(long_ebb_rules, the_sesh_have_no_use_for_a_hold_with_nothing_they_buy) {
     EXPECT_EQ(page->said(), layout.at("words").at("refusals").at("no_use").get<std::string>());
 }
 
-TEST(long_ebb_rules, a_loan_is_paid_with_ice_on_an_ordinary_page_and_with_parts_through_an_offer) {
+TEST(long_ebb_rules, a_loan_is_paid_with_ice_or_with_parts_on_the_one_table_and_through_an_offer) {
     SKIP_WITHOUT_LARGE_FILES();
     started_game game("starspeed_long_ebb_rules_loans");
     ASSERT_TRUE(game.begin());
@@ -714,14 +726,15 @@ TEST(long_ebb_rules, a_loan_is_paid_with_ice_on_an_ordinary_page_and_with_parts_
     for (const char* id : {"tide_chart", "keel_weld", "wake_line", "ballast_ice"})
         EXPECT_EQ(data.items->category_of(item(id)), games::trade::category::resources) << id;
     EXPECT_EQ(data.items->category_of(item("seed_case")), games::trade::category::components);
-    // On an ordinary page a part or a seed case does not pay for a loan, and ice does.
+    // The page is one page with one table (parts and goods settle in one deal): a seed case (five)
+    // does not pay for a loan (nine), seven ice (fourteen) does, and so do parts worth enough.
     auto view = game.view();
     view.cargo().add(item("star_compass"), 2);
     view.cargo().add(item("ballast_ice"), 7);
     auto* const page = open_trade(game, 2);
     ASSERT_NE(page, nullptr);
     auto& session = const_cast<games::trade::session&>(page->session());
-    EXPECT_FALSE(session.one_table());
+    EXPECT_TRUE(session.one_table());
     EXPECT_EQ(session.offer(item("seed_case")), games::trade::status::ok);
     EXPECT_EQ(session.request(item("tide_chart")), games::trade::status::ok);
     EXPECT_FALSE(session.acceptable(games::trade::category::resources));
@@ -733,6 +746,13 @@ TEST(long_ebb_rules, a_loan_is_paid_with_ice_on_an_ordinary_page_and_with_parts_
         EXPECT_EQ(session.offer(item("ballast_ice")), games::trade::status::ok);
     EXPECT_EQ(session.request(item("tide_chart")), games::trade::status::ok);
     EXPECT_TRUE(session.acceptable(games::trade::category::resources)) << "seven ice, fourteen";
+    session.cancel(games::trade::category::resources);
+    EXPECT_EQ(session.offer(item("star_compass")), games::trade::status::ok);
+    EXPECT_EQ(session.offer(item("star_compass")), games::trade::status::ok);
+    EXPECT_EQ(session.request(item("tide_chart")), games::trade::status::ok);
+    EXPECT_TRUE(session.acceptable(games::trade::category::components))
+        << "two Ebb clocks, ten, on the one table too";
+    session.cancel(games::trade::category::components);
     session.cancel(games::trade::category::resources);
     game.run.session->screens().pop();
     // Through the offer the same loan is paid with parts, two Ebb clocks (ten) for the chart
@@ -1990,9 +2010,28 @@ const std::vector<std::pair<int, std::string>> trade_pages{
 
 } // namespace
 
-TEST(long_ebb_rules, choosing_other_keeps_the_table_between_the_lists) {
+namespace {
+
+/// How many pixels of the (true colour) picture over a box (x0, y0, x1, y1), the end not
+/// included, are the colour (r, g, b).
+int pixels_of_rgb(const content::image& picture, std::array<int, 4> box, int r, int g, int b) {
+    int found = 0;
+    for (int y = box[1]; y < box[3]; ++y)
+        for (int x = box[0]; x < box[2]; ++x) {
+            const auto at = (static_cast<std::size_t>(y) * static_cast<std::size_t>(picture.width) +
+                             static_cast<std::size_t>(x)) *
+                            4;
+            found += picture.pixels[at] == r && picture.pixels[at + 1] == g &&
+                     picture.pixels[at + 2] == b;
+        }
+    return found;
+}
+
+} // namespace
+
+TEST(long_ebb_rules, the_trade_page_is_one_page_with_a_heading_for_each_family_and_no_other_button) {
     SKIP_WITHOUT_LARGE_FILES();
-    started_game game("starspeed_long_ebb_rules_other");
+    started_game game("starspeed_long_ebb_rules_one_page");
     ASSERT_TRUE(game.begin());
     const auto layout = nlohmann::json::parse(text_of("layouts/trade.json"));
     // The marker's light is drawn on the marker, not at the top of the screen.
@@ -2000,40 +2039,83 @@ TEST(long_ebb_rules, choosing_other_keeps_the_table_between_the_lists) {
     EXPECT_GE(bar.at("light")[1].get<int>(), bar.at("marker_y").get<int>());
     EXPECT_LE(bar.at("light")[1].get<int>() + bar.at("light")[3].get<int>(),
               bar.at("marker_y").get<int>() + 40);
+    // The layout is of one page: four buttons (the deal, the clear, the engine room and the way
+    // out) before the four arrows, one set of words, no second page and no tables of its own.
+    EXPECT_TRUE(layout.at("one_page").get<bool>());
+    EXPECT_EQ(layout.at("words").at("buttons"),
+              (nlohmann::json::array({"Deal", "Clear", "Engine", "Leave"})));
+    EXPECT_EQ(layout.at("page").at("buttons").size(), 8u);
+    for (const char* gone : {"tables", "resources", "values", "values_view"})
+        EXPECT_FALSE(layout.contains(gone)) << gone;
+    for (const char* gone : {"resource_title", "resource_buttons", "resource_count"})
+        EXPECT_FALSE(layout.at("words").contains(gone)) << gone;
+    EXPECT_EQ(layout.at("colours").at("heading").get<int>(), 171)
+        << "the light cyan of the palette: (89, 189, 197)";
+    const auto& rows = layout.at("page").at("left_rows");
+    const auto& far_rows = layout.at("page").at("right_rows");
+    const auto& data = game.run.host->data();
+    EXPECT_EQ(data.items->families(), (std::vector<std::string>{"ship", "cargo"}));
+    // The place the other table's button had, the third of the five sockets painted in the
+    // backdrop, is left empty.
+    const std::array<int, 4> socket{820, 912, 1012, 984};
     int number = 0;
     for (const auto& [species, offer] : trade_pages) {
         auto view = game.view();
-        view.cargo().add(game.run.host->data().items->find("ballast_ice"), 2);
+        view.cargo().add(data.items->find("ballast_ice"), 2);
         auto* const page = open_trade(game, species, offer);
         ASSERT_NE(page, nullptr) << species << " " << offer;
         game.walk->run_ticks(3);
-        const auto rest = game.walk->picture();
-        const auto buttons = layout.at("page").at("buttons");
-        // (The other table is the third button, where the page has goods for it.)
-        click(*game.walk, middle_of(buttons[2].at("area")));
-        game.walk->run_ticks(3);
-        if (game.walk->picture().pixels == rest.pixels) {
-            game.run.session->screens().pop();
-            continue; // (no goods for the other table: no page to go to)
-        }
-        const auto& other = game.walk->picture();
         const std::string name = "trade_" + std::to_string(species) + offer;
-        keep_shot(rest, name + "_a_components");
-        keep_shot(other, name + "_b_other");
-        // The table between the lists is drawn as it was: its frame, the line, the bar's frame.
-        EXPECT_TRUE(same_over(rest, other, {640, 150, 1280, 220}))
-            << name << " the top of the table";
-        EXPECT_TRUE(same_over(rest, other, {640, 220, 660, 800})) << name << " left of the table";
-        EXPECT_TRUE(same_over(rest, other, {940, 220, 980, 800})) << name << " the line";
-        EXPECT_TRUE(same_over(rest, other, {1260, 220, 1280, 800}))
-            << name << " right of the table";
-        EXPECT_TRUE(same_over(rest, other, {640, 760, 1280, 800})) << name << " under the table";
-        // The old title's words are gone from under the new.
-        EXPECT_FALSE(same_over(rest, other, {596, 64, 880, 104})) << name << " the title";
+        const auto rest = game.walk->picture();
+        keep_shot(rest, name + "_one_page");
+        EXPECT_EQ(game.walk->screen_name(), "trade");
+        EXPECT_TRUE(page->session().one_table()) << name << ": one deal for the whole table";
+        // Each list holds a heading for each family that has rows, the first heading on its first
+        // row: the player's list the parts, then the goods held.
+        const auto mine = page->player_lines();
+        const auto theirs = page->species_lines();
+        std::vector<std::string> mine_headed;
+        for (const auto& line : mine)
+            if (line.item < 0)
+                mine_headed.push_back(line.words);
+        EXPECT_EQ(mine_headed, (std::vector<std::string>{"SHIP", "CARGO"})) << name;
+        ASSERT_FALSE(theirs.empty());
+        EXPECT_LT(theirs[0].item, 0) << name << ": the species' list begins with a heading too";
+        EXPECT_LT(mine[0].item, 0);
+        // The heading words are drawn in the heading colour at the first row of each list, where
+        // the words of an item's row start, and not on the rows under them.
+        const auto in_row = [&](const nlohmann::json& list, std::size_t row) {
+            const auto& r = list[row];
+            return std::array<int, 4>{r[0].get<int>() + 108, r[1].get<int>(), r[0].get<int>() + 400,
+                                      r[3].get<int>()};
+        };
+        EXPECT_GT(pixels_of_rgb(rest, in_row(rows, 0), 89, 189, 197), 30) << name;
+        EXPECT_GT(pixels_of_rgb(rest, in_row(far_rows, 0), 89, 189, 197), 30) << name;
+        EXPECT_EQ(pixels_of_rgb(rest, in_row(rows, 1), 89, 189, 197), 0) << name;
+        // The place of the old button is bare: nothing is drawn there, and a click there does
+        // nothing.
+        for (int y = socket[1] + 20; y < socket[3] - 20; ++y)
+            for (int x = socket[0] + 20; x < socket[2] - 20; ++x)
+                EXPECT_FALSE(is_light(rest, x, y)) << name << " " << x << "," << y;
+        click(*game.walk, {(socket[0] + socket[2]) / 2, (socket[1] + socket[3]) / 2});
+        EXPECT_EQ(game.walk->screen_name(), "trade") << name;
+        const auto after = game.walk->picture();
+        EXPECT_TRUE(same_over(rest, after, {0, 100, 1920, 1000})) << name << " a click there";
         game.run.session->screens().pop();
         ++number;
     }
-    EXPECT_EQ(number, 6) << "every page here has goods for the other table";
+    EXPECT_EQ(number, 6);
+    // Every heading's words fit the row it is drawn in, from where an item's words start.
+    render::indexed_renderer measure;
+    auto* const page = open_trade(game, 2);
+    ASSERT_NE(page, nullptr);
+    const auto& assets = page->page_assets();
+    const int room = rows[0][2].get<int>() - rows[0][0].get<int>() - assets.layout.list_text.x;
+    for (const auto& family : data.items->families()) {
+        const auto words = games::screens::trade_heading_words(family);
+        EXPECT_LT(measure.text_width(assets.label_font, words), room) << words;
+    }
+    game.run.session->screens().pop();
 }
 
 TEST(long_ebb_rules, a_buttons_words_are_centred_in_the_button) {
@@ -2047,7 +2129,7 @@ TEST(long_ebb_rules, a_buttons_words_are_centred_in_the_button) {
         game.walk->run_ticks(3);
         const auto& picture = game.walk->picture();
         int centred = 0, height_of_capitals = 0;
-        for (int b = 0; b < 5; ++b) {
+        for (int b = 0; b < 4; ++b) {
             const auto box = layout.at("page")
                                  .at("buttons")[static_cast<std::size_t>(b)]
                                  .at("area")
@@ -2060,7 +2142,7 @@ TEST(long_ebb_rules, a_buttons_words_are_centred_in_the_button) {
                         top = std::min(top, y), bottom = std::max(bottom, y);
                     }
             if (right < 0)
-                continue; // (a button the page does not have)
+                continue;
             ++centred;
             // The picture is 192 wide and 72 high from the corner of the click area.
             const int across = box[0] + 96, down = box[1] + 36;
@@ -2072,7 +2154,7 @@ TEST(long_ebb_rules, a_buttons_words_are_centred_in_the_button) {
             EXPECT_LE(std::abs(top + height_of_capitals / 2 - down), 1)
                 << species << offer << " button " << b << " down";
         }
-        EXPECT_GE(centred, 4);
+        EXPECT_EQ(centred, 4) << "the page's four buttons all have their words";
         game.run.session->screens().pop();
     }
 }
@@ -2138,8 +2220,9 @@ TEST(long_ebb_rules,
         return std::ranges::find(left, coil) != left.end();
     };
     EXPECT_FALSE(listed());
-    // The Engine button is the fourth; in the room the coil is taken out, and Escape leaves.
-    click(*game.walk, middle_of(page_layout.at("page").at("buttons")[3].at("area")));
+    // The Engine button is the third (the page has no Other button); in the room the coil is taken
+    // out, and Escape leaves.
+    click(*game.walk, middle_of(page_layout.at("page").at("buttons")[2].at("area")));
     ASSERT_EQ(game.walk->screen_name(), "engine_room");
     game.walk->run_ticks(3);
     game.walk->feed(

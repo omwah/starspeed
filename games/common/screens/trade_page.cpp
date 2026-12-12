@@ -115,7 +115,40 @@ std::vector<int> trade_page::right_items(const trade::session& s) {
     return out;
 }
 
+std::vector<trade_line> trade_page::player_lines(const trade::session& s) const {
+    const auto& l = assets_.layout;
+    return trade_lines(
+        s.committed().items(),
+        [&](int i) { return s.available(i) != 0 && (l.unwanted || s.species_buys(i)); },
+        l.unwanted ? std::function<bool(int)>([&](int i) { return s.species_buys(i); })
+                   : std::function<bool(int)>{});
+}
+
+std::vector<trade_line> trade_page::species_lines(const trade::session& s) const {
+    return trade_lines(s.committed().items(), [&](int i) { return s.species_sells(i); });
+}
+
+std::vector<int> trade_page::table_entries(const trade::session& s, bool requested) const {
+    using trade::category;
+    auto out = requested ? s.requested(category::components) : s.offered(category::components);
+    if (assets_.layout.one_page) {
+        const auto& more = requested ? s.requested(category::resources)
+                                     : s.offered(category::resources);
+        out.insert(out.end(), more.begin(), more.end());
+    }
+    return out;
+}
+
 std::vector<int> trade_page::player_items(const trade::session& s, bool resources) const {
+    if (assets_.layout.one_page) {
+        // (The items of the table asked for, in the order the lists show them.)
+        std::vector<int> out;
+        const auto want = resources ? trade::category::resources : trade::category::components;
+        for (const auto& line : player_lines(s))
+            if (line.item >= 0 && s.committed().items().category_of(line.item) == want)
+                out.push_back(line.item);
+        return out;
+    }
     if (!assets_.layout.unwanted)
         return resources ? resource_items(s, false) : left_items(s);
     std::vector<int> out;
@@ -167,6 +200,47 @@ void trade_page::draw_lists(render::renderer& r, const state& s) const {
     const auto picture = [&](int item) -> const content::image& {
         return pictures_[static_cast<std::size_t>(l.item_picture[static_cast<std::size_t>(item)])];
     };
+    const auto sold = [&](int item, const trade_page_cut& slot) {
+        r.draw_sprite(v, slot.x0, slot.y0, picture(item));
+        put_text(slot.x0 + l.list_text.x, slot.y0 + l.list_text.y,
+                 fill_trade_format(assets_.price_format,
+                                   static_cast<std::int8_t>(
+                                       s.session->prices().sells[static_cast<std::size_t>(item)]),
+                                   0));
+    };
+    if (l.one_page) {
+        // One page: the lines of each list, a heading for each family in the row it takes.
+        for (const bool theirs : {false, true}) {
+            const auto lines = theirs ? species_lines(*s.session) : player_lines(*s.session);
+            const auto& column = theirs ? l.right_list : l.left_list;
+            const auto& slots = theirs ? l.right_slots : l.left_slots;
+            r.fill_rect(v, clear, column.clear);
+            bar(column, static_cast<int>(lines.size()), theirs ? s.right_offset : s.left_offset);
+            int shown = 0;
+            for (std::size_t i = static_cast<std::size_t>(std::max(
+                     theirs ? s.right_offset : s.left_offset, 0));
+                 i < lines.size() && shown < l.list_rows &&
+                 static_cast<std::size_t>(shown) < slots.size();
+                 ++i, ++shown) {
+                const auto& slot = slots[static_cast<std::size_t>(shown)];
+                if (lines[i].item < 0) {
+                    render::text_style st;
+                    st.fg = static_cast<render::color_index>(l.one_page->heading);
+                    const int wide = r.text_width(assets_.label_font, lines[i].words);
+                    const int x = l.one_page->centred ? slot.x0 + (slot.x1 - slot.x0 - wide) / 2
+                                                      : slot.x0 + l.list_text.x;
+                    r.draw_text(v, assets_.label_font, st, x, slot.y0 + l.list_text.y,
+                                lines[i].words);
+                } else if (theirs) {
+                    sold(lines[i].item, slot);
+                } else {
+                    draw_held(r, s, lines[i].item, slot.x0, slot.y0, l.list_text,
+                              assets_.count_format);
+                }
+            }
+        }
+        return;
+    }
     const auto left = player_items(*s.session, false);
     r.fill_rect(v, clear, l.left_list.clear);
     bar(l.left_list, static_cast<int>(left.size()), s.left_offset);
@@ -186,14 +260,7 @@ void trade_page::draw_lists(render::renderer& r, const state& s) const {
          i < right.size() && shown < l.list_rows &&
          static_cast<std::size_t>(shown) < l.right_slots.size();
          ++i, ++shown) {
-        const int item = right[i];
-        const auto& slot = l.right_slots[static_cast<std::size_t>(shown)];
-        r.draw_sprite(v, slot.x0, slot.y0, picture(item));
-        put_text(slot.x0 + l.list_text.x, slot.y0 + l.list_text.y,
-                 fill_trade_format(assets_.price_format,
-                                   static_cast<std::int8_t>(
-                                       s.session->prices().sells[static_cast<std::size_t>(item)]),
-                                   0));
+        sold(right[i], l.right_slots[static_cast<std::size_t>(shown)]);
     }
 }
 
@@ -224,6 +291,11 @@ void trade_page::draw_arrows(render::renderer& r, const state& s) const {
                 draw_scroll_arrow(r, v, head, a.x0, top, a.x1, top + high - 1, up);
         }
     };
+    if (l.one_page) {
+        list(0, player_lines(*s.session).size(), s.left_offset);
+        list(2, species_lines(*s.session).size(), s.right_offset);
+        return;
+    }
     list(0, player_items(*s.session, false).size(), s.left_offset);
     list(2, right_items(*s.session).size(), s.right_offset);
 }
@@ -264,15 +336,14 @@ void trade_page::draw_value_bar(render::renderer& r, const state& s, trade::cate
 void trade_page::draw_table(render::renderer& r, const state& s) const {
     const auto& l = assets_.layout;
     const auto v = whole_screen(l.space);
-    const auto c = trade::category::components;
     auto put = [&](const std::vector<place>& slots, const std::vector<int>& items) {
         for (std::size_t i = 0; i < items.size() && i < slots.size(); ++i)
             r.draw_sprite(v, slots[i].x, slots[i].y,
                           pictures_[static_cast<std::size_t>(
                               l.item_picture[static_cast<std::size_t>(items[i])])]);
     };
-    put(l.offer_slots, s.session->offered(c));
-    put(l.request_slots, s.session->requested(c));
+    put(l.offer_slots, table_entries(*s.session, false));
+    put(l.request_slots, table_entries(*s.session, true));
     const auto& t = l.table_line;
     r.line(v, pen_of(l.colours.text), t.x0, t.y0, t.x1, t.y1);
 }
@@ -284,7 +355,8 @@ int trade_page::table_hit(const trade::session& s, bool resources, bool requeste
     const auto& slots = resources
                             ? (requested ? l.resources.request_slots : l.resources.offer_slots)
                             : (requested ? l.request_slots : l.offer_slots);
-    const auto& items = requested ? s.requested(c) : s.offered(c);
+    const auto items = resources ? (requested ? s.requested(c) : s.offered(c))
+                                 : table_entries(s, requested);
     for (std::size_t i = 0; i < items.size() && i < slots.size(); ++i) {
         const auto& picture =
             pictures_[static_cast<std::size_t>(l.item_picture[static_cast<std::size_t>(items[i])])];
@@ -303,7 +375,8 @@ void trade_page::draw_table_mark(render::renderer& r, const state& s, trade::cat
         const auto& slots = resources
                                 ? (requested ? l.resources.request_slots : l.resources.offer_slots)
                                 : (requested ? l.request_slots : l.offer_slots);
-        const auto& items = requested ? s.session->requested(c) : s.session->offered(c);
+        const auto items = resources ? (requested ? s.session->requested(c) : s.session->offered(c))
+                                      : table_entries(*s.session, requested);
         if (at < 0 || static_cast<std::size_t>(at) >= std::min(items.size(), slots.size()))
             continue;
         const auto i = static_cast<std::size_t>(at);
@@ -562,9 +635,10 @@ void trade_page::draw(render::renderer& r, const state& s) const {
     r.clear(0, static_cast<render::color_index>(l.colours.background));
     r.draw_sprite(v, l.backdrop_at.x, l.backdrop_at.y, *assets_.backdrop);
     // The buttons: a grey one each (the marked one red), the words beside.
+    // (A page of one page has the one set of words, and all its buttons.)
     const int stride = static_cast<int>(l.page_buttons());
-    const int mode = s.deals_in_resources ? 1 : 0;
-    const int count = s.deals_in_resources ? stride : stride - 1;
+    const int mode = !l.one_page && s.deals_in_resources ? 1 : 0;
+    const int count = l.one_page || s.deals_in_resources ? stride : stride - 1;
     for (int i = 0; i < count && i < static_cast<int>(l.buttons.size()); ++i)
         draw_button(r, l.buttons[static_cast<std::size_t>(i)],
                     i == s.selected_button ? marked(s) : button_,
@@ -606,7 +680,19 @@ original_trade_screen::original_trade_screen(
     std::function<std::unique_ptr<ui::screen>()> engine, const trade::rule_numbers& numbers)
     : page_(std::move(page)), species_(std::move(species)), cargo_(&cargo),
       session_(prices, cargo.goods, cargo.fuel, numbers), on_deal_(std::move(on_deal)),
-      known_(std::move(known)), engine_(std::move(engine)), row_(row) {}
+      known_(std::move(known)), engine_(std::move(engine)), row_(row) {
+    if (page_->one_page()) {
+        // (One deal for the whole table; the entry marked at first is the first item of the player's
+        // list, which a heading may come before.)
+        session_.set_one_table(true);
+        const auto lines = page_->player_lines(session_);
+        for (std::size_t i = 0; i < lines.size(); ++i)
+            if (lines[i].item >= 0) {
+                rest_left_ = static_cast<int>(i);
+                break;
+            }
+    }
+}
 
 namespace {
 bool deals_in_resources(const trade::price_row& p, const trade::item_table& items) {
@@ -614,14 +700,25 @@ bool deals_in_resources(const trade::price_row& p, const trade::item_table& item
 }
 } // namespace
 
-const std::vector<int>& original_trade_screen::table_side(int side) const {
+std::vector<int> original_trade_screen::table_side(int side) const {
+    if (page_->one_page())
+        return page_->table_entries(session_, side == 2);
     const auto c = resources_ ? trade::category::resources : trade::category::components;
     return side == 2 ? session_.requested(c) : session_.offered(c);
 }
 
 void original_trade_screen::take_back(ui::screen_context& ctx, int side, int at) {
-    const auto c = resources_ ? trade::category::resources : trade::category::components;
-    if (!session_.take_back(c, side == 2, static_cast<std::size_t>(at)))
+    auto c = resources_ ? trade::category::resources : trade::category::components;
+    auto place = static_cast<std::size_t>(at);
+    if (page_->one_page()) {
+        // (The entries of the one table are the parts' and then the goods'.)
+        const auto parts = (side == 2 ? session_.requested(trade::category::components)
+                                      : session_.offered(trade::category::components))
+                               .size();
+        if (place >= parts)
+            c = trade::category::resources, place -= parts;
+    }
+    if (!session_.take_back(c, side == 2, place))
         return;
     said_.clear();
     ctx.play(cues::confirm);
@@ -666,7 +763,9 @@ void original_trade_screen::keys_to_lists() {
 
 std::vector<trade_page::button_action> original_trade_screen::actions() const {
     return trade_page::button_actions(
-        resources_, trade_page::trades_resources(session_.prices(), session_.committed().items()),
+        resources_,
+        !page_->one_page() &&
+            trade_page::trades_resources(session_.prices(), session_.committed().items()),
         page_->data().layout.values_view);
 }
 
@@ -716,21 +815,31 @@ void original_trade_screen::open_values(bool of_resources) {
     values_of_resources_ = of_resources;
 }
 
-void original_trade_screen::walk_list(int by, int count) {
-    if (cursor_ + by < 0 || cursor_ + by >= count)
+void original_trade_screen::walk_list(int by, const std::vector<int>& items) {
+    // (A heading, in a page of one page, is a line of the list the cursor passes over.)
+    int to = cursor_ + by;
+    while (to >= 0 && to < static_cast<int>(items.size()) && items[static_cast<std::size_t>(to)] < 0)
+        to += by;
+    if (to < 0 || to >= static_cast<int>(items.size()))
         return;
-    cursor_ += by;
+    cursor_ = to;
     keyed_ = true;
-    follow_cursor();
+    follow_cursor(items);
 }
 
-void original_trade_screen::follow_cursor() {
+void original_trade_screen::follow_cursor(const std::vector<int>& items) {
     auto& offset = right_ ? right_offset_ : left_offset_;
     if (cursor_ < offset)
         offset = cursor_;
     const int rows = page_->data().layout.list_rows;
     if (cursor_ >= offset + rows)
         offset = cursor_ - rows + 1;
+    // The heading of the family the cursor's item is the first of is kept in view with it, where
+    // there is room for both.
+    if (rows >= 2 && offset == cursor_ && cursor_ > 0 &&
+        static_cast<std::size_t>(cursor_) < items.size() &&
+        items[static_cast<std::size_t>(cursor_ - 1)] < 0)
+        offset = cursor_ - 1;
 }
 
 int original_trade_screen::list_under(int x, int y) const {
@@ -858,6 +967,15 @@ ui::screen_action original_trade_screen::press_extra(std::size_t k) {
     return ui::screen_action::none();
 }
 
+bool original_trade_screen::nothing_to_offer() const {
+    if (!page_->one_page())
+        return trade_page::left_items(session_).empty();
+    for (const auto& line : page_->player_lines(session_))
+        if (line.item >= 0 && session_.species_buys(line.item))
+            return false;
+    return true;
+}
+
 std::string original_trade_screen::why_refused(trade::category kind) const {
     const auto& says = page_->data().refusals;
     if (!says)
@@ -868,7 +986,7 @@ std::string original_trade_screen::why_refused(trade::category kind) const {
     if (requested == 0)
         return says->nothing_asked;
     if (offered == 0) // (nothing to offer when the ship holds nothing they buy)
-        return trade_page::left_items(session_).empty() ? says->no_use : says->nothing_offered;
+        return nothing_to_offer() ? says->no_use : says->nothing_offered;
     return offered < requested ? says->not_enough : says->too_much;
 }
 
@@ -943,10 +1061,25 @@ ui::screen_action original_trade_screen::update(ui::screen_context& ctx) {
         session_.set_holdings(cargo_->goods);
         session_.set_fuel(cargo_->fuel);
     }
-    const auto left = page_->player_items(session_, resources_);
-    const auto right =
-        resources_ ? trade_page::resource_items(session_, true) : trade_page::right_items(session_);
     const auto& layout = page_->data().layout;
+    const bool paged = page_->one_page();
+    // (A page of one page lists each family's items under a heading: a heading is a line of the
+    // list that is no item, which is -1 here.)
+    const auto item_numbers = [](const std::vector<trade_line>& lines) {
+        std::vector<int> out;
+        for (const auto& line : lines)
+            out.push_back(line.item);
+        return out;
+    };
+    if (paged) {
+        left_lines_ = page_->player_lines(session_);
+        right_lines_ = page_->species_lines(session_);
+    }
+    const auto left = paged ? item_numbers(left_lines_) : page_->player_items(session_, resources_);
+    const auto right =
+        paged ? item_numbers(right_lines_)
+              : resources_ ? trade_page::resource_items(session_, true)
+                           : trade_page::right_items(session_);
     const int list_rows = layout.list_rows;
     auto clamp_offset = [list_rows](int& offset, std::size_t count) {
         offset = std::clamp(offset, 0, std::max(static_cast<int>(count) - list_rows, 0));
@@ -973,6 +1106,15 @@ ui::screen_action original_trade_screen::update(ui::screen_context& ctx) {
                                                                          : -1)
         : resources_ ? resource_row_at(layout.resources.right_slots, px, py)
                      : row_at(layout.right_slots, px, py);
+    if (paged) // (the pointer passes over a heading: it is no row to rest on, nor to choose)
+        for (const bool theirs : {false, true}) {
+            auto& hover = theirs ? hover_right_ : hover_left_;
+            const auto& list = theirs ? right : left;
+            const auto at = static_cast<std::size_t>(std::max(theirs ? right_offset_ : left_offset_, 0)) +
+                            static_cast<std::size_t>(std::max(hover, 0));
+            if (hover >= 0 && at < list.size() && list[at] < 0)
+                hover = -1;
+        }
     // The entry of the table under the pointer (a page whose table gives entries back).
     int over_side = 0, over_at = -1;
     if (layout.table_takes_back && !viewing_)
@@ -1089,14 +1231,19 @@ ui::screen_action original_trade_screen::update(ui::screen_context& ctx) {
         keyed_ = true;
     } else {
         if (ctx.input.pressed("ui.up") && cursor_ > 0)
-            walk_list(-1, static_cast<int>(items.size()));
+            walk_list(-1, items);
         if (ctx.input.pressed("ui.down") && cursor_ + 1 < static_cast<int>(items.size()))
-            walk_list(1, static_cast<int>(items.size()));
+            walk_list(1, items);
     }
     if (!items.empty())
         cursor_ = std::clamp(cursor_, 0, static_cast<int>(items.size()) - 1);
+    if (paged) { // (the cursor rests on an item: a heading it was left on moves it on)
+        auto at = static_cast<std::size_t>(cursor_);
+        settle_line_cursor(right_ ? right_lines_ : left_lines_, at);
+        cursor_ = static_cast<int>(at);
+    }
     if (keyed_) // (the list follows the keys' cursor; the pointer scrolls it by its arrows)
-        follow_cursor();
+        follow_cursor(items);
 
     if (ctx.input.pressed("ui.select") && !resources_ && !keyed_ &&
         page_->data().layout.buttons.size() >= page_->data().layout.page_buttons() + 4) {
@@ -1124,6 +1271,14 @@ ui::screen_action original_trade_screen::update(ui::screen_context& ctx) {
         const auto put = [&](const std::vector<int>& list, int offset_now, int row, bool asking) {
             const auto at = static_cast<std::size_t>(offset_now + row);
             if (!trade_page::row_filled(static_cast<int>(list.size()), offset_now, row)) {
+                ctx.play(cues::refused);
+                return;
+            }
+            if (list[at] < 0)
+                return; // (a heading: nothing to put on the table)
+            // (The table's places are the page's: the parts and the goods share them.)
+            if (paged && page_->table_entries(session_, asking).size() >=
+                             (asking ? layout.request_slots.size() : layout.offer_slots.size())) {
                 ctx.play(cues::refused);
                 return;
             }
@@ -1166,11 +1321,22 @@ trade_page::state original_trade_screen::shown_state() const {
     st.selected_button = marked_;
     st.species_name = species_;
     st.deals_in_resources =
+        !page_->one_page() &&
         trade_page::trades_resources(session_.prices(), session_.committed().items());
     st.left_offset = left_offset_;
     st.right_offset = right_offset_;
-    const auto left = page_->player_items(session_, resources_);
-    const auto right = resources_ ? trade_page::resource_items(session_, true) : trade_page::right_items(session_);
+    const bool paged = page_->one_page();
+    const auto item_numbers = [](const std::vector<trade_line>& lines) {
+        std::vector<int> out;
+        for (const auto& line : lines)
+            out.push_back(line.item);
+        return out;
+    };
+    const auto left =
+        paged ? item_numbers(page_->player_lines(session_)) : page_->player_items(session_, resources_);
+    const auto right = paged ? item_numbers(page_->species_lines(session_))
+                       : resources_ ? trade_page::resource_items(session_, true)
+                                    : trade_page::right_items(session_);
     int shown_item = -1;
     if (table_side_ != 0 && (keyed_ || marked_ < 0)) {
         const auto& side = table_side(table_side_);
@@ -1181,16 +1347,18 @@ trade_page::state original_trade_screen::shown_state() const {
     } else if (keyed_) {
         const auto& list = right_ ? right : left;
         const int offset = right_ ? right_offset_ : left_offset_;
-        if (cursor_ < static_cast<int>(list.size())) {
+        if (cursor_ < static_cast<int>(list.size()) && list[static_cast<std::size_t>(cursor_)] >= 0) {
             (right_ ? st.hovered_right : st.hovered_left) = cursor_ - offset;
             shown_item = list[static_cast<std::size_t>(cursor_)];
         }
     } else if (marked_ < 0 && rest_left_ >= 0 &&
-               left_offset_ + rest_left_ < static_cast<int>(left.size())) {
+               left_offset_ + rest_left_ < static_cast<int>(left.size()) &&
+               left[static_cast<std::size_t>(left_offset_ + rest_left_)] >= 0) {
         st.hovered_left = rest_left_;
         shown_item = left[static_cast<std::size_t>(left_offset_ + rest_left_)];
     } else if (marked_ < 0 && rest_right_ >= 0 &&
-               right_offset_ + rest_right_ < static_cast<int>(right.size())) {
+               right_offset_ + rest_right_ < static_cast<int>(right.size()) &&
+               right[static_cast<std::size_t>(right_offset_ + rest_right_)] >= 0) {
         st.hovered_right = rest_right_;
         shown_item = right[static_cast<std::size_t>(right_offset_ + rest_right_)];
     }

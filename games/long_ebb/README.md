@@ -105,7 +105,13 @@ column. Each socket takes one kind of part, and an empty one shows that part's s
 `layouts/engine_room.json`); a click on it fits a spare of the kind. What is no part of a socket goes into none. When a loan comes aboard (a gift in a talk, a deal, the Sesh's
 gauntlet) the cockpit's console also says once that it is aboard, on loan from whom.
 
-The trade page's two lists show six rows each. A list that holds more has an arrow over and under it, lit where there is
+The trade page is one page (`"one_page": true` in `layouts/trade.json`): there is no second page and no Other button.
+Each of the two lists shows the items of both families, `ship` and `cargo`, in the order of `rules/items.json`, with a
+heading line for each family in light cyan (`colours.heading`, palette entry 171) in the lists' own font; a family with
+nothing to show has no heading. A heading is no item: the keys, the wheel and the pointer pass over it, and it scrolls
+with its list. The one table takes parts and goods together and one deal settles them. The four buttons are Deal, Clear,
+Engine and Leave; the backdrop paints five button sockets, so the place the Other button had is left bare. The two lists
+show six rows each. A list that holds more has an arrow over and under it, lit where there is
 more that way (`scroll_arrows` of `layouts/trade.json`; the head is drawn straight over the picture, with a dark
 outline of palette entry 1 to keep it readable on the frame), and scrolls a row by a click on an arrow, by a notch of the
 mouse's wheel over it, or by the keys or a pad walking past its first or last row.

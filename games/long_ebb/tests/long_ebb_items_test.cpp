@@ -155,7 +155,7 @@ TEST(long_ebb_items, a_scoop_pod_bought_from_the_vellid_mines_ice_which_is_sold_
     ASSERT_TRUE(game.deal(2, "",
                           {"ballast_ice", "ballast_ice", "ballast_ice", "ballast_ice",
                            "ballast_ice", "ballast_ice", "ballast_ice"},
-                          {"tide_chart"}, true));
+                          {"tide_chart"}));
     EXPECT_EQ(game.held("ballast_ice"), 0);
     EXPECT_EQ(game.held("tide_chart"), 1);
 }
@@ -693,7 +693,8 @@ TEST(long_ebb_items, every_part_the_orrow_sell_is_reached_by_keys_pad_and_mouse)
     SKIP_WITHOUT_LARGE_FILES();
     const auto layout = json_of("layouts/trade.json");
     const auto& rows = layout.at("page").at("right_rows");
-    // (Six parts: as many as the list has rows, so that none is scrolled out of sight.)
+    // (Six parts and the heading over them: one line more than the list has rows, so that the wheel
+    // brings the last into view.)
     ASSERT_EQ(rows.size(), 6u);
     for (const char* const hands : {"key", "pad", "mouse"}) {
         play game("starspeed_long_ebb_items_orrow_rows");
@@ -719,8 +720,11 @@ TEST(long_ebb_items, every_part_the_orrow_sell_is_reached_by_keys_pad_and_mouse)
                 seen.insert(page->caption());
             }
             keep_picture(game.walk->picture(), "orrow_trade_list");
-            // The list is whole: the wheel over it moves nothing.
+            // The list is a line longer than its rows: the wheel over it moves it a line, and the last
+            // part is in the last row.
             press_button(game, "mouse:wheel_down");
+            point_in(game, rows[rows.size() - 1].get<box>());
+            seen.insert(page->caption());
             EXPECT_EQ(page->caption(), line_of("plating"));
         } else {
             const std::string right = how == "key" ? "key:right" : "pad:dpad_right";

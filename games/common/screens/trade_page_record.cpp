@@ -51,8 +51,11 @@ public:
     const std::size_t items;
     /// Whether the page has the values view (so six buttons and its words, or five without them).
     bool values_view = true;
+    /// Whether the page is one page (`"one_page"`): no second page, other table or values view, so
+    /// four buttons.
+    bool one_page = false;
     /// The buttons the page has apart from the lists' scroll arrows.
-    std::size_t buttons() const { return values_view ? 6 : 5; }
+    std::size_t buttons() const { return one_page ? 4 : values_view ? 6 : 5; }
 
     bool failed() const { return fault_.has_value(); }
     core::error fault() const { return {core::errc::invalid, file_ + ": " + *fault_}; }
@@ -333,11 +336,20 @@ void read_fonts_and_colours(record_reader& r, const json& in, trade_page_layout&
         {"mark_alternate", &k.mark_alternate}, {"panel", &k.panel},
         {"value_even", &k.value_even},         {"value_short", &k.value_short},
         {"value_over", &k.value_over}};
-    if (r.object(c, "colours",
-                 {"background", "text", "scroll_bar", "shadow", "button_text", "mark",
-                  "mark_alternate", "panel", "value_even", "value_short", "value_over"}))
+    const bool good =
+        r.one_page ? r.object(c, "colours",
+                              {"background", "text", "scroll_bar", "shadow", "button_text", "mark",
+                               "mark_alternate", "panel", "value_even", "value_short", "value_over",
+                               "heading"})
+                   : r.object(c, "colours",
+                              {"background", "text", "scroll_bar", "shadow", "button_text", "mark",
+                               "mark_alternate", "panel", "value_even", "value_short", "value_over"});
+    if (good) {
         for (const auto& [key, into] : colours)
             *into = r.colour(c.at(key), std::string("colours.") + key);
+        if (r.one_page && l.one_page)
+            l.one_page->heading = r.colour(c.at("heading"), "colours.heading");
+    }
 }
 
 void read_pieces(record_reader& r, const json& in, trade_page_layout& l) {
@@ -506,8 +518,13 @@ void read_words(record_reader& r, const json& in, trade_page::assets& a) {
     if (greys && rest.is_object())
         for (const char* key : {"unwanted_count", "not_bought"})
             rest.erase(key);
+    // (A page of one page has no second page: the words of one are refused, not left unread.)
     const bool good =
-        r.values_view
+        r.one_page
+            ? r.object(rest, "words", {"title", "buttons", "count", "price", "items"},
+                       {"refusals", "about", "resource_title", "resource_buttons",
+                        "resource_count"})
+        : r.values_view
             ? r.object(rest, "words",
                        {"title", "resource_title", "buttons", "resource_buttons", "value_buttons",
                         "value_trade", "value_resources", "value_other", "value_valued",
@@ -519,15 +536,26 @@ void read_words(record_reader& r, const json& in, trade_page::assets& a) {
                        {"refusals", "about"});
     if (!good)
         return;
+    if (r.one_page)
+        for (const char* key : {"resource_title", "resource_buttons", "resource_count"})
+            if (w.contains(key)) {
+                r.refuse(std::string("words.") + key,
+                         "a page of one page (\"one_page\") has no second page: leave it out");
+                return;
+            }
     if (w.contains("unwanted_count"))
         a.unwanted_count_format = r.format(w.at("unwanted_count"), "words.unwanted_count");
     if (w.contains("not_bought"))
         a.not_bought = r.words(w.at("not_bought"), "words.not_bought");
     a.title = r.words(w.at("title"), "words.title");
-    a.resource_title = r.words(w.at("resource_title"), "words.resource_title");
-    a.labels = r.word_list(w.at("buttons"), "words.buttons", 2 * r.buttons());
-    a.resource_labels =
-        r.word_list(w.at("resource_buttons"), "words.resource_buttons", r.values_view ? 4 : 3);
+    // (Two sets of words for the buttons, with and without the other table's; a page of one page
+    // has the one.)
+    a.labels = r.word_list(w.at("buttons"), "words.buttons", (r.one_page ? 1 : 2) * r.buttons());
+    if (!r.one_page) {
+        a.resource_title = r.words(w.at("resource_title"), "words.resource_title");
+        a.resource_labels = r.word_list(w.at("resource_buttons"), "words.resource_buttons",
+                                        r.values_view ? 4 : 3);
+    }
     if (r.values_view) {
         a.value_labels = r.word_list(w.at("value_buttons"), "words.value_buttons", 4);
         a.value_trade_words = r.words(w.at("value_trade"), "words.value_trade");
@@ -538,7 +566,8 @@ void read_words(record_reader& r, const json& in, trade_page::assets& a) {
     }
     a.count_format = r.format(w.at("count"), "words.count");
     a.price_format = r.format(w.at("price"), "words.price");
-    a.resource_count_format = r.format(w.at("resource_count"), "words.resource_count");
+    if (!r.one_page)
+        a.resource_count_format = r.format(w.at("resource_count"), "words.resource_count");
     a.item_names = r.word_list(w.at("items"), "words.items", r.items);
     if (w.contains("about"))
         a.item_about = r.word_list(w.at("about"), "words.about", r.items);
@@ -604,6 +633,10 @@ trade_page_list_problems trade_page_list_lengths(const json& record, std::size_t
 
 std::string trade_page_items_problem(const trade_page_layout& layout,
                                      const trade::item_table& items) {
+    // (A page of one page lists every family, and puts the carried goods on the table with the
+    // parts: nothing is on no table.)
+    if (layout.one_page)
+        return {};
     // (Every item that does not fit is told, in the order of the list.)
     std::string told;
     const auto tell = [&](std::string what) {
@@ -637,27 +670,47 @@ read_trade_page_record(std::string_view text, const std::string& file, std::size
     trade_page::assets out;
     if (in.is_discarded())
         return core::fail(core::errc::invalid, file + ": is not JSON" + core::json_fault_note(text));
-    // (Whether the page has the values view decides which other keys it needs.)
+    // (Whether the page is one page, and whether it has the values view, decide which other keys
+    // it needs.)
+    if (in.is_object() && in.contains("one_page")) {
+        const auto& flag = in.at("one_page");
+        if (!flag.is_boolean())
+            r.refuse("one_page", "must be true or false");
+        else
+            r.one_page = flag.get<bool>();
+    }
+    if (r.one_page)
+        r.values_view = false;
     if (in.is_object() && in.contains("values_view")) {
         const auto& flag = in.at("values_view");
         if (!flag.is_boolean())
             r.refuse("values_view", "must be true or false");
-        else
+        else if (r.one_page && flag.get<bool>())
+            r.refuse("values_view",
+                     "a page of one page (\"one_page\") has no values view, which shows the parts "
+                     "and the goods apart: leave it out, or false");
+        else if (!r.one_page)
             r.values_view = flag.get<bool>();
     }
     const bool good =
-        r.values_view
+        r.one_page
+            ? r.object(in, "",
+                       {"space", "pictures", "fonts", "colours", "pieces", "items", "page",
+                        "value_bar", "words", "one_page"},
+                       {"shape", "values_view", "tables", "unwanted", "take_back", "scroll_arrows",
+                        "extra_buttons", "heading_align", "resources", "values"})
+        : r.values_view
             ? r.object(in, "",
                        {"space", "pictures", "fonts", "colours", "pieces", "items", "page",
                         "value_bar", "resources", "values", "words"},
                        {"shape", "values_view", "tables", "unwanted", "take_back", "scroll_arrows",
-                        "extra_buttons"})
+                        "extra_buttons", "one_page"})
             : r.object(
                   in, "",
                   {"space", "pictures", "fonts", "colours", "pieces", "items", "page", "value_bar",
                    "resources", "words"},
                   {"shape", "values_view", "tables", "unwanted", "take_back", "scroll_arrows",
-                   "extra_buttons"});
+                   "extra_buttons", "one_page"});
     if (!good || r.failed())
         return std::unexpected(r.fault());
     // (The lists that need one entry for each item are judged together, before any is read.)
@@ -681,6 +734,23 @@ read_trade_page_record(std::string_view text, const std::string& file, std::size
     }
     auto& l = out.layout;
     l.values_view = r.values_view;
+    if (r.one_page) {
+        // (A page of one page is read without the second page's keys: they are refused, not ignored.)
+        for (const char* key : {"tables", "resources", "values"})
+            if (in.contains(key))
+                r.refuse(key, "a page of one page (\"one_page\") has no second page, so its lists "
+                              "hold every family of the game's list and there is nothing to say "
+                              "here: leave it out");
+        trade_page_layout::one_page_look look;
+        if (in.contains("heading_align")) {
+            const auto align = r.words(in.at("heading_align"), "heading_align");
+            if (align == "centre")
+                look.centred = true;
+            else if (align != "left")
+                r.refuse("heading_align", "must be \"left\" or \"centre\"");
+        }
+        l.one_page = look;
+    }
     if (in.contains("tables")) {
         l.tables = r.list<std::string>(
             in.at("tables"), "tables", 1, most_tables,
@@ -729,7 +799,8 @@ read_trade_page_record(std::string_view text, const std::string& file, std::size
     read_pieces(r, in, l);
     read_page(r, in, l);
     read_value_bar(r, in, l);
-    read_resources(r, in, l);
+    if (!r.one_page)
+        read_resources(r, in, l);
     read_values(r, in, l);
     read_words(r, in, out);
     if (r.failed())

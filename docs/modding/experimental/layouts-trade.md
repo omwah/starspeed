@@ -8,8 +8,9 @@ they always have. A [pack](packs.md) gives its own in `layouts/trade.json`
 A game that gives no `layouts/trade.json` is not left without a trading page: it gets the **default page**, one page
 laid out for the frame the game runs at ([the pages a pack gets by default](packs.md#the-pages-a-pack-gets-by-default)).
 This file is for a page a pack lays out itself, which has the two pages of the original games' (the parts and the tank's
-contents, then the goods, reached with the button to the other table); the default page has one page, with each list
-holding the items of every family under a heading. The default page's own pack-level setting is the one file
+contents, then the goods, reached with the button to the other table) unless it says `"one_page": true` ([one
+page](#one-page-for-every-family), below). The default page has one page, with each list holding the items of every
+family under a heading, and so has a page laid out with that key. The default page's own pack-level setting is the one file
 `layouts/trade_buttons.json` ([extra buttons](#extra-buttons-a-page-or-an-action-for-the-pack)).
 
 The page is laid out in a space of its own (`"space": [across, down]`, from 16 to 4096 each, `"shape": "tall"` or
@@ -32,16 +33,18 @@ item count: it may hold any number of cuts from 1 to 256, and each entry of `ite
 | `space`, `shape` | the page's size in units, and the shape of a unit |
 | `pictures` | `sheet` and `backdrop`, pictures of the pack (`pictures/<name>.png`). The page takes its colours from the backdrop (or the sheet, if the backdrop has none) |
 | `fonts` | `labels` and `buttons`: a font of the pack by `name` (`fonts/<name>.json`) and `index` among those kept under it |
-| `colours` | palette entries: `background`, `text`, `scroll_bar`, `shadow`, `button_text`, `mark`, `mark_alternate`, `panel`, `value_even`, `value_short`, `value_over` |
+| `colours` | palette entries: `background`, `text`, `scroll_bar`, `shadow`, `button_text`, `mark`, `mark_alternate`, `panel`, `value_even`, `value_short`, `value_over`, and, for a page of one page only, `heading` (the colour of the family headings) |
 | `pieces` | rectangles of the sheet: `button`, `marked_button`, `marker`, `bar` (a list's scroll bar), `blink_area` and, if the pack wants it, `blinked_button` |
 | `items` | `cuts`, the items' pictures as rectangles of the sheet, and `pictures`, which cut each item has: one for each item of the game's [list of items](items.md) (23 in the original games) |
 | `page` | the components page (below) |
 | `value_bar` | the bar under the table: what it clears, its frame, the marker's `marker_places` across (13 in the original games, or an odd number down to 3) and its `marker_y`, and the marker's `light` |
-| `resources` | the resources page: what it clears (`clear`, and optionally more rectangles in `clear_also`), its panel, title and lines, its lists' rows (`left`, `right`), its table (`offer`, `request`), the `text` of a row from its place, and its click areas (`hits`) |
-| `values` | the values view: what it clears, its lines, its four centred words, the places of its entries for components and for resources, and an entry's `picture` and `number` from its place. Left out by a page without the values view |
+| `resources` | the resources page (not for a page of one page): what it clears (`clear`, and optionally more rectangles in `clear_also`), its panel, title and lines, its lists' rows (`left`, `right`), its table (`offer`, `request`), the `text` of a row from its place, and its click areas (`hits`) |
+| `values` | the values view: what it clears, its lines, its four centred words, the places of its entries for components and for resources, and an entry's `picture` and `number` from its place. Left out by a page without the values view, and by a page of one page |
 | `words` | the page's words: titles, the buttons' words, the values view's words (not for a page without it), the formats of the lists' rows (`%d`, `%2d`, `%02d`: a number padded to at most 32 places) and the items' names, one for each item |
-| `tables` | optional: the families of the page's tables, the components page's and then the resources page's (default `["components", "resources"]`) |
-| `values_view` | optional, default `true`: `false` for a page without the values view (below) |
+| `tables` | optional: the families of the page's tables, the components page's and then the resources page's (default `["components", "resources"]`; not for a page of one page) |
+| `values_view` | optional, default `true`: `false` for a page without the values view (below); a page of one page has none |
+| `one_page` | optional, default `false`: `true` for a page of one page, which lists every family of the game's items in each list under a heading, with no second page and no Other button ([below](#one-page-for-every-family)) |
+| `heading_align` | optional, for a page of one page: `"left"` (default) draws a heading from where an item's words start, `"centre"` in the middle of its row |
 | `unwanted` | optional: `{"ramp", "text"}`, to list what the species does not buy, greyed (below) |
 | `take_back` | optional, default `false`: `true` to let an entry of the table be taken back off it (below) |
 | `scroll_arrows` | optional: `{"arrow", "dim", "fill", "outline"}`, to draw the lists' scroll arrows and let the wheel scroll them (below) |
@@ -221,20 +224,49 @@ buttons and the values view. A pack's page may differ, by these keys, none of wh
   and the table are those of the game's items: the parts and the tank's contents on the components table, the carried
   goods on the resources table.
 
+## One page for every family
+
+`"one_page": true` makes the page behave as the default page does, in the layout the pack draws:
+
+* **No second page.** There is no resources page, no Other button and no button for the values view. The page has four
+  buttons, in this order: the deal, the clear, the engine room and the way out (`page.buttons` lists them and then the four
+  arrows, eight click areas; `words.buttons` is one set of four). The button's place is not drawn and not reached: no
+  picture, no mark, no click area is left where the Other button was, and the arrow keys walk the four. A backdrop that
+  paints a socket for the missing button simply leaves it bare.
+* **Every family in each list.** Each list shows the items of every family of the game's [list of items](items.md), in the
+  list's order, under a heading line for each family (the family's name in capitals, with underscores shown as spaces). A
+  family with nothing to show on that side has no heading. A heading takes a row of its own and scrolls with its list.
+  It is drawn in the lists' own font (`fonts.labels`) in the colour `colours.heading`, from where an item's words start
+  (`page.list_text`) or, with `"heading_align": "centre"`, in the middle of its row.
+* **Headings are not places.** The keys, the wheel and the pointer pass over a heading: it is never marked, never put on
+  the table, and a list the keys have walked to the first item of a family keeps that heading in view above it.
+* **One table.** The table takes items of any family (the parts, the tank's contents and carried goods together) and one
+  deal settles them: the offer is worth what the species would pay for everything on it. Its places are the page's
+  (`page.offer`, `page.request`): the parts come first on the table, then the goods.
+* **No tables, resources or values.** The keys `tables`, `resources`, `values` and `values_view` (true) and the words
+  `resource_title`, `resource_buttons` and `resource_count` have no meaning here and are refused, rather than ignored.
+  The number of items the page's lists can show at once is `page.rows`.
+
+`starspeed-pack check` warns of a family whose heading is wider than the room a row leaves it (the narrowest row of either
+list, less `page.list_text`'s x unless the headings are centred), naming the family: a long name in `rules/items.json`
+runs past the row.
+
 ## What is fixed
 
 Four scroll arrows (two to each list). Which button does what is the rules' too: the buttons are, in order, the deal, the
 clear, the other table (only where the species has goods for it), the engine room, the values view (if the page has one)
-and the way out.
+and the way out. A page of one page has the deal, the clear, the engine room and the way out.
 
 ## What is refused
 
 A key the reader does not know, a value of the wrong kind, a number out of its range (places from -4096 to 4096,
 sizes from 0 to 4096, colours from 0 to 255), a list of the wrong length or a name that is not plain stops the
 launcher, which names the file and the place in it (`layouts/trade.json: page.left_rows[2][0]: must be a whole number
-from -4096 to 4096`). Every key is needed except `shape`, `tables`, `values_view`, `take_back`, `scroll_arrows` (and its `fill` and `outline`), `extra_buttons`, `unwanted` (and its words), `words.refusals`, `words.about`,
+from -4096 to 4096`). Every key is needed except `shape`, `tables`, `values_view`, `one_page`, `heading_align`, `take_back`, `scroll_arrows` (and its `fill` and `outline`), `extra_buttons`, `unwanted` (and its words), `words.refusals`, `words.about`,
 `pieces.blinked_button`, a font's `index`
-and a button's `number` (and `values` and the values view's words, which a page without the view leaves out).
+and a button's `number` (and `values` and the values view's words, which a page without the view leaves out; and
+`resources` and the resources page's words, which a page of one page leaves out, and `colours.heading`, which only a page of
+one page has and needs).
 
 A pack's catalogue offers its trading page only when it has a layout and the species' prices, which a pack gives in
 `prices.json` (see [the game's own data files](packs.md#the-games-own-data-files)).

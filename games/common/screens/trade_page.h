@@ -3,6 +3,7 @@
 #include "content/content.h"
 #include "games/common/screens/file_keys.h"
 #include "games/common/screens/trade_extras.h"
+#include "games/common/screens/trade_lines.h"
 #include "games/common/screens/trade_page_layout.h"
 #include "games/common/trade/trade.h"
 #include "games/common/trade/trade_components.h"
@@ -158,6 +159,17 @@ public:
     /// held and can be put on the table; with the layout's `unwanted`, everything held, what the
     /// species buys first.
     std::vector<int> player_items(const trade::session& s, bool resources) const;
+    /// Whether the layout is of one page (`"one_page"`): the lists hold the items of every family
+    /// under a heading for the family, and the table takes items of any family.
+    bool one_page() const { return assets_.layout.one_page.has_value(); }
+    /// For a page of one page: the lines of the player's list (every item held, the ones the species
+    /// buys first with the layout's `unwanted`, else only those it buys) and of the species' list
+    /// (every item it sells), each family's items under a heading.
+    std::vector<trade_line> player_lines(const trade::session& s) const;
+    std::vector<trade_line> species_lines(const trade::session& s) const;
+    /// What is on a side of the table: the parts and then the goods on a page of one page, else the
+    /// components' table (the page that is up has the table).
+    std::vector<int> table_entries(const trade::session& s, bool requested) const;
     /// The place of the table, on the side asked for (`requested`), whose entry's picture the
     /// point is on, of the table of the components or of the resources; -1 for none.
     int table_hit(const trade::session& s, bool resources, bool requested, int x, int y) const;
@@ -219,6 +231,10 @@ public:
     std::vector<int> player_rows(bool resources) const {
         return page_->player_items(session_, resources);
     }
+    /// For a page of one page: the lines of the player's list and of the species', headings among
+    /// the items, as the page lists them now.
+    std::vector<trade_line> player_lines() const { return page_->player_lines(session_); }
+    std::vector<trade_line> species_lines() const { return page_->species_lines(session_); }
     /// What the page says of a refused deal, in place of the name of the item marked (until
     /// something else is done); empty when it says nothing.
     const std::string& said() const { return said_; }
@@ -229,7 +245,7 @@ public:
     /// What decides whether a deal is made, in place of the original's test.
     void set_deal_rule(trade::deal_rule rule) { session_.set_rule(std::move(rule)); }
     /// Whether both tables are one deal (see `trade::session::set_one_table`).
-    void set_one_table(bool one) { session_.set_one_table(one); }
+    void set_one_table(bool one) { session_.set_one_table(one || page_->one_page()); }
     /// Lets the keys of the save and load dialog work on the page.
     void set_file_dialog(file_keys::opener open, std::string refusal = {}) {
         file_keys_.set(std::move(open), std::move(refusal));
@@ -250,6 +266,8 @@ private:
     ui::screen_action press(int button);
     /// Why the deal for `kind` is refused, in the page's words (empty: it has none).
     std::string why_refused(trade::category kind) const;
+    /// Whether the species buys nothing the ship holds (of any family, on a page of one page).
+    bool nothing_to_offer() const;
     int buttons_shown() const; ///< how many buttons the page has up
     /// What each button the page has up does (the page's, not the values view's).
     std::vector<trade_page::button_action> actions() const;
@@ -275,8 +293,8 @@ private:
     void open_values(bool of_resources);
     void step_values(int by);
     /// The keys' cursor one entry up or down a list of `count`; the list scrolls to keep it among the rows shown.
-    void walk_list(int by, int count);
-    void follow_cursor();
+    void walk_list(int by, const std::vector<int>& items);
+    void follow_cursor(const std::vector<int>& items);
     /// The list the point is over (1 the player's, 2 the species', 0 neither): from its first
     /// scroll area to its last, and from its scroll bar to its far side.
     int list_under(int x, int y) const;
@@ -293,7 +311,7 @@ private:
     /// What the page shows now.
     trade_page::state shown_state() const;
     /// The entries of the table's side on the page that is up.
-    const std::vector<int>& table_side(int side) const;
+    std::vector<int> table_side(int side) const;
     /// Takes the entry at `at` of a side back off the table.
     void take_back(ui::screen_context& ctx, int side, int at);
     /// The keys one column left or right among the player's list, the offer, the request and the
@@ -306,6 +324,8 @@ private:
     bool mark_by_keys_ = false; ///< the keys placed the mark: a resting pointer does not take it
     int before_view_ = 0;       ///< the button marked when the values view came up
     int hover_left_ = -1, hover_right_ = -1;
+    /// The lines of the two lists of a page of one page, as the last look at the page found them.
+    std::vector<trade_line> left_lines_, right_lines_;
     int rest_left_ = 0, rest_right_ = -1; ///< the entry marked: the one the pointer was last on (at first the top of the left list)
     int marked_ = -1;            ///< the button marked: the one the pointer was last on
     bool box_alternate_ = false; ///< the resting row's mark is in its other colour

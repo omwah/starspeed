@@ -744,7 +744,8 @@ the picture panel and the table panel.
   three would be (narrower where there are more), so there is no `place`. Right goes along the buttons from
   the deal. What a target may be, how a script hears an action and what `starspeed-pack check` says are in
   [the trading page's layout](layouts-trade.md#extra-buttons-a-page-or-an-action-for-the-pack). A pack that
-  gives its own `layouts/trade.json` has the original games' page, with their two pages; it puts the extra
+  gives its own `layouts/trade.json` has the original games' page, with their two pages (or, with `"one_page":
+  true`, one page like the default page); it puts the extra
   buttons in that file (`extra_buttons`, with a `place` each) and the file `layouts/trade_buttons.json` is
   not used (the check says so).
 

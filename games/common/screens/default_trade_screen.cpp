@@ -5,7 +5,6 @@
 #include "games/common/screens/screens.h"
 
 #include <algorithm>
-#include <cctype>
 
 namespace starspeed::games::screens {
 
@@ -19,86 +18,14 @@ void draw_text(screen_context& ctx, int x, int y, std::string_view text, render:
     ctx.renderer.draw_text({}, ctx.font, st, x, y, text);
 }
 
-/// A family's name as the heading over its items: in capitals, with the underscores spaces.
-std::string heading_words(const std::string& family) {
-    std::string out;
-    for (const char ch : family)
-        out += ch == '_' ? ' ' : static_cast<char>(std::toupper(static_cast<unsigned char>(ch)));
-    return out;
-}
-
-bool is_item(const std::vector<line>& lines, std::size_t at) {
-    return at < lines.size() && lines[at].item >= 0;
-}
-
-/// The item line nearest after (`by` 1) or before (`by` -1) `at`; `at` where there is none.
-std::size_t next_item(const std::vector<line>& lines, std::size_t at, int by) {
-    for (std::size_t i = at;;) {
-        if (by > 0 ? i + 1 >= lines.size() : i == 0)
-            return at;
-        i = by > 0 ? i + 1 : i - 1;
-        if (lines[i].item >= 0)
-            return i;
-    }
-}
-
-/// Puts a cursor on an item line: where it is, or the next one after it, or the last one before it.
-void settle_cursor(const std::vector<line>& lines, std::size_t& cursor) {
-    if (lines.empty()) {
-        cursor = 0;
-        return;
-    }
-    cursor = std::min(cursor, lines.size() - 1);
-    if (is_item(lines, cursor))
-        return;
-    for (std::size_t i = cursor; i < lines.size(); ++i)
-        if (lines[i].item >= 0) {
-            cursor = i;
-            return;
-        }
-    for (std::size_t i = cursor; i-- > 0;)
-        if (lines[i].item >= 0) {
-            cursor = i;
-            return;
-        }
-}
-
-/// Scrolls a list's first line so that its cursor is among the `rows` shown, with the heading of the
-/// family the cursor is the first item of shown above it (where the page has room for both).
-void keep_in_view(std::size_t& first, std::size_t cursor, int rows, const std::vector<line>& lines) {
-    const auto shown = static_cast<std::size_t>(std::max(rows, 1));
-    if (cursor < first)
-        first = cursor;
-    if (cursor >= first + shown)
-        first = cursor + 1 - shown;
-    if (shown >= 2 && first == cursor && cursor > 0 && !is_item(lines, cursor - 1))
-        first = cursor - 1;
-    first = std::min(first, lines.size() > shown ? lines.size() - shown : 0);
-}
-
-bool has_item(const std::vector<line>& lines) {
-    return std::ranges::any_of(lines, [](const line& l) { return l.item >= 0; });
-}
-
 } // namespace
 
 std::vector<trade_screen::line> trade_screen::lines(bool right) const {
     const auto& items = session_.committed().items();
-    std::vector<line> out;
-    for (const auto& family : items.families()) {
-        bool headed = false;
-        for (const int item : items.in_family(family)) {
-            const bool listed = right ? session_.prices().sells[static_cast<std::size_t>(item)] != 0
-                                      : session_.species_buys(item) && session_.committed().count(item) > 0;
-            if (!listed)
-                continue;
-            if (!headed)
-                out.push_back({-1, heading_words(family)});
-            headed = true;
-            out.push_back({item, {}});
-        }
-    }
-    return out;
+    return trade_lines(items, [&](int item) {
+        return right ? session_.prices().sells[static_cast<std::size_t>(item)] != 0
+                     : session_.species_buys(item) && session_.committed().count(item) > 0;
+    });
 }
 
 std::vector<int> trade_screen::table_items(bool requested) const {
@@ -164,10 +91,10 @@ void trade_screen::place_cursors() {
     if (!placed_) {
         // (The page opens on the first heading's rows: the first of the two lists that has any.)
         placed_ = true;
-        on_right_ = !has_item(left) && has_item(right);
+        on_right_ = !has_item_line(left) && has_item_line(right);
     }
-    settle_cursor(left, left_cursor_);
-    settle_cursor(right, right_cursor_);
+    settle_line_cursor(left, left_cursor_);
+    settle_line_cursor(right, right_cursor_);
 }
 
 screen_action trade_screen::update_pack_page(screen_context& ctx) {
@@ -190,7 +117,7 @@ screen_action trade_screen::update_pack_page(screen_context& ctx) {
         // (Read again: the pointer may have moved the cursor to the other list.)
         const auto& now = on_right_ ? right : left;
         const auto at = on_right_ ? right_cursor_ : left_cursor_;
-        if (!is_item(now, at))
+        if (!is_item_line(now, at))
             return;
         const int item = now[at].item;
         const auto status = on_right_ ? session_.request(item) : session_.offer(item);
@@ -207,13 +134,13 @@ screen_action trade_screen::update_pack_page(screen_context& ctx) {
         if (in_buttons_)
             in_buttons_ = false;
         else
-            cursor = next_item(list, cursor, -1);
+            cursor = next_item_line(list, cursor, -1);
     }
     if (in.pressed("ui.down")) {
-        if (!in_buttons_ && next_item(list, cursor, 1) == cursor)
+        if (!in_buttons_ && next_item_line(list, cursor, 1) == cursor)
             in_buttons_ = true;
         else if (!in_buttons_)
-            cursor = next_item(list, cursor, 1);
+            cursor = next_item_line(list, cursor, 1);
     }
     if (in.pressed("ui.left")) {
         if (in_buttons_)
@@ -252,13 +179,13 @@ screen_action trade_screen::update_pack_page(screen_context& ctx) {
             in_buttons_ = false;
             on_right_ = side;
             for (int step = 0; step < 3; ++step)
-                at = next_item(rows, at, wheel);
+                at = next_item_line(rows, at, wheel);
         }
         for (int k = 0; k < g.rows && first + static_cast<std::size_t>(k) < rows.size(); ++k)
             if (in_rect(g.row_band(m, x, k), in.pointer_x(), in.pointer_y())) {
                 over = true;
                 const auto row = first + static_cast<std::size_t>(k);
-                on_heading = !is_item(rows, row);
+                on_heading = !is_item_line(rows, row);
                 if (!on_heading && (moved || click)) {
                     in_buttons_ = false;
                     on_right_ = side;
@@ -273,8 +200,8 @@ screen_action trade_screen::update_pack_page(screen_context& ctx) {
         else
             return press_button(button_);
     }
-    keep_in_view(left_first_, left_cursor_, g.rows, left);
-    keep_in_view(right_first_, right_cursor_, g.rows, right);
+    keep_line_in_view(left_first_, left_cursor_, g.rows, left);
+    keep_line_in_view(right_first_, right_cursor_, g.rows, right);
     // (Asked here rather than as the screen draws: a mod may be what decides.)
     good_offer_ = session_.acceptable(trade::category::components);
     return screen_action::none();
@@ -335,7 +262,7 @@ void trade_screen::draw_default(screen_context& ctx) {
             r.draw_text({}, ctx.font, st, x + pd + 1 + indent, y, name);
             r.draw_text({}, ctx.font, st, x + frame_w - pd - 1 - tail_w, y, tail);
         }
-        if (!has_item(lines))
+        if (!has_item_line(lines))
             draw_text(ctx, x + pd + 1, top + pd + row, "NOTHING", c.dim);
         // Arrow heads at the right of the panel's heading line say that the list goes on: the one at the
         // right up, the one before it down (kept out of the rows, whose figures run to the frame).

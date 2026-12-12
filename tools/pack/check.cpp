@@ -18,7 +18,9 @@
 #include "games/common/pack/pack_game.h"
 #include "games/common/pack/pack_module.h"
 #include "games/common/pack/withheld_screens.h"
+#include "games/common/screens/trade_lines.h"
 #include "games/common/screens/trade_page_record.h"
+#include "games/common/trade/item_table.h"
 #include "games/common/sequence/menus.h"
 #include "games/common/sequence/sequence.h"
 #include "games/common/supply/cinematic_layout_json.h"
@@ -112,6 +114,7 @@ public:
             check_layout_names();
             check_screens();
             check_trade_buttons();
+            check_trade_headings();
             check_chart_mode();
             check_system_pictures();
             check_cinematic();
@@ -147,6 +150,8 @@ private:
     /// What the cinematic views are judged against (when the numbers were read).
     std::optional<games::supply::cinematic_game> cinematic_game_;
     bool numbers_read_ = false; ///< the numbers and the list of items were read, so the content is whole
+    /// The game's list of items (when the numbers were read): a page of one page has a heading for each family.
+    std::shared_ptr<const games::trade::item_table> items_;
     std::map<std::string, std::string> mod_dirs_; ///< each bundled mod's id, and its directory
     /// What the checks need to know of a picture of the pack.
     struct picture_facts {
@@ -319,6 +324,8 @@ private:
         games::hooks::game_data data;
         const bool numbers_read = static_cast<bool>(gp::read_pack_numbers(files_, data));
         numbers_read_ = numbers_read;
+        if (numbers_read)
+            items_ = data.items;
         // (A game with fights and a ship flies its fights only with a table of launched craft: with none, every fight
         // is refused at the moment it is asked for, and nothing else says why.)
         // (A pack on the pack module that does not list its subsystems has all of them, but only one that
@@ -1179,6 +1186,48 @@ private:
                                         "extra_buttons[" + std::to_string(k) + "] ('" +
                                             trading.default_extra_buttons[k].label + "')",
                                         trading.default_extra_buttons[k].action);
+        }
+    }
+
+    /// A page of one page draws a heading for each family of the game's list of items, in the font of
+    /// its lists, from where an item's words start (or in the middle of the row): a heading wider than
+    /// the room a row leaves is cut off by the next list or the page's edge, so it is a warning, with
+    /// the family's name and how much too wide it is.
+    void check_trade_headings() {
+        if (!whole_ || !numbers_read_ || !items_)
+            return;
+        const auto& trading = whole_->trading();
+        if (!trading.page || !trading.page->page.layout.one_page)
+            return;
+        const auto& l = trading.page->page.layout;
+        const std::string own = games::screens::trade_page_record_file;
+        const auto fonts = content().fonts(l.label_font.name);
+        if (!fonts || l.label_font.index < 0 ||
+            static_cast<std::size_t>(l.label_font.index) >= fonts->size())
+            return; // (the font is told of where it is read)
+        const auto& font = (*fonts)[static_cast<std::size_t>(l.label_font.index)];
+        // (The narrowest row of either list is the room.)
+        int room = -1;
+        for (const auto* slots : {&l.left_slots, &l.right_slots})
+            for (const auto& slot : *slots) {
+                const int wide = slot.x1 - slot.x0 - (l.one_page->centred ? 0 : l.list_text.x);
+                room = room < 0 ? wide : std::min(room, wide);
+            }
+        if (room < 0)
+            return;
+        for (const auto& family : items_->families()) {
+            const auto words = games::screens::trade_heading_words(family);
+            const int wide = render::raster::text_width(font, words);
+            if (wide > room)
+                add_warning(own, "words of the family '" + family + "'",
+                            "the heading '" + words + "' is " + std::to_string(wide) +
+                                " units wide, and a row of a list leaves " +
+                                std::to_string(std::max(room, 0)) +
+                                (l.one_page->centred ? " (the row's width)"
+                                                     : " (from page.left_rows and list_text)") +
+                                " for it: it runs past the row by " + std::to_string(wide - room) +
+                                " units; give the family a shorter name in rules/items.json or "
+                                "make the rows wider");
         }
     }
 

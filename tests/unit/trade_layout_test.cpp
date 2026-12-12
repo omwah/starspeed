@@ -223,7 +223,7 @@ trade_page::assets test_assets(trade_page_layout layout) {
     a.backdrop = backdrop;
     a.label_font = a.button_font = block_font();
     a.layout = std::move(layout);
-    for (std::size_t i = 0; i < 2 * a.layout.page_buttons(); ++i)
+    for (std::size_t i = 0; i < (a.layout.one_page ? 1 : 2) * a.layout.page_buttons(); ++i)
         a.labels.push_back("B" + std::to_string(i));
     a.resource_labels = {"R0", "R1", "R2", "R3"};
     a.value_labels = {"V0", "V1", "V2", "V3"};
@@ -413,6 +413,17 @@ json record_json(const trade_page::assets& a) {
         out.erase("values");
         for (const char* key : {"value_buttons", "value_trade", "value_resources", "value_other",
                                 "value_valued", "value_offered"})
+            out["words"].erase(key);
+    }
+    if (l.one_page) {
+        // (A page of one page has no second page: no tables, resources page or words for one.)
+        out["one_page"] = true;
+        out["colours"]["heading"] = l.one_page->heading;
+        if (l.one_page->centred)
+            out["heading_align"] = "centre";
+        out.erase("tables");
+        out.erase("resources");
+        for (const char* key : {"resource_title", "resource_buttons", "resource_count"})
             out["words"].erase(key);
     }
     return out;
@@ -1133,6 +1144,9 @@ public:
               const std::function<void(trade_page::assets&)>& change = {})
         : drawing_(k), cargo_{std::move(goods), 100, 10} {
         auto assets = test_assets(std::move(layout));
+        // (Each colour of the page is one of its own in the picture, red the colour's number.)
+        for (std::size_t i = 0; i < 256; ++i)
+            assets.palette.colors[i] = {static_cast<std::uint8_t>(i), 7, 99};
         if (change)
             change(assets);
         page_ = std::make_shared<const trade_page>(std::move(assets));
@@ -1182,6 +1196,25 @@ public:
         }
         session_->draw();
     }
+    /// How many pixels of the page as drawn, over an area (in units, the end included), are of
+    /// the palette entry `colour`.
+    int pixels_in(const games::screens::trade_page_cut& a, int colour) {
+        const int k = drawing_.k;
+        const auto& picture = session_->draw();
+        int found = 0;
+        for (int y = a.y0; y <= a.y1; ++y)
+            for (int x = a.x0; x <= a.x1; ++x) {
+                const auto at = static_cast<std::size_t>(y * k) *
+                                    static_cast<std::size_t>(picture.width) +
+                                static_cast<std::size_t>(x * k);
+                if (picture.format == content::pixel_format::indexed8)
+                    found += picture.pixels[at] == colour;
+                else
+                    found += picture.pixels[at * 4] == colour &&
+                             picture.pixels[at * 4 + 1] == 7 && picture.pixels[at * 4 + 2] == 99;
+            }
+        return found;
+    }
     /// What the page's extra buttons do: open a page (asked for by name, none made here) or tell an action.
     void ways(const games::screens::trade_extra_ways& w) { screen_->set_extra_ways(w); }
     std::string caption() const { return screen_->caption(); }
@@ -1190,6 +1223,10 @@ public:
     const std::string& said() const { return screen_->said(); }
     games::trade::ship_cargo& cargo() { return cargo_; }
     std::vector<int> rows(bool resources = false) const { return screen_->player_rows(resources); }
+    std::vector<games::screens::trade_line> player_lines() const { return screen_->player_lines(); }
+    std::vector<games::screens::trade_line> species_lines() const {
+        return screen_->species_lines();
+    }
     const trade_page& page() const { return *page_; }
     games::session& session() { return *session_; }
     int deals = 0;
@@ -2615,4 +2652,482 @@ TEST(trade_layout, a_page_without_extra_buttons_has_the_keys_as_they_were) {
     run.key("key:left"); // (the way out)
     run.key("key:return");
     EXPECT_FALSE(run.up());
+}
+
+// ---- A page of one page --------------------------------------------------------------------
+
+namespace {
+
+constexpr int heading_colour = 210;
+
+/// A game's list of fourteen items in three families, in this order: eight parts of "ship", two of
+/// "tools" and four carried goods of "cargo".
+std::shared_ptr<const games::trade::item_table> three_families() {
+    using games::trade::item_kind;
+    std::vector<games::trade::item> list;
+    for (int i = 0; i < 8; ++i)
+        list.push_back({"part" + std::to_string(i), "ship", "", item_kind::fitted, false});
+    for (int i = 0; i < 2; ++i)
+        list.push_back({"tool" + std::to_string(i), "tools", "", item_kind::fitted, false});
+    for (int i = 0; i < 4; ++i)
+        list.push_back({"good" + std::to_string(i), "cargo", "", item_kind::carried, false});
+    auto made = games::trade::item_table::make(std::move(list));
+    return std::make_shared<const games::trade::item_table>(std::move(*made));
+}
+
+/// The test layout as a page of one page for those fourteen items: the buttons the deal, the
+/// clear, the engine room and the way out, the arrows after them, entries of the table that give
+/// back.
+trade_page_layout one_page_layout() {
+    auto l = test_layout();
+    l.one_page = trade_page_layout::one_page_look{heading_colour, false};
+    l.values_view = false;
+    l.buttons.erase(l.buttons.begin() + 4, l.buttons.begin() + 6);
+    for (std::size_t i = 0; i < l.buttons.size(); ++i)
+        l.buttons[i].number = static_cast<int>(i);
+    l.item_cuts.resize(14);
+    l.item_picture.resize(14);
+    l.arrows = trade_page_layout::arrow_look{arrow_lit, arrow_dim, -1, -1};
+    l.table_takes_back = true;
+    return l;
+}
+
+/// Every item of the three families traded at 1 by the species.
+games::trade::price_row traded_at_one() {
+    games::trade::price_row p(14);
+    std::fill(p.sells.begin(), p.sells.end(), 1);
+    std::fill(p.buys.begin(), p.buys.end(), 1);
+    return p;
+}
+
+/// The player's hold: every item `held` times.
+games::trade::holdings held_times(int held) {
+    games::trade::holdings h(three_families());
+    for (int i = 0; i < 14; ++i)
+        h.add(i, held);
+    return h;
+}
+
+/// The words the page names item `i` with.
+std::string item_word(int i) {
+    return "ITEM" + std::to_string(i);
+}
+
+/// What a list's lines say: a heading's words, or an item's name.
+std::vector<std::string> said_by(const std::vector<games::screens::trade_line>& lines) {
+    std::vector<std::string> out;
+    for (const auto& line : lines)
+        out.push_back(line.item < 0 ? line.words : item_word(line.item));
+    return out;
+}
+
+/// The area of a row of a list, widened to the right to take in the words of an item or heading.
+games::screens::trade_page_cut row_band(const games::screens::trade_page_cut& slot) {
+    return {slot.x0, slot.y0, slot.x1 + 60, slot.y1};
+}
+
+/// The area a table entry's picture is drawn in.
+games::screens::trade_page_cut picture_at(const games::screens::trade_page_place& p) {
+    return {p.x, p.y, p.x + 15, p.y + 15};
+}
+
+} // namespace
+
+TEST(trade_page_record, a_page_may_be_one_page_and_is_then_read_without_a_second_page) {
+    auto a = test_assets(one_page_layout());
+    ASSERT_EQ(a.layout.page_buttons(), 4u);
+    ASSERT_EQ(a.labels.size(), 4u) << "one set of words, for the four buttons";
+    const auto good = record_json(a);
+    EXPECT_FALSE(good.contains("resources"));
+    EXPECT_FALSE(good.contains("tables"));
+    EXPECT_FALSE(good.at("words").contains("resource_buttons"));
+    const auto read = games::screens::read_trade_page_record(good.dump(), "layouts/trade.json", 14);
+    ASSERT_TRUE(read) << read.error().message;
+    ASSERT_TRUE(read->layout.one_page);
+    EXPECT_EQ(read->layout.one_page->heading, heading_colour);
+    EXPECT_FALSE(read->layout.one_page->centred);
+    EXPECT_FALSE(read->layout.values_view);
+    EXPECT_EQ(read->layout.buttons.size(), 8u) << "four buttons and the four arrows";
+    EXPECT_EQ(read->labels.size(), 4u);
+    EXPECT_EQ(record_json(*read), good);
+    // Headings in the middle of the row.
+    auto centred = good;
+    centred["heading_align"] = "centre";
+    const auto middle_read =
+        games::screens::read_trade_page_record(centred.dump(), "layouts/trade.json", 14);
+    ASSERT_TRUE(middle_read) << middle_read.error().message;
+    EXPECT_TRUE(middle_read->layout.one_page->centred);
+    EXPECT_EQ(record_json(*middle_read), centred);
+    // A page without the key, or with it false, is the page it was, with two pages.
+    const auto two = record_json(test_assets(test_layout()));
+    EXPECT_FALSE(two.contains("one_page"));
+    const auto two_read = games::screens::read_trade_page_record(two.dump(), "t");
+    ASSERT_TRUE(two_read) << two_read.error().message;
+    EXPECT_FALSE(two_read->layout.one_page);
+    EXPECT_EQ(two_read->layout.page_buttons(), 6u);
+    auto off = two;
+    off["one_page"] = false;
+    const auto off_read = games::screens::read_trade_page_record(off.dump(), "t");
+    ASSERT_TRUE(off_read) << off_read.error().message;
+    EXPECT_FALSE(off_read->layout.one_page);
+    EXPECT_EQ(record_json(*off_read), two);
+    // What makes no sense with it is refused, naming the place.
+    const auto refused = [&](const json& base, const std::function<void(json&)>& change,
+                             const std::string& said, std::size_t items) {
+        auto j = base;
+        change(j);
+        const auto bad =
+            games::screens::read_trade_page_record(j.dump(), "layouts/trade.json", items);
+        if (bad)
+            return ::testing::AssertionFailure() << "accepted: " << said;
+        if (bad.error().message.find(said) == std::string::npos)
+            return ::testing::AssertionFailure() << bad.error().message << " (not: " << said << ")";
+        return ::testing::AssertionSuccess();
+    };
+    const auto one = [&](const std::function<void(json&)>& change, const std::string& said) {
+        return refused(good, change, said, 14);
+    };
+    EXPECT_TRUE(one([](json& j) { j["one_page"] = 1; }, "one_page: must be true or false"));
+    EXPECT_TRUE(
+        one([](json& j) { j["values_view"] = true; }, "values_view: a page of one page"));
+    EXPECT_TRUE(one([](json& j) { j["tables"] = json::array({"a", "b"}); },
+                    "tables: a page of one page"));
+    EXPECT_TRUE(one([](json& j) { j["resources"] = json::object(); },
+                    "resources: a page of one page"));
+    EXPECT_TRUE(one([](json& j) { j["values"] = json::object(); }, "values: a page of one page"));
+    EXPECT_TRUE(one([](json& j) { j["words"]["resource_title"] = "R"; },
+                    "words.resource_title: a page of one page"));
+    EXPECT_TRUE(one([](json& j) { j["words"]["resource_count"] = "%d"; },
+                    "words.resource_count: a page of one page"));
+    EXPECT_TRUE(one([](json& j) { j["colours"].erase("heading"); }, "'heading' is missing"));
+    EXPECT_TRUE(one([](json& j) { j["colours"]["heading"] = 256; }, "colours.heading"));
+    EXPECT_TRUE(one([](json& j) { j["colours"]["heading"] = "red"; }, "colours.heading"));
+    EXPECT_TRUE(one([](json& j) { j["heading_align"] = "right"; }, "heading_align: must be"));
+    EXPECT_TRUE(one([](json& j) { j["heading_align"] = 3; }, "heading_align"));
+    // The two pages' number of buttons is too many for it, in the click areas and the words.
+    EXPECT_TRUE(one([](json& j) { j["page"]["buttons"].push_back(j["page"]["buttons"][0]); },
+                    "page.buttons: must be a list of 8"));
+    EXPECT_TRUE(one([](json& j) { j["words"]["buttons"].push_back("B"); },
+                    "words.buttons: must be a list of 4"));
+    // The keys of the one page mean nothing to a page of two.
+    EXPECT_TRUE(refused(two, [](json& j) { j["heading_align"] = "left"; },
+                        "there is nothing called 'heading_align'", 23));
+    EXPECT_TRUE(refused(two, [](json& j) { j["colours"]["heading"] = 3; },
+                        "there is nothing called 'heading'", 23));
+}
+
+TEST(trade_page_record, a_page_of_one_page_puts_no_item_on_no_table) {
+    // (Every family is listed, so the tables of a page of two pages are not asked for.)
+    auto l = one_page_layout();
+    const auto items = three_families();
+    EXPECT_EQ(games::screens::trade_page_items_problem(l, *items), "");
+    l.one_page.reset();
+    EXPECT_NE(games::screens::trade_page_items_problem(l, *items), "")
+        << "a page of two pages still asks that each item is on a table";
+}
+
+TEST(trade_page_record, the_schema_names_every_key_of_a_page_of_one_page) {
+    std::ifstream file(std::string(STARSPEED_SOURCE_DIR) +
+                       "/docs/modding/schemas/trade_layout.schema.json");
+    const auto schema = json::parse(file);
+    auto a = test_assets(one_page_layout());
+    a.layout.one_page->centred = true;
+    const auto good = record_json(a);
+    expect_schema_names(schema, schema, good, "");
+    // What the schema needs is what the reader needs: without any of it, the record is refused.
+    for (const auto& key : schema.at("required")) {
+        auto j = good;
+        j.erase(key.get<std::string>());
+        EXPECT_FALSE(games::screens::read_trade_page_record(j.dump(), "t", 14)) << key;
+        EXPECT_NE(key, "resources") << "a page of one page has no resources record";
+    }
+    EXPECT_TRUE(schema.at("properties").contains("one_page"));
+    EXPECT_TRUE(schema.at("properties").contains("heading_align"));
+}
+
+TEST(trade_layout, a_page_of_one_page_lists_every_family_under_a_heading_in_each_list) {
+    const auto l = one_page_layout();
+    // The player holds every item but the last two goods; the species sells two of the parts and
+    // all the goods.
+    auto held = held_times(2);
+    held.add(12, -2);
+    held.add(13, -2);
+    auto prices = traded_at_one();
+    for (int i = 2; i < 10; ++i)
+        prices.sells[static_cast<std::size_t>(i)] = 0;
+    trade_run run(l, prices, 1, held);
+    EXPECT_EQ(said_by(run.player_lines()),
+              (std::vector<std::string>{"SHIP", "ITEM0", "ITEM1", "ITEM2", "ITEM3", "ITEM4",
+                                        "ITEM5", "ITEM6", "ITEM7", "TOOLS", "ITEM8", "ITEM9",
+                                        "CARGO", "ITEM10", "ITEM11"}));
+    EXPECT_EQ(said_by(run.species_lines()),
+              (std::vector<std::string>{"SHIP", "ITEM0", "ITEM1", "CARGO", "ITEM10", "ITEM11",
+                                        "ITEM12", "ITEM13"}))
+        << "a family with no rows has no heading";
+    // Drawn: the first row of each list is its heading in the heading colour, the second an item.
+    for (const auto* slots : {&l.left_slots, &l.right_slots}) {
+        EXPECT_GT(run.pixels_in(row_band((*slots)[0]), heading_colour), 10);
+        EXPECT_EQ(run.pixels_in(row_band((*slots)[1]), heading_colour), 0);
+    }
+    // The heading stands where the words of an item's row do, not at the row's corner.
+    const auto& first = l.left_slots[0];
+    EXPECT_EQ(run.pixels_in({first.x0, first.y0, first.x0 + l.list_text.x - 1, first.y1},
+                            heading_colour),
+              0);
+    // Only the items are in the rows the player's list gives, by the kind of item.
+    EXPECT_EQ(run.rows(false), (std::vector<int>{0, 1, 2, 3, 4, 5, 6, 7, 8, 9}));
+    EXPECT_EQ(run.rows(true), (std::vector<int>{10, 11}));
+}
+
+TEST(trade_layout, a_heading_may_stand_in_the_middle_of_its_row) {
+    auto l = one_page_layout();
+    trade_run left(l, traded_at_one(), 1, held_times(3));
+    l.one_page->centred = true;
+    trade_run middle_of_row(l, traded_at_one(), 1, held_times(3));
+    const auto& slot = l.left_slots[0];
+    const games::screens::trade_page_cut at_text{slot.x0 + l.list_text.x, slot.y0,
+                                                 slot.x0 + l.list_text.x + 9, slot.y1};
+    EXPECT_GT(left.pixels_in(at_text, heading_colour), 3) << "from where an item's words start";
+    EXPECT_EQ(middle_of_row.pixels_in(at_text, heading_colour), 0);
+    EXPECT_GT(middle_of_row.pixels_in(row_band(slot), heading_colour), 10);
+}
+
+TEST(trade_layout, a_page_of_one_page_has_no_other_button_drawn_or_reached) {
+    const auto l = one_page_layout();
+    trade_run run(l, traded_at_one(), 1, held_times(3));
+    // Four buttons are drawn, of the button picture (colour 30), and the two places the page of
+    // two pages has for its fifth and sixth are bare (the background colour all over).
+    for (std::size_t b = 0; b < 4; ++b)
+        EXPECT_GT(run.pixels_in(l.buttons[b].area, 30), 100) << b;
+    const std::vector<games::screens::trade_page_cut> where_the_others_were{
+        {100, 152, 134, 170}, {190, 152, 224, 170}};
+    for (const auto& gone : where_the_others_were) {
+        EXPECT_EQ(run.pixels_in(gone, 30), 0);
+        EXPECT_EQ(run.pixels_in(gone, 31), 0);
+        EXPECT_EQ(run.pixels_in(gone, 0), (gone.x1 - gone.x0 + 1) * (gone.y1 - gone.y0 + 1))
+            << "nothing is drawn there";
+        run.click(middle(gone)); // (no click area: nothing happens)
+        EXPECT_TRUE(run.up());
+        EXPECT_EQ(run.deals, 0);
+    }
+    // The keys walk the four buttons and no more: each is marked in turn, round to the first.
+    run.key("key:space");
+    std::vector<bool> seen(4, false);
+    for (int step = 0; step < 9; ++step) {
+        for (std::size_t b = 0; b < 4; ++b)
+            if (run.pixels_in(l.buttons[b].area, 31) > 100)
+                seen[b] = true;
+        for (const auto& gone : where_the_others_were)
+            EXPECT_EQ(run.pixels_in(gone, 31), 0) << "no mark where the page has no button";
+        run.key("key:right");
+    }
+    EXPECT_EQ(seen, (std::vector<bool>(4, true)));
+    // The third button is the engine room (this run has none to go to) and the fourth the way out.
+    run.click(middle(l.buttons[2].area));
+    EXPECT_TRUE(run.up());
+    run.click(middle(l.buttons[3].area));
+    EXPECT_FALSE(run.up());
+}
+
+TEST(trade_layout, the_keys_the_wheel_and_the_pointer_pass_over_the_headings_of_a_page_of_one_page) {
+    const auto l = one_page_layout();
+    const auto c = games::trade::category::components;
+    trade_run run(l, traded_at_one(), 1, held_times(3));
+    // The page opens on the first item, not the heading over it.
+    run.key("key:return");
+    EXPECT_EQ(run.trade().offered(c), (std::vector<int>{0}));
+    run.key("key:down");
+    run.key("key:return");
+    EXPECT_EQ(run.trade().offered(c), (std::vector<int>{0, 1}));
+    // Down from item 1 to item 7, then past the heading TOOLS to item 8, and back up past it.
+    for (int i = 0; i < 6; ++i)
+        run.key("key:down");
+    run.key("key:return");
+    EXPECT_EQ(run.trade().offered(c), (std::vector<int>{0, 1, 7}));
+    run.key("key:down");
+    run.key("key:return");
+    EXPECT_EQ(run.trade().offered(c), (std::vector<int>{0, 1, 7, 8})) << "down passes TOOLS";
+    run.key("key:up");
+    run.key("key:return");
+    EXPECT_EQ(run.trade().offered(c), (std::vector<int>{0, 1, 7, 8, 7})) << "and up passes it";
+    // Up from the top stays on the first item: the heading over it is not a place to be.
+    for (int i = 0; i < 12; ++i)
+        run.key("key:up");
+    run.key("key:return");
+    EXPECT_EQ(run.trade().offered(c).back(), 0);
+    EXPECT_EQ(run.trade().offered(c).size(), 6u);
+    // The pointer on a heading's row marks nothing and puts nothing on the table.
+    // (The pointer is moved there first: a click with the pointer not moved is the keys'.)
+    run.point(middle(l.left_slots[0]));
+    run.click(middle(l.left_slots[0]));
+    EXPECT_EQ(run.trade().offered(c).size(), 6u);
+    run.point(middle(l.right_slots[0]));
+    run.click(middle(l.right_slots[0]));
+    EXPECT_TRUE(run.trade().requested(c).empty());
+    EXPECT_EQ(run.said(), "");
+    run.point(middle(l.left_slots[2]));
+    EXPECT_EQ(run.caption(), item_word(1));
+    run.point(middle(l.left_slots[0]));
+    EXPECT_NE(run.caption(), "SHIP") << "a heading is not named as an item";
+    // The wheel moves the list a line, a heading going off the top like a row.
+    run.point(middle(l.left_slots[3]));
+    run.notch("mouse:wheel_down");
+    EXPECT_EQ(run.pixels_in(row_band(l.left_slots[0]), heading_colour), 0)
+        << "the first heading has gone";
+    run.point(middle(l.left_slots[3]));
+    EXPECT_EQ(run.caption(), item_word(3)) << "the list moved a line, the third row now item 3";
+    for (int i = 0; i < 4; ++i)
+        run.notch("mouse:wheel_down");
+    // Lines 5 to 10: ITEM4, 5, 6, 7, TOOLS, ITEM8: the heading is in the fifth row.
+    EXPECT_GT(run.pixels_in(row_band(l.left_slots[4]), heading_colour), 10);
+    const auto before = run.trade().offered(c).size();
+    run.click(middle(l.left_slots[4]));
+    EXPECT_EQ(run.trade().offered(c).size(), before) << "a click on a heading puts nothing down";
+    run.click(middle(l.left_slots[5]));
+    EXPECT_EQ(run.trade().offered(c).back(), 8);
+}
+
+TEST(trade_layout, one_table_takes_items_of_any_family_and_one_deal_settles_them) {
+    const auto l = one_page_layout();
+    const auto c = games::trade::category::components;
+    const auto r = games::trade::category::resources;
+    trade_run run(l, traded_at_one(), 1, held_times(3));
+    ASSERT_TRUE(run.trade().one_table());
+    ASSERT_EQ(run.player_lines().size(), 17u);
+    // Offer a part, then the last good (the end of the list: its last row), and ask for a good
+    // (the species' list at its end) and a part.
+    run.click(middle(l.left_slots[1]));
+    EXPECT_EQ(run.trade().offered(c), (std::vector<int>{0}));
+    for (int i = 0; i < 12; ++i)
+        run.notch("mouse:wheel_down");
+    run.click(middle(l.left_slots[5]));
+    EXPECT_EQ(run.trade().offered(r), (std::vector<int>{13})) << "the last good";
+    run.point(middle(l.right_slots[2]));
+    for (int i = 0; i < 12; ++i)
+        run.notch("mouse:wheel_down");
+    run.click(middle(l.right_slots[2])); // (the lines 11 to 16: ITEM9, CARGO, ITEM10, 11, 12, 13)
+    EXPECT_EQ(run.trade().requested(r), (std::vector<int>{10}));
+    for (int i = 0; i < 12; ++i)
+        run.notch("mouse:wheel_up");
+    run.click(middle(l.right_slots[2]));
+    EXPECT_EQ(run.trade().requested(c), (std::vector<int>{1}));
+    // Both kinds are on the one table, the parts first, drawn at its places in that order.
+    EXPECT_GT(run.pixels_in(picture_at(l.offer_slots[0]), 40 + 0), 100);
+    EXPECT_GT(run.pixels_in(picture_at(l.offer_slots[1]), 40 + 13), 100);
+    EXPECT_GT(run.pixels_in(picture_at(l.request_slots[0]), 40 + 1), 100);
+    EXPECT_GT(run.pixels_in(picture_at(l.request_slots[1]), 40 + 10), 100);
+    // Two offered, two asked, at one each: either kind's call gives the one total.
+    EXPECT_EQ(run.trade().offered_value(c), 2);
+    EXPECT_EQ(run.trade().offered_value(r), 2);
+    EXPECT_EQ(run.trade().requested_value(c), 2);
+    run.click(middle(l.buttons[0].area));
+    EXPECT_EQ(run.deals, 1);
+    for (const auto kind : {c, r}) {
+        EXPECT_TRUE(run.trade().offered(kind).empty());
+        EXPECT_TRUE(run.trade().requested(kind).empty());
+    }
+    const auto& held = run.cargo().goods;
+    EXPECT_EQ(held.count(0), 2);
+    EXPECT_EQ(held.count(13), 2);
+    EXPECT_EQ(held.count(1), 4);
+    EXPECT_EQ(held.count(10), 4);
+    // A part for a good, in one deal.
+    run.point(middle(l.left_slots[0]));
+    for (int i = 0; i < 12; ++i)
+        run.notch("mouse:wheel_up");
+    run.click(middle(l.left_slots[1]));
+    run.point(middle(l.right_slots[0]));
+    for (int i = 0; i < 12; ++i)
+        run.notch("mouse:wheel_down");
+    run.click(middle(l.right_slots[5]));
+    ASSERT_EQ(run.trade().requested(r).size(), 1u);
+    run.click(middle(l.buttons[0].area));
+    EXPECT_EQ(run.deals, 2);
+    EXPECT_EQ(run.cargo().goods.count(0), 1);
+    EXPECT_EQ(run.cargo().goods.count(13), 3);
+}
+
+TEST(trade_layout, an_entry_of_either_kind_is_taken_back_off_the_one_table) {
+    const auto l = one_page_layout();
+    const auto c = games::trade::category::components;
+    const auto r = games::trade::category::resources;
+    trade_run run(l, traded_at_one(), 1, held_times(3));
+    run.click(middle(l.left_slots[1])); // (a part)
+    for (int i = 0; i < 12; ++i)
+        run.notch("mouse:wheel_down");
+    run.click(middle(l.left_slots[5])); // (the last good)
+    run.click(middle(l.left_slots[4])); // (the one before it)
+    ASSERT_EQ(run.trade().offered(c), (std::vector<int>{0}));
+    ASSERT_EQ(run.trade().offered(r), (std::vector<int>{13, 12}));
+    // The third entry of the table (the second good) goes back with a click on its picture.
+    run.click(on_table(l.offer_slots[2]));
+    EXPECT_EQ(run.trade().offered(r), (std::vector<int>{13}));
+    run.click(on_table(l.offer_slots[0]));
+    EXPECT_TRUE(run.trade().offered(c).empty());
+    EXPECT_EQ(run.trade().offered(r), (std::vector<int>{13}));
+    run.click(on_table(l.offer_slots[0]));
+    EXPECT_TRUE(run.trade().offered(r).empty());
+}
+
+TEST(trade_layout, the_table_of_a_page_of_one_page_has_the_places_the_layout_draws) {
+    auto l = one_page_layout();
+    l.offer_slots.resize(3);
+    trade_run run(l, traded_at_one(), 1, held_times(3));
+    const auto c = games::trade::category::components;
+    const auto r = games::trade::category::resources;
+    for (int i = 0; i < 3; ++i)
+        run.click(middle(l.left_slots[1 + i]));
+    EXPECT_EQ(run.trade().offered(c).size(), 3u);
+    // A fourth, of the other kind, would have no place on the page: it is refused.
+    for (int i = 0; i < 12; ++i)
+        run.notch("mouse:wheel_down");
+    run.click(middle(l.left_slots[5]));
+    EXPECT_TRUE(run.trade().offered(r).empty());
+}
+
+TEST(trade_layout, a_long_list_of_a_page_of_one_page_scrolls_with_its_headings_in_it) {
+    const auto l = one_page_layout();
+    const auto c = games::trade::category::components;
+    trade_run run(l, traded_at_one(), 1, held_times(3));
+    ASSERT_EQ(run.player_lines().size(), 17u) << "fourteen items and three headings, in six rows";
+    const auto heading_in = [&](std::size_t row) {
+        return run.pixels_in(row_band(l.left_slots[row]), heading_colour) > 10;
+    };
+    EXPECT_TRUE(heading_in(0));
+    // The arrows: at the top the up arrow is dim, the down arrow lit.
+    EXPECT_GT(run.pixels_in(l.buttons[4].area, arrow_dim), 4);
+    EXPECT_GT(run.pixels_in(l.buttons[5].area, arrow_lit), 4);
+    // Walking down with the keys offers each part in turn, the headings going by.
+    for (int step = 0; step < 10; ++step) {
+        run.key("key:return");
+        EXPECT_EQ(run.trade().offered(c).back(), step) << step;
+        run.key("key:down");
+    }
+    EXPECT_FALSE(heading_in(0)) << "the list has scrolled with the walk";
+    // Down to the last good, past the CARGO heading: nothing more below.
+    for (int i = 0; i < 4; ++i)
+        run.key("key:down");
+    EXPECT_GT(run.pixels_in(l.buttons[5].area, arrow_dim), 4) << "nothing more below";
+    EXPECT_GT(run.pixels_in(l.buttons[4].area, arrow_lit), 4);
+    // The arrow over the list takes it back to its top, with the first heading.
+    for (int i = 0; i < 11; ++i)
+        run.click(middle(l.buttons[4].area));
+    EXPECT_TRUE(heading_in(0));
+    EXPECT_GT(run.pixels_in(l.buttons[4].area, arrow_dim), 4);
+}
+
+TEST(trade_layout, a_page_of_two_pages_is_as_it_was_beside_a_page_of_one_page) {
+    // (Every other test of this file is of a page of two pages and passes as written; this holds
+    // the one fact the key is about.)
+    const auto two = test_layout();
+    EXPECT_FALSE(two.one_page);
+    EXPECT_EQ(two.page_buttons(), 6u);
+    trade_run run(two, everything());
+    EXPECT_FALSE(run.trade().one_table()) << "two tables, two deals";
+    const auto& panel = two.resources.panel;
+    const games::screens::trade_page_cut under{panel.x, panel.y, panel.x + panel.w - 1,
+                                               panel.y + panel.h - 1};
+    EXPECT_EQ(run.pixels_in(under, 0x16), 0);
+    run.click(middle(two.buttons[2].area)); // the other table
+    EXPECT_GT(run.pixels_in(under, 0x16), 0) << "the resources page comes up";
 }

@@ -104,10 +104,22 @@ struct trade_page_layout {
     /// games' page has two tables and the values view.
     std::vector<std::string> tables{"components", "resources"};
     bool values_view = true;
+    /// A page of one page, as the default page is (`"one_page"`): each list holds the items of
+    /// every family of the game's list under a heading for the family, the table takes items of any
+    /// family and settles them in one deal, and there is no second page, no button to it and no
+    /// values view. The heading is drawn in the labels' font in `heading`, from the row's
+    /// `list_text` place or (with `centred`) in the middle of the row.
+    struct one_page_look {
+        int heading = 0;
+        bool centred = false;
+    };
+    std::optional<one_page_look> one_page;
     /// The page's buttons, not counting the lists' four scroll arrows: the deal, the clear, the
     /// other table (only where the species has a second table's goods), the engine room, the values
-    /// view (if the page has one) and the way out: six, or five without the values view.
-    std::size_t page_buttons() const { return values_view ? 6 : 5; }
+    /// view (if the page has one) and the way out: six, or five without the values view. A page of
+    /// one page has no other table and no values view: the deal, the clear, the engine room and the
+    /// way out.
+    std::size_t page_buttons() const { return one_page ? 4 : values_view ? 6 : 5; }
     /// How far from the middle place the value marker goes: the places of the marker are an odd
     /// number (13 in the original games' page, down to 3), the middle one for what is even.
     std::size_t marker_reach() const { return value_bar.marker_places.size() / 2; }

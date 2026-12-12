@@ -42,6 +42,7 @@
 #include "games/common/screens/system_view_layout.h"
 #include "games/common/screens/talk_layout.h"
 #include "games/common/screens/trade_extras.h"
+#include "games/common/screens/trade_lines.h"
 #include "games/common/supply/screen_words.h"
 #include "games/common/survey/survey.h"
 #include "games/common/trade/trade.h"
@@ -2054,10 +2055,7 @@ public:
 
     /// One line of a list of the page laid out for a pack's frame: the heading of a family (`item`
     /// -1, the words in `words`) or an item (`item` its number).
-    struct line {
-        int item = -1;
-        std::string words;
-    };
+    using line = trade_line;
     /// The lines of the player's list (`right` false) or the species' list, in the order of the
     /// game's families, each family's heading before its items; a family with no items has none.
     std::vector<line> lines(bool right) const;

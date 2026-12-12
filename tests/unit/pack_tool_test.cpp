@@ -12,6 +12,7 @@
 #include <fstream>
 #include <gtest/gtest.h>
 #include <iterator>
+#include <nlohmann/json.hpp>
 #include <sstream>
 #include <string>
 #include <string_view>
@@ -959,6 +960,69 @@ TEST(pack_tool, a_trade_layout_with_the_originals_counts_reports_every_list_at_o
                p.what.find("3 items") != std::string::npos;
     };
     EXPECT_EQ(std::ranges::count_if(found, has_all), 1) << all_of(found);
+}
+
+// ---- A trading page of one page --------------------------------------------------------------
+
+namespace {
+
+/// A copy of the small-trade example whose trading page is of one page ("one_page"): no second
+/// page, other table or values view, four buttons (the deal, the clear, the engine room and the
+/// way out), a heading for each family of its items in the colour 224. `family` (if given) is
+/// the name its "cargo" family goes by in rules/items.json.
+fs::path trade_of_one_page(const std::string& name, const std::string& family = {},
+                           const std::string& align = {}) {
+    const fs::path to = starspeed::test_files::temp_root() / name;
+    fs::remove_all(to);
+    fs::copy(source / "packs/examples/small-trade", to, fs::copy_options::recursive);
+    auto layout = nlohmann::json::parse(text_of(to / "layouts/trade.json"));
+    if (!layout.contains("one_page")) {
+        layout["one_page"] = true;
+        for (const char* gone : {"tables", "values_view", "resources", "values"})
+            layout.erase(gone);
+        for (const char* gone : {"resource_title", "resource_buttons", "resource_count"})
+            layout["words"].erase(gone);
+        layout["words"]["buttons"] = {"Deal", "Clear", "", "Leave"};
+        layout["page"]["buttons"].erase(layout["page"]["buttons"].begin() + 3);
+        for (std::size_t i = 0; i < layout["page"]["buttons"].size(); ++i)
+            layout["page"]["buttons"][i]["number"] = i;
+        layout["colours"]["heading"] = 224;
+    }
+    if (!align.empty())
+        layout["heading_align"] = align;
+    write(to / "layouts/trade.json", layout.dump(1));
+    if (!family.empty())
+        edit_all(to / "rules/items.json", "\"cargo\"", "\"" + family + "\"");
+    return to;
+}
+
+} // namespace
+
+TEST(pack_tool, a_trading_page_of_one_page_passes_the_check) {
+    const auto found = check_pack(trade_of_one_page("trade_one_page_good"));
+    EXPECT_TRUE(found.empty()) << all_of(found);
+}
+
+TEST(pack_tool, a_heading_too_wide_for_a_row_of_a_trading_page_of_one_page_is_warned_of) {
+    const auto found =
+        check_pack(trade_of_one_page("trade_one_page_wide", "the_whole_cargo_of_the_two_moons"));
+    EXPECT_TRUE(has_problem(found, "layouts/trade.json", "family 'the_whole_cargo_of_the_two_moons'",
+                            "the heading 'THE WHOLE CARGO OF THE TWO MOONS' is "))
+        << all_of(found);
+    EXPECT_TRUE(has_problem(found, "layouts/trade.json", "family", "units wide, and a row of a list leaves"))
+        << all_of(found);
+    EXPECT_FALSE(has_errors(found)) << "a warning, the page is still made: " << all_of(found);
+    // The family that fits (ship) is not told of.
+    EXPECT_FALSE(has_problem(found, "layouts/trade.json", "family 'ship'", "heading")) << all_of(found);
+    // A heading in the middle of the row has the whole row's width: the same name is too wide
+    // there too, a shorter one fits (it would not fit from where an item's words start).
+    const auto middle = check_pack(trade_of_one_page("trade_one_page_wide_centred",
+                                                     "the_whole_cargo_of_the_two_moons", "centre"));
+    EXPECT_TRUE(has_problem(middle, "layouts/trade.json", "family 'the_whole_cargo_of_the_two_moons'",
+                            "(the row's width)"))
+        << all_of(middle);
+    const auto short_name = check_pack(trade_of_one_page("trade_one_page_short", "goods"));
+    EXPECT_TRUE(short_name.empty()) << all_of(short_name);
 }
 
 // ---- The buttons a pack adds to the trading page --------------------------------------------

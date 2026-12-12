@@ -388,7 +388,7 @@ void campaign::load_trade_page() {
     }
     a.label_font = *label_font;
     a.button_font = *button_font;
-    if (a.labels.size() < 2 * a.layout.page_buttons() ||
+    if (a.labels.size() < (a.layout.one_page ? 1 : 2) * a.layout.page_buttons() ||
         a.layout.value_bar.marker_places.size() < 3 ||
         (a.layout.values_view && a.value_labels.size() < 4)) {
         if (std::getenv("STARSPEED_DEBUG"))

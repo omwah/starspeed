@@ -34,6 +34,7 @@ NUMBERS = json.load(open(os.path.join(ROOT, "rules", "numbers.json")))
 TEXT, DIM, MARK, MARK_ALT, BLACK = 14, 9, 224, 171, 1
 STEEL = 24
 SIGNAL = 168
+HEADING = 171  # (light cyan: the family headings of the trade page's lists)
 GO, STOP = 212, 220
 WHITE = 16
 FLIGHT_PATH = 239  # (free: 225 to 238 are the blinking lights', the glow's and the sky's)
@@ -60,7 +61,6 @@ def trade():
     ids = [i["id"] for i in ITEMS]
     assert ids == sheet["items"], "the sheet's icons are in the order of rules/items.json"
     component_places = NUMBERS["component_places"]
-    resource_places = NUMBERS["resource_places"]
     rows, step = 6, 102
     left_x, left_y, left_w, left_h = rect(t["left_list"])
     right_x, right_y, right_w, right_h = rect(t["right_list"])
@@ -75,12 +75,14 @@ def trade():
 
     offer_x, offer_y = d(t["offer"][0]), d(t["offer"][1])
     request_x, request_y = d(t["request"][0]), d(t["request"][1])
+    # (The page is one page: the deal, the clear, the engine room and the way out. The backdrop paints
+    # five sockets for buttons and the third, where the other table's button was, is left bare.)
     buttons = []
-    for i, b in enumerate(t["buttons"]):
+    for i, b in enumerate(b for k, b in enumerate(t["buttons"]) if k != 2):
         x0, y0, x1, y1 = corners(b)
         buttons.append({"area": [x0, y0, x1, y1], "number": i})
     for i, a in enumerate(t["arrows"]):
-        buttons.append({"area": corners(a), "number": 5 + i})
+        buttons.append({"area": corners(a), "number": 4 + i})
     # (where the arrow keys move the mark between 2 to 6 buttons)
     moves = []
     for shown in range(2, 7):
@@ -90,13 +92,6 @@ def trade():
                              ((frm + 1) % shown if way in (1, 2) else (frm + shown - 1) % shown) + 1)
     vb = rect(t["value_bar"])
     frame = [vb[0], vb[1], vb[0] + vb[2] - 1, vb[1] + vb[3] - 1]
-    resource_hits = [dict(b) for b in buttons[:5]]
-    for i in range(resource_places):
-        resource_hits.append({"area": [left_x, left_y + 100 * i, left_x + 200, left_y + 100 * i + 96],
-                              "number": 5 + i})
-    for i in range(resource_places):
-        resource_hits.append({"area": [right_x, right_y + 100 * i, right_x + 200, right_y + 100 * i + 96],
-                              "number": 5 + resource_places + i})
     title = t["title"]
     caption = t["caption"]
     with open(os.path.join(ROOT, "words", "screens.json")) as f:
@@ -104,8 +99,9 @@ def trade():
     record = {
         "space": [1920, 1080],
         "shape": "square",
-        "tables": ["ship", "cargo"],
-        "values_view": False,
+        # (One page: every family of rules/items.json in each list under a heading, one table, no
+        # other table's page and no button for it.)
+        "one_page": True,
         # (Everything aboard that is loose is listed; what these people do not buy is greyed: its
         # picture in the dark half of the grey ramp, its words dim.)
         "unwanted": {"ramp": [3, 4, 5, 6, 7, 8, 9], "text": DIM},
@@ -113,12 +109,13 @@ def trade():
         "take_back": True,
         # (A list that holds more than its six rows shows an arrow over and under it, as the engine room's
         # column does, and scrolls by a click on one or by the wheel.)
-        "scroll_arrows": {"arrow": MARK, "dim": DIM, "fill": BLACK},
+        # (drawn straight over the picture, each head with a dark outline to keep it readable on the frame)
+        "scroll_arrows": {"arrow": MARK, "dim": DIM, "outline": BLACK},
         "pictures": {"sheet": "trade_sheet", "backdrop": "trade_back"},
         "fonts": {"labels": {"name": "body", "index": 1}, "buttons": {"name": "body", "index": 1}},
         "colours": {"background": BLACK, "text": TEXT, "scroll_bar": SIGNAL, "shadow": BLACK,
                     "button_text": TEXT, "mark": MARK, "mark_alternate": MARK_ALT, "panel": STEEL,
-                    "value_even": GO, "value_short": STOP, "value_over": SIGNAL},
+                    "value_even": GO, "value_short": STOP, "value_over": SIGNAL, "heading": HEADING},
         "pieces": {"button": cut["button"], "marked_button": cut["marked_button"],
                    "blinked_button": cut["blinked_button"], "blink_area": sheet["blink_area"],
                    "marker": cut["marker"], "bar": cut["bar"]},
@@ -154,37 +151,11 @@ def trade():
                       "marker_places": [d(t["marker_first_x"]) + d(t["marker_step"]) * i
                                         for i in range(t["marker_places"])],
                       "light": [6, d(t["marker_y"]) + 12, 12, 20]},
-        "resources": {
-            # (the left list and its bar; the right list and its bar, the title's words and the insides of the
-            # table's two panes are cleared with it, and the page's frame and the table's are left as they are)
-            "clear": [left_x, left_y, left_w + 30, left_h],
-            "clear_also": [[right_x - 30, right_y, right_w + 30, right_h],
-                           [d(title[0]) + 36, d(title[1]) + 36, 300, 40],
-                           [offer_x, offer_y, 280, d(t["offer"][3])],
-                           [request_x, request_y, 280, d(t["request"][3])]],
-            "panel": [d(t["button_shelf"][0]), d(t["button_shelf"][1]), d(t["button_shelf"][2]), d(t["button_shelf"][3])],
-            "title": [d(title[0]) + 40, d(title[1]) + 38],
-            "species": [d(title[0]) + 340, d(title[1]) + 38],
-            "lines": [],
-            "left_clear": [left_x, left_y, left_w, left_h],
-            "right_clear": [right_x, right_y, right_w, right_h],
-            "text": [108, 32],
-            "rows": resource_places,
-            "hit": [200, 96],
-            "left": [[left_x + 4, left_y + 100 * i] for i in range(resource_places)],
-            "right": [[right_x + 4, right_y + 100 * i] for i in range(resource_places)],
-            "offer": table(offer_x, offer_y, resource_places),
-            "request": table(request_x, request_y, resource_places),
-            "hits": resource_hits,
-        },
         "words": {
             "title": "Trade with",
-            "resource_title": "Goods with",
-            "buttons": ["Deal", "Clear", "", "Engine", "Leave", "Deal", "Clear", "Other", "Engine", "Leave"],
-            "resource_buttons": ["Deal", "Clear", "Back"],
+            "buttons": ["Deal", "Clear", "Engine", "Leave"],
             "count": "%2d held  %2d",
             "price": "asks %2d",
-            "resource_count": "%2d held  %2d",
             "unwanted_count": "%2d held  --",
             "not_bought": "They do not buy that.",
             "items": [i["name"] for i in ITEMS],

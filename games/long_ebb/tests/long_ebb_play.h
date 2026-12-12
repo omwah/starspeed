@@ -349,7 +349,7 @@ struct play {
     /// page does not open or the deal is not made.
     ::testing::AssertionResult deal(int species, const std::string& table,
                                     const std::vector<const char*>& give,
-                                    const std::vector<const char*>& ask, bool goods = false) {
+                                    const std::vector<const char*>& ask) {
         ++spent.deals;
         // (What is given is taken off the board first, as a player takes it in the engine room.)
         std::map<std::string, int> needed;
@@ -375,8 +375,7 @@ struct play {
                 return ::testing::AssertionFailure() << "cannot ask for " << id;
         walk->run_ticks(2);
         const auto layout = json_of("layouts/trade.json");
-        // (A button of the page is clicked; a deal in goods first goes to the page of goods, whose
-        // third button the components page has, and then accepts there.)
+        // (A button of the page is clicked: the page is one page, so goods are dealt as parts are.)
         const auto click_button = [&](std::size_t number) {
             const auto& area = layout.at("page").at("buttons")[number].at("area");
             const auto click_at = std::pair{(area[0].get<int>() + area[2].get<int>()) / 2,
@@ -389,8 +388,6 @@ struct play {
             walk->feed(key("mouse:left", false));
             walk->run_ticks(2);
         };
-        if (goods)
-            click_button(2);
         click_button(0);
         using games::trade::category;
         const bool made = session.offered(category::components).empty() &&
