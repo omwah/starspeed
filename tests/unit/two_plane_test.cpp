@@ -586,6 +586,62 @@ view random_view(std::mt19937& rng, int units_w, int units_h) {
     return v;
 }
 
+TEST(two_plane, an_indexed_picture_covers_the_units_inside_the_view_and_the_page_by_a_block_of_pixels_each) {
+    std::mt19937 rng(11);
+    const auto below = [&rng](int n) { return static_cast<int>(rng() % static_cast<unsigned>(n)); };
+    for (const int k : {1, 2, 3}) {
+        const int uw = 17, uh = 11;
+        for (int round = 0; round < 60; ++round) {
+            two_plane_renderer r(k, {uw, uh, core::layout_space::pixel_shape::square});
+            r.set_palette(0, ramp());
+            r.clear(0, 2);
+            r.draw_sprite({}, 4, 3, rgba_picture(5, 4, {9, 8, 7, 255})); // (a plane of its own under)
+            const auto before_index = std::vector<std::uint8_t>(r.indices(0).begin(), r.indices(0).end());
+            const auto before_marks = std::vector<std::uint8_t>(r.marks(0).begin(), r.marks(0).end());
+            content::image sprite;
+            sprite.width = 1 + below(9), sprite.height = 1 + below(7);
+            for (int n = 0; n < sprite.width * sprite.height; ++n)
+                sprite.pixels.push_back(below(3) ? static_cast<std::uint8_t>(1 + below(250)) : 0);
+            const view v = random_view(rng, uw, uh);
+            const int x = below(uw + 12) - 6, y = below(uh + 10) - 5;
+            const auto drawn = r.draw_sprite(v, x, y, sprite);
+
+            auto index = before_index;
+            auto marks = before_marks;
+            const int max_x = v.max_x == view::whole_page ? uw - 1 : v.max_x;
+            const int max_y = v.max_y == view::whole_page ? uh - 1 : v.max_y;
+            int left = sprite.width, top = sprite.height, right = -1, bottom = -1;
+            for (int row = 0; row < sprite.height; ++row)
+                for (int col = 0; col < sprite.width; ++col) {
+                    if (x + col < 0 || x + col > max_x || y + row < 0 || y + row > max_y)
+                        continue;
+                    left = std::min(left, col), right = std::max(right, col);
+                    top = std::min(top, row), bottom = std::max(bottom, row);
+                    const int ux = v.origin_x + x + col, uy = v.origin_y + y + row;
+                    const auto colour = sprite.pixels[static_cast<std::size_t>(row * sprite.width + col)];
+                    if (!colour || ux < 0 || ux >= uw || uy < 0 || uy >= uh)
+                        continue;
+                    for (int j = 0; j < k; ++j)
+                        for (int i = 0; i < k; ++i) {
+                            const auto at = static_cast<std::size_t>((uy * k + j) * uw * k + ux * k + i);
+                            index[at] = colour;
+                            marks[at] = 1;
+                        }
+                }
+            EXPECT_EQ(std::vector<std::uint8_t>(r.indices(0).begin(), r.indices(0).end()), index)
+                << "k " << k << " round " << round;
+            EXPECT_EQ(std::vector<std::uint8_t>(r.marks(0).begin(), r.marks(0).end()), marks)
+                << "k " << k << " round " << round;
+            // (The part drawn is the part of the picture inside the window, whether or not the
+            // page has room for it.)
+            if (right < 0)
+                EXPECT_FALSE(drawn);
+            else
+                EXPECT_EQ(drawn, (rect{x + left, y + top, right - left + 1, bottom - top + 1}));
+        }
+    }
+}
+
 TEST(two_plane, a_layer_of_the_pages_own_pixels_is_blended_over_the_page_where_it_covers_it) {
     std::mt19937 rng(5);
     const auto below = [&rng](int n) { return static_cast<int>(rng() % static_cast<unsigned>(n)); };

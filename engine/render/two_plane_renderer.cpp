@@ -404,11 +404,37 @@ std::optional<rect> two_plane_renderer::draw_sprite(const view& given, int x, in
     const view v = sized(given);
     auto& pg = page(v.page);
     if (sprite.format == content::pixel_format::indexed8) {
-        return raster::sprite(v, x, y, sprite.width, sprite.height, [&](int col, int row) {
-            const auto c = sprite.pixels[at(col, row, sprite.width)];
-            if (c)
-                put_unit(pg, v.origin_x + x + col, v.origin_y + y + row, {c, color_op::replace});
-        });
+        // (Clipped once, then the page's rows in order, each unit's colour written `k_` times along
+        // each of its `k_` rows. A page pixel is written by one picture pixel alone, so the order
+        // makes no difference to what is written.)
+        if (sprite.width <= 0 || sprite.height <= 0)
+            return std::nullopt;
+        const auto c = raster::clip(v.max_x, v.max_y, x, y, sprite.width, sprite.height);
+        if (!c)
+            return std::nullopt;
+        const int w = sprite.width, h = sprite.height;
+        for (int row = c->top; row < h - c->bottom; ++row) {
+            const int uy = v.origin_y + y + row;
+            if (uy < 0 || uy >= pg.units_h)
+                continue;
+            const std::uint8_t* src = &sprite.pixels[at(0, row, w)];
+            for (int j = 0; j < k_; ++j) {
+                const auto line = at(0, uy * k_ + j, pg.width);
+                std::uint8_t* index = pg.index.data() + line;
+                std::uint8_t* mark = pg.indexed.data() + line;
+                for (int col = c->left; col < w - c->right; ++col) {
+                    const int ux = v.origin_x + x + col;
+                    const std::uint8_t colour = src[col];
+                    if (!colour || ux < 0 || ux >= pg.units_w)
+                        continue;
+                    for (int n = 0; n < k_; ++n) {
+                        index[ux * k_ + n] = colour;
+                        mark[ux * k_ + n] = 1;
+                    }
+                }
+            }
+        }
+        return rect{x + c->left, y + c->top, w - c->left - c->right, h - c->top - c->bottom};
     }
     if (!sprite.valid())
         return {};
