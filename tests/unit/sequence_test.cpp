@@ -516,6 +516,94 @@ TEST(menu_screen, the_pointer_picks_the_line_it_is_on_in_the_pages_space) {
     EXPECT_EQ(chosen, std::vector<int>{2});
 }
 
+TEST(menu_screen, a_bar_lower_than_the_step_is_the_only_place_the_pointer_picks_its_line) {
+    auto session = new_session();
+    auto page = three_lines(games::sequence::menu_page::backing::back);
+    page.bar_top = 3,
+    page.bar_height = 6; // (bars of 6 rows from 3 below each line's top, 12 apart)
+    const auto lines = [] {
+        std::vector<games::sequence::live_line> out;
+        for (int i = 0; i < 3; ++i)
+            out.push_back({{"LINE", true}, [] { return games::ui::screen_action::none(); }});
+        return out;
+    };
+    session.screens().push(std::make_unique<games::sequence::menu_screen>(page, lines, nullptr));
+    auto* const screen = static_cast<games::sequence::menu_screen*>(session.screens().top());
+    for (int line = 0; line < 3; ++line) {
+        const auto bar = page.bar_of(line);
+        EXPECT_EQ(bar.y, 50 + 12 * line + 3);
+        EXPECT_EQ(bar.h, 6);
+        EXPECT_FALSE(screen->line_at(100, bar.y - 1)) << "above the bar of line " << line;
+        EXPECT_EQ(screen->line_at(100, bar.y), line);
+        EXPECT_EQ(screen->line_at(100, bar.y + bar.h - 1), line);
+        EXPECT_FALSE(screen->line_at(100, bar.y + bar.h)) << "below the bar of line " << line;
+        EXPECT_FALSE(screen->line_at(bar.x - 1, bar.y)) << "left of the bar";
+        EXPECT_FALSE(screen->line_at(bar.x + bar.w, bar.y)) << "right of the bar";
+    }
+    // (Below the last bar, though inside the last line's step: no line.)
+    EXPECT_FALSE(screen->line_at(100, 50 + 12 * 2 + 11));
+}
+
+TEST(menu_screen, with_no_bar_keys_the_bars_meet_and_the_pointer_picks_as_it_always_did) {
+    const auto m = read_menus(R"({"pages": {"main_menu": {
+        "lines": {"x": 100, "y": 50, "width": 80, "step": 12},
+        "choices": [{"label": "A", "action": "quit"}, {"label": "B", "action": "quit"},
+                    {"label": "C", "action": "quit"}]}}})");
+    const auto* const read = m.page("main_menu");
+    ASSERT_TRUE(read);
+    EXPECT_EQ(read->bar_top, -1);
+    EXPECT_EQ(read->bar_height, 0);
+    for (int line = 0; line < 3; ++line) {
+        const auto bar = read->bar_of(line);
+        EXPECT_EQ(bar.x, 98);
+        EXPECT_EQ(bar.y, 50 + 12 * line - 1);
+        EXPECT_EQ(bar.w, 80);
+        EXPECT_EQ(bar.h, 12);
+    }
+    auto session = new_session();
+    const auto lines = [] {
+        std::vector<games::sequence::live_line> out;
+        for (int i = 0; i < 3; ++i)
+            out.push_back({{"LINE", true}, [] { return games::ui::screen_action::none(); }});
+        return out;
+    };
+    session.screens().push(std::make_unique<games::sequence::menu_screen>(*read, lines, nullptr));
+    auto* const screen = static_cast<games::sequence::menu_screen*>(session.screens().top());
+    // Every row from the first bar to the last is some line's, and no other.
+    EXPECT_FALSE(screen->line_at(100, 48));
+    for (int y = 49; y < 49 + 36; ++y)
+        EXPECT_EQ(screen->line_at(100, y), (y - 49) / 12) << y;
+    EXPECT_FALSE(screen->line_at(100, 49 + 36));
+}
+
+TEST(menus, the_bar_keys_are_read_and_refused_when_they_would_be_wrong) {
+    const auto with = [](const std::string& lines) {
+        return R"({"pages": {"main_menu": {"lines": {"step": 30)" + lines +
+               R"(}, "choices": [{"label": "x", "action": "quit"}]}}})";
+    };
+    const auto set = read_menus(with(R"(, "bar_top": 3, "bar_height": 20)").c_str());
+    EXPECT_EQ(set.page("main_menu")->bar_top, 3);
+    EXPECT_EQ(set.page("main_menu")->bar_height, 20);
+    // A bar as high as the step is allowed (the bars meet), and so is a top above the line.
+    EXPECT_TRUE(games::sequence::read_menus(with(R"(, "bar_height": 30)"), "menus.json"));
+    EXPECT_TRUE(games::sequence::read_menus(with(R"(, "bar_top": -4)"), "menus.json"));
+    const std::vector<std::pair<std::string, std::string>> cases{
+        {with(R"(, "bar_height": 31)"), "'bar_height' must not be more than 'step'"},
+        {with(R"(, "bar_height": -1)"), "bar_height"},
+        {with(R"(, "bar_top": 4097)"), "bar_top"},
+        {with(R"(, "bar_top": -4097)"), "bar_top"},
+        {with(R"(, "bar_top": 1.5)"), "bar_top"},
+        {with(R"(, "bar_height": 2.5)"), "bar_height"},
+        {with(R"(, "bar_top": "3")"), "bar_top"},
+        {with(R"(, "bar_height": "10")"), "bar_height"},
+    };
+    for (const auto& [text, said] : cases) {
+        const auto made = games::sequence::read_menus(text, "menus.json");
+        ASSERT_FALSE(made) << text;
+        EXPECT_NE(made.error().message.find(said), std::string::npos) << made.error().message;
+    }
+}
+
 TEST(menus, the_schemas_name_every_key_the_readers_know) {
     const std::string root = std::string(STARSPEED_SOURCE_DIR) + "/docs/modding/schemas/";
     const auto seq = nlohmann::json::parse(read_text(root + "sequence.schema.json"));

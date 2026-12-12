@@ -176,7 +176,10 @@ struct view_window {
 /// nothing reads it but the drawing, the hash does not, and the sights, the guns and the readings
 /// keep the ship's own eye. `wide_world::aimed_eye` and `eye_beside` make one.
 struct free_eye {
-    /// The body whose view it is: 0 for the player's ship, a craft's number while it is flown.
+    /// The body whose view it is: 0 for the player's ship, a craft's number while it is flown. The
+    /// turret's view (the ship's body seen from the turret) is the view 1: an eye for it has
+    /// `viewer` 1 (set after `eye_beside(0, ...)` made it), and an eye of viewer 0 is not used
+    /// while the turret is flown.
     int viewer = 0;
     /// The eye's place, in fine units (256 to a unit), as a body's `at`.
     vec at;
@@ -329,9 +332,11 @@ public:
     /// A free eye for the body `viewer` placed from it: `offset` whole units from its centre along
     /// its own axes (right, ahead, up), looking at the place `look_at`, also whole units from its
     /// centre along its own axes, with the roll `roll` about the line of sight. It is made from the
-    /// body as it is now and does not follow it (make it again each frame to keep it).
-    free_eye eye_beside(int viewer, const std::array<std::int32_t, 3>& offset,
-                        const std::array<std::int32_t, 3>& look_at, angle roll = 0) const;
+    /// body as it is now and does not follow it (make it again each frame to keep it). None for a
+    /// `viewer` that is no body of the world.
+    std::optional<free_eye> eye_beside(int viewer, const std::array<std::int32_t, 3>& offset,
+                                       const std::array<std::int32_t, 3>& look_at,
+                                       angle roll = 0) const;
     /// The offset from `from` to `to` in whole units (exact; each component floored).
     std::array<std::int32_t, 3> offset(int from, int to) const;
     /// The units a body moved in the last frame, per axis (the dust uses it): the whole units of

@@ -654,10 +654,12 @@ free_eye wide_world::aimed_eye(int viewer, const vec& at, const vec& look_at, an
     return e;
 }
 
-free_eye wide_world::eye_beside(int viewer, const std::array<std::int32_t, 3>& offset,
-                                const std::array<std::int32_t, 3>& look_at, angle roll) const {
+std::optional<free_eye> wide_world::eye_beside(int viewer,
+                                               const std::array<std::int32_t, 3>& offset,
+                                               const std::array<std::int32_t, 3>& look_at,
+                                               angle roll) const {
     if (viewer < 0 || viewer >= capacity())
-        return {};
+        return std::nullopt;
     const auto& o = bodies[static_cast<std::size_t>(viewer)];
     const auto place = [&](const std::array<std::int32_t, 3>& along) {
         const auto off =

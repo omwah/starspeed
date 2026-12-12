@@ -3516,6 +3516,10 @@ std::pair<int, int> combat_screen::impact_shake_offset() const {
     const auto& s = impact_shake_;
     if (s.left <= 0 || s.total <= 0)
         return {0, 0};
+    // (A jolt of the ship is felt in its cockpit: a view from a free eye outside it does not
+    // shake.)
+    if (sim_->wide() && sim_->wide()->eye_is_free(sim_->viewpoint()))
+        return {0, 0};
     // The amplitude falls in a straight line to nothing over the blow's frames.
     const int size = s.amplitude * s.left / s.total;
     const auto x = shake_x_pattern[static_cast<std::size_t>(s.step) % shake_x_pattern.size()];
@@ -3667,8 +3671,9 @@ void combat_screen::draw_hit_effects(render::renderer& r, int eye,
     if (!hit_effects_shown())
         return;
     blow_view_.draw_flash(r, {at.x, at.y, at.z}, wide.view_projection(eye), window, square);
-    // The window's own marks are on the ship's window only.
-    if (eye == 0)
+    // The window's own marks are on the ship's window only, and from a free eye outside the ship
+    // there is no glass to carry them.
+    if (eye == 0 && !wide.eye_is_free(0))
         blow_view_.draw_window(r, window);
 }
 

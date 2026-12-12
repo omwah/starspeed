@@ -449,6 +449,46 @@ TEST(hit_effects, a_blow_on_the_cabin_marks_the_window_and_the_marks_fade_away) 
     EXPECT_EQ(find(f.picture(), win, soot, crack).count, 0) << "gone";
 }
 
+TEST(hit_effects,
+     from_a_free_eye_outside_the_ship_there_is_no_glass_to_mark_and_no_cockpit_to_shake) {
+    options o;
+    o.hit_shake = 100;
+    flown f(o);
+    f.frames(3);
+    const auto& win = f.layout.window;
+    // The eye is outside the ship, behind it, looking at it (set before the blow and after).
+    const auto outside = f.world().eye_beside(0, {0, -1500, 200}, {0, 0, 0});
+    ASSERT_TRUE(outside);
+    f.world().camera = outside;
+    f.blow(strike::weapon::bolt, strike::result::hull, 0, true, 100, 4, {0, 0, 0}, {10000, 0, 0});
+    f.one_frame();
+    EXPECT_EQ(find(f.picture(), win, soot, crack).count, 0)
+        << "no marks on a glass that is not there";
+    EXPECT_EQ(f.screen->impact_shake_offset(), std::make_pair(0, 0)) << "and no shake";
+    for (int i = 0; i < 4; ++i) {
+        f.one_frame();
+        EXPECT_EQ(f.screen->impact_shake_offset(), std::make_pair(0, 0));
+        EXPECT_EQ(find(f.picture(), win, soot, crack).count, 0);
+    }
+    // Back at the ship's own eye the marks, which were kept all the while, are drawn, and the
+    // shake that was left of the blow with them.
+    f.world().camera.reset();
+    f.frames(1);
+    EXPECT_GT(find(f.picture(), win, soot, crack).count, 20);
+    EXPECT_NE(f.screen->impact_shake_offset(), std::make_pair(0, 0));
+}
+
+TEST(hit_effects, with_no_free_eye_the_marks_and_the_shake_are_as_they_were) {
+    options o;
+    o.hit_shake = 100;
+    flown f(o);
+    f.frames(3);
+    f.blow(strike::weapon::bolt, strike::result::hull, 0, true, 100, 4, {0, 0, 0}, {10000, 0, 0});
+    f.one_frame();
+    EXPECT_GT(find(f.picture(), f.layout.window, soot, crack).count, 20);
+    EXPECT_NE(f.screen->impact_shake_offset(), std::make_pair(0, 0));
+}
+
 TEST(hit_effects, a_blow_of_any_size_makes_no_more_marks_than_the_window_holds) {
     // (A pack may set the damage a mark stands for to 1: a huge blow is then a huge count of
     // marks, of which the window keeps the last few; the count is held to what it keeps.)

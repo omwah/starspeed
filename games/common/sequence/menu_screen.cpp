@@ -62,6 +62,11 @@ std::optional<int> menu_screen::line_at(int x, int y) const {
     const int line = (y - first.y) / page_.step;
     if (line >= static_cast<int>(menu_.items().size()))
         return std::nullopt;
+    // (A bar lower than the step leaves rows between the bars, and below the last: they are no
+    // line's.)
+    const auto bar = page_.bar_of(line);
+    if (y >= bar.y + bar.h)
+        return std::nullopt;
     return line;
 }
 

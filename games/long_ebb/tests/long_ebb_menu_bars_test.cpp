@@ -175,19 +175,21 @@ TEST(long_ebb_menu_bars, the_bar_is_drawn_where_the_page_says_and_lies_under_the
     ASSERT_TRUE(front.go_to(1));
     const auto page = front.top()->page();
     const auto bar = page.bar_of(1);
-    const auto& picture = front.walk->picture();
+    const auto picture = front.walk->picture(); // (a copy: the next picture replaces it)
     ASSERT_EQ(picture.width, 1920);
     ASSERT_EQ(picture.height, 1080);
-    const auto pixel = [&](int x, int y) {
+    const auto pixel_of = [](const content::image& from, int x, int y) {
         const auto i = (static_cast<std::size_t>(y) * 1920 + static_cast<std::size_t>(x)) * 4;
-        return std::array<int, 3>{picture.pixels[i], picture.pixels[i + 1], picture.pixels[i + 2]};
+        return std::array<int, 3>{from.pixels[i], from.pixels[i + 1], from.pixels[i + 2]};
     };
+    const auto pixel = [&](int x, int y) { return pixel_of(picture, x, y); };
     // A pixel of the bar clear of the words (the page's lines start at its left edge, two units
-    // in): its colour, then the rows of the picture that have it down a column there.
+    // in): its colour, then the rows that have it down a column there, within the bar's own rows
+    // and a few above and below them (nothing else of the picture is looked at).
     const int column = (bar.x + bar.w - 6) * 2;
     const auto bar_colour = pixel(column, (bar.y + bar.h / 2) * 2);
     int first_row = -1, last_row = -1;
-    for (int y = 0; y < 1080; ++y)
+    for (int y = std::max(0, bar.y * 2 - 4); y < std::min(1080, (bar.y + bar.h) * 2 + 4); ++y)
         if (pixel(column, y) == bar_colour) {
             if (first_row < 0)
                 first_row = y;
@@ -195,6 +197,14 @@ TEST(long_ebb_menu_bars, the_bar_is_drawn_where_the_page_says_and_lies_under_the
         }
     EXPECT_EQ(first_row, bar.y * 2) << "the bar does not begin where the page says";
     EXPECT_EQ(last_row, (bar.y + bar.h) * 2 - 1) << "the bar does not end where the page says";
+    // The colour is the highlight's: with the cursor on the line above, the rows of this line's
+    // bar do not have it.
+    ASSERT_TRUE(front.go_to(0));
+    const auto unlit = front.walk->picture();
+    ASSERT_EQ(unlit.width, 1920);
+    for (int y = bar.y * 2; y < (bar.y + bar.h) * 2; ++y)
+        ASSERT_NE(pixel_of(unlit, column, y), bar_colour)
+            << "row " << y << " is bar-coloured unlit";
     // The bar reaches under the lowest row of the tails of the line: the row after the tails
     // (in the picture, the rows of the unit after) is the bar's too, where there is no ink.
     EXPECT_GE(last_row, (page.y + page.step + tail_bottom) * 2 + 1);
@@ -202,7 +212,7 @@ TEST(long_ebb_menu_bars, the_bar_is_drawn_where_the_page_says_and_lies_under_the
     // its last row there is a pixel that is not the bar's colour, among the words.
     const int tail_row = (page.y + page.step + tail_bottom) * 2;
     bool ink_on_the_last_row = false;
-    for (int x = page.x * 2; x < (page.x + 200) * 2; ++x)
+    for (int x = bar.x * 2; x < (bar.x + 200) * 2; ++x)
         ink_on_the_last_row = ink_on_the_last_row || pixel(x, tail_row) != bar_colour;
     EXPECT_TRUE(ink_on_the_last_row) << "no tail reaches the row the test looks at";
 }

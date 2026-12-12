@@ -117,8 +117,10 @@ public:
     const std::optional<wide::view_window>& view_window() const { return w_.window; }
     /// Looks from a free eye (`wide::free_eye`: a place outside every ship and a full attitude),
     /// or no longer. While it is set, what `view_camera`, `view_projection` and `view_from_eye`
-    /// give for the body it names (`viewer`: the ship, 0, or the craft flown) is from the eye's
-    /// place and way, in place of the body's own eye or the ship's window, and the drawing shows
+    /// give for the body it names (`viewer`: the ship, 0, or the craft flown; the turret's view is
+    /// the view 1, so an eye for the turret has `viewer` 1, and an eye of viewer 0 is not used
+    /// while the turret is flown) is from the eye's place and
+    /// way, in place of the body's own eye or the ship's window, and the drawing shows
     /// the viewer's own body from outside, read-only (`look_from_wide`, `beams_wide` and
     /// `ray_shape_wide` take it from here). It is render-only as a window is: the fight, its
     /// hash and the readings keep the ship's own eye, and so does every other body's view. It may

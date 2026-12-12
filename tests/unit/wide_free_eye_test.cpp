@@ -48,7 +48,7 @@ void equip(wide_fight& f) {
 
 /// The player's ship 2,000 units behind its place, looking at it.
 wide::free_eye behind_the_ship(const wide_fight& f) {
-    return f.world_ref().eye_beside(0, {0, -2000, 300}, {0, 0, 0});
+    return f.world_ref().eye_beside(0, {0, -2000, 300}, {0, 0, 0}).value();
 }
 
 /// The flash of every body of the table.
@@ -121,7 +121,9 @@ TEST(wide_free_eye, an_eye_beside_a_ship_is_placed_along_the_ships_own_axes) {
     ship.at = {500 * fine, 200 * fine, 50 * fine};
     ship.set_angles(0x40000000u, 0, 0); // faces east
     // 1,000 units astern of an east-facing ship is 1,000 units west of it.
-    const auto eye = f.world_ref().eye_beside(0, {0, -1000, 0}, {0, 0, 0});
+    const auto placed = f.world_ref().eye_beside(0, {0, -1000, 0}, {0, 0, 0});
+    ASSERT_TRUE(placed);
+    const auto eye = *placed;
     EXPECT_EQ(eye.viewer, 0);
     EXPECT_NEAR(eye.at.x, (500 - 1000) * fine, 2);
     EXPECT_NEAR(eye.at.y, 200 * fine, 2);
@@ -133,8 +135,10 @@ TEST(wide_free_eye, an_eye_beside_a_ship_is_placed_along_the_ships_own_axes) {
     EXPECT_NEAR(middle.x, 159, 1);
     EXPECT_NEAR(middle.y, 99, 1);
     EXPECT_NEAR(eye.facing[1], wide::one, 1 << 12) << "its nose is toward +x";
-    // A body that is not in the table gives an eye that is not placed anywhere.
-    EXPECT_EQ(f.world_ref().eye_beside(-1, {0, 0, 0}, {0, 1, 0}), wide::free_eye{});
+    // A body that is not in the table gives no eye (not one that is placed at the world's origin).
+    EXPECT_FALSE(f.world_ref().eye_beside(-1, {0, 0, 0}, {0, 1, 0}));
+    EXPECT_FALSE(f.world_ref().eye_beside(f.world_ref().capacity(), {0, 0, 0}, {0, 1, 0}));
+    EXPECT_TRUE(f.world_ref().eye_beside(f.world_ref().capacity() - 1, {0, 0, 0}, {0, 1, 0}));
 }
 
 TEST(wide_free_eye, the_view_of_the_body_it_is_of_is_from_the_eye_and_every_other_view_is_not) {
@@ -187,7 +191,7 @@ TEST(wide_free_eye, the_eye_may_be_the_view_of_a_craft_and_then_the_ships_view_i
     equip(f);
     place(f, 2, 1000, 400, 0);
     place(f, 3, -300, 900, 0);
-    f.set_free_eye(f.world_ref().eye_beside(3, {0, -1500, 200}, {0, 0, 0}));
+    f.set_free_eye(f.world_ref().eye_beside(3, {0, -1500, 200}, {0, 0, 0}).value());
     EXPECT_TRUE(f.eye_is_free(3));
     EXPECT_FALSE(f.eye_is_free(0));
     EXPECT_EQ(f.view_projection(0), f.projection(0));
@@ -213,11 +217,11 @@ TEST(wide_free_eye, a_blow_felt_by_the_ship_is_felt_in_the_axes_of_the_eye) {
         return true;
     };
     // An eye that looks along the ship's own nose feels what the ship does.
-    f.set_free_eye(f.world_ref().eye_beside(0, {0, -2000, 0}, {0, 0, 0}));
+    f.set_free_eye(f.world_ref().eye_beside(0, {0, -2000, 0}, {0, 0, 0}).value());
     EXPECT_TRUE(near(f.in_view(right), right));
     EXPECT_TRUE(near(f.in_view(ahead), ahead));
     // One that looks to the ship's right has what is on the ship's right ahead of it.
-    f.set_free_eye(f.world_ref().eye_beside(0, {-2000, 0, 0}, {0, 0, 0}));
+    f.set_free_eye(f.world_ref().eye_beside(0, {-2000, 0, 0}, {0, 0, 0}).value());
     EXPECT_TRUE(near(f.in_view(right), ahead)) << "the eye looks along the ship's right";
     EXPECT_TRUE(near(f.in_view(ahead), {-100, 0, 0})) << "what is ahead of the ship is to its left";
 }
@@ -368,6 +372,23 @@ TEST(wide_free_eye, a_ray_draws_the_same_two_numbers_of_chance_from_inside_and_f
         const auto ship = shown(f, 0, 0);
         EXPECT_EQ(outside.at[1][0], ship.x) << edge;
         EXPECT_EQ(outside.at[1][1], ship.y) << edge;
+        // The shape from inside: the edge the chance picked (0 right, 1 bottom, 2 left, 3 top) at
+        // the place it picked along it (a third of the edge's length here), 6 pixels wide.
+        const std::array<std::array<std::int16_t, 2>, 4> from_edge{
+            {{319, 66}, {106, 199}, {0, 66}, {106, 0}}};
+        const auto& edge_at = from_edge[static_cast<std::size_t>(edge)];
+        const bool along_x = edge == 1 || edge == 3;
+        EXPECT_EQ(inside.at[1], edge_at) << edge;
+        EXPECT_EQ(inside.at[2], along_x ? (std::array<std::int16_t, 2>{112, edge_at[1]})
+                                        : (std::array<std::int16_t, 2>{edge_at[0], 72}))
+            << edge;
+        // From outside it is as wide, across the way the same edge's would run.
+        EXPECT_EQ(outside.at[2],
+                  along_x ? (std::array<std::int16_t, 2>{static_cast<std::int16_t>(ship.x + 6),
+                                                         static_cast<std::int16_t>(ship.y)})
+                          : (std::array<std::int16_t, 2>{static_cast<std::int16_t>(ship.x),
+                                                         static_cast<std::int16_t>(ship.y + 6)}))
+            << edge;
         EXPECT_NE(outside.at[2], outside.at[1]) << edge;
     }
 }

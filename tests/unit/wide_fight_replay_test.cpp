@@ -123,6 +123,10 @@ played play(const input::recording& walk, toys::kind k) {
 /// each tick and is used here only to be called then: it never stops.)
 struct played_struck : played {
     bool was_struck = false; ///< the ship's flash was other than 0 at some tick
+    bool was_free = false;   ///< the view was from the free eye at some tick
+    /// The picture at tick 300, while the fight is still being flown (the picture at the end is of
+    /// whatever follows the fight, when it ends early, and is the same from any eye).
+    std::uint64_t early_picture = 0;
 };
 
 played_struck play_struck(const input::recording& walk, toys::kind k, bool from_outside) {
@@ -132,12 +136,17 @@ played_struck play_struck(const input::recording& walk, toys::kind k, bool from_
     played_struck out;
     run.stop_when([&] {
         auto& world = wide->world_ref();
+        // (Before the fight's bodies are made there is no ship to be beside, and no eye.)
         if (from_outside)
-            wide->set_free_eye(world.eye_beside(0, {0, -1600, 300}, {0, 0, 0}));
+            if (const auto eye = world.eye_beside(0, {0, -1600, 300}, {0, 0, 0}))
+                wide->set_free_eye(*eye);
         auto& ship = world.bodies[0];
         if (ship.category == 5 && run.ticks() % 50 == 7)
             ship.flash = static_cast<std::uint8_t>(run.ticks() % 100 == 7 ? 6 : -3);
         out.was_struck = out.was_struck || ship.flash != 0;
+        out.was_free = out.was_free || wide->eye_is_free(0);
+        if (run.ticks() == 300)
+            out.early_picture = run.picture_hash();
         return false;
     });
     out.done = run.play(walk);
@@ -190,7 +199,7 @@ TEST(wide_fight_replay, another_walk_or_another_fleet_is_another_fight_in_hash_a
 // alone is what keeps the two the same, and the picture is not.)
 TEST(wide_fight_replay, a_free_eye_outside_the_ship_changes_the_picture_and_not_the_hash) {
     constexpr std::uint64_t ticks = 2000;
-    bool struck = false;
+    bool struck = false, looked_elsewhere = false;
     for (const auto k : {toys::kind::hammer, toys::kind::skiff}) {
         const auto walk = a_walk(5, ticks);
         const auto inside = play_struck(walk, k, false);
@@ -201,6 +210,13 @@ TEST(wide_fight_replay, a_free_eye_outside_the_ship_changes_the_picture_and_not_
         EXPECT_EQ(inside.marks, outside.marks) << "the hash at every mark";
         EXPECT_EQ(inside.state, outside.state);
         EXPECT_EQ(inside.where, outside.where);
+        // The eye was in use, and what it showed is another picture, however the fight ends.
+        EXPECT_TRUE(outside.was_free);
+        EXPECT_FALSE(inside.was_free);
+        EXPECT_NE(inside.early_picture, 0u);
+        // (A fleet far off may be out of both views, which are then the same empty sky: the eye
+        // shows something else in at least one of the kinds, whatever the fight does later.)
+        looked_elsewhere = looked_elsewhere || inside.early_picture != outside.early_picture;
         // (The picture and the length of a fight are those of a fight that is still going.)
         if (inside.done) {
             EXPECT_NE(inside.picture, outside.picture) << "it did look from somewhere else";
@@ -212,6 +228,7 @@ TEST(wide_fight_replay, a_free_eye_outside_the_ship_changes_the_picture_and_not_
     // count down: it was set every 50 ticks and still held at the marks, so the equal hashes above
     // are about it too.)
     EXPECT_TRUE(struck) << "the ship was struck in a fight";
+    EXPECT_TRUE(looked_elsewhere) << "the eye changed the picture while the fight was flown";
 }
 
 namespace {
