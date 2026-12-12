@@ -2094,6 +2094,8 @@ void combat_screen::count_time_covered(const screen_context& ctx, bool from_paus
 
 screen_action combat_screen::update(screen_context& ctx) {
     count_time_covered(ctx, paused_ != nullptr);
+    // (A tick of the game's clock into the frame, for the views from outside.)
+    frame_ticks_ = std::min(frame_ticks_ + 1, 4 * ticks_per_frame * ticks_per_skip);
     tell_of_hostilities();
     take_stars();
     sync_window();
@@ -2633,9 +2635,63 @@ void combat_screen::run_clock(screen_context& ctx) {
         clock_skip_ = 0;
     else if (++frame_clock_ >= ticks_per_frame) {
         frame_clock_ = 0;
+        note_frame_begins();
         frame();
+        note_frame_ran();
     }
     play_waiting(ctx);
+}
+
+void combat_screen::note_frame_begins() {
+    // (Where the bodies stand as the frame begins: the views from outside draw them on from there
+    // until the next frame, a frame late.)
+    if (sim_->wide() && assets_.cinematic && !assets_.cinematic->views.empty())
+        smoothed_.keep(sim_->wide()->world_ref());
+}
+
+void combat_screen::note_frame_ran() {
+    frame_ticks_ = 0;
+    frame_span_ = ticks_to_next_frame();
+}
+
+int combat_screen::ticks_to_next_frame() const {
+    // The clock of `run_clock`, run on from where it stands until it comes to a frame: the ticks it
+    // misses (one in seven) are ticks of the picture as any other.
+    int skip = clock_skip_, clock = frame_clock_, ticks = 0;
+    do {
+        ++ticks;
+        if (++skip >= ticks_per_skip)
+            skip = 0;
+        else if (++clock >= ticks_per_frame)
+            break;
+    } while (ticks < 2 * ticks_per_frame * ticks_per_skip);
+    return ticks;
+}
+
+frame_fraction combat_screen::frame_fraction_now() const {
+    return {std::min(frame_ticks_, frame_span_), frame_span_};
+}
+
+std::optional<combat::wide::vec> combat_screen::drawn_at(int index) const {
+    if (!sim_->wide() || index < 0 || index >= sim_->wide()->world_ref().count)
+        return std::nullopt;
+    const auto& b = sim_->wide()->world_ref().bodies[static_cast<std::size_t>(index)];
+    if (cinematic_now_ >= 0)
+        if (const auto shown =
+                smoothed_.blend(static_cast<std::size_t>(index), b, frame_fraction_now()))
+            return shown->at;
+    return b.at;
+}
+
+std::optional<combat::wide::mat> combat_screen::drawn_attitude(int index) const {
+    if (!sim_->wide() || index < 0 || index >= sim_->wide()->world_ref().count)
+        return std::nullopt;
+    const auto& b = sim_->wide()->world_ref().bodies[static_cast<std::size_t>(index)];
+    if (cinematic_now_ >= 0)
+        if (const auto shown =
+                smoothed_.blend(static_cast<std::size_t>(index), b, frame_fraction_now()))
+            return shown->facing;
+    return b.facing;
 }
 
 void combat_screen::pod_frame() {
@@ -3371,7 +3427,11 @@ void combat_screen::step_cinematic() {
     // (The camera stands while the ship breaks up, unless the view is the shot of its loss.)
     if (cinematic_now_ < 0 || !sim_->wide() || (exploding() && !cinematic_loss_))
         return;
-    const auto& world = sim_->wide()->world_ref();
+    auto& whole_world = sim_->wide()->world_ref();
+    // (The bodies are where the views from outside draw them, between the frames: the camera
+    // keeps to the ship as it is drawn. Put back as it was at the end of this function.)
+    const smoothed_places::scope drawn(whole_world, smoothed_, frame_fraction_now());
+    const auto& world = whole_world;
     const auto index = static_cast<std::size_t>(cinematic_now_);
     const auto& view = assets_.cinematic->views[index];
     const auto viewer = static_cast<std::size_t>(cinematic_viewer_);
@@ -3410,6 +3470,9 @@ void combat_screen::step_cinematic() {
     camera.step(now);
     sim_->wide()->set_free_eye(camera.eye());
     cinematic_moved_ = true;
+    // The dust goes by as the camera moves, at every tick of it and not at the frames' (a trail
+    // is as long as a frame's move, as the dust of the frames has it: 14 ticks of 3 frames).
+    move_dust_wide(false, 14, 3);
 }
 
 void combat_screen::flash_cinematic_viewer(int victim, bool shield) {
@@ -3436,6 +3499,9 @@ void combat_screen::draw_cinematic_scene(screen_context& ctx) {
     const auto& l = assets_.layout;
     const int across = l.space.width, down = l.space.height;
     const int viewer = cinematic_viewer_;
+    // (Every body is drawn where it is between the frames, as the camera was worked out about
+    // them; put back as it was when the picture is made.)
+    const smoothed_places::scope drawn(sim_->wide()->world_ref(), smoothed_, frame_fraction_now());
     const auto& look = viewer == 0 ? attitude_ : missile_attitude_;
     auto& dust = viewer == 0 ? dust_ : missile_dust_;
     const auto& stars = viewer == 0 ? stars_ : missile_stars_;

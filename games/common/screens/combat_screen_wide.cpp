@@ -120,7 +120,7 @@ void combat_screen::move_flown_wide() {
 
 /// The dust goes by as the eye of the view has moved, in whole units exactly (nothing wraps), and
 /// by what the speed would have carried it where the ship goes by without its body moving.
-void combat_screen::move_dust_wide(bool glide) {
+void combat_screen::move_dust_wide(bool glide, int trail_of, int trail_per) {
     const auto& l = assets_.layout;
     if (l.dust.count <= 0)
         return;
@@ -151,7 +151,7 @@ void combat_screen::move_dust_wide(bool glide) {
             return (now[k] - dust_at_[k] + glided[k]) * pace / 100;
         };
         auto& dust = viewpoint == 0 ? dust_ : missile_dust_;
-        dust.advance(moved(0), moved(1), moved(2));
+        dust.advance(moved(0), moved(1), moved(2), trail_of, trail_per);
     }
     dust_eye_ = viewpoint, dust_at_ = now;
 }
@@ -278,17 +278,19 @@ void combat_screen::draw_objects_wide_into(std::uint8_t* pixels, int stride, int
     // looked at without counting anything down, and without a ray.)
     view_of_frame unsettled;
     // (A cinematic view's camera moves every tick, the fight's frames come less often: between
-    // them the objects are taken again, from where the camera is now. So are they after a view
-    // has begun or ended, or the window has changed, between two frames: the fight is looked at
-    // as a frame looks at it only when a frame runs.)
-    const bool settled = !view_stale_ && !view_from_copy_ && view_.eye == eye && !cinematic_moved_;
+    // them the objects are taken again, from where the camera is now, and where the bodies are
+    // drawn between the frames (`smoothed_places`: the frame's own look has them where the frame
+    // left them). So are they after a view has begun or ended, or the window has changed, between
+    // two frames: the fight is looked at as a frame looks at it only when a frame runs.)
+    const bool outside = cinematic_moved_ || cinematic_now_ >= 0;
+    const bool settled = !view_stale_ && !view_from_copy_ && view_.eye == eye && !outside;
     if (!settled) {
         unsettled = look_out_wide(*sim_->wide(), {eye, &look, window}, false, false);
-        if ((cinematic_moved_ || view_from_copy_) && view_.eye == eye)
+        if ((outside || view_from_copy_) && view_.eye == eye)
             keep_frames_lights(unsettled);
         // (The ray was drawn once, in the frame's own view: it is kept in the ticks between.)
         // (Not when the view was begun between frames: that ray was shaped for the cockpit's window.)
-        if (cinematic_moved_ && !view_from_copy_ && view_.eye == eye)
+        if (outside && !view_from_copy_ && view_.eye == eye)
             unsettled.ray = view_.ray;
     }
     const view_of_frame& view = settled ? view_ : unsettled;

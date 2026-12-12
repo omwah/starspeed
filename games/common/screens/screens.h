@@ -38,6 +38,7 @@
 #include "games/common/screens/file_keys.h"
 #include "games/common/screens/hit_effects.h"
 #include "games/common/screens/instruments.h"
+#include "games/common/screens/smoothed_places.h"
 #include "games/common/screens/system_view_layout.h"
 #include "games/common/screens/talk_layout.h"
 #include "games/common/screens/trade_extras.h"
@@ -1403,6 +1404,13 @@ public:
     void next_cinematic();
     /// The eye of the camera of the view shown (none when no view is).
     std::optional<combat::wide::free_eye> cinematic_eye() const;
+    /// Where a view from outside draws body `index` now: a body that moved in the frame is drawn
+    /// that much of the way from where it stood at the frame before (see `smoothed_places`); any
+    /// other where it stands, as the cockpit draws every body. None for a number outside the
+    /// table, or in a fight of the original games.
+    std::optional<combat::wide::vec> drawn_at(int index) const;
+    /// The same for the way body `index` is turned (its `facing`).
+    std::optional<combat::wide::mat> drawn_attitude(int index) const;
 
     // ---- the automatic shots ---------------------------------------------------------------
     //
@@ -1860,7 +1868,8 @@ private:
     controls::flight_situation situation_wide() const;
     void steer_wide();
     void move_flown_wide();
-    void move_dust_wide(bool glide);
+    /// `trail_of` over `trail_per` is how many frames' length the dust's trails have of the move.
+    void move_dust_wide(bool glide, int trail_of = 1, int trail_per = 1);
     /// `advance` false looks without counting anything down in the fight (see `look_from_wide`).
     view_of_frame look_out_wide(combat::wide_fight& fight, const scene_eye& eye, bool rays,
                                 bool advance = true);
@@ -1940,6 +1949,18 @@ private:
     /// from a look that changes nothing of the fight.
     bool cinematic_moved_ = false;
     std::vector<cinematic_camera> cinematic_cameras_; ///< one for each of the layout's views
+    // The views from outside draw the bodies between the fight's frames, one frame late (see
+    // `smoothed_places`). The ticks of the game's clock go by at every update, and the frame that
+    // runs sets them to 0 and says how many ticks this one will last.
+    smoothed_places smoothed_;
+    int frame_ticks_ = 0, frame_span_ = 1;
+    /// How far through the frame the picture is, for the blending.
+    frame_fraction frame_fraction_now() const;
+    /// How many ticks the game's clock takes to run the next frame, from where it stands.
+    int ticks_to_next_frame() const;
+    /// Called as a frame of the fight is about to run, and after it.
+    void note_frame_begins();
+    void note_frame_ran();
     /// The views are possible in this fight at all (a layout with views, the wide world, a cockpit
     /// picture, the player has not turned them off).
     bool cinematic_possible() const;

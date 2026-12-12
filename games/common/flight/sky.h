@@ -95,8 +95,10 @@ public:
     void scatter(const options& o);
     int size() const { return static_cast<int>(specks_.size()); }
     /// The eye has moved by (dx, dy, dz): the specks move the other way, and one that leaves the
-    /// cube comes in at the other side.
-    void advance(int dx, int dy, int dz);
+    /// cube comes in at the other side. The trails are drawn from the move as `trail_of` over
+    /// `trail_per` of it (a move that is a part of a frame's, made for the picture between frames,
+    /// has the trail of the whole frame's).
+    void advance(int dx, int dy, int dz, int trail_of = 1, int trail_per = 1);
     /// The specks in front of `camera` that are not too near, appended to `out`. `square_pixels`
     /// as for `project_point`.
     void project(const matrix& camera, int focal, std::vector<speck>& out,

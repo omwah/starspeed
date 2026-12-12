@@ -193,8 +193,9 @@ void dust::scatter(const options& o) {
     }
 }
 
-void dust::advance(int dx, int dy, int dz) {
-    move_[0] = dx, move_[1] = dy, move_[2] = dz;
+void dust::advance(int dx, int dy, int dz, int trail_of, int trail_per) {
+    const int per = std::max(1, trail_per);
+    move_[0] = dx * trail_of / per, move_[1] = dy * trail_of / per, move_[2] = dz * trail_of / per;
     const int box = options_.box, mask = 2 * box - 1;
     const auto wrap = [&](int v, bool& moved) {
         const int w = ((v + box) & mask) - box;

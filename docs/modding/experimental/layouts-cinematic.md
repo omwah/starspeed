@@ -225,6 +225,22 @@ player's choice "automatic shots" is on and the views are not off.
 - **Drawing only.** The shots are the same views as the ones the pilot picks, only begun by the program: the fight
   (its state, saves and recordings) is the same with the shots and without them.
 
+## Smooth motion between the frames
+
+The fight runs a frame about every 4.7 ticks of the game's clock (a little over 13 a second), and the cockpit shows it
+at that pace: the ship and everything else move in steps, as in the original. A view from outside would show the same
+steps, with a camera that moves smoothly every tick over bodies that jump, so a view draws every body part of the way
+from where it stood at the frame before to where it stands at this frame, by the share of the frame's ticks that have
+gone by (the tick the clock skips counts as a tick). The camera is worked out from the bodies as they are drawn, so it
+keeps its place from the ship it follows. The dust that streaks past goes by as the camera moves, at every tick.
+
+- **One frame late.** The picture shows the fight as it was one frame before, about 77 milliseconds. Nothing but the
+  picture is late: the sights, the guns, the flash of a blow and the sounds are as they are.
+- **Only what moved.** A body that appeared in the frame, was removed, or was set down somewhere else (a launch, a
+  recall into a bay) is drawn where it stands. So is a body that turned by more than a third of a turn in the frame.
+- **Drawing only.** The fight's state, saves and recordings are the same with the views and without them. The
+  cockpit is not smoothed: it is drawn exactly as it always was.
+
 ## The free camera
 
 `free` is a camera the pilot moves round the ship without being tied to it, with the thrusters' keys. It is a last step
