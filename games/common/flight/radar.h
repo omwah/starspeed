@@ -98,6 +98,9 @@ public:
     /// Whether a thing with wide offsets is within the radar's range (as `draw_contact_wide` does
     /// not leave it out); a thing to be clamped is drawn whether it is or not.
     bool sees(const contact_wide& c) const;
+    /// Whether `sees` at the radar's longest range (level 8), whatever level it is set to: the
+    /// range of "near" that does not depend on how the player has zoomed.
+    bool sees_at_longest(const contact_wide& c) const;
     /// One thing with wide offsets: one beyond the radar's range on any axis is out of sight (it is
     /// not drawn); the others are narrowed and drawn as `draw_contact` does.
     void draw_contact_wide(radar_canvas& out, const flight_math& math, const matrix& camera,

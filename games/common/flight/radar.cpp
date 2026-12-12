@@ -127,6 +127,12 @@ bool radar::sees(const contact_wide& c) const {
     return long_distance(c.dx, long_distance(c.dy, c.dz)) <= reach_max;
 }
 
+bool radar::sees_at_longest(const contact_wide& c) const {
+    radar longest = *this;
+    longest.level_ = highest_level;
+    return longest.sees(c);
+}
+
 void radar::draw_contact_wide(radar_canvas& out, const flight_math& math, const matrix& camera,
                               const contact_wide& far_c) const {
     contact_wide c = far_c;

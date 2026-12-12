@@ -30,9 +30,13 @@ has no words.)
 - The camera is worked out each tick from whole numbers and changes only what is drawn: the fight, its saved state and its
   recordings are the same with a view shown and without.
 
-Not yet: the Settings lines for the choice between steer and look only and for the shots that come by themselves, the
-shots themselves (`auto`), the free camera and the docking ports' `camera`. A pack that gives these keys is read in full,
-and its fights show only the views the key reaches.
+- The shots that come by themselves (`auto`) are shown for `launch`, `recall_home`, `arrive`, `docked` and `destroyed`;
+  what each one means, and when a shot does not begin, is under [Automatic shots](#automatic-shots). `dock_approach` is
+  read and kept, and nothing shows it yet.
+
+Not yet: the Settings lines for the choice between steer and look only and for the shots that come by themselves (the
+program has the two choices, kept in memory with their defaults, but no menu line or settings key for them yet), the free camera and the docking
+ports' `camera`. A pack that gives these keys is read in full, and its fights show only what is listed above.
 
 - A pack without the file has no cinematic views, no key for them and no Settings line: nothing changes.
 - Only a game whose fights are flown in the wide world may have the file (`rules/fight_world.json` says
@@ -152,10 +156,48 @@ pilot had. Each entry is `{"on": <event>, "seconds": <whole seconds>}`; `seconds
 - `"seconds": 0` means for as long as the event lasts, and is only for `docked` and `dock_approach`; the other events
   last no time, so they need a time.
 - A view names an event once. Two views for the same ship that name the same event: the first in the list is used.
-- Any flying or fighting key ends an automatic shot at once, and that key does what it always does.
+- Any flying or fighting key ends an automatic shot at once, and that key does what it always does. So do the cinematic
+  key (the cycle goes on from the view the pilot had), Space and V.
 - An automatic shot does not start while the pilot flies a craft (except for a craft's own view) or while a hostile
   ship is within the radar's range, except for `destroyed`.
 - The player can turn automatic shots off in Settings.
+
+### What the program does today
+
+Each event is shown from the moment it happens in the fight, in a fight of the wide world with a cockpit picture, if the
+player's choice "automatic shots" is on and the views are not off.
+
+| Event | When the program takes it to have happened |
+|---|---|
+| `launch` | a craft has left the bay (the launch keys), whether or not the pilot flies it. A view for the ship is shown if the ship is still flown, a view for the craft if the pilot now flies the craft (a view `for` `both` is either) |
+| `recall_home` | a recalled craft is in its bay and taken aboard |
+| `arrive` | the ship has come out of the drive into a system and stands (the end of the drive's way in). Nothing is shown while the ship is in the drive or coming in, nor when a meeting or a warning has the cockpit |
+| `docked` | the ship has docked at a docking place of the system's bodies. With `seconds` 0 the shot lasts while the ship stays docked, and ends when it leaves the dock |
+| `destroyed` | the ship is breaking up (see below) |
+| `dock_approach` | not shown: docking approaches are not read by the program yet, so no shot is made for it |
+
+- **How long.** `seconds` are whole seconds at the game's tick rate (a shot of 4 seconds at 70 ticks a second is shown for
+  280 ticks, counting the tick it begins in). A page over the cockpit (the pause menu, the chart, the Settings) stops the
+  count, as it stops the camera, and the shot goes on after it. When the shot ends the view the pilot had comes back
+  (the ordinary view, if the pilot had none), also when a flying key ended it.
+- **Which view.** The first view in the file that names the event in `auto` and is for what is flown at that moment.
+- **Hostiles.** No shot begins (other than `destroyed`) while a hostile ship is within the longest range of the radar,
+  whatever the player has zoomed it to: a ship of the species met (not one that is leaving the fight) that the
+  radar would show at its widest level. A hostile that comes while a shot is shown does not end it. An event that
+  is not shown (a hostile is near, the setting is off, there is no view) is not kept: it is not shown later.
+- **One at a time.** While a shot is shown no other begins; only the loss of the ship goes over a shot. An event
+  is shown once. A shot goes over a view the pilot picked with the cinematic key and gives it back.
+- **The loss of the ship.** When the ship breaks up the `destroyed` view is shown from the camera's motion at that
+  moment on (an orbit goes on turning round the wreck, a fixed camera stays fixed), over whatever was shown. The
+  fight is not run while the ship breaks up, so the state of the fight is the same with and without the shot. Where the shot is
+  longer than the breaking up (48 frames, about 3 seconds), the cockpit is left when the shot is over, not before: the
+  game goes on to its usual end (the next page, or the way out of the fight) the same way, only later by the rest of the
+  shot. Nothing in the fight is held; the fight stands as it ended. A game with no view for `destroyed`, or with
+  the setting off, has the breaking up as it was.
+- **The drive.** While the ship is in the drive only the stars are drawn and no camera is made for it: the tug is not
+  drawn against the streaking stars (the plan for that is open), so `arrive` is shown when the ship has come out.
+- **Drawing only.** The shots are the same views as the ones the pilot picks, only begun by the program: the fight
+  (its state, saves and recordings) is the same with the shots and without them.
 
 ## The free camera
 

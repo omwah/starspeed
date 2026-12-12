@@ -758,3 +758,27 @@ TEST(radar, a_thing_is_seen_within_the_range_on_every_axis_and_by_the_distance_e
     c.dx = 10000, c.dy = 0, c.dz = 0;
     EXPECT_TRUE(r.sees(c));
 }
+
+TEST(radar, the_longest_range_sees_what_any_zoom_would_not_and_leaves_the_zoom_alone) {
+    radar::contact_wide c;
+    c.dx = 10000;
+    for (int step = 0; step < 3; ++step) {
+        radar r;
+        r.set_pace(150); // (the range follows the fittings and the pace in every level)
+        for (int i = 0; i < step; ++i)
+            r.zoom_out();
+        const int level = r.level();
+        EXPECT_TRUE(r.sees_at_longest(c)) << "level " << level;
+        EXPECT_EQ(r.level(), level) << "the radar was not zoomed";
+    }
+    radar r;
+    c.dx = 16384;
+    EXPECT_TRUE(r.sees_at_longest(c));
+    c.dx = 16385;
+    EXPECT_FALSE(r.sees_at_longest(c));
+    c.dx = 12000, c.dy = 12000, c.dz = 0;
+    EXPECT_FALSE(r.sees_at_longest(c)) << "(the distance is the estimate's, as at any level)";
+    radar::contact_wide none;
+    none.dx = 300000000000ll;
+    EXPECT_FALSE(r.sees_at_longest(none));
+}

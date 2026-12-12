@@ -527,6 +527,8 @@ void combat_screen::begin_explosion() {
     impact_shake_.step = 0;
     impact_shake_.sign_x = impact_shake_.sign_y = 1;
     view_stale_ = true;
+    // The loss is shown from outside where the game has a view for it.
+    begin_shot({cinematic_event::destroyed, -1});
 }
 
 void combat_screen::death_frame() {
@@ -563,14 +565,19 @@ screen_action combat_screen::death_step(screen_context& ctx) {
     // (No order is taken: the burst is seen out, on the game's clock, and the cockpit is left.)
     if (assets_.cockpit)
         blink_.step();
-    if (++clock_skip_ >= ticks_per_skip)
+    // The shot of the loss is seen out: when the breaking up is over (the fight is not run in it,
+    // and stays as it is) the cockpit is left when the shot is.
+    const auto shot_of_loss = [this] { return cinematic_loss_ && cinematic_now_ >= 0; };
+    if (dying_ >= death_frames && shot_of_loss()) {
+        // (Nothing moves but the camera.)
+    } else if (++clock_skip_ >= ticks_per_skip)
         clock_skip_ = 0;
     else if (++frame_clock_ >= ticks_per_frame) {
         frame_clock_ = 0;
         death_frame();
     }
     play_waiting(ctx);
-    if (dying_ < death_frames)
+    if (dying_ < death_frames || shot_of_loss())
         return screen_action::none();
     palette_.restore(ctx.renderer);
     if (!practice_ && assets_.on_destroyed)
@@ -1303,6 +1310,9 @@ void combat_screen::frame() {
         ship.top_speed = coming_in_speed;
         flight::accelerate(ship, coming_in_low_speed, ticks_per_frame);
         sim_->set_speed(0, --coming_in_ == 0 ? std::int16_t{0} : ship.speed);
+        // (Out of the drive in the system: the ship stands.)
+        if (coming_in_ == 0)
+            note_cinematic_event(cinematic_event::arrive);
         return;
     }
     apply_engines();
@@ -1403,8 +1413,10 @@ void combat_screen::frame() {
         case combat::event::kind::craft_docked:
             // A craft recalled is in its bay: back in the store.
             take_aboard(e.value, 1);
+            note_cinematic_event(cinematic_event::recall_home);
             break;
         case combat::event::kind::docked: {
+            note_cinematic_event(cinematic_event::docked, e.value);
             // The ship is at a docking place of the system's scenery: said where the pack words it
             // (the body's own words, if it has them, before the pack's).
             std::string said = assets_.docked;
@@ -2031,6 +2043,7 @@ void combat_screen::launch(int type) {
         // A kamikaze or a fighter is flown by the pilot from the moment it leaves.
         if (sim_->at(made).kind == 0)
             fly_missile(made);
+        note_cinematic_event(cinematic_event::launch);
     }
 }
 
@@ -2126,8 +2139,11 @@ screen_action combat_screen::update(screen_context& ctx) {
         if (cinematic_now_ >= 0 && !exploding() &&
             (cinematic_blocked() || sim_->viewpoint() != cinematic_viewer_))
             end_cinematic();
+        answer_cinematic_events();
         if (!std::exchange(cinematic_fresh_, false))
             step_cinematic();
+        if (shot_over())
+            end_automatic();
         settle_view();
     }
     return action;
@@ -3143,8 +3159,12 @@ bool combat_screen::cinematic_looks_only() const {
 }
 
 bool combat_screen::show_cinematic(int index, bool automatic) {
+    return begin_cinematic(index, automatic, false);
+}
+
+bool combat_screen::begin_cinematic(int index, bool automatic, bool loss) {
     if (!cinematic_possible() || index < 0 ||
-        index >= static_cast<int>(assets_.cinematic->views.size()) || exploding() ||
+        index >= static_cast<int>(assets_.cinematic->views.size()) || (exploding() && !loss) ||
         cinematic_blocked())
         return false;
     const auto& view = assets_.cinematic->views[static_cast<std::size_t>(index)];
@@ -3160,6 +3180,10 @@ bool combat_screen::show_cinematic(int index, bool automatic) {
     cinematic_auto_ = automatic;
     cinematic_viewer_ = sim_->viewpoint();
     cinematic_ticks_ = 0;
+    // (A shot of an event sets what it is for after this; any other has no time and no event.)
+    cinematic_before_ = -1;
+    cinematic_timed_ = false;
+    cinematic_loss_ = loss;
     // (The eye has jumped: the dust does not follow the jump, and what was seen is seen anew.)
     dust_eye_ = -1;
     view_stale_ = true;
@@ -3175,6 +3199,9 @@ void combat_screen::end_cinematic() {
     cinematic_auto_ = false;
     cinematic_fresh_ = false;
     cinematic_moved_ = false;
+    cinematic_before_ = -1;
+    cinematic_timed_ = false;
+    cinematic_loss_ = false;
     if (sim_->wide())
         sim_->wide()->clear_free_eye();
     dust_eye_ = -1;
@@ -3183,10 +3210,105 @@ void combat_screen::end_cinematic() {
 
 void combat_screen::note_flying() {
     if (cinematic_now_ >= 0 && cinematic_auto_)
-        end_cinematic();
+        end_automatic();
+}
+
+void combat_screen::end_automatic() {
+    const int back = cinematic_before_;
+    end_cinematic();
+    // (The view the pilot had comes back if it can be shown still.)
+    if (back >= 0)
+        show_cinematic(back);
+}
+
+void combat_screen::note_cinematic_event(cinematic_event what, int body) {
+    if (assets_.cinematic && !assets_.cinematic->views.empty())
+        cinematic_notes_.push_back({what, body});
+}
+
+std::optional<cinematic_event> combat_screen::cinematic_shot_event() const {
+    if (cinematic_now_ < 0 || !cinematic_auto_ || !cinematic_timed_)
+        return std::nullopt;
+    return cinematic_event_;
+}
+
+bool combat_screen::hostile_near() const {
+    const auto* const wide = sim_->wide();
+    if (!wide || assets_.empty || !assets_.species)
+        return false;
+    // (The ships of the enemy species that are not leaving the fight, as the readout counts them,
+    // within the longest range of the radar whatever the player has zoomed it to.)
+    for (int i = 1; i < sim_->count(); ++i) {
+        const auto o = sim_->at(i);
+        if (o.state() == 0 || !is_enemy_ship(o) || (o.owner & 0x80))
+            continue;
+        const auto d = wide->from_eye(0, i);
+        flight::radar::contact_wide c;
+        c.dx = d[0], c.dy = d[1], c.dz = d[2];
+        if (radar_.sees_at_longest(c))
+            return true;
+    }
+    return false;
+}
+
+bool combat_screen::begin_shot(const cinematic_note& n) {
+    const bool loss = n.what == cinematic_event::destroyed;
+    // (Nothing shows a docking's approach yet: the event is read and kept.)
+    if (!cinematic_possible() || n.what == cinematic_event::dock_approach)
+        return false;
+    if (assets_.cinematic_chosen && !assets_.cinematic_chosen->automatic)
+        return false;
+    // One shot at a time; only the loss of the ship goes over one, and is shown with a hostile near.
+    if (cinematic_now_ >= 0 && cinematic_auto_ && !loss)
+        return false;
+    if (!loss && hostile_near())
+        return false;
+    const auto& views = assets_.cinematic->views;
+    for (std::size_t i = 0; i < views.size(); ++i) {
+        if (!cinematic_fits(views[i]))
+            continue;
+        const auto at = std::find_if(views[i].autos.begin(), views[i].autos.end(),
+                                     [&](const auto& t) { return t.on == n.what; });
+        if (at == views[i].autos.end())
+            continue;
+        // (The view the pilot picked is covered by the shot, and comes back after it.)
+        const int before = !loss && cinematic_now_ >= 0 && !cinematic_auto_ ? cinematic_now_ : -1;
+        if (!begin_cinematic(static_cast<int>(i), true, loss))
+            return false;
+        cinematic_before_ = before;
+        cinematic_timed_ = true;
+        cinematic_event_ = n.what;
+        cinematic_event_body_ = n.body;
+        cinematic_limit_ = at->seconds * (assets_.cinematic_chosen
+                                              ? std::max(1, assets_.cinematic_chosen->ticks_per_second)
+                                              : cinematic_camera::default_ticks_per_second);
+        return true;
+    }
+    return false;
+}
+
+bool combat_screen::shot_over() const {
+    if (cinematic_now_ < 0 || !cinematic_auto_ || !cinematic_timed_)
+        return false;
+    if (cinematic_limit_ > 0)
+        return cinematic_ticks_ > cinematic_limit_;
+    // (As long as the event lasts: the ship stays docked.)
+    if (cinematic_event_ == cinematic_event::docked && sim_->wide())
+        return !sim_->wide()->world_ref().is_docked(cinematic_event_body_);
+    return true;
+}
+
+void combat_screen::answer_cinematic_events() {
+    const auto notes = std::exchange(cinematic_notes_, {});
+    for (const auto& n : notes)
+        if (begin_shot(n))
+            break;
 }
 
 void combat_screen::next_cinematic() {
+    // (A shot by itself is left first: the key goes on from the view the pilot had.)
+    if (cinematic_now_ >= 0 && cinematic_auto_)
+        end_automatic();
     const auto cycle = cinematic_cycle();
     if (cycle.empty())
         return;
@@ -3210,7 +3332,8 @@ std::optional<combat::wide::free_eye> combat_screen::cinematic_eye() const {
 }
 
 void combat_screen::step_cinematic() {
-    if (cinematic_now_ < 0 || !sim_->wide() || exploding())
+    // (The camera stands while the ship breaks up, unless the view is the shot of its loss.)
+    if (cinematic_now_ < 0 || !sim_->wide() || (exploding() && !cinematic_loss_))
         return;
     const auto& world = sim_->wide()->world_ref();
     const auto index = static_cast<std::size_t>(cinematic_now_);

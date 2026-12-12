@@ -1404,6 +1404,27 @@ public:
     /// The eye of the camera of the view shown (none when no view is).
     std::optional<combat::wide::free_eye> cinematic_eye() const;
 
+    // ---- the automatic shots ---------------------------------------------------------------
+    //
+    // A view's `auto` names the events that show it by itself: a craft launched (`launch`) or
+    // taken back in (`recall_home`), the ship out of the drive in a system (`arrive`), docked
+    // (`docked`) or lost (`destroyed`; `dock_approach` is read and kept, and nothing shows it
+    // yet). An event noted in a tick is answered at the end of that tick: the first view whose
+    // `auto` names it and that is for what is flown shows for its seconds (whole seconds of the
+    // game's tick rate; `docked`: as long as the ship stays docked), and then the view the pilot
+    // had comes back (or the ordinary view). Only with the player's `automatic` choice on and the
+    // views not off. Not while a hostile ship is within the radar's longest range (a loss is
+    // shown whatever is near), not while another shot is shown (a loss replaces it), and one the
+    // pilot picked is only covered, and comes back. It is drawing only: the fight and its hash
+    // are the same with and without.
+
+    /// `what` has happened (`body`: the scenery body a docking is at, where it matters).
+    void note_cinematic_event(cinematic_event what, int body = -1);
+    /// What the automatic shot shown is for (none: none is shown, or one begun by `show_cinematic`).
+    std::optional<cinematic_event> cinematic_shot_event() const;
+    /// A hostile ship is within the radar's longest range (what keeps the shots away).
+    bool hostile_near() const;
+
 private:
     /// Puts the enemy colours of ships that are fading from sight at their levels.
     void fade_enemy_colours();
@@ -1931,6 +1952,28 @@ private:
     /// A flying key or order (the throttle, a launch, a turn) was given: it ends a shot that came
     /// by itself.
     void note_flying();
+    /// What an event of the fight did to the shots (see `note_cinematic_event`).
+    struct cinematic_note {
+        cinematic_event what;
+        int body;
+    };
+    std::vector<cinematic_note> cinematic_notes_; ///< noted this tick, not yet answered
+    int cinematic_before_ = -1;     ///< the view the pilot had under the shot shown, or -1
+    int cinematic_limit_ = 0;       ///< ticks the shot lasts (0: while the event lasts)
+    bool cinematic_timed_ = false;  ///< the shot shown is of an event (it has a time or a state)
+    cinematic_event cinematic_event_ = cinematic_event::launch;
+    int cinematic_event_body_ = -1; ///< where the docking is
+    bool cinematic_loss_ = false;   ///< the shot shown is of the loss of the ship
+    /// Shows view `index` (see `show_cinematic`); `loss` allows it while the ship breaks up.
+    bool begin_cinematic(int index, bool automatic, bool loss);
+    /// Answers the events noted this tick, and ends a shot that is over.
+    void answer_cinematic_events();
+    /// Shows the first view of `n.what` that fits, if the shots may begin now.
+    bool begin_shot(const cinematic_note& n);
+    /// The shot shown is over (its time is up, or the event is over).
+    bool shot_over() const;
+    /// Ends the shot shown and brings back the view the pilot had under it.
+    void end_automatic();
     std::vector<int> indicator_values_; ///< what the panel's lamps read this frame
     std::vector<flight::turn_rates> pending_;
 };
