@@ -8,7 +8,12 @@ with gamepad buttons beside them. A game may give some actions other keys; [The 
 
 **F3** shows or hides the frame-time readout over the window: the path that draws, the frame time (average and worst of the last
 second) with the frames per second (counted from the times of the frames of that second; a dash until there are two), and the
-split between simulation, drawing and present. It is the program's own key, not an action: it cannot be rebound, the game never
+split between simulation, drawing and present. Two more lines count the game's ticks over the last second: the ticks run, the
+pictures presented, the ticks never drawn (a pass of the loop that runs two ticks or more shows only the last, which looks like a
+judder in smooth motion: a display that presents at 60 Hz, or a picture that takes longer than 14.3 ms, does it), and the longest
+gap between two presented pictures in milliseconds. Starting the game with the environment variable `STARSPEED_TICK_STATS=1`
+also writes those four numbers to the standard error stream once a second (`ticks 70/s, frames 60/s, never drawn 10/s, longest
+gap 20.1 ms`), with or without the readout, so a player can capture them; counting changes nothing in the game. F3 is the program's own key, not an action: it cannot be rebound, the game never
 sees it, and it is not part of a recording.
 
 ## Changing the keys

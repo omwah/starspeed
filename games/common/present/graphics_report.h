@@ -65,4 +65,44 @@ private:
     std::deque<sample> samples_;
 };
 
+/// Whether the environment variable STARSPEED_TICK_STATS asks for the tick statistics on the
+/// standard error stream: only the value "1" does.
+bool tick_stats_wanted(const char* environment_value);
+
+/// How the simulation's ticks met the pictures of the last second, for the readout and the log. The
+/// simulation runs 70 ticks a second whatever the display does; a pass of the main loop that runs
+/// two ticks or more draws only the last of them, and the others are never seen (in smooth motion,
+/// a judder). This only counts: it changes nothing in the game.
+class tick_meter {
+public:
+    /// One pass of the loop, whose picture was presented at `now` (nanoseconds) after `ticks` ticks
+    /// had been run for it.
+    void add(std::uint64_t now, int ticks);
+    void clear();
+    bool empty() const { return samples_.empty(); }
+
+    /// Over the last second: the ticks run, the pictures presented, the ticks never drawn (the ticks
+    /// of each pass but the one that is drawn), and the longest time between two presents in ms (0
+    /// before a second one).
+    int ticks_run() const;
+    int frames() const;
+    int never_drawn() const;
+    double longest_gap_ms() const;
+
+    /// The readout's two lines (each under 40 characters); empty before a first picture.
+    std::string text_lines() const;
+    /// The one line of the log: "ticks N/s, frames N/s, never drawn N/s, longest gap X ms".
+    std::string log_line() const;
+
+private:
+    struct sample {
+        std::uint64_t at;
+        int ticks;
+        std::uint64_t gap; // from the picture before it (0 for the first)
+    };
+    std::deque<sample> samples_;
+    std::uint64_t last_at_ = 0;
+    bool has_last_ = false;
+};
+
 } // namespace starspeed::games::present

@@ -870,6 +870,16 @@ int launch(int argc, char** argv) {
     // The frame-time readout (F3): off, it costs no clock reads.
     games::present::frame_meter meter;
     bool metering = false;
+    // How many ticks were run and never drawn (the readout's last lines; with STARSPEED_TICK_STATS=1
+    // also written once a second to the standard error stream). It only counts.
+    games::present::tick_meter ticks_meter;
+    const bool tick_stats = games::present::tick_stats_wanted(std::getenv("STARSPEED_TICK_STATS"));
+    const auto now_ns = [] {
+        return static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(
+                                              std::chrono::steady_clock::now().time_since_epoch())
+                                              .count());
+    };
+    std::uint64_t tick_stats_told = 0;
 
     (*plat)->set_audio_source(&mixed);
     // What changes in the settings while the game runs. (The window is left as it is until its settings change: the
@@ -931,6 +941,7 @@ int launch(int argc, char** argv) {
                 if (e.pressed && !e.repeat) {
                     metering = !metering;
                     meter.clear();
+                    ticks_meter.clear();
                     if (!metering)
                         (*plat)->set_overlay({});
                 }
@@ -946,7 +957,7 @@ int launch(int argc, char** argv) {
 
         const auto now = std::chrono::steady_clock::now();
         const auto since_last = std::chrono::duration_cast<std::chrono::nanoseconds>(now - last);
-        simulation.advance(since_last);
+        const int ticks_run = simulation.advance(since_last);
         last = now;
         if (gpu && !gpu_loss_told && gpu->lost()) {
             gpu_loss_told = true;
@@ -969,9 +980,14 @@ int launch(int argc, char** argv) {
             meter.add(static_cast<std::uint64_t>(now.time_since_epoch().count()),
                       static_cast<std::uint64_t>(since_last.count()), ns(now, after_simulation),
                       ns(after_simulation, after_drawing), ns(after_drawing, after_present));
+            ticks_meter.add(static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(
+                                                           after_present.time_since_epoch())
+                                                           .count()),
+                            ticks_run);
             std::vector<std::string> lines;
-            const auto text =
-                meter.text_lines(games::present::graphics_path(gpu.get(), software_why));
+            auto text = meter.text_lines(games::present::graphics_path(gpu.get(), software_why));
+            if (const auto more = ticks_meter.text_lines(); !more.empty())
+                text += "\n" + more;
             // (A line is cut to the picture's width: the readout's letters are 8 pixels wide.)
             const std::size_t across =
                 frame.width > 16 ? static_cast<std::size_t>(frame.width - 8) / 8 : 1;
@@ -987,6 +1003,16 @@ int launch(int argc, char** argv) {
         } else if (auto r = (*plat)->present(session.draw()); !r) {
             std::fprintf(stderr, "%s\n", r.error().message.c_str());
             return 1;
+        }
+        if (tick_stats) {
+            const auto at = now_ns();
+            if (!metering)
+                ticks_meter.add(at, ticks_run);
+            if (at - tick_stats_told >= 1'000'000'000) {
+                tick_stats_told = at;
+                if (!ticks_meter.empty())
+                    std::fprintf(stderr, "%s\n", ticks_meter.log_line().c_str());
+            }
         }
         std::this_thread::sleep_for(std::chrono::milliseconds(2));
     }

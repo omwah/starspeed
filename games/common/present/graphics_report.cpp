@@ -134,4 +134,63 @@ std::string frame_meter::text_lines(std::string_view path) const {
     return out;
 }
 
+bool tick_stats_wanted(const char* environment_value) {
+    return environment_value && std::string_view(environment_value) == "1";
+}
+
+void tick_meter::add(std::uint64_t now, int ticks) {
+    samples_.push_back({now, ticks, has_last_ && now >= last_at_ ? now - last_at_ : 0});
+    last_at_ = now;
+    has_last_ = true;
+    while (!samples_.empty() && now - samples_.front().at > second_ns)
+        samples_.pop_front();
+}
+
+void tick_meter::clear() {
+    samples_.clear();
+    has_last_ = false;
+}
+
+int tick_meter::ticks_run() const {
+    int sum = 0;
+    for (const auto& s : samples_)
+        sum += s.ticks;
+    return sum;
+}
+
+int tick_meter::frames() const {
+    return static_cast<int>(samples_.size());
+}
+
+int tick_meter::never_drawn() const {
+    int sum = 0;
+    for (const auto& s : samples_)
+        sum += std::max(s.ticks - 1, 0);
+    return sum;
+}
+
+double tick_meter::longest_gap_ms() const {
+    std::uint64_t worst = 0;
+    for (const auto& s : samples_)
+        worst = std::max(worst, s.gap);
+    return ms(worst);
+}
+
+std::string tick_meter::text_lines() const {
+    if (samples_.empty())
+        return {};
+    char line[160];
+    std::snprintf(line, sizeof line, "ticks %d/s  frames %d/s\nnever drawn %d/s  gap %.1f ms",
+                  ticks_run(), frames(), never_drawn(), longest_gap_ms());
+    return line;
+}
+
+std::string tick_meter::log_line() const {
+    char line[160];
+    std::snprintf(line, sizeof line,
+                  "ticks %d/s, frames %d/s, never drawn %d/s, longest gap %.1f ms", ticks_run(),
+                  frames(), never_drawn(), longest_gap_ms());
+    return line;
+}
+
 } // namespace starspeed::games::present

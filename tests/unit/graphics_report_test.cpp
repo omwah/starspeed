@@ -175,3 +175,69 @@ TEST(GraphicsReport, TextIsCutToAWidthInTheFontsOwnGlyphsWithDots) {
     EXPECT_EQ(ellipsize_to_width("WWWWWWWW", font, width("..")), "..");
     EXPECT_EQ(ellipsize_to_width("WWWWWWWW", font, 2), "");
 }
+
+TEST(TickMeter, CountsTicksRunFramesNeverDrawnAndTheLongestGap) {
+    constexpr std::uint64_t ms = 1'000'000;
+    tick_meter meter;
+    EXPECT_TRUE(meter.empty());
+    EXPECT_TRUE(meter.text_lines().empty());
+    EXPECT_EQ(meter.ticks_run(), 0);
+    EXPECT_DOUBLE_EQ(meter.longest_gap_ms(), 0);
+    // One tick a picture: every tick drawn. (The first picture has no gap before it.)
+    meter.add(1000 * ms, 1);
+    meter.add(1014 * ms, 1);
+    EXPECT_EQ(meter.ticks_run(), 2);
+    EXPECT_EQ(meter.frames(), 2);
+    EXPECT_EQ(meter.never_drawn(), 0);
+    EXPECT_DOUBLE_EQ(meter.longest_gap_ms(), 14.0);
+    // Two ticks in a pass: one is never drawn; three: two are.
+    meter.add(1042 * ms, 2);
+    EXPECT_EQ(meter.never_drawn(), 1);
+    EXPECT_DOUBLE_EQ(meter.longest_gap_ms(), 28.0);
+    meter.add(1060 * ms, 3);
+    EXPECT_EQ(meter.ticks_run(), 7);
+    EXPECT_EQ(meter.frames(), 4);
+    EXPECT_EQ(meter.never_drawn(), 3);
+    EXPECT_DOUBLE_EQ(meter.longest_gap_ms(), 28.0);
+    // A pass with no tick draws a picture and never leaves a tick undrawn.
+    meter.add(1070 * ms, 0);
+    EXPECT_EQ(meter.ticks_run(), 7);
+    EXPECT_EQ(meter.frames(), 5);
+    EXPECT_EQ(meter.never_drawn(), 3);
+    EXPECT_EQ(meter.log_line(), "ticks 7/s, frames 5/s, never drawn 3/s, longest gap 28.0 ms");
+    EXPECT_EQ(meter.text_lines(), "ticks 7/s  frames 5/s\nnever drawn 3/s  gap 28.0 ms");
+    meter.clear();
+    EXPECT_TRUE(meter.empty());
+    meter.add(5000 * ms, 1);
+    EXPECT_DOUBLE_EQ(meter.longest_gap_ms(), 0) << "clearing forgets the picture before";
+}
+
+TEST(TickMeter, TheNumbersAreOfTheLastSecondOnly) {
+    constexpr std::uint64_t ms = 1'000'000;
+    tick_meter meter;
+    meter.add(1000 * ms, 3);
+    meter.add(1100 * ms, 2);
+    EXPECT_EQ(meter.ticks_run(), 5);
+    EXPECT_EQ(meter.never_drawn(), 3);
+    EXPECT_DOUBLE_EQ(meter.longest_gap_ms(), 100.0);
+    // A second and a bit on, those passes no longer count (the gap that ended in the first
+    // picture held still does).
+    meter.add(2200 * ms, 1);
+    meter.add(2214 * ms, 1);
+    EXPECT_EQ(meter.ticks_run(), 2);
+    EXPECT_EQ(meter.frames(), 2);
+    EXPECT_EQ(meter.never_drawn(), 0);
+    EXPECT_DOUBLE_EQ(meter.longest_gap_ms(), 1100.0);
+    // And once that is a second old too, it is gone.
+    meter.add(3300 * ms, 1);
+    EXPECT_EQ(meter.frames(), 1);
+    EXPECT_DOUBLE_EQ(meter.longest_gap_ms(), 1086.0);
+}
+
+TEST(TickMeter, OnlyTheValueOneAsksForTheLog) {
+    EXPECT_TRUE(tick_stats_wanted("1"));
+    EXPECT_FALSE(tick_stats_wanted(nullptr));
+    EXPECT_FALSE(tick_stats_wanted(""));
+    EXPECT_FALSE(tick_stats_wanted("0"));
+    EXPECT_FALSE(tick_stats_wanted("yes"));
+}
