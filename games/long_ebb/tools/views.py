@@ -1,10 +1,14 @@
 """The rooms seen in perspective: the title, the ending's scenes (built in ending_art.py), the four terrains of the
-conversations and the four speakers. Three halls and their speakers are built in files of their
+conversations and the four speakers. The title is the ark of ark_mk2.py with her sails stowed, the tug of the
+game's own model (models/tug.glb) off her stern, and over them the seven suns of the Shoal, each the cockpit's
+picture of it, standing as the chart has the seven systems seen from Harbour's side (SKY, below). Three halls and their speakers are built in files of their
 own (vellid.py, orrow.py, sesh.py); the bridge is built here and its Warden in warden.py. Each of
 those files says how many frames its speaker has. rooms.py runs these; see its usage.
 A terrain is 1920 x 680; a speaker's frame is the 640 x 640 part of it that places.TALK names,
 rendered alone with the terrain's own light."""
+import json
 import math
+import os
 
 import bpy
 
@@ -162,40 +166,99 @@ def ark(at, size, rot=(0, 0, 0), sails=False):
     return S.ark(at, size, rot, sails=sails, shine=0.6 if sails else 0.0)
 
 
+# How each part of the tug's model is seen, by the name of its colour (tools/ships_colours.json): painted
+# plate (roughness, how much of it is worn to `wear`), bare metal (roughness, metal) or a light (strength).
+TUG_LOOKS = {
+    "tug_paint": ("paint", 0.55, 0.5), "tug_rust": ("paint", 0.7, 0.62), "human_white": ("paint", 0.5, 0.6),
+    "human_hazard": ("paint", 0.5, 0.62), "human_signal": ("paint", 0.5, 0.66),
+    "tug_steel": ("metal", 0.4, 0.8), "human_grey": ("metal", 0.5, 0.6), "human_dark": ("metal", 0.7, 0.3),
+    "tug_tank": ("metal", 0.3, 0.7),
+    "tug_cabin": ("light", 1.4), "tug_burn": ("light", 4.0), "tug_core": ("light", 2.5), "tug_go": ("light", 5.0),
+    "human_lamp": ("light", 2.2),
+}
+TUG_LENGTH = 43.3  # the model's, in metres (tools/models.md)
+
+
 def tug(at, size, rot=(0, 0, 0)):
-    """The Marrow: a stub of a hull with a canopy and three bells."""
-    paint = B.mat("tugpaint", pal("paint", 9), 0.55, wear=pal("steel", 6), wscale=6, wamount=0.55, grain=0.3)
-    steel = B.mat("tugsteel", pal("steel", 7), 0.4, 0.8)
+    """The Marrow: the game's own model of her (models/tug.glb, built by ships.py), each part in its own colour:
+    the hull on its two keels with the launch tunnel between them, the engine house aft with the drive's drum on
+    its back and the three bells astern, the wheelhouse over the bow. Her plates are painted and worn, her metal
+    is bare, and her glass, her lamps, her drive and her power casing give light. She is built along +x with her
+    up along +z and her left side to +y, her middle the model's (her centre of mass), and is `size` long."""
+    import glb_read
     before = set(bpy.data.objects)
-    B.box((0, 0, 0), (2.2, 1.0, 0.8), paint, 0.15)
-    B.box((1.2, 0, 0.1), (0.9, 0.8, 0.5), B.mat("canopy", pal("ice", 6), 0.1, 0.9), 0.12)
-    for dy in (-0.32, 0, 0.32):
-        B.cyl((-1.3, dy, 0), 0.2, 0.5, steel, rot=(0, R(90), 0), r2=0.1)
-        B.cyl((-1.56, dy, 0), 0.15, 0.04, B.glow("burn", pal("signal", 13), 8.0), rot=(0, R(90), 0))
-    made = [o for o in bpy.data.objects if o not in before]
-    root = bpy.data.objects.new("tug", None)
-    bpy.context.scene.collection.objects.link(root)
-    for o in made:
-        o.parent = root
-    root.location, root.rotation_euler, root.scale = at, rot, (size, size, size)
-    return root
+    k = 1.0 / TUG_LENGTH
+    for part in glb_read.read(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "models", "tug.glb")):
+        name = part["name"]
+        col = tuple(int(round(v * 255)) for v in part["colour"])
+        look = TUG_LOOKS.get(name, ("paint", 0.6, 0.6))
+        if look[0] == "light":
+            m = B.glow(name, col, look[1])
+        elif look[0] == "metal":
+            m = B.mat(name, col, look[1], look[2], bump=0.15, bscale=40, grain=0.25)
+        else:
+            m = B.mat(name, col, look[1], wear=pal("steel", 5), wscale=5, wamount=look[2], bump=0.2, bscale=30, grain=0.3)
+        # (the model's axes are +x her left, +y up, +z forward, in metres)
+        B.poly([(p[2] * k, p[0] * k, p[1] * k) for p in part["points"]], part["triangles"], m, name=name)
+    return S.gather(before, at, rot, size, "tug")
 
 
-SUNS = ((pal("glow", 26), 1.0), (pal("vellid", 15), 0.6), (pal("vellid", 13), 0.8), (pal("orrow", 13), 0.9),
-        (pal("orrow", 10), 0.55), (pal("sesh", 14), 0.75), (pal("ice", 12), 0.5))
+# The sky of the title: the Shoal's seven suns as the chart has the seven systems (clusters/1.json), seen from
+# Harbour's side of it. The eye looks across the chart along `heading` (degrees from the chart's +x toward its
+# +y: the way from Harbour that passes between Anvil and Slag, the two farthest, so that neither stands behind
+# Harbour's own sun and the other four stand two to each hand) from `above` degrees over the
+# chart's plane, and from far enough off that nothing is made larger for being nearer: a system `across` units
+# to the right of Harbour and `ahead` units beyond it, `up` units over it, stands `scale` * across pixels to the
+# right of Harbour's sun and `scale` * (ahead * sin(above) + up * cos(above)) pixels over it. `harbour` is where
+# Harbour's sun stands, in the picture's 960 x 540. A sun is the cockpit's own picture of it (suns.py, worked
+# out large by system_bodies.py). Harbour's, which the ark lies at, has a face of `home` pixels' radius; another's
+# is `face` * its number (systems.SCALE) / its distance from Harbour in the chart's units, so the farther are
+# the smaller. Every sun stands where these sums put it: none is moved by hand. They are chosen so that each
+# sun, its corona with it, is a quarter of the ark's width or more from the ark, and clear of the game's name,
+# of the menu's lines (the widest page's reach x 460) and of the tug.
+SKY = {"heading": -16.0, "above": 8.0, "scale": 2.7, "harbour": (685, 235), "home": 22.0, "face": 8.0}
+HARBOUR_FACE = 0.44  # the share of its picture's half side that Harbour's sun's face takes (suns.py)
+SKY_FAR = 600.0      # how far off the eye the suns' pictures stand
+LENS = 30.0
+
+
+def sky_places():
+    """The seven suns of the title: for each place its name, where its middle is in the picture (960 x 540, from
+    the top left) and its face's radius there, in pixels."""
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "clusters", "1.json"), encoding="utf-8") as f:
+        at = {s["name"].lower(): s["position"] for s in json.load(f)["systems"]}
+    home = at["harbour"]
+    turn, tilt = R(SKY["heading"]), R(SKY["above"])
+    out = []
+    for place in S.PLACES:
+        dx, dy, dz = (at[place][i] - home[i] for i in range(3))
+        ahead = dx * math.cos(turn) + dy * math.sin(turn)
+        across = dx * math.sin(turn) - dy * math.cos(turn)
+        x = SKY["harbour"][0] + SKY["scale"] * across
+        y = SKY["harbour"][1] - SKY["scale"] * (ahead * math.sin(tilt) + dz * math.cos(tilt))
+        far = math.sqrt(dx * dx + dy * dy + dz * dz)
+        out.append((place, x, y, SKY["face"] * S.SCALE[place][1] / far if far else SKY["home"]))
+    return out
+
+
+def stand(x, y, depth):
+    """The point `depth` before the title's eye that is seen at (x, y) of the picture (960 x 540)."""
+    k = 18.0 / LENS * depth / 480.0
+    return ((x - 480) * k, depth - 10.0, (270 - y) * k)
 
 
 def title():
     B.world(pal("dust", 1), 1.0, dust=pal("dust", 5), dust2=pal("dust", 9), scale=1.1, stars=4.0, seed=2.0)
-    # seven suns in the fold, strung from the lower left to the upper right
-    spots = ((-30, 0), (-42, 14), (-58, 24), (26, 16), (44, 4), (6, -12), (-74, -14))
-    for i, ((col, sz), (x, z)) in enumerate(zip(SUNS, spots)):
-        B.ball((x, 200, z + 6), 2.6 * sz + 1.0, B.glow("sun%d" % i, col, 1.6))
-    ark((2.5, 16, -4.2), 1.5, rot=(R(8), R(-4), R(24)), sails=False)
-    tug((-7.5, 9, -2.2), 0.42, rot=(0, R(-6), R(30)))
+    for place, x, y, face in sky_places():
+        share = HARBOUR_FACE if place == "harbour" else S.SUN_FACE[place]
+        S.flat("sun_" + place, stand(x, y, SKY_FAR), 18.0 / LENS * SKY_FAR / 480.0 * face / share, 1.6)
+    ark(stand(630, 462, 38.0), 1.5, rot=(R(8), R(-4), R(24)), sails=False)
+    tx, ty, tz = stand(300, 440, 14.0)
+    tug((tx, ty, tz), 2.2, rot=(R(-8), R(4), R(-28)))
+    B.lamp((tx + 0.4, ty - 3.2, tz + 0.5), 260, pal("glow", 24), radius=0.6)  # (her near flank is turned from the sun)
     B.sun((R(75), 0, R(60)), 4.0, pal("glow", 24))
     B.sun((R(60), 0, R(-140)), 0.8, pal("dust", 10))
-    B.camera((0, -10, 0), look=(0, 10, 0), lens=30)
+    B.camera((0, -10, 0), look=(0, 10, 0), lens=LENS)
     return dict(width=1920, height=1080, samples=64)
 
 

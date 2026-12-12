@@ -1,13 +1,15 @@
 """Draws each place's world and sun large, for the system page's pictures.
 
-    system_bodies.py <game dir> <out dir> [place ...]
+    system_bodies.py <game dir> <out dir> [place ...] [--suns]
 
 Writes <out dir>/body_<place>.png and <out dir>/sun_<place>.png for the six places whose page shows
 the world as the cockpit shows it (all but Harbour, whose world systems.py builds itself): the same
 sums as bodies.py and suns.py, so the same world and the same sun, worked out at a larger size and
 kept as colour with a cover (nothing put on the palette, no pattern of drawn and clear points).
 systems.py stands them in its scenes as flat pictures facing the eye; pictures.py puts the whole
-scene on the palette. The files are not shipped. Needs numpy, scipy and Pillow.
+scene on the palette. With --suns only the suns are written, and with no place named all seven,
+Harbour's among them: what the title's sky is made of (views.py). The files are not shipped. Needs
+numpy, scipy and Pillow.
 """
 import os
 import sys
@@ -61,8 +63,11 @@ def sun(name, size=SUN_SIZE):
 def main():
     game, out = sys.argv[1], sys.argv[2]
     os.makedirs(out, exist_ok=True)
-    for name in sys.argv[3:] or PLACES:
-        save(os.path.join(out, "body_%s.png" % name), *body(name))
+    suns_only = "--suns" in sys.argv
+    named = [a for a in sys.argv[3:] if a != "--suns"]
+    for name in named or (B.PLACES if suns_only else PLACES):
+        if not suns_only:
+            save(os.path.join(out, "body_%s.png" % name), *body(name))
         save(os.path.join(out, "sun_%s.png" % name), *sun(name))
         print(name)
 

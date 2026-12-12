@@ -31,8 +31,14 @@ def entries():
     out.append(("pictures/room_fans.png", "tools/pictures.py",
                 BLENDER + "tools/rooms.py -- room_fans tools/build && python3 tools/pictures.py tools/build . room_fans",
                 ROOM_INPUTS, sum(b"room_back")))
-    out.append(("pictures/title.png", "tools/pictures.py", ROOMS,
-                ROOM_INPUTS + ["tools/font.py", "tools/strokes/base.json", "tools/strokes/faces.json"], sum(b"title")))
+    # (the title's sky is the seven suns, worked out large by system_bodies.py before the scene is rendered, where
+    # the chart has the systems; its tug is the game's model)
+    out.append(("pictures/title.png", "tools/pictures.py",
+                "python3 tools/system_bodies.py . tools/build --suns && " + BLENDER
+                + "tools/rooms.py -- title tools/build && python3 tools/pictures.py tools/build . title",
+                ROOM_INPUTS + ["tools/systems.py", "tools/system_bodies.py", "tools/bodies.py", "tools/suns.py", "tools/ark.py",
+                               "tools/ark_mk2.py", "tools/glb_read.py", "models/tug.glb", "clusters/1.json", "tools/font.py",
+                               "tools/strokes/base.json", "tools/strokes/faces.json"], sum(b"title")))
     for n in SYSTEMS:
         scene = "system_" + n
         # (Harbour's world is built in the scene, with the ark; the others' worlds and suns are the cockpit's own,

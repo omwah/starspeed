@@ -272,6 +272,47 @@ sheet keeps its 41 frames of 160 x 160 eight to a row, frame n the needle on day
 `angle_of(day)` (day x 354 / 40 degrees clockwise from straight up) so that the needle points at what it reads. A
 dial of another size or place is `ORIGIN`, `CENTRE` and `FRAME` in the script (`layouts.py` follows).
 
+## The title (`tools/views.py`, `pictures/title.png`)
+
+The title is one scene of `views.py`: the Patient Hand low in the right of the frame, the *Marrow* off her stern,
+and the Shoal's seven suns in the sky over them, under the game's name. `pictures.py title` writes the name over
+the render in the game's own letters (they take x 46 to 882, y 50 to 136); the menu's lines are written by the
+game over the left of the picture (from x 20, y 170; the widest page reaches x 460).
+
+    python3 tools/system_bodies.py . tools/build --suns        # the seven suns, worked out large
+    blender --background --factory-startup --python "$PWD/tools/rooms.py" -- title "$PWD/tools/build"
+    python3 tools/pictures.py "$PWD/tools/build" . title
+
+- **The ark** is the ship of `ark_mk2.py` as `systems.ark` builds her, her sails stowed in the ring.
+- **The tug** is the game's own model, `models/tug.glb` (`ships.py`), read with `glb_read.py`, each part in the
+  colour the model gives it: the hull on its two keels with the launch tunnel between them, the engine house with
+  the drive's drum on its back, the wheelhouse over the bow. Painted plate is worn, metal is bare, and her glass,
+  her lamps, her drive and her power casing give light (`TUG_LOOKS`). She is seen from off her starboard bow and a
+  little above, and a lamp of the scene's own lights the flank she turns from the sun.
+- **The suns** are the cockpit's own seven (`suns.py`, worked out large by `system_bodies.py --suns`), each in its
+  own ramp with its own corona, and they stand as the chart has the systems (`clusters/1.json`), seen from
+  Harbour's side of it. `SKY` in `views.py` holds the sums: the eye looks across the chart from Harbour along a
+  heading of -16 degrees (from the chart's +x toward its +y: between Anvil and Slag, the two farthest, with
+  Shepherd and Lowwater to the left hand and Margin and Lectern to the right) from 8 degrees over the chart's
+  plane, from far enough off that nothing is larger for being nearer, 2.7 pixels to a unit of the chart. So a sun
+  stands to the left or the right of Harbour's by how far its system lies to that hand, and over or under it by
+  how far it lies beyond Harbour and how high in the chart. Harbour's sun, which the ark lies at, has a face of 22
+  pixels' radius; another's is 8 x its number (`systems.SCALE`) / its distance from Harbour, so the farther are
+  the smaller. None is moved by hand from where the sums put it.
+
+| Sun | Ramp | From Harbour (chart's units) | In the picture | Face's radius |
+|---|---|---|---|---|
+| Harbour | `glow` (gold) | 0 | 685, 235 | 22.0 |
+| Margin | `vellid` (white, four rays) | 48.2 | 807, 267 | 10.0 |
+| Lectern | `dust` (pale violet) | 90.7 | 922, 201 | 7.9 |
+| Anvil | `orrow` (orange) | 103.1 | 748, 184 | 6.2 |
+| Slag | `glow`, its dark half (dull red, spotted) | 116.1 | 612, 233 | 9.6 |
+| Shepherd | `sesh` (green, two rays) | 78.7 | 492, 196 | 8.6 |
+| Lowwater | `ice` (pale blue, ringed) | 66.0 | 524, 259 | 6.1 |
+
+The sums are chosen so that every sun, its corona with it, is a quarter of the ark's width in the picture or more
+from the ark and her ring, and clear of the game's name, the menu's lines and the tug.
+
 ## The ending (`tools/ending_art.py`, `tools/ending_places.py`)
 
 The ending is one composition in three parts, and `ending_places.py` holds its places for the layout, the pictures
