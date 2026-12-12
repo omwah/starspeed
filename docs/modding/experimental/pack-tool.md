@@ -80,6 +80,37 @@ is clean has none. It reads and judges:
   menu page or a sequence those entries are the toolkit's own, so those pixels are drawn in other colours than the
   picture's (a dark `shadow` entry there turns white). The message names the entries and how many pixels use each,
   and the fix: `starspeed-pack picture` with `--entries` (the default, 1 to 239, keeps off them).
+- **Cuts and sizes that do not fit** (the numbers a layout or a scene gives, against the pictures they are cut from and
+  the places they are drawn in; the game draws a cut or a picture at its own size in the layout's units and never
+  scales it, so a picture made by an image generator at another size is the usual cause). Each message names the file,
+  the key, both sizes and the fix: for a palette picture the `starspeed-pack picture <in.png> <out.png> --palette <ref>
+  --size WxH` command (with `--fit stretch` when the proportions differ), else the size to scale it to, or the change
+  to the layout's cut. A size within 2 units of its place is not told. In a pack that gives the layout:
+  - **The trading page** (`layouts/trade.json`). *Error*: a cut outside the sheet `pictures.sheet` names (`pieces.button`,
+    `marked_button`, `blinked_button`, `marker`, `bar`, each `items.cuts[n]`): what lies outside is drawn clear.
+    *Warnings*: a sheet more than twice the extent the cuts reach in either axis (`the cuts reach only 221 by 244 of
+    the sheet ... (5% of it)`); a button piece (`button`, `marked_button`, `blinked_button`) that is not the size of the
+    click areas (`page.buttons[0..]`, the first five or six, and the extra buttons) it is drawn on, with both sizes (an
+    area is `x1 - x0` by `y1 - y0`); a `blink_area` that is not inside the marked button; a button's word
+    (`words.buttons`, `resource_buttons`, `value_buttons`, an extra button's `label`) wider, in the buttons' font, than
+    the button's click area or picture (centred on the picture, or set from `button_face.words`); a row's count or price
+    (`words.count`, `unwanted_count`, `price`, `resource_count`, measured with two digits each) that runs past its row;
+    and an item's name or line (`words.items`, `about`), a refusal or `not_bought` wider than the caption.
+  - **The talk page** (`layouts/talk.json`). *Error*: a `sprites` cut outside the buttons' picture
+    (`buttons_picture`). *Warning*: a cut whose size is not that of the places it is drawn in (`places`: right minus left
+    by bottom minus top; `button` and `button_lit` against the choices' places, `right_button` and its lit one, or
+    `button` where they are not given, against the buttons', the scroll cuts against the first two). A choice's label is
+    also measured to the right edge of its button's picture when that is nearer than the place's edge (the talk-text
+    check below).
+  - **A speaker scene** (`scenes/<name>.json` with `frames`). *Error*: a frame not wholly inside the picture (told with
+    the scene's own words and the fix; the game stops on it). *Warnings*: frames that cover less than half of the
+    picture in either axis (`the frames cover only 3% of the picture ...: scale the sheet to 384 by 150 or change the
+    frames`: the game cuts from the picture's own pixels, so the rest is never shown), and a frame that is entirely
+    clear (`frame 3 of quayfolk shows nothing: it is all clear`) or entirely one colour.
+  - **A terrain scene** (`kind: terrain`). *Warning*: a picture that is not the size of the scene's `size` note, or that
+    is larger than the talk page's space from the layout's `scene` corner. The game does not refuse such a picture: it
+    draws a terrain whole at its own size and what lies past the space is cut off (only the top left shows), and a
+    smaller one leaves the rest of the scene clear. So it is a warning; the fix is a picture of the size drawn.
 - **Which chart draws**: where `layouts/chart.json` gives a `mode` (`plain`, `map` or `cockpit`) that can never draw (a
   `map` mode whose picture is not there, a `cockpit` mode in a game with no cockpit or with fewer than four
   `chart.labels`), or a `plain` mode that gives no `plain` in a space other than 320 by 200; and, with no `mode`,

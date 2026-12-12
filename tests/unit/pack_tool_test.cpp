@@ -993,7 +993,7 @@ TEST(pack_tool, buttons_a_trade_layout_adds_that_lie_where_they_can_be_pressed_p
     const auto pack = trade_with_buttons(
         "trade_buttons_good",
         R"([{"label": "CHART", "place": [540, 304], "target": "chart"},
-            {"label": "WAGE", "place": [540, 330], "size": [60, 24], "target": "talk"}])");
+            {"label": "WAGE", "place": [540, 330], "size": [62, 24], "target": "talk"}])");
     const auto found = check_pack(pack);
     EXPECT_TRUE(found.empty()) << all_of(found);
 }

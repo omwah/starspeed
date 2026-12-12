@@ -34,6 +34,7 @@
 #include <cctype>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <map>
@@ -114,9 +115,12 @@ public:
             check_chart_mode();
             check_system_pictures();
             check_cinematic();
+            check_scenes();
             check_dialogs();
             check_palettes();
             check_sizes();
+            check_trade_cuts();
+            check_talk_cuts();
             check_talk_text();
             check_deposit_words();
             if (!has_errors(found_))
@@ -794,12 +798,25 @@ private:
         if (const auto found = facts_.find(path); found != facts_.end())
             return found->second;
         std::optional<picture_facts> out;
-        if (has(path) && !lfs_.contains(vfs::normalise_path(path)))
-            if (const auto bytes = files_.read(path))
-                if (const auto image = formats::decode_png(*bytes))
-                    out = picture_facts{kind_of(*image), image->width, image->height, image->pal,
-                                        toolkit_entries_used(*image)};
+        if (const auto image = decode_picture(path))
+            out = picture_facts{kind_of(*image), image->width, image->height, image->pal,
+                                toolkit_entries_used(*image)};
         return facts_.emplace(path, std::move(out)).first->second;
+    }
+
+    /// `path` (a picture of the pack) decoded, for a check that needs its pixels: none if it is not
+    /// there, is an LFS pointer or does not decode. The picture is not kept (a check works out what
+    /// it needs from it and lets it go, so that no picture of the pack stays in memory).
+    std::optional<content::image> decode_picture(const std::string& path) const {
+        if (!has(path) || lfs_.contains(vfs::normalise_path(path)))
+            return std::nullopt;
+        const auto bytes = files_.read(path);
+        if (!bytes)
+            return std::nullopt;
+        auto image = formats::decode_png(*bytes);
+        if (!image)
+            return std::nullopt;
+        return std::move(*image);
     }
 
     /// The picture the pack's palette is taken from: the one behind the menus, if it is a palette
@@ -1364,6 +1381,572 @@ private:
         }
     }
 
+    // ------------------------------------------------------------ cuts and sizes against places
+
+    /// How many units a picture may differ from the place it is drawn in before it is told (a click
+    /// area is one unit short of its picture's edge in the original games' own layouts).
+    static constexpr int size_slack = 2;
+
+    /// Whether the rectangle `r` lies wholly inside a picture of `w` by `h`.
+    static bool inside_picture(const render::rect& r, int w, int h) {
+        return r.x >= 0 && r.y >= 0 && r.x + r.w <= w && r.y + r.h <= h;
+    }
+
+    static bool near_size(int a, int b) { return std::abs(a - b) <= size_slack; }
+
+    static std::string by(int w, int h) { return std::to_string(w) + " by " + std::to_string(h); }
+
+    static std::string rectangle(const render::rect& r) {
+        return rectangle(std::array<int, 4>{r.x, r.y, r.w, r.h});
+    }
+
+    /// The share of a picture of `w` by `h` that `x` by `y` of it is, in whole percent (at least
+    /// 1).
+    static std::string percent_of(int x, int y, int w, int h) {
+        return std::to_string(std::max<long long>(
+            1, static_cast<long long>(x) * y * 100 / (static_cast<long long>(w) * h)));
+    }
+
+    /// `name[i, j, k]` for the numbers in `at`.
+    static std::string indexed(const std::string& name, const std::vector<int>& at) {
+        std::string out = name + "[";
+        for (std::size_t i = 0; i < at.size(); ++i)
+            out += (i ? ", " : "") + std::to_string(at[i]);
+        return out + "]";
+    }
+
+    /// The sizes of numbered places, grouped: `name[0, 1] are 64 by 24; name[2] is 28 by 28`,
+    /// leaving out those near enough `w` by `h` (none left: empty).
+    static std::string unlike_places(const std::string& name,
+                                     const std::vector<std::pair<int, std::array<int, 2>>>& sizes,
+                                     int w, int h) {
+        std::map<std::pair<int, int>, std::vector<int>> groups;
+        for (const auto& [at, size] : sizes)
+            if (!near_size(size[0], w) || !near_size(size[1], h))
+                groups[{size[0], size[1]}].push_back(at);
+        std::string out;
+        for (const auto& [size, at] : groups)
+            out += (out.empty() ? "" : "; ") + indexed(name, at) +
+                   (at.size() > 1 ? " are " : " is ") + by(size.first, size.second);
+        return out;
+    }
+
+    /// How to bring the picture at `path` to `w` by `h`: the pack tool's command for a palette
+    /// picture, else in words (the command writes a palette picture).
+    std::string scale_words(const std::string& path, picture_kind kind, int w, int h) {
+        if (kind == picture_kind::palette)
+            return convert_words(path, w, h) + " (and --fit stretch when its proportions are not " +
+                   std::to_string(w) + " to " + std::to_string(h) + ")";
+        return "scale it to " + by(w, h) + " in a picture editor";
+    }
+
+    /// The trading page's sheet and what is cut from it: every piece and item picture must lie
+    /// inside the sheet (what lies outside is clear), and a sheet far larger than the cuts reach
+    /// is one made at another scale.
+    void check_trade_sheet(const std::string& file, const games::screens::trade_page_layout& l) {
+        const std::string path = "pictures/" + l.sheet + ".png";
+        const auto f = facts_of(path);
+        if (!f)
+            return;
+        std::vector<std::pair<std::string, render::rect>> cuts{
+            {"pieces.button", l.pieces.button},
+            {"pieces.marked_button", l.pieces.marked_button},
+            {"pieces.marker", l.pieces.marker},
+            {"pieces.bar", l.pieces.bar}};
+        if (l.pieces.blinked_button)
+            cuts.emplace_back("pieces.blinked_button", *l.pieces.blinked_button);
+        for (std::size_t i = 0; i < l.item_cuts.size(); ++i)
+            cuts.emplace_back("items.cuts[" + std::to_string(i) + "]", l.item_cuts[i]);
+        int reach_x = 0, reach_y = 0;
+        for (const auto& cut : cuts) {
+            reach_x = std::max(reach_x, cut.second.x + cut.second.w);
+            reach_y = std::max(reach_y, cut.second.y + cut.second.h);
+        }
+        std::size_t outside = 0, told = 0;
+        for (const auto& [name, r] : cuts) {
+            if (inside_picture(r, f->width, f->height))
+                continue;
+            ++outside;
+            if (told++ >= 6)
+                continue;
+            add(file, name,
+                "the cut " + rectangle(r) + " is not inside the sheet " + path + " (" +
+                    by(f->width, f->height) +
+                    "): what lies outside is drawn clear, so the piece is missing or cut short. "
+                    "Make the sheet the size the cuts are made for (they reach " +
+                    by(reach_x, reach_y) + "): " + scale_words(path, f->kind, reach_x, reach_y) +
+                    ", or change the cut");
+        }
+        if (outside > told)
+            add(file, "(cuts)",
+                std::to_string(outside - told) + " more cuts lie outside the sheet " + path);
+        if (outside == 0 && (f->width > 2 * reach_x || f->height > 2 * reach_y))
+            add_warning(
+                file, "pictures.sheet",
+                "the cuts reach only " + by(reach_x, reach_y) + " of the sheet " + path + " (" +
+                    by(f->width, f->height) + ", " +
+                    percent_of(reach_x, reach_y, f->width, f->height) +
+                    "% of it): the game cuts at the sheet's own size, so a sheet made at another "
+                    "scale shows other art than the cuts mean. Scale the sheet to " +
+                    by(reach_x, reach_y) + ": " + scale_words(path, f->kind, reach_x, reach_y) +
+                    ", or change the cuts");
+    }
+
+    /// The words on the trading page's buttons, and the width of the button each is drawn on.
+    struct button_word {
+        std::string where, text;
+        int area_w;
+    };
+
+    /// The trading page's buttons against the pieces drawn on them, and the buttons' words against
+    /// the buttons, in the buttons' font.
+    void check_trade_buttons_fit(const std::string& file,
+                                 const games::screens::trade_page::assets& a) {
+        const auto& l = a.layout;
+        const std::size_t faces = std::min(l.page_buttons(), l.buttons.size());
+        // The pieces drawn on the buttons (each at its own size, from the button's corner).
+        std::vector<std::pair<std::string, render::rect>> pieces{
+            {"pieces.button", l.pieces.button}, {"pieces.marked_button", l.pieces.marked_button}};
+        if (l.pieces.blinked_button)
+            pieces.emplace_back("pieces.blinked_button", *l.pieces.blinked_button);
+        // The size of each button's click area, and of each extra button's.
+        std::vector<std::pair<int, std::array<int, 2>>> own, extra;
+        for (std::size_t i = 0; i < faces; ++i)
+            own.push_back({static_cast<int>(i),
+                           {l.buttons[i].area.x1 - l.buttons[i].area.x0,
+                            l.buttons[i].area.y1 - l.buttons[i].area.y0}});
+        for (std::size_t k = 0; k < l.extra_buttons.size(); ++k) {
+            const auto& e = l.extra_buttons[k];
+            extra.push_back({static_cast<int>(k),
+                             {e.size ? e.size->x : l.pieces.button.w,
+                              e.size ? e.size->y : l.pieces.button.h}});
+        }
+        for (const auto& [name, r] : pieces) {
+            std::string unlike = unlike_places("page.buttons", own, r.w, r.h);
+            if (const auto more = unlike_places("extra_buttons", extra, r.w, r.h); !more.empty())
+                unlike += (unlike.empty() ? "" : "; ") + more;
+            if (!unlike.empty())
+                add_warning(file, name,
+                            "is " + by(r.w, r.h) +
+                                ", and the game draws it on each button at its own size from the "
+                                "button's corner, but the click areas are not that size (" +
+                                unlike +
+                                "; an area is x1 - x0 by y1 - y0): the picture does not fill its "
+                                "button or runs past it, and a label wider than the picture runs "
+                                "outside it. Cut the piece to the size of the areas, or give the "
+                                "areas the piece's size");
+        }
+        if (const auto& blink = l.pieces.blink_area;
+            blink.w > 0 && blink.h > 0 &&
+            !inside_picture(blink, l.pieces.marked_button.w, l.pieces.marked_button.h))
+            add_warning(file, "pieces.blink_area",
+                        "the area " + rectangle(blink) + " is not inside the marked button (" +
+                            by(l.pieces.marked_button.w, l.pieces.marked_button.h) +
+                            "), the piece it is measured in: the blink swaps the colours of what "
+                            "lies inside both only");
+        // The words: each against the button it is drawn on.
+        const auto fonts = content().fonts(l.button_font.name);
+        if (!fonts || fonts->empty() || faces == 0)
+            return;
+        const auto& font = (*fonts)[std::min<std::size_t>(
+            static_cast<std::size_t>(std::max(l.button_font.index, 0)), fonts->size() - 1)];
+        std::vector<button_word> words;
+        const std::size_t stride = l.page_buttons();
+        for (std::size_t set = 0; set < 2; ++set)
+            for (std::size_t i = 0; i < stride && i < faces; ++i) {
+                const std::size_t at = set * stride + i;
+                // (The first set has no button to the other table, the last of its buttons.)
+                if ((set == 0 && i + 1 == stride) || at >= a.labels.size())
+                    continue;
+                words.push_back(
+                    {"words.buttons[" + std::to_string(at) + "]", a.labels[at], own[i].second[0]});
+            }
+        for (std::size_t i = 0; i < a.resource_labels.size() && i < faces; ++i)
+            words.push_back({"words.resource_buttons[" + std::to_string(i) + "]",
+                             a.resource_labels[i], own[i].second[0]});
+        for (std::size_t i = 0; i < a.value_labels.size(); ++i)
+            words.push_back({"words.value_buttons[" + std::to_string(i) + "]", a.value_labels[i],
+                             own[std::min(i, faces - 1)].second[0]});
+        for (std::size_t k = 0; k < l.extra_buttons.size(); ++k)
+            words.push_back({"extra_buttons[" + std::to_string(k) + "].label",
+                             l.extra_buttons[k].label, extra[k].second[0]});
+        const int picture_w = l.pieces.button.w;
+        std::size_t told = 0, more = 0;
+        for (const auto& w : words) {
+            if (w.text.empty())
+                continue;
+            const int wide = render::raster::text_width(font, w.text);
+            // (Centred, the words go across the picture; else from `words.x` in the button.)
+            const int room =
+                std::min(w.area_w, l.face.centre ? picture_w : l.face.picture.x + picture_w);
+            const int used = l.face.centre ? wide : l.face.words.x + wide;
+            if (used <= room)
+                continue;
+            if (told++ >= 8) {
+                ++more;
+                continue;
+            }
+            add_warning(file, w.where,
+                        "the label '" + w.text + "' is " + std::to_string(wide) +
+                            " units wide in the buttons' font ('" + l.button_font.name + "', " +
+                            std::to_string(l.button_font.index) + ")" +
+                            (l.face.centre ? ", centred on the picture"
+                                           : ", set " + std::to_string(l.face.words.x) +
+                                                 " units in from the corner") +
+                            ", but its button is " + std::to_string(w.area_w) +
+                            " wide (the click area) and its picture " + std::to_string(picture_w) +
+                            " wide: the label runs outside the button. Shorten the label, or make "
+                            "the button wider");
+        }
+        if (more > 0)
+            add_warning(file, "(words)",
+                        std::to_string(more) + " more labels are wider than their buttons");
+    }
+
+    /// The trading page's words against the places they are drawn in: a row's count and price from
+    /// the row's corner to its far edge, and the caption's words across its width.
+    void check_trade_words(const std::string& file, const games::screens::trade_page::assets& a) {
+        const auto& l = a.layout;
+        const auto fonts = content().fonts(l.label_font.name);
+        if (!fonts || fonts->empty())
+            return;
+        const auto& font = (*fonts)[std::min<std::size_t>(
+            static_cast<std::size_t>(std::max(l.label_font.index, 0)), fonts->size() - 1)];
+        const auto wide_of = [&](const std::string& text) {
+            return render::raster::text_width(font, text);
+        };
+        const std::string font_words = "in the labels' font ('" + l.label_font.name + "', " +
+                                       std::to_string(l.label_font.index) + ")";
+        // A row's words (a format filled with two digits each), from the row's corner.
+        const auto row_words = [&](const std::string& where, const std::string& format, int a_n,
+                                   int b_n, int room) {
+            if (format.empty() || room <= 0)
+                return;
+            const std::string text = games::screens::fill_trade_format(format, a_n, b_n);
+            const int wide = wide_of(text);
+            if (wide > room)
+                add_warning(file, where,
+                            "a row's words ('" + text + "') are " + std::to_string(wide) +
+                                " units wide " + font_words + ", and the row has " +
+                                std::to_string(room) +
+                                " units from where they start to its far edge: the end is drawn "
+                                "out of the column. Shorten the format, or make the rows wider");
+        };
+        const auto room_of = [](const std::vector<games::screens::trade_page_cut>& rows, int dx) {
+            int room = rows.empty() ? 0 : 1 << 20;
+            for (const auto& row : rows)
+                room = std::min(room, row.x1 - row.x0 - dx);
+            return room;
+        };
+        row_words("words.count", a.count_format, 99, 99, room_of(l.left_slots, l.list_text.x));
+        if (l.unwanted)
+            row_words("words.unwanted_count", a.unwanted_count_format, 99, 99,
+                      room_of(l.left_slots, l.list_text.x));
+        row_words("words.price", a.price_format, 99, 0, room_of(l.right_slots, l.list_text.x));
+        // (The resources page's rows end at the edge of the list's cleared area.)
+        const auto resource_room = [&](const std::vector<games::screens::trade_page_place>& slots,
+                                       const render::rect& column) {
+            int room = slots.empty() ? 0 : 1 << 20;
+            for (const auto& slot : slots)
+                room = std::min(room, column.x + column.w - (slot.x + l.resources.text.x));
+            return room;
+        };
+        row_words("words.resource_count", a.resource_count_format, 99, 99,
+                  std::min(resource_room(l.resources.left_slots, l.resources.left_clear),
+                           resource_room(l.resources.right_slots, l.resources.right_clear)));
+        // The caption's words are centred across its width, and not wrapped or cut.
+        std::vector<std::pair<std::string, std::string>> caption;
+        for (std::size_t i = 0; i < a.item_names.size(); ++i)
+            if (i >= a.item_about.size() || a.item_about[i].empty())
+                caption.emplace_back("words.items[" + std::to_string(i) + "]", a.item_names[i]);
+        for (std::size_t i = 0; i < a.item_about.size(); ++i)
+            caption.emplace_back("words.about[" + std::to_string(i) + "]", a.item_about[i]);
+        if (a.refusals) {
+            const auto& r = *a.refusals;
+            const std::pair<const char*, const std::string*> said[] = {
+                {"nothing", &r.nothing},           {"nothing_asked", &r.nothing_asked},
+                {"nothing_offered", &r.nothing_offered}, {"not_enough", &r.not_enough},
+                {"too_much", &r.too_much},         {"no_use", &r.no_use}};
+            for (const auto& [name, text] : said)
+                caption.emplace_back(std::string("words.refusals.") + name, *text);
+        }
+        caption.emplace_back("words.not_bought", a.not_bought);
+        std::size_t told = 0, more = 0;
+        for (const auto& [where, text] : caption) {
+            if (text.empty())
+                continue;
+            const int wide = wide_of(text);
+            if (wide <= l.caption.width)
+                continue;
+            if (told++ >= 6) {
+                ++more;
+                continue;
+            }
+            add_warning(file, where,
+                        "'" + text + "' is " + std::to_string(wide) + " units wide " + font_words +
+                            ", and the caption it is said in is " +
+                            std::to_string(l.caption.width) +
+                            " wide (page.caption.width): the page does not wrap or cut it, so it "
+                            "runs out of the caption. Shorten it, or widen the caption");
+        }
+        if (more > 0)
+            add_warning(file, "(words)",
+                        std::to_string(more) + " more words are wider than the caption");
+    }
+
+    /// What the trading page's layout cuts and draws, against the sheet it cuts from, the buttons
+    /// it draws on and the columns its words go in (a pack that lays the page out itself).
+    void check_trade_cuts() {
+        if (!whole_ || !numbers_read_)
+            return;
+        const auto& page = content().trading().page;
+        if (!page)
+            return;
+        const std::string file = games::screens::trade_page_record_file;
+        check_trade_sheet(file, page->page.layout);
+        check_trade_buttons_fit(file, page->page);
+        check_trade_words(file, page->page);
+    }
+
+    /// The talk page's button cuts: each inside the buttons' picture, and each the size of the
+    /// places it is drawn in.
+    void check_talk_cuts() {
+        if (!whole_ || !numbers_read_)
+            return;
+        const auto& layout = content().translator().layout;
+        if (!layout)
+            return;
+        const std::string file = "layouts/talk.json";
+        const auto& t = *layout;
+        const std::string path = "pictures/" + t.buttons_picture + ".png";
+        const auto sheet = facts_of(path);
+        const auto place_size = [&](int number) -> std::optional<std::array<int, 2>> {
+            if (number < 1 || static_cast<std::size_t>(number) > t.places.size())
+                return std::nullopt;
+            const auto& p = t.places[static_cast<std::size_t>(number - 1)];
+            return std::array<int, 2>{p.right - p.left, p.bottom - p.top};
+        };
+        struct sprite {
+            std::string name;
+            render::rect cut;
+            int first, count; ///< the places it is drawn in (numbered from 1)
+            std::string what;
+        };
+        const std::string up = "the scroll-up place", down = "the scroll-down place";
+        const std::string choices = "the choices' places", buttons = "the buttons' places";
+        const int at_choice = t.first_choice(), at_button = t.first_button();
+        const std::vector<sprite> sprites{
+            {"scroll_up", t.scroll_up_cut, 1, 1, up},
+            {"scroll_down", t.scroll_down_cut, 2, 1, down},
+            {"button", t.button_cut, at_choice, t.choice_count, choices},
+            {"scroll_up_lit", t.scroll_up_lit_cut, 1, 1, up},
+            {"scroll_down_lit", t.scroll_down_lit_cut, 2, 1, down},
+            {"button_lit", t.button_lit_cut, at_choice, t.choice_count, choices},
+            {t.right_button_cut ? "right_button" : "button",
+             t.right_button_cut.value_or(t.button_cut), at_button, t.button_count, buttons},
+            {t.right_button_lit_cut ? "right_button_lit" : "button_lit",
+             t.right_button_lit_cut.value_or(t.button_lit_cut), at_button, t.button_count,
+             buttons}};
+        for (const auto& s : sprites) {
+            const std::string place = "sprites '" + s.name + "'";
+            if (sheet && !inside_picture(s.cut, sheet->width, sheet->height) &&
+                told_.insert(file + "|outside|" + s.name).second)
+                add(file, place,
+                    "the cut " + rectangle(s.cut) + " is not inside the buttons' picture " + path +
+                        " (" + by(sheet->width, sheet->height) +
+                        "): what lies outside is clear, so the button is drawn cut short or not at "
+                        "all. Change the cut, or make the picture the size the cut is made for: " +
+                        scale_words(path, sheet->kind, std::max(sheet->width, s.cut.x + s.cut.w),
+                                    std::max(sheet->height, s.cut.y + s.cut.h)));
+            std::vector<std::pair<int, std::array<int, 2>>> sizes;
+            for (int n = s.first; n < s.first + s.count; ++n)
+                if (const auto size = place_size(n))
+                    sizes.emplace_back(n - 1, *size);
+            const auto unlike = unlike_places("places", sizes, s.cut.w, s.cut.h);
+            if (!unlike.empty() &&
+                told_.insert(file + "|size|" + s.name + "|" + std::to_string(s.first)).second)
+                add_warning(file, place,
+                            "is cut " + by(s.cut.w, s.cut.h) +
+                                " from the buttons' picture and drawn at its own size from the "
+                                "corner of " + s.what + ", but " + unlike +
+                                " (right - left by bottom - top): the picture does not fill its "
+                                "place, or runs past it. Cut it the size of the places, or change "
+                                "the places");
+        }
+    }
+
+    /// The numbers of `list` when it is a list of `n` whole numbers.
+    static std::optional<std::vector<int>> whole_numbers(const json& list, std::size_t n) {
+        if (!list.is_array() || list.size() != n)
+            return std::nullopt;
+        std::vector<int> out;
+        for (const auto& v : list) {
+            if (!v.is_number_integer() || v.get<long long>() < -1000000 ||
+                v.get<long long>() > 1000000)
+                return std::nullopt;
+            out.push_back(v.get<int>());
+        }
+        return out;
+    }
+
+    /// The scenes of `scenes/`: a speaker's frames against the picture they are cut from, and a
+    /// terrain's picture against the size it is drawn at.
+    void check_scenes() {
+        for (const auto& path : in_folder("scenes", ".json")) {
+            if (lfs_.contains(vfs::normalise_path(path)))
+                continue;
+            const auto text = read_text(dir_ / path);
+            if (!text)
+                continue;
+            const auto in = json::parse(*text, nullptr, false);
+            if (!in.is_object() || !in.contains("picture") || !in.at("picture").is_string())
+                continue; // (not a scene, or the reader tells of it)
+            const std::string picture = "scenes/" + in.at("picture").get<std::string>();
+            if (in.contains("kind") && in.at("kind") == "terrain")
+                check_terrain_scene(path, in, picture);
+            else if (in.contains("frames") && in.at("frames").is_array())
+                check_speaker_scene(path, in, picture);
+        }
+    }
+
+    /// A speaker's frames: each inside the picture (an error: the scene cannot be made), the
+    /// frames covering most of the picture, and each showing something.
+    void check_speaker_scene(const std::string& file, const json& in, const std::string& picture) {
+        const auto image = decode_picture(picture);
+        if (!image || !image->valid())
+            return;
+        const std::string scene = stem_of(file);
+        std::vector<std::pair<std::size_t, std::array<int, 4>>> frames;
+        for (std::size_t i = 0; i < in.at("frames").size(); ++i)
+            if (const auto r = whole_numbers(in.at("frames")[i], 4);
+                r && (*r)[2] > 0 && (*r)[3] > 0)
+                frames.push_back({i, {(*r)[0], (*r)[1], (*r)[2], (*r)[3]}});
+        int reach_x = 0, reach_y = 0;
+        std::vector<int> clear, flat;
+        std::set<int> flat_entries;
+        for (const auto& [i, f] : frames) {
+            if (f[0] < 0 || f[1] < 0 || f[0] + f[2] > image->width || f[1] + f[3] > image->height) {
+                // (Told here, with the fix, in place of the words of the reader the conversation's
+                // check would give for the scene.)
+                told_.insert(file);
+                add(file, "frames[" + std::to_string(i) + "]",
+                    "the frame " + rectangle(f) + " is not inside the picture " + picture + " (" +
+                        by(image->width, image->height) +
+                        "): the scene cannot be made and the game stops. Change the frame, or "
+                        "make the sheet the size the frames are cut for: " +
+                        scale_words(picture, kind_of(*image), std::max(image->width, f[0] + f[2]),
+                                    std::max(image->height, f[1] + f[3])));
+                continue;
+            }
+            reach_x = std::max(reach_x, f[0] + f[2]);
+            reach_y = std::max(reach_y, f[1] + f[3]);
+            if (image->format != content::pixel_format::indexed8)
+                continue;
+            const auto at = [&](int x, int y) {
+                return image->pixels[static_cast<std::size_t>(y) *
+                                         static_cast<std::size_t>(image->width) +
+                                     static_cast<std::size_t>(x)];
+            };
+            const auto first = at(f[0], f[1]);
+            bool same = true;
+            for (int y = f[1]; y < f[1] + f[3] && same; ++y)
+                for (int x = f[0]; x < f[0] + f[2] && same; ++x)
+                    same = at(x, y) == first;
+            if (same && first == 0)
+                clear.push_back(static_cast<int>(i));
+            else if (same) {
+                flat.push_back(static_cast<int>(i));
+                flat_entries.insert(first);
+            }
+        }
+        if (reach_x > 0 && (image->width > 2 * reach_x || image->height > 2 * reach_y))
+            add_warning(file, "frames",
+                        "the frames cover only " +
+                            percent_of(reach_x, reach_y, image->width, image->height) +
+                            "% of the picture " + picture + " (they reach " +
+                            by(reach_x, reach_y) + " of its " + by(image->width, image->height) +
+                            "): the game cuts the frames from the picture's own pixels, so the "
+                            "rest of the sheet is never shown. Scale the sheet to " +
+                            by(reach_x, reach_y) + ": " +
+                            scale_words(picture, kind_of(*image), reach_x, reach_y) +
+                            ", or change the frames");
+        const auto list = [](const std::vector<int>& at) {
+            std::string out;
+            for (std::size_t i = 0; i < at.size(); ++i)
+                out += (i == 0 ? "" : i + 1 == at.size() ? " and " : ", ") + std::to_string(at[i]);
+            return out;
+        };
+        if (!clear.empty())
+            add_warning(file, indexed("frames", clear),
+                        std::string(clear.size() > 1 ? "frames " : "frame ") + list(clear) +
+                            " of " + scene + (clear.size() > 1 ? " show nothing: they are" :
+                                                                 " shows nothing: it is") +
+                            " all clear (entry 0), so the sheet is blank there or the frame is "
+                            "cut from the wrong place (frames count from 0)");
+        if (!flat.empty()) {
+            std::string entries;
+            for (const int e : flat_entries)
+                entries += (entries.empty() ? "" : ", ") + std::to_string(e);
+            add_warning(file, indexed("frames", flat),
+                        std::string(flat.size() > 1 ? "frames " : "frame ") + list(flat) + " of " +
+                            scene + (flat.size() > 1 ? " are" : " is") +
+                            " all one colour (entry " + entries +
+                            "): nothing is drawn in " + (flat.size() > 1 ? "them" : "it") +
+                            " but a flat patch, so the sheet is blank there or the frame is cut "
+                            "from the wrong place (frames count from 0)");
+        }
+    }
+
+    /// A terrain's picture is drawn whole at its own size from the talk layout's `scene` corner,
+    /// and what lies past the page's space is cut off; the scene's `size` note says the size the
+    /// author meant. A picture that is not the size noted, or is larger than the space it is
+    /// drawn in, is a warning (the game runs, showing the top left corner of it).
+    void check_terrain_scene(const std::string& file, const json& in, const std::string& picture) {
+        const auto f = facts_of(picture);
+        if (!f)
+            return;
+        const auto note = in.contains("size") ? whole_numbers(in.at("size"), 2) : std::nullopt;
+        std::string says;
+        int want_w = 0, want_h = 0;
+        if (note && ((*note)[0] != f->width || (*note)[1] != f->height)) {
+            says = "the scene's 'size' note says " + by((*note)[0], (*note)[1]);
+            want_w = (*note)[0], want_h = (*note)[1];
+        }
+        const auto* const talk = whole_ && numbers_read_ && content().translator().layout
+                                     ? &*content().translator().layout
+                                     : nullptr;
+        if (talk) {
+            const int room_w = talk->space.width - talk->scene.x;
+            const int room_h = talk->space.height - talk->scene.y;
+            if (f->width > room_w || f->height > room_h) {
+                says += (says.empty() ? "" : ", and ") + std::string("the talk page's space is ") +
+                        by(talk->space.width, talk->space.height) + " and the scene starts at " +
+                        std::to_string(talk->scene.x) + "," + std::to_string(talk->scene.y) +
+                        " (layouts/talk.json), so only " +
+                        by(std::min(f->width, room_w), std::min(f->height, room_h)) +
+                        " of the picture is inside the page";
+                if (want_w == 0)
+                    want_w = room_w, want_h = room_h;
+            }
+        }
+        if (says.empty())
+            return;
+        const bool larger = f->width > want_w || f->height > want_h;
+        const bool smaller = f->width < want_w || f->height < want_h;
+        add_warning(file, "picture",
+                    picture + " is " + by(f->width, f->height) + ", but " + says +
+                        ": the game draws a terrain at its own size from the scene's corner" +
+                        (larger ? ", cutting off what lies outside it, so only the top left of "
+                                  "the picture shows"
+                                : "") +
+                        (larger && smaller ? ", and " : "") +
+                        (smaller ? (larger ? "" : ", ") + std::string("leaving the rest of the "
+                                                                      "scene clear")
+                                 : "") +
+                        ". Make the picture the size it is drawn at: " +
+                        scale_words(picture, f->kind, want_w, want_h));
+    }
+
     /// The conversations in `dialog/`: each reads, every part of it can be reached, and every
     /// choice leads somewhere.
     void check_dialogs() {
@@ -1811,14 +2394,23 @@ private:
                                           ? place.corner.x + *layout->right_label_dx
                                           : layout->right_label_x;
                         const int wide = render::raster::text_width(label_font, label);
-                        if (x + wide > place.right)
+                        // (The button's picture is drawn at its own size from the place's corner:
+                        // a picture narrower than the place ends sooner.)
+                        const int cut_w = is_left ? layout->button_cut.w
+                                                  : layout->right_button_cut.value_or(
+                                                                              layout->button_cut)
+                                                        .w;
+                        const bool by_picture = place.corner.x + cut_w < place.right;
+                        const int edge = by_picture ? place.corner.x + cut_w : place.right;
+                        if (x + wide > edge)
                             warn(at + (is_left ? " left " : " right ") + std::to_string(e + 1),
                                  "the label '" + label + "' is " + std::to_string(wide) +
                                      " units wide: it starts at x " + std::to_string(x) +
                                      " and ends at " + std::to_string(x + wide) +
-                                     ", past its button's right edge, " +
-                                     std::to_string(place.right) + ", by " +
-                                     std::to_string(x + wide - place.right) +
+                                     ", past its button's " +
+                                     (by_picture ? "picture's right edge, " : "right edge, ") +
+                                     std::to_string(edge) + ", by " +
+                                     std::to_string(x + wide - edge) +
                                      " units; shorten the label");
                     }
                 }
