@@ -57,6 +57,13 @@ struct menu_page {
     std::vector<page_words> words;
     /// Where the lines go: the first's corner, their width and the step from one to the next.
     int x = 100, y = 80, width = 120, step = 10;
+    /// The chosen line's bar: `bar_height` rows high (0: `step`, so that the bars of the lines
+    /// meet), from `bar_top` rows below the line's top (the words are drawn from there).
+    int bar_top = -1, bar_height = 0;
+    /// The bar of line `line`, in the page's units; the pointer is over the line where it is.
+    render::rect bar_of(int line) const {
+        return {x - 2, y + line * step + bar_top, width, bar_height > 0 ? bar_height : step};
+    }
     ui::theme colours;
     std::vector<menu_choice> choices;
     /// What backing out (Escape) does: ask whether to quit, go back to the page under, or nothing.

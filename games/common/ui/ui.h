@@ -138,9 +138,11 @@ public:
     /// Processes this tick's input. After `result::chosen`, `selected()` is the choice.
     result handle(const input::input_state& in);
 
-    /// Draws the items from (x, y), one per `line_height`, within `width`.
+    /// Draws the items from (x, y), one per `line_height`, within `width`. The chosen item's bar
+    /// is `bar_height` rows high (0: `line_height`), from `bar_top` rows below the item's top,
+    /// two columns left of its words.
     void draw(render::renderer& r, const render::view& v, const content::font& font, const theme& t,
-              int x, int y, int width, int line_height) const;
+              int x, int y, int width, int line_height, int bar_top = -1, int bar_height = 0) const;
 
 private:
     void move(int direction);

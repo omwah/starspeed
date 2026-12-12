@@ -31,14 +31,16 @@
         "background": {"description": "pictures/<background>.png, at the page's corner, with its colours.", "$ref": "sequence.schema.json#/$defs/name"},
         "words": {"type": "array", "maxItems": 32, "items": {"$ref": "#/$defs/words"}},
         "lines": {
-          "description": "Where the lines go: the first's corner, their width and the step to the next (default 100, 80, 120, 10).",
+          "description": "Where the lines go: the first's corner, their width and the step to the next (default 100, 80, 120, 10), and where the chosen line's bar stands (see bar_top and bar_height).",
           "type": "object",
           "additionalProperties": false,
           "properties": {
             "x": {"$ref": "sequence.schema.json#/$defs/place"},
             "y": {"$ref": "sequence.schema.json#/$defs/place"},
             "width": {"type": "integer", "minimum": 1, "maximum": 4096},
-            "step": {"type": "integer", "minimum": 1, "maximum": 4096}
+            "step": {"type": "integer", "minimum": 1, "maximum": 4096},
+            "bar_top": {"description": "Rows from a line's top (where its words are drawn from) to the top of the chosen line's bar (default -1).", "type": "integer", "minimum": -4096, "maximum": 4096},
+            "bar_height": {"description": "Rows high the chosen line's bar is: no more than `step` (default 0: `step`, so that the bars of the lines meet).", "type": "integer", "minimum": 0, "maximum": 4096}
           }
         },
         "colours": {

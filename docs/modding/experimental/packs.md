@@ -781,6 +781,16 @@ colour to `clear` to, `words` to show, where its `lines` go and their `colours`,
 others') or `none`. `first` names the page the game starts at (`main_menu` unless it says otherwise). The screen of a
 page reports the page's name, as the screen of a sequence reports `sequence.<name>`.
 
+The chosen line is drawn on a bar, `width` across, two units left of the line's words, `step` high and starting one
+row above the line's top, so that the bars of the lines meet. That suits a font whose letters, tails of g, j, p, q and
+y included, lie within the `step` rows from the row above the top of the line (a font of `height` 9 on a `step` of 10).
+Where the letters are taller or stand lower in their cells (a font with `height` 35 whose capitals start at row 4 and
+tails end at row 32, on a `step` of 30), the tails would hang out below the bar. Set `lines.bar_top` (rows from the
+line's top to the top of the bar, default -1) so that the bar covers the rows with ink, and if the letters need fewer
+rows than `step`, `lines.bar_height` (default 0: `step`; never more than `step`) to make the bar shorter. Where the
+rows with ink are more than `step` the lines are too close together for a bar to cover a whole line: raise `step`.
+The pointer is over a line where its bar is.
+
 | Action | What choosing the line does |
 |---|---|
 | `new_game` | a new game, in `cluster` (default 1); the line cannot be chosen if the pack has no such cluster |

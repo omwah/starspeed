@@ -674,14 +674,15 @@ menu::result menu::handle(const input::input_state& in) {
 }
 
 void menu::draw(render::renderer& r, const render::view& v, const content::font& font,
-                const theme& t, int x, int y, int width, int line_height) const {
+                const theme& t, int x, int y, int width, int line_height, int bar_top,
+                int bar_height) const {
     for (std::size_t i = 0; i < items_.size(); ++i) {
         const int row = y + static_cast<int>(i) * line_height;
         const bool is_selected = static_cast<int>(i) == selected_;
         render::text_style style;
         if (is_selected) {
             r.fill_rect(v, {t.highlight, render::color_op::replace},
-                        {x - 2, row - 1, width, line_height});
+                        {x - 2, row + bar_top, width, bar_height > 0 ? bar_height : line_height});
             style.fg = t.highlight_text;
         } else {
             style.fg = items_[i].enabled ? t.text : t.dim;

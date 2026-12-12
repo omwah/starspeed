@@ -30,6 +30,7 @@ target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_rul
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_talk_test.cpp) # its conversations
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_soft_text_test.cpp) # its soft letters
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_fine_text_test.cpp) # its body font drawn a pixel to a pixel on the 960 by 540 screens
+target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_menu_bars_test.cpp) # the bar behind its menus' chosen line covers the letters, tails included
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_fights_test.cpp) # its fights
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_gnat_test.cpp) # its gnat: it reaches the ship it is sent at in every fleet
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_feel_test.cpp) # how its fights feel: launches clear the tug, bumps rebound, ships are far

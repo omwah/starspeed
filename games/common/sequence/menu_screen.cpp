@@ -41,9 +41,10 @@ void menu_screen::refresh() {
 }
 
 std::optional<int> menu_screen::line_at(int x, int y) const {
-    if (x < page_.x - 2 || x >= page_.x - 2 + page_.width || y < page_.y - 1)
+    const auto first = page_.bar_of(0);
+    if (x < first.x || x >= first.x + first.w || y < first.y)
         return std::nullopt;
-    const int line = (y - (page_.y - 1)) / page_.step;
+    const int line = (y - first.y) / page_.step;
     if (line >= static_cast<int>(menu_.items().size()))
         return std::nullopt;
     return line;
@@ -100,7 +101,8 @@ void menu_screen::draw(ui::screen_context& ctx) {
         draw_item(ctx, {background_, true, {}, 0, 0, 0, align::left});
     for (const auto& words : page_.words)
         draw_item(ctx, {nullptr, false, words.words, words.x, words.y, words.colour, words.place});
-    menu_.draw(r, {}, ctx.font, page_.colours, page_.x, page_.y, page_.width, page_.step);
+    menu_.draw(r, {}, ctx.font, page_.colours, page_.x, page_.y, page_.width, page_.step,
+               page_.bar_top, page_.bar_height);
     ui::install_ui_palette(r); // (entries 240-255 stay the toolkit's, whatever a picture brings)
 }
 

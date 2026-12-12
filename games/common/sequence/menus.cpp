@@ -126,12 +126,17 @@ bool read_page(json_reader& in, const json& from, const std::string& where, bool
     }
     if (const auto lines = from.find("lines"); lines != from.end()) {
         const auto at = where + ", lines";
-        if (!in.keys(*lines, {"x", "y", "width", "step"}, at) ||
+        if (!in.keys(*lines, {"x", "y", "width", "step", "bar_top", "bar_height"}, at) ||
             !in.number(*lines, "x", -4096, 4096, out.x, at) ||
             !in.number(*lines, "y", -4096, 4096, out.y, at) ||
             !in.number(*lines, "width", 1, 4096, out.width, at) ||
-            !in.number(*lines, "step", 1, 4096, out.step, at))
+            !in.number(*lines, "step", 1, 4096, out.step, at) ||
+            !in.number(*lines, "bar_top", -4096, 4096, out.bar_top, at) ||
+            !in.number(*lines, "bar_height", 0, 4096, out.bar_height, at))
             return false;
+        if (out.bar_height > out.step)
+            return in.fail(at, "'bar_height' must not be more than 'step', or the bars of two "
+                               "lines would be over each other");
     }
     if (const auto colours = from.find("colours"); colours != from.end())
         if (!read_colours(in, *colours, where + ", colours", out.colours))
