@@ -109,8 +109,8 @@ change the fight.
 |---|---|---|
 | `fixed` | moves and turns with the ship, so that the ship stays still on screen and the stars wheel behind it (a window outside the hull) | none |
 | `orbit` | `at` goes slowly round the ship | `degrees_per_second` (needed: whole degrees, -180 to 180, not 0; negative goes the other way), `axis` (`"up"`, the default, or `"ahead"`) |
-| `drift` | goes in a straight line from `at` to `to` | `to` (needed: `[x, y, z]`), `seconds` (needed: 1 to 120), `then` (what it does at `to`: `"hold"` the default, `"back"` or `"loop"`) |
-| `chase` | follows `at` and the ship's attitude late, so that when the ship turns the camera swings after it | `place_lag` (hundredths of a second, 0 to 1000, default 50), `turn_lag` (the same, default 30) |
+| `drift` | goes in a straight line from `at` to `to`, then at `to` stays (`hold`), goes back to `at` in the same time and stays there (`back`), or goes to and fro for ever without a jump (`loop`) | `to` (needed: `[x, y, z]`), `seconds` (needed: 1 to 120), `then` (what it does at `to`: `"hold"` the default, `"back"` or `"loop"`) |
+| `chase` | follows `at` and the ship's attitude late, so that when the ship turns the camera swings after it. The lag is the time in which the camera closes all but a sixty-fourth of a sudden gap (the ship's place and the angle of its turn); it never overshoots, and it is exact again once it has caught up. 0 is no lag at all | `place_lag` (hundredths of a second, 0 to 1000, default 50), `turn_lag` (the same, default 30) |
 | `flyby` | when the view is chosen the camera is put ahead of the ship and stays still in the world while the ship passes; it is put ahead again once the ship is farther than `replace_beyond` | `ahead` (needed: units ahead of the ship, -32767 to 32767), `side`, `up` (default 0), `replace_beyond` (needed: 1 to 60000 units) |
 
 ## Automatic shots
