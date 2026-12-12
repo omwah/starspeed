@@ -76,16 +76,11 @@ render::rect window_pixels(const view3d& view, const paint_target& target) {
     return {left, top, std::max(0, right - left), std::max(0, bottom - top)};
 }
 
-/// A point on the picture, with its depth as the GPU keeps it (0 near to 1 far).
-struct screen_point {
-    double x, y, depth;
-};
+} // namespace
 
-/// Draws one triangle flat in `colour` (RGB) on `target`'s RGBA picture, inside `cut`, where it is
-/// nearer than `depth` has. A pixel is covered when its centre is inside, or on a top or left edge.
 void fill_triangle(screen_point a, screen_point b, screen_point c,
                    const std::array<std::uint8_t, 3>& colour, const paint_target& target,
-                   const render::rect& cut, std::vector<float>& depth) {
+                   const render::rect& cut, std::vector<float>& depth, triangle_scan scan) {
     auto edge = [](const screen_point& p, const screen_point& q, double x, double y) {
         return (q.x - p.x) * (y - p.y) - (q.y - p.y) * (x - p.x);
     };
@@ -108,8 +103,46 @@ void fill_triangle(screen_point a, screen_point b, screen_point c,
     const int y0 = std::max(cut.y, static_cast<int>(std::floor(std::min({a.y, b.y, c.y}))));
     const int y1 =
         std::min(cut.y + cut.h - 1, static_cast<int>(std::ceil(std::max({a.y, b.y, c.y}))));
+    // The columns of a row the pixels' centres can pass an edge's test in: the test is
+    // `(q.x - p.x) * (y - p.y) - (q.y - p.y) * (x - p.x) >= 0`, which is linear in x, so it holds
+    // on one side of one column. The columns are taken a pixel wider each way than that, so
+    // that the rounding of the test itself (which is made, as before, at every pixel left) cannot
+    // put a pixel that passes outside them; an edge that is level (or nearly) or whose terms are
+    // so large that the rounding could reach a pixel is given no columns to cut, and a row where
+    // none are left is empty.
+    const double reach =
+        std::max({std::abs(static_cast<double>(x0)), std::abs(static_cast<double>(x1)), 1.0}) + 1;
+    const auto narrow = [&](const screen_point& p, const screen_point& q, double py, double& lo,
+                            double& hi) {
+        const double rise = q.y - p.y, run = q.x - p.x;
+        const double slope = -rise;
+        if (!(std::abs(slope) >= 1e-6))
+            return;
+        const double magnitude = std::abs(run) * (std::abs(py) + std::abs(p.y)) +
+                                 std::abs(rise) * (reach + std::abs(p.x));
+        if (!(magnitude * 1e-12 <= std::abs(slope)))
+            return; // (also where a term is not finite)
+        const double offset = run * (py - p.y) + rise * p.x;
+        const double column = -offset / slope - 0.5; // (the column whose centre is on the edge)
+        if (slope > 0)
+            lo = std::max(lo, std::floor(column) - 1);
+        else
+            hi = std::min(hi, std::ceil(column) + 1);
+    };
     for (int y = y0; y <= y1; ++y) {
-        for (int x = x0; x <= x1; ++x) {
+        int from = x0, to = x1;
+        if (scan == triangle_scan::by_rows) {
+            const double py = y + 0.5;
+            double lo = x0, hi = x1;
+            narrow(b, c, py, lo, hi);
+            narrow(c, a, py, lo, hi);
+            narrow(a, b, py, lo, hi);
+            if (!(lo <= hi))
+                continue;
+            from = static_cast<int>(std::max<double>(lo, x0));
+            to = static_cast<int>(std::min<double>(hi, x1));
+        }
+        for (int x = from; x <= to; ++x) {
             const double px = x + 0.5, py = y + 0.5;
             const double wa = edge(b, c, px, py), wb = edge(c, a, px, py), wc = edge(a, b, px, py);
             if (wa < 0 || wb < 0 || wc < 0)
@@ -127,6 +160,8 @@ void fill_triangle(screen_point a, screen_point b, screen_point c,
         }
     }
 }
+
+namespace {
 
 /// The entry of a colour run of `steps` (at least 1) that a face shows which is turned `towards`
 /// the light (1: straight at it; 0 or under: away from it).

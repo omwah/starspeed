@@ -11,6 +11,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <random>
 #include <set>
 #include <span>
 #include <string>
@@ -597,4 +598,116 @@ TEST(mesh_painter,
     EXPECT_NE(view_light, own);
     EXPECT_NEAR(std::abs(own[0]) + std::abs(own[1]) + std::abs(own[2]), 1.0, 1e-5);
     EXPECT_NEAR(std::abs(own[0]), 1.0, 1e-5);
+}
+
+namespace {
+
+/// What a flat triangle leaves on a canvas and in a depth buffer that held something already.
+struct triangle_result {
+    std::vector<std::uint8_t> rgba;
+    std::vector<float> depth;
+    friend bool operator==(const triangle_result&, const triangle_result&) = default;
+};
+
+/// Paints `corners` on a canvas of `w` x `h` pixels (a colour and a depth under it, from `seed`)
+/// with the given scan, inside `cut`.
+triangle_result paint_triangle(const std::array<present::screen_point, 3>& corners, int w, int h,
+                               const render::rect& cut, std::uint32_t seed,
+                               present::triangle_scan scan, std::size_t* covered = nullptr) {
+    rgba_canvas canvas(w, h, 1);
+    std::mt19937 rng(seed);
+    std::vector<float> depth(static_cast<std::size_t>(w) * static_cast<std::size_t>(h));
+    for (auto& d : depth)
+        d = rng() % 3 ? static_cast<float>(rng() % 1000) / 1000.0f : 1.0f;
+    for (auto& byte : canvas.rgba)
+        byte = static_cast<std::uint8_t>(rng());
+    const auto before = canvas.rgba;
+    present::fill_triangle(corners[0], corners[1], corners[2], {200, 100, 50}, canvas.target(), cut,
+                           depth, scan);
+    if (covered)
+        for (std::size_t i = 0; i < before.size(); ++i)
+            if (before[i] != canvas.rgba[i]) {
+                ++*covered;
+                break;
+            }
+    return {canvas.rgba, depth};
+}
+
+} // namespace
+
+TEST(mesh_painter, a_triangle_scanned_by_rows_draws_the_pixels_and_depths_of_the_whole_box) {
+    std::mt19937 rng(2024);
+    const int w = 40, h = 30;
+    const auto unit = [&rng] { return static_cast<double>(rng() % 100001) / 100000.0; };
+    const auto depth_of = [&unit] { return unit(); };
+    std::size_t drawn = 0, tried = 0;
+    // Each kind of corner: anywhere near the canvas, on pixel centres and corners (where a test
+    // is exactly zero and the top-left rule decides), nearly or exactly level edges, slivers,
+    // corners far out of the canvas, and a mixture of near and far.
+    for (int kind = 0; kind < 6; ++kind)
+        for (int n = 0; n < 3000; ++n) {
+            std::array<present::screen_point, 3> p{};
+            for (auto& q : p) {
+                switch (kind) {
+                case 0:
+                    q = {unit() * 60 - 10, unit() * 50 - 10, depth_of()};
+                    break;
+                case 1: // (whole and half units: edges through centres)
+                    q = {std::floor(unit() * 44 - 2) + (rng() % 2) * 0.5,
+                         std::floor(unit() * 34 - 2) + (rng() % 2) * 0.5, depth_of()};
+                    break;
+                case 2: // (levels within a hair)
+                    q = {unit() * 40, 12.5 + static_cast<double>(rng() % 3) * 1e-7 * unit(),
+                         depth_of()};
+                    break;
+                case 3: // (far out)
+                    q = {(unit() - 0.5) * 2e9, (unit() - 0.5) * 2e9, depth_of()};
+                    break;
+                case 4: // (one far, the others near)
+                    q = {unit() * 40, unit() * 30, depth_of()};
+                    break;
+                default: // (near levels with the corners far along them)
+                    q = {(unit() - 0.5) * 2e9, 14.25 + (unit() - 0.5) * 3e-5 * (rng() % 2),
+                         depth_of()};
+                    break;
+                }
+            }
+            if (kind == 4) {
+                p[0].x = (unit() - 0.5) * 1e9;
+                p[0].y = (unit() - 0.5) * 1e9;
+            }
+            if (kind == 2 && n % 3 == 0)
+                p[1].y = p[0].y, p[2].y = p[0].y; // (all level: no area)
+            const int cut_x = static_cast<int>(rng() % 6), cut_y = static_cast<int>(rng() % 6);
+            const render::rect cut{cut_x, cut_y, w - cut_x - static_cast<int>(rng() % 8),
+                                   h - cut_y - static_cast<int>(rng() % 8)};
+            const auto seed = static_cast<std::uint32_t>(rng());
+            const auto whole =
+                paint_triangle(p, w, h, cut, seed, present::triangle_scan::whole_box, &drawn);
+            const auto rows = paint_triangle(p, w, h, cut, seed, present::triangle_scan::by_rows);
+            ++tried;
+            ASSERT_TRUE(rows == whole)
+                << "kind " << kind << " triangle " << n << ": (" << p[0].x << ", " << p[0].y
+                << ") (" << p[1].x << ", " << p[1].y << ") (" << p[2].x << ", " << p[2].y << ")";
+        }
+    // (The triangles did draw: the test is not made of ones that miss the canvas.)
+    EXPECT_GT(drawn, tried / 4);
+}
+
+TEST(mesh_painter, a_triangle_on_a_pixel_grid_keeps_its_top_and_left_edges_by_rows_too) {
+    // Two triangles that make a square, on whole numbers: each pixel is drawn by exactly one of
+    // them, whichever scan is used, and the rows scan draws the same ones.
+    for (const auto scan : {present::triangle_scan::whole_box, present::triangle_scan::by_rows}) {
+        rgba_canvas canvas(12, 12, 1);
+        std::vector<float> depth(144, 1.0f);
+        const present::screen_point a{2, 2, 0.5}, b{9, 2, 0.5}, c{9, 9, 0.5}, d{2, 9, 0.5};
+        present::fill_triangle(a, b, c, {10, 20, 30}, canvas.target(), {0, 0, 12, 12}, depth, scan);
+        present::fill_triangle(a, c, d, {10, 20, 30}, canvas.target(), {0, 0, 12, 12}, depth, scan);
+        int count = 0;
+        for (int y = 0; y < 12; ++y)
+            for (int x = 0; x < 12; ++x)
+                if (canvas.at(x, y)[3] == 255)
+                    ++count;
+        EXPECT_EQ(count, 49);
+    }
 }

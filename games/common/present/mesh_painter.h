@@ -103,6 +103,27 @@ std::unique_ptr<model_painter> make_software_painter(const space3d::trig& trig, 
 std::unique_ptr<model_painter> make_gpu_painter(const space3d::trig& trig, mesh_source meshes,
                                                 std::shared_ptr<render::gpu_surface> gpu);
 
+/// A point on the picture, with its depth as the GPU keeps it (0 near to 1 far).
+struct screen_point {
+    double x, y, depth;
+};
+
+/// Which pixels of a triangle's bounding box `fill_triangle` tests.
+enum class triangle_scan {
+    by_rows,  ///< in each row only the columns where an edge's test can pass (the same pixels are
+              ///< drawn)
+    whole_box ///< every pixel of the box, as the plain loop does (for a test to compare with)
+};
+
+/// The software painter's flat triangle (it is public to be tested): draws one triangle in
+/// `colour` (RGB) on `target`'s RGBA picture, inside `cut`, where it is nearer than `depth` has
+/// (a float a pixel of the picture). A pixel is covered when its centre is inside, or on a top or
+/// left edge. Both scans draw the same pixels, and keep the same depths.
+void fill_triangle(screen_point a, screen_point b, screen_point c,
+                   const std::array<std::uint8_t, 3>& colour, const paint_target& target,
+                   const render::rect& cut, std::vector<float>& depth,
+                   triangle_scan scan = triangle_scan::by_rows);
+
 /// A presentation in true colour: the two-plane renderer at `per_unit` pixels to a unit, and the
 /// GPU painter where `gpu` (if given, or later through `use_gpu`) has not been lost, else the
 /// software painter. It wants a GPU. `per_unit` is kept to 1 to
