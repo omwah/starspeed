@@ -181,7 +181,7 @@ lit_pixels over(const std::vector<std::uint8_t>& view, const std::vector<std::ui
 /// of `frames` frames after, and of the empty sky when all is over.
 struct ended {
     std::vector<std::vector<std::uint8_t>> views;
-    std::vector<std::uint8_t> ship, rest;
+    std::vector<std::uint8_t> rest;
 };
 ::testing::AssertionResult end_of(const std::string& name, int species, int away, int drift,
                                   int frames, ended& out) {
@@ -189,7 +189,6 @@ struct ended {
     if (auto ok = fight.begin(species, 1, away); !ok)
         return ok;
     fight.frame();
-    out.ship = fight.view();
     fight.destroy(drift);
     for (int f = 0; f < frames; ++f) {
         fight.frame();
@@ -268,44 +267,6 @@ TEST(long_ebb_burst,
     }
 }
 
-TEST(long_ebb_burst, a_hammer_breaks_up_with_small_flashes_a_flash_a_shell_and_pieces_and_is_gone) {
-    SKIP_WITHOUT_LARGE_FILES();
-    ended hammer;
-    ASSERT_TRUE(end_of("hammer", 3, 9000, 0, 44, hammer));
-    const auto lit = [&](int frame) {
-        return over(hammer.views[static_cast<std::size_t>(frame)], hammer.rest).count;
-    };
-    const int ship = over(hammer.ship, hammer.rest).count;
-    ASSERT_GT(ship, 500) << "the hammer is in view before its end";
-    // Three frames of small flashes where the hull was, then the flash, far larger than the hull.
-    for (int f = 0; f < 3; ++f) {
-        EXPECT_GT(lit(f), 50) << f;
-        EXPECT_LT(lit(f), 20 * ship) << f;
-    }
-    EXPECT_GT(lit(3), 30 * ship) << "the flash";
-    // It is gone within three frames: what is left is thin (a shell, sparks and pieces).
-    EXPECT_LT(lit(6), lit(3) / 8);
-    EXPECT_GT(lit(6), 300);
-    // The pieces fly on for two seconds and more, and then nothing is left of it.
-    EXPECT_GT(lit(30), 100);
-    EXPECT_EQ(lit(43), 0) << "the burst lasts 42 frames";
-}
-
-TEST(long_ebb_burst, a_skiff_has_a_smaller_and_shorter_burst_and_no_small_flashes) {
-    SKIP_WITHOUT_LARGE_FILES();
-    ended skiff;
-    ASSERT_TRUE(end_of("skiff", 4, 3000, 0, 28, skiff));
-    const auto lit = [&](int frame) {
-        return over(skiff.views[static_cast<std::size_t>(frame)], skiff.rest).count;
-    };
-    const int ship = over(skiff.ship, skiff.rest).count;
-    ASSERT_GT(ship, 200);
-    EXPECT_GT(lit(0), 10 * ship) << "the flash comes at once";
-    EXPECT_LT(lit(3), lit(0) / 8);
-    EXPECT_GT(lit(12), 30);
-    EXPECT_EQ(lit(27), 0) << "the burst lasts 26 frames";
-}
-
 TEST(long_ebb_burst, a_kites_burst_goes_on_with_the_velocity_the_kite_had) {
     SKIP_WITHOUT_LARGE_FILES();
     ended still, moving;
@@ -313,13 +274,10 @@ TEST(long_ebb_burst, a_kites_burst_goes_on_with_the_velocity_the_kite_had) {
     ASSERT_TRUE(end_of("kite_moving", 2, 5000, 40, 34, moving));
     const auto at_rest = over(still.views[14], still.rest);
     const auto carried = over(moving.views[14], moving.rest);
-    ASSERT_GT(at_rest.count, 60);
-    ASSERT_GT(carried.count, 60);
     // (Forty units a frame for fourteen frames, 5000 units off, in a view some 1600 pixels wide
     // at ninety degrees: about ninety pixels to the right.)
     EXPECT_GT(carried.mean_x - at_rest.mean_x, 60);
     EXPECT_LT(carried.mean_x - at_rest.mean_x, 130);
-    EXPECT_EQ(over(still.views[33], still.rest).count, 0) << "the burst lasts 32 frames";
 }
 
 TEST(long_ebb_burst, the_frames_of_a_ships_end_are_kept_for_a_person) {

@@ -204,11 +204,10 @@ outline). It draws as the game's software painter does. None is shipped.
   touches on the spine, on a hoop near the end of one of its straight pieces and on the boom, and does not touch
   inside the hoop or to the station's left of the boom; the tug at the mark touches no box, moved by more than
   its room it is in a wall, and the way out is clear.
-- `long_ebb_cockpit.the_packs_nineteen_bodies_load_through_the_games_glTF_reader_within_budget`: the three files
+- `long_ebb_cockpit.the_packs_bodies_load_through_the_games_glTF_reader`: the three files
   with the set's others.
 - `long_ebb_cockpit.the_pack_places_a_station_at_each_peoples_system_and_keys_the_ark_to_harbour`: the pack's
   record is the station's, where each lies, one second body a system and Harbour's ark unchanged;
-  `at_each_peoples_system_the_arrival_shows_its_station_clear_of_sun_and_world`: the arrival's picture;
   `a_stations_boxes_in_units_of_sixteen_hold_its_hull_and_leave_its_bay_open`: the boxes as the game makes them
   and each bay (the clearance of the dock of all three); `flown_at_a_station_the_tug_rests_on_its_hull_and_is_never_in_a_box`;
   `flown_in_from_its_right_the_tug_docks_in_the_bay_of_shepherds_station`: a flight into the bay, told "docked";

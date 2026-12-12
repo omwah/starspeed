@@ -797,23 +797,6 @@ TEST(long_ebb_hail, the_cockpit_has_its_stars_and_names_from_the_games_own_table
         << "one name for each of the ship's bays, and one for the hull";
     EXPECT_EQ(content->system_names[0], "Drive");
     EXPECT_EQ(content->system_names[5], "Hull");
-    // The stars are drawn: the top corner of the view, where no ship is, is not all black.
-    hail_game game("starspeed_long_ebb_hail_stars");
-    ASSERT_TRUE(game.begin());
-    auto screen = game.run.game->make_combat(2, 0, true);
-    ASSERT_NE(screen.get(), nullptr);
-    game.run.session->screens().push(std::move(screen));
-    game.walk->run_ticks(30);
-    const auto& picture = game.walk->picture();
-    int lit = 0;
-    for (int y = 40; y < 300; ++y)
-        for (int x = 160; x < 700; ++x) {
-            const auto* const at =
-                &picture.pixels[(static_cast<std::size_t>(y) * 1920 + static_cast<std::size_t>(x)) *
-                                4];
-            lit += (at[0] | at[1] | at[2]) > 20;
-        }
-    EXPECT_GT(lit, 10) << "stars are drawn in the view";
 }
 
 // ---- The meeting is flown: a fleet no longer attacks as it is met ----

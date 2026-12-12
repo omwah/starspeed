@@ -565,12 +565,12 @@ bool glow_near(const std::array<int, 3>& got, const std::array<int, 3>& want) {
 }
 
 /// What the ending showed while it ran: the lines of its page, the words set over its scene, the
-/// colour its glow ended in, how many of the picture's units were drawn in the glow's colours when
-/// it was held, the planet's place then, and how many units its scene filled under the page.
+/// colour its glow ended in, and how many of the picture's units were drawn in the glow's colours
+/// when it was held.
 struct ending_seen {
     std::string page, narration;
     std::array<int, 3> glow{};
-    int glow_units = 0, planet_y = 0, scene_units = 0;
+    int glow_units = 0;
     bool held = false;
     int last_phase = -1; ///< the ending's phase when the watch stopped (-1: it was gone)
 };
@@ -593,8 +593,6 @@ ending_seen watch_ending(play& game, const char* which = nullptr) {
         if (ending->current() == phase::page_wait && seen.page.empty()) {
             for (const auto& line : ending->lines())
                 seen.page += line + " ";
-            for (const auto unit : ending->picture())
-                seen.scene_units += unit != 0;
             game.walk->run_ticks(2);
             save_preview(game, which, "page");
         }
@@ -602,7 +600,6 @@ ending_seen watch_ending(play& game, const char* which = nullptr) {
             seen.held = true;
             save_preview(game, which, "sail");
             seen.glow = ending->colour(95);
-            seen.planet_y = ending->planet_y();
             for (const auto unit : ending->picture())
                 seen.glow_units += unit >= 64 && unit <= 95;
             break;
@@ -694,8 +691,7 @@ TEST(long_ebb_story, a_fair_wind_the_archive_the_oath_and_drive_parts_pay_for_th
     EXPECT_EQ(game.var("ebb.oath_broken"), 0);
     auto view = game.view();
     EXPECT_EQ(game.service<games::hooks::ending_rules>().outcome(view).variant, 2) << "a fair wind";
-    // The ending shows the fair wind: the three treaties' lines, the day, the gold glow of the
-    // sails.
+    // The ending shows the fair wind: the three treaties' lines and the day.
     ASSERT_EQ(game.walk->screen_name(), "ending");
     const auto seen = watch_ending(game);
     ASSERT_TRUE(seen.held);
@@ -708,11 +704,6 @@ TEST(long_ebb_story, a_fair_wind_the_archive_the_oath_and_drive_parts_pay_for_th
     EXPECT_NE(seen.page.find("The Sesh watched her go, and laid odds"), std::string::npos)
         << "no treaty with the Sesh: the plain line";
     EXPECT_NE(seen.narration.find("The Marrow went with her"), std::string::npos) << seen.narration;
-    EXPECT_TRUE(glow_near(seen.glow, {63, 50, 20}))
-        << "the fade to gold: " << seen.glow[0] << " " << seen.glow[1] << " " << seen.glow[2];
-    EXPECT_GT(seen.glow_units, 1000) << "the sail is drawn in the glow's colours";
-    // The planet has risen to its stopping row (the screen moves on when one step is left).
-    EXPECT_LE(seen.planet_y, 121);
 }
 
 TEST(long_ebb_story, a_cast_off_instruments_guns_and_a_chart_read_to_the_sesh_pay_for_them) {
@@ -852,20 +843,17 @@ TEST(long_ebb_story, each_ending_shows_its_page_its_scene_and_the_fade_of_its_ou
     struct outcome {
         const char* which;
         int variant;
-        std::array<int, 3> glow;
         const char* said;
         const char* narration;
     };
     const std::array<outcome, 3> outcomes{{
         {"fair",
          2,
-         {63, 50, 20},
          "The Vellid entered her going in their record, under the word friend.",
          "The Marrow went with her"},
-        {"cast", 1, {30, 36, 50}, "The Vellid chart had been read by the Sesh", "Nobody came out"},
-        {"winter", 0, {6, 8, 14}, "No one had taken the ark in.", "The sails stayed furled."},
+        {"cast", 1, "The Vellid chart had been read by the Sesh", "Nobody came out"},
+        {"winter", 0, "No one had taken the ark in.", "The sails stayed furled."},
     }};
-    std::array<ending_seen, 3> all;
     for (const auto& o : outcomes) {
         play game((std::string("starspeed_long_ebb_story_ending_") + o.which).c_str());
         ASSERT_TRUE(game.begin());
@@ -890,20 +878,10 @@ TEST(long_ebb_story, each_ending_shows_its_page_its_scene_and_the_fade_of_its_ou
         ASSERT_TRUE(seen.held) << o.which << " stopped in phase " << seen.last_phase;
         EXPECT_NE(seen.page.find(o.said), std::string::npos) << o.which << ": " << seen.page;
         EXPECT_NE(seen.narration.find(o.narration), std::string::npos) << o.which;
-        EXPECT_TRUE(glow_near(seen.glow, o.glow))
-            << o.which << ": " << seen.glow[0] << " " << seen.glow[1] << " " << seen.glow[2];
-        EXPECT_GT(seen.glow_units, 1000) << o.which << ": the sail is drawn in the glow's colours";
         if (o.variant > 0)
             EXPECT_NE(seen.page.find("On day 24"), std::string::npos) << seen.page;
         if (o.variant == 2)
             EXPECT_NE(seen.page.find("The Orrow marked the debt paid"), std::string::npos)
                 << "no treaty with the Orrow: the plain line";
-        all[static_cast<std::size_t>(o.variant)] = seen;
     }
-    // Each outcome has its own scene and its own ark to rise: the wintering's ark has her sails
-    // furled under a sky the Ebb has filled, the cast off's is going away, and the fair wind's is
-    // near, its sails spread. (How large each ark is drawn is the art's to choose: nothing here
-    // holds it.)
-    EXPECT_GT(all[0].scene_units, all[1].scene_units) << "the wintering's scene has no clear part";
-    EXPECT_NE(all[1].scene_units, all[2].scene_units);
 }

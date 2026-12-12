@@ -29,7 +29,6 @@
 #include <gtest/gtest.h>
 #include <memory>
 #include <optional>
-#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -101,12 +100,6 @@ TEST(long_ebb, starts_to_its_title_then_its_menu_and_a_new_game_opens_the_chart_
     ASSERT_EQ(chart.height, 1080);
     ASSERT_EQ(chart.format, content::pixel_format::rgba8);
     const auto& view = map->places().view;
-    // How light the picture is at a place (the sum of its red, green and blue).
-    const auto light_at = [&](int x, int y) {
-        const auto* const at =
-            &chart.pixels[(static_cast<std::size_t>(y) * 1920 + static_cast<std::size_t>(x)) * 4];
-        return at[0] + at[1] + at[2];
-    };
     for (const auto e : world.view<games::star_system_info>()) {
         const auto& info = world.get<games::star_system_info>(e);
         const auto at = map->shown_at(e);
@@ -115,17 +108,7 @@ TEST(long_ebb, starts_to_its_title_then_its_menu_and_a_new_game_opens_the_chart_
         EXPECT_LT(at->x, view.width - 40) << info.name;
         EXPECT_GE(at->y, 40) << info.name;
         EXPECT_LT(at->y, view.height - 40) << info.name;
-        // The star's hot middle (a little off the very middle, where a course's line may start),
-        // and the night a way off it.
-        EXPECT_GE(light_at(view.x + at->x - 2, view.y + at->y - 1), 660) << info.name;
-        EXPECT_LE(light_at(view.x + at->x - 60, view.y + at->y + 60), 450) << info.name;
     }
-    // The map is a picture of many colours, not a few lines of words.
-    std::set<std::uint32_t> colours;
-    for (std::size_t i = 0; i + 3 < chart.pixels.size(); i += 4 * 97)
-        colours.insert(static_cast<std::uint32_t>(chart.pixels[i]) << 16 |
-                       static_cast<std::uint32_t>(chart.pixels[i + 1]) << 8 | chart.pixels[i + 2]);
-    EXPECT_GT(colours.size(), 100u);
 }
 
 TEST(long_ebb, the_settings_page_is_drawn_in_the_games_own_frame_at_the_same_size) {

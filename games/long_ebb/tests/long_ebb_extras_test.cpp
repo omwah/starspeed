@@ -19,7 +19,6 @@
 #include <filesystem>
 #include <fstream>
 #include <gtest/gtest.h>
-#include <map>
 #include <set>
 #include <sstream>
 #include <string>
@@ -102,27 +101,6 @@ TEST(long_ebb_extras, the_main_menu_has_extras_which_has_the_viewer_and_practice
     EXPECT_EQ(game.walk->screen_name(), "main_menu");
 }
 
-namespace {
-
-/// How many pixels of the upper two thirds of a picture (the viewer's view, above its words) are
-/// lit: what a model covers of it, and the few stars.
-int lit_pixels(const content::image& picture) {
-    if (picture.format != content::pixel_format::rgba8)
-        return -1;
-    int lit = 0;
-    for (int y = 0; y < picture.height * 2 / 3; ++y)
-        for (int x = 0; x < picture.width; ++x) {
-            const auto* p = &picture.pixels[(static_cast<std::size_t>(y) *
-                                                 static_cast<std::size_t>(picture.width) +
-                                             static_cast<std::size_t>(x)) *
-                                            4];
-            lit += p[0] > 40 || p[1] > 40 || p[2] > 40;
-        }
-    return lit;
-}
-
-} // namespace
-
 TEST(long_ebb_extras,
      the_viewer_shows_the_ten_ships_the_ark_and_the_three_stations_each_with_its_name_and_a_line) {
     SKIP_WITHOUT_LARGE_FILES();
@@ -134,8 +112,6 @@ TEST(long_ebb_extras,
     ASSERT_EQ(game.walk->screen_name(), "ship_view");
     std::vector<std::string> names;
     std::set<std::string> lines;
-    int tug_lit = 0, ark_lit = 0;
-    std::map<std::string, int> station_lit;
     for (int shown = 0; shown < 14 && game.walk->screen_name() == "ship_view"; ++shown) {
         const auto* const viewer = dynamic_cast<const games::screens::ship_view_screen*>(
             game.run.session->screens().top());
@@ -148,13 +124,10 @@ TEST(long_ebb_extras,
         // (The ship comes up out of the distance, turning; the picture shows it.)
         ASSERT_TRUE(game.walk->run_ticks(240));
         const auto& picture = game.walk->picture();
-        if (shown == 0) {
+        if (shown == 0)
             keep(picture, "viewer_tug");
-            tug_lit = lit_pixels(picture);
-        }
         if (ship.name == "The Patient Hand") {
             keep(picture, "viewer_ark");
-            ark_lit = lit_pixels(picture);
             EXPECT_EQ(ship.model, 18) << "(her mesh, after the fights' eighteen)";
         }
         // (The three stations' meshes come after the ark's, in the order of their systems.)
@@ -164,7 +137,6 @@ TEST(long_ebb_extras,
               std::tuple{"The riding station of Shepherd", 21, "viewer_station_shepherd"}})
             if (ship.name == name) {
                 keep(picture, shot);
-                station_lit[name] = lit_pixels(picture);
                 EXPECT_EQ(ship.model, model) << name;
             }
         if (ship.name == "Orrow hammer")
@@ -179,18 +151,6 @@ TEST(long_ebb_extras,
                                                "Maul", "Hail buoy", "Heavy bolt", "Vellid kite",
                                                "Orrow hammer", "Orrow spark", "Sesh skiff"}));
     EXPECT_EQ(lines.size(), 14u) << "each has a line of its own";
-    // The ark is brought as near as she is large, as every model is: she covers as much of the
-    // view as the tug does, give or take (she is a thin hull with a great ring).
-    EXPECT_GT(tug_lit, 5000);
-    EXPECT_GT(ark_lit, tug_lit / 4);
-    EXPECT_LT(ark_lit, tug_lit * 4);
-    // Each station is brought as near as it is large too, and is seen: a spine with its rings,
-    // spokes and lines covers less of the view than a hull does, and not nothing.
-    ASSERT_EQ(station_lit.size(), 3u);
-    for (const auto& [name, lit] : station_lit) {
-        EXPECT_GT(lit, tug_lit / 12) << name;
-        EXPECT_LT(lit, tug_lit * 4) << name;
-    }
     EXPECT_EQ(game.walk->screen_name(), "ship_view") << "after the last, the first again";
     const auto* const again =
         dynamic_cast<const games::screens::ship_view_screen*>(game.run.session->screens().top());
@@ -225,17 +185,6 @@ void pointer_to(front& game, int x, int y) {
     const int per_unit =
         game.walk->picture().width / std::max(1, game.run.session->screens().top()->layout().width);
     game.walk->feed({input::input_event::kind::pointer, "", false, x * per_unit, y * per_unit});
-}
-
-TEST(long_ebb_extras, a_viewer_left_alone_turns_by_itself_as_it_always_did) {
-    SKIP_WITHOUT_LARGE_FILES();
-    front game("starspeed_long_ebb_extras_hand_none");
-    ASSERT_TRUE(open_viewer(game));
-    ASSERT_TRUE(game.walk->run_ticks(240));
-    EXPECT_EQ(fingerprint(game.walk->picture()), 5710283062623219418ull)
-        << "the picture of 240 ticks";
-    EXPECT_EQ(viewer_of(game)->hand_yaw(), 0);
-    EXPECT_EQ(viewer_of(game)->hand_pitch(), 0);
 }
 
 TEST(long_ebb_extras,

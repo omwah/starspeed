@@ -381,8 +381,8 @@ The ships have no `extras` and are drawn as they are.
 - Stage 2: `gltf_read.reads_a_materials_colour_run`; `mesh_painter.a_colour_run_steps_with_the_light` (software, each
   step's edge); `mesh_painter.gpu_and_software_agree_on_a_colour_run` (beside the GPU tests there are).
 - The original games' pinned fights and golden pictures do not change (they have no scenery models). The Long Ebb's
-  pinned fights change only in their pictures when `models` is copied into `content/cockpit.json`, and are recorded
-  again then.
+  pinned fights change only in their pictures when `models` is copied into `content/cockpit.json` (they pin no
+  picture now, so no pin moves).
 
 ### What it costs
 
@@ -426,9 +426,9 @@ The ships have no `extras` and are drawn as they are.
   the window's edge, the fade, the turn); the GPU painter was not run on them, and with a GPU the far limit
   (65,538 units: a body is placed at most 41,600 off at 832 of focal and 2 pixels, and given up to its disc beyond
   65,535) was read from `place_mesh` and not run.
-- The game's glTF reader (`decode_gltf`) now reads all nineteen files (`long_ebb_cockpit.the_packs_nineteen_bodies...`),
-  the pack's content source reads the set whole, and each file is within its budget of triangles, within the list's radius,
-  and has normals; `check_models.py` (the validator and trimesh) reads them too.
+- The game's glTF reader (`decode_gltf`) now reads all nineteen files (`long_ebb_cockpit.the_packs_bodies_load_through_the_games_glTF_reader`),
+  the pack's content source reads the set whole, and each file is within the list's radius and has normals (the
+  budgets of triangles are not held by a test); `check_models.py` (the validator and trimesh) reads them too.
 - The files were built on one machine only.
 - The turn times, the axes and the lights are first choices, made to match the pictures; they were seen move only
   as pixel counts of a software picture (a turning world's picture differs after thousands of ticks, the ark's does

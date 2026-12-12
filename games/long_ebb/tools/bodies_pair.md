@@ -332,7 +332,7 @@ Tests to write:
 - `cockpit_content.reads_the_scenery_pair` and `...refuses_a_bad_scenery_pair` (each wrong key, kind and range).
 - `long_ebb.every_system_has_a_world_and_a_sun_picture`: each system's two pictures are in the two folders.
 - The original games' pinned fights and golden pictures do not change (they have no `scenery`). The Long Ebb's
-  pinned fights change only in their pictures, where a sun is in the window, and are recorded again then.
+  pinned fights change only in their pictures, where a sun is in the window (they pin no picture now, so no pin moves).
 
 ## What it costs
 
@@ -476,9 +476,9 @@ length in the scene, and looks as large as it does because it is nine times near
 
 ## Not verified
 
-- The game now draws both discs (`long_ebb_cockpit.the_window_shows_each_systems_world_and_its_sun_on_arrival` flies
-  the seven arrivals and finds the world and the sun within 8 pixels of the table's places for a level ship at
-  heading 0; `EBB_COCKPIT_SHOTS` writes the pictures). The preview's composer and the game agree on the places; the
+- The game now draws both discs (the seven arrivals were flown and the world and the sun found within 8 pixels of
+  the table's places for a level ship at heading 0; no test holds this now; `EBB_COCKPIT_SHOTS` writes the pictures).
+  The preview's composer and the game agree on the places; the
   game's discs are drawn by the cockpit's compositor, every second pixel at rest, and have the cockpit's crosshair
   over them.
 - The integer form of the sun's direction is written and held to the rule in floating point by a test.
@@ -603,9 +603,6 @@ taken in.
 
 The tests (`games/long_ebb/tests/long_ebb_cockpit_test.cpp`):
 `the_pack_places_harbours_ark_as_the_cockpit_records_second_body` (her radius, her place and where that puts her),
-`at_harbours_arrival_the_ark_stands_large_to_the_left_and_covers_neither_sun_nor_world` (the pack as it ships: what
-she adds to the arrival's picture is left of the sun, inside the window, wider than the world's ball and more than
-twice as wide as she was),
 `the_ark_is_drawn_in_the_fights_space_and_grows_as_the_tug_nears`,
 `the_arks_boxes_hold_her_hull_and_leave_her_gaps_open` (places of her model are in a box, the place beside the
 airlock and the gaps a sphere would shut are open, the tug at the mark touches no box, has the table's room to the
