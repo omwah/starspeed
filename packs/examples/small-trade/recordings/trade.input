@@ -1,10 +1,11 @@
 starspeed-input 1
 # expect-screen: trade
-# Small Trade: at Quay (see system.input), the second line of the system's page trades with the Quayfolk. The first
-# page holds the fuel (the first table); the button Other opens the goods. A click on the player's glassware puts one
-# on the table, two clicks on the Quayfolk's lamp oil ask for two, and the button Deal settles it. The pointer is
-# put in two steps (one tick apart) so the screen sees it move, then clicked; its places are the pixels of the
-# picture (1280 by 720), twice a place of the layout in units.
+# Small Trade: at Quay (see system.input), the second line of the system's page trades with the Quayfolk. The page
+# is one page: each list holds the items of every family, ship and cargo, under a heading for each. A click on the
+# player's glassware (the row under the CARGO heading) puts one on the table, two clicks on the Quayfolk's lamp oil
+# (the row under their second heading) ask for two, and the button Deal settles it. The pointer is put in two steps
+# (one tick apart) so the screen sees it move, then clicked; its places are the pixels of the picture (1280 by
+# 720), twice a place of the layout in units.
 seed 3
 intro 0
 10 down key:return
@@ -19,16 +20,12 @@ intro 0
 151 up key:down
 160 down key:return
 161 up key:return
-200 pointer 610 632
-201 pointer 612 634
-210 down mouse:left
-211 up mouse:left
-240 pointer 120 160
-241 pointer 122 162
+240 pointer 120 229
+241 pointer 122 231
 250 down mouse:left
 251 up mouse:left
-270 pointer 946 160
-271 pointer 948 162
+270 pointer 946 366
+271 pointer 948 368
 280 down mouse:left
 281 up mouse:left
 290 down mouse:left

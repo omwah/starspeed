@@ -72,14 +72,20 @@ two steps, one tick apart, so the screen sees it move, before it is clicked.
 
 ## The trading page
 
-The page has two screens. The first holds the fuel (the first table); the button Other opens the goods. (A pack that gives
-no layout of its own gets one page instead, with every kind of item under a heading, and may add buttons to it: see
-[`small-flight`](../small-flight/README.md) and [the trading page's layout](../../../docs/modding/experimental/layouts-trade.md).
-A layout like this one adds buttons with `extra_buttons`, each with a `place`.) A pack's
-trading page is the one game's page with its own layout: `layouts/trade.json` gives the places of the buttons, the
-rows and the bars, the pictures of the items and the words of the buttons and of the lines under the table. To make a
-game of your own, change the items in `rules/items.json`, then make each of the three lists of `layouts/trade.json`
-the same length, and check the pack: the tool says which list does not fit.
+The page is one page (`"one_page": true` in `layouts/trade.json`): there is no second page and no Other button. Each of
+the two lists shows the items of every family of `rules/items.json`, `ship` and `cargo`, under a heading for each (in
+the colour `colours.heading`, from where an item's words start); a family with nothing to show has no heading. The
+keys, the wheel and the pointer pass over a heading, which scrolls with its list, and the one table takes fuel and
+goods together and settles them in one deal. The four buttons are Deal, Clear, the engine room (without a word, as there
+is no engine room) and Leave. A list of more lines than its six rows has an arrow over and under it
+(`scroll_arrows`, drawn straight over the picture with a dark outline of palette entry 216). (A pack that gives no layout of
+its own gets a page like this too, and may add buttons to it: see [`small-flight`](../small-flight/README.md) and
+[the trading page's layout](../../../docs/modding/experimental/layouts-trade.md). A layout like this one adds buttons with
+`extra_buttons`, each with a `place`.) A pack's trading page is the one game's page with its own layout:
+`layouts/trade.json` gives the places of the buttons, the rows and the bars, the pictures of the items and the words of
+the buttons and of the lines under the table. To make a game of your own, change the items in `rules/items.json`, then
+make each of the three lists of `layouts/trade.json` the same length, and check the pack: the tool says which list does
+not fit, and which family's heading is too wide for a row.
 
 ## Make it your own
 

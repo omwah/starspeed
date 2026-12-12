@@ -12,6 +12,7 @@
 #include <fstream>
 #include <gtest/gtest.h>
 #include <iterator>
+#include <nlohmann/json.hpp>
 #include <string>
 #include <vector>
 
@@ -150,6 +151,43 @@ TEST(example_pack, the_walk_makes_every_screen_the_game_has) {
     EXPECT_NE(said.find("walk: chart: made"), std::string::npos) << said;
     EXPECT_NE(said.find("walk: trade (species 2"), std::string::npos) << said;
     EXPECT_NE(said.find("walk: talk (species 2"), std::string::npos) << said;
+}
+
+TEST(example_pack, the_trading_page_is_one_page_with_a_heading_for_each_family_and_no_other_button) {
+    const auto layout = nlohmann::json::parse(text_of(example / "layouts/trade.json"));
+    EXPECT_TRUE(layout.at("one_page").get<bool>());
+    for (const char* gone : {"tables", "resources", "values", "values_view"})
+        EXPECT_FALSE(layout.contains(gone)) << gone;
+    EXPECT_TRUE(layout.at("colours").contains("heading"));
+    const auto& words = layout.at("words").at("buttons");
+    EXPECT_EQ(words.size(), 4u);
+    for (const auto& word : words)
+        EXPECT_NE(word, "Other");
+    // Four buttons and the four scroll arrows, every click area with its corners the right way round
+    // (an arrow whose right edge lies left of its left edge can be neither drawn nor clicked).
+    const auto& areas = layout.at("page").at("buttons");
+    ASSERT_EQ(areas.size(), 8u);
+    for (const auto& button : areas) {
+        const auto& a = button.at("area");
+        EXPECT_LT(a[0].get<int>(), a[2].get<int>()) << button;
+        EXPECT_LT(a[1].get<int>(), a[3].get<int>()) << button;
+    }
+    // The arrows are drawn straight over the picture with a dark outline: no solid block.
+    const auto& arrows = layout.at("scroll_arrows");
+    EXPECT_TRUE(arrows.contains("outline"));
+    EXPECT_FALSE(arrows.contains("fill"));
+    // The recording that deals on that page (the player's glassware for two lamp oils) ends on it.
+    const fs::path shot = starspeed::test_files::temp_root() / "example_pack" / "trade.png";
+    fs::create_directories(shot.parent_path());
+    fs::remove(shot);
+    std::string said;
+    EXPECT_EQ(launch(example, "--replay " + quoted(example / "recordings/trade.input") + " --shot " +
+                                  quoted(shot),
+                     said),
+              0)
+        << said;
+    EXPECT_TRUE(fs::is_regular_file(shot)) << said;
+    EXPECT_NE(said.find("screen trade"), std::string::npos) << said;
 }
 
 TEST(example_pack, the_ending_is_made_and_written_as_a_picture) {

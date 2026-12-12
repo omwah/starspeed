@@ -20,7 +20,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "README.md"
 generator = "hand-written"
-sha256 = "329fccc8bd8262c2e5cce51378222dc3278ef893185fffc57e7b77bb75720e54"
+sha256 = "b7cfaa3a6bec41bb463718759250711194ec4d92342824d51bbf8a1e79c8ddd0"
 licence = "CC0-1.0"
 
 [[file]]
@@ -214,7 +214,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "layouts/trade.json"
 generator = "hand-written"
-sha256 = "1e8fdabe77a03bd6ae64291a54dc4111249cc9920fcf83a0a2e6a52364ea8da0"
+sha256 = "6e7ab065a5bfb70d6d83982f93b93ffb35695cd7241d27dbf141412d31d4c903"
 licence = "CC0-1.0"
 
 [[file]]
@@ -371,7 +371,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "recordings/trade.input"
 generator = "hand-written"
-sha256 = "2a1ec630e84d5ed9218c647971c84ed161178b25c0d3024f4921f5d51d1ea211"
+sha256 = "98041e9a8ca5b732f8100ede3c19853f08693a26d1a2de7a8decc123ef30780c"
 licence = "CC0-1.0"
 
 [[file]]
