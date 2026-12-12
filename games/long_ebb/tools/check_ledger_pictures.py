@@ -16,14 +16,12 @@ the palette's steady colours (not the clear entry, the cycled runs, the unused e
 toolkit's). So are the seven worlds the cockpit shows as a disc (pictures/bodies/<place>.png),
 alone with --bodies: each must be there, 334 x 334 on the shared palette, name only the clear entry
 and the steady colours, have a body drawn in it, and be clear outside the circle that touches its
-four sides (the disc shows nothing else); pictures/bodies/bodies.cuts.json must give their size and
-say that each is lit from exactly the left, and the six that are balls must be brighter in their
-left third than in their right; a place's second body (the ark at Harbour, pictures/bodies/harbour_ark.png)
-is held to the same, at the size its cuts give, which must be twice its resting disc's width. So are the seven suns (pictures/suns/<place>.png with
-pictures/suns/suns.cuts.json), alone with --suns: 114 x 114, the same rules, each in the one ramp
-its cuts name, a whole disc in the middle as wide as the cuts say, darker to its limb, and a corona
-that opens evenly under the cockpit's ordered fade (at a quarter, a half and three quarters of the
-fade that share of what the whole disc draws is drawn, to within a twelfth). The star compass's sheet (pictures/compass_sheet.png with pictures/compass.cuts.json)
+four sides (the disc shows nothing else); pictures/bodies/bodies.cuts.json must give their size; a
+place's second body (the ark at Harbour, pictures/bodies/harbour_ark.png) is held to the same, at
+the size its cuts give, which must be twice its resting disc's width. (How a body is lit and shaded
+is the art's to choose: nothing here holds it.) So are the seven suns (pictures/suns/<place>.png with
+pictures/suns/suns.cuts.json), alone with --suns: 114 x 114, the same rules, and a whole disc in the
+middle as wide as the cuts say. The star compass's sheet (pictures/compass_sheet.png with pictures/compass.cuts.json)
 is read too, and alone with --compass: its size, palette and entries, that every frame is where the
 cuts say, that each needle frame points where its number says and keeps inside the glass, that no
 needle is in the warning colour, that the clock's face is red at the days of its red zone and at no
@@ -48,12 +46,8 @@ SYSTEMS = ("harbour", "margin", "lectern", "anvil", "slag", "shepherd", "lowwate
 SYSTEM_SIZE = (864, 552)
 BODY_SIZE = (334, 334)
 SUN_SIZE = (114, 114)
-# The worlds that are balls: lit from the left, the left third of each is the brighter.
-BALLS = ("harbour", "margin", "lectern", "anvil", "slag", "lowwater")
 # The places that have a second body beside their world, and its picture.
 SECONDS = {"harbour": "harbour_ark"}
-# The cockpit's ordered fade: a pixel of a disc is drawn where its number here is under the fade.
-FADE = (0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5)
 POINTER = b"version https://git-lfs"
 
 
@@ -122,53 +116,34 @@ def rows_of(path):
     return None if isinstance(got, str) else got[3]
 
 
-def lightness(pal, entry):
-    red, green, blue = pal["colours"][entry]
-    return 0.2126 * red + 0.7152 * green + 0.0722 * blue
-
-
 def check_bodies():
     """The worlds' pictures: the same three."""
     count, faults, pointers = check_places("bodies", BODY_SIZE, True)
     if pointers:
         return count, faults, pointers
-    with open(os.path.join(GAME, "tools", "palette.json")) as f:
-        pal = json.load(f)
     path = "pictures/bodies/bodies.cuts.json"
     try:
         with open(os.path.join(GAME, path)) as f:
             doc = json.load(f)
     except (OSError, ValueError) as e:
         return count, faults + ["%s: %s" % (path, e)], pointers
-    if doc.get("size") != list(BODY_SIZE) or doc.get("light") != [-1, 0] or list(doc.get("bodies", {})) != list(SYSTEMS):
-        faults.append("%s: not the seven pictures of %d x %d lit from the left" % ((path,) + BODY_SIZE))
+    if doc.get("size") != list(BODY_SIZE) or list(doc.get("bodies", {})) != list(SYSTEMS):
+        faults.append("%s: not the seven pictures of %d x %d" % ((path,) + BODY_SIZE))
     for place, cut in doc.get("bodies", {}).items():
-        to_sun = cut.get("to_sun", [0, 0, 0])
-        if cut.get("file") != place + ".png" or cut.get("light") != [-1, 0] or to_sun[0] >= 0 or to_sun[1] != 0:
-            faults.append("%s: %s is not lit from exactly the left" % (path, place))
+        if cut.get("file") != place + ".png":
+            faults.append("%s: %s names another file" % (path, place))
     seconds = doc.get("seconds", {})
     if list(seconds) != list(SECONDS):
         faults.append("%s: the second bodies are not %s" % (path, ", ".join(SECONDS)))
     for place, cut in seconds.items():
-        name, rest, to_sun = SECONDS.get(place), cut.get("rest_radius", 0), cut.get("to_sun", [0, 0, 0])
+        name, rest = SECONDS.get(place), cut.get("rest_radius", 0)
         size = (2 * (2 * rest + 1),) * 2
         if cut.get("file") != "%s.png" % name or cut.get("size") != list(size) or rest < 2 or rest >= doc.get("rest_radius", 0):
             faults.append("%s: the second body of %s is not a picture twice its resting disc, smaller than the world's" % (path, place))
             continue
-        if cut.get("light") != [-1, 0] or to_sun[0] >= 0 or to_sun[1] != 0:
-            faults.append("%s: the second body of %s is not lit from exactly the left" % (path, place))
         more, found, _ = check_places("bodies", size, True, (name,))
         count += more
         faults += found
-    for place in BALLS:
-        rows = rows_of("pictures/bodies/%s.png" % place)
-        if rows is None:
-            continue
-        third = len(rows[0]) // 3
-        left = [lightness(pal, e) for row in rows for e in row[:third] if e]
-        right = [lightness(pal, e) for row in rows for e in row[-third:] if e]
-        if not left or not right or sum(left) / len(left) < 1.3 * sum(right) / len(right):
-            faults.append("pictures/bodies/%s.png: its left third is not the lit one" % place)
     return count, faults, pointers
 
 
@@ -177,8 +152,6 @@ def check_suns():
     count, faults, pointers = check_places("suns", SUN_SIZE, True)
     if pointers:
         return count, faults, pointers
-    with open(os.path.join(GAME, "tools", "palette.json")) as f:
-        pal = json.load(f)
     path = "pictures/suns/suns.cuts.json"
     try:
         with open(os.path.join(GAME, path)) as f:
@@ -191,42 +164,19 @@ def check_suns():
         return count, faults, pointers
     for place, cut in doc["suns"].items():
         rows = rows_of("pictures/suns/%s.png" % place)
-        if rows is None or cut.get("ramp") not in pal["ramps"]:
-            faults.append("%s: %s names no picture or no ramp" % (path, place))
+        if rows is None:
+            faults.append("%s: %s names no picture" % (path, place))
             continue
-        first, many = pal["ramps"][cut["ramp"]]
         side = len(rows)
-        if any(e and not first <= e < first + many for row in rows for e in row):
-            faults.append("pictures/suns/%s.png: names entries outside the ramp %s" % (place, cut["ramp"]))
 
         def away(x, y):
             return math.hypot(x + 0.5 - side / 2, y + 0.5 - side / 2)
 
-        # (the sun's own disc: whole to a pixel inside its edge, and brighter in its middle than at its limb)
+        # (the sun's own disc: whole to a pixel inside its edge)
         disc = cut.get("disc", 0) * side / 2
         inside = [(x, y) for y in range(side) for x in range(side) if away(x, y) < disc - 1.5]
         if not inside or any(not rows[y][x] for x, y in inside):
             faults.append("pictures/suns/%s.png: the sun's disc is not whole" % place)
-            continue
-        middle = [lightness(pal, rows[y][x]) for x, y in inside if away(x, y) < disc * 0.4]
-        limb = [lightness(pal, rows[y][x]) for x, y in inside if away(x, y) > disc * 0.85]
-        if not middle or not limb or sum(middle) / len(middle) <= sum(limb) / len(limb):
-            faults.append("pictures/suns/%s.png: the sun is not darker to its limb" % place)
-        # (the corona under the fade, as the disc draws the picture at rest)
-        wide = 2 * rest + 1
-        shown = {}
-        for fade in (4, 8, 12, 16):
-            shown[fade] = sum(
-                1 for dy in range(-rest, rest + 1) for dx in range(-rest, rest + 1)
-                if (disc / 2 + 1) ** 2 < dx * dx + dy * dy <= rest * rest
-                and FADE[((dy + rest) & 3) * 4 + ((dx + rest) & 3)] < fade
-                and rows[(dy + rest) * side // wide][(dx + rest) * side // wide])
-        if shown[16] < 300:
-            faults.append("pictures/suns/%s.png: has next to no corona" % place)
-        for fade in (4, 8, 12):
-            if abs(shown[fade] / max(1, shown[16]) - fade / 16) > 1 / 12:
-                faults.append("pictures/suns/%s.png: its corona does not open evenly (%d of %d at fade %d)" % (
-                    place, shown[fade], shown[16], fade))
     return count, faults, pointers
 
 

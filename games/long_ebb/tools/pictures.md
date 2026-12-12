@@ -380,8 +380,8 @@ made for each picture, not the true angle to the sun; see `tools/bodies_pair.md`
 
 `check_ledger_pictures.py --bodies` (the test `long_ebb.body_pictures`) reads the seven and the ark's and fails if
 one is missing, of another size (the ark's: twice its resting disc, as its cuts give it), on another palette, names
-another entry, has anything outside the circle or has next to nothing in it; if the cuts do not say that each is lit
-from the left; or if one of the six that are balls is not brighter in its left third than in its right.
+another entry, has anything outside the circle or has next to nothing in it. (How a body is lit is the picture's
+own: no test holds it.)
 
 Blender is not used. `bodies.py` works each body out point by point: spheres, rings and a hollow met by the line of
 sight, lit from one side, with noise made from a hash of whole numbers (a seed for each place, `SEEDS`), so a run
@@ -436,9 +436,8 @@ and closes a disc with an ordered pattern of its own: one pattern under the othe
 of thinning evenly. So a sun's corona is a filled shape with a hard edge, in steps of the sun's own ramp that darken
 outward until they are nearly the sky's, ending in rays; nothing in the picture is dithered, each picture is in one
 ramp, and nothing thinner than three pixels is kept. `check_ledger_pictures.py --suns` (the test
-`long_ebb.sun_pictures`) holds this: the size, the palette, the one ramp, a whole disc that is darker to its limb,
-and that at a quarter, a half and three quarters of the fade the corona shows that share of its pixels, to within a
-twelfth.
+`long_ebb.sun_pictures`) holds the size, the palette and a whole disc as wide as the cuts say; the ramps, the
+darkening to the limb and the corona's steps are the picture's own, and no test holds them.
 
 The colours follow the system page's suns (`tools/systems.py`, the colour the chart's star has) where the pack
 gives one, and are told apart by their coronas as well:

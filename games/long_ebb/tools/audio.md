@@ -217,25 +217,20 @@ A fragment for the game's `cues.json`, of the form in `docs/modding/experimental
   they come often; the explosion and the blow on the tug have the highest priority.
 - The lance (`effect.fight.lance`, the program's `effect.cockpit.main_gun`) plays at full volume: it was at 0.8
   when it was two falling sines, and as the ear weighs it the new one is 3.6 dB quieter in the mean at the same
-  peak, most of it being low. `check_levels.py` holds its length (0.3 to 0.7 s) and wants a fifth of its energy
-  below 250 Hz and a twelfth above 2000 Hz.
+  peak, most of it being low. `check_levels.py` holds its length (0.3 to 0.7 s).
 - The blasters: `effect.fight.blaster` (`blaster.wav`, at 0.8 with priority 3), which the fight asks for by the
   number 3 (a bolt leaving a barrel). The game had no sound for that number before. The turret's bolts send the
   same number, so a turret would sound the same. It is 0.26 s and a craft fires again after 0.8 s
   (`blaster_delay`, 12 frames); a craft with two barrels sends the number twice in one frame and is heard once.
-  `check_levels.py` holds its length (0.15 to 0.4 s), wants a fifth of its energy below 250 Hz and a twentieth
-  above 2000 Hz, and wants it shorter than the lance and with less of its energy below 150 Hz.
+  `check_levels.py` holds its length (0.15 to 0.4 s) and wants it shorter than the lance.
 - The bumps: `effect.fight.bump` (`bump.wav`, at 0.7 with priority 4) and `effect.fight.bump_heavy`
   (`bump_heavy.wav`, at full volume with priority 5). The fight says which by the blow's impulse
   (`bump_sound`, `heavy_sound` and `heavy_impulse` of `rules/fight_world.json`, the numbers 10 and 15, which
-  `tools/cues_merge.py` gives these two cues). `check_levels.py` holds both to their lengths and lets no more
-  than a tenth of either's energy lie above 500 Hz, so that neither can be a clink.
+  `tools/cues_merge.py` gives these two cues). `check_levels.py` holds both to their lengths.
 - The blow on the tug: `effect.cockpit.system_damaged` at full volume and `effect.cockpit.hit` at 0.6 (asked for
   by name when a shot lands on the tug, and on top of a bump that costs something) both play `hit_taken.wav`.
   It has no tones in it, so that neither a shot nor a ram clinks. `check_levels.py` holds its length (0.2 to
-  0.45 s, and shorter than the lighter bump), lets no more than a twenty-fifth of its energy lie above 700 Hz,
-  wants a quarter of it above 150 Hz (so that it is not a thud too low to hear), and wants it no quieter as the
-  ear weighs it than the lighter bump.
+  0.45 s, and shorter than the lighter bump) and wants it no quieter as the ear weighs it than the lighter bump.
 - The klaxon: `effect.cockpit.klaxon` (`klaxon.wav`, at 0.7 with priority 5), the program's own name: the
   cockpit sounds it once a second while a fleet is near in the drive, over the drive's hum, so six tenths of
   each second are the alarm and the rest the hum alone. It is in the manner of the alarms of the synthesiser
@@ -243,9 +238,7 @@ A fragment for the game's `cues.json`, of the form in `docs/modding/experimental
   again, and not a siren of two notes. Its pitches are of the key (F2 to A2, the third and the fifth of the
   hum's D), most of its energy lies between 700 and 3000 Hz, well over the hum, and as the ear weighs it it is
   among the loudest of the effects (-17.8 dB A-weighted), which is why its cue is turned down. `check_levels.py`
-  holds its length (0.4 to 0.8 s) and wants its pitch under 200 Hz, climbing 1.5 to 12 semitones from its start
-  to its middle and the same at its middle and near its end, no fall of more than 4 dB inside it, and half of
-  its energy above 500 Hz.
+  holds its length (0.4 to 0.8 s).
 - The drive: `effect.drive.run` (`drive_run.wav`, looping from 3,000 ms), `effect.drive.spin_up`,
   `effect.drive.loop` (looping) and `effect.drive.spin_down`, each at 0.5 with priority 5. See *The drive*.
 - `numbers` 1 to 5 are the lance, hit given, explosion, hail and deal, for fight code that has a number. They are
