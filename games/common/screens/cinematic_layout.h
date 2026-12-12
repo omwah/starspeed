@@ -33,6 +33,8 @@ enum class cinematic_motion_kind { fixed, orbit, drift, chase, flyby };
 enum class cinematic_orbit_axis { up, ahead };
 /// What a drifting camera does when it reaches `to`.
 enum class cinematic_drift_end { hold, back, loop };
+/// The font a view's name banner is set in: the game's body font, or its small one.
+enum class cinematic_banner_font { body, small };
 /// What starts an automatic shot.
 enum class cinematic_event { launch, recall_home, arrive, docked, destroyed, dock_approach };
 
@@ -44,6 +46,7 @@ inline constexpr std::array<std::string_view, 5> cinematic_motion_names{"fixed",
                                                                         "chase", "flyby"};
 inline constexpr std::array<std::string_view, 2> cinematic_axis_names{"up", "ahead"};
 inline constexpr std::array<std::string_view, 3> cinematic_drift_end_names{"hold", "back", "loop"};
+inline constexpr std::array<std::string_view, 2> cinematic_banner_font_names{"body", "small"};
 inline constexpr std::array<std::string_view, 6> cinematic_event_names{
     "launch", "recall_home", "arrive", "docked", "destroyed", "dock_approach"};
 
@@ -83,7 +86,12 @@ struct cinematic_trigger {
 /// A view: where the camera is (from the ship's centre, in the ship's axes), what it aims at, and
 /// how it behaves.
 struct cinematic_view {
+    static constexpr std::size_t most_label = 20;
+
     std::string id;
+    /// The name flashed in the corner when the view comes up; empty: the `id` in capitals, with
+    /// spaces for the underscores (see `shown_label`).
+    std::string label;
     cinematic_point at, look_at;
     cinematic_frame frame = cinematic_frame::ship;
     int roll = 0; ///< whole degrees, from -180 to 180
@@ -96,6 +104,31 @@ struct cinematic_view {
     std::vector<cinematic_trigger> autos; ///< the file's `auto`
     bool avoid_hulls = true;              ///< the camera is kept out of every body's hit boxes
     friend bool operator==(const cinematic_view&, const cinematic_view&) = default;
+
+    /// The name the banner shows: `label`, or else the `id` in capitals with spaces for the `_`s
+    /// ("craft_chase" is "CRAFT CHASE").
+    std::string shown_label() const {
+        if (!label.empty())
+            return label;
+        std::string out = id;
+        for (char& c : out)
+            c = c == '_' ? ' ' : (c >= 'a' && c <= 'z' ? static_cast<char>(c - 'a' + 'A') : c);
+        return out;
+    }
+};
+
+/// How the name banner of the views looks and whether it is shown at all: a pack-wide record. A
+/// colour of -1 is the program's own pick in the game's palette (the toolkit's text colour, a
+/// shadow of the darkest entry).
+struct cinematic_banner {
+    bool show = true;
+    int seconds = 5;  ///< how long it stays, whole seconds
+    int colour = -1;  ///< a palette entry
+    int shadow = -1;  ///< a palette entry, a pixel down and to the right
+    int outline = -1; ///< a palette entry, all round the letters (used in place of the shadow)
+    cinematic_banner_font font = cinematic_banner_font::body;
+    int margin = 4; ///< pixels from the top and the right edge
+    friend constexpr bool operator==(const cinematic_banner&, const cinematic_banner&) = default;
 };
 
 /// A glow at a point of the ship, as bright as the throttle if `throttle` (a drawn lamp, no part of
@@ -125,6 +158,7 @@ struct cinematic_layout {
     std::optional<cinematic_point> muzzle; ///< where the ship's lance beam starts
     std::vector<cinematic_glow> glows;     ///< the ship's glows
     std::optional<cinematic_free> free;    ///< none: no free camera
+    cinematic_banner banner;               ///< the view-name banner
     std::vector<cinematic_view> views;
 
     /// The view named `id`, or none.

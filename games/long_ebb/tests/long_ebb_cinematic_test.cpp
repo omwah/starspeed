@@ -22,6 +22,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <cctype>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -128,6 +129,16 @@ private:
     std::string system_;
     int viewpoint_craft_ = -1;
 };
+
+/// The name each view flashes when it comes up: its id in capitals, but for the dock's own word.
+std::string name_of(const std::string& id) {
+    if (id == "dock")
+        return "DOCKING";
+    std::string out = id;
+    for (char& c : out)
+        c = c == '_' ? ' ' : static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+    return out;
+}
 
 /// The colour of the picture (1920 x 1080) at a place.
 struct rgb {
@@ -297,6 +308,74 @@ TEST(long_ebb_cinematic,
     }
 }
 
+TEST(long_ebb_cinematic, every_view_has_a_name_that_fits_the_corner_and_the_banner_is_the_default) {
+    const auto layout = the_layout();
+    EXPECT_EQ(layout.banner, screens::cinematic_banner{}) << "shown for 5 seconds, in the defaults";
+    EXPECT_TRUE(layout.banner.show);
+    EXPECT_EQ(layout.banner.seconds, 5);
+    ASSERT_EQ(layout.views.size(), 9u);
+    for (const auto& v : layout.views) {
+        const auto name = v.shown_label();
+        EXPECT_EQ(name, name_of(v.id)) << v.id;
+        EXPECT_FALSE(name.empty()) << v.id;
+        EXPECT_LE(name.size(), screens::cinematic_view::most_label) << v.id;
+        // (At the body font's widest letters, 8 pixels, twenty letters are 160 of a picture 320
+        // wide or more, with the margin to spare: it fits the corner.)
+        EXPECT_LE(name.size() * 8 + 2 * layout.banner.margin, 320u) << v.id;
+        EXPECT_TRUE(std::ranges::all_of(name, [](char c) { return c >= 0x20 && c <= 0x7E; }))
+            << v.id;
+    }
+    EXPECT_EQ(layout.find("craft_chase")->shown_label(), "CRAFT CHASE");
+    EXPECT_EQ(layout.find("dock")->label, "DOCKING");
+}
+
+TEST(long_ebb_cinematic, f2_flashes_the_name_of_each_view_in_the_top_right_corner_for_five_seconds) {
+    SKIP_WITHOUT_LARGE_FILES();
+    const auto layout = the_layout();
+    quiet_fight game("starspeed_long_ebb_cinematic_banner");
+    ASSERT_TRUE(game.begin());
+    auto& screen = game.screen();
+    EXPECT_FALSE(screen.view_name_banner().visible()) << "the ordinary view has no banner";
+    for (const char* id : {"bow", "stern", "hero", "chase"}) {
+        ASSERT_TRUE(press(*game.walk, "key:f2"));
+        EXPECT_EQ(screen.cinematic_shown(), index_of(layout, id));
+        EXPECT_TRUE(screen.view_name_banner().visible()) << id;
+        EXPECT_EQ(screen.view_name_banner().label(), name_of(id)) << id;
+        // Five seconds at 70 ticks a second, less the few ticks of the press.
+        EXPECT_GT(screen.view_name_banner().ticks_left(), 340) << id;
+        EXPECT_LE(screen.view_name_banner().ticks_left(), 350) << id;
+    }
+    ASSERT_TRUE(press(*game.walk, "key:f2"));
+    EXPECT_EQ(screen.cinematic_shown(), -1);
+    EXPECT_FALSE(screen.view_name_banner().visible());
+
+    // The bow stands still with the tug at rest: its picture with the name and without it differ
+    // in the top right corner and nowhere else.
+    ASSERT_TRUE(press(*game.walk, "key:f2"));
+    ASSERT_EQ(screen.cinematic_shown(), index_of(layout, "bow"));
+    game.hold(10);
+    const auto named = game.walk->picture();
+    shoot(named, "bow_named.png");
+    game.hold(360);
+    ASSERT_FALSE(screen.view_name_banner().visible());
+    const auto bare = game.walk->picture();
+    int left = 1920, top = 1080, right = -1, bottom = -1, changed = 0;
+    for (int y = 0; y < 1080; ++y)
+        for (int x = 0; x < 1920; ++x) {
+            const auto p = at(named, x, y), q = at(bare, x, y);
+            if (p.r != q.r || p.g != q.g || p.b != q.b) {
+                left = std::min(left, x), right = std::max(right, x);
+                top = std::min(top, y), bottom = std::max(bottom, y);
+                ++changed;
+            }
+        }
+    EXPECT_GT(changed, 300) << "the name was drawn";
+    EXPECT_GT(left, 1920 * 6 / 10);
+    EXPECT_LT(bottom, 1080 / 5);
+    EXPECT_GT(right, 1920 - 1920 / 12) << "to the corner's edge";
+    EXPECT_LT(top, 1080 / 20);
+}
+
 TEST(long_ebb_cinematic, a_craft_has_its_own_two_views_in_its_own_cycle) {
     SKIP_WITHOUT_LARGE_FILES();
     const auto layout = the_layout();
@@ -437,6 +516,9 @@ TEST(long_ebb_cinematic, the_shots_that_come_by_themselves_show_their_views_for_
         game.hold(10);
         EXPECT_EQ(game.screen().cinematic_shown(), index_of(layout, s.view)) << s.view;
         EXPECT_TRUE(game.screen().cinematic_automatic()) << s.view;
+        // (The name of the shot is flashed in the corner as it begins.)
+        EXPECT_TRUE(game.screen().view_name_banner().visible()) << s.view;
+        EXPECT_EQ(game.screen().view_name_banner().label(), name_of(s.view)) << s.view;
         game.hold(30);
         shoot(game.walk->picture(), std::string("auto_") + s.view + "_early.png");
         game.hold(120); // (2 seconds in)

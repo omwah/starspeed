@@ -2159,6 +2159,9 @@ screen_action combat_screen::update(screen_context& ctx) {
             step_cinematic();
         if (shot_over())
             end_automatic();
+        // (The banner's time is counted in the ticks the cockpit runs: a page over it, or the
+        // pause, stops it.)
+        view_banner_.step();
         settle_view();
     } else {
         // (An event noted in a tick that opens a page or leaves the cockpit is not shown when the
@@ -3268,7 +3271,19 @@ bool combat_screen::begin_cinematic(int index, bool automatic, bool loss) {
     view_from_copy_ = true;
     step_cinematic();
     cinematic_fresh_ = true; // (the tick that begins it does not step it again)
+    show_view_banner(index);
     return true;
+}
+
+void combat_screen::show_view_banner(int index) {
+    const auto& banner = assets_.cinematic->banner;
+    if (!banner.show)
+        return;
+    const int rate = assets_.cinematic_chosen
+                         ? std::max(1, assets_.cinematic_chosen->ticks_per_second)
+                         : cinematic_camera::default_ticks_per_second;
+    view_banner_.set_duration(banner.seconds * rate);
+    view_banner_.show(assets_.cinematic->views[static_cast<std::size_t>(index)].shown_label());
 }
 
 void combat_screen::end_cinematic() {
@@ -3281,6 +3296,7 @@ void combat_screen::end_cinematic() {
     cinematic_before_ = -1;
     cinematic_timed_ = false;
     cinematic_loss_ = false;
+    view_banner_.hide();
     if (sim_->wide())
         sim_->wide()->clear_free_eye();
     dust_eye_ = -1;
@@ -3541,6 +3557,8 @@ void combat_screen::draw_cinematic_scene(screen_context& ctx) {
                           sim_->wide()->view_projection(viewer), whole,
                           assets_.layout.square_models, &body.facing);
     }
+    // The one thing drawn over the picture: the name of the view that has come up.
+    draw_view_banner(ctx);
 }
 
 int combat_screen::view_height() const {
@@ -4107,6 +4125,38 @@ void combat_screen::draw_view_label(render::renderer& r, const content::font& bi
     st.fg = static_cast<std::uint8_t>(shown);
     const auto& small = assets_.message_font.glyphs.empty() ? big : assets_.message_font;
     r.draw_text({}, l.view_label.font == 1 ? big : small, st, x, y, label.text);
+}
+
+void combat_screen::draw_view_banner(screen_context& ctx) {
+    if (!view_banner_.visible() || !assets_.cinematic)
+        return;
+    const auto& look = assets_.cinematic->banner;
+    banner_look drawn;
+    const auto entry = [&](int given, int own) { return given >= 0 ? given : own; };
+    drawn.colour = entry(look.colour, palette_.text);
+    drawn.outline = look.outline;
+    drawn.shadow = look.outline >= 0 ? -1
+                                      : entry(look.shadow, ship_palette::nearest(palette_colours_,
+                                                                                   {0, 0, 0}));
+    drawn.margin = look.margin;
+    // The last half second: the letters pass through ever darker entries (or, with no darker one
+    // in the palette, just go at the end).
+    const int rate = assets_.cinematic_chosen ? std::max(1, assets_.cinematic_chosen->ticks_per_second)
+                                              : cinematic_camera::default_ticks_per_second;
+    int from = drawn.colour;
+    for (int steps = 0; steps < 3; ++steps) {
+        const int next = nearest_darker_entry(palette_colours_, from, assets_.layout.glow_first,
+                                              assets_.layout.glow_first + flight::palette_cycle::length,
+                                              assets_.layout.blink);
+        if (next == from)
+            break;
+        drawn.dim[static_cast<std::size_t>(drawn.dims++)] = from = next;
+    }
+    drawn.fade_ticks = std::min(rate / 2, view_banner_.duration());
+    const auto& font = look.font == cinematic_banner_font::small && !assets_.message_font.glyphs.empty()
+                           ? assets_.message_font
+                           : ctx.font;
+    view_banner_.draw(ctx.renderer, font, assets_.layout.space.width, drawn);
 }
 
 void combat_screen::show_strikes() {

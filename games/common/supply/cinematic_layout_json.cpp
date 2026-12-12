@@ -91,6 +91,27 @@ public:
         return true;
     }
 
+    /// Reads a view's `label`: printable characters of ASCII (letters, numbers, spaces and
+    /// punctuation), from 1 to 20 of them, with no space at either end. (Whether it fits the
+    /// picture at the font is for the screen, which cuts a label short that would not.)
+    bool label(const json& from, std::string& out, const std::string& where) {
+        const auto at = from.find("label");
+        if (at == from.end())
+            return true;
+        const bool plain =
+            at->is_string() && !at->get<std::string>().empty() &&
+            at->get<std::string>().size() <= cinematic_view::most_label &&
+            at->get<std::string>().front() != ' ' && at->get<std::string>().back() != ' ' &&
+            std::ranges::all_of(at->get<std::string>(),
+                                [](char c) { return c >= 0x20 && c <= 0x7E; });
+        if (!plain)
+            return in_.fail(where, "'label' must be from 1 to " +
+                                       std::to_string(cinematic_view::most_label) +
+                                       " printable ASCII characters, with no space at either end");
+        out = at->get<std::string>();
+        return true;
+    }
+
     /// Reads a view's name: lower case letters, digits and '_', from a letter, at most 24 long.
     bool id(const json& from, std::string& out, const std::string& where) {
         if (!from.contains("id"))
@@ -229,10 +250,10 @@ public:
         const std::string where = "views[" + std::to_string(index) + "]";
         cinematic_view v;
         if (!in_.keys(one,
-                      {"id", "at", "look_at", "frame", "roll", "fov", "for", "mode", "motion",
-                       "shake", "cycle", "auto", "avoid_hulls"},
+                      {"id", "label", "at", "look_at", "frame", "roll", "fov", "for", "mode",
+                       "motion", "shake", "cycle", "auto", "avoid_hulls"},
                       where) ||
-            !id(one, v.id, where))
+            !id(one, v.id, where) || !label(one, v.label, where))
             return false;
         for (std::size_t before = 0; before < l.views.size(); ++before)
             if (l.views[before].id == v.id)
@@ -292,6 +313,30 @@ public:
         return true;
     }
 
+    /// Reads `banner`: how the views' names are flashed.
+    bool banner(const json& from, cinematic_layout& l) {
+        const auto at = from.find("banner");
+        if (at == from.end())
+            return true;
+        auto& b = l.banner;
+        if (!in_.keys(*at, {"show", "seconds", "colour", "shadow", "outline", "font", "margin"},
+                      "banner") ||
+            !in_.flag(*at, "show", b.show, "banner") ||
+            !in_.number(*at, "seconds", 1, 60, b.seconds, "banner") ||
+            !in_.number(*at, "colour", 0, 255, b.colour, "banner") ||
+            !in_.number(*at, "shadow", 0, 255, b.shadow, "banner") ||
+            !in_.number(*at, "outline", 0, 255, b.outline, "banner") ||
+            !choice(*at, "font",
+                    std::span<const std::string_view>(screens::cinematic_banner_font_names),
+                    b.font, "banner") ||
+            !in_.number(*at, "margin", 0, 64, b.margin, "banner"))
+            return false;
+        if (b.shadow >= 0 && b.outline >= 0)
+            return in_.fail("banner", "give 'shadow' or 'outline', not both (an outline is used in "
+                                      "place of a shadow)");
+        return true;
+    }
+
     /// Reads `free`: the free camera.
     bool free_camera(const json& from, cinematic_layout& l) {
         const auto at = from.find("free");
@@ -332,7 +377,7 @@ core::result<screens::cinematic_layout> read_cinematic_layout(std::string_view t
     record_reader r(file);
     auto& in = r.in();
     cinematic_layout l;
-    const bool ok = in.keys(doc, {"muzzle", "glow", "free", "views"}, "") &&
+    const bool ok = in.keys(doc, {"muzzle", "glow", "free", "banner", "views"}, "") &&
                     [&] {
                         cinematic_point muzzle;
                         if (!r.point(doc, "muzzle", muzzle, ""))
@@ -341,7 +386,7 @@ core::result<screens::cinematic_layout> read_cinematic_layout(std::string_view t
                             l.muzzle = muzzle;
                         return true;
                     }() &&
-                    r.glows(doc, l) && r.free_camera(doc, l) && r.views(doc, l);
+                    r.glows(doc, l) && r.free_camera(doc, l) && r.banner(doc, l) && r.views(doc, l);
     if (!ok)
         return std::unexpected(in.error());
     if (l.views.empty() && !(l.free && l.free->allowed))

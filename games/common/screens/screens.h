@@ -43,6 +43,7 @@
 #include "games/common/screens/talk_layout.h"
 #include "games/common/screens/trade_extras.h"
 #include "games/common/screens/trade_lines.h"
+#include "games/common/screens/view_banner.h"
 #include "games/common/supply/screen_words.h"
 #include "games/common/survey/survey.h"
 #include "games/common/trade/trade.h"
@@ -1405,6 +1406,8 @@ public:
     void next_cinematic();
     /// The eye of the camera of the view shown (none when no view is).
     std::optional<combat::wide::free_eye> cinematic_eye() const;
+    /// The name flashed over the view that has just come up (see `view_banner`).
+    const view_banner& view_name_banner() const { return view_banner_; }
     /// Where a view from outside draws body `index` now: a body that moved in the frame is drawn
     /// that much of the way from where it stood at the frame before (see `smoothed_places`); any
     /// other where it stands, as the cockpit draws every body. None for a number outside the
@@ -1978,6 +1981,11 @@ private:
     void flash_cinematic_viewer(int victim, bool shield);
     /// The picture of the view shown: the whole screen, the world only.
     void draw_cinematic_scene(screen_context& ctx);
+    /// The view's name in the top right corner, over the picture, while its banner is up.
+    void draw_view_banner(screen_context& ctx);
+    /// Puts the banner of the view `index` up (where the layout shows banners).
+    void show_view_banner(int index);
+    view_banner view_banner_; ///< a display only: the fight does not know of it
     /// The window the view is drawn in: the whole screen, with the view's field of view.
     space3d::view_window cinematic_window() const;
     /// A flying key or order (the throttle, a launch, a turn) was given: it ends a shot that came

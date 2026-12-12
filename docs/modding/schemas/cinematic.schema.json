@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "cinematic",
-  "description": "The cinematic views of a game's fights, in layouts/cinematic.json of a pack: cameras outside the ship, shots that start by themselves, and a free camera. Only a game whose fights are flown in the wide world (rules/fight_world.json) may have the file; a pack without it has no cinematic views. A view has no label or readout of any kind: the picture is the ship and its surroundings and nothing drawn over them. Places are in the ship's units and axes (x to the right, y ahead, z up). Experimental.",
+  "description": "The cinematic views of a game's fights, in layouts/cinematic.json of a pack: cameras outside the ship, shots that start by themselves, and a free camera. Only a game whose fights are flown in the wide world (rules/fight_world.json) may have the file; a pack without it has no cinematic views. A view has no readout or mark of any kind: the picture is the ship and its surroundings and nothing drawn over them, except the view's name, flashed in the top right corner for a few seconds when the view comes up (the `banner`). Places are in the ship's units and axes (x to the right, y ahead, z up). Experimental.",
   "type": "object",
   "additionalProperties": false,
   "properties": {
@@ -37,6 +37,20 @@
         "solid": {"description": "Whether it is kept out of every body's hit boxes (default true).", "type": "boolean"}
       }
     },
+    "banner": {
+      "description": "The view's name, flashed in the top right corner of the picture when the view comes up (the cinematic key reaches it, or an automatic shot begins), and the one thing drawn over a view. How it looks, and whether it is shown at all.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "show": {"description": "Whether the name is flashed at all (default true).", "type": "boolean"},
+        "seconds": {"description": "How long it stays, whole seconds (default 5). It dims in steps over the last half second where the palette has darker entries.", "type": "integer", "minimum": 1, "maximum": 60},
+        "colour": {"description": "The letters' palette entry (default: the one nearest the toolkit's text colour, which reads on a dark sky).", "type": "integer", "minimum": 0, "maximum": 255},
+        "shadow": {"description": "A palette entry for a shadow a pixel down and to the right of the letters (default: the darkest entry; not with outline).", "type": "integer", "minimum": 0, "maximum": 255},
+        "outline": {"description": "A palette entry for an outline all round the letters, used in place of the shadow (not with shadow).", "type": "integer", "minimum": 0, "maximum": 255},
+        "font": {"description": "body (the game's body font, the default) or small.", "enum": ["body", "small"]},
+        "margin": {"description": "How far the name is from the top and the right edge, in pixels of the picture (default 4).", "type": "integer", "minimum": 0, "maximum": 64}
+      }
+    },
     "views": {
       "description": "The views, at most 16. The file must give at least one, or allow the free camera.",
       "type": "array",
@@ -47,6 +61,7 @@
         "required": ["id", "at"],
         "properties": {
           "id": {"description": "The view's name: lower case letters, digits and '_', starting with a letter, 1 to 24 characters; no two views have the same.", "type": "string", "pattern": "^[a-z][a-z0-9_]{0,23}$"},
+          "label": {"description": "The name flashed in the corner when the view comes up: 1 to 20 printable ASCII characters, no space at either end (default: the id in capitals, with spaces for the underscores).", "type": "string", "minLength": 1, "maxLength": 20, "pattern": "^[!-~]([ -~]*[!-~])?$"},
           "at": {"description": "Where the camera is, from the ship's centre.", "$ref": "#/$defs/point"},
           "look_at": {"description": "The point the camera aims at (default 0, 0, 0: the ship's centre). Not used with frame ship_and_target.", "$ref": "#/$defs/point"},
           "frame": {"description": "ship (the default): aim at look_at. ship_and_target: aim between the ship and what it is docking with, or its target.", "enum": ["ship", "ship_and_target"]},

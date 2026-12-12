@@ -5,9 +5,10 @@ front, low from behind, following it. A game with cinematic views gives the play
 may show one by itself at a moment of the fight (a craft leaving its bay, the ship arriving, being destroyed). A pack
 gives the views in `layouts/cinematic.json`. The [schema](../schemas/cinematic.schema.json) lists every key.
 
-A cinematic view draws no readout or mark of any kind over the picture: no label, aim mark, radar, target mark or
-message line. The picture is the ship and what is round it. (That is why a view's name is never shown, and the file
-has no words.)
+A cinematic view draws no readout or mark of any kind over the picture: no aim mark, radar, target mark or message
+line. The picture is the ship and what is round it, with one exception: when a view comes up its name is flashed in the
+top right corner for a few seconds, so that the pilot can tell which view they are in (see [The name
+banner](#the-name-banner)).
 
 **What the program does today.** The file is read and checked by `starspeed-pack check`, and the views are shown:
 
@@ -16,7 +17,7 @@ has no words.)
   wide world with a cockpit picture only; in the turret's view, and while the drive, a meeting or the escape pod have the
   cockpit, it does nothing.
 - A shown view fills the whole screen with the world as the camera sees it, with the view's `fov` and `roll`, and draws
-  nothing else over it. The ship (or craft) is drawn from outside, and lit for a moment when it is struck.
+  nothing else over it but its name for the first seconds. The ship (or craft) is drawn from outside, and lit for a moment when it is struck.
 - A view whose `mode` is `look` (or `player`, with the Settings choice at its default, look only) leaves the ship as it is:
   the steering, the throttle and the action keys (fire, launching and recalling craft, matching speed, the jettison, the
   next target, the escape pod, the attitude hold and the flight assist) are not heard. The pause, the chart, the status
@@ -119,6 +120,7 @@ new `id` and change `at`.
 | `muzzle` | where the ship's lance beam starts, `[x, y, z]`: a beam seen from outside leaves the lance, not the ship's centre | the ship's centre |
 | `glow` | up to 8 lamps at points of the ship, drawn for the ship's drive: `at` `[x, y, z]`, `radius` (1 to 2000 units), `colour` (palette entry, 0 to 255), `throttle` (true, the default: as bright as the throttle; false: always) | none |
 | `free` | the free camera, see below | none: no free camera |
+| `banner` | how the view's name is flashed when the view comes up, see below | shown, 5 seconds |
 
 The glow, the muzzle and the free camera are for the game's own ship. A craft's view shows no glow.
 
@@ -127,6 +129,7 @@ The glow, the muzzle and the free camera are for the game's own ship. A craft's 
 | Key | Meaning | Values | Default |
 |---|---|---|---|
 | `id` | the view's name; used by `auto`, and by a docking port's `camera` | lower case letters, digits and `_`, starting with a letter, 1 to 24 long; no two views have the same | needed |
+| `label` | the name flashed in the top right corner when the view comes up | 1 to 20 printable ASCII characters (letters, numbers, spaces, punctuation), with no space at either end | the `id` in capitals, with spaces for the `_`s (`craft_chase` is `CRAFT CHASE`) |
 | `at` | where the camera is, from the ship's centre | `[x, y, z]`, each a whole number from -32767 to 32767 | needed |
 | `look_at` | the point the camera aims at | `[x, y, z]` as `at` | `[0, 0, 0]` |
 | `frame` | `"ship"`: aim at `look_at`. `"ship_and_target"`: aim between the ship and what it is docking with, or its target, so that both stay in the picture (`look_at` is used only while there is no target: the camera then aims at it, as a `"ship"` view does). The camera is drawn back until the angle between the two directions is at most four fifths of `fov`, so each is within two fifths of `fov` of the line of sight. `fov` is the angle across the picture: in a picture wider than it is tall, a ship and a target that are nearly one above the other can lie just outside its top or bottom edge | `"ship"`, `"ship_and_target"` | `"ship"` |
@@ -145,6 +148,45 @@ you are flying only (the ship's, or a craft's: a view `for` `"both"` is in both)
 back to the ordinary view. The Space and V keys leave a cinematic view and then do what they always do.
 
 Angles you type are whole degrees: the program turns them into its own 65536-to-the-turn units itself.
+
+## The name banner
+
+When a view comes up, its name is drawn in the top right corner of the picture for a few seconds, so that the pilot can
+tell which view (or mode) they are in. It is the one thing a view draws over the picture: there is no other readout.
+It is shown each time a view is entered: when the cinematic key goes to it, when an automatic shot begins (the shot of the
+loss of the ship too), and when an automatic shot ends and gives the pilot's own view back. It is not shown again when a
+page (the pause menu, the chart, the Settings) closes back onto a view, nor when the view is already up. The ordinary
+cockpit view has no banner. A name that would be wider than the picture leaves room for is cut short at its end.
+
+`banner` is one record for the whole file, and every key of it is optional. A pack that does not want the names switches
+them off with `"show": false`.
+
+| Key | Meaning | Values | Default |
+|---|---|---|---|
+| `show` | whether the name is flashed at all | `true`, `false` | `true` |
+| `seconds` | how long it stays, at the game's tick rate; it counts the ticks the cockpit runs, so the pause and any page over the cockpit stop it and it goes on after | whole seconds, 1 to 60 | 5 |
+| `colour` | the letters' palette entry | 0 to 255 | the entry nearest the toolkit's text colour (a near white) |
+| `shadow` | a palette entry for a shadow a pixel down and to the right of the letters | 0 to 255 | the darkest entry (black) |
+| `outline` | a palette entry for an outline all round the letters; it is used in place of the shadow (give one of the two) | 0 to 255 | none |
+| `font` | the font it is set in: the game's body font, or its small one (the font of the cockpit's messages, where the game has one) | `"body"`, `"small"` | `"body"` |
+| `margin` | how far it is from the top and the right edge, in pixels of the picture | 0 to 64 | 4 |
+
+In the last half second the letters dim in steps through up to three darker entries of the palette (those nearest to
+55 per cent of the colour, as the cockpit's view label does); where the palette has none darker the name just goes at
+the end. The banner is a drawing only: it is not part of the fight, so the fight, its saved state and its recordings are
+the same with banners and without. It has its own clock, which counts the ticks the cockpit runs.
+
+```json
+{
+  "banner": {"seconds": 4, "colour": 14, "outline": 0, "font": "small"},
+  "views": [
+    {"id": "bow", "label": "FROM AHEAD", "at": [720, 1104, 360], "look_at": [0, 96, 24]},
+    {"id": "craft_chase", "for": "craft", "at": [0, -300, 90], "look_at": [0, 120, 0]}
+  ]
+}
+```
+
+The second view here is shown as `CRAFT CHASE`.
 
 ## Motions
 
@@ -280,6 +322,8 @@ Refused (stops the game, so the checker reports it as a problem):
 - text that is not JSON, with its line and column;
 - a key the file does not know, a value of the wrong kind, a number out of its range (`views[2]: 'fov' must be a
   whole number from 20 to 120`);
+- a `label` that is empty, longer than 20 characters, not printable ASCII or with a space at either end; a banner
+  that gives both `shadow` and `outline`;
 - a missing key that is needed (`views[1]: 'at' is needed`);
 - a view's name given twice (`views[1]: 'id' "bow" is given twice (views[0] has it)`);
 - a motion that is not one of `fixed`, `orbit`, `drift`, `chase`, `flyby`, or a key given to the wrong kind of motion;

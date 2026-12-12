@@ -41,8 +41,10 @@ const char* const everything = R"({
   "muzzle": [-200, 520, -40],
   "glow": [{"at": [-120, -540, -60], "radius": 40, "colour": 87, "throttle": false}],
   "free": {"allowed": true, "photo_mode": true, "speed": 480, "max_distance": 30000, "solid": false},
+  "banner": {"show": false, "seconds": 7, "colour": 14, "outline": 3, "font": "small",
+             "margin": 9},
   "views": [
-    {"id": "bow", "at": [720, 1104, 360], "look_at": [0, 96, 24], "frame": "ship", "roll": -10,
+    {"id": "bow", "label": "BOW SHOT", "at": [720, 1104, 360], "look_at": [0, 96, 24], "frame": "ship", "roll": -10,
      "fov": 50, "for": "ship", "mode": "steer", "shake": 60, "cycle": true, "avoid_hulls": false,
      "motion": {"kind": "fixed"}},
     {"id": "stern", "at": [-624, -1200, -312], "motion": {"kind": "orbit", "degrees_per_second": -2,
@@ -94,6 +96,86 @@ TEST(cinematic_layout,
     EXPECT_FALSE(got->muzzle);
     EXPECT_TRUE(got->glows.empty());
     EXPECT_FALSE(got->free);
+    // The name shown when the view comes up is its id in capitals; the banner is on, for 5
+    // seconds, in the program's own colours and the body font.
+    EXPECT_EQ(v.label, "");
+    EXPECT_EQ(v.shown_label(), "BOW");
+    EXPECT_EQ(got->banner, screens::cinematic_banner{});
+    EXPECT_TRUE(got->banner.show);
+    EXPECT_EQ(got->banner.seconds, 5);
+    EXPECT_EQ(got->banner.colour, -1);
+    EXPECT_EQ(got->banner.shadow, -1);
+    EXPECT_EQ(got->banner.outline, -1);
+    EXPECT_EQ(got->banner.font, screens::cinematic_banner_font::body);
+}
+
+TEST(cinematic_layout, a_views_shown_label_is_its_label_or_its_id_in_capitals_with_spaces) {
+    const auto got = read(R"({"views": [
+        {"id": "craft_chase", "at": [0, -500, 90]},
+        {"id": "bow2", "at": [0, -500, 90], "label": "Bow, from ahead"},
+        {"id": "a_b_c", "at": [0, -500, 90], "label": "X"}]})");
+    ASSERT_TRUE(got) << got.error().message;
+    EXPECT_EQ(got->views[0].label, "");
+    EXPECT_EQ(got->views[0].shown_label(), "CRAFT CHASE");
+    EXPECT_EQ(got->views[1].label, "Bow, from ahead"); // (kept as it was given)
+    EXPECT_EQ(got->views[1].shown_label(), "Bow, from ahead");
+    EXPECT_EQ(got->views[2].shown_label(), "X");
+}
+
+TEST(cinematic_layout, a_label_is_from_one_to_twenty_printable_characters_with_no_space_at_the_ends) {
+    const auto with = [](const std::string& label) {
+        return R"({"views": [{"id": "a", "at": [0, 0, 0], "label": )" + label + "}]}";
+    };
+    const std::string why =
+        "views[0]: 'label' must be from 1 to 20 printable ASCII characters, with no space at "
+        "either end";
+    EXPECT_EQ(refusal(with(R"("12345678901234567890")")), ""); // 20
+    EXPECT_EQ(refusal(with(R"("A B")")), "");
+    EXPECT_NE(refusal(with(R"("123456789012345678901")")).find(why), std::string::npos);
+    EXPECT_NE(refusal(with(R"("")")).find(why), std::string::npos);
+    EXPECT_NE(refusal(with(R"(" BOW")")).find(why), std::string::npos);
+    EXPECT_NE(refusal(with(R"("BOW ")")).find(why), std::string::npos);
+    EXPECT_NE(refusal(with(R"("BOW\tSHOT")")).find(why), std::string::npos); // a tab
+    EXPECT_NE(refusal(with(R"("BOW\n")")).find(why), std::string::npos);
+    EXPECT_NE(refusal(with(R"("B\u00d6W")")).find(why), std::string::npos); // not ASCII
+    EXPECT_NE(refusal(with("3")).find(why), std::string::npos);
+    EXPECT_NE(refusal(with("null")).find(why), std::string::npos);
+    EXPECT_NE(refusal(with(R"(["BOW"])")).find(why), std::string::npos);
+}
+
+TEST(cinematic_layout, the_banner_is_read_and_each_part_of_it_checked) {
+    const auto with = [](const std::string& banner) {
+        return R"({"banner": )" + banner + R"(, "views": [{"id": "a", "at": [0, 0, 0]}]})";
+    };
+    const auto got = read(with(R"({"seconds": 3, "colour": 200, "shadow": 17, "margin": 0})"));
+    ASSERT_TRUE(got) << got.error().message;
+    EXPECT_TRUE(got->banner.show);
+    EXPECT_EQ(got->banner.seconds, 3);
+    EXPECT_EQ(got->banner.colour, 200);
+    EXPECT_EQ(got->banner.shadow, 17);
+    EXPECT_EQ(got->banner.outline, -1);
+    EXPECT_EQ(got->banner.margin, 0);
+    EXPECT_EQ(refusal(with("{}")), "");
+    EXPECT_EQ(refusal(with(R"({"seconds": 1})")), "");
+    EXPECT_EQ(refusal(with(R"({"seconds": 60, "margin": 64})")), "");
+    for (const std::string bad :
+         {R"({"seconds": 0})", R"({"seconds": 61})", R"({"seconds": 1.5})", R"({"colour": 256})",
+          R"({"colour": -1})", R"({"shadow": 256})", R"({"outline": -1})", R"({"margin": 65})",
+          R"({"margin": -1})", R"({"show": "yes"})", R"({"font": "big"})", R"({"font": 1})",
+          R"({"size": 2})", "3", "[]"}) {
+        const auto why = refusal(with(bad));
+        EXPECT_NE(why.find("layouts/cinematic.json"), std::string::npos) << bad;
+        EXPECT_NE(why.find("banner"), std::string::npos) << bad << ": " << why;
+    }
+    EXPECT_NE(refusal(with(R"({"shadow": 1, "outline": 2})"))
+                  .find("banner: give 'shadow' or 'outline', not both"),
+              std::string::npos);
+    EXPECT_NE(refusal(with(R"({"font": "big"})"))
+                  .find("banner: 'font' must be one of body or small"),
+              std::string::npos);
+    EXPECT_NE(refusal(with(R"({"seconds": 0})"))
+                  .find("banner: 'seconds' must be a whole number from 1 to 60"),
+              std::string::npos);
 }
 
 TEST(cinematic_layout, a_file_with_every_key_is_kept_as_it_was_given) {
@@ -107,8 +189,11 @@ TEST(cinematic_layout, a_file_with_every_key_is_kept_as_it_was_given) {
     ASSERT_TRUE(got->free);
     EXPECT_EQ(*got->free, (cinematic_free{true, true, 480, 30000, false}));
     ASSERT_EQ(got->views.size(), 7u);
+    EXPECT_EQ(got->banner, (cinematic_banner{false, 7, 14, -1, 3, cinematic_banner_font::small, 9}));
 
     const auto& bow = got->views[0];
+    EXPECT_EQ(bow.label, "BOW SHOT");
+    EXPECT_EQ(bow.shown_label(), "BOW SHOT");
     EXPECT_EQ(bow.at, (cinematic_point{720, 1104, 360}));
     EXPECT_EQ(bow.look_at, (cinematic_point{0, 96, 24}));
     EXPECT_EQ(bow.roll, -10);
@@ -203,7 +288,7 @@ TEST(cinematic_layout, every_refusal_names_the_file_the_place_and_what_is_wrong)
     const std::vector<std::pair<std::string, std::string>> more{
         {R"({"views": [], "hud": {}})", "there is nothing called 'hud'"},
         {"[1]", "must be an object"},
-        {view(R"("label": "BOW")"), "views[0]: there is nothing called 'label'"},
+        {view(R"("name": "BOW")"), "views[0]: there is nothing called 'name'"},
         {R"({"views": [{"at": [0, 0, 0]}]})", "views[0]: 'id' is needed"},
         {R"({"views": [{"id": "a"}]})", "views[0]: 'at' is needed"},
         {R"({"views": [{"id": "Bow", "at": [0, 0, 0]}]})",
@@ -635,6 +720,11 @@ TEST(cinematic_layout, the_schema_names_exactly_the_keys_the_reader_knows) {
     EXPECT_EQ(keys_of(s.at("properties")), written(example));
     EXPECT_EQ(s.at("additionalProperties"), false);
     EXPECT_EQ(keys_of(s.at("properties").at("free").at("properties")), written(example.at("free")));
+    // (The banner has either a shadow or an outline: the example gives the outline.)
+    auto banner_keys = written(example.at("banner"));
+    banner_keys.insert("shadow");
+    EXPECT_EQ(keys_of(s.at("properties").at("banner").at("properties")), banner_keys);
+    EXPECT_EQ(s.at("properties").at("banner").at("additionalProperties"), false);
     EXPECT_EQ(keys_of(s.at("properties").at("glow").at("items").at("properties")),
               written(example.at("glow")[0]));
     // (The views and their motions and shots: the union of what the views give.)
@@ -679,6 +769,8 @@ TEST(cinematic_layout, the_schemas_names_are_the_readers_names) {
     EXPECT_EQ(enum_of(view.at("frame")), names_of(screens::cinematic_frame_names));
     EXPECT_EQ(enum_of(view.at("for")), names_of(screens::cinematic_for_names));
     EXPECT_EQ(enum_of(view.at("mode")), names_of(screens::cinematic_mode_names));
+    EXPECT_EQ(enum_of(s.at("properties").at("banner").at("properties").at("font")),
+              names_of(screens::cinematic_banner_font_names));
     EXPECT_EQ(enum_of(view.at("auto").at("items").at("properties").at("on")),
               names_of(screens::cinematic_event_names));
     const auto& motion = s.at("$defs").at("motion").at("properties");
@@ -721,6 +813,10 @@ TEST(cinematic_layout, the_schemas_limits_are_the_readers) {
          at({"$defs", "motion", "properties", "replace_beyond"})},
         {at({"glow", "0", "radius"}), at({"properties", "glow", "items", "properties", "radius"})},
         {at({"glow", "0", "colour"}), at({"properties", "glow", "items", "properties", "colour"})},
+        {at({"banner", "seconds"}), at({"properties", "banner", "properties", "seconds"})},
+        {at({"banner", "colour"}), at({"properties", "banner", "properties", "colour"})},
+        {at({"banner", "outline"}), at({"properties", "banner", "properties", "outline"})},
+        {at({"banner", "margin"}), at({"properties", "banner", "properties", "margin"})},
         {at({"free", "speed"}), at({"properties", "free", "properties", "speed"})},
         {at({"free", "max_distance"}), at({"properties", "free", "properties", "max_distance"})},
     };
@@ -765,7 +861,7 @@ TEST(cinematic_layout, the_schema_says_which_keys_a_view_and_its_parts_need) {
         auto doc = json::parse(R"({"views": [{"id": "a", "at": [1, 2, 3], "look_at": [4, 5, 6],
                                               "frame": "ship", "roll": 1, "fov": 60, "for": "ship",
                                               "mode": "look", "motion": {"kind": "fixed"},
-                                              "shake": 5, "cycle": true,
+                                              "label": "A", "shake": 5, "cycle": true,
                                               "auto": [{"on": "launch"}], "avoid_hulls": true}]})");
         ASSERT_TRUE(read(doc.dump())) << read(doc.dump()).error().message;
         doc["views"][0].erase(key.key());
@@ -804,5 +900,7 @@ TEST(cinematic_layout, the_docs_page_gives_examples_the_reader_reads) {
     for (const auto& [key, v] : s.at("$defs").at("motion").at("properties").items())
         EXPECT_NE(page.find("`" + key + "`"), std::string::npos) << key;
     for (const auto& [key, v] : s.at("properties").at("free").at("properties").items())
+        EXPECT_NE(page.find("| `" + key + "` |"), std::string::npos) << key;
+    for (const auto& [key, v] : s.at("properties").at("banner").at("properties").items())
         EXPECT_NE(page.find("| `" + key + "` |"), std::string::npos) << key;
 }

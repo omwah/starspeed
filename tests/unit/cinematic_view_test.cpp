@@ -177,6 +177,7 @@ struct options {
     bool windows = false;
     bool pausable = false;
     bool with_hull = false;
+    std::optional<screens::cinematic_banner> banner; ///< the layout's banner record, if not the default
     std::function<void(screens::cockpit_layout&)> change_layout;
     std::function<void(screens::combat_screen::assets&)> change_assets;
 };
@@ -227,6 +228,8 @@ struct fight {
         if (o.with_views) {
             auto set = std::make_shared<screens::cinematic_layout>();
             set->views = std::move(views);
+            if (o.banner)
+                set->banner = *o.banner;
             a.cinematic = set;
             a.cinematic_chosen = chosen;
         }
@@ -469,6 +472,9 @@ TEST(cinematic_view,
      the_picture_is_the_world_from_the_camera_and_nothing_of_the_cockpit_or_its_marks) {
     options o;
     o.sky_stars = 0, o.dust = 0;
+    // (The name of the view is the one thing drawn over it, and has its own tests.)
+    o.banner = screens::cinematic_banner{};
+    o.banner->show = false;
     // Only the colours of the ship (2), the original's stars (11 to 15) and nothing (0) may be
     // drawn: the cockpit's picture is a pattern of every colour.
     fight f({a_view("behind", 0, -1500, 200)}, o);
@@ -1794,7 +1800,8 @@ struct deed {
 /// What a run of a fight gave: the hash after each tick.
 struct tick_hashes {
     std::vector<std::uint64_t> hashes;
-    int shown = 0; ///< ticks a view was shown
+    int shown = 0;         ///< ticks a view was shown
+    int banner_ticks = 0;  ///< ticks a view's name was up
     bool blast_went_on = false;
 };
 
@@ -1832,6 +1839,7 @@ tick_hashes hashes_of(std::vector<cinematic_view> views, options o, const std::v
         f->world().bodies[2].flash = 3;
         f->frames(1);
         out.shown += f->screen->cinematic_shown() >= 0;
+        out.banner_ticks += f->screen->view_name_banner().visible();
         out.hashes.push_back(f->screen->sim().hash());
     }
     out.blast_went_on = f->world().bodies[static_cast<std::size_t>(blast)].state() == 0x8000;
@@ -2749,4 +2757,288 @@ TEST(cinematic_view, the_cockpit_is_held_still_between_the_frames_as_it_always_w
     std::tie(held, ran) = held_between_frames(60);
     EXPECT_GT(held, 10);
     EXPECT_GT(ran, 10);
+}
+
+// ---- the name banner ----
+
+namespace {
+
+/// A fight of the three views (and any `more`) at ten ticks a second with the banner `banner`;
+/// pages are offered when `pausable`.
+std::unique_ptr<fight> banner_fight(const screens::cinematic_banner& banner,
+                                    std::vector<cinematic_view> views = three_views(),
+                                    bool pausable = false) {
+    options o = armed();
+    o.banner = banner;
+    o.pausable = pausable;
+    return a_fight(std::move(views), o);
+}
+
+/// The key that goes to the next view, pressed and released over two ticks.
+void next_view(fight& f) {
+    f.key("key:f2", true);
+    f.frames(1);
+    f.key("key:f2", false);
+}
+
+/// Where the pixels that differ between two pictures of one size are: left, top, right, bottom,
+/// and how many; (-1, -1, -1, -1, 0) for none.
+std::array<int, 5> differing(const content::image& a, const content::image& b) {
+    std::array<int, 5> box{1 << 20, 1 << 20, -1, -1, 0};
+    for (int y = 0; y < a.height; ++y)
+        for (int x = 0; x < a.width; ++x)
+            if (pixel(a, x, y) != pixel(b, x, y)) {
+                box = {std::min(box[0], x), std::min(box[1], y), std::max(box[2], x),
+                       std::max(box[3], y), box[4] + 1};
+            }
+    return box[4] == 0 ? std::array<int, 5>{-1, -1, -1, -1, 0} : box;
+}
+
+} // namespace
+
+TEST(cinematic_banner, a_view_flashes_its_name_when_the_cinematic_key_brings_it_up) {
+    auto f = banner_fight({});
+    EXPECT_FALSE(f->screen->view_name_banner().visible());
+    // (The name is the id in capitals: behind, right, above.)
+    next_view(*f);
+    ASSERT_EQ(f->screen->cinematic_shown(), 0);
+    EXPECT_TRUE(f->screen->view_name_banner().visible());
+    EXPECT_EQ(f->screen->view_name_banner().label(), "BEHIND");
+    f->frames(1);
+    next_view(*f);
+    ASSERT_EQ(f->screen->cinematic_shown(), 1);
+    EXPECT_EQ(f->screen->view_name_banner().label(), "RIGHT");
+    f->frames(1);
+    next_view(*f);
+    EXPECT_EQ(f->screen->view_name_banner().label(), "ABOVE");
+    f->frames(1);
+    // After the last the ordinary view comes back, and with it no banner.
+    next_view(*f);
+    f->frames(1);
+    ASSERT_EQ(f->screen->cinematic_shown(), -1);
+    EXPECT_FALSE(f->screen->view_name_banner().visible());
+}
+
+TEST(cinematic_banner, the_name_is_the_views_label_where_it_has_one_and_underscores_are_spaces) {
+    auto views = three_views();
+    views[0].id = "craft_chase";
+    views[1].label = "Over the top!";
+    auto f = banner_fight({}, views);
+    next_view(*f);
+    EXPECT_EQ(f->screen->view_name_banner().label(), "CRAFT CHASE");
+    f->frames(1);
+    next_view(*f);
+    EXPECT_EQ(f->screen->view_name_banner().label(), "Over the top!");
+}
+
+TEST(cinematic_banner, it_stays_for_the_seconds_the_file_gives_at_the_ticks_the_cockpit_runs) {
+    screens::cinematic_banner banner;
+    banner.seconds = 2;
+    auto f = banner_fight(banner);
+    next_view(*f);
+    // Two seconds at ten ticks a second: twenty ticks, the one it began in the first of them.
+    EXPECT_EQ(f->screen->view_name_banner().duration(), 20);
+    EXPECT_EQ(f->screen->view_name_banner().ticks_left(), 19);
+    int ticks = 1;
+    while (f->screen->view_name_banner().visible() && ticks < 100) {
+        f->frames(1);
+        ++ticks;
+    }
+    EXPECT_EQ(ticks, 20);
+    // (The view itself stays; only its name goes.)
+    EXPECT_EQ(f->screen->cinematic_shown(), 0);
+    // And a longer time is a longer banner.
+    banner.seconds = 7;
+    auto longer = banner_fight(banner);
+    next_view(*longer);
+    EXPECT_EQ(longer->screen->view_name_banner().duration(), 70);
+}
+
+TEST(cinematic_banner, it_is_drawn_in_the_top_right_corner_and_nowhere_else) {
+    screens::cinematic_banner on, off;
+    on.colour = 77;
+    on.shadow = 66;
+    off.show = false;
+    auto a = banner_fight(on), b = banner_fight(off);
+    ASSERT_EQ(a->picture().pixels, b->picture().pixels);
+    next_view(*a);
+    next_view(*b);
+    ASSERT_EQ(a->screen->cinematic_shown(), 0);
+    ASSERT_EQ(b->screen->cinematic_shown(), 0);
+    const auto with = a->picture(), without = b->picture();
+    ASSERT_EQ(with.width, without.width);
+    const auto box = differing(with, without);
+    EXPECT_GT(box[4], 10) << "the corner changed";
+    // "BEHIND" is six letters of the test font (4 pixels each with the gap, 5 rows); the corner
+    // is 4 pixels in from the top and the right edge, and the shadow is a pixel lower and to the
+    // right.
+    const int width = a->r->text_width(a->font, "BEHIND");
+    EXPECT_GE(box[0], with.width - 4 - width);
+    EXPECT_LE(box[2], with.width - 4 + 1);
+    EXPECT_GE(box[1], 4);
+    EXPECT_LE(box[3], 4 + 5);
+    // The letters are in the colour asked for, the shadow in its own.
+    EXPECT_GT(count_of(with, 77), 10);
+    EXPECT_GT(count_of(with, 66), 0);
+    EXPECT_EQ(count_of(without, 77), 0);
+    EXPECT_EQ(count_of(without, 66), 0);
+    // Nothing else in the picture changed: the fight under it is the same, tick for tick.
+    for (int i = 0; i < 6; ++i) {
+        a->frames(1);
+        b->frames(1);
+        const auto now = differing(a->picture(), b->picture());
+        EXPECT_GT(now[4], 0) << i;
+        EXPECT_GE(now[0], with.width - 4 - width) << i;
+        EXPECT_LE(now[3], 4 + 5) << i;
+    }
+}
+
+TEST(cinematic_banner, the_corner_is_as_it_was_when_the_name_has_gone) {
+    screens::cinematic_banner on, off;
+    on.seconds = 1;
+    off.show = false;
+    auto a = banner_fight(on), b = banner_fight(off);
+    next_view(*a);
+    next_view(*b);
+    int ticks = 0;
+    while (a->screen->view_name_banner().visible() && ++ticks < 100) {
+        a->frames(1);
+        b->frames(1);
+    }
+    ASSERT_LT(ticks, 100);
+    a->frames(1);
+    b->frames(1);
+    EXPECT_EQ(a->picture().pixels, b->picture().pixels);
+}
+
+TEST(cinematic_banner, an_outline_is_all_round_the_letters_instead_of_a_shadow) {
+    screens::cinematic_banner outlined;
+    outlined.colour = 77;
+    outlined.outline = 55;
+    outlined.margin = 10;
+    auto f = banner_fight(outlined);
+    next_view(*f);
+    const auto picture = f->picture();
+    EXPECT_GT(count_of(picture, 77), 10);
+    EXPECT_GT(count_of(picture, 55), 20);
+    // (The margin is 10 pixels: the outline is a pixel round the letters.)
+    const int width = f->r->text_width(f->font, "BEHIND");
+    int left = picture.width, top = picture.height;
+    for (int y = 0; y < picture.height; ++y)
+        for (int x = 0; x < picture.width; ++x)
+            if (pixel(picture, x, y) == 55)
+                left = std::min(left, x), top = std::min(top, y);
+    EXPECT_EQ(left, picture.width - 10 - width - 1);
+    EXPECT_EQ(top, 10 - 1);
+}
+
+TEST(cinematic_banner, a_pack_can_switch_it_off) {
+    screens::cinematic_banner off;
+    off.show = false;
+    options o = armed();
+    o.banner = off;
+    auto f = a_fight(
+        {a_view("a", 0, -1500, 200), a_shot("drop", cinematic_for::craft,
+                                            {{cinematic_event::launch, 2}})},
+        o);
+    next_view(*f);
+    ASSERT_EQ(f->screen->cinematic_shown(), 0);
+    EXPECT_FALSE(f->screen->view_name_banner().visible());
+    // (Nor does a shot that comes by itself.)
+    f = a_fight({a_view("a", 0, -1500, 200),
+                 a_shot("drop", cinematic_for::craft, {{cinematic_event::launch, 2}})},
+                o);
+    f->key("key:k", true);
+    f->frames(1);
+    f->key("key:k", false);
+    ASSERT_TRUE(f->screen->cinematic_automatic());
+    EXPECT_FALSE(f->screen->view_name_banner().visible());
+}
+
+TEST(cinematic_banner, a_shot_that_comes_by_itself_flashes_its_name_and_the_name_goes_with_it) {
+    options o = armed();
+    auto f = a_fight({a_shot("drop", cinematic_for::craft, {{cinematic_event::launch, 1}})}, o);
+    EXPECT_FALSE(f->screen->view_name_banner().visible());
+    f->key("key:k", true);
+    f->frames(1);
+    f->key("key:k", false);
+    ASSERT_TRUE(f->screen->cinematic_automatic());
+    EXPECT_TRUE(f->screen->view_name_banner().visible());
+    EXPECT_EQ(f->screen->view_name_banner().label(), "DROP");
+    // The shot is a second (ten ticks) and the name five: the name goes with the shot.
+    for (int i = 0; i < 40 && f->screen->cinematic_shown() >= 0; ++i)
+        f->frames(1);
+    ASSERT_EQ(f->screen->cinematic_shown(), -1);
+    EXPECT_FALSE(f->screen->view_name_banner().visible());
+}
+
+TEST(cinematic_banner, a_page_over_the_cockpit_stops_its_time_and_is_no_new_entry_to_the_view) {
+    auto f = banner_fight({}, three_views(), true);
+    next_view(*f);
+    f->frames(1);
+    ASSERT_TRUE(f->screen->view_name_banner().visible());
+    const int left = f->screen->view_name_banner().ticks_left();
+    // The pause opens: the cockpit is drawn under it again and again, and is not run.
+    f->key("key:escape", true);
+    const auto action = f->tick();
+    f->key("key:escape", false);
+    ASSERT_EQ(action.what, ui::screen_action::kind::push);
+    const int held = f->screen->view_name_banner().ticks_left();
+    EXPECT_EQ(held, left);
+    for (int i = 0; i < 50; ++i) {
+        f->screen->draw(*f->ctx);
+        f->input->end_tick();
+    }
+    EXPECT_EQ(f->screen->view_name_banner().ticks_left(), held);
+    EXPECT_TRUE(f->screen->view_name_banner().visible());
+    // Back from it, the time goes on from where it was.
+    f->frames(1);
+    EXPECT_EQ(f->screen->view_name_banner().ticks_left(), held - 1);
+    EXPECT_EQ(f->screen->view_name_banner().label(), "BEHIND");
+
+    // A banner that has run out is not put up again by a page closing back onto the view.
+    while (f->screen->view_name_banner().visible())
+        f->frames(1);
+    f->key("key:escape", true);
+    const auto again = f->tick();
+    f->key("key:escape", false);
+    ASSERT_EQ(again.what, ui::screen_action::kind::push);
+    f->frames(3);
+    EXPECT_EQ(f->screen->cinematic_shown(), 0);
+    EXPECT_FALSE(f->screen->view_name_banner().visible());
+}
+
+TEST(cinematic_banner, the_loss_of_the_ship_flashes_the_name_of_its_shot) {
+    options o = armed();
+    o.with_hull = true;
+    auto f = a_fight({a_shot("lost", cinematic_for::ship, {{cinematic_event::destroyed, 4}})}, o);
+    const_cast<combat::ship_model&>(f->screen->ship_model()).declared()->hull = 0;
+    bool named = false;
+    for (int i = 0; i < 400 && !named; ++i) {
+        f->tick();
+        named = f->screen->exploding() && f->screen->view_name_banner().visible() &&
+                f->screen->view_name_banner().label() == "LOST";
+    }
+    EXPECT_TRUE(named);
+}
+
+TEST(cinematic_banner, the_fight_is_the_same_with_the_banner_and_without_it_at_every_tick) {
+    screens::cinematic_banner on, off;
+    off.show = false;
+    const std::vector<deed> deeds{{5, "down:key:f2"},  {6, "up:key:f2"},  {40, "down:key:f2"},
+                                  {41, "up:key:f2"},   {70, "note:recall_home"},
+                                  {150, "down:key:f2"}, {151, "up:key:f2"}, {200, "down:key:f2"},
+                                  {201, "up:key:f2"}};
+    options with, without;
+    with.banner = on;
+    without.banner = off;
+    const auto a = hashes_of(views_and_a_shot(), with, deeds, 320);
+    const auto b = hashes_of(views_and_a_shot(), without, deeds, 320);
+    EXPECT_GT(a.shown, 50);
+    EXPECT_EQ(a.shown, b.shown);
+    EXPECT_GT(a.banner_ticks, 40) << "names were flashed";
+    EXPECT_EQ(b.banner_ticks, 0);
+    ASSERT_EQ(a.hashes.size(), b.hashes.size());
+    for (std::size_t i = 0; i < a.hashes.size(); ++i)
+        ASSERT_EQ(a.hashes[i], b.hashes[i]) << "after tick " << i;
 }
