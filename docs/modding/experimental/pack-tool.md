@@ -211,15 +211,15 @@ The ledger's form ([schema](../schemas/provenance_ledger.schema.json)):
     allowed = ["CC0-1.0", "OFL-1.1"]   # the licences (SPDX names) the pack may ship; a file under another one is refused
 
     [[file]]
-    path = "audio/lance.wav"        # inside the pack, written with '/'
+    path = "music/ebb.sf2"          # inside the pack, written with '/'
     sha256 = "bd3420633dbeb1c11a7a866960af5dbd90df62fa45d93d4253056887d0903c2c"   # 64 lower-case hex digits
     licence = "CC0-1.0"
-    generator = "tools/sfx.py"      # what made the file: a script, a program, or "by hand"
-    command = "python3 tools/sfx.py lance"   # optional: how to make it again
+    generator = "tools/bank.py"     # what made the file: a script, a program, or "by hand"
+    command = "python3 tools/bank.py"   # optional: how to make it again
     inputs = []                     # optional: the files the generator reads
     seed = 11                       # optional
 
-Any other key, a `version` that is not 1, a path that leaves the pack or is listed twice, and a ledger larger than 8 MiB
+Any other key (a comment is no key: a credit can be written as one), a `version` that is not 1, a path that leaves the pack or is listed twice, and a ledger larger than 8 MiB
 or with more than 200000 files are refused, each naming the ledger and the place in it.
 
 ## `picture`

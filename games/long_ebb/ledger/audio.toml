@@ -11,7 +11,7 @@ command = "python3 tools/sfx_design/ship.py RENDER"
 inputs = ["tools/sfx_design/project.json", "tools/sfx_design/build.py"]
 seed = 1207
 recordings = ["fsd50k-dev/369119 (newagesoup, CC0-1.0)"]
-sha256 = "53161b7910bc082422b75adb7e2cb2b02c974fbeeb9ff386bfcd9a93a0665404"
+sha256 = "f6938bf48b8f786cb4a7cef68b3f9b6629e8ad8f30682d7020e3dde0de51f2bc"
 licence = "CC0-1.0"
 
 [[file]]
@@ -20,7 +20,7 @@ generator = "tools/sfx_design/ship.py"
 command = "python3 tools/sfx_design/ship.py RENDER"
 inputs = ["tools/sfx_design/project.json", "tools/sfx_design/build.py"]
 seed = 1207
-sha256 = "b9fb3e47b8ffb43bdf3acc42e963515758be35b64ccf4e4bdae112190ced9c76"
+sha256 = "3f45fb6d50500f35667619efcf35cd7a2fb033bb767763980c38e24305831e31"
 licence = "CC0-1.0"
 
 [[file]]
@@ -30,7 +30,7 @@ command = "python3 tools/sfx_design/ship.py RENDER"
 inputs = ["tools/sfx_design/project.json", "tools/sfx_design/build.py"]
 seed = 1207
 recordings = ["fsd50k-dev/369119 (newagesoup, CC0-1.0)"]
-sha256 = "003bd0978d8278710ed2ce6ad0ab36b2a7f1771883a05dd56c261612cb73bf5c"
+sha256 = "56f238d4046339b81c7640359ff6316f053188cd01b6b5dd7b220006f3c7a3b6"
 licence = "CC0-1.0"
 
 [[file]]
@@ -40,7 +40,7 @@ command = "python3 tools/sfx_design/ship.py RENDER"
 inputs = ["tools/sfx_design/project.json", "tools/sfx_design/build.py"]
 seed = 1207
 recordings = ["fsd50k-dev/369119 (newagesoup, CC0-1.0)"]
-sha256 = "35edc67b7e42c60d8c0269cdfe66a5e94a0c9b0c9ce4e2cf057ed941e196ff14"
+sha256 = "95df77d9b6c2ccc0cb4c58f930254d2b7d58790f89ff5f0467070de120d24a2f"
 licence = "CC0-1.0"
 
 [[file]]
@@ -50,7 +50,7 @@ command = "python3 tools/sfx_design/ship.py RENDER"
 inputs = ["tools/sfx_design/project.json", "tools/sfx_design/build.py"]
 seed = 1207
 recordings = ["fsd50k-dev/273466 (jemburyturner, CC0-1.0)", "fsd50k-dev/369111 (newagesoup, CC0-1.0)", "fsd50k-dev/369119 (newagesoup, CC0-1.0)"]
-sha256 = "f8e9a73a032393274e9e0af1eccc9f77f6140f753e171e5ed8a3dfd576d1f73b"
+sha256 = "7640969dfce31101498b87237ab3b48b02604def396e631fb851dc275dbfbfdd"
 licence = "CC0-1.0"
 
 [[file]]
@@ -59,7 +59,7 @@ generator = "tools/sfx_design/ship.py"
 command = "python3 tools/sfx_design/ship.py RENDER"
 inputs = ["tools/sfx_design/project.json", "tools/sfx_design/build.py"]
 seed = 1207
-sha256 = "e5790eaae3ee92a2f18b3344a1d9f688e5f4d58f7719c7644e9194a9070c4881"
+sha256 = "b3af6bc238458ce02a490cee4827bfe3ba6c54710858bbfedf750d93c17608e9"
 licence = "CC0-1.0"
 
 [[file]]
@@ -69,7 +69,7 @@ command = "python3 tools/sfx_design/ship.py RENDER"
 inputs = ["tools/sfx_design/project.json", "tools/sfx_design/build.py"]
 seed = 1207
 recordings = ["fsd50k-dev/204110 (Hortilux, CC0-1.0)"]
-sha256 = "b30333581e85541979d2da2f5d84382f37056e2c2a07e2085b666eea241e462a"
+sha256 = "f0f17e1d693b1c83f78a62b5200ab5239b026e146b04e7d1af772d0244731bc0"
 licence = "CC0-1.0"
 
 [[file]]
@@ -79,7 +79,7 @@ command = "python3 tools/sfx_design/ship.py RENDER"
 inputs = ["tools/sfx_design/project.json", "tools/sfx_design/build.py"]
 seed = 1207
 recordings = ["fsd50k-dev/234782 (wubitog, CC0-1.0)", "fsd50k-dev/369119 (newagesoup, CC0-1.0)"]
-sha256 = "41f4beef4e12e059ee186bff16513a31ec26d29f42ceecb4e210af49a40c59c3"
+sha256 = "1791168438311eab5f103018e8db0e57a9dc5ec043bcf78d9e571408c26d763d"
 licence = "CC0-1.0"
 
 [[file]]
@@ -88,7 +88,7 @@ generator = "tools/sfx_design/ship.py"
 command = "python3 tools/sfx_design/ship.py RENDER"
 inputs = ["tools/sfx_design/project.json", "tools/sfx_design/build.py"]
 seed = 1207
-sha256 = "8b0a641098eb433641976650f048b356e6384bfba4e8cff2cc2e48cb65b7195b"
+sha256 = "a6b6c868a1ef6b3ee33c182879c3c2877cd4d15f10e353745858c10ab54aa94e"
 licence = "CC0-1.0"
 
 [[file]]
@@ -97,7 +97,7 @@ generator = "tools/sfx_design/ship.py"
 command = "python3 tools/sfx_design/ship.py RENDER"
 inputs = ["tools/sfx_design/project.json", "tools/sfx_design/build.py"]
 seed = 1207
-sha256 = "c37ed3b61f565ebae361eee9e111a3e0ac6ca4793ebe30709bc36798e0ea7e07"
+sha256 = "21cfe83d9e67ef881676de5520c2d909003d7f02e879cda00417520fe692339f"
 licence = "CC0-1.0"
 
 [[file]]
@@ -106,7 +106,7 @@ generator = "tools/sfx_design/ship.py"
 command = "python3 tools/sfx_design/ship.py RENDER"
 inputs = ["tools/sfx_design/project.json", "tools/sfx_design/build.py"]
 seed = 1207
-sha256 = "bf0f4b52b41e4dd28538eff016f372f73e5f6aabfa7e17ab25e12b8071e200f0"
+sha256 = "dbfec73b0767ff481061a1b4b9a4cda2af361b53442c1a5437b6fc00983909f5"
 licence = "CC0-1.0"
 
 [[file]]
@@ -115,7 +115,7 @@ generator = "tools/sfx_design/ship.py"
 command = "python3 tools/sfx_design/ship.py RENDER"
 inputs = ["tools/sfx_design/project.json", "tools/sfx_design/build.py"]
 seed = 1207
-sha256 = "d76fce409a366103fa52db28ec2dcc9a38369a88c77e4d9f4759371e2e46da0c"
+sha256 = "3eb9d89c2cc68a71e57d03b90929a531810a35af8e9d891e0d5b7c9f38381469"
 licence = "CC0-1.0"
 
 [[file]]
@@ -124,7 +124,7 @@ generator = "tools/sfx_design/ship.py"
 command = "python3 tools/sfx_design/ship.py RENDER"
 inputs = ["tools/sfx_design/project.json", "tools/sfx_design/build.py"]
 seed = 1207
-sha256 = "f507e2affcea855627a04f6301e5f2586ed9b59dbc29245fdac6c28c5e195f4b"
+sha256 = "4338109cbc50413fe0af78c7946de5bdbfaa85a6ba419ec55939019e37ec8d16"
 licence = "CC0-1.0"
 
 [[file]]
@@ -134,7 +134,7 @@ command = "python3 tools/sfx_design/ship.py RENDER"
 inputs = ["tools/sfx_design/project.json", "tools/sfx_design/build.py"]
 seed = 1207
 recordings = ["fsd50k-dev/369119 (newagesoup, CC0-1.0)"]
-sha256 = "0d340fe9a60a1078c13447010f6848f55eefe79fa1fdab74adc52041973c2c92"
+sha256 = "f21768f5bd009b1a929ccad0360921d6095243a46a110156a1161b3065ca1fca"
 licence = "CC0-1.0"
 
 [[file]]
@@ -143,7 +143,7 @@ generator = "tools/sfx_design/ship.py"
 command = "python3 tools/sfx_design/ship.py RENDER"
 inputs = ["tools/sfx_design/project.json", "tools/sfx_design/build.py"]
 seed = 1207
-sha256 = "55e3119389a15228740dac81672a68013ca67d1ff0c7ee56f9a132f39df9d325"
+sha256 = "071defc2b8e3b7b3d2692af0be578640ac90535a2d21625ea15baa65c93e41a2"
 licence = "CC0-1.0"
 
 [[file]]
@@ -152,7 +152,7 @@ generator = "tools/sfx_design/ship.py"
 command = "python3 tools/sfx_design/ship.py RENDER"
 inputs = ["tools/sfx_design/project.json", "tools/sfx_design/build.py"]
 seed = 1207
-sha256 = "12348954854117a3b54097aa69b3a083b97f43e8189b8a293508477f1305b1a3"
+sha256 = "0ba0bd8d4266b9f8f2f29e95cd993101a3d29237edfba08b700052b36c8edee5"
 licence = "CC0-1.0"
 
 [[file]]
@@ -162,7 +162,7 @@ command = "python3 tools/sfx_design/ship.py RENDER"
 inputs = ["tools/sfx_design/project.json", "tools/sfx_design/build.py"]
 seed = 1207
 recordings = ["fsd50k-dev/369119 (newagesoup, CC0-1.0)"]
-sha256 = "d1109bef20d2b8a2d27858bde2870002efc411905a915c9d2aa264860244f275"
+sha256 = "396f9c72b0ddc84fd728cf799f3d1409bc95fa734cca7b821048f3b44137b69d"
 licence = "CC0-1.0"
 
 [[file]]
@@ -172,7 +172,7 @@ command = "python3 tools/sfx_design/ship.py RENDER"
 inputs = ["tools/sfx_design/project.json", "tools/sfx_design/build.py"]
 seed = 1207
 recordings = ["fsd50k-dev/369111 (newagesoup, CC0-1.0)"]
-sha256 = "ecf659a3b476b2b4c4c791afd2593a24280fd92b81d3d1b5c6305ad77c54e852"
+sha256 = "c4a685127cdf178416d340bae8e326c92724073c4618e926b1f7c62d7109fa1d"
 licence = "CC0-1.0"
 
 [[file]]
@@ -181,7 +181,7 @@ generator = "tools/sfx_design/ship.py"
 command = "python3 tools/sfx_design/ship.py RENDER"
 inputs = ["tools/sfx_design/project.json", "tools/sfx_design/build.py"]
 seed = 1207
-sha256 = "fc06a3cdd9f34b09bba7878df7ae55d4882db513ec3dd5626ef194f8c6bab557"
+sha256 = "e5b711402aeff41ab410e1b85fc71538c3ddd8baef437bf7d39a77d33ec5c2df"
 licence = "CC0-1.0"
 
 [[file]]
@@ -191,7 +191,7 @@ command = "python3 tools/sfx_design/ship.py RENDER"
 inputs = ["tools/sfx_design/project.json", "tools/sfx_design/build.py"]
 seed = 1207
 recordings = ["fsd50k-dev/48980 (Lunardrive, CC0-1.0)"]
-sha256 = "aa303ad7437d5bf5e9fca8040ef51ad48d35f3d2a6e60f60dfc1b13419b80749"
+sha256 = "76241696a1332c7b538321fb7556ffaf65d667055aa502ba22daafc28f545b0a"
 licence = "CC0-1.0"
 
 [[file]]
@@ -201,7 +201,7 @@ command = "python3 tools/sfx_design/ship.py RENDER"
 inputs = ["tools/sfx_design/project.json", "tools/sfx_design/build.py"]
 seed = 1207
 recordings = ["fsd50k-dev/386203 (ldezem, CC0-1.0)"]
-sha256 = "607cf826fec9119dc6c63308e97266ef9d801cbaaf5b35e9b5849c0c80e33aa4"
+sha256 = "39f4d726151309145a8106cf22a8f2a3d26ab7848346f3c20e414c8791532c58"
 licence = "CC0-1.0"
 
 [[file]]
@@ -210,7 +210,7 @@ generator = "tools/sfx_design/ship.py"
 command = "python3 tools/sfx_design/ship.py RENDER"
 inputs = ["tools/sfx_design/project.json", "tools/sfx_design/build.py"]
 seed = 1207
-sha256 = "7bc3d6742d324e3c55ca13f5369b6c0546d57abc3d68dcd5007b5f5bad9363a6"
+sha256 = "42fbc7ded8caae55aab248583928885eda5b2a371d16096425d7f7b5bea7f735"
 licence = "CC0-1.0"
 
 [[file]]
@@ -219,7 +219,7 @@ generator = "tools/sfx_design/ship.py"
 command = "python3 tools/sfx_design/ship.py RENDER"
 inputs = ["tools/sfx_design/project.json", "tools/sfx_design/build.py"]
 seed = 1207
-sha256 = "ac1b20752ad3d4b3546b72e782a5ebd3b79c036cbc407a82abd059960597a91f"
+sha256 = "c638164b4b202b569c66df402349315bbbcb935375fa232741c28766a1eecf6c"
 licence = "CC0-1.0"
 
 [[file]]
@@ -228,7 +228,7 @@ generator = "tools/sfx_design/ship.py"
 command = "python3 tools/sfx_design/ship.py RENDER"
 inputs = ["tools/sfx_design/project.json", "tools/sfx_design/build.py"]
 seed = 1207
-sha256 = "90dc0036fbc11698fb0df67edc07508fec8a191d246ca62887dbb33373f6e86c"
+sha256 = "e09fcec10982d99e1a24b24a22f9165ecafcb9db6fa142e0693a182b0ce3ed71"
 licence = "CC0-1.0"
 
 [[file]]
@@ -237,7 +237,7 @@ generator = "tools/sfx_design/ship.py"
 command = "python3 tools/sfx_design/ship.py RENDER"
 inputs = ["tools/sfx_design/project.json", "tools/sfx_design/build.py"]
 seed = 1207
-sha256 = "b31c47056f9577dcb769deb8b4ea853512090450baeeab9736a021650ffc5486"
+sha256 = "8b7e0484b119d2322b4bade3c48f18ec2be5bac804dd8c83840305a7aaf8627b"
 licence = "CC0-1.0"
 
 [[file]]
@@ -246,7 +246,7 @@ generator = "tools/sfx_design/ship.py"
 command = "python3 tools/sfx_design/ship.py RENDER"
 inputs = ["tools/sfx_design/project.json", "tools/sfx_design/build.py"]
 seed = 1207
-sha256 = "0d1ade174439d85d7ab1d75a0e51da2a9ba67c72bca502abaeca3130e4aec947"
+sha256 = "360707f4eeadaa702e3f2eb450b045d7530bc875504b395f6ffe67475a7e246c"
 licence = "CC0-1.0"
 
 [[file]]
@@ -255,7 +255,7 @@ generator = "tools/sfx_design/ship.py"
 command = "python3 tools/sfx_design/ship.py RENDER"
 inputs = ["tools/sfx_design/project.json", "tools/sfx_design/build.py"]
 seed = 1207
-sha256 = "2eb21e0ffb9ed68772c6f2c2a6deb623d740142f856064b1a45c3f6c45685000"
+sha256 = "62ab385cb9feeffbcbb52df05ad669f254e31fbd244d4e3d4441b8d0a037a2ab"
 licence = "CC0-1.0"
 
 [[file]]
@@ -265,7 +265,7 @@ command = "python3 tools/sfx_design/ship.py RENDER"
 inputs = ["tools/sfx_design/project.json", "tools/sfx_design/build.py"]
 seed = 1207
 recordings = ["fsd50k-dev/234782 (wubitog, CC0-1.0)"]
-sha256 = "b8b87501f66f0f5832c13f735e04550c866306149bb53d77f6417e9fa01d01b4"
+sha256 = "8fa642c92b70143776027deb3925ceaef954cce28a0e1877102a41afaab2a2d9"
 licence = "CC0-1.0"
 
 [[file]]
@@ -275,7 +275,7 @@ command = "python3 tools/sfx_design/ship.py RENDER"
 inputs = ["tools/sfx_design/project.json", "tools/sfx_design/build.py"]
 seed = 1207
 recordings = ["fsd50k-dev/48980 (Lunardrive, CC0-1.0)", "fsd50k-dev/219488 (JarredGibb, CC0-1.0)", "fsd50k-dev/386203 (ldezem, CC0-1.0)"]
-sha256 = "92099f17baf69e8dfe1787c0a51594073bb0b3ddbf3ba1f0e567b20a4943900f"
+sha256 = "3cbcdb07a2c1f6f092fc0c8adf0598f9fec21a0fe7603c5ab1973b874d6011f2"
 licence = "CC0-1.0"
 
 [[file]]
@@ -285,7 +285,7 @@ command = "python3 tools/sfx_design/ship.py RENDER"
 inputs = ["tools/sfx_design/project.json", "tools/sfx_design/build.py"]
 seed = 1207
 recordings = ["fsd50k-dev/204110 (Hortilux, CC0-1.0)", "fsd50k-dev/369119 (newagesoup, CC0-1.0)"]
-sha256 = "3c1c45b2f6d64e9ad853b92a65845e883f14fdf3ff24d654ead3981259e8c496"
+sha256 = "27c4170260e35ebe9fb2738dfc8e2dae7acff22169e499a3e999a158152f672e"
 licence = "CC0-1.0"
 
 [[file]]
@@ -295,7 +295,7 @@ command = "python3 tools/sfx_design/ship.py RENDER"
 inputs = ["tools/sfx_design/project.json", "tools/sfx_design/build.py"]
 seed = 1207
 recordings = ["fsd50k-dev/369111 (newagesoup, CC0-1.0)", "fsd50k-dev/369119 (newagesoup, CC0-1.0)"]
-sha256 = "4e9350aca72eaef9990e24386daf5b0ed0c7b0b81ea20368276cc7cc5f827f4f"
+sha256 = "c51a0465bdb1fa0204e808b68fe2ab48c040bad72be321ef0dcb6666693e33c6"
 licence = "CC0-1.0"
 
 [[file]]
@@ -305,7 +305,7 @@ command = "python3 tools/sfx_design/ship.py RENDER"
 inputs = ["tools/sfx_design/project.json", "tools/sfx_design/build.py"]
 seed = 1207
 recordings = ["fsd50k-eval/208718 (tompallant, CC0-1.0)", "fsd50k-dev/406197 (kyles, CC0-1.0)"]
-sha256 = "676de2cb1f7be9725ff6dc5038000e15b7a25c7a42a2d6ab9fa2676760dc9981"
+sha256 = "8c6c921bb29b5911402dac07c02635836e2a6b2e2b9618670285a38ae4b118c2"
 licence = "CC0-1.0"
 
 [[file]]
@@ -315,7 +315,7 @@ command = "python3 tools/sfx_design/ship.py RENDER"
 inputs = ["tools/sfx_design/project.json", "tools/sfx_design/build.py"]
 seed = 1207
 recordings = ["fsd50k-eval/208718 (tompallant, CC0-1.0)", "fsd50k-dev/327534 (Taberius, CC0-1.0)"]
-sha256 = "c48a77f79452a29186a49d4d1bedf6d1508d0e769768f7872eb11598b32bd6b2"
+sha256 = "45e357eb76ebe427480ec40ade965bfcc23b1d2030d81c5592690c3ee7bb531f"
 licence = "CC0-1.0"
 
 [[file]]
@@ -325,7 +325,7 @@ command = "python3 tools/sfx_design/ship.py RENDER"
 inputs = ["tools/sfx_design/project.json", "tools/sfx_design/build.py"]
 seed = 1207
 recordings = ["fsd50k-dev/369119 (newagesoup, CC0-1.0)", "fsd50k-dev/386203 (ldezem, CC0-1.0)", "fsd50k-dev/395041 (AslakHostaker, CC0-1.0)"]
-sha256 = "bb51159733f14d89f96ec2f4d9bda01538163c4e71a733a0dcc89b4143e30c44"
+sha256 = "f796eafca5a43c523f9fe60926e48f9cb4a499f1b4d664b69445449369e744a9"
 licence = "CC0-1.0"
 
 [[file]]

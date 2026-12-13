@@ -15,7 +15,10 @@ in loudness, each one's loudness (ITU-R BS.1770's K-weighting; a one-shot's loud
 drive's loop as a whole) within 1 dB of the set's after its own trim (`trim_db` of
 sfx_design/project.json) is taken off; and no effect is quieter in its loudest moment than
 the tune is in its. (The drive's four sounds share one gain: none of them peaks more than 3 dB
-below the loudest of them.)
+below the loudest of them.) The effects the game sounds together (SIMULTANEOUS: a blow and a
+part lost, a ram that costs, a kill by the lance, the escape pod beside a blast, ...) must
+not pass -1 dB summed from a common start at their cue volumes (cues.json; the music is not
+counted): the game's mixer adds its voices with no headroom. A file with no frames is a fault.
 
 The drive's sounds join one another, so an end that is a join is not held to zero: it is
 checked against what follows it instead (the loop's end against its own start, the spin-up's
@@ -23,7 +26,10 @@ end against the loop's start, the loop's end against the spin-down's start). A j
 if the step across it, and the change of step, are no larger than the largest inside the
 loop. The drive's sounds are also held to their lengths, `drive_run.wav` must be the
 spin-up and the loop one after the other, and the cues fragment's `loop_start_ms` must be
-where the loop starts in it. The klaxon's cue must play the klaxon. The blow on the tug must be
+where the loop starts in it. Across the spin-up's join into the loop and the loop's into the
+spin-down the level must stay that of the loop: the RMS over 27.2 ms (two periods of the drive's
+octave below, so that its waves do not ripple it), read every 10 ms over the 100 ms before and
+after the seam, within 1 dB of the range the loop itself spans read the same way. The klaxon's cue must play the klaxon. The blow on the tug must be
 shorter than the lighter bump and no quieter than it as the ear weighs it. (How a sound is
 voiced, its pitch and its timbre, is the sound's to choose: nothing here holds it.)
 
@@ -47,6 +53,7 @@ except ImportError:
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_DIR = os.path.join(HERE, "..", "audio")
 CUES = os.path.join(HERE, "cues.fragment.json")
+GAME_CUES = os.path.join(HERE, "..", "cues.json")
 DESIGN = os.path.join(HERE, "sfx_design", "project.json")
 POINTER = b"version https://git-lfs"
 
@@ -81,8 +88,35 @@ LENGTHS = {UP: (2.5, 3.5), LOOP: (1.0, 2.0), DOWN: (1.5, 2.0),
            "gun_ready.wav": (0.08, 0.4)}   # (the lance's ready tick, in a fight)
 JOINS = ((LOOP, LOOP), (UP, LOOP), (LOOP, DOWN), (RUN, LOOP))
 RUN_CUE = "effect.drive.run"
-SHARED_GAIN = {UP, LOOP, DOWN, RUN}   # one gain for all: the loudest peaks at -6 dB
-SHARED_BELOW_DB = 3.0                 # and none of the others more than this below it
+SHARED_GAIN = {UP, LOOP, DOWN, RUN}   # one gain for all: none peaks more than SHARED_BELOW_DB
+SHARED_BELOW_DB = 3.0                 # below the loudest of them
+JOIN_WINDOW = 1306                    # 27.2 ms: two periods of the drive's 73.5 Hz
+JOIN_HOP = RATE // 100                # read every 10 ms
+JOIN_SPAN = RATE // 10                # over 100 ms each side of a seam
+JOIN_TOLERANCE_DB = 1.0
+LEVEL_JOINS = ((UP, LOOP), (LOOP, DOWN))
+
+# Effects the game sounds in the same tick, and where. Summed from a common start at their cue volumes they must stay
+# at or under SUM_CEILING_DB: the mixer adds its voices into 16 bits with no headroom.
+SUM_CEILING_DB = -1.0
+SIMULTANEOUS = [
+    (("hit_taken", "system_damaged"), "a blow in the drive that breaks a part (the cockpit's drive hits)"),
+    (("hit_taken", "explosion"), "the tug's end (the blow and the blast)"),
+    (("bump_heavy", "hit_taken"), "a hard ram that costs (the bump's number and the blow on the tug)"),
+    (("bump", "hit_taken"), "a ram that costs"),
+    (("bump_heavy", "hit_taken", "explosion"), "a ram that costs and breaks the other ship"),
+    (("bump", "hit_taken", "explosion"), "the same, lighter"),
+    (("lance", "explosion"), "a kill by the lance in the frame it fires"),
+    (("blaster", "explosion"), "a kill by the blasters or the turret"),
+    (("lance", "blaster"), "the lance and the turret in one frame"),
+    (("lance", "blaster", "explosion"), "both, and a kill"),
+    (("pod_rush", "explosion"), "the escape pod leaving as a ship breaks up"),
+    (("gun_ready", "explosion"), "the lance ready again as a ship breaks up"),
+    (("bay_doors_open", "launch"), "the doors opening at the arrival, with the surge out"),
+    (("drive_slowing", "drive_spin_down"), "the end of the drive"),
+    (("klaxon", "drive_loop"), "the alarm over the drive's hum"),
+    (("launch", "craft_engines_start"), "a craft leaving, its engines lit"),
+]
 
 # The blow on the tug is shorter than the lighter bump, so a shot and a ram read apart, and as the ear
 # weighs it (A-weighted) it is no quieter than that bump.
@@ -147,6 +181,8 @@ def measure(path):
     if form[1] > 1:
         frames = frames.reshape(-1, form[1]).mean(axis=1)
     x = frames / 32768.0
+    if not len(x):
+        return {"form": form, "empty": True}
     loud = np.nonzero(np.abs(x) > 10.0 ** (SILENT_DB / 20.0))[0]
     loudest = loudest_mean(x * x, int(LOUDEST_S * form[0]))
     weighted = k_weighted_squares(x, form[0])[:len(x)] if form[0] == RATE else x * x
@@ -182,6 +218,8 @@ def faults_of(name, m):
     rate = TUNE_RATE if tune else RATE
     if m["form"] != (rate, 1, 2):
         return [f"{name}: is {m['form']}, not {rate} Hz mono 16 bit"]
+    if m.get("empty"):
+        return [f"{name}: has no frames"]
     if tune:
         if abs(m["peak_db"] - TUNE_PEAK_DB) > PEAK_TOLERANCE_DB:
             faults.append(f"{name}: peaks at {m['peak_db']:.2f} dB, not {TUNE_PEAK_DB:.0f}")
@@ -220,6 +258,66 @@ def join_of(before, after, loop):
     return step, bend
 
 
+def envelope_db(x):
+    """The RMS over JOIN_WINDOW frames, read every JOIN_HOP frames, in dB."""
+    squares = np.concatenate(([0.0], np.cumsum(x * x)))
+    starts = np.arange(0, len(x) - JOIN_WINDOW + 1, JOIN_HOP)
+    means = (squares[starts + JOIN_WINDOW] - squares[starts]) / JOIN_WINDOW
+    return 10.0 * np.log10(np.maximum(means, 1e-20))
+
+
+def join_level_faults(frames):
+    """The level across the spin-up's join into the loop and the loop's into the spin-down, against the range the loop
+    spans (read round its own join)."""
+    loop = frames[LOOP]
+    inside = envelope_db(np.concatenate((loop, loop[:JOIN_WINDOW])))
+    low, high = float(np.min(inside)), float(np.max(inside))
+    faults = []
+    for before, after in LEVEL_JOINS:
+        across = envelope_db(np.concatenate((frames[before][-JOIN_SPAN:], frames[after][:JOIN_SPAN])))
+        if float(np.min(across)) < low - JOIN_TOLERANCE_DB or float(np.max(across)) > high + JOIN_TOLERANCE_DB:
+            faults.append(f"{before} into {after}: its level runs {np.min(across):.1f} to {np.max(across):.1f} dB "
+                          f"across the join, outside the loop's {low:.1f} to {high:.1f} dB by more than "
+                          f"{JOIN_TOLERANCE_DB:.0f} dB")
+    return faults
+
+
+def cue_volumes(cues_path):
+    """Each recording's volume: the loudest of the cues that play it."""
+    with open(cues_path, encoding="utf-8") as f:
+        cues = json.load(f)["cues"]
+    volumes = {}
+    for cue in cues.values():
+        for source in cue["sources"]:
+            path = source.get("recording", "")
+            if path.startswith("audio/"):
+                name = path[len("audio/"):]
+                volumes[name] = max(volumes.get(name, 0.0), float(cue.get("volume", 1.0)))
+    return volumes
+
+
+def sum_faults(measured, cues_path):
+    """The effects of SIMULTANEOUS summed from a common start at their cue volumes; returns the faults and the rows."""
+    volumes = cue_volumes(cues_path)
+    faults, rows = [], []
+    for names, where in SIMULTANEOUS:
+        files = [n + ".wav" for n in names]
+        missing = [f for f in files if "frames" not in measured.get(f, {}) or f not in volumes]
+        if missing:
+            faults.append(f"{' + '.join(names)}: {', '.join(missing)} is not a played recording")
+            continue
+        total = np.zeros(max(len(measured[f]["frames"]) for f in files))
+        for f in files:
+            x = measured[f]["frames"] * volumes[f]
+            total[:len(x)] += x
+        peak = db(float(np.max(np.abs(total))))
+        rows.append((names, peak))
+        if peak > SUM_CEILING_DB:
+            faults.append(f"{' + '.join(names)} ({where}): summed they peak at {peak:.2f} dB, over "
+                          f"{SUM_CEILING_DB:.0f}")
+    return faults, rows
+
+
 def set_faults(measured, design_path):
     """Each effect's loudness, less its trim in the design, against the set's median (the drive's loop by its
     whole length, the other sounds of the drive following it)."""
@@ -228,7 +326,7 @@ def set_faults(measured, design_path):
     levels = {}
     faults = []
     for name, m in measured.items():
-        if name in TUNES or name in FOLLOW_THE_LOOP or "brief_lufs" not in m:
+        if name in TUNES or name in FOLLOW_THE_LOOP or "brief_lufs" not in m or m.get("empty"):
             continue
         if name not in trims:
             faults.append(f"{name}: is not a sound of {os.path.relpath(design_path, HERE)}")
@@ -278,6 +376,7 @@ def drive_faults(measured, cues_path):
         if step > 1.0 or bend > 1.0:
             faults.append(f"{before} into {after}: a step of {step:.2f} and a change of step of "
                           f"{bend:.2f} of the largest inside the loop")
+    faults += join_level_faults(frames)
     if not np.array_equal(frames[RUN], np.concatenate((frames[UP], frames[LOOP]))):
         faults.append(f"{RUN}: is not {UP} followed by {LOOP}")
     start_ms = len(frames[UP]) * 1000.0 / RATE
@@ -332,6 +431,10 @@ def main(argv):
     if not arguments:
         faults += cue_faults(CUES)
         faults += set_faults(measured, DESIGN)
+        more, sums = sum_faults(measured, GAME_CUES)
+        faults += more
+    else:
+        sums = []
     if table:
         print("| File | Length s | Peak dB | RMS dB | A-weighted dB | Loudest 50 ms dB | Loudness LUFS | Clipped | "
               "Silence before ms | Silence after ms | Centre Hz | First | Last |")
@@ -359,6 +462,15 @@ def main(argv):
             print(f"| {before} into {after} | {step:.2f} | {bend:.2f} |")
         else:
             print(f"{before} into {after}: step {step:.2f}, change of step {bend:.2f}")
+    if table and sums:
+        print()
+        print("| Played together | Peak of the sum dB |")
+        print("|---|---|")
+    for together, peak in sums:
+        if table:
+            print(f"| {' + '.join(together)} | {peak:.2f} |")
+        else:
+            print(f"{' + '.join(together)}: summed peak {peak:.2f} dB")
     for fault in faults:
         print("FAULT: " + fault, file=sys.stderr)
     if not faults and not table:

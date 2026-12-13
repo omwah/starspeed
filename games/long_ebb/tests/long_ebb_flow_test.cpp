@@ -288,64 +288,75 @@ bool arrive_at(play& game, int index, bool& coming) {
 
 TEST(long_ebb_flow, the_drive_hums_from_the_stars_streaking_to_the_arrival_and_falls_there) {
     SKIP_WITHOUT_LARGE_FILES();
-    play game("starspeed_long_ebb_flow_drive_sound");
-    ASSERT_TRUE(game.begin());
-    // (No fleet is met on the way: the drive's sound alone is counted.)
-    const_cast<games::common::encounter_table*>(game.run.game->data().encounters_of(1))->meet_one_in = 0x7fff;
-    // The game's own drive cues over its own recordings, played into a mixer the session sounds in.
-    // (Only the drive's: the cockpit's other sounds, its engines' start and the way out of the drive,
-    // would be counted with them.)
-    games::hooks::game_data data;
-    std::vector<std::string> warnings;
-    ASSERT_TRUE(games::pack::read_pack_cues(game.run.files, data, warnings));
-    ASSERT_TRUE(data.cues.find("effect.drive.run"));
-    const auto text = game.run.files.read("cues.json");
-    ASSERT_TRUE(text);
-    auto all = nlohmann::json::parse(std::string(text->begin(), text->end()));
-    nlohmann::json drive_only = {{"cues", nlohmann::json::object()}};
-    for (const auto& [name, cue] : all["cues"].items())
-        if (name.starts_with("effect.drive."))
-            drive_only["cues"][name] = cue;
-    auto drive_cues = audio::cue_map::parse(drive_only.dump());
-    ASSERT_TRUE(drive_cues);
-    struct no_driver final : audio::sound_driver {
-        void play(int, int) override {}
-        void stop() override {}
-        void tick() override {}
-    } driver;
-    audio::mixer mixed;
-    audio::cue_player player(*drive_cues, driver);
-    player.set_stop("control.stop");
-    player.play_recordings(mixed, [&](std::string_view path) { return game.run.files.read(path); });
-    game.run.session->set_sound(&player);
-    // Setting out: the stars begin to streak and the hum begins, one voice, the whole spin-up.
-    EXPECT_EQ(mixed.effects_playing(), 0);
-    set_out_by_clicks(game, 2);
-    auto* const drive = cockpit_of(game);
-    ASSERT_NE(drive, nullptr);
-    ASSERT_TRUE(drive->driving());
-    game.walk->run_ticks(4);
-    EXPECT_EQ(mixed.effects_playing(), 1);
-    std::vector<std::int16_t> out(2 * 2205);
-    mixed.render(out, 22050);
-    EXPECT_TRUE(std::ranges::any_of(out, [](std::int16_t s) { return s != 0; })) << "it is heard";
-    // The rush runs to its end and the cockpit goes on to the way in: the hum is faded out and the
-    // fall, which is a voice of its own, plays; the way in does not play it again.
-    bool coming = false;
-    for (int tick = 0; tick < 8000 && !coming; tick += 2) {
+    // Twice: with the drive's cues alone, whose voices are counted throughout, and with all the game's cues, in
+    // which the way out of the drive (effect.cockpit.drive_slowing) sounds once beside the fall.
+    for (const bool all_cues : {false, true}) {
+        SCOPED_TRACE(all_cues ? "all the game's cues" : "the drive's cues alone");
+        play game(all_cues ? "starspeed_long_ebb_flow_drive_sound_all" : "starspeed_long_ebb_flow_drive_sound");
+        ASSERT_TRUE(game.begin());
+        // (No fleet is met on the way: the drive's sound alone is counted.)
+        const_cast<games::common::encounter_table*>(game.run.game->data().encounters_of(1))->meet_one_in =
+            0x7fff;
+        // The game's own cues over its own recordings, played into a mixer the session sounds in.
+        games::hooks::game_data data;
+        std::vector<std::string> warnings;
+        ASSERT_TRUE(games::pack::read_pack_cues(game.run.files, data, warnings));
+        ASSERT_TRUE(data.cues.find("effect.drive.run"));
+        ASSERT_TRUE(data.cues.find("effect.cockpit.drive_slowing"));
+        const auto text = game.run.files.read("cues.json");
+        ASSERT_TRUE(text);
+        auto every = nlohmann::json::parse(std::string(text->begin(), text->end()));
+        nlohmann::json drive_only = {{"cues", nlohmann::json::object()}};
+        for (const auto& [name, cue] : every["cues"].items())
+            if (name.starts_with("effect.drive."))
+                drive_only["cues"][name] = cue;
+        auto drive_cues = audio::cue_map::parse(drive_only.dump());
+        ASSERT_TRUE(drive_cues);
+        struct no_driver final : audio::sound_driver {
+            void play(int, int) override {}
+            void stop() override {}
+            void tick() override {}
+        } driver;
+        audio::mixer mixed;
+        audio::cue_player player(all_cues ? data.cues : *drive_cues, driver);
+        player.set_stop("control.stop");
+        player.play_recordings(mixed, [&](std::string_view path) { return game.run.files.read(path); });
+        game.run.session->set_sound(&player);
+        // Setting out: the stars begin to streak and the hum begins, one voice, the whole spin-up (with all the
+        // cues the engines' start sounds with it).
+        EXPECT_EQ(mixed.effects_playing(), 0);
+        set_out_by_clicks(game, 2);
+        auto* const drive = cockpit_of(game);
+        ASSERT_NE(drive, nullptr);
+        ASSERT_TRUE(drive->driving());
+        game.walk->run_ticks(4);
+        if (!all_cues)
+            EXPECT_EQ(mixed.effects_playing(), 1);
+        std::vector<std::int16_t> out(2 * 2205);
+        mixed.render(out, 22050);
+        EXPECT_TRUE(std::ranges::any_of(out, [](std::int16_t s) { return s != 0; })) << "it is heard";
+        // The rush runs to its end and the cockpit goes on to the way in: the hum is faded out and the
+        // fall, which is a voice of its own, plays; the way in does not play it again.
+        bool coming = false;
+        for (int tick = 0; tick < 8000 && !coming; tick += 2) {
+            game.walk->run_ticks(2);
+            const auto* const now = cockpit_of(game);
+            coming = now && now->coming_in();
+            if (!all_cues)
+                EXPECT_LE(mixed.effects_playing(), 2) << "tick " << tick;
+        }
+        ASSERT_TRUE(coming);
         game.walk->run_ticks(2);
-        const auto* const now = cockpit_of(game);
-        coming = now && now->coming_in();
-        EXPECT_LE(mixed.effects_playing(), 2) << "tick " << tick;
+        mixed.render(out, 22050); // (a tenth of a second: the hum's fade is done)
+        if (all_cues)
+            EXPECT_EQ(mixed.effects_playing(), 2) << "the fall and the way out of the drive, once each";
+        else
+            EXPECT_EQ(mixed.effects_playing(), 1) << "only the fall";
+        // A fall lasts 1.8 seconds, and then nothing of the drive sounds.
+        std::vector<std::int16_t> rest(2 * 22050 * 3);
+        mixed.render(rest, 22050);
+        EXPECT_EQ(mixed.effects_playing(), 0);
     }
-    ASSERT_TRUE(coming);
-    game.walk->run_ticks(2);
-    mixed.render(out, 22050); // (a tenth of a second: the hum's fade is done)
-    EXPECT_EQ(mixed.effects_playing(), 1) << "only the fall";
-    // A fall lasts 1.8 seconds, and then nothing of the drive sounds.
-    std::vector<std::int16_t> rest(2 * 22050 * 3);
-    mixed.render(rest, 22050);
-    EXPECT_EQ(mixed.effects_playing(), 0);
 }
 
 TEST(long_ebb_flow, an_arrival_is_the_cockpit_at_the_system_and_the_page_comes_only_with_a_probe) {

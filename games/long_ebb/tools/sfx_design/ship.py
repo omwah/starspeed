@@ -12,11 +12,16 @@ loses what lies below -60 dB of full scale before it and after it (`trimmed`).
 The drive's four files are joined here, since the skill renders each sound by itself. They take the loop's gain (the
 render's own gains differ by a fraction of a dB, from the level step), then:
 
-- `drive_run.wav` is the spin-up's first 3.000 s with its last 60 ms cross-faded (equal power) into the last 60 ms of
+- `drive_run.wav` is the spin-up's first 3.000 s with its last 60 ms cross-faded (`crossfade`) into the last 60 ms of
   the loop, followed by the loop whole. The loop's end runs into its start, so the spin-up's last frame runs into the
   loop's first; the cue loops the file from 3,000 ms.
 - `drive_spin_up.wav` is the first 3.000 s of `drive_run.wav`, `drive_loop.wav` the loop.
 - `drive_spin_down.wav` starts as the loop's first 60 ms, cross-faded into the spin-down, so the loop's end runs into it.
+
+The two sides of a join are the same note at a phase the renders leave to chance, so neither a linear cross-fade (which
+dips where they are out of phase) nor an equal-power one (which swells where they are in phase) keeps the level:
+`crossfade` weighs the two by the correlation it measures between them, so that the power of the sum stays that of
+the two sides. `check_levels.py` holds the level across each join.
 
 Needs numpy. Writes nothing for a sound the render lacks, and says so.
 """
@@ -75,6 +80,16 @@ def to_16(x, seed):
     """16-bit frames with a triangular dither of one step."""
     dither = uniform(len(x), seed) - uniform(len(x), seed + 7919)
     return np.clip(np.round(x * 32767.0 + dither), -32768, 32767).astype("<i2")
+
+
+def crossfade(a, b):
+    """From `a` into `b` (as long as each other), keeping the power of the sum: weights (1 - t) and t scaled by
+    1 / sqrt((1 - t)^2 + t^2 + 2 r t (1 - t)), r the correlation of the two (Pearson's, at least -0.8, the scale
+    then staying under 2.3)."""
+    t = np.linspace(0.0, 1.0, len(a))
+    r = max(-0.8, float(np.sum(a * b) / np.sqrt(np.sum(a * a) * np.sum(b * b))))
+    k = 1.0 / np.sqrt((1.0 - t) ** 2 + t ** 2 + 2.0 * r * t * (1.0 - t))
+    return a * (1.0 - t) * k + b * t * k
 
 
 def trimmed(x, head=True):
@@ -143,10 +158,8 @@ def main(argv):
         down, down_gain = master("drive_spin_down")
         up = up[:UP_FRAMES] * 10.0 ** ((loop_gain - up_gain) / 20.0)
         down = down * 10.0 ** ((loop_gain - down_gain) / 20.0)
-        angle = np.linspace(0.0, np.pi / 2, JOIN)
-        fade_in, fade_out = np.sin(angle), np.cos(angle)
-        up = np.concatenate((up[:-JOIN], up[-JOIN:] * fade_out + loop[-JOIN:] * fade_in))
-        down = trimmed(np.concatenate((loop[:JOIN] * fade_out + down[:JOIN] * fade_in, down[JOIN:])), head=False)
+        up = np.concatenate((up[:-JOIN], crossfade(up[-JOIN:], loop[-JOIN:])))
+        down = trimmed(np.concatenate((crossfade(loop[:JOIN], down[:JOIN]), down[JOIN:])), head=False)
         up16, loop16, down16 = to_16(up, seed_of("drive_spin_up")), to_16(loop, seed_of("drive_loop")), \
             to_16(down, seed_of("drive_spin_down"))
         write(os.path.join(out, "drive_spin_up.wav"), up16)

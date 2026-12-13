@@ -452,12 +452,14 @@ the provenance part of the second, and start the game headless to its menu and i
 Everything in this directory that is not program code (words, numbers and tables, pictures, models, fonts, sounds,
 music, and the stroke, note and colour data the scripts read) is dedicated to the public domain under CC0 1.0: see
 `LICENSE`. The C++ module, its tests and the Python scripts have the repository's licence. Every file is written
-by hand or made by a script of `tools/` from numbers in that script, but for some of the sound effects, which layer
-short stretches of field recordings that their authors dedicated to the public domain (CC0 1.0, from the FSD50K set
-of Freesound recordings) under synthesis: `tools/audio.md` lists which recordings and which effects (the letters are drawn from the game's own stroke lists, and their soft edges are computed from them: no
-typeface is used, so there is no font licence to record). `ASSETS.toml` is the provenance ledger of the **art and the
-audio**: each picture, scene, font atlas, model, sound and piece of music with the script that made it (or
-`hand-written`), the command that makes it again, its SHA-256 and its licence. Nothing else is in it: tests, tools,
+by hand or made by a script of `tools/` from numbers in that script (the letters are drawn from the game's own
+stroke lists, and their soft edges are computed from them: no typeface is used, so there is no font licence to
+record), but for some of the sound effects, which layer short stretches of field recordings under synthesis: their
+authors dedicated them to the public domain (CC0 1.0; they are of the FSD50K set of Freesound recordings), and
+`tools/audio.md` lists which recordings are in which effects. `ASSETS.toml` is the provenance ledger of the **art and
+the audio**: each picture, scene, font atlas, model, sound and piece of music with the script that made it (or
+`hand-written`), the command that makes it again, its SHA-256 and its licence, and over a sound that layers
+recordings a `# recording:` line naming each, with its author. Nothing else is in it: tests, tools,
 documents, layouts, rules, words and scripts are neither listed nor hashed, so editing one of them does not make the
 ledger stale. Which files are art or audio is one table, `tools/art_and_audio.toml` (a directory and the extensions of
 its art): `pictures/`, `scenes/` and `fonts/` `*.png`, `models/*.glb`, `audio/*.wav`, `music/*.mid` and `*.sf2`. The

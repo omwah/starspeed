@@ -87,7 +87,7 @@
    ],
    "variants": 1,
    "style": false,
-   "trim_db": 1.0
+   "trim_db": -1.5
   },
   {
    "id": "bump",
@@ -145,7 +145,7 @@
    ],
    "variants": 1,
    "style": false,
-   "trim_db": 0.0
+   "trim_db": -2.0
   },
   {
    "id": "hit_given",
@@ -543,6 +543,6 @@
   "mode": "match",
   "ceiling_dbtp": -1,
   "limit_db": 6,
-  "target_lufs": -16
+  "target_lufs": -18
  }
 }

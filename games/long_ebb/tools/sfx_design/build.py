@@ -122,15 +122,16 @@ hit_taken = sound('hit_taken', 'impact',
     ], chain=dict({'eq': {'low_cut_hz': 32},
                    'compressor': {'threshold_db': -16, 'ratio': 3, 'attack_ms': 4, 'release_ms': 90},
                    'saturation': {'drive': 0.35, 'mix': 0.5}}, **ROOM_SMALL),
-    variants=3, vary={'pitch_cents': 30, 'gain_db': 1.0}, trim_db=1.0, style=False)
+    variants=3, vary={'pitch_cents': 30, 'gain_db': 1.0}, trim_db=-1.5, style=False)
 
 system_damaged = sound('system_damaged', 'scifi',
     "A part lost to a blow (it shared the blow's sound before): the dull blow, then the part failing: a crackle of "
     "sparks (short white-noise bursts, high-passed) and an electric whine that drops 900 to 120 Hz with a 55 Hz "
-    "roughness, dying in 0.6 s. Meant to be told from a plain hit.", [
-        crack(0.0, gain=-6, cutoff=1800, length=0.008),
-        rec(DEV, '369111', 0.0, 0.3, offset=0.194, cents=-700, gain=-3, env=decay(0.3, 0.002), filt=lp(1600)),
-        thump(0.0, 96, 40, 0.3, gain=-3, glide=0.07),
+    "roughness, dying in 0.6 s. Meant to be told from a plain hit; its blow is kept under the hit's, which the "
+    "game plays with it when a part breaks.", [
+        crack(0.0, gain=-12, cutoff=1800, length=0.008),
+        rec(DEV, '369111', 0.0, 0.3, offset=0.194, cents=-700, gain=-9, env=decay(0.3, 0.002), filt=lp(1600)),
+        thump(0.0, 96, 40, 0.3, gain=-9, glide=0.07),
         osc(0.06, 0.6, [[0, 900, 'exp'], [0.55, 120]], 'saw', env=arc(0.6, 0.02), gain=-15, filt=lp(2400),
             tremolo={'rate_hz': 55, 'depth': 0.6}),
         noise(0.05, 0.012, 'white', env=decay(0.012, 0.0005), filt=hp(2500), gain=-10),
@@ -170,7 +171,7 @@ bump_heavy = sound('bump_heavy', 'impact',
         rumble(0.01, 160, 1.05, gain=-6),
     ], chain={'eq': {'low_cut_hz': 24}, 'compressor': {'threshold_db': -16, 'ratio': 3, 'attack_ms': 10, 'release_ms': 200},
               'saturation': {'drive': 0.35, 'mix': 0.5}},
-    variants=3, vary={'pitch_cents': 35, 'gain_db': 1.0}, peak_at=0.02)
+    variants=3, vary={'pitch_cents': 35, 'gain_db': 1.0}, peak_at=0.02, trim_db=-2.0)
 
 hit_given = sound('hit_given', 'impact',
     "A shot landing on another ship, heard at a distance: a small crack, a short burst of noise about 1.2 kHz, a damped "
@@ -183,19 +184,21 @@ hit_given = sound('hit_given', 'impact',
     variants=4, vary={'pitch_cents': 80, 'cutoff_cents': 200, 'gain_db': 1.5}, trim_db=-3.0, style=False)
 
 explosion = sound('explosion', 'scifi',
-    "A ship breaking up: a crack, a burst of noise whose cut-off falls 5 kHz to 200 Hz, a boom 80 to 28 Hz, a long "
-    "rumble, and metal tearing and debris: recorded rocks shaken in a bucket (FSD50K 204110) played 7 semitones down and "
-    "low-passed, under the boom. 1.8 s.", [
-        crack(0.0, gain=-4, cutoff=1800, length=0.012),
-        noise(0.0, 1.1, 'pink', env=decay(1.1, 0.002),
+    "A ship breaking up: a first rupture (a small crack), then 40 ms later the blast: a crack, a burst of noise whose "
+    "cut-off falls 5 kHz to 200 Hz, a boom 80 to 28 Hz, a long rumble, and metal tearing and debris: recorded rocks "
+    "shaken in a bucket (FSD50K 204110) played 7 semitones down and low-passed, under the boom. The blast comes after "
+    "the hit that caused it, so that the two do not peak together. 1.3 s.", [
+        crack(0.0, gain=-14, cutoff=1800, length=0.008),
+        crack(0.04, gain=-4, cutoff=1800, length=0.012),
+        noise(0.04, 1.1, 'pink', env=decay(1.1, 0.002),
               filt={'type': 'lowpass', 'cutoff': [[0, 5000, 'exp'], [1.0, 200]], 'q': 0.8}, gain=2),
-        thump(0.0, 80, 28, 1.2, gain=0, glide=0.2),
+        thump(0.04, 80, 28, 1.2, gain=0, glide=0.2),
         rumble(0.02, 180, 1.75, gain=-2, attack=0.05),
         rec(DEV, '204110', 0.08, 0.9, offset=0.55, cents=-700, gain=-9, env=decay(0.9, 0.01), filt=lp(2600)),
         rec(DEV, '204110', 0.45, 0.8, offset=1.45, cents=-900, gain=-14, env=decay(0.8, 0.01), filt=lp(2000)),
     ], chain={'eq': {'low_cut_hz': 24}, 'compressor': {'threshold_db': -18, 'ratio': 3, 'attack_ms': 12, 'release_ms': 250},
               'saturation': {'drive': 0.3, 'mix': 0.4}},
-    variants=3, vary={'pitch_cents': 50, 'gain_db': 1.0})
+    variants=3, vary={'pitch_cents': 50, 'gain_db': 1.0}, peak_at=0.045)
 
 launch = sound('launch', 'scifi',
     "A craft or a hail buoy leaving its bay: the clamp letting go (a recorded pipe thump, 4 semitones down), a gasp of "
@@ -609,7 +612,7 @@ def current():
 
 if __name__ == '__main__':
     common = dict(variants=3, seed=1207, style={'space': {'size': 0.5, 'decay': 0.45, 'mix': 0.1}, 'tilt_db': -2.0},
-                  level={'mode': 'match', 'ceiling_dbtp': -1, 'limit_db': 6, 'target_lufs': -16})
+                  level={'mode': 'match', 'ceiling_dbtp': -1, 'limit_db': 6, 'target_lufs': -18})
     save('project.json', 'The Long Ebb: sound effects', SOUNDS, flows=FLOWS, notes=PROJECT_NOTES, **common)
     save('current.json', 'The Long Ebb: the earlier sounds', current(),
          notes='The earlier set, for comparison: each file as the game had it, levelled as the new set is.', **common)

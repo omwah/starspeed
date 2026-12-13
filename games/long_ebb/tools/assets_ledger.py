@@ -14,7 +14,9 @@ which ask for every art and audio file.
 Each entry is taken from the area ledgers (ledger/*.toml) with the hash of the file as it is now: the
 script that made it, the command that makes it again, the files that command reads, its seed and its
 licence. An art or audio file that no area ledger lists is an error (run the area's ledger script). `author`
-of a hand-written entry stays in its area ledger: the provenance form has no place for it. Standard library
+of a hand-written entry stays in its area ledger: the provenance form has no place for it. The `recordings` of an
+entry (the CC0 field recordings a sound layers, with their authors) are written as `# recording:` comments over
+its `[[file]]`, since the form refuses any other key and a comment carries the credit. Standard library
 only (Python 3.11 or later).
 """
 
@@ -70,6 +72,8 @@ def text():
         entry = areas[path]
         generator, command, inputs = entry["generator"], entry.get("command"), entry.get("inputs", [])
         seed, licence = entry.get("seed"), entry["licence"]
+        # (The recordings a file layers, credited as comments: the provenance form refuses any key of its own.)
+        lines += ["# recording: %s" % credit for credit in entry.get("recordings", [])]
         lines += ["[[file]]", "path = %s" % json.dumps(path), "generator = %s" % json.dumps(generator)]
         if command:
             lines.append("command = %s" % json.dumps(command))
