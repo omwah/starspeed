@@ -89,6 +89,7 @@ struct options {
     bool intro_asked = false;            // --intro: also in a headless run
     bool no_sound = false;               // --no-sound: no sound device is opened
     bool software = false; // --software: draw new models with the software painter, not the GPU
+    bool gpu_executor = false; // --gpu-executor: the GPU makes the pictures and shows them (also STARSPEED_GPU_EXECUTOR=1)
     fs::path record;                     // --record FILE: write the input of the run down
     fs::path replay;                     // --replay FILE: play a recording, with no window
     fs::path hashes;                     // --hashes FILE: with --replay, where the marks' hashes go
@@ -131,6 +132,8 @@ int usage() {
         "                 [--no-sound]             (open no sound device)\n"
         "                 [--software]             (draw new models in software, not on the GPU; "
         "also STARSPEED_SOFTWARE=1; F3 shows frame times)\n"
+        "                 [--gpu-executor]         (with the GPU: it makes each picture from the "
+        "frame's layers and shows it on the window; also STARSPEED_GPU_EXECUTOR=1; not yet the default)\n"
         "                 [--vsync on|low-latency] (pictures wait for the display's refresh, or "
         "do not and may tear; also STARSPEED_VSYNC; over the settings)\n"
         "                 [--seed N]               (start the random stream here)\n"
@@ -264,6 +267,8 @@ bool parse_args(int argc, char** argv, options& o) {
             o.intro_asked = true;
         else if (a == "--software")
             o.software = true;
+        else if (a == "--gpu-executor")
+            o.gpu_executor = true;
         else if (a == "--no-sound")
             o.no_sound = true;
         else if (a == "--record" && (v = value()))
@@ -881,6 +886,9 @@ int launch(int argc, char** argv) {
         games::present::software_forced(o.software, std::getenv("STARSPEED_SOFTWARE"));
     // (The path is chosen before the window is made.)
     pc.gpu = drawing->wants_gpu() && !software_forced;
+    // (Asked for alone, until it is proven: the window then is the GPU's, and it makes the frames.)
+    pc.gpu_executor =
+        pc.gpu && games::present::gpu_executor_wanted(o.gpu_executor, std::getenv("STARSPEED_GPU_EXECUTOR"));
     pc.vsync = prefs.video.vsync;
     auto plat = platform::sdl_platform::create(pc);
     if (!plat) {
@@ -897,6 +905,15 @@ int launch(int argc, char** argv) {
     std::fprintf(stderr, "%s\n", games::present::graphics_line(gpu.get(), software_why).c_str());
     if (!gpu && !(*plat)->gpu_trouble().empty())
         std::fprintf(stderr, "graphics: %s\n", (*plat)->gpu_trouble().c_str());
+    // Which executor makes the pictures: the GPU's keeps the frame's layers apart for it.
+    bool on_gpu_executor = (*plat)->executor_active();
+    session.describe_frames(on_gpu_executor);
+    if (pc.gpu_executor) {
+        std::fprintf(stderr, "graphics: %s\n", games::present::executor_words(on_gpu_executor).c_str());
+        if (!on_gpu_executor)
+            std::fprintf(stderr, "graphics: the gpu executor was asked for: %s\n",
+                         (*plat)->executor_trouble().c_str());
+    }
     preferences->set_graphics(
         [gpu, software_why] { return games::present::graphics_path(gpu.get(), software_why); });
     bool gpu_loss_told = false;
@@ -1028,6 +1045,14 @@ int launch(int argc, char** argv) {
         if (gpu && !gpu_loss_told && gpu->lost()) {
             gpu_loss_told = true;
             std::fprintf(stderr, "graphics: the GPU was lost; drawing with the software painter\n");
+            if (on_gpu_executor)
+                std::fprintf(stderr, "graphics: %s; %s\n", (*plat)->executor_trouble().c_str(),
+                             games::present::executor_words(false).c_str());
+        }
+        if (on_gpu_executor && !(*plat)->executor_active()) {
+            // (The executor failed: the frames are made in software, as without it.)
+            on_gpu_executor = false;
+            session.describe_frames(false);
         }
         pass.ticks_run = ticks_run;
         pass.window_changed = (*plat)->take_window_changed();
@@ -1052,9 +1077,23 @@ int launch(int argc, char** argv) {
             last_drawn_ns = now_ns();
             const auto after_simulation = std::chrono::steady_clock::now();
             core::stages_begin();
-            const auto& frame = session.draw(sub_tick());
-            const auto after_drawing = std::chrono::steady_clock::now();
-            if (auto r = (*plat)->present(frame); !r) {
+            int picture_width = 0;
+            core::result<void> r;
+            std::chrono::steady_clock::time_point after_drawing;
+            if (on_gpu_executor) {
+                // (The layer's passes are drawn with the frame, so that drawing is timed as such.)
+                const auto frame = session.draw_frame(sub_tick());
+                render::draw_layer_passes(frame);
+                after_drawing = std::chrono::steady_clock::now();
+                picture_width = frame.picture ? frame.picture->width : frame.width;
+                r = (*plat)->present_frame(frame);
+            } else {
+                const auto& frame = session.draw(sub_tick());
+                after_drawing = std::chrono::steady_clock::now();
+                picture_width = frame.width;
+                r = (*plat)->present(frame);
+            }
+            if (!r) {
                 core::stages_end();
                 std::fprintf(stderr, "%s\n", r.error().message.c_str());
                 return 1;
@@ -1075,13 +1114,14 @@ int launch(int argc, char** argv) {
                                                                .count()),
                                 ticks_run);
                 std::vector<std::string> lines;
-                auto text = meter.text_lines(games::present::graphics_path(gpu.get(), software_why));
+                auto text = meter.text_lines(games::present::graphics_path(gpu.get(), software_why) + "\n" +
+                                             games::present::executor_words(on_gpu_executor));
                 if (const auto more = ticks_meter.text_lines(); !more.empty())
                     text += "\n" + more;
                 text += "\n" + games::present::pacing_words(preferences->values().video.vsync, pacing.vsync);
                 // (A line is cut to the picture's width: the readout's letters are 8 pixels wide.)
                 const std::size_t across =
-                    frame.width > 16 ? static_cast<std::size_t>(frame.width - 8) / 8 : 1;
+                    picture_width > 16 ? static_cast<std::size_t>(picture_width - 8) / 8 : 1;
                 for (std::size_t from = 0; from < text.size();) {
                     const auto to = text.find('\n', from);
                     lines.push_back(games::present::ellipsize(
@@ -1095,7 +1135,9 @@ int launch(int argc, char** argv) {
         } else if (draws) {
             last_drawn = now;
             last_drawn_ns = now_ns();
-            if (auto r = (*plat)->present(session.draw(sub_tick())); !r) {
+            auto r = on_gpu_executor ? (*plat)->present_frame(session.draw_frame(sub_tick()))
+                                     : (*plat)->present(session.draw(sub_tick()));
+            if (!r) {
                 std::fprintf(stderr, "%s\n", r.error().message.c_str());
                 return 1;
             }

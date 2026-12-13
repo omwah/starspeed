@@ -26,6 +26,10 @@ bool software_forced(bool flag, const char* environment_value) {
     return !v.empty() && v != "0" && v != "false" && v != "no" && v != "off";
 }
 
+bool gpu_executor_wanted(bool flag, const char* environment_value) {
+    return software_forced(flag, environment_value);
+}
+
 std::string ellipsize(std::string_view text, std::size_t most) {
     if (text.size() <= most)
         return std::string(text);
@@ -66,6 +70,10 @@ std::string graphics_path(const render::gpu_surface* gpu, std::string_view why_s
 
 std::string graphics_line(const render::gpu_surface* gpu, std::string_view why_software) {
     return "graphics: " + graphics_path(gpu, why_software);
+}
+
+std::string executor_words(bool gpu_executor) {
+    return gpu_executor ? "frames made by the gpu executor" : "frames made in software";
 }
 
 namespace {
@@ -153,10 +161,32 @@ std::string frame_meter::text_lines(std::string_view path) const {
     std::snprintf(line, sizeof line, "\nupload %.2f present %.2f", at(stage::upload),
                   at(stage::present));
     out += line;
+    // (The GPU executor's stages, where it made the pictures.)
+    const bool executor = st.at(stage::frame_upload) + st.at(stage::frame_compose) +
+                              st.at(stage::frame_present) >
+                          0;
+    if (executor) {
+        std::snprintf(line, sizeof line, "\ngpu: up %.2f comp %.2f present %.2f",
+                      at(stage::frame_upload), at(stage::frame_compose), at(stage::frame_present));
+        out += line;
+    }
     std::snprintf(line, sizeof line, "\nMB a frame: up %.2f back %.2f",
                   static_cast<double>(st.uploaded) / 1e6, static_cast<double>(st.read_back) / 1e6);
     out += line;
+    if (executor) {
+        std::snprintf(line, sizeof line, " cpu %d%%", cpu_layer_percent());
+        out += line;
+    }
     return out;
+}
+
+int frame_meter::cpu_layer_percent() const {
+    if (samples_.empty())
+        return 0;
+    std::uint64_t layers = 0;
+    for (const auto& s : samples_)
+        layers += s.stages.cpu_layers;
+    return static_cast<int>(layers * 100 / samples_.size());
 }
 
 core::stage_totals frame_meter::average_stages() const {
@@ -188,6 +218,8 @@ std::string frame_meter::stages_log_line() const {
     std::snprintf(part, sizeof part, "; kB a frame: up %llu, back %llu",
                   static_cast<unsigned long long>(st.uploaded / 1000),
                   static_cast<unsigned long long>(st.read_back / 1000));
+    out += part;
+    std::snprintf(part, sizeof part, "; cpu layers %d%%", cpu_layer_percent());
     out += part;
     return out;
 }

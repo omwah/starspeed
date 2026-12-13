@@ -112,6 +112,7 @@ viewer, Settings and Quit game.
 | `--mods DIR` | the directory of mods (default `./mods`, if there is one) |
 | `--no-sound` | play in silence: no sound device is opened |
 | `--software` | draw the models with the software painter, not the GPU (also `STARSPEED_SOFTWARE=1`; empty, `0`, `false`, `no` and `off` leave it off); the start-up log says which path is in use |
+| `--gpu-executor` | with the GPU in use (a pack game, not `--software`): the window is the GPU's own and the GPU makes each picture from the frame's layers and shows it (also `STARSPEED_GPU_EXECUTOR=1`); not yet the default, and where it cannot be had or fails the pictures are made in software as without it; F3 says which |
 | `--vsync on\|low-latency` | pictures wait for the display's refresh (`on`, the default), or do not (`low-latency`: less delay, and they may tear); also `STARSPEED_VSYNC`; overrides the settings |
 | `--no-intro` | leave out the logos and the opening |
 | `--fight SPECIES[:LEVEL]` | start in a fight against species 2 to 18 (2 to 30 in Hyperspeed) at level 0 to 3 (2 unless given) |

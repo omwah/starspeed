@@ -6,7 +6,9 @@ with gamepad buttons beside them. A game may give some actions other keys; [The 
 
 ## Frame times
 
-**F3** shows or hides the frame-time readout over the window: the path that draws, the frame time (average and worst of the last
+**F3** shows or hides the frame-time readout over the window: the path that draws, which executor makes the pictures
+(`frames made by the gpu executor`, with `--gpu-executor` or `STARSPEED_GPU_EXECUTOR=1` and the GPU in use, or `frames made
+in software`), the frame time (average and worst of the last
 second) with the frames per second (counted from the times of the frames of that second; a dash until there are two), and the
 split between simulation, drawing and present. Two more lines count the game's ticks over the last second: the ticks run, the
 pictures presented, the ticks never drawn (a pass of the loop that runs two ticks or more shows only the last, which looks like a
@@ -25,8 +27,17 @@ read-back layer laid over the screen's mesh layer straight from the memory it wa
 picture, `rgba` the picture made RGBA for the window (nothing now, except where the texture cannot be locked); `upload` the
 picture written into the window's texture (an indexed picture's palette lookup is counted here), `present` the texture drawn to the window and presented
 (with vsync on, the wait for the refresh is in it); and the megabytes a frame sent to the GPU and the window's texture (`up`)
-and read back from the GPU (`back`). With `STARSPEED_TICK_STATS=1` the same stages go to the standard error stream once a
-second, after the ticks' line (`stages, ms a frame: screen 1.204, world 0.312, ...; kB a frame: up 8294, back 8294`). The
+and read back from the GPU (`back`). Where the GPU executor makes the pictures a seventh line, `gpu:`, has its stages: `up`
+the rows of the frame's planes that changed since the frame before (each row compared with what the GPU holds), its
+palettes when they changed and its colours waiting on what is under them, sent to the GPU (the drawing of the layer of
+meshes on the processor or the GPU's read back, where it is not done with the frame, counts in the mesh stages); `comp`
+the passes that make the picture recorded; `present` the window's picture had from the swapchain (with vsync on, the wait
+for the refresh is in it), the picture shown on it with the overlay, and handed to the GPU; the stages of the window's
+texture (`upload`, `present`) are nothing then, and `blend` is the frame before made whole on the processor where a
+screen draws on it. After the megabytes, `cpu` is the share of those frames whose layer of meshes held a pass drawn on
+the processor (the software painter's, or the mask a body's fade cuts into the layer). With `STARSPEED_TICK_STATS=1` the same stages go to the standard error stream once a
+second, after the ticks' line (`stages, ms a frame: screen 1.204, world 0.312, ...; kB a frame: up 8294, back 8294; cpu
+layers 0%`, the executor's stages named `frame upload`, `compose` and `gpu present`). The
 stages are timed only while the readout or that log is on; otherwise they cost no clock reads.
 The last line says how pictures reach the display: `vsync on` (each waits for the display's refresh, the default), `low
 latency (no vsync)` (Settings, Display, Vsync, or `--vsync low-latency`: they do not wait, and may tear), or `vsync asked, not

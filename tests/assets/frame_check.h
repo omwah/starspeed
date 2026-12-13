@@ -10,6 +10,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <string>
 #include <utility>
@@ -27,6 +28,9 @@ struct frame_check_log {
     int carried = 0;     ///< pictures made from a frame that began in the picture before
     std::vector<std::string> differences;
     std::string where; ///< what is being drawn, for the differences
+    /// Called with each frame and the software executor's picture of it, before the frame is
+    /// made whole or carried on (none: nothing more is checked).
+    std::function<void(const render::frame&, const content::image&)> also;
 
     void differ(const std::string& what) {
         if (differences.size() < 10)
@@ -186,6 +190,8 @@ public:
                 ++log_.carried;
         }
         render::execute_software(frame, picture_);
+        if (log_.also)
+            log_.also(frame, picture_);
         const auto& drawn = at_once_->screen_image();
         if (const auto d = first_difference(picture_, drawn); !d.empty())
             log_.differ("the frame executed: " + d);

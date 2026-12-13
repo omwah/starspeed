@@ -134,6 +134,26 @@ holds. `session::draw_frame` returns that description (`render::frame`); the sof
 (`render::execute_software`) makes the picture of it, the same bytes as drawing the meshes at once, and the renderer's
 own picture (`session::draw`) is made the same way. The original games' renderer tells only its picture.
 
+The GPU executor (`platform::gpu_frame_executor`, engine/platform/gpu_frames.h) makes the picture of a frame on the
+GPU, for a window that is the GPU device's own (its swapchain: 8-bit colour, not converted, one frame in flight, the
+present mode the vsync setting asks for, as SDL's GPU renderer had it). It is used only where asked for
+(`--gpu-executor` or `STARSPEED_GPU_EXECUTOR=1`, with the GPU in use); otherwise, and for the original games, the
+software path is the one above. Each plane of the frame is a texture of the picture's size (indices and marks as 8-bit
+whole numbers, colours as four, read with `texelFetch`, so no sampler rounds an index); each frame the executor
+compares every row it would send with a copy of what the texture holds and sends only the rows that changed, through
+one transfer buffer cycled by SDL, and the two palettes (the frame's, and the one the meshes were put in under) only
+when they change. One pass draws the picture: the shader (`compose.frag`) lays the layer of meshes on the under planes
+and what the over planes hold on that, in whole numbers as the software executor does; the colours laid partly over
+pixels that held nothing (`render::cover::blends`) follow as points blended by the GPU, in the order drawn (a channel
+may differ by one from the software's rounding). A second pass shows the picture on the swapchain letterboxed as SDL's
+renderer placed it (nearest or linear by the pack's `smooth`), with the F3 overlay over it (drawn from a public-domain
+8x8 font; it is never part of the frame), and the pointer is mapped by the same arithmetic
+(engine/platform/letterbox.h). In this step the meshes still come as the painters' layer, drawn and read back before the
+frame is composed (`render::draw_layer_passes`). A screen that reads the page (a dissolve's snapshot) makes the renderer
+make the frame whole in software first, as it always does; the description is then a frame without a layer. A frame
+the executor cannot take (planes shorter than the picture) is made in software and presented as before; a device that
+fails (or is told lost) gives the window back to a renderer of its own and every frame after is made in software.
+
 Mods are written for a version of the mod interface, which each names (`api`); the
 [modding guide](modding/README.md#what-stays-the-same) says what stays the same through a version. A manifest can name
 the kinds `plugin` and `static` too: the files of such a mod are layered like a data mod's; the program does not run

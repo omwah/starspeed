@@ -263,3 +263,47 @@ TEST(TickMeter, OnlyTheValueOneAsksForTheLog) {
     EXPECT_FALSE(tick_stats_wanted("0"));
     EXPECT_FALSE(tick_stats_wanted("yes"));
 }
+
+TEST(GraphicsReport, TheExecutorIsAskedForByTheFlagOrTheEnvironmentAndToldInTheReadout) {
+    EXPECT_TRUE(gpu_executor_wanted(true, nullptr));
+    EXPECT_TRUE(gpu_executor_wanted(false, "1"));
+    EXPECT_FALSE(gpu_executor_wanted(false, nullptr));
+    EXPECT_FALSE(gpu_executor_wanted(false, "0"));
+    EXPECT_FALSE(gpu_executor_wanted(false, "off"));
+    EXPECT_EQ(executor_words(true), "frames made by the gpu executor");
+    EXPECT_EQ(executor_words(false), "frames made in software");
+    for (const bool gpu : {true, false})
+        EXPECT_LE(executor_words(gpu).size(), 39u);
+}
+
+TEST(FrameMeter, TheExecutorsStagesAreALineOfTheirOwnWithTheShareOfLayersDrawnOnTheProcessor) {
+    using core::stage;
+    frame_meter meter;
+    core::stage_totals software;
+    software.ns[static_cast<std::size_t>(stage::composite)] = 1'000'000;
+    meter.add(1'000'000'000, 16'000'000, 0, 0, 0, software);
+    EXPECT_EQ(meter.text_lines("p").find("gpu:"), std::string::npos);
+    EXPECT_EQ(meter.text_lines("p").find(" cpu "), std::string::npos);
+    meter.clear();
+    for (int n = 0; n < 4; ++n) {
+        core::stage_totals gpu;
+        gpu.ns[static_cast<std::size_t>(stage::frame_upload)] = 250'000;
+        gpu.ns[static_cast<std::size_t>(stage::frame_compose)] = 30'000;
+        gpu.ns[static_cast<std::size_t>(stage::frame_present)] = 10'470'000;
+        gpu.cpu_layers = n == 0 ? 1 : 0;
+        meter.add(1'000'000'000 + static_cast<std::uint64_t>(n) * 16'000'000, 16'000'000, 0, 0, 0,
+                  gpu);
+    }
+    const auto text = meter.text_lines("p");
+    EXPECT_NE(text.find("\ngpu: up 0.25 comp 0.03 present 10.47\n"), std::string::npos) << text;
+    EXPECT_NE(text.find(" cpu 25%"), std::string::npos) << text;
+    EXPECT_EQ(meter.cpu_layer_percent(), 25);
+    for (std::size_t from = 0; from < text.size();) {
+        const auto to = std::min(text.find('\n', from), text.size());
+        EXPECT_LE(to - from, 39u) << text.substr(from, to - from);
+        from = to + 1;
+    }
+    EXPECT_NE(meter.stages_log_line().find("frame upload 0.250, compose 0.030, gpu present 10.470"),
+              std::string::npos);
+    EXPECT_NE(meter.stages_log_line().find("; cpu layers 25%"), std::string::npos);
+}

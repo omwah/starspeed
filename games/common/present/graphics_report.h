@@ -24,6 +24,10 @@ std::string software_reason(std::string_view creation_error);
 /// that is set to something other than empty, "0", "false", "no" or "off" (in any case).
 bool software_forced(bool flag, const char* environment_value);
 
+/// Whether the GPU executor is asked for: by the command-line flag, or by an environment variable
+/// (STARSPEED_GPU_EXECUTOR) set as `software_forced` takes it.
+bool gpu_executor_wanted(bool flag, const char* environment_value);
+
 /// The path as the log and the settings menu tell it: "vulkan, <device>, <driver>" with a working
 /// `gpu`; "software (<reason>)" without one, or "software (device lost)" with one that has been
 /// lost.
@@ -31,6 +35,11 @@ std::string graphics_path(const render::gpu_surface* gpu, std::string_view why_s
 
 /// "graphics: " and the path.
 std::string graphics_line(const render::gpu_surface* gpu, std::string_view why_software);
+
+/// Which executor makes the pictures, as the readout and the log tell it: "frames made by the gpu
+/// executor" (the GPU composes them and shows them on the window), "frames made in software" (the
+/// renderer makes the picture and the window's renderer shows it).
+std::string executor_words(bool gpu_executor);
 
 /// `text` cut to at most `most` characters, with "..." in place of what is cut (a `most` under 3
 /// just cuts it).
@@ -63,14 +72,19 @@ public:
 
     /// The readout's lines for the path `path` (see `graphics_path`); empty before a first frame.
     /// With stages measured, six lines more: the stages' ms a frame, and the MB a frame sent to
-    /// the GPU (and the window's texture) and read back from it.
+    /// the GPU (and the window's texture) and read back from it; where the GPU executor made the
+    /// pictures, a seventh with its stages, and after the MB the share of its frames whose layer
+    /// of meshes had a pass drawn on the processor.
     std::string text_lines(std::string_view path) const;
+    /// That share, in whole per cent of the frames of the last second (0 with none).
+    int cpu_layer_percent() const;
 
     /// The stages of the frames of the last second added up and divided by their number (whole
     /// nanoseconds and bytes); all zero before a first frame.
     core::stage_totals average_stages() const;
     /// The log's line of the stages: each stage's ms a frame, in order, then the kB a frame
-    /// uploaded and read back; empty before a first frame.
+    /// uploaded and read back, and the share of frames whose layer had a pass drawn on the
+    /// processor (`cpu_layer_percent`); empty before a first frame.
     std::string stages_log_line() const;
 
     double average_frame_ms() const;

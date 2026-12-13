@@ -5,6 +5,7 @@
 #include "core/error.h"
 #include "core/layout.h"
 #include "input/input.h"
+#include "render/frame.h"
 #include "render/gpu_surface.h"
 
 #include <cstdint>
@@ -34,6 +35,11 @@ struct platform_config {
     /// Presents wait for the display's refresh (vsync); false: they do not (the low-latency
     /// choice: mailbox or immediate, which may tear).
     bool vsync = true;
+    /// With the GPU had (`gpu`), the window is the GPU's own (its swapchain) and frames told in
+    /// their layers are made on it (`present_frame`: the GPU executor). Where the window cannot be
+    /// had for it, or the executor not made, the window is presented as without (`executor_trouble`
+    /// says why).
+    bool gpu_executor = false;
 };
 
 /// The operating-system side of the game, on SDL3: one window showing the
@@ -55,6 +61,21 @@ public:
     /// Shows an image (any size; indexed images must carry a palette). From here on pointer
     /// positions are told in its pixels.
     core::result<void> present(const content::image& frame);
+
+    /// Shows the picture of a frame told in its layers, made by the GPU executor while it is in
+    /// use (`executor_active`), else made in software (`render::execute_software`) and presented
+    /// as `present` does. The frame's layer is drawn here where it is not yet. Should the GPU fail
+    /// on the way, it is lost from then on (`gpu()` says so), the window gets a renderer of its
+    /// own, and this frame and those after are made in software. From here on pointer positions
+    /// are told in the picture's pixels.
+    core::result<void> present_frame(const render::frame& frame);
+
+    /// Whether the GPU executor makes the pictures now: it was asked for, had the window, and has
+    /// not failed.
+    bool executor_active() const;
+    /// Why the GPU executor was asked for and is not in use (empty while it is, or when it was not
+    /// asked for).
+    std::string executor_trouble() const;
 
     /// Collects pending input into `out` (appending). Pointer positions are in pixels of the
     /// picture shown (the game's size, before one has been). @return false once the user asked to

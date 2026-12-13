@@ -2,11 +2,13 @@
 // (exact where no colour waits on what is under it; within 2 a channel where the GPU's blending
 // lays those colours on), what it sends the device from one frame to the next (only the rows that
 // changed, the palettes only when they change), the picture shown letterboxed and scaled on a
-// target as SDL's renderer shows it, the overlay, and the pointer's mapping. Without a device the
-// tests are skipped with a message, unless STARSPEED_REQUIRE_GPU=1.
+// target as SDL's renderer shows it, the overlay, the pointer's mapping, and the window made the
+// GPU's own: its swapchain's format, resizing, full screen, and a lost device leaving the frames to
+// software. Without a device the tests are skipped with a message, unless STARSPEED_REQUIRE_GPU=1.
 #include "gpu_frame_check.h"
 #include "platform/letterbox.h"
 #include "platform/overlay_text.h"
+#include "platform/sdl_platform.h"
 #include "render/indexed_renderer.h"
 #include "render/two_plane_renderer.h"
 
@@ -532,3 +534,185 @@ TEST(gpu_frame_letterbox, a_point_of_the_window_maps_to_the_picture_as_sdls_rend
     SDL_QuitSubSystem(SDL_INIT_VIDEO);
 }
 
+namespace {
+
+/// A window asking for the GPU executor (skipped, or failed with STARSPEED_REQUIRE_GPU=1, where
+/// there is no GPU).
+std::unique_ptr<platform::sdl_platform> executor_window(int w = 64, int h = 40) {
+    test::choose_gpu_drivers();
+    platform::platform_config config;
+    config.gpu = true;
+    config.gpu_executor = true;
+    config.sound = false;
+    config.logical_width = w;
+    config.logical_height = h;
+    config.scale = 2;
+    auto window = platform::sdl_platform::create(config);
+    if (!window)
+        return nullptr;
+    return std::move(*window);
+}
+
+frame frame_of(two_plane_renderer& r) {
+    return r.describe_frame();
+}
+
+} // namespace
+
+TEST(gpu_frame_window, the_window_is_the_gpus_with_an_unconverted_swapchain_and_shows_frames) {
+    auto window = executor_window();
+    ASSERT_NE(window, nullptr);
+    if (!window->gpu()) {
+        if (test::gpu_required())
+            FAIL() << "STARSPEED_REQUIRE_GPU=1 and no GPU: " << window->gpu_trouble();
+        GTEST_SKIP() << "no GPU";
+    }
+    ASSERT_TRUE(window->executor_active()) << window->executor_trouble();
+    EXPECT_TRUE(window->executor_trouble().empty());
+    two_plane_renderer r(1, space_of(64, 40));
+    r.set_palette(0, ramp());
+    r.clear(0, 30);
+    EXPECT_TRUE(window->present_frame(frame_of(r)));
+    // A whole picture through `present` goes through the executor too.
+    EXPECT_TRUE(window->present(rgba_picture(64, 40, {1, 2, 3, 255})));
+    // The vsync choices are taken by the swapchain.
+    EXPECT_TRUE(window->set_vsync(true));
+    EXPECT_TRUE(window->vsync_working());
+    window->set_vsync(false);
+    EXPECT_FALSE(window->vsync_working());
+    EXPECT_TRUE(window->present_frame(frame_of(r)));
+    // The overlay is drawn over the window.
+    window->set_overlay({"frames made by the gpu executor"});
+    EXPECT_TRUE(window->present_frame(frame_of(r)));
+    EXPECT_TRUE(window->executor_active());
+    // A frame the executor cannot take (planes shorter than it says it is): made in software and
+    // shown as a whole picture, the executor going on.
+    auto cut_short = frame_of(r);
+    cut_short.height += 5;
+    EXPECT_TRUE(window->present_frame(cut_short));
+    EXPECT_TRUE(window->executor_active());
+    EXPECT_TRUE(window->present_frame(frame_of(r)));
+}
+
+TEST(gpu_frame_window, the_swapchain_holds_the_bytes_as_written_not_converted_to_srgb) {
+    // The composition the executor asks for (SDR) is an 8-bit format without sRGB conversion: the
+    // bytes the picture holds are the bytes shown, as with the window's texture before.
+    test::choose_gpu_drivers();
+    ASSERT_TRUE(SDL_InitSubSystem(SDL_INIT_VIDEO)) << SDL_GetError();
+    auto gpu = platform::sdl_gpu_surface::create();
+    if (!gpu) {
+        SDL_QuitSubSystem(SDL_INIT_VIDEO);
+        if (test::gpu_required())
+            FAIL() << "STARSPEED_REQUIRE_GPU=1 and no GPU: " << gpu.error().message;
+        GTEST_SKIP() << "no GPU";
+    }
+    SDL_Window* window = SDL_CreateWindow("swapchain", 64, 40, 0);
+    ASSERT_NE(window, nullptr);
+    ASSERT_TRUE(SDL_ClaimWindowForGPUDevice((*gpu)->device(), window)) << SDL_GetError();
+    ASSERT_TRUE(SDL_SetGPUSwapchainParameters((*gpu)->device(), window,
+                                              SDL_GPU_SWAPCHAINCOMPOSITION_SDR,
+                                              SDL_GPU_PRESENTMODE_VSYNC));
+    const auto format = SDL_GetGPUSwapchainTextureFormat((*gpu)->device(), window);
+    EXPECT_TRUE(format == SDL_GPU_TEXTUREFORMAT_B8G8R8A8_UNORM ||
+                format == SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM)
+        << "format " << static_cast<int>(format);
+    SDL_ReleaseWindowFromGPUDevice((*gpu)->device(), window);
+    SDL_DestroyWindow(window);
+    (*gpu)->shut_down();
+    gpu->reset();
+    SDL_QuitSubSystem(SDL_INIT_VIDEO);
+}
+
+TEST(gpu_frame_window, the_window_resizes_goes_full_screen_and_back_and_the_pointer_follows) {
+    auto window = executor_window(320, 200);
+    ASSERT_NE(window, nullptr);
+    if (!window->executor_active()) {
+        if (test::gpu_required())
+            FAIL() << "STARSPEED_REQUIRE_GPU=1 and no executor: " << window->executor_trouble();
+        GTEST_SKIP() << "no executor";
+    }
+    two_plane_renderer r(1, space_of(320, 200));
+    r.set_palette(0, ramp());
+    r.clear(0, 30);
+    ASSERT_TRUE(window->present_frame(frame_of(r)));
+    for (const auto& [scale, full, percent] :
+         {std::array{3, 0, 0}, std::array{1, 0, 0}, std::array{2, 1, 0}, std::array{2, 0, 0},
+          std::array{1, 0, 77}}) {
+        window->set_window(scale, full != 0, percent);
+        std::vector<input::input_event> events;
+        EXPECT_TRUE(window->poll(events));
+        EXPECT_TRUE(window->present_frame(frame_of(r))) << scale << " " << full;
+        EXPECT_TRUE(window->executor_active());
+    }
+    // The pointer, placed at a pixel of the picture, is reported back at that pixel.
+    window->set_window(2, false, 0);
+    std::vector<input::input_event> events;
+    window->poll(events);
+    ASSERT_TRUE(window->present_frame(frame_of(r)));
+    window->place_pointer(100, 60);
+    // (Where the video driver moves no pointer, no event comes; the mapping is tested above.)
+    events.clear();
+    window->poll(events);
+    for (const auto& e : events)
+        if (e.type == input::input_event::kind::pointer) {
+            EXPECT_EQ(e.x, 100);
+            EXPECT_EQ(e.y, 60);
+        }
+    // A picture of another size: the window shows that, as `present` would.
+    two_plane_renderer big(2, space_of(320, 200));
+    big.set_palette(0, ramp());
+    big.clear(0, 3);
+    EXPECT_TRUE(window->present_frame(frame_of(big)));
+}
+
+TEST(gpu_frame_window, a_lost_device_leaves_the_frames_to_software_on_a_renderer_of_the_windows_own) {
+    auto window = executor_window();
+    ASSERT_NE(window, nullptr);
+    if (!window->executor_active()) {
+        if (test::gpu_required())
+            FAIL() << "STARSPEED_REQUIRE_GPU=1 and no executor: " << window->executor_trouble();
+        GTEST_SKIP() << "no executor";
+    }
+    auto had = window->gpu();
+    ASSERT_NE(had, nullptr);
+    two_plane_renderer r(1, space_of(64, 40));
+    r.set_layers_kept(true);
+    r.set_palette(0, ramp());
+    r.clear(0, 30);
+    mesh_layer layer;
+    layer.start(64, 40);
+    layer.add(dots({{3, 3}, {4, 4}}, {255, 255, 255, 255}));
+    r.place_layer({}, 0, 0, 64, 40, layer);
+    ASSERT_TRUE(window->present_frame(frame_of(r)));
+    // The device is told lost (as SDL tells a renderer's).
+    SDL_Event lost{};
+    lost.type = SDL_EVENT_RENDER_DEVICE_LOST;
+    ASSERT_TRUE(SDL_PushEvent(&lost));
+    std::vector<input::input_event> events;
+    EXPECT_TRUE(window->poll(events));
+    EXPECT_TRUE(had->lost());
+    EXPECT_FALSE(window->executor_active());
+    EXPECT_FALSE(window->executor_trouble().empty());
+    // The frames are made in software and presented on the window's own renderer.
+    EXPECT_TRUE(window->present_frame(frame_of(r)));
+    EXPECT_TRUE(window->present(rgba_picture(64, 40, {1, 2, 3, 255})));
+    window->set_overlay({"x"});
+    EXPECT_TRUE(window->present_frame(frame_of(r)));
+}
+
+TEST(gpu_frame_window, without_the_gpu_asked_for_the_window_is_as_before) {
+    test::choose_gpu_drivers();
+    platform::platform_config config;
+    config.gpu = false;
+    config.gpu_executor = true;
+    config.sound = false;
+    auto window = platform::sdl_platform::create(config);
+    ASSERT_TRUE(window) << window.error().message;
+    EXPECT_FALSE((*window)->executor_active());
+    EXPECT_FALSE((*window)->executor_trouble().empty());
+    two_plane_renderer r(1, space_of(64, 40));
+    r.set_palette(0, ramp());
+    r.clear(0, 30);
+    // (A frame is made in software and presented as a picture.)
+    EXPECT_TRUE((*window)->present_frame(r.describe_frame()));
+}

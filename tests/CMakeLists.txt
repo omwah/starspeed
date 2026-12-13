@@ -138,9 +138,11 @@ if(TARGET starspeed::platform)
                           starspeed::game_flight starspeed::game_space3d SDL3::SDL3 GTest::gtest_main)
     starspeed_copy_runtime_dlls(starspeed_gpu_tests)
     gtest_discover_tests(starspeed_gpu_tests)
-    # The GPU executor of a frame told in layers: its pictures against the software executor's,
-    # what it sends, the picture shown on a target, the overlay, the pointer's mapping.
-    add_executable(starspeed_gpu_frame_tests gpu_frames_test.cpp)
+    # The GPU executor of a frame told in layers: its pictures against the software executor's
+    # (made-up frames, and every frame the packs' frame tests make), what it sends, the picture
+    # shown on a target, the overlay, the pointer's mapping, the window made the GPU's own.
+    add_executable(starspeed_gpu_frame_tests gpu_frames_test.cpp
+                   ../games/long_ebb/tests/long_ebb_gpu_frames_test.cpp)
     target_include_directories(starspeed_gpu_frame_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
     target_compile_definitions(starspeed_gpu_frame_tests PRIVATE STARSPEED_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
     get_target_property(unit_test_libraries starspeed_unit_tests LINK_LIBRARIES)

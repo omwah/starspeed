@@ -3,9 +3,12 @@
 #include "content/convert.h"
 #include "core/frame_stages.h"
 #include "platform/codes.h"
+#include "platform/letterbox.h"
 #include "platform/texture_frame.h"
 #include "platform/window_size.h"
 #ifdef STARSPEED_HAVE_GPU
+#include "platform/gpu_frames.h"
+#include "platform/overlay_text.h"
 #include "platform/sdl_gpu.h"
 #endif
 
@@ -47,7 +50,14 @@ struct sdl_platform::impl {
     float wheel_rest = 0;               ///< a part of a notch the mouse's wheel has turned
 #ifdef STARSPEED_HAVE_GPU
     std::shared_ptr<sdl_gpu_surface> gpu; ///< asked for and had; the renderer may share its device
+    /// The GPU executor, while the window is the GPU's own (then there is no renderer).
+    std::unique_ptr<gpu_frame_executor> executor;
+    bool window_claimed = false; ///< the window is the GPU device's
+    content::image overlay_shown; ///< the overlay's lines as a picture, for the executor
+    bool overlay_stale = true;    ///< the lines changed since it was made
 #endif
+    std::string executor_trouble;     ///< why the executor was asked for and is not in use
+    content::image fallback;          ///< a frame's picture made in software, where the executor is not
     std::string gpu_trouble;          ///< why asked for and not had
     std::vector<std::string> overlay; ///< lines drawn over the window (not the picture)
     bool vsync_wanted = true;         ///< presents asked to wait for the refresh
@@ -56,6 +66,26 @@ struct sdl_platform::impl {
 
     /// Puts the renderer's presents in the way asked for (`vsync_wanted`).
     void apply_vsync() {
+#ifdef STARSPEED_HAVE_GPU
+        if (executor) {
+            // (The present mode SDL's GPU renderer chooses for the same asking: vsync, or
+            // immediate, else mailbox, else vsync.)
+            auto mode = SDL_GPU_PRESENTMODE_VSYNC;
+            if (!vsync_wanted) {
+                if (SDL_WindowSupportsGPUPresentMode(gpu->device(), window, SDL_GPU_PRESENTMODE_IMMEDIATE))
+                    mode = SDL_GPU_PRESENTMODE_IMMEDIATE;
+                else if (SDL_WindowSupportsGPUPresentMode(gpu->device(), window, SDL_GPU_PRESENTMODE_MAILBOX))
+                    mode = SDL_GPU_PRESENTMODE_MAILBOX;
+            }
+            const bool done = SDL_SetGPUSwapchainParameters(gpu->device(), window,
+                                                            SDL_GPU_SWAPCHAINCOMPOSITION_SDR, mode);
+            vsync_working = vsync_wanted && done;
+            if (!done)
+                std::fprintf(stderr, "graphics: vsync %s not possible (%s); the frames are paced by the clock\n",
+                             vsync_wanted ? "on" : "off", SDL_GetError());
+            return;
+        }
+#endif
         if (!renderer) {
             vsync_working = false;
             return;
@@ -101,10 +131,65 @@ struct sdl_platform::impl {
         }
     }
 
+#ifdef STARSPEED_HAVE_GPU
+    /// Makes the window the GPU's own and the executor that shows frames on it, as SDL's GPU
+    /// renderer has it: a swapchain of unconverted 8-bit colour (SDR: what is written is what is
+    /// shown, as the window's texture was), one frame in flight. False, with the window as it was
+    /// and `executor_trouble` saying why, where any of it cannot be had.
+    bool take_window_for_executor() {
+        if (!gpu || gpu->lost()) {
+            executor_trouble = "no GPU";
+            return false;
+        }
+        SDL_GPUDevice* device = gpu->device();
+        if (!SDL_ClaimWindowForGPUDevice(device, window)) {
+            executor_trouble = std::string("the window cannot be the GPU's: ") + SDL_GetError();
+            return false;
+        }
+        window_claimed = true;
+        if (!SDL_SetGPUSwapchainParameters(device, window, SDL_GPU_SWAPCHAINCOMPOSITION_SDR,
+                                           SDL_GPU_PRESENTMODE_VSYNC)) {
+            executor_trouble = std::string("the swapchain cannot be set: ") + SDL_GetError();
+            release_window();
+            return false;
+        }
+        SDL_SetGPUAllowedFramesInFlight(device, 1);
+        auto made = gpu_frame_executor::create(device, SDL_GetGPUSwapchainTextureFormat(device, window));
+        if (!made) {
+            executor_trouble = made.error().message;
+            release_window();
+            return false;
+        }
+        executor = std::move(*made);
+        executor_trouble.clear();
+        return true;
+    }
+
+    /// Gives the window back from the GPU's device.
+    void release_window() {
+        if (window_claimed && gpu && gpu->device()) {
+            SDL_WaitForGPUIdle(gpu->device());
+            SDL_ReleaseWindowFromGPUDevice(gpu->device(), window);
+        }
+        window_claimed = false;
+    }
+
+    /// The executor failed (`why`): the GPU is not drawn with again, the window is given back and
+    /// gets a renderer of its own, and frames are made in software from here on.
+    void executor_lost(std::string why) {
+        executor.reset();
+        release_window();
+        executor_trouble = std::move(why);
+        renderer_lost();
+    }
+#endif
+
     /// The renderer's device went: the GPU is not drawn with again, and the window gets a renderer
     /// of its own (with its picture made again at the next frame).
     void renderer_lost() {
 #ifdef STARSPEED_HAVE_GPU
+        if (executor)
+            return executor_lost("the GPU's device was lost");
         if (gpu)
             gpu->mark_lost();
 #endif
@@ -159,6 +244,11 @@ sdl_platform::~sdl_platform() {
     if (impl_->renderer)
         SDL_DestroyRenderer(impl_->renderer);
 #ifdef STARSPEED_HAVE_GPU
+    // (The executor and the window's claim before the device goes.)
+    if (impl_->gpu && impl_->gpu->device())
+        SDL_WaitForGPUIdle(impl_->gpu->device());
+    impl_->executor.reset();
+    impl_->release_window();
     // (After the renderer that may share its device. Painters may hold it on, lost.)
     if (impl_->gpu)
         impl_->gpu->shut_down();
@@ -200,10 +290,20 @@ core::result<std::unique_ptr<sdl_platform>> sdl_platform::create(const platform_
     i.window = SDL_CreateWindow(c.title.c_str(), extent.width, extent.height, flags);
     if (!i.window)
         return fail(errc::io, std::string("SDL_CreateWindow: ") + SDL_GetError());
-    if (!i.make_renderer())
-        return fail(errc::io, std::string("SDL_CreateRenderer: ") + SDL_GetError());
-    SDL_SetRenderLogicalPresentation(i.renderer, c.logical_width, c.logical_height,
-                                     SDL_LOGICAL_PRESENTATION_LETTERBOX);
+#ifdef STARSPEED_HAVE_GPU
+    // (The window is the GPU's, with no renderer, where the executor is asked for and can be had.)
+    const bool on_gpu = c.gpu_executor && i.take_window_for_executor();
+#else
+    const bool on_gpu = false;
+    if (c.gpu_executor)
+        i.executor_trouble = "this build has no GPU path";
+#endif
+    if (!on_gpu) {
+        if (!i.make_renderer())
+            return fail(errc::io, std::string("SDL_CreateRenderer: ") + SDL_GetError());
+        SDL_SetRenderLogicalPresentation(i.renderer, c.logical_width, c.logical_height,
+                                         SDL_LOGICAL_PRESENTATION_LETTERBOX);
+    }
     i.vsync_wanted = c.vsync;
     i.apply_vsync();
 
@@ -251,14 +351,34 @@ core::result<void> write_frame(SDL_Texture* texture, const content::image& frame
     return {};
 }
 
+namespace {
+
+/// The pointer held at the same place of the picture when it changes size (`width` x `height`
+/// from `picture_w` x `picture_h`), and those its size from here on.
+void resize_picture(sdl_platform::impl& i, int width, int height);
+
+} // namespace
+
 core::result<void> sdl_platform::present(const content::image& frame) {
-    const core::stage_scope timed(core::stage::present);
     // (The picture goes into the texture as it is: no RGBA copy of it is made first.)
     if (!frame.valid())
         return fail(errc::invalid, "image: pixel data does not match size");
     if (frame.format != content::pixel_format::rgba8 && !frame.pal)
         return fail(errc::invalid, "image: indexed image has no palette");
     auto& i = *impl_;
+#ifdef STARSPEED_HAVE_GPU
+    if (i.executor) {
+        // (A whole picture, as a frame of it alone.)
+        render::frame whole;
+        whole.picture = &frame;
+        whole.width = frame.width;
+        whole.height = frame.height;
+        if (frame.pal)
+            whole.palette = *frame.pal;
+        return present_frame(whole);
+    }
+#endif
+    const core::stage_scope timed(core::stage::present);
     if (!i.renderer)
         return fail(errc::io, "no renderer for the window");
     if (!i.texture || i.texture_w != frame.width || i.texture_h != frame.height) {
@@ -277,11 +397,7 @@ core::result<void> sdl_platform::present(const content::image& frame) {
                                               SDL_LOGICAL_PRESENTATION_LETTERBOX))
             return fail(errc::io,
                         std::string("SDL_SetRenderLogicalPresentation: ") + SDL_GetError());
-        // (A held pointer stays where it was of the picture.)
-        i.pointer_x *= static_cast<float>(frame.width) / static_cast<float>(i.picture_w);
-        i.pointer_y *= static_cast<float>(frame.height) / static_cast<float>(i.picture_h);
-        i.picture_w = frame.width;
-        i.picture_h = frame.height;
+        resize_picture(i, frame.width, frame.height);
     }
     {
         const core::stage_scope uploading(core::stage::upload);
@@ -296,11 +412,128 @@ core::result<void> sdl_platform::present(const content::image& frame) {
     return {};
 }
 
+namespace {
+
+void resize_picture(sdl_platform::impl& i, int width, int height) {
+    // (A held pointer stays where it was of the picture.)
+    i.pointer_x *= static_cast<float>(width) / static_cast<float>(i.picture_w);
+    i.pointer_y *= static_cast<float>(height) / static_cast<float>(i.picture_h);
+    i.picture_w = width;
+    i.picture_h = height;
+}
+
+} // namespace
+
+#ifdef STARSPEED_HAVE_GPU
+namespace {
+
+/// What became of a frame given to the executor.
+enum class on_gpu { shown, refused, lost };
+
+/// Has the executor make `frame`'s picture and show it on the window: shown; refused (a frame it
+/// cannot take: nothing is shown, the executor goes on); or lost (the device failed: the window
+/// has a renderer of its own now).
+on_gpu show_on_gpu(sdl_platform::impl& i, const render::frame& frame) {
+    SDL_GPUCommandBuffer* cmd = SDL_AcquireGPUCommandBuffer(i.gpu->device());
+    if (!cmd) {
+        i.executor_lost(std::string("no command buffer: ") + SDL_GetError());
+        return on_gpu::lost;
+    }
+    if (auto composed = i.executor->compose(cmd, frame); !composed) {
+        SDL_CancelGPUCommandBuffer(cmd);
+        if (composed.error().code == errc::invalid) {
+            i.executor->forget();
+            return on_gpu::refused;
+        }
+        i.executor_lost(composed.error().message);
+        return on_gpu::lost;
+    }
+    const int width = i.executor->width(), height = i.executor->height();
+    if (width != i.picture_w || height != i.picture_h)
+        resize_picture(i, width, height);
+    const core::stage_scope presenting(core::stage::frame_present);
+    SDL_GPUTexture* target = nullptr;
+    Uint32 target_w = 0, target_h = 0;
+    if (!SDL_WaitAndAcquireGPUSwapchainTexture(cmd, i.window, &target, &target_w, &target_h)) {
+        SDL_CancelGPUCommandBuffer(cmd);
+        i.executor_lost(std::string("no swapchain picture: ") + SDL_GetError());
+        return on_gpu::lost;
+    }
+    core::result<void> shown;
+    // (None while the window cannot be shown: the frame's work is handed over all the same.)
+    if (target) {
+        if (i.overlay_stale) {
+            i.overlay_shown = overlay_picture(i.overlay);
+            i.overlay_stale = false;
+        }
+        shown = i.executor->show(cmd, target, static_cast<int>(target_w),
+                                 static_cast<int>(target_h), i.smooth, i.overlay_shown,
+                                 overlay_top(height, i.overlay_shown.height));
+    }
+    const bool submitted = SDL_SubmitGPUCommandBuffer(cmd);
+    if (!shown) {
+        i.executor_lost(shown.error().message);
+        return on_gpu::lost;
+    }
+    if (!submitted) {
+        i.executor_lost(std::string("the frame was not handed over: ") + SDL_GetError());
+        return on_gpu::lost;
+    }
+    return on_gpu::shown;
+}
+
+} // namespace
+#endif
+
+core::result<void> sdl_platform::present_frame(const render::frame& frame) {
+    auto& i = *impl_;
+#ifdef STARSPEED_HAVE_GPU
+    if (i.executor) {
+        const auto done = show_on_gpu(i, frame);
+        if (done == on_gpu::shown)
+            return {};
+        if (done == on_gpu::refused) {
+            // (A frame the executor cannot take is made in software and shown as a whole picture
+            // through it: the window is the GPU's, with no renderer.)
+            render::execute_software(frame, i.fallback);
+            render::frame whole;
+            whole.picture = &i.fallback;
+            whole.width = i.fallback.width;
+            whole.height = i.fallback.height;
+            const auto again = show_on_gpu(i, whole);
+            if (again == on_gpu::shown)
+                return {};
+            if (again == on_gpu::refused)
+                return fail(errc::invalid, "gpu frames: the executor cannot show this frame");
+        }
+    }
+#endif
+    // (Made in software: where the executor is not in use, or failed on this frame.)
+    render::execute_software(frame, i.fallback);
+    return present(i.fallback);
+}
+
+bool sdl_platform::executor_active() const {
+#ifdef STARSPEED_HAVE_GPU
+    return impl_->executor != nullptr;
+#else
+    return false;
+#endif
+}
+
+std::string sdl_platform::executor_trouble() const {
+    return impl_->executor_trouble;
+}
+
 std::string sdl_platform::gpu_trouble() const {
     return impl_->gpu_trouble;
 }
 
 void sdl_platform::set_overlay(std::vector<std::string> lines) {
+#ifdef STARSPEED_HAVE_GPU
+    if (lines != impl_->overlay)
+        impl_->overlay_stale = true;
+#endif
     impl_->overlay = std::move(lines);
 }
 
@@ -327,6 +560,10 @@ bool sdl_platform::poll(std::vector<input::input_event>& out) {
             if (i.texture)
                 SDL_DestroyTexture(i.texture);
             i.texture = nullptr;
+#ifdef STARSPEED_HAVE_GPU
+            if (i.executor)
+                i.executor->forget();
+#endif
             i.window_changed = true;
             break;
         case SDL_EVENT_RENDER_TARGETS_RESET:
@@ -375,9 +612,16 @@ bool sdl_platform::poll(std::vector<input::input_event>& out) {
                                                    : 1.0f;
                 i.pointer_x += e.motion.xrel / scale;
                 i.pointer_y += e.motion.yrel / scale;
-            } else {
+            } else if (i.renderer) {
                 SDL_RenderCoordinatesFromWindow(i.renderer, e.motion.x, e.motion.y, &i.pointer_x,
                                                 &i.pointer_y);
+            } else {
+                // (The window is the GPU's: the picture is placed as the renderer places it.)
+                int w = 0, h = 0, pw = 0, ph = 0;
+                SDL_GetWindowSize(i.window, &w, &h);
+                SDL_GetWindowSizeInPixels(i.window, &pw, &ph);
+                window_to_picture(e.motion.x, e.motion.y, w, h, pw, ph, i.picture_w, i.picture_h,
+                                  i.pointer_x, i.pointer_y);
             }
             out.push_back({input_event::kind::pointer,
                            {},
@@ -428,8 +672,16 @@ void sdl_platform::set_mouse_captured(bool captured) {
 void sdl_platform::place_pointer(int x, int y) {
     auto& i = *impl_;
     float wx = 0, wy = 0;
-    if (!SDL_RenderCoordinatesToWindow(i.renderer, static_cast<float>(x), static_cast<float>(y), &wx, &wy))
-        return;
+    if (i.renderer) {
+        if (!SDL_RenderCoordinatesToWindow(i.renderer, static_cast<float>(x), static_cast<float>(y), &wx, &wy))
+            return;
+    } else {
+        int w = 0, h = 0, pw = 0, ph = 0;
+        SDL_GetWindowSize(i.window, &w, &h);
+        SDL_GetWindowSizeInPixels(i.window, &pw, &ph);
+        picture_to_window(static_cast<float>(x), static_cast<float>(y), w, h, pw, ph, i.picture_w,
+                          i.picture_h, wx, wy);
+    }
     // Once while still held, which says where it is to reappear; once more when free.
     if (i.captured) {
         SDL_WarpMouseInWindow(i.window, wx, wy);

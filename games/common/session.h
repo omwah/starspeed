@@ -90,6 +90,11 @@ public:
     /// `render::execute_software` makes of it.
     render::frame draw_frame(std::int32_t sub_tick = 65536);
 
+    /// Whether the renderer keeps a frame's layer of meshes apart for an executor to read the
+    /// frame's description (`render::two_plane_renderer::set_layers_kept`; a renderer that keeps
+    /// no planes has nothing to keep). The pictures are the same either way.
+    void describe_frames(bool on);
+
     /// Whether the screen on top changes between the ticks (`ui::screen::moves_between_ticks`).
     bool moves_between_ticks() const { return stack_.top() && stack_.top()->moves_between_ticks(); }
 

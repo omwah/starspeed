@@ -4,6 +4,7 @@
 #include "games/common/preferences.h"
 #include "games/common/present/presentation.h"
 #include "games/common/ui/ui.h"
+#include "render/two_plane_renderer.h"
 
 namespace starspeed::games {
 
@@ -151,6 +152,11 @@ void session::note_screen(std::uint64_t before) {
 const content::image& session::draw(std::int32_t sub_tick) {
     draw_screens(sub_tick);
     return renderer_->screen_image();
+}
+
+void session::describe_frames(bool on) {
+    if (auto* planes = dynamic_cast<render::two_plane_renderer*>(renderer_.get()))
+        planes->set_layers_kept(on);
 }
 
 render::frame session::draw_frame(std::int32_t sub_tick) {
