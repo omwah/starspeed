@@ -37,6 +37,10 @@ constexpr int explosion_sound = 9;
 // tick in seven, as the original's does on a 70 Hz display).
 constexpr int ticks_per_frame = combat_ticks_per_frame;
 constexpr int ticks_per_skip = 7;
+// (The views from outside count the frames at the clock's average rate: 6 ticks of 7 run it, a
+// frame every 4 of them.)
+static_assert(render_clock::fight_frames * ticks_per_skip * ticks_per_frame ==
+              render_clock::fight_ticks * (ticks_per_skip - 1));
 /// How much of the thrusters' dial (thousandths) its needle falls in a frame once the use is less.
 constexpr int thrust_needle_fall = 50;
 const flight::frame_timing timing = flight::measure_frame(ticks_per_frame);
@@ -2097,11 +2101,6 @@ void combat_screen::count_time_covered(const screen_context& ctx, bool from_paus
 }
 
 screen_action combat_screen::update(screen_context& ctx) {
-    // (The clock of the views from outside counts this tick, and the ticks a page or the pause
-    // covered the screen for, where the game counts them.)
-    outside_tick_ += last_tick_ != 0 && ctx.tick > last_tick_ + 1
-                         ? static_cast<std::int64_t>(ctx.tick - last_tick_)
-                         : 1;
     cinematic_stepped_ = false;
     count_time_covered(ctx, paused_ != nullptr);
     tell_of_hostilities();
@@ -2642,6 +2641,10 @@ screen_action combat_screen::step(screen_context& ctx) {
 }
 
 void combat_screen::run_clock(screen_context& ctx) {
+    // (The clock of the views from outside counts the ticks of the fight's clock, not the game's:
+    // a tick in which the fight's clock stands (a warning, a meeting, a blow in the drive, a page
+    // over the cockpit) moves nothing, and the frames after it come as they would have.)
+    ++outside_tick_;
     // The game's clock misses one simulation tick in seven.
     if (++clock_skip_ >= ticks_per_skip)
         clock_skip_ = 0;

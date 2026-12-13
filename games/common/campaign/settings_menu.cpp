@@ -335,13 +335,6 @@ std::unique_ptr<ui::screen> campaign::make_settings_menu() {
              {},
              -1},
         };
-        // (Only a run with a window has pictures to pace.)
-        if (preferences_->vsync_offered())
-            lines.insert(lines.begin() + 3,
-                         {[](const settings::settings& s) {
-                              return std::string(s.video.vsync ? "Vsync: On" : "Vsync: Low latency");
-                          },
-                          [](settings::settings& s, int) { s.video.vsync = !s.video.vsync; }});
         // (Only a game that shows what a blow does has the switch for it.)
         if (data().fight_effects.given)
             lines.push_back(
@@ -389,6 +382,14 @@ std::unique_ptr<ui::screen> campaign::make_settings_menu() {
                                  s.video.cinematic_auto = !s.video.cinematic_auto;
                              }});
         }
+        // (Only a run with a window has pictures to pace. It is the last line, so that the others
+        // are where they are with a window and without: a recording made in one plays the same in
+        // a run with none.)
+        if (preferences_->vsync_offered())
+            lines.push_back({[](const settings::settings& s) {
+                                 return std::string(s.video.vsync ? "Vsync: On" : "Vsync: Low latency");
+                             },
+                             [](settings::settings& s, int) { s.video.vsync = !s.video.vsync; }});
         return lines;
     }));
     // (What the menu does not show, the speed of the game and the mods, stays as it is.)

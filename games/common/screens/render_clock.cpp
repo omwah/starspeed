@@ -32,8 +32,26 @@ std::int64_t render_clock::steady(std::int64_t tick) const {
 
 void render_clock::frame_ran(std::int64_t index, std::int64_t tick) {
     const std::int64_t wanted = index * one - delay - steady(tick);
-    if (!have_frame_ || wanted - offset_ > one || offset_ - wanted > one) {
-        // (The first frame, or one far from where the clock is: it is set there at once.)
+    const auto mean = [this] {
+        std::int64_t sum = 0;
+        for (std::int64_t i = 0; i < wanted_count_; ++i)
+            sum += wanted_[static_cast<std::size_t>(i)];
+        return floor_div(sum, wanted_count_);
+    };
+    // (Ahead of where the frames say by more than a quarter of a frame (frames that came late, or
+    // ticks counted that ran none), or behind by more than a frame: set there at once.)
+    const bool off = !have_frame_ || offset_ - wanted > snap_ahead || wanted - offset_ > one;
+    if (off && have_frame_ && wanted_count_ == period_) {
+        // (The frames' pattern goes on, moved: the last cycle is moved by as much as this frame,
+        // against the one a cycle before it, and the clock is set to its mean.)
+        const std::int64_t moved = wanted - wanted_[static_cast<std::size_t>(wanted_next_)];
+        for (std::int64_t i = 0; i < wanted_count_; ++i)
+            wanted_[static_cast<std::size_t>(i)] += moved;
+        wanted_[static_cast<std::size_t>(wanted_next_)] = wanted;
+        wanted_next_ = (wanted_next_ + 1) % period_;
+        offset_ = target_ = mean();
+    } else if (off) {
+        // (The first frame: its own time, until the cycle is known.)
         offset_ = target_ = wanted;
         wanted_[0] = wanted;
         wanted_count_ = 1;
@@ -42,10 +60,7 @@ void render_clock::frame_ran(std::int64_t index, std::int64_t tick) {
         wanted_[static_cast<std::size_t>(wanted_next_)] = wanted;
         wanted_next_ = (wanted_next_ + 1) % period_;
         wanted_count_ = std::min(wanted_count_ + 1, period_);
-        std::int64_t sum = 0;
-        for (std::int64_t i = 0; i < wanted_count_; ++i)
-            sum += wanted_[static_cast<std::size_t>(i)];
-        target_ = floor_div(sum, wanted_count_);
+        target_ = mean();
     }
     have_frame_ = true;
     newest_ = index;

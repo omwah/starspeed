@@ -53,14 +53,28 @@ struct run {
     std::vector<std::int64_t> places, readings;
     std::vector<double> times;  ///< in ticks
     std::vector<double> behind; ///< frames from the reading to the newest, at each frame's tick
+    /// Ticks still to come in which the fight's clock stands (a warning, a meeting: the screen
+    /// runs, the fight's clock does not).
+    int standing = 0;
+    /// The clock is given the ticks of the fight's clock (as the combat screen gives them), not
+    /// every tick.
+    bool fight_ticks = false;
+    std::int64_t fight_tick = 0; ///< the ticks the fight's clock has run
 
     void run_tick() {
         ++tick;
-        const bool frame = fight.tick();
+        bool frame = false;
+        if (standing > 0) {
+            --standing;
+        } else {
+            ++fight_tick;
+            frame = fight.tick();
+        }
+        const std::int64_t counted = fight_ticks ? fight_tick : tick;
         if (frame)
-            clock.frame_ran(fight.frames, tick);
+            clock.frame_ran(fight.frames, counted);
         const auto before = clock.ready() ? std::optional(clock.now()) : std::nullopt;
-        clock.step(tick);
+        clock.step(counted);
         if (frame)
             behind.push_back(static_cast<double>(clock.newest() * one - clock.now()) /
                              static_cast<double>(one));
@@ -262,4 +276,41 @@ TEST(render_clock, a_reading_at_the_newest_frame_is_all_the_way_to_it) {
     EXPECT_EQ(c.at(2 * one).part, 0);
     c.reset();
     EXPECT_FALSE(c.ready());
+}
+
+TEST(render_clock, after_ticks_in_which_the_fights_clock_stands_it_moves_evenly_again_within_two_frames) {
+    // Ticks in which the fight's clock does not run (a warning, a meeting, a blow in the drive):
+    // the frames after them come that many ticks late. Whether the clock is given every tick (it
+    // is then ahead of the frames, and is set back) or only the fight's (it stands with them), it
+    // never goes back, and from two frames after the gap it moves evenly and a frame behind again.
+    // (Given every tick, a single tick late puts it under a quarter of a frame ahead, which is
+    // within what other orders of 4 and 5 ticks move it by, and it is slewed back over some 110
+    // ticks; the combat screen gives it the fight's ticks, with which no gap moves it at all.)
+    for (const bool fight_ticks : {false, true})
+        for (const int k : {1, 3, 10, 30}) {
+            if (!fight_ticks && k == 1)
+                continue;
+            run r;
+            r.fight_ticks = fight_ticks;
+            for (int m = 0; m < 240; ++m)
+                r.picture(static_cast<double>(m) * 70.0 / 60.0);
+            r.standing = k;
+            const std::int64_t frames_then = r.fight.frames;
+            const double from = r.times.back();
+            std::size_t settled = 0;
+            for (int m = 1; m < 360; ++m) {
+                r.picture(from + static_cast<double>(m) * 70.0 / 60.0);
+                if (settled == 0 && r.fight.frames >= frames_then + 3)
+                    settled = r.places.size(); // (two whole frames after the first late one)
+            }
+            ASSERT_GT(settled, 0u);
+            const auto s = speeds(r, settled);
+            EXPECT_LE(s.ratio(), 1.05)
+                << k << " ticks standing, " << (fight_ticks ? "fight's" : "every") << " tick: "
+                << s.least << " to " << s.most;
+            for (std::size_t i = r.behind.size() - 20; i < r.behind.size(); ++i) {
+                EXPECT_GT(r.behind[i], 0.9) << k;
+                EXPECT_LT(r.behind[i], 1.1) << k;
+            }
+        }
 }

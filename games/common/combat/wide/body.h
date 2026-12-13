@@ -113,6 +113,9 @@ struct body {
     /// it counts on even when a frame is not drawn. Nothing in the fight reads it, and the hash
     /// leaves it out.
     std::uint32_t set_downs = 0;
+    /// For a part: its ship's `set_downs` when it last followed it (a ship set down sets its parts
+    /// down with it). Nothing in the fight reads it, and the hash leaves it out.
+    std::uint32_t ship_set_downs = 0;
 
     /// `category` and `owner` in one word, as the original keeps them.
     std::uint16_t state() const { return static_cast<std::uint16_t>(category | owner << 8); }

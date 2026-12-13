@@ -17,7 +17,12 @@ gap 20.1 ms, vsync on`), with or without the readout, so a player can capture th
 The last line says how pictures reach the display: `vsync on` (each waits for the display's refresh, the default), `low
 latency (no vsync)` (Settings, Display, Vsync, or `--vsync low-latency`: they do not wait, and may tear), or `vsync asked, not
 possible: paced` (the display cannot sync, and the game paces them by its clock). A picture is drawn only when something may
-have changed: a tick ran, input came, the window was shown or resized, or a view outside the ship moves between the ticks. F3 is the program's own key, not an action: it cannot be rebound, the game never
+have changed: a tick ran, input came, the window was shown or resized, or a view outside the ship moves between the ticks;
+nothing is drawn while the window is minimised, hidden or covered (the game, its sound and its music go on). Between
+pictures the game sleeps until a millisecond before the next tick and spins (yielding) for that millisecond, a few per cent
+of one processor core. A view from outside the ship (F2) is drawn smoothly on a clock about one frame of the fight and one
+tick behind it, some 80 milliseconds, and the picture can take one or two refreshes more to reach the screen with vsync:
+about 100 to 115 milliseconds from a key to what such a view shows. The cockpit adds no delay. F3 is the program's own key, not an action: it cannot be rebound, the game never
 sees it, and it is not part of a recording.
 
 ## Changing the keys

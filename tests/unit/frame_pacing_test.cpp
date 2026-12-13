@@ -28,6 +28,21 @@ TEST(frame_pacing, a_pass_draws_only_when_something_may_have_changed) {
     EXPECT_TRUE(pass_draws({.first = true}));
 }
 
+TEST(frame_pacing, nothing_is_drawn_while_the_window_cannot_be_seen) {
+    // (A present to a minimised, hidden or covered window may not return: the loop goes on by the
+    // ticks, whatever else changed.)
+    for (const loop_pass pass :
+         {loop_pass{.ticks_run = 2, .visible = false}, loop_pass{.input = true, .visible = false},
+          loop_pass{.window_changed = true, .visible = false},
+          loop_pass{.moves_between_ticks = true, .visible = false},
+          loop_pass{.first = true, .visible = false}})
+        EXPECT_FALSE(pass_draws(pass));
+    // A pass that does not draw waits for the next tick, with vsync or without.
+    for (const bool vsync : {true, false})
+        EXPECT_EQ(wait_until({vsync, sixtieth}, false, true, 100 * ms, 107 * ms, 90 * ms), 107 * ms);
+    EXPECT_TRUE(pass_draws({.ticks_run = 1, .visible = true}));
+}
+
 TEST(frame_pacing, with_vsync_a_pass_that_drew_goes_on_at_once) {
     const display_pacing vsync{true, sixtieth};
     // (The present waited for the refresh: drawing and present took a whole refresh.)

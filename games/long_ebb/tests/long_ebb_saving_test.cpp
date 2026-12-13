@@ -513,14 +513,21 @@ TEST(long_ebb_saving, the_display_page_offers_vsync_only_with_a_window_and_switc
     ASSERT_TRUE(choose(game, "Display"));
     ASSERT_NE(menu_of(game), nullptr);
     EXPECT_LT(line_of(game, "Vsync: On"), 0) << "a run with no window has no pictures to pace";
+    std::vector<std::string> without;
+    for (const auto& item : menu_of(game)->items())
+        without.push_back(item.label);
     // (The page is made as it is opened: back out, say there is a window, and in again.)
     press(*game.walk, "key:escape");
     game.walk->run_ticks(6);
     game.run.preferences->set_vsync_offered(true);
     ASSERT_TRUE(choose(game, "Display"));
-    const int full_screen = line_of(game, "Full screen: Off");
-    ASSERT_GE(full_screen, 0);
-    EXPECT_EQ(line_of(game, "Vsync: On"), full_screen + 1) << "under the full screen's line";
+    // Every other line is where it is without a window (a recording made in a window moves through
+    // the page the same in a run with none): the line is after them all.
+    ASSERT_GE(line_of(game, "Vsync: On"), 0);
+    for (std::size_t i = 0; i < without.size(); ++i)
+        EXPECT_EQ(line_of(game, without[i]), static_cast<int>(i)) << without[i];
+    EXPECT_EQ(menu_of(game)->items().size(), without.size() + 1);
+    EXPECT_GT(line_of(game, "Vsync: On"), line_of(game, "Full screen: Off"));
     ASSERT_TRUE(choose(game, "Vsync: On"));
     EXPECT_FALSE(game.run.preferences->values().video.vsync);
     EXPECT_GE(line_of(game, "Vsync: Low latency"), 0);

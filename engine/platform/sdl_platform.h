@@ -111,6 +111,10 @@ public:
     /// Whether the window has been shown, uncovered, resized or moved to another display, or the
     /// renderer's device was reset, since the last call: the picture is to be presented again.
     bool take_window_changed();
+    /// Whether the window can be seen now: not minimised, hidden or covered by other windows (a
+    /// present to one that cannot may block). When it is shown again it says it has changed
+    /// (`take_window_changed`).
+    bool window_visible() const;
 
     /// Wall-clock time since SDL started, in nanoseconds.
     std::uint64_t now_ns() const;

@@ -461,6 +461,11 @@ std::uint64_t sdl_platform::refresh_interval_ns() const {
                                       mode->refresh_rate_numerator);
 }
 
+bool sdl_platform::window_visible() const {
+    const SDL_WindowFlags flags = SDL_GetWindowFlags(impl_->window);
+    return (flags & (SDL_WINDOW_MINIMIZED | SDL_WINDOW_HIDDEN | SDL_WINDOW_OCCLUDED)) == 0;
+}
+
 bool sdl_platform::take_window_changed() {
     return std::exchange(impl_->window_changed, false);
 }

@@ -967,6 +967,7 @@ int launch(int argc, char** argv) {
     auto last_drawn = last;          // when the last pass that drew began to draw
     std::uint64_t last_drawn_ns = 0; // the same on the pacing's clock (0: none yet)
     bool first_pass = true;
+    bool was_visible = true;
     sim::display_pacing pacing{(*plat)->vsync_working(), (*plat)->refresh_interval_ns()};
     const auto wait_for = [&now_ns](std::uint64_t until) {
         // (Slept to a millisecond before the time, and the rest yielded away: a sleep may overrun.)
@@ -1022,6 +1023,11 @@ int launch(int argc, char** argv) {
         }
         pass.ticks_run = ticks_run;
         pass.window_changed = (*plat)->take_window_changed();
+        pass.visible = (*plat)->window_visible();
+        // (A window that can be seen again is drawn at once.)
+        if (pass.visible && !was_visible)
+            pass.window_changed = true;
+        was_visible = pass.visible;
         pass.moves_between_ticks = session.moves_between_ticks();
         pass.first = std::exchange(first_pass, false);
         // (Vsync may be switched in the settings, and the window moved to another display.)

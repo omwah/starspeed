@@ -16,10 +16,13 @@
 // newest frame (`delay`), which is the latest it can be and never run past the newest when the
 // frames come 4, 5 and 5 ticks apart: it is led by the times the frames run at (the mean of the
 // last cycle of them, so that the pattern itself does not move it) and moves towards where they
-// say it should be by at most a 512th of a frame a tick (under 1% of its speed). Where it is more
-// than a frame from where they say (the first frame, time that went by under a page or the pause,
-// a stall), it is set there at once; it never goes back, and never past the newest frame (it then
-// stands until the frames catch up) nor more than two frames behind it.
+// say it should be by at most a 512th of a frame a tick (under 1% of its speed). Where it is ahead
+// of where they say by more than a quarter of a frame (frames that came late, or ticks counted that
+// ran none) or behind by more than a frame (the first frame, a long gap), it is set there at once,
+// to the mean of the last cycle of frames moved with this one where a cycle is known; it never goes
+// back (it stands until the time catches up), never past the newest frame (it then stands until
+// the frames catch up) nor more than two frames behind it. Its ticks are best those of the fight's
+// clock, which stands when the fight does.
 //
 // Whole numbers only: a reading is in 65536ths of a frame, so that the pictures of a replay come
 // out the same on every compiler and machine. It is for drawing only and changes nothing of the
@@ -39,9 +42,17 @@ public:
     /// The most the clock is moved towards where the frames say it should be, a tick: a 512th of a
     /// frame.
     static constexpr std::int64_t slew = one / 512;
+    /// Ahead of where the frames put it by more than this (a quarter of a frame: the fights' own
+    /// pattern moves it by under a fourteenth, and others with 4 and 5 ticks in other orders by
+    /// under a fifth), the clock is set back at once.
+    static constexpr std::int64_t snap_ahead = one / 4;
 
-    /// A clock of `frames` frames in `ticks` ticks on average (3 in 14, as the fights' clock).
-    explicit render_clock(int frames = 3, int ticks = 14);
+    /// The fights' clock: a frame every 4 ticks, missing one tick in 7, is 3 frames in 14 ticks
+    /// (the combat screen checks it against its own numbers).
+    static constexpr int fight_frames = 3, fight_ticks = 14;
+
+    /// A clock of `frames` frames in `ticks` ticks on average (the fights' clock by default).
+    explicit render_clock(int frames = fight_frames, int ticks = fight_ticks);
 
     /// Forgets every frame (a new fight): the clock reads nothing until the next one.
     void reset();

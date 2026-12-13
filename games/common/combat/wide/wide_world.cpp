@@ -2258,6 +2258,11 @@ void wide_world::part_follows(int index, int parent) {
             roll = spin;
         o.set_facing(turned(p.facing, yaw, pitch, roll));
     }
+    // (A ship set down takes its parts with it: they are set down too.)
+    if (o.ship_set_downs != p.set_downs) {
+        o.ship_set_downs = p.set_downs;
+        ++o.set_downs;
+    }
     o.previous = o.at;
     const vec64 off = rotate(p.facing, {static_cast<i64>(o.part_offset[0]) * 256,
                                         static_cast<i64>(o.part_offset[1]) * 256,

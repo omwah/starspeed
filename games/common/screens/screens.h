@@ -1963,11 +1963,11 @@ private:
     std::vector<cinematic_camera> cinematic_cameras_; ///< one for each of the layout's views
     // The views from outside draw the bodies between the fight's frames, on a steady clock about a
     // frame behind the newest (see `smoothed_places` and `render_clock`). The clock is read once
-    // each update (its ticks are the screen's own, with the time a page or the pause covered it),
-    // and a picture between the ticks is drawn between the last two readings.
+    // each update; its ticks are those of the fight's clock (`run_clock`), and a picture between
+    // the ticks is drawn between the last two readings.
     smoothed_places smoothed_;
     render_clock outside_clock_;
-    std::int64_t outside_tick_ = 0; ///< the ticks the clock has been read at
+    std::int64_t outside_tick_ = 0; ///< the ticks the fight's clock has run
     /// Where the views from outside draw the bodies: at the clock's reading `part` 65536ths of the
     /// way from the tick before the last to the last (65536: at the last).
     render_clock::place outside_place(std::int32_t part = render_clock::one) const;

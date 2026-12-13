@@ -5,7 +5,9 @@
 // A pass draws and presents only when something on display may have changed: a tick ran, input was
 // fed, the window was shown, uncovered, resized or lost its device, or what is on display moves
 // between the ticks (a view drawn at the display's rate). Otherwise the picture would be the same
-// one again, and the pass only waits for the next tick.
+// one again, and the pass only waits for the next tick. Nothing is drawn while the window is
+// minimised, hidden or covered: the present could block for good, and the loop goes on by the
+// ticks alone.
 //
 // With vsync the present has waited for the display's refresh, and the loop goes on at once (it is
 // held to at most four passes a refresh, in case a present does not wait, as some window systems
@@ -24,9 +26,14 @@ struct loop_pass {
     bool window_changed = false;      ///< the window was shown, uncovered, resized or reset
     bool moves_between_ticks = false; ///< what is on display changes between the ticks
     bool first = false;               ///< the loop's first pass
+    /// The window can be seen: not minimised, hidden or covered by others. While it cannot, no
+    /// pass draws (a present may then not return for a long time, or ever, on some window systems,
+    /// and the ticks, the sound and the music must go on); the passes wait for the ticks.
+    bool visible = true;
 };
 
-/// Whether the pass draws and presents a picture.
+/// Whether the pass draws and presents a picture: never while the window cannot be seen; else
+/// when anything may have changed. (The window shown again counts as changed.)
 bool pass_draws(const loop_pass& pass);
 
 /// How pictures reach the display.
