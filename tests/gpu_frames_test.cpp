@@ -5,6 +5,7 @@
 // target as SDL's renderer shows it, the overlay, the pointer's mapping, and the window made the
 // GPU's own: its swapchain's format, resizing, full screen, and a lost device leaving the frames to
 // software. Without a device the tests are skipped with a message, unless STARSPEED_REQUIRE_GPU=1.
+#include "core/frame_stages.h"
 #include "gpu_frame_check.h"
 #include "platform/letterbox.h"
 #include "platform/overlay_text.h"
@@ -698,6 +699,73 @@ TEST(gpu_frame_window, a_lost_device_leaves_the_frames_to_software_on_a_renderer
     EXPECT_TRUE(window->present(rgba_picture(64, 40, {1, 2, 3, 255})));
     window->set_overlay({"x"});
     EXPECT_TRUE(window->present_frame(frame_of(r)));
+}
+
+TEST(gpu_frame_window, a_frames_layer_has_its_passes_drawn_when_presented_whatever_becomes_of_it) {
+    // A pass the GPU draws holds the device's meshes by number: none may be left on the layer for
+    // the renderer to draw when it next makes its frame whole (after the ticks, perhaps after a
+    // screen change), neither where the executor refuses the frame nor where the GPU is lost.
+    auto window = executor_window();
+    ASSERT_NE(window, nullptr);
+    if (!window->executor_active()) {
+        if (test::gpu_required())
+            FAIL() << "STARSPEED_REQUIRE_GPU=1 and no executor: " << window->executor_trouble();
+        GTEST_SKIP() << "no executor";
+    }
+    two_plane_renderer r(1, space_of(64, 40));
+    int drawn = 0;
+    mesh_layer layer;
+    const auto lay_layer = [&] {
+        r.set_layers_kept(true);
+        r.set_palette(0, ramp());
+        r.clear(0, 30);
+        layer.start(64, 40);
+        layer.add({{0, 0, 0, 0},
+                   {},
+                   [&drawn](const mesh_layer::pass&, std::uint8_t* rgba, int, int,
+                            std::vector<float>&) {
+                       ++drawn;
+                       rgba[0] = 255, rgba[3] = 255;
+                   }});
+        r.place_layer({}, 0, 0, 64, 40, layer);
+    };
+    // Drawn by the launcher with the frame (as it does with the readout on), then presented: drawn
+    // and counted once.
+    lay_layer();
+    core::stages_begin();
+    const auto f = frame_of(r);
+    ASSERT_NE(f.meshes, nullptr);
+    render::draw_layer_passes(f);
+    EXPECT_TRUE(window->present_frame(f));
+    EXPECT_EQ(core::stages_end().cpu_layers, 1u);
+    EXPECT_EQ(drawn, 1);
+    // A frame the executor refuses (planes shorter than it says): made in software, its passes
+    // drawn on the layer itself all the same, so that the next tick's settling draws nothing.
+    drawn = 0;
+    lay_layer();
+    auto cut_short = frame_of(r);
+    ASSERT_NE(cut_short.meshes, nullptr);
+    cut_short.height += 5;
+    EXPECT_TRUE(window->present_frame(cut_short));
+    EXPECT_TRUE(window->executor_active());
+    EXPECT_TRUE(layer.passes().empty());
+    EXPECT_EQ(drawn, 1);
+    r.set_layers_kept(false); // (as the launcher's describe_frames(false) settles the frame)
+    EXPECT_EQ(drawn, 1);
+    // The GPU lost: the frame made in software, its passes drawn on the layer too.
+    SDL_Event lost{};
+    lost.type = SDL_EVENT_RENDER_DEVICE_LOST;
+    ASSERT_TRUE(SDL_PushEvent(&lost));
+    std::vector<input::input_event> events;
+    EXPECT_TRUE(window->poll(events));
+    ASSERT_FALSE(window->executor_active());
+    drawn = 0;
+    lay_layer();
+    EXPECT_TRUE(window->present_frame(frame_of(r)));
+    EXPECT_TRUE(layer.passes().empty());
+    EXPECT_EQ(drawn, 1);
+    r.set_layers_kept(false);
+    EXPECT_EQ(drawn, 1);
 }
 
 TEST(gpu_frame_window, without_the_gpu_asked_for_the_window_is_as_before) {

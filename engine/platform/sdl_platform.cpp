@@ -487,6 +487,11 @@ on_gpu show_on_gpu(sdl_platform::impl& i, const render::frame& frame) {
 
 core::result<void> sdl_platform::present_frame(const render::frame& frame) {
     auto& i = *impl_;
+    // (The layer's passes are drawn first, whatever becomes of the frame: a pass the GPU draws
+    // holds the device's meshes and pictures by number, and one left on the layer would be drawn
+    // when the renderer next makes its frame whole, after the ticks and perhaps a screen change.
+    // Where the launcher drew them already, nothing more is drawn or counted.)
+    render::draw_layer_passes(frame);
 #ifdef STARSPEED_HAVE_GPU
     if (i.executor) {
         const auto done = show_on_gpu(i, frame);
