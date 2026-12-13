@@ -79,10 +79,10 @@ public:
     /// screen asks as it opens). The pointer then counts as there, without having moved.
     std::optional<std::pair<int, int>> take_pointer_place();
 
-    /// Draws the current screen and returns its picture, as the software executor makes it (the
-    /// renderer's own picture of the frame). `sub_tick` is how far the picture is from the tick
-    /// before the last to the last, in 65536ths (see `ui::screen_context::sub_tick`; 65536, the
-    /// default: at the last tick).
+    /// Draws the current screen and returns its picture, as the renderer makes it in place (the
+    /// same bytes as `render::execute_software` makes of the frame it describes). `sub_tick` is how
+    /// far the picture is from the tick before the last to the last, in 65536ths (see
+    /// `ui::screen_context::sub_tick`; 65536, the default: at the last tick).
     const content::image& draw(std::int32_t sub_tick = 65536);
     /// Draws the current screen and returns the frame told in its layers (`render::frame`: the
     /// planes under the meshes, the meshes, the planes over them), for an executor to make the

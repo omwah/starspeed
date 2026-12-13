@@ -64,6 +64,7 @@ public:
     twin_renderer(std::unique_ptr<render::two_plane_renderer> kept,
                   std::unique_ptr<render::two_plane_renderer> at_once, frame_check_log& log)
         : kept_(std::move(kept)), at_once_(std::move(at_once)), log_(log) {
+        kept_->set_layers_kept(true);
         at_once_->set_layers_kept(false);
     }
 

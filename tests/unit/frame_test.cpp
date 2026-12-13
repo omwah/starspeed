@@ -133,6 +133,7 @@ TEST(frame, a_renderer_without_planes_tells_its_picture_and_draws_a_layer_at_onc
 
 TEST(frame, without_a_layer_the_frame_is_the_screens_planes) {
     two_plane_renderer r(2, space_of(8, 4));
+    r.set_layers_kept(true);
     r.set_palette(0, ramp());
     r.fill_rect({}, {9}, {1, 1, 2, 2});
     const auto f = r.describe_frame();
@@ -147,6 +148,7 @@ TEST(frame, without_a_layer_the_frame_is_the_screens_planes) {
 
 TEST(frame, a_layer_of_the_screens_pixels_is_kept_and_what_is_drawn_after_is_noted_over_it) {
     two_plane_renderer r(2, space_of(8, 4));
+    r.set_layers_kept(true);
     r.set_palette(0, ramp());
     r.clear(0, 4);
     mesh_layer layer;
@@ -206,6 +208,7 @@ TEST(frame, a_layer_of_the_screens_pixels_is_kept_and_what_is_drawn_after_is_not
 
 TEST(frame, a_layer_not_of_the_screens_pixels_or_with_keeping_off_is_drawn_at_once) {
     two_plane_renderer r(2, space_of(8, 4));
+    r.set_layers_kept(true);
     mesh_layer layer;
     layer.start(8, 4); // (a pixel to a unit: stretched)
     layer.add(dots({{1, 1}}, {1, 1, 1, 255}));
@@ -222,6 +225,7 @@ TEST(frame, a_layer_not_of_the_screens_pixels_or_with_keeping_off_is_drawn_at_on
 TEST(frame, reading_the_screen_or_drawing_what_needs_what_is_under_makes_the_frame_whole) {
     const auto kept_with = [](auto&& then) {
         two_plane_renderer r(1, space_of(6, 6));
+        r.set_layers_kept(true);
         r.set_palette(0, ramp());
         r.clear(0, 5);
         mesh_layer layer;
@@ -258,6 +262,7 @@ TEST(frame, reading_the_screen_or_drawing_what_needs_what_is_under_makes_the_fra
 
 TEST(frame, clearing_the_screen_drops_the_kept_layer_unpainted) {
     two_plane_renderer r(1, space_of(4, 4));
+    r.set_layers_kept(true);
     mesh_layer layer;
     layer.start(4, 4);
     int drawn = 0;
@@ -277,6 +282,7 @@ TEST(frame, random_drawing_over_kept_layers_comes_out_as_drawn_at_once) {
         SCOPED_TRACE(per_unit);
         const int w = 12, h = 9;
         two_plane_renderer kept(per_unit, space_of(w, h)), at_once(per_unit, space_of(w, h));
+        kept.set_layers_kept(true);
         at_once.set_layers_kept(false);
         std::mt19937 random(static_cast<std::uint32_t>(per_unit * 7919));
         const auto pick = [&](int below) {

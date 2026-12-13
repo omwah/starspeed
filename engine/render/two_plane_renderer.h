@@ -122,8 +122,10 @@ public:
                   std::string_view text, unsigned clipping = clip_all) override;
     int text_width(const content::font& font, std::string_view text) const override;
 
-    /// Whether a layer put in with `place_layer` is kept to be drawn with the frame (the default),
-    /// or drawn at once (as `draw_sprite_scaled` draws it). The picture is the same either way.
+    /// Whether a layer put in with `place_layer` is kept to be drawn with the frame, or drawn at
+    /// once (as `draw_sprite_scaled` draws it; the default). The picture is the same either way,
+    /// but keeping costs a clear of the cover notes and a merge on every frame with a layer, so a
+    /// renderer is asked to keep layers only where something is to read the frame's description.
     void set_layers_kept(bool kept);
     bool layers_kept() const { return keep_layers_; }
 
@@ -201,7 +203,7 @@ private:
     content::palette palette_{};
     content::image screen_image_;
 
-    bool keep_layers_ = true;
+    bool keep_layers_ = false;
     /// While a layer is kept: the screen's planes as they were when it was put in (the screen is
     /// then the over planes), the layer, where it goes, the palette then, and the colours waiting.
     bool kept_ = false;
