@@ -2,7 +2,7 @@
 
 #include "core/frame_stages.h"
 #include "platform/gpu.h"
-#include "platform/shaders/mesh_shaders.h"
+#include "platform/shaders/shaders.h"
 
 #include <algorithm>
 #include <cstddef>
