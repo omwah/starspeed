@@ -288,6 +288,7 @@ TEST(FrameMeter, TheExecutorsStagesAreALineOfTheirOwnWithTheShareOfLayersDrawnOn
     for (int n = 0; n < 4; ++n) {
         core::stage_totals gpu;
         gpu.ns[static_cast<std::size_t>(stage::frame_upload)] = 250'000;
+        gpu.ns[static_cast<std::size_t>(stage::frame_compare)] = 1'230'000;
         gpu.ns[static_cast<std::size_t>(stage::frame_compose)] = 30'000;
         gpu.ns[static_cast<std::size_t>(stage::frame_present)] = 10'470'000;
         gpu.cpu_layers = n == 0 ? 1 : 0;
@@ -296,6 +297,7 @@ TEST(FrameMeter, TheExecutorsStagesAreALineOfTheirOwnWithTheShareOfLayersDrawnOn
     }
     const auto text = meter.text_lines("p");
     EXPECT_NE(text.find("\ngpu: up 0.25 comp 0.03 present 10.47\n"), std::string::npos) << text;
+    EXPECT_NE(text.find("\ngpu: rows compared 1.23\n"), std::string::npos) << text;
     EXPECT_NE(text.find(" cpu 25%"), std::string::npos) << text;
     EXPECT_EQ(meter.cpu_layer_percent(), 25);
     for (std::size_t from = 0; from < text.size();) {
@@ -303,7 +305,8 @@ TEST(FrameMeter, TheExecutorsStagesAreALineOfTheirOwnWithTheShareOfLayersDrawnOn
         EXPECT_LE(to - from, 39u) << text.substr(from, to - from);
         from = to + 1;
     }
-    EXPECT_NE(meter.stages_log_line().find("frame upload 0.250, compose 0.030, gpu present 10.470"),
+    EXPECT_NE(meter.stages_log_line().find(
+                  "frame upload 0.250, compose 0.030, gpu present 10.470, row compare 1.230"),
               std::string::npos);
     EXPECT_NE(meter.stages_log_line().find("; cpu layers 25%"), std::string::npos);
 }

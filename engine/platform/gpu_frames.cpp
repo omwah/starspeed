@@ -397,7 +397,9 @@ core::result<void> gpu_frame_executor::compose(SDL_GPUCommandBuffer* cmd,
     const int over_top = meshes ? std::clamp(f.over_top, 0, height) : 0;
     const int over_bottom = meshes ? std::clamp(f.over_bottom, over_top, height) : 0;
 
-    // Which rows changed: each row against what its texture holds.
+    // Which rows changed: each row against what its texture holds (timed on its own: it reads
+    // every row of every plane and its copy each frame).
+    core::stage_scope comparing(core::stage::frame_compare);
     std::vector<upload> ups;
     // (Counted in 64 bits: a picture of the largest size sends more than 32 bits count, and is
     // refused below.)
@@ -472,6 +474,7 @@ core::result<void> gpu_frame_executor::compose(SDL_GPUCommandBuffer* cmd,
         scan(frame_plane::covers, reinterpret_cast<const std::uint8_t*>(f.covers.data()) + top,
              across, 0, width, over_top, over_bottom);
     }
+    comparing.end();
 
     // The palettes: the frame's, and the one the layer was put in under.
     std::array<std::uint8_t, 256 * 2 * 4> palettes{};

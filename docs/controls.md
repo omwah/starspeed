@@ -28,16 +28,17 @@ picture, `rgba` the picture made RGBA for the window (nothing now, except where 
 picture written into the window's texture (an indexed picture's palette lookup is counted here), `present` the texture drawn to the window and presented
 (with vsync on, the wait for the refresh is in it); and the megabytes a frame sent to the GPU and the window's texture (`up`)
 and read back from the GPU (`back`). Where the GPU executor makes the pictures a seventh line, `gpu:`, has its stages: `up`
-the rows of the frame's planes that changed since the frame before (each row compared with what the GPU holds), its
+the rows of the frame's planes that changed since the frame before (found by comparing each row with a copy of what the GPU holds), its
 palettes when they changed and its colours waiting on what is under them, sent to the GPU (the drawing of the layer of
 meshes on the processor or the GPU's read back, where it is not done with the frame, counts in the mesh stages); `comp`
 the passes that make the picture recorded; `present` the window's picture had from the swapchain (with vsync on, the wait
-for the refresh is in it), the picture shown on it with the overlay, and handed to the GPU; the stages of the window's
+for the refresh is in it), the picture shown on it with the overlay, and handed to the GPU. An eighth line,
+`gpu: rows compared`, is the time of that comparing, every row of every plane, which is not counted in `up`. The stages of the window's
 texture (`upload`, `present`) are nothing then, and `blend` is the frame before made whole on the processor where a
 screen draws on it. After the megabytes, `cpu` is the share of those frames whose layer of meshes held a pass drawn on
 the processor (the software painter's, or the mask a body's fade cuts into the layer). With `STARSPEED_TICK_STATS=1` the same stages go to the standard error stream once a
 second, after the ticks' line (`stages, ms a frame: screen 1.204, world 0.312, ...; kB a frame: up 8294, back 8294; cpu
-layers 0%`, the executor's stages named `frame upload`, `compose` and `gpu present`). The
+layers 0%`, the executor's stages named `frame upload`, `compose`, `gpu present` and `row compare`). The
 stages are timed only while the readout or that log is on; otherwise they cost no clock reads.
 The last line says how pictures reach the display: `vsync on` (each waits for the display's refresh, the default), `low
 latency (no vsync)` (Settings, Display, Vsync, or `--vsync low-latency`: they do not wait, and may tear), or `vsync asked, not

@@ -162,12 +162,15 @@ std::string frame_meter::text_lines(std::string_view path) const {
                   at(stage::present));
     out += line;
     // (The GPU executor's stages, where it made the pictures.)
-    const bool executor = st.at(stage::frame_upload) + st.at(stage::frame_compose) +
-                              st.at(stage::frame_present) >
+    const bool executor = st.at(stage::frame_compare) + st.at(stage::frame_upload) +
+                              st.at(stage::frame_compose) + st.at(stage::frame_present) >
                           0;
     if (executor) {
         std::snprintf(line, sizeof line, "\ngpu: up %.2f comp %.2f present %.2f",
                       at(stage::frame_upload), at(stage::frame_compose), at(stage::frame_present));
+        out += line;
+        // (The rows compared, out of `up`: what finding the rows to send costs.)
+        std::snprintf(line, sizeof line, "\ngpu: rows compared %.2f", at(stage::frame_compare));
         out += line;
     }
     std::snprintf(line, sizeof line, "\nMB a frame: up %.2f back %.2f",
