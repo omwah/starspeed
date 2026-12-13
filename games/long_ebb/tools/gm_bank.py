@@ -2,12 +2,13 @@
 """Writes the game's SoundFont, music/ebb.sf2: a General MIDI bank cut down from MuseScore's
 "MS Basic" bank, with a few drums on bank 128 and the three Ebb instruments of bank.py on bank 1.
 
-    python3 tools/gm_bank.py --source "MS Basic.sf3" [out.sf2]
-    python3 tools/gm_bank.py --source "MS Basic.sf3" --plan     what would be kept, and its size
+    python3 tools/gm_bank.py --source "$MS_BASIC" [out.sf2]
+    python3 tools/gm_bank.py --source "$MS_BASIC" --plan        what would be kept, and its size
     python3 tools/gm_bank.py --check [bank.sf2]                    the bank against the reader's rules
 
 The source is MuseScore's "MS Basic.sf3" (MIT; its notice is LICENSE-MS-BASIC.md), at the
-MuseScore repository's commit named in SOURCE_URL; its SHA-256 is checked. What is kept and how
+MuseScore repository's commit named in SOURCE_URL; its SHA-256 is checked. Keep it outside the
+repository ($MS_BASIC is its path; Git ignores *.sf3). What is kept and how
 it is changed is described in tools/audio.md, "The bank": in short, bank 0 programs 0-127 and
 a sparse kit on bank 128 preset 0; one velocity layer (the one a key struck at VELOCITY sounds);
 stereo pairs mixed to one mono sample; neighbouring zones within WIDEST_SPAN keys played by one
@@ -50,8 +51,14 @@ FADE_SECONDS = 0.4       # ...fading out over its last part
 DRUM_MOST_SECONDS = 1.5  # (the kit's cymbals ring longest)
 LATEST_LOOP_END = 0.8    # seconds: a loop ending later is replaced by one ending here...
 NEW_LOOP = 0.4           # ...this long...
-CROSSFADE = 0.15         # ...whose end is faded into what comes before its start
-WIDEST_SPAN = 8          # keys: neighbouring zones within this are played by one sample
+CROSSFADE = 0.06         # ...whose end is faded into what comes before its start
+ALIGN_SECONDS = 0.01     # how far the new loop's start may move to where the join is most alike
+# The source's loops with fewer than 8 frames before them or fewer than 32 in them, kept as
+# they are (single cycles of its chip waves, and two loops of its own): check() allows them.
+SHORT_LOOPS_OF_THE_SOURCE = {b"Xylophone C8", b"Windchimes", b"pulse 4-9", b"square-9", b"sawb-8",
+                             b"sawb-9", b"saw-9", b"Celesta C7"}
+MOST_SWING_DB = 1.5     # a new loop whose loudness strays further from its mean is not made
+WIDEST_SPAN = 8         # keys: neighbouring zones within this are played by one sample
 AFTER_LOOP = 8           # frames of the loop again after its end, for the reader's interpolation
 GAP = 46                 # frames of silence after each sample, as the format asks
 EBB_BANK = 1             # the bank of the three Ebb instruments
@@ -147,10 +154,19 @@ class Source:
         at, _ = self.parts[b"smpl"]
         if s["type"] & COMPRESSED:
             ogg = self.data[at + s["start"]:at + s["end"]]
-            out = subprocess.run(
-                ["sox", "-D", "-t", "ogg", "-", "-t", "f32", "-c", "1", "-"],
-                input=ogg, capture_output=True, check=True).stdout
-            return np.frombuffer(out, dtype="<f4").astype(np.float64)
+            name = s["name"].decode("latin-1")
+            try:
+                done = subprocess.run(
+                    ["sox", "-D", "-t", "ogg", "-", "-t", "f32", "-c", "1", "-"],
+                    input=ogg, capture_output=True)
+            except FileNotFoundError:
+                raise SystemExit("gm_bank.py needs SoX (`sox`, with Ogg Vorbis) to decode the "
+                                 "source's samples, and it is not on the PATH")
+            if done.returncode != 0 or not done.stdout:
+                said = done.stderr.decode("utf-8", "replace").strip()
+                raise SystemExit(f"SoX could not decode the sample {name!r} "
+                                 f"(exit {done.returncode}): {said or 'it said nothing'}")
+            return np.frombuffer(done.stdout, dtype="<f4").astype(np.float64)
         raw = self.data[at + 2 * s["start"]:at + 2 * s["end"]]
         return np.frombuffer(raw, dtype="<i2").astype(np.float64) / 32768.0
 
@@ -403,21 +419,34 @@ def make_sample(source, key, drum):
     loop_end += le_off
     stop = len(x) + end_off
     rate = s["rate"]
+    whole = x
+    new_loop = False
     if looped:
         loop_start, loop_end, new_loop = loop_plan(rate, start_off, loop_start, loop_end)
         first = min(start_off, loop_start)
+        if not first <= loop_start < loop_end <= len(x) or loop_end - loop_start < 2:
+            raise SystemExit(f"sample {s['name']}: its loop lies outside it")
+        if start_off > first:
+            raise SystemExit(f"sample {s['name']}: it starts inside its loop")
+        if new_loop:
+            loop_start = aligned_start(x, loop_start, loop_end, rate, s["root"])
+            first = min(start_off, loop_start)
+            x = level_loop(x, loop_start, loop_end, rate, s["root"])
         x = x[first:loop_end].copy()
         loop_start -= first
         loop_end -= first
-        if not 0 <= loop_start < loop_end <= len(x) or loop_end - loop_start < 2:
-            raise SystemExit(f"sample {s['name']}: its loop lies outside it")
         if new_loop:
             # (The loop's last frames fade into those before its start, so its end runs on
-            # into its start as the sound before the start did.)
+            # into its start as the sound before the start did; both are at one level now, and
+            # the start was moved to where the two are most alike. The fade keeps the power of
+            # the sum, as far as the two are alike.)
             fade = int(CROSSFADE * rate)
-            t = np.linspace(0.0, math.pi / 2, fade)
-            x[loop_end - fade:loop_end] = (x[loop_end - fade:loop_end] * np.cos(t) +
-                                           x[loop_start - fade:loop_start] * np.sin(t))
+            a = x[loop_end - fade:loop_end].copy()
+            b = x[loop_start - fade:loop_start]
+            alike = likeness(a, b)
+            t = np.linspace(0.0, 1.0, fade)
+            norm = np.sqrt((1.0 - t) ** 2 + t ** 2 + 2.0 * (1.0 - t) * t * alike)
+            x[loop_end - fade:loop_end] = (a * (1.0 - t) + b * t) / norm
         up, down = ratio_for(rate, True, loop_end - loop_start, s["root"], drum)
         # (The loop is played on past its end before the rate is changed, so the join stays
         # smooth.)
@@ -428,10 +457,14 @@ def make_sample(source, key, drum):
         new_start = int(round(loop_start * up / down))
         new_end = int(round(loop_end * up / down))
         y = y[:new_end + AFTER_LOOP]
-        if start_off > first:
-            raise SystemExit(f"sample {s['name']}: it starts inside its loop")
-    else:
-        x = x[start_off:stop]
+        swing = None
+        if new_loop:
+            swing = loop_swing(y, new_start, new_end, rate * up / down, s["root"])
+            if swing > MOST_SWING_DB:
+                # (A loop that would still throb is not made: the sample runs to its cut.)
+                looped = False
+    if not looped:
+        x = whole[start_off:stop]
         most = int((DRUM_MOST_SECONDS if drum else MOST_SECONDS) * rate)
         if len(x) > most:
             x = x[:most].copy()
@@ -449,7 +482,75 @@ def make_sample(source, key, drum):
         # (No loop is played; a harmless one is named near the end for readers that ask for one.)
         new_start, new_end = (len(pcm) - 40, len(pcm) - 8) if len(pcm) >= 48 else (0, 0)
     return {"name": s["name"], "pcm": pcm.tobytes(), "frames": len(pcm), "loop": (new_start, new_end),
-            "rate": new_rate, "root": s["root"], "correction": s["correction"]}
+            "rate": new_rate, "root": s["root"], "correction": s["correction"],
+            "looped": looped, "new_loop": new_loop, "swing": swing if looped else None}
+
+
+def likeness(a, b):
+    """The correlation of two stretches of sound, -1 to 1 (0 if either is silent)."""
+    import numpy as np
+    energy = math.sqrt(float(np.dot(a, a)) * float(np.dot(b, b)))
+    return float(np.dot(a, b)) / energy if energy > 0.0 else 0.0
+
+
+def aligned_start(x, loop_start, loop_end, rate, root):
+    """The start of a new loop moved by up to a cycle of its root (at least ALIGN_SECONDS) to
+    where the sound before it is most like the sound before the loop's end, so the faded join
+    neither cancels nor doubles. The first such start, on a tie."""
+    fade = int(CROSSFADE * rate)
+    reach = max(int(ALIGN_SECONDS * rate), int(rate / bank.key_frequency(root)) + 1)
+    a = x[loop_end - fade:loop_end]
+    best, best_start = -2.0, loop_start
+    for start in range(max(fade, loop_start - reach), loop_start + reach + 1):
+        alike = likeness(a, x[start - fade:start])
+        if alike > best:
+            best, best_start = alike, start
+    return best_start
+
+
+def window_for(rate, root):
+    """The frames over which a loudness is measured: 20 ms, or two cycles of a low root."""
+    return max(int(0.02 * rate), int(2.0 * rate / bank.key_frequency(root)))
+
+
+def moving_rms(x, width):
+    """The RMS of `x` over a window of `width` frames centred on each frame."""
+    import numpy as np
+    power = np.concatenate(([0.0], np.cumsum(x * x)))
+    half = width // 2
+    index = np.arange(len(x))
+    low = np.clip(index - half, 0, len(x))
+    high = np.clip(index + half + 1, 0, len(x))
+    return np.sqrt((power[high] - power[low]) / np.maximum(high - low, 1))
+
+
+def level_loop(x, loop_start, loop_end, rate, root):
+    """`x` with its new loop, and the fade before it, held at the level the sound has where the
+    fade begins: a sound dying away through the loop would otherwise rise at every join."""
+    import numpy as np
+    fade = int(CROSSFADE * rate)
+    begin = loop_start - fade
+    level = moving_rms(x, window_for(rate, root))
+    floor = 1e-4
+    target = max(level[begin], floor)
+    gain = target / np.maximum(level[begin:loop_end], floor)
+    out = x.copy()
+    out[begin:loop_end] *= np.clip(gain, 0.25, 4.0)
+    return out
+
+
+def loop_swing(y, loop_start, loop_end, rate, root):
+    """How far, in dB, the loudness of a loop played twice over strays from its mean: the RMS
+    of windows (window_for) a half window apart, against their mean power."""
+    import numpy as np
+    width = window_for(rate, root)
+    played = np.tile(y[loop_start:loop_end], 2)
+    powers = np.array([np.mean(played[i:i + width] ** 2)
+                       for i in range(0, len(played) - width + 1, max(1, width // 2))])
+    mean = float(np.mean(powers))
+    if mean <= 0.0:
+        return 0.0
+    return float(np.max(np.abs(10.0 * np.log10(np.maximum(powers, 1e-20) / mean))))
 
 
 # ---- writing ----
@@ -564,13 +665,24 @@ def build(source, report=None):
         return None
     sample_index = {key: i for i, key in enumerate(keys)}
     samples = [make_sample(source, key, drum_of[key]) for key in keys]
+    swings = sorted(s["swing"] for s in samples if s["swing"] is not None)
+    if any(swing > MOST_SWING_DB for swing in swings):
+        raise SystemExit("a new loop strays more than MOST_SWING_DB from its level")
+    unlooped = sum(1 for s in samples if s["new_loop"] and not s["looped"])
+    if swings:
+        print(f"new loops: {len(swings)} made, the largest straying {swings[-1]:.2f} dB, the "
+              f"median {swings[len(swings) // 2]:.2f} dB; {unlooped} run to their cut instead",
+              file=sys.stderr)
     instrument_index = {index: i for i, index in enumerate(sorted(instruments))}
     out_instruments = []
     for index in sorted(instruments):
         inst = instruments[index]
         zones = [] if inst["global"] is None else [inst["global"]]
         for gens, mods, key in inst["zones"]:
-            zones.append((without(gens, {SAMPLE_ID}) + [(SAMPLE_ID, sample_index[key])], mods))
+            gens = without(gens, {SAMPLE_ID}) + [(SAMPLE_ID, sample_index[key])]
+            if key[6] and not samples[sample_index[key]]["looped"]:
+                gens = without(gens, {SAMPLE_MODES}) + [(SAMPLE_MODES, 0)]
+            zones.append((gens, mods))
         out_instruments.append({"name": inst["name"], "zones": zones})
     out_presets = []
     for p in presets:
@@ -594,7 +706,7 @@ def build(source, report=None):
     info = (
         (b"isng", "EMU8000"),
         (b"INAM", "The Long Ebb General MIDI"),
-        (b"ICOP", "Frank Wen 2000-02, Michael Cowgill 2014-17, S. Christian Collins 2018-20; "
+        (b"ICOP", "Frank Wen 2000-02, Michael Cowgill 2014-17, S. Christian Collins 2018-19; "
                   "Ebb instruments CC0 1.0"),
         (b"ICMT", "Cut down from MuseScore's MS Basic (MIT, see LICENSE-MS-BASIC.md) by "
                   "gm_bank.py: one velocity layer, mono, slower rates, shorter samples, "
@@ -605,11 +717,20 @@ def build(source, report=None):
 
 
 def check(data):
-    """The faults a careful reader would refuse the bank for (bank.py's rules, but an unlooped
-    sample's loop may be anywhere within it, and a sample may run at up to 50,000 Hz)."""
-    faults = [f for f in bank.check(data)
-              if "too little around or within its loop" not in f
-              and "moves a sample's or a loop's end" not in f]
+    """The faults a careful reader would refuse the bank for: bank.py's rules, but the source's
+    own loops named in SHORT_LOOPS_OF_THE_SOURCE, which have fewer than 8 frames before them or
+    fewer than 32 in them (the game's player and FluidSynth play them)."""
+    names = {}
+    source = Source(data)
+    for index, sample in enumerate(source.samples):
+        names[index] = sample["name"]
+    faults = []
+    for fault in bank.check(data):
+        if fault.endswith("has too little around or within its loop"):
+            index = int(fault.split()[1])
+            if names.get(index) in SHORT_LOOPS_OF_THE_SOURCE:
+                continue
+        faults.append(fault)
     return faults
 
 

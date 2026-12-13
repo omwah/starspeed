@@ -3,7 +3,8 @@
 # The effects are made from tools/sfx_design/project.json with the sound-effects skill (tools/sfx_design/README.md):
 # RENDER is a render folder of it. `recordings` names the CC0 field recordings (FSD50K, from Freesound) a file
 # layers, as pack/number and author; tools/audio.md lists them. music/ebb.sf2 is cut down from MuseScore's
-# "MS Basic.sf3" (MIT, LICENSE-MS-BASIC.md), which is not in the repository: tools/gm_bank.py names where it is
+# "MS Basic.sf3" (MIT, LICENSE-MS-BASIC.md), which is kept outside the repository ($MS_BASIC is its path; *.sf3 is
+# ignored by Git): tools/gm_bank.py names where it is
 # downloaded from and checks its SHA-256.
 
 [[file]]
@@ -349,7 +350,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "music/ebb.sf2"
 generator = "tools/gm_bank.py"
-command = "python3 tools/gm_bank.py --source \"MS Basic.sf3\""
+command = "python3 tools/gm_bank.py --source \"$MS_BASIC\""
 inputs = ["tools/bank.py"]
-sha256 = "a7ac24c79e993aa75aa583ae7db745184cded9c840651dd8ad939f096325421d"
+sha256 = "b5edd4b38c9bccbaba6092784c16a0879d1179958149c7a48563015c32b4e9f9"
 licence = "MIT"

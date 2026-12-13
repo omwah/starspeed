@@ -67,9 +67,16 @@ bool is_art_or_audio(const std::string& path, const std::vector<rule>& rules) {
     });
 }
 
+/// The licence a file of the game must be under: CC0 1.0, but the General MIDI bank, cut down from
+/// MuseScore's MS Basic, keeps that bank's MIT licence (see the game's LICENSE). The ledger allows both,
+/// so this is what holds MIT to that one file.
+std::string licence_for(const std::string& path) {
+    return path == "music/ebb.sf2" ? "MIT" : "CC0-1.0";
+}
+
 /// What the provenance check says of the art and audio in `dir` against `ledger`: its problems but the
 /// ones that a file outside the definition is not listed, and the ones that name a file the ledger lists
-/// though it is not art or audio.
+/// though it is not art or audio, or under another licence than licence_for gives.
 std::vector<problem> art_and_audio_problems(const fs::path& dir, const fs::path& ledger) {
     const auto rules = rules_of(dir);
     std::vector<problem> out;
@@ -80,8 +87,12 @@ std::vector<problem> art_and_audio_problems(const fs::path& dir, const fs::path&
     if (const auto* const list = table["file"].as_array())
         for (const auto& item : *list)
             if (const auto* const t = item.as_table())
-                if (const auto path = (*t)["path"].value<std::string>(); path && !is_art_or_audio(*path, rules))
-                    out.push_back({*path, "(file)", "the ledger lists this file, and it is not art or audio"});
+                if (const auto path = (*t)["path"].value<std::string>()) {
+                    if (!is_art_or_audio(*path, rules))
+                        out.push_back({*path, "(file)", "the ledger lists this file, and it is not art or audio"});
+                    if ((*t)["licence"].value_or(std::string()) != licence_for(*path))
+                        out.push_back({*path, "licence", "must be " + licence_for(*path)});
+                }
     return out;
 }
 
@@ -166,5 +177,31 @@ TEST(long_ebb_pack, asks_of_a_ledger_the_art_and_audio_and_not_the_other_files) 
     EXPECT_TRUE(std::ranges::any_of(found, [](const problem& p) {
         return p.file == "README.md" && p.what == "the ledger lists this file, and it is not art or audio";
     })) << told(found);
+
+    // MIT, though the ledger allows it, is the General MIDI bank's alone: on any other file it is told,
+    // and so is the bank under another licence.
+    const std::string both = "[ledger]\nversion = 1\nallowed = [\"CC0-1.0\", \"MIT\"]\n";
+    write(dir / "tools/art_and_audio.toml", "[[rule]]\ndirectory = \"pictures\"\nextensions = [\".png\"]\n"
+                                            "[[rule]]\ndirectory = \"music\"\nextensions = [\".sf2\"]\n");
+    write(dir / "music/ebb.sf2", "a");
+    const auto bank = [](std::string_view licence) {
+        return "[[file]]\npath = \"music/ebb.sf2\"\ngenerator = \"by hand\"\nlicence = \"" + std::string(licence) +
+               "\"\nsha256 = \"ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb\"\n";
+    };
+    write(dir / "ASSETS.toml", both + listed + bank("MIT"));
+    found = art_and_audio_problems(dir, dir / "ASSETS.toml");
+    EXPECT_TRUE(found.empty()) << told(found);
+    std::string elsewhere = listed;
+    elsewhere.replace(elsewhere.find("CC0-1.0"), 7, "MIT");
+    write(dir / "ASSETS.toml", both + elsewhere + bank("MIT"));
+    found = art_and_audio_problems(dir, dir / "ASSETS.toml");
+    ASSERT_EQ(found.size(), 1u) << told(found);
+    EXPECT_EQ(found[0].file, "pictures/a.png");
+    EXPECT_EQ(found[0].place, "licence");
+    write(dir / "ASSETS.toml", both + listed + bank("CC0-1.0"));
+    found = art_and_audio_problems(dir, dir / "ASSETS.toml");
+    ASSERT_EQ(found.size(), 1u) << told(found);
+    EXPECT_EQ(found[0].file, "music/ebb.sf2");
+    EXPECT_EQ(found[0].place, "licence");
     fs::remove_all(dir);
 }

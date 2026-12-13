@@ -274,41 +274,40 @@ TEST(long_ebb, its_general_midi_bank_plays_every_program_the_kit_and_the_ebb_ins
     EXPECT_LT(bank->size(), 25u * 1000u * 1000u) << "the bank is kept small";
     ASSERT_TRUE(audio::check_soundfont(*bank));
 
-    // Each of the 128 programs strikes middle C for a second (at the default tempo, 960 ticks)
-    // and rests one; then the kit's 17 keys on channel 10, one each second.
+    // Each of the 128 programs strikes middle C, and each of the kit's 17 keys is struck on channel 10,
+    // each on a player of its own, so no note's release reaches another's. A program the bank lacked
+    // would play as the player's first preset, program 0, so every other program must sound unlike it.
     constexpr int kit[] = {35, 36, 38, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 57, 59};
     constexpr int rate = 22050;
-    formats::midi_track track;
-    for (int program = 0; program < 128; ++program) {
-        const auto at = static_cast<std::uint32_t>(program * 1920);
-        track.channel(at, 0xC0, 0, program);
-        track.channel(at, 0x90, 0, 60, 80);
-        track.channel(at + 960, 0x80, 0, 60, 0);
-    }
-    const std::uint32_t drums_at = 128 * 1920;
-    for (std::size_t i = 0; i < std::size(kit); ++i) {
-        const auto at = drums_at + static_cast<std::uint32_t>(i * 960);
-        track.channel(at, 0x90, 9, kit[i], 80);
-        track.channel(at + 480, 0x80, 9, kit[i], 0);
-    }
-    const std::vector<formats::midi_track> tracks{track};
-    const auto song = formats::decode_midi(
-        formats::encode_midi(480, tracks, drums_at + static_cast<std::uint32_t>(std::size(kit)) * 960));
-    ASSERT_TRUE(song) << song.error().message;
-    const auto clip = audio::render_midi(*song, *bank, rate);
-    ASSERT_TRUE(clip) << clip.error().message;
-    // (The loudest sample of a stretch of the render, in frames.)
-    const auto peak = [&](std::size_t from, std::size_t count) {
+    const auto struck = [&](int channel, int program, int key) {
+        formats::midi_track part;
+        part.channel(0, 0xC0, channel, program);
+        part.channel(0, 0x90, channel, key, 80);
+        part.channel(480, 0x80, channel, key, 0);
+        const std::vector<formats::midi_track> one{part};
+        const auto note = formats::decode_midi(formats::encode_midi(480, one, 960));
+        if (!note)
+            return std::vector<std::int16_t>{};
+        const auto out = audio::render_midi(*note, *bank, rate);
+        return out ? out->samples : std::vector<std::int16_t>{};
+    };
+    const auto loudest = [](const std::vector<std::int16_t>& samples) {
         int most = 0;
-        for (std::size_t i = from * 2; i < (from + count) * 2 && i < clip->samples.size(); ++i)
-            most = std::max(most, std::abs(static_cast<int>(clip->samples[i])));
+        for (const auto s : samples)
+            most = std::max(most, std::abs(static_cast<int>(s)));
         return most;
     };
-    for (int program = 0; program < 128; ++program)
-        EXPECT_GT(peak(static_cast<std::size_t>(program) * 2 * rate, rate), 300)
-            << "program " << program << " is not heard";
-    for (std::size_t i = 0; i < std::size(kit); ++i)
-        EXPECT_GT(peak(256u * rate + i * rate, rate / 2), 300) << "drum key " << kit[i];
+    const auto piano = struck(0, 0, 60);
+    EXPECT_GT(loudest(piano), 300) << "program 0 is not heard";
+    for (int program = 1; program < 128; ++program) {
+        const auto note = struck(0, program, 60);
+        EXPECT_GT(loudest(note), 300) << "program " << program << " is not heard";
+        EXPECT_NE(note, piano) << "program " << program << " plays as program 0";
+    }
+    for (const int key : kit)
+        EXPECT_GT(loudest(struck(9, 0, key)), 300) << "drum key " << key;
+    // (And a key the kit does not have is silent: the check above can fail.)
+    EXPECT_EQ(loudest(struck(9, 0, 39)), 0) << "key 39, a hand clap, is not in the kit";
 
     // A piece in the title's manner: pan flute, strings, harp, contrabass and crystal at once;
     // each is heard alone, and together they stay below full scale.
@@ -316,9 +315,9 @@ TEST(long_ebb, its_general_midi_bank_plays_every_program_the_kit_and_the_ebb_ins
         formats::midi_track part;
         part.channel(0, 0xC0, channel, program);
         for (std::uint32_t at = 0; at < 3840; at += 480) {
-            const int struck = key + static_cast<int>(at / 480 % 3) * 4;
-            part.channel(at, 0x90, channel, struck, 96);
-            part.channel(at + 440, 0x80, channel, struck, 0);
+            const int pitch = key + static_cast<int>(at / 480 % 3) * 4;
+            part.channel(at, 0x90, channel, pitch, 96);
+            part.channel(at + 440, 0x80, channel, pitch, 0);
         }
         return part;
     };
@@ -330,11 +329,8 @@ TEST(long_ebb, its_general_midi_bank_plays_every_program_the_kit_and_the_ebb_ins
     const auto piece = audio::render_midi(*together, *bank, rate);
     ASSERT_TRUE(piece) << piece.error().message;
     EXPECT_EQ(piece->frames(), static_cast<std::size_t>(4 * rate));
-    int loudest = 0;
-    for (const auto s : piece->samples)
-        loudest = std::max(loudest, std::abs(static_cast<int>(s)));
-    EXPECT_GT(loudest, 1000);
-    EXPECT_LT(loudest, 32767);
+    EXPECT_GT(loudest(piece->samples), 1000);
+    EXPECT_LT(loudest(piece->samples), 32767);
     for (std::size_t second = 0; second < 4; ++second) {
         int most = 0;
         for (std::size_t i = second * 2 * rate; i < (second + 1) * 2 * rate; ++i)

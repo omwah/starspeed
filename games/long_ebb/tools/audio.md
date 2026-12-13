@@ -17,7 +17,7 @@ From this game's directory:
 
     python3 tools/sfx_design/ship.py RENDER   # audio/<effect>.wav from a render of tools/sfx_design/project.json
                                               # (how to render it: tools/sfx_design/README.md)
-    python3 tools/gm_bank.py --source "MS Basic.sf3"   # music/ebb.sf2 (the source: see *The bank*)
+    python3 tools/gm_bank.py --source "$MS_BASIC"      # music/ebb.sf2 ($MS_BASIC: the source, see *The bank*)
     python3 tools/tune.py                     # music/ebb.mid
     python3 tools/tune.py --render            # audio/ebb.wav
     python3 tools/tune.py --check             # the tune's rules and note counts
@@ -208,7 +208,7 @@ in a game that has `effect.drive.run`:
   loudness of the whole are in the bank's samples (`level` in `bank.py`), because players differ in how they turn
   key strength and a bank's attenuation into loudness.
 
-## The bank (`music/ebb.sf2`, 24,126,368 bytes)
+## The bank (`music/ebb.sf2`, 24,875,526 bytes)
 
 A General MIDI bank, so that the music written for the MT-32 and given a General MIDI version can be played by
 everyone else, and the placeholder tune's three instruments beside it. 132 presets, 173 instruments, 828 mono
@@ -226,12 +226,13 @@ everyone else, and the placeholder tune's three instruments beside it. 132 prese
   the zone gives the loudness envelope and the loop mode). `music/ebb.mid` selects bank 1 (controller 0) before
   its programs. A player without bank 1 plays bank 0's programs 0 to 2 instead, as a General MIDI player would.
 
-**The source.** MuseScore's "MS Basic.sf3" (MuseScore_General_HQ 0.2, after FluidR3Mono and FluidR3), at
+**The source.** MuseScore's "MS Basic.sf3" (MuseScore_General 0.2, a scaled-down MuseScore_General_HQ, after FluidR3Mono and FluidR3), at
 MuseScore's commit 32f0a26e5b70d784a891a3637f32124431abed6f,
 <https://raw.githubusercontent.com/musescore/MuseScore/32f0a26e5b70d784a891a3637f32124431abed6f/share/sound/MS%20Basic.sf3>,
 51,278,610 bytes, SHA-256 `5ea2375e8bd7d8e71def1036978c1621e85b66934169b6a2744b27b9b3c2d99c` (`gm_bank.py` refuses
 another). It is under the MIT licence; its notice, `MS Basic_License.md` from the same commit, is
-`LICENSE-MS-BASIC.md` here, unchanged, and must go with every copy of the bank. The source is not in the repository.
+`LICENSE-MS-BASIC.md` here, unchanged, and must go with every copy of the bank. The source is not in the repository: download it
+to a folder outside it (`$MS_BASIC` above is its path; Git ignores `*.sf3` all the same, so that it is never added).
 Its samples are Ogg Vorbis (an SF3 bank), which the game cannot read; `gm_bank.py` decodes them with SoX.
 
 **What `gm_bank.py` changes** (the numbers are at its top), to bring 467 MB of 16-bit samples down to 24 MB:
@@ -248,24 +249,43 @@ Its samples are Ogg Vorbis (an SF3 bank), which the game cannot read; `gm_bank.p
   22,050 or below, one whose root key is below C3 (48) to 16,000 or below, the kit's to 32,000 or below; a loop
   shorter than 2,000 frames keeps its rate, so its length in frames stays whole. A loop is played on past its end
   before resampling, so its join stays smooth.
-- Shorter samples: a looped sample is cut 8 frames after its loop; a loop ending later than 0.8 s after the sample's
-  start is replaced by one of 0.4 s ending there, whose last 0.15 s fade into the 0.15 s before its start (465 of
-  720 looped samples). An unlooped sample is cut at 1.5 s, fading out over its last 0.4 s. A loop that played on
-  into release only (mode 3) now loops on through the release.
+- Shorter samples: a looped sample is cut 8 frames after its loop. A loop ending later than 0.8 s after the
+  sample's start (465 of 720 looped samples) is replaced by one of about 0.4 s ending there, made so that it cannot
+  throb: its start is moved, by up to 10 ms or a cycle of the root, to where the 60 ms before it are most like the
+  60 ms before its end; from the fade's start to the loop's end the sound is held at the level it has where the fade
+  begins (divided by its own RMS over 20 ms or two cycles of the root, whichever is longer, centred on each frame),
+  so a sound dying away no longer falls through the loop and rises at the join; and the last 60 ms fade into the
+  60 ms before the start, keeping the power of the sum as far as the two are alike. Each new loop, played twice
+  over, is then measured in windows of that length, half a window apart: a loop whose window strays more than
+  1.5 dB from the loop's mean power is not made, and the sample runs to its cut like an unlooped one (30 samples);
+  the script stops if a made loop strays further. Of the 435 new loops made, the median stray is 0.31 dB and the
+  largest 1.49 dB (measured as a reviewer did, in 50 ms windows: median 0.19 dB, none over 3 dB, largest 2.29 dB;
+  the first version's 0.4 s loops, faded over 0.15 s with no levelling, had a median of 2.3 dB, 145 over 3 dB and
+  22 over 6 dB, the piano's up to 11 dB, and throbbed). An unlooped sample is cut at 1.5 s, fading out over its
+  last 0.4 s. A loop that played on into release only (mode 3) now loops on through the release.
 - Sample start and loop offsets of the zones are applied to the samples themselves; the other generators, the
   modulators and the samples' root keys and pitch corrections are kept.
 
-`python3 tools/gm_bank.py --source "MS Basic.sf3" --plan` lists each preset's samples and bytes before making it.
+`python3 tools/gm_bank.py --source "$MS_BASIC" --plan` lists each preset's samples and bytes before making it.
 
 **Levels.** The samples keep the source's levels. FluidSynth plays an SF3 bank's samples louder than they are, since
 it scales each decoded sample to full scale, so the source through FluidSynth sounds 2 to 8 dB louder, program by
 program, than this bank. Without that scaling (the source made into an SF2 by the same script with no resampling),
-a note of each program at velocity 80 on this bank is within 1 dB of it but for program 113 (Agogo, -2 dB), and the
+a note of each program at velocity 80 on this bank is within 1 dB of it but for programs 113 (Agogo, -2 dB) and 124
+(Telephone, -1.5 dB), and the
 kit's hi-hats and cymbals are up to 2 dB quieter (their highest frequencies are gone).
 
+**Time.** The game reads the bank once, and plays each MIDI file through it once, when first asked for, keeping the
+result. Measured in a Release build on the development machine (the game's `render_midi` alone, three runs): the
+synthesiser reads and checks the bank in about 25 ms (it does so again for each file played, which is not worth
+keeping across files), `music/ebb.mid` (70 s) takes 73 ms in all (54 ms on the three-instrument bank) and the title
+theme's General MIDI file (48 s) 87 ms. So the title's start costs about 0.1 s of rendering on the calling thread, and
+reading 24 MB from disk.
+
 **Proved by the test** `long_ebb.its_general_midi_bank_plays_every_program_the_kit_and_the_ebb_instruments`: the game's
-own SoundFont check accepts the bank, it is under 25 MB, and through the game's MIDI player every one of the 128
-programs and the 17 keys of the kit is heard, a piece of five parts in the title's manner (programs 75, 49, 46, 43
+own SoundFont check accepts the bank, it is under 25 MB, and through the game's MIDI player, each note on a player
+of its own, every one of the 128 programs is heard and none plays as program 0 (as a program the bank lacked would),
+each of the kit's 17 keys is heard and a key it lacks (39) is silent, a piece of five parts in the title's manner (programs 75, 49, 46, 43
 and 98 at once) sounds every second and stays below full scale, and bank 1's three instruments sound and are not bank
 0's pianos. Nobody has listened to the bank: how the thinned keys, the new loops and the cut samples sound is not
 known.

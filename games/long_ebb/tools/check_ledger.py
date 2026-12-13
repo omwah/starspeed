@@ -95,6 +95,8 @@ def check_assets():
             problems.append(path + ": says nothing of what made it")
         if entry.get("licence") not in allowed:
             problems.append(path + ": licence is not one the ledger allows")
+        elif entry.get("licence") != LICENCES.get(path, "CC0-1.0"):
+            problems.append("%s: licence is not %s" % (path, LICENCES.get(path, "CC0-1.0")))
     for path in art_and_audio.files(ROOT):
         if path not in listed:
             problems.append(path + ": art or audio, and not listed")

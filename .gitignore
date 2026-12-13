@@ -2,3 +2,5 @@ build*/
 vcpkg_installed/
 .cache/
 compile_commands.json
+# The source bank tools/gm_bank.py of the Long Ebb reads (51 MB, downloaded by whoever rebuilds the bank)
+*.sf3
