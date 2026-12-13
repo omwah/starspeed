@@ -103,9 +103,12 @@ always skipped there, without a word, and the next source is tried.
   centred, and then the messages the file sends on that channel after its start (not at time 0) and before its
   first note (program changes, controllers such as volume and pan, pitch bends) are sent again, so a pass starts
   as the first did. Not reset: a volume or pan that the file changes later but never sets before the channel's
-  first note (set it near the start if the loop is to restore it), and anything set by system-exclusive messages
-  (timbres, reverb, part settings, channel assignments), which are not sent again: put such setup at the very
-  start of the file, where the synthesiser's reset leaves everything as the file finds it on the first pass only.
+  first note (set it near the start if the loop is to restore it), and anything a system-exclusive message of the
+  file set after the start of the pass (timbres, reverb, part settings, channel assignments): the seam itself sends
+  no system-exclusive message and the synthesiser is not reset between passes. The file plays again from its first
+  event, so its own messages at time 0, system-exclusive ones included, are sent again at each pass (a reverb or
+  timbre setup at the start of the file is repeated, with the same values, which does no harm), and a
+  system-exclusive message later in the file is sent again each time the pass reaches it.
   So a file that fades with controller 7 and loops should set controller 7 before its first note.
 - **Time.** The tune keeps its own tempo in the time of the audio that is rendered, not the game's ticks: a slow
   frame or a stall of the game does not make the music late or leave a gap, and each message reaches the synthesiser
