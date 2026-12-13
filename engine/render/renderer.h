@@ -12,6 +12,9 @@
 namespace starspeed::render {
 
 using page_id = int;
+
+class mesh_layer;
+struct frame;
 using color_index = std::uint8_t;
 
 /// How a drawn colour combines with what is already there. The original's
@@ -133,6 +136,17 @@ public:
                           std::string_view text, unsigned clipping = clip_all) = 0;
     /// Width in pixels `text` would occupy (colour codes take no space).
     virtual int text_width(const content::font& font, std::string_view text) const = 0;
+
+    // --- layers ---
+    /// Puts the frame's meshes over what is on the screen so far, as
+    /// `draw_sprite_scaled(v, x, y, w, h, layer.picture())` draws them (the default does that):
+    /// what is drawn after goes over them. A renderer may keep the layer's passes to be drawn
+    /// with the frame (see `describe_frame`); it may then exchange the layer for another, which
+    /// the caller starts again before it draws on it.
+    virtual void place_layer(const view& v, int x, int y, int w, int h, mesh_layer& layer);
+    /// The frame drawn so far, told in its layers (`render::frame`, in render/frame.h): good until
+    /// the renderer draws again. The default tells the screen's picture alone.
+    virtual frame describe_frame();
 
     // --- output ---
     /// The screen as an indexed image with the current palette attached: the picture to be shown,

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "render/frame.h"
 #include "render/renderer.h"
 
 #include <cstddef>
@@ -121,6 +122,17 @@ public:
                   std::string_view text, unsigned clipping = clip_all) override;
     int text_width(const content::font& font, std::string_view text) const override;
 
+    /// Whether a layer put in with `place_layer` is kept to be drawn with the frame (the default),
+    /// or drawn at once (as `draw_sprite_scaled` draws it). The picture is the same either way.
+    void set_layers_kept(bool kept);
+    bool layers_kept() const { return keep_layers_; }
+
+    /// Keeps the layer (exchanging it for the one it kept before) when it is of the screen's
+    /// pixels where it goes, else draws it at once.
+    void place_layer(const view& v, int x, int y, int w, int h, mesh_layer& layer) override;
+    /// The screen's planes, and when a layer is kept, the layer, its place and the over planes.
+    frame describe_frame() override;
+
     /// The screen composited: an RGBA picture of the space times `pixels_per_unit`.
     const content::image& screen_image() override;
     /// The screen a pixel to a unit (each unit's top-left pixel): an indexed picture with the
@@ -144,6 +156,10 @@ private:
         int units_w = 0, units_h = 0; ///< in units
         int width = 0, height = 0;    ///< in pixels
         std::vector<std::uint8_t> index, indexed, rgba;
+        /// The over planes' note of each pixel (empty on any other page), and the rows that may
+        /// hold anything (`cover_top` to `cover_bottom - 1`).
+        std::vector<cover> covers;
+        int cover_top = 0, cover_bottom = 0;
     };
     page_data& page(page_id id);
     const page_data& page(page_id id) const;
@@ -160,6 +176,20 @@ private:
     /// Lays colour `c` (r, g, b, a) over pixel (x, y) of `pg`: a clear one leaves it, an opaque
     /// one replaces it, one between blends with what the pixel shows now.
     void blend_pixel(page_data& pg, int x, int y, const std::uint8_t* c);
+    /// The same for pixel `i` (row-major) of row `y`, inside the page; `c` not clear.
+    void blend_at(page_data& pg, std::size_t i, int y, const std::uint8_t* c);
+    /// Notes on over planes that pixel `i` of row `y` took its index and mark, or all of itself.
+    static void took_index(page_data& pg, std::size_t i, int y);
+    static void took_whole(page_data& pg, std::size_t i, int y);
+    static void note_row(page_data& pg, int y);
+
+    /// Makes the frame whole if a layer is kept: the layer drawn and laid on the under planes, the
+    /// over planes laid on them, and they the screen again.
+    void settle();
+    /// Drops a kept layer and what was drawn over it: the screen is the under planes again.
+    void discard();
+    /// Whether a layer is kept and the screen is `page`.
+    bool keeping(page_id page) const { return kept_ && page == 0; }
     /// A view told in pixels: its origin and extents times `k_`.
     view fine(const view& units) const;
 
@@ -170,6 +200,17 @@ private:
     std::vector<std::unique_ptr<page_data>> pages_; // null = destroyed; index 0 is the screen
     content::palette palette_{};
     content::image screen_image_;
+
+    bool keep_layers_ = true;
+    /// While a layer is kept: the screen's planes as they were when it was put in (the screen is
+    /// then the over planes), the layer, where it goes, the palette then, and the colours waiting.
+    bool kept_ = false;
+    std::unique_ptr<page_data> under_;
+    std::unique_ptr<page_data> spare_; ///< the over planes, kept between frames
+    mesh_layer layer_;
+    layer_place layer_at_{};
+    content::palette layer_palette_{};
+    std::vector<pending_blend> blends_;
 };
 
 } // namespace starspeed::render

@@ -1,0 +1,176 @@
+#pragma once
+/// A frame as the screens drew it, told in its layers: what was on the screen when the meshes were
+/// put in (the under planes), the meshes (a layer of them, with the painters' passes still to be
+/// drawn on it), and what was drawn after them (the over planes, with what each of their pixels
+/// holds). An executor makes the picture of it: the software executor here makes the picture the
+/// two-plane renderer makes, byte for byte.
+
+#include "content/content.h"
+#include "render/gpu_surface.h"
+#include "render/renderer.h"
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <functional>
+#include <optional>
+#include <span>
+#include <vector>
+
+namespace starspeed::render {
+
+/// The meshes of a frame: an RGBA picture of the page's pixels, clear (alpha 0) where no mesh is,
+/// and the passes still to be drawn on it. A painter appends a pass (its draws as a GPU takes them,
+/// and how it is drawn); the passes are drawn on the picture in the order they came, each once,
+/// when the picture is asked for.
+class mesh_layer {
+public:
+    struct pass;
+    /// Draws a pass on the layer's pixels (`width` x `height`, four bytes a pixel), as the painter
+    /// that made it draws. `depth` is room it may use (it sizes it itself).
+    using painting = std::function<void(const pass& self, std::uint8_t* rgba, int width, int height,
+                                        std::vector<float>& depth)>;
+    struct pass {
+        rect scissor{};              ///< the pixels of the layer it draws in
+        std::vector<gpu_draw> draws; ///< what a GPU draws for it (none: it is drawn on the CPU)
+        painting paint;
+    };
+
+    /// Makes it `width` x `height` pixels (none below 0), clear, with no passes. Its memory is
+    /// kept, so that a layer started each frame is not made anew.
+    void start(int width, int height);
+    int width() const { return picture_.width; }
+    int height() const { return picture_.height; }
+    /// Its pixels as they are now, for a painter that draws on them at once (null when it has
+    /// none).
+    std::uint8_t* pixels() { return picture_.pixels.empty() ? nullptr : picture_.pixels.data(); }
+
+    /// Adds a pass, to be drawn after those added before it.
+    void add(pass p) { passes_.push_back(std::move(p)); }
+    /// The passes not yet drawn, in order.
+    std::span<const pass> passes() const { return passes_; }
+
+    /// The picture with every pass drawn on it.
+    const content::image& picture();
+    /// The same picture into `out`; this layer is left as it is (its passes are drawn again, on
+    /// the copy).
+    void paint_into(content::image& out) const;
+
+private:
+    content::image picture_;
+    std::vector<pass> passes_;
+    std::vector<float> depth_;
+};
+
+/// What has been drawn on a pixel of the over planes since the meshes were put in.
+enum class cover : std::uint8_t {
+    none = 0,              ///< nothing: it shows what is under it
+    index = 1,             ///< its index and mark (its colour is what is under it)
+    blends = 2,            ///< only colours laid partly over it: they wait for what is under it
+    blends_then_index = 3, ///< colours laid partly over it, then its index and mark
+    whole = 4,             ///< its index, mark and colour
+};
+
+/// A colour laid partly over a pixel of the over planes that held nothing of its own: it is
+/// blended with what is under it once that is known.
+struct pending_blend {
+    std::size_t at = 0;                 ///< the pixel, row-major
+    std::array<std::uint8_t, 4> rgba{}; ///< the colour and its coverage (1 to 254)
+};
+
+/// Where a layer of meshes lands on a page: the part of it that falls on the page.
+struct layer_place {
+    int x = 0, y = 0;           ///< the page's pixel the part's first pixel lands on
+    int from_x = 0, from_y = 0; ///< the part's first pixel in the layer
+    int w = 0, h = 0;           ///< the part's size, in pixels
+};
+
+/// Three planes of a page at its pixels: a palette index a pixel, a mark a pixel (1: it shows its
+/// index, 0: its colour), and four bytes of colour a pixel.
+struct plane_view {
+    std::span<const std::uint8_t> index, marks, rgba;
+};
+
+/// A frame as a renderer describes it: good until the renderer draws again.
+struct frame {
+    int width = 0, height = 0; ///< in pixels
+    /// The whole picture, from a renderer that keeps no planes (the indexed renderer): nothing else
+    /// is told then.
+    const content::image* picture = nullptr;
+    content::palette palette{}; ///< what the index planes are shown in
+    /// The screen's planes: all of it when no meshes were put in, else as it was when they were.
+    plane_view under;
+    /// The meshes and where they go (none: under is the whole frame), and the palette in force
+    /// when they were put in (a partly clear pixel of them is blended with what it shows then).
+    const mesh_layer* meshes = nullptr;
+    layer_place meshes_at{};
+    content::palette meshes_palette{};
+    /// What was drawn after the meshes, with what each pixel holds and the colours waiting to be
+    /// laid on what is under them (in the order drawn). Only rows `over_top` to `over_bottom - 1`
+    /// hold anything.
+    plane_view over;
+    std::span<const cover> covers;
+    std::span<const pending_blend> blends;
+    int over_top = 0, over_bottom = 0;
+};
+
+/// The three planes of a page to be written, `width` x `height` pixels.
+struct plane_refs {
+    std::uint8_t* index = nullptr;
+    std::uint8_t* marks = nullptr;
+    std::uint8_t* rgba = nullptr;
+    int width = 0, height = 0;
+};
+
+/// Lays colour `c` (r, g, b, a; a not 0) over a pixel of planes: an opaque one replaces it, one
+/// partly clear is blended with what it shows now (its index in `pal`, or its colour); the pixel
+/// then shows its colour.
+void blend_into(std::uint8_t& index, std::uint8_t& mark, std::uint8_t* rgba, const std::uint8_t* c,
+                const content::palette& pal);
+
+/// The place of a layer `layer_w` x `layer_h` pixels drawn with its top-left at pixel (`x`, `y`)
+/// of the window `fine` (told in pixels: its origin, and its extent from there; sized), on a page
+/// `page_w` x `page_h`. None where none of it is inside the window; a part of no pixels where what
+/// is inside lies off the page.
+std::optional<layer_place> place_of_layer(const view& fine, int x, int y, int layer_w, int layer_h,
+                                          int page_w, int page_h);
+
+/// Calls `lay(at, y, colour)` for each pixel of `layer` (RGBA) that `place` puts on a page
+/// `page_w` pixels across and that has any coverage: `at` the page's pixel (row-major), `y` its
+/// row, `colour` the layer's four bytes. Rows top to bottom, each left to right.
+template <class Lay>
+void for_layer_pixels(const content::image& layer, const layer_place& place, int page_w,
+                      Lay&& lay) {
+    for (int r = 0; r < place.h; ++r) {
+        const int py = place.y + r;
+        const std::uint8_t* src =
+            layer.pixels.data() +
+            (static_cast<std::size_t>(place.from_y + r) * static_cast<std::size_t>(layer.width) +
+             static_cast<std::size_t>(place.from_x)) *
+                4;
+        const std::size_t row = static_cast<std::size_t>(py) * static_cast<std::size_t>(page_w) +
+                                static_cast<std::size_t>(place.x);
+        for (int n = 0; n < place.w; ++n, src += 4)
+            if (src[3] != 0)
+                lay(row + static_cast<std::size_t>(n), py, src);
+    }
+}
+
+/// Lays the over planes of `f` on `page` (the frame's under planes with its meshes on them): the
+/// colours waiting there are blended with what is under them, in the order they were drawn, in the
+/// frame's palette; then what each pixel holds of its own is written.
+void merge_over(const plane_refs& page, const frame& f);
+
+/// Planes `width` x `height` composited into `out` (kept in place: resized, not made again): each
+/// pixel in its palette colour or its own, opaque; black where the planes hold no pixel (they may
+/// be shorter than the frame).
+void composite_planes(int width, int height, std::span<const std::uint8_t> index,
+                      std::span<const std::uint8_t> marks, std::span<const std::uint8_t> rgba,
+                      const content::palette& pal, content::image& out);
+
+/// The software executor: the picture of `f` into `out`, as the renderer that described it would
+/// make it (copies of the under planes, the meshes painted and laid on them, the over planes laid
+/// over that, composited). The frame and its meshes are left as they are.
+void execute_software(const frame& f, content::image& out);
+
+} // namespace starspeed::render

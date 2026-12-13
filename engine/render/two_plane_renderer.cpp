@@ -23,11 +23,6 @@ std::size_t at(int x, int y, int width) {
            static_cast<std::size_t>(x);
 }
 
-/// One channel of `top` laid over `under` with coverage `alpha` (0..255), rounded.
-std::uint8_t mix(int top, int under, int alpha) {
-    return static_cast<std::uint8_t>((top * alpha + under * (255 - alpha) + 127) / 255);
-}
-
 } // namespace
 
 std::size_t frame_planes::pixel_count() const {
@@ -35,51 +30,6 @@ std::size_t frame_planes::pixel_count() const {
                       static_cast<std::size_t>(std::max(0, height));
     return std::min({size, index.size(), indexed.size(), rgba.size() / 4});
 }
-
-namespace {
-
-/// The palette as 32-bit pixels (red, green, blue, opaque, in that order in memory), to be looked
-/// up a pixel at a time.
-std::array<std::uint32_t, 256> palette_pixels(const content::palette& pal) {
-    std::array<std::uint32_t, 256> table;
-    for (std::size_t c = 0; c < table.size(); ++c) {
-        const auto colour = pal.colors[c];
-        const std::uint8_t bytes[4] = {colour.r, colour.g, colour.b, 255};
-        std::memcpy(&table[c], bytes, sizeof bytes);
-    }
-    return table;
-}
-
-/// The planes of a `width` x `height` frame composited into `out`, kept in place (resized, not
-/// made again): each pixel in its palette colour or its own, opaque; black where the planes hold
-/// no pixel (they may be shorter than the frame).
-void composite_planes(int width, int height, std::span<const std::uint8_t> index,
-                      std::span<const std::uint8_t> indexed, std::span<const std::uint8_t> rgba,
-                      const content::palette& pal, content::image& out) {
-    out.width = std::max(0, width);
-    out.height = std::max(0, height);
-    out.format = content::pixel_format::rgba8;
-    out.pal.reset();
-    const auto total = static_cast<std::size_t>(out.width) * static_cast<std::size_t>(out.height);
-    out.pixels.resize(total * 4);
-    const auto count = std::min({total, index.size(), indexed.size(), rgba.size() / 4});
-    const auto table = palette_pixels(pal);
-    auto* dst = out.pixels.data();
-    for (std::size_t i = 0; i < count; ++i) {
-        if (indexed[i]) {
-            std::memcpy(dst + i * 4, &table[index[i]], 4);
-        } else {
-            std::memcpy(dst + i * 4, rgba.data() + i * 4, 4);
-            dst[i * 4 + 3] = 255;
-        }
-    }
-    for (std::size_t i = count; i < total; ++i) {
-        const std::uint8_t black[4] = {0, 0, 0, 255};
-        std::memcpy(dst + i * 4, black, sizeof black);
-    }
-}
-
-} // namespace
 
 void frame_planes::composite_into(content::image& out) const {
     composite_planes(width, height, index, indexed, rgba, pal, out);
@@ -111,6 +61,7 @@ void two_plane_renderer::begin_frame(const core::layout_space& space) {
     const int wanted = rule_ ? std::clamp(rule_(space), 1, max_pixels_per_unit) : k_;
     if (wanted == k_ && std::max(0, space.width) == width_ && std::max(0, space.height) == height_)
         return;
+    discard();
     const int before = k_;
     k_ = wanted;
     try {
@@ -190,6 +141,9 @@ void two_plane_renderer::destroy_page(page_id id) {
 }
 
 void two_plane_renderer::clear(page_id id, color_index color) {
+    // (All of the screen is written: what was kept under it is of no more use.)
+    if (keeping(id))
+        discard();
     auto& pg = page(id);
     std::fill(pg.index.begin(), pg.index.end(), color);
     std::fill(pg.indexed.begin(), pg.indexed.end(), std::uint8_t{1});
@@ -210,12 +164,14 @@ void two_plane_renderer::copy_page(const page_data& from, page_data& to) {
 void two_plane_renderer::show(page_id id) {
     if (id == 0)
         return;
+    settle();
     copy_page(page(id), page(0));
 }
 
 void two_plane_renderer::swap_with_screen(page_id id) {
     if (id == 0)
         return;
+    settle();
     auto &screen = page(0), &other = page(id);
     if (screen.width == other.width && screen.height == other.height) {
         std::swap(screen.index, other.index);
@@ -229,11 +185,17 @@ void two_plane_renderer::swap_with_screen(page_id id) {
 }
 
 void two_plane_renderer::set_palette(int first, std::span<const content::rgb> colors) {
+    // (A colour waiting to be blended with what is under it is blended in the palette it was laid
+    // in.)
+    if (!blends_.empty())
+        settle();
     for (std::size_t i = 0; i < colors.size(); ++i)
         palette_.colors[(static_cast<std::size_t>(first) + i) & 0xFF] = colors[i];
 }
 
 color_index two_plane_renderer::get_pixel(page_id id, int x, int y) const {
+    if (keeping(id))
+        const_cast<two_plane_renderer*>(this)->settle();
     const auto& pg = page(id);
     if (x < 0 || x >= pg.units_w || y < 0 || y >= pg.units_h)
         return 0;
@@ -260,6 +222,33 @@ void two_plane_renderer::put_pixel(page_data& pg, int x, int y, const pen& p) {
         break;
     }
     pg.indexed[i] = 1;
+    if (!pg.covers.empty())
+        took_index(pg, i, y);
+}
+
+void two_plane_renderer::note_row(page_data& pg, int y) {
+    if (pg.cover_top >= pg.cover_bottom) {
+        pg.cover_top = y;
+        pg.cover_bottom = y + 1;
+    } else if (y < pg.cover_top) {
+        pg.cover_top = y;
+    } else if (y >= pg.cover_bottom) {
+        pg.cover_bottom = y + 1;
+    }
+}
+
+void two_plane_renderer::took_index(page_data& pg, std::size_t i, int y) {
+    auto& held = pg.covers[i];
+    if (held == cover::none)
+        held = cover::index;
+    else if (held == cover::blends)
+        held = cover::blends_then_index;
+    note_row(pg, y);
+}
+
+void two_plane_renderer::took_whole(page_data& pg, std::size_t i, int y) {
+    pg.covers[i] = cover::whole;
+    note_row(pg, y);
 }
 
 void two_plane_renderer::put_unit(page_data& pg, int ux, int uy, const pen& p) {
@@ -273,31 +262,37 @@ void two_plane_renderer::put_unit(page_data& pg, int ux, int uy, const pen& p) {
 void two_plane_renderer::blend_pixel(page_data& pg, int x, int y, const std::uint8_t* c) {
     if (x < 0 || x >= pg.width || y < 0 || y >= pg.height || c[3] == 0)
         return;
-    const auto i = at(x, y, pg.width);
-    auto* d = &pg.rgba[i * 4];
-    if (c[3] == 255) {
-        d[0] = c[0], d[1] = c[1], d[2] = c[2];
-    } else {
-        std::uint8_t under[3] = {d[0], d[1], d[2]};
-        if (pg.indexed[i]) {
-            const auto shown = palette_.colors[pg.index[i]];
-            under[0] = shown.r, under[1] = shown.g, under[2] = shown.b;
+    blend_at(pg, at(x, y, pg.width), y, c);
+}
+
+void two_plane_renderer::blend_at(page_data& pg, std::size_t i, int y, const std::uint8_t* c) {
+    if (!pg.covers.empty()) {
+        // (Over a kept layer: a colour partly clear over a pixel that holds nothing of its own
+        // waits for what is under it.)
+        auto& held = pg.covers[i];
+        if (c[3] != 255 && (held == cover::none || held == cover::blends)) {
+            blends_.push_back({i, {c[0], c[1], c[2], c[3]}});
+            held = cover::blends;
+            note_row(pg, y);
+            return;
         }
-        for (std::size_t ch = 0; ch < 3; ++ch)
-            d[ch] = mix(c[ch], under[ch], c[3]);
+        took_whole(pg, i, y);
     }
-    d[3] = 255;
-    pg.index[i] = 0;
-    pg.indexed[i] = 0;
+    blend_into(pg.index[i], pg.indexed[i], &pg.rgba[i * 4], c, palette_);
 }
 
 void two_plane_renderer::plot(const view& v, const pen& p, int x, int y) {
+    // (A pen that is not `replace` reads what is under it.)
+    if (p.op != color_op::replace && keeping(v.page))
+        settle();
     auto& pg = page(v.page);
     if (!v.cuts(x, y))
         put_unit(pg, x + v.origin_x, y + v.origin_y, p);
 }
 
 void two_plane_renderer::line(const view& v, const pen& p, int x0, int y0, int x1, int y1) {
+    if (p.op != color_op::replace && keeping(v.page))
+        settle();
     auto& pg = page(v.page);
     raster::line(x0 + v.origin_x, y0 + v.origin_y, x1 + v.origin_x, y1 + v.origin_y,
                  [&](int x, int y) {
@@ -331,6 +326,8 @@ void two_plane_renderer::fill_spans(const view& v, color_index color, int y0, in
 }
 
 void two_plane_renderer::fill_rect(const view& v, const pen& p, const rect& r) {
+    if (p.op != color_op::replace && keeping(v.page))
+        settle();
     auto& pg = page(v.page);
     for (int y = 0; y < r.h; ++y)
         for (int x = 0; x < r.w; ++x)
@@ -339,24 +336,48 @@ void two_plane_renderer::fill_rect(const view& v, const pen& p, const rect& r) {
 
 void two_plane_renderer::replace_color(const view& v, const rect& r, color_index from,
                                        color_index to) {
-    auto& pg = page(v.page);
-    for (int uy = 0; uy < r.h; ++uy) {
-        for (int ux = 0; ux < r.w; ++ux) {
-            const int px = v.origin_x + r.x + ux, py = v.origin_y + r.y + uy;
-            if (px < 0 || px >= pg.units_w || py < 0 || py >= pg.units_h)
-                continue;
-            for (int y = py * k_; y < (py + 1) * k_; ++y)
-                for (int x = px * k_; x < (px + 1) * k_; ++x) {
-                    const auto i = at(x, y, pg.width);
-                    if (pg.indexed[i] && pg.index[i] == from)
-                        pg.index[i] = to;
-                }
+    // Calls `each(i)` for each pixel of the rectangle on the page, until it says to stop.
+    const auto pixels = [&](const page_data& pg, auto&& each) {
+        for (int uy = 0; uy < r.h; ++uy) {
+            for (int ux = 0; ux < r.w; ++ux) {
+                const int px = v.origin_x + r.x + ux, py = v.origin_y + r.y + uy;
+                if (px < 0 || px >= pg.units_w || py < 0 || py >= pg.units_h)
+                    continue;
+                for (int y = py * k_; y < (py + 1) * k_; ++y)
+                    for (int x = px * k_; x < (px + 1) * k_; ++x)
+                        if (!each(at(x, y, pg.width)))
+                            return;
+            }
         }
+    };
+    if (keeping(v.page)) {
+        // (A pixel of the over planes that holds nothing of its own changes only where what is
+        // under it shows the colour and no mesh covers it: the frame is made whole first then.)
+        const auto& over = page(0);
+        bool under = false;
+        pixels(over, [&](std::size_t i) {
+            under = over.covers[i] == cover::none && under_->indexed[i] && under_->index[i] == from;
+            return !under;
+        });
+        if (under)
+            settle();
     }
+    auto& pg = page(v.page);
+    const bool over = keeping(v.page);
+    pixels(pg, [&](std::size_t i) {
+        // (A pixel that holds only colours laid over it shows its colour.)
+        if (over && (pg.covers[i] == cover::none || pg.covers[i] == cover::blends))
+            return true;
+        if (pg.indexed[i] && pg.index[i] == from)
+            pg.index[i] = to;
+        return true;
+    });
 }
 
 void two_plane_renderer::copy_rect(const view& src, int sx, int sy, int w, int h, const view& dst,
                                    int dx, int dy) {
+    if (keeping(src.page))
+        settle();
     const auto& s = page(src.page);
     auto& d = page(dst.page);
     sx += src.origin_x, sy += src.origin_y, dx += dst.origin_x, dy += dst.origin_y;
@@ -394,6 +415,8 @@ void two_plane_renderer::copy_rect(const view& src, int sx, int sy, int w, int h
                         d.index[i] = index[b];
                         d.indexed[i] = marks[b];
                         std::copy_n(&rgba[b * 4], 4, &d.rgba[i * 4]);
+                        if (!d.covers.empty())
+                            took_whole(d, i, (dy + y) * k_ + py);
                     }
             }
         }
@@ -414,6 +437,7 @@ std::optional<rect> two_plane_renderer::draw_sprite(const view& given, int x, in
         if (!c)
             return std::nullopt;
         const int w = sprite.width, h = sprite.height;
+        const bool covering = !pg.covers.empty();
         for (int row = c->top; row < h - c->bottom; ++row) {
             const int uy = v.origin_y + y + row;
             if (uy < 0 || uy >= pg.units_h)
@@ -431,6 +455,9 @@ std::optional<rect> two_plane_renderer::draw_sprite(const view& given, int x, in
                     for (int n = 0; n < k_; ++n) {
                         index[ux * k_ + n] = colour;
                         mark[ux * k_ + n] = 1;
+                        if (covering)
+                            took_index(pg, line + static_cast<std::size_t>(ux * k_ + n),
+                                       uy * k_ + j);
                     }
                 }
             }
@@ -463,27 +490,13 @@ std::optional<rect> two_plane_renderer::draw_sprite_scaled(const view& given, in
         // A picture of the page's own pixels (a mesh painter's layer): the stretch steps one to
         // one, so the part inside the view is walked by rows, and a pixel with no coverage is
         // passed over before anything is called.
-        const view f = fine(v);
-        const auto c = raster::clip(f.max_x, f.max_y, x * k_, y * k_, sprite.width, sprite.height);
-        if (!c)
+        const auto place = place_of_layer(fine(v), x * k_, y * k_, sprite.width, sprite.height,
+                                          pg.width, pg.height);
+        if (!place)
             return {};
-        const int cols = sprite.width - c->left - c->right,
-                  rows = sprite.height - c->top - c->bottom;
-        if (cols <= 0 || rows <= 0)
-            return {};
-        for (int r = 0; r < rows; ++r) {
-            const int sy = c->top + r, py = f.origin_y + y * k_ + sy;
-            if (py < 0 || py >= pg.height)
-                continue;
-            const int x0 = f.origin_x + x * k_ + c->left;
-            const std::uint8_t* src = &sprite.pixels[at(c->left, sy, sprite.width) * 4];
-            for (int n = 0; n < cols; ++n, src += 4) {
-                const int px = x0 + n;
-                if (src[3] == 0 || px < 0 || px >= pg.width)
-                    continue;
-                blend_pixel(pg, px, py, src);
-            }
-        }
+        for_layer_pixels(
+            sprite, *place, pg.width,
+            [&](std::size_t i, int py, const std::uint8_t* c) { blend_at(pg, i, py, c); });
         return raster::scaled_area(v, x, y, w, h);
     }
     // (Sampled at the picture's pixels; the part drawn is told in units.)
@@ -531,11 +544,15 @@ int two_plane_renderer::text_width(const content::font& font, std::string_view t
 }
 
 frame_planes two_plane_renderer::planes(page_id id) const {
+    if (keeping(id))
+        const_cast<two_plane_renderer*>(this)->settle();
     const auto& pg = page(id);
     return {pg.width, pg.height, pg.index, pg.indexed, pg.rgba, palette_};
 }
 
 void two_plane_renderer::restore(const frame_planes& planes, page_id id) {
+    if (keeping(id))
+        settle();
     page_data from;
     from.width = planes.width;
     from.height = planes.height;
@@ -550,17 +567,135 @@ void two_plane_renderer::restore(const frame_planes& planes, page_id id) {
 }
 
 std::span<const std::uint8_t> two_plane_renderer::indices(page_id id) const {
+    if (keeping(id))
+        const_cast<two_plane_renderer*>(this)->settle();
     return page(id).index;
 }
 std::span<const std::uint8_t> two_plane_renderer::marks(page_id id) const {
+    if (keeping(id))
+        const_cast<two_plane_renderer*>(this)->settle();
     return page(id).indexed;
 }
 std::span<const std::uint8_t> two_plane_renderer::colours(page_id id) const {
+    if (keeping(id))
+        const_cast<two_plane_renderer*>(this)->settle();
     return page(id).rgba;
+}
+
+void two_plane_renderer::set_layers_kept(bool kept) {
+    if (!kept)
+        settle();
+    keep_layers_ = kept;
+}
+
+void two_plane_renderer::place_layer(const view& given, int x, int y, int w, int h,
+                                     mesh_layer& layer) {
+    // (One layer a frame is kept: one put in after it makes the frame whole first.)
+    settle();
+    if (!keep_layers_ || given.page != 0 || layer.width() <= 0 || layer.height() <= 0 ||
+        w * k_ != layer.width() || h * k_ != layer.height()) {
+        draw_sprite_scaled(given, x, y, w, h, layer.picture());
+        return;
+    }
+    auto& screen = page(0);
+    const auto place = place_of_layer(fine(sized(given)), x * k_, y * k_, layer.width(),
+                                      layer.height(), screen.width, screen.height);
+    if (!place || place->w <= 0 || place->h <= 0) {
+        // (None of it lands on the page: drawn at once, it would draw nothing.)
+        (void)layer.picture();
+        return;
+    }
+    // The screen's planes become the under planes, and the over planes (those of the frame before,
+    // their notes cleared) the screen.
+    auto over = std::move(spare_);
+    const auto pixels =
+        static_cast<std::size_t>(screen.width) * static_cast<std::size_t>(screen.height);
+    if (!over || over->width != screen.width || over->height != screen.height) {
+        over = std::make_unique<page_data>();
+        over->width = screen.width;
+        over->height = screen.height;
+        over->index.assign(pixels, 0);
+        over->indexed.assign(pixels, 0);
+        over->rgba.assign(pixels * 4, 0);
+        over->covers.assign(pixels, cover::none);
+    } else if (over->cover_top < over->cover_bottom) {
+        const auto row = static_cast<std::size_t>(over->width);
+        std::fill(over->covers.begin() +
+                      static_cast<std::ptrdiff_t>(static_cast<std::size_t>(over->cover_top) * row),
+                  over->covers.begin() + static_cast<std::ptrdiff_t>(
+                                             static_cast<std::size_t>(over->cover_bottom) * row),
+                  cover::none);
+    }
+    over->units_w = screen.units_w;
+    over->units_h = screen.units_h;
+    over->cover_top = over->cover_bottom = 0;
+    under_ = std::move(pages_[0]);
+    pages_[0] = std::move(over);
+    std::swap(layer_, layer);
+    layer_at_ = *place;
+    layer_palette_ = palette_;
+    kept_ = true;
+}
+
+frame two_plane_renderer::describe_frame() {
+    frame f;
+    const auto& screen = page(0);
+    f.width = screen.width;
+    f.height = screen.height;
+    f.palette = palette_;
+    if (!kept_) {
+        f.under = {screen.index, screen.indexed, screen.rgba};
+        return f;
+    }
+    f.under = {under_->index, under_->indexed, under_->rgba};
+    f.meshes = &layer_;
+    f.meshes_at = layer_at_;
+    f.meshes_palette = layer_palette_;
+    f.over = {screen.index, screen.indexed, screen.rgba};
+    f.covers = screen.covers;
+    f.blends = blends_;
+    f.over_top = screen.cover_top;
+    f.over_bottom = screen.cover_bottom;
+    return f;
+}
+
+void two_plane_renderer::settle() {
+    if (!kept_)
+        return;
+    const auto described = describe_frame();
+    auto& under = *under_;
+    {
+        const core::stage_scope laying(core::stage::layer_blend);
+        const auto& meshes = layer_.picture();
+        if (meshes.valid() && meshes.format == content::pixel_format::rgba8)
+            for_layer_pixels(meshes, layer_at_, under.width,
+                             [&](std::size_t i, int, const std::uint8_t* c) {
+                                 blend_into(under.index[i], under.indexed[i], &under.rgba[i * 4], c,
+                                            layer_palette_);
+                             });
+    }
+    merge_over(
+        {under.index.data(), under.indexed.data(), under.rgba.data(), under.width, under.height},
+        described);
+    kept_ = false;
+    std::swap(pages_[0], under_);
+    spare_ = std::move(under_);
+    blends_.clear();
+}
+
+void two_plane_renderer::discard() {
+    if (!kept_)
+        return;
+    kept_ = false;
+    std::swap(pages_[0], under_);
+    spare_ = std::move(under_);
+    blends_.clear();
+    layer_.start(0, 0);
 }
 
 const content::image& two_plane_renderer::screen_image() {
     const core::stage_scope timed(core::stage::composite);
+    settle();
     // (Composited from the page where it is, into the picture kept from the last frame.)
     const auto& pg = page(0);
     composite_planes(pg.width, pg.height, pg.index, pg.indexed, pg.rgba, palette_, screen_image_);
@@ -568,6 +703,7 @@ const content::image& two_plane_renderer::screen_image() {
 }
 
 content::image two_plane_renderer::snapshot() {
+    settle();
     const auto& pg = page(0);
     content::image out;
     out.width = pg.units_w;
