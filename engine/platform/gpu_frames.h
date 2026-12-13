@@ -43,6 +43,9 @@ struct frame_sent {
     std::uint64_t bytes = 0;                   ///< all that was sent: planes, palettes, colours
     bool palettes = false;                     ///< the palettes were sent (they changed)
     std::size_t blends = 0;                    ///< colours laid on by the GPU's blending
+    /// The pixels (row-major) those colours were laid on, in the order laid (a pixel once for each
+    /// colour): the only pixels of the picture that may differ from the software executor's.
+    std::vector<std::uint32_t> blended_at;
     int rows_of(frame_plane p) const { return rows[static_cast<std::size_t>(p)]; }
 };
 

@@ -346,7 +346,13 @@ core::result<void> gpu_frame_executor::ensure_blend_buffer(std::uint32_t bytes) 
 core::result<void> gpu_frame_executor::compose(SDL_GPUCommandBuffer* cmd,
                                                const render::frame& f) {
     core::stage_scope sending(core::stage::frame_upload);
-    sent_ = {};
+    {
+        // (The pixels' list keeps its memory from frame to frame.)
+        auto blended_at = std::move(sent_.blended_at);
+        blended_at.clear();
+        sent_ = {};
+        sent_.blended_at = std::move(blended_at);
+    }
     const content::image* whole = f.picture;
     if (whole && (!whole->valid() || (whole->format != content::pixel_format::rgba8 &&
                                        whole->format != content::pixel_format::indexed8)))
@@ -500,6 +506,8 @@ core::result<void> gpu_frame_executor::compose(SDL_GPUCommandBuffer* cmd,
         }
     }
     sent_.blends = points.size();
+    for (const auto& p : points)
+        sent_.blended_at.push_back(p.at);
     const auto point_bytes = static_cast<std::uint32_t>(points.size() * sizeof(blend_point));
     std::uint32_t points_at = 0;
     if (!points.empty()) {

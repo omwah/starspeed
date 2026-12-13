@@ -1,8 +1,8 @@
 // The packs' frames made by the GPU executor (lavapipe in the suite): every picture the frame tests
 // make in software (long_ebb_frames_test.cpp) is made on the GPU as well, by one executor kept
 // through each run (so that the rows it keeps from the frame before are tested with it), and
-// compared with the software executor's picture: exact where no colour waits on what is under it,
-// else within 2 a channel on every pixel (the GPU's blending lays those colours on). The pictures:
+// compared with the software executor's picture pixel by pixel: byte for byte, but on the pixels
+// the GPU's blending laid a waiting colour on, which may differ by 2 a channel. The pictures:
 // every screen the walk makes, a few ticks in, for The Long Ebb and both example packs; The Long
 // Ebb's practice fight with the cinematic view, the chart and the engine room opened from it (a
 // picture every other tick, with meshes, things drawn over them and soft letters waiting on what
@@ -59,20 +59,20 @@ protected:
                 tally.note(c.log.where + ": " + g->error);
                 return;
             }
-            const auto d = test::compare_pictures(made, truth, 2);
+            // (Byte for byte but on the pixels the GPU blended a colour on, those within 2.)
+            const auto d =
+                test::compare_frame_pictures(made, truth, g->executor().sent().blended_at, 2);
             if (!d.same_size) {
                 tally.note(c.log.where + ": the sizes differ");
                 return;
             }
             const bool blended = g->executor().sent().blends > 0;
             tally.blended += blended ? 1 : 0;
-            tally.exact += d.worst == 0 ? 1 : 0;
-            tally.worst = std::max(tally.worst, d.worst);
+            tally.exact += d.inexact == 0 && d.worst_blended == 0 ? 1 : 0;
+            tally.worst = std::max(tally.worst, d.worst_blended);
             tally.beyond += d.beyond;
-            if ((!blended && d.worst != 0) || d.beyond != 0)
-                tally.note(c.log.where + ": worst " + std::to_string(d.worst) + ", " +
-                           std::to_string(d.beyond) + " pixels beyond 2" +
-                           (blended ? " (blended)" : ""));
+            if (!d.ok())
+                tally.note(c.log.where + ": " + d.told());
         };
     }
 

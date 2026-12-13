@@ -1,10 +1,11 @@
 // The GPU executor of a frame told in its layers: its picture against the software executor's
-// (exact where no colour waits on what is under it; within 2 a channel where the GPU's blending
-// lays those colours on), what it sends the device from one frame to the next (only the rows that
+// (byte for byte on every pixel but those the GPU's blending lays a waiting colour on, which are
+// within 2 a channel), what it sends the device from one frame to the next (only the rows that
 // changed, the palettes only when they change), the picture shown letterboxed and scaled on a
 // target as SDL's renderer shows it, the overlay, the pointer's mapping, and the window made the
 // GPU's own: its swapchain's format, resizing, full screen, and a lost device leaving the frames to
 // software. Without a device the tests are skipped with a message, unless STARSPEED_REQUIRE_GPU=1.
+#include "content/convert.h"
 #include "core/frame_stages.h"
 #include "gpu_frame_check.h"
 #include "platform/letterbox.h"
@@ -86,20 +87,18 @@ protected:
         }
     }
 
-    /// The executor's picture of what `r` tells, against the software executor's: exact, or with
-    /// `blended` within 2 a channel.
+    /// The executor's picture of what `r` tells, against the software executor's: byte for byte
+    /// but on the pixels the GPU blended a colour on, those within 2 a channel.
     void expect_same(two_plane_renderer& r, const std::string& where) {
         const auto f = r.describe_frame();
         const auto truth = software(f);
         const auto made = g->make(f);
         ASSERT_FALSE(made.pixels.empty()) << where << ": " << g->error;
-        const auto d = test::compare_pictures(made, truth, 2);
+        const auto d = test::compare_frame_pictures(made, truth, g->executor().sent().blended_at);
         ASSERT_TRUE(d.same_size) << where;
-        if (g->executor().sent().blends == 0) {
-            EXPECT_EQ(d.worst, 0) << where;
-        }
-        EXPECT_EQ(d.beyond, 0u) << where << " (worst " << d.worst << ")";
-        worst = std::max(worst, d.worst);
+        EXPECT_TRUE(d.ok()) << where << ": " << d.told();
+        EXPECT_EQ(d.blended > 0, g->executor().sent().blends > 0) << where;
+        worst = std::max(worst, d.worst_blended);
     }
 
     std::unique_ptr<test::gpu_frames> g;
@@ -132,7 +131,11 @@ TEST_F(gpu_frame, a_whole_picture_of_colours_or_of_indices_comes_out_as_it_is) {
     ASSERT_NE(f.picture, nullptr);
     const auto made = g->make(f);
     ASSERT_FALSE(made.pixels.empty()) << g->error;
-    EXPECT_EQ(test::compare_pictures(made, software(f), 0).beyond, 0u);
+    // (The software executor gives the picture of indices as it is: in its palette's colours.)
+    const auto truth = content::to_rgba(software(f), &f.palette);
+    ASSERT_TRUE(truth) << truth.error().message;
+    const auto d = test::compare_frame_pictures(made, *truth, {});
+    EXPECT_TRUE(d.ok()) << d.told();
     // An RGBA picture alone.
     frame whole;
     auto picture = rgba_picture(33, 17, {1, 2, 3, 255});
@@ -143,7 +146,7 @@ TEST_F(gpu_frame, a_whole_picture_of_colours_or_of_indices_comes_out_as_it_is) {
     whole.height = picture.height;
     const auto made_rgba = g->make(whole);
     ASSERT_FALSE(made_rgba.pixels.empty()) << g->error;
-    EXPECT_EQ(test::compare_pictures(made_rgba, software(whole), 0).beyond, 0u);
+    EXPECT_TRUE(test::compare_frame_pictures(made_rgba, software(whole), {}).ok());
 }
 
 TEST_F(gpu_frame, the_layer_and_what_is_drawn_over_it_come_out_in_the_frames_order) {

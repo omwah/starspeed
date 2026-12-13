@@ -17,6 +17,7 @@
 #include <filesystem>
 #include <memory>
 #include <string>
+#include <vector>
 
 namespace starspeed::test {
 
@@ -73,6 +74,62 @@ inline picture_difference compare_pictures(const content::image& a, const conten
         d.worst = std::max(d.worst, most);
         if (most > tolerance)
             ++d.beyond;
+    }
+    return d;
+}
+
+/// How the executor's picture of a frame differs from the software executor's, pixel by pixel: on
+/// the pixels the GPU laid a waiting colour on (its blending rounds as it does) each channel may
+/// differ by the tolerance; every other pixel, the layer's included, must be the same byte for
+/// byte, alpha too.
+struct frame_difference {
+    bool same_size = true;
+    std::size_t inexact = 0;  ///< pixels the GPU blended nothing on that differ at all
+    int worst_inexact = 0;    ///< the largest difference of a channel on them
+    std::size_t first_inexact = 0; ///< the first of them (row-major)
+    std::size_t blended = 0;  ///< pixels the GPU blended a colour on
+    int worst_blended = 0;    ///< the largest difference of a channel on them
+    std::size_t beyond = 0;   ///< of them, those beyond the tolerance
+    bool ok() const { return same_size && inexact == 0 && beyond == 0; }
+    std::string told() const {
+        if (!same_size)
+            return "the sizes differ";
+        return std::to_string(inexact) + " pixels not blended differ (worst " +
+               std::to_string(worst_inexact) + ", the first at " + std::to_string(first_inexact) +
+               "), " + std::to_string(beyond) + " of " + std::to_string(blended) +
+               " blended beyond the tolerance (worst " + std::to_string(worst_blended) + ")";
+    }
+};
+
+inline frame_difference compare_frame_pictures(const content::image& made,
+                                               const content::image& truth,
+                                               const std::vector<std::uint32_t>& blended_at,
+                                               int tolerance = 2) {
+    frame_difference d;
+    if (made.width != truth.width || made.height != truth.height ||
+        made.pixels.size() != truth.pixels.size() || made.pixels.size() % 4 != 0) {
+        d.same_size = false;
+        return d;
+    }
+    const std::size_t pixels = made.pixels.size() / 4;
+    std::vector<std::uint8_t> masked(pixels, 0);
+    for (const auto at : blended_at)
+        if (at < pixels)
+            masked[at] = 1;
+    for (std::size_t i = 0; i < pixels; ++i) {
+        int most = 0;
+        for (std::size_t c = 0; c < 4; ++c)
+            most = std::max(most, std::abs(int{made.pixels[i * 4 + c]} - int{truth.pixels[i * 4 + c]}));
+        if (masked[i]) {
+            ++d.blended;
+            d.worst_blended = std::max(d.worst_blended, most);
+            if (most > tolerance)
+                ++d.beyond;
+        } else if (most != 0) {
+            if (d.inexact++ == 0)
+                d.first_inexact = i;
+            d.worst_inexact = std::max(d.worst_inexact, most);
+        }
     }
     return d;
 }
