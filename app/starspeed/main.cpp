@@ -9,6 +9,7 @@
 // screen as a PNG: useful for documentation and for checking a build on a machine with no display.
 #include "audio/cue_map.h"
 #include "audio/mixer.h"
+#include "audio/mt32_music.h"
 #include "audio/mt32_roms.h"
 #include "audio/mt32_synth.h"
 #include "audio/opl_synth.h"
@@ -159,6 +160,7 @@ struct sound_devices {
     games::hooks::sound_setup& setup; ///< the game's own
     std::chrono::nanoseconds tick_period;
     fs::path game_dir;
+    const audio::cue_map& cues; ///< a game with no original driver is offered the MT-32 for these
 
     /// The folders searched for the MT-32's ROMs: the one the settings name, the program's own data folder's
     /// `mt32-roms`, and the game's.
@@ -173,7 +175,7 @@ struct sound_devices {
     std::string mt32_missing(const std::string& named) const {
         if (!audio::mt32_available())
             return "MT-32 not built";
-        if (!setup.has_mt32_driver(host))
+        if (!setup.has_mt32_driver(host) && !cues.has_mt32_music())
             return "no MT-32 driver";
         if (!audio::find_mt32_roms(rom_folders(named)))
             return "no MT-32 ROMs";
@@ -197,7 +199,15 @@ struct sound_devices {
         std::shared_ptr<audio::mt32_synth> synth = audio::mt32_synth::create(*roms, sample_rate, error);
         if (!synth)
             return {};
-        auto driver = setup.mt32(host, *synth, tick_period, error);
+        std::unique_ptr<audio::sound_driver> driver;
+        if (setup.has_mt32_driver(host)) {
+            driver = setup.mt32(host, *synth, tick_period, error);
+        } else if (cues.has_mt32_music()) {
+            // (A game with no driver of the original's: its cues' `mt32` sources play on it.)
+            driver = std::make_unique<audio::mt32_music_driver>(*synth);
+        } else {
+            error = "this game has no MT-32 sound";
+        }
         if (!driver)
             return {};
         std::fprintf(stderr, "MT-32 sound (%s from %s)\n", roms->name.c_str(),
@@ -825,7 +835,8 @@ int launch(int argc, char** argv) {
     const ext::service_ref<games::hooks::sound_setup> game_sound((*host)->services());
     const sound_devices devices{
         **host, *game_sound,
-        std::chrono::nanoseconds(1'000'000'000 / std::max(1, prefs.simulation.tick_rate)), o.data};
+        std::chrono::nanoseconds(1'000'000'000 / std::max(1, prefs.simulation.tick_rate)), o.data,
+        (*host)->data().cues};
     audio::sound_switch sound;
     sound.set_enabled(prefs.audio.music, prefs.audio.effects);
     preferences->set_mt32_missing(devices.mt32_missing(prefs.audio.mt32_roms));
@@ -843,6 +854,8 @@ int launch(int argc, char** argv) {
     audio::mixer mixed(&sound);
     audio::cue_player player((*host)->data().cues, sound);
     player.play_recordings(mixed, [&files](std::string_view path) { return files.read(path); });
+    player.play_mt32([&files](std::string_view path) { return files.read(path); },
+                     devices.tick_period);
     player.set_music_off(std::string(games::cues::silence));
     player.set_stop(std::string(games::cues::stop));
     player.set_enabled(prefs.audio.music, prefs.audio.effects);

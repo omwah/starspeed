@@ -31,6 +31,11 @@ public:
     /// midi_sink: renders forward by `time` into the buffer. Output beyond a quarter of a second is dropped, so a
     /// stalled consumer cannot build up latency.
     void advance(std::chrono::nanoseconds time) override;
+    /// midi_sink: how loud it is heard, from 0 to 1, at once (what was rendered ahead too). 1 is the
+    /// synthesiser's own level, which is exact: nothing is multiplied.
+    void set_gain(double gain) override;
+    /// midi_sink: drops what was rendered ahead and not yet heard.
+    void flush() override;
 
     /// audio_source: stereo from the buffer, silence when it runs dry.
     void render(std::span<std::int16_t> frames, int sample_rate) override;
@@ -39,6 +44,13 @@ public:
     void read_memory(std::uint32_t address, std::span<std::uint8_t> out) const;
     /// What its display shows.
     std::string display() const;
+
+    /// Starts counting, after each piece it renders, how many of its partials sound (they are what
+    /// a real MT-32 runs out of: it has 32); `peak_partials` is the most seen since.
+    void count_partials(bool on);
+    /// The most partials that sounded at once since `count_partials` was switched on (0 if never,
+    /// or in a build without the synthesiser).
+    int peak_partials() const;
 
 private:
     struct impl;

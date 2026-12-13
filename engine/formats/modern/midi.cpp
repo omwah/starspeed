@@ -60,6 +60,12 @@ void midi_track::bend(std::uint32_t time, int ch, int value) {
     channel(time, 0xE0, ch, v & 0x7F, v >> 7);
 }
 
+void midi_track::system(std::uint32_t time, std::span<const std::uint8_t> bytes) {
+    midi_event e{time, {0xF0}};
+    e.data.insert(e.data.end(), bytes.begin(), bytes.end());
+    events.push_back(std::move(e));
+}
+
 core::byte_vector encode_midi(std::uint16_t division, std::span<const midi_track> tracks,
                               std::uint32_t end) {
     core::byte_vector out{'M', 'T', 'h', 'd'};
@@ -73,7 +79,13 @@ core::byte_vector encode_midi(std::uint16_t division, std::span<const midi_track
         for (const auto& e : track.events) {
             const auto time = std::max(e.time, now);
             quantity(body, time - now);
-            body.insert(body.end(), e.data.begin(), e.data.end());
+            if (!e.data.empty() && (e.data[0] == 0xF0 || e.data[0] == 0xF7)) {
+                body.push_back(e.data[0]); // (a system message gives its length after its status)
+                quantity(body, static_cast<std::uint32_t>(e.data.size() - 1));
+                body.insert(body.end(), e.data.begin() + 1, e.data.end());
+            } else {
+                body.insert(body.end(), e.data.begin(), e.data.end());
+            }
             now = time;
         }
         quantity(body, std::max(end, now) - now);

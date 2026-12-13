@@ -137,8 +137,10 @@ core::result<midi_file> decode_midi(std::span<const std::uint8_t> file) {
                 std::uint32_t length = 0;
                 if (!in.quantity(length) || !in.has(length))
                     return std::unexpected(bad("a system message is cut short"));
-                in.take(length);
-                continue; // (left out)
+                // (Kept as the status and then the bytes the message holds after its length: an F0
+                // message ends in F7 in a whole one; an F7 message is bytes sent as they are.)
+                const auto data = in.take(length);
+                event.data.insert(event.data.end(), data.begin(), data.end());
             } else if (status >= 0xF8) {
                 continue; // (a real-time byte in a file means nothing)
             } else if (status >= 0xF1) {

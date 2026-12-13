@@ -654,8 +654,8 @@ two to a cell, with no cell for the plating.
 | `rules/fight_world.json` | which world the fights are flown in (the original games' or the wide one) and the wide one's numbers: see [the wide world](fight-world.md) | [fight world](../schemas/fight_world.schema.json) |
 | `rules/saving.json` | where the game may be saved: its checkpoints, the pages inside them and where a save made elsewhere resumes; see [the saved game](saves.md) | [saving](../schemas/saving.schema.json) |
 | `rules/ship.json` | the player's ship: bays, sockets and what they take, a new ship's fitting and stores, the table of hits: see [the ship](#the-ship) | [ship](../schemas/ship.schema.json) |
-| `cues.json` | the game's sounds by name: which recording, MIDI file or SoundFont each plays, looping, priority and volume | [sounds by name](sound.md) |
-| any path `cues.json` names | the recordings (WAV, OGG, FLAC, MP3), MIDI files and SoundFont it plays (`audio/` and `music/` are good places) | |
+| `cues.json` | the game's sounds by name: which recording, MIDI file (on a SoundFont, or on the MT-32) or SoundFont each plays, looping, priority and volume | [sounds by name](sound.md) |
+| any path `cues.json` names | the recordings (WAV, OGG, FLAC, MP3), MIDI files (`.mid`; named by `midi` for the SoundFont or by `mt32` for the emulated MT-32, which plays it note for note, system-exclusive messages included) and SoundFont it plays (`audio/` and `music/` are good places) | |
 | `menus.json` | the menus: their pages, what is on them, and what each line does | [menus](../schemas/menus.schema.json) |
 | `sequences/<name>.json` | a sequence: timed steps of pictures, words, sounds, waits and keys (`title` is played as the game starts) | [sequence](../schemas/sequence.schema.json) |
 | `layouts/chart.json` | the star chart's layout and its information page: the view, the bar under it, the plain chart's places, the steering, and which chart draws (`mode`) ([the chart's layout](layouts-chart.md)) | [chart layout](../schemas/chart_layout.schema.json) |
@@ -949,8 +949,9 @@ kind it does not know, or larger than it will read.
   A model keeps glTF's axes (+y up, +z the nose, +x its left): the game turns it half a turn about the up axis where
   it draws it, so that a ship with a heading of 0 (flying away from the camera) shows its stern and one flying at the
   camera shows its bow. A model needs no turning of its own.
-- **Music** (Standard MIDI Files, format 0 or 1): the tracks' events as the game's own writer keeps them, played on
-  a SoundFont 2 bank (`.sf2`) by TinySoundFont.
+- **Music** (Standard MIDI Files, format 0 or 1): the tracks' events as the game's own writer keeps them (system-exclusive
+  messages too), played on a SoundFont 2 bank (`.sf2`) by TinySoundFont, or note for note on the emulated Roland MT-32
+  when a cue says `mt32` and the player has chosen that device.
 
 The recordings and MIDI files a pack's `cues.json` names are played, mixed, as [sounds by name](sound.md) says.
 How models and pictures are drawn is on [drawing](drawing.md). A pack lists the meshes of a set in `models/<set>.json` (see [the tables a fight is made from](ship-content.md)); the launcher does not give the presentation a source of them, so they are drawn where a game's module does, with the content's `meshes`.

@@ -45,6 +45,10 @@ std::string_view sound_switch::device() const {
     return device_.driver ? device_.driver->device() : std::string_view();
 }
 
+midi_sink* sound_switch::music_sink() {
+    return device_.driver ? device_.driver->music_sink() : nullptr;
+}
+
 void sound_switch::render(std::span<std::int16_t> frames, int sample_rate) {
     std::lock_guard lock(mutex_);
     if (device_.synth)

@@ -80,3 +80,43 @@ TEST(midi_read, a_meta_event_ends_running_status_and_a_time_that_does_not_fit_is
     core::byte_vector two_tracks{'M', 'T', 'h', 'd', 0, 0, 0, 6, 0, 0, 0, 2, 0, 96};
     EXPECT_FALSE(formats::decode_midi(two_tracks));
 }
+
+namespace {
+
+/// A file of one track with this body (format 0, 96 ticks to the quarter note).
+core::byte_vector file_of(const core::byte_vector& body) {
+    core::byte_vector out{'M', 'T', 'h', 'd', 0, 0, 0, 6, 0, 0, 0, 1, 0, 96, 'M', 'T', 'r', 'k',
+                          0,   0,   0,   static_cast<std::uint8_t>(body.size())};
+    out.insert(out.end(), body.begin(), body.end());
+    return out;
+}
+
+} // namespace
+
+TEST(midi_read, keeps_system_exclusive_messages_whole_and_in_order) {
+    std::vector<formats::midi_track> tracks(1);
+    const core::byte_vector reverb{0x41, 0x10, 0x16, 0x12, 0x10, 0x00,
+                                   0x01, 0x00, 0x03, 0x00, 0x6C, 0xF7};
+    tracks[0].channel(0, 0x90, 1, 60, 100);
+    tracks[0].system(10, reverb);
+    tracks[0].events.push_back({20, {0xF7, 0x11, 0x22}}); // (bytes sent as they are)
+    tracks[0].channel(30, 0x80, 1, 60, 0);
+    const auto read = formats::decode_midi(formats::encode_midi(96, tracks));
+    ASSERT_TRUE(read) << read.error().message;
+    ASSERT_EQ(read->tracks[0].events.size(), 4u);
+    core::byte_vector whole{0xF0};
+    whole.insert(whole.end(), reverb.begin(), reverb.end());
+    EXPECT_EQ(read->tracks[0].events[1].time, 10u);
+    EXPECT_EQ(read->tracks[0].events[1].data, whole);
+    EXPECT_EQ(read->tracks[0].events[2].data, (core::byte_vector{0xF7, 0x11, 0x22}));
+    EXPECT_EQ(read->tracks[0].events[3].data, (core::byte_vector{0x81, 60, 0}));
+}
+
+TEST(midi_read, a_system_message_cut_short_or_followed_by_data_with_no_status_is_refused) {
+    // A system message that says it is 5 bytes long and holds 2.
+    EXPECT_FALSE(formats::decode_midi(file_of({0, 0xF0, 5, 1, 2})));
+    // A note-on, a system message, then data bytes: running status ended with the message.
+    EXPECT_FALSE(formats::decode_midi(file_of({0, 0x90, 60, 100, 0, 0xF0, 1, 0xF7, 0, 60, 100})));
+    // The same, whole.
+    EXPECT_TRUE(formats::decode_midi(file_of({0, 0x90, 60, 100, 0, 0xF0, 1, 0xF7, 0, 0x90, 60, 0})));
+}

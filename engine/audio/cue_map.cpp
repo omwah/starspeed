@@ -97,10 +97,11 @@ cue_source read_source(const std::string& name, const json& source,
         throw std::runtime_error(name + ": a source must be an object");
     const int kinds = static_cast<int>(source.contains("driver")) +
                       static_cast<int>(source.contains("recording")) +
-                      static_cast<int>(source.contains("midi"));
+                      static_cast<int>(source.contains("midi")) +
+                      static_cast<int>(source.contains("mt32"));
     if (kinds != 1)
         throw std::runtime_error(
-            name + ": a source must give one of \"driver\", \"recording\" or \"midi\"");
+            name + ": a source must give one of \"driver\", \"recording\", \"midi\" or \"mt32\"");
     const auto ticks = [&](std::optional<std::uint32_t>& into) {
         if (source.contains("length_ticks"))
             into = whole(source.at("length_ticks"), name + ": \"length_ticks\"", 70u * 60u * 60u);
@@ -141,6 +142,17 @@ cue_source read_source(const std::string& name, const json& source,
                 name + ": \"" + r.file +
                 "\" loops, and an MP3 cannot loop without a gap; OGG, FLAC or WAV can");
         return r;
+    }
+    if (source.contains("mt32")) {
+        only(source, name, {"mt32", "loop", "length_ticks"});
+        mt32_source t;
+        t.file = path_of(source.at("mt32"), name + ": \"mt32\"");
+        if (const auto kind = extension_of(t.file); kind != ".mid" && kind != ".midi")
+            throw std::runtime_error(name + ": \"" + t.file + "\" is not a MIDI file (.mid)");
+        if (source.contains("loop"))
+            t.loop = flag(source.at("loop"), name + ": \"loop\"");
+        ticks(t.length_ticks);
+        return t;
     }
     only(source, name, {"midi", "loop", "length_ticks"});
     midi_source m;
@@ -222,6 +234,11 @@ entry_read read_cue(const std::string& name, const json& entry, bool layer,
 /// Sets what follows from a cue's sources, and checks what must hold of all of them.
 void settle(cue& c) {
     c.effect = 0, c.argument = 0;
+    if (c.kind == cue_class::effect)
+        for (const auto& source : c.sources)
+            if (std::holds_alternative<mt32_source>(source))
+                throw std::runtime_error(
+                    c.name + ": a source of \"mt32\" plays a tune, and this cue is an effect");
     for (const auto& source : c.sources)
         if (const auto* d = std::get_if<driver_source>(&source)) {
             c.effect = d->effect, c.argument = d->argument;
@@ -370,6 +387,14 @@ core::result<void> cue_map::add_layer(std::string_view owner, std::string_view j
     }
 }
 
+bool cue_map::has_mt32_music() const {
+    for (const auto& [name, c] : cues_)
+        for (const auto& source : c.sources)
+            if (std::holds_alternative<mt32_source>(source))
+                return true;
+    return false;
+}
+
 const cue* cue_map::find(std::string_view name) const {
     const auto at = cues_.find(name);
     return at == cues_.end() ? nullptr : &at->second;
@@ -409,14 +434,34 @@ void cue_player::trouble(const std::string& what) {
         trouble_(what);
 }
 
-void cue_player::stop_recordings_for(std::string_view name) {
-    if (!mixer_)
+void cue_player::play_mt32(file_reader read, std::chrono::nanoseconds tick_period) {
+    mt32_read_ = std::move(read);
+    tick_period_ = tick_period;
+}
+
+midi_sink* cue_player::mt32_sink() {
+    return tune_sink_ && driver_.music_sink() == tune_sink_ ? tune_sink_ : nullptr;
+}
+
+void cue_player::stop_mt32_tune() {
+    if (!tune_.playing())
         return;
+    if (auto* sink = mt32_sink())
+        tune_.stop(*sink);
+    else
+        tune_.drop(); // (the device it played on has gone)
+}
+
+void cue_player::stop_recordings_for(std::string_view name) {
     if (!stop_.empty() && name == stop_) {
-        mixer_->stop_all();
+        stop_mt32_tune();
+        if (mixer_)
+            mixer_->stop_all();
         closing_left_.reset();
     } else if (!music_off_.empty() && name == music_off_) {
-        mixer_->stop_music();
+        stop_mt32_tune();
+        if (mixer_)
+            mixer_->stop_music();
         closing_left_.reset();
     }
 }
@@ -466,6 +511,12 @@ bool cue_player::start(const cue& c, const cue_source& source, voice_id* voice) 
     if (const auto* d = std::get_if<driver_source>(&source)) {
         if (d->device != "any" && d->device != driver_.device())
             return false;
+        if (c.kind == cue_class::music)
+            stop_mt32_tune();
+        if (c.kind == cue_class::control && c.when_recorded == cue::follow::stop_music)
+            stop_mt32_tune();
+        if (c.kind == cue_class::control && c.when_recorded == cue::follow::fade_out)
+            tune_.fade(std::chrono::seconds(1));
         if (mixer_ && c.kind == cue_class::music)
             mixer_->stop_music(), driver_tune_ = true;
         if (mixer_ && c.kind == cue_class::control && c.when_recorded == cue::follow::stop_music)
@@ -477,6 +528,8 @@ bool cue_player::start(const cue& c, const cue_source& source, voice_id* voice) 
         driver_.play(d->effect, d->argument);
         return true;
     }
+    if (const auto* t = std::get_if<mt32_source>(&source))
+        return start_on_mt32(c, *t);
     if (!mixer_)
         return false;
     std::shared_ptr<const sample_clip> clip;
@@ -522,6 +575,7 @@ bool cue_player::start(const cue& c, const cue_source& source, voice_id* voice) 
                     break;
                 }
     driver_tune_ = false;
+    stop_mt32_tune();
     mixer_->play_music(std::move(clip), how);
     closing_left_.reset();
     if (c.closing && length)
@@ -624,8 +678,68 @@ std::shared_ptr<const sample_clip> cue_player::music_of(const std::string& file)
     return keep(file, std::move(made));
 }
 
+bool cue_player::start_on_mt32(const cue& c, const mt32_source& source) {
+    // (A device without an MT-32, or a game that reads no files for it, goes on to the next source
+    // without a word: the player chose that device.)
+    midi_sink* const sink = driver_.music_sink();
+    if (!sink || !mt32_read_)
+        return false;
+    const auto song = mt32_music_of(source.file);
+    if (!song)
+        return false;
+    stop_mt32_tune();
+    if (mixer_)
+        mixer_->stop_music();
+    if (driver_tune_ && !music_off_.empty())
+        if (const auto* off = map_.find(music_off_))
+            for (const auto& s : off->sources)
+                if (const auto* d = std::get_if<driver_source>(&s);
+                    d && (d->device == "any" || d->device == driver_.device())) {
+                    driver_.play(d->effect, d->argument);
+                    break;
+                }
+    driver_tune_ = false;
+    closing_left_.reset();
+    if (music_on_) {
+        tune_.start(*sink, song, source.loop, c.volume);
+        tune_sink_ = sink;
+        tail_left_ = 0;
+    }
+    if (c.closing && source.length_ticks)
+        closing_left_ = *source.length_ticks;
+    return true;
+}
+
+std::shared_ptr<const mt32_song> cue_player::mt32_music_of(const std::string& file) {
+    if (const auto at = songs_.find(file); at != songs_.end())
+        return at->second;
+    std::shared_ptr<const mt32_song> made;
+    if (auto bytes = read_bounded(mt32_read_, file, largest_file); !bytes)
+        trouble(file + ": " + bytes.error().message);
+    else if (auto read = formats::decode_midi(*bytes); !read)
+        trouble(file + ": " + read.error().message);
+    else if (auto song = mt32_song::make(*read); !song)
+        trouble(file + ": " + song.error().message);
+    else
+        made = std::make_shared<const mt32_song>(std::move(*song));
+    songs_[file] = made; // (one that cannot be read is not tried again)
+    // (Songs are small, but a pack may name any number: those not playing go when they are many.)
+    std::size_t total = 0;
+    for (const auto& [name, song] : songs_)
+        total += song ? song->memory() : 0;
+    for (auto at = songs_.begin(); total > song_budget && at != songs_.end();)
+        if (at->first != file && at->second && at->second.use_count() == 1) {
+            total -= at->second->memory();
+            at = songs_.erase(at);
+        } else {
+            ++at;
+        }
+    return made;
+}
+
 void cue_player::stop() {
     driver_.stop();
+    stop_mt32_tune();
     if (mixer_)
         mixer_->stop_all();
     driver_tune_ = false;
@@ -636,6 +750,19 @@ void cue_player::tick() {
     driver_.tick();
     if (closing_left_ && *closing_left_ > 0)
         --*closing_left_;
+    midi_sink* const sink = driver_.music_sink();
+    if (tune_.playing() && sink != tune_sink_)
+        tune_.drop(); // (the device was changed: the tune is not carried over)
+    if (!sink)
+        return;
+    if (tune_.playing()) {
+        tune_.run(*sink, tick_period_);
+        if (!tune_.playing())
+            tail_left_ = std::chrono::duration_cast<std::chrono::nanoseconds>(tail_time).count(); // (it ended: what rings on is heard out)
+    } else if (tail_left_ > 0) {
+        sink->advance(tick_period_);
+        tail_left_ -= tick_period_.count();
+    }
 }
 
 bool cue_player::closing_tune_done() const {
@@ -645,6 +772,9 @@ bool cue_player::closing_tune_done() const {
 }
 
 void cue_player::set_enabled(bool music, bool effects) {
+    music_on_ = music;
+    if (!music)
+        stop_mt32_tune();
     if (mixer_)
         mixer_->set_enabled(music, effects);
 }

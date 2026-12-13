@@ -45,6 +45,9 @@ struct mt32_synth::impl {
     std::size_t read_pos = 0;         ///< in frames
     double phase = 0;                 ///< fractional position between buffered frames
     std::int64_t carry = 0;           ///< remainder of `advance`, in nanoseconds times the rate
+    double gain = 1.0;                ///< how loud it is heard
+    bool counting = false;            ///< whether `peak` is kept
+    int peak = 0;                     ///< the most partials sounding at once, while counting
 
     ~impl() {
         if (context) {
@@ -113,10 +116,43 @@ void mt32_synth::advance(std::chrono::nanoseconds time) {
         // The synthesiser keeps running (so its notes stay in time) even when output is dropped.
         const auto n = std::min(frames, chunk_frames);
         mt32emu_render_bit16s(d.context, chunk, static_cast<mt32emu_bit32u>(n));
+        if (d.counting) {
+            // (Two bits a partial, four partials a byte; 0 is a partial that does not sound.)
+            std::uint8_t states[16] = {};
+            mt32emu_get_partial_states(d.context, states);
+            const auto total = std::min<std::uint32_t>(mt32emu_get_partial_count(d.context), 64);
+            int sounding = 0;
+            for (std::uint32_t p = 0; p < total; ++p)
+                sounding += ((states[p / 4] >> (2 * (p % 4))) & 3) != 0 ? 1 : 0;
+            d.peak = std::max(d.peak, sounding);
+        }
         const auto room = limit - std::min(limit, d.buffer.size());
         d.buffer.insert(d.buffer.end(), chunk, chunk + std::min(room, static_cast<std::size_t>(n * 2)));
         frames -= n;
     }
+}
+
+void mt32_synth::set_gain(double gain) {
+    std::lock_guard lock(i_->mutex);
+    i_->gain = std::clamp(gain, 0.0, 1.0);
+}
+
+void mt32_synth::flush() {
+    std::lock_guard lock(i_->mutex);
+    i_->buffer.clear();
+    i_->read_pos = 0;
+    i_->phase = 0;
+}
+
+void mt32_synth::count_partials(bool on) {
+    std::lock_guard lock(i_->mutex);
+    i_->counting = on;
+    i_->peak = 0;
+}
+
+int mt32_synth::peak_partials() const {
+    std::lock_guard lock(i_->mutex);
+    return i_->peak;
 }
 
 void mt32_synth::render(std::span<std::int16_t> frames, int sample_rate) {
@@ -134,6 +170,10 @@ void mt32_synth::render(std::span<std::int16_t> frames, int sample_rate) {
             const auto whole = static_cast<std::size_t>(d.phase);
             d.read_pos += whole;
             d.phase -= static_cast<double>(whole);
+        }
+        if (d.gain != 1.0) {
+            value[0] = static_cast<std::int16_t>(value[0] * d.gain);
+            value[1] = static_cast<std::int16_t>(value[1] * d.gain);
         }
         frames[i] = value[0];
         frames[i + 1] = value[1];
@@ -181,6 +221,10 @@ void mt32_synth::read_memory(std::uint32_t, std::span<std::uint8_t> out) const {
         b = 0;
 }
 std::string mt32_synth::display() const { return {}; }
+void mt32_synth::set_gain(double) {}
+void mt32_synth::flush() {}
+void mt32_synth::count_partials(bool) {}
+int mt32_synth::peak_partials() const { return 0; }
 
 } // namespace starspeed::audio
 

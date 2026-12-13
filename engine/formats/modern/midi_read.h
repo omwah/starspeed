@@ -11,8 +11,9 @@ namespace starspeed::formats {
 
 /// A Standard MIDI File read: its ticks to the quarter note and its tracks, whose events are as
 /// `midi_track` keeps them (a channel message with its status, or a meta event with its type and
-/// length; a system-exclusive message is left out). The end-of-track event of each track is left
-/// out too, and its time is `end` of the track.
+/// length, or a system-exclusive message with its status, F0 or F7, and then the bytes it holds
+/// after its length). The end-of-track event of each track is left out, and its time is `end` of
+/// the track.
 struct midi_file {
     std::uint16_t division = 0;
     std::vector<midi_track> tracks;

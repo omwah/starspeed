@@ -1,10 +1,12 @@
 // `starspeed-pack check`: a pack judged by the readers the game uses, and by what the game would
 // find only later.
 #include "audio/cue_map.h"
+#include "audio/mt32_music.h"
 #include "content/content.h"
 #include "core/json_fault.h"
 #include "ext/mod_discovery.h"
 #include "ext/mod_manifest.h"
+#include "formats/modern/midi_read.h"
 #include "formats/modern/png_read.h"
 #include "games/builtin_modules.h"
 #include "games/common/campaign/subsystem.h"
@@ -165,6 +167,7 @@ private:
         std::map<int, std::size_t> toolkit_pixels;
     };
     std::map<std::string, std::optional<picture_facts>> facts_; ///< what is known of pictures read
+    std::set<std::string> songs_told_; ///< MIDI files for the MT-32 that were checked
     std::set<std::string> told_; ///< pictures a problem has been told of, so that it is told once
     std::set<std::string> frames_told_; ///< scenes whose frame outside the picture has been told
     bool reference_read_ = false;
@@ -732,6 +735,59 @@ private:
             add("cues.json", "cue '" + cue + "'", "there is no file '" + file + "'");
     }
 
+    /// A MIDI file a cue plays on the MT-32: it is read as the game reads it, and what the MT-32
+    /// cannot play as the file means is told. (Each file once, whatever the cues that name it.)
+    void check_mt32_song(const std::string& cue, const std::string& file) {
+        need_sound_file(cue, file);
+        if (!has(file) || lfs_.contains(vfs::normalise_path(file)) ||
+            !songs_told_.insert(file).second)
+            return;
+        const std::string place = "cue '" + cue + "'";
+        const auto bytes = files_.read(file);
+        if (!bytes) {
+            add(file, "(file)", "cannot be read: " + bytes.error().message);
+            return;
+        }
+        if (bytes->size() > audio::cue_player::largest_file) {
+            add(file, "(file)", "is larger than the game reads");
+            return;
+        }
+        const auto song = formats::decode_midi(*bytes);
+        if (!song) {
+            add(file, "(file)", song.error().message);
+            return;
+        }
+        const auto made = audio::mt32_song::make(*song);
+        if (!made) {
+            add(file, "(file)", made.error().message);
+            return;
+        }
+        const auto& f = made->facts();
+        if (!f.sets_part_channels && f.melodic.size() > 8)
+            add_warning(file, place,
+                        "strikes notes on " + std::to_string(f.melodic.size()) +
+                            " channels besides the tenth, and an MT-32 has 8 melodic parts, on "
+                            "channels 2 to 9 unless a system message says otherwise: the rest is "
+                            "not heard");
+        else if (!f.sets_part_channels && !f.melodic.empty() && f.melodic.front() == 1)
+            add_warning(file, place,
+                        "strikes notes on channel 1, which no part of an MT-32 plays unless a "
+                        "system message gives it one");
+        if (f.longest_system > audio::longest_mt32_hardware_message)
+            add_warning(file, place,
+                        "has a system-exclusive message of " + std::to_string(f.longest_system) +
+                            " bytes, and a real MT-32 takes " +
+                            std::to_string(audio::longest_mt32_hardware_message) +
+                            " at most (the emulator takes more)");
+        if (f.foreign_system > 0)
+            add_warning(file, place,
+                        std::to_string(f.foreign_system) +
+                            " system-exclusive message(s) are not for an MT-32 (Roland, model 16) "
+                            "and do nothing");
+        if (f.seconds <= 0)
+            add_warning(file, place, "has no length, so it plays nothing");
+    }
+
     /// `cues.json`: it reads, and the files it names are there.
     void check_cues() {
         const std::string path(gp::cues_file);
@@ -754,6 +810,8 @@ private:
                     need_sound_file(name, r->file);
                 else if (const auto* m = std::get_if<audio::midi_source>(&source))
                     need_sound_file(name, m->file);
+                else if (const auto* t = std::get_if<audio::mt32_source>(&source))
+                    check_mt32_song(name, t->file);
             }
         }
         if (!cues->soundfont().empty() && !has(cues->soundfont()))

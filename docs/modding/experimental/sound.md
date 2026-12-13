@@ -1,8 +1,9 @@
 # Sounds by name: `cues.json`
 
 *Experimental.* Every sound a game makes is asked for by a name: `music.title`, `effect.ui.confirm`,
-`control.stop`. A game's `cues.json` says what each name plays. In a [pack](packs.md) a name can play a recording
-or a MIDI file; in Lightspeed and Hyperspeed every name plays an effect of the original's sound driver.
+`control.stop`. A game's `cues.json` says what each name plays. In a [pack](packs.md) a name can play a recording,
+a MIDI file on a SoundFont, or a MIDI file on the emulated Roland MT-32; in Lightspeed and Hyperspeed every name plays
+an effect of the original's sound driver.
 
 **Who may give a `cues.json`.** A pack gives one at its top, beside `game.toml`. A mod over a pack may give one too,
 which goes over the pack's (see *Layers* below). A mod over Lightspeed or Hyperspeed may not yet: the launcher stops
@@ -16,6 +17,8 @@ and says so. Such a mod changes how the drivers play an effect with `sound.json`
       "cues": {
         "music.title":       {"sources": [{"recording": "audio/title.ogg", "loop": true, "loop_start_ms": 2400}]},
         "music.ending.won":  {"closing": true, "sources": [{"midi": "music/won.mid", "length_ticks": 1400}]},
+        "music.chase":       {"sources": [{"mt32": "music/chase.mid", "loop": true},
+                                          {"recording": "audio/chase.ogg", "loop": true}]},
         "effect.ui.confirm": {"priority": 2, "volume": 0.8, "sources": [{"recording": "audio/confirm.wav"}]},
         "control.next_part": {"when_recorded": "fade_out", "sources": [{"driver": "any", "effect": 3}]}
       },
@@ -32,12 +35,13 @@ The class is `music` (a tune), `effect` (a sound effect) or `control` (silencing
 |---|---|---|
 | `{"recording": path}` | `loop`, `loop_start_ms`, `length_ticks` | there is sound, and the file can be read: WAV, Ogg Vorbis, FLAC or MP3, of one or two channels |
 | `{"midi": path}` | `loop`, `length_ticks` | there is sound, the file names a `"soundfont"` and both files can be read |
+| `{"mt32": path}` | `loop`, `length_ticks` | the player has chosen the Roland MT-32 in Settings and its ROMs loaded, and the file can be read: see [music on the MT-32](#music-on-the-mt-32) |
 | `{"driver": device, "effect": n}` | `argument` | the device is in use: `"adlib"`, `"mt32"`, or `"any"` (an original game's drivers) |
 
 Paths are among the game's files (a pack's, with any mods' over them), written with `/`. A path that starts with `/`
 or `\`, holds a `:`, or climbs out with `..` is refused, and so is an extension other than `.wav`, `.ogg`, `.flac` or
-`.mp3` for a recording and `.mid` or `.midi` for MIDI. A file that cannot be played is told of once, and the next
-source is tried. An MP3 cannot loop without a gap (its encoder adds silence), so a looping MP3 is told of at load;
+`.mp3` for a recording and `.mid` or `.midi` for MIDI, whether a SoundFont or the MT-32 plays it. A file that cannot be played is told of once, and the next
+source is tried (an `mt32` source the device cannot play is passed over without a word). An MP3 cannot loop without a gap (its encoder adds silence), so a looping MP3 is told of at load;
 OGG, FLAC and WAV loop exactly.
 
 **What else an entry says:**
@@ -65,6 +69,56 @@ mathematics library may differ in the last bits.
 **`numbers`** says which cue an effect number means, for code that has a number (a species' fight code). Every
 number must name a cue.
 
+## Music on the MT-32
+
+An `mt32` source plays a Standard MIDI File (format 0 or 1) note for note on the emulated Roland MT-32, the synthesiser
+the original games' MT-32 sound is made on. The ROMs it needs are the player's own and are in no pack. The source is
+chosen only when the player has chosen *Device: Roland MT-32* in Settings (`device = "mt32"` in the settings file; the
+folder of ROMs is `mt32_roms`, see the README's *MT-32 sound*) and the ROMs loaded; otherwise the next source of the
+cue is tried. A pack that has an `mt32` source anywhere is offered the MT-32 in Settings, as the original games are;
+a pack with none is not. So list the `mt32` source first, then a recording, then a `midi` source on the SoundFont,
+for the player who has no MT-32 or has not chosen it.
+
+- **What is played.** Every message of the file goes to the synthesiser as the file has it, at the time its tempo
+  gives (tempo changes included): notes, program changes, controllers, pitch bend and system-exclusive messages
+  (reverb, part settings, timbres, the system area's channel assignment), on the channels the file says. An MT-32's
+  default is its melodic parts on channels 2 to 9 and the rhythm part on channel 10; channel 1 plays nothing unless
+  a system message gives it a part. Meta events other than the tempo (names, lyrics, key signatures) are not played.
+  A system-exclusive message that is not for an MT-32 (a General MIDI reset, say) is sent and does nothing.
+- **Start and stop.** A tune begins with the synthesiser reset, as one switched on, so every tune is heard as the
+  file makes it and not as the tune before left the synthesiser; a file that sets up its parts, reverb or timbres
+  must do it itself, at its start. A tune that ends, or is stopped, has its notes released (a hold pedal up, all
+  notes off, on every channel). One that ends of itself is let ring on for three seconds. One that is stopped is cut
+  off at once.
+- **Loops.** With `loop`, the whole file plays again from its first event when it ends, after its notes are
+  released; its length is the time of its last event or the end of its longest track, whichever is later (put a
+  meta end-of-track event, or a rest, after the last note to let a loop breathe). There is no loop start other
+  than the file's start (`loop_start_ms` is not read here).
+- **Time.** The tune is stepped by the game's simulation ticks, as everything is: a tick advances the synthesiser by
+  one tick's time (a seventieth of a second unless the settings say otherwise), so the music follows the game's
+  clock. What stops the ticks freezes the tune, and what the emulator had rendered ahead (a quarter of a second at
+  most) dies away. `length_ticks` and `closing` mean what they mean for the other kinds: the game counts the ticks,
+  and the tune is not stopped by it; each `mt32` source of a closing cue must give `length_ticks`.
+- **Volume and the switches.** `volume` is how loud the synthesiser is heard while the tune plays (a gain on its
+  output, 1 is as it sounds; the player's own volume applies on top). The *Music* switch off stops the tune and
+  starts none. `control.silence` and `control.stop` (as set by the game) stop it, another tune takes its place,
+  and a control cue with `"when_recorded": "fade_out"` fades it out over a second, as it does a recording.
+- **Switching device while a tune plays.** The tune stops when the device changes (the synthesiser it played on is
+  gone) and is not started again at once: the cue is chosen again, from its first source, the next time the game
+  asks for it. A tune from a recording is not touched by the change, and plays on until then.
+- **What an `mt32` source may be on.** Tunes: `music` cues, and `control` cues given sources as a recording is. An
+  `effect` cue with an `mt32` source is refused when `cues.json` is read.
+- **Limits** are those of the other MIDI kind: at most 500000 events, at most ten minutes, a file of at most 256 MB,
+  and a system-exclusive message of at most 32768 bytes (a real MT-32 takes about a thousand; the checker warns
+  above that). A file that is cut short, is of format 2, counts time in frames or has events the reader does not
+  accept is refused with the reason, told once, and the next source is tried.
+
+To hear a file before it is in a cue, render it with `starspeed-mt32-render` (see the README's *MT-32 sound*). The pack
+checker (`starspeed-pack check`) reads each `mt32` file as the game does, and warns of what an MT-32 cannot play as
+written: more than eight melodic channels (an MT-32 has eight melodic parts), notes on channel 1 alone,
+system-exclusive messages longer than the hardware takes, and messages that are not for an MT-32. (A MIDI file has
+sixteen channels at most: a channel number above 16 cannot be written in one.)
+
 ## Limits
 
 A recording is read whole (a file of at most 256 MB) and decoded when it first plays, which can make the game pause
@@ -78,7 +132,7 @@ when next asked for.
 Music and effects are two buses, which follow the Settings' *Music* and *Effects* switches. One tune plays at a time:
 a new one stops the last, whether it was a recording or the driver's (the game's `control.silence` stops a driver's
 tune). Asking for `control.silence` stops a recorded tune, and `control.stop` (or switching the sound off) stops
-every recording, whether or not the game's `cues.json` has those names.
+every recording and any tune on the MT-32, whether or not the game's `cues.json` has those names.
 
 A looping effect is stopped by nothing but a stop of everything, unless the program that started it asks for its
 voice to be stopped: the spindrive's hum is, and fades out over 30 milliseconds (a voice already fading out when

@@ -9,7 +9,8 @@
 namespace starspeed::formats {
 
 /// An event of a MIDI track: its time in the file's ticks from the start, and its bytes (a channel
-/// message with its status, or a meta event).
+/// message with its status, or a meta event, or a system-exclusive message: its status F0 or F7 and
+/// the bytes it holds, which a file gives after a length).
 struct midi_event {
     std::uint32_t time = 0;
     core::byte_vector data;
@@ -30,6 +31,8 @@ struct midi_track {
     void bend_range(std::uint32_t time, int channel, int semitones);
     /// A pitch bend from -8192 to 8191.
     void bend(std::uint32_t time, int channel, int value);
+    /// A system-exclusive message: `bytes` are what follows F0, up to and with its F7.
+    void system(std::uint32_t time, std::span<const std::uint8_t> bytes);
 };
 
 /// A Standard MIDI File of format 1 with `division` ticks to the quarter note. Every track ends at
