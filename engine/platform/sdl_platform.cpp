@@ -225,8 +225,12 @@ core::result<void> write_frame(SDL_Texture* texture, const content::image& frame
         return fail(errc::invalid, "no texture to write the picture into");
     void* pixels = nullptr;
     int pitch = 0;
-    if (frame.valid() && (frame.format == content::pixel_format::rgba8 || frame.pal) &&
-        SDL_LockTexture(texture, nullptr, &pixels, &pitch)) {
+    if (frame.valid() && frame.format == content::pixel_format::rgba8) {
+        // (Handed to SDL as it is. Written row by row into the locked texture it was measured
+        // slower on SDL's GPU renderer than this, whose own copy is the only one.)
+        if (!SDL_UpdateTexture(texture, nullptr, frame.pixels.data(), frame.width * 4))
+            return fail(errc::io, std::string("SDL_UpdateTexture: ") + SDL_GetError());
+    } else if (frame.valid() && frame.pal && SDL_LockTexture(texture, nullptr, &pixels, &pitch)) {
         // (Locked, the texture's memory is written whole: every row of the picture.)
         auto written = content::write_rgba(frame, static_cast<std::uint8_t*>(pixels),
                                            static_cast<std::size_t>(std::max(0, pitch)));
