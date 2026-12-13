@@ -27,6 +27,18 @@ add_executable(starspeed-pack pack/main.cpp)
 target_link_libraries(starspeed-pack PRIVATE starspeed::pack_tool)
 starspeed_copy_runtime_dlls(starspeed-pack)
 
+# The MT-32 render tool: plays a MIDI file through the emulated MT-32 into a WAV file, for auditioning a
+# pack's music. (A library so the tests can run it without a process.)
+add_library(starspeed_mt32_render_tool STATIC mt32_render/run.cpp)
+add_library(starspeed::mt32_render_tool ALIAS starspeed_mt32_render_tool)
+target_include_directories(starspeed_mt32_render_tool PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(starspeed_mt32_render_tool PUBLIC starspeed::core
+                      PRIVATE starspeed::audio starspeed::formats starspeed::settings)
+
+add_executable(starspeed-mt32-render mt32_render/main.cpp)
+target_link_libraries(starspeed-mt32-render PRIVATE starspeed::mt32_render_tool)
+starspeed_copy_runtime_dlls(starspeed-mt32-render)
+
 if(NOT STARSPEED_BUILD_TOOLS)
-  set_target_properties(starspeed-inspect starspeed-pack PROPERTIES EXCLUDE_FROM_ALL ON)
+  set_target_properties(starspeed-inspect starspeed-pack starspeed-mt32-render PROPERTIES EXCLUDE_FROM_ALL ON)
 endif()

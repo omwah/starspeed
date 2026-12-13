@@ -207,6 +207,13 @@ add_dependencies(starspeed_pack_tool_tests starspeed)
 starspeed_copy_runtime_dlls(starspeed_pack_tool_tests)
 gtest_discover_tests(starspeed_pack_tool_tests)
 
+# The MT-32 render tool (its arguments and files; a render only where the player's own ROMs are named).
+add_executable(starspeed_mt32_render_tests unit/mt32_render_test.cpp)
+target_include_directories(starspeed_mt32_render_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(starspeed_mt32_render_tests PRIVATE starspeed::mt32_render_tool starspeed::formats starspeed::core GTest::gtest_main)
+starspeed_copy_runtime_dlls(starspeed_mt32_render_tests)
+gtest_discover_tests(starspeed_mt32_render_tests)
+
 # `starspeed --walk` and the reason `--ending` gives (the launcher is run on copies of a fixture pack).
 add_executable(starspeed_pack_walk_tests unit/pack_walk_test.cpp)
 target_include_directories(starspeed_pack_walk_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})

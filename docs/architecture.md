@@ -135,7 +135,10 @@ their code, and says so.
 ## Tools and tests
 
 `tools/import` is `starspeed-import`, which writes a content pack from a game directory, and `tools/inspect` is
-`starspeed-inspect`, which looks inside the program files ([importing](importing.md)).
+`starspeed-inspect`, which looks inside the program files ([importing](importing.md)). `tools/mt32_render` is
+`starspeed-mt32-render`, which plays a MIDI file through the emulated MT-32 into a WAV file, to hear a pack's music
+before a cue names it (the README's *MT-32 sound*); `tools/pack` is `starspeed-pack`
+([the pack tool](modding/experimental/pack-tool.md)).
 
 `tests/unit` needs no game files. `tests/assets` reads the player's copy and runs only when `STARSPEED_DATA` names
 it (see the [README](../README.md#tests)).

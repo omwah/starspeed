@@ -204,6 +204,17 @@ It looks there and in the folders just inside, and recognises ROMs by their cont
 split into halves work too. With several sets, it prefers a first-generation MT-32 (version 1.x), then a later one,
 then a CM-32L. The game's own directory must hold `RSOUND.LT`.
 
+A pack's music can use the MT-32 too: a cue of its `cues.json` may name a MIDI file in an `mt32` source, which plays
+note for note on the emulated MT-32 when you have chosen it here (see
+[sounds by name](docs/modding/experimental/sound.md#music-on-the-mt-32)); a pack with no such cue does not offer the
+device. To hear a MIDI file on the MT-32 without a game, `starspeed-mt32-render` writes it to a WAV file:
+
+    build/linux-debug/tools/starspeed-mt32-render [--roms <folder>] song.mid song.wav [--seconds N] [--rate 44100]
+
+It looks for the ROMs in `--roms`, else in the variable `STARSPEED_MT32_ROMS`, then the places above, prints the
+length, the peak level and the most partials (of the MT-32's 32) sounding at once, and exits with 2 for a file it
+cannot read, or ROMs it cannot find.
+
 Changing the device during play takes effect at once; the new one is silent until the game next starts a tune or a
 sound. When MT-32 sound cannot be had, the settings line says why and AdLib plays instead. The MT-32 is quieter than
 the AdLib, as emulated here.
@@ -248,8 +259,9 @@ directories (separated by `:`, or `;` on Windows), and are skipped otherwise:
 
 With `STARSPEED_REQUIRE_DATA=1` as well, a test that finds no game it needs fails instead of being skipped.
 
-The test of the MT-32 synthesiser also needs `STARSPEED_MT32_ROMS` to name a directory with the ROMs of an MT-32 or
-CM-32L, which are not part of this program.
+The test of the MT-32 synthesiser, and the test that renders a scale with `starspeed-mt32-render`, also need
+`STARSPEED_MT32_ROMS` to name a directory with the ROMs of an MT-32 or CM-32L, which are not part of this program;
+they are skipped without it.
 
 ## Documentation
 
