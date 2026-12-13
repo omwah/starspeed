@@ -16,6 +16,7 @@
 #include "audio/sound_switch.h"
 #include "content/content.h"
 #include "core/fnv.h"
+#include "core/frame_stages.h"
 #include "core/sim_clock.h"
 #include "ext/mod_discovery.h"
 #include "formats/modern/png.h"
@@ -899,7 +900,8 @@ int launch(int argc, char** argv) {
     preferences->set_graphics(
         [gpu, software_why] { return games::present::graphics_path(gpu.get(), software_why); });
     bool gpu_loss_told = false;
-    // The frame-time readout (F3): off, it costs no clock reads.
+    // The frame-time readout (F3), with the stages of each picture (core/frame_stages.h); measured
+    // too, for the log alone, with STARSPEED_TICK_STATS=1. Off, it costs no clock reads.
     games::present::frame_meter meter;
     bool metering = false;
     // How many ticks were run and never drawn (the readout's last lines; with STARSPEED_TICK_STATS=1
@@ -1042,18 +1044,22 @@ int launch(int argc, char** argv) {
             pacing.refresh_ns = (*plat)->refresh_interval_ns();
         const bool draws = sim::pass_draws(pass);
 
-        if (draws && metering) {
+        if (draws && (metering || tick_stats)) {
+            // (Measured for the readout, or for the log alone: the stages of the picture too.)
             const auto since_drawn =
                 std::chrono::duration_cast<std::chrono::nanoseconds>(now - last_drawn);
             last_drawn = now;
             last_drawn_ns = now_ns();
             const auto after_simulation = std::chrono::steady_clock::now();
+            core::stages_begin();
             const auto& frame = session.draw(sub_tick());
             const auto after_drawing = std::chrono::steady_clock::now();
             if (auto r = (*plat)->present(frame); !r) {
+                core::stages_end();
                 std::fprintf(stderr, "%s\n", r.error().message.c_str());
                 return 1;
             }
+            const auto stages = core::stages_end();
             const auto after_present = std::chrono::steady_clock::now();
             const auto ns = [](auto from, auto to) {
                 return static_cast<std::uint64_t>(
@@ -1061,28 +1067,31 @@ int launch(int argc, char** argv) {
             };
             meter.add(static_cast<std::uint64_t>(now.time_since_epoch().count()),
                       static_cast<std::uint64_t>(since_drawn.count()), ns(now, after_simulation),
-                      ns(after_simulation, after_drawing), ns(after_drawing, after_present));
-            ticks_meter.add(static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(
-                                                           after_present.time_since_epoch())
-                                                           .count()),
-                            ticks_run);
-            std::vector<std::string> lines;
-            auto text = meter.text_lines(games::present::graphics_path(gpu.get(), software_why));
-            if (const auto more = ticks_meter.text_lines(); !more.empty())
-                text += "\n" + more;
-            text += "\n" + games::present::pacing_words(preferences->values().video.vsync, pacing.vsync);
-            // (A line is cut to the picture's width: the readout's letters are 8 pixels wide.)
-            const std::size_t across =
-                frame.width > 16 ? static_cast<std::size_t>(frame.width - 8) / 8 : 1;
-            for (std::size_t from = 0; from < text.size();) {
-                const auto to = text.find('\n', from);
-                lines.push_back(games::present::ellipsize(
-                    std::string_view(text).substr(from, to == std::string::npos ? std::string::npos
-                                                                                : to - from),
-                    across));
-                from = to == std::string::npos ? text.size() : to + 1;
+                      ns(after_simulation, after_drawing), ns(after_drawing, after_present), stages);
+            // (For the log alone, without the readout, the ticks are counted below.)
+            if (metering) {
+                ticks_meter.add(static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(
+                                                               after_present.time_since_epoch())
+                                                               .count()),
+                                ticks_run);
+                std::vector<std::string> lines;
+                auto text = meter.text_lines(games::present::graphics_path(gpu.get(), software_why));
+                if (const auto more = ticks_meter.text_lines(); !more.empty())
+                    text += "\n" + more;
+                text += "\n" + games::present::pacing_words(preferences->values().video.vsync, pacing.vsync);
+                // (A line is cut to the picture's width: the readout's letters are 8 pixels wide.)
+                const std::size_t across =
+                    frame.width > 16 ? static_cast<std::size_t>(frame.width - 8) / 8 : 1;
+                for (std::size_t from = 0; from < text.size();) {
+                    const auto to = text.find('\n', from);
+                    lines.push_back(games::present::ellipsize(
+                        std::string_view(text).substr(from, to == std::string::npos ? std::string::npos
+                                                                                    : to - from),
+                        across));
+                    from = to == std::string::npos ? text.size() : to + 1;
+                }
+                (*plat)->set_overlay(std::move(lines));
             }
-            (*plat)->set_overlay(std::move(lines));
         } else if (draws) {
             last_drawn = now;
             last_drawn_ns = now_ns();
@@ -1102,6 +1111,8 @@ int launch(int argc, char** argv) {
                                  games::present::pacing_words(preferences->values().video.vsync,
                                                               pacing.vsync)
                                      .c_str());
+                if (const auto stages = meter.stages_log_line(); !stages.empty())
+                    std::fprintf(stderr, "%s\n", stages.c_str());
             }
         }
         wait_for(sim::wait_until(

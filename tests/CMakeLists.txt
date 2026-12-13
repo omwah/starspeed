@@ -16,6 +16,7 @@ target_sources(starspeed_unit_tests PRIVATE unit/system_view_test.cpp)
 target_sources(starspeed_unit_tests PRIVATE unit/cinematic_layout_test.cpp) # the cinematic views' layout record: reading, refusals, warnings, schema and docs
 target_sources(starspeed_unit_tests PRIVATE unit/cinematic_camera_test.cpp) # the cinematic views' camera: each motion at set ticks, chase lag, flyby, framing, keeping out of hulls, shake, determinism, edges of the world
 target_sources(starspeed_unit_tests PRIVATE unit/cinematic_view_test.cpp) # the cinematic views in a wide fight: the key and its cycle, the picture (the world only), look-only and steer, shots that come by themselves, the ship lost, the fight unchanged
+target_sources(starspeed_unit_tests PRIVATE unit/frame_stages_test.cpp) # the stages of drawing and presenting a picture, measured for the readout and the log
 target_sources(starspeed_unit_tests PRIVATE unit/render_clock_test.cpp) # the steady clock the views from outside the ship are drawn by: an even speed at any display rate and order of frames, never back, never past the newest frame, after a pause and a stall
 target_sources(starspeed_unit_tests PRIVATE unit/view_banner_test.cpp) # the name banner flashed when a view comes up: its time, its corner, its shadow and outline, its fade
 target_sources(starspeed_unit_tests PRIVATE unit/default_pages_test.cpp) # the pages a pack gets for the screens it gives no layout for

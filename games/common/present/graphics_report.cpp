@@ -76,8 +76,9 @@ double ms(std::uint64_t ns) {
 } // namespace
 
 void frame_meter::add(std::uint64_t now, std::uint64_t frame, std::uint64_t simulation,
-                      std::uint64_t drawing, std::uint64_t present) {
-    samples_.push_back({now, frame, simulation, drawing, present});
+                      std::uint64_t drawing, std::uint64_t present,
+                      const core::stage_totals& stages) {
+    samples_.push_back({now, frame, simulation, drawing, present, stages});
     while (!samples_.empty() && now - samples_.front().at > second_ns)
         samples_.pop_front();
 }
@@ -131,6 +132,63 @@ std::string frame_meter::text_lines(std::string_view path) const {
     std::snprintf(line, sizeof line, "sim %.2f  draw %.2f  present %.2f ms", sim / n, draw / n,
                   present / n);
     out += line;
+    const auto st = average_stages();
+    if (st.total() == 0)
+        return out;
+    // (Each line under 40 characters at times under 100 ms.)
+    using core::stage;
+    const auto at = [&st](stage s) { return ms(st.at(s)); };
+    std::snprintf(line, sizeof line, "\n2d %.2f world %.2f blend %.2f", at(stage::screen),
+                  at(stage::world), at(stage::layer_blend));
+    out += line;
+    std::snprintf(line, sizeof line, "\nmesh %.2f paint %.2f glow %.2f", at(stage::mesh_build),
+                  at(stage::mesh_paint), at(stage::mesh_glows));
+    out += line;
+    std::snprintf(line, sizeof line, "\nsubmit %.2f wait %.2f read %.2f", at(stage::mesh_submit),
+                  at(stage::mesh_wait), at(stage::mesh_read));
+    out += line;
+    std::snprintf(line, sizeof line, "\ncopy %.2f comp %.2f rgba %.2f", at(stage::mesh_copy),
+                  at(stage::composite), at(stage::to_rgba));
+    out += line;
+    std::snprintf(line, sizeof line, "\nupload %.2f present %.2f", at(stage::upload),
+                  at(stage::present));
+    out += line;
+    std::snprintf(line, sizeof line, "\nMB a frame: up %.2f back %.2f",
+                  static_cast<double>(st.uploaded) / 1e6, static_cast<double>(st.read_back) / 1e6);
+    out += line;
+    return out;
+}
+
+core::stage_totals frame_meter::average_stages() const {
+    core::stage_totals sum;
+    for (const auto& s : samples_)
+        sum += s.stages;
+    if (samples_.empty())
+        return sum;
+    const auto n = static_cast<std::uint64_t>(samples_.size());
+    for (auto& v : sum.ns)
+        v /= n;
+    sum.uploaded /= n;
+    sum.read_back /= n;
+    return sum;
+}
+
+std::string frame_meter::stages_log_line() const {
+    if (samples_.empty())
+        return {};
+    const auto st = average_stages();
+    std::string out = "stages, ms a frame:";
+    char part[64];
+    for (std::size_t i = 0; i < core::stage_count; ++i) {
+        const auto s = static_cast<core::stage>(i);
+        std::snprintf(part, sizeof part, "%s %s %.3f", i == 0 ? "" : ",", core::stage_name(s),
+                      ms(st.at(s)));
+        out += part;
+    }
+    std::snprintf(part, sizeof part, "; kB a frame: up %llu, back %llu",
+                  static_cast<unsigned long long>(st.uploaded / 1000),
+                  static_cast<unsigned long long>(st.read_back / 1000));
+    out += part;
     return out;
 }
 

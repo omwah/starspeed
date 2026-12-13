@@ -1,3 +1,4 @@
+#include "core/frame_stages.h"
 #include "games/common/combat/fight_pace.h"
 #include "games/common/combat/fight_shape.h"
 #include "games/common/combat/wide/wide_math.h"
@@ -3554,6 +3555,7 @@ void combat_screen::draw_cinematic_scene(screen_context& ctx) {
     const auto& stars = viewer == 0 ? stars_ : missile_stars_;
     const auto whole = cinematic_window();
     const int focal = whole.focal;
+    core::stage_scope world(core::stage::world);
     r.clear(0, 0);
     compositor_.clear();
     if (sky_on())
@@ -3568,9 +3570,12 @@ void combat_screen::draw_cinematic_scene(screen_context& ctx) {
     draw_objects(viewer, look, whole);
     scene_view_.window = cockpit_window;
     compositor_.show(r);
+    world.end();
     scenery_on_layer_ = false;
-    if (std::exchange(mesh_layer_ready_, false))
+    if (std::exchange(mesh_layer_ready_, false)) {
+        const core::stage_scope blending(core::stage::layer_blend);
         r.draw_sprite_scaled({}, 0, 0, across, down, mesh_layer_);
+    }
     // What the blows did, over the ships (and over their meshes): bursts and flashes are in the
     // world, where they happened.
     draw_hit_effects(r, viewer, whole);
@@ -3830,6 +3835,7 @@ void combat_screen::draw_missile_scene(screen_context& ctx) {
     // below, the ship among the things seen.
     auto& r = ctx.renderer;
     const auto& l = assets_.layout;
+    core::stage_scope world(core::stage::world);
     r.clear(0, 0);
     // (The turret's view is the whole screen, with no panel.)
     const bool turret = sim_->viewpoint() == 1;
@@ -3870,11 +3876,14 @@ void combat_screen::draw_missile_scene(screen_context& ctx) {
     if (!turret)
         draw_missile_gauges(place, slot);
     compositor_.show(r);
+    world.end();
     // The meshes of the view go over the picture, under the sight, as they do in the cockpit: a
     // craft that looks back at its ship sees the ship's own mesh among them.
     scenery_on_layer_ = false;
-    if (std::exchange(mesh_layer_ready_, false))
+    if (std::exchange(mesh_layer_ready_, false)) {
+        const core::stage_scope blending(core::stage::layer_blend);
         r.draw_sprite_scaled({}, 0, 0, l.space.width, l.space.height, mesh_layer_);
+    }
     // What the blows did, over the ships (and over their meshes).
     if (flying && !leaving)
         draw_hit_effects(r, sim_->viewpoint(),
@@ -4404,6 +4413,7 @@ void combat_screen::draw_scene(screen_context& ctx) {
         draw_missile_scene(ctx);
         return;
     }
+    core::stage_scope world(core::stage::world);
     r.clear(0, 0);
     const auto& w = l.window;
     if (assets_.cockpit) {
@@ -4450,10 +4460,13 @@ void combat_screen::draw_scene(screen_context& ctx) {
         draw_target_model();
     draw_doors();
     compositor_.show(r);
+    world.end();
     // The meshes of the view go over the picture, under the sight and the displays.
     scenery_on_layer_ = false;
-    if (std::exchange(mesh_layer_ready_, false))
+    if (std::exchange(mesh_layer_ready_, false)) {
+        const core::stage_scope blending(core::stage::layer_blend);
         r.draw_sprite_scaled({}, 0, 0, l.space.width, l.space.height, mesh_layer_);
+    }
     // What the blows did, over the ships, and the marks on the window over that.
     if (passing_ == 0 && !driving())
         draw_hit_effects(r, 0, scene_window());

@@ -1,5 +1,6 @@
 #include "platform/sdl_gpu.h"
 
+#include "core/frame_stages.h"
 #include "platform/gpu.h"
 #include "platform/shaders/mesh_shaders.h"
 
@@ -209,6 +210,7 @@ core::result<void> sdl_gpu_surface::upload(const void* data, std::uint32_t size,
     }
     std::memcpy(to, data, size);
     SDL_UnmapGPUTransferBuffer(device_, transfer);
+    core::count_uploaded(size);
     SDL_GPUCommandBuffer* cmd = SDL_AcquireGPUCommandBuffer(device_);
     if (!cmd) {
         SDL_ReleaseGPUTransferBuffer(device_, transfer);
@@ -377,6 +379,7 @@ core::result<void> sdl_gpu_surface::size_layer(int width, int height) {
 core::result<content::image> sdl_gpu_surface::draw_layer(int width, int height,
                                                          const render::rect& scissor,
                                                          std::span<const render::gpu_draw> draws) {
+    const core::stage_scope timed(core::stage::mesh_submit);
     if (lost())
         return core::fail(errc::io, "gpu: the device is lost");
     if (width <= 0 || height <= 0 || width > 16384 || height > 16384)
@@ -447,11 +450,14 @@ core::result<content::image> sdl_gpu_surface::draw_layer(int width, int height,
     SDL_DownloadFromGPUTexture(copy, &from, &to);
     SDL_EndGPUCopyPass(copy);
     SDL_GPUFence* fence = SDL_SubmitGPUCommandBufferAndAcquireFence(cmd);
+    core::stage_scope waiting(core::stage::mesh_wait);
     const bool done = fence && SDL_WaitForGPUFences(device_, true, &fence, 1);
+    waiting.end();
     if (fence)
         SDL_ReleaseGPUFence(device_, fence);
     if (!done)
         return std::unexpected(device_failed("drawing a layer"));
+    const core::stage_scope reading(core::stage::mesh_read);
     const auto* pixels =
         static_cast<const std::uint8_t*>(SDL_MapGPUTransferBuffer(device_, read_back_, false));
     if (!pixels)
@@ -463,6 +469,7 @@ core::result<content::image> sdl_gpu_surface::draw_layer(int width, int height,
     layer.pixels.assign(pixels, pixels + static_cast<std::size_t>(width) *
                                              static_cast<std::size_t>(height) * 4);
     SDL_UnmapGPUTransferBuffer(device_, read_back_);
+    core::count_read_back(layer.pixels.size());
     return layer;
 }
 

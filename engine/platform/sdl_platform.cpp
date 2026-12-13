@@ -1,6 +1,7 @@
 #include "platform/sdl_platform.h"
 
 #include "content/convert.h"
+#include "core/frame_stages.h"
 #include "platform/codes.h"
 #include "platform/window_size.h"
 #ifdef STARSPEED_HAVE_GPU
@@ -219,7 +220,10 @@ core::result<std::unique_ptr<sdl_platform>> sdl_platform::create(const platform_
 }
 
 core::result<void> sdl_platform::present(const content::image& frame) {
+    const core::stage_scope timed(core::stage::present);
+    core::stage_scope converting(core::stage::to_rgba);
     auto rgba = content::to_rgba(frame);
+    converting.end();
     if (!rgba)
         return std::unexpected(rgba.error());
     auto& i = *impl_;
@@ -247,7 +251,11 @@ core::result<void> sdl_platform::present(const content::image& frame) {
         i.picture_w = rgba->width;
         i.picture_h = rgba->height;
     }
-    SDL_UpdateTexture(i.texture, nullptr, rgba->pixels.data(), rgba->width * 4);
+    {
+        const core::stage_scope uploading(core::stage::upload);
+        SDL_UpdateTexture(i.texture, nullptr, rgba->pixels.data(), rgba->width * 4);
+        core::count_uploaded(rgba->pixels.size());
+    }
     SDL_RenderClear(i.renderer);
     SDL_RenderTexture(i.renderer, i.texture, nullptr, nullptr);
     if (!i.overlay.empty())

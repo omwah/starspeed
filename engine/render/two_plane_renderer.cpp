@@ -1,5 +1,6 @@
 #include "render/two_plane_renderer.h"
 
+#include "core/frame_stages.h"
 #include "render/raster.h"
 
 #include <algorithm>
@@ -559,6 +560,7 @@ std::span<const std::uint8_t> two_plane_renderer::colours(page_id id) const {
 }
 
 const content::image& two_plane_renderer::screen_image() {
+    const core::stage_scope timed(core::stage::composite);
     // (Composited from the page where it is, into the picture kept from the last frame.)
     const auto& pg = page(0);
     composite_planes(pg.width, pg.height, pg.index, pg.indexed, pg.rgba, palette_, screen_image_);

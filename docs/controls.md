@@ -14,6 +14,18 @@ judder in smooth motion: a display that presents at 60 Hz, or a picture that tak
 gap between two presented pictures in milliseconds. Starting the game with the environment variable `STARSPEED_TICK_STATS=1`
 also writes those four numbers to the standard error stream once a second (`ticks 70/s, frames 60/s, never drawn 10/s, longest
 gap 20.1 ms, vsync on`), with or without the readout, so a player can capture them; counting changes nothing in the game.
+Six lines more split the drawing and the present of a picture into stages, in milliseconds a frame (each stage counts only
+the time not spent in another): `2d` the screens' own 2D drawing (panels, HUD, text, pages: what no other stage names),
+`world` the cockpit's picture of the world in layout units (stars, sky, dust, discs, the original games' models) and its copy
+to the page, `blend` the mesh layer laid over the page; `mesh` placing the meshes and building their draws, `paint` the
+software painter's triangles, `glow` the lamps' glows; `submit` recording and handing the GPU its pass, `wait` waiting for
+the GPU to draw the layer and copy it out, `read` mapping that copy and taking it into a picture; `copy` the read-back layer
+copied pixel by pixel into the screen's mesh layer, `comp` the page made into the picture, `rgba` the picture made RGBA for
+the window; `upload` the picture written into the window's texture, `present` the texture drawn to the window and presented
+(with vsync on, the wait for the refresh is in it); and the megabytes a frame sent to the GPU and the window's texture (`up`)
+and read back from the GPU (`back`). With `STARSPEED_TICK_STATS=1` the same stages go to the standard error stream once a
+second, after the ticks' line (`stages, ms a frame: screen 1.204, world 0.312, ...; kB a frame: up 8294, back 8294`). The
+stages are timed only while the readout or that log is on; otherwise they cost no clock reads.
 The last line says how pictures reach the display: `vsync on` (each waits for the display's refresh, the default), `low
 latency (no vsync)` (Settings, Display, Vsync, or `--vsync low-latency`: they do not wait, and may tear), or `vsync asked, not
 possible: paced` (the display cannot sync, and the game paces them by its clock). A picture is drawn only when something may

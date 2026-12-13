@@ -1,6 +1,7 @@
 #include "games/common/present/mesh_painter.h"
 
 #include "content/convert.h"
+#include "core/frame_stages.h"
 #include "formats/modern/png_read.h"
 #include "games/common/space3d/matrix.h"
 #include "render/two_plane_renderer.h"
@@ -450,6 +451,7 @@ public:
             return originals_.draw(object);
         if (!model || !target_.rgba || target_.width <= 0 || target_.height <= 0)
             return;
+        core::stage_scope placing(core::stage::mesh_build);
         if (!depth_ready_) {
             depth_.assign(static_cast<std::size_t>(target_.width) *
                               static_cast<std::size_t>(target_.height),
@@ -459,7 +461,12 @@ public:
         const auto place =
             place_mesh(view_, object, target_.width, target_.height, target_.per_unit);
         const auto cut = window_pixels(view_, target_);
-        paint_flat(*model, place, target_, cut, depth_);
+        placing.end();
+        {
+            const core::stage_scope painting(core::stage::mesh_paint);
+            paint_flat(*model, place, target_, cut, depth_);
+        }
+        const core::stage_scope glowing(core::stage::mesh_glows);
         add_glows(*model, place, target_, cut);
     }
 
@@ -510,6 +517,7 @@ public:
             return originals_.draw(object);
         if (!model || !target_.rgba || target_.width <= 0 || target_.height <= 0)
             return;
+        const core::stage_scope building(core::stage::mesh_build);
         const auto place =
             place_mesh(view_, object, target_.width, target_.height, target_.per_unit);
         placed_.emplace_back(model, place);
@@ -552,6 +560,7 @@ public:
                              : gpu_->draw_layer(target_.width, target_.height, cut, draws_);
             if (layer && layer->width == target_.width && layer->height == target_.height &&
                 layer->valid()) {
+                const core::stage_scope copying(core::stage::mesh_copy);
                 const auto count = static_cast<std::size_t>(target_.width) *
                                    static_cast<std::size_t>(target_.height);
                 for (std::size_t i = 0; i < count; ++i) {
@@ -564,12 +573,14 @@ public:
             } else {
                 // (The GPU could not draw the layer, lost or refusing: the frame's meshes are
                 // drawn in software.)
+                const core::stage_scope painting(core::stage::mesh_paint);
                 std::vector<float> depth(static_cast<std::size_t>(target_.width) *
                                              static_cast<std::size_t>(target_.height),
                                          std::numeric_limits<float>::infinity());
                 for (const auto& [model, place] : placed_)
                     paint_flat(*model, place, target_, cut, depth);
             }
+            const core::stage_scope glowing(core::stage::mesh_glows);
             for (const auto& [model, place] : placed_)
                 add_glows(*model, place, target_, cut);
         }

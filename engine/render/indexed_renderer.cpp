@@ -1,5 +1,6 @@
 #include "render/indexed_renderer.h"
 
+#include "core/frame_stages.h"
 #include "render/raster.h"
 
 #include <algorithm>
@@ -294,6 +295,7 @@ int indexed_renderer::draw_text(const view& given, const content::font& font, te
 }
 
 const content::image& indexed_renderer::screen_image() {
+    const core::stage_scope timed(core::stage::composite);
     screen_image_.width = page(0).width;
     screen_image_.height = page(0).height;
     screen_image_.format = content::pixel_format::indexed8;

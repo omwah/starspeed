@@ -1,5 +1,6 @@
 #include "games/common/screens/screens.h"
 
+#include "core/frame_stages.h"
 #include "games/common/survey/survey.h"
 #include "games/common/trade/trade_components.h"
 #include "games/common/ui/quit_prompt.h"
@@ -1648,8 +1649,10 @@ void ship_view_screen::draw(screen_context& ctx) {
     } else {
         r.draw_sprite({}, 0, 0, shot_image);
     }
-    if (meshes)
+    if (meshes) {
+        const core::stage_scope blending(core::stage::layer_blend);
         r.draw_sprite_scaled({}, x, y, w, h, mesh_layer_);
+    }
     // A ship that has a name is shown with it, and its line, wrapped, under it.
     if (framed && !listed.name.empty()) {
         render::text_style name_style;

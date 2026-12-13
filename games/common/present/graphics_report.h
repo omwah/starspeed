@@ -3,6 +3,7 @@
 /// readout the player can switch on.
 
 #include "content/content.h"
+#include "core/frame_stages.h"
 #include "render/gpu_surface.h"
 
 #include <cstddef>
@@ -53,14 +54,24 @@ std::optional<bool> vsync_choice(const char* words);
 class frame_meter {
 public:
     /// One pass of the loop, ending at `now`: its whole length, and the parts of it spent on the
-    /// simulation, drawing the picture, and presenting it (all in nanoseconds).
+    /// simulation, drawing the picture, and presenting it (all in nanoseconds), and what the
+    /// stages of drawing and presenting it cost (`core::stages_end`; none when not measured).
     void add(std::uint64_t now, std::uint64_t frame, std::uint64_t simulation,
-             std::uint64_t drawing, std::uint64_t present);
+             std::uint64_t drawing, std::uint64_t present, const core::stage_totals& stages = {});
     void clear() { samples_.clear(); }
     bool empty() const { return samples_.empty(); }
 
     /// The readout's lines for the path `path` (see `graphics_path`); empty before a first frame.
+    /// With stages measured, six lines more: the stages' ms a frame, and the MB a frame sent to
+    /// the GPU (and the window's texture) and read back from it.
     std::string text_lines(std::string_view path) const;
+
+    /// The stages of the frames of the last second added up and divided by their number (whole
+    /// nanoseconds and bytes); all zero before a first frame.
+    core::stage_totals average_stages() const;
+    /// The log's line of the stages: each stage's ms a frame, in order, then the kB a frame
+    /// uploaded and read back; empty before a first frame.
+    std::string stages_log_line() const;
 
     double average_frame_ms() const;
     /// Frames per second over the last second: the gaps between the frames held, divided by the
@@ -71,6 +82,7 @@ public:
 private:
     struct sample {
         std::uint64_t at, frame, simulation, drawing, present;
+        core::stage_totals stages;
     };
     std::deque<sample> samples_;
 };
