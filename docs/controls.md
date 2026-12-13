@@ -19,9 +19,10 @@ the time not spent in another): `2d` the screens' own 2D drawing (panels, HUD, t
 `world` the cockpit's picture of the world in layout units (stars, sky, dust, discs, the original games' models) and its copy
 to the page, `blend` the mesh layer laid over the page; `mesh` placing the meshes and building their draws, `paint` the
 software painter's triangles, `glow` the lamps' glows; `submit` recording and handing the GPU its pass, `wait` waiting for
-the GPU to draw the layer and copy it out, `read` mapping that copy and taking it into a picture; `copy` the read-back layer
-copied pixel by pixel into the screen's mesh layer, `comp` the page made into the picture, `rgba` the picture made RGBA for
-the window; `upload` the picture written into the window's texture, `present` the texture drawn to the window and presented
+the GPU to draw the layer and copy it out, `read` mapping that copy and taking it into a picture (only where a picture of the layer is asked for); `copy` the
+read-back layer laid over the screen's mesh layer straight from the memory it was read into, `comp` the page made into the
+picture, `rgba` the picture made RGBA for the window (nothing now, except where the texture cannot be locked); `upload` the
+picture written into the window's texture (an indexed picture's palette lookup is counted here), `present` the texture drawn to the window and presented
 (with vsync on, the wait for the refresh is in it); and the megabytes a frame sent to the GPU and the window's texture (`up`)
 and read back from the GPU (`back`). With `STARSPEED_TICK_STATS=1` the same stages go to the standard error stream once a
 second, after the ticks' line (`stages, ms a frame: screen 1.204, world 0.312, ...; kB a frame: up 8294, back 8294`). The

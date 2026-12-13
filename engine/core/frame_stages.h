@@ -24,12 +24,12 @@ enum class stage : std::uint8_t {
     mesh_paint,    ///< the software mesh painter's triangles
     mesh_submit,   ///< recording the GPU's pass and handing it over
     mesh_wait,     ///< waiting for the GPU to have drawn the layer and copied it out
-    mesh_read,     ///< mapping the read-back layer and copying it into a picture
-    mesh_copy,     ///< the read-back layer copied a pixel at a time into the screen's mesh layer
+    mesh_read,     ///< mapping the read-back layer and copying it into a picture (only where a picture of the layer is asked for)
+    mesh_copy,     ///< the read-back layer laid over the screen's mesh layer from the memory it was read into
     mesh_glows,    ///< the lamps' glows
     layer_blend,   ///< the mesh layer laid over the page (draw_sprite_scaled)
     composite,     ///< the page made into the picture (screen_image)
-    to_rgba,       ///< the picture made RGBA for the window
+    to_rgba,       ///< the picture made RGBA for the window (nothing now, except where the texture cannot be locked)
     upload,        ///< the picture written into the window's texture
     present,       ///< the texture drawn to the window and the window presented
     count
