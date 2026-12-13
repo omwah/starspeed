@@ -186,6 +186,16 @@ int run(std::span<const std::string> args, std::ostream& out, std::ostream& err)
             << " is the input file; give another name\n";
         return 2;
     }
+    // (Nor the name it is written under before it is renamed.)
+    fs::path partial_name = asked->output;
+    partial_name += ".part";
+    if (asked->input.lexically_normal() == partial_name.lexically_normal() ||
+        fs::equivalent(asked->input, partial_name, ignored)) {
+        err << "starspeed-mt32-render: the input " << asked->input.string()
+            << " has the name the output is written under (" << partial_name.string()
+            << "); give another output name\n";
+        return 2;
+    }
 
     // The song: read, and made ready as the game makes it.
     const auto size = fs::file_size(asked->input, ignored);
@@ -262,8 +272,7 @@ int run(std::span<const std::string> args, std::ostream& out, std::ostream& err)
     // Written under another name and renamed when it is whole, so that a failed write leaves no
     // half a file (or the file that was there before) in the output's place.
     const auto wav = stereo_wav(samples, static_cast<std::uint32_t>(asked->rate));
-    fs::path partial = asked->output;
-    partial += ".part";
+    const fs::path& partial = partial_name;
     bool written = false;
     {
         std::ofstream write(partial, std::ios::binary);

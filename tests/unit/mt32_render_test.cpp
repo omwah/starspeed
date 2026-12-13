@@ -233,6 +233,17 @@ TEST_F(mt32_render_files, a_wav_that_cannot_be_written_exits_with_2_and_leaves_n
     EXPECT_FALSE(fs::exists(dir / "out.wav.part"));
 }
 
+TEST_F(mt32_render_files, an_input_with_the_name_the_output_is_written_under_is_refused_too) {
+    write_file(dir / "song.wav.part", scale());
+    const auto in = (dir / "song.wav.part").string();
+    const auto out_name = (dir / "song.wav").string();
+    const auto before = fs::file_size(dir / "song.wav.part");
+    EXPECT_EQ(run_with({"--roms", (dir / "roms").string().c_str(), in.c_str(), out_name.c_str()}), 2);
+    EXPECT_NE(err.str().find("written under"), std::string::npos) << err.str();
+    EXPECT_EQ(fs::file_size(dir / "song.wav.part"), before);
+    EXPECT_FALSE(fs::exists(dir / "song.wav"));
+}
+
 TEST(mt32_render_args, share_the_games_lookup_of_the_roms_folders) {
     // The settings' folder (a leading ~/ is the home folder), the data folder's `mt32-roms`, then
     // the game's own folder; an empty name is left out. The game and the tool use the same code.

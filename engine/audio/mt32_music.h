@@ -80,6 +80,11 @@ public:
     std::span<const std::uint8_t> bytes_of(const item& i) const {
         return std::span<const std::uint8_t>(bytes_).subspan(i.first, i.size);
     }
+    /// What a loop's seam restores: the channels that strike notes (bit 0 is channel 1), and the
+    /// items (indices into `items()`) that set them up: the program changes, controllers and pitch
+    /// bends sent after the start (not at 0) and before the channel's first note.
+    std::uint16_t note_channels() const { return note_channels_; }
+    std::span<const std::uint32_t> setup() const { return setup_; }
     /// How long it plays once, in nanoseconds: to its last event, or the end of its longest track.
     std::uint64_t length() const { return length_; }
     const mt32_song_facts& facts() const { return facts_; }
@@ -89,6 +94,8 @@ public:
 private:
     std::vector<item> items_;
     std::vector<std::uint8_t> bytes_;
+    std::vector<std::uint32_t> setup_;
+    std::uint16_t note_channels_ = 0;
     std::uint64_t length_ = 0;
     mt32_song_facts facts_;
 };
@@ -125,6 +132,12 @@ private:
     void release(midi_sink& sink);
     /// Releases the notes of the channels that have any sounding, or a hold pedal down.
     void release_sounding(midi_sink& sink);
+    /// At a loop's seam: puts the controllers and pitch bend of the channels that strike notes
+    /// back (reset all controllers, bend centred), and sends again what the file sets them up
+    /// with after its start, as the first pass had them. System-exclusive messages are not sent
+    /// again, and a volume or pan the file changes later but never sets before its first note
+    /// stays as it was left.
+    void restore(midi_sink& sink);
     /// Sends one item, noting what it starts and ends.
     void send(midi_sink& sink, const mt32_song::item& item);
     std::shared_ptr<const mt32_song> song_;
@@ -150,7 +163,9 @@ public:
     static constexpr std::chrono::seconds tail_time{3};
 
     explicit mt32_music_player(midi_sink& sink) : sink_(sink) {}
-    /// Starts a tune, in the place of the one playing.
+    /// Starts a tune, in the place of the one playing. Nothing is rendered here (the audio side
+    /// does it, so that this never holds up the audio): what the song sends at its start is queued
+    /// on the synthesiser, and the first `run_frames` brings it `look_ahead` ahead.
     void start(std::shared_ptr<const mt32_song> song, bool loop, double volume);
     /// Stops the tune at once (nothing, if none plays).
     void stop();
@@ -160,8 +175,10 @@ public:
     bool playing() const;
     /// Audio of this long is rendered: the tune goes on by it.
     void run(std::chrono::nanoseconds time);
-    /// Audio of this many frames at this rate is rendered (the remainders of a frame are carried, so
-    /// the time is exact over any number of calls).
+    /// Audio of this many frames at this rate is about to be pulled (the remainders of a frame are
+    /// carried, so the time is exact over any number of calls): the tune goes on by their time, and
+    /// by the time more it takes to bring the synthesiser `look_ahead` ahead of what is heard (as
+    /// it is after a `start`), all under one lock.
     void run_frames(std::size_t frames, int rate);
 
 private:
@@ -172,6 +189,7 @@ private:
     mt32_tune tune_;
     std::int64_t tail_left_ = 0; ///< nanoseconds the synthesiser still plays on after a tune ended
     std::int64_t carry_ = 0;     ///< of `run_frames`: nanoseconds times the rate, not yet whole
+    std::int64_t lead_ = 0;      ///< nanoseconds the synthesiser is ahead of what is heard (as `run_frames` keeps it)
 };
 
 /// The sound of an MT-32 that plays pack music: the synthesiser's own, with the music player

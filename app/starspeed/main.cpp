@@ -109,15 +109,8 @@ std::vector<std::string> split(const std::string& s, char sep) {
     return out;
 }
 
-fs::path default_save_dir() {
-    if (const char* xdg = std::getenv("XDG_DATA_HOME"))
-        return fs::path(xdg) / "starspeed";
-    if (const char* home = std::getenv("HOME"))
-        return fs::path(home) / ".local" / "share" / "starspeed";
-    if (const char* appdata = std::getenv("APPDATA"))
-        return fs::path(appdata) / "starspeed";
-    return fs::path("saves");
-}
+/// Where the program keeps its saved games and its `mt32-roms` folder (shared with the tools).
+fs::path default_save_dir() { return settings::default_data_dir(); }
 
 int usage() {
     std::fprintf(

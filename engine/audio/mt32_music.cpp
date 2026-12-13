@@ -79,6 +79,9 @@ core::result<mt32_song> mt32_song::make(const formats::midi_file& file) {
     };
     std::vector<bool> melodic(16, false);
     std::vector<std::uint64_t> short_times; // (when each short message is sent)
+    constexpr auto never = static_cast<std::size_t>(-1);
+    std::size_t first_note[16];
+    std::fill(std::begin(first_note), std::end(first_note), never);
     for (const auto& e : events) {
         if (!advance_to(e.time))
             return core::fail(core::errc::invalid, "the song is longer than ten minutes");
@@ -110,6 +113,9 @@ core::result<mt32_song> mt32_song::make(const formats::midi_file& file) {
             }
         } else if (status >= 0x80 && status < 0xF0) {
             if ((status & 0xF0) == 0x90 && data.size() >= 3 && data[2] != 0) {
+                if (first_note[status & 0x0F] == never)
+                    first_note[status & 0x0F] = out.items_.size();
+                out.note_channels_ = static_cast<std::uint16_t>(out.note_channels_ | (1u << (status & 0x0F)));
                 if ((status & 0x0F) == 9)
                     out.facts_.rhythm = true;
                 else
@@ -128,6 +134,16 @@ core::result<mt32_song> mt32_song::make(const formats::midi_file& file) {
     }
     if (!advance_to(last))
         return core::fail(core::errc::invalid, "the song is longer than ten minutes");
+    // What a loop's seam sends again: the setup of a channel that comes after the start of the file.
+    for (std::size_t i = 0; i < out.items_.size(); ++i) {
+        const auto& item = out.items_[i];
+        if (item.system || item.at == 0 || item.size == 0)
+            continue;
+        const auto status = out.bytes_[item.first];
+        const auto kind = status & 0xF0;
+        if ((kind == 0xB0 || kind == 0xC0 || kind == 0xE0) && i < first_note[status & 0x0F])
+            out.setup_.push_back(static_cast<std::uint32_t>(i));
+    }
     out.length_ = units * 1000u / division;
     out.facts_.seconds = static_cast<double>(out.length_) / 1e9;
     // (The most short messages in any quarter of a second: a window is from each message on.)
@@ -169,6 +185,20 @@ void mt32_tune::release_sounding(midi_sink& sink) {
         held_[c].reset();
         pedal_.reset(c);
     }
+}
+
+void mt32_tune::restore(midi_sink& sink) {
+    const auto channels = song_->note_channels();
+    for (int channel = 0; channel < 16; ++channel) {
+        if (!(channels & (1u << channel)))
+            continue;
+        for (const int byte : {0xB0 | channel, 0x79, 0})
+            sink.write(static_cast<std::uint8_t>(byte));
+        for (const int byte : {0xE0 | channel, 0x00, 0x40})
+            sink.write(static_cast<std::uint8_t>(byte));
+    }
+    for (const auto index : song_->setup())
+        send(sink, song_->items()[index]);
 }
 
 void mt32_tune::send(midi_sink& sink, const mt32_song::item& item) {
@@ -245,6 +275,7 @@ void mt32_tune::run(midi_sink& sink, std::chrono::nanoseconds time) {
         if (position_ >= end) {
             if (loop_ && end > 0) {
                 release_sounding(sink);
+                restore(sink);
                 position_ = 0, next_ = 0; // (from the start, at once)
                 // However short the song is, the passes that fit whole in the time left are not
                 // played one by one: only the time of them goes by.
@@ -285,9 +316,11 @@ void mt32_music_player::start(std::shared_ptr<const mt32_song> song, bool loop, 
     std::lock_guard lock(mutex_);
     tune_.start(sink_, std::move(song), loop, volume);
     tail_left_ = 0;
-    // (The first part of the tune is sent now, so that the synthesiser holds some of it before
-    // the audio side asks for any.)
-    step(std::chrono::duration_cast<std::chrono::nanoseconds>(look_ahead));
+    lead_ = 0; // (the start dropped what was rendered ahead)
+    // What the song sends at its very start is queued now; no time passes and nothing is rendered
+    // here, so the audio side is never held up by it. The first `run_frames` brings the
+    // synthesiser `look_ahead` ahead.
+    step(std::chrono::nanoseconds(0));
 }
 
 void mt32_music_player::step(std::chrono::nanoseconds time) {
@@ -305,6 +338,7 @@ void mt32_music_player::stop() {
     std::lock_guard lock(mutex_);
     tune_.stop(sink_);
     tail_left_ = 0;
+    lead_ = 0;
 }
 
 void mt32_music_player::fade(std::chrono::nanoseconds time) {
@@ -325,14 +359,16 @@ void mt32_music_player::run(std::chrono::nanoseconds time) {
 void mt32_music_player::run_frames(std::size_t frames, int rate) {
     if (rate <= 0)
         return;
-    std::int64_t whole = 0;
-    {
-        std::lock_guard lock(mutex_);
-        const std::int64_t total = static_cast<std::int64_t>(frames) * 1'000'000'000 + carry_;
-        whole = total / rate;
-        carry_ = total % rate;
-    }
-    run(std::chrono::nanoseconds(whole));
+    std::lock_guard lock(mutex_);
+    const std::int64_t total = static_cast<std::int64_t>(frames) * 1'000'000'000 + carry_;
+    const std::int64_t whole = total / rate;
+    carry_ = total % rate;
+    constexpr std::int64_t ahead =
+        std::chrono::duration_cast<std::chrono::nanoseconds>(look_ahead).count();
+    const bool active = tune_.playing() || tail_left_ > 0;
+    const std::int64_t extra = active ? std::max<std::int64_t>(0, ahead - lead_) : 0;
+    step(std::chrono::nanoseconds(whole + extra));
+    lead_ = tune_.playing() || tail_left_ > 0 ? ahead : 0;
 }
 
 mt32_music_source::mt32_music_source(std::shared_ptr<mt32_synth> synth)

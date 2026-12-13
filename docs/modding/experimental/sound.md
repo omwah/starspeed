@@ -98,10 +98,21 @@ always skipped there, without a word, and the next source is tried.
   tried) and the checker fails it; its length is the time of its last event or the end of its longest track, whichever is later (put a
   meta end-of-track event, or a rest, after the last note to let a loop breathe). There is no loop start other
   than the file's start (`loop_start_ms` is not read here).
+  **What a loop resets and what it does not.** At the seam, on each channel that strikes notes, the controllers
+  are reset (the MT-32's "reset all controllers": modulation, expression, hold pedal) and the pitch bend is
+  centred, and then the messages the file sends on that channel after its start (not at time 0) and before its
+  first note (program changes, controllers such as volume and pan, pitch bends) are sent again, so a pass starts
+  as the first did. Not reset: a volume or pan that the file changes later but never sets before the channel's
+  first note (set it near the start if the loop is to restore it), and anything set by system-exclusive messages
+  (timbres, reverb, part settings, channel assignments), which are not sent again: put such setup at the very
+  start of the file, where the synthesiser's reset leaves everything as the file finds it on the first pass only.
+  So a file that fades with controller 7 and loops should set controller 7 before its first note.
 - **Time.** The tune keeps its own tempo in the time of the audio that is rendered, not the game's ticks: a slow
   frame or a stall of the game does not make the music late or leave a gap, and each message reaches the synthesiser
   at the exact time the file gives (the synthesiser is kept about 30 ms ahead of what is heard). The synthesiser
-  takes each message at that time, without the delay a real MT-32's serial input adds. (The original games'
+  takes each message at that time, without the delay a real MT-32's serial input adds. The synthesiser's
+  rendering for a pack's tune runs on the audio thread, with the mixing: on a slow build (a Debug build, say) it
+  can make the whole mix underrun and crackle, not only the music; use a Release build to judge it. (The original games'
   drivers are stepped by the game's ticks, as before.) `length_ticks` and `closing` mean what they mean for the
   other kinds: the game counts its ticks, and the tune is not stopped by it; each `mt32` source of a closing cue
   must give `length_ticks`.
@@ -118,7 +129,8 @@ always skipped there, without a word, and the next source is tried.
 - **Limits** are those of the other MIDI kind: at most 500000 events, at most ten minutes, a file of at most 256 MB,
   and a system-exclusive message of at most 32768 bytes (a real MT-32 takes about a thousand; the checker warns
   above that), and at most 8 MB of such messages in all. A real MT-32's MIDI input takes about 1300 short messages
-  a second at most (31250 baud) and queues 1024: the emulator keeps up with more, a real one would not, and the
+  a second at most (31250 baud) and queues 1024: the emulator renders more than that, a real one would not (the emulator's own queue of 1024 messages
+  still drops a burst larger than that arriving at one instant), and the
   checker warns of a file that asks for more than 1300 in any quarter of a second (counted as a rate). A file that is cut short, is of format 2, counts time in frames or has events the reader does not
   accept is refused with the reason, told once, and the next source is tried.
 

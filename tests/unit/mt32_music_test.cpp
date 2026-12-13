@@ -468,22 +468,21 @@ TEST(cue_player, on_an_mt32_the_file_is_sent_in_order_and_time_by_the_audio) {
     r.player->play("music.title");
     EXPECT_FALSE(r.mixed.music_playing()); // (the recording was not chosen)
     EXPECT_TRUE(r.device.played.empty());
-    // The program change and the note at the very start are sent at once, with a little of the
-    // time ahead of what is heard.
+    // The program change and the note at the very start are sent at once, with no time passing.
     EXPECT_EQ(r.synth.since(0), [] {
         auto out = reset;
         out.insert(out.end(), {0xC1, 3, 0x91, 60, 100});
         return out;
     }());
     EXPECT_EQ(r.synth.stream[reset.size()].first, 0);
-    EXPECT_EQ(r.synth.now, look_ahead);
+    EXPECT_EQ(r.synth.now, 0); // (nothing is rendered by the start)
     r.ticks(34); // (a quarter of a second is 17.5 ticks, the note ends at its own time)
     std::int64_t off_at = -1;
     for (const auto& [at, byte] : r.synth.stream)
         if (byte == 0x81)
             off_at = at;
     EXPECT_EQ(off_at, 250'000'000);
-    EXPECT_EQ(r.synth.now, look_ahead + 34 * tick);
+    EXPECT_EQ(r.synth.now, 34 * tick);
     EXPECT_EQ(r.files.reads, 1); // (the song, read once: it is kept; the recording is not read)
     r.player->play("music.title");
     EXPECT_EQ(r.files.reads, 1);
@@ -497,7 +496,7 @@ TEST(cue_player, a_looping_tune_starts_again_at_its_end_and_a_closing_one_ends_a
     for (const auto& [at, byte] : r.synth.stream)
         starts += byte == 0xC1 ? 1 : 0;
     EXPECT_EQ(starts, 3);
-    EXPECT_EQ(r.synth.now, look_ahead + (2 * 35 + 1) * tick);
+    EXPECT_EQ(r.synth.now, (2 * 35 + 1) * tick);
 
     // A closing tune: the game waits for 7 ticks, however long the song is.
     rig e;
@@ -518,7 +517,7 @@ TEST(cue_player, a_song_that_ends_releases_its_notes_and_the_synthesiser_plays_o
     const auto sent = e.synth.stream.size();
     e.ticks(70);
     EXPECT_EQ(e.synth.stream.size(), sent);    // (nothing more is sent)
-    EXPECT_EQ(e.synth.now, look_ahead + 106 * tick); // (but time goes on, for what rings)
+    EXPECT_EQ(e.synth.now, 106 * tick); // (but time goes on, for what rings)
     // After three seconds it is left alone.
     e.ticks(300);
     const auto then = e.synth.now;
@@ -774,7 +773,10 @@ TEST(mt32_tune, a_looping_song_a_nanosecond_long_starts_over_at_most_twice_in_an
     again.start(other, song_of(*small), true, 1.0);
     const auto before = other.stream.size();
     again.run(other, std::chrono::nanoseconds(tick));
-    EXPECT_LE(other.stream.size() - before, 4u * 6u);
+    std::size_t starts = 0;
+    for (std::size_t i = before; i < other.stream.size(); ++i)
+        starts += other.stream[i].second == 0x91 ? 1 : 0;
+    EXPECT_LE(starts, 3u);
     EXPECT_EQ(other.now, tick);
 }
 
@@ -806,55 +808,144 @@ TEST(cue_player, on_the_real_synthesiser_the_first_note_of_the_next_pass_comes_a
     const auto roms = audio::find_mt32_roms(folders);
     ASSERT_TRUE(roms);
     constexpr int rate = 32000;
-    std::string error;
-    std::shared_ptr<audio::mt32_synth> synth = audio::mt32_synth::create(*roms, rate, error);
-    ASSERT_TRUE(synth) << error;
-    auto source = std::make_shared<audio::mt32_music_source>(synth);
-    audio::mt32_music_driver driver(source);
 
-    // A second long: a short note at the start, and a note held through the loop point, which the
-    // seam has to release (a message that a real MT-32 would delay by its time on the wire).
+    // One second: a note at the start that ends at 0.1 s, then a rest to the seam.
     formats::midi_track t;
     t.channel(0, 0xC0, 2, 0);
     t.channel(0, 0x90, 2, 60, 110);
-    t.channel(60, 0x80, 2, 60, 0);
-    t.channel(600, 0x90, 2, 72, 30);
+    t.channel(96, 0x80, 2, 60, 0);
     const std::vector<formats::midi_track> tracks{t};
-    const auto map =
-        map_of(R"({"cues": {"music.title": {"sources": [{"mt32": "a.mid", "loop": true}]}}})");
-    audio::cue_player player(map, driver);
-    player.play_mt32([&](std::string_view) -> core::result<core::byte_vector> {
-        return formats::encode_midi(480, tracks, 960); // one second
-    });
-    player.play("music.title");
+    const auto file = formats::encode_midi(480, tracks, 960);
 
-    std::vector<std::int16_t> out(static_cast<std::size_t>(rate) * 2 * 3, 0); // 3 s, stereo
-    for (std::size_t at = 0; at < out.size(); at += 512 * 2)
-        source->render(std::span<std::int16_t>(out).subspan(
-                           at, std::min<std::size_t>(512 * 2, out.size() - at)),
-                       rate);
-    // The first sound of each pass: the first millisecond with a sample above a small level, after
-    // the time the pass begins.
-    const auto onset = [&](double from, double to) -> double {
+    // The cue plays on the real synthesiser through the cue player and the audio source, three
+    // seconds pulled in pieces of 512 frames. (`loop` off plays the file once: the same pass one,
+    // with the notes released at its end, and the tail ringing on.)
+    const auto render = [&](bool loop) {
+        std::string error;
+        std::shared_ptr<audio::mt32_synth> synth = audio::mt32_synth::create(*roms, rate, error);
+        EXPECT_TRUE(synth) << error;
+        auto source = std::make_shared<audio::mt32_music_source>(synth);
+        audio::mt32_music_driver driver(source);
+        const auto map = map_of(loop ? R"({"cues": {"music.title": {"sources": [{"mt32": "a.mid", "loop": true}]}}})"
+                                     : R"({"cues": {"music.title": {"sources": [{"mt32": "a.mid"}]}}})");
+        audio::cue_player player(map, driver);
+        player.play_mt32([&](std::string_view) -> core::result<core::byte_vector> { return file; });
+        player.play("music.title");
+        std::vector<std::int16_t> out(static_cast<std::size_t>(rate) * 2 * 3, 0);
+        for (std::size_t at = 0; at < out.size(); at += 512 * 2)
+            source->render(std::span<std::int16_t>(out).subspan(
+                               at, std::min<std::size_t>(512 * 2, out.size() - at)),
+                           rate);
+        return out;
+    };
+    const auto looped = render(true);
+    const auto once = render(false);
+
+    // The first millisecond from `from` seconds whose samples reach `level` (in what `a` has, less
+    // what `b` has when it is given): -1 if none does.
+    const auto onset = [&](const std::vector<std::int16_t>& a, const std::vector<std::int16_t>* b,
+                           double from, int level) -> double {
         const int step = rate / 1000;
-        for (int ms = static_cast<int>(from * 1000); ms < static_cast<int>(to * 1000); ++ms) {
+        for (std::size_t ms = static_cast<std::size_t>(from * 1000); ms * step * 2 + step * 2 <= a.size(); ++ms) {
             int peak = 0;
-            for (int i = 0; i < step * 2; ++i)
-                peak = std::max(
-                    peak, std::abs(static_cast<int>(out[static_cast<std::size_t>(ms * step * 2 + i)])));
-            if (peak > 100)
-                return ms / 1000.0;
+            for (std::size_t i = 0; i < static_cast<std::size_t>(step) * 2; ++i) {
+                const auto at = ms * static_cast<std::size_t>(step) * 2 + i;
+                peak = std::max(peak, std::abs(static_cast<int>(a[at]) - (b ? static_cast<int>((*b)[at]) : 0)));
+            }
+            if (peak >= level)
+                return static_cast<double>(ms) / 1000.0;
         }
         return -1;
     };
-    const double first = onset(0, 0.4);
-    const double second_pass = onset(1.0, 1.4);
-    const double third = onset(2.0, 2.4);
+    // Pass one: when the first note is first heard, after the start.
+    const double first = onset(once, nullptr, 0, 100);
     ASSERT_GE(first, 0);
+    ASSERT_LT(first, 0.1);
+    // Until the seam the two renders are the same pass and sound alike (the same note, the same
+    // tail); what the looped one has beyond the other from the seam on is the next pass's note,
+    // and nothing else, so its first millisecond is when that note is first heard.
+    EXPECT_GE(onset(looped, &once, 0.0, 20), 1.0) << "the renders differ before the seam";
+    const double second_pass = onset(looped, &once, 1.0, 100);
     ASSERT_GE(second_pass, 0);
-    ASSERT_GE(third, 0);
-    EXPECT_NEAR(second_pass - first, 1.0, 0.0011);
-    EXPECT_NEAR(third - second_pass, 1.0, 0.0011);
+    EXPECT_NEAR(second_pass - 1.0, first, 0.0011);
+}
+
+// --- the audio side brings the synthesiser ahead, and the start renders nothing ---------------------
+
+TEST(mt32_music_player, a_start_renders_nothing_and_the_next_audio_brings_the_synthesiser_ahead) {
+    recorder sink;
+    audio::mt32_music_player player(sink);
+    player.start(song_of(tempo_song()), true, 1.0);
+    EXPECT_EQ(sink.now, 0); // (nothing is rendered by the start: the game's thread does not wait)
+    // The first piece of audio is advanced by its own time and the look-ahead...
+    player.run_frames(480, 48000); // (10 ms)
+    EXPECT_EQ(sink.now, 10'000'000 + look_ahead);
+    // ...and each one after by its own, so that the lead stays.
+    player.run_frames(480, 48000);
+    EXPECT_EQ(sink.now, 20'000'000 + look_ahead);
+    // A new start drops what was rendered ahead (it is flushed): the lead is brought back.
+    const auto before = sink.now;
+    player.start(song_of(tempo_song()), true, 1.0);
+    EXPECT_EQ(sink.now, before);
+    player.run_frames(480, 48000);
+    EXPECT_EQ(sink.now, before + 10'000'000 + look_ahead);
+    // Stopped, and with nothing ringing, no time passes for the synthesiser.
+    player.stop();
+    player.run_frames(480, 48000);
+    EXPECT_EQ(sink.now, before + 10'000'000 + look_ahead);
+}
+
+// --- what a loop restores ---------------------------------------------------------------------------
+
+TEST(mt32_tune, a_loops_seam_resets_the_controllers_and_sends_the_setup_again) {
+    formats::midi_track t;
+    t.channel(0, 0xC0, 1, 5);         // a program change at 0: sent again by the pass itself
+    t.channel(48, 0xB0, 1, 7, 100);   // volume, after the start and before the first note
+    t.channel(96, 0x90, 1, 60, 100);  // the first note
+    t.channel(200, 0xB0, 1, 7, 20);   // a fade, after it
+    t.channel(300, 0xE0, 1, 0, 0);    // pitch bend, after it
+    t.channel(400, 0x80, 1, 60, 0);
+    t.system(100, std::vector<std::uint8_t>{0x7E, 0x7F, 0x09, 0x01, 0xF7});
+    const std::vector<formats::midi_track> tracks{t};
+    const auto read = formats::decode_midi(formats::encode_midi(480, tracks, 960)); // one second
+    ASSERT_TRUE(read);
+    const auto song = song_of(*read);
+    ASSERT_EQ(song->setup().size(), 1u);
+    EXPECT_EQ(song->note_channels(), 1u << 1);
+
+    recorder sink;
+    audio::mt32_tune tune;
+    tune.start(sink, song, true, 1.0);
+    tune.run(sink, std::chrono::nanoseconds(second)); // exactly one pass: the seam is at its end
+    // What is sent at the seam, at its time (1 s): reset all controllers and the bend centred on
+    // the channel that has notes, then the volume it was set to before its first note. The
+    // system-exclusive message is not sent again.
+    bytes at_seam;
+    for (const auto& [time, byte] : sink.stream)
+        if (time == second)
+            at_seam.push_back(byte);
+    const bytes expected{0xB1, 0x79, 0, 0xE1, 0x00, 0x40, 0xB1, 7, 100,
+                         // (and then the start of the next pass: the program change)
+                         0xC1, 5};
+    EXPECT_EQ(at_seam, expected);
+}
+
+// --- the audio's thread -------------------------------------------------------------------------------
+
+TEST(mt32_music_player, a_start_between_pieces_of_audio_costs_one_piece_not_the_lead) {
+    // A start can come between a callback's `run_frames` and its drain; the next piece brings the
+    // lead back to what it was, and it is never more than `look_ahead`.
+    recorder sink;
+    audio::mt32_music_player player(sink);
+    player.start(song_of(tempo_song()), true, 1.0);
+    for (int i = 0; i < 5; ++i) {
+        player.run_frames(2048, 48000); // (a long callback)
+        player.start(song_of(tempo_song()), true, 1.0);
+    }
+    const auto before = sink.now;
+    player.run_frames(2048, 48000);
+    EXPECT_NEAR(static_cast<double>(sink.now - before),
+                static_cast<double>(static_cast<std::int64_t>(2048) * second / 48000 + look_ahead), 1.0);
 }
 
 } // namespace
