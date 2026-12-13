@@ -131,10 +131,11 @@ is clean has none. It reads and judges:
   layout names must be in `fonts/`; a line that starts a game in a cluster must name a cluster the pack has; a sound a
   sequence plays must be a cue of `cues.json`; a recording, MIDI file or SoundFont a cue names must be a file of the
   pack, and a MIDI file a cue plays on the MT-32 (`mt32`) is read as the game reads it (it must be a MIDI file of format
-  0 or 1 within the limits of events, length and system-exclusive size) and is warned of if it strikes notes on more
-  than eight melodic channels, or on channel 1 alone with no system message to assign the parts, has a
-  system-exclusive message longer than a real MT-32 takes (1000 bytes) or one that is not for an MT-32, or has no
-  length; where `content/world_names.json` lists the species' `symbols` (one entry for each species, from 0), a species a
+  0 or 1 within the limits of events, length and system-exclusive size; a file that loops must play for at least
+  250 ms) and is warned of if it strikes notes on more than eight melodic channels, or on channel 1 and on no other
+  melodic channel (with no system message to assign the parts), has a system-exclusive message longer than a real
+  MT-32 takes (1000 bytes) or one that is not for an MT-32, asks for more short messages a second than a real
+  MT-32's input takes (about 1300, counted over any quarter of a second), or has no length; where `content/world_names.json` lists the species' `symbols` (one entry for each species, from 0), a species a
   cluster's system names needs an entry there, and the problem tells how many entries it needs and how many there are
   (leave `symbols` out and no species is checked); a sequence a line plays and a page a line opens must exist.
 - **Pictures and fonts that decode**: every `pictures/*.png` is decoded and every `fonts/*.json` is read with its

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cstdlib>
 #include <system_error>
 
 #ifdef STARSPEED_HAVE_MT32EMU
@@ -9,6 +10,23 @@
 #endif
 
 namespace starspeed::audio {
+
+std::vector<std::filesystem::path> mt32_search_folders(const std::string& named,
+                                                       const std::filesystem::path& data_dir,
+                                                       const std::filesystem::path& game_dir) {
+    std::vector<std::filesystem::path> out;
+    if (!named.empty()) {
+        std::filesystem::path first = named;
+        if (const char* home = std::getenv("HOME"); home && *home && named.starts_with("~/"))
+            first = std::filesystem::path(home) / named.substr(2);
+        out.push_back(std::move(first));
+    }
+    if (!data_dir.empty())
+        out.push_back(data_dir / "mt32-roms");
+    if (!game_dir.empty())
+        out.push_back(game_dir);
+    return out;
+}
 
 namespace {
 

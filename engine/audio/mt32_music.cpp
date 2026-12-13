@@ -1,5 +1,7 @@
 #include "audio/mt32_music.h"
 
+#include "audio/mt32_synth.h"
+
 #include <algorithm>
 
 namespace starspeed::audio {
@@ -76,6 +78,7 @@ core::result<mt32_song> mt32_song::make(const formats::midi_file& file) {
         return units <= most_units;
     };
     std::vector<bool> melodic(16, false);
+    std::vector<std::uint64_t> short_times; // (when each short message is sent)
     for (const auto& e : events) {
         if (!advance_to(e.time))
             return core::fail(core::errc::invalid, "the song is longer than ten minutes");
@@ -90,7 +93,8 @@ core::result<mt32_song> mt32_song::make(const formats::midi_file& file) {
             continue;
         }
         std::span<const std::uint8_t> sent = data;
-        if (status == 0xF0 || status == 0xF7) {
+        const bool system = status == 0xF0 || status == 0xF7;
+        if (system) {
             if (data.size() > longest_mt32_message)
                 return core::fail(core::errc::invalid,
                                   "a system message is longer than the MT-32 takes");
@@ -117,13 +121,23 @@ core::result<mt32_song> mt32_song::make(const formats::midi_file& file) {
         if (sent.empty())
             continue;
         out.items_.push_back({at, static_cast<std::uint32_t>(out.bytes_.size()),
-                              static_cast<std::uint32_t>(sent.size())});
+                              static_cast<std::uint32_t>(sent.size()), system});
+        if (!system)
+            short_times.push_back(at);
         out.bytes_.insert(out.bytes_.end(), sent.begin(), sent.end());
     }
     if (!advance_to(last))
         return core::fail(core::errc::invalid, "the song is longer than ten minutes");
     out.length_ = units * 1000u / division;
     out.facts_.seconds = static_cast<double>(out.length_) / 1e9;
+    // (The most short messages in any quarter of a second: a window is from each message on.)
+    std::size_t from = 0, most = 0;
+    for (std::size_t i = 0; i < short_times.size(); ++i) {
+        while (short_times[i] - short_times[from] >= 250'000'000u)
+            ++from;
+        most = std::max(most, i - from + 1);
+    }
+    out.facts_.peak_messages = static_cast<int>(most * 4);
     for (int c = 0; c < 16; ++c)
         if (melodic[static_cast<std::size_t>(c)])
             out.facts_.melodic.push_back(c + 1);
@@ -137,6 +151,49 @@ void mt32_tune::release(midi_sink& sink) {
             sink.write(static_cast<std::uint8_t>(controller));
             sink.write(0);
         }
+    for (auto& notes : held_)
+        notes.reset();
+    pedal_.reset();
+}
+
+void mt32_tune::release_sounding(midi_sink& sink) {
+    for (int channel = 0; channel < 16; ++channel) {
+        const auto c = static_cast<std::size_t>(channel);
+        if (!held_[c].any() && !pedal_[c])
+            continue;
+        for (const int controller : {0x40, 0x7B}) {
+            sink.write(static_cast<std::uint8_t>(0xB0 | channel));
+            sink.write(static_cast<std::uint8_t>(controller));
+            sink.write(0);
+        }
+        held_[c].reset();
+        pedal_.reset(c);
+    }
+}
+
+void mt32_tune::send(midi_sink& sink, const mt32_song::item& item) {
+    const auto bytes = song_->bytes_of(item);
+    if (!item.system && bytes.size() >= 3) {
+        const auto channel = static_cast<std::size_t>(bytes[0] & 0x0F);
+        switch (bytes[0] & 0xF0) {
+        case 0x90:
+            held_[channel].set(bytes[1], bytes[2] != 0);
+            break;
+        case 0x80:
+            held_[channel].reset(bytes[1]);
+            break;
+        case 0xB0:
+            if (bytes[1] == 0x40)
+                pedal_.set(channel, bytes[2] >= 64);
+            else if (bytes[1] >= 0x7B)
+                held_[channel].reset(), pedal_.reset(channel);
+            break;
+        default:
+            break;
+        }
+    }
+    for (const auto byte : bytes)
+        sink.write(byte);
 }
 
 void mt32_tune::start(midi_sink& sink, std::shared_ptr<const mt32_song> song, bool loop,
@@ -152,6 +209,9 @@ void mt32_tune::start(midi_sink& sink, std::shared_ptr<const mt32_song> song, bo
     position_ = 0;
     next_ = 0;
     fade_total_ = fade_left_ = 0;
+    for (auto& notes : held_)
+        notes.reset();
+    pedal_.reset();
 }
 
 void mt32_tune::stop(midi_sink& sink) {
@@ -180,17 +240,23 @@ void mt32_tune::run(midi_sink& sink, std::chrono::nanoseconds time) {
         }
         const auto items = song_->items();
         const std::uint64_t end = song_->length();
-        while (next_ < items.size() && items[next_].at <= position_) {
-            for (const auto byte : song_->bytes_of(items[next_]))
-                sink.write(byte);
-            ++next_;
-        }
+        while (next_ < items.size() && items[next_].at <= position_)
+            send(sink, items[next_++]);
         if (position_ >= end) {
-            release(sink);
             if (loop_ && end > 0) {
+                release_sounding(sink);
                 position_ = 0, next_ = 0; // (from the start, at once)
+                // However short the song is, the passes that fit whole in the time left are not
+                // played one by one: only the time of them goes by.
+                const auto length = static_cast<std::int64_t>(end);
+                if (left / length >= 2) {
+                    const std::int64_t skipped = (left / length - 1) * length;
+                    sink.advance(std::chrono::nanoseconds(skipped));
+                    left -= skipped;
+                }
                 continue;
             }
+            release(sink);
             song_.reset();
             fade_total_ = fade_left_ = 0;
             continue;
@@ -213,6 +279,72 @@ void mt32_tune::run(midi_sink& sink, std::chrono::nanoseconds time) {
                           static_cast<double>(fade_total_));
         }
     }
+}
+
+void mt32_music_player::start(std::shared_ptr<const mt32_song> song, bool loop, double volume) {
+    std::lock_guard lock(mutex_);
+    tune_.start(sink_, std::move(song), loop, volume);
+    tail_left_ = 0;
+    // (The first part of the tune is sent now, so that the synthesiser holds some of it before
+    // the audio side asks for any.)
+    step(std::chrono::duration_cast<std::chrono::nanoseconds>(look_ahead));
+}
+
+void mt32_music_player::step(std::chrono::nanoseconds time) {
+    if (tune_.playing()) {
+        tune_.run(sink_, time);
+        if (!tune_.playing())
+            tail_left_ = std::chrono::duration_cast<std::chrono::nanoseconds>(tail_time).count();
+    } else if (tail_left_ > 0) {
+        sink_.advance(time);
+        tail_left_ -= time.count();
+    }
+}
+
+void mt32_music_player::stop() {
+    std::lock_guard lock(mutex_);
+    tune_.stop(sink_);
+    tail_left_ = 0;
+}
+
+void mt32_music_player::fade(std::chrono::nanoseconds time) {
+    std::lock_guard lock(mutex_);
+    tune_.fade(time);
+}
+
+bool mt32_music_player::playing() const {
+    std::lock_guard lock(mutex_);
+    return tune_.playing();
+}
+
+void mt32_music_player::run(std::chrono::nanoseconds time) {
+    std::lock_guard lock(mutex_);
+    step(time);
+}
+
+void mt32_music_player::run_frames(std::size_t frames, int rate) {
+    if (rate <= 0)
+        return;
+    std::int64_t whole = 0;
+    {
+        std::lock_guard lock(mutex_);
+        const std::int64_t total = static_cast<std::int64_t>(frames) * 1'000'000'000 + carry_;
+        whole = total / rate;
+        carry_ = total % rate;
+    }
+    run(std::chrono::nanoseconds(whole));
+}
+
+mt32_music_source::mt32_music_source(std::shared_ptr<mt32_synth> synth)
+    : synth_(std::move(synth)), player_(std::make_unique<mt32_music_player>(*synth_)) {
+    synth_->set_immediate_midi(true);
+}
+
+mt32_music_source::~mt32_music_source() = default;
+
+void mt32_music_source::render(std::span<std::int16_t> frames, int sample_rate) {
+    player_->run_frames(frames.size() / 2, sample_rate);
+    synth_->render(frames, sample_rate);
 }
 
 } // namespace starspeed::audio

@@ -434,22 +434,23 @@ void cue_player::trouble(const std::string& what) {
         trouble_(what);
 }
 
-void cue_player::play_mt32(file_reader read, std::chrono::nanoseconds tick_period) {
+void cue_player::play_mt32(file_reader read) {
     mt32_read_ = std::move(read);
-    tick_period_ = tick_period;
 }
 
-midi_sink* cue_player::mt32_sink() {
-    return tune_sink_ && driver_.music_sink() == tune_sink_ ? tune_sink_ : nullptr;
+mt32_music_player* cue_player::mt32_player() {
+    return tune_player_ && driver_.mt32_music() == tune_player_ ? tune_player_ : nullptr;
 }
 
 void cue_player::stop_mt32_tune() {
-    if (!tune_.playing())
-        return;
-    if (auto* sink = mt32_sink())
-        tune_.stop(*sink);
-    else
-        tune_.drop(); // (the device it played on has gone)
+    if (auto* player = mt32_player())
+        player->stop();
+    tune_player_ = nullptr; // (a device that was changed has taken its tune with it)
+}
+
+void cue_player::fade_mt32_tune() {
+    if (auto* player = mt32_player())
+        player->fade(std::chrono::seconds(1));
 }
 
 void cue_player::stop_recordings_for(std::string_view name) {
@@ -516,7 +517,7 @@ bool cue_player::start(const cue& c, const cue_source& source, voice_id* voice) 
         if (c.kind == cue_class::control && c.when_recorded == cue::follow::stop_music)
             stop_mt32_tune();
         if (c.kind == cue_class::control && c.when_recorded == cue::follow::fade_out)
-            tune_.fade(std::chrono::seconds(1));
+            fade_mt32_tune();
         if (mixer_ && c.kind == cue_class::music)
             mixer_->stop_music(), driver_tune_ = true;
         if (mixer_ && c.kind == cue_class::control && c.when_recorded == cue::follow::stop_music)
@@ -575,7 +576,11 @@ bool cue_player::start(const cue& c, const cue_source& source, voice_id* voice) 
                     break;
                 }
     driver_tune_ = false;
-    stop_mt32_tune();
+    // (A control cue that fades the tunes out fades the one on the MT-32 too, whatever it plays.)
+    if (c.kind == cue_class::control && c.when_recorded == cue::follow::fade_out)
+        fade_mt32_tune();
+    else
+        stop_mt32_tune();
     mixer_->play_music(std::move(clip), how);
     closing_left_.reset();
     if (c.closing && length)
@@ -681,12 +686,21 @@ std::shared_ptr<const sample_clip> cue_player::music_of(const std::string& file)
 bool cue_player::start_on_mt32(const cue& c, const mt32_source& source) {
     // (A device without an MT-32, or a game that reads no files for it, goes on to the next source
     // without a word: the player chose that device.)
-    midi_sink* const sink = driver_.music_sink();
-    if (!sink || !mt32_read_)
+    mt32_music_player* const player = driver_.mt32_music();
+    if (!player || !mt32_read_)
         return false;
     const auto song = mt32_music_of(source.file);
     if (!song)
         return false;
+    if (source.loop && song->length() < static_cast<std::uint64_t>(
+                           std::chrono::duration_cast<std::chrono::nanoseconds>(
+                               shortest_mt32_loop).count())) {
+        // (A loop that short would start again many times in a tick.)
+        trouble(c.name + ": " + source.file + " loops but lasts only " +
+                std::to_string(song->length() / 1'000'000) + " ms, and a loop must last at least " +
+                std::to_string(shortest_mt32_loop.count()) + " ms");
+        return false;
+    }
     stop_mt32_tune();
     if (mixer_)
         mixer_->stop_music();
@@ -701,9 +715,8 @@ bool cue_player::start_on_mt32(const cue& c, const mt32_source& source) {
     driver_tune_ = false;
     closing_left_.reset();
     if (music_on_) {
-        tune_.start(*sink, song, source.loop, c.volume);
-        tune_sink_ = sink;
-        tail_left_ = 0;
+        player->start(song, source.loop, c.volume);
+        tune_player_ = player;
     }
     if (c.closing && source.length_ticks)
         closing_left_ = *source.length_ticks;
@@ -750,19 +763,6 @@ void cue_player::tick() {
     driver_.tick();
     if (closing_left_ && *closing_left_ > 0)
         --*closing_left_;
-    midi_sink* const sink = driver_.music_sink();
-    if (tune_.playing() && sink != tune_sink_)
-        tune_.drop(); // (the device was changed: the tune is not carried over)
-    if (!sink)
-        return;
-    if (tune_.playing()) {
-        tune_.run(*sink, tick_period_);
-        if (!tune_.playing())
-            tail_left_ = std::chrono::duration_cast<std::chrono::nanoseconds>(tail_time).count(); // (it ended: what rings on is heard out)
-    } else if (tail_left_ > 0) {
-        sink->advance(tick_period_);
-        tail_left_ -= tick_period_.count();
-    }
 }
 
 bool cue_player::closing_tune_done() const {

@@ -36,6 +36,11 @@ public:
     void set_gain(double gain) override;
     /// midi_sink: drops what was rendered ahead and not yet heard.
     void flush() override;
+    /// Whether it takes each message at the time it is given, rather than after the time a real
+    /// MT-32's serial input takes to carry it (about a third of a millisecond a byte, one message
+    /// after another). Off, as the original games' drivers want it, unless this is switched on
+    /// (for music that is written in times of its own).
+    void set_immediate_midi(bool on);
 
     /// audio_source: stereo from the buffer, silence when it runs dry.
     void render(std::span<std::int16_t> frames, int sample_rate) override;

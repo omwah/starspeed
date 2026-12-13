@@ -1,16 +1,22 @@
 // A pack's music on the emulated MT-32: a MIDI file made ready (its tempo changes as times, its
-// system-exclusive messages kept), played into a sink by the game's ticks, and a cue's `mt32`
-// source chosen only when the device in use has an MT-32. The synthesiser is a test double that
-// writes down what it is sent and when; no ROM is read.
+// system-exclusive messages kept), played into a sink by the time of the audio rendered (not the
+// game's ticks), and a cue's `mt32` source chosen only when the device in use has an MT-32. The
+// synthesiser is a test double that writes down what it is sent and when; no ROM is read, except
+// by the one test that names them (STARSPEED_MT32_ROMS) and skips without.
 #include "audio/cue_map.h"
 #include "audio/mixer.h"
 #include "audio/mt32_music.h"
+#include "audio/mt32_roms.h"
+#include "audio/mt32_synth.h"
 #include "formats/modern/audio_read.h"
 #include "formats/modern/midi.h"
 #include "formats/modern/midi_read.h"
 #include "formats/modern/wav.h"
 
 #include <algorithm>
+#include <cmath>
+#include <cstdlib>
+#include <filesystem>
 #include <gtest/gtest.h>
 #include <map>
 #include <memory>
@@ -343,17 +349,17 @@ TEST(cue_map, refuses_an_mt32_source_that_is_not_of_that_form) {
     EXPECT_NE(closing.error().message.find("length_ticks"), std::string::npos);
 }
 
-/// A sound device: a name, and an MT-32 if it has one.
+/// A sound device: a name, and the player of tunes of an MT-32 if it has one.
 struct fake_device final : audio::sound_driver {
-    explicit fake_device(std::string name, audio::midi_sink* sink = nullptr)
-        : name(std::move(name)), sink(sink) {}
+    explicit fake_device(std::string name, audio::mt32_music_player* music = nullptr)
+        : name(std::move(name)), music(music) {}
     void play(int effect, int argument) override { played.push_back({effect, argument}); }
     void stop() override { ++stops; }
     void tick() override { ++ticks; }
     std::string_view device() const override { return name; }
-    audio::midi_sink* music_sink() override { return sink; }
+    audio::mt32_music_player* mt32_music() override { return music; }
     std::string name;
-    audio::midi_sink* sink;
+    audio::mt32_music_player* music;
     std::vector<std::pair<int, int>> played;
     int stops = 0, ticks = 0;
 };
@@ -404,18 +410,29 @@ struct rig {
         files.held["audio/title.wav"] = formats::encode_wav(std::vector<std::int16_t>(2000, 700), 1000);
         player = std::make_unique<audio::cue_player>(map, device);
         player->play_recordings(mixed, files.reader());
-        player->play_mt32(files.reader(), std::chrono::nanoseconds(tick));
+        player->play_mt32(files.reader());
         player->set_music_off("control.silence");
         player->set_stop("control.stop");
         player->on_trouble([this](std::string_view what) { trouble.emplace_back(what); });
     }
+    /// `n` ticks of the game, and as much audio as they take (the audio side's own time).
     void ticks(int n) {
-        for (int i = 0; i < n; ++i)
+        for (int i = 0; i < n; ++i) {
             player->tick();
+            heard(tick);
+        }
+    }
+    /// Audio is rendered for this long, in pieces of the size of a buffer.
+    void heard(std::int64_t ns) {
+        constexpr std::int64_t buffer = second / 100;
+        for (; ns > 0; ns -= buffer)
+            if (auto* m = device.music)
+                m->run(std::chrono::nanoseconds(std::min(ns, buffer)));
     }
     audio::cue_map map;
     recorder synth;
-    fake_device device{"mt32", &synth};
+    audio::mt32_music_player music{synth};
+    fake_device device{"mt32", &music};
     audio::mixer mixed;
     game_files files;
     std::vector<std::string> trouble;
@@ -424,7 +441,7 @@ struct rig {
 
 TEST(cue_player, without_an_mt32_the_mt32_source_is_skipped_for_the_next_one) {
     rig r;
-    r.device.sink = nullptr;
+    r.device.music = nullptr;
     r.device.name = "software"; // (a device that has none)
     r.player->play("music.title");
     EXPECT_TRUE(r.mixed.music_playing()); // (the recording)
@@ -437,31 +454,36 @@ TEST(cue_player, without_an_mt32_the_mt32_source_is_skipped_for_the_next_one) {
 
     // With no recording either, the driver's own source plays.
     rig d;
-    d.device.sink = nullptr;
+    d.device.music = nullptr;
     d.files.held.erase("audio/title.wav");
     d.player->play("music.title");
     EXPECT_EQ(d.device.played, (std::vector<std::pair<int, int>>{{1, 0}}));
     ASSERT_EQ(d.trouble.size(), 1u); // (the recording's file is missing)
 }
 
-TEST(cue_player, on_an_mt32_the_file_is_sent_in_order_and_time_by_the_ticks) {
+constexpr std::int64_t look_ahead = 30'000'000; // (the synthesiser is kept this far ahead)
+
+TEST(cue_player, on_an_mt32_the_file_is_sent_in_order_and_time_by_the_audio) {
     rig r;
     r.player->play("music.title");
     EXPECT_FALSE(r.mixed.music_playing()); // (the recording was not chosen)
-    EXPECT_EQ(r.synth.since(0), reset);
     EXPECT_TRUE(r.device.played.empty());
-    r.ticks(1);
-    // The program change and the note at the very start, then the time of a tick has passed.
-    EXPECT_EQ(r.synth.since(reset.size()), (bytes{0xC1, 3, 0x91, 60, 100}));
+    // The program change and the note at the very start are sent at once, with a little of the
+    // time ahead of what is heard.
+    EXPECT_EQ(r.synth.since(0), [] {
+        auto out = reset;
+        out.insert(out.end(), {0xC1, 3, 0x91, 60, 100});
+        return out;
+    }());
     EXPECT_EQ(r.synth.stream[reset.size()].first, 0);
-    EXPECT_EQ(r.synth.now, tick);
+    EXPECT_EQ(r.synth.now, look_ahead);
     r.ticks(34); // (a quarter of a second is 17.5 ticks, the note ends at its own time)
     std::int64_t off_at = -1;
     for (const auto& [at, byte] : r.synth.stream)
         if (byte == 0x81)
             off_at = at;
     EXPECT_EQ(off_at, 250'000'000);
-    EXPECT_EQ(r.synth.now, 35 * tick);
+    EXPECT_EQ(r.synth.now, look_ahead + 34 * tick);
     EXPECT_EQ(r.files.reads, 1); // (the song, read once: it is kept; the recording is not read)
     r.player->play("music.title");
     EXPECT_EQ(r.files.reads, 1);
@@ -475,7 +497,7 @@ TEST(cue_player, a_looping_tune_starts_again_at_its_end_and_a_closing_one_ends_a
     for (const auto& [at, byte] : r.synth.stream)
         starts += byte == 0xC1 ? 1 : 0;
     EXPECT_EQ(starts, 3);
-    EXPECT_EQ(r.synth.now, (2 * 35 + 1) * tick);
+    EXPECT_EQ(r.synth.now, look_ahead + (2 * 35 + 1) * tick);
 
     // A closing tune: the game waits for 7 ticks, however long the song is.
     rig e;
@@ -496,7 +518,7 @@ TEST(cue_player, a_song_that_ends_releases_its_notes_and_the_synthesiser_plays_o
     const auto sent = e.synth.stream.size();
     e.ticks(70);
     EXPECT_EQ(e.synth.stream.size(), sent);    // (nothing more is sent)
-    EXPECT_EQ(e.synth.now, 106 * tick);        // (but time goes on, for what rings)
+    EXPECT_EQ(e.synth.now, look_ahead + 106 * tick); // (but time goes on, for what rings)
     // After three seconds it is left alone.
     e.ticks(300);
     const auto then = e.synth.now;
@@ -561,21 +583,23 @@ TEST(cue_player, a_fade_control_cue_fades_the_tune_out_over_a_second) {
 TEST(cue_player, a_changed_device_ends_the_tune_and_the_cue_is_chosen_again_when_next_asked_for) {
     rig r;
     recorder second_synth;
+    audio::mt32_music_player second_music(second_synth);
     r.player->play("music.title");
     r.ticks(2);
     const auto sent = r.synth.stream.size();
     // The player chose another MT-32 (other ROMs): the old one is gone, the new one is silent.
-    r.device.sink = &second_synth;
+    r.device.music = &second_music;
     r.ticks(5);
     EXPECT_EQ(r.synth.stream.size(), sent);
     EXPECT_TRUE(second_synth.stream.empty());
     // The next time the cue is asked for, it plays on the new one.
     r.player->play("music.title");
-    EXPECT_EQ(second_synth.since(0), reset);
+    ASSERT_GT(second_synth.stream.size(), reset.size());
+    const auto begun = second_synth.since(0);
+    EXPECT_EQ(bytes(begun.begin(), begun.begin() + 11), reset);
     r.ticks(1);
-    EXPECT_GT(second_synth.stream.size(), reset.size());
     // And on a device with none, the tune is let go with no word sent to anything.
-    r.device.sink = nullptr;
+    r.device.music = nullptr;
     r.ticks(2);
     EXPECT_FALSE(r.mixed.music_playing());
     const auto now = second_synth.stream.size();
@@ -607,12 +631,230 @@ TEST(cue_player, an_original_drivers_device_has_no_mt32_for_sources_so_nothing_c
     const auto map = map_of(tunes);
     audio::cue_player player(map, original);
     player.play_mt32(
-        [](std::string_view) -> core::result<core::byte_vector> { return note_file(); },
-        std::chrono::nanoseconds(tick));
+        [](std::string_view) -> core::result<core::byte_vector> { return note_file(); });
     player.play("music.title");
     EXPECT_EQ(original.played, (std::vector<std::pair<int, int>>{{1, 0}}));
     player.tick();
     EXPECT_EQ(original.ticks, 1);
+}
+
+// --- the time of the tune is the audio's ------------------------------------------------------
+
+TEST(mt32_music_player, keeps_the_times_of_the_file_whatever_the_size_of_the_pieces_of_audio) {
+    for (const std::int64_t piece : {second / 100, std::int64_t{21'333'333}, std::int64_t{3'000'000}}) {
+        recorder sink;
+        audio::mt32_music_player player(sink);
+        player.start(song_of(tempo_song()), false, 1.0);
+        for (std::int64_t heard = 0; heard < 4 * second; heard += piece)
+            player.run(std::chrono::nanoseconds(piece));
+        std::vector<std::int64_t> at;
+        for (const auto& [time, byte] : sink.stream)
+            if (byte == 0x81 || byte == 0xB1)
+                at.push_back(time);
+        // (The note off at 1.5 s and the controller at 2.5 s, as the file has them.)
+        ASSERT_GE(at.size(), 2u);
+        EXPECT_EQ(at[0], 1'500'000'000) << piece;
+        EXPECT_EQ(at[1], 2'500'000'000) << piece;
+    }
+}
+
+TEST(mt32_music_player, frames_give_exact_time_at_any_rate_and_size) {
+    formats::midi_track t;
+    t.channel(0, 0x90, 1, 60, 100);
+    t.channel(240, 0x80, 1, 60, 0);
+    const std::vector<formats::midi_track> tracks{t};
+    const auto read = formats::decode_midi(formats::encode_midi(480, tracks, 480));
+    ASSERT_TRUE(read);
+    for (const auto& [rate, frames] :
+         {std::pair{44100, 441}, std::pair{48000, 1000}, std::pair{22050, 333}}) {
+        recorder sink;
+        audio::mt32_music_player player(sink);
+        player.start(song_of(*read), true, 1.0);
+        std::int64_t total = 0;
+        for (int i = 0; i < 400; ++i, total += frames)
+            player.run_frames(static_cast<std::size_t>(frames), rate);
+        // (What was heard is whole frames of the rate; the sink was advanced by that time and the
+        // look-ahead, to within a nanosecond a frame's rounding.)
+        const auto heard = total * second / rate;
+        EXPECT_NEAR(static_cast<double>(sink.now), static_cast<double>(heard + look_ahead), 1.0)
+            << rate;
+    }
+}
+
+TEST(cue_player, a_stall_of_the_game_leaves_no_gap_and_a_slow_game_does_not_slow_the_music) {
+    // The game stops ticking for half a second (and then ticks in a burst) while the audio goes
+    // on: the notes come at the times of the file in the audio's time.
+    rig r;
+    r.files.held["music/title.mid"] = [] {
+        formats::midi_track t;
+        t.channel(0, 0x90, 1, 60, 100);
+        t.channel(480, 0x80, 1, 60, 0);   // 0.5 s
+        t.channel(960, 0x90, 1, 64, 100); // 1.0 s
+        t.channel(1440, 0x80, 1, 64, 0);  // 1.5 s
+        const std::vector<formats::midi_track> tracks{t};
+        return formats::encode_midi(480, tracks, 1440 * 2);
+    }();
+    r.player->play("music.end"); // (it does not loop)
+    r.heard(second / 4);         // the game is stalled: no tick for the next half second
+    r.heard(second / 4);
+    for (int i = 0; i < 35; ++i)
+        r.player->tick(); // (a burst of ticks: it moves nothing of the music)
+    const auto after_burst = r.synth.now;
+    r.player->tick();
+    EXPECT_EQ(r.synth.now, after_burst);
+    r.heard(2 * second);
+    std::vector<std::pair<std::int64_t, int>> events;
+    for (const auto& [at, byte] : r.synth.stream)
+        if (byte == 0x91 || byte == 0x81)
+            events.push_back({at, byte});
+    ASSERT_GE(events.size(), 4u);
+    EXPECT_EQ(events[0], (std::pair<std::int64_t, int>{0, 0x91}));
+    EXPECT_EQ(events[1], (std::pair<std::int64_t, int>{500'000'000, 0x81}));
+    EXPECT_EQ(events[2], (std::pair<std::int64_t, int>{1'000'000'000, 0x91}));
+    EXPECT_EQ(events[3], (std::pair<std::int64_t, int>{1'500'000'000, 0x81}));
+
+    // A game that runs slow, a tick for each four of its time, does not change them.
+    rig q;
+    q.files.held["music/title.mid"] = r.files.held["music/title.mid"];
+    q.player->play("music.end");
+    for (int i = 0; i < 40; ++i) {
+        q.player->tick();
+        q.heard(4 * tick);
+    }
+    std::vector<std::int64_t> times;
+    for (const auto& [at, byte] : q.synth.stream)
+        if (byte == 0x91 || byte == 0x81)
+            times.push_back(at);
+    EXPECT_EQ(times, (std::vector<std::int64_t>{0, 500'000'000, 1'000'000'000, 1'500'000'000}));
+}
+
+TEST(cue_player, a_fade_out_control_cue_fades_a_tune_on_the_mt32_when_it_has_a_recording_source) {
+    rig r(R"({"cues": {
+        "music.title": {"sources": [{"mt32": "music/title.mid", "loop": true}]},
+        "control.fade": {"when_recorded": "fade_out", "sources": [{"recording": "audio/title.wav"}]}
+    }})");
+    r.player->play("music.title");
+    r.ticks(1);
+    r.player->play("control.fade");
+    r.synth.gains.clear();
+    r.ticks(80);
+    ASSERT_FALSE(r.synth.gains.empty());
+    EXPECT_LT(r.synth.gains.front(), 1.0);
+    EXPECT_FALSE(r.music.playing()); // (it faded out and stopped)
+}
+
+// --- a loop that is too short ---------------------------------------------------------------------
+
+TEST(mt32_tune, a_looping_song_a_nanosecond_long_starts_over_at_most_twice_in_any_time) {
+    formats::midi_track t;
+    t.tempo(0, 1); // a microsecond to the quarter note, at 32767 ticks to it: 33 ticks are 1 ns
+    t.channel(0, 0x90, 1, 60, 100);
+    const std::vector<formats::midi_track> tracks{t};
+    const auto read = formats::decode_midi(formats::encode_midi(32767, tracks, 33));
+    ASSERT_TRUE(read);
+    const auto song = song_of(*read);
+    EXPECT_LT(song->length(), 2u);
+    recorder sink;
+    audio::mt32_tune tune;
+    tune.start(sink, song, true, 1.0);
+    tune.run(sink, std::chrono::seconds(10));
+    EXPECT_LT(sink.stream.size(), 100u);
+    EXPECT_EQ(sink.now, 10 * second);
+    EXPECT_TRUE(tune.playing());
+
+    // And a song of 3 ms, in a tick of 14 ms: a pass or two, not five.
+    formats::midi_track u;
+    u.channel(0, 0x90, 1, 60, 100);
+    u.channel(3, 0x80, 1, 60, 0);
+    const std::vector<formats::midi_track> shorter{u};
+    const auto small = formats::decode_midi(formats::encode_midi(1000, shorter, 6)); // 3 ms
+    ASSERT_TRUE(small);
+    recorder other;
+    audio::mt32_tune again;
+    again.start(other, song_of(*small), true, 1.0);
+    const auto before = other.stream.size();
+    again.run(other, std::chrono::nanoseconds(tick));
+    EXPECT_LE(other.stream.size() - before, 4u * 6u);
+    EXPECT_EQ(other.now, tick);
+}
+
+TEST(cue_player, a_looping_file_that_is_too_short_is_refused_and_told_once) {
+    rig r;
+    formats::midi_track t;
+    t.channel(0, 0x90, 1, 60, 100);
+    t.channel(10, 0x80, 1, 60, 0);
+    const std::vector<formats::midi_track> tracks{t};
+    r.files.held["music/title.mid"] = formats::encode_midi(480, tracks, 100); // 100 ticks: 104 ms
+    r.player->play("music.title");
+    r.player->play("music.title");
+    EXPECT_TRUE(r.mixed.music_playing()); // (the next source, the recording, plays)
+    EXPECT_TRUE(r.synth.stream.empty());
+    ASSERT_EQ(r.trouble.size(), 1u);
+    EXPECT_NE(r.trouble[0].find("250 ms"), std::string::npos) << r.trouble[0];
+    // Played once (not looping) it is as long as it is.
+    r.player->play("music.end");
+    EXPECT_FALSE(r.synth.stream.empty());
+}
+
+// --- on the real synthesiser ----------------------------------------------------------------------
+
+TEST(cue_player, on_the_real_synthesiser_the_first_note_of_the_next_pass_comes_at_the_loop_point) {
+    const char* named = std::getenv("STARSPEED_MT32_ROMS");
+    if (!named || !*named || !audio::mt32_available())
+        GTEST_SKIP() << "STARSPEED_MT32_ROMS is not set";
+    const std::vector<std::filesystem::path> folders{named};
+    const auto roms = audio::find_mt32_roms(folders);
+    ASSERT_TRUE(roms);
+    constexpr int rate = 32000;
+    std::string error;
+    std::shared_ptr<audio::mt32_synth> synth = audio::mt32_synth::create(*roms, rate, error);
+    ASSERT_TRUE(synth) << error;
+    auto source = std::make_shared<audio::mt32_music_source>(synth);
+    audio::mt32_music_driver driver(source);
+
+    // A second long: a short note at the start, and a note held through the loop point, which the
+    // seam has to release (a message that a real MT-32 would delay by its time on the wire).
+    formats::midi_track t;
+    t.channel(0, 0xC0, 2, 0);
+    t.channel(0, 0x90, 2, 60, 110);
+    t.channel(60, 0x80, 2, 60, 0);
+    t.channel(600, 0x90, 2, 72, 30);
+    const std::vector<formats::midi_track> tracks{t};
+    const auto map =
+        map_of(R"({"cues": {"music.title": {"sources": [{"mt32": "a.mid", "loop": true}]}}})");
+    audio::cue_player player(map, driver);
+    player.play_mt32([&](std::string_view) -> core::result<core::byte_vector> {
+        return formats::encode_midi(480, tracks, 960); // one second
+    });
+    player.play("music.title");
+
+    std::vector<std::int16_t> out(static_cast<std::size_t>(rate) * 2 * 3, 0); // 3 s, stereo
+    for (std::size_t at = 0; at < out.size(); at += 512 * 2)
+        source->render(std::span<std::int16_t>(out).subspan(
+                           at, std::min<std::size_t>(512 * 2, out.size() - at)),
+                       rate);
+    // The first sound of each pass: the first millisecond with a sample above a small level, after
+    // the time the pass begins.
+    const auto onset = [&](double from, double to) -> double {
+        const int step = rate / 1000;
+        for (int ms = static_cast<int>(from * 1000); ms < static_cast<int>(to * 1000); ++ms) {
+            int peak = 0;
+            for (int i = 0; i < step * 2; ++i)
+                peak = std::max(
+                    peak, std::abs(static_cast<int>(out[static_cast<std::size_t>(ms * step * 2 + i)])));
+            if (peak > 100)
+                return ms / 1000.0;
+        }
+        return -1;
+    };
+    const double first = onset(0, 0.4);
+    const double second_pass = onset(1.0, 1.4);
+    const double third = onset(2.0, 2.4);
+    ASSERT_GE(first, 0);
+    ASSERT_GE(second_pass, 0);
+    ASSERT_GE(third, 0);
+    EXPECT_NEAR(second_pass - first, 1.0, 0.0011);
+    EXPECT_NEAR(third - second_pass, 1.0, 0.0011);
 }
 
 } // namespace

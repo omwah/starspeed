@@ -125,7 +125,7 @@ private:
 };
 
 /// Plays cues on a sound driver, and, given a mixer, from recordings and MIDI files, and, when the
-/// driver has an MT-32 for it (`sound_driver::music_sink`), tunes from MIDI files note for note on
+/// driver has an MT-32 for it (`sound_driver::mt32_music`), tunes from MIDI files note for note on
 /// the MT-32. A name the map
 /// lacks plays nothing and is reported once. (The player does not own the map, the driver or the
 /// mixer: they must outlive it.)
@@ -136,10 +136,11 @@ private:
 /// when the driver has an MT-32 and the file can be read. Music plays one tune at a time, wherever
 /// it plays; recorded effects share the mixer's voices by priority.
 ///
-/// A tune on the MT-32 is stepped by `tick`, which the game's simulation calls (so the time it
-/// plays by is the game's: what stops the ticks freezes it, and the sound of what the emulator has
-/// rendered ahead, a quarter of a second at most, dies away). When the device in use changes it is
-/// stopped, and the cue is chosen again the next time it is asked for, not at once.
+/// A tune on the MT-32 keeps its own time by the audio that is rendered (see `mt32_music_player`),
+/// not by the game's ticks, so a stall of the game does not make it late. When the device in use
+/// changes it stops with the old device, and the cue is chosen again the next time it is asked for,
+/// not at once. An `mt32` source is played only by a device that has an MT-32 for it: a mod on an
+/// original game never has one played, as the original drivers have none.
 class cue_player {
 public:
     /// Reads a file among the game's.
@@ -156,8 +157,6 @@ public:
     static constexpr std::size_t default_clip_budget = 128u * 1024u * 1024u;
     /// How many bytes of MIDI files made ready for the MT-32 are kept at most, unless they play.
     static constexpr std::size_t song_budget = 32u * 1024u * 1024u;
-    /// How long the MT-32 goes on after a tune ends of itself, for the notes that ring on.
-    static constexpr std::chrono::seconds tail_time{3};
     /// The largest recording or MIDI file read, in bytes.
     static constexpr std::size_t largest_file = 256u * 1024u * 1024u;
 
@@ -168,9 +167,9 @@ public:
 
     /// Lets recordings and MIDI play into `out`, reading their files with `read`. (Done once.)
     void play_recordings(mixer& out, file_reader read);
-    /// Lets tunes of MIDI files play on the MT-32, reading their files with `read`: the time
-    /// between two calls of `tick`, which the MT-32 is stepped by. (Without a mixer too.)
-    void play_mt32(file_reader read, std::chrono::nanoseconds tick_period);
+    /// Lets tunes of MIDI files play on the MT-32, reading their files with `read`. (Without a
+    /// mixer too. The tunes keep their time by the audio rendered, not by `tick`.)
+    void play_mt32(file_reader read);
 
     /// Plays the cue of this name.
     void play(std::string_view name);
@@ -233,8 +232,11 @@ private:
     std::shared_ptr<const mt32_song> mt32_music_of(const std::string& file);
     /// Stops the tune on the MT-32, if one plays.
     void stop_mt32_tune();
-    /// Where the tune on the MT-32 plays: the driver's, if it is still the one it began on.
-    midi_sink* mt32_sink();
+    /// Fades the tune on the MT-32 out over a second, if one plays.
+    void fade_mt32_tune();
+    /// The player of tunes the tune on the MT-32 plays on, if the device is still the one it began
+    /// on (a device that was changed has taken the tune with it).
+    mt32_music_player* mt32_player();
 
     const cue_map& map_;
     sound_driver& driver_;
@@ -256,11 +258,8 @@ private:
     std::map<std::string, kept, std::less<>> clips_;
     /// A MIDI file made ready for the MT-32 and kept (null: the file cannot be played).
     std::map<std::string, std::shared_ptr<const mt32_song>, std::less<>> songs_;
-    mt32_tune tune_;                  ///< the tune on the MT-32
-    midi_sink* tune_sink_ = nullptr;  ///< where it began (a changed device ends it)
-    std::chrono::nanoseconds tick_period_{std::chrono::nanoseconds(1'000'000'000 / 70)};
-    std::int64_t tail_left_ = 0;      ///< nanoseconds the MT-32 still plays on after a tune ended
-    bool music_on_ = true;            ///< the player's music switch
+    mt32_music_player* tune_player_ = nullptr; ///< where the last tune on the MT-32 was started
+    bool music_on_ = true;                     ///< the player's music switch
     std::uint64_t uses_ = 0;
     std::size_t clip_budget_ = default_clip_budget;
     std::optional<core::byte_vector> soundfont_; ///< read when first wanted (empty: none)

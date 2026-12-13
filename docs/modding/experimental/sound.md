@@ -77,7 +77,9 @@ chosen only when the player has chosen *Device: Roland MT-32* in Settings (`devi
 folder of ROMs is `mt32_roms`, see the README's *MT-32 sound*) and the ROMs loaded; otherwise the next source of the
 cue is tried. A pack that has an `mt32` source anywhere is offered the MT-32 in Settings, as the original games are;
 a pack with none is not. So list the `mt32` source first, then a recording, then a `midi` source on the SoundFont,
-for the player who has no MT-32 or has not chosen it.
+for the player who has no MT-32 or has not chosen it. A mod on one of the original games (Lightspeed or Hyperspeed)
+never has an `mt32` source played: those games' own drivers play on the MT-32 and take no files, so the source is
+always skipped there, without a word, and the next source is tried.
 
 - **What is played.** Every message of the file goes to the synthesiser as the file has it, at the time its tempo
   gives (tempo changes included): notes, program changes, controllers, pitch bend and system-exclusive messages
@@ -90,19 +92,24 @@ for the player who has no MT-32 or has not chosen it.
   must do it itself, at its start. A tune that ends, or is stopped, has its notes released (a hold pedal up, all
   notes off, on every channel). One that ends of itself is let ring on for three seconds. One that is stopped is cut
   off at once.
-- **Loops.** With `loop`, the whole file plays again from its first event when it ends, after its notes are
-  released; its length is the time of its last event or the end of its longest track, whichever is later (put a
+- **Loops.** With `loop`, the whole file plays again from its first event when it ends, after the notes still
+  sounding at its end are released (only those: a message sent at the seam would delay the first notes of the next
+  pass); a file that loops must play for at least 250 ms, or the cue is refused (told once, and the next source is
+  tried) and the checker fails it; its length is the time of its last event or the end of its longest track, whichever is later (put a
   meta end-of-track event, or a rest, after the last note to let a loop breathe). There is no loop start other
   than the file's start (`loop_start_ms` is not read here).
-- **Time.** The tune is stepped by the game's simulation ticks, as everything is: a tick advances the synthesiser by
-  one tick's time (a seventieth of a second unless the settings say otherwise), so the music follows the game's
-  clock. What stops the ticks freezes the tune, and what the emulator had rendered ahead (a quarter of a second at
-  most) dies away. `length_ticks` and `closing` mean what they mean for the other kinds: the game counts the ticks,
-  and the tune is not stopped by it; each `mt32` source of a closing cue must give `length_ticks`.
+- **Time.** The tune keeps its own tempo in the time of the audio that is rendered, not the game's ticks: a slow
+  frame or a stall of the game does not make the music late or leave a gap, and each message reaches the synthesiser
+  at the exact time the file gives (the synthesiser is kept about 30 ms ahead of what is heard). The synthesiser
+  takes each message at that time, without the delay a real MT-32's serial input adds. (The original games'
+  drivers are stepped by the game's ticks, as before.) `length_ticks` and `closing` mean what they mean for the
+  other kinds: the game counts its ticks, and the tune is not stopped by it; each `mt32` source of a closing cue
+  must give `length_ticks`.
 - **Volume and the switches.** `volume` is how loud the synthesiser is heard while the tune plays (a gain on its
   output, 1 is as it sounds; the player's own volume applies on top). The *Music* switch off stops the tune and
   starts none. `control.silence` and `control.stop` (as set by the game) stop it, another tune takes its place,
-  and a control cue with `"when_recorded": "fade_out"` fades it out over a second, as it does a recording.
+  and a control cue with `"when_recorded": "fade_out"` fades it out over a second, as it does a recording, whether
+  the cue's own source is a recording, a driver effect or a MIDI file.
 - **Switching device while a tune plays.** The tune stops when the device changes (the synthesiser it played on is
   gone) and is not started again at once: the cue is chosen again, from its first source, the next time the game
   asks for it. A tune from a recording is not touched by the change, and plays on until then.
@@ -110,13 +117,17 @@ for the player who has no MT-32 or has not chosen it.
   `effect` cue with an `mt32` source is refused when `cues.json` is read.
 - **Limits** are those of the other MIDI kind: at most 500000 events, at most ten minutes, a file of at most 256 MB,
   and a system-exclusive message of at most 32768 bytes (a real MT-32 takes about a thousand; the checker warns
-  above that). A file that is cut short, is of format 2, counts time in frames or has events the reader does not
+  above that), and at most 8 MB of such messages in all. A real MT-32's MIDI input takes about 1300 short messages
+  a second at most (31250 baud) and queues 1024: the emulator keeps up with more, a real one would not, and the
+  checker warns of a file that asks for more than 1300 in any quarter of a second (counted as a rate). A file that is cut short, is of format 2, counts time in frames or has events the reader does not
   accept is refused with the reason, told once, and the next source is tried.
 
 To hear a file before it is in a cue, render it with `starspeed-mt32-render` (see the README's *MT-32 sound*). The pack
 checker (`starspeed-pack check`) reads each `mt32` file as the game does, and warns of what an MT-32 cannot play as
-written: more than eight melodic channels (an MT-32 has eight melodic parts), notes on channel 1 alone,
-system-exclusive messages longer than the hardware takes, and messages that are not for an MT-32. (A MIDI file has
+written: more than eight melodic channels (an MT-32 has eight melodic parts), notes on channel 1 and on no other
+melodic channel (an MT-32 uses channels 2 to 9 and 10 by default, so they are not heard),
+system-exclusive messages longer than the hardware takes, more short messages a second than its input takes, and
+messages that are not for an MT-32; and it fails a looping file shorter than 250 ms. (A MIDI file has
 sixteen channels at most: a channel number above 16 cannot be written in one.)
 
 ## Limits

@@ -45,8 +45,8 @@ std::string_view sound_switch::device() const {
     return device_.driver ? device_.driver->device() : std::string_view();
 }
 
-midi_sink* sound_switch::music_sink() {
-    return device_.driver ? device_.driver->music_sink() : nullptr;
+mt32_music_player* sound_switch::mt32_music() {
+    return device_.driver ? device_.driver->mt32_music() : nullptr;
 }
 
 void sound_switch::render(std::span<std::int16_t> frames, int sample_rate) {

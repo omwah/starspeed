@@ -1,23 +1,29 @@
 #pragma once
 /// @file
 /// A Standard MIDI File played note for note on the emulated Roland MT-32, as a pack's music: the
-/// song made ready (`mt32_song`), and a tune playing it into a MIDI sink (`mt32_tune`). The
-/// emulator is the same one the original games' drivers play on, and the player's own ROMs are
-/// what make it sound.
+/// song made ready (`mt32_song`), a tune playing it into a MIDI sink (`mt32_tune`), the player
+/// that keeps a tune's time by the audio that is heard (`mt32_music_player`) and the audio source
+/// that drives it (`mt32_music_source`). The emulator is the same one the original games' drivers
+/// play on, and the player's own ROMs are what make it sound.
+#include "audio/audio_source.h"
 #include "audio/midi_sink.h"
 #include "audio/sound_driver.h"
 #include "core/error.h"
 #include "formats/modern/midi_read.h"
 
+#include <bitset>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <mutex>
 #include <span>
 #include <string_view>
 #include <vector>
 
 namespace starspeed::audio {
+
+class mt32_synth;
 
 /// The longest song played on the MT-32, in seconds, and the most events it may have: as for a MIDI
 /// file played on a SoundFont.
@@ -25,11 +31,19 @@ inline constexpr int longest_mt32_seconds = 10 * 60;
 inline constexpr std::size_t most_mt32_events = 500'000;
 
 /// The longest system-exclusive message the emulator takes, in bytes from its F0 to its F7.
-inline constexpr std::size_t longest_mt32_message = 32768;
+inline constexpr std::size_t longest_mt32_message = formats::longest_system_message;
 
 /// What a real MT-32's input buffer holds of one system-exclusive message, in bytes: a longer one
 /// plays on the emulator but not on the hardware.
 inline constexpr std::size_t longest_mt32_hardware_message = 1000;
+
+/// The shortest a looping song may be: a loop of less is refused where the game reads it (it would
+/// start again many times in a tick, and is no music), and the checker says so.
+inline constexpr std::chrono::milliseconds shortest_mt32_loop{250};
+
+/// How many short messages a second a real MT-32's MIDI input takes at most, sustained (about
+/// 1300 at the serial speed of MIDI; the checker warns of a file that asks for more).
+inline constexpr int most_mt32_messages_a_second = 1300;
 
 /// What a song is, as a pack's checks and the tool that renders one report it.
 struct mt32_song_facts {
@@ -41,6 +55,7 @@ struct mt32_song_facts {
     std::vector<int> melodic;        ///< the channels (1 to 16) that strike notes, but the tenth
     bool rhythm = false;             ///< the tenth channel strikes notes
     double seconds = 0;              ///< how long it plays once
+    int peak_messages = 0; ///< the most short messages in any quarter of a second, times four
 };
 
 /// A song as an MT-32 is played it: its events from all tracks in time, each with the time it is
@@ -52,6 +67,7 @@ public:
         std::uint64_t at = 0;    ///< nanoseconds from the start
         std::uint32_t first = 0; ///< where its bytes are in the song's bytes
         std::uint32_t size = 0;
+        bool system = false; ///< a system-exclusive message (its bytes are not a channel message)
     };
 
     /// Merges the tracks' events in time (events at one time keep the tracks' order), turning
@@ -89,8 +105,11 @@ public:
     bool playing() const { return song_ != nullptr; }
     /// Lets `time` go by: sends what is due, in order, advancing the sink between so that each
     /// message comes at its own time, and the sink by `time` in all (also when nothing plays). At
-    /// the end a song that loops starts again from its first event at once; one that does not has
-    /// its notes released and ends.
+    /// the end a song that loops starts again from its first event at once, after the notes still
+    /// sounding are released (only those: a message sent at the seam would delay the first notes
+    /// of the next pass on a synthesiser that delays messages); one that does not loop has the
+    /// notes of every channel released and ends. However short a looping song is, no more than two
+    /// passes begin in one call: the whole passes of a long `time` are skipped.
     void run(midi_sink& sink, std::chrono::nanoseconds time);
     /// Stops it at once: the notes are released and what has been rendered ahead is dropped, and no
     /// time passes for it. A song that has ended has stopped already.
@@ -100,18 +119,75 @@ public:
     void fade(std::chrono::nanoseconds time);
     /// Whether a fade is under way.
     bool fading() const { return fade_total_ > 0; }
-    /// Forgets the song without sending anything: the sink it played on is gone.
-    void drop() { song_.reset(), fade_total_ = fade_left_ = 0; }
 
 private:
     /// Releases the notes of every channel.
-    static void release(midi_sink& sink);
+    void release(midi_sink& sink);
+    /// Releases the notes of the channels that have any sounding, or a hold pedal down.
+    void release_sounding(midi_sink& sink);
+    /// Sends one item, noting what it starts and ends.
+    void send(midi_sink& sink, const mt32_song::item& item);
     std::shared_ptr<const mt32_song> song_;
     bool loop_ = false;
     double volume_ = 1.0;
     std::uint64_t position_ = 0; ///< nanoseconds from the start of the pass it is in
     std::size_t next_ = 0;
     std::int64_t fade_total_ = 0, fade_left_ = 0; ///< nanoseconds
+    std::bitset<128> held_[16];                   ///< the notes struck and not yet ended, by channel
+    std::bitset<16> pedal_;                       ///< the channels whose hold pedal is down
+};
+
+/// The tune of a game's music on one MT-32 synthesiser, which keeps its own time by the audio that
+/// is heard: `run` is told how much audio is rendered (by the audio side), so the music keeps its
+/// tempo whatever the game's ticks do, and a stall of the game leaves no gap. A tune is sent a
+/// little ahead (`look_ahead`) of what is heard, each message at its exact time on the synthesiser's
+/// own clock. Every member may be called from any thread.
+class mt32_music_player {
+public:
+    /// How far ahead of what is heard the synthesiser is kept.
+    static constexpr std::chrono::milliseconds look_ahead{30};
+    /// How long the synthesiser goes on after a tune ends of itself, for the notes that ring on.
+    static constexpr std::chrono::seconds tail_time{3};
+
+    explicit mt32_music_player(midi_sink& sink) : sink_(sink) {}
+    /// Starts a tune, in the place of the one playing.
+    void start(std::shared_ptr<const mt32_song> song, bool loop, double volume);
+    /// Stops the tune at once (nothing, if none plays).
+    void stop();
+    /// Fades the tune out over `time` of audio, then stops it.
+    void fade(std::chrono::nanoseconds time);
+    /// Whether a tune is playing.
+    bool playing() const;
+    /// Audio of this long is rendered: the tune goes on by it.
+    void run(std::chrono::nanoseconds time);
+    /// Audio of this many frames at this rate is rendered (the remainders of a frame are carried, so
+    /// the time is exact over any number of calls).
+    void run_frames(std::size_t frames, int rate);
+
+private:
+    /// `run`, with the lock held.
+    void step(std::chrono::nanoseconds time);
+    midi_sink& sink_;
+    mutable std::mutex mutex_;
+    mt32_tune tune_;
+    std::int64_t tail_left_ = 0; ///< nanoseconds the synthesiser still plays on after a tune ended
+    std::int64_t carry_ = 0;     ///< of `run_frames`: nanoseconds times the rate, not yet whole
+};
+
+/// The sound of an MT-32 that plays pack music: the synthesiser's own, with the music player
+/// stepped by every piece of audio that is pulled, so that time is the audio's. It sends its
+/// messages to the synthesiser without the delay a real MT-32's serial input adds (the music is
+/// written in the file's own times).
+class mt32_music_source final : public audio_source {
+public:
+    explicit mt32_music_source(std::shared_ptr<mt32_synth> synth);
+    ~mt32_music_source() override;
+    mt32_music_player& player() { return *player_; }
+    void render(std::span<std::int16_t> frames, int sample_rate) override;
+
+private:
+    std::shared_ptr<mt32_synth> synth_;
+    std::unique_ptr<mt32_music_player> player_;
 };
 
 /// What a game with no original sound driver (a pack's) puts in the place of one when the player
@@ -119,15 +195,16 @@ private:
 /// `mt32` source plays.
 class mt32_music_driver final : public sound_driver {
 public:
-    explicit mt32_music_driver(midi_sink& synth) : synth_(synth) {}
+    explicit mt32_music_driver(std::shared_ptr<mt32_music_source> source)
+        : source_(std::move(source)) {}
     void play(int, int) override {}
     void stop() override {}
     void tick() override {}
     std::string_view device() const override { return "mt32"; }
-    midi_sink* music_sink() override { return &synth_; }
+    mt32_music_player* mt32_music() override { return &source_->player(); }
 
 private:
-    midi_sink& synth_;
+    std::shared_ptr<mt32_music_source> source_;
 };
 
 } // namespace starspeed::audio

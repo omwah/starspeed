@@ -165,10 +165,7 @@ struct sound_devices {
     /// The folders searched for the MT-32's ROMs: the one the settings name, the program's own data folder's
     /// `mt32-roms`, and the game's.
     std::vector<fs::path> rom_folders(const std::string& named) const {
-        fs::path first = named;
-        if (const char* home = std::getenv("HOME"); home && named.starts_with("~/"))
-            first = fs::path(home) / named.substr(2);
-        return {first, default_save_dir() / "mt32-roms", game_dir};
+        return audio::mt32_search_folders(named, default_save_dir(), game_dir);
     }
 
     /// Why there can be no MT-32 sound, in a few words; empty when there can.
@@ -200,11 +197,15 @@ struct sound_devices {
         if (!synth)
             return {};
         std::unique_ptr<audio::sound_driver> driver;
+        std::shared_ptr<audio::audio_source> heard = synth;
         if (setup.has_mt32_driver(host)) {
             driver = setup.mt32(host, *synth, tick_period, error);
         } else if (cues.has_mt32_music()) {
-            // (A game with no driver of the original's: its cues' `mt32` sources play on it.)
-            driver = std::make_unique<audio::mt32_music_driver>(*synth);
+            // (A game with no driver of the original's: its cues' `mt32` sources play on it, in
+            // the time of the audio that is rendered.)
+            auto source = std::make_shared<audio::mt32_music_source>(synth);
+            driver = std::make_unique<audio::mt32_music_driver>(source);
+            heard = std::move(source);
         } else {
             error = "this game has no MT-32 sound";
         }
@@ -212,7 +213,7 @@ struct sound_devices {
             return {};
         std::fprintf(stderr, "MT-32 sound (%s from %s)\n", roms->name.c_str(),
                      roms->control.front().parent_path().string().c_str());
-        return {std::move(synth), std::move(driver)};
+        return {std::move(heard), std::move(driver)};
     }
 
     /// Puts the device the settings ask for into `out`; AdLib stands in for an MT-32 that cannot be had, and the
@@ -854,8 +855,7 @@ int launch(int argc, char** argv) {
     audio::mixer mixed(&sound);
     audio::cue_player player((*host)->data().cues, sound);
     player.play_recordings(mixed, [&files](std::string_view path) { return files.read(path); });
-    player.play_mt32([&files](std::string_view path) { return files.read(path); },
-                     devices.tick_period);
+    player.play_mt32([&files](std::string_view path) { return files.read(path); });
     player.set_music_off(std::string(games::cues::silence));
     player.set_stop(std::string(games::cues::stop));
     player.set_enabled(prefs.audio.music, prefs.audio.effects);

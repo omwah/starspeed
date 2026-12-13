@@ -2,6 +2,7 @@
 // it says of a file it cannot read, and (only where the player's own ROMs are named in
 // STARSPEED_MT32_ROMS) a render of a C major scale.
 #include "formats/modern/midi.h"
+#include "audio/mt32_roms.h"
 #include "mt32_render/mt32_render.h"
 #include "temp_root.h"
 
@@ -199,6 +200,47 @@ TEST_F(mt32_render_files, renders_a_scale_through_the_emulated_mt32) {
     EXPECT_EQ(run_with({"--roms", roms, in.c_str(), wav.c_str(), "--seconds", "2", "--rate", "22050"}), 0)
         << err.str();
     EXPECT_EQ((read_file(dir / "scale.wav").size() - 44) / 4, 2u * 22050u);
+}
+
+TEST_F(mt32_render_files, an_output_that_is_the_input_file_is_refused_and_the_file_is_left_alone) {
+    write_file(dir / "scale.mid", scale());
+    const auto in = (dir / "scale.mid").string();
+    const auto before = fs::file_size(dir / "scale.mid");
+    EXPECT_EQ(run_with({"--roms", (dir / "roms").string().c_str(), in.c_str(), in.c_str()}), 2);
+    EXPECT_NE(err.str().find("is the input file"), std::string::npos) << err.str();
+    EXPECT_EQ(fs::file_size(dir / "scale.mid"), before);
+    // The same file by another way of writing its name.
+    const auto roundabout = (dir / "roms" / ".." / "scale.mid").string();
+    EXPECT_EQ(run_with({"--roms", (dir / "roms").string().c_str(), in.c_str(), roundabout.c_str()}), 2);
+    EXPECT_EQ(fs::file_size(dir / "scale.mid"), before);
+}
+
+TEST_F(mt32_render_files, a_wav_that_cannot_be_written_exits_with_2_and_leaves_no_half_file) {
+    const char* roms = std::getenv("STARSPEED_MT32_ROMS");
+    if (!roms || !*roms)
+        GTEST_SKIP() << "STARSPEED_MT32_ROMS is not set";
+    write_file(dir / "scale.mid", scale());
+    const auto in = (dir / "scale.mid").string();
+    const auto wav = (dir / "no_such_folder" / "out.wav").string();
+    EXPECT_EQ(run_with({"--roms", roms, in.c_str(), wav.c_str(), "--seconds", "1"}), 2);
+    EXPECT_NE(err.str().find("cannot be written"), std::string::npos) << err.str();
+    EXPECT_FALSE(fs::exists(dir / "no_such_folder"));
+    // A file that is there already is not left half written either: it is replaced whole.
+    const auto good = (dir / "out.wav").string();
+    write_file(dir / "out.wav", {'o', 'l', 'd'});
+    EXPECT_EQ(run_with({"--roms", roms, in.c_str(), good.c_str(), "--seconds", "1"}), 0) << err.str();
+    EXPECT_GT(fs::file_size(dir / "out.wav"), 1000u);
+    EXPECT_FALSE(fs::exists(dir / "out.wav.part"));
+}
+
+TEST(mt32_render_args, share_the_games_lookup_of_the_roms_folders) {
+    // The settings' folder (a leading ~/ is the home folder), the data folder's `mt32-roms`, then
+    // the game's own folder; an empty name is left out. The game and the tool use the same code.
+    EXPECT_EQ(starspeed::audio::mt32_search_folders("/set", "/data", "/game"),
+              (std::vector<fs::path>{"/set", fs::path("/data") / "mt32-roms", "/game"}));
+    EXPECT_EQ(starspeed::audio::mt32_search_folders("", "/data", ""),
+              (std::vector<fs::path>{fs::path("/data") / "mt32-roms"}));
+    EXPECT_TRUE(starspeed::audio::mt32_search_folders("", "", "").empty());
 }
 
 } // namespace

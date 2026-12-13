@@ -14,6 +14,11 @@ namespace starspeed::settings {
 /// (`$XDG_CONFIG_HOME`, else `~/.config`, else `%APPDATA%`). Empty when none of those is known.
 std::filesystem::path default_settings_file();
 
+/// Where the program keeps its own data (its saved games and its `mt32-roms` folder): `starspeed` in
+/// `$XDG_DATA_HOME` (as it is, even when empty), else `~/.local/share/starspeed`, else `starspeed` in
+/// `%APPDATA%`, else the folder `saves`.
+std::filesystem::path default_data_dir();
+
 /// `text` with the settings that differ between `before` and `after` set to those of `after` (a binding that is no
 /// longer overridden loses its line). Fails if `text` does not parse, or cannot be changed without harm.
 core::result<std::string> edit_settings(std::string_view text, const settings& before, const settings& after);

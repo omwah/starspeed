@@ -69,7 +69,7 @@ core::result<midi_file> decode_midi(std::span<const std::uint8_t> file) {
     if (out.division == 0 || (out.division & 0x8000))
         return std::unexpected(bad("a time the game does not read"));
     std::size_t at = 8 + big(file.subspan(4, 4), 4);
-    std::size_t events = 0;
+    std::size_t events = 0, system_bytes = 0;
     while (out.tracks.size() < count) {
         if (file.size() < at + 8)
             return std::unexpected(bad("a track is missing"));
@@ -138,7 +138,11 @@ core::result<midi_file> decode_midi(std::span<const std::uint8_t> file) {
                 if (!in.quantity(length) || !in.has(length))
                     return std::unexpected(bad("a system message is cut short"));
                 // (Kept as the status and then the bytes the message holds after its length: an F0
-                // message ends in F7 in a whole one; an F7 message is bytes sent as they are.)
+                // message ends in F7 in a whole one; an F7 message is bytes sent as they are. The
+                // length is judged before the bytes are copied.)
+                system_bytes += length + 1;
+                if (system_bytes > most_system_bytes)
+                    return std::unexpected(bad("more system messages than the game reads"));
                 const auto data = in.take(length);
                 event.data.insert(event.data.end(), data.begin(), data.end());
             } else if (status >= 0xF8) {

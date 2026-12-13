@@ -14,6 +14,16 @@ using core::errc;
 using core::fail;
 namespace fs = std::filesystem;
 
+std::filesystem::path default_data_dir() {
+    if (const char* xdg = std::getenv("XDG_DATA_HOME"))
+        return fs::path(xdg) / "starspeed";
+    if (const char* home = std::getenv("HOME"))
+        return fs::path(home) / ".local" / "share" / "starspeed";
+    if (const char* appdata = std::getenv("APPDATA"))
+        return fs::path(appdata) / "starspeed";
+    return fs::path("saves");
+}
+
 namespace {
 
 /// Where in `text` a position the parser names is (lines and columns count from 1, columns in characters).

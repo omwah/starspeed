@@ -136,4 +136,70 @@ TEST(pack_mt32_check, tells_of_what_an_mt32_cannot_play_as_written_without_faili
     EXPECT_FALSE(has_errors(told)) << all_of(told);
 }
 
+TEST(pack_mt32_check, channel_one_is_told_of_only_when_no_other_melodic_channel_plays) {
+    // Channel 1 with channels 2 and 3: the others are heard, so nothing is said of it.
+    const auto pack = pack_with_tune("mt32_channel_one_and_more");
+    formats::midi_track t;
+    for (int channel = 0; channel < 3; ++channel)
+        t.channel(0, 0x90, channel, 60, 100);
+    t.channel(960, 0x80, 0, 60, 0);
+    const std::vector<formats::midi_track> tracks{t};
+    write_bytes(pack / "music/title.mid", formats::encode_midi(480, tracks));
+    const auto found = check_pack(pack);
+    EXPECT_FALSE(has_problem(found, true, "music/title.mid", "channel 1")) << all_of(found);
+
+    // Alone, it is not heard, and the words are the MT-32's.
+    const auto alone = pack_with_tune("mt32_channel_one_alone");
+    formats::midi_track one;
+    one.channel(0, 0x90, 0, 60, 100);
+    one.channel(960, 0x80, 0, 60, 0);
+    const std::vector<formats::midi_track> ones{one};
+    write_bytes(alone / "music/title.mid", formats::encode_midi(480, ones));
+    const auto told = check_pack(alone);
+    EXPECT_TRUE(has_problem(told, true, "music/title.mid", "channels 2 to 9")) << all_of(told);
+}
+
+TEST(pack_mt32_check, a_file_that_asks_for_more_messages_than_the_midi_input_takes_is_warned_of) {
+    const auto pack = pack_with_tune("mt32_busy");
+    formats::midi_track t;
+    // 400 controller messages in 100 ms, every channel in turn: 4000 a second.
+    for (int i = 0; i < 400; ++i)
+        t.channel(static_cast<std::uint32_t>(i), 0xB0, 1 + i % 8, 7, i % 100);
+    t.channel(960, 0x90, 1, 60, 100);
+    const std::vector<formats::midi_track> tracks{t};
+    // (1000 ticks to the quarter note at 120 to the minute: a tick is half a millisecond; the
+    // 400 messages are in 200 ms.)
+    write_bytes(pack / "music/title.mid", formats::encode_midi(1000, tracks, 2000));
+    const auto found = check_pack(pack);
+    EXPECT_TRUE(has_problem(found, true, "music/title.mid", "messages a second")) << all_of(found);
+    EXPECT_FALSE(has_errors(found)) << all_of(found);
+
+    // The same notes spread over a second are fine.
+    const auto calm = pack_with_tune("mt32_calm");
+    formats::midi_track u;
+    for (int i = 0; i < 400; ++i)
+        u.channel(static_cast<std::uint32_t>(i * 5), 0xB0, 1 + i % 8, 7, i % 100);
+    u.channel(2500, 0x90, 1, 60, 100);
+    const std::vector<formats::midi_track> spread{u};
+    write_bytes(calm / "music/title.mid", formats::encode_midi(1000, spread, 2500));
+    const auto quiet = check_pack(calm);
+    EXPECT_FALSE(has_problem(quiet, true, "music/title.mid", "messages a second")) << all_of(quiet);
+}
+
+TEST(pack_mt32_check, a_looping_file_shorter_than_the_least_loop_fails_and_one_played_once_does_not) {
+    const auto pack = pack_with_tune("mt32_short_loop");
+    formats::midi_track t;
+    t.channel(0, 0x90, 1, 60, 100);
+    t.channel(10, 0x80, 1, 60, 0);
+    const std::vector<formats::midi_track> tracks{t};
+    write_bytes(pack / "music/title.mid", formats::encode_midi(480, tracks, 100)); // 104 ms
+    const auto found = check_pack(pack);
+    EXPECT_TRUE(has_problem(found, false, "cues.json", "250 ms")) << all_of(found);
+
+    write(pack / "cues.json",
+          R"({"cues": {"music.title": {"sources": [{"mt32": "music/title.mid"}]}}})");
+    const auto once = check_pack(pack);
+    EXPECT_FALSE(has_errors(once)) << all_of(once);
+}
+
 } // namespace

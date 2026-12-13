@@ -4,7 +4,7 @@
 
 namespace starspeed::audio {
 
-class midi_sink;
+class mt32_music_player;
 
 /// The original game's timer calls its sound driver 70 times a second and drops one call in this
 /// many, so that it runs at 60.
@@ -31,10 +31,12 @@ public:
     /// Which device it drives (`"adlib"`, `"mt32"`), for a cue that plays one way on each; empty
     /// for none of them.
     virtual std::string_view device() const { return {}; }
-    /// Where a cue's `mt32` source plays: the MT-32 this device has, which nothing else steps (the
-    /// player of cues does, each tick). Null for a device with none, which is every one but the
-    /// MT-32 of a game with no original driver; the original drivers send to theirs themselves.
-    virtual midi_sink* music_sink() { return nullptr; }
+    /// Where a cue's `mt32` source plays: the player of tunes of the MT-32 this device has, which
+    /// keeps its own time by the audio rendered. Null for a device with none, which is every one but
+    /// the MT-32 of a game with no original driver (the original drivers send to theirs themselves,
+    /// stepped by the game's ticks, and a mod on an original game never has an `mt32` source
+    /// played).
+    virtual mt32_music_player* mt32_music() { return nullptr; }
 };
 
 /// The default driver: silence.

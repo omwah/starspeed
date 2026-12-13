@@ -31,7 +31,7 @@ public:
     void tick() override;
     bool closing_tune_done() const override;
     std::string_view device() const override; ///< the device in use's
-    midi_sink* music_sink() override;          ///< the device in use's
+    mt32_music_player* mt32_music() override;  ///< the device in use's
 
     void render(std::span<std::int16_t> frames, int sample_rate) override;
 

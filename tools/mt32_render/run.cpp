@@ -54,17 +54,6 @@ std::optional<double> number_of(const std::string& text) {
     return value;
 }
 
-/// Where the game keeps its own data (its `mt32-roms` folder is in it).
-fs::path data_folder() {
-    if (const char* xdg = std::getenv("XDG_DATA_HOME"); xdg && *xdg)
-        return fs::path(xdg) / "starspeed";
-    if (const char* home = std::getenv("HOME"); home && *home)
-        return fs::path(home) / ".local" / "share" / "starspeed";
-    if (const char* appdata = std::getenv("APPDATA"); appdata && *appdata)
-        return fs::path(appdata) / "starspeed";
-    return {};
-}
-
 /// The folder of ROMs the settings file names, if it names one.
 std::string settings_roms() {
     const auto file = settings::default_settings_file();
@@ -149,18 +138,12 @@ std::vector<fs::path> rom_folders(const options& asked, const std::string& from_
                                   const std::string& from_settings, const fs::path& data_dir) {
     if (asked.roms)
         return {*asked.roms};
+    // (After the variable's folder, the game's own lookup: the settings', then its data folder's.)
     std::vector<fs::path> out;
-    const auto add = [&](fs::path folder) {
-        if (!folder.empty())
-            out.push_back(std::move(folder));
-    };
-    add(from_environment);
-    fs::path named = from_settings;
-    if (const char* home = std::getenv("HOME"); home && from_settings.starts_with("~/"))
-        named = fs::path(home) / from_settings.substr(2);
-    add(named);
-    if (!data_dir.empty())
-        add(data_dir / "mt32-roms");
+    if (!from_environment.empty())
+        out.push_back(from_environment);
+    for (auto& folder : audio::mt32_search_folders(from_settings, data_dir, {}))
+        out.push_back(std::move(folder));
     return out;
 }
 
@@ -195,8 +178,16 @@ int run(std::span<const std::string> args, std::ostream& out, std::ostream& err)
         return 2;
     }
 
-    // The song: read, and made ready as the game makes it.
+    // (The WAV never takes the place of the MIDI file.)
     std::error_code ignored;
+    if (asked->input.lexically_normal() == asked->output.lexically_normal() ||
+        fs::equivalent(asked->input, asked->output, ignored)) {
+        err << "starspeed-mt32-render: the output " << asked->output.string()
+            << " is the input file; give another name\n";
+        return 2;
+    }
+
+    // The song: read, and made ready as the game makes it.
     const auto size = fs::file_size(asked->input, ignored);
     if (ignored || size > largest_file) {
         err << "starspeed-mt32-render: " << asked->input.string()
@@ -227,7 +218,7 @@ int run(std::span<const std::string> args, std::ostream& out, std::ostream& err)
     // The synthesiser, on the player's ROMs.
     const char* variable = std::getenv("STARSPEED_MT32_ROMS");
     const auto folders = rom_folders(*asked, variable ? variable : "", settings_roms(),
-                                     data_folder());
+                                     settings::default_data_dir());
     const auto roms = audio::find_mt32_roms(folders);
     if (!roms) {
         err << "starspeed-mt32-render: " << no_roms(folders)
@@ -242,6 +233,7 @@ int run(std::span<const std::string> args, std::ostream& out, std::ostream& err)
         return 2;
     }
     synth->count_partials(true);
+    synth->set_immediate_midi(true); // (as the game plays pack music: each message at its own time)
 
     // The render: the song is played into the synthesiser a piece of time at a time, and the
     // frames of a piece are taken out when the next has been played.
@@ -267,14 +259,29 @@ int run(std::span<const std::string> args, std::ostream& out, std::ostream& err)
     for (const auto s : samples)
         peak = std::max(peak, std::abs(static_cast<int>(s)));
 
-    std::ofstream write(asked->output, std::ios::binary);
+    // Written under another name and renamed when it is whole, so that a failed write leaves no
+    // half a file (or the file that was there before) in the output's place.
     const auto wav = stereo_wav(samples, static_cast<std::uint32_t>(asked->rate));
-    if (!write || !write.write(reinterpret_cast<const char*>(wav.data()),
-                               static_cast<std::streamsize>(wav.size()))) {
+    fs::path partial = asked->output;
+    partial += ".part";
+    bool written = false;
+    {
+        std::ofstream write(partial, std::ios::binary);
+        if (write && write.write(reinterpret_cast<const char*>(wav.data()),
+                                 static_cast<std::streamsize>(wav.size()))) {
+            write.close();
+            written = !write.fail();
+        }
+    }
+    if (written) {
+        fs::rename(partial, asked->output, ignored);
+        written = !ignored;
+    }
+    if (!written) {
+        fs::remove(partial, ignored);
         err << "starspeed-mt32-render: " << asked->output.string() << " cannot be written\n";
         return 2;
     }
-    write.close();
 
     const double seconds = static_cast<double>(samples.size() / 2) / asked->rate;
     out << "ROMs: " << roms->name << "\n"

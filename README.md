@@ -211,9 +211,11 @@ device. To hear a MIDI file on the MT-32 without a game, `starspeed-mt32-render`
 
     build/linux-debug/tools/starspeed-mt32-render [--roms <folder>] song.mid song.wav [--seconds N] [--rate 44100]
 
-It looks for the ROMs in `--roms`, else in the variable `STARSPEED_MT32_ROMS`, then the places above, prints the
-length, the peak level and the most partials (of the MT-32's 32) sounding at once, and exits with 2 for a file it
-cannot read, or ROMs it cannot find.
+It looks for the ROMs in `--roms`, else in the variable `STARSPEED_MT32_ROMS`, then the first two places above (by
+the same code as the game; the game's directory is not one it knows), prints the length, the peak level and the most
+partials (of the MT-32's 32) sounding at once, and exits with 2 for a file it cannot read, an output that is the
+input file, ROMs it cannot find, or a WAV it cannot write (it is written under another name and renamed when whole,
+so a failed write leaves no half a file).
 
 Changing the device during play takes effect at once; the new one is silent until the game next starts a tune or a
 sound. When MT-32 sound cannot be had, the settings line says why and AdLib plays instead. The MT-32 is quieter than
@@ -259,7 +261,8 @@ directories (separated by `:`, or `;` on Windows), and are skipped otherwise:
 
 With `STARSPEED_REQUIRE_DATA=1` as well, a test that finds no game it needs fails instead of being skipped.
 
-The test of the MT-32 synthesiser, and the test that renders a scale with `starspeed-mt32-render`, also need
+The test of the MT-32 synthesiser, the test that renders a scale with `starspeed-mt32-render` and the one that
+plays a looping pack tune on the real synthesiser, also need
 `STARSPEED_MT32_ROMS` to name a directory with the ROMs of an MT-32 or CM-32L, which are not part of this program;
 they are skipped without it.
 

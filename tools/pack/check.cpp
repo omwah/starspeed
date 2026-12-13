@@ -41,6 +41,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <chrono>
 #include <map>
 #include <memory>
 #include <nlohmann/json.hpp>
@@ -167,7 +168,9 @@ private:
         std::map<int, std::size_t> toolkit_pixels;
     };
     std::map<std::string, std::optional<picture_facts>> facts_; ///< what is known of pictures read
-    std::set<std::string> songs_told_; ///< MIDI files for the MT-32 that were checked
+    /// MIDI files for the MT-32 that were checked, with how long each plays once in nanoseconds
+    /// (none for one that cannot be read)
+    std::map<std::string, std::optional<std::uint64_t>> songs_told_;
     std::set<std::string> told_; ///< pictures a problem has been told of, so that it is told once
     std::set<std::string> frames_told_; ///< scenes whose frame outside the picture has been told
     bool reference_read_ = false;
@@ -737,12 +740,20 @@ private:
 
     /// A MIDI file a cue plays on the MT-32: it is read as the game reads it, and what the MT-32
     /// cannot play as the file means is told. (Each file once, whatever the cues that name it.)
-    void check_mt32_song(const std::string& cue, const std::string& file) {
+    void check_mt32_song(const std::string& cue, const std::string& file, bool loop) {
         need_sound_file(cue, file);
-        if (!has(file) || lfs_.contains(vfs::normalise_path(file)) ||
-            !songs_told_.insert(file).second)
+        if (!has(file) || lfs_.contains(vfs::normalise_path(file)))
             return;
         const std::string place = "cue '" + cue + "'";
+        const std::uint64_t shortest = static_cast<std::uint64_t>(
+            std::chrono::duration_cast<std::chrono::nanoseconds>(audio::shortest_mt32_loop).count());
+        if (const auto told = songs_told_.find(file); told != songs_told_.end()) {
+            // (Its other findings were told with the first cue that named it.)
+            if (loop && told->second && *told->second < shortest)
+                add("cues.json", place, short_loop_words(file));
+            return;
+        }
+        songs_told_[file] = std::nullopt;
         const auto bytes = files_.read(file);
         if (!bytes) {
             add(file, "(file)", "cannot be read: " + bytes.error().message);
@@ -763,16 +774,29 @@ private:
             return;
         }
         const auto& f = made->facts();
+        songs_told_[file] = made->length();
+        if (loop && made->length() < shortest)
+            add("cues.json", place, short_loop_words(file));
         if (!f.sets_part_channels && f.melodic.size() > 8)
             add_warning(file, place,
                         "strikes notes on " + std::to_string(f.melodic.size()) +
                             " channels besides the tenth, and an MT-32 has 8 melodic parts, on "
                             "channels 2 to 9 unless a system message says otherwise: the rest is "
                             "not heard");
-        else if (!f.sets_part_channels && !f.melodic.empty() && f.melodic.front() == 1)
+        else if (!f.sets_part_channels && f.melodic.size() == 1 && f.melodic.front() == 1)
             add_warning(file, place,
-                        "strikes notes on channel 1, which no part of an MT-32 plays unless a "
-                        "system message gives it one");
+                        "strikes notes on channel 1 and on no other melodic channel, and an "
+                        "MT-32 does not use channel 1 unless a system message gives a part it (its "
+                        "parts listen on channels 2 to 9 and its rhythm part on 10), so it is not "
+                        "heard");
+        if (f.peak_messages > audio::most_mt32_messages_a_second)
+            add_warning(file, place,
+                        "sends up to " + std::to_string(f.peak_messages) +
+                            " messages a second (counted over a quarter of a second), and a real "
+                            "MT-32 takes about " +
+                            std::to_string(audio::most_mt32_messages_a_second) +
+                            " at the speed of MIDI, with a queue of 1024: it would play late or "
+                            "lose some (the emulator keeps up)");
         if (f.longest_system > audio::longest_mt32_hardware_message)
             add_warning(file, place,
                         "has a system-exclusive message of " + std::to_string(f.longest_system) +
@@ -786,6 +810,13 @@ private:
                             "and do nothing");
         if (f.seconds <= 0)
             add_warning(file, place, "has no length, so it plays nothing");
+    }
+
+    /// What is wrong with a looping MIDI file that lasts less than the game's smallest loop.
+    static std::string short_loop_words(const std::string& file) {
+        return "'" + file + "' loops but plays for less than " +
+               std::to_string(audio::shortest_mt32_loop.count()) +
+               " ms, and the game does not play a loop that short";
     }
 
     /// `cues.json`: it reads, and the files it names are there.
@@ -811,7 +842,7 @@ private:
                 else if (const auto* m = std::get_if<audio::midi_source>(&source))
                     need_sound_file(name, m->file);
                 else if (const auto* t = std::get_if<audio::mt32_source>(&source))
-                    check_mt32_song(name, t->file);
+                    check_mt32_song(name, t->file, t->loop);
             }
         }
         if (!cues->soundfont().empty() && !has(cues->soundfont()))

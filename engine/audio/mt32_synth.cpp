@@ -144,6 +144,11 @@ void mt32_synth::flush() {
     i_->phase = 0;
 }
 
+void mt32_synth::set_immediate_midi(bool on) {
+    std::lock_guard lock(i_->mutex);
+    mt32emu_set_midi_delay_mode(i_->context, on ? MT32EMU_MDM_IMMEDIATE : MT32EMU_MDM_DELAY_SHORT_MESSAGES_ONLY);
+}
+
 void mt32_synth::count_partials(bool on) {
     std::lock_guard lock(i_->mutex);
     i_->counting = on;
@@ -222,6 +227,7 @@ void mt32_synth::read_memory(std::uint32_t, std::span<std::uint8_t> out) const {
 }
 std::string mt32_synth::display() const { return {}; }
 void mt32_synth::set_gain(double) {}
+void mt32_synth::set_immediate_midi(bool) {}
 void mt32_synth::flush() {}
 void mt32_synth::count_partials(bool) {}
 int mt32_synth::peak_partials() const { return 0; }

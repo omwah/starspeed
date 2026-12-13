@@ -120,3 +120,17 @@ TEST(midi_read, a_system_message_cut_short_or_followed_by_data_with_no_status_is
     // The same, whole.
     EXPECT_TRUE(formats::decode_midi(file_of({0, 0x90, 60, 100, 0, 0xF0, 1, 0xF7, 0, 0x90, 60, 0})));
 }
+
+TEST(midi_read, system_messages_are_counted_against_a_limit_before_they_are_copied) {
+    // Nine messages of a megabyte are more than the reader keeps (8 MB in all); eight are not.
+    std::vector<formats::midi_track> tracks(1);
+    core::byte_vector big(1024 * 1024 - 2, 0x11);
+    big.back() = 0xF7;
+    for (int i = 0; i < 8; ++i)
+        tracks[0].system(static_cast<std::uint32_t>(i), big);
+    EXPECT_TRUE(formats::decode_midi(formats::encode_midi(96, tracks)));
+    tracks[0].system(9, big);
+    const auto refused = formats::decode_midi(formats::encode_midi(96, tracks));
+    ASSERT_FALSE(refused);
+    EXPECT_NE(refused.error().message.find("system messages"), std::string::npos);
+}
