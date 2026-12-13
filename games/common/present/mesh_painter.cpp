@@ -655,13 +655,58 @@ private:
     std::map<const mesh_model*, kept_model> uploaded_;
 };
 
+/// Where a presentation's GPU is kept: it may be given after its first painters were made.
+using gpu_slot = std::shared_ptr<std::shared_ptr<render::gpu_surface>>;
+
+/// The GPU's painter once the presentation has a GPU, the software painter until then. A screen
+/// made before the window (a fight asked for on the command line is made before the GPU is
+/// opened) makes its painter before there is a GPU; this one takes the GPU's painter at the first
+/// picture begun after the GPU came, and keeps it (a GPU lost later is drawn round by that painter
+/// itself). Without a GPU it is the software painter all along.
+class chosen_painter final : public model_painter {
+public:
+    chosen_painter(const space3d::trig& trig, mesh_source meshes, gpu_slot gpu)
+        : trig_(trig), meshes_(std::move(meshes)), gpu_(std::move(gpu)) {}
+
+    void begin(const view3d& view, paint_target target) override {
+        if (!on_gpu_ && *gpu_ && !(*gpu_)->lost()) {
+            painter_ = make_gpu_painter(trig_, meshes_, *gpu_);
+            on_gpu_ = true;
+        }
+        chosen().begin(view, target);
+    }
+    void draw(const draw_object& object) override { chosen().draw(object); }
+    void end() override { chosen().end(); }
+    bool has_model(const model_ref& ref) const override {
+        return meshes_ && meshes_(ref) != nullptr;
+    }
+    std::optional<seen_extent> extent_of(const view3d& view,
+                                         const draw_object& object) const override {
+        return extent_from(meshes_, view, object);
+    }
+
+private:
+    model_painter& chosen() {
+        if (!painter_)
+            painter_ = make_software_painter(trig_, meshes_);
+        return *painter_;
+    }
+
+    const space3d::trig& trig_;
+    mesh_source meshes_;
+    gpu_slot gpu_;
+    std::unique_ptr<model_painter> painter_;
+    bool on_gpu_ = false;
+};
+
 /// The two-plane renderer and the mesh painters.
 class truecolour_presentation final : public presentation {
 public:
     truecolour_presentation(int per_unit, mesh_source meshes,
                             std::shared_ptr<render::gpu_surface> gpu)
         : per_unit_(std::clamp(per_unit, 1, render::two_plane_renderer::max_pixels_per_unit)),
-          meshes_(std::move(meshes)), gpu_(std::move(gpu)) {}
+          meshes_(std::move(meshes)),
+          gpu_(std::make_shared<std::shared_ptr<render::gpu_surface>>(std::move(gpu))) {}
 
     /// One that fills a frame of this size with each screen's space (see
     /// `make_framed_presentation`).
@@ -669,7 +714,8 @@ public:
                             std::shared_ptr<render::gpu_surface> gpu, bool soft_text)
         : per_unit_(1), frame_width_(std::max(1, frame_width)),
           frame_height_(std::max(1, frame_height)), framed_(true), soft_text_(soft_text),
-          meshes_(std::move(meshes)), gpu_(std::move(gpu)) {}
+          meshes_(std::move(meshes)),
+          gpu_(std::make_shared<std::shared_ptr<render::gpu_surface>>(std::move(gpu))) {}
 
     std::unique_ptr<render::renderer> make_renderer() override {
         auto drawn = std::make_unique<render::two_plane_renderer>(per_unit_);
@@ -687,13 +733,14 @@ public:
                        : per_unit_;
     }
     std::unique_ptr<model_painter> make_painter(const space3d::trig& trig) override {
-        if (gpu_ && !gpu_->lost())
-            return make_gpu_painter(trig, meshes_, gpu_);
-        return make_software_painter(trig, meshes_);
+        if (*gpu_ && !(*gpu_)->lost())
+            return make_gpu_painter(trig, meshes_, *gpu_);
+        // (Software until a GPU is given: see `chosen_painter`.)
+        return std::make_unique<chosen_painter>(trig, meshes_, gpu_);
     }
     bool wants_gpu() const override { return true; }
     bool draws_meshes() const override { return static_cast<bool>(meshes_); }
-    void use_gpu(std::shared_ptr<render::gpu_surface> gpu) override { gpu_ = std::move(gpu); }
+    void use_gpu(std::shared_ptr<render::gpu_surface> gpu) override { *gpu_ = std::move(gpu); }
 
 private:
     int per_unit_;
@@ -701,7 +748,7 @@ private:
     bool framed_ = false;
     bool soft_text_ = true;
     mesh_source meshes_;
-    std::shared_ptr<render::gpu_surface> gpu_;
+    gpu_slot gpu_;
 };
 
 } // namespace

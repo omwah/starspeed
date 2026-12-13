@@ -513,6 +513,45 @@ TEST(mesh_painter, another_model_in_the_place_of_one_uploaded_is_uploaded_anew) 
     EXPECT_TRUE(gpu->meshes.empty());
 }
 
+TEST(mesh_painter, a_painter_made_before_the_gpu_was_given_draws_on_it_once_it_is) {
+    // (A fight asked for on the command line is made before the window opens the GPU.)
+    const auto model = test::square(10, {1, 0, 0, 1});
+    const present::mesh_model* shown = &model;
+    for (const bool framed : {false, true}) {
+        auto drawing = framed ? present::make_framed_presentation(64, 40, always(shown))
+                              : present::make_truecolour_presentation(1, always(shown));
+        auto painter = drawing->make_painter(test::computed_trig());
+        auto unasked = drawing->make_painter(test::computed_trig());
+        EXPECT_TRUE(painter->has_model({}));
+        // Before the GPU: the software painter, as a presentation without one draws.
+        rgba_canvas soft(64, 40, 1), before(64, 40, 1);
+        auto software = present::make_software_painter(test::computed_trig(), always(shown));
+        for (auto* p : {software.get(), painter.get()}) {
+            auto& canvas = p == software.get() ? soft : before;
+            p->begin(test::straight_view(64, 40), canvas.target());
+            p->draw(test::object_at(0, 300, 0, test::identity_q15()));
+            p->end();
+        }
+        EXPECT_EQ(before.rgba, soft.rgba);
+        // Given the GPU, the next picture is drawn on it, by both painters made before.
+        const auto gpu = std::make_shared<recording_gpu>();
+        drawing->use_gpu(gpu);
+        draw_once(*painter);
+        EXPECT_EQ(gpu->last_draws.size(), 1u) << framed;
+        gpu->last_draws.clear();
+        draw_once(*unasked);
+        EXPECT_EQ(gpu->last_draws.size(), 1u) << framed;
+    }
+    // Never given one: software all along.
+    auto drawing = present::make_truecolour_presentation(1, always(shown));
+    auto painter = drawing->make_painter(test::computed_trig());
+    rgba_canvas canvas(64, 40, 1);
+    painter->begin(test::straight_view(64, 40), canvas.target());
+    painter->draw(test::object_at(0, 300, 0, test::identity_q15()));
+    painter->end();
+    EXPECT_EQ(canvas.at(32, 20), (std::array<std::uint8_t, 4>{255, 0, 0, 255}));
+}
+
 TEST(mesh_painter, a_refused_picture_leaves_the_device_and_the_rest_of_the_model) {
     const auto gpu = std::make_shared<recording_gpu>();
     auto model = test::square(10, {1, 0, 0, 1});
