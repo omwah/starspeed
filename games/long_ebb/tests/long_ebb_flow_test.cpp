@@ -292,17 +292,29 @@ TEST(long_ebb_flow, the_drive_hums_from_the_stars_streaking_to_the_arrival_and_f
     ASSERT_TRUE(game.begin());
     // (No fleet is met on the way: the drive's sound alone is counted.)
     const_cast<games::common::encounter_table*>(game.run.game->data().encounters_of(1))->meet_one_in = 0x7fff;
-    // The game's own cues over its own recordings, played into a mixer the session sounds in.
+    // The game's own drive cues over its own recordings, played into a mixer the session sounds in.
+    // (Only the drive's: the cockpit's other sounds, its engines' start and the way out of the drive,
+    // would be counted with them.)
     games::hooks::game_data data;
     std::vector<std::string> warnings;
     ASSERT_TRUE(games::pack::read_pack_cues(game.run.files, data, warnings));
+    ASSERT_TRUE(data.cues.find("effect.drive.run"));
+    const auto text = game.run.files.read("cues.json");
+    ASSERT_TRUE(text);
+    auto all = nlohmann::json::parse(std::string(text->begin(), text->end()));
+    nlohmann::json drive_only = {{"cues", nlohmann::json::object()}};
+    for (const auto& [name, cue] : all["cues"].items())
+        if (name.starts_with("effect.drive."))
+            drive_only["cues"][name] = cue;
+    auto drive_cues = audio::cue_map::parse(drive_only.dump());
+    ASSERT_TRUE(drive_cues);
     struct no_driver final : audio::sound_driver {
         void play(int, int) override {}
         void stop() override {}
         void tick() override {}
     } driver;
     audio::mixer mixed;
-    audio::cue_player player(data.cues, driver);
+    audio::cue_player player(*drive_cues, driver);
     player.set_stop("control.stop");
     player.play_recordings(mixed, [&](std::string_view path) { return game.run.files.read(path); });
     game.run.session->set_sound(&player);

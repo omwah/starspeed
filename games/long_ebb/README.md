@@ -451,9 +451,10 @@ the provenance part of the second, and start the game headless to its menu and i
 
 Everything in this directory that is not program code (words, numbers and tables, pictures, models, fonts, sounds,
 music, and the stroke, note and colour data the scripts read) is dedicated to the public domain under CC0 1.0: see
-`LICENSE`. The C++ module, its tests and the Python scripts have the repository's licence. Nothing is downloaded,
-sampled or taken from elsewhere: every file is written by hand or made by a script of `tools/` from numbers in that
-script (the letters are drawn from the game's own stroke lists, and their soft edges are computed from them: no
+`LICENSE`. The C++ module, its tests and the Python scripts have the repository's licence. Every file is written
+by hand or made by a script of `tools/` from numbers in that script, but for some of the sound effects, which layer
+short stretches of field recordings that their authors dedicated to the public domain (CC0 1.0, from the FSD50K set
+of Freesound recordings) under synthesis: `tools/audio.md` lists which recordings and which effects (the letters are drawn from the game's own stroke lists, and their soft edges are computed from them: no
 typeface is used, so there is no font licence to record). `ASSETS.toml` is the provenance ledger of the **art and the
 audio**: each picture, scene, font atlas, model, sound and piece of music with the script that made it (or
 `hand-written`), the command that makes it again, its SHA-256 and its licence. Nothing else is in it: tests, tools,
@@ -471,7 +472,7 @@ Scripts of `tools/` make the fonts, pictures, models, sounds and music, from thi
 | `models/*.glb`, `content/ships.json` | `blender --background --factory-startup --python tools/ships.py` | [models](tools/models.md) |
 | `models/<place>_station.glb` (Lectern, Anvil, Shepherd), `content/stations.json` | `python3 tools/bodies3d.py .` (the shapes: `tools/stations.py`) | [the three stations](tools/stations.md): one a people, each larger than the ark, with hit boxes and a tug bay; not placed in a fight yet |
 | `pictures/` (with `pictures/systems/`, the seven places of the system page), `scenes/`, `fonts/` | `python3 tools/font.py fonts`, then Blender (`rooms.py`, `icons.py`), `pictures.py`, `sheets.py` | [pictures](tools/pictures.md) |
-| `audio/*.wav`, `music/*` | `tools/sfx.py`, `tools/bank.py`, `tools/tune.py` | [sound](tools/audio.md) |
+| `audio/*.wav`, `music/*` | `tools/sfx_design/ship.py` (from a render of `tools/sfx_design/project.json`), `tools/bank.py`, `tools/tune.py` | [sound](tools/audio.md), [the effects' design](tools/sfx_design/README.md) |
 | `dialog/`, `words/` | by hand, checked by `tools/check_words.py` | [words](tools/words.md) |
 | `cues.json` | `python3 tools/cues_merge.py` | below |
 | `ledger/*.toml` | the area's `*_ledger.py` or `check_ledger_audio.py --update` | |
@@ -496,12 +497,17 @@ The sound notes name each effect for what it is; the program's screens ask for a
 | `ebb.mid`, `ebb.wav` (closing) | `music.ending.won` | `music.ending.outcome_1`, `_2` and `_3` (the ending's three outcomes) |
 | `lance.wav` | `effect.fight.lance` | `effect.cockpit.main_gun` |
 | `explosion.wav` | `effect.fight.explosion` | `effect.cockpit.explosion` |
-| `hit_taken.wav` | `effect.cockpit.system_damaged` | the same, and also `effect.cockpit.hit` (a little quieter) |
+| `hit_taken.wav` | `effect.cockpit.hit` | the same (a blow on the tug) |
+| `system_damaged.wav` | `effect.cockpit.system_damaged` | the same (a part lost to a blow) |
 | `blaster.wav` | `effect.fight.blaster` | the same: the fight asks for it by the number 3 (a craft's blasters) |
 | `bump.wav`, `bump_heavy.wav` | `effect.fight.bump`, `effect.fight.bump_heavy` | the same: the fight asks for them by the numbers 10 and 15 (two hulls bumping, and bumping hard) |
 | `klaxon.wav` | `effect.cockpit.klaxon` | the same (the alarm of a fleet near in the drive) |
 | `launch.wav`, `menu_confirm.wav` | `effect.cockpit.launch`, `effect.ui.confirm` | the same |
-| `drive_run.wav`, `drive_spin_up.wav`, `drive_loop.wav`, `drive_spin_down.wav` | `effect.drive.run`, `effect.drive.spin_up`, `effect.drive.loop`, `effect.drive.spin_down` | the same: the program does not ask for them yet (see *The drive* in the [sound notes](tools/audio.md)) |
+| `drive_run.wav`, `drive_spin_up.wav`, `drive_loop.wav`, `drive_spin_down.wav` | `effect.drive.run`, `effect.drive.spin_up`, `effect.drive.loop`, `effect.drive.spin_down` | the same (see *The drive* in the [sound notes](tools/audio.md)) |
+| `gun_ready.wav`, `ship_engines_start.wav`, `ship_hum.wav`, `craft_engines_start.wav`, `craft_hum.wav`, `drive_slowing.wav`, `pass_by.wav` | the program's names | `effect.cockpit.gun_ready`, `.ship_engines_start`, `.ship_hum`, `.craft_engines_start`, `.craft_hum`, `.drive_slowing`, `.pass_by` |
+| `pod_rush.wav`, `engine_room_open.wav`, `chart_mine.wav` | the program's names | `effect.pod.rush`, `effect.engine_room.open`, `effect.chart.mine` |
+| `bay_arrival.wav`, `bay_doors.wav`, `bay_doors_open.wav`, `bay_turn.wav` | the program's names | `effect.bay.arrival`, `effect.bay.doors`, `effect.bay.doors_open`, `effect.bay.turn` |
+| `ui_refused.wav`, `menu_departure.wav` | the program's names | `effect.ui.refused`, `effect.menu.departure` |
 | `hit_given.wav`, `hail.wav`, `deal.wav`, `menu_move.wav` | `effect.fight.hit_given`, `effect.fight.hail`, `effect.trade.deal`, `effect.ui.move` | the same: the program has no name for these, so the game's own code and script ask for them |
 
 `numbers` in `cues.json` are the program's own sound numbers (3 a craft's blasters, 5 launch, 6 main gun, 9 explosion, 10 a

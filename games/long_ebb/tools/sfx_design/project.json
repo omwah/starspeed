@@ -1,0 +1,7045 @@
+{
+ "schema": "sound-effects/1",
+ "title": "The Long Ebb: sound effects",
+ "sounds": [
+  {
+   "id": "lance",
+   "category": "scifi",
+   "notes": "The tug's lance (main gun): an industrial cannon, not a laser. A crack; a recorded metal-pipe thump played 9 semitones down as the breech's recoil (FSD50K 369119); a falling FM growl (220 to 60 Hz) for the discharge; a hot band of noise falling 2.4 kHz to 300 Hz; a low thump 140 to 40 Hz for weight. Dull, short ring. 0.55 s; the gun fires again after 1.6 s at the soonest.",
+   "layers": [
+    {
+     "source": {
+      "type": "noise",
+      "color": "white"
+     },
+     "start": 0.0,
+     "length": 0.006,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.0005,
+       1,
+       "db"
+      ],
+      [
+       0.006,
+       0
+      ]
+     ],
+     "gain_db": -4,
+     "filter": {
+      "type": "highpass",
+      "cutoff": 2200,
+      "q": 0.7071
+     }
+    },
+    {
+     "source": {
+      "type": "sample",
+      "library": "fsd50k-dev",
+      "file": "369119",
+      "offset": 0.096,
+      "cents": -900
+     },
+     "start": 0.0,
+     "length": 0.5,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.002,
+       1,
+       "db"
+      ],
+      [
+       0.5,
+       0
+      ]
+     ],
+     "gain_db": -3,
+     "filter": {
+      "type": "lowpass",
+      "cutoff": 2200,
+      "q": 0.7071
+     }
+    },
+    {
+     "source": {
+      "type": "fm",
+      "ratio": 0.5,
+      "index": [
+       [
+        0,
+        4.0
+       ],
+       [
+        0.3,
+        0.3
+       ]
+      ]
+     },
+     "start": 0.004,
+     "length": 0.42,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.003,
+       1,
+       "db"
+      ],
+      [
+       0.42,
+       0
+      ]
+     ],
+     "gain_db": -8,
+     "filter": {
+      "type": "lowpass",
+      "cutoff": 1600,
+      "q": 0.7071
+     },
+     "pitch": [
+      [
+       0,
+       220,
+       "exp"
+      ],
+      [
+       0.35,
+       60
+      ]
+     ]
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "pink"
+     },
+     "start": 0.002,
+     "length": 0.45,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.002,
+       1,
+       "db"
+      ],
+      [
+       0.45,
+       0
+      ]
+     ],
+     "gain_db": 4,
+     "filter": {
+      "type": "bandpass",
+      "cutoff": [
+       [
+        0,
+        2400,
+        "exp"
+       ],
+       [
+        0.4,
+        300
+       ]
+      ],
+      "q": 0.9
+     }
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "sine"
+     },
+     "start": 0.002,
+     "length": 0.5,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.003,
+       1,
+       "db"
+      ],
+      [
+       0.5,
+       0
+      ]
+     ],
+     "gain_db": -2,
+     "pitch": [
+      [
+       0,
+       140,
+       "exp"
+      ],
+      [
+       0.12,
+       40
+      ]
+     ]
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "brown"
+     },
+     "start": 0.01,
+     "length": 0.45,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.01,
+       1,
+       "db"
+      ],
+      [
+       0.45,
+       0
+      ]
+     ],
+     "gain_db": -12,
+     "filter": {
+      "type": "lowpass",
+      "cutoff": 220,
+      "q": 0.7071
+     }
+    }
+   ],
+   "chain": {
+    "eq": {
+     "low_cut_hz": 30
+    },
+    "compressor": {
+     "threshold_db": -18,
+     "ratio": 3,
+     "attack_ms": 6,
+     "release_ms": 120
+    },
+    "saturation": {
+     "drive": 0.25,
+     "mix": 0.5
+    }
+   },
+   "variants": 3,
+   "vary": {
+    "pitch_cents": 40,
+    "gain_db": 1.0
+   },
+   "peak_at": 0.01
+  },
+  {
+   "id": "blaster",
+   "category": "scifi",
+   "notes": "The hornet's blasters (and the turret's): a small craft's gun, lighter and shorter than the lance. A snapping pulse zap falling 1.5 kHz to 260 Hz through a low-pass, a knock (190 to 70 Hz), a tick of bright noise. 0.24 s; a craft fires again after 0.8 s.",
+   "layers": [
+    {
+     "source": {
+      "type": "noise",
+      "color": "white"
+     },
+     "start": 0.0,
+     "length": 0.004,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.0005,
+       1,
+       "db"
+      ],
+      [
+       0.004,
+       0
+      ]
+     ],
+     "gain_db": -14,
+     "filter": {
+      "type": "highpass",
+      "cutoff": 3500,
+      "q": 0.7071
+     }
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "pulse",
+      "duty": 0.3
+     },
+     "start": 0.0,
+     "length": 0.2,
+     "pitch": [
+      [
+       0,
+       1500,
+       "exp"
+      ],
+      [
+       0.16,
+       260
+      ]
+     ],
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.001,
+       1,
+       "db"
+      ],
+      [
+       0.2,
+       0
+      ]
+     ],
+     "gain_db": -12,
+     "filter": {
+      "type": "lowpass",
+      "cutoff": [
+       [
+        0,
+        5000,
+        "exp"
+       ],
+       [
+        0.18,
+        900
+       ]
+      ],
+      "q": 1.2
+     }
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "saw"
+     },
+     "start": 0.0,
+     "length": 0.16,
+     "pitch": [
+      [
+       0,
+       760,
+       "exp"
+      ],
+      [
+       0.14,
+       150
+      ]
+     ],
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.001,
+       1,
+       "db"
+      ],
+      [
+       0.16,
+       0
+      ]
+     ],
+     "gain_db": -16,
+     "filter": {
+      "type": "lowpass",
+      "cutoff": 2500,
+      "q": 0.7071
+     }
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "sine"
+     },
+     "start": 0.0,
+     "length": 0.14,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.003,
+       1,
+       "db"
+      ],
+      [
+       0.14,
+       0
+      ]
+     ],
+     "gain_db": -6,
+     "pitch": [
+      [
+       0,
+       190,
+       "exp"
+      ],
+      [
+       0.05,
+       70
+      ]
+     ]
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "white"
+     },
+     "start": 0.0,
+     "length": 0.12,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.001,
+       1,
+       "db"
+      ],
+      [
+       0.12,
+       0
+      ]
+     ],
+     "gain_db": -4,
+     "filter": {
+      "type": "bandpass",
+      "cutoff": 1800,
+      "q": 1.5
+     }
+    }
+   ],
+   "chain": {
+    "eq": {
+     "low_cut_hz": 50
+    },
+    "compressor": {
+     "threshold_db": -18,
+     "ratio": 4,
+     "attack_ms": 0.5,
+     "release_ms": 60
+    },
+    "saturation": {
+     "drive": 0.35,
+     "mix": 0.5
+    }
+   },
+   "variants": 4,
+   "vary": {
+    "pitch_cents": 60,
+    "time_pct": 6,
+    "cutoff_cents": 120,
+    "gain_db": 1.0
+   },
+   "trim_db": -1.5
+  },
+  {
+   "id": "hit_taken",
+   "category": "impact",
+   "notes": "A blow on the tug (a shot landing on it; on top of a ram that costs something): a dull heavy impact, nothing ringing. Recorded fist-on-metal-pipe thumps (FSD50K 369119, 369111, one take a variant) played 5 to 7 semitones down, a thud 104 to 42 Hz, a crunch of noise closing from 900 to 200 Hz, a crack. 0.34 s, shorter than the bump.",
+   "layers": [
+    {
+     "source": {
+      "type": "noise",
+      "color": "white"
+     },
+     "start": 0.0,
+     "length": 0.008,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.0005,
+       1,
+       "db"
+      ],
+      [
+       0.008,
+       0
+      ]
+     ],
+     "gain_db": -6,
+     "filter": {
+      "type": "highpass",
+      "cutoff": 1800,
+      "q": 0.7071
+     }
+    },
+    {
+     "source": {
+      "type": "sample",
+      "library": "fsd50k-dev",
+      "file": [
+       {
+        "file": "369119",
+        "offset": 0.096
+       },
+       {
+        "file": "369111",
+        "offset": 0.194
+       },
+       {
+        "file": "369111",
+        "offset": 0.579,
+        "gain_db": 6
+       }
+      ],
+      "cents": -600
+     },
+     "start": 0.0,
+     "length": 0.32,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.002,
+       1,
+       "db"
+      ],
+      [
+       0.32,
+       0
+      ]
+     ],
+     "gain_db": -2,
+     "filter": {
+      "type": "lowpass",
+      "cutoff": 1800,
+      "q": 0.7071
+     }
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "sine"
+     },
+     "start": 0.0,
+     "length": 0.32,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.003,
+       1,
+       "db"
+      ],
+      [
+       0.32,
+       0
+      ]
+     ],
+     "gain_db": -1,
+     "pitch": [
+      [
+       0,
+       104,
+       "exp"
+      ],
+      [
+       0.07,
+       42
+      ]
+     ]
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "brown"
+     },
+     "start": 0.0,
+     "length": 0.26,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.002,
+       1,
+       "db"
+      ],
+      [
+       0.26,
+       0
+      ]
+     ],
+     "gain_db": 2,
+     "filter": {
+      "type": "lowpass",
+      "cutoff": [
+       [
+        0,
+        900,
+        "exp"
+       ],
+       [
+        0.22,
+        200
+       ]
+      ],
+      "q": 0.9
+     }
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "pink"
+     },
+     "start": 0.0,
+     "length": 0.1,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.001,
+       1,
+       "db"
+      ],
+      [
+       0.1,
+       0
+      ]
+     ],
+     "gain_db": 4,
+     "filter": {
+      "type": "bandpass",
+      "cutoff": 420,
+      "q": 1.2
+     }
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "pink"
+     },
+     "start": 0.0,
+     "length": 0.07,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.001,
+       1,
+       "db"
+      ],
+      [
+       0.07,
+       0
+      ]
+     ],
+     "filter": {
+      "type": "bandpass",
+      "cutoff": 1100,
+      "q": 1.3
+     }
+    }
+   ],
+   "chain": {
+    "eq": {
+     "low_cut_hz": 32
+    },
+    "compressor": {
+     "threshold_db": -16,
+     "ratio": 3,
+     "attack_ms": 4,
+     "release_ms": 90
+    },
+    "saturation": {
+     "drive": 0.35,
+     "mix": 0.5
+    },
+    "room": {
+     "size": 0.5,
+     "decay": 0.45,
+     "mix": 0.1
+    }
+   },
+   "variants": 3,
+   "vary": {
+    "pitch_cents": 30,
+    "gain_db": 1.0
+   },
+   "trim_db": 1.0,
+   "style": false
+  },
+  {
+   "id": "system_damaged",
+   "category": "scifi",
+   "notes": "A part lost to a blow (it shared the blow's sound before): the dull blow, then the part failing: a crackle of sparks (short white-noise bursts, high-passed) and an electric whine that drops 900 to 120 Hz with a 55 Hz roughness, dying in 0.6 s. Meant to be told from a plain hit.",
+   "layers": [
+    {
+     "source": {
+      "type": "noise",
+      "color": "white"
+     },
+     "start": 0.0,
+     "length": 0.008,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.0005,
+       1,
+       "db"
+      ],
+      [
+       0.008,
+       0
+      ]
+     ],
+     "gain_db": -6,
+     "filter": {
+      "type": "highpass",
+      "cutoff": 1800,
+      "q": 0.7071
+     }
+    },
+    {
+     "source": {
+      "type": "sample",
+      "library": "fsd50k-dev",
+      "file": "369111",
+      "offset": 0.194,
+      "cents": -700
+     },
+     "start": 0.0,
+     "length": 0.3,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.002,
+       1,
+       "db"
+      ],
+      [
+       0.3,
+       0
+      ]
+     ],
+     "gain_db": -3,
+     "filter": {
+      "type": "lowpass",
+      "cutoff": 1600,
+      "q": 0.7071
+     }
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "sine"
+     },
+     "start": 0.0,
+     "length": 0.3,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.003,
+       1,
+       "db"
+      ],
+      [
+       0.3,
+       0
+      ]
+     ],
+     "gain_db": -3,
+     "pitch": [
+      [
+       0,
+       96,
+       "exp"
+      ],
+      [
+       0.07,
+       40
+      ]
+     ]
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "saw"
+     },
+     "start": 0.06,
+     "length": 0.6,
+     "pitch": [
+      [
+       0,
+       900,
+       "exp"
+      ],
+      [
+       0.55,
+       120
+      ]
+     ],
+     "env": [
+      [
+       0,
+       0,
+       "cos"
+      ],
+      [
+       0.02,
+       1,
+       "db"
+      ],
+      [
+       0.6,
+       0
+      ]
+     ],
+     "gain_db": -15,
+     "filter": {
+      "type": "lowpass",
+      "cutoff": 2400,
+      "q": 0.7071
+     },
+     "tremolo": {
+      "rate_hz": 55,
+      "depth": 0.6
+     }
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "white"
+     },
+     "start": 0.05,
+     "length": 0.012,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.0005,
+       1,
+       "db"
+      ],
+      [
+       0.012,
+       0
+      ]
+     ],
+     "gain_db": -10,
+     "filter": {
+      "type": "highpass",
+      "cutoff": 2500,
+      "q": 0.7071
+     }
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "white"
+     },
+     "start": 0.11,
+     "length": 0.009,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.0005,
+       1,
+       "db"
+      ],
+      [
+       0.009,
+       0
+      ]
+     ],
+     "gain_db": -13,
+     "filter": {
+      "type": "highpass",
+      "cutoff": 3000,
+      "q": 0.7071
+     }
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "white"
+     },
+     "start": 0.19,
+     "length": 0.015,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.0005,
+       1,
+       "db"
+      ],
+      [
+       0.015,
+       0
+      ]
+     ],
+     "gain_db": -12,
+     "filter": {
+      "type": "highpass",
+      "cutoff": 2200,
+      "q": 0.7071
+     }
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "white"
+     },
+     "start": 0.26,
+     "length": 0.008,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.0005,
+       1,
+       "db"
+      ],
+      [
+       0.008,
+       0
+      ]
+     ],
+     "gain_db": -16,
+     "filter": {
+      "type": "highpass",
+      "cutoff": 3200,
+      "q": 0.7071
+     }
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "white"
+     },
+     "start": 0.37,
+     "length": 0.012,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.0005,
+       1,
+       "db"
+      ],
+      [
+       0.012,
+       0
+      ]
+     ],
+     "gain_db": -18,
+     "filter": {
+      "type": "highpass",
+      "cutoff": 2600,
+      "q": 0.7071
+     }
+    }
+   ],
+   "chain": {
+    "eq": {
+     "low_cut_hz": 32
+    },
+    "room": {
+     "size": 0.5,
+     "decay": 0.45,
+     "mix": 0.1
+    }
+   },
+   "crackle": true,
+   "variants": 2,
+   "vary": {
+    "pitch_cents": 30
+   },
+   "style": false
+  },
+  {
+   "id": "bump",
+   "category": "impact",
+   "notes": "Two hulls touching: a low boom 70 to 38 Hz, a recorded metal-pipe thump 12 semitones down for the plating (FSD50K 369119/369111), a dull plate (steel modes on a low, wide pattern, damped soon: t_d 18), a rumble. 0.6 s. Weight unpitched; nothing rings.",
+   "layers": [
+    {
+     "source": {
+      "type": "sample",
+      "library": "fsd50k-dev",
+      "file": [
+       {
+        "file": "369119",
+        "offset": 0.096
+       },
+       {
+        "file": "369111",
+        "offset": 0.194
+       },
+       {
+        "file": "369111",
+        "offset": 0.579,
+        "gain_db": 6
+       }
+      ],
+      "cents": -1200
+     },
+     "start": 0.0,
+     "length": 0.5,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.003,
+       1,
+       "db"
+      ],
+      [
+       0.5,
+       0
+      ]
+     ],
+     "gain_db": -3,
+     "filter": {
+      "type": "lowpass",
+      "cutoff": 1200,
+      "q": 0.7071
+     }
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "sine"
+     },
+     "start": 0.0,
+     "length": 0.55,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.003,
+       1,
+       "db"
+      ],
+      [
+       0.55,
+       0
+      ]
+     ],
+     "pitch": [
+      [
+       0,
+       70,
+       "exp"
+      ],
+      [
+       0.1,
+       38
+      ]
+     ]
+    },
+    {
+     "source": {
+      "type": "modal",
+      "t_d": 18,
+      "hardness": 0.35,
+      "detune_cents": 25,
+      "ratios": [
+       1,
+       1.47,
+       2.09,
+       2.83,
+       3.61
+      ]
+     },
+     "start": 0.0,
+     "length": 0.45,
+     "env": [
+      [
+       0,
+       1,
+       "hold"
+      ],
+      [
+       0.315,
+       1,
+       "cos"
+      ],
+      [
+       0.45,
+       0
+      ]
+     ],
+     "gain_db": -12,
+     "pitch": 96
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "brown"
+     },
+     "start": 0.005,
+     "length": 0.55,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.01,
+       1,
+       "db"
+      ],
+      [
+       0.55,
+       0
+      ]
+     ],
+     "gain_db": -4,
+     "filter": {
+      "type": "lowpass",
+      "cutoff": 300,
+      "q": 0.7071
+     }
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "pink"
+     },
+     "start": 0.0,
+     "length": 0.05,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.002,
+       1,
+       "db"
+      ],
+      [
+       0.05,
+       0
+      ]
+     ],
+     "gain_db": -2,
+     "filter": {
+      "type": "bandpass",
+      "cutoff": 600,
+      "q": 1.0
+     }
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "pink"
+     },
+     "start": 0.0,
+     "length": 0.18,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.003,
+       1,
+       "db"
+      ],
+      [
+       0.18,
+       0
+      ]
+     ],
+     "gain_db": 2,
+     "filter": {
+      "type": "bandpass",
+      "cutoff": 450,
+      "q": 1.6
+     }
+    }
+   ],
+   "chain": {
+    "eq": {
+     "low_cut_hz": 28
+    },
+    "compressor": {
+     "threshold_db": -16,
+     "ratio": 3,
+     "attack_ms": 8,
+     "release_ms": 140
+    },
+    "saturation": {
+     "drive": 0.45,
+     "mix": 0.6
+    }
+   },
+   "variants": 3,
+   "vary": {
+    "pitch_cents": 40,
+    "gain_db": 1.0
+   },
+   "trim_db": -1.0
+  },
+  {
+   "id": "bump_heavy",
+   "category": "impact",
+   "notes": "Two massive hulls ramming: two blows 0.11 s apart, a boom 62 to 28 Hz that takes a second to die, the recorded pipe thump 14 semitones down, a crunch closing from 1.4 kHz to 170 Hz, and the hull groaning under the load: a recorded door creak (FSD50K 273466) played two octaves down and low-passed, well under the blows. 1.1 s.",
+   "layers": [
+    {
+     "source": {
+      "type": "sample",
+      "library": "fsd50k-dev",
+      "file": [
+       {
+        "file": "369119",
+        "offset": 0.096
+       },
+       {
+        "file": "369111",
+        "offset": 0.194
+       },
+       {
+        "file": "369111",
+        "offset": 0.579,
+        "gain_db": 6
+       }
+      ],
+      "cents": -1400
+     },
+     "start": 0.0,
+     "length": 0.6,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.003,
+       1,
+       "db"
+      ],
+      [
+       0.6,
+       0
+      ]
+     ],
+     "gain_db": -2,
+     "filter": {
+      "type": "lowpass",
+      "cutoff": 1000,
+      "q": 0.7071
+     }
+    },
+    {
+     "source": {
+      "type": "sample",
+      "library": "fsd50k-dev",
+      "file": "369111",
+      "offset": 0.194,
+      "cents": -1300
+     },
+     "start": 0.11,
+     "length": 0.5,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.003,
+       1,
+       "db"
+      ],
+      [
+       0.5,
+       0
+      ]
+     ],
+     "gain_db": -8,
+     "filter": {
+      "type": "lowpass",
+      "cutoff": 1000,
+      "q": 0.7071
+     }
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "sine"
+     },
+     "start": 0.0,
+     "length": 1.0,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.003,
+       1,
+       "db"
+      ],
+      [
+       1.0,
+       0
+      ]
+     ],
+     "pitch": [
+      [
+       0,
+       62,
+       "exp"
+      ],
+      [
+       0.14,
+       28
+      ]
+     ]
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "sine"
+     },
+     "start": 0.11,
+     "length": 0.6,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.003,
+       1,
+       "db"
+      ],
+      [
+       0.6,
+       0
+      ]
+     ],
+     "gain_db": -6,
+     "pitch": [
+      [
+       0,
+       58,
+       "exp"
+      ],
+      [
+       0.1,
+       30
+      ]
+     ]
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "brown"
+     },
+     "start": 0.0,
+     "length": 0.5,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.002,
+       1,
+       "db"
+      ],
+      [
+       0.5,
+       0
+      ]
+     ],
+     "gain_db": 3,
+     "filter": {
+      "type": "lowpass",
+      "cutoff": [
+       [
+        0,
+        1400,
+        "exp"
+       ],
+       [
+        0.45,
+        170
+       ]
+      ],
+      "q": 0.9
+     }
+    },
+    {
+     "source": {
+      "type": "sample",
+      "library": "fsd50k-dev",
+      "file": "273466",
+      "offset": 1.25,
+      "cents": -2400
+     },
+     "start": 0.18,
+     "length": 0.9,
+     "env": [
+      [
+       0,
+       0,
+       "cos"
+      ],
+      [
+       0.15,
+       1
+      ],
+      [
+       0.5,
+       1,
+       "cos"
+      ],
+      [
+       0.9,
+       0
+      ]
+     ],
+     "gain_db": -14,
+     "filter": {
+      "type": "lowpass",
+      "cutoff": 700,
+      "q": 0.7071
+     }
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "brown"
+     },
+     "start": 0.01,
+     "length": 1.05,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.01,
+       1,
+       "db"
+      ],
+      [
+       1.05,
+       0
+      ]
+     ],
+     "gain_db": -6,
+     "filter": {
+      "type": "lowpass",
+      "cutoff": 160,
+      "q": 0.7071
+     }
+    }
+   ],
+   "chain": {
+    "eq": {
+     "low_cut_hz": 24
+    },
+    "compressor": {
+     "threshold_db": -16,
+     "ratio": 3,
+     "attack_ms": 10,
+     "release_ms": 200
+    },
+    "saturation": {
+     "drive": 0.35,
+     "mix": 0.5
+    }
+   },
+   "variants": 3,
+   "vary": {
+    "pitch_cents": 35,
+    "gain_db": 1.0
+   },
+   "peak_at": 0.02
+  },
+  {
+   "id": "hit_given",
+   "category": "impact",
+   "notes": "A shot landing on another ship, heard at a distance: a small crack, a short burst of noise about 1.2 kHz, a damped steel tick and a soft knock, low-passed and with more room than the tug's own hits. 0.25 s.",
+   "layers": [
+    {
+     "source": {
+      "type": "noise",
+      "color": "white"
+     },
+     "start": 0.0,
+     "length": 0.005,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.0005,
+       1,
+       "db"
+      ],
+      [
+       0.005,
+       0
+      ]
+     ],
+     "gain_db": -10,
+     "filter": {
+      "type": "highpass",
+      "cutoff": 2500,
+      "q": 0.7071
+     }
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "pink"
+     },
+     "start": 0.0,
+     "length": 0.14,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.001,
+       1,
+       "db"
+      ],
+      [
+       0.14,
+       0
+      ]
+     ],
+     "gain_db": 4,
+     "filter": {
+      "type": "bandpass",
+      "cutoff": 1200,
+      "q": 1.4
+     }
+    },
+    {
+     "source": {
+      "type": "modal",
+      "t_d": 30,
+      "hardness": 0.7,
+      "detune_cents": 30,
+      "ratios": [
+       1,
+       1.62,
+       2.41,
+       3.3
+      ]
+     },
+     "start": 0.0,
+     "length": 0.2,
+     "env": [
+      [
+       0,
+       1,
+       "hold"
+      ],
+      [
+       0.13999999999999999,
+       1,
+       "cos"
+      ],
+      [
+       0.2,
+       0
+      ]
+     ],
+     "gain_db": -14,
+     "pitch": 640
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "sine"
+     },
+     "start": 0.0,
+     "length": 0.16,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.003,
+       1,
+       "db"
+      ],
+      [
+       0.16,
+       0
+      ]
+     ],
+     "gain_db": -8,
+     "pitch": [
+      [
+       0,
+       150,
+       "exp"
+      ],
+      [
+       0.05,
+       70
+      ]
+     ]
+    }
+   ],
+   "chain": {
+    "eq": {
+     "low_cut_hz": 80,
+     "high_cut_hz": 6000
+    },
+    "room": {
+     "size": 0.9,
+     "decay": 0.6,
+     "mix": 0.18
+    }
+   },
+   "variants": 4,
+   "vary": {
+    "pitch_cents": 80,
+    "cutoff_cents": 200,
+    "gain_db": 1.5
+   },
+   "trim_db": -3.0,
+   "style": false
+  },
+  {
+   "id": "explosion",
+   "category": "scifi",
+   "notes": "A ship breaking up: a crack, a burst of noise whose cut-off falls 5 kHz to 200 Hz, a boom 80 to 28 Hz, a long rumble, and metal tearing and debris: recorded rocks shaken in a bucket (FSD50K 204110) played 7 semitones down and low-passed, under the boom. 1.8 s.",
+   "layers": [
+    {
+     "source": {
+      "type": "noise",
+      "color": "white"
+     },
+     "start": 0.0,
+     "length": 0.012,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.0005,
+       1,
+       "db"
+      ],
+      [
+       0.012,
+       0
+      ]
+     ],
+     "gain_db": -4,
+     "filter": {
+      "type": "highpass",
+      "cutoff": 1800,
+      "q": 0.7071
+     }
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "pink"
+     },
+     "start": 0.0,
+     "length": 1.1,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.002,
+       1,
+       "db"
+      ],
+      [
+       1.1,
+       0
+      ]
+     ],
+     "gain_db": 2,
+     "filter": {
+      "type": "lowpass",
+      "cutoff": [
+       [
+        0,
+        5000,
+        "exp"
+       ],
+       [
+        1.0,
+        200
+       ]
+      ],
+      "q": 0.8
+     }
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "sine"
+     },
+     "start": 0.0,
+     "length": 1.2,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.003,
+       1,
+       "db"
+      ],
+      [
+       1.2,
+       0
+      ]
+     ],
+     "pitch": [
+      [
+       0,
+       80,
+       "exp"
+      ],
+      [
+       0.2,
+       28
+      ]
+     ]
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "brown"
+     },
+     "start": 0.02,
+     "length": 1.75,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.05,
+       1,
+       "db"
+      ],
+      [
+       1.75,
+       0
+      ]
+     ],
+     "gain_db": -2,
+     "filter": {
+      "type": "lowpass",
+      "cutoff": 180,
+      "q": 0.7071
+     }
+    },
+    {
+     "source": {
+      "type": "sample",
+      "library": "fsd50k-dev",
+      "file": "204110",
+      "offset": 0.55,
+      "cents": -700
+     },
+     "start": 0.08,
+     "length": 0.9,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.01,
+       1,
+       "db"
+      ],
+      [
+       0.9,
+       0
+      ]
+     ],
+     "gain_db": -9,
+     "filter": {
+      "type": "lowpass",
+      "cutoff": 2600,
+      "q": 0.7071
+     }
+    },
+    {
+     "source": {
+      "type": "sample",
+      "library": "fsd50k-dev",
+      "file": "204110",
+      "offset": 1.45,
+      "cents": -900
+     },
+     "start": 0.45,
+     "length": 0.8,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.01,
+       1,
+       "db"
+      ],
+      [
+       0.8,
+       0
+      ]
+     ],
+     "gain_db": -14,
+     "filter": {
+      "type": "lowpass",
+      "cutoff": 2000,
+      "q": 0.7071
+     }
+    }
+   ],
+   "chain": {
+    "eq": {
+     "low_cut_hz": 24
+    },
+    "compressor": {
+     "threshold_db": -18,
+     "ratio": 3,
+     "attack_ms": 12,
+     "release_ms": 250
+    },
+    "saturation": {
+     "drive": 0.3,
+     "mix": 0.4
+    }
+   },
+   "variants": 3,
+   "vary": {
+    "pitch_cents": 50,
+    "gain_db": 1.0
+   }
+  },
+  {
+   "id": "launch",
+   "category": "scifi",
+   "notes": "A craft or a hail buoy leaving its bay: the clamp letting go (a recorded pipe thump, 4 semitones down), a gasp of gas (a recorded steam hiss, FSD50K 234782, low-passed), then the thruster: noise rising 300 Hz to 2.4 kHz and a tone climbing 110 to 330 Hz, going away. 0.9 s.",
+   "layers": [
+    {
+     "source": {
+      "type": "sample",
+      "library": "fsd50k-dev",
+      "file": "369119",
+      "offset": 0.096,
+      "cents": -400
+     },
+     "start": 0.0,
+     "length": 0.25,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.002,
+       1,
+       "db"
+      ],
+      [
+       0.25,
+       0
+      ]
+     ],
+     "gain_db": -6,
+     "filter": {
+      "type": "lowpass",
+      "cutoff": 2500,
+      "q": 0.7071
+     }
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "sine"
+     },
+     "start": 0.0,
+     "length": 0.2,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.003,
+       1,
+       "db"
+      ],
+      [
+       0.2,
+       0
+      ]
+     ],
+     "gain_db": -8,
+     "pitch": [
+      [
+       0,
+       120,
+       "exp"
+      ],
+      [
+       0.08,
+       50
+      ]
+     ]
+    },
+    {
+     "source": {
+      "type": "sample",
+      "library": "fsd50k-dev",
+      "file": "234782",
+      "offset": 0.3
+     },
+     "start": 0.03,
+     "length": 0.45,
+     "env": [
+      [
+       0,
+       0,
+       "cos"
+      ],
+      [
+       0.03,
+       1,
+       "db"
+      ],
+      [
+       0.45,
+       0
+      ]
+     ],
+     "gain_db": -12,
+     "filter": {
+      "type": "lowpass",
+      "cutoff": 5000,
+      "q": 0.7071
+     }
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "pink"
+     },
+     "start": 0.1,
+     "length": 0.8,
+     "env": [
+      [
+       0,
+       0,
+       "cos"
+      ],
+      [
+       0.35,
+       1,
+       "db"
+      ],
+      [
+       0.8,
+       0
+      ]
+     ],
+     "gain_db": 2,
+     "filter": {
+      "type": "bandpass",
+      "cutoff": [
+       [
+        0,
+        300,
+        "exp"
+       ],
+       [
+        0.7,
+        2400
+       ]
+      ],
+      "q": 1.1
+     }
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "saw"
+     },
+     "start": 0.1,
+     "length": 0.8,
+     "pitch": [
+      [
+       0,
+       110,
+       "exp"
+      ],
+      [
+       0.7,
+       330
+      ]
+     ],
+     "env": [
+      [
+       0,
+       0,
+       "cos"
+      ],
+      [
+       0.3,
+       1,
+       "db"
+      ],
+      [
+       0.8,
+       0
+      ]
+     ],
+     "gain_db": -18,
+     "filter": {
+      "type": "lowpass",
+      "cutoff": 1400,
+      "q": 0.7071
+     }
+    }
+   ],
+   "chain": {
+    "eq": {
+     "low_cut_hz": 40
+    }
+   },
+   "variants": 2,
+   "vary": {
+    "pitch_cents": 40
+   }
+  },
+  {
+   "id": "hail",
+   "category": "ui",
+   "notes": "The hail's chirp, the radio calling: the three quick notes of before (A5 D6 E6), now a radio's: soft square-ish notes (FM, ratio 2, low index) band-passed 400 Hz to 3.5 kHz with a breath of static under them. 0.45 s.",
+   "layers": [
+    {
+     "source": {
+      "type": "fm",
+      "ratio": 2,
+      "index": 0.8
+     },
+     "start": 0.0,
+     "length": 0.09,
+     "env": [
+      [
+       0,
+       0,
+       "cos"
+      ],
+      [
+       0.003,
+       1
+      ],
+      [
+       0.06,
+       1,
+       "cos"
+      ],
+      [
+       0.09,
+       0
+      ]
+     ],
+     "gain_db": -4,
+     "pitch": 880.0
+    },
+    {
+     "source": {
+      "type": "fm",
+      "ratio": 2,
+      "index": 0.8
+     },
+     "start": 0.1,
+     "length": 0.09,
+     "env": [
+      [
+       0,
+       0,
+       "cos"
+      ],
+      [
+       0.003,
+       1
+      ],
+      [
+       0.06,
+       1,
+       "cos"
+      ],
+      [
+       0.09,
+       0
+      ]
+     ],
+     "gain_db": -5,
+     "pitch": 1174.66
+    },
+    {
+     "source": {
+      "type": "fm",
+      "ratio": 2,
+      "index": 0.8
+     },
+     "start": 0.2,
+     "length": 0.2,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.003,
+       1,
+       "db"
+      ],
+      [
+       0.2,
+       0
+      ]
+     ],
+     "gain_db": -5,
+     "pitch": 1318.51
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "white"
+     },
+     "start": 0.0,
+     "length": 0.42,
+     "env": [
+      [
+       0,
+       0,
+       "cos"
+      ],
+      [
+       0.005,
+       1
+      ],
+      [
+       0.31999999999999995,
+       1,
+       "cos"
+      ],
+      [
+       0.42,
+       0
+      ]
+     ],
+     "gain_db": -26,
+     "filter": {
+      "type": "bandpass",
+      "cutoff": 2000,
+      "q": 0.8
+     }
+    }
+   ],
+   "chain": {
+    "eq": {
+     "low_cut_hz": 400,
+     "high_cut_hz": 3500
+    },
+    "saturation": {
+     "drive": 0.2,
+     "mix": 0.5
+    }
+   },
+   "variants": 1,
+   "style": false,
+   "trim_db": 0.0
+  },
+  {
+   "id": "klaxon",
+   "category": "scifi",
+   "notes": "The alarm of a fleet near in the drive, sounded once a second over the hum: one low buzzing voice that whoops up F2 to A2 in 0.2 s and holds (a pulse wave, three tenths high, with a second an octave up), band-passed at 1.4 kHz so it sits over the hum, with a 60 Hz roughness (alarms use it); hard on, hard off. 0.6 s.",
+   "layers": [
+    {
+     "source": {
+      "type": "osc",
+      "wave": "pulse",
+      "duty": 0.3
+     },
+     "start": 0.0,
+     "length": 0.58,
+     "pitch": [
+      [
+       0,
+       87.31,
+       "exp"
+      ],
+      [
+       0.2,
+       110.0
+      ],
+      [
+       0.58,
+       110.0
+      ]
+     ],
+     "env": [
+      [
+       0,
+       0,
+       "cos"
+      ],
+      [
+       0.004,
+       1
+      ],
+      [
+       0.5599999999999999,
+       1,
+       "cos"
+      ],
+      [
+       0.58,
+       0
+      ]
+     ],
+     "gain_db": -2
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "pulse",
+      "duty": 0.25
+     },
+     "start": 0.0,
+     "length": 0.58,
+     "pitch": [
+      [
+       0,
+       174.62,
+       "exp"
+      ],
+      [
+       0.2,
+       220.0
+      ],
+      [
+       0.58,
+       220.0
+      ]
+     ],
+     "env": [
+      [
+       0,
+       0,
+       "cos"
+      ],
+      [
+       0.004,
+       1
+      ],
+      [
+       0.5599999999999999,
+       1,
+       "cos"
+      ],
+      [
+       0.58,
+       0
+      ]
+     ],
+     "gain_db": -8,
+     "tremolo": {
+      "rate_hz": 60,
+      "depth": 0.35
+     }
+    }
+   ],
+   "chain": {
+    "eq": {
+     "low_cut_hz": 160,
+     "peak": {
+      "hz": 1400,
+      "gain_db": 6,
+      "q": 0.8
+     },
+     "high_cut_hz": 5000
+    },
+    "saturation": {
+     "drive": 0.3,
+     "mix": 0.5
+    }
+   },
+   "variants": 1,
+   "style": false,
+   "trim_db": -1.0
+  },
+  {
+   "id": "menu_move",
+   "category": "ui",
+   "notes": "Moving along a menu: a small dry detent, a switch on an old console: a damped steel tick about 1.6 kHz and a 2 ms click of noise. 0.06 s.",
+   "layers": [
+    {
+     "source": {
+      "type": "noise",
+      "color": "white"
+     },
+     "start": 0.0,
+     "length": 0.004,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.0003,
+       1,
+       "db"
+      ],
+      [
+       0.004,
+       0
+      ]
+     ],
+     "gain_db": -8,
+     "filter": {
+      "type": "bandpass",
+      "cutoff": 3000,
+      "q": 1.0
+     }
+    },
+    {
+     "source": {
+      "type": "modal",
+      "t_d": 22,
+      "hardness": 0.5,
+      "detune_cents": 20,
+      "ratios": [
+       1,
+       1.9,
+       2.7
+      ]
+     },
+     "start": 0.0,
+     "length": 0.07,
+     "env": [
+      [
+       0,
+       1,
+       "hold"
+      ],
+      [
+       0.049,
+       1,
+       "cos"
+      ],
+      [
+       0.07,
+       0
+      ]
+     ],
+     "gain_db": -2,
+     "pitch": 1600
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "sine"
+     },
+     "start": 0.0,
+     "length": 0.04,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.003,
+       1,
+       "db"
+      ],
+      [
+       0.04,
+       0
+      ]
+     ],
+     "gain_db": -10,
+     "pitch": [
+      [
+       0,
+       400,
+       "exp"
+      ],
+      [
+       0.01,
+       220
+      ]
+     ]
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "pink"
+     },
+     "start": 0.0,
+     "length": 0.05,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.002,
+       1,
+       "db"
+      ],
+      [
+       0.05,
+       0
+      ]
+     ],
+     "gain_db": -6,
+     "filter": {
+      "type": "bandpass",
+      "cutoff": 1600,
+      "q": 2.0
+     }
+    }
+   ],
+   "chain": {
+    "saturation": {
+     "drive": 0.4,
+     "mix": 0.6
+    }
+   },
+   "variants": 3,
+   "vary": {
+    "pitch_cents": 50,
+    "gain_db": 1.0
+   },
+   "style": false,
+   "trim_db": -4.0
+  },
+  {
+   "id": "menu_confirm",
+   "category": "ui",
+   "notes": "Choosing: the detent pressed home (a heavier click) and two soft notes, D5 then A5, rising: dark, short, a little FM. 0.28 s.",
+   "layers": [
+    {
+     "source": {
+      "type": "noise",
+      "color": "white"
+     },
+     "start": 0.0,
+     "length": 0.005,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.0003,
+       1,
+       "db"
+      ],
+      [
+       0.005,
+       0
+      ]
+     ],
+     "gain_db": -8,
+     "filter": {
+      "type": "bandpass",
+      "cutoff": 2400,
+      "q": 1.0
+     }
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "sine"
+     },
+     "start": 0.0,
+     "length": 0.05,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.003,
+       1,
+       "db"
+      ],
+      [
+       0.05,
+       0
+      ]
+     ],
+     "gain_db": -10,
+     "pitch": [
+      [
+       0,
+       300,
+       "exp"
+      ],
+      [
+       0.02,
+       140
+      ]
+     ]
+    },
+    {
+     "source": {
+      "type": "fm",
+      "ratio": 1,
+      "index": 0.6
+     },
+     "start": 0.0,
+     "length": 0.1,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.003,
+       1,
+       "db"
+      ],
+      [
+       0.1,
+       0
+      ]
+     ],
+     "gain_db": -4,
+     "pitch": 587.33
+    },
+    {
+     "source": {
+      "type": "fm",
+      "ratio": 1,
+      "index": 0.5
+     },
+     "start": 0.08,
+     "length": 0.2,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.003,
+       1,
+       "db"
+      ],
+      [
+       0.2,
+       0
+      ]
+     ],
+     "gain_db": -5,
+     "pitch": 880.0
+    }
+   ],
+   "chain": {
+    "eq": {
+     "high_cut_hz": 6000
+    }
+   },
+   "variants": 1,
+   "style": false,
+   "trim_db": -2.0
+  },
+  {
+   "id": "ui_refused",
+   "category": "ui",
+   "notes": "A refusal (the engine room will not take a part; nothing to do): a dull double knock and a low buzz falling E3 to D3, short and flat, under the menu sounds' brightness. 0.26 s.",
+   "layers": [
+    {
+     "source": {
+      "type": "noise",
+      "color": "white"
+     },
+     "start": 0.0,
+     "length": 0.004,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.0003,
+       1,
+       "db"
+      ],
+      [
+       0.004,
+       0
+      ]
+     ],
+     "gain_db": -10,
+     "filter": {
+      "type": "bandpass",
+      "cutoff": 1800,
+      "q": 1.0
+     }
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "sine"
+     },
+     "start": 0.0,
+     "length": 0.06,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.003,
+       1,
+       "db"
+      ],
+      [
+       0.06,
+       0
+      ]
+     ],
+     "gain_db": -6,
+     "pitch": [
+      [
+       0,
+       260,
+       "exp"
+      ],
+      [
+       0.02,
+       120
+      ]
+     ]
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "sine"
+     },
+     "start": 0.09,
+     "length": 0.06,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.003,
+       1,
+       "db"
+      ],
+      [
+       0.06,
+       0
+      ]
+     ],
+     "gain_db": -8,
+     "pitch": [
+      [
+       0,
+       240,
+       "exp"
+      ],
+      [
+       0.02,
+       110
+      ]
+     ]
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "pulse",
+      "duty": 0.3
+     },
+     "start": 0.0,
+     "length": 0.24,
+     "pitch": [
+      [
+       0,
+       164.81,
+       "exp"
+      ],
+      [
+       0.2,
+       146.83
+      ]
+     ],
+     "env": [
+      [
+       0,
+       0,
+       "cos"
+      ],
+      [
+       0.004,
+       1
+      ],
+      [
+       0.18,
+       1,
+       "cos"
+      ],
+      [
+       0.24,
+       0
+      ]
+     ],
+     "gain_db": -12,
+     "filter": {
+      "type": "lowpass",
+      "cutoff": 1400,
+      "q": 0.7071
+     }
+    }
+   ],
+   "variants": 1,
+   "style": false,
+   "trim_db": -2.0
+  },
+  {
+   "id": "deal",
+   "category": "ui",
+   "notes": "A deal struck: four struck notes in turn, D4 F4 A4 D5, an octave lower than before, on heavy damped bars (FM, ratio 3.5, index falling) over a soft thump on the first: a handshake on a workbench, not a chime. 1.1 s.",
+   "layers": [
+    {
+     "source": {
+      "type": "osc",
+      "wave": "sine"
+     },
+     "start": 0.0,
+     "length": 0.2,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.003,
+       1,
+       "db"
+      ],
+      [
+       0.2,
+       0
+      ]
+     ],
+     "gain_db": -8,
+     "pitch": [
+      [
+       0,
+       160,
+       "exp"
+      ],
+      [
+       0.08,
+       70
+      ]
+     ]
+    },
+    {
+     "source": {
+      "type": "fm",
+      "ratio": 3.5,
+      "index": [
+       [
+        0,
+        1.6
+       ],
+       [
+        0.4,
+        0.1
+       ]
+      ]
+     },
+     "start": 0.0,
+     "length": 0.7,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.002,
+       1,
+       "db"
+      ],
+      [
+       0.7,
+       0
+      ]
+     ],
+     "gain_db": -4,
+     "pitch": 293.66
+    },
+    {
+     "source": {
+      "type": "fm",
+      "ratio": 3.5,
+      "index": [
+       [
+        0,
+        1.5
+       ],
+       [
+        0.4,
+        0.1
+       ]
+      ]
+     },
+     "start": 0.09,
+     "length": 0.7,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.002,
+       1,
+       "db"
+      ],
+      [
+       0.7,
+       0
+      ]
+     ],
+     "gain_db": -5,
+     "pitch": 349.23
+    },
+    {
+     "source": {
+      "type": "fm",
+      "ratio": 3.5,
+      "index": [
+       [
+        0,
+        1.4
+       ],
+       [
+        0.4,
+        0.1
+       ]
+      ]
+     },
+     "start": 0.18,
+     "length": 0.7,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.002,
+       1,
+       "db"
+      ],
+      [
+       0.7,
+       0
+      ]
+     ],
+     "gain_db": -5,
+     "pitch": 440.0
+    },
+    {
+     "source": {
+      "type": "fm",
+      "ratio": 3.5,
+      "index": [
+       [
+        0,
+        1.3
+       ],
+       [
+        0.5,
+        0.1
+       ]
+      ]
+     },
+     "start": 0.27,
+     "length": 0.85,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.002,
+       1,
+       "db"
+      ],
+      [
+       0.85,
+       0
+      ]
+     ],
+     "gain_db": -5,
+     "pitch": 587.33
+    }
+   ],
+   "chain": {
+    "eq": {
+     "low_cut_hz": 60,
+     "high_cut_hz": 7000
+    },
+    "room": {
+     "size": 0.5,
+     "decay": 0.45,
+     "mix": 0.1
+    }
+   },
+   "variants": 1,
+   "style": false,
+   "trim_db": -1.0
+  },
+  {
+   "id": "menu_departure",
+   "category": "scifi",
+   "notes": "A game started from the first menu: setting out. A hatch clunk (recorded metal door slam, FSD50K 48980, 3 semitones down), then a low swell climbing D2 to A2 with a breath of rising noise, fading as it goes. 1.6 s.",
+   "layers": [
+    {
+     "source": {
+      "type": "sample",
+      "library": "fsd50k-dev",
+      "file": "48980",
+      "offset": 0.042,
+      "cents": -300
+     },
+     "start": 0.0,
+     "length": 0.45,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.002,
+       1,
+       "db"
+      ],
+      [
+       0.45,
+       0
+      ]
+     ],
+     "gain_db": -6,
+     "filter": {
+      "type": "lowpass",
+      "cutoff": 3000,
+      "q": 0.7071
+     }
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "sine"
+     },
+     "start": 0.0,
+     "length": 0.3,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.003,
+       1,
+       "db"
+      ],
+      [
+       0.3,
+       0
+      ]
+     ],
+     "gain_db": -8,
+     "pitch": [
+      [
+       0,
+       110,
+       "exp"
+      ],
+      [
+       0.08,
+       45
+      ]
+     ]
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "saw"
+     },
+     "start": 0.15,
+     "length": 1.4,
+     "pitch": [
+      [
+       0,
+       73.42,
+       "exp"
+      ],
+      [
+       1.2,
+       110.0
+      ]
+     ],
+     "env": [
+      [
+       0,
+       0,
+       "cos"
+      ],
+      [
+       0.7,
+       1,
+       "db"
+      ],
+      [
+       1.4,
+       0
+      ]
+     ],
+     "gain_db": -14,
+     "filter": {
+      "type": "lowpass",
+      "cutoff": 700,
+      "q": 0.7071
+     }
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "triangle"
+     },
+     "start": 0.15,
+     "length": 1.4,
+     "pitch": [
+      [
+       0,
+       146.83,
+       "exp"
+      ],
+      [
+       1.2,
+       220.0
+      ]
+     ],
+     "env": [
+      [
+       0,
+       0,
+       "cos"
+      ],
+      [
+       0.8,
+       1,
+       "db"
+      ],
+      [
+       1.4,
+       0
+      ]
+     ],
+     "gain_db": -16
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "pink"
+     },
+     "start": 0.15,
+     "length": 1.4,
+     "env": [
+      [
+       0,
+       0,
+       "cos"
+      ],
+      [
+       0.8,
+       1,
+       "db"
+      ],
+      [
+       1.4,
+       0
+      ]
+     ],
+     "gain_db": -2,
+     "filter": {
+      "type": "bandpass",
+      "cutoff": [
+       [
+        0,
+        300,
+        "exp"
+       ],
+       [
+        1.2,
+        1800
+       ]
+      ],
+      "q": 1.0
+     }
+    }
+   ],
+   "variants": 1
+  },
+  {
+   "id": "gun_ready",
+   "category": "ui",
+   "notes": "The lance is ready again: a pawl dropping home (a recorded ratchet click, FSD50K 386203) and a short low tick on D5, quiet: heard often in a fight. 0.18 s.",
+   "layers": [
+    {
+     "source": {
+      "type": "sample",
+      "library": "fsd50k-dev",
+      "file": "386203",
+      "cents": -500
+     },
+     "start": 0.0,
+     "length": 0.05,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.001,
+       1,
+       "db"
+      ],
+      [
+       0.05,
+       0
+      ]
+     ],
+     "gain_db": -4,
+     "filter": {
+      "type": "highpass",
+      "cutoff": 400,
+      "q": 0.7071
+     }
+    },
+    {
+     "source": {
+      "type": "sample",
+      "library": "fsd50k-dev",
+      "file": "386203",
+      "offset": 0.038,
+      "cents": -700
+     },
+     "start": 0.045,
+     "length": 0.05,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.001,
+       1,
+       "db"
+      ],
+      [
+       0.05,
+       0
+      ]
+     ],
+     "gain_db": -6,
+     "filter": {
+      "type": "highpass",
+      "cutoff": 400,
+      "q": 0.7071
+     }
+    },
+    {
+     "source": {
+      "type": "fm",
+      "ratio": 2,
+      "index": 0.4
+     },
+     "start": 0.05,
+     "length": 0.12,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.003,
+       1,
+       "db"
+      ],
+      [
+       0.12,
+       0
+      ]
+     ],
+     "gain_db": -10,
+     "pitch": 587.33
+    }
+   ],
+   "variants": 1,
+   "style": false,
+   "trim_db": -4.0
+  },
+  {
+   "id": "ship_engines_start",
+   "category": "scifi",
+   "notes": "The tug's engines lighting: a starter's whine rising 200 to 600 Hz, three heavy chugs (thumps 0.25 s apart, the last firing), then the low roar (a saw on A1 under a low-pass, brown noise) settling and fading as the engines take. 1.9 s. A one-shot: the cockpit cannot yet stop a held hum (see the notes).",
+   "layers": [
+    {
+     "source": {
+      "type": "osc",
+      "wave": "saw"
+     },
+     "start": 0.0,
+     "length": 0.8,
+     "pitch": [
+      [
+       0,
+       200,
+       "exp"
+      ],
+      [
+       0.75,
+       600
+      ]
+     ],
+     "env": [
+      [
+       0,
+       0,
+       "cos"
+      ],
+      [
+       0.5,
+       1
+      ],
+      [
+       0.8,
+       0
+      ]
+     ],
+     "gain_db": -22,
+     "filter": {
+      "type": "lowpass",
+      "cutoff": 1800,
+      "q": 0.7071
+     }
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "sine"
+     },
+     "start": 0.15,
+     "length": 0.25,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.003,
+       1,
+       "db"
+      ],
+      [
+       0.25,
+       0
+      ]
+     ],
+     "gain_db": -4,
+     "pitch": [
+      [
+       0,
+       90,
+       "exp"
+      ],
+      [
+       0.08,
+       40
+      ]
+     ]
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "sine"
+     },
+     "start": 0.4,
+     "length": 0.25,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.003,
+       1,
+       "db"
+      ],
+      [
+       0.25,
+       0
+      ]
+     ],
+     "gain_db": -3,
+     "pitch": [
+      [
+       0,
+       95,
+       "exp"
+      ],
+      [
+       0.08,
+       40
+      ]
+     ]
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "sine"
+     },
+     "start": 0.65,
+     "length": 0.45,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.003,
+       1,
+       "db"
+      ],
+      [
+       0.45,
+       0
+      ]
+     ],
+     "pitch": [
+      [
+       0,
+       100,
+       "exp"
+      ],
+      [
+       0.08,
+       38
+      ]
+     ]
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "pink"
+     },
+     "start": 0.65,
+     "length": 0.05,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.001,
+       1,
+       "db"
+      ],
+      [
+       0.05,
+       0
+      ]
+     ],
+     "gain_db": -4,
+     "filter": {
+      "type": "bandpass",
+      "cutoff": 700,
+      "q": 1.0
+     }
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "saw"
+     },
+     "start": 0.65,
+     "length": 1.25,
+     "pitch": 55.0,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.05,
+       1,
+       "cos"
+      ],
+      [
+       0.6,
+       0.6,
+       "cos"
+      ],
+      [
+       1.25,
+       0
+      ]
+     ],
+     "gain_db": -10,
+     "filter": {
+      "type": "lowpass",
+      "cutoff": 320,
+      "q": 0.7071
+     },
+     "tremolo": {
+      "rate_hz": 7,
+      "depth": 0.25
+     }
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "brown"
+     },
+     "start": 0.65,
+     "length": 1.25,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.05,
+       1,
+       "cos"
+      ],
+      [
+       0.6,
+       0.6,
+       "cos"
+      ],
+      [
+       1.25,
+       0
+      ]
+     ],
+     "gain_db": -4,
+     "filter": {
+      "type": "lowpass",
+      "cutoff": 260,
+      "q": 0.7071
+     }
+    }
+   ],
+   "chain": {
+    "room": {
+     "size": 0.5,
+     "decay": 0.45,
+     "mix": 0.1
+    },
+    "eq": {
+     "low_cut_hz": 28
+    },
+    "saturation": {
+     "drive": 0.3,
+     "mix": 0.5
+    }
+   },
+   "variants": 1,
+   "style": false
+  },
+  {
+   "id": "ship_hum",
+   "category": "scifi",
+   "notes": "The tug's engines' note as the view changes to a moving tug: the low roar (saw on A1 low-passed, its octave, brown noise, a slow 7 Hz throb) swelling in and fading out. 2.0 s, one-shot (see ship_hum_loop for a held hum).",
+   "layers": [
+    {
+     "source": {
+      "type": "osc",
+      "wave": "saw"
+     },
+     "start": 0.0,
+     "length": 2.0,
+     "pitch": 55.0,
+     "env": [
+      [
+       0,
+       0,
+       "cos"
+      ],
+      [
+       0.3,
+       1
+      ],
+      [
+       1.2,
+       1,
+       "cos"
+      ],
+      [
+       2.0,
+       0
+      ]
+     ],
+     "gain_db": -8,
+     "filter": {
+      "type": "lowpass",
+      "cutoff": 320,
+      "q": 0.7071
+     },
+     "tremolo": {
+      "rate_hz": 7,
+      "depth": 0.25
+     }
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "triangle"
+     },
+     "start": 0.0,
+     "length": 2.0,
+     "pitch": 110.0,
+     "env": [
+      [
+       0,
+       0,
+       "cos"
+      ],
+      [
+       0.3,
+       1
+      ],
+      [
+       1.2,
+       1,
+       "cos"
+      ],
+      [
+       2.0,
+       0
+      ]
+     ],
+     "gain_db": -16
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "brown"
+     },
+     "start": 0.0,
+     "length": 2.0,
+     "env": [
+      [
+       0,
+       0,
+       "cos"
+      ],
+      [
+       0.3,
+       1
+      ],
+      [
+       1.2,
+       1,
+       "cos"
+      ],
+      [
+       2.0,
+       0
+      ]
+     ],
+     "gain_db": -2,
+     "filter": {
+      "type": "lowpass",
+      "cutoff": 260,
+      "q": 0.7071
+     }
+    }
+   ],
+   "chain": {
+    "eq": {
+     "low_cut_hz": 28
+    },
+    "saturation": {
+     "drive": 0.35,
+     "mix": 0.6
+    }
+   },
+   "variants": 1,
+   "style": false,
+   "trim_db": -3.0
+  },
+  {
+   "id": "craft_engines_start",
+   "category": "scifi",
+   "notes": "A drone's (hornet, maul) engine lighting: a small turbine spooling 400 to 1.2 kHz, a puff of gas and a light pulse hum on A2 coming in and fading. 1.3 s.",
+   "layers": [
+    {
+     "source": {
+      "type": "osc",
+      "wave": "sine"
+     },
+     "start": 0.0,
+     "length": 1.2,
+     "pitch": [
+      [
+       0,
+       400,
+       "exp"
+      ],
+      [
+       0.9,
+       1200
+      ]
+     ],
+     "env": [
+      [
+       0,
+       0,
+       "cos"
+      ],
+      [
+       0.6,
+       1
+      ],
+      [
+       1.2,
+       0,
+       "cos"
+      ]
+     ],
+     "gain_db": -16
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "sine"
+     },
+     "start": 0.0,
+     "length": 1.2,
+     "pitch": [
+      [
+       0,
+       800,
+       "exp"
+      ],
+      [
+       0.9,
+       2400
+      ]
+     ],
+     "env": [
+      [
+       0,
+       0,
+       "cos"
+      ],
+      [
+       0.6,
+       1
+      ],
+      [
+       1.2,
+       0,
+       "cos"
+      ]
+     ],
+     "gain_db": -24
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "pink"
+     },
+     "start": 0.05,
+     "length": 0.3,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.005,
+       1,
+       "db"
+      ],
+      [
+       0.3,
+       0
+      ]
+     ],
+     "gain_db": -6,
+     "filter": {
+      "type": "bandpass",
+      "cutoff": 1500,
+      "q": 1.0
+     }
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "pulse",
+      "duty": 0.3
+     },
+     "start": 0.2,
+     "length": 1.1,
+     "pitch": 110.0,
+     "env": [
+      [
+       0,
+       0,
+       "cos"
+      ],
+      [
+       0.3,
+       1
+      ],
+      [
+       1.1,
+       0,
+       "cos"
+      ]
+     ],
+     "gain_db": -12,
+     "filter": {
+      "type": "lowpass",
+      "cutoff": 900,
+      "q": 0.7071
+     }
+    }
+   ],
+   "chain": {
+    "eq": {
+     "low_cut_hz": 60
+    }
+   },
+   "variants": 1,
+   "style": false,
+   "trim_db": -1.0
+  },
+  {
+   "id": "craft_hum",
+   "category": "scifi",
+   "notes": "A drone's engine note as the view changes to it: a light pulse hum on A2 with a turbine whine about 1.1 kHz, swelling in and out. 1.6 s, one-shot (see craft_hum_loop for a held hum).",
+   "layers": [
+    {
+     "source": {
+      "type": "osc",
+      "wave": "pulse",
+      "duty": 0.3
+     },
+     "start": 0.0,
+     "length": 1.6,
+     "pitch": 110.0,
+     "env": [
+      [
+       0,
+       0,
+       "cos"
+      ],
+      [
+       0.25,
+       1
+      ],
+      [
+       1.0,
+       1,
+       "cos"
+      ],
+      [
+       1.6,
+       0
+      ]
+     ],
+     "gain_db": -10,
+     "filter": {
+      "type": "lowpass",
+      "cutoff": 900,
+      "q": 0.7071
+     }
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "sine"
+     },
+     "start": 0.0,
+     "length": 1.6,
+     "pitch": 1100.0,
+     "env": [
+      [
+       0,
+       0,
+       "cos"
+      ],
+      [
+       0.25,
+       1
+      ],
+      [
+       1.0,
+       1,
+       "cos"
+      ],
+      [
+       1.6,
+       0
+      ]
+     ],
+     "gain_db": -22,
+     "vibrato": {
+      "rate_hz": 5,
+      "depth_cents": 8
+     }
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "pink"
+     },
+     "start": 0.0,
+     "length": 1.6,
+     "env": [
+      [
+       0,
+       0,
+       "cos"
+      ],
+      [
+       0.25,
+       1
+      ],
+      [
+       1.0,
+       1,
+       "cos"
+      ],
+      [
+       1.6,
+       0
+      ]
+     ],
+     "gain_db": -12,
+     "filter": {
+      "type": "bandpass",
+      "cutoff": 800,
+      "q": 0.8
+     }
+    }
+   ],
+   "chain": {
+    "eq": {
+     "low_cut_hz": 60
+    }
+   },
+   "variants": 1,
+   "style": false,
+   "trim_db": -1.0
+  },
+  {
+   "id": "drive_slowing",
+   "category": "scifi",
+   "notes": "Coming out of the drive (asked for with the drive's spin-down, so it carries no tone of its own): a long rush of noise falling 3 kHz to 150 Hz and a soft low thud of ordinary space at the end. 1.4 s.",
+   "layers": [
+    {
+     "source": {
+      "type": "noise",
+      "color": "pink"
+     },
+     "start": 0.0,
+     "length": 1.3,
+     "env": [
+      [
+       0,
+       0,
+       "cos"
+      ],
+      [
+       0.08,
+       1,
+       "db"
+      ],
+      [
+       1.3,
+       0
+      ]
+     ],
+     "filter": {
+      "type": "bandpass",
+      "cutoff": [
+       [
+        0,
+        3000,
+        "exp"
+       ],
+       [
+        1.2,
+        150
+       ]
+      ],
+      "q": 1.0
+     }
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "sine"
+     },
+     "start": 0.9,
+     "length": 0.45,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.003,
+       1,
+       "db"
+      ],
+      [
+       0.45,
+       0
+      ]
+     ],
+     "gain_db": -10,
+     "pitch": [
+      [
+       0,
+       70,
+       "exp"
+      ],
+      [
+       0.08,
+       36
+      ]
+     ]
+    }
+   ],
+   "variants": 1,
+   "trim_db": -4.0
+  },
+  {
+   "id": "pass_by",
+   "category": "scifi",
+   "notes": "A place passed by on the way (the cockpit names it in passing): a body of air going by, noise rising to 1.6 kHz and back down, with a low tone gliding 180 to 110 Hz across it as a Doppler shift would. 1.6 s.",
+   "layers": [
+    {
+     "source": {
+      "type": "noise",
+      "color": "pink"
+     },
+     "start": 0.0,
+     "length": 1.6,
+     "env": [
+      [
+       0,
+       0,
+       "cos"
+      ],
+      [
+       0.7200000000000001,
+       1,
+       "cos"
+      ],
+      [
+       1.6,
+       0
+      ]
+     ],
+     "filter": {
+      "type": "bandpass",
+      "cutoff": [
+       [
+        0,
+        180,
+        "exp"
+       ],
+       [
+        0.7200000000000001,
+        1600,
+        "exp"
+       ],
+       [
+        1.6,
+        180
+       ]
+      ],
+      "q": 1.3
+     }
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "triangle"
+     },
+     "start": 0.0,
+     "length": 1.6,
+     "pitch": [
+      [
+       0,
+       180,
+       "cos"
+      ],
+      [
+       0.65,
+       165
+      ],
+      [
+       0.9,
+       120
+      ],
+      [
+       1.6,
+       110
+      ]
+     ],
+     "env": [
+      [
+       0,
+       0,
+       "cos"
+      ],
+      [
+       0.7,
+       1,
+       "db"
+      ],
+      [
+       1.6,
+       0
+      ]
+     ],
+     "gain_db": -14
+    }
+   ],
+   "variants": 1,
+   "trim_db": -1.0
+  },
+  {
+   "id": "pod_rush",
+   "category": "scifi",
+   "notes": "The escape pod blown free: explosive bolts (crack, thump 110 to 35 Hz), a blast of gas (recorded steam hiss, FSD50K 234782) and the pod's rush away, noise rising to 3 kHz and falling. 1.8 s.",
+   "layers": [
+    {
+     "source": {
+      "type": "noise",
+      "color": "white"
+     },
+     "start": 0.0,
+     "length": 0.01,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.0005,
+       1,
+       "db"
+      ],
+      [
+       0.01,
+       0
+      ]
+     ],
+     "gain_db": -4,
+     "filter": {
+      "type": "highpass",
+      "cutoff": 1500,
+      "q": 0.7071
+     }
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "sine"
+     },
+     "start": 0.0,
+     "length": 0.5,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.003,
+       1,
+       "db"
+      ],
+      [
+       0.5,
+       0
+      ]
+     ],
+     "pitch": [
+      [
+       0,
+       110,
+       "exp"
+      ],
+      [
+       0.1,
+       35
+      ]
+     ]
+    },
+    {
+     "source": {
+      "type": "sample",
+      "library": "fsd50k-dev",
+      "file": "234782",
+      "offset": 0.28,
+      "cents": -300
+     },
+     "start": 0.01,
+     "length": 0.9,
+     "env": [
+      [
+       0,
+       0,
+       "cos"
+      ],
+      [
+       0.03,
+       1,
+       "db"
+      ],
+      [
+       0.9,
+       0
+      ]
+     ],
+     "gain_db": -4,
+     "filter": {
+      "type": "lowpass",
+      "cutoff": 6000,
+      "q": 0.7071
+     }
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "pink"
+     },
+     "start": 0.15,
+     "length": 1.6,
+     "env": [
+      [
+       0,
+       0,
+       "cos"
+      ],
+      [
+       0.48,
+       1,
+       "cos"
+      ],
+      [
+       1.6,
+       0
+      ]
+     ],
+     "filter": {
+      "type": "bandpass",
+      "cutoff": [
+       [
+        0,
+        250,
+        "exp"
+       ],
+       [
+        0.48,
+        3000,
+        "exp"
+       ],
+       [
+        1.6,
+        250
+       ]
+      ],
+      "q": 1.1
+     }
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "brown"
+     },
+     "start": 0.0,
+     "length": 1.2,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.01,
+       1,
+       "db"
+      ],
+      [
+       1.2,
+       0
+      ]
+     ],
+     "gain_db": -6,
+     "filter": {
+      "type": "lowpass",
+      "cutoff": 200,
+      "q": 0.7071
+     }
+    }
+   ],
+   "chain": {
+    "eq": {
+     "low_cut_hz": 30
+    },
+    "compressor": {
+     "threshold_db": -16,
+     "ratio": 3,
+     "attack_ms": 8,
+     "release_ms": 150
+    }
+   },
+   "variants": 1,
+   "peak_at": 0.01
+  },
+  {
+   "id": "engine_room_open",
+   "category": "foley",
+   "notes": "The engine room opened: a hatch's latch and its heavy clunk (recorded metal door slam, FSD50K 48980, its first strike, 3 semitones down), a thump, and the vent fans' air swelling a moment (recorded extractor fan, FSD50K 219488). 0.9 s.",
+   "layers": [
+    {
+     "source": {
+      "type": "sample",
+      "library": "fsd50k-dev",
+      "file": "386203",
+      "cents": -800
+     },
+     "start": 0.0,
+     "length": 0.05,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.001,
+       1,
+       "db"
+      ],
+      [
+       0.05,
+       0
+      ]
+     ],
+     "gain_db": -10,
+     "filter": {
+      "type": "highpass",
+      "cutoff": 300,
+      "q": 0.7071
+     }
+    },
+    {
+     "source": {
+      "type": "sample",
+      "library": "fsd50k-dev",
+      "file": "48980",
+      "offset": 0.042,
+      "cents": -300
+     },
+     "start": 0.05,
+     "length": 0.5,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.002,
+       1,
+       "db"
+      ],
+      [
+       0.5,
+       0
+      ]
+     ],
+     "gain_db": -3,
+     "filter": {
+      "type": "lowpass",
+      "cutoff": 3500,
+      "q": 0.7071
+     }
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "sine"
+     },
+     "start": 0.07,
+     "length": 0.3,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.003,
+       1,
+       "db"
+      ],
+      [
+       0.3,
+       0
+      ]
+     ],
+     "gain_db": -8,
+     "pitch": [
+      [
+       0,
+       100,
+       "exp"
+      ],
+      [
+       0.08,
+       45
+      ]
+     ]
+    },
+    {
+     "source": {
+      "type": "sample",
+      "library": "fsd50k-dev",
+      "file": "219488",
+      "offset": 3.0
+     },
+     "start": 0.1,
+     "length": 0.8,
+     "env": [
+      [
+       0,
+       0,
+       "cos"
+      ],
+      [
+       0.25,
+       1,
+       "db"
+      ],
+      [
+       0.8,
+       0
+      ]
+     ],
+     "gain_db": -14,
+     "filter": {
+      "type": "lowpass",
+      "cutoff": 2500,
+      "q": 0.7071
+     }
+    }
+   ],
+   "chain": {
+    "room": {
+     "size": 0.5,
+     "decay": 0.45,
+     "mix": 0.1
+    }
+   },
+   "variants": 1,
+   "style": false,
+   "trim_db": -2.0
+  },
+  {
+   "id": "chart_mine",
+   "category": "foley",
+   "notes": "A deposit taken with a scoop pod: a grind of rock and ice into the pod (recorded rocks in a bucket, FSD50K 204110, 5 semitones down) and the pod's lid clunking shut (pipe thump and low knock). 0.9 s.",
+   "layers": [
+    {
+     "source": {
+      "type": "sample",
+      "library": "fsd50k-dev",
+      "file": "204110",
+      "offset": 0.55,
+      "cents": -500
+     },
+     "start": 0.0,
+     "length": 0.55,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.005,
+       1,
+       "db"
+      ],
+      [
+       0.55,
+       0
+      ]
+     ],
+     "gain_db": -4,
+     "filter": {
+      "type": "lowpass",
+      "cutoff": 3000,
+      "q": 0.7071
+     }
+    },
+    {
+     "source": {
+      "type": "sample",
+      "library": "fsd50k-dev",
+      "file": "369119",
+      "offset": 0.096,
+      "cents": -500
+     },
+     "start": 0.55,
+     "length": 0.3,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.002,
+       1,
+       "db"
+      ],
+      [
+       0.3,
+       0
+      ]
+     ],
+     "gain_db": -4,
+     "filter": {
+      "type": "lowpass",
+      "cutoff": 2000,
+      "q": 0.7071
+     }
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "sine"
+     },
+     "start": 0.55,
+     "length": 0.3,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.003,
+       1,
+       "db"
+      ],
+      [
+       0.3,
+       0
+      ]
+     ],
+     "gain_db": -6,
+     "pitch": [
+      [
+       0,
+       110,
+       "exp"
+      ],
+      [
+       0.08,
+       45
+      ]
+     ]
+    }
+   ],
+   "chain": {
+    "room": {
+     "size": 0.5,
+     "decay": 0.45,
+     "mix": 0.1
+    }
+   },
+   "variants": 1,
+   "style": false,
+   "trim_db": -2.0,
+   "peak_at": 0.56
+  },
+  {
+   "id": "bay_arrival",
+   "category": "foley",
+   "notes": "Arriving in the home bay: a deep boom of the ship settling into its cradle, the clamps closing (two recorded metal thumps), and a long low rumble in a big metal hall. 1.8 s.",
+   "layers": [
+    {
+     "source": {
+      "type": "osc",
+      "wave": "sine"
+     },
+     "start": 0.0,
+     "length": 1.0,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.003,
+       1,
+       "db"
+      ],
+      [
+       1.0,
+       0
+      ]
+     ],
+     "pitch": [
+      [
+       0,
+       70,
+       "exp"
+      ],
+      [
+       0.2,
+       30
+      ]
+     ]
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "brown"
+     },
+     "start": 0.0,
+     "length": 1.7,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.08,
+       1,
+       "db"
+      ],
+      [
+       1.7,
+       0
+      ]
+     ],
+     "gain_db": -4,
+     "filter": {
+      "type": "lowpass",
+      "cutoff": 200,
+      "q": 0.7071
+     }
+    },
+    {
+     "source": {
+      "type": "sample",
+      "library": "fsd50k-dev",
+      "file": "369119",
+      "offset": 0.096,
+      "cents": -700
+     },
+     "start": 0.35,
+     "length": 0.4,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.002,
+       1,
+       "db"
+      ],
+      [
+       0.4,
+       0
+      ]
+     ],
+     "gain_db": -6,
+     "filter": {
+      "type": "lowpass",
+      "cutoff": 2000,
+      "q": 0.7071
+     }
+    },
+    {
+     "source": {
+      "type": "sample",
+      "library": "fsd50k-dev",
+      "file": "369111",
+      "offset": 0.194,
+      "cents": -800
+     },
+     "start": 0.55,
+     "length": 0.4,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.002,
+       1,
+       "db"
+      ],
+      [
+       0.4,
+       0
+      ]
+     ],
+     "gain_db": -8,
+     "filter": {
+      "type": "lowpass",
+      "cutoff": 2000,
+      "q": 0.7071
+     }
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "pink"
+     },
+     "start": 0.0,
+     "length": 0.3,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.005,
+       1,
+       "db"
+      ],
+      [
+       0.3,
+       0
+      ]
+     ],
+     "gain_db": -4,
+     "filter": {
+      "type": "bandpass",
+      "cutoff": 500,
+      "q": 1.2
+     }
+    }
+   ],
+   "chain": {
+    "eq": {
+     "low_cut_hz": 26
+    },
+    "saturation": {
+     "drive": 0.35,
+     "mix": 0.5
+    },
+    "room": {
+     "size": 1.6,
+     "decay": 1.4,
+     "mix": 0.2
+    }
+   },
+   "variants": 1,
+   "style": false
+  },
+  {
+   "id": "bay_doors",
+   "category": "foley",
+   "notes": "The bay's doors closing: a heavy metal door sliding (recorded sliding metal door, FSD50K 208718, 4 semitones down, so slower and larger) and striking shut (recorded big metal door slam, FSD50K 406197) over a thump and a rumble, in the big hall. 3.1 s; the slam leads.",
+   "layers": [
+    {
+     "source": {
+      "type": "sample",
+      "library": "fsd50k-eval",
+      "file": "208718",
+      "offset": 2.0,
+      "cents": -400
+     },
+     "start": 0.0,
+     "length": 2.4,
+     "env": [
+      [
+       0,
+       0,
+       "cos"
+      ],
+      [
+       0.3,
+       1
+      ],
+      [
+       2.1,
+       1,
+       "cos"
+      ],
+      [
+       2.4,
+       0
+      ]
+     ],
+     "gain_db": -4,
+     "filter": {
+      "type": "highpass",
+      "cutoff": 80,
+      "q": 0.7071
+     }
+    },
+    {
+     "source": {
+      "type": "sample",
+      "library": "fsd50k-dev",
+      "file": "406197",
+      "offset": 0.305,
+      "cents": -200
+     },
+     "start": 2.2,
+     "length": 0.85,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.002,
+       1,
+       "db"
+      ],
+      [
+       0.85,
+       0
+      ]
+     ],
+     "filter": {
+      "type": "highpass",
+      "cutoff": 40,
+      "q": 0.7071
+     }
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "sine"
+     },
+     "start": 2.22,
+     "length": 0.7,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.003,
+       1,
+       "db"
+      ],
+      [
+       0.7,
+       0
+      ]
+     ],
+     "gain_db": -2,
+     "pitch": [
+      [
+       0,
+       65,
+       "exp"
+      ],
+      [
+       0.12,
+       30
+      ]
+     ]
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "brown"
+     },
+     "start": 2.22,
+     "length": 0.85,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.01,
+       1,
+       "db"
+      ],
+      [
+       0.85,
+       0
+      ]
+     ],
+     "gain_db": -6,
+     "filter": {
+      "type": "lowpass",
+      "cutoff": 180,
+      "q": 0.7071
+     }
+    }
+   ],
+   "chain": {
+    "eq": {
+     "low_cut_hz": 26
+    },
+    "room": {
+     "size": 1.6,
+     "decay": 1.4,
+     "mix": 0.18
+    },
+    "fade": {
+     "in": 0.0,
+     "out": 0.2
+    }
+   },
+   "variants": 1,
+   "style": false,
+   "peak_at": 2.24
+  },
+  {
+   "id": "bay_doors_open",
+   "category": "foley",
+   "notes": "The bay's doors opening: the seal letting go (a recorded hiss of gas, FSD50K 327534, low-passed), a motor's whine rising 90 to 180 Hz and the doors grinding open (the recorded sliding door, 5 semitones down). 2.6 s.",
+   "layers": [
+    {
+     "source": {
+      "type": "sample",
+      "library": "fsd50k-dev",
+      "file": "327534",
+      "offset": 3.0
+     },
+     "start": 0.0,
+     "length": 1.0,
+     "env": [
+      [
+       0,
+       0,
+       "cos"
+      ],
+      [
+       0.04,
+       1,
+       "db"
+      ],
+      [
+       1.0,
+       0
+      ]
+     ],
+     "gain_db": -10,
+     "filter": {
+      "type": "lowpass",
+      "cutoff": 3500,
+      "q": 0.7071
+     }
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "saw"
+     },
+     "start": 0.2,
+     "length": 2.3,
+     "pitch": [
+      [
+       0,
+       90,
+       "exp"
+      ],
+      [
+       1.0,
+       180
+      ],
+      [
+       2.3,
+       180
+      ]
+     ],
+     "env": [
+      [
+       0,
+       0,
+       "cos"
+      ],
+      [
+       0.4,
+       1
+      ],
+      [
+       1.9,
+       1,
+       "cos"
+      ],
+      [
+       2.3,
+       0
+      ]
+     ],
+     "gain_db": -16,
+     "filter": {
+      "type": "lowpass",
+      "cutoff": 800,
+      "q": 0.7071
+     }
+    },
+    {
+     "source": {
+      "type": "sample",
+      "library": "fsd50k-eval",
+      "file": "208718",
+      "offset": 1.6,
+      "cents": -500
+     },
+     "start": 0.4,
+     "length": 2.1,
+     "env": [
+      [
+       0,
+       0,
+       "cos"
+      ],
+      [
+       0.4,
+       1
+      ],
+      [
+       1.7,
+       1,
+       "cos"
+      ],
+      [
+       2.1,
+       0
+      ]
+     ],
+     "gain_db": -6,
+     "filter": {
+      "type": "highpass",
+      "cutoff": 80,
+      "q": 0.7071
+     }
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "brown"
+     },
+     "start": 0.3,
+     "length": 2.2,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.3,
+       1,
+       "db"
+      ],
+      [
+       2.2,
+       0
+      ]
+     ],
+     "gain_db": -8,
+     "filter": {
+      "type": "lowpass",
+      "cutoff": 150,
+      "q": 0.7071
+     }
+    }
+   ],
+   "chain": {
+    "eq": {
+     "low_cut_hz": 26
+    },
+    "room": {
+     "size": 1.6,
+     "decay": 1.4,
+     "mix": 0.18
+    }
+   },
+   "variants": 1,
+   "style": false
+  },
+  {
+   "id": "bay_turn",
+   "category": "foley",
+   "notes": "The ship turned on the bay's turntable: an old metal crank's squeak (recorded, FSD50K 395041, 7 semitones down), a gear's ratchet and a heavy clunk as it stops. 1.0 s.",
+   "layers": [
+    {
+     "source": {
+      "type": "sample",
+      "library": "fsd50k-dev",
+      "file": "395041",
+      "offset": 0.15,
+      "cents": -700
+     },
+     "start": 0.0,
+     "length": 0.75,
+     "env": [
+      [
+       0,
+       0,
+       "cos"
+      ],
+      [
+       0.05,
+       1
+      ],
+      [
+       0.6,
+       1,
+       "cos"
+      ],
+      [
+       0.75,
+       0
+      ]
+     ],
+     "gain_db": -6,
+     "filter": {
+      "type": "highpass",
+      "cutoff": 150,
+      "q": 0.7071
+     }
+    },
+    {
+     "source": {
+      "type": "sample",
+      "library": "fsd50k-dev",
+      "file": "386203",
+      "cents": -1000
+     },
+     "start": 0.2,
+     "length": 0.3,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.001,
+       1,
+       "db"
+      ],
+      [
+       0.3,
+       0
+      ]
+     ],
+     "gain_db": -10
+    },
+    {
+     "source": {
+      "type": "sample",
+      "library": "fsd50k-dev",
+      "file": "369119",
+      "offset": 0.096,
+      "cents": -800
+     },
+     "start": 0.72,
+     "length": 0.3,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.002,
+       1,
+       "db"
+      ],
+      [
+       0.3,
+       0
+      ]
+     ],
+     "gain_db": -4,
+     "filter": {
+      "type": "lowpass",
+      "cutoff": 1800,
+      "q": 0.7071
+     }
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "sine"
+     },
+     "start": 0.72,
+     "length": 0.3,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.003,
+       1,
+       "db"
+      ],
+      [
+       0.3,
+       0
+      ]
+     ],
+     "gain_db": -6,
+     "pitch": [
+      [
+       0,
+       80,
+       "exp"
+      ],
+      [
+       0.08,
+       36
+      ]
+     ]
+    }
+   ],
+   "chain": {
+    "eq": {
+     "low_cut_hz": 30
+    },
+    "room": {
+     "size": 1.6,
+     "decay": 1.2,
+     "mix": 0.16
+    }
+   },
+   "variants": 1,
+   "style": false,
+   "trim_db": -3.0
+  },
+  {
+   "id": "drive_spin_up",
+   "category": "scifi",
+   "notes": "The spindrive spinning up: a clank of the coils engaging, then the note climbing 49 to 147 Hz in 2.55 s, fast at first, the throb coming in; the last 0.45 s is the steady note, so it runs into the loop. 3.0 s.",
+   "layers": [
+    {
+     "source": {
+      "type": "sample",
+      "library": "fsd50k-dev",
+      "file": "369119",
+      "offset": 0.096,
+      "cents": -900
+     },
+     "start": 0.0,
+     "length": 0.4,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.002,
+       1,
+       "db"
+      ],
+      [
+       0.4,
+       0
+      ]
+     ],
+     "gain_db": -8,
+     "filter": {
+      "type": "lowpass",
+      "cutoff": 1500,
+      "q": 0.7071
+     }
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "saw"
+     },
+     "start": 0.0,
+     "length": 3.0,
+     "pitch": [
+      [
+       0,
+       49.0,
+       "exp"
+      ],
+      [
+       0.9,
+       98.0,
+       "exp"
+      ],
+      [
+       2.55,
+       147.0
+      ],
+      [
+       3.0,
+       147.0
+      ]
+     ],
+     "env": [
+      [
+       0,
+       0,
+       "cos"
+      ],
+      [
+       0.25,
+       0.5
+      ],
+      [
+       2.4,
+       1.0,
+       "cos"
+      ],
+      [
+       3.0,
+       1.0
+      ]
+     ],
+     "gain_db": -10,
+     "filter": {
+      "type": "lowpass",
+      "cutoff": 900,
+      "q": 0.7071
+     },
+     "tremolo": {
+      "rate_hz": 4,
+      "depth": 0.25
+     }
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "sine"
+     },
+     "start": 0.0,
+     "length": 3.0,
+     "pitch": [
+      [
+       0,
+       24.5,
+       "exp"
+      ],
+      [
+       0.9,
+       49.0,
+       "exp"
+      ],
+      [
+       2.55,
+       73.5
+      ],
+      [
+       3.0,
+       73.5
+      ]
+     ],
+     "env": [
+      [
+       0,
+       0,
+       "cos"
+      ],
+      [
+       0.25,
+       0.5
+      ],
+      [
+       2.4,
+       1.0,
+       "cos"
+      ],
+      [
+       3.0,
+       1.0
+      ]
+     ],
+     "gain_db": -6
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "pink"
+     },
+     "start": 0.0,
+     "length": 3.0,
+     "env": [
+      [
+       0,
+       0,
+       "cos"
+      ],
+      [
+       0.25,
+       0.5
+      ],
+      [
+       2.4,
+       1.0,
+       "cos"
+      ],
+      [
+       3.0,
+       1.0
+      ]
+     ],
+     "gain_db": -8,
+     "filter": {
+      "type": "bandpass",
+      "cutoff": 700,
+      "q": 1.2
+     }
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "triangle"
+     },
+     "start": 0.0,
+     "length": 3.0,
+     "pitch": [
+      [
+       0,
+       49.166666666666664,
+       "exp"
+      ],
+      [
+       0.9,
+       98.33333333333333,
+       "exp"
+      ],
+      [
+       2.55,
+       147.5
+      ],
+      [
+       3.0,
+       147.5
+      ]
+     ],
+     "env": [
+      [
+       0,
+       0,
+       "cos"
+      ],
+      [
+       0.25,
+       0.5
+      ],
+      [
+       2.4,
+       1.0,
+       "cos"
+      ],
+      [
+       3.0,
+       1.0
+      ]
+     ],
+     "gain_db": -14
+    }
+   ],
+   "chain": {
+    "eq": {
+     "low_cut_hz": 30
+    },
+    "saturation": {
+     "drive": 0.2,
+     "mix": 0.4
+    }
+   },
+   "variants": 1,
+   "style": false,
+   "trim_db": -3.0
+  },
+  {
+   "id": "drive_loop",
+   "category": "scifi",
+   "notes": "The spindrive running: a heavy mass spinning, its note on 147 Hz (D3) with the octave below, a second voice 0.5 Hz sharp that makes it swell once a second, a 4 Hz throb and a band of noise. A 2.0 s loop; mono (the drive is the tug's own).",
+   "layers": [
+    {
+     "source": {
+      "type": "osc",
+      "wave": "saw"
+     },
+     "start": 0.0,
+     "length": 2.0,
+     "pitch": 147.0,
+     "gain_db": -10,
+     "filter": {
+      "type": "lowpass",
+      "cutoff": 900,
+      "q": 0.7071
+     },
+     "tremolo": {
+      "rate_hz": 4,
+      "depth": 0.25
+     }
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "sine"
+     },
+     "start": 0.0,
+     "length": 2.0,
+     "pitch": 73.5,
+     "gain_db": -6
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "pink"
+     },
+     "start": 0.0,
+     "length": 2.0,
+     "gain_db": -8,
+     "filter": {
+      "type": "bandpass",
+      "cutoff": 700,
+      "q": 1.2
+     }
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "triangle"
+     },
+     "start": 0.0,
+     "length": 2.0,
+     "pitch": 147.5,
+     "gain_db": -14
+    }
+   ],
+   "chain": {
+    "eq": {
+     "low_cut_hz": 30
+    },
+    "saturation": {
+     "drive": 0.2,
+     "mix": 0.4
+    }
+   },
+   "use": "loop",
+   "loop": {
+    "seconds": 2.0
+   },
+   "variants": 1,
+   "style": false,
+   "trim_db": -3.0
+  },
+  {
+   "id": "drive_spin_down",
+   "category": "scifi",
+   "notes": "The spindrive running down: from the steady note, the pitch falls to 56 Hz, slowly at first, and the loudness to nothing. 1.8 s.",
+   "layers": [
+    {
+     "source": {
+      "type": "osc",
+      "wave": "saw"
+     },
+     "start": 0.0,
+     "length": 1.8,
+     "pitch": [
+      [
+       0,
+       147.0,
+       "exp"
+      ],
+      [
+       0.5,
+       130.0,
+       "exp"
+      ],
+      [
+       1.8,
+       56.0
+      ]
+     ],
+     "env": [
+      [
+       0,
+       1.0
+      ],
+      [
+       0.4,
+       0.85,
+       "cos"
+      ],
+      [
+       1.8,
+       0
+      ]
+     ],
+     "gain_db": -10,
+     "filter": {
+      "type": "lowpass",
+      "cutoff": 900,
+      "q": 0.7071
+     },
+     "tremolo": {
+      "rate_hz": 4,
+      "depth": 0.25
+     }
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "sine"
+     },
+     "start": 0.0,
+     "length": 1.8,
+     "pitch": [
+      [
+       0,
+       73.5,
+       "exp"
+      ],
+      [
+       0.5,
+       65.0,
+       "exp"
+      ],
+      [
+       1.8,
+       28.0
+      ]
+     ],
+     "env": [
+      [
+       0,
+       1.0
+      ],
+      [
+       0.4,
+       0.85,
+       "cos"
+      ],
+      [
+       1.8,
+       0
+      ]
+     ],
+     "gain_db": -6
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "pink"
+     },
+     "start": 0.0,
+     "length": 1.8,
+     "env": [
+      [
+       0,
+       1.0
+      ],
+      [
+       0.4,
+       0.85,
+       "cos"
+      ],
+      [
+       1.8,
+       0
+      ]
+     ],
+     "gain_db": -8,
+     "filter": {
+      "type": "bandpass",
+      "cutoff": 700,
+      "q": 1.2
+     }
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "triangle"
+     },
+     "start": 0.0,
+     "length": 1.8,
+     "pitch": [
+      [
+       0,
+       147.5,
+       "exp"
+      ],
+      [
+       0.5,
+       130.4421768707483,
+       "exp"
+      ],
+      [
+       1.8,
+       56.19047619047619
+      ]
+     ],
+     "env": [
+      [
+       0,
+       1.0
+      ],
+      [
+       0.4,
+       0.85,
+       "cos"
+      ],
+      [
+       1.8,
+       0
+      ]
+     ],
+     "gain_db": -14
+    }
+   ],
+   "chain": {
+    "eq": {
+     "low_cut_hz": 30
+    },
+    "saturation": {
+     "drive": 0.2,
+     "mix": 0.4
+    }
+   },
+   "variants": 1,
+   "style": false,
+   "trim_db": -3.0
+  },
+  {
+   "id": "drive_journey",
+   "category": "scifi",
+   "notes": "For listening only (not shipped): a whole journey as the cockpit plays it, the spin-up, two turns of the steady note and the spin-down, drawn as one sound from the same voice.",
+   "layers": [
+    {
+     "source": {
+      "type": "sample",
+      "library": "fsd50k-dev",
+      "file": "369119",
+      "offset": 0.096,
+      "cents": -900
+     },
+     "start": 0.0,
+     "length": 0.4,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.002,
+       1,
+       "db"
+      ],
+      [
+       0.4,
+       0
+      ]
+     ],
+     "gain_db": -8,
+     "filter": {
+      "type": "lowpass",
+      "cutoff": 1500,
+      "q": 0.7071
+     }
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "saw"
+     },
+     "start": 0.0,
+     "length": 8.8,
+     "pitch": [
+      [
+       0,
+       49.0,
+       "exp"
+      ],
+      [
+       0.9,
+       98.0,
+       "exp"
+      ],
+      [
+       2.55,
+       147.0
+      ],
+      [
+       7.0,
+       147.0,
+       "exp"
+      ],
+      [
+       7.5,
+       130.0,
+       "exp"
+      ],
+      [
+       8.8,
+       56.0
+      ]
+     ],
+     "env": [
+      [
+       0,
+       0,
+       "cos"
+      ],
+      [
+       0.25,
+       0.5
+      ],
+      [
+       2.4,
+       1.0,
+       "cos"
+      ],
+      [
+       7.0,
+       1.0
+      ],
+      [
+       7.4,
+       0.85,
+       "cos"
+      ],
+      [
+       8.8,
+       0
+      ]
+     ],
+     "gain_db": -10,
+     "filter": {
+      "type": "lowpass",
+      "cutoff": 900,
+      "q": 0.7071
+     },
+     "tremolo": {
+      "rate_hz": 4,
+      "depth": 0.25
+     }
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "sine"
+     },
+     "start": 0.0,
+     "length": 8.8,
+     "pitch": [
+      [
+       0,
+       24.5,
+       "exp"
+      ],
+      [
+       0.9,
+       49.0,
+       "exp"
+      ],
+      [
+       2.55,
+       73.5
+      ],
+      [
+       7.0,
+       73.5,
+       "exp"
+      ],
+      [
+       7.5,
+       65.0,
+       "exp"
+      ],
+      [
+       8.8,
+       28.0
+      ]
+     ],
+     "env": [
+      [
+       0,
+       0,
+       "cos"
+      ],
+      [
+       0.25,
+       0.5
+      ],
+      [
+       2.4,
+       1.0,
+       "cos"
+      ],
+      [
+       7.0,
+       1.0
+      ],
+      [
+       7.4,
+       0.85,
+       "cos"
+      ],
+      [
+       8.8,
+       0
+      ]
+     ],
+     "gain_db": -6
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "pink"
+     },
+     "start": 0.0,
+     "length": 8.8,
+     "env": [
+      [
+       0,
+       0,
+       "cos"
+      ],
+      [
+       0.25,
+       0.5
+      ],
+      [
+       2.4,
+       1.0,
+       "cos"
+      ],
+      [
+       7.0,
+       1.0
+      ],
+      [
+       7.4,
+       0.85,
+       "cos"
+      ],
+      [
+       8.8,
+       0
+      ]
+     ],
+     "gain_db": -8,
+     "filter": {
+      "type": "bandpass",
+      "cutoff": 700,
+      "q": 1.2
+     }
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "triangle"
+     },
+     "start": 0.0,
+     "length": 8.8,
+     "pitch": [
+      [
+       0,
+       49.166666666666664,
+       "exp"
+      ],
+      [
+       0.9,
+       98.33333333333333,
+       "exp"
+      ],
+      [
+       2.55,
+       147.5
+      ],
+      [
+       7.0,
+       147.5,
+       "exp"
+      ],
+      [
+       7.5,
+       130.4421768707483,
+       "exp"
+      ],
+      [
+       8.8,
+       56.19047619047619
+      ]
+     ],
+     "env": [
+      [
+       0,
+       0,
+       "cos"
+      ],
+      [
+       0.25,
+       0.5
+      ],
+      [
+       2.4,
+       1.0,
+       "cos"
+      ],
+      [
+       7.0,
+       1.0
+      ],
+      [
+       7.4,
+       0.85,
+       "cos"
+      ],
+      [
+       8.8,
+       0
+      ]
+     ],
+     "gain_db": -14
+    }
+   ],
+   "chain": {
+    "eq": {
+     "low_cut_hz": 30
+    },
+    "saturation": {
+     "drive": 0.2,
+     "mix": 0.4
+    }
+   },
+   "variants": 1,
+   "style": false,
+   "trim_db": -3.0
+  },
+  {
+   "id": "ship_hum_loop",
+   "category": "scifi",
+   "notes": "The tug's engines held (for a cockpit that starts and stops the hum as a voice, as it does the drive's): the low roar of ship_hum as a 6 s loop.",
+   "layers": [
+    {
+     "source": {
+      "type": "osc",
+      "wave": "saw"
+     },
+     "start": 0.0,
+     "length": 6.0,
+     "pitch": 55.0,
+     "gain_db": -8,
+     "filter": {
+      "type": "lowpass",
+      "cutoff": 320,
+      "q": 0.7071
+     },
+     "tremolo": {
+      "rate_hz": 7,
+      "depth": 0.25
+     }
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "triangle"
+     },
+     "start": 0.0,
+     "length": 6.0,
+     "pitch": 110.0,
+     "gain_db": -16
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "brown"
+     },
+     "start": 0.0,
+     "length": 6.0,
+     "gain_db": -2,
+     "filter": {
+      "type": "lowpass",
+      "cutoff": 260,
+      "q": 0.7071
+     }
+    }
+   ],
+   "chain": {
+    "eq": {
+     "low_cut_hz": 28
+    },
+    "saturation": {
+     "drive": 0.35,
+     "mix": 0.6
+    }
+   },
+   "use": "loop",
+   "loop": {
+    "seconds": 6.0
+   },
+   "variants": 1,
+   "style": false,
+   "trim_db": -6.0
+  },
+  {
+   "id": "craft_hum_loop",
+   "category": "scifi",
+   "notes": "A drone's engine held (for a cockpit that can start and stop it): craft_hum as a 4 s loop.",
+   "layers": [
+    {
+     "source": {
+      "type": "osc",
+      "wave": "pulse",
+      "duty": 0.3
+     },
+     "start": 0.0,
+     "length": 4.0,
+     "pitch": 110.0,
+     "gain_db": -10,
+     "filter": {
+      "type": "lowpass",
+      "cutoff": 900,
+      "q": 0.7071
+     }
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "sine"
+     },
+     "start": 0.0,
+     "length": 4.0,
+     "pitch": 1100.0,
+     "gain_db": -22,
+     "vibrato": {
+      "rate_hz": 5,
+      "depth_cents": 8
+     }
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "pink"
+     },
+     "start": 0.0,
+     "length": 4.0,
+     "gain_db": -12,
+     "filter": {
+      "type": "bandpass",
+      "cutoff": 800,
+      "q": 0.8
+     }
+    }
+   ],
+   "chain": {
+    "eq": {
+     "low_cut_hz": 60
+    }
+   },
+   "use": "loop",
+   "loop": {
+    "seconds": 4.0
+   },
+   "variants": 1,
+   "style": false,
+   "trim_db": -7.0
+  },
+  {
+   "id": "amb_engine_room",
+   "category": "ambience",
+   "notes": "The engine room's air (no cue yet; see the notes): the three vent fans (a recorded extractor fan, FSD50K 219488, two crossfaded pairs panned apart, one a tone lower), the drive's frame humming on D (49 and 98 Hz) under them, and the hull creaking now and then. A 12 s stereo loop, quiet under the music.",
+   "layers": [
+    {
+     "source": {
+      "type": "sample",
+      "library": "fsd50k-dev",
+      "file": "219488",
+      "offset": 2.6
+     },
+     "start": 0.0,
+     "length": 7.0,
+     "env": [
+      [
+       0.0,
+       0.0
+      ],
+      [
+       0.125,
+       0.19509
+      ],
+      [
+       0.25,
+       0.38268
+      ],
+      [
+       0.375,
+       0.55557
+      ],
+      [
+       0.5,
+       0.70711
+      ],
+      [
+       0.625,
+       0.83147
+      ],
+      [
+       0.75,
+       0.92388
+      ],
+      [
+       0.875,
+       0.98079
+      ],
+      [
+       1.0,
+       1.0
+      ],
+      [
+       6.0,
+       1.0
+      ],
+      [
+       6.125,
+       0.98079
+      ],
+      [
+       6.25,
+       0.92388
+      ],
+      [
+       6.375,
+       0.83147
+      ],
+      [
+       6.5,
+       0.70711
+      ],
+      [
+       6.625,
+       0.55557
+      ],
+      [
+       6.75,
+       0.38268
+      ],
+      [
+       6.875,
+       0.19509
+      ],
+      [
+       7.0,
+       0
+      ]
+     ],
+     "gain_db": -4,
+     "filter": {
+      "type": "lowpass",
+      "cutoff": 3000,
+      "q": 0.7071
+     },
+     "pan": -0.5
+    },
+    {
+     "source": {
+      "type": "sample",
+      "library": "fsd50k-dev",
+      "file": "219488",
+      "offset": 4.6
+     },
+     "start": 6.0,
+     "length": 7.0,
+     "env": [
+      [
+       0.0,
+       0.0
+      ],
+      [
+       0.125,
+       0.19509
+      ],
+      [
+       0.25,
+       0.38268
+      ],
+      [
+       0.375,
+       0.55557
+      ],
+      [
+       0.5,
+       0.70711
+      ],
+      [
+       0.625,
+       0.83147
+      ],
+      [
+       0.75,
+       0.92388
+      ],
+      [
+       0.875,
+       0.98079
+      ],
+      [
+       1.0,
+       1.0
+      ],
+      [
+       6.0,
+       1.0
+      ],
+      [
+       6.125,
+       0.98079
+      ],
+      [
+       6.25,
+       0.92388
+      ],
+      [
+       6.375,
+       0.83147
+      ],
+      [
+       6.5,
+       0.70711
+      ],
+      [
+       6.625,
+       0.55557
+      ],
+      [
+       6.75,
+       0.38268
+      ],
+      [
+       6.875,
+       0.19509
+      ],
+      [
+       7.0,
+       0
+      ]
+     ],
+     "gain_db": -4,
+     "filter": {
+      "type": "lowpass",
+      "cutoff": 3000,
+      "q": 0.7071
+     },
+     "pan": -0.5
+    },
+    {
+     "source": {
+      "type": "sample",
+      "library": "fsd50k-dev",
+      "file": "219488",
+      "offset": 3.1,
+      "cents": -200
+     },
+     "start": 0.0,
+     "length": 7.0,
+     "env": [
+      [
+       0.0,
+       0.0
+      ],
+      [
+       0.125,
+       0.19509
+      ],
+      [
+       0.25,
+       0.38268
+      ],
+      [
+       0.375,
+       0.55557
+      ],
+      [
+       0.5,
+       0.70711
+      ],
+      [
+       0.625,
+       0.83147
+      ],
+      [
+       0.75,
+       0.92388
+      ],
+      [
+       0.875,
+       0.98079
+      ],
+      [
+       1.0,
+       1.0
+      ],
+      [
+       6.0,
+       1.0
+      ],
+      [
+       6.125,
+       0.98079
+      ],
+      [
+       6.25,
+       0.92388
+      ],
+      [
+       6.375,
+       0.83147
+      ],
+      [
+       6.5,
+       0.70711
+      ],
+      [
+       6.625,
+       0.55557
+      ],
+      [
+       6.75,
+       0.38268
+      ],
+      [
+       6.875,
+       0.19509
+      ],
+      [
+       7.0,
+       0
+      ]
+     ],
+     "gain_db": -5,
+     "filter": {
+      "type": "lowpass",
+      "cutoff": 2600,
+      "q": 0.7071
+     },
+     "pan": 0.5
+    },
+    {
+     "source": {
+      "type": "sample",
+      "library": "fsd50k-dev",
+      "file": "219488",
+      "offset": 5.2,
+      "cents": -200
+     },
+     "start": 6.0,
+     "length": 7.0,
+     "env": [
+      [
+       0.0,
+       0.0
+      ],
+      [
+       0.125,
+       0.19509
+      ],
+      [
+       0.25,
+       0.38268
+      ],
+      [
+       0.375,
+       0.55557
+      ],
+      [
+       0.5,
+       0.70711
+      ],
+      [
+       0.625,
+       0.83147
+      ],
+      [
+       0.75,
+       0.92388
+      ],
+      [
+       0.875,
+       0.98079
+      ],
+      [
+       1.0,
+       1.0
+      ],
+      [
+       6.0,
+       1.0
+      ],
+      [
+       6.125,
+       0.98079
+      ],
+      [
+       6.25,
+       0.92388
+      ],
+      [
+       6.375,
+       0.83147
+      ],
+      [
+       6.5,
+       0.70711
+      ],
+      [
+       6.625,
+       0.55557
+      ],
+      [
+       6.75,
+       0.38268
+      ],
+      [
+       6.875,
+       0.19509
+      ],
+      [
+       7.0,
+       0
+      ]
+     ],
+     "gain_db": -5,
+     "filter": {
+      "type": "lowpass",
+      "cutoff": 2600,
+      "q": 0.7071
+     },
+     "pan": 0.5
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "sine"
+     },
+     "start": 0.0,
+     "length": 12.0,
+     "pitch": 49.0,
+     "gain_db": -14
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "triangle"
+     },
+     "start": 0.0,
+     "length": 12.0,
+     "pitch": 98.0,
+     "gain_db": -22
+    },
+    {
+     "source": {
+      "type": "sample",
+      "library": "fsd50k-dev",
+      "file": "273466",
+      "offset": 3.3,
+      "cents": -1200
+     },
+     "start": 2.5,
+     "length": 1.2,
+     "env": [
+      [
+       0,
+       0,
+       "cos"
+      ],
+      [
+       0.2,
+       1
+      ],
+      [
+       0.7999999999999999,
+       1,
+       "cos"
+      ],
+      [
+       1.2,
+       0
+      ]
+     ],
+     "gain_db": 6,
+     "filter": {
+      "type": "bandpass",
+      "cutoff": 450,
+      "q": 0.6
+     },
+     "pan": -0.3
+    },
+    {
+     "source": {
+      "type": "sample",
+      "library": "fsd50k-dev",
+      "file": "273466",
+      "offset": 3.5,
+      "cents": -1000
+     },
+     "start": 8.2,
+     "length": 1.2,
+     "env": [
+      [
+       0,
+       0,
+       "cos"
+      ],
+      [
+       0.2,
+       1
+      ],
+      [
+       0.7999999999999999,
+       1,
+       "cos"
+      ],
+      [
+       1.2,
+       0
+      ]
+     ],
+     "gain_db": 4,
+     "filter": {
+      "type": "bandpass",
+      "cutoff": 450,
+      "q": 0.6
+     },
+     "pan": 0.4
+    }
+   ],
+   "chain": {
+    "eq": {
+     "low_cut_hz": 30
+    }
+   },
+   "use": "loop",
+   "loop": {
+    "seconds": 12.0
+   },
+   "channels": 2,
+   "variants": 1,
+   "style": false,
+   "trim_db": -14.0,
+   "vary": {
+    "scatter_s": 1.0
+   }
+  },
+  {
+   "id": "amb_bay",
+   "category": "ambience",
+   "notes": "The home bay (no cue yet): a big cold hall, low air moving (wind from 120 Hz, slow gusts, two independent sides), a deep rumble, and far metal settling: hull creaks and a far clank in a long room. A 16 s stereo loop.",
+   "layers": [
+    {
+     "source": {
+      "type": "noise",
+      "color": "brown"
+     },
+     "start": 0.0,
+     "length": 16.0,
+     "gain_db": -6,
+     "filter": {
+      "type": "lowpass",
+      "cutoff": 180,
+      "q": 0.7071
+     },
+     "spread": 0.8
+    },
+    {
+     "source": {
+      "type": "wind",
+      "band_hz": 120,
+      "turbulence": 0.25,
+      "gust_hz": 0.15
+     },
+     "start": 0,
+     "length": 16.0,
+     "filter": {
+      "type": "lowpass",
+      "cutoff": 1200,
+      "q": 0.7071
+     },
+     "gain_db": -10,
+     "spread": 1.0
+    },
+    {
+     "source": {
+      "type": "sample",
+      "library": "fsd50k-dev",
+      "file": "273466",
+      "offset": 3.3,
+      "cents": -1200
+     },
+     "start": 3.0,
+     "length": 1.2,
+     "env": [
+      [
+       0,
+       0,
+       "cos"
+      ],
+      [
+       0.2,
+       1
+      ],
+      [
+       0.7999999999999999,
+       1,
+       "cos"
+      ],
+      [
+       1.2,
+       0
+      ]
+     ],
+     "gain_db": 8,
+     "filter": {
+      "type": "bandpass",
+      "cutoff": 450,
+      "q": 0.6
+     },
+     "pan": -0.6
+    },
+    {
+     "source": {
+      "type": "sample",
+      "library": "fsd50k-dev",
+      "file": "273466",
+      "offset": 3.5,
+      "cents": -1400
+     },
+     "start": 11.0,
+     "length": 1.2,
+     "env": [
+      [
+       0,
+       0,
+       "cos"
+      ],
+      [
+       0.2,
+       1
+      ],
+      [
+       0.7999999999999999,
+       1,
+       "cos"
+      ],
+      [
+       1.2,
+       0
+      ]
+     ],
+     "gain_db": 6,
+     "filter": {
+      "type": "bandpass",
+      "cutoff": 450,
+      "q": 0.6
+     },
+     "pan": 0.5
+    },
+    {
+     "source": {
+      "type": "sample",
+      "library": "fsd50k-dev",
+      "file": "369119",
+      "offset": 0.096,
+      "cents": -900
+     },
+     "start": 7.5,
+     "length": 0.5,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.002,
+       1,
+       "db"
+      ],
+      [
+       0.5,
+       0
+      ]
+     ],
+     "gain_db": -2,
+     "filter": {
+      "type": "lowpass",
+      "cutoff": 1200,
+      "q": 0.7071
+     },
+     "pan": 0.2
+    }
+   ],
+   "chain": {
+    "eq": {
+     "low_cut_hz": 25
+    },
+    "room": {
+     "size": 2.2,
+     "decay": 2.2,
+     "mix": 0.3
+    }
+   },
+   "use": "loop",
+   "loop": {
+    "seconds": 16.0
+   },
+   "channels": 2,
+   "variants": 1,
+   "style": false,
+   "trim_db": -15.0,
+   "vary": {
+    "scatter_s": 1.5
+   }
+  },
+  {
+   "id": "amb_cockpit",
+   "category": "ambience",
+   "notes": "The tug's cabin in flight (no cue yet): air through the cabin (pink noise under 1.2 kHz, two sides), the life support's faint hum on A1 and A2 with a slow swell, and the hull ticking in the cold now and then. A 16 s stereo loop, the quietest bed.",
+   "layers": [
+    {
+     "source": {
+      "type": "noise",
+      "color": "pink"
+     },
+     "start": 0.0,
+     "length": 16.0,
+     "gain_db": -10,
+     "filter": {
+      "type": "lowpass",
+      "cutoff": 1200,
+      "q": 0.7071
+     },
+     "spread": 1.0
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "sine"
+     },
+     "start": 0.0,
+     "length": 16.0,
+     "pitch": 55.0,
+     "gain_db": -16,
+     "tremolo": {
+      "rate_hz": 0.25,
+      "depth": 0.3
+     }
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "triangle"
+     },
+     "start": 0.0,
+     "length": 16.0,
+     "pitch": 110.0,
+     "gain_db": -26
+    },
+    {
+     "source": {
+      "type": "sample",
+      "library": "fsd50k-dev",
+      "file": "386203",
+      "cents": -1200
+     },
+     "start": 4.2,
+     "length": 0.08,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.001,
+       1,
+       "db"
+      ],
+      [
+       0.08,
+       0
+      ]
+     ],
+     "gain_db": 8,
+     "filter": {
+      "type": "highpass",
+      "cutoff": 600,
+      "q": 0.7071
+     },
+     "pan": -0.4
+    },
+    {
+     "source": {
+      "type": "sample",
+      "library": "fsd50k-dev",
+      "file": "386203",
+      "offset": 0.038,
+      "cents": -1400
+     },
+     "start": 10.6,
+     "length": 0.08,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.001,
+       1,
+       "db"
+      ],
+      [
+       0.08,
+       0
+      ]
+     ],
+     "gain_db": 6,
+     "filter": {
+      "type": "highpass",
+      "cutoff": 600,
+      "q": 0.7071
+     },
+     "pan": 0.5
+    },
+    {
+     "source": {
+      "type": "sample",
+      "library": "fsd50k-dev",
+      "file": "273466",
+      "offset": 3.3,
+      "cents": -1500
+     },
+     "start": 13.0,
+     "length": 1.2,
+     "env": [
+      [
+       0,
+       0,
+       "cos"
+      ],
+      [
+       0.2,
+       1
+      ],
+      [
+       0.7999999999999999,
+       1,
+       "cos"
+      ],
+      [
+       1.2,
+       0
+      ]
+     ],
+     "gain_db": 4,
+     "filter": {
+      "type": "bandpass",
+      "cutoff": 450,
+      "q": 0.6
+     },
+     "pan": 0.1
+    }
+   ],
+   "chain": {
+    "eq": {
+     "low_cut_hz": 30
+    }
+   },
+   "use": "loop",
+   "loop": {
+    "seconds": 16.0
+   },
+   "channels": 2,
+   "variants": 1,
+   "style": false,
+   "trim_db": -16.0,
+   "vary": {
+    "scatter_s": 1.0
+   }
+  }
+ ],
+ "flows": [
+  {
+   "name": "a fight",
+   "sounds": [
+    "lance",
+    "hit_given",
+    "blaster",
+    "blaster",
+    "hit_taken",
+    "gun_ready",
+    "lance",
+    "hit_given",
+    "explosion"
+   ],
+   "gap": 0.15
+  },
+  {
+   "name": "a ram",
+   "sounds": [
+    "bump",
+    "bump_heavy",
+    "hit_taken",
+    "system_damaged"
+   ],
+   "gap": 0.3
+  },
+  {
+   "name": "menus",
+   "sounds": [
+    "menu_move",
+    "menu_move",
+    "menu_move",
+    "menu_confirm",
+    "ui_refused"
+   ],
+   "gap": 0.12
+  },
+  {
+   "name": "engines",
+   "sounds": [
+    "ship_engines_start",
+    "ship_hum",
+    "launch",
+    "craft_engines_start",
+    "craft_hum"
+   ],
+   "gap": 0.1
+  },
+  {
+   "name": "trade",
+   "sounds": [
+    "hail",
+    "menu_confirm",
+    "deal"
+   ],
+   "gap": 0.3
+  },
+  {
+   "name": "home",
+   "sounds": [
+    "bay_arrival",
+    "bay_turn",
+    "bay_doors",
+    "bay_doors_open"
+   ],
+   "gap": 0.3
+  }
+ ],
+ "notes": "The Long Ebb (a Starspeed game): its effects redesigned and its missing cockpit, bay, chart and menu sounds added, 2026-12-12. A worn salvage tug in a cold, thin, patched-together world: heavy, mechanical, dull metal; weight unpitched; metal damped soon; nothing bell-like but the radio. Recordings are FSD50K's CC0 field recordings only, layered under synthesis. The game's mixer resamples every recording to its output rate (44.1 kHz by default) by straight lines, keeps 16 bits and plays a mono file on both sides with no position; it has no random choice among variants, so one variant ships. Loudness: one set at -16 LUFS (loudest 200 ms) with trims; the cue volumes of the game's cues.json set the in-game balance on top.",
+ "variants": 3,
+ "seed": 1207,
+ "style": {
+  "space": {
+   "size": 0.5,
+   "decay": 0.45,
+   "mix": 0.1
+  },
+  "tilt_db": -2.0
+ },
+ "level": {
+  "mode": "match",
+  "ceiling_dbtp": -1,
+  "limit_db": 6,
+  "target_lufs": -16
+ }
+}

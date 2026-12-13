@@ -1,7 +1,11 @@
 #!/usr/bin/env python3
-"""Writes the game's sound effects into audio/*.wav: 22,050 Hz, mono, 16 bit.
+"""Writes the game's earlier sound effects: 22,050 Hz, mono, 16 bit.
 
-    python3 tools/sfx.py [name ...] [--out directory]
+    python3 tools/sfx.py [name ...] --out directory
+
+Retired: the effects the game ships are made from tools/sfx_design/ (see tools/audio.md). This script still
+writes the earlier set, the one the redesign replaced, for comparison, but only into a directory given with
+`--out`: it no longer writes into audio/, where its files would replace the shipped ones and fail the ledger.
 
 Each is built from sines and from noise of a fixed seed, shaped by envelopes and simple
 filters, then set to a peak of -6 dB of full scale with short fades at both ends. The four
@@ -19,7 +23,7 @@ import wave
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-DEFAULT_OUT = os.path.join(HERE, "..", "audio")
+EARLIER_NOT_HERE = os.path.join(HERE, "..", "audio")   # (where the shipped effects are)
 
 RATE = 22050
 PEAK_DB = -6.0
@@ -395,11 +399,16 @@ def finished(signal):
 
 def main(argv):
     arguments = argv[1:]
-    out = DEFAULT_OUT
-    if "--out" in arguments:
-        at = arguments.index("--out")
-        out = arguments[at + 1]
-        del arguments[at:at + 2]
+    if "--out" not in arguments:
+        print("tools/sfx.py makes the earlier effects, which the game no longer ships: give --out a directory "
+              "of its own (tools/sfx_design/ makes the shipped ones)", file=sys.stderr)
+        return 2
+    at = arguments.index("--out")
+    out = arguments[at + 1]
+    del arguments[at:at + 2]
+    if os.path.realpath(out) == os.path.realpath(EARLIER_NOT_HERE):
+        print("not into audio/: the shipped effects are there", file=sys.stderr)
+        return 2
     names = arguments or list(EFFECTS) + list(DRIVE)
     os.makedirs(out, exist_ok=True)
     for name in names:

@@ -1,107 +1,149 @@
 # Sounds and music: how they are made
 
-Everything here is written by the scripts beside this file, from numbers in those scripts. Nothing is recorded,
-sampled or taken from elsewhere. All of it is CC0 1.0. The files and their hashes are in `ledger/audio.toml`.
+The tune, its MIDI file and its bank are written by the scripts beside this file, from numbers in those scripts:
+nothing in them is recorded or sampled. The effects (`audio/*.wav` but `ebb.wav`) are designed in
+`tools/sfx_design/` and rendered with the sound-effects skill (owoevan-dev/sfx-skill, 0.5.0): most of each is
+synthesis (oscillators, FM, noise, struck modes, filters, envelopes), and some layer field recordings under the
+synthesis, all of them CC0 recordings of FSD50K from Freesound (see *The recordings* below for which, and in which
+effects). All of it is CC0 1.0. The files and their hashes are in `ledger/audio.toml`, which names each effect's
+recordings too.
 
 ## Rebuilding
 
 From this game's directory:
 
-    python3 tools/sfx.py                  # audio/<effect>.wav, the effects and the drive's four sounds
-                                          # (or name the ones wanted)
-    python3 tools/bank.py                 # music/ebb.sf2
-    python3 tools/tune.py                 # music/ebb.mid
-    python3 tools/tune.py --render        # audio/ebb.wav
-    python3 tools/tune.py --check         # the tune's rules and note counts
-    python3 tools/bank.py --check         # the bank against a careful reader's rules
-    python3 tools/check_levels.py         # measures audio/*.wav and checks form, loudness and the drive's joins
-    python3 tools/check_ledger_audio.py   # hashes, unlisted files, the cues fragment's paths
+    python3 tools/sfx_design/ship.py RENDER   # audio/<effect>.wav from a render of tools/sfx_design/project.json
+                                              # (how to render it: tools/sfx_design/README.md)
+    python3 tools/bank.py                     # music/ebb.sf2
+    python3 tools/tune.py                     # music/ebb.mid
+    python3 tools/tune.py --render            # audio/ebb.wav
+    python3 tools/tune.py --check             # the tune's rules and note counts
+    python3 tools/bank.py --check             # the bank against a careful reader's rules
+    python3 tools/check_levels.py             # measures audio/*.wav and checks form, loudness and the drive's joins
+    python3 tools/check_ledger_audio.py       # hashes, unlisted files, the cues fragment's paths
 
-`bank.py` and the MIDI file of `tune.py` need only Python's standard library; `sfx.py`, `tune.py --render` and
-`check_levels.py` need numpy. Each script writes the same bytes on every run (the noise is a mixing of the frame's
-number with a fixed seed, not a library's generator). Another machine's mathematics library could differ in a last
-bit of a sine; if a rebuilt file's hash differs there, compare by ear and by `check_levels.py` before trusting it.
-After changing an output, run `python3 tools/check_ledger_audio.py --update`. The test `long_ebb.sound_levels`
-runs `check_levels.py`.
+`bank.py` and the MIDI file of `tune.py` need only Python's standard library; `ship.py`, `tune.py --render` and
+`check_levels.py` need numpy, and a render needs the skill and its library of recordings. The same render gives the
+same bytes from `ship.py`, and the same project the same render (checked: a second render of the committed
+`project.json` gave every shipped file byte for byte). Another machine's mathematics library could differ in a last
+bit; if a rebuilt file's hash differs there, compare by ear and by `check_levels.py` before trusting it. After
+changing an output, run `python3 tools/check_ledger_audio.py --update` and `python3 tools/assets_ledger.py`. The test
+`long_ebb.sound_levels` runs `check_levels.py`.
 
-## The effects (`audio/*.wav`, 22,050 Hz, mono, 16 bit, peak -6 dB)
+`tools/sfx.py` made the earlier effects (22,050 Hz, mono, 16 bit, peak -6 dB, from sines and seeded noise). It is
+retired: it still writes them, for comparison, but only into a directory given with `--out`, never into `audio/`.
+
+## The palette
+
+A worn salvage tug in a cold, thin, patched-together world: heavy, mechanical, dull metal. Weight is unpitched
+(thumps falling in pitch, low noise, rumbles) and metal is damped soon (recorded hits, struck modes with a short
+ring), so nothing reads as a bell; only the radio's chirp, the menu notes and the deal are tonal, on notes of D
+dorian, the tune's key. One small steel cabin is the shared space of the fight's sounds (a room of size 0.5 with a
+0.45 s decay, at a tenth), with a darker balance (-2 dB tilt); the interface, the bay and the drive have their own
+rooms or none. The set is levelled to one loudness (ITU-R BS.1770, a one-shot by its loudest 200 ms, a loop by its
+whole) under a true-peak ceiling of -1 dB, each sound moved from it by its `trim_db`; the cue volumes of `cues.json`
+set the balance in the game on top of that.
+
+## The effects (`audio/*.wav`, 48,000 Hz, mono, 16 bit)
+
+Each is the first variant of its sound in `tools/sfx_design/project.json`, where `build.py` describes it in a line.
 
 | File | What it is | How it is built |
 |---|---|---|
-| `lance.wav` | the tug's gun | a thump falling from 150 to 42 Hz, a crack of bright noise (above 3000 Hz, seed 11, gone in 0.05 s) with a band of noise about 1800 Hz (seed 13), a body of three partials falling from 1200 to 140 Hz, a tail of noise that darkens from 2050 to 250 Hz (seed 17), all pressed hard against a soft limit |
-| `blaster.wav` | a craft's blasters (the hornet's) | a zap of three odd partials falling from 1700 to 380 Hz, a knock falling from 190 to 75 Hz, a tick of bright noise (above 3500 Hz, seed 71), pressed lightly against the soft limit |
-| `hit_taken.wav` | a blow on the tug | a dull heavy impact of 0.32 s with nothing ringing in it: a thud falling from 104 to 44 Hz, a knock falling from 320 to 140 Hz and gone in 0.1 s, a crunch of noise (seed 23) through a low-pass that closes from 740 to 240 Hz, a body of noise about 330 Hz (seed 29), all pressed against a soft limit |
-| `bump.wav` | two hulls touching | a boom falling from 74 to 40 Hz, a knock falling from 120 Hz, six dull plate tones from 137 to 443 Hz (two of them 2.5 Hz apart, so they beat), a rumble of noise that darkens from 880 to 180 Hz (seed 73), all pressed against a soft limit |
-| `bump_heavy.wav` | two massive hulls ramming | a boom falling from 66 to 30 Hz that takes a second to die, a knock falling from 105 Hz, a second blow 0.11 s after the first, eight dull plate tones from 97 to 478 Hz (two pairs beating), a crunch of noise that darkens from 1470 to 170 Hz (seed 79), pressed harder against the limit |
-| `hit_given.wav` | a shot landing on another ship | bright noise (seed 37) and a ping at 1480 Hz |
-| `explosion.wav` | a ship breaking up | noise that darkens (seeds 41, 43, 47) over a boom falling from 85 Hz |
-| `launch.wav` | a craft or a hail buoy leaving | a band of noise rising from 350 to 2800 Hz (seed 53), a rising tone |
-| `hail.wav` | the hail's chirp | three quick notes, A5 D6 E6 |
-| `klaxon.wav` | the alarm of a fleet near in the drive | one low electric buzz of 0.59 s: a pulse wave (three tenths of each cycle high) built from its first 47 harmonics, whose pitch whoops up from F2 (87 Hz) to A2 (110 Hz) in the first 0.2 s, fast at first, and then holds; each harmonic is weighed by where it lies among three fixed bands (about 880, 1540 and 2500 Hz) over a faint floor, so the colour sweeps as the pitch climbs and little of it is as low as the drive's hum; it starts at once, is cut off in 0.02 s, and the last 0.03 s is silent |
-| `menu_move.wav` | moving along a menu | one tick on E5 |
-| `menu_confirm.wav` | choosing | D5 then A5 |
-| `deal.wav` | a deal struck | D5 F5 A5 D6, struck in turn and left to ring |
-| `drive_spin_up.wav`, `drive_loop.wav`, `drive_spin_down.wav`, `drive_run.wav` | the drive | see *The drive* below (seed 61) |
+| `lance.wav` | the tug's gun (0.44 s) | a crack; a recorded fist-on-metal-pipe thump 9 semitones down for the breech; an FM growl falling 220 to 60 Hz; a band of noise falling 2.4 kHz to 300 Hz; a thump 140 to 40 Hz; a rumble |
+| `blaster.wav` | a craft's blasters, and the turret's (0.31 s) | a pulse zap falling 1.5 kHz to 260 Hz through a closing low-pass, a saw under it, a knock 190 to 70 Hz, a band of noise at 1.8 kHz, a tick |
+| `hit_taken.wav` | a blow on the tug (0.33 s) | a recorded metal-pipe thump 6 semitones down, a thud 104 to 42 Hz, a crunch of noise closing 900 to 200 Hz, bands of noise at 420 Hz and 1.1 kHz, a crack; nothing rings |
+| `system_damaged.wav` | a part lost to a blow (0.43 s) | the dull blow (another take of the pipe thump, 7 semitones down), then sparks (five short bursts of high noise) and an electric whine falling 900 to 120 Hz with a 55 Hz roughness |
+| `bump.wav` | two hulls touching (0.55 s) | a boom 70 to 38 Hz, the pipe thump an octave down, a dull plate (five damped steel modes from 96 Hz), a low-mid scrape of noise, a rumble |
+| `bump_heavy.wav` | two massive hulls ramming (1.05 s) | two blows 0.11 s apart (the pipe thump 13 and 14 semitones down, booms from 62 and 58 Hz), a crunch closing 1.4 kHz to 170 Hz, the hull groaning (a recorded door creak two octaves down, low-passed) and a long rumble |
+| `hit_given.wav` | a shot landing on another ship (0.39 s) | a far crack, noise about 1.2 kHz, a damped steel tick about 640 Hz, a knock; band-limited and in a larger room |
+| `explosion.wav` | a ship breaking up (1.30 s) | a crack, noise whose cut-off falls 5 kHz to 200 Hz, a boom 80 to 28 Hz, a long rumble, debris (recorded rocks shaken in a bucket, 7 and 9 semitones down) |
+| `launch.wav` | a craft or a hail buoy leaving (0.77 s) | the clamp (the pipe thump 4 semitones down, a thump), a gasp of gas (a recorded steam hiss), then noise rising 300 Hz to 2.4 kHz and a saw climbing 110 to 330 Hz |
+| `hail.wav` | the hail's chirp (0.41 s) | the three notes of before, A5 D6 E6, as FM notes band-passed 400 Hz to 3.5 kHz over a breath of static |
+| `klaxon.wav` | the alarm of a fleet near in the drive (0.60 s) | two pulse voices (three tenths and a quarter high) whooping F2 to A2 in 0.2 s and holding, an octave apart, band-passed with a lift at 1.4 kHz, a 60 Hz roughness on the upper; hard on and off |
+| `menu_move.wav` | a step along a menu (0.07 s) | a dry detent: a damped steel tick about 1.6 kHz, a click of noise, a small knock |
+| `menu_confirm.wav` | choosing (0.24 s) | a heavier click and knock, then FM notes D5 and A5 |
+| `ui_refused.wav` | a refusal (0.24 s) | two dull knocks and a pulse buzz falling E3 to D3 |
+| `deal.wav` | a deal struck (0.80 s) | D4 F4 A4 D5 in turn on heavy damped bars (FM, ratio 3.5, its index falling) over a thump |
+| `menu_departure.wav` | a game started from the first menu (1.34 s) | a hatch clunk (a recorded metal door slam, 3 semitones down), then a swell climbing D2 to A2 with rising noise |
+| `gun_ready.wav` | the lance ready again (0.15 s) | two pawl clicks of a recorded ratchet, pitched down, and a soft FM tick on D5 |
+| `ship_engines_start.wav` | the tug's engines lighting (1.84 s) | a starter whine rising 200 to 600 Hz, three chugs, then the roar (a saw on A1 low-passed, brown noise, a 7 Hz throb) settling and fading |
+| `ship_hum.wav` | the tug's engines' note, at a change of view (1.98 s) | the roar of the start, its octave, swelling in and out |
+| `craft_engines_start.wav` | a drone's engine lighting (1.27 s) | a small turbine spooling 400 Hz to 1.2 kHz, a puff of noise, a pulse hum on A2 |
+| `craft_hum.wav` | a drone's engine note, at a change of view (1.59 s) | the pulse hum on A2 with a whine about 1.1 kHz, swelling in and out |
+| `drive_slowing.wav` | coming out of the drive (1.21 s) | a rush of noise falling 3 kHz to 150 Hz and a soft thud; no tone, since the drive's spin-down sounds with it |
+| `pass_by.wav` | a place passed by (1.55 s) | noise rising to 1.6 kHz and back, a tone gliding 180 to 110 Hz across it |
+| `pod_rush.wav` | the escape pod blown free (1.73 s) | a crack and a thump (the bolts), a blast of gas (the steam hiss, 3 semitones down), a rush of noise to 3 kHz and back, a rumble |
+| `engine_room_open.wav` | the engine room opened (0.53 s) | a latch (a ratchet click), a hatch's clunk (the metal door slam), a thump, a breath of the vent fans (a recorded extractor fan) |
+| `chart_mine.wav` | a deposit taken (0.85 s) | rock and ice into the scoop pod (the rocks in a bucket, 5 semitones down), the pod's lid shutting (the pipe thump and a knock) |
+| `bay_arrival.wav` | arriving in the home bay (1.27 s) | a deep boom 70 to 30 Hz, a long rumble, two clamps (the pipe thumps, 7 and 8 semitones down), in a large room |
+| `bay_doors.wav` | the bay's doors closing (3.17 s) | a recorded sliding metal door 4 semitones down, then a recorded big metal door slam with a thump and a rumble, in a large room |
+| `bay_doors_open.wav` | the bay's doors opening (2.93 s) | a seal letting go (a recorded hiss of gas), a motor's whine rising 90 to 180 Hz, the sliding door grinding open (5 semitones down), a rumble |
+| `bay_turn.wav` | the ship turned in the bay (1.48 s) | a recorded old metal crank's squeak 7 semitones down, a ratchet, a heavy clunk (the pipe thump and a thump) |
+| `drive_spin_up.wav`, `drive_loop.wav`, `drive_spin_down.wav`, `drive_run.wav` | the drive | see *The drive* below |
 
-The pitched effects use notes of D dorian, the tune's key. Each effect has a 2 ms fade in and a 12 ms fade out, its
-mean taken off, and starts and ends on zero.
+## The recordings
+
+Every recording is from FSD50K (Fonseca et al., 2022), as the skill's library holds it: Freesound recordings whose
+authors dedicated them to the public domain (CC0 1.0), which ask for no credit. The authors are named here for the
+record. A take is a short stretch of a recording, played lower or higher (and so slower or faster), filtered and
+under an envelope, under synthesized layers.
+
+| FSD50K (Freesound number) | Title | Author | Used in |
+|---|---|---|---|
+| 369119 | VSH-20-fist-thump-metal pipe-short | newagesoup | lance, hit_taken (and its variant 1), bump, bump_heavy, launch, chart_mine, bay_arrival, bay_turn, drive_spin_up |
+| 369111 | VSH-12-fist-thump-metal pipe-short | newagesoup | system_damaged, bump_heavy, bay_arrival (and the variants 2 and 3 of hit_taken and bump) |
+| 273466 | Big door creak | jemburyturner | bump_heavy |
+| 204110 | Rocks in a bucket | Hortilux | explosion, chart_mine |
+| 234782 | Steam/hiss | wubitog | launch, pod_rush |
+| 48980 | Metal Door Slam_SoundSmith | Lunardrive | menu_departure, engine_room_open |
+| 386203 | Ratchet - Vlc - Tighten 1 | ldezem | gun_ready, engine_room_open, bay_turn |
+| 219488 | Extractor Fan 02 | JarredGibb | engine_room_open |
+| 208718 | Wardrobe_Sliding_Door_close_Slow_metal_004 | tompallant | bay_doors, bay_doors_open |
+| 406197 | door metal big heavy close kinda slam thud echo offmic | kyles | bay_doors |
+| 327534 | hissing_gas - zischendes gas | Taberius | bay_doors_open |
+| 395041 | Turn crank_Squeak_Old_Metal_Machine_Loop | AslakHostaker | bay_turn |
+
+Each is at `https://freesound.org/s/NUMBER/`. The effects with no recording are made by synthesis alone: blaster,
+hit_given, hail, klaxon, menu_move, menu_confirm, ui_refused, deal, the engines' starts and hums, drive_slowing,
+pass_by, drive_loop and drive_spin_down (the spin-up's coil clank is the pipe thump).
 
 ## The drive (`audio/drive_*.wav`)
 
-A low hum that climbs to a steady note, the note itself, and its fall: warm and round, a drum's hum more than a
-beam. All of it is one voice, `drive_tone` in `sfx.py`: the note's eight partials (each weaker than the last), the
-octave below it, a second voice 7 cents sharp that makes the whole swell slowly, eight shallow swells of loudness
-to the loop, and a little noise about 900 Hz (seed 61).
+A heavy mass spinning: one voice for all four files (`drive_layers` in `build.py`): the note, a saw low-passed at
+900 Hz with a 4 Hz throb; the octave below it, a sine; a second voice 0.5 Hz sharp, so the whole swells once a
+second; and a band of noise at 700 Hz. The note is 147 Hz (D3 is 146.83 Hz, 1.9 cents lower), so that a 2.0 s loop
+holds a whole number of cycles of everything in it.
 
 | File | Length | What it is |
 |---|---|---|
-| `drive_spin_up.wav` | 3.000 s (66,150 frames) | a soft drum stroke, then the pitch climbs from 49 Hz to 147 Hz (D3) in 2.58 s, fast at first, wavering by up to 1.2 per cent; the upper partials come in and the swells quicken from 2.2 to 4.9 a second and grow shallow; the last 0.42 s is the steady note |
-| `drive_loop.wav` | 1.633 s (36,000 frames) | the steady note: 240 cycles of 150 frames, with a whole number of cycles of everything in it, so its end runs into its start |
-| `drive_spin_down.wav` | 1.800 s (39,690 frames) | the pitch falls to 56 Hz, slowly at first; the upper partials go, the swells slow and deepen and the loudness falls to nothing |
-| `drive_run.wav` | 4.633 s (102,150 frames) | the spin-up and the loop in one file, to be looped from 3,000 ms: one cue then plays the whole of the drive's start and its steady note with no join to time |
+| `drive_spin_up.wav` | 3.000 s (144,000 frames) | a clank of the coils engaging (the pipe thump 9 semitones down), then the pitch climbs from 49 Hz to 147 Hz in 2.55 s, fast at first; the last 0.45 s is the steady note |
+| `drive_loop.wav` | 2.000 s (96,000 frames) | the steady note, rendered as a loop: its end runs into its start |
+| `drive_spin_down.wav` | 1.744 s | from the steady note the pitch falls to 56 Hz, slowly at first, and the loudness to nothing |
+| `drive_run.wav` | 5.000 s (240,000 frames) | the spin-up and the loop in one file, to be looped from 3,000 ms |
 
-**The joins.** The spin-up's cycles and swells are counted back from its end, so the frame after its last is the
-loop's first; the spin-down starts as the loop's first frame. So the spin-up runs into the loop, the loop into
-itself and the loop's end into the spin-down with no step: `check_levels.py` measures each join against the largest
-step inside the loop. The four share one gain (the loudest, the loop, peaks at -6 dB), so there is no step of
-loudness either. The spin-up fades in over 2 ms and the spin-down ends on zero; the joined ends are not faded.
+**The joins.** The skill renders each sound by itself, so `ship.py` joins them: all four take the loop's gain; the
+spin-up's last 60 ms are cross-faded (equal power) into the loop's last 60 ms, so its last frame runs into the loop's
+first; the spin-down's first 60 ms are cross-faded from the loop's first 60 ms, so the loop's end runs into it; and
+`drive_run.wav` is the spin-up followed by the loop. `check_levels.py` measures each join against the largest step
+inside the loop.
 
-**The loudness.** The files are at the effects' peak (-6 dB), but a held note is far louder in the mean than a
-short effect: the loop's RMS is -12.9 dB against -18 to -25 dB for the effects and -22.5 dB for the tune. Most of
-it is low, so as the ear weighs it (A-weighted) the loop is at -22.3 dB against the tune's -27.6 dB. The cues
-therefore play the drive at a volume of 0.5 (6 dB down): -18.9 dB RMS and -28.3 dB A-weighted, level with the tune
-at its cue's 0.9 (-28.5 dB A-weighted) and under every effect's loudest moment.
+**The loudness.** The loop sits 3 dB under the set (its trim), at -20.8 LUFS as `check_levels.py` reads it, and the
+cues play the four at a volume of 0.5, as before.
 
 ### For the programmer: when each plays
 
-The cues are in `cues.json` under the game's own names, and the cockpit asks for them (see *Wired* below the table).
+As before the redesign; only the numbers changed:
 
-| Event | Ask for | What plays |
-|---|---|---|
-| the drive is started (the stars begin to streak) | `effect.drive.run` | `drive_run.wav`: the 3 s spin-up, then the loop from 3,000 ms until stopped |
-| the drive is running and the spin-up was not heard (a game loaded in the drive, or the sound switched on) | `effect.drive.loop` | `drive_loop.wav`, looping from its start |
-| the drive ends: the ship comes out at its destination (where the program asks for `effect.cockpit.drive_slowing`) | stop the voice of `effect.drive.run` (or `.loop`), and ask for `effect.drive.spin_down` in the same tick | `drive_spin_down.wav`, once |
-| the drive is refused (no fuel, a fight under way) | nothing of the drive's: no drive sound may start. The game has no sound for a refusal yet (`effect.ui.refused` is not in its cues) | |
-| the drive is cut short after it started | as the drive's end | |
-
-- **Stopping the loop.** The mixer could stop every recording (`control.stop`) but not one effect's voice. A screen
-  can now start a cue as a voice and stop that voice later with a fade (`screen_context::start_voice` and
-  `stop_voice`; the mixer's `play_effect_voice` and `stop_effect`), and `control.stop` leaves a voice that is fading
-  out to finish its fade. The cockpit does it with the drive's hum (see *Wired*).
-- **The join at the end.** The spin-down starts as the loop's first frame. Stopped at any other moment, the loop
-  and the spin-down differ by a part of a cycle; a cross-fade of 20 to 40 ms from the one to the other hides it.
-  Without a cross-fade the stop can click.
-- **A drive shorter than the spin-up.** The spin-up takes 3 s. If the drive ends before that, the same stop and
-  spin-down apply; the spin-down then starts higher than what was playing, which the cross-fade softens.
-- **`effect.drive.spin_up`** is the spin-up alone, once, for a program that would rather start the loop itself. The
-  loop must then start exactly 66,150 frames (at 22,050 Hz) after it, to the frame; a start timed by the game's
-  ticks will not do. `effect.drive.run` needs no such timing and is the one to use.
-- **Volume and priority.** All four cues have a volume of 0.5 and a priority of 5 (with the blow on the tug; only
-  the explosion is higher), so that a busy fight does not take the drive's voice. They must keep the same volume as
-  one another, or the joins step.
-- **To wire the end with no change to the program's code**, `tools/cues_merge.py` could give `effect.drive.spin_down`
-  the program's name `effect.cockpit.drive_slowing` in `RENAMES`. It is not done: a fall with no hum before it
-  has not been heard.
+- `effect.drive.run` plays `drive_run.wav`: the 3 s spin-up, then the loop from 3,000 ms until its voice is stopped.
+- `effect.drive.loop` plays `drive_loop.wav` looping, `effect.drive.spin_down` the fall once, and
+  `effect.drive.spin_up` the spin-up alone: a program that would start the loop itself must start it exactly 144,000
+  frames (at 48,000 Hz) after it; `effect.drive.run` needs no such timing and is the one to use.
+- All four cues have a volume of 0.5 and a priority of 5 and must keep the same volume as one another, or the joins
+  step. The spin-down starts as the loop's first frame: stopped at another moment, a cross-fade of 20 to 40 ms (the
+  cockpit fades the voice over 30 ms) hides the difference.
+- `effect.cockpit.drive_slowing` now has a sound of its own (`drive_slowing.wav`), which the program asks for as the
+  drive ends, with the spin-down: a rush of noise and a thud, with no tone, so that the two do not clash.
 
 ### Wired
 
@@ -159,35 +201,53 @@ release) and the loop mode; there are no modulators, no filter and no effects se
 ## Measurements
 
 `python3 tools/check_levels.py --table`, on the committed files (dB of full scale; "silence" is below -60 dB;
-"A-weighted" is the RMS with each frequency weighed as the ear hears it):
+"A-weighted" is the RMS with each frequency weighed as the ear hears it; "Loudness" is ITU-R BS.1770's K-weighted
+loudness of the loudest 200 ms, or of the whole for `drive_loop.wav` and `drive_run.wav`):
 
-| File | Length s | Peak dB | RMS dB | A-weighted dB | Loudest 50 ms dB | Clipped | Silence before ms | Silence after ms | Centre Hz | First | Last |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| blaster.wav | 0.260 | -6.00 | -19.6 | -20.9 | -13.1 | 0 | 0.1 | 4.8 | 1209 | 0.0000 | 0.0000 |
-| bump.wav | 0.600 | -6.00 | -20.4 | -34.4 | -11.9 | 0 | 0.2 | 4.6 | 117 | 0.0000 | 0.0000 |
-| bump_heavy.wav | 1.050 | -6.00 | -22.1 | -33.1 | -11.8 | 0 | 0.2 | 9.6 | 168 | 0.0000 | 0.0000 |
-| deal.wav | 1.000 | -6.00 | -19.5 | -20.2 | -13.8 | 0 | 0.2 | 11.9 | 888 | 0.0000 | 0.0000 |
-| drive_loop.wav | 1.633 | -6.00 | -12.9 | -22.3 | -11.5 | 0 | 0.0 | 0.0 | 208 | 0.0706 | 0.0107 |
-| drive_run.wav | 4.633 | -6.00 | -14.5 | -24.3 | -11.5 | 0 | 0.5 | 0.0 | 196 | 0.0000 | 0.0107 |
-| drive_spin_down.wav | 1.800 | -7.63 | -18.2 | -30.4 | -12.5 | 0 | 0.0 | 33.4 | 155 | 0.0706 | 0.0000 |
-| drive_spin_up.wav | 3.000 | -6.16 | -15.6 | -26.0 | -11.5 | 0 | 0.5 | 0.0 | 183 | 0.0000 | 0.0107 |
-| ebb.wav | 69.984 | -12.00 | -22.5 | -27.6 | -18.2 | 0 | 0.3 | 306.3 | 414 | 0.0000 | 0.0000 |
-| explosion.wav | 1.600 | -6.00 | -23.9 | -26.5 | -13.9 | 0 | 0.4 | 7.1 | 1677 | 0.0000 | 0.0000 |
-| hail.wav | 0.420 | -6.00 | -18.2 | -17.9 | -12.3 | 0 | 0.1 | 13.4 | 1174 | 0.0000 | 0.0000 |
-| hit_given.wav | 0.220 | -6.00 | -24.2 | -23.5 | -18.1 | 0 | 0.0 | 8.0 | 2541 | 0.0000 | 0.0000 |
-| hit_taken.wav | 0.320 | -6.00 | -19.8 | -29.4 | -12.3 | 0 | 0.1 | 25.8 | 188 | 0.0000 | 0.0000 |
-| klaxon.wav | 0.620 | -6.00 | -17.8 | -17.8 | -16.9 | 0 | 0.2 | 30.4 | 1264 | 0.0000 | 0.0000 |
-| lance.wav | 0.500 | -6.00 | -22.4 | -24.1 | -13.5 | 0 | 0.1 | 6.5 | 1537 | 0.0000 | 0.0000 |
-| launch.wav | 0.800 | -6.00 | -20.3 | -20.5 | -15.4 | 0 | 0.9 | 5.7 | 2026 | 0.0000 | 0.0000 |
-| menu_confirm.wav | 0.220 | -6.00 | -18.7 | -19.6 | -14.2 | 0 | 0.1 | 10.4 | 797 | 0.0000 | 0.0000 |
-| menu_move.wav | 0.070 | -6.00 | -18.1 | -19.7 | -16.7 | 0 | 0.1 | 6.6 | 680 | 0.0000 | 0.0000 |
+| File | Length s | Peak dB | RMS dB | A-weighted dB | Loudest 50 ms dB | Loudness LUFS | Clipped | Silence before ms | Silence after ms | Centre Hz | First | Last |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| bay_arrival.wav | 1.273 | -7.58 | -21.2 | -43.1 | -10.9 | -17.8 | 0 | 0.2 | 19.9 | 61 | -0.0000 | 0.0000 |
+| bay_doors.wav | 3.174 | -3.02 | -24.8 | -38.4 | -9.1 | -17.8 | 0 | 1.0 | 20.0 | 147 | 0.0000 | 0.0000 |
+| bay_doors_open.wav | 2.932 | -6.69 | -19.3 | -27.8 | -14.6 | -17.8 | 0 | 1.0 | 20.0 | 254 | 0.0000 | 0.0000 |
+| bay_turn.wav | 1.478 | -4.39 | -25.5 | -34.3 | -11.7 | -20.8 | 0 | 1.0 | 19.9 | 196 | 0.0000 | 0.0000 |
+| blaster.wav | 0.306 | -2.90 | -20.7 | -26.1 | -13.0 | -19.4 | 0 | 0.1 | 20.0 | 511 | 0.0000 | 0.0000 |
+| bump.wav | 0.548 | -4.66 | -18.9 | -38.0 | -12.2 | -18.8 | 0 | 0.2 | 19.9 | 76 | 0.0000 | 0.0000 |
+| bump_heavy.wav | 1.053 | -2.56 | -19.8 | -38.7 | -11.1 | -17.8 | 0 | 0.2 | 20.0 | 62 | 0.0000 | 0.0000 |
+| chart_mine.wav | 0.850 | -2.50 | -23.7 | -39.7 | -11.7 | -19.8 | 0 | 0.6 | 19.9 | 110 | 0.0000 | 0.0000 |
+| craft_engines_start.wav | 1.271 | -9.29 | -22.5 | -26.2 | -17.5 | -18.8 | 0 | 1.0 | 12.6 | 506 | 0.0000 | 0.0000 |
+| craft_hum.wav | 1.585 | -9.33 | -19.4 | -26.9 | -17.3 | -18.8 | 0 | 1.0 | 20.0 | 268 | 0.0000 | 0.0000 |
+| deal.wav | 0.797 | -8.08 | -22.9 | -23.7 | -17.3 | -18.8 | 0 | 0.2 | 20.0 | 1122 | 0.0000 | -0.0000 |
+| drive_loop.wav | 2.000 | -12.64 | -18.4 | -33.7 | -17.7 | -20.8 | 0 | 0.0 | 0.0 | 106 | 0.1622 | 0.1616 |
+| drive_run.wav | 5.000 | -12.64 | -19.4 | -34.9 | -17.7 | -22.0 | 0 | 0.3 | 0.0 | 100 | 0.0000 | 0.1616 |
+| drive_slowing.wav | 1.211 | -9.51 | -26.6 | -30.7 | -15.1 | -21.8 | 0 | 1.0 | 19.9 | 853 | 0.0000 | 0.0000 |
+| drive_spin_down.wav | 1.744 | -10.36 | -21.5 | -37.0 | -15.5 | -19.7 | 0 | 0.0 | 20.0 | 98 | 0.1622 | 0.0000 |
+| drive_spin_up.wav | 3.000 | -12.71 | -20.2 | -36.0 | -17.7 | -20.1 | 0 | 0.3 | 0.0 | 95 | 0.0000 | 0.1616 |
+| ebb.wav | 69.984 | -12.00 | -22.5 | -27.6 | -18.2 | - | 0 | 0.3 | 306.3 | 414 | 0.0000 | 0.0000 |
+| engine_room_open.wav | 0.530 | -3.34 | -21.8 | -36.8 | -11.9 | -19.8 | 0 | 0.5 | 20.0 | 128 | 0.0000 | 0.0000 |
+| explosion.wav | 1.299 | -3.77 | -21.6 | -35.4 | -11.6 | -17.8 | 0 | 0.1 | 19.9 | 136 | 0.0000 | 0.0000 |
+| gun_ready.wav | 0.152 | -5.38 | -20.2 | -22.3 | -15.4 | -21.8 | 0 | 0.4 | 19.4 | 659 | 0.0000 | 0.0000 |
+| hail.wav | 0.406 | -13.40 | -20.6 | -20.5 | -16.4 | -17.8 | 0 | 0.3 | 20.0 | 1121 | 0.0000 | 0.0000 |
+| hit_given.wav | 0.392 | -1.70 | -23.0 | -28.1 | -14.2 | -20.8 | 0 | 0.1 | 20.0 | 439 | 0.0000 | 0.0000 |
+| hit_taken.wav | 0.325 | -1.01 | -15.6 | -29.5 | -9.8 | -16.8 | 0 | 0.1 | 20.0 | 139 | -0.0000 | 0.0000 |
+| klaxon.wav | 0.600 | -8.83 | -18.5 | -23.9 | -17.9 | -18.8 | 0 | 0.3 | 20.0 | 425 | 0.0000 | 0.0000 |
+| lance.wav | 0.443 | -2.87 | -19.5 | -29.2 | -12.1 | -17.8 | 0 | 0.1 | 20.0 | 278 | 0.0000 | 0.0000 |
+| launch.wav | 0.769 | -6.37 | -21.8 | -25.2 | -15.5 | -17.8 | 0 | 0.3 | 20.0 | 562 | -0.0000 | 0.0000 |
+| menu_confirm.wav | 0.235 | -2.81 | -20.2 | -21.4 | -16.0 | -19.8 | 0 | 0.2 | 20.0 | 787 | 0.0000 | 0.0000 |
+| menu_departure.wav | 1.339 | -6.93 | -21.2 | -27.4 | -14.4 | -17.8 | 0 | 0.3 | 20.0 | 346 | 0.0000 | 0.0000 |
+| menu_move.wav | 0.073 | -8.57 | -19.2 | -18.4 | -17.5 | -21.9 | 0 | 0.1 | 10.3 | 1647 | 0.0000 | 0.0000 |
+| pass_by.wav | 1.546 | -7.85 | -23.7 | -26.8 | -17.7 | -18.8 | 0 | 1.0 | 20.0 | 666 | 0.0000 | 0.0000 |
+| pod_rush.wav | 1.733 | -2.89 | -21.5 | -23.7 | -10.8 | -17.8 | 0 | 0.1 | 20.0 | 1119 | 0.0000 | -0.0000 |
+| ship_engines_start.wav | 1.840 | -8.25 | -20.2 | -36.3 | -11.8 | -17.7 | 0 | 1.0 | 20.0 | 91 | 0.0000 | 0.0000 |
+| ship_hum.wav | 1.976 | -11.33 | -19.6 | -36.2 | -15.9 | -20.8 | 0 | 0.9 | 19.9 | 86 | 0.0000 | 0.0000 |
+| system_damaged.wav | 0.427 | -2.14 | -18.6 | -32.9 | -9.6 | -17.8 | 0 | 0.1 | 20.0 | 140 | -0.0000 | 0.0000 |
+| ui_refused.wav | 0.243 | -7.98 | -19.6 | -27.8 | -17.9 | -19.8 | 0 | 0.2 | 8.3 | 254 | 0.0000 | 0.0000 |
 
 | Join | Step | Change of step |
 |---|---|---|
-| drive_loop.wav into drive_loop.wav | 0.87 | 0.19 |
-| drive_spin_up.wav into drive_loop.wav | 0.87 | 0.19 |
-| drive_loop.wav into drive_spin_down.wav | 0.87 | 0.19 |
-| drive_run.wav into drive_loop.wav | 0.87 | 0.19 |
+| drive_loop.wav into drive_loop.wav | 0.03 | 0.07 |
+| drive_spin_up.wav into drive_loop.wav | 0.03 | 0.07 |
+| drive_loop.wav into drive_spin_down.wav | 0.03 | 0.08 |
+| drive_run.wav into drive_loop.wav | 0.03 | 0.07 |
 
 A join's step and change of step are shares of the largest inside the loop: 1 or less cannot be told from the
 loop's own frames.
@@ -205,79 +265,93 @@ within 0.5 dB, and their loudness over time correlates at 0.985.
 
 ## The cues (`tools/cues.fragment.json`)
 
-A fragment for the game's `cues.json`, of the form in `docs/modding/experimental/sound.md`:
+A fragment for the game's `cues.json`, of the form in `docs/modding/experimental/sound.md` (`tools/cues_merge.py`
+writes `cues.json` from it with the program's names):
 
 - `music.title` and `music.talk.<species>` (vellid, orrow, sesh, warden) play `music/ebb.mid` on the bank first and
   `audio/ebb.wav` second, looping. The talk tune is turned down (0.7) so it sits under reading.
 - `music.ending.won` is a closing tune of 2,800 ticks (40 s at 70 ticks a second, bar 27 or so of the tune), each
   source with its `length_ticks`.
-- The effects, with the names chosen for them: `effect.fight.lance`, `effect.cockpit.system_damaged` (the blow on
-  the tug), `effect.fight.hit_given`, `effect.fight.explosion`, `effect.cockpit.launch`, `effect.fight.hail`,
-  `effect.ui.move`, `effect.ui.confirm`, `effect.trade.deal`. The menu sounds are turned down (0.4 and 0.6) since
-  they come often; the explosion and the blow on the tug have the highest priority.
-- The lance (`effect.fight.lance`, the program's `effect.cockpit.main_gun`) plays at full volume: it was at 0.8
-  when it was two falling sines, and as the ear weighs it the new one is 3.6 dB quieter in the mean at the same
-  peak, most of it being low. `check_levels.py` holds its length (0.3 to 0.7 s).
-- The blasters: `effect.fight.blaster` (`blaster.wav`, at 0.8 with priority 3), which the fight asks for by the
-  number 3 (a bolt leaving a barrel). The game had no sound for that number before. The turret's bolts send the
-  same number, so a turret would sound the same. It is 0.26 s and a craft fires again after 0.8 s
-  (`blaster_delay`, 12 frames); a craft with two barrels sends the number twice in one frame and is heard once.
-  `check_levels.py` holds its length (0.15 to 0.4 s) and wants it shorter than the lance.
-- The bumps: `effect.fight.bump` (`bump.wav`, at 0.7 with priority 4) and `effect.fight.bump_heavy`
-  (`bump_heavy.wav`, at full volume with priority 5). The fight says which by the blow's impulse
-  (`bump_sound`, `heavy_sound` and `heavy_impulse` of `rules/fight_world.json`, the numbers 10 and 15, which
-  `tools/cues_merge.py` gives these two cues). `check_levels.py` holds both to their lengths.
-- The blow on the tug: `effect.cockpit.system_damaged` at full volume and `effect.cockpit.hit` at 0.6 (asked for
-  by name when a shot lands on the tug, and on top of a bump that costs something) both play `hit_taken.wav`.
-  It has no tones in it, so that neither a shot nor a ram clinks. `check_levels.py` holds its length (0.2 to
-  0.45 s, and shorter than the lighter bump) and wants it no quieter as the ear weighs it than the lighter bump.
-- The klaxon: `effect.cockpit.klaxon` (`klaxon.wav`, at 0.7 with priority 5), the program's own name: the
-  cockpit sounds it once a second while a fleet is near in the drive, over the drive's hum, so six tenths of
-  each second are the alarm and the rest the hum alone. It is in the manner of the alarms of the synthesiser
-  modules of about 1990: one buzzing voice that whoops up and holds, hard on and hard off, sounded again and
-  again, and not a siren of two notes. Its pitches are of the key (F2 to A2, the third and the fifth of the
-  hum's D), most of its energy lies between 700 and 3000 Hz, well over the hum, and as the ear weighs it it is
-  among the loudest of the effects (-17.8 dB A-weighted), which is why its cue is turned down. `check_levels.py`
-  holds its length (0.4 to 0.8 s).
-- The drive: `effect.drive.run` (`drive_run.wav`, looping from 3,000 ms), `effect.drive.spin_up`,
-  `effect.drive.loop` (looping) and `effect.drive.spin_down`, each at 0.5 with priority 5. See *The drive*.
+- The fight and the trade, as before the redesign (each cue keeps its priority and volume): `effect.fight.lance` (the
+  program's `effect.cockpit.main_gun`, at full volume), `effect.fight.blaster` (0.8; the number 3, a bolt leaving a
+  barrel, the turret's too), `effect.fight.bump` (0.7) and `effect.fight.bump_heavy` (1.0) (the numbers 10 and 15),
+  `effect.fight.hit_given` (0.9), `effect.fight.explosion` (`effect.cockpit.explosion`, priority 6),
+  `effect.cockpit.launch` (0.8), `effect.fight.hail` (0.7), `effect.cockpit.klaxon` (0.7, sounded once a second over
+  the drive's hum while a fleet is near), `effect.ui.move` (0.4), `effect.ui.confirm` (0.6), `effect.trade.deal`
+  (0.8). `check_levels.py` holds the lengths: the lance 0.3 to 0.7 s (it fires again after 1.6 s at the soonest), the
+  blasters 0.15 to 0.4 s and shorter than the lance (a craft fires again after 0.8 s), the klaxon 0.4 to 0.8 s, the
+  bumps 0.3 to 0.8 and 0.7 to 1.2 s (the heavy one the longer), the blow on the tug 0.2 to 0.45 s, shorter than the
+  lighter bump and no quieter than it as the ear weighs it, the menu step 0.03 to 0.15 s and the gun's ready tick
+  0.08 to 0.4 s.
+- The blow on the tug: `effect.cockpit.hit` (0.6, asked for by name when a shot lands on the tug, and on top of a bump
+  that costs something) plays `hit_taken.wav`. `effect.cockpit.system_damaged` (a part lost, priority 5) now plays a
+  sound of its own, `system_damaged.wav`; it shared `hit_taken.wav` before.
+- New: `effect.ui.refused` (0.6, priority 2; the engine room refusing a part), `effect.menu.departure` (0.8, priority
+  3), `effect.cockpit.gun_ready` (0.5, priority 2: it comes after every shot of the lance),
+  `effect.cockpit.ship_engines_start` (0.7) and `effect.cockpit.craft_engines_start` (0.6) (priority 3),
+  `effect.cockpit.ship_hum` and `effect.cockpit.craft_hum` (0.5, priority 2), `effect.cockpit.drive_slowing` (0.6,
+  priority 4), `effect.cockpit.pass_by` (0.7, priority 3), `effect.pod.rush` (full volume, priority 6, with the
+  explosion), `effect.engine_room.open` (0.7, priority 2), `effect.chart.mine` (0.8, priority 3), `effect.bay.arrival`,
+  `effect.bay.doors` and `effect.bay.doors_open` (0.9, priority 4) and `effect.bay.turn` (0.8, priority 3). Each is a
+  one-shot: none loops.
+- The drive: `effect.drive.run` (`drive_run.wav`, looping from 3,000 ms), `effect.drive.spin_up`, `effect.drive.loop`
+  (looping) and `effect.drive.spin_down`, each at 0.5 with priority 5. See *The drive*.
 - `numbers` 1 to 5 are the lance, hit given, explosion, hail and deal, for fight code that has a number. They are
   this game's own choice; fight code may as well ask by name.
 
 ## Choices made here
 
-- Effect file names: `lance`, `blaster`, `hit_taken`, `bump`, `bump_heavy`, `hit_given`, `explosion`, `launch`, `hail`, `klaxon`, `menu_move`, `menu_confirm`,
-  `deal`, and `drive_spin_up`, `drive_loop`, `drive_spin_down`, `drive_run`.
-- The drive's note is 147 Hz, not D3's 146.83 Hz (1.9 cents sharp), so that a cycle is 150 whole frames and the
-  loop needs no cross-fade.
-- `drive_run.wav` repeats the other two files' frames (204 kB): the mixer has no way to start one recording at
-  the frame another ends, and a loop start within one file does that.
-- `audio/ebb.wav` is 22,050 Hz mono like the effects (3.1 MB), not stereo at 44,100 Hz (12 MB).
-- Three time, not four: 48 bars in about 70 s is 1.46 s a bar, which is slow with one chord a bar and three beats.
+- **The format: WAV, 48,000 Hz, mono, 16 bit.** The game reads WAV, Ogg Vorbis, FLAC and MP3 of one or two channels
+  at any rate, but decodes every recording into 16-bit samples, resamples it to the output's rate (44,100 Hz unless
+  the settings say otherwise) by straight lines between samples, and plays a mono file on both sides with no place
+  in the stereo field. So 24 bits would add size and nothing heard (the 24-bit masters stay with the design's
+  renders), and a stereo file of an effect would gain nothing over mono. WAV keeps every frame where it is: the drive's
+  joins across three files and the run's loop start at 3,000 ms need exact lengths, which a Vorbis or MP3 encoder
+  does not keep (MP3 pads its ends), and the test reading the cues expects the `.wav` names. FLAC would hold the same
+  frames in about half the size but would need `check_levels.py` to decode it. The 48 kHz is what the masters are
+  rendered at; the mixer's resampling to 44.1 kHz is a straight-line interpolation either way.
+- **The size.** The effects are 4.1 MB (34 files) against 0.74 MB for the earlier 17 at 22,050 Hz; with the tune
+  (3.1 MB) `audio/` is 7.2 MB, against 3.8 MB before. The largest effect is `drive_run.wav`, 480 kB.
+- **One variant ships.** The design has two to four variants of the sounds heard often (the guns, the hits, the bumps,
+  the menu step), for listening; the game's mixer has no random choice among a cue's sources, so the first ships
+  (`VARIANTS` in `ship.py` can name another).
+- **The hums are one-shots.** A looping effect is stopped only by the program that starts it as a voice (the drive's
+  hum) or by a stop of everything, and the program plays `ship_hum` and `craft_hum` with no voice and stops them with
+  `control.engines_quiet`, which a recording does not hear. A looping hum would run on after the engines stop, so the
+  starts and hums are one-shots of about two seconds that swell and fade; `ship_hum_loop` and `craft_hum_loop` are in
+  the design for a program that holds them (see *What the game would need*).
+- The drive's note is 147 Hz, not D3's 146.83 Hz, so that a 2.0 s loop has whole cycles.
+- `drive_run.wav` repeats the other two files' frames (480 kB): the mixer has no way to start one recording at the
+  frame another ends, and a loop start within one file does that.
+- `audio/ebb.wav` stays 22,050 Hz mono (3.1 MB): the tune is not part of this redesign.
 - The ledger check is `tools/check_ledger_audio.py`, named for its area so that it does not collide with another
   area's.
 
+## What the game would need
+
+Sounds that are designed (in `tools/sfx_design/`, heard on the audition page) but that no cue can play as they are
+meant to without a change to the program:
+
+- **Held engine hums.** `ship_hum_loop` (6 s) and `craft_hum_loop` (4 s) are loops. The cockpit would have to start
+  `effect.cockpit.ship_hum` (or the craft's) as a voice, as it does the drive's, and stop that voice with a short fade
+  where it now sends `control.engines_quiet` (the throttle shut, a change of view); the cues would then loop them.
+- **Ambience beds.** `amb_engine_room` (12 s), `amb_bay` and `amb_cockpit` (16 s each) are stereo loops, 14 to 16 dB
+  under the effects, to sit under the music. No cue name exists for a bed: the program would need names (such as
+  `ambience.engine_room`, `ambience.bay`, `ambience.cockpit`) in `games/common/audio/cue_names.h`, a screen starting
+  its bed as a looping voice when it opens and stopping it (with a fade) when it closes or is covered, and a bus or a
+  volume of its own so a player can turn beds down apart from effects. Being stereo they would ship as Ogg Vorbis (a
+  16 s stereo bed is 3 MB as WAV), which loops exactly in this mixer.
+- **Variants.** A cue whose sources were chosen among at random (without repeating the last) would let the variants
+  of the guns, hits, bumps and menu step ship.
+
 ## What only listening can tell
 
-None of this has been heard. A listener should check: that the three instruments are pleasant and not thin or
-buzzing, and that the glass does not click at each note's start; that the tune holds interest over 70 seconds and
-its join is not felt as a stumble; that the middle voice's off-beat figure does not turn it into a waltz; that the
-lance is big and not a thud with a hiss on it, and that its tail is not a smear (it is 0.5 s long and the gun
-fires again after 1.6 s at the soonest: `gun_delay` less 12 frames an emitter, at 15 frames a second); that the blow on the tug can be heard on small speakers (nearly
-all of it is below 700 Hz and three fifths of it below 150 Hz); that the explosion's start is not harsh; and that the menu tick is not tiring.
-Of the blasters: that they are a small craft's guns, lighter than the lance and not puny, that the two cannot be
-mistaken for one another, and that 0.8 beside the lance's full volume is the right balance.
-Of the bumps: that they sound like two massive things striking and not like a drum, that the light one can be
-heard at all on small speakers (nearly all of both is below 500 Hz), and that a ram that costs something, which
-the program also answers with the blow on the tug (`effect.cockpit.hit`, `hit_taken.wav`, asked for by name),
-is heavier for that sound and not muddied by it.
-Of the blow on the tug: that it is a dull heavy impact and nothing in it clinks or rings, that a shot landing
-and a ram can be told apart (the blow is half the bump's length and has no plate in it), and that it is not
-too loud at its cues' volumes: at the same peak its mean level is 5 dB over the sound it replaced.
-Of the klaxon: that it reads as a ship's electronic alarm and neither as a siren nor as a fault in the sound,
-that the whoop at its start can be heard as a climb, that ten of them a second apart over the hum are urgent
-and not tiring, and that 0.7 is the right volume.
-Of the drive: that it is warm and not a buzz, that its rise reads as a drive spinning up and the drum stroke at
-its start is not a thump too many, that the loop's slow swell (once in 1.6 s) is not felt as a repeat over a long
-journey, that it can be heard on small speakers (most of it is below 300 Hz), and that 0.5 is the right volume
-beside the fight's sounds.
+None of this has been heard. A listener should check, on the audition page or in the game: that the set is heavy,
+mechanical and dull and not a pile of booms; that the lance reads as a cannon and the blasters as a smaller gun; that
+the blow on the tug and the bumps can be heard on small speakers (most of them is below 150 Hz: the bump keeps 22 dB
+under its whole above 400 Hz, the bay's arrival 25 dB, the hum 21 dB); that the system damage is told from a plain hit;
+that the recorded layers sit inside the sounds and do not stand out as samples (the door slams and the creaks
+especially); that the menu step is not tiring at 0.4; that the klaxon still reads as an alarm over the new drive; that
+the drive's spin-up runs into its loop and the loop into the spin-down with no click or step (the measured joins are
+smooth) and that its swell once a second is not felt as a repeat; that the engines' starts and hums, as one-shots, do
+not sound cut off; and that each cue's volume suits it in the game.

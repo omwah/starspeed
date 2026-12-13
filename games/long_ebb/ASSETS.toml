@@ -7,66 +7,147 @@ version = 1
 allowed = ["CC0-1.0"]
 
 [[file]]
+path = "audio/bay_arrival.wav"
+generator = "tools/sfx_design/ship.py"
+command = "python3 tools/sfx_design/ship.py RENDER"
+inputs = ["tools/sfx_design/project.json", "tools/sfx_design/build.py"]
+seed = 1207
+sha256 = "4e9350aca72eaef9990e24386daf5b0ed0c7b0b81ea20368276cc7cc5f827f4f"
+licence = "CC0-1.0"
+
+[[file]]
+path = "audio/bay_doors.wav"
+generator = "tools/sfx_design/ship.py"
+command = "python3 tools/sfx_design/ship.py RENDER"
+inputs = ["tools/sfx_design/project.json", "tools/sfx_design/build.py"]
+seed = 1207
+sha256 = "676de2cb1f7be9725ff6dc5038000e15b7a25c7a42a2d6ab9fa2676760dc9981"
+licence = "CC0-1.0"
+
+[[file]]
+path = "audio/bay_doors_open.wav"
+generator = "tools/sfx_design/ship.py"
+command = "python3 tools/sfx_design/ship.py RENDER"
+inputs = ["tools/sfx_design/project.json", "tools/sfx_design/build.py"]
+seed = 1207
+sha256 = "c48a77f79452a29186a49d4d1bedf6d1508d0e769768f7872eb11598b32bd6b2"
+licence = "CC0-1.0"
+
+[[file]]
+path = "audio/bay_turn.wav"
+generator = "tools/sfx_design/ship.py"
+command = "python3 tools/sfx_design/ship.py RENDER"
+inputs = ["tools/sfx_design/project.json", "tools/sfx_design/build.py"]
+seed = 1207
+sha256 = "bb51159733f14d89f96ec2f4d9bda01538163c4e71a733a0dcc89b4143e30c44"
+licence = "CC0-1.0"
+
+[[file]]
 path = "audio/blaster.wav"
-generator = "tools/sfx.py"
-command = "python3 tools/sfx.py blaster"
-seed = 71
-sha256 = "d77216e3deec7858f9951ab5c05e8718e24034524b08a9a4e5f47455e350feda"
+generator = "tools/sfx_design/ship.py"
+command = "python3 tools/sfx_design/ship.py RENDER"
+inputs = ["tools/sfx_design/project.json", "tools/sfx_design/build.py"]
+seed = 1207
+sha256 = "b9fb3e47b8ffb43bdf3acc42e963515758be35b64ccf4e4bdae112190ced9c76"
 licence = "CC0-1.0"
 
 [[file]]
 path = "audio/bump.wav"
-generator = "tools/sfx.py"
-command = "python3 tools/sfx.py bump"
-seed = 73
-sha256 = "8af21ce77a557062cc5e1bd3bdf68f9b4b2973f8194031c9cbe066d37b744fa7"
+generator = "tools/sfx_design/ship.py"
+command = "python3 tools/sfx_design/ship.py RENDER"
+inputs = ["tools/sfx_design/project.json", "tools/sfx_design/build.py"]
+seed = 1207
+sha256 = "35edc67b7e42c60d8c0269cdfe66a5e94a0c9b0c9ce4e2cf057ed941e196ff14"
 licence = "CC0-1.0"
 
 [[file]]
 path = "audio/bump_heavy.wav"
-generator = "tools/sfx.py"
-command = "python3 tools/sfx.py bump_heavy"
-seed = 79
-sha256 = "b70d69a03a54c6057dac3160416dedd6453378723f469a15112667ca123f5242"
+generator = "tools/sfx_design/ship.py"
+command = "python3 tools/sfx_design/ship.py RENDER"
+inputs = ["tools/sfx_design/project.json", "tools/sfx_design/build.py"]
+seed = 1207
+sha256 = "f8e9a73a032393274e9e0af1eccc9f77f6140f753e171e5ed8a3dfd576d1f73b"
+licence = "CC0-1.0"
+
+[[file]]
+path = "audio/chart_mine.wav"
+generator = "tools/sfx_design/ship.py"
+command = "python3 tools/sfx_design/ship.py RENDER"
+inputs = ["tools/sfx_design/project.json", "tools/sfx_design/build.py"]
+seed = 1207
+sha256 = "3c1c45b2f6d64e9ad853b92a65845e883f14fdf3ff24d654ead3981259e8c496"
+licence = "CC0-1.0"
+
+[[file]]
+path = "audio/craft_engines_start.wav"
+generator = "tools/sfx_design/ship.py"
+command = "python3 tools/sfx_design/ship.py RENDER"
+inputs = ["tools/sfx_design/project.json", "tools/sfx_design/build.py"]
+seed = 1207
+sha256 = "90dc0036fbc11698fb0df67edc07508fec8a191d246ca62887dbb33373f6e86c"
+licence = "CC0-1.0"
+
+[[file]]
+path = "audio/craft_hum.wav"
+generator = "tools/sfx_design/ship.py"
+command = "python3 tools/sfx_design/ship.py RENDER"
+inputs = ["tools/sfx_design/project.json", "tools/sfx_design/build.py"]
+seed = 1207
+sha256 = "b31c47056f9577dcb769deb8b4ea853512090450baeeab9736a021650ffc5486"
 licence = "CC0-1.0"
 
 [[file]]
 path = "audio/deal.wav"
-generator = "tools/sfx.py"
-command = "python3 tools/sfx.py deal"
-sha256 = "fbfeff42cefccf5f92513d83273d14654f56249acb5a4b700a0334d33d7c9091"
+generator = "tools/sfx_design/ship.py"
+command = "python3 tools/sfx_design/ship.py RENDER"
+inputs = ["tools/sfx_design/project.json", "tools/sfx_design/build.py"]
+seed = 1207
+sha256 = "f507e2affcea855627a04f6301e5f2586ed9b59dbc29245fdac6c28c5e195f4b"
 licence = "CC0-1.0"
 
 [[file]]
 path = "audio/drive_loop.wav"
-generator = "tools/sfx.py"
-command = "python3 tools/sfx.py drive_loop"
-seed = 61
-sha256 = "5e4d4ddaac8bd656a16d8791a54287c9312371338cbfc45e066e48a89490c6d6"
+generator = "tools/sfx_design/ship.py"
+command = "python3 tools/sfx_design/ship.py RENDER"
+inputs = ["tools/sfx_design/project.json", "tools/sfx_design/build.py"]
+seed = 1207
+sha256 = "55e3119389a15228740dac81672a68013ca67d1ff0c7ee56f9a132f39df9d325"
 licence = "CC0-1.0"
 
 [[file]]
 path = "audio/drive_run.wav"
-generator = "tools/sfx.py"
-command = "python3 tools/sfx.py drive_run"
-seed = 61
-sha256 = "47655a2ef9ed6425958343dba49c5df6e3ea73fbcf8e36e1c90384029c4cc227"
+generator = "tools/sfx_design/ship.py"
+command = "python3 tools/sfx_design/ship.py RENDER"
+inputs = ["tools/sfx_design/project.json", "tools/sfx_design/build.py"]
+seed = 1207
+sha256 = "d1109bef20d2b8a2d27858bde2870002efc411905a915c9d2aa264860244f275"
+licence = "CC0-1.0"
+
+[[file]]
+path = "audio/drive_slowing.wav"
+generator = "tools/sfx_design/ship.py"
+command = "python3 tools/sfx_design/ship.py RENDER"
+inputs = ["tools/sfx_design/project.json", "tools/sfx_design/build.py"]
+seed = 1207
+sha256 = "0d1ade174439d85d7ab1d75a0e51da2a9ba67c72bca502abaeca3130e4aec947"
 licence = "CC0-1.0"
 
 [[file]]
 path = "audio/drive_spin_down.wav"
-generator = "tools/sfx.py"
-command = "python3 tools/sfx.py drive_spin_down"
-seed = 61
-sha256 = "306994dd2b96f3c879a40d5ad4d76e181c14f03afda2ef8ca2924b994a94be21"
+generator = "tools/sfx_design/ship.py"
+command = "python3 tools/sfx_design/ship.py RENDER"
+inputs = ["tools/sfx_design/project.json", "tools/sfx_design/build.py"]
+seed = 1207
+sha256 = "12348954854117a3b54097aa69b3a083b97f43e8189b8a293508477f1305b1a3"
 licence = "CC0-1.0"
 
 [[file]]
 path = "audio/drive_spin_up.wav"
-generator = "tools/sfx.py"
-command = "python3 tools/sfx.py drive_spin_up"
-seed = 61
-sha256 = "6a66f1ed5aa277d214004c33148b82fb1523f602d7c5a52af8be7aa31542a334"
+generator = "tools/sfx_design/ship.py"
+command = "python3 tools/sfx_design/ship.py RENDER"
+inputs = ["tools/sfx_design/project.json", "tools/sfx_design/build.py"]
+seed = 1207
+sha256 = "0d340fe9a60a1078c13447010f6848f55eefe79fa1fdab74adc52041973c2c92"
 licence = "CC0-1.0"
 
 [[file]]
@@ -78,71 +159,165 @@ sha256 = "c1c06059b7f4a1371980cb94e880283b6f340133beab69c6d48ddbd631bc240e"
 licence = "CC0-1.0"
 
 [[file]]
+path = "audio/engine_room_open.wav"
+generator = "tools/sfx_design/ship.py"
+command = "python3 tools/sfx_design/ship.py RENDER"
+inputs = ["tools/sfx_design/project.json", "tools/sfx_design/build.py"]
+seed = 1207
+sha256 = "92099f17baf69e8dfe1787c0a51594073bb0b3ddbf3ba1f0e567b20a4943900f"
+licence = "CC0-1.0"
+
+[[file]]
 path = "audio/explosion.wav"
-generator = "tools/sfx.py"
-command = "python3 tools/sfx.py explosion"
-seed = 41
-sha256 = "7013fbe8ab3e5d0252bd8d4f3515b30b77a485b5bc116e87858654da5092f15b"
+generator = "tools/sfx_design/ship.py"
+command = "python3 tools/sfx_design/ship.py RENDER"
+inputs = ["tools/sfx_design/project.json", "tools/sfx_design/build.py"]
+seed = 1207
+sha256 = "b30333581e85541979d2da2f5d84382f37056e2c2a07e2085b666eea241e462a"
+licence = "CC0-1.0"
+
+[[file]]
+path = "audio/gun_ready.wav"
+generator = "tools/sfx_design/ship.py"
+command = "python3 tools/sfx_design/ship.py RENDER"
+inputs = ["tools/sfx_design/project.json", "tools/sfx_design/build.py"]
+seed = 1207
+sha256 = "607cf826fec9119dc6c63308e97266ef9d801cbaaf5b35e9b5849c0c80e33aa4"
 licence = "CC0-1.0"
 
 [[file]]
 path = "audio/hail.wav"
-generator = "tools/sfx.py"
-command = "python3 tools/sfx.py hail"
-sha256 = "ae4c2a978019667329c2d081607d7197dfc7c0bb0e7ef5300253b8241f1a1abf"
+generator = "tools/sfx_design/ship.py"
+command = "python3 tools/sfx_design/ship.py RENDER"
+inputs = ["tools/sfx_design/project.json", "tools/sfx_design/build.py"]
+seed = 1207
+sha256 = "8b0a641098eb433641976650f048b356e6384bfba4e8cff2cc2e48cb65b7195b"
 licence = "CC0-1.0"
 
 [[file]]
 path = "audio/hit_given.wav"
-generator = "tools/sfx.py"
-command = "python3 tools/sfx.py hit_given"
-seed = 37
-sha256 = "e80bd0728dec28239c9c54841b112563b04293a12f60acf41b946c963eb6e3d2"
+generator = "tools/sfx_design/ship.py"
+command = "python3 tools/sfx_design/ship.py RENDER"
+inputs = ["tools/sfx_design/project.json", "tools/sfx_design/build.py"]
+seed = 1207
+sha256 = "e5790eaae3ee92a2f18b3344a1d9f688e5f4d58f7719c7644e9194a9070c4881"
 licence = "CC0-1.0"
 
 [[file]]
 path = "audio/hit_taken.wav"
-generator = "tools/sfx.py"
-command = "python3 tools/sfx.py hit_taken"
-seed = 23
-sha256 = "2eaab1ae33ee7caf0d03737f2a2e02248c16750222877b67ad4e4fe0fe7e0896"
+generator = "tools/sfx_design/ship.py"
+command = "python3 tools/sfx_design/ship.py RENDER"
+inputs = ["tools/sfx_design/project.json", "tools/sfx_design/build.py"]
+seed = 1207
+sha256 = "003bd0978d8278710ed2ce6ad0ab36b2a7f1771883a05dd56c261612cb73bf5c"
 licence = "CC0-1.0"
 
 [[file]]
 path = "audio/klaxon.wav"
-generator = "tools/sfx.py"
-command = "python3 tools/sfx.py klaxon"
-sha256 = "00d593020c4aa79b2662831c582390c8a40d4b55f8505a1c72ab01c7cbcc7a11"
+generator = "tools/sfx_design/ship.py"
+command = "python3 tools/sfx_design/ship.py RENDER"
+inputs = ["tools/sfx_design/project.json", "tools/sfx_design/build.py"]
+seed = 1207
+sha256 = "c37ed3b61f565ebae361eee9e111a3e0ac6ca4793ebe30709bc36798e0ea7e07"
 licence = "CC0-1.0"
 
 [[file]]
 path = "audio/lance.wav"
-generator = "tools/sfx.py"
-command = "python3 tools/sfx.py lance"
-seed = 11
-sha256 = "982d0d34b32ec93f4dcd6f5de73d52ddd4744641e46e652e3fb6cf62e4bedbec"
+generator = "tools/sfx_design/ship.py"
+command = "python3 tools/sfx_design/ship.py RENDER"
+inputs = ["tools/sfx_design/project.json", "tools/sfx_design/build.py"]
+seed = 1207
+sha256 = "53161b7910bc082422b75adb7e2cb2b02c974fbeeb9ff386bfcd9a93a0665404"
 licence = "CC0-1.0"
 
 [[file]]
 path = "audio/launch.wav"
-generator = "tools/sfx.py"
-command = "python3 tools/sfx.py launch"
-seed = 53
-sha256 = "3e057a6826c93b30bb756cdffd536dc1ee04e26b7fe99d2e6cbfc7644efa0ef8"
+generator = "tools/sfx_design/ship.py"
+command = "python3 tools/sfx_design/ship.py RENDER"
+inputs = ["tools/sfx_design/project.json", "tools/sfx_design/build.py"]
+seed = 1207
+sha256 = "41f4beef4e12e059ee186bff16513a31ec26d29f42ceecb4e210af49a40c59c3"
 licence = "CC0-1.0"
 
 [[file]]
 path = "audio/menu_confirm.wav"
-generator = "tools/sfx.py"
-command = "python3 tools/sfx.py menu_confirm"
-sha256 = "bb145f4e33e10ddad26a36bd6017b7e97e7744f1bb10acff1323a8650290ec29"
+generator = "tools/sfx_design/ship.py"
+command = "python3 tools/sfx_design/ship.py RENDER"
+inputs = ["tools/sfx_design/project.json", "tools/sfx_design/build.py"]
+seed = 1207
+sha256 = "d76fce409a366103fa52db28ec2dcc9a38369a88c77e4d9f4759371e2e46da0c"
+licence = "CC0-1.0"
+
+[[file]]
+path = "audio/menu_departure.wav"
+generator = "tools/sfx_design/ship.py"
+command = "python3 tools/sfx_design/ship.py RENDER"
+inputs = ["tools/sfx_design/project.json", "tools/sfx_design/build.py"]
+seed = 1207
+sha256 = "aa303ad7437d5bf5e9fca8040ef51ad48d35f3d2a6e60f60dfc1b13419b80749"
 licence = "CC0-1.0"
 
 [[file]]
 path = "audio/menu_move.wav"
-generator = "tools/sfx.py"
-command = "python3 tools/sfx.py menu_move"
-sha256 = "18ae83cfc1ad070c3d948ebf5bb92e88a188c47b3e003ed9ede5af3ff98f6a83"
+generator = "tools/sfx_design/ship.py"
+command = "python3 tools/sfx_design/ship.py RENDER"
+inputs = ["tools/sfx_design/project.json", "tools/sfx_design/build.py"]
+seed = 1207
+sha256 = "bf0f4b52b41e4dd28538eff016f372f73e5f6aabfa7e17ab25e12b8071e200f0"
+licence = "CC0-1.0"
+
+[[file]]
+path = "audio/pass_by.wav"
+generator = "tools/sfx_design/ship.py"
+command = "python3 tools/sfx_design/ship.py RENDER"
+inputs = ["tools/sfx_design/project.json", "tools/sfx_design/build.py"]
+seed = 1207
+sha256 = "2eb21e0ffb9ed68772c6f2c2a6deb623d740142f856064b1a45c3f6c45685000"
+licence = "CC0-1.0"
+
+[[file]]
+path = "audio/pod_rush.wav"
+generator = "tools/sfx_design/ship.py"
+command = "python3 tools/sfx_design/ship.py RENDER"
+inputs = ["tools/sfx_design/project.json", "tools/sfx_design/build.py"]
+seed = 1207
+sha256 = "b8b87501f66f0f5832c13f735e04550c866306149bb53d77f6417e9fa01d01b4"
+licence = "CC0-1.0"
+
+[[file]]
+path = "audio/ship_engines_start.wav"
+generator = "tools/sfx_design/ship.py"
+command = "python3 tools/sfx_design/ship.py RENDER"
+inputs = ["tools/sfx_design/project.json", "tools/sfx_design/build.py"]
+seed = 1207
+sha256 = "7bc3d6742d324e3c55ca13f5369b6c0546d57abc3d68dcd5007b5f5bad9363a6"
+licence = "CC0-1.0"
+
+[[file]]
+path = "audio/ship_hum.wav"
+generator = "tools/sfx_design/ship.py"
+command = "python3 tools/sfx_design/ship.py RENDER"
+inputs = ["tools/sfx_design/project.json", "tools/sfx_design/build.py"]
+seed = 1207
+sha256 = "ac1b20752ad3d4b3546b72e782a5ebd3b79c036cbc407a82abd059960597a91f"
+licence = "CC0-1.0"
+
+[[file]]
+path = "audio/system_damaged.wav"
+generator = "tools/sfx_design/ship.py"
+command = "python3 tools/sfx_design/ship.py RENDER"
+inputs = ["tools/sfx_design/project.json", "tools/sfx_design/build.py"]
+seed = 1207
+sha256 = "ecf659a3b476b2b4c4c791afd2593a24280fd92b81d3d1b5c6305ad77c54e852"
+licence = "CC0-1.0"
+
+[[file]]
+path = "audio/ui_refused.wav"
+generator = "tools/sfx_design/ship.py"
+command = "python3 tools/sfx_design/ship.py RENDER"
+inputs = ["tools/sfx_design/project.json", "tools/sfx_design/build.py"]
+seed = 1207
+sha256 = "fc06a3cdd9f34b09bba7878df7ae55d4882db513ec3dd5626ef194f8c6bab557"
 licence = "CC0-1.0"
 
 [[file]]

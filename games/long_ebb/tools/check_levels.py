@@ -6,12 +6,16 @@
 For each file: length, peak and mean level (RMS) in dB of full scale, the mean level as the
 ear weighs it (A-weighted), the loudest 50 ms, frames at full scale, silence at the start
 and at the end (below -60 dB), the centre of its spectrum, and its first and last frames.
-It fails if a file is not 22,050 Hz mono 16 bit, is clipped, starts or ends off zero (a
-click), has silence around it, is not of the length its job allows (the drive's sounds, the
-bumps, the blow on the tug, the klaxon and the guns), or sits at the wrong level: effects peak at -6 dB, the tune
-at -12 dB, and no effect is quieter in its loudest moment than the tune is in its. (The
-drive's four sounds share one gain: the loudest of them peaks at -6 dB and none of the
-others more than 3 dB below it.)
+It fails if an effect is not 48,000 Hz mono 16 bit (the tune: 22,050 Hz mono 16 bit), is
+clipped, starts or ends off zero (a click), has silence around it, is not of the length its
+job allows (the drive's sounds, the bumps, the blow on the tug, the klaxon, the guns, the menu
+step and the gun's ready tick), or sits at the wrong level: no effect peaks above -1 dB (the
+ceiling the effects were levelled under) and the tune peaks at -12 dB; the effects are one set
+in loudness, each one's loudness (ITU-R BS.1770's K-weighting; a one-shot's loudest 200 ms, the
+drive's loop as a whole) within 1 dB of the set's after its own trim (`trim_db` of
+sfx_design/project.json) is taken off; and no effect is quieter in its loudest moment than
+the tune is in its. (The drive's four sounds share one gain: none of them peaks more than 3 dB
+below the loudest of them.)
 
 The drive's sounds join one another, so an end that is a join is not held to zero: it is
 checked against what follows it instead (the loop's end against its own start, the spin-up's
@@ -43,19 +47,23 @@ except ImportError:
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_DIR = os.path.join(HERE, "..", "audio")
 CUES = os.path.join(HERE, "cues.fragment.json")
+DESIGN = os.path.join(HERE, "sfx_design", "project.json")
 POINTER = b"version https://git-lfs"
 
-RATE = 22050
+RATE = 48000                 # the effects
+TUNE_RATE = 22050            # the tune
 TUNES = {"ebb.wav"}
-EFFECT_PEAK_DB = -6.0
+EFFECT_CEILING_DB = -1.0     # no effect's peak above this
 TUNE_PEAK_DB = -12.0
 PEAK_TOLERANCE_DB = 0.3
+SET_TOLERANCE_DB = 1.0       # each effect's loudness, less its trim, from the set's median
 SILENT_DB = -60.0
 MOST_LEAD_MS = 10.0          # silence before an effect
 MOST_TRAIL_MS = 60.0         # and after it
 MOST_EDGE = 0.01             # the first and last frames, of full scale
 EFFECT_LOUDEST_DB = (-22.0, -8.0)   # where an effect's loudest 50 ms may lie
-WINDOW = RATE // 20
+LOUDEST_S = 0.05            # the loudest 50 ms (RMS)
+BRIEF_S = 0.2               # a one-shot's loudness: its loudest 200 ms
 
 # The drive's sounds. An end that is a join (what is played next, without a gap) is not held to
 # zero; LENGTHS are the bounds in seconds; JOINS are (the file that ends, the file that follows).
@@ -68,7 +76,9 @@ LENGTHS = {UP: (2.5, 3.5), LOOP: (1.0, 2.0), DOWN: (1.5, 2.0),
            "hit_taken.wav": (0.2, 0.45),
            "klaxon.wav": (0.4, 0.8),   # (sounded again every second: the rest is the gap)
            "lance.wav": (0.3, 0.7),    # (the tug's gun fires again after 24 frames at the soonest: 1.6 s)
-           "blaster.wav": (0.15, 0.4)}  # (a craft's blasters fire again after 12 frames: 0.8 s)
+           "blaster.wav": (0.15, 0.4),  # (a craft's blasters fire again after 12 frames: 0.8 s)
+           "menu_move.wav": (0.03, 0.15),  # (a menu step, heard many times in a row)
+           "gun_ready.wav": (0.08, 0.4)}   # (the lance's ready tick, in a fight)
 JOINS = ((LOOP, LOOP), (UP, LOOP), (LOOP, DOWN), (RUN, LOOP))
 RUN_CUE = "effect.drive.run"
 SHARED_GAIN = {UP, LOOP, DOWN, RUN}   # one gain for all: the loudest peaks at -6 dB
@@ -79,7 +89,10 @@ SHARED_BELOW_DB = 3.0                 # and none of the others more than this be
 HIT = "hit_taken.wav"
 
 # Cues of the fragment that must play a recording of their own (the name, and the file in audio/).
-PLAYS = {"effect.cockpit.klaxon": "klaxon.wav"}
+PLAYS = {"effect.cockpit.klaxon": "klaxon.wav", "effect.cockpit.system_damaged": "system_damaged.wav"}
+
+# The drive's sounds whose loudness follows the loop's (they share its gain): the set's loudness rule reads the loop.
+FOLLOW_THE_LOOP = {UP, DOWN, RUN}
 
 
 def db(value):
@@ -94,6 +107,36 @@ def a_weight(frequencies):
     return (gain * 10.0 ** (2.0 / 20.0)) ** 2
 
 
+def biquad_power(b, a, frequencies, rate):
+    """The power gain of a biquad at each frequency."""
+    z = np.exp(-2j * np.pi * frequencies / rate)
+    return np.abs((b[0] + b[1] * z + b[2] * z * z) / (a[0] + a[1] * z + a[2] * z * z)) ** 2
+
+
+def k_weighted_squares(x, rate):
+    """The frames' squares after ITU-R BS.1770's K-weighting (its two filters at 48 kHz, applied by their power
+    response over the whole sound, with half a second of silence after it for the filters' ring)."""
+    padded = np.concatenate((x, np.zeros(rate // 2)))
+    spectrum = np.fft.rfft(padded)
+    frequencies = np.fft.rfftfreq(len(padded), 1.0 / rate)
+    gain = biquad_power((1.53512485958697, -2.69169618940638, 1.19839281085285),
+                        (1.0, -1.69065929318241, 0.73248077421585), frequencies, rate) \
+        * biquad_power((1.0, -2.0, 1.0), (1.0, -1.99004745483398, 0.99007225036621), frequencies, rate)
+    y = np.fft.irfft(spectrum * np.sqrt(gain), len(padded))
+    return y * y
+
+
+def loudest_mean(squares, frames):
+    """The highest mean of `frames` frames in a row (all of them, if fewer)."""
+    sums = np.concatenate(([0.0], np.cumsum(squares)))
+    frames = min(frames, len(squares))
+    return float(np.max(sums[frames:] - sums[:-frames])) / frames
+
+
+def lufs(mean_square):
+    return -0.691 + 10.0 * math.log10(mean_square) if mean_square > 0.0 else -200.0
+
+
 def measure(path):
     with wave.open(path, "rb") as f:
         form = (f.getframerate(), f.getnchannels(), f.getsampwidth())
@@ -105,9 +148,11 @@ def measure(path):
         frames = frames.reshape(-1, form[1]).mean(axis=1)
     x = frames / 32768.0
     loud = np.nonzero(np.abs(x) > 10.0 ** (SILENT_DB / 20.0))[0]
-    squares = np.concatenate(([0.0], np.cumsum(x * x)))
-    window = min(WINDOW, len(x))
-    loudest = np.max(squares[window:] - squares[:-window]) / window
+    loudest = loudest_mean(x * x, int(LOUDEST_S * form[0]))
+    weighted = k_weighted_squares(x, form[0])[:len(x)] if form[0] == RATE else x * x
+    window = int(BRIEF_S * form[0])  # (a sound shorter than the window is read with silence after it)
+    brief = lufs(loudest_mean(np.concatenate((weighted, np.zeros(max(0, window - len(weighted))))), window))
+    whole = lufs(float(np.mean(weighted)))
     spectrum = np.abs(np.fft.rfft(x)) ** 2
     frequencies = np.fft.rfftfreq(len(x), 1.0 / form[0])
     weighed = np.sum(spectrum * a_weight(frequencies)) / np.sum(spectrum) * float(np.mean(x * x))
@@ -119,6 +164,8 @@ def measure(path):
         "rms_db": db(math.sqrt(float(np.mean(x * x)))),
         "weighed_db": db(math.sqrt(float(weighed))),
         "loudest_db": db(math.sqrt(float(loudest))),
+        "brief_lufs": brief,
+        "whole_lufs": whole,
         "clipped": int(np.sum((frames >= 32767) | (frames <= -32768))),
         "lead_ms": 1000.0 * (loud[0] if len(loud) else len(x)) / form[0],
         "trail_ms": 1000.0 * ((len(x) - 1 - loud[-1]) if len(loud) else len(x)) / form[0],
@@ -131,16 +178,15 @@ def measure(path):
 
 def faults_of(name, m):
     faults = []
-    if m["form"] != (RATE, 1, 2):
-        return [f"{name}: is {m['form']}, not {RATE} Hz mono 16 bit"]
     tune = name in TUNES
-    wanted = TUNE_PEAK_DB if tune else EFFECT_PEAK_DB
-    if name in SHARED_GAIN:
-        if not wanted - SHARED_BELOW_DB <= m["peak_db"] <= wanted + PEAK_TOLERANCE_DB:
-            faults.append(f"{name}: peaks at {m['peak_db']:.2f} dB, not within "
-                          f"{SHARED_BELOW_DB:.0f} dB below {wanted:.0f}")
-    elif abs(m["peak_db"] - wanted) > PEAK_TOLERANCE_DB:
-        faults.append(f"{name}: peaks at {m['peak_db']:.2f} dB, not {wanted:.0f}")
+    rate = TUNE_RATE if tune else RATE
+    if m["form"] != (rate, 1, 2):
+        return [f"{name}: is {m['form']}, not {rate} Hz mono 16 bit"]
+    if tune:
+        if abs(m["peak_db"] - TUNE_PEAK_DB) > PEAK_TOLERANCE_DB:
+            faults.append(f"{name}: peaks at {m['peak_db']:.2f} dB, not {TUNE_PEAK_DB:.0f}")
+    elif m["peak_db"] > EFFECT_CEILING_DB + PEAK_TOLERANCE_DB:
+        faults.append(f"{name}: peaks at {m['peak_db']:.2f} dB, over {EFFECT_CEILING_DB:.0f}")
     if m["clipped"]:
         faults.append(f"{name}: {m['clipped']} frames at full scale")
     if (name not in OPEN_START and abs(m["first"]) > MOST_EDGE) \
@@ -174,6 +220,28 @@ def join_of(before, after, loop):
     return step, bend
 
 
+def set_faults(measured, design_path):
+    """Each effect's loudness, less its trim in the design, against the set's median (the drive's loop by its
+    whole length, the other sounds of the drive following it)."""
+    with open(design_path, encoding="utf-8") as f:
+        trims = {s["id"] + ".wav": float(s.get("trim_db", 0.0)) for s in json.load(f)["sounds"]}
+    levels = {}
+    faults = []
+    for name, m in measured.items():
+        if name in TUNES or name in FOLLOW_THE_LOOP or "brief_lufs" not in m:
+            continue
+        if name not in trims:
+            faults.append(f"{name}: is not a sound of {os.path.relpath(design_path, HERE)}")
+            continue
+        levels[name] = (m["whole_lufs"] if name == LOOP else m["brief_lufs"]) - trims[name]
+    if levels:
+        middle = float(np.median(list(levels.values())))
+        for name, level in sorted(levels.items()):
+            if abs(level - middle) > SET_TOLERANCE_DB:
+                faults.append(f"{name}: {level - middle:+.1f} dB from the set's loudness after its trim")
+    return faults
+
+
 def cue_faults(cues_path):
     """The cues that must play their own recordings."""
     with open(cues_path, encoding="utf-8") as f:
@@ -199,9 +267,10 @@ def drive_faults(measured, cues_path):
         return faults, []
     frames = {name: measured[name]["frames"] for name in have}
     loudest = max(measured[name]["peak_db"] for name in have)
-    if abs(loudest - EFFECT_PEAK_DB) > PEAK_TOLERANCE_DB:
-        faults.append(f"the drive's sounds: the loudest peaks at {loudest:.2f} dB, not "
-                      f"{EFFECT_PEAK_DB:.0f}")
+    for name in sorted(have):
+        if measured[name]["peak_db"] < loudest - SHARED_BELOW_DB:
+            faults.append(f"{name}: peaks at {measured[name]['peak_db']:.2f} dB, more than "
+                          f"{SHARED_BELOW_DB:.0f} dB below the loudest of the drive's sounds")
     joins = []
     for before, after in JOINS:
         step, bend = join_of(frames[before], frames[after], frames[LOOP])
@@ -262,16 +331,19 @@ def main(argv):
     faults += more
     if not arguments:
         faults += cue_faults(CUES)
+        faults += set_faults(measured, DESIGN)
     if table:
-        print("| File | Length s | Peak dB | RMS dB | A-weighted dB | Loudest 50 ms dB | Clipped | "
+        print("| File | Length s | Peak dB | RMS dB | A-weighted dB | Loudest 50 ms dB | Loudness LUFS | Clipped | "
               "Silence before ms | Silence after ms | Centre Hz | First | Last |")
-        print("|---|---|---|---|---|---|---|---|---|---|---|---|")
+        print("|---|---|---|---|---|---|---|---|---|---|---|---|---|")
     for name in names:
         m = measured[name]
         if "seconds" not in m:
             continue
         cells = (name, f"{m['seconds']:.3f}", f"{m['peak_db']:.2f}", f"{m['rms_db']:.1f}",
-                 f"{m['weighed_db']:.1f}", f"{m['loudest_db']:.1f}", str(m["clipped"]),
+                 f"{m['weighed_db']:.1f}", f"{m['loudest_db']:.1f}",
+                 "-" if name in TUNES else
+                 f"{m['whole_lufs'] if name in (LOOP, RUN) else m['brief_lufs']:.1f}", str(m["clipped"]),
                  f"{m['lead_ms']:.1f}", f"{m['trail_ms']:.1f}", f"{m['centroid_hz']:.0f}",
                  f"{m['first']:.4f}", f"{m['last']:.4f}")
         if table:
