@@ -404,6 +404,9 @@ core::result<void> sdl_platform::present(const content::image& frame) {
         if (auto written = write_frame(i.texture, frame); !written)
             return written;
     }
+    // (The clear fills the whole window, the bars round the picture too, in the draw colour, which
+    // the overlay leaves white: black, whatever was drawn before.)
+    SDL_SetRenderDrawColor(i.renderer, 0, 0, 0, 255);
     SDL_RenderClear(i.renderer);
     SDL_RenderTexture(i.renderer, i.texture, nullptr, nullptr);
     if (!i.overlay.empty())

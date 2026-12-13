@@ -5,6 +5,7 @@
 #include "platform/texture_frame.h"
 
 #include <SDL3/SDL.h>
+#include <array>
 #include <atomic>
 #include <cstdint>
 #include <cstdlib>
@@ -65,6 +66,71 @@ TEST_F(platform_headless, opens_presents_and_polls) {
     std::vector<input::input_event> events;
     EXPECT_TRUE((*p)->poll(events)); // nothing asked to quit
     EXPECT_GT((*p)->now_ns(), 0u);
+}
+
+namespace {
+
+/// The pixel (`x`, `y`) of the whole window as its renderer last drew it (the software renderer
+/// keeps it on the window's surface after the present), red, green, blue and alpha.
+std::array<std::uint8_t, 4> window_pixel(int x, int y) {
+    int count = 0;
+    SDL_Window** windows = SDL_GetWindows(&count);
+    std::array<std::uint8_t, 4> out{};
+    SDL_Renderer* renderer = windows && count == 1 ? SDL_GetRenderer(windows[0]) : nullptr;
+    SDL_free(windows);
+    EXPECT_NE(renderer, nullptr);
+    if (!renderer)
+        return out;
+    // (The whole window: the bars too, not the picture's place alone; put back after.)
+    int w = 0, h = 0;
+    SDL_RendererLogicalPresentation mode{};
+    SDL_GetRenderLogicalPresentation(renderer, &w, &h, &mode);
+    SDL_SetRenderLogicalPresentation(renderer, 0, 0, SDL_LOGICAL_PRESENTATION_DISABLED);
+    const SDL_Rect one{x, y, 1, 1};
+    SDL_Surface* read = SDL_RenderReadPixels(renderer, &one);
+    SDL_SetRenderLogicalPresentation(renderer, w, h, mode);
+    EXPECT_NE(read, nullptr) << SDL_GetError();
+    if (read)
+        SDL_ReadSurfacePixel(read, 0, 0, &out[0], &out[1], &out[2], &out[3]);
+    SDL_DestroySurface(read);
+    return out;
+}
+
+} // namespace
+
+TEST_F(platform_headless, the_bars_round_the_picture_stay_black_with_the_readout_on_and_after) {
+    // The readout leaves the renderer's draw colour white; the window is cleared, bars and all, in
+    // black all the same.
+    SDL_SetHint(SDL_HINT_RENDER_DRIVER, "software");
+    platform::platform_config config;
+    config.sound = false;
+    config.logical_width = 64;
+    config.logical_height = 40;
+    config.scale = 2; // (a window 128 x 80: a square picture has bars left and right)
+    auto p = platform::sdl_platform::create(config);
+    ASSERT_TRUE(p) << p.error().message;
+    content::image frame;
+    frame.width = 64;
+    frame.height = 64;
+    frame.format = content::pixel_format::rgba8;
+    for (int n = 0; n < 64 * 64; ++n)
+        frame.pixels.insert(frame.pixels.end(), {40, 80, 120, 255});
+    const auto black = std::array<std::uint8_t, 4>{0, 0, 0, 255};
+    ASSERT_TRUE((*p)->present(frame));
+    EXPECT_EQ(window_pixel(64, 40), (std::array<std::uint8_t, 4>{40, 80, 120, 255}));
+    EXPECT_EQ(window_pixel(2, 40), black);
+    (*p)->set_overlay({"frame 1.0 ms"});
+    for (int n = 0; n < 3; ++n) {
+        ASSERT_TRUE((*p)->present(frame));
+        EXPECT_EQ(window_pixel(2, 40), black) << "with the readout, frame " << n;
+        EXPECT_EQ(window_pixel(125, 40), black) << "with the readout, frame " << n;
+    }
+    (*p)->set_overlay({});
+    ASSERT_TRUE((*p)->present(frame));
+    EXPECT_EQ(window_pixel(2, 40), black) << "after the readout";
+    EXPECT_EQ(window_pixel(64, 40), (std::array<std::uint8_t, 4>{40, 80, 120, 255}));
+    p->reset();
+    SDL_ResetHint(SDL_HINT_RENDER_DRIVER);
 }
 
 TEST_F(platform_headless, vsync_is_on_by_default_and_can_be_switched_off_and_on) {
