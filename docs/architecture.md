@@ -150,9 +150,22 @@ renderer placed it (nearest or linear by the pack's `smooth`), with the F3 overl
 8x8 font; it is never part of the frame), and the pointer is mapped by the same arithmetic
 (engine/platform/letterbox.h). In this step the meshes still come as the painters' layer, drawn and read back before the
 frame is composed (`render::draw_layer_passes`). A screen that reads the page (a dissolve's snapshot) makes the renderer
-make the frame whole in software first, as it always does; the description is then a frame without a layer. A frame
-the executor cannot take (planes shorter than the picture) is made in software and presented as before; a device that
-fails (or is told lost) gives the window back to a renderer of its own and every frame after is made in software.
+make the frame whole in software first, as it always does; the description is then a frame without a layer. The
+layer's passes are drawn when the frame is presented, whatever becomes of it after (`sdl_platform::present_frame`), so
+that none holding the device's meshes is left for a later tick. A frame the executor cannot take (planes shorter than
+the picture) is made in software and shown through the executor as a whole picture; one it cannot show even so (a
+picture wider or higher than 16384 pixels) has the executor given up: the window is given back to a renderer of its
+own and every frame after is made in software, the GPU still drawing the meshes. A device that fails gives the window
+back the same way, and the GPU is not drawn with again. While the window is the GPU's there is no SDL renderer, so
+SDL's lost-device event (`SDL_EVENT_RENDER_DEVICE_LOST`) does not come: a lost device shows as a command buffer, a
+swapchain picture or a submission refused, and each of those is taken as the device failing.
+
+Where the executor's picture differs from the software executor's: the colours laid partly over pixels that held
+nothing are blended by the GPU one at a time, each rounded on its own, so a pixel with one or two of them may differ by
+one in a channel and one with three or more may drift further (the tests hold every such pixel to 2, and every other
+pixel byte for byte); the GPU lays only those within the over planes' rows (`over_top` to `over_bottom`), where the
+software executor lays every one, which is the same picture while the renderer's rows take in every such colour, as the
+two-plane renderer's do; and a whole RGBA picture is shown as opaque, its alpha not used.
 
 Mods are written for a version of the mod interface, which each names (`api`); the
 [modding guide](modding/README.md#what-stays-the-same) says what stays the same through a version. A manifest can name
