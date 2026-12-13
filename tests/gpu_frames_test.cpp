@@ -771,6 +771,44 @@ TEST(gpu_frame_window, a_frames_layer_has_its_passes_drawn_when_presented_whatev
     EXPECT_EQ(drawn, 1);
 }
 
+TEST(gpu_frame_window, a_frame_the_executor_cannot_show_even_as_a_picture_gives_it_up_not_the_game) {
+    auto window = executor_window();
+    ASSERT_NE(window, nullptr);
+    if (!window->executor_active()) {
+        if (test::gpu_required())
+            FAIL() << "STARSPEED_REQUIRE_GPU=1 and no executor: " << window->executor_trouble();
+        GTEST_SKIP() << "no executor";
+    }
+    // Wider than the executor's textures may be: refused as a frame, and as the picture made of it
+    // in software.
+    content::image wide;
+    wide.width = 16385;
+    wide.height = 1;
+    wide.format = content::pixel_format::indexed8;
+    wide.pixels.assign(16385, 3);
+    wide.pal = content::palette{};
+    frame f;
+    f.picture = &wide;
+    f.width = wide.width;
+    f.height = wide.height;
+    // (Shown on the window's own renderer, which may refuse a texture so wide too: then this frame
+    // alone fails.)
+    (void)window->present_frame(f);
+    EXPECT_FALSE(window->executor_active());
+    EXPECT_NE(window->executor_trouble().find("16385 x 1"), std::string::npos)
+        << window->executor_trouble();
+    // The GPU is not taken to be lost (the meshes are still drawn on it), and the frames after are
+    // made in software and shown on the window's own renderer.
+    ASSERT_NE(window->gpu(), nullptr);
+    EXPECT_FALSE(window->gpu()->lost());
+    two_plane_renderer r(1, space_of(64, 40));
+    r.set_palette(0, ramp());
+    r.clear(0, 30);
+    EXPECT_TRUE(window->present_frame(frame_of(r)));
+    EXPECT_TRUE(window->present(rgba_picture(64, 40, {1, 2, 3, 255})));
+    EXPECT_FALSE(window->executor_active());
+}
+
 TEST(gpu_frame_window, without_the_gpu_asked_for_the_window_is_as_before) {
     test::choose_gpu_drivers();
     platform::platform_config config;

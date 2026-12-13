@@ -65,7 +65,11 @@ public:
     /// Shows the picture of a frame told in its layers, made by the GPU executor while it is in
     /// use (`executor_active`), else made in software (`render::execute_software`) and presented
     /// as `present` does. The frame's layer has its passes drawn first, where they are not yet,
-    /// whichever way the frame is then made (none is left for a later tick). Should the GPU fail
+    /// whichever way the frame is then made (none is left for a later tick). A frame the executor
+    /// cannot take is made in software and shown through it as a whole picture; where it cannot
+    /// show that either, the executor is given up (`executor_active` false, `executor_trouble`
+    /// saying why, the GPU still in use for the meshes) and the window gets a renderer of its own,
+    /// as below. Should the GPU fail
     /// on the way, it is lost from then on (`gpu()` says so), the window gets a renderer of its
     /// own, and this frame and those after are made in software. From here on pointer positions
     /// are told in the picture's pixels.

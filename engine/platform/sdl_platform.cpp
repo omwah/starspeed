@@ -182,6 +182,16 @@ struct sdl_platform::impl {
         executor_trouble = std::move(why);
         renderer_lost();
     }
+
+    /// The executor cannot show a frame even as a whole picture (`why`): it is given up, with the
+    /// GPU still drawing the meshes; the window is given back and gets a renderer of its own, and
+    /// frames are made in software from here on.
+    void executor_given_up(std::string why) {
+        executor.reset();
+        release_window();
+        executor_trouble = std::move(why);
+        renderer_again();
+    }
 #endif
 
     /// The renderer's device went: the GPU is not drawn with again, and the window gets a renderer
@@ -193,6 +203,11 @@ struct sdl_platform::impl {
         if (gpu)
             gpu->mark_lost();
 #endif
+        renderer_again();
+    }
+
+    /// The window's renderer made anew (its picture made again at the next frame).
+    void renderer_again() {
         if (texture)
             SDL_DestroyTexture(texture);
         texture = nullptr;
@@ -511,8 +526,14 @@ core::result<void> sdl_platform::present_frame(const render::frame& frame) {
             const auto again = show_on_gpu(i, whole);
             if (again == on_gpu::shown)
                 return {};
+            // (Refused even so, as a picture larger than the executor's textures can be: the
+            // executor is given up and the picture made shown on the window's own renderer, as
+            // where the GPU is lost, but for the meshes, which the GPU goes on drawing.)
             if (again == on_gpu::refused)
-                return fail(errc::invalid, "gpu frames: the executor cannot show this frame");
+                i.executor_given_up("the executor cannot show a picture of " +
+                                    std::to_string(i.fallback.width) + " x " +
+                                    std::to_string(i.fallback.height) + " pixels");
+            return present(i.fallback);
         }
     }
 #endif

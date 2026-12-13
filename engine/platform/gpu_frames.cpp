@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cstring>
+#include <limits>
 #include <span>
 #include <string>
 #include <utility>
@@ -65,8 +66,8 @@ static_assert(sizeof(blend_point) == 8);
 constexpr std::int32_t frame_of_planes = 0, colour_picture = 1, index_picture = 2;
 
 /// Offsets in a transfer buffer are kept to 16 bytes (Vulkan wants a texel's size, and 4).
-constexpr std::uint32_t aligned(std::size_t n) {
-    return static_cast<std::uint32_t>((n + 15u) & ~std::size_t{15});
+constexpr std::uint64_t aligned(std::size_t n) {
+    return (static_cast<std::uint64_t>(n) + 15u) & ~std::uint64_t{15};
 }
 
 bool four_bytes(frame_plane p) {
@@ -318,7 +319,9 @@ core::result<void> gpu_frame_executor::ensure_transfer(std::uint32_t bytes) {
     SDL_GPUTransferBufferCreateInfo info{};
     info.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
     // (Room for some more than asked, so that a frame a little larger makes no new one.)
-    info.size = std::max<std::uint32_t>(bytes + bytes / 4, 1u << 20);
+    info.size = static_cast<std::uint32_t>(
+        std::clamp<std::uint64_t>(std::uint64_t{bytes} + bytes / 4, 1u << 20,
+                                  std::numeric_limits<std::uint32_t>::max()));
     transfer_ = SDL_CreateGPUTransferBuffer(device_, &info);
     if (!transfer_)
         return std::unexpected(failed("a transfer buffer"));
@@ -396,7 +399,9 @@ core::result<void> gpu_frame_executor::compose(SDL_GPUCommandBuffer* cmd,
 
     // Which rows changed: each row against what its texture holds.
     std::vector<upload> ups;
-    std::uint32_t total = 0;
+    // (Counted in 64 bits: a picture of the largest size sends more than 32 bits count, and is
+    // refused below.)
+    std::uint64_t total = 0;
     std::uint64_t raw = 0;
     const auto scan = [&](frame_plane plane, const std::uint8_t* first, std::size_t stride, int x,
                           int w, int y0, int y1) {
@@ -407,7 +412,8 @@ core::result<void> gpu_frame_executor::compose(SDL_GPUCommandBuffer* cmd,
         const auto row_bytes = static_cast<std::size_t>(w) * bpp;
         const auto add = [&](int from, int to) {
             ups.push_back({plane, x, from, w, to - from,
-                           first + static_cast<std::size_t>(from - y0) * stride, stride, total});
+                           first + static_cast<std::size_t>(from - y0) * stride, stride,
+                           static_cast<std::uint32_t>(total)});
             const auto bytes = row_bytes * static_cast<std::size_t>(to - from);
             total += aligned(bytes);
             raw += bytes;
@@ -481,7 +487,7 @@ core::result<void> gpu_frame_executor::compose(SDL_GPUCommandBuffer* cmd,
     const bool send_palettes = !palettes_known_ || palettes != palettes_sent_;
     std::uint32_t palettes_at = 0;
     if (send_palettes) {
-        palettes_at = total;
+        palettes_at = static_cast<std::uint32_t>(total);
         total += aligned(palettes.size());
         raw += palettes.size();
         sent_.palettes = true;
@@ -511,7 +517,7 @@ core::result<void> gpu_frame_executor::compose(SDL_GPUCommandBuffer* cmd,
     const auto point_bytes = static_cast<std::uint32_t>(points.size() * sizeof(blend_point));
     std::uint32_t points_at = 0;
     if (!points.empty()) {
-        points_at = total;
+        points_at = static_cast<std::uint32_t>(total);
         total += aligned(point_bytes);
         raw += point_bytes;
         if (auto made = ensure_blend_buffer(point_bytes); !made) {
@@ -520,8 +526,12 @@ core::result<void> gpu_frame_executor::compose(SDL_GPUCommandBuffer* cmd,
         }
     }
 
+    // (A transfer buffer is told its size in 32 bits; nothing has been kept of this frame yet.)
+    if (total > std::numeric_limits<std::uint32_t>::max())
+        return core::fail(errc::invalid, "gpu frames: the frame's rows are more than a transfer "
+                                         "buffer holds");
     if (total > 0) {
-        if (auto made = ensure_transfer(total); !made) {
+        if (auto made = ensure_transfer(static_cast<std::uint32_t>(total)); !made) {
             forget();
             return made;
         }

@@ -1050,9 +1050,13 @@ int launch(int argc, char** argv) {
                              games::present::executor_words(false).c_str());
         }
         if (on_gpu_executor && !(*plat)->executor_active()) {
-            // (The executor failed: the frames are made in software, as without it.)
+            // (The executor failed: the frames are made in software, as without it. Where the GPU
+            // is still in use, the executor alone was given up: said here, once.)
             on_gpu_executor = false;
             session.describe_frames(false);
+            if (!gpu_loss_told)
+                std::fprintf(stderr, "graphics: %s; %s\n", (*plat)->executor_trouble().c_str(),
+                             games::present::executor_words(false).c_str());
         }
         pass.ticks_run = ticks_run;
         pass.window_changed = (*plat)->take_window_changed();
