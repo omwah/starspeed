@@ -201,6 +201,86 @@ TEST_F(gpu, gpu_and_software_agree_on_a_colour_run) {
     EXPECT_NEAR(none.at(32, 20)[0], 0.35 * 255, 1.5);
 }
 
+namespace {
+
+/// The device, passed through, keeping the draws of the last layer laid over a target.
+class capturing final : public render::gpu_surface {
+public:
+    explicit capturing(std::shared_ptr<render::gpu_surface> d) : d_(std::move(d)) {}
+    std::string name() const override { return d_->name(); }
+    bool lost() const override { return d_->lost(); }
+    core::result<int> upload_mesh(std::span<const render::gpu_vertex> points,
+                                  std::span<const std::uint32_t> indices) override {
+        return d_->upload_mesh(points, indices);
+    }
+    core::result<int> upload_texture(const content::image& rgba) override {
+        return d_->upload_texture(rgba);
+    }
+    void release_mesh(int mesh) override { d_->release_mesh(mesh); }
+    void release_texture(int texture) override { d_->release_texture(texture); }
+    core::result<content::image> draw_layer(int width, int height, const render::rect& scissor,
+                                            std::span<const render::gpu_draw> draws) override {
+        return d_->draw_layer(width, height, scissor, draws);
+    }
+    core::result<void> draw_layer_over(int width, int height, const render::rect& scissor,
+                                       std::span<const render::gpu_draw> draws,
+                                       std::uint8_t* target) override {
+        draws_.assign(draws.begin(), draws.end());
+        cut_ = scissor;
+        return d_->draw_layer_over(width, height, scissor, draws, target);
+    }
+    std::vector<render::gpu_draw> draws_;
+    render::rect cut_{};
+
+private:
+    std::shared_ptr<render::gpu_surface> d_;
+};
+
+} // namespace
+
+TEST_F(gpu, the_layer_laid_from_the_read_back_memory_is_the_layer_read_back_and_copied) {
+    // A textured, lit square over a canvas that holds pixels already, odd sizes, two pixels a unit
+    // too: the painter's layer laid over from where the device read it back, against the layer
+    // read back as a picture and copied over as the painter did it before.
+    auto model = test::square(37, {1, 1, 1, 1});
+    content::image checks;
+    checks.width = checks.height = 2;
+    checks.format = content::pixel_format::rgba8;
+    checks.pixels = {255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 0, 255};
+    model.textures.push_back(checks);
+    model.parts[0].texture = 0;
+    for (const int k : {1, 2}) {
+        auto view = test::straight_view(67, 41);
+        view.shaded = true;
+        view.light = {40, 30, 100};
+        rgba_canvas canvas(67, 41, k);
+        for (std::size_t i = 0; i < canvas.rgba.size(); ++i)
+            canvas.rgba[i] = static_cast<std::uint8_t>(i * 7 + 3);
+        const auto before = canvas.rgba;
+        auto through = std::make_shared<capturing>(device);
+        const present::mesh_model* shown = &model;
+        auto painter = present::make_gpu_painter(test::computed_trig(), always(shown), through);
+        painter->begin(view, canvas.target());
+        painter->draw(test::object_at(3, 250, -4, test::identity_q15()));
+        painter->end();
+        ASSERT_FALSE(through->draws_.empty());
+        const auto layer = device->draw_layer(canvas.width, canvas.height, through->cut_, through->draws_);
+        ASSERT_TRUE(layer) << layer.error().message;
+        auto expected = before;
+        int drawn = 0;
+        for (std::size_t i = 0; i < expected.size() / 4; ++i) {
+            const auto* from = &layer->pixels[i * 4];
+            if (from[3] == 0)
+                continue;
+            ++drawn;
+            auto* to = &expected[i * 4];
+            to[0] = from[0], to[1] = from[1], to[2] = from[2], to[3] = 255;
+        }
+        EXPECT_GT(drawn, 100 * k * k);
+        EXPECT_EQ(canvas.rgba, expected) << "k " << k;
+    }
+}
+
 TEST_F(gpu, a_window_asking_for_the_gpu_gets_it_and_presents) {
     device.reset(); // (the platform opens its own)
     platform::platform_config config;

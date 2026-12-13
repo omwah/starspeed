@@ -1,11 +1,18 @@
 // Runs the SDL platform layer with SDL's dummy video and audio drivers, so it
 // works on machines with no display or sound card.
+#include "content/convert.h"
 #include "platform/sdl_platform.h"
+#include "platform/texture_frame.h"
 
+#include <SDL3/SDL.h>
 #include <atomic>
+#include <cstdint>
 #include <cstdlib>
+#include <functional>
 #include <gtest/gtest.h>
+#include <random>
 #include <thread>
+#include <vector>
 
 using namespace starspeed;
 
@@ -167,4 +174,116 @@ TEST_F(platform_headless, shows_pictures_of_a_games_own_size_whole_whatever_the_
     }
     (*p)->set_window(1, false, 75);
     (*p)->set_window(1, false, 0);
+}
+
+namespace {
+
+/// What a software renderer drawing onto a `target_w` x `target_h` surface shows of `frame`, put
+/// into a streaming texture by `put`, letterboxed and scaled as the window's renderer does it.
+std::vector<std::uint8_t> shown(const content::image& frame, int target_w, int target_h, bool smooth,
+                                const std::function<bool(SDL_Texture*)>& put) {
+    SDL_Surface* surface = SDL_CreateSurface(target_w, target_h, SDL_PIXELFORMAT_RGBA32);
+    EXPECT_NE(surface, nullptr);
+    SDL_Renderer* renderer = SDL_CreateSoftwareRenderer(surface);
+    EXPECT_NE(renderer, nullptr);
+    SDL_Texture* texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32,
+                                             SDL_TEXTUREACCESS_STREAMING, frame.width, frame.height);
+    EXPECT_NE(texture, nullptr);
+    SDL_SetTextureScaleMode(texture, smooth ? SDL_SCALEMODE_LINEAR : SDL_SCALEMODE_NEAREST);
+    SDL_SetRenderLogicalPresentation(renderer, frame.width, frame.height,
+                                     SDL_LOGICAL_PRESENTATION_LETTERBOX);
+    EXPECT_TRUE(put(texture));
+    SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
+    SDL_RenderClear(renderer);
+    SDL_RenderTexture(renderer, texture, nullptr, nullptr);
+    SDL_Surface* read = SDL_RenderReadPixels(renderer, nullptr);
+    EXPECT_NE(read, nullptr);
+    SDL_Surface* rgba = read ? SDL_ConvertSurface(read, SDL_PIXELFORMAT_RGBA32) : nullptr;
+    std::vector<std::uint8_t> out;
+    if (rgba)
+        for (int y = 0; y < rgba->h; ++y) {
+            const auto* row = static_cast<const std::uint8_t*>(rgba->pixels) +
+                              static_cast<std::ptrdiff_t>(y) * rgba->pitch;
+            out.insert(out.end(), row, row + static_cast<std::ptrdiff_t>(rgba->w) * 4);
+        }
+    SDL_DestroySurface(rgba);
+    SDL_DestroySurface(read);
+    SDL_DestroyTexture(texture);
+    SDL_DestroyRenderer(renderer);
+    SDL_DestroySurface(surface);
+    return out;
+}
+
+content::image random_frame(std::mt19937& rng, int w, int h, content::pixel_format format) {
+    content::image frame;
+    frame.width = w, frame.height = h, frame.format = format;
+    frame.pixels.resize(static_cast<std::size_t>(w) * static_cast<std::size_t>(h) *
+                        (format == content::pixel_format::rgba8 ? 4 : 1));
+    for (auto& b : frame.pixels)
+        b = static_cast<std::uint8_t>(rng());
+    if (format == content::pixel_format::indexed8) {
+        content::palette pal;
+        for (auto& c : pal.colors)
+            c = {static_cast<std::uint8_t>(rng()), static_cast<std::uint8_t>(rng()),
+                 static_cast<std::uint8_t>(rng())};
+        frame.pal = pal;
+    } else {
+        // (The pictures the window is given are opaque.)
+        for (std::size_t i = 3; i < frame.pixels.size(); i += 4)
+            frame.pixels[i] = 255;
+    }
+    return frame;
+}
+
+} // namespace
+
+TEST_F(platform_headless, a_picture_written_into_the_textures_memory_shows_as_its_rgba_copy_did) {
+    std::mt19937 rng(5);
+    // (Odd sizes, letterboxed both ways, scaled up and down, with and without the filter.)
+    struct trial {
+        int w, h, target_w, target_h;
+    };
+    const trial trials[] = {{97, 61, 333, 251}, {320, 200, 640, 480}, {33, 17, 31, 40},
+                            {1, 1, 5, 3},       {161, 99, 160, 99},   {192, 108, 401, 199}};
+    for (const auto& t : trials) {
+        for (const auto format : {content::pixel_format::rgba8, content::pixel_format::indexed8}) {
+            const auto frame = random_frame(rng, t.w, t.h, format);
+            for (const bool smooth : {false, true}) {
+                const auto by_copy =
+                    shown(frame, t.target_w, t.target_h, smooth, [&](SDL_Texture* texture) {
+                        const auto rgba = content::to_rgba(frame);
+                        return rgba && SDL_UpdateTexture(texture, nullptr, rgba->pixels.data(),
+                                                         rgba->width * 4);
+                    });
+                const auto in_place =
+                    shown(frame, t.target_w, t.target_h, smooth, [&](SDL_Texture* texture) {
+                        return static_cast<bool>(platform::write_frame(texture, frame));
+                    });
+                // (What is read back is the letterboxed picture's place in the surface.)
+                ASSERT_FALSE(by_copy.empty());
+                EXPECT_EQ(in_place, by_copy) << t.w << "x" << t.h << " in " << t.target_w << "x"
+                                             << t.target_h << (smooth ? " smooth" : "");
+            }
+        }
+    }
+}
+
+TEST_F(platform_headless, a_picture_the_rgba_copy_refuses_is_refused_by_the_texture_and_the_window) {
+    content::image no_palette;
+    no_palette.width = 2, no_palette.height = 2;
+    no_palette.pixels.assign(4, 1);
+    std::mt19937 rng(1);
+    shown(random_frame(rng, 2, 2, content::pixel_format::rgba8), 4, 4, false,
+          [&](SDL_Texture* texture) { return !platform::write_frame(texture, no_palette); });
+    EXPECT_FALSE(platform::write_frame(nullptr, random_frame(rng, 2, 2, content::pixel_format::rgba8)));
+    auto p = platform::sdl_platform::create({});
+    ASSERT_TRUE(p) << p.error().message;
+    EXPECT_FALSE((*p)->present(no_palette));
+    content::image short_rows;
+    short_rows.width = 3, short_rows.height = 3, short_rows.format = content::pixel_format::rgba8;
+    short_rows.pixels.assign(20, 0);
+    EXPECT_FALSE((*p)->present(short_rows));
+    // (And the window goes on presenting good pictures, of both kinds.)
+    EXPECT_TRUE((*p)->present(random_frame(rng, 7, 5, content::pixel_format::indexed8)));
+    EXPECT_TRUE((*p)->present(random_frame(rng, 7, 5, content::pixel_format::rgba8)));
 }

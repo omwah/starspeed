@@ -376,9 +376,8 @@ core::result<void> sdl_gpu_surface::size_layer(int width, int height) {
     return {};
 }
 
-core::result<content::image> sdl_gpu_surface::draw_layer(int width, int height,
-                                                         const render::rect& scissor,
-                                                         std::span<const render::gpu_draw> draws) {
+core::result<const std::uint8_t*> sdl_gpu_surface::draw_and_map(
+    int width, int height, const render::rect& scissor, std::span<const render::gpu_draw> draws) {
     const core::stage_scope timed(core::stage::mesh_submit);
     if (lost())
         return core::fail(errc::io, "gpu: the device is lost");
@@ -462,15 +461,39 @@ core::result<content::image> sdl_gpu_surface::draw_layer(int width, int height,
         static_cast<const std::uint8_t*>(SDL_MapGPUTransferBuffer(device_, read_back_, false));
     if (!pixels)
         return std::unexpected(refused("reading a layer back"));
+    core::count_read_back(static_cast<std::uint64_t>(width) * static_cast<std::uint64_t>(height) * 4);
+    return pixels;
+}
+
+core::result<content::image> sdl_gpu_surface::draw_layer(int width, int height,
+                                                         const render::rect& scissor,
+                                                         std::span<const render::gpu_draw> draws) {
+    const auto pixels = draw_and_map(width, height, scissor, draws);
+    if (!pixels)
+        return std::unexpected(pixels.error());
+    const core::stage_scope reading(core::stage::mesh_read);
     content::image layer;
     layer.width = width;
     layer.height = height;
     layer.format = content::pixel_format::rgba8;
-    layer.pixels.assign(pixels, pixels + static_cast<std::size_t>(width) *
-                                             static_cast<std::size_t>(height) * 4);
+    layer.pixels.assign(*pixels, *pixels + static_cast<std::size_t>(width) *
+                                               static_cast<std::size_t>(height) * 4);
     SDL_UnmapGPUTransferBuffer(device_, read_back_);
-    core::count_read_back(layer.pixels.size());
     return layer;
+}
+
+core::result<void> sdl_gpu_surface::draw_layer_over(int width, int height,
+                                                    const render::rect& scissor,
+                                                    std::span<const render::gpu_draw> draws,
+                                                    std::uint8_t* target) {
+    const auto pixels = draw_and_map(width, height, scissor, draws);
+    if (!pixels)
+        return std::unexpected(pixels.error());
+    // (Laid over from the memory it was read back into: no picture of the layer is made.)
+    const core::stage_scope copying(core::stage::mesh_copy);
+    render::lay_over(*pixels, target, static_cast<std::size_t>(width) * static_cast<std::size_t>(height));
+    SDL_UnmapGPUTransferBuffer(device_, read_back_);
+    return {};
 }
 
 namespace {
@@ -498,6 +521,11 @@ public:
     core::result<content::image> draw_layer(int width, int height, const render::rect& scissor,
                                             std::span<const render::gpu_draw> draws) override {
         return gpu_->draw_layer(width, height, scissor, draws);
+    }
+    core::result<void> draw_layer_over(int width, int height, const render::rect& scissor,
+                                       std::span<const render::gpu_draw> draws,
+                                       std::uint8_t* target) override {
+        return gpu_->draw_layer_over(width, height, scissor, draws, target);
     }
 
 private:

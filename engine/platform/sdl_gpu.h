@@ -40,6 +40,9 @@ public:
     void release_texture(int texture) override;
     core::result<content::image> draw_layer(int width, int height, const render::rect& scissor,
                                             std::span<const render::gpu_draw> draws) override;
+    core::result<void> draw_layer_over(int width, int height, const render::rect& scissor,
+                                       std::span<const render::gpu_draw> draws,
+                                       std::uint8_t* target) override;
 
 private:
     struct mesh_buffers {
@@ -48,6 +51,10 @@ private:
         std::uint32_t index_count = 0;
     };
     sdl_gpu_surface() = default;
+    /// Draws the layer, reads it back and maps what was read: its pixels until the read-back
+    /// buffer is unmapped (by the caller).
+    core::result<const std::uint8_t*> draw_and_map(int width, int height, const render::rect& scissor,
+                                                   std::span<const render::gpu_draw> draws);
     /// Copies `size` bytes from `data` to `buffer` (or, with `texture`, a w x h picture there),
     /// waiting until it is done.
     core::result<void> upload(const void* data, std::uint32_t size, SDL_GPUBuffer* buffer,

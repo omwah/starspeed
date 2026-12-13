@@ -3,6 +3,7 @@
 #include "content/convert.h"
 #include "core/frame_stages.h"
 #include "platform/codes.h"
+#include "platform/texture_frame.h"
 #include "platform/window_size.h"
 #ifdef STARSPEED_HAVE_GPU
 #include "platform/sdl_gpu.h"
@@ -219,42 +220,69 @@ core::result<std::unique_ptr<sdl_platform>> sdl_platform::create(const platform_
     return p;
 }
 
+core::result<void> write_frame(SDL_Texture* texture, const content::image& frame) {
+    if (!texture)
+        return fail(errc::invalid, "no texture to write the picture into");
+    void* pixels = nullptr;
+    int pitch = 0;
+    if (frame.valid() && (frame.format == content::pixel_format::rgba8 || frame.pal) &&
+        SDL_LockTexture(texture, nullptr, &pixels, &pitch)) {
+        // (Locked, the texture's memory is written whole: every row of the picture.)
+        auto written = content::write_rgba(frame, static_cast<std::uint8_t*>(pixels),
+                                           static_cast<std::size_t>(std::max(0, pitch)));
+        SDL_UnlockTexture(texture);
+        if (!written)
+            return written;
+    } else {
+        core::stage_scope converting(core::stage::to_rgba);
+        auto rgba = content::to_rgba(frame);
+        converting.end();
+        if (!rgba)
+            return std::unexpected(rgba.error());
+        if (!SDL_UpdateTexture(texture, nullptr, rgba->pixels.data(), rgba->width * 4))
+            return fail(errc::io, std::string("SDL_UpdateTexture: ") + SDL_GetError());
+    }
+    core::count_uploaded(static_cast<std::uint64_t>(std::max(0, frame.width)) *
+                         static_cast<std::uint64_t>(std::max(0, frame.height)) * 4);
+    return {};
+}
+
 core::result<void> sdl_platform::present(const content::image& frame) {
     const core::stage_scope timed(core::stage::present);
-    core::stage_scope converting(core::stage::to_rgba);
-    auto rgba = content::to_rgba(frame);
-    converting.end();
-    if (!rgba)
-        return std::unexpected(rgba.error());
+    // (The picture goes into the texture as it is: no RGBA copy of it is made first.)
+    if (!frame.valid())
+        return fail(errc::invalid, "image: pixel data does not match size");
+    if (frame.format != content::pixel_format::rgba8 && !frame.pal)
+        return fail(errc::invalid, "image: indexed image has no palette");
     auto& i = *impl_;
     if (!i.renderer)
         return fail(errc::io, "no renderer for the window");
-    if (!i.texture || i.texture_w != rgba->width || i.texture_h != rgba->height) {
+    if (!i.texture || i.texture_w != frame.width || i.texture_h != frame.height) {
         if (i.texture)
             SDL_DestroyTexture(i.texture);
         i.texture = SDL_CreateTexture(i.renderer, SDL_PIXELFORMAT_RGBA32,
-                                      SDL_TEXTUREACCESS_STREAMING, rgba->width, rgba->height);
+                                      SDL_TEXTUREACCESS_STREAMING, frame.width, frame.height);
         if (!i.texture)
             return fail(errc::io, std::string("SDL_CreateTexture: ") + SDL_GetError());
         SDL_SetTextureScaleMode(i.texture, i.smooth ? SDL_SCALEMODE_LINEAR : SDL_SCALEMODE_NEAREST);
-        i.texture_w = rgba->width;
-        i.texture_h = rgba->height;
+        i.texture_w = frame.width;
+        i.texture_h = frame.height;
     }
-    if (rgba->width != i.picture_w || rgba->height != i.picture_h) {
-        if (!SDL_SetRenderLogicalPresentation(i.renderer, rgba->width, rgba->height,
+    if (frame.width != i.picture_w || frame.height != i.picture_h) {
+        if (!SDL_SetRenderLogicalPresentation(i.renderer, frame.width, frame.height,
                                               SDL_LOGICAL_PRESENTATION_LETTERBOX))
             return fail(errc::io,
                         std::string("SDL_SetRenderLogicalPresentation: ") + SDL_GetError());
         // (A held pointer stays where it was of the picture.)
-        i.pointer_x *= static_cast<float>(rgba->width) / static_cast<float>(i.picture_w);
-        i.pointer_y *= static_cast<float>(rgba->height) / static_cast<float>(i.picture_h);
-        i.picture_w = rgba->width;
-        i.picture_h = rgba->height;
+        i.pointer_x *= static_cast<float>(frame.width) / static_cast<float>(i.picture_w);
+        i.pointer_y *= static_cast<float>(frame.height) / static_cast<float>(i.picture_h);
+        i.picture_w = frame.width;
+        i.picture_h = frame.height;
     }
     {
         const core::stage_scope uploading(core::stage::upload);
-        SDL_UpdateTexture(i.texture, nullptr, rgba->pixels.data(), rgba->width * 4);
-        core::count_uploaded(rgba->pixels.size());
+        if (auto written = write_frame(i.texture, frame); !written)
+            return written;
     }
     SDL_RenderClear(i.renderer);
     SDL_RenderTexture(i.renderer, i.texture, nullptr, nullptr);

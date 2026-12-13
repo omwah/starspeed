@@ -8,6 +8,7 @@
 #include "render/renderer.h"
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <span>
 #include <string>
@@ -64,6 +65,39 @@ public:
     /// nothing was drawn.
     virtual core::result<content::image> draw_layer(int width, int height, const rect& scissor,
                                                     std::span<const gpu_draw> draws) = 0;
+
+    /// Draws as `draw_layer` does and lays what was drawn over `target`, `width` x `height` RGBA
+    /// pixels (see `lay_over`); nothing is written where it fails. This one reads the layer back
+    /// as a picture first; a device may lay it from the memory it reads it back into.
+    virtual core::result<void> draw_layer_over(int width, int height, const rect& scissor,
+                                               std::span<const gpu_draw> draws,
+                                               std::uint8_t* target);
 };
+
+/// Lays `count` RGBA pixels of a layer over as many of `target`: each pixel drawn (alpha not 0) is
+/// written in its colour, opaque; the others are left as they were.
+inline void lay_over(const std::uint8_t* layer, std::uint8_t* target, std::size_t count) {
+    for (std::size_t i = 0; i < count; ++i) {
+        const auto* from = layer + i * 4;
+        if (from[3] == 0)
+            continue;
+        auto* to = target + i * 4;
+        to[0] = from[0], to[1] = from[1], to[2] = from[2], to[3] = 255;
+    }
+}
+
+inline core::result<void> gpu_surface::draw_layer_over(int width, int height, const rect& scissor,
+                                                       std::span<const gpu_draw> draws,
+                                                       std::uint8_t* target) {
+    auto layer = draw_layer(width, height, scissor, draws);
+    if (!layer)
+        return std::unexpected(layer.error());
+    if (layer->width != width || layer->height != height || !layer->valid() ||
+        layer->format != content::pixel_format::rgba8)
+        return core::fail(core::errc::invalid, "gpu: the layer read back is not of the size asked for");
+    lay_over(layer->pixels.data(), target,
+             static_cast<std::size_t>(width) * static_cast<std::size_t>(height));
+    return {};
+}
 
 } // namespace starspeed::render

@@ -555,22 +555,10 @@ public:
     void end() override {
         if (!placed_.empty() && target_.rgba) {
             const auto cut = window_pixels(view_, target_);
-            auto layer = gpu_->lost()
-                             ? core::result<content::image>(core::fail(core::errc::io, "lost"))
-                             : gpu_->draw_layer(target_.width, target_.height, cut, draws_);
-            if (layer && layer->width == target_.width && layer->height == target_.height &&
-                layer->valid()) {
-                const core::stage_scope copying(core::stage::mesh_copy);
-                const auto count = static_cast<std::size_t>(target_.width) *
-                                   static_cast<std::size_t>(target_.height);
-                for (std::size_t i = 0; i < count; ++i) {
-                    const auto* from = &layer->pixels[i * 4];
-                    if (from[3] == 0)
-                        continue;
-                    auto* to = target_.rgba + i * 4;
-                    to[0] = from[0], to[1] = from[1], to[2] = from[2], to[3] = 255;
-                }
-            } else {
+            // (The layer is laid over the target straight from what the GPU read back.)
+            const bool laid = !gpu_->lost() && gpu_->draw_layer_over(target_.width, target_.height,
+                                                                     cut, draws_, target_.rgba);
+            if (!laid) {
                 // (The GPU could not draw the layer, lost or refusing: the frame's meshes are
                 // drawn in software.)
                 const core::stage_scope painting(core::stage::mesh_paint);
