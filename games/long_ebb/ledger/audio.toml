@@ -2,7 +2,9 @@
 # Commands are run from this game's directory. Checked by tools/check_ledger_audio.py.
 # The effects are made from tools/sfx_design/project.json with the sound-effects skill (tools/sfx_design/README.md):
 # RENDER is a render folder of it. `recordings` names the CC0 field recordings (FSD50K, from Freesound) a file
-# layers, as pack/number and author; tools/audio.md lists them.
+# layers, as pack/number and author; tools/audio.md lists them. music/ebb.sf2 is cut down from MuseScore's
+# "MS Basic.sf3" (MIT, LICENSE-MS-BASIC.md), which is not in the repository: tools/gm_bank.py names where it is
+# downloaded from and checks its SHA-256.
 
 [[file]]
 path = "audio/lance.wav"
@@ -341,13 +343,13 @@ path = "music/ebb.mid"
 generator = "tools/tune.py"
 command = "python3 tools/tune.py"
 inputs = ["tools/bank.py"]
-sha256 = "510bf0b0d2b8e802325403e0088e17e27a945ba974cdfc878cfa4d7e905819e9"
+sha256 = "cddaf1dae1c0f990b2f16322f7bfe3797d1a9dabb2b4579f0250aa0eb0557d99"
 licence = "CC0-1.0"
 
 [[file]]
 path = "music/ebb.sf2"
-generator = "tools/bank.py"
-command = "python3 tools/bank.py"
-inputs = []
-sha256 = "97b0b86fbf3f482b9f387a91f52b5dd519b985ec18ea16187ff8bbbb6e50d5a1"
-licence = "CC0-1.0"
+generator = "tools/gm_bank.py"
+command = "python3 tools/gm_bank.py --source \"MS Basic.sf3\""
+inputs = ["tools/bank.py"]
+sha256 = "a7ac24c79e993aa75aa583ae7db745184cded9c840651dd8ad939f096325421d"
+licence = "MIT"

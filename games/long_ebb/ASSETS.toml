@@ -4,7 +4,7 @@
 
 [ledger]
 version = 1
-allowed = ["CC0-1.0"]
+allowed = ["CC0-1.0", "MIT"]
 
 # recording: fsd50k-dev/369111 (newagesoup, CC0-1.0)
 # recording: fsd50k-dev/369119 (newagesoup, CC0-1.0)
@@ -696,15 +696,16 @@ path = "music/ebb.mid"
 generator = "tools/tune.py"
 command = "python3 tools/tune.py"
 inputs = ["tools/bank.py"]
-sha256 = "510bf0b0d2b8e802325403e0088e17e27a945ba974cdfc878cfa4d7e905819e9"
+sha256 = "cddaf1dae1c0f990b2f16322f7bfe3797d1a9dabb2b4579f0250aa0eb0557d99"
 licence = "CC0-1.0"
 
 [[file]]
 path = "music/ebb.sf2"
-generator = "tools/bank.py"
-command = "python3 tools/bank.py"
-sha256 = "97b0b86fbf3f482b9f387a91f52b5dd519b985ec18ea16187ff8bbbb6e50d5a1"
-licence = "CC0-1.0"
+generator = "tools/gm_bank.py"
+command = "python3 tools/gm_bank.py --source \"MS Basic.sf3\""
+inputs = ["tools/bank.py"]
+sha256 = "a7ac24c79e993aa75aa583ae7db745184cded9c840651dd8ad939f096325421d"
+licence = "MIT"
 
 [[file]]
 path = "pictures/bodies/anvil.png"

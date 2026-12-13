@@ -1,11 +1,14 @@
 # Sounds and music: how they are made
 
-The tune, its MIDI file and its bank are written by the scripts beside this file, from numbers in those scripts:
-nothing in them is recorded or sampled. The effects (`audio/*.wav` but `ebb.wav`) are designed in
+The tune, its MIDI file and its three Ebb instruments are written by the scripts beside this file, from numbers in
+those scripts: nothing in them is recorded or sampled. The game's SoundFont, `music/ebb.sf2`, holds those three
+instruments on bank 1 and a General MIDI bank on banks 0 and 128, cut down from MuseScore's sampled "MS Basic" bank
+(MIT; see *The bank* below). The effects (`audio/*.wav` but `ebb.wav`) are designed in
 `tools/sfx_design/` and rendered with the sound-effects skill (owoevan-dev/sfx-skill, 0.5.0): most of each is
 synthesis (oscillators, FM, noise, struck modes, filters, envelopes), and some layer field recordings under the
 synthesis, all of them CC0 recordings of FSD50K from Freesound (see *The recordings* below for which, and in which
-effects). All of it is CC0 1.0. The files and their hashes are in `ledger/audio.toml`, which names each effect's
+effects). All of it is CC0 1.0 but the SoundFont, which is under MS Basic's MIT licence (`LICENSE-MS-BASIC.md`,
+`LICENSE`). The files and their hashes are in `ledger/audio.toml`, which names each effect's
 recordings too.
 
 ## Rebuilding
@@ -14,15 +17,17 @@ From this game's directory:
 
     python3 tools/sfx_design/ship.py RENDER   # audio/<effect>.wav from a render of tools/sfx_design/project.json
                                               # (how to render it: tools/sfx_design/README.md)
-    python3 tools/bank.py                     # music/ebb.sf2
+    python3 tools/gm_bank.py --source "MS Basic.sf3"   # music/ebb.sf2 (the source: see *The bank*)
     python3 tools/tune.py                     # music/ebb.mid
     python3 tools/tune.py --render            # audio/ebb.wav
     python3 tools/tune.py --check             # the tune's rules and note counts
-    python3 tools/bank.py --check             # the bank against a careful reader's rules
+    python3 tools/gm_bank.py --check          # the bank against a careful reader's rules
     python3 tools/check_levels.py             # measures audio/*.wav and checks form, loudness and the drive's joins
     python3 tools/check_ledger_audio.py       # hashes, unlisted files, the cues fragment's paths
 
-`bank.py` and the MIDI file of `tune.py` need only Python's standard library; `ship.py`, `tune.py --render` and
+`bank.py` and the MIDI file of `tune.py` need only Python's standard library; `gm_bank.py` needs numpy, scipy and
+SoX with Ogg Vorbis (`sox`, to decode the source's samples), and the same source and tools give the same bytes (checked:
+two runs gave the same file); `ship.py`, `tune.py --render` and
 `check_levels.py` need numpy, and a render needs the skill and its library of recordings. The same render gives the
 same bytes from `ship.py`, and the same project the same render (checked: a second render of the committed
 `project.json` gave every shipped file byte for byte). Another machine's mathematics library could differ in a last
@@ -182,7 +187,7 @@ in a game that has `effect.drive.run`:
   48 bars, a quarter note of 486 ms: 69.984 s. One chord a bar; the plan is in `CHORDS` in `tune.py`: a figure of
   eight bars closing on A minor, its answer closing on D minor, a higher middle of sixteen bars, the figure again,
   and a close of eight bars ending A minor to D minor with the bass falling A to D and the upper voice E to D.
-- Three voices on channels 1 to 3 with presets 0 to 2: the upper (D4 to G5) on the reed, the middle (F3 to G4) on
+- Three voices on channels 1 to 3 with presets 0 to 2 of bank 1: the upper (D4 to G5) on the reed, the middle (F3 to G4) on
   the glass, the lower (F2 to A3) on the pipe. The upper and lower voices are written out by hand in `MELODY` and
   `BASS`; the middle voice is worked out by rule (a rest, then two notes of the bar's chord lying between the other
   two and moving least).
@@ -197,19 +202,73 @@ in a game that has `effect.drive.run`:
   silence, and both the MIDI file's tracks and the recording end exactly at the end of bar 48. Either can be looped
   from its start with no `loop_start_ms`.
 - The MIDI file is format 1: a tempo track and one track a voice, 480 ticks to the quarter note, each track ending
-  at tick 69,120. It sets each channel's preset and its place from left to right (64, 76, 56) and nothing else.
+  at tick 69,120. It sets each channel's bank (1, controller 0), preset and place from left to right (64, 76, 56)
+  and nothing else.
 - All three voices strike their keys about equally hard (80 to 92 of 127). The balance of the voices and the
   loudness of the whole are in the bank's samples (`level` in `bank.py`), because players differ in how they turn
   key strength and a bank's attenuation into loudness.
 
-## The bank (`music/ebb.sf2`, 15,516 bytes)
+## The bank (`music/ebb.sf2`, 24,126,368 bytes)
 
-Three presets in bank 0: 0 "Ebb Reed", 1 "Ebb Glass", 2 "Ebb Pipe". Each is one instrument with one zone over all
-keys and one mono sample at 37,589 Hz: a few lead-in cycles in which the upper harmonics start stronger and settle,
-then a loop of whole cycles (128 frames a cycle at key 62 for the reed and the glass, 512 at key 38 for the pipe),
-8 frames after the loop and 46 of silence. The zone gives the loudness envelope (attack, decay, level held,
-release) and the loop mode; there are no modulators, no filter and no effects sends. There is no drum preset
-(bank 128): a song must not use channel 10.
+A General MIDI bank, so that the music written for the MT-32 and given a General MIDI version can be played by
+everyone else, and the placeholder tune's three instruments beside it. 132 presets, 173 instruments, 828 mono
+16-bit samples:
+
+- **Bank 0, programs 0 to 127**: every General MIDI melodic program, with MS Basic's names (0 "Grand Piano" ...
+  127 "Gun Shot"), its zones, envelopes, filters and modulators.
+- **Bank 128, preset 0** ("Standard", the kit channel 10 plays): a sparse kit of 17 keys: 35 and 36 bass drum, 38
+  and 40 snare, 42 closed, 44 pedal and 46 open hi-hat, 41, 43, 45, 47, 48 and 50 toms, 49 and 57 crash, 51 and 59
+  ride. Every other key of channel 10 is silent, and so is every other kit (a program change on channel 10 falls back
+  to this one).
+- **Bank 1, programs 0 to 2**: "Ebb Reed", "Ebb Glass", "Ebb Pipe", made by `bank.py` as before (one zone over all
+  keys, one mono sample at 37,589 Hz: a few lead-in cycles in which the upper harmonics start stronger and settle,
+  then a loop of whole cycles, 128 frames a cycle at key 62 for the reed and the glass, 512 at key 38 for the pipe;
+  the zone gives the loudness envelope and the loop mode). `music/ebb.mid` selects bank 1 (controller 0) before
+  its programs. A player without bank 1 plays bank 0's programs 0 to 2 instead, as a General MIDI player would.
+
+**The source.** MuseScore's "MS Basic.sf3" (MuseScore_General_HQ 0.2, after FluidR3Mono and FluidR3), at
+MuseScore's commit 32f0a26e5b70d784a891a3637f32124431abed6f,
+<https://raw.githubusercontent.com/musescore/MuseScore/32f0a26e5b70d784a891a3637f32124431abed6f/share/sound/MS%20Basic.sf3>,
+51,278,610 bytes, SHA-256 `5ea2375e8bd7d8e71def1036978c1621e85b66934169b6a2744b27b9b3c2d99c` (`gm_bank.py` refuses
+another). It is under the MIT licence; its notice, `MS Basic_License.md` from the same commit, is
+`LICENSE-MS-BASIC.md` here, unchanged, and must go with every copy of the bank. The source is not in the repository.
+Its samples are Ogg Vorbis (an SF3 bank), which the game cannot read; `gm_bank.py` decodes them with SoX.
+
+**What `gm_bank.py` changes** (the numbers are at its top), to bring 467 MB of 16-bit samples down to 24 MB:
+
+- One velocity layer: the zones a key struck at 80 sounds, at the preset's level and the instrument's, now over all
+  velocities (the velocity still sets the loudness, by the bank's modulators).
+- Stereo pairs mixed to one mono sample in the middle, over the square root of two (157 pairs); a mix that would
+  clip is turned down to full scale. The source's stereo links are all 0, so a pair is a right and a left sample
+  over the same keys with the same loop.
+- Fewer samples across the keys (not for the kit): neighbouring zones whose keys together span at most 8 are played
+  by the one whose root key is nearest their middle, over all their keys (a zone the source already spread wider
+  stays as it was; of the zones that came together, most now reach 3 to 5 semitones from their sample's root).
+- Slower rates: a sample above 22,050 Hz is resampled (scipy's `resample_poly`) by 3/4, 2/3, 1/2, 1/3 or 1/4 to
+  22,050 or below, one whose root key is below C3 (48) to 16,000 or below, the kit's to 32,000 or below; a loop
+  shorter than 2,000 frames keeps its rate, so its length in frames stays whole. A loop is played on past its end
+  before resampling, so its join stays smooth.
+- Shorter samples: a looped sample is cut 8 frames after its loop; a loop ending later than 0.8 s after the sample's
+  start is replaced by one of 0.4 s ending there, whose last 0.15 s fade into the 0.15 s before its start (465 of
+  720 looped samples). An unlooped sample is cut at 1.5 s, fading out over its last 0.4 s. A loop that played on
+  into release only (mode 3) now loops on through the release.
+- Sample start and loop offsets of the zones are applied to the samples themselves; the other generators, the
+  modulators and the samples' root keys and pitch corrections are kept.
+
+`python3 tools/gm_bank.py --source "MS Basic.sf3" --plan` lists each preset's samples and bytes before making it.
+
+**Levels.** The samples keep the source's levels. FluidSynth plays an SF3 bank's samples louder than they are, since
+it scales each decoded sample to full scale, so the source through FluidSynth sounds 2 to 8 dB louder, program by
+program, than this bank. Without that scaling (the source made into an SF2 by the same script with no resampling),
+a note of each program at velocity 80 on this bank is within 1 dB of it but for program 113 (Agogo, -2 dB), and the
+kit's hi-hats and cymbals are up to 2 dB quieter (their highest frequencies are gone).
+
+**Proved by the test** `long_ebb.its_general_midi_bank_plays_every_program_the_kit_and_the_ebb_instruments`: the game's
+own SoundFont check accepts the bank, it is under 25 MB, and through the game's MIDI player every one of the 128
+programs and the 17 keys of the kit is heard, a piece of five parts in the title's manner (programs 75, 49, 46, 43
+and 98 at once) sounds every second and stays below full scale, and bank 1's three instruments sound and are not bank
+0's pianos. Nobody has listened to the bank: how the thinned keys, the new loops and the cut samples sound is not
+known.
 
 ## Measurements
 
@@ -290,8 +349,12 @@ The MIDI file played on the bank, measured when these files were made:
 | Player | Length s | Peak dB | RMS dB | Notes |
 |---|---|---|---|---|
 | the game's own MIDI player and bank check, built into a small test program | 69.984 | -12.00 | -22.2 | the bank passes the check; the last 200 samples are silent |
-| `fluidsynth -ni -g 1 -F out.wav -r 44100 music/ebb.sf2 music/ebb.mid` (2.4.8) | 71.986 | -17.93 | -28.8 | loads; warns only that channel 10 has no drums; quieter by its own gain and with its reverb |
-| Polyphone, export of the bank to SFZ from the command line | | | | loads and writes three instruments and three samples |
+| `fluidsynth -ni -g 1 -F out.wav -r 44100 music/ebb.sf2 music/ebb.mid` (2.4.8) | 71.986 | -17.93 | -28.8 | loads, with no warning; quieter by its own gain and with its reverb |
+| Polyphone, export of the bank to SFZ from the command line | | | | loads and writes 132 presets and 828 samples |
+
+The FluidSynth and Polyphone rows were measured again on the General MIDI bank, with the tune selecting bank 1:
+FluidSynth's render is the same, sample for sample, as that of the three-instrument bank before it. The game's
+player row is from the three-instrument bank; it chooses the same three presets now, and was not measured again.
 
 The game's player and `audio/ebb.wav` agree: in five bands (to 150 Hz, 400, 1000, 3000, above) their energy is
 within 0.5 dB, and their loudness over time correlates at 0.985.

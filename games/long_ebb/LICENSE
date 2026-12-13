@@ -2,13 +2,25 @@ The Long Ebb: licences
 
 The content of this directory that is not program code (the words and conversations, the numbers and tables,
 the pictures, scenes, models, fonts, sounds and music, and the stroke, note and colour data the scripts read)
-is dedicated to the public domain under CC0 1.0 Universal, whose legal code follows.
+is dedicated to the public domain under CC0 1.0 Universal, whose legal code follows, with one exception:
+
+The SoundFont music/ebb.sf2 is under the MIT licence. Its General MIDI instruments (bank 0 and the drums of
+bank 128) are cut down from MuseScore's "MS Basic" bank (MuseScore_General, after FluidR3Mono and FluidR3):
+FluidR3 (original version) by Frank Wen, Copyright (c) 2000-02; Mono conversion (FluidR3Mono) by Michael Cowgill,
+Copyright (c) 2014-17; Adaptation for MuseScore_General.sf2 by S. Christian Collins, Copyright (c) 2018-19;
+Temple Blocks instrument provided by Ethan Winer, Copyright (c) 2002; Drumline Cymbals provided by Michael Schorsch,
+Copyright (c) 2016. Those notices, the bank's README and its MIT licence (COPYING) are in LICENSE-MS-BASIC.md, as
+MuseScore ships them, and go with every copy of the SoundFont. What was changed: tools/gm_bank.py keeps bank 0's 128
+programs and a sparse drum kit, one velocity layer, stereo pairs mixed to mono, lower sample rates, shorter samples
+and loops, and fewer samples across the keys (tools/audio.md, "The bank"). Its bank 1, the three Ebb instruments
+made by tools/bank.py, is CC0 1.0 like the rest of this directory.
 
 The program code in this directory (long_ebb_module.cpp and long_ebb_module.h, the tests, and the Python
 scripts in tools/ that make and check the files) is licensed as the rest of the Starspeed repository is:
 see the LICENSE file at the top of the repository (MIT).
 
 ASSETS.toml lists every picture, model, sound and piece of music of this directory with the licence it is under, what made it and its SHA-256.
+(Temple Blocks and Drumline Cymbals are named in the notice because it must be kept whole; neither is in the cut-down bank.)
 
 ----------------------------------------------------------------------------------------------------
 

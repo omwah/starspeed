@@ -79,6 +79,7 @@ VOICES = (
     {"name": "middle", "channel": 1, "program": 1, "velocity": 80, "pan": 76},
     {"name": "lower", "channel": 2, "program": 2, "velocity": 84, "pan": 56},
 )
+EBB_BANK = 1             # the bank (controller 0) of the Ebb instruments in music/ebb.sf2
 ARTICULATION = 24        # ticks of a note left silent before the next
 LAST_BAR_SOUNDS = 2      # beats the last bar's notes are held: the rest lets them die away
 
@@ -216,7 +217,9 @@ def midi_bytes():
         channel = voice["channel"]
         events = [
             (0, 0, meta(0x03, voice["name"].encode("ascii"))),
-            (0, 1, bytes((0xC0 | channel, voice["program"]))),
+            # (The Ebb instruments are on bank 1 of the game's bank; bank 0 is General MIDI.)
+            (0, 1, bytes((0xB0 | channel, 0, EBB_BANK))),
+            (0, 1.5, bytes((0xC0 | channel, voice["program"]))),
             (0, 2, bytes((0xB0 | channel, 10, voice["pan"]))),
         ]
         for on, off, key in timed(all_voices[voice["name"]]):

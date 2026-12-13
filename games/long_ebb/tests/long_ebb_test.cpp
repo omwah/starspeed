@@ -2,7 +2,11 @@
 // shows a 1920 by 1080 picture, plays its title with the tune, and goes from its menu to the map
 // of the Shoal. Nothing here needs a file of an original game.
 #include "audio/cue_map.h"
+#include "audio/midi_render.h"
 #include "audio/mixer.h"
+#include "audio/soundfont_check.h"
+#include "formats/modern/midi.h"
+#include "formats/modern/midi_read.h"
 #include "games/builtin_modules.h"
 #include "games/common/campaign/campaign.h"
 #include "games/common/hooks/front_end.h"
@@ -23,10 +27,12 @@
 #include "vfs/vfs.h"
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <cstdlib>
 #include <filesystem>
 #include <gtest/gtest.h>
+#include <iterator>
 #include <memory>
 #include <optional>
 #include <string>
@@ -255,6 +261,110 @@ TEST(long_ebb, plays_its_tune_at_the_title_from_its_own_files) {
     // A craft's blasters (3) and the tug's gun (6) are two sounds.
     EXPECT_EQ(recording_of(3), "audio/blaster.wav");
     EXPECT_EQ(recording_of(6), "audio/lance.wav");
+}
+
+TEST(long_ebb, its_general_midi_bank_plays_every_program_the_kit_and_the_ebb_instruments) {
+    SKIP_WITHOUT_LARGE_FILES();
+    vfs::vfs files;
+    auto source = vfs::directory_source::open(game_dir);
+    ASSERT_TRUE(source);
+    files.mount("pack", std::move(*source));
+    const auto bank = files.read("music/ebb.sf2");
+    ASSERT_TRUE(bank) << bank.error().message;
+    EXPECT_LT(bank->size(), 25u * 1000u * 1000u) << "the bank is kept small";
+    ASSERT_TRUE(audio::check_soundfont(*bank));
+
+    // Each of the 128 programs strikes middle C for a second (at the default tempo, 960 ticks)
+    // and rests one; then the kit's 17 keys on channel 10, one each second.
+    constexpr int kit[] = {35, 36, 38, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 57, 59};
+    constexpr int rate = 22050;
+    formats::midi_track track;
+    for (int program = 0; program < 128; ++program) {
+        const auto at = static_cast<std::uint32_t>(program * 1920);
+        track.channel(at, 0xC0, 0, program);
+        track.channel(at, 0x90, 0, 60, 80);
+        track.channel(at + 960, 0x80, 0, 60, 0);
+    }
+    const std::uint32_t drums_at = 128 * 1920;
+    for (std::size_t i = 0; i < std::size(kit); ++i) {
+        const auto at = drums_at + static_cast<std::uint32_t>(i * 960);
+        track.channel(at, 0x90, 9, kit[i], 80);
+        track.channel(at + 480, 0x80, 9, kit[i], 0);
+    }
+    const std::vector<formats::midi_track> tracks{track};
+    const auto song = formats::decode_midi(
+        formats::encode_midi(480, tracks, drums_at + static_cast<std::uint32_t>(std::size(kit)) * 960));
+    ASSERT_TRUE(song) << song.error().message;
+    const auto clip = audio::render_midi(*song, *bank, rate);
+    ASSERT_TRUE(clip) << clip.error().message;
+    // (The loudest sample of a stretch of the render, in frames.)
+    const auto peak = [&](std::size_t from, std::size_t count) {
+        int most = 0;
+        for (std::size_t i = from * 2; i < (from + count) * 2 && i < clip->samples.size(); ++i)
+            most = std::max(most, std::abs(static_cast<int>(clip->samples[i])));
+        return most;
+    };
+    for (int program = 0; program < 128; ++program)
+        EXPECT_GT(peak(static_cast<std::size_t>(program) * 2 * rate, rate), 300)
+            << "program " << program << " is not heard";
+    for (std::size_t i = 0; i < std::size(kit); ++i)
+        EXPECT_GT(peak(256u * rate + i * rate, rate / 2), 300) << "drum key " << kit[i];
+
+    // A piece in the title's manner: pan flute, strings, harp, contrabass and crystal at once;
+    // each is heard alone, and together they stay below full scale.
+    const auto part_of = [](int channel, int program, int key) {
+        formats::midi_track part;
+        part.channel(0, 0xC0, channel, program);
+        for (std::uint32_t at = 0; at < 3840; at += 480) {
+            const int struck = key + static_cast<int>(at / 480 % 3) * 4;
+            part.channel(at, 0x90, channel, struck, 96);
+            part.channel(at + 440, 0x80, channel, struck, 0);
+        }
+        return part;
+    };
+    const std::vector<formats::midi_track> parts{part_of(0, 75, 72), part_of(1, 49, 60),
+                                                 part_of(2, 46, 67), part_of(3, 43, 36),
+                                                 part_of(4, 98, 79)};
+    const auto together = formats::decode_midi(formats::encode_midi(480, parts, 3840));
+    ASSERT_TRUE(together) << together.error().message;
+    const auto piece = audio::render_midi(*together, *bank, rate);
+    ASSERT_TRUE(piece) << piece.error().message;
+    EXPECT_EQ(piece->frames(), static_cast<std::size_t>(4 * rate));
+    int loudest = 0;
+    for (const auto s : piece->samples)
+        loudest = std::max(loudest, std::abs(static_cast<int>(s)));
+    EXPECT_GT(loudest, 1000);
+    EXPECT_LT(loudest, 32767);
+    for (std::size_t second = 0; second < 4; ++second) {
+        int most = 0;
+        for (std::size_t i = second * 2 * rate; i < (second + 1) * 2 * rate; ++i)
+            most = std::max(most, std::abs(static_cast<int>(piece->samples[i])));
+        EXPECT_GT(most, 300) << "second " << second;
+    }
+
+    // The three Ebb instruments the placeholder tune plays are on bank 1: chosen there they
+    // sound, and not as bank 0's pianos do.
+    const auto one_note = [&](int bank_number, int program) {
+        formats::midi_track part;
+        part.channel(0, 0xB0, 0, 0, bank_number);
+        part.channel(0, 0xC0, 0, program);
+        part.channel(0, 0x90, 0, 62, 84);
+        part.channel(480, 0x80, 0, 62, 0);
+        const std::vector<formats::midi_track> one{part};
+        const auto note = formats::decode_midi(formats::encode_midi(480, one));
+        if (!note)
+            return std::vector<std::int16_t>{};
+        const auto out = audio::render_midi(*note, *bank, rate);
+        return out ? out->samples : std::vector<std::int16_t>{};
+    };
+    for (int program = 0; program < 3; ++program) {
+        const auto ebb = one_note(1, program);
+        const auto piano = one_note(0, program);
+        ASSERT_FALSE(ebb.empty());
+        EXPECT_TRUE(std::ranges::any_of(ebb, [](std::int16_t s) { return std::abs(s) > 300; }))
+            << "Ebb instrument " << program;
+        EXPECT_NE(ebb, piano) << "program " << program;
+    }
 }
 
 TEST(long_ebb, the_display_settings_have_the_two_cinematic_lines_now_that_the_game_has_views) {

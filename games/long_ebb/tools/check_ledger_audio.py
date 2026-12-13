@@ -22,6 +22,8 @@ ROOT = os.path.normpath(os.path.join(HERE, ".."))
 LEDGER = os.path.join(ROOT, "ledger", "audio.toml")
 DIRECTORIES = ("audio", "music")
 CUES = os.path.join(HERE, "cues.fragment.json")
+# (The General MIDI bank is cut down from MuseScore's MS Basic and keeps its MIT licence: see LICENSE.)
+LICENCES = {"music/ebb.sf2": "MIT"}
 
 
 def sha256(path):
@@ -55,8 +57,8 @@ def main(argv):
         path = entry["path"]
         listed.add(path)
         whole = os.path.join(ROOT, path)
-        if entry.get("licence") != "CC0-1.0":
-            faults.append(f"{path}: its licence is not CC0-1.0")
+        if entry.get("licence") != LICENCES.get(path, "CC0-1.0"):
+            faults.append(f"{path}: its licence is not {LICENCES.get(path, 'CC0-1.0')}")
         for needed in [entry["generator"]] + entry.get("inputs", []):
             if not os.path.isfile(os.path.join(ROOT, needed)):
                 faults.append(f"{path}: {needed} is missing")

@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
-"""Writes the game's SoundFont, music/ebb.sf2: three instruments, each one looped sample
-built from a single cycle of a few harmonics.
+"""The three Ebb instruments, each one looped sample built from a single cycle of a few
+harmonics, and a SoundFont of them alone.
 
-    python3 tools/bank.py [out.sf2]
-    python3 tools/bank.py --check [bank.sf2]    checks a bank against a careful reader's rules
+    python3 tools/bank.py out.sf2
+    python3 tools/bank.py --check bank.sf2    checks a bank against a careful reader's rules
 
-The same samples and envelopes are used by tune.py to record the tune, so the bank and the
-recording sound alike. Standard library only; the output is the same bytes on every run.
+The game's SoundFont, music/ebb.sf2, is written by gm_bank.py: a General MIDI bank with these
+three instruments on bank 1. The same samples and envelopes are used by tune.py to record the
+tune, so the bank and the recording sound alike. Standard library only; the output is the same
+bytes on every run.
 """
 import math
 import os
@@ -14,9 +16,6 @@ import struct
 import sys
 
 sys.dont_write_bytecode = True
-
-HERE = os.path.dirname(os.path.abspath(__file__))
-DEFAULT_OUT = os.path.join(HERE, "..", "music", "ebb.sf2")
 
 # The samples' rate: a cycle of 128 frames is then the D above middle C (key 62) and a cycle
 # of 512 frames the D two octaves below it (key 38), within a two-hundredth of a cent.
@@ -135,6 +134,19 @@ def text_chunk(name, text):
     return chunk(name, raw)
 
 
+def zone_generators(instrument, sample):
+    """An instrument's one zone: (generator, amount) pairs, the sample last."""
+    return (
+        (43, 0 | (127 << 8)),                      # the keys it plays: all
+        (34, timecents(instrument["attack"])),     # attack of the loudness
+        (36, timecents(instrument["decay"])),      # decay
+        (37, instrument["sustain_cb"]),            # the level held
+        (38, timecents(instrument["release"])),    # release
+        (54, 1),                                   # the sample loops while the key is held
+        (53, sample),                              # the sample (last, as the format asks)
+    )
+
+
 def build():
     """The bank's bytes."""
     smpl = b""
@@ -156,15 +168,7 @@ def build():
             SAMPLE_RATE, instrument["root"], 0, 0, 1)
         inst += padded(instrument["name"]) + struct.pack("<H", index)
         ibag += struct.pack("<HH", generators, 0)
-        zone = (
-            (43, 0 | (127 << 8)),                      # the keys it plays: all
-            (34, timecents(instrument["attack"])),     # attack of the loudness
-            (36, timecents(instrument["decay"])),      # decay
-            (37, instrument["sustain_cb"]),            # the level held
-            (38, timecents(instrument["release"])),    # release
-            (54, 1),                                   # the sample loops while the key is held
-            (53, index),                               # the sample (last, as the format asks)
-        )
+        zone = zone_generators(instrument, index)
         for oper, amount in zone:
             igen += struct.pack("<Hh", oper, amount)
         generators += len(zone)
@@ -273,8 +277,11 @@ def check(data):
 
 
 def main(argv):
-    if len(argv) > 1 and argv[1] == "--check":
-        path = argv[2] if len(argv) > 2 else DEFAULT_OUT
+    if len(argv) < 2 or (argv[1] == "--check" and len(argv) < 3):
+        print(__doc__.split("\n\n")[1], file=sys.stderr)
+        return 2
+    if argv[1] == "--check":
+        path = argv[2]
         with open(path, "rb") as f:
             data = f.read()
         faults = check(data)
@@ -285,7 +292,7 @@ def main(argv):
         if not faults:
             print(f"{os.path.relpath(path)}: a bank of the form the game reads")
         return 1 if faults else 0
-    out = argv[1] if len(argv) > 1 else DEFAULT_OUT
+    out = argv[1]
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
     data = build()
     with open(out, "wb") as f:

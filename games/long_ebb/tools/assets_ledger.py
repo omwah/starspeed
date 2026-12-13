@@ -34,7 +34,7 @@ import art_and_audio  # noqa: E402
 
 ROOT = os.path.dirname(HERE)
 LEDGER = "ASSETS.toml"
-ALLOWED = ["CC0-1.0"]
+ALLOWED = ["CC0-1.0", "MIT"]  # (MIT: only the General MIDI bank, music/ebb.sf2; see LICENSE)
 
 
 def digest(path):

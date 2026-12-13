@@ -24,6 +24,9 @@ import art_and_audio  # noqa: E402
 
 PROVENANCE = "ASSETS.toml"
 NEEDED = ("path", "generator", "command", "inputs", "sha256", "licence")
+# The one file under a licence other than CC0 1.0 (see LICENSE): the General MIDI bank, cut down from
+# MuseScore's MS Basic, keeps that bank's MIT licence.
+LICENCES = {"music/ebb.sf2": "MIT"}
 
 
 def check(area):
@@ -54,8 +57,8 @@ def check(area):
         for needed in ([] if by_hand else [entry["generator"]]) + list(entry["inputs"]):
             if not os.path.isfile(os.path.join(ROOT, needed)):
                 problems.append("%s: needs %s, which is missing" % (path, needed))
-        if entry["licence"] != "CC0-1.0":
-            problems.append(path + ": licence is not CC0-1.0")
+        if entry["licence"] != LICENCES.get(path, "CC0-1.0"):
+            problems.append("%s: licence is not %s" % (path, LICENCES.get(path, "CC0-1.0")))
     for directory in ledger.get("directories", []):
         for where, _, names in os.walk(os.path.join(ROOT, directory)):
             for name in names:

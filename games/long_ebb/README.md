@@ -451,7 +451,10 @@ the provenance part of the second, and start the game headless to its menu and i
 
 Everything in this directory that is not program code (words, numbers and tables, pictures, models, fonts, sounds,
 music, and the stroke, note and colour data the scripts read) is dedicated to the public domain under CC0 1.0: see
-`LICENSE`. The C++ module, its tests and the Python scripts have the repository's licence. Every file is written
+`LICENSE`. One file is not: the SoundFont `music/ebb.sf2`, whose General MIDI instruments are cut down by
+`tools/gm_bank.py` from MuseScore's "MS Basic" bank (after FluidR3Mono and FluidR3, by Frank Wen, Michael Cowgill and
+S. Christian Collins) and keep its MIT licence; its notices are in `LICENSE-MS-BASIC.md`, which goes with every copy,
+and `LICENSE` says what was changed. The C++ module, its tests and the Python scripts have the repository's licence. Every other file is written
 by hand or made by a script of `tools/` from numbers in that script (the letters are drawn from the game's own
 stroke lists, and their soft edges are computed from them: no typeface is used, so there is no font licence to
 record), but for some of the sound effects, which layer short stretches of field recordings under synthesis: their
@@ -474,7 +477,7 @@ Scripts of `tools/` make the fonts, pictures, models, sounds and music, from thi
 | `models/*.glb`, `content/ships.json` | `blender --background --factory-startup --python tools/ships.py` | [models](tools/models.md) |
 | `models/<place>_station.glb` (Lectern, Anvil, Shepherd), `content/stations.json` | `python3 tools/bodies3d.py .` (the shapes: `tools/stations.py`) | [the three stations](tools/stations.md): one a people, each larger than the ark, with hit boxes and a tug bay; not placed in a fight yet |
 | `pictures/` (with `pictures/systems/`, the seven places of the system page), `scenes/`, `fonts/` | `python3 tools/font.py fonts`, then Blender (`rooms.py`, `icons.py`), `pictures.py`, `sheets.py` | [pictures](tools/pictures.md) |
-| `audio/*.wav`, `music/*` | `tools/sfx_design/ship.py` (from a render of `tools/sfx_design/project.json`), `tools/bank.py`, `tools/tune.py` | [sound](tools/audio.md), [the effects' design](tools/sfx_design/README.md) |
+| `audio/*.wav`, `music/*` | `tools/sfx_design/ship.py` (from a render of `tools/sfx_design/project.json`), `tools/gm_bank.py` (from MuseScore's `MS Basic.sf3`, with `tools/bank.py`'s Ebb instruments), `tools/tune.py` | [sound](tools/audio.md), [the effects' design](tools/sfx_design/README.md) |
 | `dialog/`, `words/` | by hand, checked by `tools/check_words.py` | [words](tools/words.md) |
 | `cues.json` | `python3 tools/cues_merge.py` | below |
 | `ledger/*.toml` | the area's `*_ledger.py` or `check_ledger_audio.py --update` | |
