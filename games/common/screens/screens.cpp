@@ -1602,14 +1602,8 @@ void ship_view_screen::draw(screen_context& ctx) {
     const bool meshes = parade_.presentation && parade_.presentation->draws_meshes();
     const int mesh_per_unit =
         meshes ? std::max(1, parade_.presentation->pixels_per_unit(core::layout_space{})) : 1;
-    if (meshes) {
-        mesh_layer_.width = view_width * mesh_per_unit;
-        mesh_layer_.height = view_height * mesh_per_unit;
-        mesh_layer_.format = content::pixel_format::rgba8;
-        mesh_layer_.pixels.assign(static_cast<std::size_t>(mesh_layer_.width) *
-                                      static_cast<std::size_t>(mesh_layer_.height) * 4,
-                                  0);
-    }
+    if (meshes)
+        mesh_layer_.start(view_width * mesh_per_unit, view_height * mesh_per_unit);
     const auto shown = posed();
     view3d_.zoom = 0x80 * std::max(shown.zoom, zoom_usual) / zoom_usual;
     if (shown.model >= 0 && static_cast<std::size_t>(shown.model) < fleet_.models->objects.size() &&
@@ -1620,9 +1614,10 @@ void ship_view_screen::draw(screen_context& ctx) {
         model.animation = shown.animation;
         present::paint_target target{picture_.data(), view_width};
         if (meshes) {
-            target.rgba = mesh_layer_.pixels.data();
-            target.width = mesh_layer_.width, target.height = mesh_layer_.height;
+            target.rgba = mesh_layer_.pixels();
+            target.width = mesh_layer_.width(), target.height = mesh_layer_.height();
             target.per_unit = mesh_per_unit;
+            target.layer = &mesh_layer_;
         }
         painter_->begin(view3d_, target);
         painter_->draw(model);
@@ -1651,7 +1646,7 @@ void ship_view_screen::draw(screen_context& ctx) {
     }
     if (meshes) {
         const core::stage_scope blending(core::stage::layer_blend);
-        r.draw_sprite_scaled({}, x, y, w, h, mesh_layer_);
+        r.place_layer({}, x, y, w, h, mesh_layer_);
     }
     // A ship that has a name is shown with it, and its line, wrapped, under it.
     if (framed && !listed.name.empty()) {

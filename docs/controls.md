@@ -17,7 +17,8 @@ gap 20.1 ms, vsync on`), with or without the readout, so a player can capture th
 Six lines more split the drawing and the present of a picture into stages, in milliseconds a frame (each stage counts only
 the time not spent in another): `2d` the screens' own 2D drawing (panels, HUD, text, pages: what no other stage names),
 `world` the cockpit's picture of the world in layout units (stars, sky, dust, discs, the original games' models) and its copy
-to the page, `blend` the mesh layer laid over the page; `mesh` placing the meshes and building their draws, `paint` the
+to the page, `blend` the mesh layer laid over the page (in a pack game when the picture is made, which is when the painters'
+meshes are drawn on the layer: their time is in the stages that follow); `mesh` placing the meshes and building their draws, `paint` the
 software painter's triangles, `glow` the lamps' glows; `submit` recording and handing the GPU its pass, `wait` waiting for
 the GPU to draw the layer and copy it out, `read` mapping that copy and taking it into a picture (only where a picture of the layer is asked for); `copy` the
 read-back layer laid over the screen's mesh layer straight from the memory it was read into, `comp` the page made into the

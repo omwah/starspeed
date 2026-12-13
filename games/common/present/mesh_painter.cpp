@@ -16,6 +16,7 @@
 #include <limits>
 #include <map>
 #include <optional>
+#include <span>
 #include <string>
 #include <utility>
 #include <vector>
@@ -430,6 +431,39 @@ std::optional<seen_extent> extent_from(const mesh_source& meshes, const view3d& 
     return mesh_extent(*model, place_mesh(view, object, 1, 1, 1));
 }
 
+/// The meshes `placed` drawn on `target`'s RGBA picture inside `cut` as the GPU painter draws them:
+/// `draws` on `gpu` laid over the picture, or where the GPU cannot draw them (lost, or refusing),
+/// flat-shaded in software (`depth` is room for that); then the lamps' glows.
+void lay_gpu_pass(render::gpu_surface& gpu, std::span<const render::gpu_draw> draws,
+                  std::span<const std::pair<const mesh_model*, mesh_placement>> placed,
+                  const paint_target& target, const render::rect& cut, std::vector<float>& depth) {
+    const bool laid =
+        !gpu.lost() && gpu.draw_layer_over(target.width, target.height, cut, draws, target.rgba);
+    if (!laid) {
+        // (The GPU could not draw the layer, lost or refusing: the frame's meshes are drawn in
+        // software.)
+        const core::stage_scope painting(core::stage::mesh_paint);
+        depth.assign(static_cast<std::size_t>(target.width) *
+                         static_cast<std::size_t>(target.height),
+                     std::numeric_limits<float>::infinity());
+        for (const auto& [model, place] : placed)
+            paint_flat(*model, place, target, cut, depth);
+    }
+    const core::stage_scope glowing(core::stage::mesh_glows);
+    for (const auto& [model, place] : placed)
+        add_glows(*model, place, target, cut);
+}
+
+/// The layer's own pixels as a target of `per_unit` pixels to a unit.
+paint_target layer_target(std::uint8_t* rgba, int width, int height, int per_unit) {
+    paint_target t;
+    t.rgba = rgba;
+    t.width = width;
+    t.height = height;
+    t.per_unit = per_unit;
+    return t;
+}
+
 /// Flat-shaded triangles in software.
 class software_painter final : public model_painter {
 public:
@@ -441,6 +475,7 @@ public:
         view_ = view;
         target_ = target;
         depth_ready_ = false;
+        placed_.clear();
     }
 
     void draw(const draw_object& object) override {
@@ -452,6 +487,12 @@ public:
         if (!model || !target_.rgba || target_.width <= 0 || target_.height <= 0)
             return;
         core::stage_scope placing(core::stage::mesh_build);
+        if (target_.layer) {
+            // (Drawn on the layer with the pass, at `end`.)
+            placed_.emplace_back(
+                model, place_mesh(view_, object, target_.width, target_.height, target_.per_unit));
+            return;
+        }
         if (!depth_ready_) {
             depth_.assign(static_cast<std::size_t>(target_.width) *
                               static_cast<std::size_t>(target_.height),
@@ -470,7 +511,34 @@ public:
         add_glows(*model, place, target_, cut);
     }
 
-    void end() override { target_ = {}; }
+    void end() override {
+        if (target_.layer && !placed_.empty()) {
+            // The pass: each mesh painted and its lamps' glows added, in the order drawn, as they
+            // are drawn at once.
+            const auto cut = window_pixels(view_, target_);
+            target_.layer->add(
+                {cut,
+                 {},
+                 [placed = std::move(placed_), cut,
+                  per_unit = target_.per_unit](const render::mesh_layer::pass&, std::uint8_t* rgba,
+                                               int width, int height, std::vector<float>& depth) {
+                     const auto target = layer_target(rgba, width, height, per_unit);
+                     depth.assign(static_cast<std::size_t>(width) *
+                                      static_cast<std::size_t>(height),
+                                  std::numeric_limits<float>::infinity());
+                     for (const auto& [model, place] : placed) {
+                         {
+                             const core::stage_scope painting(core::stage::mesh_paint);
+                             paint_flat(*model, place, target, cut, depth);
+                         }
+                         const core::stage_scope glowing(core::stage::mesh_glows);
+                         add_glows(*model, place, target, cut);
+                     }
+                 }});
+        }
+        placed_.clear();
+        target_ = {};
+    }
 
     /// Whether the game has a mesh for the model.
     bool has_model(const model_ref& ref) const override {
@@ -489,6 +557,8 @@ private:
     paint_target target_{};
     std::vector<float> depth_;
     bool depth_ready_ = false;
+    /// The meshes placed for a layer's pass, in the order drawn.
+    std::vector<std::pair<const mesh_model*, mesh_placement>> placed_;
 };
 
 /// Meshes on the GPU.
@@ -555,22 +625,22 @@ public:
     void end() override {
         if (!placed_.empty() && target_.rgba) {
             const auto cut = window_pixels(view_, target_);
-            // (The layer is laid over the target straight from what the GPU read back.)
-            const bool laid = !gpu_->lost() && gpu_->draw_layer_over(target_.width, target_.height,
-                                                                     cut, draws_, target_.rgba);
-            if (!laid) {
-                // (The GPU could not draw the layer, lost or refusing: the frame's meshes are
-                // drawn in software.)
-                const core::stage_scope painting(core::stage::mesh_paint);
-                std::vector<float> depth(static_cast<std::size_t>(target_.width) *
-                                             static_cast<std::size_t>(target_.height),
-                                         std::numeric_limits<float>::infinity());
-                for (const auto& [model, place] : placed_)
-                    paint_flat(*model, place, target_, cut, depth);
+            if (target_.layer) {
+                // The pass: its draws, laid over the layer as below when it is drawn.
+                target_.layer->add(
+                    {cut, std::move(draws_),
+                     [gpu = gpu_, placed = std::move(placed_), per_unit = target_.per_unit](
+                         const render::mesh_layer::pass& self, std::uint8_t* rgba, int width,
+                         int height, std::vector<float>& depth) {
+                         lay_gpu_pass(*gpu, self.draws, placed,
+                                      layer_target(rgba, width, height, per_unit), self.scissor,
+                                      depth);
+                     }});
+            } else {
+                // (The layer is laid over the target straight from what the GPU read back.)
+                std::vector<float> depth;
+                lay_gpu_pass(*gpu_, draws_, placed_, target_, cut, depth);
             }
-            const core::stage_scope glowing(core::stage::mesh_glows);
-            for (const auto& [model, place] : placed_)
-                add_glows(*model, place, target_, cut);
         }
         draws_.clear();
         placed_.clear();

@@ -127,6 +127,13 @@ Each screen lays itself out in a space of its own (`ui::screen::layout`, 320x200
 draws pictures for that space, of as many pixels to a unit as the presentation says; the session tells the pointer in
 its units and counts steering as if every space were as wide as the default one.
 
+A pack game's renderer (`render::two_plane_renderer`) keeps the frame in layers: when a screen puts the meshes in
+(`renderer::place_layer`), what it has drawn so far becomes the planes under them, the painters' meshes stay a list of
+passes on a layer (`render::mesh_layer`), and what is drawn after goes on planes over them that note what each pixel
+holds. `session::draw_frame` returns that description (`render::frame`); the software executor
+(`render::execute_software`) makes the picture of it, the same bytes as drawing the meshes at once, and the renderer's
+own picture (`session::draw`) is made the same way. The original games' renderer tells only its picture.
+
 Mods are written for a version of the mod interface, which each names (`api`); the
 [modding guide](modding/README.md#what-stays-the-same) says what stays the same through a version. A manifest can name
 the kinds `plugin` and `static` too: the files of such a mod are layered like a data mod's; the program does not run

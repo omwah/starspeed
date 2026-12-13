@@ -27,7 +27,7 @@ enum class stage : std::uint8_t {
     mesh_read,     ///< mapping the read-back layer and copying it into a picture (only where a picture of the layer is asked for)
     mesh_copy,     ///< the read-back layer laid over the screen's mesh layer from the memory it was read into
     mesh_glows,    ///< the lamps' glows
-    layer_blend,   ///< the mesh layer laid over the page (draw_sprite_scaled)
+    layer_blend,   ///< the mesh layer laid over the page (where a renderer keeps it with the frame, when the frame is made whole)
     composite,     ///< the page made into the picture (screen_image)
     to_rgba,       ///< the picture made RGBA for the window (nothing now, except where the texture cannot be locked)
     upload,        ///< the picture written into the window's texture

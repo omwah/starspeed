@@ -149,6 +149,16 @@ void session::note_screen(std::uint64_t before) {
 }
 
 const content::image& session::draw(std::int32_t sub_tick) {
+    draw_screens(sub_tick);
+    return renderer_->screen_image();
+}
+
+render::frame session::draw_frame(std::int32_t sub_tick) {
+    draw_screens(sub_tick);
+    return renderer_->describe_frame();
+}
+
+void session::draw_screens(std::int32_t sub_tick) {
     fit_space();
     ui::screen_context ctx{*renderer_, state_, font_, theme_};
     ctx.cockpit_font = cockpit_font_.glyphs.empty() ? &font_ : &cockpit_font_;
@@ -157,7 +167,6 @@ const content::image& session::draw(std::int32_t sub_tick) {
     ctx.tick = ticks_;
     ctx.sub_tick = sub_tick;
     stack_.draw(ctx);
-    return renderer_->screen_image();
 }
 
 } // namespace starspeed::games

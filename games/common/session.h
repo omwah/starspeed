@@ -5,6 +5,7 @@
 #include "games/common/ui/screen.h"
 #include "games/common/ui/ui.h"
 #include "input/input.h"
+#include "render/frame.h"
 #include "render/renderer.h"
 
 #include <cstdint>
@@ -78,10 +79,16 @@ public:
     /// screen asks as it opens). The pointer then counts as there, without having moved.
     std::optional<std::pair<int, int>> take_pointer_place();
 
-    /// Draws the current screen and returns the frame. `sub_tick` is how far the picture is from the
-    /// tick before the last to the last, in 65536ths (see `ui::screen_context::sub_tick`; 65536,
-    /// the default: at the last tick).
+    /// Draws the current screen and returns its picture, as the software executor makes it (the
+    /// renderer's own picture of the frame). `sub_tick` is how far the picture is from the tick
+    /// before the last to the last, in 65536ths (see `ui::screen_context::sub_tick`; 65536, the
+    /// default: at the last tick).
     const content::image& draw(std::int32_t sub_tick = 65536);
+    /// Draws the current screen and returns the frame told in its layers (`render::frame`: the
+    /// planes under the meshes, the meshes, the planes over them), for an executor to make the
+    /// picture of; good until the renderer draws again. The picture `draw` returns is the one
+    /// `render::execute_software` makes of it.
+    render::frame draw_frame(std::int32_t sub_tick = 65536);
 
     /// Whether the screen on top changes between the ticks (`ui::screen::moves_between_ticks`).
     bool moves_between_ticks() const { return stack_.top() && stack_.top()->moves_between_ticks(); }
@@ -115,6 +122,8 @@ private:
     void note_screen(std::uint64_t before);
     /// Tells the renderer and the pointer the space of what is on display.
     void fit_space();
+    /// Has the screens draw the frame.
+    void draw_screens(std::int32_t sub_tick);
 
     bool screen_holds_mouse() const { return stack_.top() && stack_.top()->captures_mouse(); }
 };

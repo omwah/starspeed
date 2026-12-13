@@ -629,7 +629,8 @@ private:
     present::view3d view3d_;
     std::unique_ptr<present::model_painter> painter_;
     std::vector<std::uint8_t> picture_;
-    content::image mesh_layer_; ///< the meshes of a presentation that draws them, over the picture
+    /// The meshes of a presentation that draws them, over the picture.
+    render::mesh_layer mesh_layer_;
 };
 
 /// Flying a ship through space: the pilot turns with the arrow keys (Shift rolls), `F` sets full
@@ -1925,8 +1926,9 @@ private:
     std::unique_ptr<present::model_painter> painter_;
     /// The meshes of the view, on a layer of the picture's pixels that is put over the cockpit's
     /// picture once it is shown (a presentation that draws meshes has it; the view's pixels are
-    /// transparent where nothing is drawn).
-    content::image mesh_layer_;
+    /// transparent where nothing is drawn). The painters add their passes to it; the renderer the
+    /// layer is put in may keep it to be drawn with the frame, and give back another.
+    render::mesh_layer mesh_layer_;
     bool mesh_layer_ready_ = false;
     /// Whether the layer holds the far-off bodies drawn as meshes this frame: the ships' pass
     /// goes over them and does not start the layer afresh.

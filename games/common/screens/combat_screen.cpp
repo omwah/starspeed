@@ -1940,20 +1940,29 @@ bool combat_screen::draw_scenery_meshes(int mesh, int still, int radius_units, i
     painter_->end();
     scenery_on_layer_ = true;
     if (fade < cockpit_compositor::fade_full) {
-        // (The disc's mask, by the unit's place in the view: what it does not show is made clear.)
+        // The disc's mask, by the unit's place in the view: what it does not show is made clear.
+        // (A pass of the layer's own, after the painter's: drawn on the layer in its turn.)
         const int k = std::max(1, target.per_unit);
-        for (int uy = std::max(0, y - radius - 1); uy <= std::min(h - 1, y + radius + 1); ++uy)
-            for (int ux = std::max(0, x - radius - 1); ux <= std::min(w - 1, x + radius + 1);
-                 ++ux) {
-                if (cockpit_compositor::fade_shows(ux, uy, fade))
-                    continue;
-                for (int j = 0; j < k; ++j)
-                    std::fill_n(target.rgba + (static_cast<std::size_t>((top + uy) * k + j) *
-                                                   static_cast<std::size_t>(target.width) +
-                                               static_cast<std::size_t>((left + ux) * k)) *
-                                                  4,
-                                static_cast<std::size_t>(k) * 4, std::uint8_t{0});
-            }
+        target.layer->add(
+            {{left * k, top * k, w * k, h * k},
+             {},
+             [k, x, y, radius, w, h, left, top, fade](const render::mesh_layer::pass&,
+                                                      std::uint8_t* rgba, int width, int,
+                                                      std::vector<float>&) {
+                 for (int uy = std::max(0, y - radius - 1); uy <= std::min(h - 1, y + radius + 1);
+                      ++uy)
+                     for (int ux = std::max(0, x - radius - 1);
+                          ux <= std::min(w - 1, x + radius + 1); ++ux) {
+                         if (cockpit_compositor::fade_shows(ux, uy, fade))
+                             continue;
+                         for (int j = 0; j < k; ++j)
+                             std::fill_n(rgba + (static_cast<std::size_t>((top + uy) * k + j) *
+                                                     static_cast<std::size_t>(width) +
+                                                 static_cast<std::size_t>((left + ux) * k)) *
+                                                    4,
+                                         static_cast<std::size_t>(k) * 4, std::uint8_t{0});
+                     }
+             }});
     }
     return true;
 }
@@ -2979,17 +2988,14 @@ void combat_screen::use_mesh_layer(present::paint_target& target, bool fresh) {
     const int per_unit = std::max(1, drawing->pixels_per_unit(assets_.layout.space));
     const int width = assets_.layout.space.width * per_unit;
     const int height = assets_.layout.space.height * per_unit;
-    if (fresh || !mesh_layer_ready_ || mesh_layer_.width != width || mesh_layer_.height != height) {
-        mesh_layer_.width = width;
-        mesh_layer_.height = height;
-        mesh_layer_.format = content::pixel_format::rgba8;
-        mesh_layer_.pixels.assign(
-            static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * 4, 0);
-    }
-    target.rgba = mesh_layer_.pixels.data();
+    if (fresh || !mesh_layer_ready_ || mesh_layer_.width() != width ||
+        mesh_layer_.height() != height)
+        mesh_layer_.start(width, height);
+    target.rgba = mesh_layer_.pixels();
     target.width = width;
     target.height = height;
     target.per_unit = per_unit;
+    target.layer = &mesh_layer_;
     mesh_layer_ready_ = true;
 }
 
@@ -3574,7 +3580,7 @@ void combat_screen::draw_cinematic_scene(screen_context& ctx) {
     scenery_on_layer_ = false;
     if (std::exchange(mesh_layer_ready_, false)) {
         const core::stage_scope blending(core::stage::layer_blend);
-        r.draw_sprite_scaled({}, 0, 0, across, down, mesh_layer_);
+        r.place_layer({}, 0, 0, across, down, mesh_layer_);
     }
     // What the blows did, over the ships (and over their meshes): bursts and flashes are in the
     // world, where they happened.
@@ -3882,7 +3888,7 @@ void combat_screen::draw_missile_scene(screen_context& ctx) {
     scenery_on_layer_ = false;
     if (std::exchange(mesh_layer_ready_, false)) {
         const core::stage_scope blending(core::stage::layer_blend);
-        r.draw_sprite_scaled({}, 0, 0, l.space.width, l.space.height, mesh_layer_);
+        r.place_layer({}, 0, 0, l.space.width, l.space.height, mesh_layer_);
     }
     // What the blows did, over the ships (and over their meshes).
     if (flying && !leaving)
@@ -4465,7 +4471,7 @@ void combat_screen::draw_scene(screen_context& ctx) {
     scenery_on_layer_ = false;
     if (std::exchange(mesh_layer_ready_, false)) {
         const core::stage_scope blending(core::stage::layer_blend);
-        r.draw_sprite_scaled({}, 0, 0, l.space.width, l.space.height, mesh_layer_);
+        r.place_layer({}, 0, 0, l.space.width, l.space.height, mesh_layer_);
     }
     // What the blows did, over the ships, and the marks on the window over that.
     if (passing_ == 0 && !driving())

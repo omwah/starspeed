@@ -135,9 +135,16 @@ struct long_ebb_run {
     /// A change a test makes to the fight's numbers (`rules/fight_world.json`) as the pack gave
     /// them, before the game is started.
     std::function<void(games::combat::fight_world&)> change_fight_world;
+    /// What the front end is asked to start with (the launcher's options; none: play from the
+    /// title).
+    games::hooks::launch_request request;
+    /// A change to the services once the pack's presentation is in them (to wrap it, for one).
+    std::function<void(ext::registry&)> change_services;
 
-    explicit long_ebb_run(std::filesystem::path saves) : saves_(std::move(saves)) {
-        auto source = vfs::directory_source::open(game_dir);
+    /// The Long Ebb, or the pack in `dir` (another pack run the same way).
+    explicit long_ebb_run(std::filesystem::path saves, std::string dir = game_dir)
+        : dir_(std::move(dir)), saves_(std::move(saves)) {
+        auto source = vfs::directory_source::open(dir_);
         if (source)
             files.mount("pack", std::move(*source));
     }
@@ -149,7 +156,7 @@ struct long_ebb_run {
             return ::testing::AssertionFailure() << read.error().message;
         manifest = std::move(*read);
         // (The game's own script is a mod that is always on, as the launcher makes it.)
-        auto script = games::pack::own_script_mod(game_dir, *manifest);
+        auto script = games::pack::own_script_mod(dir_, *manifest);
         if (!script)
             return ::testing::AssertionFailure() << script.error().message;
         ext::builtin_names builtins;
@@ -157,8 +164,8 @@ struct long_ebb_run {
             builtins.known.emplace_back(module.id);
         builtins.running = {std::string(games::common_module_id),
                             games::pack::module_of(*manifest)};
-        auto found = ext::find_player_mods(std::filesystem::path(game_dir) / "nowhere",
-                                           std::nullopt, {}, builtins, {});
+        auto found = ext::find_player_mods(std::filesystem::path(dir_) / "nowhere", std::nullopt,
+                                           {}, builtins, {});
         if (!found)
             return ::testing::AssertionFailure() << found.error().message;
         mods = std::move(*found);
@@ -182,9 +189,18 @@ struct long_ebb_run {
             return ::testing::AssertionFailure() << fields.error().message;
         if (auto systems = games::pack::read_pack_systems(files, host->data_to_set()); !systems)
             return ::testing::AssertionFailure() << systems.error().message;
+        // (Another pack on the pack module brings its species, clusters, prices and rules itself,
+        // as the launcher reads them.)
+        if (dir_ != game_dir)
+            if (auto given =
+                    games::pack::read_pack_game_data(files, host->data_to_set(), *manifest);
+                !given)
+                return ::testing::AssertionFailure() << given.error().message;
         if (auto loaded = host->load_modules(games::builtin_modules(), mods); !loaded)
             return ::testing::AssertionFailure() << loaded.error().message;
         games::pack::apply_display(host->services(), *manifest, &files);
+        if (change_services)
+            change_services(host->services());
         auto loaded = games::pack::load_pack(files, *manifest, saves_, host->random());
         if (!loaded)
             return ::testing::AssertionFailure() << loaded.error().message;
@@ -204,7 +220,7 @@ struct long_ebb_run {
         session->set_page_keys([campaign = game](const input::input_state& in) {
             return campaign->page_for_keys(in);
         });
-        auto screens = front.start(*host, {});
+        auto screens = front.start(*host, request);
         if (!screens)
             return ::testing::AssertionFailure() << screens.error().message;
         for (auto& screen : *screens)
@@ -212,6 +228,7 @@ struct long_ebb_run {
         return ::testing::AssertionSuccess();
     }
 
+    std::string dir_;
     std::filesystem::path saves_;
 };
 

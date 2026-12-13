@@ -6,6 +6,7 @@
 #include "core/layout.h"
 #include "formats/original/model.h"
 #include "games/common/space3d/object_renderer.h"
+#include "render/frame.h"
 #include "render/gpu_surface.h"
 #include "render/renderer.h"
 
@@ -49,13 +50,16 @@ struct view3d {
 /// Where a painter draws. The original models go on the indexed picture (`pixels`, `pitch` bytes
 /// to a row, a pixel to a unit); new models (meshes) on the RGBA one, if there is one: `rgba`, four
 /// bytes a pixel, `width` x `height` pixels, `per_unit` of them to a unit each way. The view's
-/// window and centre are told in units either way.
+/// window and centre are told in units either way. Where `layer` is given too (the layer `rgba` is
+/// the picture of), the painters of new models add a pass to it at `end` and draw nothing then: the
+/// pass is drawn on the layer when its picture is asked for (see `render::mesh_layer`).
 struct paint_target {
     std::uint8_t* pixels = nullptr;
     int pitch = 320;
     std::uint8_t* rgba = nullptr;
     int width = 0, height = 0;
     int per_unit = 1;
+    render::mesh_layer* layer = nullptr;
 
     /// The indexed picture, as the original's renderer takes it.
     space3d::frame_surface indexed() const { return {pixels, pitch}; }

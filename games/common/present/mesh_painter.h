@@ -93,13 +93,16 @@ std::optional<seen_extent> mesh_extent(const mesh_model& model, const mesh_place
 /// The software painter: flat-shaded triangles in their base colours, with a depth test, on the
 /// target's RGBA picture. A part that is not whole triangles of its own points is left out (by
 /// both painters). Objects that are original models go to the original's renderer, on the
-/// indexed one.
+/// indexed one. With a layer in the target, the meshes of a `begin` to `end` are one pass of it,
+/// drawn on the layer as they would have been at once (each mesh, then its lamps' glows).
 std::unique_ptr<model_painter> make_software_painter(const space3d::trig& trig, mesh_source meshes);
 
 /// The GPU painter: meshes drawn on `gpu` (null: the software painter instead) into a layer laid
 /// over the target's RGBA picture, with their pictures and the game's light. If the device is
 /// lost, or cannot draw the layer, it draws as the software painter; a mesh or picture the device
-/// refuses is left out. Original models go to the original's renderer.
+/// refuses is left out. Original models go to the original's renderer. With a layer in the
+/// target, the meshes of a `begin` to `end` are one pass of it (its draws, and the same drawing
+/// on the layer when the pass is drawn); the meshes and pictures are uploaded as they are drawn.
 std::unique_ptr<model_painter> make_gpu_painter(const space3d::trig& trig, mesh_source meshes,
                                                 std::shared_ptr<render::gpu_surface> gpu);
 
