@@ -1,6 +1,6 @@
 #!/bin/bash
-# What is checked before a change is pushed: a build and the tests with GCC and with Clang, the lints, and the
-# format of the changed lines.
+# What is checked before a change is pushed: a build and the tests with GCC and with Clang, the lints, the shaders'
+# header against the shaders, and the format of the changed lines.
 #   tools/check.sh [<commit to compare the format against>]      (default: the branch's upstream)
 # Tests that need a game run when STARSPEED_DATA names it. The format check only reports, unless
 # STARSPEED_FORMAT_STRICT=1. CHECK_JOBS sets the number of parallel jobs. STARSPEED_REQUIRE_GPU=0 lets the GPU
@@ -15,6 +15,10 @@ status=0
 
 echo "== lints"
 tools/lint.sh || status=1
+
+echo "== shaders"
+# (The committed header against the shaders compiled again; passes with a note where glslang is not installed.)
+tools/shaders/compile_shaders.sh --check || status=1
 
 echo "== format of the changed lines"
 base=${1:-$(git rev-parse --verify -q '@{upstream}' || echo HEAD)}

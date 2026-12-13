@@ -4,15 +4,34 @@
 # build needs a shader compiler. A shader NAME.vert is the array NAME_vertex there, NAME.frag NAME_fragment. Needs
 # glslang and spirv-tools (on Ubuntu the packages glslang-tools and spirv-tools).
 # Usage: tools/shaders/compile_shaders.sh [path to glslang]
+#        tools/shaders/compile_shaders.sh --check [path to glslang]
+# With --check nothing is written: the header is made in a temporary place and compared with the committed one, word
+# for word; exit status 1 where they differ (a shader changed and the header not written again). Where the pinned
+# glslang or spirv-val is not installed, --check says so and passes (exit status 0): the header is then not checked.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
+check=0
+if [ "${1:-}" = "--check" ]; then
+    check=1
+    shift
+fi
 pinned="16.2.0"
 glslang="${1:-glslang}"
-if ! version=$("$glslang" --version 2>/dev/null | sed -n 's/^Glslang Version: *[0-9]*:\([0-9.]*\).*/\1/p'); then
-    echo "compile_shaders: no glslang at '$glslang'" >&2
+header=engine/platform/shaders/shaders.h
+version=$("$glslang" --version 2>/dev/null | sed -n 's/^Glslang Version: *[0-9]*:\([0-9.]*\).*/\1/p' || true)
+if [ -z "$version" ] || ! command -v spirv-val > /dev/null; then
+    if [ $check = 1 ]; then
+        echo "shaders: not checked (glslang $pinned and spirv-val are needed: glslang-tools and spirv-tools on Ubuntu)"
+        exit 0
+    fi
+    echo "compile_shaders: no glslang at '$glslang', or no spirv-val" >&2
     exit 1
 fi
 if [ "$version" != "$pinned" ]; then
+    if [ $check = 1 ]; then
+        echo "shaders: not checked (glslang $pinned is wanted, '$glslang' is '$version')"
+        exit 0
+    fi
     echo "compile_shaders: glslang $pinned is wanted, '$glslang' is '$version'" >&2
     exit 1
 fi
@@ -26,11 +45,15 @@ for source in engine/platform/shaders/*.vert engine/platform/shaders/*.frag; do
         *.vert) name=${name}_vertex ;;
         *.frag) name=${name}_fragment ;;
     esac
-    "$glslang" -V --target-env vulkan1.0 -o "$out/$name.spv" "$source"
+    "$glslang" -V --target-env vulkan1.0 -o "$out/$name.spv" "$source" > "$out/$name.log" ||
+        { cat "$out/$name.log" >&2; exit 1; }
+    [ $check = 1 ] || cat "$out/$name.log"
     spirv-val --target-env vulkan1.0 "$out/$name.spv"
     compiled+=("$name=$file=$out/$name.spv")
 done
-python3 -I - engine/platform/shaders/shaders.h "${compiled[@]}" <<'EOF'
+written=$header
+[ $check = 1 ] && written=$out/shaders.h
+python3 -I - "$written" "${compiled[@]}" <<'EOF'
 import struct, sys
 def array(name, path):
     data = open(path, "rb").read()
@@ -50,4 +73,14 @@ for name, source, path in shaders:
 parts += ["// clang-format on", "} // namespace starspeed::platform::shaders", ""]
 open(sys.argv[1], "w").write("\n".join(parts))
 EOF
-echo "wrote engine/platform/shaders/shaders.h with glslang $version"
+if [ $check = 1 ]; then
+    if cmp -s "$written" "$header"; then
+        echo "shaders: $header is what the shaders compile to (glslang $version)"
+        exit 0
+    fi
+    echo "shaders: $header is not what the shaders compile to with glslang $version:" \
+        "run tools/shaders/compile_shaders.sh and commit the header"
+    diff "$header" "$written" | head -20
+    exit 1
+fi
+echo "wrote $header with glslang $version"
