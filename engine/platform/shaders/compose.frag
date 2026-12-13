@@ -1,0 +1,89 @@
+#version 450
+// A frame told in its layers (render::frame) made into its picture, a pixel of it each time, as
+// the software executor makes it (render::execute_software): the under planes; the meshes' layer
+// laid on them where it is drawn (a partly clear pixel of it blended with what is under it, in the
+// palette in force when the layer was put in, in whole numbers as the processor does it); then
+// what each pixel of the over planes holds of its own; each pixel shown in its palette colour or
+// its own. The colours laid partly over pixels that held nothing of their own (render::cover
+// blends) are laid on after this by the GPU's blending, over the colour written here.
+//
+// Every plane is read by texelFetch from a texture of whole numbers (R8_UINT, R8G8B8A8_UINT): no
+// sampler rounds an index.
+
+layout(set = 2, binding = 0) uniform usampler2D under_index;
+layout(set = 2, binding = 1) uniform usampler2D under_marks;
+layout(set = 2, binding = 2) uniform usampler2D under_colour;
+layout(set = 2, binding = 3) uniform usampler2D meshes;
+layout(set = 2, binding = 4) uniform usampler2D over_index;
+layout(set = 2, binding = 5) uniform usampler2D over_marks;
+layout(set = 2, binding = 6) uniform usampler2D over_colour;
+layout(set = 2, binding = 7) uniform usampler2D covers;
+layout(set = 2, binding = 8) uniform usampler2D palettes; // 256 x 2: the frame's, the meshes'
+
+layout(set = 3, binding = 0) uniform compose {
+    ivec4 meshes_at; // where the layer is drawn on the page: x, y, w, h (w 0: no meshes)
+    ivec4 rows;      // the over planes' rows from x to y - 1; z: 0 planes, 1 a colour picture,
+                     // 2 an index picture (both in under_colour / under_index alone)
+};
+
+layout(location = 0) out vec4 colour_out;
+
+// What a pixel shows: its index's colour in palette `row` where it is marked, else its own.
+uvec3 shown(uint index, uint mark, uvec3 colour, int row) {
+    return mark != 0u ? texelFetch(palettes, ivec2(int(index), row), 0).rgb : colour;
+}
+
+void put(uvec3 colour) {
+    colour_out = vec4(vec3(colour) / 255.0, 1.0);
+}
+
+void main() {
+    const ivec2 p = ivec2(gl_FragCoord.xy);
+    if (rows.z == 1) {
+        put(texelFetch(under_colour, p, 0).rgb);
+        return;
+    }
+    uint index = texelFetch(under_index, p, 0).r;
+    if (rows.z == 2) {
+        put(texelFetch(palettes, ivec2(int(index), 0), 0).rgb);
+        return;
+    }
+    uint mark = texelFetch(under_marks, p, 0).r;
+    uvec3 colour = texelFetch(under_colour, p, 0).rgb;
+    if (meshes_at.z > 0 && all(greaterThanEqual(p, meshes_at.xy)) &&
+        all(lessThan(p, meshes_at.xy + meshes_at.zw))) {
+        const uvec4 m = texelFetch(meshes, p, 0);
+        if (m.a == 255u) {
+            colour = m.rgb;
+        } else if (m.a != 0u) {
+            const uvec3 under = shown(index, mark, colour, 1);
+            colour = (m.rgb * m.a + under * (255u - m.a) + 127u) / 255u;
+        }
+        if (m.a != 0u) {
+            index = 0u;
+            mark = 0u;
+        }
+    }
+    uint held = 0u;
+    if (p.y >= rows.x && p.y < rows.y)
+        held = texelFetch(covers, p, 0).r;
+    // (1: its index and mark; 2: colours waiting on what is under it; 3: those, then its index and
+    // mark; 4: all of itself.)
+    if (held == 1u || held == 3u || held == 4u) {
+        const uint over_mark = texelFetch(over_marks, p, 0).r;
+        if (over_mark != 0u) {
+            put(texelFetch(palettes, ivec2(int(texelFetch(over_index, p, 0).r), 0), 0).rgb);
+            return;
+        }
+        if (held == 4u) {
+            put(texelFetch(over_colour, p, 0).rgb);
+            return;
+        }
+        if (held == 1u) {
+            // (Its index and mark taken, its colour left: the colour under it is shown.)
+            put(colour);
+            return;
+        }
+    }
+    put(shown(index, mark, colour, 0));
+}

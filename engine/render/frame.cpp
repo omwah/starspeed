@@ -1,5 +1,6 @@
 #include "render/frame.h"
 
+#include "core/frame_stages.h"
 #include "render/raster.h"
 
 #include <algorithm>
@@ -184,6 +185,17 @@ void execute_software(const frame& f, content::image& out) {
         merge_over({index.data(), marks.data(), rgba.data(), f.width, f.height}, f);
     }
     composite_planes(f.width, f.height, index, marks, rgba, f.palette, out);
+}
+
+void draw_layer_passes(const frame& f) {
+    if (!f.meshes)
+        return;
+    for (const auto& pass : f.meshes->passes())
+        if (pass.draws.empty()) {
+            core::count_cpu_layer();
+            break;
+        }
+    (void)f.meshes->picture();
 }
 
 void renderer::place_layer(const view& v, int x, int y, int w, int h, mesh_layer& layer) {

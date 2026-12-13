@@ -2,6 +2,7 @@
 // of a frame (the planes under the meshes, the layer and its place, the over planes and what each
 // of their pixels holds), and the software executor's picture of it, byte for byte the picture of
 // the renderer that draws the layer at once, whatever is drawn over the layer and in what order.
+#include "core/frame_stages.h"
 #include "render/frame.h"
 #include "render/indexed_renderer.h"
 #include "render/two_plane_renderer.h"
@@ -113,6 +114,33 @@ TEST(mesh_layer, painting_into_a_copy_leaves_the_layer_and_its_passes_as_they_ar
     EXPECT_EQ(layer.passes().size(), 1u);
     EXPECT_EQ(layer.pixels()[12], 0);
     EXPECT_EQ(layer.picture().pixels, copy.pixels);
+}
+
+TEST(frame, an_executor_draws_the_layers_passes_once_counting_a_layer_drawn_on_the_processor) {
+    two_plane_renderer r(1, space_of(4, 2));
+    r.set_layers_kept(true);
+    mesh_layer layer;
+    layer.start(4, 2);
+    int drawn = 0;
+    layer.add(dots({{1, 1}}, {5, 6, 7, 255}, &drawn));
+    r.place_layer({}, 0, 0, 4, 2, layer);
+    const auto f = r.describe_frame();
+    ASSERT_NE(f.meshes, nullptr);
+    const auto expected = executed(r); // (the software executor draws the passes on a copy)
+    const int before = drawn;
+    core::stages_begin();
+    draw_layer_passes(f);
+    draw_layer_passes(f); // (drawn already: nothing more, and not counted again)
+    const auto stages = core::stages_end();
+    EXPECT_EQ(drawn, before + 1);
+    EXPECT_EQ(stages.cpu_layers, 1u);
+    EXPECT_TRUE(f.meshes->passes().empty());
+    EXPECT_EQ(f.meshes->picture().pixels[(1 * 4 + 1) * 4], 5);
+    // The frame comes out as before, and so does the renderer's own picture.
+    EXPECT_EQ(executed(r).pixels, expected.pixels);
+    EXPECT_EQ(r.screen_image().pixels, expected.pixels);
+    // A frame without a layer: nothing.
+    draw_layer_passes(r.describe_frame());
 }
 
 TEST(frame, a_renderer_without_planes_tells_its_picture_and_draws_a_layer_at_once) {

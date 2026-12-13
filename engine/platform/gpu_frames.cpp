@@ -1,0 +1,716 @@
+#include "platform/gpu_frames.h"
+
+#include "core/frame_stages.h"
+#include "platform/letterbox.h"
+#include "platform/shaders/shaders.h"
+
+#include <algorithm>
+#include <cstring>
+#include <span>
+#include <string>
+#include <utility>
+
+namespace starspeed::platform {
+
+using core::errc;
+
+namespace {
+
+/// A shader from SPIR-V words.
+SDL_GPUShader* make_shader(SDL_GPUDevice* device, std::span<const std::uint32_t> code,
+                           SDL_GPUShaderStage stage, std::uint32_t samplers,
+                           std::uint32_t uniform_buffers) {
+    SDL_GPUShaderCreateInfo info{};
+    info.code = reinterpret_cast<const Uint8*>(code.data());
+    info.code_size = code.size_bytes();
+    info.entrypoint = "main";
+    info.format = SDL_GPU_SHADERFORMAT_SPIRV;
+    info.stage = stage;
+    info.num_samplers = samplers;
+    info.num_uniform_buffers = uniform_buffers;
+    return SDL_CreateGPUShader(device, &info);
+}
+
+core::error failed(const char* what) {
+    return core::error{errc::io, std::string("gpu frames: ") + what + ": " + SDL_GetError()};
+}
+
+/// What compose.frag is given (its uniform block).
+struct compose_block {
+    std::int32_t meshes_at[4]; ///< x, y, w, h (w 0: no meshes)
+    std::int32_t rows[4];      ///< the over planes' rows from, to; the kind of frame; unused
+};
+static_assert(sizeof(compose_block) == 32);
+
+/// What blend.vert is given: the picture's size.
+struct size_block {
+    std::int32_t size[4];
+};
+
+/// What quad.vert is given.
+struct quad_block {
+    float place[4]; ///< left, top, right, bottom in clip space
+    float from[4];  ///< the same on the picture, 0 to 1
+};
+static_assert(sizeof(quad_block) == 32);
+
+/// A colour laid partly over a pixel, as blend.vert takes it.
+struct blend_point {
+    std::uint32_t at;
+    std::uint8_t rgba[4];
+};
+static_assert(sizeof(blend_point) == 8);
+
+/// The kinds of frame compose.frag tells apart.
+constexpr std::int32_t frame_of_planes = 0, colour_picture = 1, index_picture = 2;
+
+/// Offsets in a transfer buffer are kept to 16 bytes (Vulkan wants a texel's size, and 4).
+constexpr std::uint32_t aligned(std::size_t n) {
+    return static_cast<std::uint32_t>((n + 15u) & ~std::size_t{15});
+}
+
+bool four_bytes(frame_plane p) {
+    return p == frame_plane::under_colour || p == frame_plane::meshes ||
+           p == frame_plane::over_colour;
+}
+
+SDL_GPUTextureFormat format_of(frame_plane p) {
+    return four_bytes(p) ? SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UINT : SDL_GPU_TEXTUREFORMAT_R8_UINT;
+}
+
+SDL_GPUTexture* make_texture(SDL_GPUDevice* device, SDL_GPUTextureFormat format,
+                             SDL_GPUTextureUsageFlags usage, int width, int height) {
+    SDL_GPUTextureCreateInfo info{};
+    info.type = SDL_GPU_TEXTURETYPE_2D;
+    info.format = format;
+    info.usage = usage;
+    info.width = static_cast<std::uint32_t>(width);
+    info.height = static_cast<std::uint32_t>(height);
+    info.layer_count_or_depth = 1;
+    info.num_levels = 1;
+    return SDL_CreateGPUTexture(device, &info);
+}
+
+/// A pipeline of no vertex input but `points` (blend.vert's), drawing on targets of `format`,
+/// blending by alpha with `blended` (keeping the target's alpha where `keep_alpha`).
+SDL_GPUGraphicsPipeline* make_pipeline(SDL_GPUDevice* device, SDL_GPUShader* vertex,
+                                       SDL_GPUShader* fragment, SDL_GPUTextureFormat format,
+                                       bool blended, bool keep_alpha, bool points) {
+    SDL_GPUColorTargetDescription target{};
+    target.format = format;
+    if (blended) {
+        target.blend_state.enable_blend = true;
+        target.blend_state.src_color_blendfactor = SDL_GPU_BLENDFACTOR_SRC_ALPHA;
+        target.blend_state.dst_color_blendfactor = SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA;
+        target.blend_state.color_blend_op = SDL_GPU_BLENDOP_ADD;
+        target.blend_state.src_alpha_blendfactor =
+            keep_alpha ? SDL_GPU_BLENDFACTOR_ZERO : SDL_GPU_BLENDFACTOR_ONE;
+        target.blend_state.dst_alpha_blendfactor =
+            keep_alpha ? SDL_GPU_BLENDFACTOR_ONE : SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA;
+        target.blend_state.alpha_blend_op = SDL_GPU_BLENDOP_ADD;
+    }
+    SDL_GPUGraphicsPipelineCreateInfo pipe{};
+    pipe.vertex_shader = vertex;
+    pipe.fragment_shader = fragment;
+    SDL_GPUVertexBufferDescription buffer{};
+    SDL_GPUVertexAttribute attributes[2]{};
+    if (points) {
+        buffer.slot = 0;
+        buffer.pitch = sizeof(blend_point);
+        buffer.input_rate = SDL_GPU_VERTEXINPUTRATE_VERTEX;
+        attributes[0] = {0, 0, SDL_GPU_VERTEXELEMENTFORMAT_UINT, offsetof(blend_point, at)};
+        attributes[1] = {1, 0, SDL_GPU_VERTEXELEMENTFORMAT_UBYTE4_NORM,
+                         offsetof(blend_point, rgba)};
+        pipe.vertex_input_state.vertex_buffer_descriptions = &buffer;
+        pipe.vertex_input_state.num_vertex_buffers = 1;
+        pipe.vertex_input_state.vertex_attributes = attributes;
+        pipe.vertex_input_state.num_vertex_attributes = 2;
+    }
+    pipe.primitive_type = points ? SDL_GPU_PRIMITIVETYPE_POINTLIST : SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
+    pipe.rasterizer_state.fill_mode = SDL_GPU_FILLMODE_FILL;
+    pipe.rasterizer_state.cull_mode = SDL_GPU_CULLMODE_NONE;
+    pipe.rasterizer_state.front_face = SDL_GPU_FRONTFACE_COUNTER_CLOCKWISE;
+    pipe.target_info.color_target_descriptions = &target;
+    pipe.target_info.num_color_targets = 1;
+    return SDL_CreateGPUGraphicsPipeline(device, &pipe);
+}
+
+SDL_GPUSampler* make_sampler(SDL_GPUDevice* device, SDL_GPUFilter filter) {
+    SDL_GPUSamplerCreateInfo info{};
+    info.min_filter = filter;
+    info.mag_filter = filter;
+    info.mipmap_mode = SDL_GPU_SAMPLERMIPMAPMODE_NEAREST;
+    info.address_mode_u = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
+    info.address_mode_v = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
+    info.address_mode_w = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
+    return SDL_CreateGPUSampler(device, &info);
+}
+
+/// The rectangle (`x`, `y`, `w`, `h` in pixels of a target `tw` x `th`) in clip space (+y up).
+quad_block quad_on(float x, float y, float w, float h, int tw, int th) {
+    const float across = static_cast<float>(tw), down = static_cast<float>(th);
+    return {{x / across * 2.0f - 1.0f, 1.0f - y / down * 2.0f, (x + w) / across * 2.0f - 1.0f,
+             1.0f - (y + h) / down * 2.0f},
+            {0.0f, 0.0f, 1.0f, 1.0f}};
+}
+
+} // namespace
+
+/// A plane on the device, and what its texture holds as far as it is known.
+struct gpu_frame_executor::plane_store {
+    SDL_GPUTexture* texture = nullptr;
+    int bytes = 1;                    ///< a pixel
+    std::vector<std::uint8_t> shadow; ///< the texture's pixels, where `known` says so
+    std::vector<std::uint8_t> known;  ///< a byte a row: 1 where the texture's row is the shadow's
+};
+
+/// Rows of a plane to be sent: their pixels `x` to `x + w - 1` of rows `y` to `y + h - 1`, from
+/// `first` (the first row's first pixel), `stride` bytes a row there, to `offset` in the transfer
+/// buffer.
+struct gpu_frame_executor::upload {
+    frame_plane plane;
+    int x, y, w, h;
+    const std::uint8_t* first;
+    std::size_t stride;
+    std::uint32_t offset;
+};
+
+core::result<std::unique_ptr<gpu_frame_executor>> gpu_frame_executor::create(
+    SDL_GPUDevice* device, SDL_GPUTextureFormat target) {
+    if (!device)
+        return core::fail(errc::invalid, "gpu frames: no device");
+    for (const auto format : {SDL_GPU_TEXTUREFORMAT_R8_UINT, SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UINT})
+        if (!SDL_GPUTextureSupportsFormat(device, format, SDL_GPU_TEXTURETYPE_2D,
+                                          SDL_GPU_TEXTUREUSAGE_SAMPLER))
+            return core::fail(errc::unsupported,
+                              "gpu frames: the device cannot sample planes of whole numbers");
+    if (!SDL_GPUTextureSupportsFormat(device, SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM,
+                                      SDL_GPU_TEXTURETYPE_2D,
+                                      SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER))
+        return core::fail(errc::unsupported, "gpu frames: the device cannot draw an RGBA picture");
+    std::unique_ptr<gpu_frame_executor> e(new gpu_frame_executor);
+    e->device_ = device;
+
+    struct shader_set {
+        SDL_GPUDevice* device;
+        SDL_GPUShader* frame = nullptr;
+        SDL_GPUShader* compose = nullptr;
+        SDL_GPUShader* blend_v = nullptr;
+        SDL_GPUShader* blend_f = nullptr;
+        SDL_GPUShader* quad_v = nullptr;
+        SDL_GPUShader* quad_f = nullptr;
+        ~shader_set() {
+            for (auto* s : {frame, compose, blend_v, blend_f, quad_v, quad_f})
+                if (s)
+                    SDL_ReleaseGPUShader(device, s);
+        }
+    } shaders_made{device};
+    auto& s = shaders_made;
+    s.frame = make_shader(device, shaders::frame_vertex, SDL_GPU_SHADERSTAGE_VERTEX, 0, 0);
+    s.compose = make_shader(device, shaders::compose_fragment, SDL_GPU_SHADERSTAGE_FRAGMENT,
+                            static_cast<std::uint32_t>(frame_plane_count) + 1, 1);
+    s.blend_v = make_shader(device, shaders::blend_vertex, SDL_GPU_SHADERSTAGE_VERTEX, 0, 1);
+    s.blend_f = make_shader(device, shaders::blend_fragment, SDL_GPU_SHADERSTAGE_FRAGMENT, 0, 0);
+    s.quad_v = make_shader(device, shaders::quad_vertex, SDL_GPU_SHADERSTAGE_VERTEX, 0, 1);
+    s.quad_f = make_shader(device, shaders::quad_fragment, SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 0);
+    if (!s.frame || !s.compose || !s.blend_v || !s.blend_f || !s.quad_v || !s.quad_f)
+        return std::unexpected(failed("the frame shaders"));
+    e->compose_ = make_pipeline(device, s.frame, s.compose, SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM,
+                                false, false, false);
+    e->blend_ = make_pipeline(device, s.blend_v, s.blend_f, SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM,
+                              true, true, true);
+    e->show_ = make_pipeline(device, s.quad_v, s.quad_f, target, false, false, false);
+    e->overlay_ = make_pipeline(device, s.quad_v, s.quad_f, target, true, false, false);
+    if (!e->compose_ || !e->blend_ || !e->show_ || !e->overlay_)
+        return std::unexpected(failed("the frame pipelines"));
+    e->nearest_ = make_sampler(device, SDL_GPU_FILTER_NEAREST);
+    e->linear_ = make_sampler(device, SDL_GPU_FILTER_LINEAR);
+    if (!e->nearest_ || !e->linear_)
+        return std::unexpected(failed("a sampler"));
+    e->palettes_ = make_texture(device, SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UINT,
+                                SDL_GPU_TEXTUREUSAGE_SAMPLER, 256, 2);
+    if (!e->palettes_)
+        return std::unexpected(failed("the palettes' texture"));
+    return e;
+}
+
+gpu_frame_executor::~gpu_frame_executor() {
+    if (!device_)
+        return;
+    release_planes();
+    for (auto* p : {compose_, blend_, show_, overlay_})
+        if (p)
+            SDL_ReleaseGPUGraphicsPipeline(device_, p);
+    for (auto* s : {nearest_, linear_})
+        if (s)
+            SDL_ReleaseGPUSampler(device_, s);
+    for (auto* t : {palettes_, overlay_texture_})
+        if (t)
+            SDL_ReleaseGPUTexture(device_, t);
+    if (transfer_)
+        SDL_ReleaseGPUTransferBuffer(device_, transfer_);
+    if (blend_buffer_)
+        SDL_ReleaseGPUBuffer(device_, blend_buffer_);
+}
+
+void gpu_frame_executor::release_planes() {
+    for (auto& p : planes_)
+        if (p && p->texture)
+            SDL_ReleaseGPUTexture(device_, p->texture);
+    planes_.clear();
+    if (picture_)
+        SDL_ReleaseGPUTexture(device_, picture_);
+    picture_ = nullptr;
+    width_ = height_ = 0;
+}
+
+void gpu_frame_executor::forget() {
+    for (auto& p : planes_)
+        if (p)
+            std::fill(p->known.begin(), p->known.end(), std::uint8_t{0});
+    palettes_known_ = false;
+    overlay_sent_.clear();
+    meshes_sent_at_ = {};
+}
+
+core::result<void> gpu_frame_executor::size_planes(int width, int height) {
+    if (width == width_ && height == height_ && picture_)
+        return {};
+    release_planes();
+    if (width > 16384 || height > 16384)
+        return core::fail(errc::invalid, "gpu frames: a picture is at most 16384 pixels each way");
+    for (std::size_t p = 0; p < frame_plane_count; ++p) {
+        auto store = std::make_unique<plane_store>();
+        const auto plane = static_cast<frame_plane>(p);
+        store->bytes = four_bytes(plane) ? 4 : 1;
+        store->texture = make_texture(device_, format_of(plane), SDL_GPU_TEXTUREUSAGE_SAMPLER,
+                                      width, height);
+        store->known.assign(static_cast<std::size_t>(height), 0);
+        const bool made = store->texture != nullptr;
+        planes_.push_back(std::move(store));
+        if (!made) {
+            auto why = failed("a plane's texture");
+            release_planes();
+            return std::unexpected(why);
+        }
+    }
+    picture_ = make_texture(device_, SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM,
+                            SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER, width,
+                            height);
+    if (!picture_) {
+        auto why = failed("the picture's texture");
+        release_planes();
+        return std::unexpected(why);
+    }
+    width_ = width;
+    height_ = height;
+    meshes_sent_at_ = {};
+    return {};
+}
+
+core::result<void> gpu_frame_executor::ensure_transfer(std::uint32_t bytes) {
+    if (transfer_ && transfer_size_ >= bytes)
+        return {};
+    if (transfer_)
+        SDL_ReleaseGPUTransferBuffer(device_, transfer_);
+    transfer_ = nullptr;
+    transfer_size_ = 0;
+    SDL_GPUTransferBufferCreateInfo info{};
+    info.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
+    // (Room for some more than asked, so that a frame a little larger makes no new one.)
+    info.size = std::max<std::uint32_t>(bytes + bytes / 4, 1u << 20);
+    transfer_ = SDL_CreateGPUTransferBuffer(device_, &info);
+    if (!transfer_)
+        return std::unexpected(failed("a transfer buffer"));
+    transfer_size_ = info.size;
+    return {};
+}
+
+core::result<void> gpu_frame_executor::ensure_blend_buffer(std::uint32_t bytes) {
+    if (blend_buffer_ && blend_size_ >= bytes)
+        return {};
+    if (blend_buffer_)
+        SDL_ReleaseGPUBuffer(device_, blend_buffer_);
+    blend_buffer_ = nullptr;
+    blend_size_ = 0;
+    SDL_GPUBufferCreateInfo info{};
+    info.usage = SDL_GPU_BUFFERUSAGE_VERTEX;
+    info.size = std::max<std::uint32_t>(bytes + bytes / 4, 64u << 10);
+    blend_buffer_ = SDL_CreateGPUBuffer(device_, &info);
+    if (!blend_buffer_)
+        return std::unexpected(failed("the waiting colours' buffer"));
+    blend_size_ = info.size;
+    return {};
+}
+
+core::result<void> gpu_frame_executor::compose(SDL_GPUCommandBuffer* cmd,
+                                               const render::frame& f) {
+    core::stage_scope sending(core::stage::frame_upload);
+    sent_ = {};
+    const content::image* whole = f.picture;
+    if (whole && (!whole->valid() || (whole->format != content::pixel_format::rgba8 &&
+                                       whole->format != content::pixel_format::indexed8)))
+        return core::fail(errc::invalid, "gpu frames: a picture neither RGBA nor of indices");
+    const int width = whole ? whole->width : f.width;
+    const int height = whole ? whole->height : f.height;
+    if (width <= 0 || height <= 0)
+        return core::fail(errc::invalid, "gpu frames: a frame of no pixels");
+    const auto pixels = static_cast<std::size_t>(width) * static_cast<std::size_t>(height);
+    const std::int32_t kind =
+        !whole ? frame_of_planes
+               : whole->format == content::pixel_format::rgba8 ? colour_picture : index_picture;
+    const bool meshes = !whole && f.meshes != nullptr;
+    if (kind == frame_of_planes &&
+        (f.under.index.size() < pixels || f.under.marks.size() < pixels ||
+         f.under.rgba.size() < pixels * 4))
+        return core::fail(errc::invalid, "gpu frames: the under planes are shorter than the frame");
+    if (meshes && (f.over.index.size() < pixels || f.over.marks.size() < pixels ||
+                   f.over.rgba.size() < pixels * 4 || f.covers.size() < pixels))
+        return core::fail(errc::invalid, "gpu frames: the over planes are shorter than the frame");
+    if (auto sized = size_planes(width, height); !sized)
+        return sized;
+
+    // The layer of meshes: its passes drawn now (where they are not yet), on the processor and
+    // through the GPU's read back as the renderer draws them.
+    const content::image* layer = nullptr;
+    render::layer_place at{};
+    if (meshes) {
+        render::draw_layer_passes(f);
+        layer = &f.meshes->picture();
+        at = f.meshes_at;
+        const bool fits = layer->valid() && layer->format == content::pixel_format::rgba8 &&
+                          at.w >= 0 && at.h >= 0 && at.x >= 0 && at.y >= 0 && at.from_x >= 0 &&
+                          at.from_y >= 0 && at.x + at.w <= width && at.y + at.h <= height &&
+                          at.from_x + at.w <= layer->width && at.from_y + at.h <= layer->height;
+        if (!fits)
+            return core::fail(errc::invalid, "gpu frames: the layer does not lie on the frame");
+    }
+    const int over_top = meshes ? std::clamp(f.over_top, 0, height) : 0;
+    const int over_bottom = meshes ? std::clamp(f.over_bottom, over_top, height) : 0;
+
+    // Which rows changed: each row against what its texture holds.
+    std::vector<upload> ups;
+    std::uint32_t total = 0;
+    std::uint64_t raw = 0;
+    const auto scan = [&](frame_plane plane, const std::uint8_t* first, std::size_t stride, int x,
+                          int w, int y0, int y1) {
+        auto& store = *planes_[static_cast<std::size_t>(plane)];
+        const auto bpp = static_cast<std::size_t>(store.bytes);
+        if (store.shadow.empty())
+            store.shadow.assign(pixels * bpp, 0);
+        const auto row_bytes = static_cast<std::size_t>(w) * bpp;
+        const auto add = [&](int from, int to) {
+            ups.push_back({plane, x, from, w, to - from,
+                           first + static_cast<std::size_t>(from - y0) * stride, stride, total});
+            const auto bytes = row_bytes * static_cast<std::size_t>(to - from);
+            total += aligned(bytes);
+            raw += bytes;
+            sent_.rows[static_cast<std::size_t>(plane)] += to - from;
+        };
+        int run = -1;
+        for (int y = y0; y < y1; ++y) {
+            const auto* src = first + static_cast<std::size_t>(y - y0) * stride;
+            const auto* held = store.shadow.data() + (static_cast<std::size_t>(y) *
+                                                          static_cast<std::size_t>(width) +
+                                                      static_cast<std::size_t>(x)) *
+                                                         bpp;
+            const bool same = store.known[static_cast<std::size_t>(y)] &&
+                              std::memcmp(src, held, row_bytes) == 0;
+            if (!same && run < 0)
+                run = y;
+            else if (same && run >= 0) {
+                add(run, y);
+                run = -1;
+            }
+        }
+        if (run >= 0)
+            add(run, y1);
+    };
+    const auto across = static_cast<std::size_t>(width);
+    if (kind == colour_picture) {
+        scan(frame_plane::under_colour, whole->pixels.data(), across * 4, 0, width, 0, height);
+    } else if (kind == index_picture) {
+        scan(frame_plane::under_index, whole->pixels.data(), across, 0, width, 0, height);
+    } else {
+        scan(frame_plane::under_index, f.under.index.data(), across, 0, width, 0, height);
+        scan(frame_plane::under_marks, f.under.marks.data(), across, 0, width, 0, height);
+        scan(frame_plane::under_colour, f.under.rgba.data(), across * 4, 0, width, 0, height);
+    }
+    if (meshes) {
+        if (at.x != meshes_sent_at_.x || at.w != meshes_sent_at_.w) {
+            // (The rows known were known for other columns.)
+            auto& known = planes_[static_cast<std::size_t>(frame_plane::meshes)]->known;
+            std::fill(known.begin(), known.end(), std::uint8_t{0});
+        }
+        if (at.w > 0 && at.h > 0)
+            scan(frame_plane::meshes,
+                 layer->pixels.data() + (static_cast<std::size_t>(at.from_y) *
+                                             static_cast<std::size_t>(layer->width) +
+                                         static_cast<std::size_t>(at.from_x)) *
+                                            4,
+                 static_cast<std::size_t>(layer->width) * 4, at.x, at.w, at.y, at.y + at.h);
+        meshes_sent_at_ = at;
+        const auto top = static_cast<std::size_t>(over_top) * across;
+        scan(frame_plane::over_index, f.over.index.data() + top, across, 0, width, over_top,
+             over_bottom);
+        scan(frame_plane::over_marks, f.over.marks.data() + top, across, 0, width, over_top,
+             over_bottom);
+        scan(frame_plane::over_colour, f.over.rgba.data() + top * 4, across * 4, 0, width,
+             over_top, over_bottom);
+        scan(frame_plane::covers, reinterpret_cast<const std::uint8_t*>(f.covers.data()) + top,
+             across, 0, width, over_top, over_bottom);
+    }
+
+    // The palettes: the frame's, and the one the layer was put in under.
+    std::array<std::uint8_t, 256 * 2 * 4> palettes{};
+    const content::palette& shown_in =
+        kind == index_picture && whole->pal ? *whole->pal : f.palette;
+    const content::palette& meshes_in = meshes ? f.meshes_palette : shown_in;
+    for (std::size_t c = 0; c < 256; ++c)
+        for (std::size_t row = 0; row < 2; ++row) {
+            const auto colour = (row == 0 ? shown_in : meshes_in).colors[c];
+            auto* p = &palettes[(row * 256 + c) * 4];
+            p[0] = colour.r, p[1] = colour.g, p[2] = colour.b, p[3] = 255;
+        }
+    const bool send_palettes = !palettes_known_ || palettes != palettes_sent_;
+    std::uint32_t palettes_at = 0;
+    if (send_palettes) {
+        palettes_at = total;
+        total += aligned(palettes.size());
+        raw += palettes.size();
+        sent_.palettes = true;
+    }
+
+    // The colours waiting on what is under them, where the picture shows them: on a pixel that
+    // took nothing of its own after them, or an index and mark that shows its colour.
+    std::vector<blend_point> points;
+    if (meshes) {
+        points.reserve(f.blends.size());
+        for (const auto& b : f.blends) {
+            if (b.at >= pixels)
+                continue;
+            const auto row = static_cast<int>(b.at / across);
+            if (row < over_top || row >= over_bottom)
+                continue;
+            const auto held = f.covers[b.at];
+            if (held == render::cover::blends ||
+                (held == render::cover::blends_then_index && f.over.marks[b.at] == 0))
+                points.push_back({static_cast<std::uint32_t>(b.at),
+                                  {b.rgba[0], b.rgba[1], b.rgba[2], b.rgba[3]}});
+        }
+    }
+    sent_.blends = points.size();
+    const auto point_bytes = static_cast<std::uint32_t>(points.size() * sizeof(blend_point));
+    std::uint32_t points_at = 0;
+    if (!points.empty()) {
+        points_at = total;
+        total += aligned(point_bytes);
+        raw += point_bytes;
+        if (auto made = ensure_blend_buffer(point_bytes); !made) {
+            forget();
+            return made;
+        }
+    }
+
+    if (total > 0) {
+        if (auto made = ensure_transfer(total); !made) {
+            forget();
+            return made;
+        }
+        auto* to = static_cast<std::uint8_t*>(SDL_MapGPUTransferBuffer(device_, transfer_, true));
+        if (!to) {
+            forget();
+            return std::unexpected(failed("mapping a transfer buffer"));
+        }
+        for (const auto& u : ups) {
+            auto& store = *planes_[static_cast<std::size_t>(u.plane)];
+            const auto bpp = static_cast<std::size_t>(store.bytes);
+            const auto row_bytes = static_cast<std::size_t>(u.w) * bpp;
+            for (int r = 0; r < u.h; ++r) {
+                const auto* src = u.first + static_cast<std::size_t>(r) * u.stride;
+                std::memcpy(to + u.offset + static_cast<std::size_t>(r) * row_bytes, src, row_bytes);
+                const auto y = static_cast<std::size_t>(u.y + r);
+                std::memcpy(store.shadow.data() + (y * across + static_cast<std::size_t>(u.x)) * bpp,
+                            src, row_bytes);
+                store.known[y] = 1;
+            }
+        }
+        if (send_palettes)
+            std::memcpy(to + palettes_at, palettes.data(), palettes.size());
+        if (!points.empty())
+            std::memcpy(to + points_at, points.data(), point_bytes);
+        SDL_UnmapGPUTransferBuffer(device_, transfer_);
+        if (send_palettes) {
+            palettes_sent_ = palettes;
+            palettes_known_ = true;
+        }
+
+        SDL_GPUCopyPass* copy = SDL_BeginGPUCopyPass(cmd);
+        if (!copy) {
+            forget();
+            return std::unexpected(failed("a copy pass"));
+        }
+        for (const auto& u : ups) {
+            SDL_GPUTextureTransferInfo from{};
+            from.transfer_buffer = transfer_;
+            from.offset = u.offset;
+            from.pixels_per_row = static_cast<std::uint32_t>(u.w);
+            from.rows_per_layer = static_cast<std::uint32_t>(u.h);
+            SDL_GPUTextureRegion region{};
+            region.texture = planes_[static_cast<std::size_t>(u.plane)]->texture;
+            region.x = static_cast<std::uint32_t>(u.x);
+            region.y = static_cast<std::uint32_t>(u.y);
+            region.w = static_cast<std::uint32_t>(u.w);
+            region.h = static_cast<std::uint32_t>(u.h);
+            region.d = 1;
+            // (Not cycled: the rows not sent are kept.)
+            SDL_UploadToGPUTexture(copy, &from, &region, false);
+        }
+        if (send_palettes) {
+            SDL_GPUTextureTransferInfo from{};
+            from.transfer_buffer = transfer_;
+            from.offset = palettes_at;
+            from.pixels_per_row = 256;
+            from.rows_per_layer = 2;
+            SDL_GPUTextureRegion region{};
+            region.texture = palettes_;
+            region.w = 256;
+            region.h = 2;
+            region.d = 1;
+            SDL_UploadToGPUTexture(copy, &from, &region, false);
+        }
+        if (!points.empty()) {
+            SDL_GPUTransferBufferLocation from{transfer_, points_at};
+            SDL_GPUBufferRegion region{blend_buffer_, 0, point_bytes};
+            SDL_UploadToGPUBuffer(copy, &from, &region, true);
+        }
+        SDL_EndGPUCopyPass(copy);
+        sent_.bytes = raw;
+        core::count_uploaded(raw);
+    }
+    sending.end();
+
+    const core::stage_scope composing(core::stage::frame_compose);
+    SDL_GPUColorTargetInfo target{};
+    target.texture = picture_;
+    target.load_op = SDL_GPU_LOADOP_DONT_CARE; // (every pixel is drawn)
+    target.store_op = SDL_GPU_STOREOP_STORE;
+    SDL_GPURenderPass* pass = SDL_BeginGPURenderPass(cmd, &target, 1, nullptr);
+    if (!pass)
+        return std::unexpected(failed("a render pass"));
+    SDL_BindGPUGraphicsPipeline(pass, compose_);
+    std::array<SDL_GPUTextureSamplerBinding, frame_plane_count + 1> bound{};
+    for (std::size_t p = 0; p < frame_plane_count; ++p)
+        bound[p] = {planes_[p]->texture, nearest_};
+    bound[frame_plane_count] = {palettes_, nearest_};
+    SDL_BindGPUFragmentSamplers(pass, 0, bound.data(), static_cast<std::uint32_t>(bound.size()));
+    compose_block block{};
+    if (meshes) {
+        block.meshes_at[0] = at.x;
+        block.meshes_at[1] = at.y;
+        block.meshes_at[2] = at.w;
+        block.meshes_at[3] = at.h;
+    }
+    block.rows[0] = over_top;
+    block.rows[1] = over_bottom;
+    block.rows[2] = kind;
+    SDL_PushGPUFragmentUniformData(cmd, 0, &block, sizeof block);
+    SDL_DrawGPUPrimitives(pass, 3, 1, 0, 0);
+    if (!points.empty()) {
+        SDL_BindGPUGraphicsPipeline(pass, blend_);
+        SDL_GPUBufferBinding buffer{blend_buffer_, 0};
+        SDL_BindGPUVertexBuffers(pass, 0, &buffer, 1);
+        const size_block size{{width, height, 0, 0}};
+        SDL_PushGPUVertexUniformData(cmd, 0, &size, sizeof size);
+        SDL_DrawGPUPrimitives(pass, static_cast<std::uint32_t>(points.size()), 1, 0, 0);
+    }
+    SDL_EndGPURenderPass(pass);
+    return {};
+}
+
+core::result<void> gpu_frame_executor::show(SDL_GPUCommandBuffer* cmd, SDL_GPUTexture* target,
+                                            int width, int height, bool smooth,
+                                            const content::image& overlay, int overlay_top) {
+    const bool with_overlay = overlay.valid() && overlay.width > 0 && overlay.height > 0 &&
+                              overlay.format == content::pixel_format::rgba8;
+    if (with_overlay) {
+        if (!overlay_texture_ || overlay_w_ != overlay.width || overlay_h_ != overlay.height) {
+            if (overlay_texture_)
+                SDL_ReleaseGPUTexture(device_, overlay_texture_);
+            overlay_texture_ = make_texture(device_, SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM,
+                                            SDL_GPU_TEXTUREUSAGE_SAMPLER, overlay.width,
+                                            overlay.height);
+            overlay_w_ = overlay_texture_ ? overlay.width : 0;
+            overlay_h_ = overlay_texture_ ? overlay.height : 0;
+            overlay_sent_.clear();
+            if (!overlay_texture_)
+                return std::unexpected(failed("the overlay's texture"));
+        }
+        if (overlay.pixels != overlay_sent_) {
+            const auto bytes = static_cast<std::uint32_t>(overlay.pixels.size());
+            SDL_GPUTransferBufferCreateInfo info{};
+            info.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
+            info.size = bytes;
+            SDL_GPUTransferBuffer* buffer = SDL_CreateGPUTransferBuffer(device_, &info);
+            void* to = buffer ? SDL_MapGPUTransferBuffer(device_, buffer, false) : nullptr;
+            if (!to) {
+                if (buffer)
+                    SDL_ReleaseGPUTransferBuffer(device_, buffer);
+                return std::unexpected(failed("the overlay's transfer buffer"));
+            }
+            std::memcpy(to, overlay.pixels.data(), bytes);
+            SDL_UnmapGPUTransferBuffer(device_, buffer);
+            SDL_GPUCopyPass* copy = SDL_BeginGPUCopyPass(cmd);
+            if (!copy) {
+                SDL_ReleaseGPUTransferBuffer(device_, buffer);
+                return std::unexpected(failed("a copy pass"));
+            }
+            SDL_GPUTextureTransferInfo from{};
+            from.transfer_buffer = buffer;
+            SDL_GPUTextureRegion region{};
+            region.texture = overlay_texture_;
+            region.w = static_cast<std::uint32_t>(overlay.width);
+            region.h = static_cast<std::uint32_t>(overlay.height);
+            region.d = 1;
+            SDL_UploadToGPUTexture(copy, &from, &region, true);
+            SDL_EndGPUCopyPass(copy);
+            // (Released once the copy is done.)
+            SDL_ReleaseGPUTransferBuffer(device_, buffer);
+            overlay_sent_ = overlay.pixels;
+            core::count_uploaded(bytes);
+        }
+    }
+    SDL_GPUColorTargetInfo info{};
+    info.texture = target;
+    info.clear_color = {0.0f, 0.0f, 0.0f, 1.0f};
+    info.load_op = SDL_GPU_LOADOP_CLEAR;
+    info.store_op = SDL_GPU_STOREOP_STORE;
+    SDL_GPURenderPass* pass = SDL_BeginGPURenderPass(cmd, &info, 1, nullptr);
+    if (!pass)
+        return std::unexpected(failed("a render pass"));
+    if (picture_ && width > 0 && height > 0) {
+        const auto r = letterbox(width, height, width_, height_);
+        SDL_BindGPUGraphicsPipeline(pass, show_);
+        const SDL_GPUTextureSamplerBinding picture{picture_, smooth ? linear_ : nearest_};
+        SDL_BindGPUFragmentSamplers(pass, 0, &picture, 1);
+        const auto placed = quad_on(r.x, r.y, r.w, r.h, width, height);
+        SDL_PushGPUVertexUniformData(cmd, 0, &placed, sizeof placed);
+        SDL_DrawGPUPrimitives(pass, 6, 1, 0, 0);
+        if (with_overlay && overlay_texture_) {
+            // (In the picture's pixels, scaled with it, as the window's renderer drew it.)
+            const float sx = r.w / static_cast<float>(width_), sy = r.h / static_cast<float>(height_);
+            SDL_BindGPUGraphicsPipeline(pass, overlay_);
+            const SDL_GPUTextureSamplerBinding text{overlay_texture_, nearest_};
+            SDL_BindGPUFragmentSamplers(pass, 0, &text, 1);
+            const auto box = quad_on(r.x + 2.0f * sx, r.y + static_cast<float>(overlay_top) * sy,
+                                     static_cast<float>(overlay.width) * sx,
+                                     static_cast<float>(overlay.height) * sy, width, height);
+            SDL_PushGPUVertexUniformData(cmd, 0, &box, sizeof box);
+            SDL_DrawGPUPrimitives(pass, 6, 1, 0, 0);
+        }
+    }
+    SDL_EndGPURenderPass(pass);
+    return {};
+}
+
+} // namespace starspeed::platform

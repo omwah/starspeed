@@ -1,0 +1,218 @@
+#pragma once
+/// A GPU device and the frame executor on it, for tests: frames made into pictures on the device
+/// and read back, to be compared with the software executor's. On Linux on SDL's `offscreen`
+/// video driver and, where VK_ICD_FILENAMES is not set already, on lavapipe where it is installed;
+/// on Windows on the `windows` driver.
+
+#include "content/content.h"
+#include "platform/gpu_frames.h"
+#include "platform/sdl_gpu.h"
+#include "render/frame.h"
+
+#include <SDL3/SDL.h>
+#include <algorithm>
+#include <cstdint>
+#include <cstdlib>
+#include <cstring>
+#include <filesystem>
+#include <memory>
+#include <string>
+
+namespace starspeed::test {
+
+inline void set_environment(const char* name, const char* value) {
+#ifdef _WIN32
+    _putenv_s(name, value);
+#else
+    setenv(name, value, 1);
+#endif
+}
+
+/// Sets the video driver (and on Linux the Vulkan driver) the GPU tests run on.
+inline void choose_gpu_drivers() {
+#ifdef _WIN32
+    set_environment("SDL_VIDEODRIVER", "windows");
+#else
+    set_environment("SDL_VIDEODRIVER", "offscreen");
+    const char* lavapipe = "/usr/share/vulkan/icd.d/lvp_icd.json";
+    if (!std::getenv("VK_ICD_FILENAMES") && std::filesystem::exists(lavapipe))
+        set_environment("VK_ICD_FILENAMES", lavapipe);
+#endif
+}
+
+inline bool gpu_required() {
+    const char* required = std::getenv("STARSPEED_REQUIRE_GPU");
+    return required && std::string(required) == "1";
+}
+
+/// How two RGBA pictures of a size differ: the largest difference of a channel, and how many
+/// pixels differ by more than `tolerance` in any channel.
+struct picture_difference {
+    int worst = 0;
+    std::size_t beyond = 0;
+    std::size_t pixels = 0;
+    bool same_size = true;
+    /// The share of pixels within the tolerance.
+    double within() const {
+        return pixels ? 1.0 - static_cast<double>(beyond) / static_cast<double>(pixels) : 1.0;
+    }
+};
+
+inline picture_difference compare_pictures(const content::image& a, const content::image& b,
+                                           int tolerance = 2) {
+    picture_difference d;
+    if (a.width != b.width || a.height != b.height || a.pixels.size() != b.pixels.size()) {
+        d.same_size = false;
+        return d;
+    }
+    d.pixels = a.pixels.size() / 4;
+    for (std::size_t i = 0; i < d.pixels; ++i) {
+        int most = 0;
+        for (std::size_t c = 0; c < 3; ++c)
+            most = std::max(most, std::abs(int{a.pixels[i * 4 + c]} - int{b.pixels[i * 4 + c]}));
+        d.worst = std::max(d.worst, most);
+        if (most > tolerance)
+            ++d.beyond;
+    }
+    return d;
+}
+
+/// The device, the executor, and a way to read what they made.
+class gpu_frames {
+public:
+    /// A device and executor; null (with `why`) where none can be had.
+    static std::unique_ptr<gpu_frames> open(std::string& why) {
+        choose_gpu_drivers();
+        if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) {
+            why = std::string("no video: ") + SDL_GetError();
+            return nullptr;
+        }
+        std::unique_ptr<gpu_frames> g(new gpu_frames);
+        auto gpu = platform::sdl_gpu_surface::create();
+        if (!gpu) {
+            why = gpu.error().message;
+            return nullptr;
+        }
+        g->gpu_ = std::move(*gpu);
+        auto made = platform::gpu_frame_executor::create(g->gpu_->device(),
+                                                         SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM);
+        if (!made) {
+            why = made.error().message;
+            return nullptr;
+        }
+        g->executor_ = std::move(*made);
+        return g;
+    }
+    ~gpu_frames() {
+        if (gpu_ && gpu_->device())
+            SDL_WaitForGPUIdle(gpu_->device());
+        executor_.reset();
+        if (gpu_)
+            gpu_->shut_down();
+        gpu_.reset();
+        SDL_QuitSubSystem(SDL_INIT_VIDEO);
+    }
+
+    platform::gpu_frame_executor& executor() { return *executor_; }
+    platform::sdl_gpu_surface& gpu() { return *gpu_; }
+
+    /// The executor's picture of `f`, read back (empty where it fails, with `error` saying why).
+    content::image make(const render::frame& f) {
+        SDL_GPUCommandBuffer* cmd = SDL_AcquireGPUCommandBuffer(gpu_->device());
+        if (!cmd) {
+            error = SDL_GetError();
+            return {};
+        }
+        if (auto composed = executor_->compose(cmd, f); !composed) {
+            SDL_CancelGPUCommandBuffer(cmd);
+            error = composed.error().message;
+            return {};
+        }
+        return read(cmd, executor_->picture(), executor_->width(), executor_->height());
+    }
+
+    /// The executor's last picture shown on a target `width` x `height` (as on the window).
+    content::image show(int width, int height, bool smooth, const content::image& overlay = {},
+                        int overlay_top = 2) {
+        SDL_GPUTextureCreateInfo info{};
+        info.type = SDL_GPU_TEXTURETYPE_2D;
+        info.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
+        info.usage = SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER;
+        info.width = static_cast<std::uint32_t>(width);
+        info.height = static_cast<std::uint32_t>(height);
+        info.layer_count_or_depth = 1;
+        info.num_levels = 1;
+        SDL_GPUTexture* target = SDL_CreateGPUTexture(gpu_->device(), &info);
+        SDL_GPUCommandBuffer* cmd = SDL_AcquireGPUCommandBuffer(gpu_->device());
+        if (!target || !cmd) {
+            error = SDL_GetError();
+            return {};
+        }
+        if (auto shown = executor_->show(cmd, target, width, height, smooth, overlay, overlay_top);
+            !shown) {
+            SDL_CancelGPUCommandBuffer(cmd);
+            SDL_ReleaseGPUTexture(gpu_->device(), target);
+            error = shown.error().message;
+            return {};
+        }
+        auto out = read(cmd, target, width, height);
+        SDL_ReleaseGPUTexture(gpu_->device(), target);
+        return out;
+    }
+
+    std::string error;
+
+private:
+    gpu_frames() = default;
+
+    /// Adds the download of `texture` to `cmd`, submits it, waits, and returns the pixels.
+    content::image read(SDL_GPUCommandBuffer* cmd, SDL_GPUTexture* texture, int width, int height) {
+        SDL_GPUDevice* device = gpu_->device();
+        const auto bytes = static_cast<std::uint32_t>(width) * static_cast<std::uint32_t>(height) * 4;
+        SDL_GPUTransferBufferCreateInfo info{};
+        info.usage = SDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD;
+        info.size = bytes;
+        SDL_GPUTransferBuffer* back = SDL_CreateGPUTransferBuffer(device, &info);
+        SDL_GPUCopyPass* copy = back ? SDL_BeginGPUCopyPass(cmd) : nullptr;
+        if (!copy) {
+            SDL_CancelGPUCommandBuffer(cmd);
+            if (back)
+                SDL_ReleaseGPUTransferBuffer(device, back);
+            error = SDL_GetError();
+            return {};
+        }
+        SDL_GPUTextureRegion from{};
+        from.texture = texture;
+        from.w = static_cast<std::uint32_t>(width);
+        from.h = static_cast<std::uint32_t>(height);
+        from.d = 1;
+        SDL_GPUTextureTransferInfo to{};
+        to.transfer_buffer = back;
+        SDL_DownloadFromGPUTexture(copy, &from, &to);
+        SDL_EndGPUCopyPass(copy);
+        SDL_GPUFence* fence = SDL_SubmitGPUCommandBufferAndAcquireFence(cmd);
+        const bool done = fence && SDL_WaitForGPUFences(device, true, &fence, 1);
+        if (fence)
+            SDL_ReleaseGPUFence(device, fence);
+        content::image out;
+        if (done) {
+            if (const auto* p = static_cast<const std::uint8_t*>(
+                    SDL_MapGPUTransferBuffer(device, back, false))) {
+                out.width = width;
+                out.height = height;
+                out.format = content::pixel_format::rgba8;
+                out.pixels.assign(p, p + bytes);
+                SDL_UnmapGPUTransferBuffer(device, back);
+            }
+        }
+        if (out.pixels.empty())
+            error = SDL_GetError();
+        SDL_ReleaseGPUTransferBuffer(device, back);
+        return out;
+    }
+
+    std::unique_ptr<platform::sdl_gpu_surface> gpu_;
+    std::unique_ptr<platform::gpu_frame_executor> executor_;
+};
+
+} // namespace starspeed::test

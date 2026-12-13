@@ -102,7 +102,8 @@ struct frame {
     plane_view under;
     /// The meshes and where they go (none: under is the whole frame), and the palette in force
     /// when they were put in (a partly clear pixel of them is blended with what it shows then).
-    const mesh_layer* meshes = nullptr;
+    /// Not const, so that an executor may draw the layer's passes on it (`draw_layer_passes`).
+    mesh_layer* meshes = nullptr;
     layer_place meshes_at{};
     content::palette meshes_palette{};
     /// What was drawn after the meshes, with what each pixel holds and the colours waiting to be
@@ -172,5 +173,14 @@ void composite_planes(int width, int height, std::span<const std::uint8_t> index
 /// make it (copies of the under planes, the meshes painted and laid on them, the over planes laid
 /// over that, composited). The frame and its meshes are left as they are.
 void execute_software(const frame& f, content::image& out);
+
+/// Draws the passes still to be drawn on `f`'s layer of meshes, each once, on the layer itself
+/// (`mesh_layer::picture`): what the renderer does when it makes the frame whole, done where an
+/// executor takes the layer's picture as it is (the GPU executor). A pass the GPU draws holds the
+/// device's meshes and pictures by number, so it is drawn before the next tick or screen change.
+/// Nothing where the frame has no layer or its passes are drawn already. Where one of them has no
+/// draws for a GPU (it is drawn on the processor: the software painter's, or the mask a body's
+/// fade cuts), the picture being measured counts it (`core::count_cpu_layer`).
+void draw_layer_passes(const frame& f);
 
 } // namespace starspeed::render

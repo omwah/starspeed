@@ -52,6 +52,9 @@ const char* stage_name(stage s) {
     case stage::to_rgba: return "to rgba";
     case stage::upload: return "upload";
     case stage::present: return "present";
+    case stage::frame_upload: return "frame upload";
+    case stage::frame_compose: return "compose";
+    case stage::frame_present: return "gpu present";
     case stage::count: break;
     }
     return "?";
@@ -69,6 +72,7 @@ stage_totals& stage_totals::operator+=(const stage_totals& other) {
         ns[i] += other.ns[i];
     uploaded += other.uploaded;
     read_back += other.read_back;
+    cpu_layers += other.cpu_layers;
     return *this;
 }
 
@@ -120,6 +124,10 @@ void add_uploaded(std::uint64_t bytes) {
 
 void add_read_back(std::uint64_t bytes) {
     state().totals.read_back += bytes;
+}
+
+void add_cpu_layer() {
+    state().totals.cpu_layers += 1;
 }
 
 } // namespace detail

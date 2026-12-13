@@ -32,6 +32,9 @@ enum class stage : std::uint8_t {
     to_rgba,       ///< the picture made RGBA for the window (nothing now, except where the texture cannot be locked)
     upload,        ///< the picture written into the window's texture
     present,       ///< the texture drawn to the window and the window presented
+    frame_upload,  ///< the GPU executor: the rows of the frame's planes that changed, its palettes and waiting colours sent
+    frame_compose, ///< the GPU executor: the passes that make the picture recorded
+    frame_present, ///< the GPU executor: the swapchain's picture had (with vsync on, the wait for the refresh), the picture shown on it, handed over
     count
 };
 
@@ -41,11 +44,13 @@ inline constexpr std::size_t stage_count = static_cast<std::size_t>(stage::count
 const char* stage_name(stage s);
 
 /// What a picture cost: nanoseconds in each stage, and the bytes sent to and read back from the
-/// GPU (or the window's texture) for it.
+/// GPU (or the window's texture) for it; and, for pictures the GPU executor made, whether the
+/// frame's layer of meshes held a pass drawn on the processor (1) or not (0).
 struct stage_totals {
     std::array<std::uint64_t, stage_count> ns{};
     std::uint64_t uploaded = 0;
     std::uint64_t read_back = 0;
+    std::uint64_t cpu_layers = 0;
 
     std::uint64_t at(stage s) const { return ns[static_cast<std::size_t>(s)]; }
     /// The time of all the stages together.
@@ -75,6 +80,7 @@ stage_totals stages_end();
 namespace detail {
 void add_uploaded(std::uint64_t bytes);
 void add_read_back(std::uint64_t bytes);
+void add_cpu_layer();
 } // namespace detail
 
 /// Bytes sent to the GPU or the window's texture, and read back from the GPU, for the picture
@@ -86,6 +92,12 @@ inline void count_uploaded(std::uint64_t bytes) {
 inline void count_read_back(std::uint64_t bytes) {
     if (stages_on())
         detail::add_read_back(bytes);
+}
+/// The picture being measured was made by the GPU executor from a layer of meshes with a pass
+/// drawn on the processor (nothing while none is measured).
+inline void count_cpu_layer() {
+    if (stages_on())
+        detail::add_cpu_layer();
 }
 
 /// The code from here to the end of the scope (or to `end()`) is in stage `s`.
