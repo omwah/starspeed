@@ -12,7 +12,7 @@
 #   engine_room the same, with the engine room (Tab) from tick 30
 #   menu        the title page, the choice moved down at ticks 20 and 40
 # The pictures are made by the software mesh painter (nothing here opens a GPU). One file for each workload, named
-# WORKLOAD.txt, is written to OUT_DIR (default: picture_hashes in the build directory's parent), a line of `NAME TICK
+# WORKLOAD.txt, is written to OUT_DIR (default: build/picture_hashes), a line of `NAME TICK
 # HASH` to a picture; and a line for each workload is printed: its name, the number of pictures and a digest of its file.
 # With `compare DIR` the files are then compared with those in DIR (an earlier run's), and the exit status is 1 where one
 # differs, with the first picture that does.
@@ -36,12 +36,12 @@ if [ "${1:-}" = compare ]; then
     against=${2:?compare needs a directory}
 fi
 if [ -z "$binary" ]; then
-    for candidate in build/*/app/starspeed; do
+    for candidate in build/play/app/starspeed build/release/app/starspeed; do
         [ -x "$candidate" ] && { binary=$candidate; break; }
     done
 fi
-[ -x "$binary" ] || { echo "no starspeed binary (give one with -b)" >&2; exit 2; }
-[ -n "$out" ] || out=picture_hashes
+[ -x "$binary" ] || { echo "no starspeed binary at build/play or build/release (give one with -b)" >&2; exit 2; }
+[ -n "$out" ] || out=build/picture_hashes
 mkdir -p "$out"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT

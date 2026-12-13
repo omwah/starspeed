@@ -15,8 +15,10 @@ else()
 endif()
 
 # Link-time optimisation in the Release configuration, where the toolchain can link with it (a
-# build for the tests, which is a Debug one, is left as it is). STARSPEED_LTO=OFF leaves it out.
-option(STARSPEED_LTO "Link-time optimisation in Release builds where the toolchain supports it" ON)
+# build for the tests, which is a Debug one, is left as it is). It is off unless asked for with
+# STARSPEED_LTO=ON: measured, it shortens a frame's drawing by about a percent, and the checks
+# build no Release configuration, so what it links is not tested.
+option(STARSPEED_LTO "Link-time optimisation in Release builds where the toolchain supports it" OFF)
 if(STARSPEED_LTO AND NOT MSVC)
   include(CheckIPOSupported)
   check_ipo_supported(RESULT starspeed_ipo_ok OUTPUT starspeed_ipo_why LANGUAGES CXX)
@@ -36,9 +38,10 @@ add_subdirectory(third_party)
 
 # Float arithmetic is never fused into multiply-adds: the mesh painter's pixels (its edge tests and
 # depths are doubles) must come out the same on a machine that has the instruction and on one that
-# does not. (GCC does not fuse across statements in ISO mode, as here, and Clang fuses within one
-# unless told not to.) Set after the libraries are found, for the program's own directories: the
-# MT-32 library's setup clears the options set before it.
+# does not. (Both GCC and Clang fuse an a*b+c in C++ when the target has the instruction, as with
+# -march=haswell or on AArch64; on a plain x86-64 build there is none, and nothing changes.) Set
+# after the libraries are found, for the program's own directories: the MT-32 library's setup
+# clears the options set before it.
 if(NOT MSVC)
   add_compile_options(-ffp-contract=off)
 endif()
