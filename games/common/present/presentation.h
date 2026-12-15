@@ -146,6 +146,10 @@ public:
     /// Whether its painters draw meshes onto an RGBA layer (`paint_target::rgba`) that a screen
     /// puts over its picture. (The original games' presentation does not.)
     virtual bool draws_meshes() const { return false; }
+    /// Whether what a cockpit draws on its own picture after the models (the beams, a ray, the
+    /// glare, the bay's doors) goes over its layer of meshes, as the original games draw it; else
+    /// it is under the meshes, with the rest of that picture (the pack games' way).
+    virtual bool cockpit_over_meshes() const { return false; }
     /// The GPU had for it (null: none). It may be held past the platform, which leaves it lost.
     virtual void use_gpu(std::shared_ptr<render::gpu_surface> gpu) { (void)gpu; }
 };

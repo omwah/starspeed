@@ -2883,16 +2883,78 @@ void combat_screen::draw_objects_into(std::uint8_t* pixels, int stride, int eye,
         painter_->draw(model);
     }
     painter_->end();
+    keep_after_models(target);
     // The beams go over everything in view, and a ray on what is flown over them.
-    auto* corner = pixels + window.top * stride + window.left;
     const int max_x = window.right - window.left, max_y = window.bottom - window.top;
-    for (const auto& beam : view.beams)
-        fill_shape(corner, stride, max_x, max_y, beam);
-    if (view.ray)
-        fill_shape(corner, stride, max_x, max_y, *view.ray);
-    if (view.glare)
-        for (int y = 0; y <= max_y; ++y)
-            std::fill_n(corner + y * stride, max_x + 1, assets_.layout.glare_colour);
+    const auto over = [&](std::uint8_t* on) {
+        auto* corner = on + window.top * stride + window.left;
+        for (const auto& beam : view.beams)
+            fill_shape(corner, stride, max_x, max_y, beam);
+        if (view.ray)
+            fill_shape(corner, stride, max_x, max_y, *view.ray);
+        if (view.glare)
+            for (int y = 0; y <= max_y; ++y)
+                std::fill_n(corner + y * stride, max_x + 1, assets_.layout.glare_colour);
+    };
+    over(pixels);
+    if (after_models_kept_)
+        over(after_models_turned_.data());
+}
+
+void combat_screen::keep_after_models(const present::paint_target& target) {
+    // (Only on the cockpit's own picture, where the models went on the layer.)
+    const auto* const drawing = assets_.player.presentation;
+    after_models_kept_ = false;
+    if (!drawing || !drawing->cockpit_over_meshes() || !target.layer ||
+        target.pixels != compositor_.picture().data())
+        return;
+    const auto& picture = compositor_.picture();
+    under_models_ = picture;
+    after_models_turned_.resize(picture.size());
+    for (std::size_t i = 0; i < picture.size(); ++i)
+        after_models_turned_[i] = static_cast<std::uint8_t>(picture[i] ^ 0xFF);
+    after_models_kept_ = true;
+}
+
+void combat_screen::split_after_models() {
+    if (!after_models_kept_)
+        return;
+    auto& picture = compositor_.picture();
+    after_models_.width = compositor_.width();
+    after_models_.height = compositor_.height();
+    after_models_.format = content::pixel_format::indexed8;
+    after_models_.pixels.assign(picture.size(), 0);
+    after_models_drawn_.assign(picture.size(), 0);
+    for (std::size_t i = 0; i < picture.size(); ++i) {
+        if (picture[i] != after_models_turned_[i])
+            continue;
+        after_models_drawn_[i] = 1;
+        after_models_.pixels[i] = picture[i];
+        picture[i] = under_models_[i];
+    }
+}
+
+void combat_screen::lay_after_models(render::renderer& r) {
+    if (!std::exchange(after_models_kept_, false))
+        return;
+    // Index 0 is clear in a picture drawn: what was drawn in it is laid on in runs of a pen.
+    r.draw_sprite({}, 0, 0, after_models_);
+    const int w = after_models_.width;
+    for (int y = 0; y < after_models_.height; ++y)
+        for (int x = 0; x < w;) {
+            const auto at = static_cast<std::size_t>(y) * static_cast<std::size_t>(w);
+            if (!after_models_drawn_[at + static_cast<std::size_t>(x)] ||
+                after_models_.pixels[at + static_cast<std::size_t>(x)] != 0) {
+                ++x;
+                continue;
+            }
+            int end = x;
+            while (end < w && after_models_drawn_[at + static_cast<std::size_t>(end)] &&
+                   after_models_.pixels[at + static_cast<std::size_t>(end)] == 0)
+                ++end;
+            r.fill_rect({}, {0, render::color_op::replace}, {x, y, end - x, 1});
+            x = end;
+        }
 }
 
 void combat_screen::fly_missile(int index) {
@@ -3700,6 +3762,7 @@ void combat_screen::draw_missile_scene(screen_context& ctx) {
     }
     if (!turret)
         draw_missile_gauges(place, slot);
+    split_after_models();
     compositor_.show(r);
     world.end();
     // The meshes of the view go over the picture, under the sight, as they do in the cockpit: a
@@ -3708,6 +3771,7 @@ void combat_screen::draw_missile_scene(screen_context& ctx) {
         const core::stage_scope blending(core::stage::layer_blend);
         r.place_layer({}, 0, 0, l.space.width, l.space.height, mesh_layer_);
     }
+    lay_after_models(r);
     // What the blows did, over the ships (and over their meshes).
     if (flying && !leaving)
         draw_hit_effects(r, sim_->viewpoint(),
@@ -4217,9 +4281,16 @@ void combat_screen::take_stars() {
 }
 
 void combat_screen::draw_doors() {
-    if (assets_.doors && arrival_updates_ != 0)
-        compositor_.doors(*assets_.doors,
-                          static_cast<int>((arrival_updates_ - 1) * 182065LL / 700000));
+    if (!assets_.doors || arrival_updates_ == 0)
+        return;
+    const int tick = static_cast<int>((arrival_updates_ - 1) * 182065LL / 700000);
+    compositor_.doors(*assets_.doors, tick);
+    if (after_models_kept_) {
+        // (Drawn on the turned-over picture alike, to know which pixels they took.)
+        std::swap(compositor_.picture(), after_models_turned_);
+        compositor_.doors(*assets_.doors, tick);
+        std::swap(compositor_.picture(), after_models_turned_);
+    }
 }
 
 void combat_screen::draw_scene(screen_context& ctx) {
@@ -4301,6 +4372,7 @@ void combat_screen::draw_scene(screen_context& ctx) {
     if (assets_.cockpit)
         draw_target_model();
     draw_doors();
+    split_after_models();
     compositor_.show(r);
     world.end();
     // The meshes of the view go over the picture, under the sight and the displays.
@@ -4308,6 +4380,8 @@ void combat_screen::draw_scene(screen_context& ctx) {
         const core::stage_scope blending(core::stage::layer_blend);
         r.place_layer({}, 0, 0, l.space.width, l.space.height, mesh_layer_);
     }
+    // (What a presentation of the original games has go over the models: see `keep_after_models`.)
+    lay_after_models(r);
     // What the blows did, over the ships, and the marks on the window over that.
     if (passing_ == 0 && !driving())
         draw_hit_effects(r, 0, scene_window());

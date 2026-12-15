@@ -1875,6 +1875,21 @@ private:
     /// layer is put in may keep it to be drawn with the frame, and give back another.
     render::mesh_layer mesh_layer_;
     bool mesh_layer_ready_ = false;
+    /// What is drawn on the cockpit's picture after the models, kept apart to go over their layer
+    /// of meshes where the presentation asks for it (`cockpit_over_meshes`): the picture as it was
+    /// before (`under_models_`), the same with every byte turned over, drawn on alike (a pixel the
+    /// same on both was drawn after the models), and what was drawn, laid on after the layer.
+    std::vector<std::uint8_t> under_models_, after_models_turned_;
+    content::image after_models_;
+    std::vector<std::uint8_t> after_models_drawn_;
+    bool after_models_kept_ = false;
+    /// Starts keeping what is drawn after the models apart (see above), where the presentation
+    /// asks for it and the models went on the layer.
+    void keep_after_models(const present::paint_target& target);
+    /// Takes what was drawn after the models off the picture (it is shown as it was under them).
+    void split_after_models();
+    /// Lays what was drawn after the models on `r`, over the layer of meshes.
+    void lay_after_models(render::renderer& r);
     /// The index in the fight of each of `assets_.scenery_bodies.items` (-1: not placed).
     std::vector<int> scenery_index_;
     /// The place in the fight's sky of each of `assets_.scenery_sky.items` (-1: not placed).

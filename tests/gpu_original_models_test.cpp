@@ -14,6 +14,7 @@
 #include "games/common/campaign/campaign.h"
 #include "games/common/host/game_host.h"
 #include "games/common/present/original_meshes.h"
+#include "games/common/screens/screens.h"
 #include "games/common/session.h"
 #include "games/common/space3d/computed_tables.h"
 #include "games/common/space3d/object_renderer.h"
@@ -255,7 +256,15 @@ protected:
     /// asks for (`per_unit` pixels a unit) on the test's device, beside one on the default path:
     /// every few ticks the frame made by the executor, by the software executor (the original's
     /// models laid on as the original draws them) and the default path's picture.
-    void fight(const char* program, int per_unit, int ticks = 240, int every = 6) {
+    ///
+    /// With `lights`, a fight against a species whose ships fire beams (4, at level 2) in place of
+    /// the practice, and the frames compared those whose world has beams or a ray (and every
+    /// `every`th), until `ticks` or 30 of them: what the cockpit draws after the models (the
+    /// beams, a ray, the glare) must be over them as the original draws it: every pixel the
+    /// default path shows in a beam's or a ray's colour where a model of another colour lies under
+    /// it is that colour in the GPU's picture too.
+    void fight(const char* program, int per_unit, int ticks = 240, int every = 6,
+               bool lights = false) {
         const auto dir = test::find_game_dir(program);
         if (dir.empty())
             GTEST_SKIP() << "STARSPEED_DATA has no directory with " << program;
@@ -264,6 +273,7 @@ protected:
             std::unique_ptr<games::host::game_host> host;
             games::common::campaign* game = nullptr;
             std::unique_ptr<games::session> session;
+            games::screens::combat_screen* fight = nullptr;
         };
         const auto start = [&](run& r, const char* models) {
             if (models)
@@ -291,7 +301,13 @@ protected:
             r.session = std::make_unique<games::session>(
                 r.game->font(), games::ui::default_bindings(), r.game->cockpit_font(), &drawing);
             r.session->describe_frames(models != nullptr);
-            r.session->screens().push(r.game->make_practice(2));
+            auto screen = lights ? r.game->make_combat(4, 2) : r.game->make_practice(2);
+            ASSERT_NE(screen, nullptr);
+            r.fight = dynamic_cast<games::screens::combat_screen*>(screen.get());
+            if (lights) {
+                ASSERT_NE(r.fight, nullptr);
+            }
+            r.session->screens().push(std::move(screen));
         };
         run gpu_run, plain_run;
         const auto k_text = std::to_string(per_unit);
@@ -304,10 +320,12 @@ protected:
         ASSERT_TRUE(gpu_run.game->presentation_service().draws_meshes());
         ASSERT_FALSE(plain_run.game->presentation_service().draws_meshes());
         g->executor().forget();
-        int pictures = 0, drawn_here = 0, with_models = 0, as_default = 0;
+        int pictures = 0, drawn_here = 0, with_models = 0, with_layer = 0, as_default = 0;
         std::size_t most_apart = 0, outside = 0;
         double worst_share = 0;
-        for (int t = 1; t <= ticks; ++t) {
+        std::size_t over_models = 0, under_models = 0;
+        int lit_frames = 0;
+        for (int t = 1; t <= ticks && lit_frames < 30; ++t) {
             for (auto* r : {&gpu_run, &plain_run}) {
                 auto& session = *r->session;
                 if (t == 20)
@@ -320,8 +338,16 @@ protected:
                     session.feed({input::input_event::kind::button, "key:left", false, 0, 0});
                 ASSERT_TRUE(session.tick());
             }
-            if (t % every != 0)
+            bool lit = false;
+            if (lights) {
+                if (gpu_run.session->screens().top() != gpu_run.fight)
+                    break;
+                const auto& w = gpu_run.fight->world();
+                lit = !w.beams.empty() || w.ray.has_value();
+            }
+            if (t % every != 0 && !lit)
                 continue;
+            lit_frames += lit;
             const auto f = gpu_run.session->draw_frame();
             ASSERT_EQ(f.picture, nullptr) << "a frame told in its planes";
             ASSERT_EQ(f.width, 320 * per_unit);
@@ -330,8 +356,8 @@ protected:
             render::execute_software(f, soft);
             // (The pixels the original's own models cover, as laid on by the processor.)
             std::size_t model_pixels = 0;
+            content::image laid;
             if (f.meshes) {
-                content::image laid;
                 f.meshes->paint_into(laid);
                 for (std::size_t i = 3; i < laid.pixels.size(); i += 4)
                     model_pixels += laid.pixels[i] != 0;
@@ -353,6 +379,7 @@ protected:
             ASSERT_FALSE(made.pixels.empty()) << g->error;
             ++pictures;
             with_models += models;
+            with_layer += f.meshes != nullptr;
             if (g->executor().sent().layer_drawn)
                 ++drawn_here;
             std::size_t apart = 0;
@@ -383,17 +410,53 @@ protected:
                     unlike += a[0] != b[0] || a[1] != b[1] || a[2] != b[2];
                 }
             as_default += unlike == 0;
+            // What the default path shows in a beam's colour (0x0D) or a ray's and the glare's
+            // (0x10) where a model of another colour is under it: over the model in the GPU's
+            // picture too.
+            if (f.meshes && !laid.pixels.empty() && laid.width == f.width) {
+                const auto& pal = f.meshes->palette();
+                for (int y = 0; y < f.height; ++y)
+                    for (int x = 0; x < f.width; ++x) {
+                        const auto i = static_cast<std::size_t>(y) * f.width + x;
+                        const auto index =
+                            plain.picture->pixels[static_cast<std::size_t>(y / per_unit) * 320 +
+                                                  static_cast<std::size_t>(x / per_unit)];
+                        if ((index != 0x0D && index != 0x10) || laid.pixels[i * 4 + 3] == 0)
+                            continue;
+                        const auto c = pal.colors[index];
+                        if (laid.pixels[i * 4] == c.r && laid.pixels[i * 4 + 1] == c.g &&
+                            laid.pixels[i * 4 + 2] == c.b)
+                            continue;
+                        ++over_models;
+                        // (Shown as the default path shows it: not the model's colour.)
+                        const auto* shown =
+                            &truth->pixels[(static_cast<std::size_t>(y / per_unit) * 320 +
+                                            static_cast<std::size_t>(x / per_unit)) *
+                                           4];
+                        if (std::memcmp(&made.pixels[i * 4], shown, 3) != 0)
+                            ++under_models;
+                    }
+            }
         }
         EXPECT_GT(pictures, 0);
         EXPECT_GT(with_models, 0) << "the fight shows models";
-        EXPECT_EQ(drawn_here, pictures) << "every frame's models drawn by the GPU in the frame";
+        EXPECT_EQ(drawn_here, with_layer) << "every frame's models drawn by the GPU in the frame";
+        EXPECT_GE(with_layer, with_models);
         EXPECT_EQ(outside, 0u) << "the GPU's picture differs only where models may be";
         EXPECT_EQ(as_default, pictures)
             << "with the original's own models laid on, the default path's picture";
+        EXPECT_EQ(under_models, 0u)
+            << "of " << over_models << " pixels drawn over models after them, some are under";
+        if (lights) {
+            EXPECT_GT(lit_frames, 0) << "frames with beams or a ray";
+            EXPECT_GT(over_models, 100u) << "beams drawn over the models";
+        }
         std::fprintf(stderr,
                      "%s at %d a unit: %d pictures, %d with models, at most %zu pixels apart (at "
-                     "most %.3f of the models' pixels)\n",
-                     program, per_unit, pictures, with_models, most_apart, worst_share);
+                     "most %.3f of the models' pixels), %zu pixels drawn over models after "
+                     "them, %d frames with beams or a ray\n",
+                     program, per_unit, pictures, with_models, most_apart, worst_share, over_models,
+                     lit_frames);
     }
 
     std::unique_ptr<test::gpu_frames> g;
@@ -417,6 +480,14 @@ TEST_F(gpu_original_models, lightspeeds_practice_fight_draws_its_models_on_the_g
 
 TEST_F(gpu_original_models, hyperspeeds_practice_fight_draws_its_models_on_the_gpu) {
     fight("HYPER.EXE", 2);
+}
+
+TEST_F(gpu_original_models, lightspeeds_beams_go_over_the_models_the_gpu_draws) {
+    fight("lightspd.exe", 3, 6000, 60, true);
+}
+
+TEST_F(gpu_original_models, hyperspeeds_beams_go_over_the_models_the_gpu_draws) {
+    fight("HYPER.EXE", 2, 6000, 60, true);
 }
 
 } // namespace

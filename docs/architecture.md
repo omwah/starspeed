@@ -296,9 +296,12 @@ of k by k pixels a pixel, so wherever the GPU does not draw the frame (no execut
 the picture is the default path's. Without a GPU, or where a screen draws its models on a picture of its own with no
 layer (the opening, the flight screen, a briefing), the painter draws as the original painter. The models are drawn
 at the picture's k pixels a unit with sharper edges, within about a unit of the original's (the tests hold them to the
-original's shape and colours on the shipped models); what the cockpit draws after them into its own picture (the
-beams, a ray, the glare, the bay's doors) is under them in this mode, as in the pack games, and the 4:3 shape is not
-applied to the larger picture.
+original's shape and colours on the shipped models). What the cockpit draws on its own picture after the models
+(the beams, a ray, the glare, the bay's doors) goes over them, as in the original (`presentation::cockpit_over_meshes`):
+the combat screen keeps a copy of the picture as it was before them and one with every byte turned over, draws them on
+the picture and on the turned copy alike (a pixel the same on both was drawn by them), shows the picture as it was
+before them, and lays what they drew on the renderer after the layer (an indexed picture, its index 0 by a pen). The
+pack games keep their order (those under the meshes). The 4:3 shape is not applied to the larger picture.
 
 Mods are written for a version of the mod interface, which each names (`api`); the
 [modding guide](modding/README.md#what-stays-the-same) says what stays the same through a version. A manifest can name

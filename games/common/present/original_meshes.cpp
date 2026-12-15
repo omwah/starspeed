@@ -474,6 +474,7 @@ public:
         return make_original_mesh_painter(trig, gpu_);
     }
     bool draws_meshes() const override { return true; }
+    bool cockpit_over_meshes() const override { return true; }
     void use_gpu(std::shared_ptr<render::gpu_surface> gpu) override { gpu_->gpu = std::move(gpu); }
 
 private:
