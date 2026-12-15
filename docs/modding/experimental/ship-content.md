@@ -155,8 +155,9 @@ grow in or fade.
 #### Migrating from the flat discs
 
 The bodies were once also drawn as flat discs cut from pictures (`pictures/<folder>/<system>.png`), and some keys
-were only for those discs. The discs are gone. The keys below are no longer read: a file that still has them loads
-as before and they are passed over without a word, so this table is the only notice of the change.
+were only for those discs. The discs are gone, and some keys that stayed were renamed. The old keys below are no
+longer read: a file that still has them is not refused for them, they are passed over without a word, and this table
+is the only notice of the change. **Set the new keys by hand**: an old key is never read as its new one.
 
 | Old key | Now |
 |---|---|
@@ -167,6 +168,17 @@ as before and they are passed over without a word, so this table is the only not
 | `scenery.world.folder`, `scenery.sun.folder`, `scenery.second.folder`, `second.places.*.picture` | gone (the folders and names of the disc pictures) |
 | `scenery.world.light` (`[x, y]`, y down, on the world's picture) | `scenery.world.sun_side` (`[right, up]`, y up, as a level ship that faces the world sees it: give the old `y` with its sign turned) |
 | a world's or sun's radar colour left out (the colour most of its picture had) | the radar's own colour: give `sky.places.*.{world,sun}.radar_colour`, or `models.places.*.world_radar_colour` and `sun_radar_colour` |
+
+So an old file does not always load as it did:
+
+- an old `distances.resting` is not taken as `second.place_distance`: without the new key a second body's `place` is
+  in whole units, not scaled by `world_distance` over `resting`, so the body stands somewhere else;
+- an old `world.light` is not taken as `sun_side`: without the new key the sun stands on the default side, `[-1, 0]`
+  (to the left);
+- an old `distances.body_radius` is not taken as `world.body_radius`: without the new key `bodies` is refused, as it
+  needs the world's radius;
+- a second body whose `towards` (the third part of its `place`) was under `resting` but is at or over the bodies'
+  `world_distance` is refused until `place_distance` is given.
 
 A system's bodies are drawn only as meshes now: a pack whose systems had a picture and no `models` shows no body
 until it gives them meshes (`models`) and a place (`bodies`, and `sky` for their true size).

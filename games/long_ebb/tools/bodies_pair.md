@@ -60,7 +60,7 @@ change.
 | `world` | the system's main body. Left out: the keys `scenery` has today stand for it |
 | `world.folder` | where its picture is: `pictures/<folder>/<the system's name in lower case>.png`. Left out: `scenery.folder` |
 | `world.body_radius` | its radius in world units, 1 to 16777216. Left out: `distances.body_radius` |
-| `world.light` | `[x, y]`: the way from the world to its sun **on the world's picture**, x to the right and y down, whole numbers from -32768 to 32767, not both zero; only the direction counts. `[-1, 0]` is "the lit limb is the left one", which is what all seven pictures are (`pictures/bodies/bodies.cuts.json` says the same). Left out: `[-1, 0]` |
+| `world.light` | (historical: now `world.sun_side`, `[right, up]` with y up, as a level ship that faces the world sees it) `[x, y]`: the way from the world to its sun **on the world's picture**, x to the right and y down, whole numbers from -32768 to 32767, not both zero; only the direction counts. `[-1, 0]` is "the lit limb is the left one", which is what all seven pictures are (`pictures/bodies/bodies.cuts.json` says the same). Left out: `[-1, 0]` |
 | `sun` | the system's sun. Left out: no sun is drawn |
 | `sun.folder` | where its picture is, found as the world's is. A system with no such picture has no sun |
 | `sun.body_radius` | its radius in world units, 1 to 16777216, at the **same distance** as the world |

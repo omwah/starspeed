@@ -294,7 +294,7 @@ The worlds and suns of the seven systems are at their true size and distance, in
 the Earth's size, 6,371 km, 153,000,000 units across its radius, and the suns a hundred times that, 15 thousand million).
 They are drawn by their direction and angular size from where the tug is and are not solid; a tug flies through where
 they are drawn, and the ark and the stations remain solid bodies of the space. How each looks at the arrival is as before
-(`distances` and `bodies` in `content/cockpit.json` say how large: the world a fifth of its distance across its radius,
+(`world.body_radius`, `sun.body_radius` and `bodies` in `content/cockpit.json` say how large: the world a fifth of its distance across its radius,
 the sun 0.068), so each stands five radii off and a sun fourteen and seven tenths. The sizes, in the Earth's radius for the
 world and for the sun (`scenery.sky` in `content/cockpit.json`; the owner may change any of them):
 
