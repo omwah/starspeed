@@ -1,20 +1,22 @@
 # The worlds and the suns as models
 
-The cockpit shows the far-off body of a system as a flat disc cut from a picture (`pictures/bodies/<place>.png`,
-`tools/bodies.py`, `tools/pictures.md`). This is the work towards showing it as a model that turns and is lit from
-the system's sun: what the game can draw today, nineteen models (a world and a sun for each system, the ark,
-which lies at Harbour's world as a second body, and the three stations of `tools/stations.md`) and the pack's data for them, and what the game would have to do. **The game can draw them now, as an option that is off.** The
-key `scenery.models` of `content/cockpit.json` (written out in `tools/scenery_next.json`, which is the staged form)
-makes the cockpit and a flown craft's view draw each system's world and sun as these meshes in place of the discs,
-at the discs' places and sizes (stage 1 below, with no change to a painter or a shader; `tests/unit/
-scenery_models_test.cpp` and the `long_ebb_cockpit` tests of the bodies). The live `content/cockpit.json` does not
-have the key, so the discs stay there; where the bodies stand in the fight's sky (as the pack ships) the models are
-what is drawn. A model's faces are drawn in their colour runs (stage 2 below, which both painters do): each face in
-palette entries of its own, with a night colour, and lamps that come on by night. Setting `EBB_COCKPIT_SHOTS` to a folder when
-running the cockpit tests writes the arrivals of all seven systems, `bodies_<place>_rest_discs.png` beside
-`bodies_<place>_rest_models.png` (and `_middle_` for the way in).
-A system has two bodies, its world and its sun; how the two are placed, sized and ordered, as discs or as models,
-is in `tools/bodies_pair.md`, with Harbour's second body, the ark, which the game places in the fight's own space (not as a disc or a first-stage mesh).
+The cockpit shows the bodies of a system as models that turn and are lit from the system's sun: nineteen models (a
+world and a sun for each system, the ark, which lies at Harbour's world as a second body, and the three stations of
+`tools/stations.md`) and the pack's data for them (`scenery.models` of `content/cockpit.json`, written out in
+`tools/scenery_next.json`, which is the staged form). The worlds and the suns stand in the fight's sky at their true
+size, and the ark and the stations in the fight's own space (`tests/unit/scenery_models_test.cpp` and the
+`long_ebb_cockpit` tests of the bodies). A model's faces are drawn in their colour runs (stage 2 below, which both
+painters do): each face in palette entries of its own, with a night colour, and lamps that come on by night. Setting
+`EBB_COCKPIT_SHOTS` to a folder when running the cockpit tests writes the arrivals of all seven systems
+(`space_<place>_rest.png`, `sky_<place>_rest.png`, and `_middle_` for the way in).
+A system has two bodies, its world and its sun; how the two are placed, sized and ordered is in
+`tools/bodies_pair.md`, with Harbour's second body, the ark.
+
+**The flat discs are gone.** The game once drew each world and sun as a flat disc cut from a picture
+(`pictures/bodies`, `pictures/suns`, made by `bodies.py` and `suns.py`), and the first stage of these models was
+drawn in a disc's place and size. Both were taken out of the game with the pictures; `bodies.py` and `suns.py`
+stay as the libraries the models' looks come from. The sections below that speak of discs, of the first stage
+and of its tests are kept as the record of how the models were first fitted to them.
 
 ## Rebuild
 
@@ -26,7 +28,6 @@ From `games/long_ebb/` (no Blender):
     python3 tools/models_ledger.py                 # ledger/models.toml
     python3 tools/check_ledger.py models
     python3 tools/preview_bodies3d.py . OUT_DIR    # bodies3d_sheet.png and bodies3d_turn.png, to look at
-    python3 tools/preview_pair.py . OUT.png        # the seven arrivals with a world and a sun, and the ark through a turn
 
 `bodies3d.py` needs numpy, and scipy and Pillow through `bodies.py`, whose noise it uses, with `suns.py` (the suns'
 looks), `ark_mk2.py` (the ark's shape) and `ark.py` (what her model shares with her pictures); the previews need numpy and Pillow; the check needs what the ships' check
@@ -252,19 +253,14 @@ in a window of 1920 x 1080, where the disc is one).
 
 `python3 tools/preview_bodies3d.py . OUT_DIR` writes two pictures, which are not shipped:
 
-- `bodies3d_sheet.png`: the seven places in four rows: the two discs, the sun's beside the world's; the two models
-  at the discs' resting sizes (167 and 57 pixels), the world's as `tools/scenery_next.json` turns and lights it;
-  the world's model at two pixels to a unit; and the models as the game's painter shades a mesh today, with no
-  colour runs.
+- `bodies3d_sheet.png`: the seven places in three rows: the two models (167 and 57 pixels across), the world's as
+  `tools/scenery_next.json` turns and lights it; the world's model at two pixels to a unit; and the models shaded
+  with no colour runs.
 - `bodies3d_turn.png`: Lectern and Shepherd at eight points of one turn.
 
-`python3 tools/preview_pair.py . OUT.png` writes one: the cockpit's window for each of the seven arrivals, with the
-world's disc and the sun's where `tools/bodies_pair.md` puts them, and under them the ark's model at eight points of
-a turn.
-
-The game does not draw the models, so the scripts do, in Python with numpy, the way the software painter draws a
-mesh: flat triangles, a depth for every pixel, a pixel drawn where its middle is covered, no smoothing, both sides
-of every triangle, from ten radii off (the resting distance over the body's radius).
+The script draws them itself, in Python with numpy, the way the software painter draws a mesh: flat triangles, a
+depth for every pixel, a pixel drawn where its middle is covered, no smoothing, both sides of every triangle, from
+ten radii off.
 
 ## 4. The contract for the game
 
@@ -293,18 +289,18 @@ too, the pair's keys, which `tools/bodies_pair.md` explains:
 | Key | Meaning |
 |---|---|
 | `set` | the set of models (`models/<set>.json`): a plain name |
-| `places` | by a system's name in lower case, as the picture is found. A system that is not named, or whose model is not in the set, has its disc as before |
+| `places` | by a system's name in lower case. A system that is not named, or whose model is not in the set, shows no body |
 | `model` | the name of a mesh in the set: the body, which turns |
 | `still` | optional: a second mesh drawn with it in the same place, which does not turn |
 | `sun` | optional: the mesh of the place's sun, drawn in the sun's place in a pass of its own, lit from the ship (`tools/bodies_pair.md`) |
 | `axis` | the way the model's +y points, as the ship sees the body when it is level and faces it: `[x, y, z]`, x to the ship's right, y up (the world's up), z towards the ship. Whole numbers from -32768 to 32767, not all zero; only the direction counts. Left out: `[0, 1, 0]` |
-| `light` | the way from the body to its sun, in the same axes, or `"eye"`: lit from the ship (a body that is a sun). Left out: `"eye"`. The seven worlds' are from the left with nothing up or down, as their pictures are |
+| `light` | the way from the body to its sun, in the same axes, or `"eye"`: lit from the ship (a body that is a sun). Left out: `"eye"`. The seven worlds' are from the left with nothing up or down (`world.sun_side` `[-1, 0]`) |
 | `turn_seconds` | how long one turn takes, 0 to 86400 whole seconds; 0 or left out: it does not turn |
 | `turned` | how far the model is turned about its +y already when the turn begins, a whole turn being 65536. Left out: 0 |
 
 `tools/scenery_next.json` also has `second`, the staged keys of a place's second body (the ark at Harbour: her
-picture, her model with the same `axis`, `light`, `turn_seconds` and `turned`, her radius and her place from the
-world's middle). The game reads them (`scenery.second` of `content/cockpit.json` is these keys) and places the ark as a
+model with the same `axis`, `light`, `turn_seconds` and `turned`, her radius and her place from the world's middle,
+given for a world `place_distance` off). The game reads them (`scenery.second` of `content/cockpit.json` is these keys) and places the ark as a
 solid body of the fight's space; `tools/bodies_pair.md` has their contract.
 
 The axes are the ship's view of the body and not the world's on purpose: a system takes its direction in the world
@@ -312,8 +308,9 @@ from `directions` by its name, and data in the world's axes would have to be wor
 changed. The game turns them into the world's once, from the body's direction `d`: towards the ship is `-d`, right is
 `d x up` and up is `right x d`, with the world's up `(0, 0, 1)` (and right `(1, 0, 0)` if `d` is straight up or
 down). Axis and light are then fixed in the world: as the ship turns or rolls the body turns in the view with the
-stars, and its lit side stays towards its sun. `scenery` needs `directions` and `distances` for `models` to be used
-(without them the model has no place or size); `folder` stays needed, and the discs stay the fallback.
+stars, and its lit side stays towards its sun. `scenery` needs `directions`, `world.body_radius` and `bodies` for
+`models` to be placed (without them the model has no place or size), and a system whose bodies cannot be placed shows
+none.
 
 **The model's attitude.** Its +y is `axis`. Its +z is the way to the ship made square to the axis (if the axis points
 at the ship: the world's up made square to it). Its +x is `y x z`. The model is turned about its +y by the angle
@@ -323,7 +320,7 @@ turn about its up axis into the game's object space, nose along -z; the attitude
 first test below is there to catch it.) The frame is the fight's count of frames since the screen began, so a
 turn is the same on every run; it goes on while the body is drawn at all, the arrival and the rush included.
 
-### Stage 1: the model in place of the disc (no change to a painter or a shader)
+### Stage 1: the model in place of the disc (taken out with the discs; kept as the record)
 
 | Where | Change |
 |---|---|

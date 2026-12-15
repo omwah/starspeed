@@ -5,28 +5,17 @@
     check_ledger_pictures.py --systems       (only the system page's seven pictures)
     check_ledger_pictures.py --compass       (only the star compass's sheet)
 
-    check_ledger_pictures.py --bodies        (only the seven worlds of the cockpit's window)
-    check_ledger_pictures.py --suns          (only the seven suns of the cockpit's window)
-
 For each ledger: every file it lists must be there with the SHA-256 it gives, and every file in
 the directories the ledger names (`directories`) must be listed. With the pictures' ledger, and
 alone with --systems, the seven pictures of the system page (pictures/systems/<place>.png) are
 also read: each must be there, 864 x 552, 8 bits to a pixel on the shared palette, and name only
 the palette's steady colours (not the clear entry, the cycled runs, the unused entries or the
-toolkit's). So are the seven worlds the cockpit shows as a disc (pictures/bodies/<place>.png),
-alone with --bodies: each must be there, 334 x 334 on the shared palette, name only the clear entry
-and the steady colours, have a body drawn in it, and be clear outside the circle that touches its
-four sides (the disc shows nothing else); pictures/bodies/bodies.cuts.json must give their size; a
-place's second body (the ark at Harbour, pictures/bodies/harbour_ark.png) is held to the same, at
-the size its cuts give, which must be twice its resting disc's width. (How a body is lit and shaded
-is the art's to choose: nothing here holds it.) So are the seven suns (pictures/suns/<place>.png with
-pictures/suns/suns.cuts.json), alone with --suns: 114 x 114, the same rules, and a whole disc in the
-middle as wide as the cuts say. The star compass's sheet (pictures/compass_sheet.png with pictures/compass.cuts.json)
+toolkit's). The star compass's sheet (pictures/compass_sheet.png with pictures/compass.cuts.json)
 is read too, and alone with --compass: its size, palette and entries, that every frame is where the
 cuts say, that each needle frame points where its number says and keeps inside the glass, that no
 needle is in the warning colour, that the clock's face is red at the days of its red zone and at no
 others, that the bead climbs with its number and that
-the plate's well is plain black. Fails, naming each fault; with --systems, --bodies, --suns or --compass, ends with
+the plate's well is plain black. Fails, naming each fault; with --systems or --compass, ends with
 status 77 when the pictures are Git LFS pointers that have not been fetched. Standard library only (tomllib: Python 3.11 or later).
 """
 import glob
@@ -44,10 +33,6 @@ import tomllib
 GAME = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SYSTEMS = ("harbour", "margin", "lectern", "anvil", "slag", "shepherd", "lowwater")
 SYSTEM_SIZE = (864, 552)
-BODY_SIZE = (334, 334)
-SUN_SIZE = (114, 114)
-# The places that have a second body beside their world, and its picture.
-SECONDS = {"harbour": "harbour_ark"}
 POINTER = b"version https://git-lfs"
 
 
@@ -104,80 +89,6 @@ def read_indexed(data):
 def check_systems():
     """The system page's pictures: (how many were read, the faults, whether any is an unfetched pointer)."""
     return check_places("systems", SYSTEM_SIZE, False)
-
-
-def rows_of(path):
-    """A picture's rows of entries, or None if it cannot be read (check_places says why)."""
-    try:
-        with open(os.path.join(GAME, path), "rb") as f:
-            got = read_indexed(f.read())
-    except OSError:
-        return None
-    return None if isinstance(got, str) else got[3]
-
-
-def check_bodies():
-    """The worlds' pictures: the same three."""
-    count, faults, pointers = check_places("bodies", BODY_SIZE, True)
-    if pointers:
-        return count, faults, pointers
-    path = "pictures/bodies/bodies.cuts.json"
-    try:
-        with open(os.path.join(GAME, path)) as f:
-            doc = json.load(f)
-    except (OSError, ValueError) as e:
-        return count, faults + ["%s: %s" % (path, e)], pointers
-    if doc.get("size") != list(BODY_SIZE) or list(doc.get("bodies", {})) != list(SYSTEMS):
-        faults.append("%s: not the seven pictures of %d x %d" % ((path,) + BODY_SIZE))
-    for place, cut in doc.get("bodies", {}).items():
-        if cut.get("file") != place + ".png":
-            faults.append("%s: %s names another file" % (path, place))
-    seconds = doc.get("seconds", {})
-    if list(seconds) != list(SECONDS):
-        faults.append("%s: the second bodies are not %s" % (path, ", ".join(SECONDS)))
-    for place, cut in seconds.items():
-        name, rest = SECONDS.get(place), cut.get("rest_radius", 0)
-        size = (2 * (2 * rest + 1),) * 2
-        if cut.get("file") != "%s.png" % name or cut.get("size") != list(size) or rest < 2 or rest >= doc.get("rest_radius", 0):
-            faults.append("%s: the second body of %s is not a picture twice its resting disc, smaller than the world's" % (path, place))
-            continue
-        more, found, _ = check_places("bodies", size, True, (name,))
-        count += more
-        faults += found
-    return count, faults, pointers
-
-
-def check_suns():
-    """The suns' pictures: the same three."""
-    count, faults, pointers = check_places("suns", SUN_SIZE, True)
-    if pointers:
-        return count, faults, pointers
-    path = "pictures/suns/suns.cuts.json"
-    try:
-        with open(os.path.join(GAME, path)) as f:
-            doc = json.load(f)
-    except (OSError, ValueError) as e:
-        return count, faults + ["%s: %s" % (path, e)], pointers
-    rest = doc.get("rest_radius", 0)
-    if doc.get("size") != list(SUN_SIZE) or SUN_SIZE[0] != 2 * (2 * rest + 1) or list(doc.get("suns", {})) != list(SYSTEMS):
-        faults.append("%s: not the seven pictures of %d x %d, twice the resting disc" % ((path,) + SUN_SIZE))
-        return count, faults, pointers
-    for place, cut in doc["suns"].items():
-        rows = rows_of("pictures/suns/%s.png" % place)
-        if rows is None:
-            faults.append("%s: %s names no picture" % (path, place))
-            continue
-        side = len(rows)
-
-        def away(x, y):
-            return math.hypot(x + 0.5 - side / 2, y + 0.5 - side / 2)
-
-        # (the sun's own disc: whole to a pixel inside its edge)
-        disc = cut.get("disc", 0) * side / 2
-        inside = [(x, y) for y in range(side) for x in range(side) if away(x, y) < disc - 1.5]
-        if not inside or any(not rows[y][x] for x, y in inside):
-            faults.append("pictures/suns/%s.png: the sun's disc is not whole" % place)
-    return count, faults, pointers
 
 
 def check_places(folder, size, clear, names=SYSTEMS):
@@ -448,7 +359,7 @@ def check(area):
                 if rel not in listed:
                     faults.append("%s: in a ledger directory but not listed" % rel)
     if area == "pictures":
-        faults += check_systems()[1] + check_bodies()[1] + check_suns()[1]
+        faults += check_systems()[1]
         faults += check_compass()[1]
     return len(listed), faults
 
@@ -459,19 +370,6 @@ def main():
         for fault in faults:
             print("systems: %s" % fault)
         print("systems: %d pictures, %s" % (count, "%d faults" % len(faults) if faults else "all 864 x 552 on the palette"))
-        sys.exit(77 if pointers else 1 if faults else 0)
-    if sys.argv[1:] == ["--bodies"]:
-        count, faults, pointers = check_bodies()
-        for fault in faults:
-            print("bodies: %s" % fault)
-        print("bodies: %d pictures, %s" % (count, "%d faults" % len(faults) if faults else
-                                           "the worlds 334 x 334 and the ark 166 x 166 on the palette"))
-        sys.exit(77 if pointers else 1 if faults else 0)
-    if sys.argv[1:] == ["--suns"]:
-        count, faults, pointers = check_suns()
-        for fault in faults:
-            print("suns: %s" % fault)
-        print("suns: %d pictures, %s" % (count, "%d faults" % len(faults) if faults else "all 114 x 114 on the palette"))
         sys.exit(77 if pointers else 1 if faults else 0)
     if sys.argv[1:] == ["--compass"]:
         count, faults, pointers = check_compass()

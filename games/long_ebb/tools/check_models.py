@@ -21,9 +21,8 @@ further than 1 from its origin), whose sails reach as far up as down and to each
 units of one, and none stands where the docked tug lies or in its way in down her right side (her pictures are
 drawn from the same builder: tools/bodies3d.md). The set's list (models/bodies.json) and the keys for the cockpit
 (tools/scenery_next.json) are what bodies3d.py writes and name the models there are: a world and a sun for every
-place, and the ark as Harbour's second body; each place still has its two discs (pictures/bodies and
-pictures/suns); and a second body is lit as its world is, lies clear of the world between it and the resting
-ship, and rests at the radius its picture was made for (pictures/bodies/bodies.cuts.json).
+place, and the ark as Harbour's second body; and a second body is lit as its world is and lies clear of the world
+between it and the arriving ship.
 """
 
 import json
@@ -256,41 +255,25 @@ def bodies():
     named += [look["model"] for look in seconds.values()]
     if sorted(named) != sorted(bodies3d.MODELS):
         failures.append("scenery_next.json names %s" % named)
-    # (a second body: of a place there is, lit as its world is, not behind the resting ship, and clear of the
-    # world where the world is a body of the fight's space: there its place is halved, as the world's distance is;
-    # its picture is listed with its place and is of the size its resting radius asks for. The ark's picture was
-    # made for the disc she first was, which rested at 41: she is no longer that far or that small.)
+    # (a second body: of a place there is, lit as its world is, not behind the arriving ship, and clear of the
+    # world where the world is a body of the fight's space: there its place is halved, as the world stands at half
+    # the place distance)
     with open(os.path.join(ROOT, "content", "cockpit.json"), encoding="utf-8") as f:
         resting = json.load(f)["scenery"]["second"]["place_distance"]
-    with open(os.path.join(ROOT, "pictures", "bodies", "bodies.cuts.json"), encoding="utf-8") as f:
-        cuts = json.load(f).get("seconds", {})
     if list(seconds) != ["harbour"] + list(stations.NAMES):
         failures.append("scenery_next.json: the second bodies are %s" % list(seconds))
     for place, look in seconds.items():
         across, up, near = look["place"]
         if place not in places or look["light"][0] >= 0 or look["light"][1] != 0:
             failures.append("scenery_next.json: the second body of %s is not lit from exactly the left" % place)
-        if "picture" in look and \
-                not os.path.isfile(os.path.join(ROOT, "pictures", scenery["second"]["folder"], look["picture"] + ".png")):
-            failures.append("pictures/%s/%s.png, the second body's disc, is missing" % (scenery["second"]["folder"], look["picture"]))
         if near >= resting or \
                 (across * across + up * up + near * near) ** 0.5 / 2 <= scenery["world"]["body_radius"] + look["body_radius"]:
-            failures.append("scenery_next.json: the second body of %s is behind the resting ship or in the world" % place)
-        cut = cuts.get(place, {})
-        if "picture" not in look:
-            continue # (a station has no disc)
-        if cut.get("file") != look["picture"] + ".png" or cut.get("body_radius") != look["body_radius"] or \
-                cut.get("size") != [2 * (2 * cut.get("rest_radius", 0) + 1)] * 2 or cut.get("place") != look["place"]:
-            failures.append("scenery_next.json: the second body of %s is not as its picture's list has it" % place)
+            failures.append("scenery_next.json: the second body of %s is behind the arriving ship or in the world" % place)
     for place, look in places.items():
         if look.get("sun") != place + "_sun":
             failures.append("scenery_next.json: %s has no sun of its own" % place)
         if look["light"][0] >= 0 or look["light"][1] != 0:
             failures.append("scenery_next.json: %s is not lit from exactly the left" % place)
-    for place in bodies3d.PLACES:
-        for folder in ("bodies", "suns"):
-            if not os.path.isfile(os.path.join(ROOT, "pictures", folder, place + ".png")):
-                failures.append("pictures/%s/%s.png, the disc the model falls back to, is missing" % (folder, place))
     return failures
 
 

@@ -50,14 +50,13 @@ PANE = ("lit", "grey", 0.1)
 WINDOW = ("lamp", "glow", 0.84)
 DOCK_LAMP = ("lamp", "glow", 0.95)
 RIM_LAMP = ("lamp", "glow", 0.74)
-# The ark as a body of Harbour's sky, the second one beside the world she lies at (tools/bodies_pair.md has
-# the contract). `picture` is her disc's picture in pictures/bodies and `rest_radius` the radius that picture was
-# made for, in the cockpit's units (the picture is twice that disc's width, as a world's is); `body_radius` is
-# the radius of her picture's circle, and so of her model's unit, in the fight's units (so she is LENGTH times
-# that long: 31,050 units, thirty of the tug's 1,040); `place` is where her middle lies from the world's middle
-# as a level ship that faces the world from where it arrives sees it: to its right, upward, and towards the
-# ship (under 0: she lies beyond the place the world is drawn at; the game halves the three).
-BODY = {"picture": "harbour_ark", "rest_radius": 41, "body_radius": 17000, "place": (-56000, -5000, -1200)}
+# The ark as a second body of Harbour, beside the world she lies at (tools/bodies_pair.md has the contract).
+# `picture` is the name of her look (bodies.py's maker and light for her); `body_radius` is the radius of her
+# model's unit in the fight's units (so she is LENGTH times that long: 31,050 units, thirty of the tug's 1,040);
+# `place` is where her middle lies from the world's middle as a level ship that faces the world from where it
+# arrives sees it: to its right, upward, and towards the ship, for a world 50,000 units off (under 0: she lies
+# beyond the place the world is drawn at; the game scales the three to the world's distance, here halves them).
+BODY = {"picture": "harbour_ark", "body_radius": 17000, "place": (-56000, -5000, -1200)}
 # Her pull on a ship (`body_mass` of content/cockpit.json): what gives the tug the pull at its arrival that she
 # gave when she was a seventeenth of this and stood 10,115 units off (tools/bodies_pair.md).
 MASS = 5650000

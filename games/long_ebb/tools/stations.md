@@ -112,7 +112,7 @@ By the name of its system in lower case, each station has the keys a place's sec
 
 The body's frame is the ark's: x to the station's right, y along its spine, z up (the model's -x, z and y).
 
-No `picture` (a second body's disc) was made: a station is drawn as a model only. The dock's `docked` is what the
+A station is drawn as a model only. The dock's `docked` is what the
 console says on docking there ("Docked at the great lantern."); a dock without it says the pack's `docked` word.
 
 ### Why `hull_unit`
@@ -176,7 +176,7 @@ units off.
 | Light | the system's own (the world's) | | |
 
 `place` is worked out from the distance and direction by `second_body_at`'s rule backwards (the game halves it,
-`world_distance` over `resting`); the direction from the tug is the one the stations had before they were brought in
+`world_distance` over the second bodies' `place_distance`); the direction from the tug is the one the stations had before they were brought in
 (from 240,000 to 280,000 units off), so the yaw and pitch above are as they were. `axis` is where the model's +y (the station's up) points as a level ship that faces
 the world sees it, and `turned` turns the station about it (its spine faces the tug at 0).
 
@@ -217,7 +217,7 @@ outline). It draws as the game's software painter does. None is shipped.
 
 ## Not done
 
-- No disc picture was made for any of them, and no page of the system view but Anvil's shows its station.
+- No page of the system view but Anvil's shows its station.
 - The tug does not meet a station in a fight with ships yet (the arena tests are the ark's); its boxes are held
   the way hers are.
 - Nothing is done with a docked tug but the console's words, as at the ark.

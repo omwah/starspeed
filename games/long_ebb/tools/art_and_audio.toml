@@ -10,7 +10,7 @@
 # long_ebb_pack.lists_every_file_in_its_provenance_ledger_with_the_hash_it_has.
 
 [[rule]]
-directory = "pictures"          # the pictures, with pictures/bodies, pictures/suns and pictures/systems
+directory = "pictures"          # the pictures, with pictures/systems
 extensions = [".png"]
 
 [[rule]]

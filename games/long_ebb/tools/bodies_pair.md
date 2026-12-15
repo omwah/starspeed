@@ -6,10 +6,20 @@ and far off on the side the world's light comes from. Harbour has a third: the a
 **second body**, far smaller than the world and near the ship ("A place with two bodies" below; "Bodies in the
 fight's own space" has her size, her place, her boxes and her airlock as the game has them).
 
-**The game draws both discs now** (`content/cockpit.json` has the `world` and `sun` entries below, and the code of
+**The discs are gone.** The game draws the world and the sun as models now, in the fight's sky at their true size,
+and the ark and the stations as bodies of the fight's own space; the flat discs, their pictures (`pictures/bodies`,
+`pictures/suns`) and the keys only they read were taken out. The keys that stayed were renamed with them:
+`world.light` (on the picture, y down) is `world.sun_side` (`[right, up]` as a level ship that faces the world sees
+it, y up: Long Ebb's `[-1, 0]` either way), `distances.body_radius` is `world.body_radius`, `distances.resting` is
+`second.place_distance`, and the folders and a second place's `picture` are gone
+(`docs/modding/experimental/ship-content.md`, "Migrating from the flat discs", has the whole table). The rule for
+the sun's direction, the sizes and the second body's place below are as the game still has them; what this file
+says of discs, their fade and their pictures is kept as the record of the contract the models were fitted to.
+
+**The game drew both discs** (`content/cockpit.json` had the `world` and `sun` entries below, and the code of
 "What the code has to change" is written: the sun's direction is `screens::sun_direction`, in whole numbers from a
 table of the sines of the whole degrees, with the long double rule as the test's reference: its largest error over the
-tests' sweep is 0.03 of a pixel at the window's 832; `tests/unit/scenery_view_test.cpp`, suite `scenery_pair`). This
+tests' sweep is 0.03 of a pixel at the window's 832; `tests/unit/scenery_keys_test.cpp`, suite `scenery_sun`). This
 file is the contract: the pack's data, the rule for the sun's direction, the sizes, the order, the fade, and what it
 costs. Where the code goes beyond it: `sun.folder`, `sun.body_radius` and `sun.offset_degrees` are needed when `sun`
 is given; the window is 3/4 as high as the engine's pixels are wide, so a sun above or below the world is 3/4 of
@@ -21,15 +31,12 @@ change.
 
 | What | Files | Made by | Notes |
 |---|---|---|---|
-| The worlds' discs | `pictures/bodies/<place>.png` (334 x 334), `pictures/bodies/bodies.cuts.json` | `tools/bodies.py` | the world alone, lit from exactly the left; the game draws these today. `tools/pictures.md` |
-| The suns' discs | `pictures/suns/<place>.png` (114 x 114), `pictures/suns/suns.cuts.json` | `tools/suns.py` | limb-darkened, with a solid corona; drawn by the game. `tools/pictures.md` |
-| The ark's disc | `pictures/bodies/harbour_ark.png` (166 x 166), under `seconds` in `pictures/bodies/bodies.cuts.json` | `tools/bodies.py` (her shape: `tools/ark_mk2.py`; her place: `tools/ark.py`) | Harbour's second body, lit from exactly the left as the world is; **not drawn by the game** (the fight's space draws her model) |
-| The worlds' models | `models/harbour_world.glb`, `margin`, `lectern`, `anvil`, `slag`, `shepherd` with `shepherd_tail`, `lowwater` | `tools/bodies3d.py` | no sun in any of them; drawn by the game when `scenery.models` is on (it is off). `tools/bodies3d.md` |
-| The ark's model | `models/ark.glb` | `tools/bodies3d.py` (her shape: `tools/ark_mk2.py`, which her disc, Harbour's page and the ending are drawn from too: `tools/bodies3d.md`) | Harbour's second body; placed by the game in the fight's own space (`scenery.second`) |
+| The looks of the worlds, the ark and the suns | `tools/bodies.py`, `tools/suns.py` (libraries; they no longer write pictures) | | the world alone, lit from exactly the left; the sun limb-darkened, with a solid corona. `tools/pictures.md` |
+| The worlds' models | `models/harbour_world.glb`, `margin`, `lectern`, `anvil`, `slag`, `shepherd` with `shepherd_tail`, `lowwater` | `tools/bodies3d.py` | no sun in any of them; drawn by the game in the fight's sky. `tools/bodies3d.md` |
+| The ark's model | `models/ark.glb` | `tools/bodies3d.py` (her shape: `tools/ark_mk2.py`, which Harbour's page and the ending are drawn from too: `tools/bodies3d.md`) | Harbour's second body; placed by the game in the fight's own space (`scenery.second`) |
 | The three stations | `models/<place>_station.glb` (Lectern, Anvil, Shepherd), `content/stations.json` | `tools/bodies3d.py` (their shapes: `tools/stations.py`) | each as a second body would be given, with its hit boxes and its dock; **not placed by the game yet**: `tools/stations.md` |
-| The suns' models | `models/<place>_sun.glb` (seven, 1,280 triangles each) | `tools/bodies3d.py` | a ball in the sun's ramp, no corona; drawn by the game when `scenery.models` is on (it is off) |
-| The keys below, written out | `tools/scenery_next.json` | `tools/bodies3d.py` | to be copied into `content/cockpit.json`; `check_models.py` holds it to what the script writes |
-| The preview | `python3 tools/preview_pair.py . <a picture>` | | the seven arrivals as this contract places them (Harbour's with the ark), and the ark's model through a turn; not shipped |
+| The suns' models | `models/<place>_sun.glb` (seven, 1,280 triangles each) | `tools/bodies3d.py` | a ball in the sun's ramp, no corona; drawn by the game in the fight's sky |
+| The keys, written out | `tools/scenery_next.json` | `tools/bodies3d.py` | to be copied into `content/cockpit.json`; `check_models.py` holds it to what the script writes |
 
 ## The pack's data
 

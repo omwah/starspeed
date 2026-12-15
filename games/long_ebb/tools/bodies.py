@@ -1,36 +1,17 @@
-"""Draws the world of each system of the Shoal: what the cockpit shows as a disc in the window.
+"""The worlds of the Shoal's systems, worked out point by point: a library.
 
-    bodies.py <game dir> [name ...] [--sheet <picture.png>]
-
-Writes <game dir>/pictures/bodies/<place>.png for the seven places (or the named ones): 334 x 334,
-on the shared palette, clear (entry 0) wherever there is no body, and nothing outside the circle
-that touches the picture's four sides (the cockpit draws only that circle);
-<game dir>/pictures/bodies/harbour_ark.png, the ark that lies at Harbour's world, a second and
-smaller body of that place (166 x 166, by the same rules); and
-<game dir>/pictures/bodies/bodies.cuts.json, which says what the pictures are and where their light
-comes from. With --sheet it also writes a contact sheet of the pictures as the cockpit's disc
-samples them, from its resting size down to a speck, over a dark sky; that sheet is to look at and
-is not shipped.
-
-A picture is the place's world alone: the thing the tug has come to (a moon, a world, a comet),
-lit from the left, with its night side to the right. Its sun is not in it: the suns are pictures
-of their own (suns.py), which the cockpit draws to the left of the world. Every picture's light
-comes from exactly the left (LIGHTS: no part of it up or down), so that one rule places every sun.
-Harbour has two bodies besides its sun: its world, and the ark, which lies near it (ark.py says
-where and how large and ark_mk2.py has her shape; tools/bodies_pair.md has the contract).
-
-Nothing is rendered: every body is worked out point by point from the sums below (spheres, rings
-and hollows met by the line of sight, the ark's triangles from ark_mk2.py met the same way, noise from
-a whole-number hash with fixed seeds), drawn at three times the size, reduced, and put on the
-palette by quantise.py. A soft thing (a corona, a
-comet's tail, a ring's thin parts) is not see-through: it is an ordered pattern of drawn and clear
-points. The pattern's cells, and the dither's, are two pixels wide, because the cockpit's disc at
-rest takes every second pixel of the picture: there they are one pixel wide.
+The worlds' models (bodies3d.py), the system pages' pictures and the title's sky (system_bodies.py)
+take their looks from here: each place's maker (MAKERS) draws its world, lit from the left, with
+its night side to the right, on a grid of points (set_grid, Canvas), and the noise, ramps and shapes
+it is made of (spheres, rings and hollows met by the line of sight, the ark's triangles from
+ark_mk2.py met the same way, noise from a whole-number hash with fixed seeds) are shared with
+suns.py. Every world's light comes from exactly the left (LIGHTS: no part of it up or down), so
+that one rule places every sun. Harbour has two bodies besides its sun: its world, and the ark,
+which lies near it (ark.py says where and how large and ark_mk2.py has her shape;
+tools/bodies_pair.md has the contract). Nothing is rendered, so a run gives the same numbers again.
 Needs numpy, scipy and Pillow (through quantise.py).
 """
 import itertools
-import json
-import os
 import sys
 
 sys.dont_write_bytecode = True
@@ -47,10 +28,8 @@ OVER = 3            # each pixel is the mean of OVER x OVER points
 CELL = 2            # the width in pixels of a cell of the two ordered patterns
 EDGE = 0.985        # nothing is drawn farther than this from the middle (1 is the picture's side)
 PLACES = ("harbour", "margin", "lectern", "anvil", "slag", "shepherd", "lowwater")
-# A place's second body, by the place: the name of its picture. Its picture's size is twice its own
-# disc's resting width (ark.py: 166, for a disc that rests at a radius of 41).
+# A place's second body, by the place: the name of its look.
 SECONDS = {"harbour": A.BODY["picture"]}
-SIZES = {A.BODY["picture"]: 2 * (2 * A.BODY["rest_radius"] + 1)}
 # The ramps each body is drawn in.
 RAMPS = {
     "harbour": ("paint", "grey", "glow"),
@@ -812,108 +791,3 @@ MAKERS = {"harbour": harbour, "harbour_ark": harbour_ark, "margin": margin, "lec
 # ---------------------------------------------------------------------------------------------
 # Onto the palette
 # ---------------------------------------------------------------------------------------------
-def pattern(h, w):
-    """The ordered pattern's thresholds, 0 to 1, in cells of CELL pixels."""
-    t = np.kron(Q.BAYER8, np.ones((CELL, CELL), dtype=np.float32))
-    return ((np.tile(t, (h // t.shape[0] + 1, w // t.shape[1] + 1))[:h, :w]) + 0.5) / 64.0
-
-
-def indexed(name):
-    """A body as palette entries, its picture's size square (SIZE; a second body's is in SIZES):
-    entry 0 where there is none."""
-    size = SIZES.get(name, SIZE)
-    set_grid(size)
-    cv = Canvas()
-    MAKERS[name](cv, SEEDS[name])
-    c = cv.c.reshape(size, OVER, size, OVER, 3).mean(axis=(1, 3))
-    a = cv.a.reshape(size, OVER, size, OVER).mean(axis=(1, 3))
-    rgb = c / np.maximum(a, 1e-4)[..., None]
-    idx = Q.quantise(np.clip(rgb, 0, 1), Q.entries(P, RAMPS[name]), dither=0.03, p=P, cell=CELL)
-    # (a soft thing is drawn as a pattern; the last of it is left out, so that no lone points lie far off)
-    drawn = (a > pattern(size, size)) & (a > 0.06)
-    half = (np.arange(size) + 0.5) / size * 2 - 1
-    drawn &= np.sqrt(half[None, :] ** 2 + half[:, None] ** 2) < EDGE
-    idx[~drawn] = 0
-    return idx
-
-
-def disc(picture, radius, fade=16):
-    """The picture as the cockpit's disc of `radius` shows it: (2 x radius + 1) square, entry 0
-    where nothing is drawn. `fade` is 1 to 16, the cockpit's ordered fade (16: all of it)."""
-    mask = (0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5)
-    side = min(picture.shape)
-    wide = 2 * radius + 1
-    out = np.zeros((wide, wide), dtype=np.uint8)
-    for dy in range(-radius, radius + 1):
-        for dx in range(-radius, radius + 1):
-            if dx * dx + dy * dy > radius * radius or mask[((dy + radius) & 3) * 4 + ((dx + radius) & 3)] >= fade:
-                continue
-            out[dy + radius, dx + radius] = picture[(dy + radius) * side // wide, (dx + radius) * side // wide]
-    return out
-
-
-def cuts():
-    """pictures/bodies/bodies.cuts.json: what the pictures are, and where each one's light comes
-    from, so that the game can put the place's sun on that side."""
-    rows = ["  \"%s\": {\"file\": \"%s.png\", \"light\": %s, \"to_sun\": %s}" % (
-        name, name, json.dumps(list(LIGHT_ON_PICTURE)),
-        json.dumps([int(np.floor(float(v) * 1000 + 0.5)) for v in unit(LIGHTS[name])])) for name in PLACES]
-    # (a place's second body: its own size and resting radius, and where it lies from the world: ark.py)
-    seconds = ["  \"%s\": {\"file\": \"%s.png\", \"size\": [%d, %d], \"rest_radius\": %d, \"light\": %s, \"to_sun\": %s, "
-               "\"body_radius\": %d, \"place\": %s}" % (
-                   place, name, SIZES[name], SIZES[name], (SIZES[name] // 2 - 1) // 2, json.dumps(list(LIGHT_ON_PICTURE)),
-                   json.dumps([int(np.floor(float(v) * 1000 + 0.5)) for v in unit(LIGHTS[name])]),
-                   A.BODY["body_radius"], json.dumps(list(A.BODY["place"]))) for place, name in SECONDS.items()]
-    return ("{\n \"size\": [%d, %d],\n \"rest_radius\": %d,\n \"light\": %s,\n \"bodies\": {\n" % (
-        SIZE, SIZE, (SIZE // 2 - 1) // 2, json.dumps(list(LIGHT_ON_PICTURE)))) + ",\n".join(rows) + \
-        "\n },\n \"seconds\": {\n" + ",\n".join(seconds) + "\n }\n}\n"
-
-
-def sheet(game, path):
-    """A contact sheet: each body as the disc shows it at rest (radius 83), half faded, and at the
-    radii it passes through on the way in, down to the speck (radius 2), over a dark sky."""
-    from PIL import Image
-    radii = (83, 83, 48, 24, 12, 6, 2)
-    fades = (16, 8, 16, 16, 16, 16, 16)
-    cell_w, gap = 2 * 83 + 1 + 12, 10
-    rows = [gap + sum(2 * r + 1 + gap for r in radii[:k]) for k in range(len(radii))]
-    high = rows[-1] + 2 * radii[-1] + 1 + gap
-    names = PLACES + tuple(SECONDS.values())
-    sky = np.zeros((high, cell_w * len(names), 3), dtype=np.uint8)
-    sky[...] = (5, 6, 14)
-    stars = numbers(5, 900)
-    for u, v, w, _ in stars:
-        sky[int(v * (high - 1)), int(u * (sky.shape[1] - 1))] = (60 + int(150 * w),) * 3
-    for at, name in enumerate(names):
-        picture = Q.read_indexed(os.path.join(game, "pictures", "bodies", name + ".png"))
-        for row, radius, fade in zip(rows, radii, fades):
-            # (a second body's disc is smaller in the share its picture is)
-            radius = max(1, radius * SIZES.get(name, SIZE) // SIZE)
-            d = disc(picture, radius, fade)
-            x = at * cell_w + (cell_w - d.shape[1]) // 2
-            part = sky[row:row + d.shape[0], x:x + d.shape[1]]
-            part[d != 0] = Q.to_rgb(d)[d != 0]
-    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
-    Image.fromarray(sky).save(path)
-
-
-def main():
-    args = sys.argv[1:]
-    out = None
-    if "--sheet" in args:
-        at = args.index("--sheet")
-        out = args[at + 1]
-        del args[at:at + 2]
-    game = args[0]
-    for name in args[1:] or PLACES + tuple(SECONDS.values()):
-        Q.write_indexed(os.path.join(game, "pictures", "bodies", name + ".png"), indexed(name), P)
-        print(name)
-    with open(os.path.join(game, "pictures", "bodies", "bodies.cuts.json"), "w", encoding="utf-8", newline="\n") as f:
-        f.write(cuts())
-    if out:
-        sheet(game, out)
-        print(out)
-
-
-if __name__ == "__main__":
-    main()

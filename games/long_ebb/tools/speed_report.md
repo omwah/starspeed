@@ -33,8 +33,8 @@ units to the metre.
 - The bases are where the tug arrives from, in units (`content/cockpit.json`): the Ark 38,021 to her
   middle, Lectern, Anvil and Shepherd 100,000 each. The dock marks are at 36,647 (Ark, beside her airlock), 85,509
   (Lectern), 115,374 (Anvil) and 96,119 (Shepherd): the farthest thing the tug flies to is Anvil's
-  dock. (`resting` 50,000 and `arrival` 400,000 of the cockpit's `distances` are how the world's
-  picture is drawn, not distances flown; the world stands 25,000 off.)
+  dock. (The second bodies' `place_distance` of 50,000 is the unit their places are given in, not a distance
+  flown; the world stands 25,000 off.)
 
 So as shipped (100) the farthest base takes **five minutes to pass (298 s to the middle of Lectern,
 Anvil or Shepherd, 344 s to Anvil's dock) and a little more to stop at**, and the Ark two minutes.

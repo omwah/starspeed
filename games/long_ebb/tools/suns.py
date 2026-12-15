@@ -1,40 +1,25 @@
-"""Draws the sun of each system of the Shoal: a small disc for the cockpit's window, beside the world.
+"""The suns of the Shoal's systems, worked out point by point: a library.
 
-    suns.py <game dir> [name ...] [--sheet <picture.png>]
-
-Writes <game dir>/pictures/suns/<place>.png for the seven places (or the named ones) and
-<game dir>/pictures/suns/suns.cuts.json, which says what they are. A picture is 114 x 114, on the
-shared palette, clear (entry 0) wherever there is no sun, with nothing outside the circle that
-touches its four sides: the cockpit's disc draws only that circle, as it does a world's
-(bodies.py). With --sheet it also writes a contact sheet of the pictures as the disc samples them,
-whole and part faded, from the resting size down to a speck; that sheet is not shipped.
-
-The size is twice the width the disc rests at (a radius of 28, a third of a world's 83), so that at
-rest the disc takes every second pixel. A sun is darker to its limb, grained and spotted, and has a
-corona. The corona is not a pattern of drawn and clear pixels, as a world's soft edges are: it is
-solid, in steps of the sun's own ramp that darken outward, and it ends in rays with a hard edge.
-The cockpit opens and closes a disc by an ordered pattern of its own, and a pattern under a pattern
-comes and goes in blocks; a solid shape opens evenly. For the same reason nothing here is dithered.
-
-Nothing is rendered: a sun is worked out point by point at three times the size and reduced, with
-bodies.py's noise (a hash of whole numbers, a seed for each place), so a run gives the same files
-again. The colours are a choice, listed in tools/bodies_pair.md. Needs numpy, scipy and Pillow.
+The suns' models (bodies3d.py), the system pages' pictures and the title's sky (system_bodies.py)
+take their looks from here (drawn: a sun's colour and cover on a grid of SIZE x OVER points a side,
+which system_bodies.py sets to the size it wants). A sun is darker to its limb, grained and
+spotted, and has a corona, solid, in steps of the sun's own ramp that darken outward, ending in
+rays with a hard edge. Nothing is rendered: a sun is worked out with bodies.py's noise (a hash of
+whole numbers, a seed for each place), so a run gives the same numbers again. The colours are a
+choice, listed in tools/bodies_pair.md. Needs numpy, scipy and Pillow.
 """
-import json
-import os
 import sys
 
 sys.dont_write_bytecode = True
 
 import numpy as np
-from scipy import ndimage
 
 import bodies as B
 import quantise as Q
 
 P = B.P
 PLACES = B.PLACES
-REST = 28            # the radius the sun's disc rests at, in the cockpit's units
+REST = 28            # the radius of the grid a sun is drawn on, before system_bodies.py sets its own
 SIZE = 2 * (2 * REST + 1)
 OVER = 3
 EDGE = 0.97          # nothing is drawn farther than this from the middle (1 is the picture's side)
@@ -104,64 +89,3 @@ def drawn(name):
         face = face * (1 - 0.4 * B.smooth(size * 1.8, size * 1.2, away)) * (1 - 0.7 * B.smooth(size, size * 0.7, away))
     rgb = np.where((D < r)[..., None], B.ramp(ramp, dark + (bright - dark) * np.clip(face, 0, 1)), rgb)
     return rgb, on & (D < EDGE)
-
-
-def indexed(name):
-    """A sun as palette entries, SIZE x SIZE: entry 0 where there is none."""
-    rgb, on = drawn(name)
-    c = (rgb * on[..., None]).reshape(SIZE, OVER, SIZE, OVER, 3).sum(axis=(1, 3))
-    a = on.reshape(SIZE, OVER, SIZE, OVER).mean(axis=(1, 3))
-    idx = Q.quantise(np.clip(c / np.maximum(a * OVER * OVER, 1e-4)[..., None], 0, 1), Q.entries(P, (SUNS[name]["ramp"],)),
-                     dither=0, p=P)
-    # (nothing thinner than three pixels is kept: at rest the disc takes every second pixel)
-    keep = ndimage.binary_opening(a > 0.5, structure=np.ones((3, 3), dtype=bool))
-    idx[~keep] = 0
-    return idx
-
-
-def cuts():
-    """pictures/suns/suns.cuts.json: what the pictures are."""
-    rows = ["  \"%s\": {\"file\": \"%s.png\", \"ramp\": \"%s\", \"disc\": %.2f}" % (
-        name, name, SUNS[name]["ramp"], SUNS[name]["disc"]) for name in PLACES]
-    return ("{\n \"size\": [%d, %d],\n \"rest_radius\": %d,\n \"suns\": {\n" % (SIZE, SIZE, REST)) + ",\n".join(rows) + "\n }\n}\n"
-
-
-def sheet(game, path):
-    """A contact sheet: each sun as the disc shows it at rest, at rest three quarters, half and a
-    quarter faded, and at the radii it passes through on the way in, twice the size, over a dark sky."""
-    from PIL import Image
-    shows = ((REST, 16), (REST, 12), (REST, 8), (REST, 4), (18, 16), (10, 16), (5, 16), (2, 16))
-    cell = 2 * REST + 13
-    sky = np.zeros((cell * len(shows), cell * len(PLACES), 3), dtype=np.uint8)
-    sky[...] = (5, 6, 14)
-    for at, name in enumerate(PLACES):
-        picture = Q.read_indexed(os.path.join(game, "pictures", "suns", name + ".png"))
-        for row, (radius, fade) in enumerate(shows):
-            d = B.disc(picture, radius, fade)
-            x, y = at * cell + (cell - d.shape[1]) // 2, row * cell + (cell - d.shape[0]) // 2
-            part = sky[y:y + d.shape[0], x:x + d.shape[1]]
-            part[d != 0] = Q.to_rgb(d)[d != 0]
-    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
-    Image.fromarray(np.kron(sky, np.ones((2, 2, 1), dtype=np.uint8))).save(path)
-
-
-def main():
-    args = sys.argv[1:]
-    out = None
-    if "--sheet" in args:
-        at = args.index("--sheet")
-        out = args[at + 1]
-        del args[at:at + 2]
-    game = args[0]
-    for name in args[1:] or PLACES:
-        Q.write_indexed(os.path.join(game, "pictures", "suns", name + ".png"), indexed(name), P)
-        print(name)
-    with open(os.path.join(game, "pictures", "suns", "suns.cuts.json"), "w", encoding="utf-8", newline="\n") as f:
-        f.write(cuts())
-    if out:
-        sheet(game, out)
-        print(out)
-
-
-if __name__ == "__main__":
-    main()

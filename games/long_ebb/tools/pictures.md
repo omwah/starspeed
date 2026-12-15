@@ -16,8 +16,6 @@ ledger lists only the art and audio files, which `tools/art_and_audio.toml` name
     python3 tools/sheets.py tools/build .                      # the seven sheets, pictures/sheets.cuts.json
     blender --background --factory-startup --python "$PWD/tools/rooms.py" -- room_fans "$PWD/tools/build" && python3 tools/pictures.py tools/build . room_fans   # pictures/room_fans.png: the engine room's fans turning
     blender --background --factory-startup --python "$PWD/tools/rooms.py" -- room_fans "$PWD/tools/build" && python3 tools/pictures.py tools/build . room_fans   # pictures/room_fans.png: the engine room's fans turning
-    python3 tools/bodies.py .                                  # pictures/bodies/* (no Blender; --sheet <png> to look)
-    python3 tools/suns.py .                                    # pictures/suns/* (no Blender; --sheet <png> to look)
     python3 tools/compass.py .                                 # pictures/compass_sheet.png, compass.cuts.json, gauge_sheet.png, gauge.cuts.json
     python3 tools/craft_art.py .                               # pictures/craft_{hornet,maul}{,_frame}.png (no Blender; --check)
     python3 tools/damage_art.py .                              # pictures/hit_effects.png, hit_effects.cuts.json (no Blender; --check)
@@ -104,9 +102,6 @@ in Oklab with an ordered dither of the lightness) and holds the PNG writer every
 | `scenes/ending_winter.png`, `ending_cast.png`, `ending_fair.png` | 1920 x 1080 | the ending's scene for each outcome, clear where the stars show |
 | `pictures/ending.png` | 2220 x 860 | what rises at the end (the layout's "planet"): the ark alone, three times, a cut of 740 x 860 for each outcome |
 | `pictures/systems/<place>.png` | 864 x 552 | the system page: the place, beside its name and deposits (seven) |
-| `pictures/bodies/<place>.png` | 334 x 334 | the cockpit's window: the world of the system, drawn as a disc (seven) |
-| `pictures/bodies/harbour_ark.png` | 166 x 166 | the cockpit's window: the ark, which lies at Harbour's world, for a second, smaller disc before it (the game does not draw it yet) |
-| `pictures/suns/<place>.png` | 114 x 114 | the cockpit's window: the sun of the system, for a second, smaller disc (seven; the game does not draw them yet) |
 | `scenes/<terrain>.png` | 1920 x 680 | a conversation's terrain: `lectern`, `anvil`, `shepherd`, `bridge` |
 | `scenes/<people>_ship.png` | 1920 x 680 | a second terrain, the caller's ship as seen on the translator screen: `vellid_ship`, `orrow_ship`, `sesh_ship` (staged; the game does not draw them yet) |
 | `scenes/vellid.png` | 2560 x 1920 | nine frames of 640 x 640, four to a row |
@@ -289,7 +284,7 @@ game over the left of the picture (from x 20, y 170; the widest page reaches x 4
   the drive's drum on its back, the wheelhouse over the bow. Painted plate is worn, metal is bare, and her glass,
   her lamps, her drive and her power casing give light (`TUG_LOOKS`). She is seen from off her starboard bow and a
   little above, and a lamp of the scene's own lights the flank she turns from the sun.
-- **The suns** are the cockpit's own seven (`suns.py`, worked out large by `system_bodies.py --suns`), each in its
+- **The suns** are the seven of the cockpit's window (`suns.py`, worked out large by `system_bodies.py --suns`), each in its
   own ramp with its own corona, and they stand as the chart has the systems (`clusters/1.json`), seen from
   Harbour's side of it. `SKY` in `views.py` holds the sums: the eye looks across the chart from Harbour along a
   heading of -16 degrees (from the chart's +x toward its +y: between Anvil and Slag, the two farthest, with
@@ -370,7 +365,7 @@ and their suns are the cockpit's own: `tools/system_bodies.py` works each out wi
 `suns.py` at a larger size (1200 and 384 pixels square, kept as colour with a cover, not put on the palette) and
 writes `tools/build/body_<place>.png` and `sun_<place>.png`, and the scene stands the two square to the eye
 (`world_of`, `sun_of` in `systems.py`). So a page's world has the ground, the lamps, the ring or the tails that the
-window's disc and the model have, lit from the left as they are.
+window's model has, lit from the left as it is.
 
 How large a world and a sun are drawn follows the game's numbers (`SCALE` in `systems.py`: a world's radius in
 Harbour's world's, and its sun's number), and Harbour's page sets the measure. It is not to scale. A world's radius
@@ -400,59 +395,33 @@ The three peoples are told apart by what they build:
 | `lowwater` | a world of cracked ice with a broken ring (a third of it gone, its shadow on the world and the world's on it) and five bergs of free ice, nothing built; its small cold blue-white sun with a thin ring standing off it, to the left, going into the Ebb, which is over half the sky; shards of free ice near the eye |
 | `scenes/warden.png` | 3840 x 1920 | the Warden's eighteen frames of 640 x 640, six to a row |
 
-## The worlds (`tools/bodies.py`, `pictures/bodies/<place>.png`)
+## The worlds and the suns (`tools/bodies.py`, `tools/suns.py`)
 
-Seven pictures, one for each system of the Shoal, and an eighth for the ark: what the cockpit shows in its window as
-the far-off body of the system the tug is at (`content/cockpit.json`, `scenery`, whose `folder` is `bodies`; the picture is found by the
-system's name in lower case). The cockpit draws the picture as a disc: only the circle that touches the picture's four
-sides, entry 0 clear, scaled by taking the nearest pixel, and opened and closed by a fixed ordered pattern. So each
-picture is 334 x 334 with everything inside that circle, clear wherever there is no body, and on the palette's steady
-colours.
+The looks of the seven worlds of the Shoal, of the ark, and of the seven suns: libraries, which ship no picture of
+their own. The worlds' and suns' models (`tools/bodies3d.py`, `tools/bodies3d.md`), the system pages and the title
+(`tools/system_bodies.py`, above) take their ground, colours and lamps from them. (They once also made the flat
+discs the cockpit drew in its window, `pictures/bodies` and `pictures/suns`; the game draws the models only now, and
+those pictures are gone.)
 
-A picture is the place's **world alone**: the thing the tug has come to, since a system is visited for what is in
-it. That is a moon, a world or a comet. Harbour has its world and, lying at it, the ark: she is a picture of her own,
-`harbour_ark.png`, the place's **second body**, to be drawn as a smaller disc before the world's night limb. It is
-made as the worlds are and by the same rules, but 166 x 166: twice the width of a disc that rests at a radius of 41,
-half the world's. `bodies.cuts.json` has it under `seconds` with its size, its resting radius, its `body_radius` and
-its place from the world's middle (`BODY` in `tools/ark.py`); the game does not draw it yet, and
-`tools/bodies_pair.md` has the contract. The place's sun is
-not in the picture: it is a picture of its own (the next section), to be drawn as a second, smaller disc to the left
-of the world. For that every world is **lit from exactly the left**: its lit limb is the left one and its night side,
-with its lamps, forge or lanterns, is to the right. `pictures/bodies/bodies.cuts.json` says so for the game: `light`
-is `[-1, 0]` (across and down the picture, towards the sun), the same for all seven, with the pictures' size, the
-radius the disc rests at, and for each place `to_sun`, the picture's own light in thousandths (x to the right, y up,
-z to the eye: how far the light is turned to the eye sets how much of the world is in daylight, and is a choice
-made for each picture, not the true angle to the sun; see `tools/bodies_pair.md`).
-
-`check_ledger_pictures.py --bodies` (the test `long_ebb.body_pictures`) reads the seven and the ark's and fails if
-one is missing, of another size (the ark's: twice its resting disc, as its cuts give it), on another palette, names
-another entry, has anything outside the circle or has next to nothing in it. (How a body is lit is the picture's
-own: no test holds it.)
+A world is the place's **world alone**: the thing the tug has come to, since a system is visited for what is in it.
+That is a moon, a world or a comet. Harbour has its world and, lying at it, the ark, worked out by the same rules
+(`BODY` in `tools/ark.py`; `tools/bodies_pair.md` has the contract). Every world is **lit from exactly the left**:
+its lit limb is the left one and its night side, with its lamps, forge or lanterns, is to the right, and its sun
+stands to its left (`sun_side` `[-1, 0]` in `scenery`). `LIGHTS` gives each place's light (x right, y up, z towards a
+level ship that faces the world; the models' `light`): how far it is turned to the eye sets how much of the world is in daylight, a choice made for each place, not the true angle to
+the sun (see `tools/bodies_pair.md`).
 
 Blender is not used. `bodies.py` works each body out point by point: spheres, rings and a hollow met by the line of
 sight, lit from one side, with noise made from a hash of whole numbers (a seed for each place, `SEEDS`), so a run
-gives the same files again. Harbour's world is worked out in its own axes (`HARBOUR_AXIS`, `harbour_ground`,
-`rift_of`), which its model shares, so the picture and the model show the same ground. The ark is the one made of
-triangles: `tools/ark_mk2.py` gives her shape (the same builder
-gives the model `ark`, with fewer sides: `tools/bodies3d.md`, "The ark"), and `bodies.py` finds the triangle each line of sight meets first and
-lights it as it lights a world. Each picture is drawn at three times its size, reduced, and put on a few ramps
-(`RAMPS`) by `quantise.py`. Nothing is see-through, since the pictures are indexed: a comet's tail, a lamp's glow and
-a body's last edge are an ordered pattern of drawn and clear pixels.
-
-The size is twice the disc's width at rest. The disc rests at a radius of 83 pixels (`distances` in `scenery`:
-`body_radius` 5000 at `resting` 50000 with the cockpit's focal length of 832), so it is 167 pixels wide and takes
-exactly every second pixel of the picture. For that the patterns' cells, the dither's included (`cell` of
-`quantise`), are two pixels wide, which makes them one pixel wide at rest, and nothing is drawn thinner than three
-pixels, so that no line is lost. On the way in and out the disc is smaller, down to a speck of radius 2, and the
-patterns then show coarser for a moment. The disc never turns and its light never moves: what a flat disc cannot
-show is listed under `scenery` in `docs/modding/experimental/ship-content.md`. Models of the same seven worlds and
-of their suns, which could turn and be lit, are made by `tools/bodies3d.py` (`tools/bodies3d.md`); the game does not
-draw them yet, and these discs stay as what is drawn where a model is not.
+gives the same numbers again. Harbour's world is worked out in its own axes (`HARBOUR_AXIS`, `harbour_ground`,
+`rift_of`), which its model shares. The ark is the one made of triangles: `tools/ark_mk2.py` gives her shape (the
+same builder gives the model `ark`, with fewer sides: `tools/bodies3d.md`, "The ark"), and `bodies.py` finds the
+triangle each line of sight meets first and lights it as it lights a world.
 
 | Place | What is seen | Ramps |
 |---|---|---|
 | `harbour` | the world the ark lies at: small, dry and bare. Straw-pale plains and darker uplands, pale dust laid along its parallels, a few old shallow basins, one long dry rift with two arms across its day side, a thin gold haze of air on its day limb; nothing built and no lamp on its night side | `paint`, `grey`, `glow` |
-| `harbour_ark` (166 x 166) | the ark *Patient Hand*, crippled, from off her right bow with her stern to the sun and her bow low: the long hull of decks with its four bands and its rows of windows, the wound forward of her middle open on her dark inside with the deck floors, the frames and the stringers bare, the airlock in her flank, the great ring on its spokes at her stern with her four sails stowed in it, and the four cold bells of her drive; a few windows lit, five lamps left on the ring's rim, the lamps of the sails' housings and the airlock's | `steel`, `paint`, `grey`, `glow` |
+| `harbour_ark` | the ark *Patient Hand*, crippled, from off her right bow with her stern to the sun and her bow low: the long hull of decks with its four bands and its rows of windows, the wound forward of her middle open on her dark inside with the deck floors, the frames and the stringers bare, the airlock in her flank, the great ring on its spokes at her stern with her four sails stowed in it, and the four cold bells of her drive; a few windows lit, five lamps left on the ring's rim, the lamps of the sails' housings and the airlock's | `steel`, `paint`, `grey`, `glow` |
 | `margin` | a small pale moon, pocked with craters and dark seas; on its night side the lanterns of the Vellid copy houses, towers joined by lit walks | `vellid`, `dust`, `glow` |
 | `lectern` | the library-world banded in lilac cloud; its night side ruled with the lamps of the stacks; the necklace of archive lanterns round it, passing behind and before, and the great lantern (three bulbs) to the upper left | `vellid`, `dust`, `glow` |
 | `anvil` | the Orrow's grey moon with a great hollow bitten out of its night limb, the forge fire at the hollow's bottom and its glow in the sky beyond, forge lights round the lip, fire in the seams of the crust, more of it near the hollow | `grey`, `orrow`, `glow` |
@@ -460,35 +429,13 @@ draw them yet, and these discs stay as what is drawn where a model is not.
 | `shepherd` | no world: a lump of a comet in a Sesh riding-ring (three hoops, lamps round the outer), its coma, a wide bending tail of dust and a thin straight one, going off to the right, away from the green sun | `ice`, `sesh`, `signal`, `glow`, `paint` |
 | `lowwater` | a world of cracked ice with a broken ring (a third of it gone, its shadow on the world and the world's on it) and five bergs of free ice | `ice`, `warden`, `steel` |
 
-Remade with `python3 tools/bodies.py .` (or `python3 tools/bodies.py . lectern` for one, `harbour_ark` for the ark), then
-`pictures_ledger.py`. `python3 tools/bodies.py . --sheet <a picture>` also writes a contact sheet to look at, which
-is not shipped: each body as the disc samples it at rest, at rest half faded, and at radii 48, 24, 12, 6 and 2.
+A sun (`suns.py`) is worked out the same way, with `bodies.py`'s noise: darker to its limb, grained and spotted (its
+face takes the share of its circle under "Its face", 0.30 to 0.60), and the rest of the circle is its corona, solid,
+in steps of the sun's own ramp that darken outward, ending in rays. The colours follow the system page's suns
+(`tools/systems.py`, the colour the chart's star has) where the pack gives one, and are told apart by their coronas
+as well:
 
-## The suns (`tools/suns.py`, `pictures/suns/<place>.png`)
-
-Seven more pictures, one sun for each system, made for a second disc in the cockpit's window: the sun, small and far
-off, to the left of the world it lights. **The game does not draw them yet**: `tools/bodies_pair.md` says what it
-has to read and do. They are made as the worlds are (no Blender, point by point, a seed for each place, three times
-the size and reduced, the same on every run) and follow the same rules: on the shared palette, entry 0 clear,
-nothing outside the circle that touches the picture's sides.
-
-A sun's picture is 114 x 114: twice the width of a disc of radius 28, a third of a world's 83, so that at rest the
-disc takes every second pixel, as a world's does. The sun itself takes the middle (its `disc` in
-`pictures/suns/suns.cuts.json`: its radius as a share of the circle's, 0.30 to 0.60, so 8 to 17 pixels at rest), is
-darker to its limb, grained and spotted. The rest of the circle is its corona.
-
-**The corona is solid.** A world's soft edges are an ordered pattern of drawn and clear pixels, and the cockpit opens
-and closes a disc with an ordered pattern of its own: one pattern under the other comes and goes in blocks instead
-of thinning evenly. So a sun's corona is a filled shape with a hard edge, in steps of the sun's own ramp that darken
-outward until they are nearly the sky's, ending in rays; nothing in the picture is dithered, each picture is in one
-ramp, and nothing thinner than three pixels is kept. `check_ledger_pictures.py --suns` (the test
-`long_ebb.sun_pictures`) holds the size, the palette and a whole disc as wide as the cuts say; the ramps, the
-darkening to the limb and the corona's steps are the picture's own, and no test holds them.
-
-The colours follow the system page's suns (`tools/systems.py`, the colour the chart's star has) where the pack
-gives one, and are told apart by their coronas as well:
-
-| Place | The sun | Ramp | Its disc | Its corona |
+| Place | The sun | Ramp | Its face | Its corona |
 |---|---|---|---|---|
 | `harbour` | gold, two spots | `glow`, upper | 0.44 | twelve long streamers of unequal length |
 | `margin` | small, pale, nearly white | `vellid`, upper | 0.30 | a four-pointed star |
@@ -497,11 +444,6 @@ gives one, and are told apart by their coronas as well:
 | `slag` | dull red, large, five heavy spots | `glow`, lower | 0.60 | a low ragged fringe |
 | `shepherd` | green, one spot | `sesh`, upper | 0.38 | two long spikes, as a lens of light |
 | `lowwater` | cold blue-white, small | `ice`, upper | 0.32 | a short fringe and a thin ring standing off it |
-
-Remade with `python3 tools/suns.py .` (or one by name), then `pictures_ledger.py`. `python3 tools/suns.py . --sheet
-<a picture>` writes a contact sheet at twice the size, which is not shipped: each sun as the disc shows it at rest,
-at three quarters, a half and a quarter of the fade, and at radii 18, 10, 5 and 2. `python3 tools/preview_pair.py .
-<a picture>` draws the seven arrivals with a world and its sun where the cockpit would put them.
 
 `scenes/<speaker>.json` gives the frames' rectangles, where a frame goes over the terrain (`at`, in the
 conversation's 1920 x 1080 space), the loop and its pace, and names the terrain; `scenes/<terrain>.json` gives the

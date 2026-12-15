@@ -2,18 +2,17 @@
 
     preview_bodies3d.py <game dir> <out dir>
 
-Writes <out dir>/bodies3d_sheet.png (the seven places: the world's disc with its sun's disc beside
-it, the world's model as the pack turns and lights it at the disc's resting size with its sun's
-model beside it, the same at twice that, and the model as the game's painter shades a mesh today)
-and <out dir>/bodies3d_turn.png (two places through one turn). Neither is shipped. The arrival
-views, with the two bodies where the cockpit would put them, are preview_pair.py's.
+Writes <out dir>/bodies3d_sheet.png (the seven places: the world's model as the pack turns and
+lights it with its sun's model beside it, the same at twice that, and the model as a mesh is shaded
+without its colour runs) and <out dir>/bodies3d_turn.png (two places through one turn). Neither is
+shipped.
 
-The game does not draw these models yet, so this draws them itself, the way the game's software
-painter draws a mesh (flat triangles, a depth for every pixel, a pixel drawn where its middle is
-covered, no smoothing), from the distance the body rests at. A face's colour is the palette entry
+This draws them itself, the way the game's software painter draws a mesh (flat triangles, a depth
+for every pixel, a pixel drawn where its middle is covered, no smoothing), at a size near the one
+the arrival shows them at (REST, a world's radius in the cockpit's units). A face's colour is the palette entry
 its material's `ramp` has for how far it faces the light (bodies3d.md says how); the last row
-instead multiplies the material's base colour by 0.35 + 0.65 x how far it faces the light, as the
-painter does today. Needs numpy and Pillow.
+instead multiplies the material's base colour by 0.35 + 0.65 x how far it faces the light. Needs
+numpy and Pillow.
 """
 import json
 import os
@@ -27,13 +26,12 @@ from PIL import Image, ImageDraw
 import bodies as B
 import bodies3d as M
 import glb_read
-import quantise as Q
 
 P = M.P
-REST = 83                 # the disc's radius at rest, in the cockpit's units
-FAR = 10.0                # how many of its own radii off the body rests (`resting` over `body_radius`)
+REST = 83                 # a world's radius at the arrival, in the cockpit's units
+FAR = 10.0                # how many of its own radii off the body stands for its perspective
 SKY = (5, 5, 14)
-SUN_REST = 28             # a sun's disc's radius at rest
+SUN_REST = 28             # a sun's radius at the arrival
 
 
 def read(game, name):
@@ -118,8 +116,7 @@ def sky(high, wide, seed):
 
 def sheet(game, path):
     cell, head = 2 * (2 * REST + 1) + 12, 26
-    rows = [("the two discs: the sun's, and the world's", 2 * REST + 13),
-            ("the two models, the world's as the pack turns and lights it, at the discs' size", 2 * REST + 13),
+    rows = [("the two models, the world's as the pack turns and lights it", 2 * REST + 13),
             ("the world's model at two pixels to a unit", cell),
             ("the models as the painter shades a mesh today (no colour runs)", 2 * REST + 13)]
     high = sum(head + h for _, h in rows) + 22
@@ -132,11 +129,7 @@ def sheet(game, path):
     for at, place in enumerate(M.PLACES):
         cx = at * cell + cell // 2 + 2 * SUN_REST
         sx = cx - REST - 2 * SUN_REST
-        for folder, radius, x in (("suns", SUN_REST, sx), ("bodies", REST, cx)):
-            disc = B.disc(Q.read_indexed(os.path.join(game, "pictures", folder, place + ".png")), radius, 16)
-            part = picture[tops[0] + 6 + REST - radius:tops[0] + 6 + REST - radius + disc.shape[0], x - radius:x - radius + disc.shape[1]]
-            part[disc != 0] = Q.to_rgb(disc)[disc != 0]
-        for top, size, plain in ((tops[1] + 6 + REST, 1, False), (tops[2] + cell // 2, 2, False), (tops[3] + 6 + REST, 1, True)):
+        for top, size, plain in ((tops[0] + 6 + REST, 1, False), (tops[1] + cell // 2, 2, False), (tops[2] + 6 + REST, 1, True)):
             mid = cx if size == 1 else at * cell + cell // 2
             if size == 1:
                 draw(picture, depth, game, place, SUN_REST, sx + 0.5, top + 0.5, plain=plain, sun=True)
