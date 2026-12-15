@@ -42,11 +42,36 @@ void mesh_layer::start(int width, int height) {
     painted_ = false;
 }
 
+namespace {
+
+/// Draws `p` on `rgba` (`width` x `height`): at once, or for a pass of indices on `scratch`, each
+/// pixel it draws then laid on opaque in its index's colour in `pal`.
+void paint_pass(const mesh_layer::pass& p, std::uint8_t* rgba, int width, int height,
+                std::vector<float>& depth, std::vector<std::uint8_t>& scratch,
+                const content::palette& pal) {
+    if (!p.indices) {
+        p.paint(p, rgba, width, height, depth);
+        return;
+    }
+    const auto bytes = static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * 4;
+    scratch.assign(bytes, 0);
+    p.paint(p, scratch.data(), width, height, depth);
+    for (std::size_t i = 0; i < bytes; i += 4) {
+        if (scratch[i + 3] == 0)
+            continue;
+        const auto c = pal.colors[scratch[i]];
+        rgba[i] = c.r, rgba[i + 1] = c.g, rgba[i + 2] = c.b, rgba[i + 3] = 255;
+    }
+}
+
+} // namespace
+
 const content::image& mesh_layer::picture() {
     if (!picture_.pixels.empty())
         for (const auto& p : passes_)
             if (p.paint) {
-                p.paint(p, picture_.pixels.data(), picture_.width, picture_.height, depth_);
+                paint_pass(p, picture_.pixels.data(), picture_.width, picture_.height, depth_,
+                           indices_, palette_);
                 painted_ = true;
             }
     passes_.clear();
@@ -62,9 +87,10 @@ void mesh_layer::paint_into(content::image& out) const {
     if (out.pixels.empty())
         return;
     std::vector<float> depth;
+    std::vector<std::uint8_t> scratch;
     for (const auto& p : passes_)
         if (p.paint)
-            p.paint(p, out.pixels.data(), out.width, out.height, depth);
+            paint_pass(p, out.pixels.data(), out.width, out.height, depth, scratch, palette_);
 }
 
 void blend_into(std::uint8_t& index, std::uint8_t& mark, std::uint8_t* d, const std::uint8_t* c,
@@ -311,6 +337,7 @@ void draw_layer_passes(const frame& f) {
 }
 
 void renderer::place_layer(const view& v, int x, int y, int w, int h, mesh_layer& layer) {
+    layer.set_palette(palette());
     draw_sprite_scaled(v, x, y, w, h, layer.picture());
 }
 

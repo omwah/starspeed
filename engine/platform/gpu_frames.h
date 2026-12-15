@@ -92,7 +92,10 @@ public:
     /// each pass's draws with a depth of the pass's own (D32 where the device has it, else D16),
     /// only inside the pass's scissor, a pixel drawn laid over what the passes before drew, then
     /// the pass's glows: each lamp's discs laid on in the lamp's colour by the GPU's blending,
-    /// where the depth the pass left at the lamp's middle is not nearer than the lamp's own. Its
+    /// where the depth the pass left at the lamp's middle is not nearer than the lamp's own. A
+    /// layer whose passes draw palette indices (`mesh_layer::pass::indices`: the original games'
+    /// models) has each pixel drawn looked up in the palette the layer was put in under; a layer
+    /// with passes of both kinds is drawn on the processor. Its
     /// passes are not drawn on the processor, and are left on the layer. Otherwise (a pass drawn
     /// only on the processor, as the software painter's or the mask a body's fade cuts; no GPU;
     /// glows where the depth cannot be read) the passes are drawn first where they are not yet

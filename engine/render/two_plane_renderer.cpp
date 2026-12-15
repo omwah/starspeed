@@ -599,6 +599,7 @@ void two_plane_renderer::place_layer(const view& given, int x, int y, int w, int
                                      mesh_layer& layer) {
     // (One layer a frame is kept: one put in after it makes the frame whole first.)
     settle_layer();
+    layer.set_palette(palette_);
     if (!keep_layers_ || given.page != 0 || layer.width() <= 0 || layer.height() <= 0 ||
         w * k_ != layer.width() || h * k_ != layer.height()) {
         draw_sprite_scaled(given, x, y, w, h, layer.picture());

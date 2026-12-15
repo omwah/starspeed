@@ -14,6 +14,7 @@
 #include "games/common/hooks/port_pages.h"
 #include "games/common/hooks/save_sections.h"
 #include "games/common/hooks/traits.h"
+#include "games/common/present/original_meshes.h"
 #include "games/common/present/presentation.h"
 #include "games/common/world/components.h"
 
@@ -504,7 +505,13 @@ void provide_default_rules(ext::context& context,
                            std::shared_ptr<const combat::species_makers> makers,
                            std::shared_ptr<const hooks::species_handlers> handlers,
                            bool own_rules) {
-    context.provide<present::presentation>(present::make_original_presentation());
+    // (The original games' models drawn by the GPU only where STARSPEED_GPU_MODELS asks for it:
+    // an optional mode, drawn so with the GPU executor; see present/original_meshes.h.)
+    if (const int per_unit = present::original_meshes_wanted(std::getenv("STARSPEED_GPU_MODELS"));
+        per_unit > 0)
+        context.provide<present::presentation>(present::make_original_mesh_presentation(per_unit));
+    else
+        context.provide<present::presentation>(present::make_original_presentation());
     context.provide<hooks::travel_rules>(std::make_unique<original_travel_rules>(own_rules));
     context.provide<hooks::trade_rules>(std::make_unique<original_trade_rules>(own_rules));
     context.provide<hooks::combat_rules>(std::make_unique<original_combat_rules>(own_rules));

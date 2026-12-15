@@ -41,7 +41,7 @@ core::error failed(const char* what) {
 struct compose_block {
     std::int32_t meshes_at[4]; ///< x, y, w, h (w 0: no meshes)
     std::int32_t rows[4];      ///< the over planes' rows from, to; the kind of frame; unused
-    std::int32_t drawn_at[4];  ///< the drawn layer's pixel of the page's (0, 0); 1: drawn; unused
+    std::int32_t drawn_at[4];  ///< the drawn layer's pixel of the page's (0, 0); 1: drawn; 1: of indices
     std::int32_t brushes[4];   ///< open pixels for the world's brushes; world drawn; effects drawn
 };
 static_assert(sizeof(compose_block) == 64);
@@ -599,6 +599,13 @@ bool gpu_frame_executor::draws_layer(const render::mesh_layer& layer) const {
     if (!meshes_ || meshes_->lost() || !layer.all_on_gpu() || layer.width() <= 0 ||
         layer.height() <= 0 || layer.width() > 16384 || layer.height() > 16384)
         return false;
+    // (Passes of indices and of colours are not drawn on one layer here: compose reads the whole
+    // layer one way.)
+    const auto passes = layer.passes();
+    if (!passes.empty() && std::ranges::any_of(passes, [&](const render::mesh_layer::pass& p) {
+            return p.indices != passes.front().indices;
+        }))
+        return false;
     // (A glow is drawn where the depth at its lamp's middle says it is in sight: without a depth
     // a shader can read, the layer is drawn on the processor.)
     return depth_read_ ||
@@ -1082,6 +1089,8 @@ core::result<void> gpu_frame_executor::compose(SDL_GPUCommandBuffer* cmd,
         block.drawn_at[0] = at.from_x - at.x;
         block.drawn_at[1] = at.from_y - at.y;
         block.drawn_at[2] = 1;
+        const auto passes = f.meshes->passes();
+        block.drawn_at[3] = !passes.empty() && passes.front().indices ? 1 : 0;
     }
     block.brushes[0] = world ? 1 : 0;
     block.brushes[1] = world_count > 0 ? 1 : 0;

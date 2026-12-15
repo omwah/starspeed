@@ -38,6 +38,18 @@ mat3 rotation_xyz(const trig& t, std::uint16_t a, std::uint16_t b, std::uint16_t
 /// angles are the negated heading, the pitch and the roll.
 mat3 object_orientation(const trig& t, std::uint16_t turn, std::uint16_t pitch, std::uint16_t roll);
 
+/// One thing a model's drawing lists draw, as `object_renderer::trace` gives it: what `draw` would
+/// draw, before it is projected, clipped and filled.
+struct traced_primitive {
+    enum class kind { polygon, lines, points } what = kind::polygon;
+    std::uint8_t colour = 0; ///< the palette index `draw` draws it in (shaded, lit: as drawn)
+    /// A polygon's or lines' edges, two ends each, in the camera's space as the renderer works it
+    /// out (32 bits: z the depth; nearer than 65,536 is behind the eye; a point in front lands
+    /// 256 x / z and 256 y / z from the window's centre). Points: each point's pixel on the
+    /// picture (x, y, 0), where `draw` plots it.
+    std::vector<std::array<std::int32_t, 3>> at;
+};
+
 /// Draws the game's 3D objects: ships, planets, stations. It reproduces the original software
 /// renderer step by step: culling, part matrices, face visibility and lighting, vertex transform
 /// and projection, edge clipping (16 and 32 bit), polygon fill and lines, so pictures come out
@@ -71,6 +83,15 @@ public:
     void draw(frame_surface target, const formats::model_object& object, std::int16_t x,
               std::int16_t y, std::int16_t z, const mat3& orientation,
               std::span<const std::int16_t> animation);
+
+    /// What `draw` with the same arguments would draw, in the order it draws it, appended to `out`
+    /// (nothing where the object is culled): the same level of detail, parts, visible faces in
+    /// the same order, conditions and colours; the edges' ends in the camera's space rather than
+    /// clipped and filled. For a painter that projects and fills them itself (the GPU's). An edge
+    /// `draw` would leave unmade (its points not needed by a visible face) is left out.
+    void trace(const formats::model_object& object, std::int16_t x, std::int16_t y, std::int16_t z,
+               const mat3& orientation, std::span<const std::int16_t> animation,
+               std::vector<traced_primitive>& out);
 
 private:
     struct edge_record;

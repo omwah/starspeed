@@ -173,6 +173,8 @@ public:
 
     void draw(const formats::model_object& object, i16 x, i16 y, i16 z, const mat3& orientation,
               std::span<const i16> animation, bool plain);
+    /// Draws nothing: what `draw` would draw goes to `out` (see `object_renderer::trace`).
+    void trace_into(std::vector<traced_primitive>& out) { traced_ = &out; }
 
 private:
     // ---- the object
@@ -186,6 +188,7 @@ private:
     bool later_rounding_;
     bool lit_;
     frame_surface out_;
+    std::vector<traced_primitive>* traced_ = nullptr;
     vec3 apply(const vec3& v, const mat3& m) const {
         return later_rounding_ ? transform_later(v, m) : transform(v, m);
     }
@@ -236,6 +239,7 @@ private:
     void build_edge(edge_words& rec, std::size_t v0, std::size_t v1);
     void draw_faces();
     void draw_list(const std::vector<formats::model_command>& list);
+    void trace_list(const std::vector<formats::model_command>& list);
 
     // ---- clipping
     u8 outcode16(i16 x, i16 y);
@@ -1126,12 +1130,83 @@ void pass::draw_list(const std::vector<formats::model_command>& list) {
     }
 }
 
+// What `draw_list` draws, told rather than drawn: the same commands, conditions and colours.
+void pass::trace_list(const std::vector<formats::model_command>& list) {
+    using kind = formats::model_command::kind;
+    const auto& m = *model_;
+    // (An edge `build_edges` makes: its points transformed, and needed by a visible face.)
+    const auto made = [&](u8 e) {
+        if (e >= m.edges.size())
+            return false;
+        const auto& ed = m.edges[e];
+        if (ed.a >= xyz_.size() || ed.b >= xyz_.size())
+            return false;
+        return m.face_count == 0 || (used_[ed.a] & used_[ed.b]) != 0;
+    };
+    for (std::size_t i = 0; i < list.size(); ++i) {
+        const auto& cmd = list[i];
+        if (cmd.what == kind::end)
+            return;
+        if (cmd.what == kind::condition) {
+            const i16 have = cmd.condition.slot < anim_.size() ? anim_[cmd.condition.slot] : 0;
+            if (static_cast<i16>(cmd.condition.want) == have)
+                continue;
+            ++i;
+            if (i >= list.size() || list[i].what == kind::end)
+                return;
+            continue;
+        }
+        traced_primitive out;
+        if (cmd.what == kind::points) {
+            out.what = traced_primitive::kind::points;
+            out.colour = cmd.color;
+            for (const u8 v : cmd.items) {
+                if (v >= proj_.size() || proj_[v].behind)
+                    continue;
+                const i32 x = proj_[v].x + win_.centre_x, y = proj_[v].y + win_.centre_y;
+                if (x < -32768 || x > 32767 || y < -32768 || y > 32767)
+                    continue;
+                out.at.push_back({x, y, 0});
+            }
+        } else if (cmd.what == kind::lines) {
+            out.what = traced_primitive::kind::lines;
+            out.colour = colours_[cmd.color];
+            for (const u8 e : cmd.items)
+                if (made(e)) {
+                    out.at.push_back(xyz_[m.edges[e].a]);
+                    out.at.push_back(xyz_[m.edges[e].b]);
+                }
+        } else {
+            if (cmd.color == 0xFF)
+                continue;
+            if (std::ranges::any_of(cmd.items, [&](u8 e) { return e >= m.edges.size(); }))
+                continue;
+            out.what = traced_primitive::kind::polygon;
+            const u8 c = colours_[cmd.color];
+            u16 colour = c;
+            if (shaded_)
+                colour = shaded_colour(static_cast<u16>(c | face_shade_ << 8));
+            out.colour = static_cast<u8>(lit_ ? u16{0x10} : colour);
+            for (const u8 e : cmd.items)
+                if (made(e)) {
+                    out.at.push_back(xyz_[m.edges[e].a]);
+                    out.at.push_back(xyz_[m.edges[e].b]);
+                }
+        }
+        if (!out.at.empty())
+            traced_->push_back(std::move(out));
+    }
+}
+
 void pass::draw_faces() {
     const auto& m = *model_;
     auto face = [&](std::size_t k) {
         if (k < m.lists.size() && visible_[k] > 0x7F) {
             face_shade_ = shade_[k];
-            draw_list(m.lists[k]);
+            if (traced_)
+                trace_list(m.lists[k]);
+            else
+                draw_list(m.lists[k]);
         }
     };
     if (m.face_count < 0) {
@@ -1140,6 +1215,8 @@ void pass::draw_faces() {
     } else if (m.face_count > 0) {
         for (std::size_t k = 0; k < static_cast<std::size_t>(m.face_count); ++k)
             face(k);
+    } else if (traced_) {
+        trace_list(m.lists[0]);
     } else {
         draw_list(m.lists[0]);
     }
@@ -1159,7 +1236,8 @@ void pass::draw(const formats::model_object& object, i16 x, i16 y, i16 z, const 
     setup_parts();
     face_visibility();
     transform_vertices();
-    build_edges();
+    if (!traced_)
+        build_edges();
     draw_faces();
 }
 
@@ -1168,6 +1246,15 @@ void pass::draw(const formats::model_object& object, i16 x, i16 y, i16 z, const 
 void object_renderer::draw(frame_surface target, const formats::model_object& object, i16 x, i16 y,
                            i16 z, const mat3& orientation, std::span<const i16> animation) {
     pass p(*trig_, view_, zoom_limit_, window_, light_, colours_, shaded_, later_rounding_, lit_, target);
+    p.draw(object, x, y, z, orientation, animation, plain_);
+}
+
+void object_renderer::trace(const formats::model_object& object, i16 x, i16 y, i16 z,
+                            const mat3& orientation, std::span<const i16> animation,
+                            std::vector<traced_primitive>& out) {
+    pass p(*trig_, view_, zoom_limit_, window_, light_, colours_, shaded_, later_rounding_, lit_,
+           {});
+    p.trace_into(out);
     p.draw(object, x, y, z, orientation, animation, plain_);
 }
 

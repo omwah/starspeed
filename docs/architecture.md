@@ -277,6 +277,29 @@ unit drawn after them in the colour they left there is taken as theirs); and the
 palette. The tests compare every other pixel byte for byte, and the brushes' own by what they draw: on the units'
 middles the same as the software's, finer the light moved by the fraction and kept, a streak along its line.
 
+The original games' models can be drawn by the GPU too, as an optional mode (`STARSPEED_GPU_MODELS`, with the GPU
+executor; games/common/present/original_meshes.h). The default rules then provide another presentation: the two-plane
+renderer at k pixels a unit (4, or the number given, 2 to 16), whose index plane is the indexed renderer's picture a
+block of k by k pixels a pixel, and a painter that puts the models in a layer of meshes. The original's renderer still
+works out each model as it draws it (`object_renderer::trace`: the level of detail, the plain version, the parts' and
+conditions' animation values, the faces in sight and their order, from the BSP tree or the list, the colour of each
+polygon, shaded or lit, of each line and of each point); the painter projects what it tells as the original does (256
+x / z from the window's centre, divided towards 0), cuts it where it goes behind the eye and to the view's window, and
+makes triangles of it in the picture's units: a polygon the hull of its edges' ends grown by half a unit (the original
+fills the whole pixels its edges pass through), a line a quad a unit wide, a point a square of one unit. Each thing
+drawn is nearer than all drawn before it (its depth is its place in the order), so the GPU draws them as the original's
+painter does, coplanar faces and all. Their colours are palette indices, carried in red by a texture of 256 indices,
+and the pass says so (`mesh_layer::pass::indices`): the executor's compose looks them up in the palette the layer was
+put in under, and a layer drawn on the processor lays them on in the same (`mesh_layer::palette`, set by
+`place_layer`). The pass's own drawing on the processor is the original renderer's picture of the same models, a block
+of k by k pixels a pixel, so wherever the GPU does not draw the frame (no executor, a refused frame, a lost device)
+the picture is the default path's. Without a GPU, or where a screen draws its models on a picture of its own with no
+layer (the opening, the flight screen, a briefing), the painter draws as the original painter. The models are drawn
+at the picture's k pixels a unit with sharper edges, within about a unit of the original's (the tests hold them to the
+original's shape and colours on the shipped models); what the cockpit draws after them into its own picture (the
+beams, a ray, the glare, the bay's doors) is under them in this mode, as in the pack games, and the 4:3 shape is not
+applied to the larger picture.
+
 Mods are written for a version of the mod interface, which each names (`api`); the
 [modding guide](modding/README.md#what-stays-the-same) says what stays the same through a version. A manifest can name
 the kinds `plugin` and `static` too: the files of such a mod are layered like a data mod's; the program does not run

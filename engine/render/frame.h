@@ -39,6 +39,11 @@ public:
         /// the glows), as the GPU painter's passes are; false where only `paint` draws it.
         bool on_gpu = false;
         std::vector<gpu_glow> glows{}; ///< the lamps' glows, for a GPU that draws the pass
+        /// Whether it draws palette indices rather than colours: an index in red, alpha 255 where
+        /// it draws and 0 elsewhere, from `paint` and `draws` alike (the original games' models
+        /// drawn as meshes). The layer lays its pixels on in the layer's palette (`palette`), and
+        /// a GPU that draws the pass looks them up in the same.
+        bool indices = false;
     };
 
     /// Makes it `width` x `height` pixels (none below 0), clear, with no passes. Its memory is
@@ -54,6 +59,10 @@ public:
     void add(pass p) { passes_.push_back(std::move(p)); }
     /// The passes not yet drawn, in order.
     std::span<const pass> passes() const { return passes_; }
+    /// The palette a pass of indices is shown in: the palette in force where the layer was put in
+    /// (each renderer's `place_layer` sets it, before the picture is asked for).
+    void set_palette(const content::palette& pal) { palette_ = pal; }
+    const content::palette& palette() const { return palette_; }
     /// Whether a GPU can draw the whole layer itself: its pixels are as `start` left them (no pass
     /// has been drawn on them; a painter given the layer draws only through passes) and every
     /// pass is one a GPU may draw (`pass::on_gpu`). The passes are then left to be drawn here too,
@@ -70,6 +79,8 @@ private:
     content::image picture_;
     std::vector<pass> passes_;
     std::vector<float> depth_;
+    std::vector<std::uint8_t> indices_; ///< where a pass of indices is drawn before it is laid on
+    content::palette palette_{};
     bool painted_ = false; ///< a pass has been drawn on the pixels since `start`
 };
 
