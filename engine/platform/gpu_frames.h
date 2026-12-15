@@ -134,6 +134,10 @@ public:
     /// Takes the textures to hold nothing known: the next frame sends all of each plane.
     void forget();
 
+    /// For tests: every pixel a stroke's rectangle reaches is drawn opaque in its colour, so that
+    /// the pixels the GPU runs the strokes' shader on can be counted in the picture.
+    void show_stroke_area(bool on) { stroke_area_ = on; }
+
 private:
     struct plane_store;
     struct upload;
@@ -175,6 +179,7 @@ private:
     SDL_GPUBuffer* stroke_buffer_ = nullptr;
     std::uint32_t stroke_size_ = 0;
     std::vector<std::uint8_t> strokes_sent_; ///< the strokes the buffer holds, as last sent
+    bool stroke_area_ = false;
     /// The strokes of the world's brushes and of the effects drawn, of the picture's size.
     SDL_GPUTexture* world_ = nullptr;
     SDL_GPUTexture* effects_ = nullptr;

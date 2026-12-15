@@ -6,6 +6,7 @@
 #include "games/common/flight/projection.h"
 #include "games/common/flight/sky.h"
 #include "games/common/screens/cockpit_compositor.h"
+#include "render/two_plane_renderer.h"
 
 #include <algorithm>
 #include <array>
@@ -321,4 +322,29 @@ TEST(sky, in_square_pixels_a_star_and_a_speck_are_where_a_thing_in_their_directi
         EXPECT_NEAR(m.ty, ahead.y, 12);
     }
     EXPECT_GT(near, 0);
+}
+
+TEST(sky, the_strokes_told_for_a_gpu_leave_out_streaks_wholly_off_the_view) {
+    // Drawn out by half the way from the middle: a star in the view, one far right whose streak
+    // ends right of the view too, and one whose streak runs into the view. The middle one and the
+    // one that reaches in are strokes; the one wholly off is not.
+    const std::array<std::uint8_t, 5> colours{200, 201, 202, 203, 204};
+    screens::cockpit_layout layout;
+    layout.space = {960, 540, core::layout_space::pixel_shape::square};
+    const std::vector<flight::sky::mark> marks{
+        {0, 0, 2, false}, {2000, 0, 2, false}, {600, 10, 2, false}};
+    screens::cockpit_compositor c(layout);
+    c.clear();
+    render::two_plane_renderer r(1, layout.space);
+    r.set_layers_kept(true);
+    r.clear(0, 0);
+    c.begin_world(64, 12, 832, 330);
+    c.sky_stars(marks, colours, 64, 12, 832, 330, 5000);
+    c.end_world();
+    c.show(r);
+    const auto f = r.describe_frame();
+    ASSERT_NE(f.world, nullptr);
+    ASSERT_EQ(f.world->strokes.strokes.size(), 2u);
+    for (const auto& s : f.world->strokes.strokes)
+        EXPECT_LT(std::min(s.x0, s.x1), 64.0f + 832.0f);
 }

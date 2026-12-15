@@ -1085,6 +1085,41 @@ TEST_F(gpu_frame, a_stars_streak_is_drawn_along_its_line_at_the_pictures_pixels)
     EXPECT_EQ(stray, 0);
 }
 
+TEST_F(gpu_frame, a_long_slanting_streak_reaches_only_the_pixels_about_its_line) {
+    // The pixels the GPU runs a stroke's shader on, counted (every one drawn opaque): for a long
+    // streak across the view, the rectangle along and across it, not the square about its ends.
+    const int k = 2, w = 160, h = 100;
+    two_plane_renderer r(k, space_of(w, h));
+    r.set_layers_kept(true);
+    r.set_palette(0, ramp());
+    const content::rgb black{0, 0, 0};
+    r.set_palette(0, std::span<const content::rgb>(&black, 1));
+    r.clear(0, 0);
+    const brush_stroke streak{3.5f, 4.25f, 150.75f, 92.5f, 180};
+    keep_world_strokes(r, {0, 0, w, h}, {streak});
+    g->executor().show_stroke_area(true);
+    const auto picture = g->make(r.describe_frame());
+    g->executor().show_stroke_area(false);
+    ASSERT_FALSE(picture.pixels.empty()) << g->error;
+    std::size_t reached = 0;
+    for (std::size_t i = 0; i < picture.pixels.size(); i += 4)
+        reached +=
+            picture.pixels[i] != 0 || picture.pixels[i + 1] != 0 || picture.pixels[i + 2] != 0 ? 1
+                                                                                               : 0;
+    const double length = std::hypot(streak.x1 - streak.x0, streak.y1 - streak.y0) * k;
+    // (Its rectangle: as long as the streak and a unit more, as wide as a unit, a pixel more on
+    // each side; the square about its ends is some 80 times that here.)
+    const double rectangle = (length + k + 2.0) * (k + 2.0);
+    const double square = (std::abs(streak.x1 - streak.x0) * k + k + 2.0) *
+                          (std::abs(streak.y1 - streak.y0) * k + k + 2.0);
+    std::printf("a streak %.0f pixels long reaches %zu pixels (its rectangle %.0f, the square "
+                "about its ends %.0f)\n",
+                length, reached, rectangle, square);
+    EXPECT_GT(static_cast<double>(reached), 0.9 * length * k);
+    EXPECT_LT(static_cast<double>(reached), 1.1 * rectangle + 16.0);
+    EXPECT_LT(static_cast<double>(reached), square / 20.0);
+}
+
 TEST_F(gpu_frame, the_effects_lie_over_the_meshes_and_under_what_is_drawn_after_them) {
     // Effects' dots and rows kept over a layer of meshes (at the units' middles) and a HUD's box
     // and waiting letters over them: the software executor's picture but for the waiting colours;

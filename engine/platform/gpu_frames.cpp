@@ -339,7 +339,7 @@ gpu_frame_executor::create(SDL_GPUDevice* device, SDL_GPUTextureFormat target,
     s.glow_v = make_shader(device, shaders::glow_vertex, SDL_GPU_SHADERSTAGE_VERTEX, 1, 1);
     s.glow_f = make_shader(device, shaders::glow_fragment, SDL_GPU_SHADERSTAGE_FRAGMENT, 0, 1);
     s.brush_v = make_shader(device, shaders::brush_vertex, SDL_GPU_SHADERSTAGE_VERTEX, 1, 1);
-    s.brush_f = make_shader(device, shaders::brush_fragment, SDL_GPU_SHADERSTAGE_FRAGMENT, 0, 0);
+    s.brush_f = make_shader(device, shaders::brush_fragment, SDL_GPU_SHADERSTAGE_FRAGMENT, 0, 1);
     if (!s.frame || !s.compose || !s.blend_v || !s.blend_f || !s.quad_v || !s.quad_f ||
         !s.sharp_f || !s.glow_v || !s.glow_f || !s.brush_v || !s.brush_f)
         return std::unexpected(failed("the frame shaders"));
@@ -552,6 +552,8 @@ core::result<void> gpu_frame_executor::draw_strokes(SDL_GPUCommandBuffer* cmd,
     const brush_block block{
         {static_cast<float>(width_), static_cast<float>(height_), static_cast<float>(k), 0.0f}};
     SDL_PushGPUVertexUniformData(cmd, 0, &block, sizeof block);
+    const std::int32_t mode[4] = {stroke_area_ ? 1 : 0, 0, 0, 0};
+    SDL_PushGPUFragmentUniformData(cmd, 0, mode, sizeof mode);
     for (const auto& batch : strokes.batches) {
         // (Each batch cut to its window, at the picture's pixels.)
         const SDL_Rect cut =

@@ -210,8 +210,9 @@ left as it was before them, and gives the renderer the brushes (`renderer::keep_
 which leaves those units' pixels open (mark 0, colour wholly clear: a state no drawing leaves) and keeps the colour
 each takes on the processor. The executor sends the strokes (only when they changed) and draws them on a target of
 the picture's size (brush.vert and brush.frag: each pixel covered by as much of the stroke as falls on it, a box
-filter, so that a stroke whose ends lie on the units' middles covers its units' pixels wholly and no other), cut to the
-view; `compose.frag` shows an open pixel in its index's colour with the strokes laid over it, under the meshes. So the
+filter, so that a stroke whose ends lie on the units' middles covers its units' pixels wholly and no other; each
+stroke is drawn as the rectangle along and across it, a pixel more each way, so that a long slanting streak reaches no
+more pixels than it covers), cut to the view, and a stroke wholly off the view is not told at all; `compose.frag` shows an open pixel in its index's colour with the strokes laid over it, under the meshes. So the
 under planes no longer change as the stars and the dust move, and only the strokes are sent for them (in The Long
 Ebb's cockpit some 250 strokes, 5 kB, where the view's rows were sent before). The effects of blows (`hit_effects`'
 flashes and sparks, `burst_effects`' bursts and the death burst) are offered through the effects' brush

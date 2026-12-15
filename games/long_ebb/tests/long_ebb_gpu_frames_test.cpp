@@ -9,6 +9,7 @@
 // is under them); and the example packs' recordings (a picture every 8th tick of the first 1000).
 #include "games/common/screens/burst_effects.h"
 #include "games/common/screens/hit_effects.h"
+#include "games/common/screens/screens.h"
 #include "gpu_frame_check.h"
 #include "long_ebb_frames.h"
 #include "render/two_plane_renderer.h"
@@ -121,6 +122,21 @@ protected:
         };
     }
 
+    /// That at least `least` pictures had the world's brushes drawn by the GPU, and that the light
+    /// over the brushes' pixels on the GPU is within a bound of the software's: from four fifths
+    /// to 1.3 times. (Measured: 0.96 to 1.09. A stroke slanting across the units is drawn as a line
+    /// a unit wide, which covers up to the square root of two more than the processor's steps of
+    /// units, and strokes that overlap are blended where the processor's last one covers; the bound
+    /// fails where the GPU lays no strokes, or twice what it should.)
+    void expect_brushes(int least) const {
+        EXPECT_GE(tally.worlds, least);
+        ASSERT_GT(tally.light.truth, 0u);
+        const double ratio =
+            static_cast<double>(tally.light.made) / static_cast<double>(tally.light.truth);
+        EXPECT_GT(ratio, 0.8);
+        EXPECT_LT(ratio, 1.3);
+    }
+
     void report(const char* what) const {
         std::printf("%s: %d pictures on the GPU, %d exact, %d with colours laid on by the GPU, "
                     "%d with the layer drawn in the frame's pass, worst channel difference %d; "
@@ -151,6 +167,7 @@ TEST_F(long_ebb_gpu_frames, every_screen_the_walk_makes_comes_out_on_the_gpu) {
     EXPECT_TRUE(tally.trouble.empty()) << tally.told();
     EXPECT_TRUE(c.log.differences.empty()) << c.differences();
     report("The Long Ebb's screens");
+    expect_brushes(1);
 }
 
 TEST_F(long_ebb_gpu_frames, the_example_packs_screens_come_out_on_the_gpu) {
@@ -164,6 +181,7 @@ TEST_F(long_ebb_gpu_frames, the_example_packs_screens_come_out_on_the_gpu) {
     EXPECT_GT(tally.pictures, 8);
     EXPECT_TRUE(tally.trouble.empty()) << tally.told();
     report("the example packs' screens");
+    expect_brushes(1);
 }
 
 TEST_F(long_ebb_gpu_frames, the_practice_fight_and_its_views_come_out_on_the_gpu) {
@@ -187,6 +205,7 @@ TEST_F(long_ebb_gpu_frames, the_practice_fight_and_its_views_come_out_on_the_gpu
     EXPECT_GT(tally.blended, 0);
     EXPECT_TRUE(tally.trouble.empty()) << tally.told();
     report("the practice fight and its views");
+    expect_brushes(100);
 }
 
 TEST_F(long_ebb_gpu_frames, the_practice_fight_with_its_meshes_drawn_by_the_executor_comes_out) {
@@ -212,6 +231,7 @@ TEST_F(long_ebb_gpu_frames, the_practice_fight_with_its_meshes_drawn_by_the_exec
     EXPECT_GT(tally.drawn, 0);
     EXPECT_TRUE(tally.trouble.empty()) << tally.told();
     report("the practice fight with its meshes drawn by the executor");
+    expect_brushes(100);
 }
 
 TEST_F(long_ebb_gpu_frames, the_cockpits_frames_send_the_worlds_strokes_in_place_of_its_rows) {
@@ -300,6 +320,7 @@ TEST_F(long_ebb_gpu_frames, the_example_packs_recordings_come_out_on_the_gpu) {
     EXPECT_GT(tally.pictures, 20);
     EXPECT_TRUE(tally.trouble.empty()) << tally.told();
     report("the example packs' recordings");
+    expect_brushes(100);
 }
 
 TEST_F(long_ebb_gpu_frames, a_blows_flash_and_a_bodys_burst_are_drawn_by_the_gpu_over_the_meshes) {
@@ -386,4 +407,53 @@ TEST_F(long_ebb_gpu_frames, a_blows_flash_and_a_bodys_burst_are_drawn_by_the_gpu
                 static_cast<unsigned long long>(light_truth));
     EXPECT_NEAR(static_cast<double>(light_made), static_cast<double>(light_truth),
                 0.2 * static_cast<double>(light_truth));
+}
+
+TEST_F(long_ebb_gpu_frames, the_blows_on_the_tug_and_its_end_draw_their_effects_on_the_gpu) {
+    // The practice fight against the fleet, the tug's hands off the keys: the blows flash where
+    // they strike, then the tug's hull is taken away and it breaks up (the death burst). The
+    // effects are kept in the screens' own frames and drawn over the meshes by the GPU, and every
+    // pixel but the brushes' is the software executor's.
+    SKIP_WITHOUT_LARGE_FILES();
+    checked_run c("gpu_frames_effects", game_dir);
+    c.run.request.species = 3;
+    c.run.request.intro = false;
+    check_on_gpu(c, true);
+    ASSERT_TRUE(c.run.start());
+    auto& session = *c.run.session;
+    games::headless_run walk(session);
+    walk.run_ticks(30);
+    auto* const cockpit = dynamic_cast<games::screens::combat_screen*>(session.screens().top());
+    ASSERT_NE(cockpit, nullptr);
+    c.log.where = "the tug's end";
+    const auto before = tally.pictures;
+    // (A picture every 20 ticks while the fleet's blows fall on the tug for a minute, then its
+    // hull is gone and the end is drawn every other tick.)
+    int drawn_after = -1, effects_before_end = 0;
+    for (int tick = 0; tick < 70 * 120 && drawn_after < 80; tick += 2) {
+        if (!walk.run_ticks(2) || session.screens().empty() || session.screens().top() != cockpit)
+            break;
+        if (drawn_after < 0 && cockpit->exploding()) {
+            drawn_after = 0;
+            effects_before_end = c.log.effects;
+        } else if (drawn_after < 0 && tick >= 70 * 60)
+            const_cast<games::combat::ship_model&>(cockpit->ship_model()).declared()->hull = 0;
+        if (drawn_after >= 0 || tick % 20 == 0) {
+            (void)session.draw();
+            if (drawn_after >= 0)
+                ++drawn_after;
+        }
+    }
+    EXPECT_GT(drawn_after, 0) << "the tug did not break up";
+    EXPECT_GT(tally.pictures - before, 20);
+    // (Both the blows' flashes and the end's bursts.)
+    std::printf("the tug's end: effects kept in %d pictures before the end and %d during it\n",
+                effects_before_end, c.log.effects - effects_before_end);
+    EXPECT_GT(effects_before_end, 0);
+    EXPECT_GT(c.log.effects - effects_before_end, 0);
+    EXPECT_GT(tally.effects, 0);
+    EXPECT_TRUE(c.log.differences.empty()) << c.differences();
+    EXPECT_TRUE(tally.trouble.empty()) << tally.told();
+    report("the tug's end");
+    expect_brushes(10);
 }

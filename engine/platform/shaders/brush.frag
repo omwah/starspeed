@@ -11,6 +11,10 @@ layout(location = 2) flat in vec3 colour;
 
 layout(location = 0) out vec4 colour_out;
 
+layout(set = 3, binding = 0) uniform drawing {
+    ivec4 mode; // x: 1 to draw every pixel the stroke's rectangle reaches, opaque (for tests)
+};
+
 void main() {
     const vec2 a = ends.xy, b = ends.zw;
     const vec2 d = b - a;
@@ -21,6 +25,10 @@ void main() {
     const float on = clamp(0.5 * length_of + half_width + 0.5 - abs(dot(r, along)), 0.0, 1.0);
     const float over = clamp(half_width + 0.5 - abs(dot(r, across)), 0.0, 1.0);
     const float covered = on * over;
+    if (mode.x == 1) {
+        colour_out = vec4(colour, 1.0);
+        return;
+    }
     if (covered <= 0.0)
         discard;
     colour_out = vec4(colour, covered);

@@ -577,6 +577,15 @@ std::int64_t cockpit_compositor::fine_offset(std::int32_t offset) {
 
 void cockpit_compositor::stroke(std::int64_t x0, std::int64_t y0, std::int64_t x1, std::int64_t y1,
                                 std::uint8_t colour) {
+    // (A stroke wholly outside the view, half a unit and more off it, would draw nothing: it is
+    // not told. The streaks of stars off the picture are many where they are drawn out.)
+    const auto& c = world_clip_;
+    const auto off = [](std::int64_t lo, std::int64_t hi, int from, int to) {
+        return hi + 128 <= std::int64_t{from} * 256 || lo - 128 >= std::int64_t{to} * 256;
+    };
+    if (off(std::min(x0, x1), std::max(x0, x1), c.x, c.x + c.w) ||
+        off(std::min(y0, y1), std::max(y0, y1), c.y, c.y + c.h))
+        return;
     const auto units = [](std::int64_t n) { return static_cast<float>(n) / 256.0f; };
     brushes_.strokes.add(world_clip_, {units(x0), units(y0), units(x1), units(y1), colour});
 }
