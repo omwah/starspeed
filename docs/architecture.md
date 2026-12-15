@@ -280,8 +280,8 @@ middles the same as the software's, finer the light moved by the fraction and ke
 The original games' models can be drawn by the GPU too, as an optional mode (games/common/present/original_meshes.h).
 Only the launcher reads `STARSPEED_GPU_MODELS` (`original_models_asked`: off for none, empty, 0, false, no or off; four
 pixels a unit for 1, on, true or yes; 2 to 16 as given; anything else off, with a warning), and it takes the mode only
-for an original game (never a pack game) in a window with the GPU executor asked for on a path that is not software
-(`original_models_wanted`). The original games' presentation then takes it before its renderer is made
+for an original game (never a pack game) in a window with the GPU executor asked for on a path that is not software, and not while recording (`--record`: a
+recording keeps the pointer in the picture's pixels, and its replay draws a pixel a unit) (`original_models_wanted`). The original games' presentation then takes it before its renderer is made
 (`presentation::take_original_meshes`): the two-plane renderer, whose index plane at k pixels a unit is the indexed
 renderer's picture a block of k by k pixels a pixel, and a painter that puts the models in a layer of meshes. It draws so
 only once the executor is in use (`presentation::use_original_meshes`, told when the window is made); until then, and

@@ -86,10 +86,12 @@ original_models_choice original_models_asked(const char* value);
 
 /// The pixels a unit the original games' models are drawn on the GPU at (0: not at all): what was
 /// asked for (`asked`), only for an original game (not a pack game, `pack_game`), in a run with a
-/// window (not `headless`), with the GPU executor asked for (`executor_asked`) on a path that is
-/// not software (`software`). The presentation then takes it (`presentation::take_original_meshes`)
-/// and draws so only once the executor is in use (`presentation::use_original_meshes`).
+/// window (not `headless`), not recording (`recording`: a recording keeps the pointer in the
+/// picture's pixels, and a replay draws a pixel a unit), with the GPU executor asked for
+/// (`executor_asked`) on a path that is not software (`software`). The presentation then takes it
+/// (`presentation::take_original_meshes`) and draws so only once the executor is in use
+/// (`presentation::use_original_meshes`).
 int original_models_wanted(const original_models_choice& asked, bool executor_asked, bool software,
-                           bool pack_game, bool headless);
+                           bool pack_game, bool headless, bool recording);
 
 } // namespace starspeed::games::present

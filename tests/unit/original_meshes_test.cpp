@@ -204,15 +204,18 @@ TEST(original_meshes, the_switch_is_read_as_documented) {
     }
 }
 
-TEST(original_meshes, the_mode_is_only_for_an_original_game_in_a_window_with_the_executor) {
+TEST(original_meshes,
+     the_mode_is_only_for_an_original_game_in_a_window_with_the_executor_not_recording) {
     using games::present::original_models_wanted;
     const games::present::original_models_choice asked{3, {}};
-    EXPECT_EQ(original_models_wanted(asked, true, false, false, false), 3);
-    EXPECT_EQ(original_models_wanted(asked, false, false, false, false), 0) << "no executor";
-    EXPECT_EQ(original_models_wanted(asked, true, true, false, false), 0) << "software";
-    EXPECT_EQ(original_models_wanted(asked, true, false, true, false), 0) << "a pack game";
-    EXPECT_EQ(original_models_wanted(asked, true, false, false, true), 0) << "no window";
-    EXPECT_EQ(original_models_wanted({}, true, false, false, false), 0) << "not asked";
+    EXPECT_EQ(original_models_wanted(asked, true, false, false, false, false), 3);
+    EXPECT_EQ(original_models_wanted(asked, false, false, false, false, false), 0) << "no executor";
+    EXPECT_EQ(original_models_wanted(asked, true, true, false, false, false), 0) << "software";
+    EXPECT_EQ(original_models_wanted(asked, true, false, true, false, false), 0) << "a pack game";
+    EXPECT_EQ(original_models_wanted(asked, true, false, false, true, false), 0)
+        << "no window (a replay, a walk, a shot)";
+    EXPECT_EQ(original_models_wanted(asked, true, false, false, false, true), 0) << "recording";
+    EXPECT_EQ(original_models_wanted({}, true, false, false, false, false), 0) << "not asked";
 }
 
 TEST(original_meshes, the_original_presentation_takes_the_mode_and_draws_so_only_when_told) {

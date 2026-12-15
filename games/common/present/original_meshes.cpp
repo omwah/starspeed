@@ -529,8 +529,8 @@ original_models_choice original_models_asked(const char* value) {
 }
 
 int original_models_wanted(const original_models_choice& asked, bool executor_asked, bool software,
-                           bool pack_game, bool headless) {
-    if (pack_game || headless || software || !executor_asked)
+                           bool pack_game, bool headless, bool recording) {
+    if (pack_game || headless || recording || software || !executor_asked)
         return 0;
     return asked.per_unit;
 }

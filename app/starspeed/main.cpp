@@ -840,14 +840,22 @@ int launch(int argc, char** argv) {
         games::present::original_models_asked(std::getenv("STARSPEED_GPU_MODELS"));
     if (!models_asked.warning.empty())
         std::fprintf(stderr, "graphics: %s\n", models_asked.warning.c_str());
+    // (Not while recording: a recording keeps the pointer in the picture's pixels, and its replay
+    // draws a pixel a unit.)
+    const bool recording = !o.record.empty();
     const int models_per_unit = games::present::original_models_wanted(
         models_asked, executor_asked, renderer.choice == settings::renderer_choice::software,
-        static_cast<bool>(pack_manifest), headless);
+        static_cast<bool>(pack_manifest), headless, recording);
     if (models_asked.per_unit > 0 && models_per_unit == 0)
-        std::fprintf(stderr,
-                     "graphics: STARSPEED_GPU_MODELS is for an original game in a window with "
-                     "--gpu-executor; the models are drawn as the original draws them\n");
-    const bool models_taken = models_per_unit > 0 && drawing->take_original_meshes(models_per_unit);
+        std::fprintf(
+            stderr, "%s\n",
+            recording && executor_asked && !headless && !pack_manifest
+                ? "graphics: STARSPEED_GPU_MODELS is not available with --record; the "
+                  "models are drawn as the original draws them"
+                : "graphics: STARSPEED_GPU_MODELS is for an original game in a window with "
+                  "--gpu-executor; the models are drawn as the original draws them");
+    [[maybe_unused]] const bool models_taken =
+        models_per_unit > 0 && drawing->take_original_meshes(models_per_unit);
     games::session session(front->font(**host), std::move(bindings), front->cockpit_font(**host),
                            &*drawing);
     session.set_actions(actions);
