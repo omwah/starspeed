@@ -93,8 +93,9 @@ TEST(display_clock, the_part_is_exact_and_always_under_a_whole_tick) {
         const auto part = clock.sub_tick();
         ASSERT_GE(part, 0);
         ASSERT_LT(part, at_tick);
-        if (ticks == 0)
+        if (ticks == 0) {
             ASSERT_GE(part, last) << at;
+        }
         last = part;
         // (The part is what is carried, in 65536ths, rounded down: at * 70 * 65536 / 1e9.)
         const auto carried = (at * 70) % second;
@@ -139,8 +140,9 @@ TEST(display_clock, pictures_at_one_hundred_and_forty_four_and_thirty_a_second_m
                 << rate << " a second, picture " << i;
         // (At 144 a second about half the passes run no tick at all: their pictures move on all
         // the same, by the part of the tick.)
-        if (rate == 144)
+        if (rate == 144) {
             EXPECT_LT(t.ran.size(), static_cast<std::size_t>(rate) * 5 * 6 / 10);
+        }
     }
 }
 

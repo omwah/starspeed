@@ -2770,22 +2770,62 @@ TEST(cinematic_view, the_cockpit_never_draws_a_body_between_two_places_it_was_se
     EXPECT_GT(at_the_new_place, 0);
 }
 
-TEST(cinematic_view, a_cockpit_under_a_page_is_drawn_as_it_stands_whatever_the_part_of_the_tick) {
-    // The game's ticks went on under a page, and the cockpit was not updated in the last: a
-    // picture of it then (the page's own drawing over it, or the first after it closes) is not
-    // drawn between two ticks of before the page.
-    auto f = a_cockpit_in_motion({4800, 0, 0});
-    f->ctx->tick = 1000;
-    f->frames(1);
-    EXPECT_NE(cockpit_at(*f, 0), cockpit_at(*f, 65536)) << "updated in the last tick: on the clock";
-    f->ctx->tick = 1003;
-    EXPECT_EQ(cockpit_at(*f, 0), cockpit_at(*f, 65536));
-    // Once updated again it is on the clock again, and goes on from where it was.
-    const auto before = f->screen->drawn_at(2, 32768)->x;
-    f->ctx->tick = 1004;
-    f->frames(1);
-    EXPECT_GE(f->screen->drawn_at(2, 0)->x, before - 4800) << "not drawn back";
-    EXPECT_NE(cockpit_at(*f, 0), cockpit_at(*f, 65536));
+TEST(cinematic_view, the_cockpits_view_never_steps_back_at_a_fights_start_or_across_a_page) {
+    // The ship and a sentry go steadily along x from the fight's first tick. Pictures are drawn
+    // between the ticks at every tick; then a page is over the cockpit for 50 of the game's ticks
+    // (the cockpit is not updated; it is drawn under the page as a page that keeps the layout draws
+    // it), then the page closes and it flies on. Neither the eye (the ship's body) nor the sentry
+    // is ever drawn behind where it was drawn in a picture before: not when the clock gets its
+    // first reading, not under the page, not when the page closes.
+    options o;
+    o.places = {{900, 1800, 0}};
+    o.with_views = false;
+    o.dust = 0;
+    fight f(std::vector<cinematic_view>{}, o);
+    const combat::wide::vec drift{4800, 0, 0};
+    std::uint64_t game_tick = 0;
+    std::array<int, 2> last{-(1 << 30), -(1 << 30)};
+    std::array<int, 2> forward{0, 0};
+    int pictures = 0, under_the_page = 0;
+    const auto picture = [&](const char* when) {
+        for (const std::int32_t part : {0, 21845, 43690, 65535}) {
+            f.ctx->sub_tick = part;
+            f.screen->draw(*f.ctx);
+            for (std::size_t k = 0; k < 2; ++k) {
+                const int x = f.screen->drawn_in_picture(k == 0 ? 0 : 2, *f.ctx)->x;
+                EXPECT_GE(x, last[k])
+                    << when << ", tick " << game_tick << ", part " << part
+                    << (k == 0 ? ": the eye" : ": the sentry") << " drawn back by " << last[k] - x;
+                forward[k] += x > last[k];
+                last[k] = std::max(last[k], x);
+            }
+            ++pictures;
+        }
+        f.ctx->sub_tick = 65536;
+    };
+    const auto flown = [&](int ticks, const char* when) {
+        for (int i = 0; i < ticks; ++i) {
+            f.ctx->tick = ++game_tick;
+            (void)f.screen->update(*f.ctx);
+            f.input->end_tick();
+            if (game_tick == 1) {
+                f.world().bodies[0].drift = drift;
+                f.world().bodies[2].drift = drift;
+            }
+            picture(when);
+        }
+    };
+    flown(60, "from the start");
+    for (int i = 0; i < 50; ++i) {
+        f.ctx->tick = ++game_tick; // (the page's ticks: the cockpit is not updated)
+        picture("under the page");
+        ++under_the_page;
+    }
+    flown(60, "after the page");
+    EXPECT_EQ(under_the_page, 50);
+    EXPECT_EQ(pictures, 4 * 170);
+    EXPECT_GT(forward[0], 100) << "the eye went on";
+    EXPECT_GT(forward[1], 100) << "the sentry went on";
 }
 
 TEST(cinematic_view, cockpit_pictures_drawn_between_the_ticks_change_nothing_of_the_fight) {

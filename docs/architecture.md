@@ -109,10 +109,13 @@ so it is on the same clock as what it sees; a view from outside steps its camera
 and draws it between its last two steps. Such a picture keeps the parts of a unit of every place (`seen_wide::part`,
 `present::draw_object::part`) for the meshes, which are placed by them at picture resolution on either painter, and sees
 the dust from where the eye is drawn. Two rules move the dust then, and they compose without counting a move twice: the
-render clock's shift (`flight::dust::project`'s `shift`, whole units: the place the specks were last moved about less
-the whole unit the eye is drawn in) first sees every speck from the eye's drawn whole unit, on every path, and the GPU
-brushes' finer offset (`eye_beyond`, 256ths of a unit) is then taken from that shifted place, so it is only the eye's
-fraction of a unit; at a tick there is no shift and the finer offset is what it was. The stars of the sky are directions
+render clock's shift (`flight::dust::project`'s `shift`, whole units, `screens::dust_shift_between`: the specks moved
+back by the rule that moved them, the eye's move from where it is drawn to where they were moved for, plus the part of
+the last glide of the ship's speed not yet gone, times the drive's pace) is applied first, on every path, and the GPU
+brushes' finer offset (`eye_beyond`, 256ths of a unit) is then only the eye's fraction of a unit; at a tick there is no
+shift and the finer offset is what it was (the eye past the place the specks were last moved about). A picture of the
+fight under a page (the screen not updated in the game's last tick) is drawn at the clock's last reading, so that the
+picture before the page, the ones under it and the first after it go on without a step back. The stars of the sky are directions
 and are only turned by the drawn attitude: neither rule moves them. The original games' fights, their 320x200 picture, the 2D starfield, the sky's
 worlds and sun, the bursts of a blow and the pages stay at the ticks; so does every picture at a tick, which is why the
 picture hashes and goldens are untouched by it.

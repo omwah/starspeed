@@ -7,6 +7,7 @@
 #include "games/common/flight/motion.h"
 #include "games/common/flight/projection.h"
 #include "games/common/screens/cockpit_instruments.h"
+#include "games/common/screens/dust_between.h"
 #include "games/common/screens/scenery_models.h"
 #include "games/common/screens/screens.h"
 
@@ -138,6 +139,7 @@ void combat_screen::move_dust_wide(bool glide, int trail_of, int trail_per) {
     const int viewpoint = sim_->viewpoint();
     const auto at = sim_->wide()->world_ref().view_eye_at(viewpoint);
     const std::array<int, 3> now{at.x >> 8, at.y >> 8, at.z >> 8};
+    dust_glided_ = {}, dust_pace_ = 100;
     if (dust_eye_ == viewpoint) {
         int pace = 100;
         if (l.streak_light > l.streak_sublight && l.dust.drive_speed > 100) {
@@ -163,6 +165,9 @@ void combat_screen::move_dust_wide(bool glide, int trail_of, int trail_per) {
         };
         auto& dust = viewpoint == 0 ? dust_ : missile_dust_;
         dust.advance(moved(0), moved(1), moved(2), trail_of, trail_per);
+        // (Kept for the pictures between the ticks, which see the dust moved back by the same
+        // rule.)
+        dust_glided_ = glided, dust_pace_ = pace;
     }
     dust_eye_ = viewpoint, dust_at_ = now;
 }
@@ -212,27 +217,30 @@ void combat_screen::draw_sky_wide(const flight::attitude& look, flight::dust& du
     }
     if (dust.size() > 0) {
         dust_specks_.clear();
-        // (The specks are moved by the eye's whole units. Between the ticks the eye may be drawn
-        // where the dust was not last moved to: the specks are first seen from the whole unit the
-        // eye is drawn in (`shift`, the render clock's), and left where they are. Where the eye is
-        // past the place they were so seen from, by its fraction of a unit or by what it has gone
-        // since, they are drawn that much the other way, for a GPU alone (`beyond`, taken from the
-        // shifted place, so that no move is counted twice). Pure functions of the world's place
-        // of the eye: nothing reads them back.)
+        // (The specks are moved by the eye's whole units, and by the glide and the drive's pace
+        // (`move_dust_wide`). Between the ticks the eye may be drawn where the dust was not last
+        // moved to: the specks are seen moved back by what the same rule moves them for the way
+        // from the eye as drawn to where they were moved for (`shift`, whole units; see
+        // `dust_between.h`), and left where they are; the GPU's finer offset (`beyond`) is then
+        // only the eye's fraction of a unit. At a tick there is no shift, and the eye is past the
+        // place the specks were last moved about by its fraction of a unit or by what it has gone
+        // since: they are drawn that much the other way, for a GPU alone. Pure functions of the
+        // world's place of the eye: nothing reads them back.)
         std::array<int, 3> shift{};
         std::array<std::int32_t, 3> beyond{};
         if (dust_eye_ == eye) {
             const auto at = sim_->wide()->world_ref().view_eye_at(eye);
+            const std::array<std::int64_t, 3> now{at.x, at.y, at.z};
             if (drawing_between_)
-                shift = {dust_at_[0] - (at.x >> 8), dust_at_[1] - (at.y >> 8),
-                         dust_at_[2] - (at.z >> 8)};
-            if (compositor_.world_on()) {
-                const std::array<std::int64_t, 3> now{at.x, at.y, at.z};
+                shift = dust_shift_between(dust_at_, {at.x >> 8, at.y >> 8, at.z >> 8},
+                                           dust_glided_, dust_behind_, dust_pace_);
+            if (compositor_.world_on())
                 for (std::size_t k = 0; k < 3; ++k) {
-                    const std::int64_t d = now[k] - (std::int64_t{dust_at_[k]} - shift[k]) * 256;
+                    const std::int64_t d = drawing_between_
+                                               ? now[k] - (now[k] >> 8) * 256
+                                               : now[k] - std::int64_t{dust_at_[k]} * 256;
                     beyond[k] = std::abs(d) <= most_dust_beyond ? static_cast<std::int32_t>(d) : 0;
                 }
-            }
         }
         dust.project(camera, focal, dust_specks_, l.square_models, beyond, shift);
         compositor_.dust_specks(dust_specks_, std::span(dust_entries_).first(dust_entry_count_),
@@ -567,6 +575,12 @@ combat_screen::target_extent_wide(int eye, const space3d::view_window& scene) co
     auto model = present::object_of(*catalog, object);
     const auto d = target_from_view_wide(eye);
     model.x = d[0], model.y = d[2], model.z = -d[1];
+    // (Between the ticks the mesh is drawn with the parts of a unit of its place: so is its box.)
+    if (drawing_between_) {
+        seen_wide parted;
+        parted.part = sim_->wide()->view_from_eye_part(eye, target_);
+        model.part = parts_of(parted);
+    }
     model.orientation = combat::orientation_of(
         drawn_facing(body, {species_number_of(assets_), assets_.traits.view_tipped}));
     auto view = scene_view_;
@@ -584,7 +598,15 @@ void combat_screen::draw_target_mark_wide(render::renderer& r, const render::vie
         return;
     const auto& mark = assets_.layout.target_mark;
     const auto d = target_from_view_wide(eye);
-    const auto seen = flight::camera_vector(sim_->wide()->view_projection(eye), d[0], d[1], d[2]);
+    const auto projection = sim_->wide()->view_projection(eye);
+    auto seen = flight::camera_vector(projection, d[0], d[1], d[2]);
+    if (drawing_between_) {
+        // (Between the ticks, with the parts of a unit of its place, as its mesh is drawn: the
+        // camera's sums are linear, so those of the parts, in 256ths, are added a 256th each.)
+        const auto part = sim_->wide()->view_from_eye_part(eye, target_);
+        const auto more = flight::camera_vector(projection, part[0], part[1], part[2]);
+        seen.right += more.right / 256, seen.up += more.up / 256, seen.ahead += more.ahead / 256;
+    }
     draw_target_mark(r, window,
                      place_target_mark(seen, sim_->at(target_).radius,
                                        target_extent_wide(eye, scene), window.max_x + 1,

@@ -1369,6 +1369,9 @@ public:
     /// The same for the way body `index` is turned (its `facing`).
     std::optional<combat::wide::mat> drawn_attitude(int index,
                                                     std::int32_t part = render_clock::one) const;
+    /// Where body `index` is drawn in the next picture drawn with `ctx`, whatever the view: under
+    /// a page (the screen not updated in the game's last tick) too.
+    std::optional<combat::wide::vec> drawn_in_picture(int index, const screen_context& ctx) const;
     /// A view from outside the ship is shown, or the cockpit's view of a wide fight (the ship's,
     /// a craft's or the turret's): it is drawn at the display's rate, between the ticks, on the
     /// render clock (see `world_on_clock`).
@@ -1746,6 +1749,11 @@ private:
     int sky_entry_count_ = 0, dust_entry_count_ = 0;
     int dust_eye_ = -1;            ///< whose movement the dust last followed
     std::array<int, 3> dust_at_{}; ///< where that eye was
+    std::array<int, 3> dust_glided_{}; ///< what the speed glided it by besides, at that move
+    int dust_pace_ = 100;              ///< and the drive's pace of it, in per cent
+    /// In a picture of the view flown from on the render clock, how far its reading is behind the
+    /// newest frame, in 65536ths of a frame (the part of the last glide not yet gone).
+    std::int64_t dust_behind_ = 0;
     /// The renderer of the picture being drawn keeps the world's brushes for a GPU: the sky and
     /// the dust are told to it as strokes too (`cockpit_compositor::begin_world`).
     bool brushes_kept_ = false;
@@ -1914,6 +1922,9 @@ private:
     /// this screen was updated in the game's last tick, else 65536 (one under a page is drawn as
     /// it stands).
     std::int32_t picture_part(const screen_context& ctx) const;
+    /// Where on the render clock the view flown from is drawn in a picture with `ctx`: none at a
+    /// tick (it is drawn as the fight stands) or where it is not on the clock.
+    std::optional<render_clock::place> flown_view_place(const screen_context& ctx) const;
     /// While a picture of the view flown from is drawn on the render clock (the world's bodies
     /// are at their places on it): the view is looked at afresh, as a view from outside is.
     bool drawing_on_clock_ = false;

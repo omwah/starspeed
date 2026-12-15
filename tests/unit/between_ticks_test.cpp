@@ -6,6 +6,7 @@
 #include "games/common/combat/wide/wide_fight.h"
 #include "games/common/flight/sky.h"
 #include "games/common/present/mesh_painter.h"
+#include "games/common/screens/dust_between.h"
 #include "games/common/screens/fight_view_wide.h"
 #include "unit/mesh_scenes.h"
 #include "wide_fight_toys.h"
@@ -147,4 +148,75 @@ TEST(between_ticks, dust_seen_from_a_shifted_eye_moves_as_the_eye_would_and_stay
         EXPECT_TRUE(dust.specks()[i].x == specks_before[i].x &&
                     dust.specks()[i].y == specks_before[i].y &&
                     dust.specks()[i].z == specks_before[i].z);
+}
+
+TEST(between_ticks, the_dusts_shift_between_the_ticks_undoes_the_frames_move_by_the_same_rule) {
+    // The combat screen moves the specks a frame by (the eye's move + the glide) * pace / 100. A
+    // picture a whole frame back, the eye where it was before that move, sees them exactly where
+    // they were before it; at the frame itself it sees them where they are; half way, about half
+    // way. With the drive's pace too, and with a glide while the eye does not move at all.
+    games::flight::dust dust;
+    games::flight::dust::options o;
+    o.count = 200;
+    o.box = 512;
+    dust.scatter(o);
+    const auto camera = games::flight::identity();
+    const std::array<int, 3> before_eye{1000, -400, 30};
+    for (const int pace : {100, 180, 300})
+        for (const std::array<int, 3> glided :
+             {std::array<int, 3>{0, 0, 0}, std::array<int, 3>{3, 11, -2}})
+            for (const std::array<int, 3> move :
+                 {std::array<int, 3>{0, 0, 0}, std::array<int, 3>{7, 40, -5}}) {
+                const std::array<int, 3> now{before_eye[0] + move[0], before_eye[1] + move[1],
+                                             before_eye[2] + move[2]};
+                auto moved = dust;
+                const auto by = [&](std::size_t k) { return (move[k] + glided[k]) * pace / 100; };
+                moved.advance(by(0), by(1), by(2));
+                std::vector<games::flight::dust::speck> was, back, here, still;
+                dust.project(camera, 256, was);
+                moved.project(camera, 256, back, false, {},
+                              screens::dust_shift_between(now, before_eye, glided, 65536, pace));
+                ASSERT_EQ(was.size(), back.size()) << pace;
+                for (std::size_t i = 0; i < was.size(); ++i)
+                    ASSERT_TRUE(was[i].x == back[i].x && was[i].y == back[i].y)
+                        << "pace " << pace << ", speck " << i;
+                // At the frame itself: no shift.
+                EXPECT_EQ(screens::dust_shift_between(now, now, glided, 0, pace),
+                          (std::array<int, 3>{0, 0, 0}));
+                // Half a frame back: half of the frame's move, within a unit.
+                const std::array<int, 3> half_eye{before_eye[0] + move[0] / 2,
+                                                  before_eye[1] + move[1] / 2,
+                                                  before_eye[2] + move[2] / 2};
+                const auto half = screens::dust_shift_between(now, half_eye, glided, 32768, pace);
+                for (std::size_t k = 0; k < 3; ++k)
+                    EXPECT_NEAR(half[k], by(k) / 2.0, 1.5) << pace << " " << k;
+            }
+}
+
+TEST(between_ticks, the_box_round_a_mesh_follows_its_parts_of_a_unit) {
+    // What the target's mark is placed by (the box round the mesh as it is placed) takes the same
+    // parts of a unit as the mesh drawn between the ticks: with half a unit across it is half way
+    // between the boxes at the two whole places, a quarter a quarter of the way, so the mark goes
+    // with the mesh and does not wait for the next whole unit. (Near, 16 units ahead, where a unit
+    // of the world is many of the picture.)
+    const auto view = test::straight_view(320, 200);
+    const auto model = test::square(4.0f, {1, 0, 0, 1});
+    auto at = test::object_at(0, 16, 0, test::identity_q15());
+    const auto box = [&](float part) {
+        auto o = at;
+        o.part = {part, 0, 0};
+        return present::mesh_extent(model, present::place_mesh(view, o, 320, 200, 1));
+    };
+    const auto whole = box(0);
+    at.x += 1;
+    const auto next = box(0);
+    at.x -= 1;
+    ASSERT_TRUE(whole && next);
+    ASSERT_GE(next->x - whole->x, 8) << "a unit is many of the picture's here";
+    for (const float part : {0.25f, 0.5f, 0.75f}) {
+        const auto parted = box(part);
+        ASSERT_TRUE(parted);
+        EXPECT_NEAR(parted->x, whole->x + part * (next->x - whole->x), 1.0) << part;
+        EXPECT_EQ(parted->half_w, whole->half_w) << part;
+    }
 }
