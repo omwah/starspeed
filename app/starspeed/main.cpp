@@ -26,16 +26,17 @@
 #include "games/common/controls/catalog.h"
 #include "games/common/hooks/front_end.h"
 #include "games/common/hooks/sound_setup.h"
-#include "games/common/module/front_end_requests.h"
 #include "games/common/host/game_host.h"
+#include "games/common/module/front_end_requests.h"
 #include "games/common/old_names.h"
 #include "games/common/pack/pack_game.h"
 #include "games/common/preferences.h"
-#include "games/common/ui/screen.h"
 #include "games/common/present/graphics_report.h"
+#include "games/common/present/original_meshes.h"
 #include "games/common/present/presentation.h"
 #include "games/common/replay.h"
 #include "games/common/session.h"
+#include "games/common/ui/screen.h"
 #include "input/recording.h"
 #include "settings/settings.h"
 #include "settings/settings_file.h"
@@ -827,6 +828,26 @@ int launch(int argc, char** argv) {
     for (const auto& clash : games::ui::binding_conflicts(bindings, actions->table()))
         std::fprintf(stderr, "warning: %s\n", clash.c_str());
     const ext::service_ref<games::present::presentation> drawing((*host)->services());
+    // (The executor is asked for alone, until it is proven: the window then is the GPU's, and it
+    // makes the frames. `executor_on_gpu_path` is where it will become the GPU path's own. A game
+    // that does not draw on the GPU, as the original games, opens it only for the executor.)
+    const bool executor_asked =
+        games::present::gpu_executor_wanted(o.gpu_executor, std::getenv("STARSPEED_GPU_EXECUTOR"));
+    // The original games' models drawn by the GPU (STARSPEED_GPU_MODELS): only an original game in
+    // a window with the executor asked for, on a path that is not software; taken before the
+    // renderer is made, and drawn so only once the executor is in use (below).
+    const auto models_asked =
+        games::present::original_models_asked(std::getenv("STARSPEED_GPU_MODELS"));
+    if (!models_asked.warning.empty())
+        std::fprintf(stderr, "graphics: %s\n", models_asked.warning.c_str());
+    const int models_per_unit = games::present::original_models_wanted(
+        models_asked, executor_asked, renderer.choice == settings::renderer_choice::software,
+        static_cast<bool>(pack_manifest), headless);
+    if (models_asked.per_unit > 0 && models_per_unit == 0)
+        std::fprintf(stderr,
+                     "graphics: STARSPEED_GPU_MODELS is for an original game in a window with "
+                     "--gpu-executor; the models are drawn as the original draws them\n");
+    const bool models_taken = models_per_unit > 0 && drawing->take_original_meshes(models_per_unit);
     games::session session(front->font(**host), std::move(bindings), front->cockpit_font(**host),
                            &*drawing);
     session.set_actions(actions);
@@ -943,11 +964,6 @@ int launch(int argc, char** argv) {
     if (!renderer.warning.empty())
         std::fprintf(stderr, "graphics: %s\n", renderer.warning.c_str());
     const bool software_forced = renderer.choice == settings::renderer_choice::software;
-    // (The executor is asked for alone, until it is proven: the window then is the GPU's, and it
-    // makes the frames. `executor_on_gpu_path` is where it will become the GPU path's own. A game
-    // that does not draw on the GPU, as the original games, opens it only for the executor.)
-    const bool executor_asked =
-        games::present::gpu_executor_wanted(o.gpu_executor, std::getenv("STARSPEED_GPU_EXECUTOR"));
     pc.gpu = games::present::gpu_opened(drawing->wants_gpu(), renderer.choice, executor_asked);
     pc.gpu_executor =
         pc.gpu && games::present::executor_on_gpu_path(renderer.choice, executor_asked);
@@ -978,6 +994,15 @@ int launch(int argc, char** argv) {
     // Which executor makes the pictures: the GPU's keeps the frame's layers apart for it.
     bool on_gpu_executor = (*plat)->executor_active();
     session.describe_frames(on_gpu_executor);
+    if (models_taken) {
+        drawing->use_original_meshes(on_gpu_executor);
+        std::fprintf(
+            stderr, "graphics: the original games' models %s\n",
+            on_gpu_executor
+                ? ("drawn by the gpu, " + std::to_string(models_per_unit) + " pixels a unit")
+                      .c_str()
+                : "drawn as the original draws them: the gpu executor is not in use");
+    }
     if (pc.gpu_executor) {
         std::fprintf(stderr, "graphics: %s\n", games::present::executor_words(on_gpu_executor).c_str());
         if (!on_gpu_executor)

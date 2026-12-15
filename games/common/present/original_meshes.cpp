@@ -4,6 +4,7 @@
 #include "render/two_plane_renderer.h"
 
 #include <algorithm>
+#include <cctype>
 #include <charconv>
 #include <cmath>
 #include <cstring>
@@ -465,21 +466,29 @@ public:
           gpu_(std::make_shared<original_mesh_gpu>()) {}
 
     std::unique_ptr<render::renderer> make_renderer() override {
-        auto drawn = std::make_unique<render::two_plane_renderer>(per_unit_);
+        auto drawn = std::make_unique<render::two_plane_renderer>(*active_ ? per_unit_ : 1);
         drawn->set_soft_text(false);
+        // (A pixel a unit until the mode is in use: then as many as it asks for.)
+        drawn->set_unit_rule([active = active_, k = per_unit_](const core::layout_space&) {
+            return *active ? k : 1;
+        });
         return drawn;
     }
-    int pixels_per_unit(const core::layout_space&) const override { return per_unit_; }
+    int pixels_per_unit(const core::layout_space&) const override {
+        return *active_ ? per_unit_ : 1;
+    }
     std::unique_ptr<model_painter> make_painter(const space3d::trig& trig) override {
         return make_original_mesh_painter(trig, gpu_);
     }
-    bool draws_meshes() const override { return true; }
-    bool cockpit_over_meshes() const override { return true; }
+    bool draws_meshes() const override { return *active_; }
+    bool cockpit_over_meshes() const override { return *active_; }
     void use_gpu(std::shared_ptr<render::gpu_surface> gpu) override { gpu_->gpu = std::move(gpu); }
+    void use_original_meshes(bool on) override { *active_ = on; }
 
 private:
     int per_unit_;
     std::shared_ptr<original_mesh_gpu> gpu_;
+    std::shared_ptr<bool> active_ = std::make_shared<bool>(true);
 };
 
 } // namespace
@@ -493,18 +502,37 @@ std::unique_ptr<presentation> make_original_mesh_presentation(int per_unit) {
     return std::make_unique<original_mesh_presentation>(per_unit);
 }
 
-int original_meshes_wanted(const char* value) {
+original_models_choice original_models_asked(const char* value) {
+    original_models_choice out;
     if (!value)
-        return 0;
-    const std::string_view v(value);
-    if (v.empty() || v == "0")
-        return 0;
+        return out;
+    std::string v(value);
+    for (auto& c : v)
+        c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    if (v.empty() || v == "0" || v == "false" || v == "no" || v == "off")
+        return out;
+    if (v == "1" || v == "on" || v == "true" || v == "yes") {
+        out.per_unit = 4;
+        return out;
+    }
     int n = 0;
     const auto [end, error] = std::from_chars(v.data(), v.data() + v.size(), n);
     if (error == std::errc{} && end == v.data() + v.size() && n >= 2 &&
-        n <= render::two_plane_renderer::max_pixels_per_unit)
-        return n;
-    return 4;
+        n <= render::two_plane_renderer::max_pixels_per_unit) {
+        out.per_unit = n;
+        return out;
+    }
+    out.warning = "STARSPEED_GPU_MODELS=" + std::string(value) +
+                  " is not understood (off, on, or 2 to 16 pixels a unit); the models are drawn as "
+                  "the original draws them";
+    return out;
+}
+
+int original_models_wanted(const original_models_choice& asked, bool executor_asked, bool software,
+                           bool pack_game, bool headless) {
+    if (pack_game || headless || software || !executor_asked)
+        return 0;
+    return asked.per_unit;
 }
 
 } // namespace starspeed::games::present

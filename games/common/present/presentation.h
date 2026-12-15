@@ -152,6 +152,17 @@ public:
     virtual bool cockpit_over_meshes() const { return false; }
     /// The GPU had for it (null: none). It may be held past the platform, which leaves it lost.
     virtual void use_gpu(std::shared_ptr<render::gpu_surface> gpu) { (void)gpu; }
+    /// Takes the original games' models drawn by the GPU at `per_unit` pixels a unit
+    /// (present/original_meshes.h), asked before its renderer is made, and draws so only from
+    /// when `use_original_meshes(true)`: until then its picture is the original games'. False
+    /// where it cannot (any presentation but the original games').
+    virtual bool take_original_meshes(int per_unit) {
+        (void)per_unit;
+        return false;
+    }
+    /// Whether the models taken with `take_original_meshes` are drawn by the GPU now (the
+    /// executor is in use) or not.
+    virtual void use_original_meshes(bool on) { (void)on; }
 };
 
 /// The pixels to a unit that make `space` fill a picture `frame_width` x `frame_height` at least as

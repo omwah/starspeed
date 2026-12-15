@@ -3,10 +3,12 @@
 // the order is kept by depth, the switch is read as documented, and wherever no GPU draws (none,
 // or a layer drawn on the processor) the original's own picture is what is laid on.
 #include "formats/original/model.h"
+#include "games/common/present/mesh_painter.h"
 #include "games/common/present/original_meshes.h"
 #include "games/common/space3d/computed_tables.h"
 #include "games/common/space3d/object_renderer.h"
 #include "render/frame.h"
+#include "render/indexed_renderer.h"
 #include "render/two_plane_renderer.h"
 
 #include <algorithm>
@@ -180,16 +182,70 @@ TEST(original_meshes, later_primitives_are_nearer) {
 }
 
 TEST(original_meshes, the_switch_is_read_as_documented) {
-    using games::present::original_meshes_wanted;
-    EXPECT_EQ(original_meshes_wanted(nullptr), 0);
-    EXPECT_EQ(original_meshes_wanted(""), 0);
-    EXPECT_EQ(original_meshes_wanted("0"), 0);
-    EXPECT_EQ(original_meshes_wanted("1"), 4);
-    EXPECT_EQ(original_meshes_wanted("on"), 4);
-    EXPECT_EQ(original_meshes_wanted("3"), 3);
-    EXPECT_EQ(original_meshes_wanted("16"), 16);
-    EXPECT_EQ(original_meshes_wanted("17"), 4);
-    EXPECT_EQ(original_meshes_wanted("2x"), 4);
+    using games::present::original_models_asked;
+    for (const char* off :
+         {static_cast<const char*>(nullptr), "", "0", "false", "no", "off", "OFF", "False", "No"}) {
+        const auto c = original_models_asked(off);
+        EXPECT_EQ(c.per_unit, 0) << (off ? off : "(unset)");
+        EXPECT_TRUE(c.warning.empty()) << (off ? off : "(unset)");
+    }
+    for (const char* on : {"1", "on", "ON", "true", "True", "yes", "YES"}) {
+        const auto c = original_models_asked(on);
+        EXPECT_EQ(c.per_unit, 4) << on;
+        EXPECT_TRUE(c.warning.empty()) << on;
+    }
+    EXPECT_EQ(original_models_asked("2").per_unit, 2);
+    EXPECT_EQ(original_models_asked("3").per_unit, 3);
+    EXPECT_EQ(original_models_asked("16").per_unit, 16);
+    for (const char* other : {"17", "2x", "maybe", "-3", " 3"}) {
+        const auto c = original_models_asked(other);
+        EXPECT_EQ(c.per_unit, 0) << other << ": not understood is off";
+        EXPECT_FALSE(c.warning.empty()) << other << ": and said so";
+    }
+}
+
+TEST(original_meshes, the_mode_is_only_for_an_original_game_in_a_window_with_the_executor) {
+    using games::present::original_models_wanted;
+    const games::present::original_models_choice asked{3, {}};
+    EXPECT_EQ(original_models_wanted(asked, true, false, false, false), 3);
+    EXPECT_EQ(original_models_wanted(asked, false, false, false, false), 0) << "no executor";
+    EXPECT_EQ(original_models_wanted(asked, true, true, false, false), 0) << "software";
+    EXPECT_EQ(original_models_wanted(asked, true, false, true, false), 0) << "a pack game";
+    EXPECT_EQ(original_models_wanted(asked, true, false, false, true), 0) << "no window";
+    EXPECT_EQ(original_models_wanted({}, true, false, false, false), 0) << "not asked";
+}
+
+TEST(original_meshes, the_original_presentation_takes_the_mode_and_draws_so_only_when_told) {
+    auto drawing = games::present::make_original_presentation();
+    // (Not taken: the original games' presentation as it always was.)
+    EXPECT_FALSE(drawing->take_original_meshes(0));
+    EXPECT_FALSE(drawing->draws_meshes());
+    EXPECT_NE(dynamic_cast<render::indexed_renderer*>(drawing->make_renderer().get()), nullptr);
+    ASSERT_TRUE(drawing->take_original_meshes(3));
+    // Taken, not yet in use: a pixel a unit, no meshes, nothing over them.
+    auto r = drawing->make_renderer();
+    auto* planes = dynamic_cast<render::two_plane_renderer*>(r.get());
+    ASSERT_NE(planes, nullptr);
+    EXPECT_EQ(planes->pixels_per_unit(), 1);
+    EXPECT_EQ(drawing->pixels_per_unit({320, 200}), 1);
+    EXPECT_FALSE(drawing->draws_meshes());
+    EXPECT_FALSE(drawing->cockpit_over_meshes());
+    EXPECT_FALSE(drawing->wants_gpu());
+    drawing->use_original_meshes(true);
+    EXPECT_EQ(drawing->pixels_per_unit({320, 200}), 3);
+    EXPECT_TRUE(drawing->draws_meshes());
+    EXPECT_TRUE(drawing->cockpit_over_meshes());
+    planes->begin_frame({320, 200});
+    EXPECT_EQ(planes->pixels_per_unit(), 3) << "the renderer made before follows";
+    drawing->use_original_meshes(false);
+    EXPECT_EQ(drawing->pixels_per_unit({320, 200}), 1);
+    EXPECT_FALSE(drawing->draws_meshes());
+}
+
+TEST(original_meshes, a_pack_games_presentation_does_not_take_the_mode) {
+    auto drawing = games::present::make_truecolour_presentation(2, {});
+    EXPECT_FALSE(drawing->take_original_meshes(4));
+    EXPECT_FALSE(drawing->cockpit_over_meshes());
 }
 
 TEST(original_meshes, the_presentation_draws_meshes_at_its_pixels_a_unit_and_wants_no_gpu) {

@@ -277,10 +277,15 @@ unit drawn after them in the colour they left there is taken as theirs); and the
 palette. The tests compare every other pixel byte for byte, and the brushes' own by what they draw: on the units'
 middles the same as the software's, finer the light moved by the fraction and kept, a streak along its line.
 
-The original games' models can be drawn by the GPU too, as an optional mode (`STARSPEED_GPU_MODELS`, with the GPU
-executor; games/common/present/original_meshes.h). The default rules then provide another presentation: the two-plane
-renderer at k pixels a unit (4, or the number given, 2 to 16), whose index plane is the indexed renderer's picture a
-block of k by k pixels a pixel, and a painter that puts the models in a layer of meshes. The original's renderer still
+The original games' models can be drawn by the GPU too, as an optional mode (games/common/present/original_meshes.h).
+Only the launcher reads `STARSPEED_GPU_MODELS` (`original_models_asked`: off for none, empty, 0, false, no or off; four
+pixels a unit for 1, on, true or yes; 2 to 16 as given; anything else off, with a warning), and it takes the mode only
+for an original game (never a pack game) in a window with the GPU executor asked for on a path that is not software
+(`original_models_wanted`). The original games' presentation then takes it before its renderer is made
+(`presentation::take_original_meshes`): the two-plane renderer, whose index plane at k pixels a unit is the indexed
+renderer's picture a block of k by k pixels a pixel, and a painter that puts the models in a layer of meshes. It draws so
+only once the executor is in use (`presentation::use_original_meshes`, told when the window is made); until then, and
+for good where the executor could not be had, it is a pixel a unit with no meshes, the original games' picture. The original's renderer still
 works out each model as it draws it (`object_renderer::trace`: the level of detail, the plain version, the parts' and
 conditions' animation values, the faces in sight and their order, from the BSP tree or the list, the colour of each
 polygon, shaded or lit, of each line and of each point); the painter projects what it tells as the original does (256
@@ -293,7 +298,8 @@ and the pass says so (`mesh_layer::pass::indices`): the executor's compose looks
 put in under, and a layer drawn on the processor lays them on in the same (`mesh_layer::palette`, set by
 `place_layer`). The pass's own drawing on the processor is the original renderer's picture of the same models, a block
 of k by k pixels a pixel, so wherever the GPU does not draw the frame (no executor, a refused frame, a lost device)
-the picture is the default path's. Without a GPU, or where a screen draws its models on a picture of its own with no
+the picture is the default path's (but for a palette change later in the same frame: the models are laid on in the
+palette in force where the layer was put in, where the original's indices would follow the change). Without a GPU, or where a screen draws its models on a picture of its own with no
 layer (the opening, the flight screen, a briefing), the painter draws as the original painter. The models are drawn
 at the picture's k pixels a unit with sharper edges, within about a unit of the original's (the tests hold them to the
 original's shape and colours on the shipped models). What the cockpit draws on its own picture after the models

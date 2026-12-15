@@ -252,10 +252,10 @@ protected:
                      mean_same, worst_same);
     }
 
-    /// A practice fight of the game with `program`, its presentation the one STARSPEED_GPU_MODELS
-    /// asks for (`per_unit` pixels a unit) on the test's device, beside one on the default path:
-    /// every few ticks the frame made by the executor, by the software executor (the original's
-    /// models laid on as the original draws them) and the default path's picture.
+    /// A practice fight of the game with `program`, its presentation drawing the models on the
+    /// test's device (`per_unit` pixels a unit, taken and used as the launcher does), beside one on
+    /// the default path: every few ticks the frame made by the executor, by the software executor
+    /// (the original's models laid on as the original draws them) and the default path's picture.
     ///
     /// With `lights`, a fight against a species whose ships fire beams (4, at level 2) in place of
     /// the practice, and the frames compared those whose world has beams or a ray (and every
@@ -275,9 +275,7 @@ protected:
             std::unique_ptr<games::session> session;
             games::screens::combat_screen* fight = nullptr;
         };
-        const auto start = [&](run& r, const char* models) {
-            if (models)
-                test::set_environment("STARSPEED_GPU_MODELS", models);
+        const auto start = [&](run& r, bool models) {
             auto src = vfs::directory_source::open(dir);
             ASSERT_TRUE(src);
             r.files.mount("game", std::move(*src));
@@ -285,22 +283,21 @@ protected:
             ASSERT_TRUE(host) << host.error().message;
             r.host = std::move(*host);
             ASSERT_TRUE(r.host->load_modules(games::builtin_modules(), ext::player_mods{}));
-#ifdef _WIN32
-            _putenv_s("STARSPEED_GPU_MODELS", "");
-#else
-            unsetenv("STARSPEED_GPU_MODELS");
-#endif
             const auto saves = test_files::temp_root() / "starspeed_gpu_original_models";
             auto loaded = games::common::campaign::load(r.files, saves, r.host->random());
             ASSERT_TRUE(loaded) << loaded.error().message;
             r.game = r.host->keep(std::move(*loaded));
             r.game->use_services(r.host->services());
+            // (As the launcher does: taken before the renderer is made, used once the executor
+            // is, after the screen is made.)
             auto& drawing = r.game->presentation_service();
-            if (models)
+            if (models) {
+                ASSERT_TRUE(drawing.take_original_meshes(per_unit));
                 drawing.use_gpu(g->painters_gpu());
+            }
             r.session = std::make_unique<games::session>(
                 r.game->font(), games::ui::default_bindings(), r.game->cockpit_font(), &drawing);
-            r.session->describe_frames(models != nullptr);
+            r.session->describe_frames(models);
             auto screen = lights ? r.game->make_combat(4, 2) : r.game->make_practice(2);
             ASSERT_NE(screen, nullptr);
             r.fight = dynamic_cast<games::screens::combat_screen*>(screen.get());
@@ -308,13 +305,14 @@ protected:
                 ASSERT_NE(r.fight, nullptr);
             }
             r.session->screens().push(std::move(screen));
+            if (models)
+                drawing.use_original_meshes(true);
         };
         run gpu_run, plain_run;
-        const auto k_text = std::to_string(per_unit);
-        start(gpu_run, k_text.c_str());
+        start(gpu_run, true);
         if (HasFatalFailure())
             return;
-        start(plain_run, nullptr);
+        start(plain_run, false);
         if (HasFatalFailure())
             return;
         ASSERT_TRUE(gpu_run.game->presentation_service().draws_meshes());

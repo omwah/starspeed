@@ -20,6 +20,7 @@
 #include <cstdint>
 #include <memory>
 #include <span>
+#include <string>
 #include <vector>
 
 namespace starspeed::games::present {
@@ -68,11 +69,27 @@ std::unique_ptr<model_painter> make_original_mesh_painter(const space3d::trig& t
 /// The original games' presentation with their models drawn by the GPU: the two-plane renderer at
 /// `per_unit` pixels a unit (kept to 1 to `two_plane_renderer::max_pixels_per_unit`), the painter
 /// above, meshes drawn on a layer. It does not want a GPU of its own: it draws with the one opened
-/// for the GPU executor (`use_gpu`), and as the original presentation without one.
+/// for the GPU executor (`use_gpu`), and as the original presentation without one. In use from
+/// the start; `use_original_meshes(false)` makes it the original games' picture again (a pixel a
+/// unit, no meshes, the original painter) until it is told true.
 std::unique_ptr<presentation> make_original_mesh_presentation(int per_unit);
 
-/// The pixels a unit `STARSPEED_GPU_MODELS` asks for: 0 (off) where it is unset, empty or "0";
-/// a whole number 2 to 16 as it is; anything else ("1", "on", ...) 4.
-int original_meshes_wanted(const char* value);
+/// What `STARSPEED_GPU_MODELS` asks for (the launcher reads it; nothing here reads the
+/// environment): `per_unit` 0 (off) for none, empty, "0", "false", "no" or "off"; 4 for "1",
+/// "on", "true" or "yes"; a whole number 2 to 16 as it is (each in any case). Anything else is off
+/// too, with `warning` saying so.
+struct original_models_choice {
+    int per_unit = 0;
+    std::string warning;
+};
+original_models_choice original_models_asked(const char* value);
+
+/// The pixels a unit the original games' models are drawn on the GPU at (0: not at all): what was
+/// asked for (`asked`), only for an original game (not a pack game, `pack_game`), in a run with a
+/// window (not `headless`), with the GPU executor asked for (`executor_asked`) on a path that is
+/// not software (`software`). The presentation then takes it (`presentation::take_original_meshes`)
+/// and draws so only once the executor is in use (`presentation::use_original_meshes`).
+int original_models_wanted(const original_models_choice& asked, bool executor_asked, bool software,
+                           bool pack_game, bool headless);
 
 } // namespace starspeed::games::present

@@ -1,5 +1,6 @@
 #include "games/common/present/presentation.h"
 
+#include "games/common/present/original_meshes.h"
 #include "render/indexed_renderer.h"
 
 namespace starspeed::games::present {
@@ -42,12 +43,38 @@ private:
 class original_presentation final : public presentation {
 public:
     std::unique_ptr<render::renderer> make_renderer() override {
+        if (meshes_)
+            return meshes_->make_renderer();
         return std::make_unique<render::indexed_renderer>();
     }
-    int pixels_per_unit(const core::layout_space&) const override { return 1; }
+    int pixels_per_unit(const core::layout_space& space) const override {
+        return meshes_ ? meshes_->pixels_per_unit(space) : 1;
+    }
     std::unique_ptr<model_painter> make_painter(const space3d::trig& trig) override {
+        if (meshes_)
+            return meshes_->make_painter(trig);
         return std::make_unique<original_painter>(trig);
     }
+    bool draws_meshes() const override { return meshes_ && meshes_->draws_meshes(); }
+    bool cockpit_over_meshes() const override { return meshes_ && meshes_->cockpit_over_meshes(); }
+    void use_gpu(std::shared_ptr<render::gpu_surface> gpu) override {
+        if (meshes_)
+            meshes_->use_gpu(std::move(gpu));
+    }
+    bool take_original_meshes(int per_unit) override {
+        if (per_unit <= 0)
+            return false;
+        meshes_ = make_original_mesh_presentation(per_unit);
+        meshes_->use_original_meshes(false);
+        return true;
+    }
+    void use_original_meshes(bool on) override {
+        if (meshes_)
+            meshes_->use_original_meshes(on);
+    }
+
+private:
+    std::unique_ptr<presentation> meshes_; ///< the models drawn by the GPU, where taken
 };
 
 } // namespace
