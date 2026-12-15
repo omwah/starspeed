@@ -223,6 +223,21 @@ std::array<std::int32_t, 3> wide_fight::view_from_eye(int eye, int to) const {
     return from_place(w_.view_eye_at(eye), to);
 }
 
+std::array<std::int32_t, 3> wide_fight::view_from_eye_part(int eye, int to) const {
+    const auto from = w_.view_eye_at(eye);
+    const auto& at = body_at(w_, to).at;
+    const auto part = [](std::int32_t to, std::int32_t of) {
+        const std::int64_t fine = static_cast<std::int64_t>(to) - of;
+        // (Where the whole units were held to 32 bits, what is past them is no part of a unit.)
+        const std::int64_t units = fine >> 8;
+        if (units < std::numeric_limits<std::int32_t>::min() ||
+            units > std::numeric_limits<std::int32_t>::max())
+            return 0;
+        return static_cast<int>(fine & 255);
+    };
+    return {part(at.x, from.x), part(at.y, from.y), part(at.z, from.z)};
+}
+
 /// From the eye's own place (a ship's eye is not its centre) to the body `to`, in whole units.
 std::array<std::int32_t, 3> wide_fight::from_eye(int eye, int to) const {
     return from_place(w_.eye_at(eye), to);

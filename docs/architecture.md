@@ -97,8 +97,25 @@ between two presents and not a whole number of ticks (at 60 pictures a second an
 replay, a walk and the state's hash are the same with pictures between the ticks and without. A run with no window (a
 replay, a walk, a shot, the golden and hash tests) and a window with smooth motion off (`[video] interpolation = false`)
 draw every picture at its tick (`sub_tick` 65536, `sim::at_tick`); only a window with it on, the default, gives a part,
-and only a screen that says it moves between the ticks (`ui::screen::moves_between_ticks`, today a view from outside the
-ship in a pack game's fight) is drawn at the display's rate for it. Tests drive the clock by hand.
+and only a screen that says it moves between the ticks (`ui::screen::moves_between_ticks`) is drawn at the display's rate
+for it. Tests drive the clock by hand.
+
+What moves between the ticks is a pack game's fight (the wide world): a steady render clock counts the fight's frames at
+their average rate a frame behind the newest (`render_clock`), the screen keeps the bodies' places of the last frames
+(`smoothed_places`, with each body's count of set-downs so that a body put somewhere is never drawn part of the way
+there) and, for a picture between the ticks, puts every body, the one the view is flown from among them, at its place on
+that clock while the picture is drawn, then back. The eye of the cockpit's view, a craft's and the turret's is its body's,
+so it is on the same clock as what it sees; a view from outside steps its camera once a tick from the bodies on the clock
+and draws it between its last two steps. Such a picture keeps the parts of a unit of every place (`seen_wide::part`,
+`present::draw_object::part`) for the meshes, which are placed by them at picture resolution on either painter, and sees
+the dust from where the eye is drawn. Two rules move the dust then, and they compose without counting a move twice: the
+render clock's shift (`flight::dust::project`'s `shift`, whole units: the place the specks were last moved about less
+the whole unit the eye is drawn in) first sees every speck from the eye's drawn whole unit, on every path, and the GPU
+brushes' finer offset (`eye_beyond`, 256ths of a unit) is then taken from that shifted place, so it is only the eye's
+fraction of a unit; at a tick there is no shift and the finer offset is what it was. The stars of the sky are directions
+and are only turned by the drawn attitude: neither rule moves them. The original games' fights, their 320x200 picture, the 2D starfield, the sky's
+worlds and sun, the bursts of a blow and the pages stay at the ticks; so does every picture at a tick, which is why the
+picture hashes and goldens are untouched by it.
 
 Presents wait for the display's refresh by default (vsync): the GPU executor's swapchain presents in FIFO, the window's
 renderer with `SDL_SetRenderVSync`; low latency asks for immediate, else mailbox, presents (`platform::choose_present_mode`,

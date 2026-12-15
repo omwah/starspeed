@@ -51,6 +51,14 @@ constexpr int reminder_seconds = 20; // how often a reminder is said again
 std::int16_t w16(int v) {
     return static_cast<std::int16_t>(v);
 }
+/// A flag of the screen set for as long as a picture is being drawn, and cleared after it.
+struct drawing_flag {
+    bool& flag;
+    drawing_flag(bool& f, bool on) : flag(f) { flag = flag || on; }
+    ~drawing_flag() { flag = false; }
+    drawing_flag(const drawing_flag&) = delete;
+    drawing_flag& operator=(const drawing_flag&) = delete;
+};
 /// An order of the pilot that flies or fights (what a look-only view does not hear, and a view that
 /// came by itself ends at): a shot, a launch, a recall, the match of speeds, the jettison, the next
 /// target, the escape pod, the attitude hold and the flight assist.
@@ -2440,16 +2448,31 @@ void combat_screen::run_clock(screen_context& ctx) {
 }
 
 void combat_screen::note_frame_begins() {
-    // (Where the bodies stand as the frame begins: the views from outside draw them on from there
-    // until the next frame, a frame late.)
-    if (sim_->wide() && assets_.cinematic && !assets_.cinematic->views.empty())
+    // (Where the bodies stand as the frame begins: the views from outside, and the view flown
+    // from in a picture between the ticks, draw them on from there until the next frame, a frame
+    // late.)
+    if (sim_->wide())
         smoothed_.keep(sim_->wide()->world_ref());
 }
 
 void combat_screen::note_frame_ran() {
-    // (The frame the world now stands at, on the clock of the views from outside.)
-    if (sim_->wide() && assets_.cinematic && !assets_.cinematic->views.empty())
+    // (The frame the world now stands at, on the render clock.)
+    if (sim_->wide())
         outside_clock_.frame_ran(smoothed_.frames(), outside_tick_);
+}
+
+bool combat_screen::world_on_clock() const {
+    return sim_->wide() && dying_ < 0 && !exploding() && !smoothed_.empty() &&
+           outside_clock_.ready();
+}
+
+bool combat_screen::moves_between_ticks() const {
+    return cinematic_now_ >= 0 || world_on_clock();
+}
+
+std::int32_t combat_screen::picture_part(const screen_context& ctx) const {
+    return ctx.tick == last_tick_ ? std::clamp<std::int32_t>(ctx.sub_tick, 0, render_clock::one)
+                                  : static_cast<std::int32_t>(render_clock::one);
 }
 
 render_clock::place combat_screen::outside_place(std::int32_t part) const {
@@ -2463,7 +2486,7 @@ std::optional<combat::wide::vec> combat_screen::drawn_at(int index, std::int32_t
     if (!sim_->wide() || index < 0 || index >= sim_->wide()->world_ref().count)
         return std::nullopt;
     const auto& b = sim_->wide()->world_ref().bodies[static_cast<std::size_t>(index)];
-    if (cinematic_now_ >= 0)
+    if (cinematic_now_ >= 0 || (part < render_clock::one && world_on_clock()))
         if (const auto shown =
                 smoothed_.blend(static_cast<std::size_t>(index), b, outside_place(part)))
             return shown->at;
@@ -2474,7 +2497,7 @@ std::optional<combat::wide::mat> combat_screen::drawn_attitude(int index, std::i
     if (!sim_->wide() || index < 0 || index >= sim_->wide()->world_ref().count)
         return std::nullopt;
     const auto& b = sim_->wide()->world_ref().bodies[static_cast<std::size_t>(index)];
-    if (cinematic_now_ >= 0)
+    if (cinematic_now_ >= 0 || (part < render_clock::one && world_on_clock()))
         if (const auto shown =
                 smoothed_.blend(static_cast<std::size_t>(index), b, outside_place(part)))
             return shown->facing;
@@ -3303,8 +3326,11 @@ void combat_screen::draw_cinematic_scene(screen_context& ctx) {
     // tick late; put back as they were when the picture is made.)
     // (Only a screen that was updated in the game's last tick is drawn between it and the one
     // before: one under a page is drawn as it stands.)
-    const std::int32_t part = ctx.tick == last_tick_ ? ctx.sub_tick : static_cast<std::int32_t>(render_clock::one);
+    const std::int32_t part = picture_part(ctx);
     const smoothed_places::scope drawn(sim_->wide()->world_ref(), smoothed_, outside_place(part));
+    // (Between the ticks what is seen keeps its parts of a unit, and the dust is seen from where
+    // the camera is drawn.)
+    const drawing_flag between(drawing_between_, part < render_clock::one);
     struct eye_between {
         combat::wide_fight& fight;
         const cinematic_camera* camera;
@@ -4043,7 +4069,8 @@ void combat_screen::draw_hit_effects(render::renderer& r, int eye,
     // its victim as it is drawn. The world's bodies are at their drawn places while the picture of
     // the view is made.)
     std::vector<std::array<std::int32_t, 3>> placed;
-    if (cinematic_now_ >= 0) {
+    const bool follows = cinematic_now_ >= 0 || drawing_on_clock_;
+    if (follows) {
         const auto& world = wide.world_ref();
         for (auto& it : blow_view_.items()) {
             placed.push_back(it.where);
@@ -4053,7 +4080,7 @@ void combat_screen::draw_hit_effects(render::renderer& r, int eye,
         }
     }
     blow_view_.draw_flash(r, {at.x, at.y, at.z}, wide.view_projection(eye), window, square);
-    if (cinematic_now_ >= 0) {
+    if (follows) {
         std::size_t k = 0;
         for (auto& it : blow_view_.items())
             it.where = placed[k++];
@@ -4184,6 +4211,19 @@ void combat_screen::draw_scene(screen_context& ctx) {
         draw_cinematic_scene(ctx);
         return;
     }
+    // In a picture between the ticks (a window that draws on the display's clock) the view flown
+    // from is drawn on the render clock, as a view from outside is: every body, the one flown from
+    // among them, part of the way between its places at two frames, a frame and a tick late, with
+    // what is seen kept to its parts of a unit, so that the eye and what it sees move together and
+    // evenly. At a tick it is drawn as the fight stands. (Put back as it was when the picture is
+    // made.)
+    const std::int32_t part = picture_part(ctx);
+    const bool on_clock = part < render_clock::one && world_on_clock();
+    std::optional<smoothed_places::scope> on_the_clock;
+    if (on_clock)
+        on_the_clock.emplace(sim_->wide()->world_ref(), smoothed_, outside_place(part), true);
+    const drawing_flag clocked(drawing_on_clock_, on_clock);
+    const drawing_flag between(drawing_between_, on_clock);
     if (assets_.cockpit && assets_.missile_panel && (sim_->viewpoint() != 0 || flash_clock_ > 0)) {
         draw_missile_scene(ctx);
         return;

@@ -103,7 +103,7 @@ std::optional<smoothed_places::shown> smoothed_places::blend(std::size_t index,
 }
 
 smoothed_places::scope::scope(combat::wide::wide_world& world, const smoothed_places& places,
-                              render_clock::place when)
+                              render_clock::place when, bool angles)
     : world_(world) {
     if (places.empty())
         return;
@@ -115,8 +115,11 @@ smoothed_places::scope::scope(combat::wide::wide_world& world, const smoothed_pl
         const auto drawn = places.blend(static_cast<std::size_t>(i), b, when);
         if (!drawn)
             continue;
-        changed_.push_back({static_cast<std::size_t>(i), b.at, b.previous, b.facing});
+        changed_.push_back(
+            {static_cast<std::size_t>(i), b.at, b.previous, b.facing, b.heading, b.pitch, b.roll});
         b.at = drawn->at, b.previous = drawn->previous, b.facing = drawn->facing;
+        if (angles && !(drawn->facing == changed_.back().facing))
+            combat::wide::angles_of(b.facing, b.heading, b.pitch, b.roll);
     }
 }
 
@@ -124,6 +127,7 @@ smoothed_places::scope::~scope() {
     for (const auto& k : changed_) {
         auto& b = world_.bodies[k.index];
         b.at = k.at, b.previous = k.previous, b.facing = k.facing;
+        b.heading = k.heading, b.pitch = k.pitch, b.roll = k.roll;
     }
 }
 

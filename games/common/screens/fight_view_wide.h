@@ -3,6 +3,7 @@
 #include "games/common/combat/wide/wide_fight.h"
 #include "games/common/screens/fight_view.h"
 
+#include <array>
 #include <cstdint>
 #include <functional>
 #include <vector>
@@ -24,6 +25,10 @@ struct seen_wide {
     int index = 0;
     std::uint16_t model = 0;
     std::int32_t x = 0, y = 0, z = 0; ///< units from the eye, along the world's axes
+    /// The parts of a unit past `x`, `y` and `z`, in 256ths (0 to 255: the fine units), where the
+    /// look was asked for them (a picture drawn between the ticks); 0 otherwise, and for a blast
+    /// and a body of the sky.
+    std::array<std::int32_t, 3> part{};
     space3d::mat3 orientation{};      ///< as it is turned for drawing
     bool lit = false;                 ///< drawn all in the one bright colour: it has just been hit
     std::int32_t radius = 0;          ///< of an explosion, or of a body of scenery in units
@@ -57,8 +62,12 @@ constexpr std::int32_t sky_draw_distance = 60000, sky_draw_step = 500;
 /// it is not moved on if it is a blast (it is left out), and the `lit` chain is not touched. What
 /// is counted down, moved on and drawn of every other body is what it is without the eye, so the
 /// fight's hash comes out the same.
+///
+/// With `parts` each body's place keeps what is past its whole units (`seen_wide::part`), for a
+/// picture drawn between the ticks; without, those are 0, as every picture at a tick has them.
 std::vector<seen_wide> look_from_wide(combat::wide_fight& fight, int eye, bool lit = false,
-                                      tipped_ships tipped = {}, bool advance = true);
+                                      tipped_ships tipped = {}, bool advance = true,
+                                      bool parts = false);
 
 /// How a ship's body is turned where it is drawn: as it is, or nose down for one of the `tipped`
 /// owner.

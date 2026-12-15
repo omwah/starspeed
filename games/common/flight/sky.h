@@ -109,10 +109,14 @@ public:
     /// The specks in front of `camera` that are not too near, appended to `out`. `square_pixels`
     /// as for `project_point`. `eye_beyond` (256ths of a unit, each way) is how far the eye is past
     /// the place the specks were last moved about (`advance`: by whole units), for the specks'
-    /// finer places (`speck::fx`, `fy`) alone.
+    /// finer places (`speck::fx`, `fy`) alone. With `shift`, each speck is first seen that many
+    /// whole units further along the world's axes (the cube wrapped as `advance` wraps it), and
+    /// nothing is changed: a picture drawn between the ticks from an eye that is not yet where the
+    /// specks were last moved to; `eye_beyond` is then from the place so shifted (the specks were
+    /// last moved about the eye's place less `shift`), so the two never count the same move twice.
     void project(const matrix& camera, int focal, std::vector<speck>& out,
-                 bool square_pixels = false,
-                 const std::array<std::int32_t, 3>& eye_beyond = {}) const;
+                 bool square_pixels = false, const std::array<std::int32_t, 3>& eye_beyond = {},
+                 std::array<int, 3> shift = {}) const;
 
     struct point {
         std::int16_t x = 0, y = 0, z = 0;

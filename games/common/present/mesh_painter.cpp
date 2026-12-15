@@ -966,7 +966,13 @@ mesh_placement place_mesh(const view3d& view, const draw_object& object, int wid
         for (std::size_t c = 0; c < 3; ++c)
             out.axes[r][c] = axes[r][c] * static_cast<double>(object.size);
     for (std::size_t c = 0; c < 3; ++c)
-        out.centre[c] = centre[c];
+        out.centre[c] = static_cast<double>(centre[c]);
+    // (The parts of a unit past the whole ones, where there are any: none leaves the sums as the
+    // whole numbers give them.)
+    if (object.part[0] != 0 || object.part[1] != 0 || object.part[2] != 0)
+        for (std::size_t c = 0; c < 3; ++c)
+            for (std::size_t r = 0; r < 3; ++r)
+                out.centre[c] += static_cast<double>(object.part[r]) * v[r][c];
 
     // Clip space from the camera's: x = s(cx z + f x) - z, y = z - s(cy z + f y), the depth
     // from 0 at the nearest the original draws to 1, and w = z.

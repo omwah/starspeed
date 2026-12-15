@@ -1358,8 +1358,10 @@ public:
     const view_banner& view_name_banner() const { return view_banner_; }
     /// Where a view from outside draws body `index` now: a body that moved in the frame is drawn
     /// that much of the way from where it stood at the frame before (see `smoothed_places`); any
-    /// other where it stands, as the cockpit draws every body. None for a number outside the
-    /// table, or in a fight of the original games.
+    /// other where it stands. The cockpit's own view (and a craft's or the turret's) draws it so
+    /// too in a picture drawn between the ticks (`part` under 65536: a window that draws on the
+    /// display's clock), and where it stands at a tick. None for a number outside the table, or in
+    /// a fight of the original games.
     /// `part` is how far into the tick after the last the picture is drawn, in 65536ths (see
     /// `ui::screen_context::sub_tick`; 65536, the default: at the last tick).
     std::optional<combat::wide::vec> drawn_at(int index,
@@ -1367,8 +1369,10 @@ public:
     /// The same for the way body `index` is turned (its `facing`).
     std::optional<combat::wide::mat> drawn_attitude(int index,
                                                     std::int32_t part = render_clock::one) const;
-    /// A view from outside the ship is shown: it is drawn at the display's rate, between the ticks.
-    bool moves_between_ticks() const override { return cinematic_now_ >= 0; }
+    /// A view from outside the ship is shown, or the cockpit's view of a wide fight (the ship's,
+    /// a craft's or the turret's): it is drawn at the display's rate, between the ticks, on the
+    /// render clock (see `world_on_clock`).
+    bool moves_between_ticks() const override;
 
     // ---- the automatic shots ---------------------------------------------------------------
     //
@@ -1901,6 +1905,21 @@ private:
     /// Where the views from outside draw the bodies: at the clock's reading `part` 65536ths of the
     /// way from the tick before the last to the last (65536: at the last).
     render_clock::place outside_place(std::int32_t part = render_clock::one) const;
+    /// Whether the view flown from (the cockpit's, a craft's or the turret's) is drawn on the
+    /// render clock in a picture between the ticks: a wide fight whose clock has a reading, and
+    /// the ship not breaking up. At a tick (a run with no window, a shot, a test) it is drawn as
+    /// the fight stands, as the original draws it.
+    bool world_on_clock() const;
+    /// How far into the tick after the last a picture is drawn: the context's `sub_tick` where
+    /// this screen was updated in the game's last tick, else 65536 (one under a page is drawn as
+    /// it stands).
+    std::int32_t picture_part(const screen_context& ctx) const;
+    /// While a picture of the view flown from is drawn on the render clock (the world's bodies
+    /// are at their places on it): the view is looked at afresh, as a view from outside is.
+    bool drawing_on_clock_ = false;
+    /// While a picture is drawn between the ticks: the places of what is seen keep their parts of
+    /// a unit (`seen_wide::part`), and the dust is seen from where the eye is drawn.
+    bool drawing_between_ = false;
     /// Called as a frame of the fight is about to run, and after it.
     void note_frame_begins();
     void note_frame_ran();

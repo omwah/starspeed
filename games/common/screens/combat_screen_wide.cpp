@@ -29,6 +29,13 @@ const flight::frame_timing timing = flight::measure_frame(ticks_per_frame);
 /// the specks to be drawn finer by it: farther (a jump of the eye), they are drawn where they are.
 constexpr std::int64_t most_dust_beyond = 32 * 256;
 
+/// The parts of a unit past a seen body's whole units, in the painter's axes (across, ahead and
+/// down: x, z and -y of the world's).
+std::array<float, 3> parts_of(const seen_wide& item) {
+    return {static_cast<float>(item.part[0]) / 256.0f, static_cast<float>(item.part[2]) / 256.0f,
+            -static_cast<float>(item.part[1]) / 256.0f};
+}
+
 /// The number of the species met (-1 where there is none), as the view tips ships by.
 int species_number_of(const combat_screen::assets& a) {
     return a.species ? a.species->number() : -1;
@@ -205,20 +212,29 @@ void combat_screen::draw_sky_wide(const flight::attitude& look, flight::dust& du
     }
     if (dust.size() > 0) {
         dust_specks_.clear();
-        // (The specks are moved by the eye's whole units: where the eye is past the place they
-        // were last moved about, by its fraction of a unit or by what it has gone since, they are
-        // drawn that much the other way, for a GPU alone. A pure function of the world's place of
-        // the eye: nothing reads it back.)
+        // (The specks are moved by the eye's whole units. Between the ticks the eye may be drawn
+        // where the dust was not last moved to: the specks are first seen from the whole unit the
+        // eye is drawn in (`shift`, the render clock's), and left where they are. Where the eye is
+        // past the place they were so seen from, by its fraction of a unit or by what it has gone
+        // since, they are drawn that much the other way, for a GPU alone (`beyond`, taken from the
+        // shifted place, so that no move is counted twice). Pure functions of the world's place
+        // of the eye: nothing reads them back.)
+        std::array<int, 3> shift{};
         std::array<std::int32_t, 3> beyond{};
-        if (compositor_.world_on() && dust_eye_ == eye) {
+        if (dust_eye_ == eye) {
             const auto at = sim_->wide()->world_ref().view_eye_at(eye);
-            const std::array<std::int64_t, 3> now{at.x, at.y, at.z};
-            for (std::size_t k = 0; k < 3; ++k) {
-                const std::int64_t d = now[k] - std::int64_t{dust_at_[k]} * 256;
-                beyond[k] = std::abs(d) <= most_dust_beyond ? static_cast<std::int32_t>(d) : 0;
+            if (drawing_between_)
+                shift = {dust_at_[0] - (at.x >> 8), dust_at_[1] - (at.y >> 8),
+                         dust_at_[2] - (at.z >> 8)};
+            if (compositor_.world_on()) {
+                const std::array<std::int64_t, 3> now{at.x, at.y, at.z};
+                for (std::size_t k = 0; k < 3; ++k) {
+                    const std::int64_t d = now[k] - (std::int64_t{dust_at_[k]} - shift[k]) * 256;
+                    beyond[k] = std::abs(d) <= most_dust_beyond ? static_cast<std::int32_t>(d) : 0;
+                }
             }
         }
-        dust.project(camera, focal, dust_specks_, l.square_models, beyond);
+        dust.project(camera, focal, dust_specks_, l.square_models, beyond, shift);
         compositor_.dust_specks(dust_specks_, std::span(dust_entries_).first(dust_entry_count_),
                                 left, top, w, h);
     }
@@ -231,8 +247,11 @@ combat_screen::view_of_frame combat_screen::look_out_wide(combat::wide_fight& fi
                                                           bool advance) {
     view_of_frame view;
     view.eye = from.eye;
-    view.wide_seen = look_from_wide(
-        fight, from.eye, false, {species_number_of(assets_), assets_.traits.view_tipped}, advance);
+    // (A picture drawn between the ticks keeps the parts of a unit of every place: the look taken
+    // at a frame has whole units, as every picture at a tick has.)
+    view.wide_seen = look_from_wide(fight, from.eye, false,
+                                    {species_number_of(assets_), assets_.traits.view_tipped},
+                                    advance, drawing_between_);
     const auto camera = fight.view_projection(from.eye);
     const int max_x = from.window.right - from.window.left,
               max_y = from.window.bottom - from.window.top;
@@ -299,7 +318,8 @@ void combat_screen::draw_objects_wide_into(std::uint8_t* pixels, int stride, int
     // drawn between the frames (`smoothed_places`: the frame's own look has them where the frame
     // left them). So are they after a view has begun or ended, or the window has changed, between
     // two frames: the fight is looked at as a frame looks at it only when a frame runs.)
-    const bool outside = cinematic_moved_ || cinematic_now_ >= 0;
+    // (So is the view flown from while it is drawn on the render clock, between the ticks.)
+    const bool outside = cinematic_moved_ || cinematic_now_ >= 0 || drawing_on_clock_;
     const bool settled = !view_stale_ && !view_from_copy_ && view_.eye == eye && !outside;
     if (!settled) {
         unsettled = look_out_wide(*sim_->wide(), {eye, &look, window}, false, false);
@@ -342,6 +362,7 @@ void combat_screen::draw_objects_wide_into(std::uint8_t* pixels, int stride, int
                 auto model = present::object_of(*assets_.shield_box, 0);
                 model.original = &shape;
                 model.x = item.x, model.y = item.z, model.z = -item.y;
+                model.part = parts_of(item);
                 model.orientation = item.orientation;
                 model.lit = item.lit, model.plain = plain;
                 painter_->draw(model);
@@ -359,6 +380,7 @@ void combat_screen::draw_objects_wide_into(std::uint8_t* pixels, int stride, int
                 animation[static_cast<std::size_t>(1 + bit)] = (item.light >> bit) & 1;
         auto model = present::object_of(catalog, object);
         model.x = item.x, model.y = item.z, model.z = -item.y;
+        model.part = parts_of(item);
         model.orientation = item.orientation;
         model.animation = animation;
         model.lit = item.lit, model.plain = plain;
@@ -405,9 +427,22 @@ void combat_screen::draw_scenery_body(const seen_wide& item, const flight::matri
     const double k = std::min(1.0, reach / std::max(1.0, away + item.radius));
     present::draw_object o;
     o.model = mesh;
-    o.x = static_cast<std::int32_t>(std::lround(item.x * k));
-    o.y = static_cast<std::int32_t>(std::lround(item.z * k));
-    o.z = -static_cast<std::int32_t>(std::lround(item.y * k));
+    if (item.part[0] != 0 || item.part[1] != 0 || item.part[2] != 0) {
+        // (Drawn between the ticks: the place with its parts of a unit, scaled as a whole.)
+        const std::array<double, 3> at{(item.x + item.part[0] / 256.0) * k,
+                                       (item.z + item.part[2] / 256.0) * k,
+                                       -(item.y + item.part[1] / 256.0) * k};
+        std::array<std::int32_t, 3> whole{};
+        for (std::size_t c = 0; c < 3; ++c) {
+            whole[c] = static_cast<std::int32_t>(std::floor(at[c]));
+            o.part[c] = static_cast<float>(at[c] - whole[c]);
+        }
+        o.x = whole[0], o.y = whole[1], o.z = whole[2];
+    } else {
+        o.x = static_cast<std::int32_t>(std::lround(item.x * k));
+        o.y = static_cast<std::int32_t>(std::lround(item.z * k));
+        o.z = -static_cast<std::int32_t>(std::lround(item.y * k));
+    }
     o.orientation = item.orientation;
     o.size = static_cast<float>(item.radius * k / std::max(1, body.list_radius));
     o.light = body.eye_lit ? space3d::vec3{0, 0, 16384} : light_in_camera(body.light, camera);

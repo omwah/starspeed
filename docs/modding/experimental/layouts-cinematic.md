@@ -271,8 +271,8 @@ player's choice "automatic shots" is on and the views are not off.
 
 The game's clock runs 70 ticks a second (`tick_rate` in the settings). A fight's frame is four ticks of the clock, and the
 clock skips one tick in seven, so a frame comes every 4.67 ticks on average (4 or 5 ticks, 57 or 71 milliseconds): 15
-frames a second, 67 milliseconds a frame. The cockpit shows the fight at that pace, in steps, as the original does. A view
-from outside would show the same steps, with a camera that moves smoothly over bodies that jump, so a view draws the
+frames a second, 67 milliseconds a frame. At its ticks the cockpit shows the fight at that pace, in steps, as the original
+does. A view from outside would show the same steps, with a camera that moves smoothly over bodies that jump, so a view draws the
 ships, craft, shots and missiles that move, and the bodies of scenery that turn, part of the way from where they stood
 at one frame to where they stood at the next, on a steady clock: it counts the frames at their average rate (3 in 14
 ticks), about one frame behind the newest, so that a body that goes the same way in every frame is drawn going at the
@@ -281,9 +281,16 @@ move it a quarter faster in a frame of 4 than in one of 5). The clock keeps to t
 three) by at most a 512th of a frame a tick, so its speed never changes by more than about 1%; it never goes back and
 never runs past the newest frame. The camera is stepped once a tick from the bodies as they are drawn at that tick, so it
 keeps its place from the ship it follows; a picture between two ticks (a window drawing at the display's rate, which it
-does while a view is shown) draws the bodies and the camera that part of the way between the last two ticks. The flash
-and sparks of a blow stay on the hull of the body that was struck, as it is drawn. The dust that streaks past goes by as
-the camera moves, at every tick.
+does while a view is shown) draws the bodies and the camera that part of the way between the last two ticks, each place to
+a 256th of a unit where it is drawn as a mesh (at a tick, to the whole unit, as before). The flash and sparks of a blow
+stay on the hull of the body that was struck, as it is drawn. The dust that streaks past goes by as the camera moves, at
+every tick, and between the ticks it is seen from where the camera is drawn.
+
+In a window with smooth motion on (Settings, Display, Smooth motion; `[video] interpolation`; see the controls' notes) the
+view flown from, the cockpit's, a craft's and the turret's, is drawn between the ticks on the same clock: every body, the
+one flown from among them, is drawn where the clock has it, so the eye and what it sees move together, and the dust is
+seen from where the eye is drawn. It is then about a frame and a tick late as the views from outside are; at a tick, and
+with smooth motion off, it is drawn as the fight stands, with no delay.
 
 - **About a frame late.** The picture shows the fight as it was about one frame and a tick before: some 80 milliseconds.
   Nothing but the picture is late: the sights, the guns, the lit state of a ship that was struck and the sounds are as
@@ -298,8 +305,8 @@ the camera moves, at every tick.
   starfield). The bursts that show a body's end, and the sparks of a blow, go by their own motion at the frames. A beam
   that comes from a part on a ship runs from where the part stands at the frame.
 - **Drawing only.** The fight's state, saves and recordings are the same with the views and without them, and with
-  pictures drawn between the ticks or not. The cockpit is not smoothed: it is drawn exactly as it always was, once a
-  tick and with no added delay.
+  pictures drawn between the ticks or not. A picture at a tick (every picture of a run with no window, and every one
+  with smooth motion off) draws the cockpit exactly as it always was, with no added delay.
 
 ## The free camera
 

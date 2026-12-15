@@ -59,12 +59,24 @@ few per cent of one processor core.
 fight's world moves once a frame of 4 or 5 ticks; a display shows 60, 144 or 30 pictures a second. On, a pass of the loop
 reads the clock just before it draws, runs the ticks due, and draws the picture the part of the next tick gone by (the
 fraction is never fed back into the game, which runs whole ticks only: a recording, a replay and a walk are the same with it
-and without). A view from outside the ship (F2) is then drawn smoothly between the ticks, on a clock about one frame of the
-fight and one tick behind it, some 80 milliseconds, and the picture can take one or two refreshes more to reach the screen
-with vsync: about 100 to 115 milliseconds from a key to what such a view shows. The cockpit adds no delay. Off, each picture
-shows its last tick, and a view from outside is drawn at the ticks only. A run with no window (a replay, a walk, a shot,
-`--picture-hashes`) draws each picture at its tick, whatever the setting. F3 is the program's own key, not an action: it
-cannot be rebound, the game never sees it, and it is not part of a recording.
+and without). In a pack game's fight (the wide world) what is drawn then moves evenly with the time between two pictures,
+not by whole ticks or frames: the bodies (ships, craft, shots, missiles, the bodies of the scenery that move) are drawn part
+of the way between where they stood at two frames on a steady clock about one frame and a tick behind the fight, to a
+256th of a unit (not to the whole unit) where they are meshes; the eye is drawn on the same clock, the ship's own body
+among the bodies in the cockpit's view, a craft's and the turret's, and the camera between its steps in a view from
+outside (F2); the dust is seen from where the eye is drawn. A body that was set down (launched into a slot, recalled, sent
+to the origin, new) is never drawn part of the way to where it was put. A picture is not drawn between two ticks of before
+a page or the pause: one under a page, and the first after it, is drawn as the fight stands. The cost: what is shown, the
+cockpit's view too, is about one frame and a tick behind the fight, some 80 milliseconds, and the picture can take one or
+two refreshes more to reach the screen with vsync: about 100 to 115 milliseconds from a key to what the view shows; the
+sight, the sounds, what was struck and the guns are as they are. With a display faster than the ticks the pictures are
+drawn at its rate (a picture is drawn for every refresh while a pack game's fight is shown). Off, each picture shows its last tick as
+the original does, and the cockpit adds no delay. What stays at the ticks either way: the original games (their fights
+are drawn as the original draws them, a frame at a time), the 2D starfield of a layout with no sky, the worlds and the sun
+of the sky (they turn in steps), the bursts and sparks of a blow (their own motion, at the frames) and every page and
+panel. A run with no window (a replay, a walk, a shot, `--picture-hashes`) draws each picture at its tick, whatever the
+setting. F3 is the program's own key, not an action: it cannot be rebound, the game never
+sees it, and it is not part of a recording.
 
 ## The graphics path
 

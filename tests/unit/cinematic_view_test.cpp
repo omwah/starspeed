@@ -33,6 +33,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <tuple>
 #include <utility>
@@ -2599,11 +2600,12 @@ TEST(cinematic_view, the_camera_is_drawn_between_its_last_two_steps_and_left_at_
     EXPECT_NEAR(half.at.y, (from.at.y + to.at.y) / 2.0, 1);
     EXPECT_TRUE(camera.eye_between(0) == from);
     EXPECT_TRUE(camera.eye_between(65536) == to);
-    // The ship's own cockpit is not drawn between the ticks.
+    // The ship's own cockpit of a wide fight is drawn between the ticks too, on the same clock (see
+    // the tests of the cockpit's view below).
     auto g = a_fight_in_motion(orbit, {}, {3000, 2400, 0});
     g->tap("key:f2");
     ASSERT_EQ(g->screen->cinematic_shown(), -1);
-    EXPECT_FALSE(g->screen->moves_between_ticks());
+    EXPECT_TRUE(g->screen->moves_between_ticks());
 }
 
 TEST(cinematic_view, pictures_drawn_between_the_ticks_change_nothing_of_the_fight) {
@@ -2650,7 +2652,7 @@ TEST(cinematic_view, pictures_drawn_between_the_ticks_change_nothing_of_the_figh
 }
 
 TEST(cinematic_view, without_a_view_every_body_is_where_it_stands) {
-    // The cockpit is the original's pace: nothing is blended.
+    // At a tick the cockpit is the original's pace: nothing is blended.
     options o;
     o.places = {{900, 1800, 0}};
     fight f({a_view("behind", 0, -1500, 200)}, o);
@@ -2661,6 +2663,168 @@ TEST(cinematic_view, without_a_view_every_body_is_where_it_stands) {
         EXPECT_TRUE(t.drawn[i] == t.standing[i]) << "tick " << i;
     EXPECT_FALSE(f.screen->drawn_at(-1));
     EXPECT_FALSE(f.screen->drawn_at(1000));
+}
+
+namespace {
+
+/// A wide fight seen from the cockpit (no view from outside in its layout), the ship and the sentry
+/// at (900, 1800, 0) drifting as given, run long enough for the clock to have its pace.
+std::unique_ptr<fight> a_cockpit_in_motion(combat::wide::vec drift, combat::wide::vec own = {},
+                                           int dust = 64) {
+    options o;
+    o.places = {{900, 1800, 0}};
+    o.with_views = false;
+    o.dust = dust;
+    auto f = std::make_unique<fight>(std::vector<cinematic_view>{}, o);
+    f->frames(2);
+    f->world().bodies[2].drift = drift;
+    f->world().bodies[0].drift = own;
+    f->frames(30);
+    return f;
+}
+
+/// The picture of the cockpit drawn `part` 65536ths into the tick after the last.
+std::vector<std::uint8_t> cockpit_at(fight& f, std::int32_t part) {
+    f.ctx->sub_tick = part;
+    f.screen->draw(*f.ctx);
+    f.ctx->sub_tick = 65536;
+    return f.picture().pixels;
+}
+
+} // namespace
+
+TEST(cinematic_view,
+     the_cockpits_view_between_the_ticks_is_drawn_on_the_clock_and_at_a_tick_as_it_stands) {
+    // A pack's cockpit with no views from outside: drawn between the ticks (a window on the
+    // display's clock), a body at a steady speed goes on by the same step at every quarter of a
+    // tick, across frames of 4 and 5 ticks; at the tick itself it is where it stands, as the
+    // original draws it.
+    auto f = a_cockpit_in_motion({4800, 0, 0});
+    EXPECT_EQ(f->screen->cinematic_shown(), -1);
+    EXPECT_TRUE(f->screen->moves_between_ticks()) << "drawn at the display's rate";
+    int least = 1 << 30, most = 0;
+    std::optional<int> last;
+    for (int tick = 0; tick < 40; ++tick) {
+        f->frames(1);
+        EXPECT_TRUE(*f->screen->drawn_at(2) == f->world().bodies[2].at)
+            << "at the tick: as it stands";
+        for (const std::int32_t part : {0, 16384, 32768, 49152}) {
+            const int x = f->screen->drawn_at(2, part)->x;
+            EXPECT_LE(x, f->world().bodies[2].at.x) << "never ahead of the fight";
+            if (last)
+                least = std::min(least, x - *last), most = std::max(most, x - *last);
+            last = x;
+        }
+    }
+    EXPECT_LE(static_cast<double>(most) / least, 1.05) << least << " to " << most;
+    EXPECT_NEAR((least + most) / 2.0, 4800.0 * 3 / 14 / 4, 5);
+    // Drawn between the ticks, the picture moves; nothing of the fight does.
+    const auto hash = f->screen->sim().hash();
+    const auto at_tick = cockpit_at(*f, 65536);
+    EXPECT_NE(cockpit_at(*f, 0), at_tick);
+    EXPECT_EQ(cockpit_at(*f, 65536), at_tick) << "the bodies are put back after the picture";
+    EXPECT_EQ(f->screen->sim().hash(), hash);
+}
+
+TEST(cinematic_view, the_cockpits_eye_and_what_it_sees_are_drawn_on_the_same_clock) {
+    // The ship and the sentry drift together: whatever part of a tick the cockpit is drawn at, the
+    // eye (the ship's own body, on the clock) and the sentry (on the same clock) are as far apart
+    // as at the tick, to the part of a unit, so every picture is the one at the tick, though the
+    // ship itself is drawn somewhere else at each.
+    const combat::wide::vec drift{4800, 2400, 0};
+    auto f = a_cockpit_in_motion(drift, drift, 0);
+    for (int tick = 0; tick < 12; ++tick) {
+        f->frames(1);
+        const auto at_tick = cockpit_at(*f, 65536);
+        std::set<std::int32_t> ship_x;
+        for (const std::int32_t part : {0, 21845, 43690, 65535}) {
+            ship_x.insert(f->screen->drawn_at(0, part)->x);
+            EXPECT_EQ(cockpit_at(*f, part), at_tick) << "tick " << tick << ", part " << part;
+        }
+        EXPECT_GT(ship_x.size(), 1u) << "the eye was drawn between its places";
+    }
+    // The sentry alone drifting: the pictures between the ticks differ from the one at it.
+    auto g = a_cockpit_in_motion(drift, {}, 0);
+    g->frames(1);
+    EXPECT_NE(cockpit_at(*g, 0), cockpit_at(*g, 65536));
+}
+
+TEST(cinematic_view, the_cockpit_never_draws_a_body_between_two_places_it_was_set_down_at) {
+    auto f = a_cockpit_in_motion({4800, 0, 0});
+    run_past_a_frame(*f, 2);
+    auto& w = f->world();
+    const auto old_x = w.bodies[2].at.x;
+    const std::int32_t far_x = old_x + 3000 * 256;
+    w.bodies[2].at.x = far_x;
+    ++w.bodies[2].set_downs;
+    int at_the_new_place = 0;
+    for (int tick = 0; tick < 30; ++tick) {
+        f->frames(1);
+        for (const std::int32_t part : {0, 21845, 43690, 65535}) {
+            const int x = f->screen->drawn_at(2, part)->x;
+            EXPECT_TRUE(x <= old_x || x >= far_x)
+                << "drawn between its two places at tick " << tick << ", part " << part;
+            at_the_new_place += x >= far_x;
+        }
+    }
+    EXPECT_GT(at_the_new_place, 0);
+}
+
+TEST(cinematic_view, a_cockpit_under_a_page_is_drawn_as_it_stands_whatever_the_part_of_the_tick) {
+    // The game's ticks went on under a page, and the cockpit was not updated in the last: a
+    // picture of it then (the page's own drawing over it, or the first after it closes) is not
+    // drawn between two ticks of before the page.
+    auto f = a_cockpit_in_motion({4800, 0, 0});
+    f->ctx->tick = 1000;
+    f->frames(1);
+    EXPECT_NE(cockpit_at(*f, 0), cockpit_at(*f, 65536)) << "updated in the last tick: on the clock";
+    f->ctx->tick = 1003;
+    EXPECT_EQ(cockpit_at(*f, 0), cockpit_at(*f, 65536));
+    // Once updated again it is on the clock again, and goes on from where it was.
+    const auto before = f->screen->drawn_at(2, 32768)->x;
+    f->ctx->tick = 1004;
+    f->frames(1);
+    EXPECT_GE(f->screen->drawn_at(2, 0)->x, before - 4800) << "not drawn back";
+    EXPECT_NE(cockpit_at(*f, 0), cockpit_at(*f, 65536));
+}
+
+TEST(cinematic_view, cockpit_pictures_drawn_between_the_ticks_change_nothing_of_the_fight) {
+    // As for the views from outside: the fight flown from the cockpit, steered, once drawn once a
+    // tick, once also drawn four times a tick between the ticks. The fight's hash is the same at
+    // every tick, and so is the picture at the end of each tick.
+    const auto run = [](bool between) {
+        options o = with_ships();
+        o.with_views = false;
+        fight f({}, o);
+        f.frames(2);
+        f.world().bodies[0].drift = {1200, 2400, 0};
+        f.world().bodies[2].drift = {-4800, 0, 0};
+        std::vector<std::uint64_t> hashes;
+        std::vector<std::vector<std::uint8_t>> pictures;
+        for (int t = 0; t < 200; ++t) {
+            if (t == 60)
+                f.key("key:left", true);
+            if (t == 150)
+                f.key("key:left", false);
+            f.frames(1);
+            if (between)
+                for (const std::int32_t part : {0, 16384, 32768, 49152}) {
+                    f.ctx->sub_tick = part;
+                    f.screen->draw(*f.ctx);
+                }
+            f.ctx->sub_tick = 65536;
+            f.screen->draw(*f.ctx);
+            hashes.push_back(f.screen->sim().hash());
+            pictures.push_back(f.picture().pixels);
+        }
+        return std::pair{hashes, pictures};
+    };
+    const auto plain = run(false), drawn = run(true);
+    ASSERT_EQ(plain.first.size(), drawn.first.size());
+    for (std::size_t i = 0; i < plain.first.size(); ++i) {
+        ASSERT_EQ(plain.first[i], drawn.first[i]) << "after tick " << i;
+        ASSERT_EQ(plain.second[i], drawn.second[i]) << "the picture after tick " << i;
+    }
 }
 
 TEST(cinematic_view, a_body_that_is_new_removed_or_set_down_elsewhere_is_drawn_where_it_stands) {

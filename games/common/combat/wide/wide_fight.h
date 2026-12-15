@@ -146,6 +146,10 @@ public:
     space3d::mat3 view_camera(int eye) const;
     flight::matrix view_projection(int eye) const;
     std::array<std::int32_t, 3> view_from_eye(int eye, int to) const;
+    /// What `view_from_eye` leaves out: the part of a unit (0 to 255 fine units, 256 to a unit)
+    /// past each of its whole units, so that the whole units and these give the offset exactly
+    /// (0 on an axis whose whole units were held to 32 bits). For drawing between the ticks.
+    std::array<std::int32_t, 3> view_from_eye_part(int eye, int to) const;
     /// A direction in the ship's own axes (right, ahead, up), given in the axes of the window the
     /// view looks out of (the same where there is none): what is to the ship's right is at the left
     /// of the view out of the aft window, and ahead of it out of the one that looks right. For

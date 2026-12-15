@@ -58,11 +58,13 @@ public:
                                render_clock::place when) const;
 
     /// The blended places in the bodies of a world, for as long as it lives. Nothing of the fight
-    /// may be run while it does.
+    /// may be run while it does. With `angles` a blended body's three angles are made from its
+    /// blended attitude too (the view flown from reads its own body's angles); otherwise they are
+    /// left as they stand.
     class scope {
     public:
         scope(combat::wide::wide_world& world, const smoothed_places& places,
-              render_clock::place when);
+              render_clock::place when, bool angles = false);
         ~scope();
         scope(const scope&) = delete;
         scope& operator=(const scope&) = delete;
@@ -74,6 +76,7 @@ public:
             std::size_t index;
             combat::wide::vec at, previous;
             combat::wide::mat facing;
+            combat::wide::angle heading, pitch, roll;
         };
         combat::wide::wide_world& world_;
         std::vector<kept_body> changed_;

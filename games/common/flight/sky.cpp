@@ -215,7 +215,7 @@ void dust::advance(int dx, int dy, int dz, int trail_of, int trail_per) {
 }
 
 void dust::project(const matrix& camera, int focal, std::vector<speck>& out, bool square_pixels,
-                   const std::array<std::int32_t, 3>& eye_beyond) const {
+                   const std::array<std::int32_t, 3>& eye_beyond, std::array<int, 3> shift) const {
     const int levels = std::max(1, options_.levels);
     const int near_squared = options_.near * options_.near;
     // A speck in front, within about 63 degrees of the line of sight (so that its picture
@@ -225,7 +225,23 @@ void dust::project(const matrix& camera, int focal, std::vector<speck>& out, boo
         const std::int64_t r2 = std::int64_t{x} * x + std::int64_t{y} * y + std::int64_t{z} * z;
         return depth > 0 && depth * depth * 5 > r2;
     };
-    for (const auto& p : specks_) {
+    const bool shifted = shift[0] != 0 || shift[1] != 0 || shift[2] != 0;
+    const int box = options_.box, mask = 2 * box - 1;
+    for (auto p : specks_) {
+        if (shifted) {
+            // (As `advance` wraps a speck: one that the shift takes out of the cube is seen at the
+            // other side, and has no trail.)
+            bool wrapped = false;
+            const auto wrap = [&](int v) {
+                const int w = ((v + box) & mask) - box;
+                wrapped = wrapped || w != v;
+                return static_cast<std::int16_t>(w);
+            };
+            p.x = wrap(p.x + shift[0]);
+            p.y = wrap(p.y + shift[1]);
+            p.z = wrap(p.z + shift[2]);
+            p.wrapped = p.wrapped || wrapped;
+        }
         const std::int64_t r2 =
             std::int64_t{p.x} * p.x + std::int64_t{p.y} * p.y + std::int64_t{p.z} * p.z;
         if (r2 < near_squared || !ahead(p.x, p.y, p.z))

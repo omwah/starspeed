@@ -42,7 +42,7 @@ combat::wide::mat drawn_facing(const combat::wide::body& b, tipped_ships tipped)
 }
 
 std::vector<seen_wide> look_from_wide(combat::wide_fight& fight, int eye, bool lit,
-                                      tipped_ships tipped, bool advance) {
+                                      tipped_ships tipped, bool advance, bool parts) {
     auto& world = fight.world_ref();
     struct placed {
         int index;
@@ -77,6 +77,8 @@ std::vector<seen_wide> look_from_wide(combat::wide_fight& fight, int eye, bool l
         s.index = p.index;
         const auto d = fight.view_from_eye(eye, p.index);
         s.x = d[0], s.y = d[1], s.z = d[2];
+        if (parts && b.state() != 0x8000)
+            s.part = fight.view_from_eye_part(eye, p.index);
         auto facing = b.facing;
         if (p.own) {
             // (Read-only: what is shown of a blow is the view's own count, not the body's flash,

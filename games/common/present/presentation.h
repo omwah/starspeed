@@ -73,6 +73,10 @@ struct draw_object {
     const formats::model_object* original =
         nullptr;                      ///< the model as an original catalogue holds it
     std::int32_t x = 0, y = 0, z = 0; ///< where, from the camera (a wide fight's are not 16 bits)
+    /// The parts of a unit past `x`, `y` and `z` (a mesh only: an original model is drawn at whole
+    /// units). A picture drawn between the ticks places a body that finely, so that it does not
+    /// step from one unit to the next; 0 at a tick, where it changes nothing.
+    std::array<float, 3> part{};
     space3d::mat3 orientation{};
     std::span<const std::int16_t> animation; ///< moving parts and optional surfaces, by slot
     bool lit = false;                        ///< filled in the colour that flashes
