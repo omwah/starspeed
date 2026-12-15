@@ -337,6 +337,104 @@ TEST(cue_player, the_stop_and_silencing_cues_stop_recordings_even_when_the_game_
     EXPECT_TRUE(driver.played.empty());
 }
 
+TEST(cue_player, a_music_off_cue_that_says_to_fade_fades_the_tune_over_a_second) {
+    // A game whose silencing cue fades: asked for by name or by its number, the tune is still heard
+    // half a second on, and gone after the second; the driver is sent the cue's effect as before.
+    const auto fading = map_of(R"({"cues": {
+        "music.title": {"sources": [{"recording": "audio/title.wav", "loop": true}]},
+        "control.silence": {"when_recorded": "fade_out", "sources": [{"driver": "any", "effect": 240}]}},
+        "numbers": {"240": "control.silence"}})");
+    for (const bool by_number : {false, true}) {
+        SCOPED_TRACE(by_number ? "by its number" : "by its name");
+        noted driver;
+        audio::mixer mixed;
+        files game;
+        game.held["audio/title.wav"] = wav_of({1000});
+        audio::cue_player player(fading, driver);
+        player.play_recordings(mixed, game.reader());
+        player.set_music_off("control.silence");
+        player.play("music.title");
+        EXPECT_TRUE(mixed.music_playing());
+        if (by_number)
+            player.play_number(240);
+        else
+            player.play("control.silence");
+        const auto half = left(pull(mixed, 500, 1000));
+        EXPECT_TRUE(mixed.music_playing()) << "it fades, and is not cut";
+        EXPECT_GT(half.front(), half.back());
+        EXPECT_GT(half.back(), 0);
+        pull(mixed, 600, 1000);
+        EXPECT_FALSE(mixed.music_playing()) << "a second on, it is gone";
+        EXPECT_EQ(driver.played, (std::vector<std::pair<int, int>>{{240, 0}}));
+    }
+    // A silencing cue that does not say to fade cuts the tune at once, as before.
+    const auto cutting = map_of(R"({"cues": {
+        "music.title": {"sources": [{"recording": "audio/title.wav", "loop": true}]},
+        "control.silence": {"sources": [{"driver": "any", "effect": 2}]}}})");
+    noted driver;
+    audio::mixer mixed;
+    files game;
+    game.held["audio/title.wav"] = wav_of({1000});
+    audio::cue_player player(cutting, driver);
+    player.play_recordings(mixed, game.reader());
+    player.set_music_off("control.silence");
+    player.play("music.title");
+    player.play("control.silence");
+    EXPECT_FALSE(mixed.music_playing());
+}
+
+TEST(cue_player, the_screens_starting_afresh_silence_a_recorded_tune_as_the_music_off_cue_does) {
+    files game;
+    game.held["audio/title.wav"] = wav_of({1000});
+    // Fading, with nothing sent to the driver.
+    const auto fading = map_of(R"({"cues": {
+        "music.title": {"sources": [{"recording": "audio/title.wav", "loop": true}]},
+        "control.silence": {"when_recorded": "fade_out", "sources": [{"driver": "any", "effect": 240}]}}})");
+    {
+        noted driver;
+        audio::mixer mixed;
+        audio::cue_player player(fading, driver);
+        player.play_recordings(mixed, game.reader());
+        player.set_music_off("control.silence");
+        player.play("music.title");
+        player.silence_recorded_music();
+        pull(mixed, 500, 1000);
+        EXPECT_TRUE(mixed.music_playing());
+        pull(mixed, 600, 1000);
+        EXPECT_FALSE(mixed.music_playing());
+        EXPECT_TRUE(driver.played.empty());
+    }
+    // Cut, where the cue does not fade.
+    const auto cutting = map_of(R"({"cues": {
+        "music.title": {"sources": [{"recording": "audio/title.wav", "loop": true}]},
+        "control.silence": {"sources": [{"driver": "any", "effect": 2}]}}})");
+    {
+        noted driver;
+        audio::mixer mixed;
+        audio::cue_player player(cutting, driver);
+        player.play_recordings(mixed, game.reader());
+        player.set_music_off("control.silence");
+        player.play("music.title");
+        player.silence_recorded_music();
+        EXPECT_FALSE(mixed.music_playing());
+        EXPECT_TRUE(driver.played.empty());
+    }
+    // Nothing, where the game has no such cue or none is set.
+    const auto none = map_of(R"({"cues": {
+        "music.title": {"sources": [{"recording": "audio/title.wav", "loop": true}]}}})");
+    for (const bool set : {false, true}) {
+        noted driver;
+        audio::mixer mixed;
+        audio::cue_player player(none, driver);
+        player.play_recordings(mixed, game.reader());
+        if (set)
+            player.set_music_off("control.silence");
+        player.play("music.title");
+        player.silence_recorded_music();
+        EXPECT_TRUE(mixed.music_playing());
+    }
+}
+
 /// A WAV file of `channels` channels, each frame's samples `value`, at 1000 frames a second.
 core::byte_vector wav_of_channels(int channels, int frames, std::int16_t value) {
     core::byte_vector out;

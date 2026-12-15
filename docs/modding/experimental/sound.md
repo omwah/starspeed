@@ -158,7 +158,12 @@ when next asked for.
 Music and effects are two buses, which follow the Settings' *Music* and *Effects* switches. One tune plays at a time:
 a new one stops the last, whether it was a recording or the driver's (the game's `control.silence` stops a driver's
 tune). Asking for `control.silence` stops a recorded tune, and `control.stop` (or switching the sound off) stops
-every recording and any tune on the MT-32, whether or not the game's `cues.json` has those names.
+every recording and any tune on the MT-32, whether or not the game's `cues.json` has those names. A game whose
+`control.silence` says `"when_recorded": "fade_out"` has the tune faded out over a second instead, on the MT-32 too.
+Loading a game, or any other start afresh of the screens (the main menu from the pause, the title after an
+ending), does to a tune from a recording, a MIDI file or on the MT-32 what `control.silence` does, where the game's
+`cues.json` has it (stopped, or faded), so a tune of the screens left (a talk's, say) does not play on into the
+game loaded; nothing is sent to an original game's driver.
 
 A looping effect is stopped by nothing but a stop of everything, unless the program that started it asks for its
 voice to be stopped: the spindrive's hum is, and fades out over 30 milliseconds (a voice already fading out when

@@ -198,8 +198,18 @@ public:
     /// The player's music and effects switches, for recordings and MIDI (the driver has its own).
     void set_enabled(bool music, bool effects);
     /// The cue that silences the driver's tunes, sent when a recorded tune takes over from one.
-    /// Asking for it also stops a recorded tune, whether the map has it or not.
+    /// Asking for it also stops a recorded tune, whether the map has it or not; one the map gives
+    /// as a control cue with `"when_recorded": "fade_out"` fades the tune out over a second instead
+    /// (from a recording or MIDI file, and on the MT-32).
     void set_music_off(std::string name) { music_off_ = std::move(name); }
+    /// What asking for the music-off cue does to a tune from a recording, a MIDI file or on the
+    /// MT-32 (stopped, or faded as the cue says), sending nothing to the driver: for the screens
+    /// starting afresh (a game loaded, say), so that a tune of the screens left does not play on.
+    /// Nothing where no music-off cue is set or the map has none.
+    void silence_recorded_music() {
+        if (!music_off_.empty() && map_.find(music_off_))
+            stop_recordings_for(music_off_);
+    }
     /// The cue that stops everything: asking for it also stops every recording, whether the map
     /// has it or not.
     void set_stop(std::string name) { stop_ = std::move(name); }

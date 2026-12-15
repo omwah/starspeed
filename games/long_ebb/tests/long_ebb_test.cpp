@@ -48,6 +48,36 @@ namespace {
 using namespace starspeed;
 using namespace long_ebb_tests;
 
+/// The game's own cues over its own files, sounded into a mixer as the launcher sounds them (with
+/// its music-off and stop cues), for as long as it is kept.
+struct sounded {
+    struct no_driver final : audio::sound_driver {
+        void play(int, int) override {}
+        void stop() override {}
+        void tick() override {}
+    } driver;
+    audio::mixer mixed;
+    audio::cue_player player;
+    games::session& session;
+
+    explicit sounded(long_ebb_run& run)
+        : player(run.host->data().cues, driver), session(*run.session) {
+        player.play_recordings(mixed, [&run](std::string_view path) { return run.files.read(path); });
+        player.set_music_off("control.silence");
+        player.set_stop("control.stop");
+        session.set_sound(&player);
+    }
+    ~sounded() { session.set_sound(nullptr); }
+    sounded(const sounded&) = delete;
+    sounded& operator=(const sounded&) = delete;
+
+    /// Lets `seconds` of the sound be heard.
+    void hear(double seconds) {
+        std::vector<std::int16_t> out(2 * static_cast<std::size_t>(seconds * 22050));
+        mixed.render(out, 22050);
+    }
+};
+
 } // namespace
 
 TEST(long_ebb, names_its_module_and_the_picture_it_is_drawn_in) {
@@ -367,27 +397,60 @@ TEST(long_ebb, a_talk_plays_its_peoples_tune_and_fades_it_when_it_is_left) {
     }
     games::headless_run walk(*run.session);
     ASSERT_TRUE(through_the_title(walk));
-    // The game's own cues over its own files, sounded from here on (the title's tune is not playing).
-    struct no_driver final : audio::sound_driver {
-        void play(int, int) override {}
-        void stop() override {}
-        void tick() override {}
-    } driver;
-    audio::mixer mixed;
-    audio::cue_player player(run.host->data().cues, driver);
-    player.play_recordings(mixed, [&](std::string_view path) { return run.files.read(path); });
-    run.session->set_sound(&player);
-    EXPECT_FALSE(mixed.music_playing());
+    // The game's own cues over its own files, sounded from here on as the launcher sounds them (the
+    // title's tune is not playing).
+    sounded sound(run);
+    EXPECT_FALSE(sound.mixed.music_playing());
     ASSERT_TRUE(press(walk, "key:return"));
     ASSERT_EQ(walk.screen_name(), "talk") << "a new game opens the Warden's talk";
     walk.run_ticks(2);
-    EXPECT_TRUE(mixed.music_playing()) << "the Warden's tune plays in the talk";
+    EXPECT_TRUE(sound.mixed.music_playing()) << "the Warden's tune plays in the talk";
     ASSERT_TRUE(leave_the_talk(walk, *run.session));
-    // Left, the tune fades over a second.
-    std::vector<std::int16_t> out(2 * 22050 * 3 / 2);
-    mixed.render(out, 22050);
-    EXPECT_FALSE(mixed.music_playing()) << "the tune is faded out when the talk is left";
-    run.session->set_sound(nullptr);
+    // Left, the tune fades over a second: still heard half a second on, gone after it.
+    sound.hear(0.5);
+    EXPECT_TRUE(sound.mixed.music_playing()) << "the tune fades, and is not cut";
+    sound.hear(0.6);
+    EXPECT_FALSE(sound.mixed.music_playing()) << "the tune is faded out when the talk is left";
+}
+
+TEST(long_ebb, a_game_loaded_from_a_talk_fades_the_talks_tune) {
+    SKIP_WITHOUT_LARGE_FILES();
+    long_ebb_run run(fresh_dir("starspeed_long_ebb_talk_tune_load"));
+    ASSERT_TRUE(run.start());
+    std::vector<std::string> warnings;
+    ASSERT_TRUE(games::pack::read_pack_cues(run.files, run.host->data_to_set(), warnings));
+    games::headless_run walk(*run.session);
+    ASSERT_TRUE(through_the_title(walk));
+    sounded sound(run);
+    ASSERT_TRUE(press(walk, "key:return"));
+    ASSERT_EQ(walk.screen_name(), "talk");
+    ASSERT_TRUE(leave_the_talk(walk, *run.session));
+    ASSERT_EQ(walk.screen_name(), "cockpit");
+    sound.hear(1.2);
+    ASSERT_FALSE(sound.mixed.music_playing());
+    // A game saved at the cockpit, then the Warden's talk again, and that game loaded from it with
+    // the load key: the talk is not left by its own way out.
+    ASSERT_TRUE(run.game->save_to(run.game->save_file_named("cockpit")));
+    run.session->screens().apply(games::ui::screen_action::push(run.game->meet(5, 1)));
+    walk.run_ticks(30);
+    ASSERT_EQ(walk.screen_name(), "talk");
+    EXPECT_TRUE(sound.mixed.music_playing()) << "the Warden's tune plays in the talk";
+    walk.feed(key("key:left_alt", true));
+    walk.run_ticks(1);
+    press(walk, "key:l");
+    walk.feed(key("key:left_alt", false));
+    walk.run_ticks(6);
+    ASSERT_EQ(walk.screen_name(), "file_dialog");
+    for (const char c : std::string("cockpit"))
+        press(walk, ("key:" + std::string(1, c)).c_str());
+    press(walk, "key:return");
+    walk.run_ticks(8);
+    ASSERT_EQ(walk.screen_name(), "cockpit") << "the game is loaded";
+    // The talk's tune fades as the game is loaded, as when the talk is left.
+    sound.hear(0.5);
+    EXPECT_TRUE(sound.mixed.music_playing()) << "the tune fades, and is not cut";
+    sound.hear(0.6);
+    EXPECT_FALSE(sound.mixed.music_playing()) << "the talk's tune does not play on in the game loaded";
 }
 
 TEST(long_ebb, its_general_midi_bank_plays_every_program_the_kit_and_the_ebb_instruments) {

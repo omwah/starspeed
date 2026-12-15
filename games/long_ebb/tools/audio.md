@@ -266,7 +266,10 @@ exactly one pass of its MT-32 file. Peaks after the gain: -9.3 to -12.5 dB.
 its length, holds each General MIDI file to the same length and plays it on the game's bank (it is not silent),
 and holds the cues' order (MT-32, recording, bank) and `length_ticks`. `long_ebb.a_talk_plays_its_peoples_tune_and_fades_it_when_it_is_left`
 holds each people's `talk_tune` to its own cue, opens a new game's talk with the Warden with the game's cues
-sounding (the title's tune not playing), finds a tune playing, leaves the talk and finds it faded out. The pack
+sounding as the launcher sounds them (the title's tune not playing), finds a tune playing, leaves the talk and finds
+it still heard half a second on and gone after the second; `long_ebb.a_game_loaded_from_a_talk_fades_the_talks_tune`
+loads a game saved at the cockpit from the Warden's talk with the load key and finds the talk's tune faded the
+same way. The pack
 checker reads the MT-32 files as well.
 
 **Not known.** Nobody has heard any of it in the game: how the pieces sound, on the MT-32 or from the recordings;
@@ -463,7 +466,8 @@ writes `cues.json` from it with the program's names):
   and the species' number), `cues_merge.py` adds those numbers and 240 for `control.silence` to `numbers`, and
   `control.silence` fades the tune out over a second (`"when_recorded": "fade_out"`; its one source, a driver's
   effect 240, plays nothing in this game, which has no original driver, and is there for the number). The ending
-  and the ship viewer ask for `control.silence` by name as they end, and so fade their tune too.
+  and the ship viewer ask for `control.silence` by name as they end, and so fade their tune too; and a game loaded
+  (from a talk, say), or the main menu chosen, fades a tune playing as `control.silence` does.
 - `music.ending.won` is a closing tune of 2,800 ticks (40 s at 70 ticks a second, bar 27 or so of the tune), each
   source with its `length_ticks`.
 - The fight and the trade, as before the redesign (each cue keeps its priority and volume): `effect.fight.lance` (the

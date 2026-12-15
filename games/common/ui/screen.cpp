@@ -5,7 +5,13 @@ namespace starspeed::games::ui {
 bool screen_stack::update(screen_context& ctx) {
     if (screens_.empty())
         return false;
-    return apply(screens_.back()->update(ctx));
+    auto action = screens_.back()->update(ctx);
+    // (The screens starting afresh, a game loaded among them: a tune the game plays from a
+    // recording, a MIDI file or on the MT-32 is silenced as its music-off cue says, so that a tune
+    // of the screens left, a talk's say, does not play on. The driver is not sent anything.)
+    if (action.what == screen_action::kind::restart && ctx.sound)
+        ctx.sound->silence_recorded_music();
+    return apply(std::move(action));
 }
 
 bool screen_stack::apply(screen_action action) {

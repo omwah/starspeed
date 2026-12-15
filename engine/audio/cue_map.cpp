@@ -460,9 +460,18 @@ void cue_player::stop_recordings_for(std::string_view name) {
             mixer_->stop_all();
         closing_left_.reset();
     } else if (!music_off_.empty() && name == music_off_) {
-        stop_mt32_tune();
-        if (mixer_)
-            mixer_->stop_music();
+        // (A music-off cue that says to fade fades the tune over a second, on the MT-32 as from a
+        // recording or MIDI file; any other cuts it at once.)
+        const auto* off = map_.find(music_off_);
+        if (off && off->kind == cue_class::control && off->when_recorded == cue::follow::fade_out) {
+            fade_mt32_tune();
+            if (mixer_)
+                mixer_->fade_music(1.0);
+        } else {
+            stop_mt32_tune();
+            if (mixer_)
+                mixer_->stop_music();
+        }
         closing_left_.reset();
     }
 }
