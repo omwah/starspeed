@@ -2,20 +2,25 @@
   "soundfont": "music/ebb.sf2",
   "cues": {
     "music.title": {"volume": 0.9, "sources": [
-      {"midi": "music/ebb.mid", "loop": true},
-      {"recording": "audio/ebb.wav", "loop": true}]},
+      {"mt32": "music/title_mt32.mid", "loop": true, "length_ticks": 3360},
+      {"recording": "audio/title_gm.ogg", "loop": true, "length_ticks": 3360},
+      {"midi": "music/title_gm.mid", "loop": true, "length_ticks": 3360}]},
     "music.talk.vellid": {"volume": 0.7, "sources": [
-      {"midi": "music/ebb.mid", "loop": true},
-      {"recording": "audio/ebb.wav", "loop": true}]},
+      {"mt32": "music/talk_vellid_mt32.mid", "loop": true, "length_ticks": 3911},
+      {"recording": "audio/talk_vellid_gm.ogg", "loop": true, "length_ticks": 3911},
+      {"midi": "music/talk_vellid_gm.mid", "loop": true, "length_ticks": 3911}]},
     "music.talk.orrow": {"volume": 0.7, "sources": [
-      {"midi": "music/ebb.mid", "loop": true},
-      {"recording": "audio/ebb.wav", "loop": true}]},
+      {"mt32": "music/talk_orrow_mt32.mid", "loop": true, "length_ticks": 3819},
+      {"recording": "audio/talk_orrow_gm.ogg", "loop": true, "length_ticks": 3819},
+      {"midi": "music/talk_orrow_gm.mid", "loop": true, "length_ticks": 3819}]},
     "music.talk.sesh": {"volume": 0.7, "sources": [
-      {"midi": "music/ebb.mid", "loop": true},
-      {"recording": "audio/ebb.wav", "loop": true}]},
+      {"mt32": "music/talk_sesh_mt32.mid", "loop": true, "length_ticks": 3601},
+      {"recording": "audio/talk_sesh_gm.ogg", "loop": true, "length_ticks": 3601},
+      {"midi": "music/talk_sesh_gm.mid", "loop": true, "length_ticks": 3601}]},
     "music.talk.warden": {"volume": 0.7, "sources": [
-      {"midi": "music/ebb.mid", "loop": true},
-      {"recording": "audio/ebb.wav", "loop": true}]},
+      {"mt32": "music/talk_warden_mt32.mid", "loop": true, "length_ticks": 4801},
+      {"recording": "audio/talk_warden_gm.ogg", "loop": true, "length_ticks": 4801},
+      {"midi": "music/talk_warden_gm.mid", "loop": true, "length_ticks": 4801}]},
     "music.ending.won": {"closing": true, "volume": 0.9, "sources": [
       {"midi": "music/ebb.mid", "length_ticks": 2800},
       {"recording": "audio/ebb.wav", "length_ticks": 2800}]},

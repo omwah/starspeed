@@ -1,19 +1,20 @@
 {
   "species": [
     {"number": 2, "name": "vellid", "hailable": true, "refuses_combat": "forbids", "fight": "ebb_kites",
-     "presentation": {"fleet_files": ["kites"]}, "takes_no_system": true,
+     "presentation": {"fleet_files": ["kites"], "talk_tune": 242}, "takes_no_system": true,
      "attacks": {"1": {"what": "never"}},
      "starting_record": {"standing": 4}},
     {"number": 3, "name": "orrow", "hailable": true, "warrior": true, "hits": "breaks", "fight": "ebb_hammers",
-     "presentation": {"fleet_files": ["hammers"]}, "takes_no_system": true,
+     "presentation": {"fleet_files": ["hammers"], "talk_tune": 243}, "takes_no_system": true,
      "attacks": {"1": {"what": "standing", "field": "standing", "test": "at_least", "value": 14}},
      "starting_record": {"standing": 16}},
     {"number": 4, "name": "sesh", "hailable": true, "hits": "upsets", "fight": "ebb_skiffs",
-     "presentation": {"fleet_files": ["skiffs"]}, "takes_no_system": true,
+     "presentation": {"fleet_files": ["skiffs"], "talk_tune": 244}, "takes_no_system": true,
      "attacks": {"1": {"what": "standing", "field": "standing", "test": "at_least", "value": 6,
                        "chance": {"mask": 1, "accept": [0]}}},
      "starting_record": {"standing": 10}},
     {"number": 5, "name": "warden", "never_met_on_journeys": true, "refuses_combat": "forbids",
+     "presentation": {"talk_tune": 245},
      "attacks": {"1": {"what": "never"}},
      "starting_record": {"standing": 0}}
   ]

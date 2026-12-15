@@ -7,9 +7,11 @@ instruments on bank 1 and a General MIDI bank on banks 0 and 128, cut down from 
 `tools/sfx_design/` and rendered with the sound-effects skill (owoevan-dev/sfx-skill, 0.5.0): most of each is
 synthesis (oscillators, FM, noise, struck modes, filters, envelopes), and some layer field recordings under the
 synthesis, all of them CC0 recordings of FSD50K from Freesound (see *The recordings* below for which, and in which
-effects). All of it is CC0 1.0 but the SoundFont, which is under MS Basic's MIT licence (`LICENSE-MS-BASIC.md`,
-`LICENSE`). The files and their hashes are in `ledger/audio.toml`, which names each effect's
-recordings too.
+effects). The composed music, the title theme and the four peoples' talk themes, is written for the Roland MT-32
+outside this repository and brought in by `tools/music_import.py` (see *The composed music* below). All of it is
+CC0 1.0 but the SoundFont and the composed pieces' recordings, which are under MS Basic's MIT licence
+(`LICENSE-MS-BASIC.md`, `LICENSE`). The files and their hashes are in `ledger/audio.toml`, which names each
+effect's recordings and each piece's origin too.
 
 ## Rebuilding
 
@@ -20,6 +22,7 @@ From this game's directory:
     python3 tools/gm_bank.py --source "$MS_BASIC"      # music/ebb.sf2 ($MS_BASIC: the source, see *The bank*)
     python3 tools/tune.py                     # music/ebb.mid
     python3 tools/tune.py --render            # audio/ebb.wav
+    python3 tools/music_import.py             # the composed pieces, from their folders (The composed music)
     python3 tools/tune.py --check             # the tune's rules and note counts
     python3 tools/gm_bank.py --check          # the bank against a careful reader's rules
     python3 tools/check_levels.py             # measures audio/*.wav and checks form, loudness and the drive's joins
@@ -207,6 +210,70 @@ in a game that has `effect.drive.run`:
 - All three voices strike their keys about equally hard (80 to 92 of 127). The balance of the voices and the
   loudness of the whole are in the bank's samples (`level` in `bank.py`), because players differ in how they turn
   key strength and a bank's attenuation into loudness.
+- Since the composed pieces came in, the tune is heard only in the three endings (`music.ending.outcome_1` to `_3`),
+  which have no pieces of their own yet.
+
+## The composed music
+
+Original music for this game, written note by note for the Roland MT-32 with the music-production skill and an
+MT-32 plugin of it, each piece in a working folder of its own outside this repository (by default
+`~/Devel/long_ebb_music/<folder>`, a Git repository each, with its score script, notes, review answers and builds).
+The General MIDI version of each piece is derived from the MT-32 file's notes (programs and drums mapped to General
+MIDI, written with sparse drums, or none, for a bank like this game's), and recorded on MuseScore's MS Basic bank
+with FluidSynth 2.4.8. The pieces in the game are each folder's current deliverables, approved by the owner or not:
+
+| Piece | Cue | Folder | Version | Length | `length_ticks` | Files here |
+|---|---|---|---|---|---|---|
+| title theme | `music.title` | `title` | v4 | 48.000 s | 3360 | `music/title_mt32.mid`, `music/title_gm.mid`, `audio/title_gm.ogg` |
+| the Vellid's talk | `music.talk.vellid` | `talk_vellid` | v1 | 55.862 s | 3911 | `music/talk_vellid_mt32.mid`, `music/talk_vellid_gm.mid`, `audio/talk_vellid_gm.ogg` |
+| the Orrow's talk | `music.talk.orrow` | `talk_orrow` | v2 | 54.545 s | 3819 | `music/talk_orrow_mt32.mid`, `music/talk_orrow_gm.mid`, `audio/talk_orrow_gm.ogg` |
+| the Sesh's talk | `music.talk.sesh` | `talk_sesh` | v2 | 51.429 s | 3601 | `music/talk_sesh_mt32.mid`, `music/talk_sesh_gm.mid`, `audio/talk_sesh_gm.ogg` |
+| the Warden's talk | `music.talk.warden` | `talk_warden` | v2 | 68.571 s | 4801 | `music/talk_warden_mt32.mid`, `music/talk_warden_gm.mid`, `audio/talk_warden_gm.ogg` |
+
+How each piece is made, and why, is in its folder's `NOTES.md`; the four-note figure the title states, and the
+endings are to quote, in the folders' `FIGURE.md`. Not composed yet: the three endings (on the placeholder tune) and
+the flight and fight music (no cues).
+
+**Bringing a piece in.** `python3 tools/music_import.py [piece ...]` (`--from DIR`, or `$LONG_EBB_MUSIC`, for
+another place; `--list` says what each piece is and its `length_ticks`) copies the MT-32 and General MIDI files of
+each folder's `out/` byte for byte and makes the recording from the General MIDI render there. After a new version
+of a piece is built in its folder, that one command brings it in; then, if its length changed, its `length_ticks`
+in `tools/cues.fragment.json` (and `python3 tools/cues_merge.py`), and the ledgers (`python3
+tools/check_ledger_audio.py --update`, `python3 tools/assets_ledger.py`). The script only reads the folders, and
+reads nothing in them but those three files of each piece: the folders stay as they are, to be worked on and
+built again. It needs numpy and ffmpeg with libvorbis; the same inputs give the same bytes (checked: two runs gave
+the same files).
+
+**What ships, and what does not.** The MT-32 files are the cues' first source: the game plays them on its emulated
+MT-32 when the player has chosen it and has the ROMs, which are the player's own and are in no pack. The renders
+made on the MT-32 in the folders (`*_mt32_v107.wav`, `*_mt32_v207.wav`) are made with Roland's ROMs and are never
+copied here; nothing here needs the ROMs. The recording, the second source, is the General MIDI render on MS Basic,
+so it is under MS Basic's MIT licence (`LICENSE-MS-BASIC.md`); the MIDI files are CC0 1.0.
+
+**The recordings.** The render on MS Basic runs on past the piece's end until every note has died away (2 to 10 s
+more), and FluidSynth's default gain leaves it quiet (-32 to -34.5 LUFS). `music_import.py` cuts it to exactly one
+pass (the MT-32 file's length: its tempo and the end of its longest track), lays what rang on past the end over the
+start, as a second pass hears the first's last notes, so that the recording loops without a step, and turns it to
+the loudness of the same piece on the MT-32 (`LOUDNESS` in the script: the one-pass render on the 1.07 control
+ROM, measured with ffmpeg's ebur128: title -23.0, Vellid -25.9, Orrow -26.8, Sesh -26.2, Warden -26.2 LUFS), so that
+the cue's volume means the same on both devices, and the music sits 5 to 9 dB under the effects (-18 LUFS) before
+the cue volumes (0.9 and 0.7) and the player's sliders. It is encoded as Ogg Vorbis (quality 5, 44,100 Hz, stereo):
+the five are 4.5 MB, against 54 MB as WAV; the game decodes Ogg Vorbis to the frame, and the test
+`long_ebb.each_composed_piece_plays_on_the_mt32_then_from_its_recording_then_on_the_bank` holds each recording to
+exactly one pass of its MT-32 file. Peaks after the gain: -9.3 to -12.5 dB.
+
+**Proved by the tests.** That test also reads each MT-32 file as the game does (no ROM is needed for that) and holds
+its length, holds each General MIDI file to the same length and plays it on the game's bank (it is not silent),
+and holds the cues' order (MT-32, recording, bank) and `length_ticks`. `long_ebb.a_talk_plays_its_peoples_tune_and_fades_it_when_it_is_left`
+holds each people's `talk_tune` to its own cue, opens a new game's talk with the Warden with the game's cues
+sounding (the title's tune not playing), finds a tune playing, leaves the talk and finds it faded out. The pack
+checker reads the MT-32 files as well.
+
+**Not known.** Nobody has heard any of it in the game: how the pieces sound, on the MT-32 or from the recordings;
+whether the General MIDI files sound right on this game's cut-down bank (the folders rendered them on the whole MS
+Basic only; this bank keeps one velocity layer, fewer samples and a sparse kit, and the Orrow's cowbell is a ride
+here as there); the seams of the recordings by ear (measured: the step from each recording's last frame to its first is
+smaller than the 99.9th percentile of the steps inside it, in both channels); and the level of the music against the effects in play.
 
 ## The bank (`music/ebb.sf2`, 24,875,526 bytes)
 
@@ -384,8 +451,19 @@ within 0.5 dB, and their loudness over time correlates at 0.985.
 A fragment for the game's `cues.json`, of the form in `docs/modding/experimental/sound.md` (`tools/cues_merge.py`
 writes `cues.json` from it with the program's names):
 
-- `music.title` and `music.talk.<species>` (vellid, orrow, sesh, warden) play `music/ebb.mid` on the bank first and
-  `audio/ebb.wav` second, looping. The talk tune is turned down (0.7) so it sits under reading.
+- `music.title` and `music.talk.<species>` (vellid, orrow, sesh, warden) play their composed pieces (*The composed
+  music*), looping: the MT-32 file first (`music/<piece>_mt32.mid`, heard only when the player has chosen the MT-32
+  and its ROMs loaded), then the recording (`audio/<piece>_gm.ogg`), then the General MIDI file on the bank
+  (`music/<piece>_gm.mid`); each source gives the piece's length in ticks (`length_ticks`, one pass, which the game
+  reads only for a closing tune). The talk tunes are turned down (0.7) so they sit under reading; the title plays at
+  0.9.
+- A talk asks for its tune by number, and for the silence by number when it is left (the program's conversation
+  takes the tune from the species' `talk_tune`, and the silence from `control.silence`'s effect number): so
+  `species.json` gives each people a `talk_tune` (242 the Vellid, 243 the Orrow, 244 the Sesh, 245 the Warden: 240
+  and the species' number), `cues_merge.py` adds those numbers and 240 for `control.silence` to `numbers`, and
+  `control.silence` fades the tune out over a second (`"when_recorded": "fade_out"`; its one source, a driver's
+  effect 240, plays nothing in this game, which has no original driver, and is there for the number). The ending
+  and the ship viewer ask for `control.silence` by name as they end, and so fade their tune too.
 - `music.ending.won` is a closing tune of 2,800 ticks (40 s at 70 ticks a second, bar 27 or so of the tune), each
   source with its `length_ticks`.
 - The fight and the trade, as before the redesign (each cue keeps its priority and volume): `effect.fight.lance` (the

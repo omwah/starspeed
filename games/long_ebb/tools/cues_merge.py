@@ -40,12 +40,24 @@ NUMBERS = {
     "9": "effect.cockpit.explosion",
     "10": "effect.fight.bump",
     "15": "effect.fight.bump_heavy",
+    # A talk plays its people's tune by number, and the silence by number when it is left (the program
+    # takes the tune from the species' `talk_tune` in species.json, 240 and the species' number, and
+    # the silence from the effect number of `control.silence`'s driver source): numbers no fight sends.
+    "240": "control.silence",
+    "242": "music.talk.vellid",
+    "243": "music.talk.orrow",
+    "244": "music.talk.sesh",
+    "245": "music.talk.warden",
 }
 
 # Cues the program asks for that the fragment has no sound for under that name: the blow on the tug is
 # heard both as a hit and as a part lost (the second is the fragment's own `system_damaged`).
 EXTRA = {
     "effect.cockpit.hit": {"priority": 4, "volume": 0.6, "sources": [{"recording": "audio/hit_taken.wav"}]},
+    # The end of a talk (and of the ending, and of the ship viewer): the tune fades out over a second,
+    # on the MT-32 as from a recording or MIDI file. The driver source plays nothing in this game (it has
+    # no original driver); it is there for its number, by which a talk asks for the silence.
+    "control.silence": {"when_recorded": "fade_out", "sources": [{"driver": "any", "effect": 240}]},
 }
 
 

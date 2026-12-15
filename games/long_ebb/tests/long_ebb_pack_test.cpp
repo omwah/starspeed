@@ -68,10 +68,14 @@ bool is_art_or_audio(const std::string& path, const std::vector<rule>& rules) {
 }
 
 /// The licence a file of the game must be under: CC0 1.0, but the General MIDI bank, cut down from
-/// MuseScore's MS Basic, keeps that bank's MIT licence (see the game's LICENSE). The ledger allows both,
-/// so this is what holds MIT to that one file.
+/// MuseScore's MS Basic, keeps that bank's MIT licence (see the game's LICENSE), and so do the composed
+/// pieces' recordings, played on MS Basic's samples. The ledger allows both, so this is what holds MIT
+/// to those files.
 std::string licence_for(const std::string& path) {
-    return path == "music/ebb.sf2" ? "MIT" : "CC0-1.0";
+    constexpr std::string_view mit[] = {"music/ebb.sf2",           "audio/title_gm.ogg",
+                                        "audio/talk_vellid_gm.ogg", "audio/talk_orrow_gm.ogg",
+                                        "audio/talk_sesh_gm.ogg",   "audio/talk_warden_gm.ogg"};
+    return std::ranges::find(mit, path) != std::end(mit) ? "MIT" : "CC0-1.0";
 }
 
 /// What the provenance check says of the art and audio in `dir` against `ledger`: its problems but the
@@ -178,7 +182,8 @@ TEST(long_ebb_pack, asks_of_a_ledger_the_art_and_audio_and_not_the_other_files) 
         return p.file == "README.md" && p.what == "the ledger lists this file, and it is not art or audio";
     })) << told(found);
 
-    // MIT, though the ledger allows it, is the General MIDI bank's alone: on any other file it is told,
+    // MIT, though the ledger allows it, is the General MIDI bank's (and its recordings'): on any
+    // other file it is told,
     // and so is the bank under another licence.
     const std::string both = "[ledger]\nversion = 1\nallowed = [\"CC0-1.0\", \"MIT\"]\n";
     write(dir / "tools/art_and_audio.toml", "[[rule]]\ndirectory = \"pictures\"\nextensions = [\".png\"]\n"

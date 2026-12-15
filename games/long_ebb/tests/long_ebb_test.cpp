@@ -4,7 +4,9 @@
 #include "audio/cue_map.h"
 #include "audio/midi_render.h"
 #include "audio/mixer.h"
+#include "audio/mt32_music.h"
 #include "audio/soundfont_check.h"
+#include "formats/modern/audio_read.h"
 #include "formats/modern/midi.h"
 #include "formats/modern/midi_read.h"
 #include "games/builtin_modules.h"
@@ -27,6 +29,7 @@
 #include "vfs/vfs.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
@@ -37,6 +40,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -261,6 +265,129 @@ TEST(long_ebb, plays_its_tune_at_the_title_from_its_own_files) {
     // A craft's blasters (3) and the tug's gun (6) are two sounds.
     EXPECT_EQ(recording_of(3), "audio/blaster.wav");
     EXPECT_EQ(recording_of(6), "audio/lance.wav");
+}
+
+TEST(long_ebb, each_composed_piece_plays_on_the_mt32_then_from_its_recording_then_on_the_bank) {
+    SKIP_WITHOUT_LARGE_FILES();
+    vfs::vfs files;
+    auto source = vfs::directory_source::open(game_dir);
+    ASSERT_TRUE(source);
+    files.mount("pack", std::move(*source));
+    games::hooks::game_data data;
+    std::vector<std::string> warnings;
+    ASSERT_TRUE(games::pack::read_pack_cues(files, data, warnings));
+    // Each piece: its cue, its files' name, how long one pass lasts (tools/music_import.py --list) and
+    // the ticks its sources give.
+    struct piece {
+        const char* cue;
+        const char* name;
+        double seconds;
+        std::uint32_t ticks;
+    };
+    constexpr piece pieces[] = {{"music.title", "title", 48.0, 3360},
+                                {"music.talk.vellid", "talk_vellid", 55.862069, 3911},
+                                {"music.talk.orrow", "talk_orrow", 54.545455, 3819},
+                                {"music.talk.sesh", "talk_sesh", 51.428571, 3601},
+                                {"music.talk.warden", "talk_warden", 68.571429, 4801}};
+    for (const auto& p : pieces) {
+        SCOPED_TRACE(p.cue);
+        const auto* cue = data.cues.find(p.cue);
+        ASSERT_TRUE(cue);
+        ASSERT_EQ(cue->sources.size(), 3u);
+        const auto* mt32 = std::get_if<audio::mt32_source>(&cue->sources[0]);
+        const auto* recording = std::get_if<audio::recording_source>(&cue->sources[1]);
+        const auto* midi = std::get_if<audio::midi_source>(&cue->sources[2]);
+        ASSERT_TRUE(mt32 && recording && midi) << "the MT-32, then the recording, then the bank";
+        const std::string name = p.name;
+        EXPECT_EQ(mt32->file, "music/" + name + "_mt32.mid");
+        EXPECT_EQ(recording->file, "audio/" + name + "_gm.ogg");
+        EXPECT_EQ(midi->file, "music/" + name + "_gm.mid");
+        EXPECT_TRUE(mt32->loop && recording->loop && midi->loop);
+        EXPECT_EQ(mt32->length_ticks, p.ticks);
+        EXPECT_EQ(recording->length_ticks, p.ticks);
+        EXPECT_EQ(midi->length_ticks, p.ticks);
+        // The MT-32 file is read as the game reads it (no ROM is needed for that) and lasts one pass.
+        const auto mt32_bytes = files.read(mt32->file);
+        ASSERT_TRUE(mt32_bytes);
+        const auto mt32_file = formats::decode_midi(*mt32_bytes);
+        ASSERT_TRUE(mt32_file);
+        const auto song = audio::mt32_song::make(*mt32_file);
+        ASSERT_TRUE(song);
+        EXPECT_NEAR(static_cast<double>(song->length()) / 1e9, p.seconds, 0.001);
+        EXPECT_EQ(song->facts().foreign_system, 0u);
+        // The recording is exactly one pass of the MT-32 file, so that it loops in time with the music:
+        // 44,100 frames a second, in stereo.
+        const auto ogg = files.read(recording->file);
+        ASSERT_TRUE(ogg);
+        const auto clip = formats::decode_audio(*ogg);
+        ASSERT_TRUE(clip);
+        EXPECT_EQ(clip->rate, 44100);
+        EXPECT_EQ(clip->channels, 2);
+        EXPECT_EQ(static_cast<double>(clip->frames()),
+                  std::round(static_cast<double>(song->length()) * 44100 / 1e9));
+        // The General MIDI file is as long, and plays on the game's bank.
+        const auto gm_bytes = files.read(midi->file);
+        ASSERT_TRUE(gm_bytes);
+        const auto gm = formats::decode_midi(*gm_bytes);
+        ASSERT_TRUE(gm);
+        const auto gm_song = audio::mt32_song::make(*gm);
+        ASSERT_TRUE(gm_song);
+        EXPECT_EQ(gm_song->length(), song->length());
+        const auto bank = files.read("music/ebb.sf2");
+        ASSERT_TRUE(bank);
+        const auto played = audio::render_midi(*gm, *bank, 22050);
+        ASSERT_TRUE(played);
+        EXPECT_TRUE(std::ranges::any_of(played->samples, [](std::int16_t s) { return s != 0; }));
+    }
+    // A talk asks for its people's tune by the number in species.json, and for the silence by the
+    // number of control.silence's source, which fades the tune out.
+    const auto* silence = data.cues.find("control.silence");
+    ASSERT_TRUE(silence);
+    EXPECT_EQ(silence->when_recorded, audio::cue::follow::fade_out);
+    ASSERT_NE(silence->effect, 0);
+    EXPECT_EQ(data.cues.by_number(silence->effect), silence);
+}
+
+TEST(long_ebb, a_talk_plays_its_peoples_tune_and_fades_it_when_it_is_left) {
+    SKIP_WITHOUT_LARGE_FILES();
+    long_ebb_run run(fresh_dir("starspeed_long_ebb_talk_tune"));
+    ASSERT_TRUE(run.start());
+    // (The game's cues in its data, as the launcher reads them.)
+    std::vector<std::string> warnings;
+    ASSERT_TRUE(games::pack::read_pack_cues(run.files, run.host->data_to_set(), warnings));
+    EXPECT_TRUE(warnings.empty());
+    // Each people's talk tune names its own cue.
+    for (const auto& [species, name] : {std::pair{2, "vellid"}, std::pair{3, "orrow"}, std::pair{4, "sesh"},
+                                        std::pair{5, "warden"}}) {
+        const auto* traits = run.host->data().traits(species);
+        ASSERT_TRUE(traits && traits->presentation.talk_tune) << name;
+        const auto* cue = run.host->data().cues.by_number(*traits->presentation.talk_tune);
+        ASSERT_TRUE(cue) << name;
+        EXPECT_EQ(cue->name, std::string("music.talk.") + name);
+    }
+    games::headless_run walk(*run.session);
+    ASSERT_TRUE(through_the_title(walk));
+    // The game's own cues over its own files, sounded from here on (the title's tune is not playing).
+    struct no_driver final : audio::sound_driver {
+        void play(int, int) override {}
+        void stop() override {}
+        void tick() override {}
+    } driver;
+    audio::mixer mixed;
+    audio::cue_player player(run.host->data().cues, driver);
+    player.play_recordings(mixed, [&](std::string_view path) { return run.files.read(path); });
+    run.session->set_sound(&player);
+    EXPECT_FALSE(mixed.music_playing());
+    ASSERT_TRUE(press(walk, "key:return"));
+    ASSERT_EQ(walk.screen_name(), "talk") << "a new game opens the Warden's talk";
+    walk.run_ticks(2);
+    EXPECT_TRUE(mixed.music_playing()) << "the Warden's tune plays in the talk";
+    ASSERT_TRUE(leave_the_talk(walk, *run.session));
+    // Left, the tune fades over a second.
+    std::vector<std::int16_t> out(2 * 22050 * 3 / 2);
+    mixed.render(out, 22050);
+    EXPECT_FALSE(mixed.music_playing()) << "the tune is faded out when the talk is left";
+    run.session->set_sound(nullptr);
 }
 
 TEST(long_ebb, its_general_midi_bank_plays_every_program_the_kit_and_the_ebb_instruments) {

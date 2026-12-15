@@ -26,9 +26,9 @@ directory = "models"            # the ships and stations (the .json tables there
 extensions = [".glb"]
 
 [[rule]]
-directory = "audio"             # the sounds
-extensions = [".wav"]
+directory = "audio"             # the sounds, and the composed pieces' recordings
+extensions = [".wav", ".ogg"]
 
 [[rule]]
-directory = "music"             # the tune and the sound bank it is played on
+directory = "music"             # the tunes (MIDI files for the bank and the MT-32) and the sound bank
 extensions = [".mid", ".sf2"]

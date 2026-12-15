@@ -34,7 +34,7 @@ import art_and_audio  # noqa: E402
 
 ROOT = os.path.dirname(HERE)
 LEDGER = "ASSETS.toml"
-ALLOWED = ["CC0-1.0", "MIT"]  # (MIT: only the General MIDI bank, music/ebb.sf2; see LICENSE)
+ALLOWED = ["CC0-1.0", "MIT"]  # (MIT: the General MIDI bank, music/ebb.sf2, and the recordings on its samples; see LICENSE)
 
 
 def digest(path):
@@ -74,6 +74,7 @@ def text():
         seed, licence = entry.get("seed"), entry["licence"]
         # (The recordings a file layers, credited as comments: the provenance form refuses any key of its own.)
         lines += ["# recording: %s" % credit for credit in entry.get("recordings", [])]
+        lines += ["# origin: %s" % origin for origin in entry.get("origin", [])]
         lines += ["[[file]]", "path = %s" % json.dumps(path), "generator = %s" % json.dumps(generator)]
         if command:
             lines.append("command = %s" % json.dumps(command))

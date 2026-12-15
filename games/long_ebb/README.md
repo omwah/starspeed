@@ -451,10 +451,13 @@ the provenance part of the second, and start the game headless to its menu and i
 
 Everything in this directory that is not program code (words, numbers and tables, pictures, models, fonts, sounds,
 music, and the stroke, note and colour data the scripts read) is dedicated to the public domain under CC0 1.0: see
-`LICENSE`. One file is not: the SoundFont `music/ebb.sf2`, whose General MIDI instruments are cut down by
+`LICENSE`. Some files are not: the SoundFont `music/ebb.sf2`, whose General MIDI instruments are cut down by
 `tools/gm_bank.py` from MuseScore's "MS Basic" bank (after FluidR3Mono and FluidR3, by Frank Wen, Michael Cowgill and
 S. Christian Collins) and keep its MIT licence; its notices are in `LICENSE-MS-BASIC.md`, which goes with every copy,
-and `LICENSE` says what was changed. The C++ module, its tests and the Python scripts have the repository's licence. Every other file is written
+and `LICENSE` says what was changed. The recordings of the composed pieces (`audio/*_gm.ogg`) are their General MIDI
+files played on MS Basic's samples and are under the same MIT licence and notices. The pieces themselves (the
+MT-32 and General MIDI files, `music/*_mt32.mid` and `music/*_gm.mid`) are original music written for this game
+(see [the composed music](tools/audio.md#the-composed-music)) and are CC0 1.0 like the rest. The C++ module, its tests and the Python scripts have the repository's licence. Every other file is written
 by hand or made by a script of `tools/` from numbers in that script (the letters are drawn from the game's own
 stroke lists, and their soft edges are computed from them: no typeface is used, so there is no font licence to
 record), but for some of the sound effects, which layer short stretches of field recordings under synthesis: their
@@ -465,7 +468,7 @@ the audio**: each picture, scene, font atlas, model, sound and piece of music wi
 recordings a `# recording:` line naming each, with its author. Nothing else is in it: tests, tools,
 documents, layouts, rules, words and scripts are neither listed nor hashed, so editing one of them does not make the
 ledger stale. Which files are art or audio is one table, `tools/art_and_audio.toml` (a directory and the extensions of
-its art): `pictures/`, `scenes/` and `fonts/` `*.png`, `models/*.glb`, `audio/*.wav`, `music/*.mid` and `*.sf2`. The
+its art): `pictures/`, `scenes/` and `fonts/` `*.png`, `models/*.glb`, `audio/*.wav` and `*.ogg`, `music/*.mid` and `*.sf2`. The
 ledger's scripts and the unit test read that table, and a file of a new kind of art is added there.
 
 ## Rebuilding the files
@@ -478,6 +481,7 @@ Scripts of `tools/` make the fonts, pictures, models, sounds and music, from thi
 | `models/<place>_station.glb` (Lectern, Anvil, Shepherd), `content/stations.json` | `python3 tools/bodies3d.py .` (the shapes: `tools/stations.py`) | [the three stations](tools/stations.md): one a people, each larger than the ark, with hit boxes and a tug bay; not placed in a fight yet |
 | `pictures/` (with `pictures/systems/`, the seven places of the system page), `scenes/`, `fonts/` | `python3 tools/font.py fonts`, then Blender (`rooms.py`, `icons.py`), `pictures.py`, `sheets.py` | [pictures](tools/pictures.md) |
 | `audio/*.wav`, `music/*` | `tools/sfx_design/ship.py` (from a render of `tools/sfx_design/project.json`), `tools/gm_bank.py` (from MuseScore's `MS Basic.sf3`, with `tools/bank.py`'s Ebb instruments), `tools/tune.py` | [sound](tools/audio.md), [the effects' design](tools/sfx_design/README.md) |
+| `music/*_mt32.mid`, `music/*_gm.mid`, `audio/*_gm.ogg` | `python3 tools/music_import.py` (from the pieces' working folders, outside the repository) | [the composed music](tools/audio.md#the-composed-music) |
 | `dialog/`, `words/` | by hand, checked by `tools/check_words.py` | [words](tools/words.md) |
 | `cues.json` | `python3 tools/cues_merge.py` | below |
 | `ledger/*.toml` | the area's `*_ledger.py` or `check_ledger_audio.py --update` | |
@@ -498,7 +502,9 @@ The sound notes name each effect for what it is; the program's screens ask for a
 
 | Sound file | Name in the notes | Name in `cues.json` |
 |---|---|---|
-| `ebb.mid`, `ebb.wav` | `music.title`, `music.talk.<people>` | the same: a talk's tune is `music.talk.` and the speaker's name |
+| `title_mt32.mid`, `title_gm.ogg`, `title_gm.mid` | `music.title` | the same (the title theme: on the MT-32, then the recording, then on the bank) |
+| `talk_<people>_mt32.mid`, `talk_<people>_gm.ogg`, `talk_<people>_gm.mid` | `music.talk.<people>` | the same: a talk's tune is `music.talk.` and the speaker's name; the talk asks for it by the number of the people's `talk_tune` (242 to 245) |
+| (none) | | `control.silence` (the number 240), which fades the tune out as a talk is left |
 | `ebb.mid`, `ebb.wav` (closing) | `music.ending.won` | `music.ending.outcome_1`, `_2` and `_3` (the ending's three outcomes) |
 | `lance.wav` | `effect.fight.lance` | `effect.cockpit.main_gun` |
 | `explosion.wav` | `effect.fight.explosion` | `effect.cockpit.explosion` |

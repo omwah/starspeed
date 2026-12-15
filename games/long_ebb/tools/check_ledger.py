@@ -24,9 +24,11 @@ import art_and_audio  # noqa: E402
 
 PROVENANCE = "ASSETS.toml"
 NEEDED = ("path", "generator", "command", "inputs", "sha256", "licence")
-# The one file under a licence other than CC0 1.0 (see LICENSE): the General MIDI bank, cut down from
-# MuseScore's MS Basic, keeps that bank's MIT licence.
-LICENCES = {"music/ebb.sf2": "MIT"}
+# The files under a licence other than CC0 1.0 (see LICENSE): the General MIDI bank, cut down from
+# MuseScore's MS Basic, keeps that bank's MIT licence, and so do the composed pieces' recordings, which
+# are played on MS Basic's samples.
+LICENCES = {"music/ebb.sf2": "MIT", "audio/title_gm.ogg": "MIT", "audio/talk_vellid_gm.ogg": "MIT",
+            "audio/talk_orrow_gm.ogg": "MIT", "audio/talk_sesh_gm.ogg": "MIT", "audio/talk_warden_gm.ogg": "MIT"}
 
 
 def check(area):

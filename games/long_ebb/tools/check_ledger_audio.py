@@ -22,8 +22,10 @@ ROOT = os.path.normpath(os.path.join(HERE, ".."))
 LEDGER = os.path.join(ROOT, "ledger", "audio.toml")
 DIRECTORIES = ("audio", "music")
 CUES = os.path.join(HERE, "cues.fragment.json")
-# (The General MIDI bank is cut down from MuseScore's MS Basic and keeps its MIT licence: see LICENSE.)
-LICENCES = {"music/ebb.sf2": "MIT"}
+# (The General MIDI bank is cut down from MuseScore's MS Basic and keeps its MIT licence, and so do the
+# composed pieces' recordings, played on that bank's samples: see LICENSE.)
+LICENCES = {"music/ebb.sf2": "MIT", "audio/title_gm.ogg": "MIT", "audio/talk_vellid_gm.ogg": "MIT",
+            "audio/talk_orrow_gm.ogg": "MIT", "audio/talk_sesh_gm.ogg": "MIT", "audio/talk_warden_gm.ogg": "MIT"}
 
 
 def sha256(path):
@@ -77,7 +79,8 @@ def main(argv):
     named = [cues["soundfont"]]
     for name, cue in cues["cues"].items():
         for source in cue["sources"]:
-            named.append(source.get("recording") or source.get("midi"))
+            if "driver" not in source:
+                named.append(source.get("recording") or source.get("midi") or source.get("mt32"))
     for name in cues["numbers"].values():
         if name not in cues["cues"]:
             faults.append(f"cues: a number names {name}, which is no cue")

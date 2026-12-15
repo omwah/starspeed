@@ -6,6 +6,9 @@
 # "MS Basic.sf3" (MIT, LICENSE-MS-BASIC.md), which is kept outside the repository ($MS_BASIC is its path; *.sf3 is
 # ignored by Git): tools/gm_bank.py names where it is
 # downloaded from and checks its SHA-256.
+# The composed pieces (music/<piece>_mt32.mid, music/<piece>_gm.mid, audio/<piece>_gm.ogg) are brought in from
+# the folders they are written in, outside the repository, by tools/music_import.py; `origin` says what each is
+# and which file of those folders it comes from (tools/audio.md, "The composed music").
 
 [[file]]
 path = "audio/lance.wav"
@@ -353,4 +356,139 @@ generator = "tools/gm_bank.py"
 command = "python3 tools/gm_bank.py --source \"$MS_BASIC\""
 inputs = ["tools/bank.py"]
 sha256 = "b5edd4b38c9bccbaba6092784c16a0879d1179958149c7a48563015c32b4e9f9"
+licence = "MIT"
+
+[[file]]
+path = "music/title_mt32.mid"
+generator = "tools/music_import.py"
+command = "python3 tools/music_import.py title"
+inputs = []
+origin = ["the title theme (v4): an original composition for this game, written note by note for the Roland MT-32 with the music-production skill and an MT-32 plugin of it; title/out/title_mt32.mid of the music's working folders, copied byte for byte"]
+sha256 = "dbc2d1c5575ec2239f75f3dda896993d7ebcc024a885e3c4f3bdcca5167e07d3"
+licence = "CC0-1.0"
+
+[[file]]
+path = "music/title_gm.mid"
+generator = "tools/music_import.py"
+command = "python3 tools/music_import.py title"
+inputs = []
+origin = ["the title theme (v4), General MIDI version: the same notes as the MT-32 file, its programs and drums mapped to General MIDI by the plugin's mt32-to-gm; title/out/title_gm.mid, copied byte for byte"]
+sha256 = "86221624409d84a9656422190bb38a618ec6e870d514af1b0edf753042baa72a"
+licence = "CC0-1.0"
+
+[[file]]
+path = "audio/title_gm.ogg"
+generator = "tools/music_import.py"
+command = "python3 tools/music_import.py title"
+inputs = []
+origin = ["the title theme (v4), recorded: the General MIDI file played on MuseScore's MS Basic bank (MIT, LICENSE-MS-BASIC.md) by FluidSynth 2.4.8 (title/out/title_gm.wav), cut to one pass with its ringing laid over its start and levelled by tools/music_import.py"]
+sha256 = "7e21254dad6fa0785b7de4eb87622abd25fcbac4f090625e7519d139e3d82d75"
+licence = "MIT"
+
+[[file]]
+path = "music/talk_vellid_mt32.mid"
+generator = "tools/music_import.py"
+command = "python3 tools/music_import.py vellid"
+inputs = []
+origin = ["the Vellid's talk theme (v1): an original composition for this game, written note by note for the Roland MT-32 with the music-production skill and an MT-32 plugin of it; talk_vellid/out/talk_vellid_mt32.mid of the music's working folders, copied byte for byte"]
+sha256 = "7c73a09cfb59a933bdd4342577feb2864dde614ff18825918b97c6467a1b458b"
+licence = "CC0-1.0"
+
+[[file]]
+path = "music/talk_vellid_gm.mid"
+generator = "tools/music_import.py"
+command = "python3 tools/music_import.py vellid"
+inputs = []
+origin = ["the Vellid's talk theme (v1), General MIDI version: the same notes as the MT-32 file, its programs and drums mapped to General MIDI by the plugin's mt32-to-gm; talk_vellid/out/talk_vellid_gm.mid, copied byte for byte"]
+sha256 = "2140fb1cf347ade847b0a5f80c61aa103755eeeb71dd58a59762df976697f618"
+licence = "CC0-1.0"
+
+[[file]]
+path = "audio/talk_vellid_gm.ogg"
+generator = "tools/music_import.py"
+command = "python3 tools/music_import.py vellid"
+inputs = []
+origin = ["the Vellid's talk theme (v1), recorded: the General MIDI file played on MuseScore's MS Basic bank (MIT, LICENSE-MS-BASIC.md) by FluidSynth 2.4.8 (talk_vellid/out/talk_vellid_gm.wav), cut to one pass with its ringing laid over its start and levelled by tools/music_import.py"]
+sha256 = "ac0b50fa4bd330019c79aa40f7ad63afb6f378a449c3eee352aea4d31cb1ab1a"
+licence = "MIT"
+
+[[file]]
+path = "music/talk_orrow_mt32.mid"
+generator = "tools/music_import.py"
+command = "python3 tools/music_import.py orrow"
+inputs = []
+origin = ["the Orrow's talk theme (v2): an original composition for this game, written note by note for the Roland MT-32 with the music-production skill and an MT-32 plugin of it; talk_orrow/out/talk_orrow_mt32.mid of the music's working folders, copied byte for byte"]
+sha256 = "1b92f229025ff9aaaa2e61ce86a8807fe7f101d508367ed2a217dee60700e951"
+licence = "CC0-1.0"
+
+[[file]]
+path = "music/talk_orrow_gm.mid"
+generator = "tools/music_import.py"
+command = "python3 tools/music_import.py orrow"
+inputs = []
+origin = ["the Orrow's talk theme (v2), General MIDI version: the same notes as the MT-32 file, its programs and drums mapped to General MIDI by the plugin's mt32-to-gm; talk_orrow/out/talk_orrow_gm.mid, copied byte for byte"]
+sha256 = "f1774322249cbd0d3bbeed26f04f7b6c7c8d9fad73f5472f0e160ad54b956509"
+licence = "CC0-1.0"
+
+[[file]]
+path = "audio/talk_orrow_gm.ogg"
+generator = "tools/music_import.py"
+command = "python3 tools/music_import.py orrow"
+inputs = []
+origin = ["the Orrow's talk theme (v2), recorded: the General MIDI file played on MuseScore's MS Basic bank (MIT, LICENSE-MS-BASIC.md) by FluidSynth 2.4.8 (talk_orrow/out/talk_orrow_gm.wav), cut to one pass with its ringing laid over its start and levelled by tools/music_import.py"]
+sha256 = "f1983529944a79103dcf3a9aeac338726ae67f454a24401029af5bdf597fa480"
+licence = "MIT"
+
+[[file]]
+path = "music/talk_sesh_mt32.mid"
+generator = "tools/music_import.py"
+command = "python3 tools/music_import.py sesh"
+inputs = []
+origin = ["the Sesh's talk theme (v2): an original composition for this game, written note by note for the Roland MT-32 with the music-production skill and an MT-32 plugin of it; talk_sesh/out/talk_sesh_mt32.mid of the music's working folders, copied byte for byte"]
+sha256 = "49eadaa9673cf28e7144778bdd546418fa1417289fbdf58693193ef6d1be8433"
+licence = "CC0-1.0"
+
+[[file]]
+path = "music/talk_sesh_gm.mid"
+generator = "tools/music_import.py"
+command = "python3 tools/music_import.py sesh"
+inputs = []
+origin = ["the Sesh's talk theme (v2), General MIDI version: the same notes as the MT-32 file, its programs and drums mapped to General MIDI by the plugin's mt32-to-gm; talk_sesh/out/talk_sesh_gm.mid, copied byte for byte"]
+sha256 = "2159e9cf372de329e250d2362751f60b8a568a3768ade586756a24c5e5fafdb0"
+licence = "CC0-1.0"
+
+[[file]]
+path = "audio/talk_sesh_gm.ogg"
+generator = "tools/music_import.py"
+command = "python3 tools/music_import.py sesh"
+inputs = []
+origin = ["the Sesh's talk theme (v2), recorded: the General MIDI file played on MuseScore's MS Basic bank (MIT, LICENSE-MS-BASIC.md) by FluidSynth 2.4.8 (talk_sesh/out/talk_sesh_gm.wav), cut to one pass with its ringing laid over its start and levelled by tools/music_import.py"]
+sha256 = "481104b4871efabf54804cd9aaa25e8242228af39d50c009608de92b64e20376"
+licence = "MIT"
+
+[[file]]
+path = "music/talk_warden_mt32.mid"
+generator = "tools/music_import.py"
+command = "python3 tools/music_import.py warden"
+inputs = []
+origin = ["the Warden's talk theme (v2): an original composition for this game, written note by note for the Roland MT-32 with the music-production skill and an MT-32 plugin of it; talk_warden/out/talk_warden_mt32.mid of the music's working folders, copied byte for byte"]
+sha256 = "3d7083fc3b049f241d3b9c08ab2d6996f4ecdbbdd42e9780dcd2a0edb2b6bebd"
+licence = "CC0-1.0"
+
+[[file]]
+path = "music/talk_warden_gm.mid"
+generator = "tools/music_import.py"
+command = "python3 tools/music_import.py warden"
+inputs = []
+origin = ["the Warden's talk theme (v2), General MIDI version: the same notes as the MT-32 file, its programs and drums mapped to General MIDI by the plugin's mt32-to-gm; talk_warden/out/talk_warden_gm.mid, copied byte for byte"]
+sha256 = "d52c2092037fd22950cbf7694a989115941228db30246e775bf7823e9f8f4cab"
+licence = "CC0-1.0"
+
+[[file]]
+path = "audio/talk_warden_gm.ogg"
+generator = "tools/music_import.py"
+command = "python3 tools/music_import.py warden"
+inputs = []
+origin = ["the Warden's talk theme (v2), recorded: the General MIDI file played on MuseScore's MS Basic bank (MIT, LICENSE-MS-BASIC.md) by FluidSynth 2.4.8 (talk_warden/out/talk_warden_gm.wav), cut to one pass with its ringing laid over its start and levelled by tools/music_import.py"]
+sha256 = "56418691fc2b48745a45423220493238ee0257d78da010fc84bca0fc1852ea52"
 licence = "MIT"

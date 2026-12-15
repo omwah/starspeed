@@ -2,7 +2,7 @@ The Long Ebb: licences
 
 The content of this directory that is not program code (the words and conversations, the numbers and tables,
 the pictures, scenes, models, fonts, sounds and music, and the stroke, note and colour data the scripts read)
-is dedicated to the public domain under CC0 1.0 Universal, whose legal code follows, with one exception:
+is dedicated to the public domain under CC0 1.0 Universal, whose legal code follows, with two exceptions:
 
 The SoundFont music/ebb.sf2 is under the MIT licence. Its General MIDI instruments (bank 0 and the drums of
 bank 128) are cut down from MuseScore's "MS Basic" bank (MuseScore_General, after FluidR3Mono and FluidR3):
@@ -14,6 +14,13 @@ MuseScore ships them, and go with every copy of the SoundFont. What was changed:
 programs and a sparse drum kit, one velocity layer, stereo pairs mixed to mono, lower sample rates, shorter samples
 and loops, and fewer samples across the keys (tools/audio.md, "The bank"). Its bank 1, the three Ebb instruments
 made by tools/bank.py, is CC0 1.0 like the rest of this directory.
+
+The recordings of the composed pieces, audio/title_gm.ogg, audio/talk_vellid_gm.ogg, audio/talk_orrow_gm.ogg,
+audio/talk_sesh_gm.ogg and audio/talk_warden_gm.ogg, are under the same MIT licence: each is the piece's General
+MIDI file played on MuseScore's "MS Basic" bank (the whole bank, with the notices above, in LICENSE-MS-BASIC.md,
+which goes with every copy of them), cut to one pass and levelled by tools/music_import.py (tools/audio.md, "The
+composed music"). The pieces' MIDI files (music/*_mt32.mid, music/*_gm.mid) are original music written for this
+game and are CC0 1.0 like the rest of this directory.
 
 The program code in this directory (long_ebb_module.cpp and long_ebb_module.h, the tests, and the Python
 scripts in tools/ that make and check the files) is licensed as the rest of the Starspeed repository is:
