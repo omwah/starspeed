@@ -39,6 +39,7 @@
 #include "input/recording.h"
 #include "settings/settings.h"
 #include "settings/settings_file.h"
+#include "sim/display_clock.h"
 #include "sim/frame_pacing.h"
 #include "sim/simulation.h"
 #include "vfs/vfs.h"
@@ -117,6 +118,9 @@ struct options {
     fs::path allow_files;                // --allow-files FILE: the files the run may read
     fs::path trace_files; // --trace-files FILE: where the files asked for are written
     std::optional<bool> vsync; // --vsync on|low-latency: over the settings (also STARSPEED_VSYNC)
+    // --interpolation on|off: pictures drawn between the ticks, over the settings (also
+    // STARSPEED_INTERPOLATION)
+    std::optional<bool> interpolation;
 };
 
 std::vector<std::string> split(const std::string& s, char sep) {
@@ -159,6 +163,9 @@ int usage() {
         "also STARSPEED_GPU_EXECUTOR=1; not yet the default)\n"
         "                 [--vsync on|low-latency] (pictures wait for the display's refresh, or "
         "do not and may tear; also STARSPEED_VSYNC; over the settings)\n"
+        "                 [--interpolation on|off] (pictures drawn between the game's ticks at the "
+        "display's rate, or each at its last tick; also STARSPEED_INTERPOLATION; over the "
+        "settings)\n"
         "                 [--seed N]               (start the random stream here)\n"
         "                 [--record FILE]          (write the run's input down; with --mark-every "
         "N, "
@@ -335,8 +342,11 @@ bool parse_args(int argc, char** argv, options& o) {
             o.vsync = games::present::vsync_choice(v);
             if (!o.vsync)
                 return false;
-        }
-        else
+        } else if (a == "--interpolation" && (v = value())) {
+            o.interpolation = games::present::interpolation_choice(v);
+            if (!o.interpolation)
+                return false;
+        } else
             return false;
     }
     // (Each way of running has its own options: a replay has no window and takes its input from
@@ -583,6 +593,11 @@ int launch(int argc, char** argv) {
     // (The command line's vsync, else the environment's, over the file's.)
     if (const auto asked = o.vsync ? o.vsync : games::present::vsync_choice(std::getenv("STARSPEED_VSYNC")))
         prefs.video.vsync = *asked;
+    // (And the drawing between the ticks.)
+    if (const auto asked = o.interpolation ? o.interpolation
+                                           : games::present::interpolation_choice(
+                                                 std::getenv("STARSPEED_INTERPOLATION")))
+        prefs.video.interpolation = *asked;
     // (Likewise the graphics path: the command line's, else the environment's, else the file's,
     // else auto. Only a run with a window takes it, and says so.)
     const auto renderer =
@@ -1053,9 +1068,18 @@ int launch(int argc, char** argv) {
             running = false;
     });
     sim::simulation simulation(world, schedule, (*host)->events());
+    // The ticks are run by the clock, and a picture is drawn the part of the next tick gone by
+    // when the pass read it (see `sim/display_clock.h`), or at the last tick with the drawing
+    // between the ticks off.
+    sim::display_clock clock(simulation, prefs.video.interpolation);
 
     std::vector<input::input_event> pending;
-    auto last = std::chrono::steady_clock::now();
+    const auto last = std::chrono::steady_clock::now();
+    const auto ns_of = [](std::chrono::steady_clock::time_point t) {
+        return static_cast<std::uint64_t>(
+            std::chrono::duration_cast<std::chrono::nanoseconds>(t.time_since_epoch()).count());
+    };
+    clock.start(ns_of(last));
     // The pacing of the pictures (see `sim/frame_pacing.h`): a pass draws only when something on
     // display may have changed, and waits for the display's refresh (vsync) or the clock.
     auto last_drawn = last;          // when the last pass that drew began to draw
@@ -1073,11 +1097,10 @@ int launch(int argc, char** argv) {
                 std::this_thread::yield();
         }
     };
-    // (How far into the next tick a picture is drawn: what moves between the ticks is drawn that far
-    // between the last two.)
-    const auto sub_tick = [&simulation] {
-        return static_cast<std::int32_t>(std::clamp(simulation.fraction(), 0.0, 1.0) * 65535.0);
-    };
+    // (How far into the next tick a picture is drawn: what moves between the ticks is drawn that
+    // far between the last two. Taken from the clock's reading in this pass, just before the
+    // picture.)
+    const auto sub_tick = [&clock] { return clock.sub_tick(); };
     while (running) {
         pending.clear();
         if (!(*plat)->poll(pending))
@@ -1105,12 +1128,11 @@ int launch(int argc, char** argv) {
         (*plat)->set_mouse_captured(session.captures_mouse());
 
         const auto now = std::chrono::steady_clock::now();
-        const auto since_last = std::chrono::duration_cast<std::chrono::nanoseconds>(now - last);
-        const int ticks_run = simulation.advance(since_last);
-        last = now;
         // (The time the simulation was advanced to, on the pacing's clock.)
-        const auto advanced_to = static_cast<std::uint64_t>(
-            std::chrono::duration_cast<std::chrono::nanoseconds>(now.time_since_epoch()).count());
+        const auto advanced_to = ns_of(now);
+        const int ticks_run = clock.pass(advanced_to);
+        // (The setting is taken at once, as it is changed on the Display page.)
+        clock.set_between_ticks(preferences->values().video.interpolation);
         if (gpu && !gpu_loss_told && gpu->lost()) {
             gpu_loss_told = true;
             std::fprintf(stderr, "graphics: the GPU was lost; drawing with the software painter\n");
@@ -1134,7 +1156,8 @@ int launch(int argc, char** argv) {
         if (pass.visible && !was_visible)
             pass.window_changed = true;
         was_visible = pass.visible;
-        pass.moves_between_ticks = session.moves_between_ticks();
+        // (Only where pictures are drawn between the ticks: otherwise they would be the same.)
+        pass.moves_between_ticks = clock.between_ticks() && session.moves_between_ticks();
         pass.first = std::exchange(first_pass, false);
         // (Vsync may be switched in the settings, and the window moved to another display.)
         pacing.vsync = (*plat)->vsync_working();

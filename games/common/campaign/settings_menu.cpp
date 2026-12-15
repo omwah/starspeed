@@ -418,6 +418,14 @@ std::unique_ptr<ui::screen> campaign::make_settings_menu() {
                                  return std::string(s.video.vsync ? "Vsync: On" : "Vsync: Low latency");
                              },
                              [](settings::settings& s, int) { s.video.vsync = !s.video.vsync; }});
+        // (Likewise the drawing between the ticks, which only a window does.)
+        if (preferences_->vsync_offered())
+            lines.push_back({[](const settings::settings& s) {
+                                 return "Smooth motion: " + on_off(s.video.interpolation);
+                             },
+                             [](settings::settings& s, int) {
+                                 s.video.interpolation = !s.video.interpolation;
+                             }});
         // (Likewise the graphics path, only in a run with a window of a game that draws on the
         // GPU, after the others. It holds from the next start: until then the line says so.)
         if (const auto started = preferences_->renderer_started())

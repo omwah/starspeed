@@ -41,6 +41,9 @@ public:
 
     /// How far through the next tick we are, 0.0 <= x < 1.0 (for interpolated drawing).
     double fraction() const;
+    /// The same in 65536ths, 0 to 65535, exactly (rounded down): what a picture drawn now takes
+    /// for the part of the next tick gone by.
+    std::int32_t part_of_tick() const;
 
     /// The time still to go before the next tick is due (at least 1 ns, at most a tick), so that
     /// a loop with nothing to do can wait for it.

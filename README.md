@@ -115,6 +115,7 @@ viewer, Settings and Quit game.
 | `--software` | the same as `--renderer=software` (also `STARSPEED_SOFTWARE=1`; empty, `0`, `false`, `no` and `off` leave it off; `STARSPEED_RENDERER`, where set, is taken over it) |
 | `--gpu-executor` | with the GPU (not `--renderer=software`; an original game opens one for this alone): the window is the GPU's own and the GPU makes each picture from the frame's layers (an original game's 320x200 picture of palette indices) and shows it (also `STARSPEED_GPU_EXECUTOR=1`); not yet the default, and where it cannot be had or fails the pictures are made in software as without it; F3 says which |
 | `--vsync on\|low-latency` | pictures wait for the display's refresh (`on`, the default), or do not (`low-latency`: less delay, and they may tear); also `STARSPEED_VSYNC`; overrides the settings |
+| `--interpolation on\|off` | smooth motion: pictures in a window are drawn between the game's ticks, a pack game's fight moving evenly at the display's rate, about a frame late (`on`, the default), or each at its last tick (`off`); also `STARSPEED_INTERPOLATION`; overrides the settings |
 | `--no-intro` | leave out the logos and the opening |
 | `--fight SPECIES[:LEVEL]` | start in a fight against species 2 to 18 (2 to 30 in Hyperspeed) at level 0 to 3 (2 unless given) |
 | `--approach` | with `--fight`: start before anyone has fired |
@@ -153,6 +154,9 @@ written by hand:
     fullscreen = false
     vsync = true           # pictures wait for the display's refresh; false: low latency (they do not, and may
                            # tear); only written when false (Settings, Display, Vsync)
+    interpolation = true   # smooth motion: pictures drawn between the ticks in a window (a pack game's
+                           # fight, about a frame late); false: each at its last tick; only written when
+                           # false (Settings, Display, Smooth motion)
     renderer = "auto"      # a game that draws on the GPU (a pack game): "auto" (the GPU where one can be had,
                            # else software), "gpu" (the same; the log says so where it falls back) or
                            # "software"; taken at the next start; --renderer and STARSPEED_RENDERER (or

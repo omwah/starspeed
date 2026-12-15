@@ -19,6 +19,7 @@ target_sources(starspeed_unit_tests PRIVATE unit/cinematic_view_test.cpp) # the 
 target_sources(starspeed_unit_tests PRIVATE unit/frame_test.cpp) # a frame told in layers: the mesh layer and its passes, the planes under and over it, and the software executor's picture, byte for byte as drawn at once
 target_sources(starspeed_unit_tests PRIVATE unit/present_copies_test.cpp) # the picture into the texture and the GPU layer over the target without their copies, byte for byte as with them
 target_sources(starspeed_unit_tests PRIVATE unit/frame_stages_test.cpp) # the stages of drawing and presenting a picture, measured for the readout and the log
+target_sources(starspeed_unit_tests PRIVATE unit/display_clock_test.cpp) # the main loop's clock on a clock moved by hand: the part of the tick a picture is drawn at, even at 60, 144 and 30 pictures a second, missed refreshes, a stall, the ticks the same with and without drawing between them
 target_sources(starspeed_unit_tests PRIVATE unit/render_clock_test.cpp) # the steady clock the views from outside the ship are drawn by: an even speed at any display rate and order of frames, never back, never past the newest frame, after a pause and a stall
 target_sources(starspeed_unit_tests PRIVATE unit/view_banner_test.cpp) # the name banner flashed when a view comes up: its time, its corner, its shadow and outline, its fade
 target_sources(starspeed_unit_tests PRIVATE unit/default_pages_test.cpp) # the pages a pack gets for the screens it gives no layout for

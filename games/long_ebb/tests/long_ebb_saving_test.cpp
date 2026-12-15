@@ -526,13 +526,21 @@ TEST(long_ebb_saving, the_display_page_offers_vsync_only_with_a_window_and_switc
     ASSERT_GE(line_of(game, "Vsync: On"), 0);
     for (std::size_t i = 0; i < without.size(); ++i)
         EXPECT_EQ(line_of(game, without[i]), static_cast<int>(i)) << without[i];
-    EXPECT_EQ(menu_of(game)->items().size(), without.size() + 1);
+    // (Vsync, and the drawing between the ticks after it.)
+    EXPECT_EQ(menu_of(game)->items().size(), without.size() + 2);
     EXPECT_GT(line_of(game, "Vsync: On"), line_of(game, "Full screen: Off"));
     ASSERT_TRUE(choose(game, "Vsync: On"));
     EXPECT_FALSE(game.run.preferences->values().video.vsync);
     EXPECT_GE(line_of(game, "Vsync: Low latency"), 0);
     ASSERT_TRUE(choose(game, "Vsync: Low latency"));
     EXPECT_TRUE(game.run.preferences->values().video.vsync);
+    // Smooth motion (the pictures drawn between the ticks) is on, after vsync, and switched off.
+    EXPECT_TRUE(game.run.preferences->values().video.interpolation) << "on by default";
+    EXPECT_EQ(line_of(game, "Smooth motion: On"), line_of(game, "Vsync: On") + 1);
+    ASSERT_TRUE(choose(game, "Smooth motion: On"));
+    EXPECT_FALSE(game.run.preferences->values().video.interpolation);
+    ASSERT_TRUE(choose(game, "Smooth motion: Off"));
+    EXPECT_TRUE(game.run.preferences->values().video.interpolation);
 }
 
 TEST(long_ebb_saving, the_display_page_offers_the_renderer_only_where_told_and_for_the_next_start) {

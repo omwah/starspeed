@@ -294,6 +294,32 @@ TEST(settings_file, low_latency_is_written_into_the_file_and_vsync_back_again) {
     EXPECT_TRUE(parse_settings(*again)->video.vsync);
 }
 
+TEST(settings, drawing_between_the_ticks_is_on_unless_turned_off_and_written_only_then) {
+    EXPECT_TRUE(parse_settings("")->video.interpolation);
+    EXPECT_FALSE(parse_settings("[video]\ninterpolation = false")->video.interpolation);
+    EXPECT_FALSE(parse_settings("[video]\ninterpolation = \"off\""))
+        << "a word that is not true or false is refused, as any other key's";
+    settings s;
+    EXPECT_EQ(to_toml(s).find("interpolation"), std::string::npos) << "the usual file is as it was";
+    s.video.interpolation = false;
+    auto back = parse_settings(to_toml(s));
+    ASSERT_TRUE(back) << back.error().message;
+    EXPECT_FALSE(back->video.interpolation);
+    // Edited into a file by hand and back.
+    const std::string text = "[video]\nscale = 4\n";
+    const auto before = parse_settings(text);
+    ASSERT_TRUE(before);
+    auto off = *before;
+    off.video.interpolation = false;
+    const auto made = edit_settings(text, *before, off);
+    ASSERT_TRUE(made) << made.error().message;
+    EXPECT_FALSE(parse_settings(*made)->video.interpolation);
+    EXPECT_EQ(parse_settings(*made)->video.scale, 4);
+    const auto again = edit_settings(*made, off, *before);
+    ASSERT_TRUE(again) << again.error().message;
+    EXPECT_TRUE(parse_settings(*again)->video.interpolation);
+}
+
 TEST(settings, the_renderer_is_auto_unless_chosen_and_written_only_then) {
     EXPECT_EQ(parse_settings("")->video.renderer, renderer_choice::automatic);
     EXPECT_EQ(parse_settings("[video]\nrenderer = \"gpu\"")->video.renderer, renderer_choice::gpu);

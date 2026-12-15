@@ -30,6 +30,12 @@ double simulation::fraction() const {
     return static_cast<double>(carry_) / static_cast<double>(ns_per_second);
 }
 
+std::int32_t simulation::part_of_tick() const {
+    // (What is carried is under a tick's worth, so this is under 65536.)
+    return static_cast<std::int32_t>(std::clamp<std::int64_t>(carry_, 0, ns_per_second - 1) *
+                                     65536 / ns_per_second);
+}
+
 std::chrono::nanoseconds simulation::until_next_tick() const {
     const std::int64_t rate = world_->clock().rate_hz();
     const std::int64_t left = ns_per_second - carry_; // (in ns times the rate)

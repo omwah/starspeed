@@ -112,6 +112,11 @@ std::string pacing_words(bool vsync_asked, bool vsync_working);
 /// anything else (an empty or unset value too).
 std::optional<bool> vsync_choice(const char* words);
 
+/// What `--interpolation` or the environment variable STARSPEED_INTERPOLATION asks for: "on" or
+/// "1" pictures drawn between the ticks (true); "off" or "0" each at its last tick (false); in any
+/// case. None for anything else (an empty or unset value too).
+std::optional<bool> interpolation_choice(const char* words);
+
 /// The times of the frames of the last second, for the readout.
 class frame_meter {
 public:

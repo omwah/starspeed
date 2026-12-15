@@ -376,6 +376,16 @@ TEST(GraphicsReport, VsyncIsChosenOnOrLowLatencyByTheCommandLineOrTheEnvironment
     EXPECT_EQ(vsync_choice(nullptr), std::nullopt);
 }
 
+TEST(GraphicsReport, DrawingBetweenTheTicksIsChosenByTheCommandLineOrTheEnvironment) {
+    for (const char* on : {"on", "1", "ON", "On"})
+        EXPECT_EQ(interpolation_choice(on), std::optional<bool>(true)) << on;
+    for (const char* off : {"off", "0", "OFF"})
+        EXPECT_EQ(interpolation_choice(off), std::optional<bool>(false)) << off;
+    for (const char* neither : {"", "yes", "2", "smooth", " on"})
+        EXPECT_EQ(interpolation_choice(neither), std::nullopt) << neither;
+    EXPECT_EQ(interpolation_choice(nullptr), std::nullopt);
+}
+
 TEST(TickMeter, OnlyTheValueOneAsksForTheLog) {
     EXPECT_TRUE(tick_stats_wanted("1"));
     EXPECT_FALSE(tick_stats_wanted(nullptr));

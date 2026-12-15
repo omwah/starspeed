@@ -23,6 +23,9 @@ namespace starspeed::settings {
 ///     fullscreen = false
 ///     vsync = true           # pictures wait for the display's refresh; false: low latency (they
 ///                            # do not wait, and may tear); written only when false
+///     interpolation = true   # pictures in a window are drawn between the game's ticks, at the
+///                            # display's own rate (a pack game's fight moves smoothly); false:
+///                            # each picture shows the last tick; written only when false
 ///     renderer = "auto"      # the graphics path of a game that draws on the GPU: "auto" (the GPU
 ///                            # where one can be had, else software), "gpu" (the same, and the log
 ///                            # says so where it falls back) or "software"; taken at the next start
@@ -116,6 +119,10 @@ struct settings {
         /// Pictures wait for the display's refresh (vsync); false: low latency (they do not, and
         /// may tear).
         bool vsync = true;
+        /// Pictures in a window are drawn between the ticks, on the display's clock (what moves
+        /// in a pack game's fight is drawn part of the way between where it was and is); false:
+        /// each picture shows the last tick, as a run with no window always does.
+        bool interpolation = true;
         int detail = 3;
         int field_of_view = 0; ///< degrees across a flown view; 0: the game's own
         bool hit_effects = true; ///< show what a blow does where it strikes (a game that has it)

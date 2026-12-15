@@ -49,13 +49,22 @@ window has no way to present that does not wait). With the GPU executor the swap
 latency immediately where the window can, else by mailbox (never torn, the newest picture at the next refresh), else in FIFO;
 where vsync is asked for and FIFO cannot be had, by mailbox or immediately, paced by the game's clock. The window's own
 renderer asks for vsync, else adaptive vsync (a late picture is shown at once), else paces by the clock. A picture is drawn
-only when something may have changed: a tick ran, input came, the window was shown or resized, or a view outside the ship moves between the ticks;
-nothing is drawn while the window is minimised, hidden or covered (the game, its sound and its music go on). Between
-pictures the game sleeps until a millisecond before the next tick and spins (yielding) for that millisecond, a few per cent
-of one processor core. A view from outside the ship (F2) is drawn smoothly on a clock about one frame of the fight and one
-tick behind it, some 80 milliseconds, and the picture can take one or two refreshes more to reach the screen with vsync:
-about 100 to 115 milliseconds from a key to what such a view shows. The cockpit adds no delay. F3 is the program's own key, not an action: it cannot be rebound, the game never
-sees it, and it is not part of a recording.
+only when something may have changed: a tick ran, input came, the window was shown or resized, or what is shown moves
+between the ticks; nothing is drawn while the window is minimised, hidden or covered (the game, its sound and its music go
+on). Between pictures the game sleeps until a millisecond before the next tick and spins (yielding) for that millisecond, a
+few per cent of one processor core.
+
+**Smooth motion** (Settings, Display, Smooth motion; `[video] interpolation`; `--interpolation on|off` or
+`STARSPEED_INTERPOLATION`, over the settings; on by default, and only in a window). The game runs 70 ticks a second and a
+fight's world moves once a frame of 4 or 5 ticks; a display shows 60, 144 or 30 pictures a second. On, a pass of the loop
+reads the clock just before it draws, runs the ticks due, and draws the picture the part of the next tick gone by (the
+fraction is never fed back into the game, which runs whole ticks only: a recording, a replay and a walk are the same with it
+and without). A view from outside the ship (F2) is then drawn smoothly between the ticks, on a clock about one frame of the
+fight and one tick behind it, some 80 milliseconds, and the picture can take one or two refreshes more to reach the screen
+with vsync: about 100 to 115 milliseconds from a key to what such a view shows. The cockpit adds no delay. Off, each picture
+shows its last tick, and a view from outside is drawn at the ticks only. A run with no window (a replay, a walk, a shot,
+`--picture-hashes`) draws each picture at its tick, whatever the setting. F3 is the program's own key, not an action: it
+cannot be rebound, the game never sees it, and it is not part of a recording.
 
 ## The graphics path
 

@@ -88,6 +88,23 @@ The simulation runs in fixed steps, 70 a second unless the settings say otherwis
 step. A fight's frame is four of the original's 60 Hz ticks, so 15 frames a second
 ([combat](subsystems/combat.md#how-long-a-frame-is)).
 
+The window's loop runs the steps by a monotonic clock (`sim::display_clock`, engine/sim/display_clock.h): each pass reads
+the clock once, runs the whole ticks due since the last pass (at most eight; the rest of a long stall is dropped, so the
+game never spirals catching up), and keeps what is left over, under a tick. A picture drawn in that pass is drawn that part
+of the way into the next tick (`ui::screen_context::sub_tick`, 0 to 65535 65536ths), a tick late, so that it shows the time
+between two presents and not a whole number of ticks (at 60 pictures a second and 70 ticks, 7/6 of a tick each, with no
+10 Hz beat). The part goes into the picture only: the simulation runs whole ticks and never reads it, so a recording, a
+replay, a walk and the state's hash are the same with pictures between the ticks and without. A run with no window (a
+replay, a walk, a shot, the golden and hash tests) and a window with smooth motion off (`[video] interpolation = false`)
+draw every picture at its tick (`sub_tick` 65536, `sim::at_tick`); only a window with it on, the default, gives a part,
+and only a screen that says it moves between the ticks (`ui::screen::moves_between_ticks`, today a view from outside the
+ship in a pack game's fight) is drawn at the display's rate for it. Tests drive the clock by hand.
+
+Presents wait for the display's refresh by default (vsync): the GPU executor's swapchain presents in FIFO, the window's
+renderer with `SDL_SetRenderVSync`; low latency asks for immediate, else mailbox, presents (`platform::choose_present_mode`,
+engine/platform/present_mode.h, with the fallbacks where a mode is missing). Where the presents do not wait the loop paces
+them by its clock (`sim/frame_pacing.h`); where they do, it does not sleep after a present.
+
 ## Extending
 
 Behaviour is changed by substitution, not by editing the core. Three things can be substituted:
