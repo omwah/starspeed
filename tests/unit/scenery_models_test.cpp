@@ -417,6 +417,14 @@ TEST(scenery_models, the_pack_file_reads_the_models_and_refuses_what_does_not_fi
     EXPECT_TRUE(harbour.lit_from_eye);
     EXPECT_EQ(harbour.axis, (std::array<int, 3>{0, 1, 0}));
     EXPECT_EQ(harbour.turned, 12124);
+    EXPECT_EQ(harbour.world_radar_colour, -1) << "(left out: the radar's own)";
+    EXPECT_EQ(harbour.sun_radar_colour, -1);
+    // (The colours of the world's and the sun's dots on the radar.)
+    const auto coloured = with(R"({"set": "b", "places": {"x": {"model": "m",
+        "world_radar_colour": 0, "sun_radar_colour": 255}}})");
+    ASSERT_TRUE(coloured) << coloured.error().message;
+    EXPECT_EQ(coloured->scenery.models.places.at("x").world_radar_colour, 0);
+    EXPECT_EQ(coloured->scenery.models.places.at("x").sun_radar_colour, 255);
     // (The eye may be asked for by name.)
     const auto eye = with(R"({"set": "b", "places": {"x": {"model": "m", "light": "eye"}}})");
     ASSERT_TRUE(eye) << eye.error().message;
@@ -455,6 +463,10 @@ TEST(scenery_models, the_pack_file_reads_the_models_and_refuses_what_does_not_fi
           "'turn_seconds': must be a whole number from 0 to 86400");
     fails(R"({"set": "b", "places": {"a": {"model": "m", "turned": 65536}}})",
           "'turned': must be a whole number from 0 to 65535");
+    fails(R"({"set": "b", "places": {"a": {"model": "m", "world_radar_colour": 256}}})",
+          "'world_radar_colour': must be a whole number from 0 to 255");
+    fails(R"({"set": "b", "places": {"a": {"model": "m", "sun_radar_colour": -1}}})",
+          "'sun_radar_colour': must be a whole number from 0 to 255");
 }
 
 TEST(scenery_models, the_pack_file_reads_the_bodies_in_space_and_refuses_what_does_not_fit) {

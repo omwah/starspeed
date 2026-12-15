@@ -37,11 +37,13 @@ int mesh_number(const std::vector<std::pair<std::string, int>>& list, const std:
 
 /// Gives the combat screen the models of a system's bodies, if the set and the world's mesh are
 /// in the game: where the world lies in the world's axes (`direction`), how its axis and light are
-/// seen from the ship level and facing it, and the sun's own turn about the world's up.
+/// seen from the ship level and facing it, and the sun's own turn about the world's up (where the
+/// system has a sun, in the direction `sun_toward`).
 void give_scenery_meshes(screens::combat_screen::assets& a, const supply::content_source& content,
                          const supply::cockpit_content::scenery_look& look,
                          const supply::cockpit_content::scenery_look::models_look::place& place,
-                         const std::array<int, 3>& direction) {
+                         const std::array<int, 3>& direction,
+                         const std::optional<std::array<std::int32_t, 3>>& sun_toward) {
     const auto list = content.mesh_names(look.models.set);
     auto& m = a.scenery_meshes;
     m.world = mesh_number(list, place.model);
@@ -50,10 +52,11 @@ void give_scenery_meshes(screens::combat_screen::assets& a, const supply::conten
     m.set = look.models.set;
     m.world_radius = list[static_cast<std::size_t>(m.world)].second;
     m.still = mesh_number(list, place.still);
-    m.sun = a.scenery_sun && a.scenery_sun_view.has_direction ? mesh_number(list, place.sun) : -1;
+    m.sun = sun_toward ? mesh_number(list, place.sun) : -1;
     if (m.sun >= 0) {
         m.sun_radius = list[static_cast<std::size_t>(m.sun)].second;
-        m.sun_axes = screens::axes_of_model(a.scenery_sun_view.direction, {0, 1, 0});
+        m.sun_axes = screens::axes_of_model({(*sun_toward)[0], (*sun_toward)[1], (*sun_toward)[2]},
+                                            {0, 1, 0});
         m.sun_turn_seconds = look.sun.turn_seconds;
     }
     m.world_axes = screens::axes_of_model(direction, place.axis);
@@ -180,14 +183,16 @@ std::array<std::int32_t, 3> second_body_at(const std::array<int, 3>& direction,
 /// Gives the combat screen the bodies of a system as bodies of the fight's space, where the pack's
 /// `scenery.bodies` asks for it and the set has the world's mesh: the world and its still mesh
 /// `world_distance` away, a second body of the place (Harbour's ark) where its place puts it, the
-/// sun `sun_distance` away of the size that looks as large as it does at the world's distance.
-/// The attitudes are those of the models of `give_scenery_meshes`.
+/// sun `sun_distance` away (in the direction `sun_toward`, where the system has a sun) of the size
+/// that looks as large as it does at the world's distance. The attitudes are those of the models of
+/// `give_scenery_meshes`.
 void give_scenery_bodies(screens::combat_screen::assets& a, const supply::content_source& content,
                          const supply::cockpit_content::scenery_look& look,
                          const supply::cockpit_content::scenery_look::models_look::place& place,
                          const supply::cockpit_content::scenery_look::second_look::place* ark,
                          const supply::cockpit_content::scenery_look::sky_look::place* sky,
-                         const std::array<int, 3>& direction) {
+                         const std::array<int, 3>& direction,
+                         const std::optional<std::array<std::int32_t, 3>>& sun_toward) {
     using item = screens::combat_screen::assets::scenery_bodies_look::item;
     const auto list = content.mesh_names(look.models.set);
     const int world = mesh_number(list, place.model);
@@ -245,7 +250,8 @@ void give_scenery_bodies(screens::combat_screen::assets& a, const supply::conten
                                             a.scenery));
     } else {
         first.radar = 1;
-        first.radar_colour = dominant_colour(a.scenery);
+        first.radar_colour =
+            place.world_radar_colour >= 0 ? place.world_radar_colour : dominant_colour(a.scenery);
         out.items.push_back(first);
     }
     if (const int still = mesh_number(list, place.still); still >= 0) {
@@ -291,25 +297,25 @@ void give_scenery_bodies(screens::combat_screen::assets& a, const supply::conten
                 body.light = screens::world_direction(direction, ark->light);
             out.items.push_back(body);
         }
-    if (const int sun = mesh_number(list, place.sun);
-        sun >= 0 && a.scenery_sun && a.scenery_sun_view.has_direction) {
+    if (const int sun = mesh_number(list, place.sun); sun >= 0 && sun_toward) {
+        const std::array<int, 3> toward{(*sun_toward)[0], (*sun_toward)[1], (*sun_toward)[2]};
         const auto radius = look.sun.body_radius * bodies.sun_distance / bodies.world_distance;
-        auto body =
-            make(sun, radius, placed_along(a.scenery_sun_view.direction, bodies.sun_distance),
-                 a.scenery_sun_view.direction, {0, 1, 0}, 0, look.sun.turn_seconds);
+        auto body = make(sun, radius, placed_along(toward, bodies.sun_distance), toward, {0, 1, 0},
+                         0, look.sun.turn_seconds);
         body.mass = place.sun_mass >= 0 ? place.sun_mass : bodies.sun_mass;
         if (sky && sky->has_sun) {
             // (The sun looks as large at its distance as `body_radius` at the world's.)
             const std::int64_t seen =
                 std::max<std::int64_t>(1, std::int64_t{look.sun.body_radius} * bodies.sun_distance /
                                               bodies.world_distance);
-            auto stood = skied(body, sun, sky->sun.radius, seen, bodies.sun_distance,
-                               a.scenery_sun_view.direction, sky->sun, a.scenery_sun);
+            auto stood = skied(body, sun, sky->sun.radius, seen, bodies.sun_distance, toward,
+                               sky->sun, a.scenery_sun);
             stood.eye_lit = true;
             a.scenery_sky.items.push_back(stood);
         } else {
             body.radar = 1;
-            body.radar_colour = dominant_colour(a.scenery_sun);
+            body.radar_colour = place.sun_radar_colour >= 0 ? place.sun_radar_colour
+                                                            : dominant_colour(a.scenery_sun);
             out.items.push_back(body);
         }
     }
@@ -716,9 +722,9 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
         }
     }
     a.on_status = [this] { return make_status_page(); };
-    // (A game with scenery shows the system it has come to as a far-off disc.)
-    if (const auto& look = fights_part().scenery; !look.folder.empty() && system != entt::null &&
-                                                  world_.valid(system) &&
+    // (A game with scenery shows the system it has come to: its bodies as models, or a disc.)
+    if (const auto& look = fights_part().scenery; (!look.folder.empty() || look.models.present) &&
+                                                  system != entt::null && world_.valid(system) &&
                                                   world_.all_of<star_system_info>(system)) {
         std::string name = world_.get<star_system_info>(system).name;
         std::ranges::transform(name, name.begin(), [](unsigned char ch) {
@@ -733,8 +739,14 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
             a.scenery_view.direction = *direction;
             a.scenery_view.has_direction = true;
         }
-        // (A system with a sun and a picture of it shows both: the sun stands beside the world on
-        // the side the world's light comes from, by whole numbers alone.)
+        // (A system with a sun shows both: the sun stands beside the world on the side the world's
+        // light comes from, by whole numbers alone.)
+        std::optional<std::array<std::int32_t, 3>> sun_toward;
+        if (look.sun.present && direction)
+            sun_toward = screens::sun_direction(*direction, look.light, [&] {
+                const auto own = look.sun.offsets.find(name);
+                return own != look.sun.offsets.end() ? own->second : look.sun.offset_degrees;
+            }());
         if (look.sun.present) {
             a.scenery_sun = content_->picture(look.sun.folder + "/" + name);
             auto& sun = a.scenery_sun_view;
@@ -752,7 +764,7 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
         // size from its distance, they are drawn as meshes where the presentation draws them.)
         if (look.models.present && direction && look.view.distance > 0 && look.view.body_radius > 0)
             if (const auto place = look.models.places.find(name); place != look.models.places.end())
-                give_scenery_meshes(a, *content_, look, place->second, *direction);
+                give_scenery_meshes(a, *content_, look, place->second, *direction, sun_toward);
         if (look.bodies.present && direction && look.models.present)
             if (const auto place = look.models.places.find(name);
                 place != look.models.places.end()) {
@@ -761,7 +773,7 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
                 give_scenery_bodies(a, *content_, look, place->second,
                                     ark != look.second.places.end() ? &ark->second : nullptr,
                                     sky != look.sky.places.end() ? &sky->second : nullptr,
-                                    *direction);
+                                    *direction, sun_toward);
             }
     }
     // (The compass points at the system chosen on the chart, in the direction its body has.)

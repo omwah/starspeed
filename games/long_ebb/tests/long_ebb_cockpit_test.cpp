@@ -3887,7 +3887,7 @@ TEST(long_ebb_cockpit, the_radar_marks_the_ark_the_world_and_the_sun_and_clamps_
     for (const auto* dot : {&planet_mark, &sun_mark}) {
         EXPECT_TRUE(dot->dot);
         EXPECT_TRUE(dot->clamp);
-        EXPECT_GT(dot->colour, 0) << "(the colour most of its picture has)";
+        EXPECT_GT(dot->colour, 0) << "(the colour the pack gives it)";
     }
     // The tug put 5,000 units from her middle (nothing is stepped: only the marks are asked for)
     // sees her as the blip of a ship, in range, and marks the sky as
@@ -3951,6 +3951,76 @@ TEST(long_ebb_cockpit, the_radar_marks_the_ark_the_world_and_the_sun_and_clamps_
     canvas none;
     radar.draw_contact_wide(none, math, camera, unclamped);
     EXPECT_TRUE(none.plotted.empty());
+}
+
+namespace {
+
+/// The colours of each system's world and sun dot on the radar: the palette entries the pack's
+/// sky gives them (the colours they have always had).
+struct body_colours {
+    const char* system;
+    int world, sun;
+};
+const body_colours radar_colours[] = {
+    {"harbour", 39, 75}, {"margin", 101, 102},   {"lectern", 102, 55},  {"anvil", 7, 119},
+    {"slag", 117, 73},   {"shepherd", 139, 135}, {"lowwater", 26, 198},
+};
+
+/// Whether the radar marks the world and the sun of each system in `colours` in the game.
+void expect_radar_colours(cockpit_game& game) {
+    for (const auto& c : radar_colours) {
+        SCOPED_TRACE(c.system);
+        auto* const cockpit = open_cockpit(game, c.system);
+        ASSERT_NE(cockpit, nullptr);
+        // (The world's and the sun's dots are the last two marks: the sky's come last.)
+        const auto marks = cockpit->radar_marks(0);
+        ASSERT_GE(marks.size(), 2u);
+        EXPECT_EQ(marks[marks.size() - 2].colour, c.world);
+        EXPECT_EQ(marks[marks.size() - 1].colour, c.sun);
+        game.run.session->screens().pop();
+    }
+}
+
+} // namespace
+
+TEST(long_ebb_cockpit, the_radar_marks_each_systems_world_and_sun_in_the_packs_colours) {
+    SKIP_WITHOUT_LARGE_FILES();
+    cockpit_game game("starspeed_long_ebb_sky_colours", bodies::live);
+    ASSERT_TRUE(game.begin());
+    expect_radar_colours(game);
+}
+
+TEST(long_ebb_cockpit, a_world_and_sun_in_the_fights_space_take_the_colours_their_place_gives) {
+    SKIP_WITHOUT_LARGE_FILES();
+    cockpit_game game("starspeed_long_ebb_flat_colours", bodies::flat, [](json& record) {
+        auto& harbour = record.at("scenery").at("models").at("places").at("harbour");
+        harbour["world_radar_colour"] = 5;
+        harbour["sun_radar_colour"] = 6;
+    });
+    ASSERT_TRUE(game.begin());
+    auto* const cockpit = open_cockpit(game, "harbour");
+    ASSERT_NE(cockpit, nullptr);
+    // (The world, the ark and the sun, in the order they are placed.)
+    std::vector<int> dots;
+    for (const auto& mark : cockpit->radar_marks(0))
+        if (mark.dot)
+            dots.push_back(mark.colour);
+    ASSERT_GE(dots.size(), 2u);
+    EXPECT_EQ(dots.front(), 5);
+    EXPECT_EQ(dots.back(), 6);
+}
+
+TEST(long_ebb_cockpit, the_packs_radar_colours_are_those_the_bodies_pictures_gave) {
+    SKIP_WITHOUT_LARGE_FILES();
+    // (Without the pack's colours each dot takes the colour the game picks from the body's
+    // picture: the same.)
+    cockpit_game game("starspeed_long_ebb_sky_colours_picked", bodies::live, [](json& record) {
+        for (auto& [name, place] : record.at("scenery").at("sky").at("places").items())
+            for (const char* which : {"world", "sun"})
+                place.at(which).erase("radar_colour");
+    });
+    ASSERT_TRUE(game.begin());
+    expect_radar_colours(game);
 }
 
 namespace {

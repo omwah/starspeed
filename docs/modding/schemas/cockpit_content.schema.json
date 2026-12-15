@@ -423,6 +423,18 @@
                                                 "type": "integer",
                                                 "minimum": 0,
                                                 "maximum": 2147483647
+                                            },
+                                            "world_radar_colour": {
+                                                "description": "The colour of the world's dot on the radar where it is a body of the fight's space (a colour of the palette). A world of the sky takes its sky's radar_colour.",
+                                                "type": "integer",
+                                                "minimum": 0,
+                                                "maximum": 255
+                                            },
+                                            "sun_radar_colour": {
+                                                "description": "The colour of the sun's dot on the radar where it is a body of the fight's space (a colour of the palette). A sun of the sky takes its sky's radar_colour.",
+                                                "type": "integer",
+                                                "minimum": 0,
+                                                "maximum": 255
                                             }
                                         }
                                     }
