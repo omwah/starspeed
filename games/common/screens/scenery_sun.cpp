@@ -71,7 +71,7 @@ int sun_cosine(int degrees) {
 }
 
 std::array<std::int32_t, 3> sun_direction(const std::array<int, 3>& world,
-                                          const std::array<int, 2>& light, int degrees) {
+                                          const std::array<int, 2>& side, int degrees) {
     const vec d{world[0], world[1], world[2]};
     // (The ship's right when it is level and faces the world: d x up, or (1, 0, 0) straight up or
     // down; and its up, right x d. Both made of length 1.)
@@ -83,18 +83,18 @@ std::array<std::int32_t, 3> sun_direction(const std::array<int, 3>& world,
     vec ah = cross(rh, dh);
     for (auto& part : ah)
         part = divided(part, 65536);
-    // (The light, made of length 1, on those two.)
-    const std::int64_t ln = length_4096(light[0], light[1], 0);
-    const std::int64_t lx = divided(std::int64_t{light[0]} * (std::int64_t{1} << 28), ln);
-    const std::int64_t ly = divided(std::int64_t{light[1]} * (std::int64_t{1} << 28), ln);
-    vec side;
+    // (The side, made of length 1, on those two.)
+    const std::int64_t sn = length_4096(side[0], side[1], 0);
+    const std::int64_t sx = divided(std::int64_t{side[0]} * (std::int64_t{1} << 28), sn);
+    const std::int64_t sy = divided(std::int64_t{side[1]} * (std::int64_t{1} << 28), sn);
+    vec across;
     for (int i = 0; i < 3; ++i)
-        side[static_cast<std::size_t>(i)] = divided(
-            lx * rh[static_cast<std::size_t>(i)] - ly * ah[static_cast<std::size_t>(i)], 65536);
+        across[static_cast<std::size_t>(i)] = divided(
+            sx * rh[static_cast<std::size_t>(i)] + sy * ah[static_cast<std::size_t>(i)], 65536);
     const std::int64_t c = sun_cosine(degrees), s = sun_sine(degrees);
     vec at;
     for (std::size_t i = 0; i < 3; ++i)
-        at[i] = c * dh[i] + s * side[i];
+        at[i] = c * dh[i] + s * across[i];
     const std::int64_t most =
         std::max({std::abs(at[0]), std::abs(at[1]), std::abs(at[2]), std::int64_t{1}});
     return {static_cast<std::int32_t>(divided(at[0] * 30000, most)),

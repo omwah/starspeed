@@ -1,11 +1,11 @@
 {
  "scenery": {
-  "world": {"folder": "bodies", "body_radius": 5000, "light": [-1, 0]},
-  "sun": {"folder": "suns", "body_radius": 1700, "offset_degrees": 25, "offsets": {"anvil": 21}, "turn_seconds": 900},
+  "world": {"body_radius": 5000, "sun_side": [-1, 0]},
+  "sun": {"body_radius": 1700, "offset_degrees": 25, "offsets": {"anvil": 21}, "turn_seconds": 900},
   "second": {
-   "folder": "bodies",
+   "place_distance": 50000,
    "places": {
-    "harbour": {"picture": "harbour_ark", "model": "ark", "body_radius": 17000, "place": [-56000, -5000, -1200], "axis": [100, 960, 260], "light": [-865, 0, 503], "turn_seconds": 0, "turned": 12124, "body_mass": 5650000, "hull": [
+    "harbour": {"model": "ark", "body_radius": 17000, "place": [-56000, -5000, -1200], "axis": [100, 960, 260], "light": [-865, 0, 503], "turn_seconds": 0, "turned": 12124, "body_mass": 5650000, "hull": [
      {"from": [-2100, -7514, -928], "size": [4200, 18830, 1856]},
      {"from": [-1370, -7514, -1768], "size": [2740, 18830, 3536]},
      {"from": [929, -7514, 799], "size": [1112, 18830, 664], "turn": [0, 0, 8925]},

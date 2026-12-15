@@ -1613,22 +1613,12 @@ TEST(long_ebb_cockpit, the_packs_bodies_load_through_the_games_glTF_reader) {
         }
     }
     // A place's second body (the ark at Harbour, a station at each of Lectern, Anvil and
-    // Shepherd) names a system, a mesh the set has and, where it has one, a picture the pack has
-    // (a station has no disc).
+    // Shepherd) names a system and a mesh the set has.
     const auto second = json_of("tools/scenery_next.json").at("scenery").at("second");
     EXPECT_EQ(second.at("places").size(), 4u);
     for (const auto& [system, body] : second.at("places").items()) {
         EXPECT_TRUE(systems.count(system)) << system;
         EXPECT_TRUE(meshes_named.count(body.at("model").get<std::string>())) << system;
-        if (!body.contains("picture")) {
-            EXPECT_NE(system, "harbour");
-            continue;
-        }
-        EXPECT_FALSE(entries_of(("pictures/" + second.at("folder").get<std::string>() + "/" +
-                                 body.at("picture").get<std::string>() + ".png")
-                                    .c_str())
-                         .pixels.empty())
-            << system;
     }
 }
 
@@ -1789,7 +1779,7 @@ TEST(long_ebb_cockpit, each_system_has_its_world_and_sun_placed_in_the_fights_sp
         EXPECT_EQ(world.radius, 5000) << name;
         EXPECT_NEAR(cosine_between(world.at, *direction), 1.0, 1e-6) << name;
         // The sun is 1,000,000 units off on its lit side, of the radius that looks as large as its
-        // disc does at the world's distance.
+        // `body_radius` does at the world's distance.
         const auto& sun = *bodies.back();
         EXPECT_NEAR(units_away(sun.at), 1000000.0, 4.0) << name;
         EXPECT_EQ(sun.radius, 68000) << name;
@@ -1996,7 +1986,7 @@ TEST(long_ebb_cockpit, a_world_in_space_is_lit_on_the_side_the_pack_gives) {
         const auto marks = marks_between(with, without, window, 16);
         ASSERT_EQ(marks.size(), 2u);
         const auto& world = marks[1];
-        // The brightness of the left third of the world's disc against the right third.
+        // The brightness of the left third of the world's ball against the right third.
         long left = 0, right = 0;
         for (int y = static_cast<int>(world.y - world.radius); y < world.y + world.radius; ++y)
             for (int x = static_cast<int>(world.x - world.radius); x < world.x + world.radius;
@@ -2309,8 +2299,8 @@ void without_the_ark(json& record) {
 /// Where the ark's middle should be at Harbour in whole units from where the ship arrives, by the
 /// contract and in floating point: the world's middle (`world_distance` along the direction) moved
 /// by `place` as a level ship that faces the world sees it, scaled by the ratio of the world's
-/// distance to `resting` (the world is seen by a mesh's half focal length, and so stands half as
-/// far as its disc's distance).
+/// distance to the second bodies' `place_distance` (the places are given for a world twice as far
+/// off as the bodies' world stands).
 std::array<double, 3> contract_place_of_the_ark(const json& scenery) {
     const auto listed = scenery.at("directions").at(0);
     const double dx = listed.at(0).get<double>(), dy = listed.at(1).get<double>(),
@@ -2326,7 +2316,7 @@ std::array<double, 3> contract_place_of_the_ark(const json& scenery) {
                                       right[0] * d[1] - right[1] * d[0]};
     const auto place = scenery.at("second").at("places").at("harbour").at("place");
     const double world = scenery.at("bodies").at("world_distance").get<double>();
-    const double k = world / scenery.at("distances").at("resting").get<double>();
+    const double k = world / scenery.at("second").at("place_distance").get<double>();
     std::array<double, 3> out{};
     for (std::size_t i = 0; i < 3; ++i)
         out[i] = world * d[i] +
@@ -2362,7 +2352,7 @@ TEST(long_ebb_cockpit, the_pack_places_harbours_ark_as_the_cockpit_records_secon
     EXPECT_EQ(ark.at("body_radius"), ark_radius);
     EXPECT_EQ(ark.at("place"), (json{-56000, -5000, -1200}));
     EXPECT_EQ(ark.at("model"), "ark");
-    EXPECT_EQ(ark.at("picture"), "harbour_ark");
+    EXPECT_FALSE(ark.contains("picture"));
     EXPECT_EQ(ark.at("turn_seconds"), 0);
     EXPECT_EQ(ark.at("turned"), 12124);
     EXPECT_EQ(ark.at("light"), scenery.at("models").at("places").at("harbour").at("light"))
@@ -2394,8 +2384,8 @@ TEST(long_ebb_cockpit, the_pack_places_harbours_ark_as_the_cockpit_records_secon
     EXPECT_NEAR(body.at.z / 256.0, expected[2], 1.5);
     // She stands 38,000 units off, thirty-one degrees to the left of the tug's heading and five
     // below it, where the window shows her whole beside the sun and the world, and beyond the
-    // place the world is drawn at: off the world's place by half her `place` (the world is seen by
-    // half the disc's focal length and stands half as far), and not in the ship's way at the start.
+    // place the world is drawn at: off the world's place by half her `place` (her place is given
+    // for a world twice as far off as the world stands), and not in the ship's way at the start.
     const auto from_world = std::sqrt(std::pow(double(body.at.x - bodies[0]->at.x), 2) +
                                       std::pow(double(body.at.y - bodies[0]->at.y), 2) +
                                       std::pow(double(body.at.z - bodies[0]->at.z), 2)) /
@@ -3495,8 +3485,8 @@ TEST(long_ebb_cockpit,
         const auto& sun = world.sky_body(tailed ? 2 : 1);
         EXPECT_EQ(planet.radius, record.at("world").at("radius").get<std::int64_t>());
         EXPECT_EQ(sun.radius, record.at("sun").at("radius").get<std::int64_t>());
-        // The world looks as large as the disc and the model did: a fifth of its distance in
-        // radius (5,000 at 25,000); the sun 68,000 at 1,000,000. So the true distance is the
+        // The world looks as large as the body of the fight's space does: a fifth of its distance
+        // in radius (5,000 at 25,000); the sun 68,000 at 1,000,000. So the true distance is the
         // radius times five, and the sun's fourteen and seven tenths.
         EXPECT_NEAR(length_of(planet.at) / static_cast<double>(planet.radius), 5.0, 1e-6);
         EXPECT_NEAR(static_cast<double>(sun.radius) / length_of(sun.at), 0.068, 0.068e-4);
@@ -3861,7 +3851,7 @@ TEST(long_ebb_cockpit,
     ASSERT_TRUE(game.begin());
     for (const auto& s : stations) {
         SCOPED_TRACE(s.system);
-        // The pack holds the station's record, key for key, and no disc picture.
+        // The pack holds the station's record, key for key, and no picture.
         const auto& place = places.at(s.system);
         const auto& rec = record.at(s.system);
         for (const char* const key :

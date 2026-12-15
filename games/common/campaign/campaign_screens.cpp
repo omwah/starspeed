@@ -56,12 +56,11 @@ std::array<std::int64_t, 3> sky_along(const std::array<int, 3>& direction, std::
 
 /// Where a second body's middle is in the fight's space (fine units): the world's middle, which is
 /// `world_distance` along `direction`, moved by the place's `[right, above, towards]` as a level
-/// ship that faces the world sees them. The place is given in the units the discs' distances are
-/// in, and the world stands `world_distance` and not `resting` off, as a mesh is seen by half the
-/// focal length a disc is: so the place is scaled by the same ratio, and the body looks where its
-/// disc does. Its radius is not scaled, as the world's is not.
+/// ship that faces the world sees them. The place is given for a world `place_distance` off, and
+/// the world stands `world_distance` off: so the place is scaled by the ratio of the two. Its
+/// radius is not scaled, as the world's is not.
 std::array<std::int32_t, 3> second_body_at(const std::array<int, 3>& direction,
-                                           std::int64_t world_distance, std::int64_t resting,
+                                           std::int64_t world_distance, std::int64_t place_distance,
                                            const std::array<int, 3>& place) {
     namespace wide = combat::wide;
     // (All in whole numbers, as the fight's space is: a level ship's right, up and back, in Q30.)
@@ -79,10 +78,10 @@ std::array<std::int32_t, 3> second_body_at(const std::array<int, 3>& direction,
         above = {0, 0, wide::one};
     const wide::vec back{-d.x, -d.y, -d.z};
     const auto world = placed_along(direction, world_distance);
-    // (The place is scaled by `world_distance / resting` as a Q30 ratio; the pack's reader keeps
-    // the result within the fight's space.)
-    const std::int64_t ratio =
-        (world_distance * wide::one + resting / 2) / std::max<std::int64_t>(1, resting);
+    // (The place is scaled by `world_distance / place_distance` as a Q30 ratio; the pack's reader
+    // keeps the result within the fight's space.)
+    const std::int64_t ratio = (world_distance * wide::one + place_distance / 2) /
+                               std::max<std::int64_t>(1, place_distance);
     const auto along = [&](std::int32_t r, std::int32_t u, std::int32_t b) {
         const std::int64_t sum =
             std::int64_t{place[0]} * r + std::int64_t{place[1]} * u + std::int64_t{place[2]} * b;
@@ -136,7 +135,7 @@ void give_scenery_bodies(screens::combat_screen::assets& a, const supply::conten
         i.turn_seconds = seconds;
         return i;
     };
-    auto first = make(world, look.view.body_radius, placed_along(direction, bodies.world_distance),
+    auto first = make(world, look.world_radius, placed_along(direction, bodies.world_distance),
                       direction, place.axis, place.turned, place.turn_seconds);
     first.mass = place.world_mass >= 0 ? place.world_mass : bodies.world_mass;
     first.eye_lit = place.lit_from_eye;
@@ -163,7 +162,7 @@ void give_scenery_bodies(screens::combat_screen::assets& a, const supply::conten
     };
     if (sky && sky->has_world) {
         out.set = look.models.set;
-        a.scenery_sky.items.push_back(skied(first, world, sky->world.radius, look.view.body_radius,
+        a.scenery_sky.items.push_back(skied(first, world, sky->world.radius, look.world_radius,
                                             bodies.world_distance, direction, sky->world));
     } else {
         first.radar = 1;
@@ -171,14 +170,13 @@ void give_scenery_bodies(screens::combat_screen::assets& a, const supply::conten
         out.items.push_back(first);
     }
     if (const int still = mesh_number(list, place.still); still >= 0) {
-        auto second =
-            make(still, look.view.body_radius, placed_along(direction, bodies.world_distance),
-                 direction, place.axis, 0, 0);
+        auto second = make(still, look.world_radius, placed_along(direction, bodies.world_distance),
+                           direction, place.axis, 0, 0);
         second.solid = false;
         second.mass = 0; // (the world's mass is its first body's)
         second.eye_lit = first.eye_lit, second.light = first.light;
         if (sky && sky->has_world) {
-            auto stood = skied(second, still, sky->world.radius, look.view.body_radius,
+            auto stood = skied(second, still, sky->world.radius, look.world_radius,
                                bodies.world_distance, direction, sky->world);
             stood.mass = 0;
             stood.radar = false; // (the world's mark is its first body's)
@@ -192,7 +190,10 @@ void give_scenery_bodies(screens::combat_screen::assets& a, const supply::conten
         if (const int mesh = mesh_number(list, ark->model); mesh >= 0) {
             auto body =
                 make(mesh, ark->body_radius,
-                     second_body_at(direction, bodies.world_distance, look.view.distance, ark->at),
+                     second_body_at(direction, bodies.world_distance,
+                                    look.second.place_distance > 0 ? look.second.place_distance
+                                                                   : bodies.world_distance,
+                                    ark->at),
                      direction, ark->axis, ark->turned, ark->turn_seconds);
             body.mass = ark->body_mass;
             body.radar = 2; // (a blip like a ship's)
@@ -655,7 +656,7 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
             if (look.sun.present) {
                 const auto own = look.sun.offsets.find(name);
                 sun_toward = screens::sun_direction(
-                    *direction, look.light,
+                    *direction, look.sun_side,
                     own != look.sun.offsets.end() ? own->second : look.sun.offset_degrees);
             }
             const auto ark = look.second.places.find(name);

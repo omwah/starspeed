@@ -98,12 +98,13 @@ LOOKS = {
 for _place, _look in LOOKS.items():
     _look["light"] = B.LIGHTS[_place]
 # A place's second body, which lies near its world: its model and how that is turned and lit (as
-# LOOKS gives them), its disc's picture, its radius in the units of a world's, and where its middle
-# lies from the world's middle in those units as a level ship that faces the world sees it: to the
-# right, upward, and towards the ship. The ark's are ark.py's and her picture's (bodies.py): she
+# LOOKS gives them), its radius in the units of a world's, and where its middle lies from the world's
+# middle as a level ship that faces the world sees it: to the right, upward, and towards the ship, for
+# a world PLACE_DISTANCE off (the game scales it to the world's distance). The ark's are ark.py's: she
 # lies still. Her hit boxes and her dock are her model's (ark_mk2.py).
+PLACE_DISTANCE = 50000
 SECONDS = {
-    "harbour": {"model": "ark", "picture": A.BODY["picture"], "body_radius": A.BODY["body_radius"],
+    "harbour": {"model": "ark", "body_radius": A.BODY["body_radius"],
                 "place": A.BODY["place"], "axis": B.ARK_VIEW["axis"], "light": B.LIGHTS[A.BODY["picture"]],
                 "turn_seconds": 0, "turned": B.ARK_VIEW["turned"],
                 # (her pull on a ship, tools/combat_feel.md; her own hit boxes and where the tug docks, ark_mk2.py)
@@ -911,8 +912,7 @@ def looks():
         rows.append("    \"%s\": {%s}" % (place, ", ".join(parts)))
     seconds = []
     for place, look in SECONDS.items():
-        parts = (["\"picture\": \"%s\"" % look["picture"]] if "picture" in look else []) + [
-                 "\"model\": \"%s\"" % look["model"], "\"body_radius\": %d" % look["body_radius"], "\"place\": %s" % json.dumps(list(look["place"])),
+        parts = ["\"model\": \"%s\"" % look["model"], "\"body_radius\": %d" % look["body_radius"], "\"place\": %s" % json.dumps(list(look["place"])),
                  "\"axis\": %s" % json.dumps(thousandths(look["axis"])),
                  "\"light\": %s" % json.dumps(thousandths(look["light"])), "\"turn_seconds\": %d" % look["turn_seconds"]]
         if look.get("turned"):
@@ -926,13 +926,16 @@ def looks():
         if look.get("dock"):
             parts.append("\"dock\": %s" % json.dumps(look["dock"]))
         seconds.append("    \"%s\": {%s}" % (place, ", ".join(parts)))
+    # (The sun stands on the side of the world its light comes from: on the world's picture x is to the right and y
+    # down, where `sun_side` has y up.)
+    side = [B.LIGHT_ON_PICTURE[0], -B.LIGHT_ON_PICTURE[1]]
     return ("{\n \"scenery\": {\n"
-            "  \"world\": {\"folder\": \"bodies\", \"body_radius\": %d, \"light\": %s},\n"
-            "  \"sun\": {\"folder\": \"suns\", \"body_radius\": %d, \"offset_degrees\": %d, \"offsets\": %s, \"turn_seconds\": %d},\n"
-            "  \"second\": {\n   \"folder\": \"bodies\",\n   \"places\": {\n%s\n   }\n  },\n"
+            "  \"world\": {\"body_radius\": %d, \"sun_side\": %s},\n"
+            "  \"sun\": {\"body_radius\": %d, \"offset_degrees\": %d, \"offsets\": %s, \"turn_seconds\": %d},\n"
+            "  \"second\": {\n   \"place_distance\": %d,\n   \"places\": {\n%s\n   }\n  },\n"
             "  \"models\": {\n   \"set\": \"bodies\",\n   \"places\": {\n" % (
-                WORLD_RADIUS, json.dumps(list(B.LIGHT_ON_PICTURE)), SUN_RADIUS, SUN_OFFSET_DEGREES, json.dumps(SUN_OFFSETS),
-                SUN_TURN_SECONDS, ",\n".join(seconds))) + \
+                WORLD_RADIUS, json.dumps(side), SUN_RADIUS, SUN_OFFSET_DEGREES, json.dumps(SUN_OFFSETS),
+                SUN_TURN_SECONDS, PLACE_DISTANCE, ",\n".join(seconds))) + \
         ",\n".join(rows) + "\n   }\n  }\n }\n}\n"
 
 

@@ -347,11 +347,9 @@ TEST(wide_hull, the_same_flight_twice_comes_out_alike) {
 TEST(wide_hull, the_packs_hull_and_dock_keys_are_read_and_checked_and_left_out_means_the_sphere) {
     const auto with = [](const std::string& place_keys) {
         return supply::read_cockpit_content_json(
-            R"({"scenery": {"folder": "s", "directions": [[0, 1000, 0]],
-                "distances": {"body_radius": 5000, "resting": 50000, "arrival": 90000,
-                              "departure": 90000},
+            R"({"scenery": {"directions": [[0, 1000, 0]], "world": {"body_radius": 5000},
                 "models": {"set": "b", "places": {"a": {"model": "m"}}},
-                "second": {"folder": "b", "places": {"harbour": {"model": "ark",
+                "second": {"place_distance": 50000, "places": {"harbour": {"model": "ark",
                            "body_radius": 1000, "place": [2600, -1600, 30000])" +
                 place_keys + "}}}}}",
             "content/cockpit.json");
@@ -381,11 +379,9 @@ TEST(wide_hull, the_packs_hull_and_dock_keys_are_read_and_checked_and_left_out_m
 TEST(wide_hull, a_hull_unit_and_a_docked_word_are_read_and_checked) {
     const auto with = [](const std::string& place_keys) {
         return supply::read_cockpit_content_json(
-            R"({"scenery": {"folder": "s", "directions": [[0, 1000, 0]],
-                "distances": {"body_radius": 5000, "resting": 50000, "arrival": 90000,
-                              "departure": 90000},
+            R"({"scenery": {"directions": [[0, 1000, 0]], "world": {"body_radius": 5000},
                 "models": {"set": "b", "places": {"a": {"model": "m"}}},
-                "second": {"folder": "b", "places": {"harbour": {"model": "ark",
+                "second": {"place_distance": 50000, "places": {"harbour": {"model": "ark",
                            "body_radius": 1000, "place": [2600, -1600, 30000])" +
                 place_keys + "}}}}}",
             "content/cockpit.json");

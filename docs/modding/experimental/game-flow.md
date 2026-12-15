@@ -41,7 +41,7 @@ The screen `cockpit` takes the argument `approach` (any number): the cockpit is 
 system `system`, with the people whose base stands there in sight at peace (whether or not they have been spoken to)
 and the system's name as the greeting, as the original games show an arrival. Without it the cockpit is the plain one.
 A cockpit that an answer to `arrived` names shows the ship coming out of the drive: the stars' streaks fall away to
-points and the far-off body of the system (see [ship content](ship-content.md), `scenery`) grows from a speck.
+points, and the bodies of the system (see [ship content](ship-content.md), `scenery`) are there in its space and sky.
 
 A flow must not change the game: it is asked, and the campaign opens the screen.
 

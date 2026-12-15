@@ -261,7 +261,7 @@ def bodies():
     # its picture is listed with its place and is of the size its resting radius asks for. The ark's picture was
     # made for the disc she first was, which rested at 41: she is no longer that far or that small.)
     with open(os.path.join(ROOT, "content", "cockpit.json"), encoding="utf-8") as f:
-        resting = json.load(f)["scenery"]["distances"]["resting"]
+        resting = json.load(f)["scenery"]["second"]["place_distance"]
     with open(os.path.join(ROOT, "pictures", "bodies", "bodies.cuts.json"), encoding="utf-8") as f:
         cuts = json.load(f).get("seconds", {})
     if list(seconds) != ["harbour"] + list(stations.NAMES):

@@ -35,13 +35,18 @@ public:
         return false;
     }
 
-    /// Whether `in` is an object that has only the keys `allowed`.
-    bool keys(const json& in, std::initializer_list<const char*> allowed,
-              const std::string& place) {
+    /// Whether `in` is an object that has only the keys `allowed`, and those of `passed_over`,
+    /// which are not read (keys that were once read and are now left alone, so that an older file
+    /// still loads).
+    bool keys(const json& in, std::initializer_list<const char*> allowed, const std::string& place,
+              std::initializer_list<const char*> passed_over = {}) {
         if (!in.is_object())
             return fail(place, "must be an object");
+        const auto named = [](std::initializer_list<const char*> list, const std::string& key) {
+            return std::ranges::any_of(list, [&](const char* k) { return key == k; });
+        };
         for (const auto& [key, value] : in.items())
-            if (std::ranges::none_of(allowed, [&](const char* k) { return key == k; }))
+            if (!named(allowed, key) && !named(passed_over, key))
                 return fail(place, "'" + key + "' is not a key here");
         return true;
     }
@@ -102,9 +107,8 @@ const json* list_at(const json& in, const char* key) {
     return at == in.end() ? nullptr : &*at;
 }
 
-/// The optional parts of a body in the view: `directions` (one to sixteen, each three whole
-/// numbers that are not all zero), `distances` (an apparent size from the distance) and `fade`.
-bool read_scenery_world(reader& r, const json& v, cockpit_content& out) {
+/// `directions`: one to sixteen, each three whole numbers that are not all zero.
+bool read_scenery_directions(reader& r, const json& v, cockpit_content& out) {
     auto& s = out.scenery;
     if (const auto* d = list_at(v, "directions")) {
         if (!d->is_array() || d->empty() || d->size() > 16)
@@ -120,36 +124,6 @@ bool read_scenery_world(reader& r, const json& v, cockpit_content& out) {
             s.directions.push_back(at);
         }
     }
-    if (const auto* d = list_at(v, "distances")) {
-        if (!r.keys(*d, {"body_radius", "resting", "arrival", "departure"},
-                    "'scenery' 'distances'"))
-            return false;
-        struct part {
-            const char* key;
-            std::int64_t* at;
-        };
-        for (const part& p :
-             {part{"body_radius", &s.view.body_radius}, part{"resting", &s.view.distance},
-              part{"arrival", &s.view.arrival}, part{"departure", &s.view.departure}}) {
-            const auto* n = list_at(*d, p.key);
-            if (!n)
-                return r.fail("'scenery' 'distances'", std::string("'") + p.key + "' is needed");
-            long long value = 0;
-            if (!r.whole(*n, 1, 1 << 24, value,
-                         std::string("'scenery' 'distances' '") + p.key + "'"))
-                return false;
-            *p.at = value;
-        }
-        if (s.view.arrival < s.view.distance)
-            return r.fail("'scenery' 'distances' 'arrival'", "must be at least 'resting'");
-        if (s.view.departure < s.view.distance)
-            return r.fail("'scenery' 'distances' 'departure'", "must be at least 'resting'");
-    }
-    if (const auto* f = list_at(v, "fade")) {
-        if (!f->is_boolean())
-            return r.fail("'scenery' 'fade'", "must be true or false");
-        s.view.fade = f->get<bool>();
-    }
     return true;
 }
 
@@ -160,47 +134,41 @@ std::string lower_case(std::string name) {
     return name;
 }
 
-/// The two bodies of a system, each optional: `world` (the folder of its picture, its radius in
-/// world units, the way to its sun on the picture) and `sun` (its folder, radius, distance from
-/// the world in degrees, a system's own distances and the turn of its model).
+/// The two bodies of a system, each optional: `world` (its radius in world units, the side its sun
+/// stands on) and `sun` (its radius, distance from the world in degrees, a system's own distances
+/// and the turn of its model). (`folder` and the world's `light` were the flat discs' and are
+/// passed over.)
 bool read_scenery_pair(reader& r, const json& v, cockpit_content& out) {
     auto& s = out.scenery;
     if (const auto* w = list_at(v, "world")) {
-        if (!r.keys(*w, {"folder", "body_radius", "light"}, "'scenery' 'world'"))
-            return false;
-        if (const auto* f = list_at(*w, "folder");
-            f && !r.plain_name(*f, s.world_folder, "'scenery' 'world' 'folder'"))
+        if (!r.keys(*w, {"body_radius", "sun_side"}, "'scenery' 'world'", {"folder", "light"}))
             return false;
         if (const auto* n = list_at(*w, "body_radius")) {
             long long value = 0;
             if (!r.whole(*n, 1, 1 << 24, value, "'scenery' 'world' 'body_radius'"))
                 return false;
-            s.view.body_radius = value;
+            s.world_radius = value;
         }
-        if (const auto* l = list_at(*w, "light")) {
-            if (!r.numbers(*l, 2, -32768, 32767, s.light.data(), "'scenery' 'world' 'light'"))
+        if (const auto* l = list_at(*w, "sun_side")) {
+            if (!r.numbers(*l, 2, -32768, 32767, s.sun_side.data(), "'scenery' 'world' 'sun_side'"))
                 return false;
-            if (s.light[0] == 0 && s.light[1] == 0)
-                return r.fail("'scenery' 'world' 'light'", "must not be both zero");
+            if (s.sun_side[0] == 0 && s.sun_side[1] == 0)
+                return r.fail("'scenery' 'world' 'sun_side'", "must not be both zero");
         }
     }
     if (const auto* d = list_at(v, "sun")) {
         auto& sun = s.sun;
-        if (!r.keys(*d, {"folder", "body_radius", "offset_degrees", "offsets", "turn_seconds"},
-                    "'scenery' 'sun'"))
+        if (!r.keys(*d, {"body_radius", "offset_degrees", "offsets", "turn_seconds"},
+                    "'scenery' 'sun'", {"folder"}))
             return false;
-        const auto* folder = list_at(*d, "folder");
         const auto* radius = list_at(*d, "body_radius");
         const auto* offset = list_at(*d, "offset_degrees");
-        if (!folder)
-            return r.fail("'scenery' 'sun'", "'folder' is needed");
         if (!radius)
             return r.fail("'scenery' 'sun'", "'body_radius' is needed");
         if (!offset)
             return r.fail("'scenery' 'sun'", "'offset_degrees' is needed");
         long long n = 0;
-        if (!r.plain_name(*folder, sun.folder, "'scenery' 'sun' 'folder'") ||
-            !r.whole(*radius, 1, 1 << 24, n, "'scenery' 'sun' 'body_radius'"))
+        if (!r.whole(*radius, 1, 1 << 24, n, "'scenery' 'sun' 'body_radius'"))
             return false;
         sun.body_radius = n;
         if (!r.whole(*offset, 1, 89, n, "'scenery' 'sun' 'offset_degrees'"))
@@ -336,32 +304,31 @@ bool read_scenery_models(reader& r, const json& v, cockpit_content& out) {
     return true;
 }
 
-/// The second bodies: `folder` (a plain name) and `places`, by a system's name in lower case, each
-/// with its `model` and `body_radius` (needed), the `picture` of its disc, `place` (`[right,
-/// above, towards]` from the world's middle, whole numbers: towards under the distances' `resting`,
-/// as it is not behind the resting ship, and under 0 where it lies beyond the world's place), and
-/// the `axis`, `light`, `turn_seconds` and `turned` of a model. It needs the models and the
-/// distances that place it.
+/// The second bodies: `place_distance` (optional, the world distance the places are given at) and
+/// `places`, by a system's name in lower case, each with its `model` and `body_radius` (needed),
+/// `place` (`[right, above, towards]` from the world's middle, whole numbers; towards is checked
+/// once the bodies are read, see `check_second_places`), and the `axis`, `light`, `turn_seconds`
+/// and `turned` of a model, its mass, radar colour, hull and dock. It needs the models. (`folder`
+/// and a place's `picture` were the flat discs' and are passed over.)
 bool read_scenery_second(reader& r, const json& v, cockpit_content& out) {
     const auto* m = list_at(v, "second");
     if (!m)
         return true;
     auto& s = out.scenery;
     const std::string top = "'scenery' 'second'";
-    if (!r.keys(*m, {"folder", "places"}, top))
+    if (!r.keys(*m, {"place_distance", "places"}, top, {"folder"}))
         return false;
-    const auto* folder = list_at(*m, "folder");
     const auto* places = list_at(*m, "places");
-    if (!folder)
-        return r.fail(top, "'folder' is needed");
     if (!places)
         return r.fail(top, "'places' is needed");
-    if (!r.plain_name(*folder, s.second.folder, top + " 'folder'"))
-        return false;
+    if (const auto* d = list_at(*m, "place_distance")) {
+        long long n = 0;
+        if (!r.whole(*d, 1, 1 << 24, n, top + " 'place_distance'"))
+            return false;
+        s.second.place_distance = n;
+    }
     if (!s.models.present)
         return r.fail(top, "needs 'models'");
-    if (s.view.body_radius <= 0 || s.view.distance <= 0)
-        return r.fail(top, "needs 'distances'");
     if (!places->is_object() || places->empty() || places->size() > 64)
         return r.fail(top + " 'places'", "must be an object of 1 to 64 systems");
     for (const auto& [name, body] : places->items()) {
@@ -370,18 +337,15 @@ bool read_scenery_second(reader& r, const json& v, cockpit_content& out) {
         if (!r.plain_name(json(name), plain, where))
             return false;
         if (!r.keys(body,
-                    {"picture", "model", "body_radius", "place", "axis", "light", "turn_seconds",
-                     "turned", "body_mass", "radar_colour", "hull", "hull_unit", "dock"},
-                    where))
+                    {"model", "body_radius", "place", "axis", "light", "turn_seconds", "turned",
+                     "body_mass", "radar_colour", "hull", "hull_unit", "dock"},
+                    where, {"picture"}))
             return false;
         cockpit_content::scenery_look::second_look::place place;
         const auto* model = list_at(body, "model");
         if (!model)
             return r.fail(where, "'model' is needed");
         if (!r.plain_name(*model, place.model, where + " 'model'"))
-            return false;
-        if (const auto* a = list_at(body, "picture");
-            a && !r.plain_name(*a, place.picture, where + " 'picture'"))
             return false;
         long long n = 0;
         const auto* radius = list_at(body, "body_radius");
@@ -395,9 +359,6 @@ bool read_scenery_second(reader& r, const json& v, cockpit_content& out) {
             return r.fail(where, "'place' is needed");
         if (!r.numbers(*at, 3, -(1 << 24), 1 << 24, place.at.data(), where + " 'place'"))
             return false;
-        if (place.at[2] >= s.view.distance)
-            return r.fail(where + " 'place'",
-                          "'towards' (the third) must be under the distances' 'resting'");
         const auto direction = [&](const char* key, std::array<int, 3>& to) {
             const auto* a = list_at(body, key);
             if (!a)
@@ -508,8 +469,9 @@ bool read_scenery_second(reader& r, const json& v, cockpit_content& out) {
 }
 
 /// The bodies as bodies of the fight's space: `world_distance` and `sun_distance` (both needed, in
-/// whole units, the sun's at least the world's). It needs the models, distances and directions
-/// that place the bodies, a world radius a keep-out sphere can have, and a sun that stays so.
+/// whole units, the sun's at least the world's). It needs the models, the directions and the
+/// world's radius that place the bodies, a world radius a keep-out sphere can have, and a sun that
+/// stays so.
 bool read_scenery_bodies(reader& r, const json& v, cockpit_content& out) {
     const auto* b = list_at(v, "bodies");
     if (!b)
@@ -541,9 +503,9 @@ bool read_scenery_bodies(reader& r, const json& v, cockpit_content& out) {
         return r.fail(top + " 'sun_distance'", "must be at least 'world_distance'");
     if (!s.models.present)
         return r.fail(top, "needs 'models'");
-    if (s.directions.empty() || s.view.body_radius <= 0)
-        return r.fail(top, "needs 'directions' and 'distances'");
-    if (s.view.body_radius > 8388607)
+    if (s.directions.empty() || s.world_radius <= 0)
+        return r.fail(top, "needs 'directions' and the world's 'body_radius'");
+    if (s.world_radius > 8388607)
         return r.fail(top, "needs a world 'body_radius' of at most 8388607");
     if (s.sun.present &&
         s.sun.body_radius * s.bodies.sun_distance / s.bodies.world_distance > 8388607)
@@ -553,15 +515,18 @@ bool read_scenery_bodies(reader& r, const json& v, cockpit_content& out) {
             return r.fail(top,
                           "needs a second body 'body_radius' of at most 8388607 (" + name + ")");
         // (The body stands the world's distance along, moved by the place scaled by the world's
-        // distance over `resting`; counted by the sum of the place's parts, which the move cannot
-        // pass, it must stay within the fight's space: 1.5 * 2^30 fine units, 256 to a unit.)
+        // distance over `place_distance`; counted by the sum of the place's parts, which the move
+        // cannot pass, it must stay within the fight's space: 1.5 * 2^30 fine units, 256 to a
+        // unit.)
         const std::int64_t moved =
             (std::int64_t{std::abs(place.at[0])} + std::abs(place.at[1]) + std::abs(place.at[2])) *
-            s.bodies.world_distance / std::max<std::int64_t>(1, s.view.distance);
+            s.bodies.world_distance /
+            std::max<std::int64_t>(1, s.second.place_distance > 0 ? s.second.place_distance
+                                                                  : s.bodies.world_distance);
         if ((s.bodies.world_distance + moved) * 256 > 3 * (std::int64_t{1} << 29))
             return r.fail(top, "puts the second body of '" + name +
                                    "' outside the fight's space: its 'place' scaled by "
-                                   "'world_distance' over 'resting' is too far");
+                                   "'world_distance' over 'place_distance' is too far");
     }
     s.bodies.present = true;
     return true;
@@ -636,7 +601,7 @@ bool read_scenery_sky(reader& r, const json& v, cockpit_content& out) {
                 return r.fail(here, "needs the scenery's 'sun'");
             // (How far off it stands: its radius over the look's radius, times the look's
             // distance.)
-            const long long seen = is_world ? s.view.body_radius : sun_seen;
+            const long long seen = is_world ? s.world_radius : sun_seen;
             const long long distance_seen =
                 is_world ? s.bodies.world_distance : s.bodies.sun_distance;
             if (seen <= 0 || body.radius > reach / distance_seen * seen + seen)
@@ -652,6 +617,24 @@ bool read_scenery_sky(reader& r, const json& v, cockpit_content& out) {
             return r.fail(where, "names a system twice (the case of a name does not count)");
     }
     s.sky.present = true;
+    return true;
+}
+
+/// A second body is not behind the arriving ship: the third part of its place (`towards`) is under
+/// the distance the places are given at (`place_distance`, or the bodies' `world_distance` where
+/// there is none). It may lie beyond the world's place (under 0).
+bool check_second_places(reader& r, const cockpit_content& out) {
+    const auto& s = out.scenery;
+    const std::int64_t distance = s.second.place_distance > 0
+                                      ? s.second.place_distance
+                                      : (s.bodies.present ? s.bodies.world_distance : 0);
+    if (distance <= 0)
+        return true;
+    for (const auto& [name, place] : s.second.places)
+        if (place.at[2] >= distance)
+            return r.fail("'scenery' 'second' 'places' '" + name + "' 'place'",
+                          "'towards' (the third) must be under 'place_distance' (or the bodies' "
+                          "'world_distance' where there is none)");
     return true;
 }
 
@@ -769,36 +752,15 @@ core::result<cockpit_content> read_cockpit_content_json(std::string_view text,
         v && !r.plain_name(*v, out.bracket_picture, "'bracket_picture'"))
         return done();
     if (const auto* v = list_at(in, "scenery")) {
-        if (!r.keys(*v,
-                    {"folder", "radius", "dx", "dy", "directions", "distances", "fade", "world",
-                     "sun", "models", "second", "bodies", "sky"},
-                    "'scenery'"))
+        // (The keys of the flat discs the bodies were once drawn as are passed over: see
+        // docs/modding/experimental/ship-content.md, "Migrating from the flat discs".)
+        if (!r.keys(*v, {"directions", "world", "sun", "models", "second", "bodies", "sky"},
+                    "'scenery'", {"folder", "radius", "dx", "dy", "distances", "fade"}))
             return done();
-        const auto* folder = list_at(*v, "folder");
-        if (!folder || !r.plain_name(*folder, out.scenery.folder, "'scenery' 'folder'")) {
-            if (!folder)
-                r.fail("'scenery'", "'folder' is needed");
-            return done();
-        }
-        struct side {
-            const char* key;
-            int* at;
-            long long low, high;
-        };
-        for (const side& s :
-             {side{"radius", &out.scenery.radius, 4, 512}, side{"dx", &out.scenery.dx, -1024, 1024},
-              side{"dy", &out.scenery.dy, -1024, 1024}})
-            if (const auto* at = list_at(*v, s.key)) {
-                long long n = 0;
-                if (!r.whole(*at, s.low, s.high, n, std::string("'scenery' '") + s.key + "'"))
-                    return done();
-                *s.at = static_cast<int>(n);
-            }
-        if (out.scenery.radius == 0)
-            out.scenery.radius = 64;
-        if (!read_scenery_world(r, *v, out) || !read_scenery_pair(r, *v, out) ||
+        if (!read_scenery_directions(r, *v, out) || !read_scenery_pair(r, *v, out) ||
             !read_scenery_models(r, *v, out) || !read_scenery_second(r, *v, out) ||
-            !read_scenery_bodies(r, *v, out) || !read_scenery_sky(r, *v, out))
+            !read_scenery_bodies(r, *v, out) || !read_scenery_sky(r, *v, out) ||
+            !check_second_places(r, out))
             return done();
     }
     if (const auto* v = list_at(in, "stars"); v && !read_stars(r, *v, out))

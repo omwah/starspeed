@@ -183,7 +183,7 @@ over another, so the pictures use colour 0 for what lets the one below show.
   of the plate's width whatever their length (the first number of `text` is then not used; the second is still how
   far down the plate the line starts). Left out, the words start at `text`, as before.
 - A `compass` (`"kind": "compass"`) points at the system chosen on the chart, in a game that has bodies of its own
-  to show (a far-off body in a direction of the world, see `scenery`). It needs `face_dim`, `stowed` and `pip`. What
+  to show (the direction its world lies in, see `scenery`). It needs `face_dim`, `stowed` and `pip`. What
   it lays depends on three states:
   - Its `item` (the id of an item of the game; left out, always) is not fitted and working in the ship: its `socket`
     (an empty seat; the dim face where there is none) and nothing else.
