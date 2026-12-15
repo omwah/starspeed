@@ -1,5 +1,5 @@
 # Name mapping with no SDL dependency (so it is testable everywhere).
-add_library(starspeed_platform_codes STATIC codes.cpp)
+add_library(starspeed_platform_codes STATIC codes.cpp present_mode.cpp)
 target_include_directories(starspeed_platform_codes PUBLIC ${PROJECT_SOURCE_DIR}/engine)
 target_link_libraries(starspeed_platform_codes PUBLIC starspeed::input)
 

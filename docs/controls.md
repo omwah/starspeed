@@ -43,9 +43,13 @@ second, after the ticks' line (`stages, ms a frame: screen 1.204, world 0.312, .
 layers 0%`, the executor's stages named `frame upload`, `compose`, `gpu present`, `row compare` and `gpu meshes`). The
 stages are timed only while the readout or that log is on; otherwise they cost no clock reads.
 The last line says how pictures reach the display: `vsync on` (each waits for the display's refresh, the default), `low
-latency (no vsync)` (Settings, Display, Vsync, or `--vsync low-latency`: they do not wait, and may tear), or `vsync asked, not
-possible: paced` (the display cannot sync, and the game paces them by its clock). A picture is drawn only when something may
-have changed: a tick ran, input came, the window was shown or resized, or a view outside the ship moves between the ticks;
+latency (no vsync)` (Settings, Display, Vsync, or `--vsync low-latency`: they do not wait, and may tear), `vsync asked, not
+possible: paced` (the display cannot sync, and the game paces them by its clock), or `low latency not possible: vsync` (the
+window has no way to present that does not wait). With the GPU executor the swapchain presents in FIFO for vsync, and for low
+latency immediately where the window can, else by mailbox (never torn, the newest picture at the next refresh), else in FIFO;
+where vsync is asked for and FIFO cannot be had, by mailbox or immediately, paced by the game's clock. The window's own
+renderer asks for vsync, else adaptive vsync (a late picture is shown at once), else paces by the clock. A picture is drawn
+only when something may have changed: a tick ran, input came, the window was shown or resized, or a view outside the ship moves between the ticks;
 nothing is drawn while the window is minimised, hidden or covered (the game, its sound and its music go on). Between
 pictures the game sleeps until a millisecond before the next tick and spins (yielding) for that millisecond, a few per cent
 of one processor core. A view from outside the ship (F2) is drawn smoothly on a clock about one frame of the fight and one

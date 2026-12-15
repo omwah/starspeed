@@ -358,7 +358,8 @@ TEST(GraphicsReport, ThePacingIsToldAsVsyncLowLatencyOrPacedByTheClock) {
     EXPECT_EQ(pacing_words(true, true), "vsync on");
     EXPECT_EQ(pacing_words(true, false), "vsync asked, not possible: paced");
     EXPECT_EQ(pacing_words(false, false), "low latency (no vsync)");
-    EXPECT_EQ(pacing_words(false, true), "low latency (no vsync)");
+    EXPECT_EQ(pacing_words(false, true), "low latency not possible: vsync")
+        << "a window whose only present mode waits for the refresh";
     // (Each fits the readout's narrowest line of 39 characters.)
     for (const bool asked : {true, false})
         for (const bool working : {true, false})

@@ -313,7 +313,7 @@ std::string frame_meter::stages_log_line() const {
 
 std::string pacing_words(bool vsync_asked, bool vsync_working) {
     if (!vsync_asked)
-        return "low latency (no vsync)";
+        return vsync_working ? "low latency not possible: vsync" : "low latency (no vsync)";
     return vsync_working ? "vsync on" : "vsync asked, not possible: paced";
 }
 

@@ -4,6 +4,7 @@
 #include "core/frame_stages.h"
 #include "platform/codes.h"
 #include "platform/letterbox.h"
+#include "platform/present_mode.h"
 #include "platform/texture_frame.h"
 #include "platform/window_size.h"
 #ifdef STARSPEED_HAVE_GPU
@@ -114,21 +115,30 @@ struct sdl_platform::impl {
     void apply_vsync() {
 #ifdef STARSPEED_HAVE_GPU
         if (executor) {
-            // (The present mode SDL's GPU renderer chooses for the same asking: vsync, or
-            // immediate, else mailbox, else vsync.)
-            auto mode = SDL_GPU_PRESENTMODE_VSYNC;
-            if (!vsync_wanted) {
-                if (SDL_WindowSupportsGPUPresentMode(gpu->device(), window, SDL_GPU_PRESENTMODE_IMMEDIATE))
-                    mode = SDL_GPU_PRESENTMODE_IMMEDIATE;
-                else if (SDL_WindowSupportsGPUPresentMode(gpu->device(), window, SDL_GPU_PRESENTMODE_MAILBOX))
-                    mode = SDL_GPU_PRESENTMODE_MAILBOX;
-            }
+            // (The present mode for the asking among those the window has: vsync is FIFO; low
+            // latency immediate, else mailbox, else FIFO; see platform/present_mode.h.)
+            const auto has = [&](SDL_GPUPresentMode m) {
+                return SDL_WindowSupportsGPUPresentMode(gpu->device(), window, m);
+            };
+            const auto choice = choose_present_mode(
+                vsync_wanted, {has(SDL_GPU_PRESENTMODE_VSYNC), has(SDL_GPU_PRESENTMODE_MAILBOX),
+                               has(SDL_GPU_PRESENTMODE_IMMEDIATE)});
+            const auto mode = choice.mode == present_mode::immediate ? SDL_GPU_PRESENTMODE_IMMEDIATE
+                              : choice.mode == present_mode::mailbox ? SDL_GPU_PRESENTMODE_MAILBOX
+                                                                     : SDL_GPU_PRESENTMODE_VSYNC;
             const bool done = SDL_SetGPUSwapchainParameters(gpu->device(), window,
                                                             SDL_GPU_SWAPCHAINCOMPOSITION_SDR, mode);
-            vsync_working = vsync_wanted && done;
+            // (Only FIFO waits for the refresh: any other mode is paced by the loop's clock.)
+            vsync_working = done && choice.waits;
             if (!done)
                 std::fprintf(stderr, "graphics: vsync %s not possible (%s); the frames are paced by the clock\n",
                              vsync_wanted ? "on" : "off", SDL_GetError());
+            else if (choice.waits != vsync_wanted)
+                std::fprintf(stderr,
+                             "graphics: %s asked for, the window has no such present mode; "
+                             "presenting with %s\n",
+                             vsync_wanted ? "vsync" : "low latency",
+                             present_mode_name(choice.mode));
             return;
         }
 #endif
@@ -136,7 +146,11 @@ struct sdl_platform::impl {
             vsync_working = false;
             return;
         }
-        const bool done = SDL_SetRenderVSync(renderer, vsync_wanted ? 1 : SDL_RENDERER_VSYNC_DISABLED);
+        bool done = SDL_SetRenderVSync(renderer, vsync_wanted ? 1 : SDL_RENDERER_VSYNC_DISABLED);
+        // (Where every refresh cannot be had, adaptive vsync: a picture in time waits for the
+        // refresh, a late one is shown at once.)
+        if (!done && vsync_wanted)
+            done = SDL_SetRenderVSync(renderer, SDL_RENDERER_VSYNC_ADAPTIVE);
         vsync_working = vsync_wanted && done;
         if (!done)
             std::fprintf(stderr, "graphics: vsync %s not possible (%s); the frames are paced by the clock\n",

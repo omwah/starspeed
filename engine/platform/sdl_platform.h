@@ -146,9 +146,10 @@ public:
     void set_overlay(std::vector<std::string> lines);
 
     /// Asks for presents that wait for the display's refresh (vsync) or for ones that do not (low
-    /// latency: mailbox where the device has it, else immediate, which may tear). Returns whether
-    /// the window's renderer does as asked; where it cannot sync, presents do not wait and the
-    /// caller paces them itself (`vsync_working` says so).
+    /// latency: immediate, which may tear, where the window has it, else mailbox; see
+    /// `platform/present_mode.h` for the GPU executor's swapchain, and adaptive vsync where the
+    /// window's renderer cannot wait for every refresh). Returns whether the presents do as asked;
+    /// where they do not wait, the caller paces them itself (`vsync_working` says so).
     bool set_vsync(bool on);
     /// Whether presents wait for the display's refresh now.
     bool vsync_working() const;

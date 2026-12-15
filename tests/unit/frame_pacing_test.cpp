@@ -1,5 +1,7 @@
 // The main loop's pacing: which passes draw, and how long the loop waits after each, with vsync
-// and without; and the time the simulation says is left before its next tick.
+// and without; and the time the simulation says is left before its next tick. And the swapchain's
+// present mode for vsync and low latency, with the fallbacks where the window has not the mode.
+#include "platform/present_mode.h"
 #include "sim/frame_pacing.h"
 #include "sim/schedule.h"
 #include "sim/simulation.h"
@@ -140,4 +142,30 @@ TEST(simulation_clock, says_how_long_until_the_next_tick) {
     world slow{starspeed::core::sim_clock{35}};
     simulation slow_sim(slow, s, bus);
     EXPECT_EQ(slow_sim.until_next_tick(), 28'571'429ns);
+}
+
+TEST(present_mode, vsync_is_fifo_and_low_latency_immediate_else_mailbox_else_fifo) {
+    using starspeed::platform::choose_present_mode;
+    using starspeed::platform::present_choice;
+    using starspeed::platform::present_mode;
+    const starspeed::platform::present_modes all{true, true, true};
+    EXPECT_EQ(choose_present_mode(true, all), (present_choice{present_mode::vsync, true}));
+    EXPECT_EQ(choose_present_mode(false, all), (present_choice{present_mode::immediate, false}));
+    // Low latency where the window has no immediate mode: mailbox; with neither, FIFO, which
+    // waits for the refresh (the readout says low latency was not possible).
+    EXPECT_EQ(choose_present_mode(false, {true, true, false}),
+              (present_choice{present_mode::mailbox, false}));
+    EXPECT_EQ(choose_present_mode(false, {true, false, false}),
+              (present_choice{present_mode::vsync, true}));
+    // Vsync where FIFO cannot be had: mailbox, which never tears but does not wait (the loop
+    // paces by its clock), else immediate; with none at all, FIFO is asked for anyway.
+    EXPECT_EQ(choose_present_mode(true, {false, true, true}),
+              (present_choice{present_mode::mailbox, false}));
+    EXPECT_EQ(choose_present_mode(true, {false, false, true}),
+              (present_choice{present_mode::immediate, false}));
+    EXPECT_EQ(choose_present_mode(true, {false, false, false}),
+              (present_choice{present_mode::vsync, true}));
+    EXPECT_STREQ(starspeed::platform::present_mode_name(present_mode::vsync), "vsync");
+    EXPECT_STREQ(starspeed::platform::present_mode_name(present_mode::mailbox), "mailbox");
+    EXPECT_STREQ(starspeed::platform::present_mode_name(present_mode::immediate), "immediate");
 }
