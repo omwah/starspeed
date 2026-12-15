@@ -21,6 +21,7 @@
 #include "games/common/ui/ui.h"
 #include "input/recording.h"
 #include "render/indexed_renderer.h"
+#include "render/two_plane_renderer.h"
 #include "wide_fight_toys.h"
 
 #include <algorithm>
@@ -2865,6 +2866,101 @@ TEST(cinematic_view, cockpit_pictures_drawn_between_the_ticks_change_nothing_of_
         ASSERT_EQ(plain.first[i], drawn.first[i]) << "after tick " << i;
         ASSERT_EQ(plain.second[i], drawn.second[i]) << "the picture after tick " << i;
     }
+}
+
+TEST(cinematic_view, the_stars_and_the_dust_go_with_their_finer_places_as_the_view_turns) {
+    // A pack game's fight flown from the cockpit, turning steadily and drifting, drawn on the
+    // software painter at four parts of every tick (and at the tick itself), and its twin drawn
+    // on a renderer that keeps the world's brushes, as the GPU executor's does (its stars and
+    // specks are told as strokes at their finer places). On the software painter every star and
+    // every speck is plotted within half a unit of its finer place, at the ticks too; from one
+    // picture to the next it moves as far as its finer place does to within a unit (it does not
+    // stand and then hop); and its finer place is the twin's, so it is never more than half a
+    // unit from where the executor draws it.
+    options o;
+    o.with_views = false;
+    // (The Long Ebb's cockpit's focal length, at which the original's whole-number projection
+    // moves a star by some three units at a time.)
+    o.change_layout = [](screens::cockpit_layout& l) { l.focal = 832; };
+    fight soft({}, o), kept({}, o);
+    render::two_plane_renderer brushes(1, kept.layout.space);
+    brushes.set_layers_kept(true);
+    ui::screen_context kept_ctx(brushes, *kept.input, kept.font, kept.theme);
+    ASSERT_TRUE(brushes.keeps_brushes());
+    soft.key("key:left", true);
+    kept.key("key:left", true);
+    using places = std::map<int, std::array<std::int64_t, 4>>; // drawn x, y and finer x, y
+    const auto of = [](const auto& things) {
+        places out;
+        for (const auto& t : things)
+            out[t.index] = {t.x, t.y, std::int64_t{t.x} * 256 + t.fx,
+                            std::int64_t{t.y} * 256 + t.fy};
+        return out;
+    };
+    std::array<places, 2> last; // the stars and the dust of the last picture between the ticks
+    std::array<int, 2> moved{}, stepped{}, seen{};
+    std::uint64_t game_tick = 0;
+    for (int t = 0; t < 90; ++t) {
+        ++game_tick;
+        for (auto* f : {&soft, &kept}) {
+            auto& c = f == &soft ? *soft.ctx : kept_ctx;
+            c.tick = game_tick;
+            (void)f->screen->update(c);
+            f->input->end_tick();
+            if (t == 1)
+                f->world().bodies[0].drift = {1300, 2900, 170};
+        }
+        ASSERT_EQ(soft.screen->sim().hash(), kept.screen->sim().hash()) << "tick " << t;
+        for (const std::int32_t part : {0, 16384, 32768, 49152, 65536}) {
+            soft.ctx->sub_tick = kept_ctx.sub_tick = part;
+            soft.screen->draw(*soft.ctx);
+            kept.screen->draw(kept_ctx);
+            const std::array<places, 2> now{of(soft.screen->drawn_stars()),
+                                            of(soft.screen->drawn_dust())};
+            const std::array<places, 2> twin{of(kept.screen->drawn_stars()),
+                                             of(kept.screen->drawn_dust())};
+            for (std::size_t k = 0; k < 2; ++k) {
+                const char* what = k == 0 ? "star " : "speck ";
+                ASSERT_EQ(now[k].size(), twin[k].size()) << what << "tick " << t << " " << part;
+                for (const auto& [index, p] : now[k]) {
+                    ++seen[k];
+                    for (std::size_t a = 0; a < 2; ++a)
+                        ASSERT_LE(std::abs(p[a] * 256 - p[a + 2]), 128)
+                            << what << index << ", tick " << t << ", part " << part;
+                    const auto it = twin[k].find(index);
+                    ASSERT_NE(it, twin[k].end()) << what << index;
+                    for (std::size_t a = 0; a < 2; ++a) {
+                        EXPECT_EQ(p[a + 2], it->second[a + 2])
+                            << what << index << ": the executor's finer place";
+                        EXPECT_LE(std::abs(p[a] * 256 - it->second[a + 2]), 256) << what << index;
+                    }
+                }
+                if (part == 65536)
+                    continue; // (at the tick: not on the render clock the others are drawn on)
+                if (!last[k].empty())
+                    for (const auto& [index, p] : now[k]) {
+                        const auto was = last[k].find(index);
+                        if (was == last[k].end())
+                            continue;
+                        const auto& w = was->second;
+                        for (std::size_t a = 0; a < 2; ++a) {
+                            const double truly = static_cast<double>(p[a + 2] - w[a + 2]) / 256.0;
+                            EXPECT_LT(std::abs(static_cast<double>(p[a] - w[a]) - truly), 1.0)
+                                << what << index << ", tick " << t << ", part " << part;
+                            moved[k] += std::abs(truly) > 0.3;
+                            stepped[k] += p[a] != w[a];
+                        }
+                    }
+                last[k] = now[k];
+            }
+        }
+        soft.ctx->sub_tick = kept_ctx.sub_tick = 65536;
+    }
+    EXPECT_GT(seen[0], 10000);
+    EXPECT_GT(seen[1], 500);
+    EXPECT_GT(moved[0], 1000) << "the view turned";
+    EXPECT_GT(stepped[0], 500);
+    EXPECT_GT(moved[1], 1000) << "the dust went by";
 }
 
 TEST(cinematic_view, a_body_that_is_new_removed_or_set_down_elsewhere_is_drawn_where_it_stands) {

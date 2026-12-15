@@ -109,6 +109,11 @@ void sky::scatter(const options& o) {
 }
 
 namespace {
+/// A place in 256ths of a unit rounded to the nearest unit (a half up).
+int nearest_unit(std::int32_t fine) {
+    return static_cast<int>((std::int64_t{fine} + 128) >> 8);
+}
+
 /// The whole part of the square root of `n`.
 std::int64_t root_of(std::int64_t n) {
     std::int64_t lo = 0, hi = std::int64_t{1} << 31;
@@ -124,7 +129,7 @@ std::int64_t root_of(std::int64_t n) {
 } // namespace
 
 void sky::project(const matrix& camera, int focal, std::vector<mark>& out, const streak* going,
-                  bool square_pixels) const {
+                  bool square_pixels, bool nearest) const {
     // The way the ship goes in the camera's own axes (right, up, ahead), brought down to a size
     // whose squares fit.
     camera_point way;
@@ -144,16 +149,21 @@ void sky::project(const matrix& camera, int focal, std::vector<mark>& out, const
     // A star more than about 69 degrees off the line of sight is outside any picture this wide
     // (the picture plane shows 90 degrees across); it is left out before the divide.
     const std::int64_t least = std::int64_t{magnitude} * 36 / 100;
-    for (const auto& s : stars_) {
+    for (std::size_t i = 0; i < stars_.size(); ++i) {
+        const auto& s = stars_[i];
         if (depth_of(camera, s.x, s.y, s.z) < least)
             continue;
         const auto p = project_point(camera, s.x, s.y, s.z, 0, 0, focal, square_pixels);
         if (!p.in_front)
             continue;
         mark m{p.x, p.y, s.level, s.plus};
+        m.index = static_cast<int>(i);
         const auto fine = project_point_fine(camera, s.x, s.y, s.z, focal, square_pixels);
-        if (fine.in_front)
-            m.fx = fine.x - p.x * 256, m.fy = fine.y - p.y * 256;
+        if (fine.in_front) {
+            if (nearest)
+                m.x = nearest_unit(fine.x), m.y = nearest_unit(fine.y);
+            m.fx = fine.x - m.x * 256, m.fy = fine.y - m.y * 256;
+        }
         if (going) {
             m.tail = true;
             m.tx = p.x, m.ty = p.y;
@@ -170,6 +180,8 @@ void sky::project(const matrix& camera, int focal, std::vector<mark>& out, const
                 m.tx = p.x + static_cast<int>(across * share / (length * 10000));
                 m.ty = p.y + static_cast<int>(down * share / (length * 10000));
             }
+            // (The line's start is where it was from the place: the place alone is finer.)
+            m.tx += m.x - p.x, m.ty += m.y - p.y;
         }
         out.push_back(m);
     }
@@ -215,7 +227,8 @@ void dust::advance(int dx, int dy, int dz, int trail_of, int trail_per) {
 }
 
 void dust::project(const matrix& camera, int focal, std::vector<speck>& out, bool square_pixels,
-                   const std::array<std::int32_t, 3>& eye_beyond, std::array<int, 3> shift) const {
+                   const std::array<std::int32_t, 3>& eye_beyond, std::array<int, 3> shift,
+                   bool nearest) const {
     const int levels = std::max(1, options_.levels);
     const int near_squared = options_.near * options_.near;
     // A speck in front, within about 63 degrees of the line of sight (so that its picture
@@ -227,7 +240,8 @@ void dust::project(const matrix& camera, int focal, std::vector<speck>& out, boo
     };
     const bool shifted = shift[0] != 0 || shift[1] != 0 || shift[2] != 0;
     const int box = options_.box, mask = 2 * box - 1;
-    for (auto p : specks_) {
+    for (std::size_t i = 0; i < specks_.size(); ++i) {
+        auto p = specks_[i];
         if (shifted) {
             // (As `advance` wraps a speck: one that the shift takes out of the cube is seen at the
             // other side, and has no trail.)
@@ -250,6 +264,7 @@ void dust::project(const matrix& camera, int focal, std::vector<speck>& out, boo
         if (!here.in_front)
             continue;
         speck s;
+        s.index = static_cast<int>(i);
         s.x = s.tx = here.x, s.y = s.ty = here.y;
         // (Where the eye is finer than the units the specks move by: the speck is that much the
         // other way.)
@@ -257,8 +272,11 @@ void dust::project(const matrix& camera, int focal, std::vector<speck>& out, boo
             project_point_fine(camera, std::int64_t{p.x} * 256 - eye_beyond[0],
                                std::int64_t{p.y} * 256 - eye_beyond[1],
                                std::int64_t{p.z} * 256 - eye_beyond[2], focal, square_pixels);
-        if (fine.in_front)
-            s.fx = fine.x - here.x * 256, s.fy = fine.y - here.y * 256;
+        if (fine.in_front) {
+            if (nearest)
+                s.x = s.tx = nearest_unit(fine.x), s.y = s.ty = nearest_unit(fine.y);
+            s.fx = fine.x - s.x * 256, s.fy = fine.y - s.y * 256;
+        }
         const double distance = std::sqrt(static_cast<double>(r2));
         s.level = levels - 1 -
                   std::min(levels - 1, static_cast<int>(distance * levels / (1.5 * options_.box)));

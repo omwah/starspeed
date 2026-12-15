@@ -66,9 +66,12 @@ of the way between where they stood at two frames on a steady clock about one fr
 among the bodies in the cockpit's view, a craft's and the turret's, and the camera between its steps in a view from
 outside (F2); the target's mark and its box go with the target as it is drawn; the dust is seen from where the eye is
 drawn, moved back by the same rule that moves it (the eye's move, the glide of the ship's speed and, in the drive, its
-faster pace), in whole units. A body that was set down (launched into a slot, recalled, sent to the origin, new) is never
-drawn part of the way to where it was put. A picture is not drawn between two ticks of before a page or the pause: one of
-the fight under a page, and the first after it, is drawn where the clock stood when the page opened, and it goes on from
+faster pace), in whole units, and placed from the eye's part of a unit too. In a pack game's fight, with smooth motion
+on or off, the stars and the specks of dust are plotted at the nearest unit (two pixels in a 1920 by 1080 picture) of
+their finer places, which the GPU executor draws them at, so that as the view turns they move a unit at a time with the
+meshes and do not stand still and then hop several units (the original games' fights keep the original's whole-number
+places). A body that was set down (launched into a slot, recalled, sent to the origin, new) is never drawn part of the way
+to where it was put. A picture is not drawn between two ticks of before a page or the pause: one of the fight under a page, and the first after it, is drawn where the clock stood when the page opened, and it goes on from
 there when the page closes, so nothing is drawn back. The cost: what is shown, the cockpit's view too, is about one frame
 and a tick behind the fight: 71 to 86 milliseconds (about 81 on average: a frame of 4 or 5 ticks, 57 or 71 ms, and a
 tick, 14.3 ms), the same at 60 and at 144 pictures a second, and the picture can take one or two refreshes more to reach

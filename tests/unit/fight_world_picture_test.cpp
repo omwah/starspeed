@@ -308,7 +308,21 @@ TEST(fight_world_picture, a_wide_fight_draws_what_the_flat_one_does_for_ships_ne
             EXPECT_NEAR(flat.mean_x, wide.mean_x, slack) << first << " " << p.x;
             EXPECT_NEAR(flat.mean_y, wide.mean_y, slack) << first << " " << p.x;
         }
-        EXPECT_LT(difference(pic[0], pic[1], w).count, 100) << p.x;
+        // (Pixels where both pictures show the sky, a star or a speck are left out: the stars and
+        // the dust are compared above, by their counts and their middles, since the wide fight
+        // places them at the nearest unit of their finer places and the flat one at the
+        // original's whole-number places, a few units apart.)
+        const auto sky = [](int c) {
+            return c == 0 || (c >= sky_first && c <= sky_last) || c == dust_colour;
+        };
+        int other = 0;
+        for (int y = w.y; y < w.y + w.h; ++y)
+            for (int x = w.x; x < w.x + w.w; ++x) {
+                const int a = pixel(pic[0], x, y), b = pixel(pic[1], x, y);
+                other += a != b && !(sky(a) && sky(b));
+            }
+        EXPECT_LT(other, 100) << p.x;
+        EXPECT_GT(difference(pic[0], pic[1], w).count, other) << "the stars are placed apart";
     }
 }
 

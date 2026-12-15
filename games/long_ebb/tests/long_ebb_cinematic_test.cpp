@@ -358,7 +358,15 @@ TEST(long_ebb_cinematic,
     game.hold(10);
     const auto named = game.walk->picture();
     shoot(named, "bow_named.png");
-    game.hold(360);
+    // (The tug is held where it was: at rest it still moves a little, some 77 256ths of a unit
+    // down in these five seconds, and the dust, placed to the nearest unit of its finer place,
+    // shows that much of a move as the meshes do.)
+    const auto still = game.world().bodies[0].at;
+    for (int i = 0; i < 36; ++i) {
+        game.world().bodies[0].at = game.world().bodies[0].previous = still;
+        game.hold(10);
+    }
+    game.world().bodies[0].at = game.world().bodies[0].previous = still;
     ASSERT_FALSE(screen.view_name_banner().visible());
     const auto bare = game.walk->picture();
     int left = 1920, top = 1080, right = -1, bottom = -1, changed = 0;

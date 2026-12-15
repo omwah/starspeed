@@ -348,3 +348,153 @@ TEST(sky, the_strokes_told_for_a_gpu_leave_out_streaks_wholly_off_the_view) {
     for (const auto& s : f.world->strokes.strokes)
         EXPECT_LT(std::min(s.x0, s.x1), 64.0f + 832.0f);
 }
+
+namespace {
+
+/// `n` 256ths of a unit as units.
+double units(std::int64_t n) {
+    return static_cast<double>(n) / 256.0;
+}
+
+} // namespace
+
+// The pack games' fights place a star at its finer place rounded to the nearest unit: as the view
+// turns steadily, by a small part of a unit a step, every star is within half a unit of where it
+// truly is, steps as far as its true place does to within a unit, and its finer place (what the
+// GPU's strokes are drawn at) is the true place exactly. The original's whole-number projection,
+// which the original games keep, steps by several units at a long focal length and is off by
+// more than a unit; with it the place is `project_point`'s, as it always was.
+TEST(sky, placed_to_the_nearest_unit_a_star_steps_with_its_true_place_as_the_view_turns) {
+    const auto sky = dense_sky();
+    for (const int focal : {832, 2304}) {
+        std::vector<flight::sky::mark> before;
+        double most_off = 0, most_off_original = 0, most_step = 0, most_step_original = 0;
+        std::vector<flight::sky::mark> before_original;
+        int compared = 0;
+        for (int k = 0; k <= 400; ++k) {
+            // (A turn of 3 of the 65536ths of a turn a step: about a tenth of a unit at 832.)
+            const auto camera = camera_at(0x1000 + 3 * static_cast<unsigned>(k), 0x0100, 0x0040);
+            std::vector<flight::sky::mark> marks, original;
+            sky.project(camera, focal, marks, nullptr, false, true);
+            sky.project(camera, focal, original);
+            ASSERT_EQ(marks.size(), original.size()) << "the same stars are in front either way";
+            for (std::size_t i = 0; i < marks.size(); ++i) {
+                const auto& m = marks[i];
+                const auto& o = original[i];
+                ASSERT_EQ(m.index, o.index);
+                const auto& s = sky.stars()[static_cast<std::size_t>(m.index)];
+                const auto truly = flight::project_point_fine(camera, s.x, s.y, s.z, focal);
+                ASSERT_TRUE(truly.in_front);
+                // The original's place is `project_point`'s.
+                const auto whole = flight::project_point(camera, s.x, s.y, s.z, 0, 0, focal);
+                ASSERT_TRUE(o.x == whole.x && o.y == whole.y) << "star " << m.index;
+                EXPECT_EQ(std::int64_t{m.x} * 256 + m.fx, truly.x);
+                EXPECT_EQ(std::int64_t{m.y} * 256 + m.fy, truly.y);
+                EXPECT_EQ(std::int64_t{o.x} * 256 + o.fx, truly.x);
+                const double off = std::max(std::abs(units(std::int64_t{m.x} * 256 - truly.x)),
+                                            std::abs(units(std::int64_t{m.y} * 256 - truly.y)));
+                most_off = std::max(most_off, off);
+                most_off_original =
+                    std::max({most_off_original, std::abs(units(std::int64_t{o.x} * 256 - truly.x)),
+                              std::abs(units(std::int64_t{o.y} * 256 - truly.y))});
+            }
+            // Star by star, the step drawn against the true step.
+            const auto steps = [&](const std::vector<flight::sky::mark>& now,
+                                   const std::vector<flight::sky::mark>& was, double& most) {
+                std::size_t j = 0;
+                for (const auto& m : now) {
+                    while (j < was.size() && was[j].index < m.index)
+                        ++j;
+                    if (j == was.size() || was[j].index != m.index)
+                        continue;
+                    const auto& w = was[j];
+                    const std::int64_t true_x = std::int64_t{m.x} * 256 + m.fx -
+                                                (std::int64_t{w.x} * 256 + w.fx),
+                                       true_y = std::int64_t{m.y} * 256 + m.fy -
+                                                (std::int64_t{w.y} * 256 + w.fy);
+                    most = std::max({most, std::abs(m.x - w.x - units(true_x)),
+                                     std::abs(m.y - w.y - units(true_y))});
+                    ++compared;
+                }
+            };
+            if (k > 0) {
+                steps(marks, before, most_step);
+                steps(original, before_original, most_step_original);
+            }
+            before = std::move(marks), before_original = std::move(original);
+        }
+        EXPECT_GT(compared, 100000) << focal;
+        EXPECT_LE(most_off, 0.5) << focal;
+        EXPECT_LT(most_step, 1.0) << focal;
+        EXPECT_GT(most_off_original, 1.0) << focal << ": the original's place is coarser";
+        EXPECT_GE(most_step_original, 2.0) << focal << ": and steps by several units";
+    }
+}
+
+// So the dust: each speck within half a unit of its finer place, from an eye a part of a unit
+// past where the specks were last moved about, and stepping with it; its trail, its brightness and
+// its finer place are as they were.
+TEST(dust, placed_to_the_nearest_unit_a_speck_is_where_its_finer_place_is) {
+    flight::dust dust;
+    dust.scatter({.count = 400, .seed = 3, .box = 512, .near = 32, .trail = 100, .levels = 5});
+    dust.advance(3, 11, -2);
+    const std::array<std::int32_t, 3> beyond{37, -90, 200};
+    for (const int focal : {832, 2304}) {
+        std::vector<flight::dust::speck> before;
+        double most_off = 0, most_off_original = 0, most_step = 0;
+        int compared = 0;
+        for (int k = 0; k <= 200; ++k) {
+            const auto camera = camera_at(0x0800 + 3 * static_cast<unsigned>(k), 0x0080, 0);
+            std::vector<flight::dust::speck> specks, original;
+            dust.project(camera, focal, specks, false, beyond, {}, true);
+            dust.project(camera, focal, original, false, beyond);
+            ASSERT_EQ(specks.size(), original.size());
+            ASSERT_GT(specks.size(), 20u);
+            for (std::size_t i = 0; i < specks.size(); ++i) {
+                const auto& s = specks[i];
+                const auto& o = original[i];
+                ASSERT_EQ(s.index, o.index);
+                const auto& p = dust.specks()[static_cast<std::size_t>(s.index)];
+                const auto truly =
+                    flight::project_point_fine(camera, std::int64_t{p.x} * 256 - beyond[0],
+                                               std::int64_t{p.y} * 256 - beyond[1],
+                                               std::int64_t{p.z} * 256 - beyond[2], focal);
+                ASSERT_TRUE(truly.in_front);
+                EXPECT_EQ(std::int64_t{s.x} * 256 + s.fx, truly.x);
+                EXPECT_EQ(std::int64_t{s.y} * 256 + s.fy, truly.y);
+                EXPECT_EQ(std::int64_t{o.x} * 256 + o.fx, truly.x) << "the finer place as before";
+                EXPECT_TRUE(s.tx - s.x == o.tx - o.x && s.ty - s.y == o.ty - o.y)
+                    << "the trail as before";
+                EXPECT_EQ(s.level, o.level);
+                most_off = std::max({most_off, std::abs(units(std::int64_t{s.x} * 256 - truly.x)),
+                                     std::abs(units(std::int64_t{s.y} * 256 - truly.y))});
+                most_off_original =
+                    std::max({most_off_original, std::abs(units(std::int64_t{o.x} * 256 - truly.x)),
+                              std::abs(units(std::int64_t{o.y} * 256 - truly.y))});
+            }
+            if (k > 0) {
+                std::size_t j = 0;
+                for (const auto& s : specks) {
+                    while (j < before.size() && before[j].index < s.index)
+                        ++j;
+                    if (j == before.size() || before[j].index != s.index)
+                        continue;
+                    const auto& w = before[j];
+                    most_step = std::max({most_step,
+                                          std::abs(s.x - w.x -
+                                                   units(std::int64_t{s.x} * 256 + s.fx -
+                                                         (std::int64_t{w.x} * 256 + w.fx))),
+                                          std::abs(s.y - w.y -
+                                                   units(std::int64_t{s.y} * 256 + s.fy -
+                                                         (std::int64_t{w.y} * 256 + w.fy)))});
+                    ++compared;
+                }
+            }
+            before = std::move(specks);
+        }
+        EXPECT_GT(compared, 2000) << focal;
+        EXPECT_LE(most_off, 0.5) << focal;
+        EXPECT_LT(most_step, 1.0) << focal;
+        EXPECT_GT(most_off_original, 2.0) << focal << ": the original's rounds the depth";
+    }
+}

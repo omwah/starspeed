@@ -34,6 +34,7 @@ public:
         /// How far the star is past (`x`, `y`) finer than a unit, for a GPU to draw it there: in
         /// 256ths of a unit (`project_point_fine`'s place less theirs; 0 where it has none).
         std::int32_t fx = 0, fy = 0;
+        int index = 0; ///< which of the sky's stars it is (its place in `stars()`)
     };
     /// Which way the ship goes in the sky's own axes (any length, 16-bit numbers or less; none is
     /// no motion) and how much of the way from each star to the point it streams from the lines
@@ -57,8 +58,16 @@ public:
     /// appended to `out`.
     /// With `going`, each mark also has its line's start (`mark::tail`). `square_pixels` as for
     /// `project_point`.
+    /// Without `nearest` a mark's place is the original's whole-number projection's
+    /// (`project_point`), which rounds the depth to whole units and divides in steps of the focal
+    /// length's 256ths: at a long focal length a star then moves in steps of several units. With
+    /// it (the pack games' fights) the place is the finer place (`project_point_fine`) rounded to
+    /// the nearest unit, and `fx`, `fy` are what is left of it (at most half a unit each way), so
+    /// that a star moves a unit at a time as the view turns, as the meshes do; its line's start
+    /// keeps the same offset from the place. Which stars are in front is the same either way.
     void project(const matrix& camera, int focal, std::vector<mark>& out,
-                 const streak* going = nullptr, bool square_pixels = false) const;
+                 const streak* going = nullptr, bool square_pixels = false,
+                 bool nearest = false) const;
 
     /// Where a star is, a direction as three numbers of magnitude about `magnitude` (the game's
     /// axes: z up), and how bright it is.
@@ -94,6 +103,7 @@ public:
         /// 256ths of a unit (`project_point_fine`'s place, from where the eye is finer than the
         /// units the specks move by, less theirs; 0 where it has none).
         std::int32_t fx = 0, fy = 0;
+        int index = 0; ///< which of the specks it is (its place in `specks()`)
     };
     /// The longest trail, in pixels.
     static constexpr int longest_trail = 24;
@@ -114,9 +124,12 @@ public:
     /// nothing is changed: a picture drawn between the ticks from an eye that is not yet where the
     /// specks were last moved to; `eye_beyond` is then from the place so shifted (the specks were
     /// last moved about the eye's place less `shift`), so the two never count the same move twice.
+    /// `nearest` as for `sky::project`: the place is the finer place (from `eye_beyond` too)
+    /// rounded to the nearest unit, where the whole-number projection's rounding of the depth puts
+    /// a near speck tens of units off; the trail keeps its offset from the place.
     void project(const matrix& camera, int focal, std::vector<speck>& out,
                  bool square_pixels = false, const std::array<std::int32_t, 3>& eye_beyond = {},
-                 std::array<int, 3> shift = {}) const;
+                 std::array<int, 3> shift = {}, bool nearest = false) const;
 
     struct point {
         std::int16_t x = 0, y = 0, z = 0;

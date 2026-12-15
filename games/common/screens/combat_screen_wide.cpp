@@ -195,7 +195,9 @@ void combat_screen::draw_sky_wide(const flight::attitude& look, flight::dust& du
             going = flight::sky::streak{way.x, way.y, way.z,
                                         std::max(0, streak_percent()) * l.sky.stretch};
         }
-        sky_.project(camera, focal, sky_marks_, going ? &*going : nullptr, l.square_models);
+        // (Placed to the nearest unit of their finer places, so that as the view turns they move a
+        // unit at a time with the meshes, on every path: see `flight::sky::project`.)
+        sky_.project(camera, focal, sky_marks_, going ? &*going : nullptr, l.square_models, true);
         // (The streaks run away from the point the body really goes toward, whatever pushes it: its
         // nose, its drift, gravity and recoil. Still, or going backward, it is the middle.)
         int from_x = 0, from_y = 0;
@@ -221,11 +223,12 @@ void combat_screen::draw_sky_wide(const flight::attitude& look, flight::dust& du
         // (`move_dust_wide`). Between the ticks the eye may be drawn where the dust was not last
         // moved to: the specks are seen moved back by what the same rule moves them for the way
         // from the eye as drawn to where they were moved for (`shift`, whole units; see
-        // `dust_between.h`), and left where they are; the GPU's finer offset (`beyond`) is then
-        // only the eye's fraction of a unit. At a tick there is no shift, and the eye is past the
-        // place the specks were last moved about by its fraction of a unit or by what it has gone
-        // since: they are drawn that much the other way, for a GPU alone. Pure functions of the
-        // world's place of the eye: nothing reads them back.)
+        // `dust_between.h`), and left where they are; the finer offset (`beyond`) is then only the
+        // eye's fraction of a unit. At a tick there is no shift, and the eye is past the place the
+        // specks were last moved about by its fraction of a unit or by what it has gone since: they
+        // are drawn that much the other way. Each speck is placed to the nearest unit of its finer
+        // place, on every path (the GPU's strokes are at the finer place itself). Pure functions of
+        // the world's place of the eye: nothing reads them back.)
         std::array<int, 3> shift{};
         std::array<std::int32_t, 3> beyond{};
         if (dust_eye_ == eye) {
@@ -234,15 +237,13 @@ void combat_screen::draw_sky_wide(const flight::attitude& look, flight::dust& du
             if (drawing_between_)
                 shift = dust_shift_between(dust_at_, {at.x >> 8, at.y >> 8, at.z >> 8},
                                            dust_glided_, dust_behind_, dust_pace_);
-            if (compositor_.world_on())
-                for (std::size_t k = 0; k < 3; ++k) {
-                    const std::int64_t d = drawing_between_
-                                               ? now[k] - (now[k] >> 8) * 256
-                                               : now[k] - std::int64_t{dust_at_[k]} * 256;
-                    beyond[k] = std::abs(d) <= most_dust_beyond ? static_cast<std::int32_t>(d) : 0;
-                }
+            for (std::size_t k = 0; k < 3; ++k) {
+                const std::int64_t d = drawing_between_ ? now[k] - (now[k] >> 8) * 256
+                                                        : now[k] - std::int64_t{dust_at_[k]} * 256;
+                beyond[k] = std::abs(d) <= most_dust_beyond ? static_cast<std::int32_t>(d) : 0;
+            }
         }
-        dust.project(camera, focal, dust_specks_, l.square_models, beyond, shift);
+        dust.project(camera, focal, dust_specks_, l.square_models, beyond, shift, true);
         compositor_.dust_specks(dust_specks_, std::span(dust_entries_).first(dust_entry_count_),
                                 left, top, w, h);
     }

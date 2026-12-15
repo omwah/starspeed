@@ -111,14 +111,17 @@ and draws it between its last two steps. Such a picture keeps the parts of a uni
 the dust from where the eye is drawn. Two rules move the dust then, and they compose without counting a move twice: the
 render clock's shift (`flight::dust::project`'s `shift`, whole units, `screens::dust_shift_between`: the specks moved
 back by the rule that moved them, the eye's move from where it is drawn to where they were moved for, plus the part of
-the last glide of the ship's speed not yet gone, times the drive's pace) is applied first, on every path, and the GPU
-brushes' finer offset (`eye_beyond`, 256ths of a unit) is then only the eye's fraction of a unit; at a tick there is no
-shift and the finer offset is what it was (the eye past the place the specks were last moved about). A picture of the
+the last glide of the ship's speed not yet gone, times the drive's pace) is applied first, on every path, and the
+finer offset (`eye_beyond`, 256ths of a unit: the specks' finer places, at which the GPU's brushes draw them and to the
+nearest unit of which every path plots them) is then only the eye's fraction of a unit; at a tick there is no shift and
+the finer offset is what it was (the eye past the place the specks were last moved about). A picture of the
 fight under a page (the screen not updated in the game's last tick) is drawn at the clock's last reading, so that the
 picture before the page, the ones under it and the first after it go on without a step back. The stars of the sky are directions
-and are only turned by the drawn attitude: neither rule moves them. The original games' fights, their 320x200 picture, the 2D starfield, the sky's
+and are only turned by the drawn attitude: neither rule moves them. Stars and specks are plotted at the nearest unit of
+their finer places (see the world's brushes below), so they move a unit at a time with the meshes. The original games' fights, their 320x200 picture, the 2D starfield, the sky's
 worlds and sun, the bursts of a blow and the pages stay at the ticks; so does every picture at a tick, which is why the
-picture hashes and goldens are untouched by it.
+picture hashes and goldens are untouched by the clock (the stars and the dust are placed to the nearest unit of their
+finer places at a tick too: that rule is not the clock's).
 
 Presents wait for the display's refresh by default (vsync): the GPU executor's swapchain presents in FIFO, the window's
 renderer with `SDL_SetRenderVSync`; low latency asks for immediate, else mailbox, presents (`platform::choose_present_mode`,
@@ -268,8 +271,17 @@ place is the projection's three sums divided once in double precision (`flight::
 length's 256ths, so that at the cockpit's focal length a star moved in steps of some three units; the dust is moved by
 the eye's whole units (`flight::dust::advance`), and is drawn as far the other way as the eye is past the place it was
 last moved about (in 256ths of a unit, from the wide world's place of the eye); a blow's flash and a burst's parts are
-drawn at their places divided the same way. No simulated value reads them, and the default path draws the whole places
-as before. Where the executor's picture differs from the software executor's for them: the strokes lie at the finer
+drawn at their places divided the same way. No simulated value reads them. In a pack game's fight (the wide world:
+`combat_screen::draw_sky_wide`) the whole place a star or a speck is plotted at, on every path, is its finer place
+rounded to the nearest unit (`flight::sky::project`'s and `flight::dust::project`'s `nearest`), and the finer offset
+(`fx`, `fy`) is what is left, at most half a unit; a star's line and a speck's trail keep their offsets from it, and
+the dust's finer place counts the eye's part of a unit on the software path too. So on the default and the software
+path a star or a speck moves a unit at a time in step with the meshes as the view turns, where the whole-number
+projection left it standing for some refreshes and then moved it three units at once (nine in a long view from outside),
+and placed a near speck tens of units off; the executor's strokes are where they were (a speck that the whole-number
+projection put more than eight units off its finer place, which the strokes then left at the whole place, is now drawn
+at its finer place). The original games keep the whole-number projection (`draw_sky_original`), so their pictures are
+as they were. Where the executor's picture differs from the software executor's for them: the strokes lie at the finer
 places, a unit thick at the picture's pixels with their edges shared by coverage, slanting lines as lines and not as a
 unit's steps, and overlapping strokes blended where the processor's last one covers; a stroke is cut to its view but
 shows only on the pixels left open (a unit drawn on after the brushes, as a beam over a star, hides it in both, but a

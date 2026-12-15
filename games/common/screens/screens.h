@@ -1369,6 +1369,10 @@ public:
     /// The same for the way body `index` is turned (its `facing`).
     std::optional<combat::wide::mat> drawn_attitude(int index,
                                                     std::int32_t part = render_clock::one) const;
+    /// The stars and the specks of dust of the last view whose sky was drawn, as they were placed
+    /// (for tests).
+    const std::vector<flight::sky::mark>& drawn_stars() const { return sky_marks_; }
+    const std::vector<flight::dust::speck>& drawn_dust() const { return dust_specks_; }
     /// Where body `index` is drawn in the next picture drawn with `ctx`, whatever the view: under
     /// a page (the screen not updated in the game's last tick) too.
     std::optional<combat::wide::vec> drawn_in_picture(int index, const screen_context& ctx) const;
