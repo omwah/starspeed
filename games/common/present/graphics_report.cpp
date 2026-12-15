@@ -14,6 +14,18 @@ std::string software_reason(std::string_view creation_error) {
         return "unknown";
     if (creation_error.find("no Vulkan device") != std::string_view::npos)
         return "no vulkan device";
+    // (A feature the device lacks names itself after the words `render::missing_feature` puts
+    // before it, up to the end or a colon.)
+    const std::string missing = render::missing_feature("");
+    if (const auto at = creation_error.find(missing); at != std::string_view::npos) {
+        auto name = creation_error.substr(at + missing.size());
+        name = name.substr(0, name.find(':'));
+        if (!name.empty())
+            return "no " + std::string(name);
+    }
+    if (creation_error.find("shader") != std::string_view::npos ||
+        creation_error.find("pipeline") != std::string_view::npos)
+        return "pipelines not made";
     return "device creation failed";
 }
 
@@ -28,6 +40,63 @@ bool software_forced(bool flag, const char* environment_value) {
 
 bool gpu_executor_wanted(bool flag, const char* environment_value) {
     return software_forced(flag, environment_value);
+}
+
+renderer_decision choose_renderer(std::optional<settings::renderer_choice> command_line,
+                                  const char* environment_renderer,
+                                  const char* environment_software,
+                                  settings::renderer_choice from_settings) {
+    renderer_decision out;
+    if (command_line) {
+        out.choice = *command_line;
+        out.source = renderer_source::command_line;
+        return out;
+    }
+    if (environment_renderer && *environment_renderer) {
+        if (const auto named = settings::renderer_of(environment_renderer)) {
+            out.choice = *named;
+            out.source = renderer_source::environment;
+            return out;
+        }
+        out.warning = "STARSPEED_RENDERER=" + std::string(environment_renderer) +
+                      " is not auto, gpu or software: not taken";
+    }
+    if (software_forced(false, environment_software)) {
+        out.choice = settings::renderer_choice::software;
+        out.source = renderer_source::environment;
+        return out;
+    }
+    out.choice = from_settings;
+    out.source = from_settings == settings::renderer_choice::automatic ? renderer_source::usual
+                                                                       : renderer_source::settings;
+    return out;
+}
+
+std::string chosen_software_reason(const renderer_decision& decision) {
+    return decision.source == renderer_source::settings ? "chosen" : "forced";
+}
+
+std::string renderer_words(const renderer_decision& decision) {
+    const char* where = "default";
+    switch (decision.source) {
+    case renderer_source::settings:
+        where = "settings";
+        break;
+    case renderer_source::environment:
+        where = "environment";
+        break;
+    case renderer_source::command_line:
+        where = "command line";
+        break;
+    case renderer_source::usual:
+        break;
+    }
+    return "renderer " + settings::renderer_word(decision.choice) + " (" + where + ")";
+}
+
+bool executor_on_gpu_path(settings::renderer_choice choice, bool asked) {
+    // (The executor is not yet the GPU path's own: only asking for it brings it.)
+    return choice != settings::renderer_choice::software && asked;
 }
 
 std::string ellipsize(std::string_view text, std::size_t most) {

@@ -12,6 +12,7 @@
 #include <cstdint>
 #include <span>
 #include <string>
+#include <string_view>
 
 namespace starspeed::render {
 
@@ -73,6 +74,14 @@ public:
                                                std::span<const gpu_draw> draws,
                                                std::uint8_t* target);
 };
+
+/// The words of the error that says a GPU device lacks a feature the game needs to draw on it (a
+/// depth format for the meshes, storage buffers): "gpu: missing feature: NAME". The game then
+/// draws in software, and the reason it gives is "no NAME"
+/// (games/common/present/graphics_report.h).
+inline std::string missing_feature(std::string_view name) {
+    return "gpu: missing feature: " + std::string(name);
+}
 
 /// Lays `count` RGBA pixels of a layer over as many of `target`: each pixel drawn (alpha not 0) is
 /// written in its colour, opaque; the others are left as they were.

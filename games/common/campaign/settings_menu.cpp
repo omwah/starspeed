@@ -102,6 +102,19 @@ const char* cinematic_name(settings::cinematic_way way) {
     return "Look only";
 }
 
+/// What a Settings line says of the graphics path chosen.
+const char* renderer_name(settings::renderer_choice choice) {
+    switch (choice) {
+    case settings::renderer_choice::gpu:
+        return "GPU";
+    case settings::renderer_choice::software:
+        return "Software";
+    case settings::renderer_choice::automatic:
+        break;
+    }
+    return "Auto";
+}
+
 /// The next of `count` values from `at`, going round.
 int round_about(int at, int way, int count) { return ((at + way) % count + count) % count; }
 
@@ -390,6 +403,20 @@ std::unique_ptr<ui::screen> campaign::make_settings_menu() {
                                  return std::string(s.video.vsync ? "Vsync: On" : "Vsync: Low latency");
                              },
                              [](settings::settings& s, int) { s.video.vsync = !s.video.vsync; }});
+        // (Likewise the graphics path, only in a run with a window of a game that draws on the
+        // GPU, after the others. It holds from the next start: until then the line says so.)
+        if (const auto started = preferences_->renderer_started())
+            lines.push_back({[started = *started](const settings::settings& s) {
+                                 std::string words =
+                                     "Renderer: " + std::string(renderer_name(s.video.renderer));
+                                 if (s.video.renderer != started)
+                                     words += " (next start)";
+                                 return words;
+                             },
+                             [](settings::settings& s, int way) {
+                                 s.video.renderer = static_cast<settings::renderer_choice>(
+                                     round_about(static_cast<int>(s.video.renderer), way, 3));
+                             }});
         return lines;
     }));
     // (What the menu does not show, the speed of the game and the mods, stays as it is.)

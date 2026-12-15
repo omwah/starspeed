@@ -294,6 +294,57 @@ TEST(settings_file, low_latency_is_written_into_the_file_and_vsync_back_again) {
     EXPECT_TRUE(parse_settings(*again)->video.vsync);
 }
 
+TEST(settings, the_renderer_is_auto_unless_chosen_and_written_only_then) {
+    EXPECT_EQ(parse_settings("")->video.renderer, renderer_choice::automatic);
+    EXPECT_EQ(parse_settings("[video]\nrenderer = \"gpu\"")->video.renderer, renderer_choice::gpu);
+    EXPECT_EQ(parse_settings("[video]\nrenderer = \"software\"")->video.renderer,
+              renderer_choice::software);
+    EXPECT_EQ(parse_settings("[video]\nrenderer = \"Auto\"")->video.renderer,
+              renderer_choice::automatic)
+        << "in any case";
+    EXPECT_FALSE(parse_settings("[video]\nrenderer = \"vulkan\""));
+    EXPECT_FALSE(parse_settings("[video]\nrenderer = 1"));
+    settings s;
+    EXPECT_EQ(to_toml(s).find("renderer"), std::string::npos) << "the usual file is as it was";
+    for (const auto choice : {renderer_choice::gpu, renderer_choice::software}) {
+        s.video.renderer = choice;
+        auto back = parse_settings(to_toml(s));
+        ASSERT_TRUE(back) << back.error().message;
+        EXPECT_EQ(back->video.renderer, choice);
+    }
+}
+
+TEST(settings, renderer_words_name_the_three_paths) {
+    EXPECT_EQ(renderer_word(renderer_choice::automatic), "auto");
+    EXPECT_EQ(renderer_word(renderer_choice::gpu), "gpu");
+    EXPECT_EQ(renderer_word(renderer_choice::software), "software");
+    EXPECT_EQ(renderer_of("GPU"), renderer_choice::gpu);
+    EXPECT_EQ(renderer_of("software"), renderer_choice::software);
+    EXPECT_EQ(renderer_of("auto"), renderer_choice::automatic);
+    for (const char* none : {"", "automatic", "soft", " gpu", "vulkan"})
+        EXPECT_EQ(renderer_of(none), std::nullopt) << none;
+}
+
+TEST(settings_file, the_renderer_is_written_into_the_file_and_back_to_auto) {
+    const std::string text = "# mine\n[video]\nscale = 4\n";
+    const auto before = parse_settings(text);
+    ASSERT_TRUE(before) << before.error().message;
+    auto chosen = *before;
+    chosen.video.renderer = renderer_choice::software;
+    const auto made = edit_settings(text, *before, chosen);
+    ASSERT_TRUE(made) << made.error().message;
+    EXPECT_NE(made->find("# mine"), std::string::npos);
+    EXPECT_EQ(parse_settings(*made)->video.renderer, renderer_choice::software);
+    EXPECT_EQ(parse_settings(*made)->video.scale, 4);
+    const auto again = edit_settings(*made, chosen, *before);
+    ASSERT_TRUE(again) << again.error().message;
+    EXPECT_EQ(parse_settings(*again)->video.renderer, renderer_choice::automatic);
+    // (Unchanged, it is not written.)
+    const auto same = edit_settings(text, *before, *before);
+    ASSERT_TRUE(same);
+    EXPECT_EQ(*same, text);
+}
+
 TEST(settings, the_view_label_is_on_unless_turned_off_and_written_only_when_off) {
     EXPECT_TRUE(parse_settings("")->video.view_label);
     EXPECT_FALSE(parse_settings("[video]\nview_label = false")->video.view_label);

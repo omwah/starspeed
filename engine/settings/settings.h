@@ -23,6 +23,11 @@ namespace starspeed::settings {
 ///     fullscreen = false
 ///     vsync = true           # pictures wait for the display's refresh; false: low latency (they
 ///                            # do not wait, and may tear); written only when false
+///     renderer = "auto"      # the graphics path of a game that draws on the GPU: "auto" (the GPU
+///                            # where one can be had, else software), "gpu" (the same, and the log
+///                            # says so where it falls back) or "software"; taken at the next start
+///                            # (--renderer and STARSPEED_RENDERER override it); written only when
+///                            # not "auto"
 ///     detail = 3             # graphics detail in a fight, 1 .. 3 (3 the most)
 ///     field_of_view = 90     # degrees across a flown view, 30 .. 150, in a game that lets the
 ///                            # player choose it (left out: the game's own; the original games
@@ -71,6 +76,18 @@ enum class cinematic_way { steer, look, off };
 /// The word of a way in the settings file: "steer", "look" or "off".
 std::string cinematic_word(cinematic_way way);
 
+/// The graphics path asked for (`[video] renderer`): the GPU where one can be had and software
+/// otherwise (`automatic`), the GPU asked for by name (`gpu`: where it cannot be had the game still
+/// falls back to software, and says so), or the software painter (`software`). Only a game that
+/// draws on the GPU (a pack game) takes it; it holds from the next start.
+enum class renderer_choice { automatic, gpu, software };
+
+/// The word of a choice in the settings file and on the command line: "auto", "gpu" or "software".
+std::string renderer_word(renderer_choice choice);
+
+/// The choice a word names ("auto", "gpu" or "software", in any case); none for any other word.
+std::optional<renderer_choice> renderer_of(std::string_view word);
+
 struct settings {
     struct {
         int scale = 3;
@@ -88,6 +105,8 @@ struct settings {
         cinematic_way cinematic = cinematic_way::look;
         /// Cinematic views that come by themselves at a moment of the fight.
         bool cinematic_auto = true;
+        /// The graphics path asked for, from the next start (a game that draws on the GPU).
+        renderer_choice renderer = renderer_choice::automatic;
     } video;
     struct {
         double volume = 0.8;

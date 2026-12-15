@@ -51,6 +51,24 @@ tick behind it, some 80 milliseconds, and the picture can take one or two refres
 about 100 to 115 milliseconds from a key to what such a view shows. The cockpit adds no delay. F3 is the program's own key, not an action: it cannot be rebound, the game never
 sees it, and it is not part of a recording.
 
+## The graphics path
+
+A game that draws on the GPU (a pack game) draws its models there or with the software painter. Which is asked for
+is, in this order: the command line's `--renderer=auto|gpu|software` (`--software` is `--renderer=software`), else the
+environment variable `STARSPEED_RENDERER` (the same words, in any case; a value that names none of them is not taken,
+and the log says so), else `STARSPEED_SOFTWARE=1`, else the settings' `[video] renderer` (Settings, Display,
+Renderer), else `auto`. `auto` is the GPU where one can be had and software where not; `gpu` is the same, and where the
+GPU cannot be had the log says that it was asked for; `software` never opens a GPU. The GPU is had in steps: a Vulkan
+device, then the features the game needs of it (a depth format for the meshes), then its shaders and pipelines; the
+first step that fails gives the reason the game falls back to software, told once in the start-up log
+(`graphics: software (no vulkan device)`, `(no depth format)`, `(pipelines not made)`, `(device creation failed)`;
+`(forced)` from the command line or the environment, `(chosen)` from the settings) with the line after it saying the
+choice and where it was made (`graphics: renderer auto (default)`). The Display page's Graphics line shows the path in
+use; its Renderer line (only in a window, and only in a game that draws on the GPU) chooses Auto, GPU or Software, which
+holds from the next start (the line says `(next start)` until then). The GPU executor (`--gpu-executor`) is still asked
+for by itself, on `auto` or `gpu` alike. A run with no window (`--shot`, `--replay`, `--walk`) never opens a GPU,
+whatever is asked for: its pictures are the software painter's.
+
 ## Changing the keys
 
 In the game: "Settings" on the first menu or the Pause menu, then "Keys". Choose an action and press the key or

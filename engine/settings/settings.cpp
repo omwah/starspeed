@@ -1,5 +1,6 @@
 #include "settings/settings.h"
 
+#include <cctype>
 #include <optional>
 #include <sstream>
 #include <toml++/toml.hpp>
@@ -62,6 +63,29 @@ std::string cinematic_word(cinematic_way way) {
     return "look";
 }
 
+std::string renderer_word(renderer_choice choice) {
+    switch (choice) {
+    case renderer_choice::gpu:
+        return "gpu";
+    case renderer_choice::software:
+        return "software";
+    case renderer_choice::automatic:
+        break;
+    }
+    return "auto";
+}
+
+std::optional<renderer_choice> renderer_of(std::string_view word) {
+    std::string lower(word);
+    for (auto& ch : lower)
+        ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+    for (const auto choice :
+         {renderer_choice::automatic, renderer_choice::gpu, renderer_choice::software})
+        if (lower == renderer_word(choice))
+            return choice;
+    return std::nullopt;
+}
+
 core::result<settings> parse_settings(std::string_view toml_text) {
     toml::table t;
     try {
@@ -104,6 +128,17 @@ core::result<settings> parse_settings(std::string_view toml_text) {
                         "settings: [video] cinematic must be \"steer\", \"look\" or \"off\"");
         if (!(r = read(t, "video", "cinematic_auto", s.video.cinematic_auto)))
             return std::unexpected(r.error());
+    }
+    {
+        // (The graphics path: one of three words, in any case.)
+        std::string word = "auto";
+        if (!(r = read(t, "video", "renderer", word)))
+            return std::unexpected(r.error());
+        const auto choice = renderer_of(word);
+        if (!choice)
+            return fail(errc::invalid,
+                        "settings: [video] renderer must be \"auto\", \"gpu\" or \"software\"");
+        s.video.renderer = *choice;
     }
     if (!(r = read(t, "audio", "sound", s.audio.sound)))
         return std::unexpected(r.error());
@@ -223,6 +258,9 @@ std::string to_toml(const settings& s) {
         video.insert("cinematic", cinematic_word(s.video.cinematic));
     if (!s.video.cinematic_auto)
         video.insert("cinematic_auto", s.video.cinematic_auto);
+    // (And the graphics path, written only where it is not "auto": the usual file is as it was.)
+    if (s.video.renderer != renderer_choice::automatic)
+        video.insert("renderer", renderer_word(s.video.renderer));
     t.insert("video", std::move(video));
     t.insert("audio", toml::table{{"volume", s.audio.volume},
                                   {"music", s.audio.music},

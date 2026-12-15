@@ -5,6 +5,7 @@
 #include "content/content.h"
 #include "core/frame_stages.h"
 #include "render/gpu_surface.h"
+#include "settings/settings.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -15,9 +16,11 @@
 
 namespace starspeed::games::present {
 
-/// Why the software painter is in use, in a few words, from what went wrong in making the GPU: no
-/// message is "unknown", one that names no Vulkan device "no vulkan device", any other "device
-/// creation failed".
+/// Why the software painter is in use, in a few words, from what went wrong in making the GPU. The
+/// GPU is had in steps, and the first that fails gives the reason: the device ("no vulkan device";
+/// "device creation failed" for a failure that names no step), a feature the game needs that the
+/// device lacks ("no <feature>", from `render::missing_feature`: "no depth format", "no storage
+/// buffers"), the shaders and pipelines made on it ("pipelines not made"). No message is "unknown".
 std::string software_reason(std::string_view creation_error);
 
 /// Whether the software path is forced: by the command-line flag, or by an environment variable
@@ -27,6 +30,43 @@ bool software_forced(bool flag, const char* environment_value);
 /// Whether the GPU executor is asked for: by the command-line flag, or by an environment variable
 /// (STARSPEED_GPU_EXECUTOR) set as `software_forced` takes it.
 bool gpu_executor_wanted(bool flag, const char* environment_value);
+
+/// Where the graphics path in force was chosen.
+enum class renderer_source { usual, settings, environment, command_line };
+
+/// The graphics path a run asks for, and where that was chosen.
+struct renderer_decision {
+    settings::renderer_choice choice = settings::renderer_choice::automatic;
+    renderer_source source = renderer_source::usual;
+    /// What was set and not taken (an environment variable naming no path), for the log; empty
+    /// when nothing was.
+    std::string warning;
+};
+
+/// The graphics path of a run: the command line's (`--renderer`, or `--software`, given as
+/// `command_line`), else the environment's (STARSPEED_RENDERER, `environment_renderer`: "auto",
+/// "gpu" or "software" in any case; else STARSPEED_SOFTWARE, `environment_software`, as
+/// `software_forced` takes it), else the settings' (`[video] renderer`). A STARSPEED_RENDERER that
+/// names no path is not taken (the decision's warning says so), and the others are asked.
+renderer_decision choose_renderer(std::optional<settings::renderer_choice> command_line,
+                                  const char* environment_renderer,
+                                  const char* environment_software,
+                                  settings::renderer_choice from_settings);
+
+/// The reason for the software path where the decision chose it: "forced" from the command line
+/// or the environment, "chosen" in the settings.
+std::string chosen_software_reason(const renderer_decision& decision);
+
+/// The decision as the log tells it: "renderer <word> (<where>)", the word "auto", "gpu" or
+/// "software", where "default", "settings", "environment" or "command line".
+std::string renderer_words(const renderer_decision& decision);
+
+/// Whether the GPU executor makes the pictures, on a path that has the GPU (`choice` not software)
+/// where `asked` says whether it was asked for by itself (`gpu_executor_wanted`). Today only where
+/// asked for: neither "gpu" nor "auto" brings it, and the window is presented as it always was.
+/// This is the one place where a later change makes the executor part of the GPU path (for "gpu",
+/// and then for "auto"); the launcher asks nothing else.
+bool executor_on_gpu_path(settings::renderer_choice choice, bool asked);
 
 /// The path as the log and the settings menu tell it: "vulkan, <device>, <driver>" with a working
 /// `gpu`; "software (<reason>)" without one, or "software (device lost)" with one that has been

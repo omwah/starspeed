@@ -535,6 +535,41 @@ TEST(long_ebb_saving, the_display_page_offers_vsync_only_with_a_window_and_switc
     EXPECT_TRUE(game.run.preferences->values().video.vsync);
 }
 
+TEST(long_ebb_saving, the_display_page_offers_the_renderer_only_where_told_and_for_the_next_start) {
+    SKIP_WITHOUT_LARGE_FILES();
+    play game("starspeed_long_ebb_saving_renderer");
+    ASSERT_TRUE(game.begin());
+    ASSERT_TRUE(game.fly_to(1));
+    ASSERT_TRUE(back_to_the_cockpit(game));
+    EXPECT_EQ(game.run.preferences->values().video.renderer, settings::renderer_choice::automatic);
+    press(*game.walk, "key:escape");
+    game.walk->run_ticks(6);
+    ASSERT_TRUE(choose(game, "Settings"));
+    ASSERT_TRUE(choose(game, "Display"));
+    ASSERT_NE(menu_of(game), nullptr);
+    EXPECT_LT(line_of(game, "Renderer: Auto"), 0) << "a run with no window opens no GPU";
+    std::vector<std::string> without;
+    for (const auto& item : menu_of(game)->items())
+        without.push_back(item.label);
+    press(*game.walk, "key:escape");
+    game.walk->run_ticks(6);
+    game.run.preferences->set_renderer_started(settings::renderer_choice::automatic);
+    ASSERT_TRUE(choose(game, "Display"));
+    // Every other line is where it is without it: the line is after them all.
+    ASSERT_GE(line_of(game, "Renderer: Auto"), 0);
+    for (std::size_t i = 0; i < without.size(); ++i)
+        EXPECT_EQ(line_of(game, without[i]), static_cast<int>(i)) << without[i];
+    EXPECT_EQ(menu_of(game)->items().size(), without.size() + 1);
+    // Chosen, it holds from the next start, and the line says so until it is the one in use.
+    ASSERT_TRUE(choose(game, "Renderer: Auto"));
+    EXPECT_EQ(game.run.preferences->values().video.renderer, settings::renderer_choice::gpu);
+    ASSERT_GE(line_of(game, "Renderer: GPU (next start)"), 0);
+    ASSERT_TRUE(choose(game, "Renderer: GPU (next start)"));
+    EXPECT_EQ(game.run.preferences->values().video.renderer, settings::renderer_choice::software);
+    ASSERT_TRUE(choose(game, "Renderer: Software (next start)"));
+    EXPECT_GE(line_of(game, "Renderer: Auto"), 0) << "round to the one in use";
+}
+
 TEST(long_ebb_saving, the_attitude_hold_key_says_it_in_the_packs_own_words) {
     SKIP_WITHOUT_LARGE_FILES();
     play game("starspeed_long_ebb_saving_hold_words");

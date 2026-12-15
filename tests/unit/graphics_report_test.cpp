@@ -7,6 +7,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <utility>
 #include <vector>
 
 using namespace starspeed;
@@ -58,7 +59,100 @@ TEST(GraphicsReport, LostGpuIsSoftware) {
 TEST(GraphicsReport, ReasonFromTheCreationError) {
     EXPECT_EQ(software_reason(""), "unknown");
     EXPECT_EQ(software_reason("gpu: no Vulkan device: nothing"), "no vulkan device");
-    EXPECT_EQ(software_reason("gpu: the mesh shaders: failed"), "device creation failed");
+    EXPECT_EQ(software_reason("gpu: no video: nothing"), "device creation failed");
+    // (The steps after the device: a feature it lacks, then the shaders and pipelines.)
+    EXPECT_EQ(software_reason(render::missing_feature("depth format")), "no depth format");
+    EXPECT_EQ(software_reason(render::missing_feature("storage buffers") + ": none at all"),
+              "no storage buffers");
+    EXPECT_EQ(software_reason("gpu: missing feature: "), "device creation failed")
+        << "a feature with no name names none";
+    EXPECT_EQ(software_reason("gpu: the mesh shaders: failed"), "pipelines not made");
+    EXPECT_EQ(software_reason("gpu: the mesh pipeline: failed"), "pipelines not made");
+    EXPECT_EQ(software_reason("gpu: a sampler: failed"), "device creation failed");
+}
+
+TEST(GraphicsReport, TheRendererIsTheCommandLinesThenTheEnvironmentsThenTheSettings) {
+    using settings::renderer_choice;
+    const auto chosen = [](std::optional<renderer_choice> line, const char* env_renderer,
+                           const char* env_software, renderer_choice file) {
+        const auto d = choose_renderer(line, env_renderer, env_software, file);
+        return std::pair{d.choice, d.source};
+    };
+    using enum renderer_choice;
+    // Nothing anywhere: auto, by default.
+    EXPECT_EQ(chosen(std::nullopt, nullptr, nullptr, automatic),
+              std::pair(automatic, renderer_source::usual));
+    // The settings' over the default.
+    EXPECT_EQ(chosen(std::nullopt, nullptr, nullptr, gpu),
+              std::pair(gpu, renderer_source::settings));
+    EXPECT_EQ(chosen(std::nullopt, nullptr, nullptr, software),
+              std::pair(software, renderer_source::settings));
+    // The environment's over the settings': STARSPEED_RENDERER in any case, then
+    // STARSPEED_SOFTWARE.
+    EXPECT_EQ(chosen(std::nullopt, "Software", nullptr, gpu),
+              std::pair(software, renderer_source::environment));
+    EXPECT_EQ(chosen(std::nullopt, "gpu", nullptr, software),
+              std::pair(gpu, renderer_source::environment));
+    EXPECT_EQ(chosen(std::nullopt, "auto", nullptr, software),
+              std::pair(automatic, renderer_source::environment));
+    EXPECT_EQ(chosen(std::nullopt, nullptr, "1", gpu),
+              std::pair(software, renderer_source::environment));
+    EXPECT_EQ(chosen(std::nullopt, nullptr, "off", gpu), std::pair(gpu, renderer_source::settings));
+    EXPECT_EQ(chosen(std::nullopt, "gpu", "1", automatic),
+              std::pair(gpu, renderer_source::environment))
+        << "the variable that names the path over the one that only forces software";
+    // The command line's over everything (--software is --renderer=software).
+    EXPECT_EQ(chosen(gpu, "software", "1", software),
+              std::pair(gpu, renderer_source::command_line));
+    EXPECT_EQ(chosen(software, "gpu", nullptr, gpu),
+              std::pair(software, renderer_source::command_line));
+    EXPECT_EQ(chosen(automatic, nullptr, nullptr, software),
+              std::pair(automatic, renderer_source::command_line));
+}
+
+TEST(GraphicsReport, ARendererVariableThatNamesNoPathIsNotTakenAndSaysSo) {
+    using settings::renderer_choice;
+    auto d = choose_renderer(std::nullopt, "vulkan", nullptr, renderer_choice::software);
+    EXPECT_EQ(d.choice, renderer_choice::software);
+    EXPECT_EQ(d.source, renderer_source::settings);
+    EXPECT_EQ(d.warning, "STARSPEED_RENDERER=vulkan is not auto, gpu or software: not taken");
+    d = choose_renderer(std::nullopt, "vulkan", "yes", renderer_choice::automatic);
+    EXPECT_EQ(d.choice, renderer_choice::software) << "STARSPEED_SOFTWARE is asked next";
+    EXPECT_FALSE(d.warning.empty());
+    // (An empty one is as none.)
+    d = choose_renderer(std::nullopt, "", nullptr, renderer_choice::automatic);
+    EXPECT_TRUE(d.warning.empty());
+    EXPECT_EQ(d.source, renderer_source::usual);
+}
+
+TEST(GraphicsReport, TheRendererIsToldWithWhereItWasChosenAndWhySoftware) {
+    using settings::renderer_choice;
+    EXPECT_EQ(renderer_words({renderer_choice::automatic, renderer_source::usual, {}}),
+              "renderer auto (default)");
+    EXPECT_EQ(renderer_words({renderer_choice::gpu, renderer_source::settings, {}}),
+              "renderer gpu (settings)");
+    EXPECT_EQ(renderer_words({renderer_choice::software, renderer_source::environment, {}}),
+              "renderer software (environment)");
+    EXPECT_EQ(renderer_words({renderer_choice::software, renderer_source::command_line, {}}),
+              "renderer software (command line)");
+    EXPECT_EQ(
+        chosen_software_reason({renderer_choice::software, renderer_source::command_line, {}}),
+        "forced");
+    EXPECT_EQ(chosen_software_reason({renderer_choice::software, renderer_source::environment, {}}),
+              "forced");
+    EXPECT_EQ(chosen_software_reason({renderer_choice::software, renderer_source::settings, {}}),
+              "chosen");
+    EXPECT_EQ(graphics_path(nullptr, "chosen"), "software (chosen)");
+}
+
+TEST(GraphicsReport, TheExecutorIsStillOnlyAskedForOnTheGpuPath) {
+    using settings::renderer_choice;
+    // (Neither gpu nor auto brings it yet; asked for, it is had on either.)
+    for (const auto choice : {renderer_choice::automatic, renderer_choice::gpu}) {
+        EXPECT_FALSE(executor_on_gpu_path(choice, false));
+        EXPECT_TRUE(executor_on_gpu_path(choice, true));
+    }
+    EXPECT_FALSE(executor_on_gpu_path(renderer_choice::software, true));
 }
 
 TEST(GraphicsReport, SoftwareIsForcedByTheFlagOrTheEnvironment) {

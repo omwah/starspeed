@@ -181,7 +181,7 @@ target_link_libraries(starspeed_game_space3d PUBLIC starspeed::core starspeed::f
 add_library(starspeed_game_present STATIC common/present/presentation.cpp common/present/mesh_painter.cpp common/present/graphics_report.cpp)
 add_library(starspeed::game_present ALIAS starspeed_game_present)
 target_include_directories(starspeed_game_present PUBLIC ${PROJECT_SOURCE_DIR})
-target_link_libraries(starspeed_game_present PUBLIC starspeed::game_space3d starspeed::formats starspeed::render)
+target_link_libraries(starspeed_game_present PUBLIC starspeed::game_space3d starspeed::formats starspeed::render starspeed::settings)
 
 add_library(starspeed_game_flight STATIC common/flight/flight_math.cpp common/flight/attitude.cpp common/flight/motion.cpp common/flight/projection.cpp common/flight/starfield.cpp common/flight/sky.cpp common/flight/radar.cpp common/flight/palette_cycle.cpp)
 add_library(starspeed::game_flight ALIAS starspeed_game_flight)

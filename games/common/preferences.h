@@ -4,6 +4,7 @@
 
 #include <filesystem>
 #include <functional>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -55,8 +56,19 @@ public:
     bool vsync_offered() const { return vsync_offered_; }
     void set_vsync_offered(bool offered) { vsync_offered_ = offered; }
 
+    /// The graphics path this run started on, where the settings menu offers the choice of it (a
+    /// run with a window, of a game that draws on the GPU); none where it does not. The choice the
+    /// menu makes holds from the next start, and the menu says so while it is not this one.
+    const std::optional<settings::renderer_choice>& renderer_started() const {
+        return renderer_started_;
+    }
+    void set_renderer_started(std::optional<settings::renderer_choice> started) {
+        renderer_started_ = started;
+    }
+
 private:
     std::function<std::string()> graphics_;
+    std::optional<settings::renderer_choice> renderer_started_;
     bool vsync_offered_ = false;
     settings::settings values_, saved_;
     std::filesystem::path file_;

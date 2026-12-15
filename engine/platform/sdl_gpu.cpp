@@ -68,6 +68,19 @@ core::result<std::unique_ptr<sdl_gpu_surface>> sdl_gpu_surface::create() {
         return core::fail(errc::unsupported,
                           std::string("gpu: no Vulkan device: ") + SDL_GetError());
 
+    // (The features the meshes need, before anything is made with them: a depth format to draw
+    // into, 32-bit where the device has it, else 16-bit, which Vulkan devices are to have. A device
+    // with neither is refused in the words `missing_feature` names, and the game draws in
+    // software.)
+    if (SDL_GPUTextureSupportsFormat(s->device_, SDL_GPU_TEXTUREFORMAT_D32_FLOAT,
+                                     SDL_GPU_TEXTURETYPE_2D,
+                                     SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET))
+        s->depth_format_ = SDL_GPU_TEXTUREFORMAT_D32_FLOAT;
+    else if (!SDL_GPUTextureSupportsFormat(s->device_, SDL_GPU_TEXTUREFORMAT_D16_UNORM,
+                                           SDL_GPU_TEXTURETYPE_2D,
+                                           SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET))
+        return core::fail(errc::unsupported, render::missing_feature("depth format"));
+
     SDL_GPUShader* vertex =
         make_shader(s->device_, shaders::mesh_vertex, SDL_GPU_SHADERSTAGE_VERTEX, 0, 1);
     SDL_GPUShader* fragment =
@@ -80,11 +93,6 @@ core::result<std::unique_ptr<sdl_gpu_surface>> sdl_gpu_surface::create() {
             SDL_ReleaseGPUShader(s->device_, fragment);
         return std::unexpected(why);
     }
-    if (SDL_GPUTextureSupportsFormat(s->device_, SDL_GPU_TEXTUREFORMAT_D32_FLOAT,
-                                     SDL_GPU_TEXTURETYPE_2D,
-                                     SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET))
-        s->depth_format_ = SDL_GPU_TEXTUREFORMAT_D32_FLOAT;
-
     SDL_GPUVertexBufferDescription buffer{};
     buffer.slot = 0;
     buffer.pitch = sizeof(render::gpu_vertex);

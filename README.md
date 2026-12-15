@@ -111,8 +111,9 @@ viewer, Settings and Quit game.
 | `--flight-controls NAME` | the control layer of the fights, `original` or `quick` (overrides the settings) |
 | `--mods DIR` | the directory of mods (default `./mods`, if there is one) |
 | `--no-sound` | play in silence: no sound device is opened |
-| `--software` | draw the models with the software painter, not the GPU (also `STARSPEED_SOFTWARE=1`; empty, `0`, `false`, `no` and `off` leave it off); the start-up log says which path is in use |
-| `--gpu-executor` | with the GPU in use (a pack game, not `--software`): the window is the GPU's own and the GPU makes each picture from the frame's layers and shows it (also `STARSPEED_GPU_EXECUTOR=1`); not yet the default, and where it cannot be had or fails the pictures are made in software as without it; F3 says which |
+| `--renderer=auto\|gpu\|software` | the graphics path of a game that draws on the GPU (a pack game): `auto` (the default) the GPU where one can be had, else the software painter; `gpu` the same, and where the GPU cannot be had the log says it was asked for; `software` the software painter. Also `STARSPEED_RENDERER` (in any case; a value that names no path is not taken, and the log says so); the command line's is taken over the environment's, and that over the settings' (`[video] renderer`); the start-up log says which path is in use, the choice and where it was made |
+| `--software` | the same as `--renderer=software` (also `STARSPEED_SOFTWARE=1`; empty, `0`, `false`, `no` and `off` leave it off; `STARSPEED_RENDERER`, where set, is taken over it) |
+| `--gpu-executor` | with the GPU in use (a pack game, not `--renderer=software`): the window is the GPU's own and the GPU makes each picture from the frame's layers and shows it (also `STARSPEED_GPU_EXECUTOR=1`); not yet the default, and where it cannot be had or fails the pictures are made in software as without it; F3 says which |
 | `--vsync on\|low-latency` | pictures wait for the display's refresh (`on`, the default), or do not (`low-latency`: less delay, and they may tear); also `STARSPEED_VSYNC`; overrides the settings |
 | `--no-intro` | leave out the logos and the opening |
 | `--fight SPECIES[:LEVEL]` | start in a fight against species 2 to 18 (2 to 30 in Hyperspeed) at level 0 to 3 (2 unless given) |
@@ -152,6 +153,11 @@ written by hand:
     fullscreen = false
     vsync = true           # pictures wait for the display's refresh; false: low latency (they do not, and may
                            # tear); only written when false (Settings, Display, Vsync)
+    renderer = "auto"      # a game that draws on the GPU (a pack game): "auto" (the GPU where one can be had,
+                           # else software), "gpu" (the same; the log says so where it falls back) or
+                           # "software"; taken at the next start; --renderer and STARSPEED_RENDERER (or
+                           # STARSPEED_SOFTWARE) override it; only written when not "auto" (Settings,
+                           # Display, Renderer)
     hit_effects = true     # a game that shows where a blow struck (The Long Ebb): the flashes, sparks and the
                            # static over the view; only written when false
     view_label = true      # a game that names the view at its top left (The Long Ebb): FORE, STARBOARD, AFT,

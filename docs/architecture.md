@@ -138,7 +138,11 @@ The GPU executor (`platform::gpu_frame_executor`, engine/platform/gpu_frames.h) 
 GPU, for a window that is the GPU device's own (its swapchain: 8-bit colour, not converted, one frame in flight, the
 present mode the vsync setting asks for, as SDL's GPU renderer had it). It is used only where asked for
 (`--gpu-executor` or `STARSPEED_GPU_EXECUTOR=1`, with the GPU in use); otherwise, and for the original games, the
-software path is the one above. Each plane of the frame is a texture of the picture's size (indices and marks as 8-bit
+software path is the one above. The renderer the player chooses (`[video] renderer`, `--renderer`,
+`STARSPEED_RENDERER`: auto, gpu or software; `games::present::choose_renderer`) decides only whether the GPU is
+opened; whether the executor makes the pictures on that path is asked of one function,
+`games::present::executor_on_gpu_path`, which today brings it only where it was asked for by itself, and is where it
+will become the GPU path's own (for `gpu`, then for `auto`). Each plane of the frame is a texture of the picture's size (indices and marks as 8-bit
 whole numbers, colours as four, read with `texelFetch`, so no sampler rounds an index); each frame the executor
 compares every row it would send with a copy of what the texture holds and sends only the rows that changed, through
 one transfer buffer cycled by SDL, and the two palettes (the frame's, and the one the meshes were put in under) only

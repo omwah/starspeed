@@ -88,7 +88,9 @@ struct options {
     bool intro = true;                   // the logos before the title (--no-intro: without)
     bool intro_asked = false;            // --intro: also in a headless run
     bool no_sound = false;               // --no-sound: no sound device is opened
-    bool software = false; // --software: draw new models with the software painter, not the GPU
+    // --renderer=auto|gpu|software (--software: software): the graphics path, over the
+    // environment's and the settings' (see games::present::choose_renderer)
+    std::optional<settings::renderer_choice> renderer;
     bool gpu_executor = false; // --gpu-executor: the GPU makes the pictures and shows them (also STARSPEED_GPU_EXECUTOR=1)
     fs::path record;                     // --record FILE: write the input of the run down
     fs::path replay;                     // --replay FILE: play a recording, with no window
@@ -125,15 +127,20 @@ int usage() {
         "                 [--flight-controls NAME] (the control layer of the fights)\n"
         "                 [--import-sav FILE]      (start from a saved game of the original)\n"
         "                 [--ending]               (show the end of the game)\n"
-        "                 [--walk]                 (make every screen the game can be asked for with no "
+        "                 [--walk]                 (make every screen the game can be asked for "
+        "with no "
         "window, and say which cannot be made; exit 1 if any)\n"
         "                 [--no-intro | --intro]   (the logos at the start; not shown in a "
         "headless run unless asked)\n"
         "                 [--no-sound]             (open no sound device)\n"
-        "                 [--software]             (draw new models in software, not on the GPU; "
-        "also STARSPEED_SOFTWARE=1; F3 shows frame times)\n"
+        "                 [--renderer=auto|gpu|software] (the graphics path: the GPU where "
+        "one can be had, else software (auto), or one of them; also STARSPEED_RENDERER; over the "
+        "settings; F3 shows frame times)\n"
+        "                 [--software]             (the same as --renderer=software; also "
+        "STARSPEED_SOFTWARE=1)\n"
         "                 [--gpu-executor]         (with the GPU: it makes each picture from the "
-        "frame's layers and shows it on the window; also STARSPEED_GPU_EXECUTOR=1; not yet the default)\n"
+        "frame's layers and shows it on the window; also STARSPEED_GPU_EXECUTOR=1; not yet the "
+        "default)\n"
         "                 [--vsync on|low-latency] (pictures wait for the display's refresh, or "
         "do not and may tear; also STARSPEED_VSYNC; over the settings)\n"
         "                 [--seed N]               (start the random stream here)\n"
@@ -266,8 +273,13 @@ bool parse_args(int argc, char** argv, options& o) {
         else if (a == "--intro")
             o.intro_asked = true;
         else if (a == "--software")
-            o.software = true;
-        else if (a == "--gpu-executor")
+            o.renderer = settings::renderer_choice::software;
+        else if (a.starts_with("--renderer=") || (a == "--renderer" && (v = value()))) {
+            o.renderer = settings::renderer_of(a == "--renderer" ? std::string_view(v)
+                                                                 : std::string_view(a).substr(11));
+            if (!o.renderer)
+                return false;
+        } else if (a == "--gpu-executor")
             o.gpu_executor = true;
         else if (a == "--no-sound")
             o.no_sound = true;
@@ -555,6 +567,12 @@ int launch(int argc, char** argv) {
     // (The command line's vsync, else the environment's, over the file's.)
     if (const auto asked = o.vsync ? o.vsync : games::present::vsync_choice(std::getenv("STARSPEED_VSYNC")))
         prefs.video.vsync = *asked;
+    // (Likewise the graphics path: the command line's, else the environment's, else the file's,
+    // else auto. Only a run with a window takes it, and says so.)
+    const auto renderer =
+        games::present::choose_renderer(o.renderer, std::getenv("STARSPEED_RENDERER"),
+                                        std::getenv("STARSPEED_SOFTWARE"), prefs.video.renderer);
+    prefs.video.renderer = renderer.choice;
     // (A run that only draws a picture changes no one's settings.)
     const auto preferences =
         std::make_shared<games::preferences>(prefs, headless ? fs::path() : settings_path);
@@ -882,13 +900,18 @@ int launch(int argc, char** argv) {
         pc.smooth = pack_manifest->display->smooth;
     }
     pc.fullscreen = prefs.video.fullscreen;
-    const bool software_forced =
-        games::present::software_forced(o.software, std::getenv("STARSPEED_SOFTWARE"));
-    // (The path is chosen before the window is made.)
+    // The graphics path (`renderer`, chosen above) is taken before the window is made. (A run with
+    // no window never comes here: it opens no GPU.)
+    if (!renderer.warning.empty())
+        std::fprintf(stderr, "graphics: %s\n", renderer.warning.c_str());
+    const bool software_forced = renderer.choice == settings::renderer_choice::software;
     pc.gpu = drawing->wants_gpu() && !software_forced;
-    // (Asked for alone, until it is proven: the window then is the GPU's, and it makes the frames.)
+    // (The executor is asked for alone, until it is proven: the window then is the GPU's, and it
+    // makes the frames. `executor_on_gpu_path` is where it will become the GPU path's own.)
     pc.gpu_executor =
-        pc.gpu && games::present::gpu_executor_wanted(o.gpu_executor, std::getenv("STARSPEED_GPU_EXECUTOR"));
+        pc.gpu && games::present::executor_on_gpu_path(
+                      renderer.choice, games::present::gpu_executor_wanted(
+                                           o.gpu_executor, std::getenv("STARSPEED_GPU_EXECUTOR")));
     pc.vsync = prefs.video.vsync;
     auto plat = platform::sdl_platform::create(pc);
     if (!plat) {
@@ -898,13 +921,21 @@ int launch(int argc, char** argv) {
     const auto gpu = (*plat)->gpu();
     drawing->use_gpu(gpu);
     // Which path draws, said once, and again if the GPU is lost.
+    // (The fallback: a GPU device, its features, its pipelines, and where any of them cannot be
+    // had, software; the first step that failed is the reason.)
     const std::string software_why = !drawing->wants_gpu() ? "not used by this game"
                                      : software_forced
-                                         ? "forced"
+                                         ? games::present::chosen_software_reason(renderer)
                                          : games::present::software_reason((*plat)->gpu_trouble());
     std::fprintf(stderr, "%s\n", games::present::graphics_line(gpu.get(), software_why).c_str());
+    if (drawing->wants_gpu())
+        std::fprintf(stderr, "graphics: %s\n", games::present::renderer_words(renderer).c_str());
     if (!gpu && !(*plat)->gpu_trouble().empty())
         std::fprintf(stderr, "graphics: %s\n", (*plat)->gpu_trouble().c_str());
+    if (!gpu && renderer.choice == settings::renderer_choice::gpu && drawing->wants_gpu())
+        std::fprintf(
+            stderr, "graphics: the gpu was asked for and cannot be had (%s); drawing in software\n",
+            software_why.c_str());
     // Which executor makes the pictures: the GPU's keeps the frame's layers apart for it.
     bool on_gpu_executor = (*plat)->executor_active();
     session.describe_frames(on_gpu_executor);
@@ -937,6 +968,10 @@ int launch(int argc, char** argv) {
     // player may have sized it by hand.)
     preferences->set_largest_scale((*plat)->largest_scale());
     preferences->set_vsync_offered(true);
+    // (The graphics path is offered where the game draws on the GPU; what is chosen holds from the
+    // next start.)
+    if (drawing->wants_gpu())
+        preferences->set_renderer_started(renderer.choice);
     if (sized_by_game)
         preferences->set_largest_percent((*plat)->largest_percent());
     const auto window_of = [sized_by_game](const settings::settings& s) {
