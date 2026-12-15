@@ -113,6 +113,12 @@ void input_state::end_tick() {
         rest(steer_part_x_ + (dx_ - stick_dx_) * core::layout_space::default_width, steer_units());
     steer_part_y_ =
         rest(steer_part_y_ + (dy_ - stick_dy_) * core::layout_space::default_width, steer_units());
+    const auto fine_rest = [this](int part, int moved) {
+        const long long value = part + fine_moved(moved);
+        return static_cast<int>(value - fine_divided(value, steer_units()) * steer_units());
+    };
+    steer_fine_x_ = fine_rest(steer_fine_x_, dx_ - stick_dx_);
+    steer_fine_y_ = fine_rest(steer_fine_y_, dy_ - stick_dy_);
     dx_ = dy_ = 0;
     stick_dx_ = stick_dy_ = 0;
     stick_steer_x_ = stick_steer_y_ = 0;
@@ -160,6 +166,7 @@ void input_state::set_space(const pointer_space& space) {
     raw_y_ = y_;
     dx_ = dy_ = stick_dx_ = stick_dy_ = 0;
     stick_steer_x_ = stick_steer_y_ = steer_part_x_ = steer_part_y_ = 0;
+    steer_fine_x_ = steer_fine_y_ = 0;
     seen_pointer_ = false;
     space_ = space;
 }

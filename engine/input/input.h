@@ -128,6 +128,12 @@ public:
     /// The part of it a stick did not make.
     int mouse_steer_dx() const { return steered(steer_part_x_, dx_ - stick_dx_); }
     int mouse_steer_dy() const { return steered(steer_part_y_, dy_ - stick_dy_); }
+    /// The mouse's steering finer: in `fine_steps` of a unit of steering, with the part of a step
+    /// not yet told kept for the next tick as `mouse_steer_dx`'s part of a unit is, so that a pixel
+    /// of movement is never lost (the quick layer of a fight in the wide world steers by it).
+    static constexpr int fine_steps = 256;
+    int mouse_steer_fine_dx() const { return steered_fine(steer_fine_x_, dx_ - stick_dx_); }
+    int mouse_steer_fine_dy() const { return steered_fine(steer_fine_y_, dy_ - stick_dy_); }
     /// How far a joystick is pushed (a signed byte each way), and how much of the pointer's movement it made.
     int stick_x() const { return stick_x_; }
     int stick_y() const { return stick_y_; }
@@ -148,6 +154,15 @@ private:
     int steered(int part, int moved) const {
         return divided(part + moved * core::layout_space::default_width, steer_units());
     }
+    int steered_fine(int part, int moved) const {
+        return static_cast<int>(fine_divided(part + fine_moved(moved), steer_units()));
+    }
+    static constexpr long long fine_moved(int moved) {
+        return static_cast<long long>(moved) * core::layout_space::default_width * fine_steps;
+    }
+    static constexpr long long fine_divided(long long value, long long by) {
+        return value / by - (value % by != 0 && value < 0 ? 1 : 0);
+    }
 
     const bindings* bindings_;
     std::set<input_code> held_;
@@ -159,6 +174,7 @@ private:
     int x_ = 0, y_ = 0, dx_ = 0, dy_ = 0;
     int steer_part_x_ = 0,
         steer_part_y_ = 0;      ///< the mouse's steering of less than a step, not yet told
+    int steer_fine_x_ = 0, steer_fine_y_ = 0; ///< and of less than a fine step
     int raw_x_ = 0, raw_y_ = 0; ///< where the device last said the pointer is
     int stick_x_ = 0, stick_y_ = 0;
     int stick_dx_ = 0, stick_dy_ = 0; ///< the part of this tick's pointer movement that a stick made

@@ -12,6 +12,7 @@ namespace {
 constexpr int frames_a_second_shared = 4; ///< a frame turns up to this share of the original's turn of a second
 constexpr int pixel_turn = 0x40;          ///< a pixel of mouse movement, at mouse speed 1
 constexpr int stick_live_range = 111;     ///< how far a joystick goes beyond its dead middle
+constexpr int fine_turn_steps = 256; ///< the mouse speed in these parts, and a step of turn in them
 
 /// One of yaw, pitch and roll: what the frame turns.
 int turn_axis(int mouse, int stick, int keys, int most) {
@@ -48,6 +49,8 @@ throttle_orders quick_flight_controls::fly(const input::input_state& in, const f
     // (The joystick also moves the pointer, for the menus: that movement does not steer here.)
     mouse_dx_ += in.mouse_steer_dx();
     mouse_dy_ += in.mouse_steer_dy();
+    fine_dx_ += in.mouse_steer_fine_dx();
+    fine_dy_ += in.mouse_steer_fine_dy();
     mouse_rolls_ = in.down("flight.mouse_roll");
     stick_x_ = in.stick_x();
     stick_y_ = in.stick_y();
@@ -57,6 +60,7 @@ throttle_orders quick_flight_controls::fly(const input::input_state& in, const f
 
 flight::asked_turn quick_flight_controls::take_turn(const flight_situation& now) {
     const int dx = std::exchange(mouse_dx_, 0), dy = std::exchange(mouse_dy_, 0);
+    const long long fine_dx = std::exchange(fine_dx_, 0), fine_dy = std::exchange(fine_dy_, 0);
     const auto keys = std::exchange(keys_, {});
     up_ = down_ = left_ = right_ = false;
     if (now.held)
@@ -65,6 +69,20 @@ flight::asked_turn quick_flight_controls::take_turn(const flight_situation& now)
     const int most = std::max(now.craft_turn / frames_a_second_shared, 0);
     const double speed = tuning_ ? tuning_->mouse_speed : 1.0;
     const auto moved = [&](int pixels) { return static_cast<int>(std::lround(pixels * speed * pixel_turn)); };
+    // Finely: the movement in fine steps times the speed in 256ths, its turn in 65536ths of a step,
+    // what is left of a step carried (so the turns of all the frames add up to the movement's,
+    // whatever frames it fell in).
+    const long long speed_steps = std::max(1L, std::lround(speed * fine_turn_steps));
+    const auto finely = [&](long long fine, long long& carry) {
+        const long long whole =
+            static_cast<long long>(input::input_state::fine_steps) * fine_turn_steps;
+        const long long value = carry + fine * speed_steps * pixel_turn;
+        const long long turn = value / whole - (value % whole != 0 && value < 0 ? 1 : 0);
+        carry = value - turn * whole;
+        return static_cast<int>(std::clamp<long long>(turn, -0x10000, 0x10000));
+    };
+    const int mouse_x = now.fine_mouse ? finely(fine_dx, carry_x_) : moved(dx);
+    const int mouse_y = now.fine_mouse ? finely(fine_dy, carry_y_) : moved(dy);
     // A stick pushed all the way turns as fast as can be, and one barely moved no slower than under the original
     // layer's scale divided as the keys' is.
     const int stick_gain = std::max(0x80 / frames_a_second_shared, (most + stick_live_range - 1) / stick_live_range);
@@ -72,9 +90,10 @@ flight::asked_turn quick_flight_controls::take_turn(const flight_situation& now)
     const auto pushed = [&](int asked) { return asked / 0x80 * stick_gain; };
 
     flight::asked_turn turned;
-    turned.yaw = turn_axis(mouse_rolls_ ? 0 : moved(dx), pushed(stick.yaw), keys.yaw * most, most);
-    turned.roll = turn_axis(mouse_rolls_ ? moved(-dx) : 0, pushed(stick.roll), keys.roll * most, most);
-    turned.pitch = turn_axis(moved(-dy), pushed(stick.pitch), keys.pitch * most, most);
+    turned.yaw = turn_axis(mouse_rolls_ ? 0 : mouse_x, pushed(stick.yaw), keys.yaw * most, most);
+    turned.roll =
+        turn_axis(mouse_rolls_ ? -mouse_x : 0, pushed(stick.roll), keys.roll * most, most);
+    turned.pitch = turn_axis(-mouse_y, pushed(stick.pitch), keys.pitch * most, most);
     if (now.airplane)
         turned.pitch = -turned.pitch;
     return turned;

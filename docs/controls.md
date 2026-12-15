@@ -168,6 +168,36 @@ Choose one under Settings, Controls, with `[controls] flight = "quick"` in the s
 `--flight-controls quick` for one run. A change made in the Pause menu's Settings holds as soon as the fight goes
 on. How the layers work is in [flight](subsystems/flight.md#control-layers).
 
+How the `quick` layer counts the mouse. The pointer's movement is counted as steering, a unit being 1/320 of the
+picture's width (6 pixels of a picture 1920 across); a fight turns once a frame (15 a second, a frame being 4 or 5
+ticks) by what the mouse moved since the last, at 0x40 of turn (65536 to a full turn) a unit times the mouse speed,
+held to the frame's most (a quarter of what the craft turns in a second), and movement beyond it is dropped.
+
+- In a fight flown in the wide world (a pack game's whose fight world is `wide`, as The Long Ebb's is) the movement
+  is counted finely: in 256ths of a unit, and the turn in 256ths of a step, what is left over of either carried on
+  to the next tick or frame, all in whole numbers.
+  A frame turns by what the mouse moved in it however little, so a slow drag turns the view in every frame and a
+  pixel of movement is never lost (a pixel is a sixth of a unit at 1920 pixels across); what a movement turns in
+  all is what it always turned, to within a step of turn, at every mouse speed. Measured on the layer at mouse speed
+  1.25 and 1920 pixels across, with the pointer seen at every tick, the spread of a tick's turn from frame to frame
+  (its standard deviation over its mean) for a steady drag of 300 pixels a second went from 0.12 to 0.02, and for a
+  slow drag of 40 pixels a second from 1.15 to 0.08, where it had turned a frame and stood for one or two (49
+  frames of 90 turned nothing; now none does). What is left is the mouse's own: it moves in whole pixels, 2 or 3
+  of them a frame in the slow drag.
+- In the original games' fights (and a pack's narrow fight), a frame turns by the whole units the mouse moved in
+  it, rounded down, the part of a unit kept for later: a drag of fewer than 6 pixels at 1920 across turns nothing
+  until the next pixels make up the unit, and then the whole unit (0.44 degrees at mouse speed 1.25) at once. This
+  is as it was.
+
+What a frame turns by depends only on the ticks the pointer's movement reached. A recording keeps the pointer at the
+tick each place was seen, so a replay turns as the run did. In the window, the pointer is read once a pass of the
+loop (60 a second at 60 Hz), and everything read in a pass reaches the first tick the pass runs; the ticks are 70 a
+second, so a frame may get three passes' movement or five. That can still move a little of a turn from one frame
+to the next (read so, the spread is 0.11 for the steady drag, against 0.26 in whole units, and 0.25 for the slow
+one, against 1.12; again the pointer's own movement frame by frame, no more), but it cannot change what the
+movement turns in all. Recordings of mouse steering in a wide fight made before the fine counting play back
+differently: their turns are now the fine ones, so the fight goes another way.
+
 ## Mouse and gamepad
 
 The mouse steers in a fight and points on the other screens. The window holds it in the cockpit, on the star chart

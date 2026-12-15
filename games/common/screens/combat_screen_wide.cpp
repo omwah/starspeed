@@ -47,8 +47,13 @@ int species_number_of(const combat_screen::assets& a) {
 controls::flight_situation combat_screen::situation_wide() const {
     const auto& world = sim_->wide()->world_ref();
     const auto flown = static_cast<std::size_t>(world.viewpoint);
-    return {world.viewpoint, assets_.airplane_control && *assets_.airplane_control,
-            world.bodies[flown].turn_rate, world.held, flown == 0 ? turn_percent_ : 100};
+    // (The last: the mouse steers finely here, in a pack game's fight; see `fine_mouse`.)
+    return {world.viewpoint,
+            assets_.airplane_control && *assets_.airplane_control,
+            world.bodies[flown].turn_rate,
+            world.held,
+            flown == 0 ? turn_percent_ : 100,
+            true};
 }
 
 /// The turn this frame asks for, made as the original's is (a share of a second's turn, or the

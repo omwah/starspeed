@@ -66,7 +66,12 @@ What the player wants and what the fight allows are kept apart (`games/common/co
 - `quick_flight_controls` keeps the original's keys and orders and turns much faster: each frame up to a quarter of
   the thing's turn of a second (ship 42 degrees a second, turret 337, flown craft 253; the original's 11, 90 and 67).
   A pixel of the mouse is `0x40` of turn times `mouse_speed`; movement beyond a frame's most is dropped, so the
-  turning stops when the mouse does. A held key and a joystick pushed
+  turning stops when the mouse does. (A pixel here is a unit of steering, 1/320 of the picture's width.) In a fight
+  in the wide world the situation says `fine_mouse`, and the layer reads `input_state::mouse_steer_fine_dx`/`dy`
+  (256ths of a unit, the remainder carried by the input state) and turns by them at `mouse_speed` in 256ths,
+  carrying the part of a step of turn to the next frame: whole numbers only, so a replay turns the same, and the
+  frames' turns add up to the movement's. Without it (the original games' fights) a frame turns by its whole units,
+  as before. A held key and a joystick pushed
   all the way turn at the most. From the turret the ship holds its course, as under the original's. Unlike the
   original's, it keeps each view's aim (`keeps_aim`): the turret is found aiming as it was left, in the same
   direction in space however the ship has turned meanwhile (the original's starts straight ahead each time), and a

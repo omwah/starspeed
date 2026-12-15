@@ -61,6 +61,10 @@ struct flight_situation {
     /// How much more than usual a steering key asks, in percent: over 100 for a ship that turns
     /// faster than it did (parts above their count), whose keys would else ask for no more.
     int key_percent = 100;
+    /// The mouse steers finely: a layer that can counts parts of a pixel of the mouse's movement
+    /// and of a step of turn, carried to the next frame, rather than whole units of steering a
+    /// frame (a fight in the wide world; the original games' fights keep the whole units).
+    bool fine_mouse = false;
 };
 
 /// What a layer's `take_turn` answers with.
