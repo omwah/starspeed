@@ -36,6 +36,7 @@ enum class stage : std::uint8_t {
     frame_compose, ///< the GPU executor: the passes that make the picture recorded
     frame_present, ///< the GPU executor: the swapchain's picture had (with vsync on, the wait for the refresh), the picture shown on it, handed over
     frame_compare, ///< the GPU executor: each row of the frame's planes compared with the copy of what its texture holds (out of frame_upload)
+    frame_meshes,  ///< the GPU executor: the layer of meshes drawn in the frame's command buffer (its passes' draws and glows recorded)
     count
 };
 

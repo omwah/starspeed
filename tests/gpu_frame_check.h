@@ -134,6 +134,36 @@ inline frame_difference compare_frame_pictures(const content::image& made,
     return d;
 }
 
+/// The pixels (row-major, of a picture `width` across) the glows of `f`'s layer may lay a colour
+/// on, where a GPU draws them: each glow's outermost disc, inside its pass's scissor, where the
+/// layer lands on the picture. Read before the passes are drawn on the layer (they are taken from
+/// it).
+inline std::vector<std::uint32_t> glow_pixels(const render::frame& f) {
+    std::vector<std::uint32_t> out;
+    if (!f.meshes)
+        return out;
+    const auto& at = f.meshes_at;
+    for (const auto& pass : f.meshes->passes())
+        for (const auto& g : pass.glows) {
+            const int r = std::max(1, g.size * render::glow_reach[0] / 4);
+            for (int y = g.y - r; y <= g.y + r; ++y)
+                for (int x = g.x - r; x <= g.x + r; ++x) {
+                    if ((x - g.x) * (x - g.x) + (y - g.y) * (y - g.y) > r * r)
+                        continue;
+                    if (x < pass.scissor.x || y < pass.scissor.y ||
+                        x >= pass.scissor.x + pass.scissor.w ||
+                        y >= pass.scissor.y + pass.scissor.h)
+                        continue;
+                    const int px = x - at.from_x + at.x, py = y - at.from_y + at.y;
+                    if (x < at.from_x || y < at.from_y || x >= at.from_x + at.w ||
+                        y >= at.from_y + at.h)
+                        continue;
+                    out.push_back(static_cast<std::uint32_t>(py * f.width + px));
+                }
+        }
+    return out;
+}
+
 /// The device, the executor, and a way to read what they made.
 class gpu_frames {
 public:
@@ -151,8 +181,8 @@ public:
             return nullptr;
         }
         g->gpu_ = std::move(*gpu);
-        auto made = platform::gpu_frame_executor::create(g->gpu_->device(),
-                                                         SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM);
+        auto made = platform::gpu_frame_executor::create(
+            g->gpu_->device(), SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM, g->gpu_.get());
         if (!made) {
             why = made.error().message;
             return nullptr;
@@ -172,21 +202,28 @@ public:
 
     platform::gpu_frame_executor& executor() { return *executor_; }
     platform::sdl_gpu_surface& gpu() { return *gpu_; }
+    /// The device as the painters take it (not owned: it lasts as long as this).
+    std::shared_ptr<render::gpu_surface> painters_gpu() {
+        return std::shared_ptr<render::gpu_surface>(std::shared_ptr<void>{}, gpu_.get());
+    }
 
-    /// The executor's picture of `f`, read back (empty where it fails, with `error` saying why).
-    content::image make(const render::frame& f) {
+    /// The picture of `f` made by `other` (an executor on this device), read back.
+    content::image make_with(platform::gpu_frame_executor& other, const render::frame& f) {
         SDL_GPUCommandBuffer* cmd = SDL_AcquireGPUCommandBuffer(gpu_->device());
         if (!cmd) {
             error = SDL_GetError();
             return {};
         }
-        if (auto composed = executor_->compose(cmd, f); !composed) {
+        if (auto composed = other.compose(cmd, f); !composed) {
             SDL_CancelGPUCommandBuffer(cmd);
             error = composed.error().message;
             return {};
         }
-        return read(cmd, executor_->picture(), executor_->width(), executor_->height());
+        return read(cmd, other.picture(), other.width(), other.height());
     }
+
+    /// The executor's picture of `f`, read back (empty where it fails, with `error` saying why).
+    content::image make(const render::frame& f) { return make_with(*executor_, f); }
 
     /// The executor's last picture shown on a target `width` x `height` (as on the window).
     content::image show(int width, int height, bool smooth, const content::image& overlay = {},

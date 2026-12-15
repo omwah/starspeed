@@ -39,15 +39,22 @@ void mesh_layer::start(int width, int height) {
                                static_cast<std::size_t>(picture_.height) * 4,
                            0);
     passes_.clear();
+    painted_ = false;
 }
 
 const content::image& mesh_layer::picture() {
     if (!picture_.pixels.empty())
         for (const auto& p : passes_)
-            if (p.paint)
+            if (p.paint) {
                 p.paint(p, picture_.pixels.data(), picture_.width, picture_.height, depth_);
+                painted_ = true;
+            }
     passes_.clear();
     return picture_;
+}
+
+bool mesh_layer::all_on_gpu() const {
+    return !painted_ && std::ranges::all_of(passes_, [](const pass& p) { return p.on_gpu; });
 }
 
 void mesh_layer::paint_into(content::image& out) const {
@@ -191,7 +198,7 @@ void draw_layer_passes(const frame& f) {
     if (!f.meshes)
         return;
     for (const auto& pass : f.meshes->passes())
-        if (pass.draws.empty()) {
+        if (!pass.on_gpu) {
             core::count_cpu_layer();
             break;
         }

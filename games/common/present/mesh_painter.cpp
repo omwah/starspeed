@@ -321,17 +321,13 @@ std::uint8_t* pixel_at(const paint_target& target, int x, int y) {
                              4;
 }
 
-/// A soft glow about each lamp of `model` (a part whose material is emissive) that is in sight:
-/// a few concentric discs of the lamp's colour, each blended over what is there by a little more
-/// than the one outside it. The lamp is in sight where the pixel at the middle of one of its
-/// triangles shows the lamp's own colour (nothing nearer is drawn over it). The discs' size is the
-/// triangle's own, so the glow is as many pixels as the lamp is, at whatever scale the picture is.
-void add_glows(const mesh_model& model, const mesh_placement& place, const paint_target& target,
-               const render::rect& cut) {
-    // (How much of the lamp's colour each ring takes in, in 256ths, outermost first, and how far
-    // out each reaches in lamps' radii.)
-    constexpr std::array<int, 3> weight{22, 36, 60};
-    constexpr std::array<int, 3> reach{9, 6, 4}; // (in quarters of the lamp's size)
+/// Calls `seen(colour, cx, cy, size, at)` for each triangle of each lamp of `model` placed so whose
+/// middle's pixel (`cx`, `cy`) is inside `cut`: the lamp's colour, the triangle's size in pixels
+/// (the farthest of its corners from its middle), and its corners on the picture with their depths
+/// as the GPU keeps them. A triangle with a corner nearer than the original draws is left out.
+template <class Seen>
+void for_lamps(const mesh_model& model, const mesh_placement& place, const render::rect& cut,
+               Seen&& seen) {
     for (const auto& part : model.parts) {
         if (!part.lamp || !well_formed(part))
             continue;
@@ -341,32 +337,83 @@ void add_glows(const mesh_model& model, const mesh_placement& place, const paint
                 std::lround(std::clamp(part.colour[ch], 0.0f, 1.0f) * 255.0f));
         for (std::size_t t = 0; t + 2 < part.indices.size(); t += 3) {
             double x = 0, y = 0, size = 0;
-            std::array<std::array<double, 2>, 3> at{};
-            bool seen = true;
+            std::array<screen_point, 3> at{};
+            bool shown = true;
             for (std::size_t n = 0; n < 3; ++n) {
                 const auto& p = part.points[part.indices[t + n]];
                 const auto where = place.project({p.x, p.y, p.z});
                 if (!where) {
-                    seen = false;
+                    shown = false;
                     break;
                 }
-                at[n] = {(*where)[0], (*where)[1]};
-                x += at[n][0] / 3, y += at[n][1] / 3;
+                const double z = (*where)[2];
+                at[n] = {(*where)[0], (*where)[1],
+                         (z - near_depth) * far_depth / ((far_depth - near_depth) * z)};
+                x += at[n].x / 3, y += at[n].y / 3;
             }
-            if (!seen)
+            if (!shown)
                 continue;
             for (std::size_t n = 0; n < 3; ++n)
-                size = std::max(size, std::hypot(at[n][0] - x, at[n][1] - y));
+                size = std::max(size, std::hypot(at[n].x - x, at[n].y - y));
             const int cx = static_cast<int>(std::floor(x)), cy = static_cast<int>(std::floor(y));
             if (cx < cut.x || cy < cut.y || cx >= cut.x + cut.w || cy >= cut.y + cut.h)
                 continue;
+            seen(colour, cx, cy, size, at);
+        }
+    }
+}
+
+/// The depth of the plane of triangle `at` at the centre of pixel (`x`, `y`), as the GPU works out
+/// a triangle's depth across the picture (the middle's where the triangle is a line).
+float depth_at(const std::array<screen_point, 3>& at, int x, int y) {
+    const double px = x + 0.5, py = y + 0.5;
+    const auto& [a, b, c] = at;
+    const double area = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+    if (area == 0 || !std::isfinite(area))
+        return static_cast<float>((a.depth + b.depth + c.depth) / 3);
+    const double wb = ((px - a.x) * (c.y - a.y) - (py - a.y) * (c.x - a.x)) / area;
+    const double wc = ((b.x - a.x) * (py - a.y) - (b.y - a.y) * (px - a.x)) / area;
+    return static_cast<float>(a.depth + wb * (b.depth - a.depth) + wc * (c.depth - a.depth));
+}
+
+/// The glows of `model`'s lamps placed so, for a GPU to draw (see `add_glows`; whether each is in
+/// sight is left to the GPU, by the depth at its middle).
+void glows_for_gpu(const mesh_model& model, const mesh_placement& place, const render::rect& cut,
+                   std::vector<render::gpu_glow>& out) {
+    for_lamps(model, place, cut,
+              [&](const std::array<std::uint8_t, 3>& colour, int cx, int cy, double size,
+                  const std::array<screen_point, 3>& at) {
+                  render::gpu_glow g;
+                  g.x = cx, g.y = cy;
+                  g.size = std::max(2, static_cast<int>(std::lround(size)));
+                  g.colour = colour;
+                  g.depth = depth_at(at, cx, cy);
+                  out.push_back(g);
+              });
+}
+
+/// A soft glow about each lamp of `model` (a part whose material is emissive) that is in sight:
+/// a few concentric discs of the lamp's colour, each blended over what is there by a little more
+/// than the one outside it. The lamp is in sight where the pixel at the middle of one of its
+/// triangles shows the lamp's own colour (nothing nearer is drawn over it). The discs' size is the
+/// triangle's own, so the glow is as many pixels as the lamp is, at whatever scale the picture is.
+void add_glows(const mesh_model& model, const mesh_placement& place, const paint_target& target,
+               const render::rect& cut) {
+    // (How much of the lamp's colour each ring takes in, in 256ths, outermost first, and how far
+    // out each reaches in quarters of the lamp's size.)
+    const auto& weight = render::glow_weight;
+    const auto& reach = render::glow_reach;
+    for_lamps(
+        model, place, cut,
+        [&](const std::array<std::uint8_t, 3>& colour, int cx, int cy, double size,
+            const std::array<screen_point, 3>&) {
             // (Not seen if something else is drawn over the lamp there.)
             const auto* centre = pixel_at(target, cx, cy);
             bool shown = true;
             for (std::size_t ch = 0; ch < 3; ++ch)
                 shown = shown && std::abs(int{centre[ch]} - int{colour[ch]}) <= 4;
             if (!shown)
-                continue;
+                return;
             const int base = std::max(2, static_cast<int>(std::lround(size)));
             for (std::size_t ring = 0; ring < weight.size(); ++ring) {
                 const int radius = std::max(1, base * reach[ring] / 4);
@@ -385,8 +432,7 @@ void add_glows(const mesh_model& model, const mesh_placement& place, const paint
                         to[3] = 255;
                     }
             }
-        }
-    }
+        });
 }
 
 /// The original's renderer, for the objects that are original models.
@@ -579,6 +625,7 @@ public:
         target_ = target;
         draws_.clear();
         placed_.clear();
+        glows_.clear();
     }
 
     void draw(const draw_object& object) override {
@@ -620,6 +667,11 @@ public:
             }
             draws_.push_back(d);
         }
+        // (The lamps' glows of a model the GPU draws, for a GPU that draws the layer's pass.)
+        if (target_.layer) {
+            const core::stage_scope glowing(core::stage::mesh_glows);
+            glows_for_gpu(*model, place, window_pixels(view_, target_), glows_);
+        }
     }
 
     void end() override {
@@ -635,7 +687,8 @@ public:
                          lay_gpu_pass(*gpu, self.draws, placed,
                                       layer_target(rgba, width, height, per_unit), self.scissor,
                                       depth);
-                     }});
+                     },
+                     true, std::move(glows_)});
             } else {
                 // (The layer is laid over the target straight from what the GPU read back.)
                 std::vector<float> depth;
@@ -644,6 +697,7 @@ public:
         }
         draws_.clear();
         placed_.clear();
+        glows_.clear();
         target_ = {};
     }
 
@@ -721,6 +775,7 @@ private:
     view3d view_{};
     paint_target target_{};
     std::vector<render::gpu_draw> draws_;
+    std::vector<render::gpu_glow> glows_; ///< for the layer's pass, where there is a layer
     std::vector<std::pair<const mesh_model*, mesh_placement>> placed_;
     std::map<const mesh_model*, kept_model> uploaded_;
 };

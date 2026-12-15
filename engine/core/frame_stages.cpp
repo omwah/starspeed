@@ -56,6 +56,7 @@ const char* stage_name(stage s) {
     case stage::frame_compose: return "compose";
     case stage::frame_present: return "gpu present";
     case stage::frame_compare: return "row compare";
+    case stage::frame_meshes: return "gpu meshes";
     case stage::count: break;
     }
     return "?";

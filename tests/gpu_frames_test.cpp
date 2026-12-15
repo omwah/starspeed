@@ -13,11 +13,13 @@
 #include "platform/sdl_platform.h"
 #include "render/indexed_renderer.h"
 #include "render/two_plane_renderer.h"
+#include "unit/mesh_scenes.h"
 
 #include <SDL3/SDL.h>
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <cstdio>
 #include <gtest/gtest.h>
 #include <random>
 #include <string>
@@ -480,6 +482,216 @@ TEST_F(gpu_frame, the_overlay_is_drawn_over_the_shown_picture_and_not_into_the_f
     EXPECT_EQ(again.pixels, picture.pixels);
 }
 
+namespace {
+
+/// The meshes of the layer tests: a red square far off, a cube in front of it, a lamp in front of
+/// the cube, a lamp hidden behind the square, and a small cube for a second pass.
+struct mesh_scene {
+    std::vector<games::present::mesh_model> models;
+    mesh_scene() {
+        models.push_back(test::square(20.3f, {1, 0, 0, 1}));
+        models.push_back(test::cube(5, {0.2f, 0.4f, 1, 1}));
+        auto lamp = test::square(2.5f, {1, 0.8f, 0.1f, 1});
+        lamp.parts[0].lamp = true;
+        models.push_back(lamp);
+        auto hidden = test::square(2.5f, {0.1f, 1, 0.3f, 1});
+        hidden.parts[0].lamp = true;
+        models.push_back(hidden);
+        models.push_back(test::cube(3, {0.9f, 0.9f, 0.9f, 1}));
+    }
+    games::present::mesh_source source() const {
+        return [this](const games::present::model_ref& ref) -> const games::present::mesh_model* {
+            return ref.object >= 0 && static_cast<std::size_t>(ref.object) < models.size()
+                       ? &models[static_cast<std::size_t>(ref.object)]
+                       : nullptr;
+        };
+    }
+};
+
+games::present::draw_object placed(int model, std::int16_t dx, std::int16_t dy, std::int16_t dz) {
+    auto o = test::object_at(dx, dy, dz, test::identity_q15());
+    o.model = {"meshes", model};
+    return o;
+}
+
+/// A frame of 64 x 40 units at `k` pixels a unit: index and colour under the meshes; the meshes'
+/// layer of two passes of `painter` (the view, and a small window at the top right as a target's
+/// display draws); then over them an index, a colour, and colours laid partly over the lamp's glow.
+/// With `mask`, a pass after the painter's that cuts pixels out of the layer on the processor (as
+/// a body's fade does).
+void draw_mesh_scene(two_plane_renderer& r, mesh_layer& layer,
+                     games::present::model_painter& painter, int k, bool mask = false) {
+    const int w = 64, h = 40;
+    r.set_layers_kept(true);
+    r.set_palette(0, ramp());
+    r.clear(0, 3);
+    r.fill_rect({}, {90}, {0, 0, 32, 40});
+    r.draw_sprite({}, 32, 0, rgba_picture(32, 40, {40, 50, 60, 255}));
+    std::vector<std::uint8_t> indexed(static_cast<std::size_t>(w) * h, 0);
+    layer.start(w * k, h * k);
+    games::present::paint_target t;
+    t.pixels = indexed.data();
+    t.pitch = w;
+    t.rgba = layer.pixels();
+    t.width = w * k;
+    t.height = h * k;
+    t.per_unit = k;
+    t.layer = &layer;
+    painter.begin(test::straight_view(w, h), t);
+    painter.draw(placed(0, 7, 400, -5));
+    painter.draw(placed(1, -6, 300, 2));
+    painter.draw(placed(2, -6, 200, 2)); // (in front of the cube: in sight)
+    painter.draw(placed(3, 7, 500, -5)); // (behind the square: hidden)
+    painter.end();
+    auto corner = test::straight_view(w, h);
+    corner.window = {44, 2, 61, 15, 52, 8};
+    painter.begin(corner, t);
+    painter.draw(placed(4, 0, 150, 0));
+    painter.end();
+    if (mask)
+        layer.add(dots({{10, 10}, {11, 10}, {30 * k, 20 * k}}, {0, 0, 0, 0}));
+    r.place_layer({}, 0, 0, w, h, layer);
+    r.fill_rect({}, {44}, {2, 2, 6, 6});
+    r.draw_sprite({}, 50, 30, rgba_picture(6, 4, {200, 200, 0, 255}));
+    r.draw_sprite({}, 20, 15, rgba_picture(10, 8, {0, 255, 255, 77})); // (over the lamp's glow)
+}
+
+/// The pixels the GPU may lay a colour on that the processor lays otherwise: the waiting colours
+/// and the glows.
+std::vector<std::uint32_t> loosely(std::vector<std::uint32_t> blended,
+                                   const std::vector<std::uint32_t>& glows) {
+    blended.insert(blended.end(), glows.begin(), glows.end());
+    return blended;
+}
+
+} // namespace
+
+TEST_F(gpu_frame, a_layer_of_meshes_and_glows_is_drawn_in_the_frames_pass_without_a_read_back) {
+    // The GPU painter's passes, drawn by the executor in its own command buffer: every pixel but
+    // the glows' and the waiting colours' as the software executor makes it (which draws the same
+    // meshes on the same device and reads them back, and lays the glows on the processor); the
+    // glows within 3 a channel (each disc rounds on its own, three discs); the lamp hidden behind
+    // the square has none on either; nothing read back, and the passes left on the layer.
+    const mesh_scene scene;
+    auto painter =
+        games::present::make_gpu_painter(test::computed_trig(), scene.source(), g->painters_gpu());
+    for (const int k : {1, 2, 3}) {
+        SCOPED_TRACE(k);
+        two_plane_renderer r(k, space_of(64, 40));
+        mesh_layer layer;
+        draw_mesh_scene(r, layer, *painter, k);
+        const auto f = r.describe_frame();
+        ASSERT_NE(f.meshes, nullptr);
+        ASSERT_EQ(f.meshes->passes().size(), 2u);
+        ASSERT_TRUE(f.meshes->all_on_gpu());
+        const auto glows = test::glow_pixels(f);
+        ASSERT_FALSE(glows.empty());
+        core::stages_begin();
+        const auto made = g->make(f);
+        const auto measured = core::stages_end();
+        ASSERT_FALSE(made.pixels.empty()) << g->error;
+        const auto& sent = g->executor().sent();
+        EXPECT_TRUE(sent.layer_drawn);
+        EXPECT_GT(sent.draws, 0u);
+        // (Two lamps of two triangles each, three discs a triangle.)
+        EXPECT_EQ(sent.glow_rings, 2u * 2u * 3u);
+        EXPECT_EQ(measured.read_back, 0u);
+        EXPECT_EQ(measured.cpu_layers, 0u);
+        EXPECT_EQ(sent.rows_of(frame_plane::meshes), 0);
+        EXPECT_EQ(f.meshes->passes().size(), 2u) << "the passes are left on the layer";
+        core::stages_begin();
+        const auto truth = software(f);
+        EXPECT_GT(core::stages_end().read_back, 0u);
+        const auto d =
+            test::compare_frame_pictures(made, truth, loosely(sent.blended_at, glows), 3);
+        EXPECT_TRUE(d.ok()) << d.told();
+        // (The glows are drawn: without them their pixels would be off by far more.)
+        EXPECT_GT(d.blended, 0u);
+        std::printf("k %d: %zu pixels of glows and waiting colours, worst channel difference %d\n",
+                    k, d.blended, d.worst_blended);
+        // Drawn again from the layer on the processor, as the renderer does when it makes the
+        // frame whole: the same picture as the software executor's.
+        r.set_layers_kept(false);
+        EXPECT_TRUE(test::compare_frame_pictures(r.screen_image(), truth, {}, 0).ok());
+    }
+}
+
+TEST_F(gpu_frame, a_layer_with_a_pass_drawn_on_the_processor_is_drawn_there_and_sent) {
+    // A pass the GPU cannot draw (here a mask cutting pixels out, as a body's fade does) has the
+    // whole layer drawn on the processor (the GPU's passes read back) and sent as a plane: the
+    // picture as the software executor's, the glows too.
+    const mesh_scene scene;
+    auto painter =
+        games::present::make_gpu_painter(test::computed_trig(), scene.source(), g->painters_gpu());
+    two_plane_renderer r(2, space_of(64, 40));
+    mesh_layer layer;
+    draw_mesh_scene(r, layer, *painter, 2, true);
+    const auto f = r.describe_frame();
+    ASSERT_FALSE(f.meshes->all_on_gpu());
+    const auto truth = software(f);
+    core::stages_begin();
+    const auto made = g->make(f);
+    const auto measured = core::stages_end();
+    ASSERT_FALSE(made.pixels.empty()) << g->error;
+    EXPECT_FALSE(g->executor().sent().layer_drawn);
+    EXPECT_GT(g->executor().sent().rows_of(frame_plane::meshes), 0);
+    EXPECT_GT(measured.read_back, 0u);
+    EXPECT_EQ(measured.cpu_layers, 1u);
+    EXPECT_TRUE(f.meshes->passes().empty());
+    const auto d = test::compare_frame_pictures(made, truth, g->executor().sent().blended_at);
+    EXPECT_TRUE(d.ok()) << d.told();
+    // An executor without the painters' GPU draws every layer on the processor.
+    auto plain = platform::gpu_frame_executor::create(g->gpu().device(),
+                                                      SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM);
+    ASSERT_TRUE(plain) << plain.error().message;
+    two_plane_renderer again(2, space_of(64, 40));
+    mesh_layer other;
+    draw_mesh_scene(again, other, *painter, 2);
+    const auto f2 = again.describe_frame();
+    ASSERT_TRUE(f2.meshes->all_on_gpu());
+    const auto truth2 = software(f2);
+    const auto made2 = g->make_with(**plain, f2);
+    ASSERT_FALSE(made2.pixels.empty()) << g->error;
+    EXPECT_FALSE((*plain)->sent().layer_drawn);
+    EXPECT_TRUE(test::compare_frame_pictures(made2, truth2, (*plain)->sent().blended_at).ok());
+}
+
+TEST_F(gpu_frame, frames_of_meshes_of_other_sizes_and_frames_without_come_one_after_another) {
+    // One executor through frames whose layer is drawn by the GPU at 1, 2 and 3 pixels a unit and
+    // back, a frame without meshes and one with a layer drawn on the processor between them: the
+    // layer's targets follow the size, and every picture is the software executor's but for the
+    // glows and waiting colours.
+    const mesh_scene scene;
+    auto painter =
+        games::present::make_gpu_painter(test::computed_trig(), scene.source(), g->painters_gpu());
+    int compared = 0;
+    for (const int k : {1, 3, 2, 3, 1}) {
+        for (const int kind : {0, 1, 2}) {
+            SCOPED_TRACE(std::to_string(k) + " " + std::to_string(kind));
+            two_plane_renderer r(k, space_of(64, 40));
+            mesh_layer layer;
+            if (kind == 1) {
+                r.set_palette(0, ramp(9));
+                r.clear(0, 17);
+                r.fill_rect({}, {5}, {1, 1, 30, 30});
+            } else {
+                draw_mesh_scene(r, layer, *painter, k, kind == 2);
+            }
+            const auto f = r.describe_frame();
+            const auto glows = test::glow_pixels(f);
+            const auto truth = software(f);
+            const auto made = g->make(f);
+            ASSERT_FALSE(made.pixels.empty()) << g->error;
+            EXPECT_EQ(g->executor().sent().layer_drawn, kind == 0);
+            const auto d = test::compare_frame_pictures(
+                made, truth, loosely(g->executor().sent().blended_at, glows), 3);
+            EXPECT_TRUE(d.ok()) << d.told();
+            ++compared;
+        }
+    }
+    EXPECT_EQ(compared, 15);
+}
+
 TEST(gpu_frame_overlay, the_lines_are_a_box_with_the_letters_in_it) {
     const auto none = platform::overlay_picture({});
     EXPECT_TRUE(none.pixels.empty());
@@ -769,6 +981,52 @@ TEST(gpu_frame_window, a_frames_layer_has_its_passes_drawn_when_presented_whatev
     EXPECT_EQ(drawn, 1);
     r.set_layers_kept(false);
     EXPECT_EQ(drawn, 1);
+}
+
+TEST(gpu_frame_window, a_layer_the_executor_draws_on_the_gpu_is_drawn_there_alone) {
+    // The GPU painter's passes presented through the executor: drawn in its command buffer, none
+    // on the processor and nothing read back; the passes stay on the layer, and the renderer draws
+    // them (through the read back) only where it makes that frame whole. After a lost device the
+    // frames are made in software, their passes drawn on the layer as before.
+    auto window = executor_window();
+    ASSERT_NE(window, nullptr);
+    if (!window->executor_active()) {
+        if (test::gpu_required())
+            FAIL() << "STARSPEED_REQUIRE_GPU=1 and no executor: " << window->executor_trouble();
+        GTEST_SKIP() << "no executor";
+    }
+    const mesh_scene scene;
+    auto painter =
+        games::present::make_gpu_painter(test::computed_trig(), scene.source(), window->gpu());
+    two_plane_renderer r(1, space_of(64, 40));
+    mesh_layer layer;
+    for (int n = 0; n < 3; ++n) {
+        draw_mesh_scene(r, layer, *painter, 1);
+        const auto f = frame_of(r);
+        ASSERT_NE(f.meshes, nullptr);
+        core::stages_begin();
+        EXPECT_TRUE(window->present_frame(f));
+        const auto measured = core::stages_end();
+        EXPECT_EQ(measured.read_back, 0u);
+        EXPECT_EQ(measured.cpu_layers, 0u);
+        EXPECT_EQ(f.meshes->passes().size(), 2u);
+    }
+    // Made whole by the renderer (as the launcher's describe_frames(false) does): drawn then.
+    core::stages_begin();
+    r.set_layers_kept(false);
+    EXPECT_GT(core::stages_end().read_back, 0u);
+    // The device lost.
+    SDL_Event lost{};
+    lost.type = SDL_EVENT_RENDER_DEVICE_LOST;
+    ASSERT_TRUE(SDL_PushEvent(&lost));
+    std::vector<input::input_event> events;
+    EXPECT_TRUE(window->poll(events));
+    ASSERT_FALSE(window->executor_active());
+    draw_mesh_scene(r, layer, *painter, 1);
+    const auto f = frame_of(r);
+    ASSERT_NE(f.meshes, nullptr);
+    EXPECT_TRUE(window->present_frame(f));
+    EXPECT_TRUE(f.meshes->passes().empty());
 }
 
 TEST(gpu_frame_window, a_frame_the_executor_cannot_show_even_as_a_picture_gives_it_up_not_the_game) {

@@ -41,6 +41,23 @@ struct gpu_draw {
     int steps = 0;
 };
 
+/// How a lamp's glow is drawn: three discs about the lamp's middle, outermost first, each laying
+/// the lamp's colour over what is there by `glow_weight` 256ths, reaching `glow_reach` quarters of
+/// the lamp's size out (at least a pixel).
+inline constexpr std::array<int, 3> glow_weight{22, 36, 60};
+inline constexpr std::array<int, 3> glow_reach{9, 6, 4};
+
+/// One lamp's glow for a GPU to draw after the meshes of its pass: the pixel of the lamp's middle,
+/// its size in pixels (the discs' radii are worked out from it, as `glow_reach` says), its colour,
+/// and the depth the lamp has at that pixel's centre (as the GPU keeps depth: 0 near to 1 far). It
+/// is drawn where nothing nearer than the lamp was drawn on that pixel by its pass.
+struct gpu_glow {
+    int x = 0, y = 0;
+    int size = 2;
+    std::array<std::uint8_t, 3> colour{};
+    float depth = 0;
+};
+
 /// A GPU the painters draw with.
 class gpu_surface {
 public:

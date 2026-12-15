@@ -34,6 +34,11 @@ public:
         rect scissor{};              ///< the pixels of the layer it draws in
         std::vector<gpu_draw> draws; ///< what a GPU draws for it (none: it is drawn on the CPU)
         painting paint;
+        /// Whether a GPU may draw the whole pass from `draws` and `glows` in place of `paint`
+        /// (each draw's pixels laid over the layer opaque, with a depth of the pass's own, then
+        /// the glows), as the GPU painter's passes are; false where only `paint` draws it.
+        bool on_gpu = false;
+        std::vector<gpu_glow> glows{}; ///< the lamps' glows, for a GPU that draws the pass
     };
 
     /// Makes it `width` x `height` pixels (none below 0), clear, with no passes. Its memory is
@@ -49,6 +54,11 @@ public:
     void add(pass p) { passes_.push_back(std::move(p)); }
     /// The passes not yet drawn, in order.
     std::span<const pass> passes() const { return passes_; }
+    /// Whether a GPU can draw the whole layer itself: its pixels are as `start` left them (no pass
+    /// has been drawn on them; a painter given the layer draws only through passes) and every
+    /// pass is one a GPU may draw (`pass::on_gpu`). The passes are then left to be drawn here too,
+    /// should the picture be asked for after.
+    bool all_on_gpu() const;
 
     /// The picture with every pass drawn on it.
     const content::image& picture();
@@ -60,6 +70,7 @@ private:
     content::image picture_;
     std::vector<pass> passes_;
     std::vector<float> depth_;
+    bool painted_ = false; ///< a pass has been drawn on the pixels since `start`
 };
 
 /// What has been drawn on a pixel of the over planes since the meshes were put in.
@@ -178,9 +189,10 @@ void execute_software(const frame& f, content::image& out);
 /// (`mesh_layer::picture`): what the renderer does when it makes the frame whole, done where an
 /// executor takes the layer's picture as it is (the GPU executor). A pass the GPU draws holds the
 /// device's meshes and pictures by number, so it is drawn before the next tick or screen change.
-/// Nothing where the frame has no layer or its passes are drawn already. Where one of them has no
-/// draws for a GPU (it is drawn on the processor: the software painter's, or the mask a body's
-/// fade cuts), the picture being measured counts it (`core::count_cpu_layer`).
+/// Nothing where the frame has no layer or its passes are drawn already. Where one of them is not
+/// one a GPU may draw (it is drawn on the processor alone: the software painter's, or the mask a
+/// body's fade cuts), the picture being measured counts it (`core::count_cpu_layer`). An executor
+/// that draws the layer on the GPU itself (`mesh_layer::all_on_gpu`) does not call this.
 void draw_layer_passes(const frame& f);
 
 } // namespace starspeed::render

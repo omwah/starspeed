@@ -384,6 +384,39 @@ core::result<void> sdl_gpu_surface::size_layer(int width, int height) {
     return {};
 }
 
+void sdl_gpu_surface::record_draws(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, int width,
+                                   int height, const render::rect& scissor,
+                                   std::span<const render::gpu_draw> draws) const {
+    SDL_BindGPUGraphicsPipeline(pass, pipeline_);
+    SDL_Rect cut{std::max(0, scissor.x), std::max(0, scissor.y), 0, 0};
+    cut.w = std::max(0, std::min(scissor.x + scissor.w, width) - cut.x);
+    cut.h = std::max(0, std::min(scissor.y + scissor.h, height) - cut.y);
+    SDL_SetGPUScissor(pass, &cut);
+    for (const auto& d : draws) {
+        const auto mesh = meshes_.find(d.mesh);
+        if (mesh == meshes_.end() || cut.w == 0 || cut.h == 0)
+            continue;
+        const auto texture = textures_.find(d.texture);
+        SDL_GPUBufferBinding points{mesh->second.points, 0};
+        SDL_BindGPUVertexBuffers(pass, 0, &points, 1);
+        SDL_GPUBufferBinding indices{mesh->second.indices, 0};
+        SDL_BindGPUIndexBuffer(pass, &indices, SDL_GPU_INDEXELEMENTSIZE_32BIT);
+        SDL_GPUTextureSamplerBinding picture{texture == textures_.end() ? white_ : texture->second,
+                                             sampler_};
+        SDL_BindGPUFragmentSamplers(pass, 0, &picture, 1);
+        draw_block block{};
+        std::memcpy(block.clip, d.clip.data(), sizeof block.clip);
+        std::memcpy(block.light, d.light.data(), sizeof block.light);
+        SDL_PushGPUVertexUniformData(cmd, 0, &block, sizeof block);
+        paint_block paint{};
+        std::memcpy(paint.colour, d.colour.data(), sizeof paint.colour);
+        std::memcpy(paint.run, d.run.data(), sizeof paint.run);
+        paint.steps = std::clamp(d.steps, 0, 8);
+        SDL_PushGPUFragmentUniformData(cmd, 0, &paint, sizeof paint);
+        SDL_DrawGPUIndexedPrimitives(pass, mesh->second.index_count, 1, 0, 0, 0);
+    }
+}
+
 core::result<const std::uint8_t*> sdl_gpu_surface::draw_and_map(
     int width, int height, const render::rect& scissor, std::span<const render::gpu_draw> draws) {
     const core::stage_scope timed(core::stage::mesh_submit);
@@ -413,34 +446,7 @@ core::result<const std::uint8_t*> sdl_gpu_surface::draw_and_map(
         SDL_CancelGPUCommandBuffer(cmd);
         return std::unexpected(refused("a render pass"));
     }
-    SDL_BindGPUGraphicsPipeline(pass, pipeline_);
-    SDL_Rect cut{std::max(0, scissor.x), std::max(0, scissor.y), 0, 0};
-    cut.w = std::max(0, std::min(scissor.x + scissor.w, width) - cut.x);
-    cut.h = std::max(0, std::min(scissor.y + scissor.h, height) - cut.y);
-    SDL_SetGPUScissor(pass, &cut);
-    for (const auto& d : draws) {
-        const auto mesh = meshes_.find(d.mesh);
-        if (mesh == meshes_.end() || cut.w == 0 || cut.h == 0)
-            continue;
-        const auto texture = textures_.find(d.texture);
-        SDL_GPUBufferBinding points{mesh->second.points, 0};
-        SDL_BindGPUVertexBuffers(pass, 0, &points, 1);
-        SDL_GPUBufferBinding indices{mesh->second.indices, 0};
-        SDL_BindGPUIndexBuffer(pass, &indices, SDL_GPU_INDEXELEMENTSIZE_32BIT);
-        SDL_GPUTextureSamplerBinding picture{texture == textures_.end() ? white_ : texture->second,
-                                             sampler_};
-        SDL_BindGPUFragmentSamplers(pass, 0, &picture, 1);
-        draw_block block{};
-        std::memcpy(block.clip, d.clip.data(), sizeof block.clip);
-        std::memcpy(block.light, d.light.data(), sizeof block.light);
-        SDL_PushGPUVertexUniformData(cmd, 0, &block, sizeof block);
-        paint_block paint{};
-        std::memcpy(paint.colour, d.colour.data(), sizeof paint.colour);
-        std::memcpy(paint.run, d.run.data(), sizeof paint.run);
-        paint.steps = std::clamp(d.steps, 0, 8);
-        SDL_PushGPUFragmentUniformData(cmd, 0, &paint, sizeof paint);
-        SDL_DrawGPUIndexedPrimitives(pass, mesh->second.index_count, 1, 0, 0, 0);
-    }
+    record_draws(cmd, pass, width, height, scissor, draws);
     SDL_EndGPURenderPass(pass);
     SDL_GPUCopyPass* copy = SDL_BeginGPUCopyPass(cmd);
     if (!copy) {

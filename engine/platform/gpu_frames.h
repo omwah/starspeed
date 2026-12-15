@@ -5,9 +5,12 @@
 /// (`compose`: the palette looked up there, the layer of meshes and the over planes laid on in the
 /// frame's order, the colours waiting on what is under them laid on by the GPU's blending) and
 /// show it scaled on a target (`show`: the window's swapchain, or a test's texture), with the F3
-/// overlay over it. The software executor (`render::execute_software`) stays the truth: the
-/// picture made here is the same but for the blended colours, which may differ by one in a
-/// channel each.
+/// overlay over it. The layer of meshes is drawn by the GPU in the same command buffer where its
+/// passes allow it (the GPU painter's: their draws, with depth, and the lamps' glows), with no
+/// read back; otherwise it is drawn on the processor and sent as a plane. The software executor
+/// (`render::execute_software`) stays the truth: the picture made here is the same but for the
+/// blended colours, which may differ by one in a channel each, and the glows the GPU draws (their
+/// rounding, and whether a lamp is in sight, are the GPU's: see `compose`).
 
 #include "content/content.h"
 #include "core/error.h"
@@ -21,6 +24,8 @@
 #include <vector>
 
 namespace starspeed::platform {
+
+class sdl_gpu_surface;
 
 /// The planes kept on the device, each a texture of the picture's size: the under planes (index,
 /// marks, colour), the layer of meshes where it lands, the over planes and their covers.
@@ -46,6 +51,11 @@ struct frame_sent {
     /// The pixels (row-major) those colours were laid on, in the order laid (a pixel once for each
     /// colour): the only pixels of the picture that may differ from the software executor's.
     std::vector<std::uint32_t> blended_at;
+    /// The layer of meshes was drawn by the GPU in the frame's command buffer (not sent as a
+    /// plane), with so many draws and rings of glows (three a glow).
+    bool layer_drawn = false;
+    std::size_t draws = 0;
+    std::size_t glow_rings = 0;
     int rows_of(frame_plane p) const { return rows[static_cast<std::size_t>(p)]; }
 };
 
@@ -53,9 +63,12 @@ class gpu_frame_executor {
 public:
     /// An executor on `device` (not owned; it must outlive the executor) whose pictures are shown
     /// on targets of format `target` (the window's swapchain's); or why not (a plane's format the
-    /// device cannot sample, a shader or pipeline it refuses).
-    static core::result<std::unique_ptr<gpu_frame_executor>> create(SDL_GPUDevice* device,
-                                                                    SDL_GPUTextureFormat target);
+    /// device cannot sample, a shader or pipeline it refuses). With `meshes` (the GPU the
+    /// painters draw with, on the same device; not owned, it must outlive the executor) the
+    /// executor draws a frame's layer of meshes itself where its passes allow it; without, every
+    /// layer is drawn on the processor and sent.
+    static core::result<std::unique_ptr<gpu_frame_executor>>
+    create(SDL_GPUDevice* device, SDL_GPUTextureFormat target, sdl_gpu_surface* meshes = nullptr);
     ~gpu_frame_executor();
     gpu_frame_executor(const gpu_frame_executor&) = delete;
     gpu_frame_executor& operator=(const gpu_frame_executor&) = delete;
@@ -63,10 +76,21 @@ public:
     /// Records in `cmd` what makes the picture of `f`: the rows of its planes that changed since
     /// the frame before (and, where its size changed, all of them, in new textures), its palettes
     /// where they changed, its waiting colours; then the picture made of them, in the executor's
-    /// picture (`picture()`, the frame's size). The layer's passes are drawn first where they are
-    /// not yet (`render::draw_layer_passes`). Fails where the frame cannot be made here (a plane
-    /// shorter than the frame, no pixels, a texture or buffer refused): nothing is recorded then,
-    /// and the textures are taken to hold nothing known.
+    /// picture (`picture()`, the frame's size).
+    ///
+    /// The layer of meshes: where every pass of it is one a GPU may draw (`mesh_layer::all_on_gpu`)
+    /// and the executor has the painters' GPU, it is drawn here, in a target of the layer's size:
+    /// each pass's draws with a depth of the pass's own (D32 where the device has it, else D16),
+    /// only inside the pass's scissor, a pixel drawn laid over what the passes before drew, then
+    /// the pass's glows: each lamp's discs laid on in the lamp's colour by the GPU's blending,
+    /// where the depth the pass left at the lamp's middle is not nearer than the lamp's own. Its
+    /// passes are not drawn on the processor, and are left on the layer. Otherwise (a pass drawn
+    /// only on the processor, as the software painter's or the mask a body's fade cuts; no GPU;
+    /// glows where the depth cannot be read) the passes are drawn first where they are not yet
+    /// (`render::draw_layer_passes`: the GPU's through its read back) and the layer is sent as a
+    /// plane. Fails where the frame cannot be made here (a plane shorter than the frame, no
+    /// pixels, a texture or buffer refused): nothing is recorded then, and the textures are taken
+    /// to hold nothing known.
     core::result<void> compose(SDL_GPUCommandBuffer* cmd, const render::frame& f);
 
     /// Records the picture shown on `target`, `width` x `height` pixels of the format given at
@@ -97,12 +121,28 @@ private:
     void release_planes();
     core::result<void> ensure_transfer(std::uint32_t bytes);
     core::result<void> ensure_blend_buffer(std::uint32_t bytes);
+    core::result<void> ensure_glow_buffer(std::uint32_t bytes);
+    core::result<void> size_layer(int width, int height);
+    /// Whether the GPU can draw `layer` here (see `compose`).
+    bool draws_layer(const render::mesh_layer& layer) const;
+    /// Records the layer's passes drawn on the GPU (see `compose`); the glows' rings are in the
+    /// glow buffer from `glows_at`, in the passes' order.
+    core::result<void> draw_layer(SDL_GPUCommandBuffer* cmd, const render::mesh_layer& layer);
 
     SDL_GPUDevice* device_ = nullptr;
     SDL_GPUGraphicsPipeline* compose_ = nullptr;
     SDL_GPUGraphicsPipeline* blend_ = nullptr;
     SDL_GPUGraphicsPipeline* show_ = nullptr;
     SDL_GPUGraphicsPipeline* overlay_ = nullptr;
+    SDL_GPUGraphicsPipeline* glow_colour_ = nullptr;
+    SDL_GPUGraphicsPipeline* glow_alpha_ = nullptr;
+    sdl_gpu_surface* meshes_ = nullptr; ///< the painters' GPU, or null
+    bool depth_read_ = false;           ///< its depth format can be read back by a shader
+    SDL_GPUTexture* layer_ = nullptr;   ///< the layer drawn here (at least 1 x 1, for binding)
+    SDL_GPUTexture* layer_depth_ = nullptr;
+    int layer_w_ = 0, layer_h_ = 0;
+    SDL_GPUBuffer* glow_buffer_ = nullptr;
+    std::uint32_t glow_size_ = 0;
     SDL_GPUSampler* nearest_ = nullptr;
     SDL_GPUSampler* linear_ = nullptr;
     SDL_GPUTexture* picture_ = nullptr;

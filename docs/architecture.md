@@ -152,11 +152,25 @@ pixels that held nothing (`render::cover::blends`) follow as points blended by t
 may differ by one from the software's rounding). A second pass shows the picture on the swapchain letterboxed as SDL's
 renderer placed it (nearest or linear by the pack's `smooth`), with the F3 overlay over it (drawn from a public-domain
 8x8 font; it is never part of the frame), and the pointer is mapped by the same arithmetic
-(engine/platform/letterbox.h). In this step the meshes still come as the painters' layer, drawn and read back before the
-frame is composed (`render::draw_layer_passes`). A screen that reads the page (a dissolve's snapshot) makes the renderer
-make the frame whole in software first, as it always does; the description is then a frame without a layer. The
-layer's passes are drawn when the frame is presented, whatever becomes of it after (`sdl_platform::present_frame`), so
-that none holding the device's meshes is left for a later tick. A frame the executor cannot take (planes shorter than
+(engine/platform/letterbox.h).
+
+The layer of meshes is drawn by the executor itself where its passes allow it: every pass is the GPU painter's (each
+holds the draws a GPU takes and its lamps' glows, `mesh_layer::pass::on_gpu`) and nothing was drawn on the layer's
+pixels before. Then the executor records, in the frame's own command buffer, each pass's draws into a target of the
+layer's size with the painters' pipeline (`sdl_gpu_surface::record_draws`), with a depth of the pass's own (D32 where
+the device has it, else D16) and the pass's scissor, a pixel drawn laid over what the passes before drew; then the
+pass's glows: for each lamp triangle the painter placed, three discs about its middle laid on in its colour by the
+GPU's blending (glow.vert and glow.frag, the same sizes and weights as the painters' glows), drawn where the depth the
+pass left at the middle is not nearer than the lamp's own there; and the compose pass reads that target where it read
+the layer sent. Nothing is waited for or read back, and no picture of the layer is made on the processor. The passes
+stay on the layer: if the renderer later makes that frame whole (a palette change with colours waiting, a read of the
+page) it draws them as before, through the read back. A layer with a pass drawn on the processor alone (the mask a
+body's fade cuts into it, the software painter's), or one with glows where the device cannot read a depth texture,
+is drawn as before: its passes drawn on the processor and through the GPU's read back (`render::draw_layer_passes`)
+and the layer sent as a plane. A screen that reads the page (a dissolve's snapshot) makes the renderer make the frame
+whole in software first, as it always does; the description is then a frame without a layer. Where the executor does
+not make a frame, the layer's passes are drawn when it is presented, whatever becomes of it after
+(`sdl_platform::present_frame`), so that none holding the device's meshes is left for a later tick. A frame the executor cannot take (planes shorter than
 the picture) is made in software and shown through the executor as a whole picture; one it cannot show even so (a
 picture wider or higher than 16384 pixels) has the executor given up: the window is given back to a renderer of its
 own and every frame after is made in software, the GPU still drawing the meshes. A device that fails gives the window
@@ -169,7 +183,13 @@ nothing are blended by the GPU one at a time, each rounded on its own, so a pixe
 one in a channel and one with three or more may drift further (the tests hold every such pixel to 2, and every other
 pixel byte for byte); the GPU lays only those within the over planes' rows (`over_top` to `over_bottom`), where the
 software executor lays every one, which is the same picture while the renderer's rows take in every such colour, as the
-two-plane renderer's do; and a whole RGBA picture is shown as opaque, its alpha not used.
+two-plane renderer's do; a whole RGBA picture is shown as opaque, its alpha not used; and where the executor draws
+the layer of meshes, the glows: each disc is blended by the GPU, which rounds where the processor drops the fraction,
+so a pixel may differ by up to 3 in a channel (the tests hold the glows' pixels to that, and the meshes' pixels byte
+for byte), and whether a lamp is in sight is taken from the depth at its middle where the painters take it from the
+colour there (the same but where something of the lamp's own colour lies over it, an earlier glow has tinted the
+lamp's middle, or a lamp is smaller than a pixel). A pixel a pass draws fully clear (a texture's clear texel) also
+covers what an earlier pass drew there, where the read back left that pixel as it was.
 
 Mods are written for a version of the mod interface, which each names (`api`); the
 [modding guide](modding/README.md#what-stays-the-same) says what stays the same through a version. A manifest can name

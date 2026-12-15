@@ -9,6 +9,11 @@
 //
 // Every plane is read by texelFetch from a texture of whole numbers (R8_UINT, R8G8B8A8_UINT): no
 // sampler rounds an index.
+//
+// The meshes' layer is either the plane sent (`meshes`, the layer drawn on the processor) or the
+// one the GPU drew in the same command buffer (`drawn`, R8G8B8A8_UNORM, of the layer's own size:
+// read by texelFetch, each 8-bit value comes back whole). A pixel the GPU drew is laid on opaque,
+// whatever its alpha, as a layer drawn by the GPU and read back is laid over the screen's layer.
 
 layout(set = 2, binding = 0) uniform usampler2D under_index;
 layout(set = 2, binding = 1) uniform usampler2D under_marks;
@@ -19,11 +24,14 @@ layout(set = 2, binding = 5) uniform usampler2D over_marks;
 layout(set = 2, binding = 6) uniform usampler2D over_colour;
 layout(set = 2, binding = 7) uniform usampler2D covers;
 layout(set = 2, binding = 8) uniform usampler2D palettes; // 256 x 2: the frame's, the meshes'
+layout(set = 2, binding = 9) uniform sampler2D drawn;     // the layer the GPU drew
 
 layout(set = 3, binding = 0) uniform compose {
     ivec4 meshes_at; // where the layer is drawn on the page: x, y, w, h (w 0: no meshes)
     ivec4 rows;      // the over planes' rows from x to y - 1; z: 0 planes, 1 a colour picture,
                      // 2 an index picture (both in under_colour / under_index alone)
+    ivec4 drawn_at;  // x, y: the layer's pixel of the page's (0, 0) (from_x - x, from_y - y);
+                     // z: 1 where the layer is `drawn`, 0 where it is `meshes`
 };
 
 layout(location = 0) out vec4 colour_out;
@@ -52,7 +60,14 @@ void main() {
     uvec3 colour = texelFetch(under_colour, p, 0).rgb;
     if (meshes_at.z > 0 && all(greaterThanEqual(p, meshes_at.xy)) &&
         all(lessThan(p, meshes_at.xy + meshes_at.zw))) {
-        const uvec4 m = texelFetch(meshes, p, 0);
+        uvec4 m;
+        if (drawn_at.z == 1) {
+            m = uvec4(round(texelFetch(drawn, p + drawn_at.xy, 0) * 255.0));
+            if (m.a != 0u)
+                m.a = 255u;
+        } else {
+            m = texelFetch(meshes, p, 0);
+        }
         if (m.a == 255u) {
             colour = m.rgb;
         } else if (m.a != 0u) {

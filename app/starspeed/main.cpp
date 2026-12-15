@@ -1120,9 +1120,9 @@ int launch(int argc, char** argv) {
             core::result<void> r;
             std::chrono::steady_clock::time_point after_drawing;
             if (on_gpu_executor) {
-                // (The layer's passes are drawn with the frame, so that drawing is timed as such.)
+                // (The layer's passes are drawn by the executor: on the GPU in its own stage, or
+                // on the processor in the mesh stages, both within the present's time.)
                 const auto frame = session.draw_frame(sub_tick());
-                render::draw_layer_passes(frame);
                 after_drawing = std::chrono::steady_clock::now();
                 picture_width = frame.picture ? frame.picture->width : frame.width;
                 r = (*plat)->present_frame(frame);

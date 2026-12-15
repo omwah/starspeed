@@ -21,6 +21,7 @@ struct gpu_tally {
     int pictures = 0;
     int exact = 0;
     int blended = 0; ///< pictures with colours laid on by the GPU
+    int drawn = 0;   ///< pictures whose layer of meshes the GPU drew in the frame's pass
     int worst = 0;   ///< the largest difference of a channel
     std::size_t beyond = 0;
     std::vector<std::string> trouble;
@@ -49,19 +50,40 @@ protected:
         }
     }
 
-    /// Has `c`'s every picture made on the GPU too, and compared.
-    void check_on_gpu(checked_run& c) {
+    /// Has `c`'s every picture made on the GPU too, and compared. With `meshes_on_gpu` the run's
+    /// painters draw on the executor's device (the GPU painter), so that the executor draws their
+    /// layers itself: its glows are then held to 3 a channel, as the waiting colours are.
+    void check_on_gpu(checked_run& c, bool meshes_on_gpu = false) {
         g->executor().forget();
-        c.log.also = [this, &c](const render::frame& f, const content::image& truth) {
+        if (meshes_on_gpu) {
+            auto checked = c.run.change_services;
+            c.run.change_services = [checked, gpu = g->painters_gpu()](ext::registry& services) {
+                checked(services);
+                services.decorate<games::present::presentation>(
+                    "test.painters_gpu",
+                    [gpu](std::unique_ptr<games::present::presentation> below)
+                        -> std::unique_ptr<games::present::presentation> {
+                        below->use_gpu(gpu);
+                        return below;
+                    });
+            };
+        }
+        c.log.also = [this, &c, meshes_on_gpu](const render::frame& f,
+                                               const content::image& truth) {
             ++tally.pictures;
+            // (Read before the executor may draw the passes on the layer.)
+            const auto glows = meshes_on_gpu ? test::glow_pixels(f) : std::vector<std::uint32_t>{};
             const auto made = g->make(f);
             if (made.pixels.empty()) {
                 tally.note(c.log.where + ": " + g->error);
                 return;
             }
-            // (Byte for byte but on the pixels the GPU blended a colour on, those within 2.)
-            const auto d =
-                test::compare_frame_pictures(made, truth, g->executor().sent().blended_at, 2);
+            tally.drawn += g->executor().sent().layer_drawn ? 1 : 0;
+            // (Byte for byte but on the pixels the GPU blended a colour on, those within 2; and
+            // where it drew the glows, those and the colours within 3.)
+            auto loose = g->executor().sent().blended_at;
+            loose.insert(loose.end(), glows.begin(), glows.end());
+            const auto d = test::compare_frame_pictures(made, truth, loose, meshes_on_gpu ? 3 : 2);
             if (!d.same_size) {
                 tally.note(c.log.where + ": the sizes differ");
                 return;
@@ -78,8 +100,8 @@ protected:
 
     void report(const char* what) const {
         std::printf("%s: %d pictures on the GPU, %d exact, %d with colours laid on by the GPU, "
-                    "worst channel difference %d\n",
-                    what, tally.pictures, tally.exact, tally.blended, tally.worst);
+                    "%d with the layer drawn in the frame's pass, worst channel difference %d\n",
+                    what, tally.pictures, tally.exact, tally.blended, tally.drawn, tally.worst);
     }
 
     std::unique_ptr<test::gpu_frames> g;
@@ -134,6 +156,31 @@ TEST_F(long_ebb_gpu_frames, the_practice_fight_and_its_views_come_out_on_the_gpu
     EXPECT_GT(tally.blended, 0);
     EXPECT_TRUE(tally.trouble.empty()) << tally.told();
     report("the practice fight and its views");
+}
+
+TEST_F(long_ebb_gpu_frames, the_practice_fight_with_its_meshes_drawn_by_the_executor_comes_out) {
+    // As above, with the GPU painter: the executor draws the layers of meshes in its own pass (no
+    // read back), the software executor's truth draws them on the same device and reads them back.
+    SKIP_WITHOUT_LARGE_FILES();
+    for (const char* key : {static_cast<const char*>(nullptr), "key:f2", "key:n", "key:tab"}) {
+        SCOPED_TRACE(key ? key : "cockpit");
+        checked_run c("gpu_frames_fight_meshes", game_dir);
+        c.run.request.species = 2;
+        c.run.request.intro = false;
+        check_on_gpu(c, true);
+        ASSERT_TRUE(c.run.start());
+        const auto recording = input::parse_recording(practice_fight_keys(key), "fight");
+        ASSERT_TRUE(recording) << recording.error().message;
+        games::headless_run walk(*c.run.session);
+        walk.hash_pictures(true);
+        c.log.where = key ? key : "cockpit";
+        ASSERT_TRUE(walk.play(marked(*recording, 2)));
+        EXPECT_TRUE(c.log.differences.empty()) << c.differences();
+    }
+    EXPECT_EQ(tally.pictures, 4 * 75);
+    EXPECT_GT(tally.drawn, 0);
+    EXPECT_TRUE(tally.trouble.empty()) << tally.told();
+    report("the practice fight with its meshes drawn by the executor");
 }
 
 TEST_F(long_ebb_gpu_frames, the_example_packs_recordings_come_out_on_the_gpu) {

@@ -154,7 +154,8 @@ struct sdl_platform::impl {
             return false;
         }
         SDL_SetGPUAllowedFramesInFlight(device, 1);
-        auto made = gpu_frame_executor::create(device, SDL_GetGPUSwapchainTextureFormat(device, window));
+        auto made = gpu_frame_executor::create(
+            device, SDL_GetGPUSwapchainTextureFormat(device, window), gpu.get());
         if (!made) {
             executor_trouble = made.error().message;
             release_window();
@@ -505,16 +506,19 @@ on_gpu show_on_gpu(sdl_platform::impl& i, const render::frame& frame) {
 
 core::result<void> sdl_platform::present_frame(const render::frame& frame) {
     auto& i = *impl_;
-    // (The layer's passes are drawn first, whatever becomes of the frame: a pass the GPU draws
-    // holds the device's meshes and pictures by number, and one left on the layer would be drawn
-    // when the renderer next makes its frame whole, after the ticks and perhaps a screen change.
-    // Where the launcher drew them already, nothing more is drawn or counted.)
-    render::draw_layer_passes(frame);
+    // (Where the executor does not make the frame, the layer's passes are drawn before it is made
+    // in software, whatever becomes of it after: a pass the GPU draws holds the device's meshes
+    // and pictures by number, and one left on the layer would be drawn when the renderer next
+    // makes its frame whole, after the ticks and perhaps a screen change. Where they were drawn
+    // already, nothing more is drawn or counted. The executor draws them itself, on the GPU where
+    // it can; those are left on the layer, to be drawn on the processor only if the renderer
+    // makes that frame whole.)
 #ifdef STARSPEED_HAVE_GPU
     if (i.executor) {
         const auto done = show_on_gpu(i, frame);
         if (done == on_gpu::shown)
             return {};
+        render::draw_layer_passes(frame);
         if (done == on_gpu::refused) {
             // (A frame the executor cannot take is made in software and shown as a whole picture
             // through it: the window is the GPU's, with no renderer.)
@@ -538,6 +542,7 @@ core::result<void> sdl_platform::present_frame(const render::frame& frame) {
     }
 #endif
     // (Made in software: where the executor is not in use, or failed on this frame.)
+    render::draw_layer_passes(frame);
     render::execute_software(frame, i.fallback);
     return present(i.fallback);
 }

@@ -44,6 +44,17 @@ public:
                                        std::span<const render::gpu_draw> draws,
                                        std::uint8_t* target) override;
 
+    /// The format of the depth a layer's draws are drawn with (D32 where the device can draw it,
+    /// else D16).
+    SDL_GPUTextureFormat depth_format() const { return depth_format_; }
+    /// Records `draws` into `pass`, as `draw_layer` draws them: a render pass on a colour target
+    /// of R8G8B8A8_UNORM, `width` x `height`, and a depth target of `depth_format()`, the draws
+    /// only inside `scissor` (held to the target). A draw of a mesh this device does not hold (let
+    /// go of, or refused) is left out. For the frame executor, which draws a frame's meshes in its
+    /// own command buffer.
+    void record_draws(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, int width, int height,
+                      const render::rect& scissor, std::span<const render::gpu_draw> draws) const;
+
 private:
     struct mesh_buffers {
         SDL_GPUBuffer* points = nullptr;
