@@ -297,7 +297,7 @@ void combat_screen::draw_objects_wide_into(std::uint8_t* pixels, int stride, int
     // (Coming out of the drive, everything is still that much further along the way in.)
     const int back = held_back();
     present::paint_target target{pixels, stride};
-    use_mesh_layer(target, !std::exchange(scenery_on_layer_, false));
+    use_mesh_layer(target, true);
     painter_->begin(scene_view_, target);
     const auto camera = sim_->wide()->view_projection(eye);
     for (auto item : view.wide_seen) {
@@ -369,7 +369,7 @@ void combat_screen::draw_objects_wide_into(std::uint8_t* pixels, int stride, int
 /// from the ship.
 void combat_screen::draw_scenery_body(const seen_wide& item, const flight::matrix& camera) {
     const auto& set = assets_.scenery_bodies;
-    // (A presentation that draws no meshes shows the bodies as discs: see `draw_scenery`.)
+    // (A presentation that draws no meshes does not show the bodies.)
     if (const auto* const drawing = assets_.player.presentation;
         !drawing || !drawing->draws_meshes())
         return;

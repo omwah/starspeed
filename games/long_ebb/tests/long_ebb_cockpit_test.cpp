@@ -54,15 +54,16 @@ namespace {
 using namespace starspeed;
 using namespace long_ebb_tests;
 
-/// How the far-off bodies of the cockpit's window are drawn in a game of these tests: as discs cut
-/// from pictures (the pack with its models and bodies taken out), as first-stage models
-/// (`tools/scenery_next.json`), or not at all.
-/// `space` puts them in the fight's own space (the models and `scenery.bodies`, as the pack has
-/// them; its rules allow four); `forbidden` asks for that and the rules are made to allow none.
-/// `live` is the pack's own record as it ships: its worlds and suns in the fight's sky, at their
-/// true size and distance; `flat` is the same with the sky taken out, the worlds and suns then
-/// bodies of the fight's space at the distances they look from (and with the pack's masses).
-enum class bodies { discs, models, none, space, forbidden, live, flat };
+/// How the far-off bodies of the cockpit's window are given in a game of these tests: `plain`
+/// keeps the pack's directions and sun but takes its models and bodies out, so that the systems
+/// have their places (the compass reads them) and show no body; `none` has no scenery at all.
+/// `space` puts them in the fight's own space (the staged models of `tools/scenery_next.json` and
+/// `scenery.bodies`; the pack's rules allow four); `forbidden` asks for that and the rules are made
+/// to allow none. `live` is the pack's own record as it ships: its worlds and suns in the fight's
+/// sky, at their true size and distance; `flat` is the same with the sky taken out, the worlds and
+/// suns then bodies of the fight's space at the distances they look from (and with the pack's
+/// masses).
+enum class bodies { plain, none, space, forbidden, live, flat };
 
 /// The pack's cockpit record, with its bodies drawn as `how` and then `change` made to it.
 std::string cockpit_record(bodies how, const std::function<void(json&)>& change) {
@@ -82,7 +83,7 @@ std::string cockpit_record(bodies how, const std::function<void(json&)>& change)
     }
     if (how == bodies::none)
         record.erase("scenery");
-    else if (how != bodies::discs) {
+    else if (how != bodies::plain) {
         const auto staged = json_of("tools/scenery_next.json").at("scenery");
         record.at("scenery")["models"] = staged.at("models");
         record.at("scenery")["second"] = staged.at("second");
@@ -97,7 +98,7 @@ std::string cockpit_record(bodies how, const std::function<void(json&)>& change)
 /// The game started to a new game on its chart, and fights opened from it.
 struct cockpit_game {
     /// A game whose cockpit record has its bodies as `how` and is then changed by `change`.
-    explicit cockpit_game(const char* saves, bodies how = bodies::discs,
+    explicit cockpit_game(const char* saves, bodies how = bodies::plain,
                           const std::function<void(json&)>& change = {})
         : run(fresh_dir(saves)) {
         {
@@ -1276,43 +1277,7 @@ TEST(long_ebb_cockpit, a_working_range_eye_lengthens_the_radars_reach_by_a_half)
     EXPECT_EQ(reach(), (std::pair{150, 9600}));
 }
 
-namespace {
-
-/// The columns of the window (in the picture's pixels) in which any pixel is in one of `colours`,
-/// as runs with at most `gap` clear columns inside one: the first and last column of each.
-std::vector<std::pair<int, int>> body_runs(const content::image& picture,
-                                           const games::screens::cockpit_rect& window,
-                                           const std::set<std::array<int, 3>>& colours, int gap) {
-    std::vector<std::pair<int, int>> runs;
-    for (int x = 2 * window.x; x < 2 * (window.x + window.w); ++x) {
-        bool found = false;
-        for (int y = 2 * window.y; y < 2 * (window.y + window.h) && !found; ++y) {
-            const auto c = at(picture, x, y);
-            found = colours.count({c.r, c.g, c.b}) > 0;
-        }
-        if (!found)
-            continue;
-        if (!runs.empty() && x - runs.back().second <= gap)
-            runs.back().second = x;
-        else
-            runs.push_back({x, x});
-    }
-    return runs;
-}
-
-/// The colours (as values) of the entries a picture of the pack's uses, leaving out its clear one.
-std::set<std::array<int, 3>> picture_colours(const std::vector<rgb>& colours,
-                                             const std::string& file) {
-    std::set<std::array<int, 3>> out;
-    for (const int entry : entries_of(file.c_str()).pixels)
-        if (entry > 0) {
-            const auto& c = colours.at(static_cast<std::size_t>(entry));
-            out.insert({c.r, c.g, c.b});
-        }
-    return out;
-}
-
-} // namespace
+namespace {} // namespace
 
 namespace {
 
@@ -1411,70 +1376,6 @@ void without_the_stations(json& record) {
 
 } // namespace
 
-TEST(long_ebb_cockpit, the_bodies_as_models_stand_where_the_discs_stand_in_all_seven_systems) {
-    SKIP_WITHOUT_LARGE_FILES();
-    cockpit_game discs("starspeed_long_ebb_bodies_discs", bodies::discs);
-    cockpit_game models("starspeed_long_ebb_bodies_models", bodies::models);
-    cockpit_game bare("starspeed_long_ebb_bodies_none", bodies::none);
-    for (auto* game : {&discs, &models, &bare})
-        ASSERT_TRUE(game->begin());
-    const auto frame = json_of("layouts/cockpit.json").at("window");
-    const games::screens::cockpit_rect window{frame.at("x").get<int>(), frame.at("y").get<int>(),
-                                              frame.at("w").get<int>(), frame.at("h").get<int>()};
-    for (const char* const name : system_names) {
-        SCOPED_TRACE(name);
-        // On the way in: both bodies open by the same mask as the discs do (a unit of the window
-        // is shown only where the mask lets it, at the level the frame has come to).
-        int frames = 0;
-        const auto middle_discs = arrival_picture(discs, name, 40, &frames);
-        const auto middle_models = arrival_picture(models, name, 40);
-        const auto middle_none = arrival_picture(bare, name, 40);
-        shoot(middle_discs, std::string("bodies_") + name + "_middle_discs.png");
-        shoot(middle_models, std::string("bodies_") + name + "_middle_models.png");
-        const int fade = std::min(16, 16 * (frames + 1) / 40);
-        ASSERT_LT(fade, 16);
-        for (const auto* shown : {&middle_discs, &middle_models}) {
-            int drawn = 0;
-            for (int y = 2 * window.y; y < 2 * (window.y + window.h); ++y)
-                for (int x = 2 * window.x; x < 2 * (window.x + window.w); ++x)
-                    if (!(at(*shown, x, y) == at(middle_none, x, y))) {
-                        ++drawn;
-                        EXPECT_TRUE(games::screens::cockpit_compositor::fade_shows(
-                            x / 2 - window.x, y / 2 - window.y, fade))
-                            << x << " " << y << " at " << fade;
-                        if (drawn > 20000)
-                            break;
-                    }
-            EXPECT_GT(drawn, 0) << (shown == &middle_discs ? "discs" : "models");
-        }
-        // At rest: where each body is and how wide, to the pixel or two the models' shapes allow.
-        const auto with_discs = arrival_picture(discs, name, 700);
-        const auto with_models = arrival_picture(models, name, 700);
-        const auto without = arrival_picture(bare, name, 700);
-        ASSERT_FALSE(with_discs.pixels.empty());
-        shoot(with_discs, std::string("bodies_") + name + "_rest_discs.png");
-        shoot(with_models, std::string("bodies_") + name + "_rest_models.png");
-        const auto flat = marks_between(with_discs, without, window, 16);
-        const auto round = marks_between(with_models, without, window, 16);
-        ASSERT_EQ(flat.size(), 2u);
-        ASSERT_EQ(round.size(), 2u);
-        const bool ball = std::string(name) == "margin" || std::string(name) == "slag";
-        for (std::size_t i = 0; i < 2; ++i) {
-            SCOPED_TRACE(i ? "world" : "sun");
-            // (Pixels are two to a unit. The comet's picture has its head left of the picture's
-            // middle, which is where its model's middle is.)
-            EXPECT_NEAR(round[i].x, flat[i].x, std::string(name) == "shepherd" && i ? 20 : 8);
-            EXPECT_NEAR(round[i].y, flat[i].y, 6);
-            // (A sun's model has no corona; a world's has the rings, tails and lamps its disc has
-            // only in part.)
-            EXPECT_LE(round[i].radius, flat[i].radius + 3);
-            EXPECT_GE(round[i].radius, flat[i].radius * (i ? 0.65 : 0.3));
-            if (ball && i)
-                EXPECT_NEAR(round[i].radius, flat[i].radius, 3);
-        }
-    }
-}
-
 namespace {
 
 /// The pixels of the cockpit's window (in the picture's own) in which two pictures differ.
@@ -1522,36 +1423,11 @@ std::vector<content::image> arrival_over_time(cockpit_game& game, const std::str
 
 } // namespace
 
-TEST(long_ebb_cockpit, the_world_is_drawn_over_its_sun_where_they_overlap) {
-    SKIP_WITHOUT_LARGE_FILES();
-    // The sun a degree from the world is wholly inside the world's disc: with the world over it
-    // the picture is the world's alone.
-    cockpit_game alone("starspeed_long_ebb_bodies_alone", bodies::models,
-                       [](json& record) { record.at("scenery").erase("sun"); });
-    cockpit_game covered("starspeed_long_ebb_bodies_covered", bodies::models, [](json& record) {
-        auto& sun = record.at("scenery").at("sun");
-        sun["offset_degrees"] = 1;
-        sun.erase("offsets");
-    });
-    cockpit_game apart("starspeed_long_ebb_bodies_apart", bodies::models);
-    for (auto* game : {&alone, &covered, &apart})
-        ASSERT_TRUE(game->begin());
-    const auto window = cockpit_window();
-    for (const char* const name : {"lectern", "margin"}) {
-        const auto world = arrival_picture(alone, name, 700);
-        const auto both = arrival_picture(covered, name, 700);
-        const auto sun_beside = arrival_picture(apart, name, 700);
-        ASSERT_FALSE(world.pixels.empty());
-        EXPECT_EQ(differing_pixels(world, both, window), 0) << name;
-        EXPECT_GT(differing_pixels(world, sun_beside, window), 100) << name << ": a sun is drawn";
-    }
-}
-
 TEST(long_ebb_cockpit, a_ship_in_the_view_is_drawn_over_the_bodies_models) {
     SKIP_WITHOUT_LARGE_FILES();
-    // One ship put straight in front of the world's model (its direction at Lectern is the
-    // pack's first) covers it where it stands, with the ship's own pixels as they are without a
-    // body.
+    // One ship put straight in front of the world (its direction at Lectern is the pack's first;
+    // the world is a body of the pack's sky) covers it where it stands, with the ship's own
+    // pixels as they are without a body.
     const auto window = cockpit_window();
     const auto direction = json_of("content/cockpit.json").at("scenery").at("directions").at(0);
     const int species = 4;
@@ -1595,7 +1471,7 @@ TEST(long_ebb_cockpit, a_ship_in_the_view_is_drawn_over_the_bodies_models) {
         }
         return out;
     };
-    const auto with_body = pictures(bodies::models);
+    const auto with_body = pictures(bodies::live);
     const auto without_body = pictures(bodies::none);
     ASSERT_EQ(with_body.size(), 2u);
     ASSERT_EQ(without_body.size(), 2u);
@@ -1614,161 +1490,42 @@ TEST(long_ebb_cockpit, a_ship_in_the_view_is_drawn_over_the_bodies_models) {
     EXPECT_GT(over_the_body, 200) << "the ship stands in front of the model";
 }
 
-TEST(long_ebb_cockpit, a_model_is_clipped_to_the_window_as_a_disc_is) {
-    SKIP_WITHOUT_LARGE_FILES();
-    // The pack's directions all put to the far left, the world is cut by the window's edge.
-    const auto left = [](json& record) {
-        record.at("scenery")["directions"] = json::array({json::array({-900, 1000, 0})});
-    };
-    cockpit_game models("starspeed_long_ebb_bodies_cut_models", bodies::models, left);
-    cockpit_game none("starspeed_long_ebb_bodies_cut_none", bodies::none);
-    for (auto* game : {&models, &none})
-        ASSERT_TRUE(game->begin());
-    const auto window = cockpit_window();
-    const auto with = arrival_picture(models, "lectern", 700);
-    const auto without = arrival_picture(none, "lectern", 700);
-    int inside = 0, outside = 0;
-    for (int y = 0; y < with.height; ++y)
-        for (int x = 0; x < with.width; ++x) {
-            if (at(with, x, y) == at(without, x, y))
-                continue;
-            const bool in = x >= 2 * window.x && x < 2 * (window.x + window.w) &&
-                            y >= 2 * window.y && y < 2 * (window.y + window.h);
-            (in ? inside : outside) += 1;
-        }
-    EXPECT_GT(inside, 2000);
-    EXPECT_EQ(outside, 0);
-}
-
-TEST(long_ebb_cockpit, without_the_key_or_with_nothing_to_show_the_discs_are_drawn_as_before) {
-    SKIP_WITHOUT_LARGE_FILES();
-    // A record that names no system of the game's, one whose set is not the pack's and one whose
-    // mesh the set has not, each draw the pictures' discs, pixel for pixel as a record without
-    // the key does.
-    const auto models = [](const char* set, const char* place, const char* mesh) {
-        return [=](json& record) {
-            record.at("scenery")["models"] = {
-                {"set", set}, {"places", {{place, {{"model", mesh}, {"sun", "no_such_sun"}}}}}};
-        };
-    };
-    cockpit_game as_before("starspeed_long_ebb_bodies_before", bodies::discs);
-    cockpit_game unnamed("starspeed_long_ebb_bodies_unnamed", bodies::discs,
-                         models("bodies", "nowhere", "lectern"));
-    cockpit_game no_set("starspeed_long_ebb_bodies_no_set", bodies::discs,
-                        models("missing", "lectern", "lectern"));
-    cockpit_game no_mesh("starspeed_long_ebb_bodies_no_mesh", bodies::discs,
-                         models("bodies", "lectern", "no_such_mesh"));
-    for (auto* game : {&as_before, &unnamed, &no_set, &no_mesh})
-        ASSERT_TRUE(game->begin());
-    for (const char* const name : {"lectern", "harbour"}) {
-        const auto expected = arrival_over_time(as_before, name, {40, 700});
-        ASSERT_EQ(expected.size(), 2u);
-        for (auto* game : {&unnamed, &no_set, &no_mesh}) {
-            const auto got = arrival_over_time(*game, name, {40, 700});
-            ASSERT_EQ(got.size(), 2u) << name;
-            EXPECT_EQ(got[0].pixels, expected[0].pixels) << name;
-            EXPECT_EQ(got[1].pixels, expected[1].pixels) << name;
-        }
-    }
-}
-
-TEST(long_ebb_cockpit, a_set_with_a_file_missing_leaves_the_discs_drawn_not_nothing) {
-    SKIP_WITHOUT_LARGE_FILES();
-    // The pack's list with one more mesh, whose file is not there: the set cannot be read whole,
-    // and the bodies are the pictures' discs, pixel for pixel, as in a game without models.
-    cockpit_game as_before("starspeed_long_ebb_bodies_discs_only", bodies::discs);
-    cockpit_game broken("starspeed_long_ebb_bodies_broken_set", bodies::models);
-    auto list = json_of("models/bodies.json");
-    list.at("meshes").push_back(
-        {{"name", "gone"}, {"file", "gone.glb"}, {"scale", 1.0}, {"radius", 100}});
-    auto lists = std::make_unique<vfs::memory_source>();
-    lists->add("models/bodies.json", list.dump());
-    broken.run.files.mount("broken_list", std::move(lists));
-    for (auto* game : {&as_before, &broken})
-        ASSERT_TRUE(game->begin());
-    for (const char* const name : {"lectern", "harbour"}) {
-        const auto expected = arrival_over_time(as_before, name, {40, 700});
-        const auto got = arrival_over_time(broken, name, {40, 700});
-        ASSERT_EQ(expected.size(), 2u) << name;
-        ASSERT_EQ(got.size(), 2u) << name;
-        EXPECT_EQ(got[0].pixels, expected[0].pixels) << name;
-        EXPECT_EQ(got[1].pixels, expected[1].pixels) << name;
-    }
-}
-
-namespace {
-
-/// A game whose cockpit has the bodies as `how` with a world of `world_radius` and a sun of
-/// `sun_radius` (in world units, a sun 5 degrees from the world), run with a field of view of
-/// `degrees`.
-struct sized_bodies {
-    sized_bodies(const char* saves, bodies how, int world_radius, int sun_radius, int degrees)
-        : game(saves, how, [=](json& record) {
-              auto& scenery = record.at("scenery");
-              scenery.at("distances")["body_radius"] = world_radius;
-              scenery.at("world")["body_radius"] = world_radius;
-              scenery.at("sun")["body_radius"] = sun_radius;
-              scenery.at("sun")["offset_degrees"] = 5;
-              scenery.at("sun").erase("offsets");
-          }) {
-        EXPECT_TRUE(game.begin());
-        game.run.preferences->change(
-            [=](settings::settings& s) { s.video.field_of_view = degrees; });
-    }
-    cockpit_game game;
-};
-
-} // namespace
-
-TEST(long_ebb_cockpit, a_sun_is_a_disc_where_its_world_falls_back_to_its_own) {
-    SKIP_WITHOUT_LARGE_FILES();
-    // At 60 degrees the world of 100 is two pixels across, a speck 72,000 units off: further than
-    // the painter's depths hold, so it stays a disc, and the sun of 150 (4 pixels, 36,000 off),
-    // which a model could be drawn for, is then a disc too: a mesh sun would be over the disc.
-    sized_bodies discs("starspeed_long_ebb_far_discs", bodies::discs, 100, 150, 60);
-    sized_bodies models("starspeed_long_ebb_far_models", bodies::models, 100, 150, 60);
-    for (const char* const name : {"lectern", "margin"}) {
-        const auto expected = arrival_picture(discs.game, name, 700);
-        const auto got = arrival_picture(models.game, name, 700);
-        ASSERT_FALSE(expected.pixels.empty());
-        EXPECT_EQ(got.pixels, expected.pixels) << name;
-    }
-}
-
-TEST(long_ebb_cockpit, a_body_whose_disc_is_wider_than_a_model_can_be_made_stays_a_disc) {
-    SKIP_WITHOUT_LARGE_FILES();
-    // At 150 degrees the picture plane is 223 away and a model at its nearest (twice its radius
-    // off) is 111 pixels across: a world whose disc is wider is drawn as the disc.
-    sized_bodies discs("starspeed_long_ebb_wide_discs", bodies::discs, 40000, 3000, 150);
-    sized_bodies models("starspeed_long_ebb_wide_models", bodies::models, 40000, 3000, 150);
-    for (const char* const name : {"lectern", "margin"}) {
-        const auto expected = arrival_picture(discs.game, name, 700);
-        const auto got = arrival_picture(models.game, name, 700);
-        ASSERT_FALSE(expected.pixels.empty());
-        EXPECT_EQ(got.pixels, expected.pixels) << name;
-    }
-}
-
 TEST(long_ebb_cockpit, the_worlds_model_turns_by_the_fights_frames_and_the_ark_lies_still) {
     SKIP_WITHOUT_LARGE_FILES();
-    // (Without suns: a sun's model turns too, once in 900 seconds.)
-    const auto no_sun = [](json& record) { record.at("scenery").erase("sun"); };
-    // (The ark is Harbour's second body, which the fight's space places: here, in the disc and
-    // mesh passes, she is given the world's place, with the model, the axis, the light and the turn
-    // her staged keys give her.)
-    const auto the_ark = [](json& record) {
-        record.at("scenery").erase("sun");
-        const auto staged =
-            json_of("tools/scenery_next.json").at("scenery").at("second").at("places");
+    // (The pack's own bodies with nothing that pulls, so that the tug stays where it arrives, and
+    // without suns: a sun's model turns too, once in 900 seconds.)
+    const auto no_sun = [](json& record) {
+        auto& scenery = record.at("scenery");
+        scenery.erase("sun");
+        scenery.at("bodies")["world_mass"] = 0;
+        scenery.at("bodies")["sun_mass"] = 0;
+        for (auto& [name, place] : scenery.at("models").at("places").items()) {
+            place.erase("world_mass");
+            place.erase("sun_mass");
+        }
+        for (auto& [name, place] : scenery.at("second").at("places").items())
+            place["body_mass"] = 0;
+        for (auto& [name, place] : scenery.at("sky").at("places").items()) {
+            place.erase("sun");
+            place.at("world").erase("mass");
+        }
+    };
+    // (Harbour with the ark in her world's place, with the model, the axis, the light and the turn
+    // her keys give her, and no second body: nothing there turns.)
+    const auto the_ark = [no_sun](json& record) {
+        no_sun(record);
+        auto& scenery = record.at("scenery");
+        const auto ark_keys = scenery.at("second").at("places").at("harbour");
         json ark = json::object();
         for (const char* key : {"model", "axis", "light", "turn_seconds", "turned"})
-            ark[key] = staged.at("harbour").at(key);
-        record.at("scenery").at("models").at("places")["harbour"] = ark;
+            ark[key] = ark_keys.at(key);
+        scenery.at("models").at("places")["harbour"] = ark;
+        scenery.at("second").at("places").erase("harbour");
     };
-    cockpit_game first("starspeed_long_ebb_bodies_turn_a", bodies::models, no_sun);
-    cockpit_game second("starspeed_long_ebb_bodies_turn_b", bodies::models, no_sun);
-    cockpit_game ark_first("starspeed_long_ebb_bodies_ark_a", bodies::models, the_ark);
-    cockpit_game ark_second("starspeed_long_ebb_bodies_ark_b", bodies::models, the_ark);
+    cockpit_game first("starspeed_long_ebb_bodies_turn_a", bodies::live, no_sun);
+    cockpit_game second("starspeed_long_ebb_bodies_turn_b", bodies::live, no_sun);
+    cockpit_game ark_first("starspeed_long_ebb_bodies_ark_a", bodies::live, the_ark);
+    cockpit_game ark_second("starspeed_long_ebb_bodies_ark_b", bodies::live, the_ark);
     for (auto* game : {&first, &second, &ark_first, &ark_second})
         ASSERT_TRUE(game->begin());
     const auto window = cockpit_window();
@@ -1830,7 +1587,7 @@ TEST(long_ebb_cockpit, the_packs_bodies_load_through_the_games_glTF_reader) {
     }
     // The game's own reading of the set (the pack's content source) and the staged keys: each
     // place names a system and a mesh the set has.
-    cockpit_game game("starspeed_long_ebb_bodies_load", bodies::models);
+    cockpit_game game("starspeed_long_ebb_bodies_load", bodies::live);
     ASSERT_TRUE(game.begin());
     const auto set = game.run.game->content_of_game().meshes("bodies");
     ASSERT_TRUE(set) << set.error().message;
@@ -2051,10 +1808,10 @@ TEST(long_ebb_cockpit, each_system_has_its_world_and_sun_placed_in_the_fights_sp
 namespace {
 
 /// A presentation that draws what another does but never meshes: the bodies of the fight's space
-/// are then shown as discs, and must be where they are all the same.
-class discs_only final : public games::present::presentation {
+/// are then not shown, and must be where they are all the same.
+class no_meshes final : public games::present::presentation {
 public:
-    explicit discs_only(std::unique_ptr<games::present::presentation> inner)
+    explicit no_meshes(std::unique_ptr<games::present::presentation> inner)
         : inner_(std::move(inner)) {}
     std::unique_ptr<render::renderer> make_renderer() override { return inner_->make_renderer(); }
     int pixels_per_unit(const core::layout_space& space) const override {
@@ -2082,8 +1839,8 @@ TEST(long_ebb_cockpit, a_fight_plays_out_the_same_whether_the_presentation_draws
     for (auto* game : {&meshes, &plain})
         ASSERT_TRUE(game->begin());
     plain.run.host->services().decorate<games::present::presentation>(
-        "test.discs_only", [](std::unique_ptr<games::present::presentation> inner) {
-            return std::make_unique<discs_only>(std::move(inner));
+        "test.no_meshes", [](std::unique_ptr<games::present::presentation> inner) {
+            return std::make_unique<no_meshes>(std::move(inner));
         });
     ASSERT_FALSE(
         ext::service_ref<games::present::presentation>(plain.run.host->services())->draws_meshes());
@@ -2119,47 +1876,52 @@ TEST(long_ebb_cockpit, a_pack_whose_rules_allow_no_scenery_places_none) {
     }
 }
 
-TEST(long_ebb_cockpit, the_bodies_in_space_stand_where_the_discs_stand_in_all_seven_systems) {
+TEST(long_ebb_cockpit, the_bodies_in_space_stand_where_they_stood_in_all_seven_systems) {
     SKIP_WITHOUT_LARGE_FILES();
-    cockpit_game discs("starspeed_long_ebb_space_discs", bodies::discs);
     // (Harbour's ark, a second body that stands before its world, is tested by itself.)
     cockpit_game space("starspeed_long_ebb_space_bodies", bodies::space,
                        [](json& record) { record.at("scenery").erase("second"); });
     cockpit_game bare("starspeed_long_ebb_space_none", bodies::none);
-    for (auto* game : {&discs, &space, &bare})
+    for (auto* game : {&space, &bare})
         ASSERT_TRUE(game->begin());
     const auto window = cockpit_window();
-    for (const char* const name : system_names) {
-        SCOPED_TRACE(name);
+    // Where the sun and the world are seen at rest, from the left, in the picture's pixels: the
+    // middle and the radius of each (`marks_between`), as they stood where the flat discs of the
+    // same places stood (within the room a sphere in a wide view takes).
+    struct seen {
+        const char* name;
+        body_mark sun, world;
+    };
+    const seen places[] = {
+        {"harbour", {836.0, 381.5, 25.0}, {1219.5, 392.5, 140.5}},
+        {"margin", {505.5, 420.5, 21.5}, {906.0, 427.0, 136.0}},
+        {"lectern", {836.5, 381.5, 23.5}, {1217.5, 392.0, 110.5}},
+        {"anvil", {263.5, 381.0, 47.5}, {661.5, 384.0, 143.5}},
+        {"slag", {682.5, 273.0, 36.5}, {1063.5, 271.0, 139.5}},
+        {"shepherd", {683.5, 273.5, 23.5}, {1070.0, 273.5, 106.0}},
+        {"lowwater", {896.5, 309.5, 17.5}, {1293.5, 306.0, 144.5}},
+    };
+    for (const auto& place : places) {
+        SCOPED_TRACE(place.name);
         // The bodies are in place from the first frame (no growing, no fade); half way in and at
         // rest the picture is the same.
-        const auto middle = arrival_picture(space, name, 20);
-        const auto with_discs = arrival_picture(discs, name, 700);
-        const auto rest = arrival_picture(space, name, 700);
-        const auto without = arrival_picture(bare, name, 700);
+        const auto middle = arrival_picture(space, place.name, 20);
+        const auto rest = arrival_picture(space, place.name, 700);
+        const auto without = arrival_picture(bare, place.name, 700);
         ASSERT_FALSE(rest.pixels.empty());
-        shoot(middle, std::string("space_") + name + "_middle.png");
-        shoot(with_discs, std::string("space_") + name + "_rest_discs.png");
-        shoot(rest, std::string("space_") + name + "_rest.png");
+        shoot(middle, std::string("space_") + place.name + "_middle.png");
+        shoot(rest, std::string("space_") + place.name + "_rest.png");
         EXPECT_GT(differing_pixels(middle, without, window), 1000)
             << "the bodies are there at once";
-        const auto flat = marks_between(with_discs, without, window, 16);
         const auto solid = marks_between(rest, without, window, 16);
-        ASSERT_EQ(flat.size(), 2u);
         ASSERT_EQ(solid.size(), 2u);
         for (std::size_t i = 0; i < 2; ++i) {
             SCOPED_TRACE(i ? "world" : "sun");
-            // (Pixels are two to a unit. A body of the fight's space is placed as a ship is, by
-            // the ships' own projection: a unit of height is a unit of width, where the disc's
-            // place is squashed by the original's three quarters, so the height may differ by a
-            // third of its offset from the middle. A real sphere in a wide view is stretched by
-            // perspective away from the middle, and the worlds' rims, rings and tails reach past
-            // the unit sphere, so the middle of what is seen moves outward by up to a twentieth
-            // of the window and the radius grows by a tenth.)
-            EXPECT_NEAR(solid[i].x, flat[i].x, std::string(name) == "shepherd" && i ? 32 : 24);
-            EXPECT_NEAR(solid[i].y, flat[i].y, 30);
-            EXPECT_LE(solid[i].radius, flat[i].radius * 1.12 + 4);
-            EXPECT_GE(solid[i].radius, flat[i].radius * (i ? 0.65 : 0.3));
+            const auto& want = i ? place.world : place.sun;
+            // (Pixels are two to a unit: a body is where it was to a unit or two.)
+            EXPECT_NEAR(solid[i].x, want.x, 3);
+            EXPECT_NEAR(solid[i].y, want.y, 3);
+            EXPECT_NEAR(solid[i].radius, want.radius, 3);
         }
     }
 }
@@ -3956,7 +3718,9 @@ TEST(long_ebb_cockpit, the_radar_marks_the_ark_the_world_and_the_sun_and_clamps_
 namespace {
 
 /// The colours of each system's world and sun dot on the radar: the palette entries the pack's
-/// sky gives them (the colours they have always had).
+/// sky gives them: the colours the game once picked from the bodies' pictures (the mean colour of
+/// each picture's drawn pixels, the nearest it uses), checked against that picker before the
+/// pictures went.
 struct body_colours {
     const char* system;
     int world, sun;
@@ -4008,19 +3772,6 @@ TEST(long_ebb_cockpit, a_world_and_sun_in_the_fights_space_take_the_colours_thei
     ASSERT_GE(dots.size(), 2u);
     EXPECT_EQ(dots.front(), 5);
     EXPECT_EQ(dots.back(), 6);
-}
-
-TEST(long_ebb_cockpit, the_packs_radar_colours_are_those_the_bodies_pictures_gave) {
-    SKIP_WITHOUT_LARGE_FILES();
-    // (Without the pack's colours each dot takes the colour the game picks from the body's
-    // picture: the same.)
-    cockpit_game game("starspeed_long_ebb_sky_colours_picked", bodies::live, [](json& record) {
-        for (auto& [name, place] : record.at("scenery").at("sky").at("places").items())
-            for (const char* which : {"world", "sun"})
-                place.at(which).erase("radar_colour");
-    });
-    ASSERT_TRUE(game.begin());
-    expect_radar_colours(game);
 }
 
 namespace {

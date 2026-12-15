@@ -863,18 +863,12 @@ public:
         /// Tried before that, while nothing is hostile: the page the game's flow gives the system
         /// the probe reached (a screen to take the cockpit's place), or null.
         std::function<std::unique_ptr<screen>()> probe_page;
-        /// A far-off body in the view (the picture of the system the ship is at, drawn as a disc of
-        /// `scenery_radius` pixels whose middle is `scenery_dx` across and `scenery_dy` down from
-        /// the view's middle); while the ship comes out of the drive it grows from a speck to that
-        /// size. Null: none.
-        std::shared_ptr<const content::image> scenery;
-        int scenery_radius = 0, scenery_dx = 0, scenery_dy = 0;
         /// The sheet of each of the layout's dials (see `cockpit_dial`), in their order.
         std::vector<std::shared_ptr<const content::image>> dial_sheets;
         /// The place the compass points at: asked every frame, null or empty when none is chosen.
         /// Its direction is in the world's axes (x across, y ahead, z up; only the direction
-        /// counts) and is the one a far-off body at that place is drawn in; its name goes on the
-        /// compass's plate.
+        /// counts) and is the one the system's world lies in; its name goes on the compass's
+        /// plate.
         struct destination_place {
             std::array<int, 3> direction{0, 1, 0};
             std::string name;
@@ -883,53 +877,6 @@ public:
         /// What a dial of the source `ebb_days` reads (the game's clock): asked every frame. Null:
         /// the day 0 and no warning.
         std::function<clock_reading()> clock;
-        /// How the body is placed and seen when a pack asks for more than the fixed disc. Each part
-        /// is off by default (and the disc is then as it always was).
-        struct scenery_placing {
-            /// A direction in the world's axes (x across, y ahead, z up; only its direction
-            /// counts): the disc is projected through the ship's attitude as the stars are, and
-            /// `scenery_dx` and `scenery_dy` are not used.
-            bool has_direction = false;
-            std::array<int, 3> direction{0, 1, 0};
-            /// Distances in world units for the apparent size `body_radius * focal / distance`
-            /// (`distance` 0: none, and `scenery_radius` is the size as it was). It is `arrival`
-            /// away as the ship comes out of the drive, `distance` after, and `departure` away when
-            /// the drive's rush has run.
-            std::int64_t body_radius = 0, distance = 0, arrival = 0, departure = 0;
-            /// Whether the disc fades in over the arrival and out over the rush (ordered dither).
-            bool fade = false;
-        } scenery_view;
-        /// A second, smaller body beside the first (a system's sun: `scenery` is then its world),
-        /// drawn first so that the world is over it, at the same distance and with the same fade.
-        /// Null: none. `body_radius` is in world units as `scenery_view`'s is; `direction` (used
-        /// with the world's own, whole numbers as it is) is where it stands; without one it stands
-        /// `offset_degrees` from the world along `light` (x right, y down) by the view's focal
-        /// length. Its radius is set in the same way as the world's when sized by distance, and
-        /// else the world's `scenery_radius` in the ratio of the two body radii.
-        std::shared_ptr<const content::image> scenery_sun;
-        struct sun_placing {
-            std::int64_t body_radius = 0;
-            bool has_direction = false;
-            std::array<int, 3> direction{0, 1, 0};
-            std::array<int, 2> light{-1, 0};
-            int offset_degrees = 0;
-        } scenery_sun_view;
-        /// The two bodies as models (meshes of the set `set`, each given by its number in the
-        /// set's list, -1 for none) in place of their discs, where the presentation draws meshes
-        /// and the body has a direction and a size from a distance (else the discs are drawn).
-        /// `radius` is the list's radius of the mesh in model units. The axes are the model's x,
-        /// y and z in the world's axes before any turn (see `scenery_models.h`); the world's
-        /// light is the world's direction to its sun, used unless `lit_from_eye`. A turn takes
-        /// `*_turn_seconds` (0: none) and the world's starts `turned` (65536 to a turn) in.
-        struct scenery_meshes_look {
-            std::string set;
-            int world = -1, still = -1, sun = -1;
-            int world_radius = 0, sun_radius = 0;
-            std::array<std::array<double, 3>, 3> world_axes{}, sun_axes{};
-            std::array<double, 3> light{0, 0, 1};
-            bool lit_from_eye = true;
-            int world_turn_seconds = 0, sun_turn_seconds = 0, turned = 0;
-        } scenery_meshes;
         /// The bodies of a system as bodies of the fight's space, in the order they are placed
         /// (the world, its still mesh, the sun): each by its mesh in the set `set`, its size in
         /// whole units, its place in fine units from where the ship starts, its attitude (Q30,
@@ -971,9 +918,9 @@ public:
         /// its size and place in whole units (the place from where the ship starts), its attitude
         /// (as `scenery_bodies` has it), how long a turn takes (0: none), the way its light comes
         /// from (unless `eye_lit`), what it weighs for gravity (`mass` times 2^`mass_shift`) and
-        /// the colour of its dot on the radar (a colour of the picture; -1: none). They are drawn
-        /// by their direction and angular size from the eye, in the ships' own pass, behind
-        /// everything.
+        /// the colour of its dot on the radar (a colour of the palette; -1: the radar's own). They
+        /// are drawn by their direction and angular size from the eye, in the ships' own pass,
+        /// behind everything.
         struct scenery_sky_look {
             struct item {
                 int mesh = 0, list_radius = 100;
@@ -1776,25 +1723,6 @@ private:
     /// eye that looks.
     void draw_sky(const flight::attitude& look, flight::dust& dust, int left, int top, int w, int h,
                   int focal);
-    /// Draws the system's far-off body (`assets_.scenery`, and under it its sun
-    /// `assets_.scenery_sun`) in the view `left`, `top`, `w_across`, `h_down` as seen from `look`
-    /// through a picture plane `focal` away (the ship's attitude in the cockpit, the craft's in its
-    /// own view): where, how large and how faded the assets and the ship's state say. It is drawn
-    /// in that view only.
-    void draw_scenery(const flight::attitude& look, int left, int top, int w_across, int h_down,
-                      int focal);
-    /// Draws one body of the system as meshes in a pass of its own, over the layer of the picture's
-    /// meshes (which `fresh` starts anew): the mesh `mesh` of the set (and `still`, which does not
-    /// turn, if not -1) of `radius_units` in the view `left`, `top`, `w`, `h`, round, `radius`
-    /// pixels across from the middle `x`, `y` (the view's own), turned as `axes` say, lit from the
-    /// world's `light` (the way to the light in the world's axes) or from the eye, seen through
-    /// `camera`, with the disc's fade. False, drawing nothing, where the presentation draws no
-    /// meshes or the body is too small to stand far enough off.
-    bool draw_scenery_meshes(int mesh, int still, int radius_units, int radius, int x, int y,
-                             const std::array<int, 4>& view, int focal, int fade, bool fresh,
-                             const std::array<std::array<double, 3>, 3>& axes,
-                             const std::array<std::array<double, 3>, 3>& still_axes,
-                             const std::array<double, 3>* light, const flight::matrix& camera);
     /// Moves the dust by how far the eye has gone since the last frame; with `glide`, also by the
     /// distance the ship's speed covers along its heading (for the frames in which the ship's
     /// object stands still).
@@ -1930,13 +1858,8 @@ private:
     /// layer is put in may keep it to be drawn with the frame, and give back another.
     render::mesh_layer mesh_layer_;
     bool mesh_layer_ready_ = false;
-    /// Whether the layer holds the far-off bodies drawn as meshes this frame: the ships' pass
-    /// goes over them and does not start the layer afresh.
-    bool scenery_on_layer_ = false;
-    /// The index in the fight of each of `assets_.scenery_bodies.items` (-1: not placed), and
-    /// whether they are in the fight at all (then the discs and stage-one meshes are not drawn).
+    /// The index in the fight of each of `assets_.scenery_bodies.items` (-1: not placed).
     std::vector<int> scenery_index_;
-    bool bodies_in_space_ = false;
     /// The place in the fight's sky of each of `assets_.scenery_sky.items` (-1: not placed).
     std::vector<int> sky_index_;
     void place_scenery_bodies();

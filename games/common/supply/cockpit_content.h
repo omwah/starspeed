@@ -39,7 +39,10 @@ struct cockpit_content {
         /// distances of its apparent size and whether it fades: see `scenery_view` of the
         /// combat screen's assets. No directions: the fixed disc.
         std::vector<std::array<int, 3>> directions;
-        screens::combat_screen::assets::scenery_placing view;
+        struct placing {
+            std::int64_t body_radius = 0, distance = 0, arrival = 0, departure = 0;
+            bool fade = false;
+        } view;
         /// The system's world, when it is not the whole of the body: the folder of its picture
         /// (empty: `folder`) and the way from the world to its sun on that picture (x right, y
         /// down; its radius in world units is `view.body_radius`).

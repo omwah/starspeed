@@ -1,10 +1,8 @@
-// The far-off bodies of a system drawn as models: the attitude a body is given (its axes in the
-// world, turned about its own axis, seen through the ship's camera), where a model lands in the
-// view the pass of the painter makes for it, how it is lit, the disc's fade mask it shares, and the
-// pack keys that ask for it.
+// The bodies of a system drawn as models: the attitude a body is given (its axes in the world,
+// turned about its own axis, seen through the ship's camera, in real numbers and in the fight's
+// whole numbers), how it is lit, and the pack keys that ask for it.
 #include "games/common/combat/wide/wide_math.h"
 #include "games/common/flight/flight_math.h"
-#include "games/common/screens/cockpit_compositor.h"
 #include "games/common/screens/scenery_models.h"
 #include "games/common/supply/cockpit_content_json.h"
 #include "unit/mesh_scenes.h"
@@ -193,40 +191,6 @@ TEST(scenery_models, a_model_faces_the_ship_with_its_z_and_turns_to_the_right) {
     }
 }
 
-TEST(scenery_models, is_round_and_as_wide_as_the_disc_at_any_size_and_place_in_the_view) {
-    const auto mesh = ball(1.0f, 100.0f);
-    const auto camera = flight::identity();
-    struct place {
-        int radius, x, y;
-    };
-    for (const auto& e : {place{10, 200, 150}, place{40, 200, 150}, place{120, 200, 150},
-                          place{40, 90, 60}, place{10, 350, 250}}) {
-        {
-            const int radius = e.radius;
-            pass p;
-            p.cx = e.x, p.cy = e.y;
-            p.view.window.centre_x = p.cx, p.view.window.centre_y = p.cy;
-            p.draw(mesh, 100, radius, facing_ship(), camera);
-            int x0 = 1 << 20, x1 = -1, y0 = 1 << 20, y1 = -1;
-            for (int y = 0; y < p.canvas.height; ++y)
-                for (int x = 0; x < p.canvas.width; ++x)
-                    if (p.canvas.drawn(x, y))
-                        x0 = std::min(x0, x), x1 = std::max(x1, x), y0 = std::min(y0, y),
-                        y1 = std::max(y1, y);
-            ASSERT_GE(x1, 0) << radius;
-            // (Round to a pixel across and up, and the disc's size: the middle's pixel and the
-            // ones each side of it, radius a side.)
-            // (A ball seen from near is a little wider than its radius says: by the tangent cone,
-            // 1 / sqrt(1 - (r / d)^2) with r / d the radius over the picture's focal length.)
-            const double tolerance = 2 + 0.1 * radius;
-            EXPECT_NEAR(x1 - x0 + 1, 2 * radius, tolerance) << radius;
-            EXPECT_NEAR(y1 - y0 + 1, 2 * radius, tolerance) << radius;
-            EXPECT_NEAR((x0 + x1 + 1) / 2.0, p.cx, 1.5) << radius;
-            EXPECT_NEAR((y0 + y1 + 1) / 2.0, p.cy, 1.5) << radius;
-        }
-    }
-}
-
 namespace {
 
 /// The brightness of the part of the ball in the canvas whose pixels are `left`, `right`, `top` or
@@ -281,22 +245,6 @@ TEST(scenery_models, is_lit_from_its_sun_whatever_the_ship_does) {
     }
 }
 
-TEST(scenery_models, the_disc_and_the_model_share_one_fade_mask) {
-    // Every 4 x 4 cell of the view shows sixteen pixels at the full level, none at nought, and a
-    // level adds pixels to a level below it and takes none away.
-    for (int fade = 0; fade <= screens::cockpit_compositor::fade_full; ++fade) {
-        int shown = 0;
-        for (int y = 0; y < 4; ++y)
-            for (int x = 0; x < 4; ++x) {
-                const bool here = screens::cockpit_compositor::fade_shows(x + 8, y + 12, fade);
-                shown += here;
-                if (fade > 0)
-                    EXPECT_TRUE(!screens::cockpit_compositor::fade_shows(x, y, fade - 1) || here);
-            }
-        EXPECT_EQ(shown, fade);
-    }
-}
-
 TEST(scenery_models, a_light_in_the_cameras_axes_follows_the_ship_and_has_a_set_length) {
     const auto left = screens::world_direction({0, 1000, 0}, {-1, 0, 0});
     const auto level = screens::light_in_camera(left, flight::identity());
@@ -308,57 +256,6 @@ TEST(scenery_models, a_light_in_the_cameras_axes_follows_the_ship_and_has_a_set_
     const auto turned = screens::light_in_camera(left, camera_of(0x4000, 0, 0));
     EXPECT_NEAR(turned[0], 0, 8);
     EXPECT_GT(std::abs(turned[2]), 16000);
-}
-
-TEST(scenery_models, a_mesh_stands_off_only_where_it_can_be_as_wide_as_its_disc_and_in_range) {
-    using screens::scenery_mesh_distance;
-    // A model of 100 that is to look 20 pixels across a picture plane 400 away stands 2,000 off.
-    EXPECT_EQ(scenery_mesh_distance(100, 20, 400), 2000);
-    // Its nearest is twice its radius, which is half the picture plane in pixels across: a disc
-    // of that radius is as wide as it gets, and a wider one is the disc's alone.
-    EXPECT_EQ(scenery_mesh_distance(100, 200, 400), 200);
-    EXPECT_EQ(scenery_mesh_distance(100, 201, 400), 0);
-    EXPECT_EQ(scenery_mesh_distance(100, 250, 400), 0);
-    // The far end is the painter's 65535 depths, the model's radius too.
-    EXPECT_EQ(scenery_mesh_distance(100, 1, 650), 65000);
-    EXPECT_EQ(scenery_mesh_distance(100, 1, 656), 0);
-    // Nothing to stand for: no radius, no pixels, no plane.
-    EXPECT_EQ(scenery_mesh_distance(0, 20, 400), 0);
-    EXPECT_EQ(scenery_mesh_distance(100, 0, 400), 0);
-    EXPECT_EQ(scenery_mesh_distance(100, 20, 0), 0);
-}
-
-TEST(scenery_models, the_sun_is_a_mesh_only_where_the_world_over_it_is_one_too) {
-    using screens::choose_scenery_meshes;
-    using screens::scenery_mesh_body;
-    const scenery_mesh_body near_world{true, true, 100, 20}, near_sun{true, true, 100, 10};
-    auto choice = choose_scenery_meshes(near_world, near_sun, 800);
-    EXPECT_TRUE(choice.world);
-    EXPECT_TRUE(choice.sun);
-    // A world 2 pixels across at 1,400 stands 70,000 off: a disc. Its sun, which would stand,
-    // is a disc with it.
-    const scenery_mesh_body far_world{true, true, 100, 2}, big_sun{true, true, 100, 3};
-    choice = choose_scenery_meshes(far_world, big_sun, 1400);
-    EXPECT_FALSE(choice.world);
-    EXPECT_FALSE(choice.sun);
-    // A world that is seen but has no mesh is a disc, and its sun is one with it; a world behind
-    // the ship is not drawn at all and leaves its sun free.
-    choice = choose_scenery_meshes({true, false, 100, 20}, near_sun, 800);
-    EXPECT_FALSE(choice.world);
-    EXPECT_FALSE(choice.sun);
-    choice = choose_scenery_meshes({false, true, 100, 20}, near_sun, 800);
-    EXPECT_FALSE(choice.world);
-    EXPECT_TRUE(choice.sun) << "nothing of the world to be over";
-    // A sun that cannot stand is a disc and the world still a mesh (the world is over it).
-    choice = choose_scenery_meshes(near_world, {true, true, 100, 1}, 1400);
-    EXPECT_TRUE(choice.world);
-    EXPECT_FALSE(choice.sun);
-    // A sun behind the ship or without a mesh is not a mesh.
-    choice = choose_scenery_meshes(near_world, {false, true, 100, 10}, 800);
-    EXPECT_FALSE(choice.sun);
-    choice = choose_scenery_meshes(near_world, {true, false, 100, 10}, 800);
-    EXPECT_FALSE(choice.sun);
-    EXPECT_TRUE(choice.world);
 }
 
 TEST(scenery_models, a_systems_name_in_capitals_is_read_as_the_name_in_lower_case) {

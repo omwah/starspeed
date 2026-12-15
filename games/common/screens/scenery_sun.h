@@ -1,6 +1,6 @@
 #pragma once
-// Where the second body of a system's window stands: the sun beside the world, worked out in whole
-// numbers only, so that every machine gets the same direction (no library sine, cosine or root).
+// Where a system's sun stands in the sky beside its world, worked out in whole numbers only, so
+// that every machine gets the same direction (no library sine, cosine or root).
 
 #include <array>
 #include <cstdint>
@@ -23,9 +23,5 @@ int sun_cosine(int degrees);
 /// direction and `sin(degrees)` of `light.x * right - light.y * up`, both made of length 1.
 std::array<std::int32_t, 3> sun_direction(const std::array<int, 3>& world,
                                           const std::array<int, 2>& light, int degrees);
-
-/// For a body placed by a fixed offset instead of a direction: how far in pixels (across, down) the
-/// sun's middle is from the world's, `focal / 2 * tan(degrees)` along `light`.
-std::array<int, 2> sun_shift(int focal, const std::array<int, 2>& light, int degrees);
 
 } // namespace starspeed::games::screens

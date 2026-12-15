@@ -19,7 +19,7 @@ namespace starspeed::core {
 /// The stages of a picture, in the order they mostly come in.
 enum class stage : std::uint8_t {
     screen,        ///< the screens' 2D drawing (panels, HUD, text, pages): what no other stage names
-    world,         ///< the cockpit's world picture (stars, sky, dust, discs, original models) and its copy to the page
+    world,         ///< the cockpit's world picture (stars, sky, dust, original models) and its copy to the page
     mesh_build,    ///< a mesh painter placing meshes and building their draws (the GPU's)
     mesh_paint,    ///< the software mesh painter's triangles
     mesh_submit,   ///< recording the GPU's pass and handing it over

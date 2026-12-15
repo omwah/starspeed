@@ -102,12 +102,4 @@ std::array<std::int32_t, 3> sun_direction(const std::array<int, 3>& world,
             static_cast<std::int32_t>(divided(at[2] * 30000, most))};
 }
 
-std::array<int, 2> sun_shift(int focal, const std::array<int, 2>& light, int degrees) {
-    const std::int64_t ln = length_4096(light[0], light[1], 0);
-    const std::int64_t reach =
-        std::int64_t{focal} * sun_sine(degrees) * 1024 / (2 * std::max(1, sun_cosine(degrees)));
-    return {static_cast<int>(divided(reach * light[0] * 4, ln)),
-            static_cast<int>(divided(reach * light[1] * 4, ln))};
-}
-
 } // namespace starspeed::games::screens
