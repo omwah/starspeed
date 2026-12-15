@@ -140,8 +140,10 @@ if(TARGET starspeed::platform)
     gtest_discover_tests(starspeed_gpu_tests)
     # The GPU executor of a frame told in layers: its pictures against the software executor's
     # (made-up frames, and every frame the packs' frame tests make), what it sends, the picture
-    # shown on a target, the overlay, the pointer's mapping, the window made the GPU's own.
-    add_executable(starspeed_gpu_frame_tests gpu_frames_test.cpp
+    # shown on a target, the overlay, the pointer's mapping, the window made the GPU's own; and the
+    # original games' 320x200 pictures of indices (from the player's copies where STARSPEED_DATA
+    # names them), their scaling and their 4:3 shape.
+    add_executable(starspeed_gpu_frame_tests gpu_frames_test.cpp gpu_original_frames_test.cpp
                    ../games/long_ebb/tests/long_ebb_gpu_frames_test.cpp)
     target_include_directories(starspeed_gpu_frame_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
     target_compile_definitions(starspeed_gpu_frame_tests PRIVATE STARSPEED_SOURCE_DIR="${PROJECT_SOURCE_DIR}")

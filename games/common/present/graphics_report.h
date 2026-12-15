@@ -68,6 +68,18 @@ std::string renderer_words(const renderer_decision& decision);
 /// and then for "auto"); the launcher asks nothing else.
 bool executor_on_gpu_path(settings::renderer_choice choice, bool asked);
 
+/// Whether a run with a window opens the GPU: for a game that draws on it (`game_draws_on_gpu`, a
+/// pack game's meshes) on a path that is not software; and for one that does not (the original
+/// games, whose pictures are 320x200 of palette indices drawn on the processor) only where the GPU
+/// executor makes its pictures (`executor_on_gpu_path` with `executor_asked`), which then shows
+/// them on the GPU (the palette looked up and the picture scaled there).
+bool gpu_opened(bool game_draws_on_gpu, settings::renderer_choice choice, bool executor_asked);
+
+/// The scaling in use for the scaling chosen (`[video] scaling`): that one, or for "auto" the
+/// game's own (linear where it asks for a smooth picture, `game_smooth`, else the nearest pixel).
+/// Never `automatic`.
+settings::scaling_choice scaling_in_use(settings::scaling_choice chosen, bool game_smooth);
+
 /// The path as the log and the settings menu tell it: "vulkan, <device>, <driver>" with a working
 /// `gpu`; "software (<reason>)" without one, or "software (device lost)" with one that has been
 /// lost.

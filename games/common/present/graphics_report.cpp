@@ -99,6 +99,18 @@ bool executor_on_gpu_path(settings::renderer_choice choice, bool asked) {
     return choice != settings::renderer_choice::software && asked;
 }
 
+bool gpu_opened(bool game_draws_on_gpu, settings::renderer_choice choice, bool executor_asked) {
+    if (choice == settings::renderer_choice::software)
+        return false;
+    return game_draws_on_gpu || executor_on_gpu_path(choice, executor_asked);
+}
+
+settings::scaling_choice scaling_in_use(settings::scaling_choice chosen, bool game_smooth) {
+    if (chosen != settings::scaling_choice::automatic)
+        return chosen;
+    return game_smooth ? settings::scaling_choice::linear : settings::scaling_choice::nearest;
+}
+
 std::string ellipsize(std::string_view text, std::size_t most) {
     if (text.size() <= most)
         return std::string(text);

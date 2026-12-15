@@ -325,6 +325,48 @@ TEST(settings, renderer_words_name_the_three_paths) {
         EXPECT_EQ(renderer_of(none), std::nullopt) << none;
 }
 
+TEST(settings, the_scaling_is_auto_and_the_aspect_square_unless_chosen_and_written_only_then) {
+    EXPECT_EQ(parse_settings("")->video.scaling, scaling_choice::automatic);
+    EXPECT_FALSE(parse_settings("")->video.correct_aspect);
+    for (const auto choice : {scaling_choice::automatic, scaling_choice::nearest,
+                              scaling_choice::sharp, scaling_choice::linear}) {
+        const auto word = scaling_word(choice);
+        EXPECT_EQ(parse_settings("[video]\nscaling = \"" + word + "\"")->video.scaling, choice);
+        EXPECT_EQ(scaling_of(word), choice);
+    }
+    EXPECT_EQ(scaling_word(scaling_choice::sharp), "sharp");
+    EXPECT_EQ(scaling_word(scaling_choice::automatic), "auto");
+    EXPECT_EQ(scaling_of("Sharp"), scaling_choice::sharp) << "in any case";
+    for (const char* none : {"", "smooth", "bilinear", " nearest", "pixelart"})
+        EXPECT_EQ(scaling_of(none), std::nullopt) << none;
+    EXPECT_FALSE(parse_settings("[video]\nscaling = \"bilinear\""));
+    EXPECT_FALSE(parse_settings("[video]\nscaling = 2"));
+    EXPECT_TRUE(parse_settings("[video]\ncorrect_aspect = true")->video.correct_aspect);
+    EXPECT_FALSE(parse_settings("[video]\ncorrect_aspect = \"4:3\""));
+    settings s;
+    EXPECT_EQ(to_toml(s).find("scaling"), std::string::npos) << "the usual file is as it was";
+    EXPECT_EQ(to_toml(s).find("correct_aspect"), std::string::npos);
+    s.video.scaling = scaling_choice::linear;
+    s.video.correct_aspect = true;
+    auto back = parse_settings(to_toml(s));
+    ASSERT_TRUE(back) << back.error().message;
+    EXPECT_EQ(back->video.scaling, scaling_choice::linear);
+    EXPECT_TRUE(back->video.correct_aspect);
+    // Edited into a file, with its comments kept, and back.
+    const std::string text = "# mine\n[video]\nscale = 2\n";
+    const auto before = parse_settings(text);
+    ASSERT_TRUE(before);
+    const auto made = edit_settings(text, *before, s);
+    ASSERT_TRUE(made) << made.error().message;
+    EXPECT_NE(made->find("# mine"), std::string::npos);
+    EXPECT_EQ(parse_settings(*made)->video.scaling, scaling_choice::linear);
+    EXPECT_TRUE(parse_settings(*made)->video.correct_aspect);
+    const auto again = edit_settings(*made, *parse_settings(*made), *before);
+    ASSERT_TRUE(again) << again.error().message;
+    EXPECT_EQ(parse_settings(*again)->video.scaling, scaling_choice::automatic);
+    EXPECT_FALSE(parse_settings(*again)->video.correct_aspect);
+}
+
 TEST(settings_file, the_renderer_is_written_into_the_file_and_back_to_auto) {
     const std::string text = "# mine\n[video]\nscale = 4\n";
     const auto before = parse_settings(text);

@@ -71,6 +71,22 @@ namespace fs = std::filesystem;
 
 namespace {
 
+#ifdef STARSPEED_HAVE_SDL
+/// The window's scaling for a scaling in use (`games::present::scaling_in_use`).
+platform::picture_scaling picture_scaling_of(settings::scaling_choice in_use) {
+    switch (in_use) {
+    case settings::scaling_choice::sharp:
+        return platform::picture_scaling::sharp;
+    case settings::scaling_choice::linear:
+        return platform::picture_scaling::linear;
+    case settings::scaling_choice::nearest:
+    case settings::scaling_choice::automatic:
+        break;
+    }
+    return platform::picture_scaling::nearest;
+}
+#endif
+
 struct options {
     fs::path data;
     fs::path save_dir;
@@ -139,8 +155,8 @@ int usage() {
         "                 [--software]             (the same as --renderer=software; also "
         "STARSPEED_SOFTWARE=1)\n"
         "                 [--gpu-executor]         (with the GPU: it makes each picture from the "
-        "frame's layers and shows it on the window; also STARSPEED_GPU_EXECUTOR=1; not yet the "
-        "default)\n"
+        "frame's layers and shows it on the window, the original games' 320x200 picture too; "
+        "also STARSPEED_GPU_EXECUTOR=1; not yet the default)\n"
         "                 [--vsync on|low-latency] (pictures wait for the display's refresh, or "
         "do not and may tear; also STARSPEED_VSYNC; over the settings)\n"
         "                 [--seed N]               (start the random stream here)\n"
@@ -893,25 +909,33 @@ int launch(int argc, char** argv) {
     // A game that names its own picture size is shown whole in a window that is a percent of it
     // (half, until the player chooses); the original games' window is a multiple of 320 x 200.
     const bool sized_by_game = pack_manifest && pack_manifest->display;
+    const bool game_smooth = sized_by_game && pack_manifest->display->smooth;
     if (sized_by_game) {
         pc.logical_width = pack_manifest->display->width;
         pc.logical_height = pack_manifest->display->height;
         pc.percent = prefs.video.window_percent > 0 ? prefs.video.window_percent : 50;
-        pc.smooth = pack_manifest->display->smooth;
     }
+    // (How the picture is scaled to the window: the game's own way unless the player chose one;
+    // and a 320x200 picture shown 4:3 where asked for.)
+    const auto scaling_of = [game_smooth](const settings::settings& s) {
+        return picture_scaling_of(games::present::scaling_in_use(s.video.scaling, game_smooth));
+    };
+    pc.scaling = scaling_of(prefs);
+    pc.four_by_three = prefs.video.correct_aspect;
     pc.fullscreen = prefs.video.fullscreen;
     // The graphics path (`renderer`, chosen above) is taken before the window is made. (A run with
     // no window never comes here: it opens no GPU.)
     if (!renderer.warning.empty())
         std::fprintf(stderr, "graphics: %s\n", renderer.warning.c_str());
     const bool software_forced = renderer.choice == settings::renderer_choice::software;
-    pc.gpu = drawing->wants_gpu() && !software_forced;
     // (The executor is asked for alone, until it is proven: the window then is the GPU's, and it
-    // makes the frames. `executor_on_gpu_path` is where it will become the GPU path's own.)
+    // makes the frames. `executor_on_gpu_path` is where it will become the GPU path's own. A game
+    // that does not draw on the GPU, as the original games, opens it only for the executor.)
+    const bool executor_asked =
+        games::present::gpu_executor_wanted(o.gpu_executor, std::getenv("STARSPEED_GPU_EXECUTOR"));
+    pc.gpu = games::present::gpu_opened(drawing->wants_gpu(), renderer.choice, executor_asked);
     pc.gpu_executor =
-        pc.gpu && games::present::executor_on_gpu_path(
-                      renderer.choice, games::present::gpu_executor_wanted(
-                                           o.gpu_executor, std::getenv("STARSPEED_GPU_EXECUTOR")));
+        pc.gpu && games::present::executor_on_gpu_path(renderer.choice, executor_asked);
     pc.vsync = prefs.video.vsync;
     auto plat = platform::sdl_platform::create(pc);
     if (!plat) {
@@ -923,7 +947,7 @@ int launch(int argc, char** argv) {
     // Which path draws, said once, and again if the GPU is lost.
     // (The fallback: a GPU device, its features, its pipelines, and where any of them cannot be
     // had, software; the first step that failed is the reason.)
-    const std::string software_why = !drawing->wants_gpu() ? "not used by this game"
+    const std::string software_why = !drawing->wants_gpu() && !pc.gpu ? "not used by this game"
                                      : software_forced
                                          ? games::present::chosen_software_reason(renderer)
                                          : games::present::software_reason((*plat)->gpu_trouble());
@@ -974,18 +998,28 @@ int launch(int argc, char** argv) {
         preferences->set_renderer_started(renderer.choice);
     if (sized_by_game)
         preferences->set_largest_percent((*plat)->largest_percent());
+    // (The scaling is offered in every run with a window; the aspect where the game's picture is
+    // 320x200, the only one it changes. Both are taken at once.)
+    preferences->set_picture_offered(true, !sized_by_game);
     const auto window_of = [sized_by_game](const settings::settings& s) {
         return std::tuple{s.video.scale, s.video.fullscreen,
                           sized_by_game ? (s.video.window_percent > 0 ? s.video.window_percent : 50)
-                                        : 0};
+                                        : 0,
+                          s.video.correct_aspect};
     };
-    preferences->listen([&, window = window_of(prefs), window_of, vsync = prefs.video.vsync,
+    preferences->listen([&, window = window_of(prefs), window_of, scaling_of,
+                         vsync = prefs.video.vsync,
                          device = std::pair{prefs.audio.device, prefs.audio.mt32_roms}](
                             const settings::settings& s) mutable {
         if (const auto wanted = window_of(s); wanted != window) {
             window = wanted;
+            // (The aspect first: the window is sized to the shape the picture is shown in.)
+            (*plat)->set_aspect(std::get<3>(wanted));
+            if (!sized_by_game)
+                preferences->set_largest_scale((*plat)->largest_scale());
             (*plat)->set_window(std::get<0>(wanted), std::get<1>(wanted), std::get<2>(wanted));
         }
+        (*plat)->set_scaling(scaling_of(s));
         if (const std::pair wanted{s.audio.device, s.audio.mt32_roms}; wanted != device) {
             device = wanted;
             choose_device(s);

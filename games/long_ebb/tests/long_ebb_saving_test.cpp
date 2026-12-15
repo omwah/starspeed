@@ -570,6 +570,51 @@ TEST(long_ebb_saving, the_display_page_offers_the_renderer_only_where_told_and_f
     EXPECT_GE(line_of(game, "Renderer: Auto"), 0) << "round to the one in use";
 }
 
+TEST(long_ebb_saving, the_display_page_offers_the_scaling_and_the_aspect_only_where_told) {
+    SKIP_WITHOUT_LARGE_FILES();
+    play game("starspeed_long_ebb_saving_scaling");
+    ASSERT_TRUE(game.begin());
+    ASSERT_TRUE(game.fly_to(1));
+    ASSERT_TRUE(back_to_the_cockpit(game));
+    press(*game.walk, "key:escape");
+    game.walk->run_ticks(6);
+    ASSERT_TRUE(choose(game, "Settings"));
+    ASSERT_TRUE(choose(game, "Display"));
+    ASSERT_NE(menu_of(game), nullptr);
+    EXPECT_LT(line_of(game, "Scaling: Auto"), 0) << "a run with no window";
+    std::vector<std::string> without;
+    for (const auto& item : menu_of(game)->items())
+        without.push_back(item.label);
+    press(*game.walk, "key:escape");
+    game.walk->run_ticks(6);
+    // A pack's window: the scaling, not the aspect (its picture is not 320x200).
+    game.run.preferences->set_picture_offered(true, false);
+    ASSERT_TRUE(choose(game, "Display"));
+    ASSERT_GE(line_of(game, "Scaling: Auto"), 0);
+    for (std::size_t i = 0; i < without.size(); ++i)
+        EXPECT_EQ(line_of(game, without[i]), static_cast<int>(i)) << without[i];
+    EXPECT_EQ(menu_of(game)->items().size(), without.size() + 1);
+    // Round the four, taken at once (no "next start").
+    for (const auto& [line, then] :
+         {std::pair{"Scaling: Auto", settings::scaling_choice::nearest},
+          std::pair{"Scaling: Nearest", settings::scaling_choice::sharp},
+          std::pair{"Scaling: Sharp", settings::scaling_choice::linear},
+          std::pair{"Scaling: Smooth", settings::scaling_choice::automatic}}) {
+        ASSERT_TRUE(choose(game, line)) << line;
+        EXPECT_EQ(game.run.preferences->values().video.scaling, then) << line;
+    }
+    // A 320x200 game's window has the aspect too, after the scaling.
+    press(*game.walk, "key:escape");
+    game.walk->run_ticks(6);
+    game.run.preferences->set_picture_offered(true, true);
+    ASSERT_TRUE(choose(game, "Display"));
+    EXPECT_EQ(line_of(game, "Aspect: Square pixels"), line_of(game, "Scaling: Auto") + 1);
+    ASSERT_TRUE(choose(game, "Aspect: Square pixels"));
+    EXPECT_TRUE(game.run.preferences->values().video.correct_aspect);
+    ASSERT_TRUE(choose(game, "Aspect: 4:3"));
+    EXPECT_FALSE(game.run.preferences->values().video.correct_aspect);
+}
+
 TEST(long_ebb_saving, the_attitude_hold_key_says_it_in_the_packs_own_words) {
     SKIP_WITHOUT_LARGE_FILES();
     play game("starspeed_long_ebb_saving_hold_words");

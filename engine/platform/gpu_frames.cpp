@@ -271,10 +271,12 @@ gpu_frame_executor::create(SDL_GPUDevice* device, SDL_GPUTextureFormat target,
         SDL_GPUShader* blend_f = nullptr;
         SDL_GPUShader* quad_v = nullptr;
         SDL_GPUShader* quad_f = nullptr;
+        SDL_GPUShader* sharp_f = nullptr;
         SDL_GPUShader* glow_v = nullptr;
         SDL_GPUShader* glow_f = nullptr;
         ~shader_set() {
-            for (auto* s : {frame, compose, blend_v, blend_f, quad_v, quad_f, glow_v, glow_f})
+            for (auto* s :
+                 {frame, compose, blend_v, blend_f, quad_v, quad_f, sharp_f, glow_v, glow_f})
                 if (s)
                     SDL_ReleaseGPUShader(device, s);
         }
@@ -287,21 +289,23 @@ gpu_frame_executor::create(SDL_GPUDevice* device, SDL_GPUTextureFormat target,
     s.blend_f = make_shader(device, shaders::blend_fragment, SDL_GPU_SHADERSTAGE_FRAGMENT, 0, 0);
     s.quad_v = make_shader(device, shaders::quad_vertex, SDL_GPU_SHADERSTAGE_VERTEX, 0, 1);
     s.quad_f = make_shader(device, shaders::quad_fragment, SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 0);
+    s.sharp_f = make_shader(device, shaders::sharp_fragment, SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 1);
     s.glow_v = make_shader(device, shaders::glow_vertex, SDL_GPU_SHADERSTAGE_VERTEX, 1, 1);
     s.glow_f = make_shader(device, shaders::glow_fragment, SDL_GPU_SHADERSTAGE_FRAGMENT, 0, 1);
-    if (!s.frame || !s.compose || !s.blend_v || !s.blend_f || !s.quad_v || !s.quad_f || !s.glow_v ||
-        !s.glow_f)
+    if (!s.frame || !s.compose || !s.blend_v || !s.blend_f || !s.quad_v || !s.quad_f ||
+        !s.sharp_f || !s.glow_v || !s.glow_f)
         return std::unexpected(failed("the frame shaders"));
     e->compose_ = make_pipeline(device, s.frame, s.compose, SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM,
                                 false, false, false);
     e->blend_ = make_pipeline(device, s.blend_v, s.blend_f, SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM,
                               true, true, true);
     e->show_ = make_pipeline(device, s.quad_v, s.quad_f, target, false, false, false);
+    e->show_sharp_ = make_pipeline(device, s.quad_v, s.sharp_f, target, false, false, false);
     e->overlay_ = make_pipeline(device, s.quad_v, s.quad_f, target, true, false, false);
     e->glow_colour_ = make_glow_pipeline(device, s.glow_v, s.glow_f, true);
     e->glow_alpha_ = make_glow_pipeline(device, s.glow_v, s.glow_f, false);
-    if (!e->compose_ || !e->blend_ || !e->show_ || !e->overlay_ || !e->glow_colour_ ||
-        !e->glow_alpha_)
+    if (!e->compose_ || !e->blend_ || !e->show_ || !e->show_sharp_ || !e->overlay_ ||
+        !e->glow_colour_ || !e->glow_alpha_)
         return std::unexpected(failed("the frame pipelines"));
     e->nearest_ = make_sampler(device, SDL_GPU_FILTER_NEAREST);
     e->linear_ = make_sampler(device, SDL_GPU_FILTER_LINEAR);
@@ -326,7 +330,7 @@ gpu_frame_executor::~gpu_frame_executor() {
     if (!device_)
         return;
     release_planes();
-    for (auto* p : {compose_, blend_, show_, overlay_, glow_colour_, glow_alpha_})
+    for (auto* p : {compose_, blend_, show_, show_sharp_, overlay_, glow_colour_, glow_alpha_})
         if (p)
             SDL_ReleaseGPUGraphicsPipeline(device_, p);
     for (auto* s : {nearest_, linear_})
@@ -920,8 +924,9 @@ core::result<void> gpu_frame_executor::compose(SDL_GPUCommandBuffer* cmd,
 }
 
 core::result<void> gpu_frame_executor::show(SDL_GPUCommandBuffer* cmd, SDL_GPUTexture* target,
-                                            int width, int height, bool smooth,
-                                            const content::image& overlay, int overlay_top) {
+                                            int width, int height, picture_scaling scaling,
+                                            const content::image& overlay, int overlay_top,
+                                            picture_size shape) {
     const bool with_overlay = overlay.valid() && overlay.width > 0 && overlay.height > 0 &&
                               overlay.format == content::pixel_format::rgba8;
     if (with_overlay) {
@@ -980,12 +985,23 @@ core::result<void> gpu_frame_executor::show(SDL_GPUCommandBuffer* cmd, SDL_GPUTe
     if (!pass)
         return std::unexpected(failed("a render pass"));
     if (picture_ && width > 0 && height > 0) {
-        const auto r = letterbox(width, height, width_, height_);
-        SDL_BindGPUGraphicsPipeline(pass, show_);
-        const SDL_GPUTextureSamplerBinding picture{picture_, smooth ? linear_ : nearest_};
+        // (Placed in its shape, and stretched to it: the sampler takes the picture's pixels from
+        // where they fall on that.)
+        const bool own_shape = shape.width <= 0 || shape.height <= 0;
+        const auto r = letterbox(width, height, own_shape ? width_ : shape.width,
+                                 own_shape ? height_ : shape.height);
+        const bool sharp = scaling == picture_scaling::sharp;
+        SDL_BindGPUGraphicsPipeline(pass, sharp ? show_sharp_ : show_);
+        const SDL_GPUTextureSamplerBinding picture{
+            picture_, scaling == picture_scaling::nearest ? nearest_ : linear_};
         SDL_BindGPUFragmentSamplers(pass, 0, &picture, 1);
         const auto placed = quad_on(r.x, r.y, r.w, r.h, width, height);
         SDL_PushGPUVertexUniformData(cmd, 0, &placed, sizeof placed);
+        if (sharp) {
+            const float size[4] = {static_cast<float>(width_), static_cast<float>(height_),
+                                   sharp_prescale(r.w, width_), sharp_prescale(r.h, height_)};
+            SDL_PushGPUFragmentUniformData(cmd, 0, size, sizeof size);
+        }
         SDL_DrawGPUPrimitives(pass, 6, 1, 0, 0);
         if (with_overlay && overlay_texture_) {
             // (In the picture's pixels, scaled with it, as the window's renderer drew it.)

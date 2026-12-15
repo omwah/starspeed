@@ -66,8 +66,19 @@ public:
         renderer_started_ = started;
     }
 
+    /// Whether the settings menu offers the picture's scaling (a run with a window), and the
+    /// correction of the aspect too (a window whose game's picture is 320x200).
+    bool scaling_offered() const { return scaling_offered_; }
+    bool aspect_offered() const { return aspect_offered_; }
+    void set_picture_offered(bool scaling, bool aspect) {
+        scaling_offered_ = scaling;
+        aspect_offered_ = aspect;
+    }
+
 private:
     std::function<std::string()> graphics_;
+    bool scaling_offered_ = false;
+    bool aspect_offered_ = false;
     std::optional<settings::renderer_choice> renderer_started_;
     bool vsync_offered_ = false;
     settings::settings values_, saved_;

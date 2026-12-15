@@ -155,6 +155,31 @@ TEST(GraphicsReport, TheExecutorIsStillOnlyAskedForOnTheGpuPath) {
     EXPECT_FALSE(executor_on_gpu_path(renderer_choice::software, true));
 }
 
+TEST(GraphicsReport, TheGpuIsOpenedForAGameThatDrawsOnItOrForTheExecutorAlone) {
+    using settings::renderer_choice;
+    for (const auto choice : {renderer_choice::automatic, renderer_choice::gpu}) {
+        // A pack game: on any path but software, asked for the executor or not.
+        EXPECT_TRUE(gpu_opened(true, choice, false));
+        EXPECT_TRUE(gpu_opened(true, choice, true));
+        // An original game: only for the executor, which then shows its pictures.
+        EXPECT_FALSE(gpu_opened(false, choice, false));
+        EXPECT_TRUE(gpu_opened(false, choice, true));
+    }
+    for (const bool draws : {false, true})
+        for (const bool asked : {false, true})
+            EXPECT_FALSE(gpu_opened(draws, renderer_choice::software, asked));
+}
+
+TEST(GraphicsReport, TheScalingInUseIsTheOneChosenOrTheGamesOwn) {
+    using settings::scaling_choice;
+    EXPECT_EQ(scaling_in_use(scaling_choice::automatic, false), scaling_choice::nearest);
+    EXPECT_EQ(scaling_in_use(scaling_choice::automatic, true), scaling_choice::linear);
+    for (const bool smooth : {false, true})
+        for (const auto chosen :
+             {scaling_choice::nearest, scaling_choice::sharp, scaling_choice::linear})
+            EXPECT_EQ(scaling_in_use(chosen, smooth), chosen);
+}
+
 TEST(GraphicsReport, SoftwareIsForcedByTheFlagOrTheEnvironment) {
     EXPECT_TRUE(software_forced(true, nullptr));
     EXPECT_TRUE(software_forced(false, "1"));

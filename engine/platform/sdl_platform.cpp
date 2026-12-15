@@ -46,8 +46,54 @@ struct sdl_platform::impl {
     float pointer_x = 0, pointer_y = 0; ///< where the pointer is, in pixels of the picture
     int logical_w = 0, logical_h = 0;   ///< the game's own size
     int picture_w = 0, picture_h = 0;   ///< the size of what is shown
-    bool smooth = false;                ///< the picture is scaled with a filter
+    picture_scaling scaling = picture_scaling::nearest; ///< how the picture is scaled
+    bool four_by_three = false;                         ///< a 320 x 200 picture is shown 4:3
     float wheel_rest = 0;               ///< a part of a notch the mouse's wheel has turned
+
+    /// The shape the picture is shown in (`shown_shape`).
+    picture_size shape() const { return shown_shape(picture_w, picture_h, four_by_three); }
+
+    /// The texture's scale mode for the scaling asked for (sharp-bilinear: SDL's pixel-art
+    /// scaling, where SDL has it and the renderer takes it; else linear).
+    void apply_scale_mode() {
+        if (!texture)
+            return;
+        if (scaling == picture_scaling::nearest) {
+            SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_NEAREST);
+            return;
+        }
+#if SDL_VERSION_ATLEAST(3, 4, 0)
+        if (scaling == picture_scaling::sharp &&
+            SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_PIXELART))
+            return;
+#endif
+        SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_LINEAR);
+    }
+
+    /// The renderer's logical size: the picture's, in the shape it is shown in. (The picture's
+    /// texture is drawn over all of it, stretched to the shape.)
+    bool apply_shape() {
+        const auto s = shape();
+        return renderer && SDL_SetRenderLogicalPresentation(renderer, s.width, s.height,
+                                                            SDL_LOGICAL_PRESENTATION_LETTERBOX);
+    }
+
+    /// A place told in the renderer's logical units (the shape's) as the picture's pixels, and
+    /// back. (The same numbers where the shape is the picture's own.)
+    void shape_to_picture(float& x, float& y) const {
+        const auto s = shape();
+        if (s.width != picture_w)
+            x = x * static_cast<float>(picture_w) / static_cast<float>(s.width);
+        if (s.height != picture_h)
+            y = y * static_cast<float>(picture_h) / static_cast<float>(s.height);
+    }
+    void picture_to_shape(float& x, float& y) const {
+        const auto s = shape();
+        if (s.width != picture_w)
+            x = x * static_cast<float>(s.width) / static_cast<float>(picture_w);
+        if (s.height != picture_h)
+            y = y * static_cast<float>(s.height) / static_cast<float>(picture_h);
+    }
 #ifdef STARSPEED_HAVE_GPU
     std::shared_ptr<sdl_gpu_surface> gpu; ///< asked for and had; the renderer may share its device
     /// The GPU executor, while the window is the GPU's own (then there is no renderer).
@@ -118,7 +164,9 @@ struct sdl_platform::impl {
             width = std::max(width, static_cast<float>(line.size()) * cell);
         const float high = static_cast<float>(overlay.size()) * (cell + 2) + 4;
         constexpr int small_picture = 300;
-        const float top = picture_h < small_picture ? static_cast<float>(picture_h) - high - 2 : 2;
+        // (In the renderer's logical units: the shape the picture is shown in.)
+        const int shown_h = shape().height;
+        const float top = shown_h < small_picture ? static_cast<float>(shown_h) - high - 2 : 2;
         const SDL_FRect box{2, top, width + 4, high};
         SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
         SDL_SetRenderDrawColor(renderer, 0, 0, 0, 190);
@@ -216,8 +264,7 @@ struct sdl_platform::impl {
             SDL_DestroyRenderer(renderer);
         renderer = nullptr;
         if (make_renderer())
-            SDL_SetRenderLogicalPresentation(renderer, picture_w, picture_h,
-                                             SDL_LOGICAL_PRESENTATION_LETTERBOX);
+            apply_shape();
         apply_vsync();
         window_changed = true;
     }
@@ -284,7 +331,8 @@ core::result<std::unique_ptr<sdl_platform>> sdl_platform::create(const platform_
     i.sample_rate = c.sample_rate;
     i.logical_w = c.logical_width;
     i.logical_h = c.logical_height;
-    i.smooth = c.smooth;
+    i.scaling = c.scaling;
+    i.four_by_three = c.four_by_three;
     i.picture_w = c.logical_width;
     i.picture_h = c.logical_height;
 
@@ -302,7 +350,8 @@ core::result<std::unique_ptr<sdl_platform>> sdl_platform::create(const platform_
 #endif
     SDL_WindowFlags flags = c.fullscreen ? SDL_WINDOW_FULLSCREEN : 0;
     flags |= SDL_WINDOW_RESIZABLE;
-    const auto extent = window_size(c.logical_width, c.logical_height, c.scale, c.percent);
+    const auto shown = shown_shape(c.logical_width, c.logical_height, c.four_by_three);
+    const auto extent = window_size(shown.width, shown.height, c.scale, c.percent);
     i.window = SDL_CreateWindow(c.title.c_str(), extent.width, extent.height, flags);
     if (!i.window)
         return fail(errc::io, std::string("SDL_CreateWindow: ") + SDL_GetError());
@@ -317,8 +366,7 @@ core::result<std::unique_ptr<sdl_platform>> sdl_platform::create(const platform_
     if (!on_gpu) {
         if (!i.make_renderer())
             return fail(errc::io, std::string("SDL_CreateRenderer: ") + SDL_GetError());
-        SDL_SetRenderLogicalPresentation(i.renderer, c.logical_width, c.logical_height,
-                                         SDL_LOGICAL_PRESENTATION_LETTERBOX);
+        i.apply_shape();
     }
     i.vsync_wanted = c.vsync;
     i.apply_vsync();
@@ -404,16 +452,15 @@ core::result<void> sdl_platform::present(const content::image& frame) {
                                       SDL_TEXTUREACCESS_STREAMING, frame.width, frame.height);
         if (!i.texture)
             return fail(errc::io, std::string("SDL_CreateTexture: ") + SDL_GetError());
-        SDL_SetTextureScaleMode(i.texture, i.smooth ? SDL_SCALEMODE_LINEAR : SDL_SCALEMODE_NEAREST);
+        i.apply_scale_mode();
         i.texture_w = frame.width;
         i.texture_h = frame.height;
     }
     if (frame.width != i.picture_w || frame.height != i.picture_h) {
-        if (!SDL_SetRenderLogicalPresentation(i.renderer, frame.width, frame.height,
-                                              SDL_LOGICAL_PRESENTATION_LETTERBOX))
+        resize_picture(i, frame.width, frame.height);
+        if (!i.apply_shape())
             return fail(errc::io,
                         std::string("SDL_SetRenderLogicalPresentation: ") + SDL_GetError());
-        resize_picture(i, frame.width, frame.height);
     }
     {
         const core::stage_scope uploading(core::stage::upload);
@@ -486,8 +533,8 @@ on_gpu show_on_gpu(sdl_platform::impl& i, const render::frame& frame) {
             i.overlay_stale = false;
         }
         shown = i.executor->show(cmd, target, static_cast<int>(target_w),
-                                 static_cast<int>(target_h), i.smooth, i.overlay_shown,
-                                 overlay_top(height, i.overlay_shown.height));
+                                 static_cast<int>(target_h), i.scaling, i.overlay_shown,
+                                 overlay_top(height, i.overlay_shown.height), i.shape());
     }
     const bool submitted = SDL_SubmitGPUCommandBuffer(cmd);
     if (!shown) {
@@ -639,23 +686,30 @@ bool sdl_platform::poll(std::vector<input::input_event>& out) {
         case SDL_EVENT_MOUSE_MOTION: {
             if (i.captured) {
                 // Held by the window: only the motion counts, in pixels of the picture.
+                // (The window's points to a unit of the shape shown, and that to the picture's
+                // pixels: the same scale both ways where the shape is the picture's own.)
                 int w = 0, h = 0;
                 SDL_GetWindowSize(i.window, &w, &h);
-                const float scale = w > 0 && h > 0 ? std::min(static_cast<float>(w) / i.picture_w,
-                                                              static_cast<float>(h) / i.picture_h)
+                const auto s = i.shape();
+                const float scale = w > 0 && h > 0 ? std::min(static_cast<float>(w) / s.width,
+                                                              static_cast<float>(h) / s.height)
                                                    : 1.0f;
-                i.pointer_x += e.motion.xrel / scale;
-                i.pointer_y += e.motion.yrel / scale;
+                float dx = e.motion.xrel / scale, dy = e.motion.yrel / scale;
+                i.shape_to_picture(dx, dy);
+                i.pointer_x += dx;
+                i.pointer_y += dy;
             } else if (i.renderer) {
                 SDL_RenderCoordinatesFromWindow(i.renderer, e.motion.x, e.motion.y, &i.pointer_x,
                                                 &i.pointer_y);
+                i.shape_to_picture(i.pointer_x, i.pointer_y);
             } else {
                 // (The window is the GPU's: the picture is placed as the renderer places it.)
                 int w = 0, h = 0, pw = 0, ph = 0;
                 SDL_GetWindowSize(i.window, &w, &h);
                 SDL_GetWindowSizeInPixels(i.window, &pw, &ph);
+                const auto s = i.shape();
                 window_to_picture(e.motion.x, e.motion.y, w, h, pw, ph, i.picture_w, i.picture_h,
-                                  i.pointer_x, i.pointer_y);
+                                  i.pointer_x, i.pointer_y, s.width, s.height);
             }
             out.push_back({input_event::kind::pointer,
                            {},
@@ -707,14 +761,17 @@ void sdl_platform::place_pointer(int x, int y) {
     auto& i = *impl_;
     float wx = 0, wy = 0;
     if (i.renderer) {
-        if (!SDL_RenderCoordinatesToWindow(i.renderer, static_cast<float>(x), static_cast<float>(y), &wx, &wy))
+        float sx = static_cast<float>(x), sy = static_cast<float>(y);
+        i.picture_to_shape(sx, sy);
+        if (!SDL_RenderCoordinatesToWindow(i.renderer, sx, sy, &wx, &wy))
             return;
     } else {
         int w = 0, h = 0, pw = 0, ph = 0;
         SDL_GetWindowSize(i.window, &w, &h);
         SDL_GetWindowSizeInPixels(i.window, &pw, &ph);
+        const auto s = i.shape();
         picture_to_window(static_cast<float>(x), static_cast<float>(y), w, h, pw, ph, i.picture_w,
-                          i.picture_h, wx, wy);
+                          i.picture_h, wx, wy, s.width, s.height);
     }
     // Once while still held, which says where it is to reappear; once more when free.
     if (i.captured) {
@@ -745,9 +802,28 @@ void sdl_platform::set_window(int scale, bool fullscreen, int percent) {
     auto& i = *impl_;
     SDL_SetWindowFullscreen(i.window, fullscreen);
     if (!fullscreen) {
-        const auto extent = window_size(i.logical_w, i.logical_h, scale, percent);
+        const auto shown = shown_shape(i.logical_w, i.logical_h, i.four_by_three);
+        const auto extent = window_size(shown.width, shown.height, scale, percent);
         SDL_SetWindowSize(i.window, extent.width, extent.height);
     }
+}
+
+void sdl_platform::set_scaling(picture_scaling scaling) {
+    auto& i = *impl_;
+    if (scaling == i.scaling)
+        return;
+    i.scaling = scaling;
+    i.apply_scale_mode();
+    i.window_changed = true;
+}
+
+void sdl_platform::set_aspect(bool four_by_three) {
+    auto& i = *impl_;
+    if (four_by_three == i.four_by_three)
+        return;
+    i.four_by_three = four_by_three;
+    i.apply_shape();
+    i.window_changed = true;
 }
 
 int sdl_platform::largest_percent() const {
@@ -755,7 +831,8 @@ int sdl_platform::largest_percent() const {
     SDL_Rect room{};
     if (!SDL_GetDisplayUsableBounds(SDL_GetDisplayForWindow(i.window), &room))
         return 100;
-    return platform::largest_percent(i.logical_w, i.logical_h, room.w, room.h);
+    const auto shown = shown_shape(i.logical_w, i.logical_h, i.four_by_three);
+    return platform::largest_percent(shown.width, shown.height, room.w, room.h);
 }
 
 int sdl_platform::largest_scale() const {
@@ -763,7 +840,8 @@ int sdl_platform::largest_scale() const {
     SDL_Rect room{};
     if (!SDL_GetDisplayUsableBounds(SDL_GetDisplayForWindow(i.window), &room))
         return 1;
-    const int fits = std::min(room.w / i.logical_w, room.h / i.logical_h);
+    const auto shown = shown_shape(i.logical_w, i.logical_h, i.four_by_three);
+    const int fits = std::min(room.w / shown.width, room.h / shown.height);
     return std::clamp(fits, 1, 16);
 }
 

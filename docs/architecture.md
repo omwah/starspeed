@@ -137,8 +137,12 @@ own picture (`session::draw`) is made the same way. The original games' renderer
 The GPU executor (`platform::gpu_frame_executor`, engine/platform/gpu_frames.h) makes the picture of a frame on the
 GPU, for a window that is the GPU device's own (its swapchain: 8-bit colour, not converted, one frame in flight, the
 present mode the vsync setting asks for, as SDL's GPU renderer had it). It is used only where asked for
-(`--gpu-executor` or `STARSPEED_GPU_EXECUTOR=1`, with the GPU in use); otherwise, and for the original games, the
-software path is the one above. The renderer the player chooses (`[video] renderer`, `--renderer`,
+(`--gpu-executor` or `STARSPEED_GPU_EXECUTOR=1`, with the GPU in use); otherwise the software path is the one above.
+The original games, which draw nothing on the GPU, open one only for it (`games::present::gpu_opened`): their frame is
+the indexed renderer's whole picture of 320x200 palette indices, sent as the index plane (only the rows that changed)
+with its palette, and composed by the same pass (`compose.frag` looks the palette up), so that their picture is the
+default path's byte for byte; a lost device or a picture it cannot take leaves them to the window's own renderer as it
+does a pack game. The renderer the player chooses (`[video] renderer`, `--renderer`,
 `STARSPEED_RENDERER`: auto, gpu or software; `games::present::choose_renderer`) decides only whether the GPU is
 opened; whether the executor makes the pictures on that path is asked of one function,
 `games::present::executor_on_gpu_path`, which today brings it only where it was asked for by itself, and is where it
@@ -150,9 +154,15 @@ when they change. One pass draws the picture: the shader (`compose.frag`) lays t
 and what the over planes hold on that, in whole numbers as the software executor does; the colours laid partly over
 pixels that held nothing (`render::cover::blends`) follow as points blended by the GPU, in the order drawn (a channel
 may differ by one from the software's rounding). A second pass shows the picture on the swapchain letterboxed as SDL's
-renderer placed it (nearest or linear by the pack's `smooth`), with the F3 overlay over it (drawn from a public-domain
-8x8 font; it is never part of the frame), and the pointer is mapped by the same arithmetic
-(engine/platform/letterbox.h).
+renderer placed it, scaled as `[video] scaling` says (`platform::picture_scaling`: the nearest pixel or the linear
+filter by a sampler, or sharp-bilinear in `sharp.frag`, which moves each place on the picture to its pixel's centre
+but within the seam a whole-number scale leaves; "auto" is the pack's `smooth`, else the nearest pixel), with the F3
+overlay over it (drawn from a public-domain 8x8 font; it is never part of the frame), and the pointer is mapped by the
+same arithmetic (engine/platform/letterbox.h). Where `[video] correct_aspect` asks for it, a 320x200 picture is placed
+in the shape 320x240 (`platform::shown_shape`) and stretched to it, by the executor and by the window's own renderer
+(whose logical size is then that shape) alike; the window is sized as a multiple of the shape, and the pointer is
+still told in the picture's pixels. Without it the window does not correct the aspect: the 320x200 picture is shown
+with square pixels, 16:10 (`view3d::wide_pixels` is a flag of the 3D projection, not of the present).
 
 The layer of meshes is drawn by the executor itself where its passes allow it: every pass is the GPU painter's (each
 holds the draws a GPU takes and its lamps' glows, `mesh_layer::pass::on_gpu`) and nothing was drawn on the layer's

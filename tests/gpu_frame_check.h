@@ -225,9 +225,11 @@ public:
     /// The executor's picture of `f`, read back (empty where it fails, with `error` saying why).
     content::image make(const render::frame& f) { return make_with(*executor_, f); }
 
-    /// The executor's last picture shown on a target `width` x `height` (as on the window).
-    content::image show(int width, int height, bool smooth, const content::image& overlay = {},
-                        int overlay_top = 2) {
+    /// The executor's last picture shown on a target `width` x `height` (as on the window), in
+    /// the shape `shape` (its own where 0).
+    content::image show(int width, int height, platform::picture_scaling scaling,
+                        const content::image& overlay = {}, int overlay_top = 2,
+                        platform::picture_size shape = {}) {
         SDL_GPUTextureCreateInfo info{};
         info.type = SDL_GPU_TEXTURETYPE_2D;
         info.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
@@ -242,7 +244,8 @@ public:
             error = SDL_GetError();
             return {};
         }
-        if (auto shown = executor_->show(cmd, target, width, height, smooth, overlay, overlay_top);
+        if (auto shown =
+                executor_->show(cmd, target, width, height, scaling, overlay, overlay_top, shape);
             !shown) {
             SDL_CancelGPUCommandBuffer(cmd);
             SDL_ReleaseGPUTexture(gpu_->device(), target);

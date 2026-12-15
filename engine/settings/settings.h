@@ -28,7 +28,15 @@ namespace starspeed::settings {
 ///                            # says so where it falls back) or "software"; taken at the next start
 ///                            # (--renderer and STARSPEED_RENDERER override it); written only when
 ///                            # not "auto"
-///     detail = 3             # graphics detail in a fight, 1 .. 3 (3 the most)
+///     scaling = "auto"       # how the picture is scaled to the window: "auto" (the game's own:
+///                            # the nearest pixel, or a linear filter where a pack asks for a
+///                            # smooth picture), "nearest", "sharp" (sharp-bilinear: whole pixels,
+///                            # blended only on their seams) or "linear"; written only when not
+///                            # "auto"
+///     correct_aspect = false # a 320x200 picture (the original games) is shown 4:3, its pixels
+///                            # taller than wide as on the displays it was made for, and the
+///                            # window is sized to that; written only when true
+///     detail = 3            # graphics detail in a fight, 1 .. 3 (3 the most)
 ///     field_of_view = 90     # degrees across a flown view, 30 .. 150, in a game that lets the
 ///                            # player choose it (left out: the game's own; the original games
 ///                            # have a fixed view)
@@ -88,6 +96,17 @@ std::string renderer_word(renderer_choice choice);
 /// The choice a word names ("auto", "gpu" or "software", in any case); none for any other word.
 std::optional<renderer_choice> renderer_of(std::string_view word);
 
+/// How the picture is scaled to the window (`[video] scaling`): the game's own way (`automatic`:
+/// the nearest pixel, or a linear filter for a pack that asks for a smooth picture), the nearest
+/// pixel, sharp-bilinear, or a linear filter.
+enum class scaling_choice { automatic, nearest, sharp, linear };
+
+/// The word of a choice in the settings file: "auto", "nearest", "sharp" or "linear".
+std::string scaling_word(scaling_choice choice);
+
+/// The choice a word names (one of those four, in any case); none for any other word.
+std::optional<scaling_choice> scaling_of(std::string_view word);
+
 struct settings {
     struct {
         int scale = 3;
@@ -107,6 +126,10 @@ struct settings {
         bool cinematic_auto = true;
         /// The graphics path asked for, from the next start (a game that draws on the GPU).
         renderer_choice renderer = renderer_choice::automatic;
+        /// How the picture is scaled to the window.
+        scaling_choice scaling = scaling_choice::automatic;
+        /// A 320x200 picture is shown 4:3 (its pixels taller than wide), the window sized to it.
+        bool correct_aspect = false;
     } video;
     struct {
         double volume = 0.8;

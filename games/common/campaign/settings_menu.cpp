@@ -115,6 +115,21 @@ const char* renderer_name(settings::renderer_choice choice) {
     return "Auto";
 }
 
+/// What a Settings line says of the scaling chosen.
+const char* scaling_name(settings::scaling_choice choice) {
+    switch (choice) {
+    case settings::scaling_choice::nearest:
+        return "Nearest";
+    case settings::scaling_choice::sharp:
+        return "Sharp";
+    case settings::scaling_choice::linear:
+        return "Smooth";
+    case settings::scaling_choice::automatic:
+        break;
+    }
+    return "Auto";
+}
+
 /// The next of `count` values from `at`, going round.
 int round_about(int at, int way, int count) { return ((at + way) % count + count) % count; }
 
@@ -416,6 +431,25 @@ std::unique_ptr<ui::screen> campaign::make_settings_menu() {
                              [](settings::settings& s, int way) {
                                  s.video.renderer = static_cast<settings::renderer_choice>(
                                      round_about(static_cast<int>(s.video.renderer), way, 3));
+                             }});
+        // (Likewise the picture's scaling, and for a 320x200 picture its aspect, in a run with a
+        // window, after the others. Both are taken at once.)
+        if (preferences_->scaling_offered())
+            lines.push_back({[](const settings::settings& s) {
+                                 return "Scaling: " + std::string(scaling_name(s.video.scaling));
+                             },
+                             [](settings::settings& s, int way) {
+                                 s.video.scaling = static_cast<settings::scaling_choice>(
+                                     round_about(static_cast<int>(s.video.scaling), way, 4));
+                             }});
+        if (preferences_->aspect_offered())
+            lines.push_back({[](const settings::settings& s) {
+                                 return std::string(s.video.correct_aspect
+                                                        ? "Aspect: 4:3"
+                                                        : "Aspect: Square pixels");
+                             },
+                             [](settings::settings& s, int) {
+                                 s.video.correct_aspect = !s.video.correct_aspect;
                              }});
         return lines;
     }));

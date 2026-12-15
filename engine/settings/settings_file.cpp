@@ -203,6 +203,9 @@ core::result<std::string> edit_settings(std::string_view old_text, const setting
     compare("video", "cinematic_auto", before.video.cinematic_auto, after.video.cinematic_auto);
     compare("video", "renderer", renderer_word(before.video.renderer),
             renderer_word(after.video.renderer));
+    compare("video", "scaling", scaling_word(before.video.scaling),
+            scaling_word(after.video.scaling));
+    compare("video", "correct_aspect", before.video.correct_aspect, after.video.correct_aspect);
     compare("audio", "volume", before.audio.volume, after.audio.volume);
     compare("audio", "music", before.audio.music, after.audio.music);
     compare("audio", "effects", before.audio.effects, after.audio.effects);

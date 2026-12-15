@@ -86,6 +86,31 @@ std::optional<renderer_choice> renderer_of(std::string_view word) {
     return std::nullopt;
 }
 
+std::string scaling_word(scaling_choice choice) {
+    switch (choice) {
+    case scaling_choice::nearest:
+        return "nearest";
+    case scaling_choice::sharp:
+        return "sharp";
+    case scaling_choice::linear:
+        return "linear";
+    case scaling_choice::automatic:
+        break;
+    }
+    return "auto";
+}
+
+std::optional<scaling_choice> scaling_of(std::string_view word) {
+    std::string lower(word);
+    for (auto& ch : lower)
+        ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+    for (const auto choice : {scaling_choice::automatic, scaling_choice::nearest,
+                              scaling_choice::sharp, scaling_choice::linear})
+        if (lower == scaling_word(choice))
+            return choice;
+    return std::nullopt;
+}
+
 core::result<settings> parse_settings(std::string_view toml_text) {
     toml::table t;
     try {
@@ -139,6 +164,19 @@ core::result<settings> parse_settings(std::string_view toml_text) {
             return fail(errc::invalid,
                         "settings: [video] renderer must be \"auto\", \"gpu\" or \"software\"");
         s.video.renderer = *choice;
+    }
+    {
+        // (The scaling: one of four words, in any case; and the aspect.)
+        std::string word = "auto";
+        if (!(r = read(t, "video", "scaling", word)))
+            return std::unexpected(r.error());
+        const auto choice = scaling_of(word);
+        if (!choice)
+            return fail(errc::invalid, "settings: [video] scaling must be \"auto\", \"nearest\", "
+                                       "\"sharp\" or \"linear\"");
+        s.video.scaling = *choice;
+        if (!(r = read(t, "video", "correct_aspect", s.video.correct_aspect)))
+            return std::unexpected(r.error());
     }
     if (!(r = read(t, "audio", "sound", s.audio.sound)))
         return std::unexpected(r.error());
@@ -261,6 +299,11 @@ std::string to_toml(const settings& s) {
     // (And the graphics path, written only where it is not "auto": the usual file is as it was.)
     if (s.video.renderer != renderer_choice::automatic)
         video.insert("renderer", renderer_word(s.video.renderer));
+    // (And the scaling and the aspect, likewise only where not the usual ones.)
+    if (s.video.scaling != scaling_choice::automatic)
+        video.insert("scaling", scaling_word(s.video.scaling));
+    if (s.video.correct_aspect)
+        video.insert("correct_aspect", s.video.correct_aspect);
     t.insert("video", std::move(video));
     t.insert("audio", toml::table{{"volume", s.audio.volume},
                                   {"music", s.audio.music},

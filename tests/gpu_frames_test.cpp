@@ -11,6 +11,7 @@
 #include "platform/letterbox.h"
 #include "platform/overlay_text.h"
 #include "platform/sdl_platform.h"
+#include "platform/texture_frame.h"
 #include "render/indexed_renderer.h"
 #include "render/two_plane_renderer.h"
 #include "unit/mesh_scenes.h"
@@ -20,6 +21,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <cstring>
 #include <gtest/gtest.h>
 #include <random>
 #include <string>
@@ -365,12 +367,19 @@ TEST_F(gpu_frame, a_palette_fade_and_a_cycle_come_out_step_by_step) {
 
 namespace {
 
+/// Where the picture `p` lands on a target `tw` x `th`, in the shape `shape` (its own where 0).
+platform::shown_rect placed(const content::image& p, int tw, int th, platform::picture_size shape) {
+    return platform::letterbox(tw, th, shape.width > 0 ? shape.width : p.width,
+                               shape.height > 0 ? shape.height : p.height);
+}
+
 /// The picture `p` (W x H) shown on a target `tw` x `th` as SDL's renderer shows it with letterbox
 /// presentation and the nearest pixel: black bars, the picture's pixel under each target pixel's
-/// centre.
-content::image nearest_shown(const content::image& p, int tw, int th) {
+/// centre (placed in the shape `shape`, its own where 0, and stretched to it).
+content::image nearest_shown(const content::image& p, int tw, int th,
+                             platform::picture_size shape = {}) {
     content::image out = rgba_picture(tw, th, {0, 0, 0, 255});
-    const auto r = platform::letterbox(tw, th, p.width, p.height);
+    const auto r = placed(p, tw, th, shape);
     for (int y = 0; y < th; ++y)
         for (int x = 0; x < tw; ++x) {
             const float u = (static_cast<float>(x) + 0.5f - r.x) / r.w;
@@ -389,10 +398,21 @@ content::image nearest_shown(const content::image& p, int tw, int th) {
 }
 
 /// The same with a linear filter (each target pixel the mean of the four picture pixels round its
-/// centre, by distance; edges clamped).
-content::image linear_shown(const content::image& p, int tw, int th) {
+/// centre, by distance; edges clamped); or, with `sharp`, sharp-bilinear (the place on the
+/// picture moved to its pixel's centre but within the seam a whole-number scale leaves, as
+/// sharp.frag does).
+content::image linear_shown(const content::image& p, int tw, int th,
+                            platform::picture_size shape = {}, bool sharp = false) {
     content::image out = rgba_picture(tw, th, {0, 0, 0, 255});
-    const auto r = platform::letterbox(tw, th, p.width, p.height);
+    const auto r = placed(p, tw, th, shape);
+    const float pre_x = platform::sharp_prescale(r.w, p.width);
+    const float pre_y = platform::sharp_prescale(r.h, p.height);
+    const auto seam = [](float texel, float prescale) {
+        const float floored = std::floor(texel);
+        const float centre = texel - floored - 0.5f;
+        const float region = 0.5f - 0.5f / prescale;
+        return floored + (centre - std::clamp(centre, -region, region)) * prescale + 0.5f;
+    };
     const auto at = [&](int x, int y, std::size_t c) {
         x = std::clamp(x, 0, p.width - 1);
         y = std::clamp(y, 0, p.height - 1);
@@ -406,8 +426,13 @@ content::image linear_shown(const content::image& p, int tw, int th) {
             const float v = (static_cast<float>(y) + 0.5f - r.y) / r.h;
             if (u < 0 || v < 0 || u >= 1 || v >= 1)
                 continue;
-            const float fx = u * static_cast<float>(p.width) - 0.5f;
-            const float fy = v * static_cast<float>(p.height) - 0.5f;
+            float tx = u * static_cast<float>(p.width), ty = v * static_cast<float>(p.height);
+            if (sharp) {
+                tx = seam(tx, pre_x);
+                ty = seam(ty, pre_y);
+            }
+            const float fx = tx - 0.5f;
+            const float fy = ty - 0.5f;
             const int x0 = static_cast<int>(std::floor(fx)), y0 = static_cast<int>(std::floor(fy));
             const float ax = fx - static_cast<float>(x0), ay = fy - static_cast<float>(y0);
             for (std::size_t c = 0; c < 3; ++c) {
@@ -436,7 +461,7 @@ TEST_F(gpu_frame, the_picture_is_shown_letterboxed_and_scaled_nearest_or_linear)
     for (const auto& [tw, th] : {std::array{128, 80}, std::array{128, 120}, std::array{200, 80},
                                  std::array{173, 97}}) {
         SCOPED_TRACE(std::to_string(tw) + "x" + std::to_string(th));
-        const auto shown = g->show(tw, th, false);
+        const auto shown = g->show(tw, th, platform::picture_scaling::nearest);
         ASSERT_FALSE(shown.pixels.empty()) << g->error;
         const auto near = test::compare_pictures(shown, nearest_shown(picture, tw, th), 0);
         // (Exact but for pixels whose centres fall on an edge between two of the picture's, or on
@@ -445,7 +470,7 @@ TEST_F(gpu_frame, the_picture_is_shown_letterboxed_and_scaled_nearest_or_linear)
         if (tw == 128 && th == 80) {
             EXPECT_EQ(near.beyond, 0u);
         }
-        const auto smooth = g->show(tw, th, true);
+        const auto smooth = g->show(tw, th, platform::picture_scaling::linear);
         ASSERT_FALSE(smooth.pixels.empty()) << g->error;
         const auto lin = test::compare_pictures(smooth, linear_shown(picture, tw, th), 2);
         EXPECT_GE(lin.within(), 0.995) << lin.beyond << " pixels differ, worst " << lin.worst;
@@ -464,7 +489,7 @@ TEST_F(gpu_frame, the_overlay_is_drawn_over_the_shown_picture_and_not_into_the_f
     ASSERT_EQ(overlay.height, 2 * 10 + 4);
     const int top = platform::overlay_top(h, overlay.height);
     EXPECT_EQ(top, h - overlay.height - 2); // (a small picture: at the bottom)
-    const auto shown = g->show(w, h, false, overlay, top);
+    const auto shown = g->show(w, h, platform::picture_scaling::nearest, overlay, top);
     ASSERT_FALSE(shown.pixels.empty()) << g->error;
     const auto pixel = [&](const content::image& i, int x, int y) {
         const auto* p = &i.pixels[(static_cast<std::size_t>(y) * static_cast<std::size_t>(i.width) +
@@ -480,6 +505,206 @@ TEST_F(gpu_frame, the_overlay_is_drawn_over_the_shown_picture_and_not_into_the_f
     // The picture itself is untouched.
     const auto again = g->make(r.describe_frame());
     EXPECT_EQ(again.pixels, picture.pixels);
+}
+
+namespace {
+
+/// A picture of 320 x 200 palette indices as the original games' renderer tells it: every pixel
+/// another index, so that a pixel taken from the wrong place shows.
+frame original_frame(indexed_renderer& r, int shift = 0) {
+    r.begin_frame(space_of(320, 200));
+    r.set_palette(0, ramp(shift));
+    for (int y = 0; y < 200; ++y)
+        for (int x = 0; x < 320; ++x)
+            r.plot({}, {static_cast<color_index>((x * 7 + y * 13 + shift) & 0xFF)}, x, y);
+    return r.describe_frame();
+}
+
+/// The picture `p` as the window's renderer shows it on the default path (SDL's software renderer,
+/// as the launcher sets it: letterboxed in the logical size `shape`, its own where 0, the texture
+/// stretched over it, the nearest pixel), on a window `w` x `h`; read back as RGBA.
+content::image renderer_shown(const content::image& p, int w, int h,
+                              platform::picture_size shape = {}) {
+    content::image out;
+    SDL_Window* window = SDL_CreateWindow("default path", w, h, 0);
+    SDL_Renderer* renderer = window ? SDL_CreateRenderer(window, SDL_SOFTWARE_RENDERER) : nullptr;
+    SDL_Texture* texture = renderer
+                               ? SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32,
+                                                   SDL_TEXTUREACCESS_STREAMING, p.width, p.height)
+                               : nullptr;
+    if (texture && SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_NEAREST) &&
+        SDL_SetRenderLogicalPresentation(renderer, shape.width > 0 ? shape.width : p.width,
+                                         shape.height > 0 ? shape.height : p.height,
+                                         SDL_LOGICAL_PRESENTATION_LETTERBOX) &&
+        platform::write_frame(texture, p)) {
+        SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
+        SDL_RenderClear(renderer);
+        SDL_RenderTexture(renderer, texture, nullptr, nullptr);
+        // (Read in the window's own pixels, the bars too: with the logical size it reads only
+        // what lies inside them.)
+        SDL_SetRenderLogicalPresentation(renderer, 0, 0, SDL_LOGICAL_PRESENTATION_DISABLED);
+        if (SDL_Surface* read = SDL_RenderReadPixels(renderer, nullptr)) {
+            if (SDL_Surface* rgba = SDL_ConvertSurface(read, SDL_PIXELFORMAT_RGBA32)) {
+                out = rgba_picture(rgba->w, rgba->h, {0, 0, 0, 255});
+                for (int y = 0; y < rgba->h; ++y)
+                    std::memcpy(&out.pixels[static_cast<std::size_t>(y) *
+                                            static_cast<std::size_t>(rgba->w) * 4],
+                                static_cast<const std::uint8_t*>(rgba->pixels) +
+                                    static_cast<std::size_t>(y) *
+                                        static_cast<std::size_t>(rgba->pitch),
+                                static_cast<std::size_t>(rgba->w) * 4);
+                SDL_DestroySurface(rgba);
+            }
+            SDL_DestroySurface(read);
+        }
+    }
+    if (texture)
+        SDL_DestroyTexture(texture);
+    if (renderer)
+        SDL_DestroyRenderer(renderer);
+    if (window)
+        SDL_DestroyWindow(window);
+    return out;
+}
+
+/// How many pixels of two pictures of a size are the same in every channel.
+std::size_t same_pixels(const content::image& a, const content::image& b) {
+    std::size_t same = 0;
+    for (std::size_t i = 0; i + 3 < a.pixels.size() && i + 3 < b.pixels.size(); i += 4)
+        same += std::memcmp(&a.pixels[i], &b.pixels[i], 4) == 0 ? 1 : 0;
+    return same;
+}
+
+} // namespace
+
+TEST_F(gpu_frame, an_original_picture_shown_at_nearest_is_the_default_paths_picture) {
+    // The original games' 320 x 200 picture of indices: made with its palette looked up on the
+    // GPU, byte for byte the picture the default path shows (nothing is blended), and shown on the
+    // window as the window's own renderer shows it there.
+    indexed_renderer r;
+    const auto f = original_frame(r);
+    ASSERT_NE(f.picture, nullptr);
+    ASSERT_EQ(f.picture->format, content::pixel_format::indexed8);
+    const auto made = g->make(f);
+    ASSERT_FALSE(made.pixels.empty()) << g->error;
+    EXPECT_TRUE(g->executor().sent().palettes);
+    EXPECT_EQ(g->executor().sent().blends, 0u);
+    const auto truth = content::to_rgba(*f.picture);
+    ASSERT_TRUE(truth) << truth.error().message;
+    const auto d = test::compare_frame_pictures(made, *truth, {});
+    EXPECT_TRUE(d.ok()) << d.told();
+    // Whole multiples (the launcher's windows), a shape with bars, and odd sizes.
+    for (const auto& [asked_w, asked_h] :
+         {std::array{320, 200}, std::array{960, 600}, std::array{640, 400}, std::array{1280, 800},
+          std::array{1001, 563}, std::array{500, 700}}) {
+        SCOPED_TRACE(std::to_string(asked_w) + "x" + std::to_string(asked_h));
+        // (The video driver may make a window of another size than asked: the executor shows the
+        // picture on a target of the size the window's renderer had.)
+        const auto default_path = renderer_shown(*truth, asked_w, asked_h);
+        ASSERT_GT(default_path.width, 0) << SDL_GetError();
+        const int w = default_path.width, h = default_path.height;
+        SCOPED_TRACE("made " + std::to_string(w) + "x" + std::to_string(h));
+        const auto shown = g->show(w, h, platform::picture_scaling::nearest);
+        ASSERT_FALSE(shown.pixels.empty()) << g->error;
+        const auto same = test::compare_pictures(shown, default_path, 0);
+        ASSERT_TRUE(same.same_size);
+        // (Whole multiples of the picture, and its shape with bars at a whole multiple, are the
+        // same pixel for pixel. Between multiples SDL's software renderer steps through the
+        // picture its own way, not from each pixel's centre: there the executor is held to the
+        // centre's pixel, as SDL's GPU renderer takes it.)
+        const auto r = platform::letterbox(w, h, 320, 200);
+        if (r.w == std::floor(r.w / 320.0f) * 320.0f && r.h == std::floor(r.h / 200.0f) * 200.0f) {
+            EXPECT_EQ(same.beyond, 0u) << "worst " << same.worst;
+        } else {
+            // (But for centres that fall on the edge between two of the picture's pixels, which
+            // a rasteriser may take either way: at 1001 x 563 the picture is 900 wide from a
+            // half pixel, and one column in 45 lands on an edge.)
+            const auto centre = test::compare_pictures(shown, nearest_shown(*truth, w, h), 0);
+            EXPECT_GE(centre.within(), 0.985) << centre.beyond << " pixels differ";
+        }
+    }
+}
+
+TEST_F(gpu_frame, sharp_bilinear_takes_whole_pixels_and_blends_only_the_seams_between_them) {
+    indexed_renderer r;
+    const auto f = original_frame(r, 5);
+    const auto picture = g->make(f);
+    ASSERT_FALSE(picture.pixels.empty()) << g->error;
+    // At a whole multiple it is the nearest pixel.
+    for (const auto& [w, h] : {std::array{960, 600}, std::array{640, 400}}) {
+        const auto sharp = g->show(w, h, platform::picture_scaling::sharp);
+        ASSERT_FALSE(sharp.pixels.empty()) << g->error;
+        const auto near = test::compare_pictures(sharp, nearest_shown(picture, w, h), 0);
+        EXPECT_EQ(near.beyond, 0u) << w << "x" << h << ": worst " << near.worst;
+    }
+    // Between multiples, as the reference works it out; most pixels the nearest one's, where the
+    // linear filter blends almost all of them.
+    for (const auto& [w, h] :
+         {std::array{1000, 625}, std::array{1001, 563}, std::array{700, 500}}) {
+        SCOPED_TRACE(std::to_string(w) + "x" + std::to_string(h));
+        const auto sharp = g->show(w, h, platform::picture_scaling::sharp);
+        ASSERT_FALSE(sharp.pixels.empty()) << g->error;
+        const auto d = test::compare_pictures(sharp, linear_shown(picture, w, h, {}, true), 2);
+        EXPECT_GE(d.within(), 0.995) << d.beyond << " pixels differ, worst " << d.worst;
+        const auto linear = g->show(w, h, platform::picture_scaling::linear);
+        const auto nearest = nearest_shown(picture, w, h);
+        const auto pixels = static_cast<std::size_t>(w) * static_cast<std::size_t>(h);
+        const auto sharp_same = same_pixels(sharp, nearest);
+        EXPECT_GT(sharp_same, pixels / 4);
+        EXPECT_LT(same_pixels(linear, nearest) * 2, sharp_same);
+    }
+}
+
+TEST_F(gpu_frame, an_original_picture_with_its_aspect_corrected_is_shown_four_by_three) {
+    indexed_renderer r;
+    const auto f = original_frame(r, 9);
+    const auto picture = g->make(f);
+    ASSERT_FALSE(picture.pixels.empty()) << g->error;
+    const auto shape = platform::shown_shape(320, 200, true);
+    ASSERT_EQ(shape, (platform::picture_size{320, 240}));
+    const auto pixel = [](const content::image& i, int x, int y) {
+        const auto* p = &i.pixels[(static_cast<std::size_t>(y) * static_cast<std::size_t>(i.width) +
+                                   static_cast<std::size_t>(x)) *
+                                  4];
+        return std::array<int, 3>{p[0], p[1], p[2]};
+    };
+    // A window of that shape is filled, each of the picture's rows 3.6 of the window's tall, as
+    // the window's renderer shows it in that logical size.
+    {
+        const auto shown = g->show(960, 720, platform::picture_scaling::nearest, {}, 2, shape);
+        ASSERT_FALSE(shown.pixels.empty()) << g->error;
+        const auto d = test::compare_pictures(shown, nearest_shown(picture, 960, 720, shape), 0);
+        EXPECT_GE(d.within(), 0.995) << d.beyond << " pixels differ";
+        const auto default_path = renderer_shown(picture, 960, 720, shape);
+        ASSERT_EQ(default_path.width, 960) << SDL_GetError();
+        const auto same = test::compare_pictures(shown, default_path, 0);
+        EXPECT_GE(same.within(), 0.99) << same.beyond << " pixels differ";
+        EXPECT_EQ(pixel(shown, 0, 0), pixel(picture, 0, 0));
+        EXPECT_EQ(pixel(shown, 959, 719), pixel(picture, 319, 199));
+        EXPECT_EQ(pixel(shown, 0, 3), pixel(picture, 0, 0));
+        EXPECT_EQ(pixel(shown, 0, 4), pixel(picture, 0, 1));
+        // Sharp-bilinear in that shape: whole pixels across, seams blended down.
+        const auto sharp = g->show(960, 720, platform::picture_scaling::sharp, {}, 2, shape);
+        const auto s =
+            test::compare_pictures(sharp, linear_shown(picture, 960, 720, shape, true), 2);
+        EXPECT_GE(s.within(), 0.995) << s.beyond << " pixels differ, worst " << s.worst;
+    }
+    // On a window of the picture's own shape: bars at the sides, the picture 800 wide.
+    {
+        const auto shown = g->show(960, 600, platform::picture_scaling::nearest, {}, 2, shape);
+        ASSERT_FALSE(shown.pixels.empty()) << g->error;
+        EXPECT_EQ(pixel(shown, 40, 300), (std::array<int, 3>{0, 0, 0}));
+        EXPECT_EQ(pixel(shown, 919, 300), (std::array<int, 3>{0, 0, 0}));
+        EXPECT_EQ(pixel(shown, 80, 0), pixel(picture, 0, 0));
+        EXPECT_EQ(pixel(shown, 879, 599), pixel(picture, 319, 199));
+        // Its own shape (the aspect not corrected) fills it.
+        const auto own = g->show(960, 600, platform::picture_scaling::nearest);
+        EXPECT_EQ(pixel(own, 0, 300), pixel(picture, 0, 100));
+    }
+    // A picture of any other size keeps its shape.
+    EXPECT_EQ(platform::shown_shape(1920, 1080, true), (platform::picture_size{1920, 1080}));
+    EXPECT_EQ(platform::shown_shape(640, 400, true), (platform::picture_size{640, 400}));
+    EXPECT_EQ(platform::shown_shape(320, 200, false), (platform::picture_size{320, 200}));
 }
 
 namespace {
@@ -750,13 +975,58 @@ TEST(gpu_frame_letterbox, a_point_of_the_window_maps_to_the_picture_as_sdls_rend
     SDL_QuitSubSystem(SDL_INIT_VIDEO);
 }
 
+TEST(gpu_frame_letterbox, a_point_maps_to_a_picture_shown_four_by_three_as_sdls_renderer_maps_it) {
+    // The window's renderer shows the corrected picture in a logical size of 320 x 240 and is told
+    // the pointer in those units; the executor's mapping is that, in the picture's pixels.
+    test::choose_gpu_drivers();
+    ASSERT_TRUE(SDL_InitSubSystem(SDL_INIT_VIDEO)) << SDL_GetError();
+    SDL_Window* window = SDL_CreateWindow("letterbox", 960, 720, SDL_WINDOW_RESIZABLE);
+    ASSERT_NE(window, nullptr) << SDL_GetError();
+    SDL_Renderer* renderer = SDL_CreateRenderer(window, SDL_SOFTWARE_RENDERER);
+    ASSERT_NE(renderer, nullptr) << SDL_GetError();
+    ASSERT_TRUE(
+        SDL_SetRenderLogicalPresentation(renderer, 320, 240, SDL_LOGICAL_PRESENTATION_LETTERBOX));
+    for (const auto& [ww, wh] : {std::array{960, 720}, std::array{960, 600}, std::array{500, 700},
+                                 std::array{1001, 563}}) {
+        SDL_SetWindowSize(window, ww, wh);
+        SDL_SyncWindow(window);
+        SDL_PumpEvents();
+        int w = 0, h = 0, ow = 0, oh = 0;
+        SDL_GetWindowSize(window, &w, &h);
+        SDL_GetRenderOutputSize(renderer, &ow, &oh);
+        for (const auto& [x, y] : {std::array{0.0f, 0.0f}, std::array{10.5f, 20.25f},
+                                   std::array{static_cast<float>(w) - 1, static_cast<float>(h) - 1},
+                                   std::array{static_cast<float>(w) / 2, 3.0f}}) {
+            float sx = 0, sy = 0, mx = 0, my = 0;
+            ASSERT_TRUE(SDL_RenderCoordinatesFromWindow(renderer, x, y, &sx, &sy));
+            platform::window_to_picture(x, y, w, h, ow, oh, 320, 200, mx, my, 320, 240);
+            EXPECT_NEAR(mx, sx, 1e-3) << w << "x" << h << " at " << x << "," << y;
+            EXPECT_NEAR(my, sy * 200.0f / 240.0f, 1e-3) << w << "x" << h << " at " << x << "," << y;
+            float wx = 0, wy = 0;
+            platform::picture_to_window(mx, my, w, h, ow, oh, 320, 200, wx, wy, 320, 240);
+            EXPECT_NEAR(wx, x, 1e-2);
+            EXPECT_NEAR(wy, y, 1e-2);
+        }
+    }
+    SDL_DestroyRenderer(renderer);
+    SDL_DestroyWindow(window);
+    SDL_QuitSubSystem(SDL_INIT_VIDEO);
+    // The whole number sharp-bilinear scales up by first: the largest that fits, at least 1.
+    EXPECT_EQ(platform::sharp_prescale(960.0f, 320), 3.0f);
+    EXPECT_EQ(platform::sharp_prescale(959.0f, 320), 2.0f);
+    EXPECT_EQ(platform::sharp_prescale(100.0f, 320), 1.0f);
+    EXPECT_EQ(platform::sharp_prescale(720.0f, 200), 3.0f);
+}
+
 namespace {
 
 /// A window asking for the GPU executor (skipped, or failed with STARSPEED_REQUIRE_GPU=1, where
 /// there is no GPU).
-std::unique_ptr<platform::sdl_platform> executor_window(int w = 64, int h = 40) {
+std::unique_ptr<platform::sdl_platform> executor_window(int w = 64, int h = 40,
+                                                        bool four_by_three = false) {
     test::choose_gpu_drivers();
     platform::platform_config config;
+    config.four_by_three = four_by_three;
     config.gpu = true;
     config.gpu_executor = true;
     config.sound = false;
@@ -1082,4 +1352,182 @@ TEST(gpu_frame_window, without_the_gpu_asked_for_the_window_is_as_before) {
     r.clear(0, 30);
     // (A frame is made in software and presented as a picture.)
     EXPECT_TRUE((*window)->present_frame(r.describe_frame()));
+}
+
+namespace {
+
+/// The one window there is (the platform's).
+SDL_Window* the_window() {
+    int count = 0;
+    SDL_Window** windows = SDL_GetWindows(&count);
+    SDL_Window* const one = windows && count == 1 ? windows[0] : nullptr;
+    SDL_free(windows);
+    return one;
+}
+
+/// The pointer placed at (`x`, `y`) of the picture is told back there, where the video driver
+/// moves a pointer (where it moves none, no event comes: the mapping is tested above).
+void expect_pointer_back(platform::sdl_platform& window, int x, int y) {
+    window.place_pointer(x, y);
+    std::vector<input::input_event> events;
+    window.poll(events);
+    for (const auto& e : events)
+        if (e.type == input::input_event::kind::pointer) {
+            EXPECT_EQ(e.x, x);
+            EXPECT_EQ(e.y, y);
+        }
+}
+
+} // namespace
+
+TEST(gpu_frame_window,
+     an_original_games_pictures_go_through_the_executor_in_every_scaling_and_shape) {
+    // The original games' window: 320 x 200 pictures of indices.
+    auto window = executor_window(320, 200);
+    ASSERT_NE(window, nullptr);
+    if (!window->executor_active()) {
+        if (test::gpu_required())
+            FAIL() << "STARSPEED_REQUIRE_GPU=1 and no executor: " << window->executor_trouble();
+        GTEST_SKIP() << "no executor";
+    }
+    indexed_renderer r;
+    // (Its stages are measured as a pack game's are: the rows compared and sent, the picture
+    // composed and shown; no window texture is written.)
+    core::stages_begin();
+    ASSERT_TRUE(window->present_frame(original_frame(r)));
+    const auto stages = core::stages_end();
+    EXPECT_GT(stages.at(core::stage::frame_compare), 0u);
+    EXPECT_GT(stages.at(core::stage::frame_compose), 0u);
+    EXPECT_GT(stages.at(core::stage::frame_present), 0u);
+    EXPECT_EQ(stages.at(core::stage::upload), 0u);
+    EXPECT_GE(stages.uploaded, 320u * 200u);
+    // The same picture again sends none of its rows (nor the palette).
+    core::stages_begin();
+    ASSERT_TRUE(window->present_frame(original_frame(r)));
+    EXPECT_EQ(core::stages_end().uploaded, 0u);
+    // Every scaling, each shape, resized, full screen and back, with the readout over it.
+    window->set_overlay({"frames made by the gpu executor"});
+    for (const auto scaling : {platform::picture_scaling::nearest, platform::picture_scaling::sharp,
+                               platform::picture_scaling::linear}) {
+        window->set_scaling(scaling);
+        for (const bool four_by_three : {false, true}) {
+            window->set_aspect(four_by_three);
+            for (const auto& [scale, full] :
+                 {std::array{3, 0}, std::array{2, 1}, std::array{1, 0}}) {
+                window->set_window(scale, full != 0, 0);
+                std::vector<input::input_event> events;
+                EXPECT_TRUE(window->poll(events));
+                EXPECT_TRUE(window->present_frame(original_frame(r, scale)));
+                EXPECT_TRUE(window->executor_active()) << window->executor_trouble();
+            }
+        }
+    }
+    // The largest window is a multiple of the shape shown: 320 x 240 with the aspect corrected.
+    window->set_aspect(false);
+    const int square = window->largest_scale();
+    window->set_aspect(true);
+    EXPECT_LE(window->largest_scale(), square);
+    // The pointer is told in the picture's pixels in either shape.
+    for (const bool four_by_three : {true, false}) {
+        window->set_aspect(four_by_three);
+        window->set_window(2, false, 0);
+        std::vector<input::input_event> events;
+        window->poll(events);
+        ASSERT_TRUE(window->present_frame(original_frame(r)));
+        expect_pointer_back(*window, 100, 60);
+    }
+    // A whole picture through `present` goes through the executor too.
+    EXPECT_TRUE(window->present(*original_frame(r).picture));
+    EXPECT_TRUE(window->executor_active());
+}
+
+TEST(gpu_frame_window, an_original_games_window_is_sized_to_the_shape_it_shows) {
+    auto window = executor_window(320, 200, true);
+    ASSERT_NE(window, nullptr);
+    if (!window->executor_active()) {
+        if (test::gpu_required())
+            FAIL() << "STARSPEED_REQUIRE_GPU=1 and no executor: " << window->executor_trouble();
+        GTEST_SKIP() << "no executor";
+    }
+    SDL_Window* const shown = the_window();
+    ASSERT_NE(shown, nullptr);
+    const auto size = [shown] {
+        SDL_SyncWindow(shown);
+        int w = 0, h = 0;
+        SDL_GetWindowSize(shown, &w, &h);
+        return std::array{w, h};
+    };
+    // Made at twice the shape (`executor_window`'s scale): 640 x 480; then 320 x 200 three times,
+    // and 320 x 240 three times.
+    EXPECT_EQ(size(), (std::array{640, 480}));
+    window->set_aspect(false);
+    window->set_window(3, false, 0);
+    EXPECT_EQ(size(), (std::array{960, 600}));
+    window->set_aspect(true);
+    window->set_window(3, false, 0);
+    EXPECT_EQ(size(), (std::array{960, 720}));
+    indexed_renderer r;
+    EXPECT_TRUE(window->present_frame(original_frame(r)));
+}
+
+TEST(gpu_frame_window,
+     an_original_games_lost_device_leaves_its_pictures_to_the_windows_own_renderer) {
+    auto window = executor_window(320, 200, true);
+    ASSERT_NE(window, nullptr);
+    if (!window->executor_active()) {
+        if (test::gpu_required())
+            FAIL() << "STARSPEED_REQUIRE_GPU=1 and no executor: " << window->executor_trouble();
+        GTEST_SKIP() << "no executor";
+    }
+    auto had = window->gpu();
+    ASSERT_NE(had, nullptr);
+    indexed_renderer r;
+    window->set_scaling(platform::picture_scaling::sharp);
+    ASSERT_TRUE(window->present_frame(original_frame(r)));
+    SDL_Event lost{};
+    lost.type = SDL_EVENT_RENDER_DEVICE_LOST;
+    ASSERT_TRUE(SDL_PushEvent(&lost));
+    std::vector<input::input_event> events;
+    EXPECT_TRUE(window->poll(events));
+    EXPECT_TRUE(had->lost());
+    EXPECT_FALSE(window->executor_active());
+    EXPECT_FALSE(window->executor_trouble().empty());
+    // The pictures are shown by the window's own renderer from then on, the scaling and the shape
+    // kept, and the pointer still told in the picture's pixels.
+    core::stages_begin();
+    EXPECT_TRUE(window->present_frame(original_frame(r)));
+    EXPECT_GT(core::stages_end().at(core::stage::present), 0u);
+    window->set_scaling(platform::picture_scaling::linear);
+    window->set_aspect(false);
+    EXPECT_TRUE(window->present(*original_frame(r, 3).picture));
+    window->set_aspect(true);
+    window->set_overlay({"x"});
+    EXPECT_TRUE(window->present_frame(original_frame(r)));
+    expect_pointer_back(*window, 10, 190);
+}
+
+TEST(gpu_frame_window, without_the_executor_the_windows_renderer_takes_the_scaling_and_the_shape) {
+    // The original games' default path: no GPU, the window's own renderer.
+    test::choose_gpu_drivers();
+    platform::platform_config config;
+    config.sound = false;
+    config.scale = 2;
+    config.four_by_three = true;
+    config.scaling = platform::picture_scaling::sharp;
+    auto window = platform::sdl_platform::create(config);
+    ASSERT_TRUE(window) << window.error().message;
+    EXPECT_FALSE((*window)->executor_active());
+    indexed_renderer r;
+    for (const auto scaling : {platform::picture_scaling::sharp, platform::picture_scaling::linear,
+                               platform::picture_scaling::nearest}) {
+        (*window)->set_scaling(scaling);
+        for (const bool four_by_three : {true, false}) {
+            (*window)->set_aspect(four_by_three);
+            (*window)->set_window(2, false, 0);
+            std::vector<input::input_event> events;
+            EXPECT_TRUE((*window)->poll(events));
+            EXPECT_TRUE((*window)->present(*original_frame(r).picture));
+            expect_pointer_back(**window, 300, 7);
+        }
+    }
 }

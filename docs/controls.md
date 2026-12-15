@@ -68,8 +68,28 @@ first step that fails gives the reason the game falls back to software, told onc
 choice and where it was made (`graphics: renderer auto (default)`). The Display page's Graphics line shows the path in
 use; its Renderer line (only in a window, and only in a game that draws on the GPU) chooses Auto, GPU or Software, which
 holds from the next start (the line says `(next start)` until then). The GPU executor (`--gpu-executor`) is still asked
-for by itself, on `auto` or `gpu` alike. A run with no window (`--shot`, `--replay`, `--walk`) never opens a GPU,
-whatever is asked for: its pictures are the software painter's.
+for by itself, on `auto` or `gpu` alike. The original games draw their 320x200 pictures in software and open no GPU;
+asked for the executor (and not `software`), they open one for it alone: the GPU looks up the palette of each picture
+and scales it to the window, the picture the same as without it (at the nearest pixel, pixel for pixel at a whole
+multiple of its size). A run with no window (`--shot`, `--replay`, `--walk`) never opens a GPU, whatever is asked for:
+its pictures are the software painter's.
+
+## Scaling and aspect
+
+How the picture is scaled to the window is `[video] scaling` (Settings, Display, Scaling, in a window; taken at once):
+`auto` (the game's own: the nearest pixel, or the linear filter where a pack asks for a smooth picture), `nearest`
+(each pixel repeated), `sharp` (sharp-bilinear: the picture as if scaled up by the largest whole number with the
+nearest pixel and the rest of the way with the linear filter, so the pixels stay square and only their seams are
+blended) or `linear` (Smooth on the page). The GPU executor does each of them; the window's own renderer takes the
+nearest pixel and the linear filter as before, and `sharp` as SDL's pixel-art scaling (SDL 3.4 and later; the linear
+filter where SDL has none).
+
+The original games' 320x200 picture is shown in the window as it is: square pixels, 16:10, with bars where the
+window's shape is another (the window is a multiple of 320x200). Their pictures were made for displays that showed
+320x200 as 4:3, each pixel taller than wide: `[video] correct_aspect = true` (Settings, Display, Aspect: 4:3, only in
+an original game's window; taken at once) shows it 4:3, stretched to 320x240's shape, and sizes the window as a
+multiple of 320x240. It changes only how the picture is shown (the pointer is still told in the picture's pixels);
+a pack game's picture, of its own size, keeps its shape.
 
 ## Changing the keys
 

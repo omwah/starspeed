@@ -14,6 +14,7 @@
 
 #include "content/content.h"
 #include "core/error.h"
+#include "platform/letterbox.h"
 #include "render/frame.h"
 
 #include <SDL3/SDL.h>
@@ -95,12 +96,14 @@ public:
 
     /// Records the picture shown on `target`, `width` x `height` pixels of the format given at
     /// creation: black, with the picture on it as large as fits whole and centred (as SDL's
-    /// renderer shows a picture with letterbox presentation), sampled linearly with `smooth`, else
-    /// the nearest pixel; then `overlay` (an RGBA picture; empty: none) over it at the picture's
-    /// pixel (2, `overlay_top`), blended by its alpha, scaled with the picture.
+    /// renderer shows a picture with letterbox presentation), placed in the shape `shape` (its
+    /// own where either side is 0; `shown_shape`: 4:3 for a 320 x 200 picture with the aspect
+    /// corrected) and stretched to it, scaled as `scaling` says (the nearest pixel, sharp-bilinear
+    /// or linear); then `overlay` (an RGBA picture; empty: none) over it at the picture's pixel
+    /// (2, `overlay_top`), blended by its alpha, scaled with the picture (the nearest pixel).
     core::result<void> show(SDL_GPUCommandBuffer* cmd, SDL_GPUTexture* target, int width,
-                            int height, bool smooth, const content::image& overlay,
-                            int overlay_top);
+                            int height, picture_scaling scaling, const content::image& overlay,
+                            int overlay_top, picture_size shape = {});
 
     /// The picture's size (that of the last frame composed; 0 before one).
     int width() const { return width_; }
@@ -133,6 +136,7 @@ private:
     SDL_GPUGraphicsPipeline* compose_ = nullptr;
     SDL_GPUGraphicsPipeline* blend_ = nullptr;
     SDL_GPUGraphicsPipeline* show_ = nullptr;
+    SDL_GPUGraphicsPipeline* show_sharp_ = nullptr;
     SDL_GPUGraphicsPipeline* overlay_ = nullptr;
     SDL_GPUGraphicsPipeline* glow_colour_ = nullptr;
     SDL_GPUGraphicsPipeline* glow_alpha_ = nullptr;

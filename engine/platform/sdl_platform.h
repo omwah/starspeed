@@ -5,6 +5,7 @@
 #include "core/error.h"
 #include "core/layout.h"
 #include "input/input.h"
+#include "platform/letterbox.h"
 #include "render/frame.h"
 #include "render/gpu_surface.h"
 
@@ -23,9 +24,13 @@ struct platform_config {
     int scale = 3; ///< initial window size as a multiple of the game's size
     int percent =
         0; ///< above 0: the window is this percent of the game's size instead (see `window_size.h`)
-    /// Scale the picture with a filter (linear: a picture shown at half size is the mean of each
-    /// block of four pixels), not by repeating pixels (the default).
-    bool smooth = false;
+    /// How the picture is scaled to the window: by repeating pixels (the nearest pixel, the
+    /// default), sharp-bilinear, or with a linear filter (a picture shown at half size is the mean
+    /// of each block of four pixels). See `set_scaling`.
+    picture_scaling scaling = picture_scaling::nearest;
+    /// A picture of 320 x 200 is shown 4:3 (its pixels taller than wide, as on the displays the
+    /// original games were made for), and the window is sized to that shape. See `set_aspect`.
+    bool four_by_three = false;
     bool fullscreen = false;
     int sample_rate = 44100;
     bool sound = true; ///< open an audio device (without one, or if none can be had, the game is silent)
@@ -46,8 +51,9 @@ struct platform_config {
 /// game's picture, keyboard / mouse / gamepad input, and an audio output.
 ///
 /// This is the only code in the engine that includes SDL headers. The picture
-/// is scaled to fit the window with its aspect ratio preserved and
-/// nearest-neighbour sampling, so the pixels stay crisp.
+/// is scaled to fit the window with its shape preserved (its own, or 4:3 for
+/// a 320 x 200 picture with the aspect corrected) and, unless the scaling
+/// says otherwise, nearest-neighbour sampling, so the pixels stay crisp.
 class sdl_platform {
 public:
     /// Initialises SDL and opens the window and, if asked for, the audio device. An audio device that cannot
@@ -101,10 +107,22 @@ public:
     void set_audio_source(audio::audio_source* source);
     void set_volume(double volume);
 
-    /// Sizes the window to `scale` times the logical size, or to `percent` of it if that is above 0
-    /// (kept for when it leaves full screen), and enters or leaves full screen. The picture is
-    /// shown whole in the window with bars where the shapes differ, whatever the size.
+    /// Sizes the window to `scale` times the logical size (in the shape it is shown in: 320 x 240
+    /// for 320 x 200 with the aspect corrected), or to `percent` of it if that is above 0 (kept
+    /// for when it leaves full screen), and enters or leaves full screen. The picture is shown
+    /// whole in the window with bars where the shapes differ, whatever the size.
     void set_window(int scale, bool fullscreen, int percent = 0);
+
+    /// Scales the picture to the window as `scaling` says, from the next present. The GPU
+    /// executor does each of the three itself (sharp-bilinear in a shader); the window's own
+    /// renderer takes the nearest pixel and the linear filter as SDL has them, and sharp-bilinear
+    /// as SDL's pixel-art scaling (SDL 3.4 and later; the linear filter before, or where the
+    /// renderer refuses it).
+    void set_scaling(picture_scaling scaling);
+    /// Shows a picture of 320 x 200 in the shape 4:3 (`shown_shape`), or in its own. The window
+    /// is not resized here (`set_window` sizes it to the shape); the picture is placed in it at
+    /// the next present, and the pointer is told in the picture's pixels either way.
+    void set_aspect(bool four_by_three);
 
     /// The largest such scale whose window fits on the window's display (at least 1).
     int largest_scale() const;
