@@ -108,9 +108,11 @@ public:
     void set_volume(double volume);
 
     /// Sizes the window to `scale` times the logical size (in the shape it is shown in: 320 x 240
-    /// for 320 x 200 with the aspect corrected), or to `percent` of it if that is above 0 (kept
-    /// for when it leaves full screen), and enters or leaves full screen. The picture is shown
-    /// whole in the window with bars where the shapes differ, whatever the size.
+    /// for 320 x 200 with the aspect corrected; `scale` held to the largest that the display
+    /// holds in that shape, `fitting_scale`, as the window made at creation is), or to `percent`
+    /// of it if that is above 0 (kept for when it leaves full screen), and enters or leaves full
+    /// screen. The picture is shown whole in the window with bars where the shapes differ,
+    /// whatever the size.
     void set_window(int scale, bool fullscreen, int percent = 0);
 
     /// Scales the picture to the window as `scaling` says, from the next present. The GPU

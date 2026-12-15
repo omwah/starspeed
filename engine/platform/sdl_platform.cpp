@@ -350,8 +350,14 @@ core::result<std::unique_ptr<sdl_platform>> sdl_platform::create(const platform_
 #endif
     SDL_WindowFlags flags = c.fullscreen ? SDL_WINDOW_FULLSCREEN : 0;
     flags |= SDL_WINDOW_RESIZABLE;
+    // (A multiple of the shape the picture is shown in, no larger than the display holds: a scale
+    // saved for one shape may not fit in the other, 320 x 240 being taller than 320 x 200.)
     const auto shown = shown_shape(c.logical_width, c.logical_height, c.four_by_three);
-    const auto extent = window_size(shown.width, shown.height, c.scale, c.percent);
+    SDL_Rect room{};
+    if (!SDL_GetDisplayUsableBounds(SDL_GetPrimaryDisplay(), &room))
+        room = {};
+    const int scale = fitting_scale(c.scale, shown.width, shown.height, room.w, room.h);
+    const auto extent = window_size(shown.width, shown.height, scale, c.percent);
     i.window = SDL_CreateWindow(c.title.c_str(), extent.width, extent.height, flags);
     if (!i.window)
         return fail(errc::io, std::string("SDL_CreateWindow: ") + SDL_GetError());
@@ -802,8 +808,14 @@ void sdl_platform::set_window(int scale, bool fullscreen, int percent) {
     auto& i = *impl_;
     SDL_SetWindowFullscreen(i.window, fullscreen);
     if (!fullscreen) {
+        // (No larger than the window's display holds, in the shape shown: see `create`.)
         const auto shown = shown_shape(i.logical_w, i.logical_h, i.four_by_three);
-        const auto extent = window_size(shown.width, shown.height, scale, percent);
+        SDL_Rect room{};
+        if (!SDL_GetDisplayUsableBounds(SDL_GetDisplayForWindow(i.window), &room))
+            room = {};
+        const auto extent =
+            window_size(shown.width, shown.height,
+                        fitting_scale(scale, shown.width, shown.height, room.w, room.h), percent);
         SDL_SetWindowSize(i.window, extent.width, extent.height);
     }
 }

@@ -131,6 +131,19 @@ TEST(window_size,
                   (platform::window_extent{320 * scale, 200 * scale}));
 }
 
+TEST(window_size, a_scale_is_held_to_what_the_display_holds_in_the_shape_shown) {
+    // A 1920 x 1080 display: five times 320 x 200 fits (1600 x 1000), five times 320 x 240
+    // (1600 x 1200) does not, four times does.
+    EXPECT_EQ(platform::fitting_scale(5, 320, 200, 1920, 1080), 5);
+    EXPECT_EQ(platform::fitting_scale(5, 320, 240, 1920, 1080), 4);
+    EXPECT_EQ(platform::fitting_scale(3, 320, 240, 1920, 1080), 3);
+    EXPECT_EQ(platform::fitting_scale(0, 320, 240, 1920, 1080), 1);
+    // A room smaller than the picture still has one; one not known holds nothing back.
+    EXPECT_EQ(platform::fitting_scale(4, 320, 240, 300, 200), 1);
+    EXPECT_EQ(platform::fitting_scale(7, 320, 240, 0, 0), 7);
+    EXPECT_EQ(platform::fitting_scale(40, 320, 200, 100000, 100000), 16);
+}
+
 TEST(window_size, a_percent_takes_the_place_of_the_scale_and_rounds_to_a_pixel) {
     EXPECT_EQ(platform::window_size(1920, 1080, 3, 50), (platform::window_extent{960, 540}));
     EXPECT_EQ(platform::window_size(1920, 1080, 1, 100), (platform::window_extent{1920, 1080}));

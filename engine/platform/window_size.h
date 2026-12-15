@@ -25,6 +25,20 @@ constexpr window_extent window_size(int logical_width, int logical_height, int s
     return {size(logical_width), size(logical_height)};
 }
 
+/// `scale` (at least 1) held to the largest whole multiple of a picture `logical_width` x
+/// `logical_height` that a room `room_width` x `room_height` pixels holds (at least 1, at most 16,
+/// as `sdl_platform::largest_scale` gives it); as it is where the room is not known (a side not
+/// above 0).
+constexpr int fitting_scale(int scale, int logical_width, int logical_height, int room_width,
+                            int room_height) {
+    scale = std::max(1, scale);
+    if (logical_width < 1 || logical_height < 1 || room_width < 1 || room_height < 1)
+        return scale;
+    const int fits =
+        std::clamp(std::min(room_width / logical_width, room_height / logical_height), 1, 16);
+    return std::min(scale, fits);
+}
+
 /// The largest percent of the picture that a room `room_width` x `room_height` pixels holds (at
 /// least 1, at most 400).
 constexpr int largest_percent(int logical_width, int logical_height, int room_width,

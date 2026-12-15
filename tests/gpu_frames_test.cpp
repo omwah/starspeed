@@ -12,6 +12,7 @@
 #include "platform/overlay_text.h"
 #include "platform/sdl_platform.h"
 #include "platform/texture_frame.h"
+#include "platform/window_size.h"
 #include "render/indexed_renderer.h"
 #include "render/two_plane_renderer.h"
 #include "unit/mesh_scenes.h"
@@ -1043,6 +1044,60 @@ frame frame_of(two_plane_renderer& r) {
     return r.describe_frame();
 }
 
+/// The one window there is (the platform's).
+SDL_Window* the_window() {
+    int count = 0;
+    SDL_Window** windows = SDL_GetWindows(&count);
+    SDL_Window* const one = windows && count == 1 ? windows[0] : nullptr;
+    SDL_free(windows);
+    return one;
+}
+
+/// The pointer at pixel (`x`, `y`) of a picture `picture_w` x `picture_h` shown in the shape
+/// `shape` (its own where 0) is told there by the window's `poll`, through whichever path shows
+/// it (the executor's mapping, or the window's renderer's). The pointer is placed there first;
+/// then, as the video drivers the tests run on move no real pointer, the window is sent the
+/// motion a pointer over the middle of that pixel makes (at the window's point the picture's
+/// pixel is shown at), and exactly one pointer event must come of it, at that pixel.
+void expect_pointer_back(platform::sdl_platform& window, int x, int y, int picture_w, int picture_h,
+                         platform::picture_size shape = {}) {
+    window.place_pointer(x, y);
+    std::vector<input::input_event> events;
+    window.poll(events);
+    for (const auto& e : events) // (a driver that moves the pointer tells it here)
+        if (e.type == input::input_event::kind::pointer) {
+            EXPECT_EQ(e.x, x);
+            EXPECT_EQ(e.y, y);
+        }
+    SDL_Window* const shown = the_window();
+    ASSERT_NE(shown, nullptr);
+    SDL_SyncWindow(shown);
+    events.clear();
+    window.poll(events); // (the window's size taken in, by the renderer too)
+    int w = 0, h = 0, pw = 0, ph = 0;
+    SDL_GetWindowSize(shown, &w, &h);
+    SDL_GetWindowSizeInPixels(shown, &pw, &ph);
+    float wx = 0, wy = 0;
+    platform::picture_to_window(static_cast<float>(x) + 0.5f, static_cast<float>(y) + 0.5f, w, h,
+                                pw, ph, picture_w, picture_h, wx, wy, shape.width, shape.height);
+    SDL_Event motion{};
+    motion.type = SDL_EVENT_MOUSE_MOTION;
+    motion.motion.windowID = SDL_GetWindowID(shown);
+    motion.motion.x = wx;
+    motion.motion.y = wy;
+    ASSERT_TRUE(SDL_PushEvent(&motion)) << SDL_GetError();
+    events.clear();
+    window.poll(events);
+    int told = 0;
+    for (const auto& e : events)
+        if (e.type == input::input_event::kind::pointer) {
+            ++told;
+            EXPECT_EQ(e.x, x) << "window " << w << "x" << h << " at " << wx << "," << wy;
+            EXPECT_EQ(e.y, y) << "window " << w << "x" << h << " at " << wx << "," << wy;
+        }
+    EXPECT_EQ(told, 1) << "the motion must be told as a pointer event";
+}
+
 } // namespace
 
 TEST(gpu_frame_window, the_window_is_the_gpus_with_an_unconverted_swapchain_and_shows_frames) {
@@ -1135,15 +1190,7 @@ TEST(gpu_frame_window, the_window_resizes_goes_full_screen_and_back_and_the_poin
     std::vector<input::input_event> events;
     window->poll(events);
     ASSERT_TRUE(window->present_frame(frame_of(r)));
-    window->place_pointer(100, 60);
-    // (Where the video driver moves no pointer, no event comes; the mapping is tested above.)
-    events.clear();
-    window->poll(events);
-    for (const auto& e : events)
-        if (e.type == input::input_event::kind::pointer) {
-            EXPECT_EQ(e.x, 100);
-            EXPECT_EQ(e.y, 60);
-        }
+    expect_pointer_back(*window, 100, 60, 320, 200);
     // A picture of another size: the window shows that, as `present` would.
     two_plane_renderer big(2, space_of(320, 200));
     big.set_palette(0, ramp());
@@ -1357,27 +1404,6 @@ TEST(gpu_frame_window, without_the_gpu_asked_for_the_window_is_as_before) {
 namespace {
 
 /// The one window there is (the platform's).
-SDL_Window* the_window() {
-    int count = 0;
-    SDL_Window** windows = SDL_GetWindows(&count);
-    SDL_Window* const one = windows && count == 1 ? windows[0] : nullptr;
-    SDL_free(windows);
-    return one;
-}
-
-/// The pointer placed at (`x`, `y`) of the picture is told back there, where the video driver
-/// moves a pointer (where it moves none, no event comes: the mapping is tested above).
-void expect_pointer_back(platform::sdl_platform& window, int x, int y) {
-    window.place_pointer(x, y);
-    std::vector<input::input_event> events;
-    window.poll(events);
-    for (const auto& e : events)
-        if (e.type == input::input_event::kind::pointer) {
-            EXPECT_EQ(e.x, x);
-            EXPECT_EQ(e.y, y);
-        }
-}
-
 } // namespace
 
 TEST(gpu_frame_window,
@@ -1434,7 +1460,8 @@ TEST(gpu_frame_window,
         std::vector<input::input_event> events;
         window->poll(events);
         ASSERT_TRUE(window->present_frame(original_frame(r)));
-        expect_pointer_back(*window, 100, 60);
+        expect_pointer_back(*window, 100, 60, 320, 200,
+                            platform::shown_shape(320, 200, four_by_three));
     }
     // A whole picture through `present` goes through the executor too.
     EXPECT_TRUE(window->present(*original_frame(r).picture));
@@ -1503,7 +1530,7 @@ TEST(gpu_frame_window,
     window->set_aspect(true);
     window->set_overlay({"x"});
     EXPECT_TRUE(window->present_frame(original_frame(r)));
-    expect_pointer_back(*window, 10, 190);
+    expect_pointer_back(*window, 10, 190, 320, 200, platform::shown_shape(320, 200, true));
 }
 
 TEST(gpu_frame_window, without_the_executor_the_windows_renderer_takes_the_scaling_and_the_shape) {
@@ -1527,7 +1554,68 @@ TEST(gpu_frame_window, without_the_executor_the_windows_renderer_takes_the_scali
             std::vector<input::input_event> events;
             EXPECT_TRUE((*window)->poll(events));
             EXPECT_TRUE((*window)->present(*original_frame(r).picture));
-            expect_pointer_back(**window, 300, 7);
+            expect_pointer_back(**window, 300, 7, 320, 200,
+                                platform::shown_shape(320, 200, four_by_three));
         }
     }
+}
+
+TEST(gpu_frame_window, a_saved_scale_too_large_for_the_display_in_the_shape_shown_is_held_to_it) {
+    // A scale saved for square pixels may make a window taller than the display in the shape 4:3
+    // (on 1920 x 1080, five times 320 x 240 is 1200 high): the window made, and the window sized
+    // after the aspect is changed (as the settings do it), are held to the largest that fits in
+    // the shape shown. (The test drivers' display is 1024 x 768, where the largest scale is 3 in
+    // either shape, so here the saved scale is one more than that; that a scale may fit square
+    // and not 4:3 is `fitting_scale`'s test, on 1920 x 1080.)
+    test::choose_gpu_drivers();
+    ASSERT_TRUE(SDL_InitSubSystem(SDL_INIT_VIDEO)) << SDL_GetError();
+    SDL_Rect room{};
+    ASSERT_TRUE(SDL_GetDisplayUsableBounds(SDL_GetPrimaryDisplay(), &room)) << SDL_GetError();
+    const int square_fits = std::min(room.w / 320, room.h / 200);
+    const int saved = square_fits + 1;
+    const int square = platform::fitting_scale(saved, 320, 200, room.w, room.h);
+    const int tall = platform::fitting_scale(saved, 320, 240, room.w, room.h);
+    ASSERT_LT(square, saved);
+    ASSERT_LT(tall, saved);
+    for (const bool with_executor : {false, true}) {
+        SCOPED_TRACE(with_executor ? "the executor" : "the window's renderer");
+        platform::platform_config config;
+        config.sound = false;
+        config.gpu = with_executor;
+        config.gpu_executor = with_executor;
+        config.scale = saved;
+        config.four_by_three = true;
+        auto window = platform::sdl_platform::create(config);
+        ASSERT_TRUE(window) << window.error().message;
+        if (with_executor && !(*window)->executor_active()) {
+            if (test::gpu_required())
+                FAIL() << "STARSPEED_REQUIRE_GPU=1 and no executor: "
+                       << (*window)->executor_trouble();
+            continue;
+        }
+        SDL_Window* const shown = the_window();
+        ASSERT_NE(shown, nullptr);
+        const auto size = [shown] {
+            SDL_SyncWindow(shown);
+            int w = 0, h = 0;
+            SDL_GetWindowSize(shown, &w, &h);
+            return std::array{w, h};
+        };
+        // Made: the shape at the largest scale that fits.
+        EXPECT_EQ(size(), (std::array{320 * tall, 240 * tall}));
+        EXPECT_EQ((*window)->largest_scale(), tall);
+        // Square pixels at the saved scale, then 4:3 again at it.
+        (*window)->set_aspect(false);
+        (*window)->set_window(saved, false, 0);
+        EXPECT_EQ(size(), (std::array{320 * square, 200 * square}));
+        EXPECT_EQ((*window)->largest_scale(), square);
+        (*window)->set_aspect(true);
+        (*window)->set_window(saved, false, 0);
+        EXPECT_EQ(size(), (std::array{320 * tall, 240 * tall}));
+        indexed_renderer r;
+        const auto f = original_frame(r);
+        EXPECT_TRUE(with_executor ? (*window)->present_frame(f) : (*window)->present(*f.picture));
+        expect_pointer_back(**window, 160, 100, 320, 200, platform::shown_shape(320, 200, true));
+    }
+    SDL_QuitSubSystem(SDL_INIT_VIDEO);
 }
