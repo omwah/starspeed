@@ -15,6 +15,7 @@ using page_id = int;
 
 class mesh_layer;
 struct frame;
+struct world_brushes;
 using color_index = std::uint8_t;
 
 /// How a drawn colour combines with what is already there. The original's
@@ -147,6 +148,27 @@ public:
     /// The frame drawn so far, told in its layers (`render::frame`, in render/frame.h): good until
     /// the renderer draws again. The default tells the screen's picture alone.
     virtual frame describe_frame();
+
+    // --- brushes a GPU may draw ---
+    /// Whether the world's brushes and the effects are better kept for the frame (`keep_world`,
+    /// `keep_effect`) than drawn: only where a GPU makes the frame's picture. The default: no.
+    virtual bool keeps_brushes() const { return false; }
+    /// The world's brushes of a picture just drawn on the screen with its open units shown as they
+    /// were before the brushes (`world_brushes`, in render/frame.h): kept with the frame, or drawn
+    /// at once (the default: each open unit in its colour, where that is not 0), which is the
+    /// picture the brushes drawn with it make. The renderer may exchange `w` for another, which the
+    /// caller clears before it uses it again.
+    virtual void keep_world(world_brushes& w);
+    /// A dot (`line` false: at (`x0`, `y0`)) or a line drawn with `p` into `v`, as `plot` or
+    /// `line` draws it, offered to be kept with the frame: true where it was (it is drawn over the
+    /// layer of meshes and under all drawn after it, a GPU drawing it moved by `shift_x`,
+    /// `shift_y` 256ths of a unit), false where the caller is to draw it (the default).
+    virtual bool keep_effect(const view& v, const pen& p, int x0, int y0, int x1, int y1, bool line,
+                             int shift_x = 0, int shift_y = 0) {
+        (void)v, (void)p, (void)x0, (void)y0, (void)x1, (void)y1, (void)line, (void)shift_x,
+            (void)shift_y;
+        return false;
+    }
 
     // --- output ---
     /// The screen as an indexed image with the current palette attached: the picture to be shown,

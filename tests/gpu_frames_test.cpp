@@ -918,6 +918,232 @@ TEST_F(gpu_frame, frames_of_meshes_of_other_sizes_and_frames_without_come_one_af
     EXPECT_EQ(compared, 15);
 }
 
+namespace {
+
+/// The world's brushes of a window of `r`'s screen (`units`), every unit of it open: `strokes`
+/// drawn by a GPU, and the colours the processor paints, each stroke's units in its colour (strokes
+/// on the units' middles, along a row or a column).
+void keep_world_strokes(two_plane_renderer& r, const rect& units,
+                        const std::vector<brush_stroke>& strokes) {
+    world_brushes w;
+    w.units = units;
+    w.open.assign(static_cast<std::size_t>(units.w * units.h), 1);
+    w.colours.assign(static_cast<std::size_t>(units.w * units.h), 0);
+    for (const auto& s : strokes) {
+        w.strokes.add(units, s);
+        const int x0 = static_cast<int>(std::floor(std::min(s.x0, s.x1)));
+        const int x1 = static_cast<int>(std::floor(std::max(s.x0, s.x1)));
+        const int y0 = static_cast<int>(std::floor(std::min(s.y0, s.y1)));
+        const int y1 = static_cast<int>(std::floor(std::max(s.y0, s.y1)));
+        for (int y = y0; y <= y1; ++y)
+            for (int x = x0; x <= x1; ++x)
+                if (x >= units.x && y >= units.y && x < units.x + units.w && y < units.y + units.h)
+                    w.colours[static_cast<std::size_t>((y - units.y) * units.w + (x - units.x))] =
+                        static_cast<std::uint8_t>(s.colour);
+    }
+    r.keep_world(w);
+}
+
+/// The summed light (red + green + blue) of each column of a picture's row `y`, and their middle.
+double middle_of_row(const content::image& p, int y, double& light) {
+    double sum = 0, at = 0;
+    for (int x = 0; x < p.width; ++x) {
+        const auto* c = &p.pixels[(static_cast<std::size_t>(y) * static_cast<std::size_t>(p.width) +
+                                   static_cast<std::size_t>(x)) *
+                                  4];
+        const double l =
+            static_cast<double>(c[0]) + static_cast<double>(c[1]) + static_cast<double>(c[2]);
+        sum += l;
+        at += l * (x + 0.5);
+    }
+    light = sum;
+    return sum > 0 ? at / sum : -1;
+}
+
+} // namespace
+
+TEST_F(gpu_frame,
+       the_worlds_brushes_on_the_units_middles_come_out_as_the_software_executor_paints) {
+    // Dots, a plus, rows and columns of the world's brushes on the units' middles, under a layer of
+    // meshes and the over planes (a HUD's box over a star, letters waiting over another): byte for
+    // byte the software executor's picture, but for the waiting colours, at 1, 2 and 3 pixels a
+    // unit; the strokes alone sent (no plane's rows after the first frame).
+    for (const int k : {1, 2, 3}) {
+        SCOPED_TRACE(k);
+        const int w = 48, h = 30;
+        two_plane_renderer r(k, space_of(w, h));
+        r.set_layers_kept(true);
+        r.set_palette(0, ramp());
+        const rect window{4, 3, 36, 22};
+        const auto draw = [&](int moved) {
+            r.clear(0, 0);
+            r.fill_rect({}, {77}, {0, 26, w, 4}); // (a panel under the view)
+            keep_world_strokes(r, window,
+                               {{10.5f + moved, 6.5f, 10.5f + moved, 6.5f, 200},
+                                {20.5f, 10.5f, 20.5f, 10.5f, 201},
+                                {19.5f, 10.5f, 19.5f, 10.5f, 202},
+                                {21.5f, 10.5f, 21.5f, 10.5f, 202},
+                                {20.5f, 9.5f, 20.5f, 9.5f, 202},
+                                {20.5f, 11.5f, 20.5f, 11.5f, 202},
+                                {6.5f, 18.5f, 16.5f, 18.5f, 203},
+                                {30.5f, 4.5f, 30.5f, 20.5f, 204},
+                                {38.5f, 12.5f, 41.5f, 12.5f, 205}}); // (cut to the window)
+            ASSERT_NE(r.describe_frame().world, nullptr);
+            mesh_layer layer;
+            layer.start(w * k, h * k);
+            layer.add(dots({{20 * k, 10 * k}, {31 * k, 15 * k}}, {255, 0, 0, 255}));
+            r.place_layer({}, 0, 0, w, h, layer);
+            r.fill_rect({}, {9}, {29, 7, 3, 2});
+            r.draw_sprite({}, 5, 17, rgba_picture(4, 3, {0, 255, 255, 90}));
+        };
+        draw(0);
+        expect_same(r, "first");
+        EXPECT_TRUE(g->executor().sent().world);
+        EXPECT_EQ(g->executor().sent().world_strokes, 9u);
+        draw(3);
+        expect_same(r, "a star moved");
+        const auto& sent = g->executor().sent();
+        // (The star moved by its stroke alone: no row of the under planes is sent again.)
+        EXPECT_EQ(sent.rows_of(frame_plane::under_index), 0);
+        EXPECT_EQ(sent.rows_of(frame_plane::under_marks), 0);
+        EXPECT_EQ(sent.rows_of(frame_plane::under_colour), 0);
+        EXPECT_LE(sent.bytes, 9u * sizeof(brush_stroke) + 2048u);
+    }
+}
+
+TEST_F(gpu_frame, a_star_finer_than_a_unit_covers_the_pixels_its_fraction_puts_it_on) {
+    // One star, a dot of the world's brushes, at a quarter of a unit more each time across a unit,
+    // at 4 pixels a unit: its light moves by a pixel each time, all of it kept; each picture is
+    // another; and at the unit's middle it is the software executor's picture.
+    const int k = 4, w = 20, h = 8;
+    std::vector<content::image> made;
+    double first_light = 0;
+    for (int quarter = 0; quarter <= 4; ++quarter) {
+        SCOPED_TRACE(quarter);
+        two_plane_renderer r(k, space_of(w, h));
+        r.set_layers_kept(true);
+        r.set_palette(0, ramp());
+        const content::rgb black{0, 0, 0};
+        r.set_palette(0, std::span<const content::rgb>(&black, 1));
+        r.clear(0, 0);
+        const float x = 8.5f + 0.25f * static_cast<float>(quarter);
+        keep_world_strokes(r, {0, 0, w, h}, {{x, 4.5f, x, 4.5f, 255}});
+        const auto f = r.describe_frame();
+        const auto picture = g->make(f);
+        ASSERT_FALSE(picture.pixels.empty()) << g->error;
+        if (quarter == 0 || quarter == 4) {
+            // (Its units: at 8 and at 9.)
+            EXPECT_TRUE(test::compare_frame_pictures(picture, software(f), {}).ok());
+        }
+        double light = 0;
+        const double middle = middle_of_row(picture, 4 * k + 1, light);
+        EXPECT_NEAR(middle, x * k, 0.05);
+        if (quarter == 0)
+            first_light = light;
+        EXPECT_NEAR(light, first_light, first_light * 0.02);
+        for (const auto& before : made)
+            EXPECT_NE(before.pixels, picture.pixels);
+        made.push_back(picture);
+    }
+}
+
+TEST_F(gpu_frame, a_stars_streak_is_drawn_along_its_line_at_the_pictures_pixels) {
+    // A streak from one place to another, slanting: every pixel well inside its line is lit in
+    // its colour, none farther than half a unit and a pixel from it, both ends lit.
+    const int k = 3, w = 40, h = 24;
+    two_plane_renderer r(k, space_of(w, h));
+    r.set_layers_kept(true);
+    r.set_palette(0, ramp());
+    const content::rgb black{0, 0, 0};
+    r.set_palette(0, std::span<const content::rgb>(&black, 1));
+    r.clear(0, 0);
+    const brush_stroke streak{5.5f, 5.25f, 30.75f, 15.5f, 180};
+    keep_world_strokes(r, {0, 0, w, h}, {streak});
+    const auto picture = g->make(r.describe_frame());
+    ASSERT_FALSE(picture.pixels.empty()) << g->error;
+    const auto shade = ramp()[180];
+    const double ax = streak.x0 * k, ay = streak.y0 * k, bx = streak.x1 * k, by = streak.y1 * k;
+    const double length = std::hypot(bx - ax, by - ay);
+    int inside = 0, lit_inside = 0, stray = 0;
+    for (int y = 0; y < h * k; ++y)
+        for (int x = 0; x < w * k; ++x) {
+            const double px = x + 0.5 - ax, py = y + 0.5 - ay;
+            const double along = (px * (bx - ax) + py * (by - ay)) / length;
+            const double across = std::abs(px * (by - ay) - py * (bx - ax)) / length;
+            const auto* c = &picture.pixels[(static_cast<std::size_t>(y) * (w * k) + x) * 4];
+            const bool lit = c[0] != 0 || c[1] != 0 || c[2] != 0;
+            if (along > 0 && along < length && across < 0.5 * k - 0.6) {
+                ++inside;
+                lit_inside += c[0] == shade.r && c[1] == shade.g && c[2] == shade.b ? 1 : 0;
+            }
+            if (lit && (across > 0.5 * k + 1.0 || along < -0.5 * k - 1.0 ||
+                        along > length + 0.5 * k + 1.0))
+                ++stray;
+        }
+    EXPECT_GT(inside, 100);
+    EXPECT_EQ(lit_inside, inside);
+    EXPECT_EQ(stray, 0);
+}
+
+TEST_F(gpu_frame, the_effects_lie_over_the_meshes_and_under_what_is_drawn_after_them) {
+    // Effects' dots and rows kept over a layer of meshes (at the units' middles) and a HUD's box
+    // and waiting letters over them: the software executor's picture but for the waiting colours;
+    // then the same moved by half a unit, drawn there by the GPU, the HUD still over them.
+    for (const int k : {1, 2, 3}) {
+        SCOPED_TRACE(k);
+        const int w = 40, h = 25;
+        for (const int shift : {0, 128}) {
+            two_plane_renderer r(k, space_of(w, h));
+            r.set_layers_kept(true);
+            r.set_palette(0, ramp());
+            r.clear(0, 3);
+            mesh_layer layer;
+            layer.start(w * k, h * k);
+            std::vector<std::array<int, 2>> at;
+            for (int y = 0; y < h * k; y += 2)
+                for (int x = 0; x < w * k; x += 3)
+                    at.push_back({x, y});
+            layer.add(dots(at, {255, 0, 0, 255}));
+            r.place_layer({}, 0, 0, w, h, layer);
+            view v;
+            v.origin_x = 2, v.origin_y = 2, v.max_x = 30, v.max_y = 18, v.clip_lines = true;
+            int kept = 0;
+            for (int y = 4; y < 9; ++y)
+                for (int x = 6; x < 14; ++x)
+                    kept += r.keep_effect(v, {140}, x, y, x, y, false, shift, shift) ? 1 : 0;
+            kept += r.keep_effect(v, {141}, 3, 12, 20, 12, true, shift, 0) ? 1 : 0;
+            kept += r.keep_effect(v, {142}, 25, 1, 25, 16, true, 0, shift) ? 1 : 0;
+            EXPECT_EQ(kept, 8 * 5 + 2);
+            // (Each row of dots one stroke.)
+            r.fill_rect({}, {9}, {9, 7, 4, 4});
+            r.draw_sprite({}, 20, 12, rgba_picture(8, 3, {0, 255, 255, 90}));
+            // (Once something else is over the layer, an effect is drawn at once.)
+            EXPECT_FALSE(r.keep_effect(v, {143}, 1, 1, 1, 1, false));
+            const auto f = r.describe_frame();
+            ASSERT_NE(f.effects, nullptr);
+            EXPECT_EQ(f.effects->strokes.strokes.size(), 5u + 2u);
+            if (shift == 0) {
+                expect_same(r, "effects");
+                EXPECT_EQ(g->executor().sent().effect_strokes, 7u);
+                continue;
+            }
+            const auto truth = software(f);
+            const auto made = g->make(f);
+            ASSERT_FALSE(made.pixels.empty()) << g->error;
+            const auto d = test::compare_frame_pictures(
+                made, truth, g->executor().sent().blended_at, 2, test::brush_pixels(f));
+            EXPECT_TRUE(d.ok()) << d.told();
+            EXPECT_GT(d.brushed_differ, 0u);
+            // (The HUD's box over the dots is the HUD's, wherever the dots are.)
+            for (int y = 8 * k; y < 10 * k; ++y)
+                for (int x = 10 * k; x < 12 * k; ++x) {
+                    const auto i = (static_cast<std::size_t>(y) * (w * k) + x) * 4;
+                    EXPECT_EQ(made.pixels[i], ramp()[9].r);
+                }
+        }
+    }
+}
+
 TEST(gpu_frame_overlay, the_lines_are_a_box_with_the_letters_in_it) {
     const auto none = platform::overlay_picture({});
     EXPECT_TRUE(none.pixels.empty());

@@ -7,14 +7,20 @@
 // Ebb's practice fight with the cinematic view, the chart and the engine room opened from it (a
 // picture every other tick, with meshes, things drawn over them and soft letters waiting on what
 // is under them); and the example packs' recordings (a picture every 8th tick of the first 1000).
+#include "games/common/screens/burst_effects.h"
+#include "games/common/screens/hit_effects.h"
 #include "gpu_frame_check.h"
 #include "long_ebb_frames.h"
+#include "render/two_plane_renderer.h"
 
+#include <algorithm>
+#include <array>
 #include <cstdio>
 
 namespace {
 
 using namespace long_ebb_tests;
+using test::brush_light;
 
 /// What the GPU's pictures of a run came to.
 struct gpu_tally {
@@ -22,6 +28,11 @@ struct gpu_tally {
     int exact = 0;
     int blended = 0; ///< pictures with colours laid on by the GPU
     int drawn = 0;   ///< pictures whose layer of meshes the GPU drew in the frame's pass
+    int worlds = 0;  ///< pictures with the world's brushes drawn by the GPU
+    int effects = 0; ///< pictures with effects drawn by the GPU
+    std::size_t strokes = 0; ///< strokes drawn, all told
+    std::uint64_t bytes = 0; ///< sent to the device, all told
+    brush_light light{};     ///< over the brushes' pixels, the GPU's and the software's
     int worst = 0;   ///< the largest difference of a channel
     std::size_t beyond = 0;
     std::vector<std::string> trouble;
@@ -73,17 +84,29 @@ protected:
             ++tally.pictures;
             // (Read before the executor may draw the passes on the layer.)
             const auto glows = meshes_on_gpu ? test::glow_pixels(f) : std::vector<std::uint32_t>{};
+            const auto brushed = test::brush_pixels(f);
             const auto made = g->make(f);
             if (made.pixels.empty()) {
                 tally.note(c.log.where + ": " + g->error);
                 return;
             }
-            tally.drawn += g->executor().sent().layer_drawn ? 1 : 0;
+            const auto& sent = g->executor().sent();
+            tally.drawn += sent.layer_drawn ? 1 : 0;
+            tally.worlds += sent.world_strokes > 0 ? 1 : 0;
+            tally.effects += sent.effect_strokes > 0 ? 1 : 0;
+            tally.strokes += sent.world_strokes + sent.effect_strokes;
+            tally.bytes += sent.bytes;
+            const auto light = test::light_over(made, truth, brushed);
+            tally.light.made += light.made;
+            tally.light.truth += light.truth;
             // (Byte for byte but on the pixels the GPU blended a colour on, those within 2; and
             // where it drew the glows, those and the colours within 3.)
             auto loose = g->executor().sent().blended_at;
             loose.insert(loose.end(), glows.begin(), glows.end());
-            const auto d = test::compare_frame_pictures(made, truth, loose, meshes_on_gpu ? 3 : 2);
+            // (The brushes' pixels are not compared here: the GPU draws them at their finer places.
+            // Every other pixel is.)
+            const auto d =
+                test::compare_frame_pictures(made, truth, loose, meshes_on_gpu ? 3 : 2, brushed);
             if (!d.same_size) {
                 tally.note(c.log.where + ": the sizes differ");
                 return;
@@ -100,8 +123,16 @@ protected:
 
     void report(const char* what) const {
         std::printf("%s: %d pictures on the GPU, %d exact, %d with colours laid on by the GPU, "
-                    "%d with the layer drawn in the frame's pass, worst channel difference %d\n",
-                    what, tally.pictures, tally.exact, tally.blended, tally.drawn, tally.worst);
+                    "%d with the layer drawn in the frame's pass, worst channel difference %d; "
+                    "%d with the world's brushes and %d with effects drawn by the GPU, %zu "
+                    "strokes, %.1f kB sent a picture; light over the brushes' pixels %llu on the "
+                    "GPU, %llu in software\n",
+                    what, tally.pictures, tally.exact, tally.blended, tally.drawn, tally.worst,
+                    tally.worlds, tally.effects, tally.strokes,
+                    tally.pictures ? static_cast<double>(tally.bytes) / tally.pictures / 1000.0
+                                   : 0.0,
+                    static_cast<unsigned long long>(tally.light.made),
+                    static_cast<unsigned long long>(tally.light.truth));
     }
 
     std::unique_ptr<test::gpu_frames> g;
@@ -183,6 +214,70 @@ TEST_F(long_ebb_gpu_frames, the_practice_fight_with_its_meshes_drawn_by_the_exec
     report("the practice fight with its meshes drawn by the executor");
 }
 
+TEST_F(long_ebb_gpu_frames, the_cockpits_frames_send_the_worlds_strokes_in_place_of_its_rows) {
+    // The practice fight's cockpit with the GPU painter, its world's brushes kept and not: the
+    // bytes sent a picture after the first (the planes' rows that changed, the palettes, the
+    // strokes), and the strokes alone. Kept, the stars and the dust are strokes and the view's
+    // rows are not sent again for them.
+    SKIP_WITHOUT_LARGE_FILES();
+    std::array<std::vector<std::uint64_t>, 2> bytes, stroke_bytes;
+    std::array<std::uint64_t, 2> under_rows{};
+    for (const bool brushes : {false, true}) {
+        SCOPED_TRACE(brushes);
+        checked_run c(brushes ? "gpu_frames_bytes_kept" : "gpu_frames_bytes", game_dir);
+        c.run.request.species = 2;
+        c.run.request.intro = false;
+        c.log.brushes = brushes;
+        check_on_gpu(c, true);
+        auto checked = c.log.also;
+        c.log.also = [&, checked, brushes](const render::frame& f, const content::image& truth) {
+            checked(f, truth);
+            const auto& sent = g->executor().sent();
+            bytes[brushes].push_back(sent.bytes);
+            if (bytes[brushes].size() > 1)
+                for (const auto p :
+                     {platform::frame_plane::under_index, platform::frame_plane::under_marks,
+                      platform::frame_plane::under_colour})
+                    under_rows[brushes] += static_cast<std::uint64_t>(sent.rows_of(p));
+            stroke_bytes[brushes].push_back(sent.world_strokes + sent.effect_strokes);
+        };
+        ASSERT_TRUE(c.run.start());
+        const auto recording = input::parse_recording(practice_fight_keys(nullptr), "fight");
+        ASSERT_TRUE(recording) << recording.error().message;
+        games::headless_run walk(*c.run.session);
+        walk.hash_pictures(true);
+        c.log.where = "cockpit";
+        ASSERT_TRUE(walk.play(marked(*recording, 2)));
+        EXPECT_TRUE(c.log.differences.empty()) << c.differences();
+        EXPECT_EQ(c.log.worlds > 0, brushes);
+    }
+    EXPECT_TRUE(tally.trouble.empty()) << tally.told();
+    const auto told = [](std::vector<std::uint64_t> v) {
+        v.erase(v.begin()); // (the first picture sends all of every plane)
+        std::ranges::sort(v);
+        std::uint64_t sum = 0;
+        for (const auto n : v)
+            sum += n;
+        return std::array<double, 3>{static_cast<double>(v[v.size() / 2]) / 1000.0,
+                                     static_cast<double>(sum) / static_cast<double>(v.size()) /
+                                         1000.0,
+                                     static_cast<double>(v.back()) / 1000.0};
+    };
+    ASSERT_EQ(bytes[0].size(), 75u);
+    ASSERT_EQ(bytes[1].size(), 75u);
+    const auto without = told(bytes[0]), with = told(bytes[1]), strokes = told(stroke_bytes[1]);
+    std::printf("the cockpit's bytes sent a picture after the first, kB median / mean / most: "
+                "brushes drawn on the processor %.1f / %.1f / %.1f, kept as strokes %.1f / %.1f / "
+                "%.1f (strokes drawn, thousands: %.3f / %.3f / %.3f); rows of the under planes "
+                "sent, all told: %llu and %llu\n",
+                without[0], without[1], without[2], with[0], with[1], with[2], strokes[0],
+                strokes[1], strokes[2], static_cast<unsigned long long>(under_rows[0]),
+                static_cast<unsigned long long>(under_rows[1]));
+    EXPECT_LT(with[1], without[1]);
+    EXPECT_LT(under_rows[1], under_rows[0]);
+    EXPECT_GT(strokes[1], 0.1);
+}
+
 TEST_F(long_ebb_gpu_frames, the_example_packs_recordings_come_out_on_the_gpu) {
     for (const char* pack : {"small-trade", "small-flight"}) {
         const auto files = example_recordings(pack);
@@ -205,4 +300,90 @@ TEST_F(long_ebb_gpu_frames, the_example_packs_recordings_come_out_on_the_gpu) {
     EXPECT_GT(tally.pictures, 20);
     EXPECT_TRUE(tally.trouble.empty()) << tally.told();
     report("the example packs' recordings");
+}
+
+TEST_F(long_ebb_gpu_frames, a_blows_flash_and_a_bodys_burst_are_drawn_by_the_gpu_over_the_meshes) {
+    // A blow's flash and sparks and a destroyed body's burst (as the death burst draws), kept as
+    // effects over a layer of meshes, with a HUD's box drawn after them: the GPU draws their
+    // strokes at their finer places; every pixel but theirs is the software executor's picture,
+    // the box is over them, and the light of their pixels is near the software's.
+    namespace combat = games::combat;
+    auto effects = std::make_shared<combat::fight_effects>();
+    effects->given = true;
+    combat::hit_look flash;
+    flash.colours = {200, 201, 202};
+    flash.size = 150, flash.life = 6, flash.sparks = 6, flash.reach = 300;
+    for (auto& by_weapon : effects->dealt)
+        for (auto& look : by_weapon)
+            look = flash;
+    combat::burst_look burst;
+    burst.life = 12;
+    burst.flash_colours = {210, 211};
+    burst.flash_size = 3000, burst.flash_frames = 3, burst.flash_least = 2;
+    burst.shell_colours = {212};
+    burst.shell_start = 1000, burst.shell_speed = 1500, burst.shell_frames = 6;
+    burst.shell_dots = 60;
+    burst.spark_colours = {213};
+    burst.spark_count = 8, burst.spark_speed = 1500, burst.spark_frames = 6;
+    burst.ember_colours = {214};
+    burst.ember_count = 6, burst.ember_speed = 500, burst.ember_size = 800;
+    burst.ember_frames = 8;
+    effects->destroyed = {burst};
+    const games::space3d::view_window window{20, 10, 299, 179, 160, 95, 256};
+    games::screens::hit_effects flashes;
+    flashes.set_effects(effects);
+    combat::strike blow;
+    blow.how = combat::strike::weapon::missile;
+    blow.what = combat::strike::result::hull;
+    blow.offset = {-300 * 256 + 91, 1500 * 256, 80 * 256 + 37};
+    flashes.add(blow, {0, 0, 0});
+    games::screens::burst_effects bursts;
+    bursts.set_effects(effects);
+    std::vector<games::screens::burst_effects::blast> blasts{
+        {2, 20, {200 * 256 + 13, 1200 * 256, -40 * 256 + 211}, {0, 0, 0}, 60}};
+    std::uint64_t light_made = 0, light_truth = 0;
+    std::size_t strokes = 0;
+    for (int age = 0; age < 6; ++age) {
+        SCOPED_TRACE(age);
+        bursts.step(blasts);
+        --blasts[0].timer;
+        render::two_plane_renderer r(2, core::layout_space{320, 200});
+        r.set_layers_kept(true);
+        std::vector<content::rgb> colours(256);
+        for (int n = 0; n < 256; ++n)
+            colours[static_cast<std::size_t>(n)] = {static_cast<std::uint8_t>(n), 40,
+                                                    static_cast<std::uint8_t>(255 - n)};
+        colours[0] = {0, 0, 0};
+        r.set_palette(0, colours);
+        r.clear(0, 0);
+        render::mesh_layer layer;
+        layer.start(640, 400);
+        r.place_layer({}, 0, 0, 320, 200, layer);
+        flashes.draw_flash(r, {0, 0, 0}, games::flight::identity(), window, true);
+        bursts.draw(r, {0, 0, 0}, games::flight::identity(), window, true);
+        r.fill_rect({}, {9}, {150, 90, 20, 20});
+        const auto f = r.describe_frame();
+        ASSERT_NE(f.effects, nullptr);
+        const auto brushed = test::brush_pixels(f);
+        content::image truth;
+        render::execute_software(f, truth);
+        const auto made = g->make(f);
+        ASSERT_FALSE(made.pixels.empty()) << g->error;
+        strokes += g->executor().sent().effect_strokes;
+        const auto d = test::compare_frame_pictures(made, truth, {}, 0, brushed);
+        EXPECT_TRUE(d.ok()) << d.told();
+        const auto light = test::light_over(made, truth, brushed);
+        light_made += light.made, light_truth += light.truth;
+        for (int y = 180; y < 220; ++y)
+            for (int x = 300; x < 340; ++x)
+                EXPECT_EQ(made.pixels[(static_cast<std::size_t>(y) * 640 + x) * 4 + 2], 255 - 9);
+        flashes.step();
+    }
+    EXPECT_GT(strokes, 100u);
+    std::printf("a blow's flash and a burst: %zu strokes, light over their pixels %llu on the GPU, "
+                "%llu in software\n",
+                strokes, static_cast<unsigned long long>(light_made),
+                static_cast<unsigned long long>(light_truth));
+    EXPECT_NEAR(static_cast<double>(light_made), static_cast<double>(light_truth),
+                0.2 * static_cast<double>(light_truth));
 }

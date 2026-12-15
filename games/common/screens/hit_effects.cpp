@@ -134,6 +134,15 @@ void hit_effects::draw_flash(render::renderer& r, const std::array<std::int32_t,
                                                   window.centre_y, window.focal, square_pixels);
         if (!p.in_front)
             continue;
+        // (For a GPU, all of it where the blow is finer than a unit.)
+        const auto fine = flight::project_point_fine(
+            camera, static_cast<std::int64_t>(it.where[0]) - eye_at[0],
+            static_cast<std::int64_t>(it.where[1]) - eye_at[1],
+            static_cast<std::int64_t>(it.where[2]) - eye_at[2], window.focal, square_pixels);
+        if (fine.in_front)
+            draw.shift_to(fine.x, fine.y, p.x, p.y, window.centre_x, window.centre_y);
+        else
+            draw.shift_x = draw.shift_y = 0;
         const std::int64_t ahead =
             std::max<std::int64_t>(1, flight::camera_vector(camera, d[0], d[1], d[2]).ahead >> 16);
         const int left = look.life - it.age;

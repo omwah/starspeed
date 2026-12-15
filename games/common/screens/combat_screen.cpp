@@ -1707,8 +1707,19 @@ void combat_screen::move_dust(bool glide) {
 // The sky and the dust as seen from `look`, through the camera the ships are drawn through.
 void combat_screen::draw_sky(const flight::attitude& look, flight::dust& dust, int left, int top,
                              int w, int h, int focal) {
+    // (Where the renderer keeps the world's brushes, the sky and the dust are told as strokes as
+    // well: what is drawn before them in the view is under them, what is drawn after over them.)
+    if (brushes_kept_)
+        compositor_.begin_world(left, top, w, h);
     if (sim_->wide())
-        return draw_sky_wide(look, dust, left, top, w, h, focal);
+        draw_sky_wide(look, dust, left, top, w, h, focal);
+    else
+        draw_sky_original(look, dust, left, top, w, h, focal);
+    compositor_.end_world();
+}
+
+void combat_screen::draw_sky_original(const flight::attitude& look, flight::dust& dust, int left,
+                                      int top, int w, int h, int focal) {
     const auto neg = [](std::uint16_t v) { return static_cast<std::uint16_t>(0 - v); };
     const auto camera =
         flight::matrix_from_angles(*assets_.math, look.heading, neg(look.pitch), neg(look.roll));
@@ -4168,6 +4179,7 @@ void combat_screen::draw_scene(screen_context& ctx) {
     if (std::exchange(covered_, false))
         palette_.restore(r);
     apply_palettes(ctx);
+    brushes_kept_ = r.keeps_brushes();
     if (cinematic_now_ >= 0 && sim_->wide()) {
         draw_cinematic_scene(ctx);
         return;

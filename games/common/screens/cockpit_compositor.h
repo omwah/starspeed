@@ -8,6 +8,7 @@
 #include "games/common/flight/starfield.h"
 #include "games/common/screens/cockpit_layout.h"
 #include "games/common/screens/instruments.h"
+#include "render/frame.h"
 #include "render/renderer.h"
 
 #include <array>
@@ -154,8 +155,20 @@ public:
     /// The bay's doors `tick` ticks after they appear.
     void doors(const content::image& doors, int tick);
 
-    /// Puts the picture on `r` at the top left.
-    void show(render::renderer& r) const;
+    /// The world's brushes for a GPU: from `begin_world` to `end_world` the stars of the sky and
+    /// the dust drawn in the view `left`, `top`, `width`, `height` are drawn on the picture as
+    /// ever and also told as strokes at their finer places (`render::world_brushes`). `show` then
+    /// shows the units of the view that hold what the brushes left (or what was there before
+    /// them, where they left it) as they were before the brushes, and gives the renderer the
+    /// brushes to keep (`render::renderer::keep_world`); a unit drawn on after them is shown as it
+    /// is. Begun only where the renderer keeps brushes; nothing else changes.
+    void begin_world(int left, int top, int width, int height);
+    void end_world();
+    /// Whether brushes are being told as strokes (between `begin_world` and `end_world`).
+    bool world_on() const { return world_ == world_state::drawing; }
+
+    /// Puts the picture on `r` at the top left (with the world's brushes, as `begin_world` says).
+    void show(render::renderer& r);
     /// The whole screen read from `pixels` further on, as a run of memory: the end of a row is the
     /// start of the next, and the last row runs out into black.
     static void shake(render::renderer& r, const core::layout_space& space, int pixels);
@@ -170,9 +183,27 @@ private:
     void swap(int x, int y, int w, int h, std::uint8_t from, std::uint8_t to);
     void fill(int x, int y, int w, int h, std::uint8_t colour);
 
+    /// Copies the view's units of the picture into `to`.
+    void copy_world(std::vector<std::uint8_t>& to) const;
+    /// A stroke of the world's brushes, (`x0`, `y0`) to (`x1`, `y1`) in 256ths of a unit of the
+    /// layout's space (the units' corners), in `colour`.
+    void stroke(std::int64_t x0, std::int64_t y0, std::int64_t x1, std::int64_t y1,
+                std::uint8_t colour);
+    /// The farthest a finer place may be from the whole one (256ths of a unit) and be taken.
+    static constexpr std::int32_t most_fine_offset = 8 * 256;
+    /// `offset` where it is no farther than that, else 0.
+    static std::int64_t fine_offset(std::int32_t offset);
+
     cockpit_layout layout_;
     int height_ = 0;
     std::vector<std::uint8_t> picture_;
+
+    enum class world_state : std::uint8_t { none, drawing, drawn };
+    world_state world_ = world_state::none;
+    render::world_brushes brushes_;
+    render::rect world_clip_{};                ///< the view the strokes are cut to
+    std::vector<std::uint8_t> before_, after_; ///< the view's units before and after the brushes
+    content::image shown_;                     ///< the picture as shown (kept from frame to frame)
 };
 
 } // namespace starspeed::games::screens

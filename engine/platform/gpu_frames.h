@@ -9,8 +9,11 @@
 /// passes allow it (the GPU painter's: their draws, with depth, and the lamps' glows), with no
 /// read back; otherwise it is drawn on the processor and sent as a plane. The software executor
 /// (`render::execute_software`) stays the truth: the picture made here is the same but for the
-/// blended colours, which may differ by one in a channel each, and the glows the GPU draws (their
-/// rounding, and whether a lamp is in sight, are the GPU's: see `compose`).
+/// blended colours, which may differ by one in a channel each, the glows the GPU draws (their
+/// rounding, and whether a lamp is in sight, are the GPU's: see `compose`), and the world's brushes
+/// and the effects a frame keeps (`render::world_brushes`, `render::effect_brushes`), which the GPU
+/// draws as strokes at the picture's pixels and at their finer places, where the processor draws
+/// them a unit at a time where the units are.
 
 #include "content/content.h"
 #include "core/error.h"
@@ -57,6 +60,11 @@ struct frame_sent {
     bool layer_drawn = false;
     std::size_t draws = 0;
     std::size_t glow_rings = 0;
+    /// The world's brushes were kept with the frame (their open pixels shown by the GPU), and so
+    /// many strokes of them, and of the effects, were drawn by the GPU.
+    bool world = false;
+    std::size_t world_strokes = 0;
+    std::size_t effect_strokes = 0;
     int rows_of(frame_plane p) const { return rows[static_cast<std::size_t>(p)]; }
 };
 
@@ -89,9 +97,19 @@ public:
     /// only on the processor, as the software painter's or the mask a body's fade cuts; no GPU;
     /// glows where the depth cannot be read) the passes are drawn first where they are not yet
     /// (`render::draw_layer_passes`: the GPU's through its read back) and the layer is sent as a
-    /// plane. Fails where the frame cannot be made here (a plane shorter than the frame, no
-    /// pixels, a texture or buffer refused): nothing is recorded then, and the textures are taken
-    /// to hold nothing known.
+    /// plane.
+    ///
+    /// The brushes: the strokes of the world's brushes and of the effects are sent (a stroke is
+    /// 20 bytes) and drawn on targets of the picture's size, each cut to its batch's window, each
+    /// pixel covered by as much of the stroke as falls on it (a stroke whose ends lie on the units'
+    /// middles covers its units' pixels wholly, as the processor draws it), in the frame's palette.
+    /// A pixel of the under planes left open for the world's brushes shows its index's colour
+    /// with the world's strokes laid over it; the effects' strokes are laid over the meshes and
+    /// under the over planes.
+    ///
+    /// Fails where the frame cannot be made here (a plane shorter than the frame, no pixels, a
+    /// texture or buffer refused): nothing is recorded then, and the textures are taken to hold
+    /// nothing known.
     core::result<void> compose(SDL_GPUCommandBuffer* cmd, const render::frame& f);
 
     /// Records the picture shown on `target`, `width` x `height` pixels of the format given at
@@ -125,6 +143,12 @@ private:
     core::result<void> ensure_transfer(std::uint32_t bytes);
     core::result<void> ensure_blend_buffer(std::uint32_t bytes);
     core::result<void> ensure_glow_buffer(std::uint32_t bytes);
+    core::result<void> ensure_stroke_buffer(std::uint32_t bytes);
+    /// Records `strokes` (in the stroke buffer from `from`, in their order) drawn on `target`,
+    /// cleared first, `pixels_per_unit` pixels to a unit.
+    core::result<void> draw_strokes(SDL_GPUCommandBuffer* cmd, SDL_GPUTexture* target,
+                                    const render::brush_strokes& strokes, std::uint32_t from,
+                                    int pixels_per_unit);
     core::result<void> size_layer(int width, int height);
     /// Whether the GPU can draw `layer` here (see `compose`).
     bool draws_layer(const render::mesh_layer& layer) const;
@@ -140,6 +164,7 @@ private:
     SDL_GPUGraphicsPipeline* overlay_ = nullptr;
     SDL_GPUGraphicsPipeline* glow_colour_ = nullptr;
     SDL_GPUGraphicsPipeline* glow_alpha_ = nullptr;
+    SDL_GPUGraphicsPipeline* brush_ = nullptr;
     sdl_gpu_surface* meshes_ = nullptr; ///< the painters' GPU, or null
     bool depth_read_ = false;           ///< its depth format can be read back by a shader
     SDL_GPUTexture* layer_ = nullptr;   ///< the layer drawn here (at least 1 x 1, for binding)
@@ -147,6 +172,12 @@ private:
     int layer_w_ = 0, layer_h_ = 0;
     SDL_GPUBuffer* glow_buffer_ = nullptr;
     std::uint32_t glow_size_ = 0;
+    SDL_GPUBuffer* stroke_buffer_ = nullptr;
+    std::uint32_t stroke_size_ = 0;
+    std::vector<std::uint8_t> strokes_sent_; ///< the strokes the buffer holds, as last sent
+    /// The strokes of the world's brushes and of the effects drawn, of the picture's size.
+    SDL_GPUTexture* world_ = nullptr;
+    SDL_GPUTexture* effects_ = nullptr;
     SDL_GPUSampler* nearest_ = nullptr;
     SDL_GPUSampler* linear_ = nullptr;
     SDL_GPUTexture* picture_ = nullptr;

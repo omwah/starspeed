@@ -14,10 +14,13 @@
 #include "games/common/screens/cockpit_layout.h"
 #include "games/common/screens/screens.h"
 #include "games/common/ui/ui.h"
+#include "render/frame.h"
 #include "render/indexed_renderer.h"
+#include "render/two_plane_renderer.h"
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdint>
 #include <gtest/gtest.h>
 #include <memory>
@@ -1268,4 +1271,138 @@ TEST(hit_effects, no_beam_or_ray_shape_is_filled_outside_its_window) {
         ASSERT_EQ(outside, 0) << "shape " << n;
     }
     EXPECT_GT(inside, 100000);
+}
+
+// Where the renderer keeps effects for a GPU (a layer of meshes kept, nothing yet over it), the
+// flashes, sparks and bursts are kept as calls and strokes in place of being drawn: the frame made
+// whole is the picture they make drawn at once, byte for byte, with what is drawn after them over
+// them; the strokes are moved by their blows' finer places; and a sprite of the art, which is
+// drawn, ends the keeping (what follows it is drawn).
+TEST(hit_effects, effects_kept_for_a_gpu_come_out_as_drawn_and_lie_under_what_follows) {
+    const core::layout_space space{320, 200};
+    const auto camera = flight::identity();
+    auto bursts = std::make_shared<fight_effects>(*test_effects());
+    bursts->destroyed = {test_burst()};
+    for (const bool art : {false, true}) {
+        SCOPED_TRACE(art);
+        screens::hit_effects flashes;
+        flashes.set_effects(bursts);
+        screens::burst_effects shown;
+        shown.set_effects(bursts);
+        if (art)
+            shown.set_art(test_art());
+        for (const auto& p : edge_places) {
+            strike blow;
+            blow.how = strike::weapon::missile, blow.what = strike::result::hull;
+            const auto at = shows(p[0], p[1]);
+            // (A part of a unit off the whole place: the strokes are moved by it.)
+            blow.offset = {at[0] + 77, at[1], at[2] + 131};
+            flashes.add(blow, {0, 0, 0});
+        }
+        std::vector<screens::burst_effects::blast> blasts{
+            {2, 20, {0, 900 * 256 + 51, 0}, {0, 0, 0}, 60}};
+        int kept_strokes = 0, shifted = 0;
+        for (int age = 0; age < 6; ++age) {
+            shown.step(blasts);
+            --blasts[0].timer;
+            render::two_plane_renderer kept(2, space), at_once(2, space);
+            kept.set_layers_kept(true);
+            for (auto* r : {&kept, &at_once}) {
+                r->clear(0, 5);
+                render::mesh_layer layer;
+                layer.start(640, 400);
+                r->place_layer({}, 0, 0, 320, 200, layer);
+            }
+            // (The twin of the screen's renderer: kept where it may be, drawn at once otherwise.)
+            struct both final : render::renderer {
+                render::two_plane_renderer &a, &b;
+                both(render::two_plane_renderer& x, render::two_plane_renderer& y) : a(x), b(y) {}
+                render::page_id create_page() override { return 0; }
+                void destroy_page(render::page_id) override {}
+                void clear(render::page_id p, render::color_index c) override {
+                    a.clear(p, c), b.clear(p, c);
+                }
+                void show(render::page_id) override {}
+                void swap_with_screen(render::page_id) override {}
+                void set_palette(int f, std::span<const content::rgb> c) override {
+                    a.set_palette(f, c), b.set_palette(f, c);
+                }
+                const content::palette& palette() const override { return a.palette(); }
+                render::color_index get_pixel(render::page_id p, int x, int y) const override {
+                    return a.get_pixel(p, x, y);
+                }
+                void plot(const render::view& v, const render::pen& p, int x, int y) override {
+                    a.plot(v, p, x, y), b.plot(v, p, x, y);
+                }
+                void line(const render::view& v, const render::pen& p, int x0, int y0, int x1,
+                          int y1) override {
+                    a.line(v, p, x0, y0, x1, y1), b.line(v, p, x0, y0, x1, y1);
+                }
+                void fill_spans(const render::view& v, render::color_index c, int y0, int y1,
+                                std::span<const std::uint16_t> l,
+                                std::span<const std::uint16_t> r) override {
+                    a.fill_spans(v, c, y0, y1, l, r), b.fill_spans(v, c, y0, y1, l, r);
+                }
+                void fill_rect(const render::view& v, const render::pen& p,
+                               const render::rect& r) override {
+                    a.fill_rect(v, p, r), b.fill_rect(v, p, r);
+                }
+                void replace_color(const render::view& v, const render::rect& r,
+                                   render::color_index f, render::color_index t) override {
+                    a.replace_color(v, r, f, t), b.replace_color(v, r, f, t);
+                }
+                void copy_rect(const render::view& s, int sx, int sy, int w, int h,
+                               const render::view& d, int dx, int dy) override {
+                    a.copy_rect(s, sx, sy, w, h, d, dx, dy),
+                        b.copy_rect(s, sx, sy, w, h, d, dx, dy);
+                }
+                std::optional<render::rect> draw_sprite(const render::view& v, int x, int y,
+                                                        const content::image& s) override {
+                    b.draw_sprite(v, x, y, s);
+                    return a.draw_sprite(v, x, y, s);
+                }
+                std::optional<render::rect> draw_sprite_scaled(const render::view& v, int x, int y,
+                                                               int w, int h,
+                                                               const content::image& s) override {
+                    b.draw_sprite_scaled(v, x, y, w, h, s);
+                    return a.draw_sprite_scaled(v, x, y, w, h, s);
+                }
+                int draw_text(const render::view&, const content::font&, render::text_style&, int,
+                              int, std::string_view, unsigned) override {
+                    return 0;
+                }
+                int text_width(const content::font&, std::string_view) const override { return 0; }
+                bool keeps_brushes() const override { return a.keeps_brushes(); }
+                bool keep_effect(const render::view& v, const render::pen& p, int x0, int y0,
+                                 int x1, int y1, bool line, int sx, int sy) override {
+                    if (!a.keep_effect(v, p, x0, y0, x1, y1, line, sx, sy))
+                        return false;
+                    if (line)
+                        b.line(v, p, x0, y0, x1, y1);
+                    else
+                        b.plot(v, p, x0, y0);
+                    return true;
+                }
+                const content::image& screen_image() override { return a.screen_image(); }
+                content::image snapshot() override { return a.snapshot(); }
+            } r(kept, at_once);
+            flashes.draw_flash(r, {0, 0, 0}, camera, clip_window, true);
+            shown.draw(r, {0, 0, 0}, camera, clip_window, true);
+            // (What follows lies over the effects.)
+            r.fill_rect({}, {9}, {150, 90, 20, 20});
+            const auto f = kept.describe_frame();
+            if (f.effects) {
+                kept_strokes += static_cast<int>(f.effects->strokes.strokes.size());
+                for (const auto& s : f.effects->strokes.strokes)
+                    shifted += s.x0 - std::floor(s.x0) != 0.5f ? 1 : 0;
+            }
+            content::image made;
+            render::execute_software(f, made);
+            ASSERT_EQ(made.pixels, at_once.screen_image().pixels) << "age " << age;
+            ASSERT_EQ(kept.screen_image().pixels, at_once.screen_image().pixels) << "age " << age;
+            flashes.step();
+        }
+        EXPECT_GT(kept_strokes, 50);
+        EXPECT_GT(shifted, 10);
+    }
 }

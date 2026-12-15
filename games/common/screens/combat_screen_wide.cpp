@@ -25,6 +25,10 @@ namespace {
 constexpr int ticks_per_frame = combat_ticks_per_frame;
 const flight::frame_timing timing = flight::measure_frame(ticks_per_frame);
 
+/// The farthest the eye may be past the place the dust was last moved about (256ths of a unit) for
+/// the specks to be drawn finer by it: farther (a jump of the eye), they are drawn where they are.
+constexpr std::int64_t most_dust_beyond = 32 * 256;
+
 /// The number of the species met (-1 where there is none), as the view tips ships by.
 int species_number_of(const combat_screen::assets& a) {
     return a.species ? a.species->number() : -1;
@@ -201,7 +205,20 @@ void combat_screen::draw_sky_wide(const flight::attitude& look, flight::dust& du
     }
     if (dust.size() > 0) {
         dust_specks_.clear();
-        dust.project(camera, focal, dust_specks_, l.square_models);
+        // (The specks are moved by the eye's whole units: where the eye is past the place they
+        // were last moved about, by its fraction of a unit or by what it has gone since, they are
+        // drawn that much the other way, for a GPU alone. A pure function of the world's place of
+        // the eye: nothing reads it back.)
+        std::array<std::int32_t, 3> beyond{};
+        if (compositor_.world_on() && dust_eye_ == eye) {
+            const auto at = sim_->wide()->world_ref().view_eye_at(eye);
+            const std::array<std::int64_t, 3> now{at.x, at.y, at.z};
+            for (std::size_t k = 0; k < 3; ++k) {
+                const std::int64_t d = now[k] - std::int64_t{dust_at_[k]} * 256;
+                beyond[k] = std::abs(d) <= most_dust_beyond ? static_cast<std::int32_t>(d) : 0;
+            }
+        }
+        dust.project(camera, focal, dust_specks_, l.square_models, beyond);
         compositor_.dust_specks(dust_specks_, std::span(dust_entries_).first(dust_entry_count_),
                                 left, top, w, h);
     }

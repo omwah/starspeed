@@ -394,6 +394,7 @@ void cockpit_compositor::sky_stars(std::span<const flight::sky::mark> marks,
         return colours[static_cast<std::size_t>(
             std::clamp(level, 0, static_cast<int>(colours.size()) - 1))];
     };
+    const bool strokes = world_on();
     for (const auto& m : marks) {
         const auto plot = [&](int x, int y, std::uint8_t colour) {
             if (x >= 0 && x < width && y >= 0 && y < height)
@@ -416,6 +417,35 @@ void cockpit_compositor::sky_stars(std::span<const flight::sky::mark> marks,
             plot(x1 - 1, y1, arm), plot(x1 + 1, y1, arm), plot(x1, y1 - 1, arm),
                 plot(x1, y1 + 1, arm);
         }
+        if (!strokes)
+            continue;
+        // The same as strokes, at the star's finer place: its offset past (x, y) moves all of it,
+        // its line's start too (taken the same share of the way, from the finer place).
+        const std::int64_t fx = fine_offset(m.fx), fy = fine_offset(m.fy);
+        const std::int64_t ex = std::int64_t{left + x1} * 256 + 128 + fx,
+                           ey = std::int64_t{top + y1} * 256 + 128 + fy;
+        if (drawn_out > 0) {
+            std::int64_t sx = 0, sy = 0;
+            if (m.tail) {
+                sx = ex + std::int64_t{m.tx - m.x} * 256;
+                sy = ey + std::int64_t{m.ty - m.y} * 256;
+            } else {
+                const std::int64_t rx = std::int64_t{m.x - from_x} * 256 + fx,
+                                   ry = std::int64_t{m.y - from_y} * 256 + fy;
+                sx = ex - rx * drawn_out / 10000;
+                sy = ey - ry * drawn_out / 10000;
+            }
+            stroke(sx, sy, ex, ey, colour);
+        } else {
+            stroke(ex, ey, ex, ey, colour);
+        }
+        if (m.plus) {
+            const auto arm = entry(m.level - 1);
+            stroke(ex - 256, ey, ex - 256, ey, arm);
+            stroke(ex + 256, ey, ex + 256, ey, arm);
+            stroke(ex, ey - 256, ex, ey - 256, arm);
+            stroke(ex, ey + 256, ex, ey + 256, arm);
+        }
     }
 }
 
@@ -425,6 +455,7 @@ void cockpit_compositor::dust_specks(std::span<const flight::dust::speck> specks
     if (colours.empty())
         return;
     const int mx = (width - 1) / 2, my = (height - 1) / 2;
+    const bool strokes = world_on();
     for (const auto& s : specks) {
         const auto colour = colours[static_cast<std::size_t>(
             std::clamp(s.level, 0, static_cast<int>(colours.size()) - 1))];
@@ -436,6 +467,15 @@ void cockpit_compositor::dust_specks(std::span<const flight::dust::speck> specks
             plot(mx + s.x, my + s.y);
         else
             walk_line(mx + s.tx, my + s.ty, mx + s.x, my + s.y, plot);
+        if (!strokes)
+            continue;
+        // (At the speck's finer place, its trail moved with it.)
+        const std::int64_t fx = fine_offset(s.fx), fy = fine_offset(s.fy);
+        const auto place = [](int origin, int middle, int n, std::int64_t offset) {
+            return std::int64_t{origin + middle + n} * 256 + 128 + offset;
+        };
+        stroke(place(left, mx, s.tx, fx), place(top, my, s.ty, fy), place(left, mx, s.x, fx),
+               place(top, my, s.y, fy), colour);
     }
 }
 
@@ -497,12 +537,85 @@ void cockpit_compositor::doors(const content::image& doors, int tick) {
     draw_bay_doors(picture_, doors, tick, layout_);
 }
 
-void cockpit_compositor::show(render::renderer& r) const {
-    content::image shot;
-    shot.width = width();
-    shot.height = height();
-    shot.pixels = picture_;
-    r.draw_sprite({}, 0, 0, shot);
+void cockpit_compositor::begin_world(int left, int top, int width, int height) {
+    brushes_.clear();
+    // (The strokes are cut to the view; the open units are held to the picture.)
+    const int x0 = std::clamp(left, 0, this->width()), y0 = std::clamp(top, 0, height_);
+    const int x1 = std::clamp(left + width, x0, this->width());
+    const int y1 = std::clamp(top + height, y0, height_);
+    brushes_.units = {x0, y0, x1 - x0, y1 - y0};
+    world_clip_ = {left, top, width, height};
+    copy_world(before_);
+    world_ = world_state::drawing;
+}
+
+void cockpit_compositor::end_world() {
+    if (world_ != world_state::drawing)
+        return;
+    copy_world(after_);
+    world_ = world_state::drawn;
+}
+
+void cockpit_compositor::copy_world(std::vector<std::uint8_t>& to) const {
+    const auto& u = brushes_.units;
+    const auto across = static_cast<std::size_t>(width());
+    to.resize(static_cast<std::size_t>(u.w) * static_cast<std::size_t>(u.h));
+    for (int y = 0; y < u.h; ++y)
+        std::copy_n(picture_.begin() +
+                        static_cast<std::ptrdiff_t>(static_cast<std::size_t>(u.y + y) * across +
+                                                    static_cast<std::size_t>(u.x)),
+                    u.w,
+                    to.begin() + static_cast<std::ptrdiff_t>(static_cast<std::size_t>(y) *
+                                                             static_cast<std::size_t>(u.w)));
+}
+
+std::int64_t cockpit_compositor::fine_offset(std::int32_t offset) {
+    // (A finer place more than a few units from the whole one is not taken: where the whole
+    // projection is held to its numbers, the two may be far apart, and the whole one is drawn.)
+    return std::abs(offset) <= most_fine_offset ? offset : 0;
+}
+
+void cockpit_compositor::stroke(std::int64_t x0, std::int64_t y0, std::int64_t x1, std::int64_t y1,
+                                std::uint8_t colour) {
+    const auto units = [](std::int64_t n) { return static_cast<float>(n) / 256.0f; };
+    brushes_.strokes.add(world_clip_, {units(x0), units(y0), units(x1), units(y1), colour});
+}
+
+void cockpit_compositor::show(render::renderer& r) {
+    shown_.width = width();
+    shown_.height = height();
+    shown_.format = content::pixel_format::indexed8;
+    shown_.pixels = picture_;
+    if (world_ != world_state::drawn) {
+        world_ = world_state::none;
+        r.draw_sprite({}, 0, 0, shown_);
+        return;
+    }
+    world_ = world_state::none;
+    // A unit of the view that still holds what the brushes left is open to them, and shown as it
+    // was before them: on the processor it takes what they left. (One whose brushes left 0 over
+    // something else is shown as it is: 0 is clear in the picture shown.)
+    auto& w = brushes_;
+    const auto count = static_cast<std::size_t>(w.units.w) * static_cast<std::size_t>(w.units.h);
+    const auto across = static_cast<std::size_t>(width());
+    w.open.assign(count, 0);
+    w.colours.assign(count, 0);
+    for (int y = 0; y < w.units.h; ++y)
+        for (int x = 0; x < w.units.w; ++x) {
+            const auto u = static_cast<std::size_t>(y) * static_cast<std::size_t>(w.units.w) +
+                           static_cast<std::size_t>(x);
+            const auto i = static_cast<std::size_t>(w.units.y + y) * across +
+                           static_cast<std::size_t>(w.units.x + x);
+            const auto now = picture_[i], left = after_[u], was = before_[u];
+            if (now != left || (left == 0 && was != 0))
+                continue;
+            w.open[u] = 1;
+            w.colours[u] = left;
+            shown_.pixels[i] = was;
+        }
+    r.draw_sprite({}, 0, 0, shown_);
+    r.keep_world(w);
+    w.clear();
 }
 
 void cockpit_compositor::shake(render::renderer& r, const core::layout_space& space, int pixels) {

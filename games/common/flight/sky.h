@@ -31,6 +31,9 @@ public:
         /// way the ship goes (`streak`); `tail` says it is set.
         int tx = 0, ty = 0;
         bool tail = false;
+        /// How far the star is past (`x`, `y`) finer than a unit, for a GPU to draw it there: in
+        /// 256ths of a unit (`project_point_fine`'s place less theirs; 0 where it has none).
+        std::int32_t fx = 0, fy = 0;
     };
     /// Which way the ship goes in the sky's own axes (any length, 16-bit numbers or less; none is
     /// no motion) and how much of the way from each star to the point it streams from the lines
@@ -87,6 +90,10 @@ public:
         int x = 0, y = 0;   ///< from the view's middle
         int tx = 0, ty = 0; ///< where its trail starts (the same, with no trail)
         int level = 0;      ///< 0 (far) to `levels - 1` (near)
+        /// How far the speck is past (`x`, `y`) finer than a unit, for a GPU to draw it there: in
+        /// 256ths of a unit (`project_point_fine`'s place, from where the eye is finer than the
+        /// units the specks move by, less theirs; 0 where it has none).
+        std::int32_t fx = 0, fy = 0;
     };
     /// The longest trail, in pixels.
     static constexpr int longest_trail = 24;
@@ -100,9 +107,12 @@ public:
     /// has the trail of the whole frame's).
     void advance(int dx, int dy, int dz, int trail_of = 1, int trail_per = 1);
     /// The specks in front of `camera` that are not too near, appended to `out`. `square_pixels`
-    /// as for `project_point`.
+    /// as for `project_point`. `eye_beyond` (256ths of a unit, each way) is how far the eye is past
+    /// the place the specks were last moved about (`advance`: by whole units), for the specks'
+    /// finer places (`speck::fx`, `fy`) alone.
     void project(const matrix& camera, int focal, std::vector<speck>& out,
-                 bool square_pixels = false) const;
+                 bool square_pixels = false,
+                 const std::array<std::int32_t, 3>& eye_beyond = {}) const;
 
     struct point {
         std::int16_t x = 0, y = 0, z = 0;

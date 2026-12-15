@@ -303,7 +303,8 @@ TEST(frame, clearing_the_screen_drops_the_kept_layer_unpainted) {
 }
 
 /// Draws the same random things on a renderer that keeps its layers and on one that draws them at
-/// once, a layer put in now and then, and compares the pictures (the executor's of the frame, and
+/// once, a layer put in now and then, the world's brushes and effects offered to be kept, and
+/// compares the pictures (the executor's of the frame, and
 /// the renderer's own every so often) and the planes.
 TEST(frame, random_drawing_over_kept_layers_comes_out_as_drawn_at_once) {
     for (const int per_unit : {1, 2, 3}) {
@@ -331,9 +332,9 @@ TEST(frame, random_drawing_over_kept_layers_comes_out_as_drawn_at_once) {
         for (auto* r : {&kept, &at_once})
             r->fill_rect({other}, {33}, {0, 0, w, h});
         const int pw = w * per_unit, ph = h * per_unit;
-        int compared = 0, layers = 0;
+        int compared = 0, layers = 0, worlds = 0, effects = 0;
         for (int step = 0; step < 1500; ++step) {
-            const int what = pick(14);
+            const int what = pick(16);
             const rect area{pick(w) - 1, pick(h) - 1, 1 + pick(5), 1 + pick(4)};
             const auto c = static_cast<color_index>(pick(256));
             // (Everything random is taken before drawing, so that both are given the same.)
@@ -354,6 +355,41 @@ TEST(frame, random_drawing_over_kept_layers_comes_out_as_drawn_at_once) {
                 lay(kept);
                 lay(at_once);
                 ++layers;
+            }
+            if (what == 13) {
+                // The world's brushes over a window: some of its units open, some with a colour.
+                world_brushes w;
+                w.units = area;
+                for (int n = 0; n < area.w * area.h; ++n) {
+                    w.open.push_back(pick(3) != 0 ? 1 : 0);
+                    w.colours.push_back(pick(3) == 0 ? 0 : static_cast<std::uint8_t>(pick(256)));
+                }
+                auto copy = w;
+                at_once.keep_world(copy);
+                kept.keep_world(w);
+                worlds += kept.describe_frame().world ? 1 : 0;
+            }
+            // An effect's dot or line, kept where it may be (right after a layer, most often).
+            const auto effect = [&](int x1, int y1, bool line, int shift) {
+                view v;
+                v.origin_x = area.x, v.origin_y = area.y;
+                v.max_x = area.w, v.max_y = area.h;
+                v.clip_lines = true;
+                if (kept.keep_effect(v, {c}, 1, 1, x1, y1, line, shift, 0))
+                    ++effects;
+                else if (line)
+                    kept.line(v, {c}, 1, 1, x1, y1);
+                else
+                    kept.plot(v, {c}, 1, 1);
+                if (line)
+                    at_once.line(v, {c}, 1, 1, x1, y1);
+                else
+                    at_once.plot(v, {c}, 1, 1);
+            };
+            if (what == 14 || (what == 0 && now < 4)) {
+                const int x1 = pick(w) - area.x, y1 = pick(h) - area.y, shift = pick(256) - 128;
+                effect(x1, y1, then % 2 == 0, shift);
+                effect(x1 + 1, y1, then % 3 == 0, shift);
             }
             for (auto* r : {&kept, &at_once}) {
                 switch (what) {
@@ -424,5 +460,7 @@ TEST(frame, random_drawing_over_kept_layers_comes_out_as_drawn_at_once) {
         }
         EXPECT_GT(compared, 100);
         EXPECT_GT(layers, 50);
+        EXPECT_GT(worlds, 20);
+        EXPECT_GT(effects, 5);
     }
 }

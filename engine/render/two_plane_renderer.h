@@ -132,8 +132,22 @@ public:
     /// Keeps the layer (exchanging it for the one it kept before) when it is of the screen's
     /// pixels where it goes, else draws it at once.
     void place_layer(const view& v, int x, int y, int w, int h, mesh_layer& layer) override;
-    /// The screen's planes, and when a layer is kept, the layer, its place and the over planes.
+    /// The screen's planes, and when a layer is kept, the layer, its place and the over planes;
+    /// the world's brushes and the effects where they are kept.
     frame describe_frame() override;
+
+    /// Whether, while layers are kept, the world's brushes and the effects are kept too (the
+    /// default) or drawn at once; a frame made either way is the same picture in software.
+    void set_brushes_kept(bool kept);
+    bool keeps_brushes() const override { return keep_layers_ && keep_brushes_; }
+    /// Keeps the world's brushes where brushes are kept and no layer is kept yet: each pixel of
+    /// an open unit that shows its index with its colour clear is left open (`open_pixel`), to be
+    /// painted when the frame is made whole or by its executor; otherwise drawn at once.
+    void keep_world(world_brushes& w) override;
+    /// Keeps a dot or a line where brushes are kept, a layer is kept and nothing has been drawn
+    /// over it yet but other effects (so that it lies under all that is drawn after it).
+    bool keep_effect(const view& v, const pen& p, int x0, int y0, int x1, int y1, bool line,
+                     int shift_x = 0, int shift_y = 0) override;
 
     /// The screen composited: an RGBA picture of the space times `pixels_per_unit`.
     const content::image& screen_image() override;
@@ -185,13 +199,26 @@ private:
     static void took_whole(page_data& pg, std::size_t i, int y);
     static void note_row(page_data& pg, int y);
 
-    /// Makes the frame whole if a layer is kept: the layer drawn and laid on the under planes, the
-    /// over planes laid on them, and they the screen again.
+    /// Makes the frame whole: the world's brushes painted where they are kept; and where a layer is
+    /// kept, the layer drawn and laid on the under planes, the effects drawn on them, the over
+    /// planes laid on them, and they the screen again.
     void settle();
-    /// Drops a kept layer and what was drawn over it: the screen is the under planes again.
+    /// The same where a layer is kept; nothing otherwise (the world's brushes stay kept).
+    void settle_layer();
+    /// Paints the world's brushes where they are kept, on the planes that hold them.
+    void resolve_world_now();
+    /// Drops a kept layer and what was drawn over it: the screen is the under planes again. The
+    /// world's brushes and the effects kept are dropped too.
     void discard();
     /// Whether a layer is kept and the screen is `page`.
     bool keeping(page_id page) const { return kept_ && page == 0; }
+    /// Whether a layer or the world's brushes are kept and the screen is `page`: what is read of
+    /// it, or drawn on it by what reads it, waits for the frame to be made whole.
+    bool holding(page_id page) const { return (kept_ || world_) && page == 0; }
+    /// The planes of `pg` to be written.
+    static plane_refs refs(page_data& pg) {
+        return {pg.index.data(), pg.indexed.data(), pg.rgba.data(), pg.width, pg.height};
+    }
     /// A view told in pixels: its origin and extents times `k_`.
     view fine(const view& units) const;
 
@@ -213,6 +240,15 @@ private:
     layer_place layer_at_{};
     content::palette layer_palette_{};
     std::vector<pending_blend> blends_;
+
+    bool keep_brushes_ = true;
+    /// The world's brushes kept: their open pixels are in the screen's planes (the under planes
+    /// while a layer is kept).
+    bool world_ = false;
+    world_brushes world_brushes_;
+    /// The effects kept over the layer (only while a layer is kept), and whether more may be:
+    /// not once anything else has been drawn over it.
+    effect_brushes effects_;
 };
 
 } // namespace starspeed::render

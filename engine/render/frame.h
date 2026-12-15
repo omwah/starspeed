@@ -102,6 +102,106 @@ struct plane_view {
     std::span<const std::uint8_t> index, marks, rgba;
 };
 
+/// The three planes of a page to be written, `width` x `height` pixels.
+struct plane_refs {
+    std::uint8_t* index = nullptr;
+    std::uint8_t* marks = nullptr;
+    std::uint8_t* rgba = nullptr;
+    int width = 0, height = 0;
+};
+
+/// A stroke of a brush a GPU draws: the units from the one whose middle is at (`x0`, `y0`) to the
+/// one whose middle is at (`x1`, `y1`), one unit thick and both ends included (a dot where the two
+/// are the same), in palette entry `colour` (the low eight bits). The places are told in the
+/// screen's units and may lie between them: a GPU draws the stroke there, at its own pixels, each
+/// pixel covered by as much of it as falls on the pixel.
+struct brush_stroke {
+    float x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+    std::uint32_t colour = 0;
+};
+static_assert(sizeof(brush_stroke) == 20);
+
+/// The strokes drawn inside one window of the screen (`clip`, in units): `count` of them from the
+/// `first`.
+struct brush_batch {
+    rect clip{};
+    std::uint32_t first = 0, count = 0;
+};
+
+/// Strokes in the order drawn, in batches by the window each is cut to.
+struct brush_strokes {
+    std::vector<brush_stroke> strokes;
+    std::vector<brush_batch> batches;
+    void clear() {
+        strokes.clear();
+        batches.clear();
+    }
+    bool empty() const { return strokes.empty(); }
+    /// Adds a stroke cut to `clip` (a batch begun where the last one's window is another).
+    void add(const rect& clip, const brush_stroke& s);
+};
+
+/// The world's brushes of a frame (the stars and the dust of a view), kept for a GPU to draw: the
+/// renderer leaves the pixels they may show on open (`open_pixel`) in the planes it keeps them
+/// in, and a GPU draws the strokes on those pixels alone, over what the pixel's index shows. On
+/// the processor each open pixel takes its unit's entry of `colours` instead (`resolve_world`),
+/// which is the picture the brushes drawn at once make, byte for byte.
+struct world_brushes {
+    brush_strokes strokes;
+    rect units{}; ///< the units (of the screen) the open pixels may be in
+    /// A byte a unit of `units`, row-major: 1 where the unit is open for the brushes.
+    std::vector<std::uint8_t> open;
+    /// A byte a unit of `units`: the index an open pixel of it takes on the processor (0: its own,
+    /// as a clear pixel of an indexed picture leaves it).
+    std::vector<std::uint8_t> colours;
+    void clear() {
+        strokes.clear();
+        units = {};
+        open.clear();
+        colours.clear();
+    }
+};
+
+/// Whether a pixel of the planes is open for the world's brushes: its mark 0 and its colour wholly
+/// clear, which no drawing leaves (a pixel that shows its colour has it opaque).
+inline bool open_pixel(std::uint8_t mark, const std::uint8_t* rgba) {
+    return mark == 0 && rgba[3] == 0;
+}
+
+/// Paints the world's brushes on `planes` as the processor draws them, `pixels_per_unit` pixels to
+/// a unit: each open pixel inside `w.units` takes its unit's colour (where it is not 0) and its
+/// mark, and is open no longer.
+void resolve_world(const plane_refs& planes, int pixels_per_unit, const world_brushes& w);
+/// The same for the one pixel `at` (row-major) of `planes`, where it is open.
+void resolve_world_pixel(const plane_refs& planes, int pixels_per_unit, const world_brushes& w,
+                         std::size_t at);
+
+/// A dot or a line drawn into a window over the layer of meshes before anything else is drawn
+/// over it (the effects of blows: flashes, sparks, bursts), as the renderer's `plot` or `line`
+/// draws it.
+struct effect_call {
+    view v{};
+    pen p{};
+    int x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+    bool line = false;
+};
+
+/// The effects kept for a GPU to draw over the layer of meshes and under the over planes: the
+/// calls, as the processor draws them (`replay_effects`), and the strokes a GPU draws for them.
+struct effect_brushes {
+    std::vector<effect_call> calls;
+    brush_strokes strokes;
+    void clear() {
+        calls.clear();
+        strokes.clear();
+    }
+    bool empty() const { return calls.empty(); }
+};
+
+/// Draws the calls of `e` on `planes`, `pixels_per_unit` pixels to a unit, as the two-plane
+/// renderer draws them: each unit a block of pixels, its index and mark written.
+void replay_effects(const plane_refs& planes, int pixels_per_unit, const effect_brushes& e);
+
 /// A frame as a renderer describes it: good until the renderer draws again.
 struct frame {
     int width = 0, height = 0; ///< in pixels
@@ -124,14 +224,14 @@ struct frame {
     std::span<const cover> covers;
     std::span<const pending_blend> blends;
     int over_top = 0, over_bottom = 0;
-};
-
-/// The three planes of a page to be written, `width` x `height` pixels.
-struct plane_refs {
-    std::uint8_t* index = nullptr;
-    std::uint8_t* marks = nullptr;
-    std::uint8_t* rgba = nullptr;
-    int width = 0, height = 0;
+    /// Pixels of the picture to a unit of the screen's space (for the brushes below).
+    int pixels_per_unit = 1;
+    /// The world's brushes, where the renderer kept them (null: none): their open pixels are in
+    /// the under planes.
+    const world_brushes* world = nullptr;
+    /// The effects drawn first over the meshes, where the renderer kept them (null: none; only
+    /// with meshes).
+    const effect_brushes* effects = nullptr;
 };
 
 /// Lays colour `c` (r, g, b, a; a not 0) over a pixel of planes: an opaque one replaces it, one
@@ -181,8 +281,9 @@ void composite_planes(int width, int height, std::span<const std::uint8_t> index
                       const content::palette& pal, content::image& out);
 
 /// The software executor: the picture of `f` into `out`, as the renderer that described it would
-/// make it (copies of the under planes, the meshes painted and laid on them, the over planes laid
-/// over that, composited). The frame and its meshes are left as they are.
+/// make it (copies of the under planes with the world's brushes painted on them, the meshes painted
+/// and laid on them, the effects drawn over those, the over planes laid over that, composited). The
+/// frame and its meshes are left as they are.
 void execute_software(const frame& f, content::image& out);
 
 /// Draws the passes still to be drawn on `f`'s layer of meshes, each once, on the layer itself

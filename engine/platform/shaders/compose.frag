@@ -14,6 +14,12 @@
 // one the GPU drew in the same command buffer (`drawn`, R8G8B8A8_UNORM, of the layer's own size:
 // read by texelFetch, each 8-bit value comes back whole). A pixel the GPU drew is laid on opaque,
 // whatever its alpha, as a layer drawn by the GPU and read back is laid over the screen's layer.
+//
+// The brushes (render::world_brushes, render::effect_brushes) are strokes the GPU drew in the same
+// command buffer on targets of the picture's size (`world`, `effects`: R8G8B8A8_UNORM, the colour
+// times the coverage and the coverage). A pixel of the under planes left open for the world's
+// brushes (its mark 0, its colour wholly clear) shows its index's colour with the world's strokes
+// laid over it; the effects are laid over the meshes, under the over planes.
 
 layout(set = 2, binding = 0) uniform usampler2D under_index;
 layout(set = 2, binding = 1) uniform usampler2D under_marks;
@@ -25,6 +31,8 @@ layout(set = 2, binding = 6) uniform usampler2D over_colour;
 layout(set = 2, binding = 7) uniform usampler2D covers;
 layout(set = 2, binding = 8) uniform usampler2D palettes; // 256 x 2: the frame's, the meshes'
 layout(set = 2, binding = 9) uniform sampler2D drawn;     // the layer the GPU drew
+layout(set = 2, binding = 10) uniform sampler2D world;    // the world's strokes the GPU drew
+layout(set = 2, binding = 11) uniform sampler2D effects;  // the effects' strokes the GPU drew
 
 layout(set = 3, binding = 0) uniform compose {
     ivec4 meshes_at; // where the layer is drawn on the page: x, y, w, h (w 0: no meshes)
@@ -32,6 +40,9 @@ layout(set = 3, binding = 0) uniform compose {
                      // 2 an index picture (both in under_colour / under_index alone)
     ivec4 drawn_at;  // x, y: the layer's pixel of the page's (0, 0) (from_x - x, from_y - y);
                      // z: 1 where the layer is `drawn`, 0 where it is `meshes`
+    ivec4 brushes;   // x: 1 where the under planes have pixels open for the world's brushes;
+                     // y: 1 where the world's strokes are drawn in `world`; z: 1 where the
+                     // effects' strokes are drawn in `effects`
 };
 
 layout(location = 0) out vec4 colour_out;
@@ -39,6 +50,12 @@ layout(location = 0) out vec4 colour_out;
 // What a pixel shows: its index's colour in palette `row` where it is marked, else its own.
 uvec3 shown(uint index, uint mark, uvec3 colour, int row) {
     return mark != 0u ? texelFetch(palettes, ivec2(int(index), row), 0).rgb : colour;
+}
+
+// `under` with a target's strokes laid over it (their colour times their coverage, and the
+// coverage), rounded to whole numbers.
+uvec3 laid(vec4 strokes, uvec3 under) {
+    return uvec3(min(round(strokes.rgb * 255.0 + vec3(under) * (1.0 - strokes.a)), vec3(255.0)));
 }
 
 void put(uvec3 colour) {
@@ -57,7 +74,15 @@ void main() {
         return;
     }
     uint mark = texelFetch(under_marks, p, 0).r;
-    uvec3 colour = texelFetch(under_colour, p, 0).rgb;
+    const uvec4 own = texelFetch(under_colour, p, 0);
+    uvec3 colour = own.rgb;
+    if (brushes.x == 1 && mark == 0u && own.a == 0u) {
+        // (Open for the world's brushes: its index's colour, with theirs over it; then shown as a
+        // colour.)
+        colour = shown(index, 1u, colour, 0);
+        if (brushes.y == 1)
+            colour = laid(texelFetch(world, p, 0), colour);
+    }
     if (meshes_at.z > 0 && all(greaterThanEqual(p, meshes_at.xy)) &&
         all(lessThan(p, meshes_at.xy + meshes_at.zw))) {
         uvec4 m;
@@ -75,6 +100,14 @@ void main() {
             colour = (m.rgb * m.a + under * (255u - m.a) + 127u) / 255u;
         }
         if (m.a != 0u) {
+            index = 0u;
+            mark = 0u;
+        }
+    }
+    if (brushes.z == 1) {
+        const vec4 e = texelFetch(effects, p, 0);
+        if (e.a > 0.0) {
+            colour = laid(e, shown(index, mark, colour, 0));
             index = 0u;
             mark = 0u;
         }

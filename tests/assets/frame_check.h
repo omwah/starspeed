@@ -26,6 +26,11 @@ struct frame_check_log {
     int with_over = 0;   ///< of those, pictures with something drawn over the layer
     int with_blends = 0; ///< of those, pictures with colours waiting on what is under them
     int carried = 0;     ///< pictures made from a frame that began in the picture before
+    int worlds = 0;      ///< pictures whose frame had the world's brushes kept
+    int effects = 0;     ///< pictures whose frame had effects kept over its layer
+    /// Whether the renderer that keeps layers keeps the world's brushes and the effects too (as
+    /// the game's does); read when the renderers are made.
+    bool brushes = true;
     std::vector<std::string> differences;
     std::string where; ///< what is being drawn, for the differences
     /// Called with each frame and the software executor's picture of it, before the frame is
@@ -69,6 +74,7 @@ public:
                   std::unique_ptr<render::two_plane_renderer> at_once, frame_check_log& log)
         : kept_(std::move(kept)), at_once_(std::move(at_once)), log_(log) {
         kept_->set_layers_kept(true);
+        kept_->set_brushes_kept(log.brushes);
         at_once_->set_layers_kept(false);
     }
 
@@ -171,6 +177,23 @@ public:
         kept_->place_layer(v, x, y, w, h, layer);
     }
     render::frame describe_frame() override { return kept_->describe_frame(); }
+    bool keeps_brushes() const override { return kept_->keeps_brushes(); }
+    void keep_world(render::world_brushes& w) override {
+        // (The one that draws at once is given a copy: the kept one may exchange it.)
+        auto copy = w;
+        at_once_->keep_world(copy);
+        kept_->keep_world(w);
+    }
+    bool keep_effect(const render::view& v, const render::pen& p, int x0, int y0, int x1, int y1,
+                     bool line, int shift_x, int shift_y) override {
+        if (!kept_->keep_effect(v, p, x0, y0, x1, y1, line, shift_x, shift_y))
+            return false;
+        if (line)
+            at_once_->line(v, p, x0, y0, x1, y1);
+        else
+            at_once_->plot(v, p, x0, y0);
+        return true;
+    }
     content::image snapshot() override {
         auto shot = kept_->snapshot();
         if (const auto d = first_difference(shot, at_once_->snapshot()); !d.empty())
@@ -180,6 +203,10 @@ public:
     const content::image& screen_image() override {
         ++log_.pictures;
         const auto frame = kept_->describe_frame();
+        if (frame.world)
+            ++log_.worlds;
+        if (frame.effects)
+            ++log_.effects;
         if (frame.meshes) {
             ++log_.layered;
             if (frame.over_top < frame.over_bottom)

@@ -1,6 +1,7 @@
 #include "games/common/flight/projection.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 
 namespace starspeed::games::flight {
@@ -85,6 +86,34 @@ screen_point project_point_wide(const matrix& camera, std::int32_t dx, std::int3
     out.in_front = true;
     out.x = fit(x / d + centre_x);
     out.y = fit(y / d + centre_y);
+    return out;
+}
+
+fine_point project_point_fine(const matrix& camera, std::int64_t dx, std::int64_t dy,
+                              std::int64_t dz, int focal, bool square_pixels) {
+    // (The sums of `project_point_wide`, taken in doubles: a point told in 256ths of a unit needs
+    // more than 64 bits for them. The place is right, depth and divide (x >> 8) * focal / 256 /
+    // ((depth >> 16) << 1) without the shifts: x * focal / 2 / depth units.)
+    const double v[3] = {static_cast<double>(dx), static_cast<double>(dz), static_cast<double>(dy)};
+    double p[3];
+    for (int c = 0; c < 3; ++c) {
+        double sum = 0;
+        for (int r = 0; r < 3; ++r)
+            sum += v[r] * static_cast<double>(camera[static_cast<std::size_t>(3 * r + c)]) * 2.0;
+        p[c] = sum;
+    }
+    if (!(p[2] > 0))
+        return {};
+    // (In 256ths: x * 128 * focal / depth; up the screen is down, by three quarters where the
+    // pixels are taller than wide.)
+    const double scale = 128.0 * static_cast<double>(focal) / p[2];
+    const auto held = [](double n) {
+        return static_cast<std::int32_t>(std::llround(std::clamp(n, -1073741824.0, 1073741824.0)));
+    };
+    fine_point out;
+    out.in_front = true;
+    out.x = held(p[0] * scale);
+    out.y = held(-p[1] * scale * (square_pixels ? 1.0 : 0.75));
     return out;
 }
 

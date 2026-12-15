@@ -153,6 +153,7 @@ void burst_effects::draw(render::renderer& r, const std::array<std::int32_t, 3>&
         int x = 0, y = 0;
         std::int64_t ahead = 1;
         bool ok = false;
+        flight::fine_point fine{}; ///< where it is finer than a unit, for a GPU
     };
     // Where a place (fine units from the eye) shows, and how far ahead it is in units.
     const auto see = [&](const std::array<std::int64_t, 3>& from_eye) {
@@ -169,7 +170,17 @@ void burst_effects::draw(render::renderer& r, const std::array<std::int32_t, 3>&
         // (Far off the window's side nothing of it is seen.)
         s.ok = p.in_front && s.x > window.left - 2 * across && s.x < window.right + 2 * across &&
                s.y > window.top - 2 * across && s.y < window.bottom + 2 * across;
+        if (s.ok)
+            s.fine = flight::project_point_fine(camera, from_eye[0], from_eye[1], from_eye[2],
+                                                window.focal, square_pixels);
         return s;
+    };
+    // (What is drawn about a place is drawn by a GPU at its finer place.)
+    const auto about = [&](const seen& s) {
+        if (s.fine.in_front)
+            draw.shift_to(s.fine.x, s.fine.y, s.x, s.y, window.centre_x, window.centre_y);
+        else
+            draw.shift_x = draw.shift_y = 0;
     };
     const auto pixels = [&](std::int64_t units, std::int64_t ahead) {
         return static_cast<int>(
@@ -222,6 +233,8 @@ void burst_effects::draw(render::renderer& r, const std::array<std::int32_t, 3>&
                     continue;
                 const auto s = see(flown(way_of(3u, k), 0, 0, 450));
                 if (s.ok)
+                    about(s);
+                if (s.ok)
                     glow(draw, window, s.x, s.y,
                          std::max(2 - age, std::min(most, pixels(part(look.pop_size), s.ahead)) *
                                                (2 - age) / 2),
@@ -235,6 +248,7 @@ void burst_effects::draw(render::renderer& r, const std::array<std::int32_t, 3>&
             const int ring = pixels(part(look.shell_start + look.shell_speed * (t + 1)), mid.ahead);
             const int gone = 256 * t / look.shell_frames;
             const int dash = std::clamp(ring / 16, 0, 5);
+            about(mid);
             if (ring >= 2 && ring < 3 * across)
                 for (int j = 0; j < look.shell_dots; ++j) {
                     const unsigned h = scatter(it.seed ^ 0x51EDu, static_cast<unsigned>(j));
@@ -276,6 +290,8 @@ void burst_effects::draw(render::renderer& r, const std::array<std::int32_t, 3>&
                 const auto head = see(flown(way, speed, 4 * (t + 1), 200));
                 const auto tail = see(flown(way, speed, 4 * (t + 1) - 3, 200));
                 if (head.ok && tail.ok)
+                    about(head);
+                if (head.ok && tail.ok)
                     draw.line(tail.x, tail.y, head.x, head.y,
                               colour_at(look.spark_colours, t, life));
             }
@@ -298,6 +314,7 @@ void burst_effects::draw(render::renderer& r, const std::array<std::int32_t, 3>&
                 const auto s = see(piece_at(salt, i, speed_per_mille));
                 if (!s.ok)
                     continue;
+                about(s);
                 const int size = std::min(
                     across / 4, pixels(part(size_per_mille) *
                                            (500 + static_cast<int>((h >> 21) % 1001u)) / 1000,
@@ -372,6 +389,8 @@ void burst_effects::draw(render::renderer& r, const std::array<std::int32_t, 3>&
                 continue;
             const auto s = see(piece_at(0x7F4Au, k, look.piece_speed));
             if (s.ok)
+                about(s);
+            if (s.ok)
                 glow(draw, window, s.x, s.y,
                      std::max(1,
                               std::min(most, pixels(part(look.pop_size), s.ahead)) * (3 - age) / 3),
@@ -382,6 +401,7 @@ void burst_effects::draw(render::renderer& r, const std::array<std::int32_t, 3>&
         if (t < look.flash_frames && !look.flash_colours.empty()) {
             const int f = look.flash_frames, togo = f - t;
             const int full = std::min(most, pixels(part(look.flash_size), mid.ahead));
+            about(mid);
             glow(draw, window, mid.x, mid.y,
                  std::max({1, full * togo * togo / (f * f), look.flash_least * togo / f}),
                  look.flash_colours);

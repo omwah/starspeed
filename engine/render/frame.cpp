@@ -169,6 +169,104 @@ void composite_planes(int width, int height, std::span<const std::uint8_t> index
     }
 }
 
+void brush_strokes::add(const rect& clip, const brush_stroke& s) {
+    if (batches.empty() || batches.back().clip != clip)
+        batches.push_back({clip, static_cast<std::uint32_t>(strokes.size()), 0});
+    strokes.push_back(s);
+    ++batches.back().count;
+}
+
+namespace {
+
+/// The unit of `w.units` pixel (`x`, `y`) is in, row-major, or -1 outside them.
+std::ptrdiff_t unit_of(const world_brushes& w, int k, int x, int y) {
+    const int ux = x / k - w.units.x, uy = y / k - w.units.y;
+    if (ux < 0 || uy < 0 || ux >= w.units.w || uy >= w.units.h)
+        return -1;
+    const auto u = static_cast<std::size_t>(uy) * static_cast<std::size_t>(w.units.w) +
+                   static_cast<std::size_t>(ux);
+    return u < w.colours.size() ? static_cast<std::ptrdiff_t>(u) : -1;
+}
+
+} // namespace
+
+void resolve_world_pixel(const plane_refs& planes, int pixels_per_unit, const world_brushes& w,
+                         std::size_t at) {
+    const int k = std::max(1, pixels_per_unit);
+    if (planes.width <= 0 ||
+        at >= static_cast<std::size_t>(planes.width) * static_cast<std::size_t>(planes.height) ||
+        !open_pixel(planes.marks[at], planes.rgba + at * 4))
+        return;
+    const auto across = static_cast<std::size_t>(planes.width);
+    const auto u = unit_of(w, k, static_cast<int>(at % across), static_cast<int>(at / across));
+    if (u >= 0 && w.colours[static_cast<std::size_t>(u)] != 0)
+        planes.index[at] = w.colours[static_cast<std::size_t>(u)];
+    planes.marks[at] = 1;
+}
+
+void resolve_world(const plane_refs& planes, int pixels_per_unit, const world_brushes& w) {
+    const int k = std::max(1, pixels_per_unit);
+    const int x0 = std::max(0, w.units.x * k), y0 = std::max(0, w.units.y * k);
+    const int x1 = std::min(planes.width, (w.units.x + w.units.w) * k);
+    const int y1 = std::min(planes.height, (w.units.y + w.units.h) * k);
+    for (int y = y0; y < y1; ++y)
+        for (int x = x0; x < x1; ++x) {
+            const auto at = static_cast<std::size_t>(y) * static_cast<std::size_t>(planes.width) +
+                            static_cast<std::size_t>(x);
+            if (!open_pixel(planes.marks[at], planes.rgba + at * 4))
+                continue;
+            const auto u = unit_of(w, k, x, y);
+            if (u >= 0 && w.colours[static_cast<std::size_t>(u)] != 0)
+                planes.index[at] = w.colours[static_cast<std::size_t>(u)];
+            planes.marks[at] = 1;
+        }
+}
+
+void replay_effects(const plane_refs& planes, int pixels_per_unit, const effect_brushes& e) {
+    const int k = std::max(1, pixels_per_unit);
+    const int units_w = planes.width / k, units_h = planes.height / k;
+    // (As the two-plane renderer's put_unit: the block of the unit, its index by the pen, marked.)
+    const auto put_unit = [&](int ux, int uy, const pen& p) {
+        if (ux < 0 || ux >= units_w || uy < 0 || uy >= units_h)
+            return;
+        for (int y = uy * k; y < (uy + 1) * k; ++y)
+            for (int x = ux * k; x < (ux + 1) * k; ++x) {
+                const auto i =
+                    static_cast<std::size_t>(y) * static_cast<std::size_t>(planes.width) +
+                    static_cast<std::size_t>(x);
+                auto& dst = planes.index[i];
+                switch (p.op) {
+                case color_op::replace:
+                    dst = p.color;
+                    break;
+                case color_op::bit_and:
+                    dst &= p.color;
+                    break;
+                case color_op::bit_or:
+                    dst |= p.color;
+                    break;
+                case color_op::bit_xor:
+                    dst ^= p.color;
+                    break;
+                }
+                planes.marks[i] = 1;
+            }
+    };
+    for (const auto& c : e.calls) {
+        const auto& v = c.v;
+        if (!c.line) {
+            if (!v.cuts(c.x0, c.y0))
+                put_unit(c.x0 + v.origin_x, c.y0 + v.origin_y, c.p);
+            continue;
+        }
+        raster::line(c.x0 + v.origin_x, c.y0 + v.origin_y, c.x1 + v.origin_x, c.y1 + v.origin_y,
+                     [&](int x, int y) {
+                         if (!v.cuts(x - v.origin_x, y - v.origin_y))
+                             put_unit(x, y, c.p);
+                     });
+    }
+}
+
 void execute_software(const frame& f, content::image& out) {
     if (f.picture) {
         out = *f.picture;
@@ -177,10 +275,15 @@ void execute_software(const frame& f, content::image& out) {
     std::vector<std::uint8_t> index(f.under.index.begin(), f.under.index.end());
     std::vector<std::uint8_t> marks(f.under.marks.begin(), f.under.marks.end());
     std::vector<std::uint8_t> rgba(f.under.rgba.begin(), f.under.rgba.end());
+    const auto pixels = static_cast<std::size_t>(std::max(0, f.width)) *
+                        static_cast<std::size_t>(std::max(0, f.height));
+    const bool whole =
+        index.size() >= pixels && marks.size() >= pixels && rgba.size() >= pixels * 4;
+    const plane_refs planes{index.data(), marks.data(), rgba.data(), f.width, f.height};
+    if (f.world && whole)
+        resolve_world(planes, f.pixels_per_unit, *f.world);
     if (f.meshes) {
-        const auto pixels = static_cast<std::size_t>(std::max(0, f.width)) *
-                            static_cast<std::size_t>(std::max(0, f.height));
-        if (index.size() < pixels || marks.size() < pixels || rgba.size() < pixels * 4)
+        if (!whole)
             return composite_planes(f.width, f.height, index, marks, rgba, f.palette, out);
         content::image layer;
         f.meshes->paint_into(layer);
@@ -189,7 +292,9 @@ void execute_software(const frame& f, content::image& out) {
                 layer, f.meshes_at, f.width, [&](std::size_t at, int, const std::uint8_t* c) {
                     blend_into(index[at], marks[at], &rgba[at * 4], c, f.meshes_palette);
                 });
-        merge_over({index.data(), marks.data(), rgba.data(), f.width, f.height}, f);
+        if (f.effects)
+            replay_effects(planes, f.pixels_per_unit, *f.effects);
+        merge_over(planes, f);
     }
     composite_planes(f.width, f.height, index, marks, rgba, f.palette, out);
 }
@@ -207,6 +312,17 @@ void draw_layer_passes(const frame& f) {
 
 void renderer::place_layer(const view& v, int x, int y, int w, int h, mesh_layer& layer) {
     draw_sprite_scaled(v, x, y, w, h, layer.picture());
+}
+
+void renderer::keep_world(world_brushes& w) {
+    for (int y = 0; y < w.units.h; ++y)
+        for (int x = 0; x < w.units.w; ++x) {
+            const auto u = static_cast<std::size_t>(y) * static_cast<std::size_t>(w.units.w) +
+                           static_cast<std::size_t>(x);
+            if (u < w.open.size() && u < w.colours.size() && w.open[u] && w.colours[u] != 0)
+                fill_rect({}, {w.colours[u], color_op::replace},
+                          {w.units.x + x, w.units.y + y, 1, 1});
+        }
 }
 
 frame renderer::describe_frame() {

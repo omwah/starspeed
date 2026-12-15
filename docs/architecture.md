@@ -201,6 +201,44 @@ colour there (the same but where something of the lamp's own colour lies over it
 lamp's middle, or a lamp is smaller than a pixel). A pixel a pass draws fully clear (a texture's clear texel) also
 covers what an earlier pass drew there, where the read back left that pixel as it was.
 
+The world's brushes are drawn by the executor too, where the renderer keeps them (it does while it keeps layers for
+the executor: `renderer::keeps_brushes`; the default path and the software path never do, and draw exactly as before).
+The combat screen's sky and dust (`combat_screen::draw_sky`) are then drawn on the cockpit's picture as ever and also
+told as strokes (`render::brush_stroke`: from one unit's middle to another's, a unit thick, in a palette entry, 20
+bytes) at their finer places; `cockpit_compositor::show` shows each unit of the view that still holds what the brushes
+left as it was before them, and gives the renderer the brushes (`renderer::keep_world`, a `render::world_brushes`),
+which leaves those units' pixels open (mark 0, colour wholly clear: a state no drawing leaves) and keeps the colour
+each takes on the processor. The executor sends the strokes (only when they changed) and draws them on a target of
+the picture's size (brush.vert and brush.frag: each pixel covered by as much of the stroke as falls on it, a box
+filter, so that a stroke whose ends lie on the units' middles covers its units' pixels wholly and no other), cut to the
+view; `compose.frag` shows an open pixel in its index's colour with the strokes laid over it, under the meshes. So the
+under planes no longer change as the stars and the dust move, and only the strokes are sent for them (in The Long
+Ebb's cockpit some 250 strokes, 5 kB, where the view's rows were sent before). The effects of blows (`hit_effects`'
+flashes and sparks, `burst_effects`' bursts and the death burst) are offered through the effects' brush
+(`renderer::keep_effect`): while a layer is kept and nothing but effects is over it yet, each dot and line is kept
+(`render::effect_brushes`: the call, for the processor, and a stroke moved to the blow's finer place; a row of dots one
+stroke) and the executor draws the strokes on a second target laid over the meshes and under the over planes; a sprite
+of the pack's art is drawn at once, and what follows it too. Wherever a frame is made whole on the processor (the
+software executor, the renderer's own picture, a read of the page, a frame the executor refuses), the open pixels take
+their colours (`render::resolve_world`) and the effects' calls are drawn (`render::replay_effects`) where they lie in
+the frame's order, which is the picture drawn at once byte for byte (the frame tests compare every picture of the
+packs' runs so).
+
+The finer places are for drawing only, and pure functions of what the fight already holds: a star's and a speck's
+place is the projection's three sums divided once in double precision (`flight::project_point_fine`, rounded to
+256ths of a unit) where the whole-number projection rounds the depth to whole units and divides in steps of the focal
+length's 256ths, so that at the cockpit's focal length a star moved in steps of some three units; the dust is moved by
+the eye's whole units (`flight::dust::advance`), and is drawn as far the other way as the eye is past the place it was
+last moved about (in 256ths of a unit, from the wide world's place of the eye); a blow's flash and a burst's parts are
+drawn at their places divided the same way. No simulated value reads them, and the default path draws the whole places
+as before. Where the executor's picture differs from the software executor's for them: the strokes lie at the finer
+places, a unit thick at the picture's pixels with their edges shared by coverage, slanting lines as lines and not as a
+unit's steps, and overlapping strokes blended where the processor's last one covers; a stroke is cut to its view but
+shows only on the pixels left open (a unit drawn on after the brushes, as a beam over a star, hides it in both, but a
+unit drawn after them in the colour they left there is taken as theirs); and the brushes are looked up in the frame's
+palette. The tests compare every other pixel byte for byte, and the brushes' own by what they draw: on the units'
+middles the same as the software's, finer the light moved by the fraction and kept, a streak along its line.
+
 Mods are written for a version of the mod interface, which each names (`api`); the
 [modding guide](modding/README.md#what-stays-the-same) says what stays the same through a version. A manifest can name
 the kinds `plugin` and `static` too: the files of such a mod are layered like a data mod's; the program does not run

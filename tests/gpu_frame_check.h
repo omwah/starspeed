@@ -11,6 +11,7 @@
 
 #include <SDL3/SDL.h>
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
@@ -90,6 +91,8 @@ struct frame_difference {
     std::size_t blended = 0;  ///< pixels the GPU blended a colour on
     int worst_blended = 0;    ///< the largest difference of a channel on them
     std::size_t beyond = 0;   ///< of them, those beyond the tolerance
+    std::size_t brushed = 0;  ///< pixels the brushes may differ on (not compared)
+    std::size_t brushed_differ = 0; ///< of them, those that differ
     bool ok() const { return same_size && inexact == 0 && beyond == 0; }
     std::string told() const {
         if (!same_size)
@@ -104,7 +107,8 @@ struct frame_difference {
 inline frame_difference compare_frame_pictures(const content::image& made,
                                                const content::image& truth,
                                                const std::vector<std::uint32_t>& blended_at,
-                                               int tolerance = 2) {
+                                               int tolerance = 2,
+                                               const std::vector<std::uint32_t>& brushed_at = {}) {
     frame_difference d;
     if (made.width != truth.width || made.height != truth.height ||
         made.pixels.size() != truth.pixels.size() || made.pixels.size() % 4 != 0) {
@@ -116,11 +120,17 @@ inline frame_difference compare_frame_pictures(const content::image& made,
     for (const auto at : blended_at)
         if (at < pixels)
             masked[at] = 1;
+    for (const auto at : brushed_at)
+        if (at < pixels)
+            masked[at] = 2;
     for (std::size_t i = 0; i < pixels; ++i) {
         int most = 0;
         for (std::size_t c = 0; c < 4; ++c)
             most = std::max(most, std::abs(int{made.pixels[i * 4 + c]} - int{truth.pixels[i * 4 + c]}));
-        if (masked[i]) {
+        if (masked[i] == 2) {
+            ++d.brushed;
+            d.brushed_differ += most != 0 ? 1 : 0;
+        } else if (masked[i]) {
             ++d.blended;
             d.worst_blended = std::max(d.worst_blended, most);
             if (most > tolerance)
@@ -162,6 +172,88 @@ inline std::vector<std::uint32_t> glow_pixels(const render::frame& f) {
                 }
         }
     return out;
+}
+
+/// The pixels (row-major, of a picture `f.width` across) where the brushes a frame keeps may make
+/// the GPU's picture differ from the software executor's: where the processor paints them (each
+/// open unit of the world's brushes that takes a colour, each unit the effects' calls draw) and
+/// where a GPU draws their strokes at their finer places (each stroke's square, a pixel more each
+/// way, cut to its window). Everywhere else the two pictures are to be the same byte for byte.
+inline std::vector<std::uint32_t> brush_pixels(const render::frame& f) {
+    std::vector<std::uint32_t> out;
+    if (f.width <= 0 || f.height <= 0)
+        return out;
+    const int k = std::max(1, f.pixels_per_unit);
+    std::vector<std::uint8_t> mask(
+        static_cast<std::size_t>(f.width) * static_cast<std::size_t>(f.height), 0);
+    const auto mark = [&](int x, int y) {
+        if (x >= 0 && y >= 0 && x < f.width && y < f.height)
+            mask[static_cast<std::size_t>(y) * static_cast<std::size_t>(f.width) +
+                 static_cast<std::size_t>(x)] = 1;
+    };
+    const auto strokes = [&](const render::brush_strokes& list) {
+        for (const auto& b : list.batches)
+            for (std::uint32_t n = b.first; n < b.first + b.count && n < list.strokes.size(); ++n) {
+                const auto& s = list.strokes[n];
+                const float half = 0.5f * static_cast<float>(k) + 1.0f;
+                const int x0 = static_cast<int>(std::floor(std::min(s.x0, s.x1) * k - half));
+                const int x1 = static_cast<int>(std::ceil(std::max(s.x0, s.x1) * k + half));
+                const int y0 = static_cast<int>(std::floor(std::min(s.y0, s.y1) * k - half));
+                const int y1 = static_cast<int>(std::ceil(std::max(s.y0, s.y1) * k + half));
+                for (int y = std::max(y0, b.clip.y * k); y <= y1 && y < (b.clip.y + b.clip.h) * k;
+                     ++y)
+                    for (int x = std::max(x0, b.clip.x * k);
+                         x <= x1 && x < (b.clip.x + b.clip.w) * k; ++x)
+                        mark(x, y);
+            }
+    };
+    if (f.world) {
+        const auto& w = *f.world;
+        strokes(w.strokes);
+        for (int y = 0; y < w.units.h; ++y)
+            for (int x = 0; x < w.units.w; ++x) {
+                const auto u = static_cast<std::size_t>(y) * static_cast<std::size_t>(w.units.w) +
+                               static_cast<std::size_t>(x);
+                if (u < w.open.size() && w.open[u] && w.colours[u] != 0)
+                    for (int py = 0; py < k; ++py)
+                        for (int px = 0; px < k; ++px)
+                            mark((w.units.x + x) * k + px, (w.units.y + y) * k + py);
+            }
+    }
+    if (f.effects) {
+        strokes(f.effects->strokes);
+        const auto pixels = mask.size();
+        std::vector<std::uint8_t> index(pixels, 0), marks(pixels, 0), rgba(pixels * 4, 0);
+        render::replay_effects({index.data(), marks.data(), rgba.data(), f.width, f.height}, k,
+                               *f.effects);
+        for (std::size_t i = 0; i < pixels; ++i)
+            if (marks[i])
+                mask[i] = 1;
+    }
+    for (std::size_t i = 0; i < mask.size(); ++i)
+        if (mask[i])
+            out.push_back(static_cast<std::uint32_t>(i));
+    return out;
+}
+
+/// How the brushes came out: the summed light (red + green + blue) of the GPU's picture and of the
+/// software executor's over `pixels`, to compare how much of them each drew.
+struct brush_light {
+    std::uint64_t made = 0, truth = 0;
+};
+inline brush_light light_over(const content::image& made, const content::image& truth,
+                              const std::vector<std::uint32_t>& pixels) {
+    brush_light l;
+    for (const auto at : pixels) {
+        const auto i = static_cast<std::size_t>(at) * 4;
+        if (i + 3 >= made.pixels.size() || i + 3 >= truth.pixels.size())
+            continue;
+        for (std::size_t c = 0; c < 3; ++c) {
+            l.made += made.pixels[i + c];
+            l.truth += truth.pixels[i + c];
+        }
+    }
+    return l;
 }
 
 /// The device, the executor, and a way to read what they made.

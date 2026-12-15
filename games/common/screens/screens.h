@@ -1723,6 +1723,8 @@ private:
     /// eye that looks.
     void draw_sky(const flight::attitude& look, flight::dust& dust, int left, int top, int w, int h,
                   int focal);
+    void draw_sky_original(const flight::attitude& look, flight::dust& dust, int left, int top,
+                           int w, int h, int focal);
     /// Moves the dust by how far the eye has gone since the last frame; with `glide`, also by the
     /// distance the ship's speed covers along its heading (for the frames in which the ship's
     /// object stands still).
@@ -1740,6 +1742,9 @@ private:
     int sky_entry_count_ = 0, dust_entry_count_ = 0;
     int dust_eye_ = -1;            ///< whose movement the dust last followed
     std::array<int, 3> dust_at_{}; ///< where that eye was
+    /// The renderer of the picture being drawn keeps the world's brushes for a GPU: the sky and
+    /// the dust are told to it as strokes too (`cockpit_compositor::begin_world`).
+    bool brushes_kept_ = false;
     int dust_launches_ = 0;        ///< how many times a craft's dust has been scattered
     void move_stars(bool glide = false); ///< the stars' step of one game frame, by what the flown
                                          ///< craft has turned and its speed

@@ -38,7 +38,7 @@ TEST(long_ebb_frames, the_practice_fight_and_its_views_come_out_the_same_from_th
     SKIP_WITHOUT_LARGE_FILES();
     // (As tools/picture_hashes.sh flies it: the tug under thrust and turning, a key at tick 30.)
     const auto keys = practice_fight_keys;
-    int layered = 0, over = 0, blends = 0, carried = 0;
+    int layered = 0, over = 0, blends = 0, carried = 0, worlds = 0;
     for (const char* key : {static_cast<const char*>(nullptr), "key:f2", "key:n", "key:tab"}) {
         SCOPED_TRACE(key ? key : "cockpit");
         checked_run c("frames_fight", game_dir);
@@ -57,13 +57,16 @@ TEST(long_ebb_frames, the_practice_fight_and_its_views_come_out_the_same_from_th
         over += c.log.with_over;
         blends += c.log.with_blends;
         carried += c.log.carried;
+        worlds += c.log.worlds;
     }
     // (The frames had meshes, things drawn over them, soft letters waiting on what is under them,
-    // and frames carried into the next picture: each way through the over planes was taken.)
+    // and frames carried into the next picture: each way through the over planes was taken. The
+    // cockpit's and the cinematic view's frames had the world's brushes kept.)
     EXPECT_GT(layered, 50);
     EXPECT_GT(over, 50);
     EXPECT_GT(blends, 0);
     EXPECT_GT(carried, 25);
+    EXPECT_GT(worlds, 100);
 }
 
 TEST(long_ebb_frames, the_example_packs_recordings_come_out_the_same_from_their_frames) {

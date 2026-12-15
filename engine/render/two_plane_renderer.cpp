@@ -142,7 +142,7 @@ void two_plane_renderer::destroy_page(page_id id) {
 
 void two_plane_renderer::clear(page_id id, color_index color) {
     // (All of the screen is written: what was kept under it is of no more use.)
-    if (keeping(id))
+    if (holding(id))
         discard();
     auto& pg = page(id);
     std::fill(pg.index.begin(), pg.index.end(), color);
@@ -194,7 +194,7 @@ void two_plane_renderer::set_palette(int first, std::span<const content::rgb> co
 }
 
 color_index two_plane_renderer::get_pixel(page_id id, int x, int y) const {
-    if (keeping(id))
+    if (holding(id))
         const_cast<two_plane_renderer*>(this)->settle();
     const auto& pg = page(id);
     if (x < 0 || x >= pg.units_w || y < 0 || y >= pg.units_h)
@@ -266,6 +266,10 @@ void two_plane_renderer::blend_pixel(page_data& pg, int x, int y, const std::uin
 }
 
 void two_plane_renderer::blend_at(page_data& pg, std::size_t i, int y, const std::uint8_t* c) {
+    // (A pixel left open for the world's brushes is painted first: the colour is laid on what
+    // they show there.)
+    if (world_ && !kept_ && &pg == pages_[0].get())
+        resolve_world_pixel(refs(pg), k_, world_brushes_, i);
     if (!pg.covers.empty()) {
         // (Over a kept layer: a colour partly clear over a pixel that holds nothing of its own
         // waits for what is under it.)
@@ -283,7 +287,7 @@ void two_plane_renderer::blend_at(page_data& pg, std::size_t i, int y, const std
 
 void two_plane_renderer::plot(const view& v, const pen& p, int x, int y) {
     // (A pen that is not `replace` reads what is under it.)
-    if (p.op != color_op::replace && keeping(v.page))
+    if (p.op != color_op::replace && holding(v.page))
         settle();
     auto& pg = page(v.page);
     if (!v.cuts(x, y))
@@ -291,7 +295,7 @@ void two_plane_renderer::plot(const view& v, const pen& p, int x, int y) {
 }
 
 void two_plane_renderer::line(const view& v, const pen& p, int x0, int y0, int x1, int y1) {
-    if (p.op != color_op::replace && keeping(v.page))
+    if (p.op != color_op::replace && holding(v.page))
         settle();
     auto& pg = page(v.page);
     raster::line(x0 + v.origin_x, y0 + v.origin_y, x1 + v.origin_x, y1 + v.origin_y,
@@ -326,7 +330,7 @@ void two_plane_renderer::fill_spans(const view& v, color_index color, int y0, in
 }
 
 void two_plane_renderer::fill_rect(const view& v, const pen& p, const rect& r) {
-    if (p.op != color_op::replace && keeping(v.page))
+    if (p.op != color_op::replace && holding(v.page))
         settle();
     auto& pg = page(v.page);
     for (int y = 0; y < r.h; ++y)
@@ -350,6 +354,9 @@ void two_plane_renderer::replace_color(const view& v, const rect& r, color_index
             }
         }
     };
+    // (What the world's brushes and the effects kept show is known once they are painted.)
+    if (v.page == 0 && (world_ || !effects_.empty()))
+        settle();
     if (keeping(v.page)) {
         // (A pixel of the over planes that holds nothing of its own changes only where what is
         // under it shows the colour and no mesh covers it: the frame is made whole first then.)
@@ -376,7 +383,7 @@ void two_plane_renderer::replace_color(const view& v, const rect& r, color_index
 
 void two_plane_renderer::copy_rect(const view& src, int sx, int sy, int w, int h, const view& dst,
                                    int dx, int dy) {
-    if (keeping(src.page))
+    if (holding(src.page))
         settle();
     const auto& s = page(src.page);
     auto& d = page(dst.page);
@@ -544,14 +551,14 @@ int two_plane_renderer::text_width(const content::font& font, std::string_view t
 }
 
 frame_planes two_plane_renderer::planes(page_id id) const {
-    if (keeping(id))
+    if (holding(id))
         const_cast<two_plane_renderer*>(this)->settle();
     const auto& pg = page(id);
     return {pg.width, pg.height, pg.index, pg.indexed, pg.rgba, palette_};
 }
 
 void two_plane_renderer::restore(const frame_planes& planes, page_id id) {
-    if (keeping(id))
+    if (holding(id))
         settle();
     page_data from;
     from.width = planes.width;
@@ -567,17 +574,17 @@ void two_plane_renderer::restore(const frame_planes& planes, page_id id) {
 }
 
 std::span<const std::uint8_t> two_plane_renderer::indices(page_id id) const {
-    if (keeping(id))
+    if (holding(id))
         const_cast<two_plane_renderer*>(this)->settle();
     return page(id).index;
 }
 std::span<const std::uint8_t> two_plane_renderer::marks(page_id id) const {
-    if (keeping(id))
+    if (holding(id))
         const_cast<two_plane_renderer*>(this)->settle();
     return page(id).indexed;
 }
 std::span<const std::uint8_t> two_plane_renderer::colours(page_id id) const {
-    if (keeping(id))
+    if (holding(id))
         const_cast<two_plane_renderer*>(this)->settle();
     return page(id).rgba;
 }
@@ -591,7 +598,7 @@ void two_plane_renderer::set_layers_kept(bool kept) {
 void two_plane_renderer::place_layer(const view& given, int x, int y, int w, int h,
                                      mesh_layer& layer) {
     // (One layer a frame is kept: one put in after it makes the frame whole first.)
-    settle();
+    settle_layer();
     if (!keep_layers_ || given.page != 0 || layer.width() <= 0 || layer.height() <= 0 ||
         w * k_ != layer.width() || h * k_ != layer.height()) {
         draw_sprite_scaled(given, x, y, w, h, layer.picture());
@@ -643,6 +650,8 @@ frame two_plane_renderer::describe_frame() {
     f.width = screen.width;
     f.height = screen.height;
     f.palette = palette_;
+    f.pixels_per_unit = k_;
+    f.world = world_ ? &world_brushes_ : nullptr;
     if (!kept_) {
         f.under = {screen.index, screen.indexed, screen.rgba};
         return f;
@@ -656,12 +665,31 @@ frame two_plane_renderer::describe_frame() {
     f.blends = blends_;
     f.over_top = screen.cover_top;
     f.over_bottom = screen.cover_bottom;
+    f.effects = effects_.empty() ? nullptr : &effects_;
     return f;
 }
 
+void two_plane_renderer::resolve_world_now() {
+    if (!world_)
+        return;
+    world_ = false;
+    auto& pg = kept_ ? *under_ : page(0);
+    resolve_world(refs(pg), k_, world_brushes_);
+    world_brushes_.clear();
+}
+
 void two_plane_renderer::settle() {
+    if (!kept_) {
+        resolve_world_now();
+        return;
+    }
+    settle_layer();
+}
+
+void two_plane_renderer::settle_layer() {
     if (!kept_)
         return;
+    resolve_world_now();
     const auto described = describe_frame();
     auto& under = *under_;
     {
@@ -674,16 +702,20 @@ void two_plane_renderer::settle() {
                                             layer_palette_);
                              });
     }
-    merge_over(
-        {under.index.data(), under.indexed.data(), under.rgba.data(), under.width, under.height},
-        described);
+    if (!effects_.empty())
+        replay_effects(refs(under), k_, effects_);
+    merge_over(refs(under), described);
     kept_ = false;
     std::swap(pages_[0], under_);
     spare_ = std::move(under_);
     blends_.clear();
+    effects_.clear();
 }
 
 void two_plane_renderer::discard() {
+    world_ = false;
+    world_brushes_.clear();
+    effects_.clear();
     if (!kept_)
         return;
     kept_ = false;
@@ -691,6 +723,104 @@ void two_plane_renderer::discard() {
     spare_ = std::move(under_);
     blends_.clear();
     layer_.start(0, 0);
+}
+
+void two_plane_renderer::set_brushes_kept(bool kept) {
+    if (!kept)
+        settle();
+    keep_brushes_ = kept;
+}
+
+void two_plane_renderer::keep_world(world_brushes& w) {
+    // (One world a frame, put in before the layer: one put in after it is drawn at once.)
+    if (!keeps_brushes() || kept_) {
+        renderer::keep_world(w);
+        return;
+    }
+    resolve_world_now();
+    auto& pg = page(0);
+    bool any = false;
+    for (int y = 0; y < w.units.h; ++y)
+        for (int x = 0; x < w.units.w; ++x) {
+            const auto u = static_cast<std::size_t>(y) * static_cast<std::size_t>(w.units.w) +
+                           static_cast<std::size_t>(x);
+            if (u >= w.open.size() || u >= w.colours.size() || !w.open[u])
+                continue;
+            const int ux = w.units.x + x, uy = w.units.y + y;
+            if (ux < 0 || ux >= pg.units_w || uy < 0 || uy >= pg.units_h)
+                continue;
+            // (A pixel is left open only where it shows its index and its colour is clear, as a
+            // clear screen leaves it: painted, it is then as it was but for its index.)
+            bool clear = true;
+            for (int py = uy * k_; py < (uy + 1) * k_ && clear; ++py)
+                for (int px = ux * k_; px < (ux + 1) * k_; ++px) {
+                    const auto i = at(px, py, pg.width);
+                    const auto* c = &pg.rgba[i * 4];
+                    if (!pg.indexed[i] || c[0] != 0 || c[1] != 0 || c[2] != 0 || c[3] != 0) {
+                        clear = false;
+                        break;
+                    }
+                }
+            if (!clear) {
+                if (w.colours[u] != 0)
+                    put_unit(pg, ux, uy, {w.colours[u], color_op::replace});
+                continue;
+            }
+            for (int py = uy * k_; py < (uy + 1) * k_; ++py)
+                std::fill_n(pg.indexed.begin() +
+                                static_cast<std::ptrdiff_t>(at(ux * k_, py, pg.width)),
+                            k_, std::uint8_t{0});
+            any = true;
+        }
+    if (!any)
+        return;
+    std::swap(world_brushes_, w);
+    world_ = true;
+}
+
+bool two_plane_renderer::keep_effect(const view& v, const pen& p, int x0, int y0, int x1, int y1,
+                                     bool line, int shift_x, int shift_y) {
+    if (!keeps_brushes() || !kept_ || v.page != 0 || p.op != color_op::replace)
+        return false;
+    // (Only while nothing but effects is over the layer: what is kept lies under all drawn after.)
+    const auto& over = page(0);
+    if (over.cover_top < over.cover_bottom || !blends_.empty())
+        return false;
+    // (A dot just right of the last dot or row of dots of its colour, in its view and at its
+    // shift, lengthens it into a row: as many units, one stroke.)
+    if (!line && !effects_.calls.empty() && !effects_.strokes.empty()) {
+        auto& last = effects_.calls.back();
+        auto& drawn = effects_.strokes.strokes.back();
+        const auto& u = last.v;
+        const bool same_view = u.page == v.page && u.origin_x == v.origin_x &&
+                               u.origin_y == v.origin_y && u.max_x == v.max_x &&
+                               u.max_y == v.max_y && u.skip_x == v.skip_x &&
+                               u.clip_lines == v.clip_lines;
+        const float sx =
+            static_cast<float>(x0 + v.origin_x) + 0.5f + static_cast<float>(shift_x) / 256.0f;
+        const float sy =
+            static_cast<float>(y0 + v.origin_y) + 0.5f + static_cast<float>(shift_y) / 256.0f;
+        if (same_view && last.p.color == p.color && last.p.op == p.op && last.y0 == y0 &&
+            last.y1 == y0 && last.x1 + 1 == x0 && last.x0 <= last.x1 && drawn.y0 == sy &&
+            drawn.y1 == sy && drawn.x1 + 1.0f == sx) {
+            last.line = true;
+            last.x1 = x0;
+            drawn.x1 = sx;
+            return true;
+        }
+    }
+    effects_.calls.push_back({v, p, x0, y0, x1, y1, line});
+    const view s = sized(v);
+    const rect clip{s.origin_x, s.origin_y, s.max_x + 1, s.max_y + 1};
+    const float dx = static_cast<float>(shift_x) / 256.0f;
+    const float dy = static_cast<float>(shift_y) / 256.0f;
+    const auto place = [](int n, int origin, float d) {
+        return static_cast<float>(n + origin) + 0.5f + d;
+    };
+    const int ex = line ? x1 : x0, ey = line ? y1 : y0;
+    effects_.strokes.add(clip, {place(x0, v.origin_x, dx), place(y0, v.origin_y, dy),
+                                place(ex, v.origin_x, dx), place(ey, v.origin_y, dy), p.color});
+    return true;
 }
 
 const content::image& two_plane_renderer::screen_image() {

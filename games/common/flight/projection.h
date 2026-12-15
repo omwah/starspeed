@@ -43,4 +43,22 @@ struct camera_point {
 /// the sums to keep their last bits: only the proportions between the three are used).
 camera_point camera_vector(const matrix& camera, std::int32_t dx, std::int32_t dy, std::int32_t dz);
 
+/// Where a point falls on the screen finer than a unit, for drawing alone: in 256ths of a unit
+/// from the view's middle.
+struct fine_point {
+    std::int32_t x = 0, y = 0;
+    bool in_front = false;
+};
+
+/// The place `project_point_wide` gives the point (dx, dy, dz) (relative to the camera, the game's
+/// axes, dz up, in any units: only the proportions of the camera's sums are used, so a point told
+/// in 256ths of a unit falls where the same point told in units does), without its whole-number
+/// steps: the same three sums, each kept whole, and one division of them in double precision,
+/// rounded to 256ths of a unit. The whole-number projections round the depth down to whole units
+/// and divide in steps of the focal length's 256ths; this is the place they round, so that the two
+/// lie within a few units of each other. A pure function of its whole-number arguments: nothing
+/// that is simulated reads it.
+fine_point project_point_fine(const matrix& camera, std::int64_t dx, std::int64_t dy,
+                              std::int64_t dz, int focal = 256, bool square_pixels = false);
+
 } // namespace starspeed::games::flight
