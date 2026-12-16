@@ -723,6 +723,10 @@ public:
         const std::string path = "clusters/" + std::to_string(number) + ".json";
         if (!files_.exists(path))
             return std::nullopt;
+        return read_cluster(path);
+    }
+    /// The cluster in the pack's file `path`, which is there.
+    core::result<content::cluster> read_cluster(const std::string& path) const {
         const auto file = files_.read(path);
         if (!file)
             return core::result<content::cluster>(std::unexpected(file.error()));
