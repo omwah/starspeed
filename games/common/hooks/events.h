@@ -19,9 +19,10 @@ namespace starspeed::games::hooks {
 
 /// What a handler of an event may do. Whatever its kind, an event told while a fight is on is heard
 /// as `in_fight`. A fight is on while the topmost cockpit holds one (`ui::screen::holds_a_fight`):
-/// from the first shot, or from the moment a meeting's fleet has decided to attack, until the fight
-/// has ended or the ship has left it; a practice fight is one from its start. A cockpit whose ships
-/// keep the peace holds none.
+/// from the first shot, or from the moment the attack is decided (a fleet's warning has started its
+/// countdown, or a meeting's fleet will engage), until the fight has ended, is called off (the ship
+/// stops in the countdown) or the ship has left it; a practice fight is one from its start. A
+/// cockpit whose ships keep the peace holds none.
 enum class event_kind {
     notice,      ///< tells: a handler may write variables and its store, and make requests
     cancellable, ///< `before_*`: a handler that sets `cancelled` stops what was about to happen

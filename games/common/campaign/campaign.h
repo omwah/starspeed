@@ -606,6 +606,10 @@ private:
     std::unique_ptr<ui::screen> screen_of_step(const hooks::flow_step& step, std::string& why);
     std::set<std::string>
         refused_screens_; ///< names a flow gave that no screen answers to, each told of once
+    /// The end of a fight is held, to be told once the escape's damage is drawn (see
+    /// `combat_screen::assets::hold_end_told`), and what tells it.
+    bool fight_end_held_ = false;
+    std::function<void()> held_fight_end_;
     std::set<std::string>
         missing_pictures_; ///< system pictures the layout asks for that are not there, told of once
     hooks::talk_actions& talk_service() const {

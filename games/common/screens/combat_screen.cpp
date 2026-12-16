@@ -404,6 +404,11 @@ void combat_screen::tell_of_hostilities() {
     }
 }
 
+void combat_screen::hold_end_told(bool hold) {
+    if (assets_.hold_end_told)
+        assets_.hold_end_told(hold);
+}
+
 bool combat_screen::holds_a_fight() const {
     if (fight_done_)
         return false;
@@ -412,7 +417,9 @@ bool combat_screen::holds_a_fight() const {
     // (An attack decided: a warning or a meeting that engages at a frame of its own.)
     if ((warning_ || open_meeting_ || warp_meeting_) && warning_plan_.engage_at >= 0)
         return true;
-    return armed_ && (hostile_ || sim_->status().phase >= 2);
+    // (Phase 1 is the countdown the fleet's warning starts: the attack is decided, and only the
+    // ship's stopping calls it off, back to phase 0.)
+    return armed_ && (hostile_ || sim_->status().phase >= 1);
 }
 
 void combat_screen::end_fight() {
@@ -2207,10 +2214,12 @@ screen_action combat_screen::step(screen_context& ctx) {
             banner_clock_ = banner_seconds * 15;
         } else {
             palette_.restore(ctx.renderer);
+            hold_end_told(emergency);
             end_fight();
             auto next = emergency ? assets_.on_emergency(sim_->status().phase == 2, *ship_,
                                                          missiles_, rng_, *this)
                                   : assets_.on_spindrive(*ship_, missiles_);
+            hold_end_told(false);
             if (next)
                 return screen_action::replace(std::move(next));
             if (!drive_hits_.empty())
@@ -2226,10 +2235,12 @@ screen_action combat_screen::step(screen_context& ctx) {
         if (drive_trap_springs())
             return screen_action::none();
         palette_.restore(ctx.renderer);
+        hold_end_told(emergency);
         end_fight();
         auto next = emergency ? assets_.on_emergency(sim_->status().phase == 2, *ship_, missiles_,
                                                      rng_, *this)
                               : assets_.on_spindrive(*ship_, missiles_);
+        hold_end_told(false);
         if (next)
             return screen_action::replace(std::move(next));
         if (!drive_hits_.empty())

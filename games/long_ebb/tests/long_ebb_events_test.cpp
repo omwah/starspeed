@@ -1,6 +1,7 @@
 // The events a script hears in the Long Ebb as the launcher runs it, and what it asks for: a fight
 // goes the same whether a script hears it or not, what is asked for in a fight waits for a cockpit
 // with no fight on, and the screens are told of.
+#include "games/common/combat/ship_shape.h"
 #include "games/long_ebb/tests/long_ebb_frames.h"
 #include "games/long_ebb/tests/long_ebb_pilot.h"
 #include "games/long_ebb/tests/long_ebb_play.h"
@@ -367,6 +368,184 @@ TEST(long_ebb_events, nothing_asked_for_opens_over_the_chart_a_fights_cockpit_op
     EXPECT_EQ(std::vector<std::string>(names.end() - 2, names.end()),
               (std::vector<std::string>{"cockpit", "chart"}));
     EXPECT_EQ(f.run.host->requests()->openings().size(), 1u) << "it waits for the fight's end";
+}
+
+} // namespace long_ebb_tests
+
+namespace long_ebb_tests {
+namespace {
+
+/// Tries to draw as the pause menu opens, and asks for a chart there.
+constexpr const char* pauses_in_the_countdown = R"(
+    local ss = starspeed
+    ss.on("screen_opened", function(e)
+        if e.name == "pause_menu" then
+            ss.vars.set("paused", 1)
+            ss.vars.set("drew_on_pause", pcall(ss.random, 10) and 1 or 0)
+            ss.screen.open("chart")
+        end
+    end)
+)";
+
+/// What the countdown at Anvil showed.
+struct countdown_seen {
+    std::vector<std::uint64_t> pictures;
+    std::uint64_t stream = 0;
+    bool fight_in_countdown = false, fight_after_stop = true;
+    std::size_t waiting_in_countdown = 0;
+    std::vector<std::string> on_display_in_countdown, on_display_after_stop;
+    std::int64_t paused = 0, drew_on_pause = -1;
+};
+
+/// Flies to Anvil (the Orrow, who have no treaty), and moves off in the cockpit there, so that the
+/// fleet warns the tug off and counts down; pauses and goes on in the countdown; then lets the
+/// throttle go, so that the tug stops and the countdown is called off.
+countdown_seen countdown_at_anvil(const std::string& name, bool listening) {
+    countdown_seen seen;
+    const auto root = test_files::temp_root() / ("starspeed_events_countdown_" + name);
+    play game(("starspeed_events_countdown_saves_" + name).c_str());
+    if (listening)
+        game.run.more_mods.push_back(script_mod(root, pauses_in_the_countdown));
+    EXPECT_TRUE(game.begin());
+    EXPECT_TRUE(game.fly_to(3));
+    for (int i = 0; i < 400 && !game.at_rest(); ++i)
+        game.walk->run_ticks(5);
+    auto* const cockpit =
+        dynamic_cast<games::screens::combat_screen*>(game.run.session->screens().top());
+    EXPECT_NE(cockpit, nullptr);
+    if (!cockpit)
+        return seen;
+    const auto picture = [&] { seen.pictures.push_back(fnv(game.run.session->draw())); };
+    game.walk->feed(key("key:w", true));
+    for (int t = 0; t < 300 && cockpit->sim().status().phase != 1; ++t)
+        game.walk->tick();
+    EXPECT_EQ(cockpit->sim().status().phase, 1) << "the fleet warns the tug off";
+    picture();
+    // The pause menu, over the countdown, and back.
+    game.walk->feed(key("key:escape", true));
+    game.walk->tick();
+    game.walk->feed(key("key:escape", false));
+    game.walk->run_ticks(10);
+    seen.fight_in_countdown = game.run.host->requests()->fight_on();
+    seen.waiting_in_countdown = game.run.host->requests()->openings().size();
+    seen.on_display_in_countdown = game.run.session->screens().names();
+    picture();
+    game.walk->feed(key("key:escape", true));
+    game.walk->tick();
+    game.walk->feed(key("key:escape", false));
+    for (int t = 0; t < 12; ++t) {
+        game.walk->run_ticks(1);
+        picture();
+    }
+    seen.stream = game.run.host->random().state();
+    // The throttle let go: the tug stops, and the fleet calls the countdown off.
+    game.walk->feed(key("key:w", false));
+    for (int t = 0; t < 400 && cockpit->sim().status().phase != 0; ++t)
+        game.walk->tick();
+    game.walk->run_ticks(2);
+    seen.fight_after_stop = game.run.host->requests()->fight_on();
+    seen.on_display_after_stop = game.run.session->screens().names();
+    seen.paused = game.var("mod.listener.paused");
+    seen.drew_on_pause = listening ? game.var("mod.listener.drew_on_pause") : -1;
+    std::filesystem::remove_all(root);
+    return seen;
+}
+
+} // namespace
+
+TEST(long_ebb_events, the_countdown_after_a_fleets_warning_is_a_fight) {
+    SKIP_WITHOUT_LARGE_FILES();
+    const auto plain = countdown_at_anvil("plain", false);
+    const auto heard = countdown_at_anvil("heard", true);
+    EXPECT_EQ(heard.paused, 1) << "the pause menu was opened in the countdown";
+    EXPECT_TRUE(heard.fight_in_countdown) << "the countdown is a fight";
+    EXPECT_EQ(heard.drew_on_pause, 0) << "the handler drew no number";
+    EXPECT_EQ(heard.waiting_in_countdown, 1u) << "what it asked for waits";
+    EXPECT_EQ(heard.on_display_in_countdown.back(), "pause_menu");
+    EXPECT_EQ(std::ranges::count(heard.on_display_in_countdown, "chart"),
+              std::ranges::count(plain.on_display_in_countdown, "chart"))
+        << "no chart is opened over the countdown";
+    EXPECT_EQ(plain.pictures, heard.pictures);
+    EXPECT_EQ(plain.stream, heard.stream) << "the fight goes the same with the listener";
+    // Stopped, the tug is at peace with the fleet again: what was asked is opened.
+    EXPECT_FALSE(heard.fight_after_stop);
+    EXPECT_EQ(heard.on_display_after_stop.back(), "chart");
+    EXPECT_EQ(plain.on_display_after_stop.back(), "cockpit");
+}
+
+} // namespace long_ebb_tests
+
+namespace long_ebb_tests {
+namespace {
+
+/// Draws as the fight ends, as much as it likes.
+constexpr const char* draws_at_the_end = R"(
+    local ss = starspeed
+    ss.on("fight_ended", function()
+        for i = 1, 20 do pcall(ss.random, 100) end
+        ss.vars.set("ended", 1)
+        ss.vars.set("escape_cost_seen", ss.vars.get("escape_cost"))
+    end)
+)";
+
+/// Flies to Shepherd, where the Orrow's fleet opens fire, and escapes the fight by the emergency
+/// spindrive (a system chosen on the chart over the fight, Return with an Alt held); the ship as
+/// its ten hits of the escape leave it. With the listener, the escape's cost as its handler of the
+/// fight's end saw it, against the cost before the escape, goes to `seen`.
+std::string escape_by_the_emergency_drive(const std::string& name, bool listening,
+                                          std::pair<std::int64_t, std::int64_t>* seen = nullptr) {
+    const auto root = test_files::temp_root() / ("starspeed_events_emergency_" + name);
+    play game(("starspeed_events_emergency_saves_" + name).c_str());
+    if (listening)
+        game.run.more_mods.push_back(script_mod(root, draws_at_the_end));
+    EXPECT_TRUE(game.begin());
+    EXPECT_TRUE(game.fly_to(5));
+    auto screen = game.run.game->make_combat(3, 2);
+    auto* const cockpit = dynamic_cast<games::screens::combat_screen*>(screen.get());
+    EXPECT_NE(cockpit, nullptr);
+    if (!cockpit)
+        return {};
+    auto& stack = game.run.session->screens();
+    while (!stack.empty())
+        stack.pop();
+    stack.push(std::move(screen));
+    game.walk->run_ticks(60);
+    EXPECT_TRUE(cockpit->holds_a_fight());
+    EXPECT_TRUE(press(*game.walk, "key:n"));
+    auto* const map = dynamic_cast<games::screens::starmap_screen*>(stack.top());
+    EXPECT_NE(map, nullptr) << "the chart over the fight";
+    if (!map)
+        return {};
+    EXPECT_TRUE(map->select(game.system(6)));
+    const auto cost_before = game.var("escape_cost");
+    game.walk->feed(key("key:left_alt", true));
+    game.walk->run_ticks(1);
+    press(*game.walk, "key:return");
+    game.walk->feed(key("key:left_alt", false));
+    game.walk->run_ticks(10);
+    if (listening) {
+        EXPECT_EQ(game.var("mod.listener.ended"), 1) << "the end was told";
+        if (seen)
+            *seen = {cost_before, game.var("mod.listener.escape_cost_seen")};
+    }
+    std::filesystem::remove_all(root);
+    const auto* const ship = cockpit->ship_model().declared();
+    EXPECT_NE(ship, nullptr);
+    return ship ? games::combat::write_ship(*ship) : std::string();
+}
+
+} // namespace
+
+TEST(long_ebb_events, the_emergency_drives_damage_is_the_same_whatever_the_fights_end_draws) {
+    SKIP_WITHOUT_LARGE_FILES();
+    const auto plain = escape_by_the_emergency_drive("plain", false);
+    std::pair<std::int64_t, std::int64_t> cost;
+    const auto heard = escape_by_the_emergency_drive("heard", true, &cost);
+    ASSERT_FALSE(plain.empty());
+    EXPECT_EQ(plain, heard) << "the parts the escape breaks are the same with the listener";
+    // (The tug's plating takes the Long Ebb's ten hits whatever is drawn: that the escape is done
+    // before its end is told, whose handlers may draw, is seen by what the escape costs.)
+    EXPECT_EQ(cost.second, cost.first + 6) << "the escape, its damage drawn, came before the end";
 }
 
 } // namespace long_ebb_tests

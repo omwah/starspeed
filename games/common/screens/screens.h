@@ -954,6 +954,10 @@ public:
                                               core::rng&, combat_screen&)>
             on_emergency; ///< returns the next screen, or null having asked this cockpit to show
                           ///< the hits
+        /// Held (true) as the cockpit ends a fight to escape it by the emergency spindrive, and let
+        /// go (false) once `on_emergency` has drawn the escape's damage: the end of the fight is
+        /// told then, so that the damage is the fight's whatever the end's handlers draw.
+        std::function<void(bool hold)> hold_end_told;
         /// The plain spindrive out of a fight (no damage): the ship it leaves with and the missiles in
         /// the store; and what it says when the enemy is still fighting.
         std::function<std::unique_ptr<screen>(const combat::ship_model&, int missiles)>
@@ -1265,9 +1269,10 @@ public:
     /// (What a script asked for is opened only over a cockpit with no fight on, as a page is.)
     bool takes_requests() const override { return can_pause() && !holds_a_fight(); }
     /// A fight is on from the first shot (the ships of another species have turned on the ship, or
-    /// it on them), or from the moment a meeting's fleet has decided to attack (a warning or a
-    /// meeting with a frame it engages at), until it has ended; a practice fight is one from its
-    /// start. A cockpit whose ships keep the peace, or an empty one, holds none.
+    /// it on them), or from the moment the attack is decided (a fleet's warning has started its
+    /// countdown, or a meeting has a frame it engages at), until it has ended or is called off; a
+    /// practice fight is one from its start. A cockpit whose ships keep the peace, or an empty one,
+    /// holds none.
     bool holds_a_fight() const override;
     bool is_a_cockpit() const override { return true; }
     screen_action open_page(screen_context& ctx, std::unique_ptr<screen> page) override;
@@ -1675,6 +1680,7 @@ private:
     void tell_of_hostilities(); ///< calls `on_hostilities` once there has been shooting
     bool armed_ = false;        ///< it was made with ships that may fight (`on_hostilities` given)
     bool hostile_ = false;      ///< there has been shooting (`on_hostilities` was called)
+    void hold_end_told(bool hold); ///< `assets::hold_end_told`, where it is given
     bool fight_done_ = false;   ///< the fight has ended (or the cockpit given up its ship)
     void settle_win();     ///< in a cockpit that stays: takes stock of a win as soon as it is one
     bool over_ = false;

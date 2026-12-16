@@ -132,8 +132,8 @@ What a handler may do depends on what it hears:
 
 - `before_encounter` can be called off (`cancelled`).
 - A fight is on from the first shot (another species' ships have turned on the ship, or it on them), or from the
-  moment a meeting's fleet has decided to attack (a fleet met on a journey that will engage), until the fight has
-  ended, for as long as its cockpit is the latest the ship is in (a cockpit the ship has left for another, still
+  moment the attack is decided (a fleet has warned the ship off and counts down, or a fleet met on a journey will
+  engage), until the fight has ended or is called off (the ship stops before the countdown runs out), for as long as its cockpit is the latest the ship is in (a cockpit the ship has left for another, still
   under the chart, holds none); a practice fight is one from its start. A cockpit whose ships keep the peace (the
   ships of a station the ship has come to, a fleet that lets it pass) is no fight. While a fight is on, whatever is
   told is told while the fight is on: `fight_started` always, and any other event told meanwhile (the pause menu or
