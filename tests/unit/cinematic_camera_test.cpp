@@ -11,6 +11,7 @@
 #include <cstdlib>
 #include <gtest/gtest.h>
 #include <limits>
+#include <random>
 #include <vector>
 
 namespace {
@@ -1327,14 +1328,15 @@ bool inside_any(const wide::vec& place, const std::vector<body_case>& bodies) {
 }
 
 /// The eye the camera makes for a fixed view at `at` (whole units, the ship's axes), with the
-/// bodies about, and the view's `avoid_hulls` as given.
-wide::vec eye_with(const std::vector<body_case>& bodies, cinematic_point at, bool avoid = true) {
+/// bodies about, and the view's `avoid_hulls` as given (the ship at `ship`).
+wide::vec eye_with(const std::vector<body_case>& bodies, cinematic_point at, bool avoid = true,
+                   const wide::vec& ship = ship_at) {
     auto view = make_view(at);
     view.avoid_hulls = avoid;
     cinematic_camera camera;
     camera.reset(view, 0);
     const auto hulls = hulls_of(bodies);
-    auto s = snap(0);
+    auto s = snap(0, ship);
     s.hulls = hulls;
     camera.step(s);
     return camera.eye().at;
@@ -1407,9 +1409,9 @@ TEST(CinematicCamera, AvoidHullsTakesACameraOutOfAnotherBodyTowardsTheShip) {
     EXPECT_LT(line_gap(eye, start, ship_at, t), 0.5); // on the line to the ship...
     EXPECT_GT(t, 0.0);                                // ...towards it...
     // ...and it stops just outside the wall's near face (1800 units to the right), by the
-    // clearance of 4 units.
+    // clearance of 4 units and 2 more.
     EXPECT_LE(eye.x, ship_at.x + 1796 * 256);
-    EXPECT_GE(eye.x, ship_at.x + 1795 * 256);
+    EXPECT_GE(eye.x, ship_at.x + 1793 * 256);
 }
 
 TEST(CinematicCamera, AvoidHullsGoesOutwardsWhenTheLineToTheShipIsBlocked) {
@@ -1424,6 +1426,404 @@ TEST(CinematicCamera, AvoidHullsGoesOutwardsWhenTheLineToTheShipIsBlocked) {
                              std::pow(double(eye.y) - bodies[1].at.y, 2) +
                              std::pow(double(eye.z) - bodies[1].at.z, 2));
     EXPECT_GE(d, 3000.0 * 256);
+}
+
+namespace {
+/// A ship (a box 200 units on a side) 2 units under a wall as large as a station (20,000 units
+/// across and high), with the ship's own box at `ship`.
+std::vector<body_case> ship_under_a_wall(const wide::vec& ship) {
+    std::vector<body_case> bodies;
+    bodies.push_back(make_body({box(-100, -100, -100, 200, 200, 200)}, ship, true));
+    bodies.push_back(make_body({box(-10000, -10000, 102, 20000, 20000, 20000)}, ship_at, false));
+    return bodies;
+}
+
+double units_apart(const wide::vec& a, const wide::vec& b) {
+    return std::sqrt(std::pow(double(a.x) - b.x, 2) + std::pow(double(a.y) - b.y, 2) +
+                     std::pow(double(a.z) - b.z, 2)) /
+           256;
+}
+
+/// How far (units) `eye` is out along the ship's own axes from the middle of a ship at `ship`
+/// turned `facing`: the largest of the three; a ship's box 200 units on a side and the clearance
+/// of 4 units leave the camera out of it where this is at least 104.
+double out_along_axes(const wide::vec& eye, const wide::vec& ship,
+                      const wide::mat& facing = wide::identity()) {
+    const auto local = wide::unrotate(facing, wide::vec64{std::int64_t{eye.x} - ship.x,
+                                                          std::int64_t{eye.y} - ship.y,
+                                                          std::int64_t{eye.z} - ship.z});
+    return std::max(
+               {std::abs(double(local.x)), std::abs(double(local.y)), std::abs(double(local.z))}) /
+           256;
+}
+} // namespace
+
+TEST(CinematicCamera, AvoidHullsFindsAFreePlaceNearAShipThatIsAgainstAWall) {
+    // The camera is behind and above the ship, in the wall; the line to the ship leaves the wall
+    // only inside the ship's own box (the wall is 2 units over it, within the clearance). It is
+    // not taken out through the wall (20,000 units) nor beyond it: it is put on the ship's side of
+    // the wall, as far from the ship as the view has it and no further than that and the ship's
+    // size, with nothing between it and the ship.
+    const auto bodies = ship_under_a_wall(ship_at);
+    const auto eye = eye_with(bodies, {0, -200, 1000});
+    EXPECT_FALSE(inside_any(eye, bodies));
+    EXPECT_LE(eye.z, ship_at.z + 98 * 256) << "under the wall, with the ship";
+    EXPECT_LE(units_apart(eye, ship_at), 1020.0 + 200.0);
+    EXPECT_GE(out_along_axes(eye, ship_at), 104.0) << "out of the ship's own box";
+}
+
+TEST(CinematicCamera, AvoidHullsMovesTheCameraWithAShipThatSlidesAlongAWall) {
+    // The ship slides along under the wall, 3 units a step: the camera keeps to it, moving as
+    // much as the ship does, never in either hull.
+    wide::vec last{};
+    for (int step = 0; step < 60; ++step) {
+        const auto ship = plus_units(ship_at, 0, 3 * step, 0);
+        const auto bodies = ship_under_a_wall(ship);
+        const auto eye = eye_with(bodies, {0, -200, 1000}, true, ship);
+        EXPECT_FALSE(inside_any(eye, bodies)) << step;
+        EXPECT_LE(units_apart(eye, ship), 1220.0) << step;
+        if (step > 0) {
+            EXPECT_LE(units_apart(eye, last), 3.0 + 1.0) << step;
+        }
+        last = eye;
+    }
+}
+
+namespace {
+/// A fixed view's camera stepped tick by tick about a ship (a box 200 units on a side) at
+/// `ship`, turned `facing`, beside a wall (a box of `wall`, unturned, from the test's ship place).
+struct walled_camera {
+    explicit walled_camera(cinematic_point at) {
+        auto view = make_view(at);
+        view.avoid_hulls = true;
+        camera.reset(view, 0);
+    }
+    wide::vec step(const wide::vec& ship, const wide::mat& facing, const combat::hit_box& wall,
+                   std::vector<combat::hit_box> own = {box(-100, -100, -100, 200, 200, 200)},
+                   std::vector<camera_hull> more = {}) {
+        own_boxes = std::move(own);
+        wall_boxes = {wall};
+        own_shape = wide::shape_of(own_boxes, 0);
+        wall_shape = wide::shape_of(wall_boxes, 0);
+        hulls = {camera_hull{ship, facing, &own_shape, 0, true},
+                 camera_hull{wall_at, wide::identity(), &wall_shape, 0, false}};
+        hulls.insert(hulls.end(), more.begin(), more.end());
+        auto s = snap(tick++, ship, facing);
+        s.hulls = hulls;
+        camera.step(s);
+        return camera.eye().at;
+    }
+    cinematic_camera camera;
+    int tick = 0;
+    wide::vec wall_at = ship_at; ///< where the wall's boxes are measured from
+    std::vector<combat::hit_box> own_boxes, wall_boxes;
+    wide::shape own_shape, wall_shape;
+    std::vector<camera_hull> hulls;
+};
+
+/// A turn of `degrees` about the up axis, as a heading.
+wide::mat yawed(double degrees) {
+    return wide::from_angles(
+        static_cast<std::uint32_t>(std::llround(degrees / 360.0 * 4294967296.0)), 0, 0);
+}
+
+/// The wall 2 units over the ship's box (at the test's ship place): 20,000 units on a side.
+const combat::hit_box wall_over = box(-10000, -10000, 102, 20000, 20000, 20000);
+} // namespace
+
+TEST(CinematicCamera, AvoidHullsPutsTheCameraOutAlongTheShipsOwnAxesHoweverItIsTurned) {
+    // Under the wall, the view's place above and behind the ship is in it: the camera is put out
+    // behind the ship (its own -y), level, whatever its heading; a way rounded to the world's
+    // axes would put it out 20 to 45 degrees off that.
+    for (const double heading : {0.0, 20.0, 37.0, 60.0, 143.0}) {
+        walled_camera c({0, -200, 1000});
+        const auto facing = yawed(heading);
+        const auto eye = c.step(ship_at, facing, wall_over);
+        const double dx = (double(eye.x) - ship_at.x) / 256, dy = (double(eye.y) - ship_at.y) / 256,
+                     dz = (double(eye.z) - ship_at.z) / 256;
+        // The ship's behind in the world: its -y turned by the heading (+x is to the right).
+        const auto back = wide::rotate(facing, wide::vec64{0, -(std::int64_t{1} << 30), 0});
+        const double bx = double(back.x) / 1073741824.0, by = double(back.y) / 1073741824.0;
+        const double across = std::sqrt(dx * dx + dy * dy);
+        ASSERT_GT(across, 100.0) << heading;
+        const double off = std::acos(std::clamp((dx * bx + dy * by) / across, -1.0, 1.0)) * 180.0 /
+                           3.14159265358979;
+        EXPECT_LT(off, 1.0) << heading << " degrees: out " << off << " degrees from behind";
+        EXPECT_LE(dz, 98.0) << heading;
+        EXPECT_GE(out_along_axes(eye, ship_at, facing), 104.0) << heading;
+    }
+}
+
+TEST(CinematicCamera, AvoidHullsTurnsTheCameraWithAShipThatTurnsUnderAWall) {
+    // The ship turns slowly through 60 degrees under the wall, half a degree a step: the camera
+    // goes round with it, a step of about the arc of half a degree at its distance (9 units).
+    walled_camera c({0, -200, 1000});
+    wide::vec last{};
+    double most = 0;
+    for (int step = 0; step <= 120; ++step) {
+        const auto eye = c.step(ship_at, yawed(step * 0.5), wall_over);
+        if (step > 0)
+            most = std::max(most, units_apart(eye, last));
+        last = eye;
+    }
+    EXPECT_LT(most, 12.0);
+}
+
+TEST(CinematicCamera, AvoidHullsKeepsTheCameraStillAsAShipRocksAgainstAWall) {
+    // The ship rocks up and down by a unit a step against the wall over it (from 2 units under it
+    // to 3 units over its clearance, so that the line to the view's place leaves the wall now
+    // outside the ship's own hull, now inside it): the camera moves a few units a step, and does
+    // not go to and fro between the wall over the ship and the place behind it.
+    walled_camera c({0, -200, 1000});
+    const combat::hit_box wall = box(-10000, -10000, 108, 20000, 20000, 20000);
+    const std::array<int, 8> rocking{0, 1, 2, 3, 2, 1, 0, -1};
+    wide::vec last{};
+    double most = 0;
+    for (int step = 0; step < 80; ++step) {
+        const auto ship = plus_units(ship_at, 0, 0, rocking[static_cast<std::size_t>(step) % 8]);
+        const auto eye = c.step(ship, wide::identity(), wall);
+        if (step > 0) {
+            most = std::max(most, units_apart(eye, last));
+        }
+        last = eye;
+    }
+    EXPECT_LT(most, 12.0);
+}
+
+TEST(CinematicCamera, AvoidHullsTakesTheCameraAsideAsAShipFliesNoseFirstIntoAWall) {
+    // A view ahead of the ship and above (as a bow's), and a wall ahead: the ship flies at it 2
+    // units a step until it is against it. The camera, pulled in to the wall, goes aside as the
+    // ship comes up to it, a little at each step (no step more than a tenth of the ship's length,
+    // 20 units, beyond its own 2), and is never in the wall or the ship; once the ship's hull
+    // meets the wall the way the camera was on is shut, and it cuts once to another.
+    walled_camera c({0, 1500, 300});
+    const combat::hit_box wall = box(-10000, 1000, -10000, 20000, 20000, 20000);
+    wide::vec last{};
+    int long_steps = 0;
+    for (int step = 0; step < 450; ++step) {
+        const int y = std::min(2 * step, 1000 - 100 - 6);
+        const auto ship = plus_units(ship_at, 0, y, 0);
+        const auto eye = c.step(ship, wide::identity(), wall);
+        const double wy = (double(eye.y) - ship_at.y) / 256;
+        EXPECT_LE(wy, 996.0) << step << ": out of the wall";
+        EXPECT_GE(out_along_axes(eye, ship), 104.0) << step << ": out of the ship";
+        if (step > 0)
+            long_steps += units_apart(eye, last) > 2.0 + 20.0;
+        last = eye;
+    }
+    EXPECT_LE(long_steps, 1);
+}
+
+TEST(CinematicCamera, AvoidHullsForgetsTheWayAboutTheShipWhenTheViewIsChosenAgain) {
+    // A camera that has been put out about a ship (behind it and to its right, for a view there)
+    // and then chosen again (for a view behind) stands as a new one does: it does not keep to the
+    // way it took before.
+    walled_camera used({300, -300, 1000});
+    for (int step = 0; step < 30; ++step)
+        used.step(plus_units(ship_at, 0, 0, step % 3), yawed(step), wall_over);
+    auto view = make_view({0, -200, 1000});
+    view.avoid_hulls = true;
+    used.camera.reset(view, 0);
+    used.tick = 0;
+    walled_camera fresh({0, -200, 1000});
+    EXPECT_EQ(used.step(ship_at, yawed(37), wall_over), fresh.step(ship_at, yawed(37), wall_over));
+}
+
+TEST(CinematicCamera, AvoidHullsLeavesTheCameraOutOfAHullBeyondTheSearchAboutTheShip) {
+    // The ship (a box 200 units on a side) is wrapped on every side, 3 units off, by a hull 380
+    // units thick, and a sphere of 100 units stands 580 units behind it: the view's place is in
+    // the ship and every way out is a march through the wrapping, which can end beyond the reach
+    // the free place is searched in. The camera still ends out of every hull given.
+    std::vector<body_case> bodies;
+    bodies.push_back(make_body({box(-100, -100, -100, 200, 200, 200)}, ship_at, true));
+    const int o = 103, t = 380, l = 3000;
+    bodies.push_back(
+        make_body({box(o, -l, -l, t, 2 * l, 2 * l), box(-o - t, -l, -l, t, 2 * l, 2 * l),
+                   box(-l, o, -l, 2 * l, t, 2 * l), box(-l, -o - t, -l, 2 * l, t, 2 * l),
+                   box(-l, -l, o, 2 * l, 2 * l, t), box(-l, -l, -o - t, 2 * l, 2 * l, t)},
+                  ship_at, false));
+    bodies.push_back(make_body({}, plus_units(ship_at, 0, -580, 0), false, false, 100));
+    const auto eye = eye_with(bodies, {0, -110, 20});
+    EXPECT_FALSE(inside_any(eye, bodies))
+        << (double(eye.x) - ship_at.x) / 256 << " " << (double(eye.y) - ship_at.y) / 256 << " "
+        << (double(eye.z) - ship_at.z) / 256;
+}
+
+TEST(CinematicCamera, AvoidHullsKeepsTheCameraOutOfEveryHullAndNearTheShipForManyShipsAndViews) {
+    // Ships of one or two boxes, turning, rolling and flying past a few boxes and another body,
+    // each with a fixed view, an orbit, a fly-by, a drift or a chase about it (a fixed set of
+    // cases, whole numbers from a fixed seed), half of them about the middle of the world and half
+    // near its edge, every fourth among hulls as large as a station's. At every step the camera is
+    // out of every box (near the edge too, where a place can lie beyond it before it is held in);
+    // and among the smaller hulls it is never further from the ship than the view's place has been
+    // in the last 200 steps and three times the ship's size (the furthest a free place about it
+    // can be, out through what is against it).
+    std::mt19937 rng(20261216);
+    const auto pick = [&](int low, int high) {
+        return low + static_cast<int>(rng() % static_cast<std::uint32_t>(high - low + 1));
+    };
+    int beyond = 0, inside = 0;
+    // (Half of them about the middle of the world, and half 1,500 units in from its edge on two
+    // axes, where a place the camera is taken to can lie beyond the edge before it is held in.)
+    const std::int32_t edge = (std::int32_t{1} << 30) + (std::int32_t{1} << 29) - 1500 * 256;
+    for (int run = 0; run < 3000; ++run) {
+        const wide::vec origin = run % 2 == 0 ? ship_at : wide::vec{edge, ship_at.y, edge};
+        auto view = make_view({pick(-2000, 2000), pick(-2000, 2000), pick(-1500, 1500)});
+        switch (pick(0, 4)) {
+        case 1:
+            view.motion.kind = cinematic_motion_kind::orbit;
+            view.motion.degrees_per_second = pick(-180, 180) | 1;
+            break;
+        case 2:
+            view.motion.kind = cinematic_motion_kind::flyby;
+            view.motion.ahead = pick(-3000, 3000);
+            view.motion.side = pick(-800, 800);
+            view.motion.up = pick(-800, 800);
+            view.motion.replace_beyond = pick(500, 6000);
+            break;
+        case 3:
+            view.motion.kind = cinematic_motion_kind::drift;
+            view.motion.to = {pick(-2000, 2000), pick(-2000, 2000), pick(-2000, 2000)};
+            view.motion.seconds = pick(1, 4);
+            break;
+        case 4:
+            view.motion.kind = cinematic_motion_kind::chase;
+            break;
+        default:
+            break;
+        }
+        view.avoid_hulls = true;
+        auto open_view = view;
+        open_view.avoid_hulls = false;
+        cinematic_camera camera, open;
+        camera.reset(view, 0);
+        open.reset(open_view, 0);
+        const int half = pick(5, 200);
+        std::vector<combat::hit_box> own{box(-half, -half, -half, 2 * half, 2 * half, 2 * half)};
+        if (pick(0, 9) < 4)
+            own = {box(-half / 2, -2 * half, -half / 3, half, 4 * half, 2 * half / 3 + 1),
+                   box(-2 * half, -half / 5, -half / 8, 4 * half, 2 * half / 5 + 1, half / 4 + 1)};
+        const int most = run % 4 == 3 ? 20000 : 3000;
+        std::vector<combat::hit_box> boxes;
+        for (int i = pick(1, 6); i > 0; --i) {
+            // (Up to 20,000 units on a side for every fourth run: hulls as large as a station's.)
+            const int sx = pick(50, most), sy = pick(50, most), sz = pick(50, most);
+            boxes.push_back(box(pick(-6000, 6000) - sx / 2, pick(-2000, 20000) - sy / 2,
+                                pick(-6000, 6000) - sz / 2, sx, sy, sz));
+        }
+        const int other_half = pick(10, 300);
+        const std::vector<combat::hit_box> other{box(
+            -other_half, -other_half, -other_half, 2 * other_half, 2 * other_half, 2 * other_half)};
+        const auto own_shape = wide::shape_of(own, 0), boxes_shape = wide::shape_of(boxes, 0),
+                   other_shape = wide::shape_of(other, 0);
+        const int speed = pick(0, 300), heading = pick(-180, 180), pitch = pick(-60, 60),
+                  swing = pick(0, 120), rate = pick(5, 150);
+        const wide::vec other_at =
+            plus_units(origin, pick(-3000, 3000), pick(-1000, 15000), pick(-3000, 3000));
+        const double size = own_shape.bound / 256.0;
+        std::vector<double> view_far;
+        for (int step = 0; step < 300; ++step) {
+            const auto ship = plus_units(origin, 0, std::int64_t{speed} * step, 0);
+            const double turn = std::sin(step * rate / 1000.0);
+            const auto degrees = [](double d) {
+                return static_cast<std::uint32_t>(std::llround(d / 360.0 * 4294967296.0));
+            };
+            const auto facing =
+                wide::from_angles(degrees(heading + swing * turn),
+                                  degrees(pitch + swing * turn / 2), degrees(swing * turn * 0.3));
+            const std::vector<camera_hull> hulls{
+                camera_hull{ship, facing, &own_shape, 0, true},
+                camera_hull{origin, wide::identity(), &boxes_shape, 0, false},
+                camera_hull{other_at, wide::identity(), &other_shape, 0, false}};
+            auto s = snap(step, ship, facing);
+            s.hulls = hulls;
+            camera.step(s);
+            open.step(snap(step, ship, facing));
+            const auto eye = camera.eye().at, wanted = open.eye().at;
+            // Out of every box (the ship's own in its axes, the others as they stand).
+            const auto in_boxes = [&](const wide::shape& shape, const wide::vec& at,
+                                      const wide::mat& turned) {
+                const auto v = wide::unrotate(turned, wide::vec64{std::int64_t{eye.x} - at.x,
+                                                                  std::int64_t{eye.y} - at.y,
+                                                                  std::int64_t{eye.z} - at.z});
+                for (const auto& b : shape.boxes)
+                    if (std::abs(v.x - b.centre.x) < b.half.x &&
+                        std::abs(v.y - b.centre.y) < b.half.y &&
+                        std::abs(v.z - b.centre.z) < b.half.z)
+                        return true;
+                return false;
+            };
+            inside += in_boxes(own_shape, ship, facing) ||
+                      in_boxes(boxes_shape, origin, wide::identity()) ||
+                      in_boxes(other_shape, other_at, wide::identity());
+            view_far.push_back(units_apart(wanted, ship));
+            const auto from = view_far.size() > 200 ? view_far.end() - 200 : view_far.begin();
+            const double farthest = *std::max_element(from, view_far.end());
+            // (Among the large hulls the camera can have to be taken out beyond them all, the
+            // last of the ways out: this is for the others.)
+            beyond += most == 3000 && units_apart(eye, ship) > farthest + 3 * size + 8;
+        }
+    }
+    EXPECT_EQ(inside, 0);
+    EXPECT_EQ(beyond, 0) << "the camera never further out than the places the hulls give";
+}
+
+TEST(CinematicCamera, AvoidHullsKeepsToOneWayAboutTheShipWhileItServes) {
+    // Under the wall, the camera is put out behind the ship; a small box that comes and goes
+    // ahead of it on the way out behind and to the right makes that way, cut short, nearer to the
+    // view's place than straight behind by less than the ship's size, at every other step. The
+    // camera keeps to the way it took and does not move.
+    const std::vector<combat::hit_box> block{box(470, -520, -25, 50, 50, 50)};
+    const auto block_shape = wide::shape_of(block, 0);
+    const camera_hull blocker{ship_at, wide::identity(), &block_shape, 0, false};
+    walled_camera c({0, -200, 1000});
+    const std::vector<combat::hit_box> own{box(-100, -100, -100, 200, 200, 200)};
+    const auto first = c.step(ship_at, wide::identity(), wall_over, own);
+    double most = 0;
+    for (int step = 1; step < 40; ++step) {
+        const auto eye =
+            c.step(ship_at, wide::identity(), wall_over, own,
+                   step % 2 == 1 ? std::vector<camera_hull>{blocker} : std::vector<camera_hull>{});
+        most = std::max(most, units_apart(eye, first));
+    }
+    EXPECT_LT(most, 1.0);
+}
+
+TEST(CinematicCamera, AvoidHullsTakesTheCameraOutOfEveryBoxOfAShipWhoseBoxesOverlap) {
+    // The ship is two boxes that overlap, the second reaching on behind the first: out behind
+    // the ship, the way leaves the first box inside the second. The camera is still put out
+    // behind it, clear of both, and not along another way for want of a place clear of the ship.
+    walled_camera c({0, -200, 1000});
+    const std::vector<combat::hit_box> two{box(-100, -100, -100, 200, 200, 200),
+                                           box(-60, -300, -60, 120, 260, 120)};
+    const auto eye = c.step(ship_at, wide::identity(), wall_over, two);
+    EXPECT_EQ(eye.x, ship_at.x) << "straight behind";
+    EXPECT_LT(eye.y, ship_at.y - 304 * 256) << "clear of the second box";
+    EXPECT_LE(eye.z, ship_at.z + 98 * 256);
+}
+
+TEST(CinematicCamera, AvoidHullsIsNotMisledByASphereAtTheFarCornerOfTheWorld) {
+    // A small sphere at the far corner of the world, more than 3 * 10^9 fine units off (the
+    // square of that distance does not hold in 64 bits), changes nothing for a ship under a wall
+    // at the near corner (the camera, in the wall, is put just under it, on the line to the
+    // ship), nor for one against it.
+    const std::int32_t corner = std::int32_t{3} << 29;
+    const wide::vec near_corner{-corner + 30000 * 256, -corner + 30000 * 256,
+                                -corner + 30000 * 256};
+    for (const int under : {102, 600}) {
+        const combat::hit_box wall = box(-10000, -10000, under, 20000, 20000, 20000);
+        walled_camera alone({0, -200, 1000}), with({0, -200, 1000});
+        const auto moved_wall = [&](walled_camera& c, std::vector<camera_hull> more) {
+            c.wall_at = near_corner; // (the wall over the ship there)
+            return c.step(near_corner, wide::identity(), wall,
+                          {box(-100, -100, -100, 200, 200, 200)}, std::move(more));
+        };
+        const wide::vec far_corner{corner, corner, corner};
+        const auto a = moved_wall(alone, {});
+        const auto b =
+            moved_wall(with, {camera_hull{far_corner, wide::identity(), nullptr, 50, false}});
+        EXPECT_EQ(a, b) << under;
+    }
 }
 
 TEST(CinematicCamera, AvoidHullsKnowsATurnedBodyAndASphere) {

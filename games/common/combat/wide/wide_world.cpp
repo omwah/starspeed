@@ -520,6 +520,11 @@ vec64 wide_world::dock_mark(const body& ark, const dock_spec& dock) const {
             static_cast<i64>(ark.at.z) + off.z};
 }
 
+const shape* wide_world::scenery_hull(int index) const {
+    const auto found = extras_.find(index);
+    return found != extras_.end() && found->second.hull ? &*found->second.hull : nullptr;
+}
+
 bool wide_world::is_docked(int index) const {
     const auto found = extras_.find(index);
     return found != extras_.end() && found->second.docked;

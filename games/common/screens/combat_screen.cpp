@@ -3363,7 +3363,11 @@ void combat_screen::step_cinematic() {
                 b.category == 3 || b.category == 5 || (b.category == 8 && b.kind == 1);
             if (!own && !solid)
                 continue;
-            hulls.push_back({b.at, b.facing, &world.shape_of_body(i), b.radius, own});
+            // (A body of scenery is kept out of as the fight keeps ships out of it: its own hull
+            // boxes, or the sphere of its radius. Its model's number is no ship's, and the boxes
+            // `shape_of_body` gives for it are a ship's list's, or a cube of its radius.)
+            const auto* shape = b.category == 8 ? world.scenery_hull(i) : &world.shape_of_body(i);
+            hulls.push_back({b.at, b.facing, shape, b.radius, own});
         }
     now.hulls = hulls;
     // The hit shake: the strength of the blow now being shaken out, 0 to 256.

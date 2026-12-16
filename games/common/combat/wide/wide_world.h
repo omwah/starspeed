@@ -266,6 +266,10 @@ public:
     /// Whether the ship is docked at the body of scenery `index` now (it has met the terms of its
     /// `dock_spec` and has not left since).
     bool is_docked(int index) const;
+    /// The hull boxes of the body of scenery `index` as the fight keeps ships out of them (its
+    /// `scenery_spec::hull`, at its `hull_unit`), or none: a solid body of scenery without them is
+    /// the sphere of its radius. (Not `shape_of_body`, which is the boxes of a ship's model.)
+    const shape* scenery_hull(int index) const;
 
     // ---- sky -------------------------------------------------------------------------------
 

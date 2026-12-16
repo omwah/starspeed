@@ -6,6 +6,9 @@
 #include <cstdint>
 #include <cstdlib>
 #include <limits>
+#include <optional>
+#include <utility>
+#include <vector>
 
 namespace starspeed::games::screens {
 
@@ -339,8 +342,9 @@ i64 drift_ticks(cinematic_drift_end then, i64 elapsed, i64 total) {
 
 /// How far along the unit vector `dir` (Q30, world axes) from `p` the camera is out of every box
 /// of `h` (each grown by the clearance), counting from the first box it is in (the nearest way
-/// out); 0 if it is in none. At least 1 when it is in one.
-i64 way_out(const camera_hull& h, const vec64& p, const vec64& dir) {
+/// out; with `farthest`, the farthest of the boxes it is in); 0 if it is in none. At least 1 when
+/// it is in one.
+i64 way_out(const camera_hull& h, const vec64& p, const vec64& dir, bool farthest = false) {
     const vec64 v = unrotate(h.facing, minus(p, widen(h.at)));
     const vec64 d = unrotate(h.facing, dir);
     i64 best = 0;
@@ -367,12 +371,13 @@ i64 way_out(const camera_hull& h, const vec64& p, const vec64& dir) {
                 if (along[k] == 0)
                     continue;
                 const i64 room = along[k] > 0 ? half[k] - in[k] : half[k] + in[k];
-                const u64 way = mul_div(static_cast<u64>(room), u64{1} << 30,
-                                        static_cast<u64>(magnitude(along[k])));
+                // (In 64 bits where the room allows it, as `mul_div` would give it.)
+                const u64 r = static_cast<u64>(room), a = static_cast<u64>(magnitude(along[k]));
+                const u64 way = r < (u64{1} << 33) ? (r << 30) / a : mul_div(r, u64{1} << 30, a);
                 t = std::min(t, static_cast<i64>(std::min<u64>(way, u64{1} << 62)));
             }
             t = std::max<i64>(t == std::numeric_limits<i64>::max() ? 1 : t, 1);
-            best = best == 0 ? t : std::min(best, t);
+            best = best == 0 ? t : farthest ? std::max(best, t) : std::min(best, t);
         }
         return best;
     }
@@ -431,39 +436,388 @@ bool in_any(const vec64& p, const vec64& dir, std::span<const camera_hull> hulls
     return false;
 }
 
-/// The place the camera at `camera` is taken to so that it is out of every hull: along the line
-/// to `ship` until it is out of the hulls but the pilot's own, then, while it is still in any,
-/// along the line from `ship` outwards (`behind` if it is at `ship`), and if that does not do it
-/// either, out beyond them all; every place held within the world. If the world's edge puts what
-/// that gives back into a hull, the camera is marched the other way along the same line instead.
-/// Only a hull that holds the whole line through the camera within the world (a sphere larger than
-/// the world, say) leaves it in: it is then at the last place tried, inside, held within the world.
-vec64 kept_out(vec64 camera, const vec64& ship, const vec64& behind,
-               std::span<const camera_hull> hulls) {
+/// The size of a hull: the radius of the sphere about its middle that holds it (fine units).
+i64 size_of(const camera_hull& h) {
+    return h.shape != nullptr && !h.shape->boxes.empty()
+               ? h.shape->bound
+               : std::min<i64>(static_cast<i64>(h.radius) * 256, i64{1} << 31);
+}
+
+/// Where along the unit vector `dir` (Q30, world axes) from `p` the line first comes into a box of
+/// `h` (each grown by the clearance), in fine units: 0 if `p` is in one, and -1 if the line meets
+/// none ahead of it within `within` fine units.
+i64 way_in(const camera_hull& h, const vec64& p, const vec64& dir, i64 within) {
+    const vec64 v = unrotate(h.facing, minus(p, widen(h.at)));
+    // (A hull further off than that, by the sphere that holds it, is met nowhere within it.)
+    const i64 reach = size_of(h) + hull_clearance;
+    const i64 from_middle = length(v);
+    if (from_middle - reach > within)
+        return -1;
+    const vec64 d = unrotate(h.facing, dir);
+    if (h.shape == nullptr || h.shape->boxes.empty()) {
+        if (from_middle < reach)
+            return 0;
+        // Along v + t * d the sphere's near side is at -(v . d) - sqrt(r^2 - q^2), q the line's
+        // nearest distance from the middle (worked out by its length, not by squares that a place
+        // far off would overflow).
+        const i64 along = dot30(v, d);
+        if (along >= 0)
+            return -1;
+        const i64 q =
+            length({v.x - mul30(d.x, along), v.y - mul30(d.y, along), v.z - mul30(d.z, along)});
+        if (q >= reach)
+            return -1;
+        const i64 enter =
+            -along - static_cast<i64>(isqrt64(static_cast<u64>(reach * reach - q * q)));
+        return enter <= within ? std::max<i64>(0, enter) : -1;
+    }
+    i64 best = -1;
+    for (const auto& box : h.shape->boxes) {
+        vec64 w = minus(v, widen(box.centre));
+        // (First by the sphere that holds the box: a line that passes it, or meets it only behind
+        // `p` or beyond `within`, meets the box nowhere that counts.)
+        // (Squares in whole units, a unit over, so that they hold in 64 bits.)
+        const auto units = [](i64 v) { return magnitude(v) / 256 + 1; };
+        const i64 round =
+            units(box.half.x) + units(box.half.y) + units(box.half.z) + 2 * hull_clearance / 256;
+        const i64 ahead = -dot30(w, d);
+        if (ahead / 256 + round < 0 || ahead / 256 - round > within / 256)
+            continue;
+        const i64 px = (w.x + mul30(d.x, ahead)) / 256, py = (w.y + mul30(d.y, ahead)) / 256,
+                  pz = (w.z + mul30(d.z, ahead)) / 256;
+        if (px * px + py * py + pz * pz > round * round)
+            continue;
+        vec64 e = d;
+        if (box.turned) {
+            w = unrotate(box.turn, w);
+            e = unrotate(box.turn, e);
+        }
+        const std::array<i64, 3> half{static_cast<i64>(box.half.x) + hull_clearance,
+                                      static_cast<i64>(box.half.y) + hull_clearance,
+                                      static_cast<i64>(box.half.z) + hull_clearance};
+        const std::array<i64, 3> in{w.x, w.y, w.z}, along{e.x, e.y, e.z};
+        // (The slabs of the box: the line is in all three from `enter` to `leave`.)
+        i64 enter = 0, leave = std::numeric_limits<i64>::max();
+        bool misses = false;
+        for (std::size_t k = 0; k < 3 && !misses; ++k) {
+            if (along[k] == 0) {
+                misses = magnitude(in[k]) >= half[k];
+                continue;
+            }
+            // The distances to the near and the far face of the slab, along the line.
+            const auto at = [&](i64 face) {
+                const i64 gap = face - in[k];
+                // (In 64 bits where the gap allows it, as `mul_div` would give it.)
+                const u64 g = static_cast<u64>(magnitude(gap)),
+                          a = static_cast<u64>(magnitude(along[k]));
+                const u64 t = g < (u64{1} << 33) ? (g << 30) / a : mul_div(g, u64{1} << 30, a);
+                const i64 held_t = static_cast<i64>(std::min<u64>(t, u64{1} << 62));
+                return (gap < 0) != (along[k] < 0) ? -held_t : held_t;
+            };
+            const i64 a = at(-half[k]), b = at(half[k]);
+            enter = std::max(enter, std::min(a, b));
+            leave = std::min(leave, std::max(a, b));
+            misses = leave <= enter;
+        }
+        if (!misses && enter <= within && (best < 0 || enter < best))
+            best = enter;
+    }
+    return best;
+}
+
+/// How far along the unit vector `dir` from `p` (in it) the line is out of every box of `h`: the
+/// way out of the boxes it is in (the farthest of them), again while that leaves it in another
+/// (boxes that overlap), at most 64 times.
+i64 out_of(const camera_hull& h, const vec64& p, const vec64& dir) {
+    i64 t = 0;
+    for (int step = 0; step < 64; ++step) {
+        const vec64 at{p.x + mul30(dir.x, t), p.y + mul30(dir.y, t), p.z + mul30(dir.z, t)};
+        const i64 out = way_out(h, at, dir, true);
+        if (out == 0)
+            return t;
+        t += out + 1;
+    }
+    return t;
+}
+
+/// The nearest place to `wanted` about the ship when the line from the camera to the ship leaves
+/// the other hulls only in the pilot's own (the ship is against a hull), or never (it is in one),
+/// or comes near the pilot's own (see `kept_out`): out from the ship along the way to `wanted`
+/// (way 0) and each of the 26 ways of its own axes (straight, and between them, turned as the
+/// ship is; ways 1 to 26), the first place clear of every box of its own hull, then on along that
+/// way, while it is clear, as far as `wanted` is from the ship. A way is taken only where the
+/// place it first comes to clear of the ship is clear of every other hull too (nothing is between
+/// it and the ship); failing every such way, a way along which a march out of every hull within as
+/// far as `wanted` is (and twice the ship's size) gets out. Only the hulls whose bounding spheres
+/// come within that reach of the ship are searched, but every place found is checked against
+/// every hull. The nearest to `wanted` of the places found,
+/// the first of them in the order above where two are as near; but the way `way` taken at the step
+/// before, while it still gets out and is of the same kind and no more than the ship's size further
+/// from `wanted` than the nearest, or the nearest is only a crack (clear for less than a quarter of
+/// the ship's size beyond the ship): so that a ship that rocks against a wall does not make the
+/// camera go to and fro between two ways. `way` is then the way taken (-1: none, when no way gets
+/// out). With `line` false, way 0 is not tried.
+std::optional<vec64> free_near(const vec64& wanted, const vec64& ship,
+                               std::span<const camera_hull> all_hulls, int& way, bool line) {
+    const camera_hull* own = nullptr;
+    for (const auto& h : all_hulls)
+        if (h.own)
+            own = &h;
+    const mat axes = own != nullptr ? own->facing : identity();
+    const i64 own_size = own != nullptr ? size_of(*own) : 0;
+    const i64 distance = length(minus(wanted, ship));
+    std::array<vec64, 27> ways{};
+    std::array<bool, 27> given{};
+    if (line && !is_zero(minus(wanted, ship))) {
+        ways[0] = widen(unit30(minus(wanted, ship)));
+        given[0] = true;
+    }
+    std::size_t k = 1;
+    for (int x = -1; x <= 1; ++x)
+        for (int y = -1; y <= 1; ++y)
+            for (int z = -1; z <= 1; ++z)
+                if (x != 0 || y != 0 || z != 0) {
+                    // (The way in the ship's own axes, its parts whole Q30 units, turned into the
+                    // world's.)
+                    ways[k] = widen(
+                        unit30(rotate(axes, vec64{x * i64{one}, y * i64{one}, z * i64{one}})));
+                    given[k++] = true;
+                }
+    struct found_way {
+        vec64 at;
+        i64 off = 0;
+        bool seen = false, out = false;
+        i64 room = 0; ///< how far it is clear along the way beyond its first clear place
+    };
+    std::array<found_way, 27> found{};
+    // (Only the hulls that a place within that reach of the ship can be in or be stopped by.)
+    const i64 reach = distance + 2 * own_size + 2 * hull_clearance + 2;
+    std::vector<camera_hull> near_hulls;
+    for (const auto& h : all_hulls)
+        if (length(minus(widen(h.at), ship)) - size_of(h) - hull_clearance <= reach)
+            near_hulls.push_back(h);
+    const std::span<const camera_hull> hulls = near_hulls;
+    int best = -1;
+    std::array<bool, 27> blocked{};
+    // First the ways along which nothing is against the ship; only if none of them gets out, a
+    // march out through what is against it along the others.
+    for (int pass = 0; pass < 2 && best < 0; ++pass)
+        for (std::size_t i = 0; i < ways.size(); ++i) {
+            if (!given[i] || (pass == 1 && !blocked[i]))
+                continue;
+            const vec64& dir = ways[i];
+            // Clear of the ship's own hull first (of every box of it), then of the others.
+            i64 t = 1;
+            const bool seen = pass == 0;
+            if (own != nullptr)
+                t = out_of(*own, ship, dir) + 1;
+            const auto at = [&](i64 by) {
+                return held_in({ship.x + mul30(dir.x, by), ship.y + mul30(dir.y, by),
+                                ship.z + mul30(dir.z, by)});
+            };
+            vec64 place = at(t);
+            if (in_any(place, dir, hulls)) {
+                if (pass == 0) {
+                    blocked[i] = true;
+                    continue;
+                }
+                // (Something is against the ship that way: out through it, if it is thin.)
+                const auto marched_out = march(place, dir, hulls, false, distance + 2 * own_size);
+                if (!marched_out.out)
+                    continue;
+                place = marched_out.at;
+                t = length(minus(place, ship));
+            }
+            // On along the way as far as `wanted` is, up to the next hull.
+            i64 room = 0;
+            if (t < distance) {
+                room = distance - t;
+                for (const auto& h : hulls) {
+                    if (h.own)
+                        continue;
+                    // (Two units short of it, so that the rounding of a turned box's sides does
+                    // not put the place just inside it.)
+                    const i64 in = way_in(h, place, dir, room);
+                    if (in >= 0)
+                        room = std::min(room, in - 512);
+                }
+                if (room > 0) {
+                    const vec64 further = at(t + room);
+                    if (!in_any(further, dir, hulls))
+                        place = further;
+                }
+            }
+            // (Against every hull, not only those of the search: a march out through what is
+            // against the ship can end beyond its reach.)
+            if (in_any(place, dir, all_hulls))
+                continue;
+            found[i] = {place, length(minus(place, wanted)), seen, true, room};
+            if (best < 0 || found[i].off < found[static_cast<std::size_t>(best)].off)
+                best = static_cast<int>(i);
+        }
+    if (best < 0) {
+        way = -1;
+        return std::nullopt;
+    }
+    if (way >= 0 && way < static_cast<int>(found.size())) {
+        const auto& kept = found[static_cast<std::size_t>(way)];
+        const auto& b = found[static_cast<std::size_t>(best)];
+        // (Kept while it is no more than the ship's size worse; and a new way that is only a
+        // crack, clear for less than a quarter of the ship's size beyond the ship, does not take
+        // over from it.)
+        if (kept.out &&
+            ((kept.seen == b.seen && kept.off <= b.off + own_size) || b.room < own_size / 4))
+            best = way;
+    }
+    way = best;
+    return found[static_cast<std::size_t>(best)].at;
+}
+
+/// `p` moved along the line to `ship` out of every hull but the pilot's own, if that leaves it
+/// clear of them all (the pilot's own too); none if not.
+std::optional<vec64> towards_ship(const vec64& p, const vec64& ship,
+                                  std::span<const camera_hull> hulls, const vec64& behind) {
+    const vec64 to_ship = minus(ship, p);
+    if (is_zero(to_ship))
+        return std::nullopt;
+    const auto out = march(p, widen(unit30(to_ship)), hulls, true, length(to_ship));
+    if (out.out && !in_any(out.at, behind, hulls))
+        return out.at;
+    return std::nullopt;
+}
+
+/// The free place about the ship (`free_near`), keeping the way taken at the step before
+/// (`before`) while it serves; `way` is the way taken.
+std::optional<vec64> about_the_ship(const vec64& wanted, const vec64& ship,
+                                    std::span<const camera_hull> hulls, int& way, int before,
+                                    bool line) {
+    int chosen = before;
+    const auto near = free_near(wanted, ship, hulls, chosen, line);
+    if (near)
+        way = chosen;
+    return near;
+}
+
+/// The place the camera at `camera` is taken to so that it is out of every hull. Along the line
+/// from `ship` to it, to just short of where that line first comes into a hull but the pilot's
+/// own (so that nothing is between the camera and the ship). Where that place is clear of the
+/// pilot's own hull by less than the ship's size, it is taken that share of the way towards the
+/// nearest free place about the ship (`free_near`): none of it at the ship's size from the hull,
+/// all of it at the hull (times the share of the ship's size, or of the room between the ship's
+/// hull and the view's place where that is less, by which it was taken in: none where the view's
+/// place is only just in the other hull), so a ship that comes up against a wall with the camera
+/// between them takes it there smoothly and not in one step (where the straight way between the two
+/// grazes a hull, the place on it is moved towards the ship out of that hull, and failing that it
+/// is the free place). Where the line meets the other hull within the pilot's own (the ship is
+/// against it), or the camera is in the pilot's own hull only, it is taken out along the line from
+/// `ship` outwards, if that is no more than twice the ship's size and through no other hull; and
+/// where that is not so, the nearest free place about the ship. Where the ship is itself in a hull,
+/// the camera is first moved along the line to the ship until it is out of the hulls but the
+/// pilot's own. Failing all that, along the line from `ship` outwards with no limit (`behind` if it
+/// is at `ship`), through what is in the way, and if that does not do it either, out beyond them
+/// all; every place held within the world. If the world's edge puts what that gives back into a
+/// hull, the camera is marched the other way along the same line instead. Only a hull that holds
+/// the whole line through the camera within the world (a sphere larger than the world, say) leaves
+/// it in: it is then at the last place tried, inside, held within the world. `before` is the way
+/// about the ship of the step before, and `way` is given this step's (`about_the_ship`).
+vec64 put_out(vec64 camera, const vec64& ship, const vec64& behind,
+              std::span<const camera_hull> hulls, int& way, int before) {
     if (!in_any(camera, behind, hulls))
         return camera;
+    const vec64 wanted = camera;
+    const camera_hull* own = nullptr;
+    for (const auto& h : hulls)
+        if (h.own)
+            own = &h;
+    const i64 own_size = own != nullptr ? size_of(*own) : 0;
     if (camera != ship) {
-        const vec64 to_ship = minus(ship, camera);
-        const vec64 dir = widen(unit30(to_ship));
-        const auto found = march(camera, dir, hulls, true, length(to_ship));
-        if (found.out)
-            camera = found.at;
+        const vec64 dir = widen(unit30(minus(wanted, ship)));
+        const i64 distance = length(minus(wanted, ship));
+        // Where the line from the ship first comes into another hull.
+        i64 enter = -1;
+        for (const auto& h : hulls) {
+            if (h.own)
+                continue;
+            const i64 in = way_in(h, ship, dir, distance);
+            if (in >= 0 && (enter < 0 || in < enter))
+                enter = in;
+        }
+        if (enter == 0) {
+            // (The ship is in that hull: out of it all along the line to the ship, as near the
+            // camera as can be.)
+            const auto found = march(camera, minus(vec64{}, dir), hulls, true, distance);
+            if (found.out)
+                camera = found.at;
+        } else if (enter > 0) {
+            // (Two units short of it, as `free_near` keeps.)
+            const i64 short_of = std::max<i64>(enter - 512, 0);
+            camera = held_in({ship.x + mul30(dir.x, short_of), ship.y + mul30(dir.y, short_of),
+                              ship.z + mul30(dir.z, short_of)});
+            const i64 own_out = own != nullptr ? out_of(*own, ship, dir) : 0;
+            const i64 gap = own != nullptr ? short_of - own_out : own_size;
+            if (gap <= 0) {
+                // The ship is against the other hull that way: the free place, as the share of
+                // the way to it came to all of it at the hull.
+                if (const auto near = about_the_ship(wanted, ship, hulls, way, before, false))
+                    return *near;
+            } else if (!in_any(camera, behind, hulls)) {
+                if (gap >= own_size)
+                    return camera;
+                // Within the ship's size of its own hull: that share of the way to the free
+                // place (not along the line itself, where the camera is: the place it is to go
+                // to once the ship's hull meets the other).
+                const auto near = about_the_ship(wanted, ship, hulls, way, before, false);
+                if (!near)
+                    return camera;
+                // (And no more than the share of the ship's size, or of the room between its
+                // hull and where the view would have the camera if that is less, by which the
+                // camera was taken in from there: none where the view's place is only just in the
+                // hull, so that it is the same as the place just outside it.)
+                const i64 room = std::max<i64>(1, std::min(own_size, distance - own_out));
+                const i64 taken_in = std::min(distance - short_of, room);
+                const i64 share =
+                    (own_size - gap) * 65536 / own_size * std::max<i64>(taken_in, 0) / room;
+                const auto part = [&](i64 from, i64 to) {
+                    return from + (to - from) * share / 65536;
+                };
+                // (Held within the world before it is checked, as the camera will be.)
+                const vec64 between = held_in(
+                    {part(camera.x, near->x), part(camera.y, near->y), part(camera.z, near->z)});
+                if (!in_any(between, behind, hulls))
+                    return between;
+                if (const auto out = towards_ship(between, ship, hulls, behind))
+                    return *out;
+                return *near;
+            }
+        }
     }
     if (!in_any(camera, behind, hulls))
         return camera;
     const vec64 away = minus(camera, ship);
     const vec64 outward = is_zero(away) ? behind : widen(unit30(away));
+    // Out of the ship's own hull along the line from the ship, where that is all it takes (no
+    // more than the ship's size, twice, of travel, and through no other hull): the camera then
+    // stands just outside the ship.
+    const i64 short_way = 2 * (own_size + hull_clearance) + 2;
+    if (const auto near_own = march(camera, outward, hulls, false, short_way); near_own.out) {
+        const i64 travelled = length(minus(near_own.at, camera));
+        bool through = false;
+        for (const auto& h : hulls)
+            if (!h.own)
+                through = through || way_in(h, camera, outward, travelled) >= 0;
+        if (!through)
+            return near_own.at;
+    }
+    if (const auto near = about_the_ship(wanted, ship, hulls, way, before, true))
+        return *near;
     const auto found = march(camera, outward, hulls, false, -1);
     if (found.out)
         return found.at;
     // Beyond every hull's bounding sphere, on the line outwards from the ship.
     i64 beyond = hull_clearance + 1;
-    for (const auto& h : hulls) {
-        const i64 bound = h.shape != nullptr && !h.shape->boxes.empty()
-                              ? h.shape->bound
-                              : std::min<i64>(static_cast<i64>(h.radius) * 256, i64{1} << 31);
-        beyond = std::max(beyond, length(minus(ship, widen(h.at))) + bound + hull_clearance + 1);
-    }
+    for (const auto& h : hulls)
+        beyond =
+            std::max(beyond, length(minus(ship, widen(h.at))) + size_of(h) + hull_clearance + 1);
     const vec64 far_out =
         held_in({ship.x + mul30(outward.x, beyond), ship.y + mul30(outward.y, beyond),
                  ship.z + mul30(outward.z, beyond)});
@@ -473,6 +827,14 @@ vec64 kept_out(vec64 camera, const vec64& ship, const vec64& behind,
     const vec64 inward{-outward.x, -outward.y, -outward.z};
     const auto other = march(camera, inward, hulls, false, -1);
     return other.out ? other.at : far_out;
+}
+
+/// `put_out`, with the way about the ship taken at the step before (`way`, -1 for none),
+/// which is then this step's.
+vec64 kept_out(const vec64& camera, const vec64& ship, const vec64& behind,
+               std::span<const camera_hull> hulls, int& way) {
+    const int before = std::exchange(way, -1);
+    return put_out(camera, ship, behind, hulls, way, before);
 }
 
 /// The wobble of a blow: a fixed pattern for each of yaw, pitch and roll, in quarters of the
@@ -512,6 +874,7 @@ void cinematic_camera::reset(const cinematic_view& view, int tick0, int ticks_pe
     prev_att_ = identity();
     turn_lead_ = {};
     fly_at_ = {};
+    way_ = -1;
 }
 
 void cinematic_camera::start(const camera_snapshot& now) {
@@ -526,6 +889,7 @@ void cinematic_camera::start(const camera_snapshot& now) {
     prev_att_ = now.facing;
     turn_lead_ = {};
     placed_ = false;
+    way_ = -1;
     last_tick_ = now.tick;
     ready_ = true;
 }
@@ -748,7 +1112,7 @@ void cinematic_camera::step(const camera_snapshot& now) {
     }
 
     if (view_.avoid_hulls && !now.hulls.empty())
-        camera = widen(in_world(kept_out(camera, ship, back, now.hulls)));
+        camera = widen(in_world(kept_out(camera, ship, back, now.hulls, way_)));
 
     // The way it looks, in the frame: at the aim point, or along the middle of the directions to
     // the ship and its target.

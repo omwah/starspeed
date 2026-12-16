@@ -108,17 +108,62 @@
 // they are allowed, can lie just outside the picture's top or bottom edge. It is not made
 // smaller for that.
 //
-// With `avoid_hulls` the camera is then taken out of every hull given: it is moved along the line
-// to the ship until it is outside the boxes (or spheres) of every body but the pilot's own ship,
-// and then, if it is still in any, along the line from the ship outwards (or behind the ship, for
-// a camera at its centre) until it is outside all of them, and failing that out beyond the bounds
-// of them all. Each move is held within the world, and if the world's edge leaves the camera in a
-// hull, it is moved the other way along the same line. Outside means at least `hull_clearance`
-// fine units from every box. It ends outside every hull given, wherever the ship is in the
-// world, with one exception: a hull so large that the whole line through the camera (both ways)
-// is inside it within the world (a sphere of the largest radius, 2^31 fine units, and the ship
-// near the middle of the world) cannot be left, and the camera is then held within the world, in
-// it, at the last place tried.
+// With `avoid_hulls` the camera is then taken out of every hull given. It is put along the line
+// from the ship to where the view would have it, just short (2 units, and the clearance) of where
+// that line first comes into the boxes (or sphere) of a body other than the pilot's own ship, so
+// that nothing is between it and the ship. Where that place is nearer the ship's own hull than
+// the ship's size (`shape::bound`), it is taken a share of the way towards the nearest free place
+// about the ship (below): none of it at the ship's size from the hull and all of it at the hull,
+// times the share of the ship's size (or of the room between the ship's hull and the view's
+// place, if that is less) by which it was taken in, so that it is the view's own place where that
+// is only just in the other hull; where the straight way to the free place grazes a hull, the
+// place on it is moved towards the ship out of that hull, and failing that it is the free place.
+// So a ship that comes up against a wall with the camera between them (the bow's camera of a ship
+// flying into a hull), or rocks against one, takes the camera aside smoothly. Where the line meets
+// the other hull within the ship's own (the ship is against it), it is the free place. Where the
+// camera is in the ship's own hull only, it is taken along the line from the ship outwards (or
+// behind the ship, for a camera at its centre) until it is outside, where that takes no more than
+// twice the ship's size and goes through no other hull, and otherwise it is the free place. Where
+// the ship is itself in another hull, the camera is first moved along the line to the ship until
+// it is out of the hulls but the pilot's own, as near to where the view would have it as that
+// allows, and if it is still in one, it is the free place.
+//
+// The nearest free place about the ship: out from the ship along each of the 26 ways of its own
+// axes (straight, and between them, turned with the ship however it is turned) and the way to where
+// the view would have it (not that way where the camera is being taken towards the free place from
+// that line), just clear of every box of the ship's own hull and then on, up to 2 units short of
+// the next hull, as far from the ship as the view has it; of the places so found from which nothing
+// is between the camera and the ship, the one nearest to where the view would have it (only failing
+// every such way, one that a march out of the hulls within that distance and twice the ship's size
+// reaches, which can be beyond a thin wall). Only the hulls whose bounding spheres come within that
+// reach of the ship are searched, but every place found is checked against every hull given. The
+// camera keeps the way it took at the step before while it still gets out and is of the same kind
+// and no more than the ship's size further from the view's place than the nearest, or while the
+// nearest is only a crack (clear for less than a quarter of the ship's size beyond the ship): so a
+// ship that rocks against a wall does not make it go to and fro between two ways. That way is all
+// the camera keeps from step to step of the hulls (`reset` and the first step forget it); it is its
+// own and no part of the fight. Where the way does change, the camera is at the new place at once:
+// a cut.
+//
+// So near a station a ship docked or skimming its hull is seen from beside it at about the view's
+// distance, and the camera is not sent through the station to its far side, unless no way about
+// the ship gets out within that reach: failing all of the above, the camera is marched out along
+// the line from the ship outwards with no limit, through whatever is in the way, and failing that
+// out beyond the bounds of them all. Each move is held within the world, and if the world's edge
+// leaves the camera in a hull, it is moved the other way along the same line. Outside means at
+// least `hull_clearance` fine units from every box. It ends outside every hull given, wherever the
+// ship is in the world, with one exception: a hull so large that the whole line through the
+// camera (both ways) is inside it within the world (a sphere of the largest radius, 2^31 fine
+// units, and the ship near the middle of the world) cannot be left, and the camera is then held
+// within the world, in it, at the last place tried. A view's place that is out of every hull but
+// behind a part of one thinner than its distance stays there: the camera is kept out of hulls,
+// not from behind them.
+//
+// The hulls are the bodies' as the fight keeps ships out of them: a ship's or craft's model boxes,
+// and a body of scenery's own hull boxes (`wide_world::scenery_hull`, a station's or the ark's) or,
+// with none, the sphere of its radius (never the boxes `shape_of_body` gives for a body of
+// scenery, which are a ship's list's or a cube of its radius: a cube 94,000 units on a side for
+// the largest station, which held the camera tens of thousands of units from a ship beside it).
 //
 // The shake is a wobble of the attitude by a fixed table (nothing random, nothing of the fight's
 // own generator): its size is the view's `shake` per cent of `snapshot.blow` (0 to 256, the hit
@@ -139,8 +184,9 @@ namespace starspeed::games::screens {
 /// How far outside the boxes of a body the camera is kept by `avoid_hulls`: 4 units.
 inline constexpr std::int32_t hull_clearance = 4 * 256;
 
-/// A body the camera keeps out of: where it is and how it faces, and its boxes (as
-/// `wide_world::shape_of_body` gives them); a body with no boxes is the sphere of `radius`.
+/// A body the camera keeps out of: where it is and how it faces, and its boxes (a ship's as
+/// `wide_world::shape_of_body` gives them, a body of scenery's as `wide_world::scenery_hull`
+/// does); a body with no boxes is the sphere of `radius`.
 struct camera_hull {
     combat::wide::vec at;
     combat::wide::mat facing = combat::wide::identity();
@@ -252,6 +298,10 @@ private:
     // The flyby's place in the world.
     bool placed_ = false;
     combat::wide::vec64 fly_at_;
+    // The way about the ship the camera was put out along at the last step, where the hulls left
+    // it no place nearer (see the header's walls; -1: none). Kept from step to step so that the
+    // camera keeps to one way while it still serves; no part of the fight.
+    int way_ = -1;
 };
 
 } // namespace starspeed::games::screens

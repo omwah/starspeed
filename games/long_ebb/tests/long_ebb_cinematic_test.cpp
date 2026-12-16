@@ -30,6 +30,7 @@
 #include <gtest/gtest.h>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -204,12 +205,16 @@ void shoot(const content::image& picture, const std::string& name) {
                    static_cast<std::streamsize>(png->size()));
 }
 
-/// Whether a camera at `eye` is clear of the hull of the body `of`.
+/// Whether a camera at `eye` is clear of the hull of the body `of` (a body of scenery's own hull
+/// boxes, as the fight keeps ships out of them).
 bool outside_the_hull(wide::wide_world& world, int of, const wide::free_eye& eye) {
     const auto probe = wide::shape_of({}, 2);
     wide::pose camera;
     camera.at = eye.at;
-    return !wide::touch(probe, camera, world.shape_of_body(of), world.pose_of(of)).hit;
+    const auto* scenery = world.scenery_hull(of);
+    return !wide::touch(probe, camera, scenery ? *scenery : world.shape_of_body(of),
+                        world.pose_of(of))
+                .hit;
 }
 
 /// The world's bound on each axis in fine units (about 1.5 * 2^30).
@@ -757,4 +762,273 @@ TEST(long_ebb_cinematic,
     const auto picture = game.walk->picture();
     shoot(picture, "dock_at_the_ark.png");
     EXPECT_GT(lit_in_the_middle(picture), 60000);
+}
+
+namespace {
+
+/// The body of scenery of a fight with that radius (the forge's 47,000, the ark's 17,000), or -1.
+int scenery_of(wide::wide_world& world, int radius) {
+    for (int i = 0; i < world.count; ++i)
+        if (world.bodies[static_cast<std::size_t>(i)].category == 8 &&
+            world.bodies[static_cast<std::size_t>(i)].radius == radius)
+            return i;
+    return -1;
+}
+
+/// Whether `p` (fine units) is in a box of `hull` of a body at `at`, turned `facing`.
+bool in_boxes(const wide::shape& hull, const wide::vec& at, const wide::mat& facing,
+              const wide::vec& p) {
+    const auto v =
+        wide::unrotate(facing, wide::vec64{std::int64_t{p.x} - at.x, std::int64_t{p.y} - at.y,
+                                           std::int64_t{p.z} - at.z});
+    for (const auto& b : hull.boxes) {
+        wide::vec64 w{v.x - b.centre.x, v.y - b.centre.y, v.z - b.centre.z};
+        if (b.turned)
+            w = wide::unrotate(b.turn, w);
+        if (std::abs(w.x) < b.half.x && std::abs(w.y) < b.half.y && std::abs(w.z) < b.half.z)
+            return true;
+    }
+    return false;
+}
+
+/// Whether the straight line from `a` to `b` (fine units) passes through a box of `hull` of a
+/// body at `at`, turned `facing` (the slabs of each box, in its own axes).
+bool line_through_boxes(const wide::shape& hull, const wide::vec& at, const wide::mat& facing,
+                        const wide::vec& a, const wide::vec& b) {
+    const auto local = [&](const wide::vec& p) {
+        return wide::unrotate(facing,
+                              wide::vec64{std::int64_t{p.x} - at.x, std::int64_t{p.y} - at.y,
+                                          std::int64_t{p.z} - at.z});
+    };
+    const auto la = local(a), lb = local(b);
+    for (const auto& box : hull.boxes) {
+        wide::vec64 p{la.x - box.centre.x, la.y - box.centre.y, la.z - box.centre.z};
+        wide::vec64 q{lb.x - box.centre.x, lb.y - box.centre.y, lb.z - box.centre.z};
+        if (box.turned) {
+            p = wide::unrotate(box.turn, p);
+            q = wide::unrotate(box.turn, q);
+        }
+        const double from[3] = {double(p.x), double(p.y), double(p.z)};
+        const double to[3] = {double(q.x), double(q.y), double(q.z)};
+        const double half[3] = {double(box.half.x), double(box.half.y), double(box.half.z)};
+        double enter = 0, leave = 1;
+        for (int k = 0; k < 3 && enter < leave; ++k) {
+            const double d = to[k] - from[k];
+            if (d == 0) {
+                if (std::abs(from[k]) >= half[k])
+                    leave = -1;
+                continue;
+            }
+            double t0 = (-half[k] - from[k]) / d, t1 = (half[k] - from[k]) / d;
+            if (t0 > t1)
+                std::swap(t0, t1);
+            enter = std::max(enter, t0);
+            leave = std::min(leave, t1);
+        }
+        if (enter < leave)
+            return true;
+    }
+    return false;
+}
+
+/// A place `local` (whole units, in the body's own axes) from the middle of `body`, in the world
+/// (fine units).
+wide::vec beside(const wide::body& body, const wide::vec64& local) {
+    const auto off =
+        wide::rotate(body.facing, wide::vec64{local.x * 256, local.y * 256, local.z * 256});
+    return {static_cast<std::int32_t>(body.at.x + off.x),
+            static_cast<std::int32_t>(body.at.y + off.y),
+            static_cast<std::int32_t>(body.at.z + off.z)};
+}
+
+/// What a view showed of a flight at a large body, picture by picture (each tick).
+struct hull_run {
+    double most_off = 0;  ///< the most the camera was from the body flown (units)
+    double most_jump = 0; ///< the most the camera moved in a tick beyond what the body flown did
+    int in_hull = 0;      ///< ticks with the camera in the large body's hull or the flown body's
+    int unseen = 0;       ///< ticks with the body flown not in the picture
+    int hidden = 0;       ///< ticks with the large body's hull between the camera and it
+    double flew = 0;      ///< how far the body flown went from where it began (units)
+};
+
+/// A flight at a large body of scenery.
+struct hull_flight {
+    const char* name;
+    wide::vec64 from, to; ///< whole units, in the large body's axes
+    /// Units short of the hull, on the line from `from` to `to`, where it begins; below 0: at
+    /// `from`, in the large body's own attitude (its up the flown body's up), skimming the hull.
+    double gap;
+};
+
+/// The body `flown` (0 the tug, else the craft) flown at `speed` along `f` at the body of scenery
+/// `large` for `ticks`, with the view `view` shown, the camera measured at every tick as the
+/// screen draws it.
+hull_run fly_at_a_hull(quiet_fight& game, int large, int flown, const std::string& view,
+                       const hull_flight& f, int speed, int ticks) {
+    const auto layout = the_layout();
+    auto& world = game.world();
+    auto& screen = game.screen();
+    const auto big = world.bodies[static_cast<std::size_t>(large)];
+    const auto* hull = world.scenery_hull(large);
+    EXPECT_NE(hull, nullptr);
+    if (!hull)
+        return {};
+    // Where it begins: `gap` units short of where the line first meets the hull.
+    wide::vec64 start = f.from;
+    const auto along = [&](double t, double len) {
+        return wide::vec64{f.from.x + static_cast<std::int64_t>((f.to.x - f.from.x) * t / len),
+                           f.from.y + static_cast<std::int64_t>((f.to.y - f.from.y) * t / len),
+                           f.from.z + static_cast<std::int64_t>((f.to.z - f.from.z) * t / len)};
+    };
+    const double len =
+        std::sqrt(std::pow(double(f.to.x - f.from.x), 2) + std::pow(double(f.to.y - f.from.y), 2) +
+                  std::pow(double(f.to.z - f.from.z), 2));
+    for (double t = 0; f.gap >= 0 && t < len; t += 16)
+        if (in_boxes(*hull, big.at, big.facing, beside(big, along(t, len)))) {
+            start = along(std::max(0.0, t - f.gap), len);
+            break;
+        }
+    auto& b = world.bodies[static_cast<std::size_t>(flown)];
+    b.at = b.previous = beside(big, start);
+    b.set_facing(f.gap < 0 ? big.facing
+                           : wide::wide_world::aimed_eye(0, b.at, beside(big, f.to)).facing);
+    b.drift = {};
+    b.spin = {};
+    const auto began = b.at;
+    if (flown != 0) { // (the tug waits a little further out)
+        auto& tug = world.bodies[0];
+        tug.at = tug.previous = beside(big, {start.x * 6 / 5, start.y * 6 / 5, start.z * 6 / 5});
+        tug.drift = {};
+    }
+    screen.end_cinematic();
+    const int index = index_of(layout, view);
+    EXPECT_TRUE(screen.show_cinematic(index)) << view;
+    const double half =
+        std::tan(layout.views[static_cast<std::size_t>(index)].fov * 3.14159265358979 / 360.0);
+    const auto apart = [](const wide::vec& p, const wide::vec& q) {
+        return std::sqrt(std::pow(double(p.x) - q.x, 2) + std::pow(double(p.y) - q.y, 2) +
+                         std::pow(double(p.z) - q.z, 2)) /
+               256.0;
+    };
+    hull_run out;
+    std::optional<wide::vec> last_eye, last_at;
+    for (int tick = 0; tick < ticks; ++tick) {
+        world.bodies[static_cast<std::size_t>(flown)].speed = speed;
+        if (flown != 0)
+            world.bodies[0].speed = 0;
+        if (!game.walk->run_ticks(1))
+            break;
+        const auto eye = screen.cinematic_eye();
+        const auto at = screen.drawn_at(flown);
+        if (!eye || !at)
+            continue;
+        out.most_off = std::max(out.most_off, apart(eye->at, *at));
+        if (last_eye && tick > 2)
+            out.most_jump =
+                std::max(out.most_jump, apart(eye->at, *last_eye) - apart(*at, *last_at));
+        last_eye = eye->at, last_at = *at;
+        // (The body flown as the camera was given it: where the screen draws it, which is where
+        // the fight has it only at the frames.)
+        const auto drawn_att = screen.drawn_attitude(flown);
+        const wide::pose own{*at, drawn_att ? *drawn_att : b.facing};
+        wide::pose probe_at;
+        probe_at.at = eye->at;
+        out.in_hull +=
+            in_boxes(*hull, big.at, big.facing, eye->at) ||
+            wide::touch(wide::shape_of({}, 2), probe_at, world.shape_of_body(flown), own).hit;
+        // The body flown is in the picture: ahead of the camera, within the field of view across
+        // and the 16:9 picture's up and down.
+        const auto rel = wide::unrotate(eye->facing, wide::vec64{std::int64_t{at->x} - eye->at.x,
+                                                                 std::int64_t{at->y} - eye->at.y,
+                                                                 std::int64_t{at->z} - eye->at.z});
+        out.unseen += !(rel.y > 0 && std::abs(double(rel.x)) < half * double(rel.y) &&
+                        std::abs(double(rel.z)) < half * 9 / 16 * double(rel.y));
+        // And nothing of the large body's hull is between them (the line to its middle).
+        out.hidden += line_through_boxes(*hull, big.at, big.facing, eye->at, *at);
+    }
+    if (last_at)
+        out.flew = apart(*last_at, began);
+    return out;
+}
+
+/// How far a view keeps its camera from the body it is of (units): `at` of the view.
+double kept_from(const screens::cinematic_view& view) {
+    return std::sqrt(double(view.at.x) * view.at.x + double(view.at.y) * view.at.y +
+                     double(view.at.z) * view.at.z);
+}
+
+/// The flights of `flights` at the body of scenery of `radius` in `system`, by the tug and by the
+/// hornet, each in each of their views from outside: the camera is never in a hull, the body
+/// flown is within the field of view in every picture and nothing of the large body's hull is on
+/// the line between them (but for at most the ticks given where a view that turns about the body,
+/// skimming the forge's shaft, passes behind a thin part of it: 5 for the hornet's side view and
+/// 17 for the tug's stern), the camera is never further from it than the view keeps it (and a
+/// twentieth for the chase's follow), and it moves in a tick by no more than the body flown and 40
+/// units for the tug (the most is 37, the stern's view turning under the shaft; the bow's camera,
+/// ahead of a tug that flies into the hull, is taken aside a little at each tick as the tug comes
+/// up to it) and 200 for the hornet (the most is 195, its side view turning about it under the
+/// shaft, whose place comes out from behind a thin part of the forge: the camera is kept out of
+/// hulls, not from behind them, and it is a cut).
+void flights_keep_the_camera(const char* system, int radius,
+                             const std::vector<hull_flight>& flights, bool hornet) {
+    const auto layout = the_layout();
+    for (const auto& f : flights) {
+        quiet_fight game("starspeed_long_ebb_cinematic_hulls", system);
+        ASSERT_TRUE(game.begin());
+        const int large = scenery_of(game.world(), radius);
+        ASSERT_GE(large, 0) << system;
+        const int flown = hornet ? game.fly_craft(2) : 0;
+        ASSERT_GE(flown, 0);
+        const auto views = hornet ? std::vector<std::string>{"craft_chase", "craft_side"}
+                                  : std::vector<std::string>{"chase", "stern", "bow"};
+        for (const auto& id : views) {
+            const auto r = fly_at_a_hull(game, large, flown, id, f, hornet ? 255 : 36, 700);
+            const auto where = std::string(system) + " " + f.name + " " + id;
+            EXPECT_GT(r.flew, hornet ? 1000.0 : 150.0) << where << ": it flew";
+            EXPECT_EQ(r.in_hull, 0) << where;
+            EXPECT_EQ(r.unseen, 0) << where;
+            // (The views that turn about the body, skimming the shaft, pass behind thin parts of
+            // it for at most these ticks.)
+            const bool skims = f.gap < 0;
+            const int behind_parts = skims && id == "craft_side" ? 5
+                                     : skims && id == "stern"    ? 17
+                                                                 : 0;
+            EXPECT_LE(r.hidden, behind_parts) << where;
+            EXPECT_LE(r.most_off, kept_from(*layout.find(id)) * 1.05) << where;
+            EXPECT_LE(r.most_jump, hornet ? 200.0 : 40.0) << where;
+        }
+    }
+}
+
+} // namespace
+
+TEST(long_ebb_cinematic, the_views_from_outside_keep_to_the_hornet_at_the_forge) {
+    SKIP_WITHOUT_LARGE_FILES();
+    // (The forge's axes: x right, y along the spine, z up; it is 50,701 x 90,240 x 53,115 units.
+    // Before the camera knew the station's own boxes, it kept out of a cube of its radius, 94,000
+    // units on a side, and stood 17,000 to 80,000 units from the craft by its side.)
+    flights_keep_the_camera("Anvil", 47000,
+                            {{"from the right", {40000, 0, 0}, {0, 0, 0}, 3000},
+                             {"to the dock", {17110, 32904, -6000}, {17110, 32904, -28}, 3000},
+                             {"under the shaft", {0, 5000, -11800}, {0, 25000, -11800}, -1}},
+                            true);
+}
+
+TEST(long_ebb_cinematic, the_views_from_outside_keep_to_the_tug_at_the_forge) {
+    SKIP_WITHOUT_LARGE_FILES();
+    flights_keep_the_camera("Anvil", 47000,
+                            {{"from the right", {40000, 0, 0}, {0, 0, 0}, 900},
+                             {"from the bow", {0, 60000, 0}, {0, 0, 0}, 900},
+                             {"to the dock", {17110, 32904, -6000}, {17110, 32904, -28}, 900},
+                             {"under the shaft", {0, 5000, -12330}, {0, 25000, -12330}, -1}},
+                            false);
+}
+
+TEST(long_ebb_cinematic, the_views_from_outside_keep_to_the_tug_at_the_ark) {
+    SKIP_WITHOUT_LARGE_FILES();
+    flights_keep_the_camera("Harbour", 17000,
+                            {{"from the right", {20000, 0, 0}, {0, 0, 0}, 900},
+                             {"from above", {0, 0, 20000}, {0, 0, 0}, 900},
+                             {"from the bow", {0, 30000, 0}, {0, 0, 0}, 900}},
+                            false);
 }
