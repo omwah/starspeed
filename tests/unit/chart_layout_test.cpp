@@ -366,7 +366,8 @@ void expect_moved(two_charts& t, const chart_layout& moved, bool star_page, bool
     const auto font = test::chart_font();
     const auto a = record(*t.map[0], font);
     const auto b = record(*t.map[1], font);
-    translator move{o, moved, star_page};
+    translator move{
+        .o = o, .m = moved, .star_page = star_page, .planet_of_colour = {}, .box_middle = {}};
     // The rig's home system: planets 1, 2, 3, 5 and 10 of classes 0, 1, 2, 3 and past the list.
     move.planet_of_colour = {{0xA0, 0}, {0xC0, 1}, {0x40, 2}, {0x80, 2}, {0x60, 4}, {0x20, 9}};
     move.lines_in_frame =

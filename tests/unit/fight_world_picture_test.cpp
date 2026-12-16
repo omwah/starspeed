@@ -276,10 +276,12 @@ TEST(fight_world_picture, a_ship_is_drawn_and_its_bracket_put_on_it_where_it_is)
         ASSERT_GT(ship.count, 100) << p.x << " " << p.z;
         EXPECT_EQ(bracket.count, 81) << "one bracket, whole";
         // The ship is on the side of the view that it is on, and so is the bracket, on the ship.
-        if (p.x != 0)
+        if (p.x != 0) {
             EXPECT_EQ(ship.mean_x < mid_x, p.x < 0) << p.x;
-        if (p.z != 0)
+        }
+        if (p.z != 0) {
             EXPECT_EQ(ship.mean_y < mid_y, p.z > 0) << p.z;
+        }
         EXPECT_NEAR(bracket.mean_x, ship.mean_x, 6) << p.x;
         EXPECT_NEAR(bracket.mean_y, ship.mean_y, 6) << p.z;
     }
@@ -338,8 +340,9 @@ TEST(fight_world_picture,
         f.frames(3);
         const auto drawn = difference(f.picture(), base, radar);
         ASSERT_GT(drawn.count, 0) << p.x;
-        if (p.x != 0)
+        if (p.x != 0) {
             EXPECT_EQ(drawn.mean_x < mid_x, p.x < 0) << p.x;
+        }
         EXPECT_LT(drawn.mean_y, mid_y) << "ahead is up the radar";
     }
     // (A ship a million units off is beyond the radar's range: nothing is drawn for it.)
@@ -832,7 +835,7 @@ TEST(fight_world_picture, a_blow_shakes_the_view_by_the_side_of_the_view_it_come
     }
     // Out of the window that looks to the ship's right, the ship's nose is the view's left: a blow
     // from ahead is thrown to the view's right, and one from astern to its left.
-    for (const auto [ahead, thrown_left] : {std::pair{1, false}, std::pair{-1, true}}) {
+    for (const auto& [ahead, thrown_left] : {std::pair{1, false}, std::pair{-1, true}}) {
         flown f({}, 60, 0, 0, true, true, shaking_numbers(), true);
         f.frames(2);
         look_out_of_next(f, 3);
@@ -1522,8 +1525,9 @@ TEST(view_label, the_forward_word_fades_out_after_ten_seconds_in_steps_of_the_pa
         const int entry = label_entry(g, 4);
         if (seen.empty() || seen.back() != entry)
             seen.push_back(entry);
-        if (t == ticks_in(8.5))
+        if (t == ticks_in(8.5)) {
             EXPECT_EQ(entry, 55) << "still whole at eight and a half seconds";
+        }
     }
     // (The glow's and the lights' entries, 26 to 30, 16 to 18 and 13, are left out of the steps as of the dim colour.)
     EXPECT_EQ(seen, (std::vector<int>{55, 31, 15, 8, 0})) << "the last second in three darker steps, then gone";

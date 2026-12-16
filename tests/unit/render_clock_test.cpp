@@ -190,8 +190,9 @@ TEST(render_clock, frames_that_come_4_5_5_4_and_in_other_orders_still_move_evenl
             }
             const auto before = r.clock.now();
             r.clock.step(r.tick);
-            if (r.tick > 1)
+            if (r.tick > 1) {
                 EXPECT_GE(r.clock.now(), before);
+            }
             EXPECT_LE(r.clock.now(), r.clock.newest() * one);
         }
         const auto part = static_cast<std::int32_t>((t - static_cast<double>(r.tick)) * one);

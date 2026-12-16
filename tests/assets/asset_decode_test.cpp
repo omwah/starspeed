@@ -226,8 +226,9 @@ TEST_P(assets, shipped_manifest_extracts_cleanly) {
             ASSERT_NE(s, nullptr);
             // (The trade page's button words have a sixth, empty one in the set for species without resources.)
             // (Hyperspeed's picture table has four empty slots, for kinds of ground the original has no picture of.)
-            if (a.id != "trade.ui.label" && a.id != "terrain.picture")
+            if (a.id != "trade.ui.label" && a.id != "terrain.picture") {
                 EXPECT_FALSE(s->empty()) << a.id << "." << i;
+            }
         }
     }
     // Every terrain picture the table names is in the game directory.
@@ -240,8 +241,9 @@ TEST_P(assets, shipped_manifest_extracts_cleanly) {
     }
     // The first cluster file exists (later clusters belong to the expansion).
     // (Hyperspeed's manifest does not list the clusters yet.)
-    if (content->strings.find("cluster.file.0"))
+    if (content->strings.find("cluster.file.0")) {
         EXPECT_TRUE(files.exists(content->strings.get("cluster.file.0")));
+    }
 }
 
 INSTANTIATE_TEST_SUITE_P(game_copies, assets, ::testing::ValuesIn(starspeed::test::data_dirs()),

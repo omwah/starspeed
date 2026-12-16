@@ -632,7 +632,7 @@ struct bank_parts {
     unsigned data = 246;     ///< samples of data (a sample of 200 and 46 of silence)
     unsigned stop = 200;     ///< where the sample ends
     unsigned loop_end = 180; ///< where its loop ends
-    std::vector<std::pair<unsigned, int>> moves; ///< generators the instrument's zone adds
+    std::vector<std::pair<unsigned, int>> moves{}; ///< generators the instrument's zone adds
 };
 
 /// A SoundFont of one preset, a looped square wave, made in code.

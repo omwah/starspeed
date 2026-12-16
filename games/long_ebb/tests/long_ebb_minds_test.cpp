@@ -153,8 +153,9 @@ TEST(long_ebb_minds, an_empty_wingman_socket_draws_the_hornets_outline_and_no_bo
     ASSERT_EQ(fitted.w, 80);
     for (int y = 0; y < fitted.h; ++y)
         for (int x = 0; x < fitted.w; ++x)
-            if (const auto p = fitted.pixels[static_cast<std::size_t>(y * fitted.w + x)]; p != 0)
+            if (const auto p = fitted.pixels[static_cast<std::size_t>(y * fitted.w + x)]; p != 0) {
                 ASSERT_EQ(filled[static_cast<std::size_t>((wingman->at.y + y) * across +
                                                           wingman->at.x + x)],
                           p);
+            }
 }

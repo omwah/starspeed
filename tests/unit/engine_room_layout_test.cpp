@@ -96,7 +96,7 @@ std::shared_ptr<const content::image> sheet(int w, int h, int colour) {
 /// parts. Each element is at a place of its own, at least 40 units from the right and bottom.
 layout plain_layout() {
     layout l;
-    l.pictures = {"room", "parts", "marks"};
+    l.pictures = {"room", "parts", "marks", {}};
     l.text_font = {"body", 0};
     l.clear = 0;
     l.backdrop_at = {0, 0};
@@ -622,7 +622,7 @@ TEST(engine_room_layout, a_room_of_1280_by_720_is_drawn_alike_at_one_and_two_pix
     std::size_t differ = 0;
     for (int y = 0; y < 720; ++y)
         for (int x = 0; x < 1280; ++x)
-            for (const auto [dx, dy] : {std::pair{0, 0}, std::pair{1, 1}})
+            for (const auto& [dx, dy] : {std::pair{0, 0}, std::pair{1, 1}})
                 differ += fine[static_cast<std::size_t>((2 * y + dy) * 2560 + 2 * x + dx)] !=
                           units[static_cast<std::size_t>(y * 1280 + x)];
     EXPECT_EQ(differ, 0u);
@@ -1324,7 +1324,7 @@ TEST(engine_room_layout, the_originals_record_is_made_from_their_tables) {
     const auto l = games::supply::original_engine_room_layout(tables());
     ASSERT_TRUE(l);
     EXPECT_EQ(l->space, core::layout_space{});
-    EXPECT_EQ(l->pictures, (layout::picture_names{"room", "parts", "marks"}));
+    EXPECT_EQ(l->pictures, (layout::picture_names{"room", "parts", "marks", {}}));
     EXPECT_EQ(l->text_font, (layout::font_ref{"body", 0}));
     // The first sheet's pictures start a row in, the second's a row and a column; both are drawn a
     // pixel right of and below their place.
@@ -2454,10 +2454,11 @@ TEST(engine_room_layout, the_fans_turn_with_the_clock_and_nothing_else_of_the_ro
         // Outside the fans the room is what it is without them, whatever the time.
         for (int y = 0; y < l.space.height; ++y)
             for (int x = 0; x < across; ++x)
-                if (!in_a_fan(x, y))
+                if (!in_a_fan(x, y)) {
                     ASSERT_EQ(now[static_cast<std::size_t>(y * across + x)],
                               bare[static_cast<std::size_t>(y * across + x)])
                         << x << ", " << y << " after " << ticks << " ticks";
+                }
         changed += now != first;
     }
     EXPECT_GT(changed, 20) << "the fans turn";
@@ -2581,7 +2582,7 @@ namespace {
 /// and 4, each a little up and left of its place.
 layout outlined_layout() {
     auto l = plain_layout();
-    for (const auto [place, picture] : {std::pair{0, 7}, std::pair{1, 7}, std::pair{2, 4}}) {
+    for (const auto& [place, picture] : {std::pair{0, 7}, std::pair{1, 7}, std::pair{2, 4}}) {
         auto& p = l.board[static_cast<std::size_t>(place)];
         p.outline = picture;
         p.outline_at = {p.at.x - 4, p.at.y - 5};
@@ -2607,8 +2608,9 @@ TEST(engine_room_layout, a_sockets_outline_is_drawn_whatever_is_fitted_and_under
             wanted.push_back(picture_b(l, p.outline_at, p.outline));
         }
         // (Of the ship with nothing fitted only the outlines are looked for.)
-        if (state != 2)
+        if (state != 2) {
             EXPECT_EQ(sorted(r.seen), sorted(wanted)) << "state " << state;
+        }
         // They come first after the backdrop: before any fitting, so that none is drawn over.
         ASSERT_GE(r.seen.size(), 4u);
         for (const int place : {0, 1, 2}) {
@@ -2738,16 +2740,16 @@ TEST(engine_room_layout, the_hulls_gauge_lights_its_lamps_by_the_hundredths_and_
         // Nothing outside the gauge's box is drawn any differently for it, whatever it shows.
         for (int y = 0; y < l.space.height; ++y)
             for (int x = 0; x < across; ++x)
-                if (x < h.area.x0 || x > h.area.x1 || y < h.area.y0 || y > h.area.y1)
+                if (x < h.area.x0 || x > h.area.x1 || y < h.area.y0 || y > h.area.y1) {
                     ASSERT_EQ(now[static_cast<std::size_t>(y * across + x)],
                               bare[static_cast<std::size_t>(y * across + x)])
                         << x << ", " << y << " at " << w.value;
+                }
     }
     EXPECT_NE(room_with_hull(room, 100), room_with_hull(room, 60));
     EXPECT_NE(room_with_hull(room, 60), room_with_hull(room, 30));
     EXPECT_NE(room_with_hull(room, 30), room_with_hull(room, 0));
     // A room that is told nothing shows a whole hull.
-    auto ship = ship_in(0);
     auto an = room.start();
     EXPECT_EQ(an.hull, 100);
 }

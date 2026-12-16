@@ -1389,7 +1389,7 @@ public:
     explicit plain_talk(asked_rules& a) : a_(a) {}
     hooks::talk_result run(hooks::campaign_view&, const hooks::talk_call& call) override {
         a_.log.push_back("action " + call.name + " " + call.arg);
-        hooks::talk_result done{call.name == "known", call.name == "known" ? "trade" : ""};
+        hooks::talk_result done{call.name == "known", call.name == "known" ? "trade" : "", {}};
         if (call.name == "known")
             done.follow_args.numbers["table"] = 7;
         return done;

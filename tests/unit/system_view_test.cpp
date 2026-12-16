@@ -640,8 +640,9 @@ TEST(system_view_layout, the_small_font_sets_the_whole_page_in_the_cockpits_lett
         EXPECT_GT(texts, 8) << "the title, the facts, the description and the menu";
         // (Without a cockpit font the large one is used.)
         for (const auto& c : drawn(*made, large).calls)
-            if (c.kind == call::what::text)
+            if (c.kind == call::what::text) {
                 EXPECT_EQ(c.font_height, 5);
+            }
     }
 }
 
@@ -899,8 +900,8 @@ TEST(system_view_layout, reads_the_places_of_the_pointer_and_refuses_what_is_wro
     EXPECT_FALSE(read("{}")->pointer);
     EXPECT_FALSE(read(R"({"pointer": false})")->pointer);
     // (true follows the menu, whichever comes first in the file)
-    for (const std::string text : {std::string("{") + menu + R"(, "pointer": true})",
-                                   std::string(R"({"pointer": true, )") + menu + "}"}) {
+    for (const std::string& text : {std::string("{") + menu + R"(, "pointer": true})",
+                                    std::string(R"({"pointer": true, )") + menu + "}"}) {
         const auto r = read(text);
         ASSERT_TRUE(r) << r.error().message;
         ASSERT_TRUE(r->pointer);

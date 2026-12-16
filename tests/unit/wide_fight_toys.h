@@ -63,7 +63,7 @@ struct rig {
     hit_boxes boxes;
     core::msc_lcg rng{7};
     explicit rig(int away = 0) : boxes(box_table(away), box_base, box_pointers) {}
-    environment env() { return {&math, &trig, &boxes, &rng, 2, 4, 4, &weapons}; }
+    environment env() { return {&math, &trig, &boxes, &rng, 2, 4, 4, &weapons, false, {}, {}, {}}; }
 };
 
 /// A practice fight: the player's ship and what the species brings, no approach.

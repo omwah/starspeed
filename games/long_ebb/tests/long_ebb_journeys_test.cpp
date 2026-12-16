@@ -365,8 +365,9 @@ TEST(long_ebb_journeys, every_leg_costs_two_days_and_forty_of_the_tank_and_nothi
     tour log(game);
     for (const int to : {lectern, harbour, anvil, slag, anvil, harbour}) {
         ASSERT_TRUE(log.go(to));
-        if (to == harbour)
+        if (to == harbour) {
             ASSERT_TRUE(refuel(game));
+        }
     }
     for (const auto& n : log.notes) {
         EXPECT_EQ(n.days, days_a_leg * n.legs)
@@ -686,8 +687,9 @@ TEST(long_ebb_journeys, the_chart_warns_of_a_late_arrival_in_its_bar_and_the_dri
         ASSERT_TRUE(map->select(game.system(shepherd)));
         game.walk->run_ticks(2);
         EXPECT_EQ(map->bar_line() == words, warned) << "day " << day << ": " << map->bar_line();
-        if (!warned)
+        if (!warned) {
             EXPECT_TRUE(map->bar_line().starts_with("Shepherd")) << map->bar_line();
+        }
         game.run.session->screens().pop();
         game.walk->run_ticks(2);
     }

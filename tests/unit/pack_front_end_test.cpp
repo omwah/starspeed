@@ -250,7 +250,7 @@ TEST(pack_front_end, loads_a_saved_game_from_its_menu) {
 
 TEST(pack_front_end, a_page_of_another_size_plays_a_sequence_and_goes_back) {
     pack_run run(fresh_dir("starspeed_pack_front_about_test"));
-    ASSERT_TRUE(run.start({.intro = false})); // (without the title)
+    ASSERT_TRUE(run.start({.import_file = {}, .intro = false})); // (without the title)
     ASSERT_EQ(run.on_display(), "main_menu");
     run.press("key:down"); // (to "About": loading, with no saved game, is passed over)
     run.press("key:return");
@@ -314,7 +314,7 @@ TEST(pack_front_end, its_catalogue_withholds_even_when_asked_before_the_front_en
 TEST(pack_front_end, the_list_of_saved_games_shows_the_newest_thirty_two) {
     const auto dir = fresh_dir("starspeed_pack_front_list_test");
     pack_run run(dir);
-    ASSERT_TRUE(run.start({.intro = false}));
+    ASSERT_TRUE(run.start({.import_file = {}, .intro = false}));
     ASSERT_TRUE(run.game->begin_new_game(1));
     for (int i = 0; i < 33; ++i)
         ASSERT_TRUE(run.game->save_to(run.game->save_file_named("game" + std::to_string(i))));

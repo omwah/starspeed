@@ -242,8 +242,9 @@ TEST(dialog_schema, the_schemas_name_exactly_the_keys_the_fixture_and_the_shippe
     checker shipped(graph);
     for (const auto& file : shipped_dialog_files()) {
         const auto in = read_json(file);
-        if (in.is_object() && in.contains("states"))
+        if (in.is_object() && in.contains("states")) {
             EXPECT_EQ(joined(shipped.check(in)), "") << file;
+        }
     }
     const auto index = read_json(index_schema);
     checker indexes(index);

@@ -2467,14 +2467,13 @@ TEST(cinematic_view, a_body_set_down_elsewhere_is_never_drawn_between_its_two_pl
     const std::int32_t far_x = old_x + 3000 * 256;
     w.bodies[2].at.x = far_x;
     ++w.bodies[2].set_downs;
-    int on_the_old_way = 0, at_the_new_place = 0;
+    int at_the_new_place = 0;
     for (int tick = 0; tick < 30; ++tick) {
         f->frames(1);
         for (const std::int32_t part : {0, 21845, 43690, 65536}) {
             const int x = f->screen->drawn_at(2, part)->x;
             EXPECT_TRUE(x <= old_x || x >= far_x)
                 << "drawn between its two places at tick " << tick << ", part " << part;
-            on_the_old_way += x <= old_x;
             at_the_new_place += x >= far_x;
         }
     }
@@ -2989,8 +2988,9 @@ TEST(cinematic_view, a_body_that_is_new_removed_or_set_down_elsewhere_is_drawn_w
         const auto at = *f->screen->drawn_at(2);
         EXPECT_GE(at.x, far.x) << "tick " << i;
         EXPECT_LE(at.x, w.bodies[2].at.x) << "tick " << i;
-        if (i < 3) // (no frame has gone on from there yet but one)
+        if (i < 3) { // (no frame has gone on from there yet but one)
             EXPECT_LE(at.x, far.x + 4800) << "it is not drawn back where it was: tick " << i;
+        }
     }
     // One that has gone is not drawn from where it was (here a body that was in the frame's
     // record: it has moved in the frame, and is blended until it is gone).
@@ -3125,8 +3125,9 @@ TEST(cinematic_view, the_ship_stays_where_it_is_in_the_picture_as_the_camera_fol
     for (int i = 0; i < 80; ++i) {
         f->frames(1);
         const auto at = *f->screen->drawn_at(0);
-        if (before)
+        if (before) {
             EXPECT_FALSE(at == *before) << "the ship goes by in tick " << i;
+        }
         before = at;
         EXPECT_NEAR(distance(), kept, 8) << "tick " << i;
         const auto m = middle_of(f->picture(), tug_colour);
@@ -3184,8 +3185,9 @@ TEST(cinematic_view,
             if (t == 250)
                 f.key("key:up", false), f.key("key:right", true);
             f.frames(1);
-            if (with_views && t == 100)
+            if (with_views && t == 100) {
                 EXPECT_EQ(f.screen->cinematic_shown(), 0);
+            }
             // (Something was drawn at a place other than where it stands, or the test is empty.)
             if (with_views && t > 100 &&
                 (!(*f.screen->drawn_at(0) == f.world().bodies[0].at) ||

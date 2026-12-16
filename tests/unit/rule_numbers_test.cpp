@@ -958,7 +958,7 @@ TEST(own_rules, a_game_with_own_rules_that_replaces_no_rule_of_a_journey_is_stil
     world.met = false;
     world.random = [] { return 0; };
     EXPECT_EQ(reached([&] { EXPECT_EQ(travel.roll_encounter(world).species, -1); }), "");
-    const common::attack_rule never{common::attack_rule::kind::never};
+    const common::attack_rule never{.what = common::attack_rule::kind::never, .chance = {}};
     EXPECT_EQ(reached([&] {
                   EXPECT_FALSE(travel.attacks(1, 2, never, [](int, unsigned) { return 0; }, [] { return 0; }));
               }),

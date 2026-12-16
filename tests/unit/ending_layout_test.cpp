@@ -993,7 +993,7 @@ TEST(ending_layout, a_declared_outcome_that_is_wrong_is_refused_naming_the_file_
 TEST(ending_layout, an_outcome_past_the_originals_three_runs_its_own_fades) {
     // Four outcomes; the fourth turns the glow only blue, and an outcome past the list is the last.
     auto l = original();
-    l.outcomes.push_back({"fourth", {std::vector<int>{1}, std::vector<int>{}}, {}, {}, {}});
+    l.outcomes.push_back({"fourth", {std::vector<int>{1}, std::vector<int>{}}, {}, {}, {}, {}});
     l.outcomes[0].passes = {std::vector<int>{0}, std::vector<int>{}};
     for (const int variant : {3, 9}) {
         auto a = assets_for(l);

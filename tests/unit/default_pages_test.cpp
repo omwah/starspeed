@@ -299,9 +299,10 @@ TEST(default_pages, the_page_fits_its_frame_whatever_the_frame_and_the_most_line
             EXPECT_TRUE(inside(l.space, w.x, w.y, 1, text)) << w.text << " at " << w.x << "," << w.y;
         for (std::size_t i = 0; i < words.size(); ++i)
             for (std::size_t j = i + 1; j < words.size(); ++j)
-                if (words[i].x == words[j].x)
+                if (words[i].x == words[j].x) {
                     EXPECT_TRUE(std::abs(words[i].y - words[j].y) >= text)
                         << words[i].text << " and " << words[j].text << " overlap";
+                }
     }
 }
 
@@ -1079,7 +1080,7 @@ const call* sprite_of(const std::vector<call>& all) {
 TEST(default_pages_arrangement, the_talk_page_has_its_scene_words_and_buttons_inside_any_frame) {
     loaded run(make_pack("arrange_talk", head + hd_display));
     ASSERT_NE(run.game, nullptr);
-    for (const auto [w, h] : frames)
+    for (const auto& [w, h] : frames)
         for (const int count : {0, 1, 4, 5, 40}) {
             const auto m = screens::default_metrics_for({w, h, w != 320}, run.game->font());
             const auto g = screens::default_talk_geometry_for(m, count);
@@ -1103,8 +1104,9 @@ TEST(default_pages_arrangement, the_talk_page_has_its_scene_words_and_buttons_in
                 EXPECT_TRUE(inside_rect(m.space, band)) << "button " << k;
                 EXPECT_TRUE(apart(band, g.words));
                 EXPECT_GE(band.h, m.text);
-                if (k > 0)
+                if (k > 0) {
                     EXPECT_TRUE(apart(band, last)) << "buttons " << k - 1 << " and " << k;
+                }
                 last = band;
             }
             // The arrows are beside the buttons, not over them and not over each other.
@@ -1115,8 +1117,9 @@ TEST(default_pages_arrangement, the_talk_page_has_its_scene_words_and_buttons_in
             EXPECT_TRUE(apart(g.up_arrow(m), g.down_arrow(m)));
             EXPECT_LE(last.y + last.h, g.hint_y);
             // Replies that fit are all shown.
-            if (count > 0 && count <= g.choice_rows)
+            if (count > 0 && count <= g.choice_rows) {
                 EXPECT_EQ(g.choice_rows, count);
+            }
         }
 }
 
@@ -1124,7 +1127,7 @@ TEST(default_pages_arrangement,
      the_trade_page_has_its_title_lists_table_buttons_and_message_inside_any_frame) {
     loaded run(make_pack("arrange_trade", head + hd_display));
     ASSERT_NE(run.game, nullptr);
-    for (const auto [w, h] : frames) {
+    for (const auto& [w, h] : frames) {
         const auto m = screens::default_metrics_for({w, h, w != 320}, run.game->font());
         const auto g = screens::default_trade_geometry_for(m);
         SCOPED_TRACE(std::to_string(w) + "x" + std::to_string(h));
@@ -1141,8 +1144,9 @@ TEST(default_pages_arrangement,
             EXPECT_TRUE(inside_rect(m.space, button));
             EXPECT_TRUE(apart(button, left));
             EXPECT_TRUE(apart(button, right));
-            if (b > 0)
+            if (b > 0) {
                 EXPECT_TRUE(apart(button, before));
+            }
             before = button;
             EXPECT_LE(button.y + button.h, g.hint_y);
         }
@@ -1166,7 +1170,7 @@ TEST(default_pages_arrangement,
      the_system_page_has_its_facts_menu_and_hint_and_a_picture_beside_the_facts) {
     loaded run(make_pack("arrange_system", head + hd_display));
     ASSERT_NE(run.game, nullptr);
-    for (const auto [w, h] : frames)
+    for (const auto& [w, h] : frames)
         for (const bool picture : {false, true}) {
             const auto m = screens::default_metrics_for({w, h, w != 320}, run.game->font());
             const auto l = screens::default_system_view_layout(m, true, picture);
@@ -1938,8 +1942,9 @@ TEST(default_trade_page, a_packs_extra_buttons_follow_the_deal_and_the_clear_and
     for (int b = 0; b < 4; ++b) {
         const auto r = t.g.button(t.m, b);
         EXPECT_TRUE(inside(space, r.x, r.y, r.w, r.h)) << b;
-        if (b > 0)
+        if (b > 0) {
             EXPECT_GE(r.x, before.x + before.w) << b;
+        }
         EXPECT_GE(r.y, t.g.top + t.g.frame_h) << b;
         before = r;
     }

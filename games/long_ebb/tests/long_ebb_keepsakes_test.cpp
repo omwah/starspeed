@@ -316,8 +316,9 @@ TEST(long_ebb_keepsakes, every_item_has_one_place_in_the_rack_with_the_words_of_
         EXPECT_EQ(cells[i][0], cells[0][0]);
         EXPECT_EQ(cells[i][2], cells[0][2]);
         EXPECT_GT(cells[i][0], whole_rack[0]);
-        if (i > 0)
+        if (i > 0) {
             EXPECT_GT(cells[i][1], cells[i - 1][3]);
+        }
     }
     EXPECT_LT(up_arrow()[3], cells.front()[1]);
     EXPECT_GT(down_arrow()[1], cells.back()[3]);
@@ -389,8 +390,9 @@ TEST(long_ebb_keepsakes, pointing_at_any_item_held_tells_what_it_is_in_the_tips_
         keep(pointed, "engine_room_tip_" + id);
         // Both lines of words are written (the second, if the words take two).
         EXPECT_GT(differing(rest, pointed, {64, 976, 1783, 1012}), 100) << id;
-        if (lines.size() > 1)
+        if (lines.size() > 1) {
             EXPECT_GT(differing(rest, pointed, {64, 1016, 1783, 1052}), 100) << id;
+        }
         close_room(game);
     }
 }

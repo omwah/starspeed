@@ -134,8 +134,9 @@ void pinned(const char* marker, bool hyperspeed) {
         return;
     EXPECT_GE(flown_names.size(), 10u) << "fights that were flown";
     for (const auto& [name, line] : pins)
-        if (name.rfind(prefix, 0) == 0)
+        if (name.rfind(prefix, 0) == 0) {
             EXPECT_TRUE(flown_names.count(name)) << name << " is pinned but its fight is not flown";
+        }
 }
 
 } // namespace

@@ -335,8 +335,9 @@ TEST(long_ebb_pacing, the_first_hit_does_not_come_before_about_six_seconds) {
     // (The fleets start six to nine thousand units off and come in at their own speeds.)
     for (const auto& fights : five_seeds_of_each_fleet(game).all)
         for (const auto& f : fights)
-            if (f.first_hit >= 0)
+            if (f.first_hit >= 0) {
                 EXPECT_GE(f.first_hit_seconds(), 5.5) << line_of(f);
+            }
 }
 
 TEST(long_ebb_pacing, rams_are_rare_the_hammer_touches_the_tug_once_at_most_and_the_rest_never) {

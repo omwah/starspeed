@@ -119,8 +119,9 @@ TEST(wide_math, the_square_root_is_exact_at_the_edges_of_every_power_of_two) {
                             std::uint64_t{0xFFFFFFFE}, std::uint64_t{0xFFFFFFFF}}) {
         EXPECT_EQ(wide::isqrt64(r * r), r);
         EXPECT_EQ(wide::isqrt64(r * r - 1), r - 1);
-        if (r != 0xFFFFFFFFull)
+        if (r != 0xFFFFFFFFull) {
             EXPECT_EQ(wide::isqrt64(r * r + 2 * r), r);
+        }
     }
 }
 

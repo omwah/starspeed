@@ -115,8 +115,9 @@ json walk(shape_game& g, const std::vector<std::string>& names) {
     const bool chart = std::ranges::find(names, std::string("chart")) != names.end();
     auto first = game->begin_new_game(1);
     EXPECT_EQ(first != nullptr, chart);
-    if (chart && first)
+    if (chart && first) {
         EXPECT_EQ(first->name(), "chart");
+    }
     EXPECT_FALSE(game->world().view<games::player_tag>().empty()) << "no game was begun";
     const auto file = g.dir / "saves" / "walk.json";
     const auto saved = game->save_to(file);

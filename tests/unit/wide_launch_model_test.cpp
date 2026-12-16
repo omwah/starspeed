@@ -49,7 +49,9 @@ struct rig {
     hit_boxes boxes;
     core::msc_lcg rng{1};
     environment env;
-    rig() : boxes(lists_for_the_test()), env{nullptr, nullptr, &boxes, &rng, 2, 4, 4, &weapons} {
+    rig()
+        : boxes(lists_for_the_test()),
+          env{nullptr, nullptr, &boxes, &rng, 2, 4, 4, &weapons, false, {}, {}, {}} {
         env.shape.objects = 64;
     }
     rig(const rig&) = delete;

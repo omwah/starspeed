@@ -449,8 +449,9 @@ TEST(long_ebb_timing, a_wintering_run_from_the_title_to_the_ending) {
         } else {
             ASSERT_TRUE(game.fly_to(index)) << index;
         }
-        if (index == 0)
+        if (index == 0) {
             ASSERT_TRUE(refuel(game));
+        }
     }
     // (Margin has drowned and the drive will not go there: the last legs are Anvil and Slag's.)
     ASSERT_TRUE(game.fly_to(3));

@@ -57,7 +57,8 @@ cockpit_layout moved_layout() {
     l.message.text_x = 74 + 41, l.message.text_y = 109 + 9, l.message.colour = 2 + 3;
     l.meter = {0x12F + 47, 0x13 + 53, 12 + 1, 0x15 + 2};
     l.crosses = {0x127 + 59, 0x31 + 61, 0x14, 10};
-    l.slider = {0x127 + 67, 0x3D + 71, 10 + 1, 0x27 - 3, 0x23 + 73, 2 + 79, 99 + 83, 0x25 - 5};
+    l.slider = {0x127 + 67, 0x3D + 71, 10 + 1, 0x27 - 3, 0x23 + 73, 2 + 79,
+                99 + 83,    0x25 - 5,  0,      {},       {}};
     l.fuel = {0x132 + 33, 0xB + 2,  0x28 - 1, 0x32 + 89, 13 - 1,
               0x13E + 39, 100 + 97, 0x26 - 7, 0x81 + 5};
     l.glow_first = 26 + 101;
@@ -293,8 +294,9 @@ TEST(cockpit_layout, every_element_of_the_panel_is_drawn_where_a_moved_layout_pu
                 if (p == 0x77)
                     bracket.insert({x, y});
             }
-            if (in(l.meter, x, y))
+            if (in(l.meter, x, y)) {
                 EXPECT_EQ(p, 174) << "the gun's meter is bright when it is ready";
+            }
         }
     // The sight about the window's middle; the bracket on the target ahead, in the window.
     ASSERT_FALSE(sight.empty());
@@ -1166,7 +1168,7 @@ TEST(cockpit_layout, more_missiles_than_the_rows_hold_light_nothing_beside_the_c
 
 TEST(cockpit_layout,
      a_radar_of_another_size_is_drawn_in_its_own_field_with_its_middle_in_the_middle) {
-    for (const auto size : {std::pair{120, 70}, std::pair{91, 60}}) {
+    for (const auto& size : {std::pair{120, 70}, std::pair{91, 60}}) {
         auto l = games::screens::original_cockpit_layout();
         l.radar = {100, 90, size.first, size.second};
         ASSERT_EQ(games::screens::cockpit_layout_problem(l), "");
@@ -1307,7 +1309,7 @@ cockpit_compositor composed_meter_and_slider(cockpit_layout l,
     l.space = {400, 260, core::layout_space::pixel_shape::tall};
     l.window = {0, 0, 4, 4};
     l.meter = {10, 10, 6, 60};
-    l.slider = {100, 130, 8, 30, 200, 2, 255, 60, l.slider.full};
+    l.slider = {100, 130, 8, 30, 200, 2, 255, 60, l.slider.full, {}, {}};
     l.crosses = {300, 200, 20, 10};
     l.fuel = {150, 8, 30, 220, 8, 160, 255, 90, 0x81};
     cockpit_compositor c(l);

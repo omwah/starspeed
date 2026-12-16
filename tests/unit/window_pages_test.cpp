@@ -555,7 +555,10 @@ TEST(window_pages, every_part_of_the_status_page_is_drawn_where_its_layout_puts_
         d.carried = {"C0", "C1"};
         d.rating = 77;
         d.congratulation = {"G0", "G1", "G2", "G3", "G4"};
-        screens::status_screen page(a, d, screens::instrument_readings{&a_ship});
+        screens::status_screen page(
+            a, d,
+            screens::instrument_readings{
+                .ship = &a_ship, .compass = {}, .clock = {}, .true_speed = {}, .throttle = {}});
         recording_renderer r;
         record(page, r, font);
         const auto said = [&](int x, int y, const std::string& words) {
@@ -657,14 +660,19 @@ TEST(window_pages, every_part_of_the_status_page_is_drawn_where_its_layout_puts_
         auto later = d;
         later.time = 12 * 1200;
         later.congratulation.clear();
-        screens::status_screen long_page(a, later, screens::instrument_readings{&a_ship});
+        screens::status_screen long_page(
+            a, later,
+            screens::instrument_readings{
+                .ship = &a_ship, .compass = {}, .clock = {}, .true_speed = {}, .throttle = {}});
         record(long_page, r, font);
         EXPECT_TRUE(said(st.months_long_x, st.months.y, "120.0w12"));
         // The page that follows the first key: the congratulation, centred across the window.
         session s(font, ui::default_bindings());
         s.screens().push(std::make_unique<plain_screen>());
-        auto shown =
-            std::make_unique<screens::status_screen>(a, d, screens::instrument_readings{&a_ship});
+        auto shown = std::make_unique<screens::status_screen>(
+            a, d,
+            screens::instrument_readings{
+                .ship = &a_ship, .compass = {}, .clock = {}, .true_speed = {}, .throttle = {}});
         auto* second = shown.get();
         s.screens().push(std::move(shown));
         s.tick();

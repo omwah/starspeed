@@ -93,7 +93,7 @@ struct rig {
                        space3d::computed_trig_tables().octants};
     hit_boxes boxes{box_table(), box_base, box_pointers};
     core::msc_lcg rng{7};
-    environment env() { return {&math, &trig, &boxes, &rng, 2, 4, 4, &weapons}; }
+    environment env() { return {&math, &trig, &boxes, &rng, 2, 4, 4, &weapons, false, {}, {}, {}}; }
 };
 
 constexpr std::int32_t fine = 256;

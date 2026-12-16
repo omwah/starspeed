@@ -119,13 +119,13 @@ TEST(dialog_runner, rejects_choices_out_of_range) {
 
 TEST(dialog_conditions, compare_with_missing_variables_as_zero) {
     std::map<std::string, std::int64_t> v{{"a", 5}};
-    EXPECT_TRUE(holds({"a", condition::op::eq, 5}, v));
-    EXPECT_TRUE(holds({"a", condition::op::ne, 4}, v));
-    EXPECT_TRUE(holds({"a", condition::op::gt, 4}, v));
-    EXPECT_TRUE(holds({"a", condition::op::le, 5}, v));
-    EXPECT_FALSE(holds({"a", condition::op::lt, 5}, v));
-    EXPECT_TRUE(holds({"missing", condition::op::eq, 0}, v));
-    EXPECT_TRUE(holds({"missing", condition::op::lt, 1}, v));
+    EXPECT_TRUE(holds({"a", condition::op::eq, 5, {}}, v));
+    EXPECT_TRUE(holds({"a", condition::op::ne, 4, {}}, v));
+    EXPECT_TRUE(holds({"a", condition::op::gt, 4, {}}, v));
+    EXPECT_TRUE(holds({"a", condition::op::le, 5, {}}, v));
+    EXPECT_FALSE(holds({"a", condition::op::lt, 5, {}}, v));
+    EXPECT_TRUE(holds({"missing", condition::op::eq, 0, {}}, v));
+    EXPECT_TRUE(holds({"missing", condition::op::lt, 1, {}}, v));
     apply({"n", effect::kind::add, 3, ""}, v);
     apply({"n", effect::kind::add, -1, ""}, v);
     apply({"a", effect::kind::set, 9, ""}, v);

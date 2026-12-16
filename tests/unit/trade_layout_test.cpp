@@ -635,9 +635,10 @@ void expect_schema_names(const json& schema, const json& node, const json& in,
                 << at << "." << key << " is not in the schema";
             expect_schema_names(schema, n->at("properties").at(key), value, at + "." + key);
         }
-        if (n->contains("required"))
+        if (n->contains("required")) {
             for (const auto& key : n->at("required"))
                 EXPECT_TRUE(in.contains(key.get<std::string>())) << at << " needs " << key;
+        }
     } else if (in.is_array() && n->contains("items")) {
         for (const auto& item : in)
             expect_schema_names(schema, n->at("items"), item, at + "[]");
@@ -1344,10 +1345,11 @@ TEST(trade_layout, every_element_is_drawn_from_the_record) {
             if (moved[i] == base[i])
                 continue;
             ++changed;
-            if (expected)
+            if (expected) {
                 EXPECT_EQ(moved[i], shifted(base[i], *expected))
                     << all[k].name << ": call " << i << " (" << base[i].kind
                     << ") is not moved by it alone";
+            }
         }
         if (all[k].drawn)
             EXPECT_GT(changed, 0) << all[k].name << " is not drawn from the record";
@@ -1366,8 +1368,9 @@ TEST(trade_layout, with_every_element_moved_nothing_is_drawn_where_it_was) {
             continue;
         EXPECT_TRUE(moved[i].a != base[i].a || moved[i].b != base[i].b)
             << "call " << i << " (" << base[i].kind << ")";
-        if (base[i].kind == 'l')
+        if (base[i].kind == 'l') {
             EXPECT_TRUE(moved[i].c != base[i].c || moved[i].d != base[i].d) << "call " << i;
+        }
     }
 }
 

@@ -276,9 +276,10 @@ void walk(games::session& session, std::uint32_t seed, bool probe_first,
         if (after)
             after(t);
         const auto* now = dynamic_cast<const games::screens::combat_screen*>(session.screens().top());
-        if (now && now == cockpit && was_coming_in && !now->coming_in())
+        if (now && now == cockpit && was_coming_in && !now->coming_in()) {
             ASSERT_EQ(now->world().objects[0].speed, now->throttle())
                 << "seed " << seed << ", tick " << t << ": the speed the way in leaves the ship with";
+        }
         cockpit = now;
         was_coming_in = now && now->coming_in();
     }

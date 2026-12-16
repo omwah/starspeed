@@ -114,7 +114,7 @@ struct rig {
     space3d::trig trig{trig_tables(), std::array<std::uint16_t, 16>{}};
     hit_boxes boxes{box_table(), box_base, box_pointers};
     core::msc_lcg rng{7};
-    environment env() { return {&math, &trig, &boxes, &rng, 2, 4, 4, &weapons}; }
+    environment env() { return {&math, &trig, &boxes, &rng, 2, 4, 4, &weapons, false, {}, {}, {}}; }
 };
 
 constexpr int frames = 500;

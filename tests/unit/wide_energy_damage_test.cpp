@@ -187,8 +187,9 @@ TEST(wide_energy_damage, the_further_points_of_a_patch_cost_what_their_impulses_
         const int together = only_first + wide::ram_damage_lost(r2, first.n, 0);
         // (A second impulse that takes out next to nothing, below the floor, adds nothing.)
         EXPECT_GE(together, only_first) << "offset " << offset;
-        if (offset > 200)
+        if (offset > 200) {
             EXPECT_GT(together, only_first) << "the far point took energy out too";
+        }
         EXPECT_NEAR(static_cast<double>(together),
                     std::min<double>(static_cast<double>(expect), 120),
                     std::max(1.5, static_cast<double>(expect) * 0.04))

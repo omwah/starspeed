@@ -67,7 +67,9 @@ struct rig {
     hit_boxes boxes;
     core::msc_lcg rng{1};
     environment env;
-    rig() : boxes(lists_for_the_test()), env{nullptr, nullptr, &boxes, &rng, 2, 4, 4, &weapons} {
+    rig()
+        : boxes(lists_for_the_test()),
+          env{nullptr, nullptr, &boxes, &rng, 2, 4, 4, &weapons, false, {}, {}, {}} {
         env.shape.objects = 64;
     }
     rig(const rig&) = delete;
@@ -145,8 +147,9 @@ TEST(wide_hold,
             return static_cast<std::int32_t>(from < 0 ? -left : left);
         };
         ASSERT_EQ(now, (wide::vec{expect(spin.x), expect(spin.y), expect(spin.z)})) << f;
-        if (f >= frames)
+        if (f >= frames) {
             ASSERT_EQ(now, (wide::vec{})) << "stopped and stays so, frame " << f;
+        }
     }
 }
 

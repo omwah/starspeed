@@ -794,10 +794,12 @@ TEST(long_ebb_story, a_wintering_the_days_run_out_and_the_ebb_takes_the_systems_
     for (const auto& [index, day] : route) {
         ASSERT_TRUE(game.fly_to(index)) << "day " << day;
         EXPECT_EQ(game.var("mod.long-ebb.day"), day);
-        if (index == 0)
+        if (index == 0) {
             ASSERT_TRUE(refuel(game)) << "day " << day;
-        if (day == 6)
+        }
+        if (day == 6) {
             EXPECT_FALSE(game.drowned(6)) << "Lowwater has ten days left";
+        }
         if (day == 16) {
             EXPECT_TRUE(game.drowned(6)) << "Lowwater drowns on day 16";
             EXPECT_EQ(game.info(6).name, "Under the Ebb");
@@ -878,10 +880,12 @@ TEST(long_ebb_story, each_ending_shows_its_page_its_scene_and_the_fade_of_its_ou
         ASSERT_TRUE(seen.held) << o.which << " stopped in phase " << seen.last_phase;
         EXPECT_NE(seen.page.find(o.said), std::string::npos) << o.which << ": " << seen.page;
         EXPECT_NE(seen.narration.find(o.narration), std::string::npos) << o.which;
-        if (o.variant > 0)
+        if (o.variant > 0) {
             EXPECT_NE(seen.page.find("On day 24"), std::string::npos) << seen.page;
-        if (o.variant == 2)
+        }
+        if (o.variant == 2) {
             EXPECT_NE(seen.page.find("The Orrow marked the debt paid"), std::string::npos)
                 << "no treaty with the Orrow: the plain line";
+        }
     }
 }

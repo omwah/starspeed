@@ -1159,8 +1159,9 @@ TEST(long_ebb_feel, pictures_of_a_fleet_far_off_and_then_close) {
             if (first == 0)
                 first = nearest;
             shot(*game.walk, tag + "_" + name + "_" + std::to_string(second) + "s");
-            if (second == 1)
+            if (second == 1) {
                 EXPECT_GT(nearest, 4000) << name << " starts a long way off";
+            }
         }
         game.run.session->screens().pop();
     }
@@ -1592,9 +1593,10 @@ TEST(long_ebb_feel, a_craft_recalled_with_the_key_flies_into_its_bay_and_is_take
         while (screen->sim().viewpoint() >= 2 && ticks < 6000) {
             game.walk->run_ticks(4);
             ticks += 4;
-            if (screen->sim().viewpoint() >= 2)
+            if (screen->sim().viewpoint() >= 2) {
                 ASSERT_NE(world.bodies[static_cast<std::size_t>(craft)].state(), 0)
                     << key << ": gone at tick " << ticks << ", far from its bay";
+            }
         }
         EXPECT_EQ(screen->sim().viewpoint(), 0) << key << ": the view is the tug's again";
         EXPECT_EQ(screen->instruments().missiles, before) << key << ": taken aboard";

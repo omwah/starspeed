@@ -47,16 +47,6 @@ std::uint32_t colour_at(const content::image& image, int x, int y) {
     return (std::uint32_t(c.r) << 16) | (std::uint32_t(c.g) << 8) | c.b;
 }
 
-/// How many pixels of a rectangle of the picture are of one colour.
-int pixels_of(const content::image& image, std::uint32_t colour, int left, int top, int right,
-              int bottom) {
-    int count = 0;
-    for (int y = top; y < bottom && y < image.height; ++y)
-        for (int x = left; x < right && x < image.width; ++x)
-            count += colour_at(image, x, y) == colour;
-    return count;
-}
-
 /// Moves the pointer to a place of the screen.
 void point_at(play& game, int x, int y) {
     game.walk->feed({input::input_event::kind::pointer, {}, false, x, y});

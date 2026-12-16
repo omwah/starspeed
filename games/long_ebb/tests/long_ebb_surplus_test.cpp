@@ -359,10 +359,11 @@ TEST(long_ebb_surplus, a_fourth_spin_coil_turns_the_tug_faster) {
         report("coils " + std::to_string(n) + ": turn rate " +
                std::to_string(game.world().bodies[0].turn_rate) + ", turns " +
                std::to_string(turned) + " of 65536 a frame under the key");
-        if (n > 3)
+        if (n > 3) {
             EXPECT_GT(turned, before * 1.04) << n;
-        else if (n > 0)
+        } else if (n > 0) {
             EXPECT_NEAR(turned, before, before * 0.01) << "no penalty for fewer: " << n;
+        }
         before = turned;
     }
 }

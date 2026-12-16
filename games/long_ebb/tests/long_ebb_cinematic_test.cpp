@@ -241,8 +241,9 @@ TEST(long_ebb_cinematic,
             continue;
         (v.cycle ? in_the_cycle : by_themselves).push_back(v.id);
         // Only the ones that come by themselves are for events of the tug; the hero is both.
-        if (!v.cycle)
+        if (!v.cycle) {
             EXPECT_FALSE(v.autos.empty()) << v.id;
+        }
     }
     EXPECT_EQ(in_the_cycle, (std::vector<std::string>{"bow", "stern", "hero", "chase"}));
     EXPECT_EQ(by_themselves, (std::vector<std::string>{"dock", "launch", "wreck"}));
@@ -659,8 +660,9 @@ TEST(long_ebb_cinematic, the_shots_that_come_by_themselves_show_their_views_for_
         EXPECT_EQ(game.screen().cinematic_shown(), index_of(layout, s.view)) << s.view;
         shoot(game.walk->picture(), std::string("auto_") + s.view + ".png");
         game.hold(300); // (past 4 seconds)
-        if (s.what != cinematic_event::destroyed)
+        if (s.what != cinematic_event::destroyed) {
             EXPECT_EQ(game.screen().cinematic_shown(), -1) << s.view << " is over";
+        }
     }
     // A craft let go and flown (the hornet): the craft's view, as it is let go.
     {

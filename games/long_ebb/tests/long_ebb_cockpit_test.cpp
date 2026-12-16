@@ -654,10 +654,12 @@ TEST(long_ebb_cockpit,
         EXPECT_GT(checks, 3) << name;
         EXPECT_EQ(wrong, 0) << name << ": the lights and bars were out of step with the tug "
                             << wrong << " times in " << checks << " looks";
-        if (f.species != 2)
+        if (f.species != 2) {
             EXPECT_TRUE(out.won) << name;
-        if (f.species == 3 && f.level == 1)
+        }
+        if (f.species == 3 && f.level == 1) {
             EXPECT_GT(out.parts_lost, 0) << "the hammer's fight costs the tug parts";
+        }
         game.walk->run_ticks(240);
         if (!watching.expired())
             game.run.session->screens().pop();
@@ -1023,7 +1025,7 @@ TEST(long_ebb_cockpit,
     // plate lit and the day on it.
     int plate_words[3] = {};
     int lamps = 0;
-    for (const auto [slot, day] : {std::pair{0, 0}, std::pair{1, 20}, std::pair{2, 40}}) {
+    for (const auto& [slot, day] : {std::pair{0, 0}, std::pair{1, 20}, std::pair{2, 40}}) {
         set_day(day);
         const auto& picture = look();
         const auto reading = screen->instruments().clock;
@@ -1575,8 +1577,9 @@ TEST(long_ebb_cockpit, the_packs_bodies_load_through_the_games_glTF_reader) {
         // entry or of five; a lamp, which glows, is of one.
         for (const auto& mesh : model->meshes) {
             EXPECT_TRUE(mesh.run.size() == 1 || mesh.run.size() == 5) << file << " " << mesh.name;
-            if (mesh.emissive != std::array<float, 3>{})
+            if (mesh.emissive != std::array<float, 3>{}) {
                 EXPECT_EQ(mesh.run.size(), 1u) << file << " " << mesh.name;
+            }
         }
         EXPECT_LE(farthest * entry.at("scale").get<double>(), entry.at("radius").get<int>() * 1.001)
             << file;
@@ -2140,8 +2143,9 @@ TEST(long_ebb_cockpit,
             for (const auto& m : marks)
                 biggest = std::max(biggest, m.radius);
             // (Out to 10,000 units: nearer, it fills the window and its width stops growing.)
-            if (away >= 10000)
+            if (away >= 10000) {
                 EXPECT_GT(biggest, last * 1.15) << "it grows as the tug nears: " << away;
+            }
             last = biggest;
             shoot(a, std::string("approach_") + name + "_" +
                          std::to_string(static_cast<int>(away)) + ".png");
@@ -3792,23 +3796,6 @@ const games::combat::wide::body* station_of(const games::screens::combat_screen&
     return nullptr;
 }
 
-/// The box round what differs between two pictures within the window, in the picture's pixels
-/// (right < 0 where nothing differs).
-struct window_box {
-    int left = 1 << 20, right = -1, top = 1 << 20, bottom = -1;
-};
-window_box differing_box(const content::image& a, const content::image& b,
-                         const games::screens::cockpit_rect& window) {
-    window_box out;
-    for (int y = 2 * window.y; y < 2 * (window.y + window.h); ++y)
-        for (int x = 2 * window.x; x < 2 * (window.x + window.w); ++x)
-            if (!(at(a, x, y) == at(b, x, y))) {
-                out.left = std::min(out.left, x), out.right = std::max(out.right, x);
-                out.top = std::min(out.top, y), out.bottom = std::max(out.bottom, y);
-            }
-    return out;
-}
-
 } // namespace
 
 namespace {
@@ -5270,8 +5257,9 @@ TEST(long_ebb_cockpit, a_crafts_pieces_stand_on_the_floor_of_their_wells_and_rea
                 EXPECT_EQ(hull_rise, 0) << item;
                 EXPECT_EQ(speed_rise, 0) << item;
             } else if (std::string_view(r.name) == "half") {
-                if (whole > 1)
+                if (whole > 1) {
                     EXPECT_NEAR(hull_rise, m.piece_rise / 2, 2) << item;
+                }
                 EXPECT_NEAR(speed_rise, m.piece_rise / 2, m.piece_rise / 8) << item;
             } else {
                 EXPECT_EQ(hull_rise, m.piece_rise) << item;

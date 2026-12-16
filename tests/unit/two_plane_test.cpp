@@ -327,8 +327,9 @@ TEST(two_plane, a_font_finer_than_a_unit_is_drawn_at_the_pictures_pixels) {
     const auto idxc = cut.indices(0);
     for (int y = 0; y < 4; ++y)
         for (int x = 0; x < 20; ++x)
-            if (x >= 10 || y >= 2)
+            if (x >= 10 || y >= 2) {
                 EXPECT_EQ(idxc[static_cast<std::size_t>(y * 640 + x)], 0) << x << "," << y;
+            }
     // The indexed renderer draws it too, a pixel to a unit (every other pixel of the font).
     indexed_renderer one;
     text_style s1;

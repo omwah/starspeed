@@ -181,8 +181,9 @@ TEST(mesh_painter, software_covers_the_pixels_whose_centres_the_mesh_covers) {
                     x + 0.5 > left && x + 0.5 < right && y + 0.5 > top && y + 0.5 < bottom;
                 ASSERT_EQ(canvas.drawn(x, y), inside) << "k " << k << " at " << x << "," << y;
                 drawn += inside;
-                if (inside)
+                if (inside) {
                     EXPECT_EQ(canvas.at(x, y), (std::array<std::uint8_t, 4>{255, 0, 0, 255}));
+                }
             }
         EXPECT_GT(drawn, 20 * k * k);
     }

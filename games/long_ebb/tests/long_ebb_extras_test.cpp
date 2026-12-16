@@ -328,8 +328,9 @@ TEST(ship_view, a_tip_of_the_hand_lifts_the_near_end_from_any_heading) {
         const auto level = ship_view_screen::oriented(trig, heading, 0x0400, 0);
         const auto tipped = ship_view_screen::oriented(trig, heading, 0x0400, up);
         const int near_end = near_end_of(level);
-        if (std::abs(point_of(level, 1000)[2] - point_of(level, -1000)[2]) >= 400)
+        if (std::abs(point_of(level, 1000)[2] - point_of(level, -1000)[2]) >= 400) {
             EXPECT_LT(point_of(tipped, near_end)[1], point_of(level, near_end)[1]) << heading;
+        }
     }
     // Without a tip the orientation is the one the original draws.
     EXPECT_EQ(ship_view_screen::oriented(trig, 0x1234, 0x0400, 0),

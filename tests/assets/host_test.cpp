@@ -297,7 +297,7 @@ private:
 };
 
 // What a cockpit puts up on Escape is the pause the services give.
-void pauses_through_the_services(const char* program, bool hyperspeed) {
+void pauses_through_the_services(const char* program, bool /*hyperspeed*/) {
     const auto dir = starspeed::test::find_game_dir(program);
     if (dir.empty())
         GTEST_SKIP() << "STARSPEED_DATA has no directory with " << program;

@@ -642,7 +642,7 @@ TEST(fight_shape, a_file_gives_the_table_and_the_craft_and_notes_which) {
                               {"damage": 0, "parts": 2, "guidance": 1, "speed": 120}]})"));
     EXPECT_EQ(data.fight_shape.objects, 12);
     ASSERT_EQ(data.fight_shape.launch_types.size(), 2u);
-    EXPECT_EQ(data.fight_shape.launch_types[1], (combat::launch_type{0, 2, 1, 120}));
+    EXPECT_EQ(data.fight_shape.launch_types[1], (combat::launch_type{0, 2, 1, 120, {}, {}}));
     EXPECT_TRUE(data.fight_shape.complete());
 }
 
@@ -719,11 +719,13 @@ TEST(fight_shape, a_kind_of_craft_may_give_its_own_mass) {
 }
 
 TEST(fight_shape, unguided_craft_taken_back_are_counted_by_their_kind) {
-    const std::vector<combat::launch_type> kinds{{250, 0, 0, 90}, {0, 3, 1, 120}, {0, 2, 0, 60}};
+    const std::vector<combat::launch_type> kinds{
+        {250, 0, 0, 90, {}, {}}, {0, 3, 1, 120, {}, {}}, {0, 2, 0, 60, {}, {}}};
     const combat::weapon_stats weapons(kinds);
     flight::flight_math math{sine_table()};
     core::msc_lcg rng{1};
-    combat::world w{combat::environment{&math, nullptr, nullptr, &rng, 2, 4, 4, &weapons}};
+    combat::world w{
+        combat::environment{&math, nullptr, nullptr, &rng, 2, 4, 4, &weapons, false, {}, {}, {}}};
     combat::spawn_player(w);
     ASSERT_GE(w.launch_missile(2, -1), 0);
     ASSERT_GE(w.launch_missile(1, -1), 0);
@@ -789,7 +791,7 @@ TEST(fight_shape, the_schema_names_the_keys_and_bounds_the_reader_has) {
 }
 
 TEST(fight_shape, the_games_kinds_of_craft_are_the_ones_that_launch) {
-    const std::vector<combat::launch_type> kinds{{250, 0, 0, 90}, {0, 3, 1, 120}};
+    const std::vector<combat::launch_type> kinds{{250, 0, 0, 90, {}, {}}, {0, 3, 1, 120, {}, {}}};
     const combat::weapon_stats weapons(kinds);
     EXPECT_EQ(weapons.count, 2);
     EXPECT_EQ(weapons.damage[0], 250);
@@ -798,7 +800,8 @@ TEST(fight_shape, the_games_kinds_of_craft_are_the_ones_that_launch) {
     EXPECT_EQ(weapons.speed[1], 120);
     flight::flight_math math{sine_table()};
     core::msc_lcg rng{1};
-    combat::world w{combat::environment{&math, nullptr, nullptr, &rng, 2, 4, 4, &weapons}};
+    combat::world w{
+        combat::environment{&math, nullptr, nullptr, &rng, 2, 4, 4, &weapons, false, {}, {}, {}}};
     combat::spawn_player(w);
     EXPECT_GE(w.launch_missile(1, -1), 0);
     const int before = w.count;
@@ -873,13 +876,15 @@ TEST(fight_shape, a_kind_of_craft_may_give_the_place_it_leaves_from_and_the_read
 }
 
 TEST(fight_shape, a_craft_starts_at_its_own_place_turned_with_the_ship_and_the_others_under_it) {
-    std::vector<combat::launch_type> kinds{{250, 0, 0, 90}, {0, 3, 1, 120}, {0, 2, 0, 60}};
+    std::vector<combat::launch_type> kinds{
+        {250, 0, 0, 90, {}, {}}, {0, 3, 1, 120, {}, {}}, {0, 2, 0, 60, {}, {}}};
     kinds[0].launch_at = std::array<int, 3>{-156, 445, -102};
     kinds[2].launch_at = std::array<int, 3>{30, 0, -100};
     const combat::weapon_stats weapons(kinds);
     flight::flight_math math{sine_table()};
     core::msc_lcg rng{1};
-    combat::world w{combat::environment{&math, nullptr, nullptr, &rng, 2, 4, 4, &weapons}};
+    combat::world w{
+        combat::environment{&math, nullptr, nullptr, &rng, 2, 4, 4, &weapons, false, {}, {}, {}}};
     combat::spawn_player(w);
     const auto at = [&](int kind) -> const combat::object& {
         const int n = w.launch_missile(kind, 5);

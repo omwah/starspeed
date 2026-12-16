@@ -169,9 +169,10 @@ inline void expect_bracket_encloses_mesh(games::present::model_painter& painter,
                                     << " (thing at " << dx << "," << dy << "," << dz << ")";
                             }
                     // (Unless the bracket is off the picture, the thing is seen in it.)
-                    if (left >= 0 && right < 320 && top >= 0 && bottom < 200)
+                    if (left >= 0 && right < 320 && top >= 0 && bottom < 200) {
                         EXPECT_GT(drawn, 0)
                             << "nothing drawn of the thing at " << dx << "," << dy << "," << dz;
+                    }
                     ++cases;
                 }
     EXPECT_EQ(cases, 144);

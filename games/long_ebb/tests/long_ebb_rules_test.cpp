@@ -129,7 +129,7 @@ TEST(long_ebb_rules, the_items_numbers_and_ship_are_the_games_own) {
     for (std::size_t i = 0; i < ids.size(); ++i)
         EXPECT_EQ(data.items->at(static_cast<int>(i)).id, ids[i]) << i;
     EXPECT_TRUE(data.items->is_tank(data.items->find("fuel")));
-    for (int i = 0; i < data.items->size(); ++i)
+    for (std::size_t i = 0; i < data.items->size(); ++i)
         EXPECT_FALSE(data.items->at(i).currency) << data.items->at(i).id;
     // Its numbers: a tank of 360, a store of six craft, six places a side, no pods to start.
     EXPECT_EQ(data.numbers.tank, 360);

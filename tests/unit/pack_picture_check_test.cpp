@@ -363,7 +363,8 @@ std::string walk_output(const fs::path& pack) {
                                 "\" --settings \"" + (work / "no_settings.toml").string() +
                                 "\" --no-sound --seed 3 --walk > \"" + (work / "out.txt").string() +
                                 "\" 2>&1";
-    std::system(command.c_str());
+    // (Its exit status is not asked: what it printed is.)
+    [[maybe_unused]] const int status = std::system(command.c_str());
     std::ifstream in(work / "out.txt", std::ios::binary);
     return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
 }

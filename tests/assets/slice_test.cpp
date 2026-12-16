@@ -3515,8 +3515,9 @@ TEST(lightspeed_slice, arriving_at_the_home_base_docks_and_leaves_the_ship_in_it
         session.tick();
         const auto* top = dynamic_cast<games::screens::combat_screen*>(session.screens().top());
         cockpit = top != nullptr;
-        if (i < 50)
+        if (i < 50) {
             EXPECT_FALSE(cockpit) << "the movie comes first";
+        }
     }
     EXPECT_TRUE(cockpit) << "the ship leaves the bay into its cockpit";
 }
@@ -4027,7 +4028,8 @@ struct drawn_fight {
         starspeed::testing::leave_menu(*session);
         if (best_engines) {
             auto& ship = const_cast<games::combat::ship_systems&>(game->player_ship());
-            for (const auto [slot, tier] : {std::pair{0, 2}, {1, 2}, {6, 3}, {7, 3}, {8, 3}, {9, 3}})
+            for (const auto& [slot, tier] :
+                 {std::pair{0, 2}, {1, 2}, {6, 3}, {7, 3}, {8, 3}, {9, 3}})
                 ship.fitted_at(0, slot) = static_cast<std::uint8_t>(tier);
             ship.refresh();
         }

@@ -118,7 +118,7 @@ struct fixture {
     hit_boxes boxes{box_table(), box_base, box_pointers};
     core::msc_lcg rng{1};
     brood fighters{brood_stats()};
-    environment env{&math, &trig, &boxes, &rng, 2, 4, 4, &weapons};
+    environment env{&math, &trig, &boxes, &rng, 2, 4, 4, &weapons, false, {}, {}, {}};
     world w{env};
     fixture() { spawn_player(w); }
     /// A fight whose table of objects has `objects` places.
@@ -1091,10 +1091,12 @@ TEST(ship_systems, a_ram_breaks_each_place_on_the_panels_once) {
         }
     }
     EXPECT_GE(ship.panels_broken, 6) << "twenty tries each time find nearly all of eight";
-    if (seen[0])
+    if (seen[0]) {
         EXPECT_EQ(ship.at(30), 0);
-    if (seen[7])
+    }
+    if (seen[7]) {
         EXPECT_EQ(ship.at(152), 0);
+    }
 }
 
 TEST(species_makers, a_species_registered_with_other_stats_spawns_ships_with_them) {

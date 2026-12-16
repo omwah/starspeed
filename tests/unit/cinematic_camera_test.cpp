@@ -601,8 +601,9 @@ TEST(CinematicCamera,
         const std::int64_t behind = (at.x - 1000 * 256) - camera.eye().at.x;
         deepest = std::max(deepest, behind);
         EXPECT_GE(behind, -settled_within) << tick; // never ahead of its place
-        if (tick < 100)
+        if (tick < 100) {
             EXPECT_LE(apart(camera.eye().at, plus_units(at, -1000, 0, 300)), settled_within);
+        }
     }
     EXPECT_GT(deepest, 100 * 256); // it did fall behind
     EXPECT_LT(deepest, 100 * 256 * 9 * 37 / 100);
@@ -624,8 +625,9 @@ TEST(CinematicCamera, ChaseSlowingOrStoppingKeepsWithTheShipAndNeverRunsOnPastIt
             camera.step(snap(tick, at, heading_east()));
             const std::int64_t ahead = camera.eye().at.x - (at.x - 1000 * 256);
             EXPECT_LE(ahead, settled_within) << slowed_to << " " << tick;
-            if (tick < 300 || tick >= 300 + 8 * 35)
+            if (tick < 300 || tick >= 300 + 8 * 35) {
                 EXPECT_LE(std::abs(ahead), settled_within) << slowed_to << " " << tick;
+            }
         }
     }
 }
@@ -644,14 +646,18 @@ TEST(CinematicCamera, ChaseTurningSwingsLateAndSettlesOnTheOffsetWhileTheShipFli
         const wide::vec want =
             turned ? plus_units(at, 0, -1000, 300) : plus_units(at, -1000, 0, 300);
         const std::int64_t off = apart(camera.eye().at, want);
-        if (tick < 300)
+        if (tick < 300) {
             EXPECT_LE(off, settled_within) << tick;
-        if (tick == 302)
-            EXPECT_GT(off, 50 * 256); // late: still near where it was
-        if (tick > 302)               // and it comes in without going back out
+        }
+        if (tick == 302) { // late: still near where it was
+            EXPECT_GT(off, 50 * 256);
+        }
+        if (tick > 302) { // and it comes in without going back out
             EXPECT_LE(off, previous_off + 1) << tick;
-        if (tick >= 300 + 8 * 21 + 20)
+        }
+        if (tick >= 300 + 8 * 21 + 20) {
             EXPECT_LE(off, settled_within) << tick;
+        }
         previous_off = off;
     }
 }
@@ -670,8 +676,9 @@ TEST(CinematicCamera, ChaseBendingTheCourseIsBoundedAndSettles) {
         camera.step(snap(tick, at));
         const std::int64_t off = apart(camera.eye().at, plus_units(at, 0, -1000, 300));
         worst = std::max(worst, off);
-        if (tick < 200 || tick >= 200 + 8 * 35)
+        if (tick < 200 || tick >= 200 + 8 * 35) {
             EXPECT_LE(off, settled_within) << tick;
+        }
     }
     EXPECT_LT(worst, 141 * 256 * 9 * 37 / 100);
 }
@@ -781,8 +788,9 @@ TEST(CinematicCamera, ChaseTurnStartingAndStoppingKeepsWithinATicksTurnOfTheShip
         const double gap = swing_degrees(camera.eye(), ship_at, units);
         behind = std::min(behind, gap);
         ahead = std::max(ahead, gap);
-        if (tick < 100 || tick >= 250 + 8 * 21)
+        if (tick < 100 || tick >= 250 + 8 * 21) {
             EXPECT_NEAR(gap, 0.0, 0.05) << tick;
+        }
     }
     EXPECT_LT(behind, -0.05) << "it fell behind a little";
     EXPECT_GT(behind, -rate);
@@ -867,8 +875,9 @@ TEST(CinematicCamera, ChaseSlowingSmoothlyRunsAheadByAboutTheBrakingTimesTheLagS
         camera.step(snap(tick, at, heading_east()));
         const std::int64_t ahead = camera.eye().at.x - (at.x - 1000 * 256);
         most_ahead = std::max(most_ahead, ahead);
-        if (tick >= 200 + 140 + 8 * 35)
+        if (tick >= 200 + 140 + 8 * 35) {
             EXPECT_LE(std::abs(ahead), settled_within) << tick;
+        }
     }
     EXPECT_GT(most_ahead, 256) << "it ran ahead a little";
     EXPECT_LT(most_ahead, 5 * 256);
@@ -967,10 +976,11 @@ TEST(CinematicCamera, ChaseCarriesTheCameraWithAnyMoveMadeInTimeThatWasNotSeen) 
         auto s = snap(tick, at, heading_east());
         s.resumed = tick == 100;
         camera.step(s);
-        if (tick >= 100 && tick < 104)
+        if (tick >= 100 && tick < 104) {
             EXPECT_LE(std::abs(std::int64_t{camera.eye().at.x} - (std::int64_t{at.x} - 1000 * 256)),
                       settled_within)
                 << tick;
+        }
     }
 }
 
@@ -1035,8 +1045,9 @@ TEST(CinematicCamera, ChaseKeepsNearTheViewsOffsetWhileTheCourseCurvesAtASteadyR
         const double off = std::hypot(camera.eye().at.x - kept_x, camera.eye().at.y - kept_y);
         if (tick >= 100)
             worst = std::max(worst, off);
-        if (tick >= 280 + 8 * 35)
+        if (tick >= 280 + 8 * 35) {
             EXPECT_LT(off, 64.0) << tick;
+        }
     }
     EXPECT_GT(worst, 2 * 256.0) << "the lead follows the way late";
     EXPECT_LT(worst, 10 * 256.0);

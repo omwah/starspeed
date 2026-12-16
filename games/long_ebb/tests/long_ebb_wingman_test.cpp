@@ -784,8 +784,9 @@ TEST(long_ebb_wingman, DISABLED_beside_a_pilot_every_fight_is_still_won) {
                 auto* const cockpit = measured.fight(species, level, seed, how == 2);
                 ASSERT_NE(cockpit, nullptr);
                 const auto watching = cockpit->watch();
-                if (how > 0)
+                if (how > 0) {
                     ASSERT_GT(measured.send_out(*cockpit), 1);
+                }
                 const auto r = fly_cockpit(*measured.game.walk, cockpit, species, level, seed);
                 std::ostringstream one;
                 one << names[how] << ": species " << species << " level " << level << " seed "

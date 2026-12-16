@@ -804,8 +804,9 @@ TEST(lua_wide_guide, lists_every_name_only_a_wide_fight_has) {
         EXPECT_TRUE(named.contains("fight." + std::string(name))) << name;
     const auto narrow = starspeed::games::script::object_field_names();
     for (const auto name : starspeed::games::script::wide_field_names())
-        if (std::find(narrow.begin(), narrow.end(), name) == narrow.end())
+        if (std::find(narrow.begin(), narrow.end(), name) == narrow.end()) {
             EXPECT_TRUE(named.contains(std::string(name))) << name;
+        }
     // Every field of the flat world's object is there in a wide fight.
     const auto all = starspeed::games::script::wide_field_names();
     for (const auto name : narrow)

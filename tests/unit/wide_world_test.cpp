@@ -73,7 +73,8 @@ struct rig {
     core::msc_lcg rng{1};
     environment env;
     explicit rig(hit_boxes::lists lists, int species = 2)
-        : boxes(std::move(lists)), env{nullptr, nullptr, &boxes, &rng, species, 4, 4, &weapons} {
+        : boxes(std::move(lists)),
+          env{nullptr, nullptr, &boxes, &rng, species, 4, 4, &weapons, false, {}, {}, {}} {
         env.shape.objects = 64;
     }
     rig(const rig&) = delete;
@@ -2311,8 +2312,9 @@ TEST(wide_world, a_missile_launched_from_the_ship_carries_its_velocity_too) {
         EXPECT_EQ(w->bodies[static_cast<std::size_t>(m)].drift, want);
         for (int f = 0; f < 6; ++f)
             frame(*w);
-        if (inherit)
+        if (inherit) {
             EXPECT_EQ(w->bodies[static_cast<std::size_t>(m)].drift, want) << "kept";
+        }
     }
 }
 

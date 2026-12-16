@@ -286,9 +286,10 @@ TEST(long_ebb_controls, ctrl_chords_the_recall_the_detail_and_the_match_speed) {
         EXPECT_FALSE(e.orders().engine_room);
         EXPECT_EQ(a.take().roll, -1);
         for (const auto& entry : actions.table())
-            if (entry.action != "flight.engine_room" && (entry.where & 1) != 0)
+            if (entry.action != "flight.engine_room" && (entry.where & 1) != 0) {
                 for (const auto& code : actions.defaults().codes(entry.action))
                     EXPECT_NE(code, "key:tab") << entry.action;
+            }
     }
     {
         // R is the surge forward and never the throttle; with Ctrl it is the recall.
@@ -464,9 +465,10 @@ TEST(long_ebb_controls,
     for (const auto& entry : actions.table())
         for (const auto& code : actions.defaults().codes(entry.action))
             for (const auto& b : buttons)
-                if (code == b.code && (entry.where & 1) != 0)
+                if (code == b.code && (entry.where & 1) != 0) {
                     EXPECT_TRUE(entry.action.starts_with("flight.heave_") ||
                                 entry.action.starts_with("flight.sway_") ||
                                 entry.action.starts_with("flight.roll_"))
                         << entry.action << " has " << code;
+                }
 }

@@ -330,8 +330,9 @@ TEST(long_ebb_flow, the_drive_hums_from_the_stars_streaking_to_the_arrival_and_f
         ASSERT_NE(drive, nullptr);
         ASSERT_TRUE(drive->driving());
         game.walk->run_ticks(4);
-        if (!all_cues)
+        if (!all_cues) {
             EXPECT_EQ(mixed.effects_playing(), 1);
+        }
         std::vector<std::int16_t> out(2 * 2205);
         mixed.render(out, 22050);
         EXPECT_TRUE(std::ranges::any_of(out, [](std::int16_t s) { return s != 0; })) << "it is heard";
@@ -342,8 +343,9 @@ TEST(long_ebb_flow, the_drive_hums_from_the_stars_streaking_to_the_arrival_and_f
             game.walk->run_ticks(2);
             const auto* const now = cockpit_of(game);
             coming = now && now->coming_in();
-            if (!all_cues)
+            if (!all_cues) {
                 EXPECT_LE(mixed.effects_playing(), 2) << "tick " << tick;
+            }
         }
         ASSERT_TRUE(coming);
         game.walk->run_ticks(2);

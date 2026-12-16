@@ -157,8 +157,9 @@ TEST(game_words, a_list_may_not_be_shorter_and_its_items_are_of_the_kind_and_siz
         words.salvage = {1, 2, 3, 4, 5, 6, 7, 8};
         const auto result = games::supply::apply_word_changes(files, words);
         EXPECT_FALSE(result) << text;
-        if (!result)
+        if (!result) {
             EXPECT_NE(result.error().message.find("mod:words"), std::string::npos) << text;
+        }
     }
     auto files = with_mods({{"words", R"({"salvage": [9, 1, 2, 3, 4, 5, 6, 7, 8, 9]})"}});
     games::supply::fight_words words;

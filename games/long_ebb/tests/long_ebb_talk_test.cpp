@@ -469,9 +469,10 @@ TEST(long_ebb_talk, every_state_that_speaks_is_reached_and_no_talk_stops_without
             << who.name << ": a dead end at " << *found.dead_ends.begin();
         EXPECT_GT(found.ends, 0u) << who.name << ": no talk ends";
         for (const auto& [id, state] : read.graph.states)
-            if (state.node >= 0)
+            if (state.node >= 0) {
                 EXPECT_TRUE(found.stopped_at.contains(id))
                     << who.name << " never stops at " << id << (found.bounded ? " (bounded)" : "");
+            }
     }
 }
 

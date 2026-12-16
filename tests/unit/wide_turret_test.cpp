@@ -41,7 +41,9 @@ struct rig {
     hit_boxes boxes{lists_for_the_test()};
     core::msc_lcg rng{7};
     environment env;
-    rig() : env{nullptr, nullptr, &boxes, &rng, 2, 4, 4, nullptr} { env.shape.objects = 64; }
+    rig() : env{nullptr, nullptr, &boxes, &rng, 2, 4, 4, nullptr, false, {}, {}, {}} {
+        env.shape.objects = 64;
+    }
     rig(const rig&) = delete;
     rig& operator=(const rig&) = delete;
 };
@@ -147,7 +149,7 @@ TEST(wide_turret, nothing_out_of_reach_or_behind_or_outside_the_cone_is_taken) {
     const int t = a.turret({0, 0, 0}, 1008, 0);
     // The reach is 1008 plus the two radii (10 and 24): 1042.
     const int far = a.missile({0, 1050, 0});
-    const int behind = a.missile({0, -500, 0});
+    a.missile({0, -500, 0}); // behind
     EXPECT_EQ(a.engagements(t, 64), 0);
     EXPECT_EQ(a.at(t).target, -1);
     a.at(far).at = a.at(far).previous = {0, 1040 * unit, 0};

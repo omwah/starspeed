@@ -370,8 +370,8 @@ TEST(game_data, a_talks_tables_have_plain_names_and_their_errors_say_a_talk_tabl
     };
     EXPECT_TRUE(read("plain_name_9", good));
     EXPECT_TRUE(read(std::string(32, 'a'), good));
-    for (const std::string bad : {std::string(), std::string(33, 'a'), std::string("Upper"),
-                                  std::string("with space"), std::string("dash-ed")}) {
+    for (const std::string& bad : {std::string(), std::string(33, 'a'), std::string("Upper"),
+                                   std::string("with space"), std::string("dash-ed")}) {
         const auto refused = read(bad, good);
         ASSERT_FALSE(refused) << bad;
         EXPECT_NE(refused.error().message.find("1 to 32 characters"), std::string::npos) << bad;

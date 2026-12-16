@@ -1055,7 +1055,8 @@ TEST(wide_contact, the_tip_of_a_turning_body_travels_its_arc_and_near_is_a_spher
     // What `touch` finds, `near` never rules out.
     for (int x = 0; x < 12000; x += 500) {
         b.at = {x, 300, 100};
-        if (wide::touch(cube, a, cube, b).hit)
+        if (wide::touch(cube, a, cube, b).hit) {
             EXPECT_TRUE(wide::is_near(cube, a, cube, b, 0)) << x;
+        }
     }
 }

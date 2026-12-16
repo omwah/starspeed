@@ -84,8 +84,9 @@ TEST(long_ebb_outlines, every_socket_is_outlined_in_the_colour_of_its_kind_of_pa
                 const bool in_well = std::max(std::abs(dx), std::abs(dy)) < reach &&
                                      std::hypot(dx, dy) < reach + 1.5;
                 const auto p = picture.pixels[static_cast<std::size_t>(y * c.w + x)];
-                if (in_well)
+                if (in_well) {
                     ASSERT_EQ(p, 0) << "group " << place.group << " slot " << place.slot;
+                }
             }
     }
     ASSERT_EQ(bays.size(), 5u);
@@ -125,9 +126,10 @@ TEST(long_ebb_outlines, every_socket_is_outlined_in_the_colour_of_its_kind_of_pa
             continue;
         // (None of an outline is an entry the room marks things with.)
         for (const auto p : cut_of(*assets, static_cast<int>(i)).pixels)
-            if (p != 0 && p != black)
+            if (p != 0 && p != black) {
                 for (const int taken : {mark, chosen, harm})
                     EXPECT_NE(p, taken) << order[i];
+            }
     }
 }
 

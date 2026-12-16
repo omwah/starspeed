@@ -39,8 +39,9 @@ const std::vector<std::string>& rule_words() {
     }();
     return words;
 }
-constexpr std::size_t close_at = 0, close_one_at = 1, stranded_warning_at = 2, stranded_at = 3,
-                      enveloped_at = 4, too_late_at = 5;
+// (Place 1, the warning with one day left, is not read here.)
+constexpr std::size_t close_at = 0, stranded_warning_at = 2, stranded_at = 3, enveloped_at = 4,
+                      too_late_at = 5;
 
 /// A word of the rules with its number put in.
 std::string said(std::size_t place, int number = 0) {
@@ -468,7 +469,7 @@ TEST(long_ebb_tide,
     };
     // The needle moves with the day: every pair of days differs in the dial's box, and nothing
     // differs outside it (but in the view, where the tide and the marks are).
-    for (const auto [a, b] : {std::pair{0, 20}, std::pair{20, 40}, std::pair{0, 40}}) {
+    for (const auto& [a, b] : {std::pair{0, 20}, std::pair{20, 40}, std::pair{0, 40}}) {
         EXPECT_GT(differing(a, b, true), 0) << "days " << a << " and " << b;
         EXPECT_EQ(differing(a, b, false), 0) << "days " << a << " and " << b;
     }

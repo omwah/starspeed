@@ -90,12 +90,12 @@ struct options {
     int other_per_mille = 0;
     int hit_shake = 0;
     int window_yaw = -1; ///< a window turned by this (16-bit units), when 0 or more
-    std::shared_ptr<const screens::blow_art> art; ///< the sprites a look's picture is cut from
+    std::shared_ptr<const screens::blow_art> art{}; ///< the sprites a look's picture is cut from
     bool pictures = false;                        ///< the looks and the viewport name pictures
     int picture_size = 0; ///< the looks' size when they name a picture (0: drawn as it is)
     /// What a destroyed body shows (none: the models of a blast), and whether a blast goes on
     /// with its body's velocity.
-    std::vector<combat::burst_look> bursts;
+    std::vector<combat::burst_look> bursts{};
     bool blast_keeps_velocity = false;
 };
 
@@ -302,9 +302,10 @@ TEST(hit_effects, each_weapon_makes_its_own_flash_at_the_ship_it_struck) {
         EXPECT_NEAR(m.mean_y, win.y + win.h / 2, 12) << w;
         // The other weapons' colours are not there.
         for (int other = 0; other < fight_effects::weapons; ++other)
-            if (other != w)
+            if (other != w) {
                 EXPECT_EQ(find(pic, win, dealt_hull + other, dealt_hull + other).count, 0)
                     << w << " " << other;
+            }
     }
 }
 
@@ -925,8 +926,9 @@ TEST(hit_effects, a_burst_is_drawn_only_the_fight_and_its_chance_are_the_same_wi
         without.one_frame();
         ASSERT_EQ(with.screen->sim().hash(), without.screen->sim().hash()) << frame;
         ASSERT_EQ(with.chance.state(), without.chance.state()) << frame;
-        if (frame == 2)
+        if (frame == 2) {
             EXPECT_NE(hash_of(with.picture()), hash_of(without.picture()));
+        }
     }
 }
 
