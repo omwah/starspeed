@@ -962,9 +962,10 @@ double kept_from(const screens::cinematic_view& view) {
 /// flown is within the field of view in every picture and nothing of the large body's hull is on
 /// the line between them (but for at most the ticks given where a view that turns about the body,
 /// skimming the forge's shaft, passes behind a thin part of it: 5 for the hornet's side view and
-/// 17 for the tug's stern), the camera is never further from it than the view keeps it (and a
-/// twentieth for the chase's follow), and it moves in a tick by no more than the body flown and 40
-/// units for the tug (the most is 37, the stern's view turning under the shaft; the bow's camera,
+/// 25 for the tug's stern, a view's place only just inside a part on its far side being kept just
+/// out of that side), the camera is never further from it than the view keeps it (and a
+/// twentieth for the chase's follow), and it moves in a tick by no more than the body flown and 48
+/// units for the tug (the most is 44, the stern's view turning under the shaft; the bow's camera,
 /// ahead of a tug that flies into the hull, is taken aside a little at each tick as the tug comes
 /// up to it) and 200 for the hornet (the most is 195, its side view turning about it under the
 /// shaft, whose place comes out from behind a thin part of the forge: the camera is kept out of
@@ -991,11 +992,11 @@ void flights_keep_the_camera(const char* system, int radius,
             // it for at most these ticks.)
             const bool skims = f.gap < 0;
             const int behind_parts = skims && id == "craft_side" ? 5
-                                     : skims && id == "stern"    ? 17
+                                     : skims && id == "stern"    ? 25
                                                                  : 0;
             EXPECT_LE(r.hidden, behind_parts) << where;
             EXPECT_LE(r.most_off, kept_from(*layout.find(id)) * 1.05) << where;
-            EXPECT_LE(r.most_jump, hornet ? 200.0 : 40.0) << where;
+            EXPECT_LE(r.most_jump, hornet ? 200.0 : 48.0) << where;
         }
     }
 }

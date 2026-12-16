@@ -146,18 +146,21 @@
 // a cut.
 //
 // So near a station a ship docked or skimming its hull is seen from beside it at about the view's
-// distance, and the camera is not sent through the station to its far side, unless no way about
-// the ship gets out within that reach: failing all of the above, the camera is marched out along
-// the line from the ship outwards with no limit, through whatever is in the way, and failing that
-// out beyond the bounds of them all. Each move is held within the world, and if the world's edge
-// leaves the camera in a hull, it is moved the other way along the same line. Outside means at
-// least `hull_clearance` fine units from every box. It ends outside every hull given, wherever the
-// ship is in the world, with one exception: a hull so large that the whole line through the
-// camera (both ways) is inside it within the world (a sphere of the largest radius, 2^31 fine
-// units, and the ship near the middle of the world) cannot be left, and the camera is then held
-// within the world, in it, at the last place tried. A view's place that is out of every hull but
-// behind a part of one thinner than its distance stays there: the camera is kept out of hulls,
-// not from behind them.
+// distance, and the camera is not sent through the station to its far side, unless no way about the
+// ship gets out within that reach: failing all of the above, the camera is marched out along the
+// line from the ship outwards with no limit, through whatever is in the way, and failing that out
+// beyond the bounds of them all. Each move is held within the world, and if the world's edge leaves
+// the camera in a hull, it is moved the other way along the same line. Outside means at least
+// `hull_clearance` fine units from every box. It ends outside every hull given, wherever the ship
+// is in the world, with one exception: a hull so large that the whole line through the camera (both
+// ways) is inside it within the world (a sphere of the largest radius, 2^31 fine units, and the
+// ship near the middle of the world) cannot be left, and the camera is then held within the world,
+// in it, at the last place tried. A view's place that is out of every hull but behind a part of one
+// thinner than its distance stays there: the camera is kept out of hulls, not from behind them; and
+// one only just inside a hull on its far side from the ship (16 units or less, along the line from
+// the ship) is put just out of that side, as a place a little further out would be, so that a ship
+// rocking beside a thin wall does not make the camera go to and fro between the wall's far side and
+// the ship.
 //
 // The hulls are the bodies' as the fight keeps ships out of them: a ship's or craft's model boxes,
 // and a body of scenery's own hull boxes (`wide_world::scenery_hull`, a station's or the ark's) or,
@@ -299,8 +302,9 @@ private:
     bool placed_ = false;
     combat::wide::vec64 fly_at_;
     // The way about the ship the camera was put out along at the last step, where the hulls left
-    // it no place nearer (see the header's walls; -1: none). Kept from step to step so that the
-    // camera keeps to one way while it still serves; no part of the fight.
+    // it no place nearer (see the header's walls; -1: none; -2: just out of a hull's far side).
+    // Kept from step to step so that the camera keeps to one way while it still serves; no part of
+    // the fight.
     int way_ = -1;
 };
 

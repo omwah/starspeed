@@ -1768,6 +1768,52 @@ TEST(CinematicCamera, AvoidHullsKeepsTheCameraOutOfEveryHullAndNearTheShipForMan
     EXPECT_EQ(beyond, 0) << "the camera never further out than the places the hulls give";
 }
 
+TEST(CinematicCamera, AvoidHullsKeepsTheCameraStillAsAShipRocksBesideAThinWall) {
+    // A ship rocks a unit each way, beam on to a wall 5 units off its side, with a view out to
+    // that side whose place is just at the wall's far face: as the ship rocks the place goes in and
+    // out of the wall. The camera stays where it is (moving as the ship does), out of the wall,
+    // and does not go to and fro between that place and one beside the ship (425 units for a tug
+    // and a wall 400 thick, 1,514 for a wall of 1,500, 365 for a hornet and a wall of 300). And
+    // where the place is about as deep in the wall as is only just in (16 units along the line
+    // from the ship, here from 14 to 17), it does not go to and fro either, after the first steps
+    // (426 units).
+    struct wall_case {
+        int thick, half_beam, view_x;
+        std::vector<combat::hit_box> own;
+    };
+    const std::vector<wall_case> cases{{400, 100, 509, {box(-100, -520, -60, 200, 1040, 120)}},
+                                       {1500, 100, 1609, {box(-100, -520, -60, 200, 1040, 120)}},
+                                       {300, 40, 349, {box(-40, -100, -20, 80, 200, 40)}},
+                                       {400, 100, 495, {box(-100, -520, -60, 200, 1040, 120)}}};
+    for (const auto& w : cases) {
+        const std::vector<combat::hit_box> wall{box(0, -16000, -16000, w.thick, 32000, 32000)};
+        const auto own_shape = wide::shape_of(w.own, 0), wall_shape = wide::shape_of(wall, 0);
+        auto view = make_view({w.view_x, -200, 150});
+        view.avoid_hulls = true;
+        cinematic_camera camera;
+        camera.reset(view, 0);
+        wide::vec last{};
+        double most = 0;
+        for (int step = 0; step < 200; ++step) {
+            // (The ship 5 units off the wall, a unit nearer or further at each step.)
+            const std::int32_t x = -(w.half_beam + 5) * 256 + (step % 2 == 1 ? 256 : -256);
+            const wide::vec ship{x, 0, 0};
+            const std::vector<camera_hull> hulls{
+                camera_hull{ship, wide::identity(), &own_shape, 0, true},
+                camera_hull{wide::vec{}, wide::identity(), &wall_shape, 0, false}};
+            auto s = snap(step, ship);
+            s.hulls = hulls;
+            camera.step(s);
+            const auto eye = camera.eye().at;
+            EXPECT_FALSE(eye.x > -4 * 256 && eye.x < (w.thick + 4) * 256) << w.thick << " " << step;
+            if (step > 2)
+                most = std::max(most, units_apart(eye, last));
+            last = eye;
+        }
+        EXPECT_LT(most, 4.0) << w.thick;
+    }
+}
+
 TEST(CinematicCamera, AvoidHullsKeepsToOneWayAboutTheShipWhileItServes) {
     // Under the wall, the camera is put out behind the ship; a small box that comes and goes
     // ahead of it on the way out behind and to the right makes that way, cut short, nearer to the

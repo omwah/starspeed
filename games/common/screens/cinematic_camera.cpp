@@ -23,6 +23,13 @@ using u64 = std::uint64_t;
 /// wide world holds its bodies).
 constexpr i64 reach = (i64{1} << 30) + (i64{1} << 29);
 
+/// How far into a hull, on its far side from the ship, a view's place is only just in it (and is
+/// put just out of that side, where it would be out of the hull): 16 units, more than a ship rocks
+/// in a tick.
+constexpr i64 just_in = 16 * 256;
+/// The way about the ship (none of the 27) of a camera put just out of a hull's far side.
+constexpr int just_out = -2;
+
 /// The most steps of a march along a line out of the hulls, before the camera is simply put beyond
 /// all of them.
 constexpr int march_steps_most = 512;
@@ -730,6 +737,19 @@ vec64 put_out(vec64 camera, const vec64& ship, const vec64& behind,
         if (h.own)
             own = &h;
     const i64 own_size = own != nullptr ? size_of(*own) : 0;
+    // Only just in a hull, on its far side from the ship (out of it, out along the line from the
+    // ship, within `just_in`, or twice that where it was so at the step before, so that a place
+    // about that depth does not go to and fro): just out of it there, as a place a little further
+    // out would be (it stays where it would be out of the hull, not beside the ship). (`way` is
+    // then `just_out`.)
+    if (camera != ship && own_size > 0) {
+        const auto out = march(camera, widen(unit30(minus(camera, ship))), hulls, false,
+                               before == just_out ? 2 * just_in : just_in);
+        if (out.out) {
+            way = just_out;
+            return out.at;
+        }
+    }
     if (camera != ship) {
         const vec64 dir = widen(unit30(minus(wanted, ship)));
         const i64 distance = length(minus(wanted, ship));
