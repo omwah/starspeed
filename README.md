@@ -91,7 +91,7 @@ On Windows, with Visual Studio 2022 and vcpkg (which also fetches SDL3), an opti
 The program is developed and played on Linux; the Windows build is not tested regularly.
 
 Before a change is pushed, `tools/check.sh` builds with GCC and with Clang, fails on any compiler warning in the
-project's own code (the vendored libraries are left out; a build of your own is not stopped by warnings), runs the
+project's own code that its Debug builds give (the vendored libraries are left out; a build of your own is not stopped by warnings), runs the
 tests of both, checks a few rules of the source tree (`tools/lint.sh`) and reports changed lines that `clang-format`
 would lay out differently.
 Tests that need a game run when `STARSPEED_DATA` names the installations (separated by `:`).

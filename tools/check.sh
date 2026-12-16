@@ -48,13 +48,18 @@ for compiler in "gcc g++" "clang clang++"; do
       cmake --build "$dir" -j"$jobs"; } > "$dir.log" 2>&1 || built=0
     # The compiler's warnings in the project's own code fail the check (the build itself does not stop at them): those
     # of the vendored libraries and of a library built from its own source (third_party, _deps) and of the system's
-    # headers are not counted. Only what this build compiled is seen, so a warning is counted the first time its file
-    # is compiled again.
+    # headers are not counted. Only what this build compiled is seen, so the files that warned are touched: the next run
+    # compiles them again and cannot pass until they are clean. The builds are Debug: a warning that only an optimising
+    # build gives (maybe-uninitialized, array-bounds) is not seen.
     warnings=$(grep -E '(^|: )warning: ' "$dir.log" | grep -vE '(^|/)(third_party|_deps)/|^/usr/' | sort -u)
     if [ -n "$warnings" ]; then
         echo "$(wc -l <<< "$warnings") compiler warnings in the project's own code ($dir.log):"
         head -n 20 <<< "$warnings"
         status=1
+        cut -d: -f1 <<< "$warnings" | sort -u | while read -r warned; do
+            [ -f "$warned" ] && touch "$warned"
+            [ -f "$dir/$warned" ] && touch "$dir/$warned"
+        done
     fi
     if [ $built = 0 ]; then
         grep -m10 -E 'error' "$dir.log"
