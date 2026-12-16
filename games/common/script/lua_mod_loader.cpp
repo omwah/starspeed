@@ -11,16 +11,20 @@
 
 // (Lua is built here as C++: its headers are included as they are.)
 #include <algorithm>
+#include <array>
 #include <cstdio>
+#include <deque>
 #include <fstream>
 #include <iterator>
 #include <lauxlib.h>
+#include <limits>
 #include <lua.h>
 #include <map>
 #include <memory>
 #include <optional>
 #include <set>
 #include <system_error>
+#include <tuple>
 #include <utility>
 
 namespace starspeed::games::script {
@@ -57,11 +61,6 @@ void set(lua_State* l, const char* name, std::string_view value) {
     lua_pushlstring(l, value.data(), value.size());
     lua_rawset(l, -3);
 }
-void set(lua_State* l, const char* name, bool value) {
-    lua_pushstring(l, name);
-    lua_pushboolean(l, value ? 1 : 0);
-    lua_rawset(l, -3);
-}
 void set(lua_State* l, const char* name, const std::vector<int>& values) {
     lua_pushstring(l, name);
     lua_createtable(l, static_cast<int>(values.size()), 0);
@@ -72,94 +71,158 @@ void set(lua_State* l, const char* name, const std::vector<int>& values) {
     lua_rawset(l, -3);
 }
 
-void set(lua_State* l, const char* name, const std::vector<std::string>& values) {
-    lua_pushstring(l, name);
+// A field of an event as the value a handler is given.
+void push_field(lua_State* l, int value) {
+    lua_pushinteger(l, value);
+}
+void push_field(lua_State* l, std::int64_t value) {
+    lua_pushinteger(l, value);
+}
+void push_field(lua_State* l, bool value) {
+    lua_pushboolean(l, value ? 1 : 0);
+}
+void push_field(lua_State* l, std::string_view value) {
+    lua_pushlstring(l, value.data(), value.size());
+}
+void push_field(lua_State* l, const std::string& value) {
+    lua_pushlstring(l, value.data(), value.size());
+}
+void push_field(lua_State* l, hooks::system_index value) {
+    lua_pushinteger(l, value.value);
+}
+void push_field(lua_State* l, const std::vector<int>& values) {
+    lua_createtable(l, static_cast<int>(values.size()), 0);
+    for (std::size_t i = 0; i < values.size(); ++i) {
+        lua_pushinteger(l, values[i]);
+        lua_rawseti(l, -2, static_cast<lua_Integer>(i) + 1);
+    }
+}
+void push_field(lua_State* l, const std::vector<std::string>& values) {
     lua_createtable(l, static_cast<int>(values.size()), 0);
     for (std::size_t i = 0; i < values.size(); ++i) {
         lua_pushlstring(l, values[i].data(), values[i].size());
         lua_rawseti(l, -2, static_cast<lua_Integer>(i) + 1);
     }
-    lua_rawset(l, -3);
 }
 
-// An event as the table a handler is given.
-void fill(lua_State* l, const hooks::game_started& e) {
-    set(l, "cluster", lua_Integer{e.cluster});
+/// An event as the table a handler is given: each field its description names.
+template <class Event> void fill(lua_State* l, const Event& e) {
+    std::apply(
+        [&](const auto&... fields) {
+            ((lua_pushlstring(l, fields.name.data(), fields.name.size()),
+              push_field(l, e.*(fields.member)), lua_rawset(l, -3)),
+             ...);
+        },
+        Event::description().fields);
 }
-void fill(lua_State*, const hooks::game_loaded&) {}
-void fill(lua_State*, const hooks::before_save&) {}
-void fill(lua_State* l, const hooks::leg_flown& e) {
-    set(l, "time", lua_Integer{e.time});
-}
-void fill(lua_State* l, const hooks::system_reached& e) {
-    set(l, "system", lua_Integer{e.system.value});
-}
-void fill(lua_State* l, const hooks::before_encounter& e) {
-    set(l, "species", lua_Integer{e.species});
-    set(l, "level", lua_Integer{e.level});
-    set(l, "cancelled", e.cancelled);
-}
-void fill(lua_State* l, const hooks::talk_opened& e) {
-    set(l, "species", lua_Integer{e.species});
-    set(l, "cluster", lua_Integer{e.cluster});
-    set(l, "system", lua_Integer{e.system.value});
-    set(l, "graph", std::string_view(e.graph));
-    set(l, "time", lua_Integer{e.time});
-    set(l, "species_name", std::string_view(e.species_name));
-    set(l, "system_name", std::string_view(e.system_name));
-}
-void fill(lua_State* l, const hooks::talk_said& e) {
-    set(l, "species", lua_Integer{e.species});
-    set(l, "graph", std::string_view(e.graph));
-    set(l, "state", std::string_view(e.state));
-    set(l, "node", lua_Integer{e.node});
-    set(l, "text", std::string_view(e.text));
-    set(l, "words", e.words);
-}
-void fill(lua_State* l, const hooks::talk_chose& e) {
-    set(l, "species", lua_Integer{e.species});
-    set(l, "graph", std::string_view(e.graph));
-    set(l, "state", std::string_view(e.state));
-    set(l, "option", lua_Integer{e.option});
-    set(l, "text_id", lua_Integer{e.text_id});
-    set(l, "text", std::string_view(e.text));
-}
-void fill(lua_State* l, const hooks::talk_action& e) {
-    set(l, "name", std::string_view(e.name));
-    set(l, "arg", std::string_view(e.arg));
-}
-void fill(lua_State* l, const hooks::talk_closed& e) {
-    set(l, "species", lua_Integer{e.species});
-}
-void fill(lua_State* l, const hooks::fight_started& e) {
-    set(l, "species", lua_Integer{e.species});
-    set(l, "level", lua_Integer{e.level});
-}
-void fill(lua_State* l, const hooks::fight_ended& e) {
-    set(l, "species", lua_Integer{e.species});
-    set(l, "level", lua_Integer{e.level});
-    set(l, "won", e.won);
-}
-void fill(lua_State* l, const hooks::trade_completed& e) {
-    set(l, "species", lua_Integer{e.species});
-    set(l, "given", e.given);
-    set(l, "received", e.received);
-}
-void fill(lua_State* l, const hooks::trade_button& e) {
-    set(l, "species", lua_Integer{e.species});
-    set(l, "action", std::string_view(e.action));
-}
-void fill(lua_State* l, const hooks::deposit_mined& e) {
-    set(l, "system", lua_Integer{e.system.value});
-    set(l, "type", lua_Integer{e.type});
-}
+
+constexpr const char* no_random_in_fight =
+    "no random number is drawn in a handler of what is told while a fight runs";
+
+} // namespace
+
+/// The scripts' own events (`ss.emit`, heard as `named:<name>`): queued, and delivered after the
+/// handlers of the event being told (or at the end of the tick), breadth first. Also how deep the
+/// handlers of what is told while a fight runs are.
+struct lua_named_events {
+    explicit lua_named_events(starspeed::script::lua_runtime& runtime) : runtime(runtime) {}
+
+    struct handler {
+        starspeed::script::lua_mod* mod = nullptr;
+        int function = 0;
+    };
+    struct pending {
+        std::string name;
+        nlohmann::json told;
+        bool in_fight = false; ///< emitted by a handler of what is told while a fight runs
+    };
+
+    starspeed::script::lua_runtime& runtime;
+    std::map<std::string, std::vector<handler>, std::less<>>
+        handlers; ///< by the name emitted, in load order
+    std::deque<pending> queue;
+    int queued_this_tick = 0;
+    bool dropped_told = false; ///< the log has said, this tick, that events were dropped
+    bool delivering = false;
+    int in_fight = 0; ///< how deep the handlers of what is told while a fight runs are
+    std::set<std::string, std::less<>>
+        drained_after; ///< the events after whose handlers the queue is delivered
+
+    void emit(starspeed::script::lua_mod& from, std::string name, nlohmann::json told) {
+        if (!handlers.contains(name))
+            return; // (no one hears it)
+        if (queued_this_tick >= lua_mod_loader::most_queued_a_tick) {
+            if (!std::exchange(dropped_told, true))
+                runtime.log(from.id(), "more than " +
+                                           std::to_string(lua_mod_loader::most_queued_a_tick) +
+                                           " events were queued in one tick: 'named:" + name +
+                                           "' and those after it in this tick are dropped");
+            return;
+        }
+        ++queued_this_tick;
+        queue.push_back({std::move(name), std::move(told), in_fight > 0});
+    }
+
+    /// Delivers what is queued, and what that queues in turn, in order.
+    void deliver() {
+        if (std::exchange(delivering, true))
+            return; // (the delivery under way takes what is queued now as well)
+        while (!queue.empty()) {
+            auto next = std::move(queue.front());
+            queue.pop_front();
+            const auto at = handlers.find(next.name);
+            if (at == handlers.end())
+                continue;
+            const auto list = at->second;
+            std::optional<starspeed::script::lua_runtime::random_refusal> refusal;
+            if (next.in_fight) {
+                refusal.emplace(runtime, no_random_in_fight);
+                ++in_fight;
+            }
+            for (const auto& [mod, function] : list) {
+                if (!mod->active())
+                    continue;
+                lua_State* const l = mod->state();
+                lua_rawgeti(l, LUA_REGISTRYINDEX, function);
+                if (next.told.is_object() || next.told.is_array())
+                    push_json(l, next.told);
+                else
+                    lua_newtable(l);
+                if (const auto ran = mod->call(1, 0); !ran)
+                    mod->switch_off(ran.error());
+            }
+            if (next.in_fight)
+                --in_fight;
+        }
+        delivering = false;
+    }
+
+    /// The end of a tick: what is left is delivered, and the count of the tick starts again.
+    void end_tick() {
+        deliver();
+        queued_this_tick = 0;
+        dropped_told = false;
+    }
+};
+
+namespace {
 
 template <class Event>
-void hear(hooks::mod_host& host, lua_mod& mod, std::weak_ptr<const void> there, int function) {
+void hear(hooks::mod_host& host, lua_mod& mod, std::weak_ptr<const void> there, int function,
+          const std::shared_ptr<lua_named_events>& named) {
+    constexpr auto kind = Event::description().kind;
+    static_assert((kind == hooks::event_kind::cancellable) == requires(Event e) { e.cancelled; },
+                  "an event that can be called off is described as such, and only one");
     // (The events may outlive the loader, and its mods with it.)
-    host.on<Event>([&mod, there = std::move(there), function](Event& e) {
+    host.on<Event>([&mod, there = std::move(there), function, named = named.get()](Event& e) {
         if (there.expired() || !mod.active())
             return;
+        // (What is told while a fight runs draws no number from the fight's stream.)
+        std::optional<starspeed::script::lua_runtime::random_refusal> refusal;
+        if constexpr (kind == hooks::event_kind::in_fight) {
+            refusal.emplace(named->runtime, no_random_in_fight);
+            ++named->in_fight;
+        }
         lua_State* const l = mod.state();
         lua_newtable(l);
         fill(l, e);
@@ -167,38 +230,48 @@ void hear(hooks::mod_host& host, lua_mod& mod, std::weak_ptr<const void> there, 
         lua_pushvalue(l, -2);
         if (const auto ran = mod.call(1, 0); !ran) {
             mod.switch_off(ran.error());
-        } else if constexpr (requires { e.cancelled; }) {
+        } else if constexpr (kind == hooks::event_kind::cancellable) {
             lua_pushliteral(l, "cancelled");
             lua_rawget(l, -2);
             e.cancelled = lua_toboolean(l, -1) != 0;
             lua_pop(l, 1);
         }
         lua_pop(l, 1); // (the table)
+        if constexpr (kind == hooks::event_kind::in_fight)
+            --named->in_fight;
     });
 }
 
-struct event_name {
+/// After every other handler of the event: what the scripts queued meanwhile is delivered.
+template <class Event>
+void deliver_after(hooks::mod_host& host, std::weak_ptr<const void> there,
+                   const std::shared_ptr<lua_named_events>& named) {
+    host.on<Event>(
+        [there = std::move(there), named = named.get()](Event&) {
+            if (!there.expired())
+                named->deliver();
+        },
+        std::numeric_limits<int>::max());
+}
+
+struct event_entry {
     std::string_view name;
-    void (*hear)(hooks::mod_host&, lua_mod&, std::weak_ptr<const void>, int);
+    hooks::event_kind kind;
+    void (*hear)(hooks::mod_host&, lua_mod&, std::weak_ptr<const void>, int,
+                 const std::shared_ptr<lua_named_events>&);
+    void (*deliver_after)(hooks::mod_host&, std::weak_ptr<const void>,
+                          const std::shared_ptr<lua_named_events>&);
 };
-constexpr event_name events[] = {
-    {"game_started", &hear<hooks::game_started>},
-    {"game_loaded", &hear<hooks::game_loaded>},
-    {"before_save", &hear<hooks::before_save>},
-    {"leg_flown", &hear<hooks::leg_flown>},
-    {"system_reached", &hear<hooks::system_reached>},
-    {"before_encounter", &hear<hooks::before_encounter>},
-    {"talk_opened", &hear<hooks::talk_opened>},
-    {"talk_said", &hear<hooks::talk_said>},
-    {"talk_chose", &hear<hooks::talk_chose>},
-    {"talk_action", &hear<hooks::talk_action>},
-    {"talk_closed", &hear<hooks::talk_closed>},
-    {"fight_started", &hear<hooks::fight_started>},
-    {"fight_ended", &hear<hooks::fight_ended>},
-    {"trade_completed", &hear<hooks::trade_completed>},
-    {"trade_button", &hear<hooks::trade_button>},
-    {"deposit_mined", &hear<hooks::deposit_mined>},
-};
+template <class... Events> constexpr auto table_of(hooks::event_list<Events...>) {
+    return std::array<event_entry, sizeof...(Events)>{
+        event_entry{Events::description().name, Events::description().kind, &hear<Events>,
+                    &deliver_after<Events>}...};
+}
+/// Every event a script hears, from the events' own descriptions.
+constexpr auto events = table_of(hooks::all_events{});
+
+/// The prefix of the scripts' own events' names, as `ss.on` takes them.
+constexpr std::string_view named_prefix = "named:";
 
 /// The name of a variable as a mod writes it: its own.
 std::string own_variable(lua_State* l, const std::string& mod, std::string_view name) {
@@ -220,6 +293,22 @@ std::vector<std::string_view> event_names() {
     return names;
 }
 
+std::vector<event_shape> event_shapes() {
+    std::vector<event_shape> shapes;
+    [&]<class... Events>(hooks::event_list<Events...>) {
+        (
+            [&] {
+                event_shape shape{Events::description().name, Events::description().kind, {}};
+                std::apply(
+                    [&](const auto&... fields) { (shape.fields.push_back(fields.name), ...); },
+                    Events::description().fields);
+                shapes.push_back(std::move(shape));
+            }(),
+            ...);
+    }(hooks::all_events{});
+    return shapes;
+}
+
 lua_mod_loader::lua_mod_loader(lua_sources sources, const std::vector<ext::found_mod>& mods)
     : sources_(std::move(sources)),
       runtime_({sources_.stream,
@@ -230,9 +319,16 @@ lua_mod_loader::lua_mod_loader(lua_sources sources, const std::vector<ext::found
                     else
                         std::fprintf(stderr, "mod %.*s: %.*s\n", static_cast<int>(mod.size()),
                                      mod.data(), static_cast<int>(line.size()), line.data());
-                }}) {
+                }}),
+      named_(std::make_shared<lua_named_events>(runtime_)) {
     for (const auto& mod : mods)
         directories_[mod.manifest.id] = mod.dir;
+    if (!sources_.requests)
+        sources_.requests = std::make_shared<hooks::script_requests>();
+    sources_.requests->on_end_tick([named = std::weak_ptr<lua_named_events>(named_)] {
+        if (const auto events = named.lock())
+            events->end_tick();
+    });
 }
 
 core::result<std::string> lua_mod_loader::read(std::string_view mod, std::string_view path) const {
@@ -503,27 +599,159 @@ void lua_mod_loader::give_functions(lua_mod& mod, const std::shared_ptr<lua_page
         return 0;
     });
     mod.define("on", [this, &mod, registered, unsettled](lua_State* l) {
-        if (lua_type(l, 1) == LUA_TSTRING)
+        if (lua_type(l, 1) == LUA_TSTRING) {
             if (const std::string_view event = lua_tostring(l, 1);
-                event == "talk_said" || event == "talk_chose")
+                event == "talk_said" || event == "talk_chose" || event == "screen_opened" ||
+                event == "screen_closed")
                 unsettled(event);
+            else if (event.starts_with(named_prefix))
+                unsettled("named events");
+        }
         std::size_t size = 0;
         const char* const text = luaL_checklstring(l, 1, &size);
+        const std::string_view wanted(text, size);
         luaL_checktype(l, 2, LUA_TFUNCTION);
         if (!mod.loading() || !registering_)
             return luaL_error(l, "ss.on is for the mod's main chunk");
+        const auto count = [&](std::string_view name) {
+            int& handlers = (*registered)["on " + std::string(name)];
+            if (handlers >= most_handlers)
+                luaL_error(l, "a mod hears an event with at most %d functions", most_handlers);
+            ++handlers;
+        };
+        if (wanted.starts_with(named_prefix)) {
+            const std::string_view name = wanted.substr(named_prefix.size());
+            if (name.empty())
+                return luaL_error(l, "'%s': a script's own event is named 'named:<name>'", text);
+            count(wanted);
+            lua_pushvalue(l, 2);
+            named_->handlers[std::string(name)].push_back({&mod, luaL_ref(l, LUA_REGISTRYINDEX)});
+            return 0;
+        }
         for (const auto& event : events)
-            if (event.name == std::string_view(text, size)) {
-                int& handlers = (*registered)["on " + std::string(event.name)];
-                if (handlers >= most_handlers)
-                    return luaL_error(l, "a mod hears an event with at most %d functions",
-                                      most_handlers);
-                ++handlers;
+            if (event.name == wanted) {
+                count(event.name);
                 lua_pushvalue(l, 2);
-                event.hear(*registering_, mod, there_, luaL_ref(l, LUA_REGISTRYINDEX));
+                event.hear(*registering_, mod, there_, luaL_ref(l, LUA_REGISTRYINDEX), named_);
+                if (named_->drained_after.emplace(event.name).second)
+                    event.deliver_after(*registering_, there_, named_);
                 return 0;
             }
         return luaL_error(l, "there is no event '%s'", text);
+    });
+    mod.define("emit", [this, &mod, unsettled](lua_State* l) {
+        unsettled("emit");
+        std::size_t size = 0;
+        const char* const text = luaL_checklstring(l, 1, &size);
+        luaL_argcheck(l, size > 0, 1, "the name of an event of the script's own");
+        nlohmann::json told = nlohmann::json::object();
+        if (!lua_isnoneornil(l, 2)) {
+            luaL_checktype(l, 2, LUA_TTABLE);
+            auto copied = store_to_json(l, 2);
+            if (!copied)
+                return luaL_error(l, "what an event tells is kept as a store is: %s",
+                                  copied.error().c_str());
+            told = std::move(*copied);
+        }
+        if (mod.loading())
+            return luaL_error(l, "ss.emit is not for the mod's main chunk");
+        named_->emit(mod, std::string(text, size), std::move(told));
+        return 0;
+    });
+    give_requests(mod, unsettled);
+}
+
+void lua_mod_loader::give_requests(lua_mod& mod,
+                                   const std::function<void(std::string_view)>& unsettled) {
+    // Each is queued, and done later (hooks/script_requests.h); none while the mod loads.
+    const auto ask = [this, &mod, unsettled](lua_State* l, hooks::script_request request) {
+        unsettled(request.what == hooks::script_request::kind::screen  ? "screen.open"
+                  : request.what == hooks::script_request::kind::talk  ? "talk.open"
+                  : request.what == hooks::script_request::kind::flow  ? "flow.raise"
+                  : request.what == hooks::script_request::kind::sound ? "sound"
+                                                                       : "music");
+        if (mod.loading())
+            return luaL_error(l, "a request is not for the mod's main chunk");
+        request.mod = mod.id();
+        sources_.requests->ask(std::move(request));
+        return 0;
+    };
+    const auto name_at = [](lua_State* l, int index, const char* what) {
+        std::size_t size = 0;
+        const char* const text = luaL_checklstring(l, index, &size);
+        luaL_argcheck(l, size > 0, index, what);
+        return std::string(text, size);
+    };
+    mod.define("screen.open", [ask, name_at](lua_State* l) {
+        hooks::script_request request;
+        request.what = hooks::script_request::kind::screen;
+        request.name = name_at(l, 1, "a screen's name");
+        if (!lua_isnoneornil(l, 2)) {
+            luaL_checktype(l, 2, LUA_TTABLE);
+            // (Read raw: no code of the mod's runs here.)
+            lua_pushnil(l);
+            while (lua_next(l, 2) != 0) {
+                luaL_argcheck(l, lua_type(l, -2) == LUA_TSTRING, 2,
+                              "what a screen is opened with is named");
+                const std::string key = lua_tostring(l, -2);
+                if (lua_isinteger(l, -1)) {
+                    const lua_Integer value = lua_tointeger(l, -1);
+                    luaL_argcheck(l,
+                                  value >= std::numeric_limits<int>::min() &&
+                                      value <= std::numeric_limits<int>::max(),
+                                  2, "a number of what a screen is opened with is out of range");
+                    if (key == "system")
+                        request.system = static_cast<int>(value);
+                    else
+                        request.numbers[key] = static_cast<int>(value);
+                } else if (lua_type(l, -1) == LUA_TSTRING && key != "system") {
+                    request.texts[key] = lua_tostring(l, -1);
+                } else {
+                    luaL_argerror(l, 2,
+                                  "what a screen is opened with is whole numbers and words "
+                                  "(system: a number)");
+                }
+                lua_pop(l, 1);
+            }
+        }
+        return ask(l, std::move(request));
+    });
+    mod.define("talk.open", [ask](lua_State* l) {
+        hooks::script_request request;
+        request.what = hooks::script_request::kind::talk;
+        const lua_Integer species = luaL_checkinteger(l, 1);
+        luaL_argcheck(l, species >= 0 && species <= std::numeric_limits<int>::max(), 1,
+                      "a species' number");
+        request.species = static_cast<int>(species);
+        return ask(l, std::move(request));
+    });
+    mod.define("flow.raise", [ask, name_at](lua_State* l) {
+        hooks::script_request request;
+        request.what = hooks::script_request::kind::flow;
+        request.name = name_at(l, 1, "the name of an event of the game's flow");
+        return ask(l, std::move(request));
+    });
+    // (A name no sound has plays nothing, and is told of once.)
+    const auto cue_known =
+        [this, id = mod.id(),
+         told = std::make_shared<std::set<std::string, std::less<>>>()](std::string_view name) {
+            if (!sources_.data || sources_.data->cues.find(name))
+                return true;
+            if (told->emplace(name).second)
+                runtime_.log(id, "the game has no sound called '" + std::string(name) + "'");
+            return false;
+        };
+    mod.define("sound", [ask, name_at, cue_known](lua_State* l) {
+        hooks::script_request request;
+        request.what = hooks::script_request::kind::sound;
+        request.name = name_at(l, 1, "a sound's name");
+        return cue_known(request.name) ? ask(l, std::move(request)) : 0;
+    });
+    mod.define("music", [ask, name_at, cue_known](lua_State* l) {
+        hooks::script_request request;
+        request.what = hooks::script_request::kind::music;
+        request.name = name_at(l, 1, "a tune's name, or \"stop\"");
+        return request.name == "stop" || cue_known(request.name) ? ask(l, std::move(request)) : 0;
     });
 }
 

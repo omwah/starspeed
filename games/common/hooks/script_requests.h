@@ -1,0 +1,116 @@
+#pragma once
+/// What scripts ask the game for from their handlers: a screen opened, a talk begun, the flow told
+/// of an event of the game's own, a sound or a tune. Nothing is done as it is asked: each is
+/// queued, in the order asked, and done later.
+///
+/// - What opens a screen (a screen, a talk, a flow's event) is done at the next safe point: when
+/// the screen on top of
+///   the session's stack takes requests (`ui::screen::takes_requests`: the star chart, a cockpit
+///   with no fight on), over it, one after another for as long as the screen then on top takes
+///   them. During a fight nothing is opened. One that cannot be made is said on the error stream
+///   and the next is tried. A saved game being loaded drops what was waiting: it belonged to the
+///   game that was left.
+/// - A sound or a tune is presentation only: it is played at the end of the tick it was asked in,
+/// fight or not, and
+///   nothing the game keeps depends on it (with the sound off it is not played at all).
+///
+/// The queue is also where the end of a tick is told (`end_tick`), so that what the scripts queued
+/// among themselves
+/// (`ss.emit`) is delivered by then.
+#include <cstddef>
+#include <deque>
+#include <functional>
+#include <iterator>
+#include <map>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace starspeed::games::hooks {
+
+struct script_request {
+    enum class kind {
+        screen, ///< a screen of the game's catalogue, by name, with `numbers`, `texts` and `system`
+        talk,   ///< a talk with `species`, at the system the ship is at
+        flow,   ///< the game's flow told of the event `name` (a `named` flow event); it may name a
+                ///< screen to open
+        sound,  ///< the cue `name`
+        music,  ///< the cue `name`; `"stop"` ends the tune playing
+    };
+    kind what = kind::screen;
+    std::string name;
+    int species = 0;
+    std::map<std::string, int, std::less<>> numbers;
+    std::map<std::string, std::string, std::less<>> texts;
+    int system = -1; ///< a system by its place in the cluster's file (-1: none given)
+    std::string mod; ///< who asked
+};
+
+class script_requests {
+public:
+    /// Queues a request.
+    void ask(script_request request) {
+        auto& queue = opens_screen(request.what) ? openings_ : presentation_;
+        queue.push_back(std::move(request));
+    }
+    /// Whether a screen, a talk or a flow's event waits.
+    bool openings_waiting() const { return !openings_.empty(); }
+    /// The first of those, taken off the queue.
+    std::optional<script_request> next_opening() {
+        if (openings_.empty())
+            return std::nullopt;
+        auto next = std::move(openings_.front());
+        openings_.pop_front();
+        return next;
+    }
+    /// The sounds and tunes asked for, in order, taken off the queue.
+    std::vector<script_request> take_presentation() {
+        std::vector<script_request> out(std::make_move_iterator(presentation_.begin()),
+                                        std::make_move_iterator(presentation_.end()));
+        presentation_.clear();
+        return out;
+    }
+    /// Drops what waits to be opened (a saved game is being loaded).
+    void drop_openings() { openings_.clear(); }
+    /// What waits, for a host that reports it rather than doing it (a walk).
+    const std::deque<script_request>& openings() const { return openings_; }
+
+    /// What is done at the end of every tick: the scripts' own events delivered (set by the
+    /// scripts' loader).
+    void on_end_tick(std::function<void()> settle) { settle_ = std::move(settle); }
+    /// Told by the session at the end of every tick, before it opens anything.
+    void end_tick() {
+        if (settle_)
+            settle_();
+    }
+
+    static bool opens_screen(script_request::kind what) {
+        return what == script_request::kind::screen || what == script_request::kind::talk ||
+               what == script_request::kind::flow;
+    }
+
+private:
+    std::deque<script_request> openings_;
+    std::deque<script_request> presentation_;
+    std::function<void()> settle_;
+};
+
+/// The name of a request's kind, as the error stream and a walk say it.
+inline const char* request_kind_name(script_request::kind what) {
+    switch (what) {
+    case script_request::kind::screen:
+        return "screen";
+    case script_request::kind::talk:
+        return "talk";
+    case script_request::kind::flow:
+        return "flow";
+    case script_request::kind::sound:
+        return "sound";
+    case script_request::kind::music:
+        return "music";
+    }
+    return "request";
+}
+
+} // namespace starspeed::games::hooks

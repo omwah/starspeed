@@ -140,6 +140,8 @@ struct long_ebb_run {
     games::hooks::launch_request request;
     /// A change to the services once the pack's presentation is in them (to wrap it, for one).
     std::function<void(ext::registry&)> change_services;
+    /// Player's mods a test adds, loaded after the game's own script.
+    std::vector<ext::found_mod> more_mods;
 
     /// The Long Ebb, or the pack in `dir` (another pack run the same way).
     explicit long_ebb_run(std::filesystem::path saves, std::string dir = game_dir)
@@ -171,6 +173,7 @@ struct long_ebb_run {
         mods = std::move(*found);
         if (auto added = games::pack::add_own_script(mods, std::move(*script)); !added)
             return ::testing::AssertionFailure() << added.error().message;
+        mods.mods.insert(mods.mods.end(), more_mods.begin(), more_mods.end());
         if (auto mounted = ext::mount_player_mods(files, mods); !mounted)
             return ::testing::AssertionFailure() << mounted.error().message;
         host = games::host::game_host::open_pack(files, games::pack::module_of(*manifest));
@@ -216,10 +219,17 @@ struct long_ebb_run {
         const ext::service_ref<games::present::presentation> drawing(host->services());
         session = std::make_unique<games::session>(front.font(*host), host->actions()->defaults(),
                                                    front.cockpit_font(*host), &*drawing);
-        // (The keys that open a page, as the launcher gives them.)
+        // (The keys that open a page, the screens told of and the scripts' requests, as the
+        // launcher gives them.)
         session->set_page_keys([campaign = game](const input::input_state& in) {
             return campaign->page_for_keys(in);
         });
+        session->set_events(&host->events());
+        session->set_requests(
+            host->requests(),
+            [campaign = game](const games::hooks::script_request& asked, std::string& why) {
+                return campaign->make_requested(asked, why);
+            });
         auto screens = front.start(*host, request);
         if (!screens)
             return ::testing::AssertionFailure() << screens.error().message;

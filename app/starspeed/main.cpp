@@ -865,6 +865,17 @@ int launch(int argc, char** argv) {
     if (engine)
         session.set_page_keys(
             [engine](const input::input_state& in) { return engine->page_for_keys(in); });
+    // The screens' coming and going is told to the scripts, and what they ask for is done (a walk
+    // only reports it).
+    session.set_events(&(*host)->events());
+    if (o.walk || !engine)
+        session.set_requests((*host)->requests(), nullptr);
+    else
+        session.set_requests(
+            (*host)->requests(),
+            [engine](const games::hooks::script_request& request, std::string& why) {
+                return engine->make_requested(request, why);
+            });
     games::hooks::launch_request request;
     request.intro = o.intro && (!headless || o.intro_asked);
     if (replaying && replaying->has_intro && !o.intro_asked)
@@ -898,6 +909,14 @@ int launch(int argc, char** argv) {
             *engine, games::common::walk_cluster_of(files), probe);
         for (const auto& line : walked.lines)
             std::printf("%s\n", line.c_str());
+        // (What the scripts asked to be opened as the screens were made is reported, not followed.)
+        for (const auto& asked : (*host)->requests()->openings())
+            std::printf("walk: request: %s %s (mod %s): reported, not followed\n",
+                        games::hooks::request_kind_name(asked.what),
+                        asked.what == games::hooks::script_request::kind::talk
+                            ? std::to_string(asked.species).c_str()
+                            : asked.name.c_str(),
+                        asked.mod.c_str());
         return walked.not_made == 0 ? 0 : 1;
     }
     if (replaying)

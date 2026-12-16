@@ -397,8 +397,10 @@ void combat_screen::settle_win() {
 
 void combat_screen::tell_of_hostilities() {
     // (A fight won has had its shooting, whatever the state of the world is by now.)
-    if (assets_.on_hostilities && (sim_->status().phase >= 2 || won_))
+    if (assets_.on_hostilities && (sim_->status().phase >= 2 || won_)) {
+        fighting_ = true;
         std::exchange(assets_.on_hostilities, {})();
+    }
 }
 
 void combat_screen::end_fight() {
@@ -424,6 +426,7 @@ void combat_screen::end_fight() {
         if (assets_.take_given)
             assets_.take_given(*ship_);
     }
+    fighting_ = false;
     settled_ = settled_ || won_;
 }
 

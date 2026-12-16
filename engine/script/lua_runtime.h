@@ -169,8 +169,29 @@ public:
     core::shared_rng& stream() { return services_.stream; }
     const sandbox_limits& limits() const { return limits_; }
 
+    /// While one lives, `ss.random` and `ss.random15` raise an error with `why` in every mod,
+    /// instead of drawing (a handler of what is told while a fight runs: the fight's stream is its
+    /// ships' alone).
+    class random_refusal {
+    public:
+        random_refusal(lua_runtime& runtime, const char* why)
+            : runtime_(runtime), before_(runtime.random_refused_) {
+            runtime.random_refused_ = why;
+        }
+        ~random_refusal() { runtime_.random_refused_ = before_; }
+        random_refusal(const random_refusal&) = delete;
+        random_refusal& operator=(const random_refusal&) = delete;
+
+    private:
+        lua_runtime& runtime_;
+        const char* before_;
+    };
+    /// Why no random number may be drawn now (null: one may).
+    const char* random_refused() const { return random_refused_; }
+
 private:
     runtime_services services_;
+    const char* random_refused_ = nullptr;
     sandbox_limits limits_;
     std::map<std::string, std::unique_ptr<lua_mod>, std::less<>> mods_;
 };

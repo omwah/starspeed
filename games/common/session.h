@@ -2,6 +2,8 @@
 
 #include "content/content.h"
 #include "core/layout.h"
+#include "ext/event_bus.h"
+#include "games/common/hooks/script_requests.h"
 #include "games/common/ui/screen.h"
 #include "games/common/ui/ui.h"
 #include "input/input.h"
@@ -11,6 +13,7 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <string>
 #include <vector>
 
 namespace starspeed::games::present {
@@ -31,6 +34,9 @@ public:
     /// games' pictures).
     session(content::font font, input::bindings bindings, content::font cockpit_font = {},
             present::presentation* drawing = nullptr);
+    ~session();
+    session(const session&) = delete;
+    session& operator=(const session&) = delete;
 
     ui::screen_stack& screens() { return stack_; }
     render::renderer& renderer() { return *renderer_; }
@@ -52,6 +58,24 @@ public:
     void set_page_keys(std::function<std::unique_ptr<ui::screen>(const input::input_state&)> keys) {
         page_keys_ = std::move(keys);
     }
+
+    /// Where the screens' coming and going is told (`hooks::screen_opened`,
+    /// `hooks::screen_closed`), and where a saved game being loaded is heard of (not owned; it must
+    /// outlive the session; null: nowhere). Each screen is told once as it comes on the stack and
+    /// once as it leaves, from the tick's own code: those the host put there before a tick as that
+    /// tick begins, the rest as the tick's screen has done what it asked. The screens a saved game
+    /// being loaded opens are told as `resumed`, and those it puts aside are not told of. Nothing
+    /// is put together for either event while nobody listens.
+    void set_events(ext::event_bus* events);
+
+    /// Where the scripts' requests wait (hooks/script_requests.h), and what makes the screen one
+    /// asks for (null with `why` set where it cannot be made). At the end of each tick the scripts'
+    /// own events are delivered, the sounds and tunes asked for are played, and what waits to be
+    /// opened is opened over the screen on top for as long as it takes requests. Without `make`,
+    /// nothing asked for is opened (a walk reports what was asked).
+    using request_maker = std::function<std::unique_ptr<ui::screen>(
+        const hooks::script_request& request, std::string& why)>;
+    void set_requests(std::shared_ptr<hooks::script_requests> requests, request_maker make);
 
     /// Where the screens start sounds (not owned; null for silence).
     void set_sound(audio::cue_player* sound) { sound_ = sound; }
@@ -118,6 +142,25 @@ private:
     std::function<std::unique_ptr<ui::screen>(const input::input_state&)> page_keys_;
 
     void switch_sound(bool on);
+
+    ext::event_bus* events_ = nullptr;
+    ext::event_bus::token loaded_token_ = 0;
+    std::shared_ptr<hooks::script_requests> requests_;
+    request_maker make_requested_;
+    /// A screen on the stack as it was last told of.
+    struct shown {
+        std::uint64_t serial = 0;
+        std::string name;
+        bool resumed = false;
+    };
+    std::vector<shown> shown_;
+    bool loaded_ = false; ///< a saved game was loaded since the screens were last told of
+    /// Tells of the screens that left the stack and came on it since the last time.
+    void tell_screens();
+    /// The end of a tick: the scripts' events delivered, their sounds played, what they asked for
+    /// opened.
+    void settle(ui::screen_context& ctx);
+
     bool mouse_let_go_ = false;
     input::input_code taking_back_; ///< the button whose click took the mouse back, until it is let up
 

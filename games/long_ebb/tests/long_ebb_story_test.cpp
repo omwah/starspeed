@@ -297,15 +297,15 @@ TEST(long_ebb_story, a_fight_won_against_a_people_whose_loan_is_held_is_a_wrong_
     SKIP_WITHOUT_LARGE_FILES();
     play game("starspeed_long_ebb_story_fights");
     ASSERT_TRUE(game.begin());
-    game.run.host->events().publish(games::hooks::fight_ended{3, 2, true});
+    game.run.host->events().publish(games::hooks::fight_ended{3, 2, true, "won"});
     EXPECT_EQ(game.var("mod.long-ebb.fought_orrow"), 0) << "no weld aboard: no wrong";
     {
         auto view = game.view();
         view.cargo().add(game.item("keel_weld"), 1);
     }
-    game.run.host->events().publish(games::hooks::fight_ended{3, 2, false});
+    game.run.host->events().publish(games::hooks::fight_ended{3, 2, false, "lost"});
     EXPECT_EQ(game.var("mod.long-ebb.fought_orrow"), 0) << "a fight lost wrongs nobody";
-    game.run.host->events().publish(games::hooks::fight_ended{3, 2, true});
+    game.run.host->events().publish(games::hooks::fight_ended{3, 2, true, "won"});
     EXPECT_EQ(game.var("mod.long-ebb.fought_orrow"), 1);
     EXPECT_EQ(game.var("mod.long-ebb.fought_sesh"), 0);
 }

@@ -3,8 +3,9 @@
 What is on this page is not settled: a later version may change it, and it is not covered by
 [what stays the same](../README.md#what-stays-the-same). A mod that uses a part of it says so with
 `experimental = true` in its `mod.toml`: one that gives `species.json`, `clusters.json` or more of `game.json` than its
-`rules`, or whose script uses `species_traits`, `page`, `menu_line`, `talk_said` or `talk_chose`. One that does not is
-told in the terminal.
+`rules`, or whose script uses `species_traits`, `page`, `menu_line`, `talk_said`, `talk_chose`, `screen_opened`,
+`screen_closed`, `emit`, `named:` events or a [request](#what-a-handler-may-ask-for). One that does not is told in the
+terminal.
 
 ## Functions
 
@@ -13,6 +14,12 @@ told in the terminal.
 | `species_traits(number)` | what the data files say of a species: a copy of its entry in `species.json`, or nil |
 | `page(name, function)` | registers a page of the mod's own (see below); in the main script only, at most 32 |
 | `menu_line(menu, {label, opens})` | puts a line that opens a page under a menu; in the main script only, at most 8 |
+| `emit(name, table)` | tells every script that hears `named:<name>` (see [events](#events-of-the-screens-and-of-the-scripts-own)); not in the main script |
+| `screen.open(name, with)` | asks for a screen of the game's catalogue (see [requests](#what-a-handler-may-ask-for)) |
+| `talk.open(species)` | asks for a talk with the species at the system the ship is at |
+| `flow.raise(name)` | asks the game's [flow](game-flow.md) for the screen it opens on an event of the game's own |
+| `sound(cue)` | plays a sound of the game's `cues.json` at the end of the tick |
+| `music(cue)` | plays a tune of the game's `cues.json` at the end of the tick; `"stop"` ends the tune playing |
 
 `register_action(name, codes, where, page)` takes the name of a page as a fourth argument: the key then opens it.
 
@@ -81,6 +88,70 @@ the next `talk_said`; and `talk_closed` if it is talked to its end. Actions that
 `talk_said`. Their words are the game's own: keep them in the saved game (`starspeed.store`), not in a mod's files.
 
 The screens a game goes to after a talk, a fight, a journey or a new game are its [flow](game-flow.md).
+
+## Events of the screens, and of the scripts' own
+
+`fight_ended` also gives `outcome`: `"won"` (the enemy cleared or fled), `"lost"` (left, or the ship abandoned) or
+`"paid"` (a demand met).
+
+### Events
+
+| Event | Its fields |
+|---|---|
+| `screen_opened` | `name`: the screen's name (as a [flow](game-flow.md) names screens: `main_menu`, `chart`, `cockpit`, `talk`, `trade`, a page of a mod's own, ...), `resumed`: true where a saved game being loaded opened it |
+| `screen_closed` | `name`, `resumed`: as it was when the screen opened |
+
+Each screen is told of once as it comes on display and once as it goes, whether a game is being played or not (the
+menus before a game are told too; a handler there cannot read or write the game's variables). The screens the game
+starts with are told as the first tick runs. Where several go at once the topmost is told first, and those that come
+are told from the bottom up; what is left is told before what comes. A screen that plays others in its place (an
+arrival that becomes the cockpit) is told again for each one. Loading a saved game tells `game_loaded`, then
+`screen_opened` with `resumed = true` for the screen the game goes on at; the screens the load put aside are not told
+of, as they belonged to the game that was left.
+
+A script's own events: `emit(name, table)` tells every handler of `named:<name>`, in every script that hears it (the
+one that emitted it too), in the order the scripts loaded. `ss.on("named:<name>", fn)` hears one. What is emitted is
+never told inside the handler that emits it: it is queued, and told after every handler of the event now being told
+has run (emitted where no event is being told, as by a rule's override, or by a handler of an event that is then
+called off, at the end of the tick), in the order emitted, breadth first: an
+event emitted by a handler of an emitted event comes after those emitted before it. `table` is copied as the
+[store](../README.md#what-starspeed-holds) is (each handler gets a copy of its own); an event no one hears is not
+queued. A loop of emits is stopped by a technical ceiling: past 10,000 events queued in one tick, the rest of that
+tick's are dropped, and the log says so once.
+
+What a handler may do depends on what it hears:
+
+- `before_encounter` can be called off (`cancelled`).
+- `fight_started` is told while the fight runs: its handler, and the handlers of what it emits, may write variables
+  and the store, but `random` and `random15` raise an error there (the fight's random numbers are its ships' alone,
+  so a fight goes the same whether a script hears it or not), and what they ask for waits for the end of the fight.
+- The rest tell of what has happened; their handlers may do all of the above.
+
+### What a handler may ask for
+
+`screen.open`, `talk.open`, `flow.raise`, `sound` and `music` are requests: nothing is done as they are called (and
+none may be made by the main script). Each is queued, in the order asked, and done later:
+
+- A screen, a talk or a flow's event is opened at the next safe point: when the screen on display takes requests (the
+  star chart, or a cockpit with no fight on: not while there is shooting, and not in a practice fight). It is put
+  over that screen, which waits, as a page does, and comes back when it is left. Several are opened one over another
+  for as long as the screen on top takes them; those asked for while one opens wait for the next tick. One that cannot
+  be made (a name the catalogue does not have, a screen the game leaves out, a species with no talk, no game being
+  played) is said on the error stream, and the next is tried. Loading a saved game drops what is waiting; what the
+  handlers of `game_loaded` ask for is kept.
+- `screen.open(name, with)`: `name` is a screen of the catalogue, as a [flow](game-flow.md) names them; `with` holds
+  what it is opened with, by name: whole numbers (`species`, `level`, `cluster`, `kind`, ...), words (`table`,
+  `outcome`, ...), and `system`, a system by its place in the cluster's file.
+- `talk.open(species)`: the talk with that species, at the system the ship is at (with the scene of a home world
+  there, or else a colony's).
+- `flow.raise(name)`: the game's flow is told of the `named` event `name`, at the system the ship is at; the screen
+  it answers with is opened, and with no answer nothing is.
+- `sound(cue)` and `music(cue)` play at the end of the tick they were asked in, in a fight too. They are only heard:
+  nothing the game keeps depends on them, and with the sound off nothing plays. A name the game's `cues.json` does
+  not have plays nothing, and the log says so once.
+
+A [walk](testing.md) does not open what is asked for: it lists each request it was left with, as
+`walk: request: <kind> <name> (mod <id>): reported, not followed`.
 
 ## Game data
 

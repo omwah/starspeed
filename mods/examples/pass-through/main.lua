@@ -38,7 +38,11 @@ local events = {
     "fight_started",
     "fight_ended",
     "trade_completed",
+    "trade_button",
     "deposit_mined",
+    "screen_opened",
+    "screen_closed",
+    "named:pass-through",
 }
 
 -- An override that answers as the rules underneath do.

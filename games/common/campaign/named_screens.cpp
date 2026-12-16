@@ -197,4 +197,55 @@ std::unique_ptr<ui::screen> campaign::raise_flow_event(const std::string& name,
     return follow_flow(event);
 }
 
+std::unique_ptr<ui::screen> campaign::make_requested(const hooks::script_request& request,
+                                                     std::string& why) {
+    using kind = hooks::script_request::kind;
+    if (!mod_variables()) {
+        why = "no game is being played";
+        return nullptr;
+    }
+    switch (request.what) {
+    case kind::screen: {
+        hooks::flow_step step;
+        step.screen = request.name;
+        step.args.numbers = request.numbers;
+        step.args.texts = request.texts;
+        if (request.system >= 0) {
+            for (const auto [entity, info] : world_.view<star_system_info>().each())
+                if (info.index == request.system)
+                    step.args.system = entity;
+            if (step.args.system == entt::null) {
+                why = "there is no system " + std::to_string(request.system);
+                return nullptr;
+            }
+        }
+        return screen_of_step(step, why);
+    }
+    case kind::talk: {
+        const entt::entity here = ship_system();
+        if (here == entt::null) {
+            why = "the ship is at no system";
+            return nullptr;
+        }
+        if (!has_talk_with(request.species)) {
+            why = "the game has no talk with species " + std::to_string(request.species);
+            return nullptr;
+        }
+        // (Its scene is the system's: a home world's, or else a colony's.)
+        auto talk = make_conversation(request.species,
+                                      world_.get<star_system_info>(here).kind == 2 ? 2 : 1);
+        if (!talk)
+            why = "no one answers";
+        return talk;
+    }
+    case kind::flow:
+        return raise_flow_event(request.name, ship_system());
+    case kind::sound:
+    case kind::music:
+        break;
+    }
+    why = "it opens nothing";
+    return nullptr;
+}
+
 } // namespace starspeed::games::common

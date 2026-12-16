@@ -1,10 +1,14 @@
 #include "games/common/session.h"
 
 #include "games/common/audio/cue_names.h"
+#include "games/common/hooks/events.h"
 #include "games/common/preferences.h"
 #include "games/common/present/presentation.h"
 #include "games/common/ui/ui.h"
 #include "render/two_plane_renderer.h"
+
+#include <algorithm>
+#include <cstdio>
 
 namespace starspeed::games {
 
@@ -15,6 +19,96 @@ session::session(content::font font, input::bindings bindings, content::font coc
       renderer_(drawing ? drawing->make_renderer()
                         : present::make_original_presentation()->make_renderer()) {
     ui::install_ui_palette(*renderer_);
+}
+
+session::~session() {
+    if (events_)
+        events_->unsubscribe<hooks::game_loaded>(loaded_token_);
+}
+
+void session::set_events(ext::event_bus* events) {
+    if (events_)
+        events_->unsubscribe<hooks::game_loaded>(loaded_token_);
+    events_ = events;
+    shown_.clear();
+    if (events_)
+        // (First, before the scripts' handlers: what they ask for as the game is loaded is kept.)
+        loaded_token_ = events_->subscribe<hooks::game_loaded>(
+            [this](hooks::game_loaded&) {
+                loaded_ = true;
+                if (requests_)
+                    requests_->drop_openings();
+            },
+            ext::event_bus::first);
+}
+
+void session::set_requests(std::shared_ptr<hooks::script_requests> requests, request_maker make) {
+    requests_ = std::move(requests);
+    make_requested_ = std::move(make);
+}
+
+void session::tell_screens() {
+    const bool loaded = std::exchange(loaded_, false);
+    if (!events_ ||
+        (!events_->heard<hooks::screen_opened>() && !events_->heard<hooks::screen_closed>()))
+        return;
+    // (What stayed is the screens from the bottom up that are still the ones shown there.)
+    std::size_t kept = 0;
+    while (kept < shown_.size() && kept < stack_.size() &&
+           stack_.at(kept)->screen_serial() == shown_[kept].serial)
+        ++kept;
+    if (kept == shown_.size() && kept == stack_.size())
+        return;
+    // Those that left, from the top down; those a saved game put aside are not told of.
+    while (shown_.size() > kept) {
+        auto gone = std::move(shown_.back());
+        shown_.pop_back();
+        if (!loaded)
+            events_->publish(hooks::screen_closed{std::move(gone.name), gone.resumed});
+    }
+    // Those that came, from the bottom up.
+    for (std::size_t i = kept; i < stack_.size(); ++i) {
+        const auto* const screen = stack_.at(i);
+        shown_.push_back({screen->screen_serial(), std::string(screen->name()), loaded});
+        events_->publish(hooks::screen_opened{shown_.back().name, loaded});
+    }
+}
+
+void session::settle(ui::screen_context& ctx) {
+    tell_screens();
+    if (!requests_)
+        return;
+    requests_->end_tick();
+    for (const auto& asked : requests_->take_presentation())
+        ctx.play(asked.what == hooks::script_request::kind::music && asked.name == "stop"
+                     ? cues::silence
+                     : asked.name);
+    if (!make_requested_)
+        return;
+    // (Each is opened over the screen then on top, while it takes them; what opening one asks for
+    // waits for the next tick.)
+    for (std::size_t left = requests_->openings().size(); left > 0; --left) {
+        auto* const top = stack_.top();
+        if (!top || !top->takes_requests())
+            break;
+        const auto asked = requests_->next_opening();
+        if (!asked)
+            break;
+        std::string why;
+        auto made = make_requested_(*asked, why);
+        if (!made) {
+            if (!why.empty())
+                std::fprintf(stderr, "mod %s: its request for the %s '%s' is not done: %s\n",
+                             asked->mod.c_str(), hooks::request_kind_name(asked->what),
+                             asked->what == hooks::script_request::kind::talk
+                                 ? std::to_string(asked->species).c_str()
+                                 : asked->name.c_str(),
+                             why.c_str());
+            continue;
+        }
+        stack_.apply(top->open_page(ctx, std::move(made)));
+        tell_screens();
+    }
 }
 
 void session::fit_space() {
@@ -101,6 +195,8 @@ void session::tap(const std::string& code) {
 bool session::tick() {
     ++ticks_;
     fit_space();
+    // (The screens the host put on the stack since the last tick.)
+    tell_screens();
     const std::uint64_t before = on_display();
     // Alt-V turns the sound off and on (the original's keyboard poll does it wherever keys are
     // read, and the key goes no further); turning it on plays the confirming sound, turning it off
@@ -120,6 +216,7 @@ bool session::tick() {
         stack_.top()->name() != "quit_prompt") {
         if (auto prompt = quit_prompt_(screen_holds_mouse())) {
             stack_.push(std::move(prompt));
+            tell_screens();
             state_.end_tick();
             note_screen(before);
             return true;
@@ -134,11 +231,13 @@ bool session::tick() {
     if (auto* const top = stack_.top(); page_keys_ && top && top->takes_pages())
         if (auto page = page_keys_(state_)) {
             const bool running = stack_.apply(top->open_page(ctx, std::move(page)));
+            settle(ctx);
             state_.end_tick();
             note_screen(before);
             return running;
         }
     const bool running = stack_.update(ctx);
+    settle(ctx);
     state_.end_tick();
     note_screen(before);
     return running;

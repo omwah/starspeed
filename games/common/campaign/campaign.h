@@ -34,11 +34,12 @@
 #include "games/common/hooks/port_pages.h"
 #include "games/common/hooks/save_sections.h"
 #include "games/common/hooks/screen_catalog.h"
+#include "games/common/hooks/script_requests.h"
 #include "games/common/present/presentation.h"
-#include "games/common/screens/default_pages.h"
 #include "games/common/screens/chart_screen.h"
 #include "games/common/screens/cockpit_menu.h"
 #include "games/common/screens/credits_screen.h"
+#include "games/common/screens/default_pages.h"
 #include "games/common/screens/engine_room.h"
 #include "games/common/screens/file_dialog.h"
 #include "games/common/screens/screens.h"
@@ -203,6 +204,13 @@ public:
     /// the error stream). The caller opens it.
     std::unique_ptr<ui::screen> raise_flow_event(const std::string& name,
                                                  entt::entity system = entt::null);
+    /// The screen a script's request asks for (hooks/script_requests.h), made now: a screen of the
+    /// catalogue, a talk at the system the ship is at, or what the game's flow names for an event
+    /// of the game's own (at the system the ship is at). Null where nothing is to be opened: `why`
+    /// then says what could not be made (empty where the flow has no answer). A sound or a tune is
+    /// not made here.
+    std::unique_ptr<ui::screen> make_requested(const hooks::script_request& request,
+                                               std::string& why);
 
     /// The page of the system the ship is at (null in open space): where talk and trade are reached.
     std::unique_ptr<ui::screen> make_page_here();

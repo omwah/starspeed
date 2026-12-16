@@ -931,7 +931,10 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
     const auto over = [this, species, level, fighting, ended](bool won) {
         if (!std::exchange(*fighting, false))
             return;
-        publish(hooks::fight_ended{species, level, won});
+        publish(hooks::fight_ended{species, level, won,
+                                   *ended == combat::fight_end::won    ? "won"
+                                   : *ended == combat::fight_end::paid ? "paid"
+                                                                       : "lost"});
         // What the species' data says this end does to its standing and the game's variables.
         if (const auto* traits = data().traits(species))
             if (const auto& effect = traits->outcomes.of(*ended); !effect.empty())

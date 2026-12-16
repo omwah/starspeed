@@ -8,7 +8,14 @@
 ///   it);
 /// - `ss.on(event, fn)`: `fn(e)` hears an event (hooks/events.h); an event that can be called off
 /// is, if `fn` sets
-///   `e.cancelled`;
+///   `e.cancelled`. A handler of what is told while a fight runs draws no random number.
+///   `ss.on("named:<name>", fn)` hears what a script emits;
+/// - `ss.emit(name, table)`: tells every script that hears `named:<name>` (this one too), after the
+/// handlers of the
+///   event being told, or at the end of the tick, breadth first; `table` is copied as a store's
+///   values are;
+/// - `ss.screen.open(name, with)`, `ss.talk.open(species)`, `ss.flow.raise(name)`, `ss.sound(cue)`,
+///   `ss.music(cue)`: requests, queued (hooks/script_requests.h);
 /// - `ss.override(rule, fn)`: lays `fn(base, args)` over one of the game's rules (lua_hooks.h,
 ///   hooks/hook_points.h);
 /// - `ss.page(name, fn)`, `ss.menu_line(menu, {label=, opens=})` and a fourth argument of
@@ -36,9 +43,11 @@
 #include "ext/mod_discovery.h"
 #include "ext/mod_loader.h"
 #include "games/common/hooks/campaign_view.h"
+#include "games/common/hooks/events.h"
 #include "games/common/hooks/game_data.h"
 #include "games/common/hooks/mod_host.h"
 #include "games/common/hooks/mod_states.h"
+#include "games/common/hooks/script_requests.h"
 #include "script/lua_runtime.h"
 
 #include <filesystem>
@@ -53,6 +62,7 @@
 namespace starspeed::games::script {
 
 struct lua_pages;
+struct lua_named_events;
 
 /// What the loader needs of the program.
 struct lua_sources {
@@ -76,10 +86,19 @@ struct lua_sources {
     std::string game_module;                ///< the id of the game's module
     /// Writes a line of a mod's (none given: to the error output).
     std::function<void(std::string_view mod, std::string_view line)> log;
+    /// Where the scripts' requests are queued (none given: a queue of the loader's own).
+    std::shared_ptr<hooks::script_requests> requests;
 };
 
 /// The names of the events a mod can hear (`ss.on`).
 std::vector<std::string_view> event_names();
+/// Each of those events with its kind and the names of its fields, as its description gives them.
+struct event_shape {
+    std::string_view name;
+    hooks::event_kind kind = hooks::event_kind::notice;
+    std::vector<std::string_view> fields;
+};
+std::vector<event_shape> event_shapes();
 
 class lua_mod_loader final : public ext::code_loader, public hooks::mod_states {
 public:
@@ -98,6 +117,12 @@ public:
 
     /// The state of a mod that was loaded (null: none).
     starspeed::script::lua_mod* mod(std::string_view id) { return runtime_.mod(id); }
+    /// Where the scripts' requests are queued.
+    const std::shared_ptr<hooks::script_requests>& requests() const { return sources_.requests; }
+
+    /// The scripts' own events queued in one tick past which the rest of that tick's are dropped (a
+    /// technical ceiling, against a loop of `ss.emit`).
+    static constexpr int most_queued_a_tick = 10'000;
 
 private:
     core::result<std::string> read(std::string_view mod, std::string_view path) const;
@@ -105,6 +130,10 @@ private:
     void give_functions(starspeed::script::lua_mod& mod, const std::shared_ptr<lua_pages>& pages,
                         bool says_experimental);
     void give_game(starspeed::script::lua_mod& mod) const;
+    /// `ss.screen.open`, `ss.talk.open`, `ss.flow.raise`, `ss.sound` and `ss.music`.
+    /// (`unsettled` tells a mod that does not say it is experimental of what it uses.)
+    void give_requests(starspeed::script::lua_mod& mod,
+                       const std::function<void(std::string_view)>& unsettled);
 
     lua_sources sources_;
     std::map<std::string, std::filesystem::path, std::less<>> directories_;
@@ -116,6 +145,7 @@ private:
     std::vector<loaded_mod> loaded_;
     hooks::mod_host* registering_ = nullptr; ///< what the mod now loading registers through
     starspeed::script::lua_runtime runtime_;
+    std::shared_ptr<lua_named_events> named_;
     std::shared_ptr<const void> there_ = std::make_shared<char>(); ///< gone when the loader is
 };
 

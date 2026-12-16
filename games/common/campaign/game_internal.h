@@ -86,6 +86,11 @@ public:
     bool keeps_layout() const override { return inner_->keeps_layout(); }
     std::uint64_t screen_serial() const override { return inner_->screen_serial(); }
     std::string_view name() const override { return inner_->name(); }
+    bool takes_requests() const override { return inner_->takes_requests(); }
+    ui::screen_action open_page(ui::screen_context& ctx,
+                                std::unique_ptr<ui::screen> page) override {
+        return inner_->open_page(ctx, std::move(page));
+    }
     /// The screen shown (for tests).
     ui::screen* inner() const { return inner_.get(); }
 

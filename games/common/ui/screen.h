@@ -98,6 +98,9 @@ public:
     virtual bool moves_between_ticks() const { return false; }
     /// Opens such a page over the screen, which waits until it is left.
     virtual screen_action open_page(screen_context& ctx, std::unique_ptr<screen> page);
+    /// Whether what a script asked to be opened (hooks/script_requests.h) may be opened over the
+    /// screen now, with `open_page`: a safe point (the star chart; a cockpit with no fight on).
+    virtual bool takes_requests() const { return false; }
 
 private:
     static std::uint64_t next_serial() {
@@ -145,6 +148,10 @@ public:
     bool empty() const { return screens_.empty(); }
     std::size_t size() const { return screens_.size(); }
     screen* top() const { return screens_.empty() ? nullptr : screens_.back().get(); }
+    /// The screen at `index` from the bottom (null past the top).
+    screen* at(std::size_t index) const {
+        return index < screens_.size() ? screens_[index].get() : nullptr;
+    }
     /// The names of the screens from the bottom to the top (see `screen::name`).
     std::vector<std::string> names() const {
         std::vector<std::string> out;

@@ -289,7 +289,8 @@ TEST_F(lua_mods, hear_every_event_with_what_it_tells) {
         for _, name in ipairs{"game_started", "game_loaded", "before_save", "leg_flown", "system_reached",
                               "before_encounter", "talk_opened", "talk_said", "talk_chose", "talk_action",
                               "talk_closed", "fight_started",
-                              "fight_ended", "trade_completed", "trade_button", "deposit_mined"} do show(name) end)");
+                              "fight_ended", "trade_completed", "trade_button", "deposit_mined",
+                              "screen_opened", "screen_closed"} do show(name) end)");
     ASSERT_TRUE(loaded) << loaded.error().message;
     publish(hooks::game_started{2});
     publish(hooks::game_loaded{});
@@ -303,10 +304,12 @@ TEST_F(lua_mods, hear_every_event_with_what_it_tells) {
     publish(hooks::talk_action{"give", "5"});
     publish(hooks::talk_closed{4});
     publish(hooks::fight_started{3, 1});
-    publish(hooks::fight_ended{3, 1, true});
+    publish(hooks::fight_ended{3, 1, true, "won"});
     publish(hooks::trade_completed{5, {1, 2}, {9}});
     publish(hooks::trade_button{4, "raise"});
     publish(hooks::deposit_mined{{6}, 4});
+    publish(hooks::screen_opened{"chart", false});
+    publish(hooks::screen_closed{"cockpit", true});
     EXPECT_EQ(log_, (std::vector<std::string>{
                         "m: game_started\tcluster=2",
                         "m: game_loaded\t",
@@ -321,11 +324,201 @@ TEST_F(lua_mods, hear_every_event_with_what_it_tells) {
                         "m: talk_action\targ=5 name=give",
                         "m: talk_closed\tspecies=4",
                         "m: fight_started\tlevel=1 species=3",
-                        "m: fight_ended\tlevel=1 species=3 won=true",
+                        "m: fight_ended\tlevel=1 outcome=won species=3 won=true",
                         "m: trade_completed\tgiven=1,2 received=9 species=5",
                         "m: trade_button\taction=raise species=4",
                         "m: deposit_mined\tsystem=6 type=4",
+                        "m: screen_opened\tname=chart resumed=false",
+                        "m: screen_closed\tname=cockpit resumed=true",
                     }));
+    // (Every event the scripts hear was told, with every field its description names.)
+    std::set<std::string> told;
+    for (const auto& line : log_)
+        told.insert(line.substr(3, line.find('\t') - 3));
+    EXPECT_EQ(told.size(), starspeed::games::script::event_shapes().size());
+    for (const auto& shape : starspeed::games::script::event_shapes()) {
+        EXPECT_TRUE(told.contains(std::string(shape.name))) << shape.name;
+        for (const auto field : shape.fields) {
+            const auto line = std::ranges::find_if(log_, [&](const std::string& l) {
+                return l.starts_with("m: " + std::string(shape.name) + "\t");
+            });
+            ASSERT_NE(line, log_.end());
+            EXPECT_NE(line->find(std::string(field) + "="), std::string::npos)
+                << shape.name << " " << field;
+        }
+    }
+}
+
+TEST_F(lua_mods, tell_their_own_events_after_the_handlers_of_the_event_told_breadth_first) {
+    file("a", "main.lua", R"(
+        local ss = starspeed
+        ss.on("game_loaded", function()
+            ss.emit("x", {n = 1, words = {"one", "two"}})
+            print("a emitted")
+            ss.emit("y")
+        end)
+        ss.on("named:z", function(e) print("a heard z", e.from) end))");
+    file("b", "main.lua", R"(
+        local ss = starspeed
+        ss.on("game_loaded", function() print("b heard game_loaded") end)
+        ss.on("named:x", function(e)
+            print("b heard x", e.n, e.words[2])
+            e.n = 5 -- (its own copy)
+            ss.emit("z", {from = "b"})
+        end)
+        ss.on("named:x", function(e) print("b heard x again", e.n) end)
+        ss.on("named:y", function(e) print("b heard y", next(e)) end))");
+    auto a = found("a"), b = found("b");
+    a.manifest.experimental = b.manifest.experimental = true;
+    ASSERT_TRUE(load({a, b}));
+    publish(hooks::game_loaded{});
+    EXPECT_EQ(log_, (std::vector<std::string>{"a: a emitted", "b: b heard game_loaded",
+                                              "b: b heard x\t1\ttwo", "b: b heard x again\t1",
+                                              "b: b heard y\tnil", "a: a heard z\tb"}));
+    // An event no one hears is not queued; nothing is left.
+    log_.clear();
+    loader_->requests()->end_tick();
+    EXPECT_TRUE(log_.empty());
+}
+
+TEST_F(lua_mods, emit_nothing_while_they_load_and_only_what_a_store_keeps) {
+    EXPECT_FALSE(load_one("starspeed.emit('x')"));
+    EXPECT_FALSE(load_one("starspeed.on('named:', print)"));
+    ASSERT_TRUE(load_experimental(R"(
+        local ss = starspeed
+        ss.on("named:x", function() print("x") end)
+        ss.on("game_loaded", function()
+            print(pcall(ss.emit, "x", {f = print}))
+            print(pcall(ss.emit, ""))
+        end))"));
+    log_.clear();
+    publish(hooks::game_loaded{});
+    ASSERT_EQ(log_.size(), 2u);
+    EXPECT_TRUE(log_[0].starts_with("m: false")) << log_[0];
+    EXPECT_TRUE(log_[1].starts_with("m: false")) << log_[1];
+}
+
+TEST_F(lua_mods, drop_their_own_events_past_the_ceiling_of_a_tick) {
+    ASSERT_TRUE(load_experimental(R"(
+        local ss = starspeed
+        heard = 0
+        ss.on("named:loop", function() heard = heard + 1 ss.emit("loop") end)
+        ss.on("named:many", function() heard = heard + 1 end)
+        ss.on("game_loaded", function() ss.emit("loop") end)
+        ss.on("before_save", function() for i = 1, 20000 do ss.emit("many") end end)
+        ss.on("leg_flown", function() print(heard) heard = 0 end))"));
+    publish(hooks::game_loaded{});
+    publish(hooks::leg_flown{1});
+    ASSERT_EQ(log_.size(), 2u);
+    EXPECT_NE(log_[0].find("more than 10000 events were queued in one tick: 'named:loop'"),
+              std::string::npos)
+        << log_[0];
+    EXPECT_EQ(log_[1], "m: 10000");
+    EXPECT_TRUE(loader_->mod("m")->active());
+    // The next tick counts again: what a loop of emits in one handler queues is cut at the ceiling
+    // too.
+    loader_->requests()->end_tick();
+    log_.clear();
+    publish(hooks::before_save{});
+    publish(hooks::leg_flown{1});
+    ASSERT_EQ(log_.size(), 2u);
+    EXPECT_NE(log_[0].find("'named:many'"), std::string::npos) << log_[0];
+    EXPECT_EQ(log_[1], "m: 10000");
+    loader_->requests()->end_tick();
+    log_.clear();
+    publish(hooks::before_save{});
+    publish(hooks::leg_flown{1});
+    EXPECT_EQ(log_.back(), "m: 10000");
+}
+
+TEST_F(lua_mods, draw_no_random_number_in_what_is_told_while_a_fight_runs) {
+    ASSERT_TRUE(load_experimental(R"(
+        local ss = starspeed
+        ss.on("fight_started", function(e)
+            print("started", pcall(ss.random, 6))
+            print("started", pcall(ss.random15))
+            ss.vars.set("seen", e.species)
+            ss.emit("in_fight")
+        end)
+        ss.on("named:in_fight", function()
+            print("emitted", pcall(ss.random, 6))
+            ss.emit("still")
+        end)
+        ss.on("named:still", function() print("still", pcall(ss.random, 6)) end)
+        ss.on("fight_ended", function(e) print("ended", e.outcome, (pcall(ss.random, 6))) ss.emit("after") end)
+        ss.on("named:after", function() print("after", (pcall(ss.random, 6))) end))"));
+    const auto before = stream_.state();
+    publish(hooks::fight_started{3, 2});
+    EXPECT_EQ(stream_.state(), before) << "nothing was drawn from the fight's stream";
+    EXPECT_EQ(vars_.at("mod.m.seen"), 3) << "the variables may be written";
+    ASSERT_EQ(log_.size(), 4u);
+    for (const auto& line : log_) {
+        EXPECT_NE(line.find("false"), std::string::npos) << line;
+        EXPECT_NE(
+            line.find("no random number is drawn in a handler of what is told while a fight runs"),
+            std::string::npos)
+            << line;
+    }
+    EXPECT_TRUE(loader_->mod("m")->active());
+    // As the fight ends, numbers may be drawn again.
+    log_.clear();
+    publish(hooks::fight_ended{3, 2, false, "paid"});
+    EXPECT_EQ(log_, (std::vector<std::string>{"m: ended\tpaid\ttrue", "m: after\ttrue"}));
+    EXPECT_NE(stream_.state(), before);
+}
+
+TEST_F(lua_mods, queue_what_they_ask_for_in_the_order_asked) {
+    auto cues = starspeed::audio::cue_map::parse(
+        R"({"cues": {"effect.ui.confirm": {"sources": [{"driver": "any", "effect": 3}]}}})");
+    ASSERT_TRUE(cues) << cues.error().message;
+    data_.cues = std::move(*cues);
+    ASSERT_TRUE(load_experimental(R"(
+        local ss = starspeed
+        ss.on("game_loaded", function()
+            ss.screen.open("trade", {species = 3, table = "salvage", system = 4})
+            ss.sound("effect.ui.confirm")
+            ss.talk.open(5)
+            ss.music("stop")
+            ss.flow.raise("probe")
+            ss.sound("effect.none")
+            ss.sound("effect.none")
+            print(pcall(ss.screen.open, "trade", {species = 1.5}))
+            print(pcall(ss.screen.open, "trade", {[1] = 2}))
+            print(pcall(ss.screen.open, ""))
+            print(pcall(ss.talk.open, "x"))
+        end))"));
+    publish(hooks::game_loaded{});
+    const auto& requests = *loader_->requests();
+    using kind = hooks::script_request::kind;
+    ASSERT_EQ(requests.openings().size(), 3u);
+    const auto& screen = requests.openings()[0];
+    EXPECT_EQ(screen.what, kind::screen);
+    EXPECT_EQ(screen.name, "trade");
+    EXPECT_EQ(screen.numbers, (std::map<std::string, int, std::less<>>{{"species", 3}}));
+    EXPECT_EQ(screen.texts,
+              (std::map<std::string, std::string, std::less<>>{{"table", "salvage"}}));
+    EXPECT_EQ(screen.system, 4);
+    EXPECT_EQ(screen.mod, "m");
+    EXPECT_EQ(requests.openings()[1].what, kind::talk);
+    EXPECT_EQ(requests.openings()[1].species, 5);
+    EXPECT_EQ(requests.openings()[2].what, kind::flow);
+    EXPECT_EQ(requests.openings()[2].name, "probe");
+    const auto played = loader_->requests()->take_presentation();
+    ASSERT_EQ(played.size(), 2u);
+    EXPECT_EQ(played[0].what, kind::sound);
+    EXPECT_EQ(played[0].name, "effect.ui.confirm");
+    EXPECT_EQ(played[1].what, kind::music);
+    EXPECT_EQ(played[1].name, "stop");
+    // (A sound the game does not have is told of once and not played; what cannot be asked is
+    // refused.)
+    ASSERT_EQ(log_.size(), 5u);
+    EXPECT_NE(log_[0].find("no sound called 'effect.none'"), std::string::npos) << log_[0];
+    for (std::size_t i = 1; i < log_.size(); ++i)
+        EXPECT_TRUE(log_[i].starts_with("m: false")) << log_[i];
+    EXPECT_TRUE(loader_->mod("m")->active());
+    // Nothing is asked for while a mod loads.
+    EXPECT_FALSE(load_one("starspeed.talk.open(3)"));
+    EXPECT_FALSE(load_one("starspeed.sound('effect.ui.confirm')"));
 }
 
 TEST_F(lua_mods, call_off_what_can_be_called_off) {
@@ -713,6 +906,21 @@ TEST_F(lua_travel, is_overridden_rule_by_rule_with_the_rules_underneath_at_hand)
     EXPECT_TRUE(rules().attacks(1, 2, {}, {}, {}));
     EXPECT_EQ(asked_, (std::vector<std::string>{"fuel 5 3", "attacks 2"}));
     EXPECT_FALSE(switched_off());
+}
+
+TEST_F(lua_travel, tells_what_a_rule_emits_at_the_end_of_the_tick) {
+    ASSERT_TRUE(load_experimental(R"(
+        local ss = starspeed
+        ss.on("named:x", function(e) print("x", e.species) end)
+        ss.override("travel.attacks", function(base, a)
+            ss.emit("x", {species = a.species})
+            print("overridden")
+            return base(a)
+        end))"));
+    EXPECT_FALSE(rules().attacks(1, 2, {}, {}, {}));
+    EXPECT_EQ(log_, std::vector<std::string>{"m: overridden"}) << "not told inside the rule";
+    loader_->requests()->end_tick();
+    EXPECT_EQ(log_, (std::vector<std::string>{"m: overridden", "m: x\t2"}));
 }
 
 // The effect contract of a rule that does things: the meeting served, the numbers drawn.
@@ -1265,8 +1473,8 @@ TEST_F(lua_page, the_play_statistics_example_counts_a_game_and_keeps_the_counts)
     const auto loaded = load({{*manifest, root_ / "play-stats"}});
     ASSERT_TRUE(loaded) << loaded.error().message;
     loader_->new_game();
-    publish(hooks::fight_ended{2, 2, true});
-    publish(hooks::fight_ended{2, 3, false});
+    publish(hooks::fight_ended{2, 2, true, "won"});
+    publish(hooks::fight_ended{2, 3, false, "lost"});
     publish(hooks::trade_completed{2, {1, 1, 4}, {7}});
     publish(hooks::trade_completed{9, {}, {3}});
     publish(hooks::deposit_mined{});
@@ -2197,6 +2405,16 @@ std::set<std::string> table(const std::string& page, const std::string& heading)
     return names;
 }
 
+/// The names in the first column of the first table under each `heading` of the page.
+std::set<std::string> every_table(const std::string& page, const std::string& heading) {
+    std::set<std::string> names;
+    for (auto at = page.find(heading); at != std::string::npos; at = page.find(heading, at + 1)) {
+        const auto found = table(page.substr(at), heading);
+        names.insert(found.begin(), found.end());
+    }
+    return names;
+}
+
 std::set<std::string> both(std::set<std::string> a, const std::set<std::string>& b) {
     a.insert(b.begin(), b.end());
     return a;
@@ -2212,15 +2430,16 @@ TEST(modding_guide, lists_the_rules_the_events_and_the_fight_as_the_program_has_
     const auto stable = guide::text("README.md"), unsettled = guide::text("experimental/README.md");
     EXPECT_EQ(guide::table(stable, "### Overriding rules"),
               guide::set_of(starspeed::games::script::override_names()));
-    EXPECT_EQ(
-        guide::both(guide::table(stable, "### Events"), guide::table(unsettled, "### Events")),
-        guide::set_of(starspeed::games::script::event_names()));
+    EXPECT_EQ(guide::both(guide::table(stable, "### Events"),
+                          guide::every_table(unsettled, "### Events")),
+              guide::set_of(starspeed::games::script::event_names()));
 
     // Which of them are experimental is told apart.
-    EXPECT_EQ(guide::table(unsettled, "### Events"),
-              (std::set<std::string>{"talk_chose", "talk_said"}));
+    EXPECT_EQ(guide::every_table(unsettled, "### Events"),
+              (std::set<std::string>{"talk_chose", "talk_said", "screen_opened", "screen_closed"}));
     EXPECT_EQ(guide::table(unsettled, "## Functions"),
-              (std::set<std::string>{"menu_line", "page", "species_traits"}));
+              (std::set<std::string>{"menu_line", "page", "species_traits", "emit", "screen.open",
+                                     "talk.open", "flow.raise", "sound", "music"}));
     // Every rule a game's `game.json` turns on or off is named.
     std::set<std::string> written;
     guide::names_in(guide::part(stable, "**`game.json`**", "**`prices.json`**"), written);
@@ -2244,7 +2463,7 @@ TEST_F(lua_mods, are_given_the_functions_the_modding_guide_lists_and_no_others) 
     ASSERT_TRUE(load_one(R"(
         for name in pairs(starspeed.game) do assert(({module = 1, api = 1, clusters = 1, species_list = 1})[name], name) end
         for name, value in pairs(starspeed) do
-            if name == "vars" or name == "ship" or name == "hold" then
+            if name == "vars" or name == "ship" or name == "hold" or name == "screen" or name == "talk" or name == "flow" then
                 for inner in pairs(value) do print(name .. "." .. inner) end
             else
                 print(name)

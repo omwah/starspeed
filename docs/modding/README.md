@@ -424,7 +424,9 @@ A handler is given a table of what happened. Species are numbers, as in `species
 started: a cockpit whose ships stay at peace, as when a probe talks to them, tells of neither.
 
 A conversation tells of `talk_opened`, then its `talk_action`s as they come, and `talk_closed` if it is talked to its
-end. Events of what is said and chosen are [experimental](experimental/README.md#conversations).
+end. Events of what is said and chosen are [experimental](experimental/README.md#conversations). So are the events of the screens, a script's own
+events, the `outcome` of `fight_ended`, and what a handler may ask the game for (a screen, a talk, a sound):
+[experimental](experimental/README.md#events-of-the-screens-and-of-the-scripts-own).
 
 `mods/examples/play-stats` uses several of these to keep statistics of a game, and `mods/examples/encounter-journal`
 keeps the conversations of a game to be read back on pages of its own, each for either game.

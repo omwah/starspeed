@@ -9,6 +9,7 @@
 #include "games/common/hooks/game_data.h"
 #include "games/common/hooks/host_view.h"
 #include "games/common/hooks/mod_states.h"
+#include "games/common/hooks/script_requests.h"
 #include "games/common/hooks/species_handlers.h"
 #include "games/common/module/builtin_module.h"
 #include "games/common/ui/ui.h"
@@ -57,6 +58,8 @@ public:
     /// The player's mods that have loaded, as a saved game lists them (never the built-in modules).
     std::vector<std::string> notices_;
     const std::vector<save::mod_record>& player_mod_records() const { return records_; }
+    /// Where the scripts' requests are queued (hooks/script_requests.h).
+    const std::shared_ptr<hooks::script_requests>& requests() const { return requests_; }
     /// What the loaded mods keep with a game (null: none of them keeps anything).
     const std::shared_ptr<hooks::mod_states>& mod_states() const { return mod_states_; }
     /// The ids of the player's mods that have loaded, and of those among them whose code was not run.
@@ -116,6 +119,7 @@ private:
         std::make_shared<hooks::species_handlers>();
     std::vector<save::mod_record> records_;
     std::shared_ptr<hooks::mod_states> mod_states_;
+    std::shared_ptr<hooks::script_requests> requests_ = std::make_shared<hooks::script_requests>();
     hooks::game_data data_;
     core::result<void> data_read_;
     core::shared_rng random_;
