@@ -40,8 +40,8 @@ add_subdirectory(third_party)
 # depths are doubles) must come out the same on a machine that has the instruction and on one that
 # does not. (Both GCC and Clang fuse an a*b+c in C++ when the target has the instruction, as with
 # -march=haswell or on AArch64; on a plain x86-64 build there is none, and nothing changes.) Set
-# after the libraries are found, for the program's own directories: the MT-32 library's setup
-# clears the options set before it.
+# after the libraries are found, for the program's own directories (the MT-32 library, built
+# from its own source, is compiled without it).
 if(NOT MSVC)
   add_compile_options(-ffp-contract=off)
 endif()

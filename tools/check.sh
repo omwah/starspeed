@@ -1,6 +1,6 @@
 #!/bin/bash
-# What is checked before a change is pushed: a build and the tests with GCC and with Clang, the lints, the shaders'
-# header against the shaders, and the format of the changed lines.
+# What is checked before a change is pushed: a build and the tests with GCC and with Clang, with no compiler warning
+# in the project's own code, the lints, the shaders' header against the shaders, and the format of the changed lines.
 #   tools/check.sh [<commit to compare the format against>]      (default: the branch's upstream)
 # Tests that need a game run when STARSPEED_DATA names it. The format check only reports, unless
 # STARSPEED_FORMAT_STRICT=1. CHECK_JOBS sets the number of parallel jobs. STARSPEED_REQUIRE_GPU=0 lets the GPU
@@ -43,8 +43,20 @@ for compiler in "gcc g++" "clang clang++"; do
     generator=()
     # Ninja where it is installed, but never switch a directory that is already configured.
     [ -f "$dir/CMakeCache.txt" ] || ! command -v ninja > /dev/null || generator=(-G Ninja)
-    if ! { cmake -S . -B "$dir" "${generator[@]}" -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_COMPILER="$cc" -DCMAKE_CXX_COMPILER="$cxx" &&
-           cmake --build "$dir" -j"$jobs"; } > "$dir.log" 2>&1; then
+    built=1
+    { cmake -S . -B "$dir" "${generator[@]}" -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_COMPILER="$cc" -DCMAKE_CXX_COMPILER="$cxx" &&
+      cmake --build "$dir" -j"$jobs"; } > "$dir.log" 2>&1 || built=0
+    # The compiler's warnings in the project's own code fail the check (the build itself does not stop at them): those
+    # of the vendored libraries and of a library built from its own source (third_party, _deps) and of the system's
+    # headers are not counted. Only what this build compiled is seen, so a warning is counted the first time its file
+    # is compiled again.
+    warnings=$(grep -E '(^|: )warning: ' "$dir.log" | grep -vE '(^|/)(third_party|_deps)/|^/usr/' | sort -u)
+    if [ -n "$warnings" ]; then
+        echo "$(wc -l <<< "$warnings") compiler warnings in the project's own code ($dir.log):"
+        head -n 20 <<< "$warnings"
+        status=1
+    fi
+    if [ $built = 0 ]; then
         grep -m10 -E 'error' "$dir.log"
         echo "the build failed: $dir.log"
         status=1

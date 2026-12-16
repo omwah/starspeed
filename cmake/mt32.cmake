@@ -50,18 +50,22 @@ function(starspeed_find_mt32emu)
   endif()
 
   # Built as a shared library with its C interface, as the licence and the ABI both like it. (The settings are the
-  # function's own, and the library's code is compiled without this project's warnings and language standard.)
+  # function's own, and the library's code is compiled without this project's warnings and language standard: the
+  # directory's compile options are cleared while its directory is added, which takes them as they are then, and put
+  # back afterwards, so that the project's own directories keep their warnings.)
   set(libmt32emu_SHARED ON)
   set(libmt32emu_C_INTERFACE ON)
   set(libmt32emu_CPP_INTERFACE OFF)
   set(BUILD_TESTING OFF)
   unset(CMAKE_CXX_STANDARD)
   unset(CMAKE_CXX_STANDARD_REQUIRED)
+  get_property(project_options DIRECTORY PROPERTY COMPILE_OPTIONS)
   set_property(DIRECTORY PROPERTY COMPILE_OPTIONS "")
   include(FetchContent)
   FetchContent_Declare(munt URL ${archive} URL_HASH SHA256=${sha256} SOURCE_SUBDIR mt32emu
                        DOWNLOAD_EXTRACT_TIMESTAMP ON EXCLUDE_FROM_ALL SYSTEM)
   FetchContent_MakeAvailable(munt)
+  set_property(DIRECTORY PROPERTY COMPILE_OPTIONS "${project_options}")
   add_library(starspeed::mt32emu ALIAS mt32emu)
   message(STATUS "MT-32 sound: libmt32emu ${version} built with the program")
 endfunction()
