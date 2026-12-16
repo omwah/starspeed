@@ -1262,12 +1262,13 @@ public:
     bool uses_escape() const override { return practice_ || can_pause(); }
     /// (A page waits for the same moments as the pause does.)
     bool takes_pages() const override { return can_pause(); }
-    /// (What a script asked for is opened only over a cockpit with no fight on: not while there is
-    /// shooting, and not in a practice fight.)
+    /// (What a script asked for is opened only over a cockpit with no fight on, as a page is.)
     bool takes_requests() const override { return can_pause() && !holds_a_fight(); }
-    /// (A cockpit with ships of another species in it, or a practice fight, from its start until
-    /// the fight has ended; an empty cockpit holds none.)
-    bool holds_a_fight() const override { return (armed_ || practice_) && !fight_done_; }
+    /// A fight is on from the first shot (the ships of another species have turned on the ship, or
+    /// it on them), or from the moment a meeting's fleet has decided to attack (a warning or a
+    /// meeting with a frame it engages at), until it has ended; a practice fight is one from its
+    /// start. A cockpit whose ships keep the peace, or an empty one, holds none.
+    bool holds_a_fight() const override;
     bool is_a_cockpit() const override { return true; }
     screen_action open_page(screen_context& ctx, std::unique_ptr<screen> page) override;
 
@@ -1673,6 +1674,7 @@ private:
     void end_fight();      ///< hands the ship's state (and, once, a win) back
     void tell_of_hostilities(); ///< calls `on_hostilities` once there has been shooting
     bool armed_ = false;        ///< it was made with ships that may fight (`on_hostilities` given)
+    bool hostile_ = false;      ///< there has been shooting (`on_hostilities` was called)
     bool fight_done_ = false;   ///< the fight has ended (or the cockpit given up its ship)
     void settle_win();     ///< in a cockpit that stays: takes stock of a win as soon as it is one
     bool over_ = false;

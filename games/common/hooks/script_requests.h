@@ -5,12 +5,14 @@
 ///
 /// - What opens a screen (a screen, a talk, a flow's event) is done at the next safe point: when
 ///   the screen on top of the session's stack takes requests (`ui::screen::takes_requests`: the
-///   star chart, a cockpit that holds no fight), over it, one after another for as long as the
-///   screen then on top takes them. While a fight is on nothing is opened. One that cannot be made
-///   is said on the error stream and the next is tried. What waits belongs to the game it was
-///   asked in: a game started or loaded drops what was asked before it, and the screens starting
-///   afresh (back to the title, a game over) drop what was asked in earlier ticks, but not on the
-///   way to a loaded game's screen.
+///   star chart, a cockpit that holds no fight: an empty one, one whose ships keep the peace, or
+///   one whose fight has ended), over it, one after another for as long as the screen then on top
+///   takes them. While a fight is on (from the first shot, or from a meeting's fleet deciding to
+///   attack, until its end; a practice fight throughout) nothing is opened, whatever is on top. One
+///   that cannot be made is said on the error stream and the next is tried. What waits belongs to
+///   the game it was asked in: a game started or loaded drops what was asked before it, and the
+///   screens starting afresh (back to the title, a game over) drop what was asked in earlier ticks,
+///   but not on the way to a loaded game's screen.
 /// - A sound or a tune is presentation only: it is played at the end of the tick it was asked in,
 ///   fight or not, and nothing the game keeps depends on it (with the sound off it is not played).
 ///
@@ -80,7 +82,7 @@ public:
         std::erase_if(openings_, [this](const script_request& r) { return r.tick < ticks_; });
     }
 
-    /// Where it is asked whether a fight is on (a screen of the session's holds one): the
+    /// Where it is asked whether a fight is on (the session's topmost cockpit holds one): the
     /// handlers of what is told then draw no random number. Null: none is.
     void set_fight_probe(std::function<bool()> probe) { fight_probe_ = std::move(probe); }
     bool fight_on() const { return fight_probe_ && fight_probe_(); }

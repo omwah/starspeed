@@ -1013,8 +1013,10 @@ TEST(long_ebb_saving, what_a_load_by_a_systems_pages_load_key_asks_for_is_kept) 
 
 // (The number drawn is not the same by every way: a saved game does not keep the place in the
 // game's stream, which goes on from wherever it was, so only that the handler may draw is held.)
-TEST(long_ebb_saving,
-     a_loads_handler_draws_whether_loaded_from_the_title_or_over_a_cockpit_at_peace) {
+// (A game is not loaded over a fight that has begun: the pause menu refuses it there, and a
+// practice fight offers no load. A fight of the game a load leaves is not counted: session tests
+// hold that.)
+TEST(long_ebb_saving, a_loads_handler_draws_whether_loaded_from_the_title_or_a_cockpit) {
     SKIP_WITHOUT_LARGE_FILES();
     const auto root = starspeed::test_files::temp_root() / "starspeed_long_ebb_saving_draws";
     play game("starspeed_long_ebb_saving_draws");
@@ -1022,8 +1024,8 @@ TEST(long_ebb_saving,
     ASSERT_TRUE(game.begin());
     ASSERT_TRUE(save_at_the_cockpit(game, "drawn"));
     const auto drawn = [&] { return game.var("mod.listener.drawn"); };
-    // From the cockpit at Margin, with the Vellid's ships at peace in sight: its pause menu.
-    ASSERT_TRUE(game.run.session->screens().top()->holds_a_fight());
+    // From the cockpit at Margin, with the Vellid's ships at peace in sight (no fight): its pause
+    // menu.
     press(*game.walk, "key:escape");
     game.walk->run_ticks(6);
     ASSERT_TRUE(choose(game, "Load game"));
@@ -1040,9 +1042,9 @@ TEST(long_ebb_saving,
     games::hooks::screen_args practice;
     practice.numbers["species"] = 2;
     ASSERT_TRUE(back_to_the_cockpit(game));
-    auto fight = game.run.game->make_named("practice_fight", practice);
-    ASSERT_NE(fight, nullptr);
-    game.run.session->screens().push(std::move(fight));
+    auto practicing = game.run.game->make_named("practice_fight", practice);
+    ASSERT_NE(practicing, nullptr);
+    game.run.session->screens().push(std::move(practicing));
     game.walk->run_ticks(30);
     with_alt(game, "key:l");
     EXPECT_EQ(game.walk->screen_name(), "practice_fight");

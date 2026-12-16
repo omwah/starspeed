@@ -398,8 +398,21 @@ void combat_screen::settle_win() {
 
 void combat_screen::tell_of_hostilities() {
     // (A fight won has had its shooting, whatever the state of the world is by now.)
-    if (assets_.on_hostilities && (sim_->status().phase >= 2 || won_))
+    if (assets_.on_hostilities && (sim_->status().phase >= 2 || won_)) {
+        hostile_ = true;
         std::exchange(assets_.on_hostilities, {})();
+    }
+}
+
+bool combat_screen::holds_a_fight() const {
+    if (fight_done_)
+        return false;
+    if (practice_)
+        return true;
+    // (An attack decided: a warning or a meeting that engages at a frame of its own.)
+    if ((warning_ || open_meeting_ || warp_meeting_) && warning_plan_.engage_at >= 0)
+        return true;
+    return armed_ && (hostile_ || sim_->status().phase >= 2);
 }
 
 void combat_screen::end_fight() {

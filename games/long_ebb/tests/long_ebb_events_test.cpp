@@ -195,9 +195,10 @@ TEST(long_ebb_events, what_a_script_asks_for_opens_over_a_cockpit_with_no_fight_
 
 namespace long_ebb_tests {
 
-TEST(long_ebb_events, nothing_asked_for_opens_over_a_cockpit_whose_ships_have_not_yet_fired) {
+TEST(long_ebb_events,
+     what_a_script_asks_for_opens_over_a_station_cockpit_whose_ships_keep_the_peace) {
     SKIP_WITHOUT_LARGE_FILES();
-    long_ebb_run run(test_files::temp_root() / "starspeed_events_approach");
+    long_ebb_run run(test_files::temp_root() / "starspeed_events_peace");
     run.request.intro = false;
     ASSERT_TRUE(run.start());
     games::headless_run walk(*run.session);
@@ -218,13 +219,14 @@ TEST(long_ebb_events, nothing_asked_for_opens_over_a_cockpit_whose_ships_have_no
     stack.push(run.game->make_named("cockpit", args));
     ASSERT_TRUE(walk.run_ticks(60));
     ASSERT_EQ(stack.names(), std::vector<std::string>{"cockpit"});
+    EXPECT_FALSE(stack.top()->holds_a_fight()) << "ships that keep the peace are no fight";
+    EXPECT_FALSE(run.host->requests()->fight_on());
     run.host->requests()->ask(
         {games::hooks::script_request::kind::screen, "chart", 0, {}, {}, -1, "m", 0});
-    ASSERT_TRUE(walk.run_ticks(30));
-    EXPECT_TRUE(stack.top()->holds_a_fight()) << "the fight is set up as the cockpit opens";
-    EXPECT_FALSE(stack.top()->takes_requests());
-    EXPECT_EQ(stack.names(), std::vector<std::string>{"cockpit"}) << "the chart waits";
-    EXPECT_EQ(run.host->requests()->openings().size(), 1u);
+    ASSERT_TRUE(walk.run_ticks(2));
+    EXPECT_EQ(stack.names(), (std::vector<std::string>{"cockpit", "chart"}))
+        << "the chart is opened over it, as a page is";
+    EXPECT_FALSE(run.host->requests()->openings_waiting());
 }
 
 } // namespace long_ebb_tests
@@ -301,6 +303,9 @@ TEST(long_ebb_events, the_handler_of_a_fight_won_draws_as_the_fight_ends) {
     SKIP_WITHOUT_LARGE_FILES();
     ending_fight f("won");
     ASSERT_TRUE(f.start());
+    f.walk->run_ticks(30);
+    ASSERT_TRUE(f.cockpit()->holds_a_fight()) << "the shooting has begun";
+    ASSERT_EQ(f.run.host->requests()->openings().size(), 1u) << "what was asked waits";
     auto* const cockpit = f.cockpit();
     ASSERT_NE(cockpit, nullptr);
     auto& world = wide_world_of(*cockpit);
@@ -311,8 +316,6 @@ TEST(long_ebb_events, the_handler_of_a_fight_won_draws_as_the_fight_ends) {
     ASSERT_TRUE(f.until_ended(3000));
     EXPECT_EQ(f.var("ended"), 2);
     EXPECT_EQ(f.var("ended_drew"), 1) << "the fight is over as its end is told";
-    EXPECT_TRUE(f.run.host->requests()->openings_waiting() ||
-                f.run.session->screens().top()->name() == "chart");
 }
 
 TEST(long_ebb_events, the_handler_of_a_fight_left_in_the_pod_draws_as_the_fight_ends) {

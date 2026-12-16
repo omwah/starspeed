@@ -101,9 +101,10 @@ public:
     /// Whether what a script asked to be opened (hooks/script_requests.h) may be opened over the
     /// screen now, with `open_page`: a safe point (the star chart; a cockpit with no fight on).
     virtual bool takes_requests() const { return false; }
-    /// Whether a fight is on in the screen: from when it is set up (its ships in sight, before any
-    /// shot) until it has ended. While the topmost cockpit on the stack holds one, the scripts'
-    /// handlers draw no random number.
+    /// Whether a fight is on in the screen: from the first shot, or from the moment a meeting's
+    /// fleet has decided to attack, until it has ended (a practice fight from its start; ships that
+    /// keep the peace are none). While the topmost cockpit on the stack holds one, the scripts'
+    /// handlers draw no random number and nothing they ask for is opened.
     virtual bool holds_a_fight() const { return false; }
     /// Whether the screen is a cockpit (where a fight is held or not). A cockpit under a later one
     /// is one the ship has left: only the topmost says whether a fight is on.

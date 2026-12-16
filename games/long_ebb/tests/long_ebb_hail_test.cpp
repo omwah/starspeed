@@ -3067,3 +3067,36 @@ TEST(long_ebb_hail, a_meeting_in_warp_is_drawn_before_a_hail_after_an_ignored_on
     ASSERT_TRUE(drive_view_up(game));
     keep_shot(game.walk->picture(), "3_in_the_drive_after_the_let_go");
 }
+
+// A patrol that has decided to attack is a fight before its first shot: the meeting it holds the
+// tug in takes no request, and a handler there draws no number, from the moment it is met.
+TEST(long_ebb_hail, a_patrol_that_will_attack_is_a_fight_from_the_meeting_on) {
+    SKIP_WITHOUT_LARGE_FILES();
+    hail_game game("starspeed_long_ebb_hail_attack_decided");
+    ASSERT_TRUE(game.begin());
+    ASSERT_TRUE(game.depart(3, 3));
+    ASSERT_TRUE(game.meets());
+    auto* const meeting = game.holding();
+    ASSERT_NE(meeting, nullptr);
+    const auto state = meeting->warning_now();
+    ASSERT_TRUE(state);
+    ASSERT_GE(state->engage_at, 0) << "the patrol attacks at a frame of the meeting";
+    EXPECT_EQ(game.fighting(), nullptr) << "no shot yet";
+    EXPECT_TRUE(meeting->holds_a_fight());
+    EXPECT_TRUE(game.run.host->requests()->fight_on());
+    EXPECT_FALSE(meeting->takes_requests());
+    // What is asked meanwhile waits through the fight, and is opened over the cockpit once the
+    // fight is won.
+    game.run.host->requests()->ask(
+        {games::hooks::script_request::kind::screen, "chart", 0, {}, {}, -1, "m", 0});
+    ASSERT_TRUE(game.until(1000, [&] { return game.fighting() != nullptr; }));
+    auto* const fight = game.fighting();
+    EXPECT_TRUE(fight->holds_a_fight());
+    game.walk->run_ticks(30);
+    EXPECT_TRUE(game.run.host->requests()->openings_waiting()) << "the shooting has begun";
+    destroy_fleet(*fight, 3);
+    ASSERT_TRUE(game.until(600, [&] { return !game.run.host->requests()->openings_waiting(); }))
+        << "on display: " << game.walk->screen_name();
+    EXPECT_EQ(game.walk->screen_name(), "chart");
+    EXPECT_FALSE(fight->holds_a_fight());
+}
