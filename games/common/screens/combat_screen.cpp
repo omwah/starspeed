@@ -2266,6 +2266,8 @@ screen_action combat_screen::step(screen_context& ctx) {
         run_clock(ctx);
         if (pod_done_) {
             palette_.restore(ctx.renderer);
+            // (The fight is over as its end is told, as `end_fight` has it.)
+            fight_done_ = true;
             assets_.on_pod();
             if (assets_.after_pod)
                 if (auto next = assets_.after_pod())

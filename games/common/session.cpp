@@ -47,6 +47,10 @@ void session::set_events(ext::event_bus* events) {
             // they go. The loaded game's screen is told `resumed` whenever it comes.
             for (auto& screen : shown_)
                 screen.old = true;
+            // (Nor is a fight of theirs one of the loaded game's.)
+            left_by_load_.clear();
+            for (std::size_t i = 0; i < stack_.size(); ++i)
+                left_by_load_.push_back(stack_.at(i)->screen_serial());
             loading_ = true;
             if (requests_)
                 requests_->drop_openings();
@@ -55,6 +59,7 @@ void session::set_events(ext::event_bus* events) {
     started_token_ = events_->subscribe<hooks::game_started>(
         [this](hooks::game_started&) {
             loading_ = false;
+            left_by_load_.clear();
             if (requests_)
                 requests_->drop_openings();
         },
@@ -68,19 +73,30 @@ void session::set_requests(std::shared_ptr<hooks::script_requests> requests, req
     make_requested_ = std::move(make);
     if (requests_)
         requests_->set_fight_probe([this] {
-            for (std::size_t i = 0; i < stack_.size(); ++i)
-                if (stack_.at(i)->holds_a_fight())
-                    return true;
+            // (The topmost cockpit says: one under it is one the ship has left. One of a game a
+            // load has left is not the loaded game's.)
+            for (std::size_t i = stack_.size(); i-- > 0;)
+                if (const auto* const screen = stack_.at(i);
+                    screen->is_a_cockpit() &&
+                    std::ranges::find(left_by_load_, screen->screen_serial()) ==
+                        left_by_load_.end())
+                    return screen->holds_a_fight();
             return false;
         });
 }
 
 void session::tell_screens() {
-    // (A load is over once the screen it resumes at is on the stack.)
-    if (loading_)
-        for (std::size_t i = 0; i < stack_.size(); ++i)
-            if (stack_.at(i)->opened_by_load())
-                loading_ = false;
+    tell_changes();
+    // A load is over once the screen it resumes at is on the stack; its mark is for that load
+    // alone (a screen a load resumed at, still on the stack at the next load, is not that one's).
+    for (std::size_t i = 0; i < stack_.size(); ++i)
+        if (auto* const screen = stack_.at(i); screen->opened_by_load()) {
+            loading_ = false;
+            screen->forget_opened_by_load();
+        }
+}
+
+void session::tell_changes() {
     if (!events_ ||
         (!events_->heard<hooks::screen_opened>() && !events_->heard<hooks::screen_closed>()))
         return;
@@ -108,16 +124,18 @@ void session::tell_screens() {
 }
 
 void session::settle(ui::screen_context& ctx) {
+    // The screens started afresh (back to the title, a game over): what was asked in earlier ticks
+    // belonged to the game that is left, unless they are on the way to a loaded game's screen,
+    // that restart included. (Looked at before the screens are told of, which ends the load once
+    // its screen is there.)
+    if (const auto restarts = stack_.restarts(); restarts != restarts_seen_) {
+        restarts_seen_ = restarts;
+        if (requests_ && !loading_)
+            requests_->drop_earlier_openings();
+    }
     tell_screens();
     if (!requests_)
         return;
-    // The screens started afresh (back to the title, a game over): what was asked in earlier ticks
-    // belonged to the game that is left, unless they are on the way to a loaded game's screen.
-    if (const auto restarts = stack_.restarts(); restarts != restarts_seen_) {
-        restarts_seen_ = restarts;
-        if (!loading_)
-            requests_->drop_earlier_openings();
-    }
     requests_->end_tick();
     for (const auto& asked : requests_->take_presentation())
         ctx.play(asked.what == hooks::script_request::kind::music && asked.name == "stop"
@@ -128,8 +146,9 @@ void session::settle(ui::screen_context& ctx) {
     // (Each is opened over the screen then on top, while it takes them; what opening one asks for
     // waits for the next tick.)
     for (std::size_t left = requests_->openings().size(); left > 0; --left) {
+        // (Not over a fight under the screen on top: a chart opened from a fight's cockpit.)
         auto* const top = stack_.top();
-        if (!top || !top->takes_requests())
+        if (!top || !top->takes_requests() || requests_->fight_on())
             break;
         const auto asked = requests_->next_opening();
         if (!asked)

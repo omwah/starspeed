@@ -102,14 +102,19 @@ public:
     /// screen now, with `open_page`: a safe point (the star chart; a cockpit with no fight on).
     virtual bool takes_requests() const { return false; }
     /// Whether a fight is on in the screen: from when it is set up (its ships in sight, before any
-    /// shot) until it has ended. While a screen on the stack holds one, the scripts' handlers draw
-    /// no random number.
+    /// shot) until it has ended. While the topmost cockpit on the stack holds one, the scripts'
+    /// handlers draw no random number.
     virtual bool holds_a_fight() const { return false; }
+    /// Whether the screen is a cockpit (where a fight is held or not). A cockpit under a later one
+    /// is one the ship has left: only the topmost says whether a fight is on.
+    virtual bool is_a_cockpit() const { return false; }
     /// Whether the screen is the one a saved game being loaded resumes at (told `resumed` as it
     /// opens).
     virtual bool opened_by_load() const { return opened_by_load_; }
     /// Marks the screen as the one a load resumes at.
     void mark_opened_by_load() { opened_by_load_ = true; }
+    /// Takes the mark away (it is for the load that made the screen alone).
+    virtual void forget_opened_by_load() { opened_by_load_ = false; }
 
 private:
     static std::uint64_t next_serial() {

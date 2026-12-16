@@ -944,3 +944,107 @@ TEST(long_ebb_saving,
     EXPECT_TRUE(game.run.host->requests()->openings().empty());
     std::filesystem::remove_all(root);
 }
+
+namespace {
+
+/// A script that asks for a chart as each game is loaded.
+constexpr const char* asks_as_it_loads = R"(
+    local ss = starspeed
+    ss.on("game_loaded", function() ss.screen.open("chart") end)
+)";
+
+/// A script that draws a number as each game is loaded, and keeps it (-1: refused).
+constexpr const char* draws_as_it_loads = R"(
+    local ss = starspeed
+    ss.on("game_loaded", function()
+        local ok, n = pcall(ss.random, 30000)
+        ss.vars.set("drawn", ok and n or -1)
+    end)
+)";
+
+} // namespace
+
+TEST(long_ebb_saving, what_a_load_by_the_charts_load_key_asks_for_is_kept_load_after_load) {
+    SKIP_WITHOUT_LARGE_FILES();
+    const auto root = starspeed::test_files::temp_root() / "starspeed_long_ebb_saving_asked_chart";
+    play game("starspeed_long_ebb_saving_asked_chart");
+    game.run.more_mods.push_back(script_mod(root, asks_as_it_loads));
+    ASSERT_TRUE(game.begin());
+    with_alt(game, "key:g");
+    ASSERT_TRUE(name_it(game, "start"));
+    for (int load = 1; load <= 2; ++load) {
+        SCOPED_TRACE(load);
+        // (The chart the last load's handler asked for is put away, so that the load is made on
+        // the chart the game resumed at.)
+        if (load > 1)
+            game.run.session->screens().pop();
+        ASSERT_EQ(game.walk->screen_name(), "chart");
+        with_alt(game, "key:l");
+        ASSERT_TRUE(name_it(game, "start"));
+        game.walk->run_ticks(30);
+        const auto names = game.run.session->screens().names();
+        ASSERT_GE(names.size(), 2u);
+        EXPECT_EQ(std::vector<std::string>(names.end() - 2, names.end()),
+                  (std::vector<std::string>{"chart", "chart"}))
+            << "the chart the handler asked for is opened over the one the game resumes at";
+    }
+    std::filesystem::remove_all(root);
+}
+
+TEST(long_ebb_saving, what_a_load_by_a_systems_pages_load_key_asks_for_is_kept) {
+    SKIP_WITHOUT_LARGE_FILES();
+    const auto root = starspeed::test_files::temp_root() / "starspeed_long_ebb_saving_asked_page";
+    play game("starspeed_long_ebb_saving_asked_page");
+    game.run.more_mods.push_back(script_mod(root, asks_as_it_loads));
+    ASSERT_TRUE(game.begin());
+    ASSERT_TRUE(game.fly_to(1));
+    ASSERT_TRUE(game.probe());
+    ASSERT_EQ(game.walk->screen_name(), "system_view");
+    with_alt(game, "key:g");
+    ASSERT_TRUE(name_it(game, "page"));
+    with_alt(game, "key:l");
+    ASSERT_TRUE(name_it(game, "page"));
+    game.walk->run_ticks(30);
+    ASSERT_EQ(game.walk->screen_name(), "system_view");
+    // (The page takes no requests: what was asked waits for one that does.)
+    EXPECT_EQ(game.run.host->requests()->openings().size(), 1u);
+    std::filesystem::remove_all(root);
+}
+
+// (The number drawn is not the same by every way: a saved game does not keep the place in the
+// game's stream, which goes on from wherever it was, so only that the handler may draw is held.)
+TEST(long_ebb_saving,
+     a_loads_handler_draws_whether_loaded_from_the_title_or_over_a_cockpit_at_peace) {
+    SKIP_WITHOUT_LARGE_FILES();
+    const auto root = starspeed::test_files::temp_root() / "starspeed_long_ebb_saving_draws";
+    play game("starspeed_long_ebb_saving_draws");
+    game.run.more_mods.push_back(script_mod(root, draws_as_it_loads));
+    ASSERT_TRUE(game.begin());
+    ASSERT_TRUE(save_at_the_cockpit(game, "drawn"));
+    const auto drawn = [&] { return game.var("mod.listener.drawn"); };
+    // From the cockpit at Margin, with the Vellid's ships at peace in sight: its pause menu.
+    ASSERT_TRUE(game.run.session->screens().top()->holds_a_fight());
+    press(*game.walk, "key:escape");
+    game.walk->run_ticks(6);
+    ASSERT_TRUE(choose(game, "Load game"));
+    ASSERT_TRUE(name_it(game, "drawn"));
+    game.walk->run_ticks(30);
+    EXPECT_GE(drawn(), 0) << "the handler drew over the old game's cockpit";
+    // From the title.
+    game.vars()["mod.listener.drawn"] = -2;
+    ASSERT_TRUE(back_to_the_cockpit(game));
+    ASSERT_TRUE(to_the_title(game));
+    ASSERT_TRUE(load_from_the_title(game, "drawn"));
+    EXPECT_GE(drawn(), 0) << "the handler drew at the title";
+    // (A practice fight offers no load: neither its pause menu nor the load key.)
+    games::hooks::screen_args practice;
+    practice.numbers["species"] = 2;
+    ASSERT_TRUE(back_to_the_cockpit(game));
+    auto fight = game.run.game->make_named("practice_fight", practice);
+    ASSERT_NE(fight, nullptr);
+    game.run.session->screens().push(std::move(fight));
+    game.walk->run_ticks(30);
+    with_alt(game, "key:l");
+    EXPECT_EQ(game.walk->screen_name(), "practice_fight");
+    std::filesystem::remove_all(root);
+}

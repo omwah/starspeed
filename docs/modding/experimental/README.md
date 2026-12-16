@@ -132,12 +132,15 @@ What a handler may do depends on what it hears:
 
 - `before_encounter` can be called off (`cancelled`).
 - While a fight is on, from the moment a cockpit with another species' ships in it (or a practice fight) is set up,
-  before any shot, until the fight has ended, whatever is told is told while the fight is on: `fight_started` always,
+  before any shot, until the fight has ended, and while that cockpit is the latest the ship is in (a cockpit the
+  ship has left for another, still under the chart, holds none), whatever is told is told while the fight is on: `fight_started` always,
   and any other event told meanwhile (the pause menu or a page opened over the fight, a talk over a cockpit whose
   ships keep the peace). Its handlers, and the handlers of what they emit, may write variables and the store, but
   `random` and `random15` raise an error there (the game's random numbers are the fight's ships' then, so a fight
   goes the same whether a script hears it or not), and what they ask for waits until the fight is over.
-  `fight_ended` is told once it is over, and its handlers may draw.
+  `fight_ended` is told once it is over, however it ends (won, left, paid off, the pod), and its handlers may
+  draw. As a saved game is loaded, a fight of the game left (a cockpit under the pause menu the load was chosen
+  from) is no fight of the loaded game's: `game_loaded`'s handlers may draw, whatever the game was loaded from.
 - The rest tell of what has happened; their handlers may do all of the above.
 
 ### What a handler may ask for
@@ -146,7 +149,8 @@ What a handler may do depends on what it hears:
 none may be made by the main script). Each is queued, in the order asked, and done later:
 
 - A screen, a talk or a flow's event is opened at the next safe point: when the screen on display takes requests (the
-  star chart, or a cockpit that holds no fight: an empty one, or one whose fight has ended). It is put
+  star chart, or a cockpit that holds no fight: an empty one, or one whose fight has ended), and no screen under
+  it holds a fight (a chart opened over a fight's cockpit takes none). It is put
   over that screen, which waits, as a page does, and comes back when it is left. Several are opened one over another
   for as long as the screen on top takes them; those asked for while one opens wait for the next tick. One that cannot
   be made (a name the catalogue does not have, a screen the game leaves out, a species with no talk, no game being

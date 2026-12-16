@@ -2,6 +2,8 @@
 // goes the same whether a script hears it or not, what is asked for in a fight waits for a cockpit
 // with no fight on, and the screens are told of.
 #include "games/long_ebb/tests/long_ebb_frames.h"
+#include "games/long_ebb/tests/long_ebb_pilot.h"
+#include "games/long_ebb/tests/long_ebb_play.h"
 #include "games/long_ebb/tests/long_ebb_run.h"
 
 #include <cstdint>
@@ -223,6 +225,145 @@ TEST(long_ebb_events, nothing_asked_for_opens_over_a_cockpit_whose_ships_have_no
     EXPECT_FALSE(stack.top()->takes_requests());
     EXPECT_EQ(stack.names(), std::vector<std::string>{"cockpit"}) << "the chart waits";
     EXPECT_EQ(run.host->requests()->openings().size(), 1u);
+}
+
+} // namespace long_ebb_tests
+
+namespace long_ebb_tests {
+namespace {
+
+/// Hears how a fight ends, and draws there.
+constexpr const char* hears_only_the_end = R"(
+    local ss = starspeed
+    ss.on("fight_started", function() ss.vars.set("started", 1) end)
+    ss.on("fight_ended", function(e)
+        ss.vars.set("ended", e.won and 2 or 1)
+        ss.vars.set("ended_drew", pcall(ss.random, 6) and 1 or 0)
+    end)
+)";
+/// The same, and it asks for a chart as the cockpit opens.
+const std::string hears_the_end = std::string(hears_only_the_end) + R"(
+    local asked = false
+    ss.on("screen_opened", function(e)
+        if e.name == "cockpit" and not asked then
+            asked = true
+            ss.screen.open("chart")
+        end
+    end)
+)";
+
+/// The Long Ebb's fight against the species 2, as the launcher's `--fight 2` opens it, with that
+/// script, until the shooting has begun.
+struct ending_fight {
+    std::filesystem::path root;
+    long_ebb_run run;
+    std::unique_ptr<games::headless_run> walk;
+    explicit ending_fight(const std::string& name)
+        : root(test_files::temp_root() / ("starspeed_events_end_" + name)), run(root / "saves") {
+        run.request.species = 2;
+        run.request.intro = false;
+        run.more_mods.push_back(script_mod(root, hears_the_end));
+    }
+    ~ending_fight() { std::filesystem::remove_all(root); }
+    std::int64_t var(const char* name) const {
+        const auto* vars = run.game->mod_variables();
+        const auto at = vars ? vars->find(std::string("mod.listener.") + name) : vars->end();
+        return vars && at != vars->end() ? at->second : 0;
+    }
+    ::testing::AssertionResult start() {
+        if (auto ok = run.start(); !ok)
+            return ok;
+        walk = std::make_unique<games::headless_run>(*run.session);
+        for (int tick = 0; tick < 2000 && var("started") == 0; ++tick)
+            walk->tick();
+        return var("started") == 1 ? ::testing::AssertionSuccess()
+                                   : ::testing::AssertionFailure() << "no shot is fired";
+    }
+    games::screens::combat_screen* cockpit() const {
+        for (std::size_t i = 0; i < run.session->screens().size(); ++i)
+            if (auto* c =
+                    dynamic_cast<games::screens::combat_screen*>(run.session->screens().at(i)))
+                return c;
+        return nullptr;
+    }
+    /// Runs until the end is told (at most `ticks`).
+    bool until_ended(int ticks) {
+        for (int tick = 0; tick < ticks && var("ended") == 0; ++tick)
+            if (!walk->tick())
+                break;
+        return var("ended") != 0;
+    }
+};
+
+} // namespace
+
+TEST(long_ebb_events, the_handler_of_a_fight_won_draws_as_the_fight_ends) {
+    SKIP_WITHOUT_LARGE_FILES();
+    ending_fight f("won");
+    ASSERT_TRUE(f.start());
+    auto* const cockpit = f.cockpit();
+    ASSERT_NE(cockpit, nullptr);
+    auto& world = wide_world_of(*cockpit);
+    for (int i = 2; i < world.count; ++i)
+        if (const auto& o = world.bodies[static_cast<std::size_t>(i)];
+            o.category == 5 && o.owner == 2 && o.state() != 0)
+            world.remove(i);
+    ASSERT_TRUE(f.until_ended(3000));
+    EXPECT_EQ(f.var("ended"), 2);
+    EXPECT_EQ(f.var("ended_drew"), 1) << "the fight is over as its end is told";
+    EXPECT_TRUE(f.run.host->requests()->openings_waiting() ||
+                f.run.session->screens().top()->name() == "chart");
+}
+
+TEST(long_ebb_events, the_handler_of_a_fight_left_in_the_pod_draws_as_the_fight_ends) {
+    SKIP_WITHOUT_LARGE_FILES();
+    // (In a game, where the pod has a home to go to: a fleet of the Orrow fights the tug at once,
+    // and the pilot leaves it in the pod once they have opened fire.)
+    const auto root = test_files::temp_root() / "starspeed_events_end_pod";
+    play game("starspeed_events_end_pod_saves");
+    game.run.more_mods.push_back(script_mod(root, hears_only_the_end));
+    ASSERT_TRUE(game.begin());
+    ASSERT_TRUE(game.fly_to(5)); // (Shepherd)
+    const auto var = [&](const char* name) {
+        return game.var(std::string("mod.listener.") + name);
+    };
+    auto screen = game.run.game->make_combat(3, 2);
+    ASSERT_NE(screen, nullptr);
+    // (Alone: the cockpit at Shepherd, with the Sesh's ships in sight, would hold a fight of its
+    // own under it.)
+    auto& stack = game.run.session->screens();
+    while (!stack.empty())
+        stack.pop();
+    stack.push(std::move(screen));
+    for (int tick = 0; tick < 70 * 60 && var("started") == 0; tick += 5)
+        ASSERT_TRUE(game.walk->run_ticks(5));
+    std::string names;
+    for (const auto& n : game.run.session->screens().names())
+        names += n + " ";
+    ASSERT_EQ(var("started"), 1) << "no shot is fired; on display: " << names;
+    ASSERT_TRUE(press_with(*game.walk, "key:left_shift", "key:escape"));
+    for (int tick = 0; tick < 70 * 150 && var("ended") == 0; tick += 5)
+        game.walk->run_ticks(5);
+    EXPECT_EQ(var("ended"), 1);
+    EXPECT_EQ(var("ended_drew"), 1) << "the fight is over as its end is told";
+    std::filesystem::remove_all(root);
+}
+
+TEST(long_ebb_events, nothing_asked_for_opens_over_the_chart_a_fights_cockpit_opens) {
+    SKIP_WITHOUT_LARGE_FILES();
+    ending_fight f("navigate");
+    ASSERT_TRUE(f.start());
+    ASSERT_EQ(f.run.host->requests()->openings().size(), 1u);
+    ASSERT_TRUE(press(*f.walk, "key:n"));
+    f.walk->run_ticks(10);
+    ASSERT_EQ(f.walk->screen_name(), "chart") << "the chart over the fight";
+    ASSERT_TRUE(f.cockpit()->holds_a_fight());
+    f.walk->run_ticks(30);
+    const auto names = f.run.session->screens().names();
+    ASSERT_GE(names.size(), 2u);
+    EXPECT_EQ(std::vector<std::string>(names.end() - 2, names.end()),
+              (std::vector<std::string>{"cockpit", "chart"}));
+    EXPECT_EQ(f.run.host->requests()->openings().size(), 1u) << "it waits for the fight's end";
 }
 
 } // namespace long_ebb_tests

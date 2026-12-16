@@ -88,8 +88,13 @@ public:
     std::string_view name() const override { return inner_->name(); }
     bool takes_requests() const override { return inner_->takes_requests(); }
     bool holds_a_fight() const override { return inner_->holds_a_fight(); }
+    bool is_a_cockpit() const override { return inner_->is_a_cockpit(); }
     bool opened_by_load() const override {
         return ui::screen::opened_by_load() || inner_->opened_by_load();
+    }
+    void forget_opened_by_load() override {
+        ui::screen::forget_opened_by_load();
+        inner_->forget_opened_by_load();
     }
     ui::screen_action open_page(ui::screen_context& ctx,
                                 std::unique_ptr<ui::screen> page) override {

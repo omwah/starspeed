@@ -161,8 +161,13 @@ private:
     std::vector<shown> shown_;
     bool loading_ = false; ///< a game was loaded and the screen it resumes at has not come yet
     std::uint64_t restarts_seen_ = 0; ///< the stack's restarts as last looked at
-    /// Tells of the screens that left the stack and came on it since the last time.
+    /// Tells of the screens that left the stack and came on it since the last time, and ends a
+    /// load whose screen has come.
     void tell_screens();
+    void tell_changes();
+    /// The screens on the stack as a saved game was loaded: they are of the game left, and a fight
+    /// one of them holds is not the loaded game's.
+    std::vector<std::uint64_t> left_by_load_;
     /// The end of a tick: the scripts' events delivered, their sounds played, what they asked for
     /// opened.
     void settle(ui::screen_context& ctx);

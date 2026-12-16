@@ -1268,6 +1268,7 @@ public:
     /// (A cockpit with ships of another species in it, or a practice fight, from its start until
     /// the fight has ended; an empty cockpit holds none.)
     bool holds_a_fight() const override { return (armed_ || practice_) && !fight_done_; }
+    bool is_a_cockpit() const override { return true; }
     screen_action open_page(screen_context& ctx, std::unique_ptr<screen> page) override;
 
     /// The instruments as they read now, but for the fuel (which is the ship's cargo's to say).
