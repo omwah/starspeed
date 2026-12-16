@@ -18,7 +18,14 @@ int per_frame(int amount, int rate) {
 } // namespace
 
 space_scene::space_scene(environment env)
-    : objects({env.math, nullptr, nullptr, env.rng, 2, env.frame_rate, env.frame_ticks, nullptr}),
+    : objects({.math = env.math,
+               .rng = env.rng,
+               .species = 2,
+               .frame_ticks = env.frame_rate,
+               .move_ticks = env.frame_ticks,
+               .options = {},
+               .shape = {},
+               .numbers = {}}),
       env_(env) {}
 
 void space_scene::begin() {

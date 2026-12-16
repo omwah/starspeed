@@ -458,7 +458,6 @@ void briefing_screen::draw_ship_windows(const ship_set& set, int model) {
         static_cast<std::size_t>(model) >= set.distances.size())
         return;
     const auto& t = *assets_.trig;
-    const auto& object = set.models->objects[static_cast<std::size_t>(model)];
     const auto d = static_cast<std::int16_t>(set.distances[static_cast<std::size_t>(model)]);
     const auto painter = present::make_painter(assets_.presentation, t);
     present::view3d view;

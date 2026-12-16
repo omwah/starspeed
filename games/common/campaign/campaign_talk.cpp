@@ -513,12 +513,12 @@ hooks::talk_result campaign::original_talk_action(int species, const std::string
             auto seen = view();
             species_service().take_stock(seen, vars);
         }
-        return {true, {}};
+        return {true, {}, {}};
     }
     if (action.starts_with("settle:")) {
         auto seen = view();
         species_service().settle_tally(seen, vars, std::atoi(action.c_str() + 7));
-        return {true, {}};
+        return {true, {}, {}};
     }
     // What a talk does to the ship itself. What it has already changed as variables goes in first,
     // and the variables are read afresh afterwards.
@@ -544,7 +544,7 @@ hooks::talk_result campaign::original_talk_action(int species, const std::string
         if (action == "ship_renew" || action == "ship_remove_four")
             spares_into_hold();
         exchange_ship(false);
-        return {true, {}};
+        return {true, {}, {}};
     }
     if (action.starts_with("abandon_system:")) {
         emptied_system left = talks_part().emptied;
@@ -556,13 +556,13 @@ hooks::talk_result campaign::original_talk_action(int species, const std::string
             if (at != entt::null && world_.all_of<star_system_info>(at))
                 abandon_system(world_.get<star_system_info>(at), left);
         }
-        return {true, {}};
+        return {true, {}, {}};
     }
     if (rename_system(world_, action, talks_part().talk_names))
-        return {true, {}};
+        return {true, {}, {}};
     if (action.starts_with("event:")) {
         apply_event(action.substr(6));
-        return {true, {}};
+        return {true, {}, {}};
     }
     if (action.starts_with("draw:rand.")) {
         // A state that draws afresh each time it is entered (the original's routine draws again
@@ -570,12 +570,12 @@ hooks::talk_result campaign::original_talk_action(int species, const std::string
         const std::string name = action.substr(5);
         vars[name] =
             static_cast<std::int64_t>(rng_.next15()) % std::max(1, std::atoi(name.c_str() + 5));
-        return {true, {}};
+        return {true, {}, {}};
     }
     if (action == "clamp_standings") { // (a talk that has just moved a standing holds them
                                        // all within bounds)
         hold_standings(vars, data());
-        return {true, {}};
+        return {true, {}, {}};
     }
     if (action.starts_with("mark_system:")) {
         for (const auto p : world_.view<player_tag, location>()) {
@@ -584,20 +584,20 @@ hooks::talk_result campaign::original_talk_action(int species, const std::string
                 world_.get<star_system_info>(at).trailer[4] =
                     static_cast<std::uint8_t>(std::atoi(action.c_str() + 12));
         }
-        return {true, {}};
+        return {true, {}, {}};
     }
     if (action == "signal_colony_ship")
-        return {true, "ending"};
+        return {true, "ending", {}};
     if (action.starts_with("gift:")) {
         give_gift(std::atoi(action.c_str() + 5));
-        return {true, {}};
+        return {true, {}, {}};
     }
     if (action.starts_with(
             "gift_components:")) { // (so many of what the species' wrecks leave, by chance)
         exchange_ship(true);
         give_components(species, std::atoi(action.c_str() + 16));
         exchange_ship(false);
-        return {true, {}};
+        return {true, {}, {}};
     }
     if (action == "gift_resources") { // (one of each, into the hold)
         exchange_ship(true);
@@ -607,7 +607,7 @@ hooks::talk_result campaign::original_talk_action(int species, const std::string
                 ++held;
         }
         exchange_ship(false);
-        return {true, {}};
+        return {true, {}, {}};
     }
     if (action.starts_with("reshuffle_prices:")) {
         const auto row = static_cast<std::size_t>(std::atoi(action.c_str() + 17));
@@ -617,12 +617,12 @@ hooks::talk_result campaign::original_talk_action(int species, const std::string
                                     trading().special_tables()["reshuffle.prices"], rng_);
             trading().prices_reshuffled() = action.ends_with(":once");
         }
-        return {true, {}};
+        return {true, {}, {}};
     }
     if (action.starts_with("trade_special:"))
-        return {true, "trade_special:" + action.substr(14)};
+        return {true, "trade_special:" + action.substr(14), {}};
     if (action.starts_with("trade"))
-        return {true, "trade"};
+        return {true, "trade", {}};
     return {};
 }
 

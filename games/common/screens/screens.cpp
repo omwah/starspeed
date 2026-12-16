@@ -19,13 +19,6 @@ namespace {
 // ticks a second that is 3.85 ticks: counted here in hundredths.
 constexpr int scene_step_hundredths = 385;
 
-/// A palette index for a species' marker, from the toolkit's range.
-render::color_index species_color(int species) {
-    static const render::color_index colors[] = {247, 252, 253, 254, 255, 249,
-                                                 248, 251, 245, 244, 243, 242};
-    return colors[static_cast<std::size_t>(species) % std::size(colors)];
-}
-
 void draw_text(screen_context& ctx, int x, int y, std::string_view text,
                render::color_index color) {
     render::text_style st;
@@ -781,14 +774,15 @@ conversation_screen::conversation_screen(std::shared_ptr<const dialog::conversat
                                          std::map<std::string, std::int64_t>& variables,
                                          std::string speaker, action_handler actions)
     : conversation_(std::move(conversation)), bin_(std::move(bin)), speaker_(std::move(speaker)),
-      handler_(std::move(actions)), vars_(&variables),
+      handler_(std::move(actions)),
       runner_(*conversation_, variables,
               [this](const std::string& action, std::map<std::string, std::int64_t>& vars) {
                   if (!handler_)
                       return;
                   if (auto next = handler_(action, vars))
                       pending_ = std::move(next);
-              }) {
+              }),
+      vars_(&variables) {
     rebuild_menu();
 }
 

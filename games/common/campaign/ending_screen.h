@@ -102,7 +102,6 @@ private:
     std::vector<int> narration_y_;
     std::vector<int> line_y_;
     int planet_y_ = 125;
-    int planet_end_ = 1;
     int step_clock_ = 0, steps_ = 0;
     bool key_seen_ = false;
     // The colour fades: the groups in the order each pass runs them.

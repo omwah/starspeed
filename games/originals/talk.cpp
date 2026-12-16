@@ -94,7 +94,7 @@ void found_didin_colony(campaign_view_adapter& game) {
 }
 
 hooks::talk_result handled() {
-    return {true, {}};
+    return {true, {}, {}};
 }
 
 } // namespace

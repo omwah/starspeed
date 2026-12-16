@@ -126,7 +126,7 @@ std::unique_ptr<ui::screen> campaign::make_cluster_ship_view(int cluster) {
                         if (static_cast<std::size_t>(model) < objects.size() &&
                             !objects[static_cast<std::size_t>(model)].detail.empty())
                             if (const int size = objects[static_cast<std::size_t>(model)].detail[0].body.radius; size > 0)
-                                p.species_list[place].push_back({model, size});
+                                p.species_list[place].push_back({model, size, {}, {}});
                     }
         p.only.push_back(place);
     }

@@ -9,15 +9,6 @@
 
 namespace starspeed::render {
 
-namespace {
-
-/// Division rounding toward negative infinity.
-constexpr int floor_div(int a, int b) {
-    return a / b - ((a % b != 0) && ((a < 0) != (b < 0)));
-}
-
-} // namespace
-
 indexed_renderer::indexed_renderer(const core::layout_space& space)
     : width_(space.width), height_(space.height) {
     pages_.push_back(blank());

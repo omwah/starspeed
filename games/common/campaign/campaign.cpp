@@ -27,7 +27,8 @@ core::result<std::unique_ptr<campaign>> campaign::load(const vfs::vfs& files,
     auto made = supply::read_original_content(files, *detected);
     if (!made)
         return std::unexpected(made.error());
-    return load_with(files, save_dir, {detected->build->id, std::move(*shipped), std::move(*made)},
+    return load_with(files, save_dir,
+                     {detected->build->id, std::move(*shipped), std::move(*made), {}, {}},
                      std::move(chance));
 }
 

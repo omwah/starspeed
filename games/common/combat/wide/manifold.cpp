@@ -246,7 +246,6 @@ namespace {
 
 struct plane_point {
     i64 u = 0, v = 0;
-    friend bool operator==(const plane_point&, const plane_point&) = default;
 };
 
 i64 cross2(const plane_point& o, const plane_point& a, const plane_point& b) {

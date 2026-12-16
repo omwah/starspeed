@@ -364,7 +364,8 @@ ship_tables read_ship_tables(const blocks& from, const content::game_content& pr
         }
     if (const auto* boxes = from.first("combat.hit_boxes")) {
         const auto at = program.blob_offsets.find("combat.hit_boxes");
-        t.hit_boxes = {*boxes, at == program.blob_offsets.end() ? std::uint16_t{0} : at->second};
+        t.hit_boxes = {
+            *boxes, at == program.blob_offsets.end() ? std::uint16_t{0} : at->second, {}};
     }
     if (const auto* weapons = from.first("combat.player_weapons");
         weapons && weapons->size() >= combat::weapon_stats::bytes)
@@ -406,7 +407,7 @@ ship_tables read_ship_tables(const blocks& from, const content::game_content& pr
             for (std::size_t r = 0; r < species_count; ++r)
                 for (std::size_t at = word(starts + 2 * r) - base;
                      at + 3 < starts && word(at) != 0xFFFF; at += 4)
-                    t.viewer.species[r].push_back({word(at), word(at + 2)});
+                    t.viewer.species[r].push_back({word(at), word(at + 2), {}, {}});
             t.viewer.pitch = word(bytes.size() - 2);
         }
     }

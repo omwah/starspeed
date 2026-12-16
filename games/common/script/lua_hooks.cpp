@@ -583,7 +583,7 @@ public:
         // the screen to follow starts with no arguments.
         if (lower && lower->handled == answer.handled && lower->follow_up == answer.follow_up)
             return *lower;
-        return {answer.handled, answer.follow_up};
+        return {answer.handled, answer.follow_up, {}};
     }
 
 private:
@@ -657,7 +657,8 @@ public:
                              {}});
             return base().run(view, call);
         }
-        return answer.handled ? hooks::talk_result{true, answer.follow_up} : base().run(view, call);
+        return answer.handled ? hooks::talk_result{true, answer.follow_up, {}}
+                              : base().run(view, call);
     }
 
 private:

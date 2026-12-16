@@ -60,7 +60,7 @@ public:
         if (call.name != "colony" || !call.vars)
             return talk_actions_forward::run(view, call);
         colony_action(call.arg, *call.vars, common::species_vars_of(view));
-        return {true, {}};
+        return {true, {}, {}};
     }
 
     void opened(hooks::campaign_view& view, hooks::species_number species) override {

@@ -191,7 +191,7 @@ std::vector<layout::box> boxes(const core::byte_vector& bytes, std::size_t strid
 std::optional<screens::engine_room_layout>
 original_engine_room_layout(const original_engine_room_tables& t) {
     layout out;
-    out.pictures = {t.backdrop, t.sheet_a, t.sheet_b};
+    out.pictures = {t.backdrop, t.sheet_a, t.sheet_b, {}};
     out.text_font = {"body", 0};
     // The sheets' corners: the first sheet's pictures start a row in, the second's a row and a
     // column; each is drawn a pixel right of and below its place.

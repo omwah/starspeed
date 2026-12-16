@@ -15,7 +15,7 @@ int monad::spawn_ship(world& w, std::int16_t x, std::int16_t y, std::int16_t z) 
     apply(s, stats_[w.level < 2 ? early_ship
                                 : late_ship]); // (the first two levels have tougher, faster ships)
     s.target = 0;
-    s.heading = s.want_yaw = 0x8000;
+    s.heading = s.want_yaw = w16(0x8000);
     s.roll = s.pitch = 0;
     s.want_pitch = 0;
     s.x = s.previous_x = x;

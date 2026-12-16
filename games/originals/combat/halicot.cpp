@@ -34,7 +34,7 @@ int halicot::spawn_fighter(world& w, std::int16_t x, std::int16_t y, std::int16_
     auto& s = w.objects[static_cast<std::size_t>(n)];
     apply(s, stats_[fighter]);
     s.target = 0;
-    s.heading = s.want_yaw = 0x8000;
+    s.heading = s.want_yaw = w16(0x8000);
     s.roll = s.pitch = 0;
     s.want_pitch = 0;
     s.x = s.previous_x = x;

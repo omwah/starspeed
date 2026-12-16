@@ -656,7 +656,7 @@ void archzeveult_sheet(fight_sheet& sheet) {
 }
 
 /// Runs the species' own sheet, if it has one.
-void own_sheet(hooks::campaign_view& view, std::map<std::string, std::int64_t>& vars, int which,
+void own_sheet(hooks::campaign_view& view, std::map<std::string, std::int64_t>& /*vars*/, int which,
                int level, const hooks::species_handlers::aftermath* own) {
     if (own)
         (*own)(view, which + 2, level);
