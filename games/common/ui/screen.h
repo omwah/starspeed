@@ -101,6 +101,15 @@ public:
     /// Whether what a script asked to be opened (hooks/script_requests.h) may be opened over the
     /// screen now, with `open_page`: a safe point (the star chart; a cockpit with no fight on).
     virtual bool takes_requests() const { return false; }
+    /// Whether a fight is on in the screen: from when it is set up (its ships in sight, before any
+    /// shot) until it has ended. While a screen on the stack holds one, the scripts' handlers draw
+    /// no random number.
+    virtual bool holds_a_fight() const { return false; }
+    /// Whether the screen is the one a saved game being loaded resumes at (told `resumed` as it
+    /// opens).
+    virtual bool opened_by_load() const { return opened_by_load_; }
+    /// Marks the screen as the one a load resumes at.
+    void mark_opened_by_load() { opened_by_load_ = true; }
 
 private:
     static std::uint64_t next_serial() {
@@ -108,6 +117,7 @@ private:
         return ++last;
     }
     std::uint64_t serial_ = next_serial();
+    bool opened_by_load_ = false;
 
 public:
     /// Where the screen, newly open, wants the freed pointer put (in units of its space); told
@@ -148,6 +158,8 @@ public:
     bool empty() const { return screens_.empty(); }
     std::size_t size() const { return screens_.size(); }
     screen* top() const { return screens_.empty() ? nullptr : screens_.back().get(); }
+    /// How many times the stack was started afresh (`screen_action::restart`).
+    std::uint64_t restarts() const { return restarts_; }
     /// The screen at `index` from the bottom (null past the top).
     screen* at(std::size_t index) const {
         return index < screens_.size() ? screens_[index].get() : nullptr;
@@ -171,6 +183,7 @@ public:
 
 private:
     std::vector<std::unique_ptr<screen>> screens_;
+    std::uint64_t restarts_ = 0;
 };
 
 } // namespace starspeed::games::ui

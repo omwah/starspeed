@@ -279,6 +279,15 @@ void name_former_items(nlohmann::json& at, const std::map<std::string, std::stri
 core::result<std::unique_ptr<ui::screen>> campaign::load_from(const std::filesystem::path& file) {
     if (auto ext = file.extension().string(); ext == ".SAV" || ext == ".sav")
         return import_original_save(file);
+    // (The screen the game resumes at is told as such as it opens.)
+    auto made = load_saved_game(file);
+    if (made && *made)
+        (*made)->mark_opened_by_load();
+    return made;
+}
+
+core::result<std::unique_ptr<ui::screen>>
+campaign::load_saved_game(const std::filesystem::path& file) {
     std::ifstream in(file, std::ios::binary);
     if (!in)
         return fail(errc::not_found, "no saved game at " + file.string());

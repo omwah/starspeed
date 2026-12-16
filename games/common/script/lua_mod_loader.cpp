@@ -117,15 +117,17 @@ template <class Event> void fill(lua_State* l, const Event& e) {
 }
 
 constexpr const char* no_random_in_fight =
-    "no random number is drawn in a handler of what is told while a fight runs";
+    "no random number is drawn in a handler of what is told while a fight is on";
 
 } // namespace
 
 /// The scripts' own events (`ss.emit`, heard as `named:<name>`): queued, and delivered after the
-/// handlers of the event being told (or at the end of the tick), breadth first. Also how deep the
-/// handlers of what is told while a fight runs are.
+/// handlers of the event being told (or at the end of the tick), breadth first. Also whether the
+/// handlers of what is told now may draw random numbers.
 struct lua_named_events {
-    explicit lua_named_events(starspeed::script::lua_runtime& runtime) : runtime(runtime) {}
+    lua_named_events(starspeed::script::lua_runtime& runtime,
+                     std::shared_ptr<hooks::script_requests> requests)
+        : runtime(runtime), requests(std::move(requests)) {}
 
     struct handler {
         starspeed::script::lua_mod* mod = nullptr;
@@ -134,33 +136,88 @@ struct lua_named_events {
     struct pending {
         std::string name;
         nlohmann::json told;
-        bool in_fight = false; ///< emitted by a handler of what is told while a fight runs
+        bool in_fight = false; ///< emitted by a handler of what is told while a fight is on
     };
 
     starspeed::script::lua_runtime& runtime;
+    std::shared_ptr<hooks::script_requests> requests;
     std::map<std::string, std::vector<handler>, std::less<>>
         handlers; ///< by the name emitted, in load order
     std::deque<pending> queue;
     int queued_this_tick = 0;
+    std::size_t copied_this_tick = 0; ///< (as `copy_budget` measures it)
     bool dropped_told = false; ///< the log has said, this tick, that events were dropped
+    bool too_much_told = false; ///< the log has said, this tick, that copies were dropped
     bool delivering = false;
-    int in_fight = 0; ///< how deep the handlers of what is told while a fight runs are
+    int in_fight = 0; ///< how deep the handlers of what is told while a fight is on are
     std::set<std::string, std::less<>>
         drained_after; ///< the events after whose handlers the queue is delivered
+    /// A function of each mod's that copies what is told into it and calls the handler, under the
+    /// call's limits (so that a copy it has no room for is refused, not taken past its memory).
+    std::map<starspeed::script::lua_mod*, int> deliverers;
+    const nlohmann::json* told_now = nullptr;
+    int handler_now = 0;
+    bool copying = false;
 
-    void emit(starspeed::script::lua_mod& from, std::string name, nlohmann::json told) {
-        if (!handlers.contains(name))
+    /// Whether what is told now is told while a fight is on.
+    bool fight_on() const { return in_fight > 0 || (requests && requests->fight_on()); }
+
+    /// Queues what the value at `index` of `from`'s stack tells under `name` (nil: an empty table).
+    /// A table that cannot be copied raises an error in `from`.
+    void emit(starspeed::script::lua_mod& from, lua_State* l, std::string name, int index) {
+        const auto at = handlers.find(name);
+        if (at == handlers.end())
             return; // (no one hears it)
-        if (queued_this_tick >= lua_mod_loader::most_queued_a_tick) {
-            if (!std::exchange(dropped_told, true))
-                runtime.log(from.id(), "more than " +
-                                           std::to_string(lua_mod_loader::most_queued_a_tick) +
-                                           " events were queued in one tick: 'named:" + name +
+        const auto dropped = [&](bool& told, const std::string& why) {
+            if (!std::exchange(told, true))
+                runtime.log(from.id(), why + ": 'named:" + name +
                                            "' and those after it in this tick are dropped");
-            return;
+        };
+        if (queued_this_tick >= lua_mod_loader::most_queued_a_tick)
+            return dropped(dropped_told, "more than " +
+                                             std::to_string(lua_mod_loader::most_queued_a_tick) +
+                                             " events were queued in one tick");
+        nlohmann::json told = nlohmann::json::object();
+        if (!lua_isnoneornil(l, index)) {
+            // (Each handler is given a copy: the copies of the tick are counted together.)
+            const std::size_t copies = at->second.size();
+            copy_budget budget{(lua_mod_loader::most_copied_a_tick - copied_this_tick) / copies};
+            const std::size_t had = budget.left;
+            auto copied = store_to_json(l, index, false, &budget);
+            if (!copied && budget.spent) {
+                copied_this_tick = lua_mod_loader::most_copied_a_tick;
+                return dropped(too_much_told,
+                               "more than " +
+                                   std::to_string(lua_mod_loader::most_copied_a_tick >> 20) +
+                                   " MiB of what is emitted was copied in one tick");
+            }
+            if (!copied)
+                luaL_error(l, "what an event tells cannot be copied: %s", copied.error().c_str());
+            copied_this_tick += (had - budget.left) * copies;
+            told = std::move(*copied);
         }
         ++queued_this_tick;
-        queue.push_back({std::move(name), std::move(told), in_fight > 0});
+        queue.push_back({std::move(name), std::move(told), fight_on()});
+    }
+
+    /// The function of `mod`'s that delivers.
+    int deliverer(starspeed::script::lua_mod& mod) {
+        if (const auto at = deliverers.find(&mod); at != deliverers.end())
+            return at->second;
+        const int made = mod.make_function([this](lua_State* l) {
+            copying = true;
+            if (told_now->is_object() || told_now->is_array())
+                push_json(l, *told_now);
+            else
+                lua_newtable(l);
+            copying = false;
+            lua_rawgeti(l, LUA_REGISTRYINDEX, handler_now);
+            lua_insert(l, -2);
+            lua_call(l, 1, 0);
+            return 0;
+        });
+        deliverers.emplace(&mod, made);
+        return made;
     }
 
     /// Delivers what is queued, and what that queues in turn, in order.
@@ -174,8 +231,9 @@ struct lua_named_events {
             if (at == handlers.end())
                 continue;
             const auto list = at->second;
+            const bool fight = next.in_fight || fight_on();
             std::optional<starspeed::script::lua_runtime::random_refusal> refusal;
-            if (next.in_fight) {
+            if (fight) {
                 refusal.emplace(runtime, no_random_in_fight);
                 ++in_fight;
             }
@@ -183,25 +241,32 @@ struct lua_named_events {
                 if (!mod->active())
                     continue;
                 lua_State* const l = mod->state();
-                lua_rawgeti(l, LUA_REGISTRYINDEX, function);
-                if (next.told.is_object() || next.told.is_array())
-                    push_json(l, next.told);
-                else
-                    lua_newtable(l);
-                if (const auto ran = mod->call(1, 0); !ran)
+                lua_rawgeti(l, LUA_REGISTRYINDEX, deliverer(*mod));
+                told_now = &next.told;
+                handler_now = function;
+                copying = false;
+                const auto ran = mod->call(0, 0);
+                if (!ran && copying) {
+                    // (A copy the mod has no room for is not told to it; the mod goes on.)
+                    copying = false;
+                    runtime.log(mod->id(), "it has no room for what 'named:" + next.name +
+                                               "' tells: it is not told of it");
+                } else if (!ran) {
                     mod->switch_off(ran.error());
+                }
             }
-            if (next.in_fight)
+            if (fight)
                 --in_fight;
         }
         delivering = false;
     }
 
-    /// The end of a tick: what is left is delivered, and the count of the tick starts again.
+    /// The end of a tick: what is left is delivered, and the counts of the tick start again.
     void end_tick() {
         deliver();
         queued_this_tick = 0;
-        dropped_told = false;
+        copied_this_tick = 0;
+        dropped_told = too_much_told = false;
     }
 };
 
@@ -217,9 +282,11 @@ void hear(hooks::mod_host& host, lua_mod& mod, std::weak_ptr<const void> there, 
     host.on<Event>([&mod, there = std::move(there), function, named = named.get()](Event& e) {
         if (there.expired() || !mod.active())
             return;
-        // (What is told while a fight runs draws no number from the fight's stream.)
+        // (What is told while a fight is on draws no number from the game's one stream, which
+        // the fight's ships draw from.)
+        const bool fight = kind == hooks::event_kind::in_fight || named->fight_on();
         std::optional<starspeed::script::lua_runtime::random_refusal> refusal;
-        if constexpr (kind == hooks::event_kind::in_fight) {
+        if (fight) {
             refusal.emplace(named->runtime, no_random_in_fight);
             ++named->in_fight;
         }
@@ -237,7 +304,7 @@ void hear(hooks::mod_host& host, lua_mod& mod, std::weak_ptr<const void> there, 
             lua_pop(l, 1);
         }
         lua_pop(l, 1); // (the table)
-        if constexpr (kind == hooks::event_kind::in_fight)
+        if (fight)
             --named->in_fight;
     });
 }
@@ -320,11 +387,12 @@ lua_mod_loader::lua_mod_loader(lua_sources sources, const std::vector<ext::found
                         std::fprintf(stderr, "mod %.*s: %.*s\n", static_cast<int>(mod.size()),
                                      mod.data(), static_cast<int>(line.size()), line.data());
                 }}),
-      named_(std::make_shared<lua_named_events>(runtime_)) {
+      named_() {
     for (const auto& mod : mods)
         directories_[mod.manifest.id] = mod.dir;
     if (!sources_.requests)
         sources_.requests = std::make_shared<hooks::script_requests>();
+    named_ = std::make_shared<lua_named_events>(runtime_, sources_.requests);
     sources_.requests->on_end_tick([named = std::weak_ptr<lua_named_events>(named_)] {
         if (const auto events = named.lock())
             events->end_tick();
@@ -644,18 +712,11 @@ void lua_mod_loader::give_functions(lua_mod& mod, const std::shared_ptr<lua_page
         std::size_t size = 0;
         const char* const text = luaL_checklstring(l, 1, &size);
         luaL_argcheck(l, size > 0, 1, "the name of an event of the script's own");
-        nlohmann::json told = nlohmann::json::object();
-        if (!lua_isnoneornil(l, 2)) {
+        if (!lua_isnoneornil(l, 2))
             luaL_checktype(l, 2, LUA_TTABLE);
-            auto copied = store_to_json(l, 2, false);
-            if (!copied)
-                return luaL_error(l, "what an event tells cannot be copied: %s",
-                                  copied.error().c_str());
-            told = std::move(*copied);
-        }
         if (mod.loading())
             return luaL_error(l, "ss.emit is not for the mod's main chunk");
-        named_->emit(mod, std::string(text, size), std::move(told));
+        named_->emit(mod, l, std::string(text, size), 2);
         return 0;
     });
     give_requests(mod, unsettled);

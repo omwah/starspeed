@@ -385,7 +385,10 @@ campaign::import_original_save(const std::filesystem::path& file) {
     current_cluster_ = cluster_index;
     ticks_ = 0;
     publish(hooks::game_loaded{});
-    return make_loaded_cockpit();
+    auto cockpit = make_loaded_cockpit();
+    if (cockpit) // (told as the screen the game resumes at as it opens)
+        cockpit->mark_opened_by_load();
+    return cockpit;
 }
 
 } // namespace starspeed::games::common

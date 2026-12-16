@@ -14,19 +14,8 @@
 namespace long_ebb_tests {
 namespace {
 
-/// A player's mod of `main.lua`, written to a directory of its own under `root`.
 ext::found_mod listener(const std::filesystem::path& root, const std::string& source) {
-    const auto dir = root / "listener";
-    std::filesystem::remove_all(dir);
-    std::filesystem::create_directories(dir);
-    std::ofstream(dir / "main.lua", std::ios::binary) << source;
-    ext::found_mod mod;
-    mod.manifest.id = "listener";
-    mod.manifest.kind = ext::mod_kind::lua;
-    mod.manifest.api = 1;
-    mod.manifest.experimental = true;
-    mod.dir = dir;
-    return mod;
+    return script_mod(root, source);
 }
 
 /// Hears the fight start and does all a handler may there: it tries to draw (refused), writes its
@@ -45,6 +34,19 @@ constexpr const char* hears_the_fight = R"(
         ss.vars.set("emitted", e.species)
         ss.vars.set("drew_after", pcall(ss.random15) and 1 or 0)
     end)
+    -- As the cockpit opens, before any shot: what it asks for waits for the fight's end. The pause
+    -- menu opened over the fight is told while the fight is on: no number is drawn there either.
+    local asked = false
+    ss.on("screen_opened", function(e)
+        if e.name == "cockpit" and not asked then
+            asked = true
+            ss.talk.open(2)
+        end
+        if e.name == "pause_menu" then
+            ss.vars.set("paused", 1)
+            ss.vars.set("drew_on_pause", pcall(ss.random, 10) and 1 or 0)
+        end
+    end)
 )";
 
 /// What a run of a fight shows: a hash of every fourth tick's picture, the stream at the end, what
@@ -52,7 +54,7 @@ constexpr const char* hears_the_fight = R"(
 struct fight_seen {
     std::vector<std::uint64_t> pictures;
     std::uint64_t stream = 0;
-    std::int64_t heard = 0, drew = -1, emitted = 0, drew_after = -1;
+    std::int64_t heard = 0, drew = -1, emitted = 0, drew_after = -1, paused = 0, drew_on_pause = -1;
     std::size_t waiting = 0;
     std::string top;
     bool takes_requests = true;
@@ -86,6 +88,11 @@ fight_seen fly(const std::string& name, bool listening) {
     for (std::uint64_t tick = 0; tick < 400; ++tick) {
         while (step < recording->steps.size() && recording->steps[step].tick == tick)
             walk.feed(recording->steps[step++].event);
+        // (The pause menu over the fight, and back.)
+        if (tick == 200 || tick == 230)
+            walk.feed(key("key:escape", true));
+        if (tick == 201 || tick == 231)
+            walk.feed(key("key:escape", false));
         if (!walk.tick())
             break;
         if (tick % 4 == 3) // (a picture every fourth tick)
@@ -101,6 +108,8 @@ fight_seen fly(const std::string& name, bool listening) {
         seen.drew = read("drew", -1);
         seen.emitted = read("emitted", 0);
         seen.drew_after = read("drew_after", -1);
+        seen.paused = read("paused", 0);
+        seen.drew_on_pause = read("drew_on_pause", -1);
     }
     seen.waiting = run.host->requests()->openings().size();
     seen.top = std::string(run.session->screens().top()->name());
@@ -125,10 +134,13 @@ TEST(long_ebb_events, a_fight_goes_the_same_whether_a_script_hears_it_or_not) {
         ASSERT_EQ(plain.pictures[i], heard.pictures[i])
             << "the picture of tick " << 4 * i + 4 << " differs";
     EXPECT_EQ(plain.stream, heard.stream) << "the fight's stream is its ships' alone";
-    // What it asked for waits: the fight is on, and the cockpit takes no requests.
+    EXPECT_EQ(heard.paused, 1) << "the pause menu was opened over the fight";
+    EXPECT_EQ(heard.drew_on_pause, 0) << "and its handler drew no number";
+    // What it asked for as the cockpit opened and as the fight started waits: the fight is on from
+    // its set-up, and the cockpit takes no requests.
     EXPECT_EQ(heard.top, "cockpit");
     EXPECT_FALSE(heard.takes_requests);
-    EXPECT_EQ(heard.waiting, 1u);
+    EXPECT_EQ(heard.waiting, 2u);
 }
 
 TEST(long_ebb_events, what_a_script_asks_for_opens_over_a_cockpit_with_no_fight_on) {
@@ -175,6 +187,42 @@ TEST(long_ebb_events, what_a_script_asks_for_opens_over_a_cockpit_with_no_fight_
     EXPECT_EQ(std::vector<std::string>(told.end() - 2, told.end()),
               (std::vector<std::string>{"cockpit", "chart"}));
     std::filesystem::remove_all(root);
+}
+
+} // namespace long_ebb_tests
+
+namespace long_ebb_tests {
+
+TEST(long_ebb_events, nothing_asked_for_opens_over_a_cockpit_whose_ships_have_not_yet_fired) {
+    SKIP_WITHOUT_LARGE_FILES();
+    long_ebb_run run(test_files::temp_root() / "starspeed_events_approach");
+    run.request.intro = false;
+    ASSERT_TRUE(run.start());
+    games::headless_run walk(*run.session);
+    ASSERT_TRUE(walk.run_ticks(2));
+    ASSERT_NE(run.game->start_new_game(1), nullptr);
+    // The cockpit an arrival finds at a system with another species' ships in sight, at peace.
+    games::hooks::screen_args args;
+    for (const auto [entity, info] : run.game->world().view<games::star_system_info>().each())
+        if (games::is_alien(info.species) && args.system == entt::null) {
+            args.system = entity;
+            args.numbers["species"] = info.species;
+        }
+    ASSERT_TRUE(args.system != entt::null);
+    args.numbers["approach"] = 1;
+    auto& stack = run.session->screens();
+    while (!stack.empty())
+        stack.pop();
+    stack.push(run.game->make_named("cockpit", args));
+    ASSERT_TRUE(walk.run_ticks(60));
+    ASSERT_EQ(stack.names(), std::vector<std::string>{"cockpit"});
+    run.host->requests()->ask(
+        {games::hooks::script_request::kind::screen, "chart", 0, {}, {}, -1, "m", 0});
+    ASSERT_TRUE(walk.run_ticks(30));
+    EXPECT_TRUE(stack.top()->holds_a_fight()) << "the fight is set up as the cockpit opens";
+    EXPECT_FALSE(stack.top()->takes_requests());
+    EXPECT_EQ(stack.names(), std::vector<std::string>{"cockpit"}) << "the chart waits";
+    EXPECT_EQ(run.host->requests()->openings().size(), 1u);
 }
 
 } // namespace long_ebb_tests

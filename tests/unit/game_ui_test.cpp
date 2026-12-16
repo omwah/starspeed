@@ -367,6 +367,7 @@ public:
     }
     void draw(starspeed::games::ui::screen_context&) override {}
     bool takes_requests() const override { return takes_; }
+    bool holds_a_fight() const override { return fight; }
     starspeed::games::ui::screen_action open_page(starspeed::games::ui::screen_context&,
                                                   std::unique_ptr<screen> page) override {
         ++pages;
@@ -375,6 +376,7 @@ public:
 
     std::function<starspeed::games::ui::screen_action()> next;
     int updates = 0, pages = 0;
+    bool fight = false;
 
 private:
     std::string name_;
@@ -435,6 +437,13 @@ TEST(session, tells_each_screen_once_as_it_comes_and_once_as_it_goes) {
     EXPECT_EQ(s.take(), std::vector<std::string>{"closed main_menu"});
 }
 
+/// The screen a load resumes at, marked as the campaign marks it.
+std::unique_ptr<scripted> loaded_screen(const char* name) {
+    auto made = std::make_unique<scripted>(name);
+    made->mark_opened_by_load();
+    return made;
+}
+
 TEST(session, tells_a_loaded_games_screen_as_resumed_and_not_the_screens_it_put_aside) {
     using starspeed::games::ui::screen_action;
     told_session s;
@@ -449,7 +458,7 @@ TEST(session, tells_a_loaded_games_screen_as_resumed_and_not_the_screens_it_put_
         [&](hooks::screen_opened& e) { order.push_back("opened " + e.name); });
     s.top().next = [&] {
         s.events.publish(hooks::game_loaded{});
-        return screen_action::restart(std::make_unique<scripted>("cockpit"));
+        return screen_action::restart(loaded_screen("cockpit"));
     };
     s.session.tick();
     EXPECT_EQ(s.take(), std::vector<std::string>{"opened cockpit resumed"});
@@ -463,6 +472,66 @@ TEST(session, tells_a_loaded_games_screen_as_resumed_and_not_the_screens_it_put_
     s.session.tick();
     EXPECT_EQ(s.take(),
               (std::vector<std::string>{"opened chart", "closed chart", "closed cockpit resumed"}));
+}
+
+// As the title's Load game does it: the dialog takes the game and leaves in the load's tick; the
+// menu under it puts the loaded screen up ticks later (after its rush of stars).
+TEST(session, tells_the_screen_of_a_game_loaded_from_the_title_as_resumed_when_it_comes) {
+    using starspeed::games::ui::screen_action;
+    told_session s;
+    s.session.screens().push(std::make_unique<scripted>("main_menu"));
+    s.session.tick();
+    s.top().next = [] { return screen_action::push(std::make_unique<scripted>("file_dialog")); };
+    s.session.tick();
+    EXPECT_EQ(s.take(), (std::vector<std::string>{"opened main_menu", "opened file_dialog"}));
+    s.top().next = [&] {
+        s.events.publish(hooks::game_loaded{});
+        return screen_action::pop();
+    };
+    s.session.tick();
+    s.session.tick();
+    EXPECT_TRUE(s.take().empty()) << "the dialog was of the game left: it is not told closed";
+    s.top().next = [] { return screen_action::push(loaded_screen("cockpit")); };
+    s.session.tick();
+    EXPECT_EQ(s.take(), std::vector<std::string>{"opened cockpit resumed"});
+}
+
+// As the pause menu's Load game does it: the dialog leaves in the load's tick, the pause menu
+// starts the screens afresh at the title the next tick, and the title puts the loaded screen up
+// later.
+TEST(session, tells_no_screen_of_the_game_left_by_a_load_from_the_pause_menu) {
+    using starspeed::games::ui::screen_action;
+    told_session s;
+    s.session.screens().push(std::make_unique<scripted>("cockpit"));
+    s.session.tick();
+    s.top().next = [] { return screen_action::push(std::make_unique<scripted>("pause_menu")); };
+    s.session.tick();
+    s.top().next = [] { return screen_action::push(std::make_unique<scripted>("file_dialog")); };
+    s.session.tick();
+    s.take();
+    std::vector<std::string> order;
+    s.events.subscribe<hooks::game_loaded>(
+        [&](hooks::game_loaded&) { order.push_back("game_loaded"); });
+    s.events.subscribe<hooks::screen_closed>(
+        [&](hooks::screen_closed& e) { order.push_back("closed " + e.name); });
+    s.top().next = [&] {
+        s.events.publish(hooks::game_loaded{});
+        return screen_action::pop();
+    };
+    s.session.tick();
+    s.top().next = [] { return screen_action::restart(std::make_unique<scripted>("main_menu")); };
+    s.session.tick();
+    s.session.tick();
+    s.top().next = [] { return screen_action::push(loaded_screen("cockpit")); };
+    s.session.tick();
+    EXPECT_EQ(s.take(), (std::vector<std::string>{"opened main_menu", "opened cockpit resumed"}));
+    EXPECT_EQ(order, std::vector<std::string>{"game_loaded"})
+        << "no screen of the game left is told closed after the load";
+    // The title on the way is a screen of the loaded game's: its leaving is told.
+    s.session.screens().pop();
+    s.session.screens().pop();
+    s.session.tick();
+    EXPECT_EQ(s.take(), (std::vector<std::string>{"closed cockpit resumed", "closed main_menu"}));
 }
 
 TEST(session, puts_nothing_together_for_the_screens_while_nobody_listens) {
@@ -500,10 +569,10 @@ TEST(session, opens_what_scripts_ask_for_at_a_safe_point_in_the_order_asked) {
     s.session.screens().push(std::make_unique<scripted>("cockpit"));
     s.session.tick();
     s.take();
-    requests->ask({kind::screen, "none", 0, {}, {}, -1, "m"});
-    requests->ask({kind::screen, "chart", 0, {}, {}, -1, "m"});
-    requests->ask({kind::screen, "trade", 0, {}, {}, -1, "m"});
-    requests->ask({kind::screen, "engine_room", 0, {}, {}, -1, "m"});
+    requests->ask({kind::screen, "none", 0, {}, {}, -1, "m", 0});
+    requests->ask({kind::screen, "chart", 0, {}, {}, -1, "m", 0});
+    requests->ask({kind::screen, "trade", 0, {}, {}, -1, "m", 0});
+    requests->ask({kind::screen, "engine_room", 0, {}, {}, -1, "m", 0});
     for (int i = 0; i < 3; ++i)
         s.session.tick();
     EXPECT_TRUE(made.empty());
@@ -527,9 +596,9 @@ TEST(session, opens_what_scripts_ask_for_at_a_safe_point_in_the_order_asked) {
               (std::vector<std::string>{"cockpit", "chart", "engine_room"}));
     EXPECT_FALSE(requests->openings_waiting());
     // A saved game being loaded drops what waits; what its handlers ask for is kept.
-    requests->ask({kind::screen, "left", 0, {}, {}, -1, "m"});
+    requests->ask({kind::screen, "left", 0, {}, {}, -1, "m", 0});
     s.events.subscribe<hooks::game_loaded>(
-        [&](hooks::game_loaded&) { requests->ask({kind::talk, "", 4, {}, {}, -1, "m"}); });
+        [&](hooks::game_loaded&) { requests->ask({kind::talk, "", 4, {}, {}, -1, "m", 0}); });
     s.events.publish(hooks::game_loaded{});
     ASSERT_EQ(requests->openings().size(), 1u);
     EXPECT_EQ(requests->openings().front().species, 4);
@@ -544,12 +613,109 @@ TEST(session,
     int ends = 0;
     requests->on_end_tick([&] { ++ends; });
     s.session.screens().push(std::make_unique<scripted>("chart", true));
-    requests->ask({kind::sound, "effect.ui.confirm", 0, {}, {}, -1, "m"});
-    requests->ask({kind::screen, "trade", 0, {}, {}, -1, "m"});
+    requests->ask({kind::sound, "effect.ui.confirm", 0, {}, {}, -1, "m", 0});
+    requests->ask({kind::screen, "trade", 0, {}, {}, -1, "m", 0});
     s.session.tick();
     EXPECT_EQ(ends, 1);
     EXPECT_TRUE(requests->take_presentation().empty())
         << "played (with no sound, nothing is heard)";
     EXPECT_EQ(requests->openings().size(), 1u) << "a walk reports it";
     EXPECT_EQ(s.session.screens().names(), std::vector<std::string>{"chart"});
+}
+
+TEST(session, drops_what_a_game_left_behind_asked_for_and_keeps_what_the_next_one_asks) {
+    using starspeed::games::ui::screen_action;
+    using kind = hooks::script_request::kind;
+    told_session s;
+    auto requests = std::make_shared<hooks::script_requests>();
+    s.session.set_requests(requests, [](const hooks::script_request&, std::string&) {
+        return std::unique_ptr<starspeed::games::ui::screen>();
+    });
+    const auto ask = [&](const char* name) {
+        requests->ask({kind::screen, name, 0, {}, {}, -1, "m", 0});
+    };
+    const auto waiting = [&] {
+        std::vector<std::string> names;
+        for (const auto& r : requests->openings())
+            names.push_back(r.name);
+        return names;
+    };
+    // A game is lost with a request waiting over its fight; back to the title, it is dropped. What
+    // a handler asks as the title opens (in the tick of the restart) is kept.
+    s.session.screens().push(std::make_unique<scripted>("cockpit"));
+    s.session.tick();
+    ask("left_by_the_lost_game");
+    s.session.tick();
+    bool asked_once = false;
+    s.events.subscribe<hooks::screen_opened>([&](hooks::screen_opened& e) {
+        if (e.name == "main_menu" && !std::exchange(asked_once, true))
+            ask("asked_as_the_title_opens");
+    });
+    s.top().next = [] { return screen_action::restart(std::make_unique<scripted>("main_menu")); };
+    s.session.tick();
+    EXPECT_EQ(waiting(), std::vector<std::string>{"asked_as_the_title_opens"});
+    // A new game drops what was asked before it, and keeps what its game_started handlers ask.
+    s.events.subscribe<hooks::game_started>(
+        [&](hooks::game_started&) { ask("asked_as_it_starts"); });
+    s.events.publish(hooks::game_started{1});
+    EXPECT_EQ(waiting(), std::vector<std::string>{"asked_as_it_starts"});
+    // A load from the pause menu goes through the title: what its game_loaded handlers ask is kept
+    // over that restart.
+    s.events.subscribe<hooks::game_loaded>([&](hooks::game_loaded&) { ask("asked_as_it_loads"); });
+    s.top().next = [&] {
+        s.events.publish(hooks::game_loaded{});
+        return screen_action::none();
+    };
+    s.session.tick();
+    s.top().next = [] { return screen_action::restart(std::make_unique<scripted>("main_menu")); };
+    s.session.tick();
+    EXPECT_EQ(waiting(), std::vector<std::string>{"asked_as_it_loads"});
+    // Once the loaded screen has come, going back to the title drops it.
+    s.top().next = [] { return screen_action::push(loaded_screen("cockpit")); };
+    s.session.tick();
+    s.top().next = [] { return screen_action::restart(std::make_unique<scripted>("main_menu")); };
+    s.session.tick();
+    EXPECT_TRUE(waiting().empty());
+}
+
+TEST(session, says_a_fight_is_on_while_a_screen_on_the_stack_holds_one) {
+    told_session s;
+    auto requests = std::make_shared<hooks::script_requests>();
+    EXPECT_FALSE(requests->fight_on());
+    s.session.set_requests(requests, nullptr);
+    s.session.screens().push(std::make_unique<scripted>("cockpit"));
+    EXPECT_FALSE(requests->fight_on());
+    s.top().fight = true;
+    s.session.screens().push(std::make_unique<scripted>("pause_menu"));
+    EXPECT_TRUE(requests->fight_on()) << "a page over the fight: the fight is still on";
+    s.session.screens().pop();
+    s.top().fight = false;
+    EXPECT_FALSE(requests->fight_on());
+    {
+        starspeed::games::session other({}, starspeed::games::ui::default_bindings());
+        other.set_requests(requests, nullptr);
+    }
+    EXPECT_FALSE(requests->fight_on()) << "a session that is gone is not asked";
+}
+
+TEST(session, settles_the_tick_the_quit_prompt_opens_in) {
+    using kind = hooks::script_request::kind;
+    told_session s;
+    auto requests = std::make_shared<hooks::script_requests>();
+    s.session.set_requests(requests, nullptr);
+    s.session.set_quit_prompt([](bool) { return std::make_unique<scripted>("quit_prompt"); });
+    int ends = 0;
+    requests->on_end_tick([&] { ++ends; });
+    s.session.screens().push(std::make_unique<scripted>("chart"));
+    s.session.tick();
+    s.take();
+    ends = 0;
+    requests->ask({kind::sound, "effect.ui.confirm", 0, {}, {}, -1, "m", 0});
+    s.session.feed({starspeed::input::input_event::kind::button, "key:left_alt", true, 0, 0});
+    s.session.feed({starspeed::input::input_event::kind::button, "key:q", true, 0, 0});
+    s.session.tick();
+    ASSERT_EQ(s.session.screens().top()->name(), "quit_prompt");
+    EXPECT_EQ(ends, 1) << "the scripts' own events are delivered in that tick";
+    EXPECT_TRUE(requests->take_presentation().empty()) << "and its sounds are played";
+    EXPECT_EQ(s.take(), std::vector<std::string>{"opened quit_prompt"});
 }

@@ -129,6 +129,7 @@ combat_screen::combat_screen(assets a, core::shared_rng chance)
       painter_(present::make_painter(assets_.player.presentation, *assets_.player.trig)),
       target_painter_(present::make_painter(assets_.player.presentation, *assets_.player.trig)),
       compositor_(assets_.layout, assets_.cockpit != nullptr) {
+    armed_ = static_cast<bool>(assets_.on_hostilities);
     blow_view_.set_effects(assets_.effects);
     blow_view_.set_art(assets_.sprites);
     burst_view_.set_effects(assets_.effects);
@@ -397,10 +398,8 @@ void combat_screen::settle_win() {
 
 void combat_screen::tell_of_hostilities() {
     // (A fight won has had its shooting, whatever the state of the world is by now.)
-    if (assets_.on_hostilities && (sim_->status().phase >= 2 || won_)) {
-        fighting_ = true;
+    if (assets_.on_hostilities && (sim_->status().phase >= 2 || won_))
         std::exchange(assets_.on_hostilities, {})();
-    }
 }
 
 void combat_screen::end_fight() {
@@ -421,12 +420,13 @@ void combat_screen::end_fight() {
     tell_of_hostilities();
     if (assets_.on_outcome && !settled_)
         assets_.on_outcome(ended_as());
+    // (The fight is over as its end is told: its handlers may draw again, and what waits may open.)
+    fight_done_ = true;
     if (assets_.on_end) {
         assets_.on_end(*ship_, missiles_, won_ && !settled_);
         if (assets_.take_given)
             assets_.take_given(*ship_);
     }
-    fighting_ = false;
     settled_ = settled_ || won_;
 }
 

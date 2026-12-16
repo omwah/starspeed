@@ -375,6 +375,8 @@ public:
     /// one held that this game does not use is written out again.
     core::result<void> export_original_save(const std::filesystem::path& file);
     core::result<std::unique_ptr<ui::screen>> import_original_save(const std::filesystem::path& file);
+    /// A game saved by this program, as `load_from` reads it (the screen it resumes at unmarked).
+    core::result<std::unique_ptr<ui::screen>> load_saved_game(const std::filesystem::path& file);
     std::filesystem::path save_path() const { return save_dir_ / "quicksave.json"; }
     /// Whether the game may be saved on the screen or page named (see `hooks::save_points`): a game
     /// that declares where it may be saved allows it at its checkpoints and the pages inside them;

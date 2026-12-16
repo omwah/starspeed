@@ -411,6 +411,86 @@ TEST_F(lua_mods, copy_what_they_emit_with_no_count_of_its_values_or_its_text) {
     EXPECT_EQ(log_, std::vector<std::string>{"m: 250000\t250000\t9437186\t255"});
 }
 
+TEST_F(lua_mods, drop_what_they_emit_past_the_ceiling_of_copies_in_a_tick) {
+    ASSERT_TRUE(load_experimental(R"(
+        local ss = starspeed
+        heard = 0
+        for i = 1, 4 do ss.on("named:big", function(e) heard = heard + 1 end) end
+        ss.on("game_loaded", function()
+            local big = {text = string.rep("x", 1024 * 1024)}
+            for i = 1, 100 do ss.emit("big", big) end
+        end)
+        ss.on("leg_flown", function() print(heard) heard = 0 end))"));
+    publish(hooks::game_loaded{});
+    publish(hooks::leg_flown{1});
+    // (A copy is the table and its string, 16 bytes each, and the string's length; four handlers
+    // take four copies: 63 emits fit under 256 MiB.)
+    ASSERT_EQ(log_.size(), 2u);
+    EXPECT_NE(
+        log_[0].find("more than 256 MiB of what is emitted was copied in one tick: 'named:big'"),
+        std::string::npos)
+        << log_[0];
+    EXPECT_EQ(log_[1], "m: 252");
+    EXPECT_TRUE(loader_->mod("m")->active());
+    // The next tick counts afresh.
+    loader_->requests()->end_tick();
+    log_.clear();
+    publish(hooks::game_loaded{});
+    publish(hooks::leg_flown{1});
+    EXPECT_EQ(log_.back(), "m: 252");
+}
+
+TEST_F(lua_mods, tell_a_script_with_no_room_for_a_copy_nothing_and_leave_it_on) {
+    file("full", "main.lua", R"(
+        local ss = starspeed
+        -- (32 MiB of its 64 held: doubled, as a long string.rep counts as too many instructions.)
+        local text = string.rep("y", 4 * 1024 * 1024)
+        for i = 1, 3 do text = text .. text end
+        kept = text
+        ss.on("named:x", function(e) print("told", #e.text) end))");
+    file("sender", "main.lua", R"(
+        local ss = starspeed
+        ss.on("game_loaded", function()
+            local text = string.rep("z", 4 * 1024 * 1024)
+            for i = 1, 3 do text = text .. text end
+            ss.emit("x", {text = text})
+            ss.emit("x", {text = "small"})
+        end))");
+    auto full = found("full"), sender = found("sender");
+    full.manifest.experimental = sender.manifest.experimental = true;
+    ASSERT_TRUE(load({full, sender}));
+    publish(hooks::game_loaded{});
+    ASSERT_EQ(log_.size(), 2u);
+    EXPECT_NE(log_[0].find("full: it has no room for what 'named:x' tells"), std::string::npos)
+        << log_[0];
+    EXPECT_EQ(log_[1], "full: told\t5");
+    EXPECT_TRUE(loader_->mod("full")->active());
+    EXPECT_TRUE(loader_->mod("sender")->active());
+}
+
+TEST_F(lua_mods, draw_no_random_number_in_any_handler_while_a_fight_is_on) {
+    bool fighting = true;
+    ASSERT_TRUE(load_experimental(R"(
+        local ss = starspeed
+        ss.on("screen_opened", function(e)
+            print(e.name, pcall(ss.random, 6) and "drew" or "refused")
+            ss.emit("after")
+        end)
+        ss.on("named:after", function() print("after", pcall(ss.random15) and "drew" or "refused") end)
+        ss.on("fight_ended", function() print("ended", pcall(ss.random, 6) and "drew" or "refused") end))"));
+    loader_->requests()->set_fight_probe([&] { return fighting; });
+    const auto before = stream_.state();
+    publish(hooks::screen_opened{"pause_menu", false});
+    EXPECT_EQ(stream_.state(), before);
+    fighting = false;
+    publish(hooks::fight_ended{3, 2, true, "won"});
+    publish(hooks::screen_opened{"chart", false});
+    EXPECT_EQ(log_,
+              (std::vector<std::string>{"m: pause_menu\trefused", "m: after\trefused",
+                                        "m: ended\tdrew", "m: chart\tdrew", "m: after\tdrew"}));
+    loader_->requests()->set_fight_probe(nullptr);
+}
+
 TEST_F(lua_mods, drop_their_own_events_past_the_ceiling_of_a_tick) {
     ASSERT_TRUE(load_experimental(R"(
         local ss = starspeed
@@ -468,7 +548,7 @@ TEST_F(lua_mods, draw_no_random_number_in_what_is_told_while_a_fight_runs) {
     for (const auto& line : log_) {
         EXPECT_NE(line.find("false"), std::string::npos) << line;
         EXPECT_NE(
-            line.find("no random number is drawn in a handler of what is told while a fight runs"),
+            line.find("no random number is drawn in a handler of what is told while a fight is on"),
             std::string::npos)
             << line;
     }

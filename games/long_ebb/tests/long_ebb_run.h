@@ -27,6 +27,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <filesystem>
+#include <fstream>
 #include <functional>
 #include <gtest/gtest.h>
 #include <memory>
@@ -241,6 +242,23 @@ struct long_ebb_run {
     std::string dir_;
     std::filesystem::path saves_;
 };
+
+/// A player's mod of `main.lua` called `id`, written to a directory of its own under `root`, that
+/// says it is experimental: for a test to add to `long_ebb_run::more_mods`.
+inline ext::found_mod script_mod(const std::filesystem::path& root, const std::string& source,
+                                 const std::string& id = "listener") {
+    const auto dir = root / id;
+    std::filesystem::remove_all(dir);
+    std::filesystem::create_directories(dir);
+    std::ofstream(dir / "main.lua", std::ios::binary) << source;
+    ext::found_mod mod;
+    mod.manifest.id = id;
+    mod.manifest.kind = ext::mod_kind::lua;
+    mod.manifest.api = 1;
+    mod.manifest.experimental = true;
+    mod.dir = dir;
+    return mod;
+}
 
 /// Takes the mark on the target out of the cockpit's layout, before the game is started: for a
 /// test that counts what the view shows of the ships and what happens to them.

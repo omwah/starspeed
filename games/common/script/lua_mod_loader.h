@@ -8,12 +8,13 @@
 ///   it);
 /// - `ss.on(event, fn)`: `fn(e)` hears an event (hooks/events.h); an event that can be called off
 /// is, if `fn` sets
-///   `e.cancelled`. A handler of what is told while a fight runs draws no random number.
-///   `ss.on("named:<name>", fn)` hears what a script emits;
+///   `e.cancelled`. A handler of what is told while a fight is on (`fight_started`, and any event
+///   while a screen holds a fight) draws no random number. `ss.on("named:<name>", fn)` hears what a
+///   script emits;
 /// - `ss.emit(name, table)`: tells every script that hears `named:<name>` (this one too), after the
-/// handlers of the
-///   event being told, or at the end of the tick, breadth first; `table` is copied as a store's
-///   values are;
+///   handlers of the event being told, or at the end of the tick, breadth first; each handler is
+///   given a copy, made in its own state under its limits (one it has no room for is not told);
+///   the counts of a tick are bounded by `most_queued_a_tick` and `most_copied_a_tick`;
 /// - `ss.screen.open(name, with)`, `ss.talk.open(species)`, `ss.flow.raise(name)`, `ss.sound(cue)`,
 ///   `ss.music(cue)`: requests, queued (hooks/script_requests.h);
 /// - `ss.override(rule, fn)`: lays `fn(base, args)` over one of the game's rules (lua_hooks.h,
@@ -123,6 +124,10 @@ public:
     /// The scripts' own events queued in one tick past which the rest of that tick's are dropped (a
     /// technical ceiling, against a loop of `ss.emit`).
     static constexpr int most_queued_a_tick = 10'000;
+    /// What the copies of the scripts' own events may come to in one tick, past which the rest of
+    /// that tick's are dropped (a technical ceiling, against copies that would run out of memory):
+    /// each value counts 16 bytes and each string its length besides, once for each handler.
+    static constexpr std::size_t most_copied_a_tick = std::size_t{256} << 20;
 
 private:
     core::result<std::string> read(std::string_view mod, std::string_view path) const;

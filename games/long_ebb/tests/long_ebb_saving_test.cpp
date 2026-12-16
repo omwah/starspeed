@@ -815,3 +815,132 @@ TEST(long_ebb_saving, a_game_saved_before_the_orrow_sold_drive_parts_still_loads
     EXPECT_EQ(game.held("thrust_bell"), 2);
 }
 
+namespace {
+
+/// What the session tells of the screens and of loads, in order: `opened <name>` (with ` resumed`),
+/// `closed <name>`, `game_loaded`.
+struct told_of {
+    std::vector<std::string> lines;
+    explicit told_of(play& game) {
+        auto& events = game.run.host->events();
+        events.subscribe<games::hooks::screen_opened>([this](games::hooks::screen_opened& e) {
+            lines.push_back("opened " + e.name + (e.resumed ? " resumed" : ""));
+        });
+        events.subscribe<games::hooks::screen_closed>(
+            [this](games::hooks::screen_closed& e) { lines.push_back("closed " + e.name); });
+        events.subscribe<games::hooks::game_loaded>(
+            [this](games::hooks::game_loaded&) { lines.push_back("game_loaded"); });
+    }
+    std::string all() const {
+        std::string out;
+        for (const auto& line : lines)
+            out += line + "; ";
+        return out;
+    }
+    /// What was told from the load on.
+    std::vector<std::string> after_the_load() const {
+        const auto at = std::ranges::find(lines, "game_loaded");
+        return at == lines.end() ? std::vector<std::string>{}
+                                 : std::vector<std::string>(at + 1, lines.end());
+    }
+    /// Checks a load: told once; after it no screen is told closed, and the one screen told
+    /// `resumed` is `resumed_at`, the last opened.
+    void expect_a_load_resumed_at(const std::string& resumed_at) const {
+        EXPECT_EQ(std::ranges::count(lines, "game_loaded"), 1) << all();
+        const auto after = after_the_load();
+        for (const auto& line : after)
+            EXPECT_FALSE(line.starts_with("closed "))
+                << "told after the load: " << line << "; " << all();
+        const auto resumed = std::ranges::count_if(
+            lines, [](const std::string& l) { return l.ends_with(" resumed"); });
+        EXPECT_EQ(resumed, 1) << all();
+        ASSERT_FALSE(after.empty()) << all();
+        EXPECT_EQ(after.back(), "opened " + resumed_at + " resumed") << all();
+    }
+};
+
+/// Saves the game at its cockpit, as the pause menu does, under `name`.
+::testing::AssertionResult save_at_the_cockpit(play& game, const std::string& name) {
+    if (auto played = play_a_few_steps(game); !played)
+        return played;
+    if (auto back = back_to_the_cockpit(game); !back)
+        return back;
+    press(*game.walk, "key:escape");
+    game.walk->run_ticks(6);
+    if (auto chosen = choose(game, "Save game"); !chosen)
+        return chosen;
+    return name_it(game, name);
+}
+
+} // namespace
+
+TEST(long_ebb_saving, a_game_loaded_from_the_title_tells_its_cockpit_as_resumed_when_it_comes) {
+    SKIP_WITHOUT_LARGE_FILES();
+    play game("starspeed_long_ebb_saving_told_title");
+    ASSERT_TRUE(game.begin());
+    ASSERT_TRUE(save_at_the_cockpit(game, "told"));
+    ASSERT_TRUE(to_the_title(game));
+    told_of told(game);
+    game.walk->run_ticks(1);
+    told.lines.clear();
+    ASSERT_TRUE(load_from_the_title(game, "told"));
+    ASSERT_EQ(game.walk->screen_name(), "cockpit");
+    // The dialog was told opened before the load, and is never told closed: it belonged to the game
+    // the load left.
+    EXPECT_EQ(told.lines.front(), "opened file_dialog") << told.all();
+    told.expect_a_load_resumed_at("cockpit");
+}
+
+TEST(long_ebb_saving,
+     a_game_loaded_from_the_pause_menu_tells_none_of_the_old_games_screens_closed) {
+    SKIP_WITHOUT_LARGE_FILES();
+    play game("starspeed_long_ebb_saving_told_pause");
+    ASSERT_TRUE(game.begin());
+    ASSERT_TRUE(save_at_the_cockpit(game, "told"));
+    told_of told(game);
+    game.walk->run_ticks(1);
+    told.lines.clear();
+    press(*game.walk, "key:escape");
+    game.walk->run_ticks(6);
+    ASSERT_TRUE(choose(game, "Load game"));
+    ASSERT_TRUE(name_it(game, "told"));
+    game.walk->run_ticks(30);
+    ASSERT_EQ(game.walk->screen_name(), "cockpit");
+    told.expect_a_load_resumed_at("cockpit");
+}
+
+TEST(long_ebb_saving,
+     what_a_script_asked_for_in_a_game_left_for_the_title_does_not_open_in_the_next) {
+    SKIP_WITHOUT_LARGE_FILES();
+    const auto root = starspeed::test_files::temp_root() / "starspeed_long_ebb_saving_left_asked";
+    play game("starspeed_long_ebb_saving_left_asked");
+    // (Asked as the pause menu opens over the cockpit, which takes no requests then.)
+    game.run.more_mods.push_back(script_mod(root, R"(
+        local ss = starspeed
+        local asked = false
+        ss.on("screen_opened", function(e)
+            if e.name == "pause_menu" and not asked then
+                asked = true
+                ss.talk.open(3)
+            end
+        end)
+    )"));
+    ASSERT_TRUE(game.begin());
+    ASSERT_TRUE(back_to_the_cockpit(game));
+    press(*game.walk, "key:escape");
+    game.walk->run_ticks(6);
+    ASSERT_EQ(game.walk->screen_name(), "pause_menu");
+    ASSERT_EQ(game.run.host->requests()->openings().size(), 1u);
+    ASSERT_TRUE(choose(game, "Main menu"));
+    press(*game.walk, "key:y");
+    game.walk->run_ticks(10);
+    EXPECT_TRUE(game.run.host->requests()->openings().empty())
+        << "back to the title: the game it was asked in is over";
+    // A new game opens its own first screen, not the talk asked for in the last one.
+    ASSERT_TRUE(through_the_title(*game.walk));
+    press(*game.walk, "key:return");
+    game.walk->run_ticks(10);
+    EXPECT_EQ(game.walk->screen_name(), "talk");
+    EXPECT_TRUE(game.run.host->requests()->openings().empty());
+    std::filesystem::remove_all(root);
+}

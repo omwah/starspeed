@@ -17,7 +17,8 @@
 /// reaches them with nothing else to write. Names and fields only gain additions.
 namespace starspeed::games::hooks {
 
-/// What a handler of an event may do.
+/// What a handler of an event may do. Whatever its kind, an event told while a fight is on (a
+/// screen of the session's holds one: from its set-up until its end) is heard as `in_fight`.
 enum class event_kind {
     notice,      ///< tells: a handler may write variables and its store, and make requests
     cancellable, ///< `before_*`: a handler that sets `cancelled` stops what was about to happen

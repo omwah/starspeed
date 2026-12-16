@@ -4,20 +4,20 @@
 /// queued, in the order asked, and done later.
 ///
 /// - What opens a screen (a screen, a talk, a flow's event) is done at the next safe point: when
-/// the screen on top of
-///   the session's stack takes requests (`ui::screen::takes_requests`: the star chart, a cockpit
-///   with no fight on), over it, one after another for as long as the screen then on top takes
-///   them. During a fight nothing is opened. One that cannot be made is said on the error stream
-///   and the next is tried. A saved game being loaded drops what was waiting: it belonged to the
-///   game that was left.
+///   the screen on top of the session's stack takes requests (`ui::screen::takes_requests`: the
+///   star chart, a cockpit that holds no fight), over it, one after another for as long as the
+///   screen then on top takes them. While a fight is on nothing is opened. One that cannot be made
+///   is said on the error stream and the next is tried. What waits belongs to the game it was
+///   asked in: a game started or loaded drops what was asked before it, and the screens starting
+///   afresh (back to the title, a game over) drop what was asked in earlier ticks, but not on the
+///   way to a loaded game's screen.
 /// - A sound or a tune is presentation only: it is played at the end of the tick it was asked in,
-/// fight or not, and
-///   nothing the game keeps depends on it (with the sound off it is not played at all).
+///   fight or not, and nothing the game keeps depends on it (with the sound off it is not played).
 ///
 /// The queue is also where the end of a tick is told (`end_tick`), so that what the scripts queued
-/// among themselves
-/// (`ss.emit`) is delivered by then.
+/// among themselves (`ss.emit`) is delivered by then, and where it is asked whether a fight is on.
 #include <cstddef>
+#include <cstdint>
 #include <deque>
 #include <functional>
 #include <iterator>
@@ -45,12 +45,14 @@ struct script_request {
     std::map<std::string, std::string, std::less<>> texts;
     int system = -1; ///< a system by its place in the cluster's file (-1: none given)
     std::string mod; ///< who asked
+    std::uint64_t tick = 0; ///< the queue's count of ticks when it was asked
 };
 
 class script_requests {
 public:
     /// Queues a request.
     void ask(script_request request) {
+        request.tick = ticks_;
         auto& queue = opens_screen(request.what) ? openings_ : presentation_;
         queue.push_back(std::move(request));
     }
@@ -73,6 +75,15 @@ public:
     }
     /// Drops what waits to be opened (a saved game is being loaded).
     void drop_openings() { openings_.clear(); }
+    /// Drops what waits to be opened that was asked before this tick (the screens start afresh).
+    void drop_earlier_openings() {
+        std::erase_if(openings_, [this](const script_request& r) { return r.tick < ticks_; });
+    }
+
+    /// Where it is asked whether a fight is on (a screen of the session's holds one): the
+    /// handlers of what is told then draw no random number. Null: none is.
+    void set_fight_probe(std::function<bool()> probe) { fight_probe_ = std::move(probe); }
+    bool fight_on() const { return fight_probe_ && fight_probe_(); }
     /// What waits, for a host that reports it rather than doing it (a walk).
     const std::deque<script_request>& openings() const { return openings_; }
 
@@ -83,6 +94,7 @@ public:
     void end_tick() {
         if (settle_)
             settle_();
+        ++ticks_;
     }
 
     static bool opens_screen(script_request::kind what) {
@@ -94,6 +106,8 @@ private:
     std::deque<script_request> openings_;
     std::deque<script_request> presentation_;
     std::function<void()> settle_;
+    std::function<bool()> fight_probe_;
+    std::uint64_t ticks_ = 0;
 };
 
 /// The name of a request's kind, as the error stream and a walk say it.

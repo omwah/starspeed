@@ -63,9 +63,13 @@ public:
     /// `hooks::screen_closed`), and where a saved game being loaded is heard of (not owned; it must
     /// outlive the session; null: nowhere). Each screen is told once as it comes on the stack and
     /// once as it leaves, from the tick's own code: those the host put there before a tick as that
-    /// tick begins, the rest as the tick's screen has done what it asked. The screens a saved game
-    /// being loaded opens are told as `resumed`, and those it puts aside are not told of. Nothing
-    /// is put together for either event while nobody listens.
+    /// tick begins, the rest as the tick's screen has done what it asked. As a saved game is
+    /// loaded (`game_loaded`), every screen told of so far belongs to the game left: none of them
+    /// is told of as it goes, whenever it goes (the load's own dialog included, so that each screen
+    /// of the old game is told closed before the load or never). The screen the load resumes at
+    /// (`ui::screen::opened_by_load`) is told `resumed` whenever it comes, after any screens on the
+    /// way to it (a title the game goes through). Nothing is put together for either event while
+    /// nobody listens.
     void set_events(ext::event_bus* events);
 
     /// Where the scripts' requests wait (hooks/script_requests.h), and what makes the screen one
@@ -144,7 +148,7 @@ private:
     void switch_sound(bool on);
 
     ext::event_bus* events_ = nullptr;
-    ext::event_bus::token loaded_token_ = 0;
+    ext::event_bus::token loaded_token_ = 0, started_token_ = 0;
     std::shared_ptr<hooks::script_requests> requests_;
     request_maker make_requested_;
     /// A screen on the stack as it was last told of.
@@ -152,9 +156,11 @@ private:
         std::uint64_t serial = 0;
         std::string name;
         bool resumed = false;
+        bool old = false; ///< of a game a load has left: its leaving is not told
     };
     std::vector<shown> shown_;
-    bool loaded_ = false; ///< a saved game was loaded since the screens were last told of
+    bool loading_ = false; ///< a game was loaded and the screen it resumes at has not come yet
+    std::uint64_t restarts_seen_ = 0; ///< the stack's restarts as last looked at
     /// Tells of the screens that left the stack and came on it since the last time.
     void tell_screens();
     /// The end of a tick: the scripts' events delivered, their sounds played, what they asked for

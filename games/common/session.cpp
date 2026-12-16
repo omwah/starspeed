@@ -22,33 +22,65 @@ session::session(content::font font, input::bindings bindings, content::font coc
 }
 
 session::~session() {
-    if (events_)
+    if (events_) {
         events_->unsubscribe<hooks::game_loaded>(loaded_token_);
+        events_->unsubscribe<hooks::game_started>(started_token_);
+    }
+    if (requests_)
+        requests_->set_fight_probe(nullptr);
 }
 
 void session::set_events(ext::event_bus* events) {
-    if (events_)
+    if (events_) {
         events_->unsubscribe<hooks::game_loaded>(loaded_token_);
+        events_->unsubscribe<hooks::game_started>(started_token_);
+    }
     events_ = events;
     shown_.clear();
-    if (events_)
-        // (First, before the scripts' handlers: what they ask for as the game is loaded is kept.)
-        loaded_token_ = events_->subscribe<hooks::game_loaded>(
-            [this](hooks::game_loaded&) {
-                loaded_ = true;
-                if (requests_)
-                    requests_->drop_openings();
-            },
-            ext::event_bus::first);
+    if (!events_)
+        return;
+    // (First, before the scripts' handlers: what they ask for as the game is loaded or started is
+    // kept, and what was asked before is dropped.)
+    loaded_token_ = events_->subscribe<hooks::game_loaded>(
+        [this](hooks::game_loaded&) {
+            // The screens on display belong to the game that was left: they are not told of as
+            // they go. The loaded game's screen is told `resumed` whenever it comes.
+            for (auto& screen : shown_)
+                screen.old = true;
+            loading_ = true;
+            if (requests_)
+                requests_->drop_openings();
+        },
+        ext::event_bus::first);
+    started_token_ = events_->subscribe<hooks::game_started>(
+        [this](hooks::game_started&) {
+            loading_ = false;
+            if (requests_)
+                requests_->drop_openings();
+        },
+        ext::event_bus::first);
 }
 
 void session::set_requests(std::shared_ptr<hooks::script_requests> requests, request_maker make) {
+    if (requests_)
+        requests_->set_fight_probe(nullptr);
     requests_ = std::move(requests);
     make_requested_ = std::move(make);
+    if (requests_)
+        requests_->set_fight_probe([this] {
+            for (std::size_t i = 0; i < stack_.size(); ++i)
+                if (stack_.at(i)->holds_a_fight())
+                    return true;
+            return false;
+        });
 }
 
 void session::tell_screens() {
-    const bool loaded = std::exchange(loaded_, false);
+    // (A load is over once the screen it resumes at is on the stack.)
+    if (loading_)
+        for (std::size_t i = 0; i < stack_.size(); ++i)
+            if (stack_.at(i)->opened_by_load())
+                loading_ = false;
     if (!events_ ||
         (!events_->heard<hooks::screen_opened>() && !events_->heard<hooks::screen_closed>()))
         return;
@@ -59,18 +91,19 @@ void session::tell_screens() {
         ++kept;
     if (kept == shown_.size() && kept == stack_.size())
         return;
-    // Those that left, from the top down; those a saved game put aside are not told of.
+    // Those that left, from the top down; those of a game left by a load are not told of.
     while (shown_.size() > kept) {
         auto gone = std::move(shown_.back());
         shown_.pop_back();
-        if (!loaded)
+        if (!gone.old)
             events_->publish(hooks::screen_closed{std::move(gone.name), gone.resumed});
     }
     // Those that came, from the bottom up.
     for (std::size_t i = kept; i < stack_.size(); ++i) {
         const auto* const screen = stack_.at(i);
-        shown_.push_back({screen->screen_serial(), std::string(screen->name()), loaded});
-        events_->publish(hooks::screen_opened{shown_.back().name, loaded});
+        const bool resumed = screen->opened_by_load();
+        shown_.push_back({screen->screen_serial(), std::string(screen->name()), resumed, false});
+        events_->publish(hooks::screen_opened{shown_.back().name, resumed});
     }
 }
 
@@ -78,6 +111,13 @@ void session::settle(ui::screen_context& ctx) {
     tell_screens();
     if (!requests_)
         return;
+    // The screens started afresh (back to the title, a game over): what was asked in earlier ticks
+    // belonged to the game that is left, unless they are on the way to a loaded game's screen.
+    if (const auto restarts = stack_.restarts(); restarts != restarts_seen_) {
+        restarts_seen_ = restarts;
+        if (!loading_)
+            requests_->drop_earlier_openings();
+    }
     requests_->end_tick();
     for (const auto& asked : requests_->take_presentation())
         ctx.play(asked.what == hooks::script_request::kind::music && asked.name == "stop"
@@ -211,22 +251,22 @@ bool session::tick() {
         state_.swallow_presses();
     }
     // Alt-Q asks, wherever the game is, whether to end it (the original's key for leaving).
-    if (quit_prompt_ && state_.code_pressed("key:q") &&
-        (state_.code_down("key:left_alt") || state_.code_down("key:right_alt")) && stack_.top() &&
-        stack_.top()->name() != "quit_prompt") {
-        if (auto prompt = quit_prompt_(screen_holds_mouse())) {
-            stack_.push(std::move(prompt));
-            tell_screens();
-            state_.end_tick();
-            note_screen(before);
-            return true;
-        }
-    }
     ui::screen_context ctx{*renderer_, state_, font_, theme_};
     ctx.cockpit_font = cockpit_font_.glyphs.empty() ? &font_ : &cockpit_font_;
     ctx.sound = sound_on_ ? sound_ : nullptr;
     ctx.layout = layout_;
     ctx.tick = ticks_;
+    if (quit_prompt_ && state_.code_pressed("key:q") &&
+        (state_.code_down("key:left_alt") || state_.code_down("key:right_alt")) && stack_.top() &&
+        stack_.top()->name() != "quit_prompt") {
+        if (auto prompt = quit_prompt_(screen_holds_mouse())) {
+            stack_.push(std::move(prompt));
+            settle(ctx);
+            state_.end_tick();
+            note_screen(before);
+            return true;
+        }
+    }
     // A key may open a page over the screen, which does not see the key then.
     if (auto* const top = stack_.top(); page_keys_ && top && top->takes_pages())
         if (auto page = page_keys_(state_)) {

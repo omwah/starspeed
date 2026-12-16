@@ -87,6 +87,10 @@ public:
     std::uint64_t screen_serial() const override { return inner_->screen_serial(); }
     std::string_view name() const override { return inner_->name(); }
     bool takes_requests() const override { return inner_->takes_requests(); }
+    bool holds_a_fight() const override { return inner_->holds_a_fight(); }
+    bool opened_by_load() const override {
+        return ui::screen::opened_by_load() || inner_->opened_by_load();
+    }
     ui::screen_action open_page(ui::screen_context& ctx,
                                 std::unique_ptr<ui::screen> page) override {
         return inner_->open_page(ctx, std::move(page));

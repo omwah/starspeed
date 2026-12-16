@@ -105,9 +105,13 @@ Each screen is told of once as it comes on display and once as it goes, whether 
 menus before a game are told too; a handler there cannot read or write the game's variables). The screens the game
 starts with are told as the first tick runs. Where several go at once the topmost is told first, and those that come
 are told from the bottom up; what is left is told before what comes. A screen that plays others in its place (an
-arrival that becomes the cockpit) is told again for each one. Loading a saved game tells `game_loaded`, then
-`screen_opened` with `resumed = true` for the screen the game goes on at; the screens the load put aside are not told
-of, as they belonged to the game that was left.
+arrival that becomes the cockpit) is told again for each one.
+
+Loading a saved game tells `game_loaded`. Every screen told of before it belongs to the game that was left, and none of
+them is told of as it goes, whenever it goes: the load's own dialog, the menu it was chosen from and the cockpit under
+it are each told `screen_closed` before the load, or never. The screen the game goes on at is told `screen_opened`
+with `resumed = true` whenever it comes: at once from the title's Load game, and after the title (told as an ordinary
+`screen_opened`) when the game is loaded from the pause menu.
 
 A script's own events: `emit(name, table)` tells every handler of `named:<name>`, in every script that hears it (the
 one that emitted it too), in the order the scripts loaded. `ss.on("named:<name>", fn)` hears one. What is emitted is
@@ -118,15 +122,22 @@ event emitted by a handler of an emitted event comes after those emitted before 
 `table` of its own: it may hold booleans, numbers, strings and tables of those keyed by strings and integers, as the
 [store](../README.md#what-starspeed-holds) may, with no count of the values or the text, and strings need not be
 UTF-8 (a table inside itself is refused, and tables go at most 64 deep, a technical ceiling of the copy). An event no
-one hears is not queued. A loop of emits is stopped by a technical ceiling: past 10,000 events queued in one tick, the rest of that
-tick's are dropped, and the log says so once.
+one hears is not queued. Two technical ceilings stop a loop of emits, each counted afresh every tick: past 10,000
+events queued in one tick, and past 256 MiB of copies in one tick (each value counting 16 bytes and each string its
+length besides, once for every handler that is given a copy), the rest of that tick's are dropped, and the log says so
+once. A handler whose script has no room left in its memory for the copy is not told of it (the log says so), and its
+script goes on.
 
 What a handler may do depends on what it hears:
 
 - `before_encounter` can be called off (`cancelled`).
-- `fight_started` is told while the fight runs: its handler, and the handlers of what it emits, may write variables
-  and the store, but `random` and `random15` raise an error there (the fight's random numbers are its ships' alone,
-  so a fight goes the same whether a script hears it or not), and what they ask for waits for the end of the fight.
+- While a fight is on, from the moment a cockpit with another species' ships in it (or a practice fight) is set up,
+  before any shot, until the fight has ended, whatever is told is told while the fight is on: `fight_started` always,
+  and any other event told meanwhile (the pause menu or a page opened over the fight, a talk over a cockpit whose
+  ships keep the peace). Its handlers, and the handlers of what they emit, may write variables and the store, but
+  `random` and `random15` raise an error there (the game's random numbers are the fight's ships' then, so a fight
+  goes the same whether a script hears it or not), and what they ask for waits until the fight is over.
+  `fight_ended` is told once it is over, and its handlers may draw.
 - The rest tell of what has happened; their handlers may do all of the above.
 
 ### What a handler may ask for
@@ -135,12 +146,14 @@ What a handler may do depends on what it hears:
 none may be made by the main script). Each is queued, in the order asked, and done later:
 
 - A screen, a talk or a flow's event is opened at the next safe point: when the screen on display takes requests (the
-  star chart, or a cockpit with no fight on: not while there is shooting, and not in a practice fight). It is put
+  star chart, or a cockpit that holds no fight: an empty one, or one whose fight has ended). It is put
   over that screen, which waits, as a page does, and comes back when it is left. Several are opened one over another
   for as long as the screen on top takes them; those asked for while one opens wait for the next tick. One that cannot
   be made (a name the catalogue does not have, a screen the game leaves out, a species with no talk, no game being
-  played) is said on the error stream, and the next is tried. Loading a saved game drops what is waiting; what the
-  handlers of `game_loaded` ask for is kept.
+  played) is said on the error stream, and the next is tried. What waits belongs to the game it was asked in: starting
+  or loading a game drops what was asked before (what the handlers of `game_started` and `game_loaded` ask for is
+  kept), and going back to the title (from the pause menu, or as a game is lost) drops what was asked in earlier
+  ticks, except on the way to a loaded game's screen.
 - `screen.open(name, with)`: `name` is a screen of the catalogue, as a [flow](game-flow.md) names them; `with` holds
   what it is opened with, by name: whole numbers (`species`, `level`, `cluster`, `kind`, ...), words (`table`,
   `outcome`, ...), and `system`, a system by its place in the cluster's file.

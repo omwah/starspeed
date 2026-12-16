@@ -36,6 +36,7 @@ bool screen_stack::apply(screen_action action) {
         // (The new screen is in hand, so the old ones can go, the one that asked among them.)
         screens_.clear();
         screens_.push_back(std::move(action.next));
+        ++restarts_;
         break;
     }
     case screen_action::kind::quit:
