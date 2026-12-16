@@ -62,7 +62,9 @@ fraction is never fed back into the game, which runs whole ticks only: a recordi
 and without). In a pack game's fight (the wide world) what is drawn then moves evenly with the time between two pictures,
 not by whole ticks or frames: the bodies (ships, craft, shots, missiles, the bodies of the scenery that move) are drawn part
 of the way between where they stood at two frames on a steady clock about one frame and a tick behind the fight, to a
-256th of a unit (not to the whole unit) where they are meshes; the eye is drawn on the same clock, the ship's own body
+256th of a unit (not to the whole unit) where they are meshes, and each turned as it is turned there (a turning ship
+does not run ahead of its place, the camera and the sky; what a hit lights, a blast's picture and a struck ship's shield
+are kept as the frame showed them until the next frame); the eye is drawn on the same clock, the ship's own body
 among the bodies in the cockpit's view, a craft's and the turret's, and the camera between its steps in a view from
 outside (F2); the target's mark and its box go with the target as it is drawn; the dust is seen from where the eye is
 drawn, moved back by the same rule that moves it (the eye's move, the glide of the ship's speed and, in the drive, its

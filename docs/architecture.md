@@ -108,7 +108,11 @@ that clock while the picture is drawn, then back. The eye of the cockpit's view,
 so it is on the same clock as what it sees; a view from outside steps its camera once a tick from the bodies on the clock
 and draws it between its last two steps. Such a picture keeps the parts of a unit of every place (`seen_wide::part`,
 `present::draw_object::part`) for the meshes, which are placed by them at picture resolution on either painter, and sees
-the dust from where the eye is drawn. Two rules move the dust then, and they compose without counting a move twice: the
+the dust from where the eye is drawn. What it keeps of the frame's own look (`combat_screen::keep_frames_lights`, taken
+once a frame from the newest frame) is only what the frame counts down: which bodies are lit by a hit, the picture each
+blast shows, the ray, and which ships are shown as their shield's boxes. Every body is turned as it is where it is drawn
+(its attitude on the clock, as its place and the camera are; a shield kept by the body's own attitude, a ship by the
+tipped one), never by the frame's, which is a frame or two ahead and changes only when a frame runs. Two rules move the dust then, and they compose without counting a move twice: the
 render clock's shift (`flight::dust::project`'s `shift`, whole units, `screens::dust_shift_between`: the specks moved
 back by the rule that moved them, the eye's move from where it is drawn to where they were moved for, plus the part of
 the last glide of the ship's speed not yet gone, times the drive's pace) is applied first, on every path, and the

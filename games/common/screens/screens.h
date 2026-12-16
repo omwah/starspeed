@@ -1373,6 +1373,9 @@ public:
     /// (for tests).
     const std::vector<flight::sky::mark>& drawn_stars() const { return sky_marks_; }
     const std::vector<flight::dust::speck>& drawn_dust() const { return dust_specks_; }
+    /// What the last view of a wide fight drew (the bodies, the sky and the scenery), each as it
+    /// was placed and turned (for tests).
+    const std::vector<seen_wide>& drawn_things() const { return drawn_things_; }
     /// Where body `index` is drawn in the next picture drawn with `ctx`, whatever the view: under
     /// a page (the screen not updated in the game's last tick) too.
     std::optional<combat::wide::vec> drawn_in_picture(int index, const screen_context& ctx) const;
@@ -1749,6 +1752,7 @@ private:
     flight::dust dust_, missile_dust_; ///< the specks round the ship and round the craft flown
     std::vector<flight::sky::mark> sky_marks_;
     std::vector<flight::dust::speck> dust_specks_;
+    std::vector<seen_wide> drawn_things_;
     std::array<std::uint8_t, layer_colours::most> sky_entries_{}, dust_entries_{};
     int sky_entry_count_ = 0, dust_entry_count_ = 0;
     int dust_eye_ = -1;            ///< whose movement the dust last followed

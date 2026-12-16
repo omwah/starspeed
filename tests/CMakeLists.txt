@@ -65,6 +65,7 @@ target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_ext
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_practice_test.cpp) # its practice engine room and the fights flown with that tug
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_surplus_test.cpp) # what each part past a new tug's count gives in a fight
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_mouse_test.cpp) # the mouse steering its fights under the quick controls: finely, a pixel never lost, the same at the same ticks
+target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_drawn_turn_test.cpp) # the ships of its fights drawn between the ticks turned as they are where they are drawn, the shield's boxes kept
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_sockets_test.cpp) # a kind of part for each socket, saves from before, and the tug at its best speed
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_gunner_test.cpp) # the Gunner that works the turret by itself, the hornet left behind and the Warden's gift
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_wingman_test.cpp) # the Wingman that flies a hornet by itself, and the wager that gives it

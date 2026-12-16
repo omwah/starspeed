@@ -282,10 +282,17 @@ combat_screen::view_of_frame combat_screen::look_out_wide(combat::wide_fight& fi
     return view;
 }
 
-/// What was lit and which picture each blast showed in the frame's own look stay so in the ticks
-/// until the next frame (as the cockpit's view, taken once a frame, shows them): a hit lights a
-/// ship for the frames it is counted down in, not for the one tick it is counted in.
+/// What was lit, which picture each blast showed and which ships were shown as their shields in the
+/// frame's own look stay so in the ticks until the next frame (as the cockpit's view, taken once a
+/// frame, shows them): a hit lights a ship for the frames it is counted down in, not for the one
+/// tick it is counted in. The way each body is turned is not kept: it is the one `now` was looked
+/// at with, the body's attitude where it is drawn (on the render clock, with its place and the
+/// camera), not the frame's, which is the world's at the newest frame and changes only when a frame
+/// runs (with the frame's, a turning body was drawn turned up to two frames ahead of its own place,
+/// in steps 15 times a second).
 void combat_screen::keep_frames_lights(view_of_frame& now) const {
+    const auto& world = sim_->wide()->world_ref();
+    const tipped_ships tipped{species_number_of(assets_), assets_.traits.view_tipped};
     std::vector<const seen_wide*> was;
     for (const auto& item : view_.wide_seen) {
         if (item.sky || item.scenery)
@@ -308,10 +315,15 @@ void combat_screen::keep_frames_lights(view_of_frame& now) const {
         if (blast) {
             item.model = was[at]->model;
         } else {
-            // (Struck shields stay as the boxes for the frames they are counted down in, turned as
-            // the frame drew them: they are drawn by the body's own facing, not the tipped one.)
-            item.how = was[at]->how;
-            item.orientation = was[at]->orientation;
+            // (Struck shields stay as the boxes for the frames they are counted down in. Where the
+            // look now shows the body otherwise than the frame did, it is turned for what is kept:
+            // a shield by the body's own facing, a ship by the tipped one; both as it is drawn.)
+            if (item.how != was[at]->how) {
+                item.how = was[at]->how;
+                const auto& b = world.bodies[at];
+                item.orientation = combat::orientation_of(
+                    item.how == seen_object::as::shield ? b.facing : drawn_facing(b, tipped));
+            }
         }
     }
 }
@@ -345,6 +357,7 @@ void combat_screen::draw_objects_wide_into(std::uint8_t* pixels, int stride, int
             unsettled.ray = view_.ray;
     }
     const view_of_frame& view = settled ? view_ : unsettled;
+    drawn_things_.assign(view.wide_seen.begin(), view.wide_seen.end());
     // (Coming out of the drive, everything is still that much further along the way in.)
     const int back = held_back();
     present::paint_target target{pixels, stride};
