@@ -53,20 +53,21 @@ struct reader {
     lua_State* l;
     std::set<const void*> open; ///< the tables being read, to find one inside itself
     std::size_t values = 0, text = 0;
+    bool as_store = true; ///< what a saved game can hold; else a copy from one script to another
 
     std::expected<std::string, std::string> string(int index) {
         std::size_t size = 0;
         const char* const bytes = lua_tolstring(l, index, &size);
         text += size;
-        if (text > most_text)
+        if (as_store && text > most_text)
             return std::unexpected("it holds too much text");
-        if (!is_text({bytes, size}))
+        if (as_store && !is_text({bytes, size}))
             return std::unexpected("it holds a string that is not UTF-8 text");
         return std::string(bytes, size);
     }
 
     std::expected<json, std::string> value(int index, int depth) {
-        if (++values > most_values)
+        if (++values > most_values && as_store)
             return std::unexpected("it holds too many values");
         switch (lua_type(l, index)) {
         case LUA_TBOOLEAN:
@@ -189,9 +190,9 @@ void push(lua_State* l, const json& value, int depth) {
 
 } // namespace
 
-std::expected<json, std::string> store_to_json(lua_State* l, int index) {
+std::expected<json, std::string> store_to_json(lua_State* l, int index, bool as_store) {
     const int top = lua_gettop(l);
-    reader read{l, {}, 0, 0};
+    reader read{l, {}, 0, 0, as_store};
     auto out = read.value(index, 0);
     lua_settop(l, top);
     return out;

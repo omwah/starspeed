@@ -398,6 +398,19 @@ TEST_F(lua_mods, emit_nothing_while_they_load_and_only_what_a_store_keeps) {
     EXPECT_TRUE(log_[1].starts_with("m: false")) << log_[1];
 }
 
+TEST_F(lua_mods, copy_what_they_emit_with_no_count_of_its_values_or_its_text) {
+    ASSERT_TRUE(load_experimental(R"(
+        local ss = starspeed
+        ss.on("named:big", function(e) print(#e.values, e.values[250000], #e.bytes, e.bytes:byte(2)) end)
+        ss.on("game_loaded", function()
+            local values = {}
+            for i = 1, 250000 do values[i] = i end
+            ss.emit("big", {values = values, bytes = "a\255" .. string.rep("x", 9 * 1024 * 1024)})
+        end))"));
+    publish(hooks::game_loaded{});
+    EXPECT_EQ(log_, std::vector<std::string>{"m: 250000\t250000\t9437186\t255"});
+}
+
 TEST_F(lua_mods, drop_their_own_events_past_the_ceiling_of_a_tick) {
     ASSERT_TRUE(load_experimental(R"(
         local ss = starspeed

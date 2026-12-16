@@ -647,9 +647,9 @@ void lua_mod_loader::give_functions(lua_mod& mod, const std::shared_ptr<lua_page
         nlohmann::json told = nlohmann::json::object();
         if (!lua_isnoneornil(l, 2)) {
             luaL_checktype(l, 2, LUA_TTABLE);
-            auto copied = store_to_json(l, 2);
+            auto copied = store_to_json(l, 2, false);
             if (!copied)
-                return luaL_error(l, "what an event tells is kept as a store is: %s",
+                return luaL_error(l, "what an event tells cannot be copied: %s",
                                   copied.error().c_str());
             told = std::move(*copied);
         }

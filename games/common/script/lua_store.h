@@ -12,8 +12,11 @@ struct lua_State;
 namespace starspeed::games::script {
 
 /// The value at `index` of the state's stack, read raw (no code of a mod's runs), or why it cannot
-/// be written.
-std::expected<nlohmann::json, std::string> store_to_json(lua_State* l, int index);
+/// be written. Not `as_store` (a copy from one script to another, which no saved game holds): the
+/// values and the text are not counted, and a string need not be UTF-8; the kinds of value, the
+/// tables' keys and their depth (a technical ceiling: the copy's own calls) are as a store's.
+std::expected<nlohmann::json, std::string> store_to_json(lua_State* l, int index,
+                                                         bool as_store = true);
 /// Empties the table at `index` and fills it from `value`, which is an object or an array (anything
 /// else leaves it empty). The table stays the one it was.
 void store_from_json(lua_State* l, int index, const nlohmann::json& value);

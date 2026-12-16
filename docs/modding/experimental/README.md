@@ -114,9 +114,11 @@ one that emitted it too), in the order the scripts loaded. `ss.on("named:<name>"
 never told inside the handler that emits it: it is queued, and told after every handler of the event now being told
 has run (emitted where no event is being told, as by a rule's override, or by a handler of an event that is then
 called off, at the end of the tick), in the order emitted, breadth first: an
-event emitted by a handler of an emitted event comes after those emitted before it. `table` is copied as the
-[store](../README.md#what-starspeed-holds) is (each handler gets a copy of its own); an event no one hears is not
-queued. A loop of emits is stopped by a technical ceiling: past 10,000 events queued in one tick, the rest of that
+event emitted by a handler of an emitted event comes after those emitted before it. Each handler gets a copy of
+`table` of its own: it may hold booleans, numbers, strings and tables of those keyed by strings and integers, as the
+[store](../README.md#what-starspeed-holds) may, with no count of the values or the text, and strings need not be
+UTF-8 (a table inside itself is refused, and tables go at most 64 deep, a technical ceiling of the copy). An event no
+one hears is not queued. A loop of emits is stopped by a technical ceiling: past 10,000 events queued in one tick, the rest of that
 tick's are dropped, and the log says so once.
 
 What a handler may do depends on what it hears:
