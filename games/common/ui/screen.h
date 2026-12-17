@@ -7,6 +7,7 @@
 #include "render/renderer.h"
 
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -118,6 +119,25 @@ public:
     /// Takes the mark away (it is for the load that made the screen alone).
     virtual void forget_opened_by_load() { opened_by_load_ = false; }
 
+    /// What is told of the game as the screen comes on display, and as it leaves (the events of a
+    /// chart opened, a cockpit come to, the ship out of the drive, an arrival). The session tells
+    /// each once, on the tick: `opened` as the screen is first on display, after its
+    /// `screen_opened`, in the order of their `order` (then as given); `closed` as it leaves, after
+    /// its `screen_closed`. A screen a saved game being loaded opens tells none of them, and one
+    /// that goes with the game a load left tells no `closed`. A `closed` must not use the screen,
+    /// which may be gone by then.
+    struct shown_tells {
+        std::vector<std::pair<int, std::function<void()>>> opened;
+        std::vector<std::function<void()>> closed;
+    };
+    void tell_when_shown(int order, std::function<void()> told) {
+        tells_.opened.emplace_back(order, std::move(told));
+    }
+    void tell_when_closed(std::function<void()> told) { tells_.closed.push_back(std::move(told)); }
+    /// Takes what is to be told of the screen on display (one that shows another in its place
+    /// gives that one's).
+    virtual shown_tells take_shown_tells() { return std::exchange(tells_, {}); }
+
 private:
     static std::uint64_t next_serial() {
         static std::uint64_t last = 0;
@@ -125,6 +145,7 @@ private:
     }
     std::uint64_t serial_ = next_serial();
     bool opened_by_load_ = false;
+    shown_tells tells_;
 
 public:
     /// Where the screen, newly open, wants the freed pointer put (in units of its space); told

@@ -157,6 +157,7 @@ private:
         std::string name;
         bool resumed = false;
         bool old = false; ///< of a game a load has left: its leaving is not told
+        std::vector<std::function<void()>> closed; ///< what its leaving tells besides
     };
     std::vector<shown> shown_;
     bool loading_ = false; ///< a game was loaded and the screen it resumes at has not come yet

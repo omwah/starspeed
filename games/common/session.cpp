@@ -97,9 +97,6 @@ void session::tell_screens() {
 }
 
 void session::tell_changes() {
-    if (!events_ ||
-        (!events_->heard<hooks::screen_opened>() && !events_->heard<hooks::screen_closed>()))
-        return;
     // (What stayed is the screens from the bottom up that are still the ones shown there.)
     std::size_t kept = 0;
     while (kept < shown_.size() && kept < stack_.size() &&
@@ -107,19 +104,38 @@ void session::tell_changes() {
         ++kept;
     if (kept == shown_.size() && kept == stack_.size())
         return;
+    // (The screens' own events are told whoever listens; the session's only to a listener.)
+    const bool told_closed = events_ && events_->heard<hooks::screen_closed>();
+    const bool told_opened = events_ && events_->heard<hooks::screen_opened>();
     // Those that left, from the top down; those of a game left by a load are not told of.
     while (shown_.size() > kept) {
         auto gone = std::move(shown_.back());
         shown_.pop_back();
-        if (!gone.old)
+        if (gone.old)
+            continue;
+        if (told_closed)
             events_->publish(hooks::screen_closed{std::move(gone.name), gone.resumed});
+        for (auto& told : gone.closed)
+            told();
     }
-    // Those that came, from the bottom up.
+    // Those that came, from the bottom up. (What the screen tells of the game is not told of one
+    // a load opened: the saved game holds what was told before.)
     for (std::size_t i = kept; i < stack_.size(); ++i) {
-        const auto* const screen = stack_.at(i);
+        auto* const screen = stack_.at(i);
         const bool resumed = screen->opened_by_load();
-        shown_.push_back({screen->screen_serial(), std::string(screen->name()), resumed, false});
-        events_->publish(hooks::screen_opened{shown_.back().name, resumed});
+        auto tells = screen->take_shown_tells();
+        // (The name is kept for a listener of the screens alone.)
+        shown_.push_back(
+            {screen->screen_serial(),
+             told_opened || told_closed ? std::string(screen->name()) : std::string(), resumed,
+             false, resumed ? std::vector<std::function<void()>>{} : std::move(tells.closed)});
+        if (told_opened)
+            events_->publish(hooks::screen_opened{shown_.back().name, resumed});
+        if (resumed)
+            continue;
+        std::ranges::stable_sort(tells.opened, {}, [](const auto& t) { return t.first; });
+        for (auto& [order, told] : tells.opened)
+            told();
     }
 }
 

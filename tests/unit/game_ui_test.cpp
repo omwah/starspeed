@@ -535,19 +535,76 @@ TEST(session, tells_no_screen_of_the_game_left_by_a_load_from_the_pause_menu) {
     EXPECT_EQ(s.take(), (std::vector<std::string>{"closed cockpit resumed", "closed main_menu"}));
 }
 
-TEST(session, puts_nothing_together_for_the_screens_while_nobody_listens) {
+TEST(session, tells_a_listener_that_comes_later_of_the_screens_that_change_from_then_on) {
     starspeed::ext::event_bus events;
     starspeed::games::session session({}, starspeed::games::ui::default_bindings());
     session.set_events(&events);
     session.screens().push(std::make_unique<scripted>("main_menu"));
     session.tick();
-    // (A listener that comes later hears of the screens that change from then on.)
+    // (The screens are kept count of whoever listens, for what they tell of the game.)
     std::vector<std::string> told;
     events.subscribe<hooks::screen_opened>(
         [&](hooks::screen_opened& e) { told.push_back(e.name); });
     session.screens().push(std::make_unique<scripted>("credits"));
     session.tick();
-    EXPECT_EQ(told, (std::vector<std::string>{"main_menu", "credits"}));
+    EXPECT_EQ(told, std::vector<std::string>{"credits"});
+}
+
+TEST(session, tells_what_a_screen_tells_of_the_game_once_in_its_order_and_as_it_goes) {
+    using starspeed::games::ui::screen_action;
+    told_session s;
+    s.session.screens().push(std::make_unique<scripted>("chart"));
+    s.session.tick();
+    s.take();
+    s.top().next = [&] {
+        auto next = std::make_unique<scripted>("cockpit");
+        // (Given out of their order: told by it, after the screen's own `screen_opened`.)
+        next->tell_when_shown(3, [&] { s.told.push_back("cockpit_opened"); });
+        next->tell_when_shown(1, [&] { s.told.push_back("arrived"); });
+        next->tell_when_shown(0, [&] { s.told.push_back("drive_exit"); });
+        next->tell_when_closed([&] { s.told.push_back("cockpit gone"); });
+        return screen_action::replace(std::move(next));
+    };
+    s.session.tick();
+    EXPECT_EQ(s.take(), (std::vector<std::string>{"closed chart", "opened cockpit", "drive_exit",
+                                                  "arrived", "cockpit_opened"}));
+    s.top().next = [] { return screen_action::push(std::make_unique<scripted>("pause_menu")); };
+    s.session.tick();
+    s.top().next = [] { return screen_action::pop(); };
+    s.session.tick();
+    EXPECT_EQ(s.take(), (std::vector<std::string>{"opened pause_menu", "closed pause_menu"}))
+        << "told once: the cockpit coming back from under a page is not told again";
+    s.top().next = [] { return screen_action::pop(); };
+    s.session.tick();
+    EXPECT_EQ(s.take(), (std::vector<std::string>{"closed cockpit", "cockpit gone"}));
+}
+
+TEST(session, tells_nothing_of_the_game_for_a_screen_a_load_opens_or_one_it_leaves) {
+    using starspeed::games::ui::screen_action;
+    // (Nobody listens to the screens: what they tell of the game is told all the same.)
+    starspeed::ext::event_bus events;
+    starspeed::games::session session({}, starspeed::games::ui::default_bindings());
+    session.set_events(&events);
+    std::vector<std::string> told;
+    auto chart = std::make_unique<scripted>("chart");
+    chart->tell_when_shown(3, [&] { told.push_back("chart_opened"); });
+    chart->tell_when_closed([&] { told.push_back("chart_closed"); });
+    session.screens().push(std::move(chart));
+    session.tick();
+    EXPECT_EQ(told, std::vector<std::string>{"chart_opened"});
+    auto& top = *dynamic_cast<scripted*>(session.screens().top());
+    top.next = [&] {
+        events.publish(hooks::game_loaded{});
+        auto resumed = loaded_screen("cockpit");
+        resumed->tell_when_shown(3, [&] { told.push_back("cockpit_opened"); });
+        resumed->tell_when_closed([&] { told.push_back("cockpit gone"); });
+        return screen_action::restart(std::move(resumed));
+    };
+    session.tick();
+    session.screens().pop();
+    session.tick();
+    EXPECT_EQ(told, std::vector<std::string>{"chart_opened"})
+        << "neither the chart the load left nor the cockpit it opened tells of the game";
 }
 
 TEST(session, opens_what_scripts_ask_for_at_a_safe_point_in_the_order_asked) {
