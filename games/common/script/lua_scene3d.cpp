@@ -902,6 +902,11 @@ make_scene3d_state(lua_runtime& runtime, std::shared_ptr<hooks::script_requests>
                                          std::move(there));
 }
 
+void forget_scenes(lua_scene3d& state, const lua_mod& mod) {
+    std::erase_if(state.scenes, [&](const auto& entry) { return entry.second.mod == &mod; });
+    std::erase_if(state.order, [&](const std::string& name) { return !state.scenes.contains(name); });
+}
+
 std::unique_ptr<hooks::scene3d_scripts> scene3d_service(std::shared_ptr<lua_scene3d> state) {
     return std::make_unique<service>(std::move(state));
 }

@@ -46,6 +46,10 @@ make_scene3d_state(starspeed::script::lua_runtime& runtime,
 void give_scene3d(const std::shared_ptr<lua_scene3d>& state, starspeed::script::lua_mod& mod,
                   const std::function<void(std::string_view)>& unsettled);
 
+/// Forgets the scenes `mod` registered (its loading failed, and nothing it registered is to run):
+/// their names may be registered by another.
+void forget_scenes(lua_scene3d& state, const starspeed::script::lua_mod& mod);
+
 /// The scenes registered, as the game finds them.
 std::unique_ptr<hooks::scene3d_scripts> scene3d_service(std::shared_ptr<lua_scene3d> state);
 

@@ -997,14 +997,16 @@ core::result<void> lua_mod_loader::load(const ext::mod_manifest& manifest, ext::
     const auto ran = runtime_.run_main(mod, entry);
     registering_ = nullptr;
     if (!ran) {
-        // (Nothing it registered before it failed is to run.)
+        // (Nothing it registered before it failed is to run, and its scenes' names are free.)
         mod.switch_off(ran.error());
+        forget_scenes(*scenes3d_, mod);
         return core::fail(core::errc::invalid, "mod '" + id + "': " + ran.error().message);
     }
     for (const auto& opened : pages->opened)
         if (!pages->functions.contains(opened)) {
             const std::string why = "it opens the page '" + opened + "', which it never registered";
             mod.switch_off({id, starspeed::script::script_error_kind::host, why, {}});
+            forget_scenes(*scenes3d_, mod);
             return core::fail(core::errc::invalid, "mod '" + id + "': " + why);
         }
     auto first = read_store(mod);

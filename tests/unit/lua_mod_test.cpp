@@ -2784,6 +2784,39 @@ TEST_F(lua_mods, use_handles_of_their_own_scene_only_and_refuse_bad_arguments_wi
     EXPECT_EQ(log_[6], "m: 1\t2");
 }
 
+TEST_F(lua_mods, free_the_scene_names_of_a_mod_whose_loading_failed) {
+    file("broken", "main.lua", "starspeed.scene3d('arrival', function() end) error('no more')");
+    file("fixed", "main.lua", "starspeed.scene3d('arrival', { set = false }, function() end)");
+    auto broken = found("broken"), fixed = found("fixed");
+    broken.manifest.experimental = fixed.manifest.experimental = true;
+    ASSERT_FALSE(load({broken}));
+    EXPECT_TRUE(loader_->scenes3d()->names().empty());
+    std::string why;
+    EXPECT_FALSE(loader_->scenes3d()->play("arrival", "", why));
+    EXPECT_NE(why.find("no script registered a 3D scene called 'arrival'"), std::string::npos);
+}
+
+TEST_F(lua_mods, take_a_scene_name_freed_by_a_mod_that_failed_before_them) {
+    file("broken", "main.lua", "starspeed.scene3d('arrival', function() end) error('no more')");
+    file("fixed", "main.lua", "starspeed.scene3d('arrival', { set = false }, function() end)");
+    auto broken = found("broken"), fixed = found("fixed");
+    broken.manifest.experimental = fixed.manifest.experimental = true;
+    lua_sources sources;
+    sources.stream = stream_;
+    sources.make_host = [this](ext::context& c) -> std::unique_ptr<hooks::mod_host> {
+        return std::make_unique<listening_host>(c, actions_);
+    };
+    sources.data = &data_;
+    sources.log = [this](std::string_view, std::string_view line) { log_.emplace_back(line); };
+    loader_ = std::make_shared<lua_mod_loader>(std::move(sources),
+                                               std::vector<ext::found_mod>{broken, fixed});
+    // (Each loaded by itself, as the loader is asked to by the modules' loader.)
+    EXPECT_FALSE(loader_->load(broken.manifest, context_));
+    const auto taken = loader_->load(fixed.manifest, context_);
+    ASSERT_TRUE(taken) << taken.error().message;
+    EXPECT_EQ(loader_->scenes3d()->names(), std::vector<std::string>{"arrival"});
+}
+
 TEST_F(lua_mods, let_the_games_own_script_alone_write_any_variable) {
     file("pack", "main.lua", R"(
         local ss = starspeed
