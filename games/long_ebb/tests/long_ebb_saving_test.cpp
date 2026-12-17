@@ -8,6 +8,7 @@
 #include "games/common/screens/file_keys.h"
 #include "games/common/screens/screens.h"
 #include "games/common/screens/trade_page.h"
+#include "games/long_ebb/tests/long_ebb_pilot.h"
 #include "games/long_ebb/tests/long_ebb_play.h"
 
 #include <algorithm>
@@ -1168,5 +1169,60 @@ TEST(long_ebb_saving, a_load_in_a_talk_tells_nothing_of_the_talk_it_opens_again)
     game.talk()->pick(0);
     game.walk->run_ticks(40);
     EXPECT_GT(moments_of(game).size(), before + 1);
+    std::filesystem::remove_all(root);
+}
+
+TEST(long_ebb_saving, a_game_saved_docked_at_the_ark_tells_nothing_of_the_dock_as_it_is_loaded) {
+    SKIP_WITHOUT_LARGE_FILES();
+    namespace wide = games::combat::wide;
+    const auto root = starspeed::test_files::temp_root() / "starspeed_long_ebb_saving_docked";
+    play game("starspeed_long_ebb_saving_docked");
+    game.run.more_mods.push_back(script_mod(root, writes_the_moments_down));
+    ASSERT_TRUE(game.begin());
+    games::hooks::screen_args args;
+    args.system = game.system(0); // (Harbour, where the ark is)
+    auto& stack = game.run.session->screens();
+    while (!stack.empty())
+        stack.pop();
+    stack.push(game.run.game->make_named("cockpit", args));
+    game.walk->run_ticks(5);
+    for (int i = 0; i < 400 && !game.at_rest(); ++i)
+        game.walk->run_ticks(5);
+    auto* const cockpit = dynamic_cast<games::screens::combat_screen*>(stack.top());
+    ASSERT_NE(cockpit, nullptr);
+    auto& world = wide_world_of(*cockpit);
+    int ark = -1;
+    for (int i = 1; i < world.count && ark < 0; ++i)
+        if (world.dock_place_of(i))
+            ark = i;
+    ASSERT_GE(ark, 0);
+    const auto place = *world.dock_place_of(ark);
+    auto& tug = world.bodies[0];
+    for (int t = 0; t < 200 && !world.is_docked(ark); ++t) {
+        tug.at = tug.previous = {static_cast<std::int32_t>(place.at.x),
+                                 static_cast<std::int32_t>(place.at.y),
+                                 static_cast<std::int32_t>(place.at.z)};
+        tug.set_facing(place.facing);
+        tug.drift = {}, tug.speed = 0, tug.spin = {};
+        game.walk->run_ticks(1);
+    }
+    ASSERT_TRUE(world.is_docked(ark));
+    ASSERT_EQ(std::ranges::count(moments_of(game), "docked"), 1);
+    press(*game.walk, "key:escape");
+    game.walk->run_ticks(6);
+    ASSERT_TRUE(choose(game, "Save game"));
+    ASSERT_TRUE(name_it(game, "docked"));
+    const auto before = moments_of(game).size();
+    with_alt(game, "key:l");
+    ASSERT_TRUE(name_it(game, "docked"));
+    game.walk->run_ticks(300);
+    const auto told = moments_of(game);
+    std::string all;
+    for (const auto& line : told)
+        all += line + "; ";
+    EXPECT_EQ(
+        std::vector<std::string>(told.begin() + static_cast<std::ptrdiff_t>(before), told.end()),
+        std::vector<std::string>{"game_loaded"})
+        << all;
     std::filesystem::remove_all(root);
 }

@@ -1468,7 +1468,8 @@ void combat_screen::frame() {
             break;
         case combat::event::kind::docked: {
             note_cinematic_event(cinematic_event::docked, e.value);
-            tell_docking(1, e.value);
+            if (e.other == 0) // (one the ship began at is no docking of this cockpit's)
+                tell_docking(1, e.value);
             // The ship is at a docking place of the system's scenery: said where the pack words it
             // (the body's own words, if it has them, before the pack's).
             std::string said = assets_.docked;
@@ -3583,7 +3584,7 @@ screen_action combat_screen::open_page(screen_context& ctx, std::unique_ptr<scre
     // cockpit's own does: the cockpit hands its ship back as the ship sets out.
     if (page && page->name() == "chart" && assets_.adopt_chart && !practice_ && pod_phase_ < 0)
         if (auto departure = assets_.adopt_chart(*page, *ship_, sim_->status().phase == 2,
-                                                 save_refused(), warp_meeting_))
+                                                 save_refused() || warp_meeting_, warp_meeting_))
             departure_ = std::move(departure);
     return open_over(std::move(page));
 }

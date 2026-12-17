@@ -59,7 +59,8 @@ struct event {
                   ///< is the body's index)
     } what = kind::sound;
     int value = 0; ///< sound number, object index or damage
-    int other = 0; ///< for `craft_docked`, the craft's object
+    int other = 0; ///< for `craft_docked`, the craft's object; for `docked`, 1 where the ship was
+                   ///< at the docking place as the fight began (it has come to nothing)
 };
 
 /// The player's launchable weapons (the original's three types), as the program's table has

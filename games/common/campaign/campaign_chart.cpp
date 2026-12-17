@@ -1193,6 +1193,15 @@ void campaign::tell_set_out(int from, entt::entity to) {
     publish(hooks::departed{from, there});
 }
 
+std::unique_ptr<ui::screen> campaign::out_of_the_drive(std::unique_ptr<ui::screen> next) {
+    // (A rush the hail went on in, its fleet giving no talk, has not left the drive; a cockpit that
+    // plays its coming out of it tells that itself.)
+    const auto* const cockpit = dynamic_cast<const screens::combat_screen*>(next.get());
+    if (next && !(cockpit && (cockpit->driving() || cockpit->coming_in())))
+        tell_drive_exit(*next, entt::null);
+    return next;
+}
+
 void campaign::tell_drive_exit(ui::screen& shown, entt::entity system) {
     if (!events_ || untold_ || !events_->heard<hooks::drive_exit>())
         return;
@@ -1699,7 +1708,7 @@ std::unique_ptr<ui::screen> campaign::warning_in_drive(int species, int level, i
     };
     screens::combat_screen::warning_plan plan;
     plan.on_probe = [this, species, level, announce] {
-        return hail_fleet(species, level, announce);
+        return out_of_the_drive(hail_fleet(species, level, announce));
     };
     // (A game whose rules ask a price for it: one of the probe's item, from the hold.)
     if (data().rules.warning_probe_spends || data().rules.probes_always_spend) {
@@ -1838,7 +1847,7 @@ std::unique_ptr<ui::screen> campaign::warp_meeting(int species, int level, bool 
     // (A species that is not hailable takes no hail: the key does nothing but say so.)
     if (traits->hailable)
         plan.on_probe = [this, species, level, after_talk, attacks] {
-            return hail_fleet(species, level, after_talk, !attacks);
+            return out_of_the_drive(hail_fleet(species, level, after_talk, !attacks));
         };
     // The hail is by radio: it costs nothing. A fleet with no talk to open, one the rules say does not answer (a fleet
     // that decided to attack, unless the game says otherwise), or one that cannot be hailed gives no answer: the
@@ -2062,12 +2071,13 @@ std::unique_ptr<ui::screen> campaign::fly_on() {
         // time).
         const auto roll_attack = [this, species = met.species] { return attack_rolled(species); };
         const int species = met.species, level = met.level;
-        // The meeting is told once, as what the fleet does is decided and before the cockpit it
-        // is met in is made.
-        bool meeting_told = false;
-        const auto tell_meeting = [&](bool attacks) {
-            if (!std::exchange(meeting_told, true))
+        // The meeting is told once it is certain to be: as the screen it is met in has been made
+        // (and before it is shown), with what the fleet has decided by then. A fleet that has no
+        // screen to be met in, and passes, is not met.
+        const auto meet_in = [&](std::unique_ptr<ui::screen> in, bool attacks) {
+            if (in)
                 publish(hooks::meeting{species, level, attacks});
+            return in;
         };
         // A hailable fleet in a game whose meeting may be flown is not rolled for on arrival: the
         // ship may be flown, and what it does decides (see `combat_screen::meet`).
@@ -2083,17 +2093,16 @@ std::unique_ptr<ui::screen> campaign::fly_on() {
         if (data().rules.journey_meetings) {
             // The flow of a journey (see `open_meeting`): whether the fleet attacks is decided now, once.
             const bool ambush = roll_attack();
-            tell_meeting(ambush);
             // The ship stays in the drive: it drops out only for a hail or an ambush (see `warp_meeting`).
             if (auto warped = warp_meeting(species, level, ambush))
-                return warped;
+                return meet_in(std::move(warped), ambush);
             if (auto open = open_meeting(species, level, ambush ? 0 : -1))
-                return open;
+                return meet_in(std::move(open), ambush);
             // (No cockpit to meet in: a fleet that attacks ambushes the ship if a fight can be made, and any other
             // lets it go; the journey goes on from the leg.)
             if (ambush)
                 if (auto fight = attack_screen(species, level, false))
-                    return fight;
+                    return meet_in(std::move(fight), true);
             continue;
         }
         if (data().rules.meetings_never_block) {
@@ -2103,24 +2112,22 @@ std::unique_ptr<ui::screen> campaign::fly_on() {
                 const int engage_at = roll_attack() ? data().fight_numbers.meeting_engage_frames +
                                                           data().fight_numbers.meeting_still_frames
                                                     : -1;
-                tell_meeting(engage_at >= 0);
                 if (auto open = open_meeting(species, level, engage_at))
-                    return open;
+                    return meet_in(std::move(open), engage_at >= 0);
                 if (engage_at >= 0)
-                    return attack_screen(species, level);
+                    return meet_in(attack_screen(species, level), true);
                 continue; // (no cockpit to meet in: a fleet that does not engage is passed)
             }
         }
         if (flown_meeting_wanted && data().rules.meetings_warn_first) {
             const int engage_at = roll_attack() ? data().fight_numbers.meeting_engage_frames : -1;
-            tell_meeting(engage_at >= 0);
             if (auto warned = warning_in_drive(species, level, engage_at))
-                return warned;
+                return meet_in(std::move(warned), engage_at >= 0);
             if (engage_at < 0)
                 continue; // (no cockpit to warn in: a fleet that does not engage is passed)
             if (auto held = flown_meeting(species, level, true))
-                return held;
-            return attack_screen(species, level);
+                return meet_in(std::move(held), true);
+            return meet_in(attack_screen(species, level), true);
         }
         const bool attacks = flown_meeting_wanted ? false : roll_attack();
         auto announce = [this, species, level]() -> std::unique_ptr<ui::screen> {
@@ -2133,10 +2140,9 @@ std::unique_ptr<ui::screen> campaign::fly_on() {
             const auto words = content_->fight().hails.find(traits->name);
             const auto none = supply::hail_lines{};
             const auto& lines = words == content_->fight().hails.end() ? none : words->second;
-            tell_meeting(attacks);
             if (flown_meeting_wanted)
                 if (auto held = flown_meeting(species, level))
-                    return held;
+                    return meet_in(std::move(held), false); // (what the ship does decides)
             if (auto near = stays_after_win(make_combat(species, level, false))) {
                 if (auto* cockpit = dynamic_cast<screens::combat_screen*>(near.get())) {
                     cockpit->pass_by(
@@ -2147,7 +2153,7 @@ std::unique_ptr<ui::screen> campaign::fly_on() {
                         attacks ? screens::combat_screen::next_fn(announce)
                                 : [this] { return fly_on(); },
                         screens::combat_screen::hail_frames);
-                    return near;
+                    return meet_in(std::move(near), attacks);
                 }
             }
         }
@@ -2158,19 +2164,19 @@ std::unique_ptr<ui::screen> campaign::fly_on() {
         // met.)
         if (attacking && !(stages == 1 || k != stages - 1))
             continue;
-        tell_meeting(attacking);
         if (!attacking) {
             // A species that does not attack offers the ship the chance to attack it; if the
             // moment passes, the journey goes on.
             auto near = stays_after_win(make_combat(species, level, false));
             if (auto* cockpit = dynamic_cast<screens::combat_screen*>(near.get())) {
                 cockpit->pass_by(travel_words(1), announce, [this] { return fly_on(); });
-                return near;
+                return meet_in(std::move(near), false);
             }
-            return std::make_unique<screens::alert_screen>(
-                travel_words(1), 4 * 70, announce, [this] { return fly_on(); });
+            return meet_in(std::make_unique<screens::alert_screen>(
+                               travel_words(1), 4 * 70, announce, [this] { return fly_on(); }),
+                           false);
         }
-        return announce();
+        return meet_in(announce(), true);
     }
     return nullptr;
 }

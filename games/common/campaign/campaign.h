@@ -627,6 +627,9 @@ private:
     enum shown_order : int { exit_told = 0, arrival_told = 1, dock_told = 2, screen_told = 3 };
     /// Tells `drive_exit` at `system` as `shown` comes on display.
     void tell_drive_exit(ui::screen& shown, entt::entity system);
+    /// `next`, which a hail held in the drive leads to, told as the ship out of the drive in open
+    /// space (unless it is the drive's rush going on).
+    std::unique_ptr<ui::screen> out_of_the_drive(std::unique_ptr<ui::screen> next);
     /// The ship sets out on the journey begun to `to` from `from` (a place, as `system_number`):
     /// `journey_chosen` and `departed` are told.
     void tell_set_out(int from, entt::entity to);

@@ -309,9 +309,10 @@ struct time_passed {
                         field("to", &time_passed::to));
     }
 };
-/// A fleet is met on a leg (after `before_encounter`, and told before the cockpit it is met in is
-/// made). `attacks`: it has decided as it is met to attack; false where it has decided not to, or
-/// decides later by what the ship does. A meeting whose fleet attacks is told while a fight is on.
+/// A fleet is met on a leg (after `before_encounter`; told once the screen it is met in has been
+/// made, before it is shown: a fleet with nowhere to be met that passes is not met). `attacks`: it
+/// has decided as it is met to attack; false where it has decided not to, or decides later by what
+/// the ship does. A meeting whose fleet attacks is told while a fight is on.
 struct meeting {
     species_number species = no_species;
     int level = 3;

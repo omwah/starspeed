@@ -92,8 +92,12 @@ std::shared_ptr<int> campaign::chart_from_fight(ui::screen& chart, const combat:
     map->set_travel(asking(false));
     map->set_emergency(asking(true));
     map->set_close_when([go] { return *go != 0; });
+    // (Not while a fleet is closing, nor held in the drive: a save from the chart would not record
+    // the journey or the meeting. A chart made elsewhere loses the dialog it was given.)
     if (!no_save)
-        map->set_file_dialog(page_file_keys(), page_refusal()); // (not while a fleet is closing)
+        map->set_file_dialog(page_file_keys(), page_refusal());
+    else
+        map->set_file_dialog({});
     return go;
 }
 

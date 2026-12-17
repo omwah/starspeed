@@ -829,6 +829,10 @@ private:
         /// The ship has come within `approach` of the mark, and not yet gone twice as far: told
         /// only (nothing in the fight reads it, and it is not in the fight's hash).
         bool approached = false;
+        bool looked = false; ///< the ship has been measured against it once (told only)
+        /// The ship was at the docking place as the fight was first stepped and has not left it:
+        /// its docking then is told with `other` 1 (no arrival; told only).
+        bool there_at_start = false;
     };
     std::map<int, scenery_extra> extras_;
     std::vector<sky_spec> sky_;

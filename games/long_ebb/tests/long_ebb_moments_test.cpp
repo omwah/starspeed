@@ -4,9 +4,12 @@
 // with it on a journey.
 #include "games/common/campaign/campaign_view_adapter.h"
 #include "games/common/combat/ship_model.h"
+#include "games/common/screens/chart_screen.h"
+#include "games/common/ui/ui.h"
 #include "games/long_ebb/tests/long_ebb_pilot.h"
 #include "games/long_ebb/tests/long_ebb_play.h"
 #include "games/long_ebb/tests/long_ebb_run.h"
+#include "render/indexed_renderer.h"
 
 #include <algorithm>
 #include <filesystem>
@@ -435,6 +438,158 @@ TEST(long_ebb_moments, a_tug_left_in_the_pod_tells_the_fights_end_then_the_pod_h
     EXPECT_EQ(first(told, "fight_ended") + 1, first(told, "ship_lost"))
         << "the fight's end, then the pod home";
     EXPECT_EQ(count(told, "ship_destroyed"), 0u);
+}
+
+namespace {
+
+/// Starts the journey from the chart to the system at `index`, with `species` set out to meet the
+/// tug on the way.
+::testing::AssertionResult depart_to_meet(play& game, int index, int species) {
+    games::common::campaign_view_adapter(*game.run.game).meet_by_force(species);
+    auto chart = game.run.game->make_named("chart", {});
+    auto* const map = dynamic_cast<games::screens::starmap_screen*>(chart.get());
+    if (!map)
+        return ::testing::AssertionFailure() << "no chart";
+    game.run.session->screens().push(std::move(chart));
+    game.walk->run_ticks(2);
+    if (!map->select(game.system(index)) || !press(*game.walk, "key:return"))
+        return ::testing::AssertionFailure() << "the drive does not start";
+    return ::testing::AssertionSuccess();
+}
+
+/// The cockpit on top, if it is a meeting held in the drive.
+games::screens::combat_screen* held_in_the_drive(play& game) {
+    auto* const cockpit =
+        dynamic_cast<games::screens::combat_screen*>(game.run.session->screens().top());
+    return cockpit && cockpit->warp_meeting() && cockpit->driving() ? cockpit : nullptr;
+}
+
+/// A chart made as a script's request makes it, opened over `cockpit` as the session opens one.
+std::unique_ptr<games::ui::screen> chart_opened_over(play& game,
+                                                     games::screens::combat_screen& cockpit) {
+    render::indexed_renderer renderer{cockpit.layout()};
+    auto bindings = games::ui::default_bindings();
+    input::input_state input{bindings};
+    content::font font;
+    games::ui::theme theme;
+    games::ui::screen_context ctx{renderer, input, font, theme};
+    auto made = game.run.game->make_named("chart", {});
+    auto action = cockpit.open_page(ctx, std::move(made));
+    return std::move(action.next);
+}
+
+bool has_file_dialog(const games::ui::screen* chart) {
+    const auto* const map = dynamic_cast<const games::screens::starmap_screen*>(chart);
+    return map && map->has_file_dialog();
+}
+
+} // namespace
+
+TEST(long_ebb_moments,
+     a_chart_a_script_opens_over_a_cockpit_saves_only_where_the_cockpits_own_does) {
+    SKIP_WITHOUT_LARGE_FILES();
+    play game("starspeed_moments_chart_dialog_saves");
+    ASSERT_TRUE(game.begin());
+    // Over a meeting held in the drive, the cockpit's own chart (its key) offers no save: one made
+    // there would not keep the journey or the meeting. Neither does one a script opens.
+    ASSERT_TRUE(depart_to_meet(game, 3, 2));
+    games::screens::combat_screen* held = nullptr;
+    for (int t = 0; t < 3000 && !(held = held_in_the_drive(game)); t += 5)
+        game.walk->run_ticks(5);
+    ASSERT_NE(held, nullptr);
+    EXPECT_FALSE(has_file_dialog(chart_opened_over(game, *held).get()));
+    // Over a quiet cockpit at rest it does, as the cockpit's own.
+    auto& stack = game.run.session->screens();
+    while (!stack.empty())
+        stack.pop();
+    stack.push(game.run.game->make_named("cockpit", {}));
+    game.walk->run_ticks(10);
+    auto* const quiet = dynamic_cast<games::screens::combat_screen*>(stack.top());
+    ASSERT_NE(quiet, nullptr);
+    EXPECT_TRUE(has_file_dialog(chart_opened_over(game, *quiet).get()));
+}
+
+TEST(long_ebb_moments, a_hail_that_takes_the_ship_out_of_the_drive_tells_it_out) {
+    SKIP_WITHOUT_LARGE_FILES();
+    listened l("hail_out");
+    auto& game = l.game;
+    ASSERT_TRUE(game.begin());
+    const auto before = moments(game).size();
+    ASSERT_TRUE(depart_to_meet(game, 3, 2));
+    for (int t = 0; t < 3000 && !held_in_the_drive(game); t += 5)
+        game.walk->run_ticks(5);
+    ASSERT_NE(held_in_the_drive(game), nullptr);
+    ASSERT_TRUE(press(*game.walk, "key:o")); // (the hail)
+    game.walk->run_ticks(10);
+    ASSERT_EQ(game.walk->screen_name(), "talk");
+    const auto told = since(moments(game), before);
+    SCOPED_TRACE(all(told));
+    EXPECT_EQ(count(told, "meeting 2 "), 1u);
+    EXPECT_EQ(count(told, "drive_exit -1"), 1u) << "out of the drive into the talk";
+    EXPECT_LT(first(told, "meeting"), first(told, "drive_exit"));
+}
+
+TEST(long_ebb_moments, a_cockpit_begun_at_a_dock_tells_nothing_of_it_until_the_ship_leaves) {
+    SKIP_WITHOUT_LARGE_FILES();
+    namespace wide = games::combat::wide;
+    listened l("dock_start");
+    auto& game = l.game;
+    ASSERT_TRUE(game.begin());
+    games::hooks::screen_args args;
+    args.system = game.system(0);
+    auto& stack = game.run.session->screens();
+    while (!stack.empty())
+        stack.pop();
+    auto made = game.run.game->make_named("cockpit", args);
+    auto* const cockpit = dynamic_cast<games::screens::combat_screen*>(made.get());
+    ASSERT_NE(cockpit, nullptr);
+    auto& world = wide_world_of(*cockpit);
+    int ark = -1;
+    for (int i = 1; i < world.count && ark < 0; ++i)
+        if (world.dock_place_of(i))
+            ark = i;
+    ASSERT_GE(ark, 0);
+    const auto place = *world.dock_place_of(ark);
+    auto& tug = world.bodies[0];
+    const auto set = [&](std::int64_t back) {
+        const auto off = wide::rotate(place.facing, {0, -back * 256, 0});
+        tug.at = tug.previous = {static_cast<std::int32_t>(place.at.x + off.x),
+                                 static_cast<std::int32_t>(place.at.y + off.y),
+                                 static_cast<std::int32_t>(place.at.z + off.z)};
+        tug.set_facing(place.facing);
+        tug.drift = {}, tug.speed = 0, tug.spin = {};
+    };
+    // (On the mark before the fight is first stepped, as a cockpit begun or loaded there has it.)
+    set(0);
+    stack.push(std::move(made));
+    const auto before = moments(game).size();
+    // (Held there through the cockpit's way in, as long as it lasts, and a second besides.)
+    for (int t = 0; t < 3000 && !game.at_rest(); ++t) {
+        set(0);
+        game.walk->run_ticks(1);
+    }
+    for (int t = 0; t < 70; ++t) {
+        set(0);
+        game.walk->run_ticks(1);
+    }
+    EXPECT_TRUE(world.is_docked(ark)) << "it is docked there";
+    auto told = since(moments(game), before);
+    EXPECT_EQ(count(told, "dock_approach") + count(told, "docked"), 0u) << all(told);
+    // It leaves, and comes in again: told as ever.
+    for (int t = 0; t < 10; ++t) {
+        set(40000);
+        game.walk->run_ticks(1);
+    }
+    for (int t = 0; t < 200 && count(since(moments(game), before), "docked") == 0; ++t) {
+        set(0);
+        game.walk->run_ticks(1);
+    }
+    told = since(moments(game), before);
+    SCOPED_TRACE(all(told));
+    EXPECT_EQ(count(told, "undocked 0 sys.second"), 1u);
+    EXPECT_EQ(count(told, "dock_approach 0 sys.second"), 1u);
+    EXPECT_EQ(count(told, "docked 0 sys.second"), 1u);
+    EXPECT_LT(first(told, "undocked"), first(told, "dock_approach"));
 }
 
 } // namespace long_ebb_tests

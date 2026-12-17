@@ -561,7 +561,12 @@ void wide_world::check_docks() {
         const i64 tolerance = i64{dock.tolerance} << fine_shift;
         // (What is told of the approach and the leaving changes nothing in the fight.)
         const i64 approach = i64{dock.approach} << fine_shift;
-        if (distance <= approach && !extra.approached) {
+        if (!std::exchange(extra.looked, true)) {
+            // (Where the ship is as the fight is first stepped is no coming: a cockpit begun, or a
+            // saved game loaded, near a dock or at it tells nothing of it until the ship moves.)
+            extra.approached = distance <= approach;
+            extra.there_at_start = distance <= 2 * tolerance;
+        } else if (distance <= approach && !extra.approached) {
             extra.approached = true;
             emit(event::kind::dock_approach, index);
         } else if (distance > 2 * approach) {
@@ -572,6 +577,7 @@ void wide_world::check_docks() {
                 emit(event::kind::undocked, index);
             extra.docked = false;
             extra.held = 0;
+            extra.there_at_start = false;
             continue;
         }
         // The ship lined up with the mark's orientation (the body's frame turned by the mark's own
@@ -598,7 +604,7 @@ void wide_world::check_docks() {
         extra.held = met ? std::min(extra.held + 1, 65535) : 0;
         if (extra.held >= dock.hold && !extra.docked) {
             extra.docked = true;
-            emit(event::kind::docked, index);
+            emit(event::kind::docked, index, std::exchange(extra.there_at_start, false) ? 1 : 0);
         }
     }
 }

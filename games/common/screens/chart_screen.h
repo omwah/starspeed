@@ -148,6 +148,8 @@ public:
     void set_file_dialog(file_keys::opener open, std::string refusal = {}) {
         file_keys_.set(std::move(open), std::move(refusal));
     }
+    /// Whether the keys of the save and load dialog work on it.
+    bool has_file_dialog() const { return file_keys_.active(); }
     /// The line the chart shows in its bar (a refusal, a mining report), empty when none.
     const std::string& status() const { return status_; }
 
