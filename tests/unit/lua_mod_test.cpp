@@ -2621,6 +2621,54 @@ TEST_F(lua_mods, play_a_scene_a_tick_at_a_time_resumed_at_exactly_its_waits) {
     EXPECT_EQ(loader_->mod("m")->live_threads(), 0u);
 }
 
+TEST_F(lua_mods, a_scene_makes_cameras_that_move_blends_between_them_and_shakes_them) {
+    ASSERT_TRUE(load_experimental(R"(
+        local ss = starspeed
+        ss.scene3d("cameras", { set = false }, function(s)
+            local tug = s.spawn({ id = "tug", model = "ships:tug", owner = "player" })
+            local mark = s.spawn({ id = "mark", model = "ships:mark", at = { 2000, 3000, 0 } })
+            local round = s.new_camera({ id = "round", of = tug, at = { 0, -900, 200 },
+                                         motion = { kind = "orbit", degrees_per_second = 30 } })
+            local both = s.new_camera({ id = "both", of = "tug", target = mark, at = { 0, -900, 200 },
+                                        frame = "ship_and_target" })
+            local watch = s.new_camera({ id = "watch", at = { -4000, 0, 0 }, look = mark })
+            s.view(round)
+            s.wait(5)
+            s.view(watch, { blend = 20, ease = "out" })
+            s.shake(180, 30)
+            print("blend", pcall(s.view, both, { blend = -1 }))
+            print("ease", pcall(s.view, both, { ease = "bounce" }))
+            print("hud", pcall(s.view, both, { hud = "none" }))
+            print("shake", pcall(s.shake, 300, 10))
+            print("chase", pcall(s.new_camera, { id = "loose", at = { 0, 0, 0 }, motion = { kind = "chase" } }))
+            print("look", pcall(s.new_camera, { id = "lost", at = { 0, 0, 0 }, look = "nobody" }))
+            s.wait(30)
+        end))"));
+    scene_run run(*loader_, "cameras");
+    ASSERT_TRUE(run.script);
+    ASSERT_FALSE(run.run(5));
+    EXPECT_EQ(run.scene->viewing(), run.scene->camera_of("round"));
+    ASSERT_FALSE(run.run(1));
+    EXPECT_TRUE(run.scene->blending());
+    EXPECT_GT(run.scene->blow(run.scene->tick()), 0);
+    ASSERT_TRUE(run.run(40));
+    EXPECT_EQ(run.last, starspeed::games::scene3d::scene_script::state::finished);
+    EXPECT_FALSE(run.scene->blending());
+    EXPECT_EQ(run.scene->viewing(), run.scene->camera_of("watch"));
+    const auto said = [&](const std::string& head, const std::string& words) {
+        return std::ranges::any_of(log_, [&](const std::string& line) {
+            return line.starts_with("m: " + head + "\tfalse") &&
+                   line.find(words) != std::string::npos;
+        });
+    };
+    EXPECT_TRUE(said("blend", "'blend' must be a whole number from 0")) << log_.front();
+    EXPECT_TRUE(said("ease", "'ease' must be"));
+    EXPECT_TRUE(said("hud", "'hud' is not read yet"));
+    EXPECT_TRUE(said("shake", "a whole number from 0 to 256"));
+    EXPECT_TRUE(said("chase", "a \"chase\" camera follows a body: it needs 'of'"));
+    EXPECT_TRUE(said("look", "'look' names \"nobody\", which is no body of the scene"));
+}
+
 TEST_F(lua_mods, end_a_scene_at_an_error_and_leave_the_mod_on) {
     ASSERT_TRUE(load_experimental(R"(
         local ss = starspeed

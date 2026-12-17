@@ -123,6 +123,24 @@ public:
                in_.number(one, "lights", 0, 255, b.lights, where);
     }
 
+    /// A body a camera names (`of`, `target`, `look`): a name, and one of the set's where they are
+    /// known.
+    bool camera_body(const json& one, std::string_view key, std::string& out,
+                     const std::string& where, const std::set<std::string, std::less<>>* bodies) {
+        const auto value = one.find(key);
+        if (value == one.end() || value->is_null())
+            return true;
+        if (value->is_string() && value->get<std::string>().starts_with("sys."))
+            return in_.fail(where, "a star system's bodies (" + value->get<std::string>() + ") " +
+                                       std::string(not_yet));
+        if (!name(*value, out, where, quoted(key)))
+            return false;
+        if (bodies && !bodies->contains(out))
+            return in_.fail(where,
+                            quoted(key) + " names \"" + out + "\", which is no body of the set");
+        return true;
+    }
+
     bool camera(const json& one, camera_record& c, const std::string& where,
                 const std::set<std::string, std::less<>>* bodies) {
         if (!one.is_object())
@@ -131,34 +149,36 @@ public:
             if (one.contains(own))
                 return in_.fail(where, "a 3D scene's camera has no " + quoted(own) +
                                            " (the script chooses when it is shown)");
-        for (const std::string_view later : {"target", "look"})
-            if (one.contains(later))
-                return in_.fail(where, quoted(later) + " " + std::string(not_yet));
+        if (!camera_body(one, "of", c.of, where, bodies) ||
+            !camera_body(one, "target", c.target, where, bodies) ||
+            !camera_body(one, "look", c.look, where, bodies))
+            return false;
+        if (one.contains("look") && one.contains("look_at"))
+            return in_.fail(where, "'look' and 'look_at' are two aims: give one of them");
         json view = one;
-        if (const auto of = one.find("of"); of != one.end()) {
-            if (!of->is_null()) {
-                if (of->is_string() && of->get<std::string>().starts_with("sys."))
-                    return in_.fail(where, "a star system's bodies (" + of->get<std::string>() +
-                                               ") " + std::string(not_yet));
-                if (!name(*of, c.of, where, "'of'"))
-                    return false;
-                if (bodies && !bodies->contains(c.of))
-                    return in_.fail(where, "'of' names \"" + c.of + "\", which is no body of the set");
-            }
-            view.erase("of");
-        }
-        if (const auto motion = one.find("motion"); motion != one.end()) {
-            const auto kind = motion->is_object() ? motion->find("kind") : motion->end();
-            if (motion->is_object() && kind != motion->end() && kind->is_string() &&
-                kind->get<std::string>() != "fixed")
-                return in_.fail(where, "a camera that moves (\"" + kind->get<std::string>() +
-                                           "\") " + std::string(not_yet) + ": \"fixed\" is");
+        for (const char* key : {"of", "target", "look"})
+            view.erase(key);
+        if (const auto from = one.find("cinematic"); from != one.end()) {
+            // (The pack's view as it is: only what it is measured from and aimed at is the
+            // scene's.)
+            if (!from->is_string() || !sequence::plain_name(from->get<std::string>()))
+                return in_.fail(where, "'cinematic' must name a view of layouts/cinematic.json");
+            for (const auto& [key, value] : one.items())
+                if (key != "cinematic" && key != "of" && key != "target" && key != "look")
+                    return in_.fail(where, "a camera made from a view of layouts/cinematic.json "
+                                           "takes only 'of', 'target' and 'look' beside "
+                                           "'cinematic', not " +
+                                               quoted(std::string_view(key)));
+            c.cinematic = from->get<std::string>();
+            return true;
         }
         view["id"] = c.id;
         auto read = supply::read_cinematic_view(view, file_of(), where);
         if (!read)
             return in_.fail("", strip_file(read.error().message));
         c.view = std::move(*read);
+        if (const auto problem = camera_problem(c); !problem.empty())
+            return in_.fail(where, problem);
         return true;
     }
 
@@ -358,6 +378,29 @@ core::result<body_record> read_body(const nlohmann::json& one, const std::string
     if (!r.body(one, b, where))
         return std::unexpected(r.in().error());
     return b;
+}
+
+std::string camera_problem(const camera_record& c) {
+    using screens::cinematic_frame;
+    using screens::cinematic_motion_kind;
+    const auto kind = c.view.motion.kind;
+    if (c.of.empty() &&
+        (kind == cinematic_motion_kind::chase || kind == cinematic_motion_kind::flyby))
+        return std::string("a \"") +
+               std::string(screens::cinematic_motion_names[static_cast<std::size_t>(kind)]) +
+               "\" camera follows a body: it needs 'of'";
+    const bool framing = c.view.frame == cinematic_frame::ship_and_target;
+    if (framing && (c.of.empty() || c.target.empty()))
+        return "a camera with 'frame' \"ship_and_target\" needs 'of' and 'target' (the two bodies "
+               "it frames)";
+    if (!c.target.empty() && !framing)
+        return "'target' is the second body of 'frame' \"ship_and_target\", which the camera has "
+               "not";
+    if (!c.target.empty() && c.target == c.of)
+        return "'target' names the body the camera is of";
+    if (!c.look.empty() && !c.target.empty())
+        return "'look' and 'target' are two aims: give one of them";
+    return {};
 }
 
 core::result<camera_record> read_camera(const nlohmann::json& one, const std::string& id,

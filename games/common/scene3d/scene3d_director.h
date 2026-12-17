@@ -74,6 +74,11 @@ struct director_setup {
     /// those are counted against the technical ceiling of sounds, as the game's data says, so that
     /// the count is the same with the sound on or off (none: no sound loops).
     std::function<bool(std::string_view)> cue_loops;
+    /// The boxes of the bodies' hulls, which cameras are kept out of (none: spheres).
+    hull_finder hulls;
+    /// A view of the game's `layouts/cinematic.json` by its name (null: none), for the cameras
+    /// made from one.
+    std::function<const screens::cinematic_view*(std::string_view)> cinematic;
     bool log = false; ///< keep a line for each call (`--log`)
 };
 
@@ -100,14 +105,25 @@ public:
     // ---- the cameras ----------------------------------------------------------------------------
     /// The number of the camera called `id` (-1: none).
     int camera_of(std::string_view id) const;
-    /// Adds a camera (the script's own): its number, or an error with words.
+    /// Adds a camera (the set's, or the script's own): its number, or an error with words (a view
+    /// of `layouts/cinematic.json` the game has not, a camera wrong as `camera_problem` says).
     core::result<int> add_camera(camera_record camera);
     const camera_record* camera(int number) const;
-    /// Cuts to the camera: from this tick on, the picture is its view.
-    void view(int number);
+    /// Cuts to the camera: from this tick on, the picture is its view, its motion begun afresh.
+    /// With `blend` ticks, the picture goes from the camera shown to it over that many ticks, as
+    /// `how` eases it (both cameras moving as they do meanwhile), instead of cutting; with no
+    /// camera shown yet it is a cut. A blend begun during another starts from the eye shown then.
+    void view(int number, std::int64_t blend = 0, ease how = ease::in_out);
     /// The camera shown (-1: the scene's first, or, with none, a view from the world's middle
     /// looking ahead).
     int viewing() const { return viewing_; }
+    /// Whether the picture is between two cameras at this tick (after `settle`).
+    bool blending() const { return blend_.ticks > 0; }
+    /// Shakes the cameras: as a blow of `amount` (0 to 256) that dies away evenly over `ticks`,
+    /// each camera by its own `shake` per cent. A new shake takes the place of the last.
+    void shake(int amount, std::int64_t ticks);
+    /// The shake at the tick `at`, 0 to 256.
+    int blow(std::int64_t at) const;
     /// The eye the picture is drawn from now, and the view's field of view across.
     const combat::wide::free_eye& eye() const { return eye_; }
     int fov() const { return fov_; }
@@ -175,8 +191,24 @@ private:
     std::map<std::string, std::vector<std::array<std::int64_t, 3>>, std::less<>> paths_;
     std::vector<camera_record> cameras_;
     int viewing_ = -1;
+    int shown_ = -1; ///< the camera `camera_` moved at the last settle
     bool cut_ = true;
     screens::cinematic_camera camera_;
+    /// A blend: from the camera `from` (moved by `camera`), or from a still eye (a blend begun
+    /// during another), over `ticks` from `begun`.
+    struct blend_state {
+        std::int64_t begun = 0, ticks = 0;
+        ease how = ease::in_out;
+        int from = -1;
+        screens::cinematic_camera camera;
+        combat::wide::free_eye still;
+        int still_fov = 60;
+    } blend_;
+    struct {
+        int amount = 0;
+        std::int64_t begun = 0, ticks = 0;
+    } shake_;
+    std::vector<screens::camera_hull> hulls_;
     combat::wide::free_eye eye_;
     int fov_ = 60;
     std::vector<overlay> overlays_;

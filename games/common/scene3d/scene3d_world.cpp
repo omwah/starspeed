@@ -90,6 +90,12 @@ core::result<int> world::add(const body_record& b, const model_finder& find, std
                               " bodies already (a technical ceiling)");
     entry e;
     e.id = b.id;
+    e.kind = b.kind;
+    const std::int32_t radius = static_cast<std::int32_t>(b.radius ? *b.radius : model->radius);
+    if (hulls_)
+        if (const auto boxes = hulls_(b, *model); !boxes.empty())
+            e.hull = std::make_shared<const combat::wide::shape>(
+                combat::wide::shape_of(boxes, std::max(radius, 1)));
     e.state = static_cast<std::uint16_t>(category_of(b.kind) | (b.owner == "player" ? 1 : 2) << 8);
     e.shown = b.shown;
     e.at = fine_place(b.at);
@@ -101,13 +107,27 @@ core::result<int> world::add(const body_record& b, const model_finder& find, std
     auto& body = w.bodies[static_cast<std::size_t>(slot)];
     body = combat::wide::body{};
     body.model = model->model;
-    body.radius = static_cast<std::int32_t>(b.radius ? *b.radius : model->radius);
+    body.radius = radius;
     body.light = static_cast<std::uint8_t>(b.lights);
     body.hull = 100;
     w.count = std::max(w.count, slot + 1);
     put(slot);
     (void)now;
     return slot;
+}
+
+bool world::solid(int slot) const {
+    const auto* e = at_slot(slot);
+    return e && (e->kind == body_kind::ship || e->kind == body_kind::craft);
+}
+
+const combat::wide::shape* world::hull(int slot) const {
+    const auto* e = at_slot(slot);
+    return e ? e->hull.get() : nullptr;
+}
+
+std::int32_t world::radius(int slot) const {
+    return at_slot(slot) ? fight_->world_ref().bodies[static_cast<std::size_t>(slot)].radius : 0;
 }
 
 int world::slot_of(std::string_view id) const {

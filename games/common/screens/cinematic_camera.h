@@ -216,6 +216,9 @@ struct camera_snapshot {
     combat::wide::mat facing = combat::wide::identity();
     /// The target's place, for `frame: ship_and_target`.
     std::optional<combat::wide::vec> target;
+    /// A place in the world the camera aims at instead of the view's `look_at` (a 3D scene's
+    /// camera that looks at a body); not used while it frames a target.
+    std::optional<combat::wide::vec> aim;
     /// The bodies `avoid_hulls` keeps the camera out of (the pilot's own included, marked `own`).
     std::span<const camera_hull> hulls;
     /// The hit shake at this tick, 0 (none) to 256 (the strongest blow).

@@ -93,6 +93,24 @@ std::unique_ptr<ui::screen> campaign::make_scene3d(std::shared_ptr<scene3d::scen
     setup.seed = script->options().seed ^ set.seed;
     setup.models = models->finder();
     setup.cue_loops = [this](std::string_view cue) { return cue_may_loop(data().cues, cue); };
+    // The hulls cameras are kept out of: the boxes of the ship's own models for its set, and a
+    // species' for its fleet's sets where the body is of that species (others: spheres).
+    setup.hulls = [boxes = fights_part().hit_boxes, this](const scene3d::body_record& body,
+                                                          const scene3d::found_model& model) {
+        const auto object = static_cast<std::uint16_t>(model.model & 0x7F);
+        if (body.set == "ships")
+            return boxes->boxes_for(object, 0);
+        if (body.set.starts_with("fleet."))
+            if (const auto species = data().species_of(body.owner); species != hooks::no_species)
+                return boxes->boxes_for(static_cast<std::uint16_t>(0x100 | object), species);
+        return std::vector<combat::hit_box>{};
+    };
+    // The views of layouts/cinematic.json, for the cameras made from one.
+    setup.cinematic =
+        [views = std::make_shared<const std::optional<screens::cinematic_layout>>(
+             content_->cinematic_layout())](std::string_view id) -> const screens::cinematic_view* {
+        return *views ? (*views)->find(id) : nullptr;
+    };
     setup.log = static_cast<bool>(scene3d_log_);
     auto scene = std::make_unique<scene3d::director>(std::move(setup));
     if (auto taken = scene->take_set(set); !taken) {

@@ -65,11 +65,16 @@ struct body_record {
     friend bool operator==(const body_record&, const body_record&) = default;
 };
 
-/// A camera of the set: a fixed view (a cinematic view's record) measured from a body, or from the
-/// world itself.
+/// A camera of the set: a cinematic view's record (its place, aim, framing, roll, field of view,
+/// motion, shake and keeping out of hulls) measured from a body, or from the world itself.
 struct camera_record {
     std::string id;
-    std::string of; ///< the body it is measured from (empty: the world)
+    std::string of;     ///< the body it is measured from (empty: the world)
+    std::string target; ///< with `frame: ship_and_target`, the second body it frames
+    std::string look;   ///< a body it aims at instead of `look_at` (empty: `look_at`)
+    /// A view of the game's `layouts/cinematic.json` it is made from (empty: `view` is its own);
+    /// `view` is that view's once the scene has taken it.
+    std::string cinematic;
     screens::cinematic_view view;
     friend bool operator==(const camera_record&, const camera_record&) = default;
 };
@@ -98,9 +103,9 @@ std::string set_path(std::string_view name);
 /// Reads a set file: `text` is the JSON of `file`, which the messages name with the place in it.
 /// Refused: text that is not JSON, keys it does not know, values of the wrong kind or out of
 /// range, an id given twice or not a name, a body's model that is not `<set>:<mesh>`, a camera
-/// measured from a body the set has not, and a file past a technical ceiling (said as such).
-/// What later versions add (a star system, cockpit views, boxes, cameras that move) is refused
-/// with a word that it is not read yet.
+/// measured from, framing or aimed at a body the set has not (or wrong as `camera_problem` says),
+/// and a file past a technical ceiling (said as such). What later versions add (a star system,
+/// cockpit views, boxes) is refused with a word that it is not read yet.
 core::result<set_record> read_set(std::string_view text, const std::string& file);
 
 /// A body's record from a table of the same keys (the script's `s.spawn`), with `where` for the
@@ -110,5 +115,10 @@ core::result<body_record> read_body(const nlohmann::json& one, const std::string
 /// A camera's record (the script's `s.new_camera`), `id` given.
 core::result<camera_record> read_camera(const nlohmann::json& one, const std::string& id,
                                         const std::string& where);
+
+/// What is wrong with a camera as a whole, its view known (empty: nothing): a chase or a flyby
+/// with no body to follow, a frame of a ship and a target without both, a target that is the body
+/// it is of, or an aim at a body beside a target.
+std::string camera_problem(const camera_record& camera);
 
 } // namespace starspeed::games::scene3d

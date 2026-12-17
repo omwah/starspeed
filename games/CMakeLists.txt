@@ -121,6 +121,7 @@ add_library(starspeed_game_campaign STATIC common/campaign/subsystem.cpp ${CMAKE
     common/scene3d/scene3d_set.cpp
     common/scene3d/scene3d_track.cpp
     common/scene3d/scene3d_world.cpp
+    common/scene3d/scene3d_camera.cpp
     common/scene3d/scene3d_director.cpp
     common/scene3d/scene3d_screen.cpp)
 add_library(starspeed::game_campaign ALIAS starspeed_game_campaign)

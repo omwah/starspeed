@@ -1,6 +1,8 @@
 // What a 3D scene is at each tick (see the header).
 #include "games/common/scene3d/scene3d_director.h"
 
+#include "games/common/scene3d/scene3d_camera.h"
+
 #include <algorithm>
 #include <utility>
 
@@ -27,6 +29,7 @@ director::director(director_setup setup)
       rng_(static_cast<std::uint32_t>(setup_.seed)), log_(setup_.log) {
     // (Until the scene shows a camera: from the world's middle, looking ahead.)
     eye_.viewer = 0;
+    world_.set_hulls(setup_.hulls);
 }
 
 core::result<void> director::take_set(const set_record& set) {
@@ -64,6 +67,18 @@ core::result<int> director::add_camera(camera_record camera) {
         return core::fail(core::errc::invalid, "the scene has " +
                                                    std::to_string(ceilings::cameras) +
                                                    " cameras already (a technical ceiling)");
+    if (!camera.cinematic.empty()) {
+        const auto* view = setup_.cinematic ? setup_.cinematic(camera.cinematic) : nullptr;
+        if (!view)
+            return core::fail(core::errc::not_found,
+                              "the camera \"" + camera.id + "\": 'cinematic' names \"" +
+                                  camera.cinematic +
+                                  "\", which is no view of the game's layouts/cinematic.json");
+        camera.view = *view;
+        camera.view.id = camera.id;
+    }
+    if (const auto problem = camera_problem(camera); !problem.empty())
+        return core::fail(core::errc::invalid, "the camera \"" + camera.id + "\": " + problem);
     cameras_.push_back(std::move(camera));
     return static_cast<int>(cameras_.size()) - 1;
 }
@@ -74,9 +89,35 @@ const camera_record* director::camera(int number) const {
                : nullptr;
 }
 
-void director::view(int number) {
+void director::view(int number, std::int64_t blend, ease how) {
+    const bool from_camera = blend > 0 && camera_.ready() && camera(shown_) != nullptr;
+    if (from_camera && blend_.ticks > 0) {
+        // (Begun during another blend: from the eye shown now, standing still.)
+        blend_.from = -1;
+        blend_.still = eye_;
+        blend_.still_fov = fov_;
+    } else if (from_camera) {
+        blend_.from = shown_;
+        blend_.camera = camera_;
+    }
+    blend_.ticks = from_camera ? blend : 0;
+    blend_.begun = tick_;
+    blend_.how = how;
     viewing_ = number;
     cut_ = true;
+}
+
+void director::shake(int amount, std::int64_t ticks) {
+    shake_.amount = std::clamp(amount, 0, 256);
+    shake_.begun = tick_;
+    shake_.ticks = std::max<std::int64_t>(1, ticks);
+}
+
+int director::blow(std::int64_t at) const {
+    const std::int64_t left = shake_.begun + shake_.ticks - at;
+    if (shake_.amount <= 0 || at < shake_.begun || left <= 0)
+        return 0;
+    return static_cast<int>(shake_.amount * left / shake_.ticks);
 }
 
 void director::drop_expired() {
@@ -184,25 +225,40 @@ void director::settle() {
     if (!shown) {
         eye_ = {};
         fov_ = 60;
+        shown_ = -1;
+        blend_.ticks = 0;
         return;
     }
+    const int rate = world_.ticks_per_second();
+    const int blow_now = blow(tick_);
     if (cut_) {
-        camera_.reset(shown->view, static_cast<int>(tick_), world_.ticks_per_second());
+        camera_.reset(shown->view, static_cast<int>(tick_), rate);
         cut_ = false;
     }
-    screens::camera_snapshot now;
-    now.tick = static_cast<int>(tick_);
-    const int of = shown->of.empty() ? -1 : world_.slot_of(shown->of);
-    if (of >= 0) {
-        const auto at = world_.at(of);
-        now.at = {static_cast<std::int32_t>(at.x), static_cast<std::int32_t>(at.y),
-                  static_cast<std::int32_t>(at.z)};
-        now.facing = world_.facing(of);
-    }
-    camera_.step(now);
+    camera_.step(camera_snapshot_of(*shown, world_, tick_, blow_now, hulls_));
+    shown_ = viewing_;
     eye_ = camera_.eye();
     eye_.viewer = 0;
     fov_ = shown->view.fov;
+    if (blend_.ticks <= 0)
+        return;
+    if (tick_ >= blend_.begun + blend_.ticks) {
+        blend_.ticks = 0;
+        return;
+    }
+    // Between the two: the camera blended from goes on moving as it did (where it is still one of
+    // the scene's), or the eye a blend was begun from stands.
+    combat::wide::free_eye from = blend_.still;
+    int from_fov = blend_.still_fov;
+    if (const auto* before = camera(blend_.from)) {
+        blend_.camera.step(camera_snapshot_of(*before, world_, tick_, blow_now, hulls_));
+        from = blend_.camera.eye();
+        from_fov = before->view.fov;
+    }
+    from.viewer = 0;
+    const std::int64_t share = eased(blend_.how, share_of_time(blend_.begun, blend_.ticks, tick_));
+    eye_ = blended_eye(from, eye_, share);
+    fov_ = static_cast<int>(from_fov + (fov_ - from_fov) * share / whole_share);
 }
 
 void director::note(std::string line) {

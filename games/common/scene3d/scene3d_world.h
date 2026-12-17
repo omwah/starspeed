@@ -9,6 +9,8 @@
 // fight; body 1 stays empty (the turret's view in a fight); the others are from 2 on.
 
 #include "core/error.h"
+#include "games/common/combat/combat.h"
+#include "games/common/combat/wide/contact.h"
 #include "games/common/combat/wide/wide_fight.h"
 #include "games/common/scene3d/scene3d_set.h"
 #include "games/common/scene3d/scene3d_track.h"
@@ -36,6 +38,11 @@ struct found_model {
 using model_finder =
     std::function<core::result<found_model>(std::string_view set, std::string_view entry)>;
 
+/// The boxes of a body's hull, as a fight keeps ships out of them, for the body and the model
+/// found for it (none: the sphere of its radius).
+using hull_finder =
+    std::function<std::vector<combat::hit_box>(const body_record& body, const found_model& model)>;
+
 class world {
 public:
     /// `env` gives the tables the world's maths needs (its table of bodies is made the technical
@@ -46,10 +53,22 @@ public:
     const combat::wide_fight& fight() const { return *fight_; }
     int ticks_per_second() const { return rate_; }
 
+    /// Where the boxes of the bodies' hulls are found (none: every body is the sphere of its
+    /// radius). Taken for the bodies put in after it.
+    void set_hulls(hull_finder find) { hulls_ = std::move(find); }
+
     /// Puts a body in the world at `now` (hidden where the record says it is not shown): its slot,
     /// or an error with words (an id already used, a model not found, the technical ceiling of
     /// bodies reached).
     core::result<int> add(const body_record& b, const model_finder& find, std::int64_t now);
+    /// One more than the highest slot a body may be in.
+    int slots() const { return static_cast<int>(slots_.size()); }
+    /// Whether a body is a ship or a craft: what a camera is kept out of.
+    bool solid(int slot) const;
+    /// The shape of a body's hull (null: the sphere of its radius, or no body there), and its
+    /// radius in whole units.
+    const combat::wide::shape* hull(int slot) const;
+    std::int32_t radius(int slot) const;
     /// The slot of the body called `id` (-1: none).
     int slot_of(std::string_view id) const;
     /// The id of the body in `slot` (empty: none there).
@@ -92,6 +111,8 @@ private:
         std::string id;
         std::uint16_t state = 0; ///< as shown (category and owner)
         bool shown = true;
+        body_kind kind = body_kind::ship;
+        std::shared_ptr<const combat::wide::shape> hull; ///< its boxes (null: none)
         place_track place;
         turn_track turn;
         vec64 at;               ///< where it is (fine units, 64 bits: the track's own)
@@ -107,6 +128,7 @@ private:
 
     std::unique_ptr<combat::wide_fight> fight_;
     int rate_ = 70;
+    hull_finder hulls_;
     std::map<std::string, int, std::less<>> ids_;
     std::vector<std::optional<entry>> slots_;
 };

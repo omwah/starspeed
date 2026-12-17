@@ -693,9 +693,27 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
         return 1;
     });
     fn("new_camera", [st, m, scene, log](lua_State* l) {
+        constexpr const char* call = "s.new_camera";
         auto& now = scene(l, "new_camera");
         luaL_checktype(l, 1, LUA_TTABLE);
-        auto given = json_at(l, 1, "s.new_camera");
+        // (A copy of the table, the bodies it names by their handles named by their ids.)
+        lua_newtable(l);
+        lua_pushnil(l);
+        while (lua_next(l, 1) != 0) {
+            lua_pushvalue(l, -2);
+            lua_insert(l, -2);
+            lua_rawset(l, -4);
+        }
+        for (const char* key : {"of", "target", "look"}) {
+            if (field(l, 1, key) == LUA_TTABLE) {
+                const auto id = handle_id(l, -1, st->calls[m].body, now.serial, call, "body");
+                lua_pushstring(l, id.c_str());
+                lua_setfield(l, -3, key);
+            }
+            lua_pop(l, 1);
+        }
+        auto given = json_at(l, -1, call);
+        lua_pop(l, 1);
         const auto id = given.is_object() && given.contains("id") && given["id"].is_string()
                             ? given["id"].get<std::string>()
                             : std::string();
@@ -706,9 +724,14 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
         auto record = scene3d::read_camera(given, id, "s.new_camera");
         if (!record)
             return luaL_error(l, "%s", record.error().message.c_str());
-        if (!record->of.empty() && now.scene->bodies().slot_of(record->of) < 0)
-            return luaL_error(l, "s.new_camera: 'of' names \"%s\", which is no body of the scene",
-                              record->of.c_str());
+        for (const auto& [key, id] :
+             {std::pair{"of", &record->of}, std::pair{"target", &record->target},
+              std::pair{"look", &record->look}})
+            if (!id->empty() && now.scene->bodies().slot_of(*id) < 0)
+                return luaL_error(l,
+                                  "s.new_camera: '%s' names \"%s\", which is no body of the "
+                                  "scene",
+                                  key, id->c_str());
         if (auto made = now.scene->add_camera(std::move(*record)); !made)
             return luaL_error(l, "s.new_camera: %s", made.error().message.c_str());
         log(*now.scene, "new_camera " + id);
@@ -719,16 +742,40 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
         auto& now = scene(l, "view");
         const auto id =
             handle_id(l, 1, st->calls[m].camera, now.serial, "s.view", "camera");
+        std::int64_t blend = 0;
+        auto how = scene3d::ease::in_out;
         if (!lua_isnoneornil(l, 2)) {
             luaL_checktype(l, 2, LUA_TTABLE);
-            only_keys(l, 2, {"blend", "hud"}, "s.view");
-            if (field(l, 2, "blend") != LUA_TNIL || field(l, 2, "hud") != LUA_TNIL)
-                return luaL_error(l, "s.view: 'blend' and 'hud' are not read yet by this "
-                                     "version of the program");
-            lua_pop(l, 2);
+            only_keys(l, 2, {"blend", "ease", "hud"}, "s.view");
+            if (field(l, 2, "hud") != LUA_TNIL)
+                return luaL_error(l, "s.view: 'hud' is not read yet by this version of the "
+                                     "program");
+            lua_pop(l, 1);
+            blend = whole_field(l, 2, "blend", 0, scene3d::ceilings::ticks, "s.view").value_or(0);
+            if (const auto named = string_field(l, 2, "ease", "s.view")) {
+                const auto e = scene3d::ease_named(*named);
+                if (!e)
+                    return luaL_error(l, "s.view: 'ease' must be \"linear\", \"in\", \"out\" or "
+                                         "\"in_out\"");
+                how = *e;
+            }
         }
-        now.scene->view(now.scene->camera_of(id));
-        log(*now.scene, "view " + id);
+        now.scene->view(now.scene->camera_of(id), blend, how);
+        log(*now.scene,
+            "view " + id +
+                (blend > 0 ? " blended over " + std::to_string(blend) + " ticks" : std::string()));
+        return 0;
+    });
+    fn("shake", [scene, log](lua_State* l) {
+        auto& now = scene(l, "shake");
+        const lua_Integer amount = luaL_checkinteger(l, 1);
+        luaL_argcheck(l, amount >= 0 && amount <= 256, 1, "a whole number from 0 to 256");
+        const lua_Integer ticks = luaL_checkinteger(l, 2);
+        luaL_argcheck(l, ticks >= 1 && ticks <= scene3d::ceilings::ticks, 2,
+                      "a number of ticks from 1 to 2147483647");
+        now.scene->shake(static_cast<int>(amount), ticks);
+        log(*now.scene,
+            "shake " + std::to_string(amount) + " over " + std::to_string(ticks) + " ticks");
         return 0;
     });
     fn("sky", [scene, log](lua_State* l) {

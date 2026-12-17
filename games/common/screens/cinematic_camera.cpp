@@ -1141,6 +1141,8 @@ void cinematic_camera::step(const camera_snapshot& now) {
     const vec64 here =
         camera == placed && placed == raw ? place : unrotate(f.att, minus(camera, f.origin));
     vec64 along = minus(aim, here);
+    if (now.aim && !framing)
+        along = unrotate(f.att, minus(widen(*now.aim), camera));
     if (framing) {
         const vec64 to_ship = widen(unit30(minus(ship, camera)));
         const vec64 to_target = widen(unit30(minus(target, camera)));

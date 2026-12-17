@@ -8,14 +8,15 @@
 #include "audio/mixer.h"
 #include "cockpit_test_assets.h"
 #include "formats/modern/wav.h"
+#include "games/common/scene3d/scene3d_camera.h"
 #include "games/common/scene3d/scene3d_director.h"
 #include "games/common/scene3d/scene3d_screen.h"
 #include "games/common/scene3d/scene3d_set.h"
 #include "games/common/scene3d/scene3d_track.h"
 #include "games/common/scene3d/scene3d_world.h"
-#include "wide_fight_toys.h"
-
+#include "games/common/screens/cinematic_camera.h"
 #include "render/indexed_renderer.h"
+#include "wide_fight_toys.h"
 
 #include <functional>
 #include <gtest/gtest.h>
@@ -105,8 +106,32 @@ TEST(scene3d_set, refuses_what_is_wrong_naming_the_place) {
          "a technical ceiling"},
         {R"({"format": 1, "cameras": {"c": {"of": "none", "at": [0, 0, 0]}}})",
          "cameras.c: 'of' names \"none\", which is no body of the set"},
-        {R"({"format": 1, "cameras": {"c": {"at": [0, 0, 0], "motion": {"kind": "orbit"}}}})",
-         "is not read yet by this version of the program: \"fixed\" is"},
+        {R"({"format": 1, "cameras": {"c": {"at": [0, 0, 0], "motion": {"kind": "chase"}}}})",
+         "cameras.c: a \"chase\" camera follows a body: it needs 'of'"},
+        {R"({"format": 1, "cameras": {"c": {"at": [0, 0, 0], "motion": {"kind": "flyby", "ahead": 9, "replace_beyond": 50}}}})",
+         "a \"flyby\" camera follows a body"},
+        {R"({"format": 1, "bodies": [{"id": "a", "model": "s:1"}],
+             "cameras": {"c": {"of": "a", "at": [0, 0, 0], "frame": "ship_and_target"}}})",
+         "cameras.c: a camera with 'frame' \"ship_and_target\" needs 'of' and 'target'"},
+        {R"({"format": 1, "bodies": [{"id": "a", "model": "s:1"}, {"id": "b", "model": "s:1"}],
+             "cameras": {"c": {"of": "a", "at": [0, 0, 0], "target": "b"}}})",
+         "'target' is the second body of 'frame' \"ship_and_target\""},
+        {R"({"format": 1, "bodies": [{"id": "a", "model": "s:1"}],
+             "cameras": {"c": {"of": "a", "at": [0, 0, 0], "target": "a", "frame": "ship_and_target"}}})",
+         "'target' names the body the camera is of"},
+        {R"({"format": 1, "cameras": {"c": {"target": "b"}}})",
+         "cameras.c: 'target' names \"b\", which is no body of the set"},
+        {R"({"format": 1, "cameras": {"c": {"look": "b"}}})",
+         "cameras.c: 'look' names \"b\", which is no body of the set"},
+        {R"({"format": 1, "bodies": [{"id": "a", "model": "s:1"}],
+             "cameras": {"c": {"look": "a", "look_at": [0, 1, 0]}}})",
+         "'look' and 'look_at' are two aims"},
+        {R"({"format": 1, "cameras": {"c": {"look": "sys.world"}}})",
+         "a star system's bodies (sys.world) is not read yet"},
+        {R"({"format": 1, "cameras": {"c": {"cinematic": "hero", "fov": 50}}})",
+         "takes only 'of', 'target' and 'look' beside 'cinematic', not 'fov'"},
+        {R"({"format": 1, "cameras": {"c": {"cinematic": 3}}})",
+         "'cinematic' must name a view of layouts/cinematic.json"},
         {R"({"format": 1, "cameras": {"c": {"at": [0, 0, 0], "mode": "look"}}})",
          "a 3D scene's camera has no 'mode'"},
         {R"({"format": 1, "cameras": {"c": {"at": [0, 0, 0], "fov": 500}}})", "cameras.c"},
@@ -529,6 +554,358 @@ TEST(scene3d_director, shows_its_first_camera_until_another_and_plays_the_same_e
     };
     const auto first = run(), second = run();
     EXPECT_EQ(first, second);
+}
+
+// ---- the cameras --------------------------------------------------------------------------------
+
+namespace screens = starspeed::games::screens;
+namespace wide = starspeed::games::combat::wide;
+
+/// A set with a camera of each motion, of a tug that flies and turns, and a mark it can frame.
+constexpr const char* camera_set = R"({
+  "format": 1,
+  "bodies": [
+    {"id": "tug", "model": "ships:1", "kind": "ship", "owner": "player", "at": [0, -4000, 0]},
+    {"id": "mark", "model": "ships:1", "kind": "ship", "at": [3000, 2000, 500]}
+  ],
+  "cameras": {
+    "fixed": {"of": "tug", "at": [0, -1200, 300], "look_at": [0, 600, 0], "avoid_hulls": false},
+    "orbit": {"of": "tug", "at": [0, -1500, 300], "look_at": [0, 0, 0], "roll": 10, "fov": 70,
+              "avoid_hulls": false, "motion": {"kind": "orbit", "degrees_per_second": 20}},
+    "drift": {"of": "tug", "at": [-800, 0, 200], "avoid_hulls": false,
+              "motion": {"kind": "drift", "to": [800, 0, 200], "seconds": 1, "then": "loop"}},
+    "chase": {"of": "tug", "at": [0, -1200, 300], "look_at": [0, 600, 0], "avoid_hulls": false,
+              "motion": {"kind": "chase", "place_lag": 50, "turn_lag": 30}},
+    "flyby": {"of": "tug", "at": [0, 0, 0], "avoid_hulls": false,
+              "motion": {"kind": "flyby", "ahead": 3000, "side": 400, "up": 200,
+                         "replace_beyond": 5000}},
+    "both": {"of": "tug", "target": "mark", "frame": "ship_and_target", "at": [0, -1000, 200],
+             "avoid_hulls": false},
+    "world": {"at": [0, -6000, 0], "look_at": [0, 0, 0], "fov": 40,
+              "motion": {"kind": "orbit", "degrees_per_second": 45}},
+    "watch": {"at": [-5000, 0, 1000], "look": "tug"}
+  }
+})";
+
+/// The tug flies ahead and turns as it goes.
+void fly_the_tug(director& d) {
+    auto& w = d.bodies();
+    const int tug = w.slot_of("tug");
+    w.move(tug, {fine_place({1000, 2000, 400}), fine_place({-500, 6000, 0})}, true, 300,
+           ease::in_out, true, d.tick());
+}
+
+/// The snapshot a camera of the tug is given, made here from the world as a fight's screen makes
+/// one from its bodies.
+screens::camera_snapshot tug_snapshot(director& d, const camera_record& c) {
+    auto& w = d.bodies();
+    screens::camera_snapshot s;
+    s.tick = static_cast<int>(d.tick());
+    const auto at = w.at(w.slot_of("tug"));
+    s.at = {static_cast<std::int32_t>(at.x), static_cast<std::int32_t>(at.y),
+            static_cast<std::int32_t>(at.z)};
+    s.facing = w.facing(w.slot_of("tug"));
+    if (!c.target.empty()) {
+        const auto t = w.at(w.slot_of(c.target));
+        s.target = wide::vec{static_cast<std::int32_t>(t.x), static_cast<std::int32_t>(t.y),
+                             static_cast<std::int32_t>(t.z)};
+    }
+    return s;
+}
+
+TEST(scene3d_camera, every_motion_is_the_cinematic_cameras_fed_the_same_snapshots) {
+    for (const char* id : {"fixed", "orbit", "drift", "chase", "flyby", "both"}) {
+        scene_fixture f;
+        auto& d = f.d;
+        ASSERT_TRUE(d.take_set(*read_set(camera_set, "s.json")));
+        const auto* record = d.camera(d.camera_of(id));
+        ASSERT_NE(record, nullptr) << id;
+        // (Cut to at tick 20, as the tug flies: the camera begins there.)
+        fly_the_tug(d);
+        screens::cinematic_camera alone;
+        for (int t = 0; t < 400; ++t) {
+            if (t == 20) {
+                d.view(d.camera_of(id));
+                alone.reset(record->view, t, d.bodies().ticks_per_second());
+            }
+            d.settle();
+            if (t >= 20) {
+                d.bodies().step(d.tick());
+                alone.step(tug_snapshot(d, *record));
+                auto expected = alone.eye();
+                expected.viewer = 0;
+                ASSERT_EQ(d.eye(), expected) << id << " at " << t;
+                ASSERT_EQ(d.fov(), record->view.fov);
+            }
+            d.advance();
+        }
+    }
+}
+
+TEST(scene3d_camera, a_camera_of_the_world_orbits_back_to_its_start_and_one_looks_at_a_body) {
+    scene_fixture f;
+    auto& d = f.d;
+    ASSERT_TRUE(d.take_set(*read_set(camera_set, "s.json")));
+    fly_the_tug(d);
+    d.view(d.camera_of("world"));
+    d.settle();
+    const auto start = d.eye();
+    EXPECT_EQ(start.at, (wide::vec{0, -6000 * 256, 0})) << "the world's axes, from its middle";
+    // (45 degrees a second at 70 ticks a second: round in 8 seconds, 560 ticks.)
+    for (int t = 1; t <= 560; ++t) {
+        d.advance();
+        d.settle();
+        if (t == 280) {
+            EXPECT_NEAR(d.eye().at.y, 6000 * 256, 256) << "half way round, on the far side";
+        }
+    }
+    EXPECT_EQ(d.eye(), start);
+    // A camera that looks at a body keeps it in the middle as it flies.
+    d.view(d.camera_of("watch"));
+    for (int t = 0; t < 300; ++t) {
+        d.advance();
+        d.settle();
+        if (t % 50 != 0)
+            continue;
+        const auto tug = d.bodies().at(d.bodies().slot_of("tug"));
+        const auto eye = d.eye();
+        const auto seen =
+            wide::unrotate(eye.facing, {tug.x - eye.at.x, tug.y - eye.at.y, tug.z - eye.at.z});
+        EXPECT_GT(seen.y, 0) << "ahead of it";
+        EXPECT_LE(std::abs(seen.x), seen.y / 200) << t;
+        EXPECT_LE(std::abs(seen.z), seen.y / 200) << t;
+    }
+}
+
+TEST(scene3d_camera, a_cut_shows_the_new_camera_at_its_tick_and_starts_a_chase_at_rest) {
+    scene_fixture f;
+    auto& d = f.d;
+    ASSERT_TRUE(d.take_set(*read_set(camera_set, "s.json")));
+    fly_the_tug(d);
+    d.view(d.camera_of("chase"));
+    for (int t = 0; t < 150; ++t) {
+        d.settle();
+        d.advance();
+    }
+    // (The chase has fallen behind the tug as it sped up and turned.)
+    d.view(d.camera_of("fixed"));
+    d.settle();
+    const auto fixed_now = d.eye();
+    d.view(d.camera_of("chase"));
+    d.settle();
+    EXPECT_EQ(d.viewing(), d.camera_of("chase"));
+    EXPECT_EQ(d.eye(), fixed_now) << "cut to at this tick, from where the tug is: at rest, as the "
+                                     "fixed camera of the same place";
+    d.advance();
+    d.settle();
+    EXPECT_NE(d.eye(), fixed_now);
+}
+
+TEST(scene3d_camera, a_blend_goes_from_one_camera_to_the_other_both_moving) {
+    const auto run = [] {
+        scene_fixture f;
+        auto& d = f.d;
+        EXPECT_TRUE(d.take_set(*read_set(camera_set, "s.json")));
+        fly_the_tug(d);
+        d.view(d.camera_of("orbit"));
+        for (int t = 0; t < 10; ++t) {
+            d.settle();
+            d.advance();
+        }
+        // The two alone, for what the blend is between.
+        scene_fixture g;
+        EXPECT_TRUE(g.d.take_set(*read_set(camera_set, "s.json")));
+        scene_fixture h;
+        EXPECT_TRUE(h.d.take_set(*read_set(camera_set, "s.json")));
+        for (auto* other : {&g.d, &h.d}) {
+            fly_the_tug(*other);
+            other->view(other->camera_of("orbit"));
+            for (int t = 0; t < 10; ++t) {
+                other->settle();
+                other->advance();
+            }
+        }
+        h.d.view(h.d.camera_of("world"));
+        d.view(d.camera_of("world"), 40, ease::linear);
+        std::vector<wide::free_eye> eyes;
+        for (int t = 10; t <= 60; ++t) {
+            d.settle();
+            g.d.settle();
+            h.d.settle();
+            const auto from = g.d.eye(), to = h.d.eye();
+            if (t == 10) {
+                EXPECT_EQ(d.eye(), from) << "the blend begins at the camera shown";
+            }
+            if (t == 30) {
+                EXPECT_TRUE(d.blending());
+                EXPECT_EQ(d.eye().at.x, from.at.x + (to.at.x - from.at.x) / 2);
+                EXPECT_EQ(d.fov(), 70 + (40 - 70) / 2);
+            }
+            if (t >= 50) {
+                EXPECT_EQ(d.eye(), to) << t;
+                EXPECT_FALSE(d.blending());
+                EXPECT_EQ(d.fov(), 40);
+            }
+            eyes.push_back(d.eye());
+            d.advance();
+            g.d.advance();
+            h.d.advance();
+        }
+        return eyes;
+    };
+    EXPECT_EQ(run(), run());
+    // A blend begun during another starts from the eye shown then, and a cut ends a blend.
+    scene_fixture f;
+    auto& d = f.d;
+    ASSERT_TRUE(d.take_set(*read_set(camera_set, "s.json")));
+    d.view(d.camera_of("fixed"));
+    d.settle();
+    d.advance();
+    d.view(d.camera_of("world"), 100);
+    d.settle();
+    d.advance();
+    d.settle();
+    const auto between = d.eye();
+    d.advance();
+    d.view(d.camera_of("orbit"), 50);
+    d.settle();
+    EXPECT_EQ(d.eye(), between) << "from where the picture was";
+    d.advance();
+    d.view(d.camera_of("fixed"));
+    d.settle();
+    EXPECT_FALSE(d.blending());
+}
+
+TEST(scene3d_camera, a_shake_dies_away_and_each_camera_takes_its_own_share) {
+    scene_fixture f;
+    auto& d = f.d;
+    ASSERT_TRUE(d.take_set(*read_set(camera_set, "s.json")));
+    d.view(d.camera_of("fixed"));
+    d.settle();
+    const auto still = d.eye();
+    d.advance();
+    d.shake(200, 40);
+    EXPECT_EQ(d.blow(d.tick()), 200);
+    EXPECT_EQ(d.blow(d.tick() + 20), 100);
+    EXPECT_EQ(d.blow(d.tick() + 40), 0);
+    bool shaken = false;
+    for (int t = 0; t < 40; ++t) {
+        d.settle();
+        shaken = shaken || d.eye().facing != still.facing;
+        EXPECT_EQ(d.eye().at, still.at) << "the camera's aim shakes, not its place";
+        d.advance();
+    }
+    EXPECT_TRUE(shaken);
+    d.settle();
+    EXPECT_EQ(d.eye(), still);
+}
+
+TEST(scene3d_camera, keeps_a_camera_out_of_a_hull_the_body_it_is_of_passes_through) {
+    scene_fixture f;
+    auto& d = f.d;
+    ASSERT_TRUE(d.take_set(*read_set(R"({
+      "format": 1,
+      "bodies": [
+        {"id": "tug", "model": "ships:1", "owner": "player", "at": [0, -9000, 0]},
+        {"id": "station", "model": "ships:2", "at": [1500, 0, 0], "radius": 2000}
+      ],
+      "cameras": {"side": {"of": "tug", "at": [1500, 0, 0], "look_at": [0, 0, 0]}}
+    })",
+                                     "s.json")));
+    auto& w = d.bodies();
+    const int tug = w.slot_of("tug");
+    const auto station = w.at(w.slot_of("station"));
+    w.move(tug, {fine_place({0, 9000, 0})}, false, 200, ease::linear, false, 0);
+    bool kept = false;
+    for (int t = 0; t <= 200; ++t) {
+        d.settle();
+        const auto eye = d.eye();
+        const auto gap =
+            wide::length({eye.at.x - station.x, eye.at.y - station.y, eye.at.z - station.z});
+        ASSERT_GE(gap, 2000 * 256) << "at " << t;
+        // (Where the camera's place in the tug's axes is inside the station, it was moved.)
+        const auto tug_at = w.at(tug);
+        kept = kept || eye.at.x != static_cast<std::int32_t>(tug_at.x + 1500 * 256);
+        d.advance();
+    }
+    EXPECT_TRUE(kept);
+}
+
+TEST(scene3d_camera, a_camera_made_from_a_cinematic_view_takes_the_packs_view) {
+    screens::cinematic_view hero;
+    hero.id = "hero";
+    hero.at = {300, 200, 100};
+    hero.fov = 55;
+    hero.motion.kind = screens::cinematic_motion_kind::chase;
+    toys::rig rig;
+    director_setup s;
+    s.env = rig.env();
+    s.models = any_model();
+    s.cinematic = [&hero](std::string_view id) { return id == "hero" ? &hero : nullptr; };
+    director d(std::move(s));
+    const auto set = read_set(R"({"format": 1,
+      "bodies": [{"id": "tug", "model": "ships:1", "owner": "player"}],
+      "cameras": {"pack": {"cinematic": "hero", "of": "tug"}}})",
+                              "s.json");
+    ASSERT_TRUE(set) << set.error().message;
+    EXPECT_EQ(set->cameras[0].cinematic, "hero");
+    ASSERT_TRUE(d.take_set(*set));
+    const auto* made = d.camera(d.camera_of("pack"));
+    ASSERT_NE(made, nullptr);
+    EXPECT_EQ(made->view.fov, 55);
+    EXPECT_EQ(made->view.id, "pack");
+    EXPECT_EQ(made->view.motion.kind, screens::cinematic_motion_kind::chase);
+    // A view the game has not, and one that does not suit the camera (a chase of no body).
+    camera_record none;
+    none.id = "none";
+    none.cinematic = "bow";
+    const auto missing = d.add_camera(none);
+    ASSERT_FALSE(missing);
+    EXPECT_NE(missing.error().message.find("no view of the game's layouts/cinematic.json"),
+              std::string::npos);
+    camera_record loose;
+    loose.id = "loose";
+    loose.cinematic = "hero";
+    const auto wrong = d.add_camera(loose);
+    ASSERT_FALSE(wrong);
+    EXPECT_NE(wrong.error().message.find("it needs 'of'"), std::string::npos);
+}
+
+TEST(scene3d_camera, a_hull_is_its_models_boxes_where_the_game_gives_them) {
+    toys::rig rig;
+    director_setup s;
+    s.env = rig.env();
+    s.models = any_model();
+    s.hulls = [](const body_record& b, const found_model&) {
+        std::vector<starspeed::games::combat::hit_box> boxes;
+        if (b.id == "boxed") {
+            starspeed::games::combat::hit_box box;
+            box.x = -10, box.y = -20, box.z = -5, box.dx = 20, box.dy = 40, box.dz = 10;
+            boxes.push_back(box);
+        }
+        return boxes;
+    };
+    director d(std::move(s));
+    ASSERT_TRUE(d.bodies().add(body("boxed"), any_model(), 0));
+    ASSERT_TRUE(d.bodies().add(body("round"), any_model(), 0));
+    ASSERT_TRUE(d.bodies().add(body("shot", "none", body_kind::shot), any_model(), 0));
+    const auto& w = d.bodies();
+    ASSERT_NE(w.hull(w.slot_of("boxed")), nullptr);
+    EXPECT_EQ(w.hull(w.slot_of("boxed"))->boxes.size(), 1u);
+    EXPECT_EQ(w.hull(w.slot_of("round")), nullptr) << "the sphere of its radius";
+    EXPECT_TRUE(w.solid(w.slot_of("round")));
+    EXPECT_FALSE(w.solid(w.slot_of("shot"))) << "a camera is not kept out of a shot";
+    // A camera of one of them is kept out of the other two ships, and knows its own.
+    camera_record c;
+    c.id = "c";
+    c.of = "round";
+    std::vector<screens::camera_hull> hulls;
+    const auto snapshot = camera_snapshot_of(c, w, 0, 0, hulls);
+    ASSERT_EQ(snapshot.hulls.size(), 2u);
+    EXPECT_TRUE(std::ranges::count_if(snapshot.hulls, [](const auto& h) { return h.own; }) == 1);
+    // One of the world is moved out of nothing: it has no body to keep in sight.
+    c.of.clear();
+    EXPECT_TRUE(camera_snapshot_of(c, w, 0, 0, hulls).hulls.empty());
 }
 
 // ---- the screen -------------------------------------------------------------------------------
