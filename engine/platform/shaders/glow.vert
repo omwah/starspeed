@@ -1,19 +1,18 @@
 #version 450
 // One disc of a lamp's glow (render::gpu_glow), drawn on the layer the GPU drew the meshes of its
 // pass on: the square of pixels about the lamp's middle that the disc reaches, the pixels outside
-// the disc left out by glow.frag. It is drawn only where the lamp is in sight: where what the pass
-// drew at the middle's pixel is not nearer than the lamp itself there (its depth, within `slack`).
-// Elsewhere the square is put outside the target, and nothing is drawn.
+// the disc left out by glow.frag. It is drawn only where the lamp is in sight, as the painters
+// take it: where the pixel the pass left at the middle shows the lamp's own colour, within 4 a
+// channel (nothing else is drawn over the lamp there). Elsewhere the square is put outside the
+// target, and nothing is drawn.
 
 layout(location = 0) in ivec4 ring;  // x, y: the middle's pixel; z: the radius; w: the weight (256ths)
 layout(location = 1) in vec4 colour; // the lamp's colour
-layout(location = 2) in float depth; // the lamp's depth at the middle's pixel
 
-layout(set = 0, binding = 0) uniform sampler2D depths; // the depth the pass's meshes left
+layout(set = 0, binding = 0) uniform sampler2D colours; // the colours the pass's meshes left
 
 layout(set = 1, binding = 0) uniform target {
     ivec4 size; // the layer's width and height in pixels (x, y)
-    vec4 slack; // x: how much nearer than the lamp a depth may be and still be the lamp's
 };
 
 layout(location = 0) flat out ivec4 out_ring;
@@ -22,8 +21,9 @@ layout(location = 1) flat out vec4 out_colour;
 void main() {
     out_ring = ring;
     out_colour = colour;
-    const float held = texelFetch(depths, ring.xy, 0).r;
-    if (depth > held + slack.x) {
+    const ivec3 shown = ivec3(round(texelFetch(colours, ring.xy, 0).rgb * 255.0));
+    const ivec3 own = ivec3(round(colour.rgb * 255.0));
+    if (any(greaterThan(abs(shown - own), ivec3(4)))) {
         gl_Position = vec4(2.0, 2.0, 0.0, 1.0);
         return;
     }

@@ -363,31 +363,17 @@ void for_lamps(const mesh_model& model, const mesh_placement& place, const rende
     }
 }
 
-/// The depth of the plane of triangle `at` at the centre of pixel (`x`, `y`), as the GPU works out
-/// a triangle's depth across the picture (the middle's where the triangle is a line).
-float depth_at(const std::array<screen_point, 3>& at, int x, int y) {
-    const double px = x + 0.5, py = y + 0.5;
-    const auto& [a, b, c] = at;
-    const double area = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
-    if (area == 0 || !std::isfinite(area))
-        return static_cast<float>((a.depth + b.depth + c.depth) / 3);
-    const double wb = ((px - a.x) * (c.y - a.y) - (py - a.y) * (c.x - a.x)) / area;
-    const double wc = ((b.x - a.x) * (py - a.y) - (b.y - a.y) * (px - a.x)) / area;
-    return static_cast<float>(a.depth + wb * (b.depth - a.depth) + wc * (c.depth - a.depth));
-}
-
 /// The glows of `model`'s lamps placed so, for a GPU to draw (see `add_glows`; whether each is in
-/// sight is left to the GPU, by the depth at its middle).
+/// sight is left to the GPU, by the colour at its middle, as `add_glows` takes it).
 void glows_for_gpu(const mesh_model& model, const mesh_placement& place, const render::rect& cut,
                    std::vector<render::gpu_glow>& out) {
     for_lamps(model, place, cut,
               [&](const std::array<std::uint8_t, 3>& colour, int cx, int cy, double size,
-                  const std::array<screen_point, 3>& at) {
+                  const std::array<screen_point, 3>&) {
                   render::gpu_glow g;
                   g.x = cx, g.y = cy;
                   g.size = std::max(2, static_cast<int>(std::lround(size)));
                   g.colour = colour;
-                  g.depth = depth_at(at, cx, cy);
                   out.push_back(g);
               });
 }

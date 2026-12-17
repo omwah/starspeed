@@ -3,10 +3,13 @@
 // through each run (so that the rows it keeps from the frame before are tested with it), and
 // compared with the software executor's picture pixel by pixel: byte for byte, but on the pixels
 // the GPU's blending laid a waiting colour on, which may differ by 2 a channel. The pictures:
-// every screen the walk makes, a few ticks in, for The Long Ebb and both example packs; The Long
-// Ebb's practice fight with the cinematic view, the chart and the engine room opened from it (a
-// picture every other tick, with meshes, things drawn over them and soft letters waiting on what
-// is under them); and the example packs' recordings (a picture every 8th tick of the first 1000).
+// every screen the walk makes, a few ticks in, for The Long Ebb (its first 3D scene opening over
+// the chart) and both example packs; the 3D scenes of the flyby and of The Long Ebb's ark at
+// Harbour, played to their ends, their fades in and out with them; The Long Ebb's practice fight
+// with the cinematic view, the chart and the engine room opened from it (a picture every other
+// tick, with meshes, things drawn over them and soft letters waiting on what is under them); and
+// the example packs' recordings (a picture every 8th tick of the first 1000).
+#include "formats/modern/png.h"
 #include "games/common/screens/burst_effects.h"
 #include "games/common/screens/hit_effects.h"
 #include "games/common/screens/screens.h"
@@ -17,6 +20,8 @@
 #include <algorithm>
 #include <array>
 #include <cstdio>
+#include <cstdlib>
+#include <fstream>
 
 namespace {
 
@@ -85,6 +90,7 @@ protected:
             ++tally.pictures;
             // (Read before the executor may draw the passes on the layer.)
             const auto glows = meshes_on_gpu ? test::glow_pixels(f) : std::vector<std::uint32_t>{};
+            const auto discs = meshes_on_gpu ? test::glow_discs(f) : std::vector<std::uint8_t>{};
             const auto brushed = test::brush_pixels(f);
             const auto made = g->make(f);
             if (made.pixels.empty()) {
@@ -101,13 +107,14 @@ protected:
             tally.light.made += light.made;
             tally.light.truth += light.truth;
             // (Byte for byte but on the pixels the GPU blended a colour on, those within 2; and
-            // where it drew the glows, those and the colours within 3.)
+            // where it drew the glows, those and the colours within 3, or one a disc of the glows
+            // laid on the pixel where more: lamps of many triangles, far off, lay many there.)
             auto loose = g->executor().sent().blended_at;
             loose.insert(loose.end(), glows.begin(), glows.end());
             // (The brushes' pixels are not compared here: the GPU draws them at their finer places.
             // Every other pixel is.)
-            const auto d =
-                test::compare_frame_pictures(made, truth, loose, meshes_on_gpu ? 3 : 2, brushed);
+            const auto d = test::compare_frame_pictures(made, truth, loose, meshes_on_gpu ? 3 : 2,
+                                                        brushed, discs);
             if (!d.same_size) {
                 tally.note(c.log.where + ": the sizes differ");
                 return;
@@ -117,8 +124,10 @@ protected:
             tally.exact += d.inexact == 0 && d.worst_blended == 0 ? 1 : 0;
             tally.worst = std::max(tally.worst, d.worst_blended);
             tally.beyond += d.beyond;
-            if (!d.ok())
+            if (!d.ok()) {
                 tally.note(c.log.where + ": " + d.told());
+                keep_pictures(c.log.where, made, truth);
+            }
         };
     }
 
@@ -135,6 +144,25 @@ protected:
             static_cast<double>(tally.light.made) / static_cast<double>(tally.light.truth);
         EXPECT_GT(ratio, 0.8);
         EXPECT_LT(ratio, 1.3);
+    }
+
+    /// Where STARSPEED_GPU_FRAMES_KEEP names a folder, a picture that differs is written to it,
+    /// the GPU's and the software executor's (`<n>_<where>_gpu.png`, `..._software.png`).
+    static void keep_pictures(const std::string& where, const content::image& made,
+                              const content::image& truth) {
+        const char* folder = std::getenv("STARSPEED_GPU_FRAMES_KEEP");
+        if (!folder || !*folder)
+            return;
+        static int kept = 0;
+        std::string name = where;
+        std::ranges::replace_if(name, [](char ch) { return ch == '/' || ch == ' '; }, '_');
+        const auto base = std::string(folder) + "/" + std::to_string(kept++) + "_" + name;
+        for (const auto& [picture, which] :
+             {std::pair{&made, "_gpu.png"}, {&truth, "_software.png"}})
+            if (const auto png = formats::encode_png(*picture))
+                std::ofstream(base + which, std::ios::binary)
+                    .write(reinterpret_cast<const char*>(png->data()),
+                           static_cast<std::streamsize>(png->size()));
     }
 
     void report(const char* what) const {
@@ -160,9 +188,8 @@ protected:
 TEST_F(long_ebb_gpu_frames, every_screen_the_walk_makes_comes_out_on_the_gpu) {
     SKIP_WITHOUT_LARGE_FILES();
     checked_run c("gpu_frames_walk", game_dir);
-    // (The screens the walk makes, alone: the game's own scene, asked for as the walk's game
-    // begins, would be opened over the first of them.)
-    c.run.own_scenes = false;
+    // (The game's own scene, asked for as the walk's game begins, opens over the first of them,
+    // the chart, fading in.)
     check_on_gpu(c);
     ASSERT_TRUE(c.run.start());
     walk_and_draw(c);
@@ -171,6 +198,64 @@ TEST_F(long_ebb_gpu_frames, every_screen_the_walk_makes_comes_out_on_the_gpu) {
     EXPECT_TRUE(c.log.differences.empty()) << c.differences();
     report("The Long Ebb's screens");
     expect_brushes(1);
+}
+
+namespace {
+
+/// Plays the 3D scene `name` alone (as `--scene3d` plays it, with `arguments`), drawn at every
+/// `step`th tick and at each tick of its first `fading` (its fade in); the pictures drawn.
+int play_scene_and_draw(checked_run& c, const char* name, const char* arguments, int step,
+                        int fading) {
+    std::string why;
+    auto scene = c.run.game->make_scene3d(name, arguments, why);
+    EXPECT_NE(scene, nullptr) << name << ": " << why;
+    if (!scene)
+        return 0;
+    auto& session = *c.run.session;
+    auto& stack = session.screens();
+    while (!stack.empty())
+        stack.pop();
+    stack.push(std::move(scene));
+    int drawn = 0;
+    for (int tick = 0; tick < 3000 && !stack.empty(); ++tick) {
+        if (!session.tick() || stack.empty())
+            break;
+        if (tick % step == 0 || tick < fading) {
+            c.log.where = std::string(name) + " tick " + std::to_string(tick);
+            session.draw();
+            ++drawn;
+        }
+    }
+    EXPECT_TRUE(stack.empty()) << name << " did not end in 3000 ticks";
+    return drawn;
+}
+
+} // namespace
+
+TEST_F(long_ebb_gpu_frames, the_3d_scenes_come_out_on_the_gpu) {
+    // The flyby of tests/fixtures/scene3d (cameras, the cockpits' panels, a craft's, words, a
+    // shake, its fades in and out) and The Long Ebb's own first scene (the ark at Harbour, its
+    // bodies, fading in and out), each played to its end, with the software painter and with the
+    // GPU painter whose layers the executor draws (as a pack game plays on the GPU). A fade is a
+    // layer of its own over the frame, of pixels laid on at once: the GPU shows it as the software
+    // executor does.
+    SKIP_WITHOUT_LARGE_FILES();
+    int pictures = 0;
+    for (const bool meshes_on_gpu : {false, true}) {
+        SCOPED_TRACE(meshes_on_gpu ? "the GPU painter" : "the software painter");
+        checked_run c(meshes_on_gpu ? "gpu_frames_scenes_meshes" : "gpu_frames_scenes", game_dir);
+        c.run.more_mods.push_back(flyby_mod());
+        check_on_gpu(c, meshes_on_gpu);
+        ASSERT_TRUE(c.run.start());
+        pictures += play_scene_and_draw(c, "flyby", R"({"title": "AGAIN"})", 15, 12);
+        pictures += play_scene_and_draw(c, "ark_at_harbour", "{}", 30, 12);
+        EXPECT_TRUE(c.log.differences.empty()) << c.differences();
+    }
+    EXPECT_EQ(tally.pictures, pictures);
+    EXPECT_GT(tally.pictures, 200);
+    EXPECT_GT(tally.drawn, 0);
+    EXPECT_TRUE(tally.trouble.empty()) << tally.told();
+    report("the 3D scenes");
 }
 
 TEST_F(long_ebb_gpu_frames, the_example_packs_screens_come_out_on_the_gpu) {

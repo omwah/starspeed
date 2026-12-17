@@ -51,9 +51,13 @@ public:
     void start(int width, int height);
     int width() const { return picture_.width; }
     int height() const { return picture_.height; }
-    /// Its pixels as they are now, for a painter that draws on them at once (null when it has
-    /// none).
+    /// Its pixels as they are now, for a painter's passes to draw on (null when it has none). A
+    /// painter given the layer draws only through passes: what is written here at once is not
+    /// seen by a GPU that draws the layer itself (`all_on_gpu`); use `fill` for that.
     std::uint8_t* pixels() { return picture_.pixels.empty() ? nullptr : picture_.pixels.data(); }
+    /// Lays one colour, `rgba` with its alpha, on every pixel at once (a fade over the frame):
+    /// the layer is then no longer one a GPU may draw from its passes alone.
+    void fill(const std::array<std::uint8_t, 4>& rgba);
 
     /// Adds a pass, to be drawn after those added before it.
     void add(pass p) { passes_.push_back(std::move(p)); }

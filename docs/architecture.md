@@ -214,13 +214,14 @@ pixels before. Then the executor records, in the frame's own command buffer, eac
 layer's size with the painters' pipeline (`sdl_gpu_surface::record_draws`), with a depth of the pass's own (D32 where
 the device has it, else D16) and the pass's scissor, a pixel drawn laid over what the passes before drew; then the
 pass's glows: for each lamp triangle the painter placed, three discs about its middle laid on in its colour by the
-GPU's blending (glow.vert and glow.frag, the same sizes and weights as the painters' glows), drawn where the depth the
-pass left at the middle is not nearer than the lamp's own there; and the compose pass reads that target where it read
+GPU's blending (glow.vert and glow.frag, the same sizes and weights as the painters' glows), drawn where the pixel the
+pass left at the middle shows the lamp's own colour (within 4 a channel, as the painters take it; the glows read a copy
+of the pass's colours made before them); and the compose pass reads that target where it read
 the layer sent. Nothing is waited for or read back, and no picture of the layer is made on the processor. The passes
 stay on the layer: if the renderer later makes that frame whole (a palette change with colours waiting, a read of the
 page) it draws them as before, through the read back. A layer with a pass drawn on the processor alone (the mask a
-body's fade cuts into it, the software painter's), or one with glows where the device cannot read a depth texture,
-is drawn as before: its passes drawn on the processor and through the GPU's read back (`render::draw_layer_passes`)
+body's fade cuts into it, the software painter's; or pixels laid on it at once, as a 3D scene's fade lays its colour
+with `mesh_layer::fill`) is drawn as before: its passes drawn on the processor and through the GPU's read back (`render::draw_layer_passes`)
 and the layer sent as a plane. A screen that reads the page (a dissolve's snapshot) makes the renderer make the frame
 whole in software first, as it always does; the description is then a frame without a layer. Where the executor does
 not make a frame, the layer's passes are drawn when it is presented, whatever becomes of it after
@@ -239,10 +240,10 @@ pixel byte for byte); the GPU lays only those within the over planes' rows (`ove
 software executor lays every one, which is the same picture while the renderer's rows take in every such colour, as the
 two-plane renderer's do; a whole RGBA picture is shown as opaque, its alpha not used; and where the executor draws
 the layer of meshes, the glows: each disc is blended by the GPU, which rounds where the processor drops the fraction,
-so a pixel may differ by up to 3 in a channel (the tests hold the glows' pixels to that, and the meshes' pixels byte
-for byte), and whether a lamp is in sight is taken from the depth at its middle where the painters take it from the
-colour there (the same but where something of the lamp's own colour lies over it, an earlier glow has tinted the
-lamp's middle, or a lamp is smaller than a pixel). A pixel a pass draws fully clear (a texture's clear texel) also
+so a pixel may differ by up to one in a channel for each disc laid on it, 3 for a lamp of one triangle and more where a
+lamp of many triangles is far off (the tests hold the glows' pixels to that, and the meshes' pixels byte for byte), and whether a lamp is in sight is taken from the colour its pass left at its middle, where the painters
+take it from the colour there once the glows laid before it are on (the same but where an earlier glow has tinted the
+lamp's middle). A pixel a pass draws fully clear (a texture's clear texel) also
 covers what an earlier pass drew there, where the read back left that pixel as it was.
 
 The world's brushes are drawn by the executor too, where the renderer keeps them (it does while it keeps layers for

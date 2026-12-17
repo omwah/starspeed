@@ -54,17 +54,15 @@ struct brush_block {
 /// What glow.vert is given with a pass's glows.
 struct glow_block {
     std::int32_t size[4]; ///< the layer's width and height
-    float slack[4];       ///< how much nearer than a lamp a depth may be and still be the lamp's
 };
-static_assert(sizeof(glow_block) == 32);
+static_assert(sizeof(glow_block) == 16);
 
 /// One disc of a glow, as glow.vert takes it (an instance).
 struct glow_ring {
     std::int32_t ring[4]; ///< the middle's pixel, the radius, the weight in 256ths
     std::uint8_t rgba[4]; ///< the lamp's colour
-    float depth;          ///< the lamp's depth at the middle's pixel
 };
-static_assert(sizeof(glow_ring) == 24);
+static_assert(sizeof(glow_ring) == 20);
 
 /// What blend.vert is given: the picture's size.
 struct size_block {
@@ -187,14 +185,13 @@ SDL_GPUGraphicsPipeline* make_glow_pipeline(SDL_GPUDevice* device, SDL_GPUShader
     buffer.slot = 0;
     buffer.pitch = sizeof(glow_ring);
     buffer.input_rate = SDL_GPU_VERTEXINPUTRATE_INSTANCE;
-    SDL_GPUVertexAttribute attributes[3]{};
+    SDL_GPUVertexAttribute attributes[2]{};
     attributes[0] = {0, 0, SDL_GPU_VERTEXELEMENTFORMAT_INT4, offsetof(glow_ring, ring)};
     attributes[1] = {1, 0, SDL_GPU_VERTEXELEMENTFORMAT_UBYTE4_NORM, offsetof(glow_ring, rgba)};
-    attributes[2] = {2, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT, offsetof(glow_ring, depth)};
     pipe.vertex_input_state.vertex_buffer_descriptions = &buffer;
     pipe.vertex_input_state.num_vertex_buffers = 1;
     pipe.vertex_input_state.vertex_attributes = attributes;
-    pipe.vertex_input_state.num_vertex_attributes = 3;
+    pipe.vertex_input_state.num_vertex_attributes = 2;
     pipe.primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
     pipe.rasterizer_state.fill_mode = SDL_GPU_FILLMODE_FILL;
     pipe.rasterizer_state.cull_mode = SDL_GPU_CULLMODE_NONE;
@@ -365,10 +362,6 @@ gpu_frame_executor::create(SDL_GPUDevice* device, SDL_GPUTextureFormat target,
     if (!e->palettes_)
         return std::unexpected(failed("the palettes' texture"));
     e->meshes_ = meshes;
-    if (meshes)
-        e->depth_read_ = SDL_GPUTextureSupportsFormat(
-            device, meshes->depth_format(), SDL_GPU_TEXTURETYPE_2D,
-            SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER);
     // (The layer drawn here is bound for compose.frag whether or not a frame has one.)
     if (auto made = e->size_layer(1, 1); !made)
         return std::unexpected(made.error());
@@ -386,7 +379,7 @@ gpu_frame_executor::~gpu_frame_executor() {
     for (auto* s : {nearest_, linear_})
         if (s)
             SDL_ReleaseGPUSampler(device_, s);
-    for (auto* t : {palettes_, overlay_texture_, layer_, layer_depth_})
+    for (auto* t : {palettes_, overlay_texture_, layer_, layer_depth_, layer_colours_})
         if (t)
             SDL_ReleaseGPUTexture(device_, t);
     if (transfer_)
@@ -570,9 +563,9 @@ core::result<void> gpu_frame_executor::draw_strokes(SDL_GPUCommandBuffer* cmd,
 }
 
 core::result<void> gpu_frame_executor::size_layer(int width, int height) {
-    if (width == layer_w_ && height == layer_h_ && layer_ && layer_depth_)
+    if (width == layer_w_ && height == layer_h_ && layer_ && layer_depth_ && layer_colours_)
         return {};
-    for (auto** t : {&layer_, &layer_depth_}) {
+    for (auto** t : {&layer_, &layer_depth_, &layer_colours_}) {
         if (*t)
             SDL_ReleaseGPUTexture(device_, *t);
         *t = nullptr;
@@ -581,14 +574,15 @@ core::result<void> gpu_frame_executor::size_layer(int width, int height) {
     layer_ = make_texture(device_, SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM,
                           SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER, width,
                           height);
-    // (Its depth only where the painters' GPU is here to draw with it.)
-    if (layer_ && meshes_)
-        layer_depth_ = make_texture(
-            device_, meshes_->depth_format(),
-            SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET |
-                (depth_read_ ? SDL_GPU_TEXTUREUSAGE_SAMPLER : SDL_GPUTextureUsageFlags{0}),
-            width, height);
-    if (!layer_ || (meshes_ && !layer_depth_))
+    // (Its depth, and the copy of its colours the glows read, only where the painters' GPU is
+    // here to draw with it.)
+    if (layer_ && meshes_) {
+        layer_depth_ = make_texture(device_, meshes_->depth_format(),
+                                    SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET, width, height);
+        layer_colours_ = make_texture(device_, SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM,
+                                      SDL_GPU_TEXTUREUSAGE_SAMPLER, width, height);
+    }
+    if (!layer_ || (meshes_ && (!layer_depth_ || !layer_colours_)))
         return std::unexpected(failed("the layer's targets"));
     layer_w_ = width;
     layer_h_ = height;
@@ -602,15 +596,9 @@ bool gpu_frame_executor::draws_layer(const render::mesh_layer& layer) const {
     // (Passes of indices and of colours are not drawn on one layer here: compose reads the whole
     // layer one way.)
     const auto passes = layer.passes();
-    if (!passes.empty() && std::ranges::any_of(passes, [&](const render::mesh_layer::pass& p) {
-            return p.indices != passes.front().indices;
-        }))
-        return false;
-    // (A glow is drawn where the depth at its lamp's middle says it is in sight: without a depth
-    // a shader can read, the layer is drawn on the processor.)
-    return depth_read_ ||
-           std::ranges::all_of(layer.passes(),
-                               [](const render::mesh_layer::pass& p) { return p.glows.empty(); });
+    return passes.empty() || std::ranges::none_of(passes, [&](const render::mesh_layer::pass& p) {
+               return p.indices != passes.front().indices;
+           });
 }
 
 core::result<void> gpu_frame_executor::draw_layer(SDL_GPUCommandBuffer* cmd,
@@ -618,11 +606,6 @@ core::result<void> gpu_frame_executor::draw_layer(SDL_GPUCommandBuffer* cmd,
     const int width = layer.width(), height = layer.height();
     if (auto sized = size_layer(width, height); !sized)
         return sized;
-    // (How much nearer than a lamp the depth at its middle may be and still be the lamp's: the
-    // lamp's depth is worked out on the processor, the depth kept by the GPU, a little apart; D16
-    // keeps 65,535 steps.)
-    const float slack =
-        meshes_->depth_format() == SDL_GPU_TEXTUREFORMAT_D16_UNORM ? 3.0f / 65535.0f : 1.0e-5f;
     std::uint32_t rings_from = 0;
     bool first = true;
     const auto passes = layer.passes();
@@ -655,6 +638,22 @@ core::result<void> gpu_frame_executor::draw_layer(SDL_GPUCommandBuffer* cmd,
             continue;
         const SDL_Rect cut = held_to(p.scissor, width, height);
         if (cut.w > 0 && cut.h > 0) {
+            // The colours the pass left, inside its scissor, where the glows read them: a lamp is
+            // in sight where the pixel at its middle shows its own colour, as the painters take it.
+            SDL_GPUCopyPass* copy = SDL_BeginGPUCopyPass(cmd);
+            if (!copy)
+                return std::unexpected(failed("the copy of the layer's colours"));
+            const auto at = [&](SDL_GPUTexture* texture) {
+                SDL_GPUTextureLocation l{};
+                l.texture = texture;
+                l.x = static_cast<std::uint32_t>(cut.x);
+                l.y = static_cast<std::uint32_t>(cut.y);
+                return l;
+            };
+            const auto from = at(layer_), to = at(layer_colours_);
+            SDL_CopyGPUTextureToTexture(copy, &from, &to, static_cast<std::uint32_t>(cut.w),
+                                        static_cast<std::uint32_t>(cut.h), 1, false);
+            SDL_EndGPUCopyPass(copy);
             // The pass's glows: their colour laid on, then the layer made opaque under them.
             colour.load_op = SDL_GPU_LOADOP_LOAD;
             SDL_GPURenderPass* glowing = SDL_BeginGPURenderPass(cmd, &colour, 1, nullptr);
@@ -663,12 +662,12 @@ core::result<void> gpu_frame_executor::draw_layer(SDL_GPUCommandBuffer* cmd,
             SDL_SetGPUScissor(glowing, &cut);
             const SDL_GPUBufferBinding buffer{
                 glow_buffer_, rings_from * static_cast<std::uint32_t>(sizeof(glow_ring))};
-            const SDL_GPUTextureSamplerBinding depths{layer_depth_, nearest_};
-            const glow_block block{{width, height, 0, 0}, {slack, 0, 0, 0}};
+            const SDL_GPUTextureSamplerBinding colours{layer_colours_, nearest_};
+            const glow_block block{{width, height, 0, 0}};
             for (const bool alpha : {false, true}) {
                 SDL_BindGPUGraphicsPipeline(glowing, alpha ? glow_alpha_ : glow_colour_);
                 SDL_BindGPUVertexBuffers(glowing, 0, &buffer, 1);
-                SDL_BindGPUVertexSamplers(glowing, 0, &depths, 1);
+                SDL_BindGPUVertexSamplers(glowing, 0, &colours, 1);
                 SDL_PushGPUVertexUniformData(cmd, 0, &block, sizeof block);
                 const std::int32_t mode[4] = {alpha ? 1 : 0, 0, 0, 0};
                 SDL_PushGPUFragmentUniformData(cmd, 0, mode, sizeof mode);
@@ -882,8 +881,7 @@ core::result<void> gpu_frame_executor::compose(SDL_GPUCommandBuffer* cmd,
                 for (std::size_t r = 0; r < render::glow_weight.size(); ++r)
                     rings.push_back({{g.x, g.y, std::max(1, g.size * render::glow_reach[r] / 4),
                                       render::glow_weight[r]},
-                                     {g.colour[0], g.colour[1], g.colour[2], 255},
-                                     g.depth});
+                                     {g.colour[0], g.colour[1], g.colour[2], 255}});
         }
         sent_.layer_drawn = true;
         sent_.glow_rings = rings.size();

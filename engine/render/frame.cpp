@@ -78,6 +78,13 @@ const content::image& mesh_layer::picture() {
     return picture_;
 }
 
+void mesh_layer::fill(const std::array<std::uint8_t, 4>& rgba) {
+    for (std::size_t i = 0; i + 3 < picture_.pixels.size(); i += 4)
+        std::memcpy(&picture_.pixels[i], rgba.data(), 4);
+    if (!picture_.pixels.empty())
+        painted_ = true;
+}
+
 bool mesh_layer::all_on_gpu() const {
     return !painted_ && std::ranges::all_of(passes_, [](const pass& p) { return p.on_gpu; });
 }

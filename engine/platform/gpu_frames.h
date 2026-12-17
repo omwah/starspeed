@@ -92,13 +92,14 @@ public:
     /// each pass's draws with a depth of the pass's own (D32 where the device has it, else D16),
     /// only inside the pass's scissor, a pixel drawn laid over what the passes before drew, then
     /// the pass's glows: each lamp's discs laid on in the lamp's colour by the GPU's blending,
-    /// where the depth the pass left at the lamp's middle is not nearer than the lamp's own. A
+    /// where the pixel the pass left at the lamp's middle shows the lamp's own colour (within 4
+    /// a channel, as the painters take it). A
     /// layer whose passes draw palette indices (`mesh_layer::pass::indices`: the original games'
     /// models) has each pixel drawn looked up in the palette the layer was put in under; a layer
     /// with passes of both kinds is drawn on the processor. Its
     /// passes are not drawn on the processor, and are left on the layer. Otherwise (a pass drawn
-    /// only on the processor, as the software painter's or the mask a body's fade cuts; no GPU;
-    /// glows where the depth cannot be read) the passes are drawn first where they are not yet
+    /// only on the processor, as the software painter's or the mask a body's fade cuts; no GPU)
+    /// the passes are drawn first where they are not yet
     /// (`render::draw_layer_passes`: the GPU's through its read back) and the layer is sent as a
     /// plane.
     ///
@@ -173,9 +174,10 @@ private:
     SDL_GPUGraphicsPipeline* glow_alpha_ = nullptr;
     SDL_GPUGraphicsPipeline* brush_ = nullptr;
     sdl_gpu_surface* meshes_ = nullptr; ///< the painters' GPU, or null
-    bool depth_read_ = false;           ///< its depth format can be read back by a shader
     SDL_GPUTexture* layer_ = nullptr;   ///< the layer drawn here (at least 1 x 1, for binding)
     SDL_GPUTexture* layer_depth_ = nullptr;
+    /// The layer's colours as a pass left them, before its glows, for glow.vert to read.
+    SDL_GPUTexture* layer_colours_ = nullptr;
     int layer_w_ = 0, layer_h_ = 0;
     SDL_GPUBuffer* glow_buffer_ = nullptr;
     std::uint32_t glow_size_ = 0;

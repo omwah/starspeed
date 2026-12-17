@@ -83,6 +83,8 @@ inline picture_difference compare_pictures(const content::image& a, const conten
 /// the pixels the GPU laid a waiting colour on (its blending rounds as it does) each channel may
 /// differ by the tolerance; every other pixel, the layer's included, must be the same byte for
 /// byte, alpha too.
+/// Where `discs` is given (see `glow_discs`), a pixel of the glows may differ by as many as the
+/// discs laid on it, where that is more than the tolerance: each disc's blend rounds on its own.
 struct frame_difference {
     bool same_size = true;
     std::size_t inexact = 0;  ///< pixels the GPU blended nothing on that differ at all
@@ -108,7 +110,8 @@ inline frame_difference compare_frame_pictures(const content::image& made,
                                                const content::image& truth,
                                                const std::vector<std::uint32_t>& blended_at,
                                                int tolerance = 2,
-                                               const std::vector<std::uint32_t>& brushed_at = {}) {
+                                               const std::vector<std::uint32_t>& brushed_at = {},
+                                               const std::vector<std::uint8_t>& discs = {}) {
     frame_difference d;
     if (made.width != truth.width || made.height != truth.height ||
         made.pixels.size() != truth.pixels.size() || made.pixels.size() % 4 != 0) {
@@ -133,7 +136,8 @@ inline frame_difference compare_frame_pictures(const content::image& made,
         } else if (masked[i]) {
             ++d.blended;
             d.worst_blended = std::max(d.worst_blended, most);
-            if (most > tolerance)
+            // (Where `discs` counts the glows' discs laid on a pixel, it may differ by one a disc.)
+            if (most > std::max(tolerance, i < discs.size() ? int{discs[i]} : 0))
                 ++d.beyond;
         } else if (most != 0) {
             if (d.inexact++ == 0)
@@ -171,6 +175,39 @@ inline std::vector<std::uint32_t> glow_pixels(const render::frame& f) {
                     out.push_back(static_cast<std::uint32_t>(py * f.width + px));
                 }
         }
+    return out;
+}
+
+/// How many discs of the glows of `f`'s layer a GPU may lay on each pixel (row-major, of a picture
+/// `f.width` across): each glow's discs, inside its pass's scissor, where the layer lands on the
+/// picture (at most 255). Read before the passes are drawn on the layer.
+inline std::vector<std::uint8_t> glow_discs(const render::frame& f) {
+    std::vector<std::uint8_t> out;
+    if (!f.meshes || f.width <= 0 || f.height <= 0)
+        return out;
+    out.assign(static_cast<std::size_t>(f.width) * static_cast<std::size_t>(f.height), 0);
+    const auto& at = f.meshes_at;
+    for (const auto& pass : f.meshes->passes())
+        for (const auto& g : pass.glows)
+            for (const int reach : render::glow_reach) {
+                const int r = std::max(1, g.size * reach / 4);
+                for (int y = g.y - r; y <= g.y + r; ++y)
+                    for (int x = g.x - r; x <= g.x + r; ++x) {
+                        if ((x - g.x) * (x - g.x) + (y - g.y) * (y - g.y) > r * r ||
+                            x < pass.scissor.x || y < pass.scissor.y ||
+                            x >= pass.scissor.x + pass.scissor.w ||
+                            y >= pass.scissor.y + pass.scissor.h || x < at.from_x ||
+                            y < at.from_y || x >= at.from_x + at.w || y >= at.from_y + at.h)
+                            continue;
+                        const int px = x - at.from_x + at.x, py = y - at.from_y + at.y;
+                        if (px < 0 || py < 0 || px >= f.width || py >= f.height)
+                            continue;
+                        auto& n =
+                            out[static_cast<std::size_t>(py) * static_cast<std::size_t>(f.width) +
+                                static_cast<std::size_t>(px)];
+                        n = static_cast<std::uint8_t>(std::min(255, n + 1));
+                    }
+            }
     return out;
 }
 

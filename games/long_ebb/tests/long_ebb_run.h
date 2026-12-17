@@ -292,6 +292,18 @@ inline ext::found_mod script_mod(const std::filesystem::path& root, const std::s
     return mod;
 }
 
+/// The flyby's mod of tests/fixtures/scene3d (3D scenes made of the game's own models), as the
+/// launcher finds it there: for a test to add to `long_ebb_run::more_mods`.
+inline ext::found_mod flyby_mod() {
+    ext::found_mod mod;
+    mod.manifest.id = "scene3d-flyby";
+    mod.manifest.kind = ext::mod_kind::lua;
+    mod.manifest.api = 1;
+    mod.manifest.experimental = true;
+    mod.dir = std::filesystem::path(STARSPEED_SOURCE_DIR) / "tests/fixtures/scene3d/flyby";
+    return mod;
+}
+
 /// Takes the mark on the target out of the cockpit's layout, before the game is started: for a
 /// test that counts what the view shows of the ships and what happens to them.
 inline void without_target_mark(long_ebb_run& run) {

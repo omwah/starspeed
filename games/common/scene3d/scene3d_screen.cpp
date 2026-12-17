@@ -1433,12 +1433,10 @@ void screen::draw(ui::screen_context& ctx) {
         // (A layer of its own, laid over the whole frame as it stands: the meshes' too.)
         const int per_unit = std::max(1, assets_.presentation->pixels_per_unit(l.space));
         fade_layer_.start(across * per_unit, down * per_unit);
+        // (Laid on with `fill`, so that a GPU drawing the frame takes these pixels as they are:
+        // the layer has no passes for it to draw.)
         const auto alpha = static_cast<std::uint8_t>(std::min(255, amount * 255 / 256));
-        if (auto* pixel = fade_layer_.pixels())
-            for (std::size_t i = 0, n = static_cast<std::size_t>(fade_layer_.width()) *
-                                        static_cast<std::size_t>(fade_layer_.height());
-                 i < n; ++i, pixel += 4)
-                pixel[0] = toward.r, pixel[1] = toward.g, pixel[2] = toward.b, pixel[3] = alpha;
+        fade_layer_.fill({toward.r, toward.g, toward.b, alpha});
         const core::stage_scope blending(core::stage::layer_blend);
         r.place_layer({}, 0, 0, across, down, fade_layer_);
         return;

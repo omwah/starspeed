@@ -29,17 +29,6 @@
 namespace long_ebb_tests {
 namespace {
 
-/// The flyby's mod, as the launcher finds it in tests/fixtures/scene3d.
-ext::found_mod flyby_mod() {
-    ext::found_mod mod;
-    mod.manifest.id = "scene3d-flyby";
-    mod.manifest.kind = ext::mod_kind::lua;
-    mod.manifest.api = 1;
-    mod.manifest.experimental = true;
-    mod.dir = std::filesystem::path(STARSPEED_SOURCE_DIR) / "tests/fixtures/scene3d/flyby";
-    return mod;
-}
-
 /// Hears the scenes begin and end, and has a scene of its own that counts its ticks until it is
 /// skipped (and asks for a screen as it plays, and for the flyby as it is skipped).
 constexpr const char* listener_source = R"(
