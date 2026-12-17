@@ -65,6 +65,7 @@ int launch(const fs::path& pack, const std::string& options, std::string& out) {
                           " > " + quoted(work / "out.txt") + " 2>&1";
 #ifdef _WIN32
     command = "\"" + command + "\"";
+
 #endif
     const int status = std::system(command.c_str());
     out = text_of(work / "out.txt");
@@ -72,6 +73,7 @@ int launch(const fs::path& pack, const std::string& options, std::string& out) {
     return status;
 #else
     return WIFEXITED(status) ? WEXITSTATUS(status) : -1;
+
 #endif
 }
 
@@ -267,11 +269,21 @@ ss.scene3d("broken", { set = "seen" }, function(s, args)
   s.wait(2)
   s.body("nobody")
 end)
+ss.scene3d("bound", { set = "journey" }, function(s, args) s.wait(5) end)
+ss.scene3d("here", { set = "at_ship" }, function(s, args) s.wait(5) end)
 ss.scene3d("endless", { set = "seen", skip = "none" }, function(s, args)
   while true do s.wait(1000) end
 end)
 )";
-    const auto mods = scene_mods("all", lua, {{"seen", seen}, {"dark", dark}});
+    // (Sets in the system the journey is bound for and the one the ship is at: the walk's game has
+    // no journey, and it plays them at each system of its cluster.)
+    const std::string journey = R"({"format": 1, "system": {"at": "bound"},
+      "bodies": [{"id": "tug", "model": "ships:tug", "owner": "player", "at": "sys.arrival"}],
+      "cameras": {"wide": {"at": [-3000, -16000, 2200], "look": "tug", "fov": 50}}})";
+    std::string at_ship = journey;
+    at_ship.replace(at_ship.find("\"bound\""), 7, "\"here\"");
+    const auto mods = scene_mods(
+        "all", lua, {{"seen", seen}, {"dark", dark}, {"journey", journey}, {"at_ship", at_ship}});
     std::string said;
     // (A scene that never ends is played for 3000 ticks, not the 360000 of the walk's own ceiling.)
     EXPECT_EQ(launch(source / "games/long_ebb",
@@ -282,6 +294,8 @@ end)
     // the choice the second leads to.)
     EXPECT_NE(said.find("walk: scene3d (branches): made (4 playings)"), std::string::npos) << said;
     EXPECT_NE(said.find("walk: scene3d (twice): made (2 playings)"), std::string::npos) << said;
+    EXPECT_NE(said.find("walk: scene3d (bound): made (7 playings)"), std::string::npos) << said;
+    EXPECT_NE(said.find("walk: scene3d (here): made (7 playings)"), std::string::npos) << said;
     EXPECT_NE(line_with(said, "walk: scene3d (black): not made: with the arguments {}: ")
                   .find("its picture is all one colour at every tick looked at"),
               std::string::npos)
@@ -317,6 +331,49 @@ end)
         << said;
     EXPECT_NE(said.find("walk: scene3d (fork): not made: with the arguments {}, answered 2: its "
                         "script failed: "),
+              std::string::npos)
+        << said;
+}
+
+TEST(pack_walk, once_a_scene_is_seen_not_to_end_its_other_playings_are_played_for_a_while) {
+    const std::string seen = R"({"format": 1,
+      "bodies": [{"id": "tug", "model": "ships:tug", "owner": "player", "at": [0, -9000, 0]}],
+      "cameras": {"wide": {"at": [-3000, -16000, 2200], "look": "tug", "fov": 50}}})";
+    const std::string lua = R"(
+starspeed.scene3d("loop", { set = "seen" }, function(s, args)
+  s.choice({ answers = { "stay", "go" }, default = 1 })
+  while true do s.wait(500) end
+end)
+)";
+    const auto mods = scene_mods("loop", lua, {{"seen", seen}});
+    std::string said;
+    EXPECT_EQ(launch(source / "games/long_ebb",
+                     "--mods " + quoted(mods) + " --walk --walk-ticks 20000", said),
+              0)
+        << said;
+    EXPECT_NE(said.find("walk: scene3d (loop): made (2 playings; one is still playing after 20000 "
+                        "ticks: it plays until the player skips it or answers otherwise (the "
+                        "playings after it were played for 4200 ticks at the most))"),
+              std::string::npos)
+        << said;
+}
+
+TEST(pack_walk, a_scene_in_a_system_of_a_cluster_with_none_is_reported) {
+    const auto pack = copy_of_pack("no_systems");
+    // (The game's first menu starts it in a cluster it has not: the walk's game has no systems.)
+    write(pack / "menus.json",
+          R"({"first": "main", "pages": {"main": {"choices": [
+              {"label": "New game", "action": "new_game", "cluster": 7}]}}})");
+    const std::string lua = R"(
+starspeed.scene3d("there", {}, function(s, args) s.wait(5) end)
+)";
+    const auto mods =
+        scene_mods("no_systems", lua, {{"there", R"({"format": 1, "system": {"at": "trigger"},
+                                    "bodies": [{"id": "a", "model": "ships:1"}]})"}});
+    std::string said;
+    EXPECT_EQ(launch(pack, "--mods " + quoted(mods) + " --walk", said), 1) << said;
+    EXPECT_NE(said.find("walk: scene3d (there): not played: its set is in a system of the cluster "
+                        "(\"trigger\"), and the walk's cluster has none"),
               std::string::npos)
         << said;
 }

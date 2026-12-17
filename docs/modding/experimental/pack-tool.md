@@ -67,12 +67,15 @@ is clean has none. It reads and judges:
   camera at the point it aims at or very far from the ship, a view nothing ever shows, a key that would do nothing, two
   views started by the same event, `photo_mode` without `allowed`; see [the cinematic views](layouts-cinematic.md).
 - **3D scenes** (see [3D scenes](scenes-3d.md#checking-scenes)): every set file of `scenes/3d/` (the pack's and its
-  bundled mods') is read as the game reads it and judged against the pack: a model whose set or mesh the game has
-  not, an `owner` or `palette_species` that is no species, a camera made from a view `layouts/cinematic.json` has
-  not, a cockpit of the game's own in a game with no cockpit, a craft's kind past `launch_types`, a named layout of
-  `layouts/cockpits/` or its picture that is not there, a system no cluster has (by name, or by cluster and place),
-  a box's font the pack has not, a box (of the set's or of `layouts/boxes.json`) off the scene's space, and a game
-  whose fights are not in the wide world. With the game's scripts loaded as the launcher loads them: a scene a
+  bundled mods') is read as the game reads it and judged against the game as the launcher loads it (the pack with
+  its bundled mods over it): a model whose set or mesh the game has not, a `palette_species` that is no species, a
+  camera made from a view `layouts/cinematic.json` has not, a cockpit of the game's own in a game with no cockpit, a
+  craft's cockpit in a game with neither the craft's own panel nor a missile's panel the size of the cockpit's space,
+  a named layout of `layouts/cockpits/` or its picture that is not there, a system no cluster has (by name, or by
+  cluster and place), a box's font the game has not, a box the set gives off the scene's space (as it is laid over
+  the pack's), and a game whose fights are not in the wide world. Warnings: an `owner` that is no species (the body
+  is no one's), a craft's kind past `launch_types` (the missile's panel is shown), and a `words`, `answers` or `menu`
+  box of `layouts/boxes.json` that a scene lays off its space (drawn cut at the edge). With the game's scripts loaded as the launcher loads them: a scene a
   script registers whose set file is not there, a menu line, a sequence step or a conversation's action
   (`scene3d:`, `scene3d_after:`) that names a scene no script registers, and (a warning) a set file no scene is
   played with.

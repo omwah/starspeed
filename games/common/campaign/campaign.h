@@ -255,6 +255,10 @@ public:
     void set_scene3d_done(std::function<void(const scene3d::screen&)> done) {
         scene3d_done_ = std::move(done);
     }
+    /// The system (its place in the cluster being played, from 0) a 3D scene's `here` and
+    /// `bound` are taken to be, in place of the ship's and its journey's: the walk's, whose game
+    /// has no journey (none: the ship's and its journey's).
+    void set_scene3d_stand_in(std::optional<int> system) { scene3d_stand_in_ = system; }
     /// The 3D scenes the scripts have registered (null: the program runs no scripts).
     const hooks::scene3d_scripts* scene3d_scripts() const;
 
@@ -1108,6 +1112,7 @@ private:
     std::function<void(const std::string&)> scene3d_log_; ///< (see `set_scene3d_log`)
     std::optional<std::vector<int>> scene3d_answers_; ///< (see `set_scene3d_answers`)
     std::function<void(const scene3d::screen&)> scene3d_done_; ///< (see `set_scene3d_done`)
+    std::optional<int> scene3d_stand_in_;                      ///< (see `set_scene3d_stand_in`)
     hooks::game_data own_data_;
     const hooks::game_data* data_ = &own_data_;
     std::unique_ptr<const supply::content_source> content_;

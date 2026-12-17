@@ -46,6 +46,9 @@ using screen_probe = std::function<std::string(std::unique_ptr<ui::screen>)>;
 /// minutes of the game's clock at 70 ticks a second; `--walk-ticks` sets another).
 inline constexpr int walk_scene_playings = 1024;
 inline constexpr long long walk_scene_ticks = 360000;
+/// The ticks of each later playing of a scene once one of its playings has been seen not to end
+/// (a minute of the game's clock), so that its branches and systems do not each run the whole.
+inline constexpr long long walk_scene_ticks_after_endless = 4200;
 
 /// What runs the screen of a 3D scene the walk has made, with no window: `start` puts it up
 /// alone, `tick` runs one tick (false once the screen has gone), `one_colour` draws it and says

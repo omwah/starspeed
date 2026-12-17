@@ -623,8 +623,8 @@ or script cannot run the program out of memory or out of its numbers' range; eac
 
 ## Checking scenes
 
-`starspeed-pack check` reads every set file of `scenes/3d/` as the game reads it and judges it against the pack
-without running anything (its models, owners, cameras of `layouts/cinematic.json`, cockpits, star system, boxes and
+`starspeed-pack check` reads every set file of `scenes/3d/` as the game reads it and judges it against the game as
+the launcher loads it, the pack with its bundled mods over it, without running anything (its models, owners, cameras of `layouts/cinematic.json`, cockpits, star system, boxes and
 space: see [the pack tool](pack-tool.md#check)). It loads the game's scripts as the launcher does, and refuses a scene
 registered with a set file that is not there, and a menu line, a sequence step or a conversation's action that names a
 scene no script registers; a set file no scene is played with is a warning. The schema of a set file is
@@ -635,7 +635,10 @@ each scene the scripts register to its end with no player, as `--answers` does: 
 waited for pressed at once. It plays the default answers first; then, for each choice that playing met, each other
 answer shown there (the defaults after it), and so on down every branch, each playing on the walk's game, which is
 thrown away. It plays the scene with each of its `walk_args` tables (with none, an empty one), and a scene whose set is
-in the system it is played for (`"at": "trigger"`) at each system of the cluster, unless the table gives `system`.
+in the system it is played for (`"at": "trigger"`) at each system of the cluster, unless the table gives `system`. The
+walk's game has no journey: a set in the system the journey is bound for (`"bound"`) or the ship is at (`"here"`) is
+played at each system of the cluster too, that system taken for the journey's or the ship's. A scene set in a system
+of the cluster where the walk's cluster has none is `not played`, which fails the walk.
 
     walk: scene3d (hail): made (3 playings)
     walk: scene3d (harbour): not made: with the arguments {} at the system 1 (Margin): scenes/3d/harbour.json: the body "tug": 'at': the star system has no body "sys.second" (where it may not, say 'optional')
@@ -647,7 +650,9 @@ or the end of a blend to it), where its picture is all one colour at every tick 
 on to its end), and where it is still playing after 360,000 ticks, having waited for nothing the player does, with
 `skip = "none"` (`--walk-ticks N` plays a scene for N ticks at the most instead). A scene still playing then that can be skipped, or that waits for the player, is `made`, with a note
 that it plays until the player skips it or answers otherwise (a playing that does not end goes down only its first
-choice of its own, not each time a loop meets it again). The walk's technical ceilings are 1024 playings of a scene and
+choice of its own, not each time a loop meets it again). Once a playing of a scene has been seen not to end, its later
+playings (its other branches, arguments and systems) are played for 4,200 ticks at the most (a minute of the game's
+clock), and one cut short so is not judged by its length. The walk's technical ceilings are 1024 playings of a scene and
 360,000 ticks of a playing.
 
 For an editor, [`docs/modding/lua/starspeed.lua`](../lua/starspeed.lua) gives the scene calls' arguments and what they

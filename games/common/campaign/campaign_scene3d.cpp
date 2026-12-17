@@ -100,6 +100,11 @@ core::result<screens::system_look> campaign::system_for_scene(const scene3d::sys
         break;
     }
     case at_kind::here:
+        if (scene3d_stand_in_) {
+            name = system_name_of(*scene3d_stand_in_).value_or(std::string());
+            if (!name.empty())
+                break;
+        }
         for (const auto p : world_.view<player_tag, location>())
             name = named_at(world_.get<location>(p).system);
         if (name.empty())
@@ -108,6 +113,11 @@ core::result<screens::system_look> campaign::system_for_scene(const scene3d::sys
                               "game is being played)");
         break;
     case at_kind::bound:
+        if (scene3d_stand_in_) {
+            name = system_name_of(*scene3d_stand_in_).value_or(std::string());
+            if (!name.empty())
+                break;
+        }
         if (!world_.view<player_tag>().empty())
             name = named_at(travelling().journey().to);
         if (name.empty())

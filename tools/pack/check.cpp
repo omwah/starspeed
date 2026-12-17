@@ -190,8 +190,8 @@ private:
     std::unique_ptr<games::host::game_host> game_;
     bool game_tried_ = false;
     bool modules_told_ = false; ///< `check_game_files` has told what loading the modules said
-    /// The spaces of 3D scenes `layouts/boxes.json` has been judged against.
-    std::set<std::pair<int, int>> boxes_spaces_;
+    /// The content of the game's files as the launcher mounts them (`loaded_game`).
+    std::unique_ptr<games::supply::content_source> merged_;
 
     /// Whether the game draws a picture of this kind where it asks for an 8-bit picture (the chart's map, a
     /// system's picture): any picture of 8-bit entries is, with a palette or without one (a grey picture).
@@ -2306,6 +2306,12 @@ private:
                 add_module_error(loaded.error());
             return nullptr;
         }
+        // (The content as the game reads it whole, else a file at a time.)
+        if (auto whole =
+                gp::read_pack_content(*game_files_, host->data().items, host->data().ship_layout))
+            merged_ = std::move(*whole);
+        else
+            merged_ = gp::open_pack_content(*game_files_, host->data().items);
         game_ = std::move(host);
         return game_.get();
     }
@@ -2324,87 +2330,115 @@ private:
                std::to_string(box.y.value_or(0)) +
                (w > 0 || h > 0 ? " and " + std::to_string(w) + " by " + std::to_string(h)
                                : std::string()) +
-               ", off a scene's space of " + std::to_string(space.width) + " by " +
+               ", off the scene's space of " + std::to_string(space.width) + " by " +
                std::to_string(space.height);
     }
 
-    /// The boxes of a 3D scene's set file (or of `layouts/boxes.json`, `place` empty) inside
-    /// `space`, and, with `fonts`, each font they name one the pack has.
-    void check_boxes3d(const std::string& file, const std::string& place,
-                       const games::ui::boxes_layout& boxes,
-                       const std::optional<core::layout_space>& space, bool fonts) {
-        for (const auto& [name, box] : boxes.boxes) {
-            const std::string at = place.empty() ? "'" + name + "'" : place + "." + name;
-            if (fonts && !box.font.empty())
-                layout_font(file, at, box.font);
-            if (space)
-                if (const auto off = box_off_space(box, *space); !off.empty())
-                    add(file, at, "the box " + off);
-        }
+    /// The game's files as the launcher mounts them (the pack's with its bundled mods over them)
+    /// where they could be had, else the pack's alone.
+    const vfs::vfs& game_files() const { return game_ ? *game_files_ : files_; }
+    /// The content read from those files.
+    const games::supply::content_source& game_content() const {
+        return merged_ ? *merged_ : content();
     }
 
-    /// A 3D scene's set file judged against the pack: its models, owners, cockpits, cameras of
-    /// `layouts/cinematic.json`, star system, boxes and space (what reading it alone cannot say).
+    /// A 3D scene's set file judged against the game as the launcher loads it (the pack with its
+    /// bundled mods over it): its models, owners, cockpits, cameras of `layouts/cinematic.json`,
+    /// star system and boxes, as the game would take them (what reading it alone cannot say).
     void check_set3d(const std::string& file, const games::scene3d::set_record& set,
                      const games::hooks::game_data* data) {
         namespace s3 = games::scene3d;
+        const auto& c = game_content();
+        const auto& files = game_files();
         // (The models as the scene finds them: a set of the game's and a mesh of it.)
         s3::model_table models(s3::model_table::source{
-            [this](std::string_view name) -> std::shared_ptr<const formats::model_catalog> {
-                return content().has_models(name) ? content().model_set(name) : nullptr;
+            [&c](std::string_view name) -> std::shared_ptr<const formats::model_catalog> {
+                return c.has_models(name) ? c.model_set(name) : nullptr;
             },
-            [this](std::string_view name) { return content().mesh_names(name); }});
+            [&c](std::string_view name) { return c.mesh_names(name); }});
         const auto species_known = [&](const std::string& name) {
             return !data || data->species_of(name) != games::hooks::no_species;
         };
         for (std::size_t i = 0; i < set.bodies.size(); ++i) {
             const auto& b = set.bodies[i];
             const std::string at = "bodies[" + std::to_string(i) + "] ('" + b.id + "')";
-            if (!content().has_models(b.set))
+            if (!c.has_models(b.set))
                 add(file, at,
                     "'model' names the set '" + b.set + "', which the game has not (models/" +
                         b.set + ".json, or a fleet of its species)");
             else if (const auto found = models.find(b.set, b.entry); !found)
                 add(file, at, "'model': " + found.error().message);
+            // (The game plays a body of any owner: one that is no species is of no one's side.)
             if (b.owner != "player" && b.owner != "none" && !species_known(b.owner))
-                add(file, at,
-                    "'owner' is \"" + b.owner +
-                        "\", which is not \"player\", \"none\" or a species of the game");
+                add_warning(file, at,
+                            "'owner' is \"" + b.owner +
+                                "\", which is not \"player\", \"none\" or a species of the game: "
+                                "the body is no one's");
         }
         if (!set.palette_species.empty() && !species_known(set.palette_species))
             add(file, "palette_species",
                 "names \"" + set.palette_species + "\", which is no species of the game");
-        const auto cinematic = content().cinematic_layout();
-        for (const auto& c : set.cameras)
-            if (!c.cinematic.empty() && (!cinematic || !cinematic->find(c.cinematic)))
-                add(file, "cameras." + c.id,
-                    "'cinematic' names the view '" + c.cinematic + "', which " +
+        const auto cinematic = c.cinematic_layout();
+        for (const auto& camera : set.cameras)
+            if (!camera.cinematic.empty() && (!cinematic || !cinematic->find(camera.cinematic)))
+                add(file, "cameras." + camera.id,
+                    "'cinematic' names the view '" + camera.cinematic + "', which " +
                         (cinematic ? std::string("layouts/cinematic.json has not")
                                    : std::string("the game has not: it has no "
                                                  "layouts/cinematic.json")));
         using layout_kind = s3::cockpit_record::layout_kind;
-        for (const auto& c : set.cockpits) {
-            const std::string at = "cockpits." + c.id;
-            if (c.layout == layout_kind::ship) {
-                if (const auto lacks = gp::content_lacks(content(), "cockpit"); !lacks.empty())
+        const auto layout = c.cockpit_layout();
+        const std::size_t launch_kinds = data              ? data->fight_shape.launch_types.size()
+                                         : cinematic_game_ ? cinematic_game_->launch_kinds
+                                                           : 0;
+        for (const auto& cockpit : set.cockpits) {
+            const std::string at = "cockpits." + cockpit.id;
+            if (cockpit.layout == layout_kind::ship) {
+                if (const auto lacks = gp::content_lacks(c, "cockpit"); !lacks.empty())
                     add(file, at,
                         "'layout' \"ship\" is the game's cockpit, and the game has none: " + lacks);
-            } else if (c.layout == layout_kind::craft) {
-                if (cinematic_game_ && c.craft >= 0 &&
-                    static_cast<std::size_t>(c.craft) >= cinematic_game_->launch_kinds)
+            } else if (cockpit.layout == layout_kind::craft) {
+                // (The craft's own panel of the cockpit layout, the size of its space, else the
+                // missile's: with neither, the game refuses the cockpit.)
+                const auto whole = [&](const std::string& name) {
+                    if (!layout || name.empty())
+                        return false;
+                    const auto picture = c.picture(name);
+                    return picture && picture->width == layout->space.width &&
+                           picture->height == layout->space.height;
+                };
+                const auto* own =
+                    layout && cockpit.craft >= 0 ? layout->craft_of(cockpit.craft) : nullptr;
+                const bool own_panel = own && whole(own->panel);
+                if (layout && !own_panel && !whole(c.cockpit().bracket_picture))
                     add(file, at,
-                        "'craft' is " + std::to_string(c.craft) +
-                            (cinematic_game_->launch_kinds == 0
-                                 ? std::string(", and the game launches no craft")
-                                 : ", and the game's kinds of craft are numbered 0 to " +
-                                       std::to_string(cinematic_game_->launch_kinds - 1)) +
-                            " (launch_types of rules/fight_shape.json)");
-            } else if (c.layout == layout_kind::named) {
-                const std::string layout = "layouts/cockpits/" + c.layout_name + ".json";
-                if (!has(layout))
-                    add(file, at, "'layout' names " + layout + ", which is not there");
-                if (!c.picture.empty())
-                    need_picture(file, at + " 'picture'", c.picture);
+                        "'layout' \"craft\" is a craft's panel, and the game has no missile's "
+                        "panel the size of its cockpit's space (content/cockpit.json "
+                        "'bracket_picture', " +
+                            std::to_string(layout->space.width) + " by " +
+                            std::to_string(layout->space.height) + ")" +
+                            (cockpit.craft >= 0 ? " nor a panel of its own for craft " +
+                                                      std::to_string(cockpit.craft) +
+                                                      " (the 'crafts' of layouts/cockpit.json)"
+                                                : std::string()));
+                else if (cockpit.craft >= 0 &&
+                         static_cast<std::size_t>(cockpit.craft) >= launch_kinds && !own_panel)
+                    add_warning(file, at,
+                                "'craft' is " + std::to_string(cockpit.craft) +
+                                    (launch_kinds == 0
+                                         ? std::string(", and the game launches no craft")
+                                         : ", and the game's kinds of craft are numbered 0 to " +
+                                               std::to_string(launch_kinds - 1)) +
+                                    " (launch_types of rules/fight_shape.json): the missile's "
+                                    "panel is shown");
+            } else if (cockpit.layout == layout_kind::named) {
+                const std::string named = "layouts/cockpits/" + cockpit.layout_name + ".json";
+                if (!files.exists(named))
+                    add(file, at, "'layout' names " + named + ", which is not there");
+                if (!cockpit.picture.empty() && !c.picture(cockpit.picture))
+                    add(file, at + " 'picture'",
+                        "there is no picture '" + cockpit.picture + "' (pictures/" +
+                            cockpit.picture + ".png)");
             }
         }
         if (set.system) {
@@ -2416,10 +2450,14 @@ private:
                 });
                 return text;
             };
+            std::set<int> numbers = cluster_numbers_;
+            if (data)
+                for (const auto& cluster : data->clusters)
+                    numbers.insert(cluster.number);
             if (sys.at == at_kind::name) {
                 bool found = false;
-                for (const int n : cluster_numbers_)
-                    if (const auto cluster = lazy_->cluster(n); cluster && *cluster)
+                for (const int n : numbers)
+                    if (const auto cluster = c.cluster(n); cluster && *cluster)
                         for (const auto& one : (*cluster)->systems)
                             found = found || lower(one.name) == lower(sys.name);
                 if (!found)
@@ -2428,7 +2466,7 @@ private:
                             "\", and no cluster of the game has a "
                             "system called that");
             } else if (sys.at == at_kind::place) {
-                const auto cluster = lazy_->cluster(sys.cluster);
+                const auto cluster = c.cluster(sys.cluster);
                 if (!cluster)
                     add(file, "system",
                         "'at' names the cluster " + std::to_string(sys.cluster) +
@@ -2442,35 +2480,79 @@ private:
                             " systems");
             }
         }
-        // (The scene's words are laid out in its space: its own, or the cockpit's.)
+        // The boxes as the scene lays them: the pack's with the set's over them, in the scene's
+        // space (its own, or the cockpit's). A box the set gives or changes is the set's; one of
+        // the pack's alone is told as the pack's, and only where the scene would use it unasked
+        // (`words`, `answers`, `menu`): a box of another name is laid only where a script names
+        // it. The game draws a box off the space cut at its edge: the pack's is a warning.
+        for (const auto& [name, box] : set.boxes.boxes)
+            if (!box.font.empty() && !files.exists("fonts/" + box.font + ".json"))
+                add(file, "boxes." + name,
+                    "there is no font '" + box.font + "' (fonts/" + box.font + ".json)");
         std::optional<core::layout_space> space = set.space;
+        if (!space && layout)
+            space = layout->space;
         if (!space)
-            if (const auto layout = content().cockpit_layout())
-                space = layout->space;
-        check_boxes3d(file, "boxes", set.boxes, space, true);
-        // (The pack's boxes, against each space a scene lays them out in, once; their fonts are
-        // told as the pack's content is read.)
-        const auto* pack_boxes = content().boxes();
-        if (pack_boxes && space && boxes_spaces_.insert({space->width, space->height}).second)
-            check_boxes3d(std::string(games::supply::boxes_layout_path), "", *pack_boxes, space,
-                          false);
+            return;
+        games::ui::boxes_layout laid = set.boxes;
+        if (const auto* pack_boxes = c.boxes())
+            laid = games::ui::lay_over(*pack_boxes, set.boxes);
+        for (const auto& [name, box] : laid.boxes) {
+            const auto off = box_off_space(box, *space);
+            if (off.empty())
+                continue;
+            if (set.boxes.find(name))
+                add(file, "boxes." + name, "the box, as it is laid over the pack's, " + off);
+            else if (name == "words" || name == "answers" || name == "menu")
+                add_warning(std::string(games::supply::boxes_layout_path), "'" + name + "'",
+                            "the box " + off + " (" + file + "): the game draws it cut there");
+        }
     }
 
-    /// The strings of `node` that ask for a 3D scene in a conversation (`scene3d:<name>` or
-    /// `scene3d_after:<name>`), with where each is.
-    static void talk_scenes(const json& node, const std::string& where,
+    /// The strings of `root` that ask for a 3D scene in a conversation (`scene3d:<name>` or
+    /// `scene3d_after:<name>`), with where each is. (Gone through with a list of its own, not by
+    /// calls inside calls, and each place kept as its step from its parent: objects and lists
+    /// however deep inside each other take no more than the file's own size.)
+    static void talk_scenes(const json& root,
                             std::vector<std::pair<std::string, std::string>>& out) {
-        if (node.is_string()) {
-            const auto& text = node.get_ref<const std::string&>();
-            for (const std::string_view head : {"scene3d:", "scene3d_after:"})
-                if (text.starts_with(head))
-                    out.emplace_back(where, text.substr(head.size()));
-        } else if (node.is_object()) {
-            for (const auto& [key, value] : node.items())
-                talk_scenes(value, where.empty() ? key : where + "." + key, out);
-        } else if (node.is_array()) {
-            for (std::size_t i = 0; i < node.size(); ++i)
-                talk_scenes(node[i], where + "[" + std::to_string(i) + "]", out);
+        struct step {
+            const json* node;
+            std::size_t parent; ///< (the root's own place: itself)
+            std::string name;   ///< ".key" or "[i]" (the root: empty)
+        };
+        std::vector<step> seen{{&root, 0, {}}};
+        std::vector<std::size_t> to_do{0};
+        const auto where = [&seen](std::size_t at) {
+            std::vector<const std::string*> parts;
+            for (; at != 0; at = seen[at].parent)
+                parts.push_back(&seen[at].name);
+            std::string text;
+            for (auto part = parts.rbegin(); part != parts.rend(); ++part)
+                text += **part;
+            return text.starts_with('.') ? text.substr(1) : text;
+        };
+        while (!to_do.empty()) {
+            const std::size_t at = to_do.back();
+            to_do.pop_back();
+            const json& node = *seen[at].node;
+            if (node.is_string()) {
+                const auto& text = node.get_ref<const std::string&>();
+                for (const std::string_view head : {"scene3d:", "scene3d_after:"})
+                    if (text.starts_with(head))
+                        out.emplace_back(where(at), text.substr(head.size()));
+                continue;
+            }
+            // (Each child, pushed last first, so that they are gone through in order.)
+            const std::size_t first = seen.size();
+            if (node.is_object())
+                for (const auto& [key, value] : node.items())
+                    seen.push_back({&value, at, "." + key});
+            else if (node.is_array())
+                for (std::size_t i = 0; i < node.size(); ++i)
+                    seen.push_back({&node[i], at, "[" + std::to_string(i) + "]"});
+            for (std::size_t i = seen.size(); i > first; --i)
+                if (seen[i - 1].node->is_structured() || seen[i - 1].node->is_string())
+                    to_do.push_back(i - 1);
         }
     }
 
@@ -2518,7 +2600,11 @@ private:
                 add_error(path, set.error());
                 continue;
             }
-            if (cinematic_game_ && !cinematic_game_->wide_world && !wide_told) {
+            // (The game's numbers as its mods leave them, where it could be loaded.)
+            const bool wide =
+                data ? data->fight_world.world == games::combat::fight_world::kind::wide
+                     : !cinematic_game_ || cinematic_game_->wide_world;
+            if (!wide && !wide_told) {
                 wide_told = true;
                 add(path, "(file)",
                     "3D scenes are played in the wide world, and the game's fights are not: give "
@@ -2581,7 +2667,7 @@ private:
                 if (in.is_discarded())
                     continue;
                 std::vector<std::pair<std::string, std::string>> asked;
-                talk_scenes(in, "", asked);
+                talk_scenes(in, asked);
                 for (const auto& [place, name] : asked)
                     named.emplace_back(path, place.empty() ? "(file)" : place, name);
             }

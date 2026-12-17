@@ -146,7 +146,7 @@ TEST(scene3d_check, a_model_whose_set_or_mesh_the_game_has_not_is_refused) {
         << all_of(found);
 }
 
-TEST(scene3d_check, an_owner_or_palette_that_is_no_species_is_refused) {
+TEST(scene3d_check, an_owner_that_is_no_species_is_a_warning_and_a_palette_one_refused) {
     const auto pack = copy_of_example("owners");
     write(pack / "scenes/3d/arrival.json",
           R"({"format": 1, "palette_species": "pirates",
@@ -155,7 +155,7 @@ TEST(scene3d_check, an_owner_or_palette_that_is_no_species_is_refused) {
     register_scene(pack, "arrival");
     const auto found = check_pack(pack);
     EXPECT_TRUE(
-        has(found, false, "scenes/3d/arrival.json", "bodies[1] ('b')", "'owner' is \"ghosts\""))
+        has(found, true, "scenes/3d/arrival.json", "bodies[1] ('b')", "'owner' is \"ghosts\""))
         << all_of(found);
     EXPECT_FALSE(has(found, false, "scenes/3d/arrival.json", "bodies[0]", "owner"))
         << all_of(found);
@@ -189,7 +189,9 @@ TEST(scene3d_check, a_cockpit_the_game_cannot_show_is_refused) {
     EXPECT_TRUE(has(found, false, "scenes/3d/arrival.json", "cockpits.seat 'picture'",
                     "pictures/bridge.png"))
         << all_of(found);
-    EXPECT_TRUE(has(found, false, "scenes/3d/arrival.json", "cockpits.craft", "'craft' is 5"))
+    // (The example has no missile's panel and no craft's own: the game refuses a craft's cockpit.)
+    EXPECT_TRUE(has(found, false, "scenes/3d/arrival.json", "cockpits.craft",
+                    "the game has no missile's panel the size of its cockpit's space"))
         << all_of(found);
     // (The example has a cockpit of its own.)
     EXPECT_FALSE(has(found, false, "scenes/3d/arrival.json", "cockpits.own", "")) << all_of(found);
@@ -221,7 +223,7 @@ TEST(scene3d_check, a_box_off_the_space_or_of_a_font_the_pack_has_not_is_refused
     register_scene(pack, "arrival");
     const auto found = check_pack(pack);
     EXPECT_TRUE(has(found, false, "scenes/3d/arrival.json", "boxes.words",
-                    "off a scene's space of 320 by 200"))
+                    "off the scene's space of 320 by 200"))
         << all_of(found);
     EXPECT_TRUE(
         has(found, false, "scenes/3d/arrival.json", "boxes.corner", "there is no font 'nofont'"))
@@ -235,7 +237,7 @@ TEST(scene3d_check, a_box_of_the_pack_off_a_scene_s_space_is_refused) {
     register_scene(pack, "arrival");
     const auto found = check_pack(pack);
     EXPECT_TRUE(
-        has(found, false, "layouts/boxes.json", "'words'", "off a scene's space of 320 by 200"))
+        has(found, true, "layouts/boxes.json", "'words'", "off the scene's space of 320 by 200"))
         << all_of(found);
 }
 
@@ -293,4 +295,74 @@ TEST(scene3d_check, a_name_no_script_registers_is_refused_where_it_is_given) {
                     "names the 3D scene 'gone', which no script of the game registers"))
         << all_of(found);
     EXPECT_FALSE(has(found, false, "words/extra.json", "nodes.a.actions[0]", "")) << all_of(found);
+}
+
+TEST(scene3d_check, a_craft_past_the_game_s_kinds_is_a_warning_where_the_missile_s_panel_is_shown) {
+    const auto pack = copy_of_example("craft_kinds");
+    // (A missile's panel the size of the cockpit's space.)
+    auto cockpit = text_of(pack / "content/cockpit.json");
+    cockpit.replace(cockpit.find('{'), 1, R"({"bracket_picture": "cockpit",)");
+    write(pack / "content/cockpit.json", cockpit);
+    write(pack / "scenes/3d/arrival.json",
+          set_with(R"(, "cockpits": {"craft": {"of": "ship", "layout": "craft", "craft": 5}})"));
+    register_scene(pack, "arrival");
+    const auto found = check_pack(pack);
+    EXPECT_TRUE(has(found, true, "scenes/3d/arrival.json", "cockpits.craft",
+                    "'craft' is 5, and the game's kinds of craft are numbered 0 to 0"))
+        << all_of(found);
+    EXPECT_FALSE(has(found, false, "scenes/3d/arrival.json", "cockpits.craft", ""))
+        << all_of(found);
+}
+
+TEST(scene3d_check, a_set_is_judged_against_the_game_with_its_bundled_mods_over_it) {
+    const auto pack = copy_of_example("bundled");
+    // (A mod of the pack's that gives the view the set's camera is made from.)
+    write(pack / "mods/views/mod.toml",
+          "id = \"views\"\nname = \"Views\"\nversion = \"1.0.0\"\nkind = \"data\"\napi = 1\n");
+    write(pack / "mods/views/layouts/cinematic.json",
+          R"({"views": [{"id": "chase", "at": [0, -2000, 400]}]})");
+    auto toml = text_of(pack / "game.toml");
+    toml.replace(toml.find("[program]"), 9, "mods = [\"mods/views\"]\n\n[program]");
+    write(pack / "game.toml", toml);
+    write(pack / "scenes/3d/arrival.json",
+          set_with(R"(, "cameras": {"behind": {"cinematic": "chase", "of": "ship"}})"));
+    register_scene(pack, "arrival");
+    const auto found = check_pack(pack);
+    EXPECT_FALSE(has(found, false, "scenes/3d/arrival.json", "cameras.behind", ""))
+        << all_of(found);
+}
+
+TEST(scene3d_check, the_pack_s_boxes_are_judged_as_a_scene_lays_them) {
+    const auto pack = copy_of_example("laid_boxes");
+    write(pack / "layouts/boxes.json",
+          R"({"words": {"x": 400, "y": 10, "w": 100, "h": 20},
+              "answers": {"x": 400, "y": 10, "w": 100},
+              "far": {"kind": "words", "x": 600, "y": 10, "w": 100, "h": 20}})");
+    // (The set lays its own words box over the pack's, inside its space; the pack's answers box
+    // is off it; the pack's box "far" is laid only where a script names it.)
+    write(pack / "scenes/3d/arrival.json",
+          set_with(R"(, "space": [320, 200], "boxes": {"words": {"x": 10, "w": 100}})"));
+    register_scene(pack, "arrival");
+    const auto found = check_pack(pack);
+    EXPECT_FALSE(has(found, false, "layouts/boxes.json", "", "")) << all_of(found);
+    EXPECT_FALSE(has(found, true, "layouts/boxes.json", "'words'", "")) << all_of(found);
+    EXPECT_FALSE(has(found, false, "scenes/3d/arrival.json", "boxes.words", "")) << all_of(found);
+    EXPECT_TRUE(has(found, true, "layouts/boxes.json", "'answers'",
+                    "off the scene's space of 320 by 200 (scenes/3d/arrival.json)"))
+        << all_of(found);
+    EXPECT_FALSE(has(found, true, "layouts/boxes.json", "'far'", "")) << all_of(found);
+}
+
+TEST(scene3d_check, a_conversation_nested_deep_is_gone_through_without_running_out) {
+    const auto pack = copy_of_example("deep");
+    write(pack / "scenes/3d/arrival.json", good_set);
+    register_scene(pack, "arrival");
+    constexpr int deep = 100000;
+    write(pack / "words/deep.json",
+          "{\"a\": " + std::string(deep, '[') + "\"scene3d:gone\"" + std::string(deep, ']') + "}");
+    const auto found = check_pack(pack);
+    EXPECT_TRUE(std::ranges::any_of(found, [](const problem& p) {
+        return p.file == "words/deep.json" && p.place.starts_with("a[0][0]") &&
+               p.what.find("names the 3D scene 'gone'") != std::string::npos;
+    })) << all_of(found).substr(0, 2000);
 }
