@@ -4,16 +4,17 @@
 // original games' 320 by 200 units scaled up. They are for packs only: the original games and
 // games with their own module keep their own layouts.
 
-#include <cctype>
-#include <string>
-#include <string_view>
-
 #include "content/content.h"
 #include "core/layout.h"
 #include "games/common/screens/chart_layout.h"
 #include "games/common/screens/system_view_layout.h"
+#include "games/common/ui/talk_boxes.h"
 #include "games/common/ui/ui.h"
 #include "render/renderer.h"
+
+#include <cctype>
+#include <string>
+#include <string_view>
 
 namespace starspeed::games::screens {
 
@@ -76,19 +77,20 @@ struct default_talk_geometry {
     int button_h = 0, step = 0;      ///< a button's height, and from one button to the next
     int buttons_x = 0, buttons_w = 0;
     int arrow_w = 0;
+    /// The words' box in `colours`: the panel, and the speaker's name over the words where the
+    /// page is wide (the picture may not show it).
+    ui::words_box_look words_look(const default_metrics& m, const ui::theme& colours) const;
+    /// The replies' box in `colours`: the scroll arrows on the left, the buttons right of them.
+    ui::answer_list_look answers_look(const default_metrics& m,
+                                      const ui::theme& colours = {}) const;
     /// Where the choice `k` buttons from the top is: the button's rectangle, which is also what
     /// is lit when it is the chosen one.
-    render::rect choice_band(const default_metrics&, int k) const {
-        return {buttons_x, choices_y + k * step, buttons_w, button_h};
+    render::rect choice_band(const default_metrics& m, int k) const {
+        return answers_look(m).band(k);
     }
     /// The scroll arrows (the first button's side up, the last one's down).
-    render::rect up_arrow(const default_metrics& m) const {
-        return {m.margin, choices_y, arrow_w, choice_rows > 1 ? button_h : button_h / 2};
-    }
-    render::rect down_arrow(const default_metrics& m) const {
-        const int h = choice_rows > 1 ? button_h : button_h / 2;
-        return {m.margin, choices_y + choices_h - h, arrow_w, h};
-    }
+    render::rect up_arrow(const default_metrics& m) const { return answers_look(m).up_arrow(); }
+    render::rect down_arrow(const default_metrics& m) const { return answers_look(m).down_arrow(); }
 };
 default_talk_geometry default_talk_geometry_for(const default_metrics& m, int count);
 

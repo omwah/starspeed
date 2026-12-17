@@ -168,6 +168,31 @@ default_talk_geometry default_talk_geometry_for(const default_metrics& m, int co
     return g;
 }
 
+ui::words_box_look default_talk_geometry::words_look(const default_metrics& m,
+                                                     const ui::theme& colours) const {
+    ui::words_box_look look;
+    look.area = words;
+    look.pad = m.pad, look.row = m.row, look.text = m.text;
+    look.colour = colours.text, look.speaker_colour = colours.highlight;
+    look.pages_colour = colours.dim;
+    look.panel = colours.panel, look.frame = colours.frame;
+    look.speaker = wide;
+    return look;
+}
+
+ui::answer_list_look default_talk_geometry::answers_look(const default_metrics& m,
+                                                         const ui::theme& colours) const {
+    ui::answer_list_look look;
+    look.x = m.margin, look.y = choices_y, look.w = buttons_x + buttons_w - m.margin;
+    look.rows = choice_rows, look.button_h = button_h, look.step = step;
+    look.pad = m.pad, look.text = m.text;
+    look.gap = buttons_x - m.margin - arrow_w;
+    look.colour = colours.text, look.dim = colours.dim;
+    look.highlight = colours.highlight, look.highlight_text = colours.highlight_text;
+    look.button = colours.button, look.frame = colours.frame;
+    return look;
+}
+
 default_trade_geometry default_trade_geometry_for(const default_metrics& m, int buttons) {
     default_trade_geometry g;
     const int W = m.space.width, H = m.space.height;
@@ -233,12 +258,7 @@ bool draw_default_picture(render::renderer& r, const ui::theme& colours, const r
 
 void draw_default_arrow(render::renderer& r, const render::rect& area, bool up,
                         render::color_index colour) {
-    const int size = std::max(3, std::min(area.w, area.h) / 2);
-    const int x = area.x + area.w / 2, top = area.y + (area.h - size) / 2;
-    for (int i = 0; i < size; ++i) {
-        const int w = up ? 2 * i + 1 : 2 * (size - 1 - i) + 1;
-        r.fill_rect({}, {colour, render::color_op::replace}, {x - w / 2, top + i, w, 1});
-    }
+    ui::draw_arrow(r, area, up, colour);
 }
 
 } // namespace starspeed::games::screens

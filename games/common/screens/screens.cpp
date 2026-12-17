@@ -954,7 +954,7 @@ void conversation_screen::rebuild_menu() {
     }
     if (items.empty())
         items.push_back({"CONTINUE", true});
-    menu_.set_items(std::move(items));
+    answers_.set_items(std::move(items));
     // (The scene's script reads the node's tune variant from its first variable, as the original sets it.)
     if (scene_)
         scene_->set_variable(0, static_cast<std::int16_t>(runner_.music()));
@@ -1093,12 +1093,8 @@ screen_action conversation_screen::update(screen_context& ctx) {
             return std::move(*filed);
     int chosen = -1;
     // (The plain page for a pack's frame turns the pages of words that do not fit.)
-    if (metrics_ && !(tr_ && scene_)) {
-        if (ctx.input.pressed("ui.right"))
-            ++text_page_;
-        if (ctx.input.pressed("ui.left"))
-            --text_page_;
-    }
+    if (metrics_ && !(tr_ && scene_))
+        words_.handle(ctx.input);
     if (tr_ && scene_ && (taken_ >= 0 || scroll_dir_ != 0)) {
         // (a choice is on its way, or the words are scrolling)
     } else if (tr_ && scene_) {
@@ -1137,8 +1133,8 @@ screen_action conversation_screen::update(screen_context& ctx) {
         }
     } else if (metrics_ && point_at_choice(ctx.input, chosen)) {
         // (the pointer took a line, or a click that took none did nothing)
-    } else if (menu_.handle(ctx.input) == ui::menu::result::chosen) {
-        chosen = menu_.selected();
+    } else if (answers_.handle(ctx.input) == ui::menu::result::chosen) {
+        chosen = answers_.selected();
     }
     if (picked_ >= 0) {
         chosen = option_count_ > 0 ? std::min<int>(picked_, static_cast<int>(option_count_) - 1) : 0;
@@ -1222,44 +1218,17 @@ screen_action conversation_screen::update(screen_context& ctx) {
 }
 
 bool conversation_screen::point_at_choice(const input::input_state& in, int& chosen) {
-    // The pointer chooses the enabled line it is over, a click on one says it, a click anywhere
-    // else does nothing, and a notch of the wheel moves three lines. (The line under the pointer is
-    // found by the same measures that draw the lines.)
+    // (The replies' box is the one the page draws, laid out for as many replies as there are.)
     const auto& m = *metrics_;
-    const int count = static_cast<int>(menu_.items().size());
-    const auto g = default_talk_geometry_for(m, count);
-    const int first = menu_.selected() >= g.choice_rows ? menu_.selected() + 1 - g.choice_rows : 0;
-    int under = -1;
-    for (int k = 0; k < g.choice_rows && first + k < count; ++k)
-        if (in_rect(g.choice_band(m, k), in.pointer_x(), in.pointer_y()))
-            under = first + k;
-    const bool enabled = under >= 0 && menu_.items()[static_cast<std::size_t>(under)].enabled;
-    if (enabled && (in.pointer_dx() != 0 || in.pointer_dy() != 0))
-        menu_.select(under);
-    if (in.code_pressed("mouse:wheel_up"))
-        menu_.select(std::max(0, menu_.selected() - 3));
-    if (in.code_pressed("mouse:wheel_down"))
-        menu_.select(std::min(count - 1, menu_.selected() + 3));
-    if (!in.code_pressed("mouse:left") || !in.pressed("ui.select"))
-        return false;
-    if (enabled) {
-        menu_.select(under);
-        chosen = under;
-    } else if (count > g.choice_rows) {
-        // (A click on a scroll arrow moves the list as a notch of the wheel does.)
-        if (in_rect(g.up_arrow(m), in.pointer_x(), in.pointer_y()))
-            menu_.select(std::max(0, menu_.selected() - 3));
-        else if (in_rect(g.down_arrow(m), in.pointer_x(), in.pointer_y()))
-            menu_.select(std::min(count - 1, menu_.selected() + 3));
-    }
-    return true;
+    const auto g = default_talk_geometry_for(m, static_cast<int>(answers_.items().size()));
+    return answers_.point(in, g.answers_look(m), chosen);
 }
 
 void conversation_screen::draw_default(screen_context& ctx) {
     auto& r = ctx.renderer;
     const auto& m = *metrics_;
-    const int W = m.space.width, mg = m.margin, pd = m.pad, row = m.row, text = m.text;
-    const int count = static_cast<int>(menu_.items().size());
+    const int W = m.space.width, mg = m.margin, pd = m.pad, row = m.row;
+    const int count = static_cast<int>(answers_.items().size());
     const auto g = default_talk_geometry_for(m, count);
     const auto& c = ctx.colors;
 
@@ -1282,63 +1251,19 @@ void conversation_screen::draw_default(screen_context& ctx) {
 
     // The words, in pages of as many lines as the frame holds (the speaker's name over them where the
     // page is wide: the picture may not show it).
-    draw_default_panel(r, c, g.words);
-    const int inner = g.words.w - 2 * pd - 2;
-    const int head = g.wide ? row : 0;
-    if (g.wide)
-        draw_text(ctx, g.words.x + pd + 1, g.words.y + pd, speaker_, c.highlight);
+    std::optional<std::string> words;
     if (const auto* st = runner_.current();
         st && runner_.node() >= 0 && static_cast<std::size_t>(runner_.node()) < bin_->nodes.size()) {
         if (paged_node_ != runner_.node())
-            paged_node_ = runner_.node(), text_page_ = 0;
-        const auto lines = ui::wrap_text(
-            r, ctx.font, formats::unwrap_text(said(static_cast<std::size_t>(runner_.node()))),
-            inner);
-        const int per_page = std::max(1, (g.words.h - 2 * pd - head) / row);
-        const int pages = std::max(1, (static_cast<int>(lines.size()) + per_page - 1) / per_page);
-        text_page_ = std::clamp(text_page_, 0, pages - 1);
-        for (int i = 0; i < per_page; ++i) {
-            const auto at = static_cast<std::size_t>(text_page_ * per_page + i);
-            if (at >= lines.size())
-                break;
-            draw_text(ctx, g.words.x + pd + 1, g.words.y + pd + head + i * row, lines[at], c.text);
-        }
-        if (pages > 1) {
-            const auto where = "<  " + std::to_string(text_page_ + 1) + "/" + std::to_string(pages) + "  >";
-            draw_text(ctx, g.words.x + g.words.w - pd - 1 - r.text_width(ctx.font, where),
-                      g.words.y + g.words.h - pd - text, where, c.dim);
-        }
+            paged_node_ = runner_.node(), words_.first_page();
+        words = formats::unwrap_text(said(static_cast<std::size_t>(runner_.node())));
     }
+    words_.draw(r, ctx.font, g.words_look(m, c), speaker_,
+                words ? std::optional<std::string_view>(*words) : std::nullopt);
 
     // The replies, a button to a row; a window of them where there are more than the page holds, with
     // the scroll arrows to the side.
-    const int selected = menu_.selected();
-    const int first = selected >= g.choice_rows ? selected + 1 - g.choice_rows : 0;
-    for (int i = first; i < count && i < first + g.choice_rows; ++i) {
-        const auto band = g.choice_band(m, i - first);
-        const bool here = i == selected;
-        const bool enabled = menu_.items()[static_cast<std::size_t>(i)].enabled;
-        if (here) {
-            r.fill_rect({}, {c.highlight, render::color_op::replace}, band);
-        } else {
-            r.fill_rect({}, {c.button, render::color_op::replace}, band);
-            ui::draw_frame(r, {}, band, c.frame);
-        }
-        render::text_style st;
-        st.fg = here ? c.highlight_text : enabled ? c.text : c.dim;
-        r.draw_text({}, ctx.font, st, band.x + pd + 2, band.y + (band.h - text) / 2,
-                    menu_.items()[static_cast<std::size_t>(i)].label, render::clip_all);
-    }
-    if (count > g.choice_rows) {
-        const auto arrow = [&](const render::rect& area, bool up, bool more) {
-            if (more)
-                r.fill_rect({}, {c.button, render::color_op::replace}, area);
-            ui::draw_frame(r, {}, area, more ? c.highlight : c.frame);
-            draw_default_arrow(r, area, up, more ? c.highlight : c.dim);
-        };
-        arrow(g.up_arrow(m), true, first > 0);
-        arrow(g.down_arrow(m), false, first + g.choice_rows < count);
-    }
+    answers_.draw(r, ctx.font, g.answers_look(m, c));
     draw_text(ctx, mg, g.hint_y, "UP DOWN CHOOSE   RETURN SAY   LEFT RIGHT PAGE   ESC BACK", c.dim);
 }
 
@@ -1370,7 +1295,7 @@ void conversation_screen::draw(screen_context& ctx) {
         }
     }
     ui::draw_frame(r, {}, {12, 102, 296, 90}, ctx.colors.frame);
-    menu_.draw(r, {}, ctx.font, ctx.colors, 20, 108, 276, ctx.line_height);
+    answers_.as_menu().draw(r, {}, ctx.font, ctx.colors, 20, 108, 276, ctx.line_height);
 }
 
 } // namespace starspeed::games::screens

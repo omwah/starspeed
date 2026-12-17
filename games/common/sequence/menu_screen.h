@@ -5,6 +5,7 @@
 #include "games/common/sequence/menus.h"
 #include "games/common/sequence/sequence_screen.h"
 #include "games/common/ui/screen.h"
+#include "games/common/ui/talk_boxes.h"
 #include "games/common/ui/ui.h"
 
 #include <functional>
@@ -51,7 +52,7 @@ private:
     std::function<std::vector<live_line>()> make_lines_;
     std::vector<std::function<ui::screen_action()>> does_;
     std::shared_ptr<const content::image> background_;
-    ui::menu menu_;
+    ui::menu_list menu_;
     bool stale_ = false; ///< something was opened over the page: its lines are asked for again
 };
 

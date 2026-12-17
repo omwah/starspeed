@@ -57,18 +57,7 @@ void menu_screen::refresh() {
 }
 
 std::optional<int> menu_screen::line_at(int x, int y) const {
-    const auto first = page_.bar_of(0);
-    if (x < first.x || x >= first.x + first.w || y < first.y)
-        return std::nullopt;
-    const int line = (y - first.y) / page_.step;
-    if (line >= static_cast<int>(menu_.items().size()))
-        return std::nullopt;
-    // (A bar lower than the step leaves rows between the bars, and below the last: they are no
-    // line's.)
-    const auto bar = page_.bar_of(line);
-    if (y >= bar.y + bar.h)
-        return std::nullopt;
-    return line;
+    return menu_.line_at(page_.lines_look(), x, y);
 }
 
 ui::screen_action menu_screen::choose(std::size_t line) {
@@ -84,17 +73,10 @@ ui::screen_action menu_screen::update(ui::screen_context& ctx) {
     if (stale_)
         refresh();
     const auto& in = ctx.input;
-    const auto under = line_at(in.pointer_x(), in.pointer_y());
-    if (under && (in.pointer_dx() != 0 || in.pointer_dy() != 0) &&
-        menu_.items()[static_cast<std::size_t>(*under)].enabled)
-        menu_.select(*under);
     // (A click chooses only the line it is on.)
-    if (in.code_pressed("mouse:left") && in.pressed("ui.select")) {
-        if (!under)
-            return ui::screen_action::none();
-        menu_.select(*under);
-        return choose(static_cast<std::size_t>(*under));
-    }
+    if (const auto pointed = menu_.point(in, page_.lines_look()); pointed.clicked)
+        return pointed.line ? choose(static_cast<std::size_t>(*pointed.line))
+                            : ui::screen_action::none();
     switch (menu_.handle(in)) {
     case ui::menu::result::chosen:
         return choose(static_cast<std::size_t>(menu_.selected()));
@@ -122,8 +104,7 @@ void menu_screen::draw(ui::screen_context& ctx) {
         draw_item(ctx, {background_, true, {}, 0, 0, 0, align::left});
     for (const auto& words : page_.words)
         draw_item(ctx, {nullptr, false, words.words, words.x, words.y, words.colour, words.place});
-    menu_.draw(r, {}, ctx.font, page_.colours, page_.x, page_.y, page_.width, page_.step,
-               page_.bar_top, page_.bar_height);
+    menu_.draw(r, ctx.font, page_.lines_look());
     ui::install_ui_palette(r); // (entries 240-255 stay the toolkit's, whatever a picture brings)
 }
 

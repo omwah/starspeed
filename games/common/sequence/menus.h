@@ -5,6 +5,7 @@
 #include "core/error.h"
 #include "core/layout.h"
 #include "games/common/sequence/front_json.h"
+#include "games/common/ui/talk_boxes.h"
 #include "games/common/ui/ui.h"
 
 #include <functional>
@@ -60,11 +61,13 @@ struct menu_page {
     /// The chosen line's bar: `bar_height` rows high (0: `step`, so that the bars of the lines
     /// meet), from `bar_top` rows below the line's top (the words are drawn from there).
     int bar_top = -1, bar_height = 0;
-    /// The bar of line `line`, in the page's units; the pointer is over the line where it is.
-    render::rect bar_of(int line) const {
-        return {x - 2, y + line * step + bar_top, width, bar_height > 0 ? bar_height : step};
-    }
     ui::theme colours;
+    /// How the lines are drawn and pointed at (the menu box of `ui::menu_list`).
+    ui::menu_list_look lines_look() const {
+        return {x, y, width, step, bar_top, bar_height, colours};
+    }
+    /// The bar of line `line`, in the page's units; the pointer is over the line where it is.
+    render::rect bar_of(int line) const { return lines_look().bar_of(line); }
     std::vector<menu_choice> choices;
     /// What backing out (Escape) does: ask whether to quit, go back to the page under, or nothing.
     enum class backing { quit, back, none };

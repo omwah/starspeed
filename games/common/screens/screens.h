@@ -399,7 +399,7 @@ public:
     }
     const content::image* scene_picture() const { return scene_picture_.get(); }
     /// The reply the cursor is on, from 0.
-    int chosen_reply() const { return menu_.selected(); }
+    int chosen_reply() const { return answers_.selected(); }
 
 private:
     void rebuild_menu();
@@ -447,7 +447,7 @@ private:
     action_handler handler_;
     std::unique_ptr<screen> pending_;
     dialog::conversation_runner runner_;
-    ui::menu menu_;
+    ui::answer_list answers_; ///< the replies (the plain page's buttons, or the plain list)
     std::size_t option_count_ = 0;
 
     // The translator display.
@@ -477,7 +477,8 @@ private:
     std::optional<translator> tr_;
     std::optional<default_metrics> metrics_;
     std::shared_ptr<const content::image> scene_picture_;
-    int text_page_ = 0, paged_node_ = -2; ///< the page of words shown, and the node it is of
+    ui::words_box words_; ///< the plain page's words
+    int paged_node_ = -2; ///< the node whose words are shown (a new one starts at their first page)
     std::unique_ptr<animated_scene> scene_;
     /// The sprites cut from the buttons' picture: scroll up and down, a choice's button, and each
     /// lit.

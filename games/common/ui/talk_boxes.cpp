@@ -1,0 +1,267 @@
+#include "games/common/ui/talk_boxes.h"
+
+#include <algorithm>
+#include <string>
+#include <utility>
+
+namespace starspeed::games::ui {
+
+namespace {
+
+render::pen pen_of(int colour) {
+    return {static_cast<render::color_index>(colour), render::color_op::replace};
+}
+
+/// Draws `words` in `colour` from (x, y).
+void put_words(render::renderer& r, const content::font& font, int x, int y, std::string_view words,
+               int colour) {
+    render::text_style st;
+    st.fg = static_cast<render::color_index>(colour);
+    r.draw_text({}, font, st, x, y, words);
+}
+
+} // namespace
+
+void draw_arrow(render::renderer& r, const render::rect& area, bool up,
+                render::color_index colour) {
+    const int size = std::max(3, std::min(area.w, area.h) / 2);
+    const int x = area.x + area.w / 2, top = area.y + (area.h - size) / 2;
+    for (int i = 0; i < size; ++i) {
+        const int w = up ? 2 * i + 1 : 2 * (size - 1 - i) + 1;
+        r.fill_rect({}, {colour, render::color_op::replace}, {x - w / 2, top + i, w, 1});
+    }
+}
+
+// ------------------------------------------------------------------------------------ the words
+
+void words_box::handle(const input::input_state& in) {
+    if (in.pressed("ui.right"))
+        ++page_;
+    if (in.pressed("ui.left"))
+        --page_;
+}
+
+void words_box::draw(render::renderer& r, const content::font& font, const words_box_look& look,
+                     std::string_view speaker, std::optional<std::string_view> words) {
+    const auto& a = look.area;
+    if (look.panel >= 0)
+        r.fill_rect({}, pen_of(look.panel), a);
+    if (look.frame >= 0)
+        draw_frame(r, {}, a, static_cast<render::color_index>(look.frame));
+    const int pd = look.pad, inner = a.w - 2 * pd - 2;
+    // (Where a line starts: from the left inside the frame, in the middle, or ending at the right.)
+    const auto x_of = [&](std::string_view line) {
+        switch (look.align) {
+        case box_align::left:
+            break;
+        case box_align::centre:
+            return a.x + std::max(pd + 1, (a.w - r.text_width(font, line)) / 2);
+        case box_align::right:
+            return a.x + a.w - pd - 1 - r.text_width(font, line);
+        }
+        return a.x + pd + 1;
+    };
+    const int head = look.speaker ? look.row : 0;
+    if (look.speaker)
+        put_words(r, font, x_of(speaker), a.y + pd, speaker, look.speaker_colour);
+    if (!words)
+        return;
+    const auto lines = wrap_text(r, font, *words, inner);
+    const int per_page = std::max(1, (a.h - 2 * pd - head) / look.row);
+    const int pages = std::max(1, (static_cast<int>(lines.size()) + per_page - 1) / per_page);
+    page_ = std::clamp(page_, 0, pages - 1);
+    for (int i = 0; i < per_page; ++i) {
+        const auto at = static_cast<std::size_t>(page_ * per_page + i);
+        if (at >= lines.size())
+            break;
+        put_words(r, font, x_of(lines[at]), a.y + pd + head + i * look.row, lines[at], look.colour);
+    }
+    if (pages > 1) {
+        const auto where = "<  " + std::to_string(page_ + 1) + "/" + std::to_string(pages) + "  >";
+        put_words(r, font, a.x + a.w - pd - 1 - r.text_width(font, where),
+                  a.y + a.h - pd - look.text, where, look.pages_colour);
+    }
+}
+
+// ---------------------------------------------------------------------------------- the answers
+
+bool answer_list::point(const input::input_state& in, const answer_list_look& look, int& chosen) {
+    // (The button under the pointer is found by the same measures that draw the buttons.)
+    const int count = static_cast<int>(items().size());
+    const int first = first_shown(look.rows);
+    int under = -1;
+    for (int k = 0; k < look.rows && first + k < count; ++k)
+        if (inside(look.band(k), in.pointer_x(), in.pointer_y()))
+            under = first + k;
+    const bool enabled = under >= 0 && items()[static_cast<std::size_t>(under)].enabled;
+    if (enabled && (in.pointer_dx() != 0 || in.pointer_dy() != 0))
+        select(under);
+    if (in.code_pressed("mouse:wheel_up"))
+        select(std::max(0, selected() - 3));
+    if (in.code_pressed("mouse:wheel_down"))
+        select(std::min(count - 1, selected() + 3));
+    if (!in.code_pressed("mouse:left") || !in.pressed("ui.select"))
+        return false;
+    if (enabled) {
+        select(under);
+        chosen = under;
+    } else if (count > look.rows) {
+        // (A click on a scroll arrow moves the list as a notch of the wheel does.)
+        if (inside(look.up_arrow(), in.pointer_x(), in.pointer_y()))
+            select(std::max(0, selected() - 3));
+        else if (inside(look.down_arrow(), in.pointer_x(), in.pointer_y()))
+            select(std::min(count - 1, selected() + 3));
+    }
+    return true;
+}
+
+void answer_list::draw(render::renderer& r, const content::font& font,
+                       const answer_list_look& look) const {
+    const int count = static_cast<int>(items().size());
+    const int first = first_shown(look.rows);
+    for (int i = first; i < count && i < first + look.rows; ++i) {
+        const auto band = look.band(i - first);
+        const bool here = i == selected();
+        const bool enabled = items()[static_cast<std::size_t>(i)].enabled;
+        if (here) {
+            r.fill_rect({}, pen_of(look.highlight), band);
+        } else {
+            if (look.button >= 0)
+                r.fill_rect({}, pen_of(look.button), band);
+            if (look.frame >= 0)
+                draw_frame(r, {}, band, static_cast<render::color_index>(look.frame));
+        }
+        render::text_style st;
+        st.fg = static_cast<render::color_index>(here      ? look.highlight_text
+                                                 : enabled ? look.colour
+                                                           : look.dim);
+        r.draw_text({}, font, st, band.x + look.pad + 2, band.y + (band.h - look.text) / 2,
+                    items()[static_cast<std::size_t>(i)].label, render::clip_all);
+    }
+    if (count > look.rows) {
+        const auto arrow = [&](const render::rect& area, bool up, bool more) {
+            if (more && look.button >= 0)
+                r.fill_rect({}, pen_of(look.button), area);
+            if (const int edge = more ? look.highlight : look.frame; edge >= 0)
+                draw_frame(r, {}, area, static_cast<render::color_index>(edge));
+            draw_arrow(r, area, up,
+                       static_cast<render::color_index>(more ? look.highlight : look.dim));
+        };
+        arrow(look.up_arrow(), true, first > 0);
+        arrow(look.down_arrow(), false, first + look.rows < count);
+    }
+}
+
+// ------------------------------------------------------------------------------------- the menu
+
+std::optional<int> menu_list::line_at(const menu_list_look& look, int x, int y) const {
+    const auto first = look.bar_of(0);
+    if (x < first.x || x >= first.x + first.w || y < first.y)
+        return std::nullopt;
+    const int line = (y - first.y) / look.step;
+    if (line >= static_cast<int>(items().size()))
+        return std::nullopt;
+    // (A bar lower than the step leaves rows between the bars, and below the last: they are no
+    // line's.)
+    const auto bar = look.bar_of(line);
+    if (y >= bar.y + bar.h)
+        return std::nullopt;
+    return line;
+}
+
+menu_list::pointing menu_list::point(const input::input_state& in, const menu_list_look& look) {
+    const auto under = line_at(look, in.pointer_x(), in.pointer_y());
+    if (under && (in.pointer_dx() != 0 || in.pointer_dy() != 0) &&
+        items()[static_cast<std::size_t>(*under)].enabled)
+        select(*under);
+    // (A click chooses only the line it is on.)
+    if (!in.code_pressed("mouse:left") || !in.pressed("ui.select"))
+        return {};
+    if (under)
+        select(*under);
+    return {true, under};
+}
+
+void menu_list::draw(render::renderer& r, const content::font& font,
+                     const menu_list_look& look) const {
+    menu_.draw(r, {}, font, look.colours, look.x, look.y, look.width, look.step, look.bar_top,
+               look.bar_height);
+}
+
+// ---------------------------------------------------------------------------- the boxes' records
+
+box_record lay_over(box_record under, const box_record& over) {
+    const auto put = [](auto& to, const auto& from) {
+        if (from)
+            to = from;
+    };
+    put(under.x, over.x), put(under.y, over.y), put(under.w, over.w), put(under.h, over.h);
+    put(under.width, over.width), put(under.step, over.step), put(under.rows, over.rows);
+    put(under.button_h, over.button_h), put(under.bar_top, over.bar_top);
+    put(under.bar_height, over.bar_height), put(under.padding, over.padding);
+    put(under.colour, over.colour), put(under.dim, over.dim), put(under.highlight, over.highlight);
+    put(under.highlight_text, over.highlight_text), put(under.speaker_colour, over.speaker_colour);
+    put(under.pages_colour, over.pages_colour), put(under.panel, over.panel);
+    put(under.button, over.button), put(under.frame, over.frame), put(under.align, over.align);
+    put(under.speaker, over.speaker), put(under.arrows_right, over.arrows_right);
+    if (!over.font.empty())
+        under.font = over.font;
+    return under;
+}
+
+words_box_look apply(words_box_look look, const box_record& b) {
+    auto& a = look.area;
+    a.x = b.x.value_or(a.x), a.y = b.y.value_or(a.y), a.w = b.w.value_or(a.w),
+    a.h = b.h.value_or(a.h);
+    look.pad = b.padding.value_or(look.pad);
+    look.colour = b.colour.value_or(look.colour);
+    look.speaker_colour = b.speaker_colour.value_or(look.speaker_colour);
+    look.pages_colour = b.pages_colour.value_or(look.pages_colour);
+    look.panel = b.panel.value_or(look.panel);
+    look.frame = b.frame.value_or(look.frame);
+    look.speaker = b.speaker.value_or(look.speaker);
+    look.align = b.align.value_or(look.align);
+    return look;
+}
+
+answer_list_look apply(answer_list_look look, const box_record& b) {
+    look.x = b.x.value_or(look.x), look.y = b.y.value_or(look.y), look.w = b.w.value_or(look.w);
+    look.rows = b.rows.value_or(look.rows);
+    look.button_h = b.button_h.value_or(look.button_h);
+    look.step = b.step.value_or(look.step);
+    look.pad = b.padding.value_or(look.pad);
+    look.arrows_right = b.arrows_right.value_or(look.arrows_right);
+    look.colour = b.colour.value_or(look.colour), look.dim = b.dim.value_or(look.dim);
+    look.highlight = b.highlight.value_or(look.highlight);
+    look.highlight_text = b.highlight_text.value_or(look.highlight_text);
+    look.button = b.button.value_or(look.button), look.frame = b.frame.value_or(look.frame);
+    return look;
+}
+
+menu_list_look apply(menu_list_look look, const box_record& b) {
+    look.x = b.x.value_or(look.x), look.y = b.y.value_or(look.y);
+    look.width = b.width.value_or(look.width), look.step = b.step.value_or(look.step);
+    look.bar_top = b.bar_top.value_or(look.bar_top);
+    look.bar_height = b.bar_height.value_or(look.bar_height);
+    auto& c = look.colours;
+    const auto colour = [](const std::optional<int>& v, render::color_index was) {
+        return v ? static_cast<render::color_index>(*v) : was;
+    };
+    c.text = colour(b.colour, c.text), c.dim = colour(b.dim, c.dim);
+    c.highlight = colour(b.highlight, c.highlight);
+    c.highlight_text = colour(b.highlight_text, c.highlight_text);
+    return look;
+}
+
+boxes_layout lay_over(boxes_layout under, const boxes_layout& over) {
+    for (const auto& [name, box] : over.boxes) {
+        const auto at = under.boxes.find(name);
+        if (at != under.boxes.end() && at->second.kind == box.kind)
+            at->second = lay_over(at->second, box);
+        else
+            under.boxes.insert_or_assign(name, box);
+    }
+    return under;
+}
+
+} // namespace starspeed::games::ui
