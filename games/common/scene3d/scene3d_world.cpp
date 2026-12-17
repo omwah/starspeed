@@ -114,6 +114,7 @@ core::result<int> world::add(const body_record& b, const model_finder& find, std
     e.at = e.before = fine_place(b.at);
     e.angles = {angle_of_degrees(b.turn[0]), angle_of_degrees(b.turn[1]),
                 angle_of_degrees(b.turn[2])};
+    e.serial = ++serials_;
     slots_[static_cast<std::size_t>(slot)] = std::move(e);
     ids_.emplace(b.id, slot);
     ++own_;
@@ -240,7 +241,7 @@ void world::place(int slot, const vec64& to, const std::optional<std::array<angl
     if (!e || e->system)
         return;
     e->place = {};
-    e->at = held_place(to);
+    e->at = e->before = held_place(to);
     if (turn) {
         e->turn = {};
         e->angles = *turn;
@@ -288,6 +289,7 @@ void world::follow(int slot, int leader, const vec64& offset, std::int64_t now) 
     t.offset = offset;
     t.begun = now;
     e->place = std::move(t);
+    e->jumped = true;
 }
 
 void world::turn(int slot, const std::array<angle, 3>& to, std::int64_t ticks, ease how,
@@ -392,6 +394,7 @@ core::result<int> world::add_blast(const vec64& at, std::int32_t radius, const v
         e.place.per_second = {per_tick.x * rate_, per_tick.y * rate_, per_tick.z * rate_};
         e.place.begun = now;
     }
+    e.serial = ++serials_;
     slots_[static_cast<std::size_t>(slot)] = std::move(e);
     ++blasts_;
     auto& w = fight_->world_ref();
@@ -420,6 +423,7 @@ core::result<int> world::add_shot(const found_model& model, bool ours, const vec
     e.made = now;
     e.state = static_cast<std::uint16_t>(category_of(body_kind::shot) | (ours ? 1 : 2) << 8);
     e.at = e.before = held_place(at);
+    e.serial = ++serials_;
     slots_[static_cast<std::size_t>(slot)] = std::move(e);
     ++shots_;
     auto& w = fight_->world_ref();
@@ -466,6 +470,11 @@ const std::vector<combat::hit_box>& world::boxes(int slot) const {
     static const std::vector<combat::hit_box> none;
     const auto* e = at_slot(slot);
     return e ? e->boxes : none;
+}
+
+std::uint64_t world::serial(int slot) const {
+    const auto* e = at_slot(slot);
+    return e ? e->serial : 0;
 }
 
 vec64 world::went(int slot) const {
@@ -561,9 +570,12 @@ void world::step(std::int64_t now) {
         }
         put(static_cast<int>(i));
     }
-    // The followers, each after its leader.
-    for (std::size_t i = 0; i < slots_.size(); ++i)
+    // The followers, each after its leader; one that has just begun to follow was put there.
+    for (std::size_t i = 0; i < slots_.size(); ++i) {
         place_follower(static_cast<int>(i), now, 0);
+        if (auto& slot = slots_[i]; slot && std::exchange(slot->jumped, false))
+            slot->before = slot->at;
+    }
 }
 
 bool world::place_system(const screens::system_look& look, std::int64_t now) {
@@ -594,6 +606,7 @@ bool world::place_system(const screens::system_look& look, std::int64_t now) {
         entry e;
         e.id = item.id;
         e.system = true;
+        e.serial = ++serials_;
         e.solid = item.solid;
         e.state = body.state();
         e.at = {body.at.x, body.at.y, body.at.z};

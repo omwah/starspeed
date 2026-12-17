@@ -1355,6 +1355,69 @@ TEST(scene3d_effects,
     EXPECT_EQ(d.bodies().radius(*put), 90);
 }
 
+TEST(scene3d_effects, a_blast_goes_on_only_as_its_body_moved_not_as_it_was_put_or_began_to_follow) {
+    effects_fixture f;
+    f.make();
+    auto& d = *f.d;
+    const int raider = f.add("raider");
+    const int leader = f.add("leader", {5000, 0, 0});
+    d.bodies().velocity(raider, fine_place({700, 0, 0}), 0);
+    f.run(5);
+    // Put far off in this tick: it went nowhere by its motions.
+    d.bodies().place(raider, fine_place({-3000, 0, 0}), std::nullopt, d.tick());
+    EXPECT_EQ(d.bodies().went(raider), vec64{});
+    blast_order order;
+    order.body = raider;
+    order.keep_velocity = true;
+    const auto made = d.blast(order);
+    ASSERT_TRUE(made);
+    f.run(10);
+    EXPECT_EQ(d.bodies().at(*made), fine_place({-3000, 0, 0})) << "it stays where it was put";
+    // Brought to a leader it begins to follow: the jump is not its speed; the leader's is.
+    const int wing = f.add("wing");
+    d.bodies().follow(wing, leader, fine_place({0, 100, 0}), d.tick());
+    d.settle();
+    EXPECT_EQ(d.bodies().went(wing), vec64{});
+    d.advance();
+    d.bodies().velocity(leader, fine_place({0, 0, 700}), d.tick());
+    d.settle();
+    d.advance();
+    d.settle();
+    EXPECT_EQ(d.bodies().went(wing), fine_place({0, 0, 10}));
+}
+
+TEST(scene3d_effects, an_effects_sound_is_one_that_ends_and_a_hidden_body_shows_no_blow) {
+    effects_fixture f;
+    f.more = [](director_setup& s) {
+        s.cue_loops = [](std::string_view cue) { return cue.ends_with("loop"); };
+        s.blast_cue = "effect.blast.loop";
+    };
+    f.make();
+    auto& d = *f.d;
+    const int raider = f.add("raider");
+    const int ghost = f.add("ghost");
+    blast_order order;
+    order.body = raider;
+    ASSERT_TRUE(d.blast(order));
+    hit_order blow;
+    blow.body = ghost;
+    blow.sound = "effect.hum.loop";
+    d.hit(blow);
+    EXPECT_TRUE(d.take_sounds().empty()) << "a sound that plays until stopped is not played";
+    EXPECT_TRUE(d.sounds_playing().empty());
+    (void)d.take_blows();
+    // Hidden: nothing of the blow is shown, and it is not lit.
+    const int shade = f.add("shade");
+    d.bodies().show(shade, false);
+    blow.body = shade;
+    blow.sound = "effect.thud";
+    d.hit(blow);
+    EXPECT_TRUE(d.take_blows().empty());
+    d.settle();
+    EXPECT_FALSE(d.bodies().lit(shade));
+    EXPECT_EQ(d.take_sounds().size(), 1u) << "it is heard";
+}
+
 TEST(scene3d_effects, a_blast_needs_the_blasts_models_or_a_burst_and_plays_the_fights_blast) {
     effects_fixture f;
     f.more = [](director_setup& s) {
@@ -2976,4 +3039,63 @@ TEST(scene3d_screen, a_blow_on_a_body_looked_out_of_marks_its_window_and_a_shake
         off.tick();
     EXPECT_TRUE(off.shown->blows().items().empty());
     EXPECT_TRUE(off.shown->blows().marks().empty());
+}
+
+TEST(scene3d_screen, a_bodys_blows_and_glass_marks_do_not_pass_to_what_takes_its_slot_after_it) {
+    screen_fixture f;
+    auto effects = std::make_shared<starspeed::games::combat::fight_effects>();
+    effects->given = true;
+    auto& v = effects->viewport;
+    v.cabin_box = 0, v.damage_per_mark = 10, v.most_marks = 4, v.life_frames = 50;
+    v.fade_frames = 10;
+    starspeed::games::combat::hit_look look;
+    look.colours = {5};
+    look.life = 20, look.size = 40, look.sparks = 2, look.reach = 100;
+    effects->taken[0][0] = look;
+    effects->dealt[0][0] = look;
+    f.more_setup = [&](director_setup& s) { s.effects = effects; };
+    int raider = -1, again = -1;
+    f.script->each = [&](director& d) {
+        if (d.tick() == 0) {
+            (void)d.bodies().add(body("tug", "player"), any_model(), 0);
+            raider = *d.bodies().add(body("raider"), any_model(), 0);
+            cockpit_record c;
+            c.of = "tug";
+            c.layout = cockpit_record::layout_kind::none;
+            (void)d.add_cockpit(c);
+            hit_order blow;
+            blow.body = 0;
+            blow.damage = 20;
+            d.hit(blow);
+            blow.body = raider;
+            d.hit(blow);
+        }
+        if (d.tick() == 2) {
+            d.bodies().remove(0);
+            d.bodies().remove(raider);
+            auto other = body("other", "player");
+            other.at = {9000, 0, 0};
+            (void)d.bodies().add(other, any_model(), 2);
+            auto far = body("far");
+            far.at = {0, 9000, 0};
+            again = *d.bodies().add(far, any_model(), 2);
+        }
+        return true;
+    };
+    f.make();
+    f.tick();
+    ASSERT_EQ(f.shown->marked(), 0);
+    EXPECT_EQ(f.shown->blows().marks().size(), 2u);
+    ASSERT_EQ(f.shown->blows().items().size(), 2u);
+    f.tick();
+    f.tick();
+    ASSERT_EQ(again, raider) << "the slot is taken again";
+    EXPECT_EQ(f.shown->marked(), -1);
+    EXPECT_TRUE(f.shown->blows().marks().empty()) << "the glass went with its body";
+    ASSERT_EQ(f.shown->blows().items().size(), 2u);
+    for (const auto& it : f.shown->blows().items()) {
+        EXPECT_EQ(it.victim, -1);
+        EXPECT_LT(std::abs(it.where[0]) + std::abs(it.where[1]), 1000 * 256)
+            << "left where it was, not taken to what came after";
+    }
 }

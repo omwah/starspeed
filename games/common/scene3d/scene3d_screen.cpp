@@ -686,6 +686,21 @@ void screen::show_blows(bool frame) {
         blows_.clear();
         marked_ = -1;
     }
+    // (A body that has gone leaves its blows' effects where they were, and the marks of its
+    // glass with it: what takes its slot after takes none of them.)
+    for (const auto& [slot, serial] : struck_) {
+        if (bodies.serial(slot) == serial)
+            continue;
+        for (auto& it : blows_.items())
+            if (it.victim == slot)
+                it.victim = -1;
+        if (marked_ == slot) {
+            auto kept = std::move(blows_.items());
+            blows_.clear();
+            blows_.items() = std::move(kept);
+            marked_ = -1;
+        }
+    }
     for (const auto& blow : scene.take_blows()) {
         const int victim = blow.strike.victim;
         if (!shows || victim < 0 || victim >= world.count)
@@ -725,11 +740,17 @@ void screen::show_blows(bool frame) {
             marked_ = victim;
     }
     // (What was struck carries its marks along while they last.)
+    struck_.clear();
     for (auto& it : blows_.items()) {
+        if (it.victim < 0)
+            continue;
+        struck_[it.victim] = bodies.serial(it.victim);
         const auto& b = world.bodies[static_cast<std::size_t>(it.victim)];
         if (b.state() != 0)
             it.where = {b.at.x + it.offset[0], b.at.y + it.offset[1], b.at.z + it.offset[2]};
     }
+    if (marked_ >= 0)
+        struck_[marked_] = bodies.serial(marked_);
 }
 
 std::pair<int, int> screen::cockpit_shake() const {

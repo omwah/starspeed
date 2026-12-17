@@ -141,8 +141,13 @@ public:
     bool lit(int slot) const;
     /// The boxes of a body's hull (empty: none, the sphere of its radius).
     const std::vector<combat::hit_box>& boxes(int slot) const;
-    /// How far a body went from the tick before to the last one stepped to (fine units).
+    /// How far a body went by its motions from the tick before to the last one stepped to (fine
+    /// units): a body put somewhere (`place`), or brought to a body it begins to follow, went
+    /// nowhere in that tick.
     vec64 went(int slot) const;
+    /// What tells the body in `slot` from those it held before and will hold after (0: none
+    /// there).
+    std::uint64_t serial(int slot) const;
     /// The tick the world was last stepped to.
     std::int64_t stepped() const { return stepped_; }
 
@@ -190,6 +195,8 @@ private:
         bool shield = false;         ///< lit as its shield
         bool lit_now = false;        ///< lit at the tick last stepped to
         vec64 before;                ///< where it was the tick before the last stepped to
+        bool jumped = false;         ///< it is put somewhere at its next step (a new follow)
+        std::uint64_t serial = 0;
         body_kind kind = body_kind::ship;
         std::vector<combat::hit_box> boxes;
         std::shared_ptr<const combat::wide::shape> hull; ///< its boxes (null: none)
@@ -215,6 +222,7 @@ private:
     bool system_ = false;
     int own_ = 0;                ///< bodies of the scene's own (not its star system's)
     int blasts_ = 0, shots_ = 0;
+    std::uint64_t serials_ = 0;
     std::int64_t stepped_ = 0; ///< the tick last stepped to
     /// The first free slot from 2 (-1: none).
     int free_slot() const;

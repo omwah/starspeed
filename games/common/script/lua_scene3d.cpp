@@ -1258,8 +1258,9 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
         return out;
     };
     // The sound a key names: a cue, or false for none (none: not given).
-    const auto sound_at = [](lua_State* l, int index,
-                             const char* call) -> std::optional<std::string> {
+    const auto sound_at = [scene](lua_State* l, int index,
+                                  const char* call) -> std::optional<std::string> {
+        auto& now = scene(l, call);
         const int type = field(l, index, "sound");
         if (type == LUA_TBOOLEAN && !lua_toboolean(l, -1)) {
             lua_pop(l, 1);
@@ -1268,7 +1269,15 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
         lua_pop(l, 1);
         if (type != LUA_TNIL && type != LUA_TSTRING)
             luaL_error(l, "%s: 'sound' must be a cue's name, or false for none", call);
-        return string_field(l, index, "sound", call);
+        auto cue = string_field(l, index, "sound", call);
+        // (An effect's sound has no handle to stop it by: one that plays until it is stopped is
+        // for s.sound.)
+        if (cue && now.scene->loops(*cue))
+            luaL_error(l,
+                       "%s: 'sound' \"%s\" plays until it is stopped: play it with s.sound, whose "
+                       "handle stops it",
+                       call, cue->c_str());
+        return cue;
     };
     const auto weapon_at = [](lua_State* l, int index, const char* call) {
         const auto named = string_field(l, index, "weapon", call).value_or("bolt");

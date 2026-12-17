@@ -2943,11 +2943,14 @@ TEST_F(lua_mods, a_scene_strikes_blows_fires_shots_and_beams_and_blows_bodies_up
             print("glow", pcall(tug.glow, tug, 101))
             print("nobody", pcall(s.flash, { body = "nobody" }))
             print("key", pcall(s.hit, { body = tug, colour = 3 }))
+            print("loop", pcall(s.hit, { body = tug, sound = "effect.hum.loop" }))
             s.blast({ body = tug, keep_velocity = true })
             print("tug", s.has("tug"))
             s.wait(1)
         end))"));
-    scene_run run(*loader_, "strike");
+    scene_run run(*loader_, "strike", {}, [](starspeed::games::scene3d::director_setup& s) {
+        s.cue_loops = [](std::string_view cue) { return cue.ends_with("loop"); };
+    });
     ASSERT_TRUE(run.script);
     ASSERT_TRUE(run.run(200));
     EXPECT_EQ(run.last, starspeed::games::scene3d::scene_script::state::finished);
@@ -2973,6 +2976,7 @@ TEST_F(lua_mods, a_scene_strikes_blows_fires_shots_and_beams_and_blows_bodies_up
     EXPECT_TRUE(refused("glow", "a whole number from 0 to 100"));
     EXPECT_TRUE(refused("nobody", "the scene has no body \"nobody\""));
     EXPECT_TRUE(refused("key", "there is nothing called 'colour'"));
+    EXPECT_TRUE(refused("loop", "plays until it is stopped: play it with s.sound"));
     const auto lines = run.scene->take_log();
     const auto logged = [&](const std::string& words) {
         return std::ranges::any_of(

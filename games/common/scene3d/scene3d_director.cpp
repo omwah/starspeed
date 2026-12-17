@@ -443,9 +443,7 @@ core::result<int> director::blast(const blast_order& order) {
         note("blast at " + std::to_string(at.x >> 8) + " " + std::to_string(at.y >> 8) + " " +
              std::to_string(at.z >> 8) + (burst ? " (a burst)" : ""));
     }
-    const std::string cue = order.sound ? *order.sound : setup_.blast_cue;
-    if (!cue.empty())
-        (void)start_sound(cue);
+    effect_sound(order.sound ? *order.sound : setup_.blast_cue, "blast");
     return made;
 }
 
@@ -453,6 +451,12 @@ void director::hit(const hit_order& order) {
     const int body = order.body;
     if (body < 0 || world_.id_of(body).empty())
         return;
+    effect_sound(order.sound, "hit");
+    // (A hidden body shows nothing of a blow.)
+    if (!world_.shown(body)) {
+        note("hit " + world_.id_of(body) + ": not shown (the body is hidden)");
+        return;
+    }
     if (blows_.size() >= ceilings::blows) {
         note("hit " + world_.id_of(body) + ": not shown (a technical ceiling)");
         return;
@@ -505,8 +509,22 @@ void director::hit(const hit_order& order) {
     if (lit > 0)
         flash(body, lit, order.what == combat::strike::result::shield);
     note("hit " + world_.id_of(body));
-    if (!order.sound.empty())
-        (void)start_sound(order.sound);
+}
+
+bool director::loops(std::string_view cue) const {
+    return !cue.empty() && setup_.cue_loops && setup_.cue_loops(cue);
+}
+
+void director::effect_sound(const std::string& cue, const char* what) {
+    if (cue.empty())
+        return;
+    // (A sound that plays until it is stopped has no handle here to stop it by: not played.)
+    if (loops(cue)) {
+        note(std::string(what) + ": its sound \"" + cue +
+             "\" plays until it is stopped, and is not played");
+        return;
+    }
+    (void)start_sound(cue);
 }
 
 void director::flash(int slot, std::int64_t ticks, bool shield) {

@@ -305,6 +305,9 @@ private:
     screens::hit_effects blows_;
     screens::burst_effects bursts_;
     int marked_ = -1;
+    /// The bodies the blows' effects and the marks are of: each one's slot and its serial there,
+    /// so that what the slot holds after the body is gone takes none of them.
+    std::map<int, std::uint64_t> struck_;
     /// Takes the blows the scene struck in this tick, and moves the effects on at a frame.
     void show_blows(bool frame);
     bool blows_shown() const;

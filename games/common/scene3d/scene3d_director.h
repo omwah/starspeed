@@ -311,6 +311,8 @@ public:
     std::vector<blow_shown> take_blows() { return std::exchange(blows_, {}); }
     /// The pack's effects (null: none).
     const combat::fight_effects* effects() const { return setup_.effects.get(); }
+    /// Whether the sound of that name plays until it is stopped (as the game's data says).
+    bool loops(std::string_view cue) const;
     // ---- the cockpits ---------------------------------------------------------------------------
     /// The number of the cockpit called `id` (-1: none).
     int cockpit_of(std::string_view id) const;
@@ -483,6 +485,8 @@ private:
     std::vector<shot_flying> shots_;
     /// Moves the shots on, and ends those at the end of their way.
     void fly_shots();
+    /// Plays the sound of an effect (`what`, for `--log`), one that ends by itself only.
+    void effect_sound(const std::string& cue, const char* what);
     /// The glows: a body's slot, its id (the glow is its while the slot holds it) and its level.
     std::map<int, std::pair<std::string, int>> glows_;
     std::vector<screens::camera_hull> hulls_;
