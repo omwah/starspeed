@@ -1,0 +1,18 @@
+{
+  "format": 1,
+  "seed": 5,
+  "sky": {"stars": true, "dust": true},
+  "bodies": [
+    {"id": "tug", "model": "ships:tug", "kind": "ship", "owner": "player", "at": [0, -9000, 0]},
+    {"id": "hammer", "model": "fleet.hammers:hammer", "kind": "ship", "owner": "warden",
+     "at": [5200, 7000, 900], "turn": [200, 0, 0]}
+  ],
+  "cameras": {
+    "wide": {"at": [-3000, -16000, 2200], "look_at": [0, -6000, 0], "fov": 50},
+    "hero": {"of": "tug", "at": [-1500, 2600, 600], "look_at": [0, 0, 0], "fov": 60},
+    "behind": {"of": "tug", "at": [0, -3200, 900], "look_at": [0, 1200, 0], "fov": 70}
+  },
+  "paths": {
+    "approach": [[700, -4000, 400], [0, 0, 0]]
+  }
+}

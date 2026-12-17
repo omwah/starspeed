@@ -245,6 +245,18 @@ std::unique_ptr<ui::screen> campaign::make_requested(const hooks::script_request
     }
     case kind::flow:
         return raise_flow_event(request.name, ship_system());
+    case kind::scene3d: {
+        // (Once a game: one the game has seen begin is not played again; nothing is wrong.)
+        if (const auto once = request.numbers.find("once");
+            once != request.numbers.end() && once->second != 0)
+            if (const auto seen = mod_variables()->find("scene3d." + request.name + ".seen");
+                seen != mod_variables()->end() && seen->second != 0)
+                return nullptr;
+        const auto arguments = request.texts.find("arguments");
+        return make_scene3d(request.name,
+                            arguments == request.texts.end() ? std::string() : arguments->second,
+                            why);
+    }
     case kind::sound:
     case kind::music:
         break;

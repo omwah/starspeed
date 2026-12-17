@@ -1,9 +1,9 @@
 #pragma once
 /// What scripts ask the game for from their handlers: a screen opened, a talk begun, the flow told
-/// of an event of the game's own, a sound or a tune. Nothing is done as it is asked: each is
+/// of an event of the game's own, a 3D scene played, a sound or a tune. Nothing is done as it is asked: each is
 /// queued, in the order asked, and done later.
 ///
-/// - What opens a screen (a screen, a talk, a flow's event) is done at the next safe point: when
+/// - What opens a screen (a screen, a talk, a flow's event, a 3D scene) is done at the next safe point: when
 ///   the screen on top of the session's stack takes requests (`ui::screen::takes_requests`: the
 ///   star chart, a cockpit that holds no fight: an empty one, one whose ships keep the peace, or
 ///   one whose fight has ended), over it, one after another for as long as the screen then on top
@@ -40,6 +40,8 @@ struct script_request {
                 ///< screen to open
         sound,  ///< the cue `name`
         music,  ///< the cue `name`; `"stop"` ends the tune playing
+        scene3d, ///< the 3D scene `name`, given `texts["arguments"]` (JSON; none: nothing), and
+                 ///< not again in a game that has seen it where `numbers["once"]` is not 0
     };
     kind what = kind::screen;
     std::string name;
@@ -102,7 +104,7 @@ public:
 
     static bool opens_screen(script_request::kind what) {
         return what == script_request::kind::screen || what == script_request::kind::talk ||
-               what == script_request::kind::flow;
+               what == script_request::kind::flow || what == script_request::kind::scene3d;
     }
 
 private:
@@ -126,6 +128,8 @@ inline const char* request_kind_name(script_request::kind what) {
         return "sound";
     case script_request::kind::music:
         return "music";
+    case script_request::kind::scene3d:
+        return "scene3d";
     }
     return "request";
 }

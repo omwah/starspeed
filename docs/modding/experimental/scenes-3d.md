@@ -1,0 +1,277 @@
+# 3D scenes
+
+Experimental: a later version may change any of this. A mod that uses it says `experimental = true` in its
+`mod.toml` (a pack's own script always does).
+
+A 3D scene is a short piece of film in the game's own 3D world: the game's ship models placed and moved, seen
+through cameras, with words, pictures and a fade over them, and sounds. The program runs the picture, a tick at a
+time, in whole numbers; a script tells the story: what is shown, what moves, and when. A scene is
+
+- a **function** of a script's, registered with `starspeed.scene3d`, which runs as a [thread](README.md#threads): it
+  waits for ticks or for a body's motion to end, and goes on where it stopped;
+- and, as it likes, a **set file**, `scenes/3d/<name>.json`, with the bodies, cameras and paths it starts with, which
+  can be read and judged without running anything.
+
+It plays on a screen of its own, `scene3d.<name>`, over the screen the game is at. The game under it waits as under a
+page: nothing of a fight runs under a scene, and a scene is never played over a fight.
+
+Scenes need a game whose fights are in the [wide world](fight-world.md) (its numbers and its painter): a game whose
+`rules/fight_world.json` is not `wide` plays none.
+
+## Registering a scene
+
+```lua
+local ss = starspeed
+
+ss.scene3d("flyby", { skip = "escape", music = "keep", music_after = "keep",
+                      on_skip = function(s, args) ss.vars.set("flyby_skipped", 1) end },
+  function(s, args)
+    local tug = s.body("tug")
+    s.view(s.camera("wide"))
+    tug:move({ path = "approach", curve = "smooth", ticks = 560, ease = "out", nose = true })
+    s.caption({ text = args.title or "HOME", x = 480, y = 40, align = "centre", colour = 255, ticks = 210 })
+    s.wait(210)
+    s.view(s.camera("hero"))
+    s.wait_for(tug)
+    s.fade({ to = "black", ticks = 70 })
+    s.wait(70)
+  end)
+```
+
+`scene3d(name, opts, fn)` is called in the main script only (`opts` may be left out: `scene3d(name, fn)`). `name` is
+1 to 24 lower case letters, digits and `_`, starting with a letter; no two scenes of the game's scripts share one.
+
+| Option | Meaning | Default |
+|---|---|---|
+| `skip` | `"escape"`: Escape (or a pad's Back) skips the scene; `"any"`: any key, button or click does; `"none"`: nothing does | `"escape"` |
+| `music` | the tune at the scene's start: `"keep"` (what plays goes on), `"silence"`, or a cue of `cues.json` | `"keep"` |
+| `music_after` | the tune as the scene ends, however it ends: `"keep"` or `"stop"` | `"keep"` |
+| `on_skip` | `function(s, args)`, run once as the player skips the scene | none |
+| `on_end` | `function(s, args)`, run once as the scene ends by itself (its function returned, or `s.done()`) | none |
+| `seed` | the scene's own random numbers' seed, 0 to 2147483647 (with the set file's `seed`) | 1 |
+| `set` | the name of its set file in `scenes/3d/`, or `false`: it has none, and makes its bodies itself | the scene's name |
+
+A scene whose set file is missing (and that does not say `set = false`) is not played: the error stream says why.
+
+## Playing a scene
+
+`play_scene3d(name, args, opts)` asks for the scene. It is a [request](README.md#what-a-handler-may-ask-for): nothing
+happens as it is called (and it is not for the main script); the scene is played at the next safe point, as a screen
+asked for is opened: over the star chart, the page of a system or a cockpit with no fight on. While a fight is on, it
+waits for the fight's end. Asked for from inside a scene, it waits until that scene has ended (a scene takes no
+requests: what it asks for, a screen, a talk, another scene, waits for it to go). Beginning or loading a game drops
+what was asked before.
+
+- `args`: a table of plain values (numbers, words, true or false, tables of them), copied: the scene's function is
+  given the copy. A scene may be played with no arguments (an empty table).
+- `opts.once` (default `true`): a scene the game has seen begin is not played again in that game. Seen is the game
+  variable `scene3d.<name>.seen`, set to 1 as the scene begins, and saved with the game. `play_scene3d` answers
+  `false` (and asks for nothing) for a scene seen already, `true` where it asked.
+- `opts.place` (`"before"`, `"after"`, `"instead"`) is taken and checked; it places a scene at the game's
+  [moments](README.md#events-of-the-games-moments) in a later version. For now a scene is played at the next safe
+  point wherever it was asked.
+
+## The scene's function
+
+`fn(s, args)` runs on the scene's first tick, and is run on each time what it waits for has come. Each call of `s`
+takes effect at the tick it is made in, in the order made; time goes by only at a wait. The function returning ends
+the scene.
+
+### Time
+
+| Call | What it does |
+|---|---|
+| `s.wait(ticks)` | waits `ticks` ticks of the game's clock (70 a second; 1 or more): the function goes on at exactly the tick it was called in plus `ticks` |
+| `s.wait_for(body)` | waits until the body's timed motions (a `move`, a `turn`, a `face`) have ended; a body with a velocity, a follow or a spin never ends them |
+| `s.tick()` | the scene's tick, from 0 |
+| `s.done()` | ends the scene now (its `on_end` runs) |
+| `s.random(n)` | a whole number from 0 to `n - 1` (`n` from 1 to 32767), from the scene's own numbers: the same each time the scene is played with the same seeds |
+
+A wait inside `pcall` or `xpcall` works. `starspeed.random` and `random15` raise an error inside a scene: the game's
+numbers are never drawn by a scene, so a scene changes nothing a fight or a journey would draw.
+
+### The bodies
+
+| Call | What it does |
+|---|---|
+| `s.body(id)` | the body of the set called `id` (an error if there is none) |
+| `s.spawn{...}` | makes a body, with the keys of a body of the set file (below), and answers it |
+| `b:move{to = place}`, `b:move{path = places or name, curve = "line" or "smooth", ticks = n, ease = e, nose = true}` | from where it is to `to`, or through the places of `path` (a list, or the name of a path of the set file), in `ticks` ticks; `curve = "smooth"` goes through them on a curve (each stretch between two places takes the same time); `ease` is `"linear"`, `"in"`, `"out"` or `"in_out"`; with `nose` the body faces the way it goes |
+| `b:place{at = place, turn = {heading, pitch, roll}}` | puts it there at once (either may be left out), ending its motions |
+| `b:velocity{x, y, z}` | from where it is, at so many whole units a second, until another motion |
+| `b:turn{to = {heading, pitch, roll}, ticks = n, ease = e}` | turns it (whole degrees) the short way in `ticks` |
+| `b:spin{dps = {a, b, c}}` | turns its heading, pitch and roll by so many degrees a second, until another turn |
+| `b:face{toward = body or place, ticks = n}` | turns it to face the body (following it as it moves) or the place, in `ticks` |
+| `b:follow{of = body, offset = {x, y, z}}` | keeps it `offset` from the other body in that body's own axes, turned as it is, until another motion |
+| `b:show()`, `b:hide()`, `b:remove()` | a hidden body is in no view; a removed one is gone, and its id may be given again |
+| `b.id` | its id |
+
+A place is `{x, y, z}` in whole units of the wide world (24 to a metre): x to the right, y ahead, z up. Angles are
+whole degrees: a heading from ahead toward the right, a pitch up, a roll lowering the right side. A body handle is
+good in its own scene only.
+
+### The cameras
+
+| Call | What it does |
+|---|---|
+| `s.camera(id)` | the camera of the set called `id` |
+| `s.new_camera{id = name, ...}` | makes a camera with the keys of a camera of the set file, and answers it |
+| `s.view(camera)` | cuts to the camera: from this tick on, the picture is its view |
+
+Until the scene cuts to one, the picture is its set's first camera's (in the file's order), or, with none, a view
+from the world's middle looking ahead. In this version every camera stands still in what it is measured from
+(`"fixed"`); cameras that move and blends between cameras come in a later version.
+
+### Over the picture
+
+| Call | What it does |
+|---|---|
+| `s.caption{text, x, y, colour, align, font, ticks, layer}` | words at (`x`, `y`) of the scene's space; `colour` a palette entry (240 to 255 are the toolkit's colours; 255 the default); `align` `"left"`, `"centre"` or `"right"` of `x`; `font` `"body"` or `"small"` (the cockpit's lettering); `ticks` how long it stays (0, the default: until cleared) |
+| `s.picture{name, x, y, ticks, layer}` | a picture of the game's `pictures/` at (`x`, `y`) |
+| `s.rect{x, y, w, h, colour, ticks, layer}` | a filled rectangle |
+| `s.clear(id)` | takes one away (each of the three answers its number); `s.clear()` takes them all |
+| `s.fade{to, ticks, out}` | fades the whole picture to `to` (`"black"`, the default, `"white"` or a palette entry) over `ticks`; `out = false` fades in from it. A fade out stays until another fade |
+| `s.sky{stars = true or false, dust = true or false}` | the starfield and the dust |
+
+What is over the picture is drawn in the order of `layer` (0 by default), then in the order made. Words keep to plain
+letters as the game's fonts have them.
+
+### Sounds
+
+| Call | What it does |
+|---|---|
+| `s.sound(cue)` | starts a sound of `cues.json` and answers its number (a name the game has no sound of plays nothing, and the log says so once, as for `starspeed.sound`) |
+| `s.stop_sound(number, ticks)` | stops it, fading over `ticks` (0: at once) |
+| `s.music(cue)` | plays a tune; `"stop"` ends the tune playing |
+
+Every sound the scene started and has not stopped is stopped as the scene ends, however it ends (by itself, skipped,
+by an error, or as its screen goes with a game left). The tune follows `music_after`. Sounds are only heard: nothing
+the game keeps depends on them, and with the sound off nothing plays.
+
+### The game
+
+`starspeed.vars` and `starspeed.store` work in a scene as in a handler, and what they write is the game's at once
+(saved with it, and the same in a replay). The game's own script may write any of the game's variables with
+`vars.set_any` and `vars.add_any` (a mod writes its own). Requests (`screen.open`, `talk.open`, `flow.raise`,
+`play_scene3d`) wait until the scene has ended.
+
+## Skipping, ending, errors
+
+The skip key is the screen's, not the script's: no script can keep it from working. Skipped, the scene's thread is
+dropped where it waits, its `on_skip` runs once, its sounds stop, and it ends (`scene3d_ended` with `skipped`). Ended
+by itself, its `on_end` runs once. `on_skip` and `on_end` are run as a handler is: they cannot wait (`s.wait` there is
+an error), and what they draw over the picture is not seen.
+
+An error in the scene's function, or a limit it reaches (ten million instructions from one wait to the next, the
+mod's 64 MiB), ends the scene: the log says why, with the file and the line; neither `on_skip` nor `on_end` runs; the
+mod stays on. An error in `on_skip` or `on_end` is said in the log and leaves the mod on too. Every call checks what
+it is given and raises an error naming the call where something is wrong (an unknown body, camera or path, a value
+out of range, a key a call does not take).
+
+A scene is never saved, and no save is made while one plays: it is no checkpoint, it opens no page and the game's
+save keys do nothing over it. Beginning a game or loading one ends a scene that plays (its thread is dropped and its
+sounds stop); `scene3d.<name>.seen` was set as it began, so a load does not play it again.
+
+## Events
+
+`scene3d_started{name}` is told as the scene's screen first runs, before its function; `scene3d_ended{name, skipped}`
+as it ends. Both are [experimental](README.md#3d-scenes).
+
+## The set file
+
+`scenes/3d/<name>.json`:
+
+```json
+{
+  "format": 1,
+  "seed": 5,
+  "sky": {"stars": true, "dust": true},
+  "bodies": [
+    {"id": "tug", "model": "ships:tug", "kind": "ship", "owner": "player", "at": [0, -9000, 0]},
+    {"id": "hammer", "model": "fleet.hammers:hammer", "kind": "ship", "owner": "warden",
+     "at": [5200, 7000, 900], "turn": [200, 0, 0]}
+  ],
+  "cameras": {
+    "wide": {"at": [-3000, -16000, 2200], "look_at": [0, -6000, 0], "fov": 50},
+    "hero": {"of": "tug", "at": [-1500, 2600, 600], "look_at": [0, 0, 0], "fov": 60}
+  },
+  "paths": {"approach": [[700, -4000, 400], [0, 0, 0]]}
+}
+```
+
+| Key | Meaning | Default |
+|---|---|---|
+| `format` | 1 | needed |
+| `seed` | the scene's own random numbers' (with the option `seed`), 0 to 2147483647 | 1 |
+| `sky` | `stars` and `dust`, true or false | stars, no dust |
+| `space`, `shape` | the space the scene's words and pictures are placed in, as a [sequence's](../schemas/sequence.schema.json): two whole numbers, across and down | the cockpit layout's |
+| `palette_species` | in a game drawn in a palette, the species (by name) whose fleet's colours take entries 192 to 239 | none |
+| `bodies` | the bodies, below | none |
+| `cameras` | the cameras by name, below | none |
+| `paths` | long lists of places by name (2 or more each), for `b:move{path = name}` | none |
+
+A body:
+
+| Key | Meaning | Default |
+|---|---|---|
+| `id` | its name: 1 to 24 lower case letters, digits and `_`, starting with a letter | needed |
+| `model` | `"<set>:<mesh>"`: a model set of the game's (`models/<set>.json` in a pack: `ships`, `fleet.<name>`...) and one of its meshes, by name or by number from 0 | needed |
+| `kind` | `"ship"`, `"craft"`, `"missile"` or `"shot"` | `"ship"` |
+| `owner` | `"player"`, a species' name, or `"none"` | `"none"` |
+| `at` | its place, `[x, y, z]` whole units | `[0, 0, 0]` |
+| `turn` | `[heading, pitch, roll]`, whole degrees | `[0, 0, 0]` |
+| `shown` | false: hidden until `b:show()` | true |
+| `lights` | the eight optional surfaces' bits, 0 to 255 | 0 |
+| `radius` | whole units | the mesh's |
+
+The player's ship (the first ship whose owner is `"player"`) is body 0, as in a fight; the others are from 2 on.
+
+A camera is a [cinematic view](layouts-cinematic.md)'s record (`at`, `look_at`, `frame`, `roll`, `fov`, `motion`,
+`shake`, `avoid_hulls`), measured from a body (`"of": "<id>"`, in the body's own axes, turning with it) or, without
+`of`, from the world itself. It has no `id`, `label`, `mode`, `for`, `cycle` or `auto`: the script chooses when it is
+shown.
+
+Each body's model is looked for when the scene begins (a set or a mesh the game does not have stops the scene from
+being played, and the error stream says which). The file is refused, naming the place, for anything it does not know
+or that is out of range. What later versions read is refused with words that say it is not read yet: `system` (a
+scene set in a star system), `cockpits` (a pilot's view), `boxes` (words and choices), a body's `kind` `"scenery"` or
+`"sky"`, `species`, `eye` or `launch_type`, and a camera that moves, has a `target` or a `look`. What is the
+script's to say (`timeline`, `choices`, `on_skip`, `length`, `skip`, `music`, `music_after`) is refused too.
+
+## No limits but technical ceilings
+
+There is no limit to how long a scene is, how long it waits, how many scenes follow each other, or how many bodies,
+cameras, captions or sounds it has. What remains are technical ceilings, kept only so that a damaged or hostile file
+or script cannot run the program out of memory or out of its numbers' range; each is said as such where it is met:
+
+| Technical ceiling | Value |
+|---|---|
+| a set file's size | 16 MiB |
+| bodies in a scene at once | 4096 |
+| points of one path | 65536 |
+| model sets the bodies of one scene are of | 256 (and 128 meshes of each) |
+| captions, pictures and rectangles up at once | 4096 |
+| sounds playing at once | 4096 |
+| cameras of one scene | 4096 |
+| a place, each axis | 4194304 whole units either way (the wide world's range); a body with a velocity stops at the edge |
+| the ticks of one wait or one motion | 2147483647 |
+| the instructions run from one wait to the next | ten million (the sandbox's, for each call) |
+| the memory of the script | 64 MiB (the sandbox's, shared with its handlers) |
+
+## Trying a scene
+
+```
+starspeed --data <game> --scene3d <name> [--args JSON] [--log] [--ticks N] [--shot FILE.png [--shot-tick N]]
+```
+
+plays the scene alone, with no game being played (so `starspeed.vars` raises there), in a window or, with `--shot` or
+`--ticks`, with none. `--args` is the table it is given, as JSON. `--log` writes a line for each call the scene's
+script makes, with its tick. `--shot` writes the picture after the scene's tick `--shot-tick` (0 by default);
+`--ticks` stops the scene after so many ticks. With neither, a scene played with no window stops after 360,000 ticks
+(about 86 minutes), and the exit status says it did not end.
+
+A scene to watch, made of the Long Ebb's models, is a mod among the tests:
+
+```
+starspeed --data games/long_ebb --mods tests/fixtures/scene3d --scene3d flyby
+```

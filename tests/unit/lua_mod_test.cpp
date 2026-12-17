@@ -16,6 +16,7 @@
 #include "games/common/hooks/traits.h"
 #include "games/common/hooks/travel_rules.h"
 #include "games/common/hooks/world_events.h"
+#include "games/common/scene3d/scene3d_director.h"
 #include "games/common/screens/mod_page.h"
 #include "games/common/script/lua_hooks.h"
 #include "games/common/script/lua_mod_loader.h"
@@ -24,6 +25,7 @@
 #include "games/common/world/components.h"
 #include "games/originals/combat/original_species.h"
 #include "temp_root.h"
+#include "wide_fight_toys.h"
 
 #include <algorithm>
 #include <deque>
@@ -298,7 +300,8 @@ TEST_F(lua_mods, hear_every_event_with_what_it_tells) {
                               "ship_lost", "ship_hit", "enemy_destroyed", "talk_left",
                               "trade_opened", "trade_closed", "trade_refused", "mining_failed",
                               "hold_changed", "part_fitted", "part_removed", "standing_changed",
-                              "base_beaten", "system_changed"} do show(name) end)");
+                              "base_beaten", "system_changed", "scene3d_started",
+                              "scene3d_ended"} do show(name) end)");
     ASSERT_TRUE(loaded) << loaded.error().message;
     publish(hooks::game_started{2});
     publish(hooks::game_loaded{});
@@ -350,6 +353,8 @@ TEST_F(lua_mods, hear_every_event_with_what_it_tells) {
     publish(hooks::standing_changed{3, 12, 10});
     publish(hooks::base_beaten{6, 3, true});
     publish(hooks::system_changed{6, "drowned", true, 0, 1});
+    publish(hooks::scene3d_started{"arrival"});
+    publish(hooks::scene3d_ended{"arrival", true});
     EXPECT_EQ(log_, (std::vector<std::string>{
                         "m: game_started\tcluster=2",
                         "m: game_loaded\t",
@@ -402,6 +407,8 @@ TEST_F(lua_mods, hear_every_event_with_what_it_tells) {
                         "m: standing_changed\tnew=10 old=12 species=3",
                         "m: base_beaten\tspared=true species=3 system=6",
                         "m: system_changed\tdeclared=true field=drowned new=1 old=0 system=6",
+                        "m: scene3d_started\tname=arrival",
+                        "m: scene3d_ended\tname=arrival skipped=true",
                     }));
     // (Every event the scripts hear was told, with every field its description names.)
     std::set<std::string> told;
@@ -2531,6 +2538,276 @@ TEST_F(lua_mods, are_not_told_of_experimental_parts_they_declare) {
     EXPECT_TRUE(log_.empty());
 }
 
+
+// ---- 3D scenes ---------------------------------------------------------------------------------
+
+/// A scene a script registered, played on a director of its own (no screen): resumed when what it
+/// waits for has come, a tick at a time, as the scene's screen runs it.
+struct scene_run {
+    starspeed::test::toys::rig rig;
+    std::unique_ptr<starspeed::games::scene3d::director> scene;
+    std::shared_ptr<starspeed::games::scene3d::scene_script> script;
+    starspeed::games::scene3d::scene_script::state last =
+        starspeed::games::scene3d::scene_script::state::waiting;
+    std::vector<std::int64_t> resumed_at;
+
+    scene_run(lua_mod_loader& loader, const std::string& name, const std::string& args = {}) {
+        starspeed::games::scene3d::director_setup setup;
+        setup.env = rig.env();
+        setup.models = [](std::string_view, std::string_view)
+            -> core::result<starspeed::games::scene3d::found_model> {
+            return starspeed::games::scene3d::found_model{3, 40};
+        };
+        setup.log = true;
+        scene = std::make_unique<starspeed::games::scene3d::director>(std::move(setup));
+        std::string why;
+        script = loader.scenes3d()->play(name, args, why);
+        EXPECT_TRUE(script) << why;
+    }
+    /// Runs it until it ends or `ticks` have gone: whether it ended.
+    bool run(int ticks) {
+        using state = starspeed::games::scene3d::scene_script::state;
+        for (int i = 0; i < ticks; ++i) {
+            if (scene->due()) {
+                resumed_at.push_back(scene->tick());
+                last = script->resume(*scene);
+                if (last != state::waiting || scene->finished()) {
+                    if (last != state::failed)
+                        script->ended(*scene);
+                    return true;
+                }
+            }
+            scene->settle();
+            scene->advance();
+        }
+        return false;
+    }
+};
+
+TEST_F(lua_mods, play_a_scene_a_tick_at_a_time_resumed_at_exactly_its_waits) {
+    ASSERT_TRUE(load_experimental(R"(
+        local ss = starspeed
+        ss.scene3d("flyby", { set = false, seed = 4 }, function(s, args)
+            local tug = s.spawn({ id = "tug", model = "ships:tug", owner = "player", at = { 0, -100, 0 } })
+            tug:move({ to = { 0, 100, 0 }, ticks = 20, ease = "out" })
+            print("began", s.tick(), args.title)
+            s.wait(10)
+            print("then", s.tick())
+            s.wait_for(tug)
+            print("moved", s.tick())
+            local ok, why = pcall(s.wait, 5)
+            print("in pcall", ok, s.tick())
+            print("random", s.random(100), s.random(100))
+        end))"));
+    scene_run run(*loader_, "flyby", R"({"title": "HOME"})");
+    ASSERT_TRUE(run.script);
+    ASSERT_TRUE(run.run(100));
+    EXPECT_EQ(run.last, starspeed::games::scene3d::scene_script::state::finished);
+    EXPECT_EQ(run.resumed_at, (std::vector<std::int64_t>{0, 10, 20, 25}));
+    ASSERT_GE(log_.size(), 5u);
+    EXPECT_EQ(log_[0], "m: began\t0\tHOME");
+    EXPECT_EQ(log_[1], "m: then\t10");
+    EXPECT_EQ(log_[2], "m: moved\t20");
+    EXPECT_EQ(log_[3], "m: in pcall\ttrue\t25");
+    // (The scene's own numbers: the same for the same seed, and none of the game's drawn.)
+    const auto first = log_[4];
+    EXPECT_EQ(stream_.state(), 5u);
+    log_.clear();
+    scene_run again(*loader_, "flyby", R"({"title": "HOME"})");
+    ASSERT_TRUE(again.run(100));
+    ASSERT_GE(log_.size(), 5u);
+    EXPECT_EQ(log_[4], first);
+    EXPECT_EQ(again.scene->bodies().at(again.scene->bodies().slot_of("tug")).y, 100 * 256);
+    EXPECT_EQ(loader_->mod("m")->live_threads(), 0u);
+}
+
+TEST_F(lua_mods, end_a_scene_at_an_error_and_leave_the_mod_on) {
+    ASSERT_TRUE(load_experimental(R"(
+        local ss = starspeed
+        ss.on("game_loaded", function() print("still heard") end)
+        ss.scene3d("broken", { set = false, on_end = function() print("no end") end }, function(s)
+            s.wait(3)
+            local no_body = s.body("none")
+        end)
+        ss.scene3d("greedy", { set = false }, function(s)
+            print(pcall(ss.random, 6))
+            ss.random(6)
+        end))"));
+    scene_run broken(*loader_, "broken");
+    ASSERT_TRUE(broken.run(10));
+    EXPECT_EQ(broken.last, starspeed::games::scene3d::scene_script::state::failed);
+    EXPECT_TRUE(loader_->mod("m")->active());
+    // (The game's numbers are not drawn in a scene: the scene has its own.)
+    scene_run greedy(*loader_, "greedy");
+    ASSERT_TRUE(greedy.run(10));
+    EXPECT_EQ(greedy.last, starspeed::games::scene3d::scene_script::state::failed);
+    EXPECT_EQ(stream_.state(), 5u);
+    publish(hooks::game_loaded{});
+    EXPECT_TRUE(loader_->mod("m")->active());
+    const auto said = [&](const std::string& words) {
+        return std::ranges::any_of(log_, [&](const std::string& line) {
+            return line.find(words) != std::string::npos;
+        });
+    };
+    EXPECT_TRUE(said("the scene has no body \"none\"")) << log_.front();
+    EXPECT_TRUE(said("m: false\t") && said("s.random gives the scene's own"));
+    EXPECT_TRUE(said("m: still heard"));
+    EXPECT_FALSE(said("no end"));
+}
+
+TEST_F(lua_mods, run_on_skip_once_as_a_scene_is_skipped_and_on_end_as_one_ends) {
+    ASSERT_TRUE(load_experimental(R"(
+        local ss = starspeed
+        local function note(what) return function(s, args)
+            ss.vars.add(what, 1)
+            print(what, s.tick(), args.n, pcall(s.wait, 1))
+        end end
+        ss.scene3d("long", { set = false, on_skip = note("skipped"), on_end = note("ended") },
+            function(s) while true do s.wait(7) end end)
+        ss.scene3d("short", { set = false, on_skip = note("skipped"), on_end = note("ended") },
+            function(s) s.wait(2) s.done() print("never") end))"));
+    scene_run run(*loader_, "long", R"({"n": 5})");
+    EXPECT_FALSE(run.run(50));
+    run.script->skipped(*run.scene);
+    EXPECT_EQ(vars_["mod.m.skipped"], 1);
+    EXPECT_EQ(vars_.count("mod.m.ended"), 0u);
+    ASSERT_EQ(log_.size(), 1u);
+    EXPECT_EQ(log_[0].substr(0, 18), "m: skipped\t50\t5\tfa") << log_[0];
+    EXPECT_EQ(loader_->mod("m")->live_threads(), 0u);
+    scene_run short_one(*loader_, "short", R"({"n": 6})");
+    ASSERT_TRUE(short_one.run(50));
+    EXPECT_EQ(vars_["mod.m.ended"], 1);
+    EXPECT_EQ(vars_["mod.m.skipped"], 1);
+    EXPECT_EQ(log_.size(), 2u);
+    EXPECT_TRUE(loader_->mod("m")->active());
+}
+
+TEST_F(lua_mods, ask_for_a_scene_as_a_request_once_a_game) {
+    ASSERT_TRUE(load_experimental(R"(
+        local ss = starspeed
+        ss.scene3d("arrival", function(s) end)
+        ss.on("game_loaded", function()
+            print(ss.play_scene3d("arrival", { system = 3, words = "hi" }))
+            print(ss.play_scene3d("arrival", nil, { once = false, place = "before" }))
+            print(pcall(ss.play_scene3d, "nothing"))
+            print(pcall(ss.play_scene3d, "arrival", nil, { place = "beside" }))
+        end))"));
+    publish(hooks::game_loaded{});
+    const auto& asked = loader_->requests()->openings();
+    ASSERT_EQ(asked.size(), 2u);
+    EXPECT_EQ(asked[0].what, hooks::script_request::kind::scene3d);
+    EXPECT_EQ(asked[0].name, "arrival");
+    EXPECT_EQ(nlohmann::json::parse(asked[0].texts.at("arguments")),
+              nlohmann::json::parse(R"({"system": 3, "words": "hi"})"));
+    EXPECT_EQ(asked[0].numbers.at("once"), 1);
+    EXPECT_EQ(asked[1].numbers.at("once"), 0);
+    EXPECT_FALSE(asked[1].texts.contains("arguments"));
+    EXPECT_EQ(asked[0].mod, "m");
+    ASSERT_EQ(log_.size(), 4u);
+    EXPECT_NE(log_[2].find("there is no 3D scene 'nothing'"), std::string::npos) << log_[2];
+    EXPECT_NE(log_[3].find("'place' must be"), std::string::npos) << log_[3];
+    // A game that has seen it begin is not asked for it again.
+    vars_["scene3d.arrival.seen"] = 1;
+    log_.clear();
+    publish(hooks::game_loaded{});
+    EXPECT_EQ(log_[0], "m: false");
+    EXPECT_EQ(log_[1], "m: true");
+}
+
+TEST_F(lua_mods, register_scenes_in_their_main_chunk_by_names_no_other_has) {
+    const std::vector<std::pair<std::string, std::string>> refused{
+        {"starspeed.scene3d('Big', function() end)", "is no name of a 3D scene"},
+        {"starspeed.scene3d('a', { skip = 'never' }, function() end)", "'skip' must be"},
+        {"starspeed.scene3d('a', { colour = 1 }, function() end)", "nothing called 'colour'"},
+        {"starspeed.scene3d('a', { on_skip = 3 }, function() end)", "'on_skip' must be a function"},
+        {"starspeed.scene3d('a', function() end) starspeed.scene3d('a', function() end)",
+         "registered already (by mod m)"},
+        {"starspeed.play_scene3d('a')", "not for the mod's main chunk"},
+    };
+    for (const auto& [source, words] : refused) {
+        data_.cues = {};
+        const auto loaded = load_experimental(source);
+        ASSERT_FALSE(loaded) << source;
+        EXPECT_NE(loaded.error().message.find(words), std::string::npos)
+            << source << "\n" << loaded.error().message;
+    }
+    // Outside its main chunk, and outside a scene, nothing of a scene's is called.
+    ASSERT_TRUE(load_experimental(R"(
+        local ss = starspeed
+        local kept
+        ss.scene3d("a", { set = false }, function(s) kept = s end)
+        ss.on("game_loaded", function()
+            print(pcall(ss.scene3d, "b", function() end))
+            print(pcall(kept.wait, 3))
+        end))"));
+    scene_run run(*loader_, "a");
+    ASSERT_TRUE(run.run(5));
+    log_.clear();
+    publish(hooks::game_loaded{});
+    ASSERT_EQ(log_.size(), 2u);
+    EXPECT_NE(log_[0].find("for the mod's main chunk"), std::string::npos) << log_[0];
+    EXPECT_NE(log_[1].find("is for the function of a 3D scene that is playing"),
+              std::string::npos)
+        << log_[1];
+}
+
+TEST_F(lua_mods, use_handles_of_their_own_scene_only_and_refuse_bad_arguments_with_the_line) {
+    ASSERT_TRUE(load_experimental(R"(
+        local ss = starspeed
+        local old
+        ss.scene3d("one", { set = false }, function(s)
+            old = s.spawn({ id = "tug", model = "ships:1" })
+        end)
+        ss.scene3d("two", { set = false }, function(s)
+            s.spawn({ id = "tug", model = "ships:1" })
+            print(pcall(function() old:hide() end))
+            print(pcall(s.caption, { text = "x", colour = 300 }))
+            print(pcall(s.caption, { words = "x" }))
+            print(pcall(s.spawn, { id = "b", model = "ships" }))
+            print(pcall(s.view, "wide"))
+            print(s.sound("no.such.cue"), s.sound("no.such.cue"))
+        end))"));
+    scene_run one(*loader_, "one");
+    ASSERT_TRUE(one.run(3));
+    scene_run two(*loader_, "two");
+    ASSERT_TRUE(two.run(3));
+    ASSERT_GE(log_.size(), 6u);
+    EXPECT_NE(log_[0].find("the body is of another 3D scene"), std::string::npos) << log_[0];
+    EXPECT_NE(log_[0].find("m/main.lua:"), std::string::npos) << log_[0];
+    EXPECT_NE(log_[1].find("'colour' must be a whole number from 0 to 255"), std::string::npos);
+    EXPECT_NE(log_[2].find("there is nothing called 'words'"), std::string::npos);
+    EXPECT_NE(log_[3].find("'model' must be"), std::string::npos) << log_[3];
+    EXPECT_NE(log_[4].find("a camera is wanted"), std::string::npos) << log_[4];
+    // (A sound the game has not plays nothing: the log says so, once.)
+    EXPECT_NE(log_[5].find("no sound called 'no.such.cue'"), std::string::npos) << log_[5];
+    ASSERT_EQ(log_.size(), 7u);
+    EXPECT_EQ(log_[6], "m: 1\t2");
+}
+
+TEST_F(lua_mods, let_the_games_own_script_alone_write_any_variable) {
+    file("pack", "main.lua", R"(
+        local ss = starspeed
+        ss.on("game_loaded", function()
+            ss.vars.set_any("story.met", 2)
+            ss.vars.add_any("story.met", 3)
+            ss.vars.set("own", 1)
+        end))");
+    file("other", "main.lua", R"(
+        local ss = starspeed
+        ss.on("game_loaded", function() print(pcall(ss.vars.set_any, "story.met", 9)) end))");
+    auto pack = found("pack");
+    pack.own_script = true;
+    pack.manifest.experimental = true;
+    auto other = found("other");
+    other.manifest.experimental = true;
+    ASSERT_TRUE(load({pack, other}));
+    publish(hooks::game_loaded{});
+    EXPECT_EQ(vars_.at("story.met"), 5);
+    EXPECT_EQ(vars_.at("mod.pack.own"), 1);
+    ASSERT_EQ(log_.size(), 1u);
+    EXPECT_NE(log_[0].find("is for the game's own script"), std::string::npos) << log_[0];
+}
+
 // The examples that change a rule or the ships, as a player would copy them.
 std::vector<ext::found_mod> example(const fs::path& root, const std::string& id) {
     fs::create_directories(root);
@@ -2684,7 +2961,8 @@ TEST(modding_guide, lists_the_rules_the_events_and_the_fight_as_the_program_has_
     EXPECT_FALSE(experimental.contains("leg_flown"));
     EXPECT_EQ(guide::table(unsettled, "## Functions"),
               (std::set<std::string>{"menu_line", "page", "species_traits", "emit", "screen.open",
-                                     "talk.open", "flow.raise", "sound", "music"}));
+                                     "talk.open", "flow.raise", "sound", "music", "scene3d",
+                                     "play_scene3d", "vars.set_any", "vars.add_any"}));
     // Every rule a game's `game.json` turns on or off is named.
     std::set<std::string> written;
     guide::names_in(guide::part(stable, "**`game.json`**", "**`prices.json`**"), written);

@@ -117,6 +117,7 @@ add_library(starspeed_game_campaign STATIC common/campaign/subsystem.cpp ${CMAKE
     common/pack/font_atlas.cpp
     common/campaign/pause_menu.cpp
     common/campaign/practice_menus.cpp
+    common/campaign/campaign_scene3d.cpp
     common/scene3d/scene3d_set.cpp
     common/scene3d/scene3d_track.cpp
     common/scene3d/scene3d_world.cpp
@@ -140,10 +141,11 @@ target_link_libraries(starspeed_game_hooks INTERFACE nlohmann_json::nlohmann_jso
 if(TARGET starspeed::script)
   add_library(starspeed_game_script STATIC common/script/lua_hooks.cpp common/script/lua_mod_loader.cpp
               common/script/lua_pages.cpp common/script/lua_species.cpp
-              common/script/lua_store.cpp common/script/lua_wide_fields.cpp)
+              common/script/lua_store.cpp common/script/lua_wide_fields.cpp
+              common/script/lua_scene3d.cpp)
   add_library(starspeed::game_script ALIAS starspeed_game_script)
   target_include_directories(starspeed_game_script PUBLIC ${PROJECT_SOURCE_DIR})
-  target_link_libraries(starspeed_game_script PUBLIC starspeed::script starspeed::game_hooks nlohmann_json::nlohmann_json PRIVATE starspeed::lua starspeed::game_combat_wide)
+  target_link_libraries(starspeed_game_script PUBLIC starspeed::script starspeed::game_hooks starspeed::game_campaign nlohmann_json::nlohmann_json PRIVATE starspeed::lua starspeed::game_combat_wide)
 endif()
 
 # What a run is made of outside the screens.

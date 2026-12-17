@@ -4,8 +4,9 @@ What is on this page is not settled: a later version may change it, and it is no
 [what stays the same](../README.md#what-stays-the-same). A mod that uses a part of it says so with
 `experimental = true` in its `mod.toml`: one that gives `species.json`, `clusters.json` or more of `game.json` than its
 `rules`, or whose script uses `species_traits`, `page`, `menu_line`, `talk_said`, `talk_chose`, `screen_opened`,
-`screen_closed`, an event of [the game's moments](#events-of-the-games-moments), `emit`, `named:` events or a
-[request](#what-a-handler-may-ask-for). One that does not is told in the terminal.
+`screen_closed`, an event of [the game's moments](#events-of-the-games-moments), `emit`, `named:` events, a
+[request](#what-a-handler-may-ask-for), a [3D scene](#3d-scenes) or `vars.set_any`. One that does not is told in the
+terminal.
 
 ## Functions
 
@@ -20,15 +21,19 @@ What is on this page is not settled: a later version may change it, and it is no
 | `flow.raise(name)` | asks the game's [flow](game-flow.md) for the screen it opens on an event of the game's own |
 | `sound(cue)` | plays a sound of the game's `cues.json` at the end of the tick |
 | `music(cue)` | plays a tune of the game's `cues.json` at the end of the tick; `"stop"` ends the tune playing |
+| `scene3d(name, opts, fn)` | registers a [3D scene](scenes-3d.md) (`opts` may be left out); in the main script only |
+| `play_scene3d(name, args, opts)` | asks for a 3D scene to be played (a [request](#what-a-handler-may-ask-for)); answers whether it asked |
+| `vars.set_any(name, value)` | the game's own script only: sets any of the game's variables by its whole name (`story.met`), as a conversation's effects may |
+| `vars.add_any(name, amount)` | the same, adding; answers the new value |
 
 `register_action(name, codes, where, page)` takes the name of a page as a fourth argument: the key then opens it.
 
 ## Threads
 
-A later version runs scenes as threads of a script: a function of the script's that waits (for ticks, a key, a choice)
-and goes on where it stopped. What runs them is in the program, and nothing of it is a script's yet: there is no
-function to make a thread, and no `coroutine` library. A script waits only by calling one of the program's functions
-that waits, which is given to a scene alone. What is settled for such a thread:
+A [3D scene](scenes-3d.md)'s function runs as a thread of its script: a function that waits (`s.wait(ticks)`,
+`s.wait_for(body)`) and goes on where it stopped. A script makes no thread itself (there is no `coroutine` library); it
+waits only by calling one of the program's functions that waits, which a scene alone is given. What is settled for
+such a thread:
 
 - it runs in the script's sandbox, as a handler does: the same functions (`starspeed` included), the mod's 64 MiB,
   shared with its handlers, and ten million instructions for each time it is run on (from one wait to the next), as
@@ -39,6 +44,19 @@ that waits, which is given to a scene alone. What is settled for such a thread:
 - it is never saved: beginning a game or loading one ends every thread of the game left, and so does the mod being
   switched off. A to-be-closed variable (`<close>`) of a thread that is ended so, or by an error, is not closed;
 - there is no count of threads a mod may have: only the program makes them.
+
+## 3D scenes
+
+A script registers a scene with `scene3d(name, opts, fn)` and asks for one with `play_scene3d(name, args, opts)`; the
+scene plays on a screen of its own (`scene3d.<name>`), at the next safe point and never over a fight. All of it is on
+[its own page](scenes-3d.md).
+
+### Events
+
+| Event | Its fields |
+|---|---|
+| `scene3d_started` | `name`: the scene's; told as its screen first runs, before its function |
+| `scene3d_ended` | `name`, `skipped`: true where the player skipped it (false where it ended by itself, by `s.done`, or by an error) |
 
 ## Pages
 
@@ -165,10 +183,10 @@ What a handler may do depends on what it hears:
 
 ### What a handler may ask for
 
-`screen.open`, `talk.open`, `flow.raise`, `sound` and `music` are requests: nothing is done as they are called (and
-none may be made by the main script). Each is queued, in the order asked, and done later:
+`screen.open`, `talk.open`, `flow.raise`, `play_scene3d`, `sound` and `music` are requests: nothing is done as they
+are called (and none may be made by the main script). Each is queued, in the order asked, and done later:
 
-- A screen, a talk or a flow's event is opened at the next safe point: when the screen on display takes requests (the
+- A screen, a talk, a flow's event or a [3D scene](scenes-3d.md) is opened at the next safe point: when the screen on display takes requests (the
   star chart, the page of a system, or a cockpit that holds no fight and is not in the drive: an empty one, one whose
   ships keep the peace, or one whose fight has ended), and no fight is on (a chart opened over a fight's cockpit takes
   none). It is put over that screen, which waits, as a page does, and comes back when it is left. What is asked while

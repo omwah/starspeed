@@ -122,6 +122,11 @@ struct options {
     // --interpolation on|off: pictures drawn between the ticks, over the settings (also
     // STARSPEED_INTERPOLATION)
     std::optional<bool> interpolation;
+    std::string scene3d;                 // --scene3d NAME: play the 3D scene a script registered as NAME
+    std::string scene3d_args;            // --args JSON: what the scene's script is given
+    std::optional<long long> scene3d_ticks; // --ticks N: stop a headless scene after N ticks
+    std::optional<long long> shot_tick;  // --shot-tick N: the picture after the scene's tick N
+    bool log = false;                    // --log: a line for each call of a scene's script
 };
 
 std::vector<std::string> split(const std::string& s, char sep) {
@@ -174,6 +179,10 @@ int usage() {
         "                 [--allow-files FILE]     (the files the run may ask for; any other fails "
         "the run)\n"
         "                 [--trace-files FILE]     (write down every file asked for)\n"
+        "       starspeed --data <game-dir> --scene3d NAME [--args JSON] [--log] [--ticks N] "
+        "[--shot FILE.png [--shot-tick N]]\n"
+        "                 (play the 3D scene a script registered as NAME, alone; headless with "
+        "--shot or --ticks)\n"
         "       starspeed --data <game-dir> --replay FILE [--hashes FILE] [--picture-hashes FILE] "
         "[--shot FILE.png]   (headless)\n"
         "       starspeed --controls   (list the actions and their default keys, as Markdown)\n"
@@ -347,9 +356,31 @@ bool parse_args(int argc, char** argv, options& o) {
             o.interpolation = games::present::interpolation_choice(v);
             if (!o.interpolation)
                 return false;
+        } else if (a == "--scene3d" && (v = value()))
+            o.scene3d = v;
+        else if (a == "--args" && (v = value()))
+            o.scene3d_args = v;
+        else if (a == "--log")
+            o.log = true;
+        else if ((a == "--ticks" || a == "--shot-tick") && (v = value())) {
+            char* end = nullptr;
+            const long long n = std::strtoll(v, &end, 10);
+            if (*v == '\0' || *end != '\0' || n < 0 || n > 2147483647ll)
+                return false;
+            (a == "--ticks" ? o.scene3d_ticks : o.shot_tick) = n;
         } else
             return false;
     }
+    // (A 3D scene played alone has no other input than its window's; its own options need it.)
+    if (!o.scene3d.empty() &&
+        (o.walk || !o.replay.empty() || !o.keys.empty() || o.ending || !o.import_sav.empty() ||
+         o.fight_species != 0))
+        return false;
+    if (o.scene3d.empty() &&
+        (!o.scene3d_args.empty() || o.scene3d_ticks || o.shot_tick || o.log))
+        return false;
+    if (o.shot_tick && o.shot.empty())
+        return false;
     // (Each way of running has its own options: a replay has no window and takes its input from
     // the file; a recording is made of a game played in a window.)
     if (!o.replay.empty() && (!o.record.empty() || !o.keys.empty()))
@@ -468,6 +499,46 @@ int run_headless(games::session& session, const options& o) {
     return 0;
 }
 
+/// Plays a 3D scene alone with no window, a tick at a time until it ends (or `--ticks` have
+/// run), and writes its picture after its tick `--shot-tick` (0 by default) to `--shot`.
+int run_scene3d(games::session& session, const options& o) {
+    // (With no `--ticks`, a scene still playing after this many ticks, 86 minutes of the game's
+    // clock, is said to be one that does not end.)
+    constexpr long long most_by_default = 360000;
+    const long long most = o.scene3d_ticks.value_or(most_by_default);
+    const long long shot_at = o.shot_tick.value_or(0);
+    bool shot = o.shot.empty();
+    long long tick = 0;
+    bool ended = false;
+    for (; tick < most; ++tick) {
+        if (!session.tick() || session.screens().empty()) {
+            ended = true;
+            break;
+        }
+        if (!shot && tick == shot_at) {
+            auto png = formats::encode_png(session.draw());
+            std::ofstream out(o.shot, std::ios::binary);
+            if (!png || !out.write(reinterpret_cast<const char*>(png->data()),
+                                   static_cast<std::streamsize>(png->size()))) {
+                std::fprintf(stderr, "cannot write %s\n", o.shot.string().c_str());
+                return 1;
+            }
+            std::printf("wrote %s (tick %lld)\n", o.shot.string().c_str(), tick);
+            shot = true;
+        }
+    }
+    if (ended)
+        std::printf("scene3d %s: ended at tick %lld\n", o.scene3d.c_str(), tick);
+    else
+        std::printf("scene3d %s: still playing after %lld ticks\n", o.scene3d.c_str(), tick);
+    if (!shot) {
+        std::fprintf(stderr, "scene3d %s: it ended before its tick %lld: no picture\n",
+                     o.scene3d.c_str(), shot_at);
+        return 1;
+    }
+    return ended || o.scene3d_ticks ? 0 : 1;
+}
+
 /// Plays a recording with no window: its input at its ticks, until its end. Writes the hashes taken
 /// at its marks to `--hashes`, the hashes of the picture at its marks to `--picture-hashes`, and the
 /// last picture to `--shot` when they are given.
@@ -564,7 +635,8 @@ int launch(int argc, char** argv) {
         replaying = std::move(*parsed);
     }
     // (A run with no window changes no one's settings.)
-    const bool headless = !o.shot.empty() || replaying || o.walk;
+    const bool headless = !o.shot.empty() || replaying || o.walk ||
+                          (!o.scene3d.empty() && o.scene3d_ticks);
     const bool save_dir_given = !o.save_dir.empty();
     if (o.save_dir.empty())
         o.save_dir = default_save_dir();
@@ -897,6 +969,25 @@ int launch(int argc, char** argv) {
         std::fprintf(stderr, "%s\n", screens.error().message.c_str());
         return 1;
     }
+    if (!o.scene3d.empty()) {
+        // A 3D scene alone, with no game being played: the program ends as it does.
+        if (!engine) {
+            std::fprintf(stderr, "scene3d: this copy of the game cannot run a campaign: %s\n",
+                         (*host)->why_no_campaign().c_str());
+            return 1;
+        }
+        if (o.log)
+            engine->set_scene3d_log(
+                [](const std::string& line) { std::printf("%s\n", line.c_str()); });
+        std::string why;
+        auto scene = engine->make_scene3d(o.scene3d, o.scene3d_args, why);
+        if (!scene) {
+            std::fprintf(stderr, "scene3d %s: %s\n", o.scene3d.c_str(), why.c_str());
+            return 1;
+        }
+        screens->clear();
+        screens->push_back(std::move(scene));
+    }
     for (auto& screen : *screens)
         session.screens().push(std::move(screen));
 
@@ -929,6 +1020,8 @@ int launch(int argc, char** argv) {
     if (replaying)
         return run_replay(
             session, [engine] { return engine ? engine->state_hash() : 0; }, *replaying, o, files);
+    if (!o.scene3d.empty() && headless)
+        return run_scene3d(session, o);
     if (!o.shot.empty())
         return run_headless(session, o);
 
@@ -970,6 +1063,14 @@ int launch(int argc, char** argv) {
         std::fprintf(stderr, "sound: %.*s\n", static_cast<int>(what.size()), what.data());
     });
     session.set_sound(&player);
+    // (The screens go before the sound's player does: a screen that goes stops what it started.)
+    struct screens_first {
+        games::session& session;
+        ~screens_first() {
+            while (!session.screens().empty())
+                session.screens().pop();
+        }
+    } const screens_go_first{session};
     // (A game's own start-up tune is playing from the first moment.)
     if (const auto cue = game_sound->startup_cue(**host); cue && prefs.audio.sound)
         player.play(*cue);

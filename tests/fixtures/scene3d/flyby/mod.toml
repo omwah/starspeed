@@ -1,0 +1,6 @@
+id = "scene3d-flyby"
+name = "3D scene: a flyby"
+version = "1.0.0"
+kind = "lua"
+api = 1
+experimental = true

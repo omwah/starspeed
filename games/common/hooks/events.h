@@ -568,6 +568,24 @@ struct system_changed {
     }
 };
 
+/// A 3D scene has begun: told as its screen first runs, before its script does.
+struct scene3d_started {
+    std::string name;
+    static constexpr auto description() {
+        return describe("scene3d_started", event_kind::notice,
+                        field("name", &scene3d_started::name));
+    }
+};
+/// A 3D scene has ended: by itself (or by `s.done`, or an error), or skipped by the player.
+struct scene3d_ended {
+    std::string name;
+    bool skipped = false;
+    static constexpr auto description() {
+        return describe("scene3d_ended", event_kind::notice, field("name", &scene3d_ended::name),
+                        field("skipped", &scene3d_ended::skipped));
+    }
+};
+
 /// Every event a script can hear, in the order the documents list them.
 template <class... Events> struct event_list {};
 using all_events =
@@ -579,7 +597,7 @@ using all_events =
                docked, undocked, craft_launched, craft_recalled, cockpit_opened, ship_destroyed,
                ship_lost, ship_hit, enemy_destroyed, talk_left, trade_opened, trade_closed,
                trade_refused, mining_failed, hold_changed, part_fitted, part_removed,
-               standing_changed, base_beaten, system_changed>;
+               standing_changed, base_beaten, system_changed, scene3d_started, scene3d_ended>;
 
 /// The events of the first version of the scripts' interface (`api = 1`); the others are
 /// experimental.

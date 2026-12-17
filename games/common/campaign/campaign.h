@@ -61,6 +61,9 @@
 
 namespace starspeed::games {
 class preferences;
+namespace scene3d {
+class scene_script;
+}
 }
 namespace starspeed::settings {
 struct settings;
@@ -211,6 +214,20 @@ public:
     /// not made here.
     std::unique_ptr<ui::screen> make_requested(const hooks::script_request& request,
                                                std::string& why);
+    /// The screen of a 3D scene that `script` plays (scene3d/scene3d_screen.h), with its set file
+    /// read and its bodies made: null where it cannot be made (`why` says why). The scene tells
+    /// `scene3d_started` and `scene3d_ended`, and with a game being played it sets
+    /// `scene3d.<name>.seen` as it begins.
+    std::unique_ptr<ui::screen> make_scene3d(std::shared_ptr<scene3d::scene_script> script,
+                                             std::string& why);
+    /// The screen of the 3D scene a script registered as `name`, given `arguments` (JSON; empty:
+    /// none): null where there is none or it cannot be made (`why` says why).
+    std::unique_ptr<ui::screen> make_scene3d(std::string_view name, const std::string& arguments,
+                                             std::string& why);
+    /// Where a line for each call of a 3D scene's script goes (`--log`; none: nowhere).
+    void set_scene3d_log(std::function<void(const std::string&)> log) {
+        scene3d_log_ = std::move(log);
+    }
 
     /// The page of the system the ship is at (null in open space): where talk and trade are reached.
     std::unique_ptr<ui::screen> make_page_here();
@@ -1050,6 +1067,7 @@ private:
     std::shared_ptr<ext::registry> own_services_ = default_rules();
     ext::registry* services_ = own_services_.get(); ///< where the rules are asked for
     ext::event_bus* events_ = nullptr;              ///< where what happens is told of
+    std::function<void(const std::string&)> scene3d_log_; ///< (see `set_scene3d_log`)
     hooks::game_data own_data_;
     const hooks::game_data* data_ = &own_data_;
     std::unique_ptr<const supply::content_source> content_;

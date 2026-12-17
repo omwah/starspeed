@@ -1,0 +1,119 @@
+// The campaign's 3D scenes: the screen of a scene a script plays, made from the game's models,
+// layout and pictures, with the scene's set file read and its bodies made.
+#include "games/common/campaign/game_internal.h"
+#include "games/common/hooks/scene3d_scripts.h"
+#include "games/common/scene3d/scene3d_screen.h"
+#include "games/common/scene3d/scene3d_set.h"
+
+#include <string>
+#include <utility>
+
+namespace starspeed::games::common {
+
+std::unique_ptr<ui::screen> campaign::make_scene3d(std::string_view name,
+                                                   const std::string& arguments,
+                                                   std::string& why) {
+    if (!services_ || !services_->has<hooks::scene3d_scripts>()) {
+        why = "this program runs no scripts, and so no 3D scenes";
+        return nullptr;
+    }
+    auto script = ext::service_ref<hooks::scene3d_scripts>(*services_)->play(name, arguments, why);
+    if (!script)
+        return nullptr;
+    return make_scene3d(std::move(script), why);
+}
+
+std::unique_ptr<ui::screen> campaign::make_scene3d(std::shared_ptr<scene3d::scene_script> script,
+                                                   std::string& why) {
+    const std::string& name = script->name();
+    if (data().fight_world.world != combat::fight_world::kind::wide) {
+        why = "3D scenes are played in the wide world, and the game's fights are not "
+              "(rules/fight_world.json)";
+        return nullptr;
+    }
+    const auto& ship = ship_part().ship_assets;
+    if (!ship || !ship->trig || !fights_part().flight_math || !fights_part().hit_boxes) {
+        why = "the game has not what a 3D scene is drawn with (its ships' models and the fights' "
+              "tables)";
+        return nullptr;
+    }
+    // The set file, where the scene has one.
+    scene3d::set_record set;
+    if (const auto& named = script->options().set) {
+        const std::string path = scene3d::set_path(*named);
+        const auto bytes = files().read(path);
+        if (!bytes) {
+            why = "the 3D scene '" + name + "' has no set file " + path +
+                  " (a scene without one says set = false)";
+            return nullptr;
+        }
+        auto read = scene3d::read_set(std::string_view(reinterpret_cast<const char*>(bytes->data()),
+                                                       bytes->size()),
+                                      path);
+        if (!read) {
+            why = read.error().message;
+            return nullptr;
+        }
+        set = std::move(*read);
+    }
+    // The models: any set of the game's, each given a place in the painter's table as it is named.
+    auto models = std::make_shared<scene3d::model_table>(scene3d::model_table::source{
+        [this](std::string_view set_name) -> std::shared_ptr<const formats::model_catalog> {
+            return content_->has_models(set_name) ? content_->model_set(set_name) : nullptr;
+        },
+        [this](std::string_view set_name) { return content_->mesh_names(set_name); }});
+    scene3d::director_setup setup;
+    setup.env.math = fights_part().flight_math.get();
+    setup.env.trig = ship->trig.get();
+    setup.env.boxes = fights_part().hit_boxes.get();
+    setup.ticks_per_second = std::max(1, cinematic_choice_->ticks_per_second);
+    setup.seed = script->options().seed ^ set.seed;
+    setup.models = models->finder();
+    setup.log = static_cast<bool>(scene3d_log_);
+    auto scene = std::make_unique<scene3d::director>(std::move(setup));
+    if (auto taken = scene->take_set(set); !taken) {
+        why = scene3d::set_path(script->options().set.value_or(name)) + ": " +
+              taken.error().message;
+        return nullptr;
+    }
+    scene3d::screen::assets a;
+    a.scene = std::move(scene);
+    a.script = script;
+    a.models = std::move(models);
+    if (auto layout = content_->cockpit_layout())
+        a.layout = std::move(*layout);
+    else
+        a.layout = screens::original_cockpit_layout();
+    a.space = set.space ? *set.space : a.layout.space;
+    a.presentation = &presentation_service();
+    a.trig = ship->trig;
+    // The bodies' colours: the ships', with the fleet of the scene's species over its top block.
+    content::palette colours = ship->palette;
+    if (!set.palette_species.empty()) {
+        const auto species = data().species_of(set.palette_species);
+        if (species == hooks::no_species) {
+            why = scene3d::set_path(*script->options().set) + ": 'palette_species' names \"" +
+                  set.palette_species + "\", which is no species of the game";
+            return nullptr;
+        }
+        if (const auto fleet = load_fleet(species, 3))
+            for (std::size_t i = 192; i < 240; ++i)
+                colours.colors[i] = fleet->palette.colors[i];
+    }
+    a.palette = colours;
+    a.picture = [this](std::string_view picture) { return content_->picture(picture); };
+    const bool in_game = mod_variables() != nullptr;
+    a.began = [this, name, in_game] {
+        // (Seen once it begins, and kept with the game: a scene played once a game is not asked
+        // for again.)
+        if (in_game)
+            if (auto* const vars = mod_variables())
+                (*vars)["scene3d." + name + ".seen"] = 1;
+        publish(hooks::scene3d_started{name});
+    };
+    a.ended = [this, name](bool skipped) { publish(hooks::scene3d_ended{name, skipped}); };
+    a.log = scene3d_log_;
+    return std::make_unique<scene3d::screen>(std::move(a));
+}
+
+} // namespace starspeed::games::common

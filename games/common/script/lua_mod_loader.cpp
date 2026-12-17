@@ -6,6 +6,7 @@
 #include "games/common/old_names.h"
 #include "games/common/script/lua_hooks.h"
 #include "games/common/script/lua_pages.h"
+#include "games/common/script/lua_scene3d.h"
 #include "games/common/script/lua_species.h"
 #include "games/common/script/lua_store.h"
 
@@ -390,11 +391,16 @@ lua_mod_loader::lua_mod_loader(lua_sources sources, const std::vector<ext::found
                                      mod.data(), static_cast<int>(line.size()), line.data());
                 }}),
       named_() {
-    for (const auto& mod : mods)
+    for (const auto& mod : mods) {
         directories_[mod.manifest.id] = mod.dir;
+        if (mod.own_script)
+            own_scripts_.insert(mod.manifest.id);
+    }
     if (!sources_.requests)
         sources_.requests = std::make_shared<hooks::script_requests>();
     named_ = std::make_shared<lua_named_events>(runtime_, sources_.requests);
+    scenes3d_ = make_scene3d_state(runtime_, sources_.requests, sources_.data, sources_.variables,
+                                   there_);
     sources_.requests->on_end_tick([named = std::weak_ptr<lua_named_events>(named_)] {
         if (const auto events = named.lock())
             events->end_tick();
@@ -502,6 +508,35 @@ void lua_mod_loader::give_functions(lua_mod& mod, const std::shared_ptr<lua_page
         const lua_Integer amount = luaL_checkinteger(l, 2);
         auto& value = variables(l)[name];
         // (As Lua adds: around the ends.)
+        value = static_cast<std::int64_t>(static_cast<std::uint64_t>(value) +
+                                          static_cast<std::uint64_t>(amount));
+        lua_pushinteger(l, value);
+        return 1;
+    });
+    // The game's own script writes any of the game's variables by its whole name, as a
+    // conversation's effects do (`story.met`, `mod.other.x`): no other mod does.
+    const bool writes_any = own_scripts_.contains(mod.id());
+    const auto any_name = [writes_any, name_of, unsettled](lua_State* l, const char* call) {
+        unsettled(call);
+        if (!writes_any)
+            luaL_error(l, "ss.%s is for the game's own script: a mod writes its own variables "
+                          "with ss.vars.set and ss.vars.add",
+                       call);
+        const std::string_view name = name_of(l);
+        if (name.empty() || name.size() > 200)
+            luaL_error(l, "ss.%s: a variable's name has 1 to 200 letters", call);
+        return std::string(name);
+    };
+    mod.define("vars.set_any", [variables, any_name](lua_State* l) {
+        const std::string name = any_name(l, "vars.set_any");
+        const lua_Integer value = luaL_checkinteger(l, 2);
+        variables(l)[name] = value;
+        return 0;
+    });
+    mod.define("vars.add_any", [variables, any_name](lua_State* l) {
+        const std::string name = any_name(l, "vars.add_any");
+        const lua_Integer amount = luaL_checkinteger(l, 2);
+        auto& value = variables(l)[name];
         value = static_cast<std::int64_t>(static_cast<std::uint64_t>(value) +
                                           static_cast<std::uint64_t>(amount));
         lua_pushinteger(l, value);
@@ -721,6 +756,7 @@ void lua_mod_loader::give_functions(lua_mod& mod, const std::shared_ptr<lua_page
         return 0;
     });
     give_requests(mod, unsettled);
+    give_scene3d(scenes3d_, mod, unsettled);
 }
 
 void lua_mod_loader::give_requests(lua_mod& mod,
@@ -981,6 +1017,10 @@ core::result<void> lua_mod_loader::load(const ext::mod_manifest& manifest, ext::
     loaded_.push_back({id, ext::to_string(manifest.ver),
                        first ? std::move(*first) : nlohmann::json(nlohmann::json::object())});
     return {};
+}
+
+std::unique_ptr<hooks::scene3d_scripts> lua_mod_loader::scenes3d() const {
+    return scene3d_service(scenes3d_);
 }
 
 void lua_mod_loader::finish() {

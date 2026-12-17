@@ -60,6 +60,7 @@ target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_dro
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_story_test.cpp) # its story: the days, the tide, the oath, the Log and three play-throughs
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_events_test.cpp) # the events a script hears in it, and what it asks for
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_moments_test.cpp) # the game's moments a script hears in it, in order, and not on a load
+target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_scene3d_test.cpp) # 3D scenes in it: asked for, skipped, waiting for a fight, gone with a game left, the same each time
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_fight_events_test.cpp) # what a script hears of a fight as its step goes: the blows and the enemies destroyed, the fight the same
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_world_events_test.cpp) # what it tells scripts of talks, trade, mining, the ship, the standings and the systems, once each and not on a load
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_items_test.cpp) # what its items do: pods mine, craft and buoys launch, plating takes the hits
