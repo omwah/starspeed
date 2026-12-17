@@ -33,7 +33,9 @@
 /// - `ss.game`: `module`, `api`, `clusters` (their numbers) and `species_list` (`number` and `name`
 /// of each);
 /// - `ss.system_name(index)`: the name of the system at that place (from 0) of the cluster being
-///   played, as the events give a system, or nil (experimental).
+///   played, as the events give a system, or nil (experimental);
+/// - `ss.system_visited(index)`, `ss.ship_system()`: whether the ship has been to that system, and
+///   the place of the system it is at (-1: none), or nil with no game (experimental).
 ///
 /// - `ss.store`: a table of the mod's own, which a saved game keeps with the mod's version
 /// (lua_store.h says what it may
@@ -94,6 +96,12 @@ struct lua_sources {
     /// The name of the system at a place in the cluster being played (`ss.system_name`; with no
     /// game begun, the cluster a game would begin in): nothing where there is none.
     std::function<std::optional<std::string>(int index)> system_name;
+    /// Whether the ship has been to the system at a place (`ss.system_visited`): nothing where
+    /// there is none or no game is being played.
+    std::function<std::optional<bool>(int index)> system_visited;
+    /// The place of the system the ship is at, -1 at none (`ss.ship_system`): nothing with no
+    /// game being played.
+    std::function<std::optional<int>()> ship_system;
     /// Whether the game has the model `<set>:<mesh>` (`ss.has_model`; none: it has none).
     std::function<bool(std::string_view model)> has_model;
     const hooks::game_data* data = nullptr; ///< the game's data, which `ss.game` shows

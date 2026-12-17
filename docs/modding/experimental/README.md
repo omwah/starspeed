@@ -24,6 +24,8 @@ terminal.
 | `scene3d(name, opts, fn)` | registers a [3D scene](scenes-3d.md) (`opts` may be left out); in the main script only |
 | `play_scene3d(name, args, opts)` | asks for a 3D scene to be played (a [request](#what-a-handler-may-ask-for)); answers whether it asked |
 | `system_name(index)` | the name of the system at `index` (from 0) of the cluster being played, as the events give a system (`e.system`), or nil; with no game begun, of the cluster a game begins in |
+| `system_visited(index)` | whether the ship has been to the system at `index` (as `system_name` numbers them), or nil where there is none or no game is being played |
+| `ship_system()` | the place of the system the ship is at, as the events give a system (-1 where it is at none), or nil with no game being played |
 | `has_model(name)` | whether the game has the model `name`, `"<set>:<mesh>"` (a mesh by its name, or its number from 0), as a [3D scene](scenes-3d.md)'s bodies find theirs; false where no game is loaded |
 | `has_sound(cue)` | whether the game has the sound `cue` of its `cues.json` |
 | `vars.set_any(name, value)` | the game's own script only: sets any of the game's variables by its whole name (`story.met`), as a conversation's effects may |

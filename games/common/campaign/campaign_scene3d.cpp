@@ -62,6 +62,26 @@ std::optional<std::string> campaign::system_name_of(int index) {
     return (**found).systems[static_cast<std::size_t>(index)].name;
 }
 
+std::optional<bool> campaign::system_visited_of(int index) {
+    const auto systems = systems_in_file_order(world_);
+    if (index < 0 || static_cast<std::size_t>(index) >= systems.size())
+        return std::nullopt;
+    // (The byte the conversations' `system.<n>.visited` reads and writes.)
+    return world_.get<star_system_info>(systems[static_cast<std::size_t>(index)]).trailer[1] != 0;
+}
+
+std::optional<int> campaign::ship_system_index() {
+    const auto systems = systems_in_file_order(world_);
+    for (const auto p : world_.view<player_tag, location>()) {
+        const auto at = world_.get<location>(p).system;
+        for (std::size_t i = 0; i < systems.size(); ++i)
+            if (systems[i] == at)
+                return static_cast<int>(i);
+        return -1;
+    }
+    return std::nullopt;
+}
+
 core::result<screens::system_look> campaign::system_for_scene(const scene3d::system_record& system,
                                                               std::optional<std::int64_t> trigger) {
     using at_kind = scene3d::system_record::at_kind;

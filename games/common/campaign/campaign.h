@@ -239,6 +239,13 @@ public:
     /// file, from 0; with no game begun, the cluster the game would begin in): none where there is
     /// none (`starspeed.system_name`).
     std::optional<std::string> system_name_of(int index);
+    /// Whether the ship has been to the system at `index` of the game being played (as
+    /// `system_name_of` numbers them): none where there is no such system or no game
+    /// (`starspeed.system_visited`).
+    std::optional<bool> system_visited_of(int index);
+    /// The place of the system the ship is at in the cluster's file (from 0), -1 where it is at
+    /// none; none with no game (`starspeed.ship_system`).
+    std::optional<int> ship_system_index();
     /// The star system a 3D scene's set names (`at`: a name, a cluster and a place in it, `here`,
     /// `bound`, or `trigger`, the system `trigger` gives, the scene's `args.system`), as a flight
     /// there shows it, with the set's `turned`: an error with words where there is no such system.

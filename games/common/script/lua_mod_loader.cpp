@@ -522,6 +522,27 @@ void lua_mod_loader::give_functions(lua_mod& mod, const std::shared_ptr<lua_page
             lua_pushlstring(l, name->data(), name->size());
         return 1;
     });
+    mod.define("system_visited", [this, unsettled](lua_State* l) {
+        unsettled("system_visited");
+        const lua_Integer index = luaL_checkinteger(l, 1);
+        const auto visited = sources_.system_visited && index >= 0 && index <= 2147483647
+                                 ? sources_.system_visited(static_cast<int>(index))
+                                 : std::nullopt;
+        if (!visited)
+            lua_pushnil(l);
+        else
+            lua_pushboolean(l, *visited);
+        return 1;
+    });
+    mod.define("ship_system", [this, unsettled](lua_State* l) {
+        unsettled("ship_system");
+        const auto at = sources_.ship_system ? sources_.ship_system() : std::nullopt;
+        if (!at)
+            lua_pushnil(l);
+        else
+            lua_pushinteger(l, *at);
+        return 1;
+    });
     mod.define("has_model", [this, unsettled](lua_State* l) {
         unsettled("has_model");
         const char* const model = luaL_checkstring(l, 1);

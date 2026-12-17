@@ -125,8 +125,14 @@ ss.scene3d("first_sight", options({ walk_args = { {}, { replaced = true } } }), 
   else
     s.wait(175)
   end
+  -- The wheelhouse as the cockpit is then: standing, the throttle at nothing; or still in the rush, as the drive's
+  -- cockpit shows it, the slider at its top (a speed past it is shown there) and no throttle's tick.
   local seat = s.cockpit("seat")
-  s.readings(seat, { speed = 0, throttle = 0 })
+  if args.replaced then
+    s.readings(seat, { speed = 0, throttle = 0 })
+  else
+    s.readings(seat, { speed = 1000000 })
+  end
   s.view(seat)
   s.wait(70)
 end)
@@ -191,22 +197,50 @@ ss.scene3d("leaving_the_shoal", options({ walk_args = { { outcome = "fair_wind" 
 
 -- What a game plays, and when. (None of it is for the scenes played alone: they have no game.)
 
--- A fleet met on the way to a system: its first sight waits for a quiet arrival.
-local met = false
+-- A fleet met on the way to a system (`mod.long-ebb.met_on_the_way`, kept with the game, so that a game loaded in
+-- the middle of a meeting remembers it): the system's first sight, and home with a loan, wait for a quiet arrival.
 ss.on("departed", function(e)
-  met = false
+  ss.vars.set("met_on_the_way", 0)
   if e.from == harbour then ss.play_scene3d("first_departure", { to = e.to }, { place = "before" }) end
 end)
-ss.on("meeting", function() met = true end)
+ss.on("meeting", function() ss.vars.set("met_on_the_way", 1) end)
 
+-- `mod.long-ebb.scenes_marked`: the game keeps the marks of the scenes seen. A new game has nothing to mark.
 ss.on("game_started", function()
+  ss.vars.set("scenes_marked", 1)
   ss.play_scene3d("ark_at_harbour", nil, { place = "before" })
+end)
+
+-- A game saved before the game had its scenes has none of their marks: they are set from what the game knows, so
+-- that only what has not been done yet is shown. Its new game is behind it, and so is its first departure once a
+-- day has gone by (only a journey passes days) or another system has been visited; each visited system has been
+-- seen; a loan aboard while the tug is at Harbour has been brought home. (A loan aboard away from Harbour has its
+-- coming home shown, as it may not have been home yet.)
+ss.on("game_loaded", function()
+  if ss.vars.get("mod.long-ebb.scenes_marked") ~= 0 then return end
+  ss.vars.set("scenes_marked", 1)
+  ss.vars.set_any("scene3d.ark_at_harbour.seen", 1)
+  local away = ss.vars.get("mod.long-ebb.day") > 0
+  local index = 1
+  while ss.system_name(index) do
+    if ss.system_visited(index) then
+      ss.vars.set("sighted_" .. index, 1)
+      away = true
+    end
+    index = index + 1
+  end
+  if away then ss.vars.set_any("scene3d.first_departure.seen", 1) end
+  if ss.ship_system() == harbour then
+    for _, loan in ipairs(loans) do
+      if ss.hold.count(loan) > 0 then ss.vars.set("home_with_" .. loan, 1) end
+    end
+  end
 end)
 
 -- Coming out of the drive: the first sight of a system, or home with a loan not yet brought home. Where nothing of
 -- the tug's coming out can be fought through, the scene takes its place.
 ss.on("drive_exit", function(e)
-  if met or e.system < 0 then return end
+  if ss.vars.get("mod.long-ebb.met_on_the_way") ~= 0 or e.system < 0 then return end
   local place = e.replaceable and "instead" or "before"
   if e.system == harbour then
     local new = false

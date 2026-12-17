@@ -198,6 +198,12 @@ core::result<void> game_host::load_modules(std::span<const builtin_module> table
     sources.system_name = [this](int index) -> std::optional<std::string> {
         return campaign_ ? campaign_->system_name_of(index) : std::nullopt;
     };
+    sources.system_visited = [this](int index) -> std::optional<bool> {
+        return campaign_ ? campaign_->system_visited_of(index) : std::nullopt;
+    };
+    sources.ship_system = [this]() -> std::optional<int> {
+        return campaign_ ? campaign_->ship_system_index() : std::nullopt;
+    };
     sources.has_model = [this](std::string_view model) {
         return campaign_ && campaign_->has_scene_model(model);
     };

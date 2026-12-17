@@ -3,9 +3,13 @@
 // before the drive's rush; the first sight of a system as the tug comes out of the drive there,
 // once a system; home to Harbour with a loan aboard, once a loan. (The ark leaving the Shoal before
 // the Fair wind and the Cast off endings is seen in long_ebb_story_test.cpp and
-// long_ebb_timing_test.cpp.) Each ends by itself, and what it came before comes then.
+// long_ebb_timing_test.cpp.) Each ends by itself, and what it came before comes then. A first sight
+// shows the cockpit as the game will (in the rush, or standing where it takes the coming out's
+// place); a fleet met on the way, kept with the game, holds it back; and a game saved before the
+// scenes were made is marked, as it loads, with what it has done already.
 #include "formats/modern/png.h"
 #include "games/common/campaign/campaign_view_adapter.h"
+#include "games/common/scene3d/scene3d_screen.h"
 #include "games/common/screens/chart_screen.h"
 #include "games/common/screens/screens.h"
 #include "games/common/trade/trade_components.h"
@@ -17,6 +21,7 @@
 #include <filesystem>
 #include <fstream>
 #include <gtest/gtest.h>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -25,7 +30,7 @@ namespace {
 using namespace starspeed;
 using namespace long_ebb_tests;
 
-constexpr int harbour = 0, lectern = 2, anvil = 3;
+constexpr int harbour = 0, vellid = 2, lectern = 2, anvil = 3, lowwater = 6;
 
 /// Writes the picture on top to the folder LONG_EBB_SHOTS names, as `<name>.png` (nothing without it).
 void keep(play& game, const std::string& name) {
@@ -41,18 +46,19 @@ void keep(play& game, const std::string& name) {
 }
 
 /// The game with a listener that counts each scene as it begins (`mod.listener.started_<name>`)
-/// and lets no fleet be met on a journey (a first sight waits for an arrival with no meeting).
+/// and, where `quiet`, lets no fleet be met on a journey (a first sight waits for an arrival with
+/// no meeting).
 struct scenes_game {
     std::filesystem::path root;
     play game;
-    explicit scenes_game(const char* name)
+    explicit scenes_game(const char* name, bool quiet = true)
         : root(test_files::temp_root() / (std::string("starspeed_long_ebb_scenes_") + name)),
           game((std::string("starspeed_long_ebb_scenes_saves_") + name).c_str()) {
-        game.run.more_mods.push_back(script_mod(root, R"(
+        game.run.more_mods.push_back(script_mod(
+            root, std::string(R"(
             local ss = starspeed
-            ss.on("before_encounter", function(e) e.cancelled = true end)
             ss.on("scene3d_started", function(e) ss.vars.add("started_" .. e.name, 1) end)
-        )"));
+        )") + (quiet ? R"(ss.on("before_encounter", function(e) e.cancelled = true end))" : "")));
     }
     ~scenes_game() { std::filesystem::remove_all(root); }
     std::int64_t started(const std::string& scene) {
@@ -77,6 +83,22 @@ struct scenes_game {
         if (!press(*game.walk, "key:return"))
             return ::testing::AssertionFailure() << "the run stopped";
         return ::testing::AssertionSuccess();
+    }
+    /// The readings of the cockpit the scene on top shows, once it shows one (at most `ticks`):
+    /// none if it shows none.
+    std::optional<games::scene3d::cockpit_readings> cockpit_readings(int ticks) {
+        for (int tick = 0; tick < ticks; ++tick) {
+            auto* const scene =
+                dynamic_cast<games::scene3d::screen*>(game.run.session->screens().top());
+            if (!scene)
+                return std::nullopt;
+            const int seat = scene->scene().viewing_cockpit();
+            if (seat >= 0 && scene->scene().readings(seat))
+                return *scene->scene().readings(seat);
+            if (!game.walk->run_ticks(1))
+                return std::nullopt;
+        }
+        return std::nullopt;
     }
     /// Runs until `done` (at most `ticks`): whether it came.
     template <class Done> bool until(int ticks, Done done) {
@@ -129,6 +151,12 @@ TEST(long_ebb_scenes, the_first_departure_plays_once_and_each_systems_first_sigh
     EXPECT_EQ(s.game.var("mod.long-ebb.sighted_2"), 1);
     ASSERT_TRUE(s.game.walk->run_ticks(300));
     keep(s.game, "scenes_first_sight_lectern");
+    // Its wheelhouse is still in the rush, as the drive's cockpit shows it: the slider at its top
+    // and no throttle's tick.
+    const auto rush = s.cockpit_readings(200);
+    ASSERT_TRUE(rush.has_value());
+    EXPECT_GE(rush->speed, 166);
+    EXPECT_FALSE(rush->throttle.has_value());
     EXPECT_GT(300 + watch_scenes(*s.game.walk), 70 * 5);
     ASSERT_NE(s.cockpit(), nullptr) << s.top();
     EXPECT_TRUE(s.cockpit()->coming_in());
@@ -175,4 +203,108 @@ TEST(long_ebb_scenes, home_with_a_loan_plays_once_for_each_loan_brought_home) {
     EXPECT_EQ(s.started("home_with_loan"), 2);
     EXPECT_EQ(s.game.var("mod.long-ebb.home_with_keel_weld"), 1);
     EXPECT_EQ(s.game.var("mod.long-ebb.home_with_wake_line"), 0);
+}
+
+TEST(long_ebb_scenes, a_first_sight_in_place_of_the_tug_coming_out_ends_with_it_standing) {
+    SKIP_WITHOUT_LARGE_FILES();
+    scenes_game s("replaced");
+    ASSERT_TRUE(s.game.begin());
+    // Lowwater, no one's: no fight may come there, so the scene stands in for the coming out.
+    ASSERT_TRUE(s.set_out(lowwater));
+    ASSERT_TRUE(skip_scenes(*s.game.walk));
+    ASSERT_TRUE(s.until(40000, [&] { return s.top().starts_with("scene3d."); }));
+    EXPECT_EQ(s.top(), "scene3d.first_sight");
+    const auto standing = s.cockpit_readings(1000);
+    ASSERT_TRUE(standing.has_value());
+    EXPECT_EQ(standing->speed, 0);
+    EXPECT_EQ(standing->throttle, 0);
+    ASSERT_GE(watch_scenes(*s.game.walk), 0);
+    ASSERT_NE(s.cockpit(), nullptr) << s.top();
+    EXPECT_FALSE(s.cockpit()->coming_in());
+    EXPECT_TRUE(s.game.at_rest());
+}
+
+TEST(long_ebb_scenes, a_fleet_met_on_the_way_is_kept_with_the_game_and_holds_the_first_sight_back) {
+    SKIP_WITHOUT_LARGE_FILES();
+    {
+        // A meeting on the way marks the journey, in a variable of the game.
+        scenes_game s("met", false);
+        ASSERT_TRUE(s.game.begin());
+        games::common::campaign_view_adapter(*s.game.run.game).meet_by_force(vellid);
+        ASSERT_TRUE(s.set_out(lectern));
+        ASSERT_TRUE(skip_scenes(*s.game.walk));
+        ASSERT_TRUE(s.until(20000, [&] { return s.game.var("mod.long-ebb.met_on_the_way") == 1; }));
+    }
+    scenes_game s("met_loaded");
+    ASSERT_TRUE(s.game.begin());
+    const auto at = [&](int index) {
+        return s.game.run.game->world().get<games::location>(s.game.player()).system ==
+               s.game.system(index);
+    };
+    // A mark left from an earlier journey is cleared as the next sets out.
+    s.game.vars()["mod.long-ebb.met_on_the_way"] = 1;
+    ASSERT_TRUE(s.set_out(lectern));
+    ASSERT_TRUE(skip_scenes(*s.game.walk));
+    ASSERT_TRUE(s.until(20000, [&] { return at(lectern); }));
+    ASSERT_TRUE(s.until(3000, [&] { return s.game.at_rest(); }));
+    EXPECT_EQ(s.started("first_sight"), 1);
+    // As a game loaded in the middle of a meeting has it (the scripts keep nothing of their own
+    // through a load): the arrival is no first sight.
+    ASSERT_TRUE(s.game.fly_to(harbour));
+    s.game.run.game->world().get<games::trade::ship_cargo>(s.game.player()).fuel = 360;
+    auto chart = s.game.run.game->make_named("chart", {});
+    s.game.run.session->screens().push(std::move(chart));
+    ASSERT_TRUE(s.game.walk->run_ticks(2));
+    ASSERT_TRUE(s.set_out(anvil));
+    s.game.vars()["mod.long-ebb.met_on_the_way"] = 1;
+    ASSERT_TRUE(s.until(20000, [&] { return at(anvil); }));
+    ASSERT_TRUE(s.until(3000, [&] { return s.game.at_rest(); }));
+    EXPECT_EQ(s.started("first_sight"), 1);
+    EXPECT_EQ(s.game.var("mod.long-ebb.sighted_3"), 0);
+}
+
+TEST(long_ebb_scenes, a_game_saved_before_the_scenes_marks_what_it_has_done_as_it_loads) {
+    SKIP_WITHOUT_LARGE_FILES();
+    scenes_game s("older");
+    ASSERT_TRUE(s.game.begin());
+    EXPECT_EQ(s.game.var("mod.long-ebb.scenes_marked"), 1) << "a new game has its marks";
+    ASSERT_TRUE(s.game.fly_to(lectern));
+    s.game.view().cargo().add(s.game.item("tide_chart"), 1);
+    s.game.view().cargo().add(s.game.item("keel_weld"), 1);
+    ASSERT_TRUE(s.game.fly_to(harbour));
+    // The game as one saved before the scenes were made: none of their marks.
+    auto& vars = s.game.vars();
+    for (auto it = vars.begin(); it != vars.end();)
+        if (it->first.starts_with("scene3d.") || it->first.starts_with("mod.long-ebb.sighted_") ||
+            it->first.starts_with("mod.long-ebb.home_with_") ||
+            it->first == "mod.long-ebb.scenes_marked")
+            it = vars.erase(it);
+        else
+            ++it;
+    const auto file = s.game.run.game->save_file_named("before_scenes");
+    ASSERT_TRUE(s.game.run.game->save_to(file));
+    auto loaded = s.game.run.game->load_from(file);
+    ASSERT_TRUE(loaded) << loaded.error().message;
+    auto& stack = s.game.run.session->screens();
+    while (!stack.empty())
+        stack.pop();
+    stack.push(std::move(*loaded));
+    ASSERT_TRUE(s.game.walk->run_ticks(2));
+    std::filesystem::remove(file);
+    // What it had done is marked; what it had not, not.
+    EXPECT_EQ(s.game.var("mod.long-ebb.scenes_marked"), 1);
+    EXPECT_EQ(s.game.var("scene3d.ark_at_harbour.seen"), 1);
+    EXPECT_EQ(s.game.var("scene3d.first_departure.seen"), 1);
+    EXPECT_EQ(s.game.var("mod.long-ebb.sighted_2"), 1);
+    EXPECT_EQ(s.game.var("mod.long-ebb.sighted_3"), 0);
+    EXPECT_EQ(s.game.var("mod.long-ebb.home_with_tide_chart"), 1);
+    EXPECT_EQ(s.game.var("mod.long-ebb.home_with_keel_weld"), 1);
+    EXPECT_EQ(s.game.var("mod.long-ebb.home_with_wake_line"), 0);
+    // So out to Lectern again plays nothing; a system not yet seen plays its first sight.
+    const auto started = s.started("first_departure") + s.started("first_sight");
+    s.game.run.game->world().get<games::trade::ship_cargo>(s.game.player()).fuel = 360;
+    ASSERT_TRUE(s.game.fly_to(lectern));
+    EXPECT_EQ(s.started("first_departure") + s.started("first_sight"), started);
+    ASSERT_TRUE(s.game.fly_to(anvil));
+    EXPECT_EQ(s.started("first_sight"), 2);
 }

@@ -87,7 +87,10 @@ way); the tug coming in past the ark to the airlock, as it comes home with a loa
 the ark, her sails spread, going from Harbour before the Fair wind and the Cast off endings, the *Marrow* at her bow
 in the Fair wind, nobody by in the Cast off. That last is drawn with the ark and the tug of `models/ships.json` at a
 seventeenth of their size (`ark_unfurled`, `tug_beside_ark`), since a set takes the ark at no larger scale. Each plays
-alone with `starspeed --data games/long_ebb --scene3d <name>` (the list at the top of the script says the arguments).
+alone with `starspeed --data games/long_ebb --scene3d <name>` (the list at the top of the script says the arguments). A game saved
+before the scenes were made is marked as it loads with what it has done already (its new game, its first departure
+once a day has passed or a system has been visited, each system visited, a loan aboard at Harbour), so that only
+what it has not done is shown.
 
 The pause menu has a Log page (the day, what drowns when, the loans, how each people stands), and the `L` key opens it over the cockpit and the chart (`L` or Escape closes it; Alt-L is still the load dialog).
 

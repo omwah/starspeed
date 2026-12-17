@@ -359,6 +359,15 @@ function starspeed.play_scene3d(name, args, opts) end
 ---@return string?
 function starspeed.system_name(index) end
 
+---Whether the ship has been to the system at `index` (from 0), or nil where there is none or no game is being played.
+---@param index integer
+---@return boolean?
+function starspeed.system_visited(index) end
+
+---The place of the system the ship is at (from 0; -1 where it is at none), or nil with no game being played.
+---@return integer?
+function starspeed.ship_system() end
+
 ---Whether the game has the model `name`, "<set>:<mesh>" (a mesh by its name, or its number from 0), as a scene's
 ---bodies find theirs; false where no game is loaded.
 ---@param name string
