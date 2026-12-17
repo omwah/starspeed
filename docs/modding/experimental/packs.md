@@ -668,6 +668,7 @@ two to a cell, with no cell for the plating.
 | `layouts/talk.json` | the conversation's translator: the scene, the window, the panel's places and the keys' moves ([the conversation's layout](layouts-talk.md)) | [talk layout](../schemas/talk_layout.schema.json) |
 | `layouts/trade.json` | the trading page's layout, the pictures and fonts it names, and its words ([the trading page's layout](layouts-trade.md)) | [trade layout](../schemas/trade_layout.schema.json) |
 | `layouts/trade_buttons.json` | buttons the default trading page has besides the deal and the clear: each opens a page of the game or runs an action a script handles; for a game with no `layouts/trade.json` ([extra buttons](layouts-trade.md#extra-buttons-a-page-or-an-action-for-the-pack)) | |
+| `layouts/boxes.json` | the words and choice boxes of the pack's 3D scenes: the default talk page's words and answer buttons and a menu page's list, placed and coloured freely ([the boxes](layouts-boxes.md)) | [boxes](../schemas/boxes.schema.json) |
 | `layouts/window_pages.json` | where the pages drawn in the cockpit's window (the menus, Settings, the file dialog, Pause, the status page, mods' pages) and the quit question put what they show, in a space of their own; see [the window pages' layout](layouts-window-pages.md) | [window pages](../schemas/window_pages.schema.json) |
 
 What a pack does not give is left out, and so are the screens that need it: see

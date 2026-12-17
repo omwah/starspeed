@@ -546,6 +546,7 @@ The layout records a game's content may give, one page each:
 - [a conversation's words](dialogue.md) (`words/<speaker>.json`)
 - [a conversation's graph](dialogue-graph.md) (`dialog/<graph>.json` and the index of conversations)
 - [the window pages](layouts-window-pages.md) (`layouts/window_pages.json`)
+- [the words and choice boxes of 3D scenes](layouts-boxes.md) (`layouts/boxes.json`)
 
 What a game's own words, pictures and tables are called is the game's business; the names the screens ask for are
 `ships`, `title`, `chart`, `body`, `talk`, `title.logo`, `title.scene`, `title.doors`, `title.credits`, `bay`,

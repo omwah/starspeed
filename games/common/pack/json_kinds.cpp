@@ -170,6 +170,8 @@ const written_kind written[] = {
      "items:object page:object value_bar resources values words"},
     {"trade buttons", "the trading page's buttons", "", "layouts/trade_buttons.json", false,
      "extra_buttons", "", "extra_buttons"},
+    {"boxes", "the words and choice boxes", "boxes.schema.json", "layouts/boxes.json", false, "",
+     "", "", true},
     {"window pages layout", "a window pages layout", "window_pages.schema.json",
      "layouts/window_pages.json", false, "", "",
      "space shape window:array backdrop clear:integer menu:object file_dialog:object status_page "

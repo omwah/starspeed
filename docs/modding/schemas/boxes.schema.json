@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "boxes",
+  "description": "The words and choice boxes of a pack's 3D scenes, in layouts/boxes.json (and a scene set file's `boxes`): boxes by name. `words`, `answers` and `menu` are the boxes of those kinds; a box of any other name gives its `kind`. Every other key may be left out: what is left out is the box as the game lays it out. Places and sizes are in the units of the scene's space; colours are palette entries, -1 where a part is not drawn. Experimental.",
+  "type": "object",
+  "propertyNames": {"pattern": "^[a-z][a-z0-9_]{0,23}$"},
+  "additionalProperties": {"anyOf": [{"$ref": "#/$defs/words"}, {"$ref": "#/$defs/answers"}, {"$ref": "#/$defs/menu"}]},
+  "$defs": {
+    "place": {"type": "integer", "minimum": 0, "maximum": 4096},
+    "size": {"type": "integer", "minimum": 1, "maximum": 4096},
+    "colour": {"description": "A palette entry.", "type": "integer", "minimum": 0, "maximum": 255},
+    "colour_or_none": {"description": "A palette entry, or -1: not drawn.", "type": "integer", "minimum": -1, "maximum": 255},
+    "font": {"description": "A font of the pack (fonts/<font>.json).", "type": "string", "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]{0,63}$"},
+    "words": {
+      "description": "The talk page's words: a panel with the speaker's name over the words, wrapped, in pages turned with Left and Right.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {"const": "words"},
+        "x": {"$ref": "#/$defs/place"},
+        "y": {"$ref": "#/$defs/place"},
+        "w": {"$ref": "#/$defs/size"},
+        "h": {"$ref": "#/$defs/size"},
+        "font": {"$ref": "#/$defs/font"},
+        "colour": {"$ref": "#/$defs/colour"},
+        "speaker_colour": {"$ref": "#/$defs/colour"},
+        "pages_colour": {"description": "The page count's colour.", "$ref": "#/$defs/colour"},
+        "panel": {"$ref": "#/$defs/colour_or_none"},
+        "frame": {"$ref": "#/$defs/colour_or_none"},
+        "align": {"enum": ["left", "centre", "right"]},
+        "padding": {"description": "The room inside the frame.", "type": "integer", "minimum": 0, "maximum": 1024},
+        "speaker": {"description": "Whether the speaker's name is the first line.", "type": "boolean"}
+      }
+    },
+    "answers": {
+      "description": "The talk page's answer buttons, one to a row, with the scroll arrows on one side.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {"const": "answers"},
+        "x": {"$ref": "#/$defs/place"},
+        "y": {"$ref": "#/$defs/place"},
+        "w": {"description": "The box's width, the arrows included.", "$ref": "#/$defs/size"},
+        "rows": {"description": "Buttons shown at once.", "type": "integer", "minimum": 1, "maximum": 64},
+        "button_h": {"$ref": "#/$defs/size"},
+        "step": {"description": "From one button to the next: at least button_h.", "$ref": "#/$defs/size"},
+        "font": {"$ref": "#/$defs/font"},
+        "colour": {"$ref": "#/$defs/colour"},
+        "dim": {"$ref": "#/$defs/colour"},
+        "highlight": {"$ref": "#/$defs/colour"},
+        "highlight_text": {"$ref": "#/$defs/colour"},
+        "button": {"$ref": "#/$defs/colour_or_none"},
+        "frame": {"$ref": "#/$defs/colour_or_none"},
+        "arrows": {"enum": ["left", "right"]},
+        "padding": {"type": "integer", "minimum": 0, "maximum": 1024}
+      }
+    },
+    "menu": {
+      "description": "A plain list of lines, as a menu page draws them, the chosen one on a bar.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {"const": "menu"},
+        "x": {"$ref": "#/$defs/place"},
+        "y": {"$ref": "#/$defs/place"},
+        "width": {"$ref": "#/$defs/size"},
+        "step": {"$ref": "#/$defs/size"},
+        "bar_top": {"type": "integer", "minimum": -4096, "maximum": 4096},
+        "bar_height": {"description": "No more than step; 0: step.", "type": "integer", "minimum": 0, "maximum": 4096},
+        "font": {"$ref": "#/$defs/font"},
+        "colour": {"$ref": "#/$defs/colour"},
+        "dim": {"$ref": "#/$defs/colour"},
+        "highlight": {"$ref": "#/$defs/colour"},
+        "highlight_text": {"$ref": "#/$defs/colour"}
+      }
+    }
+  }
+}

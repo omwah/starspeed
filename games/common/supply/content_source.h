@@ -23,6 +23,7 @@
 #include "games/common/supply/ship_tables.h"
 #include "games/common/supply/trade_content.h"
 #include "games/common/supply/world_names.h"
+#include "games/common/ui/talk_boxes.h"
 
 #include <memory>
 #include <optional>
@@ -145,6 +146,9 @@ public:
     /// the status page, mods' pages) and the quit question put what they show: the original
     /// games' own record unless the game gives its own.
     virtual screens::window_pages_layout window_pages() const { return {}; }
+    /// The words and choice boxes a pack lays out for its 3D scenes (`layouts/boxes.json`); null
+    /// where the game gives none (the original games', and every pack's without the file).
+    virtual const ui::boxes_layout* boxes() const { return nullptr; }
 };
 
 } // namespace starspeed::games::supply

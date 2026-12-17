@@ -12,6 +12,7 @@
 #include "games/common/screens/cockpit_layout_json.h"
 #include "games/common/screens/trade_page_record.h"
 #include "games/common/space3d/computed_tables.h"
+#include "games/common/supply/boxes_layout_json.h"
 #include "games/common/supply/chart_layout_json.h"
 #include "games/common/supply/cinematic_layout_json.h"
 #include "games/common/supply/cockpit_content_json.h"
@@ -425,6 +426,18 @@ public:
         ending_.picture = "ending"; // (the planet is cut from `pictures/ending.png`)
         return {};
     }
+    /// Reads the boxes of the pack's 3D scenes, `layouts/boxes.json`, if the pack gives them.
+    core::result<void> read_boxes_layout() {
+        const std::string path(supply::boxes_layout_path);
+        auto text = text_at(path);
+        if (!text || !*text)
+            return text ? core::result<void>{} : std::unexpected(text.error());
+        auto read = supply::read_boxes_layout(**text, path);
+        if (!read)
+            return std::unexpected(read.error());
+        boxes_ = std::move(*read);
+        return {};
+    }
     /// Reads the system view's layout record, `layouts/system_view.json`, if the pack gives one.
     core::result<void> read_system_view_layout() {
         const std::string path(supply::system_view_layout_path);
@@ -528,6 +541,7 @@ public:
     }
     bool gives_chart_layout() const override { return chart_layout_.has_value(); }
     bool gives_system_view() const override { return system_view_.has_value(); }
+    const ui::boxes_layout* boxes() const override { return boxes_ ? &*boxes_ : nullptr; }
     const screens::system_view_layout& system_view() const override {
         return system_view_ ? *system_view_ : content_source::system_view();
     }
@@ -881,6 +895,7 @@ private:
     std::optional<screens::chart_layout> chart_layout_;
     std::optional<screens::cockpit_layout> cockpit_layout_;
     std::optional<screens::system_view_layout> system_view_;
+    std::optional<ui::boxes_layout> boxes_;
     std::optional<screens::cinematic_layout> cinematic_;
     screens::window_pages_layout window_pages_;
     std::size_t items_; ///< how many items the game has (the trading page's record gives a picture
@@ -899,8 +914,8 @@ read_all(std::unique_ptr<pack_content> content) {
           &pack_content::read_engine_room_layout, &pack_content::read_ending_layout,
           &pack_content::read_system_view_layout, &pack_content::read_cinematic_layout,
           &pack_content::read_talk_layout, &pack_content::read_trade_layout,
-          &pack_content::read_trade_buttons,
-          &pack_content::read_window_pages_layout})
+          &pack_content::read_trade_buttons, &pack_content::read_window_pages_layout,
+          &pack_content::read_boxes_layout})
         if (auto ok = ((*content).*read)(); !ok)
             return std::unexpected(ok.error());
     return content;

@@ -26,6 +26,7 @@ target_sources(starspeed_unit_tests PRIVATE unit/between_ticks_test.cpp) # what 
 target_sources(starspeed_unit_tests PRIVATE unit/render_clock_test.cpp) # the steady clock the views from outside the ship are drawn by: an even speed at any display rate and order of frames, never back, never past the newest frame, after a pause and a stall
 target_sources(starspeed_unit_tests PRIVATE unit/view_banner_test.cpp) # the name banner flashed when a view comes up: its time, its corner, its shadow and outline, its fade
 target_sources(starspeed_unit_tests PRIVATE unit/default_pages_test.cpp) # the pages a pack gets for the screens it gives no layout for
+target_sources(starspeed_unit_tests PRIVATE unit/talk_boxes_test.cpp) # the talk page's boxes on their own, and the boxes of a pack's 3D scenes (layouts/boxes.json)
 target_sources(starspeed_unit_tests PRIVATE unit/pack_quickstart_test.cpp) # the pack quickstart page: its size, links, paths and key codes
 target_sources(starspeed_unit_tests PRIVATE unit/chart_layout_test.cpp) # the chart's layout record
 target_sources(starspeed_unit_tests PRIVATE unit/dialogue_json_test.cpp) # a conversation's words in JSON
