@@ -41,7 +41,7 @@ Edit a file, then run all three. Each must end as shown.
 | `species.json`, `clusters/`, ... | people, systems | [data](packs.md#the-games-own-data-files) |
 | `rules/items.json` | the goods | [items](items.md) |
 | `layouts/*.json` | where each screen puts things | [trade](layouts-trade.md) |
-| `dialog/`, `words/`, `scenes/` | talks, backdrops | [files](packs.md#what-a-packs-files-hold) |
+| `dialog/`, `words/`, `scenes/2d/` | talks, backdrops | [files](packs.md#what-a-packs-files-hold) |
 | `menus.json`, `sequences/` | title, menus | [packs](packs.md) |
 | `fonts/*.json`, `fonts/*.png` | the letters and their measures | [fonts](drawing.md#fonts) |
 | `recordings/` | recorded input that proves each screen | [testing](testing.md) |
@@ -54,7 +54,7 @@ lists every file.
 Most screens draw in one 256-colour palette ([the game's palette](packs.md#the-games-palette)): a
 screen puts up the palette of the picture it shows, and every colour number in `menus.json` and the
 layouts is an entry of it. So the menu's `background`, `pictures/systems/*`, the chart's map, the
-engine room's backdrop, `pictures/ending.png` and every picture a `scenes/*.json` names must be
+engine room's backdrop, `pictures/ending.png` and every picture a `scenes/2d/*.json` names must be
 **8-bit palette PNGs carrying the same 256 entries**. A full-colour one (RGB or RGBA) is not drawn:
 the system page and the map are left out, and a menu's words come out in the wrong colours.
 
@@ -121,7 +121,7 @@ do](packs.md#what-a-game-outside-the-program-can-and-cannot-do).
 
 | Start of a message, as `check` or `--walk` prints it | What to do |
 |---|---|
-| `there is no scenes/ending.json` (or `layouts/ending.json`) | add it, or leave `ending` out |
+| `there is no scenes/2d/ending.json` (or `layouts/ending.json`) | add it, or leave `ending` out |
 | `has no 'paragraphs' and no picture` | give the outcome `paragraphs`, or a `cut` |
 | `the game has 6 items (rules/items.json), and these lists need one` | fix the list it names |
 | `there is no such file; [program] conversations in game.toml` | fix the name or add the file |

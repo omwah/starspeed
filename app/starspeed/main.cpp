@@ -686,6 +686,13 @@ int launch(int argc, char** argv) {
         std::fprintf(stderr, "mods: %s\n", mounted.error().message.c_str());
         return 1;
     }
+    // (A pack, or a mod over it, whose 2D scenes are still directly in scenes/ is refused,
+    // each file told where it goes.)
+    if (pack_manifest)
+        if (const auto moved = games::pack::refuse_old_scenes(files); !moved) {
+            std::fprintf(stderr, "%s\n", moved.error().message.c_str());
+            return 1;
+        }
     for (const auto& mod : mods->left_out)
         std::fprintf(stderr, "mod left out: %s %s\n", mod.id.c_str(), mod.reason.c_str());
     for (const auto& mod : mods->mods)

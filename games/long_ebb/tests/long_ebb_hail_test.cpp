@@ -987,9 +987,9 @@ std::vector<std::uint8_t> terrain_pixels(const std::string& name) {
         return out.str();
     };
     const auto scene = games::supply::read_terrain_scene(
-        text("scenes/" + name + ".json"), name,
+        text("scenes/2d/" + name + ".json"), name,
         [&](const std::string& file) -> core::result<content::image> {
-            const auto bytes = text("scenes/" + file);
+            const auto bytes = text("scenes/2d/" + file);
             return formats::decode_png(
                 {reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size()});
         });

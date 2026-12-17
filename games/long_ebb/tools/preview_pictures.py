@@ -181,11 +181,11 @@ def screens(game):
     for i, (terrain, speaker) in enumerate((("lectern", "vellid"), ("anvil", "orrow"), ("shepherd", "sesh"),
                                             ("bridge", "warden"))):
         c = np.full((1080, 1920), ramp("grey", 0), dtype=np.uint8)
-        c[:680] = read(game, "scenes/%s.png" % terrain)
-        with open(os.path.join(game, "scenes", speaker + ".json")) as f:
+        c[:680] = read(game, "scenes/2d/%s.png" % terrain)
+        with open(os.path.join(game, "scenes", "2d", speaker + ".json")) as f:
             sj = json.load(f)
         fx, fy, fw, fh = sj["frames"][1]
-        over(c, read(game, "scenes/%s.png" % speaker)[fy:fy + fh, fx:fx + fw], sj["at"][0], sj["at"][1])
+        over(c, read(game, "scenes/2d/%s.png" % speaker)[fy:fy + fh, fx:fx + fw], sj["at"][0], sj["at"][1])
         f = font.Font(d, "talk", i)
         x, y, w, h = L["window"]
         c[2 * y:2 * (y + h), 2 * x:2 * (x + w)] = ramp("grey", 1)
@@ -218,7 +218,7 @@ def screens(game):
     risen = read(game, "pictures/ending.png")
     for k, name in enumerate(E.OUTCOMES):
         words = said[E.NAMES[name]]
-        scene = read(game, "scenes/ending_%s.png" % name)
+        scene = read(game, "scenes/2d/ending_%s.png" % name)
         c = np.zeros((E.SPACE[1], E.SPACE[0]), dtype=np.uint8)
         stars(c, 5 + k, 500)
         over(c, scene, 0, 0)
@@ -263,20 +263,20 @@ def tile(pieces, cols, cell, back=(40, 30, 56), gap=8):
 def main():
     game, out = sys.argv[1], sys.argv[2]
     os.makedirs(out, exist_ok=True)
-    for folder in ("pictures", "scenes"):
+    for folder in ("pictures", "scenes/2d"):
         for name in sorted(os.listdir(os.path.join(game, folder))):
             if name.endswith(".png"):
                 shutil.copy(os.path.join(game, folder, name), os.path.join(out, name))
     eight = ["pictures/%s.png" % n for n in ("cockpit", "hornet_panel", "trade_back", "room_back", "frame", "title", "ending")]
-    eight += ["scenes/ending_%s.png" % n for n in E.OUTCOMES]
+    eight += ["scenes/2d/ending_%s.png" % n for n in E.OUTCOMES]
     tile([rgb(read(game, n)) for n in eight], 2, (960, 540)).save(os.path.join(out, "contact_pictures.png"))
     seven = ("harbour", "margin", "lectern", "anvil", "slag", "shepherd", "lowwater")
     tile([rgb(read(game, "pictures/systems/%s.png" % n)) for n in seven], 4, (864, 552)).save(os.path.join(out, "contact_systems.png"))
     pieces = []
     for terrain, speaker in (("lectern", "vellid"), ("anvil", "orrow"), ("shepherd", "sesh"), ("bridge", "warden")):
-        t = read(game, "scenes/%s.png" % terrain)
-        s = read(game, "scenes/%s.png" % speaker)
-        with open(os.path.join(game, "scenes", speaker + ".json")) as f:
+        t = read(game, "scenes/2d/%s.png" % terrain)
+        s = read(game, "scenes/2d/%s.png" % speaker)
+        with open(os.path.join(game, "scenes", "2d", speaker + ".json")) as f:
             cells = json.load(f)["frames"]
         both = np.zeros((680 + 640, 2560), dtype=np.uint8)
         both[:680, 320:2240] = t
@@ -290,12 +290,12 @@ def main():
     # with the speaker's first frame where the conversation puts it
     pieces = []
     for hall, speaker in (("lectern", "vellid"), ("anvil", "orrow"), ("shepherd", "sesh")):
-        with open(os.path.join(game, "scenes", speaker + ".json")) as f:
+        with open(os.path.join(game, "scenes", "2d", speaker + ".json")) as f:
             sj = json.load(f)
         fx, fy, fw, fh = sj["frames"][0]
-        figure = read(game, "scenes/%s.png" % speaker)[fy:fy + fh, fx:fx + fw]
+        figure = read(game, "scenes/2d/%s.png" % speaker)[fy:fy + fh, fx:fx + fw]
         for terrain in (speaker + "_ship", hall):
-            t = read(game, "scenes/%s.png" % terrain).copy()
+            t = read(game, "scenes/2d/%s.png" % terrain).copy()
             over(t, figure, sj["at"][0], sj["at"][1])
             pieces.append(rgb(t))
     tile(pieces, 2, (1920, 680)).save(os.path.join(out, "contact_ships.png"))

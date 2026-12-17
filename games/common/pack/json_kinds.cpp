@@ -31,8 +31,9 @@ struct written_kind {
 // (Where two kinds share a key, the value says which it is where it can: a sequence's `steps` is a
 // list, the chart's an object. The keys and values of a kind with a schema are its schema's
 // (`json_kinds_test` holds them to it); the others are their readers': the game data files in
-// game_data_files.cpp, cues.json in cue_map.cpp, the terrain in flipbook_scene.cpp, the trading
-// page's buttons in trade_page_record.cpp, the sound drivers' in sound_data.cpp. The 3D scene's set file is the scripted scenes' plan's:
+// game_data_files.cpp, cues.json in cue_map.cpp, the terrain in flipbook_scene.cpp, the graph of
+// nodes in dialog.cpp, the trading page's buttons in trade_page_record.cpp, the sound drivers' in
+// sound_data.cpp. The 3D scene's set file is the scripted scenes' plan's:
 // the static keys of a scene, its timeline being the script's.)
 const written_kind written[] = {
     {"game data", "the game's data (game.json)", "", "game.json", false, "",
@@ -202,14 +203,16 @@ const written_kind written[] = {
      "content/starting_goods.json", false, "", "", "", true},
     {"ship stats", "the species' ships' numbers", "", "content/ship_stats.json", false, "", "", "",
      true},
-    {"conversations", "the list of the conversations", "conversations.schema.json",
-     "dialog/*.json", true, "species graph bin", "",
+    {"conversations", "the list of the conversations", "conversations.schema.json", "dialog/*.json",
+     true, "species graph bin", "",
      "cluster species graph bin pan terrain terrain_number ship_terrain font"},
     {"conversation", "a conversation", "dialog.schema.json", "dialog/*.json", false,
      "bin start states", "",
      "bin on_start start init on_end world_inputs derived insert_species states", false, true},
-    {"words", "a speaker's words", "dialogue.schema.json", "words/*.json", false, "labels nodes", "",
-     "speaker:string species:integer face labels nodes"},
+    {"conversation graph", "a conversation graph", "", "dialog/*.json", false, "start nodes", "",
+     "start:string nodes:object"},
+    {"words", "a speaker's words", "dialogue.schema.json", "words/*.json", false, "labels nodes",
+     "", "speaker:string species:integer face labels nodes"},
     {"2d scene (flip-book)", "a 2D scene (flip-book)", "flipbook_scene.schema.json",
      "scenes/2d/*.json", false, "picture at frames loop ticks_a_frame", "",
      "kind:=speaker speaker:string species:integer terrain space:array frame_size picture:string "

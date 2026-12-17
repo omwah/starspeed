@@ -30,6 +30,10 @@ is clean has none. It reads and judges:
 
 - **`game.toml`**: the keys, their kinds and ranges, the `module` named, the `script` and the bundled `mods` (each with a
   readable `mod.toml`, ids not repeated).
+- **Folders**: every JSON file of the pack and of the mods it bundles is judged as [`folders`](#folders) judges it (the
+  same lines, as `file: (file): what`). A file whose content belongs in another folder, and any JSON file directly in
+  `scenes/`, is a problem; a file that fits two kinds, a file where something is read that fits no kind, and a file
+  where nothing reads it are warnings.
 - **Every data file the pack readers know** ([the table of a pack's files](packs.md#what-a-packs-files-hold)): the
   clusters, the words in `content/`, the fonts and the pictures they name, `cues.json`, `menus.json`, the sequences and the
   layouts, each by the reader the game uses (so its schema and its bounds apply). A reader stops at the first fault in the
@@ -50,10 +54,10 @@ is clean has none. It reads and judges:
   (`mods/extra/species.json`), even when the pack gives none of these files itself.
 - **Screens the game cannot make**: the talk, the trading page, the ending, the engine room, the cockpit and the system
   view are each made from files of the pack (the talk from `layouts/talk.json`, `fonts/talk.json` and its buttons'
-  picture; the ending from `layouts/ending.json`, `scenes/ending.json` and `pictures/ending.png`). A screen is
+  picture; the ending from `layouts/ending.json`, `scenes/2d/ending.json` and `pictures/ending.png`). A screen is
   reported, as `screen '<name>'`, when its subsystem is one the game has and the pack gives some of its files but not
   all it needs, or when `subsystems` lists its subsystem and the pack still lacks what the screen needs. The problem
-  names what is missing, for example `the game will have no ending: there is no scenes/ending.json, the ending's scene;
+  names what is missing, for example `the game will have no ending: there is no scenes/2d/ending.json, the ending's scene;
   give or fix what is missing, or leave 'ending' out of 'subsystems'`. What is wrong is told in the reader's words when the file is there and bad. The talk and the trading page are not reported for
   having none of their files: the game has a plain page of its own for each, which a system's page opens. A pack
   that gives some of their files must give all they need. Nothing is reported for a subsystem the game leaves out,
@@ -70,8 +74,8 @@ is clean has none. It reads and judges:
   only as a palette picture that is not one is a problem that says what the picture is and what to do
   (`starspeed-pack picture`): a page's `background` in `menus.json` (full colour, alpha or grey), a system's picture and
   the chart's `map` (full colour or alpha; a grey 8-bit picture is drawn there and is not reported), the engine room's
-  `backdrop`, `pictures/ending.png` and the `picture` of `scenes/ending.json`, and of
-  every `scenes/*.json` a conversation of `dialog/` names (`pan`, `terrain`, `ship_terrain`; one that names a scene
+  `backdrop`, `pictures/ending.png` and the `picture` of `scenes/2d/ending.json`, and of
+  every `scenes/2d/*.json` a conversation of `dialog/` names (`pan`, `terrain`, `ship_terrain`; one that names a scene
   that is not there is a problem too). A scene that cannot be read is told in its reader's words, naming its file.
   A **warning** is given for a palette picture of `pictures/` or `scenes/` whose palette differs from the pack's (that of
   the picture behind the menus) in some entries, naming them, and for a picture drawn whole (a page's `background`,
@@ -113,7 +117,7 @@ is clean has none. It reads and judges:
     `scroll_up_at` and `scroll_down_at` places they are drawn at, the lit ones against the scroll places). A choice's label is
     also measured to the right edge of its button's picture when that is nearer than the place's edge (the talk-text
     check below).
-  - **A speaker scene** (`scenes/<name>.json` with `frames`). *Error*: a frame not wholly inside the picture (the check's
+  - **A speaker scene** (`scenes/2d/<name>.json` with `frames`). *Error*: a frame not wholly inside the picture (the check's
     message, which replaces the scene reader's, and the fix; the game stops on it, and another fault of the same scene
     is still told). *Warnings*: frames that cover less than half of the
     picture in either axis (`the frames cover only 3% of the picture ...: scale the sheet to 384 by 150 or change the
@@ -186,7 +190,7 @@ is clean has none. It reads and judges:
 
     starspeed-pack check <dir> --unused <trace>...
 
-Also says which files of the pack no run reads, as warnings (`warning: scenes/old.png: (file): no run read this file`),
+Also says which files of the pack no run reads, as warnings (`warning: scenes/2d/old.png: (file): no run read this file`),
 from the traces of runs: files that `starspeed --trace-files <file>` writes, one request to a line (where the file was
 found, a tab and its path in lower case), for a run of the walk and for each recording the pack's tests play:
 
@@ -317,11 +321,14 @@ of, then a count:
     note: also mentions scenes/orrow.json: tools/pictures.py:120
     folders: 3 to move, 1 unclear, 1 unknown, 1 unlike their place
 
-*The 2D scenes' folder.* The game still reads its 2D scenes (the speakers' and the terrains' flip-books, the ending's,
-the bay's and the title's) from `scenes/<name>.json`; they are to move to `scenes/2d/`, and `scenes/3d/` is to hold the
-3D scenes' set files. The tool already judges by the new folders, so it tells every JSON file in `scenes/` itself as an
-error. Until the game reads `scenes/2d/` (with a new pack format), do not move a pack's scenes with `--fix`: the game
-would not find them.
+*The 2D scenes' folder.* The game reads its 2D scenes (the speakers' and the terrains' flip-books, the ending's, the
+bay's and the title's) and the pictures they name from `scenes/2d/` (pack format 2), and `scenes/3d/` holds the 3D
+scenes' set files. A JSON file left directly in `scenes/` is an error here and in `check`, and the launcher refuses the
+pack (or a mod over it) that has one, telling each file where it goes:
+
+    scenes/orrow.json: picture scenes are in scenes/2d/ now: move it (and orrow.png) to scenes/2d/orrow.json; 'starspeed-pack folders --fix <pack>' does it
+
+`starspeed-pack folders --fix <pack>` moves them, with their pictures and the ledgers' paths.
 
 ### How a file is judged
 

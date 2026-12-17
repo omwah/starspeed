@@ -71,7 +71,7 @@ inline constexpr const char* manifest_file = "game.toml";
 /// The pack format this program reads, up to and including: a pack may say `format = N` in its
 /// `game.toml` for the format it needs. It is raised when a pack can hold something an earlier
 /// program would not read; `docs/modding/experimental/packs.md` lists the formats.
-inline constexpr int pack_format = 1;
+inline constexpr int pack_format = 2;
 
 /// The most mods a game may bundle.
 inline constexpr std::size_t most_bundled_mods = 16;

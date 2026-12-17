@@ -61,7 +61,7 @@ POSES = [
          lamp=1.9, breath=0.6, keys=0),                                                 # 17 relieved, speaking
 ]
 FRAMES = len(POSES)
-COLUMNS = 6     # how many frames lie side by side in scenes/warden.png
+COLUMNS = 6     # how many frames lie side by side in scenes/2d/warden.png
 TICKS = 10      # ticks each entry of the loop is shown for (seven a second)
 
 

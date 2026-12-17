@@ -8,7 +8,7 @@ Schemas: [the graph](../schemas/dialog.schema.json), [the index](../schemas/conv
 [the words](../schemas/dialogue.schema.json). A key the game does not know is ignored, not refused, so a misspelt key
 does nothing: the schemas refuse it (a top-level key that begins with `_` is a comment).
 
-A pack copies its first conversations from `packs/examples/small-trade` (`dialog/`, `words/`, `scenes/`).
+A pack copies its first conversations from `packs/examples/small-trade` (`dialog/`, `words/`, `scenes/2d/`).
 
 The game reads only this form, the one of `states`. (A file of `nodes` and a `start` that is a name is an older form
 that `starspeed-pack check` still reads and the game does not.)
@@ -23,7 +23,7 @@ A list of objects, one for each species that can be talked to.
 | `cluster` | the cluster it is spoken to in (default 1) |
 | `graph` | the file of this folder that holds the graph: `"wickers"` is `dialog/wickers.json`; needed |
 | `bin` | the words file, for example `"words/wickers.json"`; needed |
-| `pan` | the scene's animation, `scenes/<pan>.json`; an entry without one shows no translator picture |
+| `pan` | the scene's animation, `scenes/2d/<pan>.json`; an entry without one shows no translator picture |
 | `terrain`, `terrain_number`, `ship_terrain`, `font` | the scene's terrain picture and its number in [the talk layout](layouts-talk.md#the-scene-a-pack-gives), the picture for a call between ships, and the talk font's place (default: the species' number less 2) |
 
 ## The graph

@@ -104,10 +104,10 @@ void give_ending(const fs::path& pack, bool words, bool scene) {
               page + "}]}");
     fs::copy_file(pack / "pictures/title.png", pack / "pictures/ending.png");
     if (scene) {
-        fs::create_directories(pack / "scenes");
-        fs::copy_file(pack / "pictures/title.png", pack / "scenes/ending_picture.png",
+        fs::create_directories(pack / "scenes/2d");
+        fs::copy_file(pack / "pictures/title.png", pack / "scenes/2d/ending_picture.png",
                       fs::copy_options::overwrite_existing);
-        write(pack / "scenes/ending.json",
+        write(pack / "scenes/2d/ending.json",
               "{\"picture\": \"ending_picture.png\", \"space\": [32, 16], \"at\": [0, 0],"
               " \"frames\": [[0, 0, 32, 16]], \"loop\": [0], \"ticks_a_frame\": 255}");
     }

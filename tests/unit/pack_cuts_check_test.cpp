@@ -457,17 +457,18 @@ TEST(pack_cuts_check, a_label_is_measured_to_the_edge_of_its_buttons_picture) {
 
 TEST(pack_cuts_check, a_frame_outside_its_picture_is_an_error_told_once_with_the_fix) {
     const auto pack = copy_of("cuts_frame_outside");
-    edit(pack, "scenes/quayfolk.json", [](json& in) { in["frames"][3] = {288, 0, 120, 150}; });
+    edit(pack, "scenes/2d/quayfolk.json", [](json& in) { in["frames"][3] = {288, 0, 120, 150}; });
     const auto lines = lines_of(pack);
-    EXPECT_TRUE(says(lines, {"scenes/quayfolk.json: frames[3]: the frame [288, 0, 120, 150] is not "
-                             "inside the picture scenes/quayfolk.png (384 by 150)",
-                             "the picture is 384 by 150 and the cuts reach 408 by 150",
-                             "change the layout's cuts to the picture's own size"}))
+    EXPECT_TRUE(
+        says(lines, {"scenes/2d/quayfolk.json: frames[3]: the frame [288, 0, 120, 150] is not "
+                     "inside the picture scenes/2d/quayfolk.png (384 by 150)",
+                     "the picture is 384 by 150 and the cuts reach 408 by 150",
+                     "change the layout's cuts to the picture's own size"}))
         << joined(lines);
     EXPECT_EQ(std::ranges::count_if(lines,
                                     [](const std::string& l) {
-                                        return l.find("scenes/quayfolk.json") == 0 ||
-                                               l.find(": scenes/quayfolk.json") !=
+                                        return l.find("scenes/2d/quayfolk.json") == 0 ||
+                                               l.find(": scenes/2d/quayfolk.json") !=
                                                    std::string::npos;
                                     }),
               1)
@@ -477,35 +478,37 @@ TEST(pack_cuts_check, a_frame_outside_its_picture_is_an_error_told_once_with_the
 
 TEST(pack_cuts_check, frames_that_cover_a_small_part_of_their_picture_are_a_warning) {
     const auto pack = copy_of("cuts_frames_small");
-    resize_picture(pack / "scenes/quayfolk.png", 2172, 724);
+    resize_picture(pack / "scenes/2d/quayfolk.png", 2172, 724);
     const auto lines = lines_of(pack);
     EXPECT_TRUE(
-        says(lines, {"warning: scenes/quayfolk.json: frames: the frames cover only 3% of the "
-                     "picture scenes/quayfolk.png (they reach 384 by 150 of its 2172 by "
+        says(lines, {"warning: scenes/2d/quayfolk.json: frames: the frames cover only 3% of the "
+                     "picture scenes/2d/quayfolk.png (they reach 384 by 150 of its 2172 by "
                      "724)",
                      "Scale the sheet to 384 by 150", "--size 384x150", "or change the frames"}))
         << joined(lines);
     // exactly twice is not more than twice
-    resize_picture(pack / "scenes/quayfolk.png", 768, 300);
+    resize_picture(pack / "scenes/2d/quayfolk.png", 768, 300);
     EXPECT_TRUE(lines_of(pack).empty()) << joined(lines_of(pack));
 }
 
 TEST(pack_cuts_check, a_frame_that_is_all_clear_or_one_colour_is_a_warning) {
     const auto pack = copy_of("cuts_frames_blank");
-    auto image = read_picture(pack / "scenes/quayfolk.png");
+    auto image = read_picture(pack / "scenes/2d/quayfolk.png");
     for (int y = 0; y < image.height; ++y) {
         for (int x = 288; x < 384; ++x)
             image.pixels[static_cast<std::size_t>(y * image.width + x)] = 0;
         for (int x = 96; x < 192; ++x)
             image.pixels[static_cast<std::size_t>(y * image.width + x)] = 17;
     }
-    write_png(pack / "scenes/quayfolk.png", image);
+    write_png(pack / "scenes/2d/quayfolk.png", image);
     const auto lines = lines_of(pack);
-    EXPECT_TRUE(says(lines, {"warning: scenes/quayfolk.json: frames[3]: frame 3 of quayfolk shows "
-                             "nothing: it is all clear (entry 0)"}))
+    EXPECT_TRUE(
+        says(lines, {"warning: scenes/2d/quayfolk.json: frames[3]: frame 3 of quayfolk shows "
+                     "nothing: it is all clear (entry 0)"}))
         << joined(lines);
-    EXPECT_TRUE(says(lines, {"warning: scenes/quayfolk.json: frames[1]: frame 1 of quayfolk is all "
-                             "one colour (entry 17)"}))
+    EXPECT_TRUE(
+        says(lines, {"warning: scenes/2d/quayfolk.json: frames[1]: frame 1 of quayfolk is all "
+                     "one colour (entry 17)"}))
         << joined(lines);
     // the other scene is not told
     EXPECT_FALSE(says(lines, {"wickers"})) << joined(lines);
@@ -513,31 +516,32 @@ TEST(pack_cuts_check, a_frame_that_is_all_clear_or_one_colour_is_a_warning) {
 
 TEST(pack_cuts_check, a_terrain_picture_not_the_size_it_is_drawn_at_is_a_warning) {
     const auto pack = copy_of("cuts_terrain");
-    resize_picture(pack / "scenes/quay.png", 1536, 1024);
+    resize_picture(pack / "scenes/2d/quay.png", 1536, 1024);
     const auto lines = lines_of(pack);
-    EXPECT_TRUE(
-        says(lines, {"warning: scenes/quay.json: picture: scenes/quay.png is 1536 by 1024, but "
-                     "the scene's 'size' note says 320 by 180, and the talk page's space is "
-                     "640 by 360 and the scene starts at 0,0 (layouts/talk.json), so only "
-                     "640 by 360 of the picture is inside the page",
-                     "--size 320x180"}))
+    EXPECT_TRUE(says(
+        lines, {"warning: scenes/2d/quay.json: picture: scenes/2d/quay.png is 1536 by 1024, but "
+                "the scene's 'size' note says 320 by 180, and the talk page's space is "
+                "640 by 360 and the scene starts at 0,0 (layouts/talk.json), so only "
+                "640 by 360 of the picture is inside the page",
+                "--size 320x180"}))
         << joined(lines);
     // a picture the size of the note that lies inside the page is silent, and so is one that
     // fills the page when it has no note
-    resize_picture(pack / "scenes/quay.png", 320, 180);
+    resize_picture(pack / "scenes/2d/quay.png", 320, 180);
     EXPECT_TRUE(lines_of(pack).empty()) << joined(lines_of(pack));
-    edit(pack, "scenes/quay.json", [](json& in) { in.erase("size"); });
-    resize_picture(pack / "scenes/quay.png", 640, 360);
+    edit(pack, "scenes/2d/quay.json", [](json& in) { in.erase("size"); });
+    resize_picture(pack / "scenes/2d/quay.png", 640, 360);
     EXPECT_TRUE(lines_of(pack).empty()) << joined(lines_of(pack));
 }
 
 TEST(pack_cuts_check, a_terrain_picture_that_differs_from_its_note_only_is_told_by_the_note) {
     const auto pack = copy_of("cuts_terrain_note");
-    resize_picture(pack / "scenes/wick.png", 300, 180);
+    resize_picture(pack / "scenes/2d/wick.png", 300, 180);
     const auto lines = lines_of(pack);
-    EXPECT_TRUE(says(lines, {"scenes/wick.json: picture: scenes/wick.png is 300 by 180, but the "
-                             "scene's 'size' note says 320 by 180:",
-                             "--size 320x180"}))
+    EXPECT_TRUE(
+        says(lines, {"scenes/2d/wick.json: picture: scenes/2d/wick.png is 300 by 180, but the "
+                     "scene's 'size' note says 320 by 180:",
+                     "--size 320x180"}))
         << joined(lines);
     EXPECT_TRUE(says(lines, {"leaving the rest of the scene clear"})) << joined(lines);
     EXPECT_FALSE(says(lines, {"cutting off"})) << joined(lines);
@@ -598,7 +602,7 @@ TEST(pack_cuts_tool, it_writes_every_cut_scaled_up_with_a_contact_sheet_and_a_li
                             "places (places) (560 by 28): sizes agree"),
               std::string::npos)
         << done.out;
-    EXPECT_NE(done.out.find("terrain_quay.png: scene quay of scenes/quay.png (320 by 180), is "
+    EXPECT_NE(done.out.find("terrain_quay.png: scene quay of scenes/2d/quay.png (320 by 180), is "
                             "320 by 180, drawn into the scene's 'size' note and the talk page's "
                             "space from the scene's corner (320 by 180): sizes agree"),
               std::string::npos)
@@ -644,7 +648,7 @@ TEST(pack_cuts_tool, a_cut_that_is_not_the_size_of_its_place_is_told_and_one_out
 
 TEST(pack_cuts_tool, a_terrain_is_scaled_to_640_wide_and_a_bad_command_line_is_refused) {
     const auto pack = copy_of("cuts_tool_terrain");
-    resize_picture(pack / "scenes/quay.png", 1536, 1024);
+    resize_picture(pack / "scenes/2d/quay.png", 1536, 1024);
     const auto to = temp_root() / "cuts_tool_terrain_out";
     const auto done = run_cuts(pack, to);
     ASSERT_EQ(done.status, 0) << done.err;
@@ -665,7 +669,7 @@ namespace {
 
 TEST(pack_cuts_tool, a_very_tall_terrain_is_kept_within_640_by_640) {
     const auto pack = copy_of("cuts_tool_tall");
-    resize_picture(pack / "scenes/quay.png", 4, 3000);
+    resize_picture(pack / "scenes/2d/quay.png", 4, 3000);
     const auto to = temp_root() / "cuts_tool_tall_out";
     const auto done = run_cuts(pack, to);
     ASSERT_EQ(done.status, 0) << done.err;
@@ -674,11 +678,11 @@ TEST(pack_cuts_tool, a_very_tall_terrain_is_kept_within_640_by_640) {
 
 TEST(pack_cuts_tool, a_picture_of_too_many_pixels_is_refused_before_anything_is_written) {
     const auto pack = copy_of("cuts_tool_big");
-    resize_picture(pack / "scenes/quay.png", 4100, 4100);
+    resize_picture(pack / "scenes/2d/quay.png", 4100, 4100);
     const auto to = temp_root() / "cuts_tool_big_out";
     const auto done = run_cuts(pack, to);
     EXPECT_EQ(done.status, 2);
-    EXPECT_NE(done.err.find("scenes/quay.png: has 16810000 pixels, more than the 16777216"),
+    EXPECT_NE(done.err.find("scenes/2d/quay.png: has 16810000 pixels, more than the 16777216"),
               std::string::npos)
         << done.err;
     EXPECT_FALSE(fs::exists(to / "contact.png"));
@@ -687,8 +691,8 @@ TEST(pack_cuts_tool, a_picture_of_too_many_pixels_is_refused_before_anything_is_
 
 TEST(pack_cuts_tool, scenes_whose_names_make_one_file_name_get_numbers) {
     const auto pack = copy_of("cuts_tool_names");
-    fs::copy_file(pack / "scenes/quay.json", pack / "scenes/qu-ay.json");
-    fs::copy_file(pack / "scenes/quay.json", pack / "scenes/qu_ay.json");
+    fs::copy_file(pack / "scenes/2d/quay.json", pack / "scenes/2d/qu-ay.json");
+    fs::copy_file(pack / "scenes/2d/quay.json", pack / "scenes/2d/qu_ay.json");
     const auto to = temp_root() / "cuts_tool_names_out";
     const auto done = run_cuts(pack, to);
     ASSERT_EQ(done.status, 0) << done.err;
@@ -700,15 +704,15 @@ TEST(pack_cuts_tool, scenes_whose_names_make_one_file_name_get_numbers) {
 TEST(pack_cuts_tool, a_folder_of_the_pack_is_not_written_into_and_a_scene_cannot_name_outside) {
     const auto pack = copy_of("cuts_tool_folder");
     std::ostringstream out, err;
-    for (const char* folder : {"", "pictures", "scenes"}) {
+    for (const char* folder : {"", "pictures", "scenes", "scenes/2d"}) {
         EXPECT_EQ(run({"cuts", pack.string(), (pack / folder).string()}, out, err), 2) << folder;
         EXPECT_NE(err.str().find("is the pack or one of its folders"), std::string::npos)
             << err.str();
     }
     EXPECT_FALSE(fs::exists(pack / "contact.png"));
-    EXPECT_FALSE(fs::exists(pack / "scenes/terrain_quay.png"));
+    EXPECT_FALSE(fs::exists(pack / "scenes/2d/terrain_quay.png"));
     // a picture named with a path is not read
-    edit(pack, "scenes/quay.json", [](json& in) { in["picture"] = "../pictures/title.png"; });
+    edit(pack, "scenes/2d/quay.json", [](json& in) { in["picture"] = "../pictures/title.png"; });
     const auto to = temp_root() / "cuts_tool_folder_out";
     const auto done = run_cuts(pack, to);
     ASSERT_EQ(done.status, 0) << done.err;

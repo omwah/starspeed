@@ -30,7 +30,7 @@ folder of its own (`packs/<id>` in the saves directory).
 A pack may say the pack format it needs: `format = N` in `game.toml`, a whole number from 1. A starspeed reads packs up
 to a format of its own, and refuses a pack that needs a later one, before it reads anything else in the file:
 
-    game.toml: this game needs pack format 2, and this starspeed reads packs up to format 1: use a newer starspeed
+    game.toml: this game needs pack format 3, and this starspeed reads packs up to format 2: use a newer starspeed
 
 The format is read first, so a pack written for a later format is refused for that reason even when it also
 holds keys this starspeed does not know. A starspeed reads every format up to its own. The format is raised when a pack
@@ -40,6 +40,7 @@ new` writes the key.
 | Format | What a pack may hold |
 |---|---|
 | 1 | this release, with the pack's own `species.json`, `clusters.json`, `encounters.json`, `prices.json`, `talk_prices.json` and `game.json` |
+| 2 | the 2D scenes (and the pictures they name) in `scenes/2d/` instead of `scenes/`; a JSON file left directly in `scenes/` is refused at launch and by `starspeed-pack check`, and `starspeed-pack folders --fix <pack>` moves it |
 
 A starspeed from before formats existed says `game.toml: there is nothing called 'format'` to a pack that gives the key.
 That message means the starspeed is too old for the pack: use a newer one.
@@ -913,8 +914,8 @@ that palette, the 256 entries of the pack's palette pictures (the example's is m
   | `picture` of `layouts/system_view.json` (`pictures/<folder>/<system>.png`) | the system page shows no picture |
   | `map.picture` of `layouts/chart.json` | the chart is drawn as the list |
   | `pictures.backdrop` of `layouts/engine_room.json` | the engine room cannot be made |
-  | `pictures/ending.png` and `scenes/ending.json`'s `picture` | the ending cannot be made |
-  | the `picture` of a `scenes/*.json` (a speaker's frames, a terrain) | the conversation cannot be shown; a terrain that cannot be read stops the launcher |
+  | `pictures/ending.png` and `scenes/2d/ending.json`'s `picture` | the ending cannot be made |
+  | the `picture` of a `scenes/2d/*.json` (a speaker's frames, a terrain) | the conversation cannot be shown; a terrain that cannot be read stops the launcher |
 
   `starspeed-pack check` says so for each, and the game says so once on stderr where it leaves one
   out. Sheets that layouts only cut sprites from may be full colour, but an RGBA picture takes no part

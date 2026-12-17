@@ -718,7 +718,48 @@ private:
     int remaining_ = 0;
 };
 
+/// The words of a line that tells of `at`, without `at` itself.
+std::string after_path(const std::string& words, const std::string& at) {
+    if (words.starts_with(at + ": "))
+        return words.substr(at.size() + 2);
+    if (words.starts_with(at + " "))
+        return words.substr(at.size() + 1);
+    return words;
+}
+
 } // namespace
+
+std::vector<folder_finding> judge_folders(const fs::path& dir) {
+    std::vector<tree> trees{{dir, "", {}}};
+    for (const auto& mod : bundled_mods(dir)) {
+        trees.front().others.push_back(dir / path_of(mod));
+        trees.push_back({dir / path_of(mod), mod + "/", {}});
+    }
+    std::vector<folder_finding> out;
+    for (const auto& t : trees)
+        for (const auto& path : json_files(t)) {
+            if (!gp::judged_place(path))
+                continue;
+            const auto text = text_of(t.dir / path_of(path));
+            if (!text)
+                continue;
+            const auto verdict = gp::judge_json_file(path, *text);
+            if (verdict.found == rule::not_json || verdict.found == rule::right)
+                continue;
+            const std::string at = t.prefix + path;
+            const bool scene = verdict.found == rule::misplaced &&
+                               verdict.kinds.front()->name.starts_with("2d scene");
+            std::string words;
+            // (A file left in scenes/ itself is told what the launcher tells of it, unless it is
+            // plainly a file of another kind, which is told where that kind goes.)
+            if (gp::in_old_scenes_folder(path) && (scene || verdict.found != rule::misplaced))
+                words = gp::old_scene_words(at, scene ? gp::scene_picture(*text) : std::string());
+            else
+                words = gp::verdict_words(at, verdict, scene ? gp::scene_picture(*text) : "");
+            out.push_back({at, verdict.error, after_path(words, at)});
+        }
+    return out;
+}
 
 int find_folders(const fs::path& dir, const folders_options& options, std::ostream& out,
                  std::ostream& err) {

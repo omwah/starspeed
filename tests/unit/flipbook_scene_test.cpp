@@ -47,7 +47,7 @@ supply::sheet_loader loader() {
 }
 
 formats::pan_file made(const std::string& text = scene_text) {
-    auto pan = supply::read_flipbook_scene(text, "scenes/s.json", loader());
+    auto pan = supply::read_flipbook_scene(text, "scenes/2d/s.json", loader());
     EXPECT_TRUE(pan) << (pan ? "" : pan.error().message);
     return pan ? std::move(*pan) : formats::pan_file{};
 }
@@ -110,9 +110,9 @@ TEST(flipbook_scene,
 
 TEST(flipbook_scene, refuses_what_is_not_the_form_and_names_the_place) {
     const auto fails = [](const std::string& text, const std::string& expect) {
-        const auto pan = supply::read_flipbook_scene(text, "scenes/s.json", loader());
+        const auto pan = supply::read_flipbook_scene(text, "scenes/2d/s.json", loader());
         ASSERT_FALSE(pan) << text;
-        EXPECT_NE(pan.error().message.find("scenes/s.json: "), std::string::npos);
+        EXPECT_NE(pan.error().message.find("scenes/2d/s.json: "), std::string::npos);
         EXPECT_NE(pan.error().message.find(expect), std::string::npos) << pan.error().message;
     };
     const auto changed = [](const std::string& from, const std::string& to) {
@@ -169,8 +169,8 @@ TEST(flipbook_scene, a_pack_gives_it_in_its_scenes_folder_with_the_picture_besid
     vfs::vfs files;
     auto source = std::make_unique<vfs::memory_source>();
     source->add("clusters/1.json", R"({"systems": [{"name": "A", "position": [0, 0, 0]}]})");
-    source->add("scenes/s.json", std::string_view(scene_text));
-    source->add("scenes/face.png", *png);
+    source->add("scenes/2d/s.json", std::string_view(scene_text));
+    source->add("scenes/2d/face.png", *png);
     files.mount("pack", std::move(source));
     const auto content = games::pack::read_pack_content(files);
     ASSERT_TRUE(content) << content.error().message;
@@ -186,7 +186,7 @@ TEST(flipbook_scene, a_pack_gives_it_in_its_scenes_folder_with_the_picture_besid
 TEST(flipbook_scene, a_terrain_scene_gives_its_picture_and_refuses_what_is_not_one) {
     const std::string text = R"({"kind": "terrain", "picture": "face.png", "system": "Harbour",
         "size": [8, 4], "turns": [{"first": 1, "count": 2, "way": 1}]})";
-    const auto terrain = supply::read_terrain_scene(text, "scenes/t.json", loader());
+    const auto terrain = supply::read_terrain_scene(text, "scenes/2d/t.json", loader());
     ASSERT_TRUE(terrain) << terrain.error().message;
     EXPECT_EQ(terrain->width, 8);
     EXPECT_EQ(terrain->height, 4);
@@ -195,7 +195,7 @@ TEST(flipbook_scene, a_terrain_scene_gives_its_picture_and_refuses_what_is_not_o
                            const std::string& said) {
         auto changed = text;
         changed.replace(changed.find(from), from.size(), to);
-        const auto read = supply::read_terrain_scene(changed, "scenes/t.json", loader());
+        const auto read = supply::read_terrain_scene(changed, "scenes/2d/t.json", loader());
         ASSERT_FALSE(read) << changed;
         EXPECT_NE(read.error().message.find(said), std::string::npos) << read.error().message;
     };

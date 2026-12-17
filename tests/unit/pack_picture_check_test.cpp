@@ -170,19 +170,19 @@ TEST(pack_picture_check, a_grey_8_bit_chart_map_or_system_picture_is_drawn_by_th
 TEST(pack_picture_check,
      a_full_colour_ending_scene_is_told_in_the_readers_words_not_as_a_missing_file) {
     const auto pack = copy_of("small-trade", "pcheck_scene");
-    make_full_colour(pack / "scenes/ending_picture.png");
+    make_full_colour(pack / "scenes/2d/ending_picture.png");
     const auto lines = lines_of(pack);
-    EXPECT_TRUE(says(lines, {"scenes/ending.json", "'picture' must be a palette picture",
+    EXPECT_TRUE(says(lines, {"scenes/2d/ending.json", "'picture' must be a palette picture",
                              "'ending_picture.png' is a full-colour picture"}))
         << joined(lines);
-    EXPECT_FALSE(says(lines, {"there is no scenes/ending.json"})) << joined(lines);
+    EXPECT_FALSE(says(lines, {"there is no scenes/2d/ending.json"})) << joined(lines);
 }
 
 TEST(pack_picture_check, a_scene_file_that_is_not_there_is_still_told_as_missing) {
     const auto pack = copy_of("small-trade", "pcheck_noscene");
-    fs::remove(pack / "scenes/ending.json");
+    fs::remove(pack / "scenes/2d/ending.json");
     const auto lines = lines_of(pack);
-    EXPECT_TRUE(says(lines, {"there is no scenes/ending.json, the ending's scene"}))
+    EXPECT_TRUE(says(lines, {"there is no scenes/2d/ending.json, the ending's scene"}))
         << joined(lines);
 }
 
@@ -215,24 +215,24 @@ TEST(pack_picture_check, a_full_colour_engine_room_backdrop_is_told_and_does_not
 
 TEST(pack_picture_check, a_full_colour_speaker_or_terrain_sheet_is_told_in_the_readers_words) {
     const auto pack = copy_of("small-trade", "pcheck_sheets");
-    make_full_colour(pack / "scenes/quayfolk.png");
-    make_full_colour(pack / "scenes/quay.png");
+    make_full_colour(pack / "scenes/2d/quayfolk.png");
+    make_full_colour(pack / "scenes/2d/quay.png");
     const auto lines = lines_of(pack);
-    EXPECT_TRUE(says(lines, {"scenes/quayfolk.json", "'picture' must be a palette picture",
+    EXPECT_TRUE(says(lines, {"scenes/2d/quayfolk.json", "'picture' must be a palette picture",
                              "'quayfolk.png' is a full-colour picture"}))
         << joined(lines);
     EXPECT_TRUE(
-        says(lines, {"scenes/quay.json", "'picture' must be a palette picture with its colours",
+        says(lines, {"scenes/2d/quay.json", "'picture' must be a palette picture with its colours",
                      "'quay.png' is a full-colour picture"}))
         << joined(lines);
 }
 
 TEST(pack_picture_check, a_scene_the_conversations_name_that_is_not_there_is_told) {
     const auto pack = copy_of("small-trade", "pcheck_nopan");
-    fs::remove(pack / "scenes/wickers.json");
+    fs::remove(pack / "scenes/2d/wickers.json");
     const auto lines = lines_of(pack);
     EXPECT_TRUE(
-        says(lines, {"dialog/conversations.json", "'pan' names scenes/wickers.json, which is "
+        says(lines, {"dialog/conversations.json", "'pan' names scenes/2d/wickers.json, which is "
                                                   "not there"}))
         << joined(lines);
 }

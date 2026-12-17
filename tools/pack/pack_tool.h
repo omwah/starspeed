@@ -123,6 +123,18 @@ struct folders_options {
 int find_folders(const std::filesystem::path& dir, const folders_options& options,
                  std::ostream& out, std::ostream& err);
 
+/// A JSON file of a pack (or of a mod it bundles) that the folder judgement tells of.
+struct folder_finding {
+    std::string file;   ///< as a path in the pack (`mods/x/...` for a bundled mod's)
+    bool error = false; ///< misplaced, or directly in `scenes/`; else a warning
+    std::string what;   ///< what is said of it
+};
+
+/// The folder judgement `starspeed-pack folders` makes of the pack in `dir` (without --all), one
+/// finding for each file it tells of, for `check`. A file left directly in `scenes/` is told as
+/// the launcher refuses it.
+std::vector<folder_finding> judge_folders(const std::filesystem::path& dir);
+
 /// Runs the tool with the arguments after its name; the problems and the usage are written to
 /// `out` and `err`. Returns the exit status: 0 clean, 1 problems, 2 usage.
 int run(const std::vector<std::string>& args, std::ostream& out, std::ostream& err);

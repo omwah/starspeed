@@ -15,10 +15,10 @@ large, and the pack ships what the game reads). This script is what the pack kee
      of that palette (index 0 is clear and is never used):
 
          pictures/title.png               title.png at 640 x 360 (the menus' and the title's background)
-         scenes/ending_picture.png        ending.png at 640 x 360 (the ending's scene)
+         scenes/2d/ending_picture.png     ending.png at 640 x 360 (the ending's scene)
          pictures/systems/quay.png        station.png at 320 x 180 (the system page of Quay)
          pictures/systems/wick.png        moon.png at 320 x 180 (the system page of Wick)
-         scenes/quay.png, scenes/wick.png the same two at 320 x 180 (the terrain of their talks)
+         scenes/2d/quay.png and wick.png  the same two at 320 x 180 (the terrain of their talks)
          pictures/systems/lantern.png     lantern.png at 320 x 180 (the system page of Lantern)
          pictures/systems/tallow.png      tallow.png at 320 x 180 (the system page of Tallow)
          pictures/systems/ember.png       ember.png at 320 x 180 (the system page of Ember)
@@ -44,9 +44,9 @@ WIDTH, HEIGHT = 640, 360
 # (original, picture at 640 x 360, picture at 320 x 180 or None)
 OUTPUTS = {
     "title": [("pictures/title.png", 1)],
-    "ending": [("scenes/ending_picture.png", 1)],
-    "station": [("pictures/systems/quay.png", 2), ("scenes/quay.png", 2)],
-    "moon": [("pictures/systems/wick.png", 2), ("scenes/wick.png", 2)],
+    "ending": [("scenes/2d/ending_picture.png", 1)],
+    "station": [("pictures/systems/quay.png", 2), ("scenes/2d/quay.png", 2)],
+    "moon": [("pictures/systems/wick.png", 2), ("scenes/2d/wick.png", 2)],
     "lantern": [("pictures/systems/lantern.png", 2)],
     "tallow": [("pictures/systems/tallow.png", 2)],
     "ember": [("pictures/systems/ember.png", 2)],

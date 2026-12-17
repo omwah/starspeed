@@ -20,7 +20,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "README.md"
 generator = "hand-written"
-sha256 = "608a008a0f55f34857f61c30e35575ac042b0d8ee94e85d030adcd0f0002456b"
+sha256 = "a1603a35af1ab47b2519f7158fbd50ade9c0fd7e2e557033cfe32ff5fb256ca3"
 licence = "CC0-1.0"
 
 [[file]]
@@ -183,7 +183,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "game.toml"
 generator = "hand-written"
-sha256 = "a0c6acaa6093533c941d43edbe14216e1fc22d84047d8c3df0240ad7d7541a14"
+sha256 = "7dfd8a663bff5e57ae2a5c4097a591e30ae48765b429425446cbcbc93a959bf8"
 licence = "CC0-1.0"
 
 [[file]]
@@ -387,14 +387,14 @@ sha256 = "d0cad6a0c45ce636af3350750d1c68ed59b424e563e29c5ad8e571b80caf89a9"
 licence = "CC0-1.0"
 
 [[file]]
-path = "scenes/ending.json"
+path = "scenes/2d/ending.json"
 generator = "hand-written"
 sha256 = "1755c0ee836affcb9b140415151d4a07b9d264a9855617064b79ea9436ef88fb"
 licence = "CC0-1.0"
 
 # prompt: one wide 16:9 retro science-fiction illustration, no text or lettering: a small cargo ship moored at a quiet dock at dawn, soft warm light over a calm frontier harbour, hopeful mood, flat painted style
 [[file]]
-path = "scenes/ending_picture.png"
+path = "scenes/2d/ending_picture.png"
 generator = "generated for this pack with an image-generation tool, then converted by tools/pictures.py"
 command = "python3 tools/pictures.py <folder of the eight generated pictures>"
 inputs = ["tools/prompts.json"]
@@ -402,14 +402,14 @@ sha256 = "449cedf652121031abccb0c8b4e5c9cc31ac171fc9f38fb9827b0b4412f51c22"
 licence = "CC0-1.0"
 
 [[file]]
-path = "scenes/quay.json"
+path = "scenes/2d/quay.json"
 generator = "hand-written"
 sha256 = "99d55db3ddcdaab828c0990b608560b97a3cb3b3d7c8d9a2a5be11673a71e77f"
 licence = "CC0-1.0"
 
 # prompt: one wide 16:9 retro science-fiction illustration, no text or lettering: the interior-facing view of a busy orbital market station with stacked crates and glowing lanterns, teal and orange palette, flat painted style
 [[file]]
-path = "scenes/quay.png"
+path = "scenes/2d/quay.png"
 generator = "generated for this pack with an image-generation tool, then converted by tools/pictures.py"
 command = "python3 tools/pictures.py <folder of the eight generated pictures>"
 inputs = ["tools/prompts.json"]
@@ -417,13 +417,13 @@ sha256 = "5decada8d2ed04dacc501aba73e2e4e4d8cedfc074673b26d7ed23f7d926387e"
 licence = "CC0-1.0"
 
 [[file]]
-path = "scenes/quayfolk.json"
+path = "scenes/2d/quayfolk.json"
 generator = "hand-written"
 sha256 = "087492d02f1a3e34eb975e196f2bf96feba8cb1d4e12b6e3aebe3bb07b3039e7"
 licence = "CC0-1.0"
 
 [[file]]
-path = "scenes/quayfolk.png"
+path = "scenes/2d/quayfolk.png"
 generator = "tools/art.py"
 command = "python3 tools/art.py"
 inputs = ["tools/palette.json"]
@@ -431,14 +431,14 @@ sha256 = "b3fc67f23f27a9459336718cbfbd4705475c919cb7b6f4b7ecd7a20e68873c3a"
 licence = "CC0-1.0"
 
 [[file]]
-path = "scenes/wick.json"
+path = "scenes/2d/wick.json"
 generator = "hand-written"
 sha256 = "cf61d1b1b7e302bc16fc5657141becc4f470cd6edb4e19145eaf33ef50946fa6"
 licence = "CC0-1.0"
 
 # prompt: one wide 16:9 retro science-fiction illustration, no text or lettering: a lonely frontier moon with a single settlement dome under a huge pale planet in the sky, cool violet palette, flat painted style
 [[file]]
-path = "scenes/wick.png"
+path = "scenes/2d/wick.png"
 generator = "generated for this pack with an image-generation tool, then converted by tools/pictures.py"
 command = "python3 tools/pictures.py <folder of the eight generated pictures>"
 inputs = ["tools/prompts.json"]
@@ -446,13 +446,13 @@ sha256 = "ff33a059b8dd707994ea9c224aa3daef48a8e7968c28499d78d4cd3de6ceb126"
 licence = "CC0-1.0"
 
 [[file]]
-path = "scenes/wickers.json"
+path = "scenes/2d/wickers.json"
 generator = "hand-written"
 sha256 = "729b080af99037dab680a19dd3be2cc1f6fc8d6e03dc03018b1d938f40069986"
 licence = "CC0-1.0"
 
 [[file]]
-path = "scenes/wickers.png"
+path = "scenes/2d/wickers.png"
 generator = "tools/art.py"
 command = "python3 tools/art.py"
 inputs = ["tools/palette.json"]
@@ -486,7 +486,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "tools/art.py"
 generator = "hand-written"
-sha256 = "33323631dcff17c31a8f890e14a340b4bfd8e0cc91641b0da37dc2f62a56b47d"
+sha256 = "55aa9022a8d66083c9471fc141144f7fb14f9797dfbd2006dbd8cb36cb42bcf7"
 licence = "CC0-1.0"
 
 [[file]]
@@ -498,7 +498,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "tools/ledger.py"
 generator = "hand-written"
-sha256 = "aa4103f1fe0d67ccab013e3701eba07f2050a9dbfe2e9a1a654708f6a311565f"
+sha256 = "eb444b2df4db51d32c11a43561bc8702fcaafcfa532030a840aa137a4cd7ade2"
 licence = "CC0-1.0"
 
 [[file]]
@@ -518,7 +518,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "tools/pictures.py"
 generator = "hand-written"
-sha256 = "6e60471abbfdcce476128a2dc0aee2cd9a87b3527e61accc987f98b43ec3adb1"
+sha256 = "f7b25f41e1f1b9177615f3724e8dc8bc35078cd34966907f6747c0a8184cfb7e"
 licence = "CC0-1.0"
 
 [[file]]

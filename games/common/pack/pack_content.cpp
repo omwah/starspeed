@@ -7,6 +7,7 @@
 #include "games/common/campaign/screen_parts.h"
 #include "games/common/combat/fight_shape.h"
 #include "games/common/pack/font_atlas.h"
+#include "games/common/pack/json_kinds.h"
 #include "games/common/pack/window_layout_json.h"
 #include "games/common/screens/cockpit_layout_json.h"
 #include "games/common/screens/trade_page_record.h"
@@ -551,7 +552,7 @@ public:
             return std::nullopt;
         return text_of(*file);
     }
-    /// A scene of the pack: a flip-book in `scenes/<name>.json` with the picture it names beside
+    /// A scene of the pack: a flip-book in `scenes/2d/<name>.json` with the picture it names beside
     /// it (see `read_flipbook_scene`); null if there is none or it is bad.
     std::shared_ptr<const formats::pan_file> animation(std::string_view name) const override {
         auto scene = read_animation(name);
@@ -562,7 +563,7 @@ public:
         return scene || scene.error().code == core::errc::not_found ? std::string()
                                                                     : scene.error().message;
     }
-    /// A conversation's terrain: `scenes/<name>.json` of kind "terrain" with the palette picture
+    /// A conversation's terrain: `scenes/2d/<name>.json` of kind "terrain" with the palette picture
     /// it names beside it (see `read_terrain_scene`); null if there is none or it is bad.
     std::shared_ptr<const content::image> terrain(std::string_view name) const override {
         auto scene = read_terrain(name);
@@ -787,12 +788,12 @@ private:
             return core::fail(file.error().code, path + ": " + file.error().message);
         return std::optional<std::string>(text_of(*file));
     }
-    /// The flip-book scene `scenes/<name>.json` with the picture it names: not_found if the pack
+    /// The flip-book scene `scenes/2d/<name>.json` with the picture it names: not_found if the pack
     /// has none, the reader's failure (it names the file) if it is bad.
     core::result<formats::pan_file> read_animation(std::string_view name) const {
         if (!safe(name))
             return core::fail(core::errc::not_found, "not a plain name");
-        const std::string path = "scenes/" + std::string(name) + ".json";
+        const std::string path = std::string(scenes_2d) + std::string(name) + ".json";
         const auto text = text_at(path);
         if (!text)
             return std::unexpected(text.error());
@@ -800,17 +801,17 @@ private:
             return core::fail(core::errc::not_found, path + ": there is no such file");
         return supply::read_flipbook_scene(
             **text, path, [this](const std::string& file) -> core::result<content::image> {
-                const auto bytes = files_.read("scenes/" + file);
+                const auto bytes = files_.read(std::string(scenes_2d) + file);
                 if (!bytes)
                     return std::unexpected(bytes.error());
                 return formats::decode_png(*bytes);
             });
     }
-    /// The terrain scene `scenes/<name>.json`, as `read_animation` tells of a flip-book.
+    /// The terrain scene `scenes/2d/<name>.json`, as `read_animation` tells of a flip-book.
     core::result<content::image> read_terrain(std::string_view name) const {
         if (!safe(name))
             return core::fail(core::errc::not_found, "not a plain name");
-        const std::string path = "scenes/" + std::string(name) + ".json";
+        const std::string path = std::string(scenes_2d) + std::string(name) + ".json";
         const auto text = text_at(path);
         if (!text)
             return std::unexpected(text.error());
@@ -818,7 +819,7 @@ private:
             return core::fail(core::errc::not_found, path + ": there is no such file");
         return supply::read_terrain_scene(
             **text, path, [this](const std::string& file) -> core::result<content::image> {
-                const auto bytes = files_.read("scenes/" + file);
+                const auto bytes = files_.read(std::string(scenes_2d) + file);
                 if (!bytes)
                     return std::unexpected(bytes.error());
                 return formats::decode_png(*bytes);

@@ -335,22 +335,22 @@ std::vector<std::string> files_of(const fs::path& pack) {
 
 TEST(pack_check_text, files_no_run_read_are_warnings_when_asked_for_and_never_otherwise) {
     const auto pack = copy_of_example("unused");
-    write(pack / "scenes/never_used.png", "not read");
+    write(pack / "scenes/2d/never_used.png", "not read");
     write(pack / "audio/forgotten.wav", "not read either");
     auto read = files_of(pack);
-    std::erase(read, "scenes/never_used.png");
+    std::erase(read, "scenes/2d/never_used.png");
     std::erase(read, "audio/forgotten.wav");
     const auto trace = starspeed::test_files::temp_root() / "pack_check_text" / "unused.trace";
     write(trace, trace_of(read));
 
     // (Without the option nothing is said of them.)
-    EXPECT_TRUE(told(check_pack(pack), "scenes/never_used.png", "", "").empty());
+    EXPECT_TRUE(told(check_pack(pack), "scenes/2d/never_used.png", "", "").empty());
 
     check_options options;
     options.unused = true;
     options.traces = {trace};
     const auto found = check_pack(pack, options);
-    for (const std::string file : {"scenes/never_used.png", "audio/forgotten.wav"}) {
+    for (const std::string file : {"scenes/2d/never_used.png", "audio/forgotten.wav"}) {
         const auto said = told(found, file, "(file)", "no run read this file");
         ASSERT_EQ(said.size(), 1u) << file << "\n" << all_of(found);
         EXPECT_TRUE(said[0].warning);
@@ -391,15 +391,15 @@ TEST(pack_check_text, the_authors_own_files_are_not_said_to_be_unread_and_a_read
 
 TEST(pack_check_text, the_option_is_read_from_the_command_line_and_needs_a_trace) {
     const auto pack = copy_of_example("unused_cli");
-    write(pack / "scenes/never_used.png", "x");
+    write(pack / "scenes/2d/never_used.png", "x");
     const auto trace = starspeed::test_files::temp_root() / "pack_check_text" / "cli.trace";
     auto read = files_of(pack);
-    std::erase(read, "scenes/never_used.png");
+    std::erase(read, "scenes/2d/never_used.png");
     write(trace, trace_of(read));
     std::ostringstream out, err;
     EXPECT_EQ(run({"check", pack.string(), "--unused", trace.string()}, out, err), 0)
         << out.str() << err.str();
-    EXPECT_NE(out.str().find("warning: scenes/never_used.png: (file): no run read this file"),
+    EXPECT_NE(out.str().find("warning: scenes/2d/never_used.png: (file): no run read this file"),
               std::string::npos)
         << out.str();
     std::ostringstream none_out, none_err;

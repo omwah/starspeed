@@ -8,6 +8,8 @@
 #   5. The shared code (games/common, engine, app) names no species of the original games (tools/lint_species.sh).
 #   6. The wide simulation (games/common/combat/wide, games/common/combat/fight_world.h, games/common/flight/wide,
 #      games/common/screens/fight_view_wide.*, games/common/screens/cinematic_camera.*, games/common/script/lua_wide_fields.*) uses no floating point, literals included (tools/lint_float_literals.pl).
+#   7. The program reads the 2D scenes from scenes/2d/ only: no code names a path directly in scenes/ (the folder
+#      judgement, which tells of a file left there, aside).
 cd "$(dirname "$0")/.." || exit 2
 status=0
 
@@ -84,6 +86,14 @@ literals=$(git ls-files --cached --others --exclude-standard -z -- "${wide_paths
 hits=$(printf '%s\n%s\n' "$hits" "$literals" | sed '/^$/d')
 if [ -n "$hits" ]; then
     echo "lint: floating point in the wide simulation:"
+    echo "$hits"
+    status=1
+fi
+# (The 2D scenes are in scenes/2d/ and the 3D scenes' sets in scenes/3d/: a path built directly in scenes/ would read
+# a file the launcher refuses.)
+hits=$(git grep -nIP '"scenes/(?![23]d[/"])' -- games engine app tools ':!games/common/pack/json_kinds.cpp' ':!tools/lint.sh')
+if [ -n "$hits" ]; then
+    echo "lint: a path directly in scenes/ (the 2D scenes are in scenes/2d/):"
     echo "$hits"
     status=1
 fi

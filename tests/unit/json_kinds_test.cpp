@@ -195,7 +195,8 @@ TEST(JsonKinds, PlacesAreTheReadersPaths) {
     EXPECT_EQ(names("scenes/3d/drive_out.json"), v{"3d scene"});
     EXPECT_TRUE(names("scenes/orrow.json").empty());
     EXPECT_TRUE(names("scenes/3d/more/drive_out.json").empty());
-    EXPECT_EQ(names("dialog/orrow.json"), (v{"conversations", "conversation"}));
+    EXPECT_EQ(names("dialog/orrow.json"),
+              (v{"conversations", "conversation", "conversation graph"}));
     EXPECT_TRUE(names("layouts/extra.json").empty());
     EXPECT_TRUE(names("rules/scene3d_triggers.json").empty()); // (the triggers are the scripts')
 
@@ -355,9 +356,6 @@ TEST(JsonKinds, EveryFileOfTheReposPacksAndModsIsWhereItIsRead) {
             if (own.contains(full)) {
                 EXPECT_FALSE(v.error) << full;
                 EXPECT_TRUE(v.found == rule::unknown || v.found == rule::unlike_place) << full;
-            } else if (gp::in_old_scenes_folder(path)) {
-                ASSERT_EQ(v.found, rule::misplaced) << full;
-                EXPECT_EQ(v.target, "scenes/2d/" + e.path().filename().string()) << full;
             } else {
                 EXPECT_EQ(v.found, rule::right) << full << ": " << gp::verdict_words(path, v);
             }

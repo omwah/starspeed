@@ -454,7 +454,7 @@ def chart():
     }
 
 
-# The conversations' terrains, in the order of the numbers the layout gives them (scenes/<name>.json).
+# The conversations' terrains, in the order of the numbers the layout gives them (scenes/2d/<name>.json).
 TERRAINS = ["lectern", "anvil", "shepherd", "bridge"]
 
 
@@ -509,7 +509,7 @@ def talk():
     moves = [moves_of(l, r) for l in range(choices + 1) for r in range(buttons + 1)]
     terrains = []
     for number, name in enumerate(TERRAINS, 1):
-        turns = json.load(open(os.path.join(ROOT, "scenes", name + ".json")))["turns"]
+        turns = json.load(open(os.path.join(ROOT, "scenes", "2d", name + ".json")))["turns"]
         terrains.append({"terrain": number, "turns": turns})
     x, y, w, h = rect(t["window"])
     ground = 2

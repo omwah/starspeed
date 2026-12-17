@@ -284,7 +284,7 @@ ENDING_RAMPS = {"winter": ["steel", "warden", "ice", "paint", "glow"],
 def ending_scene(src, game):
     """The three scenes of the ending, one for each outcome: the ark in the right-hand third, the
     picture let go dark to the left of her and clear where it is black, so that the stars show and
-    the words have a quiet ground. `scenes/ending.json` (the ending's own) is the wintering's."""
+    the words have a quiet ground. `scenes/2d/ending.json` (the ending's own) is the wintering's."""
     width = E.SPACE[0]
     lit = np.clip((np.arange(width) - E.DARK) / float(E.LIT - E.DARK), 0, 1)
     lit = (lit * lit * (3 - 2 * lit))[None, :, None]
@@ -293,9 +293,9 @@ def ending_scene(src, game):
         rgb = bloom(rgba[..., :3] * lit, 0.8, 0.35)
         idx = Q.quantise(rgb, Q.entries(P, ENDING_RAMPS[name]), dither=0.03, p=P)
         idx[idx == BLACK] = 0
-        Q.write_indexed(os.path.join(game, "scenes", "ending_%s.png" % name), idx, P)
+        Q.write_indexed(os.path.join(game, "scenes", "2d", "ending_%s.png" % name), idx, P)
         # a scene of one frame, which the ending plays under its words until a key is pressed
-        with open(os.path.join(game, "scenes", "ending.json" if name == "winter" else "ending_%s.json" % name), "w") as f:
+        with open(os.path.join(game, "scenes", "2d", "ending.json" if name == "winter" else "ending_%s.json" % name), "w") as f:
             json.dump({"picture": "ending_%s.png" % name, "space": list(E.SPACE), "at": [0, 0],
                        "frames": [[0, 0, E.SPACE[0], E.SPACE[1]]], "loop": [0], "ticks_a_frame": 255}, f, indent=1)
             f.write("\n")
@@ -351,13 +351,13 @@ def backdrop(src, game, name, how, system=None):
     first_w, first_c = P["ramps"]["shimmer_warm"][0], P["ramps"]["shimmer_cool"][0]
     idx[covered & warm] = (first_w + step)[covered & warm]
     idx[covered & ~warm] = (first_c + step)[covered & ~warm]
-    Q.write_indexed(os.path.join(game, "scenes", name + ".png"), idx, P, clear=False)
+    Q.write_indexed(os.path.join(game, "scenes", "2d", name + ".png"), idx, P, clear=False)
     record = {"kind": "terrain", "picture": name + ".png", "system": system, "space": [1920, 1080],
               "at": [0, 0], "size": [1920, 680],
               "turns": [{"first": first_w, "count": 8, "way": 1}, {"first": first_c, "count": 8, "way": -1}]}
     if system is None:
         del record["system"]
-    with open(os.path.join(game, "scenes", name + ".json"), "w") as f:
+    with open(os.path.join(game, "scenes", "2d", name + ".json"), "w") as f:
         json.dump(record, f, indent=1)
         f.write("\n")
 
@@ -400,8 +400,8 @@ def terrain(src, game, name):
         part = Q.quantise(rgb, dither=0.03, p=P)
         part[fr[..., 3] < 0.5] = 0
         strip[cy:cy + fh, cx:cx + fw] = part
-    Q.write_indexed(os.path.join(game, "scenes", speaker + ".png"), strip, P)
-    with open(os.path.join(game, "scenes", speaker + ".json"), "w") as f:
+    Q.write_indexed(os.path.join(game, "scenes", "2d", speaker + ".png"), strip, P)
+    with open(os.path.join(game, "scenes", "2d", speaker + ".json"), "w") as f:
         json.dump({"kind": "speaker", "speaker": spoken, "species": species, "picture": speaker + ".png",
                    "terrain": name, "space": [1920, 1080], "at": [fx, fy], "frame_size": [fw, fh],
                    "frames": cells, "loop": how["loop"], "ticks_a_frame": how["ticks"]},

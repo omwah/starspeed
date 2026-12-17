@@ -33,7 +33,7 @@ their program, and one made-up fade, run by every outcome, stands for them here:
 | `text_colour` | the palette entry the words are drawn in; it fades from black to `text_shade` and back |
 | `fonts`, `text_font`, `title_font` | the fonts the words are in (`fonts/<fonts>.json`), and which of them, from 0, the words and the closing title take |
 | `stars` | `centre`, where the middle of the stars is drawn; `field`, the size they wrap in (16 to 512 each way: they are kept in 64ths of a unit in 16 bits); `spread` (1 to 8, default 1), how many times as far from the middle each is drawn, for a space larger than the field |
-| `scene` | where the corner of the scenes' pictures goes (`scenes/ending.json`'s `picture` must be a palette picture too) |
+| `scene` | where the corner of the scenes' pictures goes (`scenes/2d/ending.json`'s `picture` must be a palette picture too) |
 | `page` | the page of the outcome: the top left of its first line (`at`), and the `width` its lines are broken to fit |
 | `narration` | the same for the words set over the scene (a game whose page has none ignores it) |
 | `closing_title`, `closing_line` | the top left of the closing words, where a game has them |
@@ -83,7 +83,7 @@ The ending needs no pointer: a key moves it on (from its page on, and over a sce
 (how long the scene's steps, the fades and the hold take) are not part of the record.
 
 A pack's catalogue of screens offers the ending only when the pack gives its record (`layouts/ending.json`), its
-picture (`pictures/ending.png`, which the planet is cut from) and its scene (`scenes/ending.json`, a
+picture (`pictures/ending.png`, which the planet is cut from) and its scene (`scenes/2d/ending.json`, a
 [flip-book](packs.md); one that goes on for ever is ended by a key once the words under it are set, so a scene like that
 needs `narration`). The words of the page are the outcomes' `paragraphs`, or what the rules of a module of the
 program write, see below.

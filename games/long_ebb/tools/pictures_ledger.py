@@ -60,8 +60,8 @@ def entries():
                 ENDING_INPUTS, None))
     for n in ("winter", "cast", "fair"):
         scene = ENDING % ("ending_" + n, "ending_scene")
-        out.append(("scenes/ending_%s.png" % n, "tools/pictures.py", scene, ENDING_INPUTS, sum(b"ending_" + n.encode())))
-        out.append(("scenes/ending%s.json" % ("" if n == "winter" else "_" + n), "tools/pictures.py", scene, ENDING_INPUTS, None))
+        out.append(("scenes/2d/ending_%s.png" % n, "tools/pictures.py", scene, ENDING_INPUTS, sum(b"ending_" + n.encode())))
+        out.append(("scenes/2d/ending%s.json" % ("" if n == "winter" else "_" + n), "tools/pictures.py", scene, ENDING_INPUTS, None))
     for n in ("trade_sheet", "room_parts", "room_marks", "talk_buttons", "cockpit_sheet", "stars_sheet", "planets_sheet"):
         out.append(("pictures/%s.png" % n, "tools/sheets.py", ICONS, SHEET_INPUTS, 1))
     out.append(("pictures/sheets.cuts.json", "tools/sheets.py", ICONS, SHEET_INPUTS, None))
@@ -88,14 +88,14 @@ def entries():
                 inputs = ROOM_INPUTS + {"lectern": ["tools/vellid.py", "tools/orrow.py"], "anvil": ["tools/orrow.py"],
                                         "shepherd": ["tools/sesh.py", "tools/orrow.py"],
                                         "bridge": ["tools/warden.py"]}[terrain]
-                out.append(("scenes/%s.%s" % (n, ext), "tools/pictures.py", ROOMS, inputs, sum(terrain.encode())))
+                out.append(("scenes/2d/%s.%s" % (n, ext), "tools/pictures.py", ROOMS, inputs, sum(terrain.encode())))
     # the three peoples' ships from inside: a second terrain for each speaker (cabins.py builds them
     # round the thing the speaker's own file stands before it)
     for people, files in (("vellid", ["tools/vellid.py", "tools/orrow.py"]), ("orrow", ["tools/orrow.py"]),
                           ("sesh", ["tools/sesh.py", "tools/orrow.py"])):
         scene = people + "_ship"
         for ext in ("png", "json"):
-            out.append(("scenes/%s.%s" % (scene, ext), "tools/pictures.py",
+            out.append(("scenes/2d/%s.%s" % (scene, ext), "tools/pictures.py",
                         "%stools/rooms.py -- %s tools/build && python3 tools/pictures.py tools/build . %s" % (BLENDER, scene, scene),
                         ROOM_INPUTS + ["tools/cabins.py"] + files, sum(scene.encode())))
     for n in ("body.json", "talk.json", "closing.json", "body_small.png", "body_large.png", "body_large_fine.png", "talk_vellid.png", "talk_orrow.png",

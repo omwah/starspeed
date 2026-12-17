@@ -1,6 +1,7 @@
 // `starspeed-pack folders`: what it tells of files in the wrong folder, what --fix moves (and with
 // what, and what it will not), the ledgers it changes, the folders it leaves alone, Git renames,
 // and its exit codes.
+#include "games/common/pack/pack_game.h"
 #include "pack/pack_tool.h"
 #include "temp_root.h"
 
@@ -10,6 +11,7 @@
 #include <fstream>
 #include <gtest/gtest.h>
 #include <iterator>
+#include <memory>
 #include <nlohmann/json.hpp>
 #include <sstream>
 #include <string>
@@ -367,6 +369,32 @@ TEST(PackFolders, OutsideGitTheMovesArePlainRenames) {
     EXPECT_EQ(t.status, 0) << t.out;
     EXPECT_EQ(text_of(pack / "scenes/3d/arrival.json"), set_file);
     EXPECT_FALSE(fs::exists(pack / ".git"));
+}
+
+TEST(PackFolders, TheLauncherRefusesAJsonFileLeftInScenesOfThePackOrOfAModOverIt) {
+    namespace vfs = starspeed::vfs;
+    namespace gp = starspeed::games::pack;
+    vfs::vfs files;
+    auto pack = std::make_unique<vfs::memory_source>();
+    pack->add("game.toml", "id = \"p\"\nname = \"P\"\napi = 1\n");
+    pack->add("scenes/2d/anvil.json", terrain);
+    files.mount("game", std::move(pack));
+    EXPECT_TRUE(gp::refuse_old_scenes(files));
+    auto mod = std::make_unique<vfs::memory_source>();
+    mod->add("scenes/orrow.json", speaker);
+    mod->add("scenes/notes.json", R"({"anything": 1})");
+    files.mount("mod:extra", std::move(mod));
+    const auto refused = gp::refuse_old_scenes(files);
+    ASSERT_FALSE(refused);
+    EXPECT_EQ(refused.error().message,
+              "mod extra: scenes/notes.json: picture scenes are in scenes/2d/ now: move it to "
+              "scenes/2d/notes.json; 'starspeed-pack folders --fix <pack>' does it\n"
+              "mod extra: scenes/orrow.json: picture scenes are in scenes/2d/ now: move it (and "
+              "orrow.png) to scenes/2d/orrow.json; 'starspeed-pack folders --fix <pack>' does it");
+    // (Starting the game is refused for it before anything else is read.)
+    const auto loaded = gp::load_pack(files, fresh("launch_saves"));
+    ASSERT_FALSE(loaded);
+    EXPECT_EQ(loaded.error().message, refused.error().message);
 }
 
 } // namespace

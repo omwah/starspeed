@@ -3,6 +3,7 @@
 #include "formats/modern/gltf_read.h"
 #include "games/common/campaign/game_data_files.h"
 #include "games/common/module/builtin_module.h"
+#include "games/common/pack/json_kinds.h"
 #include "games/common/pack/pack_content.h"
 #include "games/common/pack/pack_module.h"
 #include "games/common/present/mesh_painter.h"
@@ -502,6 +503,27 @@ core::result<void> read_pack_descriptions(const vfs::vfs& files, const hooks::ga
     return {};
 }
 
+core::result<void> refuse_old_scenes(const vfs::vfs& files) {
+    std::string lines;
+    for (const auto& path : files.list()) {
+        if (!in_old_scenes_folder(path))
+            continue;
+        // (The picture it names, if it can be read: it goes along.)
+        std::string picture;
+        if (const auto bytes = files.read(path))
+            picture = scene_picture(std::string(bytes->begin(), bytes->end()));
+        const std::string from = files.origin(path);
+        if (!lines.empty())
+            lines += "\n";
+        if (from.starts_with("mod:"))
+            lines += "mod " + from.substr(4) + ": ";
+        lines += old_scene_words(path, picture);
+    }
+    if (lines.empty())
+        return {};
+    return core::fail(core::errc::invalid, lines);
+}
+
 core::result<loaded_pack> load_pack(const vfs::vfs& files, const std::filesystem::path& save_dir,
                                     core::shared_rng chance) {
     auto manifest = read_manifest(files);
@@ -513,6 +535,8 @@ core::result<loaded_pack> load_pack(const vfs::vfs& files, const std::filesystem
 core::result<loaded_pack> load_pack(const vfs::vfs& files, pack_manifest manifest,
                                     const std::filesystem::path& save_dir,
                                     core::shared_rng chance) {
+    if (auto moved = refuse_old_scenes(files); !moved)
+        return std::unexpected(moved.error());
     common::campaign::start from;
     from.build_id = manifest.build_id();
     from.subsystems = manifest.subsystems;

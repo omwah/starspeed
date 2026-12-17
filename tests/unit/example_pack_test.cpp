@@ -13,6 +13,7 @@
 #include <gtest/gtest.h>
 #include <iterator>
 #include <nlohmann/json.hpp>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -405,6 +406,32 @@ TEST(example_pack, a_game_with_no_fights_that_meets_a_fleet_on_every_leg_meets_n
     EXPECT_NE(said.find(", screen system_view,"), std::string::npos)
         << "the journey did not arrive at the system\n"
         << said;
+}
+
+TEST(example_pack,
+     a_scene_left_in_the_old_scenes_folder_is_refused_at_launch_and_by_the_check_until_moved) {
+    const auto pack = copy_of_example("old_scenes_folder");
+    for (const char* file : {"quay.json", "quay.png"})
+        fs::rename(pack / "scenes/2d" / file, pack / "scenes" / file);
+    const std::string told = "picture scenes are in scenes/2d/ now: move it (and quay.png) to "
+                             "scenes/2d/quay.json; 'starspeed-pack folders --fix <pack>' does it";
+    auto found = check_pack(pack);
+    EXPECT_TRUE(std::ranges::find(found, problem{"scenes/quay.json", "(file)", told}) !=
+                found.end())
+        << all_of(found);
+    EXPECT_TRUE(has_errors(found));
+    std::string said;
+    EXPECT_EQ(launch(pack, "--walk", said), 1) << said;
+    EXPECT_NE(said.find("scenes/quay.json: " + told + "\n"), std::string::npos) << said;
+    EXPECT_EQ(said.find("walk:"), std::string::npos) << said;
+    // (The tool moves it back, with its picture, and the pack is whole again.)
+    std::ostringstream out, err;
+    EXPECT_EQ(run({"folders", pack.string(), "--fix"}, out, err), 0) << out.str() << err.str();
+    EXPECT_TRUE(fs::is_regular_file(pack / "scenes/2d/quay.png"));
+    found = check_pack(pack);
+    EXPECT_TRUE(found.empty()) << all_of(found);
+    const auto provenance = check_provenance(pack, pack / "ASSETS.toml");
+    EXPECT_TRUE(provenance.empty()) << all_of(provenance);
 }
 
 // ---------------------------------------------------------------------------------------------------------------

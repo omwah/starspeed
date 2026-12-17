@@ -113,6 +113,11 @@ core::result<void> read_pack_game_data(const vfs::vfs& files, hooks::game_data& 
 /// place.
 core::result<void> read_pack_descriptions(const vfs::vfs& files, const hooks::game_data& data);
 
+/// Refuses a pack (or a mod over it) that still has a JSON file directly in `scenes/`, where the
+/// 2D scenes were read before they went to `scenes/2d/`: one line for each file, saying where it
+/// (and the picture it names) goes and that `starspeed-pack folders --fix` moves it.
+core::result<void> refuse_old_scenes(const vfs::vfs& files);
+
 /// Reads the pack in `files` (which must outlive the result, and hold the pack, with any mods over
 /// it) and starts its game, saving to `save_dir`.
 core::result<loaded_pack> load_pack(const vfs::vfs& files, const std::filesystem::path& save_dir,

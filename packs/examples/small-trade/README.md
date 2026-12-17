@@ -12,8 +12,8 @@ It shows one of each part a pack can give:
 | Star chart and travel | `clusters/1.json`, `layouts/chart.json`, `game.json` |
 | System page | `layouts/system_view.json`, `content/screen_words.json`, `pictures/systems/` |
 | Trade, with one list for each item | `rules/items.json`, `prices.json`, `layouts/trade.json` |
-| Conversations that open trade and a special table | `dialog/`, `words/`, `scenes/`, `layouts/talk.json`, `talk_prices.json` |
-| Ending with words | `layouts/ending.json`, `scenes/ending.json`, `pictures/ending.png` |
+| Conversations that open trade and a special table | `dialog/`, `words/`, `scenes/2d/`, `layouts/talk.json`, `talk_prices.json` |
+| Ending with words | `layouts/ending.json`, `scenes/2d/ending.json`, `pictures/ending.png` |
 | Sounds | `cues.json`, `audio/` |
 | Recordings that prove each part | `recordings/` |
 
@@ -63,7 +63,7 @@ two steps, one tick apart, so the screen sees it move, before it is clicked.
 - `layouts/`: where everything goes on each screen. `layouts/trade.json` has the three lists with one entry for each
   item of `rules/items.json` (`items.pictures`, `words.items`, `words.about`). `layouts/talk.json` is written by
   `tools/talk_layout.py`.
-- `scenes/`: what is behind the talk (a picture of the system, and the speaker's flip-book) and the ending's scene.
+- `scenes/2d/`: what is behind the talk (a picture of the system, and the speaker's flip-book) and the ending's scene.
 - `fonts/`, `pictures/`, `audio/`: the fonts, pictures and sounds.
 - `tools/`: the scripts that made the pictures, fonts, sounds, the talk's layout and `ASSETS.toml`. The scripts use
   only the Python 3 standard library, except `tools/fonts.py`, which needs Pillow and the DejaVu fonts.

@@ -3,7 +3,7 @@
 id = "small-flight"
 name = "Small Flight"
 api = 1
-format = 1
+format = 2
 # The parts of the campaign the game has. `ship` and `fights` bring the cockpit, the ship and the fights.
 subsystems = ["chart", "travel", "ship", "fights", "trade", "talks"]
 # The one script: it says how the raiders' ships are set up and how they fly (scripts/raiders.lua).

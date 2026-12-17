@@ -100,6 +100,10 @@ std::string home_words(std::string_view home);
 /// folders the program reads), rather than in a folder of the pack's own (`tools/`, `lua/`...).
 bool judged_place(std::string_view path);
 
+/// The folder the 2D scenes (the flip-books, terrains and the ending's scene) are read from, with
+/// the pictures they name.
+inline constexpr std::string_view scenes_2d = "scenes/2d/";
+
 /// Whether `path` is a JSON file directly in `scenes/`, where the program read the picture
 /// scenes before they went to `scenes/2d/`.
 bool in_old_scenes_folder(std::string_view path);

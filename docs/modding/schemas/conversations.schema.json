@@ -12,8 +12,8 @@
       "species": {"description": "The species spoken to (from 2).", "type": "integer", "minimum": 0},
       "graph": {"description": "The conversation graph: dialog/<graph>.json (see dialog.schema.json).", "type": "string"},
       "bin": {"description": "The speaker's words file, in the pack: words/<name>.json (see dialogue.schema.json).", "type": "string"},
-      "pan": {"description": "The scene's animation: scenes/<pan>.json. An entry without one has no translator picture.", "type": "string"},
-      "terrain": {"description": "The scene's terrain picture, a scene of kind terrain (scenes/<terrain>.json). Without one the system's kind chooses the picture, as the original games do.", "type": "string"},
+      "pan": {"description": "The scene's animation: scenes/2d/<pan>.json. An entry without one has no translator picture.", "type": "string"},
+      "terrain": {"description": "The scene's terrain picture, a scene of kind terrain (scenes/2d/<terrain>.json). Without one the system's kind chooses the picture, as the original games do.", "type": "string"},
       "terrain_number": {"description": "The terrain's number in the talk layout's terrains (default 1).", "type": "integer"},
       "ship_terrain": {"description": "The terrain used for a call between ships; needs terrain, and the same size.", "type": "string"},
       "font": {"description": "The talk font's place in fonts/talk.json (default: the species' number less 2).", "type": "integer", "minimum": 0}

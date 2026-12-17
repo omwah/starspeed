@@ -374,7 +374,14 @@ TEST(pack_tool, glyphs_are_named_by_their_code_when_they_are_the_space_or_past_t
 TEST(pack_tool, the_example_packs_and_the_long_ebb_pack_have_no_glyph_cut) {
     for (const char* dir :
          {"packs/examples/small-trade", "packs/examples/small-flight", "games/long_ebb"}) {
-        const auto found = check_pack(source / dir);
+        auto found = check_pack(source / dir);
+        // (Long Ebb's tools' and tests' own tables lie where no run reads them: the folder
+        // judgement warns of them.)
+        std::erase_if(found, [](const problem& p) {
+            return p.warning &&
+                   (p.file == "content/ships.json" || p.file == "content/stations.json" ||
+                    p.file == "words/screens.json");
+        });
         EXPECT_TRUE(found.empty()) << dir << "\n" << all_of(found);
     }
 }
@@ -427,7 +434,10 @@ TEST(pack_tool,
     EXPECT_TRUE(has_problem(found, "(pack)", "", "items.json") ||
                 has_problem(found, "rules/items.json", "", ""))
         << all_of(found);
-    EXPECT_FALSE(has_problem(found, "layouts/trade.json", "", "")) << all_of(found);
+    // (The folder judgement warns that `{}` could be any of many layouts; nothing more is told.)
+    EXPECT_FALSE(std::ranges::any_of(found, [](const problem& p) {
+        return p.file == "layouts/trade.json" && !p.warning;
+    })) << all_of(found);
 }
 
 TEST(pack_tool, a_sound_the_pack_does_not_have_fails) {
@@ -484,7 +494,8 @@ TEST(pack_tool, conversation_graphs_are_followed_from_their_start) {
 TEST(pack_tool, an_index_of_conversations_names_conversations_that_are_there) {
     const auto pack = copy_of_pack("conversation_index");
     put_fixture(pack, "graph_ok.json", "dialog/ok.json");
-    write(pack / "dialog/index.json", R"([{"cluster": 1, "species": 2, "graph": "ok"}])");
+    write(pack / "dialog/index.json",
+          R"([{"cluster": 1, "species": 2, "graph": "ok", "bin": "words/ok.json"}])");
     EXPECT_TRUE(check_pack(pack).empty()) << all_of(check_pack(pack));
     write(pack / "dialog/index.json", R"([{"graph": "gone"}, {"species": 2}, 7, {"graph": "ok"}])");
     const auto found = check_pack(pack);
@@ -808,7 +819,8 @@ TEST(pack_tool, an_ending_layout_without_its_scene_fails_naming_the_scene) {
     put_fixture_file(pack, "ending_layout.json", "layouts/ending.json");
     put_fixture_file(pack, "small_picture.png", "pictures/ending.png");
     const auto found = check_pack(pack);
-    EXPECT_TRUE(has_problem(found, "layouts/ending.json", "screen 'ending'", "scenes/ending.json"))
+    EXPECT_TRUE(
+        has_problem(found, "layouts/ending.json", "screen 'ending'", "scenes/2d/ending.json"))
         << all_of(found);
 }
 

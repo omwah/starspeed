@@ -293,11 +293,11 @@ TEST(long_ebb_talk, the_conversations_scenes_and_terrains_agree_with_each_other)
         ASSERT_NE(it, speakers.end());
         EXPECT_EQ(name, it->name);
         EXPECT_EQ(entry.at("bin"), "words/" + name + ".json");
-        const auto speaker_scene = json_of("scenes/" + std::string(entry.at("pan")) + ".json");
+        const auto speaker_scene = json_of("scenes/2d/" + std::string(entry.at("pan")) + ".json");
         EXPECT_EQ(speaker_scene.at("kind"), "speaker");
         EXPECT_EQ(speaker_scene.at("species"), species);
         EXPECT_EQ(speaker_scene.at("terrain"), entry.at("terrain")) << name;
-        const auto terrain = json_of("scenes/" + std::string(entry.at("terrain")) + ".json");
+        const auto terrain = json_of("scenes/2d/" + std::string(entry.at("terrain")) + ".json");
         EXPECT_EQ(terrain.at("kind"), "terrain");
         EXPECT_TRUE(numbers.insert(entry.at("terrain_number").get<int>()).second)
             << "each terrain has a number of its own";
@@ -311,14 +311,14 @@ TEST(long_ebb_talk, the_conversations_scenes_and_terrains_agree_with_each_other)
 TEST(long_ebb_talk, each_people_met_on_a_journey_has_its_ship_from_inside_as_a_second_terrain) {
     SKIP_WITHOUT_LARGE_FILES();
     const auto load = [](const std::string& file) -> core::result<content::image> {
-        const auto bytes = text_of("scenes/" + file);
+        const auto bytes = text_of("scenes/2d/" + file);
         return formats::decode_png(
             {reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size()});
     };
     for (const std::string people : {"vellid", "orrow", "sesh"}) {
-        const auto scene = json_of("scenes/" + people + ".json");
-        const std::string hall_file = "scenes/" + std::string(scene.at("terrain")) + ".json";
-        const std::string ship_file = "scenes/" + people + "_ship.json";
+        const auto scene = json_of("scenes/2d/" + people + ".json");
+        const std::string hall_file = "scenes/2d/" + std::string(scene.at("terrain")) + ".json";
+        const std::string ship_file = "scenes/2d/" + people + "_ship.json";
         const auto hall = games::supply::read_terrain_scene(text_of(hall_file), hall_file, load);
         ASSERT_TRUE(hall) << hall.error().message;
         const auto ship = games::supply::read_terrain_scene(text_of(ship_file), ship_file, load);
@@ -339,12 +339,12 @@ TEST(long_ebb_talk, each_people_met_on_a_journey_has_its_ship_from_inside_as_a_s
 // inside the speaker's place over its terrain, and none naming a colour the terrain turns.
 void expect_a_whole_figure(const std::string& speaker, const std::string& terrain_name) {
     const auto load = [](const std::string& file) -> core::result<content::image> {
-        const auto bytes = text_of("scenes/" + file);
+        const auto bytes = text_of("scenes/2d/" + file);
         return formats::decode_png(
             {reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size()});
     };
-    const std::string scene_file = "scenes/" + speaker + ".json";
-    const std::string terrain_file = "scenes/" + terrain_name + ".json";
+    const std::string scene_file = "scenes/2d/" + speaker + ".json";
+    const std::string terrain_file = "scenes/2d/" + terrain_name + ".json";
     const auto scene = json_of(scene_file);
     const auto read = games::supply::read_flipbook_scene(text_of(scene_file), scene_file, load);
     ASSERT_TRUE(read) << read.error().message;
@@ -390,9 +390,9 @@ TEST(long_ebb_talk, the_seshs_frames_lie_in_the_speakers_place) {
 
 TEST(long_ebb_talk, the_wardens_frames_lie_inside_the_speakers_place) {
     SKIP_WITHOUT_LARGE_FILES();
-    const auto scene = json_of("scenes/warden.json");
-    const auto terrain = json_of("scenes/bridge.json");
-    const auto bytes = text_of("scenes/warden.png");
+    const auto scene = json_of("scenes/2d/warden.json");
+    const auto terrain = json_of("scenes/2d/bridge.json");
+    const auto bytes = text_of("scenes/2d/warden.png");
     const auto sheet =
         formats::decode_png({reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size()});
     ASSERT_TRUE(sheet) << sheet.error().message;
@@ -909,7 +909,7 @@ std::string start_message_with(const char* saves, const std::function<void(json&
     auto over = std::make_unique<vfs::memory_source>();
     over->add("dialog/conversations.json", index.dump());
     // (A terrain scene of another size than the ship terrains: the pack's picture of the ending.)
-    over->add("scenes/odd.json", R"({"kind": "terrain", "picture": "ending_cast.png"})");
+    over->add("scenes/2d/odd.json", R"({"kind": "terrain", "picture": "ending_cast.png"})");
     run.files.mount("changed", std::move(over));
     const auto started = run.start();
     return started ? std::string() : std::string(started.message());

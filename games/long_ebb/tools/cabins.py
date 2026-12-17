@@ -4,7 +4,7 @@ an Orrow hammer, the well of a Sesh skiff. Every talk is a call from ship to shi
 here is a place the player has gone to: what stands in front is the speaker's own.
 
 rooms.py runs these (`vellid_ship`, `orrow_ship`, `sesh_ship`); pictures.py reads SHIPS from here
-without Blender and writes each as a terrain, scenes/<name>.png and .json. Each is a terrain for
+without Blender and writes each as a terrain, scenes/2d/<name>.png and .json. Each is a terrain for
 the speaker its people already has: the same eye, the same size and the same lights on the
 speaker as its hall (vellid.py, orrow.py, sesh.py), and the same thing standing before it (the
 reading desk, the anvil, the gaming drum, built by those files), since the speaker's frames are

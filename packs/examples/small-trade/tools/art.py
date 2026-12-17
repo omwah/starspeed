@@ -8,8 +8,8 @@ the eight painted ones (those are made by tools/pictures.py).
     pictures/trade_sheet.png   the trading page's pieces: the six goods' icons, the buttons, the marker, the bar
     pictures/talk_buttons.png  the conversation's buttons (the choices, the two right-hand buttons, the scrolls)
     pictures/ending.png        the planet that rises at the ending (the ending fades its ramp, entries 64 to 95)
-    scenes/quayfolk.png        Pell's four frames: the speaker of the first people's talk
-    scenes/wickers.png         Ila's four frames: the speaker of the second people's talk
+    scenes/2d/quayfolk.png     Pell's four frames: the speaker of the first people's talk
+    scenes/2d/wickers.png      Ila's four frames: the speaker of the second people's talk
 
 All use the pack's one palette (tools/palette.py): the drawn parts take only its fixed entries (216 to 255
 and the planet's 64 to 95), and so every picture of the pack shows the same colours. Nothing here is random:
@@ -315,7 +315,7 @@ def speaker(draw, name):
     sheet = Canvas(FRAME_W * 4, FRAME_H)
     for i, (mouth, blink) in enumerate(((0, False), (1, False), (2, False), (0, True))):
         sheet.paste(draw(mouth, blink), i * FRAME_W, 0)
-    sheet.save(os.path.join(OUT, "scenes/" + name + ".png"))
+    sheet.save(os.path.join(OUT, "scenes/2d/" + name + ".png"))
 
 
 def main(argv):

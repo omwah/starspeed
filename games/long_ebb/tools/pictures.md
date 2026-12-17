@@ -11,8 +11,8 @@ ledger lists only the art and audio files, which `tools/art_and_audio.toml` name
     python3 tools/font.py fonts                                # fonts/*.png, fonts/body.json, fonts/talk.json
     blender --background --factory-startup --python "$PWD/tools/rooms.py" -- all "$PWD/tools/build"
     blender --background --factory-startup --python "$PWD/tools/icons.py" -- "$PWD/tools/build"
-    python3 tools/pictures.py tools/build .                    # pictures/*.png (the eight), pictures/systems/*, scenes/*
-    python3 tools/pictures.py tools/build .                    # pictures/*.png (the nine), scenes/*
+    python3 tools/pictures.py tools/build .                    # pictures/*.png (the eight), pictures/systems/*, scenes/2d/*
+    python3 tools/pictures.py tools/build .                    # pictures/*.png (the nine), scenes/2d/*
     python3 tools/sheets.py tools/build .                      # the seven sheets, pictures/sheets.cuts.json
     blender --background --factory-startup --python "$PWD/tools/rooms.py" -- room_fans "$PWD/tools/build" && python3 tools/pictures.py tools/build . room_fans   # pictures/room_fans.png: the engine room's fans turning
     blender --background --factory-startup --python "$PWD/tools/rooms.py" -- room_fans "$PWD/tools/build" && python3 tools/pictures.py tools/build . room_fans   # pictures/room_fans.png: the engine room's fans turning
@@ -99,14 +99,14 @@ in Oklab with an ordered dither of the lightness) and holds the PNG writer every
 | `pictures/hit_effects.png` | 1024 x 672 | the sprites of a blow: strips of eight frames (64, 96 and 128 pixels square), and under them the pieces of a destroyed ship: strips of sixteen frames of 32 x 32; colour 0 clear (see "The sprites of a blow") |
 | `pictures/chart_dial.png` | 1280 x 960 | the star chart's dial: 41 needle frames of 160 x 160, one for each day of the run, eight to a row, colour 0 clear (see "The chart's dial") |
 | `pictures/chart_tide.png` | 1432 x 836 | the star chart's view: the Ebb risen over the map; the game shows its lower part, as high as the day's percent (see "The tide over the chart") |
-| `scenes/ending_winter.png`, `ending_cast.png`, `ending_fair.png` | 1920 x 1080 | the ending's scene for each outcome, clear where the stars show |
+| `scenes/2d/ending_winter.png`, `ending_cast.png`, `ending_fair.png` | 1920 x 1080 | the ending's scene for each outcome, clear where the stars show |
 | `pictures/ending.png` | 2220 x 860 | what rises at the end (the layout's "planet"): the ark alone, three times, a cut of 740 x 860 for each outcome |
 | `pictures/systems/<place>.png` | 864 x 552 | the system page: the place, beside its name and deposits (seven) |
-| `scenes/<terrain>.png` | 1920 x 680 | a conversation's terrain: `lectern`, `anvil`, `shepherd`, `bridge` |
-| `scenes/<people>_ship.png` | 1920 x 680 | a second terrain, the caller's ship as seen on the translator screen: `vellid_ship`, `orrow_ship`, `sesh_ship` (staged; the game does not draw them yet) |
-| `scenes/vellid.png` | 2560 x 1920 | nine frames of 640 x 640, four to a row |
-| `scenes/orrow.png` | 2560 x 1280 | eight frames of 640 x 640, four to a row |
-| `scenes/sesh.png` | 2560 x 1920 | nine frames of 640 x 640, four to a row |
+| `scenes/2d/<terrain>.png` | 1920 x 680 | a conversation's terrain: `lectern`, `anvil`, `shepherd`, `bridge` |
+| `scenes/2d/<people>_ship.png` | 1920 x 680 | a second terrain, the caller's ship as seen on the translator screen: `vellid_ship`, `orrow_ship`, `sesh_ship` (staged; the game does not draw them yet) |
+| `scenes/2d/vellid.png` | 2560 x 1920 | nine frames of 640 x 640, four to a row |
+| `scenes/2d/orrow.png` | 2560 x 1280 | eight frames of 640 x 640, four to a row |
+| `scenes/2d/sesh.png` | 2560 x 1920 | nine frames of 640 x 640, four to a row |
 
 ## The craft's views (`tools/craft_art.py`, `places.CRAFTS`)
 
@@ -338,7 +338,7 @@ writes it in the glow's range alone, by lightness: the ending turns that range f
 so the ark is not seen as she rises, only the stars she hides, and then she comes up out of the dark in that colour.
 Her lights are the exception: `ending_art.py` renders them in a colour nothing else has when she is alone, and
 `pictures.py` writes them in an entry outside the range (`ENDING_LIGHTS`), so they are lit from the first.
-`scenes/ending.json`, the ending's own scene, is the wintering's; the layout names the other two for their outcomes.
+`scenes/2d/ending.json`, the ending's own scene, is the wintering's; the layout names the other two for their outcomes.
 
 Remade with `rooms.py -- ending_fair,ending_cast,ending_winter,ending_fair_sail,ending_cast_sail,ending_winter_sail
 tools/build` and `pictures.py tools/build . ending_scene ending`, then `layouts.py`.
@@ -393,7 +393,7 @@ The three peoples are told apart by what they build:
 | `slag` | the ore ground itself: a scorched world of iron-red and grey plates worked into pits, slag running in its seams (brightest on its night side), old ice at its upper left pole; its dull red sun, the largest of the seven, spotted, to the left; behind the world's far shadow three comets of the Sesh herd in their rings |
 | `shepherd` | no world: a comet, a lump of ice held in a Sesh riding-ring (three hoops, lamps round the outer one), its coma, a wide bending tail of dust and a thin straight one going off to the right, away from the green sun at the left; the herd's other comets in their rings beyond, their tails the same way |
 | `lowwater` | a world of cracked ice with a broken ring (a third of it gone, its shadow on the world and the world's on it) and five bergs of free ice, nothing built; its small cold blue-white sun with a thin ring standing off it, to the left, going into the Ebb, which is over half the sky; shards of free ice near the eye |
-| `scenes/warden.png` | 3840 x 1920 | the Warden's eighteen frames of 640 x 640, six to a row |
+| `scenes/2d/warden.png` | 3840 x 1920 | the Warden's eighteen frames of 640 x 640, six to a row |
 
 ## The worlds and the suns (`tools/bodies.py`, `tools/suns.py`)
 
@@ -445,8 +445,8 @@ as well:
 | `shepherd` | green, one spot | `sesh`, upper | 0.38 | two long spikes, as a lens of light |
 | `lowwater` | cold blue-white, small | `ice`, upper | 0.32 | a short fringe and a thin ring standing off it |
 
-`scenes/<speaker>.json` gives the frames' rectangles, where a frame goes over the terrain (`at`, in the
-conversation's 1920 x 1080 space), the loop and its pace, and names the terrain; `scenes/<terrain>.json` gives the
+`scenes/2d/<speaker>.json` gives the frames' rectangles, where a frame goes over the terrain (`at`, in the
+conversation's 1920 x 1080 space), the loop and its pace, and names the terrain; `scenes/2d/<terrain>.json` gives the
 picture's size and the two runs of colours to turn. The engine reads both (a flip-book scene and a terrain scene).
 
 ## The Warden (`tools/warden.py`)
@@ -602,14 +602,14 @@ the shimmer picture where it is only a film, and cuts nothing out of the rider's
 - Nothing on the rider is of the two cycled runs, so it does not flicker when the lanterns' and the comet's colours
   turn.
 
-## The ships from inside (`tools/cabins.py`, `scenes/<people>_ship.png` and `.json`)
+## The ships from inside (`tools/cabins.py`, `scenes/2d/<people>_ship.png` and `.json`)
 
 No conversation is held in person: every one is a call from ship to ship, and the scene is what the translator screen
 shows of the caller's end. That has two kinds of backdrop. Planet side, when a system's inhabitants call, it is the
-people's hall (`scenes/lectern`, `anvil`, `shepherd`), and trade happens only there. In ship, when the tug is hailed
+people's hall (`scenes/2d/lectern`, `anvil`, `shepherd`), and trade happens only there. In ship, when the tug is hailed
 in open space between systems or by a ship in a meeting, it is the caller's ship, as seen on the translator screen:
-the speaker in its own cabin. The three peoples met on a journey each have one: `scenes/vellid_ship`,
-`scenes/orrow_ship`, `scenes/sesh_ship`. Nothing in them is the tug's or the player's: no place is shown that the
+the speaker in its own cabin. The three peoples met on a journey each have one: `scenes/2d/vellid_ship`,
+`scenes/2d/orrow_ship`, `scenes/2d/sesh_ship`. Nothing in them is the tug's or the player's: no place is shown that the
 player has gone to, and what stands in front is the speaker's own (its desk, its anvil, its drum).
 
 **They are staged for the in-ship hail: the game does not draw them yet.** No conversation names them
@@ -618,7 +618,7 @@ player has gone to, and what stands in front is the speaker's own (its desk, its
 Each is a second terrain for the speaker its people already has, and nothing but a terrain: 1920 x 680, opaque, on
 the shared palette, its lights written in the two cycled runs, with a record of kind `terrain` whose `space`, `at`,
 `size` and `turns` are the hall's (it has no `system`, being nowhere). The speaker's sheet, its place (`at` of
-`scenes/<speaker>.json`) and the layout are untouched, so the conversation's layout serves both. For the speaker to
+`scenes/2d/<speaker>.json`) and the layout are untouched, so the conversation's layout serves both. For the speaker to
 lie on it as it lies on its hall, `cabins.py` keeps what the frames were rendered against: the same eye, the same
 lamps on the speaker from the same sides, and the same thing standing before the speaker, built by the speaker's own
 file (`vellid.desk`, `orrow.anvil_block`, `sesh.drum`), since the frames are clear exactly where that thing hides the
@@ -642,7 +642,7 @@ holds each ship's terrain to its hall's size, place and turned colours.
 Two renders of one scene are not the same to the pixel (some two thousand of a ship's pixels fall on the other
 side of the dither), so a small change to a ship is laid into the picture that is kept and the rest of that
 picture is left as it was. The hammer's fire had two slit eyes of fire over its mouth; they were taken out of
-`citadel_fire`, and `scenes/orrow_ship.png` is the picture as it was with the new render laid in over the two eyes
+`citadel_fire`, and `scenes/2d/orrow_ship.png` is the picture as it was with the new render laid in over the two eyes
 and the left eye's glint on the strut beside it (x 271 to 541, y 257 to 352; 3638 pixels differ).
 
 ## Where the wells are (`tools/places.py`, copied into `pictures/sheets.cuts.json` as `places`)

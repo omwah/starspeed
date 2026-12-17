@@ -432,7 +432,7 @@ fight goes as it did.
 
 Every talk is a call through the translator, never in person. At a system the call is from the tug to the people's hall
 (the Vellid's lectern, the Orrow's anvil, the Sesh's shepherd), and goods are traded in it. A fleet met on a journey
-calls from its own ship, and the talk is held over that ship from inside (`scenes/vellid_ship`, `orrow_ship`,
+calls from its own ship, and the talk is held over that ship from inside (`scenes/2d/vellid_ship`, `orrow_ship`,
 `sesh_ship`, the conversations' `ship_terrain`); no goods are traded on such a call, and the entries that offer a trade
 are not shown.
 
@@ -470,7 +470,7 @@ the audio**: each picture, scene, font atlas, model, sound and piece of music wi
 recordings a `# recording:` line naming each, with its author. Nothing else is in it: tests, tools,
 documents, layouts, rules, words and scripts are neither listed nor hashed, so editing one of them does not make the
 ledger stale. Which files are art or audio is one table, `tools/art_and_audio.toml` (a directory and the extensions of
-its art): `pictures/`, `scenes/` and `fonts/` `*.png`, `models/*.glb`, `audio/*.wav` and `*.ogg`, `music/*.mid` and `*.sf2`. The
+its art): `pictures/`, `scenes/2d/` and `fonts/` `*.png`, `models/*.glb`, `audio/*.wav` and `*.ogg`, `music/*.mid` and `*.sf2`. The
 ledger's scripts and the unit test read that table, and a file of a new kind of art is added there.
 
 ## Rebuilding the files
@@ -481,7 +481,7 @@ Scripts of `tools/` make the fonts, pictures, models, sounds and music, from thi
 |---|---|---|
 | `models/*.glb`, `content/ships.json` | `blender --background --factory-startup --python tools/ships.py` | [models](tools/models.md) |
 | `models/<place>_station.glb` (Lectern, Anvil, Shepherd), `content/stations.json` | `python3 tools/bodies3d.py .` (the shapes: `tools/stations.py`) | [the three stations](tools/stations.md): one a people, each larger than the ark, with hit boxes and a tug bay; not placed in a fight yet |
-| `pictures/` (with `pictures/systems/`, the seven places of the system page), `scenes/`, `fonts/` | `python3 tools/font.py fonts`, then Blender (`rooms.py`, `icons.py`), `pictures.py`, `sheets.py` | [pictures](tools/pictures.md) |
+| `pictures/` (with `pictures/systems/`, the seven places of the system page), `scenes/2d/`, `fonts/` | `python3 tools/font.py fonts`, then Blender (`rooms.py`, `icons.py`), `pictures.py`, `sheets.py` | [pictures](tools/pictures.md) |
 | `audio/*.wav`, `music/*` | `tools/sfx_design/ship.py` (from a render of `tools/sfx_design/project.json`), `tools/gm_bank.py` (from MuseScore's `MS Basic.sf3`, with `tools/bank.py`'s Ebb instruments), `tools/tune.py` | [sound](tools/audio.md), [the effects' design](tools/sfx_design/README.md) |
 | `music/*_mt32.mid`, `music/*_gm.mid`, `audio/*_gm.ogg` | `python3 tools/music_import.py` (from the pieces' working folders, outside the repository) | [the composed music](tools/audio.md#the-composed-music) |
 | `dialog/`, `words/` | by hand, checked by `tools/check_words.py` | [words](tools/words.md) |

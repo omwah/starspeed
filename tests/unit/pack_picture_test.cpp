@@ -386,7 +386,7 @@ fs::path pack_with_pictures(const std::string& name) {
         other.colors[i] = {1, 2, 3};
     write_palette_picture(dir / "pictures/systems/far.png", 4, 4, other,
                           [](int, int) { return 3; });
-    write_rgba_picture(dir / "scenes/ending_picture.png", 4, 4,
+    write_rgba_picture(dir / "scenes/2d/ending_picture.png", 4, 4,
                        [](int, int) { return std::array<int, 4>{9, 8, 7, 255}; });
     return dir;
 }
@@ -403,9 +403,10 @@ TEST(pack_palette, a_picture_with_another_palette_and_a_full_colour_one_are_list
                          "pictures/title.png in entries 216-239"),
               std::string::npos)
         << r.out;
-    EXPECT_NE(r.out.find("scenes/ending_picture.png: a full-colour picture, not on the reference "
-                         "palette"),
-              std::string::npos)
+    EXPECT_NE(
+        r.out.find("scenes/2d/ending_picture.png: a full-colour picture, not on the reference "
+                   "palette"),
+        std::string::npos)
         << r.out;
     EXPECT_EQ(r.out.find("pictures/systems/home.png"), std::string::npos) << r.out;
     EXPECT_NE(r.out.find("4 pictures: 2 on the reference palette, 1 with another palette, 1 not "
@@ -448,8 +449,8 @@ TEST(pack_palette, a_picture_with_alpha_is_told_as_such_and_a_reference_can_be_n
 
 TEST(pack_palette, a_converted_picture_is_on_the_palette_afterwards) {
     const auto dir = pack_with_pictures("pal_converted");
-    ASSERT_EQ(run_tool({"picture", (dir / "scenes/ending_picture.png").string(),
-                        (dir / "scenes/ending_picture.png").string(), "--palette",
+    ASSERT_EQ(run_tool({"picture", (dir / "scenes/2d/ending_picture.png").string(),
+                        (dir / "scenes/2d/ending_picture.png").string(), "--palette",
                         (dir / "pictures/title.png").string()})
                   .status,
               0);
@@ -461,7 +462,8 @@ TEST(pack_palette, a_converted_picture_is_on_the_palette_afterwards) {
 TEST(pack_palette, a_missing_pack_or_a_reference_without_a_palette_is_told) {
     EXPECT_EQ(run_tool({"palette", (fresh("pal_none") / "nothing").string()}).status, 1);
     const auto dir = pack_with_pictures("pal_badref");
-    const auto r = run_tool({"palette", dir.string(), "--reference", "scenes/ending_picture.png"});
+    const auto r =
+        run_tool({"palette", dir.string(), "--reference", "scenes/2d/ending_picture.png"});
     EXPECT_EQ(r.status, 1);
     EXPECT_NE(r.err.find("full-colour"), std::string::npos) << r.err;
 }

@@ -117,7 +117,15 @@ void write(const fs::path& path, std::string_view text) {
 } // namespace
 
 TEST(long_ebb_pack, passes_the_pack_check) {
-    const auto found = check_pack(game);
+    // (Its tools' and tests' own tables lie where no run reads them, and the folder judgement
+    // warns of them: nothing else is told.)
+    const std::vector<std::string> own = {"content/ships.json", "content/stations.json",
+                                          "words/screens.json"};
+    auto found = check_pack(game);
+    for (const auto& file : own) {
+        const auto told_of = [&](const problem& p) { return p.warning && p.file == file; };
+        EXPECT_EQ(std::erase_if(found, told_of), 1u) << file;
+    }
     EXPECT_TRUE(found.empty()) << told(found);
 }
 
@@ -129,14 +137,14 @@ TEST(long_ebb_pack, lists_every_file_in_its_provenance_ledger_with_the_hash_it_h
 TEST(long_ebb_pack, takes_art_and_audio_by_directory_and_extension) {
     const auto rules = rules_of(game);
     EXPECT_FALSE(rules.empty());
-    for (const char* art : {"pictures/cockpit.png", "pictures/systems/harbour.png", "scenes/warden.png",
+    for (const char* art : {"pictures/cockpit.png", "pictures/systems/harbour.png", "scenes/2d/warden.png",
                             "fonts/body.png", "models/hammer.glb", "audio/lance.wav", "music/ebb.mid",
                             "music/bank.sf2", "pictures/UPPER.PNG"})
         EXPECT_TRUE(is_art_or_audio(art, rules)) << art;
     for (const char* other : {"README.md", "LICENSE", "ASSETS.toml", "tests/long_ebb_pack_test.cpp",
                               "tools/pictures.py", "tools/palette.json", "tools/art_and_audio.toml",
                               "layouts/cockpit.json", "rules/fights.json", "words/warden.json",
-                              "dialog/vellid.json", "scenes/warden.json", "pictures/sheets.cuts.json",
+                              "dialog/vellid.json", "scenes/2d/warden.json", "pictures/sheets.cuts.json",
                               "fonts/body.json", "models/ships.json", "content/ships.json",
                               "scripts/fights.lua", "tools/build/pictures/x.png", "music", "png"})
         EXPECT_FALSE(is_art_or_audio(other, rules)) << other;

@@ -15,6 +15,7 @@
 #include "games/common/hooks/game_data.h"
 #include "games/common/host/game_host.h"
 #include "games/common/old_names.h"
+#include "games/common/pack/json_kinds.h"
 #include "games/common/pack/pack_content.h"
 #include "games/common/pack/pack_front_end.h"
 #include "games/common/pack/pack_game.h"
@@ -107,6 +108,7 @@ public:
         check_manifest();
         if (manifest_) {
             check_mods();
+            check_folders();
             open_content();
             check_fonts();
             check_pictures();
@@ -305,6 +307,19 @@ private:
             if (!ids.insert(mod->id).second)
                 add(where, "id",
                     "'" + mod->id + "' is the id of the pack or of another of its mods");
+        }
+    }
+
+    /// Every JSON file of the pack and of the mods it bundles in the folder its content belongs
+    /// to, as `starspeed-pack folders` judges it: a misplaced file, or any left directly in
+    /// `scenes/`, is a fault; a file that fits two kinds, fits none where it is read, or lies where
+    /// nothing reads it is a warning.
+    void check_folders() {
+        for (auto& f : judge_folders(dir_)) {
+            if (f.error)
+                add(std::move(f.file), "(file)", std::move(f.what));
+            else
+                add_warning(std::move(f.file), "(file)", std::move(f.what));
         }
     }
 
@@ -1379,7 +1394,7 @@ private:
             {"ending",
              "ending",
              false,
-             {"layouts/ending.json", "scenes/ending.json", "pictures/ending.png"}},
+             {"layouts/ending.json", "scenes/2d/ending.json", "pictures/ending.png"}},
             {"engine_room", "engine room", false, {"layouts/engine_room.json"}},
             {"cockpit", "cockpit", false, {"layouts/cockpit.json"}},
             {"system_view", "system view", false, {"layouts/system_view.json"}},
@@ -2048,10 +2063,10 @@ private:
         return out;
     }
 
-    /// The scenes of `scenes/`: a speaker's frames against the picture they are cut from, and a
+    /// The scenes of `scenes/2d/`: a speaker's frames against the picture they are cut from, and a
     /// terrain's picture against the size it is drawn at.
     void check_scenes() {
-        for (const auto& path : in_folder("scenes", ".json")) {
+        for (const auto& path : in_folder("scenes/2d", ".json")) {
             if (lfs_.contains(vfs::normalise_path(path)))
                 continue;
             const auto text = read_text(dir_ / path);
@@ -2068,7 +2083,7 @@ private:
                            c == '_';
                 }))
                 continue;
-            const std::string picture = "scenes/" + name;
+            const std::string picture = std::string(gp::scenes_2d) + name;
             if (in.contains("kind") && in.at("kind") == "terrain")
                 check_terrain_scene(path, in, picture);
             else if (in.contains("frames") && in.at("frames").is_array())
@@ -2283,7 +2298,7 @@ private:
     /// scene.
     void check_scene(const std::string& file, const std::string& place, const std::string& key,
                      const std::string& name, bool terrain) {
-        const std::string scene = "scenes/" + name + ".json";
+        const std::string scene = std::string(gp::scenes_2d) + name + ".json";
         if (lfs_.contains(vfs::normalise_path(scene)) || !told_.insert(scene).second)
             return;
         if (!has(scene)) {

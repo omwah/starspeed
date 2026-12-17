@@ -368,18 +368,18 @@ void scene_cuts(const fs::path& dir, std::vector<cut>& cuts) {
     }
     std::vector<std::string> names;
     std::error_code error;
-    for (const auto& entry : fs::directory_iterator(dir / "scenes", error))
+    for (const auto& entry : fs::directory_iterator(dir / "scenes" / "2d", error))
         if (entry.path().extension() == ".json")
             names.push_back(entry.path().stem().string());
     std::ranges::sort(names);
     for (const auto& name : names) {
-        const auto text = read_text(dir / "scenes" / (name + ".json"));
+        const auto text = read_text(dir / "scenes" / "2d" / (name + ".json"));
         const auto in = text ? json::parse(*text, nullptr, false) : json();
         if (!in.is_object() || !in.contains("picture") || !in.at("picture").is_string())
             continue;
         if (!plain_name(in.at("picture").get<std::string>()))
             continue; // (a picture is a plain file name of the scenes' folder)
-        const std::string picture = "scenes/" + in.at("picture").get<std::string>();
+        const std::string picture = "scenes/2d/" + in.at("picture").get<std::string>();
         if (in.contains("kind") && in.at("kind") == "terrain") {
             cut c{"terrain_" + file_name_of(name),
                   "scene " + name,
@@ -478,7 +478,7 @@ core::result<std::string> write_cuts(const fs::path& dir, const fs::path& out) {
         return core::fail(core::errc::not_found, dir.generic_string() + ": is not a directory");
     // (The files are written under names of their own: never over a file of the pack's folders.)
     const auto where = fs::weakly_canonical(out, error);
-    for (const char* folder : {"", "pictures", "scenes", "layouts"})
+    for (const char* folder : {"", "pictures", "scenes", "scenes/2d", "layouts"})
         if (!error && where == fs::weakly_canonical(dir / folder, error))
             return core::fail(core::errc::invalid,
                               out.generic_string() +
