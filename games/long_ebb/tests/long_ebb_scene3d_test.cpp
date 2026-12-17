@@ -1,9 +1,10 @@
-// 3D scenes in the Long Ebb as the launcher runs it, made of its own models: a scene asked for opens
-// at the next safe point over the chart, tells its beginning and its end, is seen once a game and
-// changes nothing of the game but what its script writes; Escape skips it at that tick and runs its
-// `on_skip`; it waits for a fight's end; a request made in it waits for it to end; going back to
-// the title ends it and its thread; and it draws the same pictures each time it is played. The
-// scene is the flyby of tests/fixtures/scene3d (a mod, not the Long Ebb's own content).
+// 3D scenes in the Long Ebb as the launcher runs it, made of its own models: a scene asked for
+// opens at the next safe point over the chart, tells its beginning and its end, is seen once a game
+// and changes nothing of the game but what its script writes; Escape skips it at that tick and runs
+// its `on_skip`; it waits for a fight's end; a request made in it waits for it to end; going back
+// to the title ends it and its thread; and it draws the same pictures each time it is played, out
+// of the cockpits too. The scene is the flyby of tests/fixtures/scene3d (a mod, not the Long Ebb's
+// own content).
 #include "games/common/scene3d/scene3d_screen.h"
 #include "games/common/script/lua_mod_loader.h"
 #include "games/long_ebb/tests/long_ebb_play.h"
@@ -200,7 +201,9 @@ std::vector<std::uint64_t> flyby_pictures(const char* name) {
     for (int tick = 0; tick < 640 && !stack.empty(); ++tick) {
         if (!s.game.run.session->tick() || stack.empty())
             break;
-        if (tick == 1 || tick == 100 || tick == 300 || tick == 500 || tick == 610) {
+        // (440 is out of the tug's cockpit, 462 out of the hammer.)
+        if (tick == 1 || tick == 100 || tick == 300 || tick == 440 || tick == 462 || tick == 500 ||
+            tick == 610) {
             const auto& picture = s.game.run.session->draw();
             std::uint64_t h = 1469598103934665603ull;
             for (const auto byte : picture.pixels)
@@ -214,9 +217,10 @@ std::vector<std::uint64_t> flyby_pictures(const char* name) {
 TEST(long_ebb_scene3d, a_scene_draws_the_same_pictures_each_time_it_is_played) {
     SKIP_WITHOUT_LARGE_FILES();
     const auto first = flyby_pictures("pictures_a"), second = flyby_pictures("pictures_b");
-    ASSERT_EQ(first.size(), 5u);
+    ASSERT_EQ(first.size(), 7u);
     EXPECT_EQ(first, second);
-    // (Each of them is a picture of its own: the camera cuts, the tug flies, the fade comes.)
+    // (Each of them is a picture of its own: the camera cuts, to the cockpits too, the tug flies,
+    // the fade comes.)
     for (std::size_t i = 1; i < first.size(); ++i)
         EXPECT_NE(first[i], first[i - 1]) << i;
 }
