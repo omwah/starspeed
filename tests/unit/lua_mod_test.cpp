@@ -2681,7 +2681,11 @@ TEST_F(lua_mods, a_scene_cuts_to_cockpits_and_sets_what_their_instruments_show) 
             s.readings(seat, { speed = 40, throttle = 20, hull = 85, shields = { 70, 40 },
                                fuel = 300, missiles = 4, target = guard, message = "AHEAD",
                                lamps = { true, false } })
-            s.readings(seat, { speed = 41 })
+            s.readings(seat, { speed = 41, gun_wait = 2147483647, fuel = -5, target_hull = 30,
+                               charge = 60, flight_path = { 0, 900, 10 }, label = "FORE",
+                               label_dim = true,
+                               compass = { bearing = -90, elevation = 20, name = "HARBOUR",
+                                           in_sight = true } })
             s.view(seat)
             s.wait(5)
             s.view(back, { hud = "plain" })
@@ -2695,6 +2699,12 @@ TEST_F(lua_mods, a_scene_cuts_to_cockpits_and_sets_what_their_instruments_show) 
             print("shields", pcall(s.readings, seat, { shields = { 1 } }))
             print("target", pcall(s.readings, seat, { target = "nobody" }))
             print("lamps", pcall(s.readings, seat, { lamps = { 1 } }))
+            print("many", pcall(s.readings, seat, { lamps = { true, true, true, true, true, true,
+                true, true, true, true, true, true, true, true, true, true, true } }))
+            print("compass", pcall(s.readings, seat, { compass = { bearing = 400 } }))
+            print("north", pcall(s.readings, seat, { compass = { north = 1 } }))
+            print("path", pcall(s.readings, seat, { flight_path = { 1, 2 } }))
+            print("craft", pcall(s.new_cockpit, { id = "hornet", of = tug, layout = "craft" }))
             print("key", pcall(s.readings, seat, { colour = 3 }))
             print("camera", pcall(s.readings, tug, { speed = 1 }))
             print("none", pcall(s.cockpit, "nothing"))
@@ -2715,11 +2725,22 @@ TEST_F(lua_mods, a_scene_cuts_to_cockpits_and_sets_what_their_instruments_show) 
     EXPECT_EQ(r.throttle, 20);
     EXPECT_EQ(r.hull, 85);
     EXPECT_EQ(r.shields, (std::array<int, 2>{70, 40}));
-    EXPECT_EQ(r.fuel, 300);
     EXPECT_EQ(r.missiles, 4);
     EXPECT_EQ(r.target, "guard");
     EXPECT_EQ(r.message, "AHEAD");
     EXPECT_EQ(r.lamps, (std::vector<bool>{true, false}));
+    EXPECT_EQ(r.gun_wait, 2147483647) << "any whole number a reading holds";
+    EXPECT_EQ(r.fuel, -5);
+    EXPECT_EQ(r.target_hull, 30);
+    EXPECT_EQ(r.charge, 60);
+    EXPECT_EQ(r.flight_path, (std::array<std::int64_t, 3>{0, 900, 10}));
+    EXPECT_EQ(r.label, "FORE");
+    EXPECT_TRUE(r.label_dim);
+    ASSERT_TRUE(r.compass);
+    EXPECT_EQ(r.compass->bearing, -90);
+    EXPECT_EQ(r.compass->elevation, 20);
+    EXPECT_EQ(r.compass->name, "HARBOUR");
+    EXPECT_TRUE(r.compass->in_sight);
     // (The tug's own eye, 300 ahead of its middle.)
     EXPECT_EQ(d.eye().at.y - d.bodies().at(d.bodies().slot_of("tug")).y, 300 * 256);
     ASSERT_TRUE(run.run(20));
@@ -2743,6 +2764,11 @@ TEST_F(lua_mods, a_scene_cuts_to_cockpits_and_sets_what_their_instruments_show) 
     EXPECT_TRUE(said("shields", "'shields' must be two whole numbers"));
     EXPECT_TRUE(said("target", "'target' names \"nobody\""));
     EXPECT_TRUE(said("lamps", "each of 'lamps' must be true or false"));
+    EXPECT_TRUE(said("many", "16 at most, the layouts' technical ceiling"));
+    EXPECT_TRUE(said("compass", "'bearing' must be a whole number from -360 to 360"));
+    EXPECT_TRUE(said("north", "there is nothing called 'north'"));
+    EXPECT_TRUE(said("path", "'flight_path' (the way the body goes, or false) must be three"));
+    EXPECT_TRUE(said("craft", "the game shows no cockpit layouts"));
     EXPECT_TRUE(said("key", "there is nothing called 'colour'"));
     EXPECT_TRUE(said("camera", "a cockpit is wanted"));
     EXPECT_TRUE(said("none", "the scene has no cockpit \"nothing\""));

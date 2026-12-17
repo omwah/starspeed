@@ -2,9 +2,11 @@
 #include "games/common/script/lua_scene3d.h"
 
 #include "games/common/scene3d/scene3d_set.h"
+#include "games/common/screens/cockpit_layout.h"
 #include "games/common/script/lua_store.h"
 
 #include <algorithm>
+#include <cstdint>
 #include <cstdio>
 #include <initializer_list>
 #include <lauxlib.h>
@@ -873,24 +875,82 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
         luaL_checktype(l, 2, LUA_TTABLE);
         only_keys(l, 2,
                   {"speed", "throttle", "hull", "shields", "fuel", "missiles", "gun_wait", "target",
-                   "message", "lamps"},
+                   "target_hull", "message", "lamps", "charge", "flight_path", "label", "label_dim",
+                   "compass"},
                   call);
         const int number = now.scene->cockpit_of(id);
         // (What is not given stays as it was.)
         auto r = *now.scene->readings(number);
-        constexpr std::int64_t most = 1000000;
-        if (const auto v = whole_field(l, 2, "speed", 0, most, call))
+        // (Any whole number a reading holds: the instruments show what is past their ends at them.)
+        constexpr std::int64_t least = INT32_MIN, most = INT32_MAX;
+        if (const auto v = whole_field(l, 2, "speed", least, most, call))
             r.speed = static_cast<int>(*v);
-        if (const auto v = whole_field(l, 2, "throttle", 0, most, call))
+        if (const auto v = whole_field(l, 2, "throttle", least, most, call))
             r.throttle = static_cast<int>(*v);
         if (const auto v = whole_field(l, 2, "hull", 0, 100, call))
             r.hull = static_cast<int>(*v);
-        if (const auto v = whole_field(l, 2, "fuel", 0, most, call))
+        if (const auto v = whole_field(l, 2, "fuel", least, most, call))
             r.fuel = static_cast<int>(*v);
-        if (const auto v = whole_field(l, 2, "missiles", 0, most, call))
+        if (const auto v = whole_field(l, 2, "missiles", least, most, call))
             r.missiles = static_cast<int>(*v);
-        if (const auto v = whole_field(l, 2, "gun_wait", 0, most, call))
+        if (const auto v = whole_field(l, 2, "gun_wait", least, most, call))
             r.gun_wait = static_cast<int>(*v);
+        if (const auto v = whole_field(l, 2, "target_hull", 0, 100, call))
+            r.target_hull = static_cast<int>(*v);
+        if (const auto v = whole_field(l, 2, "charge", 0, 100, call))
+            r.charge = static_cast<int>(*v);
+        if (const int going = field(l, 2, "flight_path");
+            going == LUA_TBOOLEAN && !lua_toboolean(l, -1))
+            r.flight_path.reset();
+        else if (going != LUA_TNIL)
+            r.flight_path = three_at(l, -1, scene3d::ceilings::place, call,
+                                     "'flight_path' (the way the body goes, or false)");
+        lua_pop(l, 1);
+        if (const int named = field(l, 2, "label");
+            named == LUA_TBOOLEAN && !lua_toboolean(l, -1)) {
+            r.label.clear();
+            lua_pop(l, 1);
+        } else {
+            lua_pop(l, 1);
+            if (const auto words = string_field(l, 2, "label", call)) {
+                if (words->size() > scene3d::ceilings::message)
+                    return luaL_error(l,
+                                      "%s: 'label' has more than %d letters (a technical "
+                                      "ceiling)",
+                                      call, static_cast<int>(scene3d::ceilings::message));
+                r.label = *words;
+            }
+        }
+        if (const auto dim = flag_field(l, 2, "label_dim", call))
+            r.label_dim = *dim;
+        if (const int compass = field(l, 2, "compass");
+            compass == LUA_TBOOLEAN && !lua_toboolean(l, -1)) {
+            r.compass.reset();
+            lua_pop(l, 1);
+        } else if (compass == LUA_TTABLE) {
+            constexpr const char* what = "s.readings: compass";
+            const int at = lua_gettop(l);
+            only_keys(l, at, {"bearing", "elevation", "name", "in_sight"}, what);
+            scene3d::cockpit_readings::compass_place c;
+            c.bearing =
+                static_cast<int>(whole_field(l, at, "bearing", -360, 360, what).value_or(0));
+            c.elevation =
+                static_cast<int>(whole_field(l, at, "elevation", -90, 90, what).value_or(0));
+            c.name = string_field(l, at, "name", what).value_or("");
+            if (c.name.size() > scene3d::ceilings::message)
+                return luaL_error(l, "%s: 'name' has more than %d letters (a technical ceiling)",
+                                  what, static_cast<int>(scene3d::ceilings::message));
+            c.in_sight = flag_field(l, at, "in_sight", what).value_or(false);
+            lua_pop(l, 1);
+            r.compass = std::move(c);
+        } else {
+            lua_pop(l, 1);
+            if (compass != LUA_TNIL)
+                return luaL_error(l,
+                                  "%s: 'compass' must be a table {bearing, elevation, name, "
+                                  "in_sight}, or false for none",
+                                  call);
+        }
         if (field(l, 2, "shields") != LUA_TNIL) {
             if (!lua_istable(l, -1) || lua_rawlen(l, -1) != 2)
                 return luaL_error(l,
@@ -938,11 +998,11 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
             r.lamps.reset();
         } else if (lamps == LUA_TTABLE) {
             const auto count = lua_rawlen(l, -1);
-            if (count > 16)
+            if (count > screens::cockpit_indicator::most)
                 return luaL_error(l,
-                                  "%s: 'lamps' is a list of a layout's lamps (16 at most), each "
-                                  "true or false",
-                                  call);
+                                  "%s: 'lamps' is a list of a layout's lamps (%d at most, the "
+                                  "layouts' technical ceiling), each true or false",
+                                  call, static_cast<int>(screens::cockpit_indicator::most));
             std::vector<bool> lit;
             for (lua_Unsigned i = 1; i <= count; ++i) {
                 lua_rawgeti(l, -1, static_cast<lua_Integer>(i));

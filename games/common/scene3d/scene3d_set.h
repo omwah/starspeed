@@ -90,10 +90,11 @@ struct camera_record {
 struct cockpit_record {
     std::string id;
     std::string of; ///< the body looked out of
-    /// Its cockpit: the game's own (`layouts/cockpit.json` and the cockpit's picture), one of the
-    /// pack's `layouts/cockpits/<name>.json` (with `picture`, a picture of `pictures/`), or none:
-    /// the plain view.
-    enum class layout_kind { none, ship, named };
+    /// Its cockpit: the game's own (`layouts/cockpit.json` and the cockpit's picture), a craft's
+    /// panel of the game's cockpit layout (its `crafts` record of the kind `craft`, or the
+    /// missile's), one of the pack's `layouts/cockpits/<name>.json` (with `picture`, a picture of
+    /// `pictures/`), or none: the plain view.
+    enum class layout_kind { none, ship, craft, named };
     layout_kind layout = layout_kind::none;
     std::string layout_name; ///< `named`'s
     std::string picture;     ///< `named`'s (empty: a panel all black)
@@ -104,6 +105,9 @@ struct cockpit_record {
     std::optional<hud_kind> hud;
     int window = -1; ///< a window of the layout's `windows` the view looks out of (-1: the eye)
     int fov = 0;     ///< degrees across, 20 to 120 (0: the layout's focal length)
+    /// For `craft`: the kind of craft, a number of the game's `launch_types` from 0, whose
+    /// `crafts` record of the layout gives the panel (-1: the missile's panel).
+    int craft = -1;
     /// The ship the panel's lights, bars and dials show: a copy of the player's as it is, or a new
     /// one's fitting.
     bool new_ship = false;
@@ -125,7 +129,25 @@ struct cockpit_readings {
     int missiles = 0;                          ///< carried
     int gun_wait = 0;                          ///< the gun's meter
     std::string target;  ///< a body of the scene marked as the chosen target (empty: none)
+    int target_hull = 100; ///< per cent: the target's hull bar
     std::string message; ///< the line under the view
+    int charge = 0;      ///< per cent: a craft's blasters' charge
+    /// The way the body goes, in the world's axes, for the flight path marker (none: no marker).
+    std::optional<std::array<std::int64_t, 3>> flight_path;
+    /// The word that names the view, in the window's corner (empty: none), and whether it is dim
+    /// (as the forward view's is).
+    std::string label;
+    bool label_dim = false;
+    /// What the compass shows: a place chosen, its bearing round to the right of the nose and its
+    /// elevation above the level, in whole degrees, its name and whether the nose is on it (none:
+    /// no place chosen).
+    struct compass_place {
+        int bearing = 0, elevation = 0;
+        std::string name;
+        bool in_sight = false;
+        friend bool operator==(const compass_place&, const compass_place&) = default;
+    };
+    std::optional<compass_place> compass;
     /// The layout's lamps in order, each lit or not (none given: as a fight has them, the lamp of
     /// the window looked out of).
     std::optional<std::vector<bool>> lamps;

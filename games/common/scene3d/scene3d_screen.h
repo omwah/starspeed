@@ -58,6 +58,10 @@ private:
     std::map<std::string, int, std::less<>> places_;
 };
 
+/// The plain view's places in `layout`'s space: the original games' (320 by 200) taken across and
+/// down to the space, so that the view and its lines fill the picture as they fill the original's.
+screens::cockpit_layout::plain_place cockpit_plain_place(const screens::cockpit_layout& layout);
+
 class screen final : public ui::screen {
 public:
     struct assets {
@@ -99,6 +103,17 @@ public:
             flight::radar::tables radar;
             int pace_percent = 100;
             std::shared_ptr<const flight::flight_math> math;
+            /// The craft's panels: the missile's, and each of the cockpit layout's `crafts`
+            /// records' own panel and frame (in its order; null: none), all the size of the
+            /// layout's space; the colours 0 to 191 the cockpit is shown in (none: the ships');
+            /// and the table of the ship's bars that go dark on a craft's panel.
+            std::shared_ptr<const content::image> missile_panel;
+            struct craft_pictures {
+                std::shared_ptr<const content::image> panel, frame;
+            };
+            std::vector<craft_pictures> crafts;
+            std::optional<content::palette> colours;
+            std::array<std::uint8_t, 29> gauge_bars{};
         } cockpit;
     };
     explicit screen(assets a);
@@ -147,6 +162,21 @@ private:
                           const cockpit_readings& readings, const screens::cockpit_layout& layout,
                           int eye, const space3d::view_window& window,
                           const present::view3d& view3d, const combat::ship_model* ship);
+    /// What a craft's view has over it: the frame, the sight, the radar and the view's word.
+    void draw_craft_hud(ui::screen_context& ctx, const cockpit_record& cockpit,
+                        const cockpit_readings& readings, int eye,
+                        const space3d::view_window& window, const combat::ship_model* ship);
+    /// The target turning in the display of the cockpit's panel, drawn into `target`.
+    void draw_target_display(const screens::cockpit_layout& layout, int target,
+                             present::paint_target paint);
+    /// The word that names the view, at (`x`, `y`), as the readings say, in `layout`'s colours and
+    /// font.
+    void draw_view_label(ui::screen_context& ctx, const screens::cockpit_layout& layout,
+                         const cockpit_readings& readings, int x, int y);
+    /// The place of the craft's panel a cockpit of `layout` "craft" is flown from, and its own
+    /// pictures (null: the missile's).
+    const screens::cockpit_layout::missile_place& craft_place(const cockpit_record& cockpit) const;
+    const assets::cockpit_art::craft_pictures* craft_art(const cockpit_record& cockpit) const;
 
     assets assets_;
     std::string name_;
@@ -173,6 +203,7 @@ private:
     std::array<std::shared_ptr<const combat::ship_model>, 2> ships_;
     std::array<bool, 2> ships_asked_{};
     int frames_ = 0; ///< frames of the cockpit's clock (the sight's)
+    std::uint16_t target_spin_ = 0; ///< how far the target in the display has turned
 };
 
 } // namespace starspeed::games::scene3d

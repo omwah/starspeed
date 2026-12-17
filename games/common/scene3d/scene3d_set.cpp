@@ -134,7 +134,8 @@ public:
                  const std::set<std::string, std::less<>>* bodies) {
         if (!one.is_object())
             return in_.fail(where, "a cockpit is an object");
-        if (!in_.keys(one, {"of", "layout", "picture", "hud", "window", "fov", "ship"}, where))
+        if (!in_.keys(one, {"of", "layout", "picture", "hud", "window", "fov", "ship", "craft"},
+                      where))
             return false;
         const auto of = one.find("of");
         if (of == one.end())
@@ -148,13 +149,15 @@ public:
             if (named == "ship") {
                 c.layout = cockpit_record::layout_kind::ship;
             } else if (named == "craft") {
-                return in_.fail(where, "'layout' \"craft\" " + std::string(not_yet));
-            } else if (scene_name(named)) {
+                c.layout = cockpit_record::layout_kind::craft;
+            } else if (sequence::plain_name(named)) {
                 c.layout = cockpit_record::layout_kind::named;
                 c.layout_name = named;
             } else {
-                return in_.fail(where, "'layout' must be \"ship\" (the game's cockpit) or the "
-                                       "name of a layout of layouts/cockpits/");
+                return in_.fail(where, "'layout' must be \"ship\" (the game's cockpit), \"craft\" "
+                                       "(a craft's panel) or the name of a file of "
+                                       "layouts/cockpits/ (letters, digits, '.', '-' and '_', "
+                                       "up to 64)");
             }
         }
         if (const auto picture = one.find("picture"); picture != one.end()) {
@@ -185,6 +188,12 @@ public:
             return false;
         if (one.contains("window") && c.layout == cockpit_record::layout_kind::none)
             return in_.fail(where, "'window' is a window of a layout, which the cockpit has not");
+        if (one.contains("window") && c.layout == cockpit_record::layout_kind::craft)
+            return in_.fail(where, "'window' is a window of the ship: a craft has none");
+        if (!in_.number(one, "craft", 0, 7, c.craft, where))
+            return false;
+        if (one.contains("craft") && c.layout != cockpit_record::layout_kind::craft)
+            return in_.fail(where, "'craft' is the kind of craft of 'layout' \"craft\"");
         if (!in_.number(one, "fov", 20, 120, c.fov, where))
             return false;
         if (const auto ship = one.find("ship"); ship != one.end()) {

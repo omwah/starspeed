@@ -132,12 +132,20 @@ is what the cockpit's `hud` says:
 - `"layout"`: the cockpit's layout, as a fight has it: its picture, with the view in its window, and its instruments,
   driven by the script's readings (below): the speed slider and its throttle tick, the gun's meter, the missiles, the
   fuel, the bars and the gauges (those of the hull and the shields from the readings, the others from the ship), the
-  lights of the panel (from the ship), the lamps, the sight, the mark on the target (or the bracket, in a layout with
-  no mark of its own), the radar (the scene's bodies, as a fight's radar marks them), the gauges' plates and the line
-  under the view;
+  lights of the panel (from the ship), the lamps, the compass, the flight path marker, the sight, the mark on the
+  target (or the bracket, in a layout with no mark of its own), the target turning in the display and the bar of its
+  hull, the radar (the scene's bodies, as a fight's radar marks them, the target boxed as the layout's mark says), the
+  gauges' plates, the line under the view and the word that names the view. A craft's cockpit (`layout` `"craft"`)
+  is its panel as a fight has it when the craft is flown: the view across the top, the panel under it with the
+  craft's hull, speed and blasters' charge as pieces risen, the ship's bars gone dark as its systems are, the radar,
+  the craft's frame over the view, the sight and the view's word;
 - `"plain"`: the plain view of a fight with no cockpit picture: the view at the top left, its sight, and under it the
-  lines `SPEED n  HULL n%` and the message, in the layout's message colour (the game's cockpit layout's places);
+  lines `SPEED n  HULL n%` and the message, in the layout's message colour. Its places are the original games' (a
+  view of 320 by 150 in a space of 320 by 200) taken across and down to the layout's space;
 - `"none"`: the view alone, filling the whole picture.
+
+A cockpit with a layout uses that layout whatever its `hud`: its focal length, its plain view, the colours of its sight
+and its lines.
 
 | Call | What it does |
 |---|---|
@@ -146,7 +154,8 @@ is what the cockpit's `hud` says:
 | `s.view(cockpit)`, `s.view(cockpit, {hud = h})` | cuts to the cockpit: from this tick on the picture is its view; `hud` (`"layout"`, `"plain"` or `"none"`) in place of the cockpit's own for this shot. A cockpit is always cut to (`blend` and `ease` are refused) |
 | `s.readings(cockpit, {...})` | what its instruments show, from this tick on; each call changes what it gives and keeps the rest |
 
-The readings, all whole numbers, and nothing of them read from the game's ship:
+The readings, nothing of them read from the game's ship (the numbers whole, any a 32-bit number holds where no range
+is given: an instrument shows what is past its ends at them):
 
 | Key | Meaning | Before it is given |
 |---|---|---|
@@ -157,9 +166,15 @@ The readings, all whole numbers, and nothing of them read from the game's ship:
 | `fuel` | the tank, 500 full | 500 |
 | `missiles` | carried, as the crosses show them | 0 |
 | `gun_wait` | the gun's meter: what it has still to wait | 0 |
-| `target` | a body (a handle or an id) marked as the chosen target, and boxed on the radar; `false`: none | none |
+| `target` | a body (a handle or an id) marked as the chosen target, turning in the display and boxed on the radar; `false`: none | none |
+| `target_hull` | per cent, 0 to 100: the bar of the target's hull | 100 |
 | `message` | the line under the view | none |
-| `lamps` | the layout's lamps in order, each `true` or `false`; `false`: as a fight has them (the lamp of the window looked out of) | as a fight has them |
+| `lamps` | the layout's lamps in order (16 at most, the layouts' technical ceiling), each `true` or `false`; `false`: as a fight has them (the lamp of the window looked out of) | as a fight has them |
+| `flight_path` | `{x, y, z}`, the way the body goes in the world's axes (only the way counts): the flight path marker, in a layout that has one; `false`: none | none |
+| `compass` | `{bearing, elevation, name, in_sight}`: a place chosen, `bearing` whole degrees round to the right of the nose (-360 to 360), `elevation` above the level (-90 to 90), its `name` on the compass's plate, `in_sight` the lamp of the nose on it; `false`: none chosen. A compass dial shows it where its part is fitted and working | none |
+| `label` | the word that names the view, in the window's corner (the layout's `view_label` place, colour and font); `false`: none | none |
+| `label_dim` | `true`: the word dim, as the forward view's is | `false` |
+| `charge` | per cent, 0 to 100: a craft's blasters' charge | 0 |
 
 The panel's lights, and the bars and gauges the readings do not give, show the cockpit's `ship`: a copy of the
 player's ship as it is when the scene begins, or a new ship's fitting.
@@ -311,6 +326,7 @@ A cockpit:
   "seat":   {"of": "tug", "layout": "ship"},
   "aft":    {"of": "tug", "layout": "ship", "window": 2, "hud": "none"},
   "raider": {"of": "raider1", "layout": "raider", "picture": "raider_cockpit"},
+  "hornet": {"of": "hornet1", "layout": "craft", "craft": 2},
   "bare":   {"of": "raider2", "hud": "plain"}
 }
 ```
@@ -318,22 +334,23 @@ A cockpit:
 | Key | Meaning | Default |
 |---|---|---|
 | `of` | the body looked out of | needed |
-| `layout` | `"ship"`: the game's cockpit (`layouts/cockpit.json` and its cockpit picture); a name: the pack's `layouts/cockpits/<name>.json`, a file of the [cockpit layout](layouts-cockpit.md)'s keys, laid out in the same space as the game's cockpit; left out: none | none |
+| `layout` | `"ship"`: the game's cockpit (`layouts/cockpit.json` and its cockpit picture); `"craft"`: a craft's panel of the game's cockpit layout (below); another name: the pack's `layouts/cockpits/<name>.json` (letters, digits, `.`, `-` and `_`, up to 64), a file of the [cockpit layout](layouts-cockpit.md)'s keys, laid out in the same space as the game's cockpit; left out: none. `ship` and `craft` are words of their own here: a file `layouts/cockpits/ship.json` or `craft.json` is not named by them | none |
+| `craft` | with `"craft"`: the kind of craft, a number of the game's `launch_types` from 0, whose record of the layout's `crafts` gives its panel, frame and places; left out, or a kind with no record: the missile's panel and places | the missile's |
 | `picture` | with a named layout: its picture, a picture of `pictures/` the size of the layout's space | none (the panel is black) |
 | `hud` | `"layout"` (with a layout only), `"plain"` or `"none"`, as above | `"layout"` with a layout, `"none"` without |
-| `window` | with a layout: one of its `windows` (0 to 7) to look out of, from its place and turned its way | the eye |
+| `window` | with a layout of the ship: one of its `windows` (0 to 7) to look out of, from its place and turned its way | the eye |
 | `fov` | the view's field across, 20 to 120 degrees | the layout's focal length (the game's, without a layout) |
 | `ship` | what the panel's lights, bars and gauges show: `"current"`, a copy of the player's ship, or `"new"`, a new ship's fitting | `"current"` |
 
 A cockpit is refused, naming it, where it is of a body the scene has not, where the game has no cockpit picture (for
-`"ship"`) or no such layout file or picture, where the layout's space or the picture's size is not the game's cockpit's,
+`"ship"`), no missile's panel nor a panel of the craft's own (for `"craft"`), or no such layout file or picture, where the layout's space or the picture's size is not the game's cockpit's,
 or where the layout has no such window.
 
 Each body's model is looked for when the scene begins (a set or a mesh the game does not have stops the scene from
 being played, and the error stream says which). The file is refused, naming the place, for anything it does not know
 or that is out of range. What later versions read is refused with words that say it is not read yet: `system` (a
 scene set in a star system, and its bodies, `sys.*`, named by a camera), `boxes` (words and choices), a body's `kind`
-`"scenery"` or `"sky"`, `species` or `launch_type`, and a cockpit's `layout` `"craft"` (a craft's own panel). What is the script's to say
+`"scenery"` or `"sky"`, `species` or `launch_type`. What is the script's to say
 (`timeline`, `choices`, `on_skip`, `length`, `skip`, `music`, `music_after`) is refused too.
 
 ## No limits but technical ceilings
@@ -353,7 +370,8 @@ or script cannot run the program out of memory or out of its numbers' range; eac
 | sounds that loop playing at once | 4096 (a sound whose cue loops counts until it is stopped or the scene ends; one that does not loop ends by itself and is not counted, nor is a name with no sound: told from the game's `cues.json`, the same with the sound off) |
 | cameras of one scene | 4096 |
 | cockpits of one scene | 4096 |
-| the letters of a cockpit's message | 4000 |
+| the letters of a cockpit's message, its view's word and its compass's name | 4000 |
+| a cockpit's lamps | 16 (the cockpit layouts') |
 | a place, each axis | 4194304 whole units either way (the wide world's range); a body with a velocity stops at the edge |
 | the ticks of one wait, one motion, one blend or one shake | 2147483647 |
 | the instructions run from one wait to the next | ten million (the sandbox's, for each call) |

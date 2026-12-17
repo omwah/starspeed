@@ -171,6 +171,23 @@ std::unique_ptr<ui::screen> campaign::make_scene3d(std::shared_ptr<scene3d::scen
     setup.look_of_cockpit =
         [this, panel_of](const scene3d::cockpit_record& c) -> core::result<scene3d::cockpit_look> {
         scene3d::cockpit_look look;
+        if (c.layout == scene3d::cockpit_record::layout_kind::craft) {
+            // (A craft is looked out of from its middle, over its own panel or the missile's.)
+            const auto layout = cockpit_layout_in_use();
+            if (const auto* own = layout.craft_of(c.craft);
+                c.craft >= 0 && own && !own->panel.empty() && content_->picture(own->panel))
+                return look;
+            if (!fights_part().missile_panel && !fights_part().bracket_picture_name.empty())
+                fights_part().missile_panel = content_->picture(fights_part().bracket_picture_name);
+            if (!fights_part().missile_panel)
+                return core::fail(core::errc::not_found,
+                                  "'layout' \"craft\" is a craft's panel, and the game has no "
+                                  "missile's panel" +
+                                      (c.craft >= 0 ? " nor a panel of its own for craft " +
+                                                          std::to_string(c.craft)
+                                                    : std::string()));
+            return look;
+        }
         if (c.layout == scene3d::cockpit_record::layout_kind::none) {
             const auto eye = cockpit_layout_in_use().eye;
             look.eye = {eye.x, eye.y, eye.z};
@@ -251,6 +268,28 @@ std::unique_ptr<ui::screen> campaign::make_scene3d(std::shared_ptr<scene3d::scen
     a.cockpit.radar = fights_part().radar_tables;
     a.cockpit.pace_percent = data().fight_world.pace_percent;
     a.cockpit.math = fights_part().flight_math;
+    // The craft's panels (a picture not the size of the cockpit's space is not used).
+    {
+        const auto layout = cockpit_layout_in_use();
+        const auto fits = [&](std::shared_ptr<const content::image> picture) {
+            return picture && picture->width == layout.space.width &&
+                           picture->height == layout.space.height
+                       ? picture
+                       : nullptr;
+        };
+        if (!fights_part().missile_panel && !fights_part().bracket_picture_name.empty())
+            fights_part().missile_panel = content_->picture(fights_part().bracket_picture_name);
+        a.cockpit.missile_panel = fits(fights_part().missile_panel);
+        for (const auto& craft : layout.crafts)
+            a.cockpit.crafts.push_back(
+                {craft.panel.empty() ? nullptr : fits(content_->picture(craft.panel)),
+                 craft.frame.empty() ? nullptr : fits(content_->picture(craft.frame))});
+        if (!fights_part().cockpit)
+            fights_part().cockpit = load_cockpit();
+        if (fights_part().cockpit && fights_part().cockpit->pal)
+            a.cockpit.colours = *fights_part().cockpit->pal;
+        a.cockpit.gauge_bars = ship_part().gauge_bars;
+    }
     return std::make_unique<scene3d::screen>(std::move(a));
 }
 

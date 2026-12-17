@@ -6,6 +6,7 @@
 #include "games/common/screens/cinematic_camera.h"
 #include "games/common/screens/cockpit_instruments.h"
 #include "games/common/screens/fight_view_wide.h"
+#include "games/common/space3d/object_renderer.h"
 #include "render/renderer.h"
 
 #include <algorithm>
@@ -72,6 +73,18 @@ model_finder model_table::finder() {
     return [this](std::string_view set, std::string_view entry) { return find(set, entry); };
 }
 
+screens::cockpit_layout::plain_place cockpit_plain_place(const screens::cockpit_layout& layout) {
+    auto p = layout.plain;
+    const int w = layout.space.width, h = layout.space.height;
+    if ((w == 320 && h == 200) || w <= 0 || h <= 0)
+        return p;
+    p.view_w = p.view_w * w / 320, p.text_x = p.text_x * w / 320;
+    p.view_h = p.view_h * h / 200, p.banner_y = p.banner_y * h / 200;
+    for (auto& line : p.lines)
+        line = line * h / 200;
+    return p;
+}
+
 // ---- the screen -----------------------------------------------------------------------------------
 
 namespace {
@@ -99,6 +112,20 @@ instead_of(const cockpit_readings& readings, const screens::cockpit_layout& layo
             lamps.push_back(layout.indicators[static_cast<std::size_t>(i)].index == window ? 1 : 0);
     instead.lamps = std::move(lamps);
     return instead;
+}
+
+/// What the compass of a cockpit's readings shows, in the compass dial's units.
+screens::compass_reading compass_of(const cockpit_readings& readings) {
+    screens::compass_reading out;
+    if (!readings.compass)
+        return out;
+    const auto& c = *readings.compass;
+    out.chosen = true;
+    out.bearing = ((c.bearing % 360 + 360) % 360) * 65536 / 360;
+    out.elevation = std::clamp(c.elevation, -90, 90) * 16384 / 90;
+    out.in_sight = c.in_sight;
+    out.name = c.name;
+    return out;
 }
 
 } // namespace
@@ -263,6 +290,7 @@ ui::screen_action screen::update(ui::screen_context& ctx) {
     const bool frame = scene.tick() % 4 == 0;
     if (frame)
         ++frames_;
+    target_spin_ = static_cast<std::uint16_t>(target_spin_ + 0x80);
     for (auto& [number, made] : panels_)
         if (made && made->panel) {
             made->panel->tick();
@@ -288,7 +316,8 @@ screen::cockpit_panel_of* screen::panel_of(int cockpit, const content::palette& 
         return at->second ? &*at->second : nullptr;
     auto& made = panels_[cockpit];
     const auto* record = assets_.scene->cockpit(cockpit);
-    if (!record || record->layout == cockpit_record::layout_kind::none || !assets_.cockpit.panel)
+    if (!record || record->layout == cockpit_record::layout_kind::none ||
+        record->layout == cockpit_record::layout_kind::craft || !assets_.cockpit.panel)
         return nullptr;
     auto art = assets_.cockpit.panel(*record);
     if (!art || art->layout.space.width != assets_.layout.space.width ||
@@ -316,6 +345,109 @@ int screen::cockpit_focal(const cockpit_record& cockpit, const screens::cockpit_
                             layout.window.w);
 }
 
+const screens::cockpit_layout::missile_place&
+screen::craft_place(const cockpit_record& cockpit) const {
+    const auto* own = assets_.layout.craft_of(cockpit.craft);
+    return own && cockpit.craft >= 0 ? own->place : assets_.layout.missile;
+}
+
+const screen::assets::cockpit_art::craft_pictures*
+screen::craft_art(const cockpit_record& cockpit) const {
+    const auto& crafts = assets_.layout.crafts;
+    for (std::size_t i = 0; i < crafts.size() && i < assets_.cockpit.crafts.size(); ++i)
+        if (cockpit.craft >= 0 && crafts[i].craft == cockpit.craft)
+            return &assets_.cockpit.crafts[i];
+    return nullptr;
+}
+
+void screen::draw_target_display(const screens::cockpit_layout& layout, int target,
+                                 present::paint_target paint) {
+    auto& fight = assets_.scene->bodies().fight();
+    if (!fight.world_ref().env().math)
+        return;
+    const auto shown = screens::show_target_wide(fight, target, target_spin_);
+    const auto* catalog = view_.assets().catalog_of(shown.model);
+    const std::size_t object = shown.model & 0x7F;
+    if (!catalog || object >= catalog->objects.size() || catalog->objects[object].detail.empty())
+        return;
+    // The display looks down on the target from a slant, as the cockpit's does.
+    const auto& d = layout.display;
+    present::view3d display;
+    display.colours = &colours_;
+    display.wide_pixels = layout.square_models;
+    display.camera = space3d::rotation_zyx(*assets_.trig, 0, 0x1000, 0);
+    display.window = {d.x,
+                      d.y,
+                      d.x + d.w - 1,
+                      d.y + d.h - 1,
+                      d.x + (d.w - 1) / 2,
+                      d.y + d.h / 2,
+                      layout.display_focal};
+    auto model = present::object_of(*catalog, object);
+    model.y = shown.y, model.z = shown.z;
+    model.orientation = space3d::object_orientation(*assets_.trig, shown.heading, 0, 0);
+    model.animation = shown.animation;
+    model.lit = shown.lit;
+    painter_->begin(display, paint);
+    painter_->draw(model);
+    painter_->end();
+}
+
+void screen::draw_view_label(ui::screen_context& ctx, const screens::cockpit_layout& l,
+                             const cockpit_readings& readings, int x, int y) {
+    if (readings.label.empty())
+        return;
+    const int colour = l.view_label.colour >= 0 ? l.view_label.colour : l.message.colour;
+    int shown = colour;
+    if (readings.label_dim)
+        shown = l.view_label.dim_colour >= 0
+                    ? l.view_label.dim_colour
+                    : screens::nearest_darker_entry(ctx.renderer.palette(), colour, l.glow_first,
+                                                    l.glow_first + flight::palette_cycle::length,
+                                                    l.blink);
+    render::text_style st;
+    st.fg = static_cast<std::uint8_t>(shown);
+    const auto& small = ctx.cockpit_font ? *ctx.cockpit_font : ctx.font;
+    ctx.renderer.draw_text({}, l.view_label.font == 1 ? ctx.font : small, st, x, y, readings.label);
+}
+
+void screen::draw_craft_hud(ui::screen_context& ctx, const cockpit_record& cockpit,
+                            const cockpit_readings& readings, int eye,
+                            const space3d::view_window& window, const combat::ship_model* ship) {
+    auto& r = ctx.renderer;
+    auto& fight = assets_.scene->bodies().fight();
+    const auto& l = assets_.layout;
+    const auto& place = craft_place(cockpit);
+    const int w = window.right + 1, h = window.bottom + 1;
+    // The frame of a craft that has one (a canopy's struts) is over the view.
+    if (const auto* art = craft_art(cockpit); art && art->frame)
+        r.draw_sprite({}, 0, 0, *art->frame);
+    screens::draw_sight(r, {}, (w + 1) / 2, (h + 1) / 2, false, frames_, l.sight_colour);
+    if (place.show_radar) {
+        flight::radar radar(screens::with_layout_ranges(l, assets_.cockpit.radar));
+        radar.set_pace(assets_.cockpit.pace_percent);
+        radar.set_field(screens::radar_drawing_w(l), screens::radar_drawing_h(l));
+        if (ship)
+            radar.set_reach(ship->radar_reach());
+        screens::radar_field field(r, place.radar_x, place.radar_y, radar.field_width(),
+                                   radar.field_height(),
+                                   place.radar_w > 0 ? place.radar_w : radar.field_width(),
+                                   place.radar_h > 0 ? place.radar_h : radar.field_height());
+        radar.draw_rings(field);
+        if (assets_.cockpit.math) {
+            auto marks = view_.radar_marks(fight, eye, -1, radar, &l);
+            std::stable_partition(marks.begin(), marks.end(),
+                                  [](const auto& c) { return c.box_colour < 0; });
+            const auto camera = fight.projection(eye);
+            for (const auto& c : marks)
+                radar.draw_contact_wide(field, *assets_.cockpit.math, camera, c);
+        }
+    }
+    // (As far from the corner as the cockpit's is from its window's.)
+    draw_view_label(ctx, l, readings, screens::view_label_x(l) - l.window.x,
+                    screens::view_label_y(l) - l.window.y);
+}
+
 void screen::draw_cockpit_hud(ui::screen_context& ctx, const cockpit_record& cockpit,
                               const cockpit_readings& readings,
                               const screens::cockpit_layout& layout, int eye,
@@ -332,7 +464,7 @@ void screen::draw_cockpit_hud(ui::screen_context& ctx, const cockpit_record& coc
     if (hud == cockpit_record::hud_kind::plain) {
         // The plain view's sight in its middle, and its lines under it.
         screens::draw_sight(r, {}, w / 2, h / 2, false, frames_, layout.sight_colour);
-        const auto& p = layout.plain;
+        const auto p = cockpit_plain_place(layout);
         r.draw_text({}, ctx.font, lettering, p.text_x, p.view_h + p.lines[0],
                     "SPEED " + std::to_string(readings.speed) + "  HULL " +
                         std::to_string(readings.hull.value_or(100)) + "%");
@@ -351,6 +483,17 @@ void screen::draw_cockpit_hud(ui::screen_context& ctx, const cockpit_record& coc
         screens::draw_sight(r, {}, window.left + (w + 1) / 2, window.top + (h + 1) / 2, false,
                             frames_, layout.sight_colour);
     };
+    // (The flight path marker is first: the target's mark and the sight are over it.)
+    if (const auto& going = readings.flight_path; going && layout.flight_path.shown) {
+        const auto v = flight::camera_vector(
+            fight.view_projection(eye), static_cast<std::int32_t>((*going)[0]),
+            static_cast<std::int32_t>((*going)[1]), static_cast<std::int32_t>((*going)[2]));
+        screens::draw_flight_path(r, in_view,
+                                  screens::place_flight_path(v, w, h, window.focal,
+                                                             layout.square_models,
+                                                             layout.flight_path.inset),
+                                  layout.flight_path);
+    }
     const auto& mark = layout.target_mark;
     if (!mark.shown)
         sight();
@@ -385,6 +528,10 @@ void screen::draw_cockpit_hud(ui::screen_context& ctx, const cockpit_record& coc
     }
     if (mark.shown)
         sight();
+    // The target's hull, as a bar over the radar and the display.
+    if (target >= 0)
+        screens::draw_hull_bar(r, 100, 2 * (100 - std::clamp(readings.target_hull, 0, 100)),
+                               layout.hull_bar);
     // The radar: the scene's bodies, as a fight's radar marks them, from the body's own axes.
     flight::radar radar(screens::with_layout_ranges(layout, assets_.cockpit.radar));
     radar.set_pace(assets_.cockpit.pace_percent);
@@ -395,7 +542,7 @@ void screen::draw_cockpit_hud(ui::screen_context& ctx, const cockpit_record& coc
                                radar.field_height(), layout.radar.w, layout.radar.h);
     radar.draw_rings(field);
     if (assets_.cockpit.math) {
-        auto marks = view_.radar_marks(fight, eye, target, radar);
+        auto marks = view_.radar_marks(fight, eye, target, radar, &layout);
         std::stable_partition(marks.begin(), marks.end(),
                               [](const auto& c) { return c.box_colour < 0; });
         const auto camera = fight.projection(eye);
@@ -405,7 +552,9 @@ void screen::draw_cockpit_hud(ui::screen_context& ctx, const cockpit_record& coc
     // The dials' plates: a gauge's words for its reading, a compass's idle words.
     if (layout.dial_count > 0) {
         const auto instead = instead_of(readings, layout, cockpit.window);
-        const auto states = screens::dial_states(layout, ship, readings.fuel, readings.speed, {});
+        const auto compass = compass_of(readings);
+        const auto states =
+            screens::dial_states(layout, ship, readings.fuel, readings.speed, compass);
         for (int i = 0; i < layout.dial_count; ++i) {
             const auto& d = layout.dials[static_cast<std::size_t>(i)];
             auto state = states[static_cast<std::size_t>(i)];
@@ -414,15 +563,16 @@ void screen::draw_cockpit_hud(ui::screen_context& ctx, const cockpit_record& coc
             if (!d.plate.has || !state.fitted)
                 continue;
             const bool gauge = d.what != screens::cockpit_dial::kind::compass;
-            const std::string words =
-                gauge ? screens::gauge_plate_words(d, state.reading) : std::string(d.idle_words());
+            const std::string words = gauge ? screens::gauge_plate_words(d, state.reading)
+                                      : compass.chosen ? compass.name
+                                                       : std::string(d.idle_words());
             if (words.empty())
                 continue;
             render::text_style st;
             st.fg = gauge && d.plate.warn_at >= 0 && state.reading <= d.plate.warn_at
                         ? d.plate.warn_colour
-                    : gauge ? d.plate.colour
-                            : d.plate.dim_colour;
+                    : gauge || compass.chosen ? d.plate.colour
+                                              : d.plate.dim_colour;
             const int x =
                 d.plate.centred ? (d.plate.w - r.text_width(small, words)) / 2 : d.plate.text.x;
             r.draw_text({}, small, st, d.plate.at.x + x, d.plate.at.y + d.plate.text.y, words);
@@ -435,6 +585,8 @@ void screen::draw_cockpit_hud(ui::screen_context& ctx, const cockpit_record& coc
                     layout.message.text_x + (layout.message.clear.w - width) / 2,
                     layout.message.text_y, readings.message);
     }
+    draw_view_label(ctx, layout, readings, screens::view_label_x(layout),
+                    screens::view_label_y(layout));
 }
 
 void screen::draw(ui::screen_context& ctx) {
@@ -454,11 +606,17 @@ void screen::draw(ui::screen_context& ctx) {
     const auto* record = scene.cockpit(cockpit);
     const auto hud = scene.shown_hud();
     const int eye = record ? scene.cockpit_body() : 0;
-    cockpit_panel_of* panel = record && eye >= 0 && hud == cockpit_record::hud_kind::layout
-                                  ? panel_of(cockpit, colours)
-                                  : nullptr;
+    // (A cockpit with a layout has it whatever is over its view: its focal length, its plain
+    // view and its colours of the sight and the lines are its own.)
+    cockpit_panel_of* made = record && eye >= 0 ? panel_of(cockpit, colours) : nullptr;
+    cockpit_panel_of* panel = hud == cockpit_record::hud_kind::layout ? made : nullptr;
+    // (A craft's panel is shown in the cockpit's colours, as a fight shows it.)
+    const bool craft = record && eye >= 0 && hud == cockpit_record::hud_kind::layout &&
+                       record->layout == cockpit_record::layout_kind::craft;
     if (panel)
         colours = panel->colours;
+    else if (craft && assets_.cockpit.colours)
+        std::copy_n(assets_.cockpit.colours->colors.begin(), 192, colours.colors.begin());
     r.set_palette(0, std::span<const content::rgb>(colours.colors.data(), 256));
     // (The painter's table of catalogues grows as the script names sets.)
     screens::wide_view_assets view;
@@ -467,8 +625,13 @@ void screen::draw(ui::screen_context& ctx) {
     view.presentation = assets_.presentation;
     view_.set_assets(std::move(view));
     view_.apply_sky_colours(r);
-    if (panel)
+    if (panel) {
         panel->panel->apply_colours(r);
+        if (const auto& f = panel->panel->layout().flight_path; f.shown && f.has_rgb) {
+            const content::rgb colour{f.rgb[0], f.rgb[1], f.rgb[2]};
+            r.set_palette(f.colour, std::span<const content::rgb>(&colour, 1));
+        }
+    }
     // A fade of an indexed picture is the palette's, toward the colour.
     const auto& faded = scene.fading();
     const int amount = faded ? faded->amount(scene.shown_tick()) : 0;
@@ -481,7 +644,7 @@ void screen::draw(ui::screen_context& ctx) {
 
     // Where the world is seen from, and through what part of the picture: a camera's view fills
     // it; a cockpit's is its layout's window, the plain view's top left, or all of it.
-    const auto& own = panel ? panel->panel->layout() : l;
+    const auto& own = made ? made->panel->layout() : l;
     const cockpit_readings no_readings;
     const auto* readings = record ? scene.readings(cockpit) : nullptr;
     if (!readings)
@@ -491,8 +654,10 @@ void screen::draw(ui::screen_context& ctx) {
     if (record && eye >= 0) {
         if (hud == cockpit_record::hud_kind::layout && panel)
             left = own.window.x, top = own.window.y, wide = own.window.w, high = own.window.h;
+        else if (craft)
+            high = craft_place(*record).view_h;
         else if (hud == cockpit_record::hud_kind::plain)
-            wide = own.plain.view_w, high = own.plain.view_h;
+            wide = cockpit_plain_place(own).view_w, high = cockpit_plain_place(own).view_h;
         focal = cockpit_focal(*record, own, wide);
     } else {
         fight.set_free_eye(scene.eye());
@@ -516,10 +681,18 @@ void screen::draw(ui::screen_context& ctx) {
         const auto instead = instead_of(*readings, own, record->window);
         if (ship)
             panel->panel->refresh_lights(*ship);
+        in.compass = compass_of(*readings);
         const auto& composed = panel->panel->compose(in, instead);
         auto& picture = compositor_.picture();
         std::copy_n(composed.begin(), std::min(composed.size(), picture.size()), picture.begin());
     }
+    // A craft's panel: the craft's own, or the missile's, under its view.
+    const auto* craft_pictures = craft ? craft_art(*record) : nullptr;
+    const auto* craft_panel = craft_pictures && craft_pictures->panel ? craft_pictures->panel.get()
+                              : craft ? assets_.cockpit.missile_panel.get()
+                                      : nullptr;
+    if (craft_panel)
+        compositor_.start_missile_panel(craft_panel->pixels, false, &craft_place(*record));
     const bool looked_out = record && eye >= 0;
     const space3d::view_window window{left,
                                       top,
@@ -564,6 +737,29 @@ void screen::draw(ui::screen_context& ctx) {
         view_.draw_objects(fight, from, view3d, target,
                            {seen.seen, seen.beams, seen.ray ? &*seen.ray : nullptr, seen.glare},
                            window, 0, false);
+        // The target turning in the panel's display.
+        if (panel && !readings->target.empty())
+            if (const int shown = scene.bodies().slot_of(readings->target);
+                shown >= 0 && shown != eye && scene.bodies().shown(shown))
+                draw_target_display(own, shown, target);
+        // A craft's instruments: its hull, speed and charge as pieces risen, the ship's bars dark
+        // as its systems are.
+        if (craft_panel) {
+            const auto& place = craft_place(*record);
+            std::vector<screens::cockpit_compositor::dark_place> dark;
+            if (ship)
+                for (const auto& bar : screens::dark_bars(assets_.cockpit.gauge_bars, *ship))
+                    dark.push_back({bar.x, bar.y, bar.w, bar.h});
+            const int rise = place.piece_rise;
+            const int whole = place.speed_full > 0 ? place.speed_full : 200;
+            const long long speed = place.speed_full > 0 ? std::clamp(readings->speed, 0, whole)
+                                                         : std::max(readings->speed, 0);
+            screens::cockpit_compositor::craft_readings pieces;
+            pieces.hull_rise = std::clamp(readings->hull.value_or(100), 0, 100) * rise / 100;
+            pieces.speed_rise = static_cast<int>(std::min<long long>(speed * rise / whole, 0x7FFF));
+            pieces.charge_rise = std::clamp(readings->charge, 0, 100) * rise / 100;
+            compositor_.missile_gauges(*craft_panel, dark, pieces, &place);
+        }
         compositor_.show(r);
         world.end();
         if (layered) {
@@ -571,7 +767,9 @@ void screen::draw(ui::screen_context& ctx) {
             r.place_layer({}, 0, 0, across, down, mesh_layer_);
         }
     }
-    if (looked_out && hud != cockpit_record::hud_kind::none)
+    if (craft)
+        draw_craft_hud(ctx, *record, *readings, eye, window, ship.get());
+    else if (looked_out && hud != cockpit_record::hud_kind::none)
         draw_cockpit_hud(ctx, *record, *readings, own, eye, window, view3d, ship.get());
 
     // Over the picture: in the scene's space, put in the picture's.
