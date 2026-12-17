@@ -60,7 +60,19 @@ struct event {
     } what = kind::sound;
     int value = 0; ///< sound number, object index or damage
     int other = 0; ///< for `craft_docked`, the craft's object; for `docked`, 1 where the ship was
-                   ///< at the docking place as the fight began (it has come to nothing)
+                   ///< at the docking place as the fight began (it has come to nothing); for
+                   ///< `player_struck`, what struck (a `blow`) and `shielded` where the shields
+                   ///< took it; for `ship_destroyed`, the model of what was destroyed
+    /// For `ship_destroyed`: the species of the enemy whose ship (or part of a ship) it was, or 0
+    /// where it was no enemy's ship (one of the player's craft or missiles, a missile, a shot).
+    int species = 0;
+    /// What struck the player's ship, as the fight's record of a blow names it (`strike::weapon`).
+    enum class blow : std::uint8_t { bolt, missile, ram, beam, ray };
+    static constexpr int shielded = 0x100;
+    /// What `player_struck` keeps of the blow in `other`. (Only told: no rule reads it back.)
+    static constexpr int struck(blow how, bool shields_took_it) {
+        return static_cast<int>(how) | (shields_took_it ? shielded : 0);
+    }
 };
 
 /// The player's launchable weapons (the original's three types), as the program's table has
@@ -422,8 +434,9 @@ public:
     /// The carrier the escorts of the species that keeps one follow (the last one set up), or -1.
     std::int16_t leader = -1;
 
-    /// The player's ship is hit by `damage` from the direction `from` (relative to its heading).
-    void hit_player(std::int16_t damage, std::int16_t from);
+    /// The player's ship is hit by `damage` from the direction `from` (relative to its heading),
+    /// struck by `how` (only told, with `player_struck`: the hit is the same whatever struck).
+    void hit_player(std::int16_t damage, std::int16_t from, event::blow how);
 
     /// A ship at `index` that is `gap` from the player looks for the nearest of the player's other
     /// craft (missiles, kamikazes, fighters) that is closer, and makes it its target; otherwise the
@@ -465,6 +478,14 @@ public:
     }
 
     void emit(event::kind what, int value = 0) { events.push_back({what, value}); }
+    /// Tells that the object at `index` is destroyed (`ship_destroyed`), with its model and, where
+    /// it is an enemy's ship or a part of one, the enemy's species. (Only told: nothing changes.)
+    void emit_destroyed(int index) {
+        const auto& o = objects[static_cast<std::size_t>(index)];
+        const int owner = o.owner & 0x7F;
+        events.push_back(
+            {event::kind::ship_destroyed, index, o.model, o.category > 2 && owner > 1 ? owner : 0});
+    }
 
 private:
     object beyond_{}; ///< (see `beside`)

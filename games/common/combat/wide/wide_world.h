@@ -645,6 +645,14 @@ public:
     void emit(event::kind what, int value = 0, int other = 0) {
         events.push_back({what, value, other});
     }
+    /// Tells that the body at `index` is destroyed (`ship_destroyed`), with its model and, where it
+    /// is an enemy's ship or a part of one, the enemy's species. (Only told: nothing changes.)
+    void emit_destroyed(int index) {
+        const auto& o = bodies[static_cast<std::size_t>(index)];
+        const int owner = o.owner & 0x7F;
+        events.push_back({event::kind::ship_destroyed, index, static_cast<int>(o.model),
+                          o.category > 2 && owner > 1 ? owner : 0});
+    }
 
     /// The collision shape of the body at `index` (from its model's boxes, or a cube of its
     /// radius; with `part_mass`, the boxes weighed as the model gives and without the ones the

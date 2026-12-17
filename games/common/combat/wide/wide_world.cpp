@@ -1756,7 +1756,7 @@ void wide_world::wound(int index, std::int32_t amount) {
         other.flash = static_cast<std::uint8_t>(env_.frame_ticks);
     } else if (gone) {
         explode(index);
-        emit(event::kind::ship_destroyed, index);
+        emit_destroyed(index);
         if (other.category != 7)
             remove(index);
         else
@@ -2554,6 +2554,7 @@ vec wide_world::along_path(const vec& from, const vec& to, std::uint32_t t) {
 }
 
 void wide_world::hit_player(std::int32_t damage, std::int32_t from) {
+    const auto struck = events.size();
     emit(event::kind::player_struck, damage);
     const auto draw = env_.rng->next15();
     const auto roll = static_cast<std::uint8_t>(draw);
@@ -2570,6 +2571,10 @@ void wide_world::hit_player(std::int32_t damage, std::int32_t from) {
     // What struck, where it is told; else a beam, at the nose or the stern by the side it came
     // from.
     blow_cause cause = std::exchange(cause_, blow_cause{});
+    static_assert(
+        static_cast<int>(event::blow::ray) == static_cast<int>(combat::strike::weapon::ray) &&
+        static_cast<int>(event::blow::beam) == static_cast<int>(combat::strike::weapon::beam));
+    events[struck].other = event::struck(static_cast<event::blow>(cause.how), shielded);
     if (numbers_.hit_effects != 0) {
         if (!cause.set) {
             const i64 reach = static_cast<i64>(p.radius) * 256 * (size < 0x4000 ? 1 : -1);
@@ -3528,7 +3533,7 @@ void wide_world::shot_step(int index) {
                     record_strike(how, result::hull, i, index, struck_at, self.damage_dealt,
                                   hit.box);
                     explode(i);
-                    emit(event::kind::ship_destroyed, i);
+                    emit_destroyed(i);
                     if (other.category != 7) {
                         remove(i);
                         stop = true;
@@ -3653,7 +3658,7 @@ bool wide_world::turret_think(int index) {
                 m.flash = static_cast<std::uint8_t>(env_.frame_ticks);
             } else {
                 explode(missile);
-                emit(event::kind::ship_destroyed, missile);
+                emit_destroyed(missile);
                 remove(missile);
             }
             part.target = -1;

@@ -243,6 +243,7 @@ void acari::think_carrier(world& w, int index) const {
     const i16 twice = w16(self.hull * 2);
     if (w16(twice - self.damage_taken) == 0 || twice < self.damage_taken) {
         w.explode(index);
+        w.emit_destroyed(index);
         w.remove(index);
         return;
     }

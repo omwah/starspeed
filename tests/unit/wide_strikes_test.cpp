@@ -289,3 +289,41 @@ TEST(wide_strikes, the_record_is_not_part_of_the_fights_hash) {
     b.w.strikes.clear();
     EXPECT_EQ(a.w.hash(), b.w.hash());
 }
+
+// What the step tells of a blow on the ship and of a ship destroyed, for the scripts: what struck
+// and whether the shields took it, and whose ship was destroyed and its model. (Told only: the
+// fight is the same.)
+TEST(wide_strikes, a_blow_on_the_ship_and_a_ship_destroyed_say_what_they_were) {
+    arena a(numbers(0));
+    a.w.shield_front = 8;
+    a.w.hit_player(40, 0); // a beam from in front, which the shields take
+    a.w.shield_front = 0;
+    a.w.hit_player(40, 0);
+    ASSERT_GE(a.w.events.size(), 2u);
+    EXPECT_EQ(a.w.events[0].what, event::kind::player_struck);
+    EXPECT_EQ(a.w.events[0].value, 40);
+    EXPECT_EQ(a.w.events[0].other, event::struck(event::blow::beam, true));
+    EXPECT_EQ(a.w.events[1].what, event::kind::player_struck);
+    EXPECT_EQ(a.w.events[1].other, event::struck(event::blow::beam, false));
+    a.w.events.clear();
+    a.bolt({0, -700, 0}, 2, 40);
+    a.frames(20);
+    ASSERT_FALSE(a.w.events.empty());
+    EXPECT_EQ(a.w.events[0].what, event::kind::player_struck);
+    EXPECT_EQ(a.w.events[0].other & 0xFF, static_cast<int>(event::blow::bolt));
+
+    arena b(numbers(0));
+    const int ship = b.ship({0, 2000, 0}, 1);
+    b.at(0).at = b.at(0).previous = {50000 * unit, 0, 0}; // (the tug is out of the way)
+    b.bolt({0, 1500, 0}, 1, 4000);
+    b.frames(20);
+    int told = 0;
+    for (const auto& e : b.w.events)
+        if (e.what == event::kind::ship_destroyed) {
+            ++told;
+            EXPECT_EQ(e.value, ship);
+            EXPECT_EQ(e.other, 0x100) << "its model";
+            EXPECT_EQ(e.species, 2) << "an enemy's ship";
+        }
+    EXPECT_EQ(told, 1);
+}

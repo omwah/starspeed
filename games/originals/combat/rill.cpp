@@ -58,7 +58,7 @@ void rill::think(world& w, int index, const senses& s) const {
     const auto from = w16(flight::flight_math::heading_to(w16(self.previous_x - target.x),
                                                           w16(self.previous_y - target.y)) -
                           static_cast<std::int16_t>(target.heading));
-    w.hit_player(w16(w.env().rng->below(0x80) + 0x80), from);
+    w.hit_player(w16(w.env().rng->below(0x80) + 0x80), from, event::blow::ram);
 }
 
 } // namespace starspeed::games::combat

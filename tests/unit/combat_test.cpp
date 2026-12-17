@@ -1259,3 +1259,42 @@ TEST(combat_shape, every_species_sets_up_and_flies_a_few_frames_in_a_small_table
         }
     }
 }
+
+// What the step tells of a blow on the ship and of a ship destroyed, for the scripts: what struck
+// and whether the shields took it (the hit is the same whatever struck), and whose ship was
+// destroyed and its model.
+TEST(combat, a_blow_on_the_ship_and_a_ship_destroyed_say_what_they_were) {
+    fixture f, g;
+    f.w.shield_front = g.w.shield_front = 8;
+    f.w.hit_player(0x10, 0, event::blow::ram);
+    g.w.hit_player(0x10, 0, event::blow::beam);
+    ASSERT_EQ(f.w.events.size(), 1u);
+    EXPECT_EQ(f.w.events[0].what, event::kind::player_struck);
+    EXPECT_EQ(f.w.events[0].value, 0x10);
+    EXPECT_EQ(f.w.events[0].other, event::struck(event::blow::ram, true));
+    f.w.shield_front = 0;
+    g.w.shield_front = 0;
+    f.w.hit_player(0x40, 0, event::blow::missile);
+    g.w.hit_player(0x40, 0, event::blow::bolt);
+    ASSERT_EQ(f.w.events.size(), 3u);
+    EXPECT_EQ(f.w.events[1].other, event::struck(event::blow::missile, false));
+    EXPECT_EQ(f.w.events[2].what, event::kind::player_hit);
+    EXPECT_EQ(f.w.objects[0].damage_taken, g.w.objects[0].damage_taken)
+        << "the same whatever struck";
+    EXPECT_EQ(f.rng.state(), g.rng.state());
+    f.w.events.clear();
+    const int n = f.w.allocate();
+    auto& o = f.w.objects[static_cast<std::size_t>(n)];
+    o.set_state(0x205);
+    o.model = 0x103;
+    f.w.emit_destroyed(n);
+    ASSERT_EQ(f.w.events.size(), 1u);
+    EXPECT_EQ(f.w.events[0].what, event::kind::ship_destroyed);
+    EXPECT_EQ(f.w.events[0].value, n);
+    EXPECT_EQ(f.w.events[0].other, 0x103);
+    EXPECT_EQ(f.w.events[0].species, 2);
+    // A missile of the player's is no enemy's ship.
+    o.set_state(0x102);
+    f.w.emit_destroyed(n);
+    EXPECT_EQ(f.w.events[1].species, 0);
+}

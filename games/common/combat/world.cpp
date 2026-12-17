@@ -310,7 +310,7 @@ void world::collide(int index) {
         const auto toward = aim_at(self, other);
         if (index == 0 && other.hull > env_.numbers.halt_hull) {
             if (self.speed != 0)
-                hit_player(w(env_.numbers.halt_damage), toward.yaw_error);
+                hit_player(w(env_.numbers.halt_damage), toward.yaw_error, event::blow::ram);
             self.speed = 0;
             if (index == viewpoint) {
                 emit(event::kind::halted);
@@ -403,7 +403,7 @@ void world::rebound_player(int other_index, int closing) {
         const auto wide =
             static_cast<std::int64_t>(n.halt_damage) * closing / std::max(1, n.bump_full_speed);
         const int cost = static_cast<int>(std::clamp<std::int64_t>(wide, 1, 32767));
-        hit_player(w(cost), aim_at(self, other).yaw_error);
+        hit_player(w(cost), aim_at(self, other).yaw_error, event::blow::ram);
     }
     // Thrown back, away from what it hit.
     const i16 dx = w(self.x - other.x), dy = w(self.y - other.y), dz = w(self.z - other.z);
@@ -865,11 +865,13 @@ std::int16_t player_damage_unit(int cluster, std::int64_t score) {
     return static_cast<std::int16_t>(0xC0 - (static_cast<std::int16_t>(three_quarters) >> 5));
 }
 
-void world::hit_player(std::int16_t damage, std::int16_t from) {
+void world::hit_player(std::int16_t damage, std::int16_t from, event::blow how) {
+    const auto struck = events.size();
     emit(event::kind::player_struck, damage);
     const auto roll = static_cast<std::uint8_t>(env_.rng->next15());
     // (The size of the angle in 16 bits, as the original takes it: dead astern, -0x8000, counts as ahead.)
     const int shield = w(from < 0 ? -from : from) < 0x4000 ? shield_front : shield_back;
+    events[struck].other = event::struck(how, shield > (roll & 7));
     if (shield > (roll & 7))
         return; // the shields took it
     auto& p = objects[0];
@@ -909,7 +911,8 @@ void world::shot_step(int index) {
             const auto from =
                 w(M::heading_to(w(self.previous_x - other.x), w(self.previous_y - other.y)) -
                   static_cast<i16>(other.heading));
-            hit_player(self.damage_dealt, from);
+            hit_player(self.damage_dealt, from,
+                       self.category == 1 ? event::blow::bolt : event::blow::missile);
         } else if (i > 1) {
             const bool damageable = other.weapons == 0 || other.owner == 1 || self.category != 1;
             if (damageable) {
@@ -930,7 +933,7 @@ void world::shot_step(int index) {
                     other.flash = static_cast<std::uint8_t>(env_.frame_ticks);
                 } else if (gone) {
                     explode(i);
-                    emit(event::kind::ship_destroyed, i);
+                    emit_destroyed(i);
                     if (other.category != 7) {
                         remove(i);
                         stop = true; // nothing else is checked this frame
