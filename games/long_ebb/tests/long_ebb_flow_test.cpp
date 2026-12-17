@@ -129,6 +129,9 @@ TEST(long_ebb_flow, a_click_on_the_chosen_system_goes_and_a_click_away_from_ever
     over_system(game, 2);
     click(game);
     EXPECT_NE(game.walk->screen_name(), "chart") << "a click on the chosen system goes";
+    EXPECT_EQ(game.walk->screen_name(), "scene3d.first_departure")
+        << "the first departure from Harbour is shown";
+    ASSERT_TRUE(skip_scenes(*game.walk));
     EXPECT_EQ(game.walk->screen_name(), "cockpit") << "the journey is shown from the cockpit";
 }
 
@@ -204,6 +207,8 @@ games::screens::combat_screen* cockpit_of(play& game) {
 void set_out_by_clicks(play& game, int index) {
     over_system(game, index);
     click(game);
+    // (The scene of the first departure from Harbour, which comes before the drive, is skipped.)
+    skip_scenes(*game.walk);
 }
 
 } // namespace

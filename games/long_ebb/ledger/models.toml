@@ -108,7 +108,7 @@ generator = "tools/fight_tables.py"
 command = "python3 tools/fight_tables.py"
 inputs = ["tools/ships_colours.json"]
 seed = 0
-sha256 = "f235503a57e8bb4dc231193bd26324e7fd03437455571834fa86b8b6f946e694"
+sha256 = "890ed6b6c0790fd9ff7db7dc6ba86d28ea6461dd7f235c25fae5c4154e2c659c"
 licence = "CC0-1.0"
 
 [[file]]

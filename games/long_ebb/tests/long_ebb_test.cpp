@@ -122,7 +122,7 @@ TEST(long_ebb, starts_to_its_title_then_its_menu_and_a_new_game_opens_the_chart_
 
     // New game, its first line: the Warden's talk, and when it is left the chart: a map of the
     // Shoal at the same size, its seven systems each a star where the chart's view puts it.
-    ASSERT_TRUE(press(walk, "key:return"));
+    ASSERT_TRUE(new_game(walk));
     EXPECT_EQ(walk.screen_name(), "talk");
     ASSERT_TRUE(leave_the_first_talk(walk, *run.session, *run.game));
     EXPECT_EQ(walk.screen_name(), "chart");
@@ -401,7 +401,7 @@ TEST(long_ebb, a_talk_plays_its_peoples_tune_and_fades_it_when_it_is_left) {
     // title's tune is not playing).
     sounded sound(run);
     EXPECT_FALSE(sound.mixed.music_playing());
-    ASSERT_TRUE(press(walk, "key:return"));
+    ASSERT_TRUE(new_game(walk));
     ASSERT_EQ(walk.screen_name(), "talk") << "a new game opens the Warden's talk";
     walk.run_ticks(2);
     EXPECT_TRUE(sound.mixed.music_playing()) << "the Warden's tune plays in the talk";
@@ -422,7 +422,7 @@ TEST(long_ebb, a_game_loaded_from_a_talk_fades_the_talks_tune) {
     games::headless_run walk(*run.session);
     ASSERT_TRUE(through_the_title(walk));
     sounded sound(run);
-    ASSERT_TRUE(press(walk, "key:return"));
+    ASSERT_TRUE(new_game(walk));
     ASSERT_EQ(walk.screen_name(), "talk");
     ASSERT_TRUE(leave_the_talk(walk, *run.session));
     ASSERT_EQ(walk.screen_name(), "cockpit");

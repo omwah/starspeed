@@ -1,0 +1,11 @@
+{
+  "format": 1,
+  "seed": 5,
+  "system": {"at": "Harbour", "hide": ["sys.second"]},
+  "sky": {"stars": true, "dust": false},
+  "bodies": [
+    {"id": "ark", "model": "ships:ark_unfurled", "kind": "ship", "owner": "none", "at": [0, 0, 0]},
+    {"id": "tug", "model": "ships:tug_beside_ark", "kind": "ship", "owner": "player", "at": [0, 1300, 0],
+     "shown": false}
+  ]
+}

@@ -649,6 +649,7 @@ TEST(long_ebb_saving, no_save_is_made_in_the_drive) {
     ASSERT_NE(map, nullptr);
     ASSERT_TRUE(map->select(game.system(1)));
     ASSERT_TRUE(press(*game.walk, "key:return"));
+    ASSERT_TRUE(skip_scenes(*game.walk)); // (the first departure from Harbour)
     for (int i = 0; i < 60 && game.walk->screen_name() != "cockpit"; ++i)
         game.walk->run_ticks(5);
     ASSERT_EQ(game.walk->screen_name(), "cockpit");
@@ -939,7 +940,7 @@ TEST(long_ebb_saving,
         << "back to the title: the game it was asked in is over";
     // A new game opens its own first screen, not the talk asked for in the last one.
     ASSERT_TRUE(through_the_title(*game.walk));
-    press(*game.walk, "key:return");
+    new_game(*game.walk);
     game.walk->run_ticks(10);
     EXPECT_EQ(game.walk->screen_name(), "talk");
     EXPECT_TRUE(game.run.host->requests()->openings().empty());

@@ -31,7 +31,7 @@ struct paced_play {
         if (auto ok = run.start(); !ok)
             return ok;
         walk = std::make_unique<games::headless_run>(*run.session);
-        if (!through_the_title(*walk) || !press(*walk, "key:return") ||
+        if (!through_the_title(*walk) || !new_game(*walk) ||
             !leave_the_first_talk(*walk, *run.session, *run.game))
             return ::testing::AssertionFailure() << "the game did not come to its cockpit";
         return ::testing::AssertionSuccess();

@@ -143,6 +143,10 @@ struct long_ebb_run {
     std::function<void(ext::registry&)> change_services;
     /// Player's mods a test adds, loaded after the game's own script.
     std::vector<ext::found_mod> more_mods;
+    /// Whether the game's own 3D scenes (scripts/scenes.lua) are played. A test of how the program
+    /// places a mod's scenes leaves them out, so that the moments it tests are its mod's alone: the
+    /// game's own script is then read from a copy of its scripts with that file empty.
+    bool own_scenes = true;
 
     /// The Long Ebb, or the pack in `dir` (another pack run the same way).
     explicit long_ebb_run(std::filesystem::path saves, std::string dir = game_dir)
@@ -162,6 +166,12 @@ struct long_ebb_run {
         auto script = games::pack::own_script_mod(dir_, *manifest);
         if (!script)
             return ::testing::AssertionFailure() << script.error().message;
+        if (!own_scenes && *script) {
+            const auto copied = scripts_without_scenes();
+            if (copied.empty())
+                return ::testing::AssertionFailure() << "the scripts could not be copied";
+            (*script)->dir = copied;
+        }
         ext::builtin_names builtins;
         for (const auto& module : games::builtin_modules())
             builtins.known.emplace_back(module.id);
@@ -241,6 +251,28 @@ struct long_ebb_run {
 
     std::string dir_;
     std::filesystem::path saves_;
+
+    /// The pack's Lua files copied to a folder beside the saves', scripts/scenes.lua empty: where
+    /// the game's own script is read from without its scenes (empty if they could not be copied).
+    std::filesystem::path scripts_without_scenes() const {
+        namespace fs = std::filesystem;
+        const auto to = saves_.parent_path() / (saves_.filename().string() + "_scripts");
+        std::error_code error;
+        fs::remove_all(to, error);
+        for (auto it = fs::recursive_directory_iterator(dir_, error);
+             !error && it != fs::recursive_directory_iterator(); it.increment(error)) {
+            if (!it->is_regular_file() || it->path().extension() != ".lua")
+                continue;
+            const auto at = to / fs::relative(it->path(), dir_);
+            fs::create_directories(at.parent_path(), error);
+            fs::copy_file(it->path(), at, fs::copy_options::overwrite_existing, error);
+            if (error)
+                return {};
+        }
+        std::ofstream(to / "scripts/scenes.lua", std::ios::binary)
+            << "-- (Left out by the test: the game's own 3D scenes are not played.)\n";
+        return error ? fs::path{} : to;
+    }
 };
 
 /// A player's mod of `main.lua` called `id`, written to a directory of its own under `root`, that
@@ -327,6 +359,31 @@ inline bool through_the_title(games::headless_run& walk) {
         if (!press(walk, "key:space"))
             return false;
     return walk.screen_name() == "main_menu";
+}
+
+/// Skips the game's own 3D scenes (scripts/scenes.lua) while one is on top, with Escape, as a player
+/// who has seen them does. False if the run stops.
+inline bool skip_scenes(games::headless_run& walk) {
+    for (int scene = 0; scene < 8 && walk.screen_name().starts_with("scene3d."); ++scene)
+        if (!press(walk, "key:escape"))
+            return false;
+    return true;
+}
+
+/// Watches the game's own 3D scenes on top to their ends, as a player who sees them the first time
+/// does: the ticks they took, or -1 if they go on for more than `most` ticks or the run stops.
+inline long watch_scenes(games::headless_run& walk, long most = 70L * 60) {
+    long ticks = 0;
+    for (; ticks < most && walk.screen_name().starts_with("scene3d."); ++ticks)
+        if (!walk.run_ticks(1))
+            return -1;
+    return walk.screen_name().starts_with("scene3d.") ? -1 : ticks;
+}
+
+/// Begins a new game from the first menu, its first line chosen, and skips the scene of the ark
+/// that plays before the Warden's first talk.
+inline bool new_game(games::headless_run& walk) {
+    return press(walk, "key:return") && skip_scenes(walk);
 }
 
 /// Ends the conversation on top of the session by taking the last option of each state it comes to

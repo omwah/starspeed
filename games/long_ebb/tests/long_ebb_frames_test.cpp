@@ -17,6 +17,9 @@ using namespace long_ebb_tests;
 TEST(long_ebb_frames, every_screen_the_walk_makes_comes_out_the_same_from_its_frame) {
     SKIP_WITHOUT_LARGE_FILES();
     checked_run c("frames_walk", game_dir);
+    // (The screens the walk makes, alone: the game's own scene, asked for as the walk's game
+    // begins, would be opened over the first of them.)
+    c.run.own_scenes = false;
     ASSERT_TRUE(c.run.start());
     walk_and_draw(c);
     EXPECT_GT(c.log.pictures, 20);

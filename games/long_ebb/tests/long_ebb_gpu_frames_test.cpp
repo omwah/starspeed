@@ -160,6 +160,9 @@ protected:
 TEST_F(long_ebb_gpu_frames, every_screen_the_walk_makes_comes_out_on_the_gpu) {
     SKIP_WITHOUT_LARGE_FILES();
     checked_run c("gpu_frames_walk", game_dir);
+    // (The screens the walk makes, alone: the game's own scene, asked for as the walk's game
+    // begins, would be opened over the first of them.)
+    c.run.own_scenes = false;
     check_on_gpu(c);
     ASSERT_TRUE(c.run.start());
     walk_and_draw(c);

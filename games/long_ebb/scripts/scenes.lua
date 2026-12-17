@@ -1,0 +1,233 @@
+-- The Long Ebb's own 3D scenes (their sets are scenes/3d/<name>.json), and the moments of a game they are played at.
+-- Each is played once where it says so, and Escape skips any of them. They use the game's own models, sounds and
+-- star systems, and put no words up.
+--
+--   ark_at_harbour      a new game, before the Warden's first talk: the Patient Hand before her gold sun, and the
+--                       Marrow coming down her right side to the airlock on her flank
+--   first_departure     the first time the tug sets out from Harbour: it backs off the airlock and turns out, the
+--                       ark behind it, then the view from its wheelhouse as the drive begins
+--   first_sight         the first time the tug comes to each of the other six systems: the tug in the drive's rush,
+--                       the place ahead as the rush falls away, then the wheelhouse
+--   home_with_loan      the tug comes home to Harbour with a tide chart, a keel weld or a wake line aboard that it
+--                       has not come home with before: out of the drive, in past the ark, to the airlock
+--   leaving_the_shoal   before the Fair wind and the Cast off endings: the ark, her sails spread, goes from Harbour;
+--                       for Fair wind the Marrow at her bow, for Cast off nobody by
+--
+-- Watched alone: starspeed --data games/long_ebb --scene3d <name> (first_sight with --args '{"system": 3}', and
+-- '{"system": 3, "replaced": true}' for its arrival in a cockpit where no fight may come; leaving_the_shoal with
+-- '{"outcome": "cast_off"}' for Cast off).
+local ss = starspeed
+
+local harbour = 0
+-- The loans the ark needs, by the item that is each.
+local loans = { "tide_chart", "keel_weld", "wake_line" }
+
+local scene = { skip = "escape", music = "keep", music_after = "keep" }
+
+local function options(more)
+  local out = {}
+  for key, value in pairs(scene) do out[key] = value end
+  for key, value in pairs(more or {}) do out[key] = value end
+  return out
+end
+
+-- A hidden body at `of`'s middle facing the system's sun (from its first tick on), for places measured from it: a
+-- place behind it has the sun beyond `of`.
+local function facing_the_sun(s, id, of)
+  local sun = s.spawn({ id = id .. "_sun", model = "ships:tug", shown = false,
+                        at = { toward = "sys.sun", distance = 4000000 } })
+  local body = s.spawn({ id = id, model = "ships:tug", shown = false, at = { of = of, at = { 0, 0, 0 } } })
+  body:face({ toward = sun, ticks = 1 })
+  return body
+end
+
+-- A camera on a hidden body put at `place`, looking at `look`: a camera may stand further off than a set's cameras.
+local function camera_at(s, id, place, look, fov)
+  local rig = s.spawn({ id = id .. "_rig", model = "ships:tug", shown = false, at = place })
+  return s.new_camera({ id = id, of = rig, at = { 0, 0, 0 }, look = look, fov = fov }), rig
+end
+
+-- 1. The ark at Harbour.
+ss.scene3d("ark_at_harbour", options(), function(s)
+  local tug = s.body("tug")
+  local sunward = facing_the_sun(s, "sunward", "sys.second")
+  s.fade({ to = "black", ticks = 70, out = false })
+  s.wait(1)
+  -- (The sun is behind her from here: a place measured from the body that faces it, on its far side.)
+  local push, rig = camera_at(s, "push", { of = sunward, at = { -16000, -100000, 6000 } }, "sys.second", 40)
+  rig:move({ to = { of = sunward, at = { -12000, -76000, 10000 } }, ticks = 560, ease = "out" })
+  s.view(push)
+  s.wait(489)
+  s.view(s.camera("flank"))
+  tug:glow(40)
+  s.sound("effect.cockpit.ship_hum")
+  tug:move({ to = { dock = "sys.second.dock", offset = { 0, -3000, -300 }, turn = "dock" }, ticks = 420,
+             ease = "in_out" })
+  s.wait(420)
+  s.view(s.camera("airlock"))
+  tug:move({ to = { dock = "sys.second.dock", turn = "dock" }, ticks = 280, ease = "out" })
+  tug:glow(10)
+  s.wait(210)
+  tug:glow(0)
+  s.fade({ to = "black", ticks = 70 })
+  s.wait(70)
+end)
+
+-- 2. The first departure from Harbour (`args.to`, the system the journey is for, names the compass's mark).
+ss.scene3d("first_departure", options(), function(s, args)
+  local tug = s.body("tug")
+  s.view(s.camera("airlock"))
+  s.sound("effect.cockpit.ship_engines_start")
+  tug:glow(20)
+  s.wait(35)
+  -- Off the airlock, then turned out, away from her.
+  tug:move({ to = { dock = "sys.second.dock", offset = { -2400, 0, 500 } }, ticks = 210, ease = "in_out" })
+  s.wait(210)
+  local out = s.spawn({ id = "out", model = "ships:tug", shown = false,
+                        at = { of = "sys.second", at = { 90000, 30000, 12000 } } })
+  tug:face({ toward = out, ticks = 105 })
+  s.wait(70)
+  s.view(s.camera("behind"))
+  s.wait(35)
+  tug:glow(100)
+  s.sound("effect.cockpit.pass_by")
+  tug:move({ to = { of = out, at = { 0, 0, 0 } }, ticks = 840, ease = "in", nose = true })
+  s.wait(210)
+  local seat = s.cockpit("seat")
+  local name = type(args.to) == "number" and ss.system_name(args.to) or nil
+  s.readings(seat, { speed = 40, throttle = 166,
+                     compass = name and { bearing = 0, elevation = 0, name = name, in_sight = true } or false })
+  s.view(seat)
+  s.wait(105)
+end)
+
+-- 3. The first sight of a system (`args.system`). With `args.replaced` the game shows nothing of the tug coming
+-- out (it stands in its cockpit as the scene ends), so the scene shows it all; without, the cockpit shows the rush
+-- falling away after the scene, so the scene ends in the rush.
+ss.scene3d("first_sight", options({ walk_args = { {}, { replaced = true } } }), function(s, args)
+  local tug = s.body("tug")
+  local hum = s.sound("effect.drive.loop")
+  s.view(s.camera("rush"))
+  s.drive(100, { along = tug })
+  tug:glow(100)
+  s.wait(175)
+  s.view(s.camera("ahead"))
+  if args.replaced then
+    s.stop_sound(hum, 10)
+    s.sound("effect.cockpit.drive_slowing")
+    s.drive(0, { ticks = 105, ease = "out" })
+    tug:move({ to = { 0, 0, 0 }, ticks = 245, ease = "out" })
+    s.wait(105)
+    tug:glow(20)
+    s.wait(140)
+    tug:glow(0)
+    s.wait(35)
+  else
+    s.wait(175)
+  end
+  local seat = s.cockpit("seat")
+  s.readings(seat, { speed = 0, throttle = 0 })
+  s.view(seat)
+  s.wait(70)
+end)
+
+-- 4. Home to Harbour with a loan aboard.
+ss.scene3d("home_with_loan", options(), function(s)
+  local tug = s.body("tug")
+  s.view(s.camera("behind"))
+  s.drive(100, { along = tug })
+  tug:glow(100)
+  s.sound("effect.cockpit.drive_slowing")
+  s.drive(0, { ticks = 105, ease = "out" })
+  tug:move({ to = { dock = "sys.second.dock", offset = { -5000, -22000, 1800 }, turn = "dock" }, ticks = 210,
+             ease = "out" })
+  s.wait(70)
+  tug:glow(30)
+  s.wait(140)
+  s.view(s.camera("flank"))
+  tug:move({ to = { dock = "sys.second.dock", offset = { 0, -2500, 250 }, turn = "dock" }, ticks = 350,
+             ease = "in_out" })
+  s.wait(350)
+  s.view(s.camera("airlock"))
+  tug:move({ to = { dock = "sys.second.dock", turn = "dock" }, ticks = 175, ease = "out" })
+  tug:glow(10)
+  s.wait(140)
+  tug:glow(0)
+  s.fade({ to = "black", ticks = 70 })
+  s.wait(70)
+end)
+
+-- 5. Leaving the Shoal (`args.outcome`: "fair_wind", with the Marrow at her bow, or "cast_off", alone). The ark and
+-- the tug are of the set `ships` at a seventeenth of their size (no set takes the ark at her own), seen as near as
+-- makes them as large; the system's world and sun are in its sky and look the same from anywhere.
+ss.scene3d("leaving_the_shoal", options({ walk_args = { { outcome = "fair_wind" }, { outcome = "cast_off" } } }),
+  function(s, args)
+    local ark = s.body("ark")
+    local tug = s.body("tug")
+    local fair = args.outcome ~= "cast_off"
+    -- She goes away from the sun: seen from ahead of her, the sun is behind her.
+    local sunward = facing_the_sun(s, "sunward", ark)
+    s.fade({ to = "black", ticks = 70, out = false })
+    s.wait(1)
+    ark:face({ toward = { of = sunward, at = { 0, -4000000, 0 } }, ticks = 1 })
+    s.wait(2)
+    if fair then
+      tug:show()
+      tug:follow({ of = ark, offset = { 250, 1120, 100 } })
+    end
+    local hum = s.sound("effect.drive.run")
+    local before = camera_at(s, "before", { of = ark, at = { -1400, 4200, 600 } }, ark, 50)
+    s.view(before)
+    ark:move({ to = { of = ark, at = { 0, 700, 0 } }, ticks = 420, ease = "in" })
+    s.wait(417)
+    local astern = camera_at(s, "astern", { of = ark, at = { -600, -3400, 900 } }, ark, 45)
+    s.view(astern)
+    ark:move({ to = { of = ark, at = { 0, 9000, 0 } }, ticks = 700, ease = "in" })
+    s.wait(560)
+    s.stop_sound(hum, 140)
+    s.fade({ to = "black", ticks = 140 })
+    s.wait(140)
+  end)
+
+-- What a game plays, and when. (None of it is for the scenes played alone: they have no game.)
+
+-- A fleet met on the way to a system: its first sight waits for a quiet arrival.
+local met = false
+ss.on("departed", function(e)
+  met = false
+  if e.from == harbour then ss.play_scene3d("first_departure", { to = e.to }, { place = "before" }) end
+end)
+ss.on("meeting", function() met = true end)
+
+ss.on("game_started", function()
+  ss.play_scene3d("ark_at_harbour", nil, { place = "before" })
+end)
+
+-- Coming out of the drive: the first sight of a system, or home with a loan not yet brought home. Where nothing of
+-- the tug's coming out can be fought through, the scene takes its place.
+ss.on("drive_exit", function(e)
+  if met or e.system < 0 then return end
+  local place = e.replaceable and "instead" or "before"
+  if e.system == harbour then
+    local new = false
+    for _, loan in ipairs(loans) do
+      if ss.hold.count(loan) > 0 and ss.vars.get("mod.long-ebb.home_with_" .. loan) == 0 then new = true end
+    end
+    if new and ss.play_scene3d("home_with_loan", nil, { place = place, once = false }) then
+      for _, loan in ipairs(loans) do
+        if ss.hold.count(loan) > 0 then ss.vars.set("home_with_" .. loan, 1) end
+      end
+    end
+  elseif ss.vars.get("mod.long-ebb.sighted_" .. e.system) == 0 then
+    if ss.play_scene3d("first_sight", { system = e.system, replaced = e.replaceable },
+                       { place = place, once = false }) then
+      ss.vars.set("sighted_" .. e.system, 1)
+    end
+  end
+end)
+
+ss.on("ending_reached", function(e)
+  if e.outcome == "fair_wind" or e.outcome == "cast_off" then
+    ss.play_scene3d("leaving_the_shoal", { outcome = e.outcome }, { place = "before" })
+  end
+end)

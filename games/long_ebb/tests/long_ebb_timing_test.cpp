@@ -376,6 +376,10 @@ TEST(long_ebb_timing, a_fair_wind_run_from_the_title_to_the_ending) {
     ASSERT_TRUE(run.leg_with_meetings(0, 4, {reply::fight}));
     ASSERT_TRUE(game.talk_with(5));
     ASSERT_TRUE(game.say("Cast off."));
+    // (The ark leaving the Shoal, before the ending, watched to its end.)
+    const long scene = watch_scenes(*game.walk);
+    ASSERT_GE(scene, 0);
+    game.spent.journey_ticks += scene;
     ASSERT_EQ(game.walk->screen_name(), "ending");
     ASSERT_TRUE(run.watch_ending());
     check_run(run, title_seconds());
@@ -425,6 +429,10 @@ TEST(long_ebb_timing, a_cast_off_run_from_the_title_to_the_ending) {
     ASSERT_TRUE(run.leg_with_meetings(0, 4, {reply::fight}));
     ASSERT_TRUE(game.talk_with(5));
     ASSERT_TRUE(game.say("Cast off."));
+    // (The ark leaving the Shoal, before the ending, watched to its end.)
+    const long scene = watch_scenes(*game.walk);
+    ASSERT_GE(scene, 0);
+    game.spent.journey_ticks += scene;
     ASSERT_EQ(game.walk->screen_name(), "ending");
     ASSERT_TRUE(run.watch_ending());
     check_run(run, title_seconds());

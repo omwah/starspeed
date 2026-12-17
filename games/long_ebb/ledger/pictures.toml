@@ -673,3 +673,48 @@ command = "python3 tools/font.py fonts"
 inputs = ["tools/strokes/base.json", "tools/strokes/faces.json", "tools/quantise.py", "tools/palette.json"]
 sha256 = "8de78f179bbff8d61d3a830a6281e5015a0a31ed3fdc2c52d8a5b68c13fed1da"
 licence = "CC0-1.0"
+
+[[file]]
+path = "scenes/3d/ark_at_harbour.json"
+generator = "hand-written"
+author = "the Long Ebb writers"
+command = ""
+inputs = []
+sha256 = "74fee28e8edff1ee93ebca071c01b55023908a36bc97c51d7b5643f69fd5520d"
+licence = "CC0-1.0"
+
+[[file]]
+path = "scenes/3d/first_departure.json"
+generator = "hand-written"
+author = "the Long Ebb writers"
+command = ""
+inputs = []
+sha256 = "7f640fad9fdaa3c403de4210293cf7a61e823f488d1fa9fe1d26e8b626e904fd"
+licence = "CC0-1.0"
+
+[[file]]
+path = "scenes/3d/first_sight.json"
+generator = "hand-written"
+author = "the Long Ebb writers"
+command = ""
+inputs = []
+sha256 = "564f0c578211b0724d4d3648fabd83c8aa314af2111fd07c3a410e8ba5e4d179"
+licence = "CC0-1.0"
+
+[[file]]
+path = "scenes/3d/home_with_loan.json"
+generator = "hand-written"
+author = "the Long Ebb writers"
+command = ""
+inputs = []
+sha256 = "969182f0a70a7a57f676a1a32a22b16c44d0df49288339760646882e6aaa6e50"
+licence = "CC0-1.0"
+
+[[file]]
+path = "scenes/3d/leaving_the_shoal.json"
+generator = "hand-written"
+author = "the Long Ebb writers"
+command = ""
+inputs = []
+sha256 = "107a1814c6af4bdca35c5236bda6eb737694933cdeb5505f8f310dd5efa1a813"
+licence = "CC0-1.0"

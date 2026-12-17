@@ -156,3 +156,6 @@ ss.action("mod.long-ebb.wager", function(call)
   ss.vars.add("wagers_" .. call.arg, 1)
   return { handled = true, follow_up = "" }
 end)
+
+-- The game's own 3D scenes, and the moments they are played at.
+require("scripts.scenes")

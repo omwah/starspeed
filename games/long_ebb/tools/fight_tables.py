@@ -69,6 +69,15 @@ SHOWN_SCALE = 1000.0
 SHOWN = [("ark", "ark.glb", SHOWN_SCALE, math.ceil(ark_mk2.reach(ark_mk2.build(1)) * SHOWN_SCALE))] + [
     (stations.BODIES[name]["model"], stations.BODIES[name]["model"] + ".glb", SHOWN_SCALE,
      math.ceil(stations.reach(stations.build(name)) * SHOWN_SCALE)) for name in stations.NAMES]
+# Last, for the game's 3D scenes (scenes/3d): the ark with her sails spread (models/ark_unfurled.glb, which
+# tools/bodies3d.py writes beside the set `bodies`) at the same seventeenth of her size, and the tug at a seventeenth
+# of its own, so that the two are as large beside each other as they are at their own sizes. A scene's ship is
+# drawn at its mesh's size, and a set's list takes no scale above 1,000.
+ARK_UNIT = 17000
+SHOWN += [("ark_unfurled", "ark_unfurled.glb", SHOWN_SCALE,
+           math.ceil(ark_mk2.reach(ark_mk2.build(1, sails=True)) * SHOWN_SCALE)),
+          ("tug_beside_ark", "tug.glb", round(SCALE * SHOWN_SCALE / ARK_UNIT, 4),
+           max(1, math.ceil(SHIPS["tug"]["radius"] * SCALE * SHOWN_SCALE / ARK_UNIT)))]
 
 FLEETS = {
     "kites": ["kite"],

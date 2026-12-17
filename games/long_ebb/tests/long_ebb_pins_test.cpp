@@ -43,7 +43,7 @@ bool flown(const std::string& saves, int species, int level, test::pinned_fight&
         run.preferences->change(
             [&](settings::settings& s) { s.video.field_of_view = field_of_view; });
     games::headless_run walk(*run.session);
-    if (!through_the_title(walk) || !press(walk, "key:return") || walk.screen_name() != "talk" ||
+    if (!through_the_title(walk) || !new_game(walk) || walk.screen_name() != "talk" ||
         !leave_the_first_talk(walk, *run.session, *run.game)) {
         why = "a new game does not open the chart";
         return false;

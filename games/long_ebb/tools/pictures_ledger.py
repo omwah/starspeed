@@ -18,6 +18,10 @@ SYSTEMS = ("harbour", "margin", "lectern", "anvil", "slag", "shepherd", "lowwate
 ENDING = BLENDER + "tools/rooms.py -- %s tools/build && python3 tools/pictures.py tools/build . %s"
 ENDING_INPUTS = ["tools/rooms.py", "tools/views.py", "tools/ending_art.py", "tools/ending_places.py", "tools/systems.py",
                  "tools/ark.py", "tools/ark_mk2.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json"]
+# The sets of the game's 3D scenes, written by hand (a hand-written file names its author).
+SCENES_3D = ("ark_at_harbour", "first_departure", "first_sight", "home_with_loan", "leaving_the_shoal")
+HAND = "hand-written"
+AUTHOR = "the Long Ebb writers"
 FONT_INPUTS = ["tools/strokes/base.json", "tools/strokes/faces.json", "tools/quantise.py", "tools/palette.json"]
 
 
@@ -101,6 +105,9 @@ def entries():
     for n in ("body.json", "talk.json", "closing.json", "body_small.png", "body_large.png", "body_large_fine.png", "talk_vellid.png", "talk_orrow.png",
               "talk_sesh.png", "talk_warden.png", "closing_text.png", "closing_title.png"):
         out.append(("fonts/" + n, "tools/font.py", "python3 tools/font.py fonts", FONT_INPUTS, None))
+    # the sets of the game's 3D scenes (scripts/scenes.lua), written by hand
+    for n in SCENES_3D:
+        out.append(("scenes/3d/%s.json" % n, HAND, "", [], None))
     return out
 
 
@@ -111,8 +118,10 @@ def main():
     for path, gen, cmd, inputs, seed in entries():
         with open(os.path.join(GAME, path), "rb") as f:
             digest = hashlib.sha256(f.read()).hexdigest()
-        lines += ["[[file]]", 'path = "%s"' % path, 'generator = "%s"' % gen, 'command = "%s"' % cmd,
-                  "inputs = [%s]" % ", ".join('"%s"' % i for i in inputs)]
+        lines += ["[[file]]", 'path = "%s"' % path, 'generator = "%s"' % gen]
+        if gen == HAND:
+            lines.append('author = "%s"' % AUTHOR)
+        lines += ['command = "%s"' % cmd, "inputs = [%s]" % ", ".join('"%s"' % i for i in inputs)]
         if seed is not None:
             lines.append("seed = %d" % seed)
         lines += ['sha256 = "%s"' % digest, 'licence = "CC0-1.0"', ""]

@@ -77,7 +77,19 @@ lance part breaks a sworn oath; the loans are noted as they come aboard; the War
 (or a people asked to take the ark in, or the pod) ends the run, with flags that say how (`ebb.ended`,
 `ebb.ended_by`, `ebb.handed_over`, `ebb.wronged`). The run then shows its ending: the outcome's scene of the ark, a page under the outcome's title written from the flags (who was wronged, who took the
 ark in, how each people stands; `long_ebb_ending.cpp`, with the words listed in `content/screen_words.json` by
-`tools/ending_words.py`), then the ark as the outcome leaves her rising in the colours of the outcome, over the closing words (`layouts/ending.json`; the pictures are `tools/ending_art.py`'s). The pause menu has a Log page (the day, what drowns when, the loans, how each people stands), and the `L` key opens it over the cockpit and the chart (`L` or Escape closes it; Alt-L is still the load dialog).
+`tools/ending_words.py`), then the ark as the outcome leaves her rising in the colours of the outcome, over the closing words (`layouts/ending.json`; the pictures are `tools/ending_art.py`'s).
+
+**The game's 3D scenes** (`scripts/scenes.lua`, their sets in `scenes/3d/`; Escape skips each, and none puts words up):
+the *Patient Hand* before her gold sun and the *Marrow* coming alongside her airlock, as a new game begins and before the
+Warden's first talk; the tug backing off the airlock and turning out, the first time it leaves Harbour; the tug in the
+drive's rush and the place ahead, the first time it comes to each of the other six systems (with no fleet met on the
+way); the tug coming in past the ark to the airlock, as it comes home with a loan it has not brought home before; and
+the ark, her sails spread, going from Harbour before the Fair wind and the Cast off endings, the *Marrow* at her bow
+in the Fair wind, nobody by in the Cast off. That last is drawn with the ark and the tug of `models/ships.json` at a
+seventeenth of their size (`ark_unfurled`, `tug_beside_ark`), since a set takes the ark at no larger scale. Each plays
+alone with `starspeed --data games/long_ebb --scene3d <name>` (the list at the top of the script says the arguments).
+
+The pause menu has a Log page (the day, what drowns when, the loans, how each people stands), and the `L` key opens it over the cockpit and the chart (`L` or Escape closes it; Alt-L is still the load dialog).
 
 **The Ebb's stages** (`long_ebb_story.cpp`, the words in the `rules` list of `content/screen_words.json`, the numbers in
 `numbers.lua`: `tide_warning_days` 10, `tide_grace_days` 1). A system that drowns (its `drowns_on`) is *approaching* in the

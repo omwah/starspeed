@@ -82,6 +82,8 @@ struct moments_game {
           game((std::string("starspeed_scene3d_moments_saves_") + name).c_str()) {
         game.run.more_mods.push_back(moments_mod());
         game.run.more_mods.push_back(script_mod(root, more));
+        // (The moments are the mod's alone: the game's own scenes are left out.)
+        game.run.own_scenes = false;
     }
     ~moments_game() { std::filesystem::remove_all(root); }
     std::int64_t var(const std::string& name) {
@@ -390,6 +392,7 @@ struct arrival_game {
     explicit arrival_game(const char* name)
         : game((std::string("starspeed_scene3d_arrival_saves_") + name).c_str()) {
         game.run.more_mods.push_back(arrival_mod());
+        game.run.own_scenes = false;
     }
 };
 

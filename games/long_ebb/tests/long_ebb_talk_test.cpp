@@ -491,7 +491,7 @@ struct talk_game {
         walk = std::make_unique<games::headless_run>(*run.session);
         if (!through_the_title(*walk))
             return ::testing::AssertionFailure() << "the title does not end";
-        if (!press(*walk, "key:return"))
+        if (!new_game(*walk))
             return ::testing::AssertionFailure() << "a new game does not start";
         return ::testing::AssertionSuccess();
     }

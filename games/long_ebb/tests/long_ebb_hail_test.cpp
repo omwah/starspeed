@@ -64,7 +64,7 @@ struct hail_game {
         walk = std::make_unique<games::headless_run>(*run.session);
         if (!through_the_title(*walk))
             return ::testing::AssertionFailure() << "the title does not end";
-        if (!press(*walk, "key:return") || walk->screen_name() != "talk" ||
+        if (!new_game(*walk) || walk->screen_name() != "talk" ||
             !leave_the_first_talk(*walk, *run.session, *run.game))
             return ::testing::AssertionFailure() << "a new game does not open the chart";
         return ::testing::AssertionSuccess();
@@ -105,7 +105,9 @@ struct hail_game {
         walk->run_ticks(2);
         if (!map->select(system(index)))
             return ::testing::AssertionFailure() << "the chart does not have system " << index;
-        if (!press(*walk, "key:return"))
+        // (The scene of the first departure from Harbour, which comes before the drive, is
+        // skipped.)
+        if (!press(*walk, "key:return") || !skip_scenes(*walk))
             return ::testing::AssertionFailure() << "the drive does not start";
         return ::testing::AssertionSuccess();
     }

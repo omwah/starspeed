@@ -691,7 +691,10 @@ TEST(long_ebb_story, a_fair_wind_the_archive_the_oath_and_drive_parts_pay_for_th
     EXPECT_EQ(game.var("ebb.oath_broken"), 0);
     auto view = game.view();
     EXPECT_EQ(game.service<games::hooks::ending_rules>().outcome(view).variant, 2) << "a fair wind";
-    // The ending shows the fair wind: the three treaties' lines and the day.
+    // The ending shows the fair wind: the ark leaving the Shoal, then the three treaties' lines and
+    // the day.
+    ASSERT_EQ(game.walk->screen_name(), "scene3d.leaving_the_shoal");
+    ASSERT_GE(watch_scenes(*game.walk), 0);
     ASSERT_EQ(game.walk->screen_name(), "ending");
     const auto seen = watch_ending(game);
     ASSERT_TRUE(seen.held);
@@ -767,7 +770,9 @@ TEST(long_ebb_story, a_cast_off_instruments_guns_and_a_chart_read_to_the_sesh_pa
     EXPECT_EQ(game.var(story::wronged_variable), 1) << "the Vellid chart was read by the Sesh";
     auto view = game.view();
     EXPECT_EQ(game.service<games::hooks::ending_rules>().outcome(view).variant, 1) << "a cast off";
-    // The ending shows the cast off: what was wrong, and who remembers; the grey-blue glow.
+    // The ending shows the cast off (after the ark leaving the Shoal): what was wrong, and who
+    // remembers; the grey-blue glow.
+    ASSERT_GE(watch_scenes(*game.walk), 0);
     ASSERT_EQ(game.walk->screen_name(), "ending");
     const auto seen = watch_ending(game);
     ASSERT_TRUE(seen.held);
@@ -875,6 +880,8 @@ TEST(long_ebb_story, each_ending_shows_its_page_its_scene_and_the_fade_of_its_ou
         ASSERT_NE(ending, nullptr) << o.which;
         game.run.session->screens().push(std::move(ending));
         game.walk->run_ticks(2);
+        // (The ark leaving the Shoal, which the end of the run asked for, goes over it first.)
+        ASSERT_GE(watch_scenes(*game.walk), 0);
         ASSERT_EQ(game.walk->screen_name(), "ending");
         const auto seen = watch_ending(game, o.which);
         ASSERT_TRUE(seen.held) << o.which << " stopped in phase " << seen.last_phase;

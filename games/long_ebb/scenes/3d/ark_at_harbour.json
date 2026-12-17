@@ -1,0 +1,15 @@
+{
+  "format": 1,
+  "seed": 1,
+  "system": {"at": "Harbour"},
+  "sky": {"stars": true, "dust": false},
+  "bodies": [
+    {"id": "tug", "model": "ships:tug", "kind": "ship", "owner": "player",
+     "at": {"dock": "sys.second.dock", "offset": [0, -20000, -2500], "turn": "dock"}}
+  ],
+  "cameras": {
+    "flank": {"of": "sys.second", "at": [30000, 2000, -3000], "look_at": [0, 0, 0], "fov": 55,
+              "motion": {"kind": "drift", "to": [26000, -2000, -2000], "seconds": 6}},
+    "airlock": {"of": "sys.second", "at": [7000, 5600, 1800], "look_at": [2700, 800, 0], "fov": 45}
+  }
+}

@@ -131,6 +131,18 @@
    "file": "shepherd_station.glb",
    "scale": 1000.0,
    "radius": 962
+  },
+  {
+   "name": "ark_unfurled",
+   "file": "ark_unfurled.glb",
+   "scale": 1000.0,
+   "radius": 1169
+  },
+  {
+   "name": "tug_beside_ark",
+   "file": "tug.glb",
+   "scale": 1.4118,
+   "radius": 34
   }
  ]
 }

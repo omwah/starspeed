@@ -151,6 +151,9 @@ TEST(long_ebb_events, what_a_script_asks_for_opens_over_a_cockpit_with_no_fight_
     const auto root = test_files::temp_root() / "starspeed_events_quiet";
     long_ebb_run run(root / "saves");
     run.request.intro = false;
+    // (What is opened is the listener's alone: the game's own scenes, one asked for as a game
+    // begins, are left out.)
+    run.own_scenes = false;
     run.more_mods.push_back(listener(root, R"(
         local ss = starspeed
         local seen, asked = {}, false
@@ -201,6 +204,7 @@ TEST(long_ebb_events,
     SKIP_WITHOUT_LARGE_FILES();
     long_ebb_run run(test_files::temp_root() / "starspeed_events_peace");
     run.request.intro = false;
+    run.own_scenes = false; // (as above)
     ASSERT_TRUE(run.start());
     games::headless_run walk(*run.session);
     ASSERT_TRUE(walk.run_ticks(2));

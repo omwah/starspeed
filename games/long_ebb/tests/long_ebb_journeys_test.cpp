@@ -552,7 +552,7 @@ TEST(long_ebb_journeys, harbour_at_the_start_shows_its_world_the_ark_and_the_war
     ASSERT_TRUE(game.run.start());
     game.walk = std::make_unique<games::headless_run>(*game.run.session);
     ASSERT_TRUE(through_the_title(*game.walk));
-    ASSERT_TRUE(press(*game.walk, "key:return"));
+    ASSERT_TRUE(new_game(*game.walk));
     ASSERT_EQ(game.walk->screen_name(), "talk");
     // The Warden's first talk is left by its way out, and the game goes on to the cockpit at
     // Harbour, which is looked at as it stands.
@@ -702,6 +702,7 @@ TEST(long_ebb_journeys, the_chart_warns_of_a_late_arrival_in_its_bar_and_the_dri
     game.walk->run_ticks(2);
     ASSERT_TRUE(map->select(game.system(shepherd)));
     ASSERT_TRUE(press(*game.walk, "key:return"));
+    ASSERT_TRUE(skip_scenes(*game.walk)); // (the first departure from Harbour)
     game.walk->run_ticks(6);
     ASSERT_NE(cockpit_of(game), nullptr) << "the drive starts: " << game.walk->screen_name();
     EXPECT_TRUE(cockpit_of(game)->driving());
