@@ -243,9 +243,14 @@ void screen::move_dust() {
     if (l.dust.drive_speed > 100)
         pace +=
             (l.dust.drive_speed - 100) * assets_.scene->drive_level(assets_.scene->tick()) / 100;
-    if (dust_placed_)
-        dust_.advance((now[0] - dust_at_[0]) * pace / 100, (now[1] - dust_at_[1]) * pace / 100,
-                      (now[2] - dust_at_[2]) * pace / 100);
+    if (dust_placed_) {
+        // (In 64 bits: a camera placed far off times a fast pace is more than an int holds. The
+        // specks go round in their box, so how far they went past it does not matter.)
+        const auto went = [&](int k) {
+            return static_cast<int>(std::int64_t{now[k] - dust_at_[k]} * pace / 100 % (1 << 24));
+        };
+        dust_.advance(went(0), went(1), went(2));
+    }
     dust_at_ = now;
     dust_placed_ = true;
 }
