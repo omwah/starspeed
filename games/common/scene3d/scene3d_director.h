@@ -1,0 +1,190 @@
+#pragma once
+// What a 3D scene is at each tick, apart from its picture: its world and the camera that looks at
+// it, the words, pictures and rectangles over the picture, the fade, the sounds and the tune it
+// asks for, and what its script waits for. A script (scene3d_script.h) changes it through the
+// calls here, each of which takes effect at the tick it is made in; the screen (scene3d_screen.h)
+// runs it a tick at a time and draws it. Whole numbers only, and its own random numbers: the same
+// script and the same input give the same scene on every machine, and nothing here touches the
+// game.
+
+#include "core/rng.h"
+#include "games/common/scene3d/scene3d_set.h"
+#include "games/common/scene3d/scene3d_world.h"
+#include "games/common/screens/cinematic_camera.h"
+
+#include <cstdint>
+#include <functional>
+#include <map>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace starspeed::games::scene3d {
+
+/// Something over the picture.
+struct overlay {
+    enum class kind { caption, picture, rect };
+    kind what = kind::caption;
+    int id = 0;
+    std::string text;    ///< a caption's words, or a picture's name
+    int x = 0, y = 0, w = 0, h = 0;
+    int colour = 255;    ///< a palette entry
+    int align = 0;       ///< a caption's: 0 left, 1 centre, 2 right of `x`
+    std::string font;    ///< a caption's: "body" or "small"
+    int layer = 0;       ///< drawn in the order of their layers, then as they came
+    std::int64_t until = -1; ///< the tick it goes at (-1: when it is cleared)
+};
+
+/// A fade of the whole picture: toward `colour` (`out`) or from it.
+struct fade {
+    enum class to { black, white, entry };
+    to colour = to::black;
+    int entry = 0;
+    bool out = true;
+    std::int64_t begun = 0, ticks = 0;
+    /// How far toward the colour the picture is at `now`, 0 (none) to 256 (all of it).
+    int amount(std::int64_t now) const;
+};
+
+/// A sound or a tune the scene asks the screen to start or stop.
+struct sound_order {
+    enum class kind { start, stop, music };
+    kind what = kind::start;
+    int handle = 0;        ///< the scene's own number of the sound (start, stop)
+    std::string cue;       ///< start, music ("stop": the tune ends)
+    std::int64_t fade_ticks = 0; ///< stop
+};
+
+/// What the script waits for.
+struct wait {
+    enum class kind { none, ticks, body };
+    kind what = kind::none;
+    std::int64_t until = 0; ///< ticks: the tick it is resumed at
+    int body = -1;          ///< body: the slot whose motions it waits on
+};
+
+/// What a scene is made with.
+struct director_setup {
+    combat::environment env;   ///< the world's tables
+    int ticks_per_second = 70;
+    std::int64_t seed = 1;     ///< the scene's own random numbers
+    model_finder models;
+    /// Whether a picture of the game's of that name can be shown (none: every name is taken).
+    std::function<bool(std::string_view)> picture_known;
+    /// Whether the game has a sound of that name (none: every name is taken).
+    std::function<bool(std::string_view)> cue_known;
+    bool log = false; ///< keep a line for each call (`--log`)
+};
+
+class director {
+public:
+    explicit director(director_setup setup);
+
+    std::int64_t tick() const { return tick_; }
+    world& bodies() { return world_; }
+    const world& bodies() const { return world_; }
+
+    /// Takes the set file's bodies and cameras, at tick 0. An error with words where a body cannot
+    /// be made (its model, say).
+    core::result<void> take_set(const set_record& set);
+    /// A path of the set by its name (null: none).
+    const std::vector<std::array<std::int64_t, 3>>* path(std::string_view name) const {
+        const auto at = paths_.find(name);
+        return at == paths_.end() ? nullptr : &at->second;
+    }
+    bool stars() const { return stars_; }
+    bool dust() const { return dust_; }
+    void set_sky(std::optional<bool> stars, std::optional<bool> dust);
+
+    // ---- the cameras ----------------------------------------------------------------------------
+    /// The number of the camera called `id` (-1: none).
+    int camera_of(std::string_view id) const;
+    /// Adds a camera (the script's own): its number, or an error with words.
+    core::result<int> add_camera(camera_record camera);
+    const camera_record* camera(int number) const;
+    /// Cuts to the camera: from this tick on, the picture is its view.
+    void view(int number);
+    /// The camera shown (-1: the scene's first, or, with none, a view from the world's middle
+    /// looking ahead).
+    int viewing() const { return viewing_; }
+    /// The eye the picture is drawn from now, and the view's field of view across.
+    const combat::wide::free_eye& eye() const { return eye_; }
+    int fov() const { return fov_; }
+
+    // ---- over the picture -----------------------------------------------------------------------
+    /// Puts something over the picture: its number, or an error past the technical ceiling.
+    core::result<int> add_overlay(overlay o);
+    /// Takes one away (0: all of them).
+    void clear(int id);
+    /// What is over the picture at the tick `at`, in the order it is drawn.
+    std::vector<const overlay*> overlays(std::int64_t at) const;
+    /// The tick the picture shows: the last one settled.
+    std::int64_t shown_tick() const { return tick_ > 0 ? tick_ - 1 : 0; }
+    void set_fade(fade f);
+    const std::optional<fade>& fading() const { return fade_; }
+
+    // ---- sounds -----------------------------------------------------------------------------------
+    /// Asks for a sound: the scene's own number of it (none past the technical ceiling).
+    core::result<int> start_sound(std::string cue);
+    void stop_sound(int handle, std::int64_t fade_ticks);
+    void music(std::string cue);
+    /// What was asked since the last time, taken.
+    std::vector<sound_order> take_sounds();
+    /// The sounds the scene started and has not stopped.
+    const std::vector<int>& sounds_playing() const { return playing_; }
+
+    // ---- the script's time ------------------------------------------------------------------------
+    void wait_ticks(std::int64_t ticks);
+    void wait_body(int slot);
+    /// Whether what the script waits for has come at this tick.
+    bool due() const;
+    const struct wait& waiting() const { return wait_; }
+    /// The script asked to end the scene now.
+    void finish() { finished_ = true; }
+    bool finished() const { return finished_; }
+
+    /// The scene's own random number below `below` (from 1 to 32767).
+    int random(int below);
+
+    /// Puts the bodies and the camera where they are at this tick (after the script has run in it).
+    void settle();
+    /// On to the next tick.
+    void advance() { ++tick_; }
+
+    /// A line of what was called, for `--log` (kept only where the setup asked).
+    void note(std::string line);
+    bool logging() const { return log_; }
+    std::vector<std::string> take_log() { return std::exchange(log_lines_, {}); }
+
+    const director_setup& setup() const { return setup_; }
+
+private:
+    /// A stream for the world's own tables to hold (the world is never stepped, and nothing draws
+    /// from it); the scene's numbers are `rng_`'s.
+    core::msc_lcg world_rng_{1};
+    director_setup setup_;
+    world world_;
+    std::int64_t tick_ = 0;
+    bool stars_ = true, dust_ = false;
+    std::map<std::string, std::vector<std::array<std::int64_t, 3>>, std::less<>> paths_;
+    std::vector<camera_record> cameras_;
+    int viewing_ = -1;
+    bool cut_ = true;
+    screens::cinematic_camera camera_;
+    combat::wide::free_eye eye_;
+    int fov_ = 60;
+    std::vector<overlay> overlays_;
+    int overlays_made_ = 0;
+    std::optional<fade> fade_;
+    std::vector<sound_order> sound_orders_;
+    std::vector<int> playing_;
+    int sounds_made_ = 0;
+    struct wait wait_;
+    bool finished_ = false;
+    core::msc_lcg rng_;
+    bool log_ = false;
+    std::vector<std::string> log_lines_;
+};
+
+} // namespace starspeed::games::scene3d

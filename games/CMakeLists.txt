@@ -116,11 +116,16 @@ add_library(starspeed_game_campaign STATIC common/campaign/subsystem.cpp ${CMAKE
     common/pack/window_layout_json.cpp
     common/pack/font_atlas.cpp
     common/campaign/pause_menu.cpp
-    common/campaign/practice_menus.cpp)
+    common/campaign/practice_menus.cpp
+    common/scene3d/scene3d_set.cpp
+    common/scene3d/scene3d_track.cpp
+    common/scene3d/scene3d_world.cpp
+    common/scene3d/scene3d_director.cpp
+    common/scene3d/scene3d_screen.cpp)
 add_library(starspeed::game_campaign ALIAS starspeed_game_campaign)
 target_include_directories(starspeed_game_campaign PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_campaign PUBLIC starspeed::game_sequence starspeed::game_survey starspeed::game_dialog_data starspeed::game_sound_data starspeed::game_animation starspeed::game_screens starspeed::game_session starspeed::import
-                      starspeed::formats starspeed::vfs starspeed::save starspeed::audio starspeed::game_hooks)
+                      starspeed::formats starspeed::vfs starspeed::save starspeed::audio starspeed::game_hooks starspeed::game_combat_wide)
 target_link_libraries(starspeed_game_campaign PRIVATE nlohmann_json::nlohmann_json tomlplusplus::tomlplusplus)
 # The star chart's layout read from a game's own files.
 target_sources(starspeed_game_campaign PRIVATE common/supply/chart_layout_json.cpp)

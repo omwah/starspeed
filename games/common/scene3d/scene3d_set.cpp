@@ -1,0 +1,340 @@
+// A 3D scene's set file (see the header).
+#include "games/common/scene3d/scene3d_set.h"
+
+#include "core/json_fault.h"
+#include "games/common/sequence/front_json.h"
+#include "games/common/supply/cinematic_layout_json.h"
+
+#include <algorithm>
+#include <set>
+#include <utility>
+
+namespace starspeed::games::scene3d {
+
+namespace {
+
+using json = nlohmann::json;
+
+std::string quoted(std::string_view key) {
+    return "'" + std::string(key) + "'";
+}
+
+/// What a later version reads: refused for now, with a word that it is to come.
+constexpr std::string_view not_yet = "is not read yet by this version of the program";
+
+class set_reader {
+public:
+    explicit set_reader(const std::string& file) : in_(file), file_(file) {}
+
+    sequence::json_reader& in() { return in_; }
+
+    bool name(const json& value, std::string& out, const std::string& where,
+              std::string_view what) {
+        if (!value.is_string() || !scene_name(value.get<std::string>()))
+            return in_.fail(where, std::string(what) +
+                                       " must be a name of 1 to 24 lower case letters, digits "
+                                       "and '_', starting with a letter");
+        out = value.get<std::string>();
+        return true;
+    }
+
+    /// A place: three whole numbers within the world's range (a technical ceiling).
+    bool place(const json& value, std::array<std::int64_t, 3>& out, const std::string& where,
+               std::string_view key) {
+        const auto fits = [](const json& v) {
+            return sequence::whole_between(v, -ceilings::place, ceilings::place);
+        };
+        if (!value.is_array() || value.size() != 3 || !fits(value[0]) || !fits(value[1]) ||
+            !fits(value[2]))
+            return in_.fail(where, quoted(key) + " must be three whole numbers from " +
+                                       std::to_string(-ceilings::place) + " to " +
+                                       std::to_string(ceilings::place) +
+                                       " (x, y, z; the world's range, a technical ceiling)");
+        out = {value[0].get<std::int64_t>(), value[1].get<std::int64_t>(),
+               value[2].get<std::int64_t>()};
+        return true;
+    }
+
+    bool body(const json& one, body_record& b, const std::string& where) {
+        if (!one.is_object())
+            return in_.fail(where, "a body is an object");
+        for (const std::string_view later : {"species", "eye", "launch_type"})
+            if (one.contains(later))
+                return in_.fail(where, quoted(later) + " " + std::string(not_yet));
+        if (!in_.keys(one, {"id", "model", "kind", "owner", "radius", "at", "turn", "shown",
+                            "lights", "species", "eye", "launch_type"},
+                      where))
+            return false;
+        if (!one.contains("id"))
+            return in_.fail(where, "'id' is needed");
+        if (!name(one["id"], b.id, where, "'id'"))
+            return false;
+        const auto model = one.find("model");
+        if (model == one.end())
+            return in_.fail(where, "'model' is needed");
+        const std::string text = model->is_string() ? model->get<std::string>() : std::string();
+        const auto colon = text.find(':');
+        if (colon == std::string::npos || colon == 0 || colon + 1 == text.size() ||
+            !sequence::plain_name(text.substr(0, colon)) ||
+            text.find(':', colon + 1) != std::string::npos)
+            return in_.fail(where, "'model' must be \"<set>:<mesh name or number>\" (\"ships:1\", "
+                                   "\"fleet.hammers:hammer\")");
+        b.set = text.substr(0, colon);
+        b.entry = text.substr(colon + 1);
+        if (const auto kind = one.find("kind"); kind != one.end()) {
+            const std::string k = kind->is_string() ? kind->get<std::string>() : std::string();
+            if (k == "ship")
+                b.kind = body_kind::ship;
+            else if (k == "craft")
+                b.kind = body_kind::craft;
+            else if (k == "missile")
+                b.kind = body_kind::missile;
+            else if (k == "shot")
+                b.kind = body_kind::shot;
+            else if (k == "scenery" || k == "sky")
+                return in_.fail(where, "'kind' \"" + k + "\" " + std::string(not_yet));
+            else
+                return in_.fail(where,
+                                "'kind' must be \"ship\", \"craft\", \"missile\" or \"shot\"");
+        }
+        if (const auto owner = one.find("owner"); owner != one.end()) {
+            if (!owner->is_string() || owner->get<std::string>().empty() ||
+                owner->get<std::string>().size() > 64)
+                return in_.fail(where, "'owner' must be \"player\", a species' name or \"none\"");
+            b.owner = owner->get<std::string>();
+        }
+        if (const auto radius = one.find("radius"); radius != one.end()) {
+            if (!sequence::whole_between(*radius, 1, ceilings::place))
+                return in_.fail(where, "'radius' must be a whole number from 1 to " +
+                                           std::to_string(ceilings::place));
+            b.radius = radius->get<std::int64_t>();
+        }
+        if (const auto at = one.find("at"); at != one.end() && !place(*at, b.at, where, "at"))
+            return false;
+        if (const auto turn = one.find("turn"); turn != one.end()) {
+            const auto fits = [](const json& v) { return sequence::whole_between(v, -360, 360); };
+            if (!turn->is_array() || turn->size() != 3 || !fits((*turn)[0]) ||
+                !fits((*turn)[1]) || !fits((*turn)[2]))
+                return in_.fail(where, "'turn' must be three whole numbers of degrees from -360 "
+                                       "to 360 (heading, pitch, roll)");
+            b.turn = {(*turn)[0].get<int>(), (*turn)[1].get<int>(), (*turn)[2].get<int>()};
+        }
+        return in_.flag(one, "shown", b.shown, where) &&
+               in_.number(one, "lights", 0, 255, b.lights, where);
+    }
+
+    bool camera(const json& one, camera_record& c, const std::string& where,
+                const std::set<std::string, std::less<>>* bodies) {
+        if (!one.is_object())
+            return in_.fail(where, "a camera is an object");
+        for (const std::string_view own : {"id", "label", "mode", "for", "cycle", "auto"})
+            if (one.contains(own))
+                return in_.fail(where, "a 3D scene's camera has no " + quoted(own) +
+                                           " (the script chooses when it is shown)");
+        for (const std::string_view later : {"target", "look"})
+            if (one.contains(later))
+                return in_.fail(where, quoted(later) + " " + std::string(not_yet));
+        json view = one;
+        if (const auto of = one.find("of"); of != one.end()) {
+            if (!of->is_null()) {
+                if (of->is_string() && of->get<std::string>().starts_with("sys."))
+                    return in_.fail(where, "a star system's bodies (" + of->get<std::string>() +
+                                               ") " + std::string(not_yet));
+                if (!name(*of, c.of, where, "'of'"))
+                    return false;
+                if (bodies && !bodies->contains(c.of))
+                    return in_.fail(where, "'of' names \"" + c.of + "\", which is no body of the set");
+            }
+            view.erase("of");
+        }
+        if (const auto motion = one.find("motion"); motion != one.end()) {
+            const auto kind = motion->is_object() ? motion->find("kind") : motion->end();
+            if (motion->is_object() && kind != motion->end() && kind->is_string() &&
+                kind->get<std::string>() != "fixed")
+                return in_.fail(where, "a camera that moves (\"" + kind->get<std::string>() +
+                                           "\") " + std::string(not_yet) + ": \"fixed\" is");
+        }
+        view["id"] = c.id;
+        auto read = supply::read_cinematic_view(view, file_of(), where);
+        if (!read)
+            return in_.fail("", strip_file(read.error().message));
+        c.view = std::move(*read);
+        return true;
+    }
+
+    std::string file_of() const { return file_; }
+
+private:
+    /// A message of the cinematic view's reader, without the file's name it begins with.
+    std::string strip_file(const std::string& message) const {
+        const std::string head = file_ + ": ";
+        return message.starts_with(head) ? message.substr(head.size()) : message;
+    }
+
+    sequence::json_reader in_;
+    std::string file_;
+};
+
+} // namespace
+
+bool scene_name(std::string_view name) {
+    return !name.empty() && name.size() <= 24 && name.front() >= 'a' && name.front() <= 'z' &&
+           std::ranges::all_of(name, [](char c) {
+               return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_';
+           });
+}
+
+std::string set_path(std::string_view name) {
+    return "scenes/3d/" + std::string(name) + ".json";
+}
+
+core::result<set_record> read_set(std::string_view text, const std::string& file) {
+    if (text.size() > ceilings::file_bytes)
+        return core::fail(core::errc::invalid,
+                          file + ": the file is larger than " +
+                              std::to_string(ceilings::file_bytes >> 20) +
+                              " MiB (a technical ceiling of a 3D scene's set file)");
+    json doc;
+    nlohmann::ordered_json ordered;
+    try {
+        doc = json::parse(text.begin(), text.end());
+        ordered = nlohmann::ordered_json::parse(text.begin(), text.end());
+    } catch (const json::exception&) {
+        return core::fail(core::errc::invalid,
+                          file + ": is not JSON" + core::json_fault_note(text));
+    }
+    set_reader r(file);
+    auto& in = r.in();
+    set_record out;
+    const auto bad = [&]() -> core::result<set_record> { return std::unexpected(in.error()); };
+    for (const std::string_view later : {"system", "cockpits", "boxes"})
+        if (doc.is_object() && doc.contains(later)) {
+            in.fail("", quoted(later) + " " + std::string(not_yet));
+            return bad();
+        }
+    for (const std::string_view script : {"timeline", "choices", "on_skip", "length", "skip",
+                                          "music", "music_after"})
+        if (doc.is_object() && doc.contains(script)) {
+            in.fail("", quoted(script) + " is the script's to say, not the set file's (see "
+                                         "ss.scene3d)");
+            return bad();
+        }
+    if (!in.keys(doc,
+                 {"format", "seed", "sky", "space", "shape", "palette_species", "bodies",
+                  "cameras", "paths", "system", "cockpits", "boxes"},
+                 ""))
+        return bad();
+    if (!doc.contains("format")) {
+        in.fail("", "'format' is needed (1)");
+        return bad();
+    }
+    if (!in.number(doc, "format", 1, 1, out.format, ""))
+        return bad();
+    if (const auto seed = doc.find("seed"); seed != doc.end()) {
+        if (!sequence::whole_between(*seed, 0, 2147483647)) {
+            in.fail("", "'seed' must be a whole number from 0 to 2147483647");
+            return bad();
+        }
+        out.seed = seed->get<std::int64_t>();
+    }
+    if (const auto sky = doc.find("sky"); sky != doc.end()) {
+        if (!in.keys(*sky, {"stars", "dust"}, "sky") || !in.flag(*sky, "stars", out.stars, "sky") ||
+            !in.flag(*sky, "dust", out.dust, "sky"))
+            return bad();
+    }
+    if (doc.contains("space") || doc.contains("shape")) {
+        core::layout_space space;
+        if (!in.space(doc, space, ""))
+            return bad();
+        out.space = space;
+    }
+    if (!in.words(doc, "palette_species", out.palette_species, ""))
+        return bad();
+    std::set<std::string, std::less<>> ids;
+    if (const auto bodies = doc.find("bodies"); bodies != doc.end()) {
+        if (!bodies->is_array()) {
+            in.fail("", "'bodies' must be a list of bodies");
+            return bad();
+        }
+        for (std::size_t i = 0; i < bodies->size(); ++i) {
+            const std::string where = "bodies[" + std::to_string(i) + "]";
+            body_record b;
+            if (!r.body((*bodies)[i], b, where))
+                return bad();
+            if (!ids.insert(b.id).second) {
+                in.fail(where, "the id \"" + b.id + "\" is given to two bodies");
+                return bad();
+            }
+            out.bodies.push_back(std::move(b));
+        }
+    }
+    if (const auto cameras = ordered.find("cameras"); cameras != ordered.end()) {
+        if (!cameras->is_object()) {
+            in.fail("", "'cameras' must be an object of cameras by their names");
+            return bad();
+        }
+        if (cameras->size() > ceilings::cameras) {
+            in.fail("", "more than " + std::to_string(ceilings::cameras) +
+                            " cameras (a technical ceiling)");
+            return bad();
+        }
+        for (const auto& [id, value] : cameras->items()) {
+            const std::string where = "cameras." + id;
+            camera_record c;
+            if (!r.name(json(id), c.id, where, "a camera's name"))
+                return bad();
+            if (!r.camera(json::parse(value.dump()), c, where, &ids))
+                return bad();
+            out.cameras.push_back(std::move(c));
+        }
+    }
+    if (const auto paths = doc.find("paths"); paths != doc.end()) {
+        if (!paths->is_object()) {
+            in.fail("", "'paths' must be an object of paths by their names");
+            return bad();
+        }
+        for (const auto& [id, points] : paths->items()) {
+            const std::string where = "paths." + id;
+            std::string named;
+            if (!r.name(json(id), named, where, "a path's name"))
+                return bad();
+            if (!points.is_array() || points.size() < 2) {
+                in.fail(where, "a path is a list of 2 or more places");
+                return bad();
+            }
+            if (points.size() > ceilings::path_points) {
+                in.fail(where, "more than " + std::to_string(ceilings::path_points) +
+                                   " points (a technical ceiling)");
+                return bad();
+            }
+            auto& list = out.paths[named];
+            for (std::size_t i = 0; i < points.size(); ++i) {
+                std::array<std::int64_t, 3> p{};
+                if (!r.place(points[i], p, where, "[" + std::to_string(i) + "]"))
+                    return bad();
+                list.push_back(p);
+            }
+        }
+    }
+    return out;
+}
+
+core::result<body_record> read_body(const nlohmann::json& one, const std::string& where) {
+    set_reader r("s.spawn");
+    body_record b;
+    if (!r.body(one, b, where))
+        return std::unexpected(r.in().error());
+    return b;
+}
+
+core::result<camera_record> read_camera(const nlohmann::json& one, const std::string& id,
+                                        const std::string& where) {
+    set_reader r("s.new_camera");
+    camera_record c;
+    c.id = id;
+    if (!r.camera(one, c, where, nullptr))
+        return std::unexpected(r.in().error());
+    return c;
+}
+
+} // namespace starspeed::games::scene3d

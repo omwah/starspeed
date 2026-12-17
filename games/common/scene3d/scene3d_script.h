@@ -1,0 +1,48 @@
+#pragma once
+// What tells a 3D scene's story: a script's function that the screen runs a tick at a time (a Lua
+// thread of the mod that registered the scene, games/common/script/lua_scene3d.h). The screen owns
+// the picture, the skip key and the clock; the script says what happens and waits.
+
+#include "games/common/scene3d/scene3d_director.h"
+
+#include <cstdint>
+#include <optional>
+#include <string>
+
+namespace starspeed::games::scene3d {
+
+/// How a scene is played, as its script registered it.
+struct scene_options {
+    /// What skips it: Escape (or the pad's Back), any key, button or click, or nothing.
+    enum class skip_by { escape, any, none };
+    skip_by skip = skip_by::escape;
+    /// The tune at its start: `keep` what plays, `silence`, or a cue started at its start.
+    std::string music = "keep";
+    /// The tune at its end: kept, or stopped.
+    bool music_stops_after = false;
+    std::int64_t seed = 1; ///< its own random numbers' (`s.random`)
+    /// Its set file's name in `scenes/3d/` (none: it has none, and declares its bodies itself).
+    std::optional<std::string> set;
+};
+
+class scene_script {
+public:
+    virtual ~scene_script() = default;
+    /// The scene's name (the screen is `scene3d.<name>`).
+    virtual const std::string& name() const = 0;
+    virtual const scene_options& options() const = 0;
+
+    enum class state { waiting, finished, failed };
+    /// Runs the story at the director's tick, from where it waits (from its start, the first
+    /// time), until it waits again or ends. What it does takes effect at this tick.
+    virtual state resume(director& d) = 0;
+    /// The player skipped the scene: the story is dropped and the script's `on_skip` runs, once.
+    virtual void skipped(director& d) = 0;
+    /// The story ended by itself (or by `s.done`): the script's `on_end` runs, once.
+    virtual void ended(director& d) = 0;
+    /// The story is dropped with nothing run (an error ended it, or the screen goes with a game a
+    /// load or a new game leaves).
+    virtual void drop() = 0;
+};
+
+} // namespace starspeed::games::scene3d

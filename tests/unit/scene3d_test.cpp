@@ -1,0 +1,598 @@
+// 3D scenes without a Lua script: the set file's reader (what it takes and what it refuses, the
+// technical ceilings named), the motions in whole numbers (exact ends, never going back, no
+// overflow at the edges of the world), the scene's world (the slots, each motion at its ticks, a
+// follower in its leader's axes), what a scene is at each tick (waits, words over the picture,
+// fades, sounds, the camera), the same on every run, and its screen: the skip key, the ends told,
+// and every sound it started stopped however it ends.
+#include "audio/cue_map.h"
+#include "audio/mixer.h"
+#include "cockpit_test_assets.h"
+#include "formats/modern/wav.h"
+#include "games/common/scene3d/scene3d_director.h"
+#include "games/common/scene3d/scene3d_screen.h"
+#include "games/common/scene3d/scene3d_set.h"
+#include "games/common/scene3d/scene3d_track.h"
+#include "games/common/scene3d/scene3d_world.h"
+#include "wide_fight_toys.h"
+
+#include "render/indexed_renderer.h"
+
+#include <functional>
+#include <gtest/gtest.h>
+#include <string>
+#include <vector>
+
+namespace {
+
+using namespace starspeed::games::scene3d;
+namespace toys = starspeed::test::toys;
+
+// ---- the set file -------------------------------------------------------------------------------
+
+constexpr const char* good_set = R"({
+  "format": 1, "seed": 9,
+  "sky": {"stars": true, "dust": true},
+  "space": [960, 540], "shape": "square",
+  "palette_species": "warden",
+  "bodies": [
+    {"id": "tug", "model": "ships:tug", "kind": "ship", "owner": "player", "at": [0, -9000, 0]},
+    {"id": "guard", "model": "fleet.hammers:0", "kind": "craft", "owner": "warden",
+     "at": [4194304, -4194304, 7], "turn": [-90, 10, 360], "shown": false, "lights": 5,
+     "radius": 80}
+  ],
+  "cameras": {
+    "wide": {"at": [-3000, -16000, 2200], "look_at": [0, -6000, 0], "fov": 50},
+    "hero": {"of": "tug", "at": [-1500, 2600, 600], "fov": 60, "motion": {"kind": "fixed"}}
+  },
+  "paths": {"approach": [[700, -4000, 400], [0, 0, 0]]}
+})";
+
+TEST(scene3d_set, a_whole_set_is_read_as_written) {
+    const auto read = read_set(good_set, "scenes/3d/s.json");
+    ASSERT_TRUE(read) << read.error().message;
+    EXPECT_EQ(read->seed, 9);
+    EXPECT_TRUE(read->stars && read->dust);
+    ASSERT_TRUE(read->space);
+    EXPECT_EQ(read->space->width, 960);
+    EXPECT_EQ(read->palette_species, "warden");
+    ASSERT_EQ(read->bodies.size(), 2u);
+    EXPECT_EQ(read->bodies[0].set, "ships");
+    EXPECT_EQ(read->bodies[0].entry, "tug");
+    EXPECT_EQ(read->bodies[0].owner, "player");
+    EXPECT_EQ(read->bodies[1].kind, body_kind::craft);
+    EXPECT_EQ(read->bodies[1].at[0], 4194304);
+    EXPECT_EQ(read->bodies[1].turn[0], -90);
+    EXPECT_FALSE(read->bodies[1].shown);
+    EXPECT_EQ(read->bodies[1].lights, 5);
+    ASSERT_TRUE(read->bodies[1].radius);
+    EXPECT_EQ(*read->bodies[1].radius, 80);
+    // (The cameras in the file's order, not the names'.)
+    ASSERT_EQ(read->cameras.size(), 2u);
+    EXPECT_EQ(read->cameras[0].id, "wide");
+    EXPECT_EQ(read->cameras[0].of, "");
+    EXPECT_EQ(read->cameras[1].id, "hero");
+    EXPECT_EQ(read->cameras[1].of, "tug");
+    EXPECT_EQ(read->cameras[1].view.fov, 60);
+    EXPECT_EQ(read->cameras[1].view.at.x, -1500);
+    ASSERT_EQ(read->paths.at("approach").size(), 2u);
+    // (The set alone, with nothing in it, is a scene of empty space.)
+    const auto bare = read_set(R"({"format": 1})", "bare.json");
+    ASSERT_TRUE(bare);
+    EXPECT_TRUE(bare->bodies.empty());
+    EXPECT_TRUE(bare->stars);
+    EXPECT_FALSE(bare->dust);
+}
+
+TEST(scene3d_set, refuses_what_is_wrong_naming_the_place) {
+    const std::vector<std::pair<std::string, std::string>> cases{
+        {R"({"format": 1,)", "s.json: is not JSON"},
+        {R"({"seed": 1})", "'format' is needed"},
+        {R"({"format": 2})", "'format' must be a whole number from 1 to 1"},
+        {R"({"format": 1, "colour": 3})", "there is nothing called 'colour'"},
+        {R"({"format": 1, "timeline": []})", "'timeline' is the script's to say"},
+        {R"({"format": 1, "system": {"at": "here"}})", "'system' is not read yet"},
+        {R"({"format": 1, "cockpits": {}})", "'cockpits' is not read yet"},
+        {R"({"format": 1, "bodies": [{"id": "Tug", "model": "ships:1"}]})",
+         "bodies[0]: 'id' must be a name"},
+        {R"({"format": 1, "bodies": [{"id": "tug", "model": "ships"}]})",
+         "bodies[0]: 'model' must be \"<set>:<mesh name or number>\""},
+        {R"({"format": 1, "bodies": [{"id": "tug"}]})", "bodies[0]: 'model' is needed"},
+        {R"({"format": 1, "bodies": [{"id": "a", "model": "s:1"}, {"id": "a", "model": "s:2"}]})",
+         "bodies[1]: the id \"a\" is given to two bodies"},
+        {R"({"format": 1, "bodies": [{"id": "a", "model": "s:1", "kind": "scenery"}]})",
+         "'kind' \"scenery\" is not read yet"},
+        {R"({"format": 1, "bodies": [{"id": "a", "model": "s:1", "at": [0, 4194305, 0]}]})",
+         "a technical ceiling"},
+        {R"({"format": 1, "cameras": {"c": {"of": "none", "at": [0, 0, 0]}}})",
+         "cameras.c: 'of' names \"none\", which is no body of the set"},
+        {R"({"format": 1, "cameras": {"c": {"at": [0, 0, 0], "motion": {"kind": "orbit"}}}})",
+         "is not read yet by this version of the program: \"fixed\" is"},
+        {R"({"format": 1, "cameras": {"c": {"at": [0, 0, 0], "mode": "look"}}})",
+         "a 3D scene's camera has no 'mode'"},
+        {R"({"format": 1, "cameras": {"c": {"at": [0, 0, 0], "fov": 500}}})", "cameras.c"},
+        {R"({"format": 1, "paths": {"p": [[0, 0, 0]]}})", "paths.p: a path is a list of 2"},
+    };
+    for (const auto& [text, words] : cases) {
+        const auto read = read_set(text, "s.json");
+        ASSERT_FALSE(read) << text;
+        EXPECT_NE(read.error().message.find(words), std::string::npos)
+            << text << "\n" << read.error().message;
+        EXPECT_TRUE(read.error().message.starts_with("s.json: ")) << read.error().message;
+    }
+}
+
+TEST(scene3d_set, refuses_a_file_past_its_technical_ceiling) {
+    std::string big = R"({"format": 1, "paths": {"p": [)";
+    for (std::size_t i = 0; i <= ceilings::path_points; ++i)
+        big += std::string(i ? "," : "") + "[0,0,0]";
+    big += "]}}";
+    const auto read = read_set(big, "s.json");
+    ASSERT_FALSE(read);
+    EXPECT_NE(read.error().message.find("(a technical ceiling)"), std::string::npos);
+    const auto huge = read_set(std::string(ceilings::file_bytes + 1, ' '), "s.json");
+    ASSERT_FALSE(huge);
+    EXPECT_NE(huge.error().message.find("a technical ceiling of a 3D scene's set file"),
+              std::string::npos);
+}
+
+// ---- the motions ------------------------------------------------------------------------------
+
+TEST(scene3d_track, every_ease_is_exact_at_both_ends_and_never_goes_back) {
+    for (const auto e : {ease::linear, ease::in, ease::out, ease::in_out}) {
+        EXPECT_EQ(eased(e, 0), 0);
+        EXPECT_EQ(eased(e, whole_share), whole_share);
+        std::int64_t last = 0;
+        for (std::int64_t s = 0; s <= whole_share; ++s) {
+            const auto now = eased(e, s);
+            ASSERT_GE(now, last) << static_cast<int>(e) << " at " << s;
+            ASSERT_LE(now, whole_share);
+            last = now;
+        }
+    }
+    EXPECT_LT(eased(ease::in, whole_share / 2), whole_share / 2);
+    EXPECT_GT(eased(ease::out, whole_share / 2), whole_share / 2);
+    EXPECT_EQ(eased(ease::in_out, whole_share / 2), whole_share / 2);
+    EXPECT_FALSE(ease_named("bounce"));
+}
+
+TEST(scene3d_track, a_path_is_exact_at_its_ends_and_through_its_points_at_the_worlds_edges) {
+    const std::int64_t edge = ceilings::place * 256;
+    const std::vector<vec64> points{{-edge, -edge, -edge}, {edge, edge, 0}, {-edge, edge, edge},
+                                    {edge, -edge, edge}};
+    for (const bool smooth : {false, true}) {
+        EXPECT_EQ(along(points, smooth, 0), points.front());
+        EXPECT_EQ(along(points, smooth, whole_share), points.back());
+        // (Each stretch takes the same share of the time: the inner points are passed exactly.)
+        const std::vector<vec64> three(points.begin(), points.begin() + 3);
+        EXPECT_EQ(along(three, smooth, whole_share / 2), three[1]);
+        for (std::int64_t s = 0; s <= whole_share; s += 97) {
+            const auto p = along(points, smooth, s);
+            // (Catmull-Rom may go a little past its points, never past twice the world.)
+            ASSERT_LE(std::abs(p.x), 2 * edge);
+            ASSERT_LE(std::abs(p.y), 2 * edge);
+            ASSERT_LE(std::abs(p.z), 2 * edge);
+        }
+    }
+    // A straight line goes evenly.
+    const std::vector<vec64> line{{0, 0, 0}, {65536, -65536, 256}};
+    EXPECT_EQ(along(line, false, whole_share / 4), (vec64{16384, -16384, 64}));
+}
+
+TEST(scene3d_track, angles_turn_the_short_way_and_a_spin_comes_round_exactly) {
+    EXPECT_EQ(angle_of_degrees(90), 1u << 30);
+    EXPECT_EQ(angle_of_degrees(-90), 3u << 30);
+    EXPECT_EQ(angle_of_degrees(720), 0u);
+    // From 350 to 10 degrees is 20 degrees forward, through 0.
+    const auto from = angle_of_degrees(350), to = angle_of_degrees(10);
+    EXPECT_EQ(angle_between(from, to, whole_share / 2), 0u);
+    EXPECT_EQ(angle_between(from, to, whole_share), to);
+    turn_track spin;
+    spin.what = turn_track::kind::spin;
+    spin.from = {angle_of_degrees(30), 0, 0};
+    spin.per_second = {360, -720, 7};
+    spin.begun = 100;
+    const auto later = spun(spin, 100 + 70 * 360, 70); // (7 turns of the third in 360 seconds)
+    EXPECT_EQ(later, spin.from);
+    EXPECT_EQ(spun(spin, 100 + 35, 70)[0], angle_of_degrees(210));
+}
+
+TEST(scene3d_track, a_body_faces_along_the_axes) {
+    const auto right = facing_toward({0, 0, 0}, {100, 0, 0});
+    ASSERT_TRUE(right);
+    EXPECT_EQ((*right)[0], 1u << 30);
+    EXPECT_EQ((*right)[1], 0u);
+    const auto up = facing_toward({0, 0, 0}, {0, 0, 5});
+    ASSERT_TRUE(up);
+    EXPECT_EQ((*up)[1], 1u << 30);
+    EXPECT_FALSE(facing_toward({1, 2, 3}, {1, 2, 3}));
+}
+
+// ---- the world --------------------------------------------------------------------------------
+
+/// Finds every model: the set's first letter's place, the entry's number.
+model_finder any_model() {
+    return [](std::string_view set, std::string_view) -> starspeed::core::result<found_model> {
+        if (set == "none")
+            return starspeed::core::fail(starspeed::core::errc::not_found, "no such set");
+        return found_model{static_cast<std::uint16_t>((set == "fleet" ? 1 : 0) << 8 | 3), 50};
+    };
+}
+
+body_record body(std::string id, std::string owner = "none", body_kind kind = body_kind::ship) {
+    body_record b;
+    b.id = std::move(id);
+    b.set = "ships", b.entry = "1";
+    b.owner = std::move(owner);
+    b.kind = kind;
+    return b;
+}
+
+struct world_fixture {
+    toys::rig rig;
+    world w{rig.env(), 70};
+};
+
+TEST(scene3d_world, the_players_ship_is_body_0_and_the_others_from_2) {
+    world_fixture f;
+    auto& w = f.w;
+    const auto a = w.add(body("raider"), any_model(), 0);
+    const auto tug = w.add(body("tug", "player"), any_model(), 0);
+    const auto craft = w.add(body("hornet", "player", body_kind::craft), any_model(), 0);
+    const auto second = w.add(body("spare", "player"), any_model(), 0);
+    ASSERT_TRUE(a && tug && craft && second);
+    EXPECT_EQ(*a, 2);
+    EXPECT_EQ(*tug, 0);
+    EXPECT_EQ(*craft, 3);
+    EXPECT_EQ(*second, 4);
+    EXPECT_FALSE(w.add(body("raider"), any_model(), 0)) << "an id is given once";
+    auto none = body("x");
+    none.set = "none";
+    const auto refused = w.add(none, any_model(), 0);
+    ASSERT_FALSE(refused);
+    EXPECT_NE(refused.error().message.find("no such set"), std::string::npos);
+    const auto& bodies = w.fight().world_ref().bodies;
+    EXPECT_EQ(bodies[0].state(), 0x105);
+    EXPECT_EQ(bodies[3].state(), 0x103);
+    EXPECT_EQ(bodies[2].state(), 0x205);
+    EXPECT_EQ(bodies[1].state(), 0) << "the turret's slot stays empty";
+    EXPECT_EQ(bodies[2].model, 3);
+    // Hidden, it is in no one's view; shown again, it is as it was.
+    w.show(2, false);
+    EXPECT_EQ(bodies[2].state(), 0);
+    w.show(2, true);
+    EXPECT_EQ(bodies[2].state(), 0x205);
+    // Taken out, its id may be given again.
+    w.remove(2);
+    EXPECT_EQ(w.slot_of("raider"), -1);
+    EXPECT_TRUE(w.add(body("raider"), any_model(), 0));
+}
+
+TEST(scene3d_world, holds_no_more_bodies_than_its_technical_ceiling) {
+    world_fixture f;
+    for (int i = 0; i < ceilings::bodies; ++i)
+        ASSERT_TRUE(f.w.add(body("b" + std::to_string(i)), any_model(), 0)) << i;
+    const auto past = f.w.add(body("one_more"), any_model(), 0);
+    ASSERT_FALSE(past);
+    EXPECT_NE(past.error().message.find("(a technical ceiling)"), std::string::npos);
+}
+
+TEST(scene3d_world, a_move_is_at_its_end_at_its_last_tick_and_a_velocity_by_the_ticks_gone) {
+    world_fixture f;
+    auto& w = f.w;
+    const int a = *w.add(body("a"), any_model(), 0);
+    const int b = *w.add(body("b"), any_model(), 0);
+    w.move(a, {fine_place({1000, 2000, -300})}, false, 70, ease::in_out, true, 10);
+    w.velocity(b, fine_place({700, 0, -70}), 10);
+    for (std::int64_t t = 10; t <= 80; ++t) {
+        w.step(t);
+        EXPECT_EQ(w.still(a, t), t >= 80) << t;
+    }
+    EXPECT_EQ(w.at(a), fine_place({1000, 2000, -300}));
+    EXPECT_EQ(w.fight().world_ref().bodies[static_cast<std::size_t>(a)].at.x, 1000 * 256);
+    EXPECT_EQ(w.at(b), fine_place({700, 0, -70})) << "a second's velocity in 70 ticks";
+    EXPECT_FALSE(w.still(b, 1000));
+    // The nose went the way it flew: right and ahead, not up or down at the end.
+    const auto& moved = w.fight().world_ref().bodies[static_cast<std::size_t>(a)];
+    EXPECT_GT(moved.heading, 0u);
+    EXPECT_LT(moved.heading, 1u << 30);
+    // A place is at once, and ends the motion.
+    w.place(b, fine_place({5, 5, 5}), std::array<angle, 3>{angle_of_degrees(90), 0, 0}, 90);
+    w.step(200);
+    EXPECT_EQ(w.at(b), fine_place({5, 5, 5}));
+    EXPECT_EQ(w.fight().world_ref().bodies[static_cast<std::size_t>(b)].heading, 1u << 30);
+}
+
+TEST(scene3d_world, a_follower_keeps_its_place_in_its_leaders_axes) {
+    world_fixture f;
+    auto& w = f.w;
+    const int leader = *w.add(body("leader"), any_model(), 0);
+    const int wing = *w.add(body("wing"), any_model(), 0);
+    w.place(leader, fine_place({100, 0, 0}), std::array<angle, 3>{angle_of_degrees(90), 0, 0}, 0);
+    w.follow(wing, leader, fine_place({-30, 10, 0}), 0);
+    w.step(0);
+    // (Turned to the right, the leader's ahead is the world's x and its right the world's -y:
+    // 30 units to its left and 10 ahead is 30 along y and 10 along x.)
+    const auto at = w.at(wing);
+    EXPECT_NEAR(static_cast<double>(at.x), 110 * 256, 2);
+    EXPECT_NEAR(static_cast<double>(at.y), 30 * 256, 2);
+    EXPECT_EQ(at.z, 0);
+    // Taken out, the leader leaves its follower where it was.
+    w.remove(leader);
+    w.step(1);
+    EXPECT_EQ(w.at(wing), at);
+}
+
+// ---- what a scene is at each tick ----------------------------------------------------------------
+
+struct scene_fixture {
+    toys::rig rig;
+    director d{[this] {
+        director_setup s;
+        s.env = rig.env();
+        s.models = any_model();
+        s.seed = 3;
+        s.log = true;
+        return s;
+    }()};
+};
+
+TEST(scene3d_director, a_wait_is_due_at_exactly_its_tick_and_a_body_wait_as_its_motions_end) {
+    scene_fixture f;
+    auto& d = f.d;
+    EXPECT_TRUE(d.due());
+    d.wait_ticks(5);
+    for (int t = 0; t < 5; ++t) {
+        EXPECT_FALSE(d.due()) << t;
+        d.settle();
+        d.advance();
+    }
+    EXPECT_EQ(d.tick(), 5);
+    EXPECT_TRUE(d.due());
+    ASSERT_TRUE(d.take_set(*read_set(good_set, "s.json")));
+    const int tug = d.bodies().slot_of("tug");
+    d.bodies().move(tug, {fine_place({0, 0, 0})}, true, 30, ease::out, false, d.tick());
+    d.wait_body(tug);
+    int waited = 0;
+    while (!d.due()) {
+        d.settle();
+        d.advance();
+        ++waited;
+    }
+    EXPECT_EQ(waited, 30);
+}
+
+TEST(scene3d_director, puts_words_up_for_their_ticks_and_fades_by_the_tick) {
+    scene_fixture f;
+    auto& d = f.d;
+    overlay caption;
+    caption.text = "HOME";
+    caption.until = 3;
+    caption.layer = 2;
+    overlay rect;
+    rect.what = overlay::kind::rect;
+    const int first = *d.add_overlay(caption);
+    const int second = *d.add_overlay(rect);
+    EXPECT_EQ(first, 1);
+    EXPECT_EQ(second, 2);
+    EXPECT_EQ(d.overlays(2).size(), 2u);
+    EXPECT_EQ(d.overlays(2).front()->id, second) << "drawn by their layers";
+    EXPECT_EQ(d.overlays(3).size(), 1u) << "the caption has gone at its tick";
+    d.clear(second);
+    EXPECT_TRUE(d.overlays(0).size() == 1u);
+    d.clear(0);
+    EXPECT_TRUE(d.overlays(0).empty());
+    fade out;
+    out.ticks = 64;
+    d.set_fade(out);
+    EXPECT_EQ(d.fading()->amount(0), 0);
+    EXPECT_EQ(d.fading()->amount(32), 128);
+    EXPECT_EQ(d.fading()->amount(64), 256);
+    EXPECT_EQ(d.fading()->amount(1000), 256);
+    fade in = out;
+    in.out = false;
+    EXPECT_EQ(in.amount(0), 256);
+    EXPECT_EQ(in.amount(64), 0);
+}
+
+TEST(scene3d_director, numbers_its_sounds_its_own_way_and_stops_each_once) {
+    scene_fixture f;
+    auto& d = f.d;
+    const int hum = *d.start_sound("effect.hum");
+    const int beep = *d.start_sound("effect.beep");
+    d.stop_sound(hum, 10);
+    d.stop_sound(hum, 10); // (once is enough)
+    d.music("stop");
+    const auto orders = d.take_sounds();
+    ASSERT_EQ(orders.size(), 4u);
+    EXPECT_EQ(orders[0].handle, 1);
+    EXPECT_EQ(orders[1].handle, 2);
+    EXPECT_EQ(orders[2].what, sound_order::kind::stop);
+    EXPECT_EQ(orders[2].fade_ticks, 10);
+    EXPECT_EQ(orders[3].what, sound_order::kind::music);
+    EXPECT_EQ(d.sounds_playing(), std::vector<int>{beep});
+    EXPECT_TRUE(d.take_sounds().empty());
+}
+
+TEST(scene3d_director, shows_its_first_camera_until_another_and_plays_the_same_each_run) {
+    const auto run = [] {
+        scene_fixture f;
+        auto& d = f.d;
+        EXPECT_TRUE(d.take_set(*read_set(good_set, "s.json")));
+        const int tug = d.bodies().slot_of("tug");
+        d.bodies().move(tug, {fine_place({700, -4000, 400}), fine_place({0, 0, 0})}, true, 100,
+                        ease::in_out, true, 0);
+        std::vector<std::uint64_t> seen;
+        std::vector<int> random;
+        for (int t = 0; t < 120; ++t) {
+            if (t == 50)
+                d.view(d.camera_of("hero"));
+            if (t % 10 == 0)
+                random.push_back(d.random(1000));
+            d.settle();
+            seen.push_back(d.bodies().fight().hash());
+            seen.push_back(static_cast<std::uint64_t>(d.eye().at.x) ^
+                           static_cast<std::uint64_t>(d.eye().at.y) << 20);
+            if (t == 0) {
+                EXPECT_EQ(d.viewing(), d.camera_of("wide"));
+            }
+            d.advance();
+        }
+        EXPECT_EQ(d.viewing(), d.camera_of("hero"));
+        // (The hero camera stands from the tug, in its axes: 1500 to its left.)
+        const auto at = d.bodies().at(tug);
+        EXPECT_NE(d.eye().at.x, static_cast<std::int32_t>(at.x));
+        return std::pair{seen, random};
+    };
+    const auto first = run(), second = run();
+    EXPECT_EQ(first, second);
+}
+
+// ---- the screen -------------------------------------------------------------------------------
+
+/// A script of C++'s: each tick it may do something, and it waits a tick.
+class scripted final : public scene_script {
+public:
+    std::string name_ = "test";
+    scene_options options_;
+    std::function<bool(director&)> each; ///< false: the story ends
+    int skips = 0, ends = 0, drops = 0;
+    const std::string& name() const override { return name_; }
+    const scene_options& options() const override { return options_; }
+    state resume(director& d) override {
+        if (!each(d))
+            return state::finished;
+        d.wait_ticks(1);
+        return state::waiting;
+    }
+    void skipped(director&) override { ++skips; }
+    void ended(director&) override { ++ends; }
+    void drop() override { ++drops; }
+};
+
+/// A scene's screen with a sound player that plays looping recordings into a mixer.
+struct screen_fixture {
+    toys::rig rig;
+    starspeed::audio::cue_map cues = *starspeed::audio::cue_map::parse(R"({"cues": {
+        "effect.hum": {"sources": [{"recording": "audio/hum.wav", "loop": true}]}}})");
+    struct silent final : starspeed::audio::sound_driver {
+        void play(int, int) override {}
+        void stop() override {}
+        void tick() override {}
+        bool closing_tune_done() const override { return true; }
+        std::string_view device() const override { return "adlib"; }
+    } driver;
+    starspeed::audio::mixer mixed;
+    starspeed::audio::cue_player player{cues, driver};
+    starspeed::content::font font = starspeed::test::block_font();
+    starspeed::games::ui::theme theme;
+    starspeed::input::bindings bindings = starspeed::games::ui::default_bindings();
+    starspeed::input::input_state input{bindings};
+    starspeed::render::indexed_renderer r{starspeed::core::layout_space{320, 200}};
+    starspeed::games::ui::screen_context ctx{r, input, font, theme};
+    std::shared_ptr<scripted> script = std::make_shared<scripted>();
+    std::unique_ptr<screen> shown;
+    std::vector<std::string> told;
+
+    screen_fixture() {
+        const std::vector<std::int16_t> samples{100, 100, 100, 100};
+        const auto wav = starspeed::formats::encode_wav(samples, 1000);
+        player.play_recordings(mixed, [wav](std::string_view) -> starspeed::core::result<
+                                                                   starspeed::core::byte_vector> {
+            return wav;
+        });
+        ctx.sound = &player;
+    }
+    void make() {
+        screen::assets a;
+        director_setup setup;
+        setup.env = rig.env();
+        setup.models = any_model();
+        a.scene = std::make_unique<director>(std::move(setup));
+        a.script = script;
+        a.models = std::make_shared<model_table>(model_table::source{});
+        a.layout = starspeed::games::screens::original_cockpit_layout();
+        a.trig = std::make_shared<starspeed::games::space3d::trig>(rig.trig);
+        a.began = [this] { told.push_back("began"); };
+        a.ended = [this](bool skipped) { told.push_back(skipped ? "skipped" : "ended"); };
+        shown = std::make_unique<screen>(std::move(a));
+    }
+    starspeed::games::ui::screen_action::kind tick() {
+        const auto done = shown->update(ctx).what;
+        input.end_tick();
+        return done;
+    }
+    void press(const char* code, bool down) {
+        starspeed::input::input_event e;
+        e.code = code;
+        e.pressed = down;
+        input.handle(e);
+    }
+};
+
+using action = starspeed::games::ui::screen_action::kind;
+
+TEST(scene3d_screen, escape_skips_it_at_its_tick_and_its_looping_sound_stops) {
+    screen_fixture f;
+    int hum = 0;
+    f.script->each = [&](director& d) {
+        if (d.tick() == 0)
+            hum = *d.start_sound("effect.hum");
+        return true;
+    };
+    f.make();
+    for (int t = 0; t < 10; ++t)
+        ASSERT_EQ(f.tick(), action::none) << t;
+    EXPECT_EQ(f.shown->name(), "scene3d.test");
+    EXPECT_EQ(hum, 1);
+    ASSERT_EQ(f.shown->voices(), 1u);
+    EXPECT_EQ(f.mixed.effects_playing(), 1);
+    f.press("key:escape", true);
+    EXPECT_EQ(f.tick(), action::pop);
+    EXPECT_TRUE(f.shown->over() && f.shown->skipped());
+    EXPECT_EQ(f.shown->scene().tick(), 10) << "skipped at the tick it was pressed in";
+    EXPECT_EQ(f.script->skips, 1);
+    EXPECT_EQ(f.script->ends, 0);
+    EXPECT_EQ(f.shown->voices(), 0u);
+    EXPECT_EQ(f.told, (std::vector<std::string>{"began", "skipped"}));
+    // (Its fade is a tenth of a second: then the hum is silent.)
+    std::vector<std::int16_t> out(2 * 400);
+    f.mixed.render(out, 1000);
+    EXPECT_EQ(f.mixed.effects_playing(), 0);
+}
+
+TEST(scene3d_screen, a_scene_that_ends_or_goes_with_a_game_left_stops_its_sounds_too) {
+    {
+        screen_fixture f;
+        f.script->options_.skip = scene_options::skip_by::none;
+        f.script->each = [](director& d) {
+            if (d.tick() == 0)
+                (void)d.start_sound("effect.hum");
+            return d.tick() < 5;
+        };
+        f.make();
+        f.press("key:escape", true);
+        for (int t = 0; t < 5; ++t)
+            ASSERT_EQ(f.tick(), action::none) << "Escape skips nothing" << t;
+        EXPECT_EQ(f.tick(), action::pop);
+        EXPECT_EQ(f.script->ends, 1);
+        EXPECT_EQ(f.script->skips, 0);
+        EXPECT_EQ(f.told, (std::vector<std::string>{"began", "ended"}));
+        EXPECT_EQ(f.shown->voices(), 0u);
+    }
+    screen_fixture f;
+    f.script->each = [](director& d) {
+        if (d.tick() == 0)
+            (void)d.start_sound("effect.hum");
+        return true;
+    };
+    f.make();
+    f.tick();
+    ASSERT_EQ(f.shown->voices(), 1u);
+    f.shown.reset(); // (as the screens start afresh, or a game is loaded over it)
+    EXPECT_EQ(f.script->drops, 1);
+    std::vector<std::int16_t> out(2 * 400);
+    f.mixed.render(out, 1000);
+    EXPECT_EQ(f.mixed.effects_playing(), 0);
+}
+
+} // namespace

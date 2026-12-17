@@ -7,7 +7,9 @@
 #      converted and old mods refused, and in the notes on the original's file formats.
 #   5. The shared code (games/common, engine, app) names no species of the original games (tools/lint_species.sh).
 #   6. The wide simulation (games/common/combat/wide, games/common/combat/fight_world.h, games/common/flight/wide,
-#      games/common/screens/fight_view_wide.*, games/common/screens/cinematic_camera.*, games/common/script/lua_wide_fields.*) uses no floating point, literals included (tools/lint_float_literals.pl).
+#      games/common/screens/fight_view_wide.*, games/common/screens/cinematic_camera.*, games/common/script/lua_wide_fields.*)
+#      and a 3D scene's world (games/common/scene3d: its set file, motions, world and what it is at each tick) use no
+#      floating point, literals included (tools/lint_float_literals.pl).
 #   7. The program reads the 2D scenes from scenes/2d/ only: no code names a path directly in scenes/ (the folder
 #      judgement, which tells of a file left there, aside).
 cd "$(dirname "$0")/.." || exit 2
@@ -78,7 +80,11 @@ fi
 wide_paths=(games/common/combat/wide games/common/combat/fight_world.h games/common/flight/wide
             games/common/screens/fight_view_wide.h games/common/screens/fight_view_wide.cpp
             games/common/screens/cinematic_camera.h games/common/screens/cinematic_camera.cpp
-            games/common/script/lua_wide_fields.h games/common/script/lua_wide_fields.cpp)
+            games/common/script/lua_wide_fields.h games/common/script/lua_wide_fields.cpp
+            games/common/scene3d/scene3d_set.h games/common/scene3d/scene3d_set.cpp
+            games/common/scene3d/scene3d_track.h games/common/scene3d/scene3d_track.cpp
+            games/common/scene3d/scene3d_world.h games/common/scene3d/scene3d_world.cpp
+            games/common/scene3d/scene3d_director.h games/common/scene3d/scene3d_director.cpp)
 hits=$(git grep --untracked -nIE '\b(float|double)\b|<cmath>|<math\.h>|std::(sqrt|sin|cos|tan|atan2?|asin|acos|pow|exp|log|floor|ceil|round|lround|hypot|fabs|fmod)\b' -- \
            "${wide_paths[@]}")
 literals=$(git ls-files --cached --others --exclude-standard -z -- "${wide_paths[@]}" |

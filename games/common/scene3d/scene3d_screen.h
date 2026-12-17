@@ -1,0 +1,136 @@
+#pragma once
+// The screen of a 3D scene, `scene3d.<name>`: each tick it runs the scene's script from where it
+// waits (when what it waits for has come), puts the bodies and the camera where they are at that
+// tick, and starts and stops the sounds the scene asked for; it draws the scene's world from its
+// camera with the wide view's painter, then the captions, pictures and rectangles over it, and the
+// fade. The skip key is the screen's, not the script's: Escape (or any key, as the scene says)
+// drops the story, runs its `on_skip` and ends the scene. However the scene ends (by itself, by a
+// skip, by an error, or as its screen goes with a game left), every sound it started and has not
+// stopped is stopped. It takes no page and no request, and is no place to save from: what a
+// script asks to be opened waits until it has gone.
+
+#include "content/content.h"
+#include "formats/original/model.h"
+#include "games/common/flight/sky.h"
+#include "games/common/present/presentation.h"
+#include "games/common/scene3d/scene3d_director.h"
+#include "games/common/scene3d/scene3d_script.h"
+#include "games/common/screens/cockpit_compositor.h"
+#include "games/common/screens/cockpit_layout.h"
+#include "games/common/screens/wide_view_painter.h"
+#include "games/common/ui/screen.h"
+#include "render/frame.h"
+
+#include <cstdint>
+#include <functional>
+#include <map>
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace starspeed::games::scene3d {
+
+/// The model sets a scene's bodies are drawn from, each given a place in the painter's table of
+/// catalogues (the high byte of a body's model number) as it is first named.
+class model_table {
+public:
+    /// The game's sets: a set's catalogue by its name (null: none), and the names and radii of its
+    /// meshes in order (empty: a catalogue whose objects have numbers only).
+    struct source {
+        std::function<std::shared_ptr<const formats::model_catalog>(std::string_view)> catalog;
+        std::function<std::vector<std::pair<std::string, int>>(std::string_view)> names;
+    };
+    explicit model_table(source from) : from_(std::move(from)) {}
+
+    /// Finds `<set>:<entry>` (a mesh's name, or its number from 0).
+    core::result<found_model> find(std::string_view set, std::string_view entry);
+    /// The catalogues by their places.
+    std::vector<const formats::model_catalog*> catalogs() const;
+    /// The finder of the scene's world.
+    model_finder finder();
+
+private:
+    source from_;
+    std::vector<std::shared_ptr<const formats::model_catalog>> catalogs_;
+    std::map<std::string, int, std::less<>> places_;
+};
+
+class screen final : public ui::screen {
+public:
+    struct assets {
+        std::unique_ptr<director> scene; ///< with its set taken
+        std::shared_ptr<scene_script> script;
+        std::shared_ptr<model_table> models;
+        /// The sky, the dust, the space the picture is drawn in and whether pixels are square.
+        screens::cockpit_layout layout;
+        /// The space the scene's words and pictures are placed in (the layout's where it is the
+        /// same).
+        core::layout_space space{};
+        present::presentation* presentation = nullptr; ///< what draws the meshes (not owned)
+        std::shared_ptr<const space3d::trig> trig;
+        /// The colours of the bodies' models (entries 0 to 239; none: those the screen finds).
+        std::optional<content::palette> palette;
+        /// A picture of the game's by name (null: none).
+        std::function<std::shared_ptr<const content::image>(std::string_view)> picture;
+        /// Told once as the scene begins (before its script first runs), and once as it ends,
+        /// with whether it was skipped.
+        std::function<void()> began;
+        std::function<void(bool skipped)> ended;
+        /// Where the lines of `--log` go (none: nowhere).
+        std::function<void(const std::string&)> log;
+    };
+    explicit screen(assets a);
+    ~screen() override;
+    screen(const screen&) = delete;
+    screen& operator=(const screen&) = delete;
+
+    std::string_view name() const override { return name_; }
+    core::layout_space layout() const override { return assets_.layout.space; }
+    ui::screen_action update(ui::screen_context& ctx) override;
+    void draw(ui::screen_context& ctx) override;
+    bool uses_escape() const override { return true; }
+
+    director& scene() { return *assets_.scene; }
+    /// Whether the scene has ended (its screen leaves at the update it ended in).
+    bool over() const { return over_; }
+    /// How it ended.
+    bool skipped() const { return skipped_; }
+
+    /// The voices the screen has playing for the scene's sounds (for tests).
+    std::size_t voices() const { return voices_.size(); }
+
+private:
+    /// Ends the scene: its sounds stop, its tune as it says, the colours back as they were.
+    ui::screen_action finish(ui::screen_context& ctx, bool skipped);
+    void play_sounds(ui::screen_context& ctx);
+    void stop_voices(audio::cue_player* sound, double seconds);
+    void flush_log();
+    void move_dust();
+    bool skip_pressed(const ui::screen_context& ctx) const;
+
+    assets assets_;
+    std::string name_;
+    bool begun_ = false, over_ = false, skipped_ = false;
+    std::unique_ptr<present::model_painter> painter_;
+    screens::cockpit_compositor compositor_;
+    screens::wide_view_painter view_;
+    flight::sky sky_;
+    flight::dust dust_;
+    std::array<std::uint8_t, screens::layer_colours::most> sky_entries_{}, dust_entries_{};
+    int sky_entry_count_ = 0, dust_entry_count_ = 0;
+    std::array<int, 3> dust_at_{};
+    bool dust_placed_ = false;
+    std::array<std::uint8_t, 256> colours_{};
+    render::mesh_layer mesh_layer_;
+    render::mesh_layer fade_layer_; ///< the fade's cover, over a picture with meshes
+    /// The scene's own sound numbers and the voices playing them, and the player they were
+    /// started on.
+    std::map<int, audio::voice_id> voices_;
+    audio::cue_player* sound_ = nullptr;
+    /// The colours as the scene found them (put back as it ends).
+    std::optional<content::palette> found_palette_;
+};
+
+} // namespace starspeed::games::scene3d

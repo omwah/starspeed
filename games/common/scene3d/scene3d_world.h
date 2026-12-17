@@ -1,0 +1,116 @@
+#pragma once
+// The world of a 3D scene: a wide world of the fights' own kind (`combat::wide_fight`), never
+// stepped, whose bodies a script puts and moves by hand. Nothing of a fight's rules runs in it: no
+// body thinks, collides, explodes or pushes another, and nothing draws on a random number. Each
+// tick the bodies are put where their motions (scene3d_track.h) say they are at that tick; the
+// painter of the wide view (screens/wide_view_painter.h) then draws it as a fight's world is drawn.
+//
+// Slots: the player's ship (a ship whose owner is "player"; the first of them) is body 0, as in a
+// fight; body 1 stays empty (the turret's view in a fight); the others are from 2 on.
+
+#include "core/error.h"
+#include "games/common/combat/wide/wide_fight.h"
+#include "games/common/scene3d/scene3d_set.h"
+#include "games/common/scene3d/scene3d_track.h"
+
+#include <cstdint>
+#include <functional>
+#include <map>
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace starspeed::games::scene3d {
+
+/// A model found for a body: its number as a body holds it (its set's place in the painter's
+/// table of catalogues in the high byte, its mesh in the low seven bits) and its radius in whole
+/// units.
+struct found_model {
+    std::uint16_t model = 0;
+    std::int32_t radius = 40;
+};
+
+/// Finds `<set>:<entry>`: an error with words where the game has no such set or mesh.
+using model_finder =
+    std::function<core::result<found_model>(std::string_view set, std::string_view entry)>;
+
+class world {
+public:
+    /// `env` gives the tables the world's maths needs (its table of bodies is made the technical
+    /// ceiling's size); `ticks_per_second` turns the seconds of velocities and spins into ticks.
+    world(combat::environment env, int ticks_per_second);
+
+    combat::wide_fight& fight() { return *fight_; }
+    const combat::wide_fight& fight() const { return *fight_; }
+    int ticks_per_second() const { return rate_; }
+
+    /// Puts a body in the world at `now` (hidden where the record says it is not shown): its slot,
+    /// or an error with words (an id already used, a model not found, the technical ceiling of
+    /// bodies reached).
+    core::result<int> add(const body_record& b, const model_finder& find, std::int64_t now);
+    /// The slot of the body called `id` (-1: none).
+    int slot_of(std::string_view id) const;
+    /// The id of the body in `slot` (empty: none there).
+    const std::string& id_of(int slot) const;
+    /// How many bodies are in it.
+    std::size_t bodies() const { return ids_.size(); }
+
+    void show(int slot, bool shown);
+    bool shown(int slot) const;
+    /// Takes a body out: its id may be given again.
+    void remove(int slot);
+
+    /// Where a body is (fine units) and how it faces.
+    vec64 at(int slot) const;
+    const mat& facing(int slot) const;
+
+    // The motions, each from `now` (see scene3d_track.h). A new place motion ends the last one, a
+    // new turn the last turn; `place` ends both (`turn` none: the attitude is kept).
+    void place(int slot, const vec64& at, const std::optional<std::array<angle, 3>>& turn,
+               std::int64_t now);
+    void move(int slot, std::vector<vec64> points, bool smooth, std::int64_t ticks, ease how,
+              bool nose, std::int64_t now);
+    void velocity(int slot, const vec64& per_second, std::int64_t now);
+    void follow(int slot, int leader, const vec64& offset, std::int64_t now);
+    void turn(int slot, const std::array<angle, 3>& to, std::int64_t ticks, ease how,
+              std::int64_t now);
+    void spin(int slot, const std::array<std::int64_t, 3>& degrees_a_second, std::int64_t now);
+    void face(int slot, int target, const vec64& toward, std::int64_t ticks, std::int64_t now);
+
+    /// Whether the body's timed motions are all at their end at `now` (a velocity, a follow and a
+    /// spin never end: a body with one is still moving).
+    bool still(int slot, std::int64_t now) const;
+
+    /// Puts every body where its motions have it at `now`.
+    void step(std::int64_t now);
+
+private:
+    struct entry {
+        std::string id;
+        std::uint16_t state = 0; ///< as shown (category and owner)
+        bool shown = true;
+        place_track place;
+        turn_track turn;
+        vec64 at;               ///< where it is (fine units, 64 bits: the track's own)
+        std::array<angle, 3> angles{}; ///< heading, pitch, roll as last set
+    };
+    entry* at_slot(int slot);
+    const entry* at_slot(int slot) const;
+    /// Writes the entry's place and attitude into the world's body.
+    void put(int slot);
+    /// The angles of the body's attitude now.
+    std::array<angle, 3> angles_now(int slot) const;
+    void place_follower(int slot, std::int64_t now, int depth);
+
+    std::unique_ptr<combat::wide_fight> fight_;
+    int rate_ = 70;
+    std::map<std::string, int, std::less<>> ids_;
+    std::vector<std::optional<entry>> slots_;
+};
+
+/// A body's place given in whole units, in fine ones.
+vec64 fine_place(const std::array<std::int64_t, 3>& whole);
+
+} // namespace starspeed::games::scene3d
