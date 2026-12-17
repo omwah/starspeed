@@ -55,6 +55,157 @@ public:
         return true;
     }
 
+    /// A body's id, of the scene or of its star system.
+    bool body_id(const json& value, std::string& out, const std::string& where,
+                 std::string_view what) {
+        if (!value.is_string() || !body_name(value.get<std::string>()))
+            return in_.fail(where,
+                            std::string(what) +
+                                " must name a body: a name of 1 to 24 lower case letters, "
+                                "digits and '_', starting with a letter, or one of a star "
+                                "system's (sys.world, sys.world_still, sys.second, sys.sun)");
+        out = value.get<std::string>();
+        return true;
+    }
+
+    /// A place in any of its forms (`place_ref`).
+    bool place_form(const json& value, place_ref& out, const std::string& where,
+                    std::string_view key) {
+        out = {};
+        if (value.is_array())
+            return place(value, out.at, where, key);
+        if (value.is_string() && value.get<std::string>() == "sys.arrival") {
+            out.what = place_ref::kind::arrival;
+            return true;
+        }
+        const std::string forms =
+            quoted(key) + " must be a place: three whole numbers, \"sys.arrival\", {\"of\": a "
+                          "body, \"at\": [x, y, z]}, {\"dock\": \"sys.<body>.dock\", \"offset\": "
+                          "[x, y, z], \"turn\": \"dock\"} or {\"toward\": a body, \"distance\": n}";
+        if (!value.is_object())
+            return in_.fail(where, forms);
+        const std::string inside =
+            where.empty() ? std::string(key) : where + "." + std::string(key);
+        if (value.contains("of")) {
+            out.what = place_ref::kind::of;
+            if (!in_.keys(value, {"of", "at", "optional"}, inside) ||
+                !body_id(value["of"], out.body, inside, "'of'"))
+                return false;
+            if (value.contains("at") && !place(value["at"], out.at, inside, "at"))
+                return false;
+        } else if (value.contains("dock")) {
+            out.what = place_ref::kind::dock;
+            if (!in_.keys(value, {"dock", "offset", "turn", "optional"}, inside))
+                return false;
+            const std::string named =
+                value["dock"].is_string() ? value["dock"].get<std::string>() : std::string();
+            const std::string body =
+                named.ends_with(".dock") ? named.substr(0, named.size() - 5) : std::string();
+            if (!system_body_name(body))
+                return in_.fail(inside, "'dock' must name a docking place of a star system's "
+                                        "body: \"sys.<body>.dock\" (\"sys.second.dock\")");
+            out.body = body;
+            if (value.contains("offset") && !place(value["offset"], out.at, inside, "offset"))
+                return false;
+            if (const auto turn = value.find("turn"); turn != value.end()) {
+                if (!turn->is_string() || turn->get<std::string>() != "dock")
+                    return in_.fail(inside, "'turn' must be \"dock\" (the mark's attitude)");
+                out.turn = true;
+            }
+        } else if (value.contains("toward")) {
+            out.what = place_ref::kind::toward;
+            if (!in_.keys(value, {"toward", "distance", "optional"}, inside) ||
+                !body_id(value["toward"], out.body, inside, "'toward'"))
+                return false;
+            const auto distance = value.find("distance");
+            if (distance == value.end() || !sequence::whole_between(*distance, 0, ceilings::place))
+                return in_.fail(inside, "'distance' must be a whole number from 0 to " +
+                                            std::to_string(ceilings::place) +
+                                            " (whole units from the origin; the world's range)");
+            out.distance = distance->get<std::int64_t>();
+        } else {
+            return in_.fail(where, forms);
+        }
+        return in_.flag(value, "optional", out.optional, inside);
+    }
+
+    /// A star system: which, and what of it the scene shows.
+    bool system(const json& one, system_record& out, const std::string& where) {
+        if (!one.is_object())
+            return in_.fail(where, "a star system is an object, with 'at'");
+        if (!in_.keys(one, {"at", "hide", "fleet", "turned", "frozen"}, where))
+            return false;
+        const auto at = one.find("at");
+        if (at == one.end())
+            return in_.fail(where, "'at' is needed: a system's name, {\"cluster\": n, \"index\": "
+                                   "i}, \"here\", \"bound\" or \"trigger\"");
+        if (at->is_string()) {
+            const auto named = at->get<std::string>();
+            if (named == "here")
+                out.at = system_record::at_kind::here;
+            else if (named == "bound")
+                out.at = system_record::at_kind::bound;
+            else if (named == "trigger")
+                out.at = system_record::at_kind::trigger;
+            else if (!named.empty() && named.size() <= 64 &&
+                     std::ranges::all_of(named, [](char c) { return c >= ' ' && c <= '~'; })) {
+                out.at = system_record::at_kind::name;
+                out.name = named;
+            } else {
+                return in_.fail(where, "'at' must be a system's name (1 to 64 letters), "
+                                       "{\"cluster\": n, \"index\": i}, \"here\", \"bound\" or "
+                                       "\"trigger\"");
+            }
+        } else if (at->is_object()) {
+            const std::string inside = where.empty() ? "at" : where + ".at";
+            if (!in_.keys(*at, {"cluster", "index"}, inside))
+                return false;
+            if (!at->contains("cluster") || !at->contains("index"))
+                return in_.fail(inside, "'cluster' and 'index' are both needed");
+            if (!in_.number(*at, "cluster", 0, 255, out.cluster, inside) ||
+                !in_.number(*at, "index", 0, 65535, out.index, inside))
+                return false;
+            out.at = system_record::at_kind::place;
+        } else {
+            return in_.fail(where, "'at' must be a system's name, {\"cluster\": n, \"index\": i}, "
+                                   "\"here\", \"bound\" or \"trigger\"");
+        }
+        if (const auto hide = one.find("hide"); hide != one.end()) {
+            if (!hide->is_array())
+                return in_.fail(where, "'hide' must be a list of the system's bodies");
+            for (const auto& id : *hide) {
+                if (!id.is_string() || !system_body_name(id.get<std::string>()))
+                    return in_.fail(where, "'hide' names a star system's bodies: sys.world, "
+                                           "sys.world_still, sys.second or sys.sun");
+                out.hide.push_back(id.get<std::string>());
+            }
+        }
+        if (const auto fleet = one.find("fleet"); fleet != one.end()) {
+            const std::string named = fleet->is_string() ? fleet->get<std::string>() : "";
+            if (named == "default")
+                return in_.fail(where, "'fleet' \"default\" " + std::string(not_yet));
+            if (named != "none")
+                return in_.fail(where, "'fleet' must be \"none\"");
+        }
+        if (const auto turned = one.find("turned"); turned != one.end()) {
+            if (!turned->is_object())
+                return in_.fail(where, "'turned' must be an object of the system's bodies' turns");
+            for (const auto& [id, value] : turned->items()) {
+                if (id != "sys.world" && id != "sys.second" && id != "sys.sun")
+                    return in_.fail(where, "'turned' gives the turn of sys.world, sys.second or "
+                                           "sys.sun, not of \"" +
+                                               id + "\"");
+                if (!sequence::whole_between(value, 0, 65535))
+                    return in_.fail(where.empty() ? "turned" : where + ".turned",
+                                    "'" + id +
+                                        "' must be a whole number from 0 to 65535 (65536 to the "
+                                        "turn)");
+                out.turned[id] = value.get<int>();
+            }
+        }
+        return in_.flag(one, "frozen", out.frozen, where);
+    }
+
     bool body(const json& one, body_record& b, const std::string& where) {
         if (!one.is_object())
             return in_.fail(where, "a body is an object");
@@ -109,8 +260,16 @@ public:
                                            std::to_string(ceilings::place));
             b.radius = radius->get<std::int64_t>();
         }
-        if (const auto at = one.find("at"); at != one.end() && !place(*at, b.at, where, "at"))
-            return false;
+        if (const auto at = one.find("at"); at != one.end()) {
+            place_ref p;
+            if (!place_form(*at, p, where, "at"))
+                return false;
+            if (p.optional)
+                return in_.fail(where, "a body's 'at' is not 'optional': the body needs a place");
+            b.at = p.at;
+            if (p.what != place_ref::kind::point)
+                b.place = std::move(p);
+        }
         if (const auto turn = one.find("turn"); turn != one.end()) {
             const auto fits = [](const json& v) { return sequence::whole_between(v, -360, 360); };
             if (!turn->is_array() || turn->size() != 3 || !fits((*turn)[0]) ||
@@ -207,15 +366,22 @@ public:
     }
 
     /// A body a camera names (`of`, `target`, `look`): a name, and one of the set's where they are
-    /// known.
+    /// known, or a star system's body where the set is in a star system (`in_system`: none, not
+    /// known).
     bool camera_body(const json& one, std::string_view key, std::string& out,
-                     const std::string& where, const std::set<std::string, std::less<>>* bodies) {
+                     const std::string& where, const std::set<std::string, std::less<>>* bodies,
+                     std::optional<bool> in_system) {
         const auto value = one.find(key);
         if (value == one.end() || value->is_null())
             return true;
-        if (value->is_string() && value->get<std::string>().starts_with("sys."))
-            return in_.fail(where, "a star system's bodies (" + value->get<std::string>() + ") " +
-                                       std::string(not_yet));
+        if (value->is_string() && system_body_name(value->get<std::string>())) {
+            out = value->get<std::string>();
+            if (in_system && !*in_system)
+                return in_.fail(where, quoted(key) + " names \"" + out +
+                                           "\", a star system's body, and the set is in no star "
+                                           "system (give 'system')");
+            return true;
+        }
         if (!name(*value, out, where, quoted(key)))
             return false;
         if (bodies && !bodies->contains(out))
@@ -225,21 +391,23 @@ public:
     }
 
     bool camera(const json& one, camera_record& c, const std::string& where,
-                const std::set<std::string, std::less<>>* bodies) {
+                const std::set<std::string, std::less<>>* bodies,
+                std::optional<bool> in_system = std::nullopt) {
         if (!one.is_object())
             return in_.fail(where, "a camera is an object");
         for (const std::string_view own : {"id", "label", "mode", "for", "cycle", "auto"})
             if (one.contains(own))
                 return in_.fail(where, "a 3D scene's camera has no " + quoted(own) +
                                            " (the script chooses when it is shown)");
-        if (!camera_body(one, "of", c.of, where, bodies) ||
-            !camera_body(one, "target", c.target, where, bodies) ||
-            !camera_body(one, "look", c.look, where, bodies))
+        if (!camera_body(one, "of", c.of, where, bodies, in_system) ||
+            !camera_body(one, "target", c.target, where, bodies, in_system) ||
+            !camera_body(one, "look", c.look, where, bodies, in_system) ||
+            !in_.flag(one, "optional", c.optional, where))
             return false;
         if (one.contains("look") && one.contains("look_at"))
             return in_.fail(where, "'look' and 'look_at' are two aims: give one of them");
         json view = one;
-        for (const char* key : {"of", "target", "look"})
+        for (const char* key : {"of", "target", "look", "optional"})
             view.erase(key);
         if (const auto from = one.find("cinematic"); from != one.end()) {
             // (The pack's view as it is: only what it is measured from and aimed at is the
@@ -247,10 +415,11 @@ public:
             if (!from->is_string() || !sequence::plain_name(from->get<std::string>()))
                 return in_.fail(where, "'cinematic' must name a view of layouts/cinematic.json");
             for (const auto& [key, value] : one.items())
-                if (key != "cinematic" && key != "of" && key != "target" && key != "look")
+                if (key != "cinematic" && key != "of" && key != "target" && key != "look" &&
+                    key != "optional")
                     return in_.fail(where, "a camera made from a view of layouts/cinematic.json "
-                                           "takes only 'of', 'target' and 'look' beside "
-                                           "'cinematic', not " +
+                                           "takes only 'of', 'target', 'look' and 'optional' "
+                                           "beside 'cinematic', not " +
                                                quoted(std::string_view(key)));
             c.cinematic = from->get<std::string>();
             return true;
@@ -307,6 +476,14 @@ int depth_of(std::string_view text, int most) {
 
 } // namespace
 
+bool system_body_name(std::string_view id) {
+    return id == "sys.world" || id == "sys.world_still" || id == "sys.second" || id == "sys.sun";
+}
+
+bool body_name(std::string_view id) {
+    return scene_name(id) || system_body_name(id);
+}
+
 bool scene_name(std::string_view name) {
     return !name.empty() && name.size() <= 24 && name.front() >= 'a' && name.front() <= 'z' &&
            std::ranges::all_of(name, [](char c) {
@@ -343,7 +520,7 @@ core::result<set_record> read_set(std::string_view text, const std::string& file
     auto& in = r.in();
     set_record out;
     const auto bad = [&]() -> core::result<set_record> { return std::unexpected(in.error()); };
-    for (const std::string_view later : {"system", "boxes"})
+    for (const std::string_view later : {"boxes"})
         if (doc.is_object() && doc.contains(later)) {
             in.fail("", quoted(later) + " " + std::string(not_yet));
             return bad();
@@ -386,6 +563,12 @@ core::result<set_record> read_set(std::string_view text, const std::string& file
     }
     if (!in.words(doc, "palette_species", out.palette_species, ""))
         return bad();
+    if (const auto system = doc.find("system"); system != doc.end()) {
+        system_record read;
+        if (!r.system(*system, read, "system"))
+            return bad();
+        out.system = std::move(read);
+    }
     std::set<std::string, std::less<>> ids;
     if (const auto bodies = doc.find("bodies"); bodies != doc.end()) {
         if (!bodies->is_array()) {
@@ -397,6 +580,25 @@ core::result<set_record> read_set(std::string_view text, const std::string& file
             body_record b;
             if (!r.body((*bodies)[i], b, where))
                 return bad();
+            if (b.place && b.place->what != place_ref::kind::arrival) {
+                const auto& named = b.place->body;
+                if (system_body_name(named) && !out.system) {
+                    in.fail(where, "'at' names \"" + named +
+                                       "\", a star system's body, and the set is in no star "
+                                       "system (give 'system')");
+                    return bad();
+                }
+                if (!system_body_name(named) && !ids.contains(named)) {
+                    in.fail(where, "'at' names \"" + named +
+                                       "\", which is no body of the set before this one");
+                    return bad();
+                }
+            }
+            if (b.place && b.place->what == place_ref::kind::arrival && !out.system) {
+                in.fail(where, "'at' \"sys.arrival\" is a star system's place, and the set is in "
+                               "no star system (give 'system')");
+                return bad();
+            }
             if (!ids.insert(b.id).second) {
                 in.fail(where, "the id \"" + b.id + "\" is given to two bodies");
                 return bad();
@@ -419,7 +621,7 @@ core::result<set_record> read_set(std::string_view text, const std::string& file
             camera_record c;
             if (!r.name(json(id), c.id, where, "a camera's name"))
                 return bad();
-            if (!r.camera(json::parse(value.dump()), c, where, &ids))
+            if (!r.camera(json::parse(value.dump()), c, where, &ids, out.system.has_value()))
                 return bad();
             out.cameras.push_back(std::move(c));
         }
@@ -481,6 +683,23 @@ core::result<body_record> read_body(const nlohmann::json& one, const std::string
     if (!r.body(one, b, where))
         return std::unexpected(r.in().error());
     return b;
+}
+
+core::result<system_record> read_system(const nlohmann::json& one, const std::string& where) {
+    set_reader r("s.system");
+    system_record out;
+    if (!r.system(one, out, where))
+        return std::unexpected(r.in().error());
+    return out;
+}
+
+core::result<place_ref> read_place(const nlohmann::json& one, const std::string& call,
+                                   const std::string& key) {
+    set_reader r(call);
+    place_ref out;
+    if (!r.place_form(one, out, "", key))
+        return std::unexpected(r.in().error());
+    return out;
 }
 
 core::result<cockpit_record> read_cockpit(const nlohmann::json& one, const std::string& id,

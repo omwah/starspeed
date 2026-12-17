@@ -264,6 +264,9 @@ public:
     /// Takes every body of scenery out of the table again (a set that could not be placed whole is
     /// not placed at all).
     void clear_scenery();
+    /// Turns every body of scenery and of the sky about its own up by its turn, as a step of the
+    /// fight does once a frame (a world that is never stepped, a 3D scene's, turns them so).
+    void turn_scenery();
     /// How many bodies of scenery the fight holds.
     int scenery_count() const { return scenery_; }
     /// Whether the ship is docked at the body of scenery `index` now (it has met the terms of its
@@ -773,7 +776,6 @@ private:
     std::int32_t craft_level_[4] = {};
     vec craft_burst_;
     int craft_burst_of_ = -1;
-    void turn_scenery();
     void keep_out_of_scenery();
     void slide_off(body& o, const vec& n);
     void keep_out_of_hull(int i, int s, const shape& hull);

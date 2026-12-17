@@ -489,6 +489,18 @@ void lua_mod_loader::give_functions(lua_mod& mod, const std::shared_ptr<lua_page
         lua_setfield(l, -2, "hit");
         return 1;
     });
+    mod.define("system_name", [this, unsettled](lua_State* l) {
+        unsettled("system_name");
+        const lua_Integer index = luaL_checkinteger(l, 1);
+        const auto name = sources_.system_name && index >= 0 && index <= 65535
+                              ? sources_.system_name(static_cast<int>(index))
+                              : std::nullopt;
+        if (!name)
+            lua_pushnil(l);
+        else
+            lua_pushlstring(l, name->data(), name->size());
+        return 1;
+    });
     mod.define("hold.count", [this](lua_State* l) {
         const char* const item = luaL_checkstring(l, 1);
         const auto count = sources_.hold_count ? sources_.hold_count(item) : std::nullopt;

@@ -17,6 +17,7 @@
 #include "games/common/hooks/travel_rules.h"
 #include "games/common/hooks/world_events.h"
 #include "games/common/scene3d/scene3d_director.h"
+#include "games/common/scene3d/scene3d_script.h"
 #include "games/common/screens/mod_page.h"
 #include "games/common/script/lua_hooks.h"
 #include "games/common/script/lua_mod_loader.h"
@@ -2551,7 +2552,8 @@ struct scene_run {
         starspeed::games::scene3d::scene_script::state::waiting;
     std::vector<std::int64_t> resumed_at;
 
-    scene_run(lua_mod_loader& loader, const std::string& name, const std::string& args = {}) {
+    scene_run(lua_mod_loader& loader, const std::string& name, const std::string& args = {},
+              const std::function<void(starspeed::games::scene3d::director_setup&)>& adjust = {}) {
         starspeed::games::scene3d::director_setup setup;
         setup.env = rig.env();
         setup.models = [](std::string_view, std::string_view)
@@ -2559,6 +2561,8 @@ struct scene_run {
             return starspeed::games::scene3d::found_model{3, 40};
         };
         setup.log = true;
+        if (adjust)
+            adjust(setup);
         scene = std::make_unique<starspeed::games::scene3d::director>(std::move(setup));
         std::string why;
         script = loader.scenes3d()->play(name, args, why);
@@ -2772,6 +2776,114 @@ TEST_F(lua_mods, a_scene_cuts_to_cockpits_and_sets_what_their_instruments_show) 
     EXPECT_TRUE(said("key", "there is nothing called 'colour'"));
     EXPECT_TRUE(said("camera", "a cockpit is wanted"));
     EXPECT_TRUE(said("none", "the scene has no cockpit \"nothing\""));
+}
+
+TEST_F(lua_mods, a_scene_is_set_in_a_star_system_and_finds_places_from_its_bodies) {
+    namespace screens = starspeed::games::screens;
+    namespace wide = starspeed::games::combat::wide;
+    ASSERT_TRUE(load_experimental(R"(
+        local ss = starspeed
+        ss.scene3d("arrive", { set = false }, function(s, args)
+            print("before", s.has("sys.second"), pcall(s.body, "sys.second"))
+            s.system({ at = "trigger", hide = { "sys.world" }, frozen = true })
+            print("has", s.has("sys.second"), s.has("sys.sun"), s.has("sys.world"))
+            local ark = s.body("sys.second")
+            print("move", pcall(ark.move, ark, { to = { 0, 0, 0 }, ticks = 5 }))
+            print("remove", pcall(ark.remove, ark))
+            print("sky", pcall(s.body, "sys.sun"))
+            local tug = s.spawn({ id = "tug", model = "ships:tug", owner = "player",
+                                  at = { dock = "sys.second.dock", turn = "dock" } })
+            local pod = s.spawn({ id = "pod", model = "ships:pod", at = { of = tug, at = { 0, 50, 0 } } })
+            pod:move({ to = { dock = "sys.second.dock", offset = { 0, -600, 0 } }, ticks = 1 })
+            tug:move({ to = { of = "sys.world", at = { 0, 0, 0 }, optional = true }, ticks = 10 })
+            print("missing", pcall(tug.place, tug, { at = { of = "sys.world" } }))
+            print("form", pcall(tug.place, tug, { at = { near = "sys.second" } }))
+            local buoy = s.spawn({ id = "buoy", model = "ships:buoy", at = { 9, 9, 9 } })
+            print("arrival", pcall(buoy.place, buoy, { at = "sys.arrival" }))
+            local round = s.new_camera({ id = "round", of = ark, at = { 0, -9000, 0 }, look_at = { 0, 0, 0 } })
+            s.new_camera({ id = "gone", of = "sys.world", at = { 0, 0, 0 }, optional = true })
+            print("camera", pcall(s.new_camera, { id = "lost", of = "sys.world", at = { 0, 0, 0 } }))
+            s.view(round)
+            print("again", pcall(s.system, { at = "here" }))
+            s.wait(2)
+            print("late", pcall(s.system, { at = "here" }))
+            print("name", ss.system_name(0))
+        end))"));
+    screens::system_look look;
+    look.bodies.set = "scenery";
+    screens::wide_scenery_bodies::item world;
+    world.radius = 6000;
+    world.at = {0, 30000 * 256, 0};
+    world.facing = wide::identity();
+    world.id = "sys.world";
+    look.bodies.items.push_back(world);
+    auto second = world;
+    second.radius = 900;
+    second.at = {8000 * 256, 0, 0};
+    second.turn_seconds = 20;
+    second.dock = screens::wide_scenery_bodies::item::dock_item{};
+    second.dock->at = {0, 500, 0};
+    second.id = "sys.second";
+    look.bodies.items.push_back(second);
+    screens::wide_sky_bodies::item sun;
+    sun.radius = 1000000;
+    sun.at = {std::int64_t{1} << 36, 0, 0};
+    sun.facing = wide::identity();
+    sun.id = "sys.sun";
+    look.sky.items.push_back(sun);
+    std::vector<starspeed::games::scene3d::system_record> asked;
+    scene_run run(*loader_, "arrive", R"({"system": 2})",
+                  [&](starspeed::games::scene3d::director_setup& setup) {
+                      setup.scenery_bodies = setup.sky_bodies = 4;
+                      setup.system = [&](const starspeed::games::scene3d::system_record& r)
+                          -> core::result<screens::system_look> {
+                          asked.push_back(r);
+                          return look;
+                      };
+                  });
+    ASSERT_TRUE(run.script);
+    EXPECT_EQ(run.script->trigger_system(), 2);
+    ASSERT_TRUE(run.run(20));
+    EXPECT_EQ(run.last, starspeed::games::scene3d::scene_script::state::finished) << log_.back();
+    ASSERT_EQ(asked.size(), 1u);
+    EXPECT_EQ(asked[0].at, starspeed::games::scene3d::system_record::at_kind::trigger);
+    EXPECT_TRUE(asked[0].frozen);
+    auto& d = *run.scene;
+    EXPECT_TRUE(d.in_system());
+    const int ark = d.bodies().slot_of("sys.second");
+    ASSERT_GE(ark, 0);
+    const auto mark = d.bodies().dock_of(ark);
+    ASSERT_TRUE(mark);
+    // (Frozen: the mark stays where it was; the tug was put on it, the pod moved 600 behind it.)
+    EXPECT_EQ(d.bodies().at(d.bodies().slot_of("tug")), mark->at);
+    EXPECT_EQ(d.bodies().at(d.bodies().slot_of("pod")),
+              starspeed::games::scene3d::in_axes_of(
+                  mark->at, mark->facing, starspeed::games::scene3d::fine_place({0, -600, 0})));
+    EXPECT_EQ(d.bodies().at(d.bodies().slot_of("buoy")), starspeed::games::scene3d::vec64{});
+    EXPECT_TRUE(d.camera_absent(d.camera_of("gone")));
+    const auto said = [&](const std::string& line) {
+        return std::ranges::find(log_, "m: " + line) != log_.end();
+    };
+    const auto refused = [&](const std::string& head, const std::string& words) {
+        return std::ranges::any_of(log_, [&](const std::string& line) {
+            return line.starts_with("m: " + head + "\tfalse") &&
+                   line.find(words) != std::string::npos;
+        });
+    };
+    EXPECT_TRUE(
+        refused("before\tfalse", "is a star system's body, and the scene is in no star system"))
+        << log_.front();
+    EXPECT_TRUE(said("has\ttrue\ttrue\tfalse"));
+    EXPECT_TRUE(refused("move", "\"sys.second\" is a body of the star system"));
+    EXPECT_TRUE(refused("remove", "\"sys.second\" is a body of the star system"));
+    EXPECT_TRUE(refused("sky", "is a body of its star system's sky, too far off"));
+    EXPECT_TRUE(refused("missing", "the star system has no body \"sys.world\""));
+    EXPECT_TRUE(refused("form", "'at' must be a place"));
+    EXPECT_TRUE(said("arrival\ttrue"));
+    EXPECT_TRUE(refused("camera", "the star system has no body \"sys.world\""));
+    EXPECT_TRUE(refused("again", "the scene is set in a star system already"));
+    EXPECT_TRUE(refused("late", "a scene is set in a star system before its first wait"));
+    EXPECT_TRUE(said("name\tnil"));
 }
 
 TEST_F(lua_mods, end_a_scene_at_an_error_and_leave_the_mod_on) {
@@ -3145,10 +3257,11 @@ TEST(modding_guide, lists_the_rules_the_events_and_the_fight_as_the_program_has_
     EXPECT_TRUE(experimental.contains("talk_said") && experimental.contains("screen_opened") &&
                 experimental.contains("arrived"));
     EXPECT_FALSE(experimental.contains("leg_flown"));
-    EXPECT_EQ(guide::table(unsettled, "## Functions"),
-              (std::set<std::string>{"menu_line", "page", "species_traits", "emit", "screen.open",
-                                     "talk.open", "flow.raise", "sound", "music", "scene3d",
-                                     "play_scene3d", "vars.set_any", "vars.add_any"}));
+    EXPECT_EQ(
+        guide::table(unsettled, "## Functions"),
+        (std::set<std::string>{"menu_line", "page", "species_traits", "emit", "screen.open",
+                               "talk.open", "flow.raise", "sound", "music", "scene3d",
+                               "play_scene3d", "system_name", "vars.set_any", "vars.add_any"}));
     // Every rule a game's `game.json` turns on or off is named.
     std::set<std::string> written;
     guide::names_in(guide::part(stable, "**`game.json`**", "**`prices.json`**"), written);

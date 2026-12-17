@@ -24,6 +24,10 @@
 #include <string_view>
 #include <vector>
 
+namespace starspeed::games::screens {
+struct system_look;
+}
+
 namespace starspeed::games::scene3d {
 
 /// A model found for a body: its number as a body holds it (its set's place in the painter's
@@ -47,7 +51,10 @@ class world {
 public:
     /// `env` gives the tables the world's maths needs (its table of bodies is made the technical
     /// ceiling's size); `ticks_per_second` turns the seconds of velocities and spins into ticks.
-    world(combat::environment env, int ticks_per_second);
+    /// `scenery_bodies` and `sky_bodies` are how many bodies of a star system's scenery and sky it
+    /// takes, as the game's fights do (`rules/fight_world.json`).
+    world(combat::environment env, int ticks_per_second, int scenery_bodies = 0,
+          int sky_bodies = 0);
 
     combat::wide_fight& fight() { return *fight_; }
     const combat::wide_fight& fight() const { return *fight_; }
@@ -106,14 +113,40 @@ public:
     /// spin never end: a body with one is still moving).
     bool still(int slot, std::int64_t now) const;
 
-    /// Puts every body where its motions have it at `now`.
+    /// Puts every body where its motions have it at `now`, and turns a star system's bodies that
+    /// turn once for each tick gone since the last time (as a fight's step turns them once a
+    /// frame).
     void step(std::int64_t now);
+
+    // ---- a star system ------------------------------------------------------------------------
+    /// Puts a star system's bodies in the world, as a fight there has them (screens/system_look.h):
+    /// its scenery among the bodies, each by its id (`sys.world`...), its sky's in the sky. All or
+    /// none: false where the world cannot take them all (the game's numbers), and none is put. The
+    /// world takes one system only (false for a second one). A body of the system is never moved
+    /// by the motions here; it may be shown and hidden.
+    bool place_system(const screens::system_look& look, std::int64_t now);
+    /// Whether a body is one of the star system's.
+    bool of_system(int slot) const;
+    /// The place in the world's sky of the star system's body of the sky called `id` (-1: none).
+    int sky_of(std::string_view id) const;
+    /// Where the body of the sky `index` is, whole units from the origin.
+    std::array<std::int64_t, 3> sky_at(int index) const;
+    /// The docking place of the star system's body in `slot` now (none: it has none).
+    std::optional<combat::wide::wide_world::dock_place> dock_of(int slot) const;
+    /// The index among the world's bodies of each of the system's bodies of scenery, as the
+    /// painter takes them (-1: not put, or hidden now), and the place in its sky of each of its
+    /// sky's.
+    const std::vector<int>& scenery_shown() const { return shown_index_; }
+    const std::vector<int>& sky_index() const { return sky_index_; }
 
 private:
     struct entry {
         std::string id;
         std::uint16_t state = 0; ///< as shown (category and owner)
         bool shown = true;
+        /// A body of the star system: placed and turned by the world's own scenery, never by a
+        /// motion, and kept out of (by cameras) where it is solid.
+        bool system = false, solid = false;
         body_kind kind = body_kind::ship;
         std::shared_ptr<const combat::wide::shape> hull; ///< its boxes (null: none)
         std::optional<std::array<std::int32_t, 3>> eye;  ///< its record's (whole units)
@@ -135,6 +168,11 @@ private:
     hull_finder hulls_;
     std::map<std::string, int, std::less<>> ids_;
     std::vector<std::optional<entry>> slots_;
+    bool system_ = false;
+    std::int64_t turned_to_ = 0; ///< the tick the system's bodies have been turned to
+    std::vector<int> scenery_index_, sky_index_, shown_index_;
+    void count_shown();
+    std::map<std::string, int, std::less<>> sky_ids_;
 };
 
 /// A body's place given in whole units, in fine ones.

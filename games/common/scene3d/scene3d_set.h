@@ -47,6 +47,53 @@ struct ceilings {
     static constexpr std::int64_t ticks = 2147483647;
 };
 
+/// A place as a set file or a script gives it: three whole numbers in the world's axes, or a place
+/// found from a body of the scene or of its star system as it is when the place is taken.
+struct place_ref {
+    enum class kind {
+        point,   ///< `at`, whole units in the world's axes
+        arrival, ///< `sys.arrival`: where a ship comes in to the star system (the origin)
+        of,      ///< `at` in the axes of the body `body` (right, ahead, up), from its middle
+        dock,    ///< `at` along the axes of the docking place of the body `body`, from its mark
+        toward   ///< `distance` whole units from the origin toward the body `body`
+    };
+    kind what = kind::point;
+    std::array<std::int64_t, 3> at{};
+    std::string body;
+    std::int64_t distance = 0;
+    /// `dock`: a body put or moved there takes the mark's attitude (a body "at the dock").
+    bool turn = false;
+    /// Where the scene has no body `body` (its star system has not that one), the call that gives
+    /// the place does nothing; without it, that is an error.
+    bool optional = false;
+    friend bool operator==(const place_ref&, const place_ref&) = default;
+};
+
+/// Whether `id` names a body a star system brings to a scene: `sys.world`, `sys.world_still`,
+/// `sys.second` or `sys.sun`.
+bool system_body_name(std::string_view id);
+/// Whether `id` names a body of a scene (a name, as `scene_name` says) or of its star system.
+bool body_name(std::string_view id);
+
+/// The star system a scene is set in: its worlds, sun and second bodies as a flight there has
+/// them, which the script names by the ids of `system_body_name`.
+struct system_record {
+    /// Which system: one by its name, one by its cluster and its place in that cluster's file,
+    /// the one the ship is at, the one its journey is bound for, or the one the scene was played
+    /// for (`args.system`, a place in the cluster being played).
+    enum class at_kind { name, place, here, bound, trigger };
+    at_kind at = at_kind::trigger;
+    std::string name;
+    int cluster = 0, index = 0;
+    /// Its bodies left out of the scene, by their ids.
+    std::vector<std::string> hide;
+    /// A body's starting turn (65536 to the turn) in place of the data's, by its id.
+    std::map<std::string, int, std::less<>> turned;
+    /// Bodies that turn do not turn.
+    bool frozen = false;
+    friend bool operator==(const system_record&, const system_record&) = default;
+};
+
 /// What a body of a scene is, as a fight would have it: a ship, a craft, a missile or a shot.
 enum class body_kind { ship, craft, missile, shot };
 
@@ -61,6 +108,8 @@ struct body_record {
     /// `none`.
     std::string owner = "none";
     std::array<std::int64_t, 3> at{}; ///< whole units, the world's axes
+    /// Its place given as a place of its star system's or of another body's (none: `at`).
+    std::optional<place_ref> place;
     std::array<int, 3> turn{};        ///< heading, pitch, roll in whole degrees
     bool shown = true;
     int lights = 0;                   ///< the eight optional surfaces' bits
@@ -82,6 +131,9 @@ struct camera_record {
     /// `view` is that view's once the scene has taken it.
     std::string cinematic;
     screens::cinematic_view view;
+    /// It names a body of the star system that the system may not have: where it has not, the
+    /// camera is not cut to (without it, the scene is not played).
+    bool optional = false;
     friend bool operator==(const camera_record&, const camera_record&) = default;
 };
 
@@ -166,6 +218,7 @@ struct set_record {
     std::vector<camera_record> cameras; ///< in the file's order
     std::vector<cockpit_record> cockpits; ///< in the file's order
     std::map<std::string, std::vector<std::array<std::int64_t, 3>>, std::less<>> paths;
+    std::optional<system_record> system; ///< (none: empty space)
     friend bool operator==(const set_record&, const set_record&) = default;
 };
 
@@ -179,15 +232,25 @@ std::string set_path(std::string_view name);
 /// Reads a set file: `text` is the JSON of `file`, which the messages name with the place in it.
 /// Refused: text that is not JSON, keys it does not know, values of the wrong kind or out of
 /// range, an id given twice or not a name, a body's model that is not `<set>:<mesh>`, a camera
-/// measured from, framing or aimed at a body the set has not (or wrong as `camera_problem` says),
-/// a cockpit of a body the set has not, and a file past a technical ceiling (said as such). What
-/// later versions add (a star system, a craft's cockpit, boxes) is refused with a word that it is
-/// not read yet.
+/// measured from, framing or aimed at a body the set has not and that is no body of a star system
+/// (or wrong as `camera_problem` says), a cockpit of a body the set has not, a star system's
+/// body named where the set is in none, and a file past a technical ceiling (said as such). What
+/// later versions add (a system's fleet, a craft's cockpit, boxes) is refused with a word that it
+/// is not read yet.
 core::result<set_record> read_set(std::string_view text, const std::string& file);
 
 /// A body's record from a table of the same keys (the script's `s.spawn`), with `where` for the
 /// place the message names.
 core::result<body_record> read_body(const nlohmann::json& one, const std::string& where);
+
+/// A star system's record (the script's `s.system`).
+core::result<system_record> read_system(const nlohmann::json& one, const std::string& where);
+
+/// A place (as the script gives one to `at`, `to`, `toward` or a path): three whole numbers,
+/// `"sys.arrival"`, `{of, at}`, `{dock, offset, turn}` or `{toward, distance}`, each of the last
+/// three with `optional`. The messages name `call` and `key`.
+core::result<place_ref> read_place(const nlohmann::json& one, const std::string& call,
+                                   const std::string& key);
 
 /// A camera's record (the script's `s.new_camera`), `id` given.
 core::result<camera_record> read_camera(const nlohmann::json& one, const std::string& id,

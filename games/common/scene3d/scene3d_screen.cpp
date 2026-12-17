@@ -627,6 +627,13 @@ void screen::draw(ui::screen_context& ctx) {
     view.catalogs = assets_.models->catalogs();
     view.layout = &assets_.layout;
     view.presentation = assets_.presentation;
+    // (The bodies of a star system the scene is set in, as a flight there draws them.)
+    if (const auto* system = scene.system_look()) {
+        view.scenery_bodies = &system->bodies;
+        view.scenery_sky = &system->sky;
+        view.scenery_index = &scene.bodies().scenery_shown();
+        view.sky_index = &scene.bodies().sky_index();
+    }
     view_.set_assets(std::move(view));
     view_.apply_sky_colours(r);
     if (panel) {

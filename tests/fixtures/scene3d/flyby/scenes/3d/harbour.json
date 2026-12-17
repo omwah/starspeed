@@ -1,0 +1,17 @@
+{
+  "format": 1,
+  "seed": 2,
+  "system": {"at": "trigger"},
+  "sky": {"stars": true, "dust": true},
+  "bodies": [
+    {"id": "tug", "model": "ships:tug", "kind": "ship", "owner": "player",
+     "at": {"dock": "sys.second.dock", "offset": [0, -9000, 0], "turn": "dock"}}
+  ],
+  "cameras": {
+    "ark": {"of": "sys.second", "at": [-30000, -30000, 9000], "look_at": [0, 0, 0], "fov": 50,
+            "motion": {"kind": "orbit", "degrees_per_second": 3}},
+    "behind": {"cinematic": "chase", "of": "tug"},
+    "still": {"of": "sys.world_still", "at": [0, -9000, 0], "look_at": [0, 0, 0],
+              "optional": true}
+  }
+}

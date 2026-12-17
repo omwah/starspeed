@@ -25,7 +25,7 @@ director_setup with_stream(director_setup setup, core::rng* stream) {
 
 director::director(director_setup setup)
     : setup_(with_stream(std::move(setup), &world_rng_)),
-      world_(setup_.env, setup_.ticks_per_second),
+      world_(setup_.env, setup_.ticks_per_second, setup_.scenery_bodies, setup_.sky_bodies),
       rng_(static_cast<std::uint32_t>(setup_.seed)), log_(setup_.log) {
     // (Until the scene shows a camera: from the world's middle, looking ahead.)
     eye_.viewer = 0;
@@ -36,10 +36,30 @@ core::result<void> director::take_set(const set_record& set) {
     stars_ = set.stars;
     dust_ = set.dust;
     paths_ = set.paths;
-    for (const auto& b : set.bodies)
-        if (auto made = world_.add(b, setup_.models, tick_); !made)
+    if (set.system)
+        if (auto placed = set_system(*set.system); !placed)
+            return core::fail(placed.error().code, "'system': " + placed.error().message);
+    for (const auto& b : set.bodies) {
+        auto made = world_.add(b, setup_.models, tick_);
+        if (!made)
             return core::fail(core::errc::invalid,
                               "the body \"" + b.id + "\": " + made.error().message);
+        // (A place found from another body, or from the star system's, as it is now.)
+        if (b.place) {
+            const auto found = where(*b.place);
+            if (!found)
+                return core::fail(core::errc::invalid,
+                                  "the body \"" + b.id + "\": 'at': " + found.error().message);
+            if (*found) {
+                std::optional<std::array<angle, 3>> turn = (*found)->turn;
+                if (!turn && b.turn != std::array<int, 3>{})
+                    turn = std::array<angle, 3>{angle_of_degrees(b.turn[0]),
+                                                angle_of_degrees(b.turn[1]),
+                                                angle_of_degrees(b.turn[2])};
+                world_.place(*made, (*found)->at, turn, tick_);
+            }
+        }
+    }
     for (const auto& c : set.cameras)
         if (auto made = add_camera(c); !made)
             return std::unexpected(made.error());
@@ -47,6 +67,113 @@ core::result<void> director::take_set(const set_record& set) {
         if (auto made = add_cockpit(c); !made)
             return std::unexpected(made.error());
     return {};
+}
+
+core::result<void> director::set_system(const system_record& system) {
+    if (system_)
+        return core::fail(core::errc::invalid, "the scene is set in a star system already");
+    if (!setup_.system)
+        return core::fail(core::errc::not_found, "the game shows no star systems in 3D scenes");
+    auto look = setup_.system(system);
+    if (!look)
+        return std::unexpected(look.error());
+    const auto hidden = [&system](const std::string& id) {
+        return std::ranges::find(system.hide, id) != system.hide.end();
+    };
+    std::erase_if(look->bodies.items, [&](const auto& item) { return hidden(item.id); });
+    std::erase_if(look->sky.items, [&](const auto& item) { return hidden(item.id); });
+    if (system.frozen) {
+        for (auto& item : look->bodies.items)
+            item.turn_seconds = 0;
+        for (auto& item : look->sky.items)
+            item.turn_seconds = 0;
+    }
+    look_ = std::make_shared<const screens::system_look>(std::move(*look));
+    system_ = system;
+    if (!world_.place_system(*look_, tick_))
+        note("the star system's bodies are more than the game's fights take "
+             "(rules/fight_world.json): none is shown");
+    return {};
+}
+
+std::string director::body_problem(std::string_view id) const {
+    if (world_.slot_of(id) >= 0)
+        return {};
+    if (!system_body_name(id))
+        return "\"" + std::string(id) + "\" is no body of the scene";
+    if (!system_)
+        return "\"" + std::string(id) +
+               "\" is a star system's body, and the scene is in no star "
+               "system";
+    if (world_.sky_of(id) >= 0)
+        return "\"" + std::string(id) +
+               "\" is a body of its star system's sky, too far off for a "
+               "place or a camera to be measured from it";
+    return "the star system has no body \"" + std::string(id) +
+           "\" (where it may not, say "
+           "'optional')";
+}
+
+core::result<std::optional<spot>> director::where(const place_ref& place) const {
+    spot out;
+    const auto missing = [&](const std::string& why) -> core::result<std::optional<spot>> {
+        if (place.optional)
+            return std::optional<spot>{};
+        return core::fail(core::errc::not_found, why);
+    };
+    switch (place.what) {
+    case place_ref::kind::point:
+        out.at = fine_place(place.at);
+        return out;
+    case place_ref::kind::arrival:
+        if (!system_)
+            return core::fail(core::errc::invalid, "\"sys.arrival\" is a star system's place, and "
+                                                   "the scene is in no star system");
+        return out;
+    case place_ref::kind::of: {
+        const int slot = world_.slot_of(place.body);
+        if (slot < 0)
+            return missing(body_problem(place.body));
+        out.at = in_axes_of(world_.at(slot), world_.facing(slot), fine_place(place.at));
+        return out;
+    }
+    case place_ref::kind::dock: {
+        const int slot = world_.slot_of(place.body);
+        if (slot < 0)
+            return missing(body_problem(place.body));
+        const auto dock = world_.dock_of(slot);
+        if (!dock)
+            return missing("\"" + place.body + "\" has no docking place");
+        out.at = in_axes_of(dock->at, dock->facing, fine_place(place.at));
+        if (place.turn) {
+            std::array<angle, 3> turn{};
+            combat::wide::angles_of(dock->facing, turn[0], turn[1], turn[2]);
+            out.turn = turn;
+        }
+        return out;
+    }
+    case place_ref::kind::toward: {
+        vec64 to;
+        if (const int slot = world_.slot_of(place.body); slot >= 0) {
+            to = world_.at(slot);
+        } else if (const int sky = world_.sky_of(place.body); sky >= 0) {
+            // (A body of the sky is up to 2^40 units off: in fine units it is within 2^48.)
+            const auto at = world_.sky_at(sky);
+            to = {at[0] * 256, at[1] * 256, at[2] * 256};
+        } else {
+            return missing(body_problem(place.body));
+        }
+        if (to == vec64{})
+            return core::fail(core::errc::invalid,
+                              "\"" + place.body + "\" is at the origin: there is no way toward it");
+        const auto way = combat::wide::unit30(to);
+        const std::int64_t far = place.distance * 256;
+        out.at = {combat::wide::mul30(way.x, far), combat::wide::mul30(way.y, far),
+                  combat::wide::mul30(way.z, far)};
+        return out;
+    }
+    }
+    return out;
 }
 
 void director::set_sky(std::optional<bool> stars, std::optional<bool> dust) {
@@ -82,8 +209,25 @@ core::result<int> director::add_camera(camera_record camera) {
     }
     if (const auto problem = camera_problem(camera); !problem.empty())
         return core::fail(core::errc::invalid, "the camera \"" + camera.id + "\": " + problem);
+    // (A star system's body it names must be in the scene, unless the camera is optional.)
+    bool absent = false;
+    for (const auto& [key, id] : {std::pair{"of", &camera.of}, std::pair{"target", &camera.target},
+                                  std::pair{"look", &camera.look}})
+        if (system_body_name(*id))
+            if (const auto problem = body_problem(*id); !problem.empty()) {
+                if (!camera.optional)
+                    return core::fail(core::errc::not_found, "the camera \"" + camera.id + "\": '" +
+                                                                 key + "': " + problem);
+                absent = true;
+            }
     cameras_.push_back(std::move(camera));
+    absent_.push_back(absent);
     return static_cast<int>(cameras_.size()) - 1;
+}
+
+bool director::camera_absent(int number) const {
+    return number >= 0 && static_cast<std::size_t>(number) < absent_.size() &&
+           absent_[static_cast<std::size_t>(number)];
 }
 
 const camera_record* director::camera(int number) const {
@@ -186,6 +330,9 @@ void director::settle_cockpit() {
 }
 
 void director::view(int number, std::int64_t blend, ease how) {
+    // (A camera of a body the star system has not is not cut to.)
+    if (camera_absent(number))
+        return;
     // (From a cockpit, a blend is a cut: the camera shown last is not where the picture is.)
     if (std::exchange(cockpit_viewing_, -1) >= 0)
         shown_ = -1;

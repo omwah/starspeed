@@ -63,7 +63,8 @@ requests: what it asks for, a screen, a talk, another scene, waits for it to go)
 what was asked before.
 
 - `args`: a table of plain values (numbers, words, true or false, tables of them), copied: the scene's function is
-  given the copy. A scene may be played with no arguments (an empty table).
+  given the copy. A scene may be played with no arguments (an empty table). `args.system`, a system's place in the
+  cluster being played as the events give one (`e.system`), is the system a set's `"at": "trigger"` is in.
 - `opts.once` (default `true`): a scene the game has seen begin is not played again in that game. Seen is the game
   variable `scene3d.<name>.seen`, set to 1 as the scene begins, and saved with the game. `play_scene3d` answers
   `false` (and asks for nothing) for a scene seen already, `true` where it asked.
@@ -108,7 +109,56 @@ numbers are never drawn by a scene, so a scene changes nothing a fight or a jour
 
 A place is `{x, y, z}` in whole units of the wide world (24 to a metre): x to the right, y ahead, z up. Angles are
 whole degrees: a heading from ahead toward the right, a pitch up, a roll lowering the right side. A body handle is
-good in its own scene only.
+good in its own scene only. Wherever a place is given (`at`, `to`, the places of a `path` list, `toward`), it may also
+be one of the [places found from a body](#places-found-from-a-body).
+
+### A star system
+
+A scene may be set in a star system of the game's: its world, its still mesh, its second body (Harbour's ark) and its
+sun as a flight there has them, built from the same data by the same code (the pack's `content/cockpit.json`
+`scenery`), turning as they turn there. Without one, a scene is empty space with stars. Its coordinates are the
+system's own, the fight's space: the origin is where a ship comes in to it.
+
+The system is the set file's [`system`](#the-set-file), or the script's:
+
+| Call | What it does |
+|---|---|
+| `s.system{at = ..., hide = {...}, turned = {...}, frozen = true}` | sets the scene in the star system `at`, with the keys of the set file's `system`; only before the scene's first wait, and only in a scene not in one already |
+| `s.has(id)` | whether the scene has the body `id` (of its own, or of its system: a body of the system's sky too) |
+| `starspeed.system_name(index)` | the name of the system at `index` (from 0) of the cluster being played, as the events give a system (`e.system`), or nil; with no game begun, of the cluster a game begins in. Not only in scenes |
+
+The system's bodies have ids of their own, the same for every system:
+
+| Id | What | There where |
+|---|---|---|
+| `sys.world` | the world | the pack shows the system's world (its `scenery.models` place) |
+| `sys.world_still` | the world's still mesh | the place has `still` |
+| `sys.second` | the system's second body (the ark at Harbour) | the place has a `second` body |
+| `sys.sun` | the sun | the pack shows the system's sun |
+| `sys.<body>.dock` | the docking place of that body: its mark and the attitude it asks of a ship, in the body's own axes | the body has a `dock` |
+| `sys.arrival` | the place a ship comes in at: the origin | always |
+
+A body of the system is a body of the scene: `s.body("sys.second")` answers it, a camera may be of it, look at it or
+frame it, and `b:follow{of = ...}` and `b:face{toward = ...}` may name it. It is never moved by the script: it keeps its
+place and turns as its data says (`b:move`, `b:place`, `b:remove` and the other motions raise an error naming it); it
+may be shown and hidden. A world or a sun the pack puts in the system's sky (at its true size and distance, `sky`) is
+drawn as a flight there draws it and may be named by `s.has`, `hide` and `toward` only: it is too far off for a place or
+a camera to be measured from. Showing a system changes nothing of it in the game: not its owner, its deposits, what was
+beaten there, nor whether it was visited.
+
+#### Places found from a body
+
+| Place | Where |
+|---|---|
+| `"sys.arrival"` | the origin, where a ship comes in to the system |
+| `{of = body, at = {x, y, z}}` | `at` in the axes of the body (right, ahead, up) from its middle, as it is at the tick the place is given (a body of the scene or of its system; a handle or an id) |
+| `{dock = "sys.second.dock", offset = {x, y, z}, turn = "dock"}` | `offset` along the axes of the body's docking place from its mark; with `turn = "dock"`, a body put there (`b:place`, a set file's `at`) takes the mark's attitude, and one moved there (`b:move{to = ...}`) turns to it over the same ticks (unless it has `nose`) |
+| `{toward = body, distance = n}` | `n` whole units from the origin toward the body (a body of the sky too): where to look for a world drawn in the sky |
+
+Each of the last three may say `optional = true`: where the scene has not the body it names (a system without a second
+body, say), the call does nothing (a camera that names one is not cut to). Without it, that is an error: the call
+raises one naming the body, and a set file's camera or body that names one stops the scene from being played, with
+words in the error stream.
 
 ### The cameras
 
@@ -268,6 +318,7 @@ as it ends. Both are [experimental](README.md#3d-scenes).
 | `cameras` | the cameras by name, below | none |
 | `cockpits` | the cockpits by name, below | none |
 | `paths` | long lists of places by name (2 or more each), for `b:move{path = name}` | none |
+| `system` | the star system the scene is set in, below | none: empty space |
 
 A body:
 
@@ -277,7 +328,7 @@ A body:
 | `model` | `"<set>:<mesh>"`: a model set of the game's (`models/<set>.json` in a pack: `ships`, `fleet.<name>`...) and one of its meshes, by name or by number from 0 | needed |
 | `kind` | `"ship"`, `"craft"`, `"missile"` or `"shot"` | `"ship"` |
 | `owner` | `"player"`, a species' name, or `"none"` | `"none"` |
-| `at` | its place, `[x, y, z]` whole units | `[0, 0, 0]` |
+| `at` | its place, `[x, y, z]` whole units, or a [place found from a body](#places-found-from-a-body) (of the system's, or of a body before it in the list; not `optional`) | `[0, 0, 0]` |
 | `turn` | `[heading, pitch, roll]`, whole degrees | `[0, 0, 0]` |
 | `shown` | false: hidden until `b:show()` | true |
 | `lights` | the eight optional surfaces' bits, 0 to 255 | 0 |
@@ -297,7 +348,8 @@ A camera is a [cinematic view](layouts-cinematic.md)'s record (`at`, `look_at`, 
 | `of` | the body its place, motion and aim are measured from | the world |
 | `target` | with `"frame": "ship_and_target"` (which needs it, and `of`): the second body it keeps in the picture with the first, drawing back until both are in | none |
 | `look` | a body it aims at, wherever it goes, instead of `look_at` (not with `look_at`, nor with a `target`) | none |
-| `cinematic` | a view of the game's `layouts/cinematic.json` by its name, used as the pack has it: then only `of`, `target` and `look` may be given beside it | none |
+| `cinematic` | a view of the game's `layouts/cinematic.json` by its name, used as the pack has it: then only `of`, `target`, `look` and `optional` may be given beside it | none |
+| `optional` | where `of`, `target` or `look` names a body of the star system that it has not, the camera is not cut to (without it the scene is not played) | false |
 
 ```json
 "cameras": {
@@ -318,6 +370,26 @@ the scene's ships and craft that are shown, as a view is in a fight: their model
 (the `ships` set's, and a `fleet.<name>` set's for a body whose `owner` is the species), and otherwise the sphere of
 the body's radius; a camera of the world has no body to keep in sight and is not moved. A camera is refused, naming
 it, where it names a body the scene has not, a view `layouts/cinematic.json` has not, or for any of the above.
+
+`of`, `target` and `look` may name a body of the [star system](#a-star-system) the set is in (`sys.second`, say).
+
+The star system:
+
+```json
+"system": {"at": "trigger", "hide": ["sys.sun"], "fleet": "none", "turned": {"sys.second": 16384}}
+```
+
+| Key | Meaning | Default |
+|---|---|---|
+| `at` | which system: a name of a system of the game's clusters (`"Harbour"`, any case); `{"cluster": 1, "index": 4}`, its place in that cluster's file, from 0; `"here"`, the system the ship is at; `"bound"`, the system its journey is bound for; `"trigger"`, the system the scene was played for (`args.system`). Where there is no such system as the scene begins (no game is being played for `here`, no `args.system`), the scene is not played, with words in the error stream | needed |
+| `hide` | the system's bodies left out of the scene, by their ids | none |
+| `fleet` | `"none"`: no ships of the system (`"default"`, the fleet an arrival there shows, is not read yet) | `"none"` |
+| `turned` | the starting turn of `sys.world`, `sys.second` or `sys.sun` (65536 to the turn) in place of the data's; a body that turns turns from there at the data's pace | the data's |
+| `frozen` | `true`: the bodies that turn do not | `false` |
+
+The system's bodies are all put, or none is: where the game's fights take fewer bodies of a system's scenery or sky
+than it has (`rules/fight_world.json`'s `scenery_bodies` and `sky_bodies`), none is shown, as in a fight there (`--log`
+says so). They are built with no random number drawn.
 
 A cockpit:
 
@@ -348,10 +420,10 @@ or where the layout has no such window.
 
 Each body's model is looked for when the scene begins (a set or a mesh the game does not have stops the scene from
 being played, and the error stream says which). The file is refused, naming the place, for anything it does not know
-or that is out of range. What later versions read is refused with words that say it is not read yet: `system` (a
-scene set in a star system, and its bodies, `sys.*`, named by a camera), `boxes` (words and choices), a body's `kind`
-`"scenery"` or `"sky"`, `species` or `launch_type`. What is the script's to say
-(`timeline`, `choices`, `on_skip`, `length`, `skip`, `music`, `music_after`) is refused too.
+or that is out of range. What later versions read is refused with words that say it is not read yet: a system's
+`fleet` `"default"`, `boxes` (words and choices), a body's `kind` `"scenery"` or `"sky"`, `species` or `launch_type`.
+What is the script's to say (`timeline`, `choices`, `on_skip`, `length`, `skip`, `music`, `music_after`) is refused
+too.
 
 ## No limits but technical ceilings
 

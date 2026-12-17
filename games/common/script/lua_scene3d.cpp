@@ -289,6 +289,12 @@ public:
 
     const std::string& name() const override { return name_; }
     const scene3d::scene_options& options() const override { return scene_.options; }
+    std::optional<std::int64_t> trigger_system() const override {
+        if (const auto at = arguments_.find("system");
+            arguments_.is_object() && at != arguments_.end() && at->is_number_integer())
+            return at->get<std::int64_t>();
+        return std::nullopt;
+    }
 
     state resume(scene3d::director& d) override {
         if (!live() || !scene_.mod->active())
@@ -457,6 +463,66 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
         return {now.scene, slot};
     };
     const auto log = [](scene3d::director& d, std::string line) { d.note(std::move(line)); };
+    // A body the script moves: none of the star system's.
+    const auto moved_slot = [body_slot](lua_State* l, int index,
+                                        const char* call) -> std::pair<scene3d::director*, int> {
+        const auto found = body_slot(l, index, call);
+        if (found.first->bodies().of_system(found.second))
+            luaL_error(l,
+                       "%s: \"%s\" is a body of the star system, which stays where its system "
+                       "has it (it may be shown and hidden)",
+                       call, found.first->bodies().id_of(found.second).c_str());
+        return found;
+    };
+    // A place in any of its forms, found at this tick: none where it names a body the scene has
+    // not and is optional (the call then does nothing).
+    const auto find_place = [st, m, scene](lua_State* l, int index, scene3d::director& d,
+                                           const char* call,
+                                           const char* key) -> std::optional<scene3d::spot> {
+        index = lua_absindex(l, index);
+        // (A key is named in quotes; "a place of 'path'" is named as it is.)
+        const std::string named = std::string_view(key).find('\'') == std::string_view::npos
+                                      ? "'" + std::string(key) + "'"
+                                      : std::string(key);
+        const bool form = lua_type(l, index) == LUA_TSTRING ||
+                          (lua_istable(l, index) && lua_rawlen(l, index) == 0);
+        if (!form) {
+            scene3d::spot plain;
+            plain.at = place_at(l, index, call, named.c_str());
+            return plain;
+        }
+        // (A copy, a body it names by its handle named by its id.)
+        nlohmann::json given;
+        if (lua_istable(l, index)) {
+            lua_newtable(l);
+            lua_pushnil(l);
+            while (lua_next(l, index) != 0) {
+                lua_pushvalue(l, -2);
+                lua_insert(l, -2);
+                lua_rawset(l, -4);
+            }
+            for (const char* named : {"of", "toward"}) {
+                if (field(l, index, named) == LUA_TTABLE) {
+                    const auto id =
+                        handle_id(l, -1, st->calls[m].body, scene(l, call).serial, call, "body");
+                    lua_pushstring(l, id.c_str());
+                    lua_setfield(l, -3, named);
+                }
+                lua_pop(l, 1);
+            }
+            given = json_at(l, -1, call);
+            lua_pop(l, 1);
+        } else {
+            given = lua_tostring(l, index);
+        }
+        const auto place = scene3d::read_place(given, call, key);
+        if (!place)
+            luaL_error(l, "%s", place.error().message.c_str());
+        const auto found = d.where(*place);
+        if (!found)
+            luaL_error(l, "%s: %s: %s", call, named.c_str(), found.error().message.c_str());
+        return *found;
+    };
 
     // The metatables of the handles: a body's has its calls (`b:move{...}`).
     lua_newtable(l); // body
@@ -467,19 +533,26 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
         lua_rawgeti(l, LUA_REGISTRYINDEX, mod.make_function(std::move(fn)));
         lua_setfield(l, -2, name);
     };
-    method("move", [body_slot, log](lua_State* l) {
+    method("move", [moved_slot, find_place, log](lua_State* l) {
         constexpr const char* call = "body:move";
-        const auto [d, slot] = body_slot(l, 1, call);
+        const auto [d, slot] = moved_slot(l, 1, call);
         luaL_checktype(l, 2, LUA_TTABLE);
         only_keys(l, 2, {"to", "path", "curve", "ticks", "ease", "nose"}, call);
         std::vector<scene3d::vec64> points;
+        std::optional<std::array<scene3d::angle, 3>> docked;
+        bool missing = false;
         const int to = field(l, 2, "to");
         const int path = field(l, 2, "path");
         if ((to == LUA_TNIL) == (path == LUA_TNIL))
             luaL_error(l, "%s: give 'to' (a place) or 'path' (places, or a path of the set)",
                        call);
         if (to != LUA_TNIL) {
-            points.push_back(place_at(l, -2, call, "'to'"));
+            if (const auto found = find_place(l, -2, *d, call, "to")) {
+                points.push_back(found->at);
+                docked = found->turn;
+            } else {
+                missing = true;
+            }
         } else if (path == LUA_TSTRING) {
             const auto* named = d->path(lua_tostring(l, -1));
             if (!named)
@@ -495,7 +568,10 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
                            static_cast<int>(scene3d::ceilings::path_points));
             for (lua_Unsigned i = 1; i <= count; ++i) {
                 lua_rawgeti(l, -1, static_cast<lua_Integer>(i));
-                points.push_back(place_at(l, -1, call, "a place of 'path'"));
+                if (const auto found = find_place(l, -1, *d, call, "a place of 'path'"))
+                    points.push_back(found->at);
+                else
+                    missing = true;
                 lua_pop(l, 1);
             }
         }
@@ -508,20 +584,37 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
             luaL_error(l, "%s: 'ticks' is needed", call);
         const auto how = ease_field(l, 2, call);
         const bool nose = flag_field(l, 2, "nose", call).value_or(false);
+        // (A place of a body the star system has not, and optional: nothing is done.)
+        if (missing) {
+            log(*d, "body:move " + d->bodies().id_of(slot) +
+                        ": not made (a place of a body the scene has not)");
+            return 0;
+        }
         d->bodies().move(slot, std::move(points), curve == "smooth", ticks, how, nose, d->tick());
+        // (To a docking place with its attitude: turned to it over the same ticks.)
+        if (docked && !nose)
+            d->bodies().turn(slot, *docked, ticks, how, d->tick());
         log(*d, "body:move " + d->bodies().id_of(slot) + " in " + std::to_string(ticks) + " ticks");
         return 0;
     });
-    method("place", [body_slot, log](lua_State* l) {
+    method("place", [moved_slot, find_place, log](lua_State* l) {
         constexpr const char* call = "body:place";
-        const auto [d, slot] = body_slot(l, 1, call);
+        const auto [d, slot] = moved_slot(l, 1, call);
         luaL_checktype(l, 2, LUA_TTABLE);
         only_keys(l, 2, {"at", "turn"}, call);
         scene3d::vec64 at = d->bodies().at(slot);
-        if (field(l, 2, "at") != LUA_TNIL)
-            at = place_at(l, -1, call, "'at'");
-        lua_pop(l, 1);
         std::optional<std::array<scene3d::angle, 3>> turn;
+        if (field(l, 2, "at") != LUA_TNIL) {
+            const auto found = find_place(l, -1, *d, call, "at");
+            if (!found) {
+                log(*d, "body:place " + d->bodies().id_of(slot) +
+                            ": not made (a place of a body the scene has not)");
+                return 0;
+            }
+            at = found->at;
+            turn = found->turn;
+        }
+        lua_pop(l, 1);
         if (field(l, 2, "turn") != LUA_TNIL)
             turn = angles_at(l, -1, call, "'turn'");
         lua_pop(l, 1);
@@ -529,17 +622,17 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
         log(*d, "body:place " + d->bodies().id_of(slot));
         return 0;
     });
-    method("velocity", [body_slot, log](lua_State* l) {
+    method("velocity", [moved_slot, log](lua_State* l) {
         constexpr const char* call = "body:velocity";
-        const auto [d, slot] = body_slot(l, 1, call);
+        const auto [d, slot] = moved_slot(l, 1, call);
         const auto v = three_at(l, 2, scene3d::ceilings::place, call, "a velocity (units a second)");
         d->bodies().velocity(slot, scene3d::fine_place(v), d->tick());
         log(*d, "body:velocity " + d->bodies().id_of(slot));
         return 0;
     });
-    method("turn", [body_slot, log](lua_State* l) {
+    method("turn", [moved_slot, log](lua_State* l) {
         constexpr const char* call = "body:turn";
-        const auto [d, slot] = body_slot(l, 1, call);
+        const auto [d, slot] = moved_slot(l, 1, call);
         luaL_checktype(l, 2, LUA_TTABLE);
         only_keys(l, 2, {"to", "ticks", "ease"}, call);
         if (field(l, 2, "to") == LUA_TNIL)
@@ -551,9 +644,9 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
         log(*d, "body:turn " + d->bodies().id_of(slot));
         return 0;
     });
-    method("spin", [body_slot, log](lua_State* l) {
+    method("spin", [moved_slot, log](lua_State* l) {
         constexpr const char* call = "body:spin";
-        const auto [d, slot] = body_slot(l, 1, call);
+        const auto [d, slot] = moved_slot(l, 1, call);
         luaL_checktype(l, 2, LUA_TTABLE);
         only_keys(l, 2, {"dps"}, call);
         if (field(l, 2, "dps") == LUA_TNIL)
@@ -564,9 +657,9 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
         log(*d, "body:spin " + d->bodies().id_of(slot));
         return 0;
     });
-    method("face", [st, m, scene, body_slot, log](lua_State* l) {
+    method("face", [st, m, scene, moved_slot, find_place, log](lua_State* l) {
         constexpr const char* call = "body:face";
-        const auto [d, slot] = body_slot(l, 1, call);
+        const auto [d, slot] = moved_slot(l, 1, call);
         luaL_checktype(l, 2, LUA_TTABLE);
         only_keys(l, 2, {"toward", "ticks"}, call);
         int target = -1;
@@ -581,17 +674,21 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
             if (target < 0)
                 luaL_error(l, "%s: the body \"%s\" has been taken out of the scene", call,
                            id.c_str());
+        } else if (const auto found = find_place(l, -1, *d, call, "toward")) {
+            toward = found->at;
         } else {
-            toward = place_at(l, -1, call, "'toward'");
+            log(*d, "body:face " + d->bodies().id_of(slot) +
+                        ": not made (a place of a body the scene has not)");
+            return 0;
         }
         lua_pop(l, 1);
         d->bodies().face(slot, target, toward, ticks_field(l, 2, call, 0), d->tick());
         log(*d, "body:face " + d->bodies().id_of(slot));
         return 0;
     });
-    method("follow", [st, m, scene, body_slot, log](lua_State* l) {
+    method("follow", [st, m, scene, moved_slot, log](lua_State* l) {
         constexpr const char* call = "body:follow";
-        const auto [d, slot] = body_slot(l, 1, call);
+        const auto [d, slot] = moved_slot(l, 1, call);
         luaL_checktype(l, 2, LUA_TTABLE);
         only_keys(l, 2, {"of", "offset"}, call);
         if (field(l, 2, "of") == LUA_TNIL)
@@ -621,8 +718,8 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
         log(*d, "body:hide " + d->bodies().id_of(slot));
         return 0;
     });
-    method("remove", [body_slot, log](lua_State* l) {
-        const auto [d, slot] = body_slot(l, 1, "body:remove");
+    method("remove", [moved_slot, log](lua_State* l) {
+        const auto [d, slot] = moved_slot(l, 1, "body:remove");
         log(*d, "body:remove " + d->bodies().id_of(slot));
         d->bodies().remove(slot);
         return 0;
@@ -685,20 +782,52 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
     fn("body", [st, m, scene](lua_State* l) {
         auto& now = scene(l, "body");
         const char* const id = luaL_checkstring(l, 1);
-        if (now.scene->bodies().slot_of(id) < 0)
+        if (now.scene->bodies().slot_of(id) < 0) {
+            if (scene3d::system_body_name(id))
+                return luaL_error(l, "s.body: %s", now.scene->body_problem(id).c_str());
             return luaL_error(l, "s.body: the scene has no body \"%s\"", id);
+        }
         push_handle(l, st->calls[m].body, id, now.serial);
         return 1;
     });
-    fn("spawn", [st, m, scene, log](lua_State* l) {
+    fn("spawn", [st, m, scene, find_place, log](lua_State* l) {
         auto& now = scene(l, "spawn");
         luaL_checktype(l, 1, LUA_TTABLE);
-        const auto record = scene3d::read_body(json_at(l, 1, "s.spawn"), "s.spawn");
+        // (A copy of the table; a place found from a body is found here, and not read with the
+        // rest.)
+        lua_newtable(l);
+        lua_pushnil(l);
+        while (lua_next(l, 1) != 0) {
+            lua_pushvalue(l, -2);
+            lua_insert(l, -2);
+            lua_rawset(l, -4);
+        }
+        std::optional<scene3d::spot> found;
+        const int at = field(l, 1, "at");
+        if (at == LUA_TSTRING || (at == LUA_TTABLE && lua_rawlen(l, -1) == 0)) {
+            found = find_place(l, -1, *now.scene, "s.spawn", "at");
+            if (!found)
+                return luaL_error(l, "s.spawn: a body's 'at' is not 'optional': the body needs a "
+                                     "place");
+            lua_pushnil(l);
+            lua_setfield(l, -3, "at");
+        }
+        lua_pop(l, 1);
+        const auto record = scene3d::read_body(json_at(l, -1, "s.spawn"), "s.spawn");
+        lua_pop(l, 1);
         if (!record)
             return luaL_error(l, "%s", record.error().message.c_str());
         auto made = now.scene->bodies().add(*record, now.scene->setup().models, now.scene->tick());
         if (!made)
             return luaL_error(l, "s.spawn: %s", made.error().message.c_str());
+        if (found) {
+            auto turn = found->turn;
+            if (!turn && record->turn != std::array<int, 3>{})
+                turn = std::array<scene3d::angle, 3>{scene3d::angle_of_degrees(record->turn[0]),
+                                                     scene3d::angle_of_degrees(record->turn[1]),
+                                                     scene3d::angle_of_degrees(record->turn[2])};
+            now.scene->bodies().place(*made, found->at, turn, now.scene->tick());
+        }
         log(*now.scene, "spawn " + record->id + " (" + record->set + ":" + record->entry + ")");
         push_handle(l, st->calls[m].body, record->id, now.serial);
         return 1;
@@ -746,7 +875,8 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
         for (const auto& [key, id] :
              {std::pair{"of", &record->of}, std::pair{"target", &record->target},
               std::pair{"look", &record->look}})
-            if (!id->empty() && now.scene->bodies().slot_of(*id) < 0)
+            if (!id->empty() && !scene3d::system_body_name(*id) &&
+                now.scene->bodies().slot_of(*id) < 0)
                 return luaL_error(l,
                                   "s.new_camera: '%s' names \"%s\", which is no body of the "
                                   "scene",
@@ -1042,6 +1172,28 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
         now.scene->set_sky(flag_field(l, 1, "stars", "s.sky"), flag_field(l, 1, "dust", "s.sky"));
         log(*now.scene, "sky");
         return 0;
+    });
+    fn("system", [scene, log](lua_State* l) {
+        constexpr const char* call = "s.system";
+        auto& now = scene(l, "system");
+        luaL_checktype(l, 1, LUA_TTABLE);
+        if (now.plain || now.scene->tick() != 0)
+            return luaL_error(l, "%s: a scene is set in a star system before its first wait", call);
+        auto given = json_at(l, 1, call);
+        const auto record = scene3d::read_system(given, "");
+        if (!record)
+            return luaL_error(l, "%s", record.error().message.c_str());
+        if (auto placed = now.scene->set_system(*record); !placed)
+            return luaL_error(l, "%s: %s", call, placed.error().message.c_str());
+        log(*now.scene, "system");
+        return 0;
+    });
+    fn("has", [scene](lua_State* l) {
+        auto& now = scene(l, "has");
+        const char* const id = luaL_checkstring(l, 1);
+        lua_pushboolean(l, now.scene->bodies().slot_of(id) >= 0 ||
+                               now.scene->bodies().sky_of(id) >= 0);
+        return 1;
     });
     // Over the picture: each answers its number, for `s.clear`.
     const auto put = [scene, log](lua_State* l, scene3d::overlay o, const char* call) {

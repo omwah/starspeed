@@ -31,6 +31,9 @@ public:
     /// The scene's name (the screen is `scene3d.<name>`).
     virtual const std::string& name() const = 0;
     virtual const scene_options& options() const = 0;
+    /// The system the scene was played for (its arguments' `system`, a place in the cluster being
+    /// played, from 0), which a set `at` `"trigger"` is in (none: not given).
+    virtual std::optional<std::int64_t> trigger_system() const { return std::nullopt; }
 
     enum class state { waiting, finished, failed };
     /// Runs the story at the director's tick, from where it waits (from its start, the first

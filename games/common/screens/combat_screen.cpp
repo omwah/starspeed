@@ -9,6 +9,7 @@
 #include "games/common/screens/cockpit_instruments.h"
 #include "games/common/screens/cockpit_panel.h"
 #include "games/common/screens/screens.h"
+#include "games/common/screens/system_look.h"
 
 #include <algorithm>
 #include <array>
@@ -772,58 +773,9 @@ void combat_screen::place_scenery_bodies() {
         assets_.world_numbers.scenery_bodies < static_cast<int>(set.items.size()) ||
         assets_.world_numbers.sky_bodies < static_cast<int>(sky.items.size()))
         return;
-    auto& world = fight->world_ref();
-    const auto turn_of = [](int seconds) {
-        return seconds > 0 ? static_cast<combat::wide::angle>(
-                                 (std::int64_t{1} << 32) /
-                                 (std::int64_t{seconds} * std::max<int>(1, timing.rate)))
-                           : combat::wide::angle{0};
-    };
-    for (const auto& item : set.items) {
-        combat::wide::scenery_spec spec;
-        spec.at = {item.at[0], item.at[1], item.at[2]};
-        spec.radius = item.radius;
-        spec.model = static_cast<std::uint16_t>(item.mesh);
-        for (std::size_t i = 0; i < 9; ++i)
-            spec.facing[i] = item.facing[i];
-        spec.turn = turn_of(item.turn_seconds);
-        spec.solid = item.solid;
-        spec.mass = item.mass;
-        spec.hull = item.hull;
-        spec.hull_unit = item.hull_unit;
-        if (item.dock) {
-            combat::wide::dock_spec dock;
-            for (std::size_t k = 0; k < 3; ++k) {
-                dock.at[k] = item.dock->at[k];
-                dock.turn[k] = static_cast<std::int16_t>(item.dock->turn[k]);
-            }
-            dock.tolerance = item.dock->tolerance, dock.approach = item.dock->approach;
-            dock.speed = item.dock->speed, dock.lined = item.dock->lined;
-            dock.hold = item.dock->hold;
-            spec.dock = dock;
-        }
-        scenery_index_.push_back(world.add_scenery(spec));
-    }
-    for (const auto& item : sky.items) {
-        combat::wide::sky_spec spec;
-        spec.at = item.at;
-        spec.radius = item.radius;
-        spec.mass = item.mass;
-        spec.mass_shift = item.mass_shift;
-        spec.model = static_cast<std::uint16_t>(item.mesh);
-        for (std::size_t i = 0; i < 9; ++i)
-            spec.facing[i] = item.facing[i];
-        spec.turn = turn_of(item.turn_seconds);
-        sky_index_.push_back(world.add_sky(spec));
-    }
-    // (All or none: a system shows its bodies whole or not at all.)
-    if (!std::ranges::none_of(scenery_index_, [](int n) { return n < 0; }) ||
-        !std::ranges::none_of(sky_index_, [](int n) { return n < 0; })) {
-        world.clear_scenery();
-        world.clear_sky();
-        scenery_index_.clear();
-        sky_index_.clear();
-    }
+    auto placed = place_system(fight->world_ref(), set, sky, timing.rate);
+    scenery_index_ = std::move(placed.scenery);
+    sky_index_ = std::move(placed.sky);
 }
 
 void combat_screen::come_out_of_drive() {

@@ -63,6 +63,10 @@ namespace starspeed::games {
 class preferences;
 namespace scene3d {
 class scene_script;
+struct system_record;
+} // namespace scene3d
+namespace screens {
+struct system_look;
 }
 }
 namespace starspeed::settings {
@@ -224,6 +228,15 @@ public:
     /// none): null where there is none or it cannot be made (`why` says why).
     std::unique_ptr<ui::screen> make_scene3d(std::string_view name, const std::string& arguments,
                                              std::string& why);
+    /// The name of the system at `index` of the cluster being played (its place in the cluster's
+    /// file, from 0; with no game begun, the cluster the game would begin in): none where there is
+    /// none (`starspeed.system_name`).
+    std::optional<std::string> system_name_of(int index);
+    /// The star system a 3D scene's set names (`at`: a name, a cluster and a place in it, `here`,
+    /// `bound`, or `trigger`, the system `trigger` gives, the scene's `args.system`), as a flight
+    /// there shows it, with the set's `turned`: an error with words where there is no such system.
+    core::result<screens::system_look> system_for_scene(const scene3d::system_record& system,
+                                                        std::optional<std::int64_t> trigger);
     /// Where a line for each call of a 3D scene's script goes (`--log`; none: nowhere).
     void set_scene3d_log(std::function<void(const std::string&)> log) {
         scene3d_log_ = std::move(log);
@@ -1048,6 +1061,11 @@ private:
     /// The direction in the world a far-off body of the system called `name` (in lower case) is
     /// drawn in, one of the pack's by a sum of the name's letters; none when the pack gives none.
     std::optional<std::array<int, 3>> scenery_direction(std::string name) const;
+    /// The bodies of the system called `name` (any case) as a flight there has them, each body
+    /// named in `turned` (by its id, `sys.world`, `sys.second` or `sys.sun`) given that starting
+    /// turn (65536 to the turn) in place of the data's; none where the pack shows no bodies there.
+    screens::system_look
+    system_look_of(std::string name, const std::map<std::string, int, std::less<>>& turned) const;
     void load_chart_palette();
     std::shared_ptr<const content::image> load_bracket();
     /// A dial's sheet, read once: the picture's name and what it holds (null if there is none).

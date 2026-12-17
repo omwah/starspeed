@@ -5,7 +5,9 @@
 #include "games/common/scene3d/scene3d_screen.h"
 #include "games/common/scene3d/scene3d_set.h"
 #include "games/common/screens/cockpit_layout_json.h"
+#include "games/common/screens/system_look.h"
 
+#include <algorithm>
 #include <string>
 #include <utility>
 #include <variant>
@@ -32,7 +34,103 @@ bool cue_may_loop(const audio::cue_map& cues, std::string_view name) {
     return false;
 }
 
+/// `text` in lower case.
+std::string lower(std::string text) {
+    std::ranges::transform(text, text.begin(),
+                           [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
+    return text;
+}
+
 } // namespace
+
+std::optional<std::string> campaign::system_name_of(int index) {
+    if (index < 0)
+        return std::nullopt;
+    // (The game's own systems, or, with none begun, those of the cluster it would begin in.)
+    const auto systems = systems_in_file_order(world_);
+    if (!systems.empty()) {
+        if (static_cast<std::size_t>(index) >= systems.size())
+            return std::nullopt;
+        return world_.get<star_system_info>(systems[static_cast<std::size_t>(index)]).name;
+    }
+    const auto found = content_->cluster(current_cluster_);
+    if (!found || !*found || static_cast<std::size_t>(index) >= (**found).systems.size())
+        return std::nullopt;
+    return (**found).systems[static_cast<std::size_t>(index)].name;
+}
+
+core::result<screens::system_look> campaign::system_for_scene(const scene3d::system_record& system,
+                                                              std::optional<std::int64_t> trigger) {
+    using at_kind = scene3d::system_record::at_kind;
+    std::string name;
+    const auto named_at = [this](entt::entity e) -> std::string {
+        return e != entt::null && world_.valid(e) && world_.all_of<star_system_info>(e)
+                   ? world_.get<star_system_info>(e).name
+                   : std::string();
+    };
+    switch (system.at) {
+    case at_kind::name:
+        for (const auto& cluster : data().clusters) {
+            const auto found = content_->cluster(cluster.number);
+            if (!found || !*found)
+                continue;
+            for (const auto& one : (**found).systems)
+                if (name.empty() && lower(one.name) == lower(system.name))
+                    name = one.name;
+        }
+        if (name.empty())
+            return core::fail(core::errc::not_found,
+                              "no cluster of the game has a system called \"" + system.name + "\"");
+        break;
+    case at_kind::place: {
+        const auto found = content_->cluster(system.cluster);
+        if (!found || !*found)
+            return core::fail(core::errc::not_found,
+                              "the game has no cluster " + std::to_string(system.cluster));
+        if (static_cast<std::size_t>(system.index) >= (**found).systems.size())
+            return core::fail(core::errc::not_found,
+                              "cluster " + std::to_string(system.cluster) + " has " +
+                                  std::to_string((**found).systems.size()) +
+                                  " systems, and none at the place " +
+                                  std::to_string(system.index) + " (from 0)");
+        name = (**found).systems[static_cast<std::size_t>(system.index)].name;
+        break;
+    }
+    case at_kind::here:
+        for (const auto p : world_.view<player_tag, location>())
+            name = named_at(world_.get<location>(p).system);
+        if (name.empty())
+            return core::fail(core::errc::not_found,
+                              "'here' is the system the ship is at, and it is at none (or no "
+                              "game is being played)");
+        break;
+    case at_kind::bound:
+        if (!world_.view<player_tag>().empty())
+            name = named_at(travelling().journey().to);
+        if (name.empty())
+            return core::fail(core::errc::not_found,
+                              "'bound' is the system the ship's journey is bound for, and it is "
+                              "bound for none (or no game is being played)");
+        break;
+    case at_kind::trigger: {
+        if (!trigger)
+            return core::fail(core::errc::not_found,
+                              "'trigger' is the system the scene was played for, its arguments' "
+                              "'system', and it was played with none");
+        const auto found = *trigger >= 0 && *trigger <= 65535
+                               ? system_name_of(static_cast<int>(*trigger))
+                               : std::nullopt;
+        if (!found)
+            return core::fail(core::errc::not_found,
+                              "the scene was played for the system " + std::to_string(*trigger) +
+                                  " (its arguments' 'system'), and the cluster has no system at "
+                                  "that place");
+        name = *found;
+        break;
+    }
+    }
+    return system_look_of(name, system.turned);
+}
 
 std::unique_ptr<ui::screen> campaign::make_scene3d(std::string_view name,
                                                    const std::string& arguments,
@@ -218,6 +316,13 @@ std::unique_ptr<ui::screen> campaign::make_scene3d(std::shared_ptr<scene3d::scen
         }
         return look;
     };
+    // The star system a set or the script names: as a flight there shows it.
+    setup.system = [this, trigger = script->trigger_system()](
+                       const scene3d::system_record& system) -> core::result<screens::system_look> {
+        return system_for_scene(system, trigger);
+    };
+    setup.scenery_bodies = data().fight_world.scenery_bodies;
+    setup.sky_bodies = data().fight_world.sky_bodies;
     setup.log = static_cast<bool>(scene3d_log_);
     auto scene = std::make_unique<scene3d::director>(std::move(setup));
     if (auto taken = scene->take_set(set); !taken) {

@@ -7,6 +7,7 @@
 #include "games/common/screens/mod_page.h"
 #include "games/common/screens/scenery_models.h"
 #include "games/common/screens/scenery_sun.h"
+#include "games/common/screens/system_look.h"
 #include "games/common/ui/quit_prompt.h"
 #include "games/common/ui/ui.h"
 #include "games/common/world/species_ids.h"
@@ -98,26 +99,32 @@ std::array<std::int32_t, 3> second_body_at(const std::array<int, 3>& direction,
     return out;
 }
 
-/// Gives the combat screen the bodies of a system as bodies of the fight's space, where the pack's
+/// Gives `a` the bodies of a system as bodies of the fight's space, where the pack's
 /// `scenery.bodies` asks for it and the set has the world's mesh: the world and its still mesh
 /// `world_distance` away, a second body of the place (Harbour's ark) where its place puts it, the
 /// sun `sun_distance` away (in the direction `sun_toward`, where the system has a sun) of the size
 /// that looks as large as it does at the world's distance. Each model's +y points the way its
 /// place's `axis` is seen and its +z faces the ship as far as that allows (`scenery_facing`).
-void give_scenery_bodies(screens::combat_screen::assets& a, const supply::content_source& content,
+/// `turned` gives a body (by its id) a starting turn of its own in place of the data's.
+void give_scenery_bodies(screens::system_look& a, const supply::content_source& content,
                          const supply::cockpit_content::scenery_look& look,
                          const supply::cockpit_content::scenery_look::models_look::place& place,
                          const supply::cockpit_content::scenery_look::second_look::place* ark,
                          const supply::cockpit_content::scenery_look::sky_look::place* sky,
                          const std::array<int, 3>& direction,
-                         const std::optional<std::array<std::int32_t, 3>>& sun_toward) {
-    using item = screens::combat_screen::assets::scenery_bodies_look::item;
+                         const std::optional<std::array<std::int32_t, 3>>& sun_toward,
+                         const std::map<std::string, int, std::less<>>& turned) {
+    using item = screens::wide_scenery_bodies::item;
     const auto list = content.mesh_names(look.models.set);
     const int world = mesh_number(list, place.model);
     if (world < 0)
         return;
+    const auto turned_of = [&turned](std::string_view id, int data) {
+        const auto own = turned.find(id);
+        return own != turned.end() ? own->second : data;
+    };
     const auto& bodies = look.bodies;
-    auto& out = a.scenery_bodies;
+    auto& out = a.bodies;
     out.set = look.models.set;
     const auto make = [&](int mesh, std::int64_t radius, const std::array<std::int32_t, 3>& at,
                           const std::array<int, 3>& towards, const std::array<int, 3>& axis,
@@ -135,8 +142,9 @@ void give_scenery_bodies(screens::combat_screen::assets& a, const supply::conten
         i.turn_seconds = seconds;
         return i;
     };
-    auto first = make(world, look.world_radius, placed_along(direction, bodies.world_distance),
-                      direction, place.axis, place.turned, place.turn_seconds);
+    auto first =
+        make(world, look.world_radius, placed_along(direction, bodies.world_distance), direction,
+             place.axis, turned_of("sys.world", place.turned), place.turn_seconds);
     first.mass = place.world_mass >= 0 ? place.world_mass : bodies.world_mass;
     first.eye_lit = place.lit_from_eye;
     if (!place.lit_from_eye)
@@ -145,8 +153,9 @@ void give_scenery_bodies(screens::combat_screen::assets& a, const supply::conten
     // does (their radius over the look's, times the look's distance), by the same attitudes.
     const auto skied = [&](const item& like, int mesh, std::int64_t radius, std::int64_t seen,
                            std::int64_t seen_distance, const std::array<int, 3>& toward,
-                           const supply::cockpit_content::scenery_look::sky_look::body& body) {
-        screens::combat_screen::assets::scenery_sky_look::item i;
+                           const supply::cockpit_content::scenery_look::sky_look::body& body,
+                           const char* id) {
+        screens::wide_sky_bodies::item i;
         i.mesh = mesh;
         i.list_radius = list[static_cast<std::size_t>(mesh)].second;
         i.radius = radius;
@@ -158,12 +167,13 @@ void give_scenery_bodies(screens::combat_screen::assets& a, const supply::conten
         i.eye_lit = like.eye_lit;
         i.light = like.light;
         i.radar_colour = body.radar_colour;
+        i.id = id;
         return i;
     };
     if (sky && sky->has_world) {
         out.set = look.models.set;
-        a.scenery_sky.items.push_back(skied(first, world, sky->world.radius, look.world_radius,
-                                            bodies.world_distance, direction, sky->world));
+        a.sky.items.push_back(skied(first, world, sky->world.radius, look.world_radius,
+                                    bodies.world_distance, direction, sky->world, "sys.world"));
     } else {
         first.radar = 1;
         first.radar_colour = place.world_radar_colour;
@@ -178,10 +188,10 @@ void give_scenery_bodies(screens::combat_screen::assets& a, const supply::conten
         second.eye_lit = first.eye_lit, second.light = first.light;
         if (sky && sky->has_world) {
             auto stood = skied(second, still, sky->world.radius, look.world_radius,
-                               bodies.world_distance, direction, sky->world);
+                               bodies.world_distance, direction, sky->world, "sys.world_still");
             stood.mass = 0;
             stood.radar = false; // (the world's mark is its first body's)
-            a.scenery_sky.items.push_back(stood);
+            a.sky.items.push_back(stood);
         } else {
             second.id = "sys.world_still";
             out.items.push_back(second);
@@ -196,7 +206,7 @@ void give_scenery_bodies(screens::combat_screen::assets& a, const supply::conten
                                     look.second.place_distance > 0 ? look.second.place_distance
                                                                    : bodies.world_distance,
                                     ark->at),
-                     direction, ark->axis, ark->turned, ark->turn_seconds);
+                     direction, ark->axis, turned_of("sys.second", ark->turned), ark->turn_seconds);
             body.mass = ark->body_mass;
             body.radar = 2; // (a blip like a ship's)
             body.radar_colour = ark->radar_colour;
@@ -221,17 +231,17 @@ void give_scenery_bodies(screens::combat_screen::assets& a, const supply::conten
         const std::array<int, 3> toward{(*sun_toward)[0], (*sun_toward)[1], (*sun_toward)[2]};
         const auto radius = look.sun.body_radius * bodies.sun_distance / bodies.world_distance;
         auto body = make(sun, radius, placed_along(toward, bodies.sun_distance), toward, {0, 1, 0},
-                         0, look.sun.turn_seconds);
+                         turned_of("sys.sun", 0), look.sun.turn_seconds);
         body.mass = place.sun_mass >= 0 ? place.sun_mass : bodies.sun_mass;
         if (sky && sky->has_sun) {
             // (The sun looks as large at its distance as `body_radius` at the world's.)
             const std::int64_t seen =
                 std::max<std::int64_t>(1, std::int64_t{look.sun.body_radius} * bodies.sun_distance /
                                               bodies.world_distance);
-            auto stood =
-                skied(body, sun, sky->sun.radius, seen, bodies.sun_distance, toward, sky->sun);
+            auto stood = skied(body, sun, sky->sun.radius, seen, bodies.sun_distance, toward,
+                               sky->sun, "sys.sun");
             stood.eye_lit = true;
-            a.scenery_sky.items.push_back(stood);
+            a.sky.items.push_back(stood);
         } else {
             body.radar = 1;
             body.radar_colour = place.sun_radar_colour;
@@ -338,6 +348,37 @@ std::optional<std::array<int, 3>> campaign::scenery_direction(std::string name) 
     for (const unsigned char ch : name)
         sum = (sum ^ ch) * 16777619u;
     return look.directions[sum % look.directions.size()];
+}
+
+screens::system_look
+campaign::system_look_of(std::string name,
+                         const std::map<std::string, int, std::less<>>& turned) const {
+    screens::system_look out;
+    const auto& look = fights_part().scenery;
+    if (!look.models.present || !look.bodies.present)
+        return out;
+    std::ranges::transform(name, name.begin(),
+                           [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
+    const auto direction = scenery_direction(name);
+    const auto place = look.models.places.find(name);
+    if (!direction || place == look.models.places.end())
+        return out;
+    // (The sun stands beside the world on the side the world's light comes from, by whole numbers
+    // alone.)
+    std::optional<std::array<std::int32_t, 3>> sun_toward;
+    if (look.sun.present) {
+        const auto own = look.sun.offsets.find(name);
+        sun_toward = screens::sun_direction(
+            *direction, look.sun_side,
+            own != look.sun.offsets.end() ? own->second : look.sun.offset_degrees);
+    }
+    const auto ark = look.second.places.find(name);
+    const auto sky = look.sky.places.find(name);
+    give_scenery_bodies(out, *content_, look, place->second,
+                        ark != look.second.places.end() ? &ark->second : nullptr,
+                        sky != look.sky.places.end() ? &sky->second : nullptr, *direction,
+                        sun_toward, turned);
+    return out;
 }
 
 std::shared_ptr<const content::image> campaign::load_bracket() {
@@ -649,32 +690,10 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
     a.on_status = [this] { return make_status_page(); };
     // (A game with scenery shows the system it has come to: its bodies, as models in the fight's
     // space or sky.)
-    if (const auto& look = fights_part().scenery; look.models.present && look.bodies.present &&
-                                                  system != entt::null && world_.valid(system) &&
-                                                  world_.all_of<star_system_info>(system)) {
-        std::string name = world_.get<star_system_info>(system).name;
-        std::ranges::transform(name, name.begin(), [](unsigned char ch) {
-            return static_cast<char>(std::tolower(ch));
-        });
-        const auto direction = scenery_direction(name);
-        const auto place = look.models.places.find(name);
-        if (direction && place != look.models.places.end()) {
-            // (The sun stands beside the world on the side the world's light comes from, by
-            // whole numbers alone.)
-            std::optional<std::array<std::int32_t, 3>> sun_toward;
-            if (look.sun.present) {
-                const auto own = look.sun.offsets.find(name);
-                sun_toward = screens::sun_direction(
-                    *direction, look.sun_side,
-                    own != look.sun.offsets.end() ? own->second : look.sun.offset_degrees);
-            }
-            const auto ark = look.second.places.find(name);
-            const auto sky = look.sky.places.find(name);
-            give_scenery_bodies(a, *content_, look, place->second,
-                                ark != look.second.places.end() ? &ark->second : nullptr,
-                                sky != look.sky.places.end() ? &sky->second : nullptr, *direction,
-                                sun_toward);
-        }
+    if (system != entt::null && world_.valid(system) && world_.all_of<star_system_info>(system)) {
+        auto shown = system_look_of(world_.get<star_system_info>(system).name, {});
+        a.scenery_bodies = std::move(shown.bodies);
+        a.scenery_sky = std::move(shown.sky);
     }
     // (The compass points at the system chosen on the chart, in the direction its body has.)
     a.dial_sheets = dial_sheets_in_use();

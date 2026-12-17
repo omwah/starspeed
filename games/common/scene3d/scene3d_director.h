@@ -11,10 +11,12 @@
 #include "games/common/scene3d/scene3d_set.h"
 #include "games/common/scene3d/scene3d_world.h"
 #include "games/common/screens/cinematic_camera.h"
+#include "games/common/screens/system_look.h"
 
 #include <cstdint>
 #include <functional>
 #include <map>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -92,7 +94,21 @@ struct director_setup {
     /// the layout has not). None: a cockpit with a layout cannot be shown, one without looks out
     /// of the body's eye.
     std::function<core::result<cockpit_look>(const cockpit_record&)> look_of_cockpit;
+    /// The star system a set or a script names, as a flight there shows it, with its `turned`
+    /// (its `hide` and `frozen` are the scene's), or an error with words where the game has no
+    /// such system. None: the game shows no star systems in scenes.
+    std::function<core::result<screens::system_look>(const system_record&)> system;
+    /// How many bodies of a star system's scenery and of its sky the scene's world takes (the
+    /// game's fights' numbers, `rules/fight_world.json`): a system with more shows none.
+    int scenery_bodies = 0, sky_bodies = 0;
     bool log = false; ///< keep a line for each call (`--log`)
+};
+
+/// A place found at a tick (`director::where`): where, and the attitude it gives a body put there
+/// (a docking place's, where it was asked for).
+struct spot {
+    vec64 at;
+    std::optional<std::array<angle, 3>> turn;
 };
 
 class director {
@@ -103,9 +119,28 @@ public:
     world& bodies() { return world_; }
     const world& bodies() const { return world_; }
 
-    /// Takes the set file's bodies and cameras, at tick 0. An error with words where a body cannot
-    /// be made (its model, say).
+    /// Takes the set file's star system, bodies, cameras and cockpits, at tick 0. An error with
+    /// words where a body cannot be made (its model, say), or the system or a body of it a camera
+    /// or a place names without `optional` is not there.
     core::result<void> take_set(const set_record& set);
+
+    // ---- the star system ------------------------------------------------------------------------
+    /// Sets the scene in a star system: its bodies put as a flight there has them, those `hide`
+    /// names left out, none turning where it is `frozen`. An error with words where the game has
+    /// no such system or shows none, or the scene is in one already. (Where the game's fights take
+    /// fewer of a system's bodies than it has, none is put, as in a fight there; `--log` says so.)
+    core::result<void> set_system(const system_record& system);
+    /// Whether the scene is set in a star system.
+    bool in_system() const { return system_.has_value(); }
+    /// The system's bodies, as the painter draws them (null: none).
+    const screens::system_look* system_look() const { return look_.get(); }
+    /// Where `place` is at this tick: none where it names a body the scene has not and is
+    /// `optional`; an error with words where it is not.
+    core::result<std::optional<spot>> where(const place_ref& place) const;
+    /// What is wrong with a camera or a place naming the body `id` (empty: nothing): a star
+    /// system's body where the scene is in no system or its system has not that body, or one of
+    /// the system's sky, too far off to be measured from.
+    std::string body_problem(std::string_view id) const;
     /// A path of the set by its name (null: none).
     const std::vector<std::array<std::int64_t, 3>>* path(std::string_view name) const {
         const auto at = paths_.find(name);
@@ -119,9 +154,13 @@ public:
     /// The number of the camera called `id` (-1: none).
     int camera_of(std::string_view id) const;
     /// Adds a camera (the set's, or the script's own): its number, or an error with words (a view
-    /// of `layouts/cinematic.json` the game has not, a camera wrong as `camera_problem` says).
+    /// of `layouts/cinematic.json` the game has not, a camera wrong as `camera_problem` says, a
+    /// star system's body it names that is not in the scene, unless it is `optional`).
     core::result<int> add_camera(camera_record camera);
     const camera_record* camera(int number) const;
+    /// Whether the camera names a star system's body the scene has not (it is `optional`): it is
+    /// not cut to.
+    bool camera_absent(int number) const;
     /// Cuts to the camera: from this tick on, the picture is its view, its motion begun afresh.
     /// With `blend` ticks, the picture goes from the camera shown to it over that many ticks, as
     /// `how` eases it (both cameras moving as they do meanwhile), instead of cutting; with no
@@ -224,6 +263,9 @@ private:
     bool stars_ = true, dust_ = false;
     std::map<std::string, std::vector<std::array<std::int64_t, 3>>, std::less<>> paths_;
     std::vector<camera_record> cameras_;
+    std::vector<bool> absent_; ///< for each camera: it names a body that is not there
+    std::optional<system_record> system_;
+    std::shared_ptr<const screens::system_look> look_;
     struct cockpit_entry {
         cockpit_record record;
         cockpit_look look;

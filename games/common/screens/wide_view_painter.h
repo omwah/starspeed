@@ -66,7 +66,7 @@ struct wide_scenery_bodies {
         };
         std::optional<dock_item> dock;
         /// What the scripts call it: `sys.world`, `sys.world_still`, `sys.second` or `sys.sun`
-        /// (told only, as its docking place is used).
+        /// (told as its docking place is used, and the name a 3D scene gives it).
         std::string id;
     };
     std::string set;
@@ -93,6 +93,8 @@ struct wide_sky_bodies {
         bool radar = true; ///< marked on the radar where it marks bodies
         bool eye_lit = true;
         std::array<double, 3> light{0, 0, 1};
+        /// What the scripts call it: `sys.world`, `sys.world_still` or `sys.sun`.
+        std::string id;
     };
     std::vector<item> items;
 };

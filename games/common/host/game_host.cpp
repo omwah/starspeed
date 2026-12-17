@@ -195,6 +195,9 @@ core::result<void> game_host::load_modules(std::span<const builtin_module> table
     sources.hold_count = [this](std::string_view item) -> std::optional<long long> {
         return campaign_ ? campaign_->hold_count_of(item) : std::nullopt;
     };
+    sources.system_name = [this](int index) -> std::optional<std::string> {
+        return campaign_ ? campaign_->system_name_of(index) : std::nullopt;
+    };
     sources.data = &data_;
     sources.game_module = game_module_;
     sources.requests = requests_;

@@ -2,6 +2,8 @@
 // stepped as a fight.
 #include "games/common/scene3d/scene3d_world.h"
 
+#include "games/common/screens/system_look.h"
+
 #include <algorithm>
 #include <cstddef>
 #include <utility>
@@ -47,11 +49,14 @@ vec64 fine_place(const std::array<std::int64_t, 3>& whole) {
     return {whole[0] * 256, whole[1] * 256, whole[2] * 256};
 }
 
-world::world(combat::environment env, int ticks_per_second)
+world::world(combat::environment env, int ticks_per_second, int scenery_bodies, int sky_bodies)
     : rate_(std::max(1, ticks_per_second)) {
     // (Its table is the technical ceiling's, and the slots 0 and 1 a fight keeps.)
     env.shape.objects = ceilings::bodies + 2;
-    fight_ = std::make_unique<combat::wide_fight>(env, combat::fight_world{});
+    combat::fight_world numbers;
+    numbers.scenery_bodies = std::max(0, scenery_bodies);
+    numbers.sky_bodies = std::max(0, sky_bodies);
+    fight_ = std::make_unique<combat::wide_fight>(env, numbers);
     slots_.resize(static_cast<std::size_t>(ceilings::bodies + 2));
 }
 
@@ -122,7 +127,7 @@ core::result<int> world::add(const body_record& b, const model_finder& find, std
 
 bool world::solid(int slot) const {
     const auto* e = at_slot(slot);
-    return e && (e->kind == body_kind::ship || e->kind == body_kind::craft);
+    return e && (e->system ? e->solid : e->kind == body_kind::ship || e->kind == body_kind::craft);
 }
 
 const combat::wide::shape* world::hull(int slot) const {
@@ -153,6 +158,8 @@ void world::show(int slot, bool shown) {
     if (auto* e = at_slot(slot)) {
         e->shown = shown;
         put(slot);
+        if (e->system)
+            count_shown();
     }
 }
 
@@ -163,7 +170,7 @@ bool world::shown(int slot) const {
 
 void world::remove(int slot) {
     auto* e = at_slot(slot);
-    if (!e)
+    if (!e || e->system)
         return;
     ids_.erase(e->id);
     slots_[static_cast<std::size_t>(slot)].reset();
@@ -202,6 +209,9 @@ void world::put(int slot) {
         return;
     auto& body = fight_->world_ref().bodies[static_cast<std::size_t>(slot)];
     body.set_state(e->shown ? e->state : 0);
+    // (A body of the star system stays where its system put it, turned as the world turns it.)
+    if (e->system)
+        return;
     body.at = {held(e->at.x), held(e->at.y), held(e->at.z)};
     body.previous = body.at;
     body.set_angles(e->angles[0], e->angles[1], e->angles[2]);
@@ -210,7 +220,7 @@ void world::put(int slot) {
 void world::place(int slot, const vec64& to, const std::optional<std::array<angle, 3>>& turn,
                   std::int64_t now) {
     auto* e = at_slot(slot);
-    if (!e)
+    if (!e || e->system)
         return;
     e->place = {};
     e->at = held_place(to);
@@ -225,7 +235,7 @@ void world::place(int slot, const vec64& to, const std::optional<std::array<angl
 void world::move(int slot, std::vector<vec64> points, bool smooth, std::int64_t ticks, ease how,
                  bool nose, std::int64_t now) {
     auto* e = at_slot(slot);
-    if (!e)
+    if (!e || e->system)
         return;
     place_track t;
     t.what = place_track::kind::path;
@@ -241,7 +251,7 @@ void world::move(int slot, std::vector<vec64> points, bool smooth, std::int64_t 
 
 void world::velocity(int slot, const vec64& per_second, std::int64_t now) {
     auto* e = at_slot(slot);
-    if (!e)
+    if (!e || e->system)
         return;
     place_track t;
     t.what = place_track::kind::velocity;
@@ -253,7 +263,7 @@ void world::velocity(int slot, const vec64& per_second, std::int64_t now) {
 
 void world::follow(int slot, int leader, const vec64& offset, std::int64_t now) {
     auto* e = at_slot(slot);
-    if (!e || leader == slot)
+    if (!e || e->system || leader == slot)
         return;
     place_track t;
     t.what = place_track::kind::follow;
@@ -266,7 +276,7 @@ void world::follow(int slot, int leader, const vec64& offset, std::int64_t now) 
 void world::turn(int slot, const std::array<angle, 3>& to, std::int64_t ticks, ease how,
                  std::int64_t now) {
     auto* e = at_slot(slot);
-    if (!e)
+    if (!e || e->system)
         return;
     turn_track t;
     t.what = turn_track::kind::turn;
@@ -281,7 +291,7 @@ void world::turn(int slot, const std::array<angle, 3>& to, std::int64_t ticks, e
 void world::spin(int slot, const std::array<std::int64_t, 3>& degrees_a_second,
                  std::int64_t now) {
     auto* e = at_slot(slot);
-    if (!e)
+    if (!e || e->system)
         return;
     turn_track t;
     t.what = turn_track::kind::spin;
@@ -294,7 +304,7 @@ void world::spin(int slot, const std::array<std::int64_t, 3>& degrees_a_second,
 void world::face(int slot, int target, const vec64& toward, std::int64_t ticks,
                  std::int64_t now) {
     auto* e = at_slot(slot);
-    if (!e)
+    if (!e || e->system)
         return;
     turn_track t;
     t.what = turn_track::kind::face;
@@ -308,7 +318,7 @@ void world::face(int slot, int target, const vec64& toward, std::int64_t ticks,
 
 bool world::still(int slot, std::int64_t now) const {
     const auto* e = at_slot(slot);
-    return !e || (e->place.done(now) && e->turn.done(now));
+    return !e || e->system || (e->place.done(now) && e->turn.done(now));
 }
 
 void world::place_follower(int slot, std::int64_t now, int depth) {
@@ -325,12 +335,20 @@ void world::place_follower(int slot, std::int64_t now, int depth) {
         return;
     const auto& leader_facing = fight_->world_ref().bodies[static_cast<std::size_t>(leader)].facing;
     e->at = held_place(in_axes_of(l->at, leader_facing, e->place.offset));
-    if (e->turn.what == turn_track::kind::none)
+    if (e->turn.what == turn_track::kind::none) {
         e->angles = l->angles;
+        // (A body of the star system has no angles of its own: its attitude's, as it turns.)
+        if (l->system)
+            combat::wide::angles_of(leader_facing, e->angles[0], e->angles[1], e->angles[2]);
+    }
     put(slot);
 }
 
 void world::step(std::int64_t now) {
+    // The star system's bodies that turn, a turn for each tick gone (none before the first).
+    if (system_)
+        for (; turned_to_ < now; ++turned_to_)
+            fight_->world_ref().turn_scenery();
     // The places that are no one's to follow, and the noses of the paths.
     for (std::size_t i = 0; i < slots_.size(); ++i) {
         auto& slot = slots_[i];
@@ -388,6 +406,82 @@ void world::step(std::int64_t now) {
     // The followers, each after its leader.
     for (std::size_t i = 0; i < slots_.size(); ++i)
         place_follower(static_cast<int>(i), now, 0);
+}
+
+bool world::place_system(const screens::system_look& look, std::int64_t now) {
+    if (system_)
+        return false;
+    auto& w = fight_->world_ref();
+    // (The fight's table hands out the places of the bodies of scenery itself: the two a fight
+    // keeps, and those of the scene's bodies, hidden ones too, are held for the while.)
+    std::vector<std::size_t> held_slots;
+    for (std::size_t i = 0; i < slots_.size(); ++i)
+        if ((i < 2 || slots_[i]) && w.bodies[i].state() == 0) {
+            w.bodies[i].set_state(0x7F);
+            held_slots.push_back(i);
+        }
+    auto placed = screens::place_system(w, look.bodies, look.sky, rate_);
+    for (const auto i : held_slots)
+        w.bodies[i].set_state(0);
+    const bool whole = !(placed.scenery.empty() && placed.sky.empty()) ||
+                       (look.bodies.items.empty() && look.sky.items.empty());
+    if (!whole)
+        return false;
+    system_ = true;
+    turned_to_ = now;
+    for (std::size_t k = 0; k < placed.scenery.size() && k < look.bodies.items.size(); ++k) {
+        const int index = placed.scenery[k];
+        const auto& item = look.bodies.items[k];
+        const auto& body = w.bodies[static_cast<std::size_t>(index)];
+        entry e;
+        e.id = item.id;
+        e.system = true;
+        e.solid = item.solid;
+        e.state = body.state();
+        e.at = {body.at.x, body.at.y, body.at.z};
+        if (const auto* shape = w.scenery_hull(index))
+            e.hull = std::make_shared<const combat::wide::shape>(*shape);
+        slots_[static_cast<std::size_t>(index)] = std::move(e);
+        if (!item.id.empty())
+            ids_.emplace(item.id, index);
+    }
+    for (std::size_t k = 0; k < placed.sky.size() && k < look.sky.items.size(); ++k)
+        if (!look.sky.items[k].id.empty())
+            sky_ids_.emplace(look.sky.items[k].id, placed.sky[k]);
+    scenery_index_ = std::move(placed.scenery);
+    sky_index_ = std::move(placed.sky);
+    count_shown();
+    return true;
+}
+
+bool world::of_system(int slot) const {
+    const auto* e = at_slot(slot);
+    return e && e->system;
+}
+
+int world::sky_of(std::string_view id) const {
+    const auto at = sky_ids_.find(id);
+    return at == sky_ids_.end() ? -1 : at->second;
+}
+
+std::array<std::int64_t, 3> world::sky_at(int index) const {
+    const auto& w = fight_->world_ref();
+    if (index < 0 || index >= w.sky_count())
+        return {};
+    return w.sky_body(index).at;
+}
+
+std::optional<combat::wide::wide_world::dock_place> world::dock_of(int slot) const {
+    if (!of_system(slot))
+        return std::nullopt;
+    return fight_->world_ref().dock_place_of(slot);
+}
+
+void world::count_shown() {
+    shown_index_ = scenery_index_;
+    for (auto& index : shown_index_)
+        if (index >= 0 && !shown(index))
+            index = -1;
 }
 
 } // namespace starspeed::games::scene3d

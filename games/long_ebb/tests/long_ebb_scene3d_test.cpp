@@ -7,9 +7,11 @@
 // own content).
 #include "games/common/scene3d/scene3d_screen.h"
 #include "games/common/script/lua_mod_loader.h"
+#include "games/long_ebb/tests/long_ebb_pilot.h"
 #include "games/long_ebb/tests/long_ebb_play.h"
 #include "games/long_ebb/tests/long_ebb_run.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <filesystem>
 #include <gtest/gtest.h>
@@ -72,11 +74,13 @@ struct scene_game {
     ~scene_game() { std::filesystem::remove_all(root); }
     std::int64_t var(const char* name) { return game.var(std::string("mod.listener.") + name); }
     std::string top() { return game.walk->screen_name(); }
-    void ask(const char* name, bool once = true) {
+    void ask(const char* name, bool once = true, const char* arguments = nullptr) {
         games::hooks::script_request asked;
         asked.what = games::hooks::script_request::kind::scene3d;
         asked.name = name;
         asked.numbers["once"] = once ? 1 : 0;
+        if (arguments)
+            asked.texts["arguments"] = arguments;
         asked.mod = "test";
         game.run.host->requests()->ask(std::move(asked));
     }
@@ -184,12 +188,16 @@ TEST(long_ebb_scene3d, a_scene_waits_for_a_fights_end_and_goes_with_a_game_left)
     EXPECT_TRUE(s.listener()->active());
 }
 
-/// The pictures of the flyby at some of its ticks, played alone as `--scene3d` plays it.
-std::vector<std::uint64_t> flyby_pictures(const char* name) {
+/// The pictures of a scene at some of its ticks (by default the flyby's, at those that show each
+/// of its shots), played alone as `--scene3d` plays it.
+std::vector<std::uint64_t> flyby_pictures(const char* name, const char* scene_name = "flyby",
+                                          const char* arguments = R"({"title": "AGAIN"})",
+                                          std::vector<int> ticks = {1, 100, 300, 440, 452, 464, 500,
+                                                                    610}) {
     scene_game s(name, false);
     EXPECT_TRUE(s.game.run.start());
     std::string why;
-    auto scene = s.game.run.game->make_scene3d("flyby", R"({"title": "AGAIN"})", why);
+    auto scene = s.game.run.game->make_scene3d(scene_name, arguments, why);
     EXPECT_NE(scene, nullptr) << why;
     if (!scene)
         return {};
@@ -201,9 +209,9 @@ std::vector<std::uint64_t> flyby_pictures(const char* name) {
     for (int tick = 0; tick < 640 && !stack.empty(); ++tick) {
         if (!s.game.run.session->tick() || stack.empty())
             break;
-        // (440 is out of the tug's cockpit, 452 out of the hornet, 464 out of the hammer.)
-        if (tick == 1 || tick == 100 || tick == 300 || tick == 440 || tick == 452 || tick == 464 ||
-            tick == 500 || tick == 610) {
+        // (The flyby's 440 is out of the tug's cockpit, 452 out of the hornet, 464 out of the
+        // hammer.)
+        if (std::ranges::find(ticks, tick) != ticks.end()) {
             const auto& picture = s.game.run.session->draw();
             std::uint64_t h = 1469598103934665603ull;
             for (const auto byte : picture.pixels)
@@ -221,6 +229,123 @@ TEST(long_ebb_scene3d, a_scene_draws_the_same_pictures_each_time_it_is_played) {
     EXPECT_EQ(first, second);
     // (Each of them is a picture of its own: the camera cuts, to the cockpits too, the tug flies,
     // the fade comes.)
+    for (std::size_t i = 1; i < first.size(); ++i)
+        EXPECT_NE(first[i], first[i - 1]) << i;
+}
+
+/// The place of Harbour in the cluster's file, as the events give a system.
+int harbour_index(scene_game& s) {
+    auto& world = s.game.run.game->world();
+    const auto systems = games::systems_in_file_order(world);
+    for (std::size_t i = 0; i < systems.size(); ++i)
+        if (world.get<games::star_system_info>(systems[i]).name == "Harbour")
+            return static_cast<int>(i);
+    return -1;
+}
+
+TEST(long_ebb_scene3d, a_scene_at_harbour_has_its_bodies_where_the_cockpits_fight_there_has_them) {
+    SKIP_WITHOUT_LARGE_FILES();
+    scene_game s("harbour");
+    ASSERT_TRUE(s.game.begin());
+    const int harbour = harbour_index(s);
+    ASSERT_GE(harbour, 0);
+    // The cockpit at Harbour, as the game makes it.
+    auto& world = s.game.run.game->world();
+    auto cockpit = s.game.run.game->make_cockpit(
+        games::systems_in_file_order(world)[static_cast<std::size_t>(harbour)]);
+    auto* const screen = dynamic_cast<games::screens::combat_screen*>(cockpit.get());
+    ASSERT_NE(screen, nullptr);
+    const auto& theirs = wide_world_of(*screen);
+    // The scene played for Harbour (its set's "at": "trigger").
+    std::string why;
+    auto made = s.game.run.game->make_scene3d("harbour",
+                                              "{\"system\": " + std::to_string(harbour) + "}", why);
+    ASSERT_NE(made, nullptr) << why;
+    auto* const scene = dynamic_cast<games::scene3d::screen*>(made.get());
+    ASSERT_NE(scene, nullptr);
+    const auto& d = scene->scene();
+    ASSERT_TRUE(d.in_system());
+    const auto& ours = d.bodies().fight().world_ref();
+    // The ark, a body of the space in both; the world and the sun, of the sky in both.
+    std::vector<int> scenery;
+    for (int i = 0; i < theirs.count; ++i)
+        if (theirs.bodies[static_cast<std::size_t>(i)].category == 8)
+            scenery.push_back(i);
+    ASSERT_EQ(scenery.size(), 1u);
+    const int ark = d.bodies().slot_of("sys.second");
+    ASSERT_GE(ark, 0);
+    const auto& a = theirs.bodies[static_cast<std::size_t>(scenery[0])];
+    const auto& b = ours.bodies[static_cast<std::size_t>(ark)];
+    EXPECT_EQ(b.at, a.at);
+    EXPECT_EQ(b.facing, a.facing);
+    EXPECT_EQ(b.radius, a.radius);
+    EXPECT_EQ(b.model, a.model);
+    EXPECT_EQ(b.spin, a.spin);
+    ASSERT_TRUE(theirs.dock_place_of(scenery[0]));
+    EXPECT_EQ(d.bodies().dock_of(ark)->at, theirs.dock_place_of(scenery[0])->at);
+    ASSERT_EQ(ours.sky_count(), theirs.sky_count());
+    ASSERT_EQ(ours.sky_count(), 2);
+    for (int i = 0; i < ours.sky_count(); ++i) {
+        EXPECT_EQ(ours.sky_body(i).at, theirs.sky_body(i).at) << i;
+        EXPECT_EQ(ours.sky_body(i).facing, theirs.sky_body(i).facing) << i;
+        EXPECT_EQ(ours.sky_body(i).radius, theirs.sky_body(i).radius) << i;
+        EXPECT_EQ(ours.sky_body(i).model, theirs.sky_body(i).model) << i;
+    }
+    // (Each turns at the data's pace, a turn in so many seconds: the scene a little each of its
+    // ticks, the fight more each of its fewer frames; the same share of a turn a second for both.)
+    const auto o0 = std::int64_t{ours.sky_body(0).turn}, o1 = std::int64_t{ours.sky_body(1).turn};
+    const auto t0 = std::int64_t{theirs.sky_body(0).turn},
+               t1 = std::int64_t{theirs.sky_body(1).turn};
+    ASSERT_GT(o0, 0);
+    ASSERT_GT(o1, 0);
+    EXPECT_LT(o0, t0);
+    EXPECT_LE(std::abs(o0 * t1 - o1 * t0) * 10000, o0 * t1);
+    EXPECT_GE(d.bodies().sky_of("sys.world"), 0);
+    EXPECT_GE(d.bodies().sky_of("sys.sun"), 0);
+    // (Harbour's world has no still mesh: the camera of it is kept, and never cut to.)
+    EXPECT_EQ(d.bodies().slot_of("sys.world_still"), -1);
+    EXPECT_TRUE(d.camera_absent(d.camera_of("still")));
+    // The tug was put behind the ark's docking place, with its attitude.
+    const auto mark = d.bodies().dock_of(ark);
+    EXPECT_EQ(d.bodies().at(d.bodies().slot_of("tug")),
+              games::scene3d::in_axes_of(mark->at, mark->facing,
+                                         games::scene3d::fine_place({0, -9000, 0})));
+    // Played for no system, or for one the cluster has not, it is not made, and says why.
+    EXPECT_EQ(s.game.run.game->make_scene3d("harbour", "", why), nullptr);
+    EXPECT_NE(why.find("'trigger' is the system the scene was played for"), std::string::npos)
+        << why;
+    EXPECT_EQ(s.game.run.game->make_scene3d("harbour", R"({"system": 400})", why), nullptr);
+    EXPECT_NE(why.find("the cluster has no system at that place"), std::string::npos) << why;
+}
+
+TEST(long_ebb_scene3d, a_scene_in_a_system_changes_nothing_of_it_or_of_the_game) {
+    SKIP_WITHOUT_LARGE_FILES();
+    scene_game s("harbour_plays");
+    ASSERT_TRUE(s.game.begin());
+    ASSERT_EQ(s.top(), "chart");
+    const auto before = s.game.run.game->state_hash();
+    const auto stream = s.game.run.host->random().state();
+    const std::string arguments = "{\"system\": " + std::to_string(harbour_index(s)) + "}";
+    s.ask("harbour", true, arguments.c_str());
+    ASSERT_TRUE(s.game.walk->run_ticks(1));
+    ASSERT_EQ(s.top(), "scene3d.harbour");
+    // (It ends at its tick 490: its ticks 0 to 490 are run.)
+    EXPECT_EQ(s.until_top("chart", 1000), 491);
+    EXPECT_EQ(s.game.run.host->random().state(), stream) << "no number of the game's was drawn";
+    auto& vars = s.game.vars();
+    EXPECT_EQ(vars.erase("scene3d.harbour.seen"), 1u);
+    EXPECT_EQ(s.game.run.game->state_hash(), before)
+        << "the system's fields, its owner and what was beaten there as they were";
+}
+
+TEST(long_ebb_scene3d, a_scene_in_a_system_draws_the_same_pictures_each_time_it_is_played) {
+    SKIP_WITHOUT_LARGE_FILES();
+    // (The ark circled, from behind the tug, the world in the sky, and as it fades.)
+    const std::vector<int> ticks{1, 150, 260, 330, 450};
+    const auto first = flyby_pictures("harbour_a", "harbour", R"({"system": 0})", ticks);
+    const auto second = flyby_pictures("harbour_b", "harbour", R"({"system": 0})", ticks);
+    ASSERT_EQ(first.size(), ticks.size());
+    EXPECT_EQ(first, second);
     for (std::size_t i = 1; i < first.size(); ++i)
         EXPECT_NE(first[i], first[i - 1]) << i;
 }

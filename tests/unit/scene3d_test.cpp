@@ -94,7 +94,50 @@ TEST(scene3d_set, refuses_what_is_wrong_naming_the_place) {
         {R"({"format": 2})", "'format' must be a whole number from 1 to 1"},
         {R"({"format": 1, "colour": 3})", "there is nothing called 'colour'"},
         {R"({"format": 1, "timeline": []})", "'timeline' is the script's to say"},
-        {R"({"format": 1, "system": {"at": "here"}})", "'system' is not read yet"},
+        {R"({"format": 1, "system": {"at": "here", "fleet": "default"}})",
+         "system: 'fleet' \"default\" is not read yet"},
+        {R"({"format": 1, "system": {}})", "system: 'at' is needed"},
+        {R"({"format": 1, "system": {"at": 3}})", "system: 'at' must be a system's name"},
+        {R"({"format": 1, "system": {"at": {"cluster": 1}}})",
+         "system.at: 'cluster' and 'index' are both needed"},
+        {R"({"format": 1, "system": {"at": "here", "hide": ["sys.moon"]}})",
+         "system: 'hide' names a star system's bodies"},
+        {R"({"format": 1, "system": {"at": "here", "turned": {"sys.world_still": 3}}})",
+         "'turned' gives the turn of sys.world, sys.second or sys.sun"},
+        {R"({"format": 1, "system": {"at": "here", "turned": {"sys.world": 65536}}})",
+         "system.turned: 'sys.world' must be a whole number from 0 to 65535"},
+        {R"({"format": 1, "system": {"at": "here", "fleet": "all"}})", "'fleet' must be \"none\""},
+        {R"({"format": 1, "system": {"at": "here", "time": 3}})",
+         "system: there is nothing called 'time'"},
+        {R"({"format": 1, "bodies": [{"id": "a", "model": "s:1", "at": "sys.arrival"}]})",
+         "bodies[0]: 'at' \"sys.arrival\" is a star system's place, and the set is in no star "
+         "system"},
+        {R"({"format": 1, "bodies": [{"id": "a", "model": "s:1",
+                                       "at": {"dock": "sys.second.dock"}}]})",
+         "bodies[0]: 'at' names \"sys.second\", a star system's body, and the set is in no star"},
+        {R"({"format": 1, "system": {"at": "here"},
+             "bodies": [{"id": "a", "model": "s:1", "at": {"dock": "sys.ark.dock"}}]})",
+         "bodies[0].at: 'dock' must name a docking place of a star system's body"},
+        {R"({"format": 1, "system": {"at": "here"},
+             "bodies": [{"id": "a", "model": "s:1", "at": {"dock": "sys.second.dock",
+                                                        "turn": "ark"}}]})",
+         "bodies[0].at: 'turn' must be \"dock\""},
+        {R"({"format": 1, "system": {"at": "here"},
+             "bodies": [{"id": "a", "model": "s:1", "at": {"of": "b", "at": [0, 0, 0]}}]})",
+         "bodies[0]: 'at' names \"b\", which is no body of the set before this one"},
+        {R"({"format": 1, "system": {"at": "here"},
+             "bodies": [{"id": "a", "model": "s:1", "at": {"of": "sys.second",
+                                                        "optional": true}}]})",
+         "bodies[0]: a body's 'at' is not 'optional'"},
+        {R"({"format": 1, "system": {"at": "here"},
+             "bodies": [{"id": "a", "model": "s:1", "at": {"toward": "sys.sun"}}]})",
+         "bodies[0].at: 'distance' must be a whole number from 0 to 4194304"},
+        {R"({"format": 1, "system": {"at": "here"},
+             "bodies": [{"id": "a", "model": "s:1", "at": {"where": "sys.sun"}}]})",
+         "bodies[0]: 'at' must be a place: three whole numbers, \"sys.arrival\""},
+        {R"({"format": 1, "system": {"at": "here"},
+             "bodies": [{"id": "a", "model": "s:1", "at": "sys.dock"}]})",
+         "bodies[0]: 'at' must be a place"},
         {R"({"format": 1, "boxes": {}})", "'boxes' is not read yet"},
         {R"({"format": 1, "cockpits": {"c": {"layout": "ship"}}})", "cockpits.c: 'of' is needed"},
         {R"({"format": 1, "cockpits": {"c": {"of": "none"}}})",
@@ -171,9 +214,15 @@ TEST(scene3d_set, refuses_what_is_wrong_naming_the_place) {
              "cameras": {"c": {"look": "a", "look_at": [0, 1, 0]}}})",
          "'look' and 'look_at' are two aims"},
         {R"({"format": 1, "cameras": {"c": {"look": "sys.world"}}})",
-         "a star system's bodies (sys.world) is not read yet"},
+         "cameras.c: 'look' names \"sys.world\", a star system's body, and the set is in no star "
+         "system (give 'system')"},
+        {R"({"format": 1, "system": {"at": "here"}, "cameras": {"c": {"of": "sys.moon"}}})",
+         "cameras.c: 'of' must be a name"},
+        {R"({"format": 1, "system": {"at": "here"}, "cameras": {"c": {"look": "sys.sun",
+                                                                      "optional": 1}}})",
+         "cameras.c: 'optional' must be true or false"},
         {R"({"format": 1, "cameras": {"c": {"cinematic": "hero", "fov": 50}}})",
-         "takes only 'of', 'target' and 'look' beside 'cinematic', not 'fov'"},
+         "takes only 'of', 'target', 'look' and 'optional' beside 'cinematic', not 'fov'"},
         {R"({"format": 1, "cameras": {"c": {"cinematic": 3}}})",
          "'cinematic' must name a view of layouts/cinematic.json"},
         {R"({"format": 1, "cameras": {"c": {"at": [0, 0, 0], "mode": "look"}}})",
@@ -1533,6 +1582,351 @@ TEST(scene3d_screen, the_plain_view_fills_a_wider_space_as_it_fills_the_original
     EXPECT_EQ(p.view_h, 150 * 540 / 200);
     EXPECT_EQ(p.text_x, 8 * 3);
     EXPECT_EQ(p.lines, (std::array<int, 3>{6 * 540 / 200, 18 * 540 / 200, 30 * 540 / 200}));
+}
+
+// ---- a star system ------------------------------------------------------------------------------
+
+TEST(scene3d_set, reads_a_star_system_and_the_places_found_from_bodies) {
+    const auto read = read_set(R"({
+      "format": 1,
+      "system": {"at": "Harbour", "hide": ["sys.sun"], "fleet": "none",
+                 "turned": {"sys.second": 16384}, "frozen": true},
+      "bodies": [
+        {"id": "tug", "model": "ships:1", "at": {"dock": "sys.second.dock", "offset": [0, -600, 0],
+                                                 "turn": "dock"}},
+        {"id": "pod", "model": "ships:2", "at": {"of": "tug", "at": [0, 90, 0]}},
+        {"id": "mark", "model": "ships:3", "at": {"toward": "sys.world", "distance": 4000000}},
+        {"id": "here", "model": "ships:3", "at": "sys.arrival"}
+      ],
+      "cameras": {
+        "round": {"of": "sys.second", "at": [0, -16000, 4000], "look_at": [0, 0, 0],
+                  "motion": {"kind": "orbit", "degrees_per_second": 4}, "optional": true},
+        "sun": {"cinematic": "chase", "of": "tug", "optional": false}
+      }
+    })",
+                               "s.json");
+    ASSERT_TRUE(read) << read.error().message;
+    ASSERT_TRUE(read->system);
+    const auto& sys = *read->system;
+    EXPECT_EQ(sys.at, system_record::at_kind::name);
+    EXPECT_EQ(sys.name, "Harbour");
+    EXPECT_EQ(sys.hide, (std::vector<std::string>{"sys.sun"}));
+    EXPECT_EQ(sys.turned.at("sys.second"), 16384);
+    EXPECT_TRUE(sys.frozen);
+    ASSERT_EQ(read->bodies.size(), 4u);
+    ASSERT_TRUE(read->bodies[0].place);
+    EXPECT_EQ(read->bodies[0].place->what, place_ref::kind::dock);
+    EXPECT_EQ(read->bodies[0].place->body, "sys.second");
+    EXPECT_EQ(read->bodies[0].place->at[1], -600);
+    EXPECT_TRUE(read->bodies[0].place->turn);
+    EXPECT_EQ(read->bodies[1].place->what, place_ref::kind::of);
+    EXPECT_EQ(read->bodies[1].place->body, "tug");
+    EXPECT_EQ(read->bodies[2].place->what, place_ref::kind::toward);
+    EXPECT_EQ(read->bodies[2].place->distance, 4000000);
+    EXPECT_EQ(read->bodies[3].place->what, place_ref::kind::arrival);
+    ASSERT_EQ(read->cameras.size(), 2u);
+    EXPECT_EQ(read->cameras[0].of, "sys.second");
+    EXPECT_TRUE(read->cameras[0].optional);
+    EXPECT_EQ(read->cameras[1].cinematic, "chase");
+    // The other ways of naming the system.
+    for (const auto& [text, at] : std::vector<std::pair<std::string, system_record::at_kind>>{
+             {R"({"at": {"cluster": 2, "index": 4}})", system_record::at_kind::place},
+             {R"({"at": "here"})", system_record::at_kind::here},
+             {R"({"at": "bound"})", system_record::at_kind::bound},
+             {R"({"at": "trigger"})", system_record::at_kind::trigger}}) {
+        const auto one = read_system(nlohmann::json::parse(text), "");
+        ASSERT_TRUE(one) << one.error().message;
+        EXPECT_EQ(one->at, at) << text;
+        if (at == system_record::at_kind::place) {
+            EXPECT_EQ(std::pair(one->cluster, one->index), std::pair(2, 4));
+        }
+    }
+    // A place in each of its forms, as a script gives it.
+    EXPECT_EQ(read_place(nlohmann::json::parse("[1, 2, 3]"), "body:move", "to")->at,
+              (std::array<std::int64_t, 3>{1, 2, 3}));
+    const auto optional =
+        read_place(nlohmann::json::parse(R"({"of": "sys.sun", "optional": true})"), "c", "to");
+    ASSERT_TRUE(optional);
+    EXPECT_TRUE(optional->optional);
+    const auto wrong =
+        read_place(nlohmann::json::parse(R"({"dock": "sys.second"})"), "body:move", "to");
+    ASSERT_FALSE(wrong);
+    EXPECT_EQ(wrong.error().message,
+              "body:move: to: 'dock' must name a docking place of a star system's body: "
+              "\"sys.<body>.dock\" (\"sys.second.dock\")");
+}
+
+namespace system_toys {
+
+namespace screens = starspeed::games::screens;
+namespace wide = starspeed::games::combat::wide;
+
+/// A system as the campaign would give one: a world that turns once a minute, a second body with
+/// a docking place that turns twice as fast, both bodies of its space, and a sun in its sky.
+screens::system_look look() {
+    screens::system_look out;
+    out.bodies.set = "scenery";
+    const std::array<std::int32_t, 9> level{wide::one, 0, 0, 0, wide::one, 0, 0, 0, wide::one};
+    screens::wide_scenery_bodies::item world;
+    world.radius = 6000;
+    world.at = {0, 30000 * 256, 0};
+    world.facing = level;
+    world.turn_seconds = 60;
+    world.id = "sys.world";
+    out.bodies.items.push_back(world);
+    screens::wide_scenery_bodies::item second;
+    second.mesh = 1;
+    second.radius = 900;
+    second.at = {8000 * 256, 20000 * 256, 400 * 256};
+    // (Turned a quarter about its up: its nose to the world's left.)
+    second.facing = {0, -wide::one, 0, wide::one, 0, 0, 0, 0, wide::one};
+    second.turn_seconds = 30;
+    second.dock = screens::wide_scenery_bodies::item::dock_item{};
+    second.dock->at = {0, 500, 0};
+    second.dock->turn = {16384, 0, 0};
+    second.id = "sys.second";
+    out.bodies.items.push_back(second);
+    screens::wide_sky_bodies::item sun;
+    sun.mesh = 2;
+    sun.radius = 1000000;
+    sun.at = {std::int64_t{1} << 36, 0, 0};
+    sun.facing = level;
+    sun.id = "sys.sun";
+    out.sky.items.push_back(sun);
+    return out;
+}
+
+/// A scene whose system is `look`, with room for `room` bodies of scenery and of the sky.
+struct scene {
+    toys::rig rig;
+    std::vector<system_record> asked;
+    director d;
+    explicit scene(int room = 4, screens::system_look given = look())
+        : d([this, room, given] {
+              director_setup s;
+              s.env = rig.env();
+              s.models = any_model();
+              s.log = true;
+              s.scenery_bodies = room;
+              s.sky_bodies = room;
+              s.system =
+                  [this,
+                   given](const system_record& r) -> starspeed::core::result<screens::system_look> {
+                  asked.push_back(r);
+                  if (r.at == system_record::at_kind::name && r.name != "Harbour")
+                      return starspeed::core::fail(starspeed::core::errc::not_found,
+                                                   "no cluster of the game has a system called \"" +
+                                                       r.name + "\"");
+                  return given;
+              };
+              return s;
+          }()) {}
+};
+
+system_record harbour() {
+    system_record r;
+    r.at = system_record::at_kind::name;
+    r.name = "Harbour";
+    return r;
+}
+
+} // namespace system_toys
+
+TEST(scene3d_system, puts_its_bodies_where_a_fight_there_does_and_turns_them_as_its_steps_do) {
+    namespace screens = starspeed::games::screens;
+    system_toys::scene f;
+    auto& d = f.d;
+    // (A ship of the scene's own before the system: the system takes neither its slot nor the
+    // player's ship's.)
+    ASSERT_TRUE(d.bodies().add(body("hidden"), any_model(), 0));
+    d.bodies().show(d.bodies().slot_of("hidden"), false);
+    const int hidden = d.bodies().slot_of("hidden");
+    ASSERT_TRUE(d.set_system(system_toys::harbour()));
+    EXPECT_TRUE(d.in_system());
+    const int world = d.bodies().slot_of("sys.world"), second = d.bodies().slot_of("sys.second");
+    ASSERT_GE(world, 2);
+    ASSERT_GE(second, 2);
+    EXPECT_NE(world, hidden);
+    EXPECT_NE(second, hidden);
+    EXPECT_TRUE(d.bodies().of_system(world));
+    EXPECT_FALSE(d.bodies().of_system(hidden));
+    ASSERT_GE(d.bodies().sky_of("sys.sun"), 0);
+    EXPECT_EQ(d.bodies().slot_of("sys.sun"), -1);
+    ASSERT_TRUE(d.bodies().add(body("tug", "player"), any_model(), 0));
+    EXPECT_EQ(d.bodies().slot_of("tug"), 0);
+    // A fight's own world, given the same bodies by the cockpit's one way of putting them.
+    starspeed::games::combat::fight_world numbers;
+    numbers.scenery_bodies = numbers.sky_bodies = 4;
+    starspeed::games::combat::wide_fight fight(f.rig.env(), numbers);
+    const auto look = system_toys::look();
+    const auto placed = screens::place_system(fight.world_ref(), look.bodies, look.sky, 70);
+    ASSERT_EQ(placed.scenery.size(), 2u);
+    const auto& theirs = fight.world_ref();
+    const int ours[2] = {world, second};
+    for (int t = 0; t <= 140; ++t) {
+        d.settle();
+        for (std::size_t k = 0; k < 2; ++k) {
+            const auto& b = theirs.bodies[static_cast<std::size_t>(placed.scenery[k])];
+            ASSERT_EQ(d.bodies().at(ours[k]),
+                      (starspeed::games::scene3d::vec64{b.at.x, b.at.y, b.at.z}))
+                << t;
+            ASSERT_EQ(d.bodies().facing(ours[k]), b.facing) << t;
+            ASSERT_EQ(
+                d.bodies().fight().world_ref().bodies[static_cast<std::size_t>(ours[k])].state(),
+                b.state());
+        }
+        ASSERT_EQ(d.bodies().fight().world_ref().sky_body(d.bodies().sky_of("sys.sun")).facing,
+                  theirs.sky_body(placed.sky[0]).facing);
+        fight.world_ref().turn_scenery();
+        d.advance();
+    }
+    // (It has turned: a sixtieth of a minute's turn and more.)
+    EXPECT_NE(d.bodies().facing(world), starspeed::games::combat::wide::identity());
+    // The system's bodies are not moved by a motion; they may be hidden.
+    const auto before = d.bodies().at(second);
+    d.bodies().place(second, fine_place({0, 0, 0}), std::nullopt, d.tick());
+    d.bodies().move(second, {fine_place({0, 0, 0})}, false, 10, ease::linear, false, d.tick());
+    d.bodies().remove(second);
+    d.settle();
+    EXPECT_EQ(d.bodies().at(second), before);
+    EXPECT_EQ(d.bodies().slot_of("sys.second"), second);
+    EXPECT_TRUE(d.bodies().still(second, d.tick()));
+    d.bodies().show(second, false);
+    EXPECT_EQ(d.bodies().scenery_shown(), (std::vector<int>{world, -1}));
+    EXPECT_EQ(d.bodies().fight().world_ref().bodies[static_cast<std::size_t>(second)].state(), 0);
+    // A second system is refused.
+    EXPECT_FALSE(d.set_system(system_toys::harbour()));
+}
+
+TEST(scene3d_system, hides_turns_and_freezes_as_the_set_says_and_shows_all_or_none) {
+    system_record r = system_toys::harbour();
+    r.hide = {"sys.sun", "sys.world"};
+    r.frozen = true;
+    r.turned["sys.second"] = 16384;
+    system_toys::scene f;
+    ASSERT_TRUE(f.d.set_system(r));
+    // (`turned` is the campaign's to make: it is given on with the record.)
+    ASSERT_EQ(f.asked.size(), 1u);
+    EXPECT_EQ(f.asked[0].turned.at("sys.second"), 16384);
+    EXPECT_EQ(f.d.bodies().slot_of("sys.world"), -1);
+    EXPECT_EQ(f.d.bodies().sky_of("sys.sun"), -1);
+    const int second = f.d.bodies().slot_of("sys.second");
+    ASSERT_GE(second, 0);
+    const auto facing = f.d.bodies().facing(second);
+    for (int t = 0; t < 100; ++t) {
+        f.d.settle();
+        f.d.advance();
+    }
+    EXPECT_EQ(f.d.bodies().facing(second), facing) << "frozen";
+    EXPECT_FALSE(f.d.body_problem("sys.world").empty());
+    // A world that takes fewer than the system has shows none, and says so.
+    system_toys::scene small(1);
+    ASSERT_TRUE(small.d.set_system(system_toys::harbour()));
+    EXPECT_TRUE(small.d.in_system());
+    EXPECT_EQ(small.d.bodies().slot_of("sys.world"), -1);
+    EXPECT_EQ(small.d.bodies().fight().world_ref().scenery_count(), 0);
+    EXPECT_EQ(small.d.bodies().fight().world_ref().sky_count(), 0);
+    const auto said = small.d.take_log();
+    EXPECT_TRUE(std::ranges::any_of(said, [](const std::string& line) {
+        return line.find("none is shown") != std::string::npos;
+    }));
+    // A system the game has not is an error with its words.
+    system_toys::scene other;
+    system_record nowhere = system_toys::harbour();
+    nowhere.name = "Nowhere";
+    const auto refused = other.d.set_system(nowhere);
+    ASSERT_FALSE(refused);
+    EXPECT_EQ(refused.error().message, "no cluster of the game has a system called \"Nowhere\"");
+    EXPECT_FALSE(other.d.in_system());
+}
+
+TEST(scene3d_system, finds_places_from_its_bodies_a_dock_turning_with_its_body) {
+    system_toys::scene f;
+    auto& d = f.d;
+    // (Before the scene is in a system, its places are refused.)
+    place_ref arrival;
+    arrival.what = place_ref::kind::arrival;
+    EXPECT_FALSE(d.where(arrival));
+    ASSERT_TRUE(d.set_system(system_toys::harbour()));
+    ASSERT_TRUE(d.where(arrival));
+    EXPECT_EQ((*d.where(arrival))->at, starspeed::games::scene3d::vec64{});
+    const int second = d.bodies().slot_of("sys.second");
+    place_ref dock;
+    dock.what = place_ref::kind::dock;
+    dock.body = "sys.second";
+    dock.at = {0, -600, 0};
+    dock.turn = true;
+    std::vector<starspeed::games::scene3d::vec64> seen;
+    for (int t = 0; t < 3; ++t) {
+        const auto found = d.where(dock);
+        ASSERT_TRUE(found && *found);
+        const auto mark = d.bodies().dock_of(second);
+        ASSERT_TRUE(mark);
+        // On the mark's own axes, 600 behind it, with its attitude.
+        EXPECT_EQ((*found)->at, in_axes_of(mark->at, mark->facing, fine_place({0, -600, 0})));
+        ASSERT_TRUE((*found)->turn);
+        std::array<angle, 3> mark_angles{};
+        starspeed::games::combat::wide::angles_of(mark->facing, mark_angles[0], mark_angles[1],
+                                                  mark_angles[2]);
+        EXPECT_EQ(*(*found)->turn, mark_angles);
+        seen.push_back((*found)->at);
+        for (int k = 0; k < 70; ++k) {
+            d.settle();
+            d.advance();
+        }
+    }
+    EXPECT_NE(seen[0], seen[1]) << "the mark turns with its body";
+    // A body put there in a set: on the mark, with its attitude.
+    const auto set = read_set(R"({"format": 1, "system": {"at": "Harbour"},
+      "bodies": [{"id": "tug", "model": "ships:1", "owner": "player",
+                  "at": {"dock": "sys.second.dock", "turn": "dock"}},
+                 {"id": "pod", "model": "ships:2", "at": {"of": "tug", "at": [0, 100, 0]}},
+                 {"id": "mark", "model": "ships:3", "at": {"toward": "sys.sun", "distance": 1000}}],
+      "cameras": {"round": {"of": "sys.second", "at": [0, -9000, 0], "look_at": [0, 0, 0]},
+                  "gone": {"of": "sys.world_still", "at": [0, -9000, 0], "optional": true}}})",
+                              "s.json");
+    ASSERT_TRUE(set) << set.error().message;
+    system_toys::scene g;
+    ASSERT_TRUE(g.d.take_set(*set));
+    const int tug = g.d.bodies().slot_of("tug");
+    const auto mark = g.d.bodies().dock_of(g.d.bodies().slot_of("sys.second"));
+    EXPECT_EQ(g.d.bodies().at(tug), mark->at);
+    g.d.settle();
+    std::array<angle, 3> mark_angles{};
+    starspeed::games::combat::wide::angles_of(mark->facing, mark_angles[0], mark_angles[1],
+                                              mark_angles[2]);
+    EXPECT_EQ(g.d.bodies().facing(tug), starspeed::games::combat::wide::from_angles(
+                                            mark_angles[0], mark_angles[1], mark_angles[2]));
+    EXPECT_EQ(g.d.bodies().at(g.d.bodies().slot_of("pod")),
+              in_axes_of(g.d.bodies().at(tug), g.d.bodies().facing(tug), fine_place({0, 100, 0})));
+    // (The sun is 2^36 units along x: a thousand units toward it is a thousand along x.)
+    EXPECT_EQ(g.d.bodies().at(g.d.bodies().slot_of("mark")), fine_place({1000, 0, 0}));
+    // The camera of a body the system has not, optional: kept, never cut to.
+    const int gone = g.d.camera_of("gone");
+    ASSERT_GE(gone, 0);
+    EXPECT_TRUE(g.d.camera_absent(gone));
+    EXPECT_FALSE(g.d.camera_absent(g.d.camera_of("round")));
+    g.d.view(gone);
+    g.d.settle();
+    EXPECT_EQ(g.d.viewing(), g.d.camera_of("round")) << "the first camera, not the absent one";
+    // Without `optional` it is an error, naming the body; so is a place of it.
+    camera_record still;
+    still.id = "still";
+    still.of = "sys.world_still";
+    const auto refused = g.d.add_camera(still);
+    ASSERT_FALSE(refused);
+    EXPECT_NE(refused.error().message.find("the star system has no body \"sys.world_still\""),
+              std::string::npos)
+        << refused.error().message;
+    place_ref of_sun;
+    of_sun.what = place_ref::kind::of;
+    of_sun.body = "sys.sun";
+    const auto far = g.d.where(of_sun);
+    ASSERT_FALSE(far);
+    EXPECT_NE(far.error().message.find("too far off"), std::string::npos);
+    of_sun.optional = true;
+    ASSERT_TRUE(g.d.where(of_sun));
+    EXPECT_FALSE(*g.d.where(of_sun));
 }
 
 } // namespace

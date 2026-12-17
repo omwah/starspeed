@@ -8,6 +8,13 @@
 -- cut to the hornet's own panel, a cut to the view out of the hammer with nothing over it (the tug
 -- in it, the hammer not), and a cut to one the tug flies past as a blow shakes it. Played alone with
 --   starspeed --data games/long_ebb --mods tests/fixtures/scene3d --scene3d flyby
+--
+-- And a scene set in a star system, the one it is played for (`args.system`): the system's own
+-- second body circled by a camera, the tug brought in from behind its docking place to the mark
+-- with the mark's attitude, a look from where ships come in toward the system's world in the sky,
+-- and a camera of the world's still mesh that is cut to only where the system has one. Played
+-- alone with
+--   starspeed --data games/long_ebb --mods tests/fixtures/scene3d --scene3d harbour --args '{"system": 0}'
 local ss = starspeed
 
 ss.scene3d("flyby", { skip = "escape", music = "keep", music_after = "keep" }, function(s, args)
@@ -58,6 +65,28 @@ ss.scene3d("flyby", { skip = "escape", music = "keep", music_after = "keep" }, f
   s.shake(200, 60)
   s.wait_for(tug)
   s.stop_sound(hum, 35)
+  s.fade({ to = "black", ticks = 70 })
+  s.wait(70)
+end)
+
+ss.scene3d("harbour", { skip = "escape" }, function(s, args)
+  local tug = s.body("tug")
+  s.view(s.camera("ark"))
+  s.caption({ text = ss.system_name(args.system or 0) or "", x = 480, y = 40, align = "centre",
+              colour = 255, ticks = 140 })
+  tug:move({ to = { dock = "sys.second.dock", offset = { 0, -600, 0 }, turn = "dock" },
+             ticks = 420, ease = "in_out" })
+  s.wait(210)
+
+  s.view(s.camera("behind"), { blend = 40 })
+  s.wait(100)
+
+  local far = s.spawn({ id = "far", model = "ships:tug", shown = false,
+                        at = { toward = "sys.world", distance = 4000000 } })
+  s.view(s.new_camera({ id = "world", at = { 0, 0, 0 }, look = far, fov = 40 }))
+  s.wait_for(tug)
+
+  s.view(s.camera("still"))
   s.fade({ to = "black", ticks = 70 })
   s.wait(70)
 end)
