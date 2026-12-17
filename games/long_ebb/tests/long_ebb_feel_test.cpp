@@ -1238,7 +1238,10 @@ struct launch_flight {
         first_way{}; ///< the craft's velocity less the tug's, tug's frame, frame 19
 };
 
-launch_flight fly_launched(wide_world& world, int kind, int frames, bool moving = true) {
+/// (`against_tug`: the off-nose angle of the craft's velocity less the tug's; else of its own, in
+/// the world, for a craft whose engine has taken the tug's velocity off.)
+launch_flight fly_launched(wide_world& world, int kind, int frames, bool moving = true,
+                           bool against_tug = true) {
     put_body(world, 0, 100, 200, 300);
     turn_body(world, 0, 0x2000, 0x0800, 0);
     world.bodies[0].speed = 0;
@@ -1270,7 +1273,11 @@ launch_flight fly_launched(wide_world& world, int kind, int frames, bool moving 
         }
         step_world(world);
     }
-    const auto v = relative();
+    const auto v = against_tug ? relative()
+                               : std::array<double, 3>{
+                                     static_cast<double>(world.velocity_of(craft).x),
+                                     static_cast<double>(world.velocity_of(craft).y),
+                                     static_cast<double>(world.velocity_of(craft).z)};
     const std::array<double, 3> nose{craft.facing[1] / 1073741824.0, craft.facing[4] / 1073741824.0,
                                      craft.facing[7] / 1073741824.0};
     const double dot = v[0] * nose[0] + v[1] * nose[1] + v[2] * nose[2];
@@ -1288,7 +1295,8 @@ TEST(long_ebb_feel, a_launched_kamikaze_flies_along_its_nose_once_the_push_is_ov
     SKIP_WITHOUT_LARGE_FILES();
     // The kamikaze (the maul) is pushed down out of its bay with its drive off, then lit. Taken
     // back, the push does not stay in its velocity: it flies where its nose points, as the
-    // fighter does (the hornet is not pushed and the gnat flies as it did).
+    // fighter does (the hornet is not pushed and the gnat flies as it did). Its engine takes the
+    // moving tug's velocity off as theirs does, so it is along its nose in the world.
     std::ifstream shape(game_dir + "/rules/fight_shape.json");
     const auto bays = nlohmann::json::parse(shape).at("launch_types");
     int maul = -1;
@@ -1304,7 +1312,7 @@ TEST(long_ebb_feel, a_launched_kamikaze_flies_along_its_nose_once_the_push_is_ov
     auto& world = wide_world_of(*screen);
     kite_at(world, 9000, 9000, 0);
     const int pushed_for = bays.at(static_cast<std::size_t>(maul)).value("eject_frames", 0);
-    const auto flown = fly_launched(world, maul, pushed_for + 90);
+    const auto flown = fly_launched(world, maul, pushed_for + 90, true, false);
     EXPECT_LT(flown.off_nose_degrees, 1.0) << "the maul flies along its nose";
     // The push itself is as it was: straight down in the tug's frame for its first frames.
     EXPECT_NEAR(flown.first_way[0], 0, 3);

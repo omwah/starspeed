@@ -2310,15 +2310,18 @@ TEST(wide_world, a_missile_launched_from_the_ship_carries_its_velocity_too) {
         ASSERT_GT(m, 1);
         const auto want = inherit ? w->velocity_of(w->bodies[0]) : wide::vec{};
         EXPECT_EQ(w->bodies[static_cast<std::size_t>(m)].drift, want);
+        // (It is a craft, with an engine: its thrust takes the inherited drift off, as a guided
+        // craft's does; only a shot keeps it.)
         for (int f = 0; f < 6; ++f)
             frame(*w);
         if (inherit) {
-            EXPECT_EQ(w->bodies[static_cast<std::size_t>(m)].drift, want) << "kept";
+            EXPECT_LT(std::abs(w->bodies[static_cast<std::size_t>(m)].drift.x), std::abs(want.x))
+                << "its engine takes it off";
         }
     }
 }
 
-TEST(wide_world, a_guided_craft_starts_with_the_velocity_but_its_engine_cancels_the_drift) {
+TEST(wide_world, a_launched_craft_starts_with_the_velocity_but_its_engine_cancels_the_drift) {
     rig r(toy_lists());
     fight_world numbers;
     numbers.shots_inherit_velocity = 1;
@@ -2332,13 +2335,17 @@ TEST(wide_world, a_guided_craft_starts_with_the_velocity_but_its_engine_cancels_
     ASSERT_NE(w->bodies[static_cast<std::size_t>(homing)].kind, 0);
     const auto start = w->bodies[static_cast<std::size_t>(homing)].drift;
     EXPECT_EQ(start, w->velocity_of(w->bodies[0])) << "it starts with the launcher's velocity";
-    const auto kept = w->bodies[static_cast<std::size_t>(free_flying)].drift;
+    ASSERT_EQ(w->bodies[static_cast<std::size_t>(free_flying)].kind, 0);
+    EXPECT_EQ(w->bodies[static_cast<std::size_t>(free_flying)].drift, start);
     for (int f = 0; f < 40; ++f)
         frame(*w);
     EXPECT_LT(std::abs(w->bodies[static_cast<std::size_t>(homing)].drift.x), std::abs(start.x) / 4)
         << "the guided craft's thrust took the inherited sideways drift away";
-    EXPECT_EQ(w->bodies[static_cast<std::size_t>(free_flying)].drift, kept)
-        << "the unguided keeps it";
+    // (An unguided craft the player launched is flown at its throttle: its engine does the same,
+    // so that stopped it does not go on with the ship's velocity.)
+    EXPECT_LT(std::abs(w->bodies[static_cast<std::size_t>(free_flying)].drift.x),
+              std::abs(start.x) / 4)
+        << "and so did the unguided craft's";
 }
 
 TEST(wide_world, a_blast_keeps_the_victims_velocity) {

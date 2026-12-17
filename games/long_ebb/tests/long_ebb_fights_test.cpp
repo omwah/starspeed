@@ -540,6 +540,43 @@ TEST(long_ebb_fights, the_view_of_a_craft_just_launched_is_taken_for_the_preview
     preview(*game.walk, "EBB_GNAT_LAUNCH_PREVIEW");
 }
 
+TEST(long_ebb_fights, a_flown_craft_whose_engines_are_stopped_is_left_with_no_drift_from_the_tug) {
+    SKIP_WITHOUT_LARGE_FILES();
+    fight_game game("starspeed_long_ebb_fights_stopped_drift");
+    ASSERT_TRUE(game.begin());
+    // The tug drifts to its side, fast, as each craft leaves it: the craft starts with that
+    // velocity. Flown at its throttle and then stopped (Shift with throttle down), its engine has
+    // taken the tug's velocity off, the maul's as the hornet's: it does not go on with it. (A maul
+    // kept it for all its life, as an unguided shot does, so that stopped and turned it showed
+    // the dust going by from wherever the tug had been going.)
+    for (const char* launch : {"key:h", "key:m"}) {
+        SCOPED_TRACE(launch);
+        auto* const screen = game.fight(2, 1, false, 4);
+        ASSERT_NE(screen, nullptr);
+        auto& world = wide_world_of(*screen);
+        auto& tug = world.bodies[0];
+        tug.drift = {160 * 32, 0, 0}; // (160 speed units along x)
+        const auto tug_going = world.velocity_in_speed_units(0);
+        ASSERT_GT(std::abs(tug_going[0]), 100);
+        ASSERT_TRUE(press(*game.walk, launch));
+        game.walk->run_ticks(1);
+        const int craft = world.viewpoint;
+        ASSERT_GE(craft, 2);
+        game.walk->run_ticks(240);
+        ASSERT_NE(world.bodies[static_cast<std::size_t>(craft)].state(), 0);
+        EXPECT_GT(world.bodies[static_cast<std::size_t>(craft)].speed, 0) << "it flew";
+        ASSERT_TRUE(press_with(*game.walk, "key:left_shift", "key:_"));
+        game.walk->run_ticks(240);
+        const auto& o = world.bodies[static_cast<std::size_t>(craft)];
+        ASSERT_NE(o.state(), 0);
+        EXPECT_EQ(o.speed, 0) << "its engines are stopped";
+        const auto v = world.velocity_in_speed_units(craft);
+        EXPECT_LE(std::abs(v[0]) + std::abs(v[1]) + std::abs(v[2]), 2)
+            << "still going at " << v[0] << ", " << v[1] << ", " << v[2];
+        game.run.session->screens().pop();
+    }
+}
+
 TEST(long_ebb_fights, the_maul_leaves_and_flies_ahead_along_its_nose_whatever_the_tugs_attitude) {
     SKIP_WITHOUT_LARGE_FILES();
     fight_game game("starspeed_long_ebb_fights_maul_way");

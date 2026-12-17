@@ -246,7 +246,8 @@ wide_world::nose_motion wide_world::motion_by_nose(int index) const {
 
 /// Whether a body's drift is left alone at the end of a frame (no thrust cancelling, no decay):
 /// a shot in flight when `shots_inherit_velocity` is on (it carries its shooter's velocity for its
-/// life; a guided craft, which has an engine of its own, is not one of those: it starts with the
+/// life; a craft, which has an engine of its own, is not one of those: a guided one, or one the
+/// player launched, which the player flies at its throttle, armed or not, starts with the
 /// launcher's velocity and its thrust cancels that like any craft's), and a blast when
 /// `explosion_keeps_velocity` is on. A spark (a shot that struck and tumbles away) is not a shot
 /// here.
@@ -254,7 +255,7 @@ bool wide_world::keeps_drift(const body& o) const {
     if (o.eject > 0)
         return true; // (a craft being pushed out of its bay coasts on the push it was given)
     if ((o.owner & 0x80) == 0 && (o.category == 1 || o.category == 2))
-        return numbers_.shots_inherit_velocity != 0 && o.kind == 0;
+        return numbers_.shots_inherit_velocity != 0 && o.kind == 0 && o.launch_type < 0;
     return o.category == 0 && (o.owner & 0x80) != 0 && numbers_.explosion_keeps_velocity != 0;
 }
 
@@ -2098,9 +2099,13 @@ void wide_world::move_all() {
             thrust_ship_toward(o);
         } else if (keeps_drift(o)) {
             // (a shot or blast that carries its launcher's or victim's velocity)
-        } else if (thrusting)
+        } else if (thrusting) {
             shrink(o.drift, o.drift_frac, numbers_.thrust_cancel);
-        else if (unpowered)
+            // (What is left of a bay's push is in the drift the cancelling takes: it is not taken
+            // back again below. With no cancelling the push is taken back as before.)
+            if (o.eject == 0 && numbers_.thrust_cancel > 0)
+                o.release_left = 0, o.release_push = {};
+        } else if (unpowered)
             shrink(o.drift, o.drift_frac,
                    std::max(numbers_.drift_decay, numbers_.unpowered_drift_decay));
         else
