@@ -599,11 +599,6 @@ private:
     std::string journey_line(entt::entity to) const;
     /// Tells whoever listens; false if one of them called it off.
     template <class Event> bool publish(Event event) const { return !events_ || events_->publish(event); }
-    /// Tells a moment, which is left as its handlers made it (where they placed a 3D scene).
-    template <class Event> void publish_moment(Event& event) const {
-        if (events_)
-            events_->publish(event);
-    }
     /// A deposit in `system` has been mined.
     void tell_mined(entt::entity system, int type);
     /// Mining in `system` has come to `result`: told where it has not mined.
@@ -713,6 +708,9 @@ private:
                                             std::map<std::string, std::int64_t>& vars,
                                             const std::function<void(bool)>& sync);
     /// The original's answer to an action, which the common module's service gives.
+    /// The 3D scene the talk on display asked to have played after it (`scene3d_after:`), made
+    /// and forgotten (null: none, or it cannot be made, which is said).
+    std::unique_ptr<ui::screen> scene_after_talk();
     hooks::talk_result original_talk_action(int species, const std::string& action,
                                             std::map<std::string, std::int64_t>& vars,
                                             const std::function<void(bool)>& exchange_ship);

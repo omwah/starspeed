@@ -87,27 +87,32 @@ moment:
   the scene).
 - `after`: what the moment leads to is made and on display, and the scene goes over it as its first page.
 - `instead`: the scene in place of the moment's own part, where it has one: its event's field `replaceable` is true.
-  At `drive_exit` that is the cockpit's showing the ship come out (the slowing, the stars' rush ending): the ship stands
-  in the cockpit at once, its throttle at nothing, the drive's fall unheard, and the scene plays over it. At `arrived`
-  it is the arrival movie of a home base (the docking): what follows the movie comes as the scene ends. Elsewhere
-  (`replaceable` false, or a moment with no such field) `instead` is an error, which ends the handler as any error does
-  (the mod is switched off).
+  At `drive_exit` that is the cockpit's showing the ship come out (the slowing, the stars' rush ending), in a cockpit
+  where no fight may come (one with no ships that may fight, no meeting and no warning): the ship stands in the
+  cockpit at once, its throttle at nothing, the drive's fall unheard, and the scene plays over it. At `arrived` it is
+  the arrival movie of a home base (the docking): what follows the movie comes as the scene ends. The part is only
+  left out once the scene has been made: one that cannot be (no wide fights, its set file wrong) leaves it shown, and
+  the error stream says why. Elsewhere (`replaceable` false, or a moment with no such field) `instead` is an error,
+  which ends the handler as any error does (the mod is switched off).
 
 At most one scene is placed at a moment: the first asked, of whichever mod; any other asked there with `place` waits
 as a request does. A placed scene goes ahead of what else waits, and is opened at the end of the tick over whatever
 screen is on top then, not only at a safe point; scenes placed at two moments told on one tick (`drive_exit` and
 `arrived`) play one after the other, in the order they were placed. Never over a fight: a scene placed at a moment
 told while a fight is on (a `meeting` whose fleet attacks) waits for the fight's end, and is then
-opened over whatever is on top. Asked from a handler of a script's own events (`named:`), or from what
-those events make, a scene is not placed: `place` counts in the moment's own handler only. `once` counts as anywhere:
-a scene seen in the game is not placed again.
+opened over whatever is on top. Holding a screen back (`before`) and leaving a part out (`instead`) are done only on
+the tick the moment is told: a placed scene that has waited (for a fight's end, or for another scene) does neither, and
+is opened over whatever is on top. Asked from a handler of a script's own events (`named:`), or from what those events
+make, a scene is not placed: `place` counts in the moment's own handler only. `once` counts as anywhere: a scene seen in
+the game, or asked once a game and still waiting, is not asked again (`play_scene3d` answers `false`).
 
 ### From menus, sequences and talks
 
 A scene is also played, with no arguments, by a line of the menus (`"action": "scene3d", "scene3d": "<name>"`), a step
 of a sequence (`{"scene3d": "<name>"}`; the sequence goes on as it ends), both in [the front end](packs.md#the-front-end-a-title-menus-and-sequences),
-and by a conversation's actions `scene3d:<name>` (over the talk, which goes on after it) and `scene3d_after:<name>`
-(once the talk has been talked to its end, before what the game's flow opens then): see
+and by a conversation's actions `scene3d:<name>` (over the talk, which goes on after it; one its opening runs plays
+as it opens) and `scene3d_after:<name>` (once the talk has been talked to its end, before what it ends in: the page of
+its own an action handed it, or what the game's flow opens then): see
 [the actions](dialogue-graph.md#actions). From a menu or a title sequence there is no game in hand: such a scene has
 no game's variables to read or write (`starspeed.game.playing()` says whether there is one; `vars` is an error without
 one), and is played each time (it is not marked seen). From a talk it is played each

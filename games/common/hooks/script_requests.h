@@ -22,7 +22,8 @@
 ///   time: one placed while another is up waits for that one to go. `before` (and `instead`)
 ///   holds back the screen the moment leads to, where it has only just come and has been told of
 ///   nothing, until the scene has ended; otherwise, as `after`, the scene is that screen's first
-///   page.
+///   page. Only on the tick it was asked in: one that waited (for a fight's end, or for another
+///   scene) holds nothing back and replaces nothing, and is opened over whatever is on top.
 ///
 /// The queue is also where the end of a tick is told (`end_tick`), so that what the scripts queued
 /// among themselves (`ss.emit`) is delivered by then, and where it is asked whether a fight is on.
@@ -37,6 +38,7 @@
 #include <map>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -63,6 +65,9 @@ struct script_request {
     std::uint64_t tick = 0; ///< the queue's count of ticks when it was asked
     /// For a 3D scene a moment's handler placed: "before", "after" or "instead" (empty: none).
     std::string place{};
+    /// For one placed `instead`: what puts it in place of the moment's own part, done once it has
+    /// been made on the tick it was asked in (later, the moment's part has been shown).
+    std::function<void()> replaced{};
 };
 
 class script_requests {
@@ -91,6 +96,16 @@ public:
     /// Sets the moment being told (null: none); answers the one that was, to be set back.
     std::pair<scene_placing*, bool> set_moment(scene_placing* moment, bool replaceable) {
         return {std::exchange(moment_, moment), std::exchange(moment_replaceable_, replaceable)};
+    }
+    /// The queue's count of ticks (a request's `tick` is this as it is asked).
+    std::uint64_t now() const { return ticks_; }
+    /// Whether a 3D scene called `name` waits to be opened, asked to be played once a game.
+    bool waits_once(std::string_view name) const {
+        return std::ranges::any_of(openings_, [name](const script_request& r) {
+            const auto once = r.numbers.find("once");
+            return r.what == script_request::kind::scene3d && r.name == name &&
+                   once != r.numbers.end() && once->second != 0;
+        });
     }
     /// Whether a screen, a talk or a flow's event waits.
     bool openings_waiting() const { return !openings_.empty(); }

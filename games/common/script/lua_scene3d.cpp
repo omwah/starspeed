@@ -1731,12 +1731,18 @@ void give_scene3d(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod,
                     lua_pushboolean(l, 0);
                     return 1;
                 }
+        // (Nor is one asked once a game asked again while it waits.)
+        if (once && st->requests->waits_once(name)) {
+            lua_pushboolean(l, 0);
+            return 1;
+        }
         // (At a moment, the first placed is put at it; later ones, and any outside a moment's
         // handler, wait as any request does.)
         if (place && moment && !moment->placed) {
             moment->placed = true;
-            moment->instead = *place == "instead";
             request.place = *place;
+            if (*place == "instead")
+                request.replaced = moment->replace;
         }
         st->requests->ask(std::move(request));
         lua_pushboolean(l, 1);

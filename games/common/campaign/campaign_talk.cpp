@@ -321,6 +321,10 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind, b
                 return next;
             });
     };
+    // (What a talk's actions ask to have played over it or after it are its own: its opening's
+    // actions, run as it is made, among them.)
+    talks_part().scene_after.clear();
+    talks_part().scenes_over.clear();
     auto talk = std::make_unique<screens::conversation_screen>(
         it->second, bin->second, world_.get<variables>(player).values, name,
         told([this, species, sync](const std::string& action,
@@ -398,8 +402,30 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind, b
         publish(hooks::talk_closed{species});
     });
     // (What the talk's end leads to: the flow's answer; a 3D scene an action asked to have played
-    // after the talk comes first, and the flow is asked once it has ended.)
-    talks_part().scene_after.clear();
+    // after the talk comes first, and the flow is asked once it has ended. A talk that ends in a
+    // page of its own has the scene before that page.)
+    talk->set_ends_in_page([this](std::unique_ptr<ui::screen> page) -> std::unique_ptr<ui::screen> {
+        auto scene = scene_after_talk();
+        if (!scene)
+            return page;
+        auto held = std::make_shared<std::unique_ptr<ui::screen>>(std::move(page));
+        return std::make_unique<then_screen>(std::move(scene),
+                                             [held] { return std::move(*held); });
+    });
+    // (The 3D scenes an action asked to have played over the talk, one after another.)
+    talk->set_pages_over([this]() -> std::unique_ptr<ui::screen> {
+        auto& waiting = talks_part().scenes_over;
+        while (!waiting.empty()) {
+            const auto scene_name = waiting.front();
+            waiting.erase(waiting.begin());
+            std::string why;
+            if (auto scene = make_scene3d(scene_name, std::string(), why))
+                return scene;
+            std::fprintf(stderr, "a conversation's 3D scene '%s' is not played: %s\n",
+                         scene_name.c_str(), why.c_str());
+        }
+        return nullptr;
+    });
     talk->set_after([this, species, flow_after]() -> std::unique_ptr<ui::screen> {
         const auto flow = [this, species, flow_after]() -> std::unique_ptr<ui::screen> {
             if (!flow_after)
@@ -412,16 +438,9 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind, b
                 event.system = world_.get<location>(p).system;
             return follow_flow(event);
         };
-        const auto scene_name = std::exchange(talks_part().scene_after, std::string());
-        if (scene_name.empty())
+        auto scene = scene_after_talk();
+        if (!scene)
             return flow();
-        std::string why;
-        auto scene = make_scene3d(scene_name, std::string(), why);
-        if (!scene) {
-            std::fprintf(stderr, "a conversation's 3D scene '%s' is not played: %s\n",
-                         scene_name.c_str(), why.c_str());
-            return flow();
-        }
         return std::make_unique<then_screen>(std::move(scene), flow);
     });
     {
@@ -539,21 +558,17 @@ std::unique_ptr<ui::screen> campaign::follow_up_screen(int species,
         }
         return make_trade(species, table->second, data().one_table_offers.contains(offer), offer);
     }
-    // (A 3D scene over the talk, which goes on as it ends; or one kept for the talk's end.)
+    // (A 3D scene kept for the talk to put over itself, which goes on as it ends, as it opens or
+    // after the choice that asked for it, its last included; or one kept for the talk's end.)
     if (result.follow_up == "scene3d" || result.follow_up == "scene3d_after") {
         const auto named = result.follow_args.texts.find("name");
         const std::string scene_name =
             named == result.follow_args.texts.end() ? std::string() : named->second;
-        if (result.follow_up == "scene3d_after") {
+        if (result.follow_up == "scene3d_after")
             talks_part().scene_after = scene_name;
-            return nullptr;
-        }
-        std::string why;
-        auto scene = make_scene3d(scene_name, std::string(), why);
-        if (!scene)
-            std::fprintf(stderr, "a conversation's 3D scene '%s' is not played: %s\n",
-                         scene_name.c_str(), why.c_str());
-        return scene;
+        else
+            talks_part().scenes_over.push_back(scene_name);
+        return nullptr;
     }
     if (result.follow_up == "talk") {
         // (A conversation that hands over to a conversation would make a second one while the
@@ -574,6 +589,18 @@ std::unique_ptr<ui::screen> campaign::follow_up_screen(int species,
                          why.c_str());
     }
     return nullptr;
+}
+
+std::unique_ptr<ui::screen> campaign::scene_after_talk() {
+    const auto scene_name = std::exchange(talks_part().scene_after, std::string());
+    if (scene_name.empty())
+        return nullptr;
+    std::string why;
+    auto scene = make_scene3d(scene_name, std::string(), why);
+    if (!scene)
+        std::fprintf(stderr, "a conversation's 3D scene '%s' is not played: %s\n",
+                     scene_name.c_str(), why.c_str());
+    return scene;
 }
 
 hooks::talk_result campaign::original_talk_action(int species, const std::string& action,

@@ -30,6 +30,8 @@ public:
         opening_graph; // of the talk now opening, while it asks its words
     /// The 3D scene the talk on display asked (`scene3d_after:<name>`) to have played as it ends.
     std::string scene_after;
+    /// The 3D scenes the talk on display asked (`scene3d:<name>`) to put over itself, in order.
+    std::vector<std::string> scenes_over;
     std::optional<screens::conversation_screen::translator> talk_view; ///< what every scene shares
     std::vector<content::font> talk_fonts; ///< the species' fonts: each species' words are set in
                                            ///< the font of its number less two

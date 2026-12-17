@@ -1212,13 +1212,14 @@ void campaign::tell_drive_exit(ui::screen& shown, entt::entity system) {
     if (!events_ || untold_ || !events_->heard<hooks::drive_exit>())
         return;
     // (A cockpit the ship comes out into shows it coming out: a 3D scene placed instead of that
-    // has the ship stand in it at once.)
+    // has the ship stand in it at once. Not one where a fight may come: the scene would wait for
+    // its end, and the drop-out would be lost.)
     shown.tell_when_shown(exit_told, [this, at = system_number(system), shown = &shown] {
         auto* const cockpit = dynamic_cast<screens::combat_screen*>(shown);
-        hooks::drive_exit told{at, cockpit && cockpit->coming_in()};
-        publish_moment(told);
-        if (told.placing.instead && cockpit)
-            cockpit->come_out_at_once();
+        hooks::drive_exit told{at, cockpit && cockpit->coming_in() && !cockpit->may_fight()};
+        if (told.replaceable)
+            told.placing.replace = [cockpit] { cockpit->come_out_at_once(); };
+        publish(std::move(told));
     });
 }
 
@@ -1931,9 +1932,9 @@ std::unique_ptr<ui::screen> campaign::arrival_screen(entt::entity to) {
             shown->tell_when_shown(arrival_told, [this, at = system_number(to), arrival,
                                                   species = static_cast<int>(target.species)] {
                 hooks::arrived told{at, species, species == player_species, arrival != nullptr};
-                publish_moment(told);
-                if (told.placing.instead && arrival)
-                    arrival->skip_first();
+                if (arrival)
+                    told.placing.replace = [arrival] { arrival->skip_first(); };
+                publish(std::move(told));
             });
     }
     return shown;

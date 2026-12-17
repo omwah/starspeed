@@ -14,6 +14,7 @@
 
 #include <algorithm>
 #include <filesystem>
+#include <nlohmann/json.hpp>
 #include <gtest/gtest.h>
 #include <string>
 #include <vector>
@@ -40,6 +41,16 @@ ext::found_mod moments_mod() {
 constexpr const char* no_meetings = R"(
     starspeed.on("before_encounter", function(e) e.cancelled = true end)
 )";
+
+/// No fleet is met on a journey, and the drive's exit says whether it can be replaced.
+constexpr const char* replaceable_noted = R"(
+    local ss = starspeed
+    ss.on("before_encounter", function(e) e.cancelled = true end)
+    ss.on("drive_exit", function(e) ss.vars.set("replaceable", e.replaceable and 1 or 0) end)
+)";
+
+/// Lowwater, no one's system.
+constexpr int lowwater = 6;
 
 enum class place { before = 1, after = 2, instead = 3 };
 
@@ -136,11 +147,12 @@ TEST(long_ebb_scene3d_moments, before_the_drives_exit_the_scene_plays_then_the_t
 
 TEST(long_ebb_scene3d_moments, instead_of_the_drives_exit_the_tug_stands_in_the_cockpit_at_once) {
     SKIP_WITHOUT_LARGE_FILES();
-    moments_game s("exit_instead");
+    moments_game s("exit_instead", replaceable_noted);
     ASSERT_TRUE(s.game.begin());
     s.place_at("drive_exit", place::instead);
-    ASSERT_TRUE(s.set_out(1));
-    ASSERT_TRUE(s.until(20000, [&] { return s.top() == "scene3d.moment"; }));
+    ASSERT_TRUE(s.set_out(lowwater)); // (no one's: a cockpit with no ships, where no fight comes)
+    ASSERT_TRUE(s.until(40000, [&] { return s.top() == "scene3d.moment"; }));
+    EXPECT_EQ(s.game.var("mod.listener.replaceable"), 1);
     auto* const cockpit = s.cockpit_under_top();
     ASSERT_NE(cockpit, nullptr);
     EXPECT_FALSE(cockpit->coming_in());
@@ -151,6 +163,54 @@ TEST(long_ebb_scene3d_moments, instead_of_the_drives_exit_the_tug_stands_in_the_
     EXPECT_EQ(cockpit->sim().at(0).speed, 0);
     s.game.walk->run_ticks(30);
     EXPECT_EQ(cockpit->sim().at(0).speed, 0);
+}
+
+TEST(long_ebb_scene3d_moments, a_drop_out_where_a_fight_may_come_is_not_replaceable) {
+    SKIP_WITHOUT_LARGE_FILES();
+    moments_game s("exit_fight_may_come", replaceable_noted);
+    ASSERT_TRUE(s.game.begin());
+    s.game.vars()["mod.listener.replaceable"] = -1;
+    ASSERT_TRUE(s.set_out(1)); // (Margin: the Vellid's ships are there)
+    ASSERT_TRUE(s.until(20000, [&] { return s.game.var("mod.listener.replaceable") >= 0; }));
+    EXPECT_EQ(s.game.var("mod.listener.replaceable"), 0);
+    auto* const cockpit =
+        dynamic_cast<games::screens::combat_screen*>(s.game.run.session->screens().top());
+    ASSERT_NE(cockpit, nullptr);
+    EXPECT_TRUE(cockpit->may_fight());
+}
+
+TEST(long_ebb_scene3d_moments, instead_with_a_scene_that_cannot_be_made_leaves_the_drop_out_shown) {
+    SKIP_WITHOUT_LARGE_FILES();
+    // (A scene with no set file, which does not say it has none: it cannot be made.)
+    moments_game s("exit_unmade", R"(
+        local ss = starspeed
+        ss.on("before_encounter", function(e) e.cancelled = true end)
+        ss.scene3d("unmade", function(s) s.wait(10) end)
+        ss.on("drive_exit", function(e)
+            if e.replaceable then ss.vars.set("asked", ss.play_scene3d("unmade", nil, { place = "instead" }) and 1 or 0) end
+        end))");
+    ASSERT_TRUE(s.game.begin());
+    ASSERT_TRUE(s.set_out(lowwater));
+    ASSERT_TRUE(s.until(40000, [&] { return s.game.var("mod.listener.asked") == 1; }));
+    s.game.walk->run_ticks(1);
+    EXPECT_FALSE(s.on_stack("scene3d.unmade"));
+    auto* const cockpit =
+        dynamic_cast<games::screens::combat_screen*>(s.game.run.session->screens().top());
+    ASSERT_NE(cockpit, nullptr);
+    EXPECT_TRUE(cockpit->coming_in()) << "the tug is still seen coming out";
+}
+
+TEST(long_ebb_scene3d_moments, a_scene_asked_once_a_game_is_not_asked_again_while_it_waits) {
+    SKIP_WITHOUT_LARGE_FILES();
+    moments_game s("once_waiting");
+    ASSERT_TRUE(s.game.begin());
+    s.place_at("drive_exit", place::after);
+    s.place_at("arrived", place::after);
+    s.game.vars()["mod.scene3d-moments.once"] = 1;
+    ASSERT_TRUE(s.game.fly_to(1));
+    ASSERT_TRUE(s.until(2000, [&] { return s.game.at_rest(); }));
+    EXPECT_EQ(s.var("asked"), 1) << "drive_exit and arrived are told on one tick";
+    EXPECT_EQ(s.var("played"), 1);
 }
 
 TEST(long_ebb_scene3d_moments, before_a_departure_the_rush_is_held_back_and_after_it_is_under) {
@@ -232,36 +292,41 @@ TEST(long_ebb_scene3d_moments, before_the_game_starts_the_first_talk_is_held_bac
     }
 }
 
-TEST(long_ebb_scene3d_moments, a_talk_plays_a_scene_over_itself_or_after_its_end) {
+TEST(long_ebb_scene3d_moments, a_talk_plays_its_scenes_as_it_opens_as_it_ends_and_after_it) {
     SKIP_WITHOUT_LARGE_FILES();
     moments_game s("talk");
+    // The Warden's talk with actions of a test's: a scene over it from its opening, one kept for
+    // after it from its opening too, and one over it as it ends.
+    {
+        const auto bytes = s.game.run.files.read("dialog/warden.json");
+        ASSERT_TRUE(bytes);
+        auto graph = nlohmann::json::parse(bytes->begin(), bytes->end());
+        graph["on_start"].push_back("scene3d:moment");
+        graph["on_start"].push_back("scene3d_after:moment");
+        graph["on_end"].push_back({{"actions", {"scene3d:moment"}}});
+        auto source = std::make_unique<vfs::memory_source>();
+        source->add("dialog/warden.json", graph.dump());
+        s.game.run.files.mount("scene_actions", std::move(source));
+    }
     ASSERT_TRUE(s.game.run.start());
     s.game.walk = std::make_unique<games::headless_run>(*s.game.run.session);
     ASSERT_TRUE(through_the_title(*s.game.walk));
     ASSERT_TRUE(press(*s.game.walk, "key:return"));
-    ASSERT_EQ(s.top(), "talk");
-    // What the talk's actions `scene3d:moment` and `scene3d_after:moment` hand over to.
-    games::hooks::talk_result over{true, "scene3d", {}};
-    over.follow_args.texts["name"] = "moment";
-    auto after = over;
-    after.follow_up = "scene3d_after";
-    // Over the talk: the screen it hands over to is the scene's (the talk pushes it, and goes on at
-    // the state it was at).
-    auto scene = s.game.run.game->follow_up_screen(5, over);
-    ASSERT_NE(scene, nullptr);
-    EXPECT_EQ(scene->name(), "scene3d.moment");
-    const auto state = s.game.state();
-    s.game.run.session->screens().push(std::move(scene));
+    ASSERT_TRUE(s.until(5, [&] { return s.top() == "scene3d.moment"; }))
+        << "the opening's scene plays as the talk opens";
+    EXPECT_TRUE(s.on_stack("talk"));
     ASSERT_TRUE(s.until(200, [&] { return s.top() == "talk"; }));
-    EXPECT_EQ(s.game.state(), state);
     EXPECT_EQ(s.var("played"), 1);
-    // After it: kept for the talk's end, which comes to the scene, then to what the flow opens.
-    EXPECT_EQ(s.game.run.game->follow_up_screen(5, after), nullptr);
+    // Talked to its end: the scene its end asked for over it, then the one kept for after it,
+    // then what the game's flow opens.
     ASSERT_TRUE(leave_the_talk(*s.game.walk, *s.game.run.session));
     EXPECT_EQ(s.top(), "scene3d.moment");
+    EXPECT_TRUE(s.on_stack("talk")) << "the talk ends as the scene does";
+    ASSERT_TRUE(s.until(200, [&] { return s.var("played") == 3; }));
+    EXPECT_EQ(s.top(), "scene3d.moment");
+    EXPECT_FALSE(s.on_stack("talk"));
     ASSERT_TRUE(s.until(200, [&] { return s.top() != "scene3d.moment"; }));
     EXPECT_EQ(s.top(), "cockpit");
-    EXPECT_EQ(s.var("played"), 2);
 }
 
 TEST(long_ebb_scene3d_moments, an_arrival_movie_skipped_gives_way_to_what_follows_it) {

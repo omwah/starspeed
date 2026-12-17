@@ -521,6 +521,105 @@ TEST(conversation_screen, an_action_can_open_another_screen) {
 }
 
 namespace {
+/// A screen that goes at its first update.
+struct gone_at_once final : ui::screen {
+    explicit gone_at_once(std::string name) : name_(std::move(name)) {}
+    std::string_view name() const override { return name_; }
+    ui::screen_action update(ui::screen_context&) override { return ui::screen_action::pop(); }
+    void draw(ui::screen_context&) override {}
+    std::string name_;
+};
+
+/// A talk whose opening asks for a page over it, and whose three lines each end it: asking for a
+/// page over it, handing on a page of its own, or both.
+std::shared_ptr<const dialog::conversation> make_ending_conversation() {
+    auto c = dialog::parse_conversation(nlohmann::json::parse(R"({
+      "bin": "x.bin", "on_start": ["over"], "start": [ { "state": "menu" } ],
+      "states": {
+        "menu": { "node": 0, "choices": [ { "target": "$end", "actions": ["over"] },
+                                         { "target": "$end", "actions": ["page"] },
+                                         { "target": "$end", "actions": ["over", "page"] } ] } } })"));
+    EXPECT_TRUE(c) << (c ? "" : c.error().message);
+    return std::make_shared<const dialog::conversation>(*c);
+}
+
+/// That talk on a session, with what it asks for counted.
+struct ending_talk {
+    fixture f;
+    std::map<std::string, std::int64_t> vars;
+    int overs_waiting = 0, afters = 0;
+    std::vector<std::string> ended_in;
+    ending_talk() {
+        auto talk = std::make_unique<screens::conversation_screen>(
+            make_ending_conversation(), make_bin(), vars, "WANDERER",
+            [this](const std::string& action,
+                   std::map<std::string, std::int64_t>&) -> std::unique_ptr<ui::screen> {
+                if (action == "over")
+                    ++overs_waiting;
+                return action == "page" ? std::make_unique<gone_at_once>("page") : nullptr;
+            });
+        talk->set_pages_over([this]() -> std::unique_ptr<ui::screen> {
+            if (overs_waiting == 0)
+                return nullptr;
+            --overs_waiting;
+            return std::make_unique<gone_at_once>("over");
+        });
+        talk->set_after([this]() -> std::unique_ptr<ui::screen> {
+            ++afters;
+            return nullptr;
+        });
+        talk->set_ends_in_page([this](std::unique_ptr<ui::screen> page) {
+            ended_in.emplace_back(page->name());
+            return std::make_unique<gone_at_once>("before the page");
+        });
+        f.s.screens().push(std::make_unique<gone_at_once>("under"));
+        // (The screen under stays: it goes only when updated, and it is not on top.)
+        f.s.screens().push(std::move(talk));
+    }
+    std::vector<std::string> names() { return f.s.screens().names(); }
+};
+} // namespace
+
+TEST(conversation_screen, a_page_over_it_comes_as_it_opens_and_with_its_last_choice_it_goes_on) {
+    ending_talk t;
+    t.f.s.tick();
+    EXPECT_EQ(t.names(), (std::vector<std::string>{"under", "talk", "over"}))
+        << "what its opening asked for, as it opens";
+    t.f.s.tick();
+    EXPECT_EQ(t.names(), (std::vector<std::string>{"under", "talk"}));
+    t.f.s.tap("key:return"); // (the line that asks for a page over the talk, and ends it)
+    EXPECT_EQ(t.names(), (std::vector<std::string>{"under", "talk", "over"}));
+    EXPECT_EQ(t.afters, 0) << "the talk has not ended yet";
+    t.f.s.tick(); // (the page goes)
+    t.f.s.tick(); // (and the talk ends, into what follows it)
+    EXPECT_EQ(t.afters, 1);
+    EXPECT_EQ(t.names(), std::vector<std::string>{"under"});
+}
+
+TEST(conversation_screen, a_talk_that_ends_in_a_page_of_its_own_has_it_put_in_place_as_asked) {
+    for (const bool also_over : {false, true}) {
+        SCOPED_TRACE(also_over);
+        ending_talk t;
+        t.f.s.tick();
+        t.f.s.tick(); // (past the opening's page)
+        t.f.s.tap("key:down");
+        if (also_over)
+            t.f.s.tap("key:down");
+        t.f.s.tap("key:return");
+        if (also_over) {
+            EXPECT_EQ(t.names(), (std::vector<std::string>{"under", "talk", "over"}))
+                << "the page over the talk first";
+            EXPECT_TRUE(t.ended_in.empty());
+            t.f.s.tick();
+            t.f.s.tick();
+        }
+        EXPECT_EQ(t.ended_in, std::vector<std::string>{"page"});
+        EXPECT_EQ(t.names(), (std::vector<std::string>{"under", "before the page"}));
+        EXPECT_EQ(t.afters, 0) << "a talk that ends in a page asks for nothing after it";
+    }
+}
+
+namespace {
 /// A talk with a list line of its own, a button, an inserted word, a figure, and words that are
 /// only read.
 struct told_talk {

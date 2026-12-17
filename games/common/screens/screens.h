@@ -327,6 +327,17 @@ public:
     /// What follows the talk when it is left: the screen to put in its place, or null to go back as
     /// usual.
     void set_after(std::function<std::unique_ptr<screen>()> after) { after_ = std::move(after); }
+    /// What the talk puts over itself as it goes on (a 3D scene an action asked for): asked at
+    /// each update, the talk's opening and its last choice included, until it gives none; the
+    /// talk goes on as the page is left.
+    void set_pages_over(std::function<std::unique_ptr<screen>()> over) {
+        pages_over_ = std::move(over);
+    }
+    /// What a talk that ends in a page of its own (an action's, such as the trading page) puts in
+    /// its place, given that page (none: the page itself).
+    void set_ends_in_page(std::function<std::unique_ptr<screen>(std::unique_ptr<screen>)> ends) {
+        ends_in_page_ = std::move(ends);
+    }
 
     /// The words a talk shows (see `hooks::talk_said`).
     struct shown_words {
@@ -435,6 +446,12 @@ private:
     std::function<void(bool after)> sync_;
     std::function<void()> ended_;
     std::function<std::unique_ptr<screen>()> after_;
+    std::function<std::unique_ptr<screen>()> pages_over_;
+    std::function<std::unique_ptr<screen>(std::unique_ptr<screen>)> ends_in_page_;
+    /// The talk ended with a page over it, and ends in a page of its own once that has gone.
+    bool ends_after_page_over_ = false;
+    /// Leaves the talk for the page an action handed on.
+    screen_action end_in_page(screen_context& ctx);
     void end_talk() {
         if (auto ended = std::exchange(ended_, {}))
             ended();
@@ -1084,6 +1101,9 @@ public:
     /// The ship coming out of the drive is not shown (a 3D scene is in its place): it stands at
     /// once, as at the end of its way in, the drive's fall unheard and no arrival shot noted.
     void come_out_at_once();
+    /// Whether a fight may come in the cockpit: it was made with ships that may fight, holds a
+    /// meeting or a warning, or holds a fight.
+    bool may_fight() const { return armed_ || meeting_ || warning_ || holds_a_fight(); }
     /// The fleet is shown from the drop-out (the game's rule `meetings_show_the_fleet`): a meeting
     /// draws the ships, the radar and the target's mark, and the view running in from the drive
     /// does not hold the ships far off.

@@ -672,6 +672,23 @@ TEST(session, a_scene_placed_at_a_moment_goes_first_over_any_screen_one_at_a_tim
     s.session.tick();
     EXPECT_EQ(s.session.screens().names(),
               (std::vector<std::string>{"page", "next", "cockpit", "after"}));
+    last->next = [] { return screen_action::pop(); };
+    s.session.tick();
+    // Placed before (or instead) while a fight is on, it waits for the fight's end, and then holds
+    // back nothing and replaces nothing: it goes over whatever has come by then.
+    s.top().fight = true;
+    int replaced = 0;
+    auto deferred = placed("deferred", "instead");
+    deferred.replaced = [&] { ++replaced; };
+    requests->ask(std::move(deferred));
+    s.session.tick();
+    EXPECT_EQ(s.session.screens().names(), (std::vector<std::string>{"page", "next", "cockpit"}));
+    s.top().next = [] { return screen_action::replace(std::make_unique<scripted>("later")); };
+    s.session.tick();
+    EXPECT_EQ(s.session.screens().names(),
+              (std::vector<std::string>{"page", "next", "later", "deferred"}))
+        << "over the screen that came, which is not held back";
+    EXPECT_EQ(replaced, 0);
 }
 
 TEST(session, opens_what_scripts_ask_for_at_a_safe_point_in_the_order_asked) {

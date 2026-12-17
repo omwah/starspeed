@@ -123,6 +123,9 @@ std::unique_ptr<ui::screen> campaign::make_named(std::string_view name,
             const auto previous = args.texts.find("previous");
             shown->restore(state->second,
                            previous == args.texts.end() ? std::string() : previous->second);
+            // (Nor is a 3D scene its opening asked for played again.)
+            talks_part().scenes_over.clear();
+            talks_part().scene_after.clear();
             if (untold_)
                 shown->words_told();
         }

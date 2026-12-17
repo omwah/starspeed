@@ -102,8 +102,8 @@ the choice is taken. The ones every pack on the program's own rules has:
 | `trade` | opens the trade page at the prices of the speaker's species (its row of `prices.json`); a game without `trade`, or a species that trades nothing, opens none |
 | `trade_special:<table>` | the same with the row `<table>` of [`talk_prices.json`](packs.md#the-games-own-data-files) |
 | `signal_colony_ship` | opens the ending |
-| `scene3d:<name>` | plays the [3D scene](scenes-3d.md) `<name>` over the conversation, with no arguments; the conversation goes on where it was as the scene ends (where it ended with that choice, the scene takes its place) |
-| `scene3d_after:<name>` | plays the 3D scene `<name>` when the conversation has been talked to its end, before whatever the game's flow opens then (the flow is asked once the scene has ended); the last one asked in a conversation is the one played |
+| `scene3d:<name>` | plays the [3D scene](scenes-3d.md) `<name>` over the conversation, with no arguments; the conversation goes on where it was as the scene ends. Run by the opening (`on_start`, `init`, the first state's actions) it plays as the conversation opens; run by the last choice, the conversation ends as the scene does, in what it would have ended in. Several play one after another, in the order asked |
+| `scene3d_after:<name>` | plays the 3D scene `<name>` when the conversation has been talked to its end, before what it ends in: a page of its own an action handed it (the trading page, the ending), or else whatever the game's flow opens then (the flow is asked once the scene has ended); the last one asked in a conversation is the one played |
 
 The original games' own actions are there too (`gift:`, `gift_components:`, `gift_resources`, `event:`, `settle:`,
 `species_events`, `ship_renew`, `ship_remove_four`, `ship_restore:`, `ship_take:`, `ship_strip:`, `abandon_system:`,

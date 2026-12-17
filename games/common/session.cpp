@@ -153,8 +153,10 @@ void session::settle(ui::screen_context& ctx) {
     // (What the game finds changed by comparing is told first, as part of the tick it came in.)
     if (events_ && events_->heard<hooks::tick_settling>())
         events_->publish(hooks::tick_settling{});
-    // (A scene placed before what a moment led to comes in its place before it is told of.)
-    hold_for_placed_scene();
+    // (A scene placed before what a moment led to comes in its place before it is told of; only
+    // one placed on this tick holds anything back, or replaces a moment's own part.)
+    const std::uint64_t this_tick = requests_ ? requests_->now() : 0;
+    hold_for_placed_scene(this_tick);
     tell_screens();
     if (!requests_)
         return;
@@ -182,8 +184,11 @@ void session::settle(ui::screen_context& ctx) {
         auto made = make_asked(*asked);
         if (!made)
             continue;
-        if (placed)
+        if (placed) {
             placed_serial_ = made->screen_serial();
+            if (asked->replaced && asked->tick == this_tick)
+                asked->replaced();
+        }
         stack_.apply(top->open_page(ctx, std::move(made)));
         tell_screens();
     }
@@ -199,6 +204,10 @@ std::unique_ptr<ui::screen> session::make_asked(const hooks::script_request& ask
                          ? std::to_string(asked.species).c_str()
                          : asked.name.c_str(),
                      why.c_str());
+    if (!made && asked.replaced)
+        std::fprintf(stderr, "mod %s: the 3D scene '%s' is not played instead of the moment's own "
+                             "part, which is shown\n",
+                     asked.mod.c_str(), asked.name.c_str());
     return made;
 }
 
@@ -242,11 +251,11 @@ private:
 
 } // namespace
 
-void session::hold_for_placed_scene() {
+void session::hold_for_placed_scene(std::uint64_t this_tick) {
     if (!requests_ || !make_requested_ || !requests_->placed_waiting() || requests_->fight_on())
         return;
     const auto& first = requests_->openings().front();
-    if (first.place != "before" && first.place != "instead")
+    if ((first.place != "before" && first.place != "instead") || first.tick != this_tick)
         return;
     // (Only a screen that has only just come, of which nothing has been told: one told of already
     // has the scene as its first page.)
@@ -260,6 +269,8 @@ void session::hold_for_placed_scene() {
     if (!scene)
         return;
     placed_serial_ = scene->screen_serial();
+    if (asked->replaced)
+        asked->replaced();
     auto held = stack_.take_top();
     stack_.push(std::make_unique<scene_first>(std::move(scene), std::move(held)));
 }

@@ -2,6 +2,7 @@
 #include "games/common/hooks/ids.h"
 
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -57,8 +58,10 @@ constexpr event_description<Fields...> describe(std::string_view name, event_kin
 /// at most one a moment, the first asked. Not a field a script reads: the game looks at it once the
 /// moment has been told.
 struct scene_placing {
-    bool placed = false;  ///< a scene has been placed at the moment
-    bool instead = false; ///< in place of the moment's own part (`replaceable` was true)
+    bool placed = false; ///< a scene has been placed at the moment
+    /// What puts a scene in place of the moment's own part, where it has one (`replaceable`): done
+    /// only once the scene placed `instead` has been made, on the tick the moment is told.
+    std::function<void()> replace{};
 };
 
 struct game_started {
@@ -340,8 +343,8 @@ struct meeting {
 /// The ship has come out of the drive: told as the screen it comes out into comes on display.
 struct drive_exit {
     int system = -1;
-    /// A cockpit shows the ship coming out (its slowing and the stars' rush ending), which a 3D
-    /// scene placed `instead` replaces: the ship stands in it at once.
+    /// A cockpit where no fight may come shows the ship coming out (its slowing and the stars'
+    /// rush ending), which a 3D scene placed `instead` replaces: the ship stands in it at once.
     bool replaceable = false;
     scene_placing placing{};
     static constexpr auto description() {

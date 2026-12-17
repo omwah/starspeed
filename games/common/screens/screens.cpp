@@ -791,6 +791,16 @@ conversation_screen::conversation_screen(std::shared_ptr<const dialog::conversat
     rebuild_menu();
 }
 
+screen_action conversation_screen::end_in_page(screen_context& ctx) {
+    end_talk();
+    if (tune_after_ != 0)
+        ctx.play_number(tune_after_);
+    auto page = std::move(pending_);
+    if (ends_in_page_)
+        page = ends_in_page_(std::move(page));
+    return screen_action::replace(std::move(page));
+}
+
 const std::string& conversation_screen::word_for(int node) const {
     if (!word_ || word_->first != node)
         word_.emplace(node, insert_(node));
@@ -1084,8 +1094,14 @@ screen_action conversation_screen::update(screen_context& ctx) {
                 return screen_action::replace(std::move(next));
         return screen_action::pop();
     };
+    // (A page an action put over the talk, as it opened or with its last choice.)
+    if (pages_over_)
+        if (auto over = pages_over_()) {
+            word_stale_ = true;
+            return screen_action::push(std::move(over));
+        }
     if (runner_.finished())
-        return leave();
+        return ends_after_page_over_ && pending_ ? end_in_page(ctx) : leave();
     // (The save and load keys: not while a choice is on its way or the words scroll, nor with
     // something to hand on, for a save would keep a talk that is not at rest.)
     if (taken_ < 0 && scroll_dir_ == 0 && !pending_)
@@ -1180,12 +1196,15 @@ screen_action conversation_screen::update(screen_context& ctx) {
         if (sync_)
             sync_(true);
         if (runner_.finished()) {
-            if (pending_) { // (the talk ends in a page of its own, the ending say)
-                end_talk();
-                if (tune_after_ != 0)
-                    ctx.play_number(tune_after_);
-                return screen_action::replace(std::move(pending_));
-            }
+            // (A page put over the talk by its last choice comes first; the talk ends as it goes.)
+            if (pages_over_)
+                if (auto over = pages_over_()) {
+                    ends_after_page_over_ = true;
+                    word_stale_ = true;
+                    return screen_action::push(std::move(over));
+                }
+            if (pending_) // (the talk ends in a page of its own, the ending say)
+                return end_in_page(ctx);
             return leave();
         }
         rebuild_menu();
