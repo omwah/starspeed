@@ -201,9 +201,9 @@ std::vector<std::uint64_t> flyby_pictures(const char* name) {
     for (int tick = 0; tick < 640 && !stack.empty(); ++tick) {
         if (!s.game.run.session->tick() || stack.empty())
             break;
-        // (440 is out of the tug's cockpit, 462 out of the hammer.)
-        if (tick == 1 || tick == 100 || tick == 300 || tick == 440 || tick == 462 || tick == 500 ||
-            tick == 610) {
+        // (440 is out of the tug's cockpit, 452 out of the hornet, 464 out of the hammer.)
+        if (tick == 1 || tick == 100 || tick == 300 || tick == 440 || tick == 452 || tick == 464 ||
+            tick == 500 || tick == 610) {
             const auto& picture = s.game.run.session->draw();
             std::uint64_t h = 1469598103934665603ull;
             for (const auto byte : picture.pixels)
@@ -217,7 +217,7 @@ std::vector<std::uint64_t> flyby_pictures(const char* name) {
 TEST(long_ebb_scene3d, a_scene_draws_the_same_pictures_each_time_it_is_played) {
     SKIP_WITHOUT_LARGE_FILES();
     const auto first = flyby_pictures("pictures_a"), second = flyby_pictures("pictures_b");
-    ASSERT_EQ(first.size(), 7u);
+    ASSERT_EQ(first.size(), 8u);
     EXPECT_EQ(first, second);
     // (Each of them is a picture of its own: the camera cuts, to the cockpits too, the tug flies,
     // the fade comes.)

@@ -4,8 +4,9 @@
 -- off that drifts and keeps the tug in the middle, a blend to one that circles the tug, a cut to one
 -- that frames the tug and the hammer together, a blend to the game's own chase view, a cut to the
 -- tug's own cockpit (the game's cockpit, its instruments set by the script, the hammer marked as
--- the target), a cut to the view out of the hammer with nothing over it (the tug in it, the
--- hammer not), and a cut to one the tug flies past as a blow shakes it. Played alone with
+-- the target and turning in the display, the way the tug goes marked, the compass on Harbour), a
+-- cut to the hornet's own panel, a cut to the view out of the hammer with nothing over it (the tug
+-- in it, the hammer not), and a cut to one the tug flies past as a blow shakes it. Played alone with
 --   starspeed --data games/long_ebb --mods tests/fixtures/scene3d --scene3d flyby
 local ss = starspeed
 
@@ -39,12 +40,19 @@ ss.scene3d("flyby", { skip = "escape", music = "keep", music_after = "keep" }, f
 
   local seat = s.cockpit("seat")
   s.readings(seat, { speed = 40, throttle = 30, hull = 85, shields = { 70, 40 }, fuel = 420,
-                     missiles = 6, target = hammer, message = "WARDEN AHEAD" })
+                     missiles = 6, target = hammer, target_hull = 70, message = "WARDEN AHEAD",
+                     flight_path = { 150, 1000, 40 }, label = "FORE",
+                     compass = { bearing = 30, elevation = 5, name = "HARBOUR" } })
   s.view(seat)
-  s.wait(35)
+  s.wait(25)
+
+  local flown = s.new_cockpit({ id = "hornet_seat", of = hornet, layout = "craft", craft = 2 })
+  s.readings(flown, { speed = 120, hull = 90, charge = 75, label = "HORNET" })
+  s.view(flown)
+  s.wait(13)
 
   s.view(s.cockpit("warden"))
-  s.wait(15)
+  s.wait(12)
 
   s.view(s.camera("pass"))
   s.shake(200, 60)
