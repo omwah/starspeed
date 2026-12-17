@@ -1065,7 +1065,8 @@ constexpr const char* writes_the_moments_down = R"(
                            "leg_flown", "time_passed", "meeting", "system_reached", "drive_exit",
                            "arrived", "dock_approach", "docked", "undocked", "craft_launched",
                            "craft_recalled", "cockpit_opened", "ship_destroyed", "ship_lost",
-                           "fight_started", "fight_ended"}) do
+                           "fight_started", "fight_ended", "talk_opened", "talk_said",
+                           "talk_chose", "talk_action", "talk_closed"}) do
         ss.on(name, function(e)
             seen[#seen + 1] = name .. (e.checkpoint and (" " .. e.checkpoint) or "")
         end)
@@ -1131,5 +1132,41 @@ TEST(long_ebb_saving, a_load_tells_nothing_of_the_games_moments_by_any_way_it_is
         ASSERT_TRUE(to_the_title(game));
         ASSERT_TRUE(load_from_the_title(game, "moments"));
     });
+    std::filesystem::remove_all(root);
+}
+
+TEST(long_ebb_saving, a_load_in_a_talk_tells_nothing_of_the_talk_it_opens_again) {
+    SKIP_WITHOUT_LARGE_FILES();
+    const auto root = starspeed::test_files::temp_root() / "starspeed_long_ebb_saving_talk_moments";
+    play game("starspeed_long_ebb_saving_talk_moments");
+    game.run.more_mods.push_back(script_mod(root, writes_the_moments_down));
+    ASSERT_TRUE(game.begin());
+    ASSERT_TRUE(game.fly_to(1));
+    ASSERT_TRUE(game.probe());
+    ASSERT_NE(game.talk_with(2), nullptr);
+    const std::string first = game.state();
+    for (int step = 0; step < 6 && game.state() == first; ++step)
+        game.talk()->pick(0), game.walk->run_ticks(40);
+    with_alt(game, "key:g");
+    ASSERT_TRUE(name_it(game, "talkmoments"));
+    game.talk()->pick(0);
+    game.walk->run_ticks(40);
+    const auto before = moments_of(game).size();
+    with_alt(game, "key:l");
+    ASSERT_TRUE(name_it(game, "talkmoments"));
+    game.walk->run_ticks(40);
+    ASSERT_EQ(game.walk->screen_name(), "talk");
+    const auto told = moments_of(game);
+    std::string all;
+    for (const auto& line : told)
+        all += line + "; ";
+    EXPECT_EQ(
+        std::vector<std::string>(told.begin() + static_cast<std::ptrdiff_t>(before), told.end()),
+        std::vector<std::string>{"game_loaded"})
+        << all;
+    // What the talk says and chooses from then on is told as ever.
+    game.talk()->pick(0);
+    game.walk->run_ticks(40);
+    EXPECT_GT(moments_of(game).size(), before + 1);
     std::filesystem::remove_all(root);
 }

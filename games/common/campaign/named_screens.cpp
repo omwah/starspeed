@@ -123,6 +123,8 @@ std::unique_ptr<ui::screen> campaign::make_named(std::string_view name,
             const auto previous = args.texts.find("previous");
             shown->restore(state->second,
                            previous == args.texts.end() ? std::string() : previous->second);
+            if (untold_)
+                shown->words_told();
         }
         return talk;
     }

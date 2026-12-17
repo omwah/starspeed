@@ -85,7 +85,8 @@ A page that fails, or returns something that is not one, switches its mod off li
 
 A conversation tells of `talk_opened`, then `talk_said`; then for each choice `talk_chose`, its `talk_action`s and
 the next `talk_said`; and `talk_closed` if it is talked to its end. Actions that run as it opens come before the first
-`talk_said`. Their words are the game's own: keep them in the saved game (`starspeed.store`), not in a mod's files.
+`talk_said`. A talk a saved game is loaded in tells none of these as it opens again (not `talk_opened`, the actions
+its opening runs, nor the words it shows): what it says and what is chosen from then on is told as ever. Their words are the game's own: keep them in the saved game (`starspeed.store`), not in a mod's files.
 
 The screens a game goes to after a talk, a fight, a journey or a new game are its [flow](game-flow.md).
 

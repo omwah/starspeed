@@ -303,6 +303,9 @@ public:
     /// Puts the talk at the state `id` as a loaded game has it (see `conversation_runner::resume`),
     /// showing it as a talk's first node. False if the conversation has no such state to rest at.
     bool restore(const std::string& id, std::string previous);
+    /// The words shown now have been told already (a talk a saved game opens again: the saved game
+    /// holds what was told before), and are not told as the talk shows them.
+    void words_told() { untold_ = false; }
     /// Lets the keys of the save and load dialog work in the talk (not while a choice is on its
     /// way).
     void set_file_dialog(file_keys::opener open, std::string refusal = {}) {

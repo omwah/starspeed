@@ -294,17 +294,22 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind, b
     const auto* const here = world_.valid(at) ? world_.try_get<star_system_info>(at) : nullptr;
     const std::string graph_name = talks_part().talk_graph[key];
     const auto time = world_.get<variables>(player).values["score.total"];
-    publish(hooks::talk_opened{species, current_cluster_,
-                               here ? hooks::system_index{here->index} : hooks::system_index{},
-                               graph_name, time, name, here ? here->name : std::string()});
+    // (A talk a saved game being loaded opens again tells nothing as it is made: the saved game
+    // holds what was told before.)
+    if (!untold_)
+        publish(hooks::talk_opened{species, current_cluster_,
+                                   here ? hooks::system_index{here->index} : hooks::system_index{},
+                                   graph_name, time, name, here ? here->name : std::string()});
     // (Each of the talk's actions is told of when it has run; some run as the screen is made.)
     const auto told = [this](screens::conversation_screen::action_handler run) {
         return screens::conversation_screen::action_handler(
             [this, run = std::move(run)](const std::string& action, std::map<std::string, std::int64_t>& vars) {
                 auto next = run(action, vars);
                 const auto colon = action.find(':');
-                publish(hooks::talk_action{action.substr(0, colon),
-                                           colon == std::string::npos ? std::string() : action.substr(colon + 1)});
+                if (!untold_)
+                    publish(hooks::talk_action{
+                        action.substr(0, colon),
+                        colon == std::string::npos ? std::string() : action.substr(colon + 1)});
                 return next;
             });
     };
@@ -341,8 +346,12 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind, b
                               }),
                               page_refusal());
     using talk_screen = screens::conversation_screen;
-    talk->set_observer({[this] { return events_ && events_->heard<hooks::talk_said>(); },
-                        [this] { return events_ && events_->heard<hooks::talk_chose>(); },
+    talk->set_observer({[this] {
+                            return events_ && !untold_ && events_->heard<hooks::talk_said>();
+                        },
+                        [this] {
+                            return events_ && !untold_ && events_->heard<hooks::talk_chose>();
+                        },
                         [this, species, graph_name](talk_screen::shown_words w) {
                             publish(hooks::talk_said{species, graph_name, std::move(w.state),
                                                      w.node, std::move(w.text),

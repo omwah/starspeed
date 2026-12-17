@@ -41,6 +41,7 @@
 #include "talk_action_coverage.h"
 #include "temp_root.h"
 
+#include <algorithm>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -2324,6 +2325,73 @@ TEST(lightspeed_slice, the_escape_pod_in_a_fight_takes_the_player_home_to_a_new_
     EXPECT_EQ(world.get<games::location>(player).system, home);
     EXPECT_EQ(world.get<games::trade::ship_cargo>(player).fuel, games::trade::full_fuel);
     EXPECT_EQ(world.get<games::variables>(player).get("score.total"), 2000);
+}
+
+TEST(lightspeed_slice, the_pod_home_tells_the_fights_end_the_pod_home_and_the_bay_once_each) {
+    const auto dir = lightspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto game = test_support::load_original(files, starspeed::test_files::temp_root() /
+                                                       "starspeed_pod_moments_slice_test");
+    ASSERT_TRUE(game) << game.error().message;
+    ext::event_bus bus;
+    namespace hooks = games::hooks;
+    std::vector<std::string> told;
+    bus.subscribe<hooks::fight_ended>(
+        [&](hooks::fight_ended& e) { told.push_back("fight_ended " + std::string(e.outcome)); });
+    bus.subscribe<hooks::ship_lost>([&](hooks::ship_lost&) { told.push_back("ship_lost"); });
+    bus.subscribe<hooks::docked>([&](hooks::docked& e) {
+        told.push_back("docked " + std::to_string(e.system) + " " + e.body);
+    });
+    bus.subscribe<hooks::undocked>([&](hooks::undocked& e) {
+        told.push_back("undocked " + std::to_string(e.system) + " " + e.body);
+    });
+    bus.subscribe<hooks::cockpit_opened>([&](hooks::cockpit_opened& e) {
+        told.push_back("cockpit_opened " + std::to_string(e.system));
+    });
+    game.value()->use_events(bus);
+    games::session session(game.value()->font(), games::ui::default_bindings());
+    session.screens().push(game.value()->make_title_screen());
+    session.tap("key:return");
+    starspeed::testing::leave_menu(session);
+    auto& world = game.value()->world();
+    const auto player = *world.view<games::player_tag>().begin();
+    const auto home = world.get<games::location>(player).system;
+    const int home_place = world.get<games::star_system_info>(home).index;
+    entt::entity elsewhere = entt::null;
+    for (const auto e : world.view<games::star_system_info>())
+        if (e != home)
+            elsewhere = e;
+    world.get<games::location>(player).system = elsewhere;
+    auto fight = game.value()->make_combat(2, 2);
+    ASSERT_NE(fight, nullptr);
+    session.screens().push(std::move(fight));
+    bool started = false;
+    bus.subscribe<hooks::fight_started>([&](hooks::fight_started&) { started = true; });
+    for (int i = 0; i < 4000 && !started; ++i)
+        session.tick(); // (until the shooting has begun)
+    ASSERT_TRUE(started);
+    told.clear();
+    session.feed({input::input_event::kind::button, "key:left_shift", true, 0, 0});
+    session.tap("key:escape");
+    session.feed({input::input_event::kind::button, "key:left_shift", false, 0, 0});
+    // The pod's way, then the docking at home, then the cockpit that leaves the bay.
+    for (int i = 0;
+         i < 20000 && std::ranges::count(told, "cockpit_opened " + std::to_string(home_place)) == 0;
+         ++i) {
+        session.tick();
+        // (Keys move the bay's pictures on.)
+        if (i % 50 == 49 && !dynamic_cast<games::screens::combat_screen*>(session.screens().top()))
+            session.tap("key:space");
+    }
+    const auto at = std::to_string(home_place);
+    EXPECT_EQ(told, (std::vector<std::string>{
+                        "fight_ended lost", "ship_lost", "docked " + at + " sys.bay",
+                        "undocked " + at + " sys.bay", "cockpit_opened " + at}));
 }
 
 TEST(lightspeed_slice, the_probe_key_in_a_fight_launches_a_probe_and_the_fight_goes_on) {
