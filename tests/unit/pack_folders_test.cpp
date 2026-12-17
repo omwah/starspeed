@@ -246,6 +246,58 @@ TEST(PackFolders, APictureSharedWithAFileThatStaysRefusesBoth) {
     EXPECT_TRUE(fs::exists(second / "scenes/orrow.png"));
 }
 
+TEST(PackFolders, TwoFilesThatWouldGoToOnePlaceNeverReplaceOneAnother) {
+    // (Two 3D scenes called arrival.json in two folders: the first goes, the second stays, and
+    // the ledger names each where it is.)
+    const auto pack = fresh("same_name");
+    const std::string other_set = R"({"format": 1, "cameras": {"hero": {}}})";
+    write(pack / "layouts/arrival.json", other_set);
+    write(pack / "sequences/arrival.json", set_file);
+    write(pack / "ASSETS.toml", "[[file]]\npath = \"layouts/arrival.json\"\n\n[[file]]\npath = "
+                                "\"sequences/arrival.json\"\n");
+    const auto t = folders(pack, {"--fix"});
+    EXPECT_EQ(t.status, 1) << t.out;
+    EXPECT_TRUE(t.says("moved layouts/arrival.json to scenes/3d/arrival.json")) << t.out;
+    EXPECT_TRUE(t.says("not moved: scenes/3d/arrival.json is where layouts/arrival.json goes"))
+        << t.out;
+    EXPECT_TRUE(t.says("folders: 1 moved, 1 not moved, 0 unclear, 0 unknown, 0 unlike their place"))
+        << t.out;
+    EXPECT_EQ(text_of(pack / "scenes/3d/arrival.json"), other_set);
+    EXPECT_EQ(text_of(pack / "sequences/arrival.json"), set_file);
+    EXPECT_FALSE(fs::exists(pack / "layouts/arrival.json"));
+    EXPECT_EQ(text_of(pack / "ASSETS.toml"), "[[file]]\npath = \"scenes/3d/arrival.json\"\n\n[[file]]\n"
+                                             "path = \"sequences/arrival.json\"\n");
+
+    // (A kind with one fixed place: two files that look like the species.)
+    const auto fixed = fresh("same_home");
+    const std::string species_a = R"({"species": [{"number": 2, "name": "A"}]})";
+    const std::string species_b = R"({"species": [{"number": 3, "name": "B"}]})";
+    write(fixed / "prices.json", species_a);
+    write(fixed / "rules/species.json", species_b);
+    const auto u = folders(fixed, {"--fix"});
+    EXPECT_EQ(u.status, 1) << u.out;
+    EXPECT_TRUE(u.says("moved prices.json to species.json")) << u.out;
+    EXPECT_TRUE(u.says("not moved: species.json is where prices.json goes")) << u.out;
+    EXPECT_EQ(text_of(fixed / "species.json"), species_a);
+    EXPECT_EQ(text_of(fixed / "rules/species.json"), species_b);
+
+    // (Two scenes from two folders whose pictures have one name: the second picture would land
+    // on the first.)
+    const auto pictures = fresh("same_picture");
+    write(pictures / "scenes/orrow.json", speaker);
+    write(pictures / "scenes/orrow.png", "first");
+    write(pictures / "layouts/orrow_b.json", speaker);
+    write(pictures / "layouts/orrow.png", "second");
+    const auto v = folders(pictures, {"--fix"});
+    EXPECT_EQ(v.status, 1) << v.out;
+    EXPECT_TRUE(v.says("not moved: scenes/2d/orrow.png is where layouts/orrow.png goes") ||
+                v.says("not moved: scenes/2d/orrow.png is where scenes/orrow.png goes"))
+        << v.out;
+    EXPECT_EQ(text_of(pictures / "scenes/2d/orrow.png"), "second"); // (layouts/ is judged first)
+    EXPECT_EQ(text_of(pictures / "scenes/orrow.png"), "first");
+    EXPECT_TRUE(fs::exists(pictures / "scenes/orrow.json"));
+}
+
 TEST(PackFolders, ABundledModIsATreeOfItsOwn) {
     const auto pack = fresh("mods");
     write(pack / "game.toml", "id = \"x\"\nname = \"X\"\napi = 1\nmods = [\"extra\"]\n");

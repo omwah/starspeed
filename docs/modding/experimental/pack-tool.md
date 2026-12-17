@@ -379,7 +379,10 @@ With `--fix` each file to move goes to its one place, the folders made as needed
   folder that stays, or that goes elsewhere, is not moved, and neither is the scene (`not moved: its picture anvil.png
   is also named by layouts/talk.json, which stays`).
 - Nothing is overwritten or deleted: a file whose new place (or whose picture's) is taken is not moved (`not moved:
-  scenes/2d/orrow.json exists`), and the others go on.
+  scenes/2d/orrow.json exists`), and the others go on. Two files that would go to the same place (two
+  `arrival.json` from two folders, two pictures of one name) do not both go: the first takes the place and the other
+  is not moved (`not moved: scenes/3d/arrival.json is where layouts/arrival.json goes`). A file Git does not hold is
+  moved by a rename that never replaces a file.
 - The ledgers follow: each line `path = "<old path>"` of the pack's `ASSETS.toml` and `ledger/*.toml` (and of each
   `--ledger <file>`, its paths read from the pack's folder) becomes the new path; nothing else in them changes, and the
   files' bytes (so their hashes) are the same. A mod's ledgers follow its own paths.

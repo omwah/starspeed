@@ -151,6 +151,49 @@ int run_quietly(const std::vector<std::string>& args) {
 #endif
 }
 
+/// Renames `from` to `to` unless `to` is there, which it never replaces (`shown`: `to` as a
+/// line names it); false and why if it did not.
+bool rename_keeping(const fs::path& from, const fs::path& to, const std::string& shown,
+                    std::string& why) {
+#ifdef _WIN32
+    // (Without MOVEFILE_REPLACE_EXISTING a target that is there is refused.)
+    if (MoveFileExW(from.c_str(), to.c_str(), 0))
+        return true;
+    const DWORD fault = GetLastError();
+    why = fault == ERROR_ALREADY_EXISTS || fault == ERROR_FILE_EXISTS
+              ? shown + " exists"
+              : "cannot move it (Windows error " + std::to_string(fault) + ")";
+    return false;
+#else
+    // (A second name made, then the first taken away: link() refuses a name that is there.)
+    if (::link(from.c_str(), to.c_str()) == 0) {
+        if (::unlink(from.c_str()) == 0)
+            return true;
+        const int fault = errno;
+        ::unlink(to.c_str());
+        why = "cannot move it: " + std::generic_category().message(fault);
+        return false;
+    }
+    if (errno == EEXIST) {
+        why = shown + " exists";
+        return false;
+    }
+    // (A file system without hard links: the place was found free just before; rename is all
+    // there is.)
+    std::error_code error;
+    if (fs::exists(to, error) || error) {
+        why = shown + " exists";
+        return false;
+    }
+    fs::rename(from, to, error);
+    if (error) {
+        why = "cannot move it: " + error.message();
+        return false;
+    }
+    return true;
+#endif
+}
+
 /// A tree judged on its own: the pack, or a mod it bundles (or a mod given alone).
 struct tree {
     fs::path dir;
@@ -348,6 +391,7 @@ private:
                 continue;
             const bool plain = f.picture.find('/') == std::string::npos &&
                                f.picture.find('\\') == std::string::npos &&
+                               f.picture.find(':') == std::string::npos && // (no `C:x`)
                                !f.picture.starts_with(".");
             const auto from = f.in->dir / path_of(folder_of(f.path) + f.picture);
             std::error_code error;
@@ -358,20 +402,43 @@ private:
         }
         // (With --fix, what cannot go is known first: a file stays when its place, or its
         // picture's, is taken, so a picture it shares stays with it.)
+        // (Each place is claimed by the first file that goes to it: two files of one name from two
+        // folders, or two pictures of one name, never go to the same place.)
         if (options_.fix)
             for (auto& f : found_) {
                 if (f.verdict.found != rule::misplaced || !f.judged)
                     continue;
                 const auto& t = *f.in;
                 std::error_code error;
-                if (!f.verdict.target)
+                if (!f.verdict.target) {
                     f.refused = at_words(f) + ": its name cannot be one in " +
                                 gp::home_words(f.verdict.kinds.front()->homes.front());
-                else if (fs::exists(t.dir / path_of(*f.verdict.target), error))
+                    continue;
+                }
+                const auto target = t.dir / path_of(*f.verdict.target);
+                const std::string picture_to = folder_of(*f.verdict.target) + f.picture;
+                const auto picture_target = t.dir / path_of(picture_to);
+                const auto picture_source = t.dir / path_of(folder_of(f.path) + f.picture);
+                const auto claim = claimed_.find(key_of(target));
+                const auto picture_claim =
+                    f.picture.empty() ? claimed_.end() : claimed_.find(key_of(picture_target));
+                if (fs::exists(target, error))
                     f.refused = t.prefix + *f.verdict.target + " exists";
-                else if (!f.picture.empty() &&
-                         fs::exists(t.dir / path_of(folder_of(*f.verdict.target) + f.picture), error))
-                    f.refused = t.prefix + folder_of(*f.verdict.target) + f.picture + " exists";
+                else if (claim != claimed_.end())
+                    f.refused = t.prefix + *f.verdict.target + " is where " + claim->second.second +
+                                " goes";
+                else if (!f.picture.empty() && fs::exists(picture_target, error))
+                    f.refused = t.prefix + picture_to + " exists";
+                else if (picture_claim != claimed_.end() &&
+                         picture_claim->second.first != key_of(picture_source))
+                    f.refused = t.prefix + picture_to + " is where " +
+                                picture_claim->second.second + " goes";
+                if (!f.refused.empty())
+                    continue;
+                claimed_[key_of(target)] = {key_of(t.dir / path_of(f.path)), at_words(f)};
+                if (!f.picture.empty())
+                    claimed_[key_of(picture_target)] = {key_of(picture_source),
+                                                        t.prefix + folder_of(f.path) + f.picture};
             }
         // (Until nothing changes: a scene that stays keeps the picture, and so the others that
         // name it stay too.)
@@ -443,18 +510,23 @@ private:
             why = "cannot make " + t.prefix + folder_of(to) + ": " + error.message();
             return false;
         }
-        // (Git keeps the move as a rename, and a picture kept as a pointer stays one; a file Git
-        // does not hold is moved as any other.)
+        // (Nothing is ever moved over a file that is there, whatever came between the judgement
+        // and the move.)
+        if (fs::exists(target, error) || error) {
+            why = t.prefix + to + " exists";
+            return false;
+        }
+        // (Git keeps the move as a rename, and a picture kept as a pointer stays one; `git mv`
+        // without -f refuses a target that is there. A file Git does not hold is moved as any
+        // other, by a rename that does not replace.)
         if (in_git(t) &&
             run_quietly({"git", "-C", utf8(t.dir), "mv", "--", from, to}) == 0)
             return true;
-        fs::rename(source, target, error);
-        if (error) {
-            why = "cannot move it: " + error.message();
-            return false;
-        }
-        return true;
+        return rename_keeping(source, target, t.prefix + to, why);
     }
+
+    /// The key a place is claimed by.
+    static std::string key_of(const fs::path& p) { return p.lexically_normal().generic_string(); }
 
     void note_move(const tree& t, const std::string& from, const std::string& to) {
         moves_.emplace_back(t.dir / path_of(from), t.dir / path_of(to));
@@ -507,8 +579,10 @@ private:
                     if (!f.picture.empty() && !picture_gone) {
                         if (move(t, picture_from, picture_to, why))
                             note_move(t, picture_from, picture_to);
-                        else
+                        else {
                             out_ << "error: " << t.prefix << picture_from << ": " << why << "\n";
+                            ++remaining_;
+                        }
                     }
                     f.moved = true;
                 } else {
@@ -638,6 +712,8 @@ private:
     std::vector<finding> found_;
     std::map<std::string, std::vector<std::pair<std::string, std::string>>> text_files_;
     std::map<std::string, bool> git_;
+    /// The places files go to with --fix: the source's key and its words, by the place's key.
+    std::map<std::string, std::pair<std::string, std::string>> claimed_;
     std::vector<std::pair<fs::path, fs::path>> moves_;
     int remaining_ = 0;
 };
