@@ -419,7 +419,9 @@ TEST(lua_threads, run_the_same_way_every_time) {
             const thread_id id = box::start(mod, "scene", {n});
             for (std::string came; came.rfind("return:", 0) != 0 && came.rfind("error:", 0) != 0;) {
                 came = box::resume(mod, id);
-                all += came + "|" + std::to_string(mod.memory_used()) + "\n";
+                // (Not the memory used: Lua seeds its tables' hashes anew with each state, so the
+                // bytes a run holds are not the same from run to run.)
+                all += came + "\n";
             }
         }
         all += box::resume(mod, box::start(mod, "spin")) + "|" + std::to_string(b.stream.state());
