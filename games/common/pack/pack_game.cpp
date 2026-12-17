@@ -542,7 +542,7 @@ void leave_out_old_scene_mods(ext::player_mods& mods) {
                 std::ifstream in(file, std::ios::binary);
                 const std::string text((std::istreambuf_iterator<char>(in)),
                                        std::istreambuf_iterator<char>());
-                lines.push_back(old_scene_words("scenes/" + file.filename().string(),
+                lines.push_back(old_scene_words((fs::path("scenes") / file.filename()).generic_string(),
                                                 scene_picture(text)));
             }
         }
