@@ -30,6 +30,13 @@
 -- view; then the tug's lance bolt flies to the hammer and blows it up, and a blast where a ship
 -- of the hammer's kind would come in. Played alone with
 --   starspeed --data games/long_ebb --mods tests/fixtures/scene3d --scene3d strike
+--
+-- And a scene of the drive, `drive_out`, set in the system it is played for: the tug against the
+-- stars of the drive's full rush, seen from a camera that circles it, its drive glowing and humming;
+-- then out of its cockpit, the name of the system over the rush; then from behind it as the rush
+-- falls away over a second and the tug slows to a stop with the system's ark ahead, and a fade.
+-- `args.still` plays it with no rush, `args.no_tug` with the tug hidden. Played alone with
+--   starspeed --data games/long_ebb --mods tests/fixtures/scene3d --scene3d drive_out --args '{"system": 0}'
 local ss = starspeed
 
 --- Writes a variable of the mod's where a game is being played.
@@ -173,4 +180,33 @@ ss.scene3d("strike", { set = "flyby", skip = "escape" }, function(s)
   s.blast({ at = { -2000, 6000, 300 }, radius = 60 })
   s.flash({ body = tug, ticks = 12 })
   s.wait(60)
+end)
+
+ss.scene3d("drive_out", { skip = "any", music = "keep", music_after = "keep" }, function(s, args)
+  local tug = s.body("tug")
+  local seat = s.cockpit("seat")
+  if args.no_tug then tug:hide() end
+
+  s.view(s.camera("warp"))
+  if not args.still then s.drive(100, { along = tug }) end
+  tug:glow(100)
+  local hum = s.sound("effect.drive.loop")
+  tug:velocity({ 0, 1200, 0 })
+  s.wait(280)
+
+  s.view(seat)
+  s.caption({ text = ss.system_name(args.system or 0) or "", x = 480, y = 40, align = "centre",
+              colour = 255, ticks = 120 })
+  s.wait(140)
+
+  s.view(s.camera("out"))
+  s.stop_sound(hum, 10)
+  s.sound("effect.cockpit.drive_slowing")
+  s.drive(0, { ticks = 70, ease = "out" })
+  tug:move({ to = { 0, -30000, 0 }, ticks = 210, ease = "out" })
+  tug:glow(20)
+  s.wait(280)
+
+  s.fade({ to = "black", ticks = 70 })
+  s.wait(70)
 end)

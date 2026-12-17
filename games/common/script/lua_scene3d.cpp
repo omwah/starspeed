@@ -1206,6 +1206,70 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
             "shake " + std::to_string(amount) + " over " + std::to_string(ticks) + " ticks");
         return 0;
     });
+    // ---- the drive ------------------------------------------------------------------------------
+    // s.drive(level, {ticks, ease, along}) or s.drive{to, ticks, ease, along}.
+    fn("drive", [st, m, scene, log](lua_State* l) {
+        constexpr const char* call = "s.drive";
+        auto& now = scene(l, "drive");
+        int options = 0;
+        lua_Integer level = 0;
+        if (lua_type(l, 1) == LUA_TTABLE) {
+            only_keys(l, 1, {"to", "ticks", "ease", "along"}, call);
+            const auto to = whole_field(l, 1, "to", 0, 100, call);
+            if (!to)
+                return luaL_error(l, "%s: 'to' is needed (the rush, from 0 to 100)", call);
+            level = *to;
+            options = 1;
+        } else {
+            int whole = 0;
+            level = lua_tointegerx(l, 1, &whole);
+            if (lua_type(l, 1) != LUA_TNUMBER || !whole || level < 0 || level > 100)
+                return luaL_error(l, "%s: the rush must be a whole number from 0 to 100", call);
+            if (!lua_isnoneornil(l, 2)) {
+                luaL_checktype(l, 2, LUA_TTABLE);
+                only_keys(l, 2, {"ticks", "ease", "along"}, call);
+                options = 2;
+            }
+        }
+        std::int64_t ticks = 0;
+        auto how = scene3d::ease::linear;
+        std::optional<int> along;
+        if (options > 0) {
+            ticks = ticks_field(l, options, call, 0);
+            how = ease_field(l, options, call);
+            // (`along`: a body by its handle or its id, or false for none; left out, the one
+            // before.)
+            const int type = field(l, options, "along");
+            if (type == LUA_TBOOLEAN && lua_toboolean(l, -1) == 0) {
+                along = -1;
+            } else if (type == LUA_TSTRING || type == LUA_TTABLE) {
+                const std::string id = type == LUA_TSTRING ? std::string(lua_tostring(l, -1))
+                                                           : handle_id(l, -1, st->calls[m].body,
+                                                                       now.serial, call, "body");
+                const int slot = now.scene->bodies().slot_of(id);
+                if (slot < 0) {
+                    if (scene3d::system_body_name(id))
+                        return luaL_error(l, "%s: 'along': %s", call,
+                                          now.scene->body_problem(id).c_str());
+                    return luaL_error(l, "%s: 'along': the scene has no body \"%s\"", call,
+                                      id.c_str());
+                }
+                along = slot;
+            } else if (type != LUA_TNIL) {
+                return luaL_error(l, "%s: 'along' must be a body, or false for none", call);
+            }
+            lua_pop(l, 1);
+        }
+        now.scene->drive(static_cast<int>(level), ticks, how);
+        if (along)
+            now.scene->drive_along(*along);
+        log(*now.scene, "drive " + std::to_string(level) +
+                            (ticks > 0 ? " over " + std::to_string(ticks) + " ticks" : "") +
+                            (along ? *along >= 0 ? " along " + now.scene->bodies().id_of(*along)
+                                                 : std::string(" along nothing")
+                                   : std::string()));
+        return 0;
+    });
     // ---- effects --------------------------------------------------------------------------------
     // The body a key names, by its handle or its id (-1: the key is not given).
     const auto body_at_key = [st, m, scene](lua_State* l, int index, const char* key,

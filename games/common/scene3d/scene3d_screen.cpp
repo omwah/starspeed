@@ -236,10 +236,47 @@ void screen::flush_log() {
 void screen::move_dust() {
     const auto& eye = assets_.scene->eye();
     const std::array<int, 3> now{eye.at.x >> 8, eye.at.y >> 8, eye.at.z >> 8};
+    // (In the drive the specks go by the faster, as the cockpit's do: at the layout's pace for
+    // the drive at its full rush, in step with the rush.)
+    const auto& l = assets_.layout;
+    int pace = 100;
+    if (l.dust.drive_speed > 100)
+        pace +=
+            (l.dust.drive_speed - 100) * assets_.scene->drive_level(assets_.scene->tick()) / 100;
     if (dust_placed_)
-        dust_.advance(now[0] - dust_at_[0], now[1] - dust_at_[1], now[2] - dust_at_[2]);
+        dust_.advance((now[0] - dust_at_[0]) * pace / 100, (now[1] - dust_at_[1]) * pace / 100,
+                      (now[2] - dust_at_[2]) * pace / 100);
     dust_at_ = now;
     dust_placed_ = true;
+}
+
+std::optional<std::array<std::int32_t, 3>> screen::drive_way(int looked_out) const {
+    const auto& scene = *assets_.scene;
+    const auto& bodies = scene.bodies();
+    // The body the drive goes along, or the one looked out of: the way it went in its last tick
+    // (where the stars stream from its motion, as the layout says, and it moved), else its nose.
+    // With neither, the way the view looks.
+    const int along = scene.drive_along() >= 0 ? scene.drive_along() : looked_out;
+    std::array<std::int64_t, 3> way{};
+    if (along >= 0) {
+        const auto went = bodies.went(along);
+        const auto& facing = bodies.facing(along);
+        if (assets_.layout.sky.streak_from_motion && (went.x != 0 || went.y != 0 || went.z != 0))
+            way = {went.x, went.y, went.z};
+        else
+            way = {facing[1], facing[4], facing[7]};
+    } else {
+        const auto& facing = scene.eye().facing;
+        way = {facing[1], facing[4], facing[7]};
+    }
+    // (Brought to a size the painter takes, the way kept.)
+    const std::int64_t most = std::max({std::abs(way[0]), std::abs(way[1]), std::abs(way[2])});
+    if (most == 0)
+        return std::nullopt;
+    constexpr std::int64_t size = std::int64_t{1} << 20;
+    return std::array<std::int32_t, 3>{static_cast<std::int32_t>(way[0] * size / most),
+                                       static_cast<std::int32_t>(way[1] * size / most),
+                                       static_cast<std::int32_t>(way[2] * size / most)};
 }
 
 ui::screen_action screen::finish(ui::screen_context& ctx, bool skipped) {
@@ -1241,6 +1278,12 @@ void screen::draw(ui::screen_context& ctx) {
         layers.sky_colours = std::span(sky_entries_).first(static_cast<std::size_t>(sky_entry_count_));
         layers.dust_colours =
             std::span(dust_entries_).first(static_cast<std::size_t>(dust_entry_count_));
+        // The drive's rush: the stars drawn out as the cockpit draws them in the drive at that
+        // share of its full rush, streaming from the way the body it goes along goes.
+        if (const int rush = scene.drive_level(scene.shown_tick()); rush > 0) {
+            layers.streak_percent = std::max(0, l.streak_light) * rush / 100;
+            layers.going = drive_way(record && eye >= 0 ? eye : -1);
+        }
         view_.draw_sky(fight, eye >= 0 ? eye : 0, layers, left, top, wide, high, focal);
     }
     present::view3d view3d;

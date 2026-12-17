@@ -69,7 +69,11 @@ void wide_view_painter::draw_sky(const combat::wide_fight& fight, int eye,
         // eye, outside the body it is the view of. Without either the lines run from the point
         // below, as they always did.)
         std::optional<flight::sky::streak> going;
-        if (fight.view_is_moved(eye)) {
+        if (layers.going) {
+            const auto& way = *layers.going;
+            if (fight.view_is_moved(eye))
+                going = flight::sky::streak{way[0], way[1], way[2], streak * l.sky.stretch};
+        } else if (fight.view_is_moved(eye)) {
             const auto& world = fight.world_ref();
             const auto& body = world.bodies[static_cast<std::size_t>(eye)];
             auto way = l.sky.streak_from_motion
@@ -83,10 +87,15 @@ void wide_view_painter::draw_sky(const combat::wide_fight& fight, int eye,
                             true);
         // (The streaks run away from the point the body really goes toward, whatever pushes it: its
         // nose, its drift, gravity and recoil. Still, or going backward, it is the middle.)
+        // (A way the caller gives is taken in place of the body's: the lines run from its point,
+        // whether it is a motion or a nose.)
         int from_x = 0, from_y = 0;
-        if (l.sky.streak_from_motion) {
+        if (layers.going || l.sky.streak_from_motion) {
             const auto& world = fight.world_ref();
-            const auto v = world.velocity_of(world.bodies[static_cast<std::size_t>(eye)]);
+            const auto v =
+                layers.going
+                    ? combat::wide::vec{(*layers.going)[0], (*layers.going)[1], (*layers.going)[2]}
+                    : world.velocity_of(world.bodies[static_cast<std::size_t>(eye)]);
             const auto far = [](std::int32_t n) {
                 return static_cast<std::int32_t>(
                     std::clamp<std::int64_t>(n * 256ll, -1 << 30, 1 << 30));

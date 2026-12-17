@@ -4,8 +4,8 @@ Experimental: a later version may change any of this. A mod that uses it says `e
 `mod.toml` (a pack's own script always does).
 
 A 3D scene is a short piece of film in the game's own 3D world: the game's ship models placed and moved, seen
-through cameras and out of their cockpits, struck, blown up and fired on as a fight shows it, with words, pictures
-and a fade over them, and sounds. The program runs the
+through cameras and out of their cockpits, struck, blown up and fired on as a fight shows it, against the rush of the
+drive, with words, pictures and a fade over them, and sounds. The program runs the
 picture, a tick at a time, in whole numbers; a script tells the story: what is shown, what moves, and when. A scene is
 
 - a **function** of a script's, registered with `starspeed.scene3d`, which runs as a [thread](README.md#threads): it
@@ -303,6 +303,47 @@ a body of the star system's too: a blow shows its flash and sparks on a station;
 up where it was. Showing them changes nothing of the system in the game. A blow's flashes and sparks follow the player's Settings switch for them and the
 pack's `hit_effects`, as a fight's do; a blast's burst is shown either way.
 
+### The drive
+
+A scene may show the drive: the stars of the sky drawn out into the lines of its rush, as the cockpit draws them
+between systems, around whatever the scene shows. Out of a cockpit it is the cockpit's own sight of the drive; from a
+camera, the ship is seen against the rush (what a fight's cameras do not show). The bodies of a star system the scene
+is set in are drawn against it too, at their places and true sizes. Only the picture changes: no journey is flown and
+nothing of the game changes.
+
+| Call | What it does |
+|---|---|
+| `s.drive(rush)`, `s.drive(rush, {ticks = n, ease = e, along = body})` | the drive's rush from now on: 0, the stars still (as before any `drive`), to 100, the full rush of the drive as the cockpit shows it. With `ticks` it goes from the rush it is at now to `rush` over that many ticks (exactly there at both ends, never going back between), as `ease` says (`"linear"`, the default, `"in"`, `"out"` or `"in_out"`); without, at once. A ramp begun during another goes on from where the rush is then |
+| `s.drive{to = rush, ticks = n, ease = e, along = body}` | the same, in one table |
+
+`along` is the body the stars stream from (a handle or an id, a body of the star system's too; `false`: none). The
+lines run away from the point it goes toward: the way it went in its last tick where the cockpit layout's sky streams
+from motion (`streak_from_motion`) and it moved, else its nose. It is kept until another `along` is given, and is
+none once the body has gone. With none, out of a cockpit it is the body looked out of; from a camera, the lines run
+from the middle of the view.
+
+The lines are as long as the cockpit layout says (its `streak.light` at the full rush, its sky's `stretch`); the dust,
+where the scene shows it, goes by as much faster as the layout's `dust.drive_speed` says at the full rush, in step with
+it (it goes by as the camera or the body looked out of goes). A pack whose sky has no stars has no lines to draw.
+
+The drive's hum is a sound like any other: `s.sound` of the game's cues `effect.drive.run` (the spin-up, then the
+steady note, until stopped), `effect.drive.loop` (the steady note alone, until stopped), `effect.drive.spin_down` (the
+fall) and `effect.cockpit.drive_slowing` (the slowing as the ship comes out), where the game has them. Coming out of
+the drive is a ramp of the rush to 0 while the ship slows (`b:move` with `ease = "out"`), as the fixture's `drive_out`
+below does:
+
+```lua
+s.view(s.camera("warp"))
+s.drive(100, { along = tug })
+tug:glow(100)
+local hum = s.sound("effect.drive.loop")
+s.wait(280)
+s.stop_sound(hum, 10)
+s.sound("effect.cockpit.drive_slowing")
+s.drive(0, { ticks = 70, ease = "out" })
+tug:move({ to = { 0, -30000, 0 }, ticks = 210, ease = "out" })
+```
+
 ### Over the picture
 
 | Call | What it does |
@@ -573,7 +614,7 @@ or script cannot run the program out of memory or out of its numbers' range; eac
 | the answers of one choice | 4096 |
 | a cockpit's lamps | 16 (the cockpit layouts') |
 | a place, each axis | 4194304 whole units either way (the wide world's range); a body with a velocity stops at the edge |
-| the ticks of one wait, one motion, one blend or one shake | 2147483647 |
+| the ticks of one wait, one motion, one blend, one shake or one ramp of the drive | 2147483647 |
 | blasts shown at once, shots in flight at once, beams shown at once, blows struck in one tick | 4096 each |
 | flashes and sparks of blows shown at once | 64, the fights' own (the oldest goes first) |
 | the instructions run from one wait to the next | ten million (the sandbox's, for each call) |
@@ -600,5 +641,6 @@ A scene to watch, made of the Long Ebb's models, is a mod among the tests:
 starspeed --data games/long_ebb --mods tests/fixtures/scene3d --scene3d flyby
 ```
 
-and one of words and choices over the flyby's set, `hail` (`--answers 2,1` to play it with no window), and one of
-blows, shots and blasts over it, `strike`.
+and one of words and choices over the flyby's set, `hail` (`--answers 2,1` to play it with no window), one of
+blows, shots and blasts over it, `strike`, and one of the drive at the system it is played for, `drive_out`
+(`--args '{"system": 0}'`).

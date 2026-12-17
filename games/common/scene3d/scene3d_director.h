@@ -309,6 +309,19 @@ public:
     int glow_of(int slot) const;
     /// The blows struck since the last time, taken.
     std::vector<blow_shown> take_blows() { return std::exchange(blows_, {}); }
+
+    // ---- the drive ------------------------------------------------------------------------------
+    /// The drive's rush, 0 (the stars still) to 100 (as the cockpit shows them in the drive): from
+    /// the level it is at now to `level` over `ticks` (0: at once), as `how` eases it.
+    void drive(int level, std::int64_t ticks = 0, ease how = ease::linear);
+    /// The rush at the tick `at`: exactly where it began at its start and `level` from its end on,
+    /// never going back between.
+    int drive_level(std::int64_t at) const;
+    /// The body whose way the stars stream from (-1: none: the way the view looks, or the body a
+    /// cockpit shown looks out of).
+    void drive_along(int slot);
+    /// That body's slot while it holds the body that was given (-1: none, or it has gone).
+    int drive_along() const;
     /// The pack's effects (null: none).
     const combat::fight_effects* effects() const { return setup_.effects.get(); }
     /// Whether the sound of that name plays until it is stopped (as the game's data says).
@@ -466,6 +479,15 @@ private:
         std::int64_t begun = 0, ticks = 0;
     } shake_;
     std::vector<blow_shown> blows_;
+    /// The drive's rush: from `from` to `to` over `ticks` from `begun`; and the body it goes along
+    /// (its slot and its serial there).
+    struct {
+        int from = 0, to = 0;
+        std::int64_t begun = 0, ticks = 0;
+        ease how = ease::linear;
+    } drive_;
+    int along_ = -1;
+    std::uint64_t along_serial_ = 0;
     /// The beams up: between the bodies of those slots (while they are still the bodies of those
     /// ids), until the tick `until`.
     struct beam_up {

@@ -188,6 +188,10 @@ private:
     void stop_voices(audio::cue_player* sound, double seconds);
     void flush_log();
     void move_dust();
+    /// The way the stars stream from in the drive, in the world's axes (none: no way: the middle
+    /// of the view): of the body the drive goes along, or of `looked_out` (the body a cockpit
+    /// shown looks out of; -1: none), or the way the view looks.
+    std::optional<std::array<std::int32_t, 3>> drive_way(int looked_out) const;
     bool skip_pressed(const ui::screen_context& ctx) const;
     /// The player at a choice: Escape takes its default; the keys, the pointer and the wheel
     /// choose and take an answer.

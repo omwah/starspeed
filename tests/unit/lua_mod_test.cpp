@@ -2990,6 +2990,67 @@ TEST_F(lua_mods, a_scene_strikes_blows_fires_shots_and_beams_and_blows_bodies_up
     EXPECT_EQ(stream_.state(), 5u) << "no number of the game's was drawn";
 }
 
+TEST_F(lua_mods, a_scene_sets_the_drives_rush_at_once_or_over_ticks_along_a_body) {
+    ASSERT_TRUE(load_experimental(R"(
+        local ss = starspeed
+        ss.scene3d("drive", { set = false }, function(s)
+            local tug = s.spawn({ id = "tug", model = "ships:tug", owner = "player" })
+            s.drive(100, { along = tug })
+            print("full", s.tick())
+            s.wait(10)
+            s.drive(0, { ticks = 70, ease = "out" })
+            s.wait(35)
+            s.drive({ to = 40, ticks = 10, along = false })
+            s.drive(40)
+            s.drive({ to = 60, along = "tug" })
+            print("level", pcall(s.drive, 101))
+            print("whole", pcall(s.drive, 2.5))
+            print("to", pcall(s.drive, { ticks = 5 }))
+            print("key", pcall(s.drive, 50, { to = 3 }))
+            print("along", pcall(s.drive, 50, { along = "nobody" }))
+            print("kind", pcall(s.drive, 50, { along = 3 }))
+            print("ease", pcall(s.drive, 50, { ticks = 3, ease = "slow" }))
+            s.wait(1)
+        end))"));
+    scene_run run(*loader_, "drive");
+    ASSERT_TRUE(run.script);
+    auto& d = *run.scene;
+    std::vector<int> levels;
+    for (int t = 0; t < 60 && !run.run(1); ++t)
+        levels.push_back(d.drive_level(d.tick() - 1));
+    EXPECT_EQ(run.last, starspeed::games::scene3d::scene_script::state::finished);
+    ASSERT_GE(levels.size(), 46u);
+    EXPECT_EQ(levels[0], 100);
+    EXPECT_EQ(levels[10], 100) << "the ramp begins where the rush is";
+    for (std::size_t t = 10; t < 44; ++t)
+        EXPECT_LE(levels[t + 1], levels[t]) << t;
+    EXPECT_GT(levels[44], 0);
+    EXPECT_EQ(d.drive_level(d.tick()), 60);
+    EXPECT_EQ(d.drive_along(), d.bodies().slot_of("tug"));
+    const auto refused = [&](const std::string& head, const std::string& words) {
+        return std::ranges::any_of(log_, [&](const std::string& line) {
+            return line.starts_with("m: " + head + "\tfalse") &&
+                   line.find(words) != std::string::npos;
+        });
+    };
+    EXPECT_TRUE(refused("level", "a whole number from 0 to 100"));
+    EXPECT_TRUE(refused("whole", "a whole number from 0 to 100"));
+    EXPECT_TRUE(refused("to", "'to' is needed"));
+    EXPECT_TRUE(refused("key", "there is nothing called 'to'"));
+    EXPECT_TRUE(refused("along", "the scene has no body \"nobody\""));
+    EXPECT_TRUE(refused("kind", "'along' must be a body"));
+    EXPECT_TRUE(refused("ease", "'ease' must be"));
+    const auto lines = d.take_log();
+    const auto logged = [&](const std::string& words) {
+        return std::ranges::any_of(
+            lines, [&](const std::string& line) { return line.find(words) != std::string::npos; });
+    };
+    EXPECT_TRUE(logged("tick 0: drive 100 along tug"));
+    EXPECT_TRUE(logged("tick 10: drive 0 over 70 ticks"));
+    EXPECT_TRUE(logged("tick 45: drive 40 over 10 ticks along nothing"));
+    EXPECT_EQ(stream_.state(), 5u) << "no number of the game's was drawn";
+}
+
 TEST_F(lua_mods, end_a_scene_at_an_error_and_leave_the_mod_on) {
     ASSERT_TRUE(load_experimental(R"(
         local ss = starspeed

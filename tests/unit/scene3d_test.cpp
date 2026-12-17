@@ -3,11 +3,13 @@
 // overflow at the edges of the world), the scene's world (the slots, each motion at its ticks, a
 // follower in its leader's axes), what a scene is at each tick (waits, words over the picture,
 // fades, sounds, the camera), the same on every run, and its screen: the skip key, the ends told,
-// and every sound it started stopped however it ends.
+// and every sound it started stopped however it ends; and the drive's rush (its ramp, the way its
+// stars stream, the sky a fight's cockpit draws in the drive).
 #include "audio/cue_map.h"
 #include "audio/mixer.h"
 #include "cockpit_test_assets.h"
 #include "formats/modern/wav.h"
+#include "games/common/present/presentation.h"
 #include "games/common/scene3d/scene3d_camera.h"
 #include "games/common/scene3d/scene3d_director.h"
 #include "games/common/scene3d/scene3d_screen.h"
@@ -23,6 +25,7 @@
 #include <array>
 #include <functional>
 #include <gtest/gtest.h>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -3098,4 +3101,211 @@ TEST(scene3d_screen, a_bodys_blows_and_glass_marks_do_not_pass_to_what_takes_its
         EXPECT_LT(std::abs(it.where[0]) + std::abs(it.where[1]), 1000 * 256)
             << "left where it was, not taken to what came after";
     }
+}
+
+// ---- the drive
+// ------------------------------------------------------------------------------------
+
+TEST(scene3d_drive, a_rush_ramps_from_where_it_is_exactly_at_both_ends_and_never_goes_back) {
+    scene_fixture f;
+    auto& d = f.d;
+    EXPECT_EQ(d.drive_level(0), 0) << "the stars are still until the script says";
+    d.drive(100);
+    EXPECT_EQ(d.drive_level(0), 100) << "at once";
+    for (int t = 0; t < 5; ++t)
+        d.advance();
+    for (const auto how : {ease::linear, ease::in, ease::out, ease::in_out}) {
+        d.drive(100);
+        d.drive(0, 70, how);
+        EXPECT_EQ(d.drive_level(5), 100);
+        EXPECT_EQ(d.drive_level(75), 0);
+        EXPECT_EQ(d.drive_level(500), 0);
+        for (std::int64_t t = 5; t < 75; ++t)
+            EXPECT_LE(d.drive_level(t + 1), d.drive_level(t)) << t;
+        d.drive(0);
+        d.drive(100, 70, how);
+        EXPECT_EQ(d.drive_level(5), 0);
+        EXPECT_EQ(d.drive_level(75), 100);
+        for (std::int64_t t = 5; t < 75; ++t)
+            EXPECT_GE(d.drive_level(t + 1), d.drive_level(t)) << t;
+    }
+    // A ramp begun during another goes on from where the rush is then.
+    d.drive(100);
+    d.drive(0, 70);
+    for (int t = 0; t < 35; ++t)
+        d.advance();
+    EXPECT_EQ(d.drive_level(d.tick()), 50);
+    d.drive(80, 10);
+    EXPECT_EQ(d.drive_level(d.tick()), 50);
+    EXPECT_EQ(d.drive_level(d.tick() + 5), 65);
+    EXPECT_EQ(d.drive_level(d.tick() + 10), 80);
+}
+
+TEST(scene3d_drive, goes_along_a_body_while_it_is_there_and_along_nothing_after_it) {
+    scene_fixture f;
+    auto& d = f.d;
+    const int tug = *d.bodies().add(body("tug", "player"), any_model(), 0);
+    const int raider = *d.bodies().add(body("raider"), any_model(), 0);
+    EXPECT_EQ(d.drive_along(), -1);
+    d.drive_along(raider);
+    EXPECT_EQ(d.drive_along(), raider);
+    d.drive_along(-1);
+    EXPECT_EQ(d.drive_along(), -1);
+    d.drive_along(raider);
+    d.bodies().remove(raider);
+    EXPECT_EQ(d.drive_along(), -1) << "gone";
+    const int other = *d.bodies().add(body("other"), any_model(), 0);
+    EXPECT_EQ(other, raider);
+    EXPECT_EQ(d.drive_along(), -1) << "what takes its slot is not what it went along";
+    d.drive_along(tug);
+    EXPECT_EQ(d.drive_along(), tug);
+}
+
+/// A layout with a sky of stars that streak in the drive from the way the ship goes, as the pack
+/// games' cockpits have it, and no dust.
+starspeed::games::screens::cockpit_layout drive_layout() {
+    auto l = starspeed::games::screens::original_cockpit_layout();
+    l.sky.stars = 600;
+    l.sky.seed = 7;
+    l.sky.stretch = 45;
+    l.sky.streak_from_motion = true;
+    l.streak_sublight = 0;
+    l.streak_light = 100;
+    return l;
+}
+
+/// The picture a screen draws now.
+std::vector<std::uint8_t> picture_of(screen_fixture& f) {
+    f.shown->draw(f.ctx);
+    const auto pixels = f.r.pixels({});
+    return {pixels.begin(), pixels.end()};
+}
+
+/// A scene out of the tug's cockpit, the view alone, the tug going ahead; with the rush at
+/// `rush` from tick 1 where it is given.
+void drive_cockpit_scene(screen_fixture& f, std::optional<int> rush) {
+    f.more_assets = [](screen::assets& a) { a.layout = drive_layout(); };
+    f.script->each = [rush](director& d) {
+        if (d.tick() == 0) {
+            const int tug = *d.bodies().add(body("tug", "player"), any_model(), 0);
+            d.bodies().velocity(tug, fine_place({0, 2400, 0}), 0);
+            cockpit_record c;
+            c.of = "tug";
+            c.layout = cockpit_record::layout_kind::none;
+            c.fov = 60;
+            d.view_cockpit(*d.add_cockpit(c));
+        }
+        if (d.tick() == 1 && rush)
+            d.drive(*rush);
+        return true;
+    };
+    f.make();
+    for (int t = 0; t < 6; ++t)
+        f.tick();
+}
+
+TEST(scene3d_drive, no_rush_is_the_sky_of_a_scene_with_no_drive) {
+    screen_fixture still, none;
+    drive_cockpit_scene(still, 0);
+    drive_cockpit_scene(none, std::nullopt);
+    EXPECT_EQ(picture_of(still), picture_of(none));
+}
+
+TEST(scene3d_drive, the_full_rush_out_of_a_cockpit_is_the_sky_a_fight_draws_in_the_drive) {
+    namespace ss = starspeed::games::screens;
+    screen_fixture f;
+    drive_cockpit_scene(f, 100);
+    const auto ours = picture_of(f);
+    // The cockpit of a fight in the drive, its ship going ahead as the tug goes: its sky drawn by
+    // the same painter at the layout's streak for the drive at full speed (the stars stream from
+    // the ship's real velocity).
+    auto& fight = f.shown->scene().bodies().fight();
+    auto& ship = fight.world_ref().bodies[0];
+    const auto kept = ship.speed;
+    ship.speed = 190;
+    const auto layout = drive_layout();
+    ss::cockpit_compositor compositor(layout, true);
+    const auto painter = starspeed::games::present::make_painter(nullptr, f.rig.trig);
+    ss::wide_view_painter view(*painter, compositor);
+    ss::wide_view_assets assets;
+    assets.layout = &layout;
+    view.set_assets(assets);
+    starspeed::games::flight::sky sky;
+    sky.scatter({layout.sky.stars, layout.sky.seed, layout.sky.bright, layout.sky.band, 5});
+    const std::array<std::uint8_t, 5> greys{248, 249, 250, 251, 255};
+    ss::wide_sky_layers layers;
+    layers.sky = &sky;
+    layers.sky_colours = greys;
+    layers.streak_percent = layout.streak_light;
+    compositor.clear();
+    view.draw_sky(fight, 0, layers, 0, 0, 320, 200, ss::cinematic_focal(60, 320));
+    starspeed::render::indexed_renderer theirs{starspeed::core::layout_space{320, 200}};
+    compositor.show(theirs);
+    ship.speed = kept;
+    const auto pixels = theirs.pixels({});
+    EXPECT_EQ(ours, std::vector<std::uint8_t>(pixels.begin(), pixels.end()));
+    // (And it is the rush: not the still sky.)
+    screen_fixture still;
+    drive_cockpit_scene(still, 0);
+    EXPECT_NE(ours, picture_of(still));
+}
+
+TEST(scene3d_drive, the_rush_streams_from_the_body_it_goes_along_and_the_dust_goes_the_faster) {
+    // From a camera of the world looking across the way the tug goes, the stars stream from the
+    // tug's way, not from the middle of the view.
+    const auto across = [](std::optional<bool> along) {
+        screen_fixture f;
+        f.more_assets = [](screen::assets& a) { a.layout = drive_layout(); };
+        f.script->each = [along](director& d) {
+            if (d.tick() == 0) {
+                const int tug = *d.bodies().add(body("tug", "player"), any_model(), 0);
+                d.bodies().velocity(tug, fine_place({2400, 0, 0}), 0);
+                camera_record c;
+                c.id = "side";
+                c.view.at.y = -5000;
+                c.view.fov = 60;
+                d.view(*d.add_camera(c));
+                d.drive(100);
+                if (along)
+                    d.drive_along(*along ? tug : -1);
+            }
+            return true;
+        };
+        f.make();
+        for (int t = 0; t < 4; ++t)
+            f.tick();
+        return picture_of(f);
+    };
+    const auto along_tug = across(true), along_none = across(false), left_out = across({});
+    EXPECT_NE(along_tug, along_none);
+    EXPECT_EQ(along_none, left_out) << "with no body, the way the view looks";
+    // The dust goes by at the layout's pace for the drive, in step with the rush: a picture of
+    // the dust moved at four times the eye's way differs from one moved at it.
+    const auto dust = [](int rush) {
+        screen_fixture f;
+        f.more_assets = [](screen::assets& a) {
+            a.layout = drive_layout();
+            a.layout.sky.stars = 0;
+            a.layout.dust.count = 200;
+            a.layout.dust.drive_speed = 400;
+        };
+        f.script->each = [rush](director& d) {
+            if (d.tick() == 0) {
+                const int tug = *d.bodies().add(body("tug", "player"), any_model(), 0);
+                d.bodies().velocity(tug, fine_place({0, 700, 0}), 0);
+                cockpit_record c;
+                c.of = "tug";
+                c.layout = cockpit_record::layout_kind::none;
+                d.view_cockpit(*d.add_cockpit(c));
+                d.set_sky(false, true);
+                d.drive(rush);
+            }
+            return true;
+        };
+        f.make();
+        for (int t = 0; t < 8; ++t)
+            f.tick();
+        return picture_of(f);
+    };
+    EXPECT_NE(dust(100), dust(0));
 }

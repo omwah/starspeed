@@ -393,6 +393,33 @@ int director::shake_frames(std::int64_t at) const {
     return static_cast<int>(std::clamp<std::int64_t>((at - shake_.begun) / 4, 0, 1 << 30));
 }
 
+// ---- the drive ----------------------------------------------------------------------------------
+
+void director::drive(int level, std::int64_t ticks, ease how) {
+    drive_.from = drive_level(tick_);
+    drive_.to = std::clamp(level, 0, 100);
+    drive_.begun = tick_;
+    drive_.ticks = std::max<std::int64_t>(0, ticks);
+    drive_.how = how;
+}
+
+int director::drive_level(std::int64_t at) const {
+    // (A share of the way that never goes back, times a whole difference, divided toward nothing:
+    // never back either, and exact at both ends.)
+    const std::int64_t share = eased(drive_.how, share_of_time(drive_.begun, drive_.ticks, at));
+    return static_cast<int>(drive_.from +
+                            std::int64_t{drive_.to - drive_.from} * share / whole_share);
+}
+
+void director::drive_along(int slot) {
+    along_ = world_.id_of(slot).empty() ? -1 : slot;
+    along_serial_ = along_ >= 0 ? world_.serial(along_) : 0;
+}
+
+int director::drive_along() const {
+    return along_ >= 0 && world_.serial(along_) == along_serial_ ? along_ : -1;
+}
+
 // ---- effects ------------------------------------------------------------------------------------
 
 core::result<int> director::blast(const blast_order& order) {

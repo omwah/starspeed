@@ -1,0 +1,16 @@
+{
+  "format": 1,
+  "seed": 3,
+  "system": {"at": "trigger"},
+  "sky": {"stars": true, "dust": true},
+  "bodies": [
+    {"id": "tug", "model": "ships:tug", "kind": "ship", "owner": "player", "at": [0, -40000, 0]}
+  ],
+  "cameras": {
+    "warp": {"of": "tug", "at": [-360, 768, -192], "look_at": [0, 0, 0], "fov": 70,
+             "motion": {"kind": "orbit", "degrees_per_second": 8}},
+    "out": {"of": "tug", "at": [0, -1920, 432], "look_at": [0, 720, 0],
+            "motion": {"kind": "chase", "place_lag": 120, "turn_lag": 60}}
+  },
+  "cockpits": {"seat": {"of": "tug", "layout": "ship", "hud": "none"}}
+}

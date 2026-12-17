@@ -265,7 +265,8 @@ player's choice "automatic shots" is on and the views are not off.
   held; the fight stands as it ended. A game with no view for `destroyed`, or with
   the setting off, has the breaking up as it was.
 - **The drive.** While the ship is in the drive only the stars are drawn and no camera is made for it: the tug is not
-  drawn against the streaking stars (the plan for that is open), so `arrive` is shown when the ship has come out.
+  drawn against the streaking stars (a [3D scene](scenes-3d.md#the-drive) can show it), so `arrive` is shown when the
+  ship has come out.
 - **Drawing only.** The shots are the same views as the ones the pilot picks, only begun by the program: the fight
   (its state, saves and recordings) is the same with the shots and without them.
 

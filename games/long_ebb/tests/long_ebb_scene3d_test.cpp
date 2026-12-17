@@ -7,7 +7,8 @@
 // own content). Its scene "hail" says words that wait for a key and puts up choices: the keys go on
 // and answer, the answers are told to the scripts, Escape takes a choice's default and skips the
 // scene elsewhere, no save is made over it, what an answer asks for opens after it, and the same
-// keys play it the same way each time.
+// keys play it the same way each time. Its scene "drive_out" draws the same pictures each time, the
+// stars rushing and the tug over them.
 #include "games/common/scene3d/scene3d_screen.h"
 #include "games/common/script/lua_mod_loader.h"
 #include "games/long_ebb/tests/long_ebb_pilot.h"
@@ -357,6 +358,33 @@ TEST(long_ebb_scene3d, a_scene_in_a_system_draws_the_same_pictures_each_time_it_
     EXPECT_EQ(first, second);
     for (std::size_t i = 1; i < first.size(); ++i)
         EXPECT_NE(first[i], first[i - 1]) << i;
+}
+
+// ---- the drive
+// -----------------------------------------------------------------------------------
+
+TEST(long_ebb_scene3d, the_drive_draws_the_same_pictures_each_time_and_the_tug_over_its_rush) {
+    SKIP_WITHOUT_LARGE_FILES();
+    // (The tug circled in the full rush, out of its cockpit at Harbour, from behind it as the rush
+    // falls away and the tug slows, nearly at rest with the ark ahead.)
+    const std::vector<int> ticks{1, 200, 300, 430, 460, 520, 610};
+    const auto first = flyby_pictures("drive_a", "drive_out", R"({"system": 0})", ticks);
+    const auto second = flyby_pictures("drive_b", "drive_out", R"({"system": 0})", ticks);
+    ASSERT_EQ(first.size(), ticks.size());
+    EXPECT_EQ(first, second);
+    for (std::size_t i = 1; i < first.size(); ++i)
+        EXPECT_NE(first[i], first[i - 1]) << i;
+    // The rush is drawn (not the still stars), and the tug over it.
+    const std::vector<int> one{1};
+    const auto still =
+        flyby_pictures("drive_c", "drive_out", R"({"system": 0, "still": true})", one);
+    const auto alone =
+        flyby_pictures("drive_d", "drive_out", R"({"system": 0, "no_tug": true})", one);
+    ASSERT_EQ(still.size(), 1u);
+    ASSERT_EQ(alone.size(), 1u);
+    EXPECT_NE(first[0], still[0]) << "the stars rush";
+    EXPECT_NE(first[0], alone[0]) << "the tug is drawn over the rush";
+    EXPECT_NE(alone[0], still[0]) << "and the rush is there without it";
 }
 
 // ---- effects ------------------------------------------------------------------------------------

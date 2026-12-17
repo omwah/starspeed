@@ -157,6 +157,10 @@ struct wide_sky_layers {
     std::span<const std::uint8_t> sky_colours, dust_colours;
     /// How much of each star's push is drawn as a line (see `combat_screen::streak_percent`).
     int streak_percent = 0;
+    /// The way the stars stream from, in the world's axes (each part within 2^22 either way), in
+    /// place of what the body of the view does (its motion, or its nose); none: the body's own.
+    /// A world no fight runs has bodies with no speed of their own: its caller says how they go.
+    std::optional<std::array<std::int32_t, 3>> going;
     /// Where the specks are seen from, from where they were last moved about (see
     /// `flight::dust::project`: `shift` whole units, `beyond` fine ones).
     std::array<int, 3> dust_shift{};
