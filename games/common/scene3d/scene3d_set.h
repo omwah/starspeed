@@ -38,8 +38,11 @@ struct ceilings {
     /// Captions, pictures and rectangles over the picture at once, and sounds playing at once.
     static constexpr std::size_t overlays = 4096;
     static constexpr std::size_t sounds = 4096;
-    /// Cameras of one scene, the set file's and the script's together.
+    /// Cameras of one scene, the set file's and the script's together; and its cockpits.
     static constexpr std::size_t cameras = 4096;
+    static constexpr std::size_t cockpits = 4096;
+    /// Letters of the message a cockpit's readings put up.
+    static constexpr std::size_t message = 4000;
     /// Ticks of one wait or one timed motion (2^31 - 1: the counter's range, over a year of play).
     static constexpr std::int64_t ticks = 2147483647;
 };
@@ -62,6 +65,9 @@ struct body_record {
     bool shown = true;
     int lights = 0;                   ///< the eight optional surfaces' bits
     std::optional<std::int64_t> radius; ///< whole units (none: the mesh's)
+    /// Where a pilot's eye is in it, from its centre along its own axes (right, ahead, up), in
+    /// whole units (none: the cockpit layout's eye for the player's ship, its centre for others).
+    std::optional<std::array<std::int64_t, 3>> eye;
     friend bool operator==(const body_record&, const body_record&) = default;
 };
 
@@ -79,6 +85,53 @@ struct camera_record {
     friend bool operator==(const camera_record&, const camera_record&) = default;
 };
 
+/// A pilot's view out of a body of the set (a cockpit): the body is not drawn, and what it looks
+/// out at is, through the cockpit's picture and instruments as its `hud` says.
+struct cockpit_record {
+    std::string id;
+    std::string of; ///< the body looked out of
+    /// Its cockpit: the game's own (`layouts/cockpit.json` and the cockpit's picture), one of the
+    /// pack's `layouts/cockpits/<name>.json` (with `picture`, a picture of `pictures/`), or none:
+    /// the plain view.
+    enum class layout_kind { none, ship, named };
+    layout_kind layout = layout_kind::none;
+    std::string layout_name; ///< `named`'s
+    std::string picture;     ///< `named`'s (empty: a panel all black)
+    /// What is over the view: the layout's picture and instruments, the plain view's sight and
+    /// lines, or nothing (the view fills the picture). None: `layout` with a layout, `none`
+    /// without.
+    enum class hud_kind { layout, plain, none };
+    std::optional<hud_kind> hud;
+    int window = -1; ///< a window of the layout's `windows` the view looks out of (-1: the eye)
+    int fov = 0;     ///< degrees across, 20 to 120 (0: the layout's focal length)
+    /// The ship the panel's lights, bars and dials show: a copy of the player's as it is, or a new
+    /// one's fitting.
+    bool new_ship = false;
+    /// The `hud` it is shown with.
+    hud_kind shown_hud() const {
+        return hud ? *hud : layout == layout_kind::none ? hud_kind::none : hud_kind::layout;
+    }
+    friend bool operator==(const cockpit_record&, const cockpit_record&) = default;
+};
+
+/// What a cockpit's instruments show, as the script sets them (nothing reads the game's ship but
+/// the panel's lights, bars and dials, from the cockpit's `ship`).
+struct cockpit_readings {
+    int speed = 0;               ///< the speed slider's, in its units
+    std::optional<int> throttle; ///< a slider's throttle tick (none: no tick)
+    std::optional<int> hull;     ///< per cent: the bars of the hull (none: the ship's)
+    std::optional<std::array<int, 2>> shields; ///< per cent, before and behind (none: the ship's)
+    int fuel = 500;                            ///< 500 a full tank
+    int missiles = 0;                          ///< carried
+    int gun_wait = 0;                          ///< the gun's meter
+    std::string target;  ///< a body of the scene marked as the chosen target (empty: none)
+    std::string message; ///< the line under the view
+    /// The layout's lamps in order, each lit or not (none given: as a fight has them, the lamp of
+    /// the window looked out of).
+    std::optional<std::vector<bool>> lamps;
+    friend bool operator==(const cockpit_readings&, const cockpit_readings&) = default;
+};
+
 /// A whole set file.
 struct set_record {
     int format = 1;
@@ -89,6 +142,7 @@ struct set_record {
     std::string palette_species; ///< (empty: the first species body's)
     std::vector<body_record> bodies;
     std::vector<camera_record> cameras; ///< in the file's order
+    std::vector<cockpit_record> cockpits; ///< in the file's order
     std::map<std::string, std::vector<std::array<std::int64_t, 3>>, std::less<>> paths;
     friend bool operator==(const set_record&, const set_record&) = default;
 };
@@ -104,8 +158,9 @@ std::string set_path(std::string_view name);
 /// Refused: text that is not JSON, keys it does not know, values of the wrong kind or out of
 /// range, an id given twice or not a name, a body's model that is not `<set>:<mesh>`, a camera
 /// measured from, framing or aimed at a body the set has not (or wrong as `camera_problem` says),
-/// and a file past a technical ceiling (said as such). What later versions add (a star system,
-/// cockpit views, boxes) is refused with a word that it is not read yet.
+/// a cockpit of a body the set has not, and a file past a technical ceiling (said as such). What
+/// later versions add (a star system, a craft's cockpit, boxes) is refused with a word that it is
+/// not read yet.
 core::result<set_record> read_set(std::string_view text, const std::string& file);
 
 /// A body's record from a table of the same keys (the script's `s.spawn`), with `where` for the
@@ -115,6 +170,11 @@ core::result<body_record> read_body(const nlohmann::json& one, const std::string
 /// A camera's record (the script's `s.new_camera`), `id` given.
 core::result<camera_record> read_camera(const nlohmann::json& one, const std::string& id,
                                         const std::string& where);
+
+/// A cockpit's record (the script's `s.new_cockpit`), `id` given; the body it is of is checked by
+/// the caller.
+core::result<cockpit_record> read_cockpit(const nlohmann::json& one, const std::string& id,
+                                          const std::string& where);
 
 /// What is wrong with a camera as a whole, its view known (empty: nothing): a chase or a flyby
 /// with no body to follow, a frame of a ship and a target without both, a target that is the body

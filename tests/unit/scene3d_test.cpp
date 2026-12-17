@@ -15,9 +15,12 @@
 #include "games/common/scene3d/scene3d_track.h"
 #include "games/common/scene3d/scene3d_world.h"
 #include "games/common/screens/cinematic_camera.h"
+#include "games/common/screens/fight_view_wide.h"
 #include "render/indexed_renderer.h"
 #include "wide_fight_toys.h"
 
+#include <algorithm>
+#include <array>
 #include <functional>
 #include <gtest/gtest.h>
 #include <string>
@@ -92,7 +95,42 @@ TEST(scene3d_set, refuses_what_is_wrong_naming_the_place) {
         {R"({"format": 1, "colour": 3})", "there is nothing called 'colour'"},
         {R"({"format": 1, "timeline": []})", "'timeline' is the script's to say"},
         {R"({"format": 1, "system": {"at": "here"}})", "'system' is not read yet"},
-        {R"({"format": 1, "cockpits": {}})", "'cockpits' is not read yet"},
+        {R"({"format": 1, "boxes": {}})", "'boxes' is not read yet"},
+        {R"({"format": 1, "cockpits": {"c": {"layout": "ship"}}})", "cockpits.c: 'of' is needed"},
+        {R"({"format": 1, "cockpits": {"c": {"of": "none"}}})",
+         "cockpits.c: 'of' names \"none\", which is no body of the set"},
+        {R"({"format": 1, "bodies": [{"id": "a", "model": "s:1"}],
+             "cockpits": {"c": {"of": "a", "layout": "craft"}}})",
+         "cockpits.c: 'layout' \"craft\" is not read yet"},
+        {R"({"format": 1, "bodies": [{"id": "a", "model": "s:1"}],
+             "cockpits": {"c": {"of": "a", "layout": "Big"}}})",
+         "'layout' must be \"ship\""},
+        {R"({"format": 1, "bodies": [{"id": "a", "model": "s:1"}],
+             "cockpits": {"c": {"of": "a", "hud": "layout"}}})",
+         "'hud' \"layout\" is the instruments of a layout, which the cockpit has not"},
+        {R"({"format": 1, "bodies": [{"id": "a", "model": "s:1"}],
+             "cockpits": {"c": {"of": "a", "layout": "ship", "hud": "some"}}})",
+         "'hud' must be \"layout\", \"plain\" or \"none\""},
+        {R"({"format": 1, "bodies": [{"id": "a", "model": "s:1"}],
+             "cockpits": {"c": {"of": "a", "window": 1}}})",
+         "'window' is a window of a layout, which the cockpit has not"},
+        {R"({"format": 1, "bodies": [{"id": "a", "model": "s:1"}],
+             "cockpits": {"c": {"of": "a", "layout": "ship", "window": 8}}})",
+         "'window' must be a whole number from 0 to 7"},
+        {R"({"format": 1, "bodies": [{"id": "a", "model": "s:1"}],
+             "cockpits": {"c": {"of": "a", "layout": "ship", "picture": "p"}}})",
+         "'picture' is the picture of a layout of layouts/cockpits/"},
+        {R"({"format": 1, "bodies": [{"id": "a", "model": "s:1"}],
+             "cockpits": {"c": {"of": "a", "fov": 10}}})",
+         "'fov' must be a whole number from 20 to 120"},
+        {R"({"format": 1, "bodies": [{"id": "a", "model": "s:1"}],
+             "cockpits": {"c": {"of": "a", "ship": "old"}}})",
+         "'ship' must be \"current\""},
+        {R"({"format": 1, "bodies": [{"id": "a", "model": "s:1"}],
+             "cockpits": {"c": {"of": "a", "eye": [0, 0, 0]}}})",
+         "cockpits.c: there is nothing called 'eye'"},
+        {R"({"format": 1, "bodies": [{"id": "a", "model": "s:1", "eye": [0, 1]}]})",
+         "bodies[0]: 'eye' must be three whole numbers"},
         {R"({"format": 1, "bodies": [{"id": "Tug", "model": "ships:1"}]})",
          "bodies[0]: 'id' must be a name"},
         {R"({"format": 1, "bodies": [{"id": "tug", "model": "ships"}]})",
@@ -144,6 +182,57 @@ TEST(scene3d_set, refuses_what_is_wrong_naming_the_place) {
             << text << "\n" << read.error().message;
         EXPECT_TRUE(read.error().message.starts_with("s.json: ")) << read.error().message;
     }
+}
+
+TEST(scene3d_set, reads_cockpits_in_their_order_and_a_bodys_eye) {
+    const auto read = read_set(R"({
+      "format": 1,
+      "bodies": [
+        {"id": "tug", "model": "ships:1", "owner": "player", "eye": [0, 400, -100]},
+        {"id": "guard", "model": "ships:2"}
+      ],
+      "cockpits": {
+        "seat": {"of": "tug", "layout": "ship", "window": 2, "fov": 70, "ship": "new"},
+        "clean": {"of": "tug", "layout": "ship", "hud": "none"},
+        "raider": {"of": "guard", "layout": "raider", "picture": "raider_cockpit", "hud": "plain"},
+        "bare": {"of": "guard"}
+      }
+    })",
+                               "s.json");
+    ASSERT_TRUE(read) << read.error().message;
+    EXPECT_EQ(read->bodies[0].eye, (std::array<std::int64_t, 3>{0, 400, -100}));
+    EXPECT_FALSE(read->bodies[1].eye);
+    ASSERT_EQ(read->cockpits.size(), 4u);
+    using layout = cockpit_record::layout_kind;
+    using hud = cockpit_record::hud_kind;
+    const auto& seat = read->cockpits[0];
+    EXPECT_EQ(seat.id, "seat");
+    EXPECT_EQ(seat.of, "tug");
+    EXPECT_EQ(seat.layout, layout::ship);
+    EXPECT_EQ(seat.window, 2);
+    EXPECT_EQ(seat.fov, 70);
+    EXPECT_TRUE(seat.new_ship);
+    EXPECT_EQ(seat.shown_hud(), hud::layout) << "a layout's instruments, where it has one";
+    EXPECT_EQ(read->cockpits[1].shown_hud(), hud::none);
+    const auto& raider = read->cockpits[2];
+    EXPECT_EQ(raider.layout, layout::named);
+    EXPECT_EQ(raider.layout_name, "raider");
+    EXPECT_EQ(raider.picture, "raider_cockpit");
+    EXPECT_EQ(raider.shown_hud(), hud::plain);
+    const auto& bare = read->cockpits[3];
+    EXPECT_EQ(bare.layout, layout::none);
+    EXPECT_EQ(bare.window, -1);
+    EXPECT_EQ(bare.fov, 0);
+    EXPECT_FALSE(bare.new_ship);
+    EXPECT_EQ(bare.shown_hud(), hud::none) << "nothing over the view, where it has no layout";
+    // The script's own: the same keys, its body checked by the scene.
+    const auto made = read_cockpit(nlohmann::json::parse(R"({"of": "x", "hud": "plain"})"), "mine",
+                                   "s.new_cockpit");
+    ASSERT_TRUE(made) << made.error().message;
+    EXPECT_EQ(made->id, "mine");
+    EXPECT_EQ(made->shown_hud(), hud::plain);
+    EXPECT_FALSE(read_cockpit(nlohmann::json::parse(R"({"of": "x", "hud": "layout"})"), "mine",
+                              "s.new_cockpit"));
 }
 
 TEST(scene3d_set, refuses_objects_too_deep_inside_each_other_without_reading_them) {
@@ -908,6 +997,160 @@ TEST(scene3d_camera, a_hull_is_its_models_boxes_where_the_game_gives_them) {
     EXPECT_TRUE(camera_snapshot_of(c, w, 0, 0, hulls).hulls.empty());
 }
 
+// ---- the cockpits -------------------------------------------------------------------------------
+
+/// A set of a tug (the player's ship, turned to the right) and a guard ahead of it, with a view out
+/// of each.
+constexpr const char* cockpit_set = R"({
+  "format": 1,
+  "bodies": [
+    {"id": "tug", "model": "ships:1", "kind": "ship", "owner": "player", "at": [0, -4000, 0],
+     "turn": [90, 0, 0]},
+    {"id": "guard", "model": "ships:1", "kind": "ship", "owner": "warden", "at": [3000, -4000, 0],
+     "turn": [-90, 0, 0], "eye": [0, 200, 40]}
+  ],
+  "cameras": {"wide": {"at": [0, -9000, 1000], "look_at": [0, -4000, 0]}},
+  "cockpits": {
+    "seat": {"of": "tug", "layout": "ship"},
+    "aft": {"of": "tug", "layout": "ship", "window": 1, "hud": "none"},
+    "guard": {"of": "guard", "hud": "plain"}
+  }
+})";
+
+/// A scene whose game's cockpit has its eye 300 ahead of the centre and 60 up, and a window that
+/// looks back from 100 behind it.
+struct cockpit_fixture {
+    toys::rig rig;
+    director d{[this] {
+        director_setup s;
+        s.env = rig.env();
+        s.models = any_model();
+        s.look_of_cockpit = [](const cockpit_record& c) -> starspeed::core::result<cockpit_look> {
+            if (c.layout == cockpit_record::layout_kind::named)
+                return starspeed::core::fail(starspeed::core::errc::not_found,
+                                             "the game has no layouts/cockpits/" + c.layout_name +
+                                                 ".json");
+            cockpit_look look;
+            look.eye = {0, 300, 60};
+            if (c.window == 1)
+                look.window = wide::view_window{{0, -100, 0}, 32768, 0, 0};
+            return look;
+        };
+        return s;
+    }()};
+    cockpit_fixture() { EXPECT_TRUE(d.take_set(*read_set(cockpit_set, "s.json"))); }
+    /// Whether the body `id` is among what the view out of `eye` sees.
+    bool sees(int eye, const char* id) {
+        const auto seen = screens::look_from_wide(d.bodies().fight(), eye, false, {}, false);
+        const int slot = d.bodies().slot_of(id);
+        return std::ranges::any_of(seen, [slot](const auto& s) { return s.index == slot; });
+    }
+};
+
+TEST(scene3d_cockpit, looks_out_of_its_bodys_eye_and_the_body_itself_is_not_seen) {
+    cockpit_fixture f;
+    auto& d = f.d;
+    const int tug = d.bodies().slot_of("tug"), guard = d.bodies().slot_of("guard");
+    ASSERT_EQ(tug, 0);
+    d.view_cockpit(d.cockpit_of("seat"));
+    d.settle();
+    EXPECT_EQ(d.viewing_cockpit(), d.cockpit_of("seat"));
+    EXPECT_EQ(d.cockpit_body(), tug);
+    EXPECT_EQ(d.shown_hud(), cockpit_record::hud_kind::layout);
+    // The layout's eye of the player's ship, turned with it: 300 ahead is 300 to the world's
+    // right, as the tug faces.
+    const auto at = d.bodies().at(tug);
+    EXPECT_NEAR(d.eye().at.x - at.x, 300 * 256, 256);
+    EXPECT_NEAR(d.eye().at.y - at.y, 0, 256);
+    EXPECT_NEAR(d.eye().at.z - at.z, 60 * 256, 256);
+    EXPECT_EQ(d.eye().facing, d.bodies().facing(tug));
+    EXPECT_FALSE(f.sees(tug, "tug"));
+    EXPECT_TRUE(f.sees(tug, "guard"));
+    // Out of the guard (its own eye, given in the set), the tug is seen and the guard is not.
+    d.view_cockpit(d.cockpit_of("guard"));
+    d.advance();
+    d.settle();
+    EXPECT_EQ(d.cockpit_body(), guard);
+    EXPECT_EQ(d.shown_hud(), cockpit_record::hud_kind::plain);
+    const auto from = d.bodies().at(guard);
+    EXPECT_NEAR(d.eye().at.x - from.x, -200 * 256, 256);
+    EXPECT_NEAR(d.eye().at.z - from.z, 40 * 256, 256);
+    EXPECT_TRUE(f.sees(guard, "tug"));
+    EXPECT_FALSE(f.sees(guard, "guard"));
+    // A window: its place, and the way it looks, turned from the nose (back, here).
+    d.view_cockpit(d.cockpit_of("aft"));
+    d.advance();
+    d.settle();
+    EXPECT_NEAR(d.eye().at.x - at.x, -100 * 256, 256);
+    EXPECT_NE(d.eye().facing, d.bodies().facing(tug));
+    EXPECT_EQ(d.shown_hud(), cockpit_record::hud_kind::none);
+    // (A shot's `hud` in place of the cockpit's own.)
+    d.view_cockpit(d.cockpit_of("aft"), cockpit_record::hud_kind::plain);
+    EXPECT_EQ(d.shown_hud(), cockpit_record::hud_kind::plain);
+}
+
+TEST(scene3d_cockpit, a_cut_from_a_cockpit_to_a_camera_and_back_shows_each_at_its_tick) {
+    cockpit_fixture f;
+    auto& d = f.d;
+    std::vector<starspeed::games::combat::wide::vec> eyes;
+    for (int t = 0; t < 13; ++t) {
+        if (t == 10)
+            d.view_cockpit(d.cockpit_of("seat"));
+        if (t == 11)
+            d.view(d.camera_of("wide"), 30); // (a blend from a cockpit is a cut)
+        if (t == 12)
+            d.view_cockpit(d.cockpit_of("guard"));
+        d.settle();
+        if (t >= 10)
+            eyes.push_back(d.eye().at);
+        if (t == 11) {
+            EXPECT_EQ(d.viewing_cockpit(), -1);
+            EXPECT_FALSE(d.blending());
+            EXPECT_EQ(d.cockpit_body(), -1);
+        }
+        d.advance();
+    }
+    ASSERT_EQ(eyes.size(), 3u);
+    EXPECT_NE(eyes[0], eyes[1]);
+    EXPECT_NE(eyes[1], eyes[2]);
+    EXPECT_NE(eyes[0], eyes[2]);
+}
+
+TEST(scene3d_cockpit, refuses_a_cockpit_the_scene_or_the_game_cannot_show) {
+    cockpit_fixture f;
+    auto& d = f.d;
+    cockpit_record c;
+    c.id = "seat";
+    c.of = "tug";
+    EXPECT_NE(d.add_cockpit(c).error().message.find("there is a cockpit \"seat\" already"),
+              std::string::npos);
+    c.id = "other";
+    c.of = "nobody";
+    EXPECT_NE(d.add_cockpit(c).error().message.find("'of' names \"nobody\", which is no body"),
+              std::string::npos);
+    c.of = "tug";
+    c.layout = cockpit_record::layout_kind::named;
+    c.layout_name = "raider";
+    EXPECT_EQ(d.add_cockpit(c).error().message,
+              "the cockpit \"other\": the game has no layouts/cockpits/raider.json");
+    // A game that shows no cockpit layouts shows the plain view and the view alone.
+    scene_fixture plain;
+    ASSERT_TRUE(plain.d.take_set(*read_set(R"({"format": 1,
+        "bodies": [{"id": "tug", "model": "ships:1", "owner": "player"}]})",
+                                           "s.json")));
+    c.layout = cockpit_record::layout_kind::ship;
+    EXPECT_FALSE(plain.d.add_cockpit(c));
+    c.layout = cockpit_record::layout_kind::none;
+    EXPECT_TRUE(plain.d.add_cockpit(c));
+    // Its readings stay until they are set again.
+    cockpit_readings r;
+    r.speed = 30;
+    r.target = "tug";
+    plain.d.set_readings(0, r);
+    EXPECT_EQ(*plain.d.readings(0), r);
+    EXPECT_EQ(plain.d.readings(1), nullptr);
+}
+
 // ---- the screen -------------------------------------------------------------------------------
 
 /// A script of C++'s: each tick it may do something, and it waits a tick.
@@ -953,6 +1196,9 @@ struct screen_fixture {
     std::shared_ptr<scripted> script = std::make_shared<scripted>();
     std::unique_ptr<screen> shown;
     std::vector<std::string> told;
+    /// What a test adds to the scene's setup and to the screen's assets.
+    std::function<void(director_setup&)> more_setup;
+    std::function<void(screen::assets&)> more_assets;
 
     screen_fixture() {
         const std::vector<std::int16_t> samples{100, 100, 100, 100};
@@ -969,6 +1215,8 @@ struct screen_fixture {
         setup.env = rig.env();
         setup.models = any_model();
         setup.cue_loops = [](std::string_view cue) { return cue == "effect.hum"; };
+        if (more_setup)
+            more_setup(setup);
         a.scene = std::make_unique<director>(std::move(setup));
         a.script = script;
         a.models = std::make_shared<model_table>(model_table::source{});
@@ -976,6 +1224,8 @@ struct screen_fixture {
         a.trig = std::make_shared<starspeed::games::space3d::trig>(rig.trig);
         a.began = [this] { told.push_back("began"); };
         a.ended = [this](bool skipped) { told.push_back(skipped ? "skipped" : "ended"); };
+        if (more_assets)
+            more_assets(a);
         shown = std::make_unique<screen>(std::move(a));
     }
     starspeed::games::ui::screen_action::kind tick() {
@@ -1075,6 +1325,69 @@ TEST(scene3d_screen, a_scene_that_ends_or_goes_with_a_game_left_stops_its_sounds
     std::vector<std::int16_t> out(2 * 400);
     f.mixed.render(out, 1000);
     EXPECT_EQ(f.mixed.effects_playing(), 0);
+}
+
+TEST(scene3d_screen, a_cockpit_shows_its_panel_its_plain_lines_or_its_view_alone) {
+    screen_fixture f;
+    const auto picture = starspeed::test::pattern(320, 200, 7);
+    f.more_setup = [](director_setup& s) {
+        s.look_of_cockpit = [](const cockpit_record&) -> starspeed::core::result<cockpit_look> {
+            return cockpit_look{};
+        };
+    };
+    f.more_assets = [&](screen::assets& a) {
+        a.cockpit.panel = [&](const cockpit_record&)
+            -> starspeed::core::result<starspeed::games::screens::cockpit_panel::assets> {
+            starspeed::games::screens::cockpit_panel::assets art;
+            art.picture = picture;
+            return art;
+        };
+    };
+    std::string shot;
+    f.script->each = [&](director& d) {
+        if (d.tick() == 0) {
+            EXPECT_TRUE(d.bodies().add(body("tug", "player"), d.setup().models, 0));
+            cockpit_record c;
+            c.of = "tug";
+            c.id = "seat", c.layout = cockpit_record::layout_kind::ship;
+            EXPECT_TRUE(d.add_cockpit(c));
+            c.id = "clean", c.hud = cockpit_record::hud_kind::none;
+            EXPECT_TRUE(d.add_cockpit(c));
+            c.id = "bare", c.layout = cockpit_record::layout_kind::none,
+            c.hud = cockpit_record::hud_kind::plain;
+            EXPECT_TRUE(d.add_cockpit(c));
+            cockpit_readings r;
+            r.speed = 33;
+            r.message = "READY";
+            d.set_readings(d.cockpit_of("bare"), r);
+        }
+        d.view_cockpit(d.cockpit_of(shot));
+        return true;
+    };
+    f.make();
+    const auto shown_as = [&](const char* id) {
+        shot = id;
+        f.tick();
+        f.shown->draw(f.ctx);
+        // Under the view: how much of it is the panel's picture, and how much the plain view's
+        // lettering (the layout's message colour).
+        int panel = 0, lettering = 0;
+        for (int y = 120; y < 200; ++y)
+            for (int x = 0; x < 320; ++x) {
+                const auto at = f.r.get_pixel({}, x, y);
+                panel += at == picture->pixels[static_cast<std::size_t>(y * 320 + x)];
+                lettering +=
+                    y >= 150 &&
+                    at == starspeed::games::screens::original_cockpit_layout().message.colour;
+            }
+        return std::pair{panel, lettering};
+    };
+    const auto seat = shown_as("seat"), clean = shown_as("clean"), bare = shown_as("bare");
+    EXPECT_GT(seat.first, 320 * 80 / 2) << "the panel under the view";
+    EXPECT_LT(clean.first, 320 * 80 / 20) << "no pixel of the panel: the view fills the picture";
+    EXPECT_EQ(clean.second, 0);
+    EXPECT_GT(bare.second, 0) << "the plain view's lines";
+    EXPECT_LT(bare.first, 320 * 80 / 20);
 }
 
 } // namespace

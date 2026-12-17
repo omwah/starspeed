@@ -2663,10 +2663,89 @@ TEST_F(lua_mods, a_scene_makes_cameras_that_move_blends_between_them_and_shakes_
     };
     EXPECT_TRUE(said("blend", "'blend' must be a whole number from 0")) << log_.front();
     EXPECT_TRUE(said("ease", "'ease' must be"));
-    EXPECT_TRUE(said("hud", "'hud' is not read yet"));
+    EXPECT_TRUE(said("hud", "'hud' is a cockpit's: a camera has none"));
     EXPECT_TRUE(said("shake", "a whole number from 0 to 256"));
     EXPECT_TRUE(said("chase", "a \"chase\" camera follows a body: it needs 'of'"));
     EXPECT_TRUE(said("look", "'look' names \"nobody\", which is no body of the scene"));
+}
+
+TEST_F(lua_mods, a_scene_cuts_to_cockpits_and_sets_what_their_instruments_show) {
+    ASSERT_TRUE(load_experimental(R"(
+        local ss = starspeed
+        ss.scene3d("seats", { set = false }, function(s)
+            local tug = s.spawn({ id = "tug", model = "ships:tug", owner = "player", eye = { 0, 300, 50 } })
+            local guard = s.spawn({ id = "guard", model = "ships:hammer", owner = "warden", at = { 0, 4000, 0 } })
+            local seat = s.new_cockpit({ id = "seat", of = tug, hud = "plain" })
+            local back = s.new_cockpit({ id = "back", of = "guard" })
+            print("same", s.cockpit("seat").id)
+            s.readings(seat, { speed = 40, throttle = 20, hull = 85, shields = { 70, 40 },
+                               fuel = 300, missiles = 4, target = guard, message = "AHEAD",
+                               lamps = { true, false } })
+            s.readings(seat, { speed = 41 })
+            s.view(seat)
+            s.wait(5)
+            s.view(back, { hud = "plain" })
+            print("blend", pcall(s.view, seat, { blend = 10 }))
+            print("ease", pcall(s.view, seat, { ease = "out" }))
+            print("layout", pcall(s.view, seat, { hud = "layout" }))
+            print("of", pcall(s.new_cockpit, { id = "lost", of = "nobody" }))
+            print("ship", pcall(s.new_cockpit, { id = "big", of = tug, layout = "ship" }))
+            print("twice", pcall(s.new_cockpit, { id = "seat", of = tug }))
+            print("hull", pcall(s.readings, seat, { hull = 101 }))
+            print("shields", pcall(s.readings, seat, { shields = { 1 } }))
+            print("target", pcall(s.readings, seat, { target = "nobody" }))
+            print("lamps", pcall(s.readings, seat, { lamps = { 1 } }))
+            print("key", pcall(s.readings, seat, { colour = 3 }))
+            print("camera", pcall(s.readings, tug, { speed = 1 }))
+            print("none", pcall(s.cockpit, "nothing"))
+            s.wait(5)
+        end))"));
+    scene_run run(*loader_, "seats");
+    ASSERT_TRUE(run.script);
+    ASSERT_FALSE(run.run(5));
+    auto& d = *run.scene;
+    const int seat = d.cockpit_of("seat");
+    ASSERT_GE(seat, 0);
+    EXPECT_EQ(d.viewing_cockpit(), seat);
+    EXPECT_EQ(d.cockpit_body(), d.bodies().slot_of("tug"));
+    EXPECT_EQ(d.shown_hud(), starspeed::games::scene3d::cockpit_record::hud_kind::plain);
+    // (Each call changes what it gives, and keeps the rest.)
+    const auto& r = *d.readings(seat);
+    EXPECT_EQ(r.speed, 41);
+    EXPECT_EQ(r.throttle, 20);
+    EXPECT_EQ(r.hull, 85);
+    EXPECT_EQ(r.shields, (std::array<int, 2>{70, 40}));
+    EXPECT_EQ(r.fuel, 300);
+    EXPECT_EQ(r.missiles, 4);
+    EXPECT_EQ(r.target, "guard");
+    EXPECT_EQ(r.message, "AHEAD");
+    EXPECT_EQ(r.lamps, (std::vector<bool>{true, false}));
+    // (The tug's own eye, 300 ahead of its middle.)
+    EXPECT_EQ(d.eye().at.y - d.bodies().at(d.bodies().slot_of("tug")).y, 300 * 256);
+    ASSERT_TRUE(run.run(20));
+    EXPECT_EQ(run.last, starspeed::games::scene3d::scene_script::state::finished);
+    EXPECT_EQ(d.viewing_cockpit(), d.cockpit_of("back"));
+    EXPECT_EQ(d.shown_hud(), starspeed::games::scene3d::cockpit_record::hud_kind::plain);
+    const auto said = [&](const std::string& head, const std::string& words) {
+        return std::ranges::any_of(log_, [&](const std::string& line) {
+            return line.starts_with("m: " + head + "\tfalse") &&
+                   line.find(words) != std::string::npos;
+        });
+    };
+    EXPECT_TRUE(std::ranges::find(log_, "m: same\tseat") != log_.end());
+    EXPECT_TRUE(said("blend", "a cockpit is cut to")) << log_.front();
+    EXPECT_TRUE(said("ease", "a cockpit is cut to"));
+    EXPECT_TRUE(said("layout", "which the cockpit \"seat\" has not"));
+    EXPECT_TRUE(said("of", "'of' names \"nobody\", which is no body of the scene"));
+    EXPECT_TRUE(said("ship", "the game shows no cockpit layouts"));
+    EXPECT_TRUE(said("twice", "there is a cockpit \"seat\" already"));
+    EXPECT_TRUE(said("hull", "'hull' must be a whole number from 0 to 100"));
+    EXPECT_TRUE(said("shields", "'shields' must be two whole numbers"));
+    EXPECT_TRUE(said("target", "'target' names \"nobody\""));
+    EXPECT_TRUE(said("lamps", "each of 'lamps' must be true or false"));
+    EXPECT_TRUE(said("key", "there is nothing called 'colour'"));
+    EXPECT_TRUE(said("camera", "a cockpit is wanted"));
+    EXPECT_TRUE(said("none", "the scene has no cockpit \"nothing\""));
 }
 
 TEST_F(lua_mods, end_a_scene_at_an_error_and_leave_the_mod_on) {
@@ -2825,7 +2904,7 @@ TEST_F(lua_mods, use_handles_of_their_own_scene_only_and_refuse_bad_arguments_wi
     EXPECT_NE(log_[1].find("'colour' must be a whole number from 0 to 255"), std::string::npos);
     EXPECT_NE(log_[2].find("there is nothing called 'words'"), std::string::npos);
     EXPECT_NE(log_[3].find("'model' must be"), std::string::npos) << log_[3];
-    EXPECT_NE(log_[4].find("a camera is wanted"), std::string::npos) << log_[4];
+    EXPECT_NE(log_[4].find("a camera or a cockpit is wanted"), std::string::npos) << log_[4];
     // (A sound the game has not plays nothing: the log says so, once.)
     EXPECT_NE(log_[5].find("no sound called 'no.such.cue'"), std::string::npos) << log_[5];
     ASSERT_EQ(log_.size(), 7u);

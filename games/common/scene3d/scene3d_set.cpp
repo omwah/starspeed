@@ -58,7 +58,7 @@ public:
     bool body(const json& one, body_record& b, const std::string& where) {
         if (!one.is_object())
             return in_.fail(where, "a body is an object");
-        for (const std::string_view later : {"species", "eye", "launch_type"})
+        for (const std::string_view later : {"species", "launch_type"})
             if (one.contains(later))
                 return in_.fail(where, quoted(later) + " " + std::string(not_yet));
         if (!in_.keys(one, {"id", "model", "kind", "owner", "radius", "at", "turn", "shown",
@@ -119,8 +119,82 @@ public:
                                        "to 360 (heading, pitch, roll)");
             b.turn = {(*turn)[0].get<int>(), (*turn)[1].get<int>(), (*turn)[2].get<int>()};
         }
+        if (const auto eye = one.find("eye"); eye != one.end()) {
+            std::array<std::int64_t, 3> at{};
+            if (!place(*eye, at, where, "eye"))
+                return false;
+            b.eye = at;
+        }
         return in_.flag(one, "shown", b.shown, where) &&
                in_.number(one, "lights", 0, 255, b.lights, where);
+    }
+
+    /// A cockpit: its body is a name, and one of the set's where they are known.
+    bool cockpit(const json& one, cockpit_record& c, const std::string& where,
+                 const std::set<std::string, std::less<>>* bodies) {
+        if (!one.is_object())
+            return in_.fail(where, "a cockpit is an object");
+        if (!in_.keys(one, {"of", "layout", "picture", "hud", "window", "fov", "ship"}, where))
+            return false;
+        const auto of = one.find("of");
+        if (of == one.end())
+            return in_.fail(where, "'of' is needed (the body looked out of)");
+        if (!name(*of, c.of, where, "'of'"))
+            return false;
+        if (bodies && !bodies->contains(c.of))
+            return in_.fail(where, "'of' names \"" + c.of + "\", which is no body of the set");
+        if (const auto layout = one.find("layout"); layout != one.end()) {
+            const std::string named = layout->is_string() ? layout->get<std::string>() : "";
+            if (named == "ship") {
+                c.layout = cockpit_record::layout_kind::ship;
+            } else if (named == "craft") {
+                return in_.fail(where, "'layout' \"craft\" " + std::string(not_yet));
+            } else if (scene_name(named)) {
+                c.layout = cockpit_record::layout_kind::named;
+                c.layout_name = named;
+            } else {
+                return in_.fail(where, "'layout' must be \"ship\" (the game's cockpit) or the "
+                                       "name of a layout of layouts/cockpits/");
+            }
+        }
+        if (const auto picture = one.find("picture"); picture != one.end()) {
+            if (c.layout != cockpit_record::layout_kind::named)
+                return in_.fail(where, "'picture' is the picture of a layout of "
+                                       "layouts/cockpits/, which the cockpit has not");
+            if (!picture->is_string() || !sequence::plain_name(picture->get<std::string>()))
+                return in_.fail(where, "'picture' must name a picture of pictures/");
+            c.picture = picture->get<std::string>();
+        }
+        if (const auto hud = one.find("hud"); hud != one.end()) {
+            const std::string named = hud->is_string() ? hud->get<std::string>() : "";
+            if (named == "layout")
+                c.hud = cockpit_record::hud_kind::layout;
+            else if (named == "plain")
+                c.hud = cockpit_record::hud_kind::plain;
+            else if (named == "none")
+                c.hud = cockpit_record::hud_kind::none;
+            else
+                return in_.fail(where, "'hud' must be \"layout\", \"plain\" or \"none\"");
+            if (c.hud == cockpit_record::hud_kind::layout &&
+                c.layout == cockpit_record::layout_kind::none)
+                return in_.fail(where, "'hud' \"layout\" is the instruments of a layout, which "
+                                       "the cockpit has not (give 'layout', or 'hud' \"plain\" "
+                                       "or \"none\")");
+        }
+        if (!in_.number(one, "window", 0, 7, c.window, where))
+            return false;
+        if (one.contains("window") && c.layout == cockpit_record::layout_kind::none)
+            return in_.fail(where, "'window' is a window of a layout, which the cockpit has not");
+        if (!in_.number(one, "fov", 20, 120, c.fov, where))
+            return false;
+        if (const auto ship = one.find("ship"); ship != one.end()) {
+            const std::string named = ship->is_string() ? ship->get<std::string>() : "";
+            if (named != "current" && named != "new")
+                return in_.fail(where, "'ship' must be \"current\" (the player's ship as it is) "
+                                       "or \"new\" (a new ship's fitting)");
+            c.new_ship = named == "new";
+        }
+        return true;
     }
 
     /// A body a camera names (`of`, `target`, `look`): a name, and one of the set's where they are
@@ -260,7 +334,7 @@ core::result<set_record> read_set(std::string_view text, const std::string& file
     auto& in = r.in();
     set_record out;
     const auto bad = [&]() -> core::result<set_record> { return std::unexpected(in.error()); };
-    for (const std::string_view later : {"system", "cockpits", "boxes"})
+    for (const std::string_view later : {"system", "boxes"})
         if (doc.is_object() && doc.contains(later)) {
             in.fail("", quoted(later) + " " + std::string(not_yet));
             return bad();
@@ -341,6 +415,26 @@ core::result<set_record> read_set(std::string_view text, const std::string& file
             out.cameras.push_back(std::move(c));
         }
     }
+    if (const auto cockpits = ordered.find("cockpits"); cockpits != ordered.end()) {
+        if (!cockpits->is_object()) {
+            in.fail("", "'cockpits' must be an object of cockpits by their names");
+            return bad();
+        }
+        if (cockpits->size() > ceilings::cockpits) {
+            in.fail("", "more than " + std::to_string(ceilings::cockpits) +
+                            " cockpits (a technical ceiling)");
+            return bad();
+        }
+        for (const auto& [id, value] : cockpits->items()) {
+            const std::string where = "cockpits." + id;
+            cockpit_record c;
+            if (!r.name(json(id), c.id, where, "a cockpit's name"))
+                return bad();
+            if (!r.cockpit(json::parse(value.dump()), c, where, &ids))
+                return bad();
+            out.cockpits.push_back(std::move(c));
+        }
+    }
     if (const auto paths = doc.find("paths"); paths != doc.end()) {
         if (!paths->is_object()) {
             in.fail("", "'paths' must be an object of paths by their names");
@@ -378,6 +472,16 @@ core::result<body_record> read_body(const nlohmann::json& one, const std::string
     if (!r.body(one, b, where))
         return std::unexpected(r.in().error());
     return b;
+}
+
+core::result<cockpit_record> read_cockpit(const nlohmann::json& one, const std::string& id,
+                                          const std::string& where) {
+    set_reader r("s.new_cockpit");
+    cockpit_record c;
+    c.id = id;
+    if (!r.cockpit(one, c, where, nullptr))
+        return std::unexpected(r.in().error());
+    return c;
 }
 
 std::string camera_problem(const camera_record& c) {

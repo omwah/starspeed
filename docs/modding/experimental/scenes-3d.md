@@ -4,13 +4,13 @@ Experimental: a later version may change any of this. A mod that uses it says `e
 `mod.toml` (a pack's own script always does).
 
 A 3D scene is a short piece of film in the game's own 3D world: the game's ship models placed and moved, seen
-through cameras, with words, pictures and a fade over them, and sounds. The program runs the picture, a tick at a
-time, in whole numbers; a script tells the story: what is shown, what moves, and when. A scene is
+through cameras and out of their cockpits, with words, pictures and a fade over them, and sounds. The program runs the
+picture, a tick at a time, in whole numbers; a script tells the story: what is shown, what moves, and when. A scene is
 
 - a **function** of a script's, registered with `starspeed.scene3d`, which runs as a [thread](README.md#threads): it
   waits for ticks or for a body's motion to end, and goes on where it stopped;
-- and, as it likes, a **set file**, `scenes/3d/<name>.json`, with the bodies, cameras and paths it starts with, which
-  can be read and judged without running anything.
+- and, as it likes, a **set file**, `scenes/3d/<name>.json`, with the bodies, cameras, cockpits and paths it starts
+  with, which can be read and judged without running anything.
 
 It plays on a screen of its own, `scene3d.<name>`, over the screen the game is at. The game under it waits as under a
 page: nothing of a fight runs under a scene, and a scene is never played over a fight.
@@ -116,13 +116,53 @@ good in its own scene only.
 |---|---|
 | `s.camera(id)` | the camera of the set called `id` |
 | `s.new_camera{id = name, ...}` | makes a camera with the keys of a camera of the set file, and answers it; `of`, `target` and `look` may be body handles or ids |
-| `s.view(camera)` | cuts to the camera: from this tick on, the picture is its view, and its motion begins afresh (a chase at rest behind its body, a flyby put out ahead of it) |
+| `s.view(camera)` | cuts to the camera (or to a cockpit: [below](#the-cockpits)): from this tick on, the picture is its view, and its motion begins afresh (a chase at rest behind its body, a flyby put out ahead of it) |
 | `s.view(camera, {blend = ticks, ease = e})` | goes from the camera shown to this one over `ticks` ticks instead of cutting: the place in a straight line, the heading, pitch and roll the short way, the field of view evenly, as `ease` says (`"linear"`, `"in"`, `"out"` or `"in_out"`, the default). Both cameras go on moving meanwhile. With no camera shown yet it is a cut; a blend begun during another starts from the picture as it is then; a cut ends a blend |
 | `s.shake(amount, ticks)` | shakes the picture as a blow of `amount` (0 to 256) that dies away evenly over `ticks`; each camera shakes by its own `shake` per cent of it (100 by default). A new shake takes the place of the last |
 
 Until the scene cuts to one, the picture is its set's first camera's (in the file's order), or, with none, a view
-from the world's middle looking ahead. A blend is between outside cameras; cockpit views come in a later version
-(`hud` is not read yet).
+from the world's middle looking ahead. A blend is between outside cameras: from a cockpit, `blend` is a cut.
+
+### The cockpits
+
+A cockpit is a pilot's view out of a body: any body, the player's ship, a craft, a species' ship. The view is from the
+body's eye, along its nose, turning as it turns, and the body itself is not drawn; every other body is. Over the view
+is what the cockpit's `hud` says:
+
+- `"layout"`: the cockpit's layout, as a fight has it: its picture, with the view in its window, and its instruments,
+  driven by the script's readings (below): the speed slider and its throttle tick, the gun's meter, the missiles, the
+  fuel, the bars and the gauges (those of the hull and the shields from the readings, the others from the ship), the
+  lights of the panel (from the ship), the lamps, the sight, the mark on the target (or the bracket, in a layout with
+  no mark of its own), the radar (the scene's bodies, as a fight's radar marks them), the gauges' plates and the line
+  under the view;
+- `"plain"`: the plain view of a fight with no cockpit picture: the view at the top left, its sight, and under it the
+  lines `SPEED n  HULL n%` and the message, in the layout's message colour (the game's cockpit layout's places);
+- `"none"`: the view alone, filling the whole picture.
+
+| Call | What it does |
+|---|---|
+| `s.cockpit(id)` | the cockpit of the set called `id` |
+| `s.new_cockpit{id = name, ...}` | makes a cockpit with the keys of a cockpit of the set file, and answers it; `of` may be a body handle or an id |
+| `s.view(cockpit)`, `s.view(cockpit, {hud = h})` | cuts to the cockpit: from this tick on the picture is its view; `hud` (`"layout"`, `"plain"` or `"none"`) in place of the cockpit's own for this shot. A cockpit is always cut to (`blend` and `ease` are refused) |
+| `s.readings(cockpit, {...})` | what its instruments show, from this tick on; each call changes what it gives and keeps the rest |
+
+The readings, all whole numbers, and nothing of them read from the game's ship:
+
+| Key | Meaning | Before it is given |
+|---|---|---|
+| `speed` | the speed slider's reading, in its units (the layout's `slider.full` at the top) | 0 |
+| `throttle` | where a slider with a throttle tick puts it | no tick |
+| `hull` | per cent: the bars and gauges of the hull | the ship's |
+| `shields` | `{before, behind}`, per cent: the bars and gauges of the shields | the ship's |
+| `fuel` | the tank, 500 full | 500 |
+| `missiles` | carried, as the crosses show them | 0 |
+| `gun_wait` | the gun's meter: what it has still to wait | 0 |
+| `target` | a body (a handle or an id) marked as the chosen target, and boxed on the radar; `false`: none | none |
+| `message` | the line under the view | none |
+| `lamps` | the layout's lamps in order, each `true` or `false`; `false`: as a fight has them (the lamp of the window looked out of) | as a fight has them |
+
+The panel's lights, and the bars and gauges the readings do not give, show the cockpit's `ship`: a copy of the
+player's ship as it is when the scene begins, or a new ship's fitting.
 
 ### Over the picture
 
@@ -211,6 +251,7 @@ as it ends. Both are [experimental](README.md#3d-scenes).
 | `palette_species` | in a game drawn in a palette, the species (by name) whose fleet's colours take entries 192 to 239 | none |
 | `bodies` | the bodies, below | none |
 | `cameras` | the cameras by name, below | none |
+| `cockpits` | the cockpits by name, below | none |
 | `paths` | long lists of places by name (2 or more each), for `b:move{path = name}` | none |
 
 A body:
@@ -226,6 +267,7 @@ A body:
 | `shown` | false: hidden until `b:show()` | true |
 | `lights` | the eight optional surfaces' bits, 0 to 255 | 0 |
 | `radius` | whole units | the mesh's |
+| `eye` | where a pilot's eye is in it, `[x, y, z]` whole units from its centre along its own axes (right, ahead, up) | the cockpit layout's `eye` for the player's ship, its centre for the others |
 
 The player's ship (the first ship whose owner is `"player"`) is body 0, as in a fight; the others are from 2 on.
 
@@ -262,11 +304,36 @@ the scene's ships and craft that are shown, as a view is in a fight: their model
 the body's radius; a camera of the world has no body to keep in sight and is not moved. A camera is refused, naming
 it, where it names a body the scene has not, a view `layouts/cinematic.json` has not, or for any of the above.
 
+A cockpit:
+
+```json
+"cockpits": {
+  "seat":   {"of": "tug", "layout": "ship"},
+  "aft":    {"of": "tug", "layout": "ship", "window": 2, "hud": "none"},
+  "raider": {"of": "raider1", "layout": "raider", "picture": "raider_cockpit"},
+  "bare":   {"of": "raider2", "hud": "plain"}
+}
+```
+
+| Key | Meaning | Default |
+|---|---|---|
+| `of` | the body looked out of | needed |
+| `layout` | `"ship"`: the game's cockpit (`layouts/cockpit.json` and its cockpit picture); a name: the pack's `layouts/cockpits/<name>.json`, a file of the [cockpit layout](layouts-cockpit.md)'s keys, laid out in the same space as the game's cockpit; left out: none | none |
+| `picture` | with a named layout: its picture, a picture of `pictures/` the size of the layout's space | none (the panel is black) |
+| `hud` | `"layout"` (with a layout only), `"plain"` or `"none"`, as above | `"layout"` with a layout, `"none"` without |
+| `window` | with a layout: one of its `windows` (0 to 7) to look out of, from its place and turned its way | the eye |
+| `fov` | the view's field across, 20 to 120 degrees | the layout's focal length (the game's, without a layout) |
+| `ship` | what the panel's lights, bars and gauges show: `"current"`, a copy of the player's ship, or `"new"`, a new ship's fitting | `"current"` |
+
+A cockpit is refused, naming it, where it is of a body the scene has not, where the game has no cockpit picture (for
+`"ship"`) or no such layout file or picture, where the layout's space or the picture's size is not the game's cockpit's,
+or where the layout has no such window.
+
 Each body's model is looked for when the scene begins (a set or a mesh the game does not have stops the scene from
 being played, and the error stream says which). The file is refused, naming the place, for anything it does not know
 or that is out of range. What later versions read is refused with words that say it is not read yet: `system` (a
-scene set in a star system, and its bodies, `sys.*`, named by a camera), `cockpits` (a pilot's view), `boxes` (words
-and choices), a body's `kind` `"scenery"` or `"sky"`, `species`, `eye` or `launch_type`. What is the script's to say
+scene set in a star system, and its bodies, `sys.*`, named by a camera), `boxes` (words and choices), a body's `kind`
+`"scenery"` or `"sky"`, `species` or `launch_type`, and a cockpit's `layout` `"craft"` (a craft's own panel). What is the script's to say
 (`timeline`, `choices`, `on_skip`, `length`, `skip`, `music`, `music_after`) is refused too.
 
 ## No limits but technical ceilings
@@ -285,6 +352,8 @@ or script cannot run the program out of memory or out of its numbers' range; eac
 | captions, pictures and rectangles up at once | 4096 |
 | sounds that loop playing at once | 4096 (a sound whose cue loops counts until it is stopped or the scene ends; one that does not loop ends by itself and is not counted, nor is a name with no sound: told from the game's `cues.json`, the same with the sound off) |
 | cameras of one scene | 4096 |
+| cockpits of one scene | 4096 |
+| the letters of a cockpit's message | 4000 |
 | a place, each axis | 4194304 whole units either way (the wide world's range); a body with a velocity stops at the edge |
 | the ticks of one wait, one motion, one blend or one shake | 2147483647 |
 | the instructions run from one wait to the next | ten million (the sandbox's, for each call) |

@@ -33,6 +33,7 @@ struct mod_calls {
     int functions = LUA_NOREF; ///< a table of the functions `s` is given
     int body = LUA_NOREF;      ///< the metatable of a body's handle
     int camera = LUA_NOREF;    ///< the metatable of a camera's handle
+    int cockpit = LUA_NOREF;   ///< the metatable of a cockpit's handle
 };
 
 constexpr const char* no_game_random =
@@ -229,6 +230,18 @@ void push_handle(lua_State* l, int metatable, std::string_view id, std::uint64_t
     lua_rawset(l, -3);
     lua_rawgeti(l, LUA_REGISTRYINDEX, metatable);
     lua_setmetatable(l, -2);
+}
+
+/// Whether the value at `index` is a handle of `metatable`'s kind.
+bool is_handle(lua_State* l, int index, int metatable) {
+    index = lua_absindex(l, index);
+    bool ours = false;
+    if (lua_istable(l, index) && lua_getmetatable(l, index)) {
+        lua_rawgeti(l, LUA_REGISTRYINDEX, metatable);
+        ours = lua_rawequal(l, -1, -2) != 0;
+        lua_pop(l, 2);
+    }
+    return ours;
 }
 
 /// The id of the handle at `index` (of `metatable`'s kind, of the scene `serial`).
@@ -618,6 +631,10 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
     lua_pushliteral(l, "scene3d camera");
     lua_setfield(l, -2, "__name");
     calls.camera = luaL_ref(l, LUA_REGISTRYINDEX);
+    lua_newtable(l); // cockpit
+    lua_pushliteral(l, "scene3d cockpit");
+    lua_setfield(l, -2, "__name");
+    calls.cockpit = luaL_ref(l, LUA_REGISTRYINDEX);
 
     // The functions of `s`.
     lua_newtable(l);
@@ -739,20 +756,52 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
         return 1;
     });
     fn("view", [st, m, scene, log](lua_State* l) {
+        constexpr const char* call = "s.view";
         auto& now = scene(l, "view");
-        const auto id =
-            handle_id(l, 1, st->calls[m].camera, now.serial, "s.view", "camera");
+        const auto& c = st->calls[m];
+        const bool cockpit = is_handle(l, 1, c.cockpit);
+        if (!cockpit && !is_handle(l, 1, c.camera))
+            return luaL_error(l,
+                              "%s: a camera or a cockpit is wanted (as s.camera and s.cockpit "
+                              "give one)",
+                              call);
+        const auto id = handle_id(l, 1, cockpit ? c.cockpit : c.camera, now.serial, call,
+                                  cockpit ? "cockpit" : "camera");
         std::int64_t blend = 0;
         auto how = scene3d::ease::in_out;
+        std::optional<scene3d::cockpit_record::hud_kind> hud;
         if (!lua_isnoneornil(l, 2)) {
             luaL_checktype(l, 2, LUA_TTABLE);
-            only_keys(l, 2, {"blend", "ease", "hud"}, "s.view");
-            if (field(l, 2, "hud") != LUA_TNIL)
-                return luaL_error(l, "s.view: 'hud' is not read yet by this version of the "
-                                     "program");
-            lua_pop(l, 1);
-            blend = whole_field(l, 2, "blend", 0, scene3d::ceilings::ticks, "s.view").value_or(0);
-            if (const auto named = string_field(l, 2, "ease", "s.view")) {
+            only_keys(l, 2, {"blend", "ease", "hud"}, call);
+            if (const auto named = string_field(l, 2, "hud", call)) {
+                if (!cockpit)
+                    return luaL_error(l, "%s: 'hud' is a cockpit's: a camera has none", call);
+                if (*named == "layout")
+                    hud = scene3d::cockpit_record::hud_kind::layout;
+                else if (*named == "plain")
+                    hud = scene3d::cockpit_record::hud_kind::plain;
+                else if (*named == "none")
+                    hud = scene3d::cockpit_record::hud_kind::none;
+                else
+                    return luaL_error(l, "%s: 'hud' must be \"layout\", \"plain\" or \"none\"",
+                                      call);
+                if (hud == scene3d::cockpit_record::hud_kind::layout &&
+                    now.scene->cockpit(now.scene->cockpit_of(id))->layout ==
+                        scene3d::cockpit_record::layout_kind::none)
+                    return luaL_error(l,
+                                      "%s: 'hud' \"layout\" is the instruments of a layout, "
+                                      "which the cockpit \"%s\" has not",
+                                      call, id.c_str());
+            }
+            blend = whole_field(l, 2, "blend", 0, scene3d::ceilings::ticks, call).value_or(0);
+            if (cockpit) {
+                const bool eased = field(l, 2, "ease") != LUA_TNIL;
+                lua_pop(l, 1);
+                if (blend > 0 || eased)
+                    return luaL_error(
+                        l, "%s: a cockpit is cut to: a blend is between outside cameras", call);
+            }
+            if (const auto named = string_field(l, 2, "ease", call)) {
                 const auto e = scene3d::ease_named(*named);
                 if (!e)
                     return luaL_error(l, "s.view: 'ease' must be \"linear\", \"in\", \"out\" or "
@@ -760,10 +809,158 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
                 how = *e;
             }
         }
+        if (cockpit) {
+            now.scene->view_cockpit(now.scene->cockpit_of(id), hud);
+            log(*now.scene, "view cockpit " + id);
+            return 0;
+        }
         now.scene->view(now.scene->camera_of(id), blend, how);
         log(*now.scene,
             "view " + id +
                 (blend > 0 ? " blended over " + std::to_string(blend) + " ticks" : std::string()));
+        return 0;
+    });
+    fn("cockpit", [st, m, scene](lua_State* l) {
+        auto& now = scene(l, "cockpit");
+        const char* const id = luaL_checkstring(l, 1);
+        if (now.scene->cockpit_of(id) < 0)
+            return luaL_error(l, "s.cockpit: the scene has no cockpit \"%s\"", id);
+        push_handle(l, st->calls[m].cockpit, id, now.serial);
+        return 1;
+    });
+    fn("new_cockpit", [st, m, scene, log](lua_State* l) {
+        constexpr const char* call = "s.new_cockpit";
+        auto& now = scene(l, "new_cockpit");
+        luaL_checktype(l, 1, LUA_TTABLE);
+        // (A copy of the table, the body it is of named by its handle named by its id.)
+        lua_newtable(l);
+        lua_pushnil(l);
+        while (lua_next(l, 1) != 0) {
+            lua_pushvalue(l, -2);
+            lua_insert(l, -2);
+            lua_rawset(l, -4);
+        }
+        if (field(l, 1, "of") == LUA_TTABLE) {
+            const auto id = handle_id(l, -1, st->calls[m].body, now.serial, call, "body");
+            lua_pushstring(l, id.c_str());
+            lua_setfield(l, -3, "of");
+        }
+        lua_pop(l, 1);
+        auto given = json_at(l, -1, call);
+        lua_pop(l, 1);
+        const auto id = given.is_object() && given.contains("id") && given["id"].is_string()
+                            ? given["id"].get<std::string>()
+                            : std::string();
+        if (!scene3d::scene_name(id))
+            return luaL_error(l,
+                              "%s: 'id' must be a name of 1 to 24 lower case letters, digits "
+                              "and '_', starting with a letter",
+                              call);
+        given.erase("id");
+        auto record = scene3d::read_cockpit(given, id, call);
+        if (!record)
+            return luaL_error(l, "%s", record.error().message.c_str());
+        if (auto made = now.scene->add_cockpit(std::move(*record)); !made)
+            return luaL_error(l, "%s: %s", call, made.error().message.c_str());
+        log(*now.scene, "new_cockpit " + id);
+        push_handle(l, st->calls[m].cockpit, id, now.serial);
+        return 1;
+    });
+    fn("readings", [st, m, scene, log](lua_State* l) {
+        constexpr const char* call = "s.readings";
+        auto& now = scene(l, "readings");
+        const auto id = handle_id(l, 1, st->calls[m].cockpit, now.serial, call, "cockpit");
+        luaL_checktype(l, 2, LUA_TTABLE);
+        only_keys(l, 2,
+                  {"speed", "throttle", "hull", "shields", "fuel", "missiles", "gun_wait", "target",
+                   "message", "lamps"},
+                  call);
+        const int number = now.scene->cockpit_of(id);
+        // (What is not given stays as it was.)
+        auto r = *now.scene->readings(number);
+        constexpr std::int64_t most = 1000000;
+        if (const auto v = whole_field(l, 2, "speed", 0, most, call))
+            r.speed = static_cast<int>(*v);
+        if (const auto v = whole_field(l, 2, "throttle", 0, most, call))
+            r.throttle = static_cast<int>(*v);
+        if (const auto v = whole_field(l, 2, "hull", 0, 100, call))
+            r.hull = static_cast<int>(*v);
+        if (const auto v = whole_field(l, 2, "fuel", 0, most, call))
+            r.fuel = static_cast<int>(*v);
+        if (const auto v = whole_field(l, 2, "missiles", 0, most, call))
+            r.missiles = static_cast<int>(*v);
+        if (const auto v = whole_field(l, 2, "gun_wait", 0, most, call))
+            r.gun_wait = static_cast<int>(*v);
+        if (field(l, 2, "shields") != LUA_TNIL) {
+            if (!lua_istable(l, -1) || lua_rawlen(l, -1) != 2)
+                return luaL_error(l,
+                                  "%s: 'shields' must be two whole numbers {before, behind} "
+                                  "from 0 to 100",
+                                  call);
+            std::array<int, 2> both{};
+            for (int k = 0; k < 2; ++k) {
+                lua_rawgeti(l, -1, k + 1);
+                int whole = 0;
+                const lua_Integer v = lua_tointegerx(l, -1, &whole);
+                lua_pop(l, 1);
+                if (!whole || v < 0 || v > 100)
+                    return luaL_error(l,
+                                      "%s: 'shields' must be two whole numbers {before, "
+                                      "behind} from 0 to 100",
+                                      call);
+                both[static_cast<std::size_t>(k)] = static_cast<int>(v);
+            }
+            r.shields = both;
+        }
+        lua_pop(l, 1);
+        const int target = field(l, 2, "target");
+        if (target == LUA_TBOOLEAN && !lua_toboolean(l, -1)) {
+            r.target.clear();
+        } else if (target == LUA_TTABLE) {
+            r.target = handle_id(l, -1, st->calls[m].body, now.serial, call, "body");
+        } else if (target == LUA_TSTRING) {
+            r.target = lua_tostring(l, -1);
+            if (now.scene->bodies().slot_of(r.target) < 0)
+                return luaL_error(l, "%s: 'target' names \"%s\", which is no body of the scene",
+                                  call, r.target.c_str());
+        } else if (target != LUA_TNIL) {
+            return luaL_error(l, "%s: 'target' must be a body, or false for none", call);
+        }
+        lua_pop(l, 1);
+        if (const auto words = string_field(l, 2, "message", call)) {
+            if (words->size() > scene3d::ceilings::message)
+                return luaL_error(l, "%s: 'message' has more than %d letters (a technical ceiling)",
+                                  call, static_cast<int>(scene3d::ceilings::message));
+            r.message = *words;
+        }
+        const int lamps = field(l, 2, "lamps");
+        if (lamps == LUA_TBOOLEAN && !lua_toboolean(l, -1)) {
+            r.lamps.reset();
+        } else if (lamps == LUA_TTABLE) {
+            const auto count = lua_rawlen(l, -1);
+            if (count > 16)
+                return luaL_error(l,
+                                  "%s: 'lamps' is a list of a layout's lamps (16 at most), each "
+                                  "true or false",
+                                  call);
+            std::vector<bool> lit;
+            for (lua_Unsigned i = 1; i <= count; ++i) {
+                lua_rawgeti(l, -1, static_cast<lua_Integer>(i));
+                if (lua_type(l, -1) != LUA_TBOOLEAN)
+                    return luaL_error(l, "%s: each of 'lamps' must be true or false", call);
+                lit.push_back(lua_toboolean(l, -1) != 0);
+                lua_pop(l, 1);
+            }
+            r.lamps = std::move(lit);
+        } else if (lamps != LUA_TNIL) {
+            return luaL_error(l,
+                              "%s: 'lamps' must be a list of true or false, or false for the "
+                              "fight's own",
+                              call);
+        }
+        lua_pop(l, 1);
+        now.scene->set_readings(number, std::move(r));
+        log(*now.scene, "readings " + id);
         return 0;
     });
     fn("shake", [scene, log](lua_State* l) {

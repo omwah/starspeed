@@ -71,6 +71,9 @@ public:
     std::int32_t radius(int slot) const;
     /// The slot of the body called `id` (-1: none).
     int slot_of(std::string_view id) const;
+    /// Where a pilot's eye is in the body, from its centre along its own axes, whole units (none:
+    /// its record gave none, or no body is there).
+    std::optional<std::array<std::int32_t, 3>> eye(int slot) const;
     /// The id of the body in `slot` (empty: none there).
     const std::string& id_of(int slot) const;
     /// How many bodies are in it.
@@ -113,6 +116,7 @@ private:
         bool shown = true;
         body_kind kind = body_kind::ship;
         std::shared_ptr<const combat::wide::shape> hull; ///< its boxes (null: none)
+        std::optional<std::array<std::int32_t, 3>> eye;  ///< its record's (whole units)
         place_track place;
         turn_track turn;
         vec64 at;               ///< where it is (fine units, 64 bits: the track's own)

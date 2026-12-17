@@ -43,6 +43,9 @@ core::result<void> director::take_set(const set_record& set) {
     for (const auto& c : set.cameras)
         if (auto made = add_camera(c); !made)
             return std::unexpected(made.error());
+    for (const auto& c : set.cockpits)
+        if (auto made = add_cockpit(c); !made)
+            return std::unexpected(made.error());
     return {};
 }
 
@@ -89,7 +92,103 @@ const camera_record* director::camera(int number) const {
                : nullptr;
 }
 
+int director::cockpit_of(std::string_view id) const {
+    for (std::size_t i = 0; i < cockpits_.size(); ++i)
+        if (cockpits_[i].record.id == id)
+            return static_cast<int>(i);
+    return -1;
+}
+
+core::result<int> director::add_cockpit(cockpit_record cockpit) {
+    const std::string named = "the cockpit \"" + cockpit.id + "\": ";
+    if (cockpit_of(cockpit.id) >= 0)
+        return core::fail(core::errc::invalid, "there is a cockpit \"" + cockpit.id + "\" already");
+    if (cockpits_.size() >= ceilings::cockpits)
+        return core::fail(core::errc::invalid, "the scene has " +
+                                                   std::to_string(ceilings::cockpits) +
+                                                   " cockpits already (a technical ceiling)");
+    if (world_.slot_of(cockpit.of) < 0)
+        return core::fail(core::errc::invalid, named + "'of' names \"" + cockpit.of +
+                                                   "\", which is no body of the scene");
+    cockpit_entry e;
+    if (setup_.look_of_cockpit) {
+        auto look = setup_.look_of_cockpit(cockpit);
+        if (!look)
+            return core::fail(look.error().code, named + look.error().message);
+        e.look = std::move(*look);
+    } else if (cockpit.layout != cockpit_record::layout_kind::none) {
+        return core::fail(core::errc::not_found, named + "the game shows no cockpit layouts");
+    }
+    e.record = std::move(cockpit);
+    cockpits_.push_back(std::move(e));
+    return static_cast<int>(cockpits_.size()) - 1;
+}
+
+const cockpit_record* director::cockpit(int number) const {
+    return number >= 0 && static_cast<std::size_t>(number) < cockpits_.size()
+               ? &cockpits_[static_cast<std::size_t>(number)].record
+               : nullptr;
+}
+
+void director::view_cockpit(int number, std::optional<cockpit_record::hud_kind> hud) {
+    if (!cockpit(number))
+        return;
+    cockpit_viewing_ = number;
+    hud_ = hud;
+    blend_.ticks = 0;
+}
+
+cockpit_record::hud_kind director::shown_hud() const {
+    const auto* shown = cockpit(cockpit_viewing_);
+    if (!shown)
+        return cockpit_record::hud_kind::none;
+    return hud_ ? *hud_ : shown->shown_hud();
+}
+
+void director::set_readings(int number, cockpit_readings readings) {
+    if (cockpit(number))
+        cockpits_[static_cast<std::size_t>(number)].readings = std::move(readings);
+}
+
+const cockpit_readings* director::readings(int number) const {
+    return cockpit(number) ? &cockpits_[static_cast<std::size_t>(number)].readings : nullptr;
+}
+
+void director::settle_cockpit() {
+    const auto& e = cockpits_[static_cast<std::size_t>(cockpit_viewing_)];
+    auto& fight = world_.fight();
+    fight.clear_free_eye();
+    const int slot = world_.slot_of(e.record.of);
+    cockpit_body_ = slot;
+    fov_ = e.record.fov > 0 ? e.record.fov : 60;
+    if (slot < 0) {
+        // (Its body has been taken out: the world's middle, looking ahead.)
+        fight.clear_view_window();
+        eye_ = {};
+        return;
+    }
+    // The eye: the window's, or the body's own (the layout's for the player's ship, which gives
+    // none), turned with the body.
+    combat::wide::view_window window;
+    if (e.look.window) {
+        window = *e.look.window;
+    } else if (const auto own = world_.eye(slot)) {
+        window.offset = *own;
+    } else if (slot == 0) {
+        window.offset = e.look.eye;
+    }
+    window.viewer = slot;
+    fight.set_view_window(window);
+    const auto& w = fight.world_ref();
+    eye_.viewer = slot;
+    eye_.at = w.view_eye_at(slot);
+    eye_.facing = w.view_facing(slot);
+}
+
 void director::view(int number, std::int64_t blend, ease how) {
+    // (From a cockpit, a blend is a cut: the camera shown last is not where the picture is.)
+    if (std::exchange(cockpit_viewing_, -1) >= 0)
+        shown_ = -1;
     const bool from_camera = blend > 0 && camera_.ready() && camera(shown_) != nullptr;
     if (from_camera && blend_.ticks > 0) {
         // (Begun during another blend: from the eye shown now, standing still.)
@@ -218,6 +317,12 @@ int director::random(int below) {
 void director::settle() {
     world_.step(tick_);
     drop_expired();
+    if (cockpit_viewing_ >= 0) {
+        settle_cockpit();
+        return;
+    }
+    cockpit_body_ = -1;
+    world_.fight().clear_view_window();
     // (The scene's first camera, until one is cut to.)
     if (viewing_ < 0 && !cameras_.empty())
         view(0);

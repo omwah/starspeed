@@ -64,6 +64,14 @@ struct wait {
     int body = -1;          ///< body: the slot whose motions it waits on
 };
 
+/// What a cockpit's layout says of where its eye is: the pilot's eye of the layout (for the
+/// player's ship, whose record gives none), and the window the cockpit looks out of (if it names
+/// one), from the ship's centre along its axes and turned from its nose.
+struct cockpit_look {
+    std::array<std::int32_t, 3> eye{};
+    std::optional<combat::wide::view_window> window;
+};
+
 /// What a scene is made with.
 struct director_setup {
     combat::environment env;   ///< the world's tables
@@ -79,6 +87,11 @@ struct director_setup {
     /// A view of the game's `layouts/cinematic.json` by its name (null: none), for the cameras
     /// made from one.
     std::function<const screens::cinematic_view*(std::string_view)> cinematic;
+    /// What the cockpit's layout says of its eye, or an error with words where the game cannot
+    /// show the cockpit (no cockpit of its own, a layout of layouts/cockpits/ it has not, a window
+    /// the layout has not). None: a cockpit with a layout cannot be shown, one without looks out
+    /// of the body's eye.
+    std::function<core::result<cockpit_look>(const cockpit_record&)> look_of_cockpit;
     bool log = false; ///< keep a line for each call (`--log`)
 };
 
@@ -115,7 +128,7 @@ public:
     /// camera shown yet it is a cut. A blend begun during another starts from the eye shown then.
     void view(int number, std::int64_t blend = 0, ease how = ease::in_out);
     /// The camera shown (-1: the scene's first, or, with none, a view from the world's middle
-    /// looking ahead).
+    /// looking ahead; or a cockpit is shown).
     int viewing() const { return viewing_; }
     /// Whether the picture is between two cameras at this tick (after `settle`).
     bool blending() const { return blend_.ticks > 0; }
@@ -124,6 +137,27 @@ public:
     void shake(int amount, std::int64_t ticks);
     /// The shake at the tick `at`, 0 to 256.
     int blow(std::int64_t at) const;
+    // ---- the cockpits ---------------------------------------------------------------------------
+    /// The number of the cockpit called `id` (-1: none).
+    int cockpit_of(std::string_view id) const;
+    /// Adds a cockpit (the set's, or the script's own): its number, or an error with words (a body
+    /// the scene has not, a layout the game cannot show, as `look_of_cockpit` says).
+    core::result<int> add_cockpit(cockpit_record cockpit);
+    const cockpit_record* cockpit(int number) const;
+    /// Cuts to the cockpit (a cut always: a blend is between outside cameras), with `hud` in place
+    /// of its own for this shot (none: its own). From this tick on the picture is the view out of
+    /// its body's eye, the body not drawn.
+    void view_cockpit(int number, std::optional<cockpit_record::hud_kind> hud = std::nullopt);
+    /// The cockpit shown (-1: a camera is).
+    int viewing_cockpit() const { return cockpit_viewing_; }
+    /// The `hud` of the cockpit shown.
+    cockpit_record::hud_kind shown_hud() const;
+    /// The body the cockpit shown looks out of (-1: none, or it has been taken out).
+    int cockpit_body() const { return cockpit_body_; }
+    /// What a cockpit's instruments show from now on.
+    void set_readings(int number, cockpit_readings readings);
+    const cockpit_readings* readings(int number) const;
+
     /// The eye the picture is drawn from now, and the view's field of view across.
     const combat::wide::free_eye& eye() const { return eye_; }
     int fov() const { return fov_; }
@@ -190,6 +224,16 @@ private:
     bool stars_ = true, dust_ = false;
     std::map<std::string, std::vector<std::array<std::int64_t, 3>>, std::less<>> paths_;
     std::vector<camera_record> cameras_;
+    struct cockpit_entry {
+        cockpit_record record;
+        cockpit_look look;
+        cockpit_readings readings;
+    };
+    std::vector<cockpit_entry> cockpits_;
+    int cockpit_viewing_ = -1, cockpit_body_ = -1;
+    std::optional<cockpit_record::hud_kind> hud_;
+    /// Puts the eye in the cockpit shown (after the bodies are placed).
+    void settle_cockpit();
     int viewing_ = -1;
     int shown_ = -1; ///< the camera `camera_` moved at the last settle
     bool cut_ = true;

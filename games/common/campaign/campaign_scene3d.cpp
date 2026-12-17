@@ -4,10 +4,11 @@
 #include "games/common/hooks/scene3d_scripts.h"
 #include "games/common/scene3d/scene3d_screen.h"
 #include "games/common/scene3d/scene3d_set.h"
+#include "games/common/screens/cockpit_layout_json.h"
 
 #include <string>
-#include <variant>
 #include <utility>
+#include <variant>
 
 namespace starspeed::games::common {
 
@@ -111,6 +112,90 @@ std::unique_ptr<ui::screen> campaign::make_scene3d(std::shared_ptr<scene3d::scen
              content_->cinematic_layout())](std::string_view id) -> const screens::cinematic_view* {
         return *views ? (*views)->find(id) : nullptr;
     };
+    // The cockpits: the game's own, or one of layouts/cockpits/ with its picture.
+    const auto panel_of =
+        [this](const scene3d::cockpit_record& c) -> core::result<screens::cockpit_panel::assets> {
+        screens::cockpit_panel::assets a;
+        const auto game_layout = cockpit_layout_in_use();
+        if (c.layout == scene3d::cockpit_record::layout_kind::ship) {
+            if (!fights_part().cockpit)
+                fights_part().cockpit = load_cockpit();
+            if (!fights_part().cockpit)
+                return core::fail(core::errc::not_found,
+                                  "'layout' \"ship\" is the game's cockpit, and the game has "
+                                  "no cockpit picture");
+            a.picture = fights_part().cockpit;
+            a.layout = game_layout;
+            a.dial_sheets = dial_sheets_in_use();
+            a.lights = fights_part().lights;
+            for (std::size_t i = 0; i < a.glow_shades.size(); ++i)
+                a.glow_shades[i] = static_cast<std::uint16_t>(fights_part().glow_shades[i]);
+            a.blink_tables = fights_part().blink_tables;
+            return a;
+        }
+        const std::string path = "layouts/cockpits/" + c.layout_name + ".json";
+        const auto bytes = files().read(path);
+        if (!bytes)
+            return core::fail(core::errc::not_found, "the game has no " + path);
+        auto layout = screens::read_cockpit_layout(
+            std::string_view(reinterpret_cast<const char*>(bytes->data()), bytes->size()), path);
+        if (!layout)
+            return std::unexpected(layout.error());
+        if (layout->space.width != game_layout.space.width ||
+            layout->space.height != game_layout.space.height)
+            return core::fail(core::errc::invalid,
+                              path + " is laid out in a space of " +
+                                  std::to_string(layout->space.width) + " by " +
+                                  std::to_string(layout->space.height) +
+                                  ", and the scene's picture is the game's cockpit's, " +
+                                  std::to_string(game_layout.space.width) + " by " +
+                                  std::to_string(game_layout.space.height));
+        if (!c.picture.empty()) {
+            auto picture = content_->picture(c.picture);
+            if (!picture)
+                return core::fail(core::errc::not_found,
+                                  "the game has no picture pictures/" + c.picture + ".png");
+            if (!screens::cockpit_panel::fits(*picture, *layout))
+                return core::fail(core::errc::invalid, "pictures/" + c.picture +
+                                                           ".png is not the size of the space of " +
+                                                           path);
+            a.picture = std::move(picture);
+        }
+        for (int i = 0; i < layout->dial_count; ++i)
+            a.dial_sheets.push_back(content_->picture(
+                std::string(layout->dials[static_cast<std::size_t>(i)].sheet_name())));
+        a.blink_tables = fights_part().blink_tables;
+        a.layout = std::move(*layout);
+        return a;
+    };
+    setup.look_of_cockpit =
+        [this, panel_of](const scene3d::cockpit_record& c) -> core::result<scene3d::cockpit_look> {
+        scene3d::cockpit_look look;
+        if (c.layout == scene3d::cockpit_record::layout_kind::none) {
+            const auto eye = cockpit_layout_in_use().eye;
+            look.eye = {eye.x, eye.y, eye.z};
+            return look;
+        }
+        const auto art = panel_of(c);
+        if (!art)
+            return std::unexpected(art.error());
+        const auto& l = art->layout;
+        look.eye = {l.eye.x, l.eye.y, l.eye.z};
+        if (c.window >= 0) {
+            if (c.window >= l.window_count)
+                return core::fail(core::errc::invalid,
+                                  "'window' " + std::to_string(c.window) +
+                                      " is no window of its layout, which has " +
+                                      std::to_string(l.window_count));
+            const auto& w = l.windows[static_cast<std::size_t>(c.window)];
+            combat::wide::view_window window;
+            window.offset = {w.x, w.y, w.z};
+            window.yaw = static_cast<std::uint16_t>(w.yaw);
+            window.pitch = static_cast<std::uint16_t>(w.pitch);
+            look.window = window;
+        }
+        return look;
+    };
     setup.log = static_cast<bool>(scene3d_log_);
     auto scene = std::make_unique<scene3d::director>(std::move(setup));
     if (auto taken = scene->take_set(set); !taken) {
@@ -155,6 +240,17 @@ std::unique_ptr<ui::screen> campaign::make_scene3d(std::shared_ptr<scene3d::scen
     };
     a.ended = [this, name](bool skipped) { publish(hooks::scene3d_ended{name, skipped}); };
     a.log = scene3d_log_;
+    a.cockpit.panel = panel_of;
+    a.cockpit.ship = [this](bool new_ship) -> std::shared_ptr<const combat::ship_model> {
+        const auto& holder = new_ship ? ships().escape_model() : ships().player_model();
+        return std::shared_ptr<const combat::ship_model>(holder->clone());
+    };
+    if (!fights_part().bracket)
+        fights_part().bracket = load_bracket();
+    a.cockpit.bracket = fights_part().bracket;
+    a.cockpit.radar = fights_part().radar_tables;
+    a.cockpit.pace_percent = data().fight_world.pace_percent;
+    a.cockpit.math = fights_part().flight_math;
     return std::make_unique<scene3d::screen>(std::move(a));
 }
 

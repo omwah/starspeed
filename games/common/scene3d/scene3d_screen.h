@@ -17,6 +17,7 @@
 #include "games/common/scene3d/scene3d_script.h"
 #include "games/common/screens/cockpit_compositor.h"
 #include "games/common/screens/cockpit_layout.h"
+#include "games/common/screens/cockpit_panel.h"
 #include "games/common/screens/wide_view_painter.h"
 #include "games/common/ui/screen.h"
 #include "render/frame.h"
@@ -80,6 +81,25 @@ public:
         std::function<void(bool skipped)> ended;
         /// Where the lines of `--log` go (none: nowhere).
         std::function<void(const std::string&)> log;
+        /// What the scene's cockpits are drawn with.
+        struct cockpit_art {
+            /// A cockpit's panel: its layout, its picture, its lights' places and colours and its
+            /// dials' sheets (the game's for `ship`, one of layouts/cockpits/ for a named layout),
+            /// or an error with words (none: no cockpit has a panel).
+            std::function<core::result<screens::cockpit_panel::assets>(const cockpit_record&)>
+                panel;
+            /// The ship the panels' lights, bars and dials show: a copy of the player's as it is,
+            /// or a new one's fitting (null: none; the bars that read the ship read nothing).
+            std::function<std::shared_ptr<const combat::ship_model>(bool new_ship)> ship;
+            /// The original games' bracket on the target (null: none), for a layout with no
+            /// target mark of its own.
+            std::shared_ptr<const content::image> bracket;
+            /// The radar's ranges and the fight's pace, and the maths it places its marks with
+            /// (null: no marks, the rings only).
+            flight::radar::tables radar;
+            int pace_percent = 100;
+            std::shared_ptr<const flight::flight_math> math;
+        } cockpit;
     };
     explicit screen(assets a);
     ~screen() override;
@@ -110,6 +130,24 @@ private:
     void move_dust();
     bool skip_pressed(const ui::screen_context& ctx) const;
 
+    /// A cockpit's panel and the colours it is shown in, made the first time it is drawn (none: it
+    /// has no layout, or its panel could not be had).
+    struct cockpit_panel_of {
+        std::unique_ptr<screens::cockpit_panel> panel;
+        content::palette colours;
+    };
+    cockpit_panel_of* panel_of(int cockpit, const content::palette& colours);
+    std::shared_ptr<const combat::ship_model> ship_of(const cockpit_record& cockpit);
+    /// The focal length of a cockpit's view `across` units wide.
+    static int cockpit_focal(const cockpit_record& cockpit, const screens::cockpit_layout& layout,
+                             int across);
+    /// What the cockpit's view has over it: the sight, the target's mark, the radar, the line
+    /// under the view and the dials' plates (`hud` layout), or the plain view's sight and lines.
+    void draw_cockpit_hud(ui::screen_context& ctx, const cockpit_record& cockpit,
+                          const cockpit_readings& readings, const screens::cockpit_layout& layout,
+                          int eye, const space3d::view_window& window,
+                          const present::view3d& view3d, const combat::ship_model* ship);
+
     assets assets_;
     std::string name_;
     bool begun_ = false, over_ = false, skipped_ = false;
@@ -131,6 +169,10 @@ private:
     audio::cue_player* sound_ = nullptr;
     /// The colours as the scene found them (put back as it ends).
     std::optional<content::palette> found_palette_;
+    std::map<int, std::optional<cockpit_panel_of>> panels_;
+    std::array<std::shared_ptr<const combat::ship_model>, 2> ships_;
+    std::array<bool, 2> ships_asked_{};
+    int frames_ = 0; ///< frames of the cockpit's clock (the sight's)
 };
 
 } // namespace starspeed::games::scene3d

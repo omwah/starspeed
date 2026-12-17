@@ -98,6 +98,10 @@ core::result<int> world::add(const body_record& b, const model_finder& find, std
                 combat::wide::shape_of(boxes, std::max(radius, 1)));
     e.state = static_cast<std::uint16_t>(category_of(b.kind) | (b.owner == "player" ? 1 : 2) << 8);
     e.shown = b.shown;
+    if (b.eye)
+        e.eye = std::array<std::int32_t, 3>{static_cast<std::int32_t>((*b.eye)[0]),
+                                            static_cast<std::int32_t>((*b.eye)[1]),
+                                            static_cast<std::int32_t>((*b.eye)[2])};
     e.at = fine_place(b.at);
     e.angles = {angle_of_degrees(b.turn[0]), angle_of_degrees(b.turn[1]),
                 angle_of_degrees(b.turn[2])};
@@ -133,6 +137,11 @@ std::int32_t world::radius(int slot) const {
 int world::slot_of(std::string_view id) const {
     const auto at = ids_.find(id);
     return at == ids_.end() ? -1 : at->second;
+}
+
+std::optional<std::array<std::int32_t, 3>> world::eye(int slot) const {
+    const auto* e = at_slot(slot);
+    return e ? e->eye : std::nullopt;
 }
 
 const std::string& world::id_of(int slot) const {
