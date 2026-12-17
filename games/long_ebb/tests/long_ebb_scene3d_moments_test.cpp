@@ -1,10 +1,14 @@
-// 3D scenes placed at the game's moments in the Long Ebb as the launcher runs it: `before` holds back
-// the screen the moment leads to until the scene has ended, `after` makes the scene that screen's
-// first page, and `instead` puts the scene in place of the moment's own part (the tug coming out of
-// the drive), and is refused at a moment with none; a scene placed once a game is played once; a
-// talk plays a scene over itself, or after its end. The scene is the one of
-// tests/fixtures/scene3d/moments (a mod, not the Long Ebb's own content).
+// 3D scenes placed at the game's moments in the Long Ebb as the launcher runs it: `before` holds
+// back the screen the moment leads to until the scene has ended, `after` makes the scene that
+// screen's first page, and `instead` puts the scene in place of the moment's own part (the tug
+// coming out of the drive), and is refused at a moment with none; a scene placed once a game is
+// played once; a talk plays a scene over itself, or after its end. The scene is the one of
+// tests/fixtures/scene3d/moments (a mod, not the Long Ebb's own content). The program's own arrival
+// at home (`starspeed.arrival`, taken by the mod of tests/fixtures/scene3d_arrival), played for
+// Harbour, docks the ship at the ark and slides the doors apart over its cockpit, the same each
+// time.
 #include "games/common/campaign/game_internal.h"
+#include "games/common/scene3d/scene3d_screen.h"
 #include "games/common/script/lua_mod_loader.h"
 #include "games/common/session.h"
 #include "games/common/ui/ui.h"
@@ -13,9 +17,10 @@
 #include "games/long_ebb/tests/long_ebb_run.h"
 
 #include <algorithm>
+#include <cstdint>
 #include <filesystem>
-#include <nlohmann/json.hpp>
 #include <gtest/gtest.h>
+#include <nlohmann/json.hpp>
 #include <string>
 #include <vector>
 
@@ -34,6 +39,19 @@ ext::found_mod moments_mod() {
     mod.manifest.api = 1;
     mod.manifest.experimental = true;
     mod.dir = std::filesystem::path(STARSPEED_SOURCE_DIR) / "tests/fixtures/scene3d/moments";
+    return mod;
+}
+
+/// The mod that takes the program's arrival at home, as the launcher finds it in
+/// tests/fixtures/scene3d_arrival.
+ext::found_mod arrival_mod() {
+    ext::found_mod mod;
+    mod.manifest.id = "scene3d-arrival";
+    mod.manifest.kind = ext::mod_kind::lua;
+    mod.manifest.api = 1;
+    mod.manifest.experimental = true;
+    mod.dir =
+        std::filesystem::path(STARSPEED_SOURCE_DIR) / "tests/fixtures/scene3d_arrival/arrival";
     return mod;
 }
 
@@ -359,6 +377,95 @@ TEST(long_ebb_scene3d_moments, an_arrival_movie_skipped_gives_way_to_what_follow
     EXPECT_EQ(followed, 1);
     EXPECT_EQ(updates, 0) << "nor run";
     EXPECT_EQ(session.screens().size(), 2u) << "what follows it is in its place";
+}
+
+// ---- the program's arrival at home ------------------------------------------------------------
+
+namespace {
+
+struct arrival_game {
+    play game;
+    explicit arrival_game(const char* name)
+        : game((std::string("starspeed_scene3d_arrival_saves_") + name).c_str()) {
+        game.run.more_mods.push_back(arrival_mod());
+    }
+};
+
+/// The place of Harbour in the cluster's file, as the events give a system.
+int harbour_of(play& game) {
+    auto& world = game.run.game->world();
+    const auto systems = games::systems_in_file_order(world);
+    for (std::size_t i = 0; i < systems.size(); ++i)
+        if (world.get<games::star_system_info>(systems[i]).name == "Harbour")
+            return static_cast<int>(i);
+    return -1;
+}
+
+/// The program's arrival played alone for Harbour: the screen's pictures at `ticks`, whether the
+/// ship was at the ark's docking place as its cockpit was cut to, and the tick the scene ended at.
+struct arrival_played {
+    std::vector<std::uint64_t> pictures;
+    bool docked = false;
+    int ended = -1;
+};
+arrival_played play_arrival(const char* name, const std::vector<int>& ticks) {
+    arrival_played out;
+    arrival_game s(name);
+    EXPECT_TRUE(s.game.begin());
+    const int harbour = harbour_of(s.game);
+    EXPECT_GE(harbour, 0);
+    std::string why;
+    auto made = s.game.run.game->make_scene3d("home_arrival",
+                                              "{\"system\": " + std::to_string(harbour) + "}", why);
+    EXPECT_NE(made, nullptr) << why;
+    auto* const scene = dynamic_cast<games::scene3d::screen*>(made.get());
+    if (!scene)
+        return out;
+    auto& stack = s.game.run.session->screens();
+    while (!stack.empty())
+        stack.pop();
+    stack.push(std::move(made));
+    for (int tick = 0; tick < 2000; ++tick) {
+        if (!s.game.run.session->tick() || stack.empty()) {
+            out.ended = tick;
+            break;
+        }
+        if (std::ranges::find(ticks, tick) != ticks.end()) {
+            const auto& picture = s.game.run.session->draw();
+            std::uint64_t h = 1469598103934665603ull;
+            for (const auto byte : picture.pixels)
+                h = (h ^ byte) * 1099511628211ull;
+            out.pictures.push_back(h);
+        }
+        // (The cockpit is cut to as the ship has come to the mark.)
+        const auto& d = scene->scene();
+        if (!out.docked && d.viewing_cockpit() >= 0) {
+            const int ship = d.bodies().slot_of("ship");
+            const int ark = d.bodies().slot_of("sys.second");
+            const auto mark = ark >= 0 ? d.bodies().dock_of(ark) : std::nullopt;
+            out.docked = ship >= 0 && mark && d.bodies().at(ship) == mark->at;
+        }
+    }
+    return out;
+}
+
+} // namespace
+
+TEST(long_ebb_scene3d_moments, the_programs_arrival_docks_at_the_ark_and_draws_the_same_each_time) {
+    SKIP_WITHOUT_LARGE_FILES();
+    // (Out of the drive, in to the ark, docked from the side, the cockpit behind the closed doors,
+    // the doors half open, open.)
+    const std::vector<int> ticks{30, 300, 600, 660, 750, 800};
+    const auto first = play_arrival("pictures_a", ticks),
+               second = play_arrival("pictures_b", ticks);
+    EXPECT_TRUE(first.docked) << "the ship is at the ark's docking place as its cockpit is cut to";
+    EXPECT_GT(first.ended, 800);
+    EXPECT_LT(first.ended, 900);
+    ASSERT_EQ(first.pictures.size(), ticks.size());
+    EXPECT_EQ(first.pictures, second.pictures);
+    EXPECT_EQ(first.ended, second.ended);
+    for (std::size_t i = 1; i < first.pictures.size(); ++i)
+        EXPECT_NE(first.pictures[i], first.pictures[i - 1]) << i;
 }
 
 } // namespace long_ebb_tests

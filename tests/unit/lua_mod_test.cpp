@@ -1019,6 +1019,20 @@ TEST_F(lua_mods, may_not_follow_a_link_out_of_their_directory) {
     EXPECT_EQ(log_, (std::vector<std::string>{"m: true\tnear"}));
 }
 
+// (The scripts the program carries are under `starspeed.`: a mod's own files of that name are
+// not read in their place.)
+TEST_F(lua_mods, require_the_scripts_the_program_carries_by_their_names) {
+    file("m", "main.lua", R"(
+        local arrival = require("starspeed.arrival")
+        print(type(arrival), type(arrival.use), require("starspeed.arrival") == arrival)
+        print(pcall(require, "starspeed.nothing") == false, require("starspeed_own")))");
+    file("m", "starspeed/nothing.lua", "return 'own'");
+    file("m", "starspeed_own.lua", "return 'own'");
+    const auto loaded = load({found("m")});
+    ASSERT_TRUE(loaded) << loaded.error().message;
+    EXPECT_EQ(log_, (std::vector<std::string>{"m: table\tfunction\ttrue", "m: true\town"}));
+}
+
 TEST_F(lua_mods, hear_an_event_with_so_many_functions_and_add_so_many_actions) {
     const auto loaded = load_one(R"(
         local ss = starspeed
@@ -3142,6 +3156,48 @@ TEST_F(lua_mods, ask_for_a_scene_as_a_request_once_a_game) {
     publish(hooks::game_loaded{});
     EXPECT_EQ(log_[0], "m: false");
     EXPECT_EQ(log_[1], "m: true");
+}
+
+TEST_F(lua_mods, place_the_programs_arrival_at_each_arrival_at_home) {
+    ASSERT_TRUE(load_experimental(R"(
+        local arrival = require("starspeed.arrival")
+        print(arrival.use({ name = "home" }))
+        print(pcall(arrival.use, { name = "home" })))"));
+    // (Registered once: a second scene of the name is refused.)
+    ASSERT_EQ(log_.size(), 2u);
+    EXPECT_EQ(log_[0], "m: home");
+    EXPECT_NE(log_[1].find("registered already"), std::string::npos) << log_[1];
+    // Not at an arrival elsewhere.
+    publish(hooks::arrived{4, 2, false, false});
+    EXPECT_TRUE(loader_->requests()->openings().empty());
+    // At home: before what the arrival leads to; instead of the docking movie where there is one;
+    // each time.
+    publish(hooks::arrived{3, 1, true, false});
+    publish(hooks::arrived{3, 1, true, true});
+    const auto& asked = loader_->requests()->openings();
+    ASSERT_EQ(asked.size(), 2u);
+    for (const auto& a : asked) {
+        EXPECT_EQ(a.what, hooks::script_request::kind::scene3d);
+        EXPECT_EQ(a.name, "home");
+        EXPECT_EQ(a.numbers.at("once"), 0);
+        EXPECT_EQ(nlohmann::json::parse(a.texts.at("arguments")),
+                  nlohmann::json::parse(R"({"system": 3})"));
+    }
+    EXPECT_EQ(asked[0].place, "before");
+    EXPECT_EQ(asked[1].place, "instead");
+}
+
+TEST_F(lua_mods, take_the_programs_arrival_as_they_ask_for_it) {
+    ASSERT_TRUE(load_experimental(R"(
+        local arrival = require("starspeed.arrival")
+        arrival.use({ name = "kept", play = false })
+        arrival.use({ name = "after", once = true, place = "after" }))"));
+    publish(hooks::arrived{3, 1, true, false});
+    const auto& asked = loader_->requests()->openings();
+    ASSERT_EQ(asked.size(), 1u) << "the scene kept back is placed at nothing";
+    EXPECT_EQ(asked[0].name, "after");
+    EXPECT_EQ(asked[0].place, "after");
+    EXPECT_EQ(asked[0].numbers.at("once"), 1);
 }
 
 TEST_F(lua_mods, register_scenes_in_their_main_chunk_by_names_no_other_has) {

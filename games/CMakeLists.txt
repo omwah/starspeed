@@ -141,10 +141,13 @@ target_link_libraries(starspeed_game_hooks INTERFACE nlohmann_json::nlohmann_jso
 
 # Mods written in Lua (where the program is built with it).
 if(TARGET starspeed::script)
+  # (The scripts the program carries, which any game's scripts may `require` as `starspeed.<name>`.)
+  starspeed_embed_text(${CMAKE_CURRENT_BINARY_DIR}/embedded_scripts.cpp "games/common/script/builtin_scripts.h"
+    starspeed::games::script::builtin_script starspeed/arrival.lua=${CMAKE_CURRENT_SOURCE_DIR}/common/script/builtin/arrival.lua)
   add_library(starspeed_game_script STATIC common/script/lua_hooks.cpp common/script/lua_mod_loader.cpp
               common/script/lua_pages.cpp common/script/lua_species.cpp
               common/script/lua_store.cpp common/script/lua_wide_fields.cpp
-              common/script/lua_scene3d.cpp)
+              common/script/lua_scene3d.cpp ${CMAKE_CURRENT_BINARY_DIR}/embedded_scripts.cpp)
   add_library(starspeed::game_script ALIAS starspeed_game_script)
   target_include_directories(starspeed_game_script PUBLIC ${PROJECT_SOURCE_DIR})
   target_link_libraries(starspeed_game_script PUBLIC starspeed::script starspeed::game_hooks starspeed::game_campaign nlohmann_json::nlohmann_json PRIVATE starspeed::lua starspeed::game_combat_wide)

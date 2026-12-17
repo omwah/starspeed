@@ -210,6 +210,7 @@ std::unique_ptr<ui::screen> campaign::make_scene3d(std::shared_ptr<scene3d::scen
     setup.ticks_per_second = std::max(1, cinematic_choice_->ticks_per_second);
     setup.seed = script->options().seed ^ set.seed;
     setup.models = models->finder();
+    setup.space = set.space ? *set.space : cockpit_layout_in_use().space; // (as the screen's below)
     setup.cue_loops = [this](std::string_view cue) { return cue_may_loop(data().cues, cue); };
     // The hulls cameras are kept out of: the boxes of the ship's own models for its set, and a
     // species' for its fleet's sets where the body is of that species (others: spheres).

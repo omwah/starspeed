@@ -370,3 +370,57 @@ TEST(subsystem_absence, a_game_without_trade_has_no_starting_goods_though_its_fi
         EXPECT_NE(told.find("the game has no "), std::string::npos) << name << ": " << told;
     }
 }
+
+namespace {
+
+/// The example flight pack (a ship, a cockpit picture in a palette, the wide world), given the
+/// models of a docking movie (`models/title.json`: its ships'), with the subsystems given.
+struct flight_game {
+    vfs::vfs files;
+    core::result<games::pack::loaded_pack> loaded = core::fail(core::errc::not_found, "not loaded");
+    flight_game(const char* name, const std::string& subsystems) {
+        namespace fs = std::filesystem;
+        const auto dir = starspeed::test_files::temp_root() / name;
+        fs::remove_all(dir);
+        fs::create_directories(dir / "saves");
+        fs::copy(std::string(STARSPEED_SOURCE_DIR) + "/packs/examples/small-flight", dir / "pack",
+                 fs::copy_options::recursive);
+        fs::copy_file(dir / "pack/models/ships.json", dir / "pack/models/title.json");
+        std::ifstream in(dir / "pack/game.toml");
+        std::string manifest{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+        in.close();
+        const auto at = manifest.find("\nsubsystems = ");
+        EXPECT_NE(at, std::string::npos);
+        if (at != std::string::npos)
+            manifest.replace(at + 1, manifest.find('\n', at + 1) - at - 1,
+                             "subsystems = " + subsystems);
+        std::ofstream(dir / "pack/game.toml", std::ios::trunc) << manifest;
+        auto source = vfs::directory_source::open((dir / "pack").string());
+        EXPECT_TRUE(source);
+        if (source)
+            files.mount("pack", std::move(*source));
+        loaded = games::pack::load_pack(files, dir / "saves");
+    }
+    campaign* game() { return loaded ? loaded->campaign.get() : nullptr; }
+};
+
+} // namespace
+
+TEST(subsystem_absence, a_game_without_fights_has_no_docking_whatever_it_gives_for_one) {
+    // With the fights, what the pack gives makes the docking movie and the arrival at home by it.
+    flight_game with("starspeed_absence_docking_with",
+                     R"(["chart", "travel", "ship", "fights", "trade", "talks"])");
+    ASSERT_NE(with.game(), nullptr) << with.loaded.error().message;
+    ASSERT_NE(with.game()->begin_new_game(1), nullptr);
+    EXPECT_NE(with.game()->make_docking(), nullptr);
+    EXPECT_NE(with.game()->make_arrival(entt::null), nullptr);
+    // Without them (the screen is theirs), the same files make neither: the arrival at home is
+    // what an arrival elsewhere is.
+    flight_game without("starspeed_absence_docking_without",
+                        R"(["chart", "travel", "ship", "trade", "talks"])");
+    ASSERT_NE(without.game(), nullptr) << without.loaded.error().message;
+    ASSERT_NE(without.game()->begin_new_game(1), nullptr);
+    EXPECT_EQ(without.game()->make_docking(), nullptr);
+    EXPECT_EQ(without.game()->make_arrival(entt::null), nullptr);
+    EXPECT_EQ(without.game()->make_named("docking", {}), nullptr);
+}

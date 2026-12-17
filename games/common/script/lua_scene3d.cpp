@@ -829,6 +829,12 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
         lua_pushinteger(l, static_cast<lua_Integer>(scene(l, "tick").scene->tick()));
         return 1;
     });
+    fn("space", [scene](lua_State* l) {
+        const auto& space = scene(l, "space").scene->setup().space;
+        lua_pushinteger(l, space.width);
+        lua_pushinteger(l, space.height);
+        return 2;
+    });
     fn("done", [scene, log](lua_State* l) {
         auto& now = scene(l, "done");
         now.scene->finish();
@@ -1588,9 +1594,16 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
     });
     fn("has", [scene](lua_State* l) {
         auto& now = scene(l, "has");
-        const char* const id = luaL_checkstring(l, 1);
-        lua_pushboolean(l, now.scene->bodies().slot_of(id) >= 0 ||
-                               now.scene->bodies().sky_of(id) >= 0);
+        const std::string_view id = luaL_checkstring(l, 1);
+        const auto& bodies = now.scene->bodies();
+        // (`<body>.dock`: whether the body is the scene's and has a docking place.)
+        constexpr std::string_view dock = ".dock";
+        if (id.size() > dock.size() && id.ends_with(dock)) {
+            const int slot = bodies.slot_of(id.substr(0, id.size() - dock.size()));
+            lua_pushboolean(l, slot >= 0 && bodies.dock_of(slot).has_value());
+            return 1;
+        }
+        lua_pushboolean(l, bodies.slot_of(id) >= 0 || bodies.sky_of(id) >= 0);
         return 1;
     });
     // Over the picture: each answers its number, for `s.clear`.

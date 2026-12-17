@@ -1849,9 +1849,12 @@ std::unique_ptr<ui::screen> campaign::make_arrival(entt::entity home, std::optio
 }
 
 // The ship's arrival at the home base: the movie's last stretch (no title) with the station and the
-// ship flying in, the bay (refit.pan), and the doors of the cockpit sliding apart.
+// ship flying in, the bay (refit.pan), and the doors of the cockpit sliding apart. It is the
+// fights' (as the catalogue files the screen): a game without them has none, whatever ship, cockpit
+// picture and models it gives, and its arrival at home is what an arrival elsewhere is.
 std::unique_ptr<ui::screen> campaign::make_docking(std::optional<std::uint32_t> chance) {
-    if (!ship_part().ship_assets || !fights_part().flight_math)
+    if (!has_subsystem(subsystem_names::fights) || !ship_part().ship_assets ||
+        !fights_part().flight_math)
         return nullptr;
     const auto models = content_->model_set("title");
     auto cockpit = load_cockpit();

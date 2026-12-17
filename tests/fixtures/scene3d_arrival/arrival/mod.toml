@@ -1,0 +1,6 @@
+id = "scene3d-arrival"
+name = "3D scene: the program's arrival at home"
+version = "1.0.0"
+kind = "lua"
+api = 1
+experimental = true

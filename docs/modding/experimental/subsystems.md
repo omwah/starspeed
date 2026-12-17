@@ -17,7 +17,7 @@ subsystems = ["chart", "travel", "talks"]
 | `chart` | the star chart and its information page, and the page of a system | `chart`, `system_page`, `system_view` |
 | `travel` | journeys in legs, fuel and the time they take | none |
 | `ship` | the player's ship, the engine room and the ship viewer | `engine_room`, `ship_view`, `view_clusters` |
-| `fights` | the cockpit, fleets, practice fights and docking | `cockpit`, `practice_fight`, `docking`, `alien_menu`, `practice_clusters` |
+| `fights` | the cockpit, fleets, practice fights and docking (a game without them has no docking movie, whatever ship, cockpit picture and `title` models it gives: its arrival at home is as an arrival elsewhere) | `cockpit`, `practice_fight`, `docking`, `alien_menu`, `practice_clusters` |
 | `trade` | the items, the hold, the prices and the trade page | `trade` |
 | `mining` | deposits on systems and the mine action | none |
 | `talks` | conversations and the translator | `talk` |

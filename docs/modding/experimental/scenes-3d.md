@@ -121,6 +121,36 @@ one), and is played each time (it is not marked seen). From a talk it is played 
 time the action runs (a talk's conditions say when). Each of these plays the scene at once, not as a request: it does
 not wait for a safe point.
 
+### The program's arrival at home
+
+The program carries a scene of its own for a game's arrival at home: the docking movie of the original games told
+again in the game's own star system, with its own ship and cockpit. The ship comes out of the drive short of the home's
+docking place (that of `sys.second`, else of `sys.world_still` or `sys.world`, whichever has one), slows, flies in to
+it with the station in the picture, comes to the mark seen from the side, and the bay's two doors (panels of the
+toolkit's colours over the picture) slide apart over its cockpit. In a system with no docking place the ship comes out
+of the drive and makes for the system's second body or its world, and the picture fades. A game's script takes it in
+its main chunk:
+
+```lua
+require("starspeed.arrival").use()
+```
+
+That registers the scene `home_arrival` and places it at each `arrived` whose `home` is true: `instead` of the docking
+movie where there is one (`replaceable`), else `before` the screen the arrival leads to (the system's page, or a
+cockpit the game's flow names). `use` takes a table, and answers the scene's name:
+
+| Key | Meaning | Default |
+|---|---|---|
+| `name` | the scene's name | `"home_arrival"` |
+| `model` | the ship's model, `"<set>:<mesh>"` | `"ships:1"` |
+| `once` | played once a game only | `false` |
+| `skip` | what skips it, as a scene's `skip` | `"any"` (as the movie) |
+| `place` | where it goes where there is no movie to replace: `"before"` or `"after"` | `"before"` |
+| `play` | `false`: the scene is registered and placed at nothing; the script plays it as it likes (its argument `system`, the system arrived at, is needed) | `true` |
+
+It needs a game whose fights are in the wide world, as every scene does. A game with no docking movie of its own (no
+`fights`, or no `models/title.json`) that does not take it shows its arrival at home as any other arrival.
+
 ## The scene's function
 
 `fn(s, args)` runs on the scene's first tick, and is run on each time what it waits for has come. Each call of `s`
@@ -135,6 +165,7 @@ the scene.
 | `s.wait_for(body)` | waits until the body's timed motions (a `move`, a `turn`, a `face`) have ended; a body with a velocity, a follow or a spin never ends them |
 | `s.tick()` | the scene's tick, from 0 |
 | `s.done()` | ends the scene now (its `on_end` runs) |
+| `s.space()` | the width and the height of the space the scene's words and pictures are placed in (two whole numbers: the set's `space`, or the cockpit layout's) |
 | `s.random(n)` | a whole number from 0 to `n - 1` (`n` from 1 to 32767), from the scene's own numbers: the same each time the scene is played with the same seeds |
 
 A wait inside `pcall` or `xpcall` works. `starspeed.random` and `random15` raise an error inside a scene: the game's
@@ -173,7 +204,7 @@ The system is the set file's [`system`](#the-set-file), or the script's:
 | Call | What it does |
 |---|---|
 | `s.system{at = ..., hide = {...}, turned = {...}, frozen = true}` | sets the scene in the star system `at`, with the keys of the set file's `system`; only before the scene's first wait, and only in a scene not in one already |
-| `s.has(id)` | whether the scene has the body `id` (of its own, or of its system: a body of the system's sky too) |
+| `s.has(id)` | whether the scene has the body `id` (of its own, or of its system: a body of the system's sky too); for `"<body>.dock"`, whether it has that body and the body has a docking place |
 | `starspeed.system_name(index)` | the name of the system at `index` (from 0) of the cluster being played, as the events give a system (`e.system`), or nil; with no game begun, of the cluster a game begins in. Not only in scenes |
 
 The system's bodies have ids of their own, the same for every system:

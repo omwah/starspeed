@@ -205,7 +205,9 @@ data mod's are.
 A mod has Lua 5.4's base functions, `table`, `string`, `math` and `utf8`. It has no files, programs, clock or network:
 there is no `io`, `os`, `debug` or `coroutine`, no `dofile`, `loadfile`, `string.dump` or finalizers, `load` takes
 text only, and `collectgarbage` only counts. `require` reads the Lua files of the mod's own directory (a link there
-may not lead out of it), and `print` writes to the log. `table.insert`, `remove`, `concat`, `sort` and `move` take
+may not lead out of it), and the scripts the program carries, named `starspeed.<name>` (a file of the mod's own under
+`starspeed/` is not read in their place: [the arrival at home](experimental/scenes-3d.md#the-programs-arrival-at-home)
+is one); `print` writes to the log. `table.insert`, `remove`, `concat`, `sort` and `move` take
 no table with `__len`.
 
 What a mod sees is the same from run to run: `tostring` of a table or a function numbers it, `%p` is refused, and

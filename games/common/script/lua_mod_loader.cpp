@@ -4,6 +4,7 @@
 #include "games/common/hooks/events.h"
 #include "games/common/hooks/traits.h"
 #include "games/common/old_names.h"
+#include "games/common/script/builtin_scripts.h"
 #include "games/common/script/lua_hooks.h"
 #include "games/common/script/lua_pages.h"
 #include "games/common/script/lua_scene3d.h"
@@ -422,6 +423,13 @@ lua_mod_loader::lua_mod_loader(lua_sources sources, const std::vector<ext::found
 }
 
 core::result<std::string> lua_mod_loader::read(std::string_view mod, std::string_view path) const {
+    // (`starspeed/` is the program's own: the scripts it carries, the same for every mod.)
+    if (path.starts_with("starspeed/")) {
+        const auto carried = builtin_script(path);
+        if (carried.empty())
+            return core::fail(core::errc::not_found, "no such script of the program's");
+        return std::string(carried);
+    }
     const auto at = directories_.find(mod);
     if (at == directories_.end() || at->second.empty() || !stays_inside(path))
         return core::fail(core::errc::not_found, "no such file of the mod's");
