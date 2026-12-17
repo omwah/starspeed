@@ -1,5 +1,6 @@
 #include "games/common/screens/cockpit_layout.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 
@@ -54,6 +55,30 @@ const cockpit_layout& original_cockpit_layout() {
     // (The record's own values are the original games'.)
     static const cockpit_layout original{};
     return original;
+}
+
+/// The palette entry nearest to the same colour at 55 per cent, among those darker than `entry`
+/// (the glow's and the blinking lights' entries, which change colour, and entry 0 are left out).
+int nearest_darker_entry(const content::palette& palette, int entry, int glow_from, int glow_to,
+                         const std::array<int, 4>& blink) {
+    const auto light = [](const content::rgb& c) { return 299 * c.r + 587 * c.g + 114 * c.b; };
+    const auto& base = palette.colors[static_cast<std::size_t>(entry)];
+    const int base_light = light(base);
+    int best = entry, best_gap = -1;
+    for (int i = 1; i < 192; ++i) {
+        if (i == entry || (i >= glow_from && i < glow_to) ||
+            std::find(blink.begin(), blink.end(), i) != blink.end())
+            continue;
+        const auto& c = palette.colors[static_cast<std::size_t>(i)];
+        if (light(c) >= base_light)
+            continue;
+        const int dr = c.r - base.r * 55 / 100, dg = c.g - base.g * 55 / 100,
+                  db = c.b - base.b * 55 / 100;
+        const int gap = dr * dr + dg * dg + db * db;
+        if (best_gap < 0 || gap < best_gap)
+            best = i, best_gap = gap;
+    }
+    return best;
 }
 
 } // namespace starspeed::games::screens

@@ -197,10 +197,11 @@ public:
 
     /// What the radar marks seen from `eye`: every body but the viewer's own and those no radar
     /// sees, `target` among them in the target mark's colour where the layout has the mark, and
-    /// where `radar` marks bodies the scenery's and the sky's.
-    std::vector<flight::radar::contact_wide> radar_marks(const combat::wide_fight& fight, int eye,
-                                                         int target,
-                                                         const flight::radar& radar) const;
+    /// where `radar` marks bodies the scenery's and the sky's. The target mark is
+    /// `mark_layout`'s where it is given (a cockpit of a 3D scene), the assets' layout's otherwise.
+    std::vector<flight::radar::contact_wide>
+    radar_marks(const combat::wide_fight& fight, int eye, int target, const flight::radar& radar,
+                const cockpit_layout* mark_layout = nullptr) const;
 
     /// Puts the sky's and the dust's colours, where the layout gives them, in the palette.
     void apply_sky_colours(render::renderer& r) const;

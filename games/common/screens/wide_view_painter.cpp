@@ -265,9 +265,10 @@ void wide_view_painter::draw_sky_body(const seen_wide& item, const flight::matri
 /// field in its direction when it is beyond the range, in its own colour.
 std::vector<flight::radar::contact_wide>
 wide_view_painter::radar_marks(const combat::wide_fight& fight, int eye, int target,
-                               const flight::radar& radar) const {
+                               const flight::radar& radar,
+                               const cockpit_layout* mark_layout) const {
     std::vector<flight::radar::contact_wide> marks;
-    const auto& mark = assets_.layout->target_mark;
+    const auto& mark = (mark_layout ? mark_layout : assets_.layout)->target_mark;
     for (int i = eye == 0 ? 1 : 0; i < fight.count(); ++i) {
         const auto o = fight.at(i);
         if (i == eye || o.state() == 0 || o.category == 7 || o.category == 8 || o.category == 0x80)

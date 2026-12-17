@@ -465,6 +465,15 @@ TEST(wide_view_painter, the_radar_marks_of_a_world_placed_by_hand_are_its_bodies
     EXPECT_FALSE(marks[0].chosen);
     EXPECT_EQ(marks[1].dx, 350);
     EXPECT_TRUE(marks[1].chosen);
+    // A layout given (a 3D scene's cockpit) is the one whose target mark boxes the target.
+    auto marked = screens::original_cockpit_layout();
+    marked.target_mark.shown = true;
+    marked.target_mark.colour = 66;
+    const auto boxed = p.painter->radar_marks(p.world, 0, 3, radar, &marked);
+    ASSERT_EQ(boxed.size(), 2u);
+    EXPECT_EQ(boxed[1].box_colour, 66);
+    EXPECT_TRUE(boxed[1].clamp);
+    EXPECT_EQ(marks[1].box_colour, -1) << "the assets' layout has no mark";
 }
 
 TEST(wide_view_painter, a_window_for_another_bodys_view_moves_that_view_alone_and_not_the_hash) {

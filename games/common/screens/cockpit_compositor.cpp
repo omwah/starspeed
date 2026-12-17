@@ -88,7 +88,8 @@ void cockpit_compositor::compose_panel(std::span<const std::uint8_t> panel,
                     pixel = lights[2];
             }
     } else {
-        const int dark_rows = std::min((readings.gun_wait + 0x1F) >> 5, l.meter.h);
+        const int dark_rows = static_cast<int>(std::min<long long>(
+            (static_cast<long long>(readings.gun_wait) + 0x1F) >> 5, l.meter.h));
         for (int y = 0; y < l.meter.h; ++y)
             for (int x = 0; x < l.meter.w; ++x) {
                 if (!holds(l.meter.x + x, l.meter.y + y))

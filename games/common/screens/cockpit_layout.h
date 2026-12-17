@@ -4,6 +4,7 @@
 // a fight without a cockpit picture. Every place is in units of the cockpit's space; every colour
 // is a palette entry.
 
+#include "content/content.h"
 #include "core/layout.h"
 #include "games/common/flight/radar.h"
 
@@ -594,5 +595,11 @@ flight::radar::tables with_layout_ranges(const cockpit_layout& layout,
 
 /// The original games' cockpit.
 const cockpit_layout& original_cockpit_layout();
+
+/// The palette entry nearest to the same colour at 55 per cent, among those darker than `entry`
+/// (the glow's entries, from `glow_from` up to `glow_to`, and the blinking lights' entries, which
+/// change colour, and entry 0 are left out): the dim colour of a view's label.
+int nearest_darker_entry(const content::palette& palette, int entry, int glow_from, int glow_to,
+                         const std::array<int, 4>& blink);
 
 } // namespace starspeed::games::screens
