@@ -2428,3 +2428,136 @@ TEST(scene3d_screen, draws_the_words_and_the_answers_over_the_picture_where_thei
     EXPECT_LT(answers.y + answers.height(), words.area.y) << "the answers over the words";
     EXPECT_GE(answers.y, 0);
 }
+
+TEST(scene3d_screen, a_scene_in_a_space_of_its_own_lays_its_boxes_out_with_the_fonts_measures) {
+    for (const auto space : {starspeed::core::layout_space{640, 400}, starspeed::core::layout_space{160, 100}}) {
+        screen_fixture f;
+        f.more_assets = [space](screen::assets& a) { a.space = space; };
+        f.make();
+        const auto& font = f.ctx.font;
+        const auto& colours = f.ctx.colors;
+        // The words box as the game lays it out: its lines are the font's, as many as it is
+        // tall for (a speaker's name and three).
+        saying said = words_of("WORDS");
+        said.speaker = "A";
+        const auto words = f.shown->words_look(said, font, colours);
+        EXPECT_GE(words.row, font.rows_in_units());
+        EXPECT_EQ((words.area.h - 2 * words.pad - words.row) / words.row, 3) << space.width;
+        EXPECT_LE(words.area.y + words.area.h, 200);
+        // A box the scene places in its own space is where that is in the picture, its padding
+        // as long in the picture as in the space.
+        said.look.y = space.height / 2;
+        said.look.h = space.height / 4;
+        said.look.padding = space.height / 50;
+        const auto placed = f.shown->words_look(said, font, colours);
+        EXPECT_EQ(placed.area.y, 100);
+        EXPECT_EQ(placed.area.h, 50);
+        EXPECT_EQ(placed.pad, 4);
+        EXPECT_EQ(placed.row, words.row) << "the font's measure, whatever the space";
+        // The answers' buttons hold their words, placed or not.
+        auto up = a_choice({"A", "B", "C"}, 1);
+        auto buttons = f.shown->answers_look(up, font, colours);
+        EXPECT_GE(buttons.button_h, buttons.text + 2);
+        EXPECT_LT(buttons.y + buttons.height(), words.area.y);
+        up.look.kind = starspeed::games::ui::box_kind::answers;
+        up.look.y = space.height / 10;
+        up.look.button_h = space.height / 10;
+        up.look.step = space.height / 8;
+        buttons = f.shown->answers_look(up, font, colours);
+        EXPECT_EQ(buttons.y, 20);
+        EXPECT_EQ(buttons.button_h, 20);
+        EXPECT_EQ(buttons.step, space.height / 8 * 200 / space.height);
+        EXPECT_GE(buttons.button_h, buttons.text + 2);
+    }
+}
+
+TEST(scene3d_screen, a_menu_of_any_number_of_answers_shows_the_chosen_one_and_scrolls_to_every_other) {
+    // (17 fit over the words in 320 by 200 with this font, as they are: 40 and 4000 do not.)
+    for (const int count : {17, 40, 4000}) {
+        std::vector<std::string> answers;
+        for (int i = 0; i < count; ++i)
+            answers.push_back("ANSWER " + std::to_string(i + 1));
+        choice_fixture c(a_choice(answers, 1), starspeed::games::ui::box_kind::menu);
+        const auto& up = *c.f.shown->scene().choice();
+        const auto first = c.f.shown->menu_look(up, c.f.ctx.font, c.f.ctx.colors);
+        EXPECT_GE(first.y, 0) << "the default, the first, in the picture";
+        // Down to the last: the lines scroll, every one of them is shown in its turn.
+        const int downs = count < 100 ? count - 1 : 30;
+        for (int i = 0; i < downs; ++i) {
+            c.key("key:down");
+            c.f.tick();
+            const auto look = c.f.shown->menu_look(up, c.f.ctx.font, c.f.ctx.colors);
+            EXPECT_GE(look.y, 0);
+            EXPECT_EQ(look.y, first.y) << "the box stays where it is";
+        }
+        c.f.shown->draw(c.f.ctx);
+        // A click on the top line shown takes the answer shown there.
+        const auto look = c.f.shown->menu_look(up, c.f.ctx.font, c.f.ctx.colors);
+        const auto top = look.bar_of(0);
+        c.point(top.x + 3, top.y + 1);
+        c.f.tick();
+        c.key("mouse:left");
+        c.f.tick();
+        ASSERT_EQ(c.answers.size(), 1u);
+        if (count == 17)
+            EXPECT_EQ(c.answers[0], 1) << "all shown: the top line is the first";
+        else
+            EXPECT_GT(c.answers[0], 1) << "a line scrolled to";
+        EXPECT_LE(c.answers[0], downs + 1);
+        // (The window ends at the chosen line: its top is as many lines above it as are shown.)
+        const int shown = (downs + 1) - c.answers[0] + 1;
+        EXPECT_LE(look.y + shown * look.step, 200);
+    }
+}
+
+TEST(scene3d_screen, left_and_right_turn_the_pages_of_words_and_neither_skip_nor_go_on) {
+    const auto many = std::string(400, 'A') + " " + std::string(400, 'B');
+    // Under skip = "any", with words of many pages up.
+    {
+        screen_fixture f;
+        f.script->options_.skip = scene_options::skip_by::any;
+        f.script->each = [&](director& d) {
+            if (d.tick() == 0) {
+                saying s = words_of(many);
+                s.look.h = 40;
+                d.say(s);
+            }
+            return true;
+        };
+        f.make();
+        f.tick();
+        for (const char* turn : {"key:right", "key:left"}) {
+            f.press(turn, true);
+            f.press(turn, false);
+            EXPECT_EQ(f.tick(), action::none) << turn << " skips nothing";
+        }
+        EXPECT_EQ(f.script->skips, 0);
+        f.press("key:space", true);
+        EXPECT_EQ(f.tick(), action::pop) << "any other key skips";
+        EXPECT_EQ(f.script->skips, 1);
+    }
+    // A key wait of no words, with words of many pages up: Right turns their page, and the wait
+    // goes on waiting.
+    screen_fixture f;
+    auto script = std::make_shared<asking>();
+    script->step = [&](director& d, resumed_with back) {
+        if (d.tick() == 0) {
+            saying s = words_of(many);
+            s.look.h = 40;
+            d.say(s);
+            d.wait_key(-1);
+            return true;
+        }
+        return back.what == resumed_with::kind::nothing;
+    };
+    f.other = script;
+    f.make();
+    f.tick();
+    f.press("key:right", true);
+    f.press("key:right", false);
+    EXPECT_EQ(f.tick(), action::none);
+    EXPECT_EQ(f.shown->scene().waiting().what, wait::kind::key);
+    f.press("key:return", true);
+    f.press("key:return", false);
+    EXPECT_EQ(f.tick(), action::pop);
+}

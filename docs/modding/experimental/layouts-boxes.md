@@ -28,7 +28,7 @@ gives its `kind`:
 Every key but a named box's `kind` may be left out: what is left out is the box as the game lays it out for the
 scene's space, from the default talk page's measures and colours for the game's body font: the words along the bottom
 of the picture (as tall as a speaker's name and three lines), the answers (four buttons at most) or a menu's lines
-over them. A named box starts from that layout of its kind (not from the keys the file gives `words`, `answers` or
+over them, as many as there is room for (the others scroll). A named box starts from that layout of its kind (not from the keys the file gives `words`, `answers` or
 `menu`). Places and sizes are in the units of the scene's space;
 colours are palette entries (240 to 255 the toolkit's), and -1 where a part may be left undrawn (`panel: -1` puts the
 words straight over the picture). Boxes laid over others (as a scene's own will lie over the pack's) lie over them key

@@ -153,6 +153,7 @@ public:
                                   const ui::theme& colours) const;
     ui::answer_list_look answers_look(const choice_up& choice, const content::font& font,
                                       const ui::theme& colours) const;
+    /// (Of the menu: its lines shown, the first of them at its `y`.)
     ui::menu_list_look menu_look(const choice_up& choice, const content::font& font,
                                  const ui::theme& colours) const;
 
@@ -176,12 +177,29 @@ private:
     void show_choice();
     /// The font a box names (the screen's own where it names none, or one the game has not).
     const content::font& font_of(const ui::screen_context& ctx, const std::string& name);
-    /// The measures and places of the boxes in the scene's space, for its body font.
+    /// The measures and places of the boxes in the picture, for its body font.
     struct box_base {
         int text = 9, row = 10, margin = 6, pad = 4, button_h = 14, step = 16;
         render::rect words{};
     };
     box_base base_of(const content::font& font, const ui::theme& colours) const;
+    /// A box's record with its places and sizes put in the picture's units.
+    ui::box_record in_picture(ui::box_record record) const;
+    /// Where the scene's words box is, in the picture.
+    render::rect words_area(const box_base& base) const;
+    /// The lines of a menu choice shown with `selected` the chosen one: their look, how many
+    /// there is room for and the first of them.
+    struct menu_window {
+        ui::menu_list_look look;
+        int rows = 1, first = 0;
+    };
+    menu_window menu_window_of(const choice_up& choice, int selected, const content::font& font,
+                               const ui::theme& colours) const;
+    /// How many pages the words take in their box.
+    int pages_of(const ui::screen_context& ctx, const saying& said);
+    /// Whether Left or Right was pressed with words up that have more than one page: the keys
+    /// turn the pages, and neither skip the scene nor go on.
+    bool pages_take_keys(const ui::screen_context& ctx);
     /// Units of the scene's space in the picture's.
     int across(int x) const;
     int down(int y) const;
@@ -252,6 +270,7 @@ private:
     std::map<std::string, words_state, std::less<>> words_;
     ui::answer_list answer_list_;
     ui::menu_list menu_list_;
+    int menu_first_ = 0; ///< the first of a menu choice's lines shown
     int choice_shown_ = 0; ///< the serial of the choice whose answers are in the lists
     std::size_t answered_ = 0; ///< of `assets_.answers`, those taken
     std::map<std::string, std::shared_ptr<const content::font>, std::less<>> fonts_;

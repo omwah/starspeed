@@ -269,13 +269,15 @@ the game keeps depends on them, and with the sound off nothing plays.
 The words, the answers and the question are text a script builds as it likes: `("Debt stands at %d"):format(n)`.
 
 A key that goes on is any key or button of the player's, or a click, but Escape (the pad's Back): Escape skips the scene
-(where it skips; under `skip = "none"` it does nothing there). While words that wait for a key have more than a box's
-pages, Left and Right turn them and do not go on. In a scene that any key skips (`skip = "any"`), `wait_key` and a
+(where it skips; under `skip = "none"` it does nothing there). While words up have more than one page, Left and Right
+turn their pages: they neither go on nor skip the scene (under `skip = "any"` too). In a scene that any key skips (`skip = "any"`), `wait_key` and a
 `say` with `key` are errors.
 
 At a choice the keys and the pointer are the default talk page's: Up and Down (passing over nothing: every answer
 shown can be taken), Return, the pointer over an answer, a click, the wheel three answers a notch, a click on a
-scroll arrow; a menu box's lines are chosen as a menu page's are. Escape takes the default, whatever `skip` says, and
+scroll arrow; a menu box's lines are chosen as a menu page's are, and the wheel moves them three a notch. Answers
+past the room their box has scroll, the chosen one always shown (an arrow beside a menu's first or last line shown
+says there are more): any number of answers can be reached. Escape takes the default, whatever `skip` says, and
 the scene goes on; no other key skips a scene while a choice is up. The scene's tick goes on meanwhile: cameras move,
 bodies with a velocity, a spin or a follow move on, words go at their ticks, fades run.
 
@@ -286,9 +288,11 @@ bodies with a velocity, a spin or a follow move on, words go at their ticks, fad
 
 The words and the answers are drawn in boxes taken from the game's own pages: a `words` box (the default talk page's
 words), an `answers` box (its answer buttons) and a `menu` box (a menu page's lines). Where nothing says otherwise
-they are laid out from the default talk page's measures for the game's body font, in the scene's space: the words
-along the bottom of the picture, as wide as it is less its margins and as tall as a speaker's name and three lines of
-words, and the answers over them, four buttons at most shown (more scroll), or a menu's lines over them. A box says
+they are laid out from the default talk page's measures for the game's body font: the words along the bottom of the
+picture, as wide as it is less its margins and as tall as a speaker's name and three lines of words, and the answers
+over them, four buttons at most shown and no more than there is room for (more scroll), or as many of a menu's lines
+as there is room for over them. The places and sizes a box gives are in the scene's space, and are taken into the
+picture; the lines of words are the font's, as it is drawn in the picture, whatever the scene's space. A box says
 otherwise, key by key (each over the one before it), in:
 
 1. the pack's [`layouts/boxes.json`](layouts-boxes.md);

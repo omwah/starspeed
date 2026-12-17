@@ -278,21 +278,50 @@ const content::font& screen::font_of(const ui::screen_context& ctx, const std::s
 }
 
 screen::box_base screen::base_of(const content::font& font, const ui::theme&) const {
-    // (The measures of the default talk page for the body font, in the scene's space; the words
-    // along the bottom, wide enough for a speaker's name and three lines, the answers over them.)
+    // (The measures of the default talk page for the body font, in the picture's units, as the
+    // font is drawn in them; the words along the bottom, tall enough for a speaker's name and
+    // three lines, the answers over them.)
     box_base b;
-    const auto& space = assets_.space.width > 0 ? assets_.space : assets_.layout.space;
-    const int across_space = space.width, down_space = space.height;
+    const auto& picture = assets_.layout.space;
     b.text = std::max(1, font.rows_in_units());
-    const int gap = down_space >= 300 ? std::max(2, b.text / 4) : 1;
+    const int gap = picture.height >= 300 ? std::max(2, b.text / 4) : 1;
     b.row = b.text + gap;
-    b.margin = std::max(6, down_space / 40);
+    b.margin = std::max(6, picture.height / 40);
     b.pad = std::max(3, b.row / 3);
     b.button_h = b.row + 4;
     b.step = b.button_h + 2;
     const int h = 2 * b.pad + 4 * b.row;
-    b.words = {b.margin, down_space - b.margin - h, across_space - 2 * b.margin, h};
+    b.words = {b.margin, picture.height - b.margin - h, picture.width - 2 * b.margin, h};
     return b;
+}
+
+ui::box_record screen::in_picture(ui::box_record r) const {
+    // (Places and sizes are the scene's space's; a length as long in the picture.)
+    const auto put = [](std::optional<int>& v, auto&& f) {
+        if (v)
+            v = f(*v);
+    };
+    put(r.x, [this](int v) { return across(v); });
+    put(r.w, [this](int v) { return across(v); });
+    put(r.width, [this](int v) { return across(v); });
+    for (auto* v : {&r.y, &r.h, &r.step, &r.button_h, &r.bar_top, &r.bar_height, &r.padding})
+        put(*v, [this](int u) { return down(u); });
+    if (r.step && r.button_h)
+        r.step = std::max(*r.step, *r.button_h);
+    if (r.button_h)
+        r.button_h = std::max(1, *r.button_h);
+    if (r.step)
+        r.step = std::max(1, *r.step);
+    return r;
+}
+
+render::rect screen::words_area(const box_base& b) const {
+    ui::words_box_look words;
+    words.area = b.words;
+    if (const auto* own = assets_.scene->boxes().find("words");
+        own && own->kind == ui::box_kind::words)
+        words = ui::apply(words, in_picture(*own));
+    return words.area;
 }
 
 ui::words_box_look screen::words_look(const saying& said, const content::font& font,
@@ -306,21 +335,14 @@ ui::words_box_look screen::words_look(const saying& said, const content::font& f
     look.panel = colours.panel, look.frame = colours.frame;
     // (A line for the speaker's name only where there is one.)
     look.speaker = !said.speaker.empty();
-    look = ui::apply(look, said.look);
-    auto& a = look.area;
-    const int right = a.x + a.w, bottom = a.y + a.h;
-    a.x = across(a.x), a.y = down(a.y), a.w = across(right) - a.x, a.h = down(bottom) - a.y;
-    return look;
+    return ui::apply(look, in_picture(said.look));
 }
 
 ui::answer_list_look screen::answers_look(const choice_up& choice, const content::font& font,
                                           const ui::theme& colours) const {
     const auto b = base_of(font, colours);
     // (Over the words box, wherever the scene puts it.)
-    ui::words_box_look words;
-    words.area = b.words;
-    if (const auto* own = assets_.scene->boxes().find("words"); own && own->kind == ui::box_kind::words)
-        words = ui::apply(words, *own);
+    const auto words = words_area(b);
     ui::answer_list_look look;
     look.x = b.margin, look.w = b.words.w;
     look.rows = std::clamp(static_cast<int>(choice.answers.size()), 1, 4);
@@ -329,37 +351,65 @@ ui::answer_list_look screen::answers_look(const choice_up& choice, const content
     look.colour = colours.text, look.dim = colours.dim;
     look.highlight = colours.highlight, look.highlight_text = colours.highlight_text;
     look.button = colours.button, look.frame = colours.frame;
-    look = ui::apply(look, choice.look);
-    if (!choice.look.y)
-        look.y = words.area.y - b.margin - look.height();
-    const int right = look.x + look.w;
-    const int y = look.y;
-    look.x = across(look.x), look.w = across(right) - look.x, look.y = down(y);
-    look.button_h = down(y + look.button_h) - look.y;
-    look.step = std::max(look.button_h, down(y + look.step) - look.y);
+    look = ui::apply(look, in_picture(choice.look));
+    if (!choice.look.y) {
+        // (As many rows as there is room for over the words, the others scrolled to.)
+        if (!choice.look.rows)
+            look.rows = std::clamp((words.y - 2 * b.margin + look.step - look.button_h) /
+                                       std::max(1, look.step),
+                                   1, look.rows);
+        look.y = words.y - b.margin - look.height();
+    }
     return look;
+}
+
+screen::menu_window screen::menu_window_of(const choice_up& choice, int selected,
+                                           const content::font& font,
+                                           const ui::theme& colours) const {
+    const auto b = base_of(font, colours);
+    const auto words = words_area(b);
+    menu_window w;
+    auto& look = w.look;
+    look.x = 2 * b.margin, look.width = b.words.w - 2 * b.margin, look.step = b.row;
+    look.colours = colours;
+    look = ui::apply(look, in_picture(choice.look));
+    look.step = std::max(1, look.step);
+    // (As many lines as there is room for, over the words or under the box's top; the others
+    // scrolled to, the chosen one always shown.)
+    const int count = static_cast<int>(choice.answers.size());
+    const int room = choice.look.y ? assets_.layout.space.height - b.margin - look.y
+                                   : words.y - 2 * b.margin;
+    w.rows = std::clamp(room / look.step, 1, std::max(1, count));
+    if (!choice.look.y)
+        look.y = words.y - b.margin - w.rows * look.step;
+    // (The lines shown move only as far as the chosen one needs.)
+    w.first = menu_first_;
+    if (selected < w.first)
+        w.first = selected;
+    if (selected >= w.first + w.rows)
+        w.first = selected + 1 - w.rows;
+    w.first = std::clamp(w.first, 0, std::max(0, count - w.rows));
+    return w;
 }
 
 ui::menu_list_look screen::menu_look(const choice_up& choice, const content::font& font,
                                      const ui::theme& colours) const {
-    const auto b = base_of(font, colours);
-    ui::words_box_look words;
-    words.area = b.words;
-    if (const auto* own = assets_.scene->boxes().find("words"); own && own->kind == ui::box_kind::words)
-        words = ui::apply(words, *own);
-    ui::menu_list_look look;
-    look.x = 2 * b.margin, look.width = b.words.w - 2 * b.margin, look.step = b.row;
-    look.colours = colours;
-    look = ui::apply(look, choice.look);
-    if (!choice.look.y)
-        look.y = words.area.y - b.margin - static_cast<int>(choice.answers.size()) * look.step;
-    const int right = look.x + look.width;
-    const int y = look.y;
-    look.x = across(look.x), look.width = across(right) - look.x, look.y = down(y);
-    look.step = std::max(1, down(y + look.step) - look.y);
-    if (look.bar_height > 0)
-        look.bar_height = std::clamp(down(y + look.bar_height) - look.y, 1, look.step);
-    return look;
+    return menu_window_of(choice, menu_list_.selected(), font, colours).look;
+}
+
+int screen::pages_of(const ui::screen_context& ctx, const saying& said) {
+    const auto& font = font_of(ctx, said.look.font);
+    return ui::words_box::pages(ctx.renderer, font, words_look(said, font, ctx.colors), said.text);
+}
+
+bool screen::pages_take_keys(const ui::screen_context& ctx) {
+    if (!ctx.input.pressed("ui.left") && !ctx.input.pressed("ui.right"))
+        return false;
+    auto& scene = *assets_.scene;
+    for (const auto* said : scene.sayings(scene.tick()))
+        if (pages_of(ctx, *said) > 1)
+            return true;
+    return false;
 }
 
 void screen::show_choice() {
@@ -375,6 +425,7 @@ void screen::show_choice() {
     if (up->look.kind == ui::box_kind::menu) {
         menu_list_.set_items(std::move(items));
         menu_list_.select(chosen);
+        menu_first_ = 0;
     } else {
         answer_list_.set_items(std::move(items));
         answer_list_.select(chosen);
@@ -411,13 +462,31 @@ void screen::answer_choice(ui::screen_context& ctx) {
     }
     const auto& font = font_of(ctx, up.look.font);
     if (up.look.kind == ui::box_kind::menu) {
-        const auto look = menu_look(up, font, ctx.colors);
-        if (const auto pointed = menu_list_.point(in, look); pointed.clicked) {
+        // (The lines shown, as a list of their own for the pointer: what it chooses there is
+        // chosen in the whole list. The wheel moves three lines.)
+        const int count = static_cast<int>(menu_list_.items().size());
+        const auto w = menu_window_of(up, menu_list_.selected(), font, ctx.colors);
+        ui::menu_list shown;
+        shown.set_items(std::vector<ui::menu::item>(
+            menu_list_.items().begin() + w.first,
+            menu_list_.items().begin() + std::min(count, w.first + w.rows)));
+        shown.select(menu_list_.selected() - w.first);
+        menu_first_ = w.first;
+        const auto pointed = shown.point(in, w.look);
+        if (shown.selected() != menu_list_.selected() - w.first)
+            menu_list_.select(w.first + shown.selected());
+        if (pointed.clicked) {
             if (pointed.line)
-                scene.answer(number_of(*pointed.line));
+                scene.answer(number_of(w.first + *pointed.line));
             return;
         }
-        if (menu_list_.handle(in) == ui::menu::result::chosen)
+        if (in.code_pressed("mouse:wheel_up"))
+            menu_list_.select(std::max(0, menu_list_.selected() - 3));
+        if (in.code_pressed("mouse:wheel_down"))
+            menu_list_.select(std::min(count - 1, menu_list_.selected() + 3));
+        const bool chosen = menu_list_.handle(in) == ui::menu::result::chosen;
+        menu_first_ = menu_window_of(up, menu_list_.selected(), font, ctx.colors).first;
+        if (chosen)
             scene.answer(number_of(menu_list_.selected()));
         return;
     }
@@ -439,10 +508,9 @@ void screen::press_key(ui::screen_context& ctx) {
         return;
     }
     const auto& in = ctx.input;
-    // (Words waiting for the key have their pages turned by Left and Right.)
-    const bool paging =
-        !scene.key_box().empty() && (in.pressed("ui.left") || in.pressed("ui.right"));
-    if ((in.any_pressed() && !in.pressed("ui.back") && !paging) || in.code_pressed("mouse:left"))
+    // (Left and Right turn the pages of words that have more than one, and go on with nothing.)
+    if ((in.any_pressed() && !in.pressed("ui.back") && !pages_take_keys(ctx)) ||
+        in.code_pressed("mouse:left"))
         scene.press_key();
 }
 
@@ -478,9 +546,26 @@ void screen::draw_boxes(ui::screen_context& ctx) {
         return;
     show_choice();
     const auto& font = font_of(ctx, up->look.font);
-    if (up->look.kind == ui::box_kind::menu)
-        menu_list_.draw(ctx.renderer, font, menu_look(*up, font, ctx.colors));
-    else
+    if (up->look.kind == ui::box_kind::menu) {
+        const int count = static_cast<int>(menu_list_.items().size());
+        const auto w = menu_window_of(*up, menu_list_.selected(), font, ctx.colors);
+        ui::menu_list shown;
+        shown.set_items(std::vector<ui::menu::item>(
+            menu_list_.items().begin() + w.first,
+            menu_list_.items().begin() + std::min(count, w.first + w.rows)));
+        shown.select(menu_list_.selected() - w.first);
+        shown.draw(ctx.renderer, font, w.look);
+        // (Where there are lines above or below those shown, an arrow beside the first or the
+        // last says so.)
+        const int side = std::max(3, w.look.step);
+        const int x = std::min(w.look.x + w.look.width, assets_.layout.space.width - side);
+        const auto arrow_colour = static_cast<render::color_index>(w.look.colours.highlight);
+        if (w.first > 0)
+            ui::draw_arrow(ctx.renderer, {x, w.look.y, side, side}, true, arrow_colour);
+        if (w.first + w.rows < count)
+            ui::draw_arrow(ctx.renderer, {x, w.look.y + (w.rows - 1) * w.look.step, side, side},
+                           false, arrow_colour);
+    } else
         answer_list_.draw(ctx.renderer, font, answers_look(*up, font, ctx.colors));
 }
 
@@ -501,7 +586,7 @@ ui::screen_action screen::update(ui::screen_context& ctx) {
     } else if (scene.choice()) {
         // (At a choice, Escape takes its default whatever skips the scene.)
         answer_choice(ctx);
-    } else if (skip_pressed(ctx)) {
+    } else if (skip_pressed(ctx) && !pages_take_keys(ctx)) {
         script.skipped(scene);
         return finish(ctx, true);
     } else if (scene.waiting().what == wait::kind::key) {
