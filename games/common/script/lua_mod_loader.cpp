@@ -858,6 +858,8 @@ std::expected<nlohmann::json, std::string> read_store(lua_mod& mod) {
 } // namespace
 
 void lua_mod_loader::new_game() {
+    // (Called as a game is begun, and as one is loaded: no thread of the game left goes on.)
+    runtime_.drop_all_threads();
     for (const auto& loaded : loaded_)
         if (lua_mod* const mod = runtime_.mod(loaded.id))
             set_store(*mod, loaded.first_store);

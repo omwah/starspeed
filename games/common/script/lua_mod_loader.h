@@ -118,6 +118,8 @@ public:
 
     /// The state of a mod that was loaded (null: none).
     starspeed::script::lua_mod* mod(std::string_view id) { return runtime_.mod(id); }
+    /// The runtime the mods run in (their threads: `on_thread_end`).
+    starspeed::script::lua_runtime& runtime() { return runtime_; }
     /// Where the scripts' requests are queued.
     const std::shared_ptr<hooks::script_requests>& requests() const { return sources_.requests; }
 

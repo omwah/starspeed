@@ -23,6 +23,23 @@ What is on this page is not settled: a later version may change it, and it is no
 
 `register_action(name, codes, where, page)` takes the name of a page as a fourth argument: the key then opens it.
 
+## Threads
+
+A later version runs scenes as threads of a script: a function of the script's that waits (for ticks, a key, a choice)
+and goes on where it stopped. What runs them is in the program, and nothing of it is a script's yet: there is no
+function to make a thread, and no `coroutine` library. A script waits only by calling one of the program's functions
+that waits, which is given to a scene alone. What is settled for such a thread:
+
+- it runs in the script's sandbox, as a handler does: the same functions (`starspeed` included), the mod's 64 MiB,
+  shared with its handlers, and ten million instructions for each time it is run on (from one wait to the next), as
+  for each call;
+- `pcall` and `xpcall` can be waited inside;
+- an error in it, or a limit it reaches, ends that thread alone, and the log says why with the mod's name; the mod is
+  not switched off, so a mistake in a scene leaves the script's species, rules and pages working;
+- it is never saved: beginning a game or loading one ends every thread of the game left, and so does the mod being
+  switched off. A to-be-closed variable (`<close>`) of a thread that is ended so, or by an error, is not closed;
+- there is no count of threads a mod may have: only the program makes them.
+
 ## Pages
 
 A mod can show pages of its own in the cockpit's dark view. `page(name, fn)` registers one, under the name

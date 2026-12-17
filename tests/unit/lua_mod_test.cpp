@@ -776,6 +776,66 @@ TEST_F(lua_mods, save_nothing_for_an_empty_store) {
     EXPECT_EQ(stream_.state(), 5u);
 }
 
+// A thread of a mod's (a scene's, which waits) calls the game's functions as its handlers do, and
+// is dropped as a game is begun or loaded.
+TEST_F(lua_mods, run_threads_with_the_games_functions_and_drop_them_with_the_game) {
+    const auto loaded = load_one(R"(
+        local ss = starspeed
+        ss.store.seen = 0
+        function scene(n)
+            ss.vars.set("count", n)
+            ss.store.seen = ss.store.seen + 1
+            local more = ss.wait(ss.vars.get("mod.m.count"))
+            ss.vars.add("count", more)
+            return ss.vars.get("mod.m.count")
+        end)");
+    ASSERT_TRUE(loaded) << loaded.error().message;
+    starspeed::script::lua_mod& mod = *loader_->mod("m");
+    mod.define("wait",
+               [](lua_State* l) { return starspeed::script::lua_mod::yield(l, lua_gettop(l)); });
+    std::vector<starspeed::script::thread_end> ends;
+    loader_->runtime().on_thread_end(
+        [&](const starspeed::script::lua_mod&, starspeed::script::thread_id,
+            starspeed::script::thread_end why) { ends.push_back(why); });
+    const auto start = [&] {
+        lua_getglobal(mod.state(), "scene");
+        lua_pushinteger(mod.state(), 4);
+        return mod.start_thread(1).value_or(0);
+    };
+    const auto resume = [&](starspeed::script::thread_id id, lua_Integer given) {
+        lua_pushinteger(mod.state(), given);
+        const auto came = mod.resume(id, 1);
+        EXPECT_TRUE(came) << (came ? "" : came.error().message);
+        const lua_Integer value = came && came->values == 1 ? lua_tointeger(mod.state(), -1) : -1;
+        if (came)
+            lua_pop(mod.state(), came->values);
+        return value;
+    };
+
+    const auto id = start();
+    EXPECT_EQ(resume(id, 0), 4);
+    EXPECT_EQ(vars_.at("mod.m.count"), 4);
+    EXPECT_EQ(resume(id, 3), 7);
+    EXPECT_EQ(vars_.at("mod.m.count"), 7);
+    EXPECT_EQ(loader_->collect().dump(), R"({"m":{"store":{"seen":1},"version":"0.0.0"}})");
+
+    // A new game, and a loaded one, have none of the threads of the game left.
+    const auto waiting = start();
+    EXPECT_EQ(resume(waiting, 0), 4);
+    loader_->new_game();
+    EXPECT_EQ(mod.thread_state(waiting), starspeed::script::thread_status::none);
+    const auto loaded_over = start();
+    EXPECT_EQ(resume(loaded_over, 0), 4);
+    loader_->restore(nlohmann::json::object());
+    EXPECT_EQ(mod.thread_state(loaded_over), starspeed::script::thread_status::none);
+    EXPECT_EQ(ends,
+              (std::vector<starspeed::script::thread_end>{starspeed::script::thread_end::finished,
+                                                          starspeed::script::thread_end::dropped,
+                                                          starspeed::script::thread_end::dropped}));
+    EXPECT_TRUE(mod.active());
+    EXPECT_EQ(lua_gettop(mod.state()), 0);
+}
+
 TEST_F(lua_mods, are_switched_off_by_a_store_that_cannot_be_saved) {
     for (const std::string bad :
          {"ss.store.f = print", "ss.store.self = ss.store", "ss.store.n = 0/0",
