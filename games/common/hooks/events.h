@@ -442,6 +442,132 @@ struct enemy_destroyed {
     }
 };
 
+// Talks, trade, mining, the ship and the hold, and the world's state.
+
+/// A conversation has been left before its end (it leaves the screens another way than by being
+/// talked to its end, as when a page opened over it takes a journey). Given up by a saved game
+/// loaded over it, it tells of nothing.
+struct talk_left {
+    species_number species = no_species;
+    std::string state; ///< the conversation's state it was left at
+    static constexpr auto description() {
+        return describe("talk_left", event_kind::notice, field("species", &talk_left::species),
+                        field("state", &talk_left::state));
+    }
+};
+/// A trade page has come on display.
+struct trade_opened {
+    species_number species = no_species;
+    static constexpr auto description() {
+        return describe("trade_opened", event_kind::notice,
+                        field("species", &trade_opened::species));
+    }
+};
+/// A trade page has left the screens.
+struct trade_closed {
+    species_number species = no_species;
+    static constexpr auto description() {
+        return describe("trade_closed", event_kind::notice,
+                        field("species", &trade_closed::species));
+    }
+};
+/// The trade page has turned something down: an item put on the table, or a deal.
+struct trade_refused {
+    species_number species = no_species;
+    std::string item; ///< the item's id; empty for a deal turned down
+    /// `not_traded`, `none_left`, `table_full`, `fuel_unavailable` or `invalid_item` for an
+    /// item; `deal` for a deal. One of these words, which live as long as the program.
+    std::string_view why;
+    static constexpr auto description() {
+        return describe("trade_refused", event_kind::notice,
+                        field("species", &trade_refused::species),
+                        field("item", &trade_refused::item), field("why", &trade_refused::why));
+    }
+};
+/// Mining has been tried and has not mined.
+struct mining_failed {
+    int system = -1;
+    /// The mining rule's word: `not_in_view`, `not_here`, `no_pods`, `not_minable`,
+    /// `no_deposit` or `already_mined`.
+    std::string_view result;
+    static constexpr auto description() {
+        return describe("mining_failed", event_kind::notice,
+                        field("system", &mining_failed::system),
+                        field("result", &mining_failed::result));
+    }
+};
+/// The count of an item in the hold (as `ss.hold.count` reads it) has changed.
+struct hold_changed {
+    std::string item; ///< the item's id
+    std::int64_t delta = 0;
+    /// What changed it: `trade`, `mined`, `fitted`, `refit`, `talk`, `fight` or `game`. One of
+    /// these words, which live as long as the program.
+    std::string_view why;
+    static constexpr auto description() {
+        return describe("hold_changed", event_kind::notice, field("item", &hold_changed::item),
+                        field("delta", &hold_changed::delta), field("why", &hold_changed::why));
+    }
+};
+/// A part has been put in a socket of the ship (as `ss.ship.socket` reads it).
+struct part_fitted {
+    std::string bay;
+    int socket = 1; ///< its place in the bay, from 1
+    std::string part; ///< the item's id
+    static constexpr auto description() {
+        return describe("part_fitted", event_kind::notice, field("bay", &part_fitted::bay),
+                        field("socket", &part_fitted::socket), field("part", &part_fitted::part));
+    }
+};
+/// A part has been taken out of a socket of the ship.
+struct part_removed {
+    std::string bay;
+    int socket = 1;
+    std::string part;
+    static constexpr auto description() {
+        return describe("part_removed", event_kind::notice, field("bay", &part_removed::bay),
+                        field("socket", &part_removed::socket),
+                        field("part", &part_removed::part));
+    }
+};
+/// A species' standing with the player's people has changed.
+struct standing_changed {
+    species_number species = no_species;
+    std::int64_t old = 0;
+    std::int64_t now = 0;
+    static constexpr auto description() {
+        return describe("standing_changed", event_kind::notice,
+                        field("species", &standing_changed::species),
+                        field("old", &standing_changed::old), field("new", &standing_changed::now));
+    }
+};
+/// A base's fleet has been beaten: told after the fight's end.
+struct base_beaten {
+    int system = -1;
+    species_number species = no_species;
+    bool spared = false; ///< the system stays its people's (it is not taken)
+    static constexpr auto description() {
+        return describe("base_beaten", event_kind::moment, field("system", &base_beaten::system),
+                        field("species", &base_beaten::species),
+                        field("spared", &base_beaten::spared));
+    }
+};
+/// A field of a system has changed: one of the game's own (`rules/systems.json`), or one of those
+/// a conversation may set (`species`, `color`, `visited`, `surveyed`, `taken`, `kind`).
+struct system_changed {
+    int system = -1;
+    std::string field_name; ///< (heard as `field`)
+    bool declared = false;  ///< the field is one of the game's own
+    std::int64_t old = 0;
+    std::int64_t now = 0;
+    static constexpr auto description() {
+        return describe("system_changed", event_kind::notice,
+                        field("system", &system_changed::system),
+                        field("field", &system_changed::field_name),
+                        field("declared", &system_changed::declared),
+                        field("old", &system_changed::old), field("new", &system_changed::now));
+    }
+};
+
 /// Every event a script can hear, in the order the documents list them.
 template <class... Events> struct event_list {};
 using all_events =
@@ -451,7 +577,9 @@ using all_events =
                screen_closed, game_saved, before_ending, ending_reached, chart_opened, chart_closed,
                journey_chosen, departed, time_passed, meeting, drive_exit, arrived, dock_approach,
                docked, undocked, craft_launched, craft_recalled, cockpit_opened, ship_destroyed,
-               ship_lost, ship_hit, enemy_destroyed>;
+               ship_lost, ship_hit, enemy_destroyed, talk_left, trade_opened, trade_closed,
+               trade_refused, mining_failed, hold_changed, part_fitted, part_removed,
+               standing_changed, base_beaten, system_changed>;
 
 /// The events of the first version of the scripts' interface (`api = 1`); the others are
 /// experimental.

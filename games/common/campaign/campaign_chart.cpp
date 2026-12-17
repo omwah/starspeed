@@ -325,6 +325,9 @@ void campaign::forget_game() {
     travelling().drive_frames() = 0;
     travelling().drive_next().reset();
     leaving_bay_ = false;
+    compared_ = {}; // (what the next game starts or is loaded with is taken, not told)
+    beaten_untold_.reset();
+    beaten_after_end_ = false;
     absent_mod_states_ = nlohmann::json::object();
     if (mod_states_)
         mod_states_->new_game();
@@ -897,6 +900,7 @@ std::string campaign::mine_from_chart(entt::entity system, int body) {
     auto* cargo = world_.try_get<trade::ship_cargo>(player);
     const auto result = mining_service().mine(hold, site, cargo ? &cargo->goods : nullptr);
     mining_changed_hold();
+    tell_mining_failed(system, result);
     switch (result) {
     case survey::mine_result::mined:
         deposits->slots[static_cast<std::size_t>(body - 1)] = site.deposit; // (mined: so the body has a slot)
@@ -919,8 +923,9 @@ void campaign::mining_changed_hold() {
         hold_into_spares();
 }
 
-void campaign::tell_mined(entt::entity system, int type) const {
+void campaign::tell_mined(entt::entity system, int type) {
     publish(hooks::deposit_mined{{world_.get<star_system_info>(system).index}, type});
+    tell_compared("mined");
 }
 
 std::unique_ptr<ui::screen> campaign::make_system_cockpit(entt::entity system) {
@@ -1043,12 +1048,13 @@ std::unique_ptr<ui::screen> campaign::make_system_screen(entt::entity system) {
     page->set_scan_refused(scan_refused_);
     if (data().systems.declared)
         page->set_deposit_yields(deposit_yields());
-    page->set_miner(
-        [this](survey::mining_hold& hold, survey::mining_site& site, trade::holdings* cargo) {
-            const auto result = mining_service().mine(hold, site, cargo);
-            mining_changed_hold();
-            return result;
-        });
+    page->set_miner([this, system](survey::mining_hold& hold, survey::mining_site& site,
+                                   trade::holdings* cargo) {
+        const auto result = mining_service().mine(hold, site, cargo);
+        mining_changed_hold();
+        tell_mining_failed(system, result);
+        return result;
+    });
     page->set_mined([this, system](int type) { tell_mined(system, type); });
     // (A game that travels burns fuel, and its pages say how much is aboard, in the chart's words.)
     const bool offers_fuel = has_subsystem(subsystem_names::travel);

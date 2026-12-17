@@ -1038,6 +1038,8 @@ ui::screen_action original_trade_screen::press(int button) {
                 on_deal_(d);
         } else {
             said_ = why_refused(kind);
+            if (ways_.refused)
+                ways_.refused(-1, "deal");
         }
         break;
     }
@@ -1296,10 +1298,14 @@ ui::screen_action original_trade_screen::update(ui::screen_context& ctx) {
             if (paged && page_->table_entries(session_, asking).size() >=
                              (asking ? layout.request_slots.size() : layout.offer_slots.size())) {
                 ctx.play(cues::refused);
+                if (ways_.refused)
+                    ways_.refused(list[at], trade_refusal_word(trade::status::table_full));
                 return;
             }
             const auto result = asking ? session_.request(list[at]) : session_.offer(list[at]);
             said_.clear();
+            if (result != trade::status::ok && ways_.refused)
+                ways_.refused(list[at], trade_refusal_word(result));
             if (result == trade::status::not_traded && !asking) {
                 // (A greyed row has words of its own; without greying, the page can only say
                 // that they have no use for what is held.)

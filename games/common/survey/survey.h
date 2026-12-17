@@ -5,7 +5,9 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <iterator>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace starspeed::games::survey {
@@ -58,6 +60,14 @@ enum class mine_result {
     no_deposit,
     already_mined
 };
+
+/// The word for what mining came to, as the scripts read it (the order of `mine_result`).
+constexpr std::string_view mine_result_word(mine_result result) {
+    constexpr std::string_view words[] = {"mined",       "not_in_view", "not_here",     "no_pods",
+                                          "not_minable", "no_deposit",  "already_mined"};
+    const auto at = static_cast<std::size_t>(result);
+    return at < std::size(words) ? words[at] : std::string_view("not_here");
+}
 
 /// Tries to mine the selected deposit. On success one pod is used, the stock of that type grows
 /// and `site.deposit` gains the mined marker. Deposit kinds beyond the stocks the hold has (five in

@@ -295,7 +295,10 @@ TEST_F(lua_mods, hear_every_event_with_what_it_tells) {
                               "departed", "time_passed", "meeting", "drive_exit", "arrived",
                               "dock_approach", "docked", "undocked", "craft_launched",
                               "craft_recalled", "cockpit_opened", "ship_destroyed",
-                              "ship_lost", "ship_hit", "enemy_destroyed"} do show(name) end)");
+                              "ship_lost", "ship_hit", "enemy_destroyed", "talk_left",
+                              "trade_opened", "trade_closed", "trade_refused", "mining_failed",
+                              "hold_changed", "part_fitted", "part_removed", "standing_changed",
+                              "base_beaten", "system_changed"} do show(name) end)");
     ASSERT_TRUE(loaded) << loaded.error().message;
     publish(hooks::game_started{2});
     publish(hooks::game_loaded{});
@@ -336,6 +339,17 @@ TEST_F(lua_mods, hear_every_event_with_what_it_tells) {
     publish(hooks::ship_lost{});
     publish(hooks::ship_hit{"ram", 40, "hull", {"drive", "guns"}});
     publish(hooks::enemy_destroyed{3, 0x102, 9});
+    publish(hooks::talk_left{4, "s"});
+    publish(hooks::trade_opened{5});
+    publish(hooks::trade_closed{5});
+    publish(hooks::trade_refused{5, "ore", "none_left"});
+    publish(hooks::mining_failed{6, "no_pods"});
+    publish(hooks::hold_changed{"ore", -2, "trade"});
+    publish(hooks::part_fitted{"engine", 1, "drive"});
+    publish(hooks::part_removed{"engine", 2, "cell"});
+    publish(hooks::standing_changed{3, 12, 10});
+    publish(hooks::base_beaten{6, 3, true});
+    publish(hooks::system_changed{6, "drowned", true, 0, 1});
     EXPECT_EQ(log_, (std::vector<std::string>{
                         "m: game_started\tcluster=2",
                         "m: game_loaded\t",
@@ -377,6 +391,17 @@ TEST_F(lua_mods, hear_every_event_with_what_it_tells) {
                         "m: ship_lost\t",
                         "m: ship_hit\tamount=40 broken=drive,guns result=hull weapon=ram",
                         "m: enemy_destroyed\tindex=9 model=258 species=3",
+                        "m: talk_left\tspecies=4 state=s",
+                        "m: trade_opened\tspecies=5",
+                        "m: trade_closed\tspecies=5",
+                        "m: trade_refused\titem=ore species=5 why=none_left",
+                        "m: mining_failed\tresult=no_pods system=6",
+                        "m: hold_changed\tdelta=-2 item=ore why=trade",
+                        "m: part_fitted\tbay=engine part=drive socket=1",
+                        "m: part_removed\tbay=engine part=cell socket=2",
+                        "m: standing_changed\tnew=10 old=12 species=3",
+                        "m: base_beaten\tspared=true species=3 system=6",
+                        "m: system_changed\tdeclared=true field=drowned new=1 old=0 system=6",
                     }));
     // (Every event the scripts hear was told, with every field its description names.)
     std::set<std::string> told;

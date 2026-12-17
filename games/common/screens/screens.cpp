@@ -648,7 +648,10 @@ screen_action trade_screen::update(screen_context& ctx) {
         if (now.empty())
             return;
         const int item = now[at];
-        message_ = trade_status_message(on_right_ ? session_.request(item) : session_.offer(item));
+        const auto status = on_right_ ? session_.request(item) : session_.offer(item);
+        message_ = trade_status_message(status);
+        if (status != trade::status::ok && ways_.refused)
+            ways_.refused(item, trade_refusal_word(status));
     };
     const auto switch_category = [&] {
         category_ = category_ == trade::category::components ? trade::category::resources
@@ -670,6 +673,8 @@ screen_action trade_screen::update(screen_context& ctx) {
                 on_deal_(d);
         } else {
             message_ = "THE OFFER MUST BE WORTH AT LEAST THE REQUEST";
+            if (ways_.refused)
+                ways_.refused(-1, "deal");
         }
     };
     if (ctx.input.pressed("ui.back"))
@@ -1023,7 +1028,13 @@ void conversation_screen::begin_scroll(int button) {
     flash_phase_ = 0;
 }
 
+void conversation_screen::tell_state() const {
+    if (observer_.at_state)
+        observer_.at_state(runner_.current() ? runner_.current()->id : std::string());
+}
+
 screen_action conversation_screen::update(screen_context& ctx) {
+    tell_state();
     if (std::exchange(word_stale_, false)) {
         word_.reset();
         if (const int node = runner_.node();
@@ -1169,6 +1180,7 @@ screen_action conversation_screen::update(screen_context& ctx) {
             sync_(false);
         tell_choice(option_count_ == 0 ? 0 : chosen);
         runner_.choose(option_count_ == 0 ? 0 : option_of(static_cast<std::size_t>(chosen)));
+        tell_state();
         if (sync_)
             sync_(true);
         if (runner_.finished()) {

@@ -2,6 +2,7 @@
 
 #include "games/common/audio/cue_names.h"
 #include "games/common/hooks/events.h"
+#include "games/common/hooks/tick_settling.h"
 #include "games/common/preferences.h"
 #include "games/common/present/presentation.h"
 #include "games/common/ui/ui.h"
@@ -149,6 +150,9 @@ void session::settle(ui::screen_context& ctx) {
         if (requests_ && !loading_)
             requests_->drop_earlier_openings();
     }
+    // (What the game finds changed by comparing is told first, as part of the tick it came in.)
+    if (events_ && events_->heard<hooks::tick_settling>())
+        events_->publish(hooks::tick_settling{});
     tell_screens();
     if (!requests_)
         return;

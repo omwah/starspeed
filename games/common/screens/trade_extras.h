@@ -2,6 +2,7 @@
 // The buttons a pack adds to the trading page: what they may open, and what a page calls to do it.
 
 #include "games/common/screens/trade_page_layout.h"
+#include "games/common/trade/trade.h"
 #include "games/common/ui/screen.h"
 
 #include <cstddef>
@@ -31,6 +32,12 @@ std::string trade_extra_page_of(std::string_view written);
 struct trade_extra_ways {
     std::function<std::unique_ptr<ui::screen>(const std::string& page)> open;
     std::function<void(const std::string& action)> act;
+    /// Told what the page has turned down: an item put on the table (by its number), or a deal
+    /// (-1), with the reason's word (see `hooks::trade_refused`); none: nothing is told.
+    std::function<void(int item, std::string_view why)> refused = {};
 };
+
+/// The word for why an item could not be put on the table (`ok` has none).
+std::string_view trade_refusal_word(trade::status status);
 
 } // namespace starspeed::games::screens

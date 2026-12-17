@@ -60,6 +60,7 @@ target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_sto
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_events_test.cpp) # the events a script hears in it, and what it asks for
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_moments_test.cpp) # the game's moments a script hears in it, in order, and not on a load
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_fight_events_test.cpp) # what a script hears of a fight as its step goes: the blows and the enemies destroyed, the fight the same
+target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_world_events_test.cpp) # what it tells scripts of talks, trade, mining, the ship, the standings and the systems, once each and not on a load
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_items_test.cpp) # what its items do: pods mine, craft and buoys launch, plating takes the hits
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_pacing_test.cpp) # how long its fights last, flown with the keys
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_pace_test.cpp) # the one number that makes its fights faster, and nothing passing through anything at the highest of it

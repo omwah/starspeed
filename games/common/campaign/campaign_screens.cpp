@@ -719,6 +719,7 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
             ships().player_model() = combat::ship_holder(
                 ship.clone()); // (a game saved from this cockpit has the ship as it now is)
             spares_into_hold();
+            tell_compared("fitted");
         });
     };
     a.on_file_dialog = [this, species, level, approach, system,
@@ -946,6 +947,7 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
                                                        bool won) {
         ships().player_model() = combat::ship_holder(ship.clone());
         spares_into_hold(); // (what was picked up and lost)
+        tell_compared("fight");
         // What is left in the store goes with the ship.
         for (const auto entity : world_.view<trade::ship_cargo>())
             world_.get<trade::ship_cargo>(entity).missiles = missiles;
@@ -982,6 +984,7 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
                                        *ended == combat::fight_end::won    ? "won"
                                        : *ended == combat::fight_end::paid ? "paid"
                                                                            : "lost"});
+            tell_base_beaten();
             // What the species' data says this end does to its standing and the game's variables.
             if (const auto* traits = data().traits(species))
                 if (const auto& effect = traits->outcomes.of(*ended); !effect.empty())
@@ -1003,10 +1006,15 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
         if (!hold && held_fight_end_)
             std::exchange(held_fight_end_, {})();
     };
-    a.on_end = [then = std::move(a.on_end), over](const combat::ship_model& ship, int missiles,
-                                                  bool won) {
+    a.on_end = [this, then = std::move(a.on_end), over](const combat::ship_model& ship,
+                                                        int missiles, bool won) {
+        // (A base beaten is told after the fight's end: held while the ship is handed back.)
+        const bool handing = std::exchange(beaten_after_end_, true);
         then(ship, missiles, won);
+        beaten_after_end_ = handing;
         over(won);
+        if (!fight_end_held_ || !held_fight_end_)
+            tell_base_beaten();
     };
     if (!empty && !opening) {
         // Left by going back where it began, the fight's end is told to the game's flow.
@@ -1087,16 +1095,26 @@ void campaign::win_fight(entt::entity system, int species, int level, bool openi
     if (base && system != entt::null)
         for (const auto entity : world_.view<trade::ship_cargo>())
             world_.get<trade::ship_cargo>(entity).fuel = data().numbers.tank;
+    bool taken = false;
     if (system != entt::null && fight_takes_system(level, takes_no_system(species))) {
         auto seen = view();
-        if (!world_event_service().spares_base(seen, species, system))
+        if (!world_event_service().spares_base(seen, species, system)) {
             take_system(system, species);
+            taken = true;
+        }
     }
     if (is_alien(species) && !opening)
         take_stock_after_fight(species, level);
     if (base && system != entt::null) {
-        auto seen = view();
-        world_event_service().base_beaten(seen, system);
+        {
+            auto seen = view();
+            world_event_service().base_beaten(seen, system);
+        }
+        hooks::base_beaten beaten{system_number(system), species, !taken};
+        if (beaten_after_end_)
+            beaten_untold_ = beaten;
+        else
+            publish(beaten);
     }
 }
 

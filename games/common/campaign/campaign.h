@@ -421,7 +421,8 @@ public:
         services_ = own_services_.get();
     }
     /// Where what happens in the game is told of (it must outlive the campaign); without this, nowhere.
-    void use_events(ext::event_bus& events) { events_ = &events; }
+    void use_events(ext::event_bus& events);
+    ~campaign();
     /// The game's data (it must outlive the campaign); without this, what the program ships for the game.
     /// Its price rows take the place of the program's; give the data before a game is started or loaded.
     void use_game_data(const hooks::game_data& data);
@@ -566,7 +567,36 @@ private:
     /// Tells whoever listens; false if one of them called it off.
     template <class Event> bool publish(Event event) const { return !events_ || events_->publish(event); }
     /// A deposit in `system` has been mined.
-    void tell_mined(entt::entity system, int type) const;
+    void tell_mined(entt::entity system, int type);
+    /// Mining in `system` has come to `result`: told where it has not mined.
+    void tell_mining_failed(entt::entity system, survey::mine_result result);
+    /// Tells what is found changed since it was last told, by comparing: the ship's parts, the
+    /// hold (changed by `why`), the species' standings and the systems' fields. Nothing is told
+    /// while a saved game is loaded, or the first time after a game was started or loaded (what
+    /// there is then is only taken as it is).
+    void tell_compared(std::string_view why);
+    /// What `tell_compared` last saw.
+    struct compared {
+        bool taken = false;
+        int cluster = 0;
+        std::shared_ptr<const trade::item_table> items; ///< the list the hold counted
+        std::vector<std::int64_t> hold;                 ///< by item number
+        std::vector<std::string> bays;                  ///< the ship's bays, by name
+        std::vector<std::vector<std::string>> parts;    ///< by bay, by socket ("": none)
+        std::vector<std::string> standing_names;        ///< the variable of each species' standing
+        std::vector<std::int64_t> standings;            ///< by species, from the first alien
+        std::vector<std::vector<std::int64_t>> systems; ///< by system in file order: its fields
+        std::vector<int> system_numbers;                ///< each one's place in the file
+    };
+    compared compared_;
+    ext::event_bus::token settling_token_ = 0;
+    /// A base beaten in a fight, told after the fight's end (see `tell_base_beaten`).
+    std::optional<hooks::base_beaten> beaten_untold_;
+    bool beaten_after_end_ = false; ///< a fight's end is handing the ship back
+    /// Has a trade page tell `trade_opened` and `trade_closed` as it comes and goes.
+    void tell_trade_shown(ui::screen& page, int species);
+    /// Tells the base beaten in the fight that has ended, if one was.
+    void tell_base_beaten();
     // The port's pages, asked for through their service; the originals of them are the public
     // `make_*`.
     std::unique_ptr<ui::screen> title_page();

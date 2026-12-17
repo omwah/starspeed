@@ -238,7 +238,7 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind, b
         ships().player_model()->panels_broken();
     // Hyperspeed's talks read and change what the ship carries (its tank, hold, spares and pods) as variables.
     auto mirror = std::make_shared<ship_mirror>();
-    const auto sync = [this, mirror, player](bool after) {
+    const auto exchange = [this, mirror, player](bool after) {
         if (after) {
             apply_system_changes(world_, world_.get<variables>(player).values);
         } else {
@@ -287,6 +287,12 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind, b
         for (std::size_t i = 0; i < cells.size(); ++i)
             ship.spares[cell_item[i]] =
                 std::clamp<int>(cells[i], 0, combat::ship_shape::most_count);
+    };
+    // (What the talk has changed of the ship, the hold and the world is told as it goes in.)
+    const auto sync = [this, exchange](bool after) {
+        exchange(after);
+        if (after)
+            tell_compared("talk");
     };
     sync(false);
     const auto name = screens::species_name(strings_, species);
@@ -346,6 +352,17 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind, b
                               }),
                               page_refusal());
     using talk_screen = screens::conversation_screen;
+    // A talk left before its end tells where it was left (one a load opens again tells nothing as
+    // it goes: the session tells nothing of such a screen's leaving).
+    const bool tells_left = events_ && !untold_ && events_->heard<hooks::talk_left>();
+    auto left_at = std::make_shared<std::string>(
+        talk->runner().current() ? talk->runner().current()->id : std::string());
+    auto talked_out = std::make_shared<bool>(false);
+    if (tells_left)
+        talk->tell_when_closed([this, species, left_at, talked_out] {
+            if (!*talked_out)
+                publish(hooks::talk_left{species, *left_at});
+        });
     talk->set_observer({[this] {
                             return events_ && !untold_ && events_->heard<hooks::talk_said>();
                         },
@@ -360,12 +377,19 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind, b
                         [this, species, graph_name](talk_screen::taken_choice c) {
                             publish(hooks::talk_chose{species, graph_name, std::move(c.state),
                                                       c.option, c.text_id, std::move(c.text)});
-                        }});
+                        },
+                        tells_left ? std::function<void(const std::string&)>(
+                                         [left_at](const std::string& state) {
+                                             if (*left_at != state)
+                                                 *left_at = state;
+                                         })
+                                   : nullptr});
     sync(true); // (what the talk's opening changed)
     talk->set_sync(sync);
     // After it the species is one the ship has met (the chart and the lines of an approach name
     // only those), and the standings are held within their bounds again.
-    talk->set_ended([this, species, player] {
+    talk->set_ended([this, species, player, talked_out] {
+        *talked_out = true;
         auto& values = world_.get<variables>(player).values;
         hold_standings(values, data());
         values[hooks::species_layout::named(species, "met")] = 1;
@@ -441,6 +465,7 @@ std::unique_ptr<ui::screen> campaign::talk_action(int species, const std::string
                           &vars, [&sync](bool before_change) { sync(before_change); }};
     auto seen = view();
     const auto result = talk_service().run(seen, call);
+    tell_compared("talk");
     if (!result.handled && talks_part().unknown_actions.insert(call.name).second)
         std::fprintf(stderr, "a conversation asks for an action nothing knows: %s\n",
                      call.name.c_str());
@@ -667,7 +692,23 @@ screens::trade_extra_ways campaign::trade_button_ways(int species) {
     ways.act = [this, species](const std::string& action) {
         publish(hooks::trade_button{species, action});
     };
+    if (events_ && events_->heard<hooks::trade_refused>())
+        ways.refused = [this, species](int item, std::string_view why) {
+            const auto& items = *data().items;
+            publish(hooks::trade_refused{species, items.valid(item) ? items.at(item).id : std::string(),
+                                         why});
+        };
     return ways;
+}
+
+void campaign::tell_trade_shown(ui::screen& page, int species) {
+    // (A page a saved game being loaded opens again tells neither.)
+    if (!events_ || untold_)
+        return;
+    if (events_->heard<hooks::trade_opened>())
+        page.tell_when_shown(screen_told, [this, species] { publish(hooks::trade_opened{species}); });
+    if (events_->heard<hooks::trade_closed>())
+        page.tell_when_closed([this, species] { publish(hooks::trade_closed{species}); });
 }
 
 std::unique_ptr<ui::screen> campaign::make_trade(int species, std::span<const std::uint8_t> special,
@@ -706,6 +747,7 @@ std::unique_ptr<ui::screen> campaign::make_trade(int species, std::span<const st
         auto& vars = world_.get<variables>(ensure_player(world_)).values;
         ++vars["trade.deals"];
         hold_into_spares();
+        tell_compared("trade");
     };
     const trade::deal_rule judge = [this](int offered, int requested) {
         return trade_service().acceptable(offered, requested);
@@ -735,8 +777,10 @@ std::unique_ptr<ui::screen> campaign::make_trade(int species, std::span<const st
         std::function<std::unique_ptr<ui::screen>()> engine;
         if (ship_part().engine_ui)
             engine = [this]() -> std::unique_ptr<ui::screen> {
-                auto room =
-                    make_engine_room(*ships().player_model(), [this] { spares_into_hold(); });
+                auto room = make_engine_room(*ships().player_model(), [this] {
+                    spares_into_hold();
+                    tell_compared("fitted");
+                });
                 if (room) // (the hold moves into the spares only for a room that opens)
                     hold_into_spares();
                 return room;
@@ -751,6 +795,7 @@ std::unique_ptr<ui::screen> campaign::make_trade(int species, std::span<const st
             page->set_file_dialog(
                 page_file_keys([species, table_name] { return trade_args(species, table_name); }),
                 page_refusal());
+        tell_trade_shown(*page, species);
         return page;
     }
     auto table = std::make_unique<screens::trade_screen>(
@@ -764,6 +809,7 @@ std::unique_ptr<ui::screen> campaign::make_trade(int species, std::span<const st
         table->set_file_dialog(
             page_file_keys([species, table_name] { return trade_args(species, table_name); }),
             page_refusal());
+    tell_trade_shown(*table, species);
     return table;
 }
 

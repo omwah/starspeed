@@ -48,6 +48,7 @@ void campaign::visit_home() {
     ships().player_model()->set_plating(state.armour);
     spares_into_hold();
     vars["time.since_home"] = state.since_home;
+    tell_compared("refit");
 }
 
 // The star chart over a fight (Navigate): S there is the spindrive and Alt and S the emergency one,
@@ -132,6 +133,7 @@ bool campaign::bring_pod_home() {
         auto seen = view();
         world_event_service().ship_lost(seen);
     }
+    tell_compared("game"); // (the pod's own changes, before the home's refit)
     hold_into_spares();
     visit_home();
     ships().player_model()->set_plating(trip.armour);

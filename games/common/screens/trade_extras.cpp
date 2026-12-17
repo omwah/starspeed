@@ -21,4 +21,22 @@ std::string trade_extra_page_of(std::string_view written) {
     return {};
 }
 
+std::string_view trade_refusal_word(trade::status status) {
+    switch (status) {
+    case trade::status::ok:
+        return {};
+    case trade::status::invalid_item:
+        return "invalid_item";
+    case trade::status::not_traded:
+        return "not_traded";
+    case trade::status::none_left:
+        return "none_left";
+    case trade::status::table_full:
+        return "table_full";
+    case trade::status::fuel_unavailable:
+        return "fuel_unavailable";
+    }
+    return "invalid_item";
+}
+
 } // namespace starspeed::games::screens

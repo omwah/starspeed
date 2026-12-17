@@ -270,6 +270,58 @@ destroyed as the step comes to it. `craft_launched` is told as the launch key is
 told once. What the tick dealt after a blow that leaves the ship broken up is not told (the ship's end is), and none
 is told in a practice fight, which leaves nothing in the game, nor on a load.
 
+## Events of talks, trade, mining, the ship and the world
+
+These are told as the moments above are: once, on the tick, and never as a saved game is loaded. An item or a part is
+named by its id in the game's list of items (as `hold.count` and `ship.socket` name it), a bay by its name, a socket by
+its place in the bay from 1.
+
+### Events
+
+| Event | Its fields | Kind |
+|---|---|---|
+| `talk_left` | `species`, `state`: the conversation's state it was left at | notice: the talk has left the screens without being talked to its end (a page opened over it that takes a journey, the main menu); one a saved game is loaded over tells nothing |
+| `trade_opened` | `species`: who the page trades with | notice: as a trade page comes on display (not again as a page put over it, such as the engine room, goes) |
+| `trade_closed` | `species` | notice: as it leaves the screens |
+| `trade_refused` | `species`, `item`: the item's id (`""` for a deal), `why` | notice: an item put on the table that cannot go there (`why`: `not_traded`, `none_left`, `table_full`, `fuel_unavailable`, `invalid_item`), or a deal turned down (`why`: `deal`) |
+| `mining_failed` | `system`, `result`: `not_in_view`, `not_here`, `no_pods`, `not_minable`, `no_deposit` or `already_mined` (the words of a mining rule's answer) | notice: mining was tried and nothing was mined |
+| `hold_changed` | `item`, `delta`: what the count gained (less than 0: lost), `why` | notice: the count `hold.count` reads has changed; once for each change, an item at a time in the order of the game's list |
+| `part_fitted` | `bay`, `socket`, `part` | notice: a part is in a socket that held none or another (a ship of the game's own shape only) |
+| `part_removed` | `bay`, `socket`, `part`: the part that was there | notice: told before the `part_fitted` of the part that takes its place |
+| `standing_changed` | `species`, `old`, `new` | notice: a species' standing has changed |
+| `base_beaten` | `system`, `species`, `spared`: the system stays its people's (a rule spared it, or the fight takes none) | moment: a base's fleet beaten, told after the fight's `fight_ended` |
+| `system_changed` | `system`, `field`, `declared`, `old`, `new` | notice: a field of a system has changed (see below) |
+
+`why` of `hold_changed` says what changed the count:
+
+| `why` | What |
+|---|---|
+| `trade` | a deal on a trade page |
+| `mined` | mining (told after `deposit_mined`, or after `mining_failed` where a game's mining rule spent anything) |
+| `fitted` | the engine room: told as the room is left (the room moves parts between the hold and the sockets, and the hold is brought up to date as it closes) |
+| `refit` | the home base's refit of the ship as it arrives there |
+| `talk` | a conversation: what its choices and actions change, told after each |
+| `fight` | a fight's end, as the cockpit hands the ship back (what was picked up and spent) |
+| `game` | anything else the game does (a probe sent, a story event, the escape pod's return): told at the end of the tick it came in |
+
+A script does not change the hold: `hold.count` only reads it. A future way for a script to write it will be told with
+`why` `script`.
+
+`system_changed` tells of two kinds of field, with `declared` telling them apart: the fields a conversation may set by its
+variables `system.<n>.<field>` (`declared` false: `species`, `color`, `visited`, `surveyed`, `taken`, `kind`), whatever
+changed them (a conversation, a base taken, a visit, a survey); and the fields of the game's own `rules/systems.json`
+(`declared` true, by their names), which only the game's rules change (the probe's `probed`, say). No script can
+change a system: a script's variables are its own (`mod.<id>.*`), and the variables `system.<n>.<field>` are written only
+by a conversation. A system's name, and its deposits, are not told.
+
+Order: what a cause tells, it tells as it is done: a deal tells `trade_completed`, then `hold_changed`; mining
+`deposit_mined` or `mining_failed`, then `hold_changed`. Where a change tells several of these at once they come in this
+order: `part_removed` and `part_fitted` (bay by bay, socket by socket), `hold_changed`, `standing_changed`,
+`system_changed` (system by system, the conversation's fields first). What no cause has told is told at the end of the
+tick it came in (`why` `game` for the hold), before the screens' `screen_opened` and `screen_closed`. Nothing is told of
+what a game starts with, of what a saved game is loaded with, or of a cluster begun. While a fight is on, all of these
+are told as anything told in a fight is: its handlers draw no random number and what they ask for waits.
+
 ## Game data
 
 Species are numbered as in `games/<game>/species.json`, or, in a pack on the common module, its own `species.json`,

@@ -349,6 +349,9 @@ public:
         std::function<bool()> hears_words, hears_choices;
         std::function<void(shown_words)> said;
         std::function<void(taken_choice)> chose;
+        /// Told the state the talk is at, as each of its updates begins and after each choice
+        /// (none: not told).
+        std::function<void(const std::string& state)> at_state = {};
     };
     void set_observer(observer who) { observer_ = std::move(who); }
 
@@ -418,6 +421,7 @@ private:
     std::string said(std::size_t n) const;
     void tell_words() const;
     void tell_choice(int option) const;
+    void tell_state() const;
     observer observer_;
     file_keys file_keys_;
     bool untold_ = true; ///< the words shown have not been told yet

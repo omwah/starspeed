@@ -57,6 +57,8 @@ screen_action trade_screen::press_button(int button) {
                 on_deal_(d);
         } else {
             message_ = "THE OFFER MUST BE WORTH AT LEAST THE REQUEST";
+            if (ways_.refused)
+                ways_.refused(-1, "deal");
         }
         return screen_action::none();
     }
@@ -122,6 +124,8 @@ screen_action trade_screen::update_pack_page(screen_context& ctx) {
         const int item = now[at].item;
         const auto status = on_right_ ? session_.request(item) : session_.offer(item);
         message_ = trade_status_message(status);
+        if (status != trade::status::ok && ways_.refused)
+            ways_.refused(item, trade_refusal_word(status));
     };
 
     const auto& in = ctx.input;
