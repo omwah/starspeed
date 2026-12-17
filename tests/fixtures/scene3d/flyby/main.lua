@@ -25,8 +25,8 @@ ss.scene3d("flyby", { skip = "escape", music = "keep", music_after = "keep" }, f
   s.wait(210)
 
   s.view(s.camera("behind"))
-  s.rect({ x = 0, y = 500, w = 960, h = 40, colour = 0, ticks = 140 })
-  s.caption({ text = "Harbour, ahead", x = 480, y = 512, align = "centre", colour = 255,
+  s.rect({ x = 0, y = 470, w = 960, h = 50, colour = 0, ticks = 140 })
+  s.caption({ text = "Harbour, ahead", x = 480, y = 482, align = "centre", colour = 255,
               ticks = 140 })
   s.wait_for(tug)
   s.stop_sound(hum, 35)
