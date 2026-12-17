@@ -125,6 +125,10 @@ core::result<void> campaign::save_to(const std::filesystem::path& file) {
     out << save::to_text(doc);
     if (!out)
         return fail(errc::io, "cannot write " + file.string());
+    out.close();
+    if (!out)
+        return fail(errc::io, "cannot write " + file.string());
+    publish(hooks::game_saved{pending_resume_ ? pending_resume_->screen : std::string()});
     return {};
 }
 
@@ -277,6 +281,9 @@ void name_former_items(nlohmann::json& at, const std::map<std::string, std::stri
 } // namespace
 
 core::result<std::unique_ptr<ui::screen>> campaign::load_from(const std::filesystem::path& file) {
+    // (What the screens a load makes would tell of the game is not told: the saved game holds what
+    // was told before.)
+    const untold_scope quiet(untold_);
     if (auto ext = file.extension().string(); ext == ".SAV" || ext == ".sav")
         return import_original_save(file);
     // (The screen the game resumes at is told as such as it opens.)

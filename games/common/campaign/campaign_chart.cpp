@@ -75,11 +75,25 @@ ending_state campaign::ending_state_of_world() const {
     return state;
 }
 
-std::unique_ptr<ui::screen> campaign::make_ending(const std::string& outcome_name) {
+std::unique_ptr<ui::screen> campaign::make_ending(const std::string& outcome_name, bool told) {
     auto seen = view();
     auto outcome = ending_service().outcome(seen);
     if (!outcome_name.empty())
         outcome.name = outcome_name; // (a talk that ends the game says how)
+    if (told && !untold_ && events_ &&
+        (events_->heard<hooks::before_ending>() || events_->heard<hooks::ending_reached>())) {
+        // (The outcome by its name: the one asked for, the one the layout declares for its
+        // number, or else the number.)
+        std::string named = outcome.name;
+        if (named.empty() && ending_part().layout)
+            if (const auto at = ending_part().layout->outcome_index({}, outcome.variant); at >= 0)
+                named = ending_part().layout->outcomes[static_cast<std::size_t>(at)].name;
+        if (named.empty())
+            named = std::to_string(outcome.variant);
+        if (!publish(hooks::before_ending{named}))
+            return nullptr; // (called off: the game goes on)
+        publish(hooks::ending_reached{named});
+    }
     // An outcome the layout declares by name is shown from its declaration; the game's pages are
     // asked for the others.
     if (!outcome.name.empty()) {
@@ -504,7 +518,30 @@ std::unique_ptr<ui::screen> campaign::make_chart() {
                         static_cast<std::int64_t>(i) + 1;
         });
     }
-    chart->set_travel([this](entt::entity to, std::string& refusal) { return travel_to(to, refusal); });
+    // The chart is told opened as it comes on display, and closed as it goes or as a journey is
+    // taken from it (it stays under the drive, as the original games have it), whichever is first;
+    // where the ship is then. (A chart over a cockpit takes its journeys by the cockpit, and goes
+    // before the cockpit sets out.)
+    auto left = std::make_shared<bool>(false);
+    const auto tell_closed = [this, left] {
+        if (!std::exchange(*left, true))
+            publish(hooks::chart_closed{here_number()});
+    };
+    // (A chart a load makes tells neither.)
+    const bool tells_closed = events_ && !untold_ && events_->heard<hooks::chart_closed>();
+    if (events_ && !untold_ && events_->heard<hooks::chart_opened>())
+        chart->tell_when_shown(screen_told,
+                               [this] { publish(hooks::chart_opened{here_number()}); });
+    if (tells_closed)
+        chart->tell_when_closed(tell_closed);
+    chart->set_travel([this, tell_closed, tells_closed](entt::entity to, std::string& refusal) {
+        // (Told as the ship sets out, before the journey's own events, where it sets out from.)
+        if (tells_closed)
+            chart_left_ = tell_closed;
+        auto journey = travel_to(to, refusal);
+        chart_left_ = nullptr;
+        return journey;
+    });
     chart->set_mine([this](entt::entity system, int body) { return mine_from_chart(system, body); });
     chart->set_journey_note([this](entt::entity to) { return rules_journey_note(to); });
     chart->set_journey_words(chart_journey_words());
@@ -1127,8 +1164,40 @@ std::unique_ptr<ui::screen> campaign::travel_to(entt::entity to, std::string& re
         return nullptr;
     }
     const auto note = rules_journey_note(to);
+    const int from = here_number();
     begin_journey(to);
+    tell_set_out(from, to);
     return with_drive_note(drive_on(), note);
+}
+
+int campaign::system_number(entt::entity system) const {
+    if (system == entt::null || !world_.valid(system) || !world_.all_of<star_system_info>(system))
+        return -1;
+    return world_.get<star_system_info>(system).index;
+}
+
+int campaign::here_number() const {
+    for (const auto p : world_.view<player_tag, location>())
+        return system_number(world_.get<location>(p).system);
+    return -1;
+}
+
+void campaign::tell_set_out(int from, entt::entity to) {
+    if (const auto left = std::exchange(chart_left_, nullptr))
+        left();
+    if (!events_ || untold_)
+        return;
+    const int there = system_number(to);
+    publish(
+        hooks::journey_chosen{from, there, static_cast<int>(travelling().journey().legs.size())});
+    publish(hooks::departed{from, there});
+}
+
+void campaign::tell_drive_exit(ui::screen& shown, entt::entity system) {
+    if (!events_ || untold_ || !events_->heard<hooks::drive_exit>())
+        return;
+    shown.tell_when_shown(exit_told,
+                          [this, at = system_number(system)] { publish(hooks::drive_exit{at}); });
 }
 
 std::unique_ptr<ui::screen> campaign::with_drive_note(std::unique_ptr<ui::screen> rush,
@@ -1300,7 +1369,9 @@ std::unique_ptr<ui::screen> campaign::plain_spindrive(const combat::ship_model& 
     for (const auto entity : world_.view<trade::ship_cargo>())
         world_.get<trade::ship_cargo>(entity).missiles = missiles;
     const auto note = rules_journey_note(travelling().journey().to);
+    const int from = here_number();
     begin_journey(travelling().journey().to);
+    tell_set_out(from, travelling().journey().to);
     return with_drive_note(drive_on(), note);
 }
 
@@ -1327,7 +1398,9 @@ std::unique_ptr<ui::screen> campaign::emergency_spindrive(bool in_battle, combat
     const auto to = travelling().journey().to;
     cockpit.show_drive_hits(std::move(hits), [this, to] {
         const auto note = rules_journey_note(to);
+        const int from = here_number();
         begin_journey(to);
+        tell_set_out(from, to);
         return with_drive_note(drive_on(), note);
     });
     return nullptr;
@@ -1474,8 +1547,10 @@ std::unique_ptr<ui::screen> campaign::attack_screen(int species, int level, bool
         travelling().journey().active = was_flying;
         return nullptr;
     }
-    if (from_the_drive)
+    if (from_the_drive) {
         fight = out_of_drive(std::move(fight));
+        tell_drive_exit(*fight, entt::null);
+    }
     if (auto* cockpit = dynamic_cast<screens::combat_screen*>(fight.get())) {
         if (from_the_drive &&
             (data().rules.meetings_show_the_fleet || data().rules.journey_meetings))
@@ -1530,8 +1605,10 @@ std::unique_ptr<ui::screen> campaign::flown_meeting(int species, int level, bool
                              });
     // The ship drops out of the drive once, into this meeting and with the fleet in the cockpit's
     // table (a meeting a saved game is held in has the ship out of it already).
-    if (from_the_drive)
+    if (from_the_drive) {
         cockpit->come_out_of_drive();
+        tell_drive_exit(*cockpit, entt::null);
+    }
     if (data().rules.meetings_show_the_fleet)
         cockpit->show_the_fleet();
     cockpit->meet(lines.passing, std::move(plan));
@@ -1717,6 +1794,7 @@ std::unique_ptr<ui::screen> campaign::open_meeting(int species, int level, int e
                        frames);
     if (run > 0 || hailed)
         cockpit->restore_warning({run, engage_at, species, level, frames, hailed});
+    tell_drive_exit(*cockpit, entt::null); // (the ship is out of the drive in it)
     return met;
 }
 
@@ -1816,8 +1894,23 @@ std::unique_ptr<ui::screen> campaign::resume_warning(const hooks::screen_args& a
     return warned;
 }
 
-// What an arrival at `to` leads to, once the world has the ship there.
+// What an arrival at `to` leads to, once the world has the ship there. As it comes on display the
+// ship is told out of the drive there, and arrived.
 std::unique_ptr<ui::screen> campaign::arrival_screen(entt::entity to) {
+    auto shown = arrival_screen_of(to);
+    if (shown && events_ && !untold_) {
+        tell_drive_exit(*shown, to);
+        const auto& target = world_.get<star_system_info>(to);
+        if (events_->heard<hooks::arrived>())
+            shown->tell_when_shown(arrival_told, [this, at = system_number(to),
+                                                  species = static_cast<int>(target.species)] {
+                publish(hooks::arrived{at, species, species == player_species});
+            });
+    }
+    return shown;
+}
+
+std::unique_ptr<ui::screen> campaign::arrival_screen_of(entt::entity to) {
     const auto& target = world_.get<star_system_info>(to);
     {
         // The game's flow may name where the arrival leads; with no answer it is as below.
@@ -1862,13 +1955,16 @@ std::unique_ptr<ui::screen> campaign::fly_on() {
     while (travelling().journey().active) {
         const int k = static_cast<int>(travelling().journey().next);
         const int leg = travelling().journey().legs[travelling().journey().next++];
+        const auto time_before = vars["score.total"];
         vars["score.total"] += leg; // (the time the expedition takes)
         vars["time.since_home"] += leg;
+        const auto time_after = vars["score.total"];
         {
             auto seen = view();
             world_event_service().leg_flown(seen, leg);
         }
         publish(hooks::leg_flown{leg});
+        publish(hooks::time_passed{time_before, time_after});
         const int burn = fuel_for_leg(*ships().player_model(), leg);
         if (burn > cargo.fuel) {
             // Dry in the middle of nowhere: the tanks are empty and the ship stays where it is.
@@ -1880,6 +1976,8 @@ std::unique_ptr<ui::screen> campaign::fly_on() {
             auto adrift = make_cockpit(entt::null);
             if (auto* cockpit = dynamic_cast<screens::combat_screen*>(adrift.get()))
                 cockpit->say(travel_words(8));
+            if (adrift)
+                tell_drive_exit(*adrift, entt::null);
             return adrift;
         }
         cargo.fuel -= burn;
@@ -1964,6 +2062,13 @@ std::unique_ptr<ui::screen> campaign::fly_on() {
         // time).
         const auto roll_attack = [this, species = met.species] { return attack_rolled(species); };
         const int species = met.species, level = met.level;
+        // The meeting is told once, as what the fleet does is decided and before the cockpit it
+        // is met in is made.
+        bool meeting_told = false;
+        const auto tell_meeting = [&](bool attacks) {
+            if (!std::exchange(meeting_told, true))
+                publish(hooks::meeting{species, level, attacks});
+        };
         // A hailable fleet in a game whose meeting may be flown is not rolled for on arrival: the
         // ship may be flown, and what it does decides (see `combat_screen::meet`).
         const bool flown_meeting_wanted = [&] {
@@ -1978,6 +2083,7 @@ std::unique_ptr<ui::screen> campaign::fly_on() {
         if (data().rules.journey_meetings) {
             // The flow of a journey (see `open_meeting`): whether the fleet attacks is decided now, once.
             const bool ambush = roll_attack();
+            tell_meeting(ambush);
             // The ship stays in the drive: it drops out only for a hail or an ambush (see `warp_meeting`).
             if (auto warped = warp_meeting(species, level, ambush))
                 return warped;
@@ -1997,6 +2103,7 @@ std::unique_ptr<ui::screen> campaign::fly_on() {
                 const int engage_at = roll_attack() ? data().fight_numbers.meeting_engage_frames +
                                                           data().fight_numbers.meeting_still_frames
                                                     : -1;
+                tell_meeting(engage_at >= 0);
                 if (auto open = open_meeting(species, level, engage_at))
                     return open;
                 if (engage_at >= 0)
@@ -2006,6 +2113,7 @@ std::unique_ptr<ui::screen> campaign::fly_on() {
         }
         if (flown_meeting_wanted && data().rules.meetings_warn_first) {
             const int engage_at = roll_attack() ? data().fight_numbers.meeting_engage_frames : -1;
+            tell_meeting(engage_at >= 0);
             if (auto warned = warning_in_drive(species, level, engage_at))
                 return warned;
             if (engage_at < 0)
@@ -2025,6 +2133,7 @@ std::unique_ptr<ui::screen> campaign::fly_on() {
             const auto words = content_->fight().hails.find(traits->name);
             const auto none = supply::hail_lines{};
             const auto& lines = words == content_->fight().hails.end() ? none : words->second;
+            tell_meeting(attacks);
             if (flown_meeting_wanted)
                 if (auto held = flown_meeting(species, level))
                     return held;
@@ -2044,7 +2153,13 @@ std::unique_ptr<ui::screen> campaign::fly_on() {
         }
         // (A meeting that was to be flown but got no cockpit to fly it in is decided here by the
         // fleet's rule, as any other is.)
-        if (!(flown_meeting_wanted ? roll_attack() : attacks)) {
+        const bool attacking = flown_meeting_wanted ? roll_attack() : attacks;
+        // (A species that attacks on the last of several legs lets the ship through: it is not
+        // met.)
+        if (attacking && !(stages == 1 || k != stages - 1))
+            continue;
+        tell_meeting(attacking);
+        if (!attacking) {
             // A species that does not attack offers the ship the chance to attack it; if the
             // moment passes, the journey goes on.
             auto near = stays_after_win(make_combat(species, level, false));
@@ -2055,9 +2170,7 @@ std::unique_ptr<ui::screen> campaign::fly_on() {
             return std::make_unique<screens::alert_screen>(
                 travel_words(1), 4 * 70, announce, [this] { return fly_on(); });
         }
-        if (stages == 1 || k != stages - 1)
-            return announce();
-        // (A species that attacks on the last of several legs lets the ship through.)
+        return announce();
     }
     return nullptr;
 }

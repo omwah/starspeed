@@ -284,7 +284,9 @@ void hear(hooks::mod_host& host, lua_mod& mod, std::weak_ptr<const void> there, 
             return;
         // (What is told while a fight is on draws no number from the game's one stream, which
         // the fight's ships draw from.)
-        const bool fight = kind == hooks::event_kind::in_fight || named->fight_on();
+        bool fight = kind == hooks::event_kind::in_fight || named->fight_on();
+        if constexpr (requires { e.told_in_fight(); })
+            fight = fight || e.told_in_fight(); // (a moment at which an attack is decided)
         std::optional<starspeed::script::lua_runtime::random_refusal> refusal;
         if (fight) {
             refusal.emplace(named->runtime, no_random_in_fight);
@@ -668,12 +670,11 @@ void lua_mod_loader::give_functions(lua_mod& mod, const std::shared_ptr<lua_page
     });
     mod.define("on", [this, &mod, registered, unsettled](lua_State* l) {
         if (lua_type(l, 1) == LUA_TSTRING) {
-            if (const std::string_view event = lua_tostring(l, 1);
-                event == "talk_said" || event == "talk_chose" || event == "screen_opened" ||
-                event == "screen_closed")
-                unsettled(event);
-            else if (event.starts_with(named_prefix))
+            if (const std::string_view event = lua_tostring(l, 1); event.starts_with(named_prefix))
                 unsettled("named events");
+            else if (std::ranges::any_of(events, [&](const auto& e) { return e.name == event; }) &&
+                     !hooks::settled_event(event))
+                unsettled(event);
         }
         std::size_t size = 0;
         const char* const text = luaL_checklstring(l, 1, &size);

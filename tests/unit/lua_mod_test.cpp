@@ -290,7 +290,12 @@ TEST_F(lua_mods, hear_every_event_with_what_it_tells) {
                               "before_encounter", "talk_opened", "talk_said", "talk_chose", "talk_action",
                               "talk_closed", "fight_started",
                               "fight_ended", "trade_completed", "trade_button", "deposit_mined",
-                              "screen_opened", "screen_closed"} do show(name) end)");
+                              "screen_opened", "screen_closed", "game_saved", "before_ending",
+                              "ending_reached", "chart_opened", "chart_closed", "journey_chosen",
+                              "departed", "time_passed", "meeting", "drive_exit", "arrived",
+                              "dock_approach", "docked", "undocked", "craft_launched",
+                              "craft_recalled", "cockpit_opened", "ship_destroyed",
+                              "ship_lost"} do show(name) end)");
     ASSERT_TRUE(loaded) << loaded.error().message;
     publish(hooks::game_started{2});
     publish(hooks::game_loaded{});
@@ -310,6 +315,25 @@ TEST_F(lua_mods, hear_every_event_with_what_it_tells) {
     publish(hooks::deposit_mined{{6}, 4});
     publish(hooks::screen_opened{"chart", false});
     publish(hooks::screen_closed{"cockpit", true});
+    publish(hooks::game_saved{"cockpit"});
+    publish(hooks::before_ending{"haven"});
+    publish(hooks::ending_reached{"haven"});
+    publish(hooks::chart_opened{3});
+    publish(hooks::chart_closed{-1});
+    publish(hooks::journey_chosen{0, 4, 3});
+    publish(hooks::departed{0, 4});
+    publish(hooks::time_passed{100, 148});
+    publish(hooks::meeting{3, 2, false});
+    publish(hooks::drive_exit{4});
+    publish(hooks::arrived{4, 1, true});
+    publish(hooks::dock_approach{4, "sys.second"});
+    publish(hooks::docked{4, "sys.second"});
+    publish(hooks::undocked{4, "sys.bay"});
+    publish(hooks::craft_launched{2, 7});
+    publish(hooks::craft_recalled{2, 7});
+    publish(hooks::cockpit_opened{4, true});
+    publish(hooks::ship_destroyed{3});
+    publish(hooks::ship_lost{});
     EXPECT_EQ(log_, (std::vector<std::string>{
                         "m: game_started\tcluster=2",
                         "m: game_loaded\t",
@@ -330,6 +354,25 @@ TEST_F(lua_mods, hear_every_event_with_what_it_tells) {
                         "m: deposit_mined\tsystem=6 type=4",
                         "m: screen_opened\tname=chart resumed=false",
                         "m: screen_closed\tname=cockpit resumed=true",
+                        "m: game_saved\tcheckpoint=cockpit",
+                        "m: before_ending\tcancelled=false outcome=haven",
+                        "m: ending_reached\toutcome=haven",
+                        "m: chart_opened\tsystem=3",
+                        "m: chart_closed\tsystem=-1",
+                        "m: journey_chosen\tfrom=0 legs=3 to=4",
+                        "m: departed\tfrom=0 to=4",
+                        "m: time_passed\tfrom=100 to=148",
+                        "m: meeting\tattacks=false level=2 species=3",
+                        "m: drive_exit\tsystem=4",
+                        "m: arrived\thome=true species=1 system=4",
+                        "m: dock_approach\tbody=sys.second system=4",
+                        "m: docked\tbody=sys.second system=4",
+                        "m: undocked\tbody=sys.bay system=4",
+                        "m: craft_launched\tindex=7 launch_type=2",
+                        "m: craft_recalled\tindex=7 launch_type=2",
+                        "m: cockpit_opened\tquiet=true system=4",
+                        "m: ship_destroyed\tspecies=3",
+                        "m: ship_lost\t",
                     }));
     // (Every event the scripts hear was told, with every field its description names.)
     std::set<std::string> told;
@@ -557,6 +600,20 @@ TEST_F(lua_mods, draw_no_random_number_in_what_is_told_while_a_fight_runs) {
     log_.clear();
     publish(hooks::fight_ended{3, 2, false, "paid"});
     EXPECT_EQ(log_, (std::vector<std::string>{"m: ended\tpaid\ttrue", "m: after\ttrue"}));
+    EXPECT_NE(stream_.state(), before);
+}
+
+TEST_F(lua_mods, draw_no_random_number_at_a_meeting_whose_fleet_has_decided_to_attack) {
+    ASSERT_TRUE(load_experimental(R"(
+        local ss = starspeed
+        ss.on("meeting", function(e)
+            print(e.species, e.level, e.attacks, (pcall(ss.random, 6)))
+        end))"));
+    const auto before = stream_.state();
+    publish(hooks::meeting{3, 2, true});
+    EXPECT_EQ(stream_.state(), before) << "an attack decided is a fight";
+    publish(hooks::meeting{4, 3, false});
+    EXPECT_EQ(log_, (std::vector<std::string>{"m: 3\t2\ttrue\tfalse", "m: 4\t3\tfalse\ttrue"}));
     EXPECT_NE(stream_.state(), before);
 }
 
@@ -2528,8 +2585,14 @@ TEST(modding_guide, lists_the_rules_the_events_and_the_fight_as_the_program_has_
               guide::set_of(starspeed::games::script::event_names()));
 
     // Which of them are experimental is told apart.
-    EXPECT_EQ(guide::every_table(unsettled, "### Events"),
-              (std::set<std::string>{"talk_chose", "talk_said", "screen_opened", "screen_closed"}));
+    std::set<std::string> experimental;
+    for (const auto name : starspeed::games::script::event_names())
+        if (!starspeed::games::hooks::settled_event(name))
+            experimental.emplace(name);
+    EXPECT_EQ(guide::every_table(unsettled, "### Events"), experimental);
+    EXPECT_TRUE(experimental.contains("talk_said") && experimental.contains("screen_opened") &&
+                experimental.contains("arrived"));
+    EXPECT_FALSE(experimental.contains("leg_flown"));
     EXPECT_EQ(guide::table(unsettled, "## Functions"),
               (std::set<std::string>{"menu_line", "page", "species_traits", "emit", "screen.open",
                                      "talk.open", "flow.raise", "sound", "music"}));

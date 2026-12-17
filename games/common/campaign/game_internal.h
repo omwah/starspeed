@@ -29,6 +29,7 @@
 #include <fstream>
 #include <functional>
 #include <sstream>
+#include <utility>
 
 namespace starspeed::games::common {
 
@@ -60,6 +61,19 @@ inline std::unique_ptr<ui::screen> stays_after_win(std::unique_ptr<ui::screen> f
         cockpit->set_stays_after_win(true);
     return fight;
 }
+
+/// Sets a flag for as long as it lives, and gives it back as it was.
+class untold_scope {
+public:
+    explicit untold_scope(bool& flag) : flag_(flag), was_(std::exchange(flag, true)) {}
+    ~untold_scope() { flag_ = was_; }
+    untold_scope(const untold_scope&) = delete;
+    untold_scope& operator=(const untold_scope&) = delete;
+
+private:
+    bool& flag_;
+    bool was_;
+};
 
 class then_screen final : public ui::screen {
 public:
@@ -95,6 +109,16 @@ public:
     void forget_opened_by_load() override {
         ui::screen::forget_opened_by_load();
         inner_->forget_opened_by_load();
+    }
+    shown_tells take_shown_tells() override {
+        // (What is told of this one, and of the screen it shows now.)
+        auto mine = ui::screen::take_shown_tells();
+        auto shown = inner_->take_shown_tells();
+        for (auto& told : mine.opened)
+            shown.opened.push_back(std::move(told));
+        for (auto& told : mine.closed)
+            shown.closed.push_back(std::move(told));
+        return shown;
     }
     ui::screen_action open_page(ui::screen_context& ctx,
                                 std::unique_ptr<ui::screen> page) override {

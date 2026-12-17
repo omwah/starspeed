@@ -520,6 +520,21 @@ vec64 wide_world::dock_mark(const body& ark, const dock_spec& dock) const {
             static_cast<i64>(ark.at.z) + off.z};
 }
 
+std::optional<wide_world::dock_place> wide_world::dock_place_of(int index) const {
+    const auto found = extras_.find(index);
+    if (found == extras_.end() || !found->second.dock || index < 0 || index >= count)
+        return std::nullopt;
+    const auto& ark = bodies[static_cast<std::size_t>(index)];
+    const auto& dock = *found->second.dock;
+    const auto wide_angle = [](std::int16_t a) {
+        return static_cast<angle>(static_cast<std::uint16_t>(a)) << 16;
+    };
+    return dock_place{
+        dock_mark(ark, dock),
+        multiply(ark.facing, from_angles(wide_angle(dock.turn[0]), wide_angle(dock.turn[1]),
+                                         wide_angle(dock.turn[2])))};
+}
+
 const shape* wide_world::scenery_hull(int index) const {
     const auto found = extras_.find(index);
     return found != extras_.end() && found->second.hull ? &*found->second.hull : nullptr;
@@ -544,7 +559,17 @@ void wide_world::check_docks() {
         const vec64 mark = dock_mark(ark, dock);
         const i64 distance = length({mark.x - ship.at.x, mark.y - ship.at.y, mark.z - ship.at.z});
         const i64 tolerance = i64{dock.tolerance} << fine_shift;
+        // (What is told of the approach and the leaving changes nothing in the fight.)
+        const i64 approach = i64{dock.approach} << fine_shift;
+        if (distance <= approach && !extra.approached) {
+            extra.approached = true;
+            emit(event::kind::dock_approach, index);
+        } else if (distance > 2 * approach) {
+            extra.approached = false;
+        }
         if (distance > 2 * tolerance) {
+            if (extra.docked)
+                emit(event::kind::undocked, index);
             extra.docked = false;
             extra.held = 0;
             continue;
@@ -2863,7 +2888,7 @@ bool wide_world::recall_step(int index) {
     o.want_yaw = o.want_pitch = 0;
     o.speed = 0;
     if (to_bay <= tolerance && lined_up) {
-        emit(event::kind::craft_docked, o.launch_type);
+        emit(event::kind::craft_docked, o.launch_type, index);
         remove(index);
         return true;
     }

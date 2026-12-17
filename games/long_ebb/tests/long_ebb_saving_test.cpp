@@ -1005,9 +1005,12 @@ TEST(long_ebb_saving, what_a_load_by_a_systems_pages_load_key_asks_for_is_kept) 
     with_alt(game, "key:l");
     ASSERT_TRUE(name_it(game, "page"));
     game.walk->run_ticks(30);
-    ASSERT_EQ(game.walk->screen_name(), "system_view");
-    // (The page takes no requests: what was asked waits for one that does.)
-    EXPECT_EQ(game.run.host->requests()->openings().size(), 1u);
+    // (The page takes requests, as the chart does: what was asked is opened over it.)
+    const auto names = game.run.session->screens().names();
+    ASSERT_GE(names.size(), 2u);
+    EXPECT_EQ(std::vector<std::string>(names.end() - 2, names.end()),
+              (std::vector<std::string>{"system_view", "chart"}));
+    EXPECT_TRUE(game.run.host->requests()->openings().empty());
     std::filesystem::remove_all(root);
 }
 
@@ -1048,5 +1051,85 @@ TEST(long_ebb_saving, a_loads_handler_draws_whether_loaded_from_the_title_or_a_c
     game.walk->run_ticks(30);
     with_alt(game, "key:l");
     EXPECT_EQ(game.walk->screen_name(), "practice_fight");
+    std::filesystem::remove_all(root);
+}
+
+namespace {
+
+/// Writes down the game's moments it hears, by name (`game_saved` with its checkpoint).
+constexpr const char* writes_the_moments_down = R"(
+    local ss = starspeed
+    local seen = {}
+    for _, name in ipairs({"game_loaded", "game_saved", "before_ending", "ending_reached",
+                           "chart_opened", "chart_closed", "journey_chosen", "departed",
+                           "leg_flown", "time_passed", "meeting", "system_reached", "drive_exit",
+                           "arrived", "dock_approach", "docked", "undocked", "craft_launched",
+                           "craft_recalled", "cockpit_opened", "ship_destroyed", "ship_lost",
+                           "fight_started", "fight_ended"}) do
+        ss.on(name, function(e)
+            seen[#seen + 1] = name .. (e.checkpoint and (" " .. e.checkpoint) or "")
+        end)
+    end
+    ss.on("before_save", function() ss.store.seen = seen end)
+)";
+
+std::vector<std::string> moments_of(play& game) {
+    game.run.host->events().publish(games::hooks::before_save{});
+    std::vector<std::string> out;
+    const auto kept = game.run.host->mod_states()->collect();
+    if (kept.contains("listener") && kept["listener"].contains("store") &&
+        kept["listener"]["store"].contains("seen"))
+        for (const auto& line : kept["listener"]["store"]["seen"])
+            out.push_back(line.get<std::string>());
+    return out;
+}
+
+} // namespace
+
+TEST(long_ebb_saving, a_load_tells_nothing_of_the_games_moments_by_any_way_it_is_made) {
+    SKIP_WITHOUT_LARGE_FILES();
+    const auto root = starspeed::test_files::temp_root() / "starspeed_long_ebb_saving_moments";
+    play game("starspeed_long_ebb_saving_moments");
+    game.run.more_mods.push_back(script_mod(root, writes_the_moments_down));
+    ASSERT_TRUE(game.begin());
+    ASSERT_TRUE(save_at_the_cockpit(game, "moments"));
+    {
+        const auto told = moments_of(game);
+        ASSERT_FALSE(told.empty());
+        EXPECT_EQ(told.back(), "game_saved cockpit") << "told once the file is written";
+        EXPECT_EQ(std::ranges::count(told, "game_saved cockpit"), 1);
+    }
+    // By the load key over the cockpit, the pause menu over it, and the title.
+    const auto loaded_by = [&](const char* way, const std::function<void()>& load) {
+        SCOPED_TRACE(way);
+        const auto before = moments_of(game).size();
+        load();
+        ASSERT_EQ(game.walk->screen_name(), "cockpit");
+        game.walk->run_ticks(120);
+        const auto told = moments_of(game);
+        std::string all;
+        for (const auto& line : told)
+            all += line + "; ";
+        EXPECT_EQ(std::vector<std::string>(told.begin() + static_cast<std::ptrdiff_t>(before),
+                                           told.end()),
+                  std::vector<std::string>{"game_loaded"})
+            << all;
+    };
+    loaded_by("the load key", [&] {
+        with_alt(game, "key:l");
+        ASSERT_TRUE(name_it(game, "moments"));
+        game.walk->run_ticks(30);
+    });
+    loaded_by("the pause menu", [&] {
+        press(*game.walk, "key:escape");
+        game.walk->run_ticks(6);
+        ASSERT_TRUE(choose(game, "Load game"));
+        ASSERT_TRUE(name_it(game, "moments"));
+        game.walk->run_ticks(30);
+    });
+    loaded_by("the title", [&] {
+        ASSERT_TRUE(to_the_title(game));
+        ASSERT_TRUE(load_from_the_title(game, "moments"));
+    });
     std::filesystem::remove_all(root);
 }

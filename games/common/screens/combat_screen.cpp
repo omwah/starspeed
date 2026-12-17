@@ -621,9 +621,12 @@ screen_action combat_screen::death_step(screen_context& ctx) {
     if (dying_ < death_frames || shot_of_loss())
         return screen_action::none();
     palette_.restore(ctx.renderer);
-    if (!practice_ && assets_.on_destroyed)
+    if (!practice_ && assets_.on_destroyed) {
+        // (The fight is over as the loss is told, as the pod's end has it.)
+        fight_done_ = true;
         if (auto next = assets_.on_destroyed())
             return screen_action::restart(std::move(next));
+    }
     return screen_action::pop();
 }
 
@@ -1453,9 +1456,18 @@ void combat_screen::frame() {
             // A craft recalled is in its bay: back in the store.
             take_aboard(e.value, 1);
             note_cinematic_event(cinematic_event::recall_home);
+            if (assets_.on_craft)
+                assets_.on_craft(false, e.value, e.other);
+            break;
+        case combat::event::kind::dock_approach:
+            tell_docking(0, e.value);
+            break;
+        case combat::event::kind::undocked:
+            tell_docking(2, e.value);
             break;
         case combat::event::kind::docked: {
             note_cinematic_event(cinematic_event::docked, e.value);
+            tell_docking(1, e.value);
             // The ship is at a docking place of the system's scenery: said where the pack words it
             // (the body's own words, if it has them, before the pack's).
             std::string said = assets_.docked;
@@ -1868,6 +1880,8 @@ void combat_screen::launch(int type) {
         if (sim_->at(made).kind == 0)
             fly_missile(made);
         note_cinematic_event(cinematic_event::launch);
+        if (assets_.on_craft)
+            assets_.on_craft(true, type, made);
     }
 }
 
@@ -3573,7 +3587,24 @@ space3d::view_window combat_screen::display_window(const cockpit_layout& layout)
 screen_action combat_screen::open_page(screen_context& ctx, std::unique_ptr<screen> page) {
     palette_.restore(ctx.renderer);
     ctx.play(cues::stop);
+    // A star chart opened over the cockpit (a script asked for it) takes its journeys as the
+    // cockpit's own does: the cockpit hands its ship back as the ship sets out.
+    if (page && page->name() == "chart" && assets_.adopt_chart && !practice_ && pod_phase_ < 0)
+        if (auto departure = assets_.adopt_chart(*page, *ship_, sim_->status().phase == 2,
+                                                 save_refused(), warp_meeting_))
+            departure_ = std::move(departure);
     return open_over(std::move(page));
+}
+
+void combat_screen::tell_docking(int what, int body) const {
+    if (!assets_.on_docking)
+        return;
+    for (std::size_t k = 0; k < scenery_index_.size() && k < assets_.scenery_bodies.items.size();
+         ++k)
+        if (scenery_index_[k] == body) {
+            assets_.on_docking(what, assets_.scenery_bodies.items[k].id);
+            return;
+        }
 }
 
 screen_action combat_screen::open_over(std::unique_ptr<ui::screen> page) {

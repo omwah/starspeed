@@ -266,6 +266,13 @@ public:
     /// Whether the ship is docked at the body of scenery `index` now (it has met the terms of its
     /// `dock_spec` and has not left since).
     bool is_docked(int index) const;
+    /// Where the docking place of the body of scenery `index` is now, and the attitude it asks of
+    /// the ship (none where the body has none): for a test.
+    struct dock_place {
+        vec64 at;
+        mat facing;
+    };
+    std::optional<dock_place> dock_place_of(int index) const;
     /// The hull boxes of the body of scenery `index` as the fight keeps ships out of them (its
     /// `scenery_spec::hull`, at its `hull_unit`), or none: a solid body of scenery without them is
     /// the sphere of its radius. (Not `shape_of_body`, which is the boxes of a ship's model.)
@@ -630,7 +637,9 @@ public:
     /// A hash of everything the fight decides (not part of any campaign state).
     std::uint64_t hash() const;
 
-    void emit(event::kind what, int value = 0) { events.push_back({what, value}); }
+    void emit(event::kind what, int value = 0, int other = 0) {
+        events.push_back({what, value, other});
+    }
 
     /// The collision shape of the body at `index` (from its model's boxes, or a cube of its
     /// radius; with `part_mass`, the boxes weighed as the model gives and without the ones the
@@ -812,6 +821,9 @@ private:
         std::optional<dock_spec> dock;
         int held = 0;        ///< frames the ship has met the dock's terms in a row
         bool docked = false; ///< the ship has docked and has not yet left
+        /// The ship has come within `approach` of the mark, and not yet gone twice as far: told
+        /// only (nothing in the fight reads it, and it is not in the fight's hash).
+        bool approached = false;
     };
     std::map<int, scenery_extra> extras_;
     std::vector<sky_spec> sky_;

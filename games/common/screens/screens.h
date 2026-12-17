@@ -212,6 +212,9 @@ public:
 
     /// The space of its layout record.
     core::layout_space layout() const override { return layout_.space; }
+    /// What a script asks for is opened over the page as a page is: it holds nothing of its own
+    /// that one could leave behind (what it opens, it opens over itself or in its place).
+    bool takes_requests() const override { return true; }
     screen_action update(screen_context& ctx) override;
     void draw(screen_context& ctx) override;
 
@@ -908,6 +911,9 @@ public:
                         docked; ///< what the console says on docking here (empty: the usual)
                 };
                 std::optional<dock_item> dock;
+                /// What the scripts call it: `sys.world`, `sys.world_still`, `sys.second` or
+                /// `sys.sun` (told only, as its docking place is used).
+                std::string id;
             };
             std::string set;
             std::vector<item> items;
@@ -1060,6 +1066,20 @@ public:
         /// (`meet_in_warp`) refuses every journey the chart could ask for.
         std::function<navigation(const combat::ship_model&, bool fighting, bool no_save, bool held)>
             on_navigate;
+        /// Makes `chart`, a star chart opened over the cockpit from elsewhere (what a script asked
+        /// for), take its journeys as the chart `on_navigate` makes does: the cockpit hands its
+        /// ship back as it sets out. Returns what it says of the departure, as
+        /// `navigation::departure`; null where `chart` is no star chart.
+        std::function<std::shared_ptr<int>(screen& chart, const combat::ship_model&, bool fighting,
+                                           bool no_save, bool held)>
+            adopt_chart;
+        /// Told of the ship at a docking place of the system's bodies: `what` is 0 come within its
+        /// approach, 1 docked, 2 left it; `body` is the body's id
+        /// (`scenery_bodies_look::item::id`).
+        std::function<void(int what, const std::string& body)> on_docking;
+        /// Told of a craft (or missile) launched (`launched`) or a recalled one back in its bay:
+        /// its kind and its object in the fight.
+        std::function<void(bool launched, int type, int index)> on_craft;
         /// Where everything of the cockpit is, and the space it is drawn in (its pictures are that
         /// size).
         cockpit_layout layout = original_cockpit_layout();
@@ -1275,6 +1295,8 @@ public:
     /// holds none.
     bool holds_a_fight() const override;
     bool is_a_cockpit() const override { return true; }
+    /// Whether it is a practice fight.
+    bool practice() const { return practice_; }
     screen_action open_page(screen_context& ctx, std::unique_ptr<screen> page) override;
 
     /// The instruments as they read now, but for the fuel (which is the ship's cargo's to say).
@@ -1413,6 +1435,8 @@ public:
 
     /// `what` has happened (`body`: the scenery body a docking is at, where it matters).
     void note_cinematic_event(cinematic_event what, int body = -1);
+    /// Tells `assets::on_docking` of the docking place of the body of scenery at `body`.
+    void tell_docking(int what, int body) const;
     /// What the automatic shot shown is for (none: none is shown, or one begun by
     /// `show_cinematic`).
     std::optional<cinematic_event> cinematic_shot_event() const;

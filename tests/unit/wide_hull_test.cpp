@@ -262,6 +262,53 @@ TEST(wide_hull, a_ship_at_the_dock_that_is_slow_lined_up_and_held_docks_once_unt
     EXPECT_EQ(said, 2);
 }
 
+TEST(wide_hull, the_approach_to_a_dock_and_the_leaving_of_it_are_told_once_each) {
+    sortie s;
+    const int ark = s.body(1000, 6000, block(), dock_before_the_block());
+    const auto mark = s.w.dock_place_of(ark);
+    ASSERT_TRUE(mark.has_value());
+    EXPECT_EQ(mark->at.y, std::int64_t{6000 - 300} * 256);
+    EXPECT_FALSE(s.w.dock_place_of(0).has_value());
+    const auto put = [&](int y) {
+        s.w.bodies[0].at = {0, y * 256, 0};
+        s.w.bodies[0].previous = s.w.bodies[0].at;
+    };
+    std::vector<event::kind> told;
+    const auto frames = [&](int n) {
+        for (int f = 0; f < n; ++f) {
+            s.frame(0);
+            for (const auto& e : s.w.events)
+                if (e.what == event::kind::dock_approach || e.what == event::kind::docked ||
+                    e.what == event::kind::undocked) {
+                    EXPECT_EQ(e.value, ark);
+                    told.push_back(e.what);
+                }
+        }
+    };
+    // Far off: nothing. Within the approach (60 units) but not at the mark: the approach, once.
+    put(6000 - 300 - 200);
+    frames(3);
+    EXPECT_TRUE(told.empty());
+    put(6000 - 300 - 50);
+    frames(5);
+    EXPECT_EQ(told, std::vector<event::kind>{event::kind::dock_approach});
+    // At the mark, held: docked once. Out past twice the tolerance (40) but within twice the
+    // approach (120): left once, and no second approach.
+    put(6000 - 300);
+    frames(10);
+    put(6000 - 300 - 100);
+    frames(5);
+    EXPECT_EQ(told, (std::vector<event::kind>{event::kind::dock_approach, event::kind::docked,
+                                              event::kind::undocked}));
+    // Out past twice the approach and in again: the approach is told again.
+    put(6000 - 300 - 200);
+    frames(2);
+    put(6000 - 300 - 30);
+    frames(2);
+    EXPECT_EQ(told.back(), event::kind::dock_approach);
+    EXPECT_EQ(std::ranges::count(told, event::kind::dock_approach), 2);
+}
+
 TEST(wide_hull, a_ship_that_is_fast_off_the_mark_or_turned_away_has_not_docked) {
     const auto tried = [](auto&& arrange) {
         sortie s;

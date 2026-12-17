@@ -51,10 +51,15 @@ struct event {
                       ///< of craft; the craft is removed in the same frame)
         recall_timeout, ///< a recall ran out of time: the craft is the pilot's again (the value is
                         ///< its object)
-        docked ///< the player's ship has docked at a body of scenery's docking place (wide world;
-               ///< the value is the body's index)
+        docked, ///< the player's ship has docked at a body of scenery's docking place (wide world;
+                ///< the value is the body's index)
+        dock_approach, ///< the player's ship has come within the approach of a docking place (wide
+                       ///< world; the value is the body's index)
+        undocked, ///< the player's ship, docked, has left the docking place (wide world; the value
+                  ///< is the body's index)
     } what = kind::sound;
     int value = 0; ///< sound number, object index or damage
+    int other = 0; ///< for `craft_docked`, the craft's object
 };
 
 /// The player's launchable weapons (the original's three types), as the program's table has

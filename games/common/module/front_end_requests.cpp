@@ -40,7 +40,7 @@ core::result<void> add_requested_screens(campaign* engine, const hooks::launch_r
     }
     if (request.ending) {
         (void)engine->start_new_game(1);
-        auto ending = engine->make_ending();
+        auto ending = engine->make_ending({}, false); // (the launcher's own: nothing is told)
         if (!ending) {
             const auto why = engine->ending_problem();
             return core::fail(core::errc::invalid,

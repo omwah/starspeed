@@ -237,11 +237,202 @@ struct screen_closed {
     }
 };
 
+// The events below are told where the moment is in the game (`docs/modding/experimental/README.md`
+// gives their order). A system in them is its place in the cluster's file, from 0, or -1 for none
+// (open space). None of them is told as a saved game is loaded: loading tells `game_loaded`, then
+// `screen_opened` (`resumed`) alone.
+
+/// The game has been saved, and the file written.
+struct game_saved {
+    std::string checkpoint; ///< the checkpoint it resumes at (a screen's name), or empty
+    static constexpr auto description() {
+        return describe("game_saved", event_kind::notice,
+                        field("checkpoint", &game_saved::checkpoint));
+    }
+};
+/// The game is about to end in `outcome`, before anything of the ending is made. A listener that
+/// sets `cancelled` keeps the game going: the ending is not made, and the way to it goes on as if
+/// there were none.
+struct before_ending {
+    std::string outcome; ///< the outcome's name, or its number as text where it has none
+    bool cancelled = false;
+    static constexpr auto description() {
+        return describe("before_ending", event_kind::cancellable,
+                        field("outcome", &before_ending::outcome),
+                        field("cancelled", &before_ending::cancelled));
+    }
+};
+/// The game ends in `outcome`: told before its ending is made.
+struct ending_reached {
+    std::string outcome;
+    static constexpr auto description() {
+        return describe("ending_reached", event_kind::moment,
+                        field("outcome", &ending_reached::outcome));
+    }
+};
+/// The star chart has come on display (`system`: where the ship is, or -1).
+struct chart_opened {
+    int system = -1;
+    static constexpr auto description() {
+        return describe("chart_opened", event_kind::notice, field("system", &chart_opened::system));
+    }
+};
+/// The star chart has left the display (`system`: where the ship is as it goes, or -1).
+struct chart_closed {
+    int system = -1;
+    static constexpr auto description() {
+        return describe("chart_closed", event_kind::notice, field("system", &chart_closed::system));
+    }
+};
+/// A journey has been chosen and taken: none of the refusals stopped it.
+struct journey_chosen {
+    int from = -1, to = -1;
+    int legs = 0; ///< how many legs it is flown in
+    static constexpr auto description() {
+        return describe("journey_chosen", event_kind::notice, field("from", &journey_chosen::from),
+                        field("to", &journey_chosen::to), field("legs", &journey_chosen::legs));
+    }
+};
+/// The ship sets out: told before its legs are flown and the drive's rush is shown.
+struct departed {
+    int from = -1, to = -1;
+    static constexpr auto description() {
+        return describe("departed", event_kind::moment, field("from", &departed::from),
+                        field("to", &departed::to));
+    }
+};
+/// The expedition's time (the variable `score.total`) has gone on by a leg flown.
+struct time_passed {
+    std::int64_t from = 0, to = 0;
+    static constexpr auto description() {
+        return describe("time_passed", event_kind::notice, field("from", &time_passed::from),
+                        field("to", &time_passed::to));
+    }
+};
+/// A fleet is met on a leg (after `before_encounter`, and told before the cockpit it is met in is
+/// made). `attacks`: it has decided as it is met to attack; false where it has decided not to, or
+/// decides later by what the ship does. A meeting whose fleet attacks is told while a fight is on.
+struct meeting {
+    species_number species = no_species;
+    int level = 3;
+    bool attacks = false;
+    bool told_in_fight() const { return attacks; }
+    static constexpr auto description() {
+        return describe("meeting", event_kind::moment, field("species", &meeting::species),
+                        field("level", &meeting::level), field("attacks", &meeting::attacks));
+    }
+};
+/// The ship has come out of the drive: told as the screen it comes out into comes on display.
+struct drive_exit {
+    int system = -1;
+    static constexpr auto description() {
+        return describe("drive_exit", event_kind::moment, field("system", &drive_exit::system));
+    }
+};
+/// The ship has arrived at the end of a journey: told as the screen of its arrival comes on
+/// display, before anything of it is shown.
+struct arrived {
+    int system = -1;
+    species_number species = no_species; ///< the system's owner (0: none)
+    bool home = false;                   ///< the player's own people's system
+    static constexpr auto description() {
+        return describe("arrived", event_kind::moment, field("system", &arrived::system),
+                        field("species", &arrived::species), field("home", &arrived::home));
+    }
+};
+/// The ship has come within the approach of a docking place.
+struct dock_approach {
+    int system = -1;
+    std::string body; ///< the body whose docking place it is, by its `sys.` id
+    static constexpr auto description() {
+        return describe("dock_approach", event_kind::notice,
+                        field("system", &dock_approach::system),
+                        field("body", &dock_approach::body));
+    }
+};
+/// The ship has docked.
+struct docked {
+    int system = -1;
+    std::string body;
+    static constexpr auto description() {
+        return describe("docked", event_kind::moment, field("system", &docked::system),
+                        field("body", &docked::body));
+    }
+};
+/// The ship has left the docking place it was docked at.
+struct undocked {
+    int system = -1;
+    std::string body;
+    static constexpr auto description() {
+        return describe("undocked", event_kind::notice, field("system", &undocked::system),
+                        field("body", &undocked::body));
+    }
+};
+/// A craft (or missile) has left its bay.
+struct craft_launched {
+    int launch_type = 0; ///< its kind, from 0
+    int index = 0;       ///< its object in the cockpit's world
+    static constexpr auto description() {
+        return describe("craft_launched", event_kind::notice,
+                        field("launch_type", &craft_launched::launch_type),
+                        field("index", &craft_launched::index));
+    }
+};
+/// A recalled craft is back in its bay.
+struct craft_recalled {
+    int launch_type = 0;
+    int index = 0; ///< the object it was in the cockpit's world
+    static constexpr auto description() {
+        return describe("craft_recalled", event_kind::notice,
+                        field("launch_type", &craft_recalled::launch_type),
+                        field("index", &craft_recalled::index));
+    }
+};
+/// A cockpit has come on display, out of the drive (the drive's rush is not one).
+struct cockpit_opened {
+    int system = -1;
+    bool quiet = true; ///< no fight is on in it as it opens
+    static constexpr auto description() {
+        return describe("cockpit_opened", event_kind::notice,
+                        field("system", &cockpit_opened::system),
+                        field("quiet", &cockpit_opened::quiet));
+    }
+};
+/// The ship has broken up: told when the breaking-up has been seen out, before the page that
+/// follows it.
+struct ship_destroyed {
+    species_number species = no_species; ///< whose cockpit it was in (0: none)
+    static constexpr auto description() {
+        return describe("ship_destroyed", event_kind::moment,
+                        field("species", &ship_destroyed::species));
+    }
+};
+/// The escape pod is home: told before the screen its arrival leads to is made.
+struct ship_lost {
+    static constexpr auto description() { return describe("ship_lost", event_kind::moment); }
+};
+
 /// Every event a script can hear, in the order the documents list them.
 template <class... Events> struct event_list {};
-using all_events = event_list<game_started, game_loaded, before_save, leg_flown, system_reached,
-                              before_encounter, talk_opened, talk_said, talk_chose, talk_action,
-                              talk_closed, fight_started, fight_ended, trade_completed,
-                              trade_button, deposit_mined, screen_opened, screen_closed>;
+using all_events =
+    event_list<game_started, game_loaded, before_save, leg_flown, system_reached, before_encounter,
+               talk_opened, talk_said, talk_chose, talk_action, talk_closed, fight_started,
+               fight_ended, trade_completed, trade_button, deposit_mined, screen_opened,
+               screen_closed, game_saved, before_ending, ending_reached, chart_opened, chart_closed,
+               journey_chosen, departed, time_passed, meeting, drive_exit, arrived, dock_approach,
+               docked, undocked, craft_launched, craft_recalled, cockpit_opened, ship_destroyed,
+               ship_lost>;
+
+/// The events of the first version of the scripts' interface (`api = 1`); the others are
+/// experimental.
+constexpr bool settled_event(std::string_view name) {
+    for (const std::string_view settled :
+         {"game_started", "game_loaded", "before_save", "leg_flown", "system_reached",
+          "before_encounter", "talk_opened", "talk_action", "talk_closed", "fight_started",
+          "fight_ended", "trade_completed", "trade_button", "deposit_mined"})
+        if (name == settled)
+            return true;
+    return false;
+}
 
 } // namespace starspeed::games::hooks

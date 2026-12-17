@@ -4,8 +4,8 @@ What is on this page is not settled: a later version may change it, and it is no
 [what stays the same](../README.md#what-stays-the-same). A mod that uses a part of it says so with
 `experimental = true` in its `mod.toml`: one that gives `species.json`, `clusters.json` or more of `game.json` than its
 `rules`, or whose script uses `species_traits`, `page`, `menu_line`, `talk_said`, `talk_chose`, `screen_opened`,
-`screen_closed`, `emit`, `named:` events or a [request](#what-a-handler-may-ask-for). One that does not is told in the
-terminal.
+`screen_closed`, an event of [the game's moments](#events-of-the-games-moments), `emit`, `named:` events or a
+[request](#what-a-handler-may-ask-for). One that does not is told in the terminal.
 
 ## Functions
 
@@ -151,9 +151,16 @@ What a handler may do depends on what it hears:
 none may be made by the main script). Each is queued, in the order asked, and done later:
 
 - A screen, a talk or a flow's event is opened at the next safe point: when the screen on display takes requests (the
-  star chart, or a cockpit that holds no fight: an empty one, one whose ships keep the peace, or one whose fight
-  has ended), and no fight is on (a chart opened over a fight's cockpit takes none). It is put
-  over that screen, which waits, as a page does, and comes back when it is left. Several are opened one over another
+  star chart, the page of a system, or a cockpit that holds no fight and is not in the drive: an empty one, one whose
+  ships keep the peace, or one whose fight has ended), and no fight is on (a chart opened over a fight's cockpit takes
+  none). It is put over that screen, which waits, as a page does, and comes back when it is left. What is asked while
+  the ship is in the drive is opened once it is out (at the cockpit it arrives in, once it stands, or at the page of
+  the system). A talk, a trading page and the engine room take none: each holds what one opened over it could undo
+  (a talk its words and the game's variables of the talk, a trading page the deal on its table and the hold it was
+  counted from, the engine room the cockpit's ship being fitted), so what is asked there waits until the player has
+  left them. A star chart opened over a cockpit takes its journeys as the cockpit's own chart (its key) does: the
+  ship the cockpit flies, its wear, missiles, buoys and craft, is handed back as it sets out, with the same
+  refusals. Several are opened one over another
   for as long as the screen on top takes them; those asked for while one opens wait for the next tick. One that cannot
   be made (a name the catalogue does not have, a screen the game leaves out, a species with no talk, no game being
   played) is said on the error stream, and the next is tried. What waits belongs to the game it was asked in: starting
@@ -173,6 +180,61 @@ none may be made by the main script). Each is queued, in the order asked, and do
 
 A [walk](testing.md) does not open what is asked for: it lists each request it was left with, as
 `walk: request: <kind> <name> (mod <id>): reported, not followed`.
+
+## Events of the game's moments
+
+These tell of what happens in a game. A system is given by its place in the cluster's file, from 0, or -1 where the ship
+is at none (in open space). A "moment" is a place in the game where a later version is to let a scene be played
+before, after or instead of what follows; for now it is told as any notice is. None of them is told as a saved game is
+loaded: a load tells `game_loaded`, then `screen_opened` with `resumed = true` for the screen it resumes at, and
+nothing else of the screens it makes (a cockpit a load opens tells no `cockpit_opened`, `drive_exit` or `arrived`).
+
+### Events
+
+| Event | Its fields | Kind |
+|---|---|---|
+| `game_saved` | `checkpoint`: the screen the saved game resumes at, or `""` | notice, once the file is written |
+| `before_ending` | `outcome`: the outcome's name (as the ending's layout names it), or its number as text where it has none | can be called off (`cancelled`): the ending is not made, and what led to it goes on as if there were none |
+| `ending_reached` | `outcome` | moment: before the ending is made |
+| `chart_opened` | `system`: where the ship is | notice |
+| `chart_closed` | `system`: where the ship is then | notice: as the chart goes, or as a journey is taken from it (the chart stays under the screens of the journey, as the original games have it), whichever is first; once |
+| `journey_chosen` | `from`, `to`, `legs`: how many legs it is flown in | notice: none of the refusals stopped it |
+| `departed` | `from`, `to` | moment: before the legs are flown and the drive's rush is shown |
+| `time_passed` | `from`, `to`: the expedition's time (the variable `score.total`) before and after a leg | notice, once a leg |
+| `meeting` | `species`, `level`, `attacks`: the fleet decided as it was met to attack (false where it decided not to, or decides later by what the ship does) | moment: before the cockpit the fleet is met in is made; told while a fight is on where `attacks` is true |
+| `drive_exit` | `system`: where the ship comes out | moment: as the screen it comes out into comes on display (the cockpit at a system, a meeting's, a fight's on the way, the ship adrift, or whatever an arrival opens) |
+| `arrived` | `system`, `species`: the system's owner (0: none), `home`: the system is the player's own people's | moment: as the screen of the arrival comes on display, before anything of it is shown |
+| `dock_approach` | `system`, `body`: the body by its id (`sys.second` for a second body, such as a station, that has a docking place) | notice: the ship has come within the docking place's `approach` |
+| `docked` | `system`, `body` | moment: the ship has docked (at the home's bay in the original games' arrival, `body` is `sys.bay`, told as the arrival's pictures end) |
+| `undocked` | `system`, `body` | notice: the ship, docked, has gone more than twice the docking place's tolerance from it (from the home's bay: as the cockpit that leaves it comes) |
+| `craft_launched` | `launch_type`: its kind, from 0, `index`: its object in the cockpit's world | notice (a missile is one too) |
+| `craft_recalled` | `launch_type`, `index`: the object it was | notice: a recalled craft is back in its bay |
+| `cockpit_opened` | `system`, `quiet`: no fight is on in it as it opens | notice: as a cockpit comes on display that is not in the drive (the drive's rush, a warning or a meeting held in the drive is not one; nor is a practice fight) |
+| `ship_destroyed` | `species`: whose ships were in the cockpit (0: none) | moment: the breaking-up has been seen out, before the page that follows (which forgets the game) |
+| `ship_lost` | | moment: the escape pod is home, before the screen its arrival leads to is made |
+
+Each is told once where it happens, on the tick, and in this order on a journey taken from the chart (the
+`screen_opened` and `screen_closed` of the screens on the way are told too):
+
+1. `chart_closed` (where the ship sets out from), `journey_chosen`, then `departed`;
+2. for each leg, `leg_flown` then `time_passed`; a leg that meets a fleet tells `before_encounter` (which may call it
+   off), then `meeting`;
+3. at the last leg, `system_reached`;
+4. as the rush is over and the screen the ship comes to is on display: `drive_exit`, `arrived`, then (where that screen
+   is a cockpit) `cockpit_opened`; at the home base whose arrival shows the ship docking, `docked` as that ends, then
+   `undocked` and `cockpit_opened` as the cockpit leaves the bay;
+5. flying in the cockpit, `dock_approach` and `docked` at a docking place, and `undocked` as the ship leaves it.
+
+A meeting comes before its cockpit: `meeting`, then (as the cockpit comes on display) `drive_exit` where the ship drops
+out of the drive into it, and `cockpit_opened` where the cockpit is not held in the drive. A journey taken from a
+cockpit (its drive keys, or the chart over it, which is told closed as it goes) tells `fight_ended` first where a
+fight was on, then `journey_chosen` and `departed`; by the emergency spindrive, once the hits it costs have been
+shown. A ship broken up tells `ship_destroyed`;
+one left in the escape pod tells `fight_ended` (`lost`), then `ship_lost` as the pod is home.
+
+What a handler may do is as above: `meeting` with `attacks`, and anything told while a fight is on (a craft launched in
+a battle, the chart over a fight's cockpit), may not draw random numbers, and what its handlers ask for waits until the
+fight is over.
 
 ## Game data
 

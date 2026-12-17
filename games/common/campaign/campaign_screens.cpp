@@ -167,6 +167,7 @@ void give_scenery_bodies(screens::combat_screen::assets& a, const supply::conten
     } else {
         first.radar = 1;
         first.radar_colour = place.world_radar_colour;
+        first.id = "sys.world";
         out.items.push_back(first);
     }
     if (const int still = mesh_number(list, place.still); still >= 0) {
@@ -182,6 +183,7 @@ void give_scenery_bodies(screens::combat_screen::assets& a, const supply::conten
             stood.radar = false; // (the world's mark is its first body's)
             a.scenery_sky.items.push_back(stood);
         } else {
+            second.id = "sys.world_still";
             out.items.push_back(second);
         }
     }
@@ -212,6 +214,7 @@ void give_scenery_bodies(screens::combat_screen::assets& a, const supply::conten
             }
             if (!ark->lit_from_eye)
                 body.light = screens::world_direction(direction, ark->light);
+            body.id = "sys.second";
             out.items.push_back(body);
         }
     if (const int sun = mesh_number(list, place.sun); sun >= 0 && sun_toward) {
@@ -232,6 +235,7 @@ void give_scenery_bodies(screens::combat_screen::assets& a, const supply::conten
         } else {
             body.radar = 1;
             body.radar_colour = place.sun_radar_colour;
+            body.id = "sys.sun";
             out.items.push_back(body);
         }
     }
@@ -551,7 +555,11 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
     a.hull_hit = hull_text_.hit;
     a.hull_low = hull_text_.low;
     a.hull_breached = hull_text_.breached;
-    a.on_destroyed = [this] { return make_destroyed_page(); };
+    a.on_destroyed = [this, who = empty ? hooks::no_species : species] {
+        // (Before the page, which forgets the game.)
+        publish(hooks::ship_destroyed{who});
+        return make_destroyed_page();
+    };
     a.on_pod = [this] { bring_pod_home(); };
     // The pod's way ends at the home base: the docking, then the cockpit (the original's ship
     // destroyed or abandoned goes on to the home base's arrival).
@@ -561,6 +569,7 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
         event.what = hooks::flow_event::kind::ship_lost;
         event.cluster = current_cluster_;
         event.system = world_.get<location>(player).system;
+        publish(hooks::ship_lost{});
         if (auto elsewhere = follow_flow(event))
             return elsewhere;
         return make_arrival(world_.get<location>(player).system);
@@ -892,6 +901,25 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
     a.on_navigate = [this](const combat::ship_model& ship, bool fighting, bool no_save, bool held) {
         return navigate_from_fight(ship, fighting, no_save, held);
     };
+    a.adopt_chart = [this](ui::screen& chart, const combat::ship_model& ship, bool fighting,
+                           bool no_save, bool held) {
+        return chart_from_fight(chart, ship, fighting, no_save, held);
+    };
+    // What the scripts are told of the docking places and the craft of this cockpit.
+    a.on_docking = [this, at = system_number(system)](int what, const std::string& body) {
+        if (what == 0)
+            publish(hooks::dock_approach{at, body});
+        else if (what == 1)
+            publish(hooks::docked{at, body});
+        else
+            publish(hooks::undocked{at, body});
+    };
+    a.on_craft = [this](bool launched, int type, int index) {
+        if (launched)
+            publish(hooks::craft_launched{type, index});
+        else
+            publish(hooks::craft_recalled{type, index});
+    };
     a.on_spindrive = [this](const combat::ship_model& ship, int missiles) {
         return plain_spindrive(ship, missiles);
     };
@@ -993,7 +1021,7 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
         // (A fight that leaves nothing: what it does to the ship, the hold, the world and the
         // flow is not done, and it is not told of.)
         a.on_end = {}, a.after_end = {}, a.on_pod = {}, a.after_pod = {}, a.on_outcome = {};
-        a.on_destroyed = {};
+        a.on_destroyed = {}, a.on_docking = {}, a.on_craft = {}, a.adopt_chart = {};
         a.on_hostilities = {}, a.on_engine_room = {}, a.on_emergency = {}, a.on_drive_trap = {};
         a.take_given = {};
         // (Nor does the drive take the game anywhere with this ship, and nothing is saved from
@@ -1017,6 +1045,14 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
     }
     auto cockpit = std::make_unique<screens::combat_screen>(std::move(a), rng_);
     cockpits().cockpit_shown() = cockpit->watch();
+    // (A cockpit of the drive, a warning or a meeting held in it, is not one come to; nor is a
+    // practice fight's.)
+    if (!scratch && !untold_ && events_ && events_->heard<hooks::cockpit_opened>())
+        cockpit->tell_when_shown(
+            screen_told, [this, shown = cockpit.get(), at = system_number(system)] {
+                if (!shown->driving() && !shown->practice())
+                    publish(hooks::cockpit_opened{at, !shown->holds_a_fight()});
+            });
     return cockpit;
 }
 
@@ -1739,12 +1775,21 @@ std::unique_ptr<ui::screen> campaign::make_arrival(entt::entity home, std::optio
     auto docking = make_docking(chance);
     if (!docking)
         return nullptr;
-    return std::make_unique<then_screen>(std::move(docking), [this, home]() -> std::unique_ptr<ui::screen> {
-        leaving_bay_ = true;
-        if (auto cockpit = make_cockpit(home))
-            return cockpit;
-        return make_system_screen(home);
-    });
+    return std::make_unique<then_screen>(
+        std::move(docking), [this, home]() -> std::unique_ptr<ui::screen> {
+            // (The ship is in the home's bay as the movie ends, and leaves it as the cockpit
+            // comes.)
+            const int at = system_number(home);
+            publish(hooks::docked{at, "sys.bay"});
+            leaving_bay_ = true;
+            auto next = make_cockpit(home);
+            if (!next)
+                next = make_system_screen(home);
+            if (next && events_ && !untold_ && events_->heard<hooks::undocked>())
+                next->tell_when_shown(dock_told,
+                                      [this, at] { publish(hooks::undocked{at, "sys.bay"}); });
+            return next;
+        });
 }
 
 // The ship's arrival at the home base: the movie's last stretch (no title) with the station and the

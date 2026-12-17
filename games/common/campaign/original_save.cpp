@@ -262,6 +262,7 @@ core::result<void> campaign::export_original_save(const std::filesystem::path& f
 
 core::result<std::unique_ptr<ui::screen>>
 campaign::import_original_save(const std::filesystem::path& file) {
+    const untold_scope quiet(untold_); // (as any load: see `load_from`)
     if (!has_original_saves() || !ships().player_model().systems())
         return fail(errc::unsupported, "this game has no saved game of an original");
     std::ifstream in(file, std::ios::binary);

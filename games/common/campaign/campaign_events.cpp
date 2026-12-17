@@ -55,11 +55,19 @@ void campaign::visit_home() {
 
 screens::combat_screen::assets::navigation
 campaign::navigate_from_fight(const combat::ship_model& ship, bool fighting, bool no_save, bool held) {
+    auto chart = make_chart();
+    auto go = chart ? chart_from_fight(*chart, ship, fighting, no_save, held) : nullptr;
+    return {std::move(chart), go};
+}
+
+std::shared_ptr<int> campaign::chart_from_fight(ui::screen& chart, const combat::ship_model& ship,
+                                                bool fighting, bool no_save, bool held) {
+    auto* const map = dynamic_cast<screens::starmap_screen*>(&chart);
+    if (!map)
+        return nullptr;
     auto go = std::make_shared<int>(0);
     // (What the cockpit's ship was as the chart opened: the refusals are about that ship.)
     const auto kept = std::make_shared<const combat::ship_holder>(ship.clone());
-    auto chart = make_chart();
-    auto* map = static_cast<screens::starmap_screen*>(chart.get());
     const auto asking = [this, kept, fighting, held, go](bool emergency) {
         return [this, kept, fighting, held, go,
                 emergency](entt::entity to, std::string& refusal) -> std::unique_ptr<ui::screen> {
@@ -86,7 +94,7 @@ campaign::navigate_from_fight(const combat::ship_model& ship, bool fighting, boo
     map->set_close_when([go] { return *go != 0; });
     if (!no_save)
         map->set_file_dialog(page_file_keys(), page_refusal()); // (not while a fleet is closing)
-    return {std::move(chart), go};
+    return go;
 }
 
 bool campaign::bring_pod_home() {

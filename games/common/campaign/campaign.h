@@ -216,7 +216,8 @@ public:
     std::unique_ptr<ui::screen> make_page_here();
     /// The cluster's status page, over the cockpit (null if the game's pictures for it cannot be read).
     std::unique_ptr<ui::screen> make_status_page();
-    /// The star chart of the cluster (the ship's view of it).
+    /// The star chart of the cluster (the ship's view of it). It tells `chart_opened` as it comes
+    /// on display, and `chart_closed` as it goes or as a journey is taken from it.
     std::unique_ptr<ui::screen> make_chart();
     /// Where a saved game goes on: the cockpit, where the ship was saved (near its system, with the ships in sight
     /// there, or in open space).
@@ -262,7 +263,9 @@ public:
     /// species whose systems are gone, the treaty with the species the ending names). Null if the
     /// game's files lack what it needs.
     /// The ending for the rules' outcome, or for the outcome the layout declares as `outcome_name`.
-    std::unique_ptr<ui::screen> make_ending(const std::string& outcome_name = {});
+    /// Tells `before_ending` (which may call it off: null) and `ending_reached` first, unless
+    /// `told` is false (the launcher's own screens).
+    std::unique_ptr<ui::screen> make_ending(const std::string& outcome_name = {}, bool told = true);
     /// The same for a given account of the expedition.
     std::unique_ptr<ui::screen> make_ending(const ending_state& state);
     /// Why `make_ending()` cannot make a screen for the game as it stands: what the game's files
@@ -610,6 +613,23 @@ private:
     /// `combat_screen::assets::hold_end_told`), and what tells it.
     bool fight_end_held_ = false;
     std::function<void()> held_fight_end_;
+    /// The screens made now are a saved game's being loaded: they tell nothing of the game (the
+    /// saved game holds what was told before).
+    bool untold_ = false;
+    /// What tells the chart a journey is being taken from is left (told as the ship sets out).
+    std::function<void()> chart_left_;
+    /// A system's place in its cluster's file, as the events give it (-1: none).
+    int system_number(entt::entity system) const;
+    /// That of the system the ship is at (-1: it is in open space).
+    int here_number() const;
+    /// The order of what a screen tells as it comes on display (`ui::screen::tell_when_shown`):
+    /// out of the drive, the arrival, a docking, then the screen's own.
+    enum shown_order : int { exit_told = 0, arrival_told = 1, dock_told = 2, screen_told = 3 };
+    /// Tells `drive_exit` at `system` as `shown` comes on display.
+    void tell_drive_exit(ui::screen& shown, entt::entity system);
+    /// The ship sets out on the journey begun to `to` from `from` (a place, as `system_number`):
+    /// `journey_chosen` and `departed` are told.
+    void tell_set_out(int from, entt::entity to);
     std::set<std::string>
         missing_pictures_; ///< system pictures the layout asks for that are not there, told of once
     hooks::talk_actions& talk_service() const {
@@ -671,8 +691,10 @@ private:
     /// In the flow of `journey_meetings`: the frames the drive's rush lasts for the legs `from` to `to` (exclusive) of
     /// the journey, the rush of the whole journey (as the original games have it) shared out among its legs.
     int drive_frames_for(std::size_t from, std::size_t to) const;
-    /// What an arrival at `to` leads to, once the world has the ship there.
+    /// What an arrival at `to` leads to, once the world has the ship there; it tells `drive_exit`
+    /// and `arrived` as it comes on display.
     std::unique_ptr<ui::screen> arrival_screen(entt::entity to);
+    std::unique_ptr<ui::screen> arrival_screen_of(entt::entity to);
     /// A fleet met on a journey is hailed: its conversation opens, and when it ends the fight
     /// `fight` makes follows if the talk said the fleet attacks, otherwise the journey goes on. A fleet with no
     /// conversation opens `fight`, except where `goes_on_without_talk` (the flow of `journey_meetings`, for a fleet that
@@ -805,6 +827,10 @@ private:
     /// empty if the ship is not stranded.
     screens::combat_screen::assets::navigation navigate_from_fight(const combat::ship_model& ship,
                                                                    bool fighting, bool no_save, bool held);
+    /// Makes `chart` (a star chart; null where it is not) take its journeys as the chart of
+    /// `navigate_from_fight` does, and returns what says the departure.
+    std::shared_ptr<int> chart_from_fight(ui::screen& chart, const combat::ship_model& ship,
+                                          bool fighting, bool no_save, bool held);
     /// The keys of the save and load dialog on the chart and the pages of a system, in a game that
     /// says where it may be saved (none in a game that does not: the original games' dialog is the
     /// cockpit's alone). A save made with them resumes where the screen says (see `save_from`).
