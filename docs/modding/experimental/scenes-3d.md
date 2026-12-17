@@ -115,12 +115,14 @@ good in its own scene only.
 | Call | What it does |
 |---|---|
 | `s.camera(id)` | the camera of the set called `id` |
-| `s.new_camera{id = name, ...}` | makes a camera with the keys of a camera of the set file, and answers it |
-| `s.view(camera)` | cuts to the camera: from this tick on, the picture is its view |
+| `s.new_camera{id = name, ...}` | makes a camera with the keys of a camera of the set file, and answers it; `of`, `target` and `look` may be body handles or ids |
+| `s.view(camera)` | cuts to the camera: from this tick on, the picture is its view, and its motion begins afresh (a chase at rest behind its body, a flyby put out ahead of it) |
+| `s.view(camera, {blend = ticks, ease = e})` | goes from the camera shown to this one over `ticks` ticks instead of cutting: the place in a straight line, the heading, pitch and roll the short way, the field of view evenly, as `ease` says (`"linear"`, `"in"`, `"out"` or `"in_out"`, the default). Both cameras go on moving meanwhile. With no camera shown yet it is a cut; a blend begun during another starts from the picture as it is then; a cut ends a blend |
+| `s.shake(amount, ticks)` | shakes the picture as a blow of `amount` (0 to 256) that dies away evenly over `ticks`; each camera shakes by its own `shake` per cent of it (100 by default). A new shake takes the place of the last |
 
 Until the scene cuts to one, the picture is its set's first camera's (in the file's order), or, with none, a view
-from the world's middle looking ahead. In this version every camera stands still in what it is measured from
-(`"fixed"`); cameras that move and blends between cameras come in a later version.
+from the world's middle looking ahead. A blend is between outside cameras; cockpit views come in a later version
+(`hud` is not read yet).
 
 ### Over the picture
 
@@ -229,15 +231,43 @@ The player's ship (the first ship whose owner is `"player"`) is body 0, as in a 
 
 A camera is a [cinematic view](layouts-cinematic.md)'s record (`at`, `look_at`, `frame`, `roll`, `fov`, `motion`,
 `shake`, `avoid_hulls`), measured from a body (`"of": "<id>"`, in the body's own axes, turning with it) or, without
-`of`, from the world itself. It has no `id`, `label`, `mode`, `for`, `cycle` or `auto`: the script chooses when it is
-shown.
+`of`, from the world itself (its middle, square to its axes). It has no `id`, `label`, `mode`, `for`, `cycle` or
+`auto`: the script chooses when it is shown. Its motion is any of the views' (`fixed`, `orbit`, `drift`, `chase`,
+`flyby`, with their keys), and moves as a view's does in a fight; ticks are the scene's (70 a second).
+
+| Key | Meaning | Default |
+|---|---|---|
+| `of` | the body its place, motion and aim are measured from | the world |
+| `target` | with `"frame": "ship_and_target"` (which needs it, and `of`): the second body it keeps in the picture with the first, drawing back until both are in | none |
+| `look` | a body it aims at, wherever it goes, instead of `look_at` (not with `look_at`, nor with a `target`) | none |
+| `cinematic` | a view of the game's `layouts/cinematic.json` by its name, used as the pack has it: then only `of`, `target` and `look` may be given beside it | none |
+
+```json
+"cameras": {
+  "wide":   {"at": [-3000, -16000, 2200], "look": "tug", "fov": 50,
+             "motion": {"kind": "drift", "to": [-4200, -14000, 2600], "seconds": 3}},
+  "hero":   {"of": "tug", "at": [-1500, -2600, 600], "look_at": [0, 0, 0],
+             "motion": {"kind": "orbit", "degrees_per_second": 12}},
+  "both":   {"of": "tug", "target": "hammer", "frame": "ship_and_target", "at": [-900, -2400, 700]},
+  "behind": {"cinematic": "chase", "of": "tug"},
+  "pass":   {"of": "tug", "at": [0, 0, 0], "motion": {"kind": "flyby", "ahead": 2600, "side": 900,
+                                                     "up": 300, "replace_beyond": 9000}}
+}
+```
+
+A camera of the world orbits about the world's middle and up, and drifts between places of the world; a `chase` or a
+`flyby` follows a body and needs `of`. With `avoid_hulls` (the default) a camera of a body is kept out of the hulls of
+the scene's ships and craft that are shown, as a view is in a fight: their models' boxes where the game gives them
+(the `ships` set's, and a `fleet.<name>` set's for a body whose `owner` is the species), and otherwise the sphere of
+the body's radius; a camera of the world has no body to keep in sight and is not moved. A camera is refused, naming
+it, where it names a body the scene has not, a view `layouts/cinematic.json` has not, or for any of the above.
 
 Each body's model is looked for when the scene begins (a set or a mesh the game does not have stops the scene from
 being played, and the error stream says which). The file is refused, naming the place, for anything it does not know
 or that is out of range. What later versions read is refused with words that say it is not read yet: `system` (a
-scene set in a star system), `cockpits` (a pilot's view), `boxes` (words and choices), a body's `kind` `"scenery"` or
-`"sky"`, `species`, `eye` or `launch_type`, and a camera that moves, has a `target` or a `look`. What is the
-script's to say (`timeline`, `choices`, `on_skip`, `length`, `skip`, `music`, `music_after`) is refused too.
+scene set in a star system, and its bodies, `sys.*`, named by a camera), `cockpits` (a pilot's view), `boxes` (words
+and choices), a body's `kind` `"scenery"` or `"sky"`, `species`, `eye` or `launch_type`. What is the script's to say
+(`timeline`, `choices`, `on_skip`, `length`, `skip`, `music`, `music_after`) is refused too.
 
 ## No limits but technical ceilings
 
@@ -256,7 +286,7 @@ or script cannot run the program out of memory or out of its numbers' range; eac
 | sounds that loop playing at once | 4096 (a sound whose cue loops counts until it is stopped or the scene ends; one that does not loop ends by itself and is not counted, nor is a name with no sound: told from the game's `cues.json`, the same with the sound off) |
 | cameras of one scene | 4096 |
 | a place, each axis | 4194304 whole units either way (the wide world's range); a body with a velocity stops at the edge |
-| the ticks of one wait or one motion | 2147483647 |
+| the ticks of one wait, one motion, one blend or one shake | 2147483647 |
 | the instructions run from one wait to the next | ten million (the sandbox's, for each call) |
 | the memory of the script | 64 MiB (the sandbox's, shared with its handlers) |
 

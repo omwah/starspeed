@@ -1,7 +1,9 @@
 -- A 3D scene to watch and to test with, made of the Long Ebb's own models: the tug flies in along
--- a curve and turns its nose as it goes, a hornet comes out beside it and keeps station, the camera
--- cuts from far off to beside the tug and to behind it, a warden's hammer turns to face the tug,
--- and words come up, then it all fades to black. Played alone with
+-- a curve and turns its nose as it goes, a hornet comes out beside it and keeps station, a warden's
+-- hammer turns to face the tug, and words come up, then it all fades to black. Its cameras: one far
+-- off that drifts and keeps the tug in the middle, a blend to one that circles the tug, a cut to one
+-- that frames the tug and the hammer together, a blend to the game's own chase view, and a cut to
+-- one the tug flies past as a blow shakes it. Played alone with
 --   starspeed --data games/long_ebb --mods tests/fixtures/scene3d --scene3d flyby
 local ss = starspeed
 
@@ -17,17 +19,24 @@ ss.scene3d("flyby", { skip = "escape", music = "keep", music_after = "keep" }, f
               colour = 255, ticks = 210 })
   s.wait(210)
 
-  s.view(s.camera("hero"))
+  s.view(s.camera("hero"), { blend = 40 })
   local hornet = s.spawn({ id = "hornet", model = "ships:hornet", kind = "craft",
                            owner = "player", at = { -300, -1800, 120 } })
   hornet:follow({ of = tug, offset = { -900, -400, 150 } })
   hammer:face({ toward = tug, ticks = 280 })
-  s.wait(210)
+  s.wait(90)
 
-  s.view(s.camera("behind"))
-  s.rect({ x = 0, y = 470, w = 960, h = 50, colour = 0, ticks = 140 })
+  s.view(s.camera("both"))
+  s.wait(80)
+
+  s.view(s.camera("behind"), { blend = 30, ease = "in_out" })
+  s.rect({ x = 0, y = 470, w = 960, h = 50, colour = 0, ticks = 180 })
   s.caption({ text = "Harbour, ahead", x = 480, y = 482, align = "centre", colour = 255,
-              ticks = 140 })
+              ticks = 180 })
+  s.wait(90)
+
+  s.view(s.camera("pass"))
+  s.shake(200, 60)
   s.wait_for(tug)
   s.stop_sound(hum, 35)
   s.fade({ to = "black", ticks = 70 })

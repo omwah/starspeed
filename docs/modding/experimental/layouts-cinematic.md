@@ -3,7 +3,9 @@
 *Experimental.* A cinematic view is a camera outside the ship, looking at it from an angle: three-quarter from the
 front, low from behind, following it. A game with cinematic views gives the player a key that steps through them, and
 may show one by itself at a moment of the fight (a craft leaving its bay, the ship arriving, being destroyed). A pack
-gives the views in `layouts/cinematic.json`. The [schema](../schemas/cinematic.schema.json) lists every key.
+gives the views in `layouts/cinematic.json`. The [schema](../schemas/cinematic.schema.json) lists every key. A
+[3D scene](scenes-3d.md#the-set-file)'s cameras are views of the same keys, and a scene may use one of these views as
+it is (`"cinematic": "<id>"`).
 
 A cinematic view draws no readout or mark of any kind over the picture: no aim mark, radar, target mark or message
 line. The picture is the ship and what is round it, with one exception: when a view comes up its name is flashed in the

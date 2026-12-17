@@ -8,9 +8,16 @@
      "at": [5200, 7000, 900], "turn": [200, 0, 0]}
   ],
   "cameras": {
-    "wide": {"at": [-3000, -16000, 2200], "look_at": [0, -6000, 0], "fov": 50},
-    "hero": {"of": "tug", "at": [-1500, 2600, 600], "look_at": [0, 0, 0], "fov": 60},
-    "behind": {"of": "tug", "at": [0, -3200, 900], "look_at": [0, 1200, 0], "fov": 70}
+    "wide": {"at": [-3000, -16000, 2200], "look": "tug", "fov": 50,
+             "motion": {"kind": "drift", "to": [-4200, -14000, 2600], "seconds": 3}},
+    "hero": {"of": "tug", "at": [-1500, -2600, 600], "look_at": [0, 0, 0], "fov": 60,
+             "motion": {"kind": "orbit", "degrees_per_second": 12}},
+    "both": {"of": "tug", "target": "hammer", "frame": "ship_and_target", "at": [-900, -2400, 700],
+             "fov": 60},
+    "behind": {"cinematic": "chase", "of": "tug"},
+    "pass": {"of": "tug", "at": [0, 0, 0], "look_at": [0, 0, 0], "fov": 55,
+             "motion": {"kind": "flyby", "ahead": 2600, "side": 900, "up": 300,
+                        "replace_beyond": 9000}}
   },
   "paths": {
     "approach": [[700, -4000, 400], [0, 0, 0]]
