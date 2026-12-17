@@ -6,6 +6,7 @@
 #include "games/common/script/lua_store.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <initializer_list>
@@ -289,11 +290,25 @@ public:
 
     const std::string& name() const override { return name_; }
     const scene3d::scene_options& options() const override { return scene_.options; }
-    std::optional<std::int64_t> trigger_system() const override {
-        if (const auto at = arguments_.find("system");
-            arguments_.is_object() && at != arguments_.end() && at->is_number_integer())
-            return at->get<std::int64_t>();
-        return std::nullopt;
+    core::result<std::optional<std::int64_t>> trigger_system() const override {
+        if (!arguments_.is_object())
+            return std::optional<std::int64_t>{};
+        const auto at = arguments_.find("system");
+        if (at == arguments_.end() || at->is_null())
+            return std::optional<std::int64_t>{};
+        if (at->is_number_integer())
+            return std::optional<std::int64_t>{at->get<std::int64_t>()};
+        // (A number of Lua's that is whole, 3.0, is taken as the whole number.)
+        if (at->is_number_float()) {
+            const double value = at->get<double>();
+            constexpr double most = 9007199254740992.0; // 2^53: every whole number below is exact
+            if (std::trunc(value) == value && value >= -most && value <= most)
+                return std::optional<std::int64_t>{static_cast<std::int64_t>(value)};
+        }
+        return core::fail(core::errc::invalid,
+                          "the scene's arguments' 'system' must be a whole number (a system's "
+                          "place in the cluster being played, from 0), not " +
+                              at->dump());
     }
 
     state resume(scene3d::director& d) override {

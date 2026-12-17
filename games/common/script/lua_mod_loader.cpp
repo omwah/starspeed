@@ -492,7 +492,7 @@ void lua_mod_loader::give_functions(lua_mod& mod, const std::shared_ptr<lua_page
     mod.define("system_name", [this, unsettled](lua_State* l) {
         unsettled("system_name");
         const lua_Integer index = luaL_checkinteger(l, 1);
-        const auto name = sources_.system_name && index >= 0 && index <= 65535
+        const auto name = sources_.system_name && index >= 0 && index <= 2147483647
                               ? sources_.system_name(static_cast<int>(index))
                               : std::nullopt;
         if (!name)

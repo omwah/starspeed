@@ -101,6 +101,9 @@ struct director_setup {
     /// How many bodies of a star system's scenery and of its sky the scene's world takes (the
     /// game's fights' numbers, `rules/fight_world.json`): a system with more shows none.
     int scenery_bodies = 0, sky_bodies = 0;
+    /// Where what the author should know but that does not stop the scene goes (a star system
+    /// whose bodies could not be put; none: nowhere but `--log`).
+    std::function<void(const std::string&)> warn;
     bool log = false; ///< keep a line for each call (`--log`)
 };
 
@@ -128,7 +131,8 @@ public:
     /// Sets the scene in a star system: its bodies put as a flight there has them, those `hide`
     /// names left out, none turning where it is `frozen`. An error with words where the game has
     /// no such system or shows none, or the scene is in one already. (Where the game's fights take
-    /// fewer of a system's bodies than it has, none is put, as in a fight there; `--log` says so.)
+    /// fewer of a system's bodies than it has, none is put, as in a fight there: `warn` and `--log`
+    /// say so, and a place or a camera that names one of its bodies is refused with that cause.)
     core::result<void> set_system(const system_record& system);
     /// Whether the scene is set in a star system.
     bool in_system() const { return system_.has_value(); }
@@ -266,6 +270,7 @@ private:
     std::vector<bool> absent_; ///< for each camera: it names a body that is not there
     std::optional<system_record> system_;
     std::shared_ptr<const screens::system_look> look_;
+    std::string unplaced_; ///< why the star system's bodies could not be put (empty: they were)
     struct cockpit_entry {
         cockpit_record record;
         cockpit_look look;

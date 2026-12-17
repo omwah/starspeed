@@ -51,13 +51,15 @@ vec64 fine_place(const std::array<std::int64_t, 3>& whole) {
 
 world::world(combat::environment env, int ticks_per_second, int scenery_bodies, int sky_bodies)
     : rate_(std::max(1, ticks_per_second)) {
-    // (Its table is the technical ceiling's, and the slots 0 and 1 a fight keeps.)
-    env.shape.objects = ceilings::bodies + 2;
+    // (Its table is the technical ceiling's, the slots 0 and 1 a fight keeps, and room for the
+    // bodies of a star system's scenery, which the ceiling does not count.)
+    const int room = ceilings::bodies + 2 + std::max(0, scenery_bodies);
+    env.shape.objects = room;
     combat::fight_world numbers;
     numbers.scenery_bodies = std::max(0, scenery_bodies);
     numbers.sky_bodies = std::max(0, sky_bodies);
     fight_ = std::make_unique<combat::wide_fight>(env, numbers);
-    slots_.resize(static_cast<std::size_t>(ceilings::bodies + 2));
+    slots_.resize(static_cast<std::size_t>(room));
 }
 
 world::entry* world::at_slot(int slot) {
@@ -81,6 +83,11 @@ core::result<int> world::add(const body_record& b, const model_finder& find, std
         return std::unexpected(model.error());
     const bool player_ship = b.owner == "player" && b.kind == body_kind::ship;
     int slot = -1;
+    if (own_ >= ceilings::bodies)
+        return core::fail(core::errc::invalid,
+                          "the scene has " + std::to_string(ceilings::bodies) +
+                              " bodies of its own already (a technical ceiling); the bodies of its "
+                              "star system are not counted");
     if (player_ship && !slots_[0])
         slot = 0;
     else
@@ -112,6 +119,7 @@ core::result<int> world::add(const body_record& b, const model_finder& find, std
                 angle_of_degrees(b.turn[2])};
     slots_[static_cast<std::size_t>(slot)] = std::move(e);
     ids_.emplace(b.id, slot);
+    ++own_;
     auto& w = fight_->world_ref();
     auto& body = w.bodies[static_cast<std::size_t>(slot)];
     body = combat::wide::body{};
@@ -173,6 +181,7 @@ void world::remove(int slot) {
     if (!e || e->system)
         return;
     ids_.erase(e->id);
+    --own_;
     slots_[static_cast<std::size_t>(slot)].reset();
     auto& w = fight_->world_ref();
     w.bodies[static_cast<std::size_t>(slot)] = combat::wide::body{};
@@ -208,10 +217,14 @@ void world::put(int slot) {
     if (!e)
         return;
     auto& body = fight_->world_ref().bodies[static_cast<std::size_t>(slot)];
-    body.set_state(e->shown ? e->state : 0);
-    // (A body of the star system stays where its system put it, turned as the world turns it.)
-    if (e->system)
+    // (A body of the star system stays where its system put it, and turns as the world turns it,
+    // hidden or not, so that it is where a flight has it as it is shown again: it is hidden from
+    // the painter, which is not given it, and from the cameras, which ask `shown`.)
+    if (e->system) {
+        body.set_state(e->state);
         return;
+    }
+    body.set_state(e->shown ? e->state : 0);
     body.at = {held(e->at.x), held(e->at.y), held(e->at.z)};
     body.previous = body.at;
     body.set_angles(e->angles[0], e->angles[1], e->angles[2]);

@@ -8,6 +8,7 @@
 #include "games/common/screens/system_look.h"
 
 #include <algorithm>
+#include <cstdio>
 #include <string>
 #include <utility>
 #include <variant>
@@ -117,7 +118,7 @@ core::result<screens::system_look> campaign::system_for_scene(const scene3d::sys
             return core::fail(core::errc::not_found,
                               "'trigger' is the system the scene was played for, its arguments' "
                               "'system', and it was played with none");
-        const auto found = *trigger >= 0 && *trigger <= 65535
+        const auto found = *trigger >= 0 && *trigger <= 2147483647
                                ? system_name_of(static_cast<int>(*trigger))
                                : std::nullopt;
         if (!found)
@@ -319,7 +320,15 @@ std::unique_ptr<ui::screen> campaign::make_scene3d(std::shared_ptr<scene3d::scen
     // The star system a set or the script names: as a flight there shows it.
     setup.system = [this, trigger = script->trigger_system()](
                        const scene3d::system_record& system) -> core::result<screens::system_look> {
-        return system_for_scene(system, trigger);
+        // (Arguments whose 'system' is not a whole number: refused where the set asks for it.)
+        if (!trigger)
+            return system.at == scene3d::system_record::at_kind::trigger
+                       ? core::result<screens::system_look>(std::unexpected(trigger.error()))
+                       : system_for_scene(system, std::nullopt);
+        return system_for_scene(system, *trigger);
+    };
+    setup.warn = [name](const std::string& words) {
+        std::fprintf(stderr, "3D scene '%s': %s\n", name.c_str(), words.c_str());
     };
     setup.scenery_bodies = data().fight_world.scenery_bodies;
     setup.sky_bodies = data().fight_world.sky_bodies;

@@ -1700,6 +1700,7 @@ screens::system_look look() {
 struct scene {
     toys::rig rig;
     std::vector<system_record> asked;
+    std::vector<std::string> warned;
     director d;
     explicit scene(int room = 4, screens::system_look given = look())
         : d([this, room, given] {
@@ -1708,6 +1709,7 @@ struct scene {
               s.models = any_model();
               s.log = true;
               s.scenery_bodies = room;
+              s.warn = [this](const std::string& words) { warned.push_back(words); };
               s.sky_bodies = room;
               s.system =
                   [this,
@@ -1793,7 +1795,9 @@ TEST(scene3d_system, puts_its_bodies_where_a_fight_there_does_and_turns_them_as_
     EXPECT_TRUE(d.bodies().still(second, d.tick()));
     d.bodies().show(second, false);
     EXPECT_EQ(d.bodies().scenery_shown(), (std::vector<int>{world, -1}));
-    EXPECT_EQ(d.bodies().fight().world_ref().bodies[static_cast<std::size_t>(second)].state(), 0);
+    // (Hidden from the painter and the cameras only: its body stays in the world, and turns.)
+    EXPECT_FALSE(d.bodies().shown(second));
+    EXPECT_EQ(d.bodies().fight().world_ref().bodies[static_cast<std::size_t>(second)].state(), 8);
     // A second system is refused.
     EXPECT_FALSE(d.set_system(system_toys::harbour()));
 }
@@ -1826,10 +1830,22 @@ TEST(scene3d_system, hides_turns_and_freezes_as_the_set_says_and_shows_all_or_no
     EXPECT_EQ(small.d.bodies().slot_of("sys.world"), -1);
     EXPECT_EQ(small.d.bodies().fight().world_ref().scenery_count(), 0);
     EXPECT_EQ(small.d.bodies().fight().world_ref().sky_count(), 0);
+    // Said as it is, to the author's error stream as well as the log, and given as the cause when
+    // one of its bodies is named.
+    const std::string why = "the star system has 2 bodies of its scenery and 1 of its sky, and the "
+                            "game's fights take 1 and 1 ('scenery_bodies' and 'sky_bodies' of "
+                            "rules/fight_world.json): none of them is shown";
     const auto said = small.d.take_log();
-    EXPECT_TRUE(std::ranges::any_of(said, [](const std::string& line) {
-        return line.find("none is shown") != std::string::npos;
-    }));
+    EXPECT_TRUE(std::ranges::any_of(
+        said, [&](const std::string& line) { return line.find(why) != std::string::npos; }));
+    EXPECT_EQ(small.warned, (std::vector<std::string>{why}));
+    EXPECT_EQ(small.d.body_problem("sys.second"), "\"sys.second\" is not in the scene: " + why);
+    place_ref at_dock;
+    at_dock.what = place_ref::kind::dock;
+    at_dock.body = "sys.second";
+    const auto refused_dock = small.d.where(at_dock);
+    ASSERT_FALSE(refused_dock);
+    EXPECT_NE(refused_dock.error().message.find("fights take 1 and 1"), std::string::npos);
     // A system the game has not is an error with its words.
     system_toys::scene other;
     system_record nowhere = system_toys::harbour();
@@ -1927,6 +1943,82 @@ TEST(scene3d_system, finds_places_from_its_bodies_a_dock_turning_with_its_body) 
     of_sun.optional = true;
     ASSERT_TRUE(g.d.where(of_sun));
     EXPECT_FALSE(*g.d.where(of_sun));
+}
+
+TEST(scene3d_system, a_hidden_body_turns_on_and_is_shown_again_where_a_flight_has_it) {
+    namespace screens = starspeed::games::screens;
+    system_toys::scene f;
+    auto& d = f.d;
+    ASSERT_TRUE(d.set_system(system_toys::harbour()));
+    const int second = d.bodies().slot_of("sys.second");
+    starspeed::games::combat::fight_world numbers;
+    numbers.scenery_bodies = numbers.sky_bodies = 4;
+    starspeed::games::combat::wide_fight fight(f.rig.env(), numbers);
+    const auto look = system_toys::look();
+    const auto placed = screens::place_system(fight.world_ref(), look.bodies, look.sky, 70);
+    const int theirs = placed.scenery[1];
+    d.bodies().show(second, false);
+    // Thirty seconds hidden.
+    for (int t = 0; t <= 2100; ++t) {
+        d.settle();
+        if (t < 2100) {
+            fight.world_ref().turn_scenery();
+            d.advance();
+        }
+    }
+    EXPECT_EQ(d.bodies().scenery_shown()[1], -1) << "not drawn while hidden";
+    d.bodies().show(second, true);
+    EXPECT_EQ(d.bodies().scenery_shown()[1], second);
+    EXPECT_EQ(d.bodies().facing(second),
+              fight.world_ref().bodies[static_cast<std::size_t>(theirs)].facing);
+    ASSERT_TRUE(d.bodies().dock_of(second));
+    EXPECT_EQ(d.bodies().dock_of(second)->at, fight.world_ref().dock_place_of(theirs)->at);
+    EXPECT_EQ(d.bodies().dock_of(second)->facing, fight.world_ref().dock_place_of(theirs)->facing);
+}
+
+TEST(scene3d_system, its_bodies_are_not_counted_against_the_scenes_ceiling_of_bodies) {
+    system_toys::scene f;
+    ASSERT_TRUE(f.d.set_system(system_toys::harbour()));
+    for (int i = 0; i < ceilings::bodies; ++i)
+        ASSERT_TRUE(f.d.bodies().add(body("b" + std::to_string(i)), any_model(), 0)) << i;
+    const auto more = f.d.bodies().add(body("more"), any_model(), 0);
+    ASSERT_FALSE(more);
+    EXPECT_EQ(more.error().message,
+              "the scene has 4096 bodies of its own already (a technical ceiling); the bodies of "
+              "its star system are not counted");
+    // (One taken out leaves room for one.)
+    f.d.bodies().remove(f.d.bodies().slot_of("b7"));
+    EXPECT_TRUE(f.d.bodies().add(body("more"), any_model(), 0));
+}
+
+TEST(scene3d_system, an_absent_first_camera_is_passed_over_for_the_next_one_there) {
+    const auto set = read_set(R"({"format": 1, "system": {"at": "Harbour"},
+      "cameras": {"gone": {"of": "sys.world_still", "at": [0, -9000, 0], "optional": true},
+                  "round": {"of": "sys.second", "at": [0, -9000, 0], "look_at": [0, 0, 0]}}})",
+                              "s.json");
+    ASSERT_TRUE(set) << set.error().message;
+    system_toys::scene f;
+    ASSERT_TRUE(f.d.take_set(*set));
+    f.d.settle();
+    EXPECT_EQ(f.d.viewing(), f.d.camera_of("round"));
+}
+
+TEST(scene3d_set, takes_any_name_of_a_system_and_any_cluster_the_game_takes) {
+    for (
+        const auto* text :
+        {R"({"at": "Ünïcode Hárbour with spaces, and longer than sixty-four letters of any kind"})",
+         R"({"at": {"cluster": 1000000, "index": 2147483647}})"})
+        EXPECT_TRUE(read_system(nlohmann::json::parse(text), "")) << text;
+    const auto empty = read_system(nlohmann::json::parse(R"({"at": ""})"), "");
+    ASSERT_FALSE(empty);
+    EXPECT_NE(empty.error().message.find("'at' must be a system's name (not empty)"),
+              std::string::npos);
+    const auto big =
+        read_system(nlohmann::json::parse(R"({"at": {"cluster": 1000001, "index": 0}})"), "");
+    ASSERT_FALSE(big);
+    EXPECT_NE(big.error().message.find("'cluster' must be a whole number from 0 to 1000000"),
+              std::string::npos)
+        << big.error().message;
 }
 
 } // namespace

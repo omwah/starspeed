@@ -90,9 +90,24 @@ core::result<void> director::set_system(const system_record& system) {
     }
     look_ = std::make_shared<const screens::system_look>(std::move(*look));
     system_ = system;
-    if (!world_.place_system(*look_, tick_))
-        note("the star system's bodies are more than the game's fights take "
-             "(rules/fight_world.json): none is shown");
+    if (!world_.place_system(*look_, tick_)) {
+        const auto scenery = look_->bodies.items.size(), sky = look_->sky.items.size();
+        if (scenery > static_cast<std::size_t>(std::max(0, setup_.scenery_bodies)) ||
+            sky > static_cast<std::size_t>(std::max(0, setup_.sky_bodies)))
+            unplaced_ = "the star system has " + std::to_string(scenery) +
+                        " bodies of its scenery and " + std::to_string(sky) +
+                        " of its sky, and the game's fights take " +
+                        std::to_string(setup_.scenery_bodies) + " and " +
+                        std::to_string(setup_.sky_bodies) +
+                        " ('scenery_bodies' and 'sky_bodies' of rules/fight_world.json): none of "
+                        "them is shown";
+        else
+            unplaced_ = "a body of the star system could not be put in the scene's world (a "
+                        "value out of the world's range): none of them is shown";
+        note(unplaced_);
+        if (setup_.warn)
+            setup_.warn(unplaced_);
+    }
     return {};
 }
 
@@ -105,6 +120,8 @@ std::string director::body_problem(std::string_view id) const {
         return "\"" + std::string(id) +
                "\" is a star system's body, and the scene is in no star "
                "system";
+    if (!unplaced_.empty())
+        return "\"" + std::string(id) + "\" is not in the scene: " + unplaced_;
     if (world_.sky_of(id) >= 0)
         return "\"" + std::string(id) +
                "\" is a body of its star system's sky, too far off for a "
@@ -470,9 +487,13 @@ void director::settle() {
     }
     cockpit_body_ = -1;
     world_.fight().clear_view_window();
-    // (The scene's first camera, until one is cut to.)
-    if (viewing_ < 0 && !cameras_.empty())
-        view(0);
+    // (The scene's first camera that is there, until one is cut to.)
+    if (viewing_ < 0)
+        for (std::size_t i = 0; i < cameras_.size(); ++i)
+            if (!camera_absent(static_cast<int>(i))) {
+                view(static_cast<int>(i));
+                break;
+            }
     const auto* shown = camera(viewing_);
     if (!shown) {
         eye_ = {};

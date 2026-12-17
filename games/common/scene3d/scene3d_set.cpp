@@ -147,12 +147,11 @@ public:
                 out.at = system_record::at_kind::bound;
             else if (named == "trigger")
                 out.at = system_record::at_kind::trigger;
-            else if (!named.empty() && named.size() <= 64 &&
-                     std::ranges::all_of(named, [](char c) { return c >= ' ' && c <= '~'; })) {
+            else if (!named.empty()) {
                 out.at = system_record::at_kind::name;
                 out.name = named;
             } else {
-                return in_.fail(where, "'at' must be a system's name (1 to 64 letters), "
+                return in_.fail(where, "'at' must be a system's name (not empty), "
                                        "{\"cluster\": n, \"index\": i}, \"here\", \"bound\" or "
                                        "\"trigger\"");
             }
@@ -162,8 +161,10 @@ public:
                 return false;
             if (!at->contains("cluster") || !at->contains("index"))
                 return in_.fail(inside, "'cluster' and 'index' are both needed");
-            if (!in_.number(*at, "cluster", 0, 255, out.cluster, inside) ||
-                !in_.number(*at, "index", 0, 65535, out.index, inside))
+            // (A cluster's number as the game's data takes it; a place as far as a whole number
+            // goes.)
+            if (!in_.number(*at, "cluster", 0, 1000000, out.cluster, inside) ||
+                !in_.number(*at, "index", 0, 2147483647, out.index, inside))
                 return false;
             out.at = system_record::at_kind::place;
         } else {

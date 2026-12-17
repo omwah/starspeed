@@ -64,7 +64,8 @@ what was asked before.
 
 - `args`: a table of plain values (numbers, words, true or false, tables of them), copied: the scene's function is
   given the copy. A scene may be played with no arguments (an empty table). `args.system`, a system's place in the
-  cluster being played as the events give one (`e.system`), is the system a set's `"at": "trigger"` is in.
+  cluster being played as the events give one (`e.system`), is the system a set's `"at": "trigger"` is in. It must be a whole number (`3.0` is taken as 3): any other value
+  stops such a scene from being played, with words in the error stream.
 - `opts.once` (default `true`): a scene the game has seen begin is not played again in that game. Seen is the game
   variable `scene3d.<name>.seen`, set to 1 as the scene begins, and saved with the game. `play_scene3d` answers
   `false` (and asks for nothing) for a scene seen already, `true` where it asked.
@@ -141,7 +142,7 @@ The system's bodies have ids of their own, the same for every system:
 A body of the system is a body of the scene: `s.body("sys.second")` answers it, a camera may be of it, look at it or
 frame it, and `b:follow{of = ...}` and `b:face{toward = ...}` may name it. It is never moved by the script: it keeps its
 place and turns as its data says (`b:move`, `b:place`, `b:remove` and the other motions raise an error naming it); it
-may be shown and hidden. A world or a sun the pack puts in the system's sky (at its true size and distance, `sky`) is
+may be shown and hidden, and turns on while hidden, so that it is shown again where a flight has it then. A world or a sun the pack puts in the system's sky (at its true size and distance, `sky`) is
 drawn as a flight there draws it and may be named by `s.has`, `hide` and `toward` only: it is too far off for a place or
 a camera to be measured from. Showing a system changes nothing of it in the game: not its owner, its deposits, what was
 beaten there, nor whether it was visited.
@@ -170,8 +171,8 @@ words in the error stream.
 | `s.view(camera, {blend = ticks, ease = e})` | goes from the camera shown to this one over `ticks` ticks instead of cutting: the place in a straight line, the heading, pitch and roll the short way, the field of view evenly, as `ease` says (`"linear"`, `"in"`, `"out"` or `"in_out"`, the default). Both cameras go on moving meanwhile. With no camera shown yet it is a cut; a blend begun during another starts from the picture as it is then; a cut ends a blend |
 | `s.shake(amount, ticks)` | shakes the picture as a blow of `amount` (0 to 256) that dies away evenly over `ticks`; each camera shakes by its own `shake` per cent of it (100 by default). A new shake takes the place of the last |
 
-Until the scene cuts to one, the picture is its set's first camera's (in the file's order), or, with none, a view
-from the world's middle looking ahead. A blend is between outside cameras: from a cockpit, `blend` is a cut.
+Until the scene cuts to one, the picture is its set's first camera's (in the file's order; an `optional` camera of a
+body the scene has not is passed over), or, with none, a view from the world's middle looking ahead. A blend is between outside cameras: from a cockpit, `blend` is a cut.
 
 ### The cockpits
 
@@ -381,15 +382,16 @@ The star system:
 
 | Key | Meaning | Default |
 |---|---|---|
-| `at` | which system: a name of a system of the game's clusters (`"Harbour"`, any case); `{"cluster": 1, "index": 4}`, its place in that cluster's file, from 0; `"here"`, the system the ship is at; `"bound"`, the system its journey is bound for; `"trigger"`, the system the scene was played for (`args.system`). Where there is no such system as the scene begins (no game is being played for `here`, no `args.system`), the scene is not played, with words in the error stream | needed |
+| `at` | which system: a name of a system of the game's clusters (`"Harbour"`, any case; a system called `here`, `bound` or `trigger` is named by its place); `{"cluster": 1, "index": 4}`, its place in that cluster's file, from 0; `"here"`, the system the ship is at; `"bound"`, the system its journey is bound for; `"trigger"`, the system the scene was played for (`args.system`). Where there is no such system as the scene begins (no game is being played for `here`, no `args.system`), the scene is not played, with words in the error stream | needed |
 | `hide` | the system's bodies left out of the scene, by their ids | none |
 | `fleet` | `"none"`: no ships of the system (`"default"`, the fleet an arrival there shows, is not read yet) | `"none"` |
 | `turned` | the starting turn of `sys.world`, `sys.second` or `sys.sun` (65536 to the turn) in place of the data's; a body that turns turns from there at the data's pace | the data's |
 | `frozen` | `true`: the bodies that turn do not | `false` |
 
 The system's bodies are all put, or none is: where the game's fights take fewer bodies of a system's scenery or sky
-than it has (`rules/fight_world.json`'s `scenery_bodies` and `sky_bodies`), none is shown, as in a fight there (`--log`
-says so). They are built with no random number drawn.
+than it has (`rules/fight_world.json`'s `scenery_bodies` and `sky_bodies`), none is shown, as in a fight there. The
+error stream (and `--log`) says so, and a place or a camera that names one of its bodies is refused with that cause.
+They are built with no random number drawn.
 
 A cockpit:
 
@@ -435,7 +437,7 @@ or script cannot run the program out of memory or out of its numbers' range; eac
 |---|---|
 | a set file's size | 16 MiB |
 | objects and lists inside each other in a set file | 256 deep |
-| bodies in a scene at once | 4096 |
+| bodies in a scene at once | 4096 of its own (those of its star system are not counted) |
 | points of one path | 65536 |
 | model sets the bodies of one scene are of | 256 (and 128 meshes of each) |
 | captions, pictures and rectangles up at once | 4096 |

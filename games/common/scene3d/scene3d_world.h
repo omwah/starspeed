@@ -169,6 +169,7 @@ private:
     std::map<std::string, int, std::less<>> ids_;
     std::vector<std::optional<entry>> slots_;
     bool system_ = false;
+    int own_ = 0;                ///< bodies of the scene's own (not its star system's)
     std::int64_t turned_to_ = 0; ///< the tick the system's bodies have been turned to
     std::vector<int> scenery_index_, sky_index_, shown_index_;
     void count_shown();

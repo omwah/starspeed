@@ -2842,7 +2842,23 @@ TEST_F(lua_mods, a_scene_is_set_in_a_star_system_and_finds_places_from_its_bodie
                       };
                   });
     ASSERT_TRUE(run.script);
-    EXPECT_EQ(run.script->trigger_system(), 2);
+    ASSERT_TRUE(run.script->trigger_system());
+    EXPECT_EQ(*run.script->trigger_system(), 2);
+    // (The system the scene is played for is a whole number: 3.0 is 3; words or 2.5 are refused.)
+    for (const auto& [args, want] :
+         std::vector<std::pair<std::string, std::optional<std::int64_t>>>{{R"({"system": 3.0})", 3},
+                                                                          {"{}", std::nullopt}}) {
+        scene_run other(*loader_, "arrive", args);
+        const auto given = other.script->trigger_system();
+        ASSERT_TRUE(given) << args;
+        EXPECT_EQ(*given, want) << args;
+    }
+    for (const char* args : {R"({"system": 2.5})", R"({"system": "Harbour"})"}) {
+        scene_run other(*loader_, "arrive", args);
+        const auto given = other.script->trigger_system();
+        ASSERT_FALSE(given) << args;
+        EXPECT_NE(given.error().message.find("'system' must be a whole number"), std::string::npos);
+    }
     ASSERT_TRUE(run.run(20));
     EXPECT_EQ(run.last, starspeed::games::scene3d::scene_script::state::finished) << log_.back();
     ASSERT_EQ(asked.size(), 1u);
