@@ -174,15 +174,20 @@ std::unique_ptr<ui::screen> campaign::make_scene3d(std::shared_ptr<scene3d::scen
         if (c.layout == scene3d::cockpit_record::layout_kind::craft) {
             // (A craft is looked out of from its middle, over its own panel or the missile's.)
             const auto layout = cockpit_layout_in_use();
+            const auto whole = [&](const std::shared_ptr<const content::image>& picture) {
+                return picture && picture->width == layout.space.width &&
+                       picture->height == layout.space.height;
+            };
             if (const auto* own = layout.craft_of(c.craft);
-                c.craft >= 0 && own && !own->panel.empty() && content_->picture(own->panel))
+                c.craft >= 0 && own && !own->panel.empty() &&
+                whole(content_->picture(own->panel)))
                 return look;
             if (!fights_part().missile_panel && !fights_part().bracket_picture_name.empty())
                 fights_part().missile_panel = content_->picture(fights_part().bracket_picture_name);
-            if (!fights_part().missile_panel)
+            if (!whole(fights_part().missile_panel))
                 return core::fail(core::errc::not_found,
                                   "'layout' \"craft\" is a craft's panel, and the game has no "
-                                  "missile's panel" +
+                                  "missile's panel the size of its cockpit's space" +
                                       (c.craft >= 0 ? " nor a panel of its own for craft " +
                                                           std::to_string(c.craft)
                                                     : std::string()));

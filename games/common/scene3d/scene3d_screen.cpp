@@ -76,7 +76,10 @@ model_finder model_table::finder() {
 screens::cockpit_layout::plain_place cockpit_plain_place(const screens::cockpit_layout& layout) {
     auto p = layout.plain;
     const int w = layout.space.width, h = layout.space.height;
-    if ((w == 320 && h == 200) || w <= 0 || h <= 0)
+    // (A place a layout gives is in its own space's units already, as a fight reads it; only the
+    // one left as it comes, which is the 320x200 game's, is carried into another space.)
+    if ((w == 320 && h == 200) || w <= 0 || h <= 0 ||
+        !(p == screens::cockpit_layout::plain_place{}))
         return p;
     p.view_w = p.view_w * w / 320, p.text_x = p.text_x * w / 320;
     p.view_h = p.view_h * h / 200, p.banner_y = p.banner_y * h / 200;
@@ -484,7 +487,8 @@ void screen::draw_cockpit_hud(ui::screen_context& ctx, const cockpit_record& coc
                             frames_, layout.sight_colour);
     };
     // (The flight path marker is first: the target's mark and the sight are over it.)
-    if (const auto& going = readings.flight_path; going && layout.flight_path.shown) {
+    if (const auto& going = readings.flight_path;
+        going && *going != std::remove_cvref_t<decltype(*going)>{} && layout.flight_path.shown) {
         const auto v = flight::camera_vector(
             fight.view_projection(eye), static_cast<std::int32_t>((*going)[0]),
             static_cast<std::int32_t>((*going)[1]), static_cast<std::int32_t>((*going)[2]));
