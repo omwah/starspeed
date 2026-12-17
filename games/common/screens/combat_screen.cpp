@@ -4032,12 +4032,6 @@ void combat_screen::draw(screen_context& ctx) {
         shake_screen(ctx.renderer, blink_.scroll());
 }
 
-// The pattern of a blow's shake: the picture goes to and fro on each axis, the two with different
-// beats so that it does not run along one line. In quarters of the amplitude. It is read by the
-// count of frames since the blow; nothing in it is random, and the fight's generator is not used.
-constexpr std::array<int, 4> shake_x_pattern{4, -3, -4, 3};
-constexpr std::array<int, 6> shake_y_pattern{3, -4, 1, -3, 4, -1};
-
 std::pair<int, int> combat_screen::impact_shake_offset() const {
     const auto& s = impact_shake_;
     if (s.left <= 0 || s.total <= 0)
@@ -4047,10 +4041,10 @@ std::pair<int, int> combat_screen::impact_shake_offset() const {
     if (sim_->wide() && sim_->wide()->eye_is_free(sim_->viewpoint()))
         return {0, 0};
     // The amplitude falls in a straight line to nothing over the blow's frames.
+    // (The pattern is `cockpit_compositor::shake_offset`'s: nothing in it is random, and the
+    // fight's generator is not used.)
     const int size = s.amplitude * s.left / s.total;
-    const auto x = shake_x_pattern[static_cast<std::size_t>(s.step) % shake_x_pattern.size()];
-    const auto y = shake_y_pattern[static_cast<std::size_t>(s.step) % shake_y_pattern.size()];
-    return {s.sign_x * size * x / 4, s.sign_y * size * y / 4};
+    return cockpit_compositor::shake_offset(s.step, size, s.sign_x, s.sign_y);
 }
 
 bool combat_screen::hit_effects_shown() const {

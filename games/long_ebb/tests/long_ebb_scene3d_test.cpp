@@ -359,6 +359,56 @@ TEST(long_ebb_scene3d, a_scene_in_a_system_draws_the_same_pictures_each_time_it_
         EXPECT_NE(first[i], first[i - 1]) << i;
 }
 
+// ---- effects ------------------------------------------------------------------------------------
+
+TEST(long_ebb_scene3d, blows_shots_and_blasts_draw_the_same_pictures_each_time_they_are_played) {
+    SKIP_WITHOUT_LARGE_FILES();
+    // (The hammer's bolt on its way and as it strikes the tug's shield, the beam, the tug's glass
+    // marked and shaken, the lance bolt on its way, the hammer blown up, the blast at a place.)
+    const std::vector<int> ticks{1, 60, 113, 125, 134, 150, 180, 220, 245, 280};
+    const auto first = flyby_pictures("strike_a", "strike", "{}", ticks);
+    const auto second = flyby_pictures("strike_b", "strike", "{}", ticks);
+    ASSERT_EQ(first.size(), ticks.size());
+    EXPECT_EQ(first, second);
+    for (std::size_t i = 1; i < first.size(); ++i)
+        EXPECT_NE(first[i], first[i - 1]) << i;
+}
+
+TEST(long_ebb_scene3d,
+     a_blow_flashes_the_glass_of_the_tugs_cockpit_and_a_shot_blows_the_hammer_up) {
+    SKIP_WITHOUT_LARGE_FILES();
+    scene_game s("strike", false);
+    ASSERT_TRUE(s.game.run.start());
+    std::string why;
+    auto made = s.game.run.game->make_scene3d("strike", "{}", why);
+    ASSERT_NE(made, nullptr) << why;
+    auto* scene = dynamic_cast<games::scene3d::screen*>(made.get());
+    ASSERT_NE(scene, nullptr);
+    auto& stack = s.game.run.session->screens();
+    while (!stack.empty())
+        stack.pop();
+    stack.push(std::move(made));
+    const auto stream = s.game.run.host->random().state();
+    bool marked = false, shook = false, blown = false, burst = false;
+    for (int tick = 0; tick < 400 && !stack.empty() && stack.top() == scene; ++tick) {
+        // (The session's tick says false as the scene, the only screen, has gone.)
+        if (!s.game.run.session->tick() || stack.empty() || stack.top() != scene)
+            break;
+        auto& d = scene->scene();
+        // (The Long Ebb's glass flashes at a blow, and holds no marks.)
+        marked = marked ||
+                 (scene->marked() == d.bodies().slot_of("tug") && scene->blows().flash_left() > 0);
+        shook = shook || scene->cockpit_shake() != std::pair<int, int>{0, 0};
+        blown = blown || (d.bodies().slot_of("hammer") < 0 && d.bodies().blasts() > 0);
+        burst = burst || !scene->bursts().items().empty();
+    }
+    EXPECT_TRUE(marked) << "the missile's blow flashed the tug's glass";
+    EXPECT_TRUE(shook) << "the view out of the cockpit shook";
+    EXPECT_TRUE(blown) << "the hammer was blown up";
+    EXPECT_TRUE(burst) << "the Long Ebb's effects show a blast as a burst";
+    EXPECT_EQ(s.game.run.host->random().state(), stream) << "no number of the game's was drawn";
+}
+
 // ---- words and choices ------------------------------------------------------------------------------
 
 /// A variable the fixture's mod writes.

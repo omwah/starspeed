@@ -4,7 +4,8 @@ Experimental: a later version may change any of this. A mod that uses it says `e
 `mod.toml` (a pack's own script always does).
 
 A 3D scene is a short piece of film in the game's own 3D world: the game's ship models placed and moved, seen
-through cameras and out of their cockpits, with words, pictures and a fade over them, and sounds. The program runs the
+through cameras and out of their cockpits, struck, blown up and fired on as a fight shows it, with words, pictures
+and a fade over them, and sounds. The program runs the
 picture, a tick at a time, in whole numbers; a script tells the story: what is shown, what moves, and when. A scene is
 
 - a **function** of a script's, registered with `starspeed.scene3d`, which runs as a [thread](README.md#threads): it
@@ -215,7 +216,7 @@ words in the error stream.
 | `s.new_camera{id = name, ...}` | makes a camera with the keys of a camera of the set file, and answers it; `of`, `target` and `look` may be body handles or ids |
 | `s.view(camera)` | cuts to the camera (or to a cockpit: [below](#the-cockpits)): from this tick on, the picture is its view, and its motion begins afresh (a chase at rest behind its body, a flyby put out ahead of it) |
 | `s.view(camera, {blend = ticks, ease = e})` | goes from the camera shown to this one over `ticks` ticks instead of cutting: the place in a straight line, the heading, pitch and roll the short way, the field of view evenly, as `ease` says (`"linear"`, `"in"`, `"out"` or `"in_out"`, the default). Both cameras go on moving meanwhile. With no camera shown yet it is a cut; a blend begun during another starts from the picture as it is then; a cut ends a blend |
-| `s.shake(amount, ticks)` | shakes the picture as a blow of `amount` (0 to 256) that dies away evenly over `ticks`; each camera shakes by its own `shake` per cent of it (100 by default). A new shake takes the place of the last |
+| `s.shake(amount, ticks)` | shakes the picture as a blow of `amount` (0 to 256) that dies away evenly over `ticks`; each camera shakes by its own `shake` per cent of it (100 by default), and the picture out of a cockpit moves to and fro as a fight's does at a blow on the ship (by the pack's `shake_most` pixels at 256, `rules/fight_world.json`). A new shake takes the place of the last |
 
 Until the scene cuts to one, the picture is its set's first camera's (in the file's order; an `optional` camera of a
 body the scene has not is passed over), or, with none, a view from the world's middle looking ahead. A blend is between outside cameras: from a cockpit, `blend` is a cut.
@@ -275,6 +276,29 @@ is given: an instrument shows what is past its ends at them):
 
 The panel's lights, and the bars and gauges the readings do not give, show the cockpit's `ship`: a copy of the
 player's ship as it is when the scene begins, or a new ship's fitting.
+
+### Effects
+
+Blows, blasts, beams and shots are drawn as a fight draws them, with the game's own models, the pack's effects
+(`rules/fight_effects.json`: the flashes and sparks of blows, the bursts of blasts, the marks on a window, their
+sprites) and its sounds; nothing of them is new art. They draw no number of the game's: what a blast's attitude takes
+is from the scene's own numbers.
+
+| Call | What it does |
+|---|---|
+| `s.blast{body = b, radius = n, keep_velocity = true, sound = cue}`, `s.blast{at = place, radius = n}` | a blast where the body is (the body goes: one of the scene's is taken out, one of its star system's hidden) or at a place (a `radius` is needed there). It is drawn as a fight's: the pack's burst for a body of that radius where its effects have one, else the seven models of a fight's blast (`ships:6` to `ships:12`), the next of them each frame of four ticks, for the fights' `explosion_life` frames; `radius` is the body's own (whole units) unless given. With `keep_velocity` it goes on as the body went in its last tick. It plays the game's sound of a fight's blast (its `cues.json` number 9), or `sound` (a cue, or `false` for none) |
+| `s.hit{body = b, weapon = w, result = r, from = body or place, offset = {x, y, z}, damage = n, flash = ticks, sound = cue}` | a blow on the body: the pack's flash and sparks for the `weapon` (`"bolt"`, the default, `"missile"`, `"ram"`, `"beam"` or `"ray"`) and the `result` (`"hull"`, the default, `"shield"` or `"turned"`) where it struck, following the body; the body lit up as a fight's blow lights it (a hull: lit; a shield: its shield's boxes; turned: nothing), or for `flash` ticks. It struck at `offset` (whole units from the body's middle, in its own axes), or on the body's sphere on the side of `from`, or at its middle. On the hull of a body a cockpit of the scene looks out of, it marks that cockpit's window as a fight's blow on the ship marks it (soot and cracks on the side it came to, as many as `damage` makes in the pack's `viewport`, counted as a blow on the cabin where it names one; one mark's worth where no `damage` is given): seen when that cockpit is shown |
+| `s.flash{body = b, ticks = n, shield = true}` | lights the body up for `ticks` (as long as a fight's blow does where none is given), or shows its shield as the pack's shield box over each of its hull's boxes (a body without boxes, or one of the star system's, is lit instead) |
+| `s.beam{from = b, to = b, ticks = n}` | a beam from one body to the other, as a fight draws an enemy's beam (to the foot of the view where it comes to the body looked out of), for `ticks` |
+| `s.shoot{from = body or place, to = body or place, speed = n, model = "set:mesh", effect = "hit", ...}` | a shot (the model, `ships:4` by default) flown straight from `from` at `speed` whole units a second to `to` (a body it follows as it moves); it is taken away as it comes there, and then does its `effect`: `"hit"` (a blow on the body, with the keys of `s.hit`: `weapon`, `result`, `damage`, `flash`, `sound`), `"blast"` (a blast of the body, or at the place, with `radius` and `sound`) or `"none"`. It comes there in as many ticks as its way takes at its speed (1 at the least), and answers one more: `s.wait` of them goes on just after it has struck |
+| `b:glow(level)` | the glows of `layouts/cinematic.json` on the body, `level` per cent (0 to 100, 0: none): each in its colour, as large as `level` says where it goes with the throttle (whole where not). They are the ship's points, in the body's own axes |
+| `b:lights(bits)` | which of the body's eight optional surfaces show (0 to 255) |
+
+A body is lit up as the game's painter lights one: an original game's model is filled in the flash colour, and a
+mesh is drawn as it is (as in a fight). The body of a blow, a flash, a beam or a blast may be a body handle or an id,
+a body of the star system's too: a blow shows its flash and sparks on a station; a blast of a world hides it and blows
+up where it was. Showing them changes nothing of the system in the game. A blow's flashes and sparks follow the player's Settings switch for them and the
+pack's `hit_effects`, as a fight's do; a blast's burst is shown either way.
 
 ### Over the picture
 
@@ -547,6 +571,8 @@ or script cannot run the program out of memory or out of its numbers' range; eac
 | a cockpit's lamps | 16 (the cockpit layouts') |
 | a place, each axis | 4194304 whole units either way (the wide world's range); a body with a velocity stops at the edge |
 | the ticks of one wait, one motion, one blend or one shake | 2147483647 |
+| blasts shown at once, shots in flight at once, beams shown at once, blows struck in one tick | 4096 each |
+| flashes and sparks of blows shown at once | 64, the fights' own (the oldest goes first) |
 | the instructions run from one wait to the next | ten million (the sandbox's, for each call) |
 | the memory of the script | 64 MiB (the sandbox's, shared with its handlers) |
 
@@ -571,4 +597,5 @@ A scene to watch, made of the Long Ebb's models, is a mod among the tests:
 starspeed --data games/long_ebb --mods tests/fixtures/scene3d --scene3d flyby
 ```
 
-and one of words and choices over the flyby's set, `hail` (`--answers 2,1` to play it with no window).
+and one of words and choices over the flyby's set, `hail` (`--answers 2,1` to play it with no window), and one of
+blows, shots and blasts over it, `strike`.

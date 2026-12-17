@@ -3,6 +3,8 @@
 
 #include "core/frame_stages.h"
 #include "games/common/audio/cue_names.h"
+#include "games/common/combat/wide/wide_math.h"
+#include "games/common/flight/projection.h"
 #include "games/common/screens/cinematic_camera.h"
 #include "games/common/screens/cockpit_instruments.h"
 #include "games/common/screens/fight_view_wide.h"
@@ -159,6 +161,12 @@ screen::screen(assets a)
                   sky_entry_count_});
     dust_.scatter({std::max(l.dust.count, 1), l.sky.seed + 1, l.dust.box, l.dust.near,
                    l.dust.trail, dust_entry_count_});
+    // The blows and the blasts, with the pack's effects and their sprites.
+    const auto& effects = assets_.scene->setup().effects;
+    blows_.set_effects(effects);
+    blows_.set_art(assets_.effects.sprites);
+    bursts_.set_effects(effects);
+    bursts_.set_art(assets_.effects.sprites);
 }
 
 screen::~screen() {
@@ -616,8 +624,10 @@ ui::screen_action screen::update(ui::screen_context& ctx) {
     }
     scene.settle();
     move_dust();
-    // The cockpits' blinking colours move on each tick, their glow and the sight each frame.
+    // The cockpits' blinking colours move on each tick, their glow and the sight each frame; the
+    // blows' and the blasts' effects each frame too.
     const bool frame = scene.tick() % 4 == 0;
+    show_blows(frame);
     if (frame)
         ++frames_;
     target_spin_ = static_cast<std::uint16_t>(target_spin_ + 0x80);
@@ -632,6 +642,160 @@ ui::screen_action screen::update(ui::screen_context& ctx) {
     flush_log();
     scene.advance();
     return ui::screen_action::none();
+}
+
+// ---- blows, blasts and glows --------------------------------------------------------------------
+
+bool screen::blows_shown() const {
+    return assets_.effects.blows && blows_.has_effects() &&
+           (!assets_.effects.blows_on || *assets_.effects.blows_on);
+}
+
+void screen::show_blows(bool frame) {
+    auto& scene = *assets_.scene;
+    auto& bodies = scene.bodies();
+    const auto& world = bodies.fight().world_ref();
+    const auto* effects = scene.effects();
+    if (frame) {
+        // The blasts of the frame, for the bursts the pack's effects show in their place (where
+        // each is, how it goes on, and how large its body was), as a fight's frame has them.
+        if (effects && effects->given && !effects->destroyed.empty()) {
+            std::vector<screens::burst_effects::blast> blasts;
+            for (int i = 0; i < world.count; ++i) {
+                const auto& b = world.bodies[static_cast<std::size_t>(i)];
+                if (b.state() != 0x8000)
+                    continue;
+                const auto went = bodies.went(i);
+                const auto frame_of = [](std::int64_t v) {
+                    return static_cast<std::int32_t>(
+                        std::clamp<std::int64_t>(4 * v, INT32_MIN, INT32_MAX));
+                };
+                blasts.push_back({i,
+                                  b.timer,
+                                  {b.at.x, b.at.y, b.at.z},
+                                  {frame_of(went.x), frame_of(went.y), frame_of(went.z)},
+                                  b.radius});
+            }
+            bursts_.step(blasts);
+        }
+        if (blows_shown())
+            blows_.step();
+    }
+    const bool shows = blows_shown();
+    if (!shows) {
+        blows_.clear();
+        marked_ = -1;
+    }
+    for (const auto& blow : scene.take_blows()) {
+        const int victim = blow.strike.victim;
+        if (!shows || victim < 0 || victim >= world.count)
+            continue;
+        const auto& at = world.bodies[static_cast<std::size_t>(victim)].at;
+        blows_.add(blow.strike, {at.x, at.y, at.z});
+        // A blow on the hull of a body a cockpit of the scene looks out of marks that cockpit's
+        // window, from the side it came to (as a fight marks the ship's glass).
+        const auto& id = bodies.id_of(victim);
+        bool has_cockpit = false;
+        for (int c = 0; const auto* record = scene.cockpit(c); ++c)
+            has_cockpit = has_cockpit || record->of == id;
+        if (!has_cockpit || !effects)
+            continue;
+        // (Counted as a blow on the cabin, where the pack names one; else as one elsewhere. With
+        // no damage given, one mark's worth.)
+        const auto& v = effects->viewport;
+        auto on_glass = blow.strike;
+        on_glass.victim = 0;
+        on_glass.ours = true;
+        on_glass.box = v.cabin_box;
+        on_glass.damage =
+            blow.damage        ? *blow.damage
+            : v.cabin_box >= 0 ? v.damage_per_mark
+            : v.other_per_mille > 0
+                ? (v.damage_per_mark * 1000 + v.other_per_mille - 1) / v.other_per_mille
+                : 0;
+        // (The glass is one body's: the marks of another's before are let go.)
+        if (marked_ >= 0 && marked_ != victim && on_glass.what == combat::strike::result::hull &&
+            on_glass.damage > 0) {
+            auto kept = blows_.items();
+            blows_.clear();
+            blows_.items() = std::move(kept);
+            marked_ = -1;
+        }
+        if (blows_.mark_window(on_glass) > 0)
+            marked_ = victim;
+    }
+    // (What was struck carries its marks along while they last.)
+    for (auto& it : blows_.items()) {
+        const auto& b = world.bodies[static_cast<std::size_t>(it.victim)];
+        if (b.state() != 0)
+            it.where = {b.at.x + it.offset[0], b.at.y + it.offset[1], b.at.z + it.offset[2]};
+    }
+}
+
+std::pair<int, int> screen::cockpit_shake() const {
+    const auto& scene = *assets_.scene;
+    const auto at = scene.shown_tick();
+    const int size = scene.blow(at) * std::max(0, assets_.effects.shake_most) / 256;
+    if (size <= 0)
+        return {0, 0};
+    return screens::cockpit_compositor::shake_offset(scene.shake_frames(at), size, 1, 1);
+}
+
+void screen::draw_glows(render::renderer& r, int eye, const space3d::view_window& window) {
+    auto& scene = *assets_.scene;
+    const auto& glows = scene.setup().glows;
+    if (glows.empty())
+        return;
+    auto& bodies = scene.bodies();
+    const auto& fight = bodies.fight();
+    const auto& world = fight.world_ref();
+    const auto from = world.view_eye_at(eye);
+    const auto camera = fight.view_projection(eye);
+    const bool square = assets_.layout.square_models;
+    const bool inside = scene.cockpit_body() >= 0;
+    const int across = window.right - window.left + 1;
+    for (int slot = 0; slot < world.count; ++slot) {
+        const int level = scene.glow_of(slot);
+        // (Not the body looked out of: its glows are behind the eye.)
+        if (level <= 0 || !bodies.shown(slot) || (inside && slot == eye))
+            continue;
+        const auto& b = world.bodies[static_cast<std::size_t>(slot)];
+        for (const auto& g : glows) {
+            const auto at = combat::wide::rotate(b.facing, {std::int64_t{g.at.x} * 256,
+                                                            std::int64_t{g.at.y} * 256,
+                                                            std::int64_t{g.at.z} * 256});
+            std::array<std::int32_t, 3> d{};
+            const std::array<std::int64_t, 3> place{b.at.x + at.x - from.x, b.at.y + at.y - from.y,
+                                                    b.at.z + at.z - from.z};
+            for (std::size_t k = 0; k < 3; ++k)
+                d[k] = static_cast<std::int32_t>(
+                    std::clamp<std::int64_t>(place[k] >> 8, -(1 << 30), 1 << 30));
+            const auto p = flight::project_point_wide(camera, d[0], d[1], d[2], window.centre_x,
+                                                      window.centre_y, window.focal, square);
+            if (!p.in_front)
+                continue;
+            const auto ahead = std::max<std::int64_t>(
+                1, flight::camera_vector(camera, d[0], d[1], d[2]).ahead >> 16);
+            // As large as the throttle (a glow that is not the throttle's: whole), a pixel at
+            // the least.
+            const std::int64_t units = std::int64_t{g.radius} * (g.throttle ? level : 100) / 100;
+            const int size = static_cast<int>(
+                std::clamp<std::int64_t>(units * (window.focal / 2) / ahead, 0, across));
+            for (int dy = -size; dy <= size; ++dy) {
+                const int y = p.y + dy;
+                if (y < window.top || y > window.bottom)
+                    continue;
+                int half = 0;
+                while ((half + 1) * (half + 1) + dy * dy <= size * size)
+                    ++half;
+                const int left = std::max(window.left, p.x - half);
+                const int right = std::min(window.right, p.x + half);
+                if (left <= right)
+                    r.fill_rect({}, {static_cast<render::color_index>(g.colour & 0xFF)},
+                                {left, y, right - left + 1, 1});
+            }
+        }
+    }
 }
 
 std::shared_ptr<const combat::ship_model> screen::ship_of(const cockpit_record& cockpit) {
@@ -962,6 +1126,13 @@ void screen::draw(ui::screen_context& ctx) {
         view.scenery_index = &scene.bodies().scenery_shown();
         view.sky_index = &scene.bodies().sky_index();
     }
+    // (The bursts of the blasts, and a struck shield as the box over each of its body's boxes.)
+    view.bursts = &bursts_;
+    view.shield_box = assets_.effects.shield_box.get();
+    view.boxes_of = [d = assets_.scene.get()](int index) -> const std::vector<combat::hit_box>* {
+        const auto& boxes = d->bodies().boxes(index);
+        return boxes.empty() ? nullptr : &boxes;
+    };
     view_.set_assets(std::move(view));
     view_.apply_sky_colours(r);
     if (panel) {
@@ -1061,7 +1232,17 @@ void screen::draw(ui::screen_context& ctx) {
         world.end();
     } else {
         const int from = eye >= 0 ? eye : 0;
-        const auto seen = view_.look(fight, from, window, {}, false, false, nullptr);
+        // (A beam to the body looked out of comes to the foot of its view.)
+        auto& world_now = fight.world_ref();
+        const int viewpoint = std::exchange(world_now.viewpoint, from);
+        auto seen = view_.look(fight, from, window, {}, false, false, nullptr);
+        world_now.viewpoint = viewpoint;
+        // A blast is the next of its models each frame, of the set the game's own ships are of.
+        for (auto& item : seen.seen)
+            if (item.how == screens::seen_object::as::explosion)
+                item.model = static_cast<std::uint16_t>(
+                    (world_now.bodies[static_cast<std::size_t>(item.index)].model & 0xFF00) |
+                    (item.model & 0xFF));
         view3d.camera = fight.view_camera(from);
         present::paint_target target{compositor_.picture().data(), compositor_.width()};
         if (layered) {
@@ -1105,11 +1286,26 @@ void screen::draw(ui::screen_context& ctx) {
             const core::stage_scope blending(core::stage::layer_blend);
             r.place_layer({}, 0, 0, across, down, mesh_layer_);
         }
+        // What the blows and the blasts did, and the glows, over the bodies (and their meshes);
+        // the marks on the window of the body looked out of, over all of it.
+        const auto eye_at = world_now.view_eye_at(from);
+        const auto camera = fight.view_projection(from);
+        bursts_.draw(r, {eye_at.x, eye_at.y, eye_at.z}, camera, window, l.square_models);
+        if (blows_shown())
+            blows_.draw_flash(r, {eye_at.x, eye_at.y, eye_at.z}, camera, window, l.square_models);
+        draw_glows(r, from, window);
+        if (looked_out && eye == marked_ && blows_shown())
+            blows_.draw_window(r, window);
     }
     if (craft)
         draw_craft_hud(ctx, *record, *readings, eye, window, ship.get());
     else if (looked_out && hud != cockpit_record::hud_kind::none)
         draw_cockpit_hud(ctx, *record, *readings, own, eye, window, view3d, ship.get());
+    // A shake moves the whole picture out of a cockpit, as a blow on the ship moves a fight's
+    // (the cameras shake by themselves).
+    if (looked_out)
+        if (const auto [dx, dy] = cockpit_shake(); dx != 0 || dy != 0)
+            screens::cockpit_compositor::shake2d(r, l.space, dx, dy);
 
     // Over the picture: in the scene's space, put in the picture's.
     const auto& space = assets_.space;

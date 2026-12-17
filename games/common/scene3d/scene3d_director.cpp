@@ -1,6 +1,7 @@
 // What a 3D scene is at each tick (see the header).
 #include "games/common/scene3d/scene3d_director.h"
 
+#include "games/common/combat/wide/wide_math.h"
 #include "games/common/scene3d/scene3d_camera.h"
 
 #include <algorithm>
@@ -388,6 +389,239 @@ int director::blow(std::int64_t at) const {
     return static_cast<int>(shake_.amount * left / shake_.ticks);
 }
 
+int director::shake_frames(std::int64_t at) const {
+    return static_cast<int>(std::clamp<std::int64_t>((at - shake_.begun) / 4, 0, 1 << 30));
+}
+
+// ---- effects ------------------------------------------------------------------------------------
+
+core::result<int> director::blast(const blast_order& order) {
+    const int body = order.body;
+    const auto& numbers = setup_.env.numbers;
+    std::int32_t radius = order.radius ? *order.radius : world_.radius(body);
+    radius = std::max(1, radius);
+    // (Drawn as a burst where the pack's effects have one for its radius, else as the models of
+    // a fight's blast: the first of the explosion's seven of the game's own ships.)
+    const auto* effects = setup_.effects.get();
+    const bool burst = effects && effects->given && effects->burst_for(radius) != nullptr;
+    std::uint16_t set_place = 0;
+    if (const auto found = setup_.models ? setup_.models("ships", "6")
+                                         : core::result<found_model>(
+                                               core::fail(core::errc::not_found, "no models"));
+        found)
+        set_place = static_cast<std::uint16_t>(found->model >> 8);
+    else if (!burst)
+        return core::fail(core::errc::not_found,
+                          "the game has neither the models of a blast (ships:6 to ships:12) nor a "
+                          "burst for a body of radius " +
+                              std::to_string(radius) + " (rules/fight_effects.json)");
+    vec64 at = order.at, per_tick;
+    if (body >= 0) {
+        at = world_.at(body);
+        if (order.keep_velocity) {
+            // (It goes on as the body went in its last tick: where the body would be now, and on.)
+            per_tick = world_.went(body);
+            at = {at.x + per_tick.x, at.y + per_tick.y, at.z + per_tick.z};
+        }
+    }
+    // (Turned as a fight turns a blast, from the scene's own numbers.)
+    const auto heading = static_cast<angle>(rng_.next15() << 1) << 16;
+    const auto pitch = static_cast<angle>(rng_.next15() << 1) << 16;
+    auto made = world_.add_blast(at, radius, per_tick, {heading, pitch, 0}, set_place,
+                                 numbers.explosion_life, tick_);
+    if (!made)
+        return made;
+    if (body >= 0) {
+        const auto id = world_.id_of(body);
+        if (world_.of_system(body))
+            world_.show(body, false);
+        else
+            world_.remove(body);
+        glows_.erase(body);
+        note("blast " + id + (burst ? " (a burst)" : ""));
+    } else {
+        note("blast at " + std::to_string(at.x >> 8) + " " + std::to_string(at.y >> 8) + " " +
+             std::to_string(at.z >> 8) + (burst ? " (a burst)" : ""));
+    }
+    const std::string cue = order.sound ? *order.sound : setup_.blast_cue;
+    if (!cue.empty())
+        (void)start_sound(cue);
+    return made;
+}
+
+void director::hit(const hit_order& order) {
+    const int body = order.body;
+    if (body < 0 || world_.id_of(body).empty())
+        return;
+    if (blows_.size() >= ceilings::blows) {
+        note("hit " + world_.id_of(body) + ": not shown (a technical ceiling)");
+        return;
+    }
+    const auto& facing = world_.facing(body);
+    const vec64 middle = world_.at(body);
+    const std::int64_t radius = std::max<std::int64_t>(1, world_.radius(body)) * 256;
+    // Where it struck, in the body's own axes: as given, or on its sphere toward where it came
+    // from, or its middle.
+    vec64 own;
+    if (order.offset) {
+        own = *order.offset;
+    } else if (order.from) {
+        const auto toward = combat::wide::unrotate(
+            facing, {order.from->x - middle.x, order.from->y - middle.y, order.from->z - middle.z});
+        const auto square = [](std::int64_t v) {
+            const auto a = static_cast<std::uint64_t>(v < 0 ? -v : v) >> 8;
+            return a * a;
+        };
+        const auto length = static_cast<std::int64_t>(
+            combat::wide::isqrt64(square(toward.x) + square(toward.y) + square(toward.z)));
+        if (length > 0) {
+            const auto onto = [&](std::int64_t v) { return v * radius / (length * 256); };
+            own = {onto(toward.x), onto(toward.y), onto(toward.z)};
+        }
+    }
+    const auto in_world = combat::wide::rotate(facing, own);
+    const auto narrow = [](std::int64_t v) {
+        return static_cast<std::int32_t>(std::clamp<std::int64_t>(v, INT32_MIN, INT32_MAX));
+    };
+    blow_shown shown;
+    auto& s = shown.strike;
+    s.how = order.how;
+    s.what = order.what;
+    s.victim = body;
+    s.damage = order.damage.value_or(0);
+    s.offset = {narrow(in_world.x), narrow(in_world.y), narrow(in_world.z)};
+    s.direction = {narrow(own.x), narrow(own.y), narrow(own.z)};
+    s.ours = (world_.fight().world_ref().bodies[static_cast<std::size_t>(body)].owner) == 1;
+    shown.damage = order.damage;
+    blows_.push_back(shown);
+    // The body lit as a fight's blow lights it: a frame's worth of ticks for each tick of a
+    // frame on the hull, half as long on the shield, not at all where it was turned aside.
+    const int frame = std::max(1, setup_.env.frame_ticks);
+    const std::int64_t lit = order.flash                                  ? *order.flash
+                             : order.what == combat::strike::result::hull ? std::int64_t{frame} * 4
+                             : order.what == combat::strike::result::shield
+                                 ? std::int64_t{frame / 2} * 4
+                                 : 0;
+    if (lit > 0)
+        flash(body, lit, order.what == combat::strike::result::shield);
+    note("hit " + world_.id_of(body));
+    if (!order.sound.empty())
+        (void)start_sound(order.sound);
+}
+
+void director::flash(int slot, std::int64_t ticks, bool shield) {
+    // (A shield is shown as the body's boxes: a body with none, and one of the star system's,
+    // is lit instead.)
+    if (shield && (world_.of_system(slot) || world_.boxes(slot).empty()))
+        shield = false;
+    world_.flash(slot, tick_ + std::max<std::int64_t>(0, ticks), shield, tick_);
+}
+
+core::result<void> director::beam(int from, int to, std::int64_t ticks) {
+    std::erase_if(beams_, [this](const beam_up& b) { return b.until <= tick_; });
+    if (beams_.size() >= ceilings::beams)
+        return core::fail(core::errc::invalid, "the scene shows " +
+                                                   std::to_string(ceilings::beams) +
+                                                   " beams already (a technical ceiling)");
+    beams_.push_back(
+        {from, to, world_.id_of(from), world_.id_of(to), tick_ + std::max<std::int64_t>(1, ticks)});
+    note("beam " + world_.id_of(from) + " to " + world_.id_of(to));
+    return {};
+}
+
+core::result<std::int64_t> director::shoot(shot_order order) {
+    const vec64 start = order.from >= 0 ? world_.at(order.from) : order.start;
+    const vec64 to = order.target >= 0 ? world_.at(order.target) : order.to;
+    // The ticks its way takes at its speed: the whole units of the distance, rounded up.
+    const auto whole = [](std::int64_t a, std::int64_t b) {
+        const auto d = static_cast<std::uint64_t>(a > b ? a - b : b - a) >> 8;
+        return d * d;
+    };
+    const auto distance = static_cast<std::int64_t>(
+        combat::wide::isqrt64(whole(start.x, to.x) + whole(start.y, to.y) + whole(start.z, to.z)));
+    const std::int64_t speed = std::max<std::int64_t>(1, order.speed);
+    const std::int64_t rate = world_.ticks_per_second();
+    const std::int64_t ticks =
+        std::clamp<std::int64_t>((distance * rate + speed - 1) / speed, 1, ceilings::ticks);
+    auto made = world_.add_shot(order.model, order.ours, start, tick_);
+    if (!made)
+        return std::unexpected(made.error());
+    if (const auto way = facing_toward(start, to))
+        world_.place(*made, start, std::array<angle, 3>{(*way)[0], (*way)[1], 0}, tick_);
+    shot_flying shot;
+    shot.slot = *made;
+    shot.start = start;
+    shot.to = to;
+    shot.target_id = order.target >= 0 ? world_.id_of(order.target) : std::string();
+    shot.begun = tick_;
+    shot.ticks = ticks;
+    shot.order = std::move(order);
+    shots_.push_back(std::move(shot));
+    note("shoot in " + std::to_string(ticks) + " ticks");
+    return ticks;
+}
+
+void director::fly_shots() {
+    // (Those that come to their end are done after all have moved, in the order fired.)
+    std::vector<shot_flying> ended;
+    for (auto& shot : shots_) {
+        const int target = shot.target_id.empty() ? -1 : world_.slot_of(shot.target_id);
+        if (target >= 0)
+            shot.to = world_.at(target);
+        const std::int64_t share = share_of_time(shot.begun, shot.ticks, tick_);
+        const vec64 at = along({shot.start, shot.to}, false, share);
+        std::optional<std::array<angle, 3>> turn;
+        if (const auto way = facing_toward(at, shot.to))
+            turn = std::array<angle, 3>{(*way)[0], (*way)[1], 0};
+        world_.place(shot.slot, at, turn, tick_);
+        if (tick_ >= shot.begun + shot.ticks)
+            ended.push_back(shot);
+    }
+    std::erase_if(shots_, [this](const shot_flying& s) { return tick_ >= s.begun + s.ticks; });
+    for (auto& shot : ended) {
+        world_.remove(shot.slot);
+        const int target = shot.target_id.empty() ? -1 : world_.slot_of(shot.target_id);
+        switch (shot.order.end) {
+        case shot_order::then::none:
+            break;
+        case shot_order::then::hit:
+            if (target >= 0) {
+                auto order = shot.order.hit;
+                order.body = target;
+                if (!order.offset && !order.from)
+                    order.from = shot.start;
+                hit(order);
+            }
+            break;
+        case shot_order::then::blast: {
+            auto order = shot.order.blast;
+            order.body = target;
+            order.at = shot.to;
+            // (At a place with no radius given: as large as the shot.)
+            if (target < 0 && !order.radius)
+                order.radius = shot.order.model.radius;
+            if (const auto made = blast(order); !made)
+                note("the shot's blast: " + made.error().message);
+            break;
+        }
+        }
+    }
+}
+
+void director::glow(int slot, int level) {
+    if (world_.id_of(slot).empty())
+        return;
+    if (level <= 0)
+        glows_.erase(slot);
+    else
+        glows_[slot] = {world_.id_of(slot), std::min(level, 100)};
+}
+
+int director::glow_of(int slot) const {
+    const auto at = glows_.find(slot);
+    return at != glows_.end() && at->second.first == world_.id_of(slot) ? at->second.second : 0;
+}
+
 void director::drop_expired() {
     std::erase_if(overlays_, [this](const overlay& o) { return o.until >= 0 && o.until <= tick_; });
     std::erase_if(sayings_, [this](const saying& s) { return s.until >= 0 && s.until <= tick_; });
@@ -577,6 +811,15 @@ int director::random(int below) {
 
 void director::settle() {
     world_.step(tick_);
+    fly_shots();
+    // The beams up at this tick, between bodies still there.
+    std::erase_if(beams_, [this](const beam_up& b) { return b.until <= tick_; });
+    auto& beams = world_.fight().world_ref().beams;
+    beams.clear();
+    for (const auto& b : beams_)
+        if (world_.id_of(b.from) == b.from_id && world_.id_of(b.to) == b.to_id &&
+            world_.shown(b.from) && world_.shown(b.to))
+            beams.emplace_back(b.from, b.to);
     drop_expired();
     if (cockpit_viewing_ >= 0) {
         settle_cockpit();

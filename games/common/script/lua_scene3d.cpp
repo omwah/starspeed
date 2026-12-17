@@ -749,6 +749,22 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
         d->bodies().remove(slot);
         return 0;
     });
+    method("glow", [body_slot, log](lua_State* l) {
+        const auto [d, slot] = body_slot(l, 1, "body:glow");
+        const lua_Integer level = luaL_checkinteger(l, 2);
+        luaL_argcheck(l, level >= 0 && level <= 100, 2, "a whole number from 0 to 100");
+        d->glow(slot, static_cast<int>(level));
+        log(*d, "body:glow " + d->bodies().id_of(slot) + " " + std::to_string(level));
+        return 0;
+    });
+    method("lights", [body_slot, log](lua_State* l) {
+        const auto [d, slot] = body_slot(l, 1, "body:lights");
+        const lua_Integer bits = luaL_checkinteger(l, 2);
+        luaL_argcheck(l, bits >= 0 && bits <= 255, 2, "a whole number from 0 to 255");
+        d->bodies().set_lights(slot, static_cast<int>(bits));
+        log(*d, "body:lights " + d->bodies().id_of(slot) + " " + std::to_string(bits));
+        return 0;
+    });
     lua_setfield(l, -2, "__index");
     calls.body = luaL_ref(l, LUA_REGISTRYINDEX);
     lua_newtable(l); // camera
@@ -1189,6 +1205,266 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
         log(*now.scene,
             "shake " + std::to_string(amount) + " over " + std::to_string(ticks) + " ticks");
         return 0;
+    });
+    // ---- effects --------------------------------------------------------------------------------
+    // The body a key names, by its handle or its id (-1: the key is not given).
+    const auto body_at_key = [st, m, scene](lua_State* l, int index, const char* key,
+                                            const char* call) -> int {
+        auto& now = scene(l, call);
+        const int type = field(l, index, key);
+        if (type == LUA_TNIL) {
+            lua_pop(l, 1);
+            return -1;
+        }
+        std::string id;
+        if (type == LUA_TSTRING)
+            id = lua_tostring(l, -1);
+        else
+            id = handle_id(l, -1, st->calls[m].body, now.serial, call, "body");
+        lua_pop(l, 1);
+        const int slot = now.scene->bodies().slot_of(id);
+        if (slot < 0) {
+            if (scene3d::system_body_name(id))
+                luaL_error(l, "%s: '%s': %s", call, key, now.scene->body_problem(id).c_str());
+            luaL_error(l, "%s: '%s': the scene has no body \"%s\"", call, key, id.c_str());
+        }
+        return slot;
+    };
+    // A body or a place a key names: the body's slot (or -1) and the place (none: a place of a
+    // body the scene has not, and optional).
+    struct body_or_place {
+        int body = -1;
+        std::optional<scene3d::vec64> at;
+    };
+    const auto body_or_place_at = [st, m, scene, find_place,
+                                   body_at_key](lua_State* l, int index, const char* key,
+                                                const char* call) -> body_or_place {
+        auto& now = scene(l, call);
+        body_or_place out;
+        const int type = field(l, index, key);
+        const bool handle = type == LUA_TTABLE && is_handle(l, -1, st->calls[m].body);
+        const bool id =
+            type == LUA_TSTRING && now.scene->bodies().slot_of(lua_tostring(l, -1)) >= 0;
+        lua_pop(l, 1);
+        if (handle || id) {
+            out.body = body_at_key(l, index, key, call);
+            out.at = now.scene->bodies().at(out.body);
+            return out;
+        }
+        field(l, index, key);
+        if (const auto found = find_place(l, -1, *now.scene, call, key))
+            out.at = found->at;
+        lua_pop(l, 1);
+        return out;
+    };
+    // The sound a key names: a cue, or false for none (none: not given).
+    const auto sound_at = [](lua_State* l, int index,
+                             const char* call) -> std::optional<std::string> {
+        const int type = field(l, index, "sound");
+        if (type == LUA_TBOOLEAN && !lua_toboolean(l, -1)) {
+            lua_pop(l, 1);
+            return std::string();
+        }
+        lua_pop(l, 1);
+        if (type != LUA_TNIL && type != LUA_TSTRING)
+            luaL_error(l, "%s: 'sound' must be a cue's name, or false for none", call);
+        return string_field(l, index, "sound", call);
+    };
+    const auto weapon_at = [](lua_State* l, int index, const char* call) {
+        const auto named = string_field(l, index, "weapon", call).value_or("bolt");
+        using w = combat::strike::weapon;
+        for (const auto& [name, how] :
+             {std::pair{"bolt", w::bolt}, std::pair{"missile", w::missile},
+              std::pair{"ram", w::ram}, std::pair{"beam", w::beam}, std::pair{"ray", w::ray}})
+            if (named == name)
+                return how;
+        luaL_error(l, "%s: 'weapon' must be \"bolt\", \"missile\", \"ram\", \"beam\" or \"ray\"",
+                   call);
+        return w::bolt;
+    };
+    const auto result_at = [](lua_State* l, int index, const char* call) {
+        const auto named = string_field(l, index, "result", call).value_or("hull");
+        using r = combat::strike::result;
+        if (named == "hull")
+            return r::hull;
+        if (named == "shield")
+            return r::shield;
+        if (named == "turned")
+            return r::turned;
+        luaL_error(l, "%s: 'result' must be \"hull\", \"shield\" or \"turned\"", call);
+        return r::hull;
+    };
+    // A blow's keys (`weapon`, `result`, `damage`, `flash`, `sound`) into `order`.
+    const auto blow_keys = [weapon_at, result_at, sound_at](lua_State* l, int index,
+                                                            scene3d::hit_order& order,
+                                                            const char* call) {
+        order.how = weapon_at(l, index, call);
+        order.what = result_at(l, index, call);
+        if (const auto v = whole_field(l, index, "damage", 0, 1000000, call))
+            order.damage = static_cast<int>(*v);
+        if (const auto v = whole_field(l, index, "flash", 0, scene3d::ceilings::ticks, call))
+            order.flash = *v;
+        order.sound = sound_at(l, index, call).value_or("");
+    };
+    fn("blast", [scene, body_at_key, find_place, sound_at, log](lua_State* l) {
+        constexpr const char* call = "s.blast";
+        auto& now = scene(l, "blast");
+        luaL_checktype(l, 1, LUA_TTABLE);
+        only_keys(l, 1, {"body", "at", "radius", "keep_velocity", "sound"}, call);
+        scene3d::blast_order order;
+        order.body = body_at_key(l, 1, "body", call);
+        const bool at = field(l, 1, "at") != LUA_TNIL;
+        if ((order.body >= 0) == at)
+            return luaL_error(l, "%s: give 'body' (a body blown up) or 'at' (a place)", call);
+        if (at) {
+            const auto found = find_place(l, -1, *now.scene, call, "at");
+            lua_pop(l, 1);
+            if (!found) {
+                log(*now.scene, "blast: not made (a place of a body the scene has not)");
+                return 0;
+            }
+            order.at = found->at;
+        } else {
+            lua_pop(l, 1);
+        }
+        if (const auto r = whole_field(l, 1, "radius", 1, scene3d::ceilings::place, call))
+            order.radius = static_cast<std::int32_t>(*r);
+        else if (at)
+            return luaL_error(l, "%s: a blast 'at' a place needs its 'radius' (whole units)", call);
+        order.keep_velocity = flag_field(l, 1, "keep_velocity", call).value_or(false);
+        order.sound = sound_at(l, 1, call);
+        if (auto made = now.scene->blast(order); !made)
+            return luaL_error(l, "%s: %s", call, made.error().message.c_str());
+        return 0;
+    });
+    fn("hit", [scene, body_at_key, body_or_place_at, blow_keys](lua_State* l) {
+        constexpr const char* call = "s.hit";
+        auto& now = scene(l, "hit");
+        luaL_checktype(l, 1, LUA_TTABLE);
+        only_keys(l, 1, {"body", "weapon", "result", "from", "offset", "damage", "flash", "sound"},
+                  call);
+        scene3d::hit_order order;
+        order.body = body_at_key(l, 1, "body", call);
+        if (order.body < 0)
+            return luaL_error(l, "%s: 'body' is needed (the body struck)", call);
+        blow_keys(l, 1, order, call);
+        if (field(l, 1, "offset") != LUA_TNIL)
+            order.offset = place_at(l, -1, call, "'offset'");
+        lua_pop(l, 1);
+        if (field(l, 1, "from") != LUA_TNIL) {
+            lua_pop(l, 1);
+            order.from = body_or_place_at(l, 1, "from", call).at;
+        } else {
+            lua_pop(l, 1);
+        }
+        now.scene->hit(order);
+        return 0;
+    });
+    fn("flash", [scene, body_at_key, log](lua_State* l) {
+        constexpr const char* call = "s.flash";
+        auto& now = scene(l, "flash");
+        luaL_checktype(l, 1, LUA_TTABLE);
+        only_keys(l, 1, {"body", "ticks", "shield"}, call);
+        const int body = body_at_key(l, 1, "body", call);
+        if (body < 0)
+            return luaL_error(l, "%s: 'body' is needed", call);
+        const bool shield = flag_field(l, 1, "shield", call).value_or(false);
+        // (As long as a fight's blow lights a body, where no ticks are given.)
+        const int frame = std::max(1, now.scene->setup().env.frame_ticks);
+        const auto ticks = ticks_field(l, 1, call, 4 * (shield ? frame / 2 : frame));
+        now.scene->flash(body, ticks, shield);
+        log(*now.scene, "flash " + now.scene->bodies().id_of(body) + " for " +
+                            std::to_string(ticks) + " ticks" + (shield ? " (its shield)" : ""));
+        return 0;
+    });
+    fn("beam", [scene, body_at_key](lua_State* l) {
+        constexpr const char* call = "s.beam";
+        auto& now = scene(l, "beam");
+        luaL_checktype(l, 1, LUA_TTABLE);
+        only_keys(l, 1, {"from", "to", "ticks"}, call);
+        const int from = body_at_key(l, 1, "from", call);
+        const int to = body_at_key(l, 1, "to", call);
+        if (from < 0 || to < 0)
+            return luaL_error(l, "%s: 'from' and 'to' are needed (bodies)", call);
+        if (from == to)
+            return luaL_error(l, "%s: a beam is from one body to another", call);
+        const auto ticks = ticks_field(l, 1, call, 0);
+        if (ticks < 1)
+            return luaL_error(l, "%s: 'ticks' is needed (1 or more)", call);
+        if (auto made = now.scene->beam(from, to, ticks); !made)
+            return luaL_error(l, "%s: %s", call, made.error().message.c_str());
+        return 0;
+    });
+    fn("shoot", [scene, body_or_place_at, blow_keys, sound_at](lua_State* l) {
+        constexpr const char* call = "s.shoot";
+        auto& now = scene(l, "shoot");
+        luaL_checktype(l, 1, LUA_TTABLE);
+        only_keys(l, 1,
+                  {"from", "to", "model", "speed", "effect", "weapon", "result", "damage", "flash",
+                   "radius", "sound"},
+                  call);
+        scene3d::shot_order order;
+        for (const char* key : {"from", "to"})
+            if (field(l, 1, key) == LUA_TNIL)
+                return luaL_error(l, "%s: '%s' is needed (a body or a place)", call, key);
+            else
+                lua_pop(l, 1);
+        const auto from = body_or_place_at(l, 1, "from", call);
+        const auto to = body_or_place_at(l, 1, "to", call);
+        if (!from.at || !to.at) {
+            now.scene->note("shoot: not made (a place of a body the scene has not)");
+            lua_pushinteger(l, 0);
+            return 1;
+        }
+        order.from = from.body;
+        order.start = *from.at;
+        order.target = to.body;
+        order.to = *to.at;
+        if (from.body >= 0 && from.body == to.body)
+            return luaL_error(l, "%s: a shot goes from one body to another", call);
+        const auto model = string_field(l, 1, "model", call).value_or("ships:4");
+        const auto colon = model.find(':');
+        if (colon == std::string::npos || colon == 0 || colon + 1 == model.size())
+            return luaL_error(l, "%s: 'model' must be \"<set>:<mesh>\"", call);
+        const auto& models = now.scene->setup().models;
+        auto found = models ? models(std::string_view(model).substr(0, colon),
+                                     std::string_view(model).substr(colon + 1))
+                            : core::result<scene3d::found_model>(
+                                  core::fail(core::errc::not_found, "the game has no models"));
+        if (!found)
+            return luaL_error(l, "%s: 'model': %s", call, found.error().message.c_str());
+        order.model = *found;
+        const auto speed = whole_field(l, 1, "speed", 1, scene3d::ceilings::ticks, call);
+        if (!speed)
+            return luaL_error(l, "%s: 'speed' is needed (whole units a second)", call);
+        order.speed = *speed;
+        // (What it does as it comes there: `then` is a word of Lua's own.)
+        const auto effect = string_field(l, 1, "effect", call).value_or("hit");
+        if (effect == "hit")
+            order.end = scene3d::shot_order::then::hit;
+        else if (effect == "blast")
+            order.end = scene3d::shot_order::then::blast;
+        else if (effect == "none")
+            order.end = scene3d::shot_order::then::none;
+        else
+            return luaL_error(l, "%s: 'effect' must be \"hit\", \"blast\" or \"none\"", call);
+        // (Its end's blow, or its end's blast: `sound` is what is heard at its end.)
+        blow_keys(l, 1, order.hit, call);
+        if (const auto r = whole_field(l, 1, "radius", 1, scene3d::ceilings::place, call))
+            order.blast.radius = static_cast<std::int32_t>(*r);
+        order.blast.sound = sound_at(l, 1, call);
+        order.ours = from.body >= 0 && now.scene->bodies()
+                                               .fight()
+                                               .world_ref()
+                                               .bodies[static_cast<std::size_t>(from.body)]
+                                               .owner == 1;
+        auto made = now.scene->shoot(std::move(order));
+        if (!made)
+            return luaL_error(l, "%s: %s", call, made.error().message.c_str());
+        // (The ticks to wait for its end to have come: it strikes as the scene settles in the tick
+        // it comes there, after the script has run in it.)
+        lua_pushinteger(l, static_cast<lua_Integer>(*made + 1));
+        return 1;
     });
     fn("sky", [scene, log](lua_State* l) {
         auto& now = scene(l, "sky");

@@ -48,6 +48,12 @@ struct ceilings {
     static constexpr std::size_t words = 65536;
     /// Answers of one choice.
     static constexpr std::size_t answers = 4096;
+    /// Blasts shown at once, shots in flight at once, beams shown at once and blows waiting to be
+    /// shown in one tick (the world's table holds the blasts and the shots beside the bodies).
+    static constexpr int blasts = 4096;
+    static constexpr int shots = 4096;
+    static constexpr std::size_t beams = 4096;
+    static constexpr std::size_t blows = 4096;
     /// Ticks of one wait or one timed motion (2^31 - 1: the counter's range, over a year of play).
     static constexpr std::int64_t ticks = 2147483647;
 };

@@ -111,6 +111,9 @@ struct wide_view_assets {
     const formats::model_catalog* shield_box = nullptr;
     const combat::hit_boxes* boxes = nullptr;
     int box_species = 0;
+    /// The boxes of the body at an index of the world, in place of `boxes` (null: `boxes`'s for
+    /// the body's model and `box_species`): a world whose model numbers are not a fight's.
+    std::function<const std::vector<combat::hit_box>*(int index)> boxes_of;
     /// The sky, the dust, the streaks, the glare's colour, square pixels, the target's mark.
     const cockpit_layout* layout = nullptr;
     /// What draws the meshes (null: the original's painter, which draws no scenery).

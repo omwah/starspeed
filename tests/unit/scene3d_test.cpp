@@ -1217,6 +1217,312 @@ TEST(scene3d_cockpit, refuses_a_cockpit_the_scene_or_the_game_cannot_show) {
     EXPECT_EQ(plain.d.readings(1), nullptr);
 }
 
+// ---- effects ----------------------------------------------------------------------------------
+
+/// A scene whose bodies called "boxed..." have a box of their hull.
+struct effects_fixture {
+    toys::rig rig;
+    std::int64_t seed = 3;
+    std::function<void(director_setup&)> more;
+    std::unique_ptr<director> d;
+    void make() {
+        director_setup s;
+        s.env = rig.env();
+        s.models = any_model();
+        s.seed = seed;
+        s.log = true;
+        s.hulls = [](const body_record& b, const found_model&) {
+            std::vector<starspeed::games::combat::hit_box> boxes;
+            if (b.id.starts_with("boxed")) {
+                starspeed::games::combat::hit_box box;
+                box.x = -10, box.y = -20, box.z = -5, box.dx = 20, box.dy = 40, box.dz = 10;
+                boxes.push_back(box);
+            }
+            return boxes;
+        };
+        if (more)
+            more(s);
+        d = std::make_unique<director>(std::move(s));
+    }
+    int add(const std::string& id, std::array<std::int64_t, 3> at = {},
+            const std::string& owner = "none") {
+        auto b = body(id, owner);
+        b.at = at;
+        return *d->bodies().add(b, any_model(), d->tick());
+    }
+    void run(int ticks) {
+        for (int t = 0; t < ticks; ++t) {
+            d->settle();
+            d->advance();
+        }
+    }
+};
+
+TEST(scene3d_effects, a_blast_shows_a_fights_blast_models_frame_by_frame_and_goes_at_its_end) {
+    effects_fixture f;
+    f.make();
+    auto& d = *f.d;
+    const int raider = f.add("raider", {100, 200, 300});
+    f.run(2);
+    blast_order order;
+    order.body = raider;
+    const auto made = d.blast(order);
+    ASSERT_TRUE(made) << made.error().message;
+    EXPECT_EQ(d.bodies().slot_of("raider"), -1) << "the body blown up is taken out";
+    EXPECT_TRUE(d.bodies().blast(*made));
+    // What a fight's blast shows each frame: `explode` and the models it goes through as it is
+    // drawn, until its life has run out.
+    const auto env = f.rig.env();
+    std::vector<int> fight;
+    {
+        starspeed::games::combat::wide_fight wide(env, {});
+        auto& w = wide.world_ref();
+        w.bodies[2].set_state(0x205);
+        w.count = 3;
+        w.explode(2);
+        int at = -1;
+        for (int i = 0; i < w.count; ++i)
+            if (w.bodies[static_cast<std::size_t>(i)].state() == 0x8000)
+                at = i;
+        ASSERT_GE(at, 0);
+        for (int frame = 0; w.bodies[static_cast<std::size_t>(at)].timer > 0; ++frame) {
+            fight.push_back(w.next_explosion_model(at));
+            --w.bodies[static_cast<std::size_t>(at)].timer;
+        }
+    }
+    ASSERT_EQ(static_cast<int>(fight.size()), env.numbers.explosion_life);
+    // The scene's: a frame at each tick the four divide (its first from the tick it is made in),
+    // drawn as the fight's frames, and gone after the last.
+    const auto& w = d.bodies().fight().world_ref();
+    std::vector<int> scene;
+    for (int t = 2; t < 60; ++t) {
+        d.settle();
+        const auto& b = w.bodies[static_cast<std::size_t>(*made)];
+        if (b.state() == 0x8000) {
+            const int frame = t / 4;
+            ASSERT_EQ(b.cooldown, frame) << t;
+            if (t % 4 == 0 || t == 2)
+                scene.push_back(w.explosion_model_next(*made) & 0xFF);
+            EXPECT_EQ(b.at.x, 100 * 256) << "where the body was";
+        } else {
+            EXPECT_EQ(t, 2 + 4 * env.numbers.explosion_life - 2) << "gone at its end";
+            break;
+        }
+        d.advance();
+    }
+    EXPECT_EQ(scene, fight);
+    EXPECT_EQ(d.bodies().blasts(), 0);
+}
+
+TEST(scene3d_effects,
+     a_blast_takes_its_attitude_from_the_scenes_own_numbers_and_goes_on_as_its_body_went) {
+    const auto heading_with = [](std::int64_t seed) {
+        effects_fixture f;
+        f.seed = seed;
+        f.make();
+        const auto before = f.rig.rng.state();
+        const int raider = f.add("raider");
+        blast_order order;
+        order.body = raider;
+        const auto made = f.d->blast(order);
+        EXPECT_EQ(f.rig.rng.state(), before) << "no number of the game's stream is drawn";
+        return f.d->bodies().fight().world_ref().bodies[static_cast<std::size_t>(*made)].heading;
+    };
+    EXPECT_EQ(heading_with(3), heading_with(3));
+    EXPECT_NE(heading_with(3), heading_with(4));
+    // With its body's velocity: on from where the body would be, as it went.
+    effects_fixture f;
+    f.make();
+    auto& d = *f.d;
+    const int raider = f.add("raider");
+    d.bodies().velocity(raider, fine_place({700, 0, 0}), 0);
+    f.run(5);
+    blast_order order;
+    order.body = raider;
+    order.keep_velocity = true;
+    const auto made = d.blast(order);
+    ASSERT_TRUE(made);
+    f.run(7);
+    // (The body was at 4 ticks' way at its last settle; a tick's way is 10 units.)
+    EXPECT_EQ(d.bodies().at(*made).x, (40 + 10 + 60) * 256);
+    // At a place, with a radius.
+    blast_order there;
+    there.at = fine_place({5, 6, 7});
+    there.radius = 90;
+    const auto put = d.blast(there);
+    ASSERT_TRUE(put);
+    EXPECT_EQ(d.bodies().at(*put), fine_place({5, 6, 7}));
+    EXPECT_EQ(d.bodies().radius(*put), 90);
+}
+
+TEST(scene3d_effects, a_blast_needs_the_blasts_models_or_a_burst_and_plays_the_fights_blast) {
+    effects_fixture f;
+    f.more = [](director_setup& s) {
+        s.models = [](std::string_view set,
+                      std::string_view) -> starspeed::core::result<found_model> {
+            if (set == "ships")
+                return starspeed::core::fail(starspeed::core::errc::not_found, "no ships");
+            return found_model{3, 50};
+        };
+        s.blast_cue = "effect.cockpit.explosion";
+    };
+    f.make();
+    auto& d = *f.d;
+    blast_order there;
+    there.radius = 30;
+    const auto refused = d.blast(there);
+    ASSERT_FALSE(refused);
+    EXPECT_NE(refused.error().message.find("neither the models of a blast"), std::string::npos);
+    // A burst for its radius is enough.
+    auto effects = std::make_shared<starspeed::games::combat::fight_effects>();
+    effects->given = true;
+    starspeed::games::combat::burst_look burst;
+    burst.life = 10;
+    effects->destroyed.push_back(burst);
+    effects_fixture g;
+    g.more = [&](director_setup& s) {
+        f.more(s);
+        s.effects = effects;
+    };
+    g.make();
+    ASSERT_TRUE(g.d->blast(there));
+    const auto sounds = g.d->take_sounds();
+    ASSERT_EQ(sounds.size(), 1u);
+    EXPECT_EQ(sounds[0].cue, "effect.cockpit.explosion");
+    there.sound = "";
+    ASSERT_TRUE(g.d->blast(there));
+    EXPECT_TRUE(g.d->take_sounds().empty()) << "a blast with no sound";
+}
+
+TEST(scene3d_effects, a_hit_lights_its_body_as_a_fights_blow_and_strikes_on_the_side_it_came_from) {
+    effects_fixture f;
+    f.make();
+    auto& d = *f.d;
+    const int plain = f.add("plain");
+    const int boxed = f.add("boxed", {1000, 0, 0}, "player");
+    hit_order order;
+    order.body = boxed;
+    order.from = fine_place({1000, 5000, 0});
+    d.hit(order);
+    const auto blows = d.take_blows();
+    ASSERT_EQ(blows.size(), 1u);
+    const auto& s = blows[0].strike;
+    EXPECT_EQ(s.victim, boxed);
+    EXPECT_TRUE(s.ours) << "a body of the player's side";
+    // (On its sphere, ahead of it: the side the blow came from.)
+    EXPECT_EQ(s.direction[0], 0);
+    EXPECT_EQ(s.direction[1], 50 * 256);
+    EXPECT_EQ(s.offset[1], 50 * 256);
+    EXPECT_FALSE(blows[0].damage);
+    // Lit for a fight's frame of ticks four times over (a hull), then not.
+    const auto& w = d.bodies().fight().world_ref();
+    const int lit_ticks = 4 * f.rig.env().frame_ticks;
+    for (int t = 0; t < lit_ticks + 2; ++t) {
+        d.settle();
+        EXPECT_EQ(w.bodies[static_cast<std::size_t>(boxed)].flash, t < lit_ticks ? 1 : 0) << t;
+        d.advance();
+    }
+    // A shield's: its boxes, half as long; a body without boxes is lit instead.
+    order.what = starspeed::games::combat::strike::result::shield;
+    d.hit(order);
+    order.body = plain;
+    d.hit(order);
+    d.settle();
+    EXPECT_EQ(w.bodies[static_cast<std::size_t>(boxed)].flash, 0xFF);
+    EXPECT_EQ(w.bodies[static_cast<std::size_t>(plain)].flash, 1);
+    f.run(lit_ticks / 2);
+    d.settle();
+    EXPECT_EQ(w.bodies[static_cast<std::size_t>(boxed)].flash, 0);
+    // Turned aside: not lit; a flash of its own ticks.
+    order.what = starspeed::games::combat::strike::result::turned;
+    d.hit(order);
+    d.settle();
+    EXPECT_EQ(w.bodies[static_cast<std::size_t>(plain)].flash, 0);
+    d.flash(plain, 100, false);
+    f.run(99);
+    EXPECT_TRUE(d.bodies().lit(plain));
+    f.run(2);
+    EXPECT_FALSE(d.bodies().lit(plain));
+    // Given in its own axes: as given, turned into the world's.
+    d.bodies().place(plain, {}, std::array<angle, 3>{angle_of_degrees(90), 0, 0}, d.tick());
+    d.settle();
+    (void)d.take_blows();
+    hit_order at;
+    at.body = plain;
+    at.offset = fine_place({0, 40, 0});
+    d.hit(at);
+    const auto turned = d.take_blows();
+    ASSERT_EQ(turned.size(), 1u);
+    EXPECT_NEAR(static_cast<double>(turned[0].strike.offset[0]), 40 * 256, 2);
+    EXPECT_EQ(turned[0].strike.direction[1], 40 * 256);
+}
+
+TEST(scene3d_effects, a_shot_comes_to_its_target_at_the_tick_its_speed_says_and_strikes_it_then) {
+    effects_fixture f;
+    f.make();
+    auto& d = *f.d;
+    const int from = f.add("gun", {0, 0, 0});
+    const int to = f.add("mark", {0, 7000, 0});
+    shot_order order;
+    order.from = from;
+    order.target = to;
+    order.model = {4, 8};
+    order.speed = 7000; // (a second: 70 ticks)
+    const auto ticks = d.shoot(order);
+    ASSERT_TRUE(ticks);
+    EXPECT_EQ(*ticks, 70);
+    EXPECT_EQ(d.bodies().shots(), 1);
+    for (int t = 0; t < 70; ++t) {
+        d.settle();
+        ASSERT_TRUE(d.take_blows().empty()) << t;
+        d.advance();
+    }
+    d.settle();
+    const auto blows = d.take_blows();
+    ASSERT_EQ(blows.size(), 1u) << "struck at its 70th tick";
+    EXPECT_EQ(blows[0].strike.victim, to);
+    EXPECT_LT(blows[0].strike.direction[1], 0) << "on the side it came from";
+    EXPECT_EQ(d.bodies().shots(), 0);
+    d.advance();
+    // To a body that moves: it follows it, and comes to it on time; its blast takes it.
+    d.bodies().velocity(to, fine_place({0, 700, 0}), d.tick());
+    order.end = shot_order::then::blast;
+    const auto second = d.shoot(order);
+    ASSERT_TRUE(second);
+    f.run(static_cast<int>(*second) + 1);
+    EXPECT_EQ(d.bodies().slot_of("mark"), -1) << "blown up";
+    EXPECT_EQ(d.bodies().blasts(), 1);
+}
+
+TEST(scene3d_effects, a_beam_is_up_for_its_ticks_between_bodies_still_there) {
+    effects_fixture f;
+    f.make();
+    auto& d = *f.d;
+    const int a = f.add("a");
+    const int b = f.add("b", {0, 3000, 0});
+    ASSERT_TRUE(d.beam(a, b, 10));
+    const auto& beams = d.bodies().fight().world_ref().beams;
+    for (int t = 0; t < 12; ++t) {
+        d.settle();
+        EXPECT_EQ(beams.size(), t < 10 ? 1u : 0u) << t;
+        d.advance();
+    }
+    ASSERT_TRUE(d.beam(a, b, 10));
+    d.settle();
+    EXPECT_EQ(beams.size(), 1u);
+    d.bodies().remove(b);
+    d.advance();
+    d.settle();
+    EXPECT_TRUE(beams.empty()) << "its body gone, the beam goes";
+    // Glows and lights.
+    d.glow(a, 70);
+    EXPECT_EQ(d.glow_of(a), 70);
+    d.bodies().set_lights(a, 5);
+    EXPECT_EQ(d.bodies().fight().world_ref().bodies[static_cast<std::size_t>(a)].light, 5);
+    d.bodies().remove(a);
+    EXPECT_EQ(d.glow_of(a), 0) << "a body gone glows no more";
+}
+
 // ---- the screen -------------------------------------------------------------------------------
 
 /// A script of C++'s: each tick it may do something, and it waits a tick.
@@ -1948,6 +2254,42 @@ TEST(scene3d_system, finds_places_from_its_bodies_a_dock_turning_with_its_body) 
     EXPECT_FALSE(*g.d.where(of_sun));
 }
 
+TEST(scene3d_system, its_bodies_are_struck_lit_and_blown_up_and_nothing_else_of_them_changes) {
+    system_toys::scene f;
+    auto& d = f.d;
+    ASSERT_TRUE(d.set_system(system_toys::harbour()));
+    const int second = d.bodies().slot_of("sys.second");
+    const int world = d.bodies().slot_of("sys.world");
+    ASSERT_GE(second, 0);
+    ASSERT_GE(world, 0);
+    d.settle();
+    const auto at = d.bodies().at(second);
+    const auto facing = d.bodies().facing(second);
+    // A blow on the second body: shown where it struck, the body lit (a shield too: it has no
+    // boxes of its own as a ship's shield is drawn).
+    hit_order blow;
+    blow.body = second;
+    blow.what = starspeed::games::combat::strike::result::shield;
+    blow.from = fine_place({0, 0, 0});
+    d.hit(blow);
+    const auto blows = d.take_blows();
+    ASSERT_EQ(blows.size(), 1u);
+    EXPECT_EQ(blows[0].strike.victim, second);
+    d.settle();
+    EXPECT_TRUE(d.bodies().lit(second));
+    EXPECT_EQ(d.bodies().fight().world_ref().bodies[static_cast<std::size_t>(second)].flash, 1);
+    // Blown up: hidden, the blast where it was; the body is the system's still, where it was.
+    blast_order order;
+    order.body = world;
+    const auto made = d.blast(order);
+    ASSERT_TRUE(made) << made.error().message;
+    EXPECT_FALSE(d.bodies().shown(world));
+    EXPECT_GE(d.bodies().slot_of("sys.world"), 0);
+    EXPECT_EQ(d.bodies().at(*made), d.bodies().at(world));
+    EXPECT_EQ(d.bodies().at(second), at);
+    EXPECT_EQ(d.bodies().facing(second), facing);
+}
+
 TEST(scene3d_system, a_hidden_body_turns_on_and_is_shown_again_where_a_flight_has_it) {
     namespace screens = starspeed::games::screens;
     system_toys::scene f;
@@ -2560,4 +2902,78 @@ TEST(scene3d_screen, left_and_right_turn_the_pages_of_words_and_neither_skip_nor
     f.press("key:return", true);
     f.press("key:return", false);
     EXPECT_EQ(f.tick(), action::pop);
+}
+
+TEST(scene3d_screen, a_blow_on_a_body_looked_out_of_marks_its_window_and_a_shake_moves_its_view) {
+    screen_fixture f;
+    auto effects = std::make_shared<starspeed::games::combat::fight_effects>();
+    effects->given = true;
+    auto& v = effects->viewport;
+    v.cabin_box = 0, v.damage_per_mark = 10, v.most_marks = 4, v.life_frames = 50;
+    v.fade_frames = 10;
+    v.scorch_colour = 3, v.crack_colour = 4;
+    starspeed::games::combat::hit_look look;
+    look.colours = {5};
+    look.life = 6, look.size = 40, look.sparks = 2, look.reach = 100;
+    effects->taken[0][0] = look;
+    effects->dealt[0][0] = look;
+    f.more_setup = [&](director_setup& s) { s.effects = effects; };
+    int tug = -1, raider = -1;
+    f.script->each = [&](director& d) {
+        if (d.tick() == 0) {
+            tug = *d.bodies().add(body("tug", "player"), any_model(), 0);
+            auto far = body("raider");
+            far.at = {0, 2000, 0};
+            raider = *d.bodies().add(far, any_model(), 0);
+            cockpit_record c;
+            c.of = "tug";
+            c.layout = cockpit_record::layout_kind::none;
+            d.view_cockpit(*d.add_cockpit(c));
+        }
+        if (d.tick() == 5) {
+            hit_order blow;
+            blow.body = tug;
+            blow.from = fine_place({0, 2000, 0});
+            blow.damage = 25;
+            d.hit(blow);
+            blow.body = raider;
+            d.hit(blow);
+            d.shake(256, 40);
+        }
+        return true;
+    };
+    f.make();
+    for (int t = 0; t < 5; ++t)
+        f.tick();
+    EXPECT_TRUE(f.shown->blows().marks().empty());
+    EXPECT_EQ(f.shown->cockpit_shake(), (std::pair<int, int>{0, 0}));
+    f.tick();
+    // Two marks for 25 of damage at 10 a mark, on the tug's glass; the flash and sparks of both.
+    EXPECT_EQ(f.shown->blows().marks().size(), 2u);
+    EXPECT_EQ(f.shown->marked(), tug);
+    EXPECT_EQ(f.shown->blows().items().size(), 2u);
+    // The view out of the cockpit moves by the fights' pattern, as much as the shake is now (24
+    // pixels at 256, the fights' own when the pack gives none).
+    f.tick();
+    EXPECT_EQ(f.shown->cockpit_shake(), starspeed::games::screens::cockpit_compositor::shake_offset(
+                                            0, 256 * 39 / 40 * 24 / 256, 1, 1));
+    EXPECT_NE(f.shown->cockpit_shake(), (std::pair<int, int>{0, 0}));
+    f.shown->draw(f.ctx);
+    for (int t = 0; t < 45; ++t)
+        f.tick();
+    EXPECT_EQ(f.shown->cockpit_shake(), (std::pair<int, int>{0, 0}));
+    // The flashes have had their life; the marks stay theirs.
+    EXPECT_TRUE(f.shown->blows().items().empty());
+    EXPECT_EQ(f.shown->blows().marks().size(), 2u);
+    f.shown->draw(f.ctx);
+    // Switched off by the player, the blows are not shown.
+    screen_fixture off;
+    off.more_setup = f.more_setup;
+    off.more_assets = [](screen::assets& a) { a.effects.blows_on = std::make_shared<bool>(false); };
+    off.script->each = f.script->each;
+    off.make();
+    for (int t = 0; t < 7; ++t)
+        off.tick();
+    EXPECT_TRUE(off.shown->blows().items().empty());
+    EXPECT_TRUE(off.shown->blows().marks().empty());
 }

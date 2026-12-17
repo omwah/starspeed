@@ -1,6 +1,7 @@
 // The campaign's 3D scenes: the screen of a scene a script plays, made from the game's models,
 // layout and pictures, with the scene's set file read and its bodies made.
 #include "games/common/campaign/game_internal.h"
+#include "games/common/combat/fight_pace.h"
 #include "games/common/hooks/scene3d_scripts.h"
 #include "games/common/scene3d/scene3d_screen.h"
 #include "games/common/scene3d/scene3d_set.h"
@@ -333,6 +334,20 @@ std::unique_ptr<ui::screen> campaign::make_scene3d(std::shared_ptr<scene3d::scen
     };
     setup.scenery_bodies = data().fight_world.scenery_bodies;
     setup.sky_bodies = data().fight_world.sky_bodies;
+    // The effects of blows and blasts: the fights' numbers at the game's pace (a blast's life),
+    // the pack's effects, the sound of a fight's blast, the ship's glows.
+    {
+        auto numbers = data().fight_numbers;
+        auto world = data().fight_world;
+        auto shape = data().fight_shape;
+        combat::apply_pace(numbers, world, shape);
+        setup.env.numbers = numbers;
+        setup.effects = std::make_shared<const combat::fight_effects>(data().fight_effects);
+        if (const auto* blast = data().cues.by_number(9))
+            setup.blast_cue = blast->name;
+        if (const auto& views = content_->cinematic_layout())
+            setup.glows = views->glows;
+    }
     setup.log = static_cast<bool>(scene3d_log_);
     // The words and choice boxes: the pack's, each font they and the set's name one of the game's.
     if (const auto* boxes = content_->boxes())
@@ -409,6 +424,11 @@ std::unique_ptr<ui::screen> campaign::make_scene3d(std::shared_ptr<scene3d::scen
     a.cockpit.bracket = fights_part().bracket;
     a.cockpit.radar = fights_part().radar_tables;
     a.cockpit.pace_percent = data().fight_world.pace_percent;
+    a.effects.sprites = blow_art_for(data().fight_effects);
+    a.effects.shield_box = fights_part().shield_box;
+    a.effects.blows = data().fight_world.hit_effects != 0;
+    a.effects.blows_on = hit_effects_;
+    a.effects.shake_most = data().fight_world.shake_most;
     a.cockpit.math = fights_part().flight_math;
     // The craft's panels (a picture not the size of the cockpit's space is not used).
     {

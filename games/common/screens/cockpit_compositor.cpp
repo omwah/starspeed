@@ -658,4 +658,16 @@ void cockpit_compositor::shake2d(render::renderer& r, const core::layout_space& 
     r.destroy_page(scratch);
 }
 
+// The pattern of a blow's shake, in quarters of the amplitude, read by the count of frames since
+// the blow.
+constexpr std::array<int, 4> shake_x_pattern{4, -3, -4, 3};
+constexpr std::array<int, 6> shake_y_pattern{3, -4, 1, -3, 4, -1};
+
+std::pair<int, int> cockpit_compositor::shake_offset(int step, int size, int sign_x, int sign_y) {
+    const auto at = static_cast<std::size_t>(std::max(0, step));
+    const auto x = shake_x_pattern[at % shake_x_pattern.size()];
+    const auto y = shake_y_pattern[at % shake_y_pattern.size()];
+    return {sign_x * size * x / 4, sign_y * size * y / 4};
+}
+
 } // namespace starspeed::games::screens

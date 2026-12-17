@@ -8,6 +8,8 @@
 // game.
 
 #include "core/rng.h"
+#include "games/common/combat/fight_effects.h"
+#include "games/common/combat/fight_sim.h"
 #include "games/common/scene3d/scene3d_set.h"
 #include "games/common/scene3d/scene3d_world.h"
 #include "games/common/screens/cinematic_camera.h"
@@ -110,6 +112,54 @@ struct resumed_with {
     std::int64_t value = 0;
 };
 
+/// A blast asked for (`s.blast`, or a shot's end).
+struct blast_order {
+    int body = -1;                      ///< the body blown up (-1: none: at `at`)
+    vec64 at;                           ///< where, without a body (fine units)
+    std::optional<std::int32_t> radius; ///< whole units (none: the body's)
+    bool keep_velocity = false;         ///< it goes on as the body went
+    std::optional<std::string> sound;   ///< a cue (none: the game's own blast's; empty: none)
+};
+
+/// A blow asked for (`s.hit`, or a shot's end).
+struct hit_order {
+    int body = -1; ///< the body struck
+    combat::strike::weapon how = combat::strike::weapon::bolt;
+    combat::strike::result what = combat::strike::result::hull;
+    /// Where it came from (fine units, the world's axes): the side struck (none: `offset`).
+    std::optional<vec64> from;
+    /// Where it struck, from the body's middle in its own axes (fine units; none: from `from`,
+    /// on the body's sphere, or its middle).
+    std::optional<vec64> offset;
+    std::optional<int> damage;         ///< the harm, for the window's marks (none: one mark's)
+    std::optional<std::int64_t> flash; ///< ticks the body is lit (none: as a fight lights it)
+    std::string sound;                 ///< a cue (empty: none)
+};
+
+/// A blow struck, for the screen to show: its flash and sparks where it struck, and marks on the
+/// window of a cockpit of the body struck.
+struct blow_shown {
+    /// `victim` the body's slot; `offset` in the world's axes and `direction` in the body's own
+    /// (fine units); `damage` 0 where the order gave none.
+    combat::strike strike;
+    std::optional<int> damage; ///< as the order gave it (none: one mark's worth, the pack's)
+};
+
+/// A shot asked for (`s.shoot`).
+struct shot_order {
+    int from = -1;   ///< the body it leaves from (its place as it is fired)
+    vec64 start;     ///< where it leaves from, without `from` (fine units)
+    int target = -1; ///< the body it goes to, followed as it moves (-1: `to`)
+    vec64 to;        ///< the place it goes to, without a target (fine units)
+    found_model model;
+    bool ours = false;      ///< of the player's side
+    std::int64_t speed = 1; ///< whole units a second
+    enum class then { none, hit, blast };
+    then end = then::hit; ///< what it does at the end of its way
+    hit_order hit;        ///< its end's blow (its body: the target)
+    blast_order blast;    ///< its end's blast (its body: the target)
+};
+
 /// What a cockpit's layout says of where its eye is: the pilot's eye of the layout (for the
 /// player's ship, whose record gives none), and the window the cockpit looks out of (if it names
 /// one), from the ship's centre along its axes and turned from its nose.
@@ -153,6 +203,13 @@ struct director_setup {
     ui::boxes_layout boxes;
     /// Whether the game has a font of that name, for a box that names one (none: it has none).
     std::function<bool(std::string_view)> has_font;
+    /// The pack's effects of blows and blasts (`rules/fight_effects.json`; null: none, a blast
+    /// is drawn as its models and a blow lights its body only).
+    std::shared_ptr<const combat::fight_effects> effects;
+    /// The cue of a fight's blast (empty: none), played by a blast that names no other.
+    std::string blast_cue;
+    /// The glows of the player's ship (`layouts/cinematic.json`), drawn on a body that glows.
+    std::vector<screens::cinematic_glow> glows;
 };
 
 /// A place found at a tick (`director::where`): where, and the attitude it gives a body put there
@@ -228,6 +285,32 @@ public:
     void shake(int amount, std::int64_t ticks);
     /// The shake at the tick `at`, 0 to 256.
     int blow(std::int64_t at) const;
+    /// The frames of four ticks since the shake began, at the tick `at` (its beat in a cockpit).
+    int shake_frames(std::int64_t at) const;
+
+    // ---- effects --------------------------------------------------------------------------------
+    /// A blast, as a fight's is made: its slot, or an error with words (the game has neither the
+    /// explosion's models nor a burst for the radius, a technical ceiling). A body blown up goes:
+    /// one of the scene's is taken out, one of its star system's hidden. Its attitude is from the
+    /// scene's own random numbers.
+    core::result<int> blast(const blast_order& order);
+    /// A blow: the body lit (or its shield shown) as a fight's blow lights it, and the blow given
+    /// to the screen to show.
+    void hit(const hit_order& order);
+    /// Lights a body up, or shows its shield (as its boxes; a body without boxes, or one of the
+    /// star system's, is lit instead), for `ticks`.
+    void flash(int slot, std::int64_t ticks, bool shield);
+    /// A beam from one body to another for `ticks`: an error past the technical ceiling.
+    core::result<void> beam(int from, int to, std::int64_t ticks);
+    /// Fires a shot: the ticks it takes to come to its end, or an error with words.
+    core::result<std::int64_t> shoot(shot_order order);
+    /// How brightly a body's glows show, 0 (none) to 100.
+    void glow(int slot, int level);
+    int glow_of(int slot) const;
+    /// The blows struck since the last time, taken.
+    std::vector<blow_shown> take_blows() { return std::exchange(blows_, {}); }
+    /// The pack's effects (null: none).
+    const combat::fight_effects* effects() const { return setup_.effects.get(); }
     // ---- the cockpits ---------------------------------------------------------------------------
     /// The number of the cockpit called `id` (-1: none).
     int cockpit_of(std::string_view id) const;
@@ -380,6 +463,28 @@ private:
         int amount = 0;
         std::int64_t begun = 0, ticks = 0;
     } shake_;
+    std::vector<blow_shown> blows_;
+    /// The beams up: between the bodies of those slots (while they are still the bodies of those
+    /// ids), until the tick `until`.
+    struct beam_up {
+        int from = -1, to = -1;
+        std::string from_id, to_id;
+        std::int64_t until = 0;
+    };
+    std::vector<beam_up> beams_;
+    /// The shots in flight, in the order fired.
+    struct shot_flying {
+        int slot = -1;
+        vec64 start, to;
+        std::string target_id;
+        std::int64_t begun = 0, ticks = 1;
+        shot_order order;
+    };
+    std::vector<shot_flying> shots_;
+    /// Moves the shots on, and ends those at the end of their way.
+    void fly_shots();
+    /// The glows: a body's slot, its id (the glow is its while the slot holds it) and its level.
+    std::map<int, std::pair<std::string, int>> glows_;
     std::vector<screens::camera_hull> hulls_;
     combat::wide::free_eye eye_;
     int fov_ = 60;

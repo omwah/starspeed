@@ -113,6 +113,39 @@ public:
     /// spin never end: a body with one is still moving).
     bool still(int slot, std::int64_t now) const;
 
+    // ---- effects ------------------------------------------------------------------------------
+    /// Puts a blast in the world at `now`, as a fight's `explode` makes one: at `at`, going on by
+    /// `per_tick` (fine units a tick), turned as `turn` says, of a body of `radius` units, for
+    /// `life` frames of four ticks; drawn as the explosion's models of the set at `set_place` in
+    /// the painter's table (its next one each frame, as a fight's), or as a burst where the pack's
+    /// effects have one for the radius. Its slot, or an error past the technical ceiling of
+    /// blasts. It has no id, and goes by itself at its end.
+    core::result<int> add_blast(const vec64& at, std::int32_t radius, const vec64& per_tick,
+                                const std::array<angle, 3>& turn, std::uint16_t set_place, int life,
+                                std::int64_t now);
+    /// Puts a shot (of the model `model`, of the player's side or not) in the world at `at`: its
+    /// slot, or an error past the technical ceiling of shots. It has no id; it is put where it
+    /// goes by `place`, and taken out by `remove`.
+    core::result<int> add_shot(const found_model& model, bool ours, const vec64& at,
+                               std::int64_t now);
+    /// Whether the body in `slot` is a blast; how many blasts and shots there are.
+    bool blast(int slot) const;
+    int blasts() const { return blasts_; }
+    int shots() const { return shots_; }
+    /// The optional surfaces a body shows (bits 0 to 7).
+    void set_lights(int slot, int bits);
+    /// Lights a body up (or shows its shield, as its boxes) from `now` until the tick `until`.
+    void flash(int slot, std::int64_t until, bool shield, std::int64_t now);
+    /// Whether the body is lit up at the tick the world was last stepped to, and whether as its
+    /// shield.
+    bool lit(int slot) const;
+    /// The boxes of a body's hull (empty: none, the sphere of its radius).
+    const std::vector<combat::hit_box>& boxes(int slot) const;
+    /// How far a body went from the tick before to the last one stepped to (fine units).
+    vec64 went(int slot) const;
+    /// The tick the world was last stepped to.
+    std::int64_t stepped() const { return stepped_; }
+
     /// Puts every body where its motions have it at `now`, and turns a star system's bodies that
     /// turn once for each tick gone since the last time (as a fight's step turns them once a
     /// frame).
@@ -147,7 +180,18 @@ private:
         /// A body of the star system: placed and turned by the world's own scenery, never by a
         /// motion, and kept out of (by cameras) where it is solid.
         bool system = false, solid = false;
+        /// A blast (put where its start and its drift say, its frames counted from `made`), or
+        /// a shot: neither is the scene's own, nor has an id.
+        bool blast = false, shot = false;
+        std::int64_t made = 0;
+        int life = 0;
+        vec64 drift;
+        std::int64_t lit_until = -1; ///< lit up until this tick (-1: not)
+        bool shield = false;         ///< lit as its shield
+        bool lit_now = false;        ///< lit at the tick last stepped to
+        vec64 before;                ///< where it was the tick before the last stepped to
         body_kind kind = body_kind::ship;
+        std::vector<combat::hit_box> boxes;
         std::shared_ptr<const combat::wide::shape> hull; ///< its boxes (null: none)
         std::optional<std::array<std::int32_t, 3>> eye;  ///< its record's (whole units)
         place_track place;
@@ -170,6 +214,10 @@ private:
     std::vector<std::optional<entry>> slots_;
     bool system_ = false;
     int own_ = 0;                ///< bodies of the scene's own (not its star system's)
+    int blasts_ = 0, shots_ = 0;
+    std::int64_t stepped_ = 0; ///< the tick last stepped to
+    /// The first free slot from 2 (-1: none).
+    int free_slot() const;
     std::int64_t turned_to_ = 0; ///< the tick the system's bodies have been turned to
     std::vector<int> scenery_index_, sky_index_, shown_index_;
     void count_shown();

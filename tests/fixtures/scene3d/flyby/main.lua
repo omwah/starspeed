@@ -12,7 +12,8 @@
 -- And a scene set in a star system, the one it is played for (`args.system`): the system's own
 -- second body circled by a camera, the tug brought in from behind its docking place to the mark
 -- with the mark's attitude, a look from where ships come in toward the system's world in the sky,
--- and a camera of the world's still mesh that is cut to only where the system has one. Played
+-- and a camera of the world's still mesh that is cut to only where the system has one; a blow strikes
+-- the ark as it begins. Played
 -- alone with
 --   starspeed --data games/long_ebb --mods tests/fixtures/scene3d --scene3d harbour --args '{"system": 0}'
 --
@@ -22,6 +23,13 @@
 -- What it is answered is written to the mod's variables (played alone there are none); the third
 -- answer asks for the engine room, which opens once the scene has gone. Played alone with
 --   starspeed --data games/long_ebb --mods tests/fixtures/scene3d --scene3d hail --answers 2,1
+--
+-- And a scene of blows and blasts over the flyby's set, `strike`: the tug's drive glowing, the
+-- hammer turning to it and firing a bolt that strikes its shield, a blow on its hull, a beam from
+-- the hammer; then out of the tug's cockpit a missile's blow that flashes the glass and shakes the
+-- view; then the tug's lance bolt flies to the hammer and blows it up, and a blast where a ship
+-- of the hammer's kind would come in. Played alone with
+--   starspeed --data games/long_ebb --mods tests/fixtures/scene3d --scene3d strike
 local ss = starspeed
 
 --- Writes a variable of the mod's where a game is being played.
@@ -86,6 +94,8 @@ end)
 ss.scene3d("harbour", { skip = "escape" }, function(s, args)
   local tug = s.body("tug")
   s.view(s.camera("ark"))
+  -- (A blow on the ark: its flash and sparks where it struck; nothing of it changes in the game.)
+  s.hit({ body = "sys.second", weapon = "missile", from = tug })
   s.caption({ text = ss.system_name(args.system or 0) or "", x = 480, y = 40, align = "centre",
               colour = 255, ticks = 140 })
   tug:move({ to = { dock = "sys.second.dock", offset = { 0, -600, 0 }, turn = "dock" },
@@ -132,3 +142,35 @@ ss.scene3d("hail", { set = "flyby", skip = "escape",
     s.fade({ to = "black", ticks = 35 })
     s.wait(35)
   end)
+
+ss.scene3d("strike", { set = "flyby", skip = "escape" }, function(s)
+  local tug = s.body("tug")
+  local hammer = s.body("hammer")
+  s.view(s.camera("both"))
+  tug:velocity({ 0, 300, 0 })
+  tug:glow(80)
+  tug:lights(3)
+  hammer:face({ toward = tug, ticks = 40 })
+  s.wait(40)
+
+  local way = s.shoot({ from = hammer, to = tug, speed = 18000, model = "ships:cannon_bolt",
+                        result = "shield" })
+  s.wait(way)
+  s.hit({ body = tug, weapon = "bolt", from = hammer })
+  s.beam({ from = hammer, to = tug, ticks = 30 })
+  s.wait(20)
+
+  s.view(s.cockpit("seat"))
+  s.readings(s.cockpit("seat"), { speed = 30, hull = 60, target = hammer, target_hull = 100,
+                                  message = "HULL STRUCK" })
+  s.hit({ body = tug, weapon = "missile", from = hammer, damage = 60 })
+  s.shake(220, 40)
+  s.wait(30)
+
+  s.view(s.camera("hero"))
+  way = s.shoot({ from = tug, to = hammer, speed = 24000, effect = "blast" })
+  s.wait(way + 20)
+  s.blast({ at = { -2000, 6000, 300 }, radius = 60 })
+  s.flash({ body = tug, ticks = 12 })
+  s.wait(60)
+end)

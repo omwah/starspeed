@@ -2916,6 +2916,76 @@ TEST_F(lua_mods, a_scene_is_set_in_a_star_system_and_finds_places_from_its_bodie
     EXPECT_TRUE(said("name\tnil"));
 }
 
+TEST_F(lua_mods, a_scene_strikes_blows_fires_shots_and_beams_and_blows_bodies_up) {
+    ASSERT_TRUE(load_experimental(R"(
+        local ss = starspeed
+        ss.scene3d("strike", { set = false }, function(s)
+            local tug = s.spawn({ id = "tug", model = "ships:tug", owner = "player" })
+            local raider = s.spawn({ id = "raider", model = "ships:raider", owner = "warden",
+                                     at = { 0, 7000, 0 } })
+            s.hit({ body = tug, from = raider, weapon = "missile", damage = 30 })
+            s.flash({ body = "raider", ticks = 10, shield = true })
+            s.beam({ from = raider, to = tug, ticks = 5 })
+            tug:glow(60)
+            tug:lights(3)
+            local way = s.shoot({ from = tug, to = raider, speed = 7000, effect = "blast" })
+            print("way", way)
+            s.wait(way)
+            print("raider", s.has("raider"), s.tick())
+            s.blast({ at = { 0, 0, 100 }, radius = 30, sound = false })
+            print("body", pcall(s.hit, { result = "hull" }))
+            print("weapon", pcall(s.hit, { body = tug, weapon = "axe" }))
+            print("both", pcall(s.blast, { body = tug, at = { 0, 0, 0 } }))
+            print("radius", pcall(s.blast, { at = { 0, 0, 0 } }))
+            print("beam", pcall(s.beam, { from = tug, to = tug, ticks = 3 }))
+            print("speed", pcall(s.shoot, { from = tug, to = { 0, 10, 0 } }))
+            print("effect", pcall(s.shoot, { from = tug, to = { 0, 10, 0 }, speed = 5, effect = "boom" }))
+            print("glow", pcall(tug.glow, tug, 101))
+            print("nobody", pcall(s.flash, { body = "nobody" }))
+            print("key", pcall(s.hit, { body = tug, colour = 3 }))
+            s.blast({ body = tug, keep_velocity = true })
+            print("tug", s.has("tug"))
+            s.wait(1)
+        end))"));
+    scene_run run(*loader_, "strike");
+    ASSERT_TRUE(run.script);
+    ASSERT_TRUE(run.run(200));
+    EXPECT_EQ(run.last, starspeed::games::scene3d::scene_script::state::finished);
+    const auto said = [&](const std::string& line) {
+        return std::ranges::find(log_, "m: " + line) != log_.end();
+    };
+    const auto refused = [&](const std::string& head, const std::string& words) {
+        return std::ranges::any_of(log_, [&](const std::string& line) {
+            return line.starts_with("m: " + head + "\tfalse") &&
+                   line.find(words) != std::string::npos;
+        });
+    };
+    EXPECT_TRUE(said("way\t71")) << log_.front();
+    EXPECT_TRUE(said("raider\tfalse\t71")) << "blown up by the shot as it came there";
+    EXPECT_TRUE(said("tug\tfalse"));
+    EXPECT_TRUE(refused("body", "'body' is needed"));
+    EXPECT_TRUE(refused("weapon", "'weapon' must be"));
+    EXPECT_TRUE(refused("both", "give 'body' (a body blown up) or 'at'"));
+    EXPECT_TRUE(refused("radius", "needs its 'radius'"));
+    EXPECT_TRUE(refused("beam", "from one body to another"));
+    EXPECT_TRUE(refused("speed", "'speed' is needed"));
+    EXPECT_TRUE(refused("effect", "'effect' must be"));
+    EXPECT_TRUE(refused("glow", "a whole number from 0 to 100"));
+    EXPECT_TRUE(refused("nobody", "the scene has no body \"nobody\""));
+    EXPECT_TRUE(refused("key", "there is nothing called 'colour'"));
+    const auto lines = run.scene->take_log();
+    const auto logged = [&](const std::string& words) {
+        return std::ranges::any_of(
+            lines, [&](const std::string& line) { return line.find(words) != std::string::npos; });
+    };
+    EXPECT_TRUE(logged("tick 0: hit tug"));
+    EXPECT_TRUE(logged("tick 0: beam raider to tug"));
+    EXPECT_TRUE(logged("tick 0: shoot in 70 ticks"));
+    EXPECT_TRUE(logged("tick 70: blast raider"));
+    EXPECT_TRUE(logged("tick 71: blast tug"));
+    EXPECT_EQ(stream_.state(), 5u) << "no number of the game's was drawn";
+}
+
 TEST_F(lua_mods, end_a_scene_at_an_error_and_leave_the_mod_on) {
     ASSERT_TRUE(load_experimental(R"(
         local ss = starspeed

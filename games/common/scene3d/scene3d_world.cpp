@@ -51,9 +51,11 @@ vec64 fine_place(const std::array<std::int64_t, 3>& whole) {
 
 world::world(combat::environment env, int ticks_per_second, int scenery_bodies, int sky_bodies)
     : rate_(std::max(1, ticks_per_second)) {
-    // (Its table is the technical ceiling's, the slots 0 and 1 a fight keeps, and room for the
-    // bodies of a star system's scenery, which the ceiling does not count.)
-    const int room = ceilings::bodies + 2 + std::max(0, scenery_bodies);
+    // (Its table is the technical ceiling's, the slots 0 and 1 a fight keeps, room for the blasts
+    // and the shots, and for the bodies of a star system's scenery, which the ceiling does not
+    // count.)
+    const int room =
+        ceilings::bodies + 2 + ceilings::blasts + ceilings::shots + std::max(0, scenery_bodies);
     env.shape.objects = room;
     combat::fight_world numbers;
     numbers.scenery_bodies = std::max(0, scenery_bodies);
@@ -88,14 +90,7 @@ core::result<int> world::add(const body_record& b, const model_finder& find, std
                           "the scene has " + std::to_string(ceilings::bodies) +
                               " bodies of its own already (a technical ceiling); the bodies of its "
                               "star system are not counted");
-    if (player_ship && !slots_[0])
-        slot = 0;
-    else
-        for (std::size_t i = 2; i < slots_.size(); ++i)
-            if (!slots_[i]) {
-                slot = static_cast<int>(i);
-                break;
-            }
+    slot = player_ship && !slots_[0] ? 0 : free_slot();
     if (slot < 0)
         return core::fail(core::errc::invalid,
                           "the scene has " + std::to_string(ceilings::bodies) +
@@ -105,16 +100,18 @@ core::result<int> world::add(const body_record& b, const model_finder& find, std
     e.kind = b.kind;
     const std::int32_t radius = static_cast<std::int32_t>(b.radius ? *b.radius : model->radius);
     if (hulls_)
-        if (const auto boxes = hulls_(b, *model); !boxes.empty())
+        if (auto boxes = hulls_(b, *model); !boxes.empty()) {
             e.hull = std::make_shared<const combat::wide::shape>(
                 combat::wide::shape_of(boxes, std::max(radius, 1)));
+            e.boxes = std::move(boxes);
+        }
     e.state = static_cast<std::uint16_t>(category_of(b.kind) | (b.owner == "player" ? 1 : 2) << 8);
     e.shown = b.shown;
     if (b.eye)
         e.eye = std::array<std::int32_t, 3>{static_cast<std::int32_t>((*b.eye)[0]),
                                             static_cast<std::int32_t>((*b.eye)[1]),
                                             static_cast<std::int32_t>((*b.eye)[2])};
-    e.at = fine_place(b.at);
+    e.at = e.before = fine_place(b.at);
     e.angles = {angle_of_degrees(b.turn[0]), angle_of_degrees(b.turn[1]),
                 angle_of_degrees(b.turn[2])};
     slots_[static_cast<std::size_t>(slot)] = std::move(e);
@@ -135,7 +132,8 @@ core::result<int> world::add(const body_record& b, const model_finder& find, std
 
 bool world::solid(int slot) const {
     const auto* e = at_slot(slot);
-    return e && (e->system ? e->solid : e->kind == body_kind::ship || e->kind == body_kind::craft);
+    return e && !e->blast &&
+           (e->system ? e->solid : e->kind == body_kind::ship || e->kind == body_kind::craft);
 }
 
 const combat::wide::shape* world::hull(int slot) const {
@@ -180,8 +178,14 @@ void world::remove(int slot) {
     auto* e = at_slot(slot);
     if (!e || e->system)
         return;
-    ids_.erase(e->id);
-    --own_;
+    if (e->blast)
+        --blasts_;
+    else if (e->shot)
+        --shots_;
+    else {
+        ids_.erase(e->id);
+        --own_;
+    }
     slots_[static_cast<std::size_t>(slot)].reset();
     auto& w = fight_->world_ref();
     w.bodies[static_cast<std::size_t>(slot)] = combat::wide::body{};
@@ -357,11 +361,152 @@ void world::place_follower(int slot, std::int64_t now, int depth) {
     put(slot);
 }
 
+int world::free_slot() const {
+    for (std::size_t i = 2; i < slots_.size(); ++i)
+        if (!slots_[i])
+            return static_cast<int>(i);
+    return -1;
+}
+
+core::result<int> world::add_blast(const vec64& at, std::int32_t radius, const vec64& per_tick,
+                                   const std::array<angle, 3>& turn, std::uint16_t set_place,
+                                   int life, std::int64_t now) {
+    if (blasts_ >= ceilings::blasts)
+        return core::fail(core::errc::invalid, "the scene shows " +
+                                                   std::to_string(ceilings::blasts) +
+                                                   " blasts already (a technical ceiling)");
+    const int slot = free_slot();
+    if (slot < 0)
+        return core::fail(core::errc::invalid, "the scene's world is full (a technical ceiling)");
+    entry e;
+    e.blast = true;
+    e.made = now;
+    e.life = std::max(1, life);
+    e.state = 0x8000;
+    e.at = e.before = held_place(at);
+    e.angles = turn;
+    // (It goes on as a velocity from where it began: exact at every tick.)
+    if (per_tick != vec64{}) {
+        e.place.what = place_track::kind::velocity;
+        e.place.from = e.at;
+        e.place.per_second = {per_tick.x * rate_, per_tick.y * rate_, per_tick.z * rate_};
+        e.place.begun = now;
+    }
+    slots_[static_cast<std::size_t>(slot)] = std::move(e);
+    ++blasts_;
+    auto& w = fight_->world_ref();
+    auto& body = w.bodies[static_cast<std::size_t>(slot)];
+    body = combat::wide::body{};
+    body.model = static_cast<std::uint16_t>(set_place << 8 | 6);
+    body.radius = radius;
+    body.timer = e.life;
+    w.count = std::max(w.count, slot + 1);
+    put(slot);
+    return slot;
+}
+
+core::result<int> world::add_shot(const found_model& model, bool ours, const vec64& at,
+                                  std::int64_t now) {
+    if (shots_ >= ceilings::shots)
+        return core::fail(core::errc::invalid, "the scene has " + std::to_string(ceilings::shots) +
+                                                   " shots in flight already (a technical "
+                                                   "ceiling)");
+    const int slot = free_slot();
+    if (slot < 0)
+        return core::fail(core::errc::invalid, "the scene's world is full (a technical ceiling)");
+    entry e;
+    e.shot = true;
+    e.kind = body_kind::shot;
+    e.made = now;
+    e.state = static_cast<std::uint16_t>(category_of(body_kind::shot) | (ours ? 1 : 2) << 8);
+    e.at = e.before = held_place(at);
+    slots_[static_cast<std::size_t>(slot)] = std::move(e);
+    ++shots_;
+    auto& w = fight_->world_ref();
+    auto& body = w.bodies[static_cast<std::size_t>(slot)];
+    body = combat::wide::body{};
+    body.model = model.model;
+    body.radius = model.radius;
+    body.hull = 100;
+    w.count = std::max(w.count, slot + 1);
+    put(slot);
+    return slot;
+}
+
+bool world::blast(int slot) const {
+    const auto* e = at_slot(slot);
+    return e && e->blast;
+}
+
+void world::set_lights(int slot, int bits) {
+    if (at_slot(slot))
+        fight_->world_ref().bodies[static_cast<std::size_t>(slot)].light =
+            static_cast<std::uint8_t>(bits & 0xFF);
+}
+
+void world::flash(int slot, std::int64_t until, bool shield, std::int64_t now) {
+    auto* e = at_slot(slot);
+    if (!e || e->blast)
+        return;
+    e->lit_until = until;
+    e->shield = shield;
+    e->lit_now = now < until;
+    fight_->world_ref().bodies[static_cast<std::size_t>(slot)].flash =
+        static_cast<std::uint8_t>(!e->lit_now ? 0
+                                  : shield    ? 0xFF
+                                              : 1);
+}
+
+bool world::lit(int slot) const {
+    const auto* e = at_slot(slot);
+    return e && e->lit_now;
+}
+
+const std::vector<combat::hit_box>& world::boxes(int slot) const {
+    static const std::vector<combat::hit_box> none;
+    const auto* e = at_slot(slot);
+    return e ? e->boxes : none;
+}
+
+vec64 world::went(int slot) const {
+    const auto* e = at_slot(slot);
+    if (!e)
+        return {};
+    return {e->at.x - e->before.x, e->at.y - e->before.y, e->at.z - e->before.z};
+}
+
 void world::step(std::int64_t now) {
     // The star system's bodies that turn, a turn for each tick gone (none before the first).
     if (system_)
         for (; turned_to_ < now; ++turned_to_)
             fight_->world_ref().turn_scenery();
+    stepped_ = now;
+    auto& bodies = fight_->world_ref().bodies;
+    for (std::size_t i = 0; i < slots_.size(); ++i) {
+        auto& slot = slots_[i];
+        if (!slot)
+            continue;
+        auto& e = *slot;
+        e.before = e.at;
+        // A blast goes on to its next frame each four ticks (as a fight's frames go: one at
+        // each tick the four divide), and goes at the end of its life.
+        if (e.blast) {
+            const auto frames = static_cast<int>(
+                std::clamp<std::int64_t>(now / 4 - e.made / 4, 0, std::int64_t{1} << 30));
+            if (frames >= e.life) {
+                remove(static_cast<int>(i));
+                continue;
+            }
+            auto& body = bodies[i];
+            body.cooldown = frames;
+            body.timer = e.life - frames;
+        }
+        // What is lit up, and how.
+        const bool lit = now < e.lit_until;
+        e.lit_now = lit;
+        if (!e.blast)
+            bodies[i].flash = static_cast<std::uint8_t>(!lit ? 0 : e.shield ? 0xFF : 1);
+    }
     // The places that are no one's to follow, and the noses of the paths.
     for (std::size_t i = 0; i < slots_.size(); ++i) {
         auto& slot = slots_[i];

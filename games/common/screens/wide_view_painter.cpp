@@ -135,10 +135,15 @@ void wide_view_painter::draw_objects(const combat::wide_fight& fight, int eye,
             shrink_explosion_wide(item);
         }
         if (item.how == seen_object::as::shield) {
-            if (!assets_.shield_box || !assets_.boxes)
+            if (!assets_.shield_box || (!assets_.boxes && !assets_.boxes_of))
                 continue;
-            for (const auto& box :
-                 assets_.boxes->boxes_for(fight.at(item.index).model, assets_.box_species)) {
+            const auto* own = assets_.boxes_of ? assets_.boxes_of(item.index) : nullptr;
+            const auto boxes =
+                own ? std::vector<combat::hit_box>{}
+                : assets_.boxes
+                    ? assets_.boxes->boxes_for(fight.at(item.index).model, assets_.box_species)
+                    : std::vector<combat::hit_box>{};
+            for (const auto& box : own ? *own : boxes) {
                 const auto shape = box_shape(assets_.shield_box->objects[0], box);
                 auto model = present::object_of(*assets_.shield_box, 0);
                 model.original = &shape;

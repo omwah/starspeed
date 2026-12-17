@@ -17,6 +17,7 @@
 #include <memory>
 #include <optional>
 #include <span>
+#include <utility>
 #include <vector>
 
 namespace starspeed::games::screens {
@@ -176,6 +177,10 @@ public:
     /// pushed off one edge is lost and the strip that is left open on the other is black. Only
     /// the wide world's blows use it; the original games' shake is `shake`.
     static void shake2d(render::renderer& r, const core::layout_space& space, int dx, int dy);
+    /// Where a blow's shake moves the picture `step` frames after the blow, at `size` pixels: to
+    /// and fro on each axis, the two with different beats so that it does not run along one line
+    /// (`sign_x` and `sign_y` turn each axis's way). Nothing in it is random.
+    static std::pair<int, int> shake_offset(int step, int size, int sign_x, int sign_y);
 
 private:
     void put(const content::image& from, int cut_x, int cut_y, int w, int h, int x, int y,

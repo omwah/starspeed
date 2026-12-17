@@ -17,9 +17,11 @@
 #include "games/common/present/presentation.h"
 #include "games/common/scene3d/scene3d_director.h"
 #include "games/common/scene3d/scene3d_script.h"
+#include "games/common/screens/burst_effects.h"
 #include "games/common/screens/cockpit_compositor.h"
 #include "games/common/screens/cockpit_layout.h"
 #include "games/common/screens/cockpit_panel.h"
+#include "games/common/screens/hit_effects.h"
 #include "games/common/screens/wide_view_painter.h"
 #include "games/common/ui/screen.h"
 #include "games/common/ui/talk_boxes.h"
@@ -126,6 +128,21 @@ public:
             std::optional<content::palette> colours;
             std::array<std::uint8_t, 29> gauge_bars{};
         } cockpit;
+        /// What blows and blasts are drawn with (the pack's effects are the scene's, in its
+        /// setup).
+        struct effect_art {
+            /// The sprites of the pack's effects (null: none).
+            std::shared_ptr<const screens::blow_art> sprites;
+            /// The box a struck shield shows as, one for each of the body's boxes (null: none).
+            std::shared_ptr<const formats::model_catalog> shield_box;
+            /// Whether the pack shows its blows' flashes and sparks, and the player has them on
+            /// (null: on); a blast's burst is shown either way.
+            bool blows = true;
+            std::shared_ptr<bool> blows_on;
+            /// The pixels the picture out of a cockpit moves at a shake of 256 (the fights'
+            /// `shake_most`).
+            int shake_most = 24;
+        } effects;
     };
     explicit screen(assets a);
     ~screen() override;
@@ -146,6 +163,13 @@ public:
 
     /// The voices the screen has playing for the scene's sounds (for tests).
     std::size_t voices() const { return voices_.size(); }
+    /// The flashes and sparks of blows, the marks on the window and the bursts shown (for tests).
+    const screens::hit_effects& blows() const { return blows_; }
+    const screens::burst_effects& bursts() const { return bursts_; }
+    /// The body whose window has the marks (-1: none).
+    int marked() const { return marked_; }
+    /// Where the picture out of a cockpit is moved by the shake at the tick shown (pixels).
+    std::pair<int, int> cockpit_shake() const;
 
     /// The looks of the boxes, in the picture's units, as the screen draws and points at them
     /// with `font` (for tests): the words box of `said`, and the box of the choice up.
@@ -276,6 +300,16 @@ private:
     std::map<std::string, std::shared_ptr<const content::font>, std::less<>> fonts_;
     int frames_ = 0; ///< frames of the cockpit's clock (the sight's)
     std::uint16_t target_spin_ = 0; ///< how far the target in the display has turned
+    /// The blows' flashes and sparks and the window's marks, and the bursts of the blasts, moved
+    /// on a frame each four ticks.
+    screens::hit_effects blows_;
+    screens::burst_effects bursts_;
+    int marked_ = -1;
+    /// Takes the blows the scene struck in this tick, and moves the effects on at a frame.
+    void show_blows(bool frame);
+    bool blows_shown() const;
+    /// The glows of the bodies that glow, as seen from `eye` through `window`.
+    void draw_glows(render::renderer& r, int eye, const space3d::view_window& window);
 };
 
 } // namespace starspeed::games::scene3d
