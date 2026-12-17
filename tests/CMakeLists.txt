@@ -126,7 +126,7 @@ target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_fra
 target_sources(starspeed_unit_tests PRIVATE unit/pack_own_data_test.cpp) # a pack on no module brings its own species, clusters, who is met, prices, talk prices and rules as files; a pack on a module of the program does not
 gtest_discover_tests(starspeed_unit_tests)
 if(TARGET starspeed::lua)
-  target_sources(starspeed_unit_tests PRIVATE unit/lua_vm_test.cpp unit/lua_runtime_test.cpp)
+  target_sources(starspeed_unit_tests PRIVATE unit/lua_vm_test.cpp unit/lua_runtime_test.cpp unit/lua_thread_test.cpp)
   target_link_libraries(starspeed_unit_tests PRIVATE starspeed::lua starspeed::script)
   target_sources(starspeed_unit_tests PRIVATE unit/lua_mod_test.cpp unit/pack_game_test.cpp)
   target_link_libraries(starspeed_unit_tests PRIVATE starspeed::game_script)

@@ -11,7 +11,9 @@
 /// are not: the order `pairs` visits keys that are tables or functions, and when a table with weak
 /// keys or values loses entries.
 ///
-/// A mod has 64 MiB and each call into it ten million instructions, at least. The loops of
+/// A mod has 64 MiB and each call into it (and each resume of a thread of
+/// its own) ten million
+/// instructions, at least. The loops of
 /// `table.insert`, `remove`, `concat`, `sort` and `move`, what `string.rep` builds, what is logged
 /// and each file required are charged as instructions (those `table` functions take no table with
 /// `__len`). Other time spent inside Lua's own functions, such as matching a pattern or joining
@@ -30,8 +32,10 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 struct lua_State;
 struct lua_Debug;
@@ -61,7 +65,37 @@ struct script_error {
 
 /// A function of the program's that a mod can call: it takes its arguments from the state's stack
 /// and says how many results it left. A C++ exception it throws reaches the mod as a Lua error.
+/// (Called in a thread of the mod's, it is given the thread: it takes its arguments from the
+/// `lua_State` it is given, never from `lua_mod::state`.)
 using host_function = std::function<int(lua_State*)>;
+
+/// The number of a thread of a mod's (see `lua_mod::start_thread`): never 0, never given twice in a
+/// run, whichever mod the thread is of.
+using thread_id = std::uint64_t;
+
+/// Where a thread is.
+enum class thread_status {
+    none,      ///< no such thread: never made, killed, or dropped
+    suspended, ///< made and not yet run, or waiting (it yielded)
+    running,   ///< being resumed now
+    finished,  ///< its function returned
+    failed     ///< an error ended it
+};
+
+/// How a thread ended, as `lua_runtime::on_thread_end` is told.
+enum class thread_end {
+    finished, ///< its function returned
+    failed,   ///< an error ended it, or its mod was switched off
+    killed,   ///< the program killed it (`lua_mod::kill_thread`)
+    dropped   ///< every thread was dropped (`lua_runtime::drop_all_threads`), or its mod's state
+};
+
+/// What a resume came to: the thread yielded (`finished` false) or returned; either way `values`
+/// values are left on the top of the mod's main stack (`lua_mod::state`).
+struct thread_resumed {
+    bool finished = false;
+    int values = 0;
+};
 
 /// What the runtime needs from outside.
 struct runtime_services {
@@ -127,11 +161,65 @@ public:
     /// nothing is left.
     std::expected<void, script_error> call(int arguments, int results);
 
+    // Threads: coroutines of the mod's that the program makes and resumes (a scene that waits).
+    // A mod cannot make one itself (it has no `coroutine` library); it waits by calling a function
+    // of the program's that yields (`yield`). A thread runs in the mod's sandbox as a call does:
+    // each resume is one call under the call's limits (`sandbox_limits::instructions_per_call`,
+    // counted afresh at each resume made outside a call; the mod's memory, shared with its other
+    // calls), and its functions find the mod as from a call. `pcall` and `xpcall` can be yielded
+    // across. An error in a thread, or a limit it reaches, ends that thread alone, said in the log
+    // with the mod's name; the mod stays on. A thread is never saved:
+    // `lua_runtime::drop_all_threads` drops them all when a game is begun or loaded. A to-be-closed
+    // variable of a thread that is killed, dropped or fails is not closed.
+
+    /// Makes a thread of the function below `arguments` values on the top of the stack, which are
+    /// taken; it runs from its first resume, with these arguments and then that resume's. An error
+    /// when the mod is switched off or the value is not a function.
+    std::expected<thread_id, script_error> start_thread(int arguments);
+
+    /// Runs a suspended thread of the mod's until it yields or returns, with the `arguments` values
+    /// on the top of the stack (taken) as what its yield returns (or, at the first resume, as more
+    /// arguments). What it yielded or returned is then left on the stack (`thread_resumed`). An
+    /// error ends the thread (`failed`) and leaves nothing; so does a resume of a thread that is
+    /// not suspended (which changes nothing), of a mod switched off (which drops the thread), or
+    /// from inside a thread of the same mod. Made inside a call of the mod's, it counts with that
+    /// call.
+    std::expected<thread_resumed, script_error> resume(thread_id thread, int arguments);
+
+    /// Where one of the mod's threads is.
+    thread_status thread_state(thread_id thread) const;
+    /// How many of the mod's threads are suspended or running.
+    std::size_t live_threads() const;
+
+    /// Forgets a thread: one that has not ended ends (`killed`) and nothing of it is kept, so that
+    /// the memory it held is freed (a full collection is run). One that is running ends as its
+    /// resume returns, which returns as if it had finished, with no values.
+    void kill_thread(thread_id thread);
+
+    /// For a function of the program's to wait with: yields the `values` values on the top of `l`'s
+    /// stack to the program, which `resume` leaves on the main stack; the values the next resume
+    /// is given are the function's results. Raises an error with words where `l` cannot yield (the
+    /// main state, or a call of Lua's own that cannot be yielded across). Returns what the function
+    /// should return.
+    static int yield(lua_State* l, int values);
+
 private:
     friend class lua_runtime;
     struct internals; ///< the sandbox's functions
 
     lua_mod(lua_runtime& owner, std::string id);
+
+    struct thread_record {
+        lua_State* state = nullptr; ///< (null once it has ended)
+        int ref = -2;               ///< where the registry keeps it (`LUA_NOREF`: nowhere)
+        thread_status status = thread_status::suspended;
+        bool started = false;
+        std::optional<thread_end> end_asked; ///< killed or dropped while it ran
+    };
+    /// Lets go of a thread's state and tells of its end.
+    void end_thread(thread_id id, thread_record& record, thread_status now, thread_end why);
+    /// Ends every thread (`dropped`); one that is running ends as its resume returns.
+    void drop_threads();
 
     lua_runtime& owner_;
     std::string id_;
@@ -148,6 +236,8 @@ private:
     bool program_works_ = false; ///< (see `program_work`)
     std::uint64_t values_numbered_ = 0;
     std::string traceback_;
+    std::map<thread_id, thread_record> threads_;
+    lua_State* running_ = nullptr; ///< the thread being resumed (null: none)
 };
 
 class lua_runtime {
@@ -189,7 +279,26 @@ public:
     /// Why no random number may be drawn now (null: one may).
     const char* random_refused() const { return random_refused_; }
 
+    /// Ends every thread of every mod (`thread_end::dropped`): a game is begun or loaded, and no
+    /// thread of the game left goes on in it.
+    void drop_all_threads();
+    /// What is told as a thread ends, however it ends (to stop what it started, such as sounds),
+    /// once for each thread, after the thread is gone; in the order they were added. It must not
+    /// resume, start or kill a thread.
+    using thread_end_listener = std::function<void(const lua_mod&, thread_id, thread_end)>;
+    void on_thread_end(thread_end_listener listener) {
+        thread_end_listeners_.push_back(std::move(listener));
+    }
+
 private:
+    friend class lua_mod;
+    void tell_thread_end(const lua_mod& mod, thread_id thread, thread_end why) const {
+        for (const auto& listener : thread_end_listeners_)
+            listener(mod, thread, why);
+    }
+
+    std::vector<thread_end_listener> thread_end_listeners_;
+    thread_id threads_made_ = 0;
     runtime_services services_;
     const char* random_refused_ = nullptr;
     sandbox_limits limits_;

@@ -318,14 +318,21 @@ struct lua_mod::internals {
         return 0;
     }
 
-    /// `pcall` and `xpcall`, which do not let a call that ran too long go on.
+    /// `pcall` and `xpcall`, which do not let a call that ran too long go on. In a thread what they
+    /// call may yield: the rest is done as the thread is resumed.
     static int caught_call(lua_State* l) {
-        const int results = pass_on(l);
+        lua_pushvalue(l, lua_upvalueindex(1));
+        lua_insert(l, 1);
+        lua_callk(l, lua_gettop(l) - 1, LUA_MULTRET, 0, &caught_call_done);
+        return caught_call_done(l, LUA_OK, 0);
+    }
+
+    static int caught_call_done(lua_State* l, int, lua_KContext) {
         if (of(l).over_instructions_)
             return luaL_error(l, too_long);
         of(l).host_failed_ =
             false; // (an error the mod caught is not why a later one ends the call)
-        return results;
+        return lua_gettop(l);
     }
 
     /// A message handler of the mod's, as `xpcall` is given it here. An error that ends a call
@@ -581,6 +588,9 @@ std::expected<void, script_error> lua_mod::call(int arguments, int results) {
     const int status = lua_pcall(state_, arguments, results, below + 1);
     program_works_ = program_worked;
     --depth_;
+    if (over_instructions_ && running_)
+        // (A call made by a thread's function: the thread runs no further instruction either.)
+        lua_sethook(running_, &internals::count, LUA_MASKCOUNT, 1);
     if (status == LUA_OK && !over_instructions_) {
         lua_remove(state_, below + 1);
         return {};
@@ -610,6 +620,216 @@ void lua_mod::switch_off(const script_error& why) {
     owner_.log(id_, "switched off: " + why.message);
 }
 
+std::expected<thread_id, script_error> lua_mod::start_thread(int arguments) {
+    const int below = lua_gettop(state_) - arguments - 1;
+    const auto refuse = [&](script_error_kind kind, std::string why) {
+        lua_settop(state_, below);
+        return std::unexpected(script_error{id_, kind, std::move(why), {}});
+    };
+    if (!active_)
+        return refuse(script_error_kind::runtime, "the mod is switched off");
+    if (lua_type(state_, below + 1) != LUA_TFUNCTION)
+        return refuse(script_error_kind::host, "a thread is made of a function");
+    const program_work work(*this);
+    lua_State* const thread = lua_newthread(state_);
+    if (!lua_checkstack(thread, arguments + 1))
+        return refuse(script_error_kind::memory_limit, "no room for the thread's arguments");
+    lua_insert(state_, below + 1);
+    lua_xmove(state_, thread, arguments + 1);
+    thread_record record;
+    record.state = thread;
+    record.ref = luaL_ref(state_, LUA_REGISTRYINDEX); // (takes the thread)
+    const thread_id id = ++owner_.threads_made_;
+    threads_.emplace(id, record);
+    return id;
+}
+
+std::expected<thread_resumed, script_error> lua_mod::resume(thread_id id, int arguments) {
+    const int below = lua_gettop(state_) - arguments;
+    const auto refuse = [&](std::string why) {
+        lua_settop(state_, below);
+        return std::unexpected(script_error{id_, script_error_kind::runtime, std::move(why), {}});
+    };
+    const auto it = threads_.find(id);
+    if (it == threads_.end())
+        return refuse("the mod has no such thread");
+    thread_record& record = it->second;
+    if (record.status == thread_status::running)
+        return refuse("the thread is running");
+    if (record.status != thread_status::suspended)
+        return refuse("the thread has ended");
+    if (running_)
+        return refuse("a thread is not resumed from inside another");
+    if (!active_) {
+        end_thread(id, record, thread_status::failed, thread_end::failed);
+        return refuse("the mod is switched off");
+    }
+    if (depth_ > 0 && over_instructions_)
+        return refuse(too_long);
+    lua_State* const thread = record.state;
+    {
+        const program_work work(*this);
+        if (!lua_checkstack(thread, arguments)) {
+            lua_settop(state_, below);
+            return std::unexpected(script_error{
+                id_, script_error_kind::memory_limit, "no room for what the thread is given", {}});
+        }
+    }
+    lua_xmove(state_, thread, arguments);
+    const int given = record.started ? arguments : lua_gettop(thread) - 1;
+    if (depth_ == 0) {
+        instructions_ = 0;
+        over_instructions_ = host_failed_ = false;
+        traceback_.clear();
+        // (The main state's too, for a call the thread's functions make into the mod.)
+        lua_sethook(state_, &internals::count, LUA_MASKCOUNT, owner_.limits().hook_step);
+    }
+    lua_sethook(thread, &internals::count, LUA_MASKCOUNT,
+                over_instructions_ ? 1 : owner_.limits().hook_step);
+    record.status = thread_status::running;
+    record.started = true;
+    running_ = thread;
+    ++depth_;
+    const bool program_worked = std::exchange(program_works_, false);
+    int values = 0;
+    const int status = lua_resume(thread, state_, given, &values);
+    program_works_ = program_worked;
+    --depth_;
+    running_ = nullptr;
+    // (`record` stays where it is: nothing ends a running thread but its own resume.)
+
+    if (record.end_asked) {
+        end_thread(id, record, thread_status::none, *record.end_asked);
+        threads_.erase(id);
+        return thread_resumed{true, 0};
+    }
+    const bool ended_well = status == LUA_OK && !over_instructions_;
+    if ((status == LUA_YIELD && !over_instructions_) || ended_well) {
+        bool room = false;
+        {
+            const program_work work(*this);
+            room = lua_checkstack(state_, values) != 0;
+        }
+        if (room) {
+            lua_xmove(thread, state_, values);
+            if (status == LUA_YIELD)
+                record.status = thread_status::suspended;
+            else
+                end_thread(id, record, thread_status::finished, thread_end::finished);
+            return thread_resumed{ended_well, values};
+        }
+    }
+
+    script_error error{id_, script_error_kind::runtime, {}, {}};
+    if (over_instructions_) {
+        error.kind = script_error_kind::instruction_limit;
+        error.message = too_long;
+    } else if (status == LUA_ERRMEM) {
+        error.kind = script_error_kind::memory_limit;
+    } else if (host_failed_) {
+        error.kind = script_error_kind::host;
+    }
+    {
+        const program_work work(*this);
+        if (status == LUA_OK || status == LUA_YIELD) {
+            if (error.message.empty()) {
+                error.kind = script_error_kind::memory_limit;
+                error.message = "no room for what the thread gave";
+            }
+        } else if (error.message.empty()) {
+            // (Read raw: no code of the mod's runs outside a resume.)
+            const int type = lua_type(thread, -1);
+            if (type == LUA_TSTRING || type == LUA_TNUMBER) {
+                std::size_t size = 0;
+                const char* const words = lua_tolstring(thread, -1, &size);
+                error.message.assign(words, size);
+            } else {
+                error.message = std::string("an error that is a ") + lua_typename(thread, type);
+            }
+        }
+        if (status != LUA_OK && status != LUA_YIELD) {
+            luaL_traceback(state_, thread, nullptr, 0);
+            error.traceback = lua_tostring(state_, -1);
+            lua_pop(state_, 1);
+        }
+    }
+    lua_settop(state_, below);
+    owner_.log(id_, "a thread ended: " + error.message);
+    end_thread(id, record, thread_status::failed, thread_end::failed);
+    return std::unexpected(std::move(error));
+}
+
+void lua_mod::end_thread(thread_id id, thread_record& record, thread_status now, thread_end why) {
+    const bool was_live =
+        record.status == thread_status::suspended || record.status == thread_status::running;
+    record.status = now;
+    if (record.ref != LUA_NOREF) {
+        luaL_unref(state_, LUA_REGISTRYINDEX, record.ref);
+        record.ref = LUA_NOREF;
+    }
+    record.state = nullptr;
+    if (was_live)
+        owner_.tell_thread_end(*this, id, why);
+}
+
+thread_status lua_mod::thread_state(thread_id id) const {
+    const auto it = threads_.find(id);
+    return it == threads_.end() ? thread_status::none : it->second.status;
+}
+
+std::size_t lua_mod::live_threads() const {
+    return static_cast<std::size_t>(std::ranges::count_if(threads_, [](const auto& entry) {
+        return entry.second.status == thread_status::suspended ||
+               entry.second.status == thread_status::running;
+    }));
+}
+
+void lua_mod::kill_thread(thread_id id) {
+    const auto it = threads_.find(id);
+    if (it == threads_.end())
+        return;
+    if (it->second.status == thread_status::running) {
+        it->second.end_asked = thread_end::killed;
+        return;
+    }
+    end_thread(id, it->second, thread_status::none, thread_end::killed);
+    threads_.erase(it);
+    if (depth_ == 0) {
+        const program_work work(*this);
+        lua_gc(state_, LUA_GCCOLLECT);
+    }
+}
+
+void lua_mod::drop_threads() {
+    bool any = false;
+    for (auto it = threads_.begin(); it != threads_.end();) {
+        if (it->second.status == thread_status::running) {
+            it->second.end_asked = thread_end::dropped;
+            ++it;
+            continue;
+        }
+        any = any || it->second.state != nullptr;
+        end_thread(it->first, it->second, thread_status::none, thread_end::dropped);
+        it = threads_.erase(it);
+    }
+    if (any && depth_ == 0) {
+        const program_work work(*this);
+        lua_gc(state_, LUA_GCCOLLECT);
+    }
+}
+
+int lua_mod::yield(lua_State* l, int values) {
+    if (!lua_isyieldable(l))
+        return luaL_error(l, "only a thread the program runs may wait, and not from inside a "
+                             "function of Lua's own that cannot wait (such as a sort's)");
+    return lua_yield(l, values);
+}
+
+void lua_runtime::drop_all_threads() {
+    for (auto& [id, mod] : mods_)
+        mod->drop_threads();
+}
+
 lua_runtime::lua_runtime(runtime_services services, sandbox_limits limits)
     : services_(std::move(services)), limits_(limits) {}
 
@@ -623,6 +843,8 @@ void lua_runtime::log(std::string_view mod, std::string_view line) const {
 lua_mod& lua_runtime::open(std::string id) {
     auto made = std::unique_ptr<lua_mod>(new lua_mod(*this, id));
     auto& place = mods_[std::move(id)];
+    if (place)
+        place->drop_threads();
     place = std::move(made);
     return *place;
 }
