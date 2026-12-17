@@ -1365,6 +1365,144 @@ TEST(default_pages_arrangement, the_talk_page_draws_scroll_arrows_only_for_repli
     EXPECT_EQ(t.talk->chosen_reply(), 3);
 }
 
+namespace {
+
+/// A talk whose first node says words that run to several pages and offers eight replies (six on
+/// the left, two on the right), one of them greyed by nothing (all can be taken), and a reply.
+std::shared_ptr<const formats::dialog_bin> long_talk_bin() {
+    std::string prose;
+    for (int i = 0; i < 40; ++i)
+        prose += "THE SALT ROAD RUNS LONG AND THE TIDES ARE HIGH " + std::to_string(i) + ". ";
+    const std::vector<std::string> texts{prose,  "ONE", "TWO",   "THREE", "FOUR",
+                                         "FIVE", "SIX", "SEVEN", "EIGHT", "BACK AGAIN"};
+    std::string pool;
+    std::vector<int> at;
+    for (const auto& t : texts) {
+        at.push_back(static_cast<int>(pool.size()));
+        pool += t;
+        pool.push_back('\0');
+    }
+    std::vector<std::uint8_t> f;
+    const auto put = [&](int v) {
+        f.push_back(static_cast<std::uint8_t>(v)), f.push_back(static_cast<std::uint8_t>(v >> 8));
+    };
+    put(2);
+    const auto node = [&](std::vector<int> left, std::vector<int> right, int words) {
+        const int lc = static_cast<int>(left.size()), rc = static_cast<int>(right.size());
+        left.resize(6, 0xFFFF), right.resize(2, 0xFFFF);
+        for (const int w : left)
+            put(w);
+        for (const int w : right)
+            put(w);
+        put(words), put(lc), put(rc);
+    };
+    node({at[1], at[2], at[3], at[4], at[5], at[6]}, {at[7], at[8]}, at[0]);
+    node({}, {at[7]}, at[9]);
+    put(static_cast<int>(pool.size() - 1));
+    f.insert(f.end(), pool.begin(), pool.end());
+    auto bin = formats::parse_dialog_bin(f);
+    EXPECT_TRUE(bin);
+    return std::make_shared<const formats::dialog_bin>(*bin);
+}
+
+std::shared_ptr<const dialog::conversation> long_talk_conversation() {
+    auto c = dialog::parse_conversation(nlohmann::json::parse(R"({
+      "bin": "x.bin", "start": [ { "state": "menu" } ],
+      "states": {
+        "menu": { "node": 0, "remember": true, "choices": [ { "target": "reply" }, { "target": "reply" },
+                  { "target": "reply" }, { "target": "reply" }, { "target": "reply" }, { "target": "reply" },
+                  { "target": "reply" }, { "target": "$end" } ] },
+        "reply": { "node": 1, "choices": [ { "target": "$previous" } ] } } })"));
+    EXPECT_TRUE(c);
+    return std::make_shared<const dialog::conversation>(*c);
+}
+
+/// FNV-1a over what `page` draws on a page of its own space: the size, the pixels, the colours.
+std::uint64_t picture_hash(loaded& run, ui::screen& page) {
+    recording_renderer r;
+    input::bindings b = ui::default_bindings();
+    input::input_state in(b);
+    ui::theme theme;
+    ui::screen_context ctx{r, in, run.game->font(), theme, 9};
+    ctx.layout = page.layout();
+    r.begin_frame(ctx.layout);
+    page.draw(ctx);
+    const auto f = r.snapshot();
+    std::uint64_t h = 1469598103934665603ull;
+    const auto add = [&](std::uint64_t v) { h = (h ^ v) * 1099511628211ull; };
+    add(static_cast<std::uint64_t>(f.width)), add(static_cast<std::uint64_t>(f.height));
+    for (const auto p : f.pixels)
+        add(p);
+    if (f.pal)
+        for (const auto& c : f.pal->colors)
+            add(c.r), add(c.g), add(c.b);
+    return h;
+}
+
+} // namespace
+
+// The plain talk page is pinned by the hashes of its pictures at every step of a scripted talk, in
+// a wide frame and two small ones: the first node, the keys moving down the replies past the last
+// row shown (the list scrolls), the pages of words turned, the pointer over the third reply shown,
+// the wheel, a click on a scroll arrow, a reply said and the talk back. (Pinned before the page
+// was rebuilt on the boxes of talk_boxes.h; they must not change.)
+TEST(default_pages_arrangement, the_talk_page_draws_the_pinned_pictures_at_every_step_of_a_talk) {
+    std::vector<std::uint64_t> hashes;
+    for (const auto& frame : {std::pair{1920, 1080}, std::pair{320, 180}, std::pair{800, 600}}) {
+        loaded run(make_pack("talk_pinned_" + std::to_string(frame.first), head + hd_display));
+        ASSERT_NE(run.game, nullptr);
+        session s(run.game->font(), ui::default_bindings());
+        std::map<std::string, std::int64_t> vars;
+        auto made = std::make_unique<screens::conversation_screen>(
+            long_talk_conversation(), long_talk_bin(), vars, "TESTER", nullptr);
+        const auto m =
+            screens::default_metrics_for({frame.first, frame.second, true}, run.game->font());
+        made->set_page_metrics(m);
+        auto* talk = made.get();
+        s.screens().push(std::move(made));
+        s.tick();
+        const auto keep = [&] { hashes.push_back(picture_hash(run, *talk)); };
+        const auto key = [&](const char* code) {
+            s.tap(code);
+            s.tick();
+            keep();
+        };
+        keep();
+        for (int i = 0; i < 7; ++i)
+            key("key:down");
+        key("key:right");
+        key("key:right");
+        key("key:left");
+        const auto g = screens::default_talk_geometry_for(m, 8);
+        const auto band = g.choice_band(m, 2);
+        point_at(s, band.x + band.w / 2, band.y + band.h / 2);
+        keep();
+        notch(s, "mouse:wheel_up");
+        keep();
+        notch(s, "mouse:wheel_down");
+        keep();
+        const auto up = g.up_arrow(m);
+        point_at(s, up.x + up.w / 2, up.y + up.h / 2);
+        click(s);
+        keep();
+        key("key:up");
+        talk->pick(0); // (the first reply, wherever the cursor is)
+        s.tick();
+        keep();
+        ASSERT_EQ(talk->runner().node(), 1);
+        key("key:return");
+        EXPECT_EQ(talk->runner().node(), 0);
+    }
+    std::uint64_t all = 1469598103934665603ull;
+    std::string said;
+    for (const auto h : hashes) {
+        all = (all ^ h) * 1099511628211ull;
+        said += std::to_string(h) + " ";
+    }
+    EXPECT_EQ(hashes.size(), 3u * 18u);
+    EXPECT_EQ(all, 6658002303026694078ull) << said;
+}
+
 // ------------------------------------------------------------------ the journey on the default chart
 
 namespace {

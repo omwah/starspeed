@@ -576,6 +576,56 @@ TEST(menu_screen, with_no_bar_keys_the_bars_meet_and_the_pointer_picks_as_it_alw
     EXPECT_FALSE(screen->line_at(100, 49 + 36));
 }
 
+// A page of the menus with a bar lower than the step is pinned by the hashes of its pictures: as it
+// opens, with the keys moved down past a line that cannot be chosen, and with the pointer on a
+// line. (Pinned before the lines were drawn by the menu box of talk_boxes.h; they must not change.)
+TEST(menu_screen, a_page_with_a_bar_draws_the_pinned_pictures) {
+    auto session = new_session();
+    auto page = three_lines(games::sequence::menu_page::backing::back);
+    page.bar_top = 3, page.bar_height = 6;
+    page.words.push_back({"WORDS", 20, 20, 250, games::sequence::align::left});
+    const auto lines = [] {
+        std::vector<games::sequence::live_line> out;
+        for (int i = 0; i < 4; ++i)
+            out.push_back({{"LINE " + std::to_string(i), i != 1},
+                           [] { return games::ui::screen_action::none(); }});
+        return out;
+    };
+    session.screens().push(std::make_unique<games::sequence::menu_screen>(page, lines, nullptr));
+    std::vector<std::uint64_t> hashes;
+    const auto keep = [&] {
+        session.draw();
+        const auto f = session.renderer().snapshot();
+        std::uint64_t h = 1469598103934665603ull;
+        const auto add = [&](std::uint64_t v) { h = (h ^ v) * 1099511628211ull; };
+        add(static_cast<std::uint64_t>(f.width)), add(static_cast<std::uint64_t>(f.height));
+        for (const auto p : f.pixels)
+            add(p);
+        hashes.push_back(h);
+    };
+    using starspeed::input::input_event;
+    session.tick();
+    keep();
+    for (int i = 0; i < 3; ++i) {
+        session.tap("key:down");
+        session.tick();
+        keep();
+    }
+    const auto bar = page.bar_of(2);
+    for (const auto& to : {std::pair{1, 1}, std::pair{bar.x + 4, bar.y + 1}}) {
+        session.feed({input_event::kind::pointer, {}, false, to.first, to.second});
+        session.tick();
+    }
+    keep();
+    std::uint64_t all = 1469598103934665603ull;
+    std::string said;
+    for (const auto h : hashes) {
+        all = (all ^ h) * 1099511628211ull;
+        said += std::to_string(h) + " ";
+    }
+    EXPECT_EQ(all, 2025279389022653748ull) << said;
+}
+
 TEST(menus, the_bar_keys_are_read_and_refused_when_they_would_be_wrong) {
     const auto with = [](const std::string& lines) {
         return R"({"pages": {"main_menu": {"lines": {"step": 30)" + lines +
