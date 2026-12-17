@@ -241,8 +241,8 @@ require("starspeed.arrival").use()
 ```
 
 That registers the scene `home_arrival` and places it at each `arrived` whose `home` is true: `instead` of the docking
-movie where there is one (`replaceable`), else `before` the screen the arrival leads to (the system's page, or a
-cockpit the game's flow names). `use` takes a table, and answers the scene's name:
+movie where there is one (`replaceable`), else `before` the screen the arrival leads to (the system's page, a
+cockpit the game's flow names, or, in a game without `fights`, the arrival's cockpit). `use` takes a table, and answers the scene's name:
 
 | Key | Meaning | Default |
 |---|---|---|
