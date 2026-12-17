@@ -920,6 +920,24 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
         else
             publish(hooks::craft_recalled{type, index});
     };
+    // What the scripts are told of the fight as its step goes: the blows on the ship and the
+    // enemies destroyed. Only where one hears them: the step does none of it otherwise.
+    if (events_ && events_->heard<hooks::ship_hit>())
+        a.on_ship_hit = [this](const screens::combat_screen::ship_blow& blow) {
+            static constexpr std::array<std::string_view, 5> weapons{"bolt", "missile", "ram",
+                                                                     "beam", "ray"};
+            const auto how = static_cast<std::size_t>(blow.how);
+            using result = screens::combat_screen::ship_blow::result;
+            publish(hooks::ship_hit{how < weapons.size() ? weapons[how] : weapons[0], blow.amount,
+                                    blow.what == result::shield   ? "shield"
+                                    : blow.what == result::turned ? "turned"
+                                                                  : "hull",
+                                    blow.broken});
+        };
+    if (events_ && events_->heard<hooks::enemy_destroyed>())
+        a.on_enemy_destroyed = [this](int species, int model, int index) {
+            publish(hooks::enemy_destroyed{species, model, index});
+        };
     a.on_spindrive = [this](const combat::ship_model& ship, int missiles) {
         return plain_spindrive(ship, missiles);
     };
@@ -1022,6 +1040,7 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
         // flow is not done, and it is not told of.)
         a.on_end = {}, a.after_end = {}, a.on_pod = {}, a.after_pod = {}, a.on_outcome = {};
         a.on_destroyed = {}, a.on_docking = {}, a.on_craft = {}, a.adopt_chart = {};
+        a.on_ship_hit = {}, a.on_enemy_destroyed = {};
         a.on_hostilities = {}, a.on_engine_room = {}, a.on_emergency = {}, a.on_drive_trap = {};
         a.take_given = {};
         // (Nor does the drive take the game anywhere with this ship, and nothing is saved from

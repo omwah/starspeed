@@ -412,6 +412,35 @@ struct ship_destroyed {
 struct ship_lost {
     static constexpr auto description() { return describe("ship_lost", event_kind::moment); }
 };
+/// A blow has struck the player's ship in a fight: told by the fight's step once the blow is dealt,
+/// once a blow, in the order the step dealt them.
+struct ship_hit {
+    /// What struck: `"bolt"`, `"missile"`, `"ram"`, `"beam"` or `"ray"` (words that live as long
+    /// as the program).
+    std::string_view weapon = "bolt";
+    int amount = 0; ///< its damage, in the fight's points (a beam on the systems: their points)
+    /// `"hull"` (the ship took it), `"shield"` (the shields did) or `"turned"` (it found nothing
+    /// left to break).
+    std::string_view result = "hull";
+    std::vector<std::string> broken; ///< the systems it broke a working part of, by name
+    static constexpr auto description() {
+        return describe("ship_hit", event_kind::in_fight, field("weapon", &ship_hit::weapon),
+                        field("amount", &ship_hit::amount), field("result", &ship_hit::result),
+                        field("broken", &ship_hit::broken));
+    }
+};
+/// An enemy's ship, or a part of one, has been destroyed in a fight: told by the fight's step, once
+/// each.
+struct enemy_destroyed {
+    species_number species = no_species; ///< whose ship it was
+    int model = 0;                       ///< its model, as the fight numbers it
+    int index = 0;                       ///< the object it was in the cockpit's world
+    static constexpr auto description() {
+        return describe(
+            "enemy_destroyed", event_kind::in_fight, field("species", &enemy_destroyed::species),
+            field("model", &enemy_destroyed::model), field("index", &enemy_destroyed::index));
+    }
+};
 
 /// Every event a script can hear, in the order the documents list them.
 template <class... Events> struct event_list {};
@@ -422,7 +451,7 @@ using all_events =
                screen_closed, game_saved, before_ending, ending_reached, chart_opened, chart_closed,
                journey_chosen, departed, time_passed, meeting, drive_exit, arrived, dock_approach,
                docked, undocked, craft_launched, craft_recalled, cockpit_opened, ship_destroyed,
-               ship_lost>;
+               ship_lost, ship_hit, enemy_destroyed>;
 
 /// The events of the first version of the scripts' interface (`api = 1`); the others are
 /// experimental.

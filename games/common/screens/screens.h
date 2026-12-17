@@ -700,6 +700,19 @@ inline constexpr int charge_rows(int charge, int rise) {
 
 class combat_screen final : public screen {
 public:
+    /// A blow on the player's ship as the fight's step has dealt it, for `assets::on_ship_hit`.
+    struct ship_blow {
+        combat::event::blow how = combat::event::blow::bolt; ///< what struck
+        /// Its damage in the fight's points; for a beam that drains the ship's systems with no
+        /// blow on its hull, the points of the systems it cost.
+        int amount = 0;
+        /// The shields took it (nothing of the ship was touched), the ship took it, or it got
+        /// past the shields to systems that had nothing left to break (and wore no hull).
+        enum class result { hull, shield, turned } what = result::hull;
+        /// The ship's systems (its bays, by their names) with a part that worked before the blow
+        /// and does not after it (a ram's broken panel too), in the order of the bays.
+        std::vector<std::string> broken;
+    };
     std::string_view name() const override { return practice_ ? "practice_fight" : "cockpit"; }
     /// Makes this a practice fight (from the menu): Escape leaves it, and the cockpit's chart,
     /// status page and probe are not there.
@@ -1031,6 +1044,11 @@ public:
         /// Told of a craft (or missile) launched (`launched`) or a recalled one back in its bay:
         /// its kind and its object in the fight.
         std::function<void(bool launched, int type, int index)> on_craft;
+        /// Told of each blow on the player's ship, once it is dealt, and of each enemy ship (or
+        /// part of one) destroyed: its species, model and object in the fight. Only given where a
+        /// script hears them: without them the step does nothing of the kind.
+        std::function<void(const ship_blow&)> on_ship_hit;
+        std::function<void(int species, int model, int index)> on_enemy_destroyed;
         /// Where everything of the cockpit is, and the space it is drawn in (its pictures are that
         /// size).
         cockpit_layout layout = original_cockpit_layout();

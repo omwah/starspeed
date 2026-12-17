@@ -295,7 +295,7 @@ TEST_F(lua_mods, hear_every_event_with_what_it_tells) {
                               "departed", "time_passed", "meeting", "drive_exit", "arrived",
                               "dock_approach", "docked", "undocked", "craft_launched",
                               "craft_recalled", "cockpit_opened", "ship_destroyed",
-                              "ship_lost"} do show(name) end)");
+                              "ship_lost", "ship_hit", "enemy_destroyed"} do show(name) end)");
     ASSERT_TRUE(loaded) << loaded.error().message;
     publish(hooks::game_started{2});
     publish(hooks::game_loaded{});
@@ -334,6 +334,8 @@ TEST_F(lua_mods, hear_every_event_with_what_it_tells) {
     publish(hooks::cockpit_opened{4, true});
     publish(hooks::ship_destroyed{3});
     publish(hooks::ship_lost{});
+    publish(hooks::ship_hit{"ram", 40, "hull", {"drive", "guns"}});
+    publish(hooks::enemy_destroyed{3, 0x102, 9});
     EXPECT_EQ(log_, (std::vector<std::string>{
                         "m: game_started\tcluster=2",
                         "m: game_loaded\t",
@@ -373,6 +375,8 @@ TEST_F(lua_mods, hear_every_event_with_what_it_tells) {
                         "m: cockpit_opened\tquiet=true system=4",
                         "m: ship_destroyed\tspecies=3",
                         "m: ship_lost\t",
+                        "m: ship_hit\tamount=40 broken=drive,guns result=hull weapon=ram",
+                        "m: enemy_destroyed\tindex=9 model=258 species=3",
                     }));
     // (Every event the scripts hear was told, with every field its description names.)
     std::set<std::string> told;

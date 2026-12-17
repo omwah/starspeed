@@ -59,6 +59,7 @@ target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_dro
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_story_test.cpp) # its story: the days, the tide, the oath, the Log and three play-throughs
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_events_test.cpp) # the events a script hears in it, and what it asks for
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_moments_test.cpp) # the game's moments a script hears in it, in order, and not on a load
+target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_fight_events_test.cpp) # what a script hears of a fight as its step goes: the blows and the enemies destroyed, the fight the same
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_items_test.cpp) # what its items do: pods mine, craft and buoys launch, plating takes the hits
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_pacing_test.cpp) # how long its fights last, flown with the keys
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_pace_test.cpp) # the one number that makes its fights faster, and nothing passing through anything at the highest of it
@@ -166,7 +167,7 @@ target_link_libraries(starspeed_asset_tests PRIVATE starspeed::game_animation st
 starspeed_copy_runtime_dlls(starspeed_asset_tests)
 gtest_discover_tests(starspeed_asset_tests DISCOVERY_MODE PRE_TEST)
 
-add_executable(starspeed_slice_tests original_names_environment.cpp assets/slice_test.cpp assets/hyperspeed_slice_test.cpp assets/shipped_data_test.cpp assets/flight_controls_slice_test.cpp assets/walk_test.cpp assets/host_test.cpp assets/fight_pins_test.cpp)
+add_executable(starspeed_slice_tests original_names_environment.cpp assets/slice_test.cpp assets/hyperspeed_slice_test.cpp assets/shipped_data_test.cpp assets/flight_controls_slice_test.cpp assets/walk_test.cpp assets/host_test.cpp assets/fight_pins_test.cpp assets/fight_events_test.cpp)
 target_link_libraries(starspeed_slice_tests PRIVATE starspeed::game_host starspeed::game_modules starspeed::game_combat starspeed::game_space3d starspeed::import starspeed::game_trade starspeed::game_campaign starspeed::game_originals starspeed::game_lightspeed starspeed::game_hyperspeed starspeed::game_sound_data starspeed::ext starspeed::vfs starspeed::formats GTest::gtest_main)
 target_compile_definitions(starspeed_slice_tests PRIVATE STARSPEED_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
 target_include_directories(starspeed_slice_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})

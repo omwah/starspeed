@@ -22,6 +22,41 @@
 namespace starspeed::games::screens {
 
 namespace {
+/// Which sockets of the ship work, bay by bay: what a blow told to the scripts is weighed against.
+std::vector<std::vector<bool>> working_sockets(const combat::ship_model& ship) {
+    std::vector<std::vector<bool>> out(static_cast<std::size_t>(ship.bay_count()));
+    for (int bay = 0; bay < ship.bay_count(); ++bay)
+        for (int socket = 0; socket < ship.socket_count(bay); ++socket)
+            out[static_cast<std::size_t>(bay)].push_back(ship.is_working(bay, socket));
+    return out;
+}
+/// The names of the bays with a socket that worked `before` and does not now (a bay with no name
+/// is told by its number).
+std::vector<std::string> broken_bays(const combat::ship_model& ship,
+                                     const std::vector<std::vector<bool>>& before,
+                                     std::span<const std::string> names) {
+    std::vector<std::string> out;
+    const auto* const declared = ship.declared();
+    for (int bay = 0; bay < ship.bay_count() && bay < static_cast<int>(before.size()); ++bay) {
+        const auto& was = before[static_cast<std::size_t>(bay)];
+        bool broke = false;
+        for (int socket = 0;
+             socket < ship.socket_count(bay) && socket < static_cast<int>(was.size()) && !broke;
+             ++socket)
+            broke = was[static_cast<std::size_t>(socket)] && !ship.is_working(bay, socket);
+        if (!broke)
+            continue;
+        const auto at = static_cast<std::size_t>(bay);
+        std::string name;
+        if (declared && declared->layout && at < declared->layout->bays.size())
+            name = declared->layout->bays[at].name;
+        else if (!declared && at < names.size())
+            name = names[at];
+        out.push_back(name.empty() ? std::to_string(bay) : std::move(name));
+    }
+    return out;
+}
+
 // A ram or a beam on the ship shakes the screen for this many ticks.
 constexpr int shake_ticks = 0x1e;
 // Running into something shakes it for fewer.
@@ -1424,10 +1459,51 @@ void combat_screen::frame() {
     const bool strikes_shake = blows_shake && assets_.world_numbers.hit_shake > 0 &&
                                assets_.world_numbers.hit_effects != 0;
     std::size_t blows_seen = 0;
+    // The blow on the ship being dealt, for the scripts that hear of them (none is kept where none
+    // does): a blow is its `player_struck` with the `player_hit` that follows it (and a ram's
+    // `rammed` after that), or a beam's `systems_hit` alone. It is told as the next event that is
+    // no part of it comes, or after the last.
+    struct blow_dealt {
+        ship_blow told;
+        std::vector<std::vector<bool>> working; ///< the ship's sockets before it
+        bool reached = false;                   ///< it came to the ship's systems
+        bool harmless = false; ///< there they found nothing left to break, and wore no hull
+        bool drained = false;  ///< begun at the systems (no blow before it): told by their points
+    };
+    std::optional<blow_dealt> blow;
+    const auto begin_blow = [&](combat::event::blow how, int amount, bool shielded) {
+        blow.emplace();
+        blow->told.how = how, blow->told.amount = amount;
+        blow->told.what = shielded ? ship_blow::result::shield : ship_blow::result::hull;
+        blow->working = working_sockets(*ship_);
+    };
+    const auto tell_blow = [&] {
+        if (!blow)
+            return;
+        auto dealt = std::move(*blow);
+        blow.reset();
+        dealt.told.broken = broken_bays(*ship_, dealt.working, assets_.system_names);
+        if (dealt.reached && dealt.harmless && dealt.told.broken.empty())
+            dealt.told.what = ship_blow::result::turned;
+        assets_.on_ship_hit(dealt.told);
+    };
     const auto events = sim_->events();
     for (std::size_t at = 0; at < events.size() && !(hull_gone() && !pod_away()); ++at) {
         const auto& e = events[at];
+        if (blow && !(e.what == combat::event::kind::player_hit && !blow->reached) &&
+            !(e.what == combat::event::kind::rammed && blow->reached))
+            tell_blow();
         switch (e.what) {
+        case combat::event::kind::player_struck:
+            if (assets_.on_ship_hit)
+                begin_blow(static_cast<combat::event::blow>(e.other & 0xFF), e.value,
+                           (e.other & combat::event::shielded) != 0);
+            break;
+        case combat::event::kind::ship_destroyed:
+            // (An enemy's ship or part of one; a craft of the player's or a missile is no enemy.)
+            if (assets_.on_enemy_destroyed && e.species > 1)
+                assets_.on_enemy_destroyed(e.species, e.other, e.value);
+            break;
         case combat::event::kind::impact: {
             const auto blows = sim_->impacts();
             take_impact(e.value, blows_seen < blows.size() ? &blows[blows_seen] : nullptr);
@@ -1515,6 +1591,12 @@ void combat_screen::frame() {
             break;
         case combat::event::kind::systems_hit:
         case combat::event::kind::player_hit:
+            // (A beam on the systems is a blow of its own; so is a hit with no blow before it.
+            // Either is told by the points of the systems it cost.)
+            if (assets_.on_ship_hit && !blow) {
+                begin_blow(combat::event::blow::beam, 0, false);
+                blow->drained = true;
+            }
             // Heard and felt from the ship and its turret.
             if (sim_->viewpoint() < 2) {
                 const bool of_ram =
@@ -1540,8 +1622,16 @@ void combat_screen::frame() {
                                      ? assets_.systems_hit(*ship_, by, effect, amount, rng_)
                                      : ship_->hit(effect, amount, rng_);
                 sim_->absorb(amount - left);
-                if (hulled && hulled_ship()->hull < hull_before)
+                const bool worn = hulled && hulled_ship()->hull < hull_before;
+                if (worn)
                     tell_of_the_hull();
+                if (blow) {
+                    if (blow->drained)
+                        blow->told.amount = amount;
+                    blow->reached = true;
+                    blow->harmless = effect == combat::hit_effect::breaks && amount > 0 &&
+                                     left >= amount && !worn;
+                }
             }
             system_name_clock_ = 3 * timing.rate;
             break;
@@ -1584,6 +1674,7 @@ void combat_screen::frame() {
             break;
         }
     }
+    tell_blow();
     show_strikes();
     sim_->clear_events();
     sim_->clear_impacts();

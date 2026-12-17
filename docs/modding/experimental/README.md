@@ -230,6 +230,8 @@ nothing else of the screens it makes (a cockpit a load opens tells no `cockpit_o
 | `cockpit_opened` | `system`, `quiet`: no fight is on in it as it opens | notice: as a cockpit comes on display that is not in the drive (the drive's rush, a warning or a meeting held in the drive is not one; nor is a practice fight) |
 | `ship_destroyed` | `species`: whose ships were in the cockpit (0: none) | moment: the breaking-up has been seen out, before the page that follows (which forgets the game) |
 | `ship_lost` | | moment: the escape pod is home, before the screen its arrival leads to is made |
+| `ship_hit` | `weapon`: what struck (`bolt`, `missile`, `ram`, `beam` or `ray`), `amount`: its damage in the fight's points (a beam that drains the ship's systems with no blow on it: the points of the systems it cost), `result`: `shield` (the shields took it; nothing of the ship was touched), `hull` (the ship took it: its damage counts toward the next part broken, or broke parts, or wore the hull) or `turned` (it got past the shields to systems that had nothing left to break, and wore no hull), `broken`: the names of the ship's systems (its bays) with a part that worked before the blow and does not after it, in their order | told as a fight's step deals a blow on the player's ship, once it is dealt (see below) |
+| `enemy_destroyed` | `species`: whose ship it was, `model`: its model as the fight numbers it (the object's number in the low byte, the model's file in the high byte, as a species' script reads `model`), `index`: the object it was in the cockpit's world | told as a fight's step destroys an enemy's ship, or a part of one drawn on its own (not one that leaves, nor a craft or missile of the player's; see below) |
 
 Each is told once where it happens, on the tick, and in this order on a journey taken from the chart (the
 `screen_opened` and `screen_closed` of the screens on the way are told too):
@@ -253,6 +255,20 @@ one left in the escape pod tells `fight_ended` (`lost`), then `ship_lost` as the
 What a handler may do is as above: `meeting` with `attacks`, and anything told while a fight is on (a craft launched in
 a battle, the chart over a fight's cockpit), may not draw random numbers, and what its handlers ask for waits until the
 fight is over.
+
+### In a fight
+
+`ship_hit` and `enemy_destroyed` are told by the fight's step, as the cockpit deals what the fight's tick did. Their
+handlers observe: they may write variables and the store and emit, `random` and `random15` raise an error there (not
+caught, it switches the script off, as any error of a handler does), and what they ask for waits until the fight is
+over. (A blow with no fight on, such as running into a station's hull in a quiet cockpit, is told too, and its
+handlers draw no number either; what they ask for is opened over the cockpit as any request is.) A fight goes the same, tick by tick, whether a script hears them or not;
+where none does, the step does nothing for them. Within a tick they are told in the order the tick dealt what they
+tell, one after another with `craft_recalled` (a craft back in its bay) and the docking places' events: a blow is told
+once it has been dealt in full (a ram's broken panel with it), before what the tick dealt after it; an enemy
+destroyed as the step comes to it. `craft_launched` is told as the launch key is dealt, before the tick's step. Each is
+told once. What the tick dealt after a blow that leaves the ship broken up is not told (the ship's end is), and none
+is told in a practice fight, which leaves nothing in the game, nor on a load.
 
 ## Game data
 
