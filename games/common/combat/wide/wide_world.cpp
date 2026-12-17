@@ -654,25 +654,26 @@ vec wide_world::eye_at(int index) const {
 }
 
 /// Where the view of `index` is from: the free eye's place, if it is the view of this body, else
-/// the window's place, for the ship, while it has a window.
+/// the window's place, for the body whose view looks out of the window.
 vec wide_world::view_eye_at(int index) const {
     if (view_is_free(index))
         return camera->at;
-    if (index != 0 || !window)
+    if (!window || window->viewer != index)
         return eye_at(index);
-    const auto& o = bodies[0];
+    const auto& o = bodies[static_cast<std::size_t>(index)];
     const auto off = rotate(o.facing, {static_cast<i64>(window->offset[0]) * 256,
                                        static_cast<i64>(window->offset[1]) * 256,
                                        static_cast<i64>(window->offset[2]) * 256});
     return held_in_world(plus(widen(o.at), off));
 }
 
-/// The attitude of the view of `index`: the ship's, turned by the window's yaw and then its pitch.
+/// The attitude of the view of `index`: the body's, turned by the window's yaw and then its pitch
+/// where the body's view looks out of the window.
 mat wide_world::view_facing(int index) const {
     if (view_is_free(index))
         return camera->facing;
     const auto& o = bodies[static_cast<std::size_t>(index)];
-    if (index != 0 || !window)
+    if (!window || window->viewer != index)
         return o.facing;
     return multiply(o.facing, from_angles(static_cast<angle>(window->yaw) << 16,
                                           static_cast<angle>(window->pitch) << 16, 0));

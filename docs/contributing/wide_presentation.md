@@ -77,6 +77,17 @@ place):
 | `draw_target_model_into`, `settle_view` | `shown_target_wide`: `show_target_wide`, on a copy until the frame has settled |
 | `situation` | `situation_wide` |
 
+The drawing itself is not the screen's: `look_out_wide`, `draw_sky_wide`, `draw_objects_wide_into` and
+`radar_marks` keep what is the screen's (which look is settled, where the dust was last moved, the mesh
+layer, the chosen target) and hand the rest to `wide_view_painter` (`games/common/screens/wide_view_painter.h`),
+which draws any `wide_fight` from the eye of any body: the sky and the dust, the bodies from the model
+catalogue at the high byte of their model number, the shields as their boxes, the scenery's and the sky's
+meshes, the beams, the ray and the glare, and the radar's marks. It changes nothing of the world but what a
+look counts down, so a world whose bodies are placed by hand, which no fight runs, is drawn by the same code
+(`tests/unit/wide_view_painter_test.cpp`, which also pins the cockpit's pictures as they were drawn before
+the painter was taken out). A window (`wide::view_window`) moves the view of its `viewer` alone: the ship's
+(0) in a fight, any body's elsewhere.
+
 What only needed a number the interface gives (`view_sound`, `engine_sound`, `streak_percent`,
 `move_stars`, the target's hull) reads it from `sim_` for both worlds.
 

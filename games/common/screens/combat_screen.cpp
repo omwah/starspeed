@@ -128,7 +128,7 @@ combat_screen::combat_screen(assets a, core::shared_rng chance)
     : assets_(std::move(a)), rng_(std::move(chance)), sim_(fight_of(assets_, &rng_)),
       painter_(present::make_painter(assets_.player.presentation, *assets_.player.trig)),
       target_painter_(present::make_painter(assets_.player.presentation, *assets_.player.trig)),
-      compositor_(assets_.layout, assets_.cockpit != nullptr) {
+      compositor_(assets_.layout, assets_.cockpit != nullptr), wide_view_(*painter_, compositor_) {
     armed_ = static_cast<bool>(assets_.on_hostilities);
     blow_view_.set_effects(assets_.effects);
     blow_view_.set_art(assets_.sprites);
@@ -173,6 +173,7 @@ combat_screen::combat_screen(assets a, core::shared_rng chance)
     stars_.set_size(assets_.layout.stars);
     missile_stars_.set_size(assets_.layout.stars);
     setup_sky();
+    bind_wide_view();
     radar_.set_field(radar_drawing_w(assets_.layout), radar_drawing_h(assets_.layout));
     if (assets_.cockpit) {
         panel_ = assets_.cockpit->pixels;
@@ -1784,16 +1785,7 @@ void combat_screen::draw_sky_original(const flight::attitude& look, flight::dust
 
 // Where the layout gives the sky's and the dust's colours as values, they are put in their entries.
 void combat_screen::apply_sky_colours(render::renderer& r) const {
-    const auto& l = assets_.layout;
-    for (const auto* layer : {&l.sky.colours, &l.dust.colours}) {
-        if (!layer->has_rgb)
-            continue;
-        for (int i = 0; i < layer->count; ++i) {
-            const auto k = static_cast<std::size_t>(i);
-            const content::rgb colour{layer->rgb[k][0], layer->rgb[k][1], layer->rgb[k][2]};
-            r.set_palette(layer->entries[k], std::span<const content::rgb>(&colour, 1));
-        }
-    }
+    wide_view_.apply_sky_colours(r);
 }
 
 bool combat_screen::is_enemy_ship(const combat::sim_object& o) const {

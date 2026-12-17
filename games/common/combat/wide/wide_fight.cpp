@@ -210,7 +210,7 @@ wide_fight::in_view(const std::array<std::int32_t, 3>& ship_axes) const {
         return {static_cast<std::int32_t>(v.x), static_cast<std::int32_t>(v.y),
                 static_cast<std::int32_t>(v.z)};
     }
-    if (!w_.window)
+    if (!w_.window || w_.window->viewer != 0)
         return ship_axes;
     const auto turn = wide::from_angles(static_cast<wide::angle>(w_.window->yaw) << 16,
                                         static_cast<wide::angle>(w_.window->pitch) << 16, 0);

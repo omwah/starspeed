@@ -44,6 +44,7 @@
 #include "games/common/screens/trade_extras.h"
 #include "games/common/screens/trade_lines.h"
 #include "games/common/screens/view_banner.h"
+#include "games/common/screens/wide_view_painter.h"
 #include "games/common/supply/screen_words.h"
 #include "games/common/survey/survey.h"
 #include "games/common/trade/trade.h"
@@ -883,68 +884,15 @@ public:
         /// What a dial of the source `ebb_days` reads (the game's clock): asked every frame. Null:
         /// the day 0 and no warning.
         std::function<clock_reading()> clock;
-        /// The bodies of a system as bodies of the fight's space, in the order they are placed
-        /// (the world, its still mesh, the sun): each by its mesh in the set `set`, its size in
-        /// whole units, its place in fine units from where the ship starts, its attitude (Q30,
-        /// rows the world's axes, columns right, nose, up), how long a turn takes (0: none),
-        /// whether ships are kept out of it, and the way its light comes from (world axes, used
-        /// unless `eye_lit`). `list_radius` is the mesh's radius in model units. The fight must
-        /// allow them (`scenery_bodies`) or they are not placed.
-        struct scenery_bodies_look {
-            struct item {
-                int mesh = 0, list_radius = 100;
-                std::int32_t radius = 0;
-                std::array<std::int32_t, 3> at{};
-                std::array<std::int32_t, 9> facing{};
-                int turn_seconds = 0;
-                std::int32_t mass = 0; ///< what it weighs for gravity (mass units; 0: nothing)
-                /// Its mark on the radar where the radar marks bodies: 0 none, 1 a dot, 2 the blip
-                /// of a ship; in `radar_colour` (a colour of the palette; -1: the radar's own).
-                int radar = 0, radar_colour = -1;
-                bool solid = true, eye_lit = true;
-                std::array<double, 3> light{0, 0, 1};
-                /// Its hit boxes in the model's frame (empty: a sphere of its radius), and the
-                /// place on it where the ship can dock (the terms are `dock_spec`'s).
-                std::vector<combat::hit_box> hull;
-                int hull_unit = 1; ///< each number of `hull` is this many units
-                struct dock_item {
-                    std::array<int, 3> at{}, turn{};
-                    int tolerance = 20, approach = 80, speed = 2, lined = 2048, hold = 15;
-                    std::string
-                        docked; ///< what the console says on docking here (empty: the usual)
-                };
-                std::optional<dock_item> dock;
-                /// What the scripts call it: `sys.world`, `sys.world_still`, `sys.second` or
-                /// `sys.sun` (told only, as its docking place is used).
-                std::string id;
-            };
-            std::string set;
-            std::vector<item> items;
-        } scenery_bodies;
+        /// The bodies of a system as bodies of the fight's space (see `wide_scenery_bodies`). The
+        /// fight must allow them (`scenery_bodies`) or they are not placed.
+        using scenery_bodies_look = wide_scenery_bodies;
+        scenery_bodies_look scenery_bodies;
         /// The world and the sun of the system at their true size and distance, as bodies of the
-        /// fight's sky (`sky_bodies` of the fight's numbers must allow them, else they are not
-        /// placed and the bodies are as without): each by its mesh in the set `scenery_bodies.set`,
-        /// its size and place in whole units (the place from where the ship starts), its attitude
-        /// (as `scenery_bodies` has it), how long a turn takes (0: none), the way its light comes
-        /// from (unless `eye_lit`), what it weighs for gravity (`mass` times 2^`mass_shift`) and
-        /// the colour of its dot on the radar (a colour of the palette; -1: the radar's own). They
-        /// are drawn by their direction and angular size from the eye, in the ships' own pass,
-        /// behind everything.
-        struct scenery_sky_look {
-            struct item {
-                int mesh = 0, list_radius = 100;
-                std::int64_t radius = 0;
-                std::array<std::int64_t, 3> at{};
-                std::array<std::int32_t, 9> facing{};
-                int turn_seconds = 0;
-                std::uint64_t mass = 0;
-                int mass_shift = 0, radar_colour = -1;
-                bool radar = true; ///< marked on the radar where it marks bodies
-                bool eye_lit = true;
-                std::array<double, 3> light{0, 0, 1};
-            };
-            std::vector<item> items;
-        } scenery_sky;
+        /// fight's sky (see `wide_sky_bodies`; `sky_bodies` of the fight's numbers must allow
+        /// them).
+        using scenery_sky_look = wide_sky_bodies;
+        scenery_sky_look scenery_sky;
         /// Whether a probe launched now costs no item: the system's probe is out already (the
         /// game's say). Without it a launch spends one of the probe item, if the game counts them.
         std::function<bool()> probe_free;
@@ -1409,11 +1357,15 @@ public:
                                                     std::int32_t part = render_clock::one) const;
     /// The stars and the specks of dust of the last view whose sky was drawn, as they were placed
     /// (for tests).
-    const std::vector<flight::sky::mark>& drawn_stars() const { return sky_marks_; }
-    const std::vector<flight::dust::speck>& drawn_dust() const { return dust_specks_; }
+    const std::vector<flight::sky::mark>& drawn_stars() const {
+        return sim_->wide() ? wide_view_.drawn_stars() : sky_marks_;
+    }
+    const std::vector<flight::dust::speck>& drawn_dust() const {
+        return sim_->wide() ? wide_view_.drawn_dust() : dust_specks_;
+    }
     /// What the last view of a wide fight drew (the bodies, the sky and the scenery), each as it
     /// was placed and turned (for tests).
-    const std::vector<seen_wide>& drawn_things() const { return drawn_things_; }
+    const std::vector<seen_wide>& drawn_things() const { return wide_view_.drawn_things(); }
     /// Where body `index` is drawn in the next picture drawn with `ctx`, whatever the view: under
     /// a page (the screen not updated in the game's last tick) too.
     std::optional<combat::wide::vec> drawn_in_picture(int index, const screen_context& ctx) const;
@@ -1794,9 +1746,10 @@ private:
     bool sky_on() const { return sky_.size() > 0; }
     flight::sky sky_;
     flight::dust dust_, missile_dust_; ///< the specks round the ship and round the craft flown
+    /// The stars and the specks the last view of a fight of the original games placed (a wide
+    /// fight's are the painter's: `wide_view_`).
     std::vector<flight::sky::mark> sky_marks_;
     std::vector<flight::dust::speck> dust_specks_;
-    std::vector<seen_wide> drawn_things_;
     std::array<std::uint8_t, layer_colours::most> sky_entries_{}, dust_entries_{};
     int sky_entry_count_ = 0, dust_entry_count_ = 0;
     int dust_eye_ = -1;            ///< whose movement the dust last followed
@@ -1874,6 +1827,8 @@ private:
     // The twins of what reads the original games' world, for a fight in the wide one (in
     // `combat_screen_wide.cpp`).
     controls::flight_situation situation_wide() const;
+    /// Gives the wide view's painter what it draws the fight with.
+    void bind_wide_view();
     void steer_wide();
     void move_flown_wide();
     /// `trail_of` over `trail_per` is how many frames' length the dust's trails have of the move.
@@ -1947,11 +1902,11 @@ private:
     /// The place in the fight's sky of each of `assets_.scenery_sky.items` (-1: not placed).
     std::vector<int> sky_index_;
     void place_scenery_bodies();
-    void draw_scenery_body(const seen_wide& item, const flight::matrix& camera);
-    void draw_sky_body(const seen_wide& item, const flight::matrix& camera);
     present::view3d target_view_; ///< how the chosen target is looked at in the display
     std::unique_ptr<present::model_painter> target_painter_;
     cockpit_compositor compositor_; ///< puts the cockpit's picture together
+    /// Draws the view of a wide fight (with `painter_` and `compositor_`).
+    wide_view_painter wide_view_;
     int thrust_needle_ = 0; ///< what the thrusters' dial shows: it rises with the use, eases back
     clock_reading clock_now() const { return assets_.clock ? assets_.clock() : clock_reading{}; }
     std::vector<int> bar_values_;   ///< what the panel's bars read this frame (kept to reuse)

@@ -249,16 +249,34 @@ public:
     bool view(const json& one, std::size_t index, cinematic_layout& l) {
         const std::string where = "views[" + std::to_string(index) + "]";
         cinematic_view v;
-        if (!in_.keys(one,
-                      {"id", "label", "at", "look_at", "frame", "roll", "fov", "for", "mode",
-                       "motion", "shake", "cycle", "auto", "avoid_hulls"},
-                      where) ||
-            !id(one, v.id, where) || !label(one, v.label, where))
+        if (!view_named(one, v, where))
             return false;
         for (std::size_t before = 0; before < l.views.size(); ++before)
             if (l.views[before].id == v.id)
                 return in_.fail(where, "'id' \"" + v.id + "\" is given twice (views[" +
                                            std::to_string(before) + "] has it)");
+        if (!view_rest(one, v, where))
+            return false;
+        l.views.push_back(std::move(v));
+        return true;
+    }
+
+    /// Reads a view alone (see `read_cinematic_view`).
+    bool view_alone(const json& one, cinematic_view& v, const std::string& where) {
+        return view_named(one, v, where) && view_rest(one, v, where);
+    }
+
+    /// Reads a view's keys, its `id` and its `label`.
+    bool view_named(const json& one, cinematic_view& v, const std::string& where) {
+        return in_.keys(one,
+                        {"id", "label", "at", "look_at", "frame", "roll", "fov", "for", "mode",
+                         "motion", "shake", "cycle", "auto", "avoid_hulls"},
+                        where) &&
+               id(one, v.id, where) && label(one, v.label, where);
+    }
+
+    /// Reads the rest of a view: where its camera is and how it moves, and when it is shown.
+    bool view_rest(const json& one, cinematic_view& v, const std::string& where) {
         if (!point(one, "at", v.at, where, true) || !point(one, "look_at", v.look_at, where) ||
             !choice(one, "frame", std::span<const std::string_view>(screens::cinematic_frame_names),
                     v.frame, where) ||
@@ -272,7 +290,6 @@ public:
             !in_.flag(one, "cycle", v.cycle, where) || !triggers(one, v, where) ||
             !in_.flag(one, "avoid_hulls", v.avoid_hulls, where))
             return false;
-        l.views.push_back(std::move(v));
         return true;
     }
 
@@ -394,6 +411,15 @@ core::result<screens::cinematic_layout> read_cinematic_layout(std::string_view t
                           file + ": gives no view and no free camera: list at least one in "
                                  "'views', or allow the free camera ('free')");
     return l;
+}
+
+core::result<screens::cinematic_view>
+read_cinematic_view(const nlohmann::json& one, const std::string& file, const std::string& where) {
+    record_reader r(file);
+    cinematic_view v;
+    if (!r.view_alone(one, v, where))
+        return std::unexpected(r.in().error());
+    return v;
 }
 
 core::result<void> check_cinematic_game(const screens::cinematic_layout& layout,

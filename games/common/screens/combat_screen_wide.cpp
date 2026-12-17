@@ -16,9 +16,11 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <span>
+#include <utility>
 
 namespace starspeed::games::screens {
 
@@ -42,6 +44,25 @@ int species_number_of(const combat_screen::assets& a) {
     return a.species ? a.species->number() : -1;
 }
 } // namespace
+
+/// The painter draws the fight with the player's ships (models whose high byte is 0) and the met
+/// species' fleet (1), the struck shields as the species' boxes, and the system's bodies where
+/// they were placed.
+void combat_screen::bind_wide_view() {
+    wide_view_assets view;
+    view.catalogs = {assets_.player.models.get(), assets_.enemy.get()};
+    view.shield_box = assets_.shield_box.get();
+    view.boxes = assets_.boxes.get();
+    view.box_species = assets_.species ? assets_.species->number() : 0;
+    view.layout = &assets_.layout;
+    view.presentation = assets_.player.presentation;
+    view.scenery_bodies = &assets_.scenery_bodies;
+    view.scenery_sky = &assets_.scenery_sky;
+    view.scenery_index = &scenery_index_;
+    view.sky_index = &sky_index_;
+    view.bursts = &burst_view_;
+    wide_view_.set_assets(std::move(view));
+}
 
 /// What the controls need to know of what is flown, from the wide world's body.
 controls::flight_situation combat_screen::situation_wide() const {
@@ -182,48 +203,13 @@ void combat_screen::move_dust_wide(bool glide, int trail_of, int trail_per) {
 void combat_screen::draw_sky_wide(const flight::attitude& look, flight::dust& dust, int left,
                                   int top, int w, int h, int focal) {
     const int eye = &look == &missile_attitude_ ? sim_->viewpoint() : 0;
-    const auto camera = sim_->wide()->view_projection(eye);
-    const auto& l = assets_.layout;
-    if (sky_on()) {
-        sky_marks_.clear();
-        // (Out of a window the lines are drawn from the way the ship goes as that window sees
-        // it: a window that looks astern has the stars stream toward its middle. So does a free
-        // eye, outside the body it is the view of. Without either the lines run from the point
-        // below, as they always did.)
-        std::optional<flight::sky::streak> going;
-        if (sim_->wide()->view_is_moved(eye)) {
-            const auto& world = sim_->wide()->world_ref();
-            const auto& body = world.bodies[static_cast<std::size_t>(eye)];
-            auto way = l.sky.streak_from_motion
-                           ? world.velocity_of(body)
-                           : combat::wide::vec{body.facing[1], body.facing[4], body.facing[7]};
-            going = flight::sky::streak{way.x, way.y, way.z,
-                                        std::max(0, streak_percent()) * l.sky.stretch};
-        }
-        // (Placed to the nearest unit of their finer places, so that as the view turns they move a
-        // unit at a time with the meshes, on every path: see `flight::sky::project`.)
-        sky_.project(camera, focal, sky_marks_, going ? &*going : nullptr, l.square_models, true);
-        // (The streaks run away from the point the body really goes toward, whatever pushes it: its
-        // nose, its drift, gravity and recoil. Still, or going backward, it is the middle.)
-        int from_x = 0, from_y = 0;
-        if (l.sky.streak_from_motion) {
-            const auto& world = sim_->wide()->world_ref();
-            const auto v = world.velocity_of(world.bodies[static_cast<std::size_t>(eye)]);
-            const auto far = [](std::int32_t n) {
-                return static_cast<std::int32_t>(
-                    std::clamp<std::int64_t>(n * 256ll, -1 << 30, 1 << 30));
-            };
-            const auto heads = flight::project_point_wide(camera, far(v.x), far(v.y), far(v.z), 0,
-                                                          0, focal, l.square_models);
-            if (heads.in_front)
-                from_x = std::clamp<int>(heads.x, -w, w), from_y = std::clamp<int>(heads.y, -h, h);
-        }
-        compositor_.sky_stars(sky_marks_, std::span(sky_entries_).first(sky_entry_count_), left,
-                              top, w, h, std::max(0, streak_percent()) * l.sky.stretch, from_x,
-                              from_y);
-    }
-    if (dust.size() > 0) {
-        dust_specks_.clear();
+    wide_sky_layers layers;
+    layers.sky = &sky_;
+    layers.dust = &dust;
+    layers.sky_colours = std::span(sky_entries_).first(sky_entry_count_);
+    layers.dust_colours = std::span(dust_entries_).first(dust_entry_count_);
+    layers.streak_percent = streak_percent();
+    if (dust.size() > 0 && dust_eye_ == eye) {
         // (The specks are moved by the eye's whole units, and by the glide and the drive's pace
         // (`move_dust_wide`). Between the ticks the eye may be drawn where the dust was not last
         // moved to: the specks are seen moved back by what the same rule moves them for the way
@@ -234,24 +220,19 @@ void combat_screen::draw_sky_wide(const flight::attitude& look, flight::dust& du
         // are drawn that much the other way. Each speck is placed to the nearest unit of its finer
         // place, on every path (the GPU's strokes are at the finer place itself). Pure functions of
         // the world's place of the eye: nothing reads them back.)
-        std::array<int, 3> shift{};
-        std::array<std::int32_t, 3> beyond{};
-        if (dust_eye_ == eye) {
-            const auto at = sim_->wide()->world_ref().view_eye_at(eye);
-            const std::array<std::int64_t, 3> now{at.x, at.y, at.z};
-            if (drawing_between_)
-                shift = dust_shift_between(dust_at_, {at.x >> 8, at.y >> 8, at.z >> 8},
-                                           dust_glided_, dust_behind_, dust_pace_);
-            for (std::size_t k = 0; k < 3; ++k) {
-                const std::int64_t d = drawing_between_ ? now[k] - (now[k] >> 8) * 256
-                                                        : now[k] - std::int64_t{dust_at_[k]} * 256;
-                beyond[k] = std::abs(d) <= most_dust_beyond ? static_cast<std::int32_t>(d) : 0;
-            }
+        const auto at = sim_->wide()->world_ref().view_eye_at(eye);
+        const std::array<std::int64_t, 3> now{at.x, at.y, at.z};
+        if (drawing_between_)
+            layers.dust_shift = dust_shift_between(dust_at_, {at.x >> 8, at.y >> 8, at.z >> 8},
+                                                   dust_glided_, dust_behind_, dust_pace_);
+        for (std::size_t k = 0; k < 3; ++k) {
+            const std::int64_t d = drawing_between_ ? now[k] - (now[k] >> 8) * 256
+                                                    : now[k] - std::int64_t{dust_at_[k]} * 256;
+            layers.dust_beyond[k] =
+                std::abs(d) <= most_dust_beyond ? static_cast<std::int32_t>(d) : 0;
         }
-        dust.project(camera, focal, dust_specks_, l.square_models, beyond, shift, true);
-        compositor_.dust_specks(dust_specks_, std::span(dust_entries_).first(dust_entry_count_),
-                                left, top, w, h);
     }
+    wide_view_.draw_sky(*sim_->wide(), eye, layers, left, top, w, h, focal);
 }
 
 /// What the view of `eye` holds in this frame of a wide fight (as `look_out` does for the
@@ -259,26 +240,20 @@ void combat_screen::draw_sky_wide(const flight::attitude& look, flight::dust& du
 combat_screen::view_of_frame combat_screen::look_out_wide(combat::wide_fight& fight,
                                                           const scene_eye& from, bool rays,
                                                           bool advance) {
-    view_of_frame view;
-    view.eye = from.eye;
     // (A picture drawn between the ticks keeps the parts of a unit of every place: the look taken
     // at a frame has whole units, as every picture at a tick has.)
-    view.wide_seen = look_from_wide(fight, from.eye, false,
-                                    {species_number_of(assets_), assets_.traits.view_tipped},
-                                    advance, drawing_between_);
-    const auto camera = fight.view_projection(from.eye);
-    const int max_x = from.window.right - from.window.left,
-              max_y = from.window.bottom - from.window.top;
-    const bool square = assets_.layout.square_models;
-    view.beams = beams_wide(fight, camera, from.eye, max_x, max_y, square);
-    if (fight.ray_struck())
-        // (The glare fills the view, as a ray on the glass: from outside the body struck there is
-        // no glass, and the view shows what it shows of a blow.)
-        view.glare = !fight.eye_is_free(from.eye);
-    else if (const auto ray = fight.ray(); ray && rays)
-        view.ray = ray_shape_wide(
-            fight, camera, from.eye, *ray, max_x, max_y,
-            [this](int n) { return int{rng_.below(static_cast<std::int16_t>(n))}; }, square);
+    const std::function<int(int)> chance = [this](int n) {
+        return int{rng_.below(static_cast<std::int16_t>(n))};
+    };
+    auto seen = wide_view_.look(fight, from.eye, from.window,
+                                {species_number_of(assets_), assets_.traits.view_tipped}, advance,
+                                drawing_between_, rays ? &chance : nullptr);
+    view_of_frame view;
+    view.eye = from.eye;
+    view.wide_seen = std::move(seen.seen);
+    view.beams = std::move(seen.beams);
+    view.glare = seen.glare;
+    view.ray = std::move(seen.ray);
     return view;
 }
 
@@ -357,206 +332,19 @@ void combat_screen::draw_objects_wide_into(std::uint8_t* pixels, int stride, int
             unsettled.ray = view_.ray;
     }
     const view_of_frame& view = settled ? view_ : unsettled;
-    drawn_things_.assign(view.wide_seen.begin(), view.wide_seen.end());
     // (Coming out of the drive, everything is still that much further along the way in.)
     const int back = held_back();
     present::paint_target target{pixels, stride};
     use_mesh_layer(target, true);
-    painter_->begin(scene_view_, target);
-    const auto camera = sim_->wide()->view_projection(eye);
-    for (auto item : view.wide_seen) {
-        if (item.sky) {
-            draw_sky_body(item, camera);
-            continue;
-        }
-        if (item.scenery) {
-            draw_scenery_body(item, camera);
-            continue;
-        }
-        item.y += back;
-        if (item.how == seen_object::as::explosion) {
-            // (A body whose end the pack's effects show as a burst has no models of a blast.)
-            if (burst_view_.covers(item.radius))
-                continue;
-            shrink_explosion_wide(item);
-        }
-        if (item.how == seen_object::as::shield) {
-            if (!assets_.shield_box || !assets_.boxes)
-                continue;
-            for (const auto& box : assets_.boxes->boxes_for(
-                     sim_->at(item.index).model, assets_.species ? assets_.species->number() : 0)) {
-                const auto shape = box_shape(assets_.shield_box->objects[0], box);
-                auto model = present::object_of(*assets_.shield_box, 0);
-                model.original = &shape;
-                model.x = item.x, model.y = item.z, model.z = -item.y;
-                model.part = parts_of(item);
-                model.orientation = item.orientation;
-                model.lit = item.lit, model.plain = plain;
-                painter_->draw(model);
-            }
-            continue;
-        }
-        const formats::model_catalog& catalog =
-            (item.model >> 8) == 1 ? *assets_.enemy : *assets_.player.models;
-        const std::size_t object = item.model & 0x7F;
-        if (object >= catalog.objects.size() || catalog.objects[object].detail.empty())
-            continue;
-        std::array<std::int16_t, 32> animation{};
-        if (item.parts_shown)
-            for (int bit = 0; bit < 8; ++bit)
-                animation[static_cast<std::size_t>(1 + bit)] = (item.light >> bit) & 1;
-        auto model = present::object_of(catalog, object);
-        model.x = item.x, model.y = item.z, model.z = -item.y;
-        model.part = parts_of(item);
-        model.orientation = item.orientation;
-        model.animation = animation;
-        model.lit = item.lit, model.plain = plain;
-        painter_->draw(model);
-    }
-    painter_->end();
-    // The beams go over everything in view, and a ray on what is flown over them.
-    auto* corner = pixels + window.top * stride + window.left;
-    const int max_x = window.right - window.left, max_y = window.bottom - window.top;
-    for (const auto& beam : view.beams)
-        fill_shape(corner, stride, max_x, max_y, beam);
-    if (view.ray)
-        fill_shape(corner, stride, max_x, max_y, *view.ray);
-    if (view.glare)
-        for (int y = 0; y <= max_y; ++y)
-            std::fill_n(corner + y * stride, max_x + 1, assets_.layout.glare_colour);
+    wide_view_.draw_objects(
+        *sim_->wide(), eye, scene_view_, target,
+        {view.wide_seen, view.beams, view.ray ? &*view.ray : nullptr, view.glare}, window, back,
+        plain);
 }
 
-/// A body of scenery as a mesh in the ships' own pass, so that a ship in front of it is in front
-/// and a ship behind it is hidden. Its mesh has a radius of `list_radius` units and is drawn as
-/// large as the body's radius; a body too far for the painter's depths (the far clip is 65,538
-/// units) is drawn as the same picture nearer and smaller (its place and size both scaled by what
-/// brings it within 60,000), which no ship can tell from where it is. It is lit from the way its
-/// pack gives (fixed in the world, so that it keeps its day side as the ship flies round it), or
-/// from the ship.
-void combat_screen::draw_scenery_body(const seen_wide& item, const flight::matrix& camera) {
-    const auto& set = assets_.scenery_bodies;
-    // (A presentation that draws no meshes does not show the bodies.)
-    if (const auto* const drawing = assets_.player.presentation;
-        !drawing || !drawing->draws_meshes())
-        return;
-    std::size_t at = 0;
-    while (at < scenery_index_.size() && scenery_index_[at] != item.index)
-        ++at;
-    if (at >= set.items.size() || at >= scenery_index_.size())
-        return;
-    const auto& body = set.items[at];
-    const present::model_ref mesh{set.set, body.mesh};
-    if (!painter_->has_model(mesh))
-        return;
-    constexpr double reach = 60000.0;
-    const double away =
-        std::sqrt(double(item.x) * item.x + double(item.y) * item.y + double(item.z) * item.z);
-    const double k = std::min(1.0, reach / std::max(1.0, away + item.radius));
-    present::draw_object o;
-    o.model = mesh;
-    if (item.part[0] != 0 || item.part[1] != 0 || item.part[2] != 0) {
-        // (Drawn between the ticks: the place with its parts of a unit, scaled as a whole.)
-        const std::array<double, 3> at{(item.x + item.part[0] / 256.0) * k,
-                                       (item.z + item.part[2] / 256.0) * k,
-                                       -(item.y + item.part[1] / 256.0) * k};
-        std::array<std::int32_t, 3> whole{};
-        for (std::size_t c = 0; c < 3; ++c) {
-            whole[c] = static_cast<std::int32_t>(std::floor(at[c]));
-            o.part[c] = static_cast<float>(at[c] - whole[c]);
-        }
-        o.x = whole[0], o.y = whole[1], o.z = whole[2];
-    } else {
-        o.x = static_cast<std::int32_t>(std::lround(item.x * k));
-        o.y = static_cast<std::int32_t>(std::lround(item.z * k));
-        o.z = -static_cast<std::int32_t>(std::lround(item.y * k));
-    }
-    o.orientation = item.orientation;
-    o.size = static_cast<float>(item.radius * k / std::max(1, body.list_radius));
-    o.light = body.eye_lit ? space3d::vec3{0, 0, 16384} : light_in_camera(body.light, camera);
-    painter_->draw(o);
-}
-
-/// A body of the sky as a mesh behind everything: where and as large as the view gives it (the
-/// same angle as the true body has from the eye, nearer and smaller), lit as the scenery's are.
-void combat_screen::draw_sky_body(const seen_wide& item, const flight::matrix& camera) {
-    const auto& set = assets_.scenery_bodies;
-    const auto& sky = assets_.scenery_sky;
-    if (const auto* const drawing = assets_.player.presentation;
-        !drawing || !drawing->draws_meshes())
-        return;
-    if (item.index < 0 || static_cast<std::size_t>(item.index) >= sky.items.size())
-        return;
-    const auto& body = sky.items[static_cast<std::size_t>(item.index)];
-    const present::model_ref mesh{set.set, body.mesh};
-    if (!painter_->has_model(mesh))
-        return;
-    present::draw_object o;
-    o.model = mesh;
-    o.x = item.x;
-    o.y = item.z;
-    o.z = -item.y;
-    o.orientation = item.orientation;
-    o.size = static_cast<float>(item.radius) / static_cast<float>(std::max(1, body.list_radius));
-    o.light = body.eye_lit ? space3d::vec3{0, 0, 16384} : light_in_camera(body.light, camera);
-    painter_->draw(o);
-}
-
-/// The marks of the radar for a wide fight: every body but the viewer's own, the ship among them
-/// from a craft, at its exact offset from the eye (one beyond the radar's range is not drawn).
-/// Where the radar marks bodies, the system's own are marked too: a body of the scenery (a second
-/// body like a ship's blip, a world or a sun as a dot) and each of the sky, a dot at the rim of the
-/// field in its direction when it is beyond the range, in its own colour.
+/// The marks of the radar for a wide fight seen from `eye` (see `wide_view_painter::radar_marks`).
 std::vector<flight::radar::contact_wide> combat_screen::radar_marks(int eye) const {
-    std::vector<flight::radar::contact_wide> marks;
-    const auto& fight = *sim_->wide();
-    for (int i = eye == 0 ? 1 : 0; i < sim_->count(); ++i) {
-        const auto o = sim_->at(i);
-        if (i == eye || o.state() == 0 || o.category == 7 || o.category == 8 || o.category == 0x80)
-            continue;
-        const auto d = fight.from_eye(eye, i);
-        flight::radar::contact_wide c;
-        c.dx = d[0], c.dy = d[1], c.dz = d[2];
-        c.category = o.category;
-        c.chosen = i == target_;
-        // (With the target mark the target's box is in its colour, and a target past the radar's
-        // range is kept at the rim.)
-        if (c.chosen && assets_.layout.target_mark.shown) {
-            c.box_colour = assets_.layout.target_mark.colour;
-            c.clamp = true;
-        }
-        marks.push_back(c);
-    }
-    if (!radar_.marks_bodies())
-        return marks;
-    const auto& set = assets_.scenery_bodies;
-    for (std::size_t k = 0; k < scenery_index_.size() && k < set.items.size(); ++k) {
-        const auto& item = set.items[k];
-        if (item.radar == 0 || scenery_index_[k] < 0)
-            continue;
-        const auto d = fight.from_eye(eye, scenery_index_[k]);
-        flight::radar::contact_wide c;
-        c.dx = d[0], c.dy = d[1], c.dz = d[2];
-        c.colour = item.radar_colour;
-        // (A second body, in range, is the blip of a ship; out of it, a dot at the rim as the
-        // others.)
-        if (item.radar == 2 && radar_.sees(c))
-            c.category = 5;
-        else
-            c.dot = true, c.clamp = true;
-        marks.push_back(c);
-    }
-    const auto& sky = assets_.scenery_sky;
-    for (std::size_t k = 0; k < sky_index_.size() && k < sky.items.size(); ++k) {
-        if (sky_index_[k] < 0 || !sky.items[k].radar)
-            continue;
-        const auto sight = fight.world_ref().sky_from_eye(eye, sky_index_[k]);
-        flight::radar::contact_wide c;
-        c.dx = sight.offset.x >> 8, c.dy = sight.offset.y >> 8, c.dz = sight.offset.z >> 8;
-        c.colour = sky.items[k].radar_colour;
-        c.dot = true, c.clamp = true;
-        marks.push_back(c);
-    }
-    return marks;
+    return wide_view_.radar_marks(*sim_->wide(), eye, target_, radar_);
 }
 
 void combat_screen::draw_radar_contacts_wide(flight::radar_canvas& canvas, int eye) {

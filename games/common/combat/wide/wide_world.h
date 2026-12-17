@@ -161,10 +161,13 @@ struct sky_sight {
 /// A window the player looks out of, instead of the eye: the eye's place from the ship's centre
 /// along the ship's own axes (whole units, as `eye_offset`), and the way it looks relative to the
 /// ship's nose, a yaw to the right and a pitch up (65536 to a turn). It changes what is drawn and
-/// nothing of the fight: the sights, the guns and the readings keep the ship's own eye.
+/// nothing of the fight: the sights, the guns and the readings keep the ship's own eye. `viewer`
+/// is the body whose view looks out of it (0, the player's ship, in a fight; any body's view may
+/// have one, from that body's centre and turned with it), and no other view is moved by it.
 struct view_window {
     std::array<std::int32_t, 3> offset{};
     std::uint16_t yaw = 0, pitch = 0;
+    int viewer = 0;
     friend bool operator==(const view_window&, const view_window&) = default;
 };
 
@@ -320,8 +323,8 @@ public:
     /// The attitude the view of `index` has: the body's, but the free eye's for the body it is the
     /// view of, and the player's ship turned by the window it looks out of.
     mat view_facing(int index) const;
-    /// The window the ship's view looks out of, if any. A presentation's choice, no part of the
-    /// fight: the hash does not read it.
+    /// The window the view of a body (`view_window::viewer`, the ship's in a fight) looks out of,
+    /// if any. A presentation's choice, no part of the fight: the hash does not read it.
     std::optional<view_window> window;
     /// The place the view of a body looks from, outside every ship, if the presentation has put it
     /// somewhere (it replaces `window` for the viewer it names). No part of the fight: the hash
@@ -337,7 +340,9 @@ public:
     bool view_is_free(int index) const { return camera && camera->viewer == index; }
     /// Whether the view of `index` is from anywhere but the body's own eye: the free eye, or the
     /// window the ship looks out of.
-    bool view_is_moved(int index) const { return view_is_free(index) || (index == 0 && window); }
+    bool view_is_moved(int index) const {
+        return view_is_free(index) || (window && window->viewer == index);
+    }
     /// A free eye at `at` (fine units) for the body `viewer`, looking at the place `look_at` (fine
     /// units), with the roll `roll` about the line of sight (a positive roll lowers the right
     /// side, as a body's). Whole numbers only. A `look_at` that is `at` itself looks along +y.

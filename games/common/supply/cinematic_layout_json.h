@@ -5,6 +5,7 @@
 #include "games/common/screens/cinematic_layout.h"
 
 #include <cstddef>
+#include <nlohmann/json.hpp>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -22,6 +23,13 @@ inline constexpr std::string_view cinematic_layout_path = "layouts/cinematic.jso
 /// views or glows than a game may have, and a file that gives no view and no free camera.
 core::result<screens::cinematic_layout> read_cinematic_layout(std::string_view text,
                                                               const std::string& file);
+
+/// Reads one record of the kind `views` lists (a cinematic view): the same keys, ranges and
+/// messages as the file's reader, with `where` for the place the messages name (the file's reader
+/// names `views[2]`). A view alone has no other views to share its `id` with: that is for whoever
+/// keeps it with others.
+core::result<screens::cinematic_view>
+read_cinematic_view(const nlohmann::json& one, const std::string& file, const std::string& where);
 
 /// What the game the views are for is like, which the views are judged against.
 struct cinematic_game {

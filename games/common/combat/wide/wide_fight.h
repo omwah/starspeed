@@ -111,7 +111,8 @@ public:
     /// `view_from_eye` give for the ship (eye 0) is then from the window's place and way, turned
     /// with the ship. Only what is drawn follows it: the fight, its hash and the readings (the
     /// radar, the compass, the sights) keep the ship's own eye and camera, and so does any other
-    /// body's view.
+    /// body's view. A window whose `viewer` is another body moves that body's view instead (from
+    /// its centre, turned with it), and the ship's is its own.
     void set_view_window(const wide::view_window& window) { w_.window = window; }
     void clear_view_window() { w_.window.reset(); }
     const std::optional<wide::view_window>& view_window() const { return w_.window; }
