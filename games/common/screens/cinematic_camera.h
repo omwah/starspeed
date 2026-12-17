@@ -207,6 +207,10 @@ struct camera_hull {
 /// `across`.
 int cinematic_focal(int fov, int across);
 
+/// The first of `hulls` a camera at `at` (fine units) is inside, its boxes (or its sphere) grown
+/// by `hull_clearance` as `avoid_hulls` keeps a camera out of them; -1 where it is in none.
+int hull_holding(const combat::wide::vec& at, std::span<const camera_hull> hulls);
+
 /// What the camera reads of the fight at one tick.
 struct camera_snapshot {
     int tick = 0;   ///< the fight's tick this is for

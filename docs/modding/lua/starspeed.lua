@@ -1,0 +1,353 @@
+---@meta
+-- Annotations of the 3D scene calls of the `starspeed` table, for an editor's completion and its checks of
+-- argument types (the comments of the Lua language server, LuaLS). Nothing here runs: the program gives the calls.
+-- Put this folder in the editor's library (LuaLS: "Lua.workspace.library") to have them.
+--
+-- What each call does is told in docs/modding/experimental/scenes-3d.md; the rest of the table in
+-- docs/modding/experimental/README.md. Experimental: a later version may change any of it.
+
+---@alias starspeed.ease "linear"|"in"|"out"|"in_out"
+
+---A place: three whole numbers (x right, y ahead, z up, in whole units of the wide world), "sys.arrival", or a
+---place found from a body.
+---@alias starspeed.place integer[]|"sys.arrival"|starspeed.place_of|starspeed.place_dock|starspeed.place_toward
+
+---@class starspeed.place_of
+---@field of starspeed.body|string the body (of the scene or of its star system) the place is measured from
+---@field at? integer[] {x, y, z} in the body's own axes (right, ahead, up), from its middle
+---@field optional? boolean where the scene has not the body, the call does nothing
+
+---@class starspeed.place_dock
+---@field dock string "sys.<body>.dock": the docking place of a star system's body
+---@field offset? integer[] {x, y, z} along the docking place's axes, from its mark
+---@field turn? "dock" a body put or moved there takes the mark's attitude
+---@field optional? boolean
+
+---@class starspeed.place_toward
+---@field toward starspeed.body|string a body (one of the sky too)
+---@field distance integer whole units from the origin toward it
+---@field optional? boolean
+
+---@alias starspeed.box string|starspeed.box_keys
+
+---A box's keys, over the scene's box of its kind (docs/modding/experimental/layouts-boxes.md).
+---@class starspeed.box_keys
+---@field kind? "words"|"answers"|"menu"
+---@field x? integer
+---@field y? integer
+---@field w? integer
+---@field h? integer
+---@field width? integer
+---@field step? integer
+---@field rows? integer
+---@field padding? integer
+---@field font? string a font of the game's (fonts/<name>.json)
+---@field colour? integer
+---@field panel? integer
+---@field frame? integer
+---@field speaker? boolean
+---@field align? "left"|"centre"|"right"
+
+---@class starspeed.scene_options
+---@field skip? "escape"|"any"|"none" what skips the scene (default "escape")
+---@field music? string "keep" (the default), "silence" or a cue of cues.json: the tune at the scene's start
+---@field music_after? "keep"|"stop" the tune as the scene ends (default "keep")
+---@field on_skip? fun(s: starspeed.scene, args: table) run once as the player skips the scene; it cannot wait
+---@field on_end? fun(s: starspeed.scene, args: table) run once as the scene ends by itself; it cannot wait
+---@field seed? integer the scene's own random numbers' seed, 0 to 2147483647 (default 1)
+---@field set? string|false its set file's name in scenes/3d/ (default: the scene's name), or false: none
+---@field walk_args? table[] the argument tables `starspeed --walk` plays it with (default: one empty table)
+
+---@class starspeed.play_options
+---@field once? boolean a scene the game has seen begin is not played again in that game (default true)
+---@field place? "before"|"after"|"instead" where the scene goes at the moment whose handler asks for it
+
+---A body of the scene (its handle): good in its own scene only.
+---@class starspeed.body
+---@field id string
+local body = {}
+
+---Moves it to `to`, or through the places of `path`, in `ticks` ticks.
+---@param how {to?: starspeed.place, path?: starspeed.place[]|string, curve?: "line"|"smooth", ticks?: integer, ease?: starspeed.ease, nose?: boolean}
+function body:move(how) end
+
+---Puts it at a place, turned as given, at once.
+---@param how {at?: starspeed.place, turn?: integer[]}
+function body:place(how) end
+
+---Sets it going at so many whole units a second ({x, y, z}), until another motion.
+---@param way integer[]
+function body:velocity(way) end
+
+---Turns it (whole degrees: heading, pitch, roll) the short way in `ticks`.
+---@param how {to: integer[], ticks?: integer, ease?: starspeed.ease}
+function body:turn(how) end
+
+---Turns its heading, pitch and roll by so many degrees a second, until another turn.
+---@param how {dps: integer[]}
+function body:spin(how) end
+
+---Turns it to face a body (following it as it moves) or a place, in `ticks`.
+---@param how {toward: starspeed.body|string|starspeed.place, ticks?: integer}
+function body:face(how) end
+
+---Keeps it `offset` from another body, in that body's own axes, until another motion.
+---@param how {of: starspeed.body|string, offset?: integer[]}
+function body:follow(how) end
+
+function body:show() end
+function body:hide() end
+---Takes it out of the scene: its id may be given again.
+function body:remove() end
+
+---The glows of layouts/cinematic.json on it, per cent (0: none).
+---@param level integer
+function body:glow(level) end
+
+---Which of its eight optional surfaces show (0 to 255).
+---@param bits integer
+function body:lights(bits) end
+
+---A camera of the scene.
+---@class starspeed.camera
+---@field id string
+
+---A cockpit of the scene: a view out of a body.
+---@class starspeed.cockpit
+---@field id string
+
+---What a cockpit's instruments show (each call keeps what it does not give).
+---@class starspeed.readings
+---@field speed? integer
+---@field throttle? integer
+---@field hull? integer per cent
+---@field shields? integer[] {before, behind}, per cent
+---@field fuel? integer 500 a full tank
+---@field missiles? integer
+---@field gun_wait? integer
+---@field target? starspeed.body|string|false
+---@field target_hull? integer per cent
+---@field message? string
+---@field lamps? boolean[]|false
+---@field flight_path? integer[]|false
+---@field compass? {bearing: integer, elevation: integer, name?: string, in_sight?: boolean}|false
+---@field label? string|false
+---@field label_dim? boolean
+---@field charge? integer per cent
+
+---An answer of a choice: its words, or its words and whether it is offered.
+---@alias starspeed.answer string|{text: string, shown?: boolean}
+
+---The scene, as its function is given it.
+---@class starspeed.scene
+local s = {}
+
+-- Time -------------------------------------------------------------------------------------------------------------
+
+---Waits `ticks` ticks of the game's clock (70 a second).
+---@param ticks integer
+function s.wait(ticks) end
+
+---Waits until the body's timed motions have ended.
+---@param b starspeed.body|string
+function s.wait_for(b) end
+
+---The scene's tick, from 0.
+---@return integer
+function s.tick() end
+
+---Ends the scene now (its on_end runs).
+function s.done() end
+
+---A whole number from 0 to n - 1, from the scene's own numbers.
+---@param n integer 1 to 32767
+---@return integer
+function s.random(n) end
+
+-- The set ----------------------------------------------------------------------------------------------------------
+
+---The body called `id` (of the set, made by the script, or of the star system).
+---@param id string
+---@return starspeed.body
+function s.body(id) end
+
+---Makes a body with the keys of a body of the set file.
+---@param keys {id: string, model: string, kind?: "ship"|"craft"|"missile"|"shot", owner?: string, radius?: integer, at?: starspeed.place, turn?: integer[], shown?: boolean, lights?: integer, eye?: integer[]}
+---@return starspeed.body
+function s.spawn(keys) end
+
+---Whether the scene has the body `id` (its own, or its star system's, of the sky too).
+---@param id string
+---@return boolean
+function s.has(id) end
+
+---Sets the scene in a star system, before its first wait.
+---@param keys {at: string|{cluster: integer, index: integer}, hide?: string[], turned?: table<string, integer>, frozen?: boolean}
+function s.system(keys) end
+
+---The starfield and the dust.
+---@param keys {stars?: boolean, dust?: boolean}
+function s.sky(keys) end
+
+-- Views ------------------------------------------------------------------------------------------------------------
+
+---The camera of the set called `id`.
+---@param id string
+---@return starspeed.camera
+function s.camera(id) end
+
+---Makes a camera with the keys of a camera of the set file.
+---@param keys table `id` and a camera's keys; `of`, `target` and `look` may be body handles
+---@return starspeed.camera
+function s.new_camera(keys) end
+
+---The cockpit of the set called `id`.
+---@param id string
+---@return starspeed.cockpit
+function s.cockpit(id) end
+
+---Makes a cockpit with the keys of a cockpit of the set file.
+---@param keys table `id` and a cockpit's keys; `of` may be a body handle
+---@return starspeed.cockpit
+function s.new_cockpit(keys) end
+
+---Cuts to a camera or a cockpit, or blends to a camera over `blend` ticks.
+---@param view starspeed.camera|starspeed.cockpit
+---@param how? {blend?: integer, ease?: starspeed.ease, hud?: "layout"|"plain"|"none"}
+function s.view(view, how) end
+
+---Shakes the picture as a blow of `amount` (0 to 256) dying away over `ticks`.
+---@param amount integer
+---@param ticks integer
+function s.shake(amount, ticks) end
+
+---What a cockpit's instruments show from now on.
+---@param cockpit starspeed.cockpit
+---@param readings starspeed.readings
+function s.readings(cockpit, readings) end
+
+-- Effects ----------------------------------------------------------------------------------------------------------
+
+---A blast of a body, or at a place.
+---@param keys {body?: starspeed.body|string, at?: starspeed.place, radius?: integer, keep_velocity?: boolean, sound?: string|false}
+function s.blast(keys) end
+
+---A blow on a body.
+---@param keys {body: starspeed.body|string, weapon?: "bolt"|"missile"|"ram"|"beam"|"ray", result?: "hull"|"shield"|"turned", from?: starspeed.body|string|starspeed.place, offset?: integer[], damage?: integer, flash?: integer, sound?: string}
+function s.hit(keys) end
+
+---Lights a body up, or shows its shield, for `ticks`.
+---@param keys {body: starspeed.body|string, ticks?: integer, shield?: boolean}
+function s.flash(keys) end
+
+---A beam from one body to another for `ticks`.
+---@param keys {from: starspeed.body|string, to: starspeed.body|string, ticks: integer}
+function s.beam(keys) end
+
+---A shot flown from a body or a place to a body or a place, which then strikes, blows up or does nothing. Gives back
+---the ticks it takes and one more.
+---@param keys {from: starspeed.body|string|starspeed.place, to: starspeed.body|string|starspeed.place, speed?: integer, model?: string, effect?: "hit"|"blast"|"none", weapon?: string, result?: string, damage?: integer, flash?: integer, radius?: integer, sound?: string|false}
+---@return integer
+function s.shoot(keys) end
+
+-- The drive --------------------------------------------------------------------------------------------------------
+
+---The drive's rush, 0 (the stars still) to 100 (the cockpit's own in the drive), at once or over `ticks`.
+---@overload fun(keys: {to: integer, ticks?: integer, ease?: starspeed.ease, along?: starspeed.body|string|false})
+---@param rush integer
+---@param how? {ticks?: integer, ease?: starspeed.ease, along?: starspeed.body|string|false}
+function s.drive(rush, how) end
+
+-- Over the picture -------------------------------------------------------------------------------------------------
+
+---Words over the picture. Gives back their number.
+---@param keys {text: string, x?: integer, y?: integer, colour?: integer, align?: "left"|"centre"|"right", font?: "body"|"small", ticks?: integer, layer?: integer}
+---@return integer
+function s.caption(keys) end
+
+---A picture of pictures/ over the picture. Gives back its number.
+---@param keys {name: string, x?: integer, y?: integer, ticks?: integer, layer?: integer}
+---@return integer
+function s.picture(keys) end
+
+---A filled rectangle over the picture. Gives back its number.
+---@param keys {x: integer, y: integer, w: integer, h: integer, colour?: integer, ticks?: integer, layer?: integer}
+---@return integer
+function s.rect(keys) end
+
+---Takes away what is over the picture by its number (none: all of it).
+---@param id? integer
+function s.clear(id) end
+
+---Fades the picture to (or, with `out = false`, from) black, white or a palette entry.
+---@param keys {to?: "black"|"white"|integer, ticks?: integer, out?: boolean}
+function s.fade(keys) end
+
+-- Sounds -----------------------------------------------------------------------------------------------------------
+
+---Starts a sound of cues.json; gives back its number.
+---@param cue string
+---@return integer
+function s.sound(cue) end
+
+---Stops a sound, fading over `ticks`.
+---@param number integer
+---@param ticks? integer
+function s.stop_sound(number, ticks) end
+
+---Plays a tune ("stop": ends the tune playing).
+---@param cue string
+function s.music(cue) end
+
+-- Words and choices ------------------------------------------------------------------------------------------------
+
+---Words in a box. With `key`, waits for a key and gives back whether one came.
+---@param keys {text: string, speaker?: string, box?: starspeed.box, ticks?: integer, key?: boolean}
+---@return boolean?
+function s.say(keys) end
+
+---Takes away what a box says ("words" by default).
+---@param box? string
+function s.unsay(box) end
+
+---Puts up a choice and waits for its answer: gives back the answer's number in the list (from 1).
+---@param keys {answers: starspeed.answer[], default: integer, words?: string, speaker?: string, box?: starspeed.box, timeout?: integer, name?: string}
+---@return integer
+function s.choice(keys) end
+
+---Waits for a key, `ticks` at most; gives back whether one came.
+---@param keys? {ticks?: integer}
+---@return boolean
+function s.wait_key(keys) end
+
+-- The starspeed table's calls for scenes ----------------------------------------------------------------------------
+
+---@class starspeed.game
+local game = {}
+
+---Whether a game is in hand (a scene played from a menu has none).
+---@return boolean
+function game.playing() end
+
+---@class starspeed
+---@field game starspeed.game
+starspeed = {}
+
+---Registers a 3D scene (in the main chunk only).
+---@overload fun(name: string, fn: fun(s: starspeed.scene, args: table))
+---@param name string 1 to 24 lower case letters, digits and '_', starting with a letter
+---@param opts starspeed.scene_options
+---@param fn fun(s: starspeed.scene, args: table)
+function starspeed.scene3d(name, opts, fn) end
+
+---Asks for a 3D scene to be played (a request; not in the main chunk). Gives back whether it asked.
+---@param name string
+---@param args? table its arguments (`system`: the system it is played for)
+---@param opts? starspeed.play_options
+---@return boolean
+function starspeed.play_scene3d(name, args, opts) end
+
+---The name of the system at `index` (from 0) of the cluster being played, or nil.
+---@param index integer
+---@return string?
+function starspeed.system_name(index) end

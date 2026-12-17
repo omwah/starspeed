@@ -287,6 +287,9 @@ std::optional<std::array<std::int32_t, 3>> screen::drive_way(int looked_out) con
 ui::screen_action screen::finish(ui::screen_context& ctx, bool skipped) {
     over_ = true;
     skipped_ = skipped;
+    // (An error of its `on_skip` or `on_end` is one of the script's too.)
+    if (failure_.empty())
+        failure_ = assets_.script->error();
     // Its sounds stop (those the scripts' handlers ask for afterwards are theirs), the tune as it
     // says, and the colours are those it found.
     for (const auto& order : assets_.scene->take_sounds())
@@ -301,6 +304,8 @@ ui::screen_action screen::finish(ui::screen_context& ctx, bool skipped) {
     flush_log();
     if (assets_.ended)
         assets_.ended(skipped);
+    if (assets_.done)
+        assets_.done(*this);
     return ui::screen_action::pop();
 }
 
@@ -502,6 +507,7 @@ void screen::answer_choice(ui::screen_context& ctx) {
             else
                 scene.note("the answer " + std::to_string(given) + " is not shown: the default");
         }
+        choices_met_.push_back({up.name, up.numbers, up.fallback, number});
         scene.answer(number);
         return;
     }
@@ -635,11 +641,13 @@ ui::screen_action screen::update(ui::screen_context& ctx) {
             ctx.play(music);
     } else if (scene.choice()) {
         // (At a choice, Escape takes its default whatever skips the scene.)
+        met_input_ = true;
         answer_choice(ctx);
     } else if (skip_pressed(ctx) && !pages_take_keys(ctx)) {
         script.skipped(scene);
         return finish(ctx, true);
     } else if (scene.waiting().what == wait::kind::key) {
+        met_input_ = true;
         press_key(ctx);
     }
     if (begun_)
@@ -657,6 +665,9 @@ ui::screen_action screen::update(ui::screen_context& ctx) {
         const auto ran = script.resume(scene);
         if (ran == scene_script::state::failed) {
             // (An error ends the scene, and runs nothing of the script's: the mod stays on.)
+            failure_ = script.error();
+            if (failure_.empty())
+                failure_ = "its script failed";
             return finish(ctx, false);
         }
         if (ran == scene_script::state::finished || scene.finished()) {

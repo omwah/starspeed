@@ -98,6 +98,8 @@ public:
         std::optional<std::vector<int>> answers;
         /// Where the lines of `--log` go (none: nowhere).
         std::function<void(const std::string&)> log;
+        /// Told last as the scene ends, with its screen (none: nothing).
+        std::function<void(const screen&)> done;
         /// What the scene's cockpits are drawn with.
         struct cockpit_art {
             /// A cockpit's panel: its layout, its picture, its lights' places and colours and its
@@ -160,6 +162,21 @@ public:
     bool over() const { return over_; }
     /// How it ended.
     bool skipped() const { return skipped_; }
+    /// Why it ended in an error of its script's, or of its `on_skip` or `on_end` (empty: none).
+    const std::string& failure() const { return failure_; }
+
+    /// With no player (`--answers`, the walk): each choice the scene put up, as it was answered:
+    /// its name, the numbers of the answers shown (of the script's list, from 1), its default and
+    /// the answer taken.
+    struct choice_met {
+        std::string name;
+        std::vector<int> shown;
+        int fallback = 1, taken = 1;
+    };
+    const std::vector<choice_met>& choices_met() const { return choices_met_; }
+    /// Whether the scene has waited for the player: a key (or words that wait for one), or a
+    /// choice.
+    bool met_input() const { return met_input_; }
 
     /// The voices the screen has playing for the scene's sounds (for tests).
     std::size_t voices() const { return voices_.size(); }
@@ -269,6 +286,9 @@ private:
     assets assets_;
     std::string name_;
     bool begun_ = false, over_ = false, skipped_ = false;
+    std::string failure_;
+    std::vector<choice_met> choices_met_;
+    bool met_input_ = false;
     std::unique_ptr<present::model_painter> painter_;
     screens::cockpit_compositor compositor_;
     screens::wide_view_painter view_;

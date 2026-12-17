@@ -13,6 +13,7 @@
 #include "games/common/dialog/dialog.h"
 #include "games/common/dialog/shipped_dialogs.h"
 #include "games/common/hooks/game_data.h"
+#include "games/common/hooks/scene3d_scripts.h"
 #include "games/common/host/game_host.h"
 #include "games/common/old_names.h"
 #include "games/common/pack/json_kinds.h"
@@ -21,13 +22,16 @@
 #include "games/common/pack/pack_game.h"
 #include "games/common/pack/pack_module.h"
 #include "games/common/pack/withheld_screens.h"
+#include "games/common/scene3d/scene3d_screen.h"
+#include "games/common/scene3d/scene3d_set.h"
 #include "games/common/screens/trade_lines.h"
 #include "games/common/screens/trade_page_record.h"
-#include "games/common/trade/item_table.h"
 #include "games/common/sequence/menus.h"
 #include "games/common/sequence/sequence.h"
+#include "games/common/supply/boxes_layout_json.h"
 #include "games/common/supply/cinematic_layout_json.h"
 #include "games/common/supply/picture_words.h"
+#include "games/common/trade/item_table.h"
 #include "games/common/ui/ui.h"
 #include "pack/pack_tool.h"
 #include "pack/palettes.h"
@@ -37,12 +41,12 @@
 #include <algorithm>
 #include <array>
 #include <cctype>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
-#include <chrono>
 #include <map>
 #include <memory>
 #include <nlohmann/json.hpp>
@@ -52,6 +56,7 @@
 #include <string>
 #include <string_view>
 #include <system_error>
+#include <tuple>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -124,6 +129,7 @@ public:
             check_system_pictures();
             check_cinematic();
             check_scenes();
+            check_scenes3d();
             check_dialogs();
             check_palettes();
             check_sizes();
@@ -177,6 +183,15 @@ private:
     std::set<std::string> frames_told_; ///< scenes whose frame outside the picture has been told
     bool reference_read_ = false;
     std::optional<std::pair<std::string, content::palette>> reference_; ///< the pack's palette
+    /// The game as the launcher loads it, its scripts and bundled mods with it (`loaded_game`),
+    /// with the files and the mods it was loaded from.
+    std::unique_ptr<vfs::vfs> game_files_;
+    ext::player_mods game_mods_;
+    std::unique_ptr<games::host::game_host> game_;
+    bool game_tried_ = false;
+    bool modules_told_ = false; ///< `check_game_files` has told what loading the modules said
+    /// The spaces of 3D scenes `layouts/boxes.json` has been judged against.
+    std::set<std::pair<int, int>> boxes_spaces_;
 
     /// Whether the game draws a picture of this kind where it asks for an 8-bit picture (the chart's map, a
     /// system's picture): any picture of 8-bit entries is, with a palette or without one (a grey picture).
@@ -651,6 +666,7 @@ private:
                 }
         if (!any)
             return;
+        modules_told_ = true; // (what goes wrong from here on is told here)
         // (The pack's files with the bundled mods layered over them, as the launcher mounts them.)
         vfs::vfs files;
         if (auto source = vfs::directory_source::open(dir_))
@@ -2230,6 +2246,388 @@ private:
                                  : "") +
                         ". Make the picture the size it is drawn at: " +
                         scale_words(picture, f->kind, want_w, want_h));
+    }
+
+    /// The game as the launcher loads it: the pack's files with its bundled mods over them, its own
+    /// script and its mods loaded, as `check_game_files` loads them for a pack on the pack module
+    /// (null where that fails; what fails is told here only where no other check tells it).
+    games::host::game_host* loaded_game() {
+        if (game_tried_)
+            return game_.get();
+        game_tried_ = true;
+        const auto tell = [this](const core::error& error) {
+            if (!modules_told_)
+                add_error("(pack)", error);
+        };
+        game_files_ = std::make_unique<vfs::vfs>();
+        if (auto source = vfs::directory_source::open(dir_))
+            game_files_->mount("pack", std::move(*source));
+        auto dirs = gp::bundled_mod_dirs(dir_, *manifest_);
+        auto script = gp::own_script_mod(dir_, *manifest_);
+        if (!dirs || !script)
+            return nullptr; // (told by check_mods)
+        const bool has_script = script->has_value();
+        if (!dirs->empty() || has_script) {
+            ext::builtin_names builtins;
+            for (const auto& module : games::builtin_modules())
+                builtins.known.emplace_back(module.id);
+            builtins.running = {std::string(games::common_module_id), gp::module_of(*manifest_)};
+            auto found = ext::find_player_mods(dir_ / "no-player-mods", std::nullopt,
+                                               games::old_names::files, builtins, *dirs);
+            if (!found) {
+                tell(found.error());
+                return nullptr;
+            }
+            game_mods_ = std::move(*found);
+            if (has_script)
+                if (const auto added = gp::add_own_script(game_mods_, std::move(*script)); !added) {
+                    tell(added.error());
+                    return nullptr;
+                }
+            if (const auto mounted = ext::mount_player_mods(*game_files_, game_mods_); !mounted) {
+                tell(mounted.error());
+                return nullptr;
+            }
+        }
+        auto host = games::host::game_host::open_pack(*game_files_, gp::module_of(*manifest_));
+        auto& data = host->data_to_set();
+        std::vector<std::string> warnings;
+        // (The same steps, in the same order, as the launcher takes before its modules load;
+        // what fails is told by the reading of the files, or by starting the game.)
+        if (!gp::apply_pack_options(data, *manifest_) ||
+            !gp::read_pack_cues(*game_files_, data, warnings) ||
+            !gp::read_pack_numbers(*game_files_, data) ||
+            !gp::read_pack_species_fields(*game_files_, data) ||
+            !gp::read_pack_systems(*game_files_, data) ||
+            !gp::read_pack_game_data(*game_files_, data, *manifest_))
+            return nullptr;
+        if (const auto loaded = host->load_modules(games::builtin_modules(), game_mods_); !loaded) {
+            if (!modules_told_)
+                add_module_error(loaded.error());
+            return nullptr;
+        }
+        game_ = std::move(host);
+        return game_.get();
+    }
+
+    /// Where a box lies off the space `space` (empty: it does not, as far as its record says).
+    static std::string box_off_space(const games::ui::box_record& box,
+                                     const core::layout_space& space) {
+        const int w = box.w ? *box.w : box.width ? *box.width : 0;
+        const auto off = [](std::optional<int> at, int size, int room) {
+            return at && (*at >= room || *at + size > room);
+        };
+        const int h = box.h ? *box.h : 0;
+        if (!off(box.x, w, space.width) && !off(box.y, h, space.height))
+            return {};
+        return "is laid out at " + std::to_string(box.x.value_or(0)) + "," +
+               std::to_string(box.y.value_or(0)) +
+               (w > 0 || h > 0 ? " and " + std::to_string(w) + " by " + std::to_string(h)
+                               : std::string()) +
+               ", off a scene's space of " + std::to_string(space.width) + " by " +
+               std::to_string(space.height);
+    }
+
+    /// The boxes of a 3D scene's set file (or of `layouts/boxes.json`, `place` empty) inside
+    /// `space`, and, with `fonts`, each font they name one the pack has.
+    void check_boxes3d(const std::string& file, const std::string& place,
+                       const games::ui::boxes_layout& boxes,
+                       const std::optional<core::layout_space>& space, bool fonts) {
+        for (const auto& [name, box] : boxes.boxes) {
+            const std::string at = place.empty() ? "'" + name + "'" : place + "." + name;
+            if (fonts && !box.font.empty())
+                layout_font(file, at, box.font);
+            if (space)
+                if (const auto off = box_off_space(box, *space); !off.empty())
+                    add(file, at, "the box " + off);
+        }
+    }
+
+    /// A 3D scene's set file judged against the pack: its models, owners, cockpits, cameras of
+    /// `layouts/cinematic.json`, star system, boxes and space (what reading it alone cannot say).
+    void check_set3d(const std::string& file, const games::scene3d::set_record& set,
+                     const games::hooks::game_data* data) {
+        namespace s3 = games::scene3d;
+        // (The models as the scene finds them: a set of the game's and a mesh of it.)
+        s3::model_table models(s3::model_table::source{
+            [this](std::string_view name) -> std::shared_ptr<const formats::model_catalog> {
+                return content().has_models(name) ? content().model_set(name) : nullptr;
+            },
+            [this](std::string_view name) { return content().mesh_names(name); }});
+        const auto species_known = [&](const std::string& name) {
+            return !data || data->species_of(name) != games::hooks::no_species;
+        };
+        for (std::size_t i = 0; i < set.bodies.size(); ++i) {
+            const auto& b = set.bodies[i];
+            const std::string at = "bodies[" + std::to_string(i) + "] ('" + b.id + "')";
+            if (!content().has_models(b.set))
+                add(file, at,
+                    "'model' names the set '" + b.set + "', which the game has not (models/" +
+                        b.set + ".json, or a fleet of its species)");
+            else if (const auto found = models.find(b.set, b.entry); !found)
+                add(file, at, "'model': " + found.error().message);
+            if (b.owner != "player" && b.owner != "none" && !species_known(b.owner))
+                add(file, at,
+                    "'owner' is \"" + b.owner +
+                        "\", which is not \"player\", \"none\" or a species of the game");
+        }
+        if (!set.palette_species.empty() && !species_known(set.palette_species))
+            add(file, "palette_species",
+                "names \"" + set.palette_species + "\", which is no species of the game");
+        const auto cinematic = content().cinematic_layout();
+        for (const auto& c : set.cameras)
+            if (!c.cinematic.empty() && (!cinematic || !cinematic->find(c.cinematic)))
+                add(file, "cameras." + c.id,
+                    "'cinematic' names the view '" + c.cinematic + "', which " +
+                        (cinematic ? std::string("layouts/cinematic.json has not")
+                                   : std::string("the game has not: it has no "
+                                                 "layouts/cinematic.json")));
+        using layout_kind = s3::cockpit_record::layout_kind;
+        for (const auto& c : set.cockpits) {
+            const std::string at = "cockpits." + c.id;
+            if (c.layout == layout_kind::ship) {
+                if (const auto lacks = gp::content_lacks(content(), "cockpit"); !lacks.empty())
+                    add(file, at,
+                        "'layout' \"ship\" is the game's cockpit, and the game has none: " + lacks);
+            } else if (c.layout == layout_kind::craft) {
+                if (cinematic_game_ && c.craft >= 0 &&
+                    static_cast<std::size_t>(c.craft) >= cinematic_game_->launch_kinds)
+                    add(file, at,
+                        "'craft' is " + std::to_string(c.craft) +
+                            (cinematic_game_->launch_kinds == 0
+                                 ? std::string(", and the game launches no craft")
+                                 : ", and the game's kinds of craft are numbered 0 to " +
+                                       std::to_string(cinematic_game_->launch_kinds - 1)) +
+                            " (launch_types of rules/fight_shape.json)");
+            } else if (c.layout == layout_kind::named) {
+                const std::string layout = "layouts/cockpits/" + c.layout_name + ".json";
+                if (!has(layout))
+                    add(file, at, "'layout' names " + layout + ", which is not there");
+                if (!c.picture.empty())
+                    need_picture(file, at + " 'picture'", c.picture);
+            }
+        }
+        if (set.system) {
+            using at_kind = s3::system_record::at_kind;
+            const auto& sys = *set.system;
+            const auto lower = [](std::string text) {
+                std::ranges::transform(text, text.begin(), [](unsigned char ch) {
+                    return static_cast<char>(std::tolower(ch));
+                });
+                return text;
+            };
+            if (sys.at == at_kind::name) {
+                bool found = false;
+                for (const int n : cluster_numbers_)
+                    if (const auto cluster = lazy_->cluster(n); cluster && *cluster)
+                        for (const auto& one : (*cluster)->systems)
+                            found = found || lower(one.name) == lower(sys.name);
+                if (!found)
+                    add(file, "system",
+                        "'at' names \"" + sys.name +
+                            "\", and no cluster of the game has a "
+                            "system called that");
+            } else if (sys.at == at_kind::place) {
+                const auto cluster = lazy_->cluster(sys.cluster);
+                if (!cluster)
+                    add(file, "system",
+                        "'at' names the cluster " + std::to_string(sys.cluster) +
+                            ", and there is no clusters/" + std::to_string(sys.cluster) + ".json");
+                else if (*cluster &&
+                         static_cast<std::size_t>(sys.index) >= (*cluster)->systems.size())
+                    add(file, "system",
+                        "'at' names the system at the place " + std::to_string(sys.index) +
+                            " (from 0) of the cluster " + std::to_string(sys.cluster) +
+                            ", which has " + std::to_string((*cluster)->systems.size()) +
+                            " systems");
+            }
+        }
+        // (The scene's words are laid out in its space: its own, or the cockpit's.)
+        std::optional<core::layout_space> space = set.space;
+        if (!space)
+            if (const auto layout = content().cockpit_layout())
+                space = layout->space;
+        check_boxes3d(file, "boxes", set.boxes, space, true);
+        // (The pack's boxes, against each space a scene lays them out in, once; their fonts are
+        // told as the pack's content is read.)
+        const auto* pack_boxes = content().boxes();
+        if (pack_boxes && space && boxes_spaces_.insert({space->width, space->height}).second)
+            check_boxes3d(std::string(games::supply::boxes_layout_path), "", *pack_boxes, space,
+                          false);
+    }
+
+    /// The strings of `node` that ask for a 3D scene in a conversation (`scene3d:<name>` or
+    /// `scene3d_after:<name>`), with where each is.
+    static void talk_scenes(const json& node, const std::string& where,
+                            std::vector<std::pair<std::string, std::string>>& out) {
+        if (node.is_string()) {
+            const auto& text = node.get_ref<const std::string&>();
+            for (const std::string_view head : {"scene3d:", "scene3d_after:"})
+                if (text.starts_with(head))
+                    out.emplace_back(where, text.substr(head.size()));
+        } else if (node.is_object()) {
+            for (const auto& [key, value] : node.items())
+                talk_scenes(value, where.empty() ? key : where + "." + key, out);
+        } else if (node.is_array()) {
+            for (std::size_t i = 0; i < node.size(); ++i)
+                talk_scenes(node[i], where + "[" + std::to_string(i) + "]", out);
+        }
+    }
+
+    /// The 3D scenes: every set file of `scenes/3d/` (the pack's and its bundled mods') read as the
+    /// game reads it and judged against the pack; then, with the game's scripts loaded as the
+    /// launcher loads them, every scene they register has its set file, every set file is one a
+    /// scene is played with, and every menu line, sequence step and conversation action that
+    /// names a 3D scene names one a script registers.
+    void check_scenes3d() {
+        namespace s3 = games::scene3d;
+        // The set files, by the name a scene's `set` gives.
+        std::map<std::string, std::string> sets; // name -> the file, as a path in the pack
+        std::vector<std::string> folders{"scenes/3d"};
+        for (const auto& [id, mod_dir] : mod_dirs_)
+            folders.push_back(mod_dir + "/scenes/3d");
+        std::vector<std::string> set_files;
+        for (const auto& folder : folders)
+            for (const auto& path : in_folder(folder, ".json"))
+                if (!lfs_.contains(vfs::normalise_path(path)))
+                    set_files.push_back(path);
+        // What names a scene: menu lines, sequence steps and conversations' actions.
+        const auto named = scene3d_names();
+        // (A pack with nothing of 3D scenes, and no script that registers one, is not loaded for
+        // them.)
+        const bool registers = std::ranges::any_of(names_, [this](const std::string& n) {
+            if (!n.ends_with(".lua") || lfs_.contains(vfs::normalise_path(n)))
+                return false;
+            const auto text = read_text(dir_ / n);
+            return text && text->find("scene3d") != std::string::npos;
+        });
+        if (set_files.empty() && named.empty() && !registers)
+            return;
+        bool wide_told = false;
+        auto* const game = loaded_game();
+        const games::hooks::game_data* const data = game ? &game->data() : nullptr;
+        for (const auto& path : set_files) {
+            sets.emplace(stem_of(path), path);
+            const auto text = read_text(dir_ / path);
+            if (!text) {
+                add(path, "(file)", "cannot be read");
+                continue;
+            }
+            auto set = s3::read_set(*text, path);
+            if (!set) {
+                add_error(path, set.error());
+                continue;
+            }
+            if (cinematic_game_ && !cinematic_game_->wide_world && !wide_told) {
+                wide_told = true;
+                add(path, "(file)",
+                    "3D scenes are played in the wide world, and the game's fights are not: give "
+                    "rules/fight_world.json \"world\": \"wide\" (a game without 'fights' may give "
+                    "it too)");
+            }
+            check_set3d(path, *set, data);
+        }
+        // (Without the game's scripts loaded, what they register is not known.)
+        const games::hooks::scene3d_scripts* scripts = nullptr;
+        if (game && game->services().has<games::hooks::scene3d_scripts>())
+            scripts = &*ext::service_ref<games::hooks::scene3d_scripts>(game->services());
+        if (!scripts) {
+            if (game)
+                for (const auto& [file, place, name] : named)
+                    add(file, place,
+                        "names the 3D scene '" + name +
+                            "', and this program runs no scripts to register one");
+            return;
+        }
+        check_scene3d_names(*scripts, sets, named);
+    }
+
+    /// The menu lines, sequence steps and conversations' actions that name a 3D scene: the file,
+    /// the place in it and the name.
+    std::vector<std::tuple<std::string, std::string, std::string>> scene3d_names() const {
+        std::vector<std::tuple<std::string, std::string, std::string>> named;
+        const std::string menus_path(gp::menus_file);
+        if (has(menus_path) && !lfs_.contains(menus_path))
+            if (const auto text = read_text(dir_ / menus_path))
+                if (const auto menus = games::sequence::read_menus(*text, menus_path))
+                    for (const auto& [page_name, page] : menus->pages)
+                        for (std::size_t i = 0; i < page.choices.size(); ++i)
+                            if (page.choices[i].what ==
+                                games::sequence::menu_choice::action::scene3d)
+                                named.emplace_back(menus_path,
+                                                   "page '" + page_name + "', choice " +
+                                                       std::to_string(i + 1),
+                                                   page.choices[i].target);
+        for (const auto& path : in_folder("sequences", ".json")) {
+            if (lfs_.contains(vfs::normalise_path(path)))
+                continue;
+            const auto text = read_text(dir_ / path);
+            if (!text)
+                continue;
+            if (const auto sequence = games::sequence::read_sequence(*text, path))
+                for (std::size_t i = 0; i < sequence->steps.size(); ++i)
+                    if (sequence->steps[i].what == games::sequence::step::kind::scene3d)
+                        named.emplace_back(path, "step " + std::to_string(i + 1),
+                                           sequence->steps[i].name);
+        }
+        for (const char* folder : {"dialog", "words"})
+            for (const auto& path : in_folder(folder, ".json")) {
+                if (lfs_.contains(vfs::normalise_path(path)))
+                    continue;
+                const auto text = read_text(dir_ / path);
+                if (!text)
+                    continue;
+                const auto in = json::parse(*text, nullptr, false);
+                if (in.is_discarded())
+                    continue;
+                std::vector<std::pair<std::string, std::string>> asked;
+                talk_scenes(in, "", asked);
+                for (const auto& [place, name] : asked)
+                    named.emplace_back(path, place.empty() ? "(file)" : place, name);
+            }
+        return named;
+    }
+
+    /// What the scripts register against what the pack gives and names: each scene's set file is
+    /// there, each set file is one a scene is played with (a warning), and each name `named` gives
+    /// is a scene registered. `sets` are the set files by their names.
+    void check_scene3d_names(
+        const games::hooks::scene3d_scripts& scripts,
+        const std::map<std::string, std::string>& sets,
+        const std::vector<std::tuple<std::string, std::string, std::string>>& named) {
+        namespace s3 = games::scene3d;
+        const auto registered = scripts.names();
+        std::set<std::string> used;
+        for (const auto& name : registered) {
+            const auto options = scripts.options(name);
+            if (!options || !options->set)
+                continue;
+            used.insert(*options->set);
+            const std::string path = s3::set_path(*options->set);
+            if (!sets.contains(*options->set) && !has(path))
+                add(path, "(file)",
+                    "is not there, and the 3D scene '" + name + "' (registered by mod " +
+                        scripts.mod_of(name) +
+                        ") is played with it: give it, or register the scene with set = false "
+                        "(or the name of another set file)");
+        }
+        for (const auto& [name, path] : sets)
+            if (!used.contains(name))
+                add_warning(path, "(file)",
+                            "no script registers a 3D scene played with this set file "
+                            "(starspeed.scene3d(\"" +
+                                name + "\", ...), or set = \"" + name +
+                                "\" in a scene's options): it is not played");
+        std::string all;
+        for (const auto& r : registered)
+            all += (all.empty() ? "" : ", ") + r;
+        for (const auto& [file, place, name] : named)
+            if (std::ranges::find(registered, name) == registered.end())
+                add(file, place,
+                    "names the 3D scene '" + name +
+                        "', which no script of the game registers (starspeed.scene3d)" +
+                        (registered.empty() ? std::string()
+                                            : "; the scenes registered are: " + all));
     }
 
     /// The conversations in `dialog/`: each reads, every part of it can be reached, and every

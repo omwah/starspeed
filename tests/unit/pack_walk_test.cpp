@@ -8,6 +8,8 @@
 #include <gtest/gtest.h>
 #include <iterator>
 #include <string>
+#include <utility>
+#include <vector>
 
 #ifndef _WIN32
 #include <sys/wait.h>
@@ -209,10 +211,114 @@ TEST(pack_walk, a_screen_made_that_is_all_one_colour_fails_the_walk_naming_it_an
 TEST(pack_walk, the_walk_does_not_mix_with_the_other_ways_of_running) {
     const auto pack = copy_of_pack("clash");
     std::string said;
+    EXPECT_EQ(launch(pack, "--walk-ticks 10", said), 2);
+    EXPECT_EQ(launch(pack, "--walk --walk-ticks 0", said), 2);
     EXPECT_EQ(launch(pack, "--walk --keys key:a", said), 2);
     EXPECT_EQ(launch(pack, "--walk --replay x.txt", said), 2);
     EXPECT_EQ(launch(pack, "--walk --record x.txt", said), 2);
     EXPECT_EQ(launch(pack, "--walk --shot x.png", said), 2);
+}
+
+/// A mod of 3D scenes over the Long Ebb (the game of the repository whose fights are wide), in a
+/// folder of mods of this test's: `lua` its script, `sets` its set files by name.
+fs::path scene_mods(const std::string& name, const std::string& lua,
+                    const std::vector<std::pair<std::string, std::string>>& sets) {
+    const fs::path mods = starspeed::test_files::temp_root() / "walk" / ("scenes_" + name);
+    fs::remove_all(mods);
+    const fs::path mod = mods / "scenes";
+    write(mod / "mod.toml", "id = \"walk-scenes\"\nname = \"Scenes the walk plays\"\n"
+                            "version = \"1.0.0\"\nkind = \"lua\"\napi = 1\nexperimental = true\n");
+    write(mod / "main.lua", lua);
+    for (const auto& [set, text] : sets)
+        write(mod / "scenes/3d" / (set + ".json"), text);
+    return mods;
+}
+
+TEST(pack_walk, the_walk_plays_each_3d_scene_down_each_branch_and_says_which_fails) {
+    // (A ship in sight from a camera off it, and the stars: a picture of more than one colour.)
+    const std::string seen = R"({"format": 1,
+      "bodies": [{"id": "tug", "model": "ships:tug", "owner": "player", "at": [0, -9000, 0]}],
+      "cameras": {"wide": {"at": [-3000, -16000, 2200], "look": "tug", "fov": 50},
+                  "close": {"of": "tug", "at": [0, 0, 0], "look_at": [0, 100, 0],
+                            "avoid_hulls": false}}})";
+    const std::string dark = R"({"format": 1, "sky": {"stars": false},
+      "bodies": [{"id": "tug", "model": "ships:tug", "shown": false}],
+      "cameras": {"wide": {"at": [0, -3000, 0], "look": "tug"}}})";
+    const std::string lua = R"(
+local ss = starspeed
+ss.scene3d("branches", { set = "seen" }, function(s, args)
+  s.view(s.camera("wide"))
+  local first = s.choice({ answers = { "one", "two", "three" }, default = 1 })
+  if first == 2 then
+    s.choice({ answers = { "again", "not again" }, default = 1 })
+  end
+  s.wait(5)
+end)
+ss.scene3d("twice", { set = "seen", walk_args = { { n = 1 }, { n = 2 } } }, function(s, args)
+  s.wait(5)
+end)
+ss.scene3d("black", { set = "dark" }, function(s, args) s.wait(40) end)
+ss.scene3d("inside", { set = "seen" }, function(s, args)
+  s.wait(3)
+  s.view(s.camera("close"))
+  s.wait(3)
+end)
+ss.scene3d("broken", { set = "seen" }, function(s, args)
+  s.wait(2)
+  s.body("nobody")
+end)
+ss.scene3d("endless", { set = "seen", skip = "none" }, function(s, args)
+  while true do s.wait(1000) end
+end)
+)";
+    const auto mods = scene_mods("all", lua, {{"seen", seen}, {"dark", dark}});
+    std::string said;
+    // (A scene that never ends is played for 3000 ticks, not the 360000 of the walk's own ceiling.)
+    EXPECT_EQ(launch(source / "games/long_ebb",
+                     "--mods " + quoted(mods) + " --walk --walk-ticks 3000", said),
+              1)
+        << said;
+    // (The default answers, then the second and the third at the first choice, then the second at
+    // the choice the second leads to.)
+    EXPECT_NE(said.find("walk: scene3d (branches): made (4 playings)"), std::string::npos) << said;
+    EXPECT_NE(said.find("walk: scene3d (twice): made (2 playings)"), std::string::npos) << said;
+    EXPECT_NE(line_with(said, "walk: scene3d (black): not made: with the arguments {}: ")
+                  .find("its picture is all one colour at every tick looked at"),
+              std::string::npos)
+        << said;
+    EXPECT_NE(line_with(said, "walk: scene3d (inside): not made: ")
+                  .find("the camera 'close' is inside the hull of 'tug' at the tick 3"),
+              std::string::npos)
+        << said;
+    const auto broken = line_with(said, "walk: scene3d (broken): not made: ");
+    EXPECT_NE(broken.find("its script failed: "), std::string::npos) << said;
+    EXPECT_NE(broken.find("nobody"), std::string::npos) << said;
+    EXPECT_NE(line_with(said, "walk: scene3d (endless): not made: ")
+                  .find("still playing after 3000 ticks, waits for nothing the player does, "
+                        "and cannot be skipped"),
+              std::string::npos)
+        << said;
+}
+
+TEST(pack_walk, a_scene_s_failing_branch_is_named_by_its_answers) {
+    const std::string seen = R"({"format": 1,
+      "bodies": [{"id": "tug", "model": "ships:tug", "owner": "player", "at": [0, -9000, 0]}],
+      "cameras": {"wide": {"at": [-3000, -16000, 2200], "look": "tug", "fov": 50}}})";
+    const std::string lua = R"(
+starspeed.scene3d("fork", { set = "seen" }, function(s, args)
+  local i = s.choice({ answers = { "stay", "go" }, default = 1 })
+  if i == 2 then s.body("gone") end
+  s.wait(5)
+end)
+)";
+    const auto mods = scene_mods("fork", lua, {{"seen", seen}});
+    std::string said;
+    EXPECT_EQ(launch(source / "games/long_ebb", "--mods " + quoted(mods) + " --walk", said), 1)
+        << said;
+    EXPECT_NE(said.find("walk: scene3d (fork): not made: with the arguments {}, answered 2: its "
+                        "script failed: "),
+              std::string::npos)
+        << said;
 }
 
 #endif

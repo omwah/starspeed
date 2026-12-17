@@ -98,7 +98,8 @@ ss.scene3d("flyby", { skip = "escape", music = "keep", music_after = "keep" }, f
   s.wait(70)
 end)
 
-ss.scene3d("harbour", { skip = "escape" }, function(s, args)
+-- (The walk plays it at the system it is made for: the others have no second body to dock at.)
+ss.scene3d("harbour", { skip = "escape", walk_args = { { system = 0 } } }, function(s, args)
   local tug = s.body("tug")
   s.view(s.camera("ark"))
   -- (A blow on the ark: its flash and sparks where it struck; nothing of it changes in the game.)

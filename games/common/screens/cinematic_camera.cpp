@@ -868,6 +868,15 @@ constexpr i64 wobble_most = i64{91} << 16;
 
 } // namespace
 
+int hull_holding(const combat::wide::vec& at, std::span<const camera_hull> hulls) {
+    // (Whether a place is in a box does not hang on the way out asked for.)
+    const vec64 up{0, 0, i64{1} << 30};
+    for (std::size_t i = 0; i < hulls.size(); ++i)
+        if (way_out(hulls[i], widen(at), up) > 0)
+            return static_cast<int>(i);
+    return -1;
+}
+
 int cinematic_focal(int fov, int across) {
     // The projection puts a point at (side / depth) * focal / 2 from the middle, so the half width
     // of the picture is tan(fov / 2) * focal / 2: focal = across / tan(fov / 2).

@@ -6,6 +6,7 @@
 #include "games/common/scene3d/scene3d_script.h"
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -17,6 +18,10 @@ public:
     virtual ~scene3d_scripts() = default;
     /// The scenes registered, by name, in the order they were.
     virtual std::vector<std::string> names() const = 0;
+    /// How the scene `name` is played, as its script registered it (none: no such scene).
+    virtual std::optional<scene3d::scene_options> options(std::string_view name) const = 0;
+    /// The id of the mod that registered the scene `name` (empty: none did).
+    virtual std::string mod_of(std::string_view name) const = 0;
     /// A playing of the scene `name`, given `arguments` (a table as JSON; empty: an empty one).
     /// Null where there is none (`why` says why: no such scene, its script switched off).
     virtual std::shared_ptr<scene3d::scene_script>

@@ -135,6 +135,12 @@ core::result<screens::system_look> campaign::system_for_scene(const scene3d::sys
     return system_look_of(name, system.turned);
 }
 
+const hooks::scene3d_scripts* campaign::scene3d_scripts() const {
+    return services_ && services_->has<hooks::scene3d_scripts>()
+               ? &*ext::service_ref<hooks::scene3d_scripts>(*services_)
+               : nullptr;
+}
+
 std::unique_ptr<ui::screen> campaign::make_scene3d(std::string_view name,
                                                    const std::string& arguments,
                                                    std::string& why) {
@@ -414,6 +420,7 @@ std::unique_ptr<ui::screen> campaign::make_scene3d(std::shared_ptr<scene3d::scen
     a.font = font_of;
     a.answers = scene3d_answers_;
     a.log = scene3d_log_;
+    a.done = scene3d_done_;
     a.cockpit.panel = panel_of;
     a.cockpit.ship = [this](bool new_ship) -> std::shared_ptr<const combat::ship_model> {
         const auto& holder = new_ship ? ships().escape_model() : ships().player_model();

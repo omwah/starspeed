@@ -69,6 +69,7 @@ prints (as [the flying example](../../../packs/examples/small-flight/README.md) 
 | `--replay FILE` | no window: play the recording, each step at its tick, until its end, and print the screen and the state's hash. No settings are written. `--shot FILE.png` writes the last picture, `--hashes FILE` the hash of the state at every mark, one to a line (`NAME TICK HASH`), and `--picture-hashes FILE` the same lines with the hash of the picture at the mark (its size, pixels and colours; a change to how a picture is drawn that should leave it as it was shows in these and in no other hash). Not with `--keys` or `--record` |
 | `--seed N` | start the random stream at N. A run without it starts it by the clock (a recording keeps the seed it was made with, and a replay uses it) |
 | `--scene3d NAME` | play the [3D scene](scenes-3d.md#trying-a-scene) a script registered as NAME, alone, with no game; `--args JSON`, `--log` (a line for each call of its script), `--ticks N`, `--shot FILE.png` and `--shot-tick N` go with it. Not with `--replay`, `--keys` or `--walk` |
+| `--walk-ticks N` | with `--walk`: the most ticks a [3D scene](scenes-3d.md#checking-scenes) is played for (1 or more; 360,000 by default, the walk's technical ceiling) |
 
 `tools/picture_hashes.sh` uses `--picture-hashes` to compare how pictures are drawn between two builds: it plays five
 workloads of the Long Ebb (the cockpit fight, the cinematic view, the star chart, the engine room and the title page) at a
@@ -124,7 +125,9 @@ for each screen it can be asked for without a player:
 - `cockpit` (the empty cockpit, in the cluster's first system's open space), `flat_flight` (what the system page's `Fly`
   line opens: the cockpit at the first system in a pack's game, the stand-in flight page in the original games) and
   `engine_room`, each if the game has its subsystem (`fights` for the first two, `ship` for the third);
-- `ending`, if the game has the `ending` subsystem.
+- `ending`, if the game has the `ending` subsystem;
+- each [3D scene](scenes-3d.md#checking-scenes) a script registers, played to its end with no player, every branch
+  of its choices.
 
 It prints a line for each, then a count:
 
@@ -132,7 +135,8 @@ It prints a line for each, then a count:
     walk: system_view (Alpha): made
     walk: trade (species 2, sedge): made
     walk: ending: not made: the outcome 'foothold' of layouts/ending.json has no 'paragraphs' and no picture, and the game has no other words for its ending: give it 'paragraphs', or its picture ('scene' or 'cut')
-    walk: 7 made, 1 not made
+    walk: scene3d (drive_out): made (7 playings)
+    walk: 8 made, 1 not made
 
 Each screen the walk makes is also drawn, alone, a few ticks in, and **a picture that is all one colour is `not made`**
 (`walk: system_view (Lantern): not made: the picture is a single colour over its whole 960 by 540 (palette entry 5):

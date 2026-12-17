@@ -280,6 +280,13 @@ public:
     int viewing() const { return viewing_; }
     /// Whether the picture is between two cameras at this tick (after `settle`).
     bool blending() const { return blend_.ticks > 0; }
+    /// The camera that came to be shown at the last `settle`: cut to then, or the end of a blend
+    /// to it reached (-1: none did).
+    int camera_come() const { return come_; }
+    /// The body of the scene, or of its star system, whose hull the eye is in at the last
+    /// `settle` (its boxes, or with none its sphere, grown by a little as `avoid_hulls` keeps a
+    /// camera out of them): its id (empty: none, or a cockpit is shown).
+    std::string hull_holding_eye() const;
     /// Shakes the cameras: as a blow of `amount` (0 to 256) that dies away evenly over `ticks`,
     /// each camera by its own `shake` per cent. A new shake takes the place of the last.
     void shake(int amount, std::int64_t ticks);
@@ -462,6 +469,7 @@ private:
     void settle_cockpit();
     int viewing_ = -1;
     int shown_ = -1; ///< the camera `camera_` moved at the last settle
+    int come_ = -1;  ///< (see `camera_come`)
     bool cut_ = true;
     screens::cinematic_camera camera_;
     /// A blend: from the camera `from` (moved by `camera`), or from a still eye (a blend begun

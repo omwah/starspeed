@@ -313,20 +313,26 @@ public:
     }
 
     state resume(scene3d::director& d) override {
-        if (!live() || !scene_.mod->active())
+        if (!live() || !scene_.mod->active()) {
+            error_ = live() ? "its mod (" + scene_.mod->id() + ") is switched off"
+                            : std::string("the scripts are gone");
             return state::failed;
+        }
         lua_mod& mod = *scene_.mod;
         lua_State* const l = mod.state();
         const running_scope scope(*state_, {&d, &mod, serial_, false, name_});
         if (thread_ == 0) {
-            if (!make_table_values(d))
+            if (!make_table_values(d)) {
+                error_ = "its tables could not be made";
                 return state::failed;
+            }
             lua_rawgeti(l, LUA_REGISTRYINDEX, scene_.function);
             lua_rawgeti(l, LUA_REGISTRYINDEX, s_);
             lua_rawgeti(l, LUA_REGISTRYINDEX, args_);
             auto made = mod.start_thread(2);
             if (!made) {
                 state_->runtime.log(mod.id(), "3D scene '" + name_ + "': " + made.error().message);
+                error_ = made.error().message;
                 return state::failed;
             }
             thread_ = *made;
@@ -344,6 +350,7 @@ public:
         if (!ran) {
             // (The runtime has said why in the log; the scene ends, and the mod stays on. The
             // thread's record is let go.)
+            error_ = ran.error().message;
             mod.kill_thread(std::exchange(thread_, 0));
             return state::failed;
         }
@@ -367,6 +374,7 @@ public:
         drop();
         plain_call(scene_.on_end, "on_end", d);
     }
+    std::string error() const override { return error_; }
     void drop() override {
         if (thread_ != 0 && live())
             scene_.mod->kill_thread(thread_);
@@ -412,9 +420,11 @@ private:
         lua_rawgeti(l, LUA_REGISTRYINDEX, function);
         lua_rawgeti(l, LUA_REGISTRYINDEX, s_);
         lua_rawgeti(l, LUA_REGISTRYINDEX, args_);
-        if (const auto ran = mod.call(2, 0); !ran)
+        if (const auto ran = mod.call(2, 0); !ran) {
             state_->runtime.log(mod.id(),
                                 "3D scene '" + name_ + "': " + what + ": " + ran.error().message);
+            error_ = std::string(what) + ": " + ran.error().message;
+        }
     }
 
     std::shared_ptr<lua_scene3d> state_;
@@ -424,6 +434,7 @@ private:
     std::uint64_t serial_;
     starspeed::script::thread_id thread_ = 0;
     int s_ = LUA_NOREF, args_ = LUA_NOREF;
+    std::string error_;
 };
 
 class service final : public hooks::scene3d_scripts {
@@ -431,6 +442,19 @@ public:
     explicit service(std::shared_ptr<lua_scene3d> state) : state_(std::move(state)) {}
 
     std::vector<std::string> names() const override { return state_->order; }
+
+    std::optional<scene3d::scene_options> options(std::string_view name) const override {
+        const auto at = state_->scenes.find(name);
+        if (at == state_->scenes.end())
+            return std::nullopt;
+        return at->second.options;
+    }
+
+    std::string mod_of(std::string_view name) const override {
+        const auto at = state_->scenes.find(name);
+        return at == state_->scenes.end() || state_->there.expired() ? std::string()
+                                                                     : at->second.mod->id();
+    }
 
     std::shared_ptr<scene3d::scene_script> play(std::string_view name,
                                                 const std::string& arguments,
@@ -1983,8 +2007,10 @@ void give_scene3d(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod,
         scene.mod = &mod;
         scene.options.set = name;
         if (with_options) {
-            only_keys(l, 2, {"skip", "music", "music_after", "on_skip", "on_end", "seed", "set"},
-                      call);
+            only_keys(
+                l, 2,
+                {"skip", "music", "music_after", "on_skip", "on_end", "seed", "set", "walk_args"},
+                call);
             const auto skip = string_field(l, 2, "skip", call).value_or("escape");
             if (skip == "escape")
                 scene.options.skip = scene3d::scene_options::skip_by::escape;
@@ -2015,6 +2041,25 @@ void give_scene3d(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod,
                 return luaL_error(l, "%s: 'set' must be the name of a set file of scenes/3d/, or "
                                      "false for none",
                                   call);
+            lua_pop(l, 1);
+            // (The arguments the walk plays the scene with: a list of tables.)
+            if (const int walk = field(l, 2, "walk_args"); walk != LUA_TNIL) {
+                if (walk != LUA_TTABLE)
+                    return luaL_error(l, "%s: 'walk_args' must be a list of argument tables", call);
+                const auto list = json_at(l, lua_gettop(l), call);
+                if (!list.is_array() || list.empty())
+                    return luaL_error(l,
+                                      "%s: 'walk_args' must be a list of one or more argument "
+                                      "tables",
+                                      call);
+                for (const auto& one : list) {
+                    if (!one.is_object() && !(one.is_array() && one.empty()))
+                        return luaL_error(l, "%s: 'walk_args' must be a list of argument tables",
+                                          call);
+                    scene.options.walk_args.push_back(one.is_object() ? one.dump()
+                                                                      : std::string("{}"));
+                }
+            }
             lua_pop(l, 1);
             for (const auto& [key, place] :
                  {std::pair{"on_skip", &scene.on_skip}, std::pair{"on_end", &scene.on_end}}) {

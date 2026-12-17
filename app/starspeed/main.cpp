@@ -102,6 +102,7 @@ struct options {
     fs::path import_sav;                 // --import-sav FILE: start from a saved game of the original
     bool ending = false;                 // --ending: show the end of the game
     bool walk = false;                   // --walk: make every screen the game can be asked for, say which cannot be
+    std::optional<long long> walk_ticks; // --walk-ticks N: a 3D scene's most ticks in the walk
     bool approach = false;               // --approach: nobody has fired yet
     bool intro = true;                   // the logos before the title (--no-intro: without)
     bool intro_asked = false;            // --intro: also in a headless run
@@ -158,7 +159,8 @@ int usage() {
         "                 [--ending]               (show the end of the game)\n"
         "                 [--walk]                 (make every screen the game can be asked for "
         "with no "
-        "window, and say which cannot be made; exit 1 if any)\n"
+        "window, and say which cannot be made; exit 1 if any; with --walk-ticks N, a 3D "
+        "scene is played for N ticks at the most, 360000 by default)\n"
         "                 [--no-intro | --intro]   (the logos at the start; not shown in a "
         "headless run unless asked)\n"
         "                 [--no-sound]             (open no sound device)\n"
@@ -381,8 +383,13 @@ bool parse_args(int argc, char** argv, options& o) {
                 at = end + 1;
             }
             o.scene3d_answers = std::move(answers);
-        }
-        else if ((a == "--ticks" || a == "--shot-tick") && (v = value())) {
+        } else if (a == "--walk-ticks" && (v = value())) {
+            char* end = nullptr;
+            const long long n = std::strtoll(v, &end, 10);
+            if (*v == '\0' || *end != '\0' || n < 1 || n > 2147483647ll)
+                return false;
+            o.walk_ticks = n;
+        } else if ((a == "--ticks" || a == "--shot-tick") && (v = value())) {
             char* end = nullptr;
             const long long n = std::strtoll(v, &end, 10);
             if (*v == '\0' || *end != '\0' || n < 0 || n > 2147483647ll)
@@ -410,6 +417,8 @@ bool parse_args(int argc, char** argv, options& o) {
     if ((!o.hashes.empty() || !o.picture_hashes.empty()) && o.replay.empty())
         return false;
     if (o.mark_every > 0 && o.record.empty())
+        return false;
+    if (o.walk_ticks && !o.walk)
         return false;
     // (A walk has no window and no input of its own, and asks for no screen but its own.)
     if (o.walk && (!o.replay.empty() || !o.record.empty() || !o.keys.empty() || !o.shot.empty() ||
@@ -1028,8 +1037,23 @@ int launch(int argc, char** argv) {
         const games::common::screen_probe probe = [&session](std::unique_ptr<games::ui::screen> made) {
             return one_colour_of(session, std::move(made));
         };
+        // (Each 3D scene is played alone, a tick at a time, its picture drawn now and then.)
+        auto& stack = session.screens();
+        const auto clear = [&stack] {
+            while (!stack.empty())
+                stack.pop();
+        };
+        games::common::scene_runner scenes;
+        scenes.start = [&](std::unique_ptr<games::ui::screen> made) {
+            clear();
+            stack.push(std::move(made));
+        };
+        scenes.tick = [&] { return session.tick() && !stack.empty(); };
+        scenes.one_colour = [&] { return !one_colour_in(session.draw()).empty(); };
+        scenes.stop = clear;
+        scenes.most_ticks = o.walk_ticks.value_or(games::common::walk_scene_ticks);
         const auto walked = games::common::walk_screens(
-            *engine, games::common::walk_cluster_of(files), probe);
+            *engine, games::common::walk_cluster_of(files), probe, &scenes);
         for (const auto& line : walked.lines)
             std::printf("%s\n", line.c_str());
         // (What the scripts asked to be opened as the screens were made is reported, not followed.)

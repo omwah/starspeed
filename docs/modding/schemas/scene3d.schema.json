@@ -1,0 +1,155 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "3D scene set",
+  "description": "A 3D scene's set file, scenes/3d/<name>.json: what the scene is made of before its script runs (its bodies, cameras, cockpits, star system, sky, space, boxes and paths). The script (starspeed.scene3d) names them by id and says what happens to them, and when; the order, the time, the words and the choices are the script's, not the file's. Only technical ceilings bound it: the file's 16 MiB and 256 levels of nesting, the world's range of a place, 4096 bodies, cameras and cockpits, and 65536 points of a path. Experimental.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format"],
+  "properties": {
+    "format": {"description": "The set file's format: 1.", "type": "integer", "const": 1},
+    "seed": {"description": "Mixed with the script's own seed for the scene's own random numbers (default 1).", "type": "integer", "minimum": 0, "maximum": 2147483647},
+    "system": {"$ref": "#/$defs/system"},
+    "sky": {
+      "description": "What of space is drawn behind the bodies.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "stars": {"description": "The stars (default true).", "type": "boolean"},
+        "dust": {"description": "The dust that streams past (default false).", "type": "boolean"}
+      }
+    },
+    "space": {"description": "Units across and down that the scene's words, pictures and boxes are laid out in (default: the cockpit layout's).", "type": "array", "items": {"type": "integer", "minimum": 16, "maximum": 4096}, "minItems": 2, "maxItems": 2},
+    "shape": {"description": "The shape of a unit of the space (default tall).", "enum": ["tall", "square"]},
+    "palette_species": {"description": "The species whose fleet's colours the bodies are drawn in (default: the first species body's).", "type": "string", "minLength": 1},
+    "bodies": {
+      "description": "The bodies of the set, made at the scene's start in this order; a body placed from another names one before it.",
+      "type": "array",
+      "items": {"$ref": "#/$defs/body"}
+    },
+    "cameras": {
+      "description": "The cameras by their names (the order is kept: with none cut to, the first that is there is shown).",
+      "type": "object",
+      "propertyNames": {"$ref": "#/$defs/name"},
+      "additionalProperties": {"$ref": "#/$defs/camera"}
+    },
+    "cockpits": {
+      "description": "Views out of a body, by their names.",
+      "type": "object",
+      "propertyNames": {"$ref": "#/$defs/name"},
+      "additionalProperties": {"$ref": "#/$defs/cockpit"}
+    },
+    "boxes": {
+      "description": "The scene's words and choice boxes, as layouts/boxes.json gives them (boxes.schema.json), laid over the pack's box by box.",
+      "type": "object",
+      "propertyNames": {"$ref": "#/$defs/name"}
+    },
+    "paths": {
+      "description": "Paths by their names, each 2 or more places (whole units, the world's axes), for a body's move {path = name}.",
+      "type": "object",
+      "propertyNames": {"$ref": "#/$defs/name"},
+      "additionalProperties": {"type": "array", "minItems": 2, "maxItems": 65536, "items": {"$ref": "#/$defs/point"}}
+    }
+  },
+  "$defs": {
+    "name": {"description": "1 to 24 lower case letters, digits and '_', starting with a letter.", "type": "string", "pattern": "^[a-z][a-z0-9_]{0,23}$"},
+    "system_body": {"description": "A body a star system brings to the scene.", "enum": ["sys.world", "sys.world_still", "sys.second", "sys.sun"]},
+    "body_id": {"description": "A body of the set, or of its star system.", "anyOf": [{"$ref": "#/$defs/name"}, {"$ref": "#/$defs/system_body"}]},
+    "point": {"description": "Whole units in the world's axes: x, y, z (the world's range is a technical ceiling).", "type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "integer", "minimum": -4194304, "maximum": 4194304}},
+    "place": {
+      "description": "A place: three whole numbers, \"sys.arrival\" (where ships come in to the star system), {of, at} (from a body, in its axes), {dock, offset, turn} (from a docking place of a star system's body) or {toward, distance} (from the origin toward a body). With optional, a place of a body the system may not have is passed over.",
+      "anyOf": [
+        {"$ref": "#/$defs/point"},
+        {"const": "sys.arrival"},
+        {"type": "object", "additionalProperties": false, "required": ["of"],
+         "properties": {"of": {"$ref": "#/$defs/body_id"}, "at": {"$ref": "#/$defs/point"}, "optional": {"type": "boolean"}}},
+        {"type": "object", "additionalProperties": false, "required": ["dock"],
+         "properties": {"dock": {"enum": ["sys.world.dock", "sys.world_still.dock", "sys.second.dock", "sys.sun.dock"]}, "offset": {"$ref": "#/$defs/point"}, "turn": {"const": "dock"}, "optional": {"type": "boolean"}}},
+        {"type": "object", "additionalProperties": false, "required": ["toward", "distance"],
+         "properties": {"toward": {"$ref": "#/$defs/body_id"}, "distance": {"type": "integer", "minimum": 0, "maximum": 4194304}, "optional": {"type": "boolean"}}}
+      ]
+    },
+    "system": {
+      "description": "The star system the scene is set in, its world, still mesh, second body and sun put as a flight there puts them.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["at"],
+      "properties": {
+        "at": {
+          "description": "Which system: its name (any case), {cluster, index} (its place in the cluster's file, from 0), \"here\" (the ship's), \"bound\" (its journey's end) or \"trigger\" (the arguments' system, the one the scene is played for).",
+          "anyOf": [
+            {"type": "string", "minLength": 1},
+            {"type": "object", "additionalProperties": false, "required": ["cluster", "index"],
+             "properties": {"cluster": {"type": "integer", "minimum": 0, "maximum": 1000000}, "index": {"type": "integer", "minimum": 0, "maximum": 2147483647}}}
+          ]
+        },
+        "hide": {"description": "Its bodies left out of the scene.", "type": "array", "items": {"$ref": "#/$defs/system_body"}},
+        "fleet": {"description": "Only \"none\" for now.", "const": "none"},
+        "turned": {
+          "description": "A body's starting turn, 65536 to the turn, in place of the data's.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "sys.world": {"type": "integer", "minimum": 0, "maximum": 65535},
+            "sys.second": {"type": "integer", "minimum": 0, "maximum": 65535},
+            "sys.sun": {"type": "integer", "minimum": 0, "maximum": 65535}
+          }
+        },
+        "frozen": {"description": "Bodies that turn do not (default false).", "type": "boolean"}
+      }
+    },
+    "body": {
+      "description": "A body of the set.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "model"],
+      "properties": {
+        "id": {"$ref": "#/$defs/name"},
+        "model": {"description": "<set>:<mesh name or number>: a model set of the game's (models/<set>.json, fleet.<name>) and one of its meshes.", "type": "string", "pattern": "^[A-Za-z0-9_.-]+:[^:]+$"},
+        "kind": {"description": "What it is, as a fight has it (default ship).", "enum": ["ship", "craft", "missile", "shot"]},
+        "owner": {"description": "player, a species' name, or none (the default).", "type": "string", "minLength": 1, "maxLength": 64},
+        "radius": {"description": "Whole units (default: the mesh's).", "type": "integer", "minimum": 1, "maximum": 4194304},
+        "at": {"$ref": "#/$defs/place"},
+        "turn": {"description": "Heading, pitch and roll, whole degrees.", "type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "integer", "minimum": -360, "maximum": 360}},
+        "shown": {"description": "Whether it is drawn at the start (default true).", "type": "boolean"},
+        "lights": {"description": "The eight optional surfaces' bits.", "type": "integer", "minimum": 0, "maximum": 255},
+        "eye": {"description": "Where a pilot's eye is in it, from its centre along its own axes (default: the cockpit layout's for the player's ship, its centre for others).", "$ref": "#/$defs/point"}
+      }
+    },
+    "camera": {
+      "description": "A camera: a cinematic view's place, aim, framing, roll, field of view, motion and shake, measured from a body (of) or from the world; or a view of layouts/cinematic.json (cinematic) with only of, target, look and optional beside it.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "of": {"description": "The body it is measured from (default: the world).", "$ref": "#/$defs/body_id"},
+        "target": {"description": "With frame ship_and_target: the second body it frames.", "$ref": "#/$defs/body_id"},
+        "look": {"description": "A body it aims at, in place of look_at.", "$ref": "#/$defs/body_id"},
+        "optional": {"description": "It names a body the star system may not have: where it has not, the camera is not cut to (default false).", "type": "boolean"},
+        "cinematic": {"description": "A view of layouts/cinematic.json the camera is made from.", "type": "string"},
+        "at": {"$ref": "cinematic.schema.json#/$defs/point"},
+        "look_at": {"$ref": "cinematic.schema.json#/$defs/point"},
+        "frame": {"enum": ["ship", "ship_and_target"]},
+        "roll": {"type": "integer", "minimum": -180, "maximum": 180},
+        "fov": {"type": "integer", "minimum": 20, "maximum": 120},
+        "motion": {"$ref": "cinematic.schema.json#/$defs/motion"},
+        "shake": {"type": "integer", "minimum": 0, "maximum": 200},
+        "avoid_hulls": {"description": "Whether the camera is kept out of every body's hull (default true). The walk refuses a camera that is not and is inside a hull as it comes to be shown.", "type": "boolean"}
+      }
+    },
+    "cockpit": {
+      "description": "A view out of a body of the set: the body is not drawn.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["of"],
+      "properties": {
+        "of": {"description": "The body looked out of.", "$ref": "#/$defs/name"},
+        "layout": {"description": "ship (the game's cockpit), craft (a craft's panel) or a file of layouts/cockpits/ (default: none, the plain view).", "type": "string", "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]{0,63}$"},
+        "picture": {"description": "A named layout's picture, of pictures/.", "type": "string"},
+        "hud": {"description": "What is over the view: the layout's picture and instruments, the plain view's sight and lines, or nothing (default: layout with a layout, none without).", "enum": ["layout", "plain", "none"]},
+        "window": {"description": "A window of the layout the view looks out of (default: the eye).", "type": "integer", "minimum": 0, "maximum": 7},
+        "fov": {"description": "Degrees across (default: the layout's focal length).", "type": "integer", "minimum": 20, "maximum": 120},
+        "ship": {"description": "The ship its lights, bars and dials show: current (a copy of the player's, the default) or new.", "enum": ["current", "new"]},
+        "craft": {"description": "With layout craft: the kind of craft, a number of the game's launch_types from 0 (default: the missile's panel).", "type": "integer", "minimum": 0, "maximum": 7}
+      }
+    }
+  }
+}

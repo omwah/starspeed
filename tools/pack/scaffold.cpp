@@ -104,6 +104,9 @@ What is here, and what to fill in:
 - `fonts/body.json`, `fonts/body.png`: the `body` font, all the game's words are drawn in (the file lists
   two fonts: the first is for messages, the second for the game's words). The picture is a placeholder: every letter is a box. Draw the glyphs (95 of them, from the space, in 8 by 12 cells, 16 to a row, ink
   is any pixel that is not colour 0) and change the measures to fit.
+- `scenes/2d/` and `scenes/3d/`, empty: the 2D scenes (a speaker's flip-book, a terrain behind a talk) and the 3D
+  scenes' set files. A 3D scene is a function of the game's script (`script` in `game.toml`) with, as it likes, a set
+  file here, in a game whose fights are in the wide world.
 - Not here yet: `menus.json` and `sequences/` (a title and menus; with none the game starts at once), `cues.json` (the
   sounds), `pictures/`, `layouts/` (how each screen is laid out), `content/` (the game's words), and `mods/`.
 
@@ -124,6 +127,10 @@ core::result<void> scaffold_pack(const fs::path& dir) {
     }
     fs::create_directories(dir / "clusters", error);
     fs::create_directories(dir / "fonts", error);
+    if (!error)
+        fs::create_directories(dir / "scenes" / "2d", error);
+    if (!error)
+        fs::create_directories(dir / "scenes" / "3d", error);
     if (error)
         return core::fail(core::errc::io, dir.string() + ": cannot be made: " + error.message());
     const std::string id = id_from(dir);

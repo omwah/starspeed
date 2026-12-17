@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace starspeed::games::scene3d {
 
@@ -23,6 +24,8 @@ struct scene_options {
     std::int64_t seed = 1; ///< its own random numbers' (`s.random`)
     /// Its set file's name in `scenes/3d/` (none: it has none, and declares its bodies itself).
     std::optional<std::string> set;
+    /// The arguments the walk plays it with, each a table as JSON (none given: one empty table).
+    std::vector<std::string> walk_args;
 };
 
 class scene_script {
@@ -49,6 +52,8 @@ public:
     /// The story is dropped with nothing run (an error ended it, or the screen goes with a game a
     /// load or a new game leaves).
     virtual void drop() = 0;
+    /// Why the story last failed, or why its `on_skip` or `on_end` did (empty: it has not).
+    virtual std::string error() const { return {}; }
 };
 
 } // namespace starspeed::games::scene3d

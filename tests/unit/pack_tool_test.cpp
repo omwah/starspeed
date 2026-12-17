@@ -145,6 +145,12 @@ TEST(pack_tool, a_pack_the_tool_writes_passes_and_is_not_written_over) {
     for (const char* file :
          {"game.toml", "README.md", "clusters/1.json", "fonts/body.json", "fonts/body.png"})
         EXPECT_TRUE(fs::exists(dir / file)) << file;
+    // (The scenes' folders, empty.)
+    for (const char* folder : {"scenes/2d", "scenes/3d"}) {
+        EXPECT_TRUE(fs::is_directory(dir / folder)) << folder;
+        EXPECT_TRUE(fs::is_empty(dir / folder)) << folder;
+    }
+    EXPECT_NE(text_of(dir / "README.md").find("scenes/3d/"), std::string::npos);
     EXPECT_NE(text_of(dir / "game.toml").find("id = \"new-pack\""), std::string::npos);
     const auto found = check_pack(dir);
     EXPECT_TRUE(found.empty()) << all_of(found);

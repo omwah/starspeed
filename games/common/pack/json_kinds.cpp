@@ -221,7 +221,8 @@ const written_kind written[] = {
      "at frames loop:array ticks_a_frame"},
     {"2d scene (terrain)", "a 2D scene (terrain)", "", "scenes/2d/*.json", false, "kind picture",
      "", "kind:=terrain picture:string system:string space:array size at turns"},
-    {"3d scene", "a 3D scene", "", "scenes/3d/*.json", false, "format", "bodies cameras cockpits",
+    {"3d scene", "a 3D scene", "scene3d.schema.json", "scenes/3d/*.json", false, "format",
+     "bodies cameras cockpits",
      "format:integer seed system:object sky:object space:array shape palette_species "
      "bodies:objects cameras:object cockpits:object boxes:object paths:object"},
     {"sequence", "a sequence", "sequence.schema.json", "sequences/*.json", false, "steps", "",

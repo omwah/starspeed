@@ -51,6 +51,7 @@ ss.scene3d("flyby", { skip = "escape", music = "keep", music_after = "keep",
 | `on_end` | `function(s, args)`, run once as the scene ends by itself (its function returned, or `s.done()`) | none |
 | `seed` | the scene's own random numbers' seed, 0 to 2147483647 (with the set file's `seed`) | 1 |
 | `set` | the name of its set file in `scenes/3d/`, or `false`: it has none, and makes its bodies itself | the scene's name |
+| `walk_args` | a list of argument tables the [walk](#checking-scenes) plays the scene with, one playing (and its branches) each | one empty table |
 
 A scene whose set file is missing (and that does not say `set = false`) is not played: the error stream says why.
 
@@ -619,6 +620,38 @@ or script cannot run the program out of memory or out of its numbers' range; eac
 | flashes and sparks of blows shown at once | 64, the fights' own (the oldest goes first) |
 | the instructions run from one wait to the next | ten million (the sandbox's, for each call) |
 | the memory of the script | 64 MiB (the sandbox's, shared with its handlers) |
+
+## Checking scenes
+
+`starspeed-pack check` reads every set file of `scenes/3d/` as the game reads it and judges it against the pack
+without running anything (its models, owners, cameras of `layouts/cinematic.json`, cockpits, star system, boxes and
+space: see [the pack tool](pack-tool.md#check)). It loads the game's scripts as the launcher does, and refuses a scene
+registered with a set file that is not there, and a menu line, a sequence step or a conversation's action that names a
+scene no script registers; a set file no scene is played with is a warning. The schema of a set file is
+[`scene3d.schema.json`](../schemas/scene3d.schema.json).
+
+What the script does is known only by playing it. `starspeed --data <game> --walk` (see [testing](testing.md)) plays
+each scene the scripts register to its end with no player, as `--answers` does: each choice answered at once, each key
+waited for pressed at once. It plays the default answers first; then, for each choice that playing met, each other
+answer shown there (the defaults after it), and so on down every branch, each playing on the walk's game, which is
+thrown away. It plays the scene with each of its `walk_args` tables (with none, an empty one), and a scene whose set is
+in the system it is played for (`"at": "trigger"`) at each system of the cluster, unless the table gives `system`.
+
+    walk: scene3d (hail): made (3 playings)
+    walk: scene3d (harbour): not made: with the arguments {} at the system 1 (Margin): scenes/3d/harbour.json: the body "tug": 'at': the star system has no body "sys.second" (where it may not, say 'optional')
+
+A scene is `not made`, the failing playing named by its arguments, its system and the answers it was given, where it
+cannot be made, where its script ends in an error (a call refusing what it is given, a technical ceiling, an error in
+`on_end`), where a camera with `avoid_hulls` false is inside a body's hull at the tick it comes to be shown (cut to,
+or the end of a blend to it), where its picture is all one colour at every tick looked at (the ticks 1, 2, 4, 8 and so
+on to its end), and where it is still playing after 360,000 ticks, having waited for nothing the player does, with
+`skip = "none"` (`--walk-ticks N` plays a scene for N ticks at the most instead). A scene still playing then that can be skipped, or that waits for the player, is `made`, with a note
+that it plays until the player skips it or answers otherwise (a playing that does not end goes down only its first
+choice of its own, not each time a loop meets it again). The walk's technical ceilings are 1024 playings of a scene and
+360,000 ticks of a playing.
+
+For an editor, [`docs/modding/lua/starspeed.lua`](../lua/starspeed.lua) gives the scene calls' arguments and what they
+give back as annotations of the Lua language server (LuaLS): put its folder in the editor's library.
 
 ## Trying a scene
 

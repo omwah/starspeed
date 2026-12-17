@@ -66,6 +66,16 @@ is clean has none. It reads and judges:
   whose fights are not in the wide world, or a view `for` craft in a game that launches none, is a problem. Warnings: a
   camera at the point it aims at or very far from the ship, a view nothing ever shows, a key that would do nothing, two
   views started by the same event, `photo_mode` without `allowed`; see [the cinematic views](layouts-cinematic.md).
+- **3D scenes** (see [3D scenes](scenes-3d.md#checking-scenes)): every set file of `scenes/3d/` (the pack's and its
+  bundled mods') is read as the game reads it and judged against the pack: a model whose set or mesh the game has
+  not, an `owner` or `palette_species` that is no species, a camera made from a view `layouts/cinematic.json` has
+  not, a cockpit of the game's own in a game with no cockpit, a craft's kind past `launch_types`, a named layout of
+  `layouts/cockpits/` or its picture that is not there, a system no cluster has (by name, or by cluster and place),
+  a box's font the pack has not, a box (of the set's or of `layouts/boxes.json`) off the scene's space, and a game
+  whose fights are not in the wide world. With the game's scripts loaded as the launcher loads them: a scene a
+  script registers whose set file is not there, a menu line, a sequence step or a conversation's action
+  (`scene3d:`, `scene3d_after:`) that names a scene no script registers, and (a warning) a set file no scene is
+  played with.
 - **System pictures**: where `layouts/system_view.json` gives a `picture` area, the system page looks for
   `pictures/<folder>/<the system's name in lower case>.png`. Each system of each cluster whose picture the pack lacks
   is one problem, naming the cluster's file, the system and the path. A game that leaves the system view out, or whose
@@ -411,5 +421,5 @@ what was moved.
 `starspeed-pack new <dir>` writes the smallest game that starts into an empty (or not yet made) directory, and refuses
 a directory that has anything in it. It writes a `game.toml` (its `id` made from the directory's name, and `format`, the pack format the program
 writes packs for), the first
-cluster, a `body` font whose letters are placeholder boxes (`fonts/body.json` and `fonts/body.png`) and a `README.md`
-that says what to fill in. The new pack passes `starspeed-pack check`, and `starspeed --data <dir>` shows its chart.
+cluster, a `body` font whose letters are placeholder boxes (`fonts/body.json` and `fonts/body.png`), the empty folders
+of the pack's scenes (`scenes/2d/` and `scenes/3d/`) and a `README.md` that says what to fill in. The new pack passes `starspeed-pack check`, and `starspeed --data <dir>` shows its chart.

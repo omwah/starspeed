@@ -1,8 +1,11 @@
 #include "games/common/module/front_end_requests.h"
 
 #include "games/common/campaign/campaign.h"
+#include "games/common/hooks/scene3d_scripts.h"
 #include "games/common/host/game_host.h"
 #include "games/common/pack/withheld_screens.h"
+#include "games/common/scene3d/scene3d_screen.h"
+#include "games/common/scene3d/scene3d_set.h"
 #include "games/common/screens/screens.h"
 #include "games/common/sequence/menus.h"
 #include "games/common/ui/quit_prompt.h"
@@ -11,6 +14,9 @@
 #include "vfs/vfs.h"
 
 #include <algorithm>
+#include <deque>
+#include <nlohmann/json.hpp>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -135,8 +141,8 @@ public:
             not_made(label, "not made: " + wrong);
     }
 
-    void made(const std::string& label) {
-        line(label, "made");
+    void made(const std::string& label, const std::string& detail = {}) {
+        line(label, detail.empty() ? std::string("made") : "made (" + detail + ")");
         ++report.made;
     }
     void not_made(const std::string& label, const std::string& what) {
@@ -155,9 +161,192 @@ private:
     const screen_probe& probe_;
 };
 
+/// One playing of a 3D scene by the walk, and what came of it.
+struct scene_playing {
+    std::string wrong;    ///< why it is not made (empty: nothing is wrong)
+    bool endless = false; ///< it was still playing when the walk's ticks ran out
+    std::vector<scene3d::screen::choice_met> choices;
+};
+
+/// Plays the 3D scene `name` once with `arguments`, its choices answered with `answers` (the
+/// defaults past them), each key it waits for pressed at once.
+scene_playing play_scene(campaign& engine, const scene_runner& runner, const std::string& name,
+                         const std::string& arguments, const std::vector<int>& answers,
+                         bool skippable) {
+    scene_playing out;
+    std::string failure;
+    bool met_input = false;
+    engine.set_scene3d_answers(answers);
+    engine.set_scene3d_done([&](const scene3d::screen& ended) {
+        failure = ended.failure();
+        out.choices = ended.choices_met();
+        met_input = ended.met_input();
+    });
+    const auto done = [&engine] {
+        engine.set_scene3d_done({});
+        engine.set_scene3d_answers(std::nullopt);
+    };
+    std::string why;
+    auto made = engine.make_scene3d(name, arguments, why);
+    auto* const scene = dynamic_cast<scene3d::screen*>(made.get());
+    if (!scene) {
+        done();
+        out.wrong = why.empty() ? std::string("the game gave no screen") : why;
+        return out;
+    }
+    runner.start(std::move(made));
+    // (The picture is looked at after the ticks 1, 2, 4, 8 ... of the playing; a camera that is
+    // not kept out of hulls is looked at as it comes to be shown.)
+    bool left = false, seen = false;
+    long long looked = 0, next_look = 1, last_look = 0;
+    std::string hull;
+    for (long long tick = 0; tick < runner.most_ticks; ++tick) {
+        if (!runner.tick()) {
+            left = true;
+            break;
+        }
+        const auto& d = scene->scene();
+        if (hull.empty())
+            if (const int come = d.camera_come(); come >= 0)
+                if (const auto* camera = d.camera(come); camera && !camera->view.avoid_hulls)
+                    if (const auto in = d.hull_holding_eye(); !in.empty())
+                        hull = "the camera '" + camera->id + "' is inside the hull of '" + in +
+                               "' at the tick " + std::to_string(d.shown_tick()) +
+                               ", as it comes to be shown (move it out, or give it "
+                               "'avoid_hulls' true)";
+        if (tick + 1 == next_look) {
+            next_look *= 2;
+            ++looked;
+            last_look = tick + 1;
+            if (!runner.one_colour())
+                seen = true;
+        }
+    }
+    if (!left) {
+        out.choices = scene->choices_met();
+        met_input = scene->met_input();
+    }
+    runner.stop();
+    done();
+    if (!failure.empty())
+        out.wrong = "its script failed: " + failure;
+    else if (!hull.empty())
+        out.wrong = hull;
+    else if (looked > 0 && !seen)
+        out.wrong = "its picture is all one colour at every tick looked at (1, 2, 4 and so on to " +
+                    std::to_string(last_look) + ")";
+    else if (!left && !skippable && !met_input)
+        out.wrong = "it is still playing after " + std::to_string(runner.most_ticks) +
+                    " ticks, waits for nothing the player does, and cannot be skipped ('skip' "
+                    "\"none\")";
+    out.endless = !left;
+    return out;
+}
+
+/// Plays each 3D scene the scripts registered, every branch of it, and writes down what came of it.
+void walk_scenes(walker& walk, campaign& engine, const scene_runner& runner,
+                 const std::vector<std::pair<int, entt::entity>>& systems) {
+    const auto* const scripts = engine.scene3d_scripts();
+    if (!scripts)
+        return;
+    for (const auto& name : scripts->names()) {
+        const auto options = scripts->options(name);
+        if (!options)
+            continue;
+        const std::string label = "scene3d (" + name + ")";
+        // (A set in the system the scene is played for is played at each system of the cluster.)
+        bool each_system = false;
+        if (options->set)
+            if (const auto bytes = engine.files().read(scene3d::set_path(*options->set)))
+                if (const auto set = scene3d::read_set(
+                        std::string_view(reinterpret_cast<const char*>(bytes->data()),
+                                         bytes->size()),
+                        scene3d::set_path(*options->set));
+                    set && set->system &&
+                    set->system->at == scene3d::system_record::at_kind::trigger)
+                    each_system = true;
+        const auto arguments =
+            options->walk_args.empty() ? std::vector<std::string>{"{}"} : options->walk_args;
+        const bool skippable = options->skip != scene3d::scene_options::skip_by::none;
+        int playings = 0;
+        bool ceiling = false, endless = false;
+        std::string wrong;
+        for (std::size_t a = 0; a < arguments.size() && wrong.empty() && !ceiling; ++a) {
+            const auto given = nlohmann::json::parse(arguments[a], nullptr, false);
+            std::vector<std::optional<std::size_t>> places{std::nullopt};
+            if (each_system && given.is_object() && !given.contains("system")) {
+                places.clear();
+                for (std::size_t i = 0; i < systems.size(); ++i)
+                    places.emplace_back(i);
+            }
+            for (const auto& place : places) {
+                if (!wrong.empty() || ceiling)
+                    break;
+                auto args = given.is_object() ? given : nlohmann::json::object();
+                std::string where = "with the arguments " + args.dump();
+                if (place) {
+                    args["system"] = *place;
+                    const auto& info = engine.world().get<star_system_info>(systems[*place].second);
+                    where += " at the system " + std::to_string(*place) + " (" + info.name + ")";
+                }
+                // (The default path first, then each other answer shown at each choice it meets,
+                // the defaults after it, and so on down each branch.)
+                std::deque<std::vector<int>> branches{{}};
+                while (!branches.empty()) {
+                    if (playings == walk_scene_playings) {
+                        ceiling = true;
+                        break;
+                    }
+                    const auto answers = std::move(branches.front());
+                    branches.pop_front();
+                    ++playings;
+                    auto played = play_scene(engine, runner, name, args.dump(), answers, skippable);
+                    if (!played.wrong.empty()) {
+                        std::string said;
+                        for (const auto& met : played.choices)
+                            said += (said.empty() ? "" : ",") + std::to_string(met.taken);
+                        wrong = where + (said.empty() ? "" : ", answered " + said) + ": " +
+                                played.wrong;
+                        break;
+                    }
+                    endless = endless || played.endless;
+                    // (A playing that does not end goes down only its first choice of its own:
+                    // a choice it meets again and again in a loop is not a branch each time.)
+                    const std::size_t last =
+                        played.endless ? std::min(played.choices.size(), answers.size() + 1)
+                                       : played.choices.size();
+                    for (std::size_t k = answers.size(); k < last; ++k)
+                        for (const int other : played.choices[k].shown) {
+                            if (other == played.choices[k].taken)
+                                continue;
+                            std::vector<int> branch;
+                            for (std::size_t i = 0; i < k; ++i)
+                                branch.push_back(played.choices[i].taken);
+                            branch.push_back(other);
+                            branches.push_back(std::move(branch));
+                        }
+                }
+            }
+        }
+        if (!wrong.empty()) {
+            walk.not_made(label, "not made: " + wrong);
+            continue;
+        }
+        std::string detail = std::to_string(playings) + (playings == 1 ? " playing" : " playings");
+        if (ceiling)
+            detail += "; stopped at the walk's technical ceiling of " +
+                      std::to_string(walk_scene_playings) + " playings";
+        if (endless)
+            detail += "; one is still playing after " + std::to_string(runner.most_ticks) +
+                      " ticks: it plays until the player skips it or answers otherwise";
+        walk.made(label, detail);
+    }
+}
+
 } // namespace
 
-walk_report walk_screens(campaign& engine, int cluster, const screen_probe& probe) {
+walk_report walk_screens(campaign& engine, int cluster, const screen_probe& probe,
+                         const scene_runner* scenes) {
     walker walk(engine, probe);
     (void)engine.start_new_game(cluster);
     const auto species_label = [&engine](const std::string& screen, int species) {
@@ -214,6 +403,8 @@ walk_report walk_screens(campaign& engine, int cluster, const screen_probe& prob
         else
             walk.not_made("ending", "not made: the game's pages gave no ending");
     }
+    if (scenes)
+        walk_scenes(walk, engine, *scenes, systems);
     walk.report.lines.push_back("walk: " + std::to_string(walk.report.made) + " made, " +
                                 std::to_string(walk.report.not_made) + " not made");
     return std::move(walk.report);

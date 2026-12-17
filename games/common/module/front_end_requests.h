@@ -41,12 +41,38 @@ int walk_cluster_of(const vfs::vfs& files);
 /// the screens.
 using screen_probe = std::function<std::string(std::unique_ptr<ui::screen>)>;
 
+/// The walk's technical ceilings for 3D scenes: the playings of one scene (its branches, its
+/// argument tables and the systems it is played at together), and the ticks of one playing (86
+/// minutes of the game's clock at 70 ticks a second; `--walk-ticks` sets another).
+inline constexpr int walk_scene_playings = 1024;
+inline constexpr long long walk_scene_ticks = 360000;
+
+/// What runs the screen of a 3D scene the walk has made, with no window: `start` puts it up
+/// alone, `tick` runs one tick (false once the screen has gone), `one_colour` draws it and says
+/// whether its picture is all one colour, and `stop` takes it away. Without one the walk plays no
+/// 3D scene.
+struct scene_runner {
+    std::function<void(std::unique_ptr<ui::screen>)> start;
+    std::function<bool()> tick;
+    std::function<bool()> one_colour;
+    std::function<void()> stop;
+    /// The most ticks a playing runs (the walk's technical ceiling by default).
+    long long most_ticks = walk_scene_ticks;
+};
+
 /// Starts a new game in `cluster` and asks `engine` for each screen it can be asked for with no
 /// window: the chart, the page of each system, the trade page of each species that has prices, the
 /// conversation of each species that has one, the cockpit, the page of flying a system's Fly line
 /// opens (`flat_flight`) and the engine room if the game has the parts they belong to, and the
-/// ending if the game has one. A screen `probe` finds fault with is not made. It changes the game
-/// it makes, which is thrown away.
-walk_report walk_screens(campaign& engine, int cluster, const screen_probe& probe = {});
+/// ending if the game has one. A screen `probe` finds fault with is not made. Then, with `scenes`,
+/// each 3D scene a script registered is played to its end with no player, as many times as its
+/// branches take (the default answers first, then each other answer shown at each choice met, the
+/// defaults after it), with each of its `walk_args` and, for a set in the system it is played for
+/// (`"trigger"`), at each system of the cluster: one not made names the playing that failed, and
+/// why (an error of its script's, a camera inside a hull at the tick it is first shown, a picture
+/// all one colour at every tick looked at, or a scene that never ends and cannot be skipped). It
+/// changes the game it makes, which is thrown away.
+walk_report walk_screens(campaign& engine, int cluster, const screen_probe& probe = {},
+                         const scene_runner* scenes = nullptr);
 
 } // namespace starspeed::games::common

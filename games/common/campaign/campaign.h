@@ -63,8 +63,12 @@ namespace starspeed::games {
 class preferences;
 namespace scene3d {
 class scene_script;
+class screen;
 struct system_record;
 } // namespace scene3d
+namespace hooks {
+class scene3d_scripts;
+}
 namespace screens {
 struct system_look;
 }
@@ -242,8 +246,17 @@ public:
         scene3d_log_ = std::move(log);
     }
     /// With no player (`--answers`): the answers the 3D scenes made from now on take at once at
-    /// their choices, in order (the default past their end), each key they wait for pressed at once.
-    void set_scene3d_answers(std::vector<int> answers) { scene3d_answers_ = std::move(answers); }
+    /// their choices, in order (the default past their end), each key they wait for pressed at
+    /// once. None: the player answers again.
+    void set_scene3d_answers(std::optional<std::vector<int>> answers) {
+        scene3d_answers_ = std::move(answers);
+    }
+    /// Told as a 3D scene made from now on ends, with its screen (the walk; none: nothing).
+    void set_scene3d_done(std::function<void(const scene3d::screen&)> done) {
+        scene3d_done_ = std::move(done);
+    }
+    /// The 3D scenes the scripts have registered (null: the program runs no scripts).
+    const hooks::scene3d_scripts* scene3d_scripts() const;
 
     /// The page of the system the ship is at (null in open space): where talk and trade are reached.
     std::unique_ptr<ui::screen> make_page_here();
@@ -1094,6 +1107,7 @@ private:
     ext::event_bus* events_ = nullptr;              ///< where what happens is told of
     std::function<void(const std::string&)> scene3d_log_; ///< (see `set_scene3d_log`)
     std::optional<std::vector<int>> scene3d_answers_; ///< (see `set_scene3d_answers`)
+    std::function<void(const scene3d::screen&)> scene3d_done_; ///< (see `set_scene3d_done`)
     hooks::game_data own_data_;
     const hooks::game_data* data_ = &own_data_;
     std::unique_ptr<const supply::content_source> content_;

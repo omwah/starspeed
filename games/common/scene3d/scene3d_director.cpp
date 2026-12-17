@@ -866,6 +866,7 @@ void director::settle() {
             world_.shown(b.from) && world_.shown(b.to))
             beams.emplace_back(b.from, b.to);
     drop_expired();
+    come_ = -1;
     if (cockpit_viewing_ >= 0) {
         settle_cockpit();
         return;
@@ -889,6 +890,7 @@ void director::settle() {
     }
     const int rate = world_.ticks_per_second();
     const int blow_now = blow(tick_);
+    const bool cut = cut_;
     if (cut_) {
         camera_.reset(shown->view, static_cast<int>(tick_), rate);
         cut_ = false;
@@ -898,10 +900,14 @@ void director::settle() {
     eye_ = camera_.eye();
     eye_.viewer = 0;
     fov_ = shown->view.fov;
-    if (blend_.ticks <= 0)
+    if (blend_.ticks <= 0) {
+        if (cut)
+            come_ = viewing_;
         return;
+    }
     if (tick_ >= blend_.begun + blend_.ticks) {
         blend_.ticks = 0;
+        come_ = viewing_;
         return;
     }
     // Between the two: the camera blended from goes on moving as it did (where it is still one of
@@ -917,6 +923,27 @@ void director::settle() {
     const std::int64_t share = eased(blend_.how, share_of_time(blend_.begun, blend_.ticks, tick_));
     eye_ = blended_eye(from, eye_, share);
     fov_ = static_cast<int>(from_fov + (fov_ - from_fov) * share / whole_share);
+}
+
+std::string director::hull_holding_eye() const {
+    if (cockpit_viewing_ >= 0)
+        return {};
+    std::vector<screens::camera_hull> hulls;
+    std::vector<int> slots;
+    for (int i = 0; i < world_.slots(); ++i) {
+        if (!world_.solid(i) || !world_.shown(i))
+            continue;
+        const auto at = world_.at(i);
+        hulls.push_back({{static_cast<std::int32_t>(at.x), static_cast<std::int32_t>(at.y),
+                          static_cast<std::int32_t>(at.z)},
+                         world_.facing(i),
+                         world_.hull(i),
+                         world_.radius(i),
+                         false});
+        slots.push_back(i);
+    }
+    const int in = screens::hull_holding(eye_.at, hulls);
+    return in < 0 ? std::string() : world_.id_of(slots[static_cast<std::size_t>(in)]);
 }
 
 void director::note(std::string line) {
