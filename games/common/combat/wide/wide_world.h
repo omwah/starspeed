@@ -529,8 +529,13 @@ public:
     bool recall_step(int index);
     /// Whether the craft at `index` is a fighter of the player's that they have flown and left, and
     /// that is not flying by itself, so that it comes back to keep its place by the ship
-    /// (`craft_station`).
+    /// (`craft_station`). Only while the ship has a working mind that flies its fighters
+    /// (`set_fighter_mind`): without one a fighter that is left is on its own.
     bool keeps_station(int index) const;
+    /// Whether the player's ship has a working mind that flies its fighters (the cockpit tells it
+    /// each frame, before the frame is run; false until it does).
+    void set_fighter_mind(bool working) { fighter_mind_ = working; }
+    bool fighter_mind() const { return fighter_mind_; }
     /// That craft's frame, after the move: its steering, its speed and its velocity.
     void station_step(int index);
 
@@ -556,7 +561,7 @@ public:
     /// ship it rests.
     int wingman_fly(int chosen);
     /// It is not at work this frame: the craft it had is let go (a fighter that was left keeps its
-    /// station again, with `craft_station`).
+    /// station again, with `craft_station`, while the mind is working).
     void wingman_rest();
     /// The craft it is flying (-1: none).
     int wingman_craft() const { return wingman_.craft; }
@@ -803,6 +808,7 @@ private:
         std::uint32_t draws = 0x57494E47; ///< its own generator
     };
     wingman_state wingman_;
+    bool fighter_mind_ = false; ///< `set_fighter_mind`
     std::int32_t wingman_draw();
     /// The ship ahead of the craft that it is about to run into (-1: none).
     int wingman_in_the_way(int craft) const;

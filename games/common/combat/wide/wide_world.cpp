@@ -2921,8 +2921,8 @@ bool wide_world::recall_step(int index) {
 // ---- a fighter left by its pilot --------------------------------------------------------------
 
 bool wide_world::keeps_station(int index) const {
-    if (numbers_.craft_station <= 0 || index < 2 || index >= count || index == viewpoint ||
-        index == wingman_.craft)
+    if (numbers_.craft_station <= 0 || !fighter_mind_ || index < 2 || index >= count ||
+        index == viewpoint || index == wingman_.craft)
         return false;
     const auto& o = bodies[static_cast<std::size_t>(index)];
     return o.state() != 0 && o.owner == 1 && o.category == 3 && o.launch_type >= 0 &&

@@ -1,7 +1,7 @@
 // The Long Ebb's Gunner, the part that works the blaster turret by itself while the player is not
 // in it: when it fires and when it holds its fire, what it takes for a target, that it lives by the
 // turret's barrels and its own part, that the Warden sends one whenever the tug is at Harbour with
-// none, and that a hornet the player leaves comes back and keeps a place by the tug. Set
+// none, and that a hornet the player leaves without a Wingman is on its own. Set
 // EBB_GUNNER_REPORT to a file name to have the table of what the Gunner does alone and beside a
 // pilot appended there.
 #include "games/common/campaign/campaign.h"
@@ -22,6 +22,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <fstream>
+#include <functional>
 #include <gtest/gtest.h>
 #include <memory>
 #include <sstream>
@@ -308,49 +309,76 @@ TEST(long_ebb_gunner, without_it_nothing_fires_and_the_same_fight_goes_the_same_
 
 // ------------------------------------------------------------------ the hornet that is left
 
-TEST(long_ebb_gunner, a_hornet_the_player_leaves_comes_back_and_keeps_by_the_tug_without_ramming) {
+namespace {
+
+/// The hornet launched and flown (at the throttle it is launched with, else stopped by the throttle
+/// keys), then left for the tug; its index.
+int fly_and_leave_hornet(gunner_fight& fight, bool stopped) {
+    if (!press(*fight.game.walk, "key:h"))
+        return -1;
+    fight.frames(60);
+    const int hornet = fight.screen->sim().viewpoint();
+    if (hornet <= 1)
+        return -1;
+    for (int k = 0; stopped && k < 60 && fight.body(hornet).speed != 0; ++k) {
+        press(*fight.game.walk, "key:_");
+        fight.frames(1);
+    }
+    if (stopped)
+        fight.frames(60); // (its engine takes off what is left of its drift)
+    press(*fight.game.walk, "key:space");
+    fight.frames(2);
+    return fight.screen->sim().viewpoint() == 0 ? hornet : -1;
+}
+
+/// The tug goes off at full throttle and turns about, `n` frames at each.
+void tug_goes_and_turns(gunner_fight& fight, int n, const std::function<void(int)>& watch) {
+    ASSERT_TRUE(press(*fight.game.walk, "key:+"));
+    watch(n);
+    fight.game.walk->feed(key("key:left", true));
+    watch(n);
+    fight.game.walk->feed(key("key:left", false));
+    fight.game.walk->feed(key("key:up", true));
+    watch(n);
+    fight.game.walk->feed(key("key:up", false));
+    watch(n);
+}
+
+} // namespace
+
+TEST(long_ebb_gunner, a_hornet_left_stopped_without_a_wingman_stays_where_it_was_as_the_tug_goes) {
     SKIP_WITHOUT_LARGE_FILES();
     gunner_fight fight("starspeed_long_ebb_gunner_hornet");
     ASSERT_TRUE(fight.begin(4, false, false));
-    ASSERT_TRUE(press(*fight.game.walk, "key:h"));
-    fight.frames(60);
-    const int hornet = fight.screen->sim().viewpoint();
+    ASSERT_FALSE(fight.tug().flies_craft()) << "no Wingman";
+    const int hornet = fly_and_leave_hornet(fight, true);
     ASSERT_GT(hornet, 1);
-    ASSERT_TRUE(press(*fight.game.walk, "key:space"));
-    fight.frames(2);
-    ASSERT_EQ(fight.screen->sim().viewpoint(), 0);
     auto& w = fight.world();
-    const int station = w.numbers().craft_station;
-    ASSERT_GT(station, 0);
-    const auto away = [&] { return w.distance(0, hornet); };
-    const int touching = w.bodies[0].radius + fight.body(hornet).radius;
-    ASSERT_GT(station, touching);
+    ASSERT_GT(w.numbers().craft_station, 0);
+    EXPECT_EQ(fight.body(hornet).speed, 0);
+    // (Out of the tug's way: behind it and to its right, as it goes ahead and turns left.)
+    put_body(w, hornet, 3000, -3000, 0);
     const auto bumps = w.bumps;
-    int closest = 1 << 30;
-    const auto watch = [&](int n) {
+    const auto left_at = fight.body(hornet).at;
+    const auto tug_at = fight.body(0).at;
+    const auto moved = [&](const auto& from, int i) {
+        const auto& at = fight.body(i).at;
+        return std::hypot(static_cast<double>(at.x - from.x), static_cast<double>(at.y - from.y),
+                          static_cast<double>(at.z - from.z)) /
+               fine_units;
+    };
+    double most = 0, tug_most = 0;
+    tug_goes_and_turns(fight, 150, [&](int n) {
         for (int f = 0; f < n; ++f) {
             fight.frames(1);
             ASSERT_NE(fight.body(hornet).state(), 0);
-            closest = std::min<int>(closest, away());
+            ASSERT_FALSE(w.keeps_station(hornet)) << "frame " << f;
+            most = std::max(most, moved(left_at, hornet));
+            tug_most = std::max(tug_most, moved(tug_at, 0));
         }
-    };
-    watch(600);
-    EXPECT_LT(away(), station * 2) << "it is back";
-    const int resting = away();
-    watch(200);
-    EXPECT_NEAR(away(), resting, 200) << "and stays";
-    // The tug flies off and turns about: the hornet goes with it.
-    ASSERT_TRUE(press(*fight.game.walk, "key:+"));
-    watch(150);
-    fight.game.walk->feed(key("key:left", true));
-    watch(150);
-    fight.game.walk->feed(key("key:left", false));
-    fight.game.walk->feed(key("key:up", true));
-    watch(150);
-    fight.game.walk->feed(key("key:up", false));
-    watch(300);
-    EXPECT_LT(away(), station * 2);
-    EXPECT_GT(closest, touching);
+    });
+    EXPECT_GT(tug_most, 3000) << "the tug went off";
+    EXPECT_LT(most, 50) << "the hornet does not follow it";
     EXPECT_EQ(w.bumps, bumps);
     // It does not fire, and the player can have it back.
     EXPECT_EQ(fight.bolts_over(120), 0);
@@ -359,6 +387,23 @@ TEST(long_ebb_gunner, a_hornet_the_player_leaves_comes_back_and_keeps_by_the_tug
     ASSERT_TRUE(press(*fight.game.walk, "key:space"));
     fight.frames(2);
     EXPECT_EQ(fight.screen->sim().viewpoint(), hornet);
+}
+
+TEST(long_ebb_gunner, a_hornet_left_at_its_throttle_without_a_wingman_flies_on_as_a_maul_does) {
+    SKIP_WITHOUT_LARGE_FILES();
+    gunner_fight fight("starspeed_long_ebb_gunner_hornet_on");
+    ASSERT_TRUE(fight.begin(4, false, false));
+    const int hornet = fly_and_leave_hornet(fight, false);
+    ASSERT_GT(hornet, 1);
+    ASSERT_GT(fight.body(hornet).speed, 0);
+    EXPECT_FALSE(fight.world().keeps_station(hornet));
+    const auto heading = fight.body(hornet).heading16();
+    const int before = fight.world().distance(0, hornet);
+    fight.frames(100);
+    EXPECT_FALSE(fight.world().keeps_station(hornet));
+    EXPECT_EQ(fight.body(hornet).heading16(), heading);
+    EXPECT_GT(fight.world().distance(0, hornet), before);
+    EXPECT_EQ(fight.bolts_over(60), 0);
 }
 
 TEST(long_ebb_gunner, a_maul_the_player_leaves_flies_on_as_before) {

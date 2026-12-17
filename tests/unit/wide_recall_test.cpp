@@ -568,16 +568,56 @@ attitude attitude_of(const wide::body& o) {
 }
 
 /// A hornet flown from `start` (whole units from the tug), turned to `own` and then left, while the
-/// tug points `tug_way`.
-int leave_hornet(arena& a, std::array<int, 3> start, const attitude& own, const attitude& tug_way) {
+/// tug points `tug_way`; the ship has a working fighter mind unless `mind` is false.
+int leave_hornet(arena& a, std::array<int, 3> start, const attitude& own, const attitude& tug_way,
+                 bool mind = true) {
+    a.w.set_fighter_mind(mind);
     a.at(0).set_angles(tug_way.heading, tug_way.pitch, tug_way.roll);
     const int n = a.fly(2, start);
     a.at(n).set_angles(own.heading, own.pitch, own.roll);
-    a.frame(); // (the view is on it: it counts as flown)
-    EXPECT_NE(a.at(n).flown, 0);
+    a.frame(); // (the view is on it: it counts as flown, where a fighter may keep station)
+    EXPECT_EQ(a.at(n).flown != 0, a.w.numbers().craft_station > 0);
     a.w.viewpoint = 0;
-    EXPECT_TRUE(a.w.keeps_station(n));
+    EXPECT_EQ(a.w.keeps_station(n), mind);
     return n;
+}
+
+/// Where every body is, and how it moves and points, frame by frame: the same in two worlds when
+/// they run alike.
+std::vector<std::int64_t> bodies_of(const wide::wide_world& w) {
+    std::vector<std::int64_t> v;
+    for (int i = 0; i < w.count; ++i) {
+        const auto& o = w.bodies[static_cast<std::size_t>(i)];
+        v.insert(v.end(), {o.at.x, o.at.y, o.at.z, o.drift.x, o.drift.y, o.drift.z, o.speed,
+                           o.heading, o.pitch, o.roll, o.want_yaw, o.want_pitch});
+    }
+    return v;
+}
+
+/// A hornet flown and left at `speed` from 1100 units to the right of the tug, which then goes and
+/// turns for `frames` frames, in a world with `craft_station` and no fighter mind and in one
+/// without a station at all: both should run alike. Gives the frames in which the leash turned it.
+int left_alone_as_without_a_station(int speed, int frames) {
+    const attitude own{0x30000000, 0x0A000000, 0x05000000};
+    arena with(station_numbers());
+    arena without(recall_numbers());
+    const int n = leave_hornet(with, {1100, 0, 275}, own, {0, 0, 0}, false);
+    EXPECT_EQ(leave_hornet(without, {1100, 0, 275}, own, {0, 0, 0}, false), n);
+    for (auto* a : {&with, &without}) {
+        a->at(n).speed = a->at(n).want_speed = speed;
+        a->at(0).drift = {0, 20 * unit, 0}; // (the tug goes off)
+    }
+    int turned = 0;
+    for (int f = 0; f < frames; ++f) {
+        for (auto* a : {&with, &without}) {
+            a->w.set_turning(0, {300, 40, 0});
+            a->frame();
+        }
+        EXPECT_FALSE(with.w.keeps_station(n)) << "frame " << f;
+        EXPECT_EQ(bodies_of(with.w), bodies_of(without.w)) << "frame " << f;
+        turned += with.at(n).want_yaw != 0 || with.at(n).want_pitch != 0;
+    }
+    return turned;
 }
 
 } // namespace
@@ -587,7 +627,7 @@ TEST(wide_station, a_hornet_left_at_its_place_keeps_its_heading_pitch_and_roll_a
     const attitude own{0x30000000, 0x0A000000, 0x05000000};
     // (Its first place, to the right of the tug and a quarter of the way up.)
     const int n = leave_hornet(a, {1100, 0, 275}, own, {0, 0, 0});
-    ASSERT_LE(a.w.distance(0, n) / unit, 1200);
+    ASSERT_LE(a.w.distance(0, n), 1200);
     for (int f = 0; f < 300; ++f) {
         a.w.set_turning(0, {400, 150, 60});
         a.frame();
@@ -608,10 +648,10 @@ TEST(wide_station, it_still_holds_its_place_as_the_tug_turns_and_goes) {
     for (int f = 0; f < 400; ++f) {
         a.w.set_turning(0, {300, 40, 0});
         a.frame();
-        most = std::max<int>(most, static_cast<int>(a.w.distance(0, n) / unit));
+        most = std::max<int>(most, static_cast<int>(a.w.distance(0, n)));
     }
     EXPECT_LT(most, 2400) << "it goes with the tug, whichever way the tug points";
-    EXPECT_LT(a.w.distance(0, n) / unit, 1500);
+    EXPECT_LT(a.w.distance(0, n), 1500);
     EXPECT_EQ(attitude_of(a.at(n)), own);
 }
 
@@ -623,7 +663,7 @@ TEST(wide_station, a_hornet_left_far_off_flies_nose_first_and_keeps_the_heading_
         a.frame();
         ASSERT_TRUE(a.w.keeps_station(n)) << "frame " << f;
     }
-    ASSERT_LT(a.w.distance(0, n) / unit, 1500) << "it is at its place";
+    ASSERT_LT(a.w.distance(0, n), 1500) << "it is at its place";
     const auto kept = attitude_of(a.at(n));
     EXPECT_NE(kept, own) << "it flew nose first on the way";
     for (int f = 0; f < 200; ++f) {
@@ -632,4 +672,54 @@ TEST(wide_station, a_hornet_left_far_off_flies_nose_first_and_keeps_the_heading_
         ASSERT_EQ(attitude_of(a.at(n)), kept) << "it turned on frame " << f;
     }
     EXPECT_NE(kept, attitude_of(a.at(0)));
+}
+
+TEST(wide_station, without_a_fighter_mind_a_hornet_left_with_its_engine_off_stays_where_it_was) {
+    arena a(station_numbers());
+    const attitude own{0x30000000, 0x0A000000, 0x05000000};
+    const int n = leave_hornet(a, {1100, 0, 275}, own, {0, 0, 0}, false);
+    a.at(n).speed = a.at(n).want_speed = 0;
+    const auto left_at = a.at(n).at;
+    a.at(0).drift = {0, 20 * unit, 0}; // (the tug goes off)
+    for (int f = 0; f < 400; ++f) {
+        a.w.set_turning(0, {300, 40, 0});
+        a.frame();
+        ASSERT_FALSE(a.w.keeps_station(n)) << "frame " << f;
+        ASSERT_EQ(a.at(n).at.x, left_at.x) << "it moved on frame " << f;
+        ASSERT_EQ(a.at(n).at.y, left_at.y) << "it moved on frame " << f;
+        ASSERT_EQ(a.at(n).at.z, left_at.z) << "it moved on frame " << f;
+    }
+    EXPECT_GT(a.w.distance(0, n), 3000) << "the tug has gone on without it";
+}
+
+TEST(wide_station, without_a_fighter_mind_a_hornet_left_runs_as_with_no_station_at_all) {
+    // Its engine off: it stays, and the leash turns it toward the tug as the tug goes off.
+    EXPECT_GT(left_alone_as_without_a_station(0, 400), 0);
+    // Its engine on: it flies on, and the leash brings it round when it strays.
+    EXPECT_GT(left_alone_as_without_a_station(40, 600), 0);
+}
+
+TEST(wide_station, a_hornet_whose_fighter_mind_stops_working_is_left_on_its_own) {
+    arena a(station_numbers());
+    const attitude own{0x30000000, 0x0A000000, 0x05000000};
+    const int n = leave_hornet(a, {-2500, 2500, 800}, own, {0x50000000, 0, 0});
+    for (int f = 0; f < 20; ++f)
+        a.frame();
+    ASSERT_TRUE(a.w.keeps_station(n));
+    a.w.set_fighter_mind(false);
+    EXPECT_FALSE(a.w.keeps_station(n));
+    a.at(n).speed = a.at(n).want_speed = 0;
+    a.at(n).drift = {};
+    const auto left_at = a.at(n).at;
+    for (int f = 0; f < 200; ++f)
+        a.frame();
+    EXPECT_EQ(a.at(n).at.x, left_at.x);
+    EXPECT_EQ(a.at(n).at.y, left_at.y);
+    EXPECT_EQ(a.at(n).at.z, left_at.z);
+    // With it working again it goes back to its place.
+    a.w.set_fighter_mind(true);
+    EXPECT_TRUE(a.w.keeps_station(n));
+    for (int f = 0; f < 1500; ++f)
+        a.frame();
+    EXPECT_LT(a.w.distance(0, n), 1500);
 }

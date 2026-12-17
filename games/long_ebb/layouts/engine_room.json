@@ -2006,7 +2006,7 @@
     "picture": 44,
     "glyph": "plain",
     "name": "Hornet",
-    "about": "A drone you launch and fly from the tug, with two blasters; ramming does nothing. Left alone it comes back, unless a Wingman has it. Each launch spends one; one still flying when the fight is won comes back aboard.",
+    "about": "A drone you launch and fly from the tug, with two blasters; ramming does nothing. Left alone it flies on; a Wingman brings it back. Each launch spends one; one still flying when the fight is won comes back aboard.",
     "count": true
    },
    {

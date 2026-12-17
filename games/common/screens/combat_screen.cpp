@@ -3782,9 +3782,13 @@ void combat_screen::gunner_frame() {
 
 void combat_screen::wingman_frame() {
     auto* const wide = sim_->wide();
-    if (!wide || assets_.world_numbers.wingman_range <= 0)
+    if (!wide)
         return;
     auto& world = wide->world_ref();
+    // (A fighter that is left keeps its place by the ship only while this mind works.)
+    world.set_fighter_mind(ship_->flies_craft());
+    if (assets_.world_numbers.wingman_range <= 0)
+        return;
     if (wingman_clock_ > 0)
         --wingman_clock_;
     const auto status = sim_->status();

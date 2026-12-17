@@ -397,8 +397,10 @@ struct fight_world {
     int wingman_tug_loop = 600;
 
     // A fighter the player has left (off by default: it flies on as it was).
-    /// Above 0: a fighter craft the player has flown and left comes back and keeps a
-    /// place this far (whole units) from the ship's middle, going with the ship. It does not fire.
+    /// Above 0: a fighter craft the player has flown and left, while the ship has a working mind
+    /// that flies its fighters (the layout's `fighter_mind`), comes back and keeps a place this far
+    /// (whole units) from the ship's middle, going with the ship, when the mind is not flying it at
+    /// a target. It does not fire. Without that mind it flies on as it was.
     int craft_station = 0;
 
     // Turrets (off by default: `wide_world::turret_think` does nothing).

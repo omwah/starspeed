@@ -114,7 +114,7 @@ Rigid bumps (see "Rigid bumps" below):
 | `gunner_fire_within` | with `gunner_reach`: it fires only when its aim is within this of where it means to aim, on each axis | 1 to 16384 | 512 |
 | `gunner_lead` | with `gunner_reach`: how much of the target's own movement it aims ahead by, in a hundred | 0 to 100 | 100 |
 | `gunner_wait_frames` | with `gunner_reach`: how many frames pass between two of its volleys | 1 to 1000 | 6 |
-| `craft_station` | above 0: a fighter craft the player has flown and left comes back and keeps a place this far, in whole units, from the ship's middle, going with the ship; it does not fire (see "A fighter that is left"). 0: it flies on as it was | 0 to 8000 | 0 |
+| `craft_station` | above 0: a fighter craft the player has flown and left comes back and keeps a place this far, in whole units, from the ship's middle, going with the ship, while the ship's working fighter mind is not flying it at a target; it does not fire (see "A fighter that is left"). Without that mind, or at 0: it flies on as it was | 0 to 8000 | 0 |
 | `wingman_range` | Above 0: a launched fighter craft flies and fights by itself while the player does not have its view, where the ship's shape names a part that does it (the fighter role's `mind`) and that part works (see "A fighter that flies by itself"): how far, in whole units from the ship to the target's surface, it takes the player's chosen target. 0: it does not | 0 to 32767 | 0 |
 | `wingman_guard` | with `wingman_range`: with no chosen target, how near the ship a ship that can move must come to be attacked | 0 to 32767 | 0 |
 | `wingman_fire_range` | with `wingman_range`: how near the craft the target must be for it to fire | 1 to 32767 | 2000 |
@@ -584,12 +584,17 @@ fight that it fires. Its state is in the fight's hash only while it is at work.
 
 ## A fighter that is left
 
-With `craft_station` above 0 a fighter craft that the player has flown and then left (for the ship or the turret) does not
-fly on: it flies back, round the ship's hull if need be, to a place `craft_station` units from the ship's middle (to the
+With `craft_station` above 0, on a ship whose shape names a part that flies its fighters (`mind` of the `fighter` role of
+`rules/ship.json`) and has that part fitted and working, a fighter craft that the player has flown and then left (for the
+ship or the turret), and that the part is not flying at a target (see "A fighter that flies by itself"), does not fly on:
+it flies back, round the ship's hull if need be, to a place `craft_station` units from the ship's middle (to the
 right, the left or above, one for each of up to four) and goes with it, at no more than
 `recall_speed` and `recall_close_speed` near its place. It flies nose first on the way and, once at its place, keeps the
 heading, pitch and roll it has: it does not turn to the ship's, whichever way the ship turns. It does not fire, the leash leaves it alone, and the player has it
 back by turning the view to it. The recall's numbers (`recall_tolerance`) apply to its place. Missiles are as they were.
+Without that part (none named, none fitted, or one that does not work) a fighter that is left is on its own, as with
+`craft_station` 0: it flies on at its own throttle, its velocity left to its own engine (with thrust cancelling it stops
+when its throttle is at 0, as when it is flown), and the leash turns it back when it strays too far.
 
 ## A fighter that flies by itself
 

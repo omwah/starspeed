@@ -383,7 +383,8 @@ TEST(long_ebb_wingman, it_lives_by_its_own_part_and_the_console_says_once_that_i
     EXPECT_FALSE(fight.tug().flies_craft());
     fight.frames(40);
     EXPECT_EQ(fight.world().wingman_craft(), -1);
-    EXPECT_TRUE(fight.world().keeps_station(hornet));
+    // (A mind that does not work keeps no station: the hornet is on its own, as with none.)
+    EXPECT_FALSE(fight.world().keeps_station(hornet));
     EXPECT_EQ(fight.bolts_over(120), 0);
 }
 
