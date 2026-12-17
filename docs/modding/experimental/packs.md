@@ -40,7 +40,7 @@ new` writes the key.
 | Format | What a pack may hold |
 |---|---|
 | 1 | this release, with the pack's own `species.json`, `clusters.json`, `encounters.json`, `prices.json`, `talk_prices.json` and `game.json` |
-| 2 | the 2D scenes (and the pictures they name) in `scenes/2d/` instead of `scenes/`; a JSON file left directly in `scenes/` is refused at launch and by `starspeed-pack check`, and `starspeed-pack folders --fix <pack>` moves it |
+| 2 | the 2D scenes (and the pictures they name) in `scenes/2d/` instead of `scenes/`; a JSON file left directly in `scenes/` of the pack or of a mod it bundles is refused at launch and by `starspeed-pack check`, and `starspeed-pack folders --fix <pack>` moves it; a player's mod with one is left out (and any mod that needs it), with the same words |
 
 A starspeed from before formats existed says `game.toml: there is nothing called 'format'` to a pack that gives the key.
 That message means the starspeed is too old for the pack: use a newer one.

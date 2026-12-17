@@ -118,6 +118,13 @@ core::result<void> read_pack_descriptions(const vfs::vfs& files, const hooks::ga
 /// (and the picture it names) goes and that `starspeed-pack folders --fix` moves it.
 core::result<void> refuse_old_scenes(const vfs::vfs& files);
 
+/// Leaves out of `mods` each of the player's mods (not the game's own script, nor a mod the game
+/// bundles) that still has a JSON file directly in its `scenes/`: it is put among the mods left
+/// out with the words that say where each file goes, and so is every mod that depends on one left
+/// out. The game itself runs; a pack or a bundled mod with such a file is still refused
+/// (`refuse_old_scenes`). Call it before the mods are mounted.
+void leave_out_old_scene_mods(ext::player_mods& mods);
+
 /// Reads the pack in `files` (which must outlive the result, and hold the pack, with any mods over
 /// it) and starts its game, saving to `save_dir`.
 core::result<loaded_pack> load_pack(const vfs::vfs& files, const std::filesystem::path& save_dir,

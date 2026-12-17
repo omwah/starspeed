@@ -16,6 +16,7 @@
 #include <algorithm>
 #include <cctype>
 #include <filesystem>
+#include <fstream>
 #include <iterator>
 #include <map>
 #include <memory>
@@ -522,6 +523,58 @@ core::result<void> refuse_old_scenes(const vfs::vfs& files) {
     if (lines.empty())
         return {};
     return core::fail(core::errc::invalid, lines);
+}
+
+void leave_out_old_scene_mods(ext::player_mods& mods) {
+    namespace fs = std::filesystem;
+    std::vector<std::string> gone;
+    for (auto it = mods.mods.begin(); it != mods.mods.end();) {
+        std::vector<std::string> lines;
+        if (!it->by_game && !it->own_script && !it->dir.empty()) {
+            std::error_code error;
+            std::vector<fs::path> found;
+            for (fs::directory_iterator at(it->dir / "scenes", error), end; !error && at != end;
+                 at.increment(error))
+                if (at->path().extension() == ".json" && at->is_regular_file(error))
+                    found.push_back(at->path());
+            std::ranges::sort(found);
+            for (const auto& file : found) {
+                std::ifstream in(file, std::ios::binary);
+                const std::string text((std::istreambuf_iterator<char>(in)),
+                                       std::istreambuf_iterator<char>());
+                lines.push_back(old_scene_words("scenes/" + file.filename().string(),
+                                                scene_picture(text)));
+            }
+        }
+        if (lines.empty()) {
+            ++it;
+            continue;
+        }
+        std::string words = "has 2D scenes directly in scenes/: ";
+        for (std::size_t i = 0; i < lines.size(); ++i)
+            words += (i ? "; " : "") + lines[i];
+        gone.push_back(it->manifest.id);
+        mods.left_out.push_back({it->manifest.id, std::move(words)});
+        it = mods.mods.erase(it);
+    }
+    // (A mod that needs one left out cannot run either.)
+    for (bool more = !gone.empty(); more;) {
+        more = false;
+        for (auto it = mods.mods.begin(); it != mods.mods.end();) {
+            const auto needs = std::ranges::find_if(it->manifest.depends, [&](const auto& d) {
+                return std::ranges::find(gone, d.id) != gone.end();
+            });
+            if (needs == it->manifest.depends.end()) {
+                ++it;
+                continue;
+            }
+            mods.left_out.push_back(
+                {it->manifest.id, "needs " + needs->id + ", which is left out"});
+            gone.push_back(it->manifest.id);
+            it = mods.mods.erase(it);
+            more = true;
+        }
+    }
 }
 
 core::result<loaded_pack> load_pack(const vfs::vfs& files, const std::filesystem::path& save_dir,

@@ -397,4 +397,42 @@ TEST(PackFolders, TheLauncherRefusesAJsonFileLeftInScenesOfThePackOrOfAModOverIt
     EXPECT_EQ(loaded.error().message, refused.error().message);
 }
 
+TEST(PackFolders, TheLauncherLeavesOutAPlayersModWithAJsonFileInScenesAndWhatNeedsIt) {
+    namespace ext = starspeed::ext;
+    namespace gp = starspeed::games::pack;
+    const auto root = fresh("left_out_mods");
+    const auto mod = [&](const std::string& id, bool by_game, std::vector<std::string> needs = {}) {
+        ext::found_mod m;
+        m.manifest.id = id;
+        for (auto& n : needs)
+            m.manifest.depends.push_back({std::move(n), {}});
+        m.dir = root / id;
+        m.by_game = by_game;
+        fs::create_directories(m.dir);
+        return m;
+    };
+    ext::player_mods mods;
+    mods.mods = {mod("bundled", true), mod("old", false), mod("needs_old", false, {"old"}),
+                 mod("moved", false), mod("plain", false)};
+    write(root / "bundled/scenes/orrow.json", speaker);
+    write(root / "old/scenes/orrow.json", speaker);
+    write(root / "old/scenes/notes.txt", "not a scene");
+    write(root / "moved/scenes/2d/orrow.json", speaker);
+    gp::leave_out_old_scene_mods(mods);
+    std::vector<std::string> kept;
+    for (const auto& m : mods.mods)
+        kept.push_back(m.manifest.id);
+    EXPECT_EQ(kept, (std::vector<std::string>{"bundled", "moved", "plain"}))
+        << "the game's own are refused later, as a pack is";
+    ASSERT_EQ(mods.left_out.size(), 2u);
+    EXPECT_EQ(mods.left_out[0].id, "old");
+    EXPECT_EQ(mods.left_out[0].reason,
+              "has 2D scenes directly in scenes/: scenes/orrow.json: picture scenes are in "
+              "scenes/2d/ now: move it (and orrow.png) to scenes/2d/orrow.json; 'starspeed-pack "
+              "folders --fix <pack>' does it");
+    EXPECT_EQ(mods.left_out[1].id, "needs_old");
+    EXPECT_EQ(mods.left_out[1].reason, "needs old, which is left out");
+    fs::remove_all(root);
+}
+
 } // namespace

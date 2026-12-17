@@ -754,6 +754,9 @@ int launch(int argc, char** argv) {
         std::fprintf(stderr, "%s\n", added.error().message.c_str());
         return 1;
     }
+    // (A player's mod whose 2D scenes are still directly in scenes/ is left out, and told of.)
+    if (pack_manifest)
+        games::pack::leave_out_old_scene_mods(*mods);
     if (const auto mounted = ext::mount_player_mods(files, *mods); !mounted) {
         std::fprintf(stderr, "mods: %s\n", mounted.error().message.c_str());
         return 1;
