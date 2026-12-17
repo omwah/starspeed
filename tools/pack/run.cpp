@@ -33,7 +33,8 @@ int usage(std::ostream& err) {
            "                              [--size WxH] [--fit contain|stretch] [--entries 1-239]\n"
            "                              [--pad clear|black] [--dither]\n"
            "       starspeed-pack palette <dir> [--reference <picture.png>]\n"
-           "       starspeed-pack cuts <dir> <out dir>\n";
+           "       starspeed-pack cuts <dir> <out dir>\n"
+           "       starspeed-pack folders <dir> [--fix] [--all] [--ledger <file.toml>]...\n";
     return 2;
 }
 
@@ -161,6 +162,27 @@ int run_cuts(const std::vector<std::string>& args, std::ostream& out, std::ostre
     return 0;
 }
 
+/// `starspeed-pack folders`: finds the JSON files in the wrong folder, and moves them.
+int run_folders(const std::vector<std::string>& args, std::ostream& out, std::ostream& err) {
+    folders_options options;
+    std::string dir;
+    for (std::size_t i = 1; i < args.size(); ++i) {
+        if (args[i] == "--fix" && !options.fix)
+            options.fix = true;
+        else if (args[i] == "--all" && !options.all)
+            options.all = true;
+        else if (args[i] == "--ledger" && i + 1 < args.size())
+            options.ledgers.emplace_back(args[++i]);
+        else if (!args[i].starts_with("--") && dir.empty())
+            dir = args[i];
+        else
+            return usage(err);
+    }
+    if (dir.empty())
+        return usage(err);
+    return find_folders(dir, options, out, err);
+}
+
 } // namespace
 
 int run(const std::vector<std::string>& args, std::ostream& out, std::ostream& err) {
@@ -182,6 +204,8 @@ int run(const std::vector<std::string>& args, std::ostream& out, std::ostream& e
         return run_palette(args, out, err);
     if (args[0] == "cuts")
         return run_cuts(args, out, err);
+    if (args[0] == "folders")
+        return run_folders(args, out, err);
     if (args[0] != "check" || args.size() < 2)
         return usage(err);
     std::filesystem::path ledger;

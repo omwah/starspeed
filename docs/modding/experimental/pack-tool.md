@@ -1,7 +1,8 @@
 # The pack tool: `starspeed-pack`
 
 *Experimental.* A command line program that checks a [pack](packs.md), checks where its files came from, and writes the
-smallest pack that starts, and brings a picture onto a pack's palette. It is built with the game (`starspeed-pack` next to `starspeed-import`) and uses the readers the
+smallest pack that starts, brings a picture onto a pack's palette, and finds (and moves) the files that lie in the wrong
+folder. It is built with the game (`starspeed-pack` next to `starspeed-import`) and uses the readers the
 game itself loads a pack with, so a pack it passes is a pack the game reads, and a file it refuses is refused for the
 reason the game would give.
 
@@ -11,6 +12,7 @@ reason the game would give.
                            [--size WxH] [--fit contain|stretch] [--entries 1-239] [--pad clear|black] [--dither]
     starspeed-pack palette <dir> [--reference <picture.png>]
     starspeed-pack cuts <dir> <out dir>
+    starspeed-pack folders <dir> [--fix] [--all] [--ledger <file.toml>]...
 
 | Exit status | Meaning |
 |---|---|
@@ -299,6 +301,100 @@ cuts it tiles), and a scene whose `picture` is not a plain file name is skipped.
 could be written, 1 when the pack's directory is not one, a file cannot be written or memory runs out, and 2 when the
 command line is not understood or the tool refuses (an oversize picture, an `<out dir>` that is the pack or its
 `pictures`, `scenes` or `layouts` folder).
+
+## `folders`
+
+`starspeed-pack folders <dir>` finds the JSON files of a pack that lie in the wrong folder, by what they hold, and says
+where each belongs. It changes nothing unless asked (`--fix`). It prints one line for each file it has something to say
+of, then a count:
+
+    error: scenes/orrow.json looks like a 2D scene (flip-book): move to scenes/2d/orrow.json (with orrow.png)
+    error: sequences/arrival.json looks like a 3D scene: move to scenes/3d/arrival.json
+    error: rules/prices.json looks like the species' prices: move to prices.json
+    warning: layouts/extra.json fits the chart's layout, a cockpit's layout, ... and the ship viewer's list: not moved; rename it by hand
+    warning: content/stations.json: no run reads it, and it looks like no file the program knows
+    warning: layouts/talk.json does not look like the talk page's layout; its reader will say why
+    note: also mentions scenes/orrow.json: tools/pictures.py:120
+    folders: 3 to move, 1 unclear, 1 unknown, 1 unlike their place
+
+*The 2D scenes' folder.* The game still reads its 2D scenes (the speakers' and the terrains' flip-books, the ending's,
+the bay's and the title's) from `scenes/<name>.json`; they are to move to `scenes/2d/`, and `scenes/3d/` is to hold the
+3D scenes' set files. The tool already judges by the new folders, so it tells every JSON file in `scenes/` itself as an
+error. Until the game reads `scenes/2d/` (with a new pack format), do not move a pack's scenes with `--fix`: the game
+would not find them.
+
+### How a file is judged
+
+Two things are known of each kind of pack JSON file (the table is `games/common/pack/json_kinds.cpp`; for a kind with a
+[schema](../schemas/) its keys are the schema's, and a test holds them to it):
+
+- **where the program reads it**: a path (`menus.json`, `rules/saving.json`, `layouts/cockpit.json`), or a folder by
+  name (`sequences/<name>.json`, `scenes/2d/<name>.json`, `scenes/3d/<name>.json`, `layouts/cockpits/<name>.json`,
+  `words/<name>.json`, `dialog/<name>.json`, `fonts/<name>.json`, `models/<name>.json`), by number
+  (`clusters/<n>.json`) or by an ending (`pictures/**/<name>.cuts.json`);
+- **what its reader takes**: the keys that must be there, every key it reads (a file with any other key does not fit,
+  as the readers refuse keys they do not know), and for a key two kinds share, what it holds (a sequence's `steps` is a
+  list, the chart's an object; `species.json`'s `species` is a list of entries, `prices.json`'s a table by name).
+
+A file **fits** a kind when it has the shape, the keys that must be there and no other keys. It fits **strongly** when
+it also has a key no other kind takes with such a value, or a value only that kind gives a key (`"kind": "terrain"`),
+or when it has every key the kind must have and fits no other kind; otherwise **weakly** (it has only keys others share,
+as `space`, `shape` or `picture`). A file is then:
+
+| Verdict | When | Told as |
+|---|---|---|
+| right | it fits the kind read where it lies | nothing |
+| to move | it does not, and exactly one kind fits it strongly | `error:`, with where it goes |
+| unclear | two or more kinds fit it strongly, or none strongly and some weakly | `warning:`, never moved |
+| unlike its place | something reads it where it lies, but nothing fits it | `warning:` (the reader, as `check` runs it, says why) |
+| unknown | nothing reads it where it lies, and nothing fits it | `warning:` |
+
+Every JSON file directly in `scenes/` is an error, whatever it is. A kind whose reader takes keys of its own choosing
+(`content/starting_goods.json` by item, `content/ship_stats.json` by species, a picture's `.cuts.json`) is judged only
+where it lies, and no file is moved to it. `sound.json` and `mt32.json` hold the same keys: each is right where it is,
+and either one elsewhere is unclear.
+
+**The 3D scenes' set files.** A file in `scenes/3d/<name>.json` holds a 3D scene's set: `format`, at least one of
+`bodies`, `cameras` and `cockpits`, and of the other keys only `seed`, `system`, `sky`, `space`, `shape`,
+`palette_species`, `boxes` and `paths`. What happens in the scene, and when it is played, is the pack's script's: a file
+with `timeline` or `steps` is not a set file.
+
+### What it looks at
+
+The pack's top-level `*.json` files, and every `*.json` file below `clusters/`, `content/`, `dialog/`, `fonts/`,
+`layouts/`, `models/`, `pictures/`, `rules/`, `scenes/` and `sequences/` and `words/`. Every other folder of the pack is
+its own (`tools/`, `lua/`, `scripts/`, `ledger/`, `tests/`, `audio/`, `music/`...) and is left alone, as are hidden
+files and folders. With `--all` the tool also looks in the pack's own folders, and tells there (as `note:` lines,
+never errors, never moved) only of files that look like a file of the program. Each mod that `game.toml`'s `mods`
+bundles is judged as a pack of its own (its lines name it as `<mod>/...`), and a mod's folder may be given as `<dir>`.
+
+### `--fix`
+
+With `--fix` each file to move goes to its one place, the folders made as needed:
+
+- Inside a Git work tree (asked of `git rev-parse --is-inside-work-tree`, run with no shell) a file is moved with `git
+  mv`, so that the history shows a rename and a picture kept in Git LFS stays a pointer; a file Git does not hold, and
+  any file outside Git, is renamed.
+- A 2D scene takes along the picture its `picture` names from its own folder. A picture also named by a file of that
+  folder that stays, or that goes elsewhere, is not moved, and neither is the scene (`not moved: its picture anvil.png
+  is also named by layouts/talk.json, which stays`).
+- Nothing is overwritten or deleted: a file whose new place (or whose picture's) is taken is not moved (`not moved:
+  scenes/2d/orrow.json exists`), and the others go on.
+- The ledgers follow: each line `path = "<old path>"` of the pack's `ASSETS.toml` and `ledger/*.toml` (and of each
+  `--ledger <file>`, its paths read from the pack's folder) becomes the new path; nothing else in them changes, and the
+  files' bytes (so their hashes) are the same. A mod's ledgers follow its own paths.
+- Any other text file of the pack that names an old path is told of, not changed: `note: also mentions
+  scenes/orrow.json: tools/pictures.py:120`. Generators and notes are the author's to change. Names the game looks a
+  file up by (a scene's name in `dialog/conversations.json`, a sequence's in `menus.json`) do not change with a folder.
+
+It prints `moved <old> to <new>` or `not moved: <why>` under each file, a line for each ledger changed, and a count of
+what was moved.
+
+| Exit status | Meaning |
+|---|---|
+| 0 | nothing is to move and nothing is unclear (with `--fix`: after the moves); warnings may have been printed |
+| 1 | a file is to move (or was not moved), a file is unclear, or a file lies in `scenes/` itself |
+| 2 | the command line is not understood, `<dir>` is not a folder, or a `--ledger` file is not there |
 
 ## `new`
 

@@ -106,6 +106,23 @@ core::result<std::string> palette_report(const std::filesystem::path& dir,
 core::result<std::string> write_cuts(const std::filesystem::path& dir,
                                      const std::filesystem::path& out);
 
+/// What `starspeed-pack folders` is asked.
+struct folders_options {
+    bool fix = false; ///< move each file that has one place to go
+    bool all = false; ///< also tell (as notes) of the folders of the pack's own
+    /// Ledgers beyond the pack's `ASSETS.toml` and `ledger/*.toml` whose paths follow a move,
+    /// their paths read from the pack's folder.
+    std::vector<std::filesystem::path> ledgers;
+};
+
+/// Finds the JSON files of the pack (and of each mod it bundles) in `dir` that lie in the wrong
+/// folder, by what they hold (see docs/modding/experimental/pack-tool.md, "Files in the wrong
+/// folder"), and tells them to `out`; with `fix`, moves each that has one place to go. Returns
+/// the exit status: 0 when nothing is misplaced or unclear (after the moves, with `fix`), 1
+/// otherwise, 2 for a folder or ledger that is not there.
+int find_folders(const std::filesystem::path& dir, const folders_options& options,
+                 std::ostream& out, std::ostream& err);
+
 /// Runs the tool with the arguments after its name; the problems and the usage are written to
 /// `out` and `err`. Returns the exit status: 0 clean, 1 problems, 2 usage.
 int run(const std::vector<std::string>& args, std::ostream& out, std::ostream& err);
