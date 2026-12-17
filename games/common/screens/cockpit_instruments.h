@@ -5,6 +5,7 @@
 #include "games/common/combat/ship_systems.h"
 #include "games/common/flight/flight_math.h"
 #include "games/common/flight/projection.h"
+#include "games/common/flight/radar.h"
 #include "games/common/present/presentation.h"
 #include "games/common/screens/cockpit_compositor.h"
 #include "games/common/screens/cockpit_layout.h"
@@ -27,6 +28,31 @@ bool sight_shows_box(int gap, int range, bool fought_unseen);
 /// `colour`.
 void draw_sight(render::renderer& r, const render::view& window, int mx, int my, bool box,
                 int frames, std::uint8_t colour = original_cockpit_layout().sight_colour);
+
+/// Where the radar's marks go on the field under the view, a pixel or a line at a time, with the
+/// top left corner of the field at (`x0`, `y0`). Where the field (`w` by `h`) is larger than the
+/// drawing (`drawn_w` by `drawn_h`; see `cockpit_layout::radar_field_w`), a mark is a block of the
+/// pixels it covers (the blocks tile the field) and a line runs between the middles of the blocks
+/// of its ends.
+class radar_field final : public flight::radar_canvas {
+public:
+    radar_field(render::renderer& target, int x0, int y0, int drawn_w, int drawn_h, int w, int h);
+    void plot(int x, int y, int colour) override;
+    void line(int x0, int y0, int x1, int y1, int colour) override;
+
+private:
+    bool scaled() const { return drawn_w_ != w_ || drawn_h_ != h_; }
+    /// The first column and row of the block of the drawing's column or row `n` (which may lie
+    /// outside the drawing: it is clipped to the field as it is unscaled).
+    int across(int n) const { return floor_div(n * w_, drawn_w_); }
+    int down(int n) const { return floor_div(n * h_, drawn_h_); }
+    int middle_across(int n) const { return floor_div((2 * n + 1) * w_, 2 * drawn_w_); }
+    int middle_down(int n) const { return floor_div((2 * n + 1) * h_, 2 * drawn_h_); }
+    static int floor_div(int a, int b) { return a / b - ((a % b != 0) && ((a < 0) != (b < 0))); }
+    render::renderer& r_;
+    render::view view_;
+    int drawn_w_, drawn_h_, w_, h_;
+};
 
 /// The target's hull as a bar about the middle of its row: the whole hull in one colour with what
 /// is left of it over that.

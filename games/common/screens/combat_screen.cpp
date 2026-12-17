@@ -2762,57 +2762,12 @@ void combat_screen::draw_target_hull(render::renderer& r) {
 
 void combat_screen::draw_radar(render::renderer& r, int eye, int x0, int y0, bool in_cockpit,
                                int across, int down) {
-    // The marks go on the field under the view: a pixel or a line at a time. Where the cockpit's
-    // field is larger than the drawing (`radar_field`), a mark is a block of the pixels it covers
-    // (the blocks tile the field) and a line runs between the middles of the blocks of its ends.
-    class field final : public flight::radar_canvas {
-    public:
-        field(render::renderer& target, int x0, int y0, int drawn_w, int drawn_h, int w, int h)
-            : r_(target), drawn_w_(drawn_w), drawn_h_(drawn_h), w_(w), h_(h) {
-            view_.origin_x = x0, view_.origin_y = y0;
-            view_.max_x = w - 1, view_.max_y = h - 1;
-        }
-        void plot(int x, int y, int colour) override {
-            const render::pen op{static_cast<render::color_index>(colour),
-                                 render::color_op::replace};
-            if (!scaled()) {
-                r_.plot(view_, op, x, y);
-                return;
-            }
-            const int left = across(x), right = across(x + 1) - 1, top = down(y),
-                      bottom = down(y + 1) - 1;
-            for (int j = top; j <= std::max(top, bottom); ++j)
-                for (int i = left; i <= std::max(left, right); ++i)
-                    r_.plot(view_, op, i, j);
-        }
-        void line(int x0, int y0, int x1, int y1, int colour) override {
-            const render::pen op{static_cast<render::color_index>(colour),
-                                 render::color_op::replace};
-            if (!scaled()) {
-                r_.line(view_, op, x0, y0, x1, y1);
-                return;
-            }
-            r_.line(view_, op, middle_across(x0), middle_down(y0), middle_across(x1),
-                    middle_down(y1));
-        }
-
-    private:
-        bool scaled() const { return drawn_w_ != w_ || drawn_h_ != h_; }
-        /// The first column and row of the block of the drawing's column or row `n` (which may
-        /// lie outside the drawing: it is clipped to the field as it is unscaled).
-        int across(int n) const { return floor_div(n * w_, drawn_w_); }
-        int down(int n) const { return floor_div(n * h_, drawn_h_); }
-        int middle_across(int n) const { return floor_div((2 * n + 1) * w_, 2 * drawn_w_); }
-        int middle_down(int n) const { return floor_div((2 * n + 1) * h_, 2 * drawn_h_); }
-        static int floor_div(int a, int b) {
-            return a / b - ((a % b != 0) && ((a < 0) != (b < 0)));
-        }
-        render::renderer& r_;
-        render::view view_;
-        int drawn_w_, drawn_h_, w_, h_;
-    } canvas(r, x0, y0, radar_.field_width(), radar_.field_height(),
-             in_cockpit ? assets_.layout.radar.w : (across > 0 ? across : radar_.field_width()),
-             in_cockpit ? assets_.layout.radar.h : (down > 0 ? down : radar_.field_height()));
+    // (A mark is a block of the pixels it covers where the cockpit's field is larger than the
+    // drawing: see `radar_field`.)
+    radar_field canvas(
+        r, x0, y0, radar_.field_width(), radar_.field_height(),
+        in_cockpit ? assets_.layout.radar.w : (across > 0 ? across : radar_.field_width()),
+        in_cockpit ? assets_.layout.radar.h : (down > 0 ? down : radar_.field_height()));
     radar_.draw_rings(canvas);
     if (sim_->wide())
         return draw_radar_contacts_wide(canvas, eye);

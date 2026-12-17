@@ -81,6 +81,11 @@ void cockpit_panel::refresh_lights(const combat::ship_model& ship) {
 }
 
 const std::vector<std::uint8_t>& cockpit_panel::compose(const instrument_readings& readings) {
+    return compose(readings, {});
+}
+
+const std::vector<std::uint8_t>& cockpit_panel::compose(const instrument_readings& readings,
+                                                        const shown_instead& instead) {
     compositor_.compose_panel(panel_, *assets_.picture,
                               {.gun_wait = readings.gun_wait,
                                .missiles = readings.missiles,
@@ -93,16 +98,38 @@ const std::vector<std::uint8_t>& cockpit_panel::compose(const instrument_reading
     if (assets_.layout.bar_count > 0 && readings.model) {
         std::vector<int> overs;
         bar_overs(assets_.layout, *readings.model, overs);
-        compositor_.draw_bars(bar_readings(assets_.layout, *readings.model, readings.fuel,
-                                           readings.speed, readings.clock.day, readings.thrust_use),
-                              overs);
+        auto bars = bar_readings(assets_.layout, *readings.model, readings.fuel, readings.speed,
+                                 readings.clock.day, readings.thrust_use);
+        for (std::size_t i = 0; i < bars.size(); ++i)
+            bars[i] =
+                instead.reading(assets_.layout.bars[i].from, assets_.layout.bars[i].full, bars[i]);
+        compositor_.draw_bars(bars, overs);
     }
-    if (assets_.layout.dial_count > 0)
-        compositor_.draw_dials(assets_.dial_sheets,
-                               dial_states(assets_.layout, readings.model, readings.fuel,
-                                           readings.speed, readings.compass, readings.clock,
-                                           readings.thrust_use));
+    if (instead.lamps && assets_.layout.indicator_count > 0) {
+        std::vector<int> lit(static_cast<std::size_t>(assets_.layout.indicator_count), 0);
+        for (std::size_t i = 0; i < lit.size() && i < instead.lamps->size(); ++i)
+            lit[i] = (*instead.lamps)[i];
+        compositor_.draw_indicators(lit);
+    }
+    if (assets_.layout.dial_count > 0) {
+        auto states = dial_states(assets_.layout, readings.model, readings.fuel, readings.speed,
+                                  readings.compass, readings.clock, readings.thrust_use);
+        for (std::size_t i = 0; i < states.size(); ++i)
+            if (const auto& dial = assets_.layout.dials[i];
+                dial.what != cockpit_dial::kind::compass)
+                states[i].reading = instead.reading(dial.source, dial.full, states[i].reading);
+        compositor_.draw_dials(assets_.dial_sheets, states);
+    }
     return compositor_.picture();
+}
+
+int cockpit_panel::shown_instead::reading(bar_source from, int full, int otherwise) const {
+    const auto& shown = from == bar_source::hull           ? hull
+                        : from == bar_source::shield_front ? shield_front
+                        : from == bar_source::shield_back  ? shield_back
+                                                           : std::optional<int>{};
+    return shown ? static_cast<int>(static_cast<long long>(full) * std::clamp(*shown, 0, 100) / 100)
+                 : otherwise;
 }
 
 void cockpit_panel::apply_colours(render::renderer& r) const {

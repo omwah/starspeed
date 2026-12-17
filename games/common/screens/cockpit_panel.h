@@ -13,6 +13,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <vector>
 
 namespace starspeed::games::screens {
@@ -64,6 +65,26 @@ public:
     /// The picture with the lights as last refreshed and the meter, the missiles and the gauges as
     /// `readings` has them, the view and the bar under it cleared.
     const std::vector<std::uint8_t>& compose(const instrument_readings& readings);
+
+    /// What a picture composed by a script (a 3D scene's cockpit) shows in place of the ship's:
+    /// the bars of its hull and of its shields at so many per cent of their full readings (none:
+    /// as the ship has them), and the layout's lamps (none: not drawn; one missing is dark).
+    struct shown_instead {
+        std::optional<int> hull, shield_front, shield_back;
+        std::optional<std::vector<int>> lamps;
+        /// What a bar or a gauge of `from` whose full reading is `full` reads: `otherwise` where
+        /// nothing is shown in its place.
+        int reading(bar_source from, int full, int otherwise) const;
+    };
+    /// `compose`, with what `instead` says.
+    const std::vector<std::uint8_t>& compose(const instrument_readings& readings,
+                                             const shown_instead& instead);
+    /// The layout it is drawn with.
+    const cockpit_layout& layout() const { return assets_.layout; }
+    /// The dials' sheets.
+    const std::vector<std::shared_ptr<const content::image>>& dial_sheets() const {
+        return assets_.dial_sheets;
+    }
     /// Sets the glow's and the blinking colours in the renderer's palette.
     void apply_colours(render::renderer& r) const;
 

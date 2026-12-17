@@ -10,6 +10,34 @@
 #include <vector>
 
 namespace starspeed::games::screens {
+
+radar_field::radar_field(render::renderer& target, int x0, int y0, int drawn_w, int drawn_h, int w,
+                         int h)
+    : r_(target), drawn_w_(drawn_w), drawn_h_(drawn_h), w_(w), h_(h) {
+    view_.origin_x = x0, view_.origin_y = y0;
+    view_.max_x = w - 1, view_.max_y = h - 1;
+}
+
+void radar_field::plot(int x, int y, int colour) {
+    const render::pen op{static_cast<render::color_index>(colour), render::color_op::replace};
+    if (!scaled()) {
+        r_.plot(view_, op, x, y);
+        return;
+    }
+    const int left = across(x), right = across(x + 1) - 1, top = down(y), bottom = down(y + 1) - 1;
+    for (int j = top; j <= std::max(top, bottom); ++j)
+        for (int i = left; i <= std::max(left, right); ++i)
+            r_.plot(view_, op, i, j);
+}
+
+void radar_field::line(int x0, int y0, int x1, int y1, int colour) {
+    const render::pen op{static_cast<render::color_index>(colour), render::color_op::replace};
+    if (!scaled()) {
+        r_.line(view_, op, x0, y0, x1, y1);
+        return;
+    }
+    r_.line(view_, op, middle_across(x0), middle_down(y0), middle_across(x1), middle_down(y1));
+}
 namespace {
 std::int16_t w16(int v) { return static_cast<std::int16_t>(v); }
 } // namespace
