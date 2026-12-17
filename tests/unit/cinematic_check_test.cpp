@@ -52,9 +52,14 @@ bool has(const std::vector<problem>& found, bool warning, std::string_view place
 const char* const one_view = R"({"views": [{"id": "bow", "at": [720, 1104, 360],
                                               "look_at": [0, 96, 24]}]})";
 
-/// Makes the copy's fights wide (the example's are the original games' flat world).
+/// Makes the copy's fights wide (as the example's are; a test may have made them narrow).
 void make_wide(const fs::path& pack) {
     write(pack / "rules/fight_world.json", R"({"world": "wide"})");
+}
+
+/// Makes the copy's fights the original games' flat world.
+void make_narrow(const fs::path& pack) {
+    write(pack / "rules/fight_world.json", R"({"world": "narrow"})");
 }
 
 } // namespace
@@ -67,6 +72,7 @@ TEST(cinematic_check, a_pack_without_the_file_is_told_nothing_of_it) {
 
 TEST(cinematic_check, views_in_a_pack_whose_fights_are_not_wide_are_refused) {
     const auto pack = copy_of_example("narrow");
+    make_narrow(pack);
     write(pack / "layouts/cinematic.json", one_view);
     const auto found = check_pack(pack);
     EXPECT_TRUE(has(found, false, "views",

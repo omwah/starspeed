@@ -62,7 +62,14 @@ starspeed.species_maker("raider_wing", {
   end,
 })
 
--- Says in the log when a fight is won, which is when the last raider has gone: the pack's test reads the line.
+-- Says in the log when a fight is won, which is when the last raider has gone: the pack's test reads the line. It
+-- also counts the fights won, in the game's variable `mod.small-flight.fights_won` (the scene at Ashgate reads it).
 starspeed.on("fight_ended", function(e)
-  if e.won then print("fight won: the raiders are gone") end
+  if e.won then
+    print("fight won: the raiders are gone")
+    if starspeed.game.playing() then starspeed.vars.add("fights_won", 1) end
+  end
 end)
+
+-- The 3D scene at Ashgate, the wardens' post: scripts/ashgate.lua.
+require("scripts.ashgate")

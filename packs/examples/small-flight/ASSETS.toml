@@ -20,7 +20,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "README.md"
 generator = "hand-written"
-sha256 = "b109cfafb7cdc89bb106ab328e86932b2a99c591b12ccef7d3b714ea798b8125"
+sha256 = "c31e9907fb0b0d8ac90efe8749788786425b943ad7ea891b37044f09aaf83f10"
 licence = "CC0-1.0"
 
 [[file]]
@@ -120,7 +120,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "game.toml"
 generator = "hand-written"
-sha256 = "0e503cd50731d6e19e589aa91cf88a5574069decbe848e496c5ed8a1ff1d7597"
+sha256 = "f50ea742334ff17c063810604ecefc5532c309003dccb017eda7e2f147ae30c9"
 licence = "CC0-1.0"
 
 [[file]]
@@ -298,6 +298,12 @@ sha256 = "5e6ee8d21e8b9ce1608af3c7f774d7b3c9eb107db3d40188d487a161bfd78b46"
 licence = "CC0-1.0"
 
 [[file]]
+path = "recordings/ashgate.input"
+generator = "hand-written"
+sha256 = "cc01bb0230a1fc25d0aa8d11c19bdddc24ae164385257584903fdb8744d4bded"
+licence = "CC0-1.0"
+
+[[file]]
 path = "recordings/chart.input"
 generator = "hand-written"
 sha256 = "cab0dcc862fbe22c27012ccc8cb3d0ada0ab9905b1c0e83fb931420bb889dc18"
@@ -334,6 +340,12 @@ sha256 = "2607dc51a08d1a3333a5026cb7c1b221b283eef3411fe66f9de485c556d10e53"
 licence = "CC0-1.0"
 
 [[file]]
+path = "rules/fight_world.json"
+generator = "hand-written"
+sha256 = "b7a4aa4154cbd0d5d74f7250f1164b7d5ef62323267d2e351e729fc4bc2613b4"
+licence = "CC0-1.0"
+
+[[file]]
 path = "rules/items.json"
 generator = "hand-written"
 sha256 = "15187791c3dc0a9e0e3d742e3f7a93a4582247c6a05ac8c11829320779f4feca"
@@ -352,9 +364,21 @@ sha256 = "c047356027d6431a184b5b659c7c652350c05abc6275fa3078f906001410a9e8"
 licence = "CC0-1.0"
 
 [[file]]
+path = "scenes/3d/ashgate_hail.json"
+generator = "hand-written"
+sha256 = "c05dfb9930deb0ad31d1ae4a5403611a6db1a6ffa25ce0b3f2a766105a0aa961"
+licence = "CC0-1.0"
+
+[[file]]
+path = "scripts/ashgate.lua"
+generator = "hand-written"
+sha256 = "c6627fe53595ebf0923a74a9484222e8a841529d27c17f99bd85f404a59ccf83"
+licence = "CC0-1.0"
+
+[[file]]
 path = "scripts/raiders.lua"
 generator = "hand-written"
-sha256 = "5b499ac0f12d0d48dfce6d889e477d79cfede803d524b04588a7f1de78ae9384"
+sha256 = "c73bf43ed48b83197aa4cc051cb1ee600cf54994b30ca68a7ba1dd5d9e07ff72"
 licence = "CC0-1.0"
 
 [[file]]

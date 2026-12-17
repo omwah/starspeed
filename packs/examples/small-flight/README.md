@@ -1,6 +1,6 @@
 # Small Flight
 
-A small example pack that flies and fights with data files and one Lua script, and no module of its own. You are a
+A small example pack that flies and fights with data files and a Lua script, and no module of its own. You are a
 courier in a cluster of four systems: Haven (your berth), Gaunt (a cold, empty stop), Skerry (the raiders' rock) and
 Ashgate (a wardens' post that sells fuel and buys scrap). The lanes run through the raiders' reach: on a journey the
 raiders run alongside the ship in the drive, and then drop it out of warp into a fight. The courier has a cockpit with a
@@ -9,8 +9,9 @@ that close on you, hold off and shoot.
 
 It is the answer to a question the other example, `small-trade`, leaves open: *can a pack fly and fight with no C++?*
 Yes. Everything the player sees here (the cockpit, the fight, the ship's parts, the engine room, the raiders' ships and
-how they think) comes from the files in this directory. The only code is `scripts/raiders.lua`, a short Lua script. What a pack
-needs to do it is listed under "What a flying pack needs" below, with the places where a first try goes wrong.
+how they think) comes from the files in this directory. The only code is the pack's script: `scripts/raiders.lua`, and the
+3D scene at Ashgate it takes from `scripts/ashgate.lua`. What a pack needs to fly and fight is listed under "What a flying
+pack needs" below, with the places where a first try goes wrong.
 
 It shows one of each part a pack can give:
 
@@ -26,7 +27,8 @@ It shows one of each part a pack can give:
 | Engine room | `layouts/engine_room.json`, `pictures/room_back.png`, `pictures/room_parts.png`, `pictures/room_marks.png` |
 | 3D models and hit boxes | `models/`, `content/hit_boxes.json` |
 | Fight numbers | `rules/fight.json`, `rules/fight_shape.json` |
-| The raiders' fight | `scripts/raiders.lua` |
+| The raiders' fight | `scripts/raiders.lua`, `rules/fight_world.json` |
+| A 3D scene with a choice | `scripts/ashgate.lua`, `scenes/3d/ashgate_hail.json` |
 | Recordings that prove it | `recordings/` |
 
 ## Try it
@@ -59,6 +61,7 @@ ends on, which the test of this pack (`tests/unit/example_pack_test.cpp`) checks
 | `fight.input` | the cockpit | sets out for Gaunt, is ambushed, taps the fire key: three bolts, three raiders destroyed |
 | `engine_room.input` | the engine room | the same, but stops firing with a raider still up, then E: a lance emitter the raiders knocked out shows its mark |
 | `flight.input` | a system's page | as `fight.input`, then N and S: the journey goes on to Gaunt, which is met in the cockpit; then back to Haven (N, H, S), the same ambush, and Haven's page |
+| `ashgate.input` | the talk | sets out for Ashgate, wins the two ambushes on the way; the scene at Ashgate plays, and the second answer, Down and Return, puts the courier through to the wardens, whose talk opens as the scene ends |
 
 A held key does not repeat in a recording: a turn or a shot is one press of the key, so a recording taps. The raiders
 here hold off on the line the lance goes along, so a recording that only fires hits them. The lance charges slowly (a
@@ -69,7 +72,7 @@ this pack looks for.
 ## What the files are
 
 - `game.toml`: the pack's id, name, the parts of the campaign it has (`chart`, `travel`, `ship`, `fights`, `trade`,
-  `talks`), its one script and its 1280 by 720 true-colour display. Every screen is laid out in 640 by 360 units, two
+  `talks`), its script and its 1280 by 720 true-colour display. Every screen is laid out in 640 by 360 units, two
   pixels to a unit.
 - `species.json`, `clusters.json`, `clusters/1.json`, `encounters.json`, `prices.json`, `game.json`: the game's data.
   The raiders (2) and the wardens (3) are the species; the player's people are 1. The raiders' entry names their fight,
@@ -91,10 +94,23 @@ this pack looks for.
   `tools/models.py`, which builds each model from a few boxes and wedges with the Python standard library alone.
 - `content/hit_boxes.json`: the boxes a shot is tested against, for the courier's models and the raiders'.
 - `rules/fight.json`, `rules/fight_shape.json`: the numbers of the fight (the courier's size and hull; the fight's table of
-  objects and its one kind of launched craft, which a pack must give).
+  objects and its one kind of launched craft, which a pack must give). `rules/fight_world.json` puts the fights in the
+  wide world (places of 32 bits, ships that bump), which the raiders' script flies and which 3D scenes need.
 - `scripts/raiders.lua`: the raiders. `starspeed.species_maker("raider_wing", ...)` names the maker the raiders' entry in
   `species.json` asks for and gives it `spawn` (where the ships start, by the fleet's level) and `think` (called for
-  each ship each frame: turn toward the courier, close in to a stand-off, fire a bolt at a set range and cooldown). It also listens for `fight_ended` and logs a won fight.
+  each ship each frame: turn toward the courier, close in to a stand-off, fire a bolt at a set range and cooldown). It
+  also listens for `fight_ended`, logs a won fight and counts it, and takes `scripts/ashgate.lua` with
+  `require("scripts.ashgate")` (a pack's script reads other Lua files of the pack by their path, dots for `/`).
+- `scripts/ashgate.lua`, `scenes/3d/ashgate_hail.json`: a 3D scene, `ashgate_hail`, with a choice. The set file holds
+  what can be judged without running anything: the courier, a warden of the courier's kind, the post's buoy, two cameras
+  and the courier's cockpit. The script says what happens, and when: the courier comes out of the drive at Ashgate,
+  slowing as the stars' rush falls away; the camera draws back to show the warden turning to it; then, out of the
+  cockpit, the warden asks its business. The first answer (the default, which Escape takes) asks for fuel; the second
+  asks for the post, and the wardens' talk opens as the scene ends; the third, offered only once a fight has been won,
+  reports the raiders. The answer is kept in the game's variable `mod.small-flight.ashgate_hail`. The scene is placed
+  at the `drive_exit` at Ashgate, in place of the cockpit's showing the ship come out, once a game; arriving anywhere
+  else is as it was. Watch it alone with
+  `build/linux-debug/app/starspeed --data packs/examples/small-flight --scene3d ashgate_hail --args '{"system": 2}'`.
 - `content/fight_words.json`: what the raiders say while a journey meets them (`hails.raiders`) and the lines of a fleet
   gone or destroyed. `content/screen_words.json`: the words of the screens.
 - `dialog/`, `words/`: the wardens' conversation and its graph (it opens trade). The default talk, trade and system

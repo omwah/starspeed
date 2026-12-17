@@ -9,7 +9,7 @@ a small complete one. The long pages are linked.
 `starspeed` and `starspeed-pack` (built, or from a release), on your path or written with their
 folders (for example `build/linux-debug/app/starspeed`). The example pack is
 `packs/examples/small-trade` in the source tree: files alone, it trades and talks. For a game that
-flies, copy `packs/examples/small-flight` instead: files and one Lua script (section 12).
+flies, copy `packs/examples/small-flight` instead: files and a Lua script (section 12).
 
 ## 2. Copy the example
 
@@ -41,7 +41,7 @@ Edit a file, then run all three. Each must end as shown.
 | `species.json`, `clusters/`, ... | people, systems | [data](packs.md#the-games-own-data-files) |
 | `rules/items.json` | the goods | [items](items.md) |
 | `layouts/*.json` | where each screen puts things | [trade](layouts-trade.md) |
-| `dialog/`, `words/`, `scenes/2d/` | talks, backdrops | [files](packs.md#what-a-packs-files-hold) |
+| `dialog/`, `words/`, `scenes/` | talks, scenes | [files](packs.md#what-a-packs-files-hold) |
 | `menus.json`, `sequences/` | title, menus | [packs](packs.md) |
 | `fonts/*.json`, `fonts/*.png` | the letters and their measures | [fonts](drawing.md#fonts) |
 | `recordings/` | recorded input that proves each screen | [testing](testing.md) |
@@ -143,7 +143,7 @@ The game draws only the first `height` rows of each glyph's cell, from row 0 at 
 
 ## 12. A pack that flies and fights
 
-`packs/examples/small-flight` has a cockpit, a ship, an engine room, 3D models and raiders that
-fight, with a short Lua script and no C++. Copy it as in section 2. Its README lists what such a
-pack needs and the messages that say it is missing. What a recording proves, and what it does not:
-[testing](testing.md#a-recording-and-what-it-proves).
+`packs/examples/small-flight` has a cockpit, a ship, an engine room, 3D models, raiders that fight
+and a [3D scene](scenes-3d.md#a-first-scene), with a short Lua script and no C++. Copy it as in
+section 2. Its README lists what such a pack needs and the messages that say it is missing. What a
+recording proves, and what it does not: [testing](testing.md#a-recording-and-what-it-proves).

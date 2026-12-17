@@ -1,0 +1,17 @@
+{
+  "format": 1,
+  "seed": 2,
+  "system": {"at": "trigger"},
+  "sky": {"stars": true, "dust": true},
+  "bodies": [
+    {"id": "courier", "model": "ships:courier", "owner": "player", "at": [0, -30000, 0]},
+    {"id": "warden", "model": "ships:courier", "owner": "wardens", "at": [520, -3400, 200], "turn": [200, 0, 0]},
+    {"id": "buoy", "model": "ships:buoy", "at": [-260, -3900, -40]}
+  ],
+  "cameras": {
+    "behind": {"of": "courier", "at": [0, -1100, 260], "look_at": [0, 600, 0],
+               "motion": {"kind": "chase", "place_lag": 120, "turn_lag": 60}},
+    "both": {"of": "courier", "target": "warden", "frame": "ship_and_target", "at": [-700, -1300, 380]}
+  },
+  "cockpits": {"seat": {"of": "courier", "layout": "ship"}}
+}

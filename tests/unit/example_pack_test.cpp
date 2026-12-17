@@ -453,6 +453,7 @@ TEST(example_flight_pack, the_walk_makes_every_screen_the_game_has) {
     EXPECT_NE(said.find("walk: system_view (Skerry): made"), std::string::npos) << said;
     EXPECT_NE(said.find("walk: trade (species 3"), std::string::npos) << said;
     EXPECT_NE(said.find("walk: talk (species 3"), std::string::npos) << said;
+    EXPECT_NE(said.find("walk: scene3d (ashgate_hail): made"), std::string::npos) << said;
 }
 
 TEST(example_flight_pack, the_pack_has_a_recording_for_the_chart_a_fight_the_engine_room_and_the_journey) {
@@ -545,6 +546,23 @@ TEST(example_flight_pack, the_lance_destroys_all_three_raiders_in_the_recorded_f
     std::string room;
     EXPECT_EQ(launch(flight, "--replay " + quoted(flight / "recordings/engine_room.input"), room), 0) << room;
     EXPECT_EQ(room.find(won), std::string::npos) << room;
+}
+
+TEST(example_flight_pack,
+     the_scene_at_ashgate_takes_the_answer_chosen_and_escape_takes_its_default) {
+    // The recording takes the second answer at the warden's choice, which asks for the wardens'
+    // talk: it ends there. Escape at the choice takes the first answer, the default, which asks for
+    // nothing: the courier is left in the cockpit at Ashgate. The lines from the choice on are the
+    // recording's last three keys.
+    const auto recorded = text_of(flight / "recordings/ashgate.input");
+    const auto talked = replayed(recorded, "ashgate_second");
+    EXPECT_NE(talked.find(", screen talk,"), std::string::npos) << talked;
+    const auto at = recorded.find("5600 down key:down");
+    ASSERT_NE(at, std::string::npos);
+    const auto escaped =
+        replayed(recorded.substr(0, at) + "5600 down key:escape\n5601 up key:escape\n6000 end\n",
+                 "ashgate_escape");
+    EXPECT_NE(escaped.find(", screen cockpit,"), std::string::npos) << escaped;
 }
 
 TEST(example_flight_pack, a_practice_fight_is_made_against_the_raiders) {

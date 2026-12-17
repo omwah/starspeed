@@ -159,6 +159,12 @@ function s.tick() end
 ---Ends the scene now (its on_end runs).
 function s.done() end
 
+---The width and the height of the space the scene's words and pictures are placed in (the set's `space`, or the
+---cockpit layout's).
+---@return integer width
+---@return integer height
+function s.space() end
+
 ---A whole number from 0 to n - 1, from the scene's own numbers.
 ---@param n integer 1 to 32767
 ---@return integer
@@ -176,7 +182,8 @@ function s.body(id) end
 ---@return starspeed.body
 function s.spawn(keys) end
 
----Whether the scene has the body `id` (its own, or its star system's, of the sky too).
+---Whether the scene has the body `id` (its own, or its star system's, of the sky too). For "<body>.dock"
+---("sys.second.dock"), whether it has that body and the body has a docking place.
 ---@param id string
 ---@return boolean
 function s.has(id) end
@@ -351,3 +358,36 @@ function starspeed.play_scene3d(name, args, opts) end
 ---@param index integer
 ---@return string?
 function starspeed.system_name(index) end
+
+---Whether the game has the model `name`, "<set>:<mesh>" (a mesh by its name, or its number from 0), as a scene's
+---bodies find theirs; false where no game is loaded.
+---@param name string
+---@return boolean
+function starspeed.has_model(name) end
+
+---Whether the game has the sound `cue` of its cues.json.
+---@param cue string
+---@return boolean
+function starspeed.has_sound(cue) end
+
+-- The program's arrival at home ------------------------------------------------------------------------------------
+
+---What `use` of the program's arrival at home takes (each may be left out).
+---@class starspeed.arrival_options
+---@field name? string the scene's name (default "home_arrival")
+---@field model? string the ship's model, "<set>:<mesh>" (default "ships:1")
+---@field once? boolean played once a game only (default false)
+---@field skip? "escape"|"any"|"none" what skips it (default "any")
+---@field place? "before"|"after" where it goes where there is no docking movie to replace (default "before")
+---@field play? boolean false: registered and placed at nothing; the script plays it, with the argument `system`
+
+---The program's arrival at home, a script the program carries: `require("starspeed.arrival")` (in the main chunk)
+---gives it. starspeed/arrival.lua beside this file lets an editor find it by that name.
+---@class starspeed.arrival
+local arrival = {}
+
+---Registers the scene of the arrival at home and, unless `opts.play` is false, places it at each arrival at a system
+---of the player's own people. Gives back the scene's name.
+---@param opts? starspeed.arrival_options
+---@return string
+function arrival.use(opts) end

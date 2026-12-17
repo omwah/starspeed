@@ -21,14 +21,30 @@ namespace {
 
 const fs::path example = fs::path(STARSPEED_SOURCE_DIR) / "packs/examples/small-flight";
 
-/// A copy of the example flying pack in a folder of this test's, its fights in the wide world.
+/// A copy of the example flying pack in a folder of this test's, without its own 3D scene (its set
+/// file, its script and the line of the pack's script that takes it), its fights in the wide world
+/// as the example's are, or in the original games' flat world.
 fs::path copy_of_example(const std::string& name, bool wide = true) {
     const fs::path to = starspeed::test_files::temp_root() / "scene3d_check" / name;
     fs::remove_all(to);
     fs::create_directories(to.parent_path());
     fs::copy(example, to, fs::copy_options::recursive);
-    if (wide)
-        std::ofstream(to / "rules/fight_world.json", std::ios::binary) << R"({"world": "wide"})";
+    fs::remove_all(to / "scenes/3d");
+    fs::remove(to / "scripts/ashgate.lua");
+    const auto script = to / "scripts/raiders.lua";
+    std::string text;
+    {
+        std::ifstream in(script, std::ios::binary);
+        text.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+    }
+    const std::string line = "require(\"scripts.ashgate\")\n";
+    const auto at = text.find(line);
+    EXPECT_NE(at, std::string::npos) << script;
+    if (at != std::string::npos)
+        text.erase(at, line.size());
+    std::ofstream(script, std::ios::binary) << text;
+    std::ofstream(to / "rules/fight_world.json", std::ios::binary)
+        << (wide ? R"({"world": "wide"})" : R"({"world": "narrow"})");
     return to;
 }
 

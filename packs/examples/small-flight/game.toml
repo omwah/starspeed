@@ -6,7 +6,8 @@ api = 1
 format = 2
 # The parts of the campaign the game has. `ship` and `fights` bring the cockpit, the ship and the fights.
 subsystems = ["chart", "travel", "ship", "fights", "trade", "talks"]
-# The one script: it says how the raiders' ships are set up and how they fly (scripts/raiders.lua).
+# The script: how the raiders' ships are set up and how they fly (scripts/raiders.lua), and the 3D scene at
+# Ashgate it takes from scripts/ashgate.lua.
 script = "scripts/raiders.lua"
 
 [program]
