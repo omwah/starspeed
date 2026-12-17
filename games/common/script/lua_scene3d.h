@@ -16,8 +16,10 @@
 ///
 /// The scene's function runs as a thread of the mod's, `fn(s, args)`, resumed on the scene's
 /// screen when what it waits for has come; `s` holds the scene's calls (`s.wait`, `s.body`,
-/// `s.caption`...). An error in it ends the scene and leaves the mod on. `ss.random` raises inside
-/// a scene (`s.random` is the scene's own).
+/// `s.caption`...), its words and choices among them: `s.say` (words in a box, waiting for a key
+/// with `key`), `s.unsay`, `s.choice` (answers in a box; it waits, and gives back the number of
+/// the answer taken) and `s.wait_key`. An error in it ends the scene and leaves the mod on.
+/// `ss.random` raises inside a scene (`s.random` is the scene's own).
 #include "games/common/hooks/game_data.h"
 #include "games/common/hooks/scene3d_scripts.h"
 #include "games/common/hooks/script_requests.h"

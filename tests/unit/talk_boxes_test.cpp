@@ -339,4 +339,27 @@ TEST(boxes_layout, a_pack_gives_its_boxes_and_a_pack_without_the_file_none) {
         ASSERT_FALSE(content);
         EXPECT_NE(content.error().message.find("layouts/boxes.json"), std::string::npos);
     }
+    {
+        // A font a box names is one the pack has.
+        vfs::vfs files;
+        auto source = std::make_unique<vfs::memory_source>();
+        source->add("layouts/boxes.json", R"({"corner": {"kind": "words", "font": "big"}})");
+        files.mount("pack", std::move(source));
+        const auto content = pack::read_pack_content(files);
+        ASSERT_FALSE(content);
+        EXPECT_NE(content.error().message.find("'corner': there is no font 'big' (fonts/big.json)"),
+                  std::string::npos)
+            << content.error().message;
+    }
+    {
+        vfs::vfs files;
+        auto source = std::make_unique<vfs::memory_source>();
+        source->add("layouts/boxes.json", R"({"corner": {"kind": "words", "font": "big"}})");
+        source->add("fonts/big.json", "[]");
+        files.mount("pack", std::move(source));
+        const auto content = pack::read_pack_content(files);
+        ASSERT_FALSE(content);
+        EXPECT_NE(content.error().message.find("the font 'big' cannot be had"), std::string::npos)
+            << content.error().message;
+    }
 }

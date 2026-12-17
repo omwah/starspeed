@@ -302,7 +302,7 @@ TEST_F(lua_mods, hear_every_event_with_what_it_tells) {
                               "trade_opened", "trade_closed", "trade_refused", "mining_failed",
                               "hold_changed", "part_fitted", "part_removed", "standing_changed",
                               "base_beaten", "system_changed", "scene3d_started",
-                              "scene3d_ended"} do show(name) end)");
+                              "scene3d_ended", "scene3d_choice"} do show(name) end)");
     ASSERT_TRUE(loaded) << loaded.error().message;
     publish(hooks::game_started{2});
     publish(hooks::game_loaded{});
@@ -356,6 +356,7 @@ TEST_F(lua_mods, hear_every_event_with_what_it_tells) {
     publish(hooks::system_changed{6, "drowned", true, 0, 1});
     publish(hooks::scene3d_started{"arrival"});
     publish(hooks::scene3d_ended{"arrival", true});
+    publish(hooks::scene3d_choice{"arrival", "hail", 2});
     EXPECT_EQ(log_, (std::vector<std::string>{
                         "m: game_started\tcluster=2",
                         "m: game_loaded\t",
@@ -410,6 +411,7 @@ TEST_F(lua_mods, hear_every_event_with_what_it_tells) {
                         "m: system_changed\tdeclared=true field=drowned new=1 old=0 system=6",
                         "m: scene3d_started\tname=arrival",
                         "m: scene3d_ended\tname=arrival skipped=true",
+                        "m: scene3d_choice\tanswer=2 choice=hail scene=arrival",
                     }));
     // (Every event the scripts hear was told, with every field its description names.)
     std::set<std::string> told;
@@ -3356,4 +3358,116 @@ TEST_F(lua_species, refuse_an_object_past_the_end_of_a_smaller_table) {
     world_ = combat::world{env};
     species(2)->think(world_, 1, {});
     EXPECT_TRUE(switched_off());
+}
+
+TEST_F(lua_mods, a_scene_says_words_waits_for_a_key_and_is_given_the_answer_of_its_choice) {
+    ASSERT_TRUE(load_experimental(R"(
+        local ss = starspeed
+        ss.scene3d("talk", { set = false }, function(s)
+            print("key", s.say({ speaker = "GUARD", text = "Halt.", key = true }), s.tick())
+            local answer = s.choice({ name = "hail", speaker = "GUARD", words = "Which?",
+                                      default = 2, timeout = 0,
+                                      answers = { "one", { text = "two" },
+                                                  { text = "three", shown = false }, "four" } })
+            print("answer", answer, s.tick())
+            print("menu", s.choice({ box = "menu", default = 1, answers = { "a", "b" } }))
+            print("timed", s.wait_key({ ticks = 3 }), s.tick())
+            s.say({ text = "bye", ticks = 5 })
+            s.say({ box = { x = 5, y = 6, panel = -1 }, text = "over" })
+            s.unsay()
+        end))"));
+    scene_run run(*loader_, "talk");
+    ASSERT_TRUE(run.script);
+    auto& d = *run.scene;
+    EXPECT_FALSE(run.run(20));
+    ASSERT_EQ(d.sayings(d.tick()).size(), 1u);
+    EXPECT_EQ(d.sayings(d.tick())[0]->text, "Halt.");
+    EXPECT_EQ(d.sayings(d.tick())[0]->speaker, "GUARD");
+    EXPECT_EQ(d.waiting().what, starspeed::games::scene3d::wait::kind::key);
+    d.press_key();
+    EXPECT_FALSE(run.run(20));
+    ASSERT_TRUE(d.choice());
+    EXPECT_EQ(d.choice()->name, "hail");
+    EXPECT_EQ(d.choice()->answers, (std::vector<std::string>{"one", "two", "four"}));
+    EXPECT_EQ(d.choice()->numbers, (std::vector<int>{1, 2, 4}));
+    EXPECT_EQ(d.choice()->fallback, 2);
+    ASSERT_EQ(d.sayings(d.tick()).size(), 1u);
+    EXPECT_EQ(d.sayings(d.tick())[0]->text, "Which?") << "its question in the words box";
+    d.answer(4);
+    EXPECT_FALSE(run.run(20));
+    ASSERT_TRUE(d.choice());
+    EXPECT_EQ(d.choice()->look.kind, starspeed::games::ui::box_kind::menu);
+    EXPECT_EQ(d.choice()->name, "2");
+    d.answer(1);
+    ASSERT_TRUE(run.run(20));
+    EXPECT_EQ(run.last, starspeed::games::scene3d::scene_script::state::finished) << log_.back();
+    ASSERT_GE(log_.size(), 4u);
+    EXPECT_EQ(log_[0], "m: key\ttrue\t20");
+    EXPECT_EQ(log_[1], "m: answer\t4\t40");
+    EXPECT_EQ(log_[2], "m: menu\t1");
+    EXPECT_EQ(log_[3], "m: timed\tfalse\t63");
+    // (The table of a box of its own lies over the scene's box of its kind; unsay takes it away.)
+    EXPECT_TRUE(d.sayings(d.tick()).empty());
+    const auto lines = d.take_log();
+    const auto said = [&](const std::string& words) {
+        return std::ranges::any_of(lines, [&](const std::string& line) {
+            return line.find(words) != std::string::npos;
+        });
+    };
+    EXPECT_TRUE(said("tick 0: say words (GUARD): Halt."));
+    EXPECT_TRUE(said("tick 20: key"));
+    EXPECT_TRUE(said("choice hail: 3 answers shown of 4 (answers)"));
+    EXPECT_TRUE(said("tick 40: answered hail: 4"));
+    EXPECT_TRUE(said("tick 63: no key"));
+}
+
+TEST_F(lua_mods, a_scene_refuses_words_and_choices_that_cannot_be_and_waits_for_no_key_any_key_skips) {
+    ASSERT_TRUE(load_experimental(R"(
+        local ss = starspeed
+        local function try(what, ...) print(what, pcall(...)) end
+        ss.scene3d("asks", { set = false, on_skip = function(s)
+            try("skip choice", s.choice, { default = 1, answers = { "a" } })
+        end }, function(s)
+            try("no default", s.choice, { answers = { "a" } })
+            try("not shown", s.choice, { default = 1, answers = { { text = "a", shown = false }, "b" } })
+            try("no answers", s.choice, { default = 1, answers = {} })
+            try("no box", s.say, { text = "x", box = "nowhere" })
+            try("wrong kind", s.say, { text = "x", box = "menu" })
+            try("bad key", s.say, { text = "x", box = { rows = 2 } })
+            try("no font", s.say, { text = "x", box = { font = "big" } })
+            try("no text", s.say, { speaker = "A" })
+            try("long", s.say, { text = string.rep("a", 65537) })
+            s.wait(1)
+        end)
+        ss.scene3d("any", { set = false, skip = "any" }, function(s)
+            try("wait_key", s.wait_key)
+            try("say key", s.say, { text = "x", key = true })
+            s.say({ text = "x" })
+        end))"));
+    scene_run run(*loader_, "asks");
+    ASSERT_TRUE(run.script);
+    EXPECT_FALSE(run.run(1));
+    run.script->skipped(*run.scene);
+    scene_run any(*loader_, "any");
+    ASSERT_TRUE(any.run(5));
+    EXPECT_EQ(any.last, starspeed::games::scene3d::scene_script::state::finished);
+    const auto refused = [&](const std::string& what, const std::string& words) {
+        for (const auto& line : log_)
+            if (line.starts_with("m: " + what + "\tfalse\t"))
+                return line.find(words) != std::string::npos;
+        return false;
+    };
+    EXPECT_TRUE(refused("no default", "'default' is needed"));
+    EXPECT_TRUE(refused("not shown", "the default answer (1) must be shown"));
+    EXPECT_TRUE(refused("no answers", "one or more answers"));
+    EXPECT_TRUE(refused("no box", "the scene has no box \"nowhere\""));
+    EXPECT_TRUE(refused("wrong kind", "the scene has no box \"menu\""));
+    EXPECT_TRUE(refused("bad key", "rows"));
+    EXPECT_TRUE(refused("no font", "the game has no font \"big\""));
+    EXPECT_TRUE(refused("no text", "'text' is needed"));
+    EXPECT_TRUE(refused("long", "technical ceiling"));
+    EXPECT_TRUE(refused("skip choice", "cannot wait for an answer"));
+    EXPECT_TRUE(refused("wait_key", "any key skips this scene"));
+    EXPECT_TRUE(refused("say key", "any key skips this scene"));
+    EXPECT_TRUE(loader_->mod("m")->active());
 }

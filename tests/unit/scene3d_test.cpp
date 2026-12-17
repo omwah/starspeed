@@ -138,7 +138,9 @@ TEST(scene3d_set, refuses_what_is_wrong_naming_the_place) {
         {R"({"format": 1, "system": {"at": "here"},
              "bodies": [{"id": "a", "model": "s:1", "at": "sys.dock"}]})",
          "bodies[0]: 'at' must be a place"},
-        {R"({"format": 1, "boxes": {}})", "'boxes' is not read yet"},
+        {R"({"format": 1, "boxes": {"words": {"kind": "menu"}}})", "'words'"},
+        {R"({"format": 1, "boxes": {"corner": {"x": 3}}})", "'kind' is needed"},
+        {R"({"format": 1, "boxes": {"words": {"rows": 3}}})", "rows"},
         {R"({"format": 1, "cockpits": {"c": {"layout": "ship"}}})", "cockpits.c: 'of' is needed"},
         {R"({"format": 1, "cockpits": {"c": {"of": "none"}}})",
          "cockpits.c: 'of' names \"none\", which is no body of the set"},
@@ -1258,6 +1260,7 @@ struct screen_fixture {
     starspeed::render::indexed_renderer r{starspeed::core::layout_space{320, 200}};
     starspeed::games::ui::screen_context ctx{r, input, font, theme};
     std::shared_ptr<scripted> script = std::make_shared<scripted>();
+    std::shared_ptr<scene_script> other; ///< played in place of `script` where it is given
     std::unique_ptr<screen> shown;
     std::vector<std::string> told;
     /// What a test adds to the scene's setup and to the screen's assets.
@@ -1282,7 +1285,7 @@ struct screen_fixture {
         if (more_setup)
             more_setup(setup);
         a.scene = std::make_unique<director>(std::move(setup));
-        a.script = script;
+        a.script = other ? other : script;
         a.models = std::make_shared<model_table>(model_table::source{});
         a.layout = starspeed::games::screens::original_cockpit_layout();
         a.trig = std::make_shared<starspeed::games::space3d::trig>(rig.trig);
@@ -2022,3 +2025,406 @@ TEST(scene3d_set, takes_any_name_of_a_system_and_any_cluster_the_game_takes) {
 }
 
 } // namespace
+
+// ---- words and choices ----------------------------------------------------------------------------
+
+namespace {
+
+/// A choice of `answers` (each shown), the default `fallback`.
+choice_up a_choice(std::vector<std::string> answers, int fallback, std::int64_t timeout = 0) {
+    choice_up c;
+    c.answers = std::move(answers);
+    for (std::size_t i = 0; i < c.answers.size(); ++i)
+        c.numbers.push_back(static_cast<int>(i) + 1);
+    c.fallback = fallback;
+    c.timeout = timeout;
+    return c;
+}
+
+saying words_of(std::string text, std::int64_t until = -1, std::string box = "words") {
+    saying s;
+    s.box = std::move(box);
+    s.text = std::move(text);
+    s.until = until;
+    return s;
+}
+
+} // namespace
+
+TEST(scene3d_set, reads_its_boxes_as_a_packs_layout_has_them) {
+    const auto read = read_set(R"({"format": 1, "boxes": {
+        "words": {"y": 300, "panel": -1},
+        "corner": {"kind": "words", "x": 20, "y": 20, "w": 300, "h": 60, "font": "talk"},
+        "list": {"kind": "menu", "x": 40, "step": 20}}})",
+                               "scenes/3d/s.json");
+    ASSERT_TRUE(read) << read.error().message;
+    ASSERT_EQ(read->boxes.boxes.size(), 3u);
+    EXPECT_EQ(read->boxes.find("words")->y, 300);
+    EXPECT_EQ(read->boxes.find("words")->panel, -1);
+    EXPECT_EQ(read->boxes.find("corner")->kind, starspeed::games::ui::box_kind::words);
+    EXPECT_EQ(read->boxes.find("corner")->font, "talk");
+    EXPECT_EQ(read->boxes.find("list")->kind, starspeed::games::ui::box_kind::menu);
+}
+
+TEST(scene3d_director, lays_the_sets_boxes_over_the_packs_and_refuses_a_font_the_game_has_not) {
+    using starspeed::games::ui::box_record;
+    toys::rig rig;
+    const auto made = [&](bool fonts) {
+        director_setup s;
+        s.env = rig.env();
+        s.models = any_model();
+        box_record words;
+        words.x = 10, words.y = 400, words.colour = 9;
+        s.boxes.boxes.emplace("words", words);
+        if (fonts)
+            s.has_font = [](std::string_view name) { return name == "talk"; };
+        return std::make_unique<director>(std::move(s));
+    };
+    set_record set;
+    box_record over;
+    over.y = 200;
+    over.font = "talk";
+    set.boxes.boxes.emplace("words", over);
+    auto none = made(false);
+    const auto refused = none->take_set(set);
+    ASSERT_FALSE(refused);
+    EXPECT_NE(refused.error().message.find("no font \"talk\""), std::string::npos)
+        << refused.error().message;
+    auto with = made(true);
+    ASSERT_TRUE(with->take_set(set));
+    const auto* words = with->boxes().find("words");
+    ASSERT_NE(words, nullptr);
+    EXPECT_EQ(words->x, 10) << "the pack's, where the set says nothing";
+    EXPECT_EQ(words->y, 200) << "the set's over the pack's";
+    EXPECT_EQ(words->colour, 9);
+    EXPECT_EQ(words->font, "talk");
+}
+
+TEST(scene3d_director, words_stay_their_ticks_take_the_place_of_those_before_and_go_with_a_key) {
+    scene_fixture f;
+    auto& d = f.d;
+    d.say(words_of("FIRST", 5));
+    d.say(words_of("CORNER", -1, "corner"));
+    ASSERT_EQ(d.sayings(4).size(), 2u);
+    EXPECT_EQ(d.sayings(5).size(), 1u) << "gone at its tick";
+    d.say(words_of("SECOND"));
+    ASSERT_EQ(d.sayings(10).size(), 2u);
+    EXPECT_EQ(d.sayings(10).back()->text, "SECOND") << "in the place of the first, said last";
+    d.unsay("corner");
+    ASSERT_EQ(d.sayings(10).size(), 1u);
+    // Words that wait for a key go with it, and the wait gives back that a key came.
+    d.wait_key(-1, "words");
+    for (int t = 0; t < 200; ++t) {
+        EXPECT_FALSE(d.due()) << t;
+        d.settle();
+        d.advance();
+    }
+    d.press_key();
+    EXPECT_TRUE(d.due());
+    EXPECT_TRUE(d.sayings(d.tick()).empty());
+    auto back = d.take_resumed();
+    EXPECT_EQ(back.what, resumed_with::kind::flag);
+    EXPECT_EQ(back.value, 1);
+    EXPECT_EQ(d.take_resumed().what, resumed_with::kind::nothing) << "taken once";
+    // A key wait with a timeout gives back that none came, at exactly its tick.
+    const auto from = d.tick();
+    d.wait_key(from + 3);
+    for (int t = 0; t < 3; ++t) {
+        EXPECT_FALSE(d.due());
+        d.settle();
+        d.advance();
+    }
+    EXPECT_TRUE(d.due());
+    back = d.take_resumed();
+    EXPECT_EQ(back.what, resumed_with::kind::flag);
+    EXPECT_EQ(back.value, 0);
+}
+
+TEST(scene3d_director, a_choice_holds_the_script_while_a_body_moves_and_its_timeout_takes_the_default) {
+    scene_fixture f;
+    auto& d = f.d;
+    const int ship = *d.bodies().add(body("tug", "player"), any_model(), 0);
+    d.bodies().velocity(ship, fine_place({0, 700, 0}), 0);
+    auto c = a_choice({"STAND TO", "GO ON", "RUN"}, 3, 50);
+    c.name = "hail";
+    saying question = words_of("WHICH?");
+    d.put_choice(c, question);
+    ASSERT_TRUE(d.choice());
+    EXPECT_EQ(d.choice()->serial, 1);
+    EXPECT_EQ(d.sayings(0).size(), 1u);
+    for (int t = 0; t < 50; ++t) {
+        EXPECT_FALSE(d.due()) << t;
+        d.time_out();
+        d.settle();
+        d.advance();
+    }
+    d.settle();
+    EXPECT_EQ(d.bodies().at(ship).y, fine_place({0, 500, 0}).y) << "the body went on moving";
+    d.time_out();
+    EXPECT_FALSE(d.choice()) << "taken down at its timeout";
+    EXPECT_TRUE(d.sayings(d.tick()).empty()) << "its question with it";
+    const auto taken = d.take_answers();
+    ASSERT_EQ(taken.size(), 1u);
+    EXPECT_EQ(taken[0].choice, "hail");
+    EXPECT_EQ(taken[0].answer, 3);
+    const auto back = d.take_resumed();
+    EXPECT_EQ(back.what, resumed_with::kind::number);
+    EXPECT_EQ(back.value, 3);
+    // With no timeout it waits for ever: still up after 100,000 ticks.
+    d.put_choice(a_choice({"A", "B"}, 1), std::nullopt);
+    EXPECT_EQ(d.choice()->name, "2") << "a choice with no name is named by its number";
+    for (int t = 0; t < 100000; ++t) {
+        d.time_out();
+        d.advance();
+    }
+    EXPECT_FALSE(d.due());
+    EXPECT_TRUE(d.choice());
+    EXPECT_TRUE(d.take_answers().empty());
+}
+
+namespace {
+
+/// A script of C++'s that waits as a Lua script does: `step` runs at each resume with what the
+/// wait gave back, and where it leaves nothing to wait for the script waits a tick.
+class asking final : public scene_script {
+public:
+    std::string name_ = "ask";
+    scene_options options_;
+    std::function<bool(director&, resumed_with)> step; ///< false: the story ends
+    std::vector<resumed_with> given;
+    int skips = 0, ends = 0;
+    const std::string& name() const override { return name_; }
+    const scene_options& options() const override { return options_; }
+    state resume(director& d) override {
+        const auto back = d.take_resumed();
+        given.push_back(back);
+        if (!step(d, back))
+            return state::finished;
+        if (d.due())
+            d.wait_ticks(1);
+        return state::waiting;
+    }
+    void skipped(director&) override { ++skips; }
+    void ended(director&) override { ++ends; }
+    void drop() override {}
+};
+
+/// A screen whose script puts up `choice` at its first tick, and then, at each answer, notes it
+/// and waits for ever.
+struct choice_fixture {
+    screen_fixture f;
+    std::shared_ptr<asking> script = std::make_shared<asking>();
+    std::vector<std::pair<std::string, int>> chose;
+    std::vector<int> answers;
+    choice_fixture(choice_up choice, std::optional<starspeed::games::ui::box_kind> kind = {}) {
+        if (kind)
+            choice.look.kind = *kind;
+        script->step = [this, choice](director& d, resumed_with back) {
+            if (back.what == resumed_with::kind::number)
+                answers.push_back(static_cast<int>(back.value));
+            else if (d.tick() == 0)
+                d.put_choice(choice, std::nullopt);
+            else
+                d.wait_ticks(100000);
+            return true;
+        };
+        f.other = script;
+        f.more_assets = [this](screen::assets& a) {
+            a.chose = [this](const std::string& c, int n) { chose.emplace_back(c, n); };
+        };
+        f.make();
+        f.tick(); // (its first tick: the choice comes up)
+    }
+    void key(const char* code) {
+        f.press(code, true);
+        f.press(code, false);
+    }
+    void point(int x, int y) {
+        f.input.handle({starspeed::input::input_event::kind::pointer, {}, false, x + 1, y});
+        f.tick();
+        f.input.handle({starspeed::input::input_event::kind::pointer, {}, false, x, y});
+    }
+};
+
+} // namespace
+
+TEST(scene3d_screen, the_keys_choose_and_take_an_answer_told_before_the_script_goes_on) {
+    choice_fixture c(a_choice({"A", "B", "C"}, 1));
+    ASSERT_TRUE(c.f.shown->scene().choice());
+    c.key("key:down");
+    EXPECT_EQ(c.f.tick(), action::none);
+    EXPECT_TRUE(c.answers.empty());
+    c.key("key:return");
+    const auto at = c.f.shown->scene().tick();
+    EXPECT_EQ(c.f.tick(), action::none);
+    EXPECT_EQ(c.answers, (std::vector<int>{2})) << "the script given the answer at that tick";
+    ASSERT_EQ(c.chose.size(), 1u);
+    EXPECT_EQ(c.chose[0], (std::pair<std::string, int>{"1", 2}));
+    EXPECT_EQ(c.script->given.size(), 2u);
+    EXPECT_FALSE(c.f.shown->scene().choice());
+    EXPECT_EQ(at, 2);
+}
+
+TEST(scene3d_screen, escape_at_a_choice_takes_its_default_whatever_skips_the_scene) {
+    for (const auto skip :
+         {scene_options::skip_by::escape, scene_options::skip_by::none, scene_options::skip_by::any}) {
+        choice_up up = a_choice({"A", "B", "C", "D"}, 4);
+        // (An answer not shown is not among the buttons: the default is the fourth of the list.)
+        up.answers.erase(up.answers.begin() + 1);
+        up.numbers.erase(up.numbers.begin() + 1);
+        choice_fixture c(up);
+        c.script->options_.skip = skip;
+        if (skip == scene_options::skip_by::any) {
+            // (Under "any" the keys still work the choice: Up from the default chooses the third.)
+            c.key("key:up");
+            EXPECT_EQ(c.f.tick(), action::none);
+            EXPECT_TRUE(c.answers.empty()) << "a key that is not Escape skips nothing at a choice";
+        }
+        c.key("key:escape");
+        EXPECT_EQ(c.f.tick(), action::none);
+        EXPECT_EQ(c.answers, (std::vector<int>{4}));
+        EXPECT_EQ(c.script->skips, 0);
+        EXPECT_FALSE(c.f.shown->over()) << "the scene goes on";
+    }
+}
+
+TEST(scene3d_screen, the_pointer_and_the_wheel_choose_and_a_click_takes_an_answer) {
+    choice_fixture c(a_choice({"A", "B", "C", "D", "E", "F"}, 1));
+    const auto& up = *c.f.shown->scene().choice();
+    const auto look = c.f.shown->answers_look(up, c.f.ctx.font, c.f.ctx.colors);
+    EXPECT_EQ(look.rows, 4) << "four buttons at most where the scene says nothing";
+    // The wheel moves three; a click on the third button takes the answer shown there.
+    c.key("mouse:wheel_down");
+    c.f.tick();
+    const auto third = look.band(2);
+    c.point(third.x + 2, third.y + 2);
+    c.f.tick();
+    EXPECT_TRUE(c.answers.empty()) << "a move chooses and takes nothing";
+    c.key("mouse:left");
+    c.f.tick();
+    // (The wheel put the fourth answer at the bottom of the four shown: the third button is C.)
+    EXPECT_EQ(c.answers, (std::vector<int>{3}));
+    // A click off the buttons takes nothing.
+    choice_fixture off(a_choice({"A", "B"}, 2));
+    off.point(1, 1);
+    off.f.tick();
+    off.key("mouse:left");
+    off.f.tick();
+    EXPECT_TRUE(off.answers.empty());
+}
+
+TEST(scene3d_screen, a_menus_lines_are_chosen_by_the_keys_and_the_pointer) {
+    choice_fixture c(a_choice({"FULL", "HALF", "STOP"}, 2), starspeed::games::ui::box_kind::menu);
+    const auto& up = *c.f.shown->scene().choice();
+    const auto look = c.f.shown->menu_look(up, c.f.ctx.font, c.f.ctx.colors);
+    const auto third = look.bar_of(2);
+    c.point(third.x + 3, third.y + 1);
+    c.f.tick();
+    c.key("mouse:left");
+    c.f.tick();
+    EXPECT_EQ(c.answers, (std::vector<int>{3}));
+    choice_fixture keys(a_choice({"FULL", "HALF", "STOP"}, 2),
+                        starspeed::games::ui::box_kind::menu);
+    keys.key("key:up");
+    keys.f.tick();
+    keys.key("key:return");
+    keys.f.tick();
+    EXPECT_EQ(keys.answers, (std::vector<int>{1}));
+}
+
+TEST(scene3d_screen, words_wait_for_a_key_left_and_right_turn_their_pages_and_escape_skips) {
+    const auto play = [](scene_options::skip_by skip) {
+        auto c = std::make_unique<screen_fixture>();
+        auto script = std::make_shared<asking>();
+        script->options_.skip = skip;
+        script->step = [](director& d, resumed_with back) {
+            if (d.tick() == 0) {
+                // (Many words in a small box: pages of them.)
+                saying s = words_of(std::string(400, 'A') + " " + std::string(400, 'B'));
+                s.look.h = 40;
+                d.say(s);
+                d.wait_key(-1, "words");
+                return true;
+            }
+            return back.what == resumed_with::kind::nothing;
+        };
+        c->other = script;
+        c->make();
+        c->tick();
+        return std::pair{std::move(c), script};
+    };
+    auto [f, script] = play(scene_options::skip_by::escape);
+    for (const char* turn : {"key:right", "key:left", "key:right"}) {
+        f->press(turn, true);
+        f->press(turn, false);
+        EXPECT_EQ(f->tick(), action::none) << turn;
+        EXPECT_EQ(f->shown->scene().waiting().what, wait::kind::key) << turn << " goes on";
+    }
+    f->shown->draw(f->ctx);
+    f->press("key:space", true);
+    f->press("key:space", false);
+    EXPECT_EQ(f->tick(), action::pop) << "a key goes on, and the story ends";
+    ASSERT_EQ(script->given.size(), 2u);
+    EXPECT_EQ(script->given[1].what, resumed_with::kind::flag);
+    EXPECT_EQ(script->given[1].value, 1);
+    EXPECT_EQ(script->ends, 1);
+    // Escape is no key to go on with: it skips the scene, or, where nothing skips it, does nothing.
+    auto [skipped, skipping] = play(scene_options::skip_by::escape);
+    skipped->press("key:escape", true);
+    EXPECT_EQ(skipped->tick(), action::pop);
+    EXPECT_EQ(skipping->skips, 1);
+    auto [kept, keeping] = play(scene_options::skip_by::none);
+    kept->press("key:escape", true);
+    kept->press("key:escape", false);
+    EXPECT_EQ(kept->tick(), action::none);
+    EXPECT_EQ(kept->shown->scene().waiting().what, wait::kind::key);
+    // A click goes on.
+    kept->press("mouse:left", true);
+    kept->press("mouse:left", false);
+    EXPECT_EQ(kept->tick(), action::pop);
+    EXPECT_EQ(keeping->skips, 0);
+}
+
+TEST(scene3d_screen, with_answers_given_it_takes_them_in_order_and_presses_each_key_at_once) {
+    screen_fixture f;
+    auto script = std::make_shared<asking>();
+    script->step = [](director& d, resumed_with back) {
+        if (d.tick() == 0)
+            d.wait_key(-1);
+        else if (back.what == resumed_with::kind::flag)
+            d.put_choice(a_choice({"A", "B", "C"}, 1), std::nullopt);
+        else if (back.what == resumed_with::kind::number && back.value != 7)
+            d.put_choice(a_choice({"A", "B"}, 2), std::nullopt);
+        return d.tick() < 10;
+    };
+    f.other = script;
+    f.more_assets = [](screen::assets& a) { a.answers = std::vector<int>{3, 9}; };
+    f.make();
+    for (int t = 0; t < 4; ++t)
+        f.tick();
+    ASSERT_GE(script->given.size(), 4u);
+    EXPECT_EQ(script->given[1].what, resumed_with::kind::flag) << "the key pressed at once";
+    EXPECT_EQ(script->given[2].value, 3);
+    EXPECT_EQ(script->given[3].value, 2) << "an answer it has not: the default";
+}
+
+TEST(scene3d_screen, draws_the_words_and_the_answers_over_the_picture_where_their_boxes_are) {
+    choice_fixture c(a_choice({"A", "B"}, 1));
+    c.f.shown->scene().say(words_of("WORDS"));
+    c.f.tick();
+    c.f.shown->draw(c.f.ctx);
+    const auto& up = *c.f.shown->scene().choice();
+    const auto answers = c.f.shown->answers_look(up, c.f.ctx.font, c.f.ctx.colors);
+    const auto words = c.f.shown->words_look(*c.f.shown->scene().sayings(0).front(), c.f.ctx.font,
+                                             c.f.ctx.colors);
+    const auto at = [&](int x, int y) { return c.f.r.get_pixel({}, x, y); };
+    EXPECT_EQ(at(answers.band(0).x + answers.band(0).w - 2, answers.band(0).y + 2),
+              c.f.ctx.colors.highlight)
+        << "the chosen button lit";
+    EXPECT_EQ(at(answers.band(1).x + answers.band(1).w - 2, answers.band(1).y + 2),
+              c.f.ctx.colors.button);
+    EXPECT_EQ(at(words.area.x + words.area.w - 2, words.area.y + words.area.h - 2),
+              c.f.ctx.colors.panel);
+    EXPECT_LT(answers.y + answers.height(), words.area.y) << "the answers over the words";
+    EXPECT_GE(answers.y, 0);
+}

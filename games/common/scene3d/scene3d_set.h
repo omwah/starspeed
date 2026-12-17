@@ -7,6 +7,7 @@
 #include "core/error.h"
 #include "core/layout.h"
 #include "games/common/screens/cinematic_layout.h"
+#include "games/common/ui/talk_boxes.h"
 
 #include <array>
 #include <cstddef>
@@ -41,8 +42,12 @@ struct ceilings {
     /// Cameras of one scene, the set file's and the script's together; and its cockpits.
     static constexpr std::size_t cameras = 4096;
     static constexpr std::size_t cockpits = 4096;
-    /// Letters of the message a cockpit's readings put up.
+    /// Letters of the message a cockpit's readings put up, and of a speaker's name.
     static constexpr std::size_t message = 4000;
+    /// Letters of the words said in a box, of a choice's question and of one of its answers.
+    static constexpr std::size_t words = 65536;
+    /// Answers of one choice.
+    static constexpr std::size_t answers = 4096;
     /// Ticks of one wait or one timed motion (2^31 - 1: the counter's range, over a year of play).
     static constexpr std::int64_t ticks = 2147483647;
 };
@@ -219,6 +224,8 @@ struct set_record {
     std::vector<cockpit_record> cockpits; ///< in the file's order
     std::map<std::string, std::vector<std::array<std::int64_t, 3>>, std::less<>> paths;
     std::optional<system_record> system; ///< (none: empty space)
+    /// The words and choice boxes, over the pack's `layouts/boxes.json` (none: the pack's).
+    ui::boxes_layout boxes;
     friend bool operator==(const set_record&, const set_record&) = default;
 };
 
@@ -235,8 +242,8 @@ std::string set_path(std::string_view name);
 /// measured from, framing or aimed at a body the set has not and that is no body of a star system
 /// (or wrong as `camera_problem` says), a cockpit of a body the set has not, a star system's
 /// body named where the set is in none, and a file past a technical ceiling (said as such). What
-/// later versions add (a system's fleet, a craft's cockpit, boxes) is refused with a word that it
-/// is not read yet.
+/// later versions add (a system's fleet, a body of the scenery) is refused with a word that it is
+/// not read yet. Its `boxes` are read as a pack's `layouts/boxes.json` is.
 core::result<set_record> read_set(std::string_view text, const std::string& file);
 
 /// A body's record from a table of the same keys (the script's `s.spawn`), with `where` for the

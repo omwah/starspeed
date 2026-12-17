@@ -12,6 +12,7 @@
 #include "games/common/scene3d/scene3d_world.h"
 #include "games/common/screens/cinematic_camera.h"
 #include "games/common/screens/system_look.h"
+#include "games/common/ui/talk_boxes.h"
 
 #include <cstdint>
 #include <functional>
@@ -60,10 +61,53 @@ struct sound_order {
 
 /// What the script waits for.
 struct wait {
-    enum class kind { none, ticks, body };
+    enum class kind { none, ticks, body, key, choice };
     kind what = kind::none;
-    std::int64_t until = 0; ///< ticks: the tick it is resumed at
-    int body = -1;          ///< body: the slot whose motions it waits on
+    /// ticks: the tick it is resumed at; key: the tick it is resumed at with no key (-1: none)
+    std::int64_t until = 0;
+    int body = -1; ///< body: the slot whose motions it waits on
+};
+
+/// Words said in a box (`s.say`).
+struct saying {
+    std::string box;     ///< the box's name (a script's own box: the name of the box it is over)
+    ui::box_record look; ///< the box's record, laid over the scene's box of that name
+    std::string speaker, text;
+    std::int64_t until = -1; ///< the tick the words go at (-1: when they are taken away)
+    int serial = 0;          ///< told apart from the words said before in the box
+};
+
+/// A choice put up (`s.choice`): the answers shown, a question in the words box over them.
+struct choice_up {
+    std::string name;    ///< as `scene3d_choice` tells it
+    ui::box_record look; ///< the answers' or the menu's box
+    std::vector<std::string> answers; ///< the words of those shown, in order
+    std::vector<int> numbers;         ///< each shown answer's number in the script's list (from 1)
+    int fallback = 1;                 ///< the default: a number of the script's list
+    std::int64_t begun = 0, timeout = 0; ///< (0: no timeout)
+    int question = 0; ///< the serial of its question in the words box (0: it asked none)
+    int serial = 0;   ///< told apart from the choices before it (from 1)
+    /// The shown answer `number` (of the script's list) is (-1: none).
+    int shown_as(int number) const {
+        for (std::size_t i = 0; i < numbers.size(); ++i)
+            if (numbers[i] == number)
+                return static_cast<int>(i);
+        return -1;
+    }
+};
+
+/// An answer taken, as `scene3d_choice` tells it.
+struct answer_taken {
+    std::string choice;
+    int answer = 0;
+};
+
+/// What a script's wait gives back as it goes on (a key wait: whether a key came; a choice: the
+/// answer's number).
+struct resumed_with {
+    enum class kind { nothing, flag, number };
+    kind what = kind::nothing;
+    std::int64_t value = 0;
 };
 
 /// What a cockpit's layout says of where its eye is: the pilot's eye of the layout (for the
@@ -105,6 +149,10 @@ struct director_setup {
     /// whose bodies could not be put; none: nowhere but `--log`).
     std::function<void(const std::string&)> warn;
     bool log = false; ///< keep a line for each call (`--log`)
+    /// The pack's words and choice boxes (`layouts/boxes.json`); a set's lie over them.
+    ui::boxes_layout boxes;
+    /// Whether the game has a font of that name, for a box that names one (none: it has none).
+    std::function<bool(std::string_view)> has_font;
 };
 
 /// A place found at a tick (`director::where`): where, and the attitude it gives a body put there
@@ -232,6 +280,39 @@ public:
     /// The sounds that loop the scene started and has not stopped.
     const std::vector<int>& sounds_playing() const { return playing_; }
 
+    // ---- words and choices ------------------------------------------------------------------------
+    /// The scene's boxes: the pack's with the set's over them.
+    const ui::boxes_layout& boxes() const { return boxes_; }
+    /// What is wrong with a box's font (empty: nothing, or it names none).
+    std::string font_problem(const ui::box_record& box) const;
+    /// Puts words in a box (in place of what it says), from this tick on.
+    void say(saying words);
+    /// Takes away what the box says (nothing said there: nothing).
+    void unsay(std::string_view box);
+    /// What the boxes say at the tick `at`, in the order said.
+    std::vector<const saying*> sayings(std::int64_t at) const;
+    /// Puts up a choice, its question in the words box (`question`, if it has one), and waits for
+    /// its answer.
+    void put_choice(choice_up choice, std::optional<saying> question);
+    /// The choice up (none: none is).
+    const std::optional<choice_up>& choice() const { return choice_; }
+    /// The choice is answered with `number` (of the script's list): it goes, its question with it.
+    void answer(int number);
+    /// Waits for a key, until the tick `until` (-1: for ever); with `box`, the words said there
+    /// go as the wait ends.
+    void wait_key(std::int64_t until, std::string box = {});
+    /// The key the script waits for came.
+    void press_key();
+    /// What has had its time: a key wait or a choice whose timeout is reached ends (the choice
+    /// with its default).
+    void time_out();
+    /// The answers taken since the last time, taken.
+    std::vector<answer_taken> take_answers() { return std::exchange(answers_, {}); }
+    /// What the script's wait gives back as it goes on, taken (timing out what has had its time).
+    resumed_with take_resumed();
+    /// The box whose words go as the key wait ends (empty: none, or no key wait).
+    const std::string& key_box() const { return key_box_; }
+
     // ---- the script's time ------------------------------------------------------------------------
     void wait_ticks(std::int64_t ticks);
     void wait_body(int slot);
@@ -310,6 +391,14 @@ private:
     int sounds_made_ = 0;
     struct wait wait_;
     bool finished_ = false;
+    ui::boxes_layout boxes_;
+    std::vector<saying> sayings_;
+    int sayings_made_ = 0;
+    std::optional<choice_up> choice_;
+    int choices_made_ = 0;
+    std::string key_box_; ///< the box whose words go as the key wait ends
+    std::vector<answer_taken> answers_;
+    resumed_with resumed_;
     core::msc_lcg rng_;
     bool log_ = false;
     std::vector<std::string> log_lines_;

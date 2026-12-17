@@ -257,6 +257,50 @@ Every sound the scene started and has not stopped is stopped as the scene ends, 
 by an error, or as its screen goes with a game left). The tune follows `music_after`. Sounds are only heard: nothing
 the game keeps depends on them, and with the sound off nothing plays.
 
+### Words and choices
+
+| Call | What it does |
+|---|---|
+| `s.say{text, speaker, box, ticks, key}` | puts `text` in a words box, in place of what the box said; `speaker`, a name over the words (none: no line for it); `box`, the box (below); `ticks`, how long they stay (0, the default: until `s.unsay`, or other words in that box); with `key = true` the function waits for a key, and the words go with it (with `ticks` too, it waits that long at most): it gives back `true` where a key came, `false` where the ticks ran out |
+| `s.unsay(box)` | takes away what the box says (`"words"` by default) |
+| `s.choice{words, speaker, box, answers, default, timeout, name}` | puts up the answers and waits for one: it gives back the answer's number in the list (from 1). `words` and `speaker`, a question in the `words` box, taken away with the choice; `answers`, a list of words, or of `{text = ..., shown = true or false}` (an answer not shown is not offered: the numbers are still the list's); `default`, needed, the number of an answer that is shown, taken by Escape and by the timeout (and chosen as the choice comes up); `timeout`, ticks after which the default is taken (0, the default: none, the choice waits for ever); `box`, the box (below); `name`, the choice's name in `scene3d_choice` (1 to 24 lower case letters, digits and `_`; none: its number in the playing) |
+| `s.wait_key{ticks}` | waits for a key, `ticks` at most (left out: for ever); gives back `true` where a key came, `false` where the ticks ran out |
+
+The words, the answers and the question are text a script builds as it likes: `("Debt stands at %d"):format(n)`.
+
+A key that goes on is any key or button of the player's, or a click, but Escape (the pad's Back): Escape skips the scene
+(where it skips; under `skip = "none"` it does nothing there). While words that wait for a key have more than a box's
+pages, Left and Right turn them and do not go on. In a scene that any key skips (`skip = "any"`), `wait_key` and a
+`say` with `key` are errors.
+
+At a choice the keys and the pointer are the default talk page's: Up and Down (passing over nothing: every answer
+shown can be taken), Return, the pointer over an answer, a click, the wheel three answers a notch, a click on a
+scroll arrow; a menu box's lines are chosen as a menu page's are. Escape takes the default, whatever `skip` says, and
+the scene goes on; no other key skips a scene while a choice is up. The scene's tick goes on meanwhile: cameras move,
+bodies with a velocity, a spin or a follow move on, words go at their ticks, fades run.
+
+`scene3d_choice` is told as the answer is taken, before the function goes on. What the function writes with
+`starspeed.vars` after the answer is the game's at once, and saved with it.
+
+#### The boxes
+
+The words and the answers are drawn in boxes taken from the game's own pages: a `words` box (the default talk page's
+words), an `answers` box (its answer buttons) and a `menu` box (a menu page's lines). Where nothing says otherwise
+they are laid out from the default talk page's measures for the game's body font, in the scene's space: the words
+along the bottom of the picture, as wide as it is less its margins and as tall as a speaker's name and three lines of
+words, and the answers over them, four buttons at most shown (more scroll), or a menu's lines over them. A box says
+otherwise, key by key (each over the one before it), in:
+
+1. the pack's [`layouts/boxes.json`](layouts-boxes.md);
+2. the set file's `boxes` (the same records);
+3. the call's own `box`.
+
+A call's `box` is the name of a box of the scene's (`"words"`, `"answers"` or `"menu"`, or a named box of the pack's
+or the set's, of a kind the call takes: `say` takes words boxes, `choice` answers and menu boxes), or a table of a
+box's keys (`{x = 40, y = 20, panel = -1}`; for a choice `kind = "menu"` to have a menu), which lies over the scene's
+box of that kind. A font a box names is one of the game's (`fonts/<name>.json`): a pack whose `layouts/boxes.json`
+names one it has not is refused, a set file's stops the scene from being played, and a call's raises an error.
+
 ### The game
 
 `starspeed.vars` and `starspeed.store` work in a scene as in a handler, and what they write is the game's at once
@@ -266,7 +310,8 @@ the game keeps depends on them, and with the sound off nothing plays.
 
 ## Skipping, ending, errors
 
-The skip key is the screen's, not the script's: no script can keep it from working. Skipped, the scene's thread is
+The skip key is the screen's, not the script's: no script can keep it from working (at a choice, Escape takes the
+choice's default instead: [above](#words-and-choices)). Skipped, the scene's thread is
 dropped where it waits, its `on_skip` runs once, its sounds stop, and it ends (`scene3d_ended` with `skipped`). Ended
 by itself, its `on_end` runs once. `on_skip` and `on_end` are run as a handler is: they cannot wait (`s.wait` there is
 an error), and what they draw over the picture is not seen.
@@ -284,7 +329,8 @@ sounds stop); `scene3d.<name>.seen` was set as it began, so a load does not play
 ## Events
 
 `scene3d_started{name}` is told as the scene's screen first runs, before its function; `scene3d_ended{name, skipped}`
-as it ends. Both are [experimental](README.md#3d-scenes).
+as it ends; `scene3d_choice{scene, choice, answer}` as an answer is taken. All are
+[experimental](README.md#3d-scenes).
 
 ## The set file
 
@@ -320,6 +366,7 @@ as it ends. Both are [experimental](README.md#3d-scenes).
 | `cockpits` | the cockpits by name, below | none |
 | `paths` | long lists of places by name (2 or more each), for `b:move{path = name}` | none |
 | `system` | the star system the scene is set in, below | none: empty space |
+| `boxes` | the scene's words and choice boxes by name, as [`layouts/boxes.json`](layouts-boxes.md) has them, over the pack's | the pack's |
 
 A body:
 
@@ -423,7 +470,7 @@ or where the layout has no such window.
 Each body's model is looked for when the scene begins (a set or a mesh the game does not have stops the scene from
 being played, and the error stream says which). The file is refused, naming the place, for anything it does not know
 or that is out of range. What later versions read is refused with words that say it is not read yet: a system's
-`fleet` `"default"`, `boxes` (words and choices), a body's `kind` `"scenery"` or `"sky"`, `species` or `launch_type`.
+`fleet` `"default"`, a body's `kind` `"scenery"` or `"sky"`, `species` or `launch_type`.
 What is the script's to say (`timeline`, `choices`, `on_skip`, `length`, `skip`, `music`, `music_after`) is refused
 too.
 
@@ -444,7 +491,9 @@ or script cannot run the program out of memory or out of its numbers' range; eac
 | sounds that loop playing at once | 4096 (a sound whose cue loops counts until it is stopped or the scene ends; one that does not loop ends by itself and is not counted, nor is a name with no sound: told from the game's `cues.json`, the same with the sound off) |
 | cameras of one scene | 4096 |
 | cockpits of one scene | 4096 |
-| the letters of a cockpit's message, its view's word and its compass's name | 4000 |
+| the letters of a cockpit's message, its view's word and its compass's name, and of a speaker's name | 4000 |
+| the letters of words said, of a choice's question and of one answer | 65536 |
+| the answers of one choice | 4096 |
 | a cockpit's lamps | 16 (the cockpit layouts') |
 | a place, each axis | 4194304 whole units either way (the wide world's range); a body with a velocity stops at the edge |
 | the ticks of one wait, one motion, one blend or one shake | 2147483647 |
@@ -454,13 +503,16 @@ or script cannot run the program out of memory or out of its numbers' range; eac
 ## Trying a scene
 
 ```
-starspeed --data <game> --scene3d <name> [--args JSON] [--log] [--ticks N] [--shot FILE.png [--shot-tick N]]
+starspeed --data <game> --scene3d <name> [--args JSON] [--answers N,N,...] [--log] [--ticks N] [--shot FILE.png [--shot-tick N]]
 ```
 
 plays the scene alone, with no game being played (so `starspeed.vars` raises there), in a window or, with `--shot` or
 `--ticks`, with none. `--args` is the table it is given, as JSON. `--log` writes a line for each call the scene's
 script makes, with its tick. `--shot` writes the picture after the scene's tick `--shot-tick` (0 by default);
-`--ticks` stops the scene after so many ticks. With neither, a scene played with no window stops after 360,000 ticks
+`--ticks` stops the scene after so many ticks. `--answers` plays it with no player: its choices are answered at
+once, in order, with the numbers given (past their end, or for an answer not shown, the default), and each key it
+waits for is pressed at once; without it the scene waits for the player's keys, which a window has and a run without
+one has not. With neither, a scene played with no window stops after 360,000 ticks
 (about 86 minutes), and the exit status says it did not end.
 
 A scene to watch, made of the Long Ebb's models, is a mod among the tests:
@@ -468,3 +520,5 @@ A scene to watch, made of the Long Ebb's models, is a mod among the tests:
 ```
 starspeed --data games/long_ebb --mods tests/fixtures/scene3d --scene3d flyby
 ```
+
+and one of words and choices over the flyby's set, `hail` (`--answers 2,1` to play it with no window).

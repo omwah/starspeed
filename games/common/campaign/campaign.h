@@ -241,6 +241,9 @@ public:
     void set_scene3d_log(std::function<void(const std::string&)> log) {
         scene3d_log_ = std::move(log);
     }
+    /// With no player (`--answers`): the answers the 3D scenes made from now on take at once at
+    /// their choices, in order (the default past their end), each key they wait for pressed at once.
+    void set_scene3d_answers(std::vector<int> answers) { scene3d_answers_ = std::move(answers); }
 
     /// The page of the system the ship is at (null in open space): where talk and trade are reached.
     std::unique_ptr<ui::screen> make_page_here();
@@ -1086,6 +1089,7 @@ private:
     ext::registry* services_ = own_services_.get(); ///< where the rules are asked for
     ext::event_bus* events_ = nullptr;              ///< where what happens is told of
     std::function<void(const std::string&)> scene3d_log_; ///< (see `set_scene3d_log`)
+    std::optional<std::vector<int>> scene3d_answers_; ///< (see `set_scene3d_answers`)
     hooks::game_data own_data_;
     const hooks::game_data* data_ = &own_data_;
     std::unique_ptr<const supply::content_source> content_;

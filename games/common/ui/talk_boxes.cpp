@@ -41,6 +41,16 @@ void words_box::handle(const input::input_state& in) {
         --page_;
 }
 
+int words_box::pages(const render::renderer& r, const content::font& font, const words_box_look& look,
+                     std::string_view words) {
+    const auto& a = look.area;
+    const int pd = look.pad, inner = a.w - 2 * pd - 2;
+    const int head = look.speaker ? look.row : 0;
+    const auto lines = wrap_text(r, font, words, inner);
+    const int per_page = std::max(1, (a.h - 2 * pd - head) / look.row);
+    return std::max(1, (static_cast<int>(lines.size()) + per_page - 1) / per_page);
+}
+
 void words_box::draw(render::renderer& r, const content::font& font, const words_box_look& look,
                      std::string_view speaker, std::optional<std::string_view> words) {
     const auto& a = look.area;

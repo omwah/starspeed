@@ -3,6 +3,7 @@
 
 #include "core/json_fault.h"
 #include "games/common/sequence/front_json.h"
+#include "games/common/supply/boxes_layout_json.h"
 #include "games/common/supply/cinematic_layout_json.h"
 
 #include <algorithm>
@@ -521,11 +522,6 @@ core::result<set_record> read_set(std::string_view text, const std::string& file
     auto& in = r.in();
     set_record out;
     const auto bad = [&]() -> core::result<set_record> { return std::unexpected(in.error()); };
-    for (const std::string_view later : {"boxes"})
-        if (doc.is_object() && doc.contains(later)) {
-            in.fail("", quoted(later) + " " + std::string(not_yet));
-            return bad();
-        }
     for (const std::string_view script : {"timeline", "choices", "on_skip", "length", "skip",
                                           "music", "music_after"})
         if (doc.is_object() && doc.contains(script)) {
@@ -569,6 +565,13 @@ core::result<set_record> read_set(std::string_view text, const std::string& file
         if (!r.system(*system, read, "system"))
             return bad();
         out.system = std::move(read);
+    }
+    // (The words and choice boxes: the records of layouts/boxes.json.)
+    if (const auto boxes = doc.find("boxes"); boxes != doc.end()) {
+        auto read = supply::read_boxes(*boxes, file, "boxes");
+        if (!read)
+            return std::unexpected(read.error());
+        out.boxes = std::move(*read);
     }
     std::set<std::string, std::less<>> ids;
     if (const auto bodies = doc.find("bodies"); bodies != doc.end()) {

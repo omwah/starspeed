@@ -2,9 +2,11 @@
 // The screen of a 3D scene, `scene3d.<name>`: each tick it runs the scene's script from where it
 // waits (when what it waits for has come), puts the bodies and the camera where they are at that
 // tick, and starts and stops the sounds the scene asked for; it draws the scene's world from its
-// camera with the wide view's painter, then the captions, pictures and rectangles over it, and the
-// fade. The skip key is the screen's, not the script's: Escape (or any key, as the scene says)
-// drops the story, runs its `on_skip` and ends the scene. However the scene ends (by itself, by a
+// camera with the wide view's painter, then the captions, pictures and rectangles over it, the
+// words and the choice up in their boxes, and the fade. The player's keys and pointer go on from
+// words or a wait that wait for a key and answer a choice. The skip key is the screen's, not the
+// script's: Escape (or any key, as the scene says) drops the story, runs its `on_skip` and ends
+// the scene; at a choice Escape takes its default instead. However the scene ends (by itself, by a
 // skip, by an error, or as its screen goes with a game left), every sound it started and has not
 // stopped is stopped. It takes no page and no request, and is no place to save from: what a
 // script asks to be opened waits until it has gone.
@@ -20,6 +22,7 @@
 #include "games/common/screens/cockpit_panel.h"
 #include "games/common/screens/wide_view_painter.h"
 #include "games/common/ui/screen.h"
+#include "games/common/ui/talk_boxes.h"
 #include "render/frame.h"
 
 #include <cstdint>
@@ -83,6 +86,14 @@ public:
         /// with whether it was skipped.
         std::function<void()> began;
         std::function<void(bool skipped)> ended;
+        /// Told as an answer of a choice is taken (the choice's name, the answer's number).
+        std::function<void(const std::string& choice, int answer)> chose;
+        /// A font of the game's by name, for a box that names one (null: none).
+        std::function<std::shared_ptr<const content::font>(std::string_view)> font;
+        /// With no player (`--answers`): the answers taken at once, in order, at the choices the
+        /// scene puts up (each a number of its script's list; past their end, or one not shown,
+        /// the default), and each key waited for pressed at once. None: the player answers.
+        std::optional<std::vector<int>> answers;
         /// Where the lines of `--log` go (none: nowhere).
         std::function<void(const std::string&)> log;
         /// What the scene's cockpits are drawn with.
@@ -136,6 +147,15 @@ public:
     /// The voices the screen has playing for the scene's sounds (for tests).
     std::size_t voices() const { return voices_.size(); }
 
+    /// The looks of the boxes, in the picture's units, as the screen draws and points at them
+    /// with `font` (for tests): the words box of `said`, and the box of the choice up.
+    ui::words_box_look words_look(const saying& said, const content::font& font,
+                                  const ui::theme& colours) const;
+    ui::answer_list_look answers_look(const choice_up& choice, const content::font& font,
+                                      const ui::theme& colours) const;
+    ui::menu_list_look menu_look(const choice_up& choice, const content::font& font,
+                                 const ui::theme& colours) const;
+
 private:
     /// Ends the scene: its sounds stop, its tune as it says, the colours back as they were.
     ui::screen_action finish(ui::screen_context& ctx, bool skipped);
@@ -144,6 +164,28 @@ private:
     void flush_log();
     void move_dust();
     bool skip_pressed(const ui::screen_context& ctx) const;
+    /// The player at a choice: Escape takes its default; the keys, the pointer and the wheel
+    /// choose and take an answer.
+    void answer_choice(ui::screen_context& ctx);
+    /// The player at a key wait: any key, button or click but Escape (and, for words waiting,
+    /// Left and Right, which turn their pages) goes on.
+    void press_key(ui::screen_context& ctx);
+    /// The pages of the words up: new words from their first page, Left and Right turning them.
+    void turn_pages(ui::screen_context& ctx);
+    /// The choice's answers in its box, put afresh as a new choice comes up.
+    void show_choice();
+    /// The font a box names (the screen's own where it names none, or one the game has not).
+    const content::font& font_of(const ui::screen_context& ctx, const std::string& name);
+    /// The measures and places of the boxes in the scene's space, for its body font.
+    struct box_base {
+        int text = 9, row = 10, margin = 6, pad = 4, button_h = 14, step = 16;
+        render::rect words{};
+    };
+    box_base base_of(const content::font& font, const ui::theme& colours) const;
+    /// Units of the scene's space in the picture's.
+    int across(int x) const;
+    int down(int y) const;
+    void draw_boxes(ui::screen_context& ctx);
 
     /// A cockpit's panel and the colours it is shown in, made the first time it is drawn (none: it
     /// has no layout, or its panel could not be had).
@@ -202,6 +244,17 @@ private:
     std::map<int, std::optional<cockpit_panel_of>> panels_;
     std::array<std::shared_ptr<const combat::ship_model>, 2> ships_;
     std::array<bool, 2> ships_asked_{};
+    /// The words boxes by name, with the serial of the words they show.
+    struct words_state {
+        int serial = 0;
+        ui::words_box box;
+    };
+    std::map<std::string, words_state, std::less<>> words_;
+    ui::answer_list answer_list_;
+    ui::menu_list menu_list_;
+    int choice_shown_ = 0; ///< the serial of the choice whose answers are in the lists
+    std::size_t answered_ = 0; ///< of `assets_.answers`, those taken
+    std::map<std::string, std::shared_ptr<const content::font>, std::less<>> fonts_;
     int frames_ = 0; ///< frames of the cockpit's clock (the sight's)
     std::uint16_t target_spin_ = 0; ///< how far the target in the display has turned
 };

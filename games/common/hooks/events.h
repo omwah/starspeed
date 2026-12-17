@@ -586,6 +586,20 @@ struct scene3d_ended {
     }
 };
 
+/// An answer of a choice in a 3D scene has been taken (by the player, by Escape or by its
+/// timeout): told before the scene's script goes on with it.
+struct scene3d_choice {
+    std::string scene;
+    std::string choice; ///< its name, or its number in the playing (from 1) as words
+    int answer = 0;     ///< the answer's number in the script's list (from 1)
+    static constexpr auto description() {
+        return describe("scene3d_choice", event_kind::notice,
+                        field("scene", &scene3d_choice::scene),
+                        field("choice", &scene3d_choice::choice),
+                        field("answer", &scene3d_choice::answer));
+    }
+};
+
 /// Every event a script can hear, in the order the documents list them.
 template <class... Events> struct event_list {};
 using all_events =
@@ -597,7 +611,8 @@ using all_events =
                docked, undocked, craft_launched, craft_recalled, cockpit_opened, ship_destroyed,
                ship_lost, ship_hit, enemy_destroyed, talk_left, trade_opened, trade_closed,
                trade_refused, mining_failed, hold_changed, part_fitted, part_removed,
-               standing_changed, base_beaten, system_changed, scene3d_started, scene3d_ended>;
+               standing_changed, base_beaten, system_changed, scene3d_started, scene3d_ended,
+               scene3d_choice>;
 
 /// The events of the first version of the scripts' interface (`api = 1`); the others are
 /// experimental.

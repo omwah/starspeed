@@ -25,5 +25,10 @@
   },
   "paths": {
     "approach": [[700, -4000, 400], [0, 0, 0]]
+  },
+  "boxes": {
+    "words": {"y": 430, "h": 100},
+    "corner": {"kind": "words", "x": 24, "y": 24, "w": 320, "h": 40, "panel": -1, "frame": -1,
+               "speaker": false, "font": "talk", "colour": 255}
   }
 }

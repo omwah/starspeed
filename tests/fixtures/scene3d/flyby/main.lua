@@ -15,7 +15,19 @@
 -- and a camera of the world's still mesh that is cut to only where the system has one. Played
 -- alone with
 --   starspeed --data games/long_ebb --mods tests/fixtures/scene3d --scene3d harbour --args '{"system": 0}'
+--
+-- And a scene of words and choices over the flyby's set: words that wait for a key, a choice in
+-- the answers' buttons (its third answer shown only where the arguments say), a choice in a menu's
+-- lines, words in a box of the set's own, and a wait for a key that gives up after two seconds.
+-- What it is answered is written to the mod's variables (played alone there are none); the third
+-- answer asks for the engine room, which opens once the scene has gone. Played alone with
+--   starspeed --data games/long_ebb --mods tests/fixtures/scene3d --scene3d hail --answers 2,1
 local ss = starspeed
+
+--- Writes a variable of the mod's where a game is being played.
+local function note(name, value)
+  pcall(ss.vars.set, name, value)
+end
 
 ss.scene3d("flyby", { skip = "escape", music = "keep", music_after = "keep" }, function(s, args)
   local tug = s.body("tug")
@@ -37,6 +49,8 @@ ss.scene3d("flyby", { skip = "escape", music = "keep", music_after = "keep" }, f
   s.wait(90)
 
   s.view(s.camera("both"))
+  s.say({ speaker = "TUG", text = "A hammer off the bow, turning to us.", ticks = 80 })
+  s.say({ box = "corner", text = "FRAMED", ticks = 80 })
   s.wait(80)
 
   s.view(s.camera("behind"), { blend = 30, ease = "in_out" })
@@ -90,3 +104,31 @@ ss.scene3d("harbour", { skip = "escape" }, function(s, args)
   s.fade({ to = "black", ticks = 70 })
   s.wait(70)
 end)
+
+ss.scene3d("hail", { set = "flyby", skip = "escape",
+                     on_skip = function(s) note("hail_skipped", s.tick()) end },
+  function(s, args)
+    local tug = s.body("tug")
+    s.view(s.camera("hero"))
+    tug:velocity({ 0, 600, 0 })
+    local heard = s.say({ speaker = "TUG", text = "A ship off the bow, hailing us.", key = true })
+    note("heard", heard and 1 or 0)
+    local answer = s.choice({ name = "hail", speaker = "HAMMER", words = "Stand to, or go on?",
+                              default = 1, timeout = 700,
+                              answers = { "Stand to", "Go on",
+                                          { text = "Show the hold", shown = args.hold == true } } })
+    note("hail", answer)
+    if answer == 1 then
+      s.say({ box = "corner", text = "STANDING TO", ticks = 70 })
+      s.wait(70)
+    elseif answer == 2 then
+      local speed = s.choice({ box = "menu", default = 2, answers = { "Full ahead", "Half ahead" } })
+      note("speed", speed)
+    else
+      ss.screen.open("engine_room")
+    end
+    local pressed = s.wait_key({ ticks = 140 })
+    note("pressed", pressed and 1 or 0)
+    s.fade({ to = "black", ticks = 35 })
+    s.wait(35)
+  end)

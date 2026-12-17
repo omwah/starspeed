@@ -435,6 +435,19 @@ public:
         auto read = supply::read_boxes_layout(**text, path);
         if (!read)
             return std::unexpected(read.error());
+        // (A font a box names is one of the pack's, and it loads.)
+        for (const auto& [name, box] : read->boxes) {
+            if (box.font.empty())
+                continue;
+            if (!files_.exists("fonts/" + box.font + ".json"))
+                return std::unexpected(bad(path, "'" + name + "': there is no font '" + box.font +
+                                                     "' (fonts/" + box.font + ".json)"));
+            if (auto fonts = this->fonts(box.font); !fonts || fonts->empty())
+                return std::unexpected(
+                    bad(path, "'" + name + "': the font '" + box.font + "' cannot be had" +
+                                  (fonts ? std::string(": its file lists none")
+                                         : ": " + fonts.error().message)));
+        }
         boxes_ = std::move(*read);
         return {};
     }

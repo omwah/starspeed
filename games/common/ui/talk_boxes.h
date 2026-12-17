@@ -13,6 +13,7 @@
 #include "input/input.h"
 #include "render/renderer.h"
 
+#include <algorithm>
 #include <map>
 #include <optional>
 #include <string>
@@ -56,6 +57,11 @@ public:
     /// Back to the first page (new words).
     void first_page() { page_ = 0; }
     int page() const { return page_; }
+    /// Holds the page shown to the words' `pages` (from 1), as drawing does.
+    void hold(int pages) { page_ = std::clamp(page_, 0, std::max(1, pages) - 1); }
+    /// How many pages `words` take in the box `look` (as `draw` sets them out).
+    static int pages(const render::renderer& r, const content::font& font, const words_box_look& look,
+                     std::string_view words);
     /// Draws the panel, the speaker's name (if the look has a line for it) and, if `words` are
     /// given, the page of them shown, with the page count where there is more than one page.
     void draw(render::renderer& r, const content::font& font, const words_box_look& look,
@@ -186,6 +192,7 @@ struct box_record {
     std::optional<bool> speaker;                     ///< words
     std::optional<bool> arrows_right;                ///< answers (`"arrows": "right"`)
     std::string font; ///< a font of the pack by name (empty: the page's)
+    friend bool operator==(const box_record&, const box_record&) = default;
 };
 
 /// `over` laid on `under`, key by key (both of one kind).
@@ -204,6 +211,7 @@ struct boxes_layout {
         const auto at = boxes.find(name);
         return at == boxes.end() ? nullptr : &at->second;
     }
+    friend bool operator==(const boxes_layout&, const boxes_layout&) = default;
 };
 
 /// `over` laid on `under` box by box (a scene's boxes over the pack's): a box both name, if of

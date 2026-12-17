@@ -4,6 +4,7 @@
 #include "games/common/scene3d/scene3d_set.h"
 #include "games/common/screens/cockpit_layout.h"
 #include "games/common/script/lua_store.h"
+#include "games/common/supply/boxes_layout_json.h"
 
 #include <algorithm>
 #include <cmath>
@@ -330,7 +331,16 @@ public:
             }
             thread_ = *made;
         }
-        auto ran = mod.resume(thread_, 0);
+        // (What the wait gives back: whether the key came, or the answer taken.)
+        int given = 0;
+        if (const auto back = d.take_resumed(); back.what != scene3d::resumed_with::kind::nothing) {
+            if (back.what == scene3d::resumed_with::kind::flag)
+                lua_pushboolean(l, back.value != 0);
+            else
+                lua_pushinteger(l, static_cast<lua_Integer>(back.value));
+            given = 1;
+        }
+        auto ran = mod.resume(thread_, given);
         if (!ran) {
             // (The runtime has said why in the log; the scene ends, and the mod stays on. The
             // thread's record is let go.)
@@ -1358,6 +1368,222 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
             now.scene->music(cue);
         log(*now.scene, "music " + std::string(cue));
         return 0;
+    });
+    // Words and choices.
+    const auto skips_by = [st](const lua_scene3d::running& now) {
+        const auto at = st->scenes.find(now.name);
+        return at == st->scenes.end() ? scene3d::scene_options::skip_by::escape
+                                      : at->second.options.skip;
+    };
+    // The box at `index` (none: `otherwise`): the name of one of the scene's boxes of a kind
+    // `kinds` takes, or a table of a box's keys laid over the scene's box of its kind's name. Its
+    // name is put in `name`.
+    const auto box_at = [](lua_State* l, int index, scene3d::director& d, const char* call,
+                           std::initializer_list<ui::box_kind> kinds, const char* otherwise,
+                           std::string& name) -> ui::box_record {
+        index = lua_absindex(l, index);
+        const auto kind_word = [](ui::box_kind k) {
+            return k == ui::box_kind::words ? "words" : k == ui::box_kind::answers ? "answers"
+                                                                                  : "menu";
+        };
+        const auto takes = [&](ui::box_kind k) { return std::ranges::find(kinds, k) != kinds.end(); };
+        ui::box_record record;
+        if (lua_isnoneornil(l, index)) {
+            name = otherwise;
+            if (const auto* own = d.boxes().find(name))
+                record = *own;
+            record.kind = name == "menu" ? ui::box_kind::menu
+                          : name == "answers" ? ui::box_kind::answers
+                                              : ui::box_kind::words;
+            return record;
+        }
+        if (lua_type(l, index) == LUA_TSTRING) {
+            name = lua_tostring(l, index);
+            if (const auto* own = d.boxes().find(name)) {
+                if (!takes(own->kind))
+                    luaL_error(l, "%s: the box \"%s\" is a %s box, which this call does not use",
+                               call, name.c_str(), kind_word(own->kind));
+                return *own;
+            }
+            for (const auto k : kinds)
+                if (name == kind_word(k)) {
+                    record.kind = k;
+                    return record;
+                }
+            luaL_error(l, "%s: the scene has no box \"%s\"", call, name.c_str());
+        }
+        if (!lua_istable(l, index))
+            luaL_error(l, "%s: 'box' must be the name of a box, or a table of a box's keys", call);
+        auto given = json_at(l, index, call);
+        auto kind = *kinds.begin();
+        if (const auto said = given.find("kind"); said != given.end() && said->is_string())
+            for (const auto k : kinds)
+                if (said->get<std::string>() == kind_word(k))
+                    kind = k;
+        auto read = supply::read_box(given, kind, call, "box");
+        if (!read)
+            luaL_error(l, "%s", read.error().message.c_str());
+        name = kind_word(kind);
+        if (const auto* own = d.boxes().find(name); own && own->kind == kind)
+            record = ui::lay_over(*own, *read);
+        else
+            record = *read;
+        record.kind = kind;
+        return record;
+    };
+    // Words of a call's table at `key`: needed or not, at most `most` letters.
+    const auto words_field = [](lua_State* l, int index, const char* key, const char* call,
+                                std::size_t most, bool needed) -> std::string {
+        const auto text = string_field(l, index, key, call);
+        if (!text && needed)
+            luaL_error(l, "%s: '%s' is needed", call, key);
+        if (text && text->size() > most)
+            luaL_error(l, "%s: '%s' has more than %d letters (a technical ceiling)", call, key,
+                       static_cast<int>(most));
+        return text.value_or("");
+    };
+    fn("say", [scene, log, box_at, words_field, skips_by](lua_State* l) {
+        constexpr const char* call = "s.say";
+        auto& now = scene(l, "say");
+        luaL_checktype(l, 1, LUA_TTABLE);
+        only_keys(l, 1, {"text", "speaker", "box", "ticks", "key"}, call);
+        scene3d::saying said;
+        said.text = words_field(l, 1, "text", call, scene3d::ceilings::words, true);
+        said.speaker = words_field(l, 1, "speaker", call, scene3d::ceilings::message, false);
+        field(l, 1, "box");
+        said.look = box_at(l, -1, *now.scene, call, {ui::box_kind::words}, "words", said.box);
+        lua_pop(l, 1);
+        if (const auto problem = now.scene->font_problem(said.look); !problem.empty())
+            return luaL_error(l, "%s: %s", call, problem.c_str());
+        const auto ticks = ticks_field(l, 1, call, 0);
+        const bool key = flag_field(l, 1, "key", call).value_or(false);
+        if (key && now.plain)
+            return luaL_error(l, "%s: a scene's on_skip and on_end cannot wait for a key", call);
+        if (key && skips_by(now) == scene3d::scene_options::skip_by::any)
+            return luaL_error(l, "%s: 'key' waits for a key, and any key skips this scene (skip = "
+                                 "\"any\")",
+                              call);
+        if (!key && ticks > 0)
+            said.until = now.scene->tick() + ticks;
+        const std::string box = said.box;
+        log(*now.scene, "say " + box + (said.speaker.empty() ? "" : " (" + said.speaker + ")") +
+                            ": " + said.text.substr(0, 60));
+        now.scene->say(std::move(said));
+        if (!key)
+            return 0;
+        now.scene->wait_key(ticks > 0 ? now.scene->tick() + ticks : -1, box);
+        log(*now.scene, "wait_key" + (ticks > 0 ? " for " + std::to_string(ticks) + " ticks"
+                                                : std::string()));
+        return lua_mod::yield(l, 0);
+    });
+    fn("unsay", [scene, log](lua_State* l) {
+        auto& now = scene(l, "unsay");
+        const std::string box = luaL_optstring(l, 1, "words");
+        now.scene->unsay(box);
+        log(*now.scene, "unsay " + box);
+        return 0;
+    });
+    fn("wait_key", [scene, log, skips_by](lua_State* l) {
+        constexpr const char* call = "s.wait_key";
+        auto& now = scene(l, "wait_key");
+        std::int64_t ticks = 0;
+        if (!lua_isnoneornil(l, 1)) {
+            luaL_checktype(l, 1, LUA_TTABLE);
+            only_keys(l, 1, {"ticks"}, call);
+            ticks = ticks_field(l, 1, call, 0);
+        }
+        if (now.plain)
+            return luaL_error(l, "%s: a scene's on_skip and on_end cannot wait", call);
+        if (skips_by(now) == scene3d::scene_options::skip_by::any)
+            return luaL_error(l, "%s: any key skips this scene (skip = \"any\"): it cannot wait for "
+                                 "one",
+                              call);
+        now.scene->wait_key(ticks > 0 ? now.scene->tick() + ticks : -1);
+        log(*now.scene, "wait_key" + (ticks > 0 ? " for " + std::to_string(ticks) + " ticks"
+                                                : std::string()));
+        return lua_mod::yield(l, 0);
+    });
+    fn("choice", [scene, log, box_at, words_field](lua_State* l) {
+        constexpr const char* call = "s.choice";
+        auto& now = scene(l, "choice");
+        luaL_checktype(l, 1, LUA_TTABLE);
+        only_keys(l, 1, {"words", "speaker", "box", "answers", "default", "timeout", "name"}, call);
+        if (now.plain)
+            return luaL_error(l, "%s: a scene's on_skip and on_end cannot wait for an answer", call);
+        scene3d::choice_up up;
+        if (const auto name = string_field(l, 1, "name", call)) {
+            if (!scene3d::scene_name(*name))
+                return luaL_error(l, "%s: 'name' must be 1 to 24 lower case letters, digits and "
+                                     "'_', starting with a letter",
+                                  call);
+            up.name = *name;
+        }
+        if (field(l, 1, "answers") != LUA_TTABLE || lua_rawlen(l, -1) < 1)
+            return luaL_error(l, "%s: 'answers' must be a list of one or more answers", call);
+        const auto count = lua_rawlen(l, -1);
+        if (count > scene3d::ceilings::answers)
+            return luaL_error(l, "%s: more than %d answers (a technical ceiling)", call,
+                              static_cast<int>(scene3d::ceilings::answers));
+        for (lua_Unsigned i = 1; i <= count; ++i) {
+            lua_rawgeti(l, -1, static_cast<lua_Integer>(i));
+            std::string text;
+            bool shown = true;
+            if (lua_type(l, -1) == LUA_TSTRING) {
+                text = lua_tostring(l, -1);
+            } else if (lua_istable(l, -1)) {
+                only_keys(l, -1, {"text", "shown"}, call);
+                text = words_field(l, -1, "text", call, scene3d::ceilings::words, true);
+                shown = flag_field(l, -1, "shown", call).value_or(true);
+            } else {
+                return luaL_error(l, "%s: answer %d must be words, or a table {text, shown}", call,
+                                  static_cast<int>(i));
+            }
+            if (text.size() > scene3d::ceilings::words)
+                return luaL_error(l, "%s: answer %d has more than %d letters (a technical ceiling)",
+                                  call, static_cast<int>(i),
+                                  static_cast<int>(scene3d::ceilings::words));
+            lua_pop(l, 1);
+            if (shown) {
+                up.answers.push_back(std::move(text));
+                up.numbers.push_back(static_cast<int>(i));
+            }
+        }
+        lua_pop(l, 1);
+        const auto fallback =
+            whole_field(l, 1, "default", 1, static_cast<std::int64_t>(count), call);
+        if (!fallback)
+            return luaL_error(l, "%s: 'default' is needed: the answer Escape and the timeout take",
+                              call);
+        up.fallback = static_cast<int>(*fallback);
+        if (up.shown_as(up.fallback) < 0)
+            return luaL_error(l, "%s: the default answer (%d) must be shown", call, up.fallback);
+        if (const auto t = whole_field(l, 1, "timeout", 0, scene3d::ceilings::ticks, call))
+            up.timeout = *t;
+        std::string box;
+        field(l, 1, "box");
+        up.look = box_at(l, -1, *now.scene, call, {ui::box_kind::answers, ui::box_kind::menu},
+                         "answers", box);
+        lua_pop(l, 1);
+        if (const auto problem = now.scene->font_problem(up.look); !problem.empty())
+            return luaL_error(l, "%s: %s", call, problem.c_str());
+        std::optional<scene3d::saying> question;
+        const auto words = words_field(l, 1, "words", call, scene3d::ceilings::words, false);
+        const auto speaker = words_field(l, 1, "speaker", call, scene3d::ceilings::message, false);
+        if (!words.empty() || !speaker.empty()) {
+            question.emplace();
+            question->box = "words";
+            if (const auto* own = now.scene->boxes().find("words"); own && own->kind == ui::box_kind::words)
+                question->look = *own;
+            if (const auto problem = now.scene->font_problem(question->look); !problem.empty())
+                return luaL_error(l, "%s: %s", call, problem.c_str());
+            question->text = words;
+            question->speaker = speaker;
+        }
+        const auto shown = up.answers.size();
+        now.scene->put_choice(std::move(up), std::move(question));
+        log(*now.scene, "choice " + now.scene->choice()->name + ": " + std::to_string(shown) +
+                            " answers shown of " + std::to_string(count) + " (" + box + ")");
+        return lua_mod::yield(l, 0);
     });
     calls.functions = luaL_ref(l, LUA_REGISTRYINDEX);
 }

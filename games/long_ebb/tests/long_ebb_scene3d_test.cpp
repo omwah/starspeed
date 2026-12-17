@@ -4,7 +4,10 @@
 // its `on_skip`; it waits for a fight's end; a request made in it waits for it to end; going back
 // to the title ends it and its thread; and it draws the same pictures each time it is played, out
 // of the cockpits too. The scene is the flyby of tests/fixtures/scene3d (a mod, not the Long Ebb's
-// own content).
+// own content). Its scene "hail" says words that wait for a key and puts up choices: the keys go on
+// and answer, the answers are told to the scripts, Escape takes a choice's default and skips the
+// scene elsewhere, no save is made over it, what an answer asks for opens after it, and the same
+// keys play it the same way each time.
 #include "games/common/scene3d/scene3d_screen.h"
 #include "games/common/script/lua_mod_loader.h"
 #include "games/long_ebb/tests/long_ebb_pilot.h"
@@ -41,6 +44,12 @@ ext::found_mod flyby_mod() {
 constexpr const char* listener_source = R"(
     local ss = starspeed
     ss.on("scene3d_started", function(e) if e.name == "flyby" then ss.vars.add("started", 1) end end)
+    ss.on("scene3d_choice", function(e)
+        if e.scene == "hail" then
+            ss.vars.add("chose", 1)
+            ss.vars.set("chose_" .. e.choice, e.answer)
+        end
+    end)
     ss.on("scene3d_ended", function(e)
         if e.name == "flyby" then
             ss.vars.add("ended", 1)
@@ -348,6 +357,180 @@ TEST(long_ebb_scene3d, a_scene_in_a_system_draws_the_same_pictures_each_time_it_
     EXPECT_EQ(first, second);
     for (std::size_t i = 1; i < first.size(); ++i)
         EXPECT_NE(first[i], first[i - 1]) << i;
+}
+
+// ---- words and choices ------------------------------------------------------------------------------
+
+/// A variable the fixture's mod writes.
+std::int64_t fixture_var(scene_game& s, const char* name) {
+    return s.game.var(std::string("mod.scene3d-flyby.") + name);
+}
+
+/// Presses a key as a hand does (down for a tick, then up), with one tick more.
+void tap(scene_game& s, const char* code) {
+    ASSERT_TRUE(press(*s.game.walk, code));
+}
+
+/// The scene "hail" of the fixture, asked for and up.
+::testing::AssertionResult hail_up(scene_game& s, const char* arguments = nullptr) {
+    s.ask("hail", false, arguments);
+    if (!s.game.walk->run_ticks(3) || s.top() != "scene3d.hail")
+        return ::testing::AssertionFailure() << "on top: " << s.top();
+    return ::testing::AssertionSuccess();
+}
+
+games::scene3d::screen* scene_on_top(scene_game& s) {
+    return dynamic_cast<games::scene3d::screen*>(s.game.run.session->screens().top());
+}
+
+TEST(long_ebb_scene3d, words_and_choices_go_by_the_players_keys_and_tell_their_answers) {
+    SKIP_WITHOUT_LARGE_FILES();
+    scene_game s("hail_keys");
+    ASSERT_TRUE(s.game.begin());
+    ASSERT_TRUE(hail_up(s));
+    auto* scene = scene_on_top(s);
+    ASSERT_NE(scene, nullptr);
+    // Its words wait for a key as long as it takes.
+    s.game.walk->run_ticks(500);
+    EXPECT_EQ(scene->scene().waiting().what, games::scene3d::wait::kind::key);
+    ASSERT_EQ(scene->scene().sayings(scene->scene().tick()).size(), 1u);
+    tap(s, "key:return");
+    EXPECT_EQ(fixture_var(s, "heard"), 1);
+    // The choice: its third answer is not shown (the arguments do not say so); Down and Return
+    // take the second.
+    ASSERT_TRUE(scene->scene().choice());
+    EXPECT_EQ(scene->scene().choice()->answers.size(), 2u);
+    tap(s, "key:down");
+    EXPECT_EQ(fixture_var(s, "hail"), 0);
+    tap(s, "key:return");
+    EXPECT_EQ(fixture_var(s, "hail"), 2);
+    EXPECT_EQ(s.var("chose_hail"), 2) << "told to the scripts";
+    // The menu's lines: its default is chosen as it comes up, and Return takes it.
+    ASSERT_TRUE(scene->scene().choice());
+    EXPECT_EQ(scene->scene().choice()->look.kind, games::ui::box_kind::menu);
+    tap(s, "key:return");
+    EXPECT_EQ(fixture_var(s, "speed"), 2);
+    EXPECT_EQ(s.var("chose_2"), 2);
+    EXPECT_EQ(s.var("chose"), 2);
+    // The last wait for a key gives up after its two seconds; then the fade, and the chart. (The
+    // tick after the answer, of the key let go, was one of them.)
+    EXPECT_EQ(s.until_top("chart", 400), 140 + 35 - 1);
+    EXPECT_EQ(fixture_var(s, "pressed"), 0);
+    EXPECT_EQ(fixture_var(s, "hail_skipped"), 0);
+}
+
+TEST(long_ebb_scene3d, escape_takes_a_choices_default_and_skips_the_scene_anywhere_else) {
+    SKIP_WITHOUT_LARGE_FILES();
+    scene_game s("hail_escape");
+    ASSERT_TRUE(s.game.begin());
+    // At the words, Escape skips the scene: its on_skip runs, at the tick it was pressed in.
+    ASSERT_TRUE(hail_up(s));
+    s.game.walk->run_ticks(20);
+    tap(s, "key:escape");
+    EXPECT_EQ(s.top(), "chart");
+    EXPECT_GT(fixture_var(s, "hail_skipped"), 0);
+    EXPECT_EQ(fixture_var(s, "heard"), 0);
+    // At the choice, Escape takes its default, and the scene goes on.
+    ASSERT_TRUE(hail_up(s));
+    tap(s, "key:return");
+    ASSERT_TRUE(scene_on_top(s) && scene_on_top(s)->scene().choice());
+    tap(s, "key:escape");
+    EXPECT_EQ(fixture_var(s, "hail"), 1);
+    EXPECT_EQ(s.top(), "scene3d.hail");
+    EXPECT_FALSE(scene_on_top(s)->scene().choice());
+    // (The words in the set's own box for their 70 ticks, then a key goes on.)
+    s.game.walk->run_ticks(80);
+    tap(s, "key:space");
+    EXPECT_EQ(fixture_var(s, "pressed"), 1);
+    EXPECT_EQ(s.until_top("chart", 100), 35 - 1) << "the fade's ticks (one run as the key went up)";
+}
+
+TEST(long_ebb_scene3d, no_save_is_made_in_a_scene_and_what_an_answer_asks_for_opens_after_it) {
+    SKIP_WITHOUT_LARGE_FILES();
+    scene_game s("hail_saves");
+    ASSERT_TRUE(s.game.begin());
+    ASSERT_TRUE(hail_up(s, R"({"hold": true})"));
+    tap(s, "key:return");
+    ASSERT_TRUE(scene_on_top(s) && scene_on_top(s)->scene().choice());
+    EXPECT_EQ(scene_on_top(s)->scene().choice()->answers.size(), 3u) << "the third shown";
+    // The keys that save and load from the chart under it do nothing over it.
+    ASSERT_TRUE(press_with(*s.game.walk, "key:left_alt", "key:g"));
+    ASSERT_TRUE(press_with(*s.game.walk, "key:left_alt", "key:l"));
+    EXPECT_EQ(s.top(), "scene3d.hail");
+    ASSERT_TRUE(scene_on_top(s)->scene().choice());
+    EXPECT_FALSE(s.game.run.game->has_save());
+    // The third answer asks for the engine room: it waits until the scene has gone.
+    tap(s, "key:down");
+    tap(s, "key:down");
+    tap(s, "key:return");
+    EXPECT_EQ(fixture_var(s, "hail"), 3);
+    EXPECT_EQ(s.top(), "scene3d.hail");
+    s.game.walk->run_ticks(10);
+    EXPECT_EQ(s.top(), "scene3d.hail");
+    tap(s, "key:space");
+    EXPECT_EQ(s.until_top("engine_room", 100), 35 - 1);
+    // Back on the chart, the same keys open the save dialog.
+    s.game.run.session->screens().pop();
+    s.game.walk->run_ticks(2);
+    ASSERT_EQ(s.top(), "chart");
+    ASSERT_TRUE(press_with(*s.game.walk, "key:left_alt", "key:g"));
+    EXPECT_NE(s.top(), "chart") << "the chart's save keys work where no scene is";
+}
+
+/// The pictures of "hail" played over the chart with the same keys at the same ticks, its log, and
+/// what it wrote.
+struct hail_playing {
+    std::vector<std::uint64_t> pictures;
+    std::vector<std::string> log;
+    std::int64_t hail = 0, speed = 0;
+};
+
+hail_playing play_hail(const char* name) {
+    hail_playing out;
+    scene_game s(name, false);
+    if (!s.game.begin())
+        return out;
+    s.game.run.game->set_scene3d_log([&out](const std::string& line) { out.log.push_back(line); });
+    if (!hail_up(s))
+        return out;
+    const auto picture = [&] {
+        const auto& shown = s.game.run.session->draw();
+        std::uint64_t h = 1469598103934665603ull;
+        for (const auto byte : shown.pixels)
+            h = (h ^ byte) * 1099511628211ull;
+        out.pictures.push_back(h);
+    };
+    s.game.walk->run_ticks(30);
+    picture();
+    press(*s.game.walk, "key:return");
+    picture();
+    press(*s.game.walk, "key:down");
+    picture();
+    press(*s.game.walk, "key:return");
+    picture();
+    press(*s.game.walk, "key:up");
+    picture();
+    press(*s.game.walk, "key:return");
+    s.game.walk->run_ticks(60);
+    picture();
+    s.until_top("chart", 400);
+    out.hail = fixture_var(s, "hail");
+    out.speed = fixture_var(s, "speed");
+    return out;
+}
+
+TEST(long_ebb_scene3d, words_and_choices_play_the_same_each_time_with_the_same_keys) {
+    SKIP_WITHOUT_LARGE_FILES();
+    const auto first = play_hail("hail_same_a"), second = play_hail("hail_same_b");
+    ASSERT_EQ(first.pictures.size(), 6u);
+    EXPECT_EQ(first.pictures, second.pictures);
+    EXPECT_EQ(first.log, second.log);
+    EXPECT_FALSE(first.log.empty());
+    EXPECT_EQ(first.hail, 2);
+    EXPECT_EQ(first.speed, 1);
+    // (Each key changed the picture: the words went, the choice came, its cursor moved...)
+    for (std::size_t i = 1; i < first.pictures.size(); ++i)
+        EXPECT_NE(first.pictures[i], first.pictures[i - 1]) << i;
 }
 
 } // namespace

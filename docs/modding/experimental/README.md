@@ -58,6 +58,7 @@ scene plays on a screen of its own (`scene3d.<name>`), at the next safe point an
 |---|---|
 | `scene3d_started` | `name`: the scene's; told as its screen first runs, before its function |
 | `scene3d_ended` | `name`, `skipped`: true where the player skipped it (false where it ended by itself, by `s.done`, or by an error) |
+| `scene3d_choice` | `scene`, `choice` (the name `s.choice` gave it, or its number in the playing from 1, as words), `answer` (the number in the script's list, from 1); told as the answer is taken (by the player, by Escape or by its timeout), before the scene's function goes on with it |
 
 ## Pages
 

@@ -3,8 +3,8 @@
 *Experimental.* A [3D scene](scenes-3d.md) shows words and offers choices in boxes taken from the game's own
 pages: the default talk page's words and answer buttons, and a menu page's plain list. A pack lays them out for its
 scenes in `layouts/boxes.json` ([schema](../schemas/boxes.schema.json)). The file is read as the pack is loaded, and
-a pack whose file is wrong is refused, naming the box and the key. Scenes do not use the boxes yet: what the file
-says is kept for when they do.
+a pack whose file is wrong is refused, naming the box and the key. A scene's set file may give boxes of its own, and a
+script's call a box's keys, over these ([words and choices](scenes-3d.md#words-and-choices)).
 
 There are three kinds of box:
 
@@ -26,7 +26,10 @@ gives its `kind`:
      "corner":  {"kind": "words", "x": 20, "y": 20, "w": 300, "h": 60, "panel": -1, "frame": -1}}
 
 Every key but a named box's `kind` may be left out: what is left out is the box as the game lays it out for the
-scene's space (the default talk page's places and colours). Places and sizes are in the units of the scene's space;
+scene's space, from the default talk page's measures and colours for the game's body font: the words along the bottom
+of the picture (as tall as a speaker's name and three lines), the answers (four buttons at most) or a menu's lines
+over them. A named box starts from that layout of its kind (not from the keys the file gives `words`, `answers` or
+`menu`). Places and sizes are in the units of the scene's space;
 colours are palette entries (240 to 255 the toolkit's), and -1 where a part may be left undrawn (`panel: -1` puts the
 words straight over the picture). Boxes laid over others (as a scene's own will lie over the pack's) lie over them key
 by key where the two are of the same name and kind.
@@ -36,7 +39,7 @@ by key where the two are of the same name and kind.
 | Key | What it is |
 |---|---|
 | `x`, `y`, `w`, `h` | the box |
-| `font` | a font of the pack by name (default: the page's) |
+| `font` | a font of the pack by name, `fonts/<font>.json`, the first it lists (default: the game's body font); a pack whose box names a font it has not is refused |
 | `colour`, `speaker_colour`, `pages_colour` | the words, the speaker's name and the page count |
 | `panel`, `frame` | the fill and the frame (-1: none) |
 | `align` | `left` (the default), `centre` or `right` |

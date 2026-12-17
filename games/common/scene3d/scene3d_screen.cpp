@@ -254,6 +254,236 @@ ui::screen_action screen::finish(ui::screen_context& ctx, bool skipped) {
     return ui::screen_action::pop();
 }
 
+// ---- words and choices -----------------------------------------------------------------------------
+
+int screen::across(int x) const {
+    const int space = assets_.space.width, picture = assets_.layout.space.width;
+    return space > 0 && space != picture ? static_cast<int>(static_cast<long long>(x) * picture / space)
+                                         : x;
+}
+
+int screen::down(int y) const {
+    const int space = assets_.space.height, picture = assets_.layout.space.height;
+    return space > 0 && space != picture ? static_cast<int>(static_cast<long long>(y) * picture / space)
+                                         : y;
+}
+
+const content::font& screen::font_of(const ui::screen_context& ctx, const std::string& name) {
+    if (name.empty() || !assets_.font)
+        return ctx.font;
+    auto at = fonts_.find(name);
+    if (at == fonts_.end())
+        at = fonts_.emplace(name, assets_.font(name)).first;
+    return at->second ? *at->second : ctx.font;
+}
+
+screen::box_base screen::base_of(const content::font& font, const ui::theme&) const {
+    // (The measures of the default talk page for the body font, in the scene's space; the words
+    // along the bottom, wide enough for a speaker's name and three lines, the answers over them.)
+    box_base b;
+    const auto& space = assets_.space.width > 0 ? assets_.space : assets_.layout.space;
+    const int across_space = space.width, down_space = space.height;
+    b.text = std::max(1, font.rows_in_units());
+    const int gap = down_space >= 300 ? std::max(2, b.text / 4) : 1;
+    b.row = b.text + gap;
+    b.margin = std::max(6, down_space / 40);
+    b.pad = std::max(3, b.row / 3);
+    b.button_h = b.row + 4;
+    b.step = b.button_h + 2;
+    const int h = 2 * b.pad + 4 * b.row;
+    b.words = {b.margin, down_space - b.margin - h, across_space - 2 * b.margin, h};
+    return b;
+}
+
+ui::words_box_look screen::words_look(const saying& said, const content::font& font,
+                                      const ui::theme& colours) const {
+    const auto b = base_of(font, colours);
+    ui::words_box_look look;
+    look.area = b.words;
+    look.pad = b.pad, look.row = b.row, look.text = b.text;
+    look.colour = colours.text, look.speaker_colour = colours.highlight;
+    look.pages_colour = colours.dim;
+    look.panel = colours.panel, look.frame = colours.frame;
+    // (A line for the speaker's name only where there is one.)
+    look.speaker = !said.speaker.empty();
+    look = ui::apply(look, said.look);
+    auto& a = look.area;
+    const int right = a.x + a.w, bottom = a.y + a.h;
+    a.x = across(a.x), a.y = down(a.y), a.w = across(right) - a.x, a.h = down(bottom) - a.y;
+    return look;
+}
+
+ui::answer_list_look screen::answers_look(const choice_up& choice, const content::font& font,
+                                          const ui::theme& colours) const {
+    const auto b = base_of(font, colours);
+    // (Over the words box, wherever the scene puts it.)
+    ui::words_box_look words;
+    words.area = b.words;
+    if (const auto* own = assets_.scene->boxes().find("words"); own && own->kind == ui::box_kind::words)
+        words = ui::apply(words, *own);
+    ui::answer_list_look look;
+    look.x = b.margin, look.w = b.words.w;
+    look.rows = std::clamp(static_cast<int>(choice.answers.size()), 1, 4);
+    look.button_h = b.button_h, look.step = b.step, look.pad = b.pad, look.text = b.text;
+    look.gap = b.margin;
+    look.colour = colours.text, look.dim = colours.dim;
+    look.highlight = colours.highlight, look.highlight_text = colours.highlight_text;
+    look.button = colours.button, look.frame = colours.frame;
+    look = ui::apply(look, choice.look);
+    if (!choice.look.y)
+        look.y = words.area.y - b.margin - look.height();
+    const int right = look.x + look.w;
+    const int y = look.y;
+    look.x = across(look.x), look.w = across(right) - look.x, look.y = down(y);
+    look.button_h = down(y + look.button_h) - look.y;
+    look.step = std::max(look.button_h, down(y + look.step) - look.y);
+    return look;
+}
+
+ui::menu_list_look screen::menu_look(const choice_up& choice, const content::font& font,
+                                     const ui::theme& colours) const {
+    const auto b = base_of(font, colours);
+    ui::words_box_look words;
+    words.area = b.words;
+    if (const auto* own = assets_.scene->boxes().find("words"); own && own->kind == ui::box_kind::words)
+        words = ui::apply(words, *own);
+    ui::menu_list_look look;
+    look.x = 2 * b.margin, look.width = b.words.w - 2 * b.margin, look.step = b.row;
+    look.colours = colours;
+    look = ui::apply(look, choice.look);
+    if (!choice.look.y)
+        look.y = words.area.y - b.margin - static_cast<int>(choice.answers.size()) * look.step;
+    const int right = look.x + look.width;
+    const int y = look.y;
+    look.x = across(look.x), look.width = across(right) - look.x, look.y = down(y);
+    look.step = std::max(1, down(y + look.step) - look.y);
+    if (look.bar_height > 0)
+        look.bar_height = std::clamp(down(y + look.bar_height) - look.y, 1, look.step);
+    return look;
+}
+
+void screen::show_choice() {
+    const auto& up = assets_.scene->choice();
+    if (!up || up->serial == choice_shown_)
+        return;
+    choice_shown_ = up->serial;
+    std::vector<ui::menu::item> items;
+    for (const auto& words : up->answers)
+        items.push_back({words, true});
+    // (The default answer is the one chosen as it comes up.)
+    const int chosen = std::max(0, up->shown_as(up->fallback));
+    if (up->look.kind == ui::box_kind::menu) {
+        menu_list_.set_items(std::move(items));
+        menu_list_.select(chosen);
+    } else {
+        answer_list_.set_items(std::move(items));
+        answer_list_.select(chosen);
+    }
+}
+
+void screen::answer_choice(ui::screen_context& ctx) {
+    auto& scene = *assets_.scene;
+    show_choice();
+    const auto& up = *scene.choice();
+    const auto number_of = [&](int shown) {
+        return shown >= 0 && static_cast<std::size_t>(shown) < up.numbers.size()
+                   ? up.numbers[static_cast<std::size_t>(shown)]
+                   : up.fallback;
+    };
+    if (assets_.answers) {
+        // (No player: the next answer given, or the default where there is none, or it is not
+        // shown.)
+        int number = up.fallback;
+        if (answered_ < assets_.answers->size()) {
+            const int given = (*assets_.answers)[answered_++];
+            if (up.shown_as(given) >= 0)
+                number = given;
+            else
+                scene.note("the answer " + std::to_string(given) + " is not shown: the default");
+        }
+        scene.answer(number);
+        return;
+    }
+    const auto& in = ctx.input;
+    if (in.pressed("ui.back")) {
+        scene.answer(up.fallback);
+        return;
+    }
+    const auto& font = font_of(ctx, up.look.font);
+    if (up.look.kind == ui::box_kind::menu) {
+        const auto look = menu_look(up, font, ctx.colors);
+        if (const auto pointed = menu_list_.point(in, look); pointed.clicked) {
+            if (pointed.line)
+                scene.answer(number_of(*pointed.line));
+            return;
+        }
+        if (menu_list_.handle(in) == ui::menu::result::chosen)
+            scene.answer(number_of(menu_list_.selected()));
+        return;
+    }
+    const auto look = answers_look(up, font, ctx.colors);
+    int chosen = -1;
+    if (answer_list_.point(in, look, chosen)) {
+        if (chosen >= 0)
+            scene.answer(number_of(chosen));
+        return;
+    }
+    if (answer_list_.handle(in) == ui::menu::result::chosen)
+        scene.answer(number_of(answer_list_.selected()));
+}
+
+void screen::press_key(ui::screen_context& ctx) {
+    auto& scene = *assets_.scene;
+    if (assets_.answers) {
+        scene.press_key();
+        return;
+    }
+    const auto& in = ctx.input;
+    // (Words waiting for the key have their pages turned by Left and Right.)
+    const bool paging =
+        !scene.key_box().empty() && (in.pressed("ui.left") || in.pressed("ui.right"));
+    if ((in.any_pressed() && !in.pressed("ui.back") && !paging) || in.code_pressed("mouse:left"))
+        scene.press_key();
+}
+
+void screen::turn_pages(ui::screen_context& ctx) {
+    auto& scene = *assets_.scene;
+    for (const auto* said : scene.sayings(scene.tick())) {
+        auto& state = words_[said->box];
+        if (state.serial != said->serial) {
+            state.serial = said->serial;
+            state.box.first_page();
+        }
+        state.box.handle(ctx.input);
+        const auto& font = font_of(ctx, said->look.font);
+        state.box.hold(ui::words_box::pages(ctx.renderer, font, words_look(*said, font, ctx.colors),
+                                            said->text));
+    }
+}
+
+void screen::draw_boxes(ui::screen_context& ctx) {
+    auto& scene = *assets_.scene;
+    for (const auto* said : scene.sayings(scene.shown_tick())) {
+        auto& state = words_[said->box];
+        if (state.serial != said->serial) {
+            state.serial = said->serial;
+            state.box.first_page();
+        }
+        const auto& font = font_of(ctx, said->look.font);
+        state.box.draw(ctx.renderer, font, words_look(*said, font, ctx.colors), said->speaker,
+                       std::string_view(said->text));
+    }
+    const auto& up = scene.choice();
+    if (!up)
+        return;
+    show_choice();
+    const auto& font = font_of(ctx, up->look.font);
+    if (up->look.kind == ui::box_kind::menu)
+        menu_list_.draw(ctx.renderer, font, menu_look(*up, font, ctx.colors));
+    else
+        answer_list_.draw(ctx.renderer, font, answers_look(*up, font, ctx.colors));
+}
+
 ui::screen_action screen::update(ui::screen_context& ctx) {
     if (over_)
         return ui::screen_action::pop();
@@ -268,10 +498,22 @@ ui::screen_action screen::update(ui::screen_context& ctx) {
             ctx.play(cues::silence);
         else if (music != "keep")
             ctx.play(music);
+    } else if (scene.choice()) {
+        // (At a choice, Escape takes its default whatever skips the scene.)
+        answer_choice(ctx);
     } else if (skip_pressed(ctx)) {
         script.skipped(scene);
         return finish(ctx, true);
+    } else if (scene.waiting().what == wait::kind::key) {
+        press_key(ctx);
     }
+    if (begun_)
+        turn_pages(ctx);
+    // (What has had its time, and the answers taken told, before the script goes on.)
+    scene.time_out();
+    for (const auto& taken : scene.take_answers())
+        if (assets_.chose)
+            assets_.chose(taken.choice, taken.answer);
     if (scene.finished()) {
         script.ended(scene);
         return finish(ctx, false);
@@ -301,6 +543,7 @@ ui::screen_action screen::update(ui::screen_context& ctx) {
                 made->panel->frame();
         }
     play_sounds(ctx);
+    show_choice();
     flush_log();
     scene.advance();
     return ui::screen_action::none();
@@ -817,6 +1060,9 @@ void screen::draw(ui::screen_context& ctx) {
             break;
         }
     }
+
+    // The words and the choice, over all of it.
+    draw_boxes(ctx);
 
     // The fade: a cover of the colour as clear as the fade is far from it; on a picture of the
     // palette's colours alone (no meshes, nothing clear), the palette itself, toward the colour.

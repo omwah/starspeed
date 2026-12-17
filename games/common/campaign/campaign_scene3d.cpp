@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <map>
 #include <string>
 #include <utility>
 #include <variant>
@@ -333,6 +334,23 @@ std::unique_ptr<ui::screen> campaign::make_scene3d(std::shared_ptr<scene3d::scen
     setup.scenery_bodies = data().fight_world.scenery_bodies;
     setup.sky_bodies = data().fight_world.sky_bodies;
     setup.log = static_cast<bool>(scene3d_log_);
+    // The words and choice boxes: the pack's, each font they and the set's name one of the game's.
+    if (const auto* boxes = content_->boxes())
+        setup.boxes = *boxes;
+    // (Each font read once a scene: the first of those kept under its name.)
+    const auto font_of =
+        [this, read = std::make_shared<
+                   std::map<std::string, std::shared_ptr<const content::font>, std::less<>>>()](
+            std::string_view font) -> std::shared_ptr<const content::font> {
+        if (const auto at = read->find(font); at != read->end())
+            return at->second;
+        std::shared_ptr<const content::font> found;
+        if (auto fonts = content_->fonts(font); fonts && !fonts->empty())
+            found = std::make_shared<const content::font>(std::move(fonts->front()));
+        read->emplace(std::string(font), found);
+        return found;
+    };
+    setup.has_font = [font_of](std::string_view font) { return font_of(font) != nullptr; };
     auto scene = std::make_unique<scene3d::director>(std::move(setup));
     if (auto taken = scene->take_set(set); !taken) {
         why = scene3d::set_path(script->options().set.value_or(name)) + ": " +
@@ -375,6 +393,11 @@ std::unique_ptr<ui::screen> campaign::make_scene3d(std::shared_ptr<scene3d::scen
         publish(hooks::scene3d_started{name});
     };
     a.ended = [this, name](bool skipped) { publish(hooks::scene3d_ended{name, skipped}); };
+    a.chose = [this, name](const std::string& choice, int answer) {
+        publish(hooks::scene3d_choice{name, choice, answer});
+    };
+    a.font = font_of;
+    a.answers = scene3d_answers_;
     a.log = scene3d_log_;
     a.cockpit.panel = panel_of;
     a.cockpit.ship = [this](bool new_ship) -> std::shared_ptr<const combat::ship_model> {

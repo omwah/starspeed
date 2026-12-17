@@ -127,6 +127,9 @@ struct options {
     std::optional<long long> scene3d_ticks; // --ticks N: stop a headless scene after N ticks
     std::optional<long long> shot_tick;  // --shot-tick N: the picture after the scene's tick N
     bool log = false;                    // --log: a line for each call of a scene's script
+    // --answers N,N,...: a scene's choices answered at once, in order (the default after them),
+    // and each key it waits for pressed at once
+    std::optional<std::vector<int>> scene3d_answers;
 };
 
 std::vector<std::string> split(const std::string& s, char sep) {
@@ -179,8 +182,8 @@ int usage() {
         "                 [--allow-files FILE]     (the files the run may ask for; any other fails "
         "the run)\n"
         "                 [--trace-files FILE]     (write down every file asked for)\n"
-        "       starspeed --data <game-dir> --scene3d NAME [--args JSON] [--log] [--ticks N] "
-        "[--shot FILE.png [--shot-tick N]]\n"
+        "       starspeed --data <game-dir> --scene3d NAME [--args JSON] [--answers N,N,...] [--log] "
+        "[--ticks N] [--shot FILE.png [--shot-tick N]]\n"
         "                 (play the 3D scene a script registered as NAME, alone; headless with "
         "--shot or --ticks)\n"
         "       starspeed --data <game-dir> --replay FILE [--hashes FILE] [--picture-hashes FILE] "
@@ -362,6 +365,23 @@ bool parse_args(int argc, char** argv, options& o) {
             o.scene3d_args = v;
         else if (a == "--log")
             o.log = true;
+        else if (a == "--answers" && (v = value())) {
+            // (Whole numbers from 1, with commas between.)
+            std::vector<int> answers;
+            for (const char* at = v;;) {
+                char* end = nullptr;
+                const long n = std::strtol(at, &end, 10);
+                if (end == at || n < 1 || n > 4096)
+                    return false;
+                answers.push_back(static_cast<int>(n));
+                if (*end == '\0')
+                    break;
+                if (*end != ',')
+                    return false;
+                at = end + 1;
+            }
+            o.scene3d_answers = std::move(answers);
+        }
         else if ((a == "--ticks" || a == "--shot-tick") && (v = value())) {
             char* end = nullptr;
             const long long n = std::strtoll(v, &end, 10);
@@ -377,7 +397,7 @@ bool parse_args(int argc, char** argv, options& o) {
          o.fight_species != 0))
         return false;
     if (o.scene3d.empty() &&
-        (!o.scene3d_args.empty() || o.scene3d_ticks || o.shot_tick || o.log))
+        (!o.scene3d_args.empty() || o.scene3d_ticks || o.shot_tick || o.log || o.scene3d_answers))
         return false;
     if (o.shot_tick && o.shot.empty())
         return false;
@@ -982,6 +1002,8 @@ int launch(int argc, char** argv) {
         if (o.log)
             engine->set_scene3d_log(
                 [](const std::string& line) { std::printf("%s\n", line.c_str()); });
+        if (o.scene3d_answers)
+            engine->set_scene3d_answers(*o.scene3d_answers);
         std::string why;
         auto scene = engine->make_scene3d(o.scene3d, o.scene3d_args, why);
         if (!scene) {

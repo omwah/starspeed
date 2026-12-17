@@ -26,7 +26,7 @@ director_setup with_stream(director_setup setup, core::rng* stream) {
 director::director(director_setup setup)
     : setup_(with_stream(std::move(setup), &world_rng_)),
       world_(setup_.env, setup_.ticks_per_second, setup_.scenery_bodies, setup_.sky_bodies),
-      rng_(static_cast<std::uint32_t>(setup_.seed)), log_(setup_.log) {
+      boxes_(setup_.boxes), rng_(static_cast<std::uint32_t>(setup_.seed)), log_(setup_.log) {
     // (Until the scene shows a camera: from the world's middle, looking ahead.)
     eye_.viewer = 0;
     world_.set_hulls(setup_.hulls);
@@ -36,6 +36,11 @@ core::result<void> director::take_set(const set_record& set) {
     stars_ = set.stars;
     dust_ = set.dust;
     paths_ = set.paths;
+    // (The set's boxes over the pack's, each font they name one the game has.)
+    for (const auto& [name, box] : set.boxes.boxes)
+        if (const auto problem = font_problem(box); !problem.empty())
+            return core::fail(core::errc::not_found, "'boxes': \"" + name + "\": " + problem);
+    boxes_ = ui::lay_over(std::move(boxes_), set.boxes);
     if (set.system)
         if (auto placed = set_system(*set.system); !placed)
             return core::fail(placed.error().code, "'system': " + placed.error().message);
@@ -385,6 +390,7 @@ int director::blow(std::int64_t at) const {
 
 void director::drop_expired() {
     std::erase_if(overlays_, [this](const overlay& o) { return o.until >= 0 && o.until <= tick_; });
+    std::erase_if(sayings_, [this](const saying& s) { return s.until >= 0 && s.until <= tick_; });
 }
 
 core::result<int> director::add_overlay(overlay o) {
@@ -454,6 +460,93 @@ std::vector<sound_order> director::take_sounds() {
     return std::exchange(sound_orders_, {});
 }
 
+std::string director::font_problem(const ui::box_record& box) const {
+    if (box.font.empty() || (setup_.has_font && setup_.has_font(box.font)))
+        return {};
+    return "the game has no font \"" + box.font + "\" (fonts/" + box.font + ".json)";
+}
+
+void director::say(saying words) {
+    std::erase_if(sayings_, [&](const saying& s) { return s.box == words.box; });
+    words.serial = ++sayings_made_;
+    sayings_.push_back(std::move(words));
+}
+
+void director::unsay(std::string_view box) {
+    std::erase_if(sayings_, [&](const saying& s) { return s.box == box; });
+}
+
+std::vector<const saying*> director::sayings(std::int64_t at) const {
+    std::vector<const saying*> out;
+    for (const auto& s : sayings_)
+        if (s.until < 0 || at < s.until)
+            out.push_back(&s);
+    return out;
+}
+
+void director::put_choice(choice_up choice, std::optional<saying> question) {
+    choice.begun = tick_;
+    choice.question = 0;
+    choice.serial = ++choices_made_;
+    if (choice.name.empty())
+        choice.name = std::to_string(choice.serial);
+    if (question) {
+        say(std::move(*question));
+        choice.question = sayings_.back().serial;
+    }
+    choice_ = std::move(choice);
+    wait_ = {wait::kind::choice, 0, -1};
+    resumed_ = {};
+}
+
+void director::answer(int number) {
+    if (!choice_)
+        return;
+    // (Its question goes with it, unless other words have been said in its place.)
+    std::erase_if(sayings_, [&](const saying& s) {
+        return choice_->question != 0 && s.serial == choice_->question;
+    });
+    answers_.push_back({choice_->name, number});
+    note("answered " + choice_->name + ": " + std::to_string(number));
+    choice_.reset();
+    wait_ = {};
+    resumed_ = {resumed_with::kind::number, number};
+}
+
+void director::wait_key(std::int64_t until, std::string box) {
+    wait_ = {wait::kind::key, until, -1};
+    key_box_ = std::move(box);
+    resumed_ = {};
+}
+
+void director::press_key() {
+    if (wait_.what != wait::kind::key)
+        return;
+    if (!key_box_.empty())
+        unsay(std::exchange(key_box_, {}));
+    note("key");
+    wait_ = {};
+    resumed_ = {resumed_with::kind::flag, 1};
+}
+
+void director::time_out() {
+    if (wait_.what == wait::kind::key && wait_.until >= 0 && tick_ >= wait_.until) {
+        if (!key_box_.empty())
+            unsay(std::exchange(key_box_, {}));
+        note("no key");
+        wait_ = {};
+        resumed_ = {resumed_with::kind::flag, 0};
+    } else if (wait_.what == wait::kind::choice && choice_ && choice_->timeout > 0 &&
+               tick_ >= choice_->begun + choice_->timeout) {
+        answer(choice_->fallback);
+    }
+}
+
+resumed_with director::take_resumed() {
+    time_out();
+    return std::exchange(resumed_, {});
+}
+
 void director::wait_ticks(std::int64_t ticks) {
     wait_ = {wait::kind::ticks, tick_ + std::max<std::int64_t>(1, ticks), -1};
 }
@@ -470,6 +563,10 @@ bool director::due() const {
         return tick_ >= wait_.until;
     case wait::kind::body:
         return world_.still(wait_.body, tick_);
+    case wait::kind::key:
+        return wait_.until >= 0 && tick_ >= wait_.until;
+    case wait::kind::choice:
+        return choice_ && choice_->timeout > 0 && tick_ >= choice_->begun + choice_->timeout;
     }
     return true;
 }
