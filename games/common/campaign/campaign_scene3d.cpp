@@ -6,9 +6,32 @@
 #include "games/common/scene3d/scene3d_set.h"
 
 #include <string>
+#include <variant>
 #include <utility>
 
 namespace starspeed::games::common {
+
+namespace {
+
+/// Whether a source of the cue plays until it is stopped.
+bool cue_may_loop(const audio::cue_map& cues, std::string_view name) {
+    const auto* cue = cues.find(name);
+    if (!cue)
+        return false;
+    for (const auto& source : cue->sources)
+        if (std::visit(
+                [](const auto& s) {
+                    if constexpr (requires { s.loop; })
+                        return s.loop;
+                    else
+                        return false;
+                },
+                source))
+            return true;
+    return false;
+}
+
+} // namespace
 
 std::unique_ptr<ui::screen> campaign::make_scene3d(std::string_view name,
                                                    const std::string& arguments,
@@ -69,6 +92,7 @@ std::unique_ptr<ui::screen> campaign::make_scene3d(std::shared_ptr<scene3d::scen
     setup.ticks_per_second = std::max(1, cinematic_choice_->ticks_per_second);
     setup.seed = script->options().seed ^ set.seed;
     setup.models = models->finder();
+    setup.cue_loops = [this](std::string_view cue) { return cue_may_loop(data().cues, cue); };
     setup.log = static_cast<bool>(scene3d_log_);
     auto scene = std::make_unique<scene3d::director>(std::move(setup));
     if (auto taken = scene->take_set(set); !taken) {

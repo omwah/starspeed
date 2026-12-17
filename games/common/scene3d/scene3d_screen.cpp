@@ -77,6 +77,9 @@ namespace {
 /// How long the sounds a scene leaves playing take to fall silent as it ends: a short fade.
 constexpr double end_fade_seconds = 0.1;
 
+/// The first of the palette's entries that are the toolkit's own colours.
+constexpr std::size_t toolkit_first = 240;
+
 } // namespace
 
 screen::screen(assets a)
@@ -367,13 +370,16 @@ void screen::draw(ui::screen_context& ctx) {
         r.place_layer({}, 0, 0, across, down, fade_layer_);
         return;
     }
+    // (The toolkit's entries, 240 to 255, are left as they are: a screen put over the scene, such
+    // as the question of Alt-Q, is drawn in them.)
     content::palette ramp = r.palette();
-    for (auto& c : ramp.colors) {
+    for (std::size_t i = 0; i < toolkit_first; ++i) {
+        auto& c = ramp.colors[i];
         c.r = static_cast<std::uint8_t>(c.r + (toward.r - c.r) * amount / 256);
         c.g = static_cast<std::uint8_t>(c.g + (toward.g - c.g) * amount / 256);
         c.b = static_cast<std::uint8_t>(c.b + (toward.b - c.b) * amount / 256);
     }
-    r.set_palette(0, std::span<const content::rgb>(ramp.colors.data(), 256));
+    r.set_palette(0, std::span<const content::rgb>(ramp.colors.data(), toolkit_first));
 }
 
 } // namespace starspeed::games::scene3d

@@ -62,7 +62,8 @@ public:
     /// Takes a body out: its id may be given again.
     void remove(int slot);
 
-    /// Where a body is (fine units) and how it faces.
+    /// Where a body is (fine units, each axis within the world's range: a motion that would take
+    /// it further holds it at the edge) and how it faces.
     vec64 at(int slot) const;
     const mat& facing(int slot) const;
 

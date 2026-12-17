@@ -175,6 +175,33 @@ private:
     std::string file_;
 };
 
+/// How deep the objects and lists of a JSON text go inside each other (its strings left out),
+/// counted without reading it as JSON; it stops counting past `most`.
+int depth_of(std::string_view text, int most) {
+    int depth = 0, deepest = 0;
+    bool in_string = false, escaped = false;
+    for (const char c : text) {
+        if (in_string) {
+            if (escaped)
+                escaped = false;
+            else if (c == '\\')
+                escaped = true;
+            else if (c == '"')
+                in_string = false;
+            continue;
+        }
+        if (c == '"')
+            in_string = true;
+        else if (c == '{' || c == '[')
+            deepest = std::max(deepest, ++depth);
+        else if ((c == '}' || c == ']') && depth > 0)
+            --depth;
+        if (deepest > most)
+            break;
+    }
+    return deepest;
+}
+
 } // namespace
 
 bool scene_name(std::string_view name) {
@@ -194,6 +221,12 @@ core::result<set_record> read_set(std::string_view text, const std::string& file
                           file + ": the file is larger than " +
                               std::to_string(ceilings::file_bytes >> 20) +
                               " MiB (a technical ceiling of a 3D scene's set file)");
+    if (depth_of(text, ceilings::nesting) > ceilings::nesting)
+        return core::fail(core::errc::invalid,
+                          file + ": its objects and lists go more than " +
+                              std::to_string(ceilings::nesting) +
+                              " deep inside each other (a technical ceiling of a 3D scene's set "
+                              "file)");
     json doc;
     nlohmann::ordered_json ordered;
     try {

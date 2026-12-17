@@ -26,6 +26,9 @@ namespace starspeed::games::scene3d {
 struct ceilings {
     /// The bytes of a set file (the reader holds the whole file).
     static constexpr std::size_t file_bytes = std::size_t{16} << 20;
+    /// Objects and lists inside each other in a set file (the reader and its copies go down
+    /// them one call a level).
+    static constexpr int nesting = 256;
     /// Bodies in the scene's world at once (its table is made once, and drawn each tick).
     static constexpr int bodies = 4096;
     /// Points of one path.

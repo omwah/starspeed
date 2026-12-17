@@ -32,6 +32,13 @@ std::int32_t held(std::int64_t v) {
     return static_cast<std::int32_t>(std::clamp(v, -edge, edge));
 }
 
+/// A place held within the world's range on each axis (a curve may go past its points, and a
+/// follower's offset past its leader).
+vec64 held_place(const vec64& v) {
+    return {std::clamp(v.x, -edge, edge), std::clamp(v.y, -edge, edge),
+            std::clamp(v.z, -edge, edge)};
+}
+
 const std::string no_id;
 
 } // namespace
@@ -177,7 +184,7 @@ void world::place(int slot, const vec64& to, const std::optional<std::array<angl
     if (!e)
         return;
     e->place = {};
-    e->at = to;
+    e->at = held_place(to);
     if (turn) {
         e->turn = {};
         e->angles = *turn;
@@ -288,7 +295,7 @@ void world::place_follower(int slot, std::int64_t now, int depth) {
     if (!l)
         return;
     const auto& leader_facing = fight_->world_ref().bodies[static_cast<std::size_t>(leader)].facing;
-    e->at = in_axes_of(l->at, leader_facing, e->place.offset);
+    e->at = held_place(in_axes_of(l->at, leader_facing, e->place.offset));
     if (e->turn.what == turn_track::kind::none)
         e->angles = l->angles;
     put(slot);
@@ -304,7 +311,7 @@ void world::step(std::int64_t now) {
         const auto& t = e.place;
         if (t.what == place_track::kind::path) {
             const std::int64_t share = eased(t.how, share_of_time(t.begun, t.ticks, now));
-            e.at = along(t.points, t.smooth, share);
+            e.at = held_place(along(t.points, t.smooth, share));
             if (t.nose && now < t.begun + t.ticks) {
                 const std::int64_t next =
                     eased(t.how, share_of_time(t.begun, t.ticks, now + 1));

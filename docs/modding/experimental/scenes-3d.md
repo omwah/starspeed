@@ -130,11 +130,12 @@ from the world's middle looking ahead. In this version every camera stands still
 | `s.picture{name, x, y, ticks, layer}` | a picture of the game's `pictures/` at (`x`, `y`) |
 | `s.rect{x, y, w, h, colour, ticks, layer}` | a filled rectangle |
 | `s.clear(id)` | takes one away (each of the three answers its number); `s.clear()` takes them all |
-| `s.fade{to, ticks, out}` | fades the whole picture to `to` (`"black"`, the default, `"white"` or a palette entry) over `ticks`; `out = false` fades in from it. A fade out stays until another fade |
+| `s.fade{to, ticks, out}` | fades the whole picture to `to` (`"black"`, the default, `"white"` or a palette entry) over `ticks`; `out = false` fades in from it. A fade out stays until another fade. In a game drawn in a palette the fade is the palette's, and the toolkit's colours (240 to 255) are not faded |
 | `s.sky{stars = true or false, dust = true or false}` | the starfield and the dust |
 
-What is over the picture is drawn in the order of `layer` (0 by default), then in the order made. Words keep to plain
-letters as the game's fonts have them.
+What is over the picture is drawn in the order of `layer` (0 by default), then in the order made, and what has had
+its `ticks` is gone. Nothing is moved to keep it inside the picture: words or a picture placed past an edge are cut
+there (a caption's `y` is the top of its letters).
 
 ### Sounds
 
@@ -247,11 +248,12 @@ or script cannot run the program out of memory or out of its numbers' range; eac
 | Technical ceiling | Value |
 |---|---|
 | a set file's size | 16 MiB |
+| objects and lists inside each other in a set file | 256 deep |
 | bodies in a scene at once | 4096 |
 | points of one path | 65536 |
 | model sets the bodies of one scene are of | 256 (and 128 meshes of each) |
 | captions, pictures and rectangles up at once | 4096 |
-| sounds playing at once | 4096 |
+| sounds that loop playing at once | 4096 (a sound whose cue loops counts until it is stopped or the scene ends; one that does not loop ends by itself and is not counted, nor is a name with no sound: told from the game's `cues.json`, the same with the sound off) |
 | cameras of one scene | 4096 |
 | a place, each axis | 4194304 whole units either way (the wide world's range); a body with a velocity stops at the edge |
 | the ticks of one wait or one motion | 2147483647 |

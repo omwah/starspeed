@@ -79,7 +79,12 @@ void director::view(int number) {
     cut_ = true;
 }
 
+void director::drop_expired() {
+    std::erase_if(overlays_, [this](const overlay& o) { return o.until >= 0 && o.until <= tick_; });
+}
+
 core::result<int> director::add_overlay(overlay o) {
+    drop_expired();
     if (overlays_.size() >= ceilings::overlays)
         return core::fail(core::errc::invalid,
                           "the scene has " + std::to_string(ceilings::overlays) +
@@ -112,21 +117,28 @@ void director::set_fade(fade f) {
 }
 
 core::result<int> director::start_sound(std::string cue) {
-    if (playing_.size() >= ceilings::sounds)
+    // (Only a sound that plays until it is stopped stays: one that ends by itself, and a name with
+    // no sound, are not counted. Told from the game's data, not from what is heard.)
+    const bool loops = !cue.empty() && setup_.cue_loops && setup_.cue_loops(cue);
+    if (loops && playing_.size() >= ceilings::sounds)
         return core::fail(core::errc::invalid,
                           "the scene has " + std::to_string(ceilings::sounds) +
-                              " sounds playing already (a technical ceiling)");
+                              " sounds that loop playing already (a technical ceiling)");
     const int handle = ++sounds_made_;
-    playing_.push_back(handle);
-    sound_orders_.push_back({sound_order::kind::start, handle, std::move(cue), 0});
+    if (loops)
+        playing_.push_back(handle);
+    if (!cue.empty())
+        sound_orders_.push_back({sound_order::kind::start, handle, std::move(cue), 0});
     return handle;
 }
 
 void director::stop_sound(int handle, std::int64_t fade_ticks) {
-    const auto at = std::ranges::find(playing_, handle);
-    if (at == playing_.end())
+    if (handle <= 0 || handle > sounds_made_)
         return;
-    playing_.erase(at);
+    // (A sound that loops leaves the count; the screen stops whatever of it still sounds, and a
+    // stop of one that has ended, or was stopped, does nothing.)
+    if (const auto at = std::ranges::find(playing_, handle); at != playing_.end())
+        playing_.erase(at);
     sound_orders_.push_back({sound_order::kind::stop, handle, {}, fade_ticks});
 }
 
@@ -164,6 +176,7 @@ int director::random(int below) {
 
 void director::settle() {
     world_.step(tick_);
+    drop_expired();
     // (The scene's first camera, until one is cut to.)
     if (viewing_ < 0 && !cameras_.empty())
         view(0);

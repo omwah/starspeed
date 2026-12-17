@@ -121,6 +121,19 @@ TEST(scene3d_set, refuses_what_is_wrong_naming_the_place) {
     }
 }
 
+TEST(scene3d_set, refuses_objects_too_deep_inside_each_other_without_reading_them) {
+    const std::string deep =
+        R"({"format": 1, "cameras": {"c": )" + std::string(1000000, '[') + std::string(1000000, ']') + "}}";
+    const auto read = read_set(deep, "s.json");
+    ASSERT_FALSE(read);
+    EXPECT_NE(read.error().message.find("more than 256 deep"), std::string::npos)
+        << read.error().message;
+    // (Brackets in words are words.)
+    const auto worded = read_set(R"({"format": 1, "palette_species": ")" + std::string(300, '[') + "\"}",
+                                 "s.json");
+    ASSERT_TRUE(worded) << worded.error().message;
+}
+
 TEST(scene3d_set, refuses_a_file_past_its_technical_ceiling) {
     std::string big = R"({"format": 1, "paths": {"p": [)";
     for (std::size_t i = 0; i <= ceilings::path_points; ++i)
@@ -322,6 +335,27 @@ TEST(scene3d_world, a_follower_keeps_its_place_in_its_leaders_axes) {
     EXPECT_EQ(w.at(wing), at);
 }
 
+TEST(scene3d_world, keeps_a_follower_and_a_curve_within_the_worlds_range) {
+    world_fixture f;
+    auto& w = f.w;
+    const std::int64_t edge = ceilings::place * 256;
+    const int leader = *w.add(body("leader"), any_model(), 0);
+    const int wing = *w.add(body("wing"), any_model(), 0);
+    const int swing = *w.add(body("swing"), any_model(), 0);
+    w.place(leader, fine_place({ceilings::place, 0, 0}), std::nullopt, 0);
+    w.follow(wing, leader, fine_place({ceilings::place, 0, 0}), 0);
+    // (A curve through the edge goes past it between its points.)
+    w.place(swing, fine_place({0, 0, 0}), std::nullopt, 0);
+    w.move(swing, {fine_place({ceilings::place, 0, 0}), fine_place({0, 0, 0})}, true, 100,
+           ease::linear, false, 0);
+    for (std::int64_t t = 0; t <= 100; ++t) {
+        w.step(t);
+        ASSERT_LE(w.at(swing).x, edge) << t;
+    }
+    EXPECT_EQ(w.at(wing).x, edge);
+    EXPECT_EQ(w.fight().world_ref().bodies[static_cast<std::size_t>(wing)].at.x, edge);
+}
+
 // ---- what a scene is at each tick ----------------------------------------------------------------
 
 struct scene_fixture {
@@ -332,6 +366,10 @@ struct scene_fixture {
         s.models = any_model();
         s.seed = 3;
         s.log = true;
+        // (The sounds whose names end in "loop", and the hum, play until they are stopped.)
+        s.cue_loops = [](std::string_view cue) {
+            return cue.ends_with("loop") || cue == "effect.hum";
+        };
         return s;
     }()};
 };
@@ -394,13 +432,13 @@ TEST(scene3d_director, puts_words_up_for_their_ticks_and_fades_by_the_tick) {
     EXPECT_EQ(in.amount(64), 0);
 }
 
-TEST(scene3d_director, numbers_its_sounds_its_own_way_and_stops_each_once) {
+TEST(scene3d_director, numbers_its_sounds_its_own_way_and_lets_a_stopped_one_leave_the_count) {
     scene_fixture f;
     auto& d = f.d;
     const int hum = *d.start_sound("effect.hum");
     const int beep = *d.start_sound("effect.beep");
     d.stop_sound(hum, 10);
-    d.stop_sound(hum, 10); // (once is enough)
+    EXPECT_TRUE(d.sounds_playing().empty());
     d.music("stop");
     const auto orders = d.take_sounds();
     ASSERT_EQ(orders.size(), 4u);
@@ -409,8 +447,54 @@ TEST(scene3d_director, numbers_its_sounds_its_own_way_and_stops_each_once) {
     EXPECT_EQ(orders[2].what, sound_order::kind::stop);
     EXPECT_EQ(orders[2].fade_ticks, 10);
     EXPECT_EQ(orders[3].what, sound_order::kind::music);
-    EXPECT_EQ(d.sounds_playing(), std::vector<int>{beep});
+    EXPECT_TRUE(d.sounds_playing().empty()) << "the beep does not loop: it is not counted";
+    // (One that ends by itself may be stopped before it has: the screen stops what still sounds.)
+    // A stop of one stopped, or that has ended, stops nothing on the screen; one of no sound of
+    // the scene's is not told.
+    d.stop_sound(beep, 0);
+    d.stop_sound(hum, 0);
+    d.stop_sound(99, 0);
+    EXPECT_EQ(d.take_sounds().size(), 2u);
     EXPECT_TRUE(d.take_sounds().empty());
+}
+
+TEST(scene3d_director, counts_only_its_sounds_that_loop_and_are_not_stopped_against_the_ceiling) {
+    scene_fixture f;
+    auto& d = f.d;
+    // A sound that does not loop ends by itself: as many as asked for, one at a time.
+    for (int i = 0; i < 5000; ++i) {
+        ASSERT_TRUE(d.start_sound("effect.laser")) << i;
+        ASSERT_TRUE(d.start_sound("")) << "a name with no sound";
+        d.settle();
+        d.advance();
+    }
+    EXPECT_TRUE(d.sounds_playing().empty());
+    const auto orders = d.take_sounds();
+    EXPECT_EQ(orders.size(), 5000u) << "a name with no sound plays nothing";
+    // Those that loop are counted until they are stopped.
+    for (std::size_t i = 0; i < ceilings::sounds; ++i)
+        ASSERT_TRUE(d.start_sound("effect.drive.loop")) << i;
+    const auto past = d.start_sound("effect.drive.loop");
+    ASSERT_FALSE(past);
+    EXPECT_NE(past.error().message.find("(a technical ceiling)"), std::string::npos);
+    EXPECT_TRUE(d.start_sound("effect.laser")) << "one that ends by itself is not counted";
+    d.stop_sound(d.sounds_playing().front(), 0);
+    EXPECT_TRUE(d.start_sound("effect.drive.loop")) << "a stopped one has left the count";
+}
+
+TEST(scene3d_director, lets_go_of_what_has_had_its_ticks_over_the_picture) {
+    scene_fixture f;
+    auto& d = f.d;
+    // (A caption of two ticks each tick, past the technical ceiling of those up at once.)
+    for (int i = 0; i < 3 * static_cast<int>(ceilings::overlays); ++i) {
+        overlay caption;
+        caption.text = "line";
+        caption.until = d.tick() + 2;
+        ASSERT_TRUE(d.add_overlay(caption)) << i;
+        d.settle();
+        d.advance();
+    }
+    EXPECT_EQ(d.overlays(d.shown_tick()).size(), 2u);
 }
 
 TEST(scene3d_director, shows_its_first_camera_until_another_and_plays_the_same_each_run) {
@@ -507,6 +591,7 @@ struct screen_fixture {
         director_setup setup;
         setup.env = rig.env();
         setup.models = any_model();
+        setup.cue_loops = [](std::string_view cue) { return cue == "effect.hum"; };
         a.scene = std::make_unique<director>(std::move(setup));
         a.script = script;
         a.models = std::make_shared<model_table>(model_table::source{});
@@ -558,6 +643,26 @@ TEST(scene3d_screen, escape_skips_it_at_its_tick_and_its_looping_sound_stops) {
     std::vector<std::int16_t> out(2 * 400);
     f.mixed.render(out, 1000);
     EXPECT_EQ(f.mixed.effects_playing(), 0);
+}
+
+TEST(scene3d_screen, a_fade_in_a_palette_leaves_the_toolkits_colours_as_they_are) {
+    screen_fixture f;
+    f.script->each = [](director& d) {
+        if (d.tick() == 0)
+            d.set_fade({fade::to::black, 0, true, 0, 10});
+        return true;
+    };
+    f.make();
+    // (Colours in every entry, so that a fade to black shows.)
+    const std::vector<starspeed::content::rgb> lit(256, starspeed::content::rgb{200, 100, 50});
+    f.r.set_palette(0, lit);
+    for (int t = 0; t < 12; ++t)
+        f.tick();
+    f.shown->draw(f.ctx);
+    const auto faded = f.r.palette();
+    const starspeed::content::rgb kept{200, 100, 50}, black{};
+    for (std::size_t i = 0; i < 256; ++i)
+        EXPECT_EQ(faded.colors[i], i >= 240 ? kept : black) << i;
 }
 
 TEST(scene3d_screen, a_scene_that_ends_or_goes_with_a_game_left_stops_its_sounds_too) {

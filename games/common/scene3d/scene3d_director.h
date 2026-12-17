@@ -70,10 +70,10 @@ struct director_setup {
     int ticks_per_second = 70;
     std::int64_t seed = 1;     ///< the scene's own random numbers
     model_finder models;
-    /// Whether a picture of the game's of that name can be shown (none: every name is taken).
-    std::function<bool(std::string_view)> picture_known;
-    /// Whether the game has a sound of that name (none: every name is taken).
-    std::function<bool(std::string_view)> cue_known;
+    /// Whether the sound of that name may play until it is stopped (a source of its loops): only
+    /// those are counted against the technical ceiling of sounds, as the game's data says, so that
+    /// the count is the same with the sound on or off (none: no sound loops).
+    std::function<bool(std::string_view)> cue_loops;
     bool log = false; ///< keep a line for each call (`--log`)
 };
 
@@ -113,7 +113,8 @@ public:
     int fov() const { return fov_; }
 
     // ---- over the picture -----------------------------------------------------------------------
-    /// Puts something over the picture: its number, or an error past the technical ceiling.
+    /// Puts something over the picture: its number, or an error past the technical ceiling (of
+    /// those up: what has had its ticks is gone).
     core::result<int> add_overlay(overlay o);
     /// Takes one away (0: all of them).
     void clear(int id);
@@ -122,16 +123,20 @@ public:
     /// The tick the picture shows: the last one settled.
     std::int64_t shown_tick() const { return tick_ > 0 ? tick_ - 1 : 0; }
     void set_fade(fade f);
+    /// Takes away what has had its ticks (done each tick as the scene settles).
+    void drop_expired();
     const std::optional<fade>& fading() const { return fade_; }
 
     // ---- sounds -----------------------------------------------------------------------------------
-    /// Asks for a sound: the scene's own number of it (none past the technical ceiling).
+    /// Asks for a sound: the scene's own number of it (none past the technical ceiling of sounds
+    /// that loop and have not been stopped; one that does not loop ends by itself and is not
+    /// counted; an empty name plays nothing and is not counted).
     core::result<int> start_sound(std::string cue);
     void stop_sound(int handle, std::int64_t fade_ticks);
     void music(std::string cue);
     /// What was asked since the last time, taken.
     std::vector<sound_order> take_sounds();
-    /// The sounds the scene started and has not stopped.
+    /// The sounds that loop the scene started and has not stopped.
     const std::vector<int>& sounds_playing() const { return playing_; }
 
     // ---- the script's time ------------------------------------------------------------------------
