@@ -41,7 +41,8 @@ struct box {
                },
                [this](std::string_view mod, std::string_view line) {
                    log.push_back(std::string(mod) + ": " + std::string(line));
-               }},
+               },
+               {}},
               limits) {
         runtime.on_thread_end([this](const lua_mod& mod, thread_id id, thread_end why) {
             static const char* const names[] = {"finished", "failed", "killed", "dropped"};

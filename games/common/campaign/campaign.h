@@ -232,6 +232,9 @@ public:
     /// none): null where there is none or it cannot be made (`why` says why).
     std::unique_ptr<ui::screen> make_scene3d(std::string_view name, const std::string& arguments,
                                              std::string& why);
+    /// Whether the game has the model `<set>:<mesh>` a 3D scene's body may be of (a mesh by its
+    /// name, or by its number from 0).
+    bool has_scene_model(std::string_view model) const;
     /// The name of the system at `index` of the cluster being played (its place in the cluster's
     /// file, from 0; with no game begun, the cluster the game would begin in): none where there is
     /// none (`starspeed.system_name`).
@@ -303,6 +306,12 @@ public:
     std::unique_ptr<ui::screen> make_docking(std::optional<std::uint32_t> chance = {});
     /// The docking and then the cockpit the ship leaves the bay into.
     std::unique_ptr<ui::screen> make_arrival(entt::entity home, std::optional<std::uint32_t> chance = {});
+    /// What an arrival at `to` shows, once the world has the ship there, told of nothing (a
+    /// journey's end tells `drive_exit` and `arrived` as it comes on display). At the home base of
+    /// a game with fights it is the docking, or the home's page where there is no docking; in a
+    /// game without fights, what an arrival elsewhere shows. (`movie`: set where it is the
+    /// docking.)
+    std::unique_ptr<ui::screen> arrival_screen_of(entt::entity to, bool& movie);
 
     /// Whether arriving at the system ends the game: the goals' page has been read and a colony site is mined there.
     bool colony_ship_waits(entt::entity system) const;
@@ -780,8 +789,6 @@ private:
     /// What an arrival at `to` leads to, once the world has the ship there; it tells `drive_exit`
     /// and `arrived` as it comes on display.
     std::unique_ptr<ui::screen> arrival_screen(entt::entity to);
-    /// (`movie`: set where the arrival is the docking movie.)
-    std::unique_ptr<ui::screen> arrival_screen_of(entt::entity to, bool& movie);
     /// A fleet met on a journey is hailed: its conversation opens, and when it ends the fight
     /// `fight` makes follows if the talk said the fleet attacks, otherwise the journey goes on. A fleet with no
     /// conversation opens `fight`, except where `goes_on_without_talk` (the flow of `journey_meetings`, for a fleet that

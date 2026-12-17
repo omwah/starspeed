@@ -148,8 +148,13 @@ cockpit the game's flow names). `use` takes a table, and answers the scene's nam
 | `place` | where it goes where there is no movie to replace: `"before"` or `"after"` | `"before"` |
 | `play` | `false`: the scene is registered and placed at nothing; the script plays it as it likes (its argument `system`, the system arrived at, is needed) | `true` |
 
-It needs a game whose fights are in the wide world, as every scene does. A game with no docking movie of its own (no
-`fights`, or no `models/title.json`) that does not take it shows its arrival at home as any other arrival.
+Where the game has not the ship's model (`starspeed.has_model`) it is placed at no arrival, and the arrival is as it
+would be without it; played, it then shows the drive's rush falling off alone. The sounds it plays
+(`effect.cockpit.drive_slowing`, `effect.bay.arrival`, `effect.bay.doors_open`) are left out where the game has not
+them, with nothing said. Played with no `system` (or one below 0), it is in empty space. It needs a game whose fights
+are in the wide world, as every scene does. Without it, a game with fights and no docking movie of its own
+(no `models/title.json`) shows the home's page as the ship arrives there; a game without fights has no docking movie,
+and shows its arrival at home as any other arrival.
 
 ## The scene's function
 

@@ -36,7 +36,8 @@ struct box {
                },
                [this](std::string_view mod, std::string_view line) {
                    log.push_back(std::string(mod) + ": " + std::string(line));
-               }},
+               },
+               {}},
               limits) {}
 
     /// Runs `source` as the main chunk of a mod "m"; the error's words, or "" for none.
@@ -437,7 +438,8 @@ TEST(lua_runtime, keeps_a_failure_while_reading_a_file_an_error_in_words) {
                              if (line == "fail")
                                  throw std::runtime_error("the log is full");
                              log.emplace_back(line);
-                         }});
+                         },
+                         {}});
     const auto ran = runtime.run_main(runtime.open("m"), "main.lua");
     ASSERT_TRUE(ran) << ran.error().message;
     EXPECT_EQ(log,

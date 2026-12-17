@@ -142,6 +142,7 @@ protected:
                 return lua_sources::socket_view{"", false, true};
             return std::nullopt;
         };
+        sources.has_model = [this](std::string_view model) { return models_.contains(model); };
         sources.data = &data_;
         sources.game_module = "starspeed.some-game";
         sources.log = [this](std::string_view mod, std::string_view line) {
@@ -178,6 +179,7 @@ protected:
     hooks::variable_map vars_;
     std::map<std::string, long long> hold_; ///< what `ss.hold.count` sees, by item id
     bool playing_ = true;
+    std::set<std::string, std::less<>> models_{"ships:1"}; ///< what `ss.has_model` finds
     std::vector<std::string> log_;
 };
 
@@ -1028,9 +1030,12 @@ TEST_F(lua_mods, require_the_scripts_the_program_carries_by_their_names) {
         print(pcall(require, "starspeed.nothing") == false, require("starspeed_own")))");
     file("m", "starspeed/nothing.lua", "return 'own'");
     file("m", "starspeed_own.lua", "return 'own'");
-    const auto loaded = load({found("m")});
+    // (A mod's main script under starspeed/ is its own file.)
+    file("n", "starspeed/arrival.lua", "print('the mod\\'s own')");
+    const auto loaded = load({found("m"), found("n", "starspeed/arrival.lua")});
     ASSERT_TRUE(loaded) << loaded.error().message;
-    EXPECT_EQ(log_, (std::vector<std::string>{"m: table\tfunction\ttrue", "m: true\town"}));
+    EXPECT_EQ(log_, (std::vector<std::string>{"m: table\tfunction\ttrue", "m: true\town",
+                                              "n: the mod's own"}));
 }
 
 TEST_F(lua_mods, hear_an_event_with_so_many_functions_and_add_so_many_actions) {
@@ -3167,8 +3172,9 @@ TEST_F(lua_mods, place_the_programs_arrival_at_each_arrival_at_home) {
     ASSERT_EQ(log_.size(), 2u);
     EXPECT_EQ(log_[0], "m: home");
     EXPECT_NE(log_[1].find("registered already"), std::string::npos) << log_[1];
-    // Not at an arrival elsewhere.
+    // Not at an arrival elsewhere, nor at one at no system.
     publish(hooks::arrived{4, 2, false, false});
+    publish(hooks::arrived{-1, 1, true, true});
     EXPECT_TRUE(loader_->requests()->openings().empty());
     // At home: before what the arrival leads to; instead of the docking movie where there is one;
     // each time.
@@ -3185,6 +3191,22 @@ TEST_F(lua_mods, place_the_programs_arrival_at_each_arrival_at_home) {
     }
     EXPECT_EQ(asked[0].place, "before");
     EXPECT_EQ(asked[1].place, "instead");
+    // A game without the ship's model keeps its movie, and its arrival as it is.
+    models_.clear();
+    publish(hooks::arrived{3, 1, true, true});
+    EXPECT_EQ(loader_->requests()->openings().size(), 2u);
+    EXPECT_EQ(log_.size(), 2u) << "and nothing is said of it";
+}
+
+TEST_F(lua_mods, ask_whether_the_game_has_a_model_and_a_sound) {
+    data_.cues = {};
+    ASSERT_TRUE(load_experimental(R"(
+        local ss = starspeed
+        ss.on("game_loaded", function()
+            print(ss.has_model("ships:1"), ss.has_model("ships:9"), ss.has_sound("effect.none"))
+        end))"));
+    publish(hooks::game_loaded{});
+    EXPECT_EQ(log_, (std::vector<std::string>{"m: true\tfalse\tfalse"}));
 }
 
 TEST_F(lua_mods, take_the_programs_arrival_as_they_ask_for_it) {
@@ -3478,11 +3500,11 @@ TEST(modding_guide, lists_the_rules_the_events_and_the_fight_as_the_program_has_
     EXPECT_TRUE(experimental.contains("talk_said") && experimental.contains("screen_opened") &&
                 experimental.contains("arrived"));
     EXPECT_FALSE(experimental.contains("leg_flown"));
-    EXPECT_EQ(
-        guide::table(unsettled, "## Functions"),
-        (std::set<std::string>{"menu_line", "page", "species_traits", "emit", "screen.open",
-                               "talk.open", "flow.raise", "sound", "music", "scene3d",
-                               "play_scene3d", "system_name", "vars.set_any", "vars.add_any"}));
+    EXPECT_EQ(guide::table(unsettled, "## Functions"),
+              (std::set<std::string>{"menu_line", "page", "species_traits", "emit", "screen.open",
+                                     "talk.open", "flow.raise", "sound", "music", "scene3d",
+                                     "play_scene3d", "system_name", "has_model", "has_sound",
+                                     "vars.set_any", "vars.add_any"}));
     // Every rule a game's `game.json` turns on or off is named.
     std::set<std::string> written;
     guide::names_in(guide::part(stable, "**`game.json`**", "**`prices.json`**"), written);

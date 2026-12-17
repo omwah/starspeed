@@ -14,7 +14,10 @@
 --   skip   what skips it: "escape", "any" or "none"                 "any"
 --   place  where it goes when no movie is replaced: "before", "after"  "before"
 --   play   false: the scene is registered and placed by nothing (the game's script plays it)
--- and answers the scene's name. The scene's arguments: `system`, the system arrived at (needed).
+-- and answers the scene's name. The scene's arguments: `system`, the system arrived at (without
+-- one, the ship comes out of the drive in empty space). Where the game has not the ship's model,
+-- it is placed at no arrival (and played, it shows the drive's rush alone); a sound the game has
+-- not is left out, unsaid.
 local ss = starspeed
 
 local arrival = {}
@@ -28,6 +31,11 @@ local function dock_of(s)
     if s.has(body .. ".dock") then return body, body .. ".dock" end
   end
   return nil
+end
+
+-- Plays the sound where the game has it.
+local function sound(s, cue)
+  if ss.has_sound(cue) then s.sound(cue) end
 end
 
 -- The first body of the system the scene shows of those given, or nil.
@@ -64,7 +72,7 @@ local function out_of_drive(s, ship, to, ticks)
                         motion = { kind = "chase", place_lag = 120, turn_lag = 60 } }))
   s.drive(100, { along = ship })
   ship:glow(100)
-  s.sound("effect.cockpit.drive_slowing")
+  sound(s, "effect.cockpit.drive_slowing")
   s.drive(0, { ticks = 105, ease = "out" })
   ship:move({ to = to, ticks = ticks, ease = "out" })
   s.wait(70)
@@ -73,13 +81,24 @@ local function out_of_drive(s, ship, to, ticks)
 end
 
 local function play(s, args, model)
-  s.system({ at = "trigger" })
+  local in_system = type(args.system) == "number" and args.system >= 0
+  if in_system then s.system({ at = "trigger" }) end
   s.sky({ stars = true, dust = true })
+  if not ss.has_model(model) then
+    -- (No ship to show: the rush of the drive falls off, and the picture fades.)
+    s.drive(100)
+    s.drive(0, { ticks = 105, ease = "out" })
+    s.wait(140)
+    s.fade({ to = "black", ticks = 70 })
+    s.wait(70)
+    return
+  end
   local station, dock = dock_of(s)
   if not dock then
     -- (No docking place: the ship comes in and makes for the second body or the world, and the
     -- picture fades.)
-    local ship = s.spawn({ id = "ship", model = model, owner = "player", at = "sys.arrival" })
+    local ship = s.spawn({ id = "ship", model = model, owner = "player",
+                           at = in_system and "sys.arrival" or { 0, 0, 0 } })
     local toward = first_of(s, { "sys.second", "sys.world", "sys.world_still" })
     local to = toward and { toward = toward, distance = 9000 } or { 0, 9000, 0 }
     out_of_drive(s, ship, to, 210)
@@ -94,7 +113,7 @@ local function play(s, args, model)
   -- In toward the docking place, the ship and the station both in the picture.
   s.view(s.new_camera({ id = "both", of = ship, target = station, frame = "ship_and_target",
                         at = { -900, -2400, 700 } }), { blend = 35 })
-  s.sound("effect.bay.arrival")
+  sound(s, "effect.bay.arrival")
   ship:move({ to = { dock = dock, offset = { 0, -1500, 0 }, turn = "dock" }, ticks = 280,
               ease = "in_out" })
   s.wait_for(ship)
@@ -111,7 +130,7 @@ local function play(s, args, model)
     doors(s, 0, width, height)
     s.wait(1)
   end
-  s.sound("effect.bay.doors_open")
+  sound(s, "effect.bay.doors_open")
   for tick = 1, 105 do
     doors(s, tick * 1000 // 105, width, height)
     s.wait(1)
@@ -128,7 +147,7 @@ function arrival.use(opts)
     function(s, args) play(s, args, model) end)
   if opts.play ~= false then
     ss.on("arrived", function(e)
-      if e.home then
+      if e.home and e.system >= 0 and ss.has_model(model) then
         ss.play_scene3d(name, { system = e.system },
                         { place = e.replaceable and "instead" or place, once = opts.once == true })
       end

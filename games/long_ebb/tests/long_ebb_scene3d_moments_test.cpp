@@ -19,7 +19,9 @@
 #include <algorithm>
 #include <cstdint>
 #include <filesystem>
+#include <fstream>
 #include <gtest/gtest.h>
+#include <iterator>
 #include <nlohmann/json.hpp>
 #include <string>
 #include <vector>
@@ -449,6 +451,47 @@ arrival_played play_arrival(const char* name, const std::vector<int>& ticks) {
     return out;
 }
 
+/// A copy of the example flight pack, as the launcher runs it (its script flies the raiders), with
+/// the subsystems given, and with the models of a docking movie (`models/title.json`, its ships')
+/// where `movie`: what an arrival at Haven (its player's people's) and at Gaunt (no one's) show.
+std::vector<std::pair<std::string, bool>>
+flight_arrivals(const char* name, const std::string& subsystems, bool movie) {
+    namespace fs = std::filesystem;
+    const auto dir = test_files::temp_root() / (std::string("starspeed_arrival_flight_") + name);
+    fs::remove_all(dir);
+    fs::create_directories(dir);
+    fs::copy(fs::path(STARSPEED_SOURCE_DIR) / "packs/examples/small-flight", dir / "pack",
+             fs::copy_options::recursive);
+    if (movie)
+        fs::copy_file(dir / "pack/models/ships.json", dir / "pack/models/title.json");
+    std::string manifest;
+    {
+        std::ifstream in(dir / "pack/game.toml");
+        manifest.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+    }
+    const auto at = manifest.find("\nsubsystems = ");
+    EXPECT_NE(at, std::string::npos);
+    if (at != std::string::npos)
+        manifest.replace(at + 1, manifest.find('\n', at + 1) - at - 1,
+                         "subsystems = " + subsystems);
+    std::ofstream(dir / "pack/game.toml", std::ios::trunc) << manifest;
+    std::vector<std::pair<std::string, bool>> out;
+    {
+        long_ebb_run run(dir / "saves", (dir / "pack").string());
+        const auto started = run.start();
+        EXPECT_TRUE(started) << started.message();
+        if (!started || !run.game->begin_new_game(1))
+            return out;
+        const auto systems = games::systems_in_file_order(run.game->world());
+        for (const std::size_t index : {std::size_t{0}, std::size_t{1}}) {
+            bool shown_movie = false;
+            auto shown = run.game->arrival_screen_of(systems.at(index), shown_movie);
+            out.emplace_back(shown ? std::string(shown->name()) : "none", shown_movie);
+        }
+    }
+    fs::remove_all(dir);
+    return out;
+}
 } // namespace
 
 TEST(long_ebb_scene3d_moments, the_programs_arrival_docks_at_the_ark_and_draws_the_same_each_time) {
@@ -466,6 +509,20 @@ TEST(long_ebb_scene3d_moments, the_programs_arrival_docks_at_the_ark_and_draws_t
     EXPECT_EQ(first.ended, second.ended);
     for (std::size_t i = 1; i < first.pictures.size(); ++i)
         EXPECT_NE(first.pictures[i], first.pictures[i - 1]) << i;
+}
+
+TEST(long_ebb_scene3d_moments, an_arrival_at_home_without_fights_is_as_one_elsewhere) {
+    using shown = std::vector<std::pair<std::string, bool>>;
+    const std::string all = R"(["chart", "travel", "ship", "fights", "trade", "talks"])";
+    // With fights and the movie's files: the docking at home, the cockpit elsewhere.
+    EXPECT_EQ(flight_arrivals("movie", all, true), (shown{{"docking", true}, {"cockpit", false}}));
+    // With fights and no movie: the home's page (as the example pack's journeys end).
+    EXPECT_EQ(flight_arrivals("no_movie", all, false),
+              (shown{{"system_view", false}, {"cockpit", false}}));
+    // Without fights, whatever files the movie would take: home as elsewhere, the cockpit.
+    EXPECT_EQ(
+        flight_arrivals("no_fights", R"(["chart", "travel", "ship", "trade", "talks"])", true),
+        (shown{{"cockpit", false}, {"cockpit", false}}));
 }
 
 } // namespace long_ebb_tests

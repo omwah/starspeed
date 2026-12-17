@@ -404,6 +404,12 @@ lua_mod_loader::lua_mod_loader(lua_sources sources, const std::vector<ext::found
                     else
                         std::fprintf(stderr, "mod %.*s: %.*s\n", static_cast<int>(mod.size()),
                                      mod.data(), static_cast<int>(line.size()), line.data());
+                },
+                [](std::string_view path) -> core::result<std::string> {
+                    const auto carried = builtin_script(path);
+                    if (carried.empty())
+                        return core::fail(core::errc::not_found, "no such script of the program's");
+                    return std::string(carried);
                 }}),
       named_() {
     for (const auto& mod : mods) {
@@ -423,13 +429,6 @@ lua_mod_loader::lua_mod_loader(lua_sources sources, const std::vector<ext::found
 }
 
 core::result<std::string> lua_mod_loader::read(std::string_view mod, std::string_view path) const {
-    // (`starspeed/` is the program's own: the scripts it carries, the same for every mod.)
-    if (path.starts_with("starspeed/")) {
-        const auto carried = builtin_script(path);
-        if (carried.empty())
-            return core::fail(core::errc::not_found, "no such script of the program's");
-        return std::string(carried);
-    }
     const auto at = directories_.find(mod);
     if (at == directories_.end() || at->second.empty() || !stays_inside(path))
         return core::fail(core::errc::not_found, "no such file of the mod's");
@@ -521,6 +520,18 @@ void lua_mod_loader::give_functions(lua_mod& mod, const std::shared_ptr<lua_page
             lua_pushnil(l);
         else
             lua_pushlstring(l, name->data(), name->size());
+        return 1;
+    });
+    mod.define("has_model", [this, unsettled](lua_State* l) {
+        unsettled("has_model");
+        const char* const model = luaL_checkstring(l, 1);
+        lua_pushboolean(l, sources_.has_model && sources_.has_model(model));
+        return 1;
+    });
+    mod.define("has_sound", [this, unsettled](lua_State* l) {
+        unsettled("has_sound");
+        const char* const cue = luaL_checkstring(l, 1);
+        lua_pushboolean(l, sources_.data && sources_.data->cues.find(cue) != nullptr);
         return 1;
     });
     mod.define("hold.count", [this](lua_State* l) {

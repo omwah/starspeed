@@ -151,6 +151,19 @@ const hooks::scene3d_scripts* campaign::scene3d_scripts() const {
                : nullptr;
 }
 
+bool campaign::has_scene_model(std::string_view model) const {
+    const auto colon = model.find(':');
+    if (colon == std::string_view::npos)
+        return false;
+    // (Found as a scene's bodies find theirs.)
+    scene3d::model_table table(scene3d::model_table::source{
+        [this](std::string_view set_name) -> std::shared_ptr<const formats::model_catalog> {
+            return content_->has_models(set_name) ? content_->model_set(set_name) : nullptr;
+        },
+        [this](std::string_view set_name) { return content_->mesh_names(set_name); }});
+    return table.find(model.substr(0, colon), model.substr(colon + 1)).has_value();
+}
+
 std::unique_ptr<ui::screen> campaign::make_scene3d(std::string_view name,
                                                    const std::string& arguments,
                                                    std::string& why) {

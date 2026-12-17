@@ -376,11 +376,19 @@ struct lua_mod::internals {
         path += ".lua";
         charge(l, 1000); // (a file asked for again and again is read each time it fails)
         {
-            const auto source = mod.owner_.services().read(mod.id_, path);
+            // (`starspeed.<name>` is a script the program carries, never a file of the mod's.)
+            const bool carried = name.starts_with("starspeed.");
+            const auto& services = mod.owner_.services();
+            const auto source = !carried ? services.read(mod.id_, path)
+                                : services.carried
+                                    ? services.carried(path)
+                                    : core::result<std::string>(core::fail(
+                                          core::errc::not_found, "the program carries no scripts"));
             if (!source)
-                return luaL_error(l, "the mod has no file '%s'", path.c_str());
+                return carried ? luaL_error(l, "the program carries no script '%s'", name.c_str())
+                               : luaL_error(l, "the mod has no file '%s'", path.c_str());
             charge(l, source->size() / 16);
-            const std::string chunk = "@" + mod.id_ + "/" + path;
+            const std::string chunk = carried ? "@" + path : "@" + mod.id_ + "/" + path;
             if (luaL_loadbufferx(l, source->data(), source->size(), chunk.c_str(), "t") != LUA_OK)
                 return lua_error(l);
         }

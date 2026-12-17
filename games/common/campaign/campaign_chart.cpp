@@ -1953,8 +1953,11 @@ std::unique_ptr<ui::screen> campaign::arrival_screen_of(entt::entity to, bool& m
             return out_of_drive(std::move(elsewhere));
     }
     // Near the system, in the cockpit: the probe reads it. At the home base the ship first docks
-    // (the original's arrival movie), and leaves the bay into the cockpit.
-    if (target.species == player_species)
+    // (the original's arrival movie), and leaves the bay into the cockpit. Without the movie's
+    // files the page of the home comes (a game's own people are met on their page); a game without
+    // fights has no movie, and its arrival at home is as one elsewhere.
+    const bool home = target.species == player_species && has_subsystem(subsystem_names::fights);
+    if (home)
         if (auto arrival = make_arrival(to)) {
             movie = true;
             return arrival;
@@ -1967,7 +1970,7 @@ std::unique_ptr<ui::screen> campaign::arrival_screen_of(entt::entity to, bool& m
     if (seen >= 2)
         if (auto near = make_combat(seen, fleet_level(target), true, to))
             return out_of_drive(stays_after_win(std::move(near)));
-    if (target.species != player_species)
+    if (!home)
         if (auto cockpit = make_cockpit(to))
             return out_of_drive(std::move(cockpit));
     fights_part().greeting.clear();

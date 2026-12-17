@@ -104,6 +104,9 @@ struct runtime_services {
     std::function<core::result<std::string>(std::string_view mod, std::string_view path)> read;
     /// Writes a line to the log, for a mod.
     std::function<void(std::string_view mod, std::string_view line)> log;
+    /// Reads a script the program carries, by its path (`starspeed/<name>.lua`): what `require`
+    /// of `starspeed.<name>` reads, in place of any file of the mod's (none: it carries none).
+    std::function<core::result<std::string>(std::string_view path)> carried;
 };
 
 class lua_runtime;

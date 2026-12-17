@@ -94,6 +94,8 @@ struct lua_sources {
     /// The name of the system at a place in the cluster being played (`ss.system_name`; with no
     /// game begun, the cluster a game would begin in): nothing where there is none.
     std::function<std::optional<std::string>(int index)> system_name;
+    /// Whether the game has the model `<set>:<mesh>` (`ss.has_model`; none: it has none).
+    std::function<bool(std::string_view model)> has_model;
     const hooks::game_data* data = nullptr; ///< the game's data, which `ss.game` shows
     std::string game_module;                ///< the id of the game's module
     /// Writes a line of a mod's (none given: to the error output).
