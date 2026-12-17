@@ -18,6 +18,9 @@ namespace starspeed::games::sequence {
 /// Where a game's pictures come from, by name (null: there is none of that name).
 using picture_source = std::function<std::shared_ptr<const content::image>(std::string_view)>;
 
+/// Makes the screen of a 3D scene by its name (null where it cannot be: the error stream says why).
+using scene3d_maker = std::function<std::unique_ptr<ui::screen>(std::string_view)>;
+
 /// A picture or words on a page.
 struct page_item {
     std::shared_ptr<const content::image> picture; ///< (null: the item is words)
@@ -33,12 +36,15 @@ void draw_item(ui::screen_context& ctx, const page_item& item);
 
 /// Plays a sequence. Its steps run, as many as take no time, at each tick; a wait holds what is
 /// shown, a step that asks for a key waits for one (a key or pad button, or a click; one press
-/// answers one step). Backing out (Escape) ends it at any step. When the steps are over the screen
-/// goes, and the one under it is back.
+/// answers one step). Backing out (Escape) ends it at any step. A 3D scene's step plays the scene
+/// over it, and it goes on as the scene ends. When the steps are over the screen goes, and the one
+/// under it is back.
 class sequence_screen final : public ui::screen {
 public:
-    /// `name` is what the screen reports; `pictures` gives the pictures the steps name.
-    sequence_screen(std::string name, sequence steps, picture_source pictures);
+    /// `name` is what the screen reports; `pictures` gives the pictures the steps name, `scenes`
+    /// the 3D scenes (none: a 3D scene's step plays nothing).
+    sequence_screen(std::string name, sequence steps, picture_source pictures,
+                    scene3d_maker scenes = {});
 
     std::string_view name() const override { return name_; }
     core::layout_space layout() const override { return steps_.space; }
@@ -63,6 +69,7 @@ private:
     std::string name_;
     sequence steps_;
     picture_source pictures_;
+    scene3d_maker scenes_;
     std::map<std::string, std::shared_ptr<const content::image>, std::less<>> loaded_;
     std::size_t at_ = 0; ///< the step running
     int held_ = -1;      ///< ticks left of the wait running (-1: none has started)

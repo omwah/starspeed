@@ -24,8 +24,10 @@ void draw_item(ui::screen_context& ctx, const page_item& item) {
     r.draw_text({}, ctx.font, style, x, item.y, item.words, render::clip_all);
 }
 
-sequence_screen::sequence_screen(std::string name, sequence steps, picture_source pictures)
-    : name_(std::move(name)), steps_(std::move(steps)), pictures_(std::move(pictures)) {}
+sequence_screen::sequence_screen(std::string name, sequence steps, picture_source pictures,
+                                 scene3d_maker scenes)
+    : name_(std::move(name)), steps_(std::move(steps)), pictures_(std::move(pictures)),
+      scenes_(std::move(scenes)) {}
 
 ui::screen_action sequence_screen::update(ui::screen_context& ctx) {
     if (ctx.input.pressed("ui.back")) // (Escape always leaves a sequence)
@@ -63,6 +65,13 @@ ui::screen_action sequence_screen::update(ui::screen_context& ctx) {
         case step::kind::jump:
             at_ = s.to;
             break;
+        case step::kind::scene3d: {
+            // (Played over the sequence, which goes on at the next step when it is back on top.)
+            ++at_;
+            if (auto scene = scenes_ ? scenes_(s.name) : nullptr)
+                return ui::screen_action::push(std::move(scene));
+            return ui::screen_action::none();
+        }
         case step::kind::wait:
             if (held_ < 0)
                 held_ = s.number;

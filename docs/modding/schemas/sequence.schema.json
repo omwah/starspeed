@@ -20,7 +20,8 @@
           {"$ref": "#/$defs/sound"},
           {"$ref": "#/$defs/wait"},
           {"$ref": "#/$defs/input"},
-          {"$ref": "#/$defs/jump"}
+          {"$ref": "#/$defs/jump"},
+          {"$ref": "#/$defs/scene3d"}
         ]
       }
     }
@@ -91,6 +92,11 @@
       "description": "Goes on at a label.",
       "type": "object", "additionalProperties": false, "required": ["jump"],
       "properties": {"jump": {"$ref": "#/$defs/name"}}
+    },
+    "scene3d": {
+      "description": "Plays the 3D scene of that name (one a script registers) over the sequence, with no arguments; the sequence goes on as it ends, at once where it cannot be played. It takes a tick at least.",
+      "type": "object", "additionalProperties": false, "required": ["scene3d"],
+      "properties": {"scene3d": {"$ref": "#/$defs/name"}}
     }
   }
 }

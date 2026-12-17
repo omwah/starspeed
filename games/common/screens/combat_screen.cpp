@@ -786,6 +786,17 @@ void combat_screen::come_out_of_drive() {
     drive_falls_ = true; // (heard if the game has the cue: the first update asks)
 }
 
+void combat_screen::come_out_at_once() {
+    if (coming_in_ <= 0)
+        return;
+    coming_in_ = 0;
+    sim_->set_speed(0, 0);
+    throttle_.target = 0;
+    std::erase(cues_, sound_wanted{cues::drive_slowing});
+    drive_falls_ = false;
+    view_stale_ = true;
+}
+
 void combat_screen::hum_the_drive(screen_context& ctx) {
     if (!ctx.has_cue(cues::drive_run))
         return;

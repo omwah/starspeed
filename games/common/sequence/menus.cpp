@@ -17,7 +17,7 @@ using nlohmann::json;
 /// The most pages, lines on a page and words on a page.
 constexpr std::size_t most_pages = 64, most_choices = 32, most_words = 32, most_with = 8;
 
-constexpr std::array<std::pair<std::string_view, menu_choice::action>, 8> actions{{
+constexpr std::array<std::pair<std::string_view, menu_choice::action>, 9> actions{{
     {"new_game", menu_choice::action::new_game},
     {"load_game", menu_choice::action::load_game},
     {"settings", menu_choice::action::settings},
@@ -26,6 +26,7 @@ constexpr std::array<std::pair<std::string_view, menu_choice::action>, 8> action
     {"sequence", menu_choice::action::sequence},
     {"screen", menu_choice::action::screen},
     {"quit", menu_choice::action::quit},
+    {"scene3d", menu_choice::action::scene3d},
 }};
 
 bool read_words(json_reader& in, const json& from, const std::string& where, page_words& out) {
@@ -40,7 +41,7 @@ bool read_words(json_reader& in, const json& from, const std::string& where, pag
 bool read_choice(json_reader& in, const json& from, const std::string& where, menu_choice& out) {
     std::string action;
     if (!in.keys(from,
-                 {"label", "action", "cluster", "page", "sequence", "screen", "with",
+                 {"label", "action", "cluster", "page", "sequence", "screen", "scene3d", "with",
                   "locked_until", "locked_says"},
                  where) ||
         !in.words(from, "label", out.label, where, true) ||
@@ -54,15 +55,16 @@ bool read_choice(json_reader& in, const json& from, const std::string& where, me
                                          &std::pair<std::string_view, menu_choice::action>::first);
     if (known == actions.end())
         return in.fail(where, "'action' must be one of new_game, load_game, settings, menu, "
-                              "back, sequence, screen and quit");
+                              "back, sequence, screen, scene3d and quit");
     out.what = known->second;
     // (Each action takes only its own key.)
     const char* takes = out.what == menu_choice::action::new_game   ? "cluster"
                         : out.what == menu_choice::action::menu     ? "page"
                         : out.what == menu_choice::action::sequence ? "sequence"
                         : out.what == menu_choice::action::screen   ? "screen"
+                        : out.what == menu_choice::action::scene3d  ? "scene3d"
                                                                     : "";
-    for (const char* key : {"cluster", "page", "sequence", "screen"})
+    for (const char* key : {"cluster", "page", "sequence", "screen", "scene3d"})
         if (from.contains(key) && std::string_view(key) != takes)
             return in.fail(where, "the action '" + action + "' takes no '" + key + "'");
     if (from.contains("with") && out.what != menu_choice::action::screen)

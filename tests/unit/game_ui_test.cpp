@@ -607,6 +607,73 @@ TEST(session, tells_nothing_of_the_game_for_a_screen_a_load_opens_or_one_it_leav
         << "neither the chart the load left nor the cockpit it opened tells of the game";
 }
 
+TEST(session, a_scene_placed_at_a_moment_goes_first_over_any_screen_one_at_a_time) {
+    using starspeed::games::ui::screen_action;
+    using kind = hooks::script_request::kind;
+    told_session s;
+    auto requests = std::make_shared<hooks::script_requests>();
+    scripted* last = nullptr; // (the last made)
+    s.session.set_requests(requests,
+                           [&](const hooks::script_request& r, std::string&) {
+                               auto made = std::make_unique<scripted>(r.name);
+                               last = made.get();
+                               return made;
+                           });
+    const auto placed = [](const char* name, const char* where) {
+        hooks::script_request r{kind::scene3d, name, 0, {}, {}, -1, "m", 0};
+        r.place = where;
+        return r;
+    };
+    // A screen that takes no requests: what is asked waits; a scene placed goes ahead of it, is
+    // opened over it, and the next placed waits while that one is on top.
+    s.session.screens().push(std::make_unique<scripted>("page"));
+    s.session.tick();
+    s.take();
+    requests->ask({kind::screen, "asked", 0, {}, {}, -1, "m", 0});
+    requests->ask(placed("first", "after"));
+    requests->ask(placed("second", "after"));
+    ASSERT_EQ(requests->openings().size(), 3u);
+    EXPECT_EQ(requests->openings()[0].name, "first");
+    EXPECT_EQ(requests->openings()[1].name, "second");
+    s.session.tick();
+    EXPECT_EQ(s.session.screens().names(), (std::vector<std::string>{"page", "first"}));
+    s.top().next = [] { return screen_action::pop(); };
+    s.session.tick();
+    EXPECT_EQ(s.session.screens().names(), (std::vector<std::string>{"page", "second"}));
+    s.top().next = [] { return screen_action::pop(); };
+    s.session.tick();
+    EXPECT_EQ(s.session.screens().names(), std::vector<std::string>{"page"})
+        << "what was asked waits for a safe point";
+    EXPECT_EQ(requests->openings().size(), 1u);
+    s.take();
+    // Placed before what a moment led to: a screen just come, told of nothing, is held back until
+    // the scene has ended, and is told of then.
+    s.top().next = [&] {
+        requests->ask(placed("before", "before"));
+        return screen_action::push(std::make_unique<scripted>("next"));
+    };
+    s.session.tick();
+    EXPECT_EQ(s.session.screens().names(), (std::vector<std::string>{"page", "before"}));
+    EXPECT_EQ(s.take(), std::vector<std::string>{"opened before"});
+    last->next = [] { return screen_action::pop(); };
+    s.session.tick();
+    EXPECT_EQ(s.session.screens().names(), (std::vector<std::string>{"page", "next"}));
+    EXPECT_EQ(s.take(), (std::vector<std::string>{"closed before", "opened next"}));
+    // Placed after it: the scene is its first page. And never while a fight is on.
+    s.top().next = [&] {
+        requests->ask(placed("after", "after"));
+        auto cockpit = std::make_unique<scripted>("cockpit");
+        cockpit->fight = true;
+        return screen_action::push(std::move(cockpit));
+    };
+    s.session.tick();
+    EXPECT_EQ(s.session.screens().names(), (std::vector<std::string>{"page", "next", "cockpit"}));
+    dynamic_cast<scripted*>(s.session.screens().top())->fight = false;
+    s.session.tick();
+    EXPECT_EQ(s.session.screens().names(),
+              (std::vector<std::string>{"page", "next", "cockpit", "after"}));
+}
+
 TEST(session, opens_what_scripts_ask_for_at_a_safe_point_in_the_order_asked) {
     using starspeed::games::ui::screen_action;
     using kind = hooks::script_request::kind;

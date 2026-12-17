@@ -80,6 +80,10 @@ public:
     then_screen(std::unique_ptr<ui::screen> first, std::function<std::unique_ptr<ui::screen>()> next)
         : inner_(std::move(first)), next_(std::move(next)) {}
     ui::screen_action update(ui::screen_context& ctx) override {
+        if (skip_first_) { // (as if the first had ended)
+            auto next = next_();
+            return next ? ui::screen_action::replace(std::move(next)) : ui::screen_action::pop();
+        }
         auto action = inner_->update(ctx);
         switch (action.what) {
         case ui::screen_action::kind::pop: {
@@ -93,7 +97,10 @@ public:
             return action;
         }
     }
-    void draw(ui::screen_context& ctx) override { inner_->draw(ctx); }
+    void draw(ui::screen_context& ctx) override {
+        if (!skip_first_) // (nothing of a first not shown)
+            inner_->draw(ctx);
+    }
     bool captures_mouse() const override { return inner_->captures_mouse(); }
     bool uses_escape() const override { return inner_->uses_escape(); }
     core::layout_space layout() const override { return inner_->layout(); }
@@ -126,10 +133,13 @@ public:
     }
     /// The screen shown (for tests).
     ui::screen* inner() const { return inner_.get(); }
+    /// The first screen is not shown: at its next tick the screen that follows it comes.
+    void skip_first() { skip_first_ = true; }
 
 private:
     std::unique_ptr<ui::screen> inner_;
     std::function<std::unique_ptr<ui::screen>()> next_;
+    bool skip_first_ = false;
 };
 
 class handoff_screen final : public ui::screen {

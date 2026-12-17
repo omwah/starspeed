@@ -153,6 +153,8 @@ void session::settle(ui::screen_context& ctx) {
     // (What the game finds changed by comparing is told first, as part of the tick it came in.)
     if (events_ && events_->heard<hooks::tick_settling>())
         events_->publish(hooks::tick_settling{});
+    // (A scene placed before what a moment led to comes in its place before it is told of.)
+    hold_for_placed_scene();
     tell_screens();
     if (!requests_)
         return;
@@ -164,30 +166,102 @@ void session::settle(ui::screen_context& ctx) {
     if (!make_requested_)
         return;
     // (Each is opened over the screen then on top, while it takes them; what opening one asks for
-    // waits for the next tick.)
+    // waits for the next tick. A scene placed at a moment is opened over whatever is on top, one
+    // at a time.)
     for (std::size_t left = requests_->openings().size(); left > 0; --left) {
         // (Not over a fight under the screen on top: a chart opened from a fight's cockpit.)
         auto* const top = stack_.top();
-        if (!top || !top->takes_requests() || requests_->fight_on())
+        if (!top || requests_->fight_on())
+            break;
+        const bool placed = requests_->placed_waiting();
+        if (placed ? top->screen_serial() == placed_serial_ : !top->takes_requests())
             break;
         const auto asked = requests_->next_opening();
         if (!asked)
             break;
-        std::string why;
-        auto made = make_requested_(*asked, why);
-        if (!made) {
-            if (!why.empty())
-                std::fprintf(stderr, "mod %s: its request for the %s '%s' is not done: %s\n",
-                             asked->mod.c_str(), hooks::request_kind_name(asked->what),
-                             asked->what == hooks::script_request::kind::talk
-                                 ? std::to_string(asked->species).c_str()
-                                 : asked->name.c_str(),
-                             why.c_str());
+        auto made = make_asked(*asked);
+        if (!made)
             continue;
-        }
+        if (placed)
+            placed_serial_ = made->screen_serial();
         stack_.apply(top->open_page(ctx, std::move(made)));
         tell_screens();
     }
+}
+
+std::unique_ptr<ui::screen> session::make_asked(const hooks::script_request& asked) {
+    std::string why;
+    auto made = make_requested_(asked, why);
+    if (!made && !why.empty())
+        std::fprintf(stderr, "mod %s: its request for the %s '%s' is not done: %s\n",
+                     asked.mod.c_str(), hooks::request_kind_name(asked.what),
+                     asked.what == hooks::script_request::kind::talk
+                         ? std::to_string(asked.species).c_str()
+                         : asked.name.c_str(),
+                     why.c_str());
+    return made;
+}
+
+namespace {
+
+/// A 3D scene shown in place of the screen it holds back, which takes its place as the scene ends.
+class scene_first final : public ui::screen {
+public:
+    scene_first(std::unique_ptr<ui::screen> scene, std::unique_ptr<ui::screen> held)
+        : scene_(std::move(scene)), held_(std::move(held)) {}
+    ui::screen_action update(ui::screen_context& ctx) override {
+        auto action = scene_->update(ctx);
+        switch (action.what) {
+        case ui::screen_action::kind::pop:
+            return ui::screen_action::replace(std::move(held_));
+        case ui::screen_action::kind::replace:
+            scene_ = std::move(action.next);
+            return ui::screen_action::none();
+        default:
+            return action;
+        }
+    }
+    void draw(ui::screen_context& ctx) override { scene_->draw(ctx); }
+    bool captures_mouse() const override { return scene_->captures_mouse(); }
+    bool uses_escape() const override { return scene_->uses_escape(); }
+    core::layout_space layout() const override { return scene_->layout(); }
+    bool keeps_layout() const override { return scene_->keeps_layout(); }
+    bool moves_between_ticks() const override { return scene_->moves_between_ticks(); }
+    std::uint64_t screen_serial() const override { return scene_->screen_serial(); }
+    std::string_view name() const override { return scene_->name(); }
+    shown_tells take_shown_tells() override { return scene_->take_shown_tells(); }
+    ui::screen_action open_page(ui::screen_context& ctx,
+                                std::unique_ptr<ui::screen> page) override {
+        return scene_->open_page(ctx, std::move(page));
+    }
+
+private:
+    std::unique_ptr<ui::screen> scene_;
+    std::unique_ptr<ui::screen> held_;
+};
+
+} // namespace
+
+void session::hold_for_placed_scene() {
+    if (!requests_ || !make_requested_ || !requests_->placed_waiting() || requests_->fight_on())
+        return;
+    const auto& first = requests_->openings().front();
+    if (first.place != "before" && first.place != "instead")
+        return;
+    // (Only a screen that has only just come, of which nothing has been told: one told of already
+    // has the scene as its first page.)
+    auto* const top = stack_.top();
+    const std::size_t n = stack_.size();
+    if (!top || top->opened_by_load() || top->screen_serial() == placed_serial_ ||
+        (shown_.size() >= n && shown_[n - 1].serial == top->screen_serial()))
+        return;
+    const auto asked = requests_->next_opening();
+    auto scene = make_asked(*asked);
+    if (!scene)
+        return;
+    placed_serial_ = scene->screen_serial();
+    auto held = stack_.take_top();
+    stack_.push(std::make_unique<scene_first>(std::move(scene), std::move(held)));
 }
 
 void session::fit_space() {

@@ -16,9 +16,19 @@
 ///   but not on the way to a loaded game's screen.
 /// - A sound or a tune is presentation only: it is played at the end of the tick it was asked in,
 ///   fight or not, and nothing the game keeps depends on it (with the sound off it is not played).
+/// - A 3D scene a moment's handler placed (`place`: before, after or instead of what the moment
+///   leads to; hooks/events.h `scene_placing`) goes ahead of what else waits, and is opened over
+///   whatever screen is on top then (not only a safe point), never while a fight is on, one at a
+///   time: one placed while another is up waits for that one to go. `before` (and `instead`)
+///   holds back the screen the moment leads to, where it has only just come and has been told of
+///   nothing, until the scene has ended; otherwise, as `after`, the scene is that screen's first
+///   page.
 ///
 /// The queue is also where the end of a tick is told (`end_tick`), so that what the scripts queued
 /// among themselves (`ss.emit`) is delivered by then, and where it is asked whether a fight is on.
+#include "games/common/hooks/events.h"
+
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <deque>
@@ -51,15 +61,36 @@ struct script_request {
     int system = -1; ///< a system by its place in the cluster's file (-1: none given)
     std::string mod; ///< who asked
     std::uint64_t tick = 0; ///< the queue's count of ticks when it was asked
+    /// For a 3D scene a moment's handler placed: "before", "after" or "instead" (empty: none).
+    std::string place{};
 };
 
 class script_requests {
 public:
-    /// Queues a request.
+    /// Queues a request (one placed at a moment goes after those placed before it, ahead of the
+    /// rest).
     void ask(script_request request) {
         request.tick = ticks_;
+        if (!request.place.empty() && opens_screen(request.what)) {
+            const auto first_unplaced = std::ranges::find_if(
+                openings_, [](const script_request& r) { return r.place.empty(); });
+            openings_.insert(first_unplaced, std::move(request));
+            return;
+        }
         auto& queue = opens_screen(request.what) ? openings_ : presentation_;
         queue.push_back(std::move(request));
+    }
+    /// Whether the first of what waits to be opened is a scene placed at a moment.
+    bool placed_waiting() const { return !openings_.empty() && !openings_.front().place.empty(); }
+
+    /// The moment whose handlers are being run (where `play_scene3d` may place a scene), or null:
+    /// set by the scripts' loader around each handler of a moment.
+    scene_placing* moment() const { return moment_; }
+    /// Whether the moment being told has a part of its own a scene may be put in place of.
+    bool moment_replaceable() const { return moment_replaceable_; }
+    /// Sets the moment being told (null: none); answers the one that was, to be set back.
+    std::pair<scene_placing*, bool> set_moment(scene_placing* moment, bool replaceable) {
+        return {std::exchange(moment_, moment), std::exchange(moment_replaceable_, replaceable)};
     }
     /// Whether a screen, a talk or a flow's event waits.
     bool openings_waiting() const { return !openings_.empty(); }
@@ -113,6 +144,8 @@ private:
     std::function<void()> settle_;
     std::function<bool()> fight_probe_;
     std::uint64_t ticks_ = 0;
+    scene_placing* moment_ = nullptr;
+    bool moment_replaceable_ = false;
 };
 
 /// The name of a request's kind, as the error stream and a walk say it.

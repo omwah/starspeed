@@ -1704,15 +1704,24 @@ void give_scene3d(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod,
             request.texts["arguments"] = json_at(l, 2, call).dump();
         }
         bool once = true;
+        std::optional<std::string> place;
         if (!lua_isnoneornil(l, 3)) {
             luaL_checktype(l, 3, LUA_TTABLE);
             only_keys(l, 3, {"once", "place"}, call);
             once = flag_field(l, 3, "once", call).value_or(true);
-            const auto place = string_field(l, 3, "place", call);
+            place = string_field(l, 3, "place", call);
             if (place && *place != "before" && *place != "after" && *place != "instead")
                 return luaL_error(l, "%s: 'place' must be \"before\", \"after\" or \"instead\"",
                                   call);
         }
+        // (`instead` only where the moment has a part of its own to replace; checked before
+        // anything else, so that it is said wherever it is wrong.)
+        hooks::scene_placing* const moment = st->requests->moment();
+        if (place == "instead" && moment && !st->requests->moment_replaceable())
+            return luaL_error(l,
+                              "%s: 'place' \"instead\" is for a moment with a part of its own to "
+                              "replace (its 'replaceable' is true), and this one has none",
+                              call);
         request.numbers["once"] = once ? 1 : 0;
         // (Once a game: a scene the game has seen is not asked for again.)
         if (once)
@@ -1722,6 +1731,13 @@ void give_scene3d(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod,
                     lua_pushboolean(l, 0);
                     return 1;
                 }
+        // (At a moment, the first placed is put at it; later ones, and any outside a moment's
+        // handler, wait as any request does.)
+        if (place && moment && !moment->placed) {
+            moment->placed = true;
+            moment->instead = *place == "instead";
+            request.place = *place;
+        }
         st->requests->ask(std::move(request));
         lua_pushboolean(l, 1);
         return 1;

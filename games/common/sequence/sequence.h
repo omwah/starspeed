@@ -24,6 +24,8 @@ struct step {
         wait,    ///< what is shown stays for `number` ticks
         input,   ///< waits for a key, then goes to `then` (or on); on after `number` ticks (0: no)
         jump,    ///< goes on at the label `name`
+        scene3d, ///< the 3D scene `name` is played over the sequence, which goes on when it has
+                 ///< ended (at once where it cannot be played); it takes a tick at least
     };
     kind what = kind::label;
     std::string name;

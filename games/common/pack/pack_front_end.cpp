@@ -10,6 +10,7 @@
 #include "games/common/world/components.h"
 
 #include <algorithm>
+#include <cstdio>
 #include <functional>
 #include <memory>
 #include <string>
@@ -44,6 +45,21 @@ std::string text_of(const vfs::bytes& bytes) {
 
 sequence::picture_source pictures_of(common::campaign& game) {
     return [&game](std::string_view name) { return game.content_of_game().picture(name); };
+}
+
+/// The screen of the 3D scene `name`, played with no arguments, as a menu line or a sequence's step
+/// plays it (null where it cannot be: the error stream says why).
+std::unique_ptr<ui::screen> scene3d_named(common::campaign& game, std::string_view name) {
+    std::string why;
+    auto scene = game.make_scene3d(name, std::string(), why);
+    if (!scene)
+        std::fprintf(stderr, "the 3D scene '%.*s' is not played: %s\n",
+                     static_cast<int>(name.size()), name.data(), why.c_str());
+    return scene;
+}
+
+sequence::scene3d_maker scenes_of(common::campaign& game) {
+    return [&game](std::string_view name) { return scene3d_named(game, name); };
 }
 
 /// Notes the run and reads the pack's files, once; false with `why` said if they cannot be.
@@ -138,7 +154,13 @@ std::function<ui::screen_action()> choice_does(const std::shared_ptr<front_state
                 return ui::screen_action::none();
             const auto at = files->sequences.find(target);
             return ui::screen_action::push(std::make_unique<sequence::sequence_screen>(
-                "sequence." + target, at->second, pictures_of(*state->campaign())));
+                "sequence." + target, at->second, pictures_of(*state->campaign()),
+                scenes_of(*state->campaign())));
+        };
+    case menu_choice::action::scene3d:
+        return [&game, target = choice.target] {
+            auto scene = scene3d_named(game, target);
+            return scene ? ui::screen_action::push(std::move(scene)) : ui::screen_action::none();
         };
     case menu_choice::action::screen:
         return [state, target = choice.target, with = choice.with] {
@@ -230,7 +252,7 @@ public:
         if (request.plays() && request.intro && files.has_title())
             screens.push_back(std::make_unique<sequence::sequence_screen>(
                 "sequence." + std::string(title_sequence),
-                files.sequences.find(title_sequence)->second, pictures_of(game)));
+                files.sequences.find(title_sequence)->second, pictures_of(game), scenes_of(game)));
         if (auto asked = common::add_requested_screens(&game, request, screens); !asked)
             return std::unexpected(asked.error());
         return screens;

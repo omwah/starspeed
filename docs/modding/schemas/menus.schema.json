@@ -74,7 +74,7 @@
       }
     },
     "choice": {
-      "description": "A line. new_game takes cluster (default 1); menu takes page; sequence takes sequence; screen takes screen (a name of the game's catalogue of screens) and may take with (the numbers the screen is asked for); the others take nothing. Any line may take locked_until and locked_says.",
+      "description": "A line. new_game takes cluster (default 1); menu takes page; sequence takes sequence; scene3d takes scene3d (the name of a 3D scene a script registers, played with no arguments and no game in hand); screen takes screen (a name of the game's catalogue of screens) and may take with (the numbers the screen is asked for); the others take nothing. Any line may take locked_until and locked_says.",
       "type": "object",
       "additionalProperties": false,
       "required": ["label", "action"],
@@ -83,6 +83,8 @@
          "else": {"not": {"required": ["page"]}}},
         {"if": {"properties": {"action": {"const": "sequence"}}}, "then": {"required": ["sequence"]},
          "else": {"not": {"required": ["sequence"]}}},
+        {"if": {"properties": {"action": {"const": "scene3d"}}}, "then": {"required": ["scene3d"]},
+         "else": {"not": {"required": ["scene3d"]}}},
         {"if": {"properties": {"action": {"const": "screen"}}}, "then": {"required": ["screen"]},
          "else": {"not": {"anyOf": [{"required": ["screen"]}, {"required": ["with"]}]}}},
         {"if": {"required": ["locked_says"]}, "then": {"required": ["locked_until"]}},
@@ -90,11 +92,12 @@
       ],
       "properties": {
         "label": {"type": "string", "maxLength": 1000},
-        "action": {"enum": ["new_game", "load_game", "settings", "menu", "back", "sequence", "screen", "quit"]},
+        "action": {"enum": ["new_game", "load_game", "settings", "menu", "back", "sequence", "screen", "scene3d", "quit"]},
         "cluster": {"type": "integer", "minimum": 1, "maximum": 255},
         "page": {"$ref": "sequence.schema.json#/$defs/name"},
         "sequence": {"$ref": "sequence.schema.json#/$defs/name"},
         "screen": {"$ref": "sequence.schema.json#/$defs/name"},
+        "scene3d": {"$ref": "sequence.schema.json#/$defs/name"},
         "with": {
           "description": "The numbers a screen is asked for, by name (for practice_fight: species, and level).",
           "type": "object",

@@ -386,8 +386,8 @@ TEST_F(lua_mods, hear_every_event_with_what_it_tells) {
                         "m: departed\tfrom=0 to=4",
                         "m: time_passed\tfrom=100 to=148",
                         "m: meeting\tattacks=false level=2 species=3",
-                        "m: drive_exit\tsystem=4",
-                        "m: arrived\thome=true species=1 system=4",
+                        "m: drive_exit\treplaceable=false system=4",
+                        "m: arrived\thome=true replaceable=false species=1 system=4",
                         "m: dock_approach\tbody=sys.second system=4",
                         "m: docked\tbody=sys.second system=4",
                         "m: undocked\tbody=sys.bay system=4",
@@ -990,6 +990,18 @@ TEST_F(lua_mods, are_told_of_the_game) {
     publish(hooks::game_loaded{});
     EXPECT_EQ(log_, (std::vector<std::string>{"m: starspeed.some-game\t1\t1,2\t2 fel",
                                               "m: starspeed.some-game\t1\t1,2,3\t2 fel"}));
+}
+
+TEST_F(lua_mods, are_told_whether_a_game_is_in_hand) {
+    playing_ = false;
+    const auto loaded = load_one(R"(
+        print(starspeed.game.playing())
+        starspeed.on("game_loaded", function() print(starspeed.game.playing()) end))");
+    ASSERT_TRUE(loaded) << loaded.error().message;
+    playing_ = true;
+    loader_->finish();
+    publish(hooks::game_loaded{});
+    EXPECT_EQ(log_, (std::vector<std::string>{"m: false", "m: true"}));
 }
 
 // The example in mods/examples, as a player would copy it.
@@ -3301,7 +3313,7 @@ TEST(modding_guide, lists_the_rules_the_events_and_the_fight_as_the_program_has_
 
 TEST_F(lua_mods, are_given_the_functions_the_modding_guide_lists_and_no_others) {
     ASSERT_TRUE(load_one(R"(
-        for name in pairs(starspeed.game) do assert(({module = 1, api = 1, clusters = 1, species_list = 1})[name], name) end
+        for name in pairs(starspeed.game) do assert(({module = 1, api = 1, clusters = 1, species_list = 1, playing = 1})[name], name) end
         for name, value in pairs(starspeed) do
             if name == "vars" or name == "ship" or name == "hold" or name == "screen" or name == "talk" or name == "flow" then
                 for inner in pairs(value) do print(name .. "." .. inner) end

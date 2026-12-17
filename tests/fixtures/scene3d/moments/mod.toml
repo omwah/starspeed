@@ -1,0 +1,6 @@
+id = "scene3d-moments"
+name = "3D scene: placed at the game's moments"
+version = "1.0.0"
+kind = "lua"
+api = 1
+experimental = true

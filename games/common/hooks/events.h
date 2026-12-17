@@ -53,8 +53,17 @@ constexpr event_description<Fields...> describe(std::string_view name, event_kin
     return {name, kind, std::tuple<Fields...>{fields...}};
 }
 
+/// Where the handlers of a moment have placed a 3D scene (a script's `play_scene3d` with `place`):
+/// at most one a moment, the first asked. Not a field a script reads: the game looks at it once the
+/// moment has been told.
+struct scene_placing {
+    bool placed = false;  ///< a scene has been placed at the moment
+    bool instead = false; ///< in place of the moment's own part (`replaceable` was true)
+};
+
 struct game_started {
     int cluster = 1;
+    scene_placing placing{};
     static constexpr auto description() {
         return describe("game_started", event_kind::moment,
                         field("cluster", &game_started::cluster));
@@ -155,6 +164,7 @@ struct talk_action {
 /// of nothing.
 struct talk_closed {
     species_number species = no_species;
+    scene_placing placing{};
     static constexpr auto description() {
         return describe("talk_closed", event_kind::moment, field("species", &talk_closed::species));
     }
@@ -179,6 +189,7 @@ struct fight_ended {
     /// How it ended: `"won"` (the enemy cleared or fled), `"lost"` (left, or the ship abandoned) or
     /// `"paid"` (a demand met); one of the three words, which live as long as the program.
     std::string_view outcome = "lost";
+    scene_placing placing{};
     static constexpr auto description() {
         return describe("fight_ended", event_kind::moment, field("species", &fight_ended::species),
                         field("level", &fight_ended::level), field("won", &fight_ended::won),
@@ -265,6 +276,7 @@ struct before_ending {
 /// The game ends in `outcome`: told before its ending is made.
 struct ending_reached {
     std::string outcome;
+    scene_placing placing{};
     static constexpr auto description() {
         return describe("ending_reached", event_kind::moment,
                         field("outcome", &ending_reached::outcome));
@@ -296,6 +308,7 @@ struct journey_chosen {
 /// The ship sets out: told before its legs are flown and the drive's rush is shown.
 struct departed {
     int from = -1, to = -1;
+    scene_placing placing{};
     static constexpr auto description() {
         return describe("departed", event_kind::moment, field("from", &departed::from),
                         field("to", &departed::to));
@@ -318,6 +331,7 @@ struct meeting {
     int level = 3;
     bool attacks = false;
     bool told_in_fight() const { return attacks; }
+    scene_placing placing{};
     static constexpr auto description() {
         return describe("meeting", event_kind::moment, field("species", &meeting::species),
                         field("level", &meeting::level), field("attacks", &meeting::attacks));
@@ -326,8 +340,13 @@ struct meeting {
 /// The ship has come out of the drive: told as the screen it comes out into comes on display.
 struct drive_exit {
     int system = -1;
+    /// A cockpit shows the ship coming out (its slowing and the stars' rush ending), which a 3D
+    /// scene placed `instead` replaces: the ship stands in it at once.
+    bool replaceable = false;
+    scene_placing placing{};
     static constexpr auto description() {
-        return describe("drive_exit", event_kind::moment, field("system", &drive_exit::system));
+        return describe("drive_exit", event_kind::moment, field("system", &drive_exit::system),
+                        field("replaceable", &drive_exit::replaceable));
     }
 };
 /// The ship has arrived at the end of a journey: told as the screen of its arrival comes on
@@ -336,9 +355,14 @@ struct arrived {
     int system = -1;
     species_number species = no_species; ///< the system's owner (0: none)
     bool home = false;                   ///< the player's own people's system
+    /// An arrival movie (the docking at a home base) plays, which a 3D scene placed `instead`
+    /// replaces: what follows the movie comes at once after the scene.
+    bool replaceable = false;
+    scene_placing placing{};
     static constexpr auto description() {
         return describe("arrived", event_kind::moment, field("system", &arrived::system),
-                        field("species", &arrived::species), field("home", &arrived::home));
+                        field("species", &arrived::species), field("home", &arrived::home),
+                        field("replaceable", &arrived::replaceable));
     }
 };
 /// The ship has come within the approach of a docking place.
@@ -355,6 +379,7 @@ struct dock_approach {
 struct docked {
     int system = -1;
     std::string body;
+    scene_placing placing{};
     static constexpr auto description() {
         return describe("docked", event_kind::moment, field("system", &docked::system),
                         field("body", &docked::body));
@@ -403,6 +428,7 @@ struct cockpit_opened {
 /// follows it.
 struct ship_destroyed {
     species_number species = no_species; ///< whose cockpit it was in (0: none)
+    scene_placing placing{};
     static constexpr auto description() {
         return describe("ship_destroyed", event_kind::moment,
                         field("species", &ship_destroyed::species));
@@ -410,6 +436,7 @@ struct ship_destroyed {
 };
 /// The escape pod is home: told before the screen its arrival leads to is made.
 struct ship_lost {
+    scene_placing placing{};
     static constexpr auto description() { return describe("ship_lost", event_kind::moment); }
 };
 /// A blow has struck the player's ship in a fight: told by the fight's step once the blow is dealt,
@@ -545,6 +572,7 @@ struct base_beaten {
     int system = -1;
     species_number species = no_species;
     bool spared = false; ///< the system stays its people's (it is not taken)
+    scene_placing placing{};
     static constexpr auto description() {
         return describe("base_beaten", event_kind::moment, field("system", &base_beaten::system),
                         field("species", &base_beaten::species),

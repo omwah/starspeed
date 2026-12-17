@@ -35,6 +35,7 @@ struct menu_choice {
         sequence,  ///< the sequence `target`, over this page
         screen,    ///< the game's screen called `target` (see `hooks::screen_catalog`)
         quit,      ///< the question whether the game is to end
+        scene3d,   ///< the 3D scene `target`, over this page (played with no arguments)
     };
     std::string label;
     action what = action::back;

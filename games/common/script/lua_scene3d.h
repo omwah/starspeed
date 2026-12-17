@@ -11,8 +11,10 @@
 /// - `ss.play_scene3d(name, args, opts)` asks for the scene to be played (a request,
 ///   hooks/script_requests.h: at the next safe point, never over a fight), with `args` (a table of
 ///   plain values, copied), `opts.once` (true by default: not again in a game that has seen it,
-///   kept as the variable `scene3d.<name>.seen`) and `opts.place` (taken; a scene is placed at
-///   the game's moments in a later version). It answers whether it asked.
+///   kept as the variable `scene3d.<name>.seen`) and `opts.place` ("before", "after" or
+///   "instead": in a moment's handler the first asked is placed at the moment, `instead` only
+///   where the moment has a part of its own to replace, an error elsewhere; outside one it is
+///   taken and does nothing). It answers whether it asked.
 ///
 /// The scene's function runs as a thread of the mod's, `fn(s, args)`, resumed on the scene's
 /// screen when what it waits for has come; `s` holds the scene's calls (`s.wait`, `s.body`,

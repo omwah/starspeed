@@ -27,6 +27,9 @@ terminal.
 | `vars.set_any(name, value)` | the game's own script only: sets any of the game's variables by its whole name (`story.met`), as a conversation's effects may |
 | `vars.add_any(name, amount)` | the same, adding; answers the new value |
 
+The table `game` has `playing()`, whether a game is in hand, whose variables `vars` reads and writes: false in the
+menus before one is begun (a [3D scene](scenes-3d.md#from-menus-sequences-and-talks) a menu line plays has none).
+
 `register_action(name, codes, where, page)` takes the name of a page as a fourth argument: the key then opens it.
 
 ## Threads
@@ -222,8 +225,9 @@ A [walk](testing.md) does not open what is asked for: it lists each request it w
 ## Events of the game's moments
 
 These tell of what happens in a game. A system is given by its place in the cluster's file, from 0, or -1 where the ship
-is at none (in open space). A "moment" is a place in the game where a later version is to let a scene be played
-before, after or instead of what follows; for now it is told as any notice is. None of them is told as a saved game is
+is at none (in open space). A "moment" is a place in the game where a handler may place a
+[3D scene](scenes-3d.md#at-the-games-moments) before, after or instead of what follows; otherwise it is told as any
+notice is. None of them is told as a saved game is
 loaded: a load tells `game_loaded`, then `screen_opened` with `resumed = true` for the screen it resumes at, and
 nothing else of the screens it makes (a cockpit a load opens tells no `cockpit_opened`, `drive_exit` or `arrived`).
 
@@ -240,8 +244,8 @@ nothing else of the screens it makes (a cockpit a load opens tells no `cockpit_o
 | `departed` | `from`, `to` | moment: before the legs are flown and the drive's rush is shown |
 | `time_passed` | `from`, `to`: the expedition's time (the variable `score.total`) before and after a leg | notice, once a leg |
 | `meeting` | `species`, `level`, `attacks`: the fleet decided as it was met to attack (false where it decided not to, or decides later by what the ship does) | moment: once the screen the fleet is met in has been made, before it is shown (a fleet with no screen to meet the ship in, which lets it pass, is not met); told while a fight is on where `attacks` is true |
-| `drive_exit` | `system`: where the ship comes out | moment: as the screen it comes out into comes on display (the cockpit at a system, a meeting's, a fight's on the way, the talk a hail from the drive opens, the ship adrift, or whatever an arrival opens) |
-| `arrived` | `system`, `species`: the system's owner (0: none), `home`: the system is the player's own people's | moment: as the screen of the arrival comes on display, before anything of it is shown |
+| `drive_exit` | `system`: where the ship comes out, `replaceable`: a cockpit shows the ship coming out, which a scene placed `instead` replaces | moment: as the screen it comes out into comes on display (the cockpit at a system, a meeting's, a fight's on the way, the talk a hail from the drive opens, the ship adrift, or whatever an arrival opens) |
+| `arrived` | `system`, `species`: the system's owner (0: none), `home`: the system is the player's own people's, `replaceable`: the arrival is a home base's docking movie, which a scene placed `instead` replaces | moment: as the screen of the arrival comes on display, before anything of it is shown |
 | `dock_approach` | `system`, `body`: the body by its id (`sys.second` for a second body, such as a station, that has a docking place) | notice: the ship has come within the docking place's `approach` (where it is as a cockpit is begun or loaded is no coming: a ship that begins within the approach, or at the docking place, is told nothing of it until it has left and comes again; its leaving is told) |
 | `docked` | `system`, `body` | moment: the ship has docked (at the home's bay in the original games' arrival, `body` is `sys.bay`, told as the arrival's pictures end) |
 | `undocked` | `system`, `body` | notice: the ship, docked, has gone more than twice the docking place's tolerance from it (from the home's bay: as the cockpit that leaves it comes) |

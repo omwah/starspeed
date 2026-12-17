@@ -183,6 +183,14 @@ public:
     void push(std::unique_ptr<screen> s) { screens_.push_back(std::move(s)); }
     /// Takes the top screen off (for a test or a host; screens leave by returning `pop`).
     void pop() { if (!screens_.empty()) screens_.pop_back(); }
+    /// Takes the top screen off and hands it over (null with none).
+    std::unique_ptr<screen> take_top() {
+        if (screens_.empty())
+            return nullptr;
+        auto top = std::move(screens_.back());
+        screens_.pop_back();
+        return top;
+    }
     bool empty() const { return screens_.empty(); }
     std::size_t size() const { return screens_.size(); }
     screen* top() const { return screens_.empty() ? nullptr : screens_.back().get(); }

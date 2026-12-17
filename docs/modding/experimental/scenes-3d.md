@@ -69,9 +69,50 @@ what was asked before.
 - `opts.once` (default `true`): a scene the game has seen begin is not played again in that game. Seen is the game
   variable `scene3d.<name>.seen`, set to 1 as the scene begins, and saved with the game. `play_scene3d` answers
   `false` (and asks for nothing) for a scene seen already, `true` where it asked.
-- `opts.place` (`"before"`, `"after"`, `"instead"`) is taken and checked; it places a scene at the game's
-  [moments](README.md#events-of-the-games-moments) in a later version. For now a scene is played at the next safe
-  point wherever it was asked.
+- `opts.place` (`"before"`, `"after"`, `"instead"`) places the scene at a [moment](#at-the-games-moments), in the
+  handler of a moment's event. Elsewhere it is taken and checked, and the scene is played at the next safe point.
+
+### At the game's moments
+
+In the handler of an event of [the game's moments](README.md#events-of-the-games-moments) (those whose kind is
+"moment": `game_started`, `departed`, `meeting`, `drive_exit`, `arrived`, `docked`, `talk_closed`, `fight_ended`,
+`ship_destroyed`, `ship_lost`, `ending_reached`, `base_beaten`), `play_scene3d` with `place` puts the scene at that
+moment:
+
+- `before`: the scene, then what the moment leads to. The screen the moment leads to (the cockpit of the drive's rush
+  as the ship departs, the first screen of a new game, the ending, the screen a talk's end opens) is held back until
+  the scene has ended, and is told of then (its `screen_opened`, and the moments told as it comes on display). A moment
+  told as a screen comes on display (`drive_exit`, `arrived`) has that screen on display already: the scene goes over
+  it before it has run a tick or been drawn, and it begins as the scene ends (the ship comes out of the drive after
+  the scene).
+- `after`: what the moment leads to is made and on display, and the scene goes over it as its first page.
+- `instead`: the scene in place of the moment's own part, where it has one: its event's field `replaceable` is true.
+  At `drive_exit` that is the cockpit's showing the ship come out (the slowing, the stars' rush ending): the ship stands
+  in the cockpit at once, its throttle at nothing, the drive's fall unheard, and the scene plays over it. At `arrived`
+  it is the arrival movie of a home base (the docking): what follows the movie comes as the scene ends. Elsewhere
+  (`replaceable` false, or a moment with no such field) `instead` is an error, which ends the handler as any error does
+  (the mod is switched off).
+
+At most one scene is placed at a moment: the first asked, of whichever mod; any other asked there with `place` waits
+as a request does. A placed scene goes ahead of what else waits, and is opened at the end of the tick over whatever
+screen is on top then, not only at a safe point; scenes placed at two moments told on one tick (`drive_exit` and
+`arrived`) play one after the other, in the order they were placed. Never over a fight: a scene placed at a moment
+told while a fight is on (a `meeting` whose fleet attacks) waits for the fight's end, and is then
+opened over whatever is on top. Asked from a handler of a script's own events (`named:`), or from what
+those events make, a scene is not placed: `place` counts in the moment's own handler only. `once` counts as anywhere:
+a scene seen in the game is not placed again.
+
+### From menus, sequences and talks
+
+A scene is also played, with no arguments, by a line of the menus (`"action": "scene3d", "scene3d": "<name>"`), a step
+of a sequence (`{"scene3d": "<name>"}`; the sequence goes on as it ends), both in [the front end](packs.md#the-front-end-a-title-menus-and-sequences),
+and by a conversation's actions `scene3d:<name>` (over the talk, which goes on after it) and `scene3d_after:<name>`
+(once the talk has been talked to its end, before what the game's flow opens then): see
+[the actions](dialogue-graph.md#actions). From a menu or a title sequence there is no game in hand: such a scene has
+no game's variables to read or write (`starspeed.game.playing()` says whether there is one; `vars` is an error without
+one), and is played each time (it is not marked seen). From a talk it is played each
+time the action runs (a talk's conditions say when). Each of these plays the scene at once, not as a request: it does
+not wait for a safe point.
 
 ## The scene's function
 

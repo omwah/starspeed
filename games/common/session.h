@@ -172,6 +172,14 @@ private:
     /// The end of a tick: the scripts' events delivered, their sounds played, what they asked for
     /// opened.
     void settle(ui::screen_context& ctx);
+    /// A 3D scene placed `before` (or `instead`) at a moment, made and put in place of the screen
+    /// on top while that has only just come and has been told of nothing: that screen is held back
+    /// until the scene has ended.
+    void hold_for_placed_scene();
+    /// Makes what is asked (null where it cannot be, said on the error stream).
+    std::unique_ptr<ui::screen> make_asked(const hooks::script_request& asked);
+    /// The last 3D scene a moment placed that was opened: another placed waits while it is on top.
+    std::uint64_t placed_serial_ = 0;
 
     bool mouse_let_go_ = false;
     input::input_code taking_back_; ///< the button whose click took the mouse back, until it is let up

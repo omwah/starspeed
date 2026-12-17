@@ -178,6 +178,65 @@ TEST(sequence_screen, a_loop_with_no_wait_does_not_hold_the_program) {
     EXPECT_FALSE(session.screens().empty());
 }
 
+/// A screen that stays a given number of ticks, then goes.
+class ticks_then_gone final : public games::ui::screen {
+public:
+    ticks_then_gone(std::string name, int ticks) : name_(std::move(name)), left_(ticks) {}
+    std::string_view name() const override { return name_; }
+    games::ui::screen_action update(games::ui::screen_context&) override {
+        return --left_ <= 0 ? games::ui::screen_action::pop() : games::ui::screen_action::none();
+    }
+    void draw(games::ui::screen_context&) override {}
+
+private:
+    std::string name_;
+    int left_;
+};
+
+TEST(sequence_screen, a_3d_scenes_step_plays_the_scene_over_it_and_goes_on_as_it_ends) {
+    const auto s = read(R"({"steps": [{"scene3d": "flyby"}, {"text": "AFTER"}, {"input": 0}]})");
+    ASSERT_EQ(s.steps.size(), 3u);
+    EXPECT_EQ(s.steps[0].what, step::kind::scene3d);
+    EXPECT_EQ(s.steps[0].name, "flyby");
+    auto session = new_session();
+    std::vector<std::string> asked;
+    session.screens().push(std::make_unique<games::sequence::sequence_screen>(
+        "s", s, nullptr, [&asked](std::string_view name) {
+            asked.emplace_back(name);
+            return std::make_unique<ticks_then_gone>("scene3d." + std::string(name), 3);
+        }));
+    auto* const sequence = static_cast<games::sequence::sequence_screen*>(session.screens().top());
+    session.tick();
+    EXPECT_EQ(asked, std::vector<std::string>{"flyby"});
+    ASSERT_EQ(session.screens().top()->name(), "scene3d.flyby");
+    EXPECT_TRUE(sequence->shown().empty()) << "nothing after the step runs while the scene plays";
+    for (int tick = 0; tick < 3; ++tick)
+        session.tick();
+    EXPECT_EQ(session.screens().top(), sequence);
+    session.tick();
+    ASSERT_EQ(sequence->shown().size(), 1u);
+    EXPECT_EQ(sequence->shown()[0].words, "AFTER");
+    // (A scene that cannot be played, or none to play it with, is passed over after its tick.)
+    for (const bool with_maker : {false, true}) {
+        auto other = new_session();
+        other.screens().push(std::make_unique<games::sequence::sequence_screen>(
+            "s", s, nullptr,
+            with_maker ? games::sequence::scene3d_maker(
+                             [](std::string_view) { return std::unique_ptr<games::ui::screen>(); })
+                       : games::sequence::scene3d_maker()));
+        auto* const plain = static_cast<games::sequence::sequence_screen*>(other.screens().top());
+        other.tick();
+        EXPECT_TRUE(plain->shown().empty());
+        other.tick();
+        ASSERT_EQ(plain->shown().size(), 1u);
+        EXPECT_EQ(plain->shown()[0].words, "AFTER");
+    }
+    // (A loop through a scene's step takes a tick each time round, and draws nothing endlessly.)
+    EXPECT_TRUE(games::sequence::read_sequence(
+        R"({"steps": [{"label": "a"}, {"text": "x"}, {"scene3d": "flyby"}, {"jump": "a"}]})",
+        "sequences/test.json"));
+}
+
 TEST(sequence, a_loop_that_shows_more_each_time_round_without_waiting_is_refused) {
     for (
         const char* text :
@@ -317,6 +376,27 @@ TEST(menus, a_screen_line_may_give_numbers_and_any_line_may_be_locked_until_a_fl
     const auto& plain = m.page("main_menu")->choices.at(1);
     EXPECT_TRUE(plain.with.empty());
     EXPECT_TRUE(plain.locked_until.empty());
+}
+
+TEST(menus, a_3d_scenes_line_names_its_scene_and_only_it_takes_one) {
+    const auto m = read_menus(R"({"pages": {"main_menu": {"choices": [
+        {"label": "Watch", "action": "scene3d", "scene3d": "flyby"}]}}})");
+    const auto& watch = m.page("main_menu")->choices.at(0);
+    EXPECT_EQ(watch.what, games::sequence::menu_choice::action::scene3d);
+    EXPECT_EQ(watch.target, "flyby");
+    EXPECT_EQ(m.targets(games::sequence::menu_choice::action::scene3d),
+              std::vector<std::string>{"flyby"});
+    for (const auto& [text, said] : std::vector<std::pair<std::string, std::string>>{
+             {R"({"pages": {"m": {"choices": [{"label": "x", "action": "scene3d"}]}}})",
+              "'scene3d'"},
+             {R"({"pages": {"m": {"choices": [{"label": "x", "action": "quit", "scene3d": "a"}]}}})",
+              "the action 'quit' takes no 'scene3d'"},
+             {R"({"pages": {"m": {"choices": [{"label": "x", "action": "scene3d", "scene3d": "../a"}]}}})",
+              "'scene3d' must be a plain name"}}) {
+        const auto made = games::sequence::read_menus(text, "menus.json");
+        ASSERT_FALSE(made) << text;
+        EXPECT_NE(made.error().message.find(said), std::string::npos) << made.error().message;
+    }
 }
 
 TEST(menus, refuse_numbers_for_a_line_that_takes_none_and_a_bad_lock) {
@@ -661,7 +741,7 @@ TEST(menus, the_schemas_name_every_key_the_readers_know) {
         EXPECT_TRUE(seq.at("properties").contains(key)) << key;
     std::string all_steps = seq.at("$defs").dump();
     for (const char* key : {"label", "clear", "picture", "x", "y", "colours", "text", "colour",
-                            "align", "sound", "wait", "input", "then", "jump"})
+                            "align", "sound", "wait", "input", "then", "jump", "scene3d"})
         EXPECT_NE(all_steps.find(std::string("\"") + key + "\""), std::string::npos) << key;
     const auto menus = nlohmann::json::parse(read_text(root + "menus.schema.json"));
     for (const char* key : {"first", "pages"})
@@ -671,7 +751,7 @@ TEST(menus, the_schemas_name_every_key_the_readers_know) {
          {"space", "shape", "clear", "background", "words", "lines", "colours", "choices", "back"})
         EXPECT_TRUE(page.contains(key)) << key;
     const auto choice = menus.at("$defs").at("choice").at("properties");
-    for (const char* key : {"label", "action", "cluster", "page", "sequence", "screen"})
+    for (const char* key : {"label", "action", "cluster", "page", "sequence", "screen", "scene3d"})
         EXPECT_TRUE(choice.contains(key)) << key;
     // And the test pack's files are of the keys the schemas name.
     const auto pack = nlohmann::json::parse(

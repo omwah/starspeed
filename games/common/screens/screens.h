@@ -1081,6 +1081,9 @@ public:
     /// off, the stars streaming, and the ship then stands still. No orders are taken meanwhile.
     void come_out_of_drive();
     bool coming_in() const { return coming_in_ > 0; }
+    /// The ship coming out of the drive is not shown (a 3D scene is in its place): it stands at
+    /// once, as at the end of its way in, the drive's fall unheard and no arrival shot noted.
+    void come_out_at_once();
     /// The fleet is shown from the drop-out (the game's rule `meetings_show_the_fleet`): a meeting
     /// draws the ships, the radar and the target's mark, and the view running in from the drive
     /// does not hold the ships far off.

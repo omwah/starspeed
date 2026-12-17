@@ -22,7 +22,7 @@ constexpr int longest_wait = 100000;
 constexpr std::size_t most_steps = 10000;
 
 /// The key that says a step's kind, and the kind.
-constexpr std::array<std::pair<std::string_view, step::kind>, 8> kinds{{
+constexpr std::array<std::pair<std::string_view, step::kind>, 9> kinds{{
     {"label", step::kind::label},
     {"clear", step::kind::clear},
     {"picture", step::kind::picture},
@@ -31,6 +31,7 @@ constexpr std::array<std::pair<std::string_view, step::kind>, 8> kinds{{
     {"wait", step::kind::wait},
     {"input", step::kind::input},
     {"jump", step::kind::jump},
+    {"scene3d", step::kind::scene3d},
 }};
 
 /// Reads one step; false (with the reader told why) if it is wrong.
@@ -45,7 +46,7 @@ bool read_step(json_reader& in, const json& from, const std::string& where, step
         }
     if (found != 1)
         return in.fail(where, "a step must have one of 'label', 'clear', 'picture', 'text', "
-                              "'sound', 'wait', 'input' or 'jump'");
+                              "'sound', 'wait', 'input', 'jump' or 'scene3d'");
     switch (out.what) {
     case step::kind::label:
         return in.keys(from, {"label"}, where) &&
@@ -80,6 +81,9 @@ bool read_step(json_reader& in, const json& from, const std::string& where, step
     case step::kind::jump:
         return in.keys(from, {"jump"}, where) &&
                in.words(from, "jump", out.name, where, true, true);
+    case step::kind::scene3d:
+        return in.keys(from, {"scene3d"}, where) &&
+               in.words(from, "scene3d", out.name, where, true, true);
     }
     return false;
 }
@@ -87,7 +91,8 @@ bool read_step(json_reader& in, const json& from, const std::string& where, step
 /// Where a step goes on without waiting (none: it waits, or it is the last).
 std::optional<std::size_t> next_at_once(const std::vector<step>& steps, std::size_t i) {
     const auto& s = steps[i];
-    if (s.what == step::kind::input || (s.what == step::kind::wait && s.number > 0))
+    if (s.what == step::kind::input || s.what == step::kind::scene3d ||
+        (s.what == step::kind::wait && s.number > 0))
         return std::nullopt;
     const std::size_t next = s.what == step::kind::jump ? s.to : i + 1;
     return next < steps.size() ? std::optional(next) : std::nullopt;

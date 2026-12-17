@@ -279,6 +279,8 @@ void hear(hooks::mod_host& host, lua_mod& mod, std::weak_ptr<const void> there, 
     constexpr auto kind = Event::description().kind;
     static_assert((kind == hooks::event_kind::cancellable) == requires(Event e) { e.cancelled; },
                   "an event that can be called off is described as such, and only one");
+    static_assert((kind == hooks::event_kind::moment) == requires(Event e) { e.placing; },
+                  "a moment keeps where a scene was placed at it, and only a moment");
     // (The events may outlive the loader, and its mods with it.)
     host.on<Event>([&mod, there = std::move(there), function, named = named.get()](Event& e) {
         if (there.expired() || !mod.active())
@@ -293,12 +295,24 @@ void hear(hooks::mod_host& host, lua_mod& mod, std::weak_ptr<const void> there, 
             refusal.emplace(named->runtime, no_random_in_fight);
             ++named->in_fight;
         }
+        // (In a moment's handler a 3D scene asked for may be placed at it.)
+        std::optional<std::pair<hooks::scene_placing*, bool>> was;
+        if constexpr (kind == hooks::event_kind::moment) {
+            bool replaceable = false;
+            if constexpr (requires { e.replaceable; })
+                replaceable = e.replaceable;
+            if (named->requests)
+                was = named->requests->set_moment(&e.placing, replaceable);
+        }
         lua_State* const l = mod.state();
         lua_newtable(l);
         fill(l, e);
         lua_rawgeti(l, LUA_REGISTRYINDEX, function);
         lua_pushvalue(l, -2);
-        if (const auto ran = mod.call(1, 0); !ran) {
+        const auto ran = mod.call(1, 0);
+        if (was)
+            named->requests->set_moment(was->first, was->second);
+        if (!ran) {
             mod.switch_off(ran.error());
         } else if constexpr (kind == hooks::event_kind::cancellable) {
             lua_pushliteral(l, "cancelled");
@@ -983,6 +997,15 @@ void lua_mod_loader::give_game(lua_mod& mod) const {
         }
     }
     lua_rawset(l, -3); // species_list
+    // (Whether a game is in hand, whose variables `vars` reads and writes: none in a menu before
+    // one is begun, as for a 3D scene a menu line plays.)
+    lua_pushliteral(l, "playing");
+    lua_rawgeti(l, LUA_REGISTRYINDEX,
+                mod.make_function([variables = sources_.variables](lua_State* state) {
+                    lua_pushboolean(state, variables && variables() != nullptr);
+                    return 1;
+                }));
+    lua_rawset(l, -3);
     lua_rawset(l, -3); // game
     lua_pop(l, 1);
 }

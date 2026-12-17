@@ -599,6 +599,11 @@ private:
     std::string journey_line(entt::entity to) const;
     /// Tells whoever listens; false if one of them called it off.
     template <class Event> bool publish(Event event) const { return !events_ || events_->publish(event); }
+    /// Tells a moment, which is left as its handlers made it (where they placed a 3D scene).
+    template <class Event> void publish_moment(Event& event) const {
+        if (events_)
+            events_->publish(event);
+    }
     /// A deposit in `system` has been mined.
     void tell_mined(entt::entity system, int type);
     /// Mining in `system` has come to `result`: told where it has not mined.
@@ -760,7 +765,8 @@ private:
     /// What an arrival at `to` leads to, once the world has the ship there; it tells `drive_exit`
     /// and `arrived` as it comes on display.
     std::unique_ptr<ui::screen> arrival_screen(entt::entity to);
-    std::unique_ptr<ui::screen> arrival_screen_of(entt::entity to);
+    /// (`movie`: set where the arrival is the docking movie.)
+    std::unique_ptr<ui::screen> arrival_screen_of(entt::entity to, bool& movie);
     /// A fleet met on a journey is hailed: its conversation opens, and when it ends the fight
     /// `fight` makes follows if the talk said the fleet attacks, otherwise the journey goes on. A fleet with no
     /// conversation opens `fight`, except where `goes_on_without_talk` (the flow of `journey_meetings`, for a fleet that

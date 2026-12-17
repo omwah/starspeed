@@ -826,6 +826,7 @@ The pointer is over a line where its bar is.
 | `menu` | the page named `page`, over this one |
 | `back` | back to the page under this one |
 | `sequence` | the sequence named `sequence` (`sequences/<sequence>.json`), over this page |
+| `scene3d` | the [3D scene](scenes-3d.md) named `scene3d` (one the pack's script or a mod registers), over this page, played with no arguments and with no game in hand; one that cannot be played (none of that name, its set file wrong) opens nothing, and the error stream says why |
 | `screen` | the game's screen named `screen`, as the catalogue of screens makes it: only one that needs no game being played and no system or species named (`intro`, `opening`, `credits`, `main_menu`, `alien_menu`, `practice_clusters`, `view_clusters`, `ship_view`, `practice_fight`, `development_title`), and that the game can show |
 | `quit` | the question whether to end the game |
 
@@ -861,11 +862,12 @@ A sequence's steps are objects of one kind each:
 | `{"wait": 60}` | holds what is shown for that many ticks |
 | `{"input": 300, "then": "top"}` | waits for a key, a pad's button or a click, then goes on at the label `then` (or at the next step); after that many ticks (0: never) it goes on without one |
 | `{"jump": "top"}` | goes on at a label |
+| `{"scene3d": "flyby"}` | plays the [3D scene](scenes-3d.md) of that name over the sequence, with no arguments; the sequence goes on as it ends (at the next tick where it cannot be played) |
 
 When its steps are over, or the player backs out (Escape) at any step, a sequence goes and the screen under it is back.
 A sequence shows at most 4096 pictures and pieces of words at once; past that the oldest goes. A loop that shows a
-picture or words each time round must have a `clear` in it, or a `wait` (of at least a tick) or an `input`: one that
-has none is refused. The files are checked as the game starts: a
+picture or words each time round must have a `clear` in it, or a `wait` (of at least a tick), an `input` or a
+`scene3d`: one that has none is refused. The files are checked as the game starts: a
 key that is not known, a value of the wrong kind or out of range, a label given twice, a jump to none, or a page,
 picture or sequence that is not there, a screen a menu cannot open, the settings where they cannot be drawn, or a
 layout that is wrong, stops

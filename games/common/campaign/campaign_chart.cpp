@@ -1211,8 +1211,15 @@ std::unique_ptr<ui::screen> campaign::out_of_the_drive(std::unique_ptr<ui::scree
 void campaign::tell_drive_exit(ui::screen& shown, entt::entity system) {
     if (!events_ || untold_ || !events_->heard<hooks::drive_exit>())
         return;
-    shown.tell_when_shown(exit_told,
-                          [this, at = system_number(system)] { publish(hooks::drive_exit{at}); });
+    // (A cockpit the ship comes out into shows it coming out: a 3D scene placed instead of that
+    // has the ship stand in it at once.)
+    shown.tell_when_shown(exit_told, [this, at = system_number(system), shown = &shown] {
+        auto* const cockpit = dynamic_cast<screens::combat_screen*>(shown);
+        hooks::drive_exit told{at, cockpit && cockpit->coming_in()};
+        publish_moment(told);
+        if (told.placing.instead && cockpit)
+            cockpit->come_out_at_once();
+    });
 }
 
 std::unique_ptr<ui::screen> campaign::with_drive_note(std::unique_ptr<ui::screen> rush,
@@ -1912,20 +1919,27 @@ std::unique_ptr<ui::screen> campaign::resume_warning(const hooks::screen_args& a
 // What an arrival at `to` leads to, once the world has the ship there. As it comes on display the
 // ship is told out of the drive there, and arrived.
 std::unique_ptr<ui::screen> campaign::arrival_screen(entt::entity to) {
-    auto shown = arrival_screen_of(to);
+    bool movie = false;
+    auto shown = arrival_screen_of(to, movie);
     if (shown && events_ && !untold_) {
         tell_drive_exit(*shown, to);
         const auto& target = world_.get<star_system_info>(to);
+        // (Where the arrival is a movie, a 3D scene placed instead of it has what follows the
+        // movie come after the scene.)
+        auto* const arrival = movie ? dynamic_cast<then_screen*>(shown.get()) : nullptr;
         if (events_->heard<hooks::arrived>())
-            shown->tell_when_shown(arrival_told, [this, at = system_number(to),
+            shown->tell_when_shown(arrival_told, [this, at = system_number(to), arrival,
                                                   species = static_cast<int>(target.species)] {
-                publish(hooks::arrived{at, species, species == player_species});
+                hooks::arrived told{at, species, species == player_species, arrival != nullptr};
+                publish_moment(told);
+                if (told.placing.instead && arrival)
+                    arrival->skip_first();
             });
     }
     return shown;
 }
 
-std::unique_ptr<ui::screen> campaign::arrival_screen_of(entt::entity to) {
+std::unique_ptr<ui::screen> campaign::arrival_screen_of(entt::entity to, bool& movie) {
     const auto& target = world_.get<star_system_info>(to);
     {
         // The game's flow may name where the arrival leads; with no answer it is as below.
@@ -1940,8 +1954,10 @@ std::unique_ptr<ui::screen> campaign::arrival_screen_of(entt::entity to) {
     // Near the system, in the cockpit: the probe reads it. At the home base the ship first docks
     // (the original's arrival movie), and leaves the bay into the cockpit.
     if (target.species == player_species)
-        if (auto arrival = make_arrival(to))
+        if (auto arrival = make_arrival(to)) {
+            movie = true;
             return arrival;
+        }
     // A system with a species in sight shows its base and ships (the approach: the enemy warns the
     // ship off unless there is a treaty; the original shows them on arrival).
     const int seen = species_in_sight(to);
