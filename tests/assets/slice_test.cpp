@@ -2335,10 +2335,10 @@ TEST(lightspeed_slice, the_pod_home_tells_the_fights_end_the_pod_home_and_the_ba
     auto src = vfs::directory_source::open(dir);
     ASSERT_TRUE(src);
     files.mount("game", std::move(*src));
+    ext::event_bus bus;
     auto game = test_support::load_original(files, starspeed::test_files::temp_root() /
                                                        "starspeed_pod_moments_slice_test");
     ASSERT_TRUE(game) << game.error().message;
-    ext::event_bus bus;
     namespace hooks = games::hooks;
     std::vector<std::string> told;
     bus.subscribe<hooks::fight_ended>(
@@ -4033,10 +4033,10 @@ TEST(lightspeed_slice, a_conversation_tells_what_is_said_and_chosen) {
     auto src = vfs::directory_source::open(dir);
     ASSERT_TRUE(src);
     files.mount("game", std::move(*src));
+    ext::event_bus bus;
     auto game = test_support::load_original(files, starspeed::test_files::temp_root() /
                                                        "starspeed_talk_events_test");
     ASSERT_TRUE(game) << game.error().message;
-    ext::event_bus bus;
     namespace hooks = games::hooks;
     std::vector<std::string> told;
     hooks::talk_opened opened;

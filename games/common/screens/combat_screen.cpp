@@ -1461,7 +1461,7 @@ void combat_screen::frame() {
     std::size_t blows_seen = 0;
     // The blow on the ship being dealt, for the scripts that hear of them (none is kept where none
     // does): a blow is its `player_struck` with the `player_hit` that follows it (and a ram's
-    // `rammed` after that), or a beam's `systems_hit` alone. It is told as the next event that is
+    // `rammed` after that), a beam's `systems_hit` alone, or a `rammed` alone. It is told as the next event that is
     // no part of it comes, or after the last.
     struct blow_dealt {
         ship_blow told;
@@ -1491,7 +1491,8 @@ void combat_screen::frame() {
     for (std::size_t at = 0; at < events.size() && !(hull_gone() && !pod_away()); ++at) {
         const auto& e = events[at];
         if (blow && !(e.what == combat::event::kind::player_hit && !blow->reached) &&
-            !(e.what == combat::event::kind::rammed && blow->reached))
+            !(e.what == combat::event::kind::rammed && blow->reached &&
+              blow->told.how == combat::event::blow::ram))
             tell_blow();
         switch (e.what) {
         case combat::event::kind::player_struck:
@@ -1583,6 +1584,12 @@ void combat_screen::frame() {
             blink_.shake(flash_ticks);
             break;
         case combat::event::kind::rammed:
+            // (A ram with no blow before it, as some fleets' rams are: the panel it breaks is its
+            // blow.)
+            if (assets_.on_ship_hit && !blow) {
+                begin_blow(combat::event::blow::ram, 0, false);
+                blow->reached = true;
+            }
             ship_->break_panel(rng_);
             // (With the ship flown, the wide world's ram is shaken by its impact; with a craft
             // flown the blow is not felt by the view, so the ram shakes as it always has.)
