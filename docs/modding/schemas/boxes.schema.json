@@ -28,7 +28,7 @@
         "panel": {"$ref": "#/$defs/colour_or_none"},
         "frame": {"$ref": "#/$defs/colour_or_none"},
         "align": {"enum": ["left", "centre", "right"]},
-        "padding": {"description": "The room inside the frame.", "type": "integer", "minimum": 0, "maximum": 1024},
+        "padding": {"description": "The room inside the frame.", "type": "integer", "minimum": 0, "maximum": 4096},
         "speaker": {"description": "Whether the speaker's name is the first line.", "type": "boolean"}
       }
     },
@@ -41,7 +41,7 @@
         "x": {"$ref": "#/$defs/place"},
         "y": {"$ref": "#/$defs/place"},
         "w": {"description": "The box's width, the arrows included.", "$ref": "#/$defs/size"},
-        "rows": {"description": "Buttons shown at once.", "type": "integer", "minimum": 1, "maximum": 64},
+        "rows": {"description": "Buttons shown at once.", "type": "integer", "minimum": 1, "maximum": 4096},
         "button_h": {"$ref": "#/$defs/size"},
         "step": {"description": "From one button to the next: at least button_h.", "$ref": "#/$defs/size"},
         "font": {"$ref": "#/$defs/font"},
@@ -52,7 +52,7 @@
         "button": {"$ref": "#/$defs/colour_or_none"},
         "frame": {"$ref": "#/$defs/colour_or_none"},
         "arrows": {"enum": ["left", "right"]},
-        "padding": {"type": "integer", "minimum": 0, "maximum": 1024}
+        "padding": {"type": "integer", "minimum": 0, "maximum": 4096}
       }
     },
     "menu": {

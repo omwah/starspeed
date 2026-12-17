@@ -91,11 +91,11 @@ bool read_one(sequence::json_reader& in, const json& from, ui::box_kind kind,
         !number(in, from, "h", 1, most, out.h, where) ||
         !number(in, from, "width", 1, most, out.width, where) ||
         !number(in, from, "step", 1, most, out.step, where) ||
-        !number(in, from, "rows", 1, 64, out.rows, where) ||
+        !number(in, from, "rows", 1, most, out.rows, where) ||
         !number(in, from, "button_h", 1, most, out.button_h, where) ||
         !number(in, from, "bar_top", -most, most, out.bar_top, where) ||
         !number(in, from, "bar_height", 0, most, out.bar_height, where) ||
-        !number(in, from, "padding", 0, 1024, out.padding, where) ||
+        !number(in, from, "padding", 0, most, out.padding, where) ||
         !number(in, from, "colour", 0, 255, out.colour, where) ||
         !number(in, from, "dim", 0, 255, out.dim, where) ||
         !number(in, from, "highlight", 0, 255, out.highlight, where) ||
@@ -129,6 +129,10 @@ bool read_one(sequence::json_reader& in, const json& from, ui::box_kind kind,
     }
     if (out.step && out.button_h && *out.step < *out.button_h)
         return in.fail(where, "'step' must be at least 'button_h' (the buttons would overlap)");
+    if (kind == ui::box_kind::answers && out.w && out.button_h && *out.w <= *out.button_h)
+        return in.fail(where, "'w' must be more than 'button_h' (the arrows take that much)");
+    if (kind == ui::box_kind::words && out.w && out.padding && *out.w < 2 * *out.padding + 2)
+        return in.fail(where, "'w' must leave room for words inside 'padding'");
     if (kind == ui::box_kind::menu && out.step && out.bar_height && *out.bar_height > *out.step)
         return in.fail(where, "'bar_height' must be no more than 'step'");
     return true;

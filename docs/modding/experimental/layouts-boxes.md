@@ -48,7 +48,7 @@ by key where the two are of the same name and kind.
 | Key | What it is |
 |---|---|
 | `x`, `y`, `w` | the box's corner and width; the scroll arrows take a square as wide as a button is high on one side, a margin from the buttons |
-| `rows` | buttons shown at once (1 to 64) |
+| `rows` | buttons shown at once (1 or more) |
 | `button_h`, `step` | a button's height, and from one button to the next (no less than `button_h`) |
 | `arrows` | `left` (the default) or `right` |
 | `font` | a font of the pack by name |
