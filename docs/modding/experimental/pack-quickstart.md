@@ -147,3 +147,27 @@ The game draws only the first `height` rows of each glyph's cell, from row 0 at 
 and a [3D scene](scenes-3d.md#a-first-scene), with a short Lua script and no C++. Copy it as in
 section 2. Its README lists what such a pack needs and the messages that say it is missing. What a
 recording proves, and what it does not: [testing](testing.md#a-recording-and-what-it-proves).
+
+## 13. Scripting a scene
+
+A scene is a short Lua function over a set of bodies and cameras, played at a moment of the game.
+It needs the pack's fights in the wide world (section 12) and a script (`script` in `game.toml`).
+The steps, with the example's `ashgate_hail` as the model:
+
+1. **Set file**: `scenes/3d/NAME.json` lists the bodies (`id`, `model` as `"set:mesh"`, `at`, `turn`),
+   the cameras and, if wanted, a cockpit to look out of.
+2. **Register** it in the script under the same name, with the function that runs it:
+   `starspeed.scene3d("NAME", { skip = "escape" }, function(s, args) ... end)`.
+   Inside, `s.view(s.camera("x"))` picks a camera, `body:move{...}` and `body:face{...}` move
+   bodies, `s.drive(level)` sets the stars' rush, `s.say{...}` and `s.choice{...}` put up words,
+   `s.wait(ticks)` waits, `s.fade{...}` ends it.
+3. **Place** it at a moment: `starspeed.on("drive_exit", function(e) ... starspeed.play_scene3d("NAME",
+   {system = e.system}, {place = "instead"}) end)`. `place` is `before`, `after` or `instead`.
+   To play a scene only once, read what the game has done: `starspeed.system_visited(index)`,
+   `starspeed.ship_system()`, or a game variable of your own.
+4. **Try and check**: `starspeed --data PACK --scene3d NAME --args '{"system": 2}'` plays it alone
+   (add `--shot FILE --shot-tick N` for a picture); `starspeed-pack check PACK` reads the set and
+   plays each scene in the walk.
+
+A glow on a body (`b:glow(level)`) draws the drive's burn behind the hull. Every call and the set
+file's fields are in [3D scenes](scenes-3d.md).
