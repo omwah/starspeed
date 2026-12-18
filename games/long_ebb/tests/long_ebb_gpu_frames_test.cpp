@@ -97,6 +97,8 @@ protected:
                 tally.note(c.log.where + ": " + g->error);
                 return;
             }
+            if (keep_made)
+                keep_made->push_back(made);
             const auto& sent = g->executor().sent();
             tally.drawn += sent.layer_drawn ? 1 : 0;
             tally.worlds += sent.world_strokes > 0 ? 1 : 0;
@@ -181,6 +183,8 @@ protected:
 
     std::unique_ptr<test::gpu_frames> g;
     gpu_tally tally;
+    /// Where given, each picture the GPU made is kept here too.
+    std::vector<content::image>* keep_made = nullptr;
 };
 
 } // namespace
@@ -256,6 +260,45 @@ TEST_F(long_ebb_gpu_frames, the_3d_scenes_come_out_on_the_gpu) {
     EXPECT_GT(tally.drawn, 0);
     EXPECT_TRUE(tally.trouble.empty()) << tally.told();
     report("the 3D scenes");
+}
+
+TEST_F(long_ebb_gpu_frames, the_drives_burn_is_hidden_by_the_hull_on_the_gpu_as_in_software) {
+    // The scene of long_ebb_scene3d's test of the burn, its pictures made by the GPU painter and
+    // the executor (as a pack game plays on the GPU): from ahead the drive full is the drive off to
+    // the pixel, the hull in front of the flames by the GPU's depth; from behind, the flames are
+    // there. Each picture is the software executor's too, as the other scenes' are.
+    SKIP_WITHOUT_LARGE_FILES();
+    checked_run c("gpu_frames_burn", game_dir);
+    const auto root = test_files::temp_root() / "starspeed_gpu_frames_burn";
+    c.run.more_mods.push_back(script_mod(root, burn_check_source, "burn"));
+    check_on_gpu(c, true);
+    std::vector<content::image> made;
+    keep_made = &made;
+    ASSERT_TRUE(c.run.start());
+    std::string why;
+    auto scene = c.run.game->make_scene3d("burn_check", "{}", why);
+    ASSERT_NE(scene, nullptr) << why;
+    auto& session = *c.run.session;
+    auto& stack = session.screens();
+    while (!stack.empty())
+        stack.pop();
+    stack.push(std::move(scene));
+    for (int tick = 0; tick < 40 && !stack.empty(); ++tick) {
+        if (!session.tick() || stack.empty())
+            break;
+        if (tick % 10 == 5) {
+            c.log.where = "burn_check tick " + std::to_string(tick);
+            session.draw();
+        }
+    }
+    keep_made = nullptr;
+    std::filesystem::remove_all(root);
+    ASSERT_EQ(made.size(), 4u) << tally.told();
+    EXPECT_EQ(pixels_differing(made[0], made[1]), 0u) << "the hull hides the burn";
+    EXPECT_GT(pixels_differing(made[2], made[3]), 2000u) << "the burn is seen from behind";
+    EXPECT_GT(tally.drawn, 0);
+    EXPECT_TRUE(tally.trouble.empty()) << tally.told();
+    EXPECT_TRUE(c.log.differences.empty()) << c.differences();
 }
 
 TEST_F(long_ebb_gpu_frames, the_example_packs_screens_come_out_on_the_gpu) {

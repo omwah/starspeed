@@ -728,7 +728,7 @@ generator = "tools/ships.py"
 command = "blender --background --factory-startup --python tools/ships.py -- tug"
 inputs = ["tools/ships_colours.json"]
 seed = 0
-sha256 = "d5483a558b96aac212ae5705a2f6c1497e724d73e09d26fb85088fa0bfb4ff47"
+sha256 = "f78adf5881a42fa88d19f0ea7f0534c3710623b74ca59ddcd53227e7bf62c5f8"
 licence = "CC0-1.0"
 
 [[file]]

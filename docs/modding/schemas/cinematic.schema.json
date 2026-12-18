@@ -10,7 +10,7 @@
       "$ref": "#/$defs/point"
     },
     "glow": {
-      "description": "Lamps at points of the ship, as bright as the throttle if they say so: the ship's drive seen from outside. At most 8.",
+      "description": "Points of the ship its drive burns from, as strong as the throttle if they say so: the ship's drive seen from outside (a 3D scene draws a flame back from each). At most 8.",
       "type": "array",
       "maxItems": 8,
       "items": {
@@ -19,7 +19,7 @@
         "required": ["at", "radius", "colour"],
         "properties": {
           "at": {"$ref": "#/$defs/point"},
-          "radius": {"description": "How large the glow is drawn, in units.", "type": "integer", "minimum": 1, "maximum": 2000},
+          "radius": {"description": "How wide the flame is at the point, in units.", "type": "integer", "minimum": 1, "maximum": 2000},
           "colour": {"description": "A palette entry.", "type": "integer", "minimum": 0, "maximum": 255},
           "throttle": {"description": "True (the default): the glow follows the throttle; false: it is always as bright.", "type": "boolean"}
         }

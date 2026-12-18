@@ -100,7 +100,7 @@ function body:hide() end
 ---Takes it out of the scene: its id may be given again.
 function body:remove() end
 
----The glows of layouts/cinematic.json on it, per cent (0: none).
+---Its drive's burn at the glows of layouts/cinematic.json, per cent (0: none): a flame back from each.
 ---@param level integer
 function body:glow(level) end
 

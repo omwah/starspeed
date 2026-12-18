@@ -4640,6 +4640,164 @@ TEST(long_ebb_cockpit, the_cabins_four_windows_are_four_faces_of_the_glass_in_th
     EXPECT_NEAR(yaw(3), 49152, 800);
 }
 
+namespace {
+
+/// A triangle of the tug's mesh: its corners, the way its faces look (its points' normals) and
+/// the material (the mesh) it is of.
+struct tug_triangle {
+    std::array<std::array<double, 3>, 3> p{};
+    std::array<double, 3> n{};
+    std::size_t mesh = 0;
+};
+
+double dot3(const std::array<double, 3>& a, const std::array<double, 3>& b) {
+    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+}
+
+std::array<double, 3> minus3(const std::array<double, 3>& a, const std::array<double, 3>& b) {
+    return {a[0] - b[0], a[1] - b[1], a[2] - b[2]};
+}
+
+std::array<double, 3> cross3(const std::array<double, 3>& a, const std::array<double, 3>& b) {
+    return {a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]};
+}
+
+/// Whether the ray from `from` along `way` meets the triangle (Moller and Trumbore).
+bool ray_meets(const std::array<double, 3>& from, const std::array<double, 3>& way,
+               const tug_triangle& t) {
+    const auto e1 = minus3(t.p[1], t.p[0]), e2 = minus3(t.p[2], t.p[0]);
+    const auto h = cross3(way, e2);
+    const double a = dot3(e1, h);
+    if (std::abs(a) < 1e-12)
+        return false;
+    const auto s = minus3(from, t.p[0]);
+    const double u = dot3(s, h) / a;
+    if (u < 0 || u > 1)
+        return false;
+    const auto q = cross3(s, e1);
+    const double v = dot3(way, q) / a;
+    if (v < 0 || u + v > 1)
+        return false;
+    return dot3(e2, q) / a > 1e-9;
+}
+
+/// Whether `p` lies inside triangle `t` (taken in its own plane).
+bool inside_triangle(const std::array<double, 3>& p, const tug_triangle& t) {
+    std::array<double, 3> sides{};
+    for (std::size_t k = 0; k < 3; ++k)
+        sides[k] = dot3(cross3(minus3(t.p[(k + 1) % 3], t.p[k]), minus3(p, t.p[k])), t.n);
+    const bool all_in = sides[0] > 1e-9 && sides[1] > 1e-9 && sides[2] > 1e-9;
+    const bool all_out = sides[0] < -1e-9 && sides[1] < -1e-9 && sides[2] < -1e-9;
+    return all_in || all_out;
+}
+
+} // namespace
+
+TEST(long_ebb_cockpit, no_two_materials_of_the_tug_lie_on_one_another_where_they_are_seen) {
+    SKIP_WITHOUT_LARGE_FILES();
+    // Two faces of different materials in one plane, looking the same way and over each other,
+    // are drawn at the same depth: which shows changes from pixel to pixel and from frame to frame
+    // as the tug turns (the engine house's lit ports lay in the plane of a rust patch once). Each
+    // such place is looked for, and where one is in sight (a point a few millimetres off it sees
+    // out past the whole mesh one way or another) it is reported.
+    const auto bytes = text_of("models/tug.glb");
+    const auto model =
+        formats::decode_gltf({reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size()});
+    ASSERT_TRUE(model);
+    std::vector<tug_triangle> all;
+    for (std::size_t m = 0; m < model->meshes.size(); ++m) {
+        const auto& mesh = model->meshes[m];
+        ASSERT_EQ(mesh.normals.size(), mesh.positions.size()) << "the tug's faces have normals";
+        for (std::size_t i = 0; i + 2 < mesh.indices.size(); i += 3) {
+            tug_triangle t;
+            t.mesh = m;
+            for (std::size_t c = 0; c < 3; ++c)
+                for (std::size_t k = 0; k < 3; ++k) {
+                    t.p[c][k] = mesh.positions[mesh.indices[i + c]][k];
+                    t.n[k] += mesh.normals[mesh.indices[i + c]][k];
+                }
+            const double length = std::sqrt(dot3(t.n, t.n));
+            if (length <= 0)
+                continue;
+            for (auto& x : t.n)
+                x /= length;
+            all.push_back(t);
+        }
+    }
+    ASSERT_GT(all.size(), 1000u);
+    // (The ways out a point can see: the 26 ways to the cube's faces, edges and corners, turned a
+    // little off the axes so that none runs along a face.)
+    std::vector<std::array<double, 3>> ways;
+    for (int x = -1; x <= 1; ++x)
+        for (int y = -1; y <= 1; ++y)
+            for (int z = -1; z <= 1; ++z)
+                if (x != 0 || y != 0 || z != 0) {
+                    std::array<double, 3> w{x + 0.013, y + 0.007, z + 0.011};
+                    const double l = std::sqrt(dot3(w, w));
+                    ways.push_back({w[0] / l, w[1] / l, w[2] / l});
+                }
+    const auto in_sight = [&](const std::array<double, 3>& p) {
+        for (const auto& w : ways)
+            if (std::ranges::none_of(all,
+                                     [&](const tug_triangle& t) { return ray_meets(p, w, t); }))
+                return true;
+        return false;
+    };
+    std::vector<std::string> fights;
+    constexpr double flat = 1e-3; // (a millimetre: the file's own rounding is far finer)
+    for (std::size_t i = 0; i < all.size(); ++i) {
+        const auto& a = all[i];
+        std::array<double, 3> lo = a.p[0], hi = a.p[0];
+        for (const auto& c : a.p)
+            for (std::size_t k = 0; k < 3; ++k)
+                lo[k] = std::min(lo[k], c[k]), hi[k] = std::max(hi[k], c[k]);
+        const double plane = dot3(a.n, a.p[0]);
+        for (std::size_t j = i + 1; j < all.size(); ++j) {
+            const auto& b = all[j];
+            if (b.mesh == a.mesh || dot3(a.n, b.n) < 0.9999)
+                continue;
+            bool apart = false, off = false;
+            for (std::size_t k = 0; k < 3 && !apart; ++k) {
+                const double bl = std::min({b.p[0][k], b.p[1][k], b.p[2][k]});
+                const double bh = std::max({b.p[0][k], b.p[1][k], b.p[2][k]});
+                apart = bh < lo[k] - flat || bl > hi[k] + flat;
+            }
+            for (const auto& c : b.p)
+                off = off || std::abs(dot3(a.n, c) - plane) > flat;
+            if (apart || off)
+                continue;
+            // Points spread over `a` that are inside `b` too: each a place they lie on each other.
+            bool seen = false;
+            for (int u = 1; u < 8 && !seen; ++u)
+                for (int v = 1; u + v < 8 && !seen; ++v) {
+                    std::array<double, 3> p{};
+                    for (std::size_t k = 0; k < 3; ++k)
+                        p[k] = a.p[0][k] + (a.p[1][k] - a.p[0][k]) * u / 8.0 +
+                               (a.p[2][k] - a.p[0][k]) * v / 8.0;
+                    if (!inside_triangle(p, b))
+                        continue;
+                    const std::array<double, 3> out{p[0] + 0.004 * a.n[0], p[1] + 0.004 * a.n[1],
+                                                    p[2] + 0.004 * a.n[2]};
+                    if (!in_sight(out))
+                        continue;
+                    seen = true;
+                    const auto colour = [&](std::size_t m) {
+                        const auto& c = model->meshes[m].colour;
+                        return "(" + std::to_string(c[0]) + ", " + std::to_string(c[1]) + ", " +
+                               std::to_string(c[2]) + ")";
+                    };
+                    fights.push_back("the colours " + colour(a.mesh) + " and " + colour(b.mesh) +
+                                     " at " + std::to_string(p[0]) + ", " + std::to_string(p[1]) +
+                                     ", " + std::to_string(p[2]) + " m");
+                }
+        }
+    }
+    std::string told;
+    for (const auto& f : fights)
+        told += f + "\n";
+    EXPECT_TRUE(fights.empty()) << told;
+}
+
 TEST(long_ebb_cockpit, v_looks_out_of_each_window_in_turn_and_wraps_and_a_lamp_says_which) {
     SKIP_WITHOUT_LARGE_FILES();
     cockpit_game game("starspeed_long_ebb_windows");

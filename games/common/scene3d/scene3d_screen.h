@@ -21,12 +21,14 @@
 #include "games/common/screens/cockpit_compositor.h"
 #include "games/common/screens/cockpit_layout.h"
 #include "games/common/screens/cockpit_panel.h"
+#include "games/common/screens/drive_burn.h"
 #include "games/common/screens/hit_effects.h"
 #include "games/common/screens/wide_view_painter.h"
 #include "games/common/ui/screen.h"
 #include "games/common/ui/talk_boxes.h"
 #include "render/frame.h"
 
+#include <array>
 #include <cstdint>
 #include <functional>
 #include <map>
@@ -289,6 +291,14 @@ private:
     std::string failure_;
     std::vector<choice_met> choices_met_;
     bool met_input_ = false;
+    /// The drive's burns made so far, by level and phase, each with the glows' colours it was made
+    /// in (made again in its place where they change). Made before the painter that draws them, so
+    /// that they outlive it.
+    struct burn_made {
+        std::vector<std::array<std::uint8_t, 3>> colours;
+        std::unique_ptr<present::mesh_model> mesh;
+    };
+    std::map<std::pair<int, int>, burn_made> burns_;
     std::unique_ptr<present::model_painter> painter_;
     screens::cockpit_compositor compositor_;
     screens::wide_view_painter view_;
@@ -335,8 +345,12 @@ private:
     /// Takes the blows the scene struck in this tick, and moves the effects on at a frame.
     void show_blows(bool frame);
     bool blows_shown() const;
-    /// The glows of the bodies that glow, as seen from `eye` through `window`.
+    /// The glows of the bodies that glow, as seen from `eye` through `window`, as discs over the
+    /// picture: for a presentation that draws no meshes (with meshes the glows are the drive's
+    /// burns, drawn with the bodies: see `burn_of`).
     void draw_glows(render::renderer& r, int eye, const space3d::view_window& window);
+    /// The burn of the glows at `level` and flicker `phase`, in the colours `palette` has for them.
+    const present::mesh_model* burn_of(int level, int phase, const content::palette& palette);
 };
 
 } // namespace starspeed::games::scene3d

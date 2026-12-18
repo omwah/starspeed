@@ -19,6 +19,8 @@
 
 namespace starspeed::games::present {
 
+struct mesh_model;
+
 /// A model by name: its catalogue's content name and its place in it.
 struct model_ref {
     std::string_view catalog;
@@ -85,8 +87,13 @@ struct draw_object {
     /// body of the fight is a mesh of a radius of 100 units drawn as large as the body is.
     float size = 1.0f;
     /// The light's direction in camera space for this object alone (a mesh only; none: the
-    /// view's).
+    /// view's). A zero direction draws the mesh unlit: each face in its own colour as it stands.
     std::optional<space3d::vec3> light;
+    /// A mesh the program made itself, drawn by the painters of meshes in place of the one `model`
+    /// names (null: that one). It is the caller's, and is to stay where it is while a painter that
+    /// drew it lives, as a game's own meshes do (one changed in place is drawn anew). The
+    /// original's painters, which draw no meshes, leave it out.
+    const mesh_model* mesh = nullptr;
 };
 
 /// Object `object` of `catalog`, which must have it.

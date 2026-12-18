@@ -426,6 +426,36 @@ TEST(long_ebb_scene3d,
     EXPECT_EQ(s.game.run.host->random().state(), stream) << "no number of the game's was drawn";
 }
 
+// ---- the drive's burn ---------------------------------------------------------------------------
+
+TEST(long_ebb_scene3d, the_drives_burn_is_hidden_by_the_hull_ahead_of_it_and_seen_from_behind) {
+    SKIP_WITHOUT_LARGE_FILES();
+    // The burn is drawn with the tug, in its pass, so the hull hides it as it hides itself: from
+    // ahead the picture with the drive full is the picture with it off, to the pixel (it was once a
+    // disc over everything); from behind, the flames are there.
+    scene_game s("burn", false);
+    s.game.run.more_mods.push_back(script_mod(s.root, burn_check_source, "burn"));
+    ASSERT_TRUE(s.game.run.start());
+    std::string why;
+    auto made = s.game.run.game->make_scene3d("burn_check", "{}", why);
+    ASSERT_NE(made, nullptr) << why;
+    auto& stack = s.game.run.session->screens();
+    while (!stack.empty())
+        stack.pop();
+    stack.push(std::move(made));
+    std::vector<content::image> pictures;
+    for (int tick = 0; tick < 40 && !stack.empty(); ++tick) {
+        if (!s.game.run.session->tick() || stack.empty())
+            break;
+        if (tick % 10 == 5) {
+            pictures.push_back(s.game.run.session->draw());
+        }
+    }
+    ASSERT_EQ(pictures.size(), 4u);
+    EXPECT_EQ(pixels_differing(pictures[0], pictures[1]), 0u) << "the hull hides the burn";
+    EXPECT_GT(pixels_differing(pictures[2], pictures[3]), 2000u) << "the burn is seen from behind";
+}
+
 // ---- words and choices ------------------------------------------------------------------------------
 
 /// A variable the fixture's mod writes.

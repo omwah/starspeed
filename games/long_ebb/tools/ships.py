@@ -1031,7 +1031,9 @@ def tug():
     # the steering jets at the four corners with the red and green lamps of the two sides, and two stern lamps.
     m.add(box((5.7, 1.5, 6.0), (0.12, 0.5, 5.0)), lamp, "hull")
     m.add(box((-5.7, 3.8, 6.0), (0.12, 0.5, 5.0)), lamp, "hull")
-    m.pair(box((8.5, 2.3, -9.4), (0.12, 0.5, 2.6)), lamp, "hull")
+    # (The engine house's ports stand a centimetre proud of the rust patch on the port flank, whose face would
+    # otherwise lie in the same plane as theirs.)
+    m.pair(box((8.51, 2.3, -9.4), (0.12, 0.5, 2.6)), lamp, "hull")
     m.pair(box((8.4, 2.6, -16.0), (0.6, 0.8, 1.4)), dark, "hull")
     m.pair(box((8.2, ledge + 0.3, 15.2), (0.6, 0.7, 1.3)), dark, "hull")
     m.add(box((8.2, ledge + 0.8, 15.2), (0.3, 0.3, 0.3)), red, "hull")
@@ -1069,7 +1071,9 @@ def tug():
         raise ValueError("the cradle does not lie in the tunnel: %s" % ([y0, z0],))
     m.pair(beam((1.6, -1.45, z0 - 4.0), (1.6, -1.45, z0 + 4.6), 0.3), grey, "hull")
     m.pair(beam((1.6, -1.3, z0 - 0.3), (1.0, top, z0 - 0.3), 0.3), hazard, "hull")
-    m.add(beam((-1.0, top, z0 - 0.3), (1.0, top, z0 - 0.3), 0.3, 0.2), grey, "hull")
+    # (The bar between the arms is a centimetre narrower than they are each side, so that its faces and theirs
+    # do not lie in the same planes where they meet.)
+    m.add(beam((-1.0, top, z0 - 0.3), (1.0, top, z0 - 0.3), 0.28, 0.2), grey, "hull")
     m.add(beam((0, -1.5, z0 + 3.0), (0, -1.5, 16.2), 0.5, 0.4), dark, "hull")
     m.add(box((0, -1.55, 16.5), (1.2, 0.5, 0.6)), hazard, "hull")
     m.pair(box((4.42, -5.7, z0 + 0.3), (0.16, 0.5, 9.0)), hazard, "keel_left", "keel_right")

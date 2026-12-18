@@ -31,6 +31,11 @@ afresh (`settle`), and it always builds all ten in the same order (the tug last)
 - **Origin:** the centre of mass, taken as the centre of volume of the model's solid pieces (each piece counted
   whole, overlaps included), and held on the centre line.
 - **Shading:** flat. Every face has its own normals; no pictures, no texture coordinates.
+- **No two materials in one plane where seen:** a face laid over a face of another material in the same plane is drawn
+  at the same depth, and which shows changes from pixel to pixel as the ship turns. A plate laid on another stands a
+  centimetre proud of it (the tug's engine-house ports over the rust patch on its port flank; the cradle's cross bar is
+  a centimetre narrower each side than the arms it meets). The test
+  `long_ebb_cockpit.no_two_materials_of_the_tug_lie_on_one_another_where_they_are_seen` holds the tug to it.
 - **Size limit:** under 2,000 triangles; the largest (the hammer, the one capital ship) has 1,884 and the hornet
   (which the player sees closest) 1,672. The tug alone may have up to 3,000 and has 2,954: it carries five bays of
   machinery, three launch bays, a wheelhouse and towing gear on a hull of 43 m, each of them a made thing with

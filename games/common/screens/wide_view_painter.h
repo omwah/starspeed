@@ -194,10 +194,16 @@ public:
     /// of `eye`): the models in their places, the shields as their boxes, the bodies of the
     /// scenery and of the sky as meshes, then the beams, the ray and the glare over `window`.
     /// Every body but those of the scenery and the sky is drawn `held_back` units further along
-    /// the world's y (the way in from the drive); `plain` draws the models without shading.
+    /// the world's y (the way in from the drive); `plain` draws the models without shading. Where
+    /// `after` is given it is called after each body's model is drawn, with the body, the model as
+    /// it was drawn and the painter, in the same pass: what it draws there is hidden by what is
+    /// nearer and hides what is farther, as the models do.
+    using body_drawn =
+        std::function<void(const seen_wide&, const present::draw_object&, present::model_painter&)>;
     void draw_objects(const combat::wide_fight& fight, int eye, const present::view3d& view,
                       const present::paint_target& target, const wide_look_drawn& seen,
-                      const space3d::view_window& window, int held_back, bool plain);
+                      const space3d::view_window& window, int held_back, bool plain,
+                      const body_drawn* after = nullptr);
 
     /// A body of the scenery, and one of the sky, as meshes (see the .cpp), with the painter
     /// begun.

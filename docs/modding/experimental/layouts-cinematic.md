@@ -120,7 +120,7 @@ new `id` and change `at`.
 |---|---|---|
 | `views` | the list of views, at most 16 (see below). The file must give at least one, or allow the free camera | none |
 | `muzzle` | where the ship's lance beam starts, `[x, y, z]`: a beam seen from outside leaves the lance, not the ship's centre | the ship's centre |
-| `glow` | up to 8 lamps at points of the ship, drawn for the ship's drive: `at` `[x, y, z]`, `radius` (1 to 2000 units), `colour` (palette entry, 0 to 255), `throttle` (true, the default: as bright as the throttle; false: always) | none |
+| `glow` | up to 8 points of the ship its drive burns from (the throats of its bells): `at` `[x, y, z]`, `radius` (1 to 2000 units: the flame's width there), `colour` (palette entry, 0 to 255), `throttle` (true, the default: as strong as the throttle; false: always whole). A 3D scene draws them as flames (see `b:glow` in [3D scenes](scenes-3d.md)) | none |
 | `free` | the free camera, see below | none: no free camera |
 | `banner` | how the view's name is flashed when the view comes up, see below | shown, 5 seconds |
 

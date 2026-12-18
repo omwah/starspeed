@@ -4,6 +4,7 @@
 
 #include "audio/cue_map.h"
 #include "audio/mixer.h"
+#include "content/content.h"
 #include "ext/mod_discovery.h"
 #include "games/builtin_modules.h"
 #include "games/common/campaign/campaign.h"
@@ -290,6 +291,43 @@ inline ext::found_mod script_mod(const std::filesystem::path& root, const std::s
     mod.manifest.experimental = true;
     mod.dir = dir;
     return mod;
+}
+
+/// A player's mod's 3D scene, "burn_check", of the tug alone, its drive off and then full, seen
+/// from ahead and then from behind: its ticks 5, 15, 25 and 35 are each of the four.
+inline constexpr const char* burn_check_source = R"(
+    local ss = starspeed
+    ss.scene3d("burn_check", { set = false }, function(s)
+        local tug = s.spawn({ id = "tug", model = "ships:tug", owner = "player", at = { 0, 0, 0 } })
+        local ahead = s.new_camera({ id = "ahead", of = tug, at = { 0, 2600, 200 }, look = tug, fov = 40 })
+        local behind = s.new_camera({ id = "behind", of = tug, at = { 300, -2600, 500 }, look = tug,
+                                      fov = 40 })
+        s.view(ahead)
+        s.wait(10)
+        tug:glow(100)
+        s.wait(10)
+        s.view(behind)
+        tug:glow(0)
+        s.wait(10)
+        tug:glow(100)
+        s.wait(10)
+    end)
+)";
+
+/// The pixels that differ between two pictures of the same size.
+inline std::size_t pixels_differing(const content::image& a, const content::image& b) {
+    EXPECT_EQ(a.width, b.width);
+    EXPECT_EQ(a.height, b.height);
+    if (a.pixels.size() != b.pixels.size())
+        return a.pixels.size();
+    std::size_t n = 0;
+    for (std::size_t i = 0; i + 3 < a.pixels.size(); i += 4)
+        n += std::equal(a.pixels.begin() + static_cast<std::ptrdiff_t>(i),
+                        a.pixels.begin() + static_cast<std::ptrdiff_t>(i + 4),
+                        b.pixels.begin() + static_cast<std::ptrdiff_t>(i))
+                 ? 0
+                 : 1;
+    return n;
 }
 
 /// The flyby's mod of tests/fixtures/scene3d (3D scenes made of the game's own models), as the

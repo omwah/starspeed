@@ -378,47 +378,72 @@ void glows_for_gpu(const mesh_model& model, const mesh_placement& place, const r
               });
 }
 
-/// A soft glow about each lamp of `model` (a part whose material is emissive) that is in sight:
-/// a few concentric discs of the lamp's colour, each blended over what is there by a little more
-/// than the one outside it. The lamp is in sight where the pixel at the middle of one of its
-/// triangles shows the lamp's own colour (nothing nearer is drawn over it). The discs' size is the
+/// A lamp of a model in sight: its colour, the pixel at its middle and its size in pixels.
+struct lamp_in_sight {
+    std::array<std::uint8_t, 3> colour;
+    int cx, cy;
+    double size;
+};
+
+/// The lamps of `model` (its parts whose material is emissive) in sight on `target`, added to
+/// `seen`: a lamp is in sight where the pixel at the middle of one of its triangles shows the
+/// lamp's own colour (nothing nearer is drawn over it).
+void lamps_in_sight(const mesh_model& model, const mesh_placement& place,
+                    const paint_target& target, const render::rect& cut,
+                    std::vector<lamp_in_sight>& seen) {
+    for_lamps(model, place, cut,
+              [&](const std::array<std::uint8_t, 3>& colour, int cx, int cy, double size,
+                  const std::array<screen_point, 3>&) {
+                  // (Not seen if something else is drawn over the lamp there.)
+                  const auto* centre = pixel_at(target, cx, cy);
+                  bool shown = true;
+                  for (std::size_t ch = 0; ch < 3; ++ch)
+                      shown = shown && std::abs(int{centre[ch]} - int{colour[ch]}) <= 4;
+                  if (shown)
+                      seen.push_back({colour, cx, cy, size});
+              });
+}
+
+/// A soft glow about each lamp of `seen`: a few concentric discs of the lamp's colour, each
+/// blended over what is there by a little more than the one outside it. The discs' size is the
 /// triangle's own, so the glow is as many pixels as the lamp is, at whatever scale the picture is.
-void add_glows(const mesh_model& model, const mesh_placement& place, const paint_target& target,
+void lay_glows(std::span<const lamp_in_sight> seen, const paint_target& target,
                const render::rect& cut) {
     // (How much of the lamp's colour each ring takes in, in 256ths, outermost first, and how far
     // out each reaches in quarters of the lamp's size.)
     const auto& weight = render::glow_weight;
     const auto& reach = render::glow_reach;
-    for_lamps(
-        model, place, cut,
-        [&](const std::array<std::uint8_t, 3>& colour, int cx, int cy, double size,
-            const std::array<screen_point, 3>&) {
-            // (Not seen if something else is drawn over the lamp there.)
-            const auto* centre = pixel_at(target, cx, cy);
-            bool shown = true;
-            for (std::size_t ch = 0; ch < 3; ++ch)
-                shown = shown && std::abs(int{centre[ch]} - int{colour[ch]}) <= 4;
-            if (!shown)
-                return;
-            const int base = std::max(2, static_cast<int>(std::lround(size)));
-            for (std::size_t ring = 0; ring < weight.size(); ++ring) {
-                const int radius = std::max(1, base * reach[ring] / 4);
-                const int y0 = std::max(cut.y, cy - radius),
-                          y1 = std::min(cut.y + cut.h - 1, cy + radius);
-                const int x0 = std::max(cut.x, cx - radius),
-                          x1 = std::min(cut.x + cut.w - 1, cx + radius);
-                for (int py = y0; py <= y1; ++py)
-                    for (int px = x0; px <= x1; ++px) {
-                        if ((px - cx) * (px - cx) + (py - cy) * (py - cy) > radius * radius)
-                            continue;
-                        auto* to = pixel_at(target, px, py);
-                        for (std::size_t ch = 0; ch < 3; ++ch)
-                            to[ch] = static_cast<std::uint8_t>(
-                                to[ch] + (int{colour[ch]} - int{to[ch]}) * weight[ring] / 256);
-                        to[3] = 255;
-                    }
-            }
-        });
+    for (const auto& [colour, cx, cy, size] : seen) {
+        const int base = std::max(2, static_cast<int>(std::lround(size)));
+        for (std::size_t ring = 0; ring < weight.size(); ++ring) {
+            const int radius = std::max(1, base * reach[ring] / 4);
+            const int y0 = std::max(cut.y, cy - radius),
+                      y1 = std::min(cut.y + cut.h - 1, cy + radius);
+            const int x0 = std::max(cut.x, cx - radius),
+                      x1 = std::min(cut.x + cut.w - 1, cx + radius);
+            for (int py = y0; py <= y1; ++py)
+                for (int px = x0; px <= x1; ++px) {
+                    if ((px - cx) * (px - cx) + (py - cy) * (py - cy) > radius * radius)
+                        continue;
+                    auto* to = pixel_at(target, px, py);
+                    for (std::size_t ch = 0; ch < 3; ++ch)
+                        to[ch] = static_cast<std::uint8_t>(
+                            to[ch] + (int{colour[ch]} - int{to[ch]}) * weight[ring] / 256);
+                    to[3] = 255;
+                }
+        }
+    }
+}
+
+/// The glows of the lamps of `model` that are in sight (see `lamps_in_sight` and `lay_glows`).
+/// Which are in sight is read from the picture as the model left it, before any of its glows is
+/// laid on, as the GPU reads it: a glow over the middle of another lamp of the model does not hide
+/// that lamp.
+void add_glows(const mesh_model& model, const mesh_placement& place, const paint_target& target,
+               const render::rect& cut) {
+    std::vector<lamp_in_sight> seen;
+    lamps_in_sight(model, place, target, cut, seen);
+    lay_glows(seen, target, cut);
 }
 
 /// The original's renderer, for the objects that are original models.
@@ -453,10 +478,18 @@ private:
     paint_target target_{};
 };
 
-/// What the mesh `meshes` has for `object` covers in `view`, if it has one.
+/// The mesh drawn for `object`: the one it carries, else the one `meshes` has for its model (null:
+/// none).
+const mesh_model* mesh_of(const mesh_source& meshes, const draw_object& object) {
+    if (object.mesh)
+        return object.mesh;
+    return meshes ? meshes(object.model) : nullptr;
+}
+
+/// What the mesh drawn for `object` covers in `view`, if there is one.
 std::optional<seen_extent> extent_from(const mesh_source& meshes, const view3d& view,
                                        const draw_object& object) {
-    const mesh_model* model = meshes ? meshes(object.model) : nullptr;
+    const mesh_model* model = mesh_of(meshes, object);
     if (!model)
         return std::nullopt;
     // (The picture's size is only for the GPU's clip space, which is not used here.)
@@ -481,9 +514,13 @@ void lay_gpu_pass(render::gpu_surface& gpu, std::span<const render::gpu_draw> dr
         for (const auto& [model, place] : placed)
             paint_flat(*model, place, target, cut, depth);
     }
+    // (Which lamps are in sight is read before any glow is laid on, as the GPU reads it from the
+    // pass's colours.)
     const core::stage_scope glowing(core::stage::mesh_glows);
+    std::vector<lamp_in_sight> seen;
     for (const auto& [model, place] : placed)
-        add_glows(*model, place, target, cut);
+        lamps_in_sight(*model, place, target, cut, seen);
+    lay_glows(seen, target, cut);
 }
 
 /// The layer's own pixels as a target of `per_unit` pixels to a unit.
@@ -513,7 +550,7 @@ public:
     void draw(const draw_object& object) override {
         // (A mesh the game has for the model is drawn whether or not the original's shape is also
         // given: a catalogue's stand-in for a mesh is that shape.)
-        const mesh_model* model = meshes_ ? meshes_(object.model) : nullptr;
+        const mesh_model* model = mesh_of(meshes_, object);
         if (!model && object.original)
             return originals_.draw(object);
         if (!model || !target_.rgba || target_.width <= 0 || target_.height <= 0)
@@ -615,7 +652,7 @@ public:
     }
 
     void draw(const draw_object& object) override {
-        const mesh_model* model = meshes_ ? meshes_(object.model) : nullptr;
+        const mesh_model* model = mesh_of(meshes_, object);
         if (!model && object.original)
             return originals_.draw(object);
         if (!model || !target_.rgba || target_.width <= 0 || target_.height <= 0)

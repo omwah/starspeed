@@ -872,6 +872,25 @@ void screen::draw_glows(render::renderer& r, int eye, const space3d::view_window
     }
 }
 
+const present::mesh_model* screen::burn_of(int level, int phase, const content::palette& palette) {
+    const auto& glows = assets_.scene->setup().glows;
+    std::vector<std::array<std::uint8_t, 3>> colours;
+    colours.reserve(glows.size());
+    for (const auto& g : glows) {
+        const auto& c = palette.colors[static_cast<std::size_t>(g.colour & 0xFF)];
+        colours.push_back({c.r, c.g, c.b});
+    }
+    auto& made = burns_[{level, phase}];
+    if (!made.mesh)
+        made.mesh = std::make_unique<present::mesh_model>();
+    else if (made.colours == colours)
+        return made.mesh.get();
+    // (Made again in its place: a painter that drew it before sees that it changed.)
+    *made.mesh = screens::drive_burn(glows, level, phase, colours);
+    made.colours = std::move(colours);
+    return made.mesh.get();
+}
+
 std::shared_ptr<const combat::ship_model> screen::ship_of(const cockpit_record& cockpit) {
     const auto which = static_cast<std::size_t>(cockpit.new_ship ? 1 : 0);
     if (!std::exchange(ships_asked_[which], true) && assets_.cockpit.ship)
@@ -1334,9 +1353,39 @@ void screen::draw(ui::screen_context& ctx) {
             target.per_unit = per_unit;
             target.layer = &mesh_layer_;
         }
+        // The drive's burns, each drawn with its body, in its place and turned as it is, as a
+        // mesh in the same pass: the bodies nearer than a burn hide it, the body's own hull among
+        // them. (Not the body looked out of: its burn is behind the eye.)
+        screens::wide_view_painter::body_drawn burns;
+        if (layered && !scene.setup().glows.empty()) {
+            const bool inside = scene.cockpit_body() >= 0;
+            const int phase = screens::drive_burn_phase(scene.shown_tick());
+            const auto& palette = r.palette();
+            burns = [this, &scene, &palette, phase, inside, from](const screens::seen_wide& item,
+                                                                  const present::draw_object& drawn,
+                                                                  present::model_painter& painter) {
+                const int slot = item.index;
+                const int level = scene.glow_of(slot);
+                // (A body blown up burns no more.)
+                if (level <= 0 || item.how == screens::seen_object::as::explosion ||
+                    !scene.bodies().shown(slot) || (inside && slot == from))
+                    return;
+                const auto* mesh = burn_of(level, phase, palette);
+                if (!mesh)
+                    return;
+                auto burn = drawn;
+                burn.mesh = mesh;
+                burn.original = nullptr;
+                burn.animation = {};
+                burn.lit = false;
+                burn.plain = false;
+                burn.light = space3d::vec3{0, 0, 0}; // (unlit: the flame's own colours)
+                painter.draw(burn);
+            };
+        }
         view_.draw_objects(fight, from, view3d, target,
                            {seen.seen, seen.beams, seen.ray ? &*seen.ray : nullptr, seen.glare},
-                           window, 0, false);
+                           window, 0, false, burns ? &burns : nullptr);
         // The target turning in the panel's display.
         if (panel && !readings->target.empty())
             if (const int shown = scene.bodies().slot_of(readings->target);
@@ -1373,7 +1422,8 @@ void screen::draw(ui::screen_context& ctx) {
         bursts_.draw(r, {eye_at.x, eye_at.y, eye_at.z}, camera, window, l.square_models);
         if (blows_shown())
             blows_.draw_flash(r, {eye_at.x, eye_at.y, eye_at.z}, camera, window, l.square_models);
-        draw_glows(r, from, window);
+        if (!layered)
+            draw_glows(r, from, window);
         if (looked_out && eye == marked_ && blows_shown())
             blows_.draw_window(r, window);
     }

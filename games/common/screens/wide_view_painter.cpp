@@ -122,8 +122,8 @@ void wide_view_painter::draw_objects(const combat::wide_fight& fight, int eye,
                                      const present::view3d& view,
                                      const present::paint_target& target,
                                      const wide_look_drawn& seen,
-                                     const space3d::view_window& window, int held_back,
-                                     bool plain) {
+                                     const space3d::view_window& window, int held_back, bool plain,
+                                     const body_drawn* after) {
     drawn_things_.assign(seen.seen.begin(), seen.seen.end());
     painter_->begin(view, target);
     const auto camera = fight.view_projection(eye);
@@ -180,6 +180,8 @@ void wide_view_painter::draw_objects(const combat::wide_fight& fight, int eye,
         model.animation = animation;
         model.lit = item.lit, model.plain = plain;
         painter_->draw(model);
+        if (after && *after)
+            (*after)(item, model, *painter_);
     }
     painter_->end();
     // The beams go over everything in view, and a ray on what is flown over them.
