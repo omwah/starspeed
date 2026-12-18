@@ -50,7 +50,7 @@ bool same(const present::mesh_model& a, const present::mesh_model& b) {
 
 TEST(drive_burn, each_flame_lies_behind_its_glow_and_about_it) {
     const auto m = screens::drive_burn(glows, 100, 0, cyan);
-    // (Four bands of each flame: the throat and the band out of the bell are lamps.)
+    // (Six bands of each flame: the throat and the band out of the bell are lamps.)
     ASSERT_EQ(m.parts.size(), 12u);
     std::size_t lamps = 0;
     for (const auto& part : m.parts) {
