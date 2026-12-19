@@ -40,6 +40,23 @@ struct mod_calls {
     int object = LUA_NOREF;
 };
 
+/// The text at `index` of `l` (a string), refused before it is copied where it is longer than a
+/// text may be: of 1 (or, where `empty` may be, 0) to the ceiling of letters and bytes. `what`
+/// names it in the error.
+std::string text_at(lua_State* l, int index, const char* call, const std::string& what,
+                    bool empty = false) {
+    std::size_t size = 0;
+    const char* const text =
+        lua_type(l, index) == LUA_TSTRING ? lua_tolstring(l, index, &size) : nullptr;
+    if (!text)
+        luaL_error(l, "%s: %s must be words", call, what.c_str());
+    if ((size == 0 && !empty) || size > static_cast<std::size_t>(room::ceilings::text_bytes) ||
+        !room::letters_within(std::string_view(text, size), room::ceilings::letters))
+        luaL_error(l, "%s: %s must be %s to %s (a technical ceiling)", call, what.c_str(),
+                   empty ? "0" : "1", room::text_ceiling().c_str());
+    return std::string(text, size);
+}
+
 constexpr const char* no_game_random =
     "no random number of the game's is drawn in a room: r.random gives the room's own";
 
@@ -672,13 +689,7 @@ void give_calls(const std::shared_ptr<lua_rooms>& state, lua_mod& mod) {
             d->rename(slot, std::nullopt);
             return 0;
         }
-        std::size_t size = 0;
-        const char* const text = luaL_checklstring(l, 2, &size);
-        if (size == 0 ||
-            !room::letters_within(std::string_view(text, size), room::ceilings::letters))
-            return luaL_error(l, "%s: a name is 1 to %d letters (nil: none, not pointed at)", call,
-                              room::ceilings::letters);
-        d->rename(slot, std::string(text, size));
+        d->rename(slot, text_at(l, 2, call, "a name (nil: none, not pointed at)"));
         return 0;
     });
     method("name", [object_at](lua_State* l) {
@@ -783,13 +794,10 @@ void give_calls(const std::shared_ptr<lua_rooms>& state, lua_mod& mod) {
         luaL_checktype(l, 1, LUA_TTABLE);
         only_keys(l, 1, {"text", "x", "y", "colour", "align", "ticks"}, call);
         room::caption c;
-        const auto text = string_field(l, 1, "text", call);
-        if (!text)
+        if (field(l, 1, "text") == LUA_TNIL)
             return luaL_error(l, "%s: 'text' is needed", call);
-        if (!room::letters_within(*text, room::ceilings::letters))
-            return luaL_error(l, "%s: 'text' has more than %d letters", call,
-                              room::ceilings::letters);
-        c.text = *text;
+        c.text = text_at(l, -1, call, "'text'", true);
+        lua_pop(l, 1);
         c.x = static_cast<int>(whole_field(l, 1, "x", -65536, 65536, call).value_or(0));
         c.y = static_cast<int>(whole_field(l, 1, "y", -65536, 65536, call).value_or(0));
         c.colour = static_cast<int>(whole_field(l, 1, "colour", 0, 255, call).value_or(255));
@@ -907,15 +915,14 @@ void give_calls(const std::shared_ptr<lua_rooms>& state, lua_mod& mod) {
     // The words of a call's `text` (needed) or `words` key: 1 to the ceiling of letters.
     const auto words_of = [](lua_State* l, int index, const char* key, const char* call,
                              bool needed) -> std::optional<std::string> {
-        const auto text = string_field(l, index, key, call);
-        if (!text) {
+        if (field(l, index, key) == LUA_TNIL) {
+            lua_pop(l, 1);
             if (needed)
                 luaL_error(l, "%s: '%s' is needed", call, key);
             return std::nullopt;
         }
-        if (!room::letters_within(*text, room::ceilings::letters))
-            luaL_error(l, "%s: '%s' has more than %d letters (a technical ceiling)", call, key,
-                       room::ceilings::letters);
+        auto text = text_at(l, -1, call, std::string("'") + key + "'");
+        lua_pop(l, 1);
         return text;
     };
     // A line of words from the table at `index`, with the keys `say` and `say_background` take
@@ -1042,6 +1049,7 @@ void give_calls(const std::shared_ptr<lua_rooms>& state, lua_mod& mod) {
         if (field(l, 1, "answers") != LUA_TTABLE || lua_rawlen(l, -1) < 1)
             return luaL_error(l, "%s: 'answers' must be a list of one or more answers", call);
         const auto count = lua_rawlen(l, -1);
+        std::size_t answer_bytes = 0;
         if (count > static_cast<lua_Unsigned>(room::ceilings::answers))
             return luaL_error(l, "%s: more than %d answers (a technical ceiling)", call,
                               room::ceilings::answers);
@@ -1050,12 +1058,7 @@ void give_calls(const std::shared_ptr<lua_rooms>& state, lua_mod& mod) {
             std::string text;
             bool shown = true;
             if (lua_type(l, -1) == LUA_TSTRING) {
-                text = lua_tostring(l, -1);
-                if (!room::letters_within(text, room::ceilings::letters))
-                    return luaL_error(l,
-                                      "%s: answer %d has more than %d letters (a technical "
-                                      "ceiling)",
-                                      call, static_cast<int>(i), room::ceilings::letters);
+                text = text_at(l, -1, call, "answer " + std::to_string(i));
             } else if (lua_istable(l, -1)) {
                 only_keys(l, -1, {"text", "shown"}, call);
                 text = *words_of(l, -1, "text", call, true);
@@ -1065,6 +1068,14 @@ void give_calls(const std::shared_ptr<lua_rooms>& state, lua_mod& mod) {
                                   static_cast<int>(i));
             }
             lua_pop(l, 1);
+            // (All the answers together are held to a ceiling of their own, counted as they are
+            // read: a choice of many long answers is refused before it is all copied.)
+            answer_bytes += text.size();
+            if (answer_bytes > room::ceilings::answer_bytes)
+                return luaL_error(l,
+                                  "%s: the answers come to more than %d bytes all told (a "
+                                  "technical ceiling)",
+                                  call, static_cast<int>(room::ceilings::answer_bytes));
             if (shown) {
                 up.answers.push_back(std::move(text));
                 up.numbers.push_back(static_cast<int>(i));

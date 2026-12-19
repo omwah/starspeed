@@ -99,6 +99,11 @@ public:
                                     const choice_up& up) const;
     /// The answer chosen in the strip (from 0).
     int strip_chosen() const { return strip_.selected(); }
+    /// The page the words of that number show (from 0; for tests).
+    int words_page(std::int64_t id) const {
+        const auto at = pages_.find(id);
+        return at == pages_.end() ? 0 : at->second.page();
+    }
 
 private:
     ui::screen_action finish(ui::screen_context& ctx);
@@ -136,6 +141,16 @@ private:
     audio::cue_player* sound_ = nullptr;
     std::optional<content::palette> found_palette_;
     std::map<std::int64_t, ui::words_box> pages_; ///< the page each line of words shows
+    /// A line of words as measured and wrapped, once: its box's look (but its place), its size,
+    /// its lines and its pages.
+    struct shaped {
+        ui::words_box_look look;
+        int w = 1, h = 1, pages = 1;
+        std::vector<std::string> lines;
+    };
+    mutable std::map<std::int64_t, shaped> shapes_;
+    const shaped& shape_of(const render::renderer& r, const content::font& font,
+                           const ui::theme& colours, const line& said) const;
     ui::answer_list strip_;
     int strip_shown_ = 0; ///< the serial of the choice whose answers are in the strip
     std::map<std::string, std::shared_ptr<const content::font>, std::less<>> fonts_;

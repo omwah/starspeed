@@ -6,10 +6,12 @@
 #include "render/indexed_renderer.h"
 
 #include <algorithm>
+#include <chrono>
 #include <fstream>
 #include <functional>
 #include <gtest/gtest.h>
 #include <memory>
+#include <random>
 #include <sstream>
 #include <string>
 #include <utility>
@@ -69,6 +71,85 @@ TEST(wrap_text, splits_words_wider_than_the_line) {
     // 10 letters = 50 px in a 20 px line: pieces of four letters.
     EXPECT_EQ(wrap_text(r, font, "ABCDEFGHIJ", 20),
               (std::vector<std::string>{"ABCD", "EFGH", "IJ"}));
+}
+
+namespace {
+
+/// The splitting of a word wider than the line as it was first written, a piece at a time with
+/// every start measured afresh: the faster one must give the same lines.
+std::vector<std::string> wrap_as_first_written(const render::renderer& r, const content::font& font,
+                                               std::string_view text, int max_width) {
+    std::vector<std::string> lines;
+    std::string line;
+    auto width_of = [&](const std::string& s) { return r.text_width(font, s); };
+    std::size_t i = 0;
+    while (i < text.size()) {
+        if (text[i] == '\n') {
+            lines.push_back(line);
+            line.clear();
+            ++i;
+            continue;
+        }
+        if (text[i] == ' ') {
+            ++i;
+            continue;
+        }
+        std::size_t j = i;
+        while (j < text.size() && text[j] != ' ' && text[j] != '\n')
+            ++j;
+        std::string word(text.substr(i, j - i));
+        i = j;
+        const std::string candidate = line.empty() ? word : line + " " + word;
+        if (width_of(candidate) <= max_width) {
+            line = candidate;
+            continue;
+        }
+        if (!line.empty()) {
+            lines.push_back(line);
+            line.clear();
+        }
+        while (!word.empty() && width_of(word) > max_width) {
+            std::size_t cut = 1;
+            while (cut < word.size() && width_of(word.substr(0, cut + 1)) <= max_width)
+                ++cut;
+            lines.push_back(word.substr(0, cut));
+            word.erase(0, cut);
+        }
+        line = word;
+    }
+    if (!line.empty() || lines.empty())
+        lines.push_back(line);
+    return lines;
+}
+
+} // namespace
+
+TEST(wrap_text, splits_long_words_as_it_always_has_and_in_about_their_length) {
+    render::indexed_renderer r;
+    // (Letters of widths 1 to 9 pixels, a font three pixels to a unit, and colour codes that take
+    // no room: every way a start's width is rounded.)
+    content::font font = make_font();
+    font.fixed_width = 0;
+    font.detail = 3;
+    for (int c = 0; c < 26; ++c)
+        font.widths.push_back(c % 9);
+    std::mt19937 random(7);
+    const std::string letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ  \n\x81";
+    for (int round = 0; round < 3000; ++round) {
+        std::string text(random() % 60, ' ');
+        for (auto& c : text)
+            c = letters[random() % letters.size()];
+        const int width = static_cast<int>(random() % 30);
+        EXPECT_EQ(wrap_text(r, font, text, width), wrap_as_first_written(r, font, text, width))
+            << "\"" << text << "\" in " << width;
+    }
+    // A word of a million letters in a line of one: a piece a letter, soon.
+    const std::string long_word(1000000, 'B');
+    const auto start = std::chrono::steady_clock::now();
+    const auto lines = wrap_text(r, make_font(), long_word, 1);
+    EXPECT_EQ(lines.size(), long_word.size());
+    EXPECT_LT(std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count(),
+              20.0);
 }
 
 TEST(menu, moves_selects_and_goes_back) {

@@ -14,6 +14,7 @@
 #include "input/recording.h"
 #include "temp_root.h"
 
+#include <chrono>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
@@ -490,4 +491,258 @@ TEST(room_speech, the_display_settings_offer_talks_as_menus_only_in_a_game_with_
         ASSERT_TRUE(long_ebb_tests::press(walk, "key:return"));
         EXPECT_TRUE(run.preferences->values().video.talks_as_menus);
     }
+}
+
+// ---- what a script may not hold the room to ----------------------------------------------------
+
+TEST(room_speech, a_text_is_held_to_its_bytes_as_well_as_its_letters) {
+    // (Bytes that begin no letter: one letter and ten million of them is no text of one letter.)
+    EXPECT_FALSE(room::letters_within("x" + std::string(10'000'000, '\x80'), 4000));
+    std::string four;
+    for (int i = 0; i < 4000; ++i)
+        four += "\xF0\x9F\x98\x80"; // (a letter of four bytes)
+    EXPECT_TRUE(room::letters_within(four, 4000));
+    EXPECT_FALSE(room::letters_within(four + "\x80", 4000));
+    EXPECT_EQ(room::text_ceiling(), "4000 letters (and 16000 bytes)");
+    // All the words said up at once, and a choice's answers all together: 1 MiB each.
+    auto d = director_with_speaker();
+    room::line said;
+    said.at = std::pair{0, 0};
+    said.text = std::string(16000, 'x');
+    int made = 0;
+    while (d->say(said))
+        ++made;
+    EXPECT_EQ(made, static_cast<int>(room::ceilings::said_bytes / 16000));
+    const auto past = d->say(said);
+    ASSERT_FALSE(past);
+    EXPECT_NE(past.error().message.find("more than 1048576 bytes all told (a technical ceiling)"),
+              std::string::npos)
+        << past.error().message;
+    d->unsay_all();
+    EXPECT_TRUE(d->say(said)) << "the words gone, their bytes are free again";
+    room::choice_up up;
+    up.answers.assign(70, std::string(16000, 'y'));
+    for (int i = 1; i <= 70; ++i)
+        up.numbers.push_back(i);
+    up.fallback = 1;
+    EXPECT_FALSE(d->put_choice(up, std::nullopt));
+    up.answers.resize(60);
+    up.numbers.resize(60);
+    EXPECT_TRUE(d->put_choice(up, std::nullopt));
+}
+
+TEST(room_speech, a_scripts_choice_is_told_by_its_number_among_the_scripts_not_the_talks) {
+    auto d = director_with_speaker();
+    room::choice_up offers;
+    offers.answers = {"Go on"};
+    offers.numbers = {1};
+    offers.talk = true;
+    ASSERT_TRUE(d->put_choice(offers, std::nullopt));
+    d->answer(1);
+    room::choice_up asked;
+    asked.answers = {"Yes.", "No."};
+    asked.numbers = {1, 2};
+    asked.fallback = 2;
+    ASSERT_TRUE(d->put_choice(asked, std::nullopt));
+    d->answer(2);
+    EXPECT_EQ(d->take_answers_told(), (std::vector<std::pair<std::string, int>>{{"1", 2}}));
+}
+
+namespace {
+
+/// A copy of small-trade whose wheel's room function runs `body` first, registered with
+/// `options` (with a comma after it, or empty), and whose rules' plate runs `click`.
+fs::path script_copy(const std::string& name, const std::string& options, const std::string& body,
+                     const std::string& click = "") {
+    const fs::path dir = test_files::temp_root() / ("room_speech_script_" + name) / "small-trade";
+    fs::remove_all(dir);
+    fs::create_directories(dir.parent_path());
+    fs::copy(example, dir, fs::copy_options::recursive);
+    auto script = text_of(dir / "scripts/wheel.lua");
+    const std::string opening = "ss.room(\"lamp_wheel\", function(r, args)";
+    const auto at = script.find(opening);
+    EXPECT_NE(at, std::string::npos);
+    script.replace(at, opening.size(),
+                   "ss.room(\"lamp_wheel\", " + options + " function(r, args)\n" + body + "\n");
+    if (!click.empty()) {
+        const std::string rules = "  function rules:on_click()\n";
+        const auto r = script.find(rules);
+        EXPECT_NE(r, std::string::npos);
+        script.insert(r + rules.size(), click + "\n    do return end\n");
+    }
+    std::ofstream(dir / "scripts/wheel.lua", std::ios::binary) << script;
+    return dir;
+}
+
+} // namespace
+
+TEST(room_speech, a_long_text_is_refused_naming_its_ceiling_before_it_is_copied) {
+    for (const auto& [call, says] : std::vector<std::pair<std::string, std::string>>{
+             {"r.say({at = {1, 1}, text = big})", "r.say: 'text' must be 1 to 4000 letters"},
+             {"r.say({at = {1, 1}, text = ''})", "r.say: 'text' must be 1 to 4000 letters"},
+             {"r.say_background({at = {1, 1}, text = 'x', speaker = big})",
+              "r.say_background: 'speaker' must be 1 to"},
+             {"r.caption({text = big})", "r.caption: 'text' must be 0 to 4000 letters"},
+             {"r.object('wheel'):set_name(big)", "o:set_name: a name (nil: none, not pointed at) "
+                                                 "must be 1 to"},
+             {"r.choice({answers = {'a', big}, default = 1})", "r.choice: answer 2 must be 1 to"},
+             {"r.choice({answers = {''}, default = 1})", "r.choice: answer 1 must be 1 to"},
+             {"r.choice({answers = {{text = big}}, default = 1})", "r.choice: 'text' must be 1 to"},
+             {"r.choice({answers = {'a'}, default = 1, words = big, at = {1, 1}})",
+              "r.choice: 'words' must be 1 to"},
+             {"local a = {} for i = 1, 100 do a[i] = string.rep('\\240\\159\\152\\128', 4000) end "
+              "r.choice({answers = a, default = 1})",
+              "r.choice: the answers come to more than 1048576 bytes all told (a technical "
+              "ceiling)"}}) {
+        const auto pack =
+            script_copy("refused", "",
+                        "local big = 'x' .. string.rep('\\128', 20000000)\n"
+                        "local ok, why = pcall(function() " +
+                            call +
+                            " end)\n"
+                            "r.caption({text = tostring(why):sub(1, 300), x = 0, y = 0})\n"
+                            "big = nil");
+        speech_run w("refused", pack, "talk.input", 140);
+        ASSERT_TRUE(w.walk);
+        auto* const room = w.enter();
+        ASSERT_NE(room, nullptr) << call << ": " << w.failure;
+        ASSERT_FALSE(room->room().captions().empty()) << call;
+        // (The first caption, the script's own tokens' after it.)
+        const auto& told = room->room().captions().front().text;
+        EXPECT_NE(told.find(says), std::string::npos) << call << ": " << told;
+        EXPECT_LE(told.size(), 300u);
+    }
+}
+
+TEST(room_speech, many_long_words_are_measured_once_and_drawn_in_bounded_time) {
+    // (Nearly a mebibyte of words: 1000 lines of 1000 letters, and a dozen of 4000 letters with
+    // no space in a box one unit wide.)
+    const auto pack = script_copy(
+        "draw", "",
+        "for i = 1, 1000 do r.say_background({at = {i % 600, 100}, text = string.rep('ab ', 333) "
+        ".. 'x'}) end\n"
+        "for i = 1, 12 do r.say_background({at = {100, 100}, text = string.rep('x', 4000), "
+        "box = {w = 1}}) end");
+    speech_run w("draw", pack, "talk.input", 140);
+    ASSERT_TRUE(w.walk);
+    auto* const room = w.enter();
+    ASSERT_NE(room, nullptr) << w.failure;
+    ASSERT_EQ(room->room().lines().size(), 1012u) << w.failure;
+    const auto first = std::chrono::steady_clock::now();
+    w.run.session->draw();
+    const double measured =
+        std::chrono::duration<double>(std::chrono::steady_clock::now() - first).count();
+    const auto again = std::chrono::steady_clock::now();
+    for (int i = 0; i < 3; ++i)
+        w.run.session->draw();
+    const double drawn =
+        std::chrono::duration<double>(std::chrono::steady_clock::now() - again).count();
+    EXPECT_LT(measured, 60.0);
+    EXPECT_LT(drawn, measured * 3) << "the words are not wrapped again at each picture";
+    // A box's own height or width never takes it out of the room.
+    const auto pack_high = script_copy(
+        "high", "", "r.say_background({at = {600, 350}, text = 'x', box = {w = 4000, h = 4000}})");
+    speech_run h("high", pack_high, "talk.input", 140);
+    auto* const high = h.enter();
+    ASSERT_NE(high, nullptr) << h.failure;
+    ASSERT_EQ(high->room().lines().size(), 1u);
+    const auto look = high->speech_look(h.run.session->renderer(), h.run.session->font(), {},
+                                        high->room().lines()[0]);
+    EXPECT_GE(look.area.x, 0);
+    EXPECT_GE(look.area.y, 0);
+    EXPECT_LE(look.area.x + look.area.w, 640);
+    EXPECT_LE(look.area.y + look.area.h, 360);
+}
+
+TEST(room_speech, pages_are_turned_and_held_as_the_room_runs_not_as_it_is_drawn) {
+    const auto pack = script_copy(
+        "pages", "", "r.say({at = {300, 200}, text = string.rep('words ', 120), ticks = 100000})");
+    speech_run w("pages", pack, "talk.input", 140);
+    auto* const room = w.enter();
+    ASSERT_NE(room, nullptr) << w.failure;
+    ASSERT_EQ(room->room().lines().size(), 1u);
+    const auto id = room->room().lines()[0].id;
+    for (int i = 0; i < 40; ++i)
+        ASSERT_TRUE(long_ebb_tests::press(*w.walk, "key:right"));
+    const int last = room->words_page(id);
+    EXPECT_GT(last, 0);
+    ASSERT_TRUE(long_ebb_tests::press(*w.walk, "key:left"));
+    EXPECT_EQ(room->words_page(id), last - 1) << "held at the last page, one back is one back";
+}
+
+TEST(room_speech, leaving_a_room_in_the_middle_of_its_talk_ends_the_talk) {
+    const auto pack = talking_copy("leave");
+    {
+        auto script = text_of(pack / "scripts/wheel.lua");
+        script += "\nss.on(\"talk_left\", function(e) ss.vars.add(\"left\", 1) end)\n"
+                  "ss.on(\"talk_closed\", function(e) ss.vars.add(\"closed\", 1) end)\n";
+        std::ofstream(pack / "scripts/wheel.lua", std::ios::binary) << script;
+    }
+    speech_run w("leave", pack, "talk.input", 140);
+    auto* const room = w.enter();
+    ASSERT_NE(room, nullptr);
+    w.point(235, 135);
+    w.click();
+    ASSERT_NE(talk_in(*room), nullptr);
+    auto* const vars = w.run.game->mod_variables();
+    ASSERT_NE(vars, nullptr);
+    ASSERT_TRUE(long_ebb_tests::press(*w.walk, "key:escape"));
+    EXPECT_EQ(w.walk->screen_name(), "system_view");
+    EXPECT_EQ((*vars)["mod.small-trade.left"], 1);
+    EXPECT_EQ((*vars)["mod.small-trade.closed"], 1) << "the talk ended as a talk does";
+}
+
+TEST(room_speech, nothing_is_saved_while_a_room_is_in_the_stack) {
+    const auto pack = talking_copy("saves");
+    std::ofstream(pack / "rules/saving.json", std::ios::binary)
+        << R"({"checkpoints": ["chart", "system_view", "talk", "trade"]})";
+    speech_run w("saves", pack, "talk.input", 140);
+    ASSERT_TRUE(w.walk);
+    EXPECT_TRUE(w.run.game->may_save_on("trade"));
+    auto* const room = w.enter();
+    ASSERT_NE(room, nullptr);
+    // (The talk shown in the room opens the trade page over it: no save is taken there.)
+    w.point(235, 135);
+    w.click();
+    ASSERT_TRUE(long_ebb_tests::press(*w.walk, "key:return"));
+    const auto offers = talk_in(*room)->offers();
+    for (int i = 0; i < static_cast<int>(offers.size()) - 2; ++i)
+        ASSERT_TRUE(long_ebb_tests::press(*w.walk, "key:down"));
+    ASSERT_TRUE(long_ebb_tests::press(*w.walk, "key:return"));
+    ASSERT_EQ(w.walk->screen_name(), "trade");
+    EXPECT_FALSE(w.run.game->may_save_on("trade"));
+    ASSERT_TRUE(long_ebb_tests::press_with(*w.walk, "key:left_alt", "key:g"));
+    EXPECT_EQ(w.walk->screen_name(), "trade") << "no save dialog";
+    ASSERT_TRUE(long_ebb_tests::press(*w.walk, "key:escape"));
+    ASSERT_TRUE(long_ebb_tests::press(*w.walk, "key:escape"));
+    ASSERT_EQ(w.walk->screen_name(), "system_view");
+    EXPECT_TRUE(w.run.game->may_save_on("system_view")) << "the room gone, saves come back";
+}
+
+TEST(room_speech, a_talk_shown_over_a_room_on_its_own_page_enters_no_room) {
+    const auto pack = talking_copy("nest");
+    speech_run w("nest", pack, "talk.input", 140, true);
+    auto* const room = w.enter();
+    ASSERT_NE(room, nullptr);
+    w.point(235, 135);
+    w.click();
+    ASSERT_EQ(w.walk->screen_name(), "talk");
+    // (Go on, then the line that would enter the lamp wheel.)
+    for (int round = 0; round < 2 && w.walk->screen_name() == "talk"; ++round) {
+        auto* const page =
+            dynamic_cast<screens::conversation_screen*>(w.run.session->screens().top());
+        ASSERT_NE(page, nullptr);
+        std::size_t pick = 0;
+        const auto offers = page->offers();
+        for (std::size_t i = 0; i < offers.size(); ++i)
+            if (offers[i].find("wheel") != std::string::npos)
+                pick = i;
+        page->pick(pick);
+        ASSERT_TRUE(w.walk->run_ticks(20));
+    }
+    int rooms = 0;
+    for (std::size_t i = 0; i < w.run.session->screens().size(); ++i)
+        rooms += dynamic_cast<room::screen*>(w.run.session->screens().at(i)) != nullptr;
+    EXPECT_EQ(rooms, 1);
+    EXPECT_EQ(w.walk->screen_name(), "talk");
 }

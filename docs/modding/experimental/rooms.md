@@ -3,8 +3,10 @@
 Experimental: a later version may change any of this. A mod that uses it says `experimental = true` in its
 `mod.toml` (a pack's own script always does). A pack with rooms says `format = 4` in its `game.toml`
 ([pack formats](packs.md#which-starspeed-a-pack-needs)); the words, choices and talks of rooms came later under the same
-format: they are a script's calls and options, which a starspeed from before them refuses as they are called (an
-error that ends the room), and the names of two boxes, which it leaves alone.
+format: they are a script's calls, options and an event, and the names of two boxes. A starspeed from before them
+switches the script off as it loads where its main chunk uses them (a room's `talks` in `starspeed.room`'s options,
+`on("room_choice", ...)`), saying so in its log; otherwise it refuses the calls as they are made (an error that ends
+the room); it leaves the boxes alone.
 
 A room is a picture the player points into: a backdrop, and objects over it that a script runs. An object is a
 [sprite](sprites.md) at a place, played in named states (a lamp wheel idle, spinning, paying out), or a hotspot, an
@@ -259,10 +261,12 @@ with words that say to write `r.wait`.
 | `r.say{text, by, at, speaker, ticks, tag, colour, box}` | puts `text` in a box over the object `by` (its handle or its id), or over the place `at = {x, y}` of the room: one of the two is needed. The words stay `ticks` ticks (by default 70, and 4 for each letter that is not a space, at most 1400), and the function waits for them to go: it gives back `true` where the player skipped them with the speech-skip key, `false` where they ran their time. Meanwhile the object plays its sprite's tag `tag` (by default `talk`, where its sprite has one; `false`: none) for as long as its letters take (the same count), and then its state's tag again, from its start (where the script has put it in a state or played a tag meanwhile, it is left as it is). `speaker`, a name over the words; `colour`, the words' palette entry; `box`, a box's keys over the room's (below) |
 | `r.say_background{text, by, at, speaker, ticks, colour, box}` | the same, and the function goes on at once: the words stay their time (the speech-skip key does not end them) and the object does not talk. It gives back their number. An `on_frame` or an `on_leave` may say words so |
 | `r.unsay(number)`, `r.unsay()` | takes those words away (a function waiting on them goes on, as if they had run their time), or all of them |
-| `r.choice{answers, default, timeout, name, words, by, at, speaker, box}` | puts the answers up in the strip at the bottom of the room and waits for one: it gives back the answer's number in the list (from 1). `answers`, a list of words, or of `{text = ..., shown = true or false}` (an answer not shown is not offered: the numbers are still the list's); `default`, needed, the number of an answer that is shown: chosen as the choice comes up, taken by its `timeout` (ticks; 0, the default: none) and, in a room registered with `leave = "script"`, by the leave key; `name`, the choice's name in `room_choice` (as `id`s are named; none: its number in the room); `words`, a question said while the choice is up (with `by`, `at` and `speaker` as for `r.say`, the object talking as its letters take), taken away with it; `box`, the keys of an answers box over the strip |
+| `r.choice{answers, default, timeout, name, words, by, at, speaker, box}` | puts the answers up in the strip at the bottom of the room and waits for one: it gives back the answer's number in the list (from 1). `answers`, a list of words, or of `{text = ..., shown = true or false}` (an answer not shown is not offered: the numbers are still the list's); `default`, needed, the number of an answer that is shown: chosen as the choice comes up, taken by its `timeout` (ticks; 0, the default: none) and, in a room registered with `leave = "script"`, by the leave key; `name`, the choice's name in `room_choice` (as `id`s are named; none: its number among the choices the room's script has put up, from 1; a talk's offers are not counted); `words`, a question said while the choice is up (with `by`, `at` and `speaker` as for `r.say`, the object talking as its letters take), taken away with it; `box`, the keys of an answers box over the strip |
 
 New words of an object take the place of the words it says. The words, the answers and the question are text the
-script builds as it likes: `("%d tokens left"):format(n)`. `r.say` and `r.choice` wait, so they are for a thread (the
+script builds as it likes: `("%d tokens left"):format(n)`, of 1 to 4000 letters and 16000 bytes each (an empty one,
+or a longer one, is refused before it is copied, with an error naming the call and the ceiling); all the words said
+up at once come to 1 MiB at the most, and so do a choice's answers. `r.say` and `r.choice` wait, so they are for a thread (the
 room's function, an `on_click` or what `r.thread` starts), not for an `on_frame` or an `on_leave`; `r.choice` and
 `r.talk` are for a thread that blocks (the room's function or an `on_click`): a thread that blocks nothing cannot put
 up a choice the player must answer.
@@ -270,7 +274,9 @@ up a choice the player must answer.
 **The speech-skip key** is the act key (a click, Return, Space or a pad's South, `room.act`): while a handler that
 blocks runs, it ends the words that the thread blocking waits on (`r.say`'s), and only those. Words a thread that
 blocks nothing waits on, words in the background and a question run their time. While words have more than one page
-(more than four lines), Left and Right turn their pages.
+(more than four lines), Left and Right turn their pages while a handler blocks; while none does, Left and Right go
+through the room's objects, and words in the background show their first page only: keep such words to four lines,
+or say them from a handler that blocks.
 
 **At a choice** the strip takes the keys: the pointer over an answer chooses it and a click takes it, the wheel goes
 three answers a notch, Up and Down, Tab (with Shift: back) and a pad's shoulders go through them (Tab and the
@@ -326,8 +332,9 @@ room's script goes on as the room comes back.
 
 A room opens no talk over another: `r.talk` in a room entered from a talk (as small-trade's lamp wheel is, by Pell's
 action `room:lamp_wheel`) ends the room with an error that says so; enter such a room by `starspeed.room_open` instead.
-Likewise a talk shown in a room enters no room (the error stream says so, and the talk goes on). A room's talk is no
-place to save from, as the room is not. `r.talk` raises an error for a talk the room was not registered with or an
+Likewise a talk a room shows, in the room or on its own page, enters no room (the error stream says so, and the talk
+goes on): rooms do not nest. Nothing is saved while a room is in the stack, from the room, its talk or a page either
+opens over it (the trade page): the save key is answered as on any screen that is no place to save. `r.talk` raises an error for a talk the room was not registered with or an
 object it has not; a species with no conversation in the cluster ends the room with an error.
 
 ## Pointing, keys and a pad
@@ -348,8 +355,8 @@ anything. The actions can be changed in the settings file
 ## Leaving and errors
 
 The room is left by the leave key, by `r.leave`, or by an error. Left by the player or by `r.leave`, every thread of
-the room's is dropped where it waits, a talk shown in it is dropped where it is (as a talk left before its end:
-`talk_left`), and `on_leave` runs once. What a handler wrote before was written to the game at
+the room's is dropped where it waits, a talk shown in it ends where it is (it tells `talk_left`, then ends as a talk
+does: the species met, its standings held, `talk_closed`), and `on_leave` runs once. What a handler wrote before was written to the game at
 once: a handler that writes what it decides in one go, before it shows it (as the lamp wheel settles a pull before the
 reels turn), leaves nothing half done where the player leaves in the middle of it.
 
@@ -368,7 +375,8 @@ and nothing reads the wall clock. A room's own numbers (`r.random`) are seeded, 
 `seed`, its set file's and the number of times the game has entered it (the game's variable `room.<name>.entered`,
 kept with the game): the same in a replay, and others at each entry. Nothing of the game's own numbers is drawn.
 
-A room is never saved: the game's save keys are those of the star chart and a system's page, and a room is neither. A
+A room is never saved: the game's save keys are those of the star chart and a system's page, and a room is neither
+(nor is a page over a room: no save is taken while a room is in the stack). A
 game begun or loaded drops a room that is up, with its threads. What its script wrote to the game's variables and
 store is in any save made after. (Saving inside a room, where no handler blocks, is to come.)
 
@@ -416,9 +424,11 @@ its numbers' range; each is said as such where it is met:
 | states of one object | 256 |
 | corners of one area | 256 |
 | a place, each way | 65536 units either way |
-| the letters of an object's name, of a caption, of words said and of an answer (characters of UTF-8, not bytes) | 4000 |
+| the letters of an object's name, of a caption, of words said and of an answer (characters of UTF-8, not bytes) | 4000, and 16000 bytes (four a letter): a longer text is refused before it is copied |
 | words said up at once | 4096 |
+| the bytes of all the words said up at once (their texts and speakers' names) | 1 MiB |
 | answers of one choice | 4096 |
+| the bytes of one choice's answers all together | 1 MiB |
 | captions up at once | 4096 |
 | sounds that loop playing at once | 4096 |
 | sounds started or stopped and tunes asked for in one tick (`r.sound`, `r.stop_sound`, `r.music`) | 4096: the call past it raises an error |

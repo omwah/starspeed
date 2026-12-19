@@ -136,7 +136,15 @@ std::unique_ptr<ui::screen> campaign::make_room(std::string_view name, const std
     a.room = std::move(director);
     a.script = std::move(script);
     const bool in_game = mod_variables() != nullptr;
-    a.entered = [this, room_name, in_game] {
+    // (Counted while its screen lives.)
+    struct counted {
+        std::shared_ptr<int> open;
+        explicit counted(std::shared_ptr<int> o) : open(std::move(o)) { ++*open; }
+        ~counted() { --*open; }
+        counted(const counted&) = delete;
+        counted& operator=(const counted&) = delete;
+    };
+    a.entered = [this, room_name, in_game, alive = std::make_shared<counted>(rooms_open_)] {
         // (Counted as it is entered, and kept with the game: the next entry seeds its own numbers.)
         if (in_game)
             if (auto* const vars = mod_variables())

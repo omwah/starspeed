@@ -67,6 +67,7 @@ struct choice_up {
     ui::box_record look;       ///< the strip's keys, over the room's strip
     std::int64_t question = 0; ///< the line said with it (0: none), taken away with it
     int serial = 0;            ///< told apart from the choices before it (from 1)
+    int number = 0; ///< a script's: its number among the script's choices (from 1); 0: a talk's
     bool talk = false;         ///< a talk's offers (no `room_choice` is told)
     /// The place among those shown of the answer `number` (-1: not shown).
     int shown_as(int number) const;
@@ -272,7 +273,8 @@ private:
     std::int64_t next_line_ = 1;
     std::map<std::int64_t, bool> line_ends_; ///< waited words gone: whether skipped
     std::optional<choice_up> choice_;
-    int choices_made_ = 0;
+    int choices_made_ = 0, script_choices_ = 0;
+    std::size_t said_bytes_ = 0;                  ///< of the words said up at once
     std::optional<std::pair<int, int>> answered_; ///< the serial, the answer
     std::vector<std::pair<std::string, int>> answers_told_;
     std::optional<talk_asked> talk_;

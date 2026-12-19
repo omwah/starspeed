@@ -58,7 +58,8 @@ ss.room("lamp_wheel", function(r, args)
       r.say({ by = self, text = win and "Three lamps! The wheel pays three tokens." or "No match. The wheel keeps the token." })
       if self:state() ~= "idle" then self:wait_tag() end -- until its lights are done
       -- Then it offers another pull in the strip at the bottom of the room, while there are
-      -- tokens left: the second answer (or Escape) leaves it be.
+      -- tokens left: the second answer, the one chosen as it comes up, leaves it be (Escape
+      -- leaves the room, as at any time).
       local again = tokens() > 0 and r.choice({
         name = "again", by = self, words = "Another pull?",
         answers = { "Pull again.", "Leave the wheel be." }, default = 2,

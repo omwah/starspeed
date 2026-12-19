@@ -474,7 +474,10 @@ public:
     /// Whether the game may be saved on the screen or page named (see `hooks::save_points`): a game
     /// that declares where it may be saved allows it at its checkpoints and the pages inside them;
     /// the original games' rule is decided by the cockpit.
-    bool may_save_on(std::string_view screen) const { return data().saving.allows(screen); }
+    /// (Never while a room is in the stack, whatever is over it: a room is not saved.)
+    bool may_save_on(std::string_view screen) const {
+        return *rooms_open_ == 0 && data().saving.allows(screen);
+    }
     /// Saves the game to `file` from the screen or page named `screen`. Where saving is not allowed
     /// it is refused, naming the screen. The saved game resumes at the checkpoint the screen is, or
     /// is inside (made with `args`, which are those the checkpoint is made with: the system it
@@ -1151,6 +1154,8 @@ private:
     std::optional<std::vector<int>> scene3d_answers_; ///< (see `set_scene3d_answers`)
     std::function<void(const scene3d::screen&)> scene3d_done_; ///< (see `set_scene3d_done`)
     std::function<void(const room::screen&)> room_done_;       ///< (see `set_room_done`)
+    /// How many rooms' screens live now: none is saved over, and no talk enters a room over one.
+    std::shared_ptr<int> rooms_open_ = std::make_shared<int>(0);
     std::optional<int> scene3d_stand_in_;                      ///< (see `set_scene3d_stand_in`)
     hooks::game_data own_data_;
     const hooks::game_data* data_ = &own_data_;

@@ -608,6 +608,14 @@ std::unique_ptr<ui::screen> campaign::follow_up_screen(int species,
         const auto named = result.follow_args.texts.find("name");
         const std::string room_name =
             named == result.follow_args.texts.end() ? std::string() : named->second;
+        // (A talk a room shows on the talk's own page enters no room over it: rooms do not nest.)
+        if (*rooms_open_ > 0) {
+            std::fprintf(stderr,
+                         "a conversation's room '%s' is not entered: the talk is shown over a "
+                         "room already, and a room is not entered over a room\n",
+                         room_name.c_str());
+            return nullptr;
+        }
         std::string why;
         if (auto room = make_room(room_name, std::string(), why))
             return room;

@@ -647,15 +647,40 @@ std::vector<std::string> wrap_text(const render::renderer& r, const content::fon
         }
         if (!line.empty())
             flush();
-        // A word wider than the whole line is split by character.
-        while (!word.empty() && width_of(word) > max_width) {
-            std::size_t cut = 1;
-            while (cut < word.size() && width_of(word.substr(0, cut + 1)) <= max_width)
-                ++cut;
-            lines.push_back(word.substr(0, cut));
-            word.erase(0, cut);
+        // A word wider than the whole line is split by character: each piece the longest start
+        // of what is left that fits (one character at the least), until the rest fits. (The
+        // widths of a word's starts grow with them: the longest that fits is found by doubling
+        // and halving, so that a long word costs about as much as its length, not its square.)
+        std::string_view rest(word);
+        const auto start_width = [&](std::size_t n) {
+            return r.text_width(font, rest.substr(0, n));
+        };
+        while (!rest.empty()) {
+            std::size_t fits = 0, over = rest.size() + 1;
+            for (std::size_t step = 1;; step *= 2) {
+                const std::size_t probe = std::min(fits + step, rest.size());
+                if (start_width(probe) > max_width) {
+                    over = probe;
+                    break;
+                }
+                fits = probe;
+                if (probe == rest.size())
+                    break;
+            }
+            while (over - fits > 1 && over <= rest.size()) {
+                const std::size_t mid = fits + (over - fits) / 2;
+                if (start_width(mid) <= max_width)
+                    fits = mid;
+                else
+                    over = mid;
+            }
+            if (fits == rest.size())
+                break; // (the rest fits on a line)
+            const std::size_t cut = std::max<std::size_t>(fits, 1);
+            lines.emplace_back(rest.substr(0, cut));
+            rest.remove_prefix(cut);
         }
-        line = word;
+        line = std::string(rest);
     }
     if (!line.empty() || lines.empty())
         flush();

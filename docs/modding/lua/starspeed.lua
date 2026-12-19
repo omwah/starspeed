@@ -510,7 +510,7 @@ function r.music(cue) end
 ---@alias starspeed.box_keys table<string, integer|string|boolean>
 
 ---@class starspeed.say_keys
----@field text string the words (1 to 4000 letters)
+---@field text string the words (1 to 4000 letters and 16000 bytes)
 ---@field by? starspeed.room_object|string the object that says them (its handle or its id); or `at`
 ---@field at? integer[] {x, y}: the place of the room the box stands over; or `by`
 ---@field speaker? string a name over the words

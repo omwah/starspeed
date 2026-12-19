@@ -3022,15 +3022,22 @@ private:
                 continue;
             if (!talking) {
                 talking.emplace();
-                if (const auto index = conversation_index_path(); !index.empty())
-                    if (const auto text = read_text(dir_ / index)) {
-                        const auto in = json::parse(*text, nullptr, false);
-                        if (in.is_array())
-                            for (const auto& entry : in)
-                                if (entry.is_object() && entry.contains("species") &&
-                                    entry["species"].is_number_integer())
-                                    talking->insert(entry["species"].get<int>());
-                    }
+                // (The pack's list of conversations, and those of its bundled mods, which the
+                // launcher mounts over it.)
+                if (const auto index = conversation_index_path(); !index.empty()) {
+                    std::vector<std::string> lists{index};
+                    for (const auto& [id, mod_dir] : mod_dirs_)
+                        lists.push_back(mod_dir + "/" + index);
+                    for (const auto& list : lists)
+                        if (const auto text = read_text(dir_ / list)) {
+                            const auto in = json::parse(*text, nullptr, false);
+                            if (in.is_array())
+                                for (const auto& entry : in)
+                                    if (entry.is_object() && entry.contains("species") &&
+                                        entry["species"].is_number_integer())
+                                        talking->insert(entry["species"].get<int>());
+                        }
+                }
             }
             const std::string file =
                 options->set ? rm::set_path(*options->set)

@@ -2,12 +2,14 @@
 #include "games/common/room/room_screen.h"
 
 #include "games/common/audio/cue_names.h"
+#include "games/common/screens/screens.h"
 #include "games/common/screens/sprite_draw.h"
 #include "games/common/ui/ui.h"
 #include "render/renderer.h"
 
 #include <algorithm>
 #include <cstdio>
+#include <set>
 #include <span>
 #include <utility>
 
@@ -98,9 +100,14 @@ void screen::end_talk() {
     if (presenter_)
         presenter_->end();
     presenter_.reset();
-    talk_.reset();
+    // (A talk left before its end, as the room is left, tells where it was left, then ends as a
+    // talk does: its species met, its standings held, talk_closed. One that has ended did so.)
+    auto talk = std::move(talk_);
     for (auto& told : std::exchange(talk_tells_.closed, {}))
         told();
+    if (auto* const conversation = dynamic_cast<screens::conversation_screen*>(talk.get()))
+        conversation->leave_unfinished();
+    talk.reset();
     assets_.room->talk_ended(talk_serial_);
 }
 
@@ -165,12 +172,15 @@ screen::box_base screen::base_of(const content::font& font) const {
     return b;
 }
 
-ui::words_box_look screen::speech_look(const render::renderer& r, const content::font& font,
+const screen::shaped& screen::shape_of(const render::renderer& r, const content::font& font,
                                        const ui::theme& colours, const line& said) const {
-    const auto& d = *assets_.room;
-    const auto& space = d.setup().space;
+    if (const auto at = shapes_.find(said.id); at != shapes_.end())
+        return at->second;
+    // (Measured and wrapped once, as the words come up: they do not change.)
+    const auto& space = assets_.room->setup().space;
     const auto b = base_of(font);
-    ui::words_box_look look;
+    shaped made;
+    auto& look = made.look;
     look.pad = b.pad, look.row = b.row, look.text = b.text;
     look.colour = colours.text, look.speaker_colour = colours.highlight;
     look.pages_colour = colours.dim;
@@ -178,20 +188,36 @@ ui::words_box_look screen::speech_look(const render::renderer& r, const content:
     look.speaker = !said.speaker.empty();
     look = ui::apply(look, said.look);
     // (As wide as its longest line needs, up to its `w` or two fifths of the room; as tall as its
-    // lines, four at most, and the page count where there are more.)
+    // lines, four at most, and the page count where there are more; never more than the room.)
     const int widest =
-        said.look.w ? *said.look.w
-                    : std::min(space.width - 2 * b.margin, std::max(space.width * 2 / 5, 160));
+        std::min(space.width, said.look.w ? *said.look.w
+                                          : std::min(space.width - 2 * b.margin,
+                                                     std::max(space.width * 2 / 5, 160)));
     const int frame = 2 * look.pad + 2;
-    const auto lines = ui::wrap_text(r, font, said.text, std::max(1, widest - frame));
+    made.lines = ui::wrap_text(r, font, said.text, std::max(1, widest - frame));
     int need = look.speaker ? r.text_width(font, said.speaker) : 0;
-    for (const auto& one : lines)
+    for (const auto& one : made.lines)
         need = std::max(need, r.text_width(font, one));
-    const int w = std::clamp(need + frame + 1, frame + 1, std::max(frame + 1, widest));
-    const int shown = std::clamp(static_cast<int>(lines.size()), 1, most_lines);
-    int h = 2 * look.pad + (look.speaker ? look.row : 0) + shown * look.row;
-    if (static_cast<int>(lines.size()) > most_lines)
-        h += look.text;
+    made.w = std::clamp(need + frame + 1, frame + 1, std::max(frame + 1, widest));
+    const int shown = std::clamp(static_cast<int>(made.lines.size()), 1, most_lines);
+    made.h = 2 * look.pad + (look.speaker ? look.row : 0) + shown * look.row;
+    if (static_cast<int>(made.lines.size()) > most_lines)
+        made.h += look.text;
+    if (said.look.h)
+        made.h = *said.look.h;
+    made.w = std::max(1, std::min(made.w, space.width));
+    made.h = std::max(1, std::min(made.h, space.height));
+    look.area = {0, 0, made.w, made.h};
+    made.pages = ui::words_box::pages_of(look, made.lines.size());
+    return shapes_.emplace(said.id, std::move(made)).first->second;
+}
+
+ui::words_box_look screen::speech_look(const render::renderer& r, const content::font& font,
+                                       const ui::theme& colours, const line& said) const {
+    const auto& d = *assets_.room;
+    const auto& space = d.setup().space;
+    const auto& made = shape_of(r, font, colours, said);
+    auto look = made.look;
     // (Over the place its object says it from, or that it is said at: its foot a little above it,
     // kept in the room.)
     std::pair<int, int> at{space.width / 2, space.height / 2};
@@ -199,11 +225,11 @@ ui::words_box_look screen::speech_look(const render::renderer& r, const content:
         at = *said.at;
     else if (said.object >= 0 && said.object < d.count())
         at = d.speaker_place(said.object);
-    int x = said.look.x ? *said.look.x : at.first - w / 2;
-    int y = said.look.y ? *said.look.y : at.second - h - b.pad;
-    x = std::clamp(x, 0, std::max(0, space.width - w));
-    y = std::clamp(y, 0, std::max(0, space.height - h));
-    look.area = {x, y, w, said.look.h ? *said.look.h : h};
+    int x = said.look.x ? *said.look.x : at.first - made.w / 2;
+    int y = said.look.y ? *said.look.y : at.second - made.h - base_of(font).pad;
+    x = std::clamp(x, 0, std::max(0, space.width - made.w));
+    y = std::clamp(y, 0, std::max(0, space.height - made.h));
+    look.area = {x, y, made.w, made.h};
     return look;
 }
 
@@ -436,10 +462,16 @@ ui::screen_action screen::update(ui::screen_context& ctx) {
         } else {
             point(ctx);
         }
-        // (Left and Right turn the pages of words that have more than one.)
+        // (Left and Right turn the pages of words that have more than one: while a handler
+        // blocks, as they go through the objects otherwise.)
         if (script.blocking())
-            for (const auto& said : d.lines())
-                pages_[said.id].handle(ctx.input);
+            for (const auto& said : d.lines()) {
+                auto& box = pages_[said.id];
+                box.handle(ctx.input);
+                const auto& made =
+                    shape_of(ctx.renderer, font_of(ctx, said.look.font), ctx.colors, said);
+                box.hold(made.pages);
+            }
     }
     // A talk a script asked for: shown in the room, or on its own page over it.
     std::unique_ptr<ui::screen> page;
@@ -499,7 +531,14 @@ ui::screen_action screen::update(ui::screen_context& ctx) {
         if (assets_.chose)
             assets_.chose(choice, answer);
     show_choice();
-    std::erase_if(pages_, [&d](const auto& kept) { return !d.line_up(kept.first); });
+    // (What is kept of words that have gone goes with them.)
+    if (pages_.size() > d.lines().size() || shapes_.size() > d.lines().size()) {
+        std::set<std::int64_t> up;
+        for (const auto& said : d.lines())
+            up.insert(said.id);
+        std::erase_if(pages_, [&up](const auto& kept) { return !up.contains(kept.first); });
+        std::erase_if(shapes_, [&up](const auto& kept) { return !up.contains(kept.first); });
+    }
     play_sounds(ctx);
     if (d.leaving())
         return finish(ctx);
@@ -550,8 +589,8 @@ void screen::draw(ui::screen_context& ctx) {
     // The words said, each in its box over who says it, and a choice's answers in the strip.
     for (const auto& said : d.lines()) {
         const auto& font = font_of(ctx, said.look.font);
-        pages_[said.id].draw(r, font, speech_look(r, font, ctx.colors, said), said.speaker,
-                             std::string_view(said.text));
+        pages_[said.id].draw_lines(r, font, speech_look(r, font, ctx.colors, said), said.speaker,
+                                   &shape_of(r, font, ctx.colors, said).lines);
     }
     if (const auto& up = d.choice()) {
         show_choice();

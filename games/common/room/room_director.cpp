@@ -257,9 +257,10 @@ void director::step() {
         else
             ++at;
     }
+    // (An object whose words have gone stopped talking as they went.)
     for (int i = 0; i < count(); ++i)
         if (const auto& o = objects_[static_cast<std::size_t>(i)];
-            o.talk_line != 0 && (o.talk_until <= tick_ || !line_up(o.talk_line)))
+            o.talk_line != 0 && o.talk_until <= tick_)
             stop_talking(i);
     if (choice_ && choice_->until >= 0 && choice_->until <= tick_ && choice_->fallback >= 1)
         answer(choice_->fallback);
@@ -293,6 +294,13 @@ core::result<std::int64_t> director::say(line words) {
     if (lines_.size() >= static_cast<std::size_t>(ceilings::lines))
         return core::fail(core::errc::invalid, "more than " + std::to_string(ceilings::lines) +
                                                    " words said up at once (a technical ceiling)");
+    const std::size_t bytes = words.text.size() + words.speaker.size();
+    if (bytes > ceilings::said_bytes - said_bytes_)
+        return core::fail(core::errc::invalid,
+                          "the words said up at once would come to more than " +
+                              std::to_string(ceilings::said_bytes) +
+                              " bytes all told (a technical ceiling)");
+    said_bytes_ += bytes;
     words.id = next_line_++;
     if (words.object >= 0 && words.object < count() && !words.tag.empty() &&
         words.talk_until > tick_) {
@@ -313,6 +321,7 @@ core::result<std::int64_t> director::say(line words) {
 void director::end_line(std::size_t at, bool skipped) {
     const line gone = std::move(lines_[at]);
     lines_.erase(lines_.begin() + static_cast<std::ptrdiff_t>(at));
+    said_bytes_ -= gone.text.size() + gone.speaker.size();
     if (gone.waited)
         line_ends_[gone.id] = skipped;
     if (gone.object >= 0 && gone.object < count() &&
@@ -384,6 +393,15 @@ std::pair<int, int> director::speaker_place(int index) const {
 // -------------------------------------------------------------------------------------
 
 core::result<int> director::put_choice(choice_up choice, std::optional<line> question) {
+    std::size_t bytes = 0;
+    for (const auto& answer : choice.answers)
+        bytes += answer.size();
+    if (choice.answers.size() > static_cast<std::size_t>(ceilings::answers) ||
+        bytes > ceilings::answer_bytes)
+        return core::fail(core::errc::invalid,
+                          "a choice has " + std::to_string(ceilings::answers) + " answers and " +
+                              std::to_string(ceilings::answer_bytes) +
+                              " bytes of them all told at the most (technical ceilings)");
     drop_choice();
     if (question) {
         auto said = say(std::move(*question));
@@ -392,6 +410,9 @@ core::result<int> director::put_choice(choice_up choice, std::optional<line> que
         choice.question = *said;
     }
     choice.serial = ++choices_made_;
+    // (A script's choice is told by its number among the script's, a talk's offers not counted.)
+    if (!choice.talk)
+        choice.number = ++script_choices_;
     choice_ = std::move(choice);
     return choice_->serial;
 }
@@ -402,7 +423,7 @@ void director::answer(int number) {
     answered_ = std::pair{choice_->serial, number};
     if (!choice_->talk)
         answers_told_.emplace_back(
-            choice_->name.empty() ? std::to_string(choice_->serial) : choice_->name, number);
+            choice_->name.empty() ? std::to_string(choice_->number) : choice_->name, number);
     drop_choice();
 }
 

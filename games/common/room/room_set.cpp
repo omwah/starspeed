@@ -144,9 +144,9 @@ public:
         if (const auto named = one.find("name"); named != one.end()) {
             if (!named->is_string() || named->get<std::string>().empty() ||
                 !letters_within(named->get<std::string>(), ceilings::letters))
-                return in_.fail(inside, "'name' must be words, 1 to " +
-                                            std::to_string(ceilings::letters) +
-                                            " letters (what a pointer over it shows)");
+                return in_.fail(inside, "'name' must be words, 1 to " + text_ceiling() +
+                                            " (what a pointer over it shows; a technical "
+                                            "ceiling)");
             out.name = named->get<std::string>();
         }
         if (const auto sprite = one.find("sprite"); sprite != one.end()) {
@@ -236,11 +236,20 @@ private:
 } // namespace
 
 bool letters_within(std::string_view text, int most) {
+    // (Bytes that begin no letter are counted too, four to a letter: no text of a few letters
+    // holds megabytes.)
+    if (most < 0 || text.size() > 4 * static_cast<std::size_t>(most))
+        return false;
     long long count = 0;
     for (const char c : text)
         if ((static_cast<unsigned char>(c) & 0xC0) != 0x80)
             ++count;
     return count <= most;
+}
+
+std::string text_ceiling() {
+    return std::to_string(ceilings::letters) + " letters (and " +
+           std::to_string(ceilings::text_bytes) + " bytes)";
 }
 
 bool room_name(std::string_view name) {

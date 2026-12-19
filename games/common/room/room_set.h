@@ -30,12 +30,15 @@ constexpr int points = 256;                   ///< corners of one area
 constexpr int place = 65536;                  ///< a place's either way, in the room's units
 constexpr int captions = 4096;                ///< captions up at once
 constexpr int letters = 4000;                 ///< letters of a caption or an object's name
+constexpr int text_bytes = 4 * letters;       ///< bytes of one such text (four a letter)
 constexpr int sounds = 4096;                  ///< sounds that loop playing at once
 constexpr int sound_orders = 4096;            ///< sounds started or stopped and tunes, in one tick
 constexpr int events = 65536;                 ///< names the objects' frames fire, in one tick
 constexpr std::int64_t ticks = 2147483647;    ///< ticks of one wait or one caption
 constexpr int lines = 4096;                   ///< words said up at once
 constexpr int answers = 4096;                 ///< answers of one choice
+constexpr std::size_t said_bytes = 1u << 20;  ///< bytes of all the words said up at once
+constexpr std::size_t answer_bytes = 1u << 20; ///< bytes of one choice's answers together
 } // namespace ceilings
 
 /// Where a pointer finds an object: the frame its sprite shows (as the sprite's `hit` says), a box,
@@ -84,8 +87,12 @@ struct room_set {
 /// starting with a letter.
 bool room_name(std::string_view name);
 
-/// Whether `text` is at most `most` letters (of UTF-8: the bytes that begin a character).
+/// Whether `text` is at most `most` letters (of UTF-8: the bytes that begin a character) and at
+/// most four bytes a letter of them (`4 * most` bytes all told), as UTF-8 never takes more.
 bool letters_within(std::string_view text, int most);
+
+/// How the ceiling of a text is said: "4000 letters (and 16000 bytes)".
+std::string text_ceiling();
 
 /// The path of the set file `name` names: `rooms/<name>.json`.
 std::string set_path(std::string_view name);

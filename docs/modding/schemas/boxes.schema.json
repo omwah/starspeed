@@ -4,7 +4,6 @@
   "description": "The words and choice boxes of a pack's 3D scenes and rooms, in layouts/boxes.json (and a scene set file's `boxes`): boxes by name. `words`, `answers` and `menu` are the boxes of those kinds a scene uses; `speech` (a words box) and `strip` (an answers box) lie over a room's words and choice strip; a box of any other name gives its `kind`. Every other key may be left out: what is left out is the box as the game lays it out. Places and sizes are in the units of the scene's or the room's space; colours are palette entries, -1 where a part is not drawn. Experimental.",
   "type": "object",
   "propertyNames": {"pattern": "^[a-z][a-z0-9_]{0,23}$"},
-
   "additionalProperties": {"anyOf": [{"$ref": "#/$defs/words"}, {"$ref": "#/$defs/answers"}, {"$ref": "#/$defs/menu"}]},
   "$defs": {
     "place": {"type": "integer", "minimum": 0, "maximum": 4096},

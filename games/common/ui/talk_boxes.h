@@ -66,6 +66,15 @@ public:
     /// given, the page of them shown, with the page count where there is more than one page.
     void draw(render::renderer& r, const content::font& font, const words_box_look& look,
               std::string_view speaker, std::optional<std::string_view> words);
+    /// The same with the words wrapped already (as `wrap` wraps them; null: no words), for a
+    /// caller that keeps them from one picture to the next.
+    void draw_lines(render::renderer& r, const content::font& font, const words_box_look& look,
+                    std::string_view speaker, const std::vector<std::string>* lines);
+    /// The lines `words` take in the box `look`, as `draw` sets them out.
+    static std::vector<std::string> wrap(const render::renderer& r, const content::font& font,
+                                         const words_box_look& look, std::string_view words);
+    /// How many pages `lines` lines take in the box `look`.
+    static int pages_of(const words_box_look& look, std::size_t lines);
 
 private:
     int page_ = 0;

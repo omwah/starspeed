@@ -41,24 +41,43 @@ void words_box::handle(const input::input_state& in) {
         --page_;
 }
 
-int words_box::pages(const render::renderer& r, const content::font& font, const words_box_look& look,
-                     std::string_view words) {
+std::vector<std::string> words_box::wrap(const render::renderer& r, const content::font& font,
+                                         const words_box_look& look, std::string_view words) {
+    return wrap_text(r, font, words, look.area.w - 2 * look.pad - 2);
+}
+
+int words_box::pages_of(const words_box_look& look, std::size_t lines) {
     const auto& a = look.area;
-    const int pd = look.pad, inner = a.w - 2 * pd - 2;
     const int head = look.speaker ? look.row : 0;
-    const auto lines = wrap_text(r, font, words, inner);
-    const int per_page = std::max(1, (a.h - 2 * pd - head) / look.row);
-    return std::max(1, (static_cast<int>(lines.size()) + per_page - 1) / per_page);
+    const long long per_page = std::max(1, (a.h - 2 * look.pad - head) / std::max(1, look.row));
+    return static_cast<int>(
+        std::max<long long>(1, (static_cast<long long>(lines) + per_page - 1) / per_page));
+}
+
+int words_box::pages(const render::renderer& r, const content::font& font,
+                     const words_box_look& look, std::string_view words) {
+    return pages_of(look, wrap(r, font, look, words).size());
 }
 
 void words_box::draw(render::renderer& r, const content::font& font, const words_box_look& look,
                      std::string_view speaker, std::optional<std::string_view> words) {
+    if (!words) {
+        draw_lines(r, font, look, speaker, nullptr);
+        return;
+    }
+    const auto lines = wrap(r, font, look, *words);
+    draw_lines(r, font, look, speaker, &lines);
+}
+
+void words_box::draw_lines(render::renderer& r, const content::font& font,
+                           const words_box_look& look, std::string_view speaker,
+                           const std::vector<std::string>* wrapped) {
     const auto& a = look.area;
     if (look.panel >= 0)
         r.fill_rect({}, pen_of(look.panel), a);
     if (look.frame >= 0)
         draw_frame(r, {}, a, static_cast<render::color_index>(look.frame));
-    const int pd = look.pad, inner = a.w - 2 * pd - 2;
+    const int pd = look.pad;
     // (Where a line starts: from the left inside the frame, in the middle, or ending at the right.)
     const auto x_of = [&](std::string_view line) {
         switch (look.align) {
@@ -74,9 +93,9 @@ void words_box::draw(render::renderer& r, const content::font& font, const words
     const int head = look.speaker ? look.row : 0;
     if (look.speaker)
         put_words(r, font, x_of(speaker), a.y + pd, speaker, look.speaker_colour);
-    if (!words)
+    if (!wrapped)
         return;
-    const auto lines = wrap_text(r, font, *words, inner);
+    const auto& lines = *wrapped;
     const int per_page = std::max(1, (a.h - 2 * pd - head) / look.row);
     const int pages = std::max(1, (static_cast<int>(lines.size()) + per_page - 1) / per_page);
     page_ = std::clamp(page_, 0, pages - 1);

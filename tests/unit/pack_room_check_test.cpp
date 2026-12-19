@@ -252,3 +252,26 @@ TEST(pack_room_check, the_boxes_a_room_lays_its_words_and_choices_in_must_be_of_
     const auto again = check_pack(pack);
     EXPECT_EQ(told(again, "layouts/boxes.json", "", "a room lays"), nullptr) << all_of(again);
 }
+
+TEST(pack_room_check, a_rooms_talk_of_a_species_a_bundled_mod_talks_with_is_not_refused) {
+    const auto pack = copy_of("talks_bundled");
+    change(
+        pack / "scripts/wheel.lua", R"(ss.room("lamp_wheel", function(r, args))",
+        R"(ss.room("lamp_wheel", { talks = { far = { by = "wheel", species = 9 } } }, function(r, args))");
+    change(pack / "game.toml", "api = 1\n", "api = 1\nmods = [\"mods/extra\"]\n");
+    fs::create_directories(pack / "mods/extra/dialog");
+    std::ofstream(pack / "mods/extra/mod.toml", std::ios::binary)
+        << "id = \"extra\"\nname = \"Extra\"\nversion = \"1.0.0\"\nkind = \"data\"\napi = 1\n"
+           "experimental = true\n";
+    // (The mod's list of conversations, over the pack's: the pack's two and a third.)
+    auto list = text_of(pack / "dialog/conversations.json");
+    const auto end = list.rfind(']');
+    ASSERT_NE(end, std::string::npos);
+    list.insert(
+        end,
+        R"(, {"cluster": 1, "species": 9, "graph": "quayfolk", "bin": "words/quayfolk.json"})");
+    std::ofstream(pack / "mods/extra/dialog/conversations.json", std::ios::binary) << list;
+    const auto found = check_pack(pack);
+    EXPECT_EQ(told(found, "rooms/lamp_wheel.json", "talks.far", "no conversation"), nullptr)
+        << all_of(found);
+}

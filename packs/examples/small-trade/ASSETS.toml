@@ -482,7 +482,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "scripts/wheel.lua"
 generator = "hand-written"
-sha256 = "b7dd316dd5e70f2ab06990ea5cbf12b049fc78858b3897abd6076a83f97493fa"
+sha256 = "3b7959cfbe6eccab5bf9abd40b738c5d0131582aea7dcccd713b98c3d9e5984e"
 licence = "CC0-1.0"
 
 [[file]]

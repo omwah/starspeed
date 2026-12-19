@@ -433,6 +433,9 @@ public:
         presented_ = -1;
     }
     bool presented() const { return presenter_ != nullptr; }
+    /// The talk is left before its end (the room it is shown in is left): what its end does is
+    /// done now (`set_ended`), once; nothing where it has ended already.
+    void leave_unfinished() { end_talk(); }
 
 private:
     std::shared_ptr<talk_presenter> presenter_;
