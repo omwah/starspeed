@@ -45,6 +45,12 @@ std::string polygon_fault(const std::vector<walk_point>& corners);
 /// one of its edges.
 bool polygon_holds(const std::vector<walk_point>& corners, std::int64_t x2, std::int64_t y2);
 
+/// The runs of whole units of the row `y` whose middles (x + 1/2, y + 1/2) are inside the polygon
+/// `corners` (its edges as it likes), each [from, to), from left to right: found from the edges
+/// crossing the row, without asking of each unit.
+using unit_run = std::pair<std::int64_t, std::int64_t>;
+std::vector<unit_run> polygon_row(const std::vector<walk_point>& corners, int y);
+
 /// The whole square root of `v`, rounded down.
 std::uint64_t whole_root(std::uint64_t v);
 

@@ -44,6 +44,9 @@ constexpr std::size_t answer_bytes = 1u << 20; ///< bytes of one choice's answer
 constexpr int walk_behinds = 256;              ///< walk-behinds of a room
 constexpr int speed = 65536;                   ///< an actor's speed, in units a second
 constexpr int percent = 400;                   ///< a scale, in percent
+/// The units the boxes about a room's walk-behinds come to all told (each is cut from the backdrop
+/// once, as the room is entered).
+constexpr long long walk_behind_area = 16LL << 20;
 } // namespace ceilings
 
 /// The way an actor faces: the four straight ways and the four between them, as the room is seen

@@ -105,20 +105,25 @@ screen::screen(assets a) : assets_(std::move(a)), name_("room." + assets_.script
                 p.width = right - left, p.height = bottom - top;
                 p.format = back->format;
                 p.pal = back->pal, p.pal_first = back->pal_first, p.pal_last = back->pal_last;
-                const int bpp = back->bytes_per_pixel();
+                const auto bpp = static_cast<std::size_t>(back->bytes_per_pixel());
                 p.pixels.assign(static_cast<std::size_t>(p.width) * p.height * bpp, 0);
+                // (Row by row, the runs inside the polygon, kept to the backdrop.)
                 for (int y = top; y < bottom; ++y)
-                    for (int x = left; x < right; ++x)
-                        if (polygon_holds(wb.points, 2 * static_cast<std::int64_t>(x) + 1,
-                                          2 * static_cast<std::int64_t>(y) + 1))
-                            for (int b = 0; b < bpp; ++b)
-                                p.pixels[(static_cast<std::size_t>(y - top) * p.width +
-                                          (x - left)) *
-                                             bpp +
-                                         b] =
-                                    back->pixels[(static_cast<std::size_t>(y) * back->width + x) *
-                                                     bpp +
-                                                 b];
+                    for (const auto& [from, to] : polygon_row(wb.points, y)) {
+                        const auto a = static_cast<std::size_t>(std::max<std::int64_t>(from, left));
+                        const auto b = static_cast<std::size_t>(std::min<std::int64_t>(to, right));
+                        if (a >= b)
+                            continue;
+                        const auto row = static_cast<std::size_t>(y);
+                        const auto from_at =
+                            (row * static_cast<std::size_t>(back->width) + a) * bpp;
+                        const auto to_at = ((row - static_cast<std::size_t>(top)) *
+                                                static_cast<std::size_t>(p.width) +
+                                            (a - static_cast<std::size_t>(left))) *
+                                           bpp;
+                        std::copy_n(back->pixels.data() + from_at, (b - a) * bpp,
+                                    p.pixels.data() + to_at);
+                    }
                 made.x = left, made.y = top;
             }
         }

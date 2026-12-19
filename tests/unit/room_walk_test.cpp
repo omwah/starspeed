@@ -14,6 +14,7 @@
 #include "input/recording.h"
 #include "temp_root.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
@@ -271,6 +272,47 @@ TEST(walkable, random_and_hostile_polygons_never_crash_and_every_way_stays_in_it
     EXPECT_GT(made, 100);
     EXPECT_GT(ways, 1000);
     EXPECT_GT(reached, 100);
+}
+
+TEST(walkable, a_polygons_rows_are_found_from_its_edges_as_its_points_are) {
+    // (Random polygons, each row's runs held to the units whose middles are inside, asked one by
+    // one; a middle on an edge may go either way.)
+    std::mt19937 random(7);
+    const auto pick = [&](int low, int high) {
+        return std::uniform_int_distribution<int>(low, high)(random);
+    };
+    int rows = 0;
+    for (int round = 0; round < 300; ++round) {
+        std::vector<walk_point> corners;
+        for (int i = pick(3, 9); i > 0; --i)
+            corners.emplace_back(pick(-20, 20), pick(-20, 20));
+        if (!room::polygon_fault(corners).empty())
+            continue;
+        for (int y = -21; y <= 21; ++y) {
+            const auto runs = room::polygon_row(corners, y);
+            ++rows;
+            for (int x = -22; x <= 22; ++x) {
+                const bool in_run = std::ranges::any_of(
+                    runs, [x](const auto& run) { return x >= run.first && x < run.second; });
+                const std::int64_t x2 = 2 * x + 1, y2 = 2 * y + 1;
+                const bool holds = room::polygon_holds(corners, x2, y2);
+                if (in_run != holds) {
+                    // (Only where the middle lies on an edge.)
+                    bool on_edge = false;
+                    for (std::size_t i = 0, j = corners.size() - 1; i < corners.size(); j = i++) {
+                        const std::int64_t ax = 2 * corners[j].first, ay = 2 * corners[j].second;
+                        const std::int64_t bx = 2 * corners[i].first, by = 2 * corners[i].second;
+                        if ((bx - ax) * (y2 - ay) - (by - ay) * (x2 - ax) == 0 &&
+                            std::min(ax, bx) <= x2 && x2 <= std::max(ax, bx) &&
+                            std::min(ay, by) <= y2 && y2 <= std::max(ay, by))
+                            on_edge = true;
+                    }
+                    ASSERT_TRUE(on_edge) << "round " << round << " at " << x << ", " << y;
+                }
+            }
+        }
+    }
+    EXPECT_GT(rows, 1000);
 }
 
 // ---- actors -------------------------------------------------------------------------------------
@@ -647,6 +689,10 @@ TEST(room_set_walking, walking_needs_format_2_and_what_is_wrong_is_refused_namin
              {R"({"format": 2, "walk_behinds": [{"poly": [[0, 0], [9, 9], [9, 0], [0, 15]],
                  "baseline": 3}]})",
               "walk_behinds[0].poly: has edges that cross"},
+             {R"({"format": 2, "walk_behinds": [{"poly": [[0, 0], [5000, 0], [0, 5000]],
+                 "baseline": 3}]})",
+              "walk_behinds[0].poly: the boxes about the walk-behinds come to more than 16777216 "
+              "units all told (a technical ceiling)"},
              {R"({"format": 2, "actors": [{"id": "a"}]})", "actors[0] (a): 'costume' is needed"},
              {R"({"format": 2, "actors": [{"id": "a", "costume": "c", "facing": "up"}]})",
               "'facing' must be one of \"s\", \"sw\""},
@@ -867,6 +913,67 @@ TEST(room_walk_screen, the_walk_plays_the_same_in_every_replay_and_draws_the_sam
     EXPECT_EQ(pictures[0], pictures[1]);
     EXPECT_EQ(places[0], places[1]);
     EXPECT_EQ(places[0], (std::pair{600, 340})) << "the last click's place, on the floor";
+}
+
+TEST(room_walk_screen, a_walk_behind_draws_the_backdrop_over_the_captain_standing_behind_it) {
+    // (A copy of small-trade with a walk-behind before the wheel's lever: the backdrop from 300 to
+    // 340 across and 240 to 330 down, its baseline at 340; the captain put at 320, 320, behind
+    // it. Where the walk-behind is, the picture is as with the captain hidden.)
+    const fs::path dir = test_files::temp_root() / "room_walk_behind" / "small-trade";
+    fs::remove_all(dir);
+    fs::create_directories(dir.parent_path());
+    fs::copy(example, dir, fs::copy_options::recursive);
+    auto set = text_of(dir / "rooms/lamp_wheel.json");
+    const std::string scale = R"("scale": {"far": [290, 92], "near": [354, 108]},)";
+    const auto at = set.find(scale);
+    ASSERT_NE(at, std::string::npos);
+    set.insert(at, R"("walk_behinds": [{"poly": [[300, 240], [340, 240], [340, 330], [300, 330]],
+                       "baseline": 340}],
+    )");
+    std::ofstream(dir / "rooms/lamp_wheel.json", std::ios::binary) << set;
+    walk_run w("behind", dir, "walk.input", 300);
+    ASSERT_TRUE(w.walk);
+    auto* const room = w.room();
+    ASSERT_NE(room, nullptr) << w.failure;
+    auto& d = room->room();
+    ASSERT_EQ(d.walk_behinds().size(), 1u);
+    const int cap = d.find("captain");
+    d.place(cap, 320, 320);
+    const auto with = w.run.session->draw();
+    d.show(cap, false);
+    const auto without = w.run.session->draw();
+    ASSERT_EQ(with.width, without.width);
+    const int bpp = with.bytes_per_pixel();
+    const auto pixel = [&](const content::image& i, int x, int y) {
+        const auto at = (static_cast<std::size_t>(y) * static_cast<std::size_t>(i.width) +
+                         static_cast<std::size_t>(x)) *
+                        static_cast<std::size_t>(bpp);
+        return std::vector<std::uint8_t>(i.pixels.begin() + static_cast<std::ptrdiff_t>(at),
+                                         i.pixels.begin() + static_cast<std::ptrdiff_t>(at) + bpp);
+    };
+    int inside_same = 0, outside_differ = 0;
+    for (int y = 0; y < with.height; ++y)
+        for (int x = 0; x < with.width; ++x) {
+            const bool inside = x >= 602 && x < 678 && y >= 482 && y < 658;
+            const bool same = pixel(with, x, y) == pixel(without, x, y);
+            if (inside) {
+                ASSERT_TRUE(same) << x << ", " << y;
+                ++inside_same;
+            } else if (!same) {
+                ++outside_differ;
+            }
+        }
+    EXPECT_GT(inside_same, 10000);
+    EXPECT_GT(outside_differ, 100) << "the captain shows above and beside the walk-behind";
+    // Standing in front of its baseline, the captain is drawn over it.
+    d.show(cap, true);
+    d.place(cap, 320, 345);
+    const auto in_front = w.run.session->draw();
+    int over = 0;
+    for (int y = 482; y < 658; ++y)
+        for (int x = 602; x < 678; ++x)
+            over += pixel(in_front, x, y) != pixel(without, x, y) ? 1 : 0;
+    EXPECT_GT(over, 100);
 }
 
 // ---- a script's actor ---------------------------------------------------------------------------

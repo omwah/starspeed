@@ -454,6 +454,7 @@ bool read_walking(const json& doc, sequence::json_reader& in, room_set& out) {
                                    std::to_string(ceilings::walk_behinds) +
                                    " walk-behinds, each {\"poly\": [[x, y], ...], "
                                    "\"baseline\": y} (a technical ceiling)");
+        long long area = 0;
         for (std::size_t k = 0; k < behinds->size(); ++k) {
             const auto& one = (*behinds)[k];
             const std::string where = "walk_behinds[" + std::to_string(k) + "]";
@@ -467,6 +468,17 @@ bool read_walking(const json& doc, sequence::json_reader& in, room_set& out) {
                 return false;
             if (auto why = polygon_fault(wb.points); !why.empty())
                 return in.fail(where + ".poly", why);
+            int left = ceilings::place, top = left, right = -left, bottom = -left;
+            for (const auto& [x, y] : wb.points) {
+                left = std::min(left, x), right = std::max(right, x);
+                top = std::min(top, y), bottom = std::max(bottom, y);
+            }
+            area += static_cast<long long>(right - left + 1) * (bottom - top + 1);
+            if (area > ceilings::walk_behind_area)
+                return in.fail(where + ".poly",
+                               "the boxes about the walk-behinds come to more than " +
+                                   std::to_string(ceilings::walk_behind_area) +
+                                   " units all told (a technical ceiling)");
             if (!in.number(one, "baseline", -ceilings::place, ceilings::place, wb.baseline, where,
                            true))
                 return false;

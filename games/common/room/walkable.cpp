@@ -129,6 +129,32 @@ bool polygon_holds(const std::vector<walk_point>& corners, std::int64_t x2, std:
     return corners.size() >= 3 && locate(corners, x2, y2) != place::outside;
 }
 
+std::vector<unit_run> polygon_row(const std::vector<walk_point>& r, int y) {
+    // (The row's middle, y + 1/2, in halves of a unit: 2y + 1, never a corner's. Each edge that
+    // crosses it does so at num / den halves across; a unit's middle, 2x + 1, is to the right of
+    // it from x = floor((num - den) / 2den) + 1 on. The units between the first and the second
+    // crossing so found are inside, and between the third and the fourth...)
+    std::vector<std::int64_t> firsts;
+    const i64 y2 = 2 * static_cast<i64>(y) + 1;
+    for (std::size_t i = 0, j = r.size() - 1; i < r.size(); j = i++) {
+        const i64 xi = 2 * static_cast<i64>(r[i].first), yi = 2 * static_cast<i64>(r[i].second);
+        const i64 xj = 2 * static_cast<i64>(r[j].first), yj = 2 * static_cast<i64>(r[j].second);
+        if ((yi > y2) == (yj > y2))
+            continue;
+        i64 num = xi * (yj - yi) + (y2 - yi) * (xj - xi);
+        i64 den = yj - yi;
+        if (den < 0)
+            num = -num, den = -den;
+        firsts.push_back(floor_div(num - den, 2 * den) + 1);
+    }
+    std::ranges::sort(firsts);
+    std::vector<unit_run> out;
+    for (std::size_t k = 0; k + 1 < firsts.size(); k += 2)
+        if (firsts[k] < firsts[k + 1])
+            out.emplace_back(firsts[k], firsts[k + 1]);
+    return out;
+}
+
 std::uint64_t whole_root(std::uint64_t v) {
     std::uint64_t root = 0;
     std::uint64_t bit = std::uint64_t{1} << 62;

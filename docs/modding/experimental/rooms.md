@@ -580,6 +580,7 @@ its numbers' range; each is said as such where it is met:
 | corners of a room's walkable areas, their holes' counted | 256 |
 | walks asked for in one tick of a room (each finds a way: `a:walk_to`, a click) | 16: the call past it raises an error, and a click past it walks nowhere |
 | walk-behinds of a room | 256 (each of 3 to 256 corners) |
+| the boxes about a room's walk-behinds (each cut from the backdrop once, as the room is entered) | 16777216 units all told |
 | an actor's speed | 65536 units a second |
 | a scale | 400 percent |
 | the ticks of one wait or one caption | 2147483647 |
