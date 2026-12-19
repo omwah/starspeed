@@ -3,6 +3,7 @@
 // frame tests drive them: every screen the walk makes, The Long Ebb's practice fight as
 // tools/picture_hashes.sh flies it, and the example packs' recordings.
 #include "assets/frame_check.h"
+#include "content/convert.h"
 #include "games/common/module/front_end_requests.h"
 #include "input/recording.h"
 #include "long_ebb_run.h"
@@ -11,6 +12,8 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <optional>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -136,6 +139,53 @@ inline input::recording first_ticks(input::recording recording, std::uint64_t ti
         return step.tick >= recording.end;
     });
     return recording;
+}
+
+/// small-flight's recording that ends in the wardens' talk at Ashgate (recordings/ashgate.input:
+/// the 3D scene there, its second answer, and the talk it asks for), played in `c` to its end with
+/// its seed, as the launcher's --replay plays it, by `walk` (made here); the talk on top, or null
+/// if it is not.
+inline games::screens::conversation_screen*
+play_to_the_wardens_talk(checked_run& c, std::optional<games::headless_run>& walk) {
+    const auto file = std::filesystem::path(examples) / "small-flight/recordings/ashgate.input";
+    const auto recording = input::parse_recording(file_text(file), file.string());
+    EXPECT_TRUE(recording) << recording.error().message;
+    if (!recording)
+        return nullptr;
+    c.run.request.intro = recording->intro;
+    EXPECT_TRUE(c.run.start());
+    if (!c.run.session)
+        return nullptr;
+    c.run.host->random().seed(recording->seed);
+    c.log.where = file.filename().string();
+    walk.emplace(*c.run.session);
+    EXPECT_TRUE(walk->play(*recording));
+    return dynamic_cast<games::screens::conversation_screen*>(c.run.session->screens().top());
+}
+
+/// The colours of the frame the speaker shows now (its body's, from its sheet's palette, colour 0
+/// clear), each as 0xRRGGBB.
+inline std::set<std::uint32_t> speaker_colours(const games::screens::sprite_speaker_view& view) {
+    const auto& sheet = *view.speaker().sheet;
+    std::set<std::uint32_t> out;
+    const int frame = view.body().frame();
+    if (!sheet.palette || frame < 0 || static_cast<std::size_t>(frame) >= sheet.frames.size())
+        return out;
+    for (const auto index : sheet.frames[static_cast<std::size_t>(frame)].picture.pixels)
+        if (index != 0) {
+            const auto& c = sheet.palette->colors[index];
+            out.insert(std::uint32_t{c.r} << 16 | std::uint32_t{c.g} << 8 | c.b);
+        }
+    return out;
+}
+
+/// Of `colours`, those that no pixel of the RGBA picture `picture` has.
+inline std::set<std::uint32_t> colours_missing(const content::image& picture,
+                                               std::set<std::uint32_t> colours) {
+    for (std::size_t i = 0; i + 3 < picture.pixels.size() && !colours.empty(); i += 4)
+        colours.erase(std::uint32_t{picture.pixels[i]} << 16 |
+                      std::uint32_t{picture.pixels[i + 1]} << 8 | picture.pixels[i + 2]);
+    return colours;
 }
 
 } // namespace long_ebb_tests

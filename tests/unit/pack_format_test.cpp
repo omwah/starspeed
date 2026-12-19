@@ -43,6 +43,22 @@ TEST(pack_format, the_format_of_this_program_is_read_and_a_pack_may_leave_it_out
     EXPECT_EQ(failure_of(head), "");
 }
 
+TEST(pack_format, the_format_a_pack_says_is_kept_and_one_it_leaves_out_is_0) {
+    const auto said = games::pack::read_pack_manifest(head + "format = 2\n");
+    ASSERT_TRUE(said) << said.error().message;
+    EXPECT_EQ(said->format, 2);
+    const auto unsaid = games::pack::read_pack_manifest(head);
+    ASSERT_TRUE(unsaid) << unsaid.error().message;
+    EXPECT_EQ(unsaid->format, 0);
+}
+
+TEST(pack_format, sprites_came_after_format_2_and_this_program_reads_their_format) {
+    // (A starspeed of format 2 reads a pack with sprites without them, saying nothing: a pack with
+    // them says the format that brought them, which such a starspeed refuses.)
+    EXPECT_GT(games::pack::sprites_format, 2);
+    EXPECT_LE(games::pack::sprites_format, games::pack::pack_format);
+}
+
 TEST(pack_format, a_format_that_is_not_a_whole_number_from_1_is_refused_naming_format) {
     for (const char* bad : {"0", "-1", "\"1\"", "1.5", "true"}) {
         const auto message = failure_of(head + "format = " + bad + "\n");

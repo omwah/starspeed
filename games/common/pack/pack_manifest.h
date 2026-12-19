@@ -36,6 +36,8 @@ struct pack_manifest {
     std::string
         id; ///< the pack's name for saves and files: lower-case letters, digits, '-' and '_'
     std::string name;   ///< what the player is shown
+    /// The pack format the game says it needs (`format`; 0 where it does not say).
+    int format = 0;
     /// The module the game runs on (`module` in the file): the common one, or one the program
     /// lists as one a game may run on. (Not called `module`, which C++20 compilers may take for the
     /// start of a module.)
@@ -71,7 +73,12 @@ inline constexpr const char* manifest_file = "game.toml";
 /// The pack format this program reads, up to and including: a pack may say `format = N` in its
 /// `game.toml` for the format it needs. It is raised when a pack can hold something an earlier
 /// program would not read; `docs/modding/experimental/packs.md` lists the formats.
-inline constexpr int pack_format = 2;
+inline constexpr int pack_format = 3;
+
+/// The pack format that brought sprites (`sprites/`) and a talk's speaker that is one (a scene of
+/// `scenes/2d/` of kind "sprite"): a pack that has them needs it, as a starspeed from before reads
+/// such a pack without them and says nothing.
+inline constexpr int sprites_format = 3;
 
 /// The most mods a game may bundle.
 inline constexpr std::size_t most_bundled_mods = 16;

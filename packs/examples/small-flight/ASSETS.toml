@@ -120,7 +120,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "game.toml"
 generator = "hand-written"
-sha256 = "f50ea742334ff17c063810604ecefc5532c309003dccb017eda7e2f147ae30c9"
+sha256 = "7d536144b14aace492b00a9371bea5f88c535f888f956b904c33b38a7ba21e87"
 licence = "CC0-1.0"
 
 [[file]]

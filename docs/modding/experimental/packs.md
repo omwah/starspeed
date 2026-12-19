@@ -30,7 +30,7 @@ folder of its own (`packs/<id>` in the saves directory).
 A pack may say the pack format it needs: `format = N` in `game.toml`, a whole number from 1. A starspeed reads packs up
 to a format of its own, and refuses a pack that needs a later one, before it reads anything else in the file:
 
-    game.toml: this game needs pack format 3, and this starspeed reads packs up to format 2: use a newer starspeed
+    game.toml: this game needs pack format 4, and this starspeed reads packs up to format 3: use a newer starspeed
 
 The format is read first, so a pack written for a later format is refused for that reason even when it also
 holds keys this starspeed does not know. A starspeed reads every format up to its own. The format is raised when a pack
@@ -41,6 +41,7 @@ new` writes the key.
 |---|---|
 | 1 | this release, with the pack's own `species.json`, `clusters.json`, `encounters.json`, `prices.json`, `talk_prices.json` and `game.json` |
 | 2 | the 2D scenes (and the pictures they name) in `scenes/2d/` instead of `scenes/`; a JSON file left directly in `scenes/` of the pack or of a mod it bundles is refused at launch and by `starspeed-pack check`, and `starspeed-pack folders --fix <pack>` moves it; a player's mod with one is left out (and any mod that needs it), with the same words |
+| 3 | sprites (`sprites/`, see [sprites](sprites.md)) and a talk's speaker that is one (a scene of `scenes/2d/` of kind `"sprite"`); a pack with either must say `format = 3`, or `starspeed-pack check` reports it: a starspeed from before sprites reads such a pack all the same and shows its talks without their speakers, saying nothing |
 
 A starspeed from before formats existed says `game.toml: there is nothing called 'format'` to a pack that gives the key.
 That message means the starspeed is too old for the pack: use a newer one.

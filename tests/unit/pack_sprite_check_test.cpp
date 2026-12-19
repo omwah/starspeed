@@ -67,6 +67,22 @@ TEST(pack_sprite_check, the_example_speaker_and_its_sprites_pass) {
     EXPECT_FALSE(has_errors(found)) << all_of(found);
 }
 
+TEST(pack_sprite_check, a_pack_with_sprites_that_does_not_say_their_format_is_an_error) {
+    // (A starspeed from before sprites played the example's wardens without their speaker, on the
+    // plain page, and said nothing: format 3 makes it refuse the pack.)
+    for (const auto& [name, given] :
+         {std::pair{"format_2", std::string("format = 2\n")}, {"format_none", std::string()}}) {
+        SCOPED_TRACE(name);
+        const auto pack = copy_of(name);
+        change(pack / "game.toml", "format = 3\n", given);
+        const auto found = check_pack(pack);
+        const auto* p = told(found, "game.toml", "which pack format 3 brought: say format = 3");
+        ASSERT_NE(p, nullptr) << all_of(found);
+        EXPECT_FALSE(p->warning);
+        EXPECT_NE(p->what.find("scenes/2d/warden.json"), std::string::npos) << format(*p);
+    }
+}
+
 TEST(pack_sprite_check, a_frame_cut_outside_its_sheet_is_an_error_naming_the_sprite_and_the_frame) {
     const auto pack = copy_of("outside");
     change(pack / "sprites/warden.json", "[392, 0, 56, 72]", "[400, 0, 56, 72]");

@@ -95,3 +95,51 @@ TEST(long_ebb_frames, the_example_packs_recordings_come_out_the_same_from_their_
     // (small-flight's fight has meshes.)
     EXPECT_GT(layered, 0);
 }
+
+TEST(long_ebb_frames,
+     small_flights_wardens_talk_shows_its_sprite_speaker_in_its_colours_and_moving) {
+    // (The recording of the path to it: the 3D scene at Ashgate, its second answer, and the
+    // talk with the wardens it asks for, on the plain page with Warden Oss in its scene frame.)
+    checked_run c("frames_wardens_talk", examples + "small-flight");
+    std::optional<games::headless_run> walk;
+    auto* const talk = play_to_the_wardens_talk(c, walk);
+    ASSERT_NE(talk, nullptr) << "the recording ends in a talk";
+    const auto* const speaker = talk->speaker_sprite();
+    ASSERT_NE(speaker, nullptr) << "the wardens' speaker is the sprite scenes/2d/warden.json names";
+    EXPECT_EQ(speaker->speaker().sprite, "warden");
+    std::set<int> frames;
+    std::set<std::vector<std::uint8_t>> scenes;
+    const auto background = games::ui::toolkit_colours()[1];
+    for (int tick = 0; tick < 280; ++tick) {
+        ASSERT_TRUE(walk->tick());
+        ASSERT_EQ(c.run.session->screens().top(), talk) << "tick " << tick;
+        frames.insert(speaker->body().frame());
+        if (tick % 7 != 0)
+            continue;
+        const auto picture = content::to_rgba(c.run.session->draw());
+        ASSERT_TRUE(picture) << picture.error().message;
+        // Every colour of the frame the speaker shows is on the page, as the sprite's palette has
+        // it, and the page around it keeps the toolkit's colours.
+        const auto colours = speaker_colours(*speaker);
+        ASSERT_GT(colours.size(), 4u);
+        const auto missing = colours_missing(*picture, colours);
+        EXPECT_TRUE(missing.empty()) << "tick " << tick << ": " << missing.size() << " of "
+                                     << colours.size() << " colours not drawn";
+        EXPECT_EQ(picture->pixels[0], background.r);
+        EXPECT_EQ(picture->pixels[1], background.g);
+        EXPECT_EQ(picture->pixels[2], background.b);
+        // (The scene frame: the left half of the page.)
+        std::vector<std::uint8_t> left;
+        for (int y = 0; y < picture->height; y += 2)
+            for (int x = 0; x < picture->width / 2; x += 2)
+                left.push_back(picture->pixels[(static_cast<std::size_t>(y) *
+                                                    static_cast<std::size_t>(picture->width) +
+                                                static_cast<std::size_t>(x)) *
+                                               4]);
+        scenes.insert(std::move(left));
+    }
+    // It talks and idles: more than one frame shown, and more than one picture of the scene.
+    EXPECT_GT(frames.size(), 2u);
+    EXPECT_GT(scenes.size(), 2u);
+    EXPECT_TRUE(c.log.differences.empty()) << c.differences();
+}

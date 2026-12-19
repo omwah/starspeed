@@ -11,6 +11,10 @@ The example pack `packs/examples/small-flight` has one: the wardens' speaker at 
 (`scenes/2d/warden.json`, `sprites/warden.json` and its mouth, `sprites/warden_mouth.json`, drawn by
 `tools/sprites.py`).
 
+A pack with sprites says `format = 3` in its `game.toml` ([pack formats](packs.md#which-starspeed-a-pack-needs)):
+a starspeed from before sprites then refuses it, saying a newer one is needed, where it would
+otherwise show the talks without their speakers and say nothing.
+
 Everything here is experimental: a later version may change it.
 
 ## Time
@@ -144,6 +148,7 @@ conversation names. *Errors*, each naming the file and the place:
 - a layer whose `at_point` is not a point, whose sprite is not there, cannot be read or has layers
   of its own, or whose `tags` name a tag one of the two sprites lacks;
 - a speaker whose sprite lacks its `idle` or `talk` tag (`'talk': the sprite warden has no tag 'shout'`).
+- a pack with a sprite or a sprite speaker whose `game.toml` does not say `format = 3` or later.
 
 *Warnings*: a sprite that no speaker and no layer names (the game never shows it), and a sheet on
 another palette than the pack's (as for every picture).

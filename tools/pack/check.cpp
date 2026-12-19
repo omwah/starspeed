@@ -2136,13 +2136,17 @@ private:
 
     /// The sprites of `sprites/`: each read as the game reads it (what is wrong is told in the
     /// reader's words, which name the file and the place), and a sprite that no speaker (a 2D scene
-    /// of kind "sprite") or layer names is a warning: the game never shows it.
+    /// of kind "sprite") or layer names is a warning: the game never shows it. A pack with sprites
+    /// or a sprite speaker that does not say it needs the pack format that brought them is a fault.
     void check_sprites() {
         std::set<std::string> named;
+        std::string first_sprite; // (the first file that needs the format of sprites)
         for (const auto& path : in_folder("scenes/2d", ".json")) {
             const auto text = read_text(dir_ / path);
             if (!text || !games::supply::is_sprite_scene(*text))
                 continue;
+            if (first_sprite.empty())
+                first_sprite = path;
             const auto in = json::parse(*text, nullptr, false);
             if (in.contains("sprite") && in.at("sprite").is_string())
                 named.insert(in.at("sprite").get<std::string>());
@@ -2152,6 +2156,8 @@ private:
             if (lfs_.contains(vfs::normalise_path(path)))
                 continue;
             const auto name = stem_of(path);
+            if (first_sprite.empty())
+                first_sprite = path;
             // (What its layers name is named, whether or not the sprite can be read.)
             if (const auto text = read_text(dir_ / path)) {
                 const auto in = json::parse(*text, nullptr, false);
@@ -2173,6 +2179,16 @@ private:
                 add_warning(path, "(file)",
                             "no speaker (a scene of scenes/2d/ of kind \"sprite\") and no "
                             "sprite's layer names it: the game never shows it");
+        // (A starspeed from before sprites reads such a pack all the same, and shows its talks
+        // without their speakers, saying nothing: the format makes it refuse the pack, saying a
+        // newer starspeed is needed.)
+        if (manifest_ && !first_sprite.empty() && manifest_->format < gp::sprites_format)
+            add(std::string(gp::manifest_file), "format",
+                "the game has sprites (" + first_sprite + "), which pack format " +
+                    std::to_string(gp::sprites_format) +
+                    " brought: say format = " + std::to_string(gp::sprites_format) +
+                    " (a starspeed from before sprites shows the game without them, and says "
+                    "nothing)");
     }
 
     /// A speaker's frames: each inside the picture (an error: the scene cannot be made), the

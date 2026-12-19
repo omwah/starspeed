@@ -54,6 +54,7 @@ core::result<pack_manifest> read_pack_manifest(std::string_view text,
     }
     // The format comes first: a pack written for a later one is refused for that, whatever else in
     // it this program does not know.
+    int format_given = 0;
     if (const auto* format = table.get("format")) {
         const auto n = format->value_exact<std::int64_t>();
         if (!n || *n < 1)
@@ -63,6 +64,7 @@ core::result<pack_manifest> read_pack_manifest(std::string_view text,
                               "game.toml: this game needs pack format " + std::to_string(*n) +
                                   ", and this starspeed reads packs up to format " +
                                   std::to_string(pack_format) + ": use a newer starspeed");
+        format_given = static_cast<int>(*n);
     }
     const auto text_of = [&](const char* key, std::string& into) -> core::result<void> {
         const auto* node = table.get(key);
@@ -75,6 +77,7 @@ core::result<pack_manifest> read_pack_manifest(std::string_view text,
         return {};
     };
     pack_manifest out;
+    out.format = format_given;
     out.runs_on = std::string(common_module_id);
     if (auto ok = text_of("id", out.id); !ok)
         return std::unexpected(ok.error());

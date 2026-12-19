@@ -22,6 +22,8 @@
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
+#include <optional>
+#include <set>
 
 namespace {
 
@@ -587,4 +589,36 @@ TEST_F(long_ebb_gpu_frames, the_blows_on_the_tug_and_its_end_draw_their_effects_
     EXPECT_TRUE(tally.trouble.empty()) << tally.told();
     report("the tug's end");
     expect_brushes(10);
+}
+
+TEST_F(long_ebb_gpu_frames, small_flights_wardens_talk_shows_its_sprite_speaker_on_the_gpu) {
+    // (The recording of the path to the talk with the wardens; its pictures there, the
+    // speaker idling and talking, made on the GPU and held to the software executor's.)
+    checked_run c("gpu_frames_wardens_talk", examples + "small-flight");
+    check_on_gpu(c);
+    std::vector<content::image> made;
+    std::optional<games::headless_run> walk;
+    auto* const talk = play_to_the_wardens_talk(c, walk);
+    ASSERT_NE(talk, nullptr) << "the recording ends in a talk";
+    const auto* const speaker = talk->speaker_sprite();
+    ASSERT_NE(speaker, nullptr) << "the wardens' speaker is the sprite scenes/2d/warden.json names";
+    keep_made = &made;
+    std::set<int> frames;
+    for (int tick = 0; tick < 280; ++tick) {
+        ASSERT_TRUE(walk->tick());
+        if (tick % 14 != 0)
+            continue;
+        frames.insert(speaker->body().frame());
+        made.clear();
+        c.run.session->draw();
+        ASSERT_EQ(made.size(), 1u) << g->error;
+        const auto missing = colours_missing(made.front(), speaker_colours(*speaker));
+        EXPECT_TRUE(missing.empty()) << "tick " << tick << ": " << missing.size()
+                                     << " of the speaker's colours not drawn on the GPU";
+    }
+    keep_made = nullptr;
+    EXPECT_GT(frames.size(), 2u);
+    EXPECT_GT(tally.pictures, 15);
+    EXPECT_TRUE(tally.trouble.empty()) << tally.told();
+    EXPECT_TRUE(c.log.differences.empty()) << c.differences();
 }
