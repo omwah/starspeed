@@ -25,9 +25,9 @@ void draw_item(ui::screen_context& ctx, const page_item& item) {
 }
 
 sequence_screen::sequence_screen(std::string name, sequence steps, picture_source pictures,
-                                 scene3d_maker scenes)
+                                 scene3d_maker scenes, room_maker rooms)
     : name_(std::move(name)), steps_(std::move(steps)), pictures_(std::move(pictures)),
-      scenes_(std::move(scenes)) {}
+      scenes_(std::move(scenes)), rooms_(std::move(rooms)) {}
 
 ui::screen_action sequence_screen::update(ui::screen_context& ctx) {
     if (ctx.input.pressed("ui.back")) // (Escape always leaves a sequence)
@@ -70,6 +70,13 @@ ui::screen_action sequence_screen::update(ui::screen_context& ctx) {
             ++at_;
             if (auto scene = scenes_ ? scenes_(s.name) : nullptr)
                 return ui::screen_action::push(std::move(scene));
+            return ui::screen_action::none();
+        }
+        case step::kind::room: {
+            // (Entered over the sequence, which goes on at the next step as it is left.)
+            ++at_;
+            if (auto room = rooms_ ? rooms_(s.name, s.entry) : nullptr)
+                return ui::screen_action::push(std::move(room));
             return ui::screen_action::none();
         }
         case step::kind::wait:

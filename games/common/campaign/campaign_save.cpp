@@ -2,6 +2,7 @@
 #include "games/common/campaign/game_internal.h"
 #include "games/common/campaign/save_description.h"
 #include "games/common/old_names.h"
+#include "games/common/room/room_director.h"
 
 namespace starspeed::games::common {
 
@@ -17,7 +18,54 @@ std::string printable(std::string text) {
     return text;
 }
 
+/// The depth of `value`'s arrays and objects inside each other, counted to `most` + 1 at most.
+int depth_of(const nlohmann::json& value, int most) {
+    if (!value.is_structured())
+        return 0;
+    if (most < 0)
+        return 1;
+    int deepest = 0;
+    for (const auto& item : value)
+        deepest = std::max(deepest, depth_of(item, most - 1));
+    return deepest + 1;
+}
+
 } // namespace
+
+core::result<saved_room> read_saved_room(const nlohmann::json& in) {
+    const auto bad = [](const std::string& why) -> core::result<saved_room> {
+        return core::fail(core::errc::invalid, why);
+    };
+    if (!in.is_object())
+        return bad("it must be an object of \"name\", \"args\" and \"state\"");
+    if (in.dump().size() > room::ceilings::saved_bytes)
+        return bad("it comes to more than " + std::to_string(room::ceilings::saved_bytes >> 20) +
+                   " MiB (a technical ceiling of a room in a saved game)");
+    for (const auto& [key, value] : in.items())
+        if (key != "name" && key != "args" && key != "state")
+            return bad("there is nothing called '" + key.substr(0, 32) + "'");
+    saved_room out;
+    const auto name = in.find("name");
+    if (name == in.end() || !name->is_string() || !room::room_name(name->get<std::string>()))
+        return bad("\"name\" must be the name of a room");
+    out.name = name->get<std::string>();
+    if (const auto args = in.find("args"); args != in.end()) {
+        if (!args->is_object() && !args->is_array())
+            return bad("\"args\" must be a table of plain values");
+        if (depth_of(*args, room::ceilings::saved_depth) > room::ceilings::saved_depth)
+            return bad("\"args\": its tables go more than " +
+                       std::to_string(room::ceilings::saved_depth) + " deep (a technical ceiling)");
+        out.args = args->dump();
+    }
+    const auto state = in.find("state");
+    if (state == in.end())
+        return bad("\"state\" is needed");
+    auto kept = room::kept_from_json(*state);
+    if (!kept)
+        return bad("\"state\": " + kept.error().message);
+    out.state = std::make_shared<const room::kept_room>(std::move(*kept));
+    return out;
+}
 
 // The saved games the dialog lists: the names (as the file's own), newest first, at most forty.
 // A saved game of the original (a *.SAV file in the same folder) is listed and read as well.
@@ -77,7 +125,8 @@ std::filesystem::path campaign::save_file_named(const std::string& name) const {
 core::result<void> campaign::save_game() { return save_to(save_path()); }
 
 core::result<void> campaign::save_from(std::string_view screen, const hooks::screen_args& args,
-                                       const std::filesystem::path& file) {
+                                       const std::filesystem::path& file,
+                                       const std::optional<nlohmann::json>& room) {
     if (!may_save_on(screen))
         return fail(errc::unsupported, "the game cannot be saved on the screen '" +
                                            std::string(screen) +
@@ -89,7 +138,22 @@ core::result<void> campaign::save_from(std::string_view screen, const hooks::scr
         if (!screen_left_out_by(resume).empty())
             return fail(errc::invalid,
                         "the checkpoint '" + resume + "' is of a part the game leaves out");
-        pending_resume_ = resume_point{resume, args};
+        pending_resume_ = resume_point{resume, args, std::nullopt};
+        // (Saved in a room: the room, entered again over the checkpoint as it stands.)
+        if (screen == "room") {
+            if (!room) {
+                pending_resume_.reset();
+                return fail(errc::invalid, "the room saved in is not known");
+            }
+            if (room->dump().size() > room::ceilings::saved_bytes) {
+                pending_resume_.reset();
+                return fail(errc::invalid,
+                            "the room's state comes to more than " +
+                                std::to_string(room::ceilings::saved_bytes >> 20) +
+                                " MiB (a technical ceiling of a room in a saved game)");
+            }
+            pending_resume_->room = *room;
+        }
     }
     auto saved = save_to(file);
     pending_resume_.reset();
@@ -169,6 +233,8 @@ nlohmann::json campaign::save_document() {
                 if (in_file_order[i] == pending_resume_->args.system)
                     at["system"] = i;
         }
+        if (pending_resume_->room)
+            at["room"] = *pending_resume_->room;
         doc["resume"] = std::move(at);
     }
     if (auto kept = mod_state_now();
@@ -391,6 +457,7 @@ campaign::load_saved_game(const std::filesystem::path& file) {
     // Where the game resumes, if it says (a game that declared no places has no checkpoints to
     // name).
     std::optional<resume_point> resume;
+    std::optional<saved_room> resume_room;
     if (doc->is_object() && doc->contains("resume")) {
         const auto& at = doc->at("resume");
         const auto bad = [](const std::string& why) {
@@ -398,7 +465,7 @@ campaign::load_saved_game(const std::filesystem::path& file) {
         };
         if (!at.is_object() || !at.contains("screen") || !at.at("screen").is_string())
             return bad("it must be an object with a \"screen\"");
-        resume = resume_point{at.at("screen").get<std::string>(), {}};
+        resume = resume_point{at.at("screen").get<std::string>(), {}, std::nullopt};
         if (!data().saving.declared || !data().saving.is_checkpoint(resume->screen))
             return bad("\"" + resume->screen + "\" is not a checkpoint of this game");
         if (!screen_left_out_by(resume->screen).empty())
@@ -426,6 +493,16 @@ campaign::load_saved_game(const std::filesystem::path& file) {
         if (at.contains("system") && (!at.at("system").is_number_unsigned() ||
                                       at.at("system").get<unsigned long long>() > 100000))
             return bad("\"system\" must be a place in the cluster");
+        // (A room saved in: entered again over the checkpoint, as it stood.)
+        if (const auto room = at.find("room"); room != at.end()) {
+            if (!data().saving.allows("room") || data().saving.resume_for("room") != resume->screen)
+                return bad("\"room\": this game does not resume a room over \"" + resume->screen +
+                           "\" (its rules/saving.json)");
+            auto read = read_saved_room(*room);
+            if (!read)
+                return bad("\"room\": " + read.error().message);
+            resume_room = std::move(*read);
+        }
     }
     entt::registry loaded;
     auto header = save::read_save(*doc, serializers_, loaded);
@@ -600,6 +677,18 @@ campaign::load_saved_game(const std::filesystem::path& file) {
         // old one goes with the game it was in.)
         cockpits().cockpit_shown().reset();
         if (auto screen = screen_of_step({resume->screen, resume->args}, why)) {
+            // (A room saved in is entered again over it, standing as it was.)
+            if (resume_room) {
+                auto room = make_room(resume_room->name, resume_room->args, why,
+                                      {std::string(), 0, resume_room->state});
+                if (room)
+                    return std::make_unique<detail::under_screen>(std::move(screen),
+                                                                  std::move(room));
+                std::fprintf(stderr,
+                             "warning: the saved game was saved in the room '%s', which is not "
+                             "entered again: %s\n",
+                             resume_room->name.c_str(), why.c_str());
+            }
             // A talk, a trade page or the engine room has nothing under it in a loaded game: when
             // it is left the game goes on where a game loaded at rest does.
             if (resume->screen == "talk" || resume->screen == "trade" ||

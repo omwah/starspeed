@@ -262,8 +262,10 @@ std::unique_ptr<ui::screen> campaign::make_requested(const hooks::script_request
     }
     case kind::room: {
         const auto arguments = request.texts.find("arguments");
-        return make_room(request.name,
-                         arguments == request.texts.end() ? std::string() : arguments->second, why);
+        const auto entry = request.texts.find("entry");
+        return make_room(
+            request.name, arguments == request.texts.end() ? std::string() : arguments->second, why,
+            {entry == request.texts.end() ? std::string() : entry->second, 0, nullptr});
     }
     case kind::sound:
     case kind::music:

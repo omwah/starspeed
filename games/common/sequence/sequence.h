@@ -26,6 +26,8 @@ struct step {
         jump,    ///< goes on at the label `name`
         scene3d, ///< the 3D scene `name` is played over the sequence, which goes on when it has
                  ///< ended (at once where it cannot be played); it takes a tick at least
+        room,    ///< the room `name` is entered over the sequence (by the entry `entry`, where
+                 ///< one is given), which goes on when it has been left; a tick at least
     };
     kind what = kind::label;
     std::string name;
@@ -33,6 +35,7 @@ struct step {
     int number = 0;
     align place = align::left;
     std::string then;
+    std::string entry; ///< room: the entry it is entered by (empty: none)
     bool colours = true;
     /// The step a jump, or an input's `then`, goes to (the reader finds it from the label).
     std::size_t to = 0;

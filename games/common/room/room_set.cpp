@@ -45,13 +45,17 @@ int depth_of(std::string_view text, int most) {
     return deepest;
 }
 
+/// The latest format of a set file this program reads (a script's objects are read as of it).
+constexpr int latest_format = 3;
+
 /// The keys of an object that came with the set file's format 2 (walking).
 constexpr std::string_view walking_keys[] = {"baseline", "walk_to", "facing"};
 
 class object_reader {
 public:
     /// Reads the objects of a set file of format `format` (a script's: the latest).
-    explicit object_reader(sequence::json_reader& in, int format = 2) : in_(in), format_(format) {}
+    explicit object_reader(sequence::json_reader& in, int format = latest_format)
+        : in_(in), format_(format) {}
 
     /// A list of 3 to `most` corners, each [x, y].
     bool corners(const json& value, std::vector<std::pair<int, int>>& out, const std::string& where,
@@ -154,6 +158,61 @@ public:
         return true;
     }
 
+    /// An object's `exit`: "leave", or {"room": name, "entry": name}.
+    bool exit(const json& value, object_record& out, const std::string& inside) {
+        const std::string forms = "'exit' must be \"leave\" (back to what the room was entered "
+                                  "from) or {\"room\": name, \"entry\": name} (another room, "
+                                  "at one of its entries; 'entry' may be left out)";
+        exit_record e;
+        if (value.is_string()) {
+            if (value.get<std::string>() != "leave")
+                return in_.fail(inside, forms);
+            e.leave = true;
+        } else if (value.is_object()) {
+            if (!in_.keys(value, {"room", "entry"}, inside + ".exit"))
+                return false;
+            const auto room = value.find("room");
+            if (room == value.end())
+                return in_.fail(inside, forms);
+            if (!name(*room, e.room, inside + ".exit", "'room'"))
+                return false;
+            if (const auto entry = value.find("entry"); entry != value.end())
+                if (!name(*entry, e.entry, inside + ".exit", "'entry'"))
+                    return false;
+        } else {
+            return in_.fail(inside, forms);
+        }
+        out.exit = std::move(e);
+        return true;
+    }
+
+    /// An entry of the set file's `entries`.
+    bool entry(const json& one, entry_record& out, const std::string& where) {
+        if (!one.is_object())
+            return in_.fail(where, "an entry is an object: {\"id\": name, \"at\": [x, y], "
+                                   "\"facing\": way}");
+        if (!in_.keys(one, {"id", "at", "facing"}, where))
+            return false;
+        const auto id = one.find("id");
+        if (id == one.end())
+            return in_.fail(where, "'id' is needed");
+        if (!name(*id, out.id, where, "'id'"))
+            return false;
+        const std::string inside = where + " (" + out.id + ")";
+        const auto at = one.find("at");
+        if (at == one.end())
+            return in_.fail(inside, "'at' is needed: where the player's actor is put, [x, y]");
+        if (!pair(*at, out.x, out.y, inside, "'at'"))
+            return false;
+        if (const auto f = one.find("facing"); f != one.end()) {
+            facing way = facing::s;
+            if (!face(*f, way, inside))
+                return false;
+            out.faces = way;
+        }
+        return true;
+    }
+
     bool name(const json& value, std::string& out, const std::string& where,
               std::string_view what) {
         if (!value.is_string() || !room_name(value.get<std::string>()))
@@ -237,7 +296,7 @@ public:
             return in_.fail(where, "an object is an object, with 'id'");
         if (!in_.keys(one,
                       {"id", "name", "sprite", "at", "layer", "shown", "tag", "states", "state",
-                       "area", "baseline", "walk_to", "facing"},
+                       "area", "baseline", "walk_to", "facing", "exit"},
                       where))
             return false;
         const auto id = one.find("id");
@@ -266,6 +325,13 @@ public:
         if (!in_.number(one, "layer", -ceilings::place, ceilings::place, out.layer, inside) ||
             !in_.flag(one, "shown", out.shown, inside) || !walking(one, out, inside))
             return false;
+        if (const auto e = one.find("exit"); e != one.end()) {
+            if (format_ < 3)
+                return in_.fail(inside, "'exit' came with the set file's format 3: say "
+                                        "\"format\": 3");
+            if (!exit(*e, out, inside))
+                return false;
+        }
         if (const auto area_at = one.find("area"); area_at != one.end()) {
             if (!area(*area_at, out.area, inside))
                 return false;
@@ -336,7 +402,7 @@ public:
 
 private:
     sequence::json_reader& in_;
-    int format_ = 2;
+    int format_ = latest_format;
 };
 
 } // namespace
@@ -570,7 +636,7 @@ core::result<room_set> read_set(std::string_view text, const std::string& file) 
     const auto bad = [&]() -> core::result<room_set> { return std::unexpected(in.error()); };
     if (!in.keys(doc,
                  {"format", "space", "shape", "backdrop", "colour", "seed", "objects", "walkable",
-                  "walk_behinds", "scale", "actors"},
+                  "walk_behinds", "scale", "actors", "entries"},
                  ""))
         return bad();
     room_set out;
@@ -578,9 +644,9 @@ core::result<room_set> read_set(std::string_view text, const std::string& file) 
         in.fail("", "'format' is needed (1)");
         return bad();
     }
-    if (!sequence::whole_between(doc["format"], 1, 2)) {
-        in.fail("", "'format' must be 1, or 2 for a room with walking (a later format is read by "
-                    "a later version)");
+    if (!sequence::whole_between(doc["format"], 1, latest_format)) {
+        in.fail("", "'format' must be 1, 2 for a room with walking, or 3 for one with entries or "
+                    "exits (a later format is read by a later version)");
         return bad();
     }
     out.format = doc["format"].get<int>();
@@ -629,7 +695,36 @@ core::result<room_set> read_set(std::string_view text, const std::string& file) 
     }
     if (!read_walking(doc, in, out))
         return bad();
+    if (const auto entries = doc.find("entries"); entries != doc.end()) {
+        if (out.format < 3) {
+            in.fail("", "'entries' came with the set file's format 3: say \"format\": 3");
+            return bad();
+        }
+        if (!entries->is_array() || entries->empty() ||
+            entries->size() > static_cast<std::size_t>(ceilings::entries)) {
+            in.fail("", "'entries' must be a list of 1 to " + std::to_string(ceilings::entries) +
+                            " entries (a technical ceiling)");
+            return bad();
+        }
+        object_reader r(in, out.format);
+        for (std::size_t i = 0; i < entries->size(); ++i) {
+            entry_record one;
+            const std::string where = "entries[" + std::to_string(i) + "]";
+            if (!r.entry((*entries)[i], one, where))
+                return bad();
+            if (out.entry(one.id)) {
+                in.fail(where, "there is an entry with the id " + in_quotes(one.id) + " already");
+                return bad();
+            }
+            out.entries.push_back(std::move(one));
+        }
+    }
     return out;
+}
+
+const entry_record* room_set::entry(std::string_view id) const {
+    const auto at = std::ranges::find(entries, id, &entry_record::id);
+    return at == entries.end() ? nullptr : &*at;
 }
 
 } // namespace starspeed::games::room

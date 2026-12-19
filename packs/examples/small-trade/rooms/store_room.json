@@ -1,0 +1,30 @@
+{
+  "format": 3,
+  "space": [640, 360],
+  "backdrop": "store_room",
+  "seed": 11,
+  "objects": [
+    {"id": "doorway", "name": "The way back to the lamp hall", "area": {"box": [36, 92, 104, 190]},
+     "walk_to": [92, 318], "facing": "w", "exit": {"room": "lamp_wheel", "entry": "store"}},
+    {"id": "shelves", "name": "The shelves of goods", "area": {"box": [186, 84, 172, 136]},
+     "walk_to": [272, 312], "facing": "n"},
+    {"id": "ledger", "name": "Dobb's ledger", "area": {"box": [418, 244, 48, 12]},
+     "walk_to": [442, 314], "facing": "n"}
+  ],
+  "entries": [
+    {"id": "hall", "at": [100, 322], "facing": "e"}
+  ],
+  "walkable": [
+    {"outline": [[16, 302], [624, 302], [636, 354], [4, 354]]},
+    {"outline": [[404, 284], [596, 284], [596, 294], [404, 294]]}
+  ],
+  "walk_behinds": [
+    {"poly": [[392, 254], [608, 254], [608, 300], [392, 300]], "baseline": 300}
+  ],
+  "scale": {"far": [284, 90], "near": [354, 108]},
+  "actors": [
+    {"id": "captain", "costume": "captain", "at": [100, 322], "facing": "e", "speed": 100, "player": true},
+    {"id": "keeper", "name": "Dobb, Pell's storekeeper", "costume": "keeper", "at": [520, 290],
+     "facing": "s", "speed": 80}
+  ]
+}

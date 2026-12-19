@@ -25,6 +25,7 @@
 #include "games/common/pack/withheld_screens.h"
 #include "games/common/room/room_director.h"
 #include "games/common/room/room_set.h"
+#include "games/common/room/room_state.h"
 #include "games/common/scene3d/scene3d_screen.h"
 #include "games/common/scene3d/scene3d_set.h"
 #include "games/common/screens/trade_lines.h"
@@ -2921,8 +2922,10 @@ private:
             for (const auto& path : in_folder(folder, ".json"))
                 if (!lfs_.contains(vfs::normalise_path(path)))
                     set_files.push_back(path);
-        // What names a room: conversations' actions.
+        // What names a room: conversations' actions, menu lines and sequence steps (with an entry,
+        // `<name>:<entry>`).
         std::vector<std::tuple<std::string, std::string, std::string>> named;
+        bool room_state_used = false, front_end_rooms = false;
         for (const char* folder : {"dialog", "words"})
             for (const auto& path : in_folder(folder, ".json")) {
                 if (lfs_.contains(vfs::normalise_path(path)))
@@ -2937,7 +2940,51 @@ private:
                 talk_scenes(in, asked, {"room:"});
                 for (const auto& [place, name] : asked)
                     named.emplace_back(path, place.empty() ? "(file)" : place, name);
+                // (A room changed from a talk: what `room_state:` says must be read.)
+                std::vector<std::pair<std::string, std::string>> states;
+                talk_scenes(in, states, {"room_state:"});
+                for (const auto& [place, arg] : states) {
+                    room_state_used = true;
+                    if (auto read = rm::read_room_state(arg); !read)
+                        add(path, place.empty() ? "(file)" : place, read.error().message);
+                }
             }
+        // ... and menu lines and sequence steps (`<name>:<entry>` where they give an entry).
+        {
+            const std::string menus_path(gp::menus_file);
+            if (has(menus_path) && !lfs_.contains(menus_path))
+                if (const auto text = read_text(dir_ / menus_path))
+                    if (const auto menus = games::sequence::read_menus(*text, menus_path))
+                        for (const auto& [page_name, page] : menus->pages)
+                            for (std::size_t i = 0; i < page.choices.size(); ++i)
+                                if (page.choices[i].what ==
+                                    games::sequence::menu_choice::action::room) {
+                                    named.emplace_back(menus_path,
+                                                       "page '" + page_name + "', choice " +
+                                                           std::to_string(i + 1),
+                                                       page.choices[i].target +
+                                                           (page.choices[i].entry.empty()
+                                                                ? std::string()
+                                                                : ":" + page.choices[i].entry));
+                                    front_end_rooms = true;
+                                }
+            for (const auto& path : in_folder("sequences", ".json")) {
+                if (lfs_.contains(vfs::normalise_path(path)))
+                    continue;
+                const auto text = read_text(dir_ / path);
+                if (!text)
+                    continue;
+                if (const auto sequence = games::sequence::read_sequence(*text, path))
+                    for (std::size_t i = 0; i < sequence->steps.size(); ++i)
+                        if (sequence->steps[i].what == games::sequence::step::kind::room) {
+                            const auto& step = sequence->steps[i];
+                            named.emplace_back(path, "step " + std::to_string(i + 1),
+                                               step.name + (step.entry.empty() ? std::string()
+                                                                               : ":" + step.entry));
+                            front_end_rooms = true;
+                        }
+            }
+        }
         const bool registers = std::ranges::any_of(names_, [this](const std::string& n) {
             if (!n.ends_with(".lua") || lfs_.contains(vfs::normalise_path(n)))
                 return false;
@@ -2995,6 +3042,31 @@ private:
                             " brought: say format = " + std::to_string(gp::walking_format) +
                             " (a starspeed from before walking refuses the set file as the room "
                             "is entered)");
+        // (A starspeed from before entries and exits refuses a set file of format 3 as its room is
+        // entered, and a menu or a sequence that enters a room, or a room inside a checkpoint, as
+        // the game starts.)
+        if (manifest_ && manifest_->format < gp::room_exits_format) {
+            const auto needs = [&](const std::string& file, const std::string& what) {
+                add(std::string(gp::manifest_file), "format",
+                    file + " has " + what + ", which pack format " +
+                        std::to_string(gp::room_exits_format) +
+                        " brought: say format = " + std::to_string(gp::room_exits_format));
+            };
+            for (const auto& [name, set] : read_sets)
+                if (set.format >= 3)
+                    needs(rm::set_path(name), "entries or exits (its format 3)");
+            if (front_end_rooms)
+                needs("the menus or a sequence", "a line or a step that enters a room");
+            if (room_state_used)
+                needs("a conversation", "the action room_state:");
+            for (const auto& [file, place, name] : named)
+                if (name.find(':') != std::string::npos) {
+                    needs(file, "an action that enters a room by an entry (room:<name>:<entry>)");
+                    break;
+                }
+            if (game && game->data().saving.allows("room") && game->data().saving.declared)
+                needs("rules/saving.json", "a room inside a checkpoint (saving in rooms)");
+        }
         if (manifest_ && has_rooms && manifest_->format < gp::rooms_format)
             add(std::string(gp::manifest_file), "format",
                 "the game has rooms (" +
@@ -3086,13 +3158,55 @@ private:
         std::string all;
         for (const auto& r : registered)
             all += (all.empty() ? "" : ", ") + r;
-        for (const auto& [file, place, name] : named)
-            if (std::ranges::find(registered, name) == registered.end())
+        // (The set file a room is entered with, as read, where there is one.)
+        const auto set_of = [&](const std::string& room) -> const rm::room_set* {
+            const auto options = scripts->options(room);
+            if (!options || !options->set)
+                return nullptr;
+            const auto at = read_sets.find(*options->set);
+            return at == read_sets.end() ? nullptr : &at->second;
+        };
+        // A room named, by an entry: the room is registered, and its set file has the entry.
+        const auto judge_named = [&](const std::string& file, const std::string& place,
+                                     const std::string& asked, const std::string& what) {
+            const auto colon = asked.find(':');
+            const std::string name = asked.substr(0, colon);
+            const std::string entry =
+                colon == std::string::npos ? std::string() : asked.substr(colon + 1);
+            if (std::ranges::find(registered, name) == registered.end()) {
                 add(file, place,
-                    "names the room '" + name +
+                    what + " the room '" + name +
                         "', which no script of the game registers (starspeed.room)" +
                         (registered.empty() ? std::string()
                                             : "; the rooms registered are: " + all));
+                return;
+            }
+            if (entry.empty())
+                return;
+            const auto options = scripts->options(name);
+            const auto* const set = set_of(name);
+            if (!options || !options->set)
+                add(file, place,
+                    what + " the room '" + name + "' by the entry '" + entry +
+                        "', and the room has no set file to give entries");
+            else if (set && !set->entry(entry))
+                add(file, place,
+                    what + " the room '" + name + "' by the entry '" + entry + "', which " +
+                        rm::set_path(*options->set) + " has not (its 'entries')");
+        };
+        for (const auto& [file, place, name] : named)
+            judge_named(file, place, name, "names");
+        // The exits of the set files: each to a room registered, by an entry it has.
+        for (const auto& [set_name, set] : read_sets)
+            for (std::size_t i = 0; i < set.objects.size(); ++i) {
+                const auto& exit = set.objects[i].exit;
+                if (!exit || exit->leave)
+                    continue;
+                judge_named(rm::set_path(set_name),
+                            "objects[" + std::to_string(i) + "] (" + set.objects[i].id + ").exit",
+                            exit->room + (exit->entry.empty() ? std::string() : ":" + exit->entry),
+                            "goes to");
+            }
     }
 
     /// A room's set file judged against the pack: its backdrop is a picture of the pack's (and,

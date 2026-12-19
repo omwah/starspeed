@@ -1,4 +1,5 @@
-"""Draws the captain, the player's actor in the lamp wheel's room, with the Python standard library alone.
+"""Draws the captain, the player's actor in the lamp wheel's room, and Dobb, the keeper of Pell's store room,
+with the Python standard library alone.
 
     python3 tools/actor_art.py [<out folder: the pack's directory>]
 
@@ -10,6 +11,8 @@
                            stand_e (two frames: the captain blinks), walk_s, walk_n, walk_e (six frames
                            each, the arms swinging against the legs), talk_s, talk_e (four frames of the
                            mouth) and talk_n (two, the head nodding); each _e tag makes its _w by mirror_as
+    sprites/keeper.png     Dobb, the keeper of the store room: the same frames, in a rust coat over a grey
+    sprites/keeper.json    shirt, brown trousers, grey hair; the same tags
 
 The captain stands about 92 units tall at the room's full scale: the frame's origin is between the boots, at
 the bottom. Every part is a shape filled in its colour, lit from the upper left (a light edge on that side, a
@@ -279,40 +282,53 @@ def frames():
     return out
 
 
-def sprite():
+def sprite(name="captain"):
     made = frames()
     sheet = Canvas(FW * len(made), FH)
     for i, (_, picture, _) in enumerate(made):
         sheet.paste(picture, i * FW, 0)
-    sheet.save(os.path.join(OUT, "sprites/captain.png"))
+    sheet.save(os.path.join(OUT, "sprites/" + name + ".png"))
     tags = {}
     for i, (tag, _, _) in enumerate(made):
         tags.setdefault(tag, [i, i])[1] = i
     order = ["stand_s", "stand_n", "stand_e", "walk_s", "walk_n", "walk_e", "talk_s", "talk_n", "talk_e"]
     doc = {
         "format": 1,
-        "sheet": "captain.png",
+        "sheet": name + ".png",
         "frames": [{"cut": [i * FW, 0, FW, FH], "origin": [OX, FOOT], "ticks": ticks}
                    for i, (_, _, ticks) in enumerate(made)],
         "tags": {},
         "points": {"head": {"at": [OX, FOOT - 95]}},
         "hit": "pixels",
     }
-    for name in order:
-        tag = {"from": tags[name][0], "to": tags[name][1]}
-        if name.endswith("_e"):
-            tag["mirror_as"] = name[:-1] + "w"
-        doc["tags"][name] = tag
-    path = os.path.join(OUT, "sprites/captain.json")
+    for tag_name in order:
+        tag = {"from": tags[tag_name][0], "to": tags[tag_name][1]}
+        if tag_name.endswith("_e"):
+            tag["mirror_as"] = tag_name[:-1] + "w"
+        doc["tags"][tag_name] = tag
+    path = os.path.join(OUT, "sprites/" + name + ".json")
     with open(path, "w", encoding="utf-8") as out:
         out.write(json.dumps(doc, indent=1) + "\n")
     print(os.path.relpath(path), os.path.getsize(path), "bytes")
+
+
+def keeper():
+    """Dobb, the keeper of Pell's store room: the same figure in a rust coat over a grey shirt, brown
+    trousers, grey hair."""
+    global COAT, SLEEVE, SHIRT, HAIR, TROUSERS
+    COAT = ramp((70, 34, 22), (112, 56, 34), (150, 86, 52))
+    SLEEVE = ramp((62, 30, 20), (100, 50, 30), (138, 78, 46))
+    SHIRT = ramp((110, 110, 112), (150, 150, 152), (190, 190, 192))
+    HAIR = ramp((110, 106, 100), (150, 146, 140), (196, 192, 186))
+    TROUSERS = ramp((52, 38, 26), (80, 60, 40), (108, 84, 58))
+    sprite("keeper")
 
 
 def main(argv):
     global OUT
     OUT = os.path.abspath(argv[1]) if len(argv) > 1 else os.path.abspath(os.path.join(HERE, ".."))
     sprite()
+    keeper()
     return 0
 
 

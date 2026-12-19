@@ -22,7 +22,7 @@ constexpr int longest_wait = 100000;
 constexpr std::size_t most_steps = 10000;
 
 /// The key that says a step's kind, and the kind.
-constexpr std::array<std::pair<std::string_view, step::kind>, 9> kinds{{
+constexpr std::array<std::pair<std::string_view, step::kind>, 10> kinds{{
     {"label", step::kind::label},
     {"clear", step::kind::clear},
     {"picture", step::kind::picture},
@@ -32,6 +32,7 @@ constexpr std::array<std::pair<std::string_view, step::kind>, 9> kinds{{
     {"input", step::kind::input},
     {"jump", step::kind::jump},
     {"scene3d", step::kind::scene3d},
+    {"room", step::kind::room},
 }};
 
 /// Reads one step; false (with the reader told why) if it is wrong.
@@ -46,7 +47,7 @@ bool read_step(json_reader& in, const json& from, const std::string& where, step
         }
     if (found != 1)
         return in.fail(where, "a step must have one of 'label', 'clear', 'picture', 'text', "
-                              "'sound', 'wait', 'input', 'jump' or 'scene3d'");
+                              "'sound', 'wait', 'input', 'jump', 'scene3d' or 'room'");
     switch (out.what) {
     case step::kind::label:
         return in.keys(from, {"label"}, where) &&
@@ -84,6 +85,10 @@ bool read_step(json_reader& in, const json& from, const std::string& where, step
     case step::kind::scene3d:
         return in.keys(from, {"scene3d"}, where) &&
                in.words(from, "scene3d", out.name, where, true, true);
+    case step::kind::room:
+        return in.keys(from, {"room", "entry"}, where) &&
+               in.words(from, "room", out.name, where, true, true) &&
+               in.words(from, "entry", out.entry, where, false, true);
     }
     return false;
 }
@@ -92,7 +97,7 @@ bool read_step(json_reader& in, const json& from, const std::string& where, step
 std::optional<std::size_t> next_at_once(const std::vector<step>& steps, std::size_t i) {
     const auto& s = steps[i];
     if (s.what == step::kind::input || s.what == step::kind::scene3d ||
-        (s.what == step::kind::wait && s.number > 0))
+        s.what == step::kind::room || (s.what == step::kind::wait && s.number > 0))
         return std::nullopt;
     const std::size_t next = s.what == step::kind::jump ? s.to : i + 1;
     return next < steps.size() ? std::optional(next) : std::nullopt;

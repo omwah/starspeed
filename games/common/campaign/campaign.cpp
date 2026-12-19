@@ -161,12 +161,31 @@ core::result<std::unique_ptr<campaign>> campaign::load_with(const vfs::vfs& file
                                                "', which the game leaves out");
             return {};
         };
-        for (const auto& name : saving.checkpoints)
+        for (const auto& name : saving.checkpoints) {
+            if (name == "room")
+                return fail(errc::invalid,
+                            std::string(saving_file) +
+                                ": 'room' is no checkpoint: a room is saved in inside one, "
+                                "named in 'inside' (\"room\": \"system_page\")");
             if (auto ok = check(name); !ok)
                 return std::unexpected(ok.error());
-        for (const auto& [page, checkpoint] : saving.inside)
+        }
+        for (const auto& [page, checkpoint] : saving.inside) {
+            // (A room is inside a checkpoint made with the system the ship is at alone.)
+            if (page == "room") {
+                if (checkpoint != "chart" && checkpoint != "system_page" &&
+                    checkpoint != "system_view" && checkpoint != "cockpit")
+                    return fail(errc::invalid,
+                                std::string(saving_file) +
+                                    ": 'inside': a room is inside the chart, system_page, "
+                                    "system_view or cockpit (made with the system the ship is "
+                                    "at), not '" +
+                                    checkpoint + "'");
+                continue;
+            }
             if (auto ok = check(page); !ok)
                 return std::unexpected(ok.error());
+        }
     }
     g->fights_part().hit_box_table = g->own_data_.program.hit_box_table;
     const std::string conversations = g->own_data_.program.conversations;

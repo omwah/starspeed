@@ -423,7 +423,8 @@ lua_mod_loader::lua_mod_loader(lua_sources sources, const std::vector<ext::found
     named_ = std::make_shared<lua_named_events>(runtime_, sources_.requests);
     scenes3d_ = make_scene3d_state(runtime_, sources_.requests, sources_.data, sources_.variables,
                                    there_);
-    rooms_ = make_room_state(runtime_, sources_.requests, sources_.data, there_);
+    rooms_ =
+        make_room_state(runtime_, sources_.requests, sources_.data, sources_.variables, there_);
     sources_.requests->on_end_tick([named = std::weak_ptr<lua_named_events>(named_)] {
         if (const auto events = named.lock())
             events->end_tick();

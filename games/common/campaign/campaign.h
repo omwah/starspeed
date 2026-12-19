@@ -68,7 +68,9 @@ struct system_record;
 } // namespace scene3d
 namespace room {
 class screen;
-}
+class director;
+struct kept_room;
+} // namespace room
 namespace hooks {
 class scene3d_scripts;
 class room_scripts;
@@ -86,6 +88,15 @@ namespace starspeed::games::common {
 /// Whether a world reached is given its species' mark again: always, but in a game whose taken worlds keep the
 /// mark of their taking.
 inline bool remarked_on_arrival(bool taken, bool taken_keep_their_mark) { return !taken || !taken_keep_their_mark; }
+
+/// How a room is entered (docs/modding/experimental/rooms.md): by an entry of its set file (empty:
+/// none), after how many rooms gone through one after another at their first ticks (an exit or
+/// `r.go_to` going on), and, where a saved game is loaded in it, what the saved game kept of it.
+struct room_entering {
+    std::string entry;
+    int chain = 0;
+    std::shared_ptr<const room::kept_room> kept;
+};
 
 /// Lightspeed (1990) as a game pack: its data, loaded from the player's own files, and the
 /// screens built from it. This is the first slice of the game: the title menu, the star
@@ -282,13 +293,19 @@ public:
     /// variable `room.<name>.entered`, from which (with its seeds) its own random numbers are
     /// seeded as it is entered.
     std::unique_ptr<ui::screen> make_room(std::string_view name, const std::string& arguments,
-                                          std::string& why);
+                                          std::string& why, const room_entering& how = {});
     /// The talk with the species `species` a room's script asks for (`r.talk`), at the system the
     /// ship is at: shown in the room through `presenter`, or (none) on its own page. Null with
     /// `why` where there is none, or a talk is open already (the room was entered from one).
     std::unique_ptr<ui::screen> make_room_talk(int species,
                                                std::shared_ptr<screens::talk_presenter> presenter,
                                                std::string& why);
+    /// With no player (`--room --answers`, the walk): the answers the rooms made from now on take
+    /// at once at their choices, in order, each word a handler waits on skipped at once. None: the
+    /// player answers again.
+    void set_room_answers(std::optional<std::vector<int>> answers) {
+        room_answers_ = std::move(answers);
+    }
     /// Told as a room made from now on is left, with its screen (tests; none: nothing).
     void set_room_done(std::function<void(const room::screen&)> done) {
         room_done_ = std::move(done);
@@ -474,8 +491,11 @@ public:
     /// Whether the game may be saved on the screen or page named (see `hooks::save_points`): a game
     /// that declares where it may be saved allows it at its checkpoints and the pages inside them;
     /// the original games' rule is decided by the cockpit.
-    /// (Never while a room is in the stack, whatever is over it: a room is not saved.)
+    /// (Never while a room is in the stack, whatever is over it, but from the room itself
+    /// (`room`), where the game names it inside a checkpoint and one room is up.)
     bool may_save_on(std::string_view screen) const {
+        if (screen == "room")
+            return *rooms_open_ == 1 && data().saving.allows(screen);
         return *rooms_open_ == 0 && data().saving.allows(screen);
     }
     /// Saves the game to `file` from the screen or page named `screen`. Where saving is not allowed
@@ -483,8 +503,10 @@ public:
     /// is inside (made with `args`, which are those the checkpoint is made with: the system it
     /// shows and the like); what is only on a page, such as an offer on a table, is not in it. A
     /// game that declares no places saves as `save_to` does.
+    /// Saved from a room (`room`), `room` is what it keeps (its name, arguments and state).
     core::result<void> save_from(std::string_view screen, const hooks::screen_args& args,
-                                 const std::filesystem::path& file);
+                                 const std::filesystem::path& file,
+                                 const std::optional<nlohmann::json>& room = std::nullopt);
     /// Whether the copy of the game has what the cockpit is drawn from: its menus, fights and arrivals need it.
     bool has_cockpit();
     bool has_save() const { return std::filesystem::exists(save_path()); }
@@ -1020,6 +1042,9 @@ private:
     struct resume_point {
         std::string screen;
         hooks::screen_args args;
+        /// A room saved in, entered again over the checkpoint as it was (rooms.md, saving): its
+        /// name, arguments and state, as JSON (none: none).
+        std::optional<nlohmann::json> room;
     };
     std::optional<resume_point> pending_resume_;
     /// The system the cockpit was last made in (null: none), which a save from it resumes at.
@@ -1153,9 +1178,19 @@ private:
     std::function<void(const std::string&)> scene3d_log_; ///< (see `set_scene3d_log`)
     std::optional<std::vector<int>> scene3d_answers_; ///< (see `set_scene3d_answers`)
     std::function<void(const scene3d::screen&)> scene3d_done_; ///< (see `set_scene3d_done`)
+    std::optional<std::vector<int>> room_answers_;             ///< (see `set_room_answers`)
     std::function<void(const room::screen&)> room_done_;       ///< (see `set_room_done`)
     /// How many rooms' screens live now: none is saved over, and no talk enters a room over one.
     std::shared_ptr<int> rooms_open_ = std::make_shared<int>(0);
+    /// The room shown now (rooms do not nest), which a talk's `room_state:` acts on: its playing
+    /// and its name (none: none is shown). Set as it is entered, let go as its screen goes.
+    struct room_shown {
+        room::director* room = nullptr;
+        std::string name;
+    };
+    std::shared_ptr<room_shown> room_shown_ = std::make_shared<room_shown>();
+    /// The deals the trade pages have made all told (a room counts those of a page over it).
+    std::uint64_t deals_made_ = 0;
     std::optional<int> scene3d_stand_in_;                      ///< (see `set_scene3d_stand_in`)
     hooks::game_data own_data_;
     const hooks::game_data* data_ = &own_data_;

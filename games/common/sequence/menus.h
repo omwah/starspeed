@@ -36,11 +36,13 @@ struct menu_choice {
         screen,    ///< the game's screen called `target` (see `hooks::screen_catalog`)
         quit,      ///< the question whether the game is to end
         scene3d,   ///< the 3D scene `target`, over this page (played with no arguments)
+        room,      ///< the room `target`, entered over this page by `entry` (with no arguments)
     };
     std::string label;
     action what = action::back;
     int cluster = 1;
     std::string target;
+    std::string entry; ///< for `room`: the entry it is entered by (empty: none)
     /// For `screen`: the numbers the screen is asked for with (`species`, `level`, ...), by name.
     std::map<std::string, int, std::less<>> with;
     /// A variable of the game that must be set (not zero) before the line can be chosen (empty:

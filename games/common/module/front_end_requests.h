@@ -63,6 +63,27 @@ struct scene_runner {
     long long most_ticks = walk_scene_ticks;
 };
 
+/// The walk's technical ceilings for rooms: the playings of one room (its entries, each object
+/// acted on from each, and the branches of the choices met), and the ticks of one playing (about
+/// eight and a half minutes of the game's clock; `--walk-ticks` sets another).
+inline constexpr int walk_room_playings = 1024;
+inline constexpr long long walk_room_ticks = 36000;
+
+/// What runs the screen of a room the walk has made, with no window: `start` puts it up alone,
+/// `tick` runs one tick (false once nothing is on display), `top` is the screen on top, `close_top`
+/// takes it away (a page opened over the room: the trade page, a talk's own page), `one_colour`
+/// draws what is on display and says whether its picture is all one colour, and `stop` takes all
+/// away. Without one the walk enters no room.
+struct room_runner {
+    std::function<void(std::unique_ptr<ui::screen>)> start;
+    std::function<bool()> tick;
+    std::function<const ui::screen*()> top;
+    std::function<void()> close_top;
+    std::function<bool()> one_colour;
+    std::function<void()> stop;
+    long long most_ticks = walk_room_ticks;
+};
+
 /// Starts a new game in `cluster` and asks `engine` for each screen it can be asked for with no
 /// window: the chart, the page of each system, the trade page of each species that has prices, the
 /// conversation of each species that has one, the cockpit, the page of flying a system's Fly line
@@ -75,7 +96,14 @@ struct scene_runner {
 /// why (an error of its script's, a camera inside a hull at the tick it is first shown, a picture
 /// all one colour at every tick looked at, or a scene that never ends and cannot be skipped). It
 /// changes the game it makes, which is thrown away.
+/// Then, with `rooms`, each room a script registered is entered from each of its entries (once
+/// where it has none), with no player, and each object pointed at in it, as it first waits for the
+/// player, is acted on once from each, as the keys act on it: each choice met answered at once
+/// (the default first, then each other answer shown, as the 3D scenes' branches are), each page
+/// opened over the room closed at once. A room is not made where it cannot be entered, its script
+/// fails, its picture is all one colour, the player's actor ends short of an object's `walk_to`,
+/// or its function or a handler has not returned after the playing's ticks.
 walk_report walk_screens(campaign& engine, int cluster, const screen_probe& probe = {},
-                         const scene_runner* scenes = nullptr);
+                         const scene_runner* scenes = nullptr, const room_runner* rooms = nullptr);
 
 } // namespace starspeed::games::common

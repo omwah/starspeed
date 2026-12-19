@@ -152,14 +152,14 @@ TEST(pack_room_check, a_pack_with_rooms_that_does_not_say_their_format_is_an_err
     // game without the wheel, saying so only in its log: format 4 makes it refuse the pack.)
     const auto pack = copy_of("format");
     for (const std::string given : {"format = 3\n", "format = 2\n", ""}) {
-        change(pack / "game.toml", "format = 5\n", given);
+        change(pack / "game.toml", "format = 6\n", given);
         const auto found = check_pack(pack);
         const auto* p = told(found, "game.toml", "format",
                              "the game has rooms (rooms/lamp_wheel.json), which pack format 4 "
                              "brought: say format = 4");
         ASSERT_NE(p, nullptr) << given << all_of(found);
         EXPECT_FALSE(p->warning);
-        change(pack / "game.toml", "api = 1\n" + given, "api = 1\nformat = 5\n");
+        change(pack / "game.toml", "api = 1\n" + given, "api = 1\nformat = 6\n");
     }
 }
 
@@ -167,7 +167,7 @@ TEST(pack_room_check, a_pack_whose_room_walks_that_does_not_say_format_5_is_an_e
     // (A starspeed from before walking would refuse the set file of format 2 only as the room is
     // entered, in the middle of the game: format 5 makes it refuse the pack at the start.)
     const auto pack = copy_of("walking_format");
-    change(pack / "game.toml", "format = 5\n", "format = 4\n");
+    change(pack / "game.toml", "format = 6\n", "format = 4\n");
     auto found = check_pack(pack);
     const auto* p = told(found, "game.toml", "format",
                          "the room's set file rooms/lamp_wheel.json has walking (its format 2: "
@@ -182,6 +182,9 @@ TEST(pack_room_check, a_pack_whose_room_walks_that_does_not_say_format_5_is_an_e
             {"id": "rules", "name": "The rules", "area": {"box": [186, 106, 98, 58]}},
             {"id": "wheel", "name": "The lamp wheel", "sprite": "lamp_wheel", "at": [320, 296]},
             {"id": "window", "name": "The window", "area": {"box": [470, 80, 134, 104]}}]})";
+    std::ofstream(pack / "rooms/store_room.json", std::ios::binary)
+        << R"({"format": 1, "space": [640, 360], "backdrop": "store_room", "objects": [
+            {"id": "ledger", "name": "The ledger", "area": {"box": [418, 244, 48, 12]}}]})";
     found = check_pack(pack);
     EXPECT_EQ(told(found, "game.toml", "format", "walking"), nullptr) << all_of(found);
 }

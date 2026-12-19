@@ -112,7 +112,10 @@ TEST(room_set, a_set_is_read_with_its_space_backdrop_and_objects) {
     EXPECT_EQ(read->space.height, 360);
     EXPECT_EQ(read->backdrop, "lamp_hall");
     EXPECT_EQ(read->seed, 7);
-    ASSERT_EQ(read->objects.size(), 4u);
+    ASSERT_EQ(read->objects.size(), 5u);
+    EXPECT_EQ(read->objects[4].exit, (room::exit_record{false, "store_room", "hall"}));
+    ASSERT_EQ(read->entries.size(), 1u);
+    EXPECT_EQ(read->entries[0].id, "store");
     const auto& door = read->objects[0];
     EXPECT_EQ(door.id, "door");
     EXPECT_EQ(door.name, "The door to the quay");
@@ -130,7 +133,7 @@ TEST(room_set, a_set_is_read_with_its_space_backdrop_and_objects) {
     EXPECT_EQ(wheel.walk_to, (std::pair{404, 312}));
     EXPECT_EQ(wheel.walk_facing, room::facing::w);
     // (Its walking: the floor, a notch about the wheel's foot; the scale line; the captain.)
-    EXPECT_EQ(read->format, 2);
+    EXPECT_EQ(read->format, 3) << "its exit and entry";
     ASSERT_TRUE(read->walks);
     EXPECT_EQ(read->walks->areas().size(), 1u);
     ASSERT_TRUE(read->scale);
@@ -158,7 +161,8 @@ TEST(room_set, what_is_wrong_is_refused_naming_the_file_and_the_place) {
     const std::vector<std::pair<std::string, std::string>> cases{
         {"[]", "must be an object"},
         {"{}", "'format' is needed (1)"},
-        {R"({"format": 3})", "'format' must be 1, or 2 for a room with walking"},
+        {R"({"format": 4})",
+         "'format' must be 1, 2 for a room with walking, or 3 for one with entries"},
         {R"({"format": 1, "bodies": []})", "there is nothing called 'bodies'"},
         {R"({"format": 1, "space": [8, 8]})", "'space' must be two whole numbers from 16 to 4096"},
         {R"({"format": 1, "backdrop": "../x"})", "'backdrop' must be a plain name"},
@@ -514,13 +518,16 @@ TEST(room_screen, the_keys_and_a_pad_go_through_the_room_and_act_and_escape_leav
     auto* const room = w.room();
     ASSERT_NE(room, nullptr);
     const int door = room->room().find("door"), rules = room->room().find("rules"),
-              wheel = room->room().find("wheel"), window = room->room().find("window");
-    // Tab goes from left to right (the door, the rules, the wheel, the window) and round, from the
-    // wheel the pointer rests on; Shift-Tab back; the arrows too. (The captain, who has no name, is
-    // not among them.)
+              wheel = room->room().find("wheel"), window = room->room().find("window"),
+              back = room->room().find("back");
+    // Tab goes from left to right (the door, the rules, the wheel, the window, the way to the
+    // store room) and round, from the wheel the pointer rests on; Shift-Tab back; the arrows too.
+    // (The captain, who has no name, is not among them.)
     ASSERT_TRUE(long_ebb_tests::press(*w.walk, "key:tab"));
     EXPECT_EQ(room->pointed(), window);
     EXPECT_TRUE(room->chosen_by_keys());
+    ASSERT_TRUE(long_ebb_tests::press(*w.walk, "key:tab"));
+    EXPECT_EQ(room->pointed(), back);
     ASSERT_TRUE(long_ebb_tests::press(*w.walk, "key:tab"));
     EXPECT_EQ(room->pointed(), door);
     ASSERT_TRUE(long_ebb_tests::press(*w.walk, "key:tab"));

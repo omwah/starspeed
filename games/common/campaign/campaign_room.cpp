@@ -52,7 +52,7 @@ const hooks::room_scripts* campaign::room_scripts() const {
 }
 
 std::unique_ptr<ui::screen> campaign::make_room(std::string_view name, const std::string& arguments,
-                                                std::string& why) {
+                                                std::string& why, const room_entering& how) {
     if (!services_ || !services_->has<hooks::room_scripts>()) {
         why = "this program runs no scripts, and so no rooms";
         return nullptr;
@@ -133,7 +133,23 @@ std::unique_ptr<ui::screen> campaign::make_room(std::string_view name, const std
               taken.error().message;
         return nullptr;
     }
+    // (Loaded, it stands as the saved game kept it; else entered by an entry, where one is named.)
+    if (how.kept) {
+        director->restore(*how.kept);
+    } else if (!how.entry.empty()) {
+        if (auto entered = director->enter_by(set, how.entry); !entered) {
+            why = room::set_path(script->options().set.value_or(room_name)) + ": " +
+                  entered.error().message;
+            return nullptr;
+        }
+    }
+    const bool restored = how.kept != nullptr;
     a.room = std::move(director);
+    a.arguments = arguments;
+    a.chain = how.chain;
+    a.go = [this](const room::going_on& next, int chain, std::string& why_not) {
+        return make_room(next.room, next.args, why_not, {next.entry, chain, nullptr});
+    };
     a.script = std::move(script);
     const bool in_game = mod_variables() != nullptr;
     // (Counted while its screen lives.)
@@ -144,9 +160,22 @@ std::unique_ptr<ui::screen> campaign::make_room(std::string_view name, const std
         counted(const counted&) = delete;
         counted& operator=(const counted&) = delete;
     };
-    a.entered = [this, room_name, in_game, alive = std::make_shared<counted>(rooms_open_)] {
-        // (Counted as it is entered, and kept with the game: the next entry seeds its own numbers.)
-        if (in_game)
+    // (The room shown, for a talk's `room_state:`, until its screen goes.)
+    struct shown {
+        std::shared_ptr<room_shown> now;
+        room::director* room;
+        ~shown() {
+            if (now->room == room)
+                *now = {};
+        }
+    };
+    auto showing = std::make_shared<shown>(shown{room_shown_, a.room.get()});
+    a.entered = [this, room_name, in_game, restored, showing,
+                 alive = std::make_shared<counted>(rooms_open_)] {
+        *showing->now = {showing->room, room_name};
+        // (Counted as it is entered, and kept with the game: the next entry seeds its own numbers.
+        // A room a saved game is loaded in was counted as it was first entered.)
+        if (in_game && !restored)
             if (auto* const vars = mod_variables())
                 ++(*vars)["room." + room_name + ".entered"];
         publish(hooks::room_entered{room_name});
@@ -166,6 +195,42 @@ std::unique_ptr<ui::screen> campaign::make_room(std::string_view name, const std
     a.talks_as_menus = [kept = preferences_] {
         return kept && kept->values().video.talks_as_menus;
     };
+    a.trade = [this](int species, std::string& why_not) -> std::unique_ptr<ui::screen> {
+        // (As a talk's `trade` action opens it: the species' prices, the page over the room.)
+        if (!mod_variables()) {
+            why_not = "no game is being played";
+            return nullptr;
+        }
+        if (!has_subsystem(subsystem_names::trade)) {
+            why_not = "the game has no trade";
+            return nullptr;
+        }
+        auto page = make_trade(species);
+        if (!page)
+            why_not = "the species " + std::to_string(species) +
+                      " has no prices to trade at (prices.json)";
+        return page;
+    };
+    a.deals = [this] { return deals_made_; };
+    // (The save and load keys, in a game that says where it may be saved: a save from the room
+    // resumes in it, over the checkpoint the game names it inside.)
+    if (data().saving.declared)
+        a.files =
+            [this](
+                bool saving, const nlohmann::json& kept,
+                std::shared_ptr<std::unique_ptr<ui::screen>> sink) -> std::unique_ptr<ui::screen> {
+            if (saving) {
+                if (!may_save_on("room") || !mod_variables())
+                    return nullptr;
+                hooks::screen_args at;
+                at.system = ship_system();
+                save_site_ = resume_point{"room", std::move(at), kept};
+            }
+            auto dialog = file_dialog_page(saving, std::move(sink));
+            save_site_.reset();
+            return dialog;
+        };
+    a.answers = room_answers_;
     a.done = room_done_;
     return std::make_unique<room::screen>(std::move(a));
 }

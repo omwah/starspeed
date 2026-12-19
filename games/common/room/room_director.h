@@ -19,6 +19,7 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <nlohmann/json_fwd.hpp>
 #include <optional>
 #include <set>
 #include <string>
@@ -82,6 +83,14 @@ struct talk_asked {
     std::uint64_t serial = 0;
 };
 
+/// A trade page a script asked for over the room (`r.trade`): with the species `species`, its
+/// trader the object `object` (-1: none).
+struct trade_asked {
+    int species = 0;
+    int object = -1;
+    std::uint64_t serial = 0;
+};
+
 /// The ticks words of `letters` letters are said for (and their sayer talks): 70, and 4 for each
 /// letter, at most 1400.
 std::int64_t speaking_ticks(int letters);
@@ -118,6 +127,32 @@ std::string costume_fault(const animation::sprite_sheet& sheet);
 /// `eight`, of the eight (a way between two straight ones where it is within 22.5 degrees of it, in
 /// whole numbers); `now` where both are 0.
 facing facing_toward(std::int64_t dx, std::int64_t dy, bool eight, facing now);
+
+/// Where a room goes as it is left: back to what it was entered from, or on to another room (an
+/// exit, `r.go_to`), which takes its place over the same screen.
+struct going_on {
+    std::string room;  ///< empty: back
+    std::string entry; ///< the other room's entry (empty: none)
+    std::string args;  ///< its arguments, as JSON (empty: an empty table)
+};
+
+/// What a room keeps in a saved game (rooms.md, saving): its tick, where its random numbers stand,
+/// the entry it was entered by and, by id, each object's state, whether it shows, its place, its
+/// name and (an actor's) the way it faces. Read back, each is applied to the object of that id as
+/// it is made (by the set file, or later by the script).
+struct kept_object {
+    std::string state; ///< empty: none kept (an actor)
+    bool shown = true;
+    int x = 0, y = 0;
+    std::optional<std::string> name;
+    std::optional<facing> faces;
+};
+struct kept_room {
+    std::int64_t tick = 0;
+    std::uint32_t random = 1;
+    std::string entry;
+    std::map<std::string, kept_object, std::less<>> objects;
+};
 
 /// What a room is made with.
 struct room_setup {
@@ -302,6 +337,18 @@ public:
     /// Whether a talk asked for has not ended yet.
     bool talking() const { return talks_asked_ > talks_ended_; }
 
+    // ---- trade ----------------------------------------------------------------------------------
+    /// A script asks for the trade page over the room: answers its serial (the screen takes it at
+    /// the tick's end).
+    std::uint64_t ask_trade(int species, int object);
+    /// The trade asked for and not yet taken, taken.
+    std::optional<trade_asked> take_trade();
+    /// The trade page `serial` has closed, `deals` deals made on it (or it never opened: none).
+    void trade_ended(std::uint64_t serial, int deals);
+    bool trade_over(std::uint64_t serial) const { return trades_ended_ >= serial; }
+    /// The deals made on the trade page `serial` (0 where it is not over).
+    int deals_of(std::uint64_t serial) const { return serial == trades_ended_ ? last_deals_ : 0; }
+
     // ---- sounds ---------------------------------------------------------------------------------
     /// Starts a sound (its number, never given again in the room), stops one, or plays a tune. Why
     /// not, past the ceilings (sounds that loop at once; orders in one tick).
@@ -310,10 +357,32 @@ public:
     core::result<void> music(std::string cue);
     std::vector<sound_order> take_sounds();
 
-    // ---- leaving --------------------------------------------------------------------------------
+    // ---- entries, leaving and going on ----------------------------------------------------------
+    /// The room is entered by the entry `id` of `set`: its player's actor (where it has one) is
+    /// put there, facing that way. Why not, where the set has no such entry.
+    core::result<void> enter_by(const room_set& set, std::string_view id);
+    /// The entry the room was entered by (empty: none).
+    const std::string& entry() const { return entry_; }
     /// The script asks to leave the room (it is left at the end of the tick).
     void leave() { leaving_ = true; }
+    /// The room is left, at the end of the tick, for another (its name, its entry and its
+    /// arguments as JSON): it takes its place.
+    void go_to(going_on next) {
+        going_ = std::move(next);
+        leaving_ = true;
+    }
     bool leaving() const { return leaving_; }
+    /// Where the room goes as it is left (none: back).
+    const std::optional<going_on>& going() const { return going_; }
+
+    // ---- saving ---------------------------------------------------------------------------------
+    /// What the room keeps in a saved game, as it stands now.
+    kept_room kept() const;
+    /// What a saved game kept of the room: its tick and random numbers now, and each object's as
+    /// it is made (those made already, at once).
+    void restore(kept_room saved);
+    /// Whether the room stands as a saved game kept it (`r.loaded`).
+    bool restored() const { return restored_; }
 
     const room_setup& setup() const { return setup_; }
 
@@ -365,13 +434,27 @@ private:
     std::vector<std::pair<std::string, int>> answers_told_;
     std::optional<talk_asked> talk_;
     std::uint64_t talks_asked_ = 0, talks_ended_ = 0;
+    std::optional<trade_asked> trade_;
+    std::uint64_t trades_asked_ = 0, trades_ended_ = 0;
+    int last_deals_ = 0;
     std::vector<caption> captions_;
     std::int64_t next_caption_ = 1;
     std::vector<sound_order> sound_orders_;
     std::vector<std::int64_t> playing_; ///< sounds that loop, started and not stopped
     std::int64_t next_sound_ = 1;
     bool leaving_ = false;
+    std::optional<going_on> going_;
+    std::string entry_;
+    bool restored_ = false;
+    /// What a saved game kept of objects not yet made, by id: applied as each is made.
+    std::map<std::string, kept_object, std::less<>> restoring_;
+    void apply(int index, const kept_object& saved);
     int made_ = 0;
 };
+
+/// A room's kept state as JSON, and read back from JSON (a saved game's, which may be damaged or
+/// hostile: everything is checked, and the technical ceilings held; why not, naming the place).
+nlohmann::json kept_json(const kept_room& kept);
+core::result<kept_room> kept_from_json(const nlohmann::json& in);
 
 } // namespace starspeed::games::room

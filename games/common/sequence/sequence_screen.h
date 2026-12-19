@@ -20,6 +20,10 @@ using picture_source = std::function<std::shared_ptr<const content::image>(std::
 
 /// Makes the screen of a 3D scene by its name (null where it cannot be: the error stream says why).
 using scene3d_maker = std::function<std::unique_ptr<ui::screen>(std::string_view)>;
+/// Makes the screen of a room by its name, entered by an entry (empty: none), with no arguments
+/// (null where it cannot be: the error stream says why).
+using room_maker =
+    std::function<std::unique_ptr<ui::screen>(std::string_view name, std::string_view entry)>;
 
 /// A picture or words on a page.
 struct page_item {
@@ -42,9 +46,10 @@ void draw_item(ui::screen_context& ctx, const page_item& item);
 class sequence_screen final : public ui::screen {
 public:
     /// `name` is what the screen reports; `pictures` gives the pictures the steps name, `scenes`
-    /// the 3D scenes (none: a 3D scene's step plays nothing).
+    /// the 3D scenes (none: a 3D scene's step plays nothing) and `rooms` the rooms (none: a
+    /// room's step enters nothing).
     sequence_screen(std::string name, sequence steps, picture_source pictures,
-                    scene3d_maker scenes = {});
+                    scene3d_maker scenes = {}, room_maker rooms = {});
 
     std::string_view name() const override { return name_; }
     core::layout_space layout() const override { return steps_.space; }
@@ -70,6 +75,7 @@ private:
     sequence steps_;
     picture_source pictures_;
     scene3d_maker scenes_;
+    room_maker rooms_;
     std::map<std::string, std::shared_ptr<const content::image>, std::less<>> loaded_;
     std::size_t at_ = 0; ///< the step running
     int held_ = -1;      ///< ticks left of the wait running (-1: none has started)

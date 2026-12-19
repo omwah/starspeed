@@ -1,5 +1,5 @@
 {
-  "format": 2,
+  "format": 3,
   "space": [640, 360],
   "backdrop": "lamp_hall",
   "seed": 7,
@@ -16,7 +16,12 @@
      },
      "state": "idle"},
     {"id": "window", "name": "The window on the night", "area": {"box": [470, 80, 134, 104]},
-     "walk_to": [537, 294], "facing": "n"}
+     "walk_to": [537, 294], "facing": "n"},
+    {"id": "back", "name": "The way to Pell's store room", "area": {"box": [612, 196, 28, 158]},
+     "walk_to": [610, 322], "facing": "e", "exit": {"room": "store_room", "entry": "hall"}}
+  ],
+  "entries": [
+    {"id": "store", "at": [596, 322], "facing": "w"}
   ],
   "walkable": [
     {"outline": [[16, 290], [254, 290], [254, 306], [386, 306], [386, 290], [624, 290], [636, 354], [4, 354]]}

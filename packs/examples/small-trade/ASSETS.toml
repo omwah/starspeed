@@ -183,7 +183,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "game.toml"
 generator = "hand-written"
-sha256 = "84c17c020fa883818384ffcdfd13402b9d3ba1ff2c75d49ddb18c97042dc517f"
+sha256 = "62525162606f2a1bc76964513e682fca73a2aad989a0e8d73512307f6e2988cb"
 licence = "CC0-1.0"
 
 [[file]]
@@ -260,6 +260,14 @@ generator = "tools/room_art.py"
 command = "python3 tools/room_art.py"
 inputs = ["tools/palette.json"]
 sha256 = "f1224756077c414f8541956088f3e9f09502585e900d8d1ee05c82279bd6ceb4"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/store_room.png"
+generator = "tools/room_art.py"
+command = "python3 tools/room_art.py"
+inputs = ["tools/palette.json"]
+sha256 = "fe90e58fa2fa651d5d448ea407c116481e88d1e6f8acdeb612ceb1a76c6d09af"
 licence = "CC0-1.0"
 
 # prompt: one wide 16:9 retro science-fiction illustration, no text or lettering: a volcanic outpost world with glowing lava rivers and a few small domed huts, cool violet sky with ember-red light, flat painted style
@@ -365,6 +373,12 @@ sha256 = "c14b859ee24e3a18e9d9b1819eb7537c993f428054c4bb70b69de74881bc40cd"
 licence = "CC0-1.0"
 
 [[file]]
+path = "recordings/store.input"
+generator = "hand-written"
+sha256 = "638be88cdb35d7089f1ec67c626ef5ad627640fc577ebb7d2f2144bbb8b233cc"
+licence = "CC0-1.0"
+
+[[file]]
 path = "recordings/system.input"
 generator = "hand-written"
 sha256 = "4fb3756f012b44b3b9a60612d648c1048d275cc2192b73352fd5da2077a28548"
@@ -397,7 +411,13 @@ licence = "CC0-1.0"
 [[file]]
 path = "rooms/lamp_wheel.json"
 generator = "hand-written"
-sha256 = "4bfda3b23e6406974cd4c595b16849b6f72238e97c4d77d2206a6617c516f69a"
+sha256 = "5584fc08b8e08977a052e32c6144d4e3b483a4ae25cec82e295b2b57fd39492f"
+licence = "CC0-1.0"
+
+[[file]]
+path = "rooms/store_room.json"
+generator = "hand-written"
+sha256 = "d1a311b62f00cae51fde079e06ce1492be8cb4d6f8d7de9bb234080abd9704a9"
 licence = "CC0-1.0"
 
 [[file]]
@@ -410,6 +430,12 @@ licence = "CC0-1.0"
 path = "rules/numbers.json"
 generator = "hand-written"
 sha256 = "d0cad6a0c45ce636af3350750d1c68ed59b424e563e29c5ad8e571b80caf89a9"
+licence = "CC0-1.0"
+
+[[file]]
+path = "rules/saving.json"
+generator = "hand-written"
+sha256 = "d149552068916f2a64dd401f1fa17e93762984a19ede2d09ebe75f55fc4cfac3"
 licence = "CC0-1.0"
 
 [[file]]
@@ -488,7 +514,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "scripts/wheel.lua"
 generator = "hand-written"
-sha256 = "596b759ee63a9bf1a2c78f33e7b2f1317f98f9703fb84f1b73846703d81bc427"
+sha256 = "036a44ce39221743b43eb334b1795cbc0cc8fc5aabba4c59586bc1b3408d8ca5"
 licence = "CC0-1.0"
 
 [[file]]
@@ -526,6 +552,22 @@ sha256 = "7272840ff8f61f6c0df66a7dfef0de1c2bbcc40395ad0df48c30249f96599a27"
 licence = "CC0-1.0"
 
 [[file]]
+path = "sprites/keeper.json"
+generator = "tools/actor_art.py"
+command = "python3 tools/actor_art.py"
+inputs = ["tools/palette.json"]
+sha256 = "215950078fd39deeb9793d4ca4b3de89bb77fa42bc3280a1990f67ef72b413db"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/keeper.png"
+generator = "tools/actor_art.py"
+command = "python3 tools/actor_art.py"
+inputs = ["tools/palette.json"]
+sha256 = "b778caae22c71f8c5ee7f412777920774d31f9068814c96a257cd9edb0da1aba"
+licence = "CC0-1.0"
+
+[[file]]
 path = "sprites/lamp_wheel.json"
 generator = "tools/room_art.py"
 command = "python3 tools/room_art.py"
@@ -550,7 +592,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "tools/actor_art.py"
 generator = "hand-written"
-sha256 = "a617ecb6e202c62e2ae75403997d0961473c603b26a210460c8568832d1b0c2e"
+sha256 = "26c182665bab83ce73179308b0f1aa713141856e68dbcd97579dfa59b178e64a"
 licence = "CC0-1.0"
 
 [[file]]
@@ -568,7 +610,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "tools/ledger.py"
 generator = "hand-written"
-sha256 = "245163bf384d92e59e1828a9f56a45d3295a53b52109c8242fe252d43b37bd19"
+sha256 = "4b1d0b9d157c64116080340aa2f986139623d861fddeb965dbdf8977ebdc1811"
 licence = "CC0-1.0"
 
 [[file]]
@@ -606,7 +648,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "tools/room_art.py"
 generator = "hand-written"
-sha256 = "ca999c482160165fddfeb294f28e740dad48b2f357529822e8e99d0a7c4ae796"
+sha256 = "925c2bee451de22763765692d927acc14e1968ad4dadaccc18545f52ec994ee0"
 licence = "CC0-1.0"
 
 [[file]]

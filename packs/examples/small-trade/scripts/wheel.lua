@@ -1,7 +1,10 @@
--- Small Trade's one script: the lamp wheel, a wager machine in the back room of Pell's stall at Quay.
--- Its room is rooms/lamp_wheel.json (the backdrop, the wheel's sprite in its four states, the door and
--- the plate of its rules); Pell's talk enters it with the action room:lamp_wheel, and leaving it (the
--- door, or Escape) goes back to the talk.
+-- Small Trade's one script: the lamp wheel, a wager machine in the back room of Pell's stall at Quay,
+-- and Pell's store room behind it, where Dobb the keeper trades.
+-- The wheel's room is rooms/lamp_wheel.json (the backdrop, the wheel's sprite in its four states, the
+-- door and the plate of its rules); Pell's talk enters it with the action room:lamp_wheel, and leaving it
+-- (the door, or Escape) goes back to the talk. The way at its right edge is an exit (the set file's
+-- "exit"): it goes on to the store room, rooms/store_room.json, by its entry "hall"; the store room's
+-- doorway goes back to the lamp hall by its entry "store", and Escape there goes back to the talk too.
 --
 -- A pull costs a token and three lamps pay three: the player starts with five. The game keeps the pulls
 -- and the wins in its variables mod.small-trade.wheel_pulls and mod.small-trade.wheel_wins, saved with
@@ -90,5 +93,58 @@ ss.room("lamp_wheel", function(r, args)
     r.wait(35)
     captain:face("s")
     r.say({ by = captain, text = "Lamps along the quay, and the dark past them." })
+  end
+end)
+
+-- Pell's store room: Dobb, the keeper (an actor of the set file, behind the counter), trades the quay's
+-- goods. Acting on him walks the captain to the counter; he asks, and the trade page opens over the room
+-- (r.trade): as it closes he is told how many deals were made (his on_trade), and the thread goes on with
+-- the same count. The room's own variable "visits" (the game's room.store_room.visits, saved with it)
+-- counts the visits; the ledger on the counter tells it. The game may be saved here (rules/saving.json
+-- names a room inside the page of a system): a load enters the room again as it stood, and its function
+-- runs again with r.loaded() true.
+ss.room("store_room", function(r, args)
+  local keeper, ledger, shelves = r.actor("keeper"), r.object("ledger"), r.object("shelves")
+  local captain = r.player()
+  if ss.game.playing() and not r.loaded() then
+    r.set_var("visits", r.var("visits") + 1)
+  end
+
+  function keeper:on_click()
+    captain:walk_to(500, 316)
+    captain:face("n")
+    local again = ss.game.playing() and r.var("visits") > 1
+    r.say({ by = keeper, text = again and "Back again? Goods for the quay, then."
+                                      or "Dobb keeps Pell's stores. Goods for the quay?" })
+    local asked = r.choice({ by = keeper, words = "Trade?", default = 2,
+                             answers = { "Show me the goods.", "Not now." } })
+    if asked == 1 then
+      local deals = r.trade({ species = 2, by = keeper })
+      r.say({ by = keeper, text = deals > 0 and "Pleasure doing business." or "Nothing today, then." })
+    end
+  end
+
+  -- As the trade page opens Dobb turns to his shelves; as it closes after a deal he goes along the
+  -- counter to put the goods away (a walk that does not wait: on_trade is a plain call), else he turns
+  -- back to the captain.
+  function keeper:on_trade(what, deals)
+    if what == "open" then
+      keeper:face("n")
+    elseif deals > 0 then
+      keeper:walk_to(420, 290, { wait = false })
+    else
+      keeper:face("s")
+    end
+  end
+
+  function ledger:on_click()
+    local visits = ss.game.playing() and r.var("visits") or 0
+    r.caption({ text = ("Dobb's ledger: the captain has come by %d %s."):format(
+                  visits, visits == 1 and "time" or "times"),
+                x = 320, y = 322, align = "centre", ticks = 280 })
+  end
+
+  function shelves:on_click()
+    r.say({ by = captain, text = "Crates, tea, lamp oil and wire: the goods of the quay." })
   end
 end)

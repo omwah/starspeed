@@ -5,6 +5,7 @@
 #include "games/common/campaign/world_vars.h"
 #include "games/common/hooks/game_data.h"
 #include "games/common/hooks/species_layout.h"
+#include "games/common/room/room_state.h"
 #include "games/common/world/species_ids.h"
 
 #include <algorithm>
@@ -545,6 +546,22 @@ std::unique_ptr<ui::screen> campaign::talk_action(int species, const std::string
         result = {true, call.name, {}};
         result.follow_args.texts["name"] = call.arg;
     }
+    // The room the talk is shown in (or over), changed: a variable of its, or an object.
+    if (!result.handled && call.name == "room_state") {
+        result = {true, {}, {}};
+        auto action = room::read_room_state(call.arg);
+        if (!action)
+            std::fprintf(stderr, "a conversation's action %s\n", action.error().message.c_str());
+        else if (!room_shown_->room)
+            std::fprintf(stderr,
+                         "a conversation's action room_state:%s does nothing: no room is shown\n",
+                         call.arg.c_str());
+        else if (auto done = room::apply_room_state(*action, *room_shown_->room, room_shown_->name,
+                                                    call.vars);
+                 !done)
+            std::fprintf(stderr, "a conversation's action room_state:%s does nothing: %s\n",
+                         call.arg.c_str(), done.error().message.c_str());
+    }
     if (!result.handled && talks_part().unknown_actions.insert(call.name).second)
         std::fprintf(stderr, "a conversation asks for an action nothing knows: %s\n",
                      call.name.c_str());
@@ -606,8 +623,14 @@ std::unique_ptr<ui::screen> campaign::follow_up_screen(int species,
     }
     if (result.follow_up == "room") {
         const auto named = result.follow_args.texts.find("name");
-        const std::string room_name =
+        std::string room_name =
             named == result.follow_args.texts.end() ? std::string() : named->second;
+        // (`room:<name>:<entry>`: entered by an entry of its set file.)
+        std::string entry;
+        if (const auto colon = room_name.find(':'); colon != std::string::npos) {
+            entry = room_name.substr(colon + 1);
+            room_name.resize(colon);
+        }
         // (A talk a room shows on the talk's own page enters no room over it: rooms do not nest.)
         if (*rooms_open_ > 0) {
             std::fprintf(stderr,
@@ -617,7 +640,7 @@ std::unique_ptr<ui::screen> campaign::follow_up_screen(int species,
             return nullptr;
         }
         std::string why;
-        if (auto room = make_room(room_name, std::string(), why))
+        if (auto room = make_room(room_name, std::string(), why, {entry, 0, nullptr}))
             return room;
         std::fprintf(stderr, "a conversation's room '%s' is not entered: %s\n", room_name.c_str(),
                      why.c_str());
@@ -863,6 +886,7 @@ std::unique_ptr<ui::screen> campaign::make_trade(int species, std::span<const st
     if (!world_.all_of<trade::ship_cargo>(player))
         world_.emplace<trade::ship_cargo>(player, fresh_cargo());
     const auto on_deal = [this, row](const trade::deal& deal) {
+        ++deals_made_;
         publish(hooks::trade_completed{row + 2, deal.given, deal.received});
         if (trade::allows_another_reshuffle(row, deal.received))
             trading().prices_reshuffled() = false;

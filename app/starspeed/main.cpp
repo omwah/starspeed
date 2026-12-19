@@ -35,6 +35,7 @@
 #include "games/common/present/original_meshes.h"
 #include "games/common/present/presentation.h"
 #include "games/common/replay.h"
+#include "games/common/room/room_screen.h"
 #include "games/common/session.h"
 #include "games/common/ui/screen.h"
 #include "input/recording.h"
@@ -131,6 +132,9 @@ struct options {
     // --answers N,N,...: a scene's choices answered at once, in order (the default after them),
     // and each key it waits for pressed at once
     std::optional<std::vector<int>> scene3d_answers;
+    std::string room;                        // --room NAME: enter the room a script registered
+    std::string room_entry;                  // --entry NAME: by this entry of its set file
+    std::vector<std::pair<int, int>> clicks; // --clicks "x,y;...": clicks in the room's units
 };
 
 std::vector<std::string> split(const std::string& s, char sep) {
@@ -184,10 +188,15 @@ int usage() {
         "                 [--allow-files FILE]     (the files the run may ask for; any other fails "
         "the run)\n"
         "                 [--trace-files FILE]     (write down every file asked for)\n"
-        "       starspeed --data <game-dir> --scene3d NAME [--args JSON] [--answers N,N,...] [--log] "
+        "       starspeed --data <game-dir> --scene3d NAME [--args JSON] [--answers N,N,...] "
+        "[--log] "
         "[--ticks N] [--shot FILE.png [--shot-tick N]]\n"
         "                 (play the 3D scene a script registered as NAME, alone; headless with "
         "--shot or --ticks)\n"
+        "       starspeed --data <game-dir> --room NAME [--entry NAME] [--args JSON] [--clicks "
+        "\"x,y;...\"] [--answers N,N,...] [--ticks N] [--shot FILE.png [--shot-tick N]]\n"
+        "                 (enter the room a script registered as NAME, in a new game; headless "
+        "with --shot or --ticks)\n"
         "       starspeed --data <game-dir> --replay FILE [--hashes FILE] [--picture-hashes FILE] "
         "[--shot FILE.png]   (headless)\n"
         "       starspeed --controls   (list the actions and their default keys, as Markdown)\n"
@@ -363,7 +372,29 @@ bool parse_args(int argc, char** argv, options& o) {
                 return false;
         } else if (a == "--scene3d" && (v = value()))
             o.scene3d = v;
-        else if (a == "--args" && (v = value()))
+        else if (a == "--room" && (v = value()))
+            o.room = v;
+        else if (a == "--entry" && (v = value()))
+            o.room_entry = v;
+        else if (a == "--clicks" && (v = value())) {
+            // (Places of the room, "x,y", with ';' between; at most 4096.)
+            for (const auto& one : split(v, ';')) {
+                const auto comma = one.find(',');
+                if (comma == std::string::npos || o.clicks.size() >= 4096)
+                    return false;
+                char* end = nullptr;
+                const long x = std::strtol(one.c_str(), &end, 10);
+                if (end != one.c_str() + comma)
+                    return false;
+                const char* const ys = one.c_str() + comma + 1;
+                const long y = std::strtol(ys, &end, 10);
+                if (end == ys || *end != '\0' || x < -65536 || x > 65536 || y < -65536 || y > 65536)
+                    return false;
+                o.clicks.emplace_back(static_cast<int>(x), static_cast<int>(y));
+            }
+            if (o.clicks.empty())
+                return false;
+        } else if (a == "--args" && (v = value()))
             o.scene3d_args = v;
         else if (a == "--log")
             o.log = true;
@@ -398,13 +429,20 @@ bool parse_args(int argc, char** argv, options& o) {
         } else
             return false;
     }
-    // (A 3D scene played alone has no other input than its window's; its own options need it.)
-    if (!o.scene3d.empty() &&
-        (o.walk || !o.replay.empty() || !o.keys.empty() || o.ending || !o.import_sav.empty() ||
-         o.fight_species != 0))
+    // (A 3D scene or a room tried alone has no other input than its window's; their own options
+    // need one of them.)
+    const bool alone = !o.scene3d.empty() || !o.room.empty();
+    if (!o.scene3d.empty() && !o.room.empty())
         return false;
-    if (o.scene3d.empty() &&
+    if (alone && (o.walk || !o.replay.empty() || !o.keys.empty() || o.ending ||
+                  !o.import_sav.empty() || o.fight_species != 0 || !o.record.empty()))
+        return false;
+    if (!alone &&
         (!o.scene3d_args.empty() || o.scene3d_ticks || o.shot_tick || o.log || o.scene3d_answers))
+        return false;
+    if (o.room.empty() && (!o.room_entry.empty() || !o.clicks.empty()))
+        return false;
+    if (!o.room.empty() && o.log)
         return false;
     if (o.shot_tick && o.shot.empty())
         return false;
@@ -568,6 +606,58 @@ int run_scene3d(games::session& session, const options& o) {
     return ended || o.scene3d_ticks ? 0 : 1;
 }
 
+/// Plays a room alone with no window, a tick at a time until it is left (or `--ticks` have run;
+/// with neither `--ticks` nor clicks waiting, once its picture after the tick `--shot-tick` is
+/// written), and writes that picture to `--shot`. With `--answers`, a page opened over it (the
+/// trade page) is closed at once.
+int run_room(games::session& session, const options& o) {
+    constexpr long long most_by_default = 360000;
+    const long long most = o.scene3d_ticks.value_or(most_by_default);
+    const long long shot_at = o.shot_tick.value_or(0);
+    bool shot = o.shot.empty();
+    long long tick = 0;
+    bool left = false;
+    auto& stack = session.screens();
+    for (; tick < most; ++tick) {
+        if (!session.tick() || stack.empty()) {
+            left = true;
+            break;
+        }
+        // (With no player, a page over the room is closed at once.)
+        if (o.scene3d_answers && stack.size() > 1 &&
+            !dynamic_cast<const games::room::screen*>(stack.top())) {
+            stack.pop();
+            continue;
+        }
+        if (!shot && tick == shot_at) {
+            auto png = formats::encode_png(session.draw());
+            std::ofstream out(o.shot, std::ios::binary);
+            if (!png || !out.write(reinterpret_cast<const char*>(png->data()),
+                                   static_cast<std::streamsize>(png->size()))) {
+                std::fprintf(stderr, "cannot write %s\n", o.shot.string().c_str());
+                return 1;
+            }
+            std::printf("wrote %s (tick %lld)\n", o.shot.string().c_str(), tick);
+            shot = true;
+            if (!o.scene3d_ticks) {
+                const auto* const top = dynamic_cast<const games::room::screen*>(stack.top());
+                if (!top || top->waits_for_player())
+                    break;
+            }
+        }
+    }
+    if (left)
+        std::printf("room %s: left at tick %lld\n", o.room.c_str(), tick);
+    else
+        std::printf("room %s: in the room after %lld ticks\n", o.room.c_str(), tick + 1);
+    if (!shot) {
+        std::fprintf(stderr, "room %s: it was left before its tick %lld: no picture\n",
+                     o.room.c_str(), shot_at);
+        return 1;
+    }
+    return 0;
+}
+
 /// Plays a recording with no window: its input at its ticks, until its end. Writes the hashes taken
 /// at its marks to `--hashes`, the hashes of the picture at its marks to `--picture-hashes`, and the
 /// last picture to `--shot` when they are given.
@@ -665,7 +755,7 @@ int launch(int argc, char** argv) {
     }
     // (A run with no window changes no one's settings.)
     const bool headless = !o.shot.empty() || replaying || o.walk ||
-                          (!o.scene3d.empty() && o.scene3d_ticks);
+                          ((!o.scene3d.empty() || !o.room.empty()) && o.scene3d_ticks);
     const bool save_dir_given = !o.save_dir.empty();
     if (o.save_dir.empty())
         o.save_dir = default_save_dir();
@@ -1022,6 +1112,29 @@ int launch(int argc, char** argv) {
         screens->clear();
         screens->push_back(std::move(scene));
     }
+    if (!o.room.empty()) {
+        // A room alone, in a new game (thrown away) in the walk's cluster: the program ends as it
+        // is left.
+        if (!engine) {
+            std::fprintf(stderr, "room: this copy of the game cannot run a campaign: %s\n",
+                         (*host)->why_no_campaign().c_str());
+            return 1;
+        }
+        static_cast<void>(engine->start_new_game(games::common::walk_cluster_of(files)));
+        if (o.scene3d_answers)
+            engine->set_room_answers(*o.scene3d_answers);
+        std::string why;
+        auto room = engine->make_room(o.room, o.scene3d_args, why, {o.room_entry, 0, nullptr});
+        auto* const made = dynamic_cast<games::room::screen*>(room.get());
+        if (!made) {
+            std::fprintf(stderr, "room %s: %s\n", o.room.c_str(), why.c_str());
+            return 1;
+        }
+        for (const auto& [x, y] : o.clicks)
+            made->queue_click(x, y);
+        screens->clear();
+        screens->push_back(std::move(room));
+    }
     for (auto& screen : *screens)
         session.screens().push(std::move(screen));
 
@@ -1052,8 +1165,22 @@ int launch(int argc, char** argv) {
         scenes.one_colour = [&] { return !one_colour_in(session.draw()).empty(); };
         scenes.stop = clear;
         scenes.most_ticks = o.walk_ticks.value_or(games::common::walk_scene_ticks);
+        // (Each room is entered alone too, its pages closed as they open.)
+        games::common::room_runner rooms;
+        rooms.start = scenes.start;
+        rooms.tick = scenes.tick;
+        rooms.top = [&stack]() -> const games::ui::screen* {
+            return stack.empty() ? nullptr : stack.top();
+        };
+        rooms.close_top = [&stack] {
+            if (!stack.empty())
+                stack.pop();
+        };
+        rooms.one_colour = scenes.one_colour;
+        rooms.stop = clear;
+        rooms.most_ticks = o.walk_ticks.value_or(games::common::walk_room_ticks);
         const auto walked = games::common::walk_screens(
-            *engine, games::common::walk_cluster_of(files), probe, &scenes);
+            *engine, games::common::walk_cluster_of(files), probe, &scenes, &rooms);
         for (const auto& line : walked.lines)
             std::printf("%s\n", line.c_str());
         // (What the scripts asked to be opened as the screens were made is reported, not followed.)
@@ -1071,6 +1198,8 @@ int launch(int argc, char** argv) {
             session, [engine] { return engine ? engine->state_hash() : 0; }, *replaying, o, files);
     if (!o.scene3d.empty() && headless)
         return run_scene3d(session, o);
+    if (!o.room.empty() && headless)
+        return run_room(session, o);
     if (!o.shot.empty())
         return run_headless(session, o);
 

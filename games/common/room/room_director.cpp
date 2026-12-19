@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <initializer_list>
 #include <limits>
+#include <nlohmann/json.hpp>
 #include <tuple>
 
 namespace starspeed::games::room {
@@ -102,7 +103,183 @@ core::result<int> director::add(const object_record& record) {
         static_cast<void>(set_state(index, record.state));
     if (record.actor && room_for_events())
         pose(index);
+    // (What a saved game kept of it, where it is made again after a load.)
+    if (const auto kept = restoring_.find(record.id); kept != restoring_.end()) {
+        const auto saved = std::move(kept->second);
+        restoring_.erase(kept);
+        apply(index, saved);
+    }
     return index;
+}
+
+std::uint64_t director::ask_trade(int species, int object) {
+    trade_ = trade_asked{species, object, ++trades_asked_};
+    return trades_asked_;
+}
+
+std::optional<trade_asked> director::take_trade() {
+    return std::exchange(trade_, std::nullopt);
+}
+
+void director::trade_ended(std::uint64_t serial, int deals) {
+    trades_ended_ = std::max(trades_ended_, serial);
+    if (serial == trades_ended_)
+        last_deals_ = deals;
+}
+
+core::result<void> director::enter_by(const room_set& set, std::string_view id) {
+    const auto* const entry = set.entry(id);
+    if (!entry)
+        return core::fail(core::errc::not_found,
+                          "the room has no entry " + in_quotes(id) + " (its set file's 'entries')");
+    entry_ = entry->id;
+    if (const int p = player(); p >= 0) {
+        place(p, entry->x, entry->y);
+        if (entry->faces)
+            face(p, *entry->faces);
+    }
+    return {};
+}
+
+kept_room director::kept() const {
+    kept_room out;
+    out.tick = tick_;
+    out.random = rng_.state();
+    out.entry = entry_;
+    for (const auto& o : objects_) {
+        kept_object k;
+        if (!o.record.actor)
+            k.state = o.state;
+        k.shown = o.record.shown;
+        k.x = o.record.x;
+        k.y = o.record.y;
+        k.name = o.record.name;
+        if (o.record.actor)
+            k.faces = o.faces;
+        out.objects.emplace(o.record.id, std::move(k));
+    }
+    return out;
+}
+
+void director::restore(kept_room saved) {
+    restored_ = true;
+    tick_ = saved.tick;
+    rng_.seed(saved.random);
+    entry_ = saved.entry;
+    restoring_ = std::move(saved.objects);
+    for (int i = 0; i < count(); ++i)
+        if (const auto kept = restoring_.find(at(i).record.id); kept != restoring_.end()) {
+            const auto one = std::move(kept->second);
+            restoring_.erase(kept);
+            apply(i, one);
+        }
+}
+
+void director::apply(int index, const kept_object& saved) {
+    auto& o = objects_[static_cast<std::size_t>(index)];
+    // (A state the object no longer has, where its set file has changed since, is left as it is.)
+    if (!o.record.actor && !saved.state.empty() && saved.state != o.state &&
+        o.record.states.contains(saved.state))
+        static_cast<void>(set_state(index, saved.state));
+    show(index, saved.shown);
+    place(index, saved.x, saved.y);
+    rename(index, saved.name);
+    if (o.record.actor && saved.faces)
+        face(index, *saved.faces);
+}
+
+nlohmann::json kept_json(const kept_room& kept) {
+    nlohmann::json out{{"tick", kept.tick}, {"random", kept.random}};
+    if (!kept.entry.empty())
+        out["entry"] = kept.entry;
+    auto& objects = out["objects"] = nlohmann::json::object();
+    for (const auto& [id, o] : kept.objects) {
+        nlohmann::json one{{"shown", o.shown}, {"at", {o.x, o.y}}};
+        if (!o.state.empty())
+            one["state"] = o.state;
+        one["name"] = o.name ? nlohmann::json(*o.name) : nlohmann::json(nullptr);
+        if (o.faces)
+            one["facing"] = facing_name(*o.faces);
+        objects[id] = std::move(one);
+    }
+    return out;
+}
+
+core::result<kept_room> kept_from_json(const nlohmann::json& in) {
+    const auto bad = [](const std::string& why) -> core::result<kept_room> {
+        return core::fail(core::errc::invalid, why);
+    };
+    const auto whole = [](const nlohmann::json& v, long long low, long long high) {
+        return (v.is_number_integer() || v.is_number_unsigned()) &&
+               (v.is_number_unsigned()
+                    ? v.get<unsigned long long>() <= static_cast<unsigned long long>(high)
+                    : v.get<long long>() >= low && v.get<long long>() <= high);
+    };
+    if (!in.is_object())
+        return bad("it must be an object");
+    for (const auto& [key, value] : in.items())
+        if (key != "tick" && key != "random" && key != "entry" && key != "objects")
+            return bad("there is nothing called '" + key.substr(0, 32) + "'");
+    kept_room out;
+    if (!in.contains("tick") || !whole(in.at("tick"), 0, ceilings::ticks))
+        return bad("'tick' must be a whole number from 0 to " + std::to_string(ceilings::ticks));
+    out.tick = in.at("tick").get<std::int64_t>();
+    if (!in.contains("random") || !whole(in.at("random"), 0, 0xFFFFFFFFLL))
+        return bad("'random' must be a whole number from 0 to 4294967295");
+    out.random = static_cast<std::uint32_t>(in.at("random").get<unsigned long long>());
+    if (const auto e = in.find("entry"); e != in.end()) {
+        if (!e->is_string() || !room_name(e->get<std::string>()))
+            return bad("'entry' must be the name of an entry");
+        out.entry = e->get<std::string>();
+    }
+    const auto objects = in.find("objects");
+    if (objects == in.end() || !objects->is_object() ||
+        objects->size() > static_cast<std::size_t>(ceilings::objects))
+        return bad("'objects' must be an object of at most " + std::to_string(ceilings::objects) +
+                   " objects by id (a technical ceiling)");
+    for (const auto& [id, one] : objects->items()) {
+        const std::string where = "'objects'." + (room_name(id) ? id : std::string("?"));
+        if (!room_name(id))
+            return bad("'objects': a key is not an object's id");
+        if (!one.is_object())
+            return bad(where + " must be an object");
+        for (const auto& [key, value] : one.items())
+            if (key != "state" && key != "shown" && key != "at" && key != "name" && key != "facing")
+                return bad(where + ": there is nothing called '" + key.substr(0, 32) + "'");
+        kept_object k;
+        if (const auto st = one.find("state"); st != one.end()) {
+            if (!st->is_string() || !room_name(st->get<std::string>()))
+                return bad(where + ".state must be the name of a state");
+            k.state = st->get<std::string>();
+        }
+        if (const auto sh = one.find("shown"); sh != one.end()) {
+            if (!sh->is_boolean())
+                return bad(where + ".shown must be true or false");
+            k.shown = sh->get<bool>();
+        }
+        const auto at = one.find("at");
+        if (at == one.end() || !at->is_array() || at->size() != 2 ||
+            !whole((*at)[0], -ceilings::place, ceilings::place) ||
+            !whole((*at)[1], -ceilings::place, ceilings::place))
+            return bad(where + ".at must be two whole numbers from " +
+                       std::to_string(-ceilings::place) + " to " + std::to_string(ceilings::place));
+        k.x = (*at)[0].get<int>();
+        k.y = (*at)[1].get<int>();
+        if (const auto n = one.find("name"); n != one.end() && !n->is_null()) {
+            if (!n->is_string() || n->get<std::string>().empty() ||
+                !letters_within(n->get<std::string>(), ceilings::letters))
+                return bad(where + ".name must be words of 1 to " + text_ceiling() + ", or null");
+            k.name = n->get<std::string>();
+        }
+        if (const auto f = one.find("facing"); f != one.end()) {
+            const auto way = f->is_string() ? facing_of(f->get<std::string>()) : std::nullopt;
+            if (!way)
+                return bad(where + ".facing must be a way (\"s\", \"sw\" ... \"se\")");
+            k.faces = *way;
+        }
+        out.objects.emplace(id, std::move(k));
+    }
+    return out;
 }
 
 std::string costume_fault(const animation::sprite_sheet& sheet) {

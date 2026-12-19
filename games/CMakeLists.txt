@@ -131,6 +131,7 @@ add_library(starspeed_game_campaign STATIC common/campaign/subsystem.cpp ${CMAKE
     common/campaign/campaign_room.cpp
     common/room/room_set.cpp
     common/room/room_director.cpp
+    common/room/room_state.cpp
     common/room/walkable.cpp
     common/room/room_screen.cpp)
 add_library(starspeed::game_campaign ALIAS starspeed_game_campaign)

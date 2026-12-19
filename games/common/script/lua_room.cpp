@@ -1,6 +1,7 @@
 // A Lua mod's rooms (see the header).
 #include "games/common/script/lua_room.h"
 
+#include "games/common/room/room_state.h"
 #include "games/common/script/lua_args.h"
 #include "games/common/script/lua_store.h"
 #include "games/common/supply/boxes_layout_json.h"
@@ -73,6 +74,8 @@ struct lua_rooms {
     std::map<std::string, registered, std::less<>> rooms;
     std::vector<std::string> order; ///< the names, as they were registered
     std::map<lua_mod*, mod_calls> calls;
+    /// The game's variables (null: no game is being played).
+    std::function<hooks::variable_map*()> variables;
 
     /// The room being run now: by a thread of its script's (its place among the playing's threads,
     /// from 1), or by a plain call (an `on_frame` or an `on_leave`: it cannot wait).
@@ -128,7 +131,7 @@ public:
         bool started = false, over = false;
         int function = LUA_NOREF;   ///< (until started)
         std::vector<int> arguments; ///< (until started)
-        enum class wait { none, ticks, tag, line, choice, talk, walk } waits = wait::none;
+        enum class wait { none, ticks, tag, line, choice, talk, walk, trade } waits = wait::none;
         std::int64_t until = 0; ///< ticks: the tick it goes on at
         int object = -1;        ///< tag: the object whose tag it waits to end
         std::uint64_t ends = 0; ///< and how often the tag had ended when it began to wait
@@ -136,6 +139,7 @@ public:
         int choice = 0;         ///< choice: the serial of the choice it waits on
         std::uint64_t talk = 0; ///< talk: the serial of the talk it waits to end
         std::int64_t walk = 0;  ///< walk: the walk it waits to end
+        std::uint64_t trade = 0; ///< trade: the serial of the trade page it waits to close
     };
 
     lua_playing(std::shared_ptr<lua_rooms> state, std::string name, registered room,
@@ -235,6 +239,24 @@ public:
         return state::running;
     }
 
+    state traded(room::director& d, int index, std::string_view what, int deals) override {
+        if (!usable())
+            return state::failed;
+        if (!handled(index, d))
+            return state::running;
+        lua_State* const l = room_.mod->state();
+        push_handle(l, index, d);
+        lua_pushliteral(l, "on_trade");
+        if (lua_rawget(l, -2) != LUA_TFUNCTION) {
+            lua_pop(l, 2);
+            return state::running;
+        }
+        lua_insert(l, -2); // (the function, then the handle)
+        lua_pushlstring(l, what.data(), what.size());
+        lua_pushinteger(l, deals);
+        return plain_call(3, "on_trade", d) ? state::running : state::failed;
+    }
+
     bool blocking() const override {
         return std::ranges::any_of(threads_, [](const thread& t) { return t.blocking && !t.over; });
     }
@@ -295,6 +317,11 @@ public:
         auto& t = threads_[at - 1];
         t.waits = thread::wait::talk;
         t.talk = serial;
+    }
+    void wait_trade(std::size_t at, std::uint64_t serial) {
+        auto& t = threads_[at - 1];
+        t.waits = thread::wait::trade;
+        t.trade = serial;
     }
     void wait_walk(std::size_t at, std::int64_t walk) {
         auto& t = threads_[at - 1];
@@ -406,6 +433,8 @@ private:
             return d.talk_over(t.talk);
         case thread::wait::walk:
             return !d.walk_up(t.walk);
+        case thread::wait::trade:
+            return d.trade_over(t.trade);
         }
         return false;
     }
@@ -448,6 +477,10 @@ private:
         case thread::wait::walk:
             lua_pushboolean(l,
                             d.take_walk_end(threads_[at].walk) == room::walk_end::arrived ? 1 : 0);
+            given = 1;
+            break;
+        case thread::wait::trade:
+            lua_pushinteger(l, d.deals_of(threads_[at].trade));
             given = 1;
             break;
         default:
@@ -940,6 +973,87 @@ void give_calls(const std::shared_ptr<lua_rooms>& state, lua_mod& mod) {
         now.playing->wait_never(now.thread);
         return lua_mod::yield(l, 0);
     });
+    fn("go_to", [st, room_now](lua_State* l) {
+        constexpr const char* call = "r.go_to";
+        auto& now = room_now(l, call);
+        std::size_t size = 0;
+        const char* const text = luaL_checklstring(l, 1, &size);
+        const std::string name(text, size);
+        if (!st->rooms.contains(name))
+            return luaL_error(l, "%s: there is no room '%s'", call, name.c_str());
+        if (now.room->leaving())
+            return luaL_error(l, "%s: the room is being left already", call);
+        room::going_on next{name, {}, {}};
+        if (!lua_isnoneornil(l, 2)) {
+            luaL_checktype(l, 2, LUA_TTABLE);
+            only_keys(l, 2, {"entry", "args"}, call);
+            if (const auto entry = string_field(l, 2, "entry", call)) {
+                if (!room::room_name(*entry))
+                    return luaL_error(l, "%s: 'entry' must be the name of an entry of the room",
+                                      call);
+                next.entry = *entry;
+            }
+            if (field(l, 2, "args") != LUA_TNIL) {
+                luaL_checktype(l, -1, LUA_TTABLE);
+                next.args = json_at(l, -1, call).dump();
+            }
+            lua_pop(l, 1);
+        }
+        now.room->go_to(std::move(next));
+        if (now.plain || now.thread == 0)
+            return 0;
+        now.playing->wait_never(now.thread);
+        return lua_mod::yield(l, 0);
+    });
+    fn("entry", [room_now](lua_State* l) {
+        const auto& entry = room_now(l, "r.entry").room->entry();
+        if (entry.empty())
+            lua_pushnil(l);
+        else
+            lua_pushlstring(l, entry.data(), entry.size());
+        return 1;
+    });
+    fn("loaded", [room_now](lua_State* l) {
+        lua_pushboolean(l, room_now(l, "r.loaded").room->restored() ? 1 : 0);
+        return 1;
+    });
+    // (A room's variables: the game's `room.<room>.<name>`, whole numbers.)
+    const auto room_variable =
+        [st](lua_State* l, lua_rooms::running& now,
+             const char* call) -> std::pair<hooks::variable_map*, std::string> {
+        std::size_t size = 0;
+        const char* const text = luaL_checklstring(l, 1, &size);
+        const std::string name(text, size);
+        if (!room::room_name(name))
+            luaL_error(l,
+                       "%s: a room's variable is named by 1 to 24 lower case letters, digits "
+                       "and '_', starting with a letter",
+                       call);
+        auto* const values = st->variables ? st->variables() : nullptr;
+        if (!values)
+            luaL_error(l, "%s: no game is being played", call);
+        return {values, room::room_variable(now.playing->name(), name)};
+    };
+    fn("var", [room_now, room_variable](lua_State* l) {
+        auto& now = room_now(l, "r.var");
+        const auto [values, name] = room_variable(l, now, "r.var");
+        const auto at = values->find(name);
+        lua_pushinteger(l, at == values->end() ? 0 : at->second);
+        return 1;
+    });
+    fn("set_var", [room_now, room_variable](lua_State* l) {
+        constexpr const char* call = "r.set_var";
+        auto& now = room_now(l, call);
+        const auto [values, name] = room_variable(l, now, call);
+        int whole = 0;
+        const lua_Integer value = lua_tointegerx(l, 2, &whole);
+        if (!whole || value < -room::room_variable_most || value > room::room_variable_most)
+            return luaL_error(l, "%s: the value must be a whole number from %I to %I", call,
+                              static_cast<lua_Integer>(-room::room_variable_most),
+                              static_cast<lua_Integer>(room::room_variable_most));
+        (*values)[name] = value;
+        return 0;
+    });
     fn("caption", [room_now](lua_State* l) {
         constexpr const char* call = "r.caption";
         auto& now = room_now(l, call);
@@ -1293,6 +1407,31 @@ void give_calls(const std::shared_ptr<lua_rooms>& state, lua_mod& mod) {
         now.playing->wait_talk(now.thread, d.ask_talk(name, at->second.species, slot));
         return lua_mod::yield(l, 0);
     });
+    fn("trade", [room_now, may_wait, speaker_at](lua_State* l) {
+        constexpr const char* call = "r.trade";
+        auto& now = room_now(l, call);
+        auto& d = *now.room;
+        luaL_checktype(l, 1, LUA_TTABLE);
+        only_keys(l, 1, {"species", "by"}, call);
+        const auto species = whole_field(l, 1, "species", 2, 255, call);
+        if (!species)
+            return luaL_error(l, "%s: 'species' is needed: the species traded with (2 to 255)",
+                              call);
+        int trader = -1;
+        if (field(l, 1, "by") != LUA_TNIL)
+            trader = speaker_at(l, -1, call);
+        lua_pop(l, 1);
+        may_wait(now, l, call);
+        if (!now.playing->blocks(now.thread))
+            return luaL_error(l,
+                              "%s: is for the room's function or an on_click (a thread that "
+                              "blocks), not for one r.thread started",
+                              call);
+        if (d.choice())
+            return luaL_error(l, "%s: a choice is up", call);
+        now.playing->wait_trade(now.thread, d.ask_trade(static_cast<int>(*species), trader));
+        return lua_mod::yield(l, 0);
+    });
     calls.functions = luaL_ref(l, LUA_REGISTRYINDEX);
 }
 
@@ -1301,8 +1440,11 @@ void give_calls(const std::shared_ptr<lua_rooms>& state, lua_mod& mod) {
 std::shared_ptr<lua_rooms> make_room_state(lua_runtime& runtime,
                                            std::shared_ptr<hooks::script_requests> requests,
                                            const hooks::game_data* data,
+                                           std::function<hooks::variable_map*()> variables,
                                            std::weak_ptr<const void> there) {
-    return std::make_shared<lua_rooms>(runtime, std::move(requests), data, std::move(there));
+    auto made = std::make_shared<lua_rooms>(runtime, std::move(requests), data, std::move(there));
+    made->variables = std::move(variables);
+    return made;
 }
 
 void forget_rooms(lua_rooms& state, const lua_mod& mod) {
@@ -1444,6 +1586,17 @@ void give_rooms(const std::shared_ptr<lua_rooms>& state, lua_mod& mod,
         if (!lua_isnoneornil(l, 2)) {
             luaL_checktype(l, 2, LUA_TTABLE);
             request.texts["arguments"] = json_at(l, 2, call).dump();
+        }
+        // (Its options: the entry it is entered by.)
+        if (!lua_isnoneornil(l, 3)) {
+            luaL_checktype(l, 3, LUA_TTABLE);
+            only_keys(l, 3, {"entry"}, call);
+            if (const auto entry = string_field(l, 3, "entry", call)) {
+                if (!room::room_name(*entry))
+                    return luaL_error(l, "%s: 'entry' must be the name of an entry of the room",
+                                      call);
+                request.texts["entry"] = *entry;
+            }
         }
         st->requests->ask(std::move(request));
         return 0;

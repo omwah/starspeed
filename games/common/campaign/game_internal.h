@@ -36,6 +36,17 @@ namespace starspeed::games::common {
 using core::errc;
 using core::fail;
 
+/// A room a saved game was saved in (its `resume`'s `room`): its name, its arguments as JSON
+/// and its state.
+struct saved_room {
+    std::string name;
+    std::string args;
+    std::shared_ptr<const room::kept_room> state;
+};
+/// Reads a saved game's room, which may be damaged or hostile: everything is checked and the
+/// technical ceilings held; why not, naming the place.
+core::result<saved_room> read_saved_room(const nlohmann::json& in);
+
 namespace detail {
 /// The variable a species' conversation keeps its treaty in: the byte of the species' record (the
 /// eighth of 29, the records starting at the first alien species) that the species' graphs write.
@@ -73,6 +84,61 @@ public:
 private:
     bool& flag_;
     bool was_;
+};
+
+/// A screen with another put over it as it first runs: a checkpoint a saved game resumes at, with
+/// the room it was saved in entered over it again (rooms.md, saving). It is the screen under in
+/// all else.
+class under_screen final : public ui::screen {
+public:
+    under_screen(std::unique_ptr<ui::screen> under, std::unique_ptr<ui::screen> over)
+        : inner_(std::move(under)), over_(std::move(over)) {}
+    ui::screen_action update(ui::screen_context& ctx) override {
+        if (over_)
+            return ui::screen_action::push(std::move(over_));
+        return inner_->update(ctx);
+    }
+    void draw(ui::screen_context& ctx) override { inner_->draw(ctx); }
+    bool captures_mouse() const override { return inner_->captures_mouse(); }
+    bool uses_escape() const override { return inner_->uses_escape(); }
+    core::layout_space layout() const override { return inner_->layout(); }
+    bool keeps_layout() const override { return inner_->keeps_layout(); }
+    std::uint64_t screen_serial() const override { return inner_->screen_serial(); }
+    std::string_view name() const override { return inner_->name(); }
+    bool takes_requests() const override { return inner_->takes_requests(); }
+    bool takes_pages() const override { return inner_->takes_pages(); }
+    bool holds_a_fight() const override { return inner_->holds_a_fight(); }
+    bool is_a_cockpit() const override { return inner_->is_a_cockpit(); }
+    bool moves_between_ticks() const override { return inner_->moves_between_ticks(); }
+    bool opened_by_load() const override {
+        return ui::screen::opened_by_load() || inner_->opened_by_load();
+    }
+    void forget_opened_by_load() override {
+        ui::screen::forget_opened_by_load();
+        inner_->forget_opened_by_load();
+    }
+    shown_tells take_shown_tells() override {
+        auto mine = ui::screen::take_shown_tells();
+        auto shown = inner_->take_shown_tells();
+        for (auto& told : mine.opened)
+            shown.opened.push_back(std::move(told));
+        for (auto& told : mine.closed)
+            shown.closed.push_back(std::move(told));
+        return shown;
+    }
+    ui::screen_action open_page(ui::screen_context& ctx,
+                                std::unique_ptr<ui::screen> page) override {
+        return inner_->open_page(ctx, std::move(page));
+    }
+    std::optional<std::pair<int, int>> take_pointer_place() override {
+        return inner_->take_pointer_place();
+    }
+    /// The screen under (for tests).
+    ui::screen* inner() const { return inner_.get(); }
+
+private:
+    std::unique_ptr<ui::screen> inner_;
+    std::unique_ptr<ui::screen> over_;
 };
 
 class then_screen final : public ui::screen {

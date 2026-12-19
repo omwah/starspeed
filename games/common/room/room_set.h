@@ -47,6 +47,15 @@ constexpr int percent = 400;                   ///< a scale, in percent
 /// The units the boxes about a room's walk-behinds come to all told (each is cut from the backdrop
 /// once, as the room is entered).
 constexpr long long walk_behind_area = 16LL << 20;
+constexpr int entries = 256; ///< entries of a room (its set file's)
+/// The bytes of what a saved game keeps of a room (its name, arguments and state, as JSON).
+constexpr std::size_t saved_bytes = 1u << 20;
+/// Tables inside tables in the arguments a saved game keeps of a room (as a script's tables go).
+constexpr int saved_depth = 64;
+/// Rooms gone to one after another (`r.go`, an exit), each from the first tick of the one
+/// before, before the next is refused: a room that goes on at once is not gone through for ever
+/// with no tick the player could leave in.
+constexpr int goes_at_once = 16;
 } // namespace ceilings
 
 /// The way an actor faces: the four straight ways and the four between them, as the room is seen
@@ -70,6 +79,23 @@ struct area_record {
 struct state_record {
     std::string tag;
     std::string next;
+};
+
+/// Where acting on an object takes the player (format 3): back to what the room was entered from
+/// (`leave`), or to another room at one of its entries.
+struct exit_record {
+    bool leave = false;
+    std::string room;  ///< (not `leave`) the room gone to
+    std::string entry; ///< and its entry (empty: none, its actors as its set file has them)
+    friend bool operator==(const exit_record&, const exit_record&) = default;
+};
+
+/// A named place a room is entered at (format 3): the player's actor is put there, facing that
+/// way, as the room is entered by it.
+struct entry_record {
+    std::string id;
+    int x = 0, y = 0;
+    std::optional<facing> faces; ///< none: as the actor faces in the set file
 };
 
 /// What makes an object an actor: its sprite (`costume`) has its tags by action and facing
@@ -105,6 +131,8 @@ struct object_record {
     std::optional<facing> walk_facing;
     /// Its actor's keys, where it is one (its `sprite` is then its costume).
     std::optional<actor_record> actor;
+    /// Where acting on it takes the player (format 3; none: its `on_click` runs).
+    std::optional<exit_record> exit;
 };
 
 /// A part of the backdrop drawn again over what stands behind it: the backdrop's pixels inside a
@@ -131,12 +159,18 @@ struct room_set {
     int colour = 0;        ///< the palette entry under everything
     std::int64_t seed = 1; ///< the room's own random numbers'
     std::vector<object_record> objects;
-    int format = 1; ///< the set file's format: 2 where it has anything of walking
+    /// The set file's format: 2 where it has anything of walking, 3 where it has entries or
+    /// exits.
+    int format = 1;
     /// Where its actors walk (none: nowhere), its walk-behinds, its scale line and its actors.
     std::shared_ptr<const walk_map> walks;
     std::vector<walk_behind_record> walk_behinds;
     std::optional<scale_line> scale;
     std::vector<object_record> actors;
+    /// Where it may be entered (format 3), in the file's order.
+    std::vector<entry_record> entries;
+    /// The entry of that id (null: none).
+    const entry_record* entry(std::string_view id) const;
 };
 
 /// Whether `name` is a room's or an object's name: 1 to 24 lower case letters, digits and `_`,

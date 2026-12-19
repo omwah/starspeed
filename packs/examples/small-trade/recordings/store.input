@@ -1,0 +1,94 @@
+starspeed-input 1
+# expect-screen: room.store_room
+# Small Trade: Pell's talk enters the lamp wheel's room (as wheel.input does: Go on, then a click on "Try the lamp
+# wheel."). A click on the way at the room's right edge walks the captain there, and its exit goes on to Pell's store
+# room by its entry "hall", the captain at the doorway. A click on Dobb, the keeper, walks the captain to the counter;
+# Return skips his words, Up chooses "Show me the goods." and Return takes it: the trade page opens over the room. A
+# glassware is put on the table, two lamp oils asked for, and Deal settles it (as trade.input does); Escape closes the
+# page, and Dobb, told of the deal, goes along the counter and says so. Then Alt+G saves the game in the room, named
+# "room", and Alt+L loads it again: the game resumes at the page of Quay with the store room over it, as it stood (the
+# captain at the counter, Dobb along it). A click on the ledger walks the captain to it and reads it: one visit, as
+# kept with the game. The pointer's places are in the pixels of the picture, 1280 by 720: twice a place of the room.
+seed 3
+intro 0
+10 down key:return
+11 up key:return
+40 down key:down
+41 up key:down
+60 down key:down
+61 up key:down
+80 down key:return
+81 up key:return
+150 down key:return
+151 up key:return
+200 pointer 358 628
+201 pointer 360 630
+210 down mouse:left
+211 up mouse:left
+260 pointer 648 536
+261 pointer 650 538
+270 down mouse:left
+271 up mouse:left
+300 pointer 1250 558
+301 pointer 1252 560
+310 down mouse:left
+311 up mouse:left
+520 pointer 1038 498
+521 pointer 1040 500
+530 down mouse:left
+531 up mouse:left
+860 down key:return
+861 up key:return
+880 down key:up
+881 up key:up
+890 down key:return
+891 up key:return
+940 pointer 120 229
+941 pointer 122 231
+950 down mouse:left
+951 up mouse:left
+970 pointer 946 366
+971 pointer 948 368
+980 down mouse:left
+981 up mouse:left
+990 down mouse:left
+991 up mouse:left
+1020 pointer 264 632
+1021 pointer 266 634
+1030 down mouse:left
+1031 up mouse:left
+1060 down key:escape
+1061 up key:escape
+1260 down key:left_alt
+1261 down key:g
+1262 up key:g
+1263 up key:left_alt
+1280 down key:r
+1281 up key:r
+1282 down key:o
+1283 up key:o
+1284 down key:o
+1285 up key:o
+1286 down key:m
+1287 up key:m
+1290 down key:return
+1291 up key:return
+1340 down key:left_alt
+1341 down key:l
+1342 up key:l
+1343 up key:left_alt
+1360 down key:r
+1361 up key:r
+1362 down key:o
+1363 up key:o
+1364 down key:o
+1365 up key:o
+1366 down key:m
+1367 up key:m
+1370 down key:return
+1371 up key:return
+1420 pointer 882 498
+1421 pointer 884 500
+1430 down mouse:left
+1431 up mouse:left
+1700 end

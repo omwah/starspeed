@@ -62,6 +62,24 @@ sequence::scene3d_maker scenes_of(common::campaign& game) {
     return [&game](std::string_view name) { return scene3d_named(game, name); };
 }
 
+/// The screen of the room `name`, entered by `entry` (empty: none) with no arguments, as a menu
+/// line or a sequence's step enters it (null where it cannot be: the error stream says why).
+std::unique_ptr<ui::screen> room_named(common::campaign& game, std::string_view name,
+                                       std::string_view entry) {
+    std::string why;
+    auto room = game.make_room(name, std::string(), why, {std::string(entry), 0, nullptr});
+    if (!room)
+        std::fprintf(stderr, "the room '%.*s' is not entered: %s\n", static_cast<int>(name.size()),
+                     name.data(), why.c_str());
+    return room;
+}
+
+sequence::room_maker rooms_of(common::campaign& game) {
+    return [&game](std::string_view name, std::string_view entry) {
+        return room_named(game, name, entry);
+    };
+}
+
 /// Notes the run and reads the pack's files, once; false with `why` said if they cannot be.
 bool read_once(front_state& state, hooks::host_view& view, std::string& why) {
     if (!state.host)
@@ -155,12 +173,17 @@ std::function<ui::screen_action()> choice_does(const std::shared_ptr<front_state
             const auto at = files->sequences.find(target);
             return ui::screen_action::push(std::make_unique<sequence::sequence_screen>(
                 "sequence." + target, at->second, pictures_of(*state->campaign()),
-                scenes_of(*state->campaign())));
+                scenes_of(*state->campaign()), rooms_of(*state->campaign())));
         };
     case menu_choice::action::scene3d:
         return [&game, target = choice.target] {
             auto scene = scene3d_named(game, target);
             return scene ? ui::screen_action::push(std::move(scene)) : ui::screen_action::none();
+        };
+    case menu_choice::action::room:
+        return [&game, target = choice.target, entry = choice.entry] {
+            auto room = room_named(game, target, entry);
+            return room ? ui::screen_action::push(std::move(room)) : ui::screen_action::none();
         };
     case menu_choice::action::screen:
         return [state, target = choice.target, with = choice.with] {
@@ -252,7 +275,8 @@ public:
         if (request.plays() && request.intro && files.has_title())
             screens.push_back(std::make_unique<sequence::sequence_screen>(
                 "sequence." + std::string(title_sequence),
-                files.sequences.find(title_sequence)->second, pictures_of(game), scenes_of(game)));
+                files.sequences.find(title_sequence)->second, pictures_of(game), scenes_of(game),
+                rooms_of(game)));
         if (auto asked = common::add_requested_screens(&game, request, screens); !asked)
             return std::unexpected(asked.error());
         return screens;

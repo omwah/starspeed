@@ -1,10 +1,14 @@
-"""Draws the lamp wheel's room with the Python standard library alone: its backdrop and the wheel's sprite.
+"""Draws the lamp wheel's room and Pell's store room with the Python standard library alone: their backdrops
+and the wheel's sprite.
 
     python3 tools/room_art.py [<out folder: the pack's directory>]
 
     pictures/lamp_hall.png     the back room of Pell's stall at Quay, 640 by 360: a plank wall with a beam, a
                                hanging lamp, a door to the quay on the left, the wheel's rules on a plate and a
                                window on the night on the right, and the floor
+    pictures/store_room.png    Pell's store room, behind the lamp hall, 640 by 360: the same wall lit by a
+                               lantern, a doorway back to the hall on the left, shelves of crates, tea, lamp
+                               oil and wire on the back wall, and the counter on the right with a ledger on it
     sprites/lamp_wheel.png     the wheel's nine frames, 112 by 144 each, in a row: a cabinet with three lamps on
                                its top, a window of three reels and a lever on its right side
     sprites/lamp_wheel.json    the sprite: its frames, their ticks, and the tags idle (its lamps chase), spin (the
@@ -103,6 +107,91 @@ def backdrop():
     # The wheel's shadow on the floor (the wheel stands with its feet at y 296).
     c.ellipse(320, 298, 54, 6, FLOOR[0])
     c.save(os.path.join(OUT, "pictures/lamp_hall.png"))
+
+
+# ---------------------------------------------------------------------------------------------- store room
+
+
+def store_backdrop():
+    """Pell's store room, behind the lamp hall: the same plank wall lit by a lantern over the
+    counter, a doorway back to the hall on the left, shelves of goods on the back wall, and the
+    counter on the right, a ledger lying open on it (the keeper stands behind it)."""
+    c = Canvas(640, 360)
+    for y in range(280):
+        for x in range(640):
+            plank = x // 32
+            seam = x % 32 == 0
+            grain = ((x * 5 + plank * 11) // 5 + y // 7 + plank * 5) % 13 == 0
+            dx, dy = x - 490, y - 80
+            far = (dx * dx + dy * dy * 2) ** 0.5
+            glow = far < 80 or (far < 190 and (190 - far) * 16 / 110 > BAYER[y % 4][x % 4])
+            shade = (1 if glow else 0) - (1 if grain else 0) - (1 if seam else 0)
+            c.dot(x, y, WOOD[max(0, min(4, 1 + shade))] if shade >= 0 else WOOD[0])
+    c.rect(0, 56, 640, 10, WOOD[0])                       # the beam
+    c.rect(0, 58, 640, 6, WOOD[2])
+    for x in range(8, 640, 64):
+        c.rect(x, 59, 3, 3, BRASS[0])
+    for y in range(280, 360):                             # the floor
+        row = (y - 280) // 12
+        for x in range(640):
+            joint = (x + row * 61) % 160 == 0 or (y - 280) % 12 == 0
+            c.dot(x, y, FLOOR[0] if joint else FLOOR[1 + (row + x // 160) % 2])
+    c.rect(0, 278, 640, 3, WOOD[0])                       # the skirting
+    # The doorway back to the hall, on the left: the hall's lamplight beyond it.
+    c.rect(36, 92, 104, 190, WOOD[0])
+    for y in range(100, 280):
+        for x in range(44, 132):
+            lit = (x - 44) * 16 // 88 > BAYER[y % 4][x % 4] + 2
+            c.dot(x, y, E["amber_dark"] if lit and y > 180 else WOOD[0] if lit else E["ink"])
+    c.rect(44, 100, 88, 3, WOOD[1])
+    # The shelves on the back wall, with the goods on them.
+    for i, y in enumerate((112, 162, 212)):
+        c.rect(186, y, 172, 6, WOOD[3])
+        c.rect(186, y + 6, 172, 2, WOOD[0])
+        for k in range(7):
+            x = 192 + k * 24
+            kind = (k + i * 3) % 4
+            if kind == 0:                                 # a crate
+                c.rect(x, y - 22, 20, 22, WOOD[3])
+                c.frame(x, y - 22, 20, 22, WOOD[1])
+                c.line(x, y - 22, x + 19, y - 1, WOOD[1])
+            elif kind == 1:                               # a jar of tea
+                c.rect(x + 4, y - 18, 12, 18, E["teal_dark"])
+                c.rect(x + 4, y - 20, 12, 3, E["grey_3"])
+                c.rect(x + 6, y - 14, 2, 10, E["teal"])
+            elif kind == 2:                               # bottles of lamp oil
+                for b in range(2):
+                    c.rect(x + 3 + b * 8, y - 16, 6, 16, E["green_dark"])
+                    c.rect(x + 5 + b * 8, y - 20, 2, 4, E["green_dark"])
+                    c.dot(x + 4 + b * 8, y - 13, E["green"])
+            else:                                         # a coil of wire
+                c.ellipse(x + 10, y - 8, 9, 8, E["grey_2"])
+                c.ellipse(x + 10, y - 8, 5, 4, WOOD[1])
+                c.ellipse(x + 10, y - 9, 8, 6, E["grey_3"], None)
+    # The lantern over the counter.
+    c.rect(489, 0, 2, 60, WOOD[0])
+    c.rect(480, 60, 20, 4, BRASS[0])
+    c.rect(482, 64, 16, 22, E["amber"])
+    c.rect(486, 68, 8, 14, E["amber_light"])
+    c.frame(482, 64, 16, 22, BRASS[0])
+    c.rect(480, 86, 20, 3, BRASS[0])
+    # The counter, on the right: its top at 254, its front down to the floor at 300.
+    c.rect(392, 254, 216, 8, WOOD[4])
+    c.rect(392, 262, 216, 4, WOOD[1])
+    c.rect(400, 266, 200, 34, WOOD[2])
+    for x in range(400, 600, 40):
+        c.rect(x, 266, 2, 34, WOOD[1])
+    c.rect(400, 296, 200, 4, WOOD[0])
+    # The ledger lying open on the counter.
+    c.rect(420, 246, 44, 9, E["white"])
+    c.rect(441, 246, 2, 9, E["grey_3"])
+    for i in range(3):
+        c.rect(424, 248 + i * 2, 14, 1, E["grey_2"])
+        c.rect(446, 248 + i * 2, 14, 1, E["grey_2"])
+    c.rect(418, 254, 48, 1, E["red_dark"])
+    # The counter's shadow on the floor.
+    c.rect(400, 300, 200, 3, FLOOR[0])
+    c.save(os.path.join(OUT, "pictures/store_room.png"))
 
 
 # --------------------------------------------------------------------------------------------------- wheel
@@ -227,6 +316,7 @@ def main(argv):
     global OUT
     OUT = os.path.abspath(argv[1]) if len(argv) > 1 else os.path.abspath(os.path.join(HERE, ".."))
     backdrop()
+    store_backdrop()
     sprite()
     return 0
 

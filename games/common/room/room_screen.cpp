@@ -192,6 +192,24 @@ bool screen::start_talk(ui::screen_context&, const talk_asked& asked,
     return true;
 }
 
+bool screen::start_trade(const trade_asked& asked, std::unique_ptr<ui::screen>& page) {
+    if (!assets_.trade) {
+        failure_ = "r.trade: this program opens no trade pages over rooms";
+        return false;
+    }
+    std::string why;
+    page = assets_.trade(asked.species, why);
+    if (!page) {
+        failure_ = "r.trade (species " + std::to_string(asked.species) + "): " + why;
+        return false;
+    }
+    trade_page_ = true;
+    trade_serial_ = asked.serial;
+    trader_ = asked.object;
+    deals_before_ = assets_.deals ? assets_.deals() : 0;
+    return true;
+}
+
 // ---- words and choices --------------------------------------------------------------------------
 
 const content::font& screen::font_of(const ui::screen_context& ctx, const std::string& name) {
@@ -386,6 +404,20 @@ ui::screen_action screen::finish(ui::screen_context& ctx) {
         assets_.left();
     if (assets_.done)
         assets_.done(*this);
+    // (Left for another room, by an exit or `r.go_to`: it takes this one's place. One left at
+    // its first tick counts on from those before it, up to the technical ceiling.)
+    if (failure_.empty() && d.going() && assets_.go) {
+        const int chain = d.tick() == 0 ? assets_.chain + 1 : 1;
+        std::string why;
+        if (chain > ceilings::goes_at_once)
+            why = std::to_string(ceilings::goes_at_once) +
+                  " rooms have been gone through one after another, each at its first tick (a "
+                  "technical ceiling)";
+        else if (auto next = assets_.go(*d.going(), chain, why))
+            return ui::screen_action::replace(std::move(next));
+        std::fprintf(stderr, "the room '%s' goes on to the room '%s', which is not entered: %s\n",
+                     assets_.script->name().c_str(), d.going()->room.c_str(), why.c_str());
+    }
     return ui::screen_action::pop();
 }
 
@@ -470,6 +502,8 @@ void screen::arrive() {
     const auto how = d.take_walk_end(pending_walk_);
     pending_act_ = -1;
     pending_walk_ = 0;
+    if (how == walk_end::short_of && index >= 0 && index < d.count())
+        short_of_.push_back(d.at(index).record.id);
     if (!how || *how == walk_end::stopped || index < 0 || index >= d.count() || !d.pointable(index))
         return;
     // (The actor turns to it: the way its `facing` says, or toward the middle of its area.)
@@ -488,8 +522,51 @@ void screen::act_now(int index) {
         return;
     if (assets_.clicked)
         assets_.clicked(d.at(index).record.id);
+    // (An exit leaves the room, back or on to another: its `on_click` is not run.)
+    if (const auto& exit = d.at(index).record.exit) {
+        if (exit->leave)
+            d.leave();
+        else
+            d.go_to({exit->room, exit->entry, {}});
+        return;
+    }
     bool taken = false;
     static_cast<void>(failed(assets_.script->click(d, index, taken)));
+}
+
+bool screen::act_on(int index) {
+    if (!waits_for_player() || index < 0 || index >= assets_.room->count() ||
+        !assets_.room->pointable(index))
+        return false;
+    pointed_ = index;
+    by_keys_ = true;
+    act(index);
+    return true;
+}
+
+void screen::click_at(int x, int y) {
+    auto& d = *assets_.room;
+    pointed_ = d.hit(x, y);
+    by_keys_ = false;
+    if (pointed_ >= 0)
+        act(pointed_);
+    else
+        walk_player(x, y);
+}
+
+void screen::answer_alone() {
+    auto& d = *assets_.room;
+    const auto& up = *d.choice();
+    if (up.numbers.empty())
+        return;
+    int taken = up.fallback >= 0 ? up.fallback : up.numbers.front();
+    if (answers_used_ < assets_.answers->size()) {
+        const int asked = (*assets_.answers)[answers_used_++];
+        if (up.shown_as(asked) >= 0)
+            taken = asked;
+    }
+    met_.push_back({taken, up.numbers});
+    d.answer(taken);
 }
 
 void screen::point(ui::screen_context& ctx) {
@@ -541,11 +618,57 @@ void screen::point(ui::screen_context& ctx) {
     }
 }
 
+bool screen::at_rest() const {
+    const auto& d = *assets_.room;
+    return begun_ && !over_ && !assets_.script->blocking() && !d.choice() && !talk_ &&
+           !talk_page_ && !trade_page_ && !d.talking() && !d.leaving();
+}
+
+nlohmann::json screen::kept() const {
+    nlohmann::json args = nlohmann::json::object();
+    if (!assets_.arguments.empty())
+        args = nlohmann::json::parse(assets_.arguments, nullptr, false);
+    if (args.is_discarded())
+        args = nlohmann::json::object();
+    return {{"name", assets_.script->name()},
+            {"args", std::move(args)},
+            {"state", kept_json(assets_.room->kept())}};
+}
+
+std::optional<ui::screen_action> screen::file_keys(ui::screen_context& ctx) {
+    if (!assets_.files)
+        return std::nullopt;
+    if (*loaded_)
+        return ui::screen_action::restart(std::move(*loaded_));
+    const auto& in = ctx.input;
+    const bool alt = in.down("flight.alt");
+    bool saving = alt && in.pressed("flight.guided_missile");
+    const bool loading = !saving && alt && in.pressed("flight.load");
+    // (A save asked for while a handler blocks is held, and taken as the room comes to rest.)
+    if (saving && !at_rest()) {
+        save_held_ = true;
+        return std::nullopt;
+    }
+    if (!saving && !loading && save_held_ && at_rest())
+        saving = true;
+    if (!saving && !loading)
+        return std::nullopt;
+    if (saving)
+        save_held_ = false;
+    if (auto dialog = assets_.files(saving, saving ? kept() : nlohmann::json(), loaded_))
+        return ui::screen_action::push(std::move(dialog));
+    return std::nullopt;
+}
+
 ui::screen_action screen::update(ui::screen_context& ctx) {
     if (over_)
         return ui::screen_action::pop();
     auto& d = *assets_.room;
     auto& script = *assets_.script;
+    // (The save and load keys, where the game has them: the room, as it stands at rest, is kept.)
+    if (begun_)
+        if (auto opened = file_keys(ctx))
+            return std::move(*opened);
     if (!begun_) {
         begun_ = true;
         if (assets_.entered)
@@ -563,16 +686,33 @@ ui::screen_action screen::update(ui::screen_context& ctx) {
         // (A talk on its own page has ended as the room comes back.)
         if (std::exchange(talk_page_, false))
             d.talk_ended(talk_serial_);
+        // (The trade page has closed as the room comes back: its trader is told, then the thread
+        // that asked for it goes on with the deals made.)
+        if (std::exchange(trade_page_, false)) {
+            const auto made = assets_.deals ? assets_.deals() - deals_before_ : 0;
+            const int deals = static_cast<int>(std::min<std::uint64_t>(made, 2147483647));
+            if (trader_ >= 0 && failed(script.traded(d, trader_, "close", deals)))
+                return finish(ctx);
+            d.trade_ended(trade_serial_, deals);
+        }
         if (failed(script.run(d)))
             return finish(ctx);
     }
     if (!d.leaving()) {
-        if (d.choice()) {
+        if (d.choice() && assets_.answers) {
+            answer_alone();
+        } else if (d.choice()) {
             answer_choice(ctx);
+        } else if (script.blocking() && assets_.answers) {
+            d.skip_lines();
         } else if (script.blocking()) {
             // (The speech-skip key ends the words a handler that blocks waits on.)
             if (ctx.input.pressed("room.act"))
                 d.skip_lines();
+        } else if (!clicks_.empty() && pending_act_ < 0) {
+            const auto [x, y] = clicks_.front();
+            clicks_.erase(clicks_.begin());
+            click_at(x, y);
         } else {
             point(ctx);
         }
@@ -592,6 +732,13 @@ ui::screen_action screen::update(ui::screen_context& ctx) {
     if (auto asked = d.take_talk(); asked && !d.leaving())
         if (!start_talk(ctx, *asked, page))
             return finish(ctx);
+    // A trade page a script asked for: over the room.
+    if (auto asked = d.take_trade(); asked && !d.leaving() && !page) {
+        if (!start_trade(*asked, page))
+            return finish(ctx);
+        if (trader_ >= 0 && failed(script.traded(d, trader_, "open", 0)))
+            return finish(ctx);
+    }
     if (talk_) {
         auto next = talk_->update(ctx);
         switch (next.what) {

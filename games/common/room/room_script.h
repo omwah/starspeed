@@ -14,6 +14,7 @@
 #include <map>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -63,6 +64,10 @@ public:
     /// plain call that cannot wait.
     virtual state frame_events(director& d,
                                const std::vector<std::pair<int, std::string>>& events) = 0;
+    /// The trade page a script asked for, with the object `index` as its trader (-1: none), has
+    /// opened over the room (`what` "open", `deals` 0) or closed (`what` "close", `deals` the deals
+    /// made on it): the object's `on_trade` is called, as a plain call that cannot wait.
+    virtual state traded(director& d, int index, std::string_view what, int deals) = 0;
     /// Whether a thread that blocks is running (waiting or not): the player's pointer and keys do
     /// nothing meanwhile but leave.
     virtual bool blocking() const = 0;

@@ -36,9 +36,12 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <nlohmann/json.hpp>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 namespace starspeed::games::room {
 
@@ -70,6 +73,37 @@ public:
             talk;
         /// Whether the player has asked for talks as menus: on their own page, not in the room.
         std::function<bool()> talks_as_menus;
+        /// Makes the trade page with the species `species` to open over the room (`r.trade`):
+        /// its screen, or null with `why` (none: the game has no trade pages for rooms).
+        std::function<std::unique_ptr<ui::screen>(int species, std::string& why)> trade;
+        /// Opens the save dialog (`saving`) or the load dialog over the room: a save made from
+        /// it keeps the room as `kept` (its name, arguments and state, as JSON) and resumes in it.
+        /// A loaded game's first screen is put in `sink`. Null where no dialog is made (the game
+        /// does not let a room be saved). None: the keys do nothing.
+        std::function<std::unique_ptr<ui::screen>(
+            bool saving, const nlohmann::json& kept,
+            std::shared_ptr<std::unique_ptr<ui::screen>> sink)>
+            files;
+        /// How many deals the game's trade pages have made all told (to count those of a page
+        /// opened over the room; none: none are counted).
+        std::function<std::uint64_t()> deals;
+        /// Makes the room the room goes on to as it is left (an exit, `r.go_to`), to take its
+        /// place: its screen, or null with `why`. `chain` is how many rooms have been gone
+        /// through one after another, each from its first tick, with this one (none: a room goes
+        /// on to no other, and is left).
+        std::function<std::unique_ptr<ui::screen>(const going_on& next, int chain,
+                                                  std::string& why)>
+            go;
+        /// What the room's script was given, as JSON (empty: an empty table), kept for a save.
+        std::string arguments;
+        /// With no player (`--room --answers`, the walk): the answers its choices (and a talk's
+        /// offers) take at once, in order (past their end, or for an answer not shown, the
+        /// default, or a talk's first offer), and words a handler waits on skipped at once. None:
+        /// the player answers.
+        std::optional<std::vector<int>> answers;
+        /// How many rooms before this one were gone through one after another, each left for
+        /// the next on its first tick (0: it was entered otherwise).
+        int chain = 0;
     };
     explicit screen(assets a);
     ~screen() override;
@@ -98,6 +132,31 @@ public:
     /// The talk shown in the room (null: none), and whether one is on its own page over it.
     const ui::screen* talk() const { return talk_.get(); }
     bool talk_on_page() const { return talk_page_; }
+    /// Whether the room is at a point it may be saved at: entered, no handler blocks, no choice
+    /// is up, no talk or trade page is up, and it is not being left.
+    bool at_rest() const;
+    /// A click of the player's at (`x`, `y`) of the room, made as the room next takes the player's
+    /// clicks (at rest, the player's actor not on its way to act on something): `--room --clicks`.
+    void queue_click(int x, int y) { clicks_.emplace_back(x, y); }
+    /// Acts on the object `index` as the keys do (walking the player's actor to it first): the
+    /// walk. Whether it could (the room at rest, the object pointed at).
+    bool act_on(int index);
+    /// Whether the room waits for the player: at rest, with nothing to act on as the player's
+    /// actor arrives and no click queued.
+    bool waits_for_player() const { return at_rest() && pending_act_ < 0 && clicks_.empty(); }
+    /// The choices answered with no player, in order: the answer taken and those shown (their
+    /// numbers, from 1).
+    struct choice_met {
+        int taken = 0;
+        std::vector<int> shown;
+    };
+    const std::vector<choice_met>& choices_met() const { return met_; }
+    /// The objects acted on whose `walk_to` the player's actor ended short of (their ids).
+    const std::vector<std::string>& short_of() const { return short_of_; }
+    /// Whether a save key pressed while the room was not at rest waits for it to be.
+    bool save_held() const { return save_held_; }
+    /// What a saved game keeps of the room as it stands: its name, arguments and state.
+    nlohmann::json kept() const;
     /// The look and the place of the words `said`, and of the strip of the choice up, as they are
     /// drawn with `font` (for tests).
     ui::words_box_look speech_look(const render::renderer& r, const content::font& font,
@@ -188,6 +247,28 @@ private:
     ui::screen::shown_tells talk_tells_;
     std::uint64_t talk_serial_ = 0;
     bool talk_page_ = false; ///< a talk is on its own page over the room
+    std::vector<std::pair<int, int>> clicks_;
+    std::vector<choice_met> met_;
+    std::size_t answers_used_ = 0;
+    std::vector<std::string> short_of_;
+    /// With no player: the choice up answered at once.
+    void answer_alone();
+    /// A click at (`x`, `y`): on what is there, else the floor.
+    void click_at(int x, int y);
+    /// The save and load keys: a save waits for the room to be at rest.
+    bool save_held_ = false;
+    std::shared_ptr<std::unique_ptr<ui::screen>> loaded_ =
+        std::make_shared<std::unique_ptr<ui::screen>>();
+    /// The keys' dialog to put over the room, or the game loaded (none: neither).
+    std::optional<ui::screen_action> file_keys(ui::screen_context& ctx);
+    /// The trade page a script asked for is open over the room: its serial, its trader and the
+    /// deals made all told as it opened.
+    bool trade_page_ = false;
+    std::uint64_t trade_serial_ = 0;
+    int trader_ = -1;
+    std::uint64_t deals_before_ = 0;
+    /// Opens the trade page a script asked for (put in `page`); false where it cannot be.
+    bool start_trade(const trade_asked& asked, std::unique_ptr<ui::screen>& page);
 };
 
 } // namespace starspeed::games::room

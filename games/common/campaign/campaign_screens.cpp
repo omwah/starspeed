@@ -754,7 +754,7 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
         if (saving && data().saving.declared && (!empty || self.warning() || self.meeting_open())) {
             auto at = cockpit_resume(self, species, level, approach, system);
             if (!at.numbers.empty()) {
-                resume_point site{"cockpit", std::move(at)};
+                resume_point site{"cockpit", std::move(at), std::nullopt};
                 save_site_ = std::move(site);
             }
         }
@@ -1524,9 +1524,10 @@ std::unique_ptr<ui::screen> campaign::make_file_dialog(
                 // (A game that says where it may be saved has the cockpit's save resume there.)
                 hooks::screen_args at;
                 at.system = ship_system();
-                if (!(data().saving.declared ? (site ? save_from(site->screen, site->args, file)
-                                                     : save_from("cockpit", at, file))
-                                             : save_to(file)))
+                if (!(data().saving.declared
+                          ? (site ? save_from(site->screen, site->args, file, site->room)
+                                  : save_from("cockpit", at, file))
+                          : save_to(file)))
                     return {dialog_words_.size() > 10 ? dialog_words_[10] : dialog_words_[2], nullptr};
                 return {};
             }
@@ -1564,7 +1565,8 @@ screens::file_keys::opener campaign::page_file_keys(std::function<hooks::screen_
         if (saving) {
             if (!may_save_on(screen))
                 return nullptr;
-            resume_point site{std::string(screen), extra ? extra() : hooks::screen_args{}};
+            resume_point site{std::string(screen), extra ? extra() : hooks::screen_args{},
+                              std::nullopt};
             // (A screen that is not a system's page is saved at the system the ship is at.)
             site.args.system = system != entt::null ? system : ship_system();
             save_site_ = std::move(site);

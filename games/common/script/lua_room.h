@@ -21,6 +21,7 @@
 /// keys, and `on_frame(o, name)`, called as its sprite's frames fire names. An error in any of them
 /// ends the room and leaves the mod on. `ss.random` raises inside a room (`r.random` is the room's
 /// own).
+#include "games/common/hooks/campaign_view.h"
 #include "games/common/hooks/game_data.h"
 #include "games/common/hooks/room_scripts.h"
 #include "games/common/hooks/script_requests.h"
@@ -38,9 +39,12 @@ namespace starspeed::games::script {
 struct lua_rooms;
 
 /// What the rooms of every mod share: made once by the loader.
+/// `variables` gives the game's variables (null: no game is being played), which a room's
+/// variables (`r.var`, `r.set_var`) are kept among.
 std::shared_ptr<lua_rooms> make_room_state(starspeed::script::lua_runtime& runtime,
                                            std::shared_ptr<hooks::script_requests> requests,
                                            const hooks::game_data* data,
+                                           std::function<hooks::variable_map*()> variables,
                                            std::weak_ptr<const void> there);
 
 /// Gives a mod `ss.room` and `ss.room_open`, and the calls of its rooms. `unsettled` is told of a

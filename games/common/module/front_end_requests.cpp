@@ -1,9 +1,12 @@
 #include "games/common/module/front_end_requests.h"
 
 #include "games/common/campaign/campaign.h"
+#include "games/common/hooks/room_scripts.h"
 #include "games/common/hooks/scene3d_scripts.h"
 #include "games/common/host/game_host.h"
 #include "games/common/pack/withheld_screens.h"
+#include "games/common/room/room_screen.h"
+#include "games/common/room/room_set.h"
 #include "games/common/scene3d/scene3d_screen.h"
 #include "games/common/scene3d/scene3d_set.h"
 #include "games/common/screens/screens.h"
@@ -367,10 +370,192 @@ void walk_scenes(walker& walk, campaign& engine, const scene_runner& runner,
     }
 }
 
+/// One playing of a room by the walk, and what came of it.
+struct room_playing {
+    std::string wrong; ///< why it is not made (empty: nothing is wrong)
+    std::vector<room::screen::choice_met> choices;
+    std::vector<std::string> objects; ///< those pointed at as it first waited for the player
+    bool acted = false;               ///< the object asked for was acted on
+};
+
+/// Enters the room `name` by `entry` once, with no player, its choices answered with `answers`
+/// (the defaults past them); waits for it to come to rest, and acts on the object `object` (none:
+/// nothing) and waits for the room to come to rest again, or to be left.
+room_playing play_room(campaign& engine, const room_runner& runner, const std::string& name,
+                       const std::string& entry, const std::string& object,
+                       const std::vector<int>& answers, long long most) {
+    room_playing out;
+    std::string failure;
+    bool left = false;
+    std::vector<std::string> short_of;
+    engine.set_room_answers(answers);
+    engine.set_room_done([&](const room::screen& ended) {
+        left = true;
+        failure = ended.failure();
+        out.choices = ended.choices_met();
+        short_of = ended.short_of();
+    });
+    const auto done = [&engine] {
+        engine.set_room_done({});
+        engine.set_room_answers(std::nullopt);
+    };
+    std::string why;
+    auto made = engine.make_room(name, "{}", why, {entry, 0, nullptr});
+    auto* const room = dynamic_cast<room::screen*>(made.get());
+    if (!room) {
+        done();
+        out.wrong = why.empty() ? std::string("the game gave no screen") : why;
+        return out;
+    }
+    runner.start(std::move(made));
+    bool rested = false, finished = false;
+    long long tick = 0;
+    for (; tick < most && !left; ++tick) {
+        if (!runner.tick())
+            break;
+        if (left)
+            break;
+        // (A page opened over the room is closed at once: the room goes on as it comes back.)
+        if (runner.top() != room) {
+            runner.close_top();
+            continue;
+        }
+        if (!room->waits_for_player())
+            continue;
+        if (!rested) {
+            rested = true;
+            if (runner.one_colour()) {
+                out.wrong = "its picture is all one colour as it first waits for the player";
+                break;
+            }
+            for (const int index : room->room().key_order())
+                out.objects.push_back(room->room().at(index).record.id);
+            const int index = object.empty() ? -1 : room->room().find(object);
+            if (index < 0 || !room->act_on(index)) {
+                finished = true;
+                break;
+            }
+            out.acted = true;
+            continue;
+        }
+        finished = true;
+        break;
+    }
+    if (!left) {
+        out.choices = room->choices_met();
+        short_of = room->short_of();
+        failure = room->failure();
+    }
+    runner.stop();
+    done();
+    if (!out.wrong.empty())
+        return out;
+    if (!failure.empty())
+        out.wrong = "its script failed: " + failure;
+    else if (std::ranges::find(short_of, object) != short_of.end() && !object.empty())
+        out.wrong =
+            "the player's actor ends short of the walk_to of '" + object + "' (it cannot reach it)";
+    else if (!left && !finished)
+        out.wrong = std::string(rested ? "the handler of '" + object + "'"
+                                       : std::string("the room's function")) +
+                    " has not returned after " + std::to_string(most) +
+                    " ticks, waiting for nothing the player does";
+    return out;
+}
+
+/// Enters each room the scripts registered from each of its entries, acts on each of its objects
+/// from each, every branch of the choices met, and writes down what came of it.
+void walk_rooms(walker& walk, campaign& engine, const room_runner& runner) {
+    const auto* const scripts = engine.room_scripts();
+    if (!scripts)
+        return;
+    for (const auto& name : scripts->names()) {
+        const auto options = scripts->options(name);
+        if (!options)
+            continue;
+        const std::string label = "room (" + name + ")";
+        // (As the set file puts its actors, then by each of its entries.)
+        std::vector<std::string> entries{std::string()};
+        if (options->set)
+            if (const auto bytes = engine.files().read(room::set_path(*options->set)))
+                if (const auto set = room::read_set(
+                        std::string_view(reinterpret_cast<const char*>(bytes->data()),
+                                         bytes->size()),
+                        room::set_path(*options->set)))
+                    for (const auto& e : set->entries)
+                        entries.push_back(e.id);
+        int playings = 0, clicks = 0;
+        bool ceiling = false;
+        std::string wrong;
+        for (const auto& entry : entries) {
+            const std::string from =
+                entry.empty() ? std::string() : "from the entry '" + entry + "'";
+            if (playings == walk_room_playings) {
+                ceiling = true;
+                break;
+            }
+            ++playings;
+            auto entered = play_room(engine, runner, name, entry, {}, {}, runner.most_ticks);
+            if (!entered.wrong.empty()) {
+                wrong = (from.empty() ? std::string("entered") : from) + ": " + entered.wrong;
+                break;
+            }
+            for (const auto& object : entered.objects) {
+                std::deque<std::vector<int>> branches{{}};
+                while (!branches.empty() && wrong.empty()) {
+                    if (playings == walk_room_playings) {
+                        ceiling = true;
+                        break;
+                    }
+                    const auto answers = std::move(branches.front());
+                    branches.pop_front();
+                    ++playings;
+                    auto played =
+                        play_room(engine, runner, name, entry, object, answers, runner.most_ticks);
+                    if (played.acted)
+                        ++clicks;
+                    if (!played.wrong.empty()) {
+                        std::string said;
+                        for (const auto& met : played.choices)
+                            said += (said.empty() ? "" : ",") + std::to_string(met.taken);
+                        wrong = (from.empty() ? std::string() : from + ", ") + "acting on '" +
+                                object + "'" + (said.empty() ? "" : ", answered " + said) + ": " +
+                                played.wrong;
+                        break;
+                    }
+                    for (std::size_t k = answers.size(); k < played.choices.size(); ++k)
+                        for (const int other : played.choices[k].shown) {
+                            if (other == played.choices[k].taken)
+                                continue;
+                            std::vector<int> branch;
+                            for (std::size_t i = 0; i < k; ++i)
+                                branch.push_back(played.choices[i].taken);
+                            branch.push_back(other);
+                            branches.push_back(std::move(branch));
+                        }
+                }
+                if (!wrong.empty() || ceiling)
+                    break;
+            }
+            if (!wrong.empty() || ceiling)
+                break;
+        }
+        if (!wrong.empty()) {
+            walk.not_made(label, "not made: " + wrong);
+            continue;
+        }
+        std::string detail = std::to_string(clicks) + (clicks == 1 ? " click" : " clicks");
+        if (ceiling)
+            detail += "; stopped at the walk's technical ceiling of " +
+                      std::to_string(walk_room_playings) + " playings";
+        walk.made(label, detail);
+    }
+}
+
 } // namespace
 
 walk_report walk_screens(campaign& engine, int cluster, const screen_probe& probe,
-                         const scene_runner* scenes) {
+                         const scene_runner* scenes, const room_runner* rooms) {
     walker walk(engine, probe);
     (void)engine.start_new_game(cluster);
     const auto species_label = [&engine](const std::string& screen, int species) {
@@ -429,6 +614,8 @@ walk_report walk_screens(campaign& engine, int cluster, const screen_probe& prob
     }
     if (scenes)
         walk_scenes(walk, engine, *scenes, systems);
+    if (rooms)
+        walk_rooms(walk, engine, *rooms);
     walk.report.lines.push_back("walk: " + std::to_string(walk.report.made) + " made, " +
                                 std::to_string(walk.report.not_made) + " not made");
     return std::move(walk.report);
