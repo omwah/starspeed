@@ -2911,6 +2911,56 @@ private:
     /// loads them, every room they register has its set file, every set file is one a room is
     /// entered with, and every conversation action that names a room names one a script
     /// registers. A pack with rooms that does not say the pack format that brought them is a fault.
+    /// A Tiled map beside a room's set file (`rooms/<name>.tmj`), which the set file was imported
+    /// from, or should be: the game reads the set file, and one that is not what the map imports
+    /// to now is a warning, as is a map that cannot be imported or has no set file beside it.
+    void check_tiled_map(const std::string& path) {
+        const std::string set_path =
+            (fs::path(path).parent_path() / (stem_of(path) + ".json")).generic_string();
+        const std::string again = "starspeed-pack room import " + path;
+        if (std::error_code error; !fs::is_regular_file(dir_ / set_path, error)) {
+            add_warning(path, "(file)",
+                        "is a Tiled map with no set file " + set_path +
+                            " beside it, and the game reads only set files: import it (" + again +
+                            "), or take it away");
+            return;
+        }
+        const auto map = read_text(dir_ / path);
+        const auto set = read_text(dir_ / set_path);
+        if (!map || !set)
+            return; // (told where the set file is read; a map that cannot be read is below)
+        tiled_context context;
+        context.file = dir_ / path;
+        context.pack = dir_;
+        context.shown = path;
+        context.kept_from = *set;
+        context.judge_backdrop = false; // (the pictures are judged as pictures)
+        const auto made = room_from_tiled(*map, context);
+        if (!made) {
+            auto what = made.error().message;
+            if (what.starts_with(path + ": "))
+                what = what.substr(path.size() + 2);
+            add_warning(path, "(file)",
+                        "cannot be imported again (" + what + "); the game reads " + set_path +
+                            ", not this file");
+            return;
+        }
+        const auto now = json::parse(*set, nullptr, false);
+        const auto then = json::parse(made->text, nullptr, false);
+        if (now.is_discarded() || now == then)
+            return; // (a set file that is not JSON is told as the game reads it)
+        // (The first place they differ, as a JSON pointer: /objects/2/walk_to.)
+        std::string where;
+        const auto patch = json::diff(now, then);
+        if (!patch.empty() && patch[0].contains("path") && patch[0]["path"].is_string())
+            where = patch[0]["path"].get<std::string>();
+        add_warning(set_path, "(file)",
+                    "is not what " + path + " imports to (" +
+                        (where.empty() ? std::string("they differ") : "they differ at " + where) +
+                        "), and the game reads this file, not the map: import it again (" + again +
+                        "), or take the map away");
+    }
+
     void check_rooms() {
         namespace rm = games::room;
         std::map<std::string, std::string> sets; // name -> the file, as a path in the pack
@@ -2922,6 +2972,10 @@ private:
             for (const auto& path : in_folder(folder, ".json"))
                 if (!lfs_.contains(vfs::normalise_path(path)))
                     set_files.push_back(path);
+        for (const auto& folder : folders)
+            for (const auto& path : in_folder(folder, ".tmj"))
+                if (!lfs_.contains(vfs::normalise_path(path)))
+                    check_tiled_map(path);
         // What names a room: conversations' actions, menu lines and sequence steps (with an entry,
         // `<name>:<entry>`).
         std::vector<std::tuple<std::string, std::string, std::string>> named;
@@ -3961,6 +4015,10 @@ private:
         for (const std::string_view folder : {"tests/", "tools/", "recordings/", "docs/"})
             if (path.starts_with(folder))
                 return true;
+        // (A Tiled map a room's set file is imported from: the game reads the set file.)
+        if (path.ends_with(".tmj") &&
+            (path.starts_with("rooms/") || path.find("/rooms/") != std::string::npos))
+            return true;
         std::string lower = path;
         std::ranges::transform(lower, lower.begin(), [](unsigned char c) {
             return static_cast<char>(std::tolower(c));

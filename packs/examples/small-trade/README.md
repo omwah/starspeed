@@ -19,6 +19,7 @@ It shows one of each part a pack can give:
 | A room with a sprite and hotspots, run by a script | `rooms/lamp_wheel.json`, `sprites/lamp_wheel.json`, `pictures/lamp_hall.png`, `scripts/wheel.lua` |
 | An actor who walks in the room | `rooms/lamp_wheel.json` (its `walkable`, `scale` and `actors`), `sprites/captain.json` |
 | A second room, gone to by an exit, with a trader and the trade page over it, saved in | `rooms/store_room.json`, `sprites/keeper.json`, `pictures/store_room.png`, `rules/saving.json` |
+| A room drawn in the Tiled editor and imported | `rooms/store_room.tmj`, `tools/tiled_rooms.py` |
 | Sounds | `cues.json`, `audio/` |
 | Recordings that prove each part | `recordings/` |
 
@@ -73,7 +74,8 @@ two steps, one tick apart, so the screen sees it move, before it is clicked.
   `tools/talk_layout.py`.
 - `scenes/2d/`: what is behind the talk (a picture of the system, and the speaker's flip-book) and the ending's scene.
 - `fonts/`, `pictures/`, `audio/`: the fonts, pictures and sounds.
-- `tools/`: the scripts that made the pictures, fonts, sounds, the talk's layout and `ASSETS.toml`. The scripts use
+- `tools/`: the scripts that made the pictures, fonts, sounds, the talk's layout, the store room's Tiled map and
+  `ASSETS.toml`. The scripts use
   only the Python 3 standard library, except `tools/fonts.py`, which needs Pillow and the DejaVu fonts.
 - `rooms/`, `sprites/`, `scripts/wheel.lua`: the lamp wheel and the store room (see below).
 - `rules/saving.json`: where the game may be saved: the chart, a system's page, and a room inside a system's page.
@@ -165,6 +167,14 @@ The backdrops and the wheel's sprite are drawn by `tools/room_art.py`, and the c
 figure in other colours), on the pack's palette, in entries below 240 (in a room the game puts the toolkit's colours in
 240 to 255). Rooms came with pack format 4, walking in them with format 5, and entries, exits, saving in a room and the
 trade page over it with format 6, which `game.toml` says.
+
+The store room's set file is made from a map of the [Tiled](https://www.mapeditor.org/) editor:
+`rooms/store_room.tmj`, which `tools/tiled_rooms.py` writes (open it in Tiled to see the room's floor, counter,
+hotspots, entry and actors drawn over its backdrop), and `starspeed-pack room import rooms/store_room.tmj` writes
+`rooms/store_room.json` from it, which the ledger says. Change the map and import it again: `starspeed-pack check`
+warns while the set file is not what the map imports to. `starspeed-pack room preview rooms/store_room.json` draws
+the room with its walkable areas, hotspots, exits, entry and walk-behind marked. See [rooms drawn in
+Tiled](../../../docs/modding/experimental/tiled-rooms.md).
 
 ## The ship
 

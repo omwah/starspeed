@@ -1,0 +1,974 @@
+// `starspeed-pack room import` (a room's set file from a map of the Tiled editor, exported as JSON)
+// and `starspeed-pack room preview` (a picture of a room for its author): what each layer, shape
+// and property becomes, what is refused and how it is told, hostile maps (and a fuzz of mutated
+// ones), the example store room's round trip, the preview's bytes and pixels, the check's warning
+// of a map its set file is no longer imported from, and the command line.
+#include "formats/modern/png_read.h"
+#include "games/common/room/room_set.h"
+#include "pack/pack_tool.h"
+#include "pack_picture_files.h"
+#include "temp_root.h"
+
+#include <algorithm>
+#include <cstdint>
+#include <filesystem>
+#include <fstream>
+#include <gtest/gtest.h>
+#include <iterator>
+#include <nlohmann/json.hpp>
+#include <random>
+#include <sstream>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace {
+
+namespace fs = std::filesystem;
+using namespace starspeed;
+using namespace starspeed::tools::pack;
+using namespace starspeed::test_files;
+using json = nlohmann::json;
+
+const fs::path source = STARSPEED_SOURCE_DIR;
+const fs::path example = source / "packs/examples/small-trade";
+
+std::string text_of(const fs::path& file) {
+    std::ifstream in(file, std::ios::binary);
+    return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+}
+
+void write_text(const fs::path& file, const std::string& text) {
+    fs::create_directories(file.parent_path());
+    std::ofstream(file, std::ios::binary) << text;
+}
+
+json prop(const std::string& name, const std::string& type, json value) {
+    return {{"name", name}, {"type", type}, {"value", std::move(value)}};
+}
+
+int next_id = 1;
+
+json shape(const std::string& name, double x, double y, double w, double h, json props) {
+    json o = {{"id", next_id++}, {"name", name},  {"x", x},     {"y", y},         {"width", w},
+              {"height", h},     {"rotation", 0}, {"type", ""}, {"visible", true}};
+    if (!props.empty())
+        o["properties"] = std::move(props);
+    return o;
+}
+
+json rect(const std::string& name, double x, double y, double w, double h,
+          json props = json::array()) {
+    return shape(name, x, y, w, h, std::move(props));
+}
+
+json point(const std::string& name, double x, double y, json props = json::array()) {
+    auto o = shape(name, x, y, 0, 0, std::move(props));
+    o["point"] = true;
+    return o;
+}
+
+json poly(const std::string& name, double x, double y,
+          const std::vector<std::pair<double, double>>& corners, json props = json::array()) {
+    auto o = shape(name, x, y, 0, 0, std::move(props));
+    o["polygon"] = json::array();
+    for (const auto& [px, py] : corners)
+        o["polygon"].push_back({{"x", px}, {"y", py}});
+    return o;
+}
+
+json layer(const std::string& name, json objects) {
+    return {{"type", "objectgroup"},
+            {"name", name},
+            {"objects", std::move(objects)},
+            {"opacity", 1},
+            {"visible", true},
+            {"x", 0},
+            {"y", 0}};
+}
+
+/// A map of 640 by 360 (80 by 45 tiles of 8), with the layers given.
+json map_of(json layers, json props = json::array()) {
+    json m = {{"type", "map"},
+              {"orientation", "orthogonal"},
+              {"infinite", false},
+              {"width", 80},
+              {"height", 45},
+              {"tilewidth", 8},
+              {"tileheight", 8},
+              {"layers", std::move(layers)},
+              {"tilesets", json::array()}};
+    if (!props.empty())
+        m["properties"] = std::move(props);
+    return m;
+}
+
+tiled_context context_in(const fs::path& file = temp_root() / "tiled/rooms/test.tmj") {
+    tiled_context c;
+    c.file = file;
+    c.shown = "rooms/test.tmj";
+    return c;
+}
+
+core::result<tiled_room> import_text(const std::string& text, const std::string& kept = "") {
+    auto c = context_in();
+    c.kept_from = kept;
+    return room_from_tiled(text, c);
+}
+
+core::result<tiled_room> import(const json& map, const std::string& kept = "") {
+    return import_text(map.dump(), kept);
+}
+
+/// The set file a map makes, read as JSON (a failure fails the test).
+json set_of(const json& map, const std::string& kept = "") {
+    const auto made = import(map, kept);
+    EXPECT_TRUE(made) << (made ? "" : made.error().message);
+    return made ? json::parse(made->text) : json();
+}
+
+/// That the map is refused with words that hold each of `words`.
+void refused(const json& map, const std::vector<std::string>& words) {
+    const auto made = import(map);
+    ASSERT_FALSE(made) << map.dump();
+    for (const auto& w : words)
+        EXPECT_NE(made.error().message.find(w), std::string::npos)
+            << "'" << w << "' not in: " << made.error().message;
+    EXPECT_TRUE(made.error().message.starts_with("rooms/test.tmj: ")) << made.error().message;
+}
+
+int run_tool(const std::vector<std::string>& args, std::string* out_text = nullptr,
+             std::string* err_text = nullptr) {
+    std::ostringstream out, err;
+    const int status = run(args, out, err);
+    if (out_text)
+        *out_text = out.str();
+    if (err_text)
+        *err_text = err.str();
+    return status;
+}
+
+/// The colour of a pixel of a full-colour PNG.
+std::array<int, 3> pixel(const content::image& image, int x, int y) {
+    const auto at = (static_cast<std::size_t>(y) * static_cast<std::size_t>(image.width) +
+                     static_cast<std::size_t>(x)) *
+                    4;
+    return {image.pixels[at], image.pixels[at + 1], image.pixels[at + 2]};
+}
+
+content::image decoded(const fs::path& png) {
+    const auto text = text_of(png);
+    auto image = formats::decode_png(std::span<const std::uint8_t>(
+        reinterpret_cast<const std::uint8_t*>(text.data()), text.size()));
+    EXPECT_TRUE(image);
+    return image ? *image : content::image{};
+}
+
+} // namespace
+
+TEST(room_import, a_rectangle_is_a_hotspot_and_its_properties_are_the_set_files_keys) {
+    const auto set = set_of(map_of(json::array({layer(
+        "objects",
+        json::array({rect("door", 36, 92, 104, 190,
+                          json::array({prop("name", "string", "The door"), prop("layer", "int", 2),
+                                       prop("shown", "bool", false), prop("baseline", "int", 300),
+                                       prop("walk_to", "string", "92, 318"),
+                                       prop("facing", "string", "w")}))}))})));
+    EXPECT_EQ(set["format"], 2);
+    EXPECT_EQ(set["space"], json::array({640, 360}));
+    EXPECT_EQ(set["objects"][0],
+              json::parse(R"({"id": "door", "name": "The door", "area": {"box": [36, 92, 104, 190]},
+                             "walk_to": [92, 318], "facing": "w", "layer": 2, "baseline": 300,
+                             "shown": false})"));
+}
+
+TEST(room_import, a_polygon_is_an_area_from_the_at_and_a_point_or_a_tile_object_places_a_sprite) {
+    json gid_tile =
+        rect("lamp", 100.25, 200, 31, 40,
+             json::array({prop("sprite", "string", "lamp"), prop("tag", "string", "glow")}));
+    gid_tile["gid"] = 3;
+    const auto set = set_of(map_of(json::array({layer(
+        "objects",
+        json::array(
+            {poly("plate", 10, 20, {{0, 0}, {30, 0}, {15, 25}},
+                  json::array({prop("name", "string", "A plate"), prop("at", "string", "5, 5")})),
+             point("wheel", 320, 296, json::array({prop("sprite", "string", "lamp_wheel")})),
+             gid_tile}))})));
+    EXPECT_EQ(set["format"], 1);
+    EXPECT_EQ(set["objects"][0], json::parse(R"({"id": "plate", "name": "A plate", "at": [5, 5],
+        "area": {"poly": [[5, 15], [35, 15], [20, 40]]}})"));
+    EXPECT_EQ(set["objects"][1],
+              json::parse(R"({"id": "wheel", "sprite": "lamp_wheel", "at": [320, 296]})"));
+    // (A tile object stands on the middle of its bottom edge: Tiled's place of it is its bottom
+    // left corner. 100.25 + 15.5 = 115.75, rounded to 116.)
+    EXPECT_EQ(set["objects"][2],
+              json::parse(R"({"id": "lamp", "sprite": "lamp", "at": [116, 200], "tag": "glow"})"));
+}
+
+TEST(room_import, places_are_rounded_to_whole_units_halves_up) {
+    const auto set = set_of(map_of(json::array({layer(
+        "objects",
+        json::array({rect("a", 10.5, 20.49, 9.5, 10.01, json::array({prop("name", "string", "A")})),
+                     poly("b", -0.5, 3.5, {{0, 0}, {10.25, 0.5}, {4.5, 7.49}},
+                          json::array({prop("name", "string", "B")}))}))})));
+    // (Each corner rounded, then the size taken: 10.5 -> 11, 20.49 -> 20, 20 -> 20, 30.5 -> 31.)
+    EXPECT_EQ(set["objects"][0]["area"]["box"], json::array({11, 20, 9, 11}));
+    // (The corners are the object's place plus each point, rounded: -0.5 -> 0, 3.5 -> 4, 9.75 ->
+    // 10, 4.0 -> 4, 10.99 -> 11.)
+    EXPECT_EQ(set["objects"][1]["area"]["poly"], json::parse("[[0, 4], [10, 4], [4, 11]]"));
+}
+
+TEST(room_import, walk_to_and_at_are_two_numbers_or_points_of_the_layer_marks) {
+    json mark = point("stand", 441.6, 313.5);
+    const int mark_id = mark["id"];
+    json no_mark = rect("cup", 1, 1, 4, 4,
+                        json::array({prop("name", "string", "Cup"), prop("walk_to", "object", 0)}));
+    const auto set = set_of(map_of(json::array(
+        {layer("marks", json::array({mark})),
+         layer("objects", json::array({rect("ledger", 418, 244, 48, 12,
+                                            json::array({prop("name", "string", "Ledger"),
+                                                         prop("walk_to", "object", mark_id)})),
+                                       rect("plate", 10, 10, 8, 8,
+                                            json::array({prop("name", "string", "Plate"),
+                                                         prop("walk_to", "string", " -3 ,  12 ")})),
+                                       no_mark}))})));
+    EXPECT_EQ(set["objects"][0]["walk_to"], json::array({442, 314}));
+    EXPECT_EQ(set["objects"][1]["walk_to"], json::array({-3, 12}));
+    // (A reference to nothing, as Tiled writes an empty one, gives none.)
+    EXPECT_FALSE(set["objects"][2].contains("walk_to"));
+}
+
+TEST(room_import, an_exit_is_leave_a_room_or_a_room_and_its_entry) {
+    const auto set = set_of(map_of(json::array({layer(
+        "objects",
+        json::array(
+            {rect("a", 0, 0, 10, 10,
+                  json::array({prop("name", "string", "A"), prop("exit", "string", "leave")})),
+             rect("b", 20, 0, 10, 10,
+                  json::array({prop("name", "string", "B"), prop("exit", "string", "hall")})),
+             rect("c", 40, 0, 10, 10,
+                  json::array(
+                      {prop("name", "string", "C"), prop("exit", "string", "hall:door")}))}))})));
+    EXPECT_EQ(set["format"], 3);
+    EXPECT_EQ(set["objects"][0]["exit"], "leave");
+    EXPECT_EQ(set["objects"][1]["exit"], json::parse(R"({"room": "hall"})"));
+    EXPECT_EQ(set["objects"][2]["exit"], json::parse(R"({"room": "hall", "entry": "door"})"));
+}
+
+TEST(room_import, walkable_areas_their_holes_and_walk_behinds) {
+    json hole = rect("crate", 100, 310, 20, 10);
+    hole["type"] = "hole";
+    json hole2 = poly("pit", 500, 320, {{0, 0}, {10, 0}, {5, 8}});
+    hole2["class"] = "hole";
+    const auto set = set_of(map_of(json::array(
+        {layer("walkable",
+               json::array({poly("floor", 16, 302, {{0, 0}, {300, 0}, {300, 52}, {-12, 52}}), hole,
+                            rect("far", 400, 290, 200, 60), hole2})),
+         layer("walk_behinds",
+               json::array(
+                   {rect("counter", 392, 254, 216, 46, json::array({prop("baseline", "int", 300)})),
+                    poly("post", 50, 50, {{0, 0}, {10, 0}, {10, 40}},
+                         json::array({prop("baseline", "float", 90.0)}))}))})));
+    EXPECT_EQ(set["format"], 2);
+    EXPECT_EQ(set["walkable"], json::parse(R"([
+        {"outline": [[16, 302], [316, 302], [316, 354], [4, 354]],
+         "holes": [[[100, 310], [120, 310], [120, 320], [100, 320]]]},
+        {"outline": [[400, 290], [600, 290], [600, 350], [400, 350]],
+         "holes": [[[500, 320], [510, 320], [505, 328]]]}])"));
+    EXPECT_EQ(set["walk_behinds"], json::parse(R"([
+        {"poly": [[392, 254], [608, 254], [608, 300], [392, 300]], "baseline": 300},
+        {"poly": [[50, 50], [60, 50], [60, 90]], "baseline": 90}])"));
+}
+
+TEST(room_import, entries_and_actors) {
+    json dobb =
+        rect("keeper", 504.5, 290, 31, 60,
+             json::array({prop("name", "string", "Dobb"), prop("costume", "string", "keeper"),
+                          prop("facing", "string", "s"), prop("speed", "int", 80),
+                          prop("layer", "int", 1), prop("shown", "bool", true),
+                          prop("scaled", "bool", false), prop("scale_speed", "bool", false)}));
+    dobb["gid"] = 7;
+    const auto set = set_of(map_of(json::array(
+        {layer("entries", json::array({point("hall", 100.4, 321.5,
+                                             json::array({prop("facing", "string", "e")})),
+                                       point("back", 10, 300)})),
+         layer("walkable", json::array({rect("floor", 0, 280, 640, 80)})),
+         layer("actors", json::array({point("captain", 100, 322,
+                                            json::array({prop("costume", "string", "captain"),
+                                                         prop("player", "bool", true)})),
+                                      dobb}))})));
+    EXPECT_EQ(set["format"], 3);
+    EXPECT_EQ(set["entries"], json::parse(R"([{"id": "hall", "at": [100, 322], "facing": "e"},
+                                              {"id": "back", "at": [10, 300]}])"));
+    EXPECT_EQ(set["actors"][0],
+              json::parse(
+                  R"({"id": "captain", "costume": "captain", "at": [100, 322], "player": true})"));
+    EXPECT_EQ(set["actors"][1], json::parse(R"({"id": "keeper", "name": "Dobb", "costume": "keeper",
+        "at": [520, 290], "facing": "s", "layer": 1, "shown": true, "speed": 80, "scaled": false,
+        "scale_speed": false})"));
+}
+
+TEST(room_import, the_maps_properties_give_its_backdrop_seed_colour_shape_and_scale_line) {
+    const auto set =
+        set_of(map_of(json::array(), json::array({prop("backdrop", "string", "store_room"),
+                                                  prop("seed", "int", 11), prop("colour", "int", 3),
+                                                  prop("shape", "string", "square"),
+                                                  prop("scale_far", "string", "284, 90"),
+                                                  prop("scale_near", "string", "354,108")})));
+    EXPECT_EQ(set, json::parse(R"({"format": 2, "space": [640, 360], "shape": "square",
+        "backdrop": "store_room", "colour": 3, "seed": 11,
+        "scale": {"far": [284, 90], "near": [354, 108]}})"));
+    // (The order the keys are written in.)
+    const auto made = import(map_of(
+        json::array(), json::array({prop("seed", "int", 11), prop("backdrop", "string", "x")})));
+    ASSERT_TRUE(made);
+    EXPECT_EQ(made->text, "{\n  \"format\": 1,\n  \"space\": [640, 360],\n  \"backdrop\": \"x\",\n "
+                          " \"seed\": 11\n}\n");
+}
+
+TEST(room_import, the_states_of_the_set_file_there_before_are_kept) {
+    const std::string before = R"({"format": 1, "objects": [
+        {"id": "wheel", "sprite": "lamp_wheel", "at": [1, 1],
+         "states": {"idle": {"tag": "idle"}, "spin": {"tag": "spin", "next": "idle"}}, "state": "spin"},
+        {"id": "other", "sprite": "x", "states": {"idle": {"tag": "idle"}}}]})";
+    const auto map = map_of(json::array(
+        {layer("objects",
+               json::array(
+                   {point("wheel", 320, 296, json::array({prop("sprite", "string", "lamp_wheel")})),
+                    point("lamp", 10, 10, json::array({prop("sprite", "string", "lamp")}))}))}));
+    const auto made = import(map, before);
+    ASSERT_TRUE(made) << made.error().message;
+    const auto set = json::parse(made->text);
+    EXPECT_EQ(set["objects"][0]["states"]["spin"],
+              json::parse(R"({"tag": "spin", "next": "idle"})"));
+    EXPECT_EQ(set["objects"][0]["state"], "spin");
+    EXPECT_FALSE(set["objects"][1].contains("states"));
+    EXPECT_EQ(made->kept,
+              (std::vector<std::string>{"objects: wheel: states", "objects: wheel: state"}));
+    // (Kept states that the map's own keys do not allow are told, and nothing is made.)
+    const auto broken = import(
+        map,
+        R"({"objects": [{"id": "wheel", "states": {"idle": {"tag": "idle"}}, "state": "gone"}]})");
+    ASSERT_FALSE(broken);
+    EXPECT_NE(broken.error().message.find("with what was kept from the set file there before"),
+              std::string::npos)
+        << broken.error().message;
+    // (A map that gives a tag keeps no states.)
+    const auto tagged = set_of(
+        map_of(json::array({layer(
+            "objects", json::array({point("wheel", 1, 1,
+                                          json::array({prop("sprite", "string", "w"),
+                                                       prop("tag", "string", "idle")}))}))})),
+        before);
+    EXPECT_FALSE(tagged["objects"][0].contains("states"));
+}
+
+TEST(room_import, the_backdrop_is_a_palette_picture_of_pictures_on_the_games_palette) {
+    const fs::path pack = temp_root() / "tiled_backdrop";
+    fs::remove_all(pack);
+    const auto pal = spread_palette();
+    write_palette_picture(pack / "pictures/hall.png", 640, 360, pal,
+                          [](int x, int) { return x % 7; });
+    write_palette_picture(pack / "pictures/small.png", 320, 200, pal, [](int, int) { return 1; });
+    write_rgba_picture(pack / "pictures/full.png", 16, 16,
+                       [](int, int) { return std::array{1, 2, 3, 255}; });
+    write_palette_picture(pack / "elsewhere/hall.png", 640, 360, pal, [](int, int) { return 1; });
+    const auto with_image = [](const std::string& image) {
+        return map_of(
+            json::array({{{"type", "imagelayer"}, {"name", "backdrop"}, {"image", image}}}));
+    };
+    auto c = context_in(pack / "rooms/hall.tmj");
+    c.palette = pal;
+    c.palette_from = "the test's";
+    auto made = room_from_tiled(with_image("../pictures/hall.png").dump(), c);
+    ASSERT_TRUE(made) << made.error().message;
+    EXPECT_EQ(json::parse(made->text)["backdrop"], "hall");
+    EXPECT_TRUE(made->notes.empty());
+    made = room_from_tiled(with_image("../pictures/small.png").dump(), c);
+    ASSERT_TRUE(made);
+    ASSERT_EQ(made->notes.size(), 1u);
+    EXPECT_NE(made->notes[0].find("is 320 by 200, and the room's space 640 by 360"),
+              std::string::npos);
+    for (const auto& [image, words] : std::vector<std::pair<std::string, std::string>>{
+             {"../pictures/full.png", "is a full-colour picture: a backdrop is a palette picture"},
+             {"../elsewhere/hall.png", "is not in a folder pictures"},
+             {"../pictures/hall.bmp", "is not a PNG file"},
+             {"../pictures/none.png", "cannot be read"}}) {
+        made = room_from_tiled(with_image(image).dump(), c);
+        ASSERT_FALSE(made) << image;
+        EXPECT_NE(made.error().message.find("layer 'backdrop': its picture " + image),
+                  std::string::npos)
+            << made.error().message;
+        EXPECT_NE(made.error().message.find(words), std::string::npos) << made.error().message;
+    }
+    auto other = pal;
+    other.colors[5] = {9, 9, 9};
+    c.palette = other;
+    made = room_from_tiled(with_image("../pictures/hall.png").dump(), c);
+    ASSERT_FALSE(made);
+    EXPECT_NE(made.error().message.find("differs from the game's (the test's) in entries 5"),
+              std::string::npos)
+        << made.error().message;
+    // (In a pack, the pack's own pictures/ only.)
+    write_text(pack / "game.toml", "id = \"x\"\n");
+    c.pack = pack;
+    c.palette = pal;
+    made = room_from_tiled(with_image("../pictures/hall.png").dump(), c);
+    EXPECT_TRUE(made);
+    write_palette_picture(pack / "other/pictures/hall.png", 640, 360, pal,
+                          [](int, int) { return 1; });
+    made = room_from_tiled(with_image("../other/pictures/hall.png").dump(), c);
+    ASSERT_FALSE(made);
+    EXPECT_NE(made.error().message.find("is not in the pack's folder pictures/"),
+              std::string::npos);
+}
+
+TEST(room_import, what_it_cannot_map_is_refused_naming_the_layer_and_the_object) {
+    const auto objects = [](json o) {
+        return map_of(json::array({layer("objects", json::array({std::move(o)}))}));
+    };
+    const auto named = json::array({prop("name", "string", "A")});
+    json turned = rect("door", 0, 0, 10, 10, named);
+    turned["rotation"] = 15.5;
+    refused(objects(turned),
+            {"layer 'objects', object", "'door'", "is turned (its rotation is 15.5 degrees)"});
+    json oval = rect("oval", 0, 0, 10, 10, named);
+    oval["ellipse"] = true;
+    refused(objects(oval), {"'oval': is an ellipse, which an object is not drawn as"});
+    json line = rect("line", 0, 0, 0, 0, named);
+    line["polyline"] = json::array({{{"x", 0}, {"y", 0}}, {{"x", 5}, {"y", 5}}});
+    refused(objects(line), {"'line': is a polyline"});
+    json words = rect("words", 0, 0, 10, 10, named);
+    words["text"] = {{"text", "hi"}};
+    refused(objects(words), {"'words': is a text"});
+    json flipped = rect("lamp", 0, 10, 10, 10, json::array({prop("sprite", "string", "x")}));
+    flipped["gid"] = 0x80000003u;
+    refused(objects(flipped), {"'lamp': is a tile object drawn flipped"});
+    json from_template = rect("t", 0, 0, 10, 10, named);
+    from_template["template"] = "door.tx";
+    refused(objects(from_template), {"'t': is made from a template"});
+    refused(objects(rect("door", 0, 0, 10, 10, json::array({prop("colour", "int", 3)}))),
+            {"'door': has the property 'colour', which an object of the layer objects has not "
+             "(name, sprite"});
+    refused(objects(rect("door", 0, 0, 10, 10, json::array({prop("layer", "string", "2")}))),
+            {"its property 'layer' must be a whole number (int), and it is a string"});
+    refused(objects(rect("door", 0, 0, 10, 10, json::array({prop("walk_to", "string", "1 2")}))),
+            {"its property 'walk_to' must be two whole numbers"});
+    refused(objects(rect("door", 0, 0, 10, 10, json::array({prop("walk_to", "object", 999)}))),
+            {"names object 999, which is no point of the layer marks"});
+    refused(objects(rect("door", 0, 0, 10, 10,
+                         json::array({prop("name", "string", "A"), prop("name", "string", "B")}))),
+            {"has the property 'name' twice"});
+    refused(objects(rect("", 0, 0, 10, 10, named)),
+            {"has no name: an object's name in Tiled is its id in the room"});
+    refused(objects(rect("door", 0, 0, 0.2, 10, named)),
+            {"is a rectangle of no size", "(it is 0.2 by 10)"});
+    refused(objects(rect("lamp", 0, 0, 10, 10, json::array({prop("sprite", "string", "x")}))),
+            {"has a sprite, and is a rectangle with no property 'at'"});
+    refused(objects(point("spot", 0, 0, named)),
+            {"needs an 'area'", "(in the map: layer 'objects', object"});
+    refused(
+        objects(point("spot", 0, 0,
+                      json::array({prop("sprite", "string", "x"), prop("at", "string", "1, 1")}))),
+        {"is a point and has the property 'at'"});
+    json classed = rect("door", 0, 0, 10, 10, named);
+    classed["type"] = "hole";
+    refused(objects(classed),
+            {"has the class 'hole', which an object of the layer objects has not"});
+    // (What the game's reader refuses is told with where in the map it came from.)
+    refused(
+        objects(rect("door", 0, 0, 10, 10,
+                     json::array({prop("name", "string", "A"), prop("facing", "string", "up")}))),
+        {"'facing' must be one of", "(in the map: layer 'objects', object", "'door')"});
+    refused(objects(rect("Door", 0, 0, 10, 10, named)),
+            {"'id' must be a name of 1 to 24 lower case letters"});
+    refused(map_of(json::array({layer("objects", json::array({rect("a", 0, 0, 5, 5, named),
+                                                              rect("a", 9, 9, 5, 5, named)}))})),
+            {"has the name of another object or actor ('a')"});
+    json twin = rect("b", 9, 9, 5, 5, named);
+    twin["id"] = 1;
+    json first = rect("a", 0, 0, 5, 5, named);
+    first["id"] = 1;
+    refused(map_of(json::array({layer("objects", json::array({first, twin}))})),
+            {"has the number of another object (layer 'objects', object 1 'a')"});
+    // Layers.
+    refused(map_of(json::array({layer("furniture", json::array())})),
+            {"layer 'furniture': is no layer the import knows (an object layer is named one of: "
+             "objects, actors, entries, walkable, walk_behinds, marks)"});
+    refused(map_of(json::array({layer("objects", json::array()), layer("objects", json::array())})),
+            {"layer 'objects': is a second layer of that name"});
+    refused(map_of(json::array({{{"type", "group"}, {"name", "g"}, {"layers", json::array()}}})),
+            {"layer 'g': is a group of layers"});
+    json moved = layer("objects", json::array());
+    moved["offsetx"] = 4;
+    refused(map_of(json::array({moved})), {"layer 'objects': is moved (its 'offsetx' is not 0)"});
+    json with_props = layer("objects", json::array());
+    with_props["properties"] = json::array({prop("x", "int", 1)});
+    refused(map_of(json::array({with_props})), {"layer 'objects': has properties"});
+    refused(
+        map_of(json::array(
+            {{{"type", "tilelayer"}, {"name", "Tile Layer 1"}, {"data", json::array({0, 0, 3})}}})),
+        {"layer 'Tile Layer 1': is a tile layer with tiles on it"});
+    EXPECT_TRUE(import(map_of(json::array(
+        {{{"type", "tilelayer"}, {"name", "Tile Layer 1"}, {"data", json::array({0, 0, 0})}}}))));
+    refused(map_of(json::array(
+                {{{"type", "imagelayer"}, {"name", "a"}, {"image", "../pictures/a.png"}},
+                 {{"type", "imagelayer"}, {"name", "b"}, {"image", "../pictures/b.png"}}})),
+            {"layer 'b': is a second image layer"});
+    refused(map_of(json::array(
+                {{{"type", "imagelayer"}, {"name", "a"}, {"image", "x.png"}, {"repeatx", true}}})),
+            {"layer 'a': repeats its picture"});
+    refused(map_of(json::array(
+                       {{{"type", "imagelayer"}, {"name", "a"}, {"image", "../pictures/a.png"}}}),
+                   json::array({prop("backdrop", "string", "a")})),
+            {"has a property 'backdrop' and an image layer"});
+    refused(map_of(json::array({layer("marks", json::array({rect("m", 0, 0, 5, 5)}))})),
+            {"layer 'marks', object", "is a rectangle: the layer marks holds points only"});
+    refused(map_of(json::array({layer("entries", json::array({rect("e", 0, 0, 5, 5)}))})),
+            {"an entry is a point"});
+    refused(map_of(json::array({layer("actors", json::array({rect("a", 0, 0, 5, 5)}))})),
+            {"is a rectangle: an actor is a point"});
+    refused(map_of(json::array({layer("walkable", json::array({point("p", 0, 0)}))})),
+            {"is a point: a walkable area or a hole is a polygon or a rectangle"});
+    refused(map_of(json::array({layer("walk_behinds", json::array({rect("w", 0, 0, 5, 5)}))})),
+            {"has no property 'baseline'"});
+    json stray = rect("crate", 600, 10, 5, 5);
+    stray["type"] = "hole";
+    refused(map_of(json::array(
+                {layer("walkable", json::array({rect("floor", 0, 300, 100, 50), stray}))})),
+            {"'crate': is a hole in no walkable area"});
+    refused(map_of(json::array(
+                {layer("walkable",
+                       json::array({poly("bow", 0, 300, {{0, 0}, {50, 50}, {50, 0}, {0, 50}})}))})),
+            {"walkable[0]", "(in the map: layer 'walkable', object", "'bow')"});
+    refused(map_of(json::array({layer(
+                "walkable", json::array({poly("thin", 0, 300, {{0, 0}, {50, 0.2}, {100, 0}})}))})),
+            {"(in the map: layer 'walkable', object", "'thin')"});
+    // The map.
+    json bad = map_of(json::array());
+    bad["infinite"] = true;
+    refused(bad, {"(map): is an infinite map"});
+    bad = map_of(json::array());
+    bad["orientation"] = "isometric";
+    refused(bad, {"(map): is not orthogonal"});
+    refused(map_of(json::array(), json::array({prop("music", "string", "x")})),
+            {"(map): has the property 'music', which a map has not (seed, colour, shape, backdrop, "
+             "scale_far, scale_near)"});
+    refused(map_of(json::array(), json::array({prop("scale_far", "string", "1, 2")})),
+            {"give both (\"y, percent\" each) or neither"});
+    bad = map_of(json::array());
+    bad["properties"] = {{"seed", 3}};
+    refused(bad, {"in the form of Tiled before 1.2"});
+    bad = map_of(json::array());
+    bad["type"] = "tileset";
+    refused(bad, {"(file): is not a map of Tiled's"});
+}
+
+TEST(room_import, hostile_maps_are_refused_with_a_named_ceiling_and_never_crash) {
+    json big = map_of(json::array());
+    big["width"] = 1000000;
+    refused(big, {"'width' must be a whole number from 1 to 65536"});
+    big["width"] = 65536;
+    big["tilewidth"] = 65536;
+    refused(big, {"is 4294967296 by 360 pixels: a room's space is 16 to 4096 units each way"});
+    big = map_of(json::array());
+    big["height"] = 1;
+    refused(big, {"is 640 by 8 pixels"});
+    refused(map_of(json::array({layer("objects", json::array({rect("a", 1e300, 0, 5, 5)}))})),
+            {"'x' is further than 65536 units"});
+    // (A number too large for a double is told as such.)
+    const auto inf =
+        import_text(R"({"type": "map", "orientation": "orthogonal", "width": 80, "height": 45,
+        "tilewidth": 8, "tileheight": 8, "layers": [{"type": "objectgroup", "name": "objects",
+        "objects": [{"id": 1, "name": "a", "x": 1e999, "y": 0, "width": 5, "height": 5}]}]})");
+    ASSERT_FALSE(inf);
+    EXPECT_NE(inf.error().message.find("rooms/test.tmj: is not JSON"), std::string::npos)
+        << inf.error().message;
+    EXPECT_NE(inf.error().message.find("(number overflow parsing '1e999')"), std::string::npos)
+        << inf.error().message;
+    // (So too the game's reader of set files, which once let the parser's exception out.)
+    const auto set = games::room::read_set(R"({"format": 1, "seed": 1e999})", "rooms/x.json");
+    ASSERT_FALSE(set);
+    EXPECT_EQ(set.error().message, "rooms/x.json: is not JSON (number overflow parsing '1e999')");
+    std::vector<std::pair<double, double>> many;
+    for (int i = 0; i < 300; ++i)
+        many.emplace_back(i, i % 2);
+    refused(map_of(json::array({layer("walkable", json::array({poly("big", 0, 300, many)}))})),
+            {"its polygon must have 3 to 256 corners (a technical ceiling of rooms)"});
+    refused(
+        map_of(json::array({layer(
+            "walkable", json::array({poly("far", 60000, 300, {{0, 0}, {10000, 0}, {0, 10}})}))})),
+        {"corner 1: lies further than 65536 units"});
+    json layers = json::array();
+    for (int i = 0; i < 300; ++i)
+        layers.push_back({{"type", "tilelayer"}, {"name", "t"}, {"data", json::array()}});
+    refused(map_of(layers), {"has more than 256 layers"});
+    json crowd = json::array();
+    for (int i = 0; i < 8200; ++i)
+        crowd.push_back(point("m" + std::to_string(i), 1, 1));
+    refused(map_of(json::array({layer("marks", crowd)})), {"more than 8192 objects"});
+    json props = json::array();
+    for (int i = 0; i < 70; ++i)
+        props.push_back(prop("p" + std::to_string(i), "int", i));
+    refused(map_of(json::array(), props), {"has more than 64 properties"});
+    std::string deep = std::string(100, '[') + std::string(100, ']');
+    auto made = import_text(deep);
+    ASSERT_FALSE(made);
+    EXPECT_NE(made.error().message.find("go more than 64 deep"), std::string::npos);
+    made = import_text(map_of(json::array()).dump().substr(0, 60));
+    ASSERT_FALSE(made);
+    EXPECT_NE(made.error().message.find("rooms/test.tmj: is not JSON"), std::string::npos);
+    made = import_text("{\"type\": \"map\", \"x\": \"\xff\xfe\"}");
+    ASSERT_FALSE(made);
+    EXPECT_NE(made.error().message.find("is not JSON"), std::string::npos);
+    made = import_text(std::string((16u << 20) + 1, ' '));
+    ASSERT_FALSE(made);
+    EXPECT_NE(made.error().message.find("larger than 16 MiB"), std::string::npos);
+    json huge_id = map_of(json::array({layer("objects", json::array({rect("a", 0, 0, 5, 5)}))}));
+    huge_id["layers"][0]["objects"][0]["id"] = 18446744073709551615u;
+    refused(huge_id, {"its 'id' is too large"});
+    json huge_int =
+        map_of(json::array(), json::array({prop("seed", "int", 9223372036854775807LL)}));
+    refused(huge_int, {"its property 'seed' must be a whole number"});
+    json long_seed = map_of(json::array(), json::array({prop("seed", "int", 4294967296LL)}));
+    refused(long_seed, {"'seed' must be a whole number from 0 to 2147483647"});
+    for (
+        const auto& text :
+        {std::string("null"), std::string("[]"), std::string("{}"), std::string("\"map\""),
+         std::string(
+             R"({"orientation": "orthogonal", "width": 80, "height": 45, "tilewidth": 8, "tileheight": 8})"),
+         std::string(
+             R"({"orientation": "orthogonal", "width": 80, "height": 45, "tilewidth": 8, "tileheight": 8, "layers": [1, null, {}]})")})
+        EXPECT_FALSE(import_text(text)) << text;
+}
+
+TEST(room_import, the_example_store_room_imports_to_its_set_file_byte_for_byte) {
+    tiled_context c;
+    c.file = example / "rooms/store_room.tmj";
+    c.pack = example;
+    c.shown = "rooms/store_room.tmj";
+    // (Imported with no set file there before, and with the one there: the same.)
+    for (const bool with_kept : {false, true}) {
+        c.kept_from = with_kept ? text_of(example / "rooms/store_room.json") : "";
+        const auto made = room_from_tiled(text_of(c.file), c);
+        ASSERT_TRUE(made) << made.error().message;
+        EXPECT_EQ(made->text, text_of(example / "rooms/store_room.json"));
+        EXPECT_TRUE(made->kept.empty());
+        EXPECT_EQ(made->name, "store_room");
+        EXPECT_EQ(made->backdrop_from, "pictures/store_room.png");
+    }
+}
+
+TEST(room_import, a_mutated_map_is_imported_or_refused_and_never_crashes) {
+    const std::string original = text_of(example / "rooms/store_room.tmj");
+    tiled_context c;
+    c.file = example / "rooms/store_room.tmj";
+    c.pack = example;
+    c.shown = "rooms/store_room.tmj";
+    std::mt19937 random(20261219);
+    const std::vector<std::string> plants = {"1e999",
+                                             "-1e308",
+                                             "4294967296",
+                                             "-2147483649",
+                                             "NaN",
+                                             "null",
+                                             "[[[[[[",
+                                             "\"\xff\"",
+                                             "{}",
+                                             "0.5",
+                                             "true",
+                                             "\"hole\"",
+                                             "\"polygon\": [",
+                                             "\"gid\": 2147483651,",
+                                             "\"rotation\": 90,"};
+    int made = 0;
+    for (int round = 0; round < 3000; ++round) {
+        std::string text = original;
+        const int changes = 1 + static_cast<int>(random() % 4);
+        for (int k = 0; k < changes && !text.empty(); ++k) {
+            const auto at = random() % text.size();
+            switch (random() % 6) {
+            case 0:
+                text[at] = static_cast<char>(random() % 256);
+                break;
+            case 1:
+                text.erase(at, 1 + random() % 40);
+                break;
+            case 2:
+                text.insert(at, text.substr(random() % text.size(), 1 + random() % 200));
+                break;
+            case 3:
+                text.insert(at, plants[random() % plants.size()]);
+                break;
+            case 4:
+                text.resize(at);
+                break;
+            default: {
+                // (A number replaced by another.)
+                const auto digit = text.find_first_of("0123456789", at);
+                if (digit != std::string::npos)
+                    text.replace(digit, 1, plants[random() % 5]);
+            }
+            }
+        }
+        const auto result = room_from_tiled(text, c);
+        if (result) {
+            ++made;
+            // (What is made is a set file the game reads.)
+            EXPECT_FALSE(json::parse(result->text, nullptr, false).is_discarded());
+        } else {
+            EXPECT_TRUE(result.error().message.starts_with("rooms/store_room.tmj: "))
+                << result.error().message;
+        }
+    }
+    // (Some mutations change nothing that matters: the map is still a room.)
+    EXPECT_GT(made, 0);
+    // Values of the parsed map changed one at a time, to every kind.
+    const json base = json::parse(original);
+    const std::vector<json> values = {json(),
+                                      json(true),
+                                      json(-1),
+                                      json(0),
+                                      json(1e300),
+                                      json(-1e300),
+                                      json(18446744073709551615u),
+                                      json(-9223372036854775807LL - 1),
+                                      json("x"),
+                                      json::array(),
+                                      json::object(),
+                                      json(0.5),
+                                      json(65537)};
+    for (int round = 0; round < 2000; ++round) {
+        json doc = base;
+        std::vector<json*> places;
+        const std::function<void(json&)> walk = [&](json& v) {
+            places.push_back(&v);
+            if (v.is_structured())
+                for (auto& child : v)
+                    walk(child);
+        };
+        walk(doc);
+        *places[random() % places.size()] = values[random() % values.size()];
+        const auto result = room_from_tiled(doc.dump(), c);
+        if (!result) {
+            EXPECT_TRUE(result.error().message.starts_with("rooms/store_room.tmj: "))
+                << result.error().message;
+        }
+    }
+}
+
+TEST(room_import,
+     import_room_writes_the_set_file_beside_the_map_or_into_out_with_the_ledgers_entry) {
+    const fs::path dir = temp_root() / "tiled_write/rooms";
+    fs::remove_all(dir.parent_path());
+    const auto map = map_of(json::array({layer(
+        "objects",
+        json::array({rect("door", 0, 0, 10, 10, json::array({prop("name", "string", "D")}))}))}));
+    write_text(dir / "hall.tmj", map.dump());
+    std::string out, err;
+    ASSERT_EQ(run_tool({"room", "import", (dir / "hall.tmj").string(), "--ledger", "--licence",
+                        "CC0-1.0"},
+                       &out, &err),
+              0)
+        << err;
+    EXPECT_NE(out.find("hall.json (format 1): 1 object, 0 actors, 0 entries, 0 walkable areas (0 "
+                       "holes), 0 walk-behinds"),
+              std::string::npos)
+        << out;
+    EXPECT_NE(out.find("generator = \"starspeed-pack room import\""), std::string::npos) << out;
+    EXPECT_NE(out.find("licence = \"CC0-1.0\""), std::string::npos) << out;
+    const auto written = text_of(dir / "hall.json");
+    EXPECT_EQ(json::parse(written)["objects"][0]["id"], "door");
+    ASSERT_EQ(run_tool({"room", "import", (dir / "hall.tmj").string(), "--out",
+                        (dir / "elsewhere").string()},
+                       &out, &err),
+              0)
+        << err;
+    EXPECT_EQ(text_of(dir / "elsewhere/hall.json"), written);
+    // (What is refused writes nothing, and keeps what was there.)
+    write_text(
+        dir / "hall.tmj",
+        map_of(json::array({layer("objects", json::array({rect("Door", 0, 0, 10, 10)}))})).dump());
+    EXPECT_EQ(run_tool({"room", "import", (dir / "hall.tmj").string()}, &out, &err), 1);
+    EXPECT_NE(err.find("nothing is written"), std::string::npos) << err;
+    EXPECT_EQ(text_of(dir / "hall.json"), written);
+    write_text(dir / "Hall.tmj", map.dump());
+    EXPECT_EQ(run_tool({"room", "import", (dir / "Hall.tmj").string()}, &out, &err), 1);
+    EXPECT_NE(err.find("'Hall' is no room's name"), std::string::npos) << err;
+    write_text(dir / "hall.tmx", "<map/>");
+    EXPECT_EQ(run_tool({"room", "import", (dir / "hall.tmx").string()}, &out, &err), 1);
+    EXPECT_NE(err.find("Tiled's XML form"), std::string::npos) << err;
+    write_text(dir / "copy.json", map.dump());
+    EXPECT_EQ(run_tool({"room", "import", (dir / "copy.json").string()}, &out, &err), 1);
+    EXPECT_NE(err.find("would be written over the map"), std::string::npos) << err;
+    EXPECT_EQ(
+        run_tool({"room", "import", (dir / "copy.json").string(), "--out", (dir / "x").string()},
+                 &out, &err),
+        0)
+        << err;
+    EXPECT_EQ(run_tool({"room", "import", (dir / "none.tmj").string()}, &out, &err), 1);
+    EXPECT_NE(err.find("cannot be read"), std::string::npos) << err;
+}
+
+TEST(room_import, the_command_line) {
+    std::string out, err;
+    EXPECT_EQ(run_tool({"room"}, &out, &err), 2);
+    EXPECT_NE(err.find("starspeed-pack room import <file.tmj>"), std::string::npos) << err;
+    EXPECT_NE(err.find("starspeed-pack room preview"), std::string::npos) << err;
+    EXPECT_EQ(run_tool({"room", "export", "x.tmj"}, &out, &err), 2);
+    EXPECT_EQ(run_tool({"room", "import"}, &out, &err), 2);
+    EXPECT_EQ(run_tool({"room", "import", "a.tmj", "b.tmj"}, &out, &err), 2);
+    EXPECT_EQ(run_tool({"room", "import", "a.tmj", "--ledger"}, &out, &err), 2);
+    EXPECT_NE(err.find("--ledger needs --licence"), std::string::npos) << err;
+    EXPECT_EQ(run_tool({"room", "import", "a.tmj", "--scale", "2"}, &out, &err), 2);
+    EXPECT_EQ(run_tool({"room", "preview", "a.json", "--ledger"}, &out, &err), 2);
+    EXPECT_EQ(run_tool({"room", "preview", "a.json", "--scale", "5"}, &out, &err), 2);
+    EXPECT_NE(err.find("--scale is the pixels of the picture to a unit of the room, 1 to 4"),
+              std::string::npos);
+    EXPECT_EQ(
+        run_tool({"room", "preview", "a.json", "--out", "x.png", "--out", "y.png"}, &out, &err), 2);
+    EXPECT_EQ(run_tool({"room", "preview", (temp_root() / "no_such.json").string()}, &out, &err),
+              1);
+}
+
+TEST(room_preview, is_the_same_bytes_each_time_and_draws_each_kind_in_its_colour) {
+    const fs::path dir = temp_root() / "tiled_preview";
+    fs::create_directories(dir);
+    std::string out, err;
+    ASSERT_EQ(run_tool({"room", "preview", (example / "rooms/store_room.json").string(), "--out",
+                        (dir / "a.png").string()},
+                       &out, &err),
+              0)
+        << err;
+    EXPECT_EQ(
+        out,
+        "wrote " + (dir / "a.png").generic_string() +
+            ": 1280 by 720 pixels, the room store_room at 2 pixels to a unit over its backdrop\n");
+    ASSERT_EQ(run_tool({"room", "preview", (example / "rooms/store_room.json").string(), "--out",
+                        (dir / "b.png").string()}),
+              0);
+    // (The map draws the same room.)
+    ASSERT_EQ(run_tool({"room", "preview", (example / "rooms/store_room.tmj").string(), "--out",
+                        (dir / "c.png").string()}),
+              0);
+    EXPECT_EQ(text_of(dir / "a.png"), text_of(dir / "b.png"));
+    EXPECT_EQ(text_of(dir / "a.png"), text_of(dir / "c.png"));
+    const auto image = decoded(dir / "a.png");
+    ASSERT_EQ(image.width, 1280);
+    ASSERT_EQ(image.height, 720);
+    // The doorway, an exit (orange), at its left edge x = 36; the floor's top edge (green) at
+    // y = 302; the counter's walk-behind (blue) at its left edge x = 392; the entry hall's diamond
+    // (pink) between its bottom and left corners.
+    EXPECT_EQ(pixel(image, 72, 400), (std::array{255, 140, 0}));
+    EXPECT_EQ(pixel(image, 600, 604), (std::array{64, 230, 96}));
+    EXPECT_EQ(pixel(image, 784, 540), (std::array{80, 160, 255}));
+    EXPECT_EQ(pixel(image, 196, 648), (std::array{255, 96, 208}));
+    // (Inside the floor, the backdrop is tinted green: more green than red.)
+    const auto floor = pixel(image, 700, 680);
+    EXPECT_GT(floor[1], floor[0]);
+    // At a scale of 1, a picture of 640 by 360.
+    ASSERT_EQ(run_tool({"room", "preview", (example / "rooms/lamp_wheel.json").string(), "--out",
+                        (dir / "d.png").string(), "--scale", "1"}),
+              0);
+    const auto small = decoded(dir / "d.png");
+    EXPECT_EQ(small.width, 640);
+    EXPECT_EQ(small.height, 360);
+}
+
+TEST(room_preview, a_room_without_a_backdrop_is_drawn_on_grey) {
+    const fs::path dir = temp_root() / "tiled_preview_bare/rooms";
+    fs::create_directories(dir);
+    write_text(dir / "bare.json", R"({"format": 1, "space": [100, 50], "objects": [
+        {"id": "box", "name": "Box", "area": {"box": [10, 10, 20, 20]}}]})");
+    std::string out, err;
+    ASSERT_EQ(run_tool({"room", "preview", (dir / "bare.json").string(), "--out",
+                        (dir / "bare.png").string(), "--scale", "1"},
+                       &out, &err),
+              0)
+        << err;
+    EXPECT_NE(out.find("without a backdrop"), std::string::npos);
+    const auto image = decoded(dir / "bare.png");
+    EXPECT_EQ(image.width, 100);
+    EXPECT_EQ(pixel(image, 90, 45), (std::array{40, 40, 48}));
+    EXPECT_EQ(pixel(image, 10, 25), (std::array{255, 214, 0}));
+    // (A set file the game refuses is told as the game tells it.)
+    write_text(dir / "wrong.json", R"({"format": 1, "objects": [{"id": "x"}]})");
+    EXPECT_EQ(run_tool({"room", "preview", (dir / "wrong.json").string(), "--out",
+                        (dir / "w.png").string()},
+                       &out, &err),
+              1);
+    EXPECT_NE(err.find("needs an 'area'"), std::string::npos) << err;
+}
+
+TEST(room_import_check, the_check_warns_of_a_set_file_its_map_no_longer_imports_to) {
+    const fs::path pack = temp_root() / "tiled_check";
+    fs::remove_all(pack);
+    fs::copy(example, pack, fs::copy_options::recursive);
+    const auto about = [](const std::vector<problem>& found) {
+        std::string out;
+        for (const auto& p : found)
+            if (p.file.find("store_room") != std::string::npos)
+                out += format(p) + "\n";
+        return out;
+    };
+    EXPECT_EQ(about(check_pack(pack)), "");
+    // (The map is the author's own file: a run that never reads it does not make it unused.)
+    write_text(pack / "trace.txt", "rooms/store_room.json\tpack\trooms/store_room.json\n");
+    check_options options;
+    options.unused = true;
+    options.traces = {pack / "trace.txt"};
+    for (const auto& p : check_pack(pack, options))
+        EXPECT_NE(p.file, "rooms/store_room.tmj") << format(p);
+    // A map changed since: the set file is not what it imports to.
+    auto map = text_of(pack / "rooms/store_room.tmj");
+    const auto at = map.find("\"value\": 300");
+    ASSERT_NE(at, std::string::npos);
+    write_text(pack / "rooms/store_room.tmj",
+               map.substr(0, at) + "\"value\": 301" + map.substr(at + 12));
+    auto found = check_pack(pack);
+    EXPECT_EQ(about(found), "warning: rooms/store_room.json: (file): is not what "
+                            "rooms/store_room.tmj imports to (they differ at "
+                            "/walk_behinds/0/baseline), and the game reads this file, not the map: "
+                            "import it again (starspeed-pack "
+                            "room import rooms/store_room.tmj), or take the map away\n");
+    EXPECT_FALSE(has_errors(found));
+    // A map that cannot be imported.
+    write_text(pack / "rooms/store_room.tmj", map.substr(0, 100));
+    EXPECT_NE(about(check_pack(pack))
+                  .find("warning: rooms/store_room.tmj: (file): cannot be imported again (is not "
+                        "JSON"),
+              std::string::npos)
+        << about(check_pack(pack));
+    // A map with no set file beside it.
+    write_text(pack / "rooms/attic.tmj", map);
+    bool told = false;
+    for (const auto& p : check_pack(pack))
+        told = told || (p.file == "rooms/attic.tmj" && p.warning &&
+                        p.what.find("is a Tiled map with no set file rooms/attic.json beside it") !=
+                            std::string::npos);
+    EXPECT_TRUE(told);
+}
+
+TEST(room_import_check, a_number_past_any_a_double_holds_is_told_and_does_not_stop_the_check) {
+    // (The parser refuses 1e999 as out of range, not as a parse error: the readers once let that
+    // out, and the check stopped.)
+    const fs::path pack = temp_root() / "tiled_overflow";
+    fs::remove_all(pack);
+    fs::copy(example, pack, fs::copy_options::recursive);
+    auto set = text_of(pack / "rooms/store_room.json");
+    set.replace(set.find("\"seed\": 11"), 10, "\"seed\": 1e999");
+    write_text(pack / "rooms/store_room.json", set);
+    write_text(pack / "dialog/conversations.json", "[1e999]");
+    std::string all;
+    for (const auto& p : check_pack(pack))
+        all += format(p) + "\n";
+    EXPECT_NE(
+        all.find("rooms/store_room.json: (file): is not JSON (number overflow parsing '1e999')"),
+        std::string::npos)
+        << all;
+    EXPECT_NE(
+        all.find(
+            "dialog/conversations.json: (file): is not JSON (number overflow parsing '1e999')"),
+        std::string::npos)
+        << all;
+}

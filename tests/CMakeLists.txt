@@ -245,6 +245,20 @@ add_dependencies(starspeed_pack_tool_tests starspeed)
 starspeed_copy_runtime_dlls(starspeed_pack_tool_tests)
 gtest_discover_tests(starspeed_pack_tool_tests)
 
+# The pack tool's room import (a room's set file from a Tiled map) and its preview picture, with a fuzz of mutated
+# maps; apart from the launcher, so that it builds alone (as under the sanitizers).
+add_executable(starspeed_room_import_tests unit/pack_room_import_test.cpp)
+target_include_directories(starspeed_room_import_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_compile_definitions(starspeed_room_import_tests PRIVATE STARSPEED_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+target_link_libraries(starspeed_room_import_tests PRIVATE starspeed::pack_tool starspeed::game_campaign starspeed::formats starspeed::core nlohmann_json::nlohmann_json GTest::gtest_main)
+starspeed_copy_runtime_dlls(starspeed_room_import_tests)
+gtest_discover_tests(starspeed_room_import_tests)
+
+# small-trade's Tiled map of its store room is what the script that writes it writes (needs python3).
+if(UNIX)
+  add_test(NAME small_trade_tiled_rooms_are_as_written COMMAND ${CMAKE_COMMAND} -E env PYTHONDONTWRITEBYTECODE=1 python3 -I ${PROJECT_SOURCE_DIR}/packs/examples/small-trade/tools/tiled_rooms.py --check)
+endif()
+
 # The MT-32 render tool (its arguments and files; a render only where the player's own ROMs are named).
 add_executable(starspeed_mt32_render_tests unit/mt32_render_test.cpp)
 target_include_directories(starspeed_mt32_render_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})

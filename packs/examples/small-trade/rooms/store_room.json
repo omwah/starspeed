@@ -23,7 +23,8 @@
   ],
   "scale": {"far": [284, 90], "near": [354, 108]},
   "actors": [
-    {"id": "captain", "costume": "captain", "at": [100, 322], "facing": "e", "speed": 100, "player": true},
+    {"id": "captain", "costume": "captain", "at": [100, 322], "facing": "e", "speed": 100,
+     "player": true},
     {"id": "keeper", "name": "Dobb, Pell's storekeeper", "costume": "keeper", "at": [520, 290],
      "facing": "s", "speed": 80}
   ]

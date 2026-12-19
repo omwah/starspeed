@@ -20,7 +20,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "README.md"
 generator = "hand-written"
-sha256 = "779cee6e9231ec1a5bed7517517e47cf1cc0e44318335e18cd0637e778579c76"
+sha256 = "b994707f6e3368e9d71f52c834d82e084b64c5007343526d9cc0fd693f294ce2"
 licence = "CC0-1.0"
 
 [[file]]
@@ -416,8 +416,17 @@ licence = "CC0-1.0"
 
 [[file]]
 path = "rooms/store_room.json"
-generator = "hand-written"
-sha256 = "d1a311b62f00cae51fde079e06ce1492be8cb4d6f8d7de9bb234080abd9704a9"
+generator = "starspeed-pack room import"
+command = "starspeed-pack room import rooms/store_room.tmj"
+inputs = ["rooms/store_room.tmj"]
+sha256 = "04e032a31ef12fe5289ccf543a5bd4c3f2fbd946e84208e2db9407e86f378766"
+licence = "CC0-1.0"
+
+[[file]]
+path = "rooms/store_room.tmj"
+generator = "tools/tiled_rooms.py"
+command = "python3 tools/tiled_rooms.py"
+sha256 = "6e833c2b08c6c136527889786a610e0807b7b1ebb955a98b294fc04a0fcda603"
 licence = "CC0-1.0"
 
 [[file]]
@@ -610,7 +619,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "tools/ledger.py"
 generator = "hand-written"
-sha256 = "4b1d0b9d157c64116080340aa2f986139623d861fddeb965dbdf8977ebdc1811"
+sha256 = "b029604019943b029044cd56e8f44605e921bcbb2917a8fa4bbac7fb5b261d5e"
 licence = "CC0-1.0"
 
 [[file]]
@@ -661,6 +670,12 @@ licence = "CC0-1.0"
 path = "tools/talk_layout.py"
 generator = "hand-written"
 sha256 = "d18159418fdd849101206dd7acbecea755988f39fa68964fe43fabb045015289"
+licence = "CC0-1.0"
+
+[[file]]
+path = "tools/tiled_rooms.py"
+generator = "hand-written"
+sha256 = "05ca1e0c9e62b36191acbb1cceda4784f407d60335654451bcebb730e476fd95"
 licence = "CC0-1.0"
 
 [[file]]

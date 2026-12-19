@@ -37,7 +37,11 @@ int usage(std::ostream& err) {
            "       starspeed-pack folders <dir> [--fix] [--all] [--ledger <file.toml>]...\n"
            "       starspeed-pack sprite import <file.ase> [--out <dir>] [--palette "
            "<picture.png>]\n"
-           "                                    [--ledger --licence <id>]\n";
+           "                                    [--ledger --licence <id>]\n"
+           "       starspeed-pack room import <file.tmj> [--out <dir>] [--palette <picture.png>]\n"
+           "                                  [--ledger --licence <id>]\n"
+           "       starspeed-pack room preview <rooms/name.json | file.tmj> [--out <file.png>] "
+           "[--scale 1-4]\n";
     return 2;
 }
 
@@ -163,6 +167,58 @@ int run_sprite(const std::vector<std::string>& args, std::ostream& out, std::ost
     return 0;
 }
 
+/// `starspeed-pack room import` and `room preview`: a room's set file from a Tiled map, and a
+/// picture of a room for its author.
+int run_room(const std::vector<std::string>& args, std::ostream& out, std::ostream& err) {
+    if (args.size() < 3 || (args[1] != "import" && args[1] != "preview"))
+        return usage(err);
+    const bool import = args[1] == "import";
+    room_import_options options;
+    room_preview_options preview;
+    std::string file;
+    bool out_given = false, palette_given = false, licence_given = false, scale_given = false;
+    for (std::size_t i = 2; i < args.size(); ++i) {
+        if (args[i] == "--out" && i + 1 < args.size() && !out_given) {
+            options.out = preview.out = args[++i];
+            out_given = true;
+        } else if (import && args[i] == "--palette" && i + 1 < args.size() && !palette_given) {
+            options.palette = args[++i];
+            palette_given = true;
+        } else if (import && args[i] == "--licence" && i + 1 < args.size() && !licence_given) {
+            options.licence = args[++i];
+            licence_given = true;
+        } else if (import && args[i] == "--ledger" && !options.ledger) {
+            options.ledger = true;
+        } else if (!import && args[i] == "--scale" && i + 1 < args.size() && !scale_given) {
+            const std::string& n = args[++i];
+            if (n.size() != 1 || n[0] < '1' || n[0] > '4') {
+                err << "--scale is the pixels of the picture to a unit of the room, 1 to 4\n";
+                return 2;
+            }
+            preview.scale = n[0] - '0';
+            scale_given = true;
+        } else if (!args[i].starts_with("--") && file.empty()) {
+            file = args[i];
+        } else {
+            return usage(err);
+        }
+    }
+    if (file.empty())
+        return usage(err);
+    if (options.ledger && options.licence.empty()) {
+        err << "starspeed-pack room import: --ledger needs --licence, the licence of the Tiled "
+               "map (CC0-1.0, say), which the ledger's entry names\n";
+        return 2;
+    }
+    const auto done = import ? import_room(file, options) : preview_room(file, preview);
+    if (!done) {
+        err << done.error().message << "\n";
+        return 1;
+    }
+    out << *done;
+    return 0;
+}
+
 /// `starspeed-pack palette`: tells which pictures of a pack are not on its palette.
 int run_palette(const std::vector<std::string>& args, std::ostream& out, std::ostream& err) {
     std::filesystem::path reference;
@@ -252,6 +308,8 @@ int run(const std::vector<std::string>& args, std::ostream& out, std::ostream& e
         return run_folders(args, out, err);
     if (args[0] == "sprite")
         return run_sprite(args, out, err);
+    if (args[0] == "room")
+        return run_room(args, out, err);
     if (args[0] != "check" || args.size() < 2)
         return usage(err);
     std::filesystem::path ledger;

@@ -2,12 +2,14 @@
 // starspeed-pack: the checks and the scaffold of a pack (a game made of files), which judge a pack
 // by the code that loads it.
 
+#include "content/content.h"
 #include "core/error.h"
 
 #include <filesystem>
 #include <iosfwd>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -153,6 +155,63 @@ struct sprite_import_options {
 /// ledger's entries, where asked).
 core::result<std::string> import_sprite(const std::filesystem::path& ase,
                                         const sprite_import_options& options);
+
+/// What `starspeed-pack room import` is asked.
+struct room_import_options {
+    std::filesystem::path out; ///< the folder written into; empty: the Tiled file's own
+    /// The palette the backdrop is held to (a palette picture, or a `.json` list of colours);
+    /// empty: the pack's, where the Tiled file is in a pack's `rooms/` folder, else none (the
+    /// backdrop need only be a palette picture).
+    std::filesystem::path palette;
+    bool ledger = false; ///< also give the provenance ledger's entry of the file written
+    std::string licence; ///< the licence that entry names
+};
+
+/// What a Tiled map makes of a room: its set file's text, as `room import` writes it.
+struct tiled_room {
+    std::string name;               ///< the room's (the Tiled file's name, without `.tmj`)
+    std::string text;               ///< the set file
+    std::vector<std::string> notes; ///< what is told beside it (a backdrop of another size)
+    std::vector<std::string> kept;  ///< the keys kept from the set file there before, each told
+    std::string backdrop_from;      ///< the backdrop's picture as found, or empty
+};
+
+/// What `room_from_tiled` is given beside the map's text.
+struct tiled_context {
+    std::filesystem::path file;                ///< the Tiled file (its folder finds the backdrop)
+    std::string shown;                         ///< the file as it is told in messages
+    std::optional<std::filesystem::path> pack; ///< the pack it lies in, if any
+    /// The set file there before (empty: none), whose hand-added keys are kept.
+    std::string kept_from;
+    /// Whether the backdrop's picture is read and judged (a palette picture, on `palette`).
+    bool judge_backdrop = true;
+    std::optional<content::palette> palette; ///< the game's palette, where it is known
+    std::string palette_from;                ///< where it was found, in words
+};
+
+/// Reads a Tiled map exported as JSON (`text`) and makes the set file of a room from it, read
+/// back by the game's own reader of set files; why not, naming the map's layer and object. See
+/// docs/modding/experimental/tiled-rooms.md.
+core::result<tiled_room> room_from_tiled(std::string_view text, const tiled_context& context);
+
+/// Reads the Tiled map `tiled` (a `.tmj`, or a `.json` Tiled exported) and writes the room's set
+/// file `<name>.json` it makes, in its own folder or `options.out`. Returns the lines that say
+/// what was written (and the ledger's entry, where asked).
+core::result<std::string> import_room(const std::filesystem::path& tiled,
+                                      const room_import_options& options);
+
+/// What `starspeed-pack room preview` is asked.
+struct room_preview_options {
+    std::filesystem::path out; ///< the picture written; empty: `<name>_preview.png` here
+    int scale = 2;             ///< output pixels to a unit of the room, 1 to 4
+};
+
+/// Draws the room of the set file (or Tiled map) `room` over its backdrop: its walkable areas
+/// and holes, objects' areas, hotspots, exits, entries, walk-behinds, baselines and scale line,
+/// in colours of their own with small labels, and writes it as a full-colour PNG. Returns the
+/// line that says what was written.
+core::result<std::string> preview_room(const std::filesystem::path& room,
+                                       const room_preview_options& options);
 
 /// Runs the tool with the arguments after its name; the problems and the usage are written to
 /// `out` and `err`. Returns the exit status: 0 clean, 1 problems, 2 usage.
