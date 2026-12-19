@@ -97,27 +97,34 @@ const std::map<char, std::array<const char*, 5>>& glyphs() {
 class canvas {
 public:
     canvas(int w, int h, int scale) : w_(w), h_(h), s_(scale) {
-        pixels_.assign(static_cast<std::size_t>(w) * static_cast<std::size_t>(h), no_backdrop);
+        // (Held as the picture written, red, green, blue and alpha, so that it is not copied.)
+        image_.width = w, image_.height = h;
+        image_.format = content::pixel_format::rgba8;
+        image_.pixels.resize(static_cast<std::size_t>(w) * static_cast<std::size_t>(h) * 4);
+        for (std::size_t i = 0; i < image_.pixels.size(); i += 4) {
+            image_.pixels[i] = no_backdrop.r, image_.pixels[i + 1] = no_backdrop.g;
+            image_.pixels[i + 2] = no_backdrop.b, image_.pixels[i + 3] = 255;
+        }
     }
 
     int scale() const { return s_; }
 
     void put(int x, int y, rgb c) {
-        if (x >= 0 && y >= 0 && x < w_ && y < h_)
-            pixels_[static_cast<std::size_t>(y) * static_cast<std::size_t>(w_) +
-                    static_cast<std::size_t>(x)] = c;
+        if (x >= 0 && y >= 0 && x < w_ && y < h_) {
+            auto* p = at(x, y);
+            p[0] = c.r, p[1] = c.g, p[2] = c.b;
+        }
     }
 
     /// `c` laid over the pixel at `alpha` 256ths.
     void blend(int x, int y, rgb c, int alpha) {
         if (x < 0 || y < 0 || x >= w_ || y >= h_)
             return;
-        auto& p = pixels_[static_cast<std::size_t>(y) * static_cast<std::size_t>(w_) +
-                          static_cast<std::size_t>(x)];
+        auto* p = at(x, y);
         const auto mix = [alpha](std::uint8_t under, std::uint8_t over) {
             return static_cast<std::uint8_t>((under * (256 - alpha) + over * alpha) >> 8);
         };
-        p = {mix(p.r, c.r), mix(p.g, c.g), mix(p.b, c.b)};
+        p[0] = mix(p[0], c.r), p[1] = mix(p[1], c.g), p[2] = mix(p[2], c.b);
     }
 
     /// A dot of the line's thickness (two pixels from a scale of 2 up).
@@ -209,19 +216,8 @@ public:
         line(x, y - r, x, y + r, c);
     }
 
-    content::image image() const {
-        content::image out;
-        out.width = w_, out.height = h_;
-        out.format = content::pixel_format::rgba8;
-        out.pixels.reserve(pixels_.size() * 4);
-        for (const auto& p : pixels_) {
-            out.pixels.push_back(p.r);
-            out.pixels.push_back(p.g);
-            out.pixels.push_back(p.b);
-            out.pixels.push_back(255);
-        }
-        return out;
-    }
+    /// The picture, given up (the canvas is empty after).
+    content::image take() { return std::move(image_); }
 
     /// An indexed picture drawn in its palette's colours, its entry 0 left clear (the backdrop,
     /// and the sprites).
@@ -262,8 +258,14 @@ public:
     int width() const { return w_; }
 
 private:
+    std::uint8_t* at(int x, int y) {
+        return &image_.pixels[(static_cast<std::size_t>(y) * static_cast<std::size_t>(w_) +
+                               static_cast<std::size_t>(x)) *
+                              4];
+    }
+
     int w_, h_, s_;
-    std::vector<rgb> pixels_;
+    content::image image_;
 };
 
 core::result<std::string> read_text(const fs::path& path, std::uintmax_t most) {
@@ -286,6 +288,26 @@ core::result<content::image> read_png(const fs::path& path) {
         return std::unexpected(text.error());
     return formats::decode_png(std::span<const std::uint8_t>(
         reinterpret_cast<const std::uint8_t*>(text->data()), text->size()));
+}
+
+/// The most pixels a preview is (4096 by 4096): a technical ceiling, kept so that a large room
+/// at a large scale cannot run the tool out of memory.
+constexpr long long preview_pixels = 1LL << 24;
+
+/// The width and height a PNG file says it is (its header alone, read without decoding it), or
+/// none.
+std::optional<std::pair<long long, long long>> png_size(const fs::path& path) {
+    std::ifstream in(path, std::ios::binary);
+    unsigned char head[24] = {};
+    if (!in.read(reinterpret_cast<char*>(head), sizeof head))
+        return std::nullopt;
+    if (head[1] != 'P' || head[2] != 'N' || head[3] != 'G' || head[12] != 'I' || head[13] != 'H')
+        return std::nullopt;
+    const auto big = [&](int at) {
+        return (static_cast<long long>(head[at]) << 24) | (head[at + 1] << 16) |
+               (head[at + 2] << 8) | head[at + 3];
+    };
+    return std::pair{big(16), big(20)};
 }
 
 /// The pack a file in its `rooms/` folder belongs to, or none.
@@ -365,6 +387,18 @@ core::result<std::string> preview_room(const fs::path& room, const room_preview_
                 context.palette = palette->colours;
                 context.palette_from = palette->from;
             }
+            // (With the states of the set file beside it kept, as the import keeps them: the room
+            // drawn is the one the import would write.)
+            const fs::path beside = room.parent_path() / (name + ".json");
+            context.kept_shown = beside.generic_string();
+            if (std::error_code error; fs::exists(beside, error)) {
+                auto old = read_text(beside, rm::ceilings::file_bytes);
+                if (!old)
+                    return core::fail(core::errc::invalid,
+                                      context.shown + ": the set file beside it cannot be read (" +
+                                          old.error().message + ")");
+                context.kept_from = std::move(*old);
+            }
             auto made = room_from_tiled(*text, context);
             if (!made)
                 return std::unexpected(made.error());
@@ -376,12 +410,38 @@ core::result<std::string> preview_room(const fs::path& room, const room_preview_
 
         const int across = set->space_given ? set->space.width : 0;
         const int down = set->space_given ? set->space.height : 0;
+        // (The size is known, and held to the ceiling, before the backdrop is decoded.)
+        const fs::path backdrop_path =
+            pack ? *pack / "pictures" / (set->backdrop + ".png") : fs::path();
+        const auto backdrop_size = !set->backdrop.empty() && pack
+                                       ? png_size(backdrop_path)
+                                       : std::optional<std::pair<long long, long long>>();
+        const long long wide = across ? across : backdrop_size ? backdrop_size->first : 320;
+        const long long high = down ? down : backdrop_size ? backdrop_size->second : 200;
+        const long long s2 = static_cast<long long>(options.scale) * options.scale;
+        if (wide <= 0 || high <= 0 || wide > preview_pixels || high > preview_pixels ||
+            wide * high > preview_pixels / s2)
+            return core::fail(core::errc::invalid,
+                              room.generic_string() + ": its preview would be " +
+                                  std::to_string(wide * options.scale) + " by " +
+                                  std::to_string(high * options.scale) + " pixels, more than " +
+                                  std::to_string(preview_pixels) +
+                                  " (a technical ceiling of the preview): give a lower --scale, "
+                                  "or preview a smaller room");
+        if (backdrop_size && (backdrop_size->first > preview_pixels ||
+                              backdrop_size->first * backdrop_size->second > preview_pixels))
+            return core::fail(core::errc::invalid,
+                              room.generic_string() + ": its backdrop, " +
+                                  backdrop_path.generic_string() + ", is " +
+                                  std::to_string(backdrop_size->first) + " by " +
+                                  std::to_string(backdrop_size->second) +
+                                  " pixels, more than the preview reads (" +
+                                  std::to_string(preview_pixels) + ", a technical ceiling)");
         std::optional<content::image> backdrop;
-        if (!set->backdrop.empty() && pack)
-            if (auto picture = read_png(*pack / "pictures" / (set->backdrop + ".png")))
+        if (backdrop_size)
+            if (auto picture = read_png(backdrop_path))
                 backdrop = std::move(*picture);
-        const int w = across ? across : backdrop ? backdrop->width : 320;
-        const int h = down ? down : backdrop ? backdrop->height : 200;
+        const int w = static_cast<int>(wide), h = static_cast<int>(high);
         canvas c(w * options.scale, h * options.scale, options.scale);
 
         // The backdrop: its own colours (index 0, clear, shows the room's colour).
@@ -479,7 +539,11 @@ core::result<std::string> preview_room(const fs::path& room, const room_preview_
                 // (The backdrop's pixels inside the polygon drawn again; its clear colour stays.)
                 if (!backdrop || !pal || backdrop->format != content::pixel_format::indexed8)
                     continue;
-                for (int y = 0; y < std::min(h, backdrop->height); ++y)
+                int wb_top = d.wb->points.front().second, wb_bottom = wb_top;
+                for (const auto& p : d.wb->points)
+                    wb_top = std::min(wb_top, p.second), wb_bottom = std::max(wb_bottom, p.second);
+                for (int y = std::max(wb_top, 0); y <= std::min(wb_bottom, backdrop->height - 1);
+                     ++y)
                     for (const auto& [from, to] : rm::polygon_row(d.wb->points, y))
                         for (long long x = std::max<long long>(from, 0);
                              x < std::min<long long>(to, backdrop->width); ++x) {
@@ -659,7 +723,7 @@ core::result<std::string> preview_room(const fs::path& room, const room_preview_
                     actor_colour);
         }
 
-        const auto png = formats::encode_png(c.image());
+        const auto png = formats::encode_png(c.take());
         if (!png)
             return std::unexpected(png.error());
         const fs::path out = options.out.empty() ? fs::path(name + "_preview.png") : options.out;

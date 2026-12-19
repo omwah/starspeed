@@ -181,8 +181,10 @@ struct tiled_context {
     std::filesystem::path file;                ///< the Tiled file (its folder finds the backdrop)
     std::string shown;                         ///< the file as it is told in messages
     std::optional<std::filesystem::path> pack; ///< the pack it lies in, if any
-    /// The set file there before (empty: none), whose hand-added keys are kept.
-    std::string kept_from;
+    /// The set file there before (none: there is none), whose hand-written states are kept; one
+    /// that cannot be read refuses the import, which would lose them.
+    std::optional<std::string> kept_from;
+    std::string kept_shown; ///< that file as it is told in messages
     /// Whether the backdrop's picture is read and judged (a palette picture, on `palette`).
     bool judge_backdrop = true;
     std::optional<content::palette> palette; ///< the game's palette, where it is known

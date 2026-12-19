@@ -500,7 +500,8 @@ in `--out` ([rooms drawn in Tiled](tiled-rooms.md) tells what each layer, shape 
 is first read by the game's reader of set files, and nothing is written where the game would refuse it: the reader's
 words are told with where in the map the part came from. The backdrop (the map's image layer) must be a palette
 picture of the pack's `pictures/`, on `--palette`, else on the pack's palette (for a map in a pack's `rooms/`). An
-object's `states`, which a map cannot hold, are kept from the set file there before. With `--ledger`, it also prints
+object's `states`, which a map cannot hold, are kept from the set file there before; one there that cannot be read
+refuses the import, and the set file is written whole (into a file beside it, then put in its place) or not at all. With `--ledger`, it also prints
 the set file's entry for the provenance ledger, naming the import as what made it and the map as its input, as `sprite
 import` does. `check` warns where a `rooms/<name>.tmj` beside a set file no longer imports to it.
 
@@ -511,7 +512,8 @@ its sprites as the room is entered and, over them, its walkable areas and holes,
 entries, walk-behinds, baselines and scale line, each in a colour of its own with a small label, and writes it as a
 full-colour PNG (by default `<name>_preview.png` here; 2 pixels to a unit unless `--scale` says otherwise). It is a
 picture for the room's author, with colours outside the pack's palette and a tiny font of its own, the same bytes
-every time: see [the preview](tiled-rooms.md#the-preview).
+every time: see [the preview](tiled-rooms.md#the-preview). A picture of more than 16777216 pixels is refused (a
+technical ceiling: give a lower `--scale`).
 
 ## `new`
 

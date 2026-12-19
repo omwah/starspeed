@@ -62,6 +62,16 @@ inline std::string json_fault_note(std::string_view text) {
         std::string what = bad.what();
         if (const auto at = what.find("] "); at != std::string::npos)
             what = what.substr(at + 2);
+        // (The parser echoes the number whole, which may be thousands of digits: it is cut to a
+        // short run, as the words near a parse error are.)
+        if (const auto quote = what.find('\''); quote != std::string::npos) {
+            const auto close = what.rfind('\'');
+            const auto token = what.substr(quote + 1, close > quote ? close - quote - 1 : 0);
+            if (token.size() > 24)
+                what = what.substr(0, quote + 1) + token.substr(0, 24) + "...'";
+        }
+        if (what.size() > 120)
+            what = what.substr(0, 117) + "...";
         return " (" + what + ")";
     }
 }

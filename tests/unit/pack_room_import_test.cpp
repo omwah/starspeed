@@ -10,6 +10,7 @@
 #include "temp_root.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
@@ -112,7 +113,8 @@ tiled_context context_in(const fs::path& file = temp_root() / "tiled/rooms/test.
 
 core::result<tiled_room> import_text(const std::string& text, const std::string& kept = "") {
     auto c = context_in();
-    c.kept_from = kept;
+    if (!kept.empty())
+        c.kept_from = kept;
     return room_from_tiled(text, c);
 }
 
@@ -451,7 +453,8 @@ TEST(room_import, what_it_cannot_map_is_refused_naming_the_layer_and_the_object)
             {"'door': has the property 'colour', which an object of the layer objects has not "
              "(name, sprite"});
     refused(objects(rect("door", 0, 0, 10, 10, json::array({prop("layer", "string", "2")}))),
-            {"its property 'layer' must be a whole number (int), and it is a string"});
+            {"its property 'layer' must be of the type int (a whole number), and it is of the type "
+             "string"});
     refused(objects(rect("door", 0, 0, 10, 10, json::array({prop("walk_to", "string", "1 2")}))),
             {"its property 'walk_to' must be two whole numbers"});
     refused(objects(rect("door", 0, 0, 10, 10, json::array({prop("walk_to", "object", 999)}))),
@@ -629,7 +632,7 @@ TEST(room_import, hostile_maps_are_refused_with_a_named_ceiling_and_never_crash)
     refused(huge_id, {"its 'id' is too large"});
     json huge_int =
         map_of(json::array(), json::array({prop("seed", "int", 9223372036854775807LL)}));
-    refused(huge_int, {"its property 'seed' must be a whole number"});
+    refused(huge_int, {"its property 'seed' must be of the type int"});
     json long_seed = map_of(json::array(), json::array({prop("seed", "int", 4294967296LL)}));
     refused(long_seed, {"'seed' must be a whole number from 0 to 2147483647"});
     for (
@@ -649,7 +652,10 @@ TEST(room_import, the_example_store_room_imports_to_its_set_file_byte_for_byte) 
     c.shown = "rooms/store_room.tmj";
     // (Imported with no set file there before, and with the one there: the same.)
     for (const bool with_kept : {false, true}) {
-        c.kept_from = with_kept ? text_of(example / "rooms/store_room.json") : "";
+        if (with_kept)
+            c.kept_from = text_of(example / "rooms/store_room.json");
+        else
+            c.kept_from.reset();
         const auto made = room_from_tiled(text_of(c.file), c);
         ASSERT_TRUE(made) << made.error().message;
         EXPECT_EQ(made->text, text_of(example / "rooms/store_room.json"));
@@ -971,4 +977,293 @@ TEST(room_import_check, a_number_past_any_a_double_holds_is_told_and_does_not_st
             "dialog/conversations.json: (file): is not JSON (number overflow parsing '1e999')"),
         std::string::npos)
         << all;
+}
+
+// ------------------------------------------------------------ what review asked of the import
+
+TEST(room_import,
+     a_set_file_there_before_that_cannot_be_read_refuses_the_import_and_is_left_alone) {
+    const auto map = map_of(json::array({layer(
+        "objects",
+        json::array({point("wheel", 1, 1, json::array({prop("sprite", "string", "w")}))}))}));
+    std::string deep = std::string(300, '[') + std::string(300, ']');
+    for (const auto& [old, why] : std::vector<std::pair<std::string, std::string>>{
+             {"{\"objects\": [", "it is not JSON (line 1"},
+             {"{\"format\": 1, \"objects\": [],}", "it is not JSON"},
+             {"[]", "it is not a JSON object"},
+             {"{\"objects\": {}}", "its 'objects' is not a list"},
+             {deep, "its objects and lists go more than 256 deep"},
+             {std::string((16u << 20) + 1, ' '), "it is larger than 16 MiB"}}) {
+        auto c = context_in();
+        c.kept_from = old;
+        c.kept_shown = "rooms/test.json";
+        const auto made = room_from_tiled(map.dump(), c);
+        ASSERT_FALSE(made) << why;
+        EXPECT_NE(made.error().message.find(
+                      "rooms/test.tmj: the set file there before, rooms/test.json, cannot be "
+                      "read (" +
+                      why),
+                  std::string::npos)
+            << made.error().message;
+        EXPECT_NE(made.error().message.find("(each object's states) would be lost"),
+                  std::string::npos);
+    }
+    // (By the command: the file there before stays as it was, and nothing else is written.)
+    const fs::path dir = temp_root() / "tiled_unreadable/rooms";
+    fs::remove_all(dir.parent_path());
+    write_text(dir / "hall.tmj", map.dump());
+    write_text(
+        dir / "hall.json",
+        "{\"objects\": [{\"id\": \"wheel\", \"states\": {\"idle\": {\"tag\": \"idle\"}},}]}");
+    std::string out, err;
+    EXPECT_EQ(run_tool({"room", "import", (dir / "hall.tmj").string()}, &out, &err), 1);
+    EXPECT_NE(err.find("cannot be read (it is not JSON"), std::string::npos) << err;
+    EXPECT_NE(err.find("nothing is written"), std::string::npos) << err;
+    EXPECT_EQ(text_of(dir / "hall.json"),
+              "{\"objects\": [{\"id\": \"wheel\", \"states\": {\"idle\": {\"tag\": \"idle\"}},}]}");
+    EXPECT_FALSE(fs::exists(dir / ".hall.json.importing"));
+}
+
+TEST(room_import, the_states_of_an_object_no_longer_in_the_map_are_named) {
+    const auto made = import(
+        map_of(json::array({layer(
+            "objects",
+            json::array({point("lamp", 1, 1, json::array({prop("sprite", "string", "l")}))}))})),
+        R"({"objects": [{"id": "wheel", "sprite": "w", "states": {"idle": {"tag": "idle"}}},
+                                             {"id": "plate", "name": "P", "area": {"box": [0, 0, 2, 2]}}]})");
+    ASSERT_TRUE(made) << made.error().message;
+    EXPECT_EQ(made->notes, (std::vector<std::string>{
+                               "note: the states of 'wheel' in the set file there before are "
+                               "not kept: the map has no object 'wheel'"}));
+    // (And the command prints it.)
+    const fs::path dir = temp_root() / "tiled_gone/rooms";
+    fs::remove_all(dir.parent_path());
+    write_text(
+        dir / "hall.tmj",
+        map_of(json::array({layer(
+                   "objects", json::array({point("lamp", 1, 1,
+                                                 json::array({prop("sprite", "string", "l")}))}))}))
+            .dump());
+    write_text(
+        dir / "hall.json",
+        R"({"format": 1, "objects": [{"id": "wheel", "sprite": "w", "states": {"idle": {"tag": "idle"}}}]})");
+    std::string out, err;
+    ASSERT_EQ(run_tool({"room", "import", (dir / "hall.tmj").string()}, &out, &err), 0) << err;
+    EXPECT_NE(out.find("note: the states of 'wheel'"), std::string::npos) << out;
+}
+
+TEST(room_import, the_set_file_is_written_whole_by_a_rename_and_never_over_the_map_by_any_name) {
+    const fs::path dir = temp_root() / "tiled_atomic";
+    fs::remove_all(dir);
+    const auto map = map_of(json::array({layer(
+        "objects",
+        json::array({rect("door", 0, 0, 10, 10, json::array({prop("name", "string", "D")}))}))}));
+    write_text(dir / "rooms/map.json", map.dump());
+    std::string out, err;
+    // (A link in --out to the map is the map.)
+    fs::create_directories(dir / "linked");
+    fs::create_symlink(dir / "rooms/map.json", dir / "linked/map.json");
+    EXPECT_EQ(run_tool({"room", "import", (dir / "rooms/map.json").string(), "--out",
+                        (dir / "linked").string()},
+                       &out, &err),
+              1);
+    EXPECT_NE(err.find("would be written over the map"), std::string::npos) << err;
+    fs::create_directories(dir / "hard");
+    fs::create_hard_link(dir / "rooms/map.json", dir / "hard/map.json");
+    EXPECT_EQ(run_tool({"room", "import", (dir / "rooms/map.json").string(), "--out",
+                        (dir / "hard").string()},
+                       &out, &err),
+              1);
+    EXPECT_EQ(text_of(dir / "rooms/map.json"), map.dump());
+    // (A folder that cannot be written into: the set file there before stays, and no part file.)
+    write_text(dir / "locked/hall.tmj", map.dump());
+    write_text(dir / "locked/hall.json", "{\"format\": 1}");
+    fs::permissions(dir / "locked", fs::perms::owner_read | fs::perms::owner_exec);
+    if (!std::ofstream(dir / "locked/probe")) {
+        EXPECT_EQ(run_tool({"room", "import", (dir / "locked/hall.tmj").string()}, &out, &err), 1);
+        EXPECT_NE(err.find("cannot be written"), std::string::npos) << err;
+        EXPECT_EQ(text_of(dir / "locked/hall.json"), "{\"format\": 1}");
+        EXPECT_FALSE(fs::exists(dir / "locked/.hall.json.importing"));
+    }
+    fs::permissions(dir / "locked", fs::perms::owner_all);
+    // (Written: no part file is left.)
+    ASSERT_EQ(run_tool({"room", "import", (dir / "locked/hall.tmj").string()}, &out, &err), 0)
+        << err;
+    EXPECT_EQ(json::parse(text_of(dir / "locked/hall.json"))["objects"][0]["id"], "door");
+    EXPECT_FALSE(fs::exists(dir / "locked/.hall.json.importing"));
+}
+
+TEST(room_import, what_was_passed_over_before_is_refused) {
+    const auto named = json::array({prop("name", "string", "A")});
+    json entry = point("hall", 1, 1);
+    entry["type"] = "door";
+    refused(map_of(json::array({layer("entries", json::array({entry}))})),
+            {"'hall': has the class 'door', which an entry has not"});
+    json wb = rect("counter", 0, 0, 10, 10, json::array({prop("baseline", "int", 5)}));
+    wb["class"] = "hole";
+    refused(map_of(json::array({layer("walk_behinds", json::array({wb}))})),
+            {"which a walk-behind has not"});
+    json mark = point("m", 1, 1);
+    mark["type"] = "x";
+    refused(map_of(json::array({layer("marks", json::array({mark}))})), {"which a mark has not"});
+    json old_form = layer("objects", json::array());
+    old_form["properties"] = {{"x", 1}};
+    refused(map_of(json::array({old_form})), {"layer 'objects': has properties"});
+    json both = poly("door", 0, 0, {{0, 0}, {5, 0}, {0, 5}}, named);
+    both["point"] = true;
+    refused(map_of(json::array({layer("objects", json::array({both}))})),
+            {"'door': is drawn as two shapes at once"});
+    json backwards = rect("lamp", 10, 10, -31, 40, json::array({prop("sprite", "string", "x")}));
+    backwards["gid"] = 3;
+    refused(map_of(json::array({layer("objects", json::array({backwards}))})),
+            {"'lamp': has a size below nothing (-31 by 40)"});
+}
+
+TEST(room_import, the_walkable_corners_are_held_to_the_ceiling_before_holes_are_fitted) {
+    json shapes = json::array({rect("floor", 0, 0, 640, 360)});
+    for (int i = 0; i < 2000; ++i) {
+        json hole = rect("h" + std::to_string(i), 1 + (i % 600), 1 + (i / 600) * 3, 1, 1);
+        hole["type"] = "hole";
+        shapes.push_back(hole);
+    }
+    const auto started = std::chrono::steady_clock::now();
+    refused(map_of(json::array({layer("walkable", shapes)})),
+            {"layer 'walkable': has 8004 corners, its holes' counted: more than 256"});
+    EXPECT_LT(std::chrono::steady_clock::now() - started, std::chrono::seconds(5));
+}
+
+TEST(room_import, names_with_control_characters_are_shown_escaped_and_the_ledger_escapes_them) {
+    const auto made = import(map_of(json::array({layer(
+        "objects",
+        json::array({rect(std::string("a\x1b") + "b" + std::string(1, '\0'), 0, 0, 5, 5)}))})));
+    ASSERT_FALSE(made);
+    EXPECT_NE(made.error().message.find("'a\\x1Bb\\x00'"), std::string::npos)
+        << made.error().message;
+    EXPECT_EQ(made.error().message.find('\x1b'), std::string::npos);
+    // (The ledger's entry: --out in its command, and control characters as \uXXXX.)
+    const fs::path dir = temp_root() / "tiled_ledger/rooms";
+    fs::remove_all(dir.parent_path());
+    write_text(
+        dir / "hall.tmj",
+        map_of(json::array({layer(
+                   "objects", json::array({rect("door", 0, 0, 5, 5,
+                                                json::array({prop("name", "string", "D")}))}))}))
+            .dump());
+    std::string out, err;
+    ASSERT_EQ(run_tool({"room", "import", (dir / "hall.tmj").string(), "--out",
+                        (dir / "made").string(), "--ledger", "--licence", "CC0\x01"},
+                       &out, &err),
+              0)
+        << err;
+    EXPECT_NE(out.find("command = \"starspeed-pack room import " +
+                       (dir / "hall.tmj").generic_string() + " --out " +
+                       (dir / "made").generic_string() + "\""),
+              std::string::npos)
+        << out;
+    EXPECT_NE(out.find("licence = \"CC0\\u0001\""), std::string::npos) << out;
+}
+
+TEST(room_import, a_number_of_thousands_of_digits_is_told_cut_short) {
+    const auto made =
+        import_text("{\"type\": \"map\", \"width\": 1" + std::string(5000, '0') + "}");
+    ASSERT_FALSE(made);
+    EXPECT_LT(made.error().message.size(), 300u) << made.error().message;
+    EXPECT_NE(made.error().message.find("number overflow parsing '100000000000000000000000...'"),
+              std::string::npos)
+        << made.error().message;
+}
+
+TEST(room_preview, a_picture_past_the_ceiling_is_refused_before_anything_is_decoded) {
+    const fs::path pack = temp_root() / "tiled_preview_big";
+    fs::remove_all(pack);
+    // (A backdrop whose header says 16384 by 4096: only the header is there, so a preview that
+    // decoded it would fail otherwise, and slowly.)
+    std::string header = "\x89PNG\r\n\x1a\n";
+    header += std::string("\0\0\0\x0dIHDR", 8);
+    header += std::string("\0\0\x40\0\0\0\x10\0\x08\x03\0\0\0", 13);
+    write_text(pack / "pictures/vast.png", header);
+    write_text(pack / "rooms/vast.json", R"({"format": 1, "backdrop": "vast"})");
+    std::string out, err;
+    const auto started = std::chrono::steady_clock::now();
+    EXPECT_EQ(run_tool({"room", "preview", (pack / "rooms/vast.json").string(), "--scale", "4",
+                        "--out", (pack / "vast.png").string()},
+                       &out, &err),
+              1);
+    EXPECT_NE(err.find("its preview would be 65536 by 16384 pixels, more than 16777216 (a "
+                       "technical ceiling of the "
+                       "preview): give a lower --scale, or preview a smaller room"),
+              std::string::npos)
+        << err;
+    EXPECT_LT(std::chrono::steady_clock::now() - started, std::chrono::seconds(2));
+    // (A room of 4096 by 4096 at a scale of 4 too; at 1 it is drawn.)
+    write_text(pack / "rooms/wide.json", R"({"format": 1, "space": [4096, 4096]})");
+    EXPECT_EQ(run_tool({"room", "preview", (pack / "rooms/wide.json").string(), "--scale", "4",
+                        "--out", (pack / "wide.png").string()},
+                       &out, &err),
+              1);
+    EXPECT_NE(err.find("16384 by 16384 pixels"), std::string::npos) << err;
+    // (A backdrop past the ceiling, in a room of a small space.)
+    write_text(pack / "rooms/small.json",
+               R"({"format": 1, "space": [64, 64], "backdrop": "vast"})");
+    EXPECT_EQ(run_tool({"room", "preview", (pack / "rooms/small.json").string(), "--out",
+                        (pack / "s.png").string()},
+                       &out, &err),
+              1);
+    EXPECT_NE(err.find("is 16384 by 4096 pixels, more than the preview reads"), std::string::npos)
+        << err;
+    EXPECT_FALSE(fs::exists(pack / "vast.png"));
+}
+
+TEST(room_preview, a_map_is_drawn_with_the_states_the_import_would_keep) {
+    const fs::path dir = temp_root() / "tiled_preview_kept/rooms";
+    fs::remove_all(dir.parent_path());
+    // (The map starts the wheel in the state spin, which only the set file beside it has.)
+    write_text(dir / "w.tmj",
+               map_of(json::array({layer(
+                          "objects",
+                          json::array({point("wheel", 20, 20,
+                                             json::array({prop("sprite", "string", "w"),
+                                                          prop("state", "string", "spin")}))}))}))
+                   .dump());
+    write_text(dir / "w.json", R"({"format": 1, "objects": [{"id": "wheel", "sprite": "w",
+        "states": {"idle": {"tag": "idle"}, "spin": {"tag": "spin"}}, "state": "idle"}]})");
+    std::string out, err;
+    EXPECT_EQ(
+        run_tool({"room", "preview", (dir / "w.tmj").string(), "--out", (dir / "w.png").string()},
+                 &out, &err),
+        0)
+        << err;
+    // (Without them it is refused, in words that write nothing: a preview writes no set file.)
+    fs::remove(dir / "w.json");
+    EXPECT_EQ(
+        run_tool({"room", "preview", (dir / "w.tmj").string(), "--out", (dir / "w.png").string()},
+                 &out, &err),
+        1);
+    EXPECT_NE(err.find("the room it makes is refused"), std::string::npos) << err;
+    EXPECT_EQ(err.find("nothing is written"), std::string::npos) << err;
+    // (A set file beside it that cannot be read is told.)
+    write_text(dir / "w.json", "{");
+    EXPECT_EQ(
+        run_tool({"room", "preview", (dir / "w.tmj").string(), "--out", (dir / "w.png").string()},
+                 &out, &err),
+        1);
+    EXPECT_NE(err.find("cannot be read (it is not JSON"), std::string::npos) << err;
+}
+
+TEST(room_import_check, a_map_that_cannot_be_read_is_told) {
+    const fs::path pack = temp_root() / "tiled_check_unreadable";
+    fs::remove_all(pack);
+    fs::copy(example, pack, fs::copy_options::recursive);
+    fs::permissions(pack / "rooms/store_room.tmj", fs::perms::none);
+    if (std::ifstream(pack / "rooms/store_room.tmj")) {
+        fs::permissions(pack / "rooms/store_room.tmj", fs::perms::owner_all);
+        GTEST_SKIP() << "the file can be read without permission (run as root)";
+    }
+    bool told = false;
+    for (const auto& p : check_pack(pack))
+        told = told ||
+               (p.file == "rooms/store_room.tmj" && p.warning &&
+                p.what.find("cannot be read, so it cannot be imported again") != std::string::npos);
+    fs::permissions(pack / "rooms/store_room.tmj", fs::perms::owner_all);
+    EXPECT_TRUE(told);
 }

@@ -2927,13 +2927,20 @@ private:
         }
         const auto map = read_text(dir_ / path);
         const auto set = read_text(dir_ / set_path);
-        if (!map || !set)
-            return; // (told where the set file is read; a map that cannot be read is below)
+        if (!map) {
+            add_warning(path, "(file)",
+                        "cannot be read, so it cannot be imported again; the game reads " +
+                            set_path + ", not this file");
+            return;
+        }
+        if (!set)
+            return; // (told where the set file is read)
         tiled_context context;
         context.file = dir_ / path;
         context.pack = dir_;
         context.shown = path;
         context.kept_from = *set;
+        context.kept_shown = set_path;
         context.judge_backdrop = false; // (the pictures are judged as pictures)
         const auto made = room_from_tiled(*map, context);
         if (!made) {

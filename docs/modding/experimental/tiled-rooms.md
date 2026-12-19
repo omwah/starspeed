@@ -85,11 +85,14 @@ actor's place:
   refused on it.
 - **Holes**: a walkable polygon or rectangle of the class `hole` (Tiled's Class field of the object) is a hole of the
   area whose outline holds all its corners. One in no area, or in two, is refused. In every other place an object's
-  class is left empty.
+  class is left empty, and one given is refused.
 - **Not drawn as anything**: ellipses, polylines, texts, turned objects (a rotation that is not 0), objects made from a
-  template, and group layers are refused, naming the layer and the object. Draw a turned shape as a polygon.
+  template, an object that says two shapes at once (a point that has a polygon too), one of a size below nothing (a
+  tile object of a negative width), and group layers are refused, naming the layer and the object. Draw a turned shape
+  as a polygon.
 - **What Tiled shows only**: a layer's or object's visibility, opacity, tint and parallax, the tilesets, and the
-  map's other fields are the editor's, and are not read. A layer moved by an offset is refused (its objects would
+  map's other fields are the editor's, and are not read. A layer with properties (in either of Tiled's forms of
+  them) is refused: put them on its objects, or on the map. A layer moved by an offset is refused (its objects would
   not be where they are drawn). An empty tile layer (as a new map has, all its cells 0) is left alone; one with tiles
   on it is refused: tiles are not drawn into a room (draw the backdrop as one picture).
 
@@ -107,11 +110,18 @@ its own, broken onto a second line (five spaces in) where it would be wider than
 each plays): write them by hand in the set file, once. Importing again keeps, for each object of the map whose id is
 an object's in the set file there before, that object's `states`, and its `state` where the map gives no `state`
 (neither is kept where the map gives a `tag`). Everything else comes from the map: an object that is only in the set
-file is not kept. The import says what it kept.
+file is not kept, and where it had states the import says so (`note: the states of 'wheel' in the set file there
+before are not kept: the map has no object 'wheel'`). The import says what it kept. A set file there before that
+cannot be read (not JSON, a comma left over, larger than 16 MiB, more than 256 deep, not an object, or its `objects`
+not a list) refuses the import, naming it and why: what it holds by hand would be lost. Mend it, or take it away, and
+import again.
 
 **Read back first.** What the import makes is read by the game's own reader of set files before anything is
 written: a room the game would refuse is refused with the game's words, with where in the map it came from (`(in the
-map: layer 'walkable', object 4 'floor')`), and nothing is written.
+map: layer 'walkable', object 4 'floor')`), and nothing is written. The set file is written whole or not at all: into
+a file of its own beside it (`.<name>.json.importing`), then put in its place, so that where writing fails the set file
+there before is left as it was. A name, a class or a path of the map is shown in a message with its control
+characters as `\xNN`.
 
 ## `room import`
 
@@ -119,11 +129,12 @@ map: layer 'walkable', object 4 'floor')`), and nothing is written.
 
 reads the map and writes `<name>.json` beside it (or in `--out`), `<name>` being the map's file name without `.tmj`
 (a room's name: 1 to 24 lower case letters, digits and `_`). A map exported as `.json` is read too, where the set file
-would not be written over it. The backdrop is held to `--palette` (a palette picture, or a `.json` list of colours),
+would not be written over it (by any name: a link to the map is the map). The backdrop is held to `--palette` (a palette picture, or a `.json` list of colours),
 else, for a map in a pack's `rooms/` folder, the pack's palette as the game finds it (that of the picture behind its
 menus), else it need only be a palette picture. A backdrop of another size than the map is told (the game draws it
 from the top left corner). With `--ledger` it also prints the file's entry for the pack's [provenance
-ledger](pack-tool.md#--provenance), naming the import as what made it and the map as its input:
+ledger](pack-tool.md#--provenance), naming the import as what made it (its command with `--out` and `--palette` where
+they were given; control characters of the TOML strings as `\uXXXX`) and the map as its input:
 
     [[file]]
     path = "rooms/store_room.json"
@@ -144,7 +155,8 @@ leaves it out).
 
     starspeed-pack room preview <rooms/name.json | rooms/name.tmj> [--out <file.png>] [--scale 1-4]
 
-draws the room as its set file has it (a map is imported first, writing nothing) and writes a PNG, by default
+draws the room as its set file has it (a map is imported first, writing nothing, with the states of the set file
+beside it kept as the import keeps them, so that it draws the room the import would write) and writes a PNG, by default
 `<name>_preview.png` in the folder it is run in, at `--scale` pixels to a unit (2 by default: 1280 by 720 for a room
 of 640 by 360). Over the backdrop (and the room's colour where it is clear; dark grey where there is no backdrop) it
 draws the objects' and actors' sprites as the room is entered (each object's first frame of its state's tag, each
@@ -165,7 +177,9 @@ actor's `stand_<facing>` at the scale for where it stands, walk-behinds over the
 It is a picture for the room's author, not the game's: it is full colour (an RGBA PNG, every pixel opaque) with
 colours outside the pack's palette, its labels in a tiny font of its own (capitals of 3 by 5 dots, drawn at the
 scale), and it is the same bytes every time for the same files. A set file the game refuses is refused with the
-game's words. A sprite that cannot be read is left out (its place still drawn); a sprite's layers are not drawn.
+game's words. A picture of more than 16777216 pixels (4096 by 4096; a technical ceiling) is refused before anything
+is decoded, saying so (`its preview would be 65536 by 16384 pixels, more than 16777216 ...: give a lower --scale, or
+preview a smaller room`), as is a backdrop of more pixels than that. A sprite that cannot be read is left out (its place still drawn); a sprite's layers are not drawn.
 
 ## A worked example: small-trade's store room
 
@@ -208,6 +222,8 @@ most 256 corners, places within 65536 units either way.
 | cells of an (empty) tile layer | 1048576 |
 | a map's width and height, in tiles, and its tiles' size, in pixels | 65536 each (and the room's space, 16 to 4096 each way) |
 | a whole number given as a property | 4294967296 either way (and the set file's own range of each key) |
+| the corners of the walkable layer, its holes' counted | 256 (the room's), judged before the holes are fitted to their areas |
+| the preview's picture, and the backdrop it reads | 16777216 pixels each |
 
 A map that is not JSON (cut short, bytes that are no UTF-8, a number past any a double holds) is refused with where
 the parser stopped.
