@@ -1,8 +1,8 @@
 # The pack tool: `starspeed-pack`
 
 *Experimental.* A command line program that checks a [pack](packs.md), checks where its files came from, and writes the
-smallest pack that starts, brings a picture onto a pack's palette, and finds (and moves) the files that lie in the wrong
-folder. It is built with the game (`starspeed-pack` next to `starspeed-import`) and uses the readers the
+smallest pack that starts, brings a picture onto a pack's palette, finds (and moves) the files that lie in the wrong
+folder, and writes the sprite an Aseprite file is as its JSON and sheet. It is built with the game (`starspeed-pack` next to `starspeed-import`) and uses the readers the
 game itself loads a pack with, so a pack it passes is a pack the game reads, and a file it refuses is refused for the
 reason the game would give.
 
@@ -13,11 +13,12 @@ reason the game would give.
     starspeed-pack palette <dir> [--reference <picture.png>]
     starspeed-pack cuts <dir> <out dir>
     starspeed-pack folders <dir> [--fix] [--all] [--ledger <file.toml>]...
+    starspeed-pack sprite import <file.ase> [--out <dir>] [--palette <picture.png>] [--ledger --licence <id>]
 
 | Exit status | Meaning |
 |---|---|
 | 0 | nothing is wrong (`new`: the pack was written); warnings may have been printed |
-| 1 | problems were found (printed, one to a line), or `new`, `picture` or `palette` could not do what was asked |
+| 1 | problems were found (printed, one to a line), or `new`, `picture`, `palette` or `sprite import` could not do what was asked |
 | 2 | the command line is not understood (the usage is printed) |
 
 ## `check`
@@ -136,11 +137,13 @@ is clean has none. It reads and judges:
     picture in either axis (`the frames cover only 3% of the picture ...: scale the sheet to 384 by 150 or change the
     frames`: the game cuts from the picture's own pixels, so the rest is never shown), and a frame that is entirely
     clear (`frame 3 of quayfolk shows nothing: it is all clear`) or entirely one colour.
-  - **A sprite** (`sprites/<name>.json`) and **a sprite speaker** (`scenes/2d/<name>.json` with `kind: sprite`). Each is
-    read as the game reads it. *Errors*: what the reader refuses, naming the file and the place (a cut outside the sheet,
-    a frame without ticks, a tag's frames out of the sprite, an event outside its tag, a layer's sprite missing, a speaker's
-    sprite without its `idle` or `talk` tag; the list is in [sprites](sprites.md#what-starspeed-pack-check-says)).
-    *Warning*: a sprite that no speaker and no layer names.
+  - **A sprite** (`sprites/<name>.json`, or an Aseprite file `sprites/<name>.ase`) and **a sprite speaker**
+    (`scenes/2d/<name>.json` with `kind: sprite`). Each is read as the game reads it. *Errors*: what the reader refuses,
+    naming the file and the place (a cut outside the sheet, a frame without ticks, a tag's frames out of the sprite, an
+    event outside its tag, a layer's sprite missing, a speaker's sprite without its `idle` or `talk` tag; an Aseprite file
+    that is not of indexed colour, is cut short or spoilt, or whose palette is not the game's; the list is in
+    [sprites](sprites.md#what-starspeed-pack-check-says)). *Warnings*: a sprite that no speaker and no layer names, and a
+    `sprites/<name>.json` that is not what the `sprites/<name>.ase` beside it imports to.
   - **A terrain scene** (`kind: terrain`). *Warning*: a picture that is not the size of the scene's `size` note, or that
     is larger than the talk page's space from the layout's `scene` corner. The game does not refuse such a picture: it
     draws a terrain whole at its own size and what lies past the space is cut off (only the top left shows), and a
@@ -423,6 +426,37 @@ what was moved.
 | 0 | nothing is to move and nothing is unclear (with `--fix`: after the moves); warnings may have been printed |
 | 1 | a file is to move (or was not moved), a file is unclear, or a file lies in `scenes/` itself |
 | 2 | the command line is not understood, `<dir>` is not a folder, or a `--ledger` file is not there |
+
+## `sprite import`
+
+`starspeed-pack sprite import <file.ase> [--out <dir>] [--palette <picture.png>] [--ledger --licence <id>]` reads an
+Aseprite file as the game reads `sprites/<name>.ase` ([sprites](sprites.md#a-sprite-drawn-in-aseprite-spritesnamease))
+and writes the same sprite as `<name>.json` and its sheet `<name>.png` (a palette picture, the frames in rows), in the
+file's own folder or in `--out`. The `events`, `layers` and `hit` of a `<name>.json` there before, and the `next` and
+`mirror_as` of each of its tags the file has too, are kept: what an Aseprite file cannot hold is written once, by hand,
+and the file can be drawn again and imported again. The game reads the JSON where both are there, and `check` warns when
+the JSON is no longer what the file imports to.
+
+The palette the file is held to is `--palette` (a palette picture, or a `.json` list of colours), else, for a file in a
+pack's `sprites/` folder, the pack's (that of the picture behind its menus), else none (the file's own). What is
+written is first read as the game reads it, its layers' sprites with it: a layer or an event kept from the JSON that
+the new frames and tags do not allow is told, and nothing is written. A file the game would refuse is refused with the
+same words.
+
+With `--ledger`, it also prints the entries of the two files for the pack's provenance ledger (see `--provenance`
+above), naming the import as what made them and the Aseprite file as their input; `--licence` gives the licence they
+name:
+
+    [[file]]
+    path = "sprites/warden.json"
+    generator = "starspeed-pack sprite import"
+    command = "starspeed-pack sprite import sprites/warden.ase"
+    inputs = ["sprites/warden.ase"]
+    sha256 = "..."
+    licence = "CC0-1.0"
+
+`packs/examples/small-flight` brings its warden in this way (`tools/sprites.py` draws `sprites/warden.ase`; its ledger
+lists the two files the import writes).
 
 ## `new`
 

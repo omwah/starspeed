@@ -1,0 +1,113 @@
+{
+ "format": 1,
+ "sheet": "speaker.png",
+ "frames": [
+  {
+   "cut": [
+    0,
+    0,
+    10,
+    8
+   ],
+   "origin": [
+    5,
+    7
+   ],
+   "ticks": 7
+  },
+  {
+   "cut": [
+    10,
+    0,
+    10,
+    8
+   ],
+   "origin": [
+    5,
+    7
+   ],
+   "ticks": 1
+  },
+  {
+   "cut": [
+    20,
+    0,
+    10,
+    8
+   ],
+   "origin": [
+    5,
+    7
+   ],
+   "ticks": 17
+  },
+  {
+   "cut": [
+    30,
+    0,
+    10,
+    8
+   ],
+   "origin": [
+    4,
+    6
+   ],
+   "ticks": 4
+  },
+  {
+   "cut": [
+    40,
+    0,
+    10,
+    8
+   ],
+   "origin": [
+    4,
+    6
+   ],
+   "ticks": 1
+  }
+ ],
+ "tags": {
+  "idle": {
+   "from": 0,
+   "to": 1
+  },
+  "talk": {
+   "from": 2,
+   "to": 4,
+   "direction": "pingpong",
+   "repeat": 2
+  },
+  "back": {
+   "from": 0,
+   "to": 4,
+   "direction": "reverse"
+  },
+  "ppr": {
+   "from": 1,
+   "to": 3,
+   "direction": "pingpong_reverse"
+  }
+ },
+ "points": {
+  "mouth": [
+   {
+    "from": 0,
+    "to": 1,
+    "at": [
+     5,
+     3
+    ]
+   },
+   {
+    "from": 2,
+    "to": 3,
+    "at": [
+     4,
+     5
+    ]
+   }
+  ]
+ }
+}

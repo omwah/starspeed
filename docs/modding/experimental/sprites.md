@@ -7,9 +7,14 @@ part) drawn over it as a **layer** that moves with the frames. The flip-books of
 [the conversation's layout](layouts-talk.md#the-scene-a-pack-gives) (`kind: "speaker"`) still work
 as before; a sprite speaker is a second kind of scene, `kind: "sprite"`.
 
+A sprite is given as JSON and a palette picture (`sprites/<name>.json`, below), or as an Aseprite
+file the game reads as it is (`sprites/<name>.ase`, [below](#a-sprite-drawn-in-aseprite-spritesnamease)).
+
 The example pack `packs/examples/small-flight` has one: the wardens' speaker at Ashgate
-(`scenes/2d/warden.json`, `sprites/warden.json` and its mouth, `sprites/warden_mouth.json`, drawn by
-`tools/sprites.py`).
+(`scenes/2d/warden.json`). Both its sprites are Aseprite files drawn by `tools/sprites.py`: the
+mouth, `sprites/warden_mouth.ase`, is read as it is; the body, `sprites/warden.ase`, is brought in
+by `starspeed-pack sprite import` as `sprites/warden.json` and its sheet, to which the mouth layer
+is added by hand.
 
 A pack with sprites says `format = 3` in its `game.toml` ([pack formats](packs.md#which-starspeed-a-pack-needs)):
 a starspeed from before sprites then refuses it, saying a newer one is needed, where it would
@@ -21,8 +26,12 @@ Everything here is experimental: a later version may change it.
 
 The game's clock runs 70 ticks a second, and a sprite counts only ticks: a frame's `ticks` is a
 whole number from 1 to 7000. Nothing a sprite does reads the wall clock, so it plays the same on
-every machine and in a replay. (A tool that brings frames in from milliseconds converts them once,
-so that their sum rounds to the same number of ticks as the whole.)
+every machine and in a replay. Frames given in milliseconds (an Aseprite file's) are converted once,
+as the sprite is read: each frame ends at the tick nearest the moment it ends, counted from the
+first frame's start (a half is rounded up), and lasts at least one tick. So the frames come to the
+ticks the whole rounds to, and nothing drifts, unless frames shorter than a tick were each given
+their one (those ticks are taken from the frames after them): 100, 14, 250, 50 and 7 ms are 7, 1,
+17, 4 and 1 ticks.
 
 ## A sprite: `sprites/<name>.json`
 
@@ -84,6 +93,50 @@ plays the tag `tags` names for it (`"tags": {"idle": "shut"}`), or else its own 
 name, or else shows its first frame, still. Layers are drawn in the order of their names. A layer's
 sprite may not have layers of its own. A flipped sprite flips its layers too.
 
+## A sprite drawn in Aseprite: `sprites/<name>.ase`
+
+Where there is no `sprites/<name>.json`, the game reads `sprites/<name>.ase`, an Aseprite file, as
+it is. It must be of **indexed colour** (Sprite > Color Mode > Indexed) on the game's palette:
+
+| In the file | In the sprite |
+|---|---|
+| the frames | the frames, each the whole canvas; its pixels are the indices of its visible layers laid over each other in their order, a pixel of the transparent colour leaving what is under it. Hidden layers, reference layers and layers inside a hidden group are not drawn; layer opacity, blend modes and a cel's z-index are not used (the frame is indices, not colours). Linked cels are followed |
+| each frame's duration | its ticks (see [Time](#time)) |
+| the tags | the tags: their frames, direction (forward, reverse, ping-pong, ping-pong reverse) and repeat (0, for ever, or how many passes, a pass being once from one end to the other, as Aseprite counts them). A tag's name is letters, digits, `.`, `-` and `_`, at most 32. At least one tag |
+| the slice `origin` | the frames' origin: from each of its keys to the next, the key's pivot, or without one the middle of its rectangle (rounded down). Frames before its first key have `[0, 0]` |
+| every other slice | a point of that name, the same way; a key of no size leaves the point off the frames to the next key |
+| the palette | entry 0 is clear: the transparent colour must be entry 0 (Sprite > Properties). Where the pack's menus show a palette picture, every entry the file's palette has from 1 on must be that picture's colour ([the game's palette](packs.md#the-games-palette)): the sprite's indices are drawn on it. A pack with no such picture takes the file's own palette |
+
+An Aseprite file holds no `events`, `layers` or `hit`: such a sprite has none (and its `hit` is
+`"box"`). A sprite of an Aseprite file may be a layer of another sprite (small-flight's mouth is),
+but may not have layers of its own. Aseprite's own JSON export (a sprite sheet and its `.json`) is
+not read: give the `.ase`, or import it.
+
+**Its sheet.** The game cuts nothing: each frame is made from the file. Its `cut` (which the import
+writes, and the hit test and a layer's point measure from) is where the frame lies on the sheet the
+import would write: in rows, left to right, as many to a row as fit 4096 wide. Frames that do not
+fit a sheet of 4096 by 4096 are refused.
+
+**What is refused**, naming the file and what is wrong: a file that is not an Aseprite file, is in
+full colour or grey, is cut short or has bytes after its end, whose chunks run out of their frame
+or do not hold what they say (`frame 0, chunk 3: the cel is not the size its chunk says`), with a
+tilemap layer or cel, more than 64 layers or 255 tags, a cel of a layer the file has not or linked
+to a frame that is not before it; frames more than 4096, wider or taller than 4096, or coming to
+more than 64 MPx (frames times width times height), refused before anything of that size is made;
+compressed pixels that come to more than their cel's size, or cels that come to more than 64 MPx
+all told, refused before they are inflated; a transparent colour that is not entry 0; a palette
+that is not the game's; two tags or two slices of one name, a name that is not plain, a tag's
+frames out of the file, a slice keyed on a frame the file has not; no tags.
+
+**`starspeed-pack sprite import sprites/<name>.ase`** writes the same sprite as
+`sprites/<name>.json` and its sheet `sprites/<name>.png`, to see and to add to: it keeps the
+`events`, `layers` and `hit` of a `sprites/<name>.json` there before, and the `next` and
+`mirror_as` of each of its tags the file has too, so that the file can be drawn again in Aseprite
+and imported again. The game then reads the JSON, not the `.ase`; `starspeed-pack check` warns
+where the JSON is no longer what the `.ase` imports to. See [the pack tool](pack-tool.md#sprite-import),
+which also gives the ledger's entries of the two files (`generator = "starspeed-pack sprite
+import"`, the `.ase` as their input).
+
 ## A speaker that is a sprite: `scenes/2d/<name>.json`
 
 A conversation's entry in the list of conversations names its speaker's scene with `pan`
@@ -98,7 +151,7 @@ speaker:
 | Key | What it is |
 |---|---|
 | `kind` | `"sprite"` |
-| `sprite` | the sprite, `sprites/<name>.json` |
+| `sprite` | the sprite, `sprites/<name>.json` (or `sprites/<name>.ase`) |
 | `at` | where the sprite's origin is put on the scene, from its top left corner |
 | `idle`, `talk` | the tags played while the speaker is silent and while it speaks (default `"idle"` and `"talk"`); the sprite must have both |
 | `talk_ticks` | how long the speaker talks for a node's words: `least` ticks, and `per_letter` more for each letter that is not a space, at most `most` (defaults 70, 4 and 1400; `least` may not be above `most`, which is 1400 where only `least` is given). Words that come to 0 ticks (a `least` of 0 and no letters) are not talked: the speaker plays `idle` |
@@ -131,8 +184,8 @@ clear; the talk pages do not use it yet.
 
 ## What `starspeed-pack check` says
 
-Each sprite of `sprites/` is read as the game reads it, and each scene of kind `sprite` a
-conversation names. *Errors*, each naming the file and the place:
+Each sprite of `sprites/` (`.json` and `.ase`) is read as the game reads it, and each scene of
+kind `sprite` a conversation names. *Errors*, each naming the file and the place:
 
 - a key that is not one of the sprite's, a frame's, a tag's, a point's or a layer's, or a value of
   the wrong kind or out of range (`'frames' 1 'ticks' must be a whole number from 1 to 7000`);
@@ -148,10 +201,16 @@ conversation names. *Errors*, each naming the file and the place:
 - a layer whose `at_point` is not a point, whose sprite is not there, cannot be read or has layers
   of its own, or whose `tags` name a tag one of the two sprites lacks;
 - a speaker whose sprite lacks its `idle` or `talk` tag (`'talk': the sprite warden has no tag 'shout'`).
+- an Aseprite file the game refuses, as [above](#a-sprite-drawn-in-aseprite-spritesnamease)
+  (`sprites/odd.ase: its palette differs from the game's (that of pictures/title.png, behind the
+  menus) in entries 1-255: ...`);
 - a pack with a sprite or a sprite speaker whose `game.toml` does not say `format = 3` or later.
 
-*Warnings*: a sprite that no speaker and no layer names (the game never shows it), and a sheet on
-another palette than the pack's (as for every picture).
+*Warnings*: a sprite that no speaker and no layer names (the game never shows it), a sheet on
+another palette than the pack's (as for every picture), and a `sprites/<name>.json` that is not what
+the `sprites/<name>.ase` beside it imports to (`is not what sprites/warden.ase imports to (frame 0
+is shown for 51 ticks, in the .ase 50)`): the game reads the JSON, so the file drawn last is not
+what is shown.
 
 The schemas are [sprite](../schemas/sprite.schema.json) and
 [sprite speaker](../schemas/sprite_speaker.schema.json).

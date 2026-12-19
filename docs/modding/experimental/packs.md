@@ -41,7 +41,7 @@ new` writes the key.
 |---|---|
 | 1 | this release, with the pack's own `species.json`, `clusters.json`, `encounters.json`, `prices.json`, `talk_prices.json` and `game.json` |
 | 2 | the 2D scenes (and the pictures they name) in `scenes/2d/` instead of `scenes/`; a JSON file left directly in `scenes/` of the pack or of a mod it bundles is refused at launch and by `starspeed-pack check`, and `starspeed-pack folders --fix <pack>` moves it; a player's mod with one is left out (and any mod that needs it), with the same words |
-| 3 | sprites (`sprites/`, see [sprites](sprites.md)) and a talk's speaker that is one (a scene of `scenes/2d/` of kind `"sprite"`); a pack with either must say `format = 3`, or `starspeed-pack check` reports it: a starspeed from before sprites reads such a pack all the same and shows its talks without their speakers, saying nothing |
+| 3 | sprites (`sprites/`, JSON or Aseprite files, see [sprites](sprites.md)) and a talk's speaker that is one (a scene of `scenes/2d/` of kind `"sprite"`); a pack with either must say `format = 3`, or `starspeed-pack check` reports it: a starspeed from before sprites reads such a pack all the same and shows its talks without their speakers, saying nothing |
 
 A starspeed from before formats existed says `game.toml: there is nothing called 'format'` to a pack that gives the key.
 That message means the starspeed is too old for the pack: use a newer one.
@@ -661,6 +661,7 @@ two to a cell, with no cell for the plating.
 | `menus.json` | the menus: their pages, what is on them, and what each line does | [menus](../schemas/menus.schema.json) |
 | `sequences/<name>.json` | a sequence: timed steps of pictures, words, sounds, waits and keys (`title` is played as the game starts) | [sequence](../schemas/sequence.schema.json) |
 | `sprites/<name>.json` | a sprite: frames cut from a palette picture beside it, each shown for its own ticks, in named tags, with points and layers; a talk's speaker may be one ([sprites](sprites.md)) | [sprite](../schemas/sprite.schema.json) |
+| `sprites/<name>.ase` | a sprite drawn in Aseprite, of indexed colour on the game's palette, read as it is where there is no `sprites/<name>.json` (frames, tags, the slice `origin` and other slices as points; [sprites](sprites.md#a-sprite-drawn-in-aseprite-spritesnamease)) | |
 | `scenes/3d/<name>.json` | a 3D scene's set: the bodies, cameras, cockpits, paths, star system and boxes it starts with; the scene itself is a script's function ([3D scenes](scenes-3d.md)) | [3D scene's set](../schemas/scene3d.schema.json) |
 | `layouts/chart.json` | the star chart's layout and its information page: the view, the bar under it, the plain chart's places, the steering, and which chart draws (`mode`) ([the chart's layout](layouts-chart.md)) | [chart layout](../schemas/chart_layout.schema.json) |
 | `layouts/cockpit.json` | the cockpit's layout: its space, the view's window, the instruments, the radar, the missile's panel ([the cockpit's layout](layouts-cockpit.md)) | [cockpit layout](../schemas/cockpit_layout.schema.json) |
@@ -924,7 +925,7 @@ that palette, the 256 entries of the pack's palette pictures (the example's is m
   | `pictures.backdrop` of `layouts/engine_room.json` | the engine room cannot be made |
   | `pictures/ending.png` and `scenes/2d/ending.json`'s `picture` | the ending cannot be made |
   | the `picture` of a `scenes/2d/*.json` (a speaker's frames, a terrain) | the conversation cannot be shown; a terrain that cannot be read stops the launcher |
-  | the `sheet` of a `sprites/*.json` (a [sprite](sprites.md)) | the sprite cannot be read: a talk whose speaker it is shows no speaker (where the pack has a talk layout, the talk is shown on the plain page). The game says nothing of it on stderr: only `starspeed-pack check` tells |
+  | the `sheet` of a `sprites/*.json` (a [sprite](sprites.md)), and a `sprites/*.ase` (indexed colour, on this palette) | the sprite cannot be read: a talk whose speaker it is shows no speaker (where the pack has a talk layout, the talk is shown on the plain page). The game says nothing of it on stderr: only `starspeed-pack check` tells |
 
   `starspeed-pack check` says so for each, and the game says so once on stderr where it leaves one
   out (but for a sprite's sheet, of which only the check tells). Sheets that layouts only cut sprites from may be full colour, but an RGBA picture takes no part

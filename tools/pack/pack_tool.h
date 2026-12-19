@@ -135,6 +135,25 @@ struct folder_finding {
 /// the launcher refuses it.
 std::vector<folder_finding> judge_folders(const std::filesystem::path& dir);
 
+/// What `starspeed-pack sprite import` is asked.
+struct sprite_import_options {
+    std::filesystem::path out; ///< the folder written into; empty: the Aseprite file's own
+    /// The palette the sprite is held to (a palette picture, or a `.json` list of colours); empty:
+    /// the pack's, where the file is in a pack's `sprites/` folder (that of the picture behind its
+    /// menus), else none (its own palette is taken).
+    std::filesystem::path palette;
+    bool ledger = false; ///< also give the provenance ledger's entries of the files written
+    std::string licence; ///< the licence those entries name
+};
+
+/// Reads the Aseprite file `ase` as the game reads `sprites/<name>.ase` and writes the same sprite
+/// as `<name>.json` and its sheet `<name>.png`; the `events`, `layers` and `hit` of a
+/// `<name>.json` there before are kept. What is written is read first as the game reads it, and
+/// nothing is written where it cannot be. Returns the lines that say what was written (and the
+/// ledger's entries, where asked).
+core::result<std::string> import_sprite(const std::filesystem::path& ase,
+                                        const sprite_import_options& options);
+
 /// Runs the tool with the arguments after its name; the problems and the usage are written to
 /// `out` and `err`. Returns the exit status: 0 clean, 1 problems, 2 usage.
 int run(const std::vector<std::string>& args, std::ostream& out, std::ostream& err);

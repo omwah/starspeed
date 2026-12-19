@@ -33,6 +33,7 @@ target_sources(starspeed_unit_tests PRIVATE unit/dialogue_json_test.cpp) # a con
 target_sources(starspeed_unit_tests PRIVATE unit/dialog_schema_test.cpp) # the schemas of a conversation's graph and index, against the shipped files
 target_sources(starspeed_unit_tests PRIVATE unit/flipbook_scene_test.cpp) # a scene of frames shown in turn
 target_sources(starspeed_unit_tests PRIVATE unit/sprite_test.cpp) # sprites: the player, the reader, the drawing, and a talk's speaker that is one, through the talk pages
+target_sources(starspeed_unit_tests PRIVATE unit/sprite_ase_test.cpp) # sprites drawn in Aseprite: the reader against the same sprite as JSON, refusals, files cut short or spoilt, the import's text
 target_sources(starspeed_unit_tests PRIVATE unit/wide_turned_box_test.cpp) # hit boxes turned about their own middle
 target_sources(starspeed_unit_tests PRIVATE unit/wide_hull_test.cpp) # a body of scenery with hit boxes and a docking place
 target_sources(starspeed_unit_tests PRIVATE unit/ship_content_test.cpp) # the boxes, meshes and tables a pack gives
@@ -223,6 +224,11 @@ endif()
 # The wide world's tables are what the script that computes them writes (needs python3).
 if(UNIX)
   add_test(NAME wide_tables_are_as_written COMMAND ${CMAKE_COMMAND} -E env PYTHONDONTWRITEBYTECODE=1 python3 -I ${PROJECT_SOURCE_DIR}/tools/wide_tables.py --check)
+endif()
+
+# The Aseprite files the sprite tests read are what the script that writes them writes (needs python3).
+if(UNIX)
+  add_test(NAME aseprite_fixtures_are_as_written COMMAND ${CMAKE_COMMAND} -E env PYTHONDONTWRITEBYTECODE=1 python3 -I ${PROJECT_SOURCE_DIR}/tools/aseprite_fixtures.py --check)
 endif()
 
 # The pack tool (its checks, its ledger and its scaffold; the scaffold started in the launcher).

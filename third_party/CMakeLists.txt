@@ -59,3 +59,9 @@ target_include_directories(starspeed_cgltf SYSTEM INTERFACE cgltf)
 add_library(starspeed_tinysoundfont INTERFACE)
 add_library(starspeed::tinysoundfont ALIAS starspeed_tinysoundfont)
 target_include_directories(starspeed_tinysoundfont SYSTEM INTERFACE tinysoundfont)
+
+# The reader of Aseprite files (header only, zlib or public domain; see cute_aseprite/LICENSE): its code is compiled in
+# engine/formats, behind a walk of the file that refuses what the header cannot take safely.
+add_library(starspeed_cute_aseprite INTERFACE)
+add_library(starspeed::cute_aseprite ALIAS starspeed_cute_aseprite)
+target_include_directories(starspeed_cute_aseprite SYSTEM INTERFACE cute_aseprite)

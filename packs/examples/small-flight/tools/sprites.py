@@ -1,23 +1,29 @@
-"""Draws the wardens' speaker, a sprite, by hand on the pack's palette.
+"""Draws the wardens' speaker, a sprite, by hand on the pack's palette, as Aseprite files.
 
     python3 tools/sprites.py
 
-    sprites/warden.png        the warden from the shoulders up, eight 56 x 72 frames in a row: 0-3 at rest
-                              (0 and 2 as she is, 1 a breath, 3 a blink), 4-7 talking (the head nods and
-                              turns a little)
-    sprites/warden_mouth.png  her mouth, three 10 x 5 frames in a row: shut, half open, open
+    sprites/warden.ase        the warden from the shoulders up, eight 56 x 72 frames: 0-3 at rest (0 and 2 as she
+                              is, 1 a breath, 3 a blink), 4-7 talking (the head nods and turns a little); tags
+                              "idle" (0-3) and "talk" (4-7); a slice "origin" whose pivot is her feet's point, and
+                              a slice "mouth" of one pixel where her mouth goes, keyed where it moves
+    sprites/warden_mouth.ase  her mouth, three 10 x 5 frames: shut, half open, open; tags "idle" (0) and "talk"
+                              (0-2, to and fro); a slice "origin" at the middle of the lip
 
-The frames, their ticks, the tags and the point the mouth is put at are in sprites/warden.json and
-sprites/warden_mouth.json, written by hand: keep FRAME, HEAD and MOUTH below in step with them. Index 0 of a
-sheet is clear, so no pixel of the warden uses it. The same run writes the same files.
+The game reads warden_mouth.ase as it is. warden.ase is brought in as sprites/warden.json and sprites/warden.png by
+
+    starspeed-pack sprite import sprites/warden.ase
+
+which keeps the JSON's mouth layer and its "hit" (an Aseprite file has neither); the game reads that JSON. Each
+frame's milliseconds are those that come to the ticks in TICKS and MOUTH_TICKS (the game counts 70 ticks a second).
+Index 0 is clear, so no pixel of the warden uses it. The same run writes the same files.
 """
 import os
 import sys
 
 sys.dont_write_bytecode = True
 
+import aseio
 import palette
-import pngio
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -38,6 +44,11 @@ HEAD = [
     (0, 1, 0, False),
 ]
 HEAD_X, HEAD_Y = 28, 30   # the head's middle in a frame at rest
+ORIGIN = (28, 71)         # the point of a frame of the warden that is put where she is placed
+MOUTH_AT = [(28, 37), (28, 38), (28, 37), (28, 37), (27, 37), (28, 36), (29, 37), (28, 38)]  # her mouth, by frame
+TICKS = [50, 30, 50, 8, 10, 10, 10, 10]   # each frame of the warden, in ticks of the game's clock
+MOUTH_ORIGIN = (5, 2)
+MOUTH_TICKS = [1, 6, 6]
 
 
 def blank(w, h):
@@ -127,23 +138,48 @@ def mouth(shape):
     return rows
 
 
-def sheet(frames, size):
-    w, h = size
-    rows = blank(w * len(frames), h)
-    for i, frame in enumerate(frames):
-        for y in range(h):
-            rows[y][i * w:(i + 1) * w] = frame[y]
-    return rows
+def milliseconds(ticks):
+    """Each frame's milliseconds, so that the game, which ends each frame at the tick nearest the moment it ends
+    (counted from the first frame's start, a half rounded up), shows it for its ticks."""
+    out, total, ms_total = [], 0, 0
+    for t in ticks:
+        total += t
+        end = (total * 1000 * 2 + 70) // (70 * 2)   # the millisecond nearest the frame's last tick's end
+        out.append(end - ms_total)
+        ms_total = end
+    given, so_far = 0, 0
+    for t, ms in zip(ticks, out):   # (the game's own sum, to be sure)
+        so_far += ms
+        assert (so_far * 70 + 500) // 1000 - given == t
+        given += t
+    return out
+
+
+def keys_of(points):
+    """A slice of one pixel at each point, keyed on the frames where it moves."""
+    keys = []
+    for frame, (x, y) in enumerate(points):
+        if frame == 0 or points[frame - 1] != (x, y):
+            keys.append((frame, x, y, 1, 1, None))
+    return keys
 
 
 def write():
     table = palette.table()
     folder = os.path.join(ROOT, "sprites")
     os.makedirs(folder, exist_ok=True)
-    body = sheet([warden(*f) for f in HEAD], FRAME)
-    pngio.write_indexed(os.path.join(folder, "warden.png"), FRAME[0] * len(HEAD), FRAME[1], body, table)
-    lips = sheet([mouth(s) for s in range(3)], MOUTH)
-    pngio.write_indexed(os.path.join(folder, "warden_mouth.png"), MOUTH[0] * 3, MOUTH[1], lips, table)
+    w, h = FRAME
+    aseio.write_indexed(
+        os.path.join(folder, "warden.ase"), w, h,
+        list(zip(milliseconds(TICKS), [warden(*f) for f in HEAD])), table,
+        tags=[("idle", 0, 3, 0, 0), ("talk", 4, 7, 0, 0)],
+        slices=[("origin", [(0, 0, 0, w, h, ORIGIN)]), ("mouth", keys_of(MOUTH_AT))], layer="warden")
+    w, h = MOUTH
+    aseio.write_indexed(
+        os.path.join(folder, "warden_mouth.ase"), w, h,
+        list(zip(milliseconds(MOUTH_TICKS), [mouth(s) for s in range(3)])), table,
+        tags=[("idle", 0, 0, 0, 0), ("talk", 0, 2, 2, 0)],
+        slices=[("origin", [(0, 0, 0, w, h, MOUTH_ORIGIN)])], layer="mouth")
 
 
 if __name__ == "__main__":

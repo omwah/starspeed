@@ -20,6 +20,8 @@
 #include "games/common/supply/flipbook_scene.h"
 #include "games/common/supply/hit_boxes_json.h"
 #include "games/common/supply/mesh_content.h"
+#include "games/common/supply/pack_palette.h"
+#include "games/common/supply/sprite_ase.h"
 #include "games/common/supply/sprite_json.h"
 #include "games/common/supply/starting_goods_json.h"
 #include "games/common/supply/system_view_layout_json.h"
@@ -849,8 +851,26 @@ private:
                 return formats::decode_png(*bytes);
             });
     }
-    /// The sprite `sprites/<name>.json` with its sheet beside it; with `layers`, the sprites its
-    /// layers name (which may have none of their own).
+    /// The palette the pack's pictures share: that of the picture behind its menus, where it is a
+    /// palette picture (none otherwise).
+    std::optional<supply::game_palette> game_palette() const {
+        const auto menus = text_at("menus.json");
+        if (!menus || !*menus)
+            return std::nullopt;
+        const auto background = supply::menu_background_in(**menus);
+        if (!background || !files_.exists(background->path))
+            return std::nullopt;
+        const auto bytes = files_.read(background->path);
+        if (!bytes)
+            return std::nullopt;
+        const auto picture = formats::decode_png(*bytes);
+        if (!picture || !picture->pal)
+            return std::nullopt;
+        return supply::game_palette{*picture->pal,
+                                    "that of " + background->path + ", behind the menus"};
+    }
+    /// The sprite `sprites/<name>.json` with its sheet beside it, or else `sprites/<name>.ase`;
+    /// with `layers`, the sprites its layers name (which may have none of their own).
     core::result<std::shared_ptr<const animation::sprite_sheet>>
     read_sprite(const std::string& name, bool layers) const {
         if (!safe(name))
@@ -859,8 +879,21 @@ private:
         const auto text = text_at(path);
         if (!text)
             return std::unexpected(text.error());
-        if (!*text)
-            return core::fail(core::errc::invalid, path + ": there is no such file");
+        if (!*text) {
+            const std::string drawn = std::string(supply::sprites_folder) + name + ".ase";
+            if (!files_.exists(drawn))
+                return core::fail(core::errc::invalid,
+                                  path + ": there is no such file (nor " + drawn + ")");
+            const auto bytes = files_.read(drawn);
+            if (!bytes)
+                return core::fail(bytes.error().code, drawn + ": " + bytes.error().message);
+            const auto palette = game_palette();
+            auto sprite =
+                supply::read_aseprite_sprite(*bytes, drawn, palette ? &*palette : nullptr);
+            if (!sprite)
+                return std::unexpected(sprite.error());
+            return std::make_shared<const animation::sprite_sheet>(std::move(*sprite));
+        }
         auto sprite = supply::read_sprite(
             **text, path,
             [this](const std::string& file) -> core::result<content::image> {

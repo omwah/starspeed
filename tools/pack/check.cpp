@@ -31,6 +31,7 @@
 #include "games/common/supply/boxes_layout_json.h"
 #include "games/common/supply/cinematic_layout_json.h"
 #include "games/common/supply/picture_words.h"
+#include "games/common/supply/sprite_ase.h"
 #include "games/common/supply/sprite_json.h"
 #include "games/common/trade/item_table.h"
 #include "games/common/ui/ui.h"
@@ -185,6 +186,8 @@ private:
     std::set<std::string> frames_told_; ///< scenes whose frame outside the picture has been told
     bool reference_read_ = false;
     std::optional<std::pair<std::string, content::palette>> reference_; ///< the pack's palette
+    /// The pack's palette, as the sprites of Aseprite files are held to it.
+    std::optional<games::supply::game_palette> sprite_palette_;
     /// The game as the launcher loads it, its scripts and bundled mods with it (`loaded_game`),
     /// with the files and the mods it was loaded from.
     std::unique_ptr<vfs::vfs> game_files_;
@@ -2109,14 +2112,32 @@ private:
         }
     }
 
+    /// The sprite `sprites/<name>.ase` (an Aseprite file) read as the game reads it.
+    core::result<std::shared_ptr<const games::animation::sprite_sheet>>
+    read_drawn_sprite(const std::string& name) const {
+        const std::string path = std::string(games::supply::sprites_folder) + name + ".ase";
+        const auto bytes = files_.read(path);
+        if (!bytes)
+            return core::fail(core::errc::invalid, path + ": cannot be read");
+        auto sprite = games::supply::read_aseprite_sprite(
+            *bytes, path, sprite_palette_ ? &*sprite_palette_ : nullptr);
+        if (!sprite)
+            return std::unexpected(sprite.error());
+        return std::make_shared<const games::animation::sprite_sheet>(std::move(*sprite));
+    }
+
     /// The sprite `sprites/<name>.json` read as the game reads it, with the sprites its layers
-    /// name where `layers`.
+    /// name where `layers`; or else, as the game does, `sprites/<name>.ase`.
     core::result<std::shared_ptr<const games::animation::sprite_sheet>>
     read_sprite_file(const std::string& name, bool layers) const {
         const std::string path = std::string(games::supply::sprites_folder) + name + ".json";
         const auto text = read_text(dir_ / path);
-        if (!text)
-            return core::fail(core::errc::invalid, path + ": there is no such file");
+        if (!text) {
+            if (has(std::string(games::supply::sprites_folder) + name + ".ase"))
+                return read_drawn_sprite(name);
+            return core::fail(core::errc::invalid,
+                              path + ": there is no such file (nor sprites/" + name + ".ase)");
+        }
         auto sprite = games::supply::read_sprite(
             *text, path,
             [this](const std::string& file) -> core::result<content::image> {
@@ -2136,9 +2157,14 @@ private:
 
     /// The sprites of `sprites/`: each read as the game reads it (what is wrong is told in the
     /// reader's words, which name the file and the place), and a sprite that no speaker (a 2D scene
-    /// of kind "sprite") or layer names is a warning: the game never shows it. A pack with sprites
-    /// or a sprite speaker that does not say it needs the pack format that brought them is a fault.
+    /// of kind "sprite") or layer names is a warning: the game never shows it. An Aseprite file
+    /// (`sprites/<name>.ase`) is read too; where a JSON of the same name is there, the game reads
+    /// the JSON, and one that is not what the .ase imports to is a warning. A pack with sprites or
+    /// a sprite speaker that does not say it needs the pack format that brought them is a fault.
     void check_sprites() {
+        if (const auto* const ref = reference())
+            sprite_palette_ = games::supply::game_palette{ref->second, "that of " + ref->first +
+                                                                           ", behind the menus"};
         std::set<std::string> named;
         std::string first_sprite; // (the first file that needs the format of sprites)
         for (const auto& path : in_folder("scenes/2d", ".json")) {
@@ -2173,6 +2199,34 @@ private:
                 continue;
             }
             read.push_back(path);
+            // (An .ase beside it is what the JSON was imported from, or should be.)
+            const std::string drawn = std::string(games::supply::sprites_folder) + name + ".ase";
+            if (!has(drawn) || lfs_.contains(vfs::normalise_path(drawn)))
+                continue;
+            if (const auto ase = read_drawn_sprite(name)) {
+                if (const auto differs = games::supply::sprite_difference(**sprite, **ase);
+                    !differs.empty())
+                    add_warning(path, "(file)",
+                                "is not what " + drawn + " imports to (" + differs +
+                                    "), and the game reads this file, not the .ase: import it "
+                                    "again (starspeed-pack sprite import " +
+                                    drawn + "), or take one of the two away");
+            }
+        }
+        for (const auto& path : in_folder("sprites", ".ase")) {
+            if (lfs_.contains(vfs::normalise_path(path)))
+                continue;
+            const auto name = stem_of(path);
+            if (first_sprite.empty())
+                first_sprite = path;
+            const auto sprite = read_drawn_sprite(name);
+            if (!sprite) {
+                add_error(path, sprite.error());
+                continue;
+            }
+            // (Beside a JSON of its name the .ase is the JSON's source, which is checked above.)
+            if (!has(std::string(games::supply::sprites_folder) + name + ".json"))
+                read.push_back(path);
         }
         for (const auto& path : read)
             if (!named.contains(stem_of(path)))

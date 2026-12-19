@@ -1,6 +1,7 @@
 // starspeed-pack: checks a pack, checks its provenance ledger, writes a new one, brings a picture
 // onto a pack's palette, tells which of its pictures are not on it, and writes the picture cuts
-// its layouts use to look at, and finds (and moves) the JSON files that lie in the wrong folder.
+// its layouts use to look at, finds (and moves) the JSON files that lie in the wrong folder, and
+// writes the sprite an Aseprite file is as its JSON and sheet.
 //
 //   starspeed-pack check <dir> [--provenance <ledger.toml>] [--unused <trace>...]
 //   starspeed-pack new <dir>
@@ -9,6 +10,8 @@
 //   starspeed-pack palette <dir> [--reference <picture.png>]
 //   starspeed-pack cuts <dir> <out dir>
 //   starspeed-pack folders <dir> [--fix] [--all] [--ledger <file.toml>]...
+//   starspeed-pack sprite import <file.ase> [--out <dir>] [--palette <picture.png>]
+//                                [--ledger --licence <id>]
 #include "pack/pack_tool.h"
 
 #include <iostream>

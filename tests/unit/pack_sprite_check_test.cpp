@@ -1,6 +1,7 @@
 // What `starspeed-pack check` says of a pack's sprites (sprites/) and of a talk's speaker that is a
 // sprite (a scene of scenes/2d/ of kind "sprite"). Each is made by changing one file of the example
-// pack small-flight, whose wardens' speaker is a sprite.
+// pack small-flight, whose wardens' speaker is a sprite (its mouth an Aseprite file the game reads,
+// its body one brought in by `starspeed-pack sprite import`, which is tested here too).
 #include "pack/pack_tool.h"
 #include "temp_root.h"
 
@@ -9,6 +10,7 @@
 #include <fstream>
 #include <gtest/gtest.h>
 #include <iterator>
+#include <sstream>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -96,7 +98,7 @@ TEST(pack_sprite_check, a_frame_cut_outside_its_sheet_is_an_error_naming_the_spr
     // its layer names is still named.)
     EXPECT_NE(told(found, "scenes/2d/warden.json", "sprites/warden.json: 'frames' 7"), nullptr)
         << all_of(found);
-    EXPECT_EQ(told(found, "sprites/warden_mouth.json", "never shows it"), nullptr) << all_of(found);
+    EXPECT_EQ(told(found, "sprites/warden_mouth.ase", "never shows it"), nullptr) << all_of(found);
 }
 
 TEST(pack_sprite_check, a_speaker_whose_sprite_lacks_its_talk_tag_is_an_error) {
@@ -118,11 +120,12 @@ TEST(pack_sprite_check, an_event_outside_its_tag_and_a_layer_of_a_missing_sprite
     pack = copy_of("layer");
     change(pack / "sprites/warden.json", R"("sprite": "warden_mouth")", R"("sprite": "lips")");
     found = check_pack(pack);
-    ASSERT_NE(told(found, "sprites/warden.json", "sprites/lips.json: there is no such file"),
+    ASSERT_NE(told(found, "sprites/warden.json",
+                   "sprites/lips.json: there is no such file (nor sprites/lips.ase)"),
               nullptr)
         << all_of(found);
     // (The mouth's sprite is then named by nothing: a warning.)
-    const auto* unused = told(found, "sprites/warden_mouth.json", "the game never shows it");
+    const auto* unused = told(found, "sprites/warden_mouth.ase", "the game never shows it");
     ASSERT_NE(unused, nullptr) << all_of(found);
     EXPECT_TRUE(unused->warning);
 }
@@ -170,6 +173,13 @@ TEST(pack_sprite_check, a_next_that_names_a_mirror_passes_and_one_that_names_not
            R"("idle": {"from": 0, "to": 3, "mirror_as": "idle_w"},
     "nod": {"from": 4, "to": 5, "repeat": 1, "next": "idle_w"},)");
     auto found = check_pack(pack);
+    // (A tag the Aseprite file beside it has not is told, as a warning: the next import loses it.)
+    const auto* stale =
+        told(found, "sprites/warden.json", "it has a tag 'nod', which the .ase has not");
+    ASSERT_NE(stale, nullptr) << all_of(found);
+    EXPECT_TRUE(stale->warning);
+    fs::remove(pack / "sprites/warden.ase");
+    found = check_pack(pack);
     for (const auto& p : found)
         EXPECT_NE(p.file, "sprites/warden.json") << format(p);
     pack = copy_of("next_nothing");
@@ -180,4 +190,87 @@ TEST(pack_sprite_check, a_next_that_names_a_mirror_passes_and_one_that_names_not
                    "'next' must name a tag of 'tags' or one a 'mirror_as' makes"),
               nullptr)
         << all_of(found);
+}
+
+TEST(pack_sprite_check, an_aseprite_sprite_cut_short_or_on_another_palette_is_an_error) {
+    auto pack = copy_of("ase_cut");
+    // (The warden's mouth, sprites/warden_mouth.ase, which the game reads as it is.)
+    auto mouth = text_of(pack / "sprites/warden_mouth.ase");
+    mouth.resize(mouth.size() - 40);
+    std::ofstream(pack / "sprites/warden_mouth.ase", std::ios::binary) << mouth;
+    auto found = check_pack(pack);
+    const auto* p = told(found, "sprites/warden_mouth.ase", "is cut short");
+    ASSERT_NE(p, nullptr) << all_of(found);
+    EXPECT_FALSE(p->warning);
+    // (The sprite whose layer it is says so too, in its words.)
+    EXPECT_NE(told(found, "sprites/warden.json", "sprites/warden_mouth.ase: is cut short"), nullptr)
+        << all_of(found);
+
+    pack = copy_of("ase_palette");
+    fs::copy_file(source / "tests/fixtures/sprites/other_palette.ase", pack / "sprites/odd.ase");
+    found = check_pack(pack);
+    p = told(found, "sprites/odd.ase",
+             "its palette differs from the game's (that of pictures/title.png, behind the menus) "
+             "in entries 1-255");
+    ASSERT_NE(p, nullptr) << all_of(found);
+    EXPECT_FALSE(p->warning);
+}
+
+TEST(pack_sprite_check, a_json_that_is_not_what_the_aseprite_file_beside_it_imports_to_is_told) {
+    const auto pack = copy_of("ase_stale");
+    change(pack / "sprites/warden.json", R"("origin": [28, 71], "ticks": 50},)",
+           R"("origin": [28, 71], "ticks": 51},)");
+    const auto found = check_pack(pack);
+    const auto* p = told(found, "sprites/warden.json",
+                         "is not what sprites/warden.ase imports to (frame 0 is shown for 51 "
+                         "ticks, in the .ase 50), and the game reads this file");
+    ASSERT_NE(p, nullptr) << all_of(found);
+    EXPECT_TRUE(p->warning);
+    EXPECT_FALSE(has_errors(found)) << all_of(found);
+}
+
+TEST(pack_sprite_check, the_import_writes_the_json_and_sheet_the_example_ships_and_their_ledger) {
+    const auto pack = copy_of("import");
+    const auto shipped = text_of(pack / "sprites/warden.json");
+    fs::remove(pack / "sprites/warden.png");
+    std::ostringstream out, err;
+    const auto ase = (pack / "sprites/warden.ase").string();
+    ASSERT_EQ(run({"sprite", "import", ase, "--ledger", "--licence", "CC0-1.0"}, out, err), 0)
+        << err.str();
+    // The same JSON, byte for byte (its mouth layer and "hit" kept), and the same sheet as the
+    // ledger has.
+    EXPECT_EQ(text_of(pack / "sprites/warden.json"), shipped);
+    EXPECT_TRUE(check_provenance(pack, pack / "ASSETS.toml").empty())
+        << all_of(check_provenance(pack, pack / "ASSETS.toml"));
+    EXPECT_NE(out.str().find("wrote sprites/warden.json and sprites/warden.png: 8 frames, 2 "
+                             "tags, 1 point, from sprites/warden.ase (on the game's palette, "
+                             "that of pictures/title.png, behind the menus)"),
+              std::string::npos)
+        << out.str();
+    EXPECT_NE(out.str().find("path = \"sprites/warden.png\"\ngenerator = \"starspeed-pack sprite "
+                             "import\"\ncommand = \"starspeed-pack sprite import "
+                             "sprites/warden.ase\"\ninputs = [\"sprites/warden.ase\"]\n"),
+              std::string::npos)
+        << out.str();
+    // A layer kept from the JSON that names no sprite: told, and nothing written.
+    change(pack / "sprites/warden.json", R"("sprite": "warden_mouth")", R"("sprite": "lips")");
+    const auto before = text_of(pack / "sprites/warden.json");
+    std::ostringstream out2, err2;
+    EXPECT_EQ(run({"sprite", "import", ase}, out2, err2), 1);
+    EXPECT_NE(err2.str().find("sprites/lips.json: there is no such file (nor sprites/lips.ase)"),
+              std::string::npos)
+        << err2.str();
+    EXPECT_NE(err2.str().find("nothing is written"), std::string::npos) << err2.str();
+    EXPECT_EQ(text_of(pack / "sprites/warden.json"), before);
+    // A file the game would refuse is refused, and the ledger needs the licence.
+    std::ostringstream out3, err3;
+    EXPECT_EQ(run({"sprite", "import", (source / "tests/fixtures/sprites/rgba.ase").string(),
+                   "--out", (pack / "elsewhere").string()},
+                  out3, err3),
+              1);
+    EXPECT_NE(err3.str().find("is in full colour (RGBA)"), std::string::npos) << err3.str();
+    EXPECT_FALSE(fs::exists(pack / "elsewhere/rgba.json"));
+    std::ostringstream out4, err4;
+    EXPECT_EQ(run({"sprite", "import", ase, "--ledger"}, out4, err4), 2);
+    EXPECT_NE(err4.str().find("--ledger needs --licence"), std::string::npos) << err4.str();
 }

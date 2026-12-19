@@ -622,3 +622,43 @@ TEST_F(long_ebb_gpu_frames, small_flights_wardens_talk_shows_its_sprite_speaker_
     EXPECT_TRUE(tally.trouble.empty()) << tally.told();
     EXPECT_TRUE(c.log.differences.empty()) << c.differences();
 }
+
+TEST_F(long_ebb_gpu_frames,
+       a_speaker_read_from_an_aseprite_file_comes_out_on_the_gpu_as_in_software) {
+    // (small-flight without the warden's JSON and sheet: the game reads her body from
+    // sprites/warden.ase as the artist drew it. The pictures of the talk, made on the GPU, are held
+    // to the software executor's.)
+    const auto pack = fresh_dir("gpu_frames_ase_pack") / "small-flight";
+    std::filesystem::copy(examples + "small-flight", pack,
+                          std::filesystem::copy_options::recursive);
+    std::filesystem::remove(pack / "sprites/warden.json");
+    std::filesystem::remove(pack / "sprites/warden.png");
+    checked_run c("gpu_frames_ase_talk", pack.string());
+    check_on_gpu(c);
+    std::vector<content::image> made;
+    std::optional<games::headless_run> walk;
+    auto* const talk = play_to_the_wardens_talk(c, walk);
+    ASSERT_NE(talk, nullptr) << "the recording ends in a talk";
+    const auto* const speaker = talk->speaker_sprite();
+    ASSERT_NE(speaker, nullptr) << "the speaker's sprite is read from sprites/warden.ase";
+    EXPECT_TRUE(speaker->speaker().sheet->layers.empty()) << "an Aseprite file has no layer";
+    keep_made = &made;
+    std::set<int> frames;
+    for (int tick = 0; tick < 280; ++tick) {
+        ASSERT_TRUE(walk->tick());
+        if (tick % 14 != 0)
+            continue;
+        frames.insert(speaker->body().frame());
+        made.clear();
+        c.run.session->draw();
+        ASSERT_EQ(made.size(), 1u) << g->error;
+        const auto missing = colours_missing(made.front(), speaker_colours(*speaker));
+        EXPECT_TRUE(missing.empty()) << "tick " << tick << ": " << missing.size()
+                                     << " of the speaker's colours not drawn on the GPU";
+    }
+    keep_made = nullptr;
+    EXPECT_GT(frames.size(), 2u);
+    EXPECT_GT(tally.pictures, 15);
+    EXPECT_TRUE(tally.trouble.empty()) << tally.told();
+    EXPECT_TRUE(c.log.differences.empty()) << c.differences();
+}

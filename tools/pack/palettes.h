@@ -4,6 +4,7 @@
 // picture`, `starspeed-pack palette` and the checks.
 
 #include "content/content.h"
+#include "core/error.h"
 
 #include <filesystem>
 #include <optional>
@@ -31,6 +32,10 @@ std::vector<std::pair<int, int>> differing_entries(const content::palette& a,
 
 /// Runs as text: `216-239` or `3, 7-9`.
 std::string runs_text(const std::vector<std::pair<int, int>>& runs);
+
+/// The 256 colours the file `path` gives: those of a palette picture, or the list of
+/// `[red, green, blue]` a `.json` file holds (entry 0 first; entries it does not list are black).
+core::result<content::palette> read_palette(const std::filesystem::path& path);
 
 /// The picture the pack in `dir` shows behind its menus, as a path in the pack
 /// (`pictures/title.png`) and where that is told: the background of the page `first` names, else

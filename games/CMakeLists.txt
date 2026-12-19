@@ -104,6 +104,8 @@ add_library(starspeed_game_campaign STATIC common/campaign/subsystem.cpp ${CMAKE
     common/supply/mesh_content.cpp
     common/supply/flipbook_scene.cpp
     common/supply/sprite_json.cpp
+    common/supply/sprite_ase.cpp
+    common/supply/pack_palette.cpp
     common/supply/starting_goods_json.cpp
     common/supply/system_view_layout_json.cpp
     common/supply/boxes_layout_json.cpp

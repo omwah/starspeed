@@ -1,0 +1,9 @@
+cute_aseprite.h by Randy Gaul, the reader of Aseprite files (.ase, .aseprite) that sprites are read
+from. Source: github.com/RandyGaul/cute_headers, commit 476d688d8cdcaf1c3890a106a6421849a29ed988
+(SHA-256 of the file 7a089cd519ec07ad0a19b17a431e4d42eebf33ba29805c2a0d674e36fa4383fe).
+Licence: zlib or public domain, as one chooses (LICENSE; the notice is also at the end of the
+header). The file is unchanged.
+
+The header trusts the file it reads: engine/formats/modern/aseprite_read.cpp walks every file first,
+bounds-checked, refuses what the header cannot take safely, inflates the compressed cels itself
+(with a cap on their size) and hands the header a copy holding only plain chunks.

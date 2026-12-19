@@ -42,7 +42,7 @@ Edit a file, then run all three. Each must end as shown.
 | `rules/items.json` | the goods | [items](items.md) |
 | `layouts/*.json` | where each screen puts things | [trade](layouts-trade.md) |
 | `dialog/`, `words/`, `scenes/` | talks, scenes | [files](packs.md#what-a-packs-files-hold) |
-| `sprites/` | a talk's speaker that idles and talks (small-flight's) | [sprites](sprites.md) |
+| `sprites/` | a talk's speaker that idles and talks; Aseprite files too | [sprites](sprites.md) |
 | `menus.json`, `sequences/` | title, menus | [packs](packs.md) |
 | `fonts/*.json`, `fonts/*.png` | the letters and their measures | [fonts](drawing.md#fonts) |
 | `recordings/` | recorded input that proves each screen | [testing](testing.md) |

@@ -3,6 +3,7 @@
 #include "content/content.h"
 #include "formats/modern/png.h"
 #include "formats/modern/png_read.h"
+#include "games/common/supply/pack_palette.h"
 #include "pack/pack_tool.h"
 #include "pack/palettes.h"
 
@@ -59,30 +60,11 @@ std::string kind_words(picture_kind kind) {
 
 std::vector<std::pair<int, int>> differing_entries(const content::palette& a,
                                                    const content::palette& b) {
-    std::vector<std::pair<int, int>> runs;
-    for (int i = 0; i < 256; ++i) {
-        const auto& x = a.colors[static_cast<std::size_t>(i)];
-        const auto& y = b.colors[static_cast<std::size_t>(i)];
-        if (x.r == y.r && x.g == y.g && x.b == y.b)
-            continue;
-        if (!runs.empty() && runs.back().second == i - 1)
-            runs.back().second = i;
-        else
-            runs.emplace_back(i, i);
-    }
-    return runs;
+    return games::supply::differing_entries(a, b);
 }
 
 std::string runs_text(const std::vector<std::pair<int, int>>& runs) {
-    std::string out;
-    for (const auto& [first, last] : runs) {
-        if (!out.empty())
-            out += ", ";
-        out += std::to_string(first);
-        if (last != first)
-            out += "-" + std::to_string(last);
-    }
-    return out;
+    return games::supply::runs_text(runs);
 }
 
 namespace {
@@ -106,6 +88,8 @@ core::result<content::image> read_picture(const fs::path& path) {
         return core::fail(image.error().code, path.generic_string() + ": " + image.error().message);
     return image;
 }
+
+} // namespace
 
 /// The 256 colours the file `path` gives: those of a palette picture, or the list of
 /// `[red, green, blue]` a `.json` file holds (entry 0 first; entries it does not list are black).
@@ -145,6 +129,8 @@ core::result<content::palette> read_palette(const fs::path& path) {
                               ".json list of colours");
     return *image->pal;
 }
+
+namespace {
 
 /// A picture as float planes of premultiplied red, green, blue and alpha (0 to 1 for alpha).
 struct planes {
@@ -477,26 +463,11 @@ std::optional<menu_background> menu_background_of(const fs::path& dir) {
     std::ifstream in(dir / "menus.json", std::ios::binary);
     if (!in)
         return std::nullopt;
-    const auto menus = json::parse(in, nullptr, false);
-    if (menus.is_discarded() || !menus.is_object() || !menus.contains("pages") ||
-        !menus.at("pages").is_object())
+    const std::string text{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+    const auto found = games::supply::menu_background_in(text);
+    if (!found)
         return std::nullopt;
-    const auto& pages = menus.at("pages");
-    const auto background_of = [&](const std::string& page) -> std::optional<menu_background> {
-        const auto it = pages.find(page);
-        if (it == pages.end() || !it->is_object() || !it->contains("background") ||
-            !it->at("background").is_string() || it->at("background").get<std::string>().empty())
-            return std::nullopt;
-        return menu_background{"pictures/" + it->at("background").get<std::string>() + ".png",
-                               "menus.json: page '" + page + "' background"};
-    };
-    if (menus.contains("first") && menus.at("first").is_string())
-        if (auto first = background_of(menus.at("first").get<std::string>()))
-            return first;
-    for (const auto& [name, page] : pages.items())
-        if (auto any = background_of(name))
-            return any;
-    return std::nullopt;
+    return menu_background{found->path, found->said_by};
 }
 
 std::vector<std::string> picture_files(const fs::path& dir) {

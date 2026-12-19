@@ -302,6 +302,8 @@ they are skipped without it.
 The source of starspeed is under the MIT licence (see [LICENSE](LICENSE)). The OPL2 emulation in
 `third_party/ymfm` is ymfm by Aaron Giles, under the BSD 3-Clause licence (see `third_party/ymfm/LICENSE`).
 Lua, in `third_party/lua`, is by Lua.org, PUC-Rio, under the MIT licence (see `third_party/lua/LICENSE`). The
+reader of Aseprite files, `third_party/cute_aseprite`, is cute_aseprite.h by Randy Gaul, under the zlib licence or
+in the public domain, as one chooses (see `third_party/cute_aseprite/LICENSE`). The
 libraries the build finds or downloads (EnTT, toml++, nlohmann/json, GoogleTest, SDL3) have their own licences.
 libmt32emu, when the build has it, is under the GNU Lesser General Public License 2.1 or later and is linked as a
 shared library; a copy of the program passed on with it must come with that licence and say where its source is.

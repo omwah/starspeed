@@ -3,10 +3,12 @@
 // that talks while a node's words are said, and the talk pages drawing one through their real
 // screens: the plain page of the example pack small-flight, and a translator of a copy of
 // small-trade whose speaker is made a sprite.
+#include "formats/modern/png.h"
 #include "games/common/animation/sprite.h"
 #include "games/common/campaign/campaign.h"
 #include "games/common/screens/screens.h"
 #include "games/common/screens/sprite_draw.h"
+#include "games/common/supply/sprite_ase.h"
 #include "games/common/supply/sprite_json.h"
 #include "games/common/ui/ui.h"
 #include "games/long_ebb/tests/long_ebb_run.h"
@@ -19,6 +21,7 @@
 #include <filesystem>
 #include <fstream>
 #include <gtest/gtest.h>
+#include <iterator>
 #include <map>
 #include <memory>
 #include <string>
@@ -555,9 +558,27 @@ TEST(sprite_talk, a_translators_speaker_that_is_a_sprite_is_drawn_over_its_terra
     fs::remove_all(dir);
     fs::copy(source / "packs/examples/small-trade", dir, fs::copy_options::recursive);
     fs::create_directories(dir / "sprites");
-    for (const char* file : {"warden.json", "warden.png", "warden_mouth.json", "warden_mouth.png"})
+    for (const char* file : {"warden.json", "warden.png"})
         fs::copy_file(source / "packs/examples/small-flight/sprites" / file,
                       dir / "sprites" / file);
+    // (The mouth is brought in from its Aseprite file as its JSON and sheet, as the pack tool's
+    // import writes them: an Aseprite file must be on the pack's palette, and small-trade's is
+    // another.)
+    {
+        std::ifstream in(source / "packs/examples/small-flight/sprites/warden_mouth.ase",
+                         std::ios::binary);
+        const std::vector<std::uint8_t> bytes{std::istreambuf_iterator<char>(in),
+                                              std::istreambuf_iterator<char>()};
+        const auto mouth = supply::read_aseprite_sprite(bytes, "sprites/warden_mouth.ase", nullptr);
+        ASSERT_TRUE(mouth) << mouth.error().message;
+        std::ofstream(dir / "sprites/warden_mouth.json", std::ios::binary)
+            << supply::sprite_json_text(*mouth, "warden_mouth.png", "");
+        const auto png = formats::encode_png(supply::sheet_of(*mouth));
+        ASSERT_TRUE(png);
+        std::ofstream(dir / "sprites/warden_mouth.png", std::ios::binary)
+            .write(reinterpret_cast<const char*>(png->data()),
+                   static_cast<std::streamsize>(png->size()));
+    }
     std::ofstream(dir / "scenes/2d/wickers.json")
         << R"({"kind": "sprite", "sprite": "warden", "at": [230, 150]})";
     loaded_pack run(dir);
@@ -573,4 +594,33 @@ TEST(sprite_talk, a_translators_speaker_that_is_a_sprite_is_drawn_over_its_terra
     // (28, 71) at (230, 150) of the terrain, which is at the layout's corner (0, 0).
     EXPECT_EQ(r.get_pixel(0, 230 - 1, 150 - 71 + 30), 233);
     EXPECT_EQ(talk->speaker_sprite()->body().frame(), 4);
+}
+
+TEST(sprite_talk, a_speaker_drawn_in_an_aseprite_file_is_read_as_it_is_and_drawn) {
+    // (small-flight's warden without her JSON: the game reads sprites/warden.ase, her body as the
+    // artist drew it, without the mouth layer the JSON adds.)
+    const auto dir = test_files::temp_root() / "sprite_small_flight_ase";
+    fs::remove_all(dir);
+    fs::copy(source / "packs/examples/small-flight", dir, fs::copy_options::recursive);
+    fs::remove(dir / "sprites/warden.json");
+    fs::remove(dir / "sprites/warden.png");
+    loaded_pack run(dir);
+    ASSERT_NE(run.game, nullptr);
+    auto page = run.game->meet(3, 1);
+    auto* talk = dynamic_cast<games::screens::conversation_screen*>(page.get());
+    ASSERT_NE(talk, nullptr);
+    const auto* speaker = talk->speaker_sprite();
+    ASSERT_NE(speaker, nullptr) << "the speaker's sprite is read from sprites/warden.ase";
+    EXPECT_TRUE(speaker->speaker().sheet->layers.empty());
+    EXPECT_EQ(speaker->speaker().sheet->frames.size(), 8u);
+    render::indexed_renderer r;
+    const auto talking = tick_and_draw(*page, r, run.game->font());
+    EXPECT_TRUE(speaker->talking());
+    EXPECT_GT(std::ranges::count(talking, std::uint8_t{233}), 100) << "her face, in the frame";
+    std::vector<std::uint8_t> resting;
+    for (int t = 0; t < 700 && speaker->talking(); ++t)
+        resting = tick_and_draw(*page, r, run.game->font());
+    EXPECT_FALSE(speaker->talking());
+    EXPECT_EQ(speaker->body().tag(), speaker->speaker().sheet->tag_index("idle"));
+    EXPECT_NE(resting, talking);
 }

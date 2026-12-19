@@ -17,7 +17,8 @@ namespace starspeed::games::supply {
 /// The folder a pack's sprites are in.
 inline constexpr std::string_view sprites_folder = "sprites/";
 
-/// Gives the sprite `name` (`sprites/<name>.json`), read, or why not.
+/// Gives the sprite `name` (`sprites/<name>.json`, or else `sprites/<name>.ase`: see
+/// sprite_ase.h), read, or why not.
 using sprite_loader =
     std::function<core::result<std::shared_ptr<const animation::sprite_sheet>>(const std::string&)>;
 

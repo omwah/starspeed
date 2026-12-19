@@ -29,7 +29,7 @@ It shows one of each part a pack can give:
 | Fight numbers | `rules/fight.json`, `rules/fight_shape.json` |
 | The raiders' fight | `scripts/raiders.lua`, `rules/fight_world.json` |
 | A 3D scene with a choice | `scripts/ashgate.lua`, `scenes/3d/ashgate_hail.json` |
-| A talk's speaker that is a sprite | `scenes/2d/warden.json`, `sprites/`, `tools/sprites.py` |
+| A talk's speaker that is a sprite, drawn in Aseprite files | `scenes/2d/warden.json`, `sprites/`, `tools/sprites.py`, `tools/aseio.py` |
 | Recordings that prove it | `recordings/` |
 
 ## Try it
@@ -119,10 +119,14 @@ this pack looks for.
 - `scenes/2d/warden.json`, `sprites/`: the wardens' speaker, a sprite (see the guide's
   `docs/modding/experimental/sprites.md`). The conversation's entry in `dialog/conversations.json` names it as its
   `pan`; the talk page shows Warden Oss in its scene's frame, idle (a breath, a blink) while she is silent and talking
-  while she says a node's words. `sprites/warden.json` holds her eight frames, the tags `idle` and `talk` and the point
-  her mouth is drawn at; her mouth is a sprite of its own, `sprites/warden_mouth.json`, a layer that plays its own
-  `talk` tag while she talks and shows its shut frame while she rests. `tools/sprites.py` draws both sheets by hand on
-  the pack's palette; the JSON files are written by hand.
+  while she says a node's words. Both her sprites are Aseprite files that `tools/sprites.py` draws by hand on the
+  pack's palette. Her mouth, `sprites/warden_mouth.ase`, is read by the game as it is: three frames, the tags `idle`
+  and `talk`, and a slice `origin`; it is a layer that plays its own `talk` tag while she talks and shows its shut
+  frame while she rests. Her body, `sprites/warden.ase` (eight frames, the tags `idle` and `talk`, a slice `origin`
+  and a slice `mouth` where her mouth is drawn), is brought in by `starspeed-pack sprite import sprites/warden.ase`
+  as `sprites/warden.json` and `sprites/warden.png`, which the game reads: the import keeps the JSON's mouth layer and
+  its `hit`, written by hand, which an Aseprite file cannot hold. `starspeed-pack check` warns if the JSON is no
+  longer what the Aseprite file imports to.
 - `menus.json`, `sequences/title.json`, `pictures/`, `fonts/`: the title and its menu, the pictures and the fonts.
 - `tools/`: the scripts that made the pictures, models, fonts and `ASSETS.toml`. They use only the Python 3 standard
   library, except `tools/fonts.py`, which needs Pillow and the DejaVu fonts.
