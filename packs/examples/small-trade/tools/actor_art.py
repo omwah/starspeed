@@ -133,17 +133,17 @@ def front(back=False, step=None, mouth=0, blink=False, nod=0):
     """The captain from the front (or, with `back`, from behind). `step` is the walk's phase (0 to 5),
     none for standing; `mouth` 0 shut to 3 wide; `nod` lowers the head by that many units."""
     f = Figure()
-    lift = [0, 0]
+    rise = [0, 0]
     bob = 0
     swing = 0.0
     if step is not None:
         a = 2 * math.pi * step / 6
-        lift = [max(0, round(3 * math.sin(a))), max(0, round(-3 * math.sin(a)))]
+        rise = [max(0, round(3 * math.sin(a))), max(0, round(-3 * math.sin(a)))]
         bob = 1 if step in (1, 4) else 0
         swing = math.sin(a)
     # Legs: two columns, the lifted one shorter, its boot off the ground.
     for side, (x0, x1) in enumerate(((18, 23), (25, 30))):
-        up = lift[side]
+        up = rise[side]
         f.poly([(x0, 44 + bob), (x1 + 1, 44 + bob), (x1 + 1, 8 + up), (x0, 8 + up)], TROUSERS)
         toe = -1 if side == 0 else 1
         f.poly([(x0 - (1 if toe < 0 else 0), 9 + up), (x1 + 1 + (1 if toe > 0 else 0), 9 + up),
