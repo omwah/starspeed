@@ -108,7 +108,8 @@ int hit_effects::mark_window(const combat::strike& blow) {
         m.fy = std::clamp(500 - std::clamp(blow.direction[2] / 64, -300, 300) +
                               jitter(m.seed >> 12, 70),
                           60, 940);
-        m.size = std::min(22, 5 + 3 * counted / v.damage_per_mark);
+        m.size = static_cast<int>(
+            std::min<long long>(22, 5 + 3LL * counted / v.damage_per_mark)); // (in 64 bits)
         if (static_cast<int>(marks_.size()) >= v.most_marks)
             marks_.erase(marks_.begin());
         marks_.push_back(m);
@@ -205,7 +206,9 @@ void hit_effects::draw_window(render::renderer& r, const space3d::view_window& w
         for (int y = window.top; y <= window.bottom; ++y)
             for (int x = window.left; x <= window.right; ++x)
                 if (static_cast<int>(
-                        scatter(static_cast<unsigned>(x * 4099 + y), 7u + flash_left_) & 7) < thick)
+                        scatter(static_cast<unsigned>(x) * 4099u + static_cast<unsigned>(y),
+                                7u + flash_left_) &
+                        7) < thick)
                     draw.dot(x, y, v.flash_colour);
     }
     for (const auto& m : marks_) {
@@ -215,8 +218,10 @@ void hit_effects::draw_window(render::renderer& r, const space3d::view_window& w
                                    : 256 * std::min(over, std::max(1, v.fade_frames)) /
                                          std::max(1, v.fade_frames);
         const auto keeps = [&](int x, int y) {
-            return static_cast<int>(scatter(static_cast<unsigned>(x * 4099 + y), m.seed) & 255) >=
-                   gone;
+            return static_cast<int>(
+                       scatter(static_cast<unsigned>(x) * 4099u + static_cast<unsigned>(y),
+                               m.seed) &
+                       255) >= gone;
         };
         const int cx = window.left + w * m.fx / 1000, cy = window.top + h * m.fy / 1000;
         // The soot: a ragged disc, thinning to its edge.
