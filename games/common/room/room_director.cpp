@@ -188,6 +188,42 @@ void director::apply(int index, const kept_object& saved) {
         face(index, *saved.faces);
 }
 
+namespace {
+
+/// `text` as UTF-8 that a JSON text may hold: each byte that begins no whole character of it (a
+/// script's name may hold any bytes) as '?'.
+std::string as_utf8(const std::string& text) {
+    std::string out;
+    out.reserve(text.size());
+    for (std::size_t i = 0; i < text.size();) {
+        const auto c = static_cast<unsigned char>(text[i]);
+        const std::size_t length = c < 0x80 ? 1 : (c >> 5) == 0x6 ? 2 : (c >> 4) == 0xE ? 3
+                                               : (c >> 3) == 0x1E   ? 4
+                                                                    : 0;
+        bool whole = length > 0 && i + length <= text.size();
+        for (std::size_t k = 1; whole && k < length; ++k)
+            whole = (static_cast<unsigned char>(text[i + k]) & 0xC0) == 0x80;
+        // (Too long a form, a surrogate, or past the last character: not taken.)
+        if (whole && length > 1) {
+            std::uint32_t code = c & (0xFF >> (length + 1));
+            for (std::size_t k = 1; k < length; ++k)
+                code = (code << 6) | (static_cast<unsigned char>(text[i + k]) & 0x3F);
+            constexpr std::uint32_t least[] = {0, 0, 0x80, 0x800, 0x10000};
+            whole = code >= least[length] && code <= 0x10FFFF && (code < 0xD800 || code > 0xDFFF);
+        }
+        if (!whole) {
+            out += '?';
+            ++i;
+            continue;
+        }
+        out.append(text, i, length);
+        i += length;
+    }
+    return out;
+}
+
+} // namespace
+
 nlohmann::json kept_json(const kept_room& kept) {
     nlohmann::json out{{"tick", kept.tick}, {"random", kept.random}};
     if (!kept.entry.empty())
@@ -197,7 +233,7 @@ nlohmann::json kept_json(const kept_room& kept) {
         nlohmann::json one{{"shown", o.shown}, {"at", {o.x, o.y}}};
         if (!o.state.empty())
             one["state"] = o.state;
-        one["name"] = o.name ? nlohmann::json(*o.name) : nlohmann::json(nullptr);
+        one["name"] = o.name ? nlohmann::json(as_utf8(*o.name)) : nlohmann::json(nullptr);
         if (o.faces)
             one["facing"] = facing_name(*o.faces);
         objects[id] = std::move(one);

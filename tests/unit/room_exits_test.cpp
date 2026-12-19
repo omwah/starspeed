@@ -234,6 +234,19 @@ TEST(room_exits, a_rooms_kept_state_comes_back_as_it_was_and_the_same_numbers_fo
     EXPECT_EQ(third.d->at(*made).record.name, "Late");
 }
 
+TEST(room_exits, a_name_of_bytes_that_are_no_utf8_is_kept_as_words_that_can_be_written) {
+    // (A script's o:set_name may give any bytes; a saved game holds JSON, which must be UTF-8.)
+    room::kept_room kept;
+    kept.objects["lamp"] = {"", true, 1, 2, std::string("A\xff lamp \xc3\xa9 \xe2\x82"), {}};
+    kept.objects["door"] = {"", true, 1, 2, std::string("\xed\xa0\x80\xc0\xaf"), {}};
+    std::string text;
+    ASSERT_NO_THROW(text = room::kept_json(kept).dump());
+    const auto read = room::kept_from_json(nlohmann::json::parse(text));
+    ASSERT_TRUE(read) << read.error().message;
+    EXPECT_EQ(read->objects.at("lamp").name, "A? lamp \xc3\xa9 ??");
+    EXPECT_EQ(read->objects.at("door").name, "?????");
+}
+
 TEST(room_exits, a_saved_rooms_state_that_is_wrong_is_refused_naming_the_place) {
     const std::vector<std::pair<std::string, std::string>> cases{
         {R"([])", "it must be an object"},

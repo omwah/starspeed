@@ -407,7 +407,7 @@ ui::screen_action screen::finish(ui::screen_context& ctx) {
     // (Left for another room, by an exit or `r.go_to`: it takes this one's place. One left at
     // its first tick counts on from those before it, up to the technical ceiling.)
     if (failure_.empty() && d.going() && assets_.go) {
-        const int chain = d.tick() == 0 ? assets_.chain + 1 : 1;
+        const int chain = d.tick() == 0 ? assets_.chain + 1 : 0;
         std::string why;
         if (chain > ceilings::goes_at_once)
             why = std::to_string(ceilings::goes_at_once) +
