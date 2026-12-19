@@ -99,7 +99,14 @@ json write_save(const entt::registry& registry, const component_serializers& ser
 core::result<save_header> read_save(const json& document, const component_serializers& serializers,
                                     entt::registry& registry);
 
-/// Text convenience wrappers.
+/// The technical ceiling of the objects and lists inside each other in a saved game's text: a
+/// deeper one is refused as it is read, before it is parsed (what reads and writes JSON goes into
+/// each level in turn, and a text of millions would run out of the stack). A saved game the
+/// program writes goes a few tens deep at the most.
+constexpr int most_nesting = 256;
+
+/// Text convenience wrappers. `parse_text` refuses a text whose objects and lists go deeper than
+/// `most_nesting`, naming the ceiling.
 std::string to_text(const json& document);
 core::result<json> parse_text(std::string_view text);
 

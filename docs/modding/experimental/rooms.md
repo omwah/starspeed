@@ -251,7 +251,7 @@ and gives them their handlers, and returns (it may wait first, for a short openi
 | `o:wait_tag()` | waits until the tag it plays now ends (or another is played over it): a tag that plays for ever is waited on for ever |
 | `o:show()`, `o:hide()`, `o:shown()` | a hidden object is drawn as nothing and not pointed at |
 | `o:place(x, y)`, `o:at()` | puts it at a place (whole units; an actor that walks stops there); gives its place (an actor's, as it walks: the nearest whole unit) |
-| `o:set_name(words)`, `o:name()` | the words a pointer over it shows; `nil`: none, and it is not pointed at |
+| `o:set_name(words)`, `o:name()` | the words a pointer over it shows (UTF-8 text; bytes that are no UTF-8 raise an error); `nil`: none, and it is not pointed at |
 | `o.id` | its id |
 
 The handlers are functions the script puts on a handle:
@@ -275,7 +275,7 @@ else.
 | `r.leave()` | leaves the room at the end of this tick (its `on_leave` runs); the thread that asks goes no further |
 | `r.go_to(name, opts)` | leaves the room at the end of this tick for another, which takes its place: see [entries and exits](#entries-and-exits) |
 | `r.entry()`, `r.loaded()` | the entry the room was entered by (`nil`: none), and whether it was entered by a saved game's load ([saving](#saving-in-a-room)) |
-| `r.var(name)`, `r.set_var(name, n)` | a variable of the room's own: the game's variable `room.<room>.<name>` (`name` as `id`s are named; 0 where none is set), a whole number from -2147483647 to 2147483647, saved with the game and read by a conversation's conditions as any of its variables; with no game in hand both raise an error |
+| `r.var(name)`, `r.set_var(name, n)` | a variable of the room's own: the game's variable `room.<room>.<name>` (`name` as `id`s are named; 0 where none is set), a whole number from -2147483647 to 2147483647, saved with the game and read by a conversation's conditions as any of its variables; with no game in hand both raise an error. `entered` (how many times the game has entered the room, which seeds its numbers) is the program's: `r.var` reads it, and `r.set_var` (or a talk's `room_state:entered=...`) setting it raises an error |
 | `r.random(n)` | a whole number from 0 to `n - 1` (`n` from 1 to 32767), from the room's own numbers |
 | `r.space()` | the room's space, across and down |
 
@@ -566,7 +566,7 @@ room, or on its own page over it), so that a graph needs no script to move the r
 
 | Action | What it does |
 |---|---|
-| `room_state:<name>=<n>` | sets the room's variable `name` (the game's `room.<room>.<name>`, which `r.var` reads) to the whole number `n` |
+| `room_state:<name>=<n>` | sets the room's variable `name` (the game's `room.<room>.<name>`, which `r.var` reads) to the whole number `n`; not `entered`, which the program keeps (refused, and by the check) |
 | `room_state:state:<object>:<state>` | puts the object in a state |
 | `room_state:show:<object>`, `room_state:hide:<object>` | shows it, hides it |
 | `room_state:place:<object>:<x>,<y>` | puts it at a place (an actor that walks stops there) |
@@ -632,9 +632,24 @@ names a room inside a checkpoint:
 The checkpoint is the one the game resumes at under the room: `chart`, `system_page`, `system_view` or `cockpit`, made
 at the system the ship is at. There, the save key (Alt with the guided missile's key, G) opens the save dialog over a
 room **at rest**: entered, no handler that blocks running (the room's function, an `on_click`), no choice up, no talk
-and no trade page up. Pressed while a handler blocks, the save is held, and the dialog opens as the room comes to rest,
-so that the player never loses a save. The load key (Alt with L) opens the load dialog there as anywhere. Nothing is
-saved from a page over a room (the trade page, a talk on its own page), and a 3D scene is still never saved.
+and no trade page up, and the player's actor not on its way to something it is to act on. Pressed while the room is
+not at rest, the save is held, and the dialog opens as the room comes to rest. A held save is let go, and nothing
+saved, where the room is left before it comes to rest (by the leave key, an exit or its script) or the load key is
+pressed meanwhile: press the save key again where the game may be saved. The load key (Alt with L) opens the load
+dialog there as anywhere. Nothing is saved from a page over a room (the trade page, a talk on its own page), and a 3D
+scene is still never saved.
+
+**Nothing pending is left behind.** A save in a room resumes at its checkpoint, made with the system the ship is at
+alone: it could not bring back what is under way. So a room is not saved in, and the save key says why over the room
+in the game's own words (its `rules/saving.json` `refusal`, else its line for a place it may not be saved at), for
+three seconds:
+
+- while a journey is under way (the drive, a meeting on the way, a fleet's warning), as the chart is not;
+- while the cockpit under it holds a fight, a fleet that may fight (one near, closing or met), or the drive's rush, as
+  the cockpit is not;
+- in a room entered from a talk between ships met on a journey (and the rooms gone on to from it), as that talk is not.
+
+A save made and loaded there would come back without the fight or the meeting: it is refused instead.
 
 The saved game's `resume` names the checkpoint, and holds the room: its name, the arguments it was entered with, and its
 state:
@@ -643,6 +658,11 @@ state:
   entered by;
 - each object's state, whether it shows, its place, the words a pointer over it shows, and an actor's facing (an actor
   that walks is kept where it stands, in whole units: its walk is not kept).
+
+Every text it keeps is judged on saving as on loading, so a save made is one that loads: the names of the room, its
+entry, its objects and their states are names (as `id`s are named), an object's name is UTF-8 text of 1 to 4000
+letters (`o:set_name` refuses bytes that are no UTF-8), and the arguments are a script's table of plain values (UTF-8
+words), 64 tables deep at the most; what a load would refuse refuses the save, naming it.
 
 Words said, captions, sounds, a choice up and the threads are not kept. Loaded, the game resumes at the checkpoint with
 the room entered over it again: its objects are made as its set file has them, then stand as they were kept (an object
@@ -768,9 +788,11 @@ its numbers' range; each is said as such where it is met:
 | entries of a room's set file | 256 |
 | rooms gone through one after another, each left for the next at its first tick (`r.go_to`, an exit) | 16: the room past it is left, not gone on from |
 | what a saved game keeps of a room (its name, arguments and state, as JSON) | 1 MiB: past it the save is refused |
+| a saved room's tick | 9223372036854775807 |
 | tables inside tables in the arguments a saved game keeps of a room | 64 deep |
 | a room's variable (`r.set_var`, `room_state:<name>=<n>`) | -2147483647 to 2147483647 |
-| the walk's playings of one room (its entries, its objects and the branches of their choices) | 1024 |
+| the walk's playings of one room (its entries, its objects and the branches of their choices) | 1024: no more branches are kept to play than that leaves |
+| the objects and lists inside each other in a saved game's text | 256 (see [saves](saves.md#the-saved-game-of-a-game-of-its-own)) |
 | the walk's ticks of one playing of a room | 36,000 (`--walk-ticks` sets another) |
 | a scale | 400 percent |
 | the ticks of one wait or one caption | 2147483647 |

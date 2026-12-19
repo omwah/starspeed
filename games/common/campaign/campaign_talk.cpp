@@ -343,9 +343,13 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind, b
     talks_part().scenes_over.clear();
     auto talk = std::make_unique<screens::conversation_screen>(
         it->second, bin->second, world_.get<variables>(player).values, name,
-        told([this, species, sync](const std::string& action,
-                                   std::map<std::string, std::int64_t>& vars) {
-            return talk_action(species, action, vars, sync);
+        told([this, species, sync, between_ships](const std::string& action,
+                                                  std::map<std::string, std::int64_t>& vars) {
+            // (A room its action enters is never saved in where the talk is between ships.)
+            const bool before = std::exchange(talk_between_ships_, between_ships);
+            auto made = talk_action(species, action, vars, sync);
+            talk_between_ships_ = before;
+            return made;
         }));
     talk->draw_from(rng_);
     if (const auto metrics = default_page_metrics()) {
@@ -640,7 +644,8 @@ std::unique_ptr<ui::screen> campaign::follow_up_screen(int species,
             return nullptr;
         }
         std::string why;
-        if (auto room = make_room(room_name, std::string(), why, {entry, 0, nullptr}))
+        if (auto room =
+                make_room(room_name, std::string(), why, {entry, 0, nullptr, talk_between_ships_}))
             return room;
         std::fprintf(stderr, "a conversation's room '%s' is not entered: %s\n", room_name.c_str(),
                      why.c_str());

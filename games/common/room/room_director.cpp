@@ -188,42 +188,6 @@ void director::apply(int index, const kept_object& saved) {
         face(index, *saved.faces);
 }
 
-namespace {
-
-/// `text` as UTF-8 that a JSON text may hold: each byte that begins no whole character of it (a
-/// script's name may hold any bytes) as '?'.
-std::string as_utf8(const std::string& text) {
-    std::string out;
-    out.reserve(text.size());
-    for (std::size_t i = 0; i < text.size();) {
-        const auto c = static_cast<unsigned char>(text[i]);
-        const std::size_t length = c < 0x80 ? 1 : (c >> 5) == 0x6 ? 2 : (c >> 4) == 0xE ? 3
-                                               : (c >> 3) == 0x1E   ? 4
-                                                                    : 0;
-        bool whole = length > 0 && i + length <= text.size();
-        for (std::size_t k = 1; whole && k < length; ++k)
-            whole = (static_cast<unsigned char>(text[i + k]) & 0xC0) == 0x80;
-        // (Too long a form, a surrogate, or past the last character: not taken.)
-        if (whole && length > 1) {
-            std::uint32_t code = c & (0xFF >> (length + 1));
-            for (std::size_t k = 1; k < length; ++k)
-                code = (code << 6) | (static_cast<unsigned char>(text[i + k]) & 0x3F);
-            constexpr std::uint32_t least[] = {0, 0, 0x80, 0x800, 0x10000};
-            whole = code >= least[length] && code <= 0x10FFFF && (code < 0xD800 || code > 0xDFFF);
-        }
-        if (!whole) {
-            out += '?';
-            ++i;
-            continue;
-        }
-        out.append(text, i, length);
-        i += length;
-    }
-    return out;
-}
-
-} // namespace
-
 nlohmann::json kept_json(const kept_room& kept) {
     nlohmann::json out{{"tick", kept.tick}, {"random", kept.random}};
     if (!kept.entry.empty())
@@ -233,7 +197,13 @@ nlohmann::json kept_json(const kept_room& kept) {
         nlohmann::json one{{"shown", o.shown}, {"at", {o.x, o.y}}};
         if (!o.state.empty())
             one["state"] = o.state;
-        one["name"] = o.name ? nlohmann::json(as_utf8(*o.name)) : nlohmann::json(nullptr);
+        // (A name that is not UTF-8, which no script can give, cannot be written as JSON: it is
+        // written empty, which a load refuses, and so a save made with it is refused, judged as
+        // a load judges it.)
+        if (!o.name)
+            one["name"] = nullptr;
+        else
+            one["name"] = utf8_text(*o.name) ? *o.name : std::string();
         if (o.faces)
             one["facing"] = facing_name(*o.faces);
         objects[id] = std::move(one);
@@ -257,8 +227,9 @@ core::result<kept_room> kept_from_json(const nlohmann::json& in) {
         if (key != "tick" && key != "random" && key != "entry" && key != "objects")
             return bad("there is nothing called '" + key.substr(0, 32) + "'");
     kept_room out;
-    if (!in.contains("tick") || !whole(in.at("tick"), 0, ceilings::ticks))
-        return bad("'tick' must be a whole number from 0 to " + std::to_string(ceilings::ticks));
+    constexpr long long most_tick = std::numeric_limits<std::int64_t>::max();
+    if (!in.contains("tick") || !whole(in.at("tick"), 0, most_tick))
+        return bad("'tick' must be a whole number from 0 to " + std::to_string(most_tick));
     out.tick = in.at("tick").get<std::int64_t>();
     if (!in.contains("random") || !whole(in.at("random"), 0, 0xFFFFFFFFLL))
         return bad("'random' must be a whole number from 0 to 4294967295");
@@ -303,7 +274,8 @@ core::result<kept_room> kept_from_json(const nlohmann::json& in) {
         k.y = (*at)[1].get<int>();
         if (const auto n = one.find("name"); n != one.end() && !n->is_null()) {
             if (!n->is_string() || n->get<std::string>().empty() ||
-                !letters_within(n->get<std::string>(), ceilings::letters))
+                !letters_within(n->get<std::string>(), ceilings::letters) ||
+                !utf8_text(n->get<std::string>()))
                 return bad(where + ".name must be words of 1 to " + text_ceiling() + ", or null");
             k.name = n->get<std::string>();
         }

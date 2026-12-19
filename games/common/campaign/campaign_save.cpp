@@ -38,6 +38,10 @@ core::result<saved_room> read_saved_room(const nlohmann::json& in) {
     };
     if (!in.is_object())
         return bad("it must be an object of \"name\", \"args\" and \"state\"");
+    // (Its depth first: what is too deep is not written out to be measured.)
+    if (depth_of(in, room::ceilings::saved_depth + 2) > room::ceilings::saved_depth + 2)
+        return bad("its tables go more than " + std::to_string(room::ceilings::saved_depth) +
+                   " deep (a technical ceiling)");
     if (in.dump().size() > room::ceilings::saved_bytes)
         return bad("it comes to more than " + std::to_string(room::ceilings::saved_bytes >> 20) +
                    " MiB (a technical ceiling of a room in a saved game)");
@@ -145,12 +149,11 @@ core::result<void> campaign::save_from(std::string_view screen, const hooks::scr
                 pending_resume_.reset();
                 return fail(errc::invalid, "the room saved in is not known");
             }
-            if (room->dump().size() > room::ceilings::saved_bytes) {
+            // (Judged as a load judges it: what a load would refuse is not saved.)
+            if (auto judged = read_saved_room(*room); !judged) {
                 pending_resume_.reset();
                 return fail(errc::invalid,
-                            "the room's state comes to more than " +
-                                std::to_string(room::ceilings::saved_bytes >> 20) +
-                                " MiB (a technical ceiling of a room in a saved game)");
+                            "the room cannot be saved: " + judged.error().message);
             }
             pending_resume_->room = *room;
         }

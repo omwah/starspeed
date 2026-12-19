@@ -2,6 +2,7 @@
 // `--ending` says why the ending cannot be made.
 #include "temp_root.h"
 
+#include <chrono>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -467,6 +468,31 @@ TEST(pack_walk, a_room_is_tried_alone_with_its_entry_clicks_and_answers) {
                               "--room a --scene3d b", "--room a --log", "--room a --clicks x",
                               "--room a --clicks \"1,2;3\""})
         EXPECT_EQ(launch(source / "packs/examples/small-trade", wrong, said), 2) << wrong;
+}
+
+
+TEST(pack_walk, a_room_of_a_thousand_choices_one_after_another_keeps_its_branches_to_the_ceiling) {
+    // (Each playing meets a thousand choices of two answers: a branch for each other answer of
+    // each would be a list of hundreds of thousands, each up to a thousand answers long. The walk
+    // keeps no more branches than it can play under its ceiling of playings.)
+    const auto pack = copy_of_small_trade("room_choices");
+    auto script = text_of(pack / "scripts/wheel.lua");
+    const std::string ledger = "  function ledger:on_click()\n";
+    const auto at = script.find(ledger);
+    ASSERT_NE(at, std::string::npos);
+    script.insert(at + ledger.size(),
+                  "    for i = 1, 1000 do r.choice({ by = captain, words = \"Q\", default = 1, "
+                  "answers = { \"a\", \"b\" } }) end\n");
+    write(pack / "scripts/wheel.lua", script);
+    std::string said;
+    const auto began = std::chrono::steady_clock::now();
+    EXPECT_EQ(launch(pack, "--walk", said), 0) << said;
+    const auto took = std::chrono::steady_clock::now() - began;
+    EXPECT_NE(line_with(said, "walk: room (store_room)")
+                  .find("stopped at the walk's technical ceiling of 1024 playings"),
+              std::string::npos)
+        << said;
+    EXPECT_LT(std::chrono::duration_cast<std::chrono::seconds>(took).count(), 600);
 }
 
 #endif

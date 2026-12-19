@@ -52,7 +52,7 @@ constexpr int entries = 256; ///< entries of a room (its set file's)
 constexpr std::size_t saved_bytes = 1u << 20;
 /// Tables inside tables in the arguments a saved game keeps of a room (as a script's tables go).
 constexpr int saved_depth = 64;
-/// Rooms gone to one after another (`r.go`, an exit), each from the first tick of the one
+/// Rooms gone to one after another (`r.go_to`, an exit), each from the first tick of the one
 /// before, before the next is refused: a room that goes on at once is not gone through for ever
 /// with no tick the player could leave in.
 constexpr int goes_at_once = 16;
@@ -180,6 +180,10 @@ bool room_name(std::string_view name);
 /// Whether `text` is at most `most` letters (of UTF-8: the bytes that begin a character) and at
 /// most four bytes a letter of them (`4 * most` bytes all told), as UTF-8 never takes more.
 bool letters_within(std::string_view text, int most);
+
+/// Whether `text` is UTF-8: each character whole, in its shortest form, no surrogate, at most
+/// U+10FFFF (what a saved game, which is JSON, can hold).
+bool utf8_text(std::string_view text);
 
 /// How the ceiling of a text is said: "4000 letters (and 16000 bytes)".
 std::string text_ceiling();

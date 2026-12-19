@@ -32,6 +32,11 @@ struct room_state_action {
 /// conversation's effects keep).
 inline constexpr std::int64_t room_variable_most = 2147483647;
 
+/// Whether `name` is a room variable the program keeps itself (`entered`: how many times the
+/// room has been entered, which seeds its numbers): a script or a talk reads it, and may not set
+/// it.
+bool reserved_room_variable(std::string_view name);
+
 /// Reads what follows `room_state:`: `<variable>=<whole number>`, `state:<object>:<state>`,
 /// `show:<object>`, `hide:<object>`, `place:<object>:<x>,<y>`, `walk:<actor>:<x>,<y>`,
 /// `walk:<actor>:<object>` or `face:<actor>:<way>`. Why not, where it is none of them.

@@ -113,6 +113,29 @@ std::string to_text(const json& document) {
 }
 
 core::result<json> parse_text(std::string_view text) {
+    // (How deep its objects and lists go, counted on the text, strings left out, before it is
+    // parsed.)
+    int depth = 0;
+    bool in_string = false, escaped = false;
+    for (const char c : text) {
+        if (in_string) {
+            if (escaped)
+                escaped = false;
+            else if (c == '\\')
+                escaped = true;
+            else if (c == '"')
+                in_string = false;
+            continue;
+        }
+        if (c == '"')
+            in_string = true;
+        else if ((c == '{' || c == '[') && ++depth > most_nesting)
+            return fail(errc::bad_format, "save: its objects and lists go more than " +
+                                              std::to_string(most_nesting) +
+                                              " deep inside each other (a technical ceiling)");
+        else if ((c == '}' || c == ']') && depth > 0)
+            --depth;
+    }
     auto doc = json::parse(text, nullptr, false);
     if (doc.is_discarded())
         return fail(errc::bad_format, "save: the file is not valid JSON");

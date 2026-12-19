@@ -57,6 +57,9 @@ this saved game is not of this game's description:
 A saved game with no description is refused by a game that has one, and a saved game with one by a game that has none.
 Nothing is truncated or padded to make a saved game fit.
 
+A saved game's text whose objects and lists go more than 256 deep inside each other (a technical ceiling; the
+program's own saved games go a few tens deep) is refused as it is read, before it is parsed, naming the ceiling.
+
 ## What is still a fixed size
 
 A game of the original layout keeps the original's blocks of bytes (the `.SAV` form and the lists above). A game with
@@ -143,6 +146,10 @@ refused when it starts, naming the file and the screen. Only the pack's own file
   and each object's state, whether it shows, its place, its name and an actor's facing), at most 1 MiB. `room` is no
   checkpoint (naming it in `checkpoints` is refused), and a `resume` with a `room` that the game's file does not name
   inside its checkpoint, or that is wrong in any key, refuses the load, naming the place.
+  A room is not saved in where its checkpoint could not bring back what is pending (a journey under way, a cockpit
+  that holds a fight or a fleet that may fight, or the drive's rush, a room entered from a talk between ships): the
+  save key says the game's `refusal` over the room instead, as the chart and the cockpit refuse a save then, so that a
+  save and a load in a room is no way out of a fight or a meeting.
 * A screen or a module saves with `campaign::save_from(screen, args, file)`. It refuses a screen that is neither a
   checkpoint nor inside one, naming it, and writes nothing. Otherwise the saved game holds a `resume` object (the
   checkpoint's name, and the `numbers`, `texts` and `system` the checkpoint is made with, a system by its place in

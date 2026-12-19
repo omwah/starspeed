@@ -96,6 +96,9 @@ struct room_entering {
     std::string entry;
     int chain = 0;
     std::shared_ptr<const room::kept_room> kept;
+    /// Entered where a save would leave something behind that a load could not bring back (a
+    /// talk between ships met on a journey): the room is never saved in.
+    bool unsaved = false;
 };
 
 /// Lightspeed (1990) as a game pack: its data, loaded from the player's own files, and the
@@ -495,7 +498,7 @@ public:
     /// (`room`), where the game names it inside a checkpoint and one room is up.)
     bool may_save_on(std::string_view screen) const {
         if (screen == "room")
-            return *rooms_open_ == 1 && data().saving.allows(screen);
+            return room_save_refusal().empty();
         return *rooms_open_ == 0 && data().saving.allows(screen);
     }
     /// Saves the game to `file` from the screen or page named `screen`. Where saving is not allowed
@@ -503,6 +506,12 @@ public:
     /// is inside (made with `args`, which are those the checkpoint is made with: the system it
     /// shows and the like); what is only on a page, such as an offer on a table, is not in it. A
     /// game that declares no places saves as `save_to` does.
+    /// Why the room shown may not be saved in now (empty: it may): the game names no room inside a
+    /// checkpoint, no one room is up, or what the checkpoint is made with would leave something
+    /// behind that is pending or under way: a journey (a meeting, a warning, the drive), a fight,
+    /// a fleet near the cockpit, or a room entered from a talk between ships. In the game's own
+    /// words for a place it may not be saved at.
+    std::string room_save_refusal() const;
     /// Saved from a room (`room`), `room` is what it keeps (its name, arguments and state).
     core::result<void> save_from(std::string_view screen, const hooks::screen_args& args,
                                  const std::filesystem::path& file,
@@ -1187,7 +1196,10 @@ private:
     struct room_shown {
         room::director* room = nullptr;
         std::string name;
+        bool unsaved = false; ///< entered where it is never saved in (see `room_entering`)
     };
+    /// A talk between ships runs its actions (a room entered from it is never saved in).
+    bool talk_between_ships_ = false;
     std::shared_ptr<room_shown> room_shown_ = std::make_shared<room_shown>();
     /// The deals the trade pages have made all told (a room counts those of a page over it).
     std::uint64_t deals_made_ = 0;

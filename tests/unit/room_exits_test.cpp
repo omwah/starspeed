@@ -15,6 +15,7 @@
 #include "games/common/sequence/sequence.h"
 #include "games/common/sequence/sequence_screen.h"
 #include "games/common/supply/sprite_json.h"
+#include "save/save.h"
 #include "games/long_ebb/tests/long_ebb_run.h"
 #include "input/recording.h"
 #include "temp_root.h"
@@ -234,17 +235,83 @@ TEST(room_exits, a_rooms_kept_state_comes_back_as_it_was_and_the_same_numbers_fo
     EXPECT_EQ(third.d->at(*made).record.name, "Late");
 }
 
-TEST(room_exits, a_name_of_bytes_that_are_no_utf8_is_kept_as_words_that_can_be_written) {
-    // (A script's o:set_name may give any bytes; a saved game holds JSON, which must be UTF-8.)
+TEST(room_exits, every_text_a_room_keeps_is_saved_and_read_back_by_one_rule) {
+    // (What a saved game keeps of a room is judged on saving as on loading: what can be written
+    // reads back as it was, and what a load would refuse is not saved.)
+    std::string longest;
+    for (int i = 0; i < room::ceilings::letters; ++i)
+        longest += "\xf0\x9f\x98\x80"; // (four bytes a letter: 16000 bytes)
     room::kept_room kept;
-    kept.objects["lamp"] = {"", true, 1, 2, std::string("A\xff lamp \xc3\xa9 \xe2\x82"), {}};
-    kept.objects["door"] = {"", true, 1, 2, std::string("\xed\xa0\x80\xc0\xaf"), {}};
-    std::string text;
-    ASSERT_NO_THROW(text = room::kept_json(kept).dump());
-    const auto read = room::kept_from_json(nlohmann::json::parse(text));
+    kept.tick = 3;
+    kept.entry = "abcdefghijklmnopqrstuvwx"; // (24 letters, a name's most)
+    kept.objects["lamp"] = {"abcdefghijklmnopqrstuvwx", true, 1, 2, longest, {}};
+    kept.objects["door"] = {"", false, -65536, 65536, std::string("\xc3\xa9 d\xe2\x82\xac"),
+                            room::facing::nw};
+    const nlohmann::json args{{"words", longest}, {"more", {"\xe2\x82\xac", 1, true}}};
+    const nlohmann::json saved{{"name", "abcdefghijklmnopqrstuvwx"},
+                               {"args", args},
+                               {"state", room::kept_json(kept)}};
+    const auto read = common::read_saved_room(nlohmann::json::parse(saved.dump()));
     ASSERT_TRUE(read) << read.error().message;
-    EXPECT_EQ(read->objects.at("lamp").name, "A? lamp \xc3\xa9 ??");
-    EXPECT_EQ(read->objects.at("door").name, "?????");
+    EXPECT_EQ(read->name, "abcdefghijklmnopqrstuvwx");
+    EXPECT_EQ(nlohmann::json::parse(read->args), args);
+    EXPECT_EQ(read->state->entry, kept.entry);
+    EXPECT_EQ(read->state->objects.at("lamp").name, longest);
+    EXPECT_EQ(read->state->objects.at("lamp").state, "abcdefghijklmnopqrstuvwx");
+    EXPECT_EQ(read->state->objects.at("door").name, kept.objects["door"].name);
+    // A name of bytes that are no UTF-8 (which o:set_name refuses) cannot be written as JSON: it
+    // is written so that reading it refuses it, and so the save is refused, not the load.
+    for (const std::string& hostile :
+         {std::string(16000, '\x80'), std::string("A\xff lamp"), std::string("\xed\xa0\x80"),
+          std::string("\xc0\xaf"), std::string("\xf4\x90\x80\x80"), std::string("\xe2\x82")}) {
+        EXPECT_FALSE(room::utf8_text(hostile));
+        room::kept_room bad;
+        bad.objects["lamp"] = {"", true, 1, 2, hostile, {}};
+        std::string text;
+        ASSERT_NO_THROW(text = room::kept_json(bad).dump());
+        EXPECT_FALSE(room::kept_from_json(nlohmann::json::parse(text)));
+        const nlohmann::json whole{{"name", "a"}, {"state", room::kept_json(bad)}};
+        EXPECT_FALSE(common::read_saved_room(whole));
+    }
+    // A name one letter too long, as o:set_name refuses it.
+    room::kept_room over;
+    over.objects["lamp"] = {"", true, 1, 2, longest + "x", {}};
+    EXPECT_FALSE(room::kept_from_json(room::kept_json(over)));
+    // A saved tick past what 32 bits hold: a room played for more than a year of ticks.
+    for (const long long tick : {2147483648LL, 9223372036854775807LL}) {
+        auto j = room::kept_json(kept);
+        j["tick"] = tick;
+        const auto t = room::kept_from_json(j);
+        ASSERT_TRUE(t) << tick << ": " << t.error().message;
+        EXPECT_EQ(t->tick, tick);
+    }
+    auto past = room::kept_json(kept);
+    past["tick"] = 9223372036854775808ULL;
+    EXPECT_FALSE(room::kept_from_json(past));
+}
+
+TEST(room_exits, a_saved_game_too_deep_is_refused_as_it_is_read_and_never_breaks_the_program) {
+    const auto deep = [](int n) { return std::string(n, '[') + std::string(n, ']'); };
+    EXPECT_TRUE(save::parse_text("{\"a\": " + deep(save::most_nesting - 1) + "}"));
+    for (const int n : {save::most_nesting, 100000, 2000000}) {
+        const auto read = save::parse_text("{\"a\": " + deep(n) + "}");
+        ASSERT_FALSE(read) << n;
+        EXPECT_NE(read.error().message.find("256 deep"), std::string::npos)
+            << read.error().message;
+    }
+    // (Brackets in words are no depth.)
+    EXPECT_TRUE(save::parse_text("{\"a\": \"" + std::string(5000, '[') + "\\\"[\"}"));
+    // A saved room's depth is judged before it is written out to be measured.
+    for (const char* key : {"args", "zzz"}) {
+        const auto doc = nlohmann::json::parse(
+            std::string(R"({"name": "a", "state": {"tick": 0, "random": 1, "objects": {}}, ")") +
+                key + "\": " + deep(200000) + "}",
+            nullptr, false);
+        ASSERT_FALSE(doc.is_discarded());
+        const auto read = common::read_saved_room(doc);
+        ASSERT_FALSE(read) << key;
+        EXPECT_NE(read.error().message.find("deep"), std::string::npos) << read.error().message;
+    }
 }
 
 TEST(room_exits, a_saved_rooms_state_that_is_wrong_is_refused_naming_the_place) {
@@ -816,5 +883,241 @@ TEST(room_exits, the_keys_of_the_settings_have_a_page_of_the_rooms_only_in_a_gam
         ASSERT_GE(keys->items().size(), 5u) << "four actions and Restore defaults";
         EXPECT_NE(keys->items()[0].label.find("Next thing"), std::string::npos)
             << keys->items()[0].label;
+    }
+}
+
+TEST(room_exits, a_name_a_script_gives_is_utf8_and_comes_back_whole_through_a_save_and_a_load) {
+    // Dobb's name, set by the script as the store room is entered: bytes that are no UTF-8 are
+    // refused by o:set_name (the room goes on; pcall), and the longest name there is is saved
+    // with the room and comes back after the load whole.
+    const auto pack = copy_of("names");
+    replace_in(pack / "scripts/wheel.lua", "  local captain = r.player()\n",
+               "  local captain = r.player()\n"
+               "  local refused = not pcall(function() keeper:set_name(string.rep(\"\\128\", 16000)) "
+               "end)\n"
+               "  if ss.game.playing() and refused then r.set_var(\"refused\", 1) end\n"
+               "  keeper:set_name(string.rep(\"\\240\\159\\152\\128\", 4000))\n");
+    store_run w("names", pack, "store.input");
+    ASSERT_TRUE(w.walk);
+    ASSERT_EQ(w.walk->screen_name(), "room.store_room");
+    auto* const store = w.room();
+    ASSERT_NE(store, nullptr);
+    EXPECT_TRUE(store->room().restored()) << "the recording loaded the game saved in the room";
+    EXPECT_EQ(w.variable("room.store_room.refused"), 1);
+    std::string longest;
+    for (int i = 0; i < room::ceilings::letters; ++i)
+        longest += "\xf0\x9f\x98\x80";
+    EXPECT_EQ(store->room().at(store->room().find("keeper")).record.name, longest);
+    const auto saved = nlohmann::json::parse(text_of(w.saves / "room.json"));
+    EXPECT_EQ(saved["resume"]["room"]["state"]["objects"]["keeper"]["name"], longest);
+}
+
+TEST(room_exits, a_saved_game_whose_room_goes_too_deep_is_refused_by_the_load) {
+    store_run w("deep", example, "store.input");
+    ASSERT_TRUE(w.walk);
+    const auto good = nlohmann::json::parse(text_of(w.saves / "room.json"));
+    const auto before = w.run.game->state_hash();
+    for (const std::string where : {"args", "state", "top"}) {
+        auto doc = good;
+        const std::string marker = "@@DEEP@@";
+        if (where == "args")
+            doc["resume"]["room"]["args"] = marker;
+        else if (where == "state")
+            doc["resume"]["room"]["state"]["zz"] = marker;
+        else
+            doc["zzz"] = marker;
+        auto text = doc.dump();
+        const auto at = text.find("\"" + marker + "\"");
+        ASSERT_NE(at, std::string::npos);
+        text.replace(at, marker.size() + 2, std::string(200000, '[') + std::string(200000, ']'));
+        std::ofstream(w.saves / "deep.json", std::ios::binary) << text;
+        const auto loaded = w.run.game->load_saved_game(w.saves / "deep.json");
+        ASSERT_FALSE(loaded) << where;
+        EXPECT_NE(loaded.error().message.find("256 deep"), std::string::npos)
+            << loaded.error().message;
+        EXPECT_EQ(w.run.game->state_hash(), before);
+    }
+}
+
+TEST(room_exits, a_held_save_is_let_go_as_the_room_is_left_and_by_the_load_key) {
+    {
+        store_run w("held_left", example, "store.input", 500);
+        ASSERT_TRUE(w.walk);
+        ASSERT_TRUE(w.to_rest());
+        auto* const store = w.room();
+        w.point(272, 150);
+        w.click();
+        for (int t = 0; t < 400 && !store->blocked(); ++t)
+            ASSERT_TRUE(w.walk->run_ticks(1));
+        ASSERT_TRUE(long_ebb_tests::press_with(*w.walk, "key:left_alt", "key:g"));
+        ASSERT_TRUE(store->save_held());
+        // Escape leaves the room before it comes to rest: nothing is saved, no dialog comes.
+        ASSERT_TRUE(long_ebb_tests::press(*w.walk, "key:escape"));
+        EXPECT_EQ(w.walk->screen_name(), "talk");
+        ASSERT_TRUE(w.walk->run_ticks(400));
+        EXPECT_NE(w.walk->screen_name(), "file_dialog");
+    }
+    store_run w("held_load", example, "store.input", 500);
+    ASSERT_TRUE(w.walk);
+    ASSERT_TRUE(w.to_rest());
+    auto* const store = w.room();
+    w.point(272, 150);
+    w.click();
+    for (int t = 0; t < 400 && !store->blocked(); ++t)
+        ASSERT_TRUE(w.walk->run_ticks(1));
+    ASSERT_TRUE(long_ebb_tests::press_with(*w.walk, "key:left_alt", "key:g"));
+    ASSERT_TRUE(store->save_held());
+    // The load key while it is held opens the load dialog, and the save is let go.
+    for (int t = 0; t < 600 && !store->at_rest(); ++t)
+        ASSERT_TRUE(w.walk->run_ticks(1));
+    ASSERT_TRUE(long_ebb_tests::press_with(*w.walk, "key:left_alt", "key:l"));
+    EXPECT_EQ(w.walk->screen_name(), "file_dialog");
+    EXPECT_FALSE(store->save_held());
+    ASSERT_TRUE(long_ebb_tests::press(*w.walk, "key:escape"));
+    ASSERT_TRUE(w.walk->run_ticks(10));
+    EXPECT_EQ(w.walk->screen_name(), "room.store_room") << "no save dialog after it";
+}
+
+TEST(room_exits, the_room_is_not_at_rest_while_the_player_walks_to_something) {
+    store_run w("walking", example, "store.input", 500);
+    ASSERT_TRUE(w.walk);
+    ASSERT_TRUE(w.to_rest());
+    auto* const store = w.room();
+    // (A click on Dobb: the captain walks to the counter before he is acted on.)
+    w.point(442, 250);
+    w.click();
+    ASSERT_GE(store->pending_act(), 0) << "the ledger: the captain walks to it first";
+    EXPECT_FALSE(store->at_rest());
+    ASSERT_TRUE(long_ebb_tests::press_with(*w.walk, "key:left_alt", "key:g"));
+    EXPECT_EQ(w.walk->screen_name(), "room.store_room");
+    EXPECT_TRUE(store->save_held());
+}
+
+TEST(room_exits, the_variables_the_program_keeps_for_a_room_are_read_and_never_set) {
+    EXPECT_TRUE(room::reserved_room_variable("entered"));
+    EXPECT_FALSE(room::reserved_room_variable("visits"));
+    const auto read = room::read_room_state("entered=3");
+    ASSERT_FALSE(read);
+    EXPECT_NE(read.error().message.find("a variable the program keeps"), std::string::npos);
+    room::room_state_action set;
+    set.name = "entered";
+    small_room r;
+    std::map<std::string, std::int64_t> vars;
+    EXPECT_FALSE(room::apply_room_state(set, *r.d, "small", &vars));
+    EXPECT_TRUE(vars.empty());
+    // A script's r.set_var("entered", ...) ends the room with an error naming it.
+    const auto pack = copy_of("reserved");
+    replace_in(pack / "scripts/wheel.lua", "  function ledger:on_click()\n",
+               "  function ledger:on_click()\n    r.set_var(\"entered\", 0)\n");
+    store_run w("reserved", pack, "store.input", 500);
+    ASSERT_TRUE(w.walk);
+    ASSERT_TRUE(w.to_rest());
+    const auto entered = w.variable("room.store_room.entered");
+    EXPECT_GE(entered, 1);
+    w.point(442, 250);
+    w.click();
+    for (int t = 0; t < 400 && w.walk->screen_name() == "room.store_room"; ++t)
+        ASSERT_TRUE(w.walk->run_ticks(1));
+    EXPECT_NE(w.failure.find("'entered' is a variable the program keeps"), std::string::npos)
+        << w.failure;
+    EXPECT_EQ(w.variable("room.store_room.entered"), entered);
+}
+
+TEST(room_exits, a_room_entered_from_a_talk_between_ships_is_never_saved_in) {
+    store_run w("between", example, "talk.input", 140);
+    ASSERT_TRUE(w.walk);
+    {
+        std::string why;
+        auto room = w.run.game->make_room("store_room", "", why, {"hall", 0, nullptr});
+        ASSERT_TRUE(room) << why;
+        EXPECT_EQ(w.run.game->room_save_refusal(), "") << "at Quay, from its page";
+    }
+    // A room entered from a talk between ships is never saved in; Alt+G there says so over it.
+    auto* const store = [&] {
+        std::string why;
+        auto made = w.run.game->make_room("store_room", "", why, {"hall", 0, nullptr, true});
+        EXPECT_TRUE(made) << why;
+        w.run.session->screens().push(std::move(made));
+        return w.room();
+    }();
+    ASSERT_NE(store, nullptr);
+    ASSERT_TRUE(w.to_rest());
+    EXPECT_FALSE(w.run.game->room_save_refusal().empty());
+    EXPECT_FALSE(w.run.game->may_save_on("room"));
+    ASSERT_TRUE(long_ebb_tests::press_with(*w.walk, "key:left_alt", "key:g"));
+    EXPECT_EQ(w.walk->screen_name(), "room.store_room");
+    EXPECT_FALSE(store->save_held());
+    ASSERT_FALSE(store->room().captions().empty());
+    EXPECT_EQ(store->room().captions().back().text, w.run.game->room_save_refusal());
+}
+
+TEST(room_exits, no_save_is_made_in_a_room_over_a_cockpit_that_holds_a_fight) {
+    // small-flight, with a room of its script's and saving in rooms: in a practice fight against
+    // the raiders a room is not saved in; in the same game at rest it is.
+    const fs::path pack = test_files::temp_root() / "room_exits_pack_fight" / "small-flight";
+    fs::remove_all(pack);
+    fs::create_directories(pack.parent_path());
+    fs::copy(source / "packs/examples/small-flight", pack, fs::copy_options::recursive);
+    replace_in(pack / "game.toml", "format = 3\n", "format = 6\n");
+    {
+        std::ofstream out(pack / "scripts/raiders.lua", std::ios::binary | std::ios::app);
+        out << "\nstarspeed.room(\"hold\", { set = false }, function(r, args) end)\n";
+    }
+    std::ofstream(pack / "rules/saving.json", std::ios::binary)
+        << R"({"checkpoints": ["chart", "system_view"], "inside": {"room": "system_view"}})";
+    // On a journey (fight.input: the courier sets out from the chart, and raiders drop it out of
+    // the drive on the way): no tick of it lets a room be saved in, as none lets the chart be.
+    {
+        const auto saves = test_files::temp_root() / "room_exits_journey_saves";
+        fs::remove_all(saves);
+        long_ebb_tests::long_ebb_run run(saves, pack.string());
+        const auto file = source / "packs/examples/small-flight/recordings/fight.input";
+        auto played = input::parse_recording(text_of(file), file.string());
+        ASSERT_TRUE(played);
+        run.request.intro = played->intro;
+        ASSERT_TRUE(run.start());
+        run.host->random().seed(played->seed);
+        headless_run walk(*run.session);
+        int refused = 0, looked = 0;
+        for (const std::uint64_t until : {50, 70, 200, 400, 800, 1200}) {
+            auto part = *played;
+            std::erase_if(part.steps, [&](const input::recorded_step& step) {
+                return step.tick < walk.ticks() || step.tick >= until;
+            });
+            part.end = until;
+            ASSERT_TRUE(walk.play(part)) << until;
+            std::string why;
+            auto room = run.game->make_room("hold", "", why);
+            ASSERT_TRUE(room) << why;
+            ++looked;
+            const bool refuses = !run.game->room_save_refusal().empty();
+            refused += refuses;
+            if (until == 50) {
+                EXPECT_EQ(walk.screen_name(), "chart");
+                EXPECT_FALSE(refuses) << "on the chart, before it sets out";
+            }
+        }
+        EXPECT_EQ(refused, looked - 1) << "every tick looked at after it set out";
+    }
+    for (const bool fight : {true, false}) {
+        const auto saves = test_files::temp_root() / "room_exits_fight_saves";
+        fs::remove_all(saves);
+        long_ebb_tests::long_ebb_run run(saves, pack.string());
+        run.request.intro = 0;
+        if (fight)
+            run.request.species = 2;
+        ASSERT_TRUE(run.start());
+        headless_run walk(*run.session);
+        ASSERT_TRUE(walk.run_ticks(5));
+        if (!fight) {
+            // (A new game: its first screen.)
+            ASSERT_TRUE(long_ebb_tests::press(walk, "key:return"));
+            ASSERT_TRUE(walk.run_ticks(60));
+        }
+        std::string why;
+        auto room = run.game->make_room("hold", "", why);
+        ASSERT_TRUE(room) << why;
+        EXPECT_EQ(run.game->room_save_refusal().empty(), !fight)
+            << walk.screen_name() << ": " << run.game->room_save_refusal();
     }
 }

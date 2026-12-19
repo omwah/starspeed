@@ -41,6 +41,10 @@ bool place_of(std::string_view text, int& x, int& y) {
 
 } // namespace
 
+bool reserved_room_variable(std::string_view name) {
+    return name == "entered";
+}
+
 std::string room_variable(std::string_view room, std::string_view name) {
     return "room." + std::string(room) + "." + std::string(name);
 }
@@ -57,6 +61,10 @@ core::result<room_state_action> read_room_state(std::string_view arg) {
         if (!room_name(out.name))
             return bad(arg, "a room's variable is named by 1 to 24 lower case letters, digits "
                             "and '_', starting with a letter");
+        if (reserved_room_variable(out.name))
+            return bad(arg, "'" + out.name +
+                                "' is a variable the program keeps for the room (how many times "
+                                "it has been entered): it is read, not set");
         const auto n = whole(arg.substr(equals + 1), -room_variable_most, room_variable_most);
         if (!n)
             return bad(arg, "the value must be a whole number from " +
@@ -128,6 +136,8 @@ core::result<void> apply_room_state(const room_state_action& action, director& d
         return core::fail(core::errc::invalid, why);
     };
     if (action.what == kind::set) {
+        if (reserved_room_variable(action.name))
+            return fail("'" + action.name + "' is a variable the program keeps for the room");
         if (!vars)
             return fail("no game is being played, whose variables it would set");
         (*vars)[room_variable(room, action.name)] = action.number;

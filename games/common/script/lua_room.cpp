@@ -736,7 +736,11 @@ void give_calls(const std::shared_ptr<lua_rooms>& state, lua_mod& mod) {
             d->rename(slot, std::nullopt);
             return 0;
         }
-        d->rename(slot, text_at(l, 2, call, "a name (nil: none, not pointed at)"));
+        auto name = text_at(l, 2, call, "a name (nil: none, not pointed at)");
+        // (A name is kept in a saved game, which holds UTF-8 text alone.)
+        if (!room::utf8_text(name))
+            return luaL_error(l, "%s: a name must be UTF-8 text", call);
+        d->rename(slot, std::move(name));
         return 0;
     });
     method("name", [object_at](lua_State* l) {
@@ -1045,6 +1049,11 @@ void give_calls(const std::shared_ptr<lua_rooms>& state, lua_mod& mod) {
         constexpr const char* call = "r.set_var";
         auto& now = room_now(l, call);
         const auto [values, name] = room_variable(l, now, call);
+        if (room::reserved_room_variable(lua_tostring(l, 1)))
+            return luaL_error(l,
+                              "%s: '%s' is a variable the program keeps for the room (how many "
+                              "times it has been entered): r.var reads it, nothing sets it",
+                              call, lua_tostring(l, 1));
         int whole = 0;
         const lua_Integer value = lua_tointegerx(l, 2, &whole);
         if (!whole || value < -room::room_variable_most || value > room::room_variable_most)

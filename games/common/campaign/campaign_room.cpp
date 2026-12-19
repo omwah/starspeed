@@ -45,6 +45,26 @@ std::uint32_t room_seed(std::int64_t script, std::int64_t set, std::int64_t ente
 
 } // namespace
 
+std::string campaign::room_save_refusal() const {
+    const auto no = [this] {
+        const auto words = page_refusal();
+        return words.empty() ? std::string("not here") : words;
+    };
+    if (!data().saving.declared || !data().saving.allows("room") || *rooms_open_ != 1 ||
+        room_shown_->unsaved)
+        return no();
+    // (What the checkpoint under the room is made with, the system the ship is at, leaves out a
+    // journey under way (a meeting, a warning, the drive) and what a cockpit holds: a fight, a
+    // fleet near or closing, the drive's rush. A load would come back without them.)
+    if (travelling().journey().active)
+        return no();
+    if (const auto shown = cockpits().cockpit_shown().lock())
+        if (const auto* const cockpit = *shown;
+            cockpit && (cockpit->may_fight() || cockpit->driving() || cockpit->coming_in()))
+            return no();
+    return {};
+}
+
 const hooks::room_scripts* campaign::room_scripts() const {
     return services_ && services_->has<hooks::room_scripts>()
                ? &*ext::service_ref<hooks::room_scripts>(*services_)
@@ -147,8 +167,9 @@ std::unique_ptr<ui::screen> campaign::make_room(std::string_view name, const std
     a.room = std::move(director);
     a.arguments = arguments;
     a.chain = how.chain;
-    a.go = [this](const room::going_on& next, int chain, std::string& why_not) {
-        return make_room(next.room, next.args, why_not, {next.entry, chain, nullptr});
+    a.go = [this, unsaved = how.unsaved](const room::going_on& next, int chain,
+                                         std::string& why_not) {
+        return make_room(next.room, next.args, why_not, {next.entry, chain, nullptr, unsaved});
     };
     a.script = std::move(script);
     const bool in_game = mod_variables() != nullptr;
@@ -170,9 +191,9 @@ std::unique_ptr<ui::screen> campaign::make_room(std::string_view name, const std
         }
     };
     auto showing = std::make_shared<shown>(shown{room_shown_, a.room.get()});
-    a.entered = [this, room_name, in_game, restored, showing,
+    a.entered = [this, room_name, in_game, restored, showing, unsaved = how.unsaved,
                  alive = std::make_shared<counted>(rooms_open_)] {
-        *showing->now = {showing->room, room_name};
+        *showing->now = {showing->room, room_name, unsaved};
         // (Counted as it is entered, and kept with the game: the next entry seeds its own numbers.
         // A room a saved game is loaded in was counted as it was first entered.)
         if (in_game && !restored)
@@ -216,11 +237,14 @@ std::unique_ptr<ui::screen> campaign::make_room(std::string_view name, const std
     // resumes in it, over the checkpoint the game names it inside.)
     if (data().saving.declared)
         a.files =
-            [this](
-                bool saving, const nlohmann::json& kept,
-                std::shared_ptr<std::unique_ptr<ui::screen>> sink) -> std::unique_ptr<ui::screen> {
+            [this](bool saving, const nlohmann::json& kept,
+                   std::shared_ptr<std::unique_ptr<ui::screen>> sink,
+                   std::string& refusal) -> std::unique_ptr<ui::screen> {
             if (saving) {
-                if (!may_save_on("room") || !mod_variables())
+                refusal = room_save_refusal();
+                if (refusal.empty() && !mod_variables())
+                    refusal = page_refusal();
+                if (!refusal.empty())
                     return nullptr;
                 hooks::screen_args at;
                 at.system = ship_system();

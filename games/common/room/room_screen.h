@@ -80,9 +80,10 @@ public:
         /// it keeps the room as `kept` (its name, arguments and state, as JSON) and resumes in it.
         /// A loaded game's first screen is put in `sink`. Null where no dialog is made (the game
         /// does not let a room be saved). None: the keys do nothing.
+        /// Where a save is refused, `refusal` is given the game's words for it (empty: none).
         std::function<std::unique_ptr<ui::screen>(
             bool saving, const nlohmann::json& kept,
-            std::shared_ptr<std::unique_ptr<ui::screen>> sink)>
+            std::shared_ptr<std::unique_ptr<ui::screen>> sink, std::string& refusal)>
             files;
         /// How many deals the game's trade pages have made all told (to count those of a page
         /// opened over the room; none: none are counted).
@@ -133,7 +134,8 @@ public:
     const ui::screen* talk() const { return talk_.get(); }
     bool talk_on_page() const { return talk_page_; }
     /// Whether the room is at a point it may be saved at: entered, no handler blocks, no choice
-    /// is up, no talk or trade page is up, and it is not being left.
+    /// is up, no talk or trade page is up, the player's actor is not on its way to something to
+    /// act on, and it is not being left.
     bool at_rest() const;
     /// A click of the player's at (`x`, `y`) of the room, made as the room next takes the player's
     /// clicks (at rest, the player's actor not on its way to act on something): `--room --clicks`.
@@ -257,6 +259,7 @@ private:
     void click_at(int x, int y);
     /// The save and load keys: a save waits for the room to be at rest.
     bool save_held_ = false;
+    std::int64_t refused_ = 0; ///< the caption that says a save was refused (0: none)
     std::shared_ptr<std::unique_ptr<ui::screen>> loaded_ =
         std::make_shared<std::unique_ptr<ui::screen>>();
     /// The keys' dialog to put over the room, or the game loaded (none: neither).

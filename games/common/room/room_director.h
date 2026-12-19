@@ -452,8 +452,8 @@ private:
     int made_ = 0;
 };
 
-/// A room's kept state as JSON (an object's name in it held to whole characters of UTF-8, each
-/// byte of another as '?', so that it can always be written), and read back from JSON (a saved game's, which may be damaged or
+/// A room's kept state as JSON (an object's name that is not UTF-8 written empty, which reading it
+/// back refuses), and read back from JSON (a saved game's, which may be damaged or
 /// hostile: everything is checked, and the technical ceilings held; why not, naming the place).
 nlohmann::json kept_json(const kept_room& kept);
 core::result<kept_room> kept_from_json(const nlohmann::json& in);

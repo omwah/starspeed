@@ -523,10 +523,18 @@ void walk_rooms(walker& walk, campaign& engine, const room_runner& runner) {
                                 played.wrong;
                         break;
                     }
-                    for (std::size_t k = answers.size(); k < played.choices.size(); ++k)
+                    // (No more branches are kept than can be played under the ceiling: a room
+                    // of many choices one after another would otherwise keep a list of each.)
+                    for (std::size_t k = answers.size(); k < played.choices.size() && !ceiling;
+                         ++k)
                         for (const int other : played.choices[k].shown) {
                             if (other == played.choices[k].taken)
                                 continue;
+                            if (static_cast<std::size_t>(playings) + branches.size() >=
+                                static_cast<std::size_t>(walk_room_playings)) {
+                                ceiling = true;
+                                break;
+                            }
                             std::vector<int> branch;
                             for (std::size_t i = 0; i < k; ++i)
                                 branch.push_back(played.choices[i].taken);

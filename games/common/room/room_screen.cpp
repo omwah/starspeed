@@ -381,6 +381,8 @@ void screen::stop_voices(audio::cue_player* sound) {
 
 ui::screen_action screen::finish(ui::screen_context& ctx) {
     over_ = true;
+    // (A save held for the room's rest is let go as the room is left: nothing is saved.)
+    save_held_ = false;
     auto& d = *assets_.room;
     if (talk_)
         end_talk();
@@ -621,7 +623,7 @@ void screen::point(ui::screen_context& ctx) {
 bool screen::at_rest() const {
     const auto& d = *assets_.room;
     return begun_ && !over_ && !assets_.script->blocking() && !d.choice() && !talk_ &&
-           !talk_page_ && !trade_page_ && !d.talking() && !d.leaving();
+           !talk_page_ && !trade_page_ && !d.talking() && !d.leaving() && pending_act_ < 0;
 }
 
 nlohmann::json screen::kept() const {
@@ -653,10 +655,26 @@ std::optional<ui::screen_action> screen::file_keys(ui::screen_context& ctx) {
         saving = true;
     if (!saving && !loading)
         return std::nullopt;
-    if (saving)
-        save_held_ = false;
-    if (auto dialog = assets_.files(saving, saving ? kept() : nlohmann::json(), loaded_))
+    // (The load key, or the save taken, lets a held save go.)
+    save_held_ = false;
+    std::string refusal;
+    if (auto dialog =
+            assets_.files(saving, saving ? kept() : nlohmann::json(), loaded_, refusal))
         return ui::screen_action::push(std::move(dialog));
+    // (Refused: the game's words say why, over the room, for three seconds.)
+    if (!refusal.empty()) {
+        auto& d = *assets_.room;
+        if (refused_ != 0)
+            d.clear_caption(refused_);
+        caption said;
+        said.text = refusal;
+        said.x = d.setup().space.width / 2;
+        said.y = 8;
+        said.align = sequence::align::centre;
+        said.until = d.tick() + 3 * ticks_per_second;
+        if (auto made = d.add_caption(std::move(said)))
+            refused_ = *made;
+    }
     return std::nullopt;
 }
 

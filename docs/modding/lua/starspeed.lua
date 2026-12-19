@@ -564,7 +564,8 @@ function r.loaded() end
 ---@return integer
 function r.var(name) end
 
----Sets a variable of the room's own (a whole number from -2147483647 to 2147483647).
+---Sets a variable of the room's own (a whole number from -2147483647 to 2147483647); not `entered`, which the
+---program keeps (how many times the room has been entered).
 ---@param name string
 ---@param value integer
 function r.set_var(name, value) end
