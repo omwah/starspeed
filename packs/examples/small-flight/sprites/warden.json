@@ -1,0 +1,33 @@
+{
+  "format": 1,
+  "sheet": "warden.png",
+  "frames": [
+    {"cut": [0, 0, 56, 72], "origin": [28, 71], "ticks": 50},
+    {"cut": [56, 0, 56, 72], "origin": [28, 71], "ticks": 30},
+    {"cut": [112, 0, 56, 72], "origin": [28, 71], "ticks": 50},
+    {"cut": [168, 0, 56, 72], "origin": [28, 71], "ticks": 8},
+    {"cut": [224, 0, 56, 72], "origin": [28, 71], "ticks": 10},
+    {"cut": [280, 0, 56, 72], "origin": [28, 71], "ticks": 10},
+    {"cut": [336, 0, 56, 72], "origin": [28, 71], "ticks": 10},
+    {"cut": [392, 0, 56, 72], "origin": [28, 71], "ticks": 10}
+  ],
+  "tags": {
+    "idle": {"from": 0, "to": 3},
+    "talk": {"from": 4, "to": 7}
+  },
+  "points": {
+    "mouth": [
+      {"from": 0, "to": 0, "at": [28, 37]},
+      {"from": 1, "to": 1, "at": [28, 38]},
+      {"from": 2, "to": 3, "at": [28, 37]},
+      {"from": 4, "to": 4, "at": [27, 37]},
+      {"from": 5, "to": 5, "at": [28, 36]},
+      {"from": 6, "to": 6, "at": [29, 37]},
+      {"from": 7, "to": 7, "at": [28, 38]}
+    ]
+  },
+  "layers": {
+    "mouth": {"sprite": "warden_mouth", "at_point": "mouth"}
+  },
+  "hit": "pixels"
+}

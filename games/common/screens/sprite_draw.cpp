@@ -1,0 +1,142 @@
+#include "games/common/screens/sprite_draw.h"
+
+#include <algorithm>
+#include <cctype>
+#include <cstddef>
+#include <span>
+
+namespace starspeed::games::screens {
+
+namespace {
+
+/// `a` divided by `b` (above 0), rounded down.
+int floor_div(long long a, long long b) {
+    return static_cast<int>(a >= 0 ? a / b : -((-a + b - 1) / b));
+}
+
+/// Where the frame's top left corner lies from the place its origin is put, unscaled.
+std::pair<int, int> corner_of(const animation::sprite_frame& f, bool flipped) {
+    return {flipped ? -(f.w - 1 - f.origin_x) : -f.origin_x, -f.origin_y};
+}
+
+/// Draws frame `frame` with its top left corner at (`left`, `top`) of the scene, unscaled, the
+/// scene's corner at (`x`, `y`) of `v`, scaled.
+std::optional<render::rect> draw_at(render::renderer& r, const render::view& v, int x, int y,
+                                    int left, int top, const animation::sprite_sheet& sheet,
+                                    int frame, bool flipped,
+                                    const std::array<render::color_index, 256>* remap,
+                                    sprite_scale scale) {
+    if (frame < 0 || static_cast<std::size_t>(frame) >= sheet.frames.size())
+        return std::nullopt;
+    const auto& f = sheet.frames[static_cast<std::size_t>(frame)];
+    const int x0 = x + scale.of(left), y0 = y + scale.of(top);
+    const int w = scale.of(left + f.w) - scale.of(left);
+    const int h = scale.of(top + f.h) - scale.of(top);
+    if (w <= 0 || h <= 0)
+        return std::nullopt;
+    if (remap)
+        return r.draw_sprite_remapped(v, x0, y0, flipped ? -w : w, h, f.picture,
+                                      std::span<const render::color_index, 256>(*remap));
+    if (!flipped && w == f.w && h == f.h)
+        return r.draw_sprite(v, x0, y0, f.picture);
+    return r.draw_sprite_scaled(v, x0, y0, flipped ? -w : w, h, f.picture);
+}
+
+} // namespace
+
+int sprite_scale::of(int v) const {
+    if (num == den || den <= 0)
+        return v;
+    return floor_div(static_cast<long long>(v) * num, den);
+}
+
+std::optional<render::rect> draw_sprite_frame(render::renderer& r, const render::view& v, int x,
+                                              int y, const animation::sprite_sheet& sheet,
+                                              int frame, bool flipped,
+                                              const std::array<render::color_index, 256>* remap,
+                                              sprite_scale scale) {
+    if (frame < 0 || static_cast<std::size_t>(frame) >= sheet.frames.size())
+        return std::nullopt;
+    const auto [left, top] = corner_of(sheet.frames[static_cast<std::size_t>(frame)], flipped);
+    return draw_at(r, v, x, y, left, top, sheet, frame, flipped, remap, scale);
+}
+
+sprite_speaker_view::sprite_speaker_view(std::shared_ptr<const animation::sprite_speaker> speaker)
+    : speaker_(std::move(speaker)), body_(speaker_->sheet) {
+    for (const auto& l : speaker_->sheet->layers)
+        layers_.emplace_back(l.sheet);
+    show(speaker_->idle);
+}
+
+void sprite_speaker_view::show(const std::string& tag) {
+    body_.play(tag);
+    const auto& layers = speaker_->sheet->layers;
+    for (std::size_t i = 0; i < layers.size(); ++i) {
+        const auto named = layers[i].tags.find(tag);
+        if (!layers_[i].play(named != layers[i].tags.end() ? named->second : tag))
+            layers_[i] = animation::sprite_player(layers[i].sheet); // (its first frame, still)
+    }
+}
+
+void sprite_speaker_view::speak(int letters) {
+    talk_left_ = speaker_->talk_ticks(letters);
+    show(speaker_->talk);
+}
+
+void sprite_speaker_view::step() {
+    if (talk_left_ > 0 && --talk_left_ == 0)
+        show(speaker_->idle);
+    // (A tag the body ends in, by `next`, is followed by its layers.)
+    const int before = body_.tag();
+    body_.step();
+    if (body_.tag() != before && body_.tag() >= 0) {
+        const auto& name = speaker_->sheet->tags[static_cast<std::size_t>(body_.tag())].name;
+        show(name);
+        return;
+    }
+    for (auto& l : layers_)
+        l.step();
+}
+
+void sprite_speaker_view::draw(render::renderer& r, const render::view& v, int x, int y,
+                               sprite_scale scale) const {
+    const auto& sheet = *speaker_->sheet;
+    const int frame = body_.frame();
+    if (static_cast<std::size_t>(frame) >= sheet.frames.size())
+        return;
+    const auto& f = sheet.frames[static_cast<std::size_t>(frame)];
+    const bool flipped = body_.flipped();
+    const auto [dx, dy] = corner_of(f, flipped);
+    const int left = speaker_->at_x + dx, top = speaker_->at_y + dy;
+    draw_at(r, v, x, y, left, top, sheet, frame, flipped, nullptr, scale);
+    for (std::size_t i = 0; i < layers_.size(); ++i) {
+        const auto& layer = sheet.layers[i];
+        const auto at = sheet.point(layer.at_point, frame);
+        if (!at || !layer.sheet)
+            continue;
+        const int px = flipped ? f.w - 1 - at->first : at->first;
+        const auto& player = layers_[i];
+        const int lf = player.frame();
+        if (static_cast<std::size_t>(lf) >= layer.sheet->frames.size())
+            continue;
+        const bool lflip = flipped != player.flipped();
+        const auto [ldx, ldy] = corner_of(layer.sheet->frames[static_cast<std::size_t>(lf)], lflip);
+        draw_at(r, v, x, y, left + px + ldx, top + at->second + ldy, *layer.sheet, lf, lflip,
+                nullptr, scale);
+    }
+}
+
+std::pair<int, int> sprite_speaker_view::space() const {
+    if (speaker_->space_w > 0 && speaker_->space_h > 0)
+        return {speaker_->space_w, speaker_->space_h};
+    const auto& f = speaker_->sheet->frames.front();
+    return {std::max(1, speaker_->at_x - f.origin_x + f.w),
+            std::max(1, speaker_->at_y - f.origin_y + f.h)};
+}
+
+int spoken_letters(std::string_view words) {
+    return static_cast<int>(std::ranges::count_if(
+        words, [](char c) { return !std::isspace(static_cast<unsigned char>(c)); }));
+}
+
+} // namespace starspeed::games::screens

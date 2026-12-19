@@ -42,6 +42,7 @@ Edit a file, then run all three. Each must end as shown.
 | `rules/items.json` | the goods | [items](items.md) |
 | `layouts/*.json` | where each screen puts things | [trade](layouts-trade.md) |
 | `dialog/`, `words/`, `scenes/` | talks, scenes | [files](packs.md#what-a-packs-files-hold) |
+| `sprites/` | a talk's speaker that idles and talks (small-flight's) | [sprites](sprites.md) |
 | `menus.json`, `sequences/` | title, menus | [packs](packs.md) |
 | `fonts/*.json`, `fonts/*.png` | the letters and their measures | [fonts](drawing.md#fonts) |
 | `recordings/` | recorded input that proves each screen | [testing](testing.md) |
@@ -154,15 +155,16 @@ A scene is a short Lua function over a set of bodies and cameras, played at a mo
 It needs the pack's fights in the wide world (section 12) and a script (`script` in `game.toml`).
 The steps, with the example's `ashgate_hail` as the model:
 
-1. **Set file**: `scenes/3d/NAME.json` lists the bodies (`id`, `model` as `"set:mesh"`, `at`, `turn`),
-   the cameras and, if wanted, a cockpit to look out of.
+1. **Set file**: `scenes/3d/NAME.json` lists the bodies (`id`, `model` as `"set:mesh"`, `at`,
+   `turn`), the cameras and, if wanted, a cockpit to look out of.
 2. **Register** it in the script under the same name, with the function that runs it:
    `starspeed.scene3d("NAME", { skip = "escape" }, function(s, args) ... end)`.
    Inside, `s.view(s.camera("x"))` picks a camera, `body:move{...}` and `body:face{...}` move
    bodies, `s.drive(level)` sets the stars' rush, `s.say{...}` and `s.choice{...}` put up words,
    `s.wait(ticks)` waits, `s.fade{...}` ends it.
-3. **Place** it at a moment: `starspeed.on("drive_exit", function(e) ... starspeed.play_scene3d("NAME",
-   {system = e.system}, {place = "instead"}) end)`. `place` is `before`, `after` or `instead`.
+3. **Place** it at a moment: `starspeed.on("drive_exit", function(e) ...
+   starspeed.play_scene3d("NAME", {system = e.system}, {place = "instead"}) end)`.
+   `place` is `before`, `after` or `instead`.
    To play a scene only once, read what the game has done: `starspeed.system_visited(index)`,
    `starspeed.ship_system()`, or a game variable of your own.
 4. **Try and check**: `starspeed --data PACK --scene3d NAME --args '{"system": 2}'` plays it alone

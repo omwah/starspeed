@@ -136,6 +136,11 @@ is clean has none. It reads and judges:
     picture in either axis (`the frames cover only 3% of the picture ...: scale the sheet to 384 by 150 or change the
     frames`: the game cuts from the picture's own pixels, so the rest is never shown), and a frame that is entirely
     clear (`frame 3 of quayfolk shows nothing: it is all clear`) or entirely one colour.
+  - **A sprite** (`sprites/<name>.json`) and **a sprite speaker** (`scenes/2d/<name>.json` with `kind: sprite`). Each is
+    read as the game reads it. *Errors*: what the reader refuses, naming the file and the place (a cut outside the sheet,
+    a frame without ticks, a tag's frames out of the sprite, an event outside its tag, a layer's sprite missing, a speaker's
+    sprite without its `idle` or `talk` tag; the list is in [sprites](sprites.md#what-starspeed-pack-check-says)).
+    *Warning*: a sprite that no speaker and no layer names.
   - **A terrain scene** (`kind: terrain`). *Warning*: a picture that is not the size of the scene's `size` note, or that
     is larger than the talk page's space from the layout's `scene` corner. The game does not refuse such a picture: it
     draws a terrain whole at its own size and what lies past the space is cut off (only the top left shows), and a

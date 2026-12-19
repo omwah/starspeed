@@ -501,7 +501,7 @@ std::optional<menu_background> menu_background_of(const fs::path& dir) {
 
 std::vector<std::string> picture_files(const fs::path& dir) {
     std::vector<std::string> out;
-    for (const char* folder : {"pictures", "scenes"}) {
+    for (const char* folder : {"pictures", "scenes", "sprites"}) {
         std::error_code error;
         for (fs::recursive_directory_iterator it(dir / folder, error), end; !error && it != end;
              it.increment(error)) {

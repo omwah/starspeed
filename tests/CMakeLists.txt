@@ -32,6 +32,7 @@ target_sources(starspeed_unit_tests PRIVATE unit/chart_layout_test.cpp) # the ch
 target_sources(starspeed_unit_tests PRIVATE unit/dialogue_json_test.cpp) # a conversation's words in JSON
 target_sources(starspeed_unit_tests PRIVATE unit/dialog_schema_test.cpp) # the schemas of a conversation's graph and index, against the shipped files
 target_sources(starspeed_unit_tests PRIVATE unit/flipbook_scene_test.cpp) # a scene of frames shown in turn
+target_sources(starspeed_unit_tests PRIVATE unit/sprite_test.cpp) # sprites: the player, the reader, the drawing, and a talk's speaker that is one, through the talk pages
 target_sources(starspeed_unit_tests PRIVATE unit/wide_turned_box_test.cpp) # hit boxes turned about their own middle
 target_sources(starspeed_unit_tests PRIVATE unit/wide_hull_test.cpp) # a body of scenery with hit boxes and a docking place
 target_sources(starspeed_unit_tests PRIVATE unit/ship_content_test.cpp) # the boxes, meshes and tables a pack gives
@@ -225,7 +226,7 @@ if(UNIX)
 endif()
 
 # The pack tool (its checks, its ledger and its scaffold; the scaffold started in the launcher).
-add_executable(starspeed_pack_tool_tests unit/pack_tool_test.cpp unit/pack_format_test.cpp unit/pack_check_text_test.cpp unit/example_pack_test.cpp unit/chart_mode_check_test.cpp unit/cinematic_check_test.cpp unit/pack_picture_test.cpp unit/pack_picture_check_test.cpp unit/pack_cuts_check_test.cpp unit/mt32_pack_check_test.cpp unit/json_kinds_test.cpp unit/pack_folders_test.cpp unit/scene3d_check_test.cpp ../games/long_ebb/tests/long_ebb_pack_test.cpp)
+add_executable(starspeed_pack_tool_tests unit/pack_tool_test.cpp unit/pack_format_test.cpp unit/pack_check_text_test.cpp unit/example_pack_test.cpp unit/chart_mode_check_test.cpp unit/cinematic_check_test.cpp unit/pack_picture_test.cpp unit/pack_picture_check_test.cpp unit/pack_cuts_check_test.cpp unit/pack_sprite_check_test.cpp unit/mt32_pack_check_test.cpp unit/json_kinds_test.cpp unit/pack_folders_test.cpp unit/scene3d_check_test.cpp ../games/long_ebb/tests/long_ebb_pack_test.cpp)
 target_include_directories(starspeed_pack_tool_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_definitions(starspeed_pack_tool_tests PRIVATE STARSPEED_SOURCE_DIR="${PROJECT_SOURCE_DIR}"
                            STARSPEED_LAUNCHER="$<TARGET_FILE:starspeed>")

@@ -47,6 +47,8 @@ bool plain(const std::string& name) {
 /// What is wrong with a scene's key `key` having `value` (empty if nothing is).
 std::string key_problem(const std::string& key, const json& value) {
     const auto must = [&](const std::string& what) { return "'" + key + "' must be " + what; };
+    if (key == "kind" && value == "sprite")
+        return "is a sprite speaker, which only a conversation's 'pan' shows (a talk's speaker)";
     if (key == "kind")
         return value == "speaker" ? ""
                                   : must("\"speaker\" (a terrain is a picture, not a flip-book)");

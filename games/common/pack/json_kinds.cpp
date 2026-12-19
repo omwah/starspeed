@@ -221,6 +221,14 @@ const written_kind written[] = {
      "at frames loop:array ticks_a_frame"},
     {"2d scene (terrain)", "a 2D scene (terrain)", "", "scenes/2d/*.json", false, "kind picture",
      "", "kind:=terrain picture:string system:string space:array size at turns"},
+    {"2d scene (sprite speaker)", "a 2D scene (a speaker that is a sprite)",
+     "sprite_speaker.schema.json", "scenes/2d/*.json", false, "kind sprite at", "",
+     "kind:=sprite sprite:string at:array idle:string talk:string talk_ticks:object "
+     "speaker:string species:integer terrain:string space:array"},
+    {"sprite", "a sprite", "sprite.schema.json", "sprites/*.json", false,
+     "format sheet frames tags", "",
+     "format:integer sheet:string frames:objects tags:object events:object points:object "
+     "layers:object hit:string"},
     {"3d scene", "a 3D scene", "scene3d.schema.json", "scenes/3d/*.json", false, "format",
      "bodies cameras cockpits",
      "format:integer seed system:object sky:object space:array shape palette_species "
@@ -531,9 +539,9 @@ bool judged_place(std::string_view path) {
     if (slash == std::string_view::npos)
         return true;
     const auto folder = path.substr(0, slash);
-    static constexpr std::string_view folders[] = {"clusters", "content",  "dialog",    "fonts",
-                                                   "layouts",  "models",   "pictures",  "rules",
-                                                   "scenes",   "sequences", "words"};
+    static constexpr std::string_view folders[] = {"clusters", "content",   "dialog",   "fonts",
+                                                   "layouts",  "models",    "pictures", "rules",
+                                                   "scenes",   "sequences", "sprites",  "words"};
     if (std::ranges::find(folders, folder) == std::end(folders))
         return false;
     // (Hidden folders below are left alone too.)

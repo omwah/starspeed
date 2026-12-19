@@ -35,6 +35,16 @@ void hold_standings(std::map<std::string, std::int64_t>& vars, const hooks::game
             found->second = data.layout.clamped("standing", static_cast<int>(found->second));
 }
 
+/// The scene of a speaker that is a sprite: no actors (the sprite is drawn over it), the sprite's
+/// colours.
+formats::pan_file sprite_scene(const animation::sprite_sheet& sheet) {
+    formats::pan_file pan;
+    if (sheet.palette)
+        pan.palette = formats::palette_range{sheet.pal_first, sheet.pal_last, *sheet.palette};
+    pan.control = {static_cast<std::uint8_t>(animation::control_op::halt)};
+    return pan;
+}
+
 } // namespace
 
 /// Fills the variables a conversation asks the world for: `systems.free.A+B` counts the cluster's
@@ -185,7 +195,11 @@ campaign::make_translator(int key, int kind, bool between_ships) {
     auto pic = ship    ? content_->terrain(ship_terrain->second)
                : named ? content_->terrain(named_terrain->second)
                        : content_->picture(*terrain);
-    const auto loaded = content_->animation(scene->second);
+    // (A speaker that is a sprite has a scene of no actors, which carries the sprite's colours.)
+    auto loaded = content_->animation(scene->second);
+    const auto sprite = loaded ? nullptr : content_->sprite_speaker(scene->second);
+    if (sprite)
+        loaded = std::make_shared<const formats::pan_file>(sprite_scene(*sprite->sheet));
     if (!pic || !loaded)
         return std::nullopt;
     auto pan = std::make_shared<formats::pan_file>(*loaded);
@@ -204,6 +218,7 @@ campaign::make_translator(int key, int kind, bool between_ships) {
     t.pan = std::move(pan);
     t.terrain = kind;
     t.ship_talk = ship;
+    t.sprite = sprite;
     if (const auto number = talks_part().talk_terrain_numbers.find(key);
         number != talks_part().talk_terrain_numbers.end())
         t.terrain = number->second;
@@ -341,6 +356,10 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind, b
         if (!picture && here && !between_ships)
             picture = content_->picture(screens::default_picture_name("systems", here->name));
         talk->set_scene_picture(std::move(picture));
+        // (A conversation whose scene is a sprite speaker has the speaker in the frame.)
+        if (const auto scene = talks_part().talk_scenes.find(key);
+            scene != talks_part().talk_scenes.end() && !scene->second.empty())
+            talk->set_scene_sprite(content_->sprite_speaker(scene->second));
     }
     // (A game that says where it may be saved has the keys in a talk, which a game loaded from
     // there opens again at the state it was in; a call between ships on a journey is not one to

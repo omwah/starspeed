@@ -20,7 +20,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "README.md"
 generator = "hand-written"
-sha256 = "c31e9907fb0b0d8ac90efe8749788786425b943ad7ea891b37044f09aaf83f10"
+sha256 = "7bccba22cab1d36df5f588b0d80ebc3018278fecced3d95ef0cf4c6c7a84c758"
 licence = "CC0-1.0"
 
 [[file]]
@@ -69,7 +69,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "dialog/conversations.json"
 generator = "hand-written"
-sha256 = "c5803e2ff8339ac4adbf87c9bb90506c62538978cea283631cffebaa045ff90f"
+sha256 = "4dcd6c83fde2a20c6b2b41db833411cea73088f7c1f6920ca9189fd4e642ecab"
 licence = "CC0-1.0"
 
 [[file]]
@@ -364,6 +364,12 @@ sha256 = "c047356027d6431a184b5b659c7c652350c05abc6275fa3078f906001410a9e8"
 licence = "CC0-1.0"
 
 [[file]]
+path = "scenes/2d/warden.json"
+generator = "hand-written"
+sha256 = "2f63beceabc3383d9bfe66eb92e6739faea9f9f611899d859fa054b842fae5b8"
+licence = "CC0-1.0"
+
+[[file]]
 path = "scenes/3d/ashgate_hail.json"
 generator = "hand-written"
 sha256 = "c05dfb9930deb0ad31d1ae4a5403611a6db1a6ffa25ce0b3f2a766105a0aa961"
@@ -394,6 +400,34 @@ sha256 = "32d3ac71b725c5da5bd8eae264f9e40aa691796233457c67df2e2624664221c3"
 licence = "CC0-1.0"
 
 [[file]]
+path = "sprites/warden.json"
+generator = "hand-written"
+sha256 = "6d8cb167da55d6ceefb2a63a7f181eec3f78cd3bfe41448cf2e7cd5a68699478"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/warden.png"
+generator = "tools/sprites.py"
+command = "python3 tools/sprites.py"
+inputs = ["tools/palette.json"]
+sha256 = "7de438dd827eacb03d872d00efe8f01f98d3a2e12cff1839609bb11cf64b8d83"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/warden_mouth.json"
+generator = "hand-written"
+sha256 = "78b221961cc4e09a49b3fb78ebf5325d8e08f0b5064440fedf955c866b1b7180"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/warden_mouth.png"
+generator = "tools/sprites.py"
+command = "python3 tools/sprites.py"
+inputs = ["tools/palette.json"]
+sha256 = "1ccd316ff8c57127cbe9dd542acd0e0810dbb627805f3beb3919cb666d2ae733"
+licence = "CC0-1.0"
+
+[[file]]
 path = "tools/cockpit.py"
 generator = "hand-written"
 sha256 = "dccbab65237fc456afca7b803d2dde635155fc79339ab5055a4c08914f830806"
@@ -408,7 +442,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "tools/ledger.py"
 generator = "hand-written"
-sha256 = "c694837c9477aca372547be5ce9c37e2f6066b18e5768100aa35703710b60567"
+sha256 = "4a20fe2e897b607bb90e22a1842b4c556703fe6dcae9e93af0c0f8fd3c865c39"
 licence = "CC0-1.0"
 
 [[file]]
@@ -453,6 +487,12 @@ licence = "CC0-1.0"
 path = "tools/room.py"
 generator = "hand-written"
 sha256 = "64ac55164cdd2fff09a403ede2c23aa62cded14260246f5b50c61a662419a7e0"
+licence = "CC0-1.0"
+
+[[file]]
+path = "tools/sprites.py"
+generator = "hand-written"
+sha256 = "2a0419b2e705c798a5ed6a9245d7c45e2a4db2a9ca6e03b5448024c2c19a2c0a"
 licence = "CC0-1.0"
 
 [[file]]

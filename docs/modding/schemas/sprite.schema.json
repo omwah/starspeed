@@ -1,0 +1,94 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "sprite",
+  "description": "A sprite: frames cut from a palette picture, each shown for its own ticks, in named tags, with events, points and layers. In sprites/<name>.json of a pack, its sheet beside it. Experimental.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "sheet", "frames", "tags"],
+  "$defs": {
+    "name": {"type": "string", "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]*$", "maxLength": 32},
+    "frame_number": {"type": "integer", "minimum": 0, "maximum": 4095},
+    "point_run": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["at"],
+      "properties": {
+        "at": {"description": "Where the point is, from the frame's top left corner.", "type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "integer", "minimum": -4096, "maximum": 4096}},
+        "from": {"description": "The first frame it is there on (default: 0).", "$ref": "#/$defs/frame_number"},
+        "to": {"description": "The last frame it is there on (default: the last frame).", "$ref": "#/$defs/frame_number"}
+      }
+    }
+  },
+  "properties": {
+    "format": {"description": "The form of the file: 1.", "type": "integer", "const": 1},
+    "sheet": {"description": "The plain name of a palette picture beside the sprite, on the game's palette; its colour 0 is clear.", "type": "string", "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]*$", "maxLength": 64},
+    "frames": {
+      "description": "The frames, by their places in this list (0 first).",
+      "type": "array", "minItems": 1, "maxItems": 4096,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["cut", "ticks"],
+        "properties": {
+          "cut": {"description": "The rectangle of the sheet that is the frame: x, y, width, height.", "type": "array", "minItems": 4, "maxItems": 4, "items": {"type": "integer", "minimum": 0, "maximum": 4096}},
+          "origin": {"description": "The point of the frame put where the sprite is placed (its feet), from the cut's top left corner (default: 0, 0).", "type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "integer", "minimum": -4096, "maximum": 4096}},
+          "ticks": {"description": "How many ticks of the game's clock (70 a second) the frame is shown for.", "type": "integer", "minimum": 1, "maximum": 7000}
+        }
+      }
+    },
+    "tags": {
+      "description": "Named runs of frames.",
+      "type": "object", "minProperties": 1, "maxProperties": 256,
+      "propertyNames": {"$ref": "#/$defs/name"},
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["from", "to"],
+        "properties": {
+          "from": {"description": "The tag's first frame.", "$ref": "#/$defs/frame_number"},
+          "to": {"description": "The tag's last frame (not before 'from').", "$ref": "#/$defs/frame_number"},
+          "direction": {"description": "Which way it goes through its frames (default forward).", "enum": ["forward", "reverse", "pingpong", "pingpong_reverse"]},
+          "repeat": {"description": "Passes along its frames before it ends (0, the default: for ever). To and fro is two passes.", "type": "integer", "minimum": 0, "maximum": 65535},
+          "next": {"description": "The tag played when this one ends (default: it holds its last frame).", "$ref": "#/$defs/name"},
+          "mirror_as": {"description": "Makes a second tag of this name: the same frames, drawn flipped left to right.", "$ref": "#/$defs/name"}
+        }
+      }
+    },
+    "events": {
+      "description": "For a tag of 'tags', names fired as its frames come up: frame number (as text) to name.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "object", "maxProperties": 256,
+        "propertyNames": {"pattern": "^[0-9]{1,4}$"},
+        "additionalProperties": {"$ref": "#/$defs/name"}
+      }
+    },
+    "points": {
+      "description": "Named points that move with the frames (where a mouth is): one place, or a list of places on runs of frames.",
+      "type": "object", "maxProperties": 32,
+      "propertyNames": {"$ref": "#/$defs/name"},
+      "additionalProperties": {
+        "oneOf": [
+          {"$ref": "#/$defs/point_run"},
+          {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/point_run"}}
+        ]
+      }
+    },
+    "layers": {
+      "description": "Sprites drawn over this one at its points (a mouth over a face), in the order of their names.",
+      "type": "object", "maxProperties": 8,
+      "propertyNames": {"$ref": "#/$defs/name"},
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["sprite", "at_point"],
+        "properties": {
+          "sprite": {"description": "The sprite drawn (sprites/<name>.json; it may have no layers of its own).", "type": "string", "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]*$", "maxLength": 64},
+          "at_point": {"description": "The point of 'points' its origin is put at; on a frame without it, it is not drawn.", "$ref": "#/$defs/name"},
+          "tags": {"description": "Which of its tags it plays as this sprite plays each of its own (default: a tag of the same name, else its first frame, still).", "type": "object", "additionalProperties": {"$ref": "#/$defs/name"}}
+        }
+      }
+    },
+    "hit": {"description": "What of a frame a pointer hits: \"box\" (its cut, the default) or \"pixels\" (its pixels that are not clear).", "type": "string", "enum": ["box", "pixels"]}
+  }
+}

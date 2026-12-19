@@ -659,6 +659,7 @@ two to a cell, with no cell for the plating.
 | any path `cues.json` names | the recordings (WAV, OGG, FLAC, MP3), MIDI files (`.mid`; named by `midi` for the SoundFont or by `mt32` for the emulated MT-32, which plays it note for note, system-exclusive messages included) and SoundFont it plays (`audio/` and `music/` are good places) | |
 | `menus.json` | the menus: their pages, what is on them, and what each line does | [menus](../schemas/menus.schema.json) |
 | `sequences/<name>.json` | a sequence: timed steps of pictures, words, sounds, waits and keys (`title` is played as the game starts) | [sequence](../schemas/sequence.schema.json) |
+| `sprites/<name>.json` | a sprite: frames cut from a palette picture beside it, each shown for its own ticks, in named tags, with points and layers; a talk's speaker may be one ([sprites](sprites.md)) | [sprite](../schemas/sprite.schema.json) |
 | `scenes/3d/<name>.json` | a 3D scene's set: the bodies, cameras, cockpits, paths, star system and boxes it starts with; the scene itself is a script's function ([3D scenes](scenes-3d.md)) | [3D scene's set](../schemas/scene3d.schema.json) |
 | `layouts/chart.json` | the star chart's layout and its information page: the view, the bar under it, the plain chart's places, the steering, and which chart draws (`mode`) ([the chart's layout](layouts-chart.md)) | [chart layout](../schemas/chart_layout.schema.json) |
 | `layouts/cockpit.json` | the cockpit's layout: its space, the view's window, the instruments, the radar, the missile's panel ([the cockpit's layout](layouts-cockpit.md)) | [cockpit layout](../schemas/cockpit_layout.schema.json) |
@@ -724,7 +725,8 @@ the picture panel and the table panel.
   replies, like a turn of the wheel). The scene holds the pack's picture `pictures/talk/<the
   speaker's name>.png` (the name in lower case) if it has one, else its
   `pictures/systems/<system>.png` when the talk is at a system, else the speaker's name alone in the
-  panel.
+  panel. A conversation whose `pan` names a [sprite speaker](sprites.md) has that in the panel instead,
+  fitted to it, idling and talking.
 - The trade page is one page. It has a title bar, the two lists (what you offer, what they sell) with a panel
   between them for the table (the values offered and asked, what is given and got, the casings and
   the fuel), a rule, the buttons (deal and clear), a bar for the message, and the keys. Each list holds
@@ -921,6 +923,7 @@ that palette, the 256 entries of the pack's palette pictures (the example's is m
   | `pictures.backdrop` of `layouts/engine_room.json` | the engine room cannot be made |
   | `pictures/ending.png` and `scenes/2d/ending.json`'s `picture` | the ending cannot be made |
   | the `picture` of a `scenes/2d/*.json` (a speaker's frames, a terrain) | the conversation cannot be shown; a terrain that cannot be read stops the launcher |
+  | the `sheet` of a `sprites/*.json` (a [sprite](sprites.md)) | the sprite cannot be read: a talk whose speaker it is shows no speaker (where the pack has a talk layout, the talk is shown on the plain page) |
 
   `starspeed-pack check` says so for each, and the game says so once on stderr where it leaves one
   out. Sheets that layouts only cut sprites from may be full colour, but an RGBA picture takes no part

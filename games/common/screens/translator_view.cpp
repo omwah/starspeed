@@ -31,6 +31,8 @@ void conversation_screen::set_translator(translator t, int terrain) {
     }
     scene_ = std::make_unique<animated_scene>(*tr_->backdrop, tr_->pan,
                                               static_cast<std::int16_t>(runner_.music()));
+    if (tr_->sprite)
+        speaker_view_ = std::make_unique<sprite_speaker_view>(tr_->sprite);
     const auto& l = tr_->layout;
     const auto& b = *tr_->buttons;
     sprites_ = {crop(b, l.scroll_up_cut),
@@ -210,6 +212,13 @@ void conversation_screen::draw_translator(screen_context& ctx) {
     }
     r.clear(0, static_cast<render::color_index>(l.clear_colour));
     r.draw_sprite({}, l.scene.x, l.scene.y, scene);
+    if (speaker_view_) {
+        // (A speaker that is a sprite is drawn over the scene, inside it.)
+        render::view inside;
+        inside.origin_x = l.scene.x, inside.origin_y = l.scene.y;
+        inside.max_x = scene.width - 1, inside.max_y = scene.height - 1;
+        speaker_view_->draw(r, inside, 0, 0);
+    }
     const int elapsed = static_cast<int>(static_cast<long long>(updates_) * 182065 / 700000);
     const int rel = elapsed - node_tick_;
     if (elapsed < 1)

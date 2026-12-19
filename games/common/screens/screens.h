@@ -39,6 +39,7 @@
 #include "games/common/screens/hit_effects.h"
 #include "games/common/screens/instruments.h"
 #include "games/common/screens/smoothed_places.h"
+#include "games/common/screens/sprite_draw.h"
 #include "games/common/screens/system_view_layout.h"
 #include "games/common/screens/talk_layout.h"
 #include "games/common/screens/trade_extras.h"
@@ -385,6 +386,9 @@ public:
         /// The talk is a call between ships, not with a place: the offers to trade are left out
         /// (a game that gives such talks a terrain of their own sets it).
         bool ship_talk = false;
+        /// The speaker, where it is a sprite (the scene's animation then has no actors of its own,
+        /// only the sprite's colours): drawn over the scene, talking while a node's words are said.
+        std::shared_ptr<const animation::sprite_speaker> sprite;
     };
     /// `terrain` is the system's record byte that chose the picture.
     void set_translator(translator t, int terrain);
@@ -409,6 +413,15 @@ public:
         scene_picture_ = std::move(picture);
     }
     const content::image* scene_picture() const { return scene_picture_.get(); }
+    /// The speaker, where it is a sprite: drawn in the plain page's scene frame (in place of the
+    /// picture), fitted to it; it talks while a node's words are said. (A translator's sprite is
+    /// its own: see `translator::sprite`.)
+    void set_scene_sprite(std::shared_ptr<const animation::sprite_speaker> speaker) {
+        speaker_view_ =
+            speaker ? std::make_unique<sprite_speaker_view>(std::move(speaker)) : nullptr;
+    }
+    /// The speaker that is a sprite, as it plays (null for none).
+    const sprite_speaker_view* speaker_sprite() const { return speaker_view_.get(); }
     /// The reply the cursor is on, from 0.
     int chosen_reply() const { return answers_.selected(); }
 
@@ -497,6 +510,12 @@ private:
     ui::words_box words_; ///< the plain page's words
     int paged_node_ = -2; ///< the node whose words are shown (a new one starts at their first page)
     std::unique_ptr<animated_scene> scene_;
+    /// The speaker that is a sprite, and whether the words shown are still to be said by it.
+    std::unique_ptr<sprite_speaker_view> speaker_view_;
+    bool speak_due_ = true;
+    void step_speaker();
+    /// Draws the sprite speaker fitted to the plain page's scene frame `area`.
+    void draw_scene_sprite(render::renderer& r, const ui::theme& colours, const render::rect& area);
     /// The sprites cut from the buttons' picture: scroll up and down, a choice's button, and each
     /// lit.
     struct cut_sprites {

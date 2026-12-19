@@ -128,6 +128,13 @@ public:
     /// Draws a sprite stretched to |w| x |h|; a negative width or height flips it.
     virtual std::optional<rect> draw_sprite_scaled(const view& v, int x, int y, int w, int h,
                                                    const content::image& sprite) = 0;
+    /// Draws an indexed sprite as `draw_sprite_scaled` does, each of its colours put through
+    /// `remap` first (a colour remapped to 0 is clear; 0 stays clear): a shadow, a tint, a colour
+    /// swapped for another. A picture that is not indexed is drawn as it is. The default draws a
+    /// remapped copy.
+    virtual std::optional<rect> draw_sprite_remapped(const view& v, int x, int y, int w, int h,
+                                                     const content::image& sprite,
+                                                     std::span<const color_index, 256> remap);
 
     // --- text ---
     /// Draws `text` with its top-left at (x, y) relative to the view origin and

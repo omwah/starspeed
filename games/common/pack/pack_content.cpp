@@ -20,6 +20,7 @@
 #include "games/common/supply/flipbook_scene.h"
 #include "games/common/supply/hit_boxes_json.h"
 #include "games/common/supply/mesh_content.h"
+#include "games/common/supply/sprite_json.h"
 #include "games/common/supply/starting_goods_json.h"
 #include "games/common/supply/system_view_layout_json.h"
 #include "games/common/supply/talk_layout_json.h"
@@ -590,6 +591,20 @@ public:
         return scene || scene.error().code == core::errc::not_found ? std::string()
                                                                     : scene.error().message;
     }
+    /// A talk's speaker that is a sprite: `scenes/2d/<name>.json` of kind "sprite", with the
+    /// sprite of `sprites/` it names (see `read_sprite_speaker`); null if there is none or it is
+    /// bad.
+    std::shared_ptr<const animation::sprite_speaker>
+    sprite_speaker(std::string_view name) const override {
+        auto speaker = read_sprite_speaker(name);
+        return speaker ? std::make_shared<const animation::sprite_speaker>(std::move(*speaker))
+                       : nullptr;
+    }
+    std::string sprite_speaker_fault(std::string_view name) const override {
+        const auto speaker = read_sprite_speaker(name);
+        return speaker || speaker.error().code == core::errc::not_found ? std::string()
+                                                                        : speaker.error().message;
+    }
     /// A conversation's terrain: `scenes/2d/<name>.json` of kind "terrain" with the palette picture
     /// it names beside it (see `read_terrain_scene`); null if there is none or it is bad.
     std::shared_ptr<const content::image> terrain(std::string_view name) const override {
@@ -833,6 +848,47 @@ private:
                     return std::unexpected(bytes.error());
                 return formats::decode_png(*bytes);
             });
+    }
+    /// The sprite `sprites/<name>.json` with its sheet beside it; with `layers`, the sprites its
+    /// layers name (which may have none of their own).
+    core::result<std::shared_ptr<const animation::sprite_sheet>>
+    read_sprite(const std::string& name, bool layers) const {
+        if (!safe(name))
+            return core::fail(core::errc::invalid, "'" + name + "' is not a plain name");
+        const std::string path = std::string(supply::sprites_folder) + name + ".json";
+        const auto text = text_at(path);
+        if (!text)
+            return std::unexpected(text.error());
+        if (!*text)
+            return core::fail(core::errc::invalid, path + ": there is no such file");
+        auto sprite = supply::read_sprite(
+            **text, path,
+            [this](const std::string& file) -> core::result<content::image> {
+                const auto bytes = files_.read(std::string(supply::sprites_folder) + file);
+                if (!bytes)
+                    return std::unexpected(bytes.error());
+                return formats::decode_png(*bytes);
+            },
+            layers ? supply::sprite_loader(
+                         [this](const std::string& layer) { return read_sprite(layer, false); })
+                   : supply::sprite_loader());
+        if (!sprite)
+            return std::unexpected(sprite.error());
+        return std::make_shared<const animation::sprite_sheet>(std::move(*sprite));
+    }
+    /// The sprite speaker `scenes/2d/<name>.json`: not_found if the pack has no such scene or it is
+    /// not of kind "sprite", the reader's failure (it names the file) if it is bad.
+    core::result<animation::sprite_speaker> read_sprite_speaker(std::string_view name) const {
+        if (!safe(name))
+            return core::fail(core::errc::not_found, "not a plain name");
+        const std::string path = std::string(scenes_2d) + std::string(name) + ".json";
+        const auto text = text_at(path);
+        if (!text)
+            return std::unexpected(text.error());
+        if (!*text || !supply::is_sprite_scene(**text))
+            return core::fail(core::errc::not_found, path + ": there is no sprite speaker");
+        return supply::read_sprite_speaker(
+            **text, path, [this](const std::string& sprite) { return read_sprite(sprite, true); });
     }
     /// The terrain scene `scenes/2d/<name>.json`, as `read_animation` tells of a flip-book.
     core::result<content::image> read_terrain(std::string_view name) const {

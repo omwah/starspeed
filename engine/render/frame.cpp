@@ -343,6 +343,18 @@ void draw_layer_passes(const frame& f) {
     (void)f.meshes->picture();
 }
 
+std::optional<rect> renderer::draw_sprite_remapped(const view& v, int x, int y, int w, int h,
+                                                   const content::image& sprite,
+                                                   std::span<const color_index, 256> remap) {
+    if (sprite.format != content::pixel_format::indexed8)
+        return draw_sprite_scaled(v, x, y, w, h, sprite);
+    auto copy = sprite;
+    for (auto& p : copy.pixels)
+        if (p != 0)
+            p = remap[p];
+    return draw_sprite_scaled(v, x, y, w, h, copy);
+}
+
 void renderer::place_layer(const view& v, int x, int y, int w, int h, mesh_layer& layer) {
     layer.set_palette(palette());
     draw_sprite_scaled(v, x, y, w, h, layer.picture());

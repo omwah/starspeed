@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "sprite speaker",
+  "description": "A talk's speaker that is a sprite, in scenes/2d/<name>.json of a pack: a conversation's 'pan' may name it in place of a flip-book. Experimental.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["kind", "sprite", "at"],
+  "properties": {
+    "kind": {"description": "\"sprite\".", "const": "sprite"},
+    "sprite": {"description": "The sprite (sprites/<name>.json).", "type": "string", "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]*$", "maxLength": 64},
+    "at": {"description": "Where the sprite's origin is put on the scene (from the terrain's top left corner).", "type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "integer", "minimum": -4096, "maximum": 4096}},
+    "idle": {"description": "The tag played while the speaker is silent (default \"idle\").", "type": "string", "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]*$", "maxLength": 32},
+    "talk": {"description": "The tag played while the speaker says a node's words (default \"talk\").", "type": "string", "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]*$", "maxLength": 32},
+    "talk_ticks": {
+      "description": "How long the speaker talks for a node's words, in ticks: 'least', and 'per_letter' for each letter that is not a space, at most 'most' (defaults 70, 4 and 1400).",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "least": {"type": "integer", "minimum": 0, "maximum": 70000},
+        "per_letter": {"type": "integer", "minimum": 0, "maximum": 70000},
+        "most": {"type": "integer", "minimum": 0, "maximum": 70000}
+      }
+    },
+    "speaker": {"description": "A note; not used.", "type": "string"},
+    "species": {"description": "A note; not used.", "type": "integer", "minimum": 0, "maximum": 1000},
+    "terrain": {"description": "A note; not used.", "type": "string"},
+    "space": {"description": "The size of the scene (the terrain's): the plain talk page fits it to its frame for the speaker (default: what the first frame reaches).", "type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "integer", "minimum": 1, "maximum": 16384}}
+  }
+}

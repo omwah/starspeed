@@ -31,6 +31,7 @@
 #include "games/common/supply/boxes_layout_json.h"
 #include "games/common/supply/cinematic_layout_json.h"
 #include "games/common/supply/picture_words.h"
+#include "games/common/supply/sprite_json.h"
 #include "games/common/trade/item_table.h"
 #include "games/common/ui/ui.h"
 #include "pack/pack_tool.h"
@@ -129,6 +130,7 @@ public:
             check_system_pictures();
             check_cinematic();
             check_scenes();
+            check_sprites();
             check_scenes3d();
             check_dialogs();
             check_palettes();
@@ -2107,6 +2109,72 @@ private:
         }
     }
 
+    /// The sprite `sprites/<name>.json` read as the game reads it, with the sprites its layers
+    /// name where `layers`.
+    core::result<std::shared_ptr<const games::animation::sprite_sheet>>
+    read_sprite_file(const std::string& name, bool layers) const {
+        const std::string path = std::string(games::supply::sprites_folder) + name + ".json";
+        const auto text = read_text(dir_ / path);
+        if (!text)
+            return core::fail(core::errc::invalid, path + ": there is no such file");
+        auto sprite = games::supply::read_sprite(
+            *text, path,
+            [this](const std::string& file) -> core::result<content::image> {
+                if (auto image = decode_picture(std::string(games::supply::sprites_folder) + file))
+                    return std::move(*image);
+                return core::fail(core::errc::invalid,
+                                  "sprites/" + file + " is not there or is not a picture");
+            },
+            layers ? games::supply::sprite_loader([this](const std::string& layer) {
+                return read_sprite_file(layer, false);
+            })
+                   : games::supply::sprite_loader());
+        if (!sprite)
+            return std::unexpected(sprite.error());
+        return std::make_shared<const games::animation::sprite_sheet>(std::move(*sprite));
+    }
+
+    /// The sprites of `sprites/`: each read as the game reads it (what is wrong is told in the
+    /// reader's words, which name the file and the place), and a sprite that no speaker (a 2D scene
+    /// of kind "sprite") or layer names is a warning: the game never shows it.
+    void check_sprites() {
+        std::set<std::string> named;
+        for (const auto& path : in_folder("scenes/2d", ".json")) {
+            const auto text = read_text(dir_ / path);
+            if (!text || !games::supply::is_sprite_scene(*text))
+                continue;
+            const auto in = json::parse(*text, nullptr, false);
+            if (in.contains("sprite") && in.at("sprite").is_string())
+                named.insert(in.at("sprite").get<std::string>());
+        }
+        std::vector<std::string> read;
+        for (const auto& path : in_folder("sprites", ".json")) {
+            if (lfs_.contains(vfs::normalise_path(path)))
+                continue;
+            const auto name = stem_of(path);
+            // (What its layers name is named, whether or not the sprite can be read.)
+            if (const auto text = read_text(dir_ / path)) {
+                const auto in = json::parse(*text, nullptr, false);
+                if (in.is_object() && in.contains("layers") && in.at("layers").is_object())
+                    for (const auto& [layer, given] : in.at("layers").items())
+                        if (given.is_object() && given.contains("sprite") &&
+                            given.at("sprite").is_string())
+                            named.insert(given.at("sprite").get<std::string>());
+            }
+            const auto sprite = read_sprite_file(name, true);
+            if (!sprite) {
+                add_error(path, sprite.error());
+                continue;
+            }
+            read.push_back(path);
+        }
+        for (const auto& path : read)
+            if (!named.contains(stem_of(path)))
+                add_warning(path, "(file)",
+                            "no speaker (a scene of scenes/2d/ of kind \"sprite\") and no "
+                            "sprite's layer names it: the game never shows it");
+    }
+
     /// A speaker's frames: each inside the picture (an error: the scene cannot be made), the
     /// frames covering most of the picture, and each showing something.
     void check_speaker_scene(const std::string& file, const json& in, const std::string& picture) {
@@ -2787,6 +2855,17 @@ private:
             return;
         if (!has(scene)) {
             add(file, place, "'" + key + "' names " + scene + ", which is not there");
+            return;
+        }
+        // (A speaker may be a sprite: it is read as the game reads one.)
+        if (const auto text = read_text(dir_ / scene);
+            !terrain && text && games::supply::is_sprite_scene(*text)) {
+            if (lazy_->sprite_speaker(name))
+                return;
+            const auto fault = lazy_->sprite_speaker_fault(name);
+            add_error(scene,
+                      core::error{core::errc::invalid,
+                                  fault.empty() ? "cannot be read as a sprite speaker" : fault});
             return;
         }
         if (terrain ? static_cast<bool>(lazy_->terrain(name))

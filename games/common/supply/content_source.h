@@ -9,6 +9,7 @@
 #include "formats/original/model.h"
 #include "formats/original/pan.h"
 #include "formats/original/pic.h"
+#include "games/common/animation/sprite.h"
 #include "games/common/screens/chart_layout.h"
 #include "games/common/screens/cinematic_layout.h"
 #include "games/common/screens/system_view_layout.h"
@@ -83,6 +84,19 @@ public:
     /// in the words of its reader (which name the file); empty if there is no such scene, or the
     /// game cannot say.
     virtual std::string animation_fault(std::string_view name) const {
+        (void)name;
+        return {};
+    }
+    /// A talk's speaker that is a sprite (`scenes/2d/<name>.json` of kind "sprite", with the
+    /// sprites of `sprites/` it names); null if the game has none of that name (a flip-book of
+    /// that name is not one) or it cannot be read. The original games have none.
+    virtual std::shared_ptr<const animation::sprite_speaker>
+    sprite_speaker(std::string_view name) const {
+        (void)name;
+        return nullptr;
+    }
+    /// Why `sprite_speaker(name)` is null, as `animation_fault` says it of a scene.
+    virtual std::string sprite_speaker_fault(std::string_view name) const {
         (void)name;
         return {};
     }

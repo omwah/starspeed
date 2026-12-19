@@ -35,6 +35,7 @@ RULES = [
     ("tools/palette.json", "tools/pictures.py", PICTURES, ["tools/prompts.json"], "CC0-1.0"),
     ("pictures/room_*.png", "tools/room.py", PICTURES, ["tools/palette.json"], "CC0-1.0"),
     ("layouts/engine_room.json", "tools/room.py", PICTURES, [], "CC0-1.0"),
+    ("sprites/*.png", "tools/sprites.py", "python3 tools/sprites.py", ["tools/palette.json"], "CC0-1.0"),
     ("models/*", "tools/models.py", "python3 tools/models.py", [], "CC0-1.0"),
     ("content/hit_boxes.json", "tools/models.py", "python3 tools/models.py", [], "CC0-1.0"),
     ("fonts/LICENSE-DejaVu.txt", "hand-written", None, [], "Bitstream-Vera"),

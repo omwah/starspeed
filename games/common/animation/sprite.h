@@ -1,0 +1,181 @@
+#pragma once
+// Sprites: frames cut from a palette picture, each shown for its own number of ticks of the game's
+// clock, gathered into named runs ("tags") that play forward, backward or to and fro, with names
+// fired as frames come up, points that move with the frames (where a mouth is), and layers (a
+// mouth drawn over a body at such a point). A `sprite_player` plays one tag a tick at a time in
+// whole numbers only, so that a sprite plays the same on every machine and in every replay.
+//
+// What the files say is in docs/modding/experimental/sprites.md; the reader is
+// games/common/supply/sprite_json.h.
+
+#include "content/content.h"
+
+#include <cstdint>
+#include <map>
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+namespace starspeed::games::animation {
+
+/// The bounds of a sprite, in one place.
+namespace sprite_limits {
+constexpr int frames = 4096;  ///< frames a sprite is cut into
+constexpr int tags = 256;     ///< tags of a sprite (mirrored ones counted)
+constexpr int side = 4096;    ///< the widest and tallest a sheet may be
+constexpr int ticks = 7000;   ///< ticks a frame may be shown for (100 seconds)
+constexpr int repeat = 65535; ///< passes a tag may be played for before it ends
+constexpr int events = 256;   ///< events of one tag
+constexpr int points = 32;    ///< points of a sprite
+constexpr int layers = 8;     ///< layers of a sprite
+constexpr int name = 32;      ///< letters of a tag's, an event's, a point's or a layer's name
+constexpr int place = 4096;   ///< a point or an origin lies within this of the frame's corner
+} // namespace sprite_limits
+
+/// Which way a tag goes through its frames: from its first to its last, from its last to its first,
+/// or to and fro (starting at the first or at the last; the end frames are not shown twice).
+enum class sprite_direction : std::uint8_t { forward, reverse, pingpong, pingpong_reverse };
+
+/// What of a frame a pointer hits: its whole cut, or only its pixels that are not clear.
+enum class sprite_hit : std::uint8_t { box, pixels };
+
+/// A frame: the part of the sheet it is (`picture`, cut once as the sprite is read), the point of
+/// it that is put where the sprite is placed (its feet, say), and how many ticks it is shown for.
+struct sprite_frame {
+    int x = 0, y = 0, w = 0, h = 0; ///< where it is cut from the sheet
+    int origin_x = 0, origin_y = 0; ///< from the cut's top left corner
+    int ticks = 1;
+    content::image picture;
+};
+
+/// A name fired as a tag's frame `frame` (a frame of the sheet) comes up.
+struct sprite_event {
+    int frame = 0;
+    std::string name;
+};
+
+/// A named run of frames.
+struct sprite_tag {
+    std::string name;
+    int from = 0, to = 0; ///< frames of the sheet, `from` <= `to`
+    sprite_direction direction = sprite_direction::forward;
+    /// How many passes along the frames it plays before it ends (0: it plays on for ever). A pass
+    /// is once from one end to the other: to and fro is two passes.
+    int repeat = 0;
+    /// The tag played when this one ends (none: it holds its last frame).
+    std::string next;
+    bool mirrored = false;            ///< drawn flipped left to right (a tag made by `mirror_as`)
+    std::vector<sprite_event> events; ///< by frame
+};
+
+/// Where a point is on the frames from `from` to `to`: from the frame's cut's top left corner.
+struct sprite_point_run {
+    int from = 0, to = 0;
+    int x = 0, y = 0;
+};
+
+struct sprite_point {
+    std::string name;
+    std::vector<sprite_point_run> runs; ///< in order, not overlapping
+};
+
+struct sprite_sheet;
+
+/// A sprite drawn over this one: its origin at the point `at_point` of the frame shown (on a frame
+/// without that point it is not drawn). As the sprite plays a tag, the layer plays the tag `tags`
+/// names for it, or one of the same name; it shows its first frame where it has neither.
+struct sprite_layer {
+    std::string name;
+    std::string sprite;
+    std::string at_point;
+    std::map<std::string, std::string> tags;
+    std::shared_ptr<const sprite_sheet> sheet;
+};
+
+/// A sprite as it is read.
+struct sprite_sheet {
+    std::vector<sprite_frame> frames;
+    std::vector<sprite_tag> tags;     ///< by name
+    std::vector<sprite_point> points; ///< by name
+    std::vector<sprite_layer> layers; ///< by name: drawn in that order, over the sprite
+    sprite_hit hit = sprite_hit::box;
+    /// The sheet's colours (the pack's palette), where its picture has them.
+    std::optional<content::palette> palette;
+    int pal_first = 0, pal_last = 255;
+
+    /// The tag called `name`'s place in `tags`, or -1.
+    int tag_index(std::string_view name) const;
+    /// Where the point `name` is on frame `frame` (from the frame's top left corner), or none.
+    std::optional<std::pair<int, int>> point(std::string_view name, int frame) const;
+};
+
+/// Whether (`x`, `y`), from the origin of frame `frame` placed as drawn (flipped where `flipped`),
+/// hits the frame: inside its cut, and, for a sprite whose hit is `pixels`, on a pixel that is not
+/// clear.
+bool sprite_hits(const sprite_sheet& sheet, int frame, bool flipped, int x, int y);
+
+/// Plays a sprite's tags, one tick at a time.
+class sprite_player {
+public:
+    sprite_player() = default;
+    explicit sprite_player(std::shared_ptr<const sprite_sheet> sheet) : sheet_(std::move(sheet)) {}
+
+    /// Starts the tag `name` from its first frame (the events of that frame are fired). False,
+    /// and nothing changes, where the sprite has no such tag.
+    bool play(std::string_view name);
+    /// Starts the tag at place `index` of the sprite's tags.
+    bool play(int index);
+    /// One tick: the frame shown is held a tick longer, or the next comes up.
+    void step();
+
+    /// The frame of the sheet shown (0 before any tag is played).
+    int frame() const { return frame_; }
+    /// The tag played (-1 for none).
+    int tag() const { return tag_; }
+    /// Whether the frame is drawn flipped left to right.
+    bool flipped() const;
+    /// Whether the tag has ended (it holds its last frame).
+    bool finished() const { return finished_; }
+    /// The passes the tag has made since it was started.
+    int passes() const { return passes_; }
+    /// How long the frame has been shown, in ticks.
+    int ticks_in_frame() const { return tick_in_frame_; }
+
+    /// What the last `step` (and any `play` after it) fired: the names of the frames that came up,
+    /// in order; whether a pass ended and the tag went round again; whether a tag ended.
+    const std::vector<std::string>& events() const { return events_; }
+    bool looped() const { return looped_; }
+    bool ended() const { return ended_; }
+
+    const sprite_sheet* sheet() const { return sheet_.get(); }
+
+private:
+    void enter(int frame);
+    void advance();
+    std::shared_ptr<const sprite_sheet> sheet_;
+    int tag_ = -1, frame_ = 0, way_ = 1, tick_in_frame_ = 0, passes_ = 0;
+    bool finished_ = false, looped_ = false, ended_ = false;
+    std::vector<std::string> events_;
+};
+
+/// A talk's speaker that is a sprite (`scenes/2d/<name>.json` of kind "sprite"): the sprite, where
+/// its origin is put on the scene, the tags it plays while it speaks and while it does not, and how
+/// long it speaks for a node's words: `least` ticks and `per_letter` for each letter, at most
+/// `most`.
+struct sprite_speaker {
+    std::shared_ptr<const sprite_sheet> sheet;
+    std::string sprite;
+    int at_x = 0, at_y = 0;
+    std::string idle = "idle", talk = "talk";
+    int least = 70, per_letter = 4, most = 1400;
+    /// The size of the scene the speaker is placed in (0 by 0: not given). The plain talk page
+    /// fits this to its frame for the speaker; without it, what the speaker's first frame covers.
+    int space_w = 0, space_h = 0;
+    /// The ticks the speaker talks for words of `letters` letters.
+    int talk_ticks(int letters) const;
+};
+
+} // namespace starspeed::games::animation

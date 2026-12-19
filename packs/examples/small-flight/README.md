@@ -29,6 +29,7 @@ It shows one of each part a pack can give:
 | Fight numbers | `rules/fight.json`, `rules/fight_shape.json` |
 | The raiders' fight | `scripts/raiders.lua`, `rules/fight_world.json` |
 | A 3D scene with a choice | `scripts/ashgate.lua`, `scenes/3d/ashgate_hail.json` |
+| A talk's speaker that is a sprite | `scenes/2d/warden.json`, `sprites/`, `tools/sprites.py` |
 | Recordings that prove it | `recordings/` |
 
 ## Try it
@@ -115,6 +116,13 @@ this pack looks for.
   gone or destroyed. `content/screen_words.json`: the words of the screens.
 - `dialog/`, `words/`: the wardens' conversation and its graph (it opens trade). The default talk, trade and system
   pages need no layout of their own: arrow keys and the pointer work on them.
+- `scenes/2d/warden.json`, `sprites/`: the wardens' speaker, a sprite (see the guide's
+  `docs/modding/experimental/sprites.md`). The conversation's entry in `dialog/conversations.json` names it as its
+  `pan`; the talk page shows Warden Oss in its scene's frame, idle (a breath, a blink) while she is silent and talking
+  while she says a node's words. `sprites/warden.json` holds her eight frames, the tags `idle` and `talk` and the point
+  her mouth is drawn at; her mouth is a sprite of its own, `sprites/warden_mouth.json`, a layer that plays its own
+  `talk` tag while she talks and shows its shut frame while she rests. `tools/sprites.py` draws both sheets by hand on
+  the pack's palette; the JSON files are written by hand.
 - `menus.json`, `sequences/title.json`, `pictures/`, `fonts/`: the title and its menu, the pictures and the fonts.
 - `tools/`: the scripts that made the pictures, models, fonts and `ASSETS.toml`. They use only the Python 3 standard
   library, except `tools/fonts.py`, which needs Pillow and the DejaVu fonts.
@@ -170,8 +178,8 @@ this pack with an image-generation tool, from the prompts in `tools/prompts.json
 than the pack and are not in it: `tools/pictures.py` reads them from a folder you give it (`title.png`, `cockpit.png`,
 `depot.png`, `navmap.png`), averages them down to 640 by 360, shares one palette between them and writes the pictures the
 pack holds, then calls `tools/cockpit.py` (the cockpit's drawn parts) and `tools/room.py` (the engine room). Run again
-with the four originals it gives the same files. Everything else drawn, the models and the fonts are made by the
-scripts in `tools/` and make the same files each time.
+with the four originals it gives the same files. Everything else drawn (the warden's sprite included, by `tools/sprites.py`), the models and the
+fonts are made by the scripts in `tools/` and make the same files each time.
 
 ## Make it your own
 

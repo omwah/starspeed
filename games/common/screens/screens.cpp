@@ -989,12 +989,14 @@ bool conversation_screen::restore(const std::string& id, std::string previous) {
     first_toggle_ = 2;
     node_tick_ = 0;
     word_.reset();
+    speak_due_ = true;
     return true;
 }
 
 void conversation_screen::jump(const std::string& id) {
     runner_.jump(id);
     untold_ = true;
+    speak_due_ = true;
     rebuild_menu();
     placed_ = false;
     scrolled_ = 0;
@@ -1043,6 +1045,45 @@ void conversation_screen::tell_state() const {
         observer_.at_state(runner_.current() ? runner_.current()->id : std::string());
 }
 
+// The sprite speaker takes a step at every tick of the game's clock; it says the words a node shows
+// as they come up.
+void conversation_screen::step_speaker() {
+    if (!speaker_view_)
+        return;
+    if (std::exchange(speak_due_, false)) {
+        const int node = runner_.node();
+        if (runner_.current() && node >= 0 && static_cast<std::size_t>(node) < bin_->nodes.size())
+            speaker_view_->speak(spoken_letters(said(static_cast<std::size_t>(node))));
+    }
+    speaker_view_->step();
+}
+
+void conversation_screen::draw_scene_sprite(render::renderer& r, const ui::theme& colours,
+                                            const render::rect& area) {
+    const auto& sheet = *speaker_view_->speaker().sheet;
+    if (sheet.palette) {
+        content::image colours_of;
+        colours_of.pal = sheet.palette;
+        colours_of.pal_first = sheet.pal_first, colours_of.pal_last = sheet.pal_last;
+        ui::install_image_palette(r, colours_of);
+    }
+    ui::install_ui_palette(r); // (the default page's colours are the toolkit's)
+    ui::draw_frame(r, {}, area, colours.frame);
+    // (The speaker's scene fitted to the frame, in proportion, in the middle.)
+    const auto [space_w, space_h] = speaker_view_->space();
+    const int room_w = std::max(1, area.w - 2), room_h = std::max(1, area.h - 2);
+    const bool by_width =
+        static_cast<long long>(room_w) * space_h <= static_cast<long long>(room_h) * space_w;
+    const sprite_scale scale =
+        by_width ? sprite_scale{room_w, space_w} : sprite_scale{room_h, space_h};
+    const int w = std::max(1, scale.of(space_w)), h = std::max(1, scale.of(space_h));
+    render::view inside;
+    inside.origin_x = area.x + 1 + (room_w - w) / 2;
+    inside.origin_y = area.y + 1 + (room_h - h) / 2;
+    inside.max_x = w - 1, inside.max_y = h - 1;
+    speaker_view_->draw(r, inside, 0, 0, scale);
+}
+
 screen_action conversation_screen::update(screen_context& ctx) {
     tell_state();
     if (std::exchange(word_stale_, false)) {
@@ -1053,6 +1094,7 @@ screen_action conversation_screen::update(screen_context& ctx) {
     }
     if (std::exchange(untold_, false))
         tell_words();
+    step_speaker();
     if (scene_) {
         // The scene takes a step at every second tick of the original's 18.2 Hz clock, and the terrain's
         // colours turn one place on the tick before it.
@@ -1209,6 +1251,7 @@ screen_action conversation_screen::update(screen_context& ctx) {
         }
         rebuild_menu();
         tell_words();
+        speak_due_ = true;
         placed_ = false;
         lit_ = tr_ && scene_;   // (the new node's pointer is up with its words)
         toggles_seen_ = 0;
@@ -1254,7 +1297,9 @@ void conversation_screen::draw_default(screen_context& ctx) {
     // The scene: the picture the pack has for the speaker or the place, or the speaker's name.
     if (g.wide) {
         draw_default_panel(r, c, g.scene);
-        if (!scene_picture_ || !draw_default_picture(r, c, g.scene, *scene_picture_)) {
+        if (speaker_view_) {
+            draw_scene_sprite(r, c, g.scene);
+        } else if (!scene_picture_ || !draw_default_picture(r, c, g.scene, *scene_picture_)) {
             const auto lines = ui::wrap_text(r, ctx.font, speaker_, g.scene.w - 2 * pd - 2);
             int y = g.scene.y + std::max(pd, (g.scene.h - static_cast<int>(lines.size()) * row) / 2);
             for (const auto& line : lines) {

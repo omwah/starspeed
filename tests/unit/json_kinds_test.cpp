@@ -191,7 +191,10 @@ TEST(JsonKinds, PlacesAreTheReadersPaths) {
     EXPECT_EQ(names("pictures/gauge.cuts.json"), v{"picture cuts"});
     EXPECT_EQ(names("pictures/hud/gauge.cuts.json"), v{"picture cuts"});
     EXPECT_TRUE(names("pictures/gauge.json").empty());
-    EXPECT_EQ(names("scenes/2d/orrow.json"), (v{"2d scene (flip-book)", "2d scene (terrain)"}));
+    EXPECT_EQ(names("scenes/2d/orrow.json"),
+              (v{"2d scene (flip-book)", "2d scene (terrain)", "2d scene (sprite speaker)"}));
+    EXPECT_EQ(names("sprites/warden.json"), v{"sprite"});
+    EXPECT_TRUE(names("sprites/more/warden.json").empty());
     EXPECT_EQ(names("scenes/3d/drive_out.json"), v{"3d scene"});
     EXPECT_TRUE(names("scenes/orrow.json").empty());
     EXPECT_TRUE(names("scenes/3d/more/drive_out.json").empty());
@@ -203,6 +206,7 @@ TEST(JsonKinds, PlacesAreTheReadersPaths) {
     EXPECT_TRUE(gp::judged_place("game.json"));
     EXPECT_TRUE(gp::judged_place("scenes/orrow.json"));
     EXPECT_TRUE(gp::judged_place("layouts/cockpits/seat.json"));
+    EXPECT_TRUE(gp::judged_place("sprites/warden.json"));
     EXPECT_FALSE(gp::judged_place("tools/x.json"));
     EXPECT_FALSE(gp::judged_place("lua/x.json"));
     EXPECT_FALSE(gp::judged_place("layouts/.old/x.json"));
@@ -294,6 +298,17 @@ TEST(JsonKinds, TwoDScenes) {
     ASSERT_EQ(v.found, rule::misplaced);
     EXPECT_EQ(v.kinds.front()->name, "2d scene (terrain)");
     EXPECT_EQ(v.target, "scenes/2d/anvil.json");
+    // (A speaker that is a sprite is a 2D scene; a sprite goes to sprites/.)
+    const json sprite_speaker = {{"kind", "sprite"}, {"sprite", "warden"}, {"at", {48, 87}}};
+    EXPECT_EQ(judged("scenes/2d/warden.json", sprite_speaker).found, rule::right);
+    const json sprite = {{"format", 1},
+                         {"sheet", "warden.png"},
+                         {"frames", json::array({{{"cut", {0, 0, 1, 1}}, {"ticks", 1}}})},
+                         {"tags", {{"idle", {{"from", 0}, {"to", 0}}}}}};
+    EXPECT_EQ(judged("sprites/warden.json", sprite).found, rule::right);
+    v = judged("pictures/warden.json", sprite);
+    ASSERT_EQ(v.found, rule::misplaced);
+    EXPECT_EQ(v.target, "sprites/warden.json");
     // (A sequence where the 3D scenes are goes to the sequences.)
     v = judged("scenes/3d/title.json", {{"steps", json::array()}});
     EXPECT_EQ(v.target, "sequences/title.json");

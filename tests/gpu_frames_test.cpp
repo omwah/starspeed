@@ -7,6 +7,7 @@
 // software. Without a device the tests are skipped with a message, unless STARSPEED_REQUIRE_GPU=1.
 #include "content/convert.h"
 #include "core/frame_stages.h"
+#include "games/common/screens/sprite_draw.h"
 #include "gpu_frame_check.h"
 #include "platform/letterbox.h"
 #include "platform/overlay_text.h"
@@ -123,6 +124,61 @@ TEST_F(gpu_frame, the_planes_marks_and_palette_come_out_as_the_software_executor
         r.draw_sprite({}, 12, 9, rgba_picture(9, 5, {250, 20, 130, 128})); // blended at once
         r.line({}, {77}, 0, 22, 36, 0);
         expect_same(r, "planes");
+    }
+}
+
+TEST_F(gpu_frame, sprites_flipped_scaled_remapped_and_a_talking_speaker_come_out_as_in_software) {
+    namespace anim = games::animation;
+    // A sprite of three frames, 6 x 5, each its own colours with a clear corner; a mouth of two.
+    const auto frames_of = [](int n, int w, int h, int first) {
+        auto sheet = std::make_shared<anim::sprite_sheet>();
+        for (int k = 0; k < n; ++k) {
+            anim::sprite_frame f;
+            f.w = w, f.h = h, f.origin_x = w / 2, f.origin_y = h - 1, f.ticks = 2 + k;
+            f.picture.width = w, f.picture.height = h;
+            for (int i = 0; i < w * h; ++i)
+                f.picture.pixels.push_back(
+                    i == 0 ? 0 : static_cast<std::uint8_t>(first + k * 7 + i % 5));
+            sheet->frames.push_back(std::move(f));
+        }
+        return sheet;
+    };
+    const auto tag = [](std::string name, int from, int to, anim::sprite_direction way) {
+        anim::sprite_tag t;
+        t.name = std::move(name), t.from = from, t.to = to, t.direction = way;
+        return t;
+    };
+    auto mouth = frames_of(2, 3, 2, 120);
+    mouth->tags = {tag("idle", 0, 0, anim::sprite_direction::forward),
+                   tag("talk", 0, 1, anim::sprite_direction::pingpong)};
+    auto body = frames_of(3, 6, 5, 30);
+    body->tags = {tag("idle", 0, 0, anim::sprite_direction::forward),
+                  tag("talk", 1, 2, anim::sprite_direction::forward)};
+    body->points = {{"m", {{0, 2, 3, 2}}}};
+    body->layers = {{"lips", "mouth", "m", {}, mouth}};
+    auto speaker = std::make_shared<anim::sprite_speaker>();
+    speaker->sheet = body;
+    speaker->at_x = 10, speaker->at_y = 12;
+    speaker->least = 5, speaker->per_letter = 1, speaker->most = 40;
+    std::array<color_index, 256> remap{};
+    for (int i = 0; i < 256; ++i)
+        remap[static_cast<std::size_t>(i)] = static_cast<color_index>(255 - i);
+    for (const int k : {1, 2, 3}) {
+        SCOPED_TRACE(k);
+        two_plane_renderer r(k, space_of(48, 30));
+        r.set_palette(0, ramp());
+        games::screens::sprite_speaker_view talker(speaker);
+        talker.speak(12);
+        for (int tick = 0; tick < 24; ++tick) {
+            r.clear(0, 5);
+            r.draw_sprite({}, 30, 2, rgba_picture(9, 5, {10, 200, 30, 255}));
+            games::screens::draw_sprite_frame(r, {}, 6, 8, *body, tick % 3, tick % 2 == 1);
+            games::screens::draw_sprite_frame(r, {}, 36, 20, *body, 2, true, &remap);
+            games::screens::draw_sprite_frame(r, {}, 20, 26, *body, 1, false, nullptr, {5, 3});
+            talker.draw(r, {}, 20, 4, {k == 1 ? 1 : 3, 2});
+            expect_same(r, "tick " + std::to_string(tick));
+            talker.step();
+        }
     }
 }
 
