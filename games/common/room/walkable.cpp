@@ -62,7 +62,8 @@ bool cross_properly(walk_point a, walk_point b, walk_point c, walk_point d) {
 i64 area2(const ring& r) {
     i64 sum = 0;
     for (std::size_t i = 0, j = r.size() - 1; i < r.size(); j = i++)
-        sum += static_cast<i64>(r[j].first) * r[i].second - static_cast<i64>(r[i].first) * r[j].second;
+        sum +=
+            static_cast<i64>(r[j].first) * r[i].second - static_cast<i64>(r[i].first) * r[j].second;
     return sum;
 }
 

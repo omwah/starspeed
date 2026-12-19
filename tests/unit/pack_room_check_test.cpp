@@ -218,8 +218,9 @@ TEST(pack_room_check, a_rooms_walking_is_judged_its_costumes_its_actors_and_its_
     EXPECT_TRUE(to->warning);
     // A walk_to the player's actor cannot reach: a second area, apart from the first.
     change(set, R"("walk_to": [537, 200])", R"("walk_to": [700, 330])");
-    change(set, R"([636, 354], [4, 354]]})",
-           R"([636, 354], [4, 354]]}, {"outline": [[680, 300], [720, 300], [720, 350], [680, 350]]})");
+    change(
+        set, R"([636, 354], [4, 354]]})",
+        R"([636, 354], [4, 354]]}, {"outline": [[680, 300], [720, 300], [720, 350], [680, 350]]})");
     change(set, R"("space": [640, 360])", R"("space": [800, 360])");
     change(set, R"("at": [404, 200], "facing": "w")", R"("at": [404, 312], "facing": "w")");
     found = check_pack(pack);

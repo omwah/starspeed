@@ -82,8 +82,8 @@ core::result<int> director::add(const object_record& record) {
                               "the actor " + in_quotes(record.id) + " needs a costume");
         if (const auto missing = costume_fault(*made.sheet); !missing.empty())
             return core::fail(core::errc::invalid, "the actor " + in_quotes(record.id) +
-                                                       ": its costume " +
-                                                       in_quotes(record.sprite) + " " + missing);
+                                                       ": its costume " + in_quotes(record.sprite) +
+                                                       " " + missing);
         if (player() >= 0 && record.actor->player)
             return core::fail(core::errc::invalid,
                               "the actor " + in_quotes(record.id) +
@@ -213,12 +213,15 @@ std::vector<drawn> director::draw_list() const {
     std::vector<keyed> all;
     for (const int i : objects) {
         const auto& r = objects_[static_cast<std::size_t>(i)].record;
-        all.push_back({r.layer, r.baseline.value_or(r.y), 0,
-                       objects_[static_cast<std::size_t>(i)].order, {i, -1}});
+        all.push_back({r.layer,
+                       r.baseline.value_or(r.y),
+                       0,
+                       objects_[static_cast<std::size_t>(i)].order,
+                       {i, -1}});
     }
     for (std::size_t k = 0; k < walk_behinds_.size(); ++k)
-        all.push_back({0, walk_behinds_[k].baseline, 1, static_cast<int>(k),
-                       {-1, static_cast<int>(k)}});
+        all.push_back(
+            {0, walk_behinds_[k].baseline, 1, static_cast<int>(k), {-1, static_cast<int>(k)}});
     std::ranges::stable_sort(all, [](const keyed& a, const keyed& b) {
         return std::tie(a.layer, a.y, a.kind, a.order) < std::tie(b.layer, b.y, b.kind, b.order);
     });
@@ -790,8 +793,8 @@ void director::face_toward(int index, int x, int y) {
 core::result<std::int64_t> director::walk(int index, int x, int y, bool waited) {
     auto& o = objects_[static_cast<std::size_t>(index)];
     if (!o.record.actor)
-        return core::fail(core::errc::invalid,
-                          "the object " + in_quotes(o.record.id) + " is no actor: it does not walk");
+        return core::fail(core::errc::invalid, "the object " + in_quotes(o.record.id) +
+                                                   " is no actor: it does not walk");
     if (!walks_ || walks_->empty())
         return core::fail(core::errc::invalid,
                           "the room has no walkable areas to walk in (its set file's 'walkable')");
@@ -815,8 +818,7 @@ core::result<std::int64_t> director::walk(int index, int x, int y, bool waited) 
     o.path = std::move(way.points);
     o.leg = 0;
     // (Where it stands already, it has arrived at once.)
-    while (o.leg < o.path.size() &&
-           static_cast<std::int64_t>(o.path[o.leg].first) * 256 == o.fx &&
+    while (o.leg < o.path.size() && static_cast<std::int64_t>(o.path[o.leg].first) * 256 == o.fx &&
            static_cast<std::int64_t>(o.path[o.leg].second) * 256 == o.fy)
         ++o.leg;
     if (o.leg >= o.path.size()) {

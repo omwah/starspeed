@@ -41,9 +41,9 @@ constexpr int lines = 4096;                   ///< words said up at once
 constexpr int answers = 4096;                 ///< answers of one choice
 constexpr std::size_t said_bytes = 1u << 20;  ///< bytes of all the words said up at once
 constexpr std::size_t answer_bytes = 1u << 20; ///< bytes of one choice's answers together
-constexpr int walk_behinds = 256;             ///< walk-behinds of a room
-constexpr int speed = 65536;                  ///< an actor's speed, in units a second
-constexpr int percent = 400;                  ///< a scale, in percent
+constexpr int walk_behinds = 256;              ///< walk-behinds of a room
+constexpr int speed = 65536;                   ///< an actor's speed, in units a second
+constexpr int percent = 400;                   ///< a scale, in percent
 } // namespace ceilings
 
 /// The way an actor faces: the four straight ways and the four between them, as the room is seen

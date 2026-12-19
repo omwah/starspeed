@@ -48,7 +48,8 @@ room::walk_map map_of(std::vector<room::walk_area> areas) {
 
 /// A square floor 100 by 100 with a square hole in its middle, 40 by 40.
 room::walk_map square_with_hole() {
-    return map_of({{{{0, 0}, {100, 0}, {100, 100}, {0, 100}}, {{{30, 30}, {70, 30}, {70, 70}, {30, 70}}}}});
+    return map_of(
+        {{{{0, 0}, {100, 0}, {100, 100}, {0, 100}}, {{{30, 30}, {70, 30}, {70, 70}, {30, 70}}}}});
 }
 
 /// The length of a way, in sixteenths, from `from`.
@@ -149,8 +150,9 @@ TEST(walkable, the_shortest_way_goes_round_a_hole_by_its_corners) {
 
 TEST(walkable, a_concave_floor_is_walked_round_its_inner_corners_and_areas_are_not_joined) {
     // A U: two arms joined at the bottom.
-    const auto m = map_of({{{{0, 0}, {20, 0}, {20, 80}, {80, 80}, {80, 0}, {100, 0}, {100, 100}, {0, 100}}, {}},
-                           {{{200, 0}, {220, 0}, {220, 20}, {200, 20}}, {}}});
+    const auto m = map_of(
+        {{{{0, 0}, {20, 0}, {20, 80}, {80, 80}, {80, 0}, {100, 0}, {100, 100}, {0, 100}}, {}},
+         {{{200, 0}, {220, 0}, {220, 20}, {200, 20}}, {}}});
     EXPECT_EQ(m.bends(0), 2u) << "the two inner corners";
     const auto way = m.find({10, 10}, {90, 10});
     EXPECT_TRUE(way.reaches);
@@ -215,7 +217,9 @@ TEST(walkable, random_and_hostile_polygons_never_crash_and_every_way_stays_in_it
             const int n = pick(3, 12);
             for (int i = 0; i < n; ++i) {
                 const int range = round % 8 == 7 ? 65536 : 50;
-                corners.emplace_back(pick(-range, range), i % 3 == 0 ? corners.empty() ? 0 : corners.back().second : pick(-range, range));
+                corners.emplace_back(pick(-range, range),
+                                     i % 3 == 0 ? corners.empty() ? 0 : corners.back().second
+                                                : pick(-range, range));
             }
             areas.push_back({corners, {}});
         } else {
@@ -223,8 +227,8 @@ TEST(walkable, random_and_hostile_polygons_never_crash_and_every_way_stays_in_it
             const int big = pick(40, 4000);
             room::walk_area a{star(cx, cy, big / 2, big, pick(3, 40)), {}};
             for (int h = pick(0, 3); h > 0; --h)
-                a.holes.push_back(star(cx + pick(-big / 3, big / 3), cy + pick(-big / 3, big / 3), 2,
-                                       big / 5 + 3, pick(3, 9)));
+                a.holes.push_back(star(cx + pick(-big / 3, big / 3), cy + pick(-big / 3, big / 3),
+                                       2, big / 5 + 3, pick(3, 9)));
             areas.push_back(std::move(a));
         }
         auto m = room::walk_map::make(areas);
@@ -289,18 +293,18 @@ std::shared_ptr<const animation::sprite_sheet> costume(bool diagonals) {
     for (int i = 0; i < 10; ++i)
         frames += (i ? "," : "") + std::string(R"({"cut": [)") + std::to_string(i * 4) +
                   R"(, 0, 4, 4], "origin": [2, 3], "ticks": 5})";
-    auto read = supply::read_sprite(
-        R"({"format": 1, "sheet": "c.png", "frames": [)" + frames + R"(], "tags": {)" + tags +
-            R"(}, "points": {"head": {"at": [2, 0]}}})",
-        "sprites/captain.json",
-        [](const std::string&) -> core::result<content::image> {
-            content::image i;
-            i.width = 40, i.height = 4;
-            i.pixels.assign(160, 9);
-            i.pal.emplace();
-            return i;
-        },
-        {});
+    auto read = supply::read_sprite(R"({"format": 1, "sheet": "c.png", "frames": [)" + frames +
+                                        R"(], "tags": {)" + tags +
+                                        R"(}, "points": {"head": {"at": [2, 0]}}})",
+                                    "sprites/captain.json",
+                                    [](const std::string&) -> core::result<content::image> {
+                                        content::image i;
+                                        i.width = 40, i.height = 4;
+                                        i.pixels.assign(160, 9);
+                                        i.pal.emplace();
+                                        return i;
+                                    },
+                                    {});
     EXPECT_TRUE(read) << (read ? "" : read.error().message);
     return std::make_shared<const animation::sprite_sheet>(std::move(*read));
 }
@@ -321,7 +325,8 @@ std::unique_ptr<room::director> walking_room(std::optional<room::scale_line> sca
     auto d = std::make_unique<room::director>(std::move(s));
     room::room_set set;
     set.walks = std::make_shared<const room::walk_map>(
-        map_of({{{{0, 0}, {200, 0}, {200, 120}, {0, 120}}, {{{60, 40}, {100, 40}, {100, 80}, {60, 80}}}}}));
+        map_of({{{{0, 0}, {200, 0}, {200, 120}, {0, 120}},
+                 {{{60, 40}, {100, 40}, {100, 80}, {60, 80}}}}}));
     set.scale = scale;
     EXPECT_TRUE(d->take_set(set));
     return d;
@@ -367,7 +372,8 @@ TEST(room_actor, an_actor_stands_the_way_it_faces_and_its_costume_must_have_its_
     EXPECT_NE(refused.error().message.find("the room has a player's actor already"),
               std::string::npos);
     room::room_setup s;
-    s.sprite = [](const std::string&) -> core::result<std::shared_ptr<const animation::sprite_sheet>> {
+    s.sprite =
+        [](const std::string&) -> core::result<std::shared_ptr<const animation::sprite_sheet>> {
         auto read = supply::read_sprite(
             R"({"format": 1, "sheet": "c.png", "frames": [{"cut": [0, 0, 4, 4], "ticks": 1}],
                 "tags": {"stand_s": {"from": 0, "to": 0}, "walk_e": {"from": 0, "to": 0}}})",
@@ -422,8 +428,7 @@ TEST(room_actor, a_walk_goes_its_speed_a_tick_round_the_hole_and_ends_at_its_pla
     EXPECT_TRUE(d->walk_up(*walk));
     // Round the hole by its corners (60, 40) and (100, 40): first up and to the right, then
     // across, then down to the place.
-    EXPECT_EQ(d->at(cap).path,
-              (std::vector<walk_point>{{60, 40}, {100, 40}, {120, 60}}));
+    EXPECT_EQ(d->at(cap).path, (std::vector<walk_point>{{60, 40}, {100, 40}, {120, 60}}));
     EXPECT_EQ(d->at(cap).faces, room::facing::e) << "of four ways: across, a tie";
     EXPECT_EQ(tag_of(*d, cap), "walk_e");
     d->step();
@@ -635,7 +640,8 @@ TEST(room_set_walking, walking_needs_format_2_and_what_is_wrong_is_refused_namin
               "walkable[0].outline[1]: a corner must be two whole numbers from -65536 to 65536"},
              {R"({"format": 2, "scale": {"far": [100, 90], "near": [50, 110]}})",
               "'scale' must be {\"far\": [y, percent], \"near\": [y, percent]}"},
-             {R"({"format": 2, "scale": {"far": [0, 0], "near": [50, 110]}})", "each percent from 1"},
+             {R"({"format": 2, "scale": {"far": [0, 0], "near": [50, 110]}})",
+              "each percent from 1"},
              {R"({"format": 2, "walk_behinds": [{"poly": [[0, 0], [9, 0], [0, 9]]}]})",
               "walk_behinds[0]: 'baseline' is needed"},
              {R"({"format": 2, "walk_behinds": [{"poly": [[0, 0], [9, 9], [9, 0], [0, 15]],
@@ -717,8 +723,7 @@ struct walk_run {
         walk->run_ticks(2);
     }
     /// Runs until `done`, `ticks` at the most.
-    template <typename done_t>
-    bool until_done(done_t done, int ticks = 1000) {
+    template <typename done_t> bool until_done(done_t done, int ticks = 1000) {
         for (int t = 0; t < ticks && !done(); ++t)
             if (!walk->run_ticks(1))
                 return false;
@@ -878,8 +883,7 @@ fs::path script_copy(const std::string& name, const std::string& body) {
     const std::string opening = "ss.room(\"lamp_wheel\", function(r, args)";
     const auto at = script.find(opening);
     EXPECT_NE(at, std::string::npos);
-    script.replace(at, opening.size(),
-                   "ss.room(\"lamp_wheel\", function(r, args)\n" + body + "\n");
+    script.replace(at, opening.size(), "ss.room(\"lamp_wheel\", function(r, args)\n" + body + "\n");
     std::ofstream(dir / "scripts/wheel.lua", std::ios::binary) << script;
     return dir;
 }

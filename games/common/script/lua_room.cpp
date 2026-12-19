@@ -446,8 +446,8 @@ private:
             given = 1;
             break;
         case thread::wait::walk:
-            lua_pushboolean(
-                l, d.take_walk_end(threads_[at].walk) == room::walk_end::arrived ? 1 : 0);
+            lua_pushboolean(l,
+                            d.take_walk_end(threads_[at].walk) == room::walk_end::arrived ? 1 : 0);
             given = 1;
             break;
         default:
@@ -718,8 +718,7 @@ void give_calls(const std::shared_ptr<lua_rooms>& state, lua_mod& mod) {
     const auto actor_at = [object_at](lua_State* l, int index, const char* call) {
         const auto [d, slot] = object_at(l, index, call);
         if (!d->is_actor(slot))
-            luaL_error(l, "%s: the object \"%s\" is no actor", call,
-                       d->at(slot).record.id.c_str());
+            luaL_error(l, "%s: the object \"%s\" is no actor", call, d->at(slot).record.id.c_str());
         return std::pair{d, slot};
     };
     // A place a call is given at `index`: two whole numbers (taking two places), or an object's

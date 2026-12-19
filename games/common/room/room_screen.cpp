@@ -112,7 +112,8 @@ screen::screen(assets a) : assets_(std::move(a)), name_("room." + assets_.script
                         if (polygon_holds(wb.points, 2 * static_cast<std::int64_t>(x) + 1,
                                           2 * static_cast<std::int64_t>(y) + 1))
                             for (int b = 0; b < bpp; ++b)
-                                p.pixels[(static_cast<std::size_t>(y - top) * p.width + (x - left)) *
+                                p.pixels[(static_cast<std::size_t>(y - top) * p.width +
+                                          (x - left)) *
                                              bpp +
                                          b] =
                                     back->pixels[(static_cast<std::size_t>(y) * back->width + x) *
@@ -455,8 +456,7 @@ void screen::arrive() {
     const auto how = d.take_walk_end(pending_walk_);
     pending_act_ = -1;
     pending_walk_ = 0;
-    if (!how || *how == walk_end::stopped || index < 0 || index >= d.count() ||
-        !d.pointable(index))
+    if (!how || *how == walk_end::stopped || index < 0 || index >= d.count() || !d.pointable(index))
         return;
     // (The actor turns to it: the way its `facing` says, or toward the middle of its area.)
     if (const int player = d.player(); player >= 0) {

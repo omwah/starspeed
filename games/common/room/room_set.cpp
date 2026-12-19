@@ -51,12 +51,11 @@ constexpr std::string_view walking_keys[] = {"baseline", "walk_to", "facing"};
 class object_reader {
 public:
     /// Reads the objects of a set file of format `format` (a script's: the latest).
-    explicit object_reader(sequence::json_reader& in, int format = 2)
-        : in_(in), format_(format) {}
+    explicit object_reader(sequence::json_reader& in, int format = 2) : in_(in), format_(format) {}
 
     /// A list of 3 to `most` corners, each [x, y].
-    bool corners(const json& value, std::vector<std::pair<int, int>>& out,
-                 const std::string& where, int most) {
+    bool corners(const json& value, std::vector<std::pair<int, int>>& out, const std::string& where,
+                 int most) {
         if (!value.is_array() || value.size() < 3 || value.size() > static_cast<std::size_t>(most))
             return in_.fail(where, "must be a list of 3 to " + std::to_string(most) +
                                        " corners, each [x, y] (a technical ceiling)");
@@ -113,8 +112,8 @@ public:
         if (!one.is_object())
             return in_.fail(where, "an actor is an object, with 'id' and 'costume'");
         if (!in_.keys(one,
-                      {"id", "name", "costume", "at", "facing", "speed", "player", "layer",
-                       "shown", "scaled", "scale_speed"},
+                      {"id", "name", "costume", "at", "facing", "speed", "player", "layer", "shown",
+                       "scaled", "scale_speed"},
                       where))
             return false;
         const auto id = one.find("id");

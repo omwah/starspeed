@@ -159,12 +159,12 @@ public:
         std::int64_t talk_until = 0;
         // ---- an actor's
         facing faces = facing::s;
-        bool eight = false;             ///< its costume walks the ways between the straight ones
-        std::int64_t fx = 0, fy = 0;    ///< its place, in 256ths of a unit
-        std::vector<walk_point> path;   ///< the walk's points, to go through in turn
-        std::size_t leg = 0;            ///< the point it walks to now
-        std::int64_t walk = 0;          ///< the walk it is on (0: none)
-        bool walk_reaches = false;      ///< whether the walk ends at the place asked for
+        bool eight = false;           ///< its costume walks the ways between the straight ones
+        std::int64_t fx = 0, fy = 0;  ///< its place, in 256ths of a unit
+        std::vector<walk_point> path; ///< the walk's points, to go through in turn
+        std::size_t leg = 0;          ///< the point it walks to now
+        std::int64_t walk = 0;        ///< the walk it is on (0: none)
+        bool walk_reaches = false;    ///< whether the walk ends at the place asked for
     };
     int count() const { return static_cast<int>(objects_.size()); }
     const object& at(int index) const { return objects_[static_cast<std::size_t>(index)]; }
