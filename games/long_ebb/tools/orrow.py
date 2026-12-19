@@ -41,9 +41,10 @@ FRAMES = [
     ("count", dict(yaw=-16.0, pitch=7.0, jaw=0.3, brow=0.2, hand="count", sway=1.0)),
     ("wronged", dict(lean=11.0, pitch=6.0, brow=1.0, jaw=0.85, hand="fist", heat=1.0, breath=1.0)),
 ]
-# The order the frames are shown in, each for TICKS ticks: it breathes, speaks, counts a debt on
-# its cord, nods and looks away. The last frame (wronged) is in the sheet and not in the loop: the
-# scene's form shows one loop whatever is said.
+# The order the frames are shown in, each for TICKS steps of the talk's scene: it breathes, speaks,
+# counts a debt on its cord, nods and looks away. speaker_sprites.py cuts it in two: the frames with
+# the jaw open play while the smith speaks, the others while it is silent. The last frame (wronged)
+# is in the sheet and not in the loop.
 LOOP = [0, 1, 0, 2, 3, 2, 1, 0, 1, 6, 6, 2, 3, 0, 1, 0, 5, 5, 0, 1, 2, 3, 2, 0, 1, 4, 4, 4, 1, 0, 1]
 TICKS = 20
 

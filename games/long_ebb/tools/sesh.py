@@ -53,9 +53,10 @@ FRAMES = [
     ("sulk", dict(lean=-3.0, hand="wave_off", crest=0.0, frill=0.0, yaw=30.0, pitch=10.0, roll=-8.0, rise=-0.08,
                   lid=0.6, brow=1.0, sway=-0.6)),
 ]
-# The order the frames are shown in, each for TICKS ticks: it breathes, talks, grins, throws the
-# bones, holds out a hand for the toll, laughs and leans in. The last frame (sulk: it has lost) is
-# in the sheet and not in the loop: the scene's form shows one loop whatever is said.
+# The order the frames are shown in, each for TICKS steps of the talk's scene: it breathes, talks,
+# grins, throws the bones, holds out a hand for the toll, laughs and leans in. speaker_sprites.py cuts
+# it in two: the frames with the jaw open play while the rider speaks, the others while it is
+# silent. The last frame (sulk: it has lost) is in the sheet and not in the loop.
 LOOP = [0, 1, 0, 2, 3, 2, 1, 0, 1, 4, 4, 0, 2, 3, 3, 1, 0, 5, 5, 2, 5, 1, 0, 1, 2, 6, 6, 3, 6, 1, 0, 7, 7, 7, 2, 1]
 TICKS = 18
 

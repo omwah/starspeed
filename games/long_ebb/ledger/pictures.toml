@@ -1,7 +1,7 @@
-# The pictures, scenes and fonts of the game: what makes each, and its hash.
+# The pictures, scenes, sprites and fonts of the game: what makes each, and its hash.
 # Written by tools/pictures_ledger.py; checked by tools/check_ledger_pictures.py pictures.
 area = "pictures"
-directories = ["pictures", "scenes", "fonts"]
+directories = ["pictures", "scenes", "sprites", "fonts"]
 
 [[file]]
 path = "tools/palette.json"
@@ -399,7 +399,7 @@ sha256 = "7f1918c8ee21ea7a1454a00e62bc7340a6792b537d11a2a605d271c869946d64"
 licence = "CC0-1.0"
 
 [[file]]
-path = "scenes/2d/vellid.png"
+path = "sprites/vellid.png"
 generator = "tools/pictures.py"
 command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
 inputs = ["tools/rooms.py", "tools/machines.py", "tools/cockpit_art.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json", "tools/vellid.py", "tools/orrow.py"]
@@ -408,12 +408,19 @@ sha256 = "de451c6d787cf617a3ab5cd93ae6642a5a9ae507bceaaa1918d35717cb06be90"
 licence = "CC0-1.0"
 
 [[file]]
+path = "sprites/vellid.json"
+generator = "tools/speaker_sprites.py"
+command = "python3 tools/speaker_sprites.py ."
+inputs = ["tools/speaker_sprites.py", "tools/places.py", "tools/warden.py", "tools/vellid.py", "tools/orrow.py", "tools/sesh.py"]
+sha256 = "3cda1a85e1619e8e7bf1bd7d270a28afae3a26e835a8f935c3d0a60ba5bd513f"
+licence = "CC0-1.0"
+
+[[file]]
 path = "scenes/2d/vellid.json"
-generator = "tools/pictures.py"
-command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
-inputs = ["tools/rooms.py", "tools/machines.py", "tools/cockpit_art.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json", "tools/vellid.py", "tools/orrow.py"]
-seed = 749
-sha256 = "30f2b346973dd024bb85ddef1ddbaaaf3a4a5445a0b285a52d3dc2df87266017"
+generator = "tools/speaker_sprites.py"
+command = "python3 tools/speaker_sprites.py ."
+inputs = ["tools/speaker_sprites.py", "tools/places.py", "tools/warden.py", "tools/vellid.py", "tools/orrow.py", "tools/sesh.py"]
+sha256 = "7284539679ad9a13157f566943dddb8895bbb2ad2443baa2519290f714e3e173"
 licence = "CC0-1.0"
 
 [[file]]
@@ -435,7 +442,7 @@ sha256 = "4628aeb87a9a1041fcd1a5a486ba634d074bc405f701879f3e7d2af01424cbe8"
 licence = "CC0-1.0"
 
 [[file]]
-path = "scenes/2d/orrow.png"
+path = "sprites/orrow.png"
 generator = "tools/pictures.py"
 command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
 inputs = ["tools/rooms.py", "tools/machines.py", "tools/cockpit_art.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json", "tools/orrow.py"]
@@ -444,12 +451,19 @@ sha256 = "a2e9da142e96813657510381f99da751f8f3e212e5d730812339aa77f878eaa0"
 licence = "CC0-1.0"
 
 [[file]]
+path = "sprites/orrow.json"
+generator = "tools/speaker_sprites.py"
+command = "python3 tools/speaker_sprites.py ."
+inputs = ["tools/speaker_sprites.py", "tools/places.py", "tools/warden.py", "tools/vellid.py", "tools/orrow.py", "tools/sesh.py"]
+sha256 = "31b0a0a57982ed8966c41c5210e86c77aa049ac2e1b1c1cd9b28e08a96cf3e24"
+licence = "CC0-1.0"
+
+[[file]]
 path = "scenes/2d/orrow.json"
-generator = "tools/pictures.py"
-command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
-inputs = ["tools/rooms.py", "tools/machines.py", "tools/cockpit_art.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json", "tools/orrow.py"]
-seed = 538
-sha256 = "d7682b499389a45e7198e8fd2f31e308254f663afe7ebac649cfdd79ff873aca"
+generator = "tools/speaker_sprites.py"
+command = "python3 tools/speaker_sprites.py ."
+inputs = ["tools/speaker_sprites.py", "tools/places.py", "tools/warden.py", "tools/vellid.py", "tools/orrow.py", "tools/sesh.py"]
+sha256 = "1a5308c68c628f566898395adc614c1d3d0a2cf55a83506f6176e95097a0ec41"
 licence = "CC0-1.0"
 
 [[file]]
@@ -471,7 +485,7 @@ sha256 = "5989ef194c5b1fe009e501e2ad93b17dbed1614513fe6374c1bf68d9d39e2311"
 licence = "CC0-1.0"
 
 [[file]]
-path = "scenes/2d/sesh.png"
+path = "sprites/sesh.png"
 generator = "tools/pictures.py"
 command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
 inputs = ["tools/rooms.py", "tools/machines.py", "tools/cockpit_art.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json", "tools/sesh.py", "tools/orrow.py"]
@@ -480,12 +494,19 @@ sha256 = "b5183cea15c76ad51f9c7b76fda320b6a9833726dbe3721ab9a22fcceec474eb"
 licence = "CC0-1.0"
 
 [[file]]
+path = "sprites/sesh.json"
+generator = "tools/speaker_sprites.py"
+command = "python3 tools/speaker_sprites.py ."
+inputs = ["tools/speaker_sprites.py", "tools/places.py", "tools/warden.py", "tools/vellid.py", "tools/orrow.py", "tools/sesh.py"]
+sha256 = "16e3ab6fab6586d7784dde5ce2df7de134568314a21379cace3320af43e533f0"
+licence = "CC0-1.0"
+
+[[file]]
 path = "scenes/2d/sesh.json"
-generator = "tools/pictures.py"
-command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
-inputs = ["tools/rooms.py", "tools/machines.py", "tools/cockpit_art.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json", "tools/sesh.py", "tools/orrow.py"]
-seed = 851
-sha256 = "c559a5151b18a94dcf04c7767e709a391aef06be93c19c34ae58127e7dbcf81e"
+generator = "tools/speaker_sprites.py"
+command = "python3 tools/speaker_sprites.py ."
+inputs = ["tools/speaker_sprites.py", "tools/places.py", "tools/warden.py", "tools/vellid.py", "tools/orrow.py", "tools/sesh.py"]
+sha256 = "df062c0f4e203532dba2a8b9aac907decac255488175d679c3da406d002b1583"
 licence = "CC0-1.0"
 
 [[file]]
@@ -507,7 +528,7 @@ sha256 = "829c1be58102a3221bfd482882df9f91c3db0fe4c2ccab7f481b8f5d930e4dc1"
 licence = "CC0-1.0"
 
 [[file]]
-path = "scenes/2d/warden.png"
+path = "sprites/warden.png"
 generator = "tools/pictures.py"
 command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
 inputs = ["tools/rooms.py", "tools/machines.py", "tools/cockpit_art.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json", "tools/warden.py"]
@@ -516,12 +537,19 @@ sha256 = "d1020dd4a2f47420a2c0b27f8362cb31943d9d60bdcdfa60f15d7a40999653e0"
 licence = "CC0-1.0"
 
 [[file]]
+path = "sprites/warden.json"
+generator = "tools/speaker_sprites.py"
+command = "python3 tools/speaker_sprites.py ."
+inputs = ["tools/speaker_sprites.py", "tools/places.py", "tools/warden.py", "tools/vellid.py", "tools/orrow.py", "tools/sesh.py"]
+sha256 = "d8f77e3a147cfc37c29dffc52a024f4d7eae90a34ac3433c5d3bebe0f2c5589c"
+licence = "CC0-1.0"
+
+[[file]]
 path = "scenes/2d/warden.json"
-generator = "tools/pictures.py"
-command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
-inputs = ["tools/rooms.py", "tools/machines.py", "tools/cockpit_art.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json", "tools/warden.py"]
-seed = 621
-sha256 = "cb4f2c8d60b93e5cd460becf40cbf71a9e1b3c2938dbddb5e048f40ec7945d46"
+generator = "tools/speaker_sprites.py"
+command = "python3 tools/speaker_sprites.py ."
+inputs = ["tools/speaker_sprites.py", "tools/places.py", "tools/warden.py", "tools/vellid.py", "tools/orrow.py", "tools/sesh.py"]
+sha256 = "029bb36bd099577b08e1e852e2b7a90a572fce715e2eb463c197928473f3950f"
 licence = "CC0-1.0"
 
 [[file]]

@@ -1,4 +1,4 @@
-"""Writes ledger/pictures.toml: every picture, scene and font the game ships, with the script that
+"""Writes ledger/pictures.toml: every picture, scene, sprite and font the game ships, with the script that
 makes it, the command, what it is made from and its SHA-256. Usage: pictures_ledger.py (no
 arguments; it finds the game's directory from its own place). Standard library only."""
 import hashlib
@@ -22,6 +22,7 @@ ENDING_INPUTS = ["tools/rooms.py", "tools/views.py", "tools/ending_art.py", "too
 SCENES_3D = ("ark_at_harbour", "first_departure", "first_sight", "home_with_loan", "leaving_the_shoal")
 HAND = "hand-written"
 AUTHOR = "the Long Ebb writers"
+SPEAKER_SPRITES = "python3 tools/speaker_sprites.py ."
 FONT_INPUTS = ["tools/strokes/base.json", "tools/strokes/faces.json", "tools/quantise.py", "tools/palette.json"]
 
 
@@ -87,12 +88,18 @@ def entries():
     out.append(("pictures/chart_dial.png", "tools/chart_dial.py", "python3 tools/chart_dial.py .",
                 ["tools/compass.py", "tools/quantise.py", "tools/palette.json"], None))
     for terrain, speaker in (("lectern", "vellid"), ("anvil", "orrow"), ("shepherd", "sesh"), ("bridge", "warden")):
-        for n in (terrain, speaker):
-            for ext in ("png", "json"):
-                inputs = ROOM_INPUTS + {"lectern": ["tools/vellid.py", "tools/orrow.py"], "anvil": ["tools/orrow.py"],
-                                        "shepherd": ["tools/sesh.py", "tools/orrow.py"],
-                                        "bridge": ["tools/warden.py"]}[terrain]
-                out.append(("scenes/2d/%s.%s" % (n, ext), "tools/pictures.py", ROOMS, inputs, sum(terrain.encode())))
+        inputs = ROOM_INPUTS + {"lectern": ["tools/vellid.py", "tools/orrow.py"], "anvil": ["tools/orrow.py"],
+                                "shepherd": ["tools/sesh.py", "tools/orrow.py"],
+                                "bridge": ["tools/warden.py"]}[terrain]
+        for ext in ("png", "json"):
+            out.append(("scenes/2d/%s.%s" % (terrain, ext), "tools/pictures.py", ROOMS, inputs, sum(terrain.encode())))
+        # the speaker: its frames, rendered with its terrain, and the sprite cut from them (the tags it
+        # plays silent and speaking) with the scene that names it, written from the figure's own file
+        out.append(("sprites/%s.png" % speaker, "tools/pictures.py", ROOMS, inputs, sum(terrain.encode())))
+        for n in ("sprites/%s.json" % speaker, "scenes/2d/%s.json" % speaker):
+            out.append((n, "tools/speaker_sprites.py", SPEAKER_SPRITES,
+                        ["tools/speaker_sprites.py", "tools/places.py", "tools/warden.py", "tools/vellid.py", "tools/orrow.py",
+                         "tools/sesh.py"], None))
     # the three peoples' ships from inside: a second terrain for each speaker (cabins.py builds them
     # round the thing the speaker's own file stands before it)
     for people, files in (("vellid", ["tools/vellid.py", "tools/orrow.py"]), ("orrow", ["tools/orrow.py"]),
@@ -112,9 +119,9 @@ def entries():
 
 
 def main():
-    lines = ["# The pictures, scenes and fonts of the game: what makes each, and its hash.",
+    lines = ["# The pictures, scenes, sprites and fonts of the game: what makes each, and its hash.",
              "# Written by tools/pictures_ledger.py; checked by tools/check_ledger_pictures.py pictures.",
-             'area = "pictures"', 'directories = ["pictures", "scenes", "fonts"]', ""]
+             'area = "pictures"', 'directories = ["pictures", "scenes", "sprites", "fonts"]', ""]
     for path, gen, cmd, inputs, seed in entries():
         with open(os.path.join(GAME, path), "rb") as f:
             digest = hashlib.sha256(f.read()).hexdigest()

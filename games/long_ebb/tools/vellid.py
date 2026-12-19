@@ -47,10 +47,11 @@ FRAMES = [
     ("affront", dict(lean=-7.0, pitch=-9.0, talk="ward", glass="ward", ant=-1.0, wings=1.0, jaw=0.8, breath=1.0)),
     ("listen", dict(roll=13.0, yaw=-12.0, pitch=2.0, ant=0.9, talk="chin", breath=0.3, wings=0.03)),
 ]
-# The order the frames are shown in, each for TICKS ticks: it breathes, speaks its clauses on one
-# finger and two, reads from the ledger through its glass, offers its terms, listens and bows. The
-# frame `affront` (the wings wide) is in the sheet and not in the loop: the scene's form shows one
-# loop whatever is said.
+# The order the frames are shown in, each for TICKS steps of the talk's scene: it breathes, speaks its
+# clauses on one finger and two, reads from the ledger through its glass, offers its terms, listens
+# and bows. speaker_sprites.py cuts it in two: the frames with the jaw open play while the keeper
+# speaks, the others while it is silent. The frame `affront` (the wings wide) is in the sheet and not
+# in the loop.
 LOOP = [0, 1, 0, 2, 3, 2, 1, 0, 1, 4, 4, 4, 2, 3, 2, 0, 1, 6, 6, 3, 6, 0, 1, 8, 8, 8, 1, 0, 2, 3, 0, 5, 5, 5, 0, 1]
 TICKS = 20
 

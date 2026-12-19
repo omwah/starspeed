@@ -1,9 +1,10 @@
 """The Warden of the Patient Hand, built in code for Blender: the ark's old steward at its chart desk.
 
 views.py calls `build(frame)` after the bridge is built, so the figure is lit by the bridge's own
-lamps; rooms.py renders each frame as warden.<frame>.png and pictures.py packs them (it reads
-FRAMES, LOOP, TICKS and COLUMNS from here, which is why Blender's modules are only asked for
-inside the functions that build).
+lamps; rooms.py renders each frame as warden.<frame>.png, pictures.py packs them (it reads FRAMES
+and COLUMNS from here) and speaker_sprites.py cuts LOOP into the frames it plays while it speaks
+(the jaw open) and those it plays while it is silent (it reads LOOP, TICKS and the poses' jaws). That
+is why Blender's modules are only asked for inside the functions that build.
 
 The steward is a machine the first crew built to keep the ark, wearing what the last captain left
 it: the cap, and a watch mantle over a buttoned coat. Its face is an enamel mask, cracked across
@@ -11,7 +12,8 @@ the brow and mended with brass; the jaw is a puppet's, and drops when it speaks.
 its sleeve; the other is bare rods and a cable. A lamp at the mantle's clasp rises and falls as it
 breathes. Each frame is a pose (POSES); the loop strings them into a long turn of standing,
 speaking, counting three on its fingers, bowing its head, looking to the window, bending to the
-keys, offering its open hands, and a hand laid on the lamp.
+keys, offering its open hands, and a hand laid on the lamp: with the jaw open while it speaks, shut
+while it is silent.
 """
 import math
 
@@ -61,8 +63,8 @@ POSES = [
          lamp=1.9, breath=0.6, keys=0),                                                 # 17 relieved, speaking
 ]
 FRAMES = len(POSES)
-COLUMNS = 6     # how many frames lie side by side in scenes/2d/warden.png
-TICKS = 10      # ticks each entry of the loop is shown for (seven a second)
+COLUMNS = 6     # how many frames lie side by side in sprites/warden.png
+TICKS = 10      # steps of the talk's scene each entry of the loop is shown for (about 1.1 s)
 
 
 def _loop():

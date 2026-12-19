@@ -18,6 +18,10 @@ directory = "scenes"            # the pictures of the conversations' places
 extensions = [".png"]
 
 [[rule]]
+directory = "sprites"           # the speakers' sheets (the .json beside each is its frames and tags, not art)
+extensions = [".png"]
+
+[[rule]]
 directory = "fonts"             # the font atlases (the .json beside each is its table of measures, not art)
 extensions = [".png"]
 

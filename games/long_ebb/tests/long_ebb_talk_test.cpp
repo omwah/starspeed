@@ -4,6 +4,7 @@
 // handing over to the trade page, and saved in the middle.
 #include "content/content.h"
 #include "core/error.h"
+#include "core/sha256.h"
 #include "formats/modern/png.h"
 #include "formats/modern/png_read.h"
 #include "games/common/campaign/campaign.h"
@@ -17,6 +18,7 @@
 #include "games/common/session.h"
 #include "games/common/supply/dialogue_json.h"
 #include "games/common/supply/flipbook_scene.h"
+#include "games/common/supply/sprite_json.h"
 #include "games/common/supply/talk_layout_json.h"
 #include "games/common/trade/trade_components.h"
 #include "games/common/world/components.h"
@@ -59,6 +61,27 @@ std::string text_of(const std::string& path) {
 
 json json_of(const std::string& path) {
     return json::parse(text_of(path));
+}
+
+/// A picture of the game's folder `folder` (its file `file`), decoded.
+core::result<content::image> picture_of(const std::string& folder, const std::string& file) {
+    const auto bytes = text_of(folder + file);
+    return formats::decode_png({reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size()});
+}
+
+/// The speaker `scenes/2d/<name>.json` with its sprite, read by the engine's own readers.
+core::result<games::animation::sprite_speaker> read_speaker(const std::string& name) {
+    const auto sheet = [](const std::string& file) { return picture_of("sprites/", file); };
+    const auto sprite = [&](const std::string& called)
+        -> core::result<std::shared_ptr<const games::animation::sprite_sheet>> {
+        const std::string file = "sprites/" + called + ".json";
+        auto read = games::supply::read_sprite(text_of(file), file, sheet, {});
+        if (!read)
+            return std::unexpected(read.error());
+        return std::make_shared<const games::animation::sprite_sheet>(std::move(*read));
+    };
+    const std::string file = "scenes/2d/" + name + ".json";
+    return games::supply::read_sprite_speaker(text_of(file), file, sprite);
 }
 
 /// The four speakers: their number and name.
@@ -294,7 +317,8 @@ TEST(long_ebb_talk, the_conversations_scenes_and_terrains_agree_with_each_other)
         EXPECT_EQ(name, it->name);
         EXPECT_EQ(entry.at("bin"), "words/" + name + ".json");
         const auto speaker_scene = json_of("scenes/2d/" + std::string(entry.at("pan")) + ".json");
-        EXPECT_EQ(speaker_scene.at("kind"), "speaker");
+        EXPECT_EQ(speaker_scene.at("kind"), "sprite");
+        EXPECT_EQ(speaker_scene.at("sprite"), name);
         EXPECT_EQ(speaker_scene.at("species"), species);
         EXPECT_EQ(speaker_scene.at("terrain"), entry.at("terrain")) << name;
         const auto terrain = json_of("scenes/2d/" + std::string(entry.at("terrain")) + ".json");
@@ -329,106 +353,72 @@ TEST(long_ebb_talk, each_people_met_on_a_journey_has_its_ship_from_inside_as_a_s
         for (const char* key : {"space", "at", "size", "turns"})
             EXPECT_EQ(ship_record.at(key), hall_record.at(key)) << people << " " << key;
         EXPECT_EQ(ship_record.at("picture"), people + "_ship.png");
-        EXPECT_LE(scene.at("at")[0].get<int>() + scene.at("frame_size")[0].get<int>(), ship->width);
-        EXPECT_LE(scene.at("at")[1].get<int>() + scene.at("frame_size")[1].get<int>(),
-                  ship->height);
+        const auto speaker = read_speaker(people);
+        ASSERT_TRUE(speaker) << speaker.error().message;
+        for (const auto& frame : speaker->sheet->frames) {
+            EXPECT_LE(speaker->at_x - frame.origin_x + frame.w, ship->width) << people;
+            EXPECT_LE(speaker->at_y - frame.origin_y + frame.h, ship->height) << people;
+        }
     }
 }
 
-// Holds a speaker built as a whole figure in its hall to what such a figure owes: each frame
-// inside the speaker's place over its terrain, and none naming a colour the terrain turns.
+// Holds a speaker built as a whole figure in its hall to what such a figure owes: each frame of
+// its sprite inside the speaker's place over its terrain, none naming a colour the terrain turns or
+// one of the toolkit's, and the frame it rests on first its standing one (the sheet's first).
 void expect_a_whole_figure(const std::string& speaker, const std::string& terrain_name) {
-    const auto load = [](const std::string& file) -> core::result<content::image> {
-        const auto bytes = text_of("scenes/2d/" + file);
-        return formats::decode_png(
-            {reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size()});
-    };
-    const std::string scene_file = "scenes/2d/" + speaker + ".json";
+    const auto load = [](const std::string& file) { return picture_of("scenes/2d/", file); };
     const std::string terrain_file = "scenes/2d/" + terrain_name + ".json";
-    const auto scene = json_of(scene_file);
-    const auto read = games::supply::read_flipbook_scene(text_of(scene_file), scene_file, load);
+    const auto read = read_speaker(speaker);
     ASSERT_TRUE(read) << read.error().message;
     const auto terrain =
         games::supply::read_terrain_scene(text_of(terrain_file), terrain_file, load);
     ASSERT_TRUE(terrain) << terrain.error().message;
-    const int left = scene.at("at")[0], top = scene.at("at")[1];
-    EXPECT_GE(left, 0);
-    EXPECT_GE(top, 0);
-    for (std::size_t i = 0; i < read->sprites.size(); ++i) {
-        const auto& frame = read->sprites[i];
-        EXPECT_EQ(scene.at("frame_size"), (json::array({frame.width, frame.height}))) << i;
-        EXPECT_LE(left + frame.width, terrain->width) << i;
-        EXPECT_LE(top + frame.height, terrain->height) << i;
+    const auto& sheet = *read->sheet;
+    for (std::size_t i = 0; i < sheet.frames.size(); ++i) {
+        const auto& frame = sheet.frames[i];
+        const int left = read->at_x - frame.origin_x, top = read->at_y - frame.origin_y;
+        EXPECT_GE(left, 0) << i;
+        EXPECT_GE(top, 0) << i;
+        EXPECT_EQ(frame.w, 640) << i;
+        EXPECT_EQ(frame.h, 640) << i;
+        EXPECT_LE(left + frame.w, terrain->width) << i;
+        EXPECT_LE(top + frame.h, terrain->height) << i;
         // No colour of the runs the terrain turns: the figure must not flicker with the hall's
-        // lights.
-        EXPECT_TRUE(std::ranges::none_of(frame.pixels, [](std::uint8_t p) {
-            return p >= 176 && p <= 191;
+        // lights; and none of the last sixteen, the toolkit's.
+        EXPECT_TRUE(std::ranges::none_of(frame.picture.pixels, [](std::uint8_t p) {
+            return (p >= 176 && p <= 191) || p >= 240;
         })) << i;
     }
-    EXPECT_EQ(scene.at("loop")[0], 0);
+    const int idle = sheet.tag_index(read->idle);
+    ASSERT_GE(idle, 0);
+    const auto& first =
+        sheet.frames[static_cast<std::size_t>(sheet.tags[static_cast<std::size_t>(idle)].from)];
+    EXPECT_EQ(first.x, 0);
+    EXPECT_EQ(first.y, 0);
 }
 
 TEST(long_ebb_talk, the_orrows_frames_lie_in_the_speakers_place) {
     SKIP_WITHOUT_LARGE_FILES();
-    // The body at rest, breathing, speaking twice, scornful, nodding, counting and wronged.
+    // The body at rest, breathing, speaking twice, scornful, nodding and counting.
     expect_a_whole_figure("orrow", "anvil");
 }
 
 TEST(long_ebb_talk, the_vellids_frames_lie_in_the_speakers_place) {
     SKIP_WITHOUT_LARGE_FILES();
-    // The keeper at rest, breathing, speaking twice, reading, bowing, offering, affronted and
-    // listening.
+    // The keeper at rest, breathing, speaking twice, reading, bowing, offering and listening.
     expect_a_whole_figure("vellid", "lectern");
 }
 
 TEST(long_ebb_talk, the_seshs_frames_lie_in_the_speakers_place) {
     SKIP_WITHOUT_LARGE_FILES();
     // The rider at rest, breathing, speaking, grinning, tossing the bones, asking its toll,
-    // laughing, sly and sulking.
+    // laughing and sly.
     expect_a_whole_figure("sesh", "shepherd");
 }
 
 TEST(long_ebb_talk, the_wardens_frames_lie_inside_the_speakers_place) {
     SKIP_WITHOUT_LARGE_FILES();
-    const auto scene = json_of("scenes/2d/warden.json");
-    const auto terrain = json_of("scenes/2d/bridge.json");
-    const auto bytes = text_of("scenes/2d/warden.png");
-    const auto sheet =
-        formats::decode_png({reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size()});
-    ASSERT_TRUE(sheet) << sheet.error().message;
-    ASSERT_EQ(sheet->format, content::pixel_format::indexed8);
-    const auto& frames = scene.at("frames");
-
-    // The place: every frame is the scene's frame size, and put at `at` it lies on the terrain.
-    const int at_x = scene.at("at")[0], at_y = scene.at("at")[1];
-    const int wide = scene.at("frame_size")[0], tall = scene.at("frame_size")[1];
-    const int left = terrain.at("at")[0], top = terrain.at("at")[1];
-    EXPECT_GE(at_x, left);
-    EXPECT_GE(at_y, top);
-    EXPECT_LE(at_x + wide, left + terrain.at("size")[0].get<int>());
-    EXPECT_LE(at_y + tall, top + terrain.at("size")[1].get<int>());
-
-    for (std::size_t i = 0; i < frames.size(); ++i) {
-        const int x = frames[i][0], y = frames[i][1], w = frames[i][2], h = frames[i][3];
-        ASSERT_EQ(w, wide) << "frame " << i;
-        ASSERT_EQ(h, tall) << "frame " << i;
-        ASSERT_LE(x + w, sheet->width) << "frame " << i;
-        ASSERT_LE(y + h, sheet->height) << "frame " << i;
-        std::vector<std::uint8_t> cut;
-        cut.reserve(static_cast<std::size_t>(w) * static_cast<std::size_t>(h));
-        for (int row = 0; row < h; ++row) {
-            const auto from =
-                sheet->pixels.begin() + (static_cast<std::ptrdiff_t>(y + row) * sheet->width + x);
-            cut.insert(cut.end(), from, from + w);
-        }
-        // (the turned colours are the terrain's, the last sixteen the toolkit's)
-        for (const auto colour : cut) {
-            ASSERT_FALSE(colour >= 176 && colour <= 191) << "frame " << i;
-            ASSERT_LT(colour, 240) << "frame " << i;
-        }
-    }
-    // The loop starts on the standing frame.
-    EXPECT_EQ(scene.at("loop")[0], 0);
+    expect_a_whole_figure("warden", "bridge");
 }
 
 TEST(long_ebb_talk, the_talk_faces_draw_the_mark_of_a_figure_as_nothing) {
@@ -482,7 +472,8 @@ namespace {
 
 /// The game started to a new game, on its first screen.
 struct talk_game {
-    explicit talk_game(const char* saves) : run(fresh_dir(saves)) {}
+    explicit talk_game(const char* saves, const std::string& dir = game_dir)
+        : run(fresh_dir(saves), dir) {}
 
     /// Starts the game and presses New game.
     ::testing::AssertionResult begin() {
@@ -598,6 +589,252 @@ TEST(long_ebb_talk, each_people_opens_its_own_scene_and_each_picture_is_differen
         game.leave_talk();
     }
     EXPECT_EQ(pictures.size(), 4u) << "four scenes, four pictures";
+}
+
+// ---------------------------------------------------------------- the speakers as sprites
+
+namespace {
+
+/// A speaker as its flip-book had it before it was a sprite: the sheet (scenes/2d/<name>.png then,
+/// sprites/<name>.png now) by its SHA-256, and each of its frames, 640 by 640 and `across` to a
+/// row, by the first sixteen digits of the SHA-256 of its pixels, row by row; and which of the
+/// frames the flip-book's loop showed with the jaw open (the sprite's `talk`) and shut (its
+/// `idle`).
+struct old_flip_book {
+    const char* name;
+    int across;
+    const char* sheet;
+    std::vector<std::string> frames;
+    std::set<int> talk, idle;
+};
+
+const std::array<old_flip_book, 4>& old_flip_books() {
+    static const std::array<old_flip_book, 4> books{{
+        {"vellid",
+         4,
+         "de451c6d787cf617a3ab5cd93ae6642a5a9ae507bceaaa1918d35717cb06be90",
+         {"0278e29323fa7065", "5205ea50fdc5617e", "f5aac3003c42686f", "320e5ab518680fee",
+          "717c04778cdc33c0", "cc21564d13f927a3", "fc0a65e34e13e069", "7b14dd7537d75150",
+          "024dfb6bd195e692"},
+         {2, 3, 4, 6},
+         {0, 1, 5, 8}},
+        {"orrow",
+         4,
+         "a2e9da142e96813657510381f99da751f8f3e212e5d730812339aa77f878eaa0",
+         {"06b955f77a6533a9", "d9c12b0f310a981d", "a9e8c8d9eb6e938b", "e66f3855c950931f",
+          "c2daf7340600d35d", "a8dc5968010fb748", "4842fbdbb48f9c1f", "e58c06b102e4669c"},
+         {2, 3, 4, 6},
+         {0, 1, 5}},
+        {"sesh",
+         4,
+         "b5183cea15c76ad51f9c7b76fda320b6a9833726dbe3721ab9a22fcceec474eb",
+         {"ed714e6af938e899", "33a9821c851f7df0", "f9df16fd844c4f13", "71e355caecd4c320",
+          "8025ce8f285c7608", "1a014c99f0486242", "9ebe19f1e90515a9", "96fe847f0e56c656",
+          "4d789c6cd6c37e22"},
+         {2, 3, 4, 5, 6, 7},
+         {0, 1}},
+        {"warden",
+         6,
+         "d1020dd4a2f47420a2c0b27f8362cb31943d9d60bdcdfa60f15d7a40999653e0",
+         {"57954dfbed52e78a", "8e817ba19bf14ed3", "481f00c688015cce", "926b55c8fe90bf34",
+          "4c46df2aeded8db4", "450e54a73f9f92fe", "c763b15830345681", "0e6c1ea1753bf014",
+          "6614ca3536409e9d", "12f4444e481a1899", "510ac05d6ec4c182", "88c35f6b2d6e582a",
+          "b675ad2ffed8933b", "f826eda77cc3a60f", "517fb225101dc9be", "dd96014233fde1c5",
+          "5a5eb294c5ce6f54", "b0f1d79be40eb318"},
+         {4, 5, 6, 7, 8, 11, 13, 14, 15, 17},
+         {0, 1, 2, 3, 9, 10, 12, 16}},
+    }};
+    return books;
+}
+
+/// The frame of the old flip-book that a sprite's frame was cut where (-1: none).
+int old_frame_of(const old_flip_book& book, const games::animation::sprite_frame& frame) {
+    if (frame.w != 640 || frame.h != 640 || frame.x % 640 != 0 || frame.y % 640 != 0 ||
+        frame.x / 640 >= book.across)
+        return -1;
+    const int k = frame.y / 640 * book.across + frame.x / 640;
+    return k < static_cast<int>(book.frames.size()) ? k : -1;
+}
+
+} // namespace
+
+TEST(long_ebb_talk, each_speakers_sprite_shows_its_old_flip_books_frames_pixel_for_pixel) {
+    SKIP_WITHOUT_LARGE_FILES();
+    for (const auto& book : old_flip_books()) {
+        SCOPED_TRACE(book.name);
+        // The sheet is the flip-book's picture, byte for byte: the same pixels, the same palette.
+        const auto bytes = text_of(std::string("sprites/") + book.name + ".png");
+        EXPECT_EQ(
+            core::sha256_hex({reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size()}),
+            book.sheet);
+        const auto speaker = read_speaker(book.name);
+        ASSERT_TRUE(speaker) << speaker.error().message;
+        const auto& sheet = *speaker->sheet;
+        // Put where the flip-book put its frames, on a scene of the same size.
+        EXPECT_EQ(speaker->at_x, 640);
+        EXPECT_EQ(speaker->at_y, 20);
+        EXPECT_EQ(speaker->space_w, 1920);
+        EXPECT_EQ(speaker->space_h, 1080);
+        // Its colours are the terrain's (the game's palette), as the flip-book's were.
+        const auto terrain_file = "scenes/2d/" +
+                                  json_of("scenes/2d/" + std::string(book.name) + ".json")
+                                      .at("terrain")
+                                      .get<std::string>() +
+                                  ".json";
+        const auto terrain = games::supply::read_terrain_scene(
+            text_of(terrain_file), terrain_file,
+            [](const std::string& file) { return picture_of("scenes/2d/", file); });
+        ASSERT_TRUE(terrain && terrain->pal && sheet.palette);
+        for (int i = std::max(1, sheet.pal_first); i <= sheet.pal_last; ++i) {
+            const auto& a = sheet.palette->colors[static_cast<std::size_t>(i)];
+            const auto& b = terrain->pal->colors[static_cast<std::size_t>(i)];
+            EXPECT_TRUE(a.r == b.r && a.g == b.g && a.b == b.b) << "colour " << i;
+        }
+        // Every frame the engine cut is one of the flip-book's, pixel for pixel; frames with the
+        // jaw open in `talk`, shut in `idle`.
+        const auto tag = [&](const std::string& name) -> const games::animation::sprite_tag& {
+            const int at = sheet.tag_index(name);
+            EXPECT_GE(at, 0) << name;
+            return sheet.tags[static_cast<std::size_t>(std::max(at, 0))];
+        };
+        const auto& idle = tag(speaker->idle);
+        const auto& talk = tag(speaker->talk);
+        EXPECT_EQ(sheet.tags.size(), 2u);
+        EXPECT_EQ(idle.from, 0);
+        EXPECT_EQ(talk.from, idle.to + 1);
+        EXPECT_EQ(talk.to + 1, static_cast<int>(sheet.frames.size()));
+        std::set<int> shown_idle, shown_talk;
+        for (int i = 0; i < static_cast<int>(sheet.frames.size()); ++i) {
+            const auto& frame = sheet.frames[static_cast<std::size_t>(i)];
+            const int old = old_frame_of(book, frame);
+            ASSERT_GE(old, 0) << "frame " << i << " is not a frame of the old sheet";
+            EXPECT_EQ(frame.origin_x, 0);
+            EXPECT_EQ(frame.origin_y, 0);
+            EXPECT_EQ(core::sha256_hex(frame.picture.pixels).substr(0, 16),
+                      book.frames[static_cast<std::size_t>(old)])
+                << "frame " << i << " (the old frame " << old << ")";
+            (i <= idle.to ? shown_idle : shown_talk).insert(old);
+        }
+        EXPECT_EQ(shown_idle, book.idle);
+        EXPECT_EQ(shown_talk, book.talk);
+    }
+}
+
+TEST(long_ebb_talk, each_speaker_talks_while_a_nodes_words_come_up_and_rests_after) {
+    SKIP_WITHOUT_LARGE_FILES();
+    talk_game game("starspeed_long_ebb_talk_speakers");
+    ASSERT_TRUE(game.begin());
+    // (The Warden's talk is open: a new game begins with it.)
+    int again = 0;
+    for (const int number : {5, 2, 3, 4}) {
+        const auto& who = *std::ranges::find(speakers, number, &speaker::number);
+        SCOPED_TRACE(who.name);
+        if (number != 5) {
+            game.leave_talk();
+            ASSERT_NE(open_talk(game, number), nullptr);
+        }
+        auto* const talk = game.talk();
+        ASSERT_NE(talk, nullptr);
+        const auto* const view = talk->speaker_sprite();
+        ASSERT_NE(view, nullptr) << "the speaker is a sprite";
+        EXPECT_EQ(view->speaker().sprite, who.name);
+        const auto& sheet = *view->speaker().sheet;
+        const auto& idle = sheet.tags[static_cast<std::size_t>(sheet.tag_index("idle"))];
+        const auto& talking = sheet.tags[static_cast<std::size_t>(sheet.tag_index("talk"))];
+        const auto in = [&](const games::animation::sprite_tag& t) {
+            return view->body().frame() >= t.from && view->body().frame() <= t.to;
+        };
+        // The first node's words are up: the speaker talks, for no longer than its words give,
+        // going through more than one frame of its talk.
+        ASSERT_TRUE(view->talking());
+        std::set<int> frames;
+        int ticks = 0;
+        for (; view->talking() && ticks < 2000; ++ticks) {
+            ASSERT_TRUE(in(talking)) << "tick " << ticks << ": frame " << view->body().frame();
+            frames.insert(view->body().frame());
+            ASSERT_TRUE(game.walk->run_ticks(1));
+            ASSERT_EQ(game.talk(), talk);
+        }
+        EXPECT_LE(ticks, view->speaker().most);
+        EXPECT_GT(frames.size(), 1u);
+        // Then it rests on its standing frame while the player chooses, and plays its idle tag.
+        EXPECT_EQ(view->body().frame(), idle.from);
+        frames.clear();
+        for (int rest = 0; rest < 700; ++rest) {
+            ASSERT_FALSE(view->talking());
+            ASSERT_TRUE(in(idle)) << "rest " << rest << ": frame " << view->body().frame();
+            frames.insert(view->body().frame());
+            ASSERT_TRUE(game.walk->run_ticks(1));
+        }
+        EXPECT_GT(frames.size(), 1u) << "it breathes";
+        // An answer that leads on to another node's words: as they come up, the speaker talks
+        // again (the translator takes the answer a few ticks after it is given).
+        const auto* const before = talk->runner().current();
+        talk->pick(0);
+        for (int tick = 0; tick < 70 && game.talk() == talk; ++tick) {
+            ASSERT_TRUE(game.walk->run_ticks(1));
+            if (game.talk() == talk && talk->runner().current() != before &&
+                talk->runner().node() >= 0) {
+                // (The speaker takes its step at the start of a tick: it starts on the next.)
+                ASSERT_TRUE(game.walk->run_ticks(1));
+                ++again;
+                EXPECT_TRUE(view->talking());
+                EXPECT_TRUE(in(talking));
+                break;
+            }
+        }
+    }
+    EXPECT_GT(again, 0) << "no first answer led on to more words";
+}
+
+TEST(long_ebb_talk, a_speaker_plays_the_same_frames_at_the_same_ticks_every_time) {
+    SKIP_WITHOUT_LARGE_FILES();
+    std::vector<std::vector<int>> played;
+    for (int run = 0; run < 2; ++run) {
+        talk_game game(run == 0 ? "starspeed_long_ebb_talk_same_a"
+                                : "starspeed_long_ebb_talk_same_b");
+        ASSERT_TRUE(game.begin());
+        const auto* const view = game.talk()->speaker_sprite();
+        ASSERT_NE(view, nullptr);
+        auto& frames = played.emplace_back();
+        for (int tick = 0; tick < 1600; ++tick) {
+            frames.push_back(view->body().frame());
+            ASSERT_TRUE(game.walk->run_ticks(1));
+        }
+    }
+    EXPECT_EQ(played[0], played[1]);
+}
+
+// Pictures of each speaker's talk to look at, written only where a person asks for them
+// (EBB_SPEAKER_SHOTS, a folder), of the game in EBB_SPEAKER_GAME (or this one): the talk at its
+// 60th tick and at its 1500th (the first node's words said), and the hash of its picture at every
+// fourth tick, in hashes.txt.
+TEST(long_ebb_talk, pictures_of_each_speaker_talking_and_resting_where_asked) {
+    const char* folder = std::getenv("EBB_SPEAKER_SHOTS");
+    if (!folder || !*folder)
+        GTEST_SKIP() << "EBB_SPEAKER_SHOTS names no folder";
+    SKIP_WITHOUT_LARGE_FILES();
+    const char* dir = std::getenv("EBB_SPEAKER_GAME");
+    talk_game game("starspeed_long_ebb_talk_shots", dir && *dir ? std::string(dir) : game_dir);
+    ASSERT_TRUE(game.begin());
+    std::ofstream hashes(std::string(folder) + "/hashes.txt");
+    for (const int number : {5, 2, 3, 4}) {
+        const std::string name = std::ranges::find(speakers, number, &speaker::number)->name;
+        if (number != 5) {
+            game.leave_talk();
+            ASSERT_NE(open_talk(game, number), nullptr);
+        }
+        for (int tick = 0; tick <= 1500; ++tick) {
+            if (tick % 4 == 0)
+                hashes << name << ' ' << tick << ' ' << std::hex << game.walk->picture_hash()
+                       << std::dec << '\n';
+            if (tick == 60 || tick == 1500)
+                write_picture(std::string(folder) + "/" + name + "_" + std::to_string(tick) +
+                                  ".png",
+                              game.walk->picture());
+            ASSERT_TRUE(game.walk->run_ticks(1));
+        }
+    }
 }
 
 TEST(long_ebb_talk, a_talk_names_the_trade_page_and_the_offers_table_is_the_games) {

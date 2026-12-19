@@ -104,9 +104,10 @@ in Oklab with an ordered dither of the lightness) and holds the PNG writer every
 | `pictures/systems/<place>.png` | 864 x 552 | the system page: the place, beside its name and deposits (seven) |
 | `scenes/2d/<terrain>.png` | 1920 x 680 | a conversation's terrain: `lectern`, `anvil`, `shepherd`, `bridge` |
 | `scenes/2d/<people>_ship.png` | 1920 x 680 | a second terrain, the caller's ship as seen on the translator screen: `vellid_ship`, `orrow_ship`, `sesh_ship` (staged; the game does not draw them yet) |
-| `scenes/2d/vellid.png` | 2560 x 1920 | nine frames of 640 x 640, four to a row |
-| `scenes/2d/orrow.png` | 2560 x 1280 | eight frames of 640 x 640, four to a row |
-| `scenes/2d/sesh.png` | 2560 x 1920 | nine frames of 640 x 640, four to a row |
+| `sprites/vellid.png` | 2560 x 1920 | the Vellid keeper's nine frames of 640 x 640, four to a row |
+| `sprites/orrow.png` | 2560 x 1280 | the Orrow smith's eight frames of 640 x 640, four to a row |
+| `sprites/sesh.png` | 2560 x 1920 | the Sesh rider's nine frames of 640 x 640, four to a row |
+| `sprites/warden.png` | 3840 x 1920 | the Warden's eighteen frames of 640 x 640, six to a row |
 
 ## The craft's views (`tools/craft_art.py`, `places.CRAFTS`)
 
@@ -393,7 +394,6 @@ The three peoples are told apart by what they build:
 | `slag` | the ore ground itself: a scorched world of iron-red and grey plates worked into pits, slag running in its seams (brightest on its night side), old ice at its upper left pole; its dull red sun, the largest of the seven, spotted, to the left; behind the world's far shadow three comets of the Sesh herd in their rings |
 | `shepherd` | no world: a comet, a lump of ice held in a Sesh riding-ring (three hoops, lamps round the outer one), its coma, a wide bending tail of dust and a thin straight one going off to the right, away from the green sun at the left; the herd's other comets in their rings beyond, their tails the same way |
 | `lowwater` | a world of cracked ice with a broken ring (a third of it gone, its shadow on the world and the world's on it) and five bergs of free ice, nothing built; its small cold blue-white sun with a thin ring standing off it, to the left, going into the Ebb, which is over half the sky; shards of free ice near the eye |
-| `scenes/2d/warden.png` | 3840 x 1920 | the Warden's eighteen frames of 640 x 640, six to a row |
 
 ## The worlds and the suns (`tools/bodies.py`, `tools/suns.py`)
 
@@ -445,9 +445,18 @@ as well:
 | `shepherd` | green, one spot | `sesh`, upper | 0.38 | two long spikes, as a lens of light |
 | `lowwater` | cold blue-white, small | `ice`, upper | 0.32 | a short fringe and a thin ring standing off it |
 
-`scenes/2d/<speaker>.json` gives the frames' rectangles, where a frame goes over the terrain (`at`, in the
-conversation's 1920 x 1080 space), the loop and its pace, and names the terrain; `scenes/2d/<terrain>.json` gives the
-picture's size and the two runs of colours to turn. The engine reads both (a flip-book scene and a terrain scene).
+Each speaker is a sprite speaker (pack format 3; [sprites](../../../docs/modding/experimental/sprites.md)): its
+sheet is `sprites/<speaker>.png`, the frames `pictures.py` packs; `sprites/<speaker>.json` cuts them into two tags,
+`idle` (played while the speaker is silent) and `talk` (played while a node's words come up, for as long as the
+speaker's `talk_ticks` give: 70 ticks and 4 a letter, at most 1400); and `scenes/2d/<speaker>.json` (kind `sprite`)
+puts the sprite at `at` of the conversation's 1920 x 1080 space and names the terrain. `tools/speaker_sprites.py`
+writes both JSON files from the figure's own file: its `LOOP`, the one long turn the speaker played before whatever
+was said, split in two, `talk` the loop's frames with the jaw open and `idle` the others, each run of one frame shown
+as long as the loop showed it (the loop's entries were TICKS steps of the scene, a step two ticks of the 18.2 Hz
+clock: the Warden's 77 of the game's 70 Hz ticks, the Vellid's and the Orrow's 154, the Sesh's 138). No pixel is
+new: the sheets are the flip-books' pictures as they were, byte for byte, and a frame the loop never showed is in
+neither tag. `scenes/2d/<terrain>.json` gives the picture's size and the two runs of colours to turn. The engine
+reads both (a sprite speaker and a terrain scene).
 
 ## The Warden (`tools/warden.py`)
 
@@ -492,9 +501,10 @@ place's edge. The cables that feed it come down from the ceiling in the terrain'
 | 15 | the hand-over: both hands open, palms up, the head raised |
 | 16, 17 | relieved: the sleeved hand laid on the lamp, the head back and tilted, the lamp at its brightest |
 
-A flip-book scene has one loop, which a conversation cannot steer, so `LOOP` is one long turn through all of these
-(about twenty-five seconds at ten ticks a frame) with breathing between: the states of the Warden's talk are all
-passed through in the order the story meets them. `pictures.py` takes whatever a frame does not move from frame 0,
+`LOOP` is one long turn through all of these with breathing between: the states of the Warden's talk are all passed
+through in the order the story meets them. As a sprite, the frames with the jaw open (4 to 8, 11, 13 to 15 and 17)
+play in that order while the Warden speaks, and the others (0 to 3, 9, 10, 12 and 16) while it is silent; which of
+them a node shows is not chosen by the node. `pictures.py` takes whatever a frame does not move from frame 0,
 so that the desk and a still body do not crawl with the render's grain, and lets the lamp, the eyes and the lit
 keys spill a little light.
 
@@ -525,9 +535,9 @@ and the smith who stands at the anvil, seen from the hips up, the body turned a 
 - **Frames** (`FRAMES` in `orrow.py`, in the sheet's order): 0 `idle`, 1 `breath`, 2 `speak`, 3 `speak_wide` (the
   shields apart, the hand open), 4 `scorn` (the head turned away, the hand waved off), 5 `nod` (the head bowed, the
   fist on the chest: an oath, or grudging respect), 6 `count` (a finger raised over the tally cord: bargaining),
-  7 `wronged` (leaning over the anvil with a fist on it, the brow down, the seams hot). The scene's form shows one
-  loop whatever is said, so `LOOP` goes through 0 to 6 and leaves 7 in the sheet unused. `pictures.py` reads the
-  frames, the loop and the pace from `orrow.py`, as it does from `vellid.py` and `sesh.py`.
+  7 `wronged` (leaning over the anvil with a fist on it, the brow down, the seams hot). `LOOP` goes through 0 to 6 and
+  leaves 7 in the sheet unused. `speaker_sprites.py` reads the loop and the pace from `orrow.py`, as it does from
+  `vellid.py` and `sesh.py`: 2, 3, 4 and 6 (the jaw open) are the smith's `talk`, 0, 1 and 5 its `idle`.
 - No colour of the two cycled runs is in a frame, so the smith does not flicker when the fire's colours turn.
 
 ## The Vellid's scene (`tools/vellid.py`)
@@ -562,7 +572,7 @@ stands at the desk, seen from the waist up, the body turned a little and the hea
   forward, both upper hands on the breast, the antennae laid back), 6 `offer` (both upper hands open: its terms),
   7 `affront` (drawn up and back, the wings wide open, the palms out, the antennae flat), 8 `listen` (the head tilted,
   a hand at the chin, one antenna up). `LOOP` goes through all but 7, which stays in the sheet for a state the talk
-  may name.
+  may name. 2, 3, 4 and 6 (the jaw open) are the keeper's `talk`, 0, 1, 5 and 8 its `idle`.
 - No colour of the two cycled runs is in a frame, so the keeper does not flicker when the lanterns' colours turn.
 - `pictures.py` takes some of the colour out of the brightest parts of the keeper's frames and the Sesh rider's
   (`calm` in `SPEAKERS`), so that pale fur or skin under a warm lamp stays on its own ramp and is not written in the
@@ -598,7 +608,7 @@ the shimmer picture where it is only a film, and cuts nothing out of the rider's
   knucklebones in the air over the open hand), 5 `toll` (leaning in, the cupped hand held out), 6 `laugh` (the head
   thrown back, crest and frills flared), 7 `sly` (leaning low, one eye winked, the hand under the chin), 8 `sulk`
   (the head turned away, the crest flat). `LOOP` goes through 0 to 7 and leaves 8 in the sheet for a state the talk
-  may name.
+  may name. 2 to 7 (the jaw open) are the rider's `talk`, 0 and 1 its `idle`.
 - Nothing on the rider is of the two cycled runs, so it does not flicker when the lanterns' and the comet's colours
   turn.
 

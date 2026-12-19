@@ -2,7 +2,8 @@
 id = "long-ebb"
 name = "The Long Ebb"
 api = 1
-format = 2
+# Pack format 3: the four speakers are sprites (sprites/, and scenes/2d/<speaker>.json of kind "sprite").
+format = 3
 module = "starspeed.long_ebb"
 # The game's rules are its own: the numbers, items, ship, species' fields and systems are in
 # rules/*.json, and what only code can say is in scripts/main.lua and the module. A rule of the

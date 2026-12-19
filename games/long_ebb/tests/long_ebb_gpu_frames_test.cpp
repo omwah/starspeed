@@ -10,6 +10,7 @@
 // tick, with meshes, things drawn over them and soft letters waiting on what is under them); and
 // the example packs' recordings (a picture every 8th tick of the first 1000).
 #include "formats/modern/png.h"
+#include "games/common/hooks/screen_catalog.h"
 #include "games/common/screens/burst_effects.h"
 #include "games/common/screens/hit_effects.h"
 #include "games/common/screens/screens.h"
@@ -632,6 +633,60 @@ TEST_F(long_ebb_gpu_frames, small_flights_wardens_talk_shows_its_sprite_speaker_
     keep_made = nullptr;
     EXPECT_GT(frames.size(), 2u);
     EXPECT_GT(tally.pictures, 15);
+    EXPECT_TRUE(tally.trouble.empty()) << tally.told();
+    EXPECT_TRUE(c.log.differences.empty()) << c.differences();
+}
+
+TEST_F(long_ebb_gpu_frames, the_long_ebbs_four_speakers_come_out_on_the_gpu_talking_and_resting) {
+    // (A new game's talk with the Warden, then the talks with the three peoples, opened as a
+    // system's page opens them: each speaker talking as its first node's words come up and
+    // resting after, a picture every 50th tick, made on the GPU and held to the software
+    // executor's.)
+    SKIP_WITHOUT_LARGE_FILES();
+    checked_run c("gpu_frames_speakers", game_dir);
+    check_on_gpu(c);
+    ASSERT_TRUE(c.run.start());
+    games::headless_run walk(*c.run.session);
+    ASSERT_TRUE(through_the_title(walk));
+    ASSERT_TRUE(new_game(walk));
+    std::vector<content::image> made;
+    keep_made = &made;
+    for (const int species : {5, 2, 3, 4}) {
+        SCOPED_TRACE(species);
+        if (species != 5) {
+            ASSERT_TRUE(leave_the_talk(walk, *c.run.session));
+            games::hooks::screen_args args;
+            args.numbers["species"] = species;
+            auto screen = c.run.game->make_named("talk", args);
+            ASSERT_NE(screen, nullptr);
+            c.run.session->screens().push(std::move(screen));
+        }
+        const auto* const talk =
+            dynamic_cast<games::screens::conversation_screen*>(c.run.session->screens().top());
+        ASSERT_NE(talk, nullptr);
+        const auto* const speaker = talk->speaker_sprite();
+        ASSERT_NE(speaker, nullptr) << "the speaker is a sprite";
+        bool talking = false, resting = false;
+        for (int tick = 0; tick <= 1500; ++tick) {
+            ASSERT_TRUE(walk.tick());
+            if (tick % 50 != 0)
+                continue;
+            (speaker->talking() ? talking : resting) = true;
+            made.clear();
+            c.log.where = "speaker " + std::to_string(species) + " tick " + std::to_string(tick);
+            c.run.session->draw();
+            ASSERT_EQ(made.size(), 1u) << g->error;
+            const auto missing = colours_missing(made.front(), speaker_colours(*speaker));
+            EXPECT_TRUE(missing.empty()) << "tick " << tick << ": " << missing.size()
+                                         << " of the speaker's colours not drawn on the GPU";
+            keep_shot("long_ebb_speaker_" + std::to_string(species) + "_tick" +
+                          std::to_string(tick),
+                      made.front());
+        }
+        EXPECT_TRUE(talking && resting);
+    }
+    keep_made = nullptr;
+    EXPECT_GT(tally.pictures, 100);
     EXPECT_TRUE(tally.trouble.empty()) << tally.told();
     EXPECT_TRUE(c.log.differences.empty()) << c.differences();
 }

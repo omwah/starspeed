@@ -5,8 +5,9 @@
 
 Writes <game dir>/pictures/{cockpit,hornet_panel,trade_back,room_back,room_fans,frame,title,ending,
 chart_table}.png, <game dir>/scenes/ending_{winter,cast,fair}.png with ending.json, ending_cast.json
-and ending_fair.json, <game dir>/scenes/<terrain>.png, <speaker>.png and their .json, <game dir>/scenes/<people>_ship.png
-and .json (the three ships from inside: terrains with no speaker of their own). Every
+and ending_fair.json, <game dir>/scenes/<terrain>.png and .json, <game dir>/sprites/<speaker>.png (the speaker's
+frames, which speaker_sprites.py makes a sprite of, writing sprites/<speaker>.json and scenes/2d/<speaker>.json),
+<game dir>/scenes/<people>_ship.png and .json (the three ships from inside: terrains with no speaker of their own). Every
 picture carries the shared palette; wells the layouts draw in are made plain, the cockpit's and
 the hornet's views are checked to be clear of the room and then made clear, their moving pieces
 are drawn where places.py says they are cut from, and a terrain's
@@ -30,6 +31,7 @@ import orrow
 import places
 import quantise as Q
 import sesh
+import speaker_sprites
 import vellid
 import warden
 
@@ -327,15 +329,15 @@ def ending(src, game):
 
 TERRAINS = {"lectern": ("vellid", "Vellid", 2, "Lectern"), "anvil": ("orrow", "Orrow", 3, "Anvil"),
             "shepherd": ("sesh", "Sesh", 4, "Shepherd"), "bridge": ("warden", "Warden", 5, "Harbour")}
-# A speaker's frames: how many, the order they are shown in and for how many ticks each, and the light
+# A speaker's frames: how many (the order they are shown in is speaker_sprites.py's), and the light
 # that spills from the bright parts of its terrain (None for none). Four in a row of the sheet.
 # `calm` takes that much of the colour out of a figure's brightest parts, so that pale fur or skin
 # under a warm lamp stays on its own ramp and is not written in the lamps' yellows.
-SPEAKERS = {"vellid": dict(frames=len(vellid.FRAMES), loop=vellid.LOOP, ticks=vellid.TICKS, bloom=(0.8, 0.3), calm=0.6),
-            "orrow": dict(frames=len(orrow.FRAMES), loop=orrow.LOOP, ticks=orrow.TICKS, bloom=(0.8, 0.3)),
-            "sesh": dict(frames=len(sesh.FRAMES), loop=sesh.LOOP, ticks=sesh.TICKS, bloom=(0.8, 0.3), calm=0.6),
+SPEAKERS = {"vellid": dict(frames=len(vellid.FRAMES), bloom=(0.8, 0.3), calm=0.6),
+            "orrow": dict(frames=len(orrow.FRAMES), bloom=(0.8, 0.3)),
+            "sesh": dict(frames=len(sesh.FRAMES), bloom=(0.8, 0.3), calm=0.6),
             # (the Warden is bloomed frame by frame below, from what its first frame holds still)
-            "warden": dict(frames=warden.FRAMES, loop=warden.LOOP, ticks=warden.TICKS, bloom=None, across=warden.COLUMNS)}
+            "warden": dict(frames=warden.FRAMES, bloom=None, across=warden.COLUMNS)}
 ACROSS = 4
 
 
@@ -369,11 +371,11 @@ def ship(src, game, name):
 
 
 def terrain(src, game, name):
-    speaker, spoken, species, system = TERRAINS[name]
+    speaker, _, _, system = TERRAINS[name]
     how = SPEAKERS[speaker]
     backdrop(src, game, name, how, system)
     # the speaker: its frames, in rows of ``across`` (the Warden's turn is its own)
-    fx, fy, fw, fh = (v * 2 for v in places.TALK["figure"])
+    _, _, fw, fh = (v * 2 for v in places.TALK["figure"])
     count, across = how["frames"], how.get("across", ACROSS)
     cells = [[(k % across) * fw, (k // across) * fh, fw, fh] for k in range(count)]
     strip = np.zeros((fh * ((count + across - 1) // across), fw * across), dtype=np.uint8)
@@ -400,13 +402,11 @@ def terrain(src, game, name):
         part = Q.quantise(rgb, dither=0.03, p=P)
         part[fr[..., 3] < 0.5] = 0
         strip[cy:cy + fh, cx:cx + fw] = part
-    Q.write_indexed(os.path.join(game, "scenes", "2d", speaker + ".png"), strip, P)
-    with open(os.path.join(game, "scenes", "2d", speaker + ".json"), "w") as f:
-        json.dump({"kind": "speaker", "speaker": spoken, "species": species, "picture": speaker + ".png",
-                   "terrain": name, "space": [1920, 1080], "at": [fx, fy], "frame_size": [fw, fh],
-                   "frames": cells, "loop": how["loop"], "ticks_a_frame": how["ticks"]},
-                  f, indent=1)
-        f.write("\n")
+    # (the sheet of a sprite speaker: speaker_sprites.py cuts its frames into the tags `idle` and
+    # `talk`, and writes the sprite and the scene that names it)
+    os.makedirs(os.path.join(game, "sprites"), exist_ok=True)
+    Q.write_indexed(os.path.join(game, "sprites", speaker + ".png"), strip, P)
+    speaker_sprites.write(game, speaker)
 
 
 SYSTEMS = ("harbour", "margin", "lectern", "anvil", "slag", "shepherd", "lowwater")
