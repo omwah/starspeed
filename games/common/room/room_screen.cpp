@@ -47,7 +47,7 @@ void screen::stop_voices(audio::cue_player* sound) {
     voices_.clear();
 }
 
-ui::screen_action screen::finish(ui::screen_context& ctx, bool by_player) {
+ui::screen_action screen::finish(ui::screen_context& ctx) {
     over_ = true;
     auto& d = *assets_.room;
     // (Left by the player or by `r.leave`, its `on_leave` runs; an error runs nothing.)
@@ -57,7 +57,6 @@ ui::screen_action screen::finish(ui::screen_context& ctx, bool by_player) {
         assets_.script->drop();
     if (failure_.empty() && !assets_.script->error().empty())
         failure_ = assets_.script->error();
-    (void)by_player;
     for (const auto& order : d.take_sounds())
         if (order.what == sound_order::kind::music)
             ctx.play(order.cue == "stop" ? cues::silence : std::string_view(order.cue));
@@ -171,17 +170,17 @@ ui::screen_action screen::update(ui::screen_context& ctx) {
         else if (music != "keep")
             ctx.play(music);
         if (failed(script.begin(d)))
-            return finish(ctx, false);
+            return finish(ctx);
     } else {
         if (ctx.input.pressed("room.leave") && script.options().leave_by_key)
-            return finish(ctx, true);
+            return finish(ctx);
         if (failed(script.run(d)))
-            return finish(ctx, false);
+            return finish(ctx);
     }
     if (!d.leaving() && !script.blocking())
         point(ctx);
     if (!failure_.empty())
-        return finish(ctx, false);
+        return finish(ctx);
     if (pointed_ >= 0 && (pointed_ >= d.count() || !d.pointable(pointed_)))
         pointed_ = -1;
     // The names the frames fire: those of the tags begun at this tick, then, the sprites a tick
@@ -191,11 +190,11 @@ ui::screen_action screen::update(ui::screen_context& ctx) {
             d.step();
         if (const auto events = d.take_events(); !events.empty())
             if (failed(script.frame_events(d, events)))
-                return finish(ctx, false);
+                return finish(ctx);
     }
     play_sounds(ctx);
     if (d.leaving())
-        return finish(ctx, false);
+        return finish(ctx);
     return ui::screen_action::none();
 }
 

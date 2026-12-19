@@ -68,7 +68,7 @@ public:
     std::size_t voices() const { return voices_.size(); }
 
 private:
-    ui::screen_action finish(ui::screen_context& ctx, bool by_player);
+    ui::screen_action finish(ui::screen_context& ctx);
     void play_sounds(ui::screen_context& ctx);
     void stop_voices(audio::cue_player* sound);
     /// The player's pointer and keys, with no handler blocking.
