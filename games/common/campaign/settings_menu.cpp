@@ -278,6 +278,10 @@ std::unique_ptr<ui::screen> campaign::make_settings_menu() {
             groups.push_back({named(name), {}, [this, name = std::string(name), group = std::string(group)] {
                                   return make_keys_page(name + " keys", group);
                               }});
+        // (The rooms' keys, only in a game with rooms, as the switch of their talks is.)
+        if (const auto* rooms = room_scripts(); rooms && !rooms->names().empty())
+            groups.push_back(
+                {named("Rooms"), {}, [this] { return make_keys_page("Rooms keys", "room."); }});
         // (The actions mods have added, where there are any.)
         if (std::any_of(actions_->table().begin(), actions_->table().end(),
                         [](const auto& e) { return e.action.starts_with("mod."); }))

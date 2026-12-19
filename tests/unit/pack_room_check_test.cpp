@@ -11,6 +11,7 @@
 #include <iterator>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <vector>
 
 namespace {
@@ -373,4 +374,56 @@ TEST(pack_room_check, a_rooms_talk_of_a_species_a_bundled_mod_talks_with_is_not_
     const auto found = check_pack(pack);
     EXPECT_EQ(told(found, "rooms/lamp_wheel.json", "talks.far", "no conversation"), nullptr)
         << all_of(found);
+}
+
+TEST(pack_room_check, entries_and_exits_and_what_names_a_room_by_an_entry_are_judged) {
+    const auto pack = copy_of("exits");
+    // An exit to a room no script registers, and one by an entry its room has not.
+    change(pack / "rooms/lamp_wheel.json", R"("exit": {"room": "store_room", "entry": "hall"})",
+           R"("exit": {"room": "cellar"})");
+    change(pack / "rooms/store_room.json", R"("exit": {"room": "lamp_wheel", "entry": "store"})",
+           R"("exit": {"room": "lamp_wheel", "entry": "attic"})");
+    // A talk that enters a room by an entry it has not, and a room_state: that cannot be read.
+    change(pack / "dialog/quayfolk.json", R"("actions": ["room:lamp_wheel"])",
+           R"("actions": ["room:store_room:back", "room_state:walk:keeper"])");
+    // A menu line that enters a room no script registers.
+    change(pack / "menus.json", R"({"label": "Quit", "action": "quit"})",
+           R"({"label": "Cellar", "action": "room", "room": "cellar"},
+        {"label": "Quit", "action": "quit"})");
+    const auto found = check_pack(pack);
+    const std::vector<std::tuple<std::string, std::string, std::string>> wanted{
+        {"rooms/lamp_wheel.json", "objects[4] (back).exit",
+         "goes to the room 'cellar', which no script of the game registers"},
+        {"rooms/store_room.json", "objects[0] (doorway).exit",
+         "goes to the room 'lamp_wheel' by the entry 'attic', which rooms/lamp_wheel.json has "
+         "not"},
+        {"dialog/quayfolk.json", "states.hub.list[2].actions[0]",
+         "names the room 'store_room' by the entry 'back', which rooms/store_room.json has not"},
+        {"dialog/quayfolk.json", "states.hub.list[2].actions[1]", "room_state:walk:keeper: it"},
+        {"menus.json", "page 'main_menu', choice 5",
+         "names the room 'cellar', which no script of the game registers"},
+    };
+    for (const auto& [file, place, what] : wanted) {
+        const auto* p = told(found, file, place, what);
+        ASSERT_NE(p, nullptr) << file << " " << place << " " << what << "\n" << all_of(found);
+        EXPECT_FALSE(p->warning);
+    }
+}
+
+TEST(pack_room_check, a_pack_whose_rooms_have_entries_exits_or_saves_that_does_not_say_format_6) {
+    // (A starspeed from before refuses a set file of format 3 only as its room is entered, and a
+    // room inside a checkpoint of rules/saving.json as the game starts.)
+    const auto pack = copy_of("exits_format");
+    change(pack / "game.toml", "format = 6\n", "format = 5\n");
+    const auto found = check_pack(pack);
+    for (const std::string what :
+         {"rooms/lamp_wheel.json has entries or exits (its format 3), which pack format 6 "
+          "brought: say format = 6",
+          "rooms/store_room.json has entries or exits",
+          "rules/saving.json has a room inside a checkpoint (saving in rooms), which pack format "
+          "6 brought"}) {
+        const auto* p = told(found, "game.toml", "format", what);
+        ASSERT_NE(p, nullptr) << what << "\n" << all_of(found);
+        EXPECT_FALSE(p->warning);
+    }
 }

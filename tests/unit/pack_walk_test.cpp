@@ -55,6 +55,15 @@ fs::path copy_of_example(const std::string& name) {
     return to;
 }
 
+/// A copy of small-trade under the name `name`, in a folder of this test's, to change.
+fs::path copy_of_small_trade(const std::string& name) {
+    const fs::path to = starspeed::test_files::temp_root() / "walk" / name;
+    fs::remove_all(to);
+    fs::create_directories(to.parent_path());
+    fs::copy(source / "packs/examples/small-trade", to, fs::copy_options::recursive);
+    return to;
+}
+
 /// Runs the program on `pack` with `options`; what it printed goes to `out`.
 int launch(const fs::path& pack, const std::string& options, std::string& out) {
     const fs::path work = starspeed::test_files::temp_root() / "walk" / "run";
@@ -376,6 +385,88 @@ starspeed.scene3d("there", {}, function(s, args) s.wait(5) end)
                         "(\"trigger\"), and the walk's cluster has none"),
               std::string::npos)
         << said;
+}
+
+
+TEST(pack_walk, the_walk_enters_each_room_from_each_entry_and_acts_on_each_object) {
+    std::string said;
+    EXPECT_EQ(launch(source / "packs/examples/small-trade", "--walk", said), 0) << said;
+    EXPECT_NE(said.find("walk: room (lamp_wheel): made ("), std::string::npos) << said;
+    EXPECT_NE(said.find("walk: room (store_room): made ("), std::string::npos) << said;
+    EXPECT_NE(line_with(said, "walk: room (store_room)").find(" clicks)"), std::string::npos);
+}
+
+TEST(pack_walk, a_room_whose_handler_never_returns_or_whose_walk_to_is_not_reached_fails_the_walk) {
+    // A handler that waits for ever: the walk plays it for --walk-ticks, and names it.
+    auto pack = copy_of_small_trade("room_endless");
+    auto script = text_of(pack / "scripts/wheel.lua");
+    const std::string ledger = "  function ledger:on_click()\n";
+    auto at = script.find(ledger);
+    ASSERT_NE(at, std::string::npos);
+    script.insert(at + ledger.size(), "    while true do r.wait(1) end\n");
+    write(pack / "scripts/wheel.lua", script);
+    std::string said;
+    EXPECT_EQ(launch(pack, "--walk --walk-ticks 600", said), 1) << said;
+    const auto line = line_with(said, "walk: room (store_room)");
+    EXPECT_NE(line.find("not made: acting on 'ledger': the handler of 'ledger' has not returned "
+                        "after 600 ticks"),
+              std::string::npos)
+        << said;
+    // A walk_to the captain cannot reach (in the area behind the counter): named.
+    pack = copy_of_small_trade("room_short");
+    auto set = text_of(pack / "rooms/store_room.json");
+    const std::string walk_to = "\"walk_to\": [442, 314]";
+    at = set.find(walk_to);
+    ASSERT_NE(at, std::string::npos);
+    set.replace(at, walk_to.size(), "\"walk_to\": [500, 290]");
+    write(pack / "rooms/store_room.json", set);
+    EXPECT_EQ(launch(pack, "--walk", said), 1) << said;
+    EXPECT_NE(line_with(said, "walk: room (store_room)")
+                  .find("acting on 'ledger': the player's actor ends short of the walk_to of "
+                        "'ledger'"),
+              std::string::npos)
+        << said;
+    // A script that fails as the room is entered: named, from its entry.
+    pack = copy_of_small_trade("room_fails");
+    script = text_of(pack / "scripts/wheel.lua");
+    const std::string opening = "ss.room(\"store_room\", function(r, args)\n";
+    at = script.find(opening);
+    ASSERT_NE(at, std::string::npos);
+    script.insert(at + opening.size(), "  r.object(\"nothing_here\")\n");
+    write(pack / "scripts/wheel.lua", script);
+    EXPECT_EQ(launch(pack, "--walk", said), 1) << said;
+    EXPECT_NE(line_with(said, "walk: room (store_room)").find("not made: entered: its script failed"),
+              std::string::npos)
+        << said;
+}
+
+TEST(pack_walk, a_room_is_tried_alone_with_its_entry_clicks_and_answers) {
+    const auto shot = starspeed::test_files::temp_root() / "walk" / "room.png";
+    fs::remove(shot);
+    std::string said;
+    EXPECT_EQ(launch(source / "packs/examples/small-trade",
+                     "--room store_room --entry hall --clicks \"520,250\" --answers 1 --ticks 900 "
+                     "--shot " +
+                         quoted(shot) + " --shot-tick 400",
+                     said),
+              0)
+        << said;
+    EXPECT_NE(said.find("wrote "), std::string::npos) << said;
+    EXPECT_NE(said.find("room store_room: in the room after"), std::string::npos) << said;
+    EXPECT_TRUE(fs::is_regular_file(shot));
+    // A room that is not, an entry it has not, and options that need --room or do not mix.
+    EXPECT_EQ(launch(source / "packs/examples/small-trade", "--room nowhere --ticks 5", said), 1);
+    EXPECT_NE(said.find("room nowhere: no script registered a room called 'nowhere'"),
+              std::string::npos)
+        << said;
+    EXPECT_EQ(launch(source / "packs/examples/small-trade",
+                     "--room store_room --entry attic --ticks 5", said),
+              1);
+    EXPECT_NE(said.find("no entry 'attic'"), std::string::npos) << said;
+    for (const char* wrong : {"--entry hall", "--clicks \"1,2\"", "--room a --walk",
+                              "--room a --scene3d b", "--room a --log", "--room a --clicks x",
+                              "--room a --clicks \"1,2;3\""})
+        EXPECT_EQ(launch(source / "packs/examples/small-trade", wrong, said), 2) << wrong;
 }
 
 #endif

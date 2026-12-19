@@ -1,0 +1,807 @@
+// Rooms entered by their entries and left by their exits, saved in and loaded back into, the trade
+// page over a room, a talk's room_state: and the keys of the Settings for rooms. The set file's
+// entries and exits and their refusals, the director's kept state read back (and a saved room
+// damaged anywhere, refused and never a crash), a conversation's room_state: read and done, then
+// small-trade's lamp hall and Pell's store room through their real screens: the way to the store
+// room, Dobb's trade over the room, the save in the room and the load back into it.
+#include "games/common/campaign/campaign.h"
+#include "games/common/campaign/game_internal.h"
+#include "games/common/room/room_director.h"
+#include "games/common/room/room_screen.h"
+#include "games/common/room/room_set.h"
+#include "games/common/room/room_state.h"
+#include "games/common/screens/cockpit_menu.h"
+#include "games/common/sequence/menus.h"
+#include "games/common/sequence/sequence.h"
+#include "games/common/sequence/sequence_screen.h"
+#include "games/common/supply/sprite_json.h"
+#include "games/long_ebb/tests/long_ebb_run.h"
+#include "input/recording.h"
+#include "temp_root.h"
+
+#include <cstdint>
+#include <filesystem>
+#include <fstream>
+#include <gtest/gtest.h>
+#include <iterator>
+#include <memory>
+#include <nlohmann/json.hpp>
+#include <optional>
+#include <random>
+#include <string>
+#include <vector>
+
+namespace {
+
+using namespace starspeed;
+using namespace starspeed::games;
+namespace fs = std::filesystem;
+
+const fs::path source = STARSPEED_SOURCE_DIR;
+const fs::path example = source / "packs/examples/small-trade";
+
+std::string text_of(const fs::path& file) {
+    std::ifstream in(file, std::ios::binary);
+    return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+}
+
+/// A set file of format 3 with `more` put after its objects (its other keys).
+std::string set_with(const std::string& objects, const std::string& more = {}) {
+    return R"({"format": 3, "space": [320, 200], "objects": [)" + objects + "]" + more + "}";
+}
+
+std::string refusal_of(const std::string& text) {
+    const auto read = room::read_set(text, "rooms/test.json");
+    return read ? std::string() : read.error().message;
+}
+
+/// A sprite of one frame for an actor: every tag an actor's costume needs, on frame 0.
+std::shared_ptr<const animation::sprite_sheet> costume() {
+    std::string tags;
+    for (const auto tag : room::costume_needs)
+        tags += std::string(tags.empty() ? "" : ", ") + "\"" + std::string(tag) +
+                "\": {\"from\": 0, \"to\": 0}";
+    auto read = supply::read_sprite(
+        R"({"format": 1, "sheet": "a.png", "frames": [{"cut": [0, 0, 4, 8], "origin": [2, 7],
+            "ticks": 1}], "tags": {)" +
+            tags + "}}",
+        "sprites/a.json",
+        [](const std::string&) -> core::result<content::image> {
+            content::image i;
+            i.width = 4, i.height = 8;
+            i.pixels.assign(32, 7);
+            i.pal.emplace();
+            return i;
+        },
+        {});
+    EXPECT_TRUE(read) << (read ? "" : read.error().message);
+    return std::make_shared<const animation::sprite_sheet>(std::move(*read));
+}
+
+/// A director with a hotspot `door`, an object `lamp` of two states and the player's actor
+/// `captain`, on a floor, from a set file of format 3 with the entries `left` and `right`.
+struct small_room {
+    room::room_set set;
+    std::unique_ptr<room::director> d;
+    small_room() {
+        auto read = room::read_set(
+            R"({"format": 3, "space": [320, 200],
+                "objects": [
+                  {"id": "door", "name": "Door", "area": {"box": [0, 50, 30, 100]},
+                   "exit": "leave"},
+                  {"id": "lamp", "name": "Lamp", "sprite": "a", "at": [160, 120],
+                   "states": {"off": {"tag": "stand_s"}, "on": {"tag": "walk_s"}}, "state": "off"}],
+                "walkable": [{"outline": [[10, 150], [310, 150], [310, 190], [10, 190]]}],
+                "actors": [{"id": "captain", "costume": "a", "at": [160, 170], "player": true}],
+                "entries": [{"id": "left", "at": [20, 180], "facing": "e"},
+                            {"id": "right", "at": [300, 160]}]})",
+            "rooms/small.json");
+        EXPECT_TRUE(read) << (read ? "" : read.error().message);
+        set = std::move(*read);
+        room::room_setup s;
+        s.space = {320, 200};
+        s.seed = 5;
+        s.sprite = [sheet = costume()](const std::string&)
+            -> core::result<std::shared_ptr<const animation::sprite_sheet>> { return sheet; };
+        d = std::make_unique<room::director>(std::move(s));
+        EXPECT_TRUE(d->take_set(set));
+    }
+};
+
+} // namespace
+
+// ---- the set file -------------------------------------------------------------------------------
+
+TEST(room_exits, a_set_of_format_3_gives_entries_and_exits) {
+    small_room r;
+    ASSERT_EQ(r.set.entries.size(), 2u);
+    EXPECT_EQ(r.set.entries[0].id, "left");
+    EXPECT_EQ(r.set.entries[0].x, 20);
+    EXPECT_EQ(r.set.entries[0].faces, room::facing::e);
+    EXPECT_FALSE(r.set.entries[1].faces) << "as the actor faces";
+    ASSERT_NE(r.set.entry("right"), nullptr);
+    EXPECT_EQ(r.set.entry("up"), nullptr);
+    ASSERT_TRUE(r.set.objects[0].exit);
+    EXPECT_TRUE(r.set.objects[0].exit->leave);
+    EXPECT_FALSE(r.set.objects[1].exit);
+    const auto other =
+        room::read_set(set_with(R"({"id": "way", "name": "Way", "area": {"box": [0, 0, 9, 9]},
+                                   "exit": {"room": "store_room", "entry": "hall"}})"),
+                       "rooms/test.json");
+    ASSERT_TRUE(other) << other.error().message;
+    EXPECT_EQ(other->objects[0].exit, (room::exit_record{false, "store_room", "hall"}));
+}
+
+TEST(room_exits, what_is_wrong_with_entries_and_exits_is_refused_naming_the_place) {
+    const std::string hotspot = R"({"id": "way", "name": "Way", "area": {"box": [0, 0, 9, 9]}})";
+    const auto with_exit = [&](const std::string& exit) {
+        auto one = hotspot;
+        one.insert(one.size() - 1, ", \"exit\": " + exit);
+        return one;
+    };
+    std::string many;
+    for (int i = 0; i <= room::ceilings::entries; ++i)
+        many += std::string(i ? ", " : "") + R"({"id": "e)" + std::to_string(i) +
+                R"(", "at": [1, 1]})";
+    const std::vector<std::pair<std::string, std::string>> cases{
+        {R"({"format": 2, "objects": [)" + with_exit("\"leave\"") + "]}",
+         "objects[0] (way): 'exit' came with the set file's format 3"},
+        {R"({"format": 2, "entries": [{"id": "a", "at": [1, 1]}]})",
+         "'entries' came with the set file's format 3"},
+        {set_with(with_exit("\"back\"")), "'exit' must be \"leave\""},
+        {set_with(with_exit("{\"entry\": \"a\"}")), "'exit' must be \"leave\""},
+        {set_with(with_exit("{\"room\": \"Big\"}")), "'room' must be a name"},
+        {set_with(with_exit("{\"room\": \"a\", \"entry\": 3}")), "'entry' must be a name"},
+        {set_with(with_exit("{\"room\": \"a\", \"door\": \"b\"}")), "'door'"},
+        {set_with("", R"(, "entries": [])"), "'entries' must be a list of 1 to 256"},
+        {set_with("", R"(, "entries": [{"id": "a"}])"), "'at' is needed"},
+        {set_with("", R"(, "entries": [{"at": [1, 1]}])"), "'id' is needed"},
+        {set_with("", R"(, "entries": [{"id": "a", "at": [1, 1]}, {"id": "a", "at": [2, 2]}])"),
+         "entries[1]: there is an entry with the id 'a' already"},
+        {set_with("", R"(, "entries": [{"id": "a", "at": [1, 1], "facing": "up"}])"),
+         "'facing' must be one of"},
+        {set_with("", R"(, "entries": [{"id": "a", "at": [1, 99999999]}])"), "'at' must be"},
+        {set_with("", R"(, "entries": [{"id": "a", "at": [1, 1], "door": 1}])"), "'door'"},
+        {set_with("", R"(, "entries": [)" + many + "]"), "1 to 256 entries"},
+    };
+    for (const auto& [text, want] : cases) {
+        const auto said = refusal_of(text);
+        EXPECT_NE(said.find("rooms/test.json"), std::string::npos) << text << "\n" << said;
+        EXPECT_NE(said.find(want), std::string::npos)
+            << text.substr(0, 200) << "\nsaid: " << said << "\nwanted: " << want;
+    }
+}
+
+// ---- entering by an entry, and what a saved game keeps of a room ---------------------------------
+
+TEST(room_exits, an_entry_puts_the_players_actor_at_its_place_facing_its_way) {
+    small_room r;
+    const int captain = r.d->find("captain");
+    ASSERT_TRUE(r.d->enter_by(r.set, "left"));
+    EXPECT_EQ(r.d->entry(), "left");
+    EXPECT_EQ(r.d->at(captain).record.x, 20);
+    EXPECT_EQ(r.d->at(captain).record.y, 180);
+    EXPECT_EQ(r.d->at(captain).faces, room::facing::e);
+    small_room other;
+    ASSERT_TRUE(other.d->enter_by(other.set, "right"));
+    EXPECT_EQ(other.d->at(captain).faces, room::facing::s) << "as the set file has it";
+    const auto none = other.d->enter_by(other.set, "up");
+    ASSERT_FALSE(none);
+    EXPECT_NE(none.error().message.find("no entry 'up'"), std::string::npos);
+}
+
+TEST(room_exits, a_rooms_kept_state_comes_back_as_it_was_and_the_same_numbers_follow) {
+    small_room r;
+    const int lamp = r.d->find("lamp"), captain = r.d->find("captain"), door = r.d->find("door");
+    ASSERT_TRUE(r.d->enter_by(r.set, "left"));
+    ASSERT_TRUE(r.d->set_state(lamp, "on"));
+    r.d->show(door, false);
+    r.d->rename(lamp, "A lit lamp");
+    ASSERT_TRUE(r.d->walk(captain, 200, 170, false));
+    for (int t = 0; t < 30; ++t)
+        r.d->step();
+    static_cast<void>(r.d->random(100));
+    const auto kept = r.d->kept();
+    // (Through the JSON a saved game holds, as written and read back.)
+    const auto read = room::kept_from_json(nlohmann::json::parse(room::kept_json(kept).dump()));
+    ASSERT_TRUE(read) << read.error().message;
+    small_room back;
+    back.d->restore(*read);
+    EXPECT_TRUE(back.d->restored());
+    EXPECT_EQ(back.d->entry(), "left");
+    EXPECT_EQ(back.d->tick(), r.d->tick());
+    EXPECT_EQ(back.d->at(lamp).state, "on");
+    EXPECT_EQ(std::string(back.d->at(lamp).figure->tag()), "walk_s");
+    EXPECT_FALSE(back.d->at(door).record.shown);
+    EXPECT_EQ(back.d->at(lamp).record.name, "A lit lamp");
+    EXPECT_EQ(back.d->at(captain).record.x, r.d->at(captain).record.x);
+    EXPECT_EQ(back.d->at(captain).record.y, r.d->at(captain).record.y);
+    EXPECT_EQ(back.d->at(captain).faces, r.d->at(captain).faces);
+    EXPECT_FALSE(back.d->moving(captain)) << "a walk is not kept: it stands where it was";
+    for (int i = 0; i < 20; ++i)
+        EXPECT_EQ(back.d->random(1000), r.d->random(1000));
+    // An object made after the load, by the script, takes what was kept of it as it is made.
+    room::kept_room later;
+    later.objects["late"] = {"", false, 40, 41, std::string("Late"), std::nullopt};
+    small_room third;
+    third.d->restore(later);
+    const auto made = third.d->add(*room::read_object(
+        nlohmann::json::parse(R"({"id": "late", "name": "Made", "area": {"box": [0, 0, 5, 5]}})"),
+        "test", "the object"));
+    ASSERT_TRUE(made);
+    EXPECT_FALSE(third.d->at(*made).record.shown);
+    EXPECT_EQ(third.d->at(*made).record.x, 40);
+    EXPECT_EQ(third.d->at(*made).record.name, "Late");
+}
+
+TEST(room_exits, a_saved_rooms_state_that_is_wrong_is_refused_naming_the_place) {
+    const std::vector<std::pair<std::string, std::string>> cases{
+        {R"([])", "it must be an object"},
+        {R"({"tick": 0, "random": 1})", "'objects' must be an object"},
+        {R"({"tick": -1, "random": 1, "objects": {}})", "'tick' must be"},
+        {R"({"tick": 0, "random": 4294967296, "objects": {}})", "'random' must be"},
+        {R"({"tick": 0, "random": 1, "objects": {}, "more": 1})", "nothing called 'more'"},
+        {R"({"tick": 0, "random": 1, "entry": "Up", "objects": {}})", "'entry' must be"},
+        {R"({"tick": 0, "random": 1, "objects": {"A": {}}})", "is not an object's id"},
+        {R"({"tick": 0, "random": 1, "objects": {"a": {"at": [1]}}})", ".at must be"},
+        {R"({"tick": 0, "random": 1, "objects": {"a": {"at": [1, 1], "shown": 1}}})",
+         ".shown must be"},
+        {R"({"tick": 0, "random": 1, "objects": {"a": {"at": [1, 1], "state": ""}}})",
+         ".state must be"},
+        {R"({"tick": 0, "random": 1, "objects": {"a": {"at": [1, 1], "facing": "up"}}})",
+         ".facing must be"},
+        {R"({"tick": 0, "random": 1, "objects": {"a": {"at": [1, 1], "name": ""}}})",
+         ".name must be"},
+        {R"({"tick": 0, "random": 1, "objects": {"a": {"at": [1, 1], "size": 2}}})",
+         "nothing called 'size'"},
+    };
+    for (const auto& [text, want] : cases) {
+        const auto read = room::kept_from_json(nlohmann::json::parse(text));
+        ASSERT_FALSE(read) << text;
+        EXPECT_NE(read.error().message.find(want), std::string::npos)
+            << text << "\nsaid: " << read.error().message << "\nwanted: " << want;
+    }
+    // A saved room as a whole: its name, its arguments (not too deep) and its state.
+    std::string deep = "1";
+    for (int i = 0; i < 80; ++i)
+        deep = "[" + deep + "]";
+    const std::vector<std::pair<std::string, std::string>> rooms{
+        {R"({"name": "Big", "state": {"tick": 0, "random": 1, "objects": {}}})",
+         "\"name\" must be"},
+        {R"({"name": "a", "args": 3, "state": {"tick": 0, "random": 1, "objects": {}}})",
+         "\"args\" must be"},
+        {R"({"name": "a", "args": )" + deep +
+             R"(, "state": {"tick": 0, "random": 1, "objects": {}}})",
+         "deep"},
+        {R"({"name": "a"})", "\"state\" is needed"},
+        {R"({"name": "a", "state": {}, "more": 1})", "nothing called 'more'"},
+        {R"({"name": "a", "args": [")" + std::string(2u << 20, 'x') +
+             R"("], "state": {"tick": 0, "random": 1, "objects": {}}})",
+         "1 MiB"},
+    };
+    for (const auto& [text, want] : rooms) {
+        const auto read = common::read_saved_room(nlohmann::json::parse(text));
+        ASSERT_FALSE(read) << text.substr(0, 120);
+        EXPECT_NE(read.error().message.find(want), std::string::npos)
+            << text.substr(0, 120) << "\nsaid: " << read.error().message << "\nwanted: " << want;
+    }
+}
+
+TEST(room_exits, a_saved_room_spoilt_anywhere_is_read_or_refused_and_never_breaks_the_program) {
+    small_room r;
+    ASSERT_TRUE(r.d->enter_by(r.set, "left"));
+    const auto good = nlohmann::json{{"name", "small"},
+                                     {"args", {{"from", 3}, {"list", {1, 2, "three"}}}},
+                                     {"state", room::kept_json(r.d->kept())}};
+    const std::string text = good.dump();
+    std::mt19937 chance(20261219);
+    const std::string bytes = "{}[]\",:0123456789-.eEtrufalsn \\\x80\xff";
+    int read = 0, refused = 0;
+    for (int round = 0; round < 3000; ++round) {
+        std::string spoilt = text;
+        const int changes = 1 + static_cast<int>(chance() % 4);
+        for (int c = 0; c < changes && !spoilt.empty(); ++c) {
+            const auto at = chance() % spoilt.size();
+            switch (chance() % 3) {
+            case 0:
+                spoilt[at] = bytes[chance() % bytes.size()];
+                break;
+            case 1:
+                spoilt.erase(at, 1 + chance() % 8);
+                break;
+            default:
+                spoilt.insert(at, 1, bytes[chance() % bytes.size()]);
+                break;
+            }
+        }
+        const auto doc = nlohmann::json::parse(spoilt, nullptr, false);
+        if (doc.is_discarded())
+            continue;
+        const auto saved = common::read_saved_room(doc);
+        if (!saved) {
+            ++refused;
+            continue;
+        }
+        ++read;
+        // (What is read can be applied to a room whatever it holds.)
+        small_room back;
+        back.d->restore(*saved->state);
+        for (int t = 0; t < 3; ++t)
+            back.d->step();
+    }
+    EXPECT_GT(read, 0);
+    EXPECT_GT(refused, 0);
+}
+
+// ---- a talk's room_state: -----------------------------------------------------------------------
+
+TEST(room_exits, room_state_reads_each_of_its_forms_and_refuses_the_rest) {
+    using kind = room::room_state_action::kind;
+    const auto set = room::read_room_state("met=12");
+    ASSERT_TRUE(set);
+    EXPECT_EQ(set->what, kind::set);
+    EXPECT_EQ(set->name, "met");
+    EXPECT_EQ(set->number, 12);
+    EXPECT_EQ(room::read_room_state("met=-5")->number, -5);
+    EXPECT_EQ(room::read_room_state("state:lamp:on")->value, "on");
+    EXPECT_EQ(room::read_room_state("show:lamp")->what, kind::show);
+    EXPECT_EQ(room::read_room_state("hide:lamp")->what, kind::hide);
+    const auto place = room::read_room_state("place:lamp:10,-20");
+    ASSERT_TRUE(place);
+    EXPECT_EQ(place->x, 10);
+    EXPECT_EQ(place->y, -20);
+    EXPECT_EQ(room::read_room_state("walk:keeper:30,40")->y, 40);
+    EXPECT_EQ(room::read_room_state("walk:keeper:ledger")->value, "ledger");
+    EXPECT_EQ(room::read_room_state("face:keeper:nw")->way, room::facing::nw);
+    for (const char* wrong :
+         {"", "met", "Met=1", "met=", "met=1.5", "met=99999999999", "met=x", "state:lamp",
+          "state:Lamp:on", "show:lamp:on", "place:lamp:1", "place:lamp:1,2,3",
+          "place:lamp:999999,1", "walk:keeper", "walk:keeper:Ledger", "face:keeper:up",
+          "turn:keeper:n", "hide:"}) {
+        const auto read = room::read_room_state(wrong);
+        EXPECT_FALSE(read) << wrong;
+        if (!read) {
+            EXPECT_EQ(read.error().message.rfind("room_state:", 0), 0u) << read.error().message;
+        }
+    }
+}
+
+TEST(room_exits, room_state_sets_a_rooms_variable_and_acts_on_its_objects) {
+    small_room r;
+    std::map<std::string, std::int64_t> vars;
+    const int lamp = r.d->find("lamp"), captain = r.d->find("captain"), door = r.d->find("door");
+    const auto act = [&](const char* arg) {
+        const auto read = room::read_room_state(arg);
+        EXPECT_TRUE(read) << arg;
+        return room::apply_room_state(*read, *r.d, "small", &vars);
+    };
+    ASSERT_TRUE(act("met=3"));
+    EXPECT_EQ(vars["room.small.met"], 3);
+    EXPECT_EQ(room::room_variable("small", "met"), "room.small.met");
+    ASSERT_TRUE(act("state:lamp:on"));
+    EXPECT_EQ(r.d->at(lamp).state, "on");
+    ASSERT_TRUE(act("hide:door"));
+    EXPECT_FALSE(r.d->at(door).record.shown);
+    ASSERT_TRUE(act("show:door"));
+    EXPECT_TRUE(r.d->at(door).record.shown);
+    ASSERT_TRUE(act("face:captain:w"));
+    EXPECT_EQ(r.d->at(captain).faces, room::facing::w);
+    ASSERT_TRUE(act("walk:captain:300,170"));
+    EXPECT_TRUE(r.d->moving(captain));
+    ASSERT_TRUE(act("place:captain:100,160"));
+    EXPECT_FALSE(r.d->moving(captain));
+    EXPECT_EQ(r.d->at(captain).record.x, 100);
+    // What the room has not, or cannot do, does nothing and says why.
+    EXPECT_FALSE(act("state:lamp:dim"));
+    EXPECT_FALSE(act("hide:window"));
+    EXPECT_FALSE(act("face:lamp:n"));
+    EXPECT_FALSE(act("walk:lamp:10,10"));
+    EXPECT_FALSE(act("walk:captain:window"));
+    const auto read = room::read_room_state("met=1");
+    EXPECT_FALSE(room::apply_room_state(*read, *r.d, "small", nullptr)) << "no game";
+}
+
+// ---- menus and sequences ------------------------------------------------------------------------
+
+TEST(room_exits, a_menu_line_and_a_sequence_step_enter_a_room_by_an_entry) {
+    const auto menus = sequence::read_menus(
+        R"({"first": "main", "pages": {"main": {"choices": [
+            {"label": "Store", "action": "room", "room": "store_room", "entry": "hall"},
+            {"label": "Wheel", "action": "room", "room": "lamp_wheel"}]}}})",
+        "menus.json");
+    ASSERT_TRUE(menus) << menus.error().message;
+    const auto& choices = menus->page("main")->choices;
+    EXPECT_EQ(choices[0].what, sequence::menu_choice::action::room);
+    EXPECT_EQ(choices[0].target, "store_room");
+    EXPECT_EQ(choices[0].entry, "hall");
+    EXPECT_TRUE(choices[1].entry.empty());
+    for (const auto& [line, want] :
+         std::vector<std::pair<std::string, std::string>>{
+             {R"({"label": "A", "action": "room"})", "'room'"},
+             {R"({"label": "A", "action": "room", "room": "x", "page": "p"})", "takes no 'page'"},
+             {R"({"label": "A", "action": "menu", "page": "p", "entry": "e"})",
+              "takes no 'entry'"}}) {
+        const auto wrong = sequence::read_menus(
+            R"({"first": "main", "pages": {"main": {"choices": [)" + line + "]}}}", "menus.json");
+        ASSERT_FALSE(wrong) << line;
+        EXPECT_NE(wrong.error().message.find(want), std::string::npos) << wrong.error().message;
+    }
+    const auto steps = sequence::read_sequence(
+        R"({"steps": [{"room": "store_room", "entry": "hall"}, {"text": "after"}]})",
+        "sequences/s.json");
+    ASSERT_TRUE(steps) << steps.error().message;
+    EXPECT_EQ(steps->steps[0].what, sequence::step::kind::room);
+    EXPECT_EQ(steps->steps[0].entry, "hall");
+    // The step enters the room over the sequence, which goes on at the next step as it is left.
+    std::vector<std::pair<std::string, std::string>> asked;
+    sequence::sequence_screen screen(
+        "sequence.s", *steps, nullptr, {},
+        [&asked](std::string_view name, std::string_view entry) -> std::unique_ptr<ui::screen> {
+            asked.emplace_back(name, entry);
+            return nullptr;
+        });
+    EXPECT_FALSE(screen.finished());
+}
+
+// ---- small-trade's rooms through their real screens --------------------------------------------
+
+namespace {
+
+std::pair<int, int> pixels_of(int x, int y) {
+    return {x * 2, y * 2};
+}
+
+/// small-trade (or a copy) played as the launcher plays it, by its recording `recording` to its
+/// tick `until` (none: its end), with the seed it says.
+struct store_run {
+    long_ebb_tests::long_ebb_run run;
+    std::optional<headless_run> walk;
+    fs::path saves;
+    int rooms_left = 0;
+    std::string failure;
+    store_run(const std::string& name, const fs::path& pack, const std::string& recording,
+              std::optional<std::uint64_t> until = std::nullopt)
+        : run(test_files::temp_root() / ("room_exits_" + name), pack.string()),
+          saves(test_files::temp_root() / ("room_exits_" + name)) {
+        const auto file = example / "recordings" / recording;
+        auto played = input::parse_recording(text_of(file), file.string());
+        EXPECT_TRUE(played) << played.error().message;
+        if (!played)
+            return;
+        if (until) {
+            std::erase_if(played->steps,
+                          [&](const input::recorded_step& s) { return s.tick >= *until; });
+            played->end = *until;
+        }
+        run.request.intro = played->intro;
+        EXPECT_TRUE(run.start());
+        if (!run.session)
+            return;
+        run.game->set_room_done([this](const room::screen& s) {
+            ++rooms_left;
+            failure = s.failure();
+        });
+        run.host->random().seed(played->seed);
+        walk.emplace(*run.session, [this] { return run.game->state_hash(); });
+        EXPECT_TRUE(walk->play(*played));
+    }
+    room::screen* room() const {
+        return run.session ? dynamic_cast<room::screen*>(run.session->screens().top()) : nullptr;
+    }
+    std::int64_t variable(const std::string& name) const {
+        auto* vars = run.game->mod_variables();
+        const auto at = vars ? vars->find(name) : decltype(vars->end()){};
+        return vars && at != vars->end() ? at->second : 0;
+    }
+    void point(int x, int y) {
+        const auto [px, py] = pixels_of(x, y);
+        walk->feed({input::input_event::kind::pointer, {}, false, px - 2, py - 2});
+        walk->run_ticks(1);
+        walk->feed({input::input_event::kind::pointer, {}, false, px, py});
+        walk->run_ticks(1);
+    }
+    void click() {
+        walk->feed(long_ebb_tests::key("mouse:left", true));
+        walk->feed(long_ebb_tests::key("mouse:left", false));
+        walk->run_ticks(2);
+    }
+    /// Runs until the room on top waits for the player, `ticks` at the most.
+    bool to_rest(int ticks = 2000) {
+        for (int t = 0; t < ticks; ++t) {
+            if (room() && room()->waits_for_player())
+                return true;
+            if (!walk->run_ticks(1))
+                return false;
+        }
+        return room() && room()->waits_for_player();
+    }
+    /// Enters `name` by `entry` over what is on display, as a script's request would.
+    room::screen* enter(const std::string& name, const std::string& entry = {}) {
+        std::string why;
+        auto made = run.game->make_room(name, "", why, {entry, 0, nullptr});
+        EXPECT_TRUE(made) << why;
+        if (!made)
+            return nullptr;
+        run.session->screens().push(std::move(made));
+        walk->run_ticks(2);
+        return room();
+    }
+};
+
+/// A copy of small-trade to change, in a folder of this test's.
+fs::path copy_of(const std::string& name) {
+    const fs::path dir = test_files::temp_root() / ("room_exits_pack_" + name) / "small-trade";
+    fs::remove_all(dir);
+    fs::create_directories(dir.parent_path());
+    fs::copy(example, dir, fs::copy_options::recursive);
+    return dir;
+}
+
+void replace_in(const fs::path& file, const std::string& from, const std::string& to) {
+    auto text = text_of(file);
+    const auto at = text.find(from);
+    ASSERT_NE(at, std::string::npos) << from;
+    text.replace(at, from.size(), to);
+    std::ofstream(file, std::ios::binary) << text;
+}
+
+} // namespace
+
+TEST(room_exits, the_way_at_the_halls_edge_goes_on_to_the_store_room_by_its_entry_and_back) {
+    // (store.input to the tick before the way is clicked: the lamp hall is up, from Pell's talk.)
+    store_run w("way", example, "store.input", 300);
+    ASSERT_TRUE(w.walk);
+    ASSERT_EQ(w.walk->screen_name(), "room.lamp_wheel");
+    const auto under = w.run.session->screens().size() - 1;
+    // The way, a hotspot whose exit names the store room: the captain walks to it, and the room
+    // goes on to the store room in the lamp hall's place, the talk still under it.
+    w.point(626, 280);
+    w.click();
+    for (int t = 0; t < 400 && w.walk->screen_name() == "room.lamp_wheel"; ++t)
+        ASSERT_TRUE(w.walk->run_ticks(1));
+    ASSERT_EQ(w.walk->screen_name(), "room.store_room");
+    EXPECT_EQ(w.run.session->screens().size(), under + 1);
+    EXPECT_EQ(w.rooms_left, 1);
+    EXPECT_TRUE(w.failure.empty()) << w.failure;
+    auto* const store = w.room();
+    ASSERT_NE(store, nullptr);
+    EXPECT_EQ(store->room().entry(), "hall");
+    const int captain = store->room().player();
+    EXPECT_EQ(store->room().at(captain).record.x, 100);
+    EXPECT_EQ(store->room().at(captain).record.y, 322);
+    EXPECT_EQ(store->room().at(captain).faces, room::facing::e);
+    // Its doorway goes back to the lamp hall by its entry "store": the captain at the way.
+    ASSERT_TRUE(w.to_rest());
+    EXPECT_EQ(w.variable("room.store_room.visits"), 1) << "its own variable, kept with the game";
+    w.point(88, 190);
+    w.click();
+    for (int t = 0; t < 400 && w.walk->screen_name() == "room.store_room"; ++t)
+        ASSERT_TRUE(w.walk->run_ticks(1));
+    ASSERT_EQ(w.walk->screen_name(), "room.lamp_wheel");
+    auto* const hall = w.room();
+    ASSERT_NE(hall, nullptr);
+    EXPECT_EQ(hall->room().entry(), "store");
+    EXPECT_EQ(hall->room().at(hall->room().player()).record.x, 596);
+    // Escape leaves the lamp hall for what it was first entered from: Pell's talk.
+    ASSERT_TRUE(w.to_rest());
+    ASSERT_TRUE(long_ebb_tests::press(*w.walk, "key:escape"));
+    EXPECT_EQ(w.walk->screen_name(), "talk");
+    EXPECT_EQ(w.run.session->screens().size(), under);
+}
+
+TEST(room_exits, dobb_trades_over_the_room_and_is_told_of_the_deal) {
+    // (store.input to the tick after the trade page is closed: one deal was made.)
+    store_run w("trade", example, "store.input", 1062);
+    ASSERT_TRUE(w.walk);
+    ASSERT_EQ(w.walk->screen_name(), "room.store_room");
+    auto* const store = w.room();
+    ASSERT_NE(store, nullptr);
+    const int keeper = store->room().find("keeper");
+    // His on_trade sent him along the counter; the thread goes on with the deals made.
+    ASSERT_TRUE(w.walk->run_ticks(2));
+    EXPECT_TRUE(store->room().moving(keeper));
+    ASSERT_FALSE(store->room().lines().empty());
+    EXPECT_EQ(store->room().lines().back().text, "Pleasure doing business.");
+}
+
+TEST(room_exits, the_game_is_saved_in_the_store_room_and_loads_back_into_it_as_it_stood) {
+    store_run w("save", example, "store.input");
+    ASSERT_TRUE(w.walk);
+    ASSERT_EQ(w.walk->screen_name(), "room.store_room");
+    // The saved game resumes at the page of Quay with the room over it.
+    const auto saved = nlohmann::json::parse(text_of(w.saves / "room.json"), nullptr, false);
+    ASSERT_FALSE(saved.is_discarded());
+    EXPECT_EQ(saved["resume"]["screen"], "system_view");
+    EXPECT_EQ(saved["resume"]["room"]["name"], "store_room");
+    const auto& kept = saved["resume"]["room"]["state"];
+    EXPECT_EQ(kept["entry"], "hall");
+    EXPECT_EQ(kept["objects"]["keeper"]["at"], nlohmann::json::array({420, 290}));
+    EXPECT_EQ(kept["objects"]["captain"]["at"], nlohmann::json::array({500, 316}));
+    // Loaded, the store room stands as it was saved, over the page of Quay; its function ran
+    // again (r.loaded) and counted no visit.
+    const auto names = w.run.session->screens().names();
+    ASSERT_EQ(names.size(), 2u);
+    EXPECT_EQ(names[0], "system_view");
+    auto* const store = w.room();
+    ASSERT_NE(store, nullptr);
+    EXPECT_TRUE(store->room().restored());
+    EXPECT_EQ(store->room().entry(), "hall");
+    const int keeper = store->room().find("keeper");
+    EXPECT_EQ(store->room().at(keeper).record.x, 420);
+    EXPECT_EQ(store->room().at(keeper).faces, room::facing::w);
+    EXPECT_EQ(w.variable("room.store_room.visits"), 1);
+    ASSERT_FALSE(store->room().captions().empty());
+    EXPECT_EQ(store->room().captions().back().text,
+              "Dobb's ledger: the captain has come by 1 time.");
+    // Escape leaves it for the page the game resumed at.
+    ASSERT_TRUE(long_ebb_tests::press(*w.walk, "key:escape"));
+    EXPECT_EQ(w.walk->screen_name(), "system_view");
+    // The same save loaded again by the game: the same room.
+    auto again = w.run.game->load_saved_game(w.saves / "room.json");
+    ASSERT_TRUE(again) << again.error().message;
+}
+
+TEST(room_exits, a_save_asked_for_while_a_handler_blocks_waits_for_the_room_to_rest) {
+    store_run w("held", example, "store.input", 500);
+    ASSERT_TRUE(w.walk);
+    ASSERT_TRUE(w.to_rest());
+    auto* const store = w.room();
+    ASSERT_NE(store, nullptr);
+    // The shelves: the captain walks there and says what is on them (the handler blocks).
+    w.point(272, 150);
+    w.click();
+    for (int t = 0; t < 400 && !store->blocked(); ++t)
+        ASSERT_TRUE(w.walk->run_ticks(1));
+    ASSERT_TRUE(store->blocked());
+    EXPECT_FALSE(store->at_rest());
+    ASSERT_TRUE(long_ebb_tests::press_with(*w.walk, "key:left_alt", "key:g"));
+    EXPECT_EQ(w.walk->screen_name(), "room.store_room") << "no dialog yet";
+    EXPECT_TRUE(store->save_held());
+    // As the words end, the room is at rest, and the dialog comes up.
+    for (int t = 0; t < 600 && w.walk->screen_name() == "room.store_room"; ++t)
+        ASSERT_TRUE(w.walk->run_ticks(1));
+    EXPECT_EQ(w.walk->screen_name(), "file_dialog");
+}
+
+TEST(room_exits, a_game_that_names_no_room_inside_a_checkpoint_is_not_saved_in_one) {
+    const auto pack = copy_of("unsaved");
+    std::ofstream(pack / "rules/saving.json", std::ios::binary)
+        << R"({"checkpoints": ["chart", "system_view"]})";
+    store_run w("unsaved", pack, "store.input", 500);
+    ASSERT_TRUE(w.walk);
+    ASSERT_TRUE(w.to_rest());
+    EXPECT_FALSE(w.run.game->may_save_on("room"));
+    ASSERT_TRUE(long_ebb_tests::press_with(*w.walk, "key:left_alt", "key:g"));
+    EXPECT_EQ(w.walk->screen_name(), "room.store_room") << "no dialog";
+    ASSERT_TRUE(w.walk->run_ticks(5));
+    EXPECT_EQ(w.walk->screen_name(), "room.store_room");
+    // ... and refuses a saved game made in a room, naming why.
+    const auto other = store_run("unsaved_load", example, "store.input");
+    const auto file = test_files::temp_root() / "room_exits_unsaved_load" / "room.json";
+    ASSERT_TRUE(fs::exists(file));
+    const auto loaded = w.run.game->load_saved_game(file);
+    ASSERT_FALSE(loaded);
+    EXPECT_NE(loaded.error().message.find("\"room\": this game does not resume a room"),
+              std::string::npos)
+        << loaded.error().message;
+}
+
+TEST(room_exits, a_saved_game_whose_room_is_spoilt_is_refused_and_changes_nothing) {
+    store_run w("spoilt", example, "store.input");
+    ASSERT_TRUE(w.walk);
+    const auto good = nlohmann::json::parse(text_of(w.saves / "room.json"));
+    const auto before = w.run.game->state_hash();
+    const std::vector<std::pair<std::function<void(nlohmann::json&)>, std::string>> spoils{
+        {[](nlohmann::json& d) { d["resume"]["room"]["state"]["tick"] = "x"; }, "'tick'"},
+        {[](nlohmann::json& d) { d["resume"]["room"]["name"] = 7; }, "\"name\""},
+        {[](nlohmann::json& d) { d["resume"]["room"] = nlohmann::json::array(); }, "object"},
+        {[](nlohmann::json& d) {
+             d["resume"]["room"]["state"]["objects"]["keeper"]["at"] = {1, 99999999};
+         },
+         ".at must be"},
+    };
+    for (const auto& [spoil, want] : spoils) {
+        auto doc = good;
+        spoil(doc);
+        const auto file = w.saves / "spoilt.json";
+        std::ofstream(file, std::ios::binary) << doc.dump();
+        const auto loaded = w.run.game->load_saved_game(file);
+        ASSERT_FALSE(loaded) << doc["resume"].dump().substr(0, 200);
+        EXPECT_NE(loaded.error().message.find(want), std::string::npos) << loaded.error().message;
+        EXPECT_EQ(w.run.game->state_hash(), before) << "a refused load changes nothing";
+    }
+    // A room the game has no script for is not entered: the game loads at the checkpoint.
+    auto doc = good;
+    doc["resume"]["room"]["name"] = "no_such_room";
+    std::ofstream(w.saves / "gone.json", std::ios::binary) << doc.dump();
+    const auto loaded = w.run.game->load_saved_game(w.saves / "gone.json");
+    ASSERT_TRUE(loaded) << loaded.error().message;
+    EXPECT_EQ((*loaded)->name(), "system_view");
+}
+
+TEST(room_exits, a_talk_in_the_room_changes_it_by_room_state) {
+    // Dobb says Pell's talk (species 2), whose list's first line now changes the store room.
+    const auto pack = copy_of("state");
+    replace_in(pack / "scripts/wheel.lua", "ss.room(\"store_room\", function(r, args)",
+               "ss.room(\"store_room\", { talks = { dobb = { by = \"keeper\", species = 2 } } }, "
+               "function(r, args)");
+    replace_in(pack / "scripts/wheel.lua", "  function keeper:on_click()\n",
+               "  function keeper:on_click()\n    r.talk(\"dobb\")\n    do return end\n");
+    replace_in(pack / "dialog/quayfolk.json", R"({"text": 0, "target": "wares"})",
+               R"({"text": 0, "target": "wares", "actions": ["room_state:asked=4",
+                  "room_state:hide:ledger", "room_state:face:captain:e",
+                  "room_state:walk:keeper:420,290"]})");
+    store_run w("state", pack, "talk.input", 140);
+    ASSERT_TRUE(w.walk);
+    auto* const store = w.enter("store_room", "hall");
+    ASSERT_NE(store, nullptr);
+    ASSERT_TRUE(w.to_rest());
+    w.point(520, 250);
+    w.click();
+    for (int t = 0; t < 600 && !store->talk(); ++t)
+        ASSERT_TRUE(w.walk->run_ticks(1));
+    ASSERT_NE(store->talk(), nullptr);
+    // Its first node goes on; then the list's first line ("What does the quay want?").
+    ASSERT_TRUE(long_ebb_tests::press(*w.walk, "key:return"));
+    ASSERT_TRUE(long_ebb_tests::press(*w.walk, "key:return"));
+    ASSERT_TRUE(w.walk->run_ticks(1));
+    const auto& d = store->room();
+    EXPECT_EQ(w.variable("room.store_room.asked"), 4);
+    EXPECT_FALSE(d.at(d.find("ledger")).record.shown);
+    EXPECT_EQ(d.at(d.player()).faces, room::facing::e);
+    EXPECT_TRUE(d.moving(d.find("keeper")));
+    EXPECT_EQ(w.walk->screen_name(), "room.store_room");
+}
+
+TEST(room_exits, rooms_that_go_on_at_their_first_tick_stop_at_the_ceiling) {
+    const auto pack = copy_of("chain");
+    auto script = text_of(pack / "scripts/wheel.lua");
+    script += "\nss.room(\"loop\", { set = false }, function(r, args) r.go_to(\"loop\") end)\n";
+    std::ofstream(pack / "scripts/wheel.lua", std::ios::binary) << script;
+    store_run w("chain", pack, "talk.input", 140);
+    ASSERT_TRUE(w.walk);
+    const auto under = w.walk->screen_name();
+    ASSERT_NE(w.enter("loop"), nullptr);
+    ASSERT_TRUE(w.walk->run_ticks(room::ceilings::goes_at_once + 4));
+    EXPECT_EQ(w.rooms_left, room::ceilings::goes_at_once + 1);
+    EXPECT_EQ(w.walk->screen_name(), under);
+}
+
+TEST(room_exits, the_keys_of_the_settings_have_a_page_of_the_rooms_only_in_a_game_with_rooms) {
+    for (const bool rooms : {true, false}) {
+        const fs::path pack = rooms ? example : source / "packs/examples/small-flight";
+        const auto saves = test_files::temp_root() / "room_exits_settings";
+        fs::remove_all(saves);
+        long_ebb_tests::long_ebb_run run(saves, pack.string());
+        run.request.intro = 0;
+        ASSERT_TRUE(run.start());
+        headless_run walk(*run.session);
+        ASSERT_TRUE(walk.run_ticks(3));
+        ASSERT_TRUE(long_ebb_tests::press(walk, "key:down"));
+        ASSERT_TRUE(long_ebb_tests::press(walk, "key:return"));
+        ASSERT_EQ(walk.screen_name(), "settings") << pack;
+        ASSERT_TRUE(long_ebb_tests::press(walk, "key:down"));
+        ASSERT_TRUE(long_ebb_tests::press(walk, "key:return"));
+        const auto* const menu =
+            dynamic_cast<const screens::cockpit_menu_screen*>(run.session->screens().top());
+        ASSERT_NE(menu, nullptr);
+        int at = -1;
+        for (std::size_t i = 0; i < menu->items().size(); ++i)
+            if (menu->items()[i].label == "Rooms")
+                at = static_cast<int>(i);
+        if (!rooms) {
+            EXPECT_EQ(at, -1);
+            continue;
+        }
+        ASSERT_GE(at, 0);
+        for (int i = 0; i < at; ++i)
+            ASSERT_TRUE(long_ebb_tests::press(walk, "key:down"));
+        ASSERT_TRUE(long_ebb_tests::press(walk, "key:return"));
+        const auto* const keys =
+            dynamic_cast<const screens::cockpit_menu_screen*>(run.session->screens().top());
+        ASSERT_NE(keys, nullptr);
+        ASSERT_GE(keys->items().size(), 5u) << "four actions and Restore defaults";
+        EXPECT_NE(keys->items()[0].label.find("Next thing"), std::string::npos)
+            << keys->items()[0].label;
+    }
+}

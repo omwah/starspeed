@@ -35,6 +35,7 @@ target_sources(starspeed_unit_tests PRIVATE unit/flipbook_scene_test.cpp) # a sc
 target_sources(starspeed_unit_tests PRIVATE unit/sprite_test.cpp) # sprites: the player, the reader, the drawing, and a talk's speaker that is one, through the talk pages
 target_sources(starspeed_unit_tests PRIVATE unit/room_test.cpp) # rooms: the set file, the room as it is played, and the example's lamp wheel through its screens
 target_sources(starspeed_unit_tests PRIVATE unit/room_walk_test.cpp) # walking in rooms: walkable areas and the shortest way (with a fuzz), actors, the set file's walking, the captain of small-trade's lamp wheel room
+target_sources(starspeed_unit_tests PRIVATE unit/room_exits_test.cpp) # rooms entered by entries and left by exits, saved in and loaded back into, the trade page over a room, room_state:, the Settings' Rooms keys
 target_sources(starspeed_unit_tests PRIVATE unit/room_speech_test.cpp) # speech in rooms: words over who says them, the choice strip, a talk shown in a room or as a menu
 target_sources(starspeed_unit_tests PRIVATE unit/sprite_ase_test.cpp) # sprites drawn in Aseprite: the reader against the same sprite as JSON, refusals, files cut short or spoilt, the import's text
 target_sources(starspeed_unit_tests PRIVATE unit/wide_turned_box_test.cpp) # hit boxes turned about their own middle
