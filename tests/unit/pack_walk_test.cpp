@@ -455,6 +455,18 @@ TEST(pack_walk, a_room_is_tried_alone_with_its_entry_clicks_and_answers) {
     EXPECT_NE(said.find("wrote "), std::string::npos) << said;
     EXPECT_NE(said.find("room store_room: in the room after"), std::string::npos) << said;
     EXPECT_TRUE(fs::is_regular_file(shot));
+    // The ticks told are the ticks played: five for --ticks 5, none for --ticks 0 (whose picture's tick never
+    // comes, which is said as such, not as the room left).
+    EXPECT_EQ(launch(source / "packs/examples/small-trade", "--room store_room --ticks 5", said), 0) << said;
+    EXPECT_NE(said.find("room store_room: in the room after 5 ticks"), std::string::npos) << said;
+    fs::remove(shot);
+    EXPECT_EQ(launch(source / "packs/examples/small-trade",
+                     "--room store_room --ticks 0 --shot " + quoted(shot), said),
+              1)
+        << said;
+    EXPECT_NE(said.find("room store_room: in the room after 0 ticks"), std::string::npos) << said;
+    EXPECT_NE(said.find("its tick 0 did not come in the 0 ticks run: no picture"), std::string::npos) << said;
+    EXPECT_FALSE(fs::exists(shot));
     // A room that is not, an entry it has not, and options that need --room or do not mix.
     EXPECT_EQ(launch(source / "packs/examples/small-trade", "--room nowhere --ticks 5", said), 1);
     EXPECT_NE(said.find("room nowhere: no script registered a room called 'nowhere'"),

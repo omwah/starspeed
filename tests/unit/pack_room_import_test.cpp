@@ -1212,6 +1212,24 @@ TEST(room_preview, a_picture_past_the_ceiling_is_refused_before_anything_is_deco
     EXPECT_NE(err.find("is 16384 by 4096 pixels, more than the preview reads"), std::string::npos)
         << err;
     EXPECT_FALSE(fs::exists(pack / "vast.png"));
+    // (The same backdrop as a map's image layer: judged by its header too, not decoded as the import judges it.)
+    json m = map_of(json::array({{{"type", "imagelayer"},
+                                  {"name", "backdrop"},
+                                  {"image", "../pictures/vast.png"},
+                                  {"opacity", 1},
+                                  {"visible", true},
+                                  {"x", 0},
+                                  {"y", 0}}}));
+    m["width"] = 8;
+    m["height"] = 8;
+    write_text(pack / "rooms/vast_map.tmj", m.dump());
+    EXPECT_EQ(run_tool({"room", "preview", (pack / "rooms/vast_map.tmj").string(), "--out",
+                        (pack / "m.png").string()},
+                       &out, &err),
+              1);
+    EXPECT_NE(err.find("is 16384 by 4096 pixels, more than the preview reads"), std::string::npos)
+        << err;
+    EXPECT_FALSE(fs::exists(pack / "m.png"));
 }
 
 TEST(room_preview, a_map_is_drawn_with_the_states_the_import_would_keep) {

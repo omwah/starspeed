@@ -274,6 +274,15 @@ TEST(pack_sprite_check, the_import_writes_the_json_and_sheet_the_example_ships_a
     std::ostringstream out4, err4;
     EXPECT_EQ(run({"sprite", "import", ase, "--ledger"}, out4, err4), 2);
     EXPECT_NE(err4.str().find("--ledger needs --licence"), std::string::npos) << err4.str();
+    // A JSON there before that cannot be read is not written over: what it holds by hand would be lost.
+    for (const std::string spoilt : {"{\"format\": 1,", "[1, 2]"}) {
+        std::ofstream(pack / "sprites/warden.json", std::ios::binary) << spoilt;
+        std::ostringstream out5, err5;
+        EXPECT_EQ(run({"sprite", "import", ase}, out5, err5), 1) << spoilt;
+        EXPECT_NE(err5.str().find("the sprite's JSON there before"), std::string::npos) << err5.str();
+        EXPECT_NE(err5.str().find("would be lost"), std::string::npos) << err5.str();
+        EXPECT_EQ(text_of(pack / "sprites/warden.json"), spoilt);
+    }
 }
 
 TEST(pack_sprite_check, an_aseprite_file_that_cannot_be_read_beside_its_json_is_a_warning) {

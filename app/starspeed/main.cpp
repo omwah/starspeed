@@ -103,7 +103,7 @@ struct options {
     fs::path import_sav;                 // --import-sav FILE: start from a saved game of the original
     bool ending = false;                 // --ending: show the end of the game
     bool walk = false;                   // --walk: make every screen the game can be asked for, say which cannot be
-    std::optional<long long> walk_ticks; // --walk-ticks N: a 3D scene's most ticks in the walk
+    std::optional<long long> walk_ticks; // --walk-ticks N: the most ticks of a 3D scene's or a room's playing in the walk
     bool approach = false;               // --approach: nobody has fired yet
     bool intro = true;                   // the logos before the title (--no-intro: without)
     bool intro_asked = false;            // --intro: also in a headless run
@@ -164,7 +164,8 @@ int usage() {
         "                 [--walk]                 (make every screen the game can be asked for "
         "with no "
         "window, and say which cannot be made; exit 1 if any; with --walk-ticks N, a 3D "
-        "scene is played for N ticks at the most, 360000 by default)\n"
+        "scene is played for N ticks at the most, 360000 by default, and each playing of a "
+        "room for N, 36000 by default)\n"
         "                 [--no-intro | --intro]   (the logos at the start; not shown in a "
         "headless run unless asked)\n"
         "                 [--no-sound]             (open no sound device)\n"
@@ -616,6 +617,7 @@ int run_room(games::session& session, const options& o) {
     const long long shot_at = o.shot_tick.value_or(0);
     bool shot = o.shot.empty();
     long long tick = 0;
+    long long ran = 0; // (the ticks the room has been played: the count told as the run ends)
     bool left = false;
     auto& stack = session.screens();
     for (; tick < most; ++tick) {
@@ -623,6 +625,7 @@ int run_room(games::session& session, const options& o) {
             left = true;
             break;
         }
+        ++ran;
         // (With no player, a page over the room is closed at once.)
         if (o.scene3d_answers && stack.size() > 1 &&
             !dynamic_cast<const games::room::screen*>(stack.top())) {
@@ -649,10 +652,14 @@ int run_room(games::session& session, const options& o) {
     if (left)
         std::printf("room %s: left at tick %lld\n", o.room.c_str(), tick);
     else
-        std::printf("room %s: in the room after %lld ticks\n", o.room.c_str(), tick + 1);
+        std::printf("room %s: in the room after %lld ticks\n", o.room.c_str(), ran);
     if (!shot) {
-        std::fprintf(stderr, "room %s: it was left before its tick %lld: no picture\n",
-                     o.room.c_str(), shot_at);
+        if (left)
+            std::fprintf(stderr, "room %s: it was left before its tick %lld: no picture\n",
+                         o.room.c_str(), shot_at);
+        else
+            std::fprintf(stderr, "room %s: its tick %lld did not come in the %lld ticks run: no picture\n",
+                         o.room.c_str(), shot_at, ran);
         return 1;
     }
     return 0;

@@ -383,6 +383,9 @@ core::result<std::string> preview_room(const fs::path& room, const room_preview_
             context.file = room;
             context.pack = pack;
             context.shown = room.generic_string();
+            // (The backdrop is not decoded to be judged: below, its size is read from its header and held to
+            // the preview's ceiling first, as a set file's is.)
+            context.judge_backdrop = false;
             if (palette) {
                 context.palette = palette->colours;
                 context.palette_from = palette->from;

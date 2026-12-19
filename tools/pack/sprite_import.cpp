@@ -16,6 +16,7 @@
 #include <functional>
 #include <iterator>
 #include <memory>
+#include <nlohmann/json.hpp>
 #include <optional>
 #include <string>
 #include <system_error>
@@ -143,9 +144,26 @@ core::result<std::string> import_sprite(const fs::path& ase, const sprite_import
     const fs::path json_path = folder / (name + ".json");
     const fs::path png_path = folder / (name + ".png");
     std::string kept;
-    if (std::error_code error; fs::is_regular_file(json_path, error))
-        if (const auto old = read_bytes(json_path, 16u * 1024 * 1024))
-            kept.assign(old->begin(), old->end());
+    if (std::error_code error; fs::is_regular_file(json_path, error)) {
+        // (What it holds by hand, its events, layers and "hit", and its tags' next and mirror_as, is kept: a file
+        // there before that cannot be read would lose them, so it refuses the import, as the room import does.)
+        const auto lost = [&](const std::string& why) {
+            return core::fail(core::errc::invalid,
+                              json_path.generic_string() + ": the sprite's JSON there before " + why +
+                                  ": what it holds by hand (its events, layers and \"hit\", its tags' next "
+                                  "and mirror_as) would be lost; mend it, or take it away, and import again; "
+                                  "nothing is written");
+        };
+        const auto old = read_bytes(json_path, 16u * 1024 * 1024);
+        if (!old)
+            return lost("cannot be read (" + old.error().message + ")");
+        kept.assign(old->begin(), old->end());
+        const auto parsed = nlohmann::json::parse(kept, nullptr, false);
+        if (parsed.is_discarded())
+            return lost("is not JSON");
+        if (!parsed.is_object())
+            return lost("is not an object");
+    }
     const std::string text = supply::sprite_json_text(*sprite, name + ".png", kept);
     const auto sheet = supply::sheet_of(*sprite);
     const auto png = formats::encode_png(sheet);
