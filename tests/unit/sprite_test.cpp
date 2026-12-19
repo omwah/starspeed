@@ -529,7 +529,11 @@ TEST(sprite_talk, the_plain_talk_page_draws_the_wardens_sprite_talking_then_rest
     const auto* speaker = talk->speaker_sprite();
     ASSERT_NE(speaker, nullptr) << "the conversation's pan is a sprite speaker";
     render::indexed_renderer r;
-    const auto talking = tick_and_draw(*page, r, run.game->font());
+    // (Into the talk tag's second frame, where her head is a pixel lower than at rest.)
+    std::vector<std::uint8_t> talking;
+    for (int t = 0; t < 14; ++t)
+        talking = tick_and_draw(*page, r, run.game->font());
+    EXPECT_EQ(speaker->body().frame(), 5);
     EXPECT_TRUE(speaker->talking());
     // The warden's face (the palette's teal, 233) is in the scene's frame; nothing else draws it.
     const auto teal = std::ranges::count(talking, std::uint8_t{233});
@@ -590,9 +594,9 @@ TEST(sprite_talk, a_translators_speaker_that_is_a_sprite_is_drawn_over_its_terra
     ASSERT_NE(talk->speaker_sprite(), nullptr);
     render::indexed_renderer r;
     tick_and_draw(*page, r, run.game->font());
-    // The middle of the warden's face: frame 4 (talking, the head a pixel left) has its origin
-    // (28, 71) at (230, 150) of the terrain, which is at the layout's corner (0, 0).
-    EXPECT_EQ(r.get_pixel(0, 230 - 1, 150 - 71 + 30), 233);
+    // The middle of the warden's face: frame 4 (talking, the head at rest, its middle at (40, 34))
+    // has its origin (40, 95) at (230, 150) of the terrain, which is at the layout's corner (0, 0).
+    EXPECT_EQ(r.get_pixel(0, 230 - 1, 150 - 95 + 34), 233);
     EXPECT_EQ(talk->speaker_sprite()->body().frame(), 4);
 }
 
@@ -614,7 +618,11 @@ TEST(sprite_talk, a_speaker_drawn_in_an_aseprite_file_is_read_as_it_is_and_drawn
     EXPECT_TRUE(speaker->speaker().sheet->layers.empty());
     EXPECT_EQ(speaker->speaker().sheet->frames.size(), 8u);
     render::indexed_renderer r;
-    const auto talking = tick_and_draw(*page, r, run.game->font());
+    // (Into the talk tag's second frame, where her head is a pixel lower than at rest.)
+    std::vector<std::uint8_t> talking;
+    for (int t = 0; t < 14; ++t)
+        talking = tick_and_draw(*page, r, run.game->font());
+    EXPECT_EQ(speaker->body().frame(), 5);
     EXPECT_TRUE(speaker->talking());
     EXPECT_GT(std::ranges::count(talking, std::uint8_t{233}), 100) << "her face, in the frame";
     std::vector<std::uint8_t> resting;

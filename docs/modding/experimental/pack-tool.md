@@ -142,8 +142,9 @@ is clean has none. It reads and judges:
     naming the file and the place (a cut outside the sheet, a frame without ticks, a tag's frames out of the sprite, an
     event outside its tag, a layer's sprite missing, a speaker's sprite without its `idle` or `talk` tag; an Aseprite file
     that is not of indexed colour, is cut short or spoilt, or whose palette is not the game's; the list is in
-    [sprites](sprites.md#what-starspeed-pack-check-says)). *Warnings*: a sprite that no speaker and no layer names, and a
-    `sprites/<name>.json` that is not what the `sprites/<name>.ase` beside it imports to.
+    [sprites](sprites.md#what-starspeed-pack-check-says)). *Warnings*: a sprite that no speaker and no layer names, a
+    `sprites/<name>.json` that is not what the `sprites/<name>.ase` beside it imports to, and such an `.ase` that cannot
+    be read (the game reads the JSON).
   - **A terrain scene** (`kind: terrain`). *Warning*: a picture that is not the size of the scene's `size` note, or that
     is larger than the talk page's space from the layout's `scene` corner. The game does not refuse such a picture: it
     draws a terrain whole at its own size and what lies past the space is cut off (only the top left shows), and a
@@ -437,8 +438,11 @@ file's own folder or in `--out`. The `events`, `layers` and `hit` of a `<name>.j
 and the file can be drawn again and imported again. The game reads the JSON where both are there, and `check` warns when
 the JSON is no longer what the file imports to.
 
-The palette the file is held to is `--palette` (a palette picture, or a `.json` list of colours), else, for a file in a
-pack's `sprites/` folder, the pack's (that of the picture behind its menus), else none (the file's own). What is
+The file must be named `.ase` (the game reads `sprites/<name>.ase`; rename a `.aseprite` file). The palette it is held
+to is `--palette` (a palette picture, or a `.json` list of colours), else, for a file in a pack's `sprites/` folder,
+the pack's as the game finds it in the pack's files (that of the picture behind its menus), else none (the file's own),
+as also where that picture is full colour or grey. The import does not mount the pack's bundled mods, as the game and
+`check` do: where a bundled mod puts another picture behind the menus, name it with `--palette`. What is
 written is first read as the game reads it, its layers' sprites with it: a layer or an event kept from the JSON that
 the new frames and tags do not allow is told, and nothing is written. A file the game would refuse is refused with the
 same words.

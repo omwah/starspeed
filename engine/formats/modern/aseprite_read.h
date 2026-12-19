@@ -22,6 +22,9 @@ struct aseprite_limits {
     /// pixels all told (what the file's compressed cels come to when they are inflated).
     std::uint64_t pixels = 64ull * 1024 * 1024;
     std::size_t bytes = 64u * 1024 * 1024; ///< the file's size
+    /// The pixels composing the frames comes to: the part on the canvas of each drawn layer's cel
+    /// of each frame, all told (256 Mpx: four full layers on the largest frames).
+    std::uint64_t work = 256ull * 1024 * 1024;
 };
 
 /// A tag: a named run of frames. `direction` is Aseprite's: 0 forward, 1 reverse, 2 to and fro,
@@ -73,7 +76,9 @@ struct aseprite_file {
 
 /// Reads an Aseprite file of indexed colour. A file that is not one (no Aseprite file, full colour
 /// or grey, cut short, with bytes after its end, a chunk out of its frame, a tilemap), or that is
-/// larger than `limits` allow, is refused with what is wrong.
+/// larger than `limits` allow, is refused with what is wrong. So is a cel linked to a cel that is
+/// linked itself, a palette entry with flags other than a name, an old palette chunk of more than
+/// one run, and a pixel of an entry the palette has not.
 core::result<aseprite_file> decode_aseprite(std::span<const std::uint8_t> file,
                                             const aseprite_limits& limits = {});
 

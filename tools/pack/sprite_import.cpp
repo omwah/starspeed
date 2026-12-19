@@ -7,6 +7,7 @@
 #include "games/common/supply/sprite_json.h"
 #include "pack/pack_tool.h"
 #include "pack/palettes.h"
+#include "vfs/vfs.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -82,20 +83,35 @@ std::string shown(const fs::path& path, const std::optional<fs::path>& pack) {
 }
 
 /// The ledger's entry for a file the import wrote.
+/// `text` as a TOML string, its quotes and backslashes escaped.
+std::string toml_string(const std::string& text) {
+    std::string out = "\"";
+    for (const char c : text) {
+        if (c == '"' || c == '\\')
+            out += '\\';
+        out += c;
+    }
+    return out + "\"";
+}
+
 std::string ledger_entry(const std::string& path, const std::vector<std::uint8_t>& bytes,
                          const std::string& command, const std::string& input,
                          const std::string& licence) {
-    return "[[file]]\npath = \"" + path + "\"\ngenerator = \"starspeed-pack sprite import\"\n" +
-           "command = \"" + command + "\"\ninputs = [\"" + input + "\"]\nsha256 = \"" +
-           core::sha256_hex(bytes) + "\"\nlicence = \"" + licence + "\"\n";
+    return "[[file]]\npath = " + toml_string(path) +
+           "\ngenerator = \"starspeed-pack sprite import\"\ncommand = " + toml_string(command) +
+           "\ninputs = [" + toml_string(input) + "]\nsha256 = \"" + core::sha256_hex(bytes) +
+           "\"\nlicence = " + toml_string(licence) + "\n";
 }
 
 } // namespace
 
 core::result<std::string> import_sprite(const fs::path& ase, const sprite_import_options& options) {
-    if (ase.extension() != ".ase" && ase.extension() != ".aseprite")
-        return core::fail(core::errc::invalid,
-                          ase.generic_string() + ": is not an Aseprite file (.ase or .aseprite)");
+    // (The game reads sprites/<name>.ase only: a file saved as .aseprite is renamed to be read.)
+    if (ase.extension() != ".ase")
+        return core::fail(core::errc::invalid, ase.generic_string() +
+                                                   ": is not an Aseprite file named .ase (the game "
+                                                   "reads sprites/<name>.ase; rename a .aseprite "
+                                                   "file)");
     const auto pack = pack_of(ase);
     const std::string from = shown(ase, pack);
 
@@ -107,16 +123,12 @@ core::result<std::string> import_sprite(const fs::path& ase, const sprite_import
             return std::unexpected(pal.error());
         palette = supply::game_palette{*pal, "that of " + options.palette.generic_string()};
     } else if (pack) {
-        if (const auto background = menu_background_of(*pack)) {
-            std::error_code error;
-            if (fs::is_regular_file(*pack / background->path, error)) {
-                const auto pal = read_palette(*pack / background->path);
-                if (!pal)
-                    return std::unexpected(pal.error());
-                palette = supply::game_palette{*pal, "that of " + background->path +
-                                                         ", behind the menus"};
-            }
-        }
+        // (Found as the game finds it, in the pack's files; a full-colour picture behind the menus
+        // gives none, and the file keeps its own palette, as in the game.)
+        vfs::vfs files;
+        if (auto source = vfs::directory_source::open(*pack))
+            files.mount("pack", std::move(*source));
+        palette = supply::game_palette_in(files);
     }
 
     const auto bytes = read_bytes(ase, 64u * 1024 * 1024);

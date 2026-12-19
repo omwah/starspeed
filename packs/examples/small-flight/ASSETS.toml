@@ -366,7 +366,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "scenes/2d/warden.json"
 generator = "hand-written"
-sha256 = "2f63beceabc3383d9bfe66eb92e6739faea9f9f611899d859fa054b842fae5b8"
+sha256 = "255cdf306ee6b2186a4997e1a2aa154f0a7f9447731868f928902f4641d18067"
 licence = "CC0-1.0"
 
 [[file]]
@@ -404,7 +404,7 @@ path = "sprites/warden.ase"
 generator = "tools/sprites.py"
 command = "python3 tools/sprites.py"
 inputs = ["tools/palette.json"]
-sha256 = "b1030860d859d60f6b115506c2bf02d73f1da2f5ce8e2f44d67bf3a240ee4912"
+sha256 = "5114a6d8560b94f0d9026f96ef0943bc3260b8487a45b2f7d2e7c843018aba31"
 licence = "CC0-1.0"
 
 [[file]]
@@ -412,7 +412,7 @@ path = "sprites/warden.json"
 generator = "starspeed-pack sprite import"
 command = "starspeed-pack sprite import sprites/warden.ase"
 inputs = ["sprites/warden.ase"]
-sha256 = "6d8cb167da55d6ceefb2a63a7f181eec3f78cd3bfe41448cf2e7cd5a68699478"
+sha256 = "324733cf59eaf1753652281c3dca32cf272a27d3603b46a756a7d25ee139208e"
 licence = "CC0-1.0"
 
 [[file]]
@@ -420,7 +420,7 @@ path = "sprites/warden.png"
 generator = "starspeed-pack sprite import"
 command = "starspeed-pack sprite import sprites/warden.ase"
 inputs = ["sprites/warden.ase"]
-sha256 = "ae42434fca66c2d88a469bd67b1d23a638d693e59f0c1b0e089fb04c00ea0ac4"
+sha256 = "ffd7ecf307017270e324a7aec4bfe3f672618c3c37e176982675ea1af4173cbe"
 licence = "CC0-1.0"
 
 [[file]]
@@ -428,7 +428,7 @@ path = "sprites/warden_mouth.ase"
 generator = "tools/sprites.py"
 command = "python3 tools/sprites.py"
 inputs = ["tools/palette.json"]
-sha256 = "646e574ba4960519dfbf5388a90c44a4dd555612404bc86f80f9ecaf5cfd6922"
+sha256 = "2cb8c3df6483edbf64f6354a015a6a2784ee9e78642ceb56428b59b70646f408"
 licence = "CC0-1.0"
 
 [[file]]
@@ -502,7 +502,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "tools/sprites.py"
 generator = "hand-written"
-sha256 = "1f9383696458734e9e0413ca7c19a17575b4a90f3095b2735efda93c87ad544d"
+sha256 = "7625ac5ffa1cad3e2bdf9db6589432bd18952e3a8a65d6ae438c99461c44d017"
 licence = "CC0-1.0"
 
 [[file]]

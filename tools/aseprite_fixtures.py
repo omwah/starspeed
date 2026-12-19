@@ -26,6 +26,13 @@ What it writes (the art is a few coloured blocks, made here):
   huge.ase                 a header of 4096 frames of 4096 x 4096 (nothing more): refused before anything is made
   bomb.ase                 a cel of 4 x 4 whose pixels inflate to a megabyte: refused
   wide_cel.ase             a cel that says it is 65535 x 65535: refused before it is inflated
+  wide_linked.ase          1 x 64, 1024 frames, each linking to a cel of 65535 x 64 on frame 0: read, only the column
+                           on the canvas composed, at once
+  chain.ase                a cel linked to a cel that is linked itself: refused
+  palette_flags.ase        a palette entry with a flag that is not a name's: refused
+  old_palette_runs.ase     an old palette chunk of two runs: refused
+  zero_ms.ase              a frame of 0 ms, the header's speed 100: 7 ticks
+  zero_ms_no_speed.ase     a frame of 0 ms, the header's speed 0: 1 tick
 
 The test palette: entry i is (i, 7i mod 256, 255 - i).
 """
@@ -205,7 +212,7 @@ def colour_profile_chunk():
     return chunk(0x2007, struct.pack("<HHI", 1, 0, 0) + bytes(8))
 
 
-def ase(width, height, frames, depth=8, transparent=0, flags=1, colours=256, size=None):
+def ase(width, height, frames, depth=8, transparent=0, flags=1, colours=256, size=None, speed=100):
     """`frames`: (milliseconds, [chunks]) for each frame."""
     body = b""
     for ms, chunks in frames:
@@ -213,7 +220,7 @@ def ase(width, height, frames, depth=8, transparent=0, flags=1, colours=256, siz
         body += struct.pack("<IHHHHI", 16 + len(data), 0xF1FA, min(len(chunks), 0xFFFF), ms, 0, len(chunks)) + data
     total = 128 + len(body)
     header = struct.pack("<IHHHHHIHIIB3xHBBhhHH", total if size is None else size, 0xA5E0, len(frames), width, height,
-                         depth, flags, 100, 0, 0, transparent, colours % 256, 1, 1, 0, 0, 16, 16) + bytes(84)
+                         depth, flags, speed, 0, 0, transparent, colours % 256, 1, 1, 0, 0, 16, 16) + bytes(84)
     assert len(header) == 128
     return header + body
 
@@ -341,9 +348,10 @@ def speaker_json():
     return (json.dumps(sprite, indent=1) + "\n").encode(), png(SPEAKER_W * n, SPEAKER_H, sheet)
 
 
-def small(depth=8, transparent=0, layers=None, tags=(("idle", 0, 0, 0, 0),), palette=PALETTE, uuid=False, cels=None):
+def small(depth=8, transparent=0, layers=None, tags=(("idle", 0, 0, 0, 0),), palette=PALETTE, uuid=False, cels=None,
+          palette_chunks=None, ms=100, speed=100):
     """A sprite of one frame of 4 x 3."""
-    chunks = [palette_chunk(palette)]
+    chunks = list(palette_chunks) if palette_chunks is not None else [palette_chunk(palette)]
     for k, (name, kind) in enumerate(layers or [("body", 0)]):
         chunks.append(layer_chunk(name, kind=kind, uuid=bytes(range(16)) if uuid else None,
                                   tileset=0 if kind == 2 else None))
@@ -354,7 +362,7 @@ def small(depth=8, transparent=0, layers=None, tags=(("idle", 0, 0, 0, 0),), pal
         chunks += cels
     if tags:
         chunks.append(tags_chunk(list(tags)))
-    return ase(4, 3, [(100, chunks)], depth=depth, transparent=transparent, flags=1 | (4 if uuid else 0))
+    return ase(4, 3, [(ms, chunks)], depth=depth, transparent=transparent, flags=1 | (4 if uuid else 0), speed=speed)
 
 
 def files():
@@ -375,6 +383,24 @@ def files():
     out["bomb.ase"] = small(cels=[cel_chunk(0, dict(kind="stream", w=4, h=3, stream=deflate_fixed(bytes(1 << 20))))])
     out["wide_cel.ase"] = small(cels=[cel_chunk(0, dict(kind="stream", w=65535, h=65535,
                                                         stream=deflate_fixed(bytes(1000))))])
+    wide = [palette_chunk(PALETTE), layer_chunk("body"),
+            cel_chunk(0, dict(kind="fixed", w=65535, h=64, pixels=bytes([1]) * (65535 * 64))),
+            tags_chunk([("idle", 0, 1023, 0, 0)])]
+    out["wide_linked.ase"] = ase(1, 64, [(100, wide)] + [(100, [cel_chunk(0, dict(kind="linked", link=0))])] * 1023)
+    first = [palette_chunk(PALETTE), layer_chunk("body"), cel_chunk(0, dict(kind="raw", w=4, h=3, pixels=bytes([1] * 12))),
+             tags_chunk([("idle", 0, 2, 0, 0)])]
+    out["chain.ase"] = ase(4, 3, [(100, first), (100, [cel_chunk(0, dict(kind="linked", link=0))]),
+                                  (100, [cel_chunk(0, dict(kind="linked", link=1))])])
+    flagged = bytearray(palette_chunk(PALETTE))
+    flagged[6 + 20] = 2   # (the first entry's flags)
+    out["palette_flags.ase"] = small(palette_chunks=[bytes(flagged)])
+    runs = struct.pack("<H", 2) + struct.pack("<BB", 0, 128) + b"".join(bytes(c) for c in PALETTE[:128])
+    runs += struct.pack("<BB", 0, 128) + b"".join(bytes(c) for c in PALETTE[128:])
+    out["old_palette_runs.ase"] = small(palette_chunks=[chunk(0x0004, runs)])
+    zero = [palette_chunk(PALETTE), layer_chunk("body"), cel_chunk(0, dict(kind="raw", w=4, h=3, pixels=bytes([1] * 12))),
+            tags_chunk([("idle", 0, 0, 0, 0)])]
+    out["zero_ms.ase"] = ase(4, 3, [(0, zero)])
+    out["zero_ms_no_speed.ase"] = ase(4, 3, [(0, zero)], speed=0)
     return out
 
 

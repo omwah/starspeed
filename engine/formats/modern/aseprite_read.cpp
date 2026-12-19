@@ -2,11 +2,12 @@
 
 #include "formats/modern/aseprite_impl.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <lodepng.h>
+#include <map>
 #include <optional>
-#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -163,13 +164,8 @@ core::result<walked> walk(std::span<const std::uint8_t> file, const aseprite_lim
     bool tags_given = false;
     int slice_keys = 0;
     std::uint64_t cel_pixels = 0;
-    // (Each linked cel: its frame, its layer and the frame it names, which is checked to have a
-    // cel of that layer once every frame is walked.)
-    struct link {
-        int frame, layer, to;
-    };
-    std::vector<link> links;
-    std::vector<std::set<int>> cels_of(static_cast<std::size_t>(out.frames));
+    // (Each frame's cels: their layer, and whether the cel is linked.)
+    std::vector<std::map<int, bool>> cels_of(static_cast<std::size_t>(out.frames));
 
     for (int i = 0; i < out.frames; ++i) {
         const std::string frame_words = "frame " + std::to_string(i);
@@ -218,6 +214,12 @@ core::result<walked> walk(std::span<const std::uint8_t> file, const aseprite_lim
             switch (type) {
             case old_palette: {
                 const unsigned packets = k.u16();
+                // (Aseprite writes one run; the reader takes each run's start as an entry,
+                // where the format counts it on from the last run, so more are refused.)
+                if (packets > 1)
+                    return std::unexpected(bad(where + ": an old palette of more than one run of "
+                                                       "colours is not read (save the file in "
+                                                       "Aseprite again)"));
                 for (unsigned p = 0; p < packets && k.ok; ++p) {
                     const unsigned skip = k.u8();
                     unsigned n = k.u8();
@@ -286,10 +288,12 @@ core::result<walked> walk(std::span<const std::uint8_t> file, const aseprite_lim
                                                std::to_string(layers) + " layers before it"));
                 if (cels >= most_layers)
                     return std::unexpected(bad(where + ": the frame has more than 64 cels"));
-                if (!cels_of[static_cast<std::size_t>(i)].insert(static_cast<int>(layer)).second)
+                auto& here = cels_of[static_cast<std::size_t>(i)];
+                if (here.contains(static_cast<int>(layer)))
                     return std::unexpected(
                         bad(where + ": the frame has two cels of layer " + std::to_string(layer)));
                 ++cels;
+                here[static_cast<int>(layer)] = cel_type == 1;
                 const auto head = [&](unsigned kind) {
                     const std::size_t at = w.chunk(cel_chunk);
                     w.put(layer, 2);
@@ -308,7 +312,21 @@ core::result<walked> walk(std::span<const std::uint8_t> file, const aseprite_lim
                         return std::unexpected(bad(where + ": a cel is linked to frame " +
                                                    std::to_string(to) +
                                                    ", which is not before it"));
-                    links.push_back({i, static_cast<int>(layer), static_cast<int>(to)});
+                    // (A link is to the cel that holds the pixels, as Aseprite writes them: a
+                    // chain of links would be followed hop by hop, for every frame.)
+                    const auto& there = cels_of[to];
+                    const auto target = there.find(static_cast<int>(layer));
+                    if (target == there.end())
+                        return std::unexpected(bad(where + ": a cel of layer " +
+                                                   std::to_string(layer) + " is linked to frame " +
+                                                   std::to_string(to) +
+                                                   ", which has no cel of that layer"));
+                    if (target->second)
+                        return std::unexpected(bad(where + ": a cel of layer " +
+                                                   std::to_string(layer) + " is linked to frame " +
+                                                   std::to_string(to) +
+                                                   ", whose cel is itself linked: a link must be "
+                                                   "to the cel that holds the pixels"));
                     const std::size_t at = head(1);
                     w.put(to, 2);
                     w.end_chunk(at);
@@ -402,6 +420,10 @@ core::result<walked> walk(std::span<const std::uint8_t> file, const aseprite_lim
                                                "): an indexed sprite has 1 to 256"));
                 for (std::uint32_t e = first; e <= last && k.ok; ++e) {
                     const unsigned entry_flags = k.u16();
+                    if ((entry_flags & ~1u) != 0)
+                        return std::unexpected(bad(where + ": a palette entry has flags (" +
+                                                   std::to_string(entry_flags) +
+                                                   ") that are not read (1, a name, is)"));
                     k.skip(4);
                     if ((entry_flags & 1) != 0)
                         k.text();
@@ -443,20 +465,15 @@ core::result<walked> walk(std::span<const std::uint8_t> file, const aseprite_lim
     }
     if (c.at != file.size())
         return std::unexpected(bad("has bytes after its last frame (the file is spoilt)"));
-    for (const auto& l : links)
-        if (!cels_of[static_cast<std::size_t>(l.to)].contains(l.layer))
-            return std::unexpected(bad("frame " + std::to_string(l.frame) + ": a cel of layer " +
-                                       std::to_string(l.layer) + " is linked to frame " +
-                                       std::to_string(l.to) + ", which has no cel of that layer"));
     w.patch(0, static_cast<std::uint32_t>(w.out.size()), 4);
     out.plain = std::move(w.out);
     return out;
 }
 
-/// The cel of `layer` in `frame`, its links followed (the walk has checked that each leads to a
-/// cel of the layer in an earlier frame).
+/// The cel of `layer` in `frame`, its link followed (the walk has checked that a link leads to a
+/// cel of the layer in an earlier frame that is not linked itself).
 const ase_cel_t* cel_of(const ase_t& ase, int frame, const ase_layer_t* layer) {
-    for (int hops = 0; hops <= ase.frame_count && frame >= 0 && frame < ase.frame_count; ++hops) {
+    for (int hops = 0; hops < 2 && frame >= 0 && frame < ase.frame_count; ++hops) {
         const ase_frame_t& f = ase.frames[frame];
         const ase_cel_t* found = nullptr;
         for (int i = 0; i < f.cel_count && i < CUTE_ASEPRITE_MAX_LAYERS; ++i)
@@ -467,6 +484,23 @@ const ase_cel_t* cel_of(const ase_t& ase, int frame, const ase_layer_t* layer) {
         frame = found->linked_frame_index;
     }
     return nullptr;
+}
+
+/// The part of `cel` that lies on a canvas `width` by `height`: its first and last-but-one
+/// columns and rows, of the cel's own pixels (empty where none does).
+struct on_canvas {
+    int x0 = 0, x1 = 0, y0 = 0, y1 = 0;
+    std::uint64_t area() const {
+        return x1 > x0 && y1 > y0
+                   ? static_cast<std::uint64_t>(x1 - x0) * static_cast<std::uint64_t>(y1 - y0)
+                   : 0;
+    }
+};
+on_canvas clipped(const ase_cel_t& cel, int width, int height) {
+    on_canvas c;
+    c.x0 = std::max(0, -cel.x), c.x1 = std::min(cel.w, width - cel.x);
+    c.y0 = std::max(0, -cel.y), c.y1 = std::min(cel.h, height - cel.y);
+    return c;
 }
 
 } // namespace
@@ -511,6 +545,19 @@ core::result<aseprite_file> decode_aseprite(std::span<const std::uint8_t> file,
             l.drawn = (p->flags & ASE_LAYER_FLAGS_VISIBLE) != 0;
         out.layers.push_back(std::move(l));
     }
+    // What composing the frames comes to, told before any is composed: each drawn layer's cel of
+    // each frame, the part of it on the canvas.
+    std::uint64_t work = 0;
+    for (int f = 0; f < ase.frame_count; ++f)
+        for (int l = 0; l < ase.layer_count; ++l)
+            if (out.layers[static_cast<std::size_t>(l)].drawn)
+                if (const ase_cel_t* cel = cel_of(ase, f, &ase.layers[l]); cel && cel->pixels)
+                    work += clipped(*cel, out.width, out.height).area();
+    if (work > limits.work)
+        return std::unexpected(bad("its frames' drawn cels come to more than " +
+                                   std::to_string(limits.work) +
+                                   " pixels on the canvas all told (frames times layers times "
+                                   "their size): fewer frames or layers, or smaller ones"));
     const auto transparent = static_cast<std::uint8_t>(out.transparent);
     for (int f = 0; f < ase.frame_count; ++f) {
         out.durations.push_back(ase.frames[f].duration_milliseconds);
@@ -526,21 +573,23 @@ core::result<aseprite_file> decode_aseprite(std::span<const std::uint8_t> file,
             if (!cel || !cel->pixels || cel->w <= 0 || cel->h <= 0)
                 continue;
             const auto* pixels = static_cast<const std::uint8_t*>(cel->pixels);
-            for (int sy = 0; sy < cel->h; ++sy) {
-                const int y = cel->y + sy;
-                if (y < 0 || y >= out.height)
-                    continue;
-                for (int sx = 0; sx < cel->w; ++sx) {
-                    const int x = cel->x + sx;
+            const auto part = clipped(*cel, out.width, out.height);
+            for (int sy = part.y0; sy < part.y1; ++sy)
+                for (int sx = part.x0; sx < part.x1; ++sx) {
                     const std::uint8_t v =
                         pixels[static_cast<std::size_t>(sy) * static_cast<std::size_t>(cel->w) +
                                static_cast<std::size_t>(sx)];
-                    if (x >= 0 && x < out.width && v != transparent)
-                        frame.pixels[static_cast<std::size_t>(y) *
-                                         static_cast<std::size_t>(out.width) +
-                                     static_cast<std::size_t>(x)] = v;
+                    if (v == transparent)
+                        continue;
+                    if (v >= out.colours)
+                        return std::unexpected(
+                            bad("frame " + std::to_string(f) + " has a pixel of entry " +
+                                std::to_string(v) + ", which its palette of " +
+                                std::to_string(out.colours) + " entries has not"));
+                    frame.pixels[static_cast<std::size_t>(cel->y + sy) *
+                                     static_cast<std::size_t>(out.width) +
+                                 static_cast<std::size_t>(cel->x + sx)] = v;
                 }
-            }
         }
         out.frames.push_back(std::move(frame));
     }

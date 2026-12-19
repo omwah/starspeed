@@ -3,6 +3,7 @@
 // pack small-flight, whose wardens' speaker is a sprite (its mouth an Aseprite file the game reads,
 // its body one brought in by `starspeed-pack sprite import`, which is tested here too).
 #include "pack/pack_tool.h"
+#include "pack_picture_files.h"
 #include "temp_root.h"
 
 #include <algorithm>
@@ -87,10 +88,10 @@ TEST(pack_sprite_check, a_pack_with_sprites_that_does_not_say_their_format_is_an
 
 TEST(pack_sprite_check, a_frame_cut_outside_its_sheet_is_an_error_naming_the_sprite_and_the_frame) {
     const auto pack = copy_of("outside");
-    change(pack / "sprites/warden.json", "[392, 0, 56, 72]", "[400, 0, 56, 72]");
+    change(pack / "sprites/warden.json", "[560, 0, 80, 96]", "[570, 0, 80, 96]");
     const auto found = check_pack(pack);
     const auto* p =
-        told(found, "sprites/warden.json", "is not wholly inside the sheet warden.png (448 by 72)");
+        told(found, "sprites/warden.json", "is not wholly inside the sheet warden.png (640 by 96)");
     ASSERT_NE(p, nullptr) << all_of(found);
     EXPECT_FALSE(p->warning);
     EXPECT_NE(p->what.find("'frames' 7"), std::string::npos) << format(*p);
@@ -152,10 +153,10 @@ TEST(pack_sprite_check, a_key_a_sprite_speaker_does_not_take_is_an_error) {
 
 TEST(pack_sprite_check, frames_whose_cuts_come_to_more_than_64_megapixels_are_an_error) {
     const auto pack = copy_of("too_many_pixels");
-    // (The warden's whole sheet, 448 by 72, cut 2081 times: 67126272 pixels.)
+    // (The warden's whole sheet, 640 by 96, cut 1093 times: 67153920 pixels.)
     std::string frames = "[";
-    for (int k = 0; k < 2081; ++k)
-        frames += std::string(k ? ", " : "") + R"({"cut": [0, 0, 448, 72], "ticks": 1})";
+    for (int k = 0; k < 1093; ++k)
+        frames += std::string(k ? ", " : "") + R"({"cut": [0, 0, 640, 96], "ticks": 1})";
     std::ofstream(pack / "sprites/huge.json", std::ios::binary)
         << R"({"format": 1, "sheet": "warden.png", "frames": )" << frames
         << R"(], "tags": {"idle": {"from": 0, "to": 0}}})";
@@ -164,7 +165,7 @@ TEST(pack_sprite_check, frames_whose_cuts_come_to_more_than_64_megapixels_are_an
                          "the frames' cuts come to more than 67108864 pixels (64 MPx) all told");
     ASSERT_NE(p, nullptr) << all_of(found);
     EXPECT_FALSE(p->warning);
-    EXPECT_EQ(p->place, "'frames' 2080") << format(*p);
+    EXPECT_EQ(p->place, "'frames' 1092") << format(*p);
 }
 
 TEST(pack_sprite_check, a_next_that_names_a_mirror_passes_and_one_that_names_nothing_is_an_error) {
@@ -218,12 +219,12 @@ TEST(pack_sprite_check, an_aseprite_sprite_cut_short_or_on_another_palette_is_an
 
 TEST(pack_sprite_check, a_json_that_is_not_what_the_aseprite_file_beside_it_imports_to_is_told) {
     const auto pack = copy_of("ase_stale");
-    change(pack / "sprites/warden.json", R"("origin": [28, 71], "ticks": 50},)",
-           R"("origin": [28, 71], "ticks": 51},)");
+    change(pack / "sprites/warden.json", R"("origin": [40, 95], "ticks": 150},)",
+           R"("origin": [40, 95], "ticks": 151},)");
     const auto found = check_pack(pack);
     const auto* p = told(found, "sprites/warden.json",
-                         "is not what sprites/warden.ase imports to (frame 0 is shown for 51 "
-                         "ticks, in the .ase 50), and the game reads this file");
+                         "is not what sprites/warden.ase imports to (frame 0 is shown for 151 "
+                         "ticks, in the .ase 150), and the game reads this file");
     ASSERT_NE(p, nullptr) << all_of(found);
     EXPECT_TRUE(p->warning);
     EXPECT_FALSE(has_errors(found)) << all_of(found);
@@ -273,4 +274,61 @@ TEST(pack_sprite_check, the_import_writes_the_json_and_sheet_the_example_ships_a
     std::ostringstream out4, err4;
     EXPECT_EQ(run({"sprite", "import", ase, "--ledger"}, out4, err4), 2);
     EXPECT_NE(err4.str().find("--ledger needs --licence"), std::string::npos) << err4.str();
+}
+
+TEST(pack_sprite_check, an_aseprite_file_that_cannot_be_read_beside_its_json_is_a_warning) {
+    // (The game reads sprites/warden.json; sprites/warden.ase is only what it was imported from.)
+    const auto pack = copy_of("ase_beside");
+    auto body = text_of(pack / "sprites/warden.ase");
+    body.resize(body.size() - 10);
+    std::ofstream(pack / "sprites/warden.ase", std::ios::binary) << body;
+    const auto found = check_pack(pack);
+    const auto* p = told(found, "sprites/warden.ase",
+                         "cannot be imported again (is cut short: its header says it is");
+    ASSERT_NE(p, nullptr) << all_of(found);
+    EXPECT_TRUE(p->warning);
+    EXPECT_NE(p->what.find("the game reads sprites/warden.json, not this file"), std::string::npos)
+        << format(*p);
+    EXPECT_FALSE(has_errors(found)) << all_of(found);
+}
+
+TEST(pack_sprite_check,
+     the_import_takes_the_files_own_palette_where_the_menus_have_none_as_the_game_does) {
+    const auto pack = copy_of("import_full_colour");
+    starspeed::content::image title;
+    title.width = 4, title.height = 4;
+    title.format = starspeed::content::pixel_format::rgba8;
+    title.pixels.assign(64, 200);
+    starspeed::test_files::write_png(pack / "pictures/title.png", title);
+    std::ostringstream out, err;
+    ASSERT_EQ(run({"sprite", "import", (pack / "sprites/warden_mouth.ase").string(), "--out",
+                   (pack / "out").string()},
+                  out, err),
+              0)
+        << err.str();
+    EXPECT_EQ(out.str().find("on the game's palette"), std::string::npos) << out.str();
+    // The check, as the game, holds it to no palette either.
+    const auto found = check_pack(pack);
+    EXPECT_EQ(told(found, "sprites/warden_mouth.ase", "palette"), nullptr) << all_of(found);
+    // A .aseprite file is not one the game reads.
+    fs::copy_file(pack / "sprites/warden_mouth.ase", pack / "mouth.aseprite");
+    std::ostringstream out2, err2;
+    EXPECT_EQ(run({"sprite", "import", (pack / "mouth.aseprite").string()}, out2, err2), 1);
+    EXPECT_NE(err2.str().find("the game reads sprites/<name>.ase"), std::string::npos)
+        << err2.str();
+}
+
+TEST(pack_sprite_check, the_ledgers_entries_escape_quotes_and_backslashes) {
+    const auto pack = copy_of("import_quotes");
+    const auto palette = pack / "ti\"t\\le.png";
+    fs::copy_file(pack / "pictures/title.png", palette);
+    std::ostringstream out, err;
+    ASSERT_EQ(run({"sprite", "import", (pack / "sprites/warden_mouth.ase").string(), "--out",
+                   (pack / "out").string(), "--palette", palette.string(), "--ledger", "--licence",
+                   "a\"b"},
+                  out, err),
+              0)
+        << err.str();
+    EXPECT_NE(out.str().find("licence = \"a\\\"b\""), std::string::npos) << out.str();
+    EXPECT_NE(out.str().find("ti\\\"t\\\\le.png\""), std::string::npos) << out.str();
 }

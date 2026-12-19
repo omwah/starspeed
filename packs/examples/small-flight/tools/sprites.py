@@ -2,12 +2,19 @@
 
     python3 tools/sprites.py
 
-    sprites/warden.ase        the warden from the shoulders up, eight 56 x 72 frames: 0-3 at rest (0 and 2 as she
-                              is, 1 a breath, 3 a blink), 4-7 talking (the head nods and turns a little); tags
-                              "idle" (0-3) and "talk" (4-7); a slice "origin" whose pivot is her feet's point, and
-                              a slice "mouth" of one pixel where her mouth goes, keyed where it moves
-    sprites/warden_mouth.ase  her mouth, three 10 x 5 frames: shut, half open, open; tags "idle" (0) and "talk"
-                              (0-2, to and fro); a slice "origin" at the middle of the lip
+    sprites/warden.ase        the warden from the chest up, eight 80 x 96 frames, her head in the upper third and her
+                              coat running off the bottom of the frame (so that its lower edge never shows): 0-3 at
+                              rest (0 and 2 as she is, 1 a breath: her shoulders a pixel higher, 3 a short blink,
+                              once in five seconds), 4-7 talking (her head a pixel lower on 5 and 7, no more); tags
+                              "idle" (0-3) and "talk" (4-7); a slice "origin" whose pivot is the middle of the
+                              frame's bottom row, and a slice "mouth" of one pixel where her mouth goes, keyed
+                              where it moves
+    sprites/warden_mouth.ase  her mouth, three 12 x 5 frames, each a little more open than the last: shut, parted,
+                              open; tags "idle" (0) and "talk" (0-2, to and fro); a slice "origin" at the middle of
+                              the lip
+
+scenes/2d/warden.json places her origin at the middle of the bottom of a scene of 80 by 96, the frame's own size: the
+plain talk page fits that to its scene frame by its height, so her coat reaches the frame's bottom.
 
 The game reads warden_mouth.ase as it is. warden.ase is brought in as sprites/warden.json and sprites/warden.png by
 
@@ -29,26 +36,27 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 E = palette.ENTRY
 
-FRAME = (56, 72)   # a frame of the warden
-MOUTH = (10, 5)    # a frame of her mouth
-# Each frame of the warden: how far her head is moved (x, y), how far her shoulders are moved down, and
-# whether her eyes are shut. The mouth's point (sprites/warden.json) is the head's middle, 7 below it.
+FRAME = (80, 96)   # a frame of the warden
+MOUTH = (12, 5)    # a frame of her mouth
+# Each frame of the warden: how far her head is moved down, whether her shoulders are raised a pixel (a breath),
+# and whether her eyes are shut. No part of her moves more than a pixel from one frame to the next.
 HEAD = [
-    (0, 0, 0, False),   # 0 at rest
-    (0, 1, 1, False),   # 1 a breath: all of her a pixel lower
-    (0, 0, 0, False),   # 2 at rest
-    (0, 0, 0, True),    # 3 a blink
-    (-1, 0, 0, False),  # 4-7 talking
-    (0, -1, 0, False),
-    (1, 0, 0, False),
-    (0, 1, 0, False),
+    (0, False, False),  # 0 at rest
+    (0, True, False),   # 1 a breath: her shoulders a pixel higher
+    (0, False, False),  # 2 at rest
+    (0, False, True),   # 3 a blink
+    (0, False, False),  # 4-7 talking: her head a pixel lower on 5 and 7
+    (1, False, False),
+    (0, False, False),
+    (1, False, False),
 ]
-HEAD_X, HEAD_Y = 28, 30   # the head's middle in a frame at rest
-ORIGIN = (28, 71)         # the point of a frame of the warden that is put where she is placed
-MOUTH_AT = [(28, 37), (28, 38), (28, 37), (28, 37), (27, 37), (28, 36), (29, 37), (28, 38)]  # her mouth, by frame
-TICKS = [50, 30, 50, 8, 10, 10, 10, 10]   # each frame of the warden, in ticks of the game's clock
-MOUTH_ORIGIN = (5, 2)
-MOUTH_TICKS = [1, 6, 6]
+HEAD_X, HEAD_Y = 40, 34   # the head's middle in a frame at rest: the upper third of the frame
+COAT_TOP = 55             # the top of her shoulders at rest
+ORIGIN = (40, 95)         # the point of a frame of the warden that is put where she is placed
+MOUTH_AT = [(HEAD_X, HEAD_Y + dy + 10) for dy, _, _ in HEAD]   # her mouth, by frame
+TICKS = [150, 60, 150, 6, 12, 12, 12, 12]   # each frame of the warden, in ticks of the game's clock
+MOUTH_ORIGIN = (6, 2)
+MOUTH_TICKS = [4, 5, 6]
 
 
 def blank(w, h):
@@ -77,64 +85,73 @@ def outline(rows, ink):
         rows[y][x] = ink
 
 
-def warden(dx, dy, drop, blink):
+def warden(dy, breath, blink):
     w, h = FRAME
     rows = blank(w, h)
-    # The shoulders and the coat, with a lighter edge to the collar.
-    top = 52 + drop
+    # The coat over her shoulders, wider as it goes down and on past the frame's bottom, a lighter edge to the
+    # collar and the left side, and its clasps.
+    top = COAT_TOP - (1 if breath else 0)
     for y in range(top, h):
-        half = 14 + (y - top) * 2 // 3
+        half = 20 + (y - top) * 3 // 7
         for x in range(HEAD_X - half, HEAD_X + half + 1):
             put(rows, x, y, E["navy_3"])
         put(rows, HEAD_X - half, y, E["navy_4"])
-    for x in range(HEAD_X - 6, HEAD_X + 7):
+    for x in range(HEAD_X - 10, HEAD_X + 11):
         put(rows, x, top, E["edge"])
-    for y in range(top + 3, h, 4):   # the coat's clasps
+    for y in range(COAT_TOP + 4, h, 5):
         put(rows, HEAD_X, y, E["amber"])
     # The neck.
-    for y in range(42 + drop, top):
-        for x in range(HEAD_X - 4, HEAD_X + 5):
+    cx, cy = HEAD_X, HEAD_Y + dy
+    for y in range(cy + 14, top):
+        for x in range(HEAD_X - 6, HEAD_X + 7):
             put(rows, x, y, E["teal_dark"])
     # The head, lit from the left.
-    cx, cy = HEAD_X + dx, HEAD_Y + dy + drop
-    ellipse(rows, cx, cy, 11, 13, E["teal_dark"])
-    ellipse(rows, cx - 1, cy, 9, 12, E["teal"])
+    ellipse(rows, cx, cy, 15, 18, E["teal_dark"])
+    ellipse(rows, cx - 1, cy, 13, 17, E["teal"])
     # The helmet over the top of it, with its band.
-    for y in range(cy - 14, cy - 5):
-        for x in range(cx - 12, cx + 13):
-            if (x - cx) * (x - cx) * 81 + (y - cy + 5) * (y - cy + 5) * 144 <= 144 * 81:
-                put(rows, x, y, E["grey_3"] if x < cx + 4 else E["grey_2"])
-    for x in range(cx - 12, cx + 13):
-        put(rows, x, cy - 5, E["violet"])
-    put(rows, cx - 7, cy - 10, E["grey_4"])
-    put(rows, cx - 6, cy - 11, E["grey_4"])
+    for y in range(cy - 20, cy - 6):
+        for x in range(cx - 16, cx + 17):
+            if (x - cx) * (x - cx) * 169 + (y - cy + 7) * (y - cy + 7) * 256 <= 256 * 169:
+                put(rows, x, y, E["grey_3"] if x < cx + 5 else E["grey_2"])
+    for x in range(cx - 16, cx + 17):
+        put(rows, x, cy - 7, E["violet"])
+    for x, y in ((cx - 9, cy - 14), (cx - 8, cy - 15), (cx - 7, cy - 16)):
+        put(rows, x, y, E["grey_4"])
     # The eyes.
-    for ex in (cx - 5, cx + 4):
-        if blink:
-            for x in range(ex - 1, ex + 2):
-                put(rows, x, cy - 1, E["teal_dark"])
-        else:
-            for x in range(ex - 1, ex + 2):
-                put(rows, x, cy - 2, E["white"])
+    for ex in (cx - 6, cx + 6):
+        for x in range(ex - 1, ex + 2):
+            if blink:
+                put(rows, x, cy, E["teal_dark"])
+            else:
                 put(rows, x, cy - 1, E["white"])
-            put(rows, ex, cy - 1, E["ink"])
+                put(rows, x, cy, E["white"])
+        if not blink:
+            put(rows, ex, cy, E["ink"])
     outline(rows, E["ink"])
     return rows
 
 
 def mouth(shape):
+    """Shut: a line. Parted: the line, a little dark under its middle. Open: lips round a dark opening."""
     w, h = MOUTH
     rows = blank(w, h)
-    if shape == 0:      # shut: a line
-        for x in range(2, 8):
+    if shape == 0:
+        for x in range(3, 9):
             put(rows, x, 2, E["ink"])
-    else:               # half open, open: dark inside a line of lip
-        depth = 1 if shape == 1 else 3
-        top = 2 - depth // 2
-        for y in range(top, top + depth + 1):
-            for x in range(2, 8):
-                edge = y in (top, top + depth) or x in (2, 7)
-                put(rows, x, y, E["red_dark"] if edge else E["ink"])
+    elif shape == 1:
+        for x in range(3, 9):
+            put(rows, x, 2, E["ink"])
+        for x in range(4, 8):
+            put(rows, x, 3, E["red_dark"])
+    else:
+        for x in range(4, 8):
+            put(rows, x, 1, E["ink"])
+            put(rows, x, 4, E["ink"])
+        for y in (2, 3):
+            put(rows, 3, y, E["ink"])
+            put(rows, 8, y, E["ink"])
+            for x in range(4, 8):
+                put(rows, x, y, E["red_dark"])
     return rows
 
 

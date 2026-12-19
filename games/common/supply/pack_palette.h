@@ -3,6 +3,7 @@
 // pack shows behind its menus, and which entries of two palettes differ.
 
 #include "content/content.h"
+#include "vfs/vfs.h"
 
 #include <optional>
 #include <string>
@@ -35,5 +36,11 @@ struct game_palette {
     content::palette colours;
     std::string from;
 };
+
+/// The game's palette in the pack's files `files` (as the game mounts them: a bundled mod's
+/// pictures and menus over the pack's): that of the picture behind the menus, where it is a palette
+/// picture; none where there is no such picture, or it is full colour or grey (an Aseprite sprite
+/// then keeps its own palette).
+std::optional<game_palette> game_palette_in(const vfs::vfs& files);
 
 } // namespace starspeed::games::supply

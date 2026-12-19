@@ -63,9 +63,12 @@ const ase_t* read_guarded(const std::uint8_t* bytes, int size, aseprite_arena* a
 
 const ase_t* read_with_cute_aseprite(const std::uint8_t* bytes, int size, aseprite_arena& arena) {
     const std::lock_guard lock(reading);
-    const ase_t* read = read_guarded(bytes, size, &arena);
-    stop_here = nullptr;
-    return read;
+    // (Where the read ends, by a return, a long jump or an exception from the arena, nothing is
+    // left pointing at its frame.)
+    struct forget {
+        ~forget() { stop_here = nullptr; }
+    } forgotten;
+    return read_guarded(bytes, size, &arena);
 }
 
 } // namespace starspeed::formats::detail

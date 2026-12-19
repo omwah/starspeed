@@ -2162,9 +2162,13 @@ private:
     /// the JSON, and one that is not what the .ase imports to is a warning. A pack with sprites or
     /// a sprite speaker that does not say it needs the pack format that brought them is a fault.
     void check_sprites() {
-        if (const auto* const ref = reference())
-            sprite_palette_ = games::supply::game_palette{ref->second, "that of " + ref->first +
-                                                                           ", behind the menus"};
+        // (The game's palette as the game finds it: in its files as the launcher mounts them,
+        // bundled mods over the pack, where they can be had. Looked for only where there is an
+        // Aseprite file to hold to it.)
+        if (!in_folder("sprites", ".ase").empty()) {
+            const auto* const game = manifest_ ? loaded_game() : nullptr;
+            sprite_palette_ = games::supply::game_palette_in(game ? game_files() : files_);
+        }
         std::set<std::string> named;
         std::string first_sprite; // (the first file that needs the format of sprites)
         for (const auto& path : in_folder("scenes/2d", ".json")) {
@@ -2219,13 +2223,27 @@ private:
             const auto name = stem_of(path);
             if (first_sprite.empty())
                 first_sprite = path;
+            const bool beside_json =
+                has(std::string(games::supply::sprites_folder) + name + ".json");
             const auto sprite = read_drawn_sprite(name);
             if (!sprite) {
-                add_error(path, sprite.error());
+                // (Beside a JSON of its name the game reads only the JSON: the .ase is the source
+                // it was imported from, and one that cannot be read is told, not a fault.)
+                if (beside_json) {
+                    const std::string prefix = path + ": ";
+                    auto what = sprite.error().message;
+                    if (what.starts_with(prefix))
+                        what = what.substr(prefix.size());
+                    add_warning(path, "(file)",
+                                "cannot be imported again (" + what + "); the game reads sprites/" +
+                                    name + ".json, not this file");
+                } else {
+                    add_error(path, sprite.error());
+                }
                 continue;
             }
             // (Beside a JSON of its name the .ase is the JSON's source, which is checked above.)
-            if (!has(std::string(games::supply::sprites_folder) + name + ".json"))
+            if (!beside_json)
                 read.push_back(path);
         }
         for (const auto& path : read)

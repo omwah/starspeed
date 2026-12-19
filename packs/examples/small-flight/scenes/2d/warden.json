@@ -3,8 +3,8 @@
   "speaker": "Warden Oss",
   "species": 3,
   "sprite": "warden",
-  "at": [48, 87],
-  "space": [96, 88],
+  "at": [40, 95],
+  "space": [80, 96],
   "idle": "idle",
   "talk": "talk",
   "talk_ticks": {"least": 70, "per_letter": 3, "most": 700}

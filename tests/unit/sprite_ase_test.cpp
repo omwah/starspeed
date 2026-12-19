@@ -13,6 +13,7 @@
 #include "games/common/supply/sprite_json.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
@@ -305,4 +306,49 @@ TEST(sprite_ase, what_the_import_writes_is_read_as_the_same_sprite_keeping_layer
     other.frames[3].ticks += 1;
     EXPECT_EQ(supply::sprite_difference(other, *ase),
               "frame 3 is shown for 5 ticks, in the .ase 4");
+}
+
+TEST(sprite_ase, a_cel_far_wider_than_the_canvas_linked_through_every_frame_is_read_at_once) {
+    // (A cel of 65535 x 64 on a canvas of 1 x 64, linked from 1023 frames: only the column on the
+    // canvas is composed, once a frame.)
+    const auto bytes = bytes_of(fixtures / "wide_linked.ase");
+    const auto start = std::chrono::steady_clock::now();
+    const auto read = formats::decode_aseprite(bytes);
+    const auto took = std::chrono::steady_clock::now() - start;
+    ASSERT_TRUE(read) << read.error().message;
+    EXPECT_EQ(read->frames.size(), 1024u);
+    EXPECT_EQ(read->frames[1023].pixels, std::vector<std::uint8_t>(64, 1));
+    EXPECT_LT(std::chrono::duration_cast<std::chrono::milliseconds>(took).count(), 1000);
+}
+
+TEST(sprite_ase, chained_links_odd_palettes_and_too_much_composing_are_refused) {
+    EXPECT_NE(refusal(bytes_of(fixtures / "chain.ase"))
+                  .find("frame 2, chunk 0: a cel of layer 0 is linked to frame 1, whose cel is "
+                        "itself linked"),
+              std::string::npos);
+    EXPECT_NE(refusal(bytes_of(fixtures / "palette_flags.ase"))
+                  .find("a palette entry has flags (2) that are not read"),
+              std::string::npos);
+    EXPECT_NE(refusal(bytes_of(fixtures / "old_palette_runs.ase"))
+                  .find("an old palette of more than one run of colours is not read"),
+              std::string::npos);
+    // (The speaker's drawn cels come to some hundreds of pixels on the canvas: a cap of 100
+    // refuses it before a frame is composed.)
+    formats::aseprite_limits small;
+    small.work = 100;
+    const auto busy = formats::decode_aseprite(bytes_of(fixtures / "speaker.ase"), small);
+    ASSERT_FALSE(busy);
+    EXPECT_NE(busy.error().message.find("its frames' drawn cels come to more than 100 pixels on "
+                                        "the canvas all told"),
+              std::string::npos)
+        << busy.error().message;
+}
+
+TEST(sprite_ase, a_frame_of_no_milliseconds_takes_the_files_speed_or_else_one_tick) {
+    const auto with_speed = read_ase("zero_ms.ase");
+    ASSERT_TRUE(with_speed) << with_speed.error().message;
+    EXPECT_EQ(with_speed->frames[0].ticks, 7) << "the header's 100 ms";
+    const auto without = read_ase("zero_ms_no_speed.ase");
+    ASSERT_TRUE(without) << without.error().message;
+    EXPECT_EQ(without->frames[0].ticks, 1);
 }

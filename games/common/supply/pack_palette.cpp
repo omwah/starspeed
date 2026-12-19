@@ -1,5 +1,7 @@
 #include "games/common/supply/pack_palette.h"
 
+#include "formats/modern/png_read.h"
+
 #include <cstddef>
 #include <nlohmann/json.hpp>
 
@@ -28,6 +30,25 @@ std::optional<menu_background> menu_background_in(std::string_view menus_json) {
         if (auto any = background_of(name))
             return any;
     return std::nullopt;
+}
+
+std::optional<game_palette> game_palette_in(const vfs::vfs& files) {
+    if (!files.exists("menus.json"))
+        return std::nullopt;
+    const auto menus = files.read("menus.json");
+    if (!menus)
+        return std::nullopt;
+    const auto background = menu_background_in(
+        std::string_view(reinterpret_cast<const char*>(menus->data()), menus->size()));
+    if (!background || !files.exists(background->path))
+        return std::nullopt;
+    const auto bytes = files.read(background->path);
+    if (!bytes)
+        return std::nullopt;
+    const auto picture = formats::decode_png(*bytes);
+    if (!picture || !picture->pal)
+        return std::nullopt;
+    return game_palette{*picture->pal, "that of " + background->path + ", behind the menus"};
 }
 
 std::vector<std::pair<int, int>> differing_entries(const content::palette& a,

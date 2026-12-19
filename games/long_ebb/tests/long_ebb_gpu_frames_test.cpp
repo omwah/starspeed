@@ -169,6 +169,18 @@ protected:
                            static_cast<std::streamsize>(png->size()));
     }
 
+    /// Where STARSPEED_SPEAKER_SHOTS names a folder, the picture `made` on the GPU is written to it
+    /// as `<name>.png` (to look at the talk's speaker).
+    static void keep_shot(const std::string& name, const content::image& made) {
+        const char* folder = std::getenv("STARSPEED_SPEAKER_SHOTS");
+        if (!folder || !*folder)
+            return;
+        if (const auto png = formats::encode_png(made))
+            std::ofstream(std::string(folder) + "/" + name + ".png", std::ios::binary)
+                .write(reinterpret_cast<const char*>(png->data()),
+                       static_cast<std::streamsize>(png->size()));
+    }
+
     void report(const char* what) const {
         std::printf("%s: %d pictures on the GPU, %d exact, %d with colours laid on by the GPU, "
                     "%d with the layer drawn in the frame's pass, worst channel difference %d; "
@@ -615,6 +627,7 @@ TEST_F(long_ebb_gpu_frames, small_flights_wardens_talk_shows_its_sprite_speaker_
         const auto missing = colours_missing(made.front(), speaker_colours(*speaker));
         EXPECT_TRUE(missing.empty()) << "tick " << tick << ": " << missing.size()
                                      << " of the speaker's colours not drawn on the GPU";
+        keep_shot("wardens_gpu_talk_tick" + std::to_string(tick), made.front());
     }
     keep_made = nullptr;
     EXPECT_GT(frames.size(), 2u);
@@ -655,6 +668,7 @@ TEST_F(long_ebb_gpu_frames,
         const auto missing = colours_missing(made.front(), speaker_colours(*speaker));
         EXPECT_TRUE(missing.empty()) << "tick " << tick << ": " << missing.size()
                                      << " of the speaker's colours not drawn on the GPU";
+        keep_shot("ase_body_gpu_talk_tick" + std::to_string(tick), made.front());
     }
     keep_made = nullptr;
     EXPECT_GT(frames.size(), 2u);

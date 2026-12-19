@@ -40,15 +40,15 @@ their one (those ticks are taken from the frames after them): 100, 14, 250, 50 a
   "format": 1,
   "sheet": "warden.png",
   "frames": [
-    {"cut": [0, 0, 56, 72], "origin": [28, 71], "ticks": 50},
-    {"cut": [56, 0, 56, 72], "origin": [28, 71], "ticks": 30}
+    {"cut": [0, 0, 80, 96], "origin": [40, 95], "ticks": 150},
+    {"cut": [80, 0, 80, 96], "origin": [40, 95], "ticks": 60}
   ],
   "tags": {
     "idle": {"from": 0, "to": 1},
     "talk": {"from": 0, "to": 1, "direction": "pingpong", "repeat": 0}
   },
   "events": {"talk": {"1": "blink"}},
-  "points": {"mouth": {"at": [28, 37]}},
+  "points": {"mouth": {"at": [40, 44]}},
   "layers": {"mouth": {"sprite": "warden_mouth", "at_point": "mouth"}},
   "hit": "pixels"
 }
@@ -101,16 +101,18 @@ it is. It must be of **indexed colour** (Sprite > Color Mode > Indexed) on the g
 | In the file | In the sprite |
 |---|---|
 | the frames | the frames, each the whole canvas; its pixels are the indices of its visible layers laid over each other in their order, a pixel of the transparent colour leaving what is under it. Hidden layers, reference layers and layers inside a hidden group are not drawn; layer opacity, blend modes and a cel's z-index are not used (the frame is indices, not colours). Linked cels are followed |
-| each frame's duration | its ticks (see [Time](#time)) |
+| each frame's duration | its ticks (see [Time](#time)). A frame of 0 ms takes the file's speed (the milliseconds its header gives every frame, as Aseprite does); where that is 0 too, the frame lasts one tick |
 | the tags | the tags: their frames, direction (forward, reverse, ping-pong, ping-pong reverse) and repeat (0, for ever, or how many passes, a pass being once from one end to the other, as Aseprite counts them). A tag's name is letters, digits, `.`, `-` and `_`, at most 32. At least one tag |
 | the slice `origin` | the frames' origin: from each of its keys to the next, the key's pivot, or without one the middle of its rectangle (rounded down). Frames before its first key have `[0, 0]` |
 | every other slice | a point of that name, the same way; a key of no size leaves the point off the frames to the next key |
-| the palette | entry 0 is clear: the transparent colour must be entry 0 (Sprite > Properties). Where the pack's menus show a palette picture, every entry the file's palette has from 1 on must be that picture's colour ([the game's palette](packs.md#the-games-palette)): the sprite's indices are drawn on it. A pack with no such picture takes the file's own palette |
+| the palette | entry 0 is clear: the transparent colour must be entry 0 (Sprite > Properties). Where the pack's menus show a palette picture, every entry the file's palette has from 1 on must be that picture's colour ([the game's palette](packs.md#the-games-palette)): the sprite's indices are drawn on it. The picture is found as the game mounts the pack, its bundled mods over it. A pack with no such picture, or whose picture behind the menus is full colour or grey, takes the file's own palette. No pixel may be of an entry the file's palette has not |
 
 An Aseprite file holds no `events`, `layers` or `hit`: such a sprite has none (and its `hit` is
 `"box"`). A sprite of an Aseprite file may be a layer of another sprite (small-flight's mouth is),
 but may not have layers of its own. Aseprite's own JSON export (a sprite sheet and its `.json`) is
 not read: give the `.ase`, or import it.
+
+The file must be named `.ase`: a file Aseprite saved as `.aseprite` is the same file, renamed.
 
 **Its sheet.** The game cuts nothing: each frame is made from the file. Its `cut` (which the import
 writes, and the hit test and a layer's point measure from) is where the frame lies on the sheet the
@@ -120,11 +122,16 @@ fit a sheet of 4096 by 4096 are refused.
 **What is refused**, naming the file and what is wrong: a file that is not an Aseprite file, is in
 full colour or grey, is cut short or has bytes after its end, whose chunks run out of their frame
 or do not hold what they say (`frame 0, chunk 3: the cel is not the size its chunk says`), with a
-tilemap layer or cel, more than 64 layers or 255 tags, a cel of a layer the file has not or linked
-to a frame that is not before it; frames more than 4096, wider or taller than 4096, or coming to
+tilemap layer or cel, more than 64 layers or 255 tags, a cel of a layer the file has not, or linked
+to a frame that is not before it or to a cel that is linked itself (Aseprite links each cel to the
+one that holds the pixels); a palette entry with flags other than a name's, an old palette chunk of
+more than one run of colours (an old Aseprite's; save the file again); frames more than 4096, wider or taller than 4096, or coming to
 more than 64 MPx (frames times width times height), refused before anything of that size is made;
 compressed pixels that come to more than their cel's size, or cels that come to more than 64 MPx
-all told, refused before they are inflated; a transparent colour that is not entry 0; a palette
+all told, refused before they are inflated; drawn cels whose parts on the canvas come to more than
+256 MPx over all the frames (each frame composes each of its drawn layers' cels: frames times
+layers times their size), refused before a frame is composed (only the part of a cel on the canvas
+is composed, so a cel far larger than the canvas costs no more than the canvas); a transparent colour that is not entry 0; a palette
 that is not the game's; two tags or two slices of one name, a name that is not plain, a tag's
 frames out of the file, a slice keyed on a frame the file has not; no tags.
 
@@ -132,7 +139,9 @@ frames out of the file, a slice keyed on a frame the file has not; no tags.
 `sprites/<name>.json` and its sheet `sprites/<name>.png`, to see and to add to: it keeps the
 `events`, `layers` and `hit` of a `sprites/<name>.json` there before, and the `next` and
 `mirror_as` of each of its tags the file has too, so that the file can be drawn again in Aseprite
-and imported again. The game then reads the JSON, not the `.ase`; `starspeed-pack check` warns
+and imported again. It holds the file to the game's palette found in the pack's own files (or the
+palette `--palette` names): it does not mount the pack's bundled mods, so where a bundled mod puts
+another picture behind the menus, give that picture with `--palette`. The game then reads the JSON, not the `.ase`; `starspeed-pack check` warns
 where the JSON is no longer what the `.ase` imports to. See [the pack tool](pack-tool.md#sprite-import),
 which also gives the ledger's entries of the two files (`generator = "starspeed-pack sprite
 import"`, the `.ase` as their input).
@@ -144,7 +153,7 @@ A conversation's entry in the list of conversations names its speaker's scene wi
 speaker:
 
 ```json
-{"kind": "sprite", "sprite": "warden", "at": [48, 87], "space": [96, 88],
+{"kind": "sprite", "sprite": "warden", "at": [40, 95], "space": [80, 96],
  "idle": "idle", "talk": "talk", "talk_ticks": {"least": 70, "per_letter": 3, "most": 700}}
 ```
 
@@ -190,7 +199,7 @@ kind `sprite` a conversation names. *Errors*, each naming the file and the place
 - a key that is not one of the sprite's, a frame's, a tag's, a point's or a layer's, or a value of
   the wrong kind or out of range (`'frames' 1 'ticks' must be a whole number from 1 to 7000`);
 - a frame without `ticks`, or a cut not wholly inside the sheet
-  (`'frames' 7 is not wholly inside the sheet warden.png (448 by 72)`);
+  (`'frames' 7 is not wholly inside the sheet warden.png (640 by 96)`);
 - frames whose cuts come to more than 64 MPx all told, named at the frame that passes it;
 - a sheet that is not a palette picture;
 - a tag whose `from` or `to` is not a frame of the sprite, or whose `from` is after its `to`;
@@ -210,7 +219,9 @@ kind `sprite` a conversation names. *Errors*, each naming the file and the place
 another palette than the pack's (as for every picture), and a `sprites/<name>.json` that is not what
 the `sprites/<name>.ase` beside it imports to (`is not what sprites/warden.ase imports to (frame 0
 is shown for 51 ticks, in the .ase 50)`): the game reads the JSON, so the file drawn last is not
-what is shown.
+what is shown; and a `sprites/<name>.ase` beside such a JSON that cannot be read (`cannot be
+imported again (...)`): the game does not read it, so it is no fault of the game's. The check finds
+the game's palette as the game does, with the pack's bundled mods over it.
 
 The schemas are [sprite](../schemas/sprite.schema.json) and
 [sprite speaker](../schemas/sprite_speaker.schema.json).

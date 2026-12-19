@@ -854,20 +854,7 @@ private:
     /// The palette the pack's pictures share: that of the picture behind its menus, where it is a
     /// palette picture (none otherwise).
     std::optional<supply::game_palette> game_palette() const {
-        const auto menus = text_at("menus.json");
-        if (!menus || !*menus)
-            return std::nullopt;
-        const auto background = supply::menu_background_in(**menus);
-        if (!background || !files_.exists(background->path))
-            return std::nullopt;
-        const auto bytes = files_.read(background->path);
-        if (!bytes)
-            return std::nullopt;
-        const auto picture = formats::decode_png(*bytes);
-        if (!picture || !picture->pal)
-            return std::nullopt;
-        return supply::game_palette{*picture->pal,
-                                    "that of " + background->path + ", behind the menus"};
+        return supply::game_palette_in(files_);
     }
     /// The sprite `sprites/<name>.json` with its sheet beside it, or else `sprites/<name>.ase`;
     /// with `layers`, the sprites its layers name (which may have none of their own).
