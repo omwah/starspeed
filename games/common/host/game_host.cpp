@@ -249,6 +249,7 @@ core::result<void> game_host::load_modules(std::span<const builtin_module> table
     lua->finish(); // (`ss.game` now shows the data as the data mods leave it)
     // (The 3D scenes the scripts registered, which the game plays by name.)
     services_.provide<hooks::scene3d_scripts>("starspeed.scripts", lua->scenes3d());
+    services_.provide<hooks::room_scripts>("starspeed.scripts", lua->rooms());
 #endif
     for (const auto& id : loader_.player_loaded())
         for (const auto& mod : mods.mods)

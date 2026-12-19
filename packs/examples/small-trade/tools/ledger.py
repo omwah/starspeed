@@ -45,6 +45,8 @@ RULES = [
     ("pictures/talk_buttons.png", "tools/art.py", "python3 tools/art.py", ["tools/palette.json"], "CC0-1.0"),
     ("scenes/2d/quayfolk.png", "tools/art.py", "python3 tools/art.py", ["tools/palette.json"], "CC0-1.0"),
     ("scenes/2d/wickers.png", "tools/art.py", "python3 tools/art.py", ["tools/palette.json"], "CC0-1.0"),
+    ("pictures/lamp_hall.png", "tools/room_art.py", "python3 tools/room_art.py", ["tools/palette.json"], "CC0-1.0"),
+    ("sprites/lamp_wheel.*", "tools/room_art.py", "python3 tools/room_art.py", ["tools/palette.json"], "CC0-1.0"),
     ("fonts/LICENSE-DejaVu.txt", "hand-written", None, [], "Bitstream-Vera"),
     ("fonts/*.png", "tools/fonts.py", "python3 tools/fonts.py", [], "Bitstream-Vera"),
     ("fonts/*.json", "tools/fonts.py", "python3 tools/fonts.py", [], "CC0-1.0"),

@@ -676,3 +676,38 @@ TEST_F(long_ebb_gpu_frames,
     EXPECT_TRUE(tally.trouble.empty()) << tally.told();
     EXPECT_TRUE(c.log.differences.empty()) << c.differences();
 }
+
+TEST_F(long_ebb_gpu_frames, small_trades_lamp_wheel_comes_out_on_the_gpu_as_in_software) {
+    // (The recording of the way into the room of the lamp wheel, the pointer over the wheel; then
+    // a click pulls it: its pictures, the reels turning, stopping, the lights and idle again, made
+    // on the GPU and held to the software executor's.)
+    checked_run c("gpu_frames_lamp_wheel", examples + "small-trade");
+    check_on_gpu(c);
+    std::optional<games::headless_run> walk;
+    auto* const room = play_to_the_lamp_wheel(c, walk, 305);
+    ASSERT_NE(room, nullptr) << "the recording enters the room";
+    const int wheel = room->room().find("wheel");
+    ASSERT_GE(wheel, 0);
+    EXPECT_EQ(room->pointed(), wheel);
+    walk->feed(key("mouse:left", true));
+    walk->feed(key("mouse:left", false));
+    std::vector<content::image> made;
+    keep_made = &made;
+    std::set<std::string> states;
+    for (int tick = 0; tick < 280; ++tick) {
+        ASSERT_TRUE(walk->tick());
+        if (tick % 7 != 0)
+            continue;
+        states.insert(room->room().at(wheel).state);
+        made.clear();
+        c.run.session->draw();
+        ASSERT_EQ(made.size(), 1u) << g->error;
+    }
+    keep_made = nullptr;
+    EXPECT_TRUE(states.contains("spin"));
+    EXPECT_TRUE(states.contains("idle"));
+    EXPECT_GE(states.size(), 3u) << "the reels stop on a win or on no match";
+    EXPECT_GT(tally.pictures, 35);
+    EXPECT_TRUE(tally.trouble.empty()) << tally.told();
+    EXPECT_TRUE(c.log.differences.empty()) << c.differences();
+}

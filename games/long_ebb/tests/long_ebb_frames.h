@@ -5,6 +5,7 @@
 #include "assets/frame_check.h"
 #include "content/convert.h"
 #include "games/common/module/front_end_requests.h"
+#include "games/common/room/room_screen.h"
 #include "input/recording.h"
 #include "long_ebb_run.h"
 
@@ -161,6 +162,31 @@ play_to_the_wardens_talk(checked_run& c, std::optional<games::headless_run>& wal
     walk.emplace(*c.run.session);
     EXPECT_TRUE(walk->play(*recording));
     return dynamic_cast<games::screens::conversation_screen*>(c.run.session->screens().top());
+}
+
+/// small-trade's recording that enters the room of its lamp wheel from Pell's talk
+/// (recordings/wheel.input), played in `c` to its tick `until` with its seed, by `walk` (made
+/// here); the room on top, or null if it is not.
+inline games::room::screen* play_to_the_lamp_wheel(checked_run& c,
+                                                   std::optional<games::headless_run>& walk,
+                                                   std::uint64_t until) {
+    const auto file = std::filesystem::path(examples) / "small-trade/recordings/wheel.input";
+    auto recording = input::parse_recording(file_text(file), file.string());
+    EXPECT_TRUE(recording) << recording.error().message;
+    if (!recording)
+        return nullptr;
+    std::erase_if(recording->steps,
+                  [until](const input::recorded_step& s) { return s.tick >= until; });
+    recording->end = until;
+    c.run.request.intro = recording->intro;
+    EXPECT_TRUE(c.run.start());
+    if (!c.run.session)
+        return nullptr;
+    c.run.host->random().seed(recording->seed);
+    c.log.where = file.filename().string();
+    walk.emplace(*c.run.session);
+    EXPECT_TRUE(walk->play(*recording));
+    return dynamic_cast<games::room::screen*>(c.run.session->screens().top());
 }
 
 /// The colours of the frame the speaker shows now (its body's, from its sheet's palette, colour 0

@@ -61,16 +61,22 @@ std::optional<render::rect> draw_sprite_frame(render::renderer& r, const render:
     return draw_at(r, v, x, y, left, top, sheet, frame, flipped, remap, scale);
 }
 
-sprite_speaker_view::sprite_speaker_view(std::shared_ptr<const animation::sprite_speaker> speaker)
-    : speaker_(std::move(speaker)), body_(speaker_->sheet) {
-    for (const auto& l : speaker_->sheet->layers)
+sprite_figure::sprite_figure(std::shared_ptr<const animation::sprite_sheet> sheet)
+    : sheet_(std::move(sheet)), body_(sheet_) {
+    for (const auto& l : sheet_->layers)
         layers_.emplace_back(l.sheet);
-    show(speaker_->idle);
 }
 
-void sprite_speaker_view::show(const std::string& tag) {
+bool sprite_figure::show(std::string_view tag) {
+    if (sheet_->tag_index(tag) < 0)
+        return false;
+    follow(std::string(tag));
+    return true;
+}
+
+void sprite_figure::follow(const std::string& tag) {
     body_.play(tag);
-    const auto& layers = speaker_->sheet->layers;
+    const auto& layers = sheet_->layers;
     for (std::size_t i = 0; i < layers.size(); ++i) {
         const auto named = layers[i].tags.find(tag);
         if (!layers_[i].play(named != layers[i].tags.end() ? named->second : tag))
@@ -78,37 +84,29 @@ void sprite_speaker_view::show(const std::string& tag) {
     }
 }
 
-void sprite_speaker_view::speak(int letters) {
-    talk_left_ = speaker_->talk_ticks(letters);
-    // (Words that take no time to say, with a 'least' of 0, are not talked: it rests.)
-    show(talk_left_ > 0 ? speaker_->talk : speaker_->idle);
-}
-
-void sprite_speaker_view::step() {
-    if (talk_left_ > 0 && --talk_left_ == 0)
-        show(speaker_->idle);
+void sprite_figure::step() {
     // (A tag the body ends in, by `next`, is followed by its layers.)
     const int before = body_.tag();
     body_.step();
+    ended_ = body_.ended();
     if (body_.tag() != before && body_.tag() >= 0) {
-        const auto& name = speaker_->sheet->tags[static_cast<std::size_t>(body_.tag())].name;
-        show(name);
+        follow(sheet_->tags[static_cast<std::size_t>(body_.tag())].name);
         return;
     }
     for (auto& l : layers_)
         l.step();
 }
 
-void sprite_speaker_view::draw(render::renderer& r, const render::view& v, int x, int y,
-                               sprite_scale scale) const {
-    const auto& sheet = *speaker_->sheet;
+void sprite_figure::draw(render::renderer& r, const render::view& v, int x, int y, int origin_x,
+                         int origin_y, sprite_scale scale) const {
+    const auto& sheet = *sheet_;
     const int frame = body_.frame();
     if (static_cast<std::size_t>(frame) >= sheet.frames.size())
         return;
     const auto& f = sheet.frames[static_cast<std::size_t>(frame)];
     const bool flipped = body_.flipped();
     const auto [dx, dy] = corner_of(f, flipped);
-    const int left = speaker_->at_x + dx, top = speaker_->at_y + dy;
+    const int left = origin_x + dx, top = origin_y + dy;
     draw_at(r, v, x, y, left, top, sheet, frame, flipped, nullptr, scale);
     for (std::size_t i = 0; i < layers_.size(); ++i) {
         const auto& layer = sheet.layers[i];
@@ -125,6 +123,41 @@ void sprite_speaker_view::draw(render::renderer& r, const render::view& v, int x
         draw_at(r, v, x, y, left + px + ldx, top + at->second + ldy, *layer.sheet, lf, lflip,
                 nullptr, scale);
     }
+}
+
+std::optional<render::rect> sprite_figure::bounds(int origin_x, int origin_y) const {
+    const int frame = body_.frame();
+    if (frame < 0 || static_cast<std::size_t>(frame) >= sheet_->frames.size())
+        return std::nullopt;
+    const auto& f = sheet_->frames[static_cast<std::size_t>(frame)];
+    const auto [dx, dy] = corner_of(f, body_.flipped());
+    return render::rect{origin_x + dx, origin_y + dy, f.w, f.h};
+}
+
+bool sprite_figure::hits(int x, int y) const {
+    return animation::sprite_hits(*sheet_, body_.frame(), body_.flipped(), x, y);
+}
+
+sprite_speaker_view::sprite_speaker_view(std::shared_ptr<const animation::sprite_speaker> speaker)
+    : speaker_(std::move(speaker)), figure_(speaker_->sheet) {
+    figure_.show(speaker_->idle);
+}
+
+void sprite_speaker_view::speak(int letters) {
+    talk_left_ = speaker_->talk_ticks(letters);
+    // (Words that take no time to say, with a 'least' of 0, are not talked: it rests.)
+    figure_.show(talk_left_ > 0 ? speaker_->talk : speaker_->idle);
+}
+
+void sprite_speaker_view::step() {
+    if (talk_left_ > 0 && --talk_left_ == 0)
+        figure_.show(speaker_->idle);
+    figure_.step();
+}
+
+void sprite_speaker_view::draw(render::renderer& r, const render::view& v, int x, int y,
+                               sprite_scale scale) const {
+    figure_.draw(r, v, x, y, speaker_->at_x, speaker_->at_y, scale);
 }
 
 std::pair<int, int> sprite_speaker_view::space() const {

@@ -7,6 +7,7 @@
 #include "games/common/script/builtin_scripts.h"
 #include "games/common/script/lua_hooks.h"
 #include "games/common/script/lua_pages.h"
+#include "games/common/script/lua_room.h"
 #include "games/common/script/lua_scene3d.h"
 #include "games/common/script/lua_species.h"
 #include "games/common/script/lua_store.h"
@@ -422,6 +423,7 @@ lua_mod_loader::lua_mod_loader(lua_sources sources, const std::vector<ext::found
     named_ = std::make_shared<lua_named_events>(runtime_, sources_.requests);
     scenes3d_ = make_scene3d_state(runtime_, sources_.requests, sources_.data, sources_.variables,
                                    there_);
+    rooms_ = make_room_state(runtime_, sources_.requests, sources_.data, there_);
     sources_.requests->on_end_tick([named = std::weak_ptr<lua_named_events>(named_)] {
         if (const auto events = named.lock())
             events->end_tick();
@@ -823,6 +825,7 @@ void lua_mod_loader::give_functions(lua_mod& mod, const std::shared_ptr<lua_page
     });
     give_requests(mod, unsettled);
     give_scene3d(scenes3d_, mod, unsettled);
+    give_rooms(rooms_, mod, unsettled);
 }
 
 void lua_mod_loader::give_requests(lua_mod& mod,
@@ -1072,9 +1075,11 @@ core::result<void> lua_mod_loader::load(const ext::mod_manifest& manifest, ext::
     const auto ran = runtime_.run_main(mod, entry);
     registering_ = nullptr;
     if (!ran) {
-        // (Nothing it registered before it failed is to run, and its scenes' names are free.)
+        // (Nothing it registered before it failed is to run, and its scenes' and rooms' names are
+        // free.)
         mod.switch_off(ran.error());
         forget_scenes(*scenes3d_, mod);
+        forget_rooms(*rooms_, mod);
         return core::fail(core::errc::invalid, "mod '" + id + "': " + ran.error().message);
     }
     for (const auto& opened : pages->opened)
@@ -1082,6 +1087,7 @@ core::result<void> lua_mod_loader::load(const ext::mod_manifest& manifest, ext::
             const std::string why = "it opens the page '" + opened + "', which it never registered";
             mod.switch_off({id, starspeed::script::script_error_kind::host, why, {}});
             forget_scenes(*scenes3d_, mod);
+            forget_rooms(*rooms_, mod);
             return core::fail(core::errc::invalid, "mod '" + id + "': " + why);
         }
     auto first = read_store(mod);
@@ -1098,6 +1104,10 @@ core::result<void> lua_mod_loader::load(const ext::mod_manifest& manifest, ext::
 
 std::unique_ptr<hooks::scene3d_scripts> lua_mod_loader::scenes3d() const {
     return scene3d_service(scenes3d_);
+}
+
+std::unique_ptr<hooks::room_scripts> lua_mod_loader::rooms() const {
+    return room_service(rooms_);
 }
 
 void lua_mod_loader::finish() {

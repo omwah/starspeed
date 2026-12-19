@@ -372,6 +372,10 @@ settings still override them as ever.
 | `trade.choose` | `key:return`, `pad:south` | Trading: choose the marked entry or button with the keys |
 | `trade.mode` | `key:space`, `pad:left_shoulder` | Trading: move the keys between the lists and the buttons |
 | `trade.category` | `key:tab`, `pad:right_shoulder` | Trading: switch component and resource lists |
+| `room.next` | `key:tab`, `pad:right_shoulder` | Rooms: point at the next thing that can be pointed at (with Shift: the one before) |
+| `room.previous` | `pad:left_shoulder` | Rooms: point at the thing before |
+| `room.act` | `key:return`, `key:space`, `pad:south`, `mouse:left` | Rooms: act on what is pointed at (a click: on what is under the pointer) |
+| `room.leave` | `key:escape`, `pad:east` | Rooms: leave the room |
 | `flight.pitch_up` | `key:up`, `key:keypad_8` | Fight: nose up (the ship, or the craft or turret looked from) |
 | `flight.pitch_down` | `key:down`, `key:keypad_2` | Fight: nose down |
 | `flight.left` | `key:left`, `key:keypad_4` | Fight: turn left (with Shift: roll) |

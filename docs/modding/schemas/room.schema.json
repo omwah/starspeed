@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "room",
+  "description": "A room's set file, rooms/<name>.json of a pack: the space it is laid out in, the picture behind it and the objects it starts with. A script registers the room (starspeed.room) and handles its objects. Experimental; pack format 4.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format"],
+  "properties": {
+    "format": {"description": "The set file's format: 1.", "type": "integer", "const": 1},
+    "space": {"description": "The space the room is laid out in, two whole numbers across and down (default: the backdrop's size, else 320 by 200).", "type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "integer", "minimum": 16, "maximum": 4096}},
+    "shape": {"description": "The pixels' shape: \"tall\" (the default) or \"square\".", "enum": ["tall", "square"]},
+    "backdrop": {"description": "A picture of pictures/ drawn behind everything, from the top left corner (default: none).", "type": "string", "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]*$", "maxLength": 64},
+    "colour": {"description": "The palette entry under everything (default 0).", "type": "integer", "minimum": 0, "maximum": 255},
+    "seed": {"description": "The room's own random numbers' seed, with the script's (default 1).", "type": "integer", "minimum": 0, "maximum": 2147483647},
+    "objects": {
+      "description": "The objects the room starts with, drawn in the order of their layers, then of their places' down, then as listed. At most 4096.",
+      "type": "array",
+      "maxItems": 4096,
+      "items": {"$ref": "#/$defs/object"}
+    }
+  },
+  "$defs": {
+    "name": {"type": "string", "pattern": "^[a-z][a-z0-9_]{0,23}$"},
+    "tag": {"type": "string", "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]*$", "maxLength": 32},
+    "place": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "integer", "minimum": -65536, "maximum": 65536}},
+    "object": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id"],
+      "properties": {
+        "id": {"description": "Its name, which the script finds it by (r.object): 1 to 24 lower case letters, digits and '_', starting with a letter; no two of a room's share one.", "$ref": "#/$defs/name"},
+        "name": {"description": "The words a pointer over it shows; an object without them is not pointed at (scenery).", "type": "string", "minLength": 1},
+        "sprite": {"description": "A sprite of sprites/ it is drawn as (none: a hotspot, an area drawn as nothing, which needs 'area' and 'name').", "type": "string", "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]*$", "maxLength": 64},
+        "at": {"description": "Where the sprite's origin is put, in the room's units; an area is measured from it (default [0, 0]).", "$ref": "#/$defs/place"},
+        "layer": {"description": "Drawn in the order of the layers, then of 'at''s down (default 0).", "type": "integer", "minimum": -65536, "maximum": 65536},
+        "shown": {"description": "false: hidden (drawn as nothing and not pointed at) until the script shows it.", "type": "boolean"},
+        "tag": {"description": "Of an object with a sprite and no 'states': the tag it plays (default \"idle\"), as its one state, idle.", "$ref": "#/$defs/tag"},
+        "states": {
+          "description": "Its states by name: the tag its sprite plays in each, and the state it goes to as that tag ends. At most 256.",
+          "type": "object",
+          "minProperties": 1,
+          "maxProperties": 256,
+          "propertyNames": {"pattern": "^[a-z][a-z0-9_]{0,23}$"},
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["tag"],
+            "properties": {
+              "tag": {"$ref": "#/$defs/tag"},
+              "next": {"description": "A state of the object's.", "$ref": "#/$defs/name"}
+            }
+          }
+        },
+        "state": {"description": "With 'states': the one it starts in (default \"idle\").", "$ref": "#/$defs/name"},
+        "area": {
+          "description": "Where a pointer finds it, from 'at' (default: the frame its sprite shows, as the sprite's 'hit' says).",
+          "oneOf": [
+            {"type": "object", "additionalProperties": false, "required": ["box"], "properties": {"box": {"description": "x, y, width, height.", "type": "array", "minItems": 4, "maxItems": 4, "items": {"type": "integer", "minimum": -65536, "maximum": 65536}}}},
+            {"type": "object", "additionalProperties": false, "required": ["poly"], "properties": {"poly": {"description": "3 to 256 corners, each [x, y].", "type": "array", "minItems": 3, "maxItems": 256, "items": {"$ref": "#/$defs/place"}}}}
+          ]
+        }
+      }
+    }
+  }
+}

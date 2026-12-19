@@ -1,19 +1,19 @@
 #pragma once
 /// What scripts ask the game for from their handlers: a screen opened, a talk begun, the flow told
-/// of an event of the game's own, a 3D scene played, a sound or a tune. Nothing is done as it is asked: each is
-/// queued, in the order asked, and done later.
+/// of an event of the game's own, a 3D scene played, a room entered, a sound or a tune. Nothing is
+/// done as it is asked: each is queued, in the order asked, and done later.
 ///
-/// - What opens a screen (a screen, a talk, a flow's event, a 3D scene) is done at the next safe point: when
-///   the screen on top of the session's stack takes requests (`ui::screen::takes_requests`: the
-///   star chart, a cockpit that holds no fight: an empty one, one whose ships keep the peace, or
-///   one whose fight has ended), over it, one after another for as long as the screen then on top
-///   takes them. While a fight is on (from the first shot, or from the attack being decided: a
-///   fleet's warning starting its countdown, a meeting's fleet that will engage; until its end; a
-///   practice fight throughout) nothing is opened, whatever is on top. One
-///   that cannot be made is said on the error stream and the next is tried. What waits belongs to
-///   the game it was asked in: a game started or loaded drops what was asked before it, and the
-///   screens starting afresh (back to the title, a game over) drop what was asked in earlier ticks,
-///   but not on the way to a loaded game's screen.
+/// - What opens a screen (a screen, a talk, a flow's event, a 3D scene, a room) is done at the next
+///   safe point: when the screen on top of the session's stack takes requests
+///   (`ui::screen::takes_requests`: the star chart, a cockpit that holds no fight: an empty one,
+///   one whose ships keep the peace, or one whose fight has ended), over it, one after another for
+///   as long as the screen then on top takes them. While a fight is on (from the first shot, or
+///   from the attack being decided: a fleet's warning starting its countdown, a meeting's fleet
+///   that will engage; until its end; a practice fight throughout) nothing is opened, whatever is
+///   on top. One that cannot be made is said on the error stream and the next is tried. What waits
+///   belongs to the game it was asked in: a game started or loaded drops what was asked before it,
+///   and the screens starting afresh (back to the title, a game over) drop what was asked in
+///   earlier ticks, but not on the way to a loaded game's screen.
 /// - A sound or a tune is presentation only: it is played at the end of the tick it was asked in,
 ///   fight or not, and nothing the game keeps depends on it (with the sound off it is not played).
 /// - A 3D scene a moment's handler placed (`place`: before, after or instead of what the moment
@@ -54,6 +54,7 @@ struct script_request {
         music,  ///< the cue `name`; `"stop"` ends the tune playing
         scene3d, ///< the 3D scene `name`, given `texts["arguments"]` (JSON; none: nothing), and
                  ///< not again in a game that has seen it where `numbers["once"]` is not 0
+        room,    ///< the room `name`, given `texts["arguments"]` (JSON; none: nothing)
     };
     kind what = kind::screen;
     std::string name;
@@ -150,7 +151,8 @@ public:
 
     static bool opens_screen(script_request::kind what) {
         return what == script_request::kind::screen || what == script_request::kind::talk ||
-               what == script_request::kind::flow || what == script_request::kind::scene3d;
+               what == script_request::kind::flow || what == script_request::kind::scene3d ||
+               what == script_request::kind::room;
     }
 
 private:
@@ -178,6 +180,8 @@ inline const char* request_kind_name(script_request::kind what) {
         return "music";
     case script_request::kind::scene3d:
         return "scene3d";
+    case script_request::kind::room:
+        return "room";
     }
     return "request";
 }

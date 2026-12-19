@@ -631,6 +631,31 @@ struct scene3d_choice {
     }
 };
 
+/// A room has been entered: told as its screen first runs, before its script does.
+struct room_entered {
+    std::string name;
+    static constexpr auto description() {
+        return describe("room_entered", event_kind::notice, field("name", &room_entered::name));
+    }
+};
+/// The player has clicked an object of a room (or chosen it with the keys and acted): told before
+/// its `on_click` runs, whether it has one or not.
+struct room_clicked {
+    std::string room;
+    std::string object;
+    static constexpr auto description() {
+        return describe("room_clicked", event_kind::notice, field("room", &room_clicked::room),
+                        field("object", &room_clicked::object));
+    }
+};
+/// A room has been left: by the player, by its script, or by an error.
+struct room_left {
+    std::string name;
+    static constexpr auto description() {
+        return describe("room_left", event_kind::notice, field("name", &room_left::name));
+    }
+};
+
 /// Every event a script can hear, in the order the documents list them.
 template <class... Events> struct event_list {};
 using all_events =
@@ -643,7 +668,7 @@ using all_events =
                ship_lost, ship_hit, enemy_destroyed, talk_left, trade_opened, trade_closed,
                trade_refused, mining_failed, hold_changed, part_fitted, part_removed,
                standing_changed, base_beaten, system_changed, scene3d_started, scene3d_ended,
-               scene3d_choice>;
+               scene3d_choice, room_entered, room_clicked, room_left>;
 
 /// The events of the first version of the scripts' interface (`api = 1`); the others are
 /// experimental.

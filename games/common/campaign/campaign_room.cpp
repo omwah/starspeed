@@ -1,0 +1,136 @@
+// The campaign's rooms: the screen of a room a script registered, with its set file read, its
+// backdrop and its objects' sprites taken from the game's files.
+#include "games/common/campaign/game_internal.h"
+#include "games/common/hooks/room_scripts.h"
+#include "games/common/room/room_screen.h"
+
+#include <map>
+#include <string>
+#include <utility>
+#include <variant>
+
+namespace starspeed::games::common {
+
+namespace {
+
+/// Whether a source of the cue plays until it is stopped.
+bool cue_loops(const audio::cue_map& cues, std::string_view name) {
+    const auto* cue = cues.find(name);
+    if (!cue)
+        return false;
+    for (const auto& source : cue->sources)
+        if (std::visit(
+                [](const auto& s) {
+                    if constexpr (requires { s.loop; })
+                        return s.loop;
+                    else
+                        return false;
+                },
+                source))
+            return true;
+    return false;
+}
+
+/// The room's own seed: its script's, its set's and how many times it has been entered, mixed in
+/// whole numbers (so that each entry plays its own numbers, the same in a replay).
+std::uint32_t room_seed(std::int64_t script, std::int64_t set, std::int64_t entered) {
+    std::uint64_t mixed = static_cast<std::uint64_t>(script) * 0x9E3779B97F4A7C15ULL;
+    mixed ^= static_cast<std::uint64_t>(set) + 0x632BE59BD9B4E019ULL + (mixed << 6) + (mixed >> 2);
+    mixed ^= static_cast<std::uint64_t>(entered) * 0xD6E8FEB86659FD93ULL;
+    mixed ^= mixed >> 29;
+    return static_cast<std::uint32_t>(mixed ^ (mixed >> 32));
+}
+
+} // namespace
+
+const hooks::room_scripts* campaign::room_scripts() const {
+    return services_ && services_->has<hooks::room_scripts>()
+               ? &*ext::service_ref<hooks::room_scripts>(*services_)
+               : nullptr;
+}
+
+std::unique_ptr<ui::screen> campaign::make_room(std::string_view name, const std::string& arguments,
+                                                std::string& why) {
+    if (!services_ || !services_->has<hooks::room_scripts>()) {
+        why = "this program runs no scripts, and so no rooms";
+        return nullptr;
+    }
+    auto script = ext::service_ref<hooks::room_scripts>(*services_)->play(name, arguments, why);
+    if (!script)
+        return nullptr;
+    const std::string room_name(name);
+    // The set file, where the room has one.
+    room::room_set set;
+    if (const auto& named = script->options().set) {
+        const std::string path = room::set_path(*named);
+        const auto bytes = files().read(path);
+        if (!bytes) {
+            why = "the room '" + room_name + "' has no set file " + path +
+                  " (a room without one says set = false)";
+            return nullptr;
+        }
+        auto read = room::read_set(
+            std::string_view(reinterpret_cast<const char*>(bytes->data()), bytes->size()), path);
+        if (!read) {
+            why = read.error().message;
+            return nullptr;
+        }
+        set = std::move(*read);
+    }
+    room::screen::assets a;
+    if (!set.backdrop.empty()) {
+        a.backdrop = content_->picture(set.backdrop);
+        if (!a.backdrop) {
+            why = room::set_path(script->options().set.value_or(room_name)) +
+                  ": 'backdrop': the game has no picture pictures/" + set.backdrop + ".png";
+            return nullptr;
+        }
+    }
+    a.colour = set.colour;
+    // (Its space: the set's, or else its backdrop's size, or else the original games'.)
+    room::room_setup setup;
+    if (set.space_given)
+        setup.space = set.space;
+    else if (a.backdrop)
+        setup.space = {a.backdrop->width, a.backdrop->height, set.space.shape};
+    std::int64_t entered = 0;
+    if (auto* const vars = mod_variables())
+        if (const auto at = vars->find("room." + room_name + ".entered"); at != vars->end())
+            entered = at->second;
+    setup.seed = room_seed(script->options().seed, set.seed, entered);
+    // (Each sprite read once a room, however many of its objects show it.)
+    setup.sprite =
+        [this, read = std::make_shared<std::map<
+                   std::string, core::result<std::shared_ptr<const animation::sprite_sheet>>>>()](
+            const std::string& sprite)
+        -> core::result<std::shared_ptr<const animation::sprite_sheet>> {
+        if (const auto at = read->find(sprite); at != read->end())
+            return at->second;
+        return read->emplace(sprite, content_->sprite(sprite)).first->second;
+    };
+    setup.cue_loops = [this](std::string_view cue) { return cue_loops(data().cues, cue); };
+    auto director = std::make_unique<room::director>(std::move(setup));
+    if (auto taken = director->take_set(set); !taken) {
+        why = room::set_path(script->options().set.value_or(room_name)) + ": " +
+              taken.error().message;
+        return nullptr;
+    }
+    a.room = std::move(director);
+    a.script = std::move(script);
+    const bool in_game = mod_variables() != nullptr;
+    a.entered = [this, room_name, in_game] {
+        // (Counted as it is entered, and kept with the game: the next entry seeds its own numbers.)
+        if (in_game)
+            if (auto* const vars = mod_variables())
+                ++(*vars)["room." + room_name + ".entered"];
+        publish(hooks::room_entered{room_name});
+    };
+    a.clicked = [this, room_name](const std::string& object) {
+        publish(hooks::room_clicked{room_name, object});
+    };
+    a.left = [this, room_name] { publish(hooks::room_left{room_name}); };
+    a.done = room_done_;
+    return std::make_unique<room::screen>(std::move(a));
+}
+
+} // namespace starspeed::games::common

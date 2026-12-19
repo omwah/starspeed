@@ -95,6 +95,14 @@ public:
         (void)name;
         return nullptr;
     }
+    /// The sprite `sprites/<name>.json` (or else `sprites/<name>.ase`), with the sprites its layers
+    /// name, as a room's objects take it; or why not, in the words of its reader (which name the
+    /// file). The original games have none.
+    virtual core::result<std::shared_ptr<const animation::sprite_sheet>>
+    sprite(std::string_view name) const {
+        return core::fail(core::errc::not_found,
+                          "sprites/" + std::string(name) + ".json: the game has no sprites");
+    }
     /// Why `sprite_speaker(name)` is null, as `animation_fault` says it of a scene.
     virtual std::string sprite_speaker_fault(std::string_view name) const {
         (void)name;

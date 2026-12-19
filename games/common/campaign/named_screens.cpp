@@ -260,6 +260,11 @@ std::unique_ptr<ui::screen> campaign::make_requested(const hooks::script_request
                             arguments == request.texts.end() ? std::string() : arguments->second,
                             why);
     }
+    case kind::room: {
+        const auto arguments = request.texts.find("arguments");
+        return make_room(request.name,
+                         arguments == request.texts.end() ? std::string() : arguments->second, why);
+    }
     case kind::sound:
     case kind::music:
         break;

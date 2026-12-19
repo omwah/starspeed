@@ -9,6 +9,7 @@
 ///   and `ss.vars.add_any(name, amount)` (experimental);
 /// - `ss.scene3d(name, opts, fn)` and `ss.play_scene3d(name, args, opts)`: 3D scenes
 ///   (lua_scene3d.h);
+/// - `ss.room(name, opts, fn)` and `ss.room_open(name, args)`: rooms (lua_room.h);
 /// - `ss.on(event, fn)`: `fn(e)` hears an event (hooks/events.h); an event that can be called off
 /// is, if `fn` sets
 ///   `e.cancelled`. A handler of what is told while a fight is on (`fight_started`, and any event
@@ -55,6 +56,7 @@
 #include "games/common/hooks/game_data.h"
 #include "games/common/hooks/mod_host.h"
 #include "games/common/hooks/mod_states.h"
+#include "games/common/hooks/room_scripts.h"
 #include "games/common/hooks/scene3d_scripts.h"
 #include "games/common/hooks/script_requests.h"
 #include "script/lua_runtime.h"
@@ -74,6 +76,7 @@ namespace starspeed::games::script {
 struct lua_pages;
 struct lua_named_events;
 struct lua_scene3d;
+struct lua_rooms;
 
 /// What the loader needs of the program.
 struct lua_sources {
@@ -145,6 +148,8 @@ public:
     const std::shared_ptr<hooks::script_requests>& requests() const { return sources_.requests; }
     /// The 3D scenes the scripts register (`ss.scene3d`), as the game finds them by name.
     std::unique_ptr<hooks::scene3d_scripts> scenes3d() const;
+    /// The rooms the scripts register (`ss.room`), as the game finds them by name.
+    std::unique_ptr<hooks::room_scripts> rooms() const;
 
     /// The scripts' own events queued in one tick past which the rest of that tick's are dropped (a
     /// technical ceiling, against a loop of `ss.emit`).
@@ -177,6 +182,7 @@ private:
     starspeed::script::lua_runtime runtime_;
     std::shared_ptr<lua_named_events> named_;
     std::shared_ptr<lua_scene3d> scenes3d_;
+    std::shared_ptr<lua_rooms> rooms_;
     /// The game's own script: it writes any of the game's variables, not only its own.
     std::set<std::string, std::less<>> own_scripts_;
     std::shared_ptr<const void> there_ = std::make_shared<char>(); ///< gone when the loader is

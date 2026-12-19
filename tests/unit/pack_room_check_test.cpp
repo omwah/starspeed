@@ -1,0 +1,164 @@
+// What `starspeed-pack check` says of a pack's rooms (rooms/, the scripts' `ss.room` and a
+// conversation's action `room:<name>`). Each is made by changing one file of the example pack
+// small-trade, whose lamp wheel is a room.
+#include "pack/pack_tool.h"
+#include "temp_root.h"
+
+#include <algorithm>
+#include <filesystem>
+#include <fstream>
+#include <gtest/gtest.h>
+#include <iterator>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace {
+
+namespace fs = std::filesystem;
+using namespace starspeed::tools::pack;
+using namespace starspeed::test_files;
+
+const fs::path source = STARSPEED_SOURCE_DIR;
+
+fs::path copy_of(const std::string& name) {
+    const fs::path to = temp_root() / ("room_check_" + name);
+    fs::remove_all(to);
+    fs::copy(source / "packs/examples/small-trade", to, fs::copy_options::recursive);
+    return to;
+}
+
+std::string text_of(const fs::path& file) {
+    std::ifstream in(file, std::ios::binary);
+    return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+}
+
+/// `file`'s text with `from` (which must be in it) put as `to`.
+void change(const fs::path& file, const std::string& from, const std::string& to) {
+    auto text = text_of(file);
+    const auto at = text.find(from);
+    ASSERT_NE(at, std::string::npos) << from;
+    text.replace(at, from.size(), to);
+    std::ofstream(file, std::ios::binary) << text;
+}
+
+std::string all_of(const std::vector<problem>& found) {
+    std::string out;
+    for (const auto& p : found)
+        out += format(p) + "\n";
+    return out;
+}
+
+/// The problem of `file` at a place with `place` in it that says `what`, or null.
+const problem* told(const std::vector<problem>& found, std::string_view file,
+                    std::string_view place, std::string_view what) {
+    const auto p = std::ranges::find_if(found, [&](const problem& p) {
+        return p.file == file && p.place.find(place) != std::string::npos &&
+               p.what.find(what) != std::string::npos;
+    });
+    return p == found.end() ? nullptr : &*p;
+}
+
+} // namespace
+
+TEST(pack_room_check, the_example_room_passes) {
+    const auto found = check_pack(source / "packs/examples/small-trade");
+    EXPECT_TRUE(found.empty()) << all_of(found);
+}
+
+TEST(pack_room_check, a_room_file_that_cannot_be_read_is_an_error_naming_the_place) {
+    const auto pack = copy_of("unread");
+    change(pack / "rooms/lamp_wheel.json", R"("tag": "win", "next": "idle")",
+           R"("tag": "win", "next": "gone")");
+    const auto found = check_pack(pack);
+    const auto* p = told(found, "rooms/lamp_wheel.json", "objects[2] (wheel).states.win",
+                         "'next' names the state 'gone', which the object has not");
+    ASSERT_NE(p, nullptr) << all_of(found);
+    EXPECT_FALSE(p->warning);
+    // (Not JSON at all.)
+    std::ofstream(pack / "rooms/lamp_wheel.json", std::ios::binary) << "{\"format\": 1,";
+    EXPECT_NE(told(check_pack(pack), "rooms/lamp_wheel.json", "(file)", "is not JSON"), nullptr);
+}
+
+TEST(pack_room_check, a_backdrop_a_sprite_or_a_tag_the_pack_has_not_is_an_error) {
+    const auto pack = copy_of("missing");
+    change(pack / "rooms/lamp_wheel.json", R"("backdrop": "lamp_hall")",
+           R"("backdrop": "lamp_hal")");
+    change(pack / "rooms/lamp_wheel.json", R"("spin": {"tag": "spin"})",
+           R"("spin": {"tag": "whirl"})");
+    auto found = check_pack(pack);
+    EXPECT_NE(told(found, "rooms/lamp_wheel.json", "backdrop",
+                   "names the picture pictures/lamp_hal.png, which the pack has not"),
+              nullptr)
+        << all_of(found);
+    const auto* tag = told(found, "rooms/lamp_wheel.json", "objects[2] (wheel).states.spin",
+                           "plays the tag 'whirl', which the sprite 'lamp_wheel' has not (it has: "
+                           "idle, lose, spin, win)");
+    ASSERT_NE(tag, nullptr) << all_of(found);
+    EXPECT_FALSE(tag->warning);
+    change(pack / "rooms/lamp_wheel.json", R"("sprite": "lamp_wheel")",
+           R"("sprite": "lamp_wheels")");
+    found = check_pack(pack);
+    EXPECT_NE(told(found, "rooms/lamp_wheel.json", "objects[2] (wheel).sprite",
+                   "names the sprite 'lamp_wheels', which cannot be had"),
+              nullptr)
+        << all_of(found);
+}
+
+TEST(pack_room_check, an_object_off_the_rooms_space_and_a_backdrop_of_another_size_are_warnings) {
+    const auto pack = copy_of("off");
+    change(pack / "rooms/lamp_wheel.json", R"("at": [320, 296])", R"("at": [900, 296])");
+    change(pack / "rooms/lamp_wheel.json", R"("space": [640, 360])", R"("space": [640, 400])");
+    const auto found = check_pack(pack);
+    const auto* off = told(found, "rooms/lamp_wheel.json", "objects[2] (wheel)",
+                           "is wholly off the room's space (640 by 400)");
+    ASSERT_NE(off, nullptr) << all_of(found);
+    EXPECT_TRUE(off->warning);
+    const auto* size =
+        told(found, "rooms/lamp_wheel.json", "backdrop",
+             "pictures/lamp_hall.png is 640 by 360, and the room's space 640 by 400");
+    ASSERT_NE(size, nullptr) << all_of(found);
+    EXPECT_TRUE(size->warning);
+    EXPECT_FALSE(has_errors(found)) << all_of(found);
+}
+
+TEST(pack_room_check, the_scripts_rooms_their_set_files_and_the_talks_that_name_them_agree) {
+    const auto pack = copy_of("names");
+    // A talk that names a room no script registers.
+    change(pack / "dialog/quayfolk.json", "room:lamp_wheel", "room:dice_table");
+    auto found = check_pack(pack);
+    const auto* talk = told(found, "dialog/quayfolk.json", "states.hub.list[2].actions[0]",
+                            "names the room 'dice_table', which no script of the game registers "
+                            "(starspeed.room); the rooms registered are: lamp_wheel");
+    ASSERT_NE(talk, nullptr) << all_of(found);
+    EXPECT_FALSE(talk->warning);
+    // A set file no room is entered with, and a room registered with a set file not there.
+    change(pack / "dialog/quayfolk.json", "room:dice_table", "room:lamp_wheel");
+    fs::rename(pack / "rooms/lamp_wheel.json", pack / "rooms/wheel_room.json");
+    found = check_pack(pack);
+    const auto* missing = told(found, "rooms/lamp_wheel.json", "(file)",
+                               "is not there, and the room 'lamp_wheel' (registered by mod "
+                               "small-trade) is entered with it");
+    ASSERT_NE(missing, nullptr) << all_of(found);
+    EXPECT_FALSE(missing->warning);
+    const auto* unused = told(found, "rooms/wheel_room.json", "(file)",
+                              "no script registers a room entered with this set file");
+    ASSERT_NE(unused, nullptr) << all_of(found);
+    EXPECT_TRUE(unused->warning);
+}
+
+TEST(pack_room_check, a_pack_with_rooms_that_does_not_say_their_format_is_an_error) {
+    // (A starspeed from before rooms switches the game's script off at starspeed.room and plays the
+    // game without the wheel, saying so only in its log: format 4 makes it refuse the pack.)
+    const auto pack = copy_of("format");
+    for (const std::string given : {"format = 3\n", "format = 2\n", ""}) {
+        change(pack / "game.toml", "format = 4\n", given);
+        const auto found = check_pack(pack);
+        const auto* p = told(found, "game.toml", "format",
+                             "the game has rooms (rooms/lamp_wheel.json), which pack format 4 "
+                             "brought: say format = 4");
+        ASSERT_NE(p, nullptr) << given << all_of(found);
+        EXPECT_FALSE(p->warning);
+        change(pack / "game.toml", "api = 1\n" + given, "api = 1\nformat = 4\n");
+    }
+}

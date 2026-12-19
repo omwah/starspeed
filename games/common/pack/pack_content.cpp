@@ -602,6 +602,10 @@ public:
         return speaker ? std::make_shared<const animation::sprite_speaker>(std::move(*speaker))
                        : nullptr;
     }
+    core::result<std::shared_ptr<const animation::sprite_sheet>>
+    sprite(std::string_view name) const override {
+        return read_sprite(std::string(name), true);
+    }
     std::string sprite_speaker_fault(std::string_view name) const override {
         const auto speaker = read_sprite_speaker(name);
         return speaker || speaker.error().code == core::errc::not_found ? std::string()

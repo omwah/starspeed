@@ -1,0 +1,96 @@
+#pragma once
+// A room's set file, `rooms/<name>.json`: the space the room is laid out in, the picture behind it,
+// and the objects it starts with (a sprite at a place, played in named states, and the area a
+// pointer finds it by). What the file says is told in docs/modding/experimental/rooms.md; the room
+// itself, the script that runs it and the screen it is shown on are room_director.h,
+// room_script.h and room_screen.h.
+
+#include "core/error.h"
+#include "core/layout.h"
+
+#include <cstdint>
+#include <map>
+#include <nlohmann/json_fwd.hpp>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+namespace starspeed::games::room {
+
+/// The technical ceilings of rooms, in one place: kept only so that a damaged or hostile file or
+/// script cannot run the program out of memory or out of its numbers' range.
+namespace ceilings {
+constexpr std::size_t file_bytes = 16u << 20; ///< a set file's size
+constexpr int nesting = 256;                  ///< objects and lists inside each other in a file
+constexpr int objects = 4096;                 ///< objects of a room at once
+constexpr int states = 256;                   ///< states of one object
+constexpr int points = 256;                   ///< corners of one area
+constexpr int place = 65536;                  ///< a place's either way, in the room's units
+constexpr int captions = 4096;                ///< captions up at once
+constexpr int letters = 4000;                 ///< letters of a caption or an object's name
+constexpr int sounds = 4096;                  ///< sounds that loop playing at once
+constexpr std::int64_t ticks = 2147483647;    ///< ticks of one wait or one caption
+} // namespace ceilings
+
+/// Where a pointer finds an object: the frame its sprite shows (as the sprite's `hit` says), a box,
+/// or a polygon, each from the object's place.
+struct area_record {
+    enum class kind { sprite, box, poly };
+    kind what = kind::sprite;
+    int x = 0, y = 0, w = 0, h = 0;          ///< box
+    std::vector<std::pair<int, int>> points; ///< poly: 3 or more corners, in order
+};
+
+/// One named state of an object: the tag its sprite plays in it, and the state it goes to as that
+/// tag ends (none: it stays, holding the tag's last frame).
+struct state_record {
+    std::string tag;
+    std::string next;
+};
+
+/// An object of a room.
+struct object_record {
+    std::string id;
+    /// The words a pointer over it shows; an object without them is not pointed at (scenery).
+    std::optional<std::string> name;
+    std::string sprite; ///< empty: none (a hotspot: an area, drawn as nothing)
+    int x = 0, y = 0;   ///< where the sprite's origin is put, in the room's units
+    int layer = 0;      ///< drawn in the order of the layers, then of `y`, then as made
+    bool shown = true;
+    /// The states by name, and the one it starts in. An object with a sprite and no states has
+    /// one state, `idle`, playing `tag`.
+    std::map<std::string, state_record, std::less<>> states;
+    std::string state;
+    area_record area;
+};
+
+/// A room's set file as it is read.
+struct room_set {
+    core::layout_space space{};
+    bool space_given = false;
+    std::string backdrop;  ///< a picture of `pictures/` (empty: none)
+    int colour = 0;        ///< the palette entry under everything
+    std::int64_t seed = 1; ///< the room's own random numbers'
+    std::vector<object_record> objects;
+};
+
+/// Whether `name` is a room's or an object's name: 1 to 24 lower case letters, digits and `_`,
+/// starting with a letter.
+bool room_name(std::string_view name);
+
+/// The path of the set file `name` names: `rooms/<name>.json`.
+std::string set_path(std::string_view name);
+
+/// Reads a room's set file from `text` (the file named `file`). Anything it does not know, a value
+/// of the wrong kind or out of range, two objects of one id, a state that names a state the object
+/// has not, and the technical ceilings, are refused, naming the file and the place.
+core::result<room_set> read_set(std::string_view text, const std::string& file);
+
+/// Reads one object from `in` (an object of a set file's `objects`, or what a script gives to make
+/// one), told as being at `where` of `file`.
+core::result<object_record> read_object(const nlohmann::json& in, const std::string& file,
+                                        const std::string& where);
+
+} // namespace starspeed::games::room

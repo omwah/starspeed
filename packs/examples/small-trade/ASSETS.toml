@@ -90,7 +90,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "dialog/quayfolk.json"
 generator = "hand-written"
-sha256 = "f398bcb5a40b347bcdb78c170767f4afc7f879b55981381883338453e1b62513"
+sha256 = "a141cfd2cfa6c9ecb835a60c25a78544bd5dbceccb53c522b1e7ea892fb53745"
 licence = "CC0-1.0"
 
 [[file]]
@@ -183,7 +183,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "game.toml"
 generator = "hand-written"
-sha256 = "7dfd8a663bff5e57ae2a5c4097a591e30ae48765b429425446cbcbc93a959bf8"
+sha256 = "a4ca3fd198dede8ac675153e0f107e5b6a7e53a5ac0a3fc4aa992a67d62c636b"
 licence = "CC0-1.0"
 
 [[file]]
@@ -252,6 +252,14 @@ generator = "tools/art.py"
 command = "python3 tools/art.py"
 inputs = ["tools/palette.json"]
 sha256 = "76edb00d7dca72529cdc2283edad96f9dadda23134d521fd7b0b1735f0d6aee0"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/lamp_hall.png"
+generator = "tools/room_art.py"
+command = "python3 tools/room_art.py"
+inputs = ["tools/palette.json"]
+sha256 = "f1224756077c414f8541956088f3e9f09502585e900d8d1ee05c82279bd6ceb4"
 licence = "CC0-1.0"
 
 # prompt: one wide 16:9 retro science-fiction illustration, no text or lettering: a volcanic outpost world with glowing lava rivers and a few small domed huts, cool violet sky with ember-red light, flat painted style
@@ -375,6 +383,18 @@ sha256 = "98041e9a8ca5b732f8100ede3c19853f08693a26d1a2de7a8decc123ef30780c"
 licence = "CC0-1.0"
 
 [[file]]
+path = "recordings/wheel.input"
+generator = "hand-written"
+sha256 = "a5f43bf291f78874d446d21e81ab65895b605374861b950988af78a3312491e0"
+licence = "CC0-1.0"
+
+[[file]]
+path = "rooms/lamp_wheel.json"
+generator = "hand-written"
+sha256 = "8a192edc148fc4880f373ff6872337727445f34d77b47396146a68dcb6962c88"
+licence = "CC0-1.0"
+
+[[file]]
 path = "rules/items.json"
 generator = "hand-written"
 sha256 = "68321effc6d777a23c553de3d3a50e2f11bd330b8928f95e2df2ba2dcd5c5b28"
@@ -460,6 +480,12 @@ sha256 = "dd2d3cbe60bf2a9259afd408f4c1f60835ec8119f646777934b9341a0973bfb5"
 licence = "CC0-1.0"
 
 [[file]]
+path = "scripts/wheel.lua"
+generator = "hand-written"
+sha256 = "1272766b6f7f0cf12fd8a026a259c250916a778e31d159ed29ec0aaaafad938e"
+licence = "CC0-1.0"
+
+[[file]]
 path = "sequences/credits.json"
 generator = "hand-written"
 sha256 = "7151a8621663c843899458d0a6df2b347c203cd99ff04a69c6620369dedf8cdb"
@@ -475,6 +501,22 @@ licence = "CC0-1.0"
 path = "species.json"
 generator = "hand-written"
 sha256 = "5f69d0d9848140f4da8cd61a2f27dee3024fafb8de243daaac75a01b04d5e91f"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/lamp_wheel.json"
+generator = "tools/room_art.py"
+command = "python3 tools/room_art.py"
+inputs = ["tools/palette.json"]
+sha256 = "7282046933b1aa32959009d222ef031e821de687aa67c3cfdadcc5564063ab12"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/lamp_wheel.png"
+generator = "tools/room_art.py"
+command = "python3 tools/room_art.py"
+inputs = ["tools/palette.json"]
+sha256 = "e77563adcecc1984144afe3e0242f0a99afa104131a88db8dd27cfa15bca6bac"
 licence = "CC0-1.0"
 
 [[file]]
@@ -498,7 +540,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "tools/ledger.py"
 generator = "hand-written"
-sha256 = "eb444b2df4db51d32c11a43561bc8702fcaafcfa532030a840aa137a4cd7ade2"
+sha256 = "e7cb40a329d5c2469c4285b189e5f0430cfaefb200485349dfd9d03224b33fcc"
 licence = "CC0-1.0"
 
 [[file]]
@@ -534,6 +576,12 @@ sha256 = "7bc8432cec011a8f9225cd7a9dc0b9151677a8992eae1c4637c42c619b042f12"
 licence = "CC0-1.0"
 
 [[file]]
+path = "tools/room_art.py"
+generator = "hand-written"
+sha256 = "ca999c482160165fddfeb294f28e740dad48b2f357529822e8e99d0a7c4ae796"
+licence = "CC0-1.0"
+
+[[file]]
 path = "tools/sounds.py"
 generator = "hand-written"
 sha256 = "1be223f3b395dbe2d02bf90463f7af1c027da1181edb3f3a2ae07b874efea731"
@@ -548,7 +596,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "words/quayfolk.json"
 generator = "hand-written"
-sha256 = "b12095a7a91cbe15ec10c9bcae2f56fc1defa1a7211f289b3ac3e040a2ace0d7"
+sha256 = "13dfa3a7d7fe19a79ff24b2e96953beffbc59ce6089a790f1c178b9e0d299aad"
 licence = "CC0-1.0"
 
 [[file]]

@@ -1,0 +1,95 @@
+#pragma once
+/// Reading what a script gives a call of the program's: the keys of its table, and its fields as
+/// whole numbers, words, true or false, or JSON; each raises an error in the script naming the
+/// call where the value is wrong. (Shared by the calls of 3D scenes and of rooms.)
+#include "games/common/script/lua_store.h"
+
+#include <algorithm>
+#include <cstdint>
+#include <initializer_list>
+#include <lauxlib.h>
+#include <lua.h>
+#include <nlohmann/json.hpp>
+#include <optional>
+#include <string>
+#include <string_view>
+
+namespace starspeed::games::script::args {
+
+/// Raises an error where the table at `index` has a key not in `known`.
+inline void only_keys(lua_State* l, int index, std::initializer_list<std::string_view> known,
+                      const char* call) {
+    index = lua_absindex(l, index);
+    lua_pushnil(l);
+    while (lua_next(l, index) != 0) {
+        lua_pop(l, 1);
+        if (lua_type(l, -1) != LUA_TSTRING ||
+            std::ranges::find(known, std::string_view(lua_tostring(l, -1))) == known.end()) {
+            if (lua_type(l, -1) == LUA_TSTRING)
+                luaL_error(l, "%s: there is nothing called '%s'", call, lua_tostring(l, -1));
+            luaL_error(l, "%s: its table's keys are names", call);
+        }
+    }
+}
+
+/// Pushes the field `name` of the table at `index`, read raw; its type.
+inline int field(lua_State* l, int index, const char* name) {
+    index = lua_absindex(l, index);
+    lua_pushstring(l, name);
+    return lua_rawget(l, index);
+}
+
+inline std::optional<std::int64_t> whole_field(lua_State* l, int index, const char* name,
+                                               std::int64_t low, std::int64_t high,
+                                               const char* call) {
+    const int type = field(l, index, name);
+    if (type == LUA_TNIL) {
+        lua_pop(l, 1);
+        return std::nullopt;
+    }
+    int whole = 0;
+    const lua_Integer value = lua_tointegerx(l, -1, &whole);
+    lua_pop(l, 1);
+    if (type != LUA_TNUMBER || !whole || value < low || value > high)
+        luaL_error(l, "%s: '%s' must be a whole number from %I to %I", call, name,
+                   static_cast<lua_Integer>(low), static_cast<lua_Integer>(high));
+    return value;
+}
+
+inline std::optional<std::string> string_field(lua_State* l, int index, const char* name,
+                                               const char* call) {
+    const int type = field(l, index, name);
+    if (type == LUA_TNIL) {
+        lua_pop(l, 1);
+        return std::nullopt;
+    }
+    if (type != LUA_TSTRING && type != LUA_TNUMBER)
+        luaL_error(l, "%s: '%s' must be words", call, name);
+    std::size_t size = 0;
+    lua_pushvalue(l, -1);
+    const char* const text = lua_tolstring(l, -1, &size);
+    std::string out(text, size);
+    lua_pop(l, 2);
+    return out;
+}
+
+inline std::optional<bool> flag_field(lua_State* l, int index, const char* name, const char* call) {
+    const int type = field(l, index, name);
+    const bool value = lua_toboolean(l, -1) != 0;
+    lua_pop(l, 1);
+    if (type == LUA_TNIL)
+        return std::nullopt;
+    if (type != LUA_TBOOLEAN)
+        luaL_error(l, "%s: '%s' must be true or false", call, name);
+    return value;
+}
+
+/// A table at `index` as JSON, for the set file's own reader.
+inline nlohmann::json json_at(lua_State* l, int index, const char* call) {
+    auto copied = store_to_json(l, index, false);
+    if (!copied)
+        luaL_error(l, "%s: %s", call, copied.error().c_str());
+    return std::move(*copied);
+}
+
+} // namespace starspeed::games::script::args

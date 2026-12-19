@@ -1,0 +1,65 @@
+#pragma once
+// What tells a room's story: a script's functions that the room's screen runs a tick at a time (Lua
+// threads of the mod that registered the room, games/common/script/lua_room.h). The room's own
+// function runs as the room is entered; an object's `on_click` as the player clicks it (or chooses
+// it with the keys). Each runs as a thread that may wait; only one that blocks runs at a time, and
+// while it runs the player's pointer and keys do nothing but leave. Threads started with
+// `r.thread` run beside them and block nothing. The screen owns the picture, the keys and the
+// clock; the script says what happens.
+
+#include "games/common/room/room_director.h"
+
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace starspeed::games::room {
+
+/// How a room is played, as its script registered it.
+struct room_options {
+    /// Its set file's name in `rooms/` (none: it has none, and makes its objects itself).
+    std::optional<std::string> set;
+    /// The tune as it is entered: `keep` what plays, `silence`, or a cue.
+    std::string music = "keep";
+    /// The tune as it is left: kept, or stopped.
+    bool music_stops_after = false;
+    std::int64_t seed = 1; ///< its own random numbers' (`r.random`), with the set's
+    /// Whether the leave key (Escape, a pad's East) leaves it; otherwise only `r.leave` does.
+    bool leave_by_key = true;
+};
+
+class room_script {
+public:
+    virtual ~room_script() = default;
+    /// The room's name (the screen is `room.<name>`).
+    virtual const std::string& name() const = 0;
+    virtual const room_options& options() const = 0;
+
+    enum class state { running, failed };
+    /// Runs the room's function from its start, at the director's first tick (a thread that
+    /// blocks), until it waits or returns.
+    virtual state begin(director& d) = 0;
+    /// Runs on each thread whose wait is over at the director's tick, in the order they were
+    /// started, each until it waits again or returns.
+    virtual state run(director& d) = 0;
+    /// The player clicked (or chose) the object at `index`: its `on_click` starts as the thread
+    /// that blocks and runs until it waits or returns. `taken` says whether it had one.
+    virtual state click(director& d, int index, bool& taken) = 0;
+    /// The names the objects' frames fired: each object's `on_frame` is called with the name, as a
+    /// plain call that cannot wait.
+    virtual state frame_events(director& d,
+                               const std::vector<std::pair<int, std::string>>& events) = 0;
+    /// Whether a thread that blocks is running (waiting or not): the player's pointer and keys do
+    /// nothing meanwhile but leave.
+    virtual bool blocking() const = 0;
+    /// The player leaves the room: every thread is dropped and the script's `on_leave` runs once.
+    virtual void left(director& d) = 0;
+    /// Every thread is dropped with nothing run.
+    virtual void drop() = 0;
+    /// Why the script last failed (empty: it has not).
+    virtual std::string error() const { return {}; }
+};
+
+} // namespace starspeed::games::room

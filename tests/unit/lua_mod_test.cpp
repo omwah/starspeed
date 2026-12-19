@@ -16,12 +16,15 @@
 #include "games/common/hooks/traits.h"
 #include "games/common/hooks/travel_rules.h"
 #include "games/common/hooks/world_events.h"
+#include "games/common/room/room_director.h"
+#include "games/common/room/room_script.h"
 #include "games/common/scene3d/scene3d_director.h"
 #include "games/common/scene3d/scene3d_script.h"
 #include "games/common/screens/mod_page.h"
 #include "games/common/script/lua_hooks.h"
 #include "games/common/script/lua_mod_loader.h"
 #include "games/common/script/lua_species.h"
+#include "games/common/supply/sprite_json.h"
 #include "games/common/trade/item_table.h"
 #include "games/common/world/components.h"
 #include "games/originals/combat/original_species.h"
@@ -304,7 +307,8 @@ TEST_F(lua_mods, hear_every_event_with_what_it_tells) {
                               "trade_opened", "trade_closed", "trade_refused", "mining_failed",
                               "hold_changed", "part_fitted", "part_removed", "standing_changed",
                               "base_beaten", "system_changed", "scene3d_started",
-                              "scene3d_ended", "scene3d_choice"} do show(name) end)");
+                              "scene3d_ended", "scene3d_choice", "room_entered", "room_clicked",
+                              "room_left"} do show(name) end)");
     ASSERT_TRUE(loaded) << loaded.error().message;
     publish(hooks::game_started{2});
     publish(hooks::game_loaded{});
@@ -359,6 +363,9 @@ TEST_F(lua_mods, hear_every_event_with_what_it_tells) {
     publish(hooks::scene3d_started{"arrival"});
     publish(hooks::scene3d_ended{"arrival", true});
     publish(hooks::scene3d_choice{"arrival", "hail", 2});
+    publish(hooks::room_entered{"hall"});
+    publish(hooks::room_clicked{"hall", "door"});
+    publish(hooks::room_left{"hall"});
     EXPECT_EQ(log_, (std::vector<std::string>{
                         "m: game_started\tcluster=2",
                         "m: game_loaded\t",
@@ -414,6 +421,9 @@ TEST_F(lua_mods, hear_every_event_with_what_it_tells) {
                         "m: scene3d_started\tname=arrival",
                         "m: scene3d_ended\tname=arrival skipped=true",
                         "m: scene3d_choice\tanswer=2 choice=hail scene=arrival",
+                        "m: room_entered\tname=hall",
+                        "m: room_clicked\tobject=door room=hall",
+                        "m: room_left\tname=hall",
                     }));
     // (Every event the scripts hear was told, with every field its description names.)
     std::set<std::string> told;
@@ -3501,10 +3511,11 @@ TEST(modding_guide, lists_the_rules_the_events_and_the_fight_as_the_program_has_
                 experimental.contains("arrived"));
     EXPECT_FALSE(experimental.contains("leg_flown"));
     EXPECT_EQ(guide::table(unsettled, "## Functions"),
-              (std::set<std::string>{"menu_line", "page", "species_traits", "emit", "screen.open",
-                                     "talk.open", "flow.raise", "sound", "music", "scene3d",
-                                     "play_scene3d", "system_name", "system_visited", "ship_system",
-                                     "has_model", "has_sound", "vars.set_any", "vars.add_any"}));
+              (std::set<std::string>{
+                  "menu_line",    "page",       "species_traits", "emit",         "screen.open",
+                  "talk.open",    "flow.raise", "sound",          "music",        "scene3d",
+                  "play_scene3d", "room",       "room_open",      "system_name",  "system_visited",
+                  "ship_system",  "has_model",  "has_sound",      "vars.set_any", "vars.add_any"}));
     // Every rule a game's `game.json` turns on or off is named.
     std::set<std::string> written;
     guide::names_in(guide::part(stable, "**`game.json`**", "**`prices.json`**"), written);
@@ -3695,4 +3706,275 @@ TEST_F(lua_mods, a_scene_refuses_words_and_choices_that_cannot_be_and_waits_for_
     EXPECT_TRUE(refused("wait_key", "any key skips this scene"));
     EXPECT_TRUE(refused("say key", "any key skips this scene"));
     EXPECT_TRUE(loader_->mod("m")->active());
+}
+
+// ---- rooms
+// -----------------------------------------------------------------------------------------------
+
+namespace {
+
+namespace room = starspeed::games::room;
+
+/// A sprite of three frames of 4 by 4 (all of each drawn), its origin at the foot's middle: `idle`
+/// (frame 0, for ever), `flash` (frame 1 for 2 ticks, twice, firing "ding" as it comes up) and
+/// `rest` (frame 2 for 3 ticks, once).
+std::shared_ptr<const starspeed::games::animation::sprite_sheet> lamp_sheet() {
+    auto read = starspeed::games::supply::read_sprite(
+        R"({"format": 1, "sheet": "s.png", "frames": [
+            {"cut": [0, 0, 4, 4], "origin": [2, 3], "ticks": 1},
+            {"cut": [4, 0, 4, 4], "origin": [2, 3], "ticks": 2},
+            {"cut": [8, 0, 4, 4], "origin": [2, 3], "ticks": 3}],
+          "tags": {"idle": {"from": 0, "to": 0}, "flash": {"from": 1, "to": 1, "repeat": 2},
+                   "rest": {"from": 2, "to": 2, "repeat": 1}},
+          "events": {"flash": {"1": "ding"}}})",
+        "sprites/lamp.json",
+        [](const std::string&) -> core::result<starspeed::content::image> {
+            starspeed::content::image i;
+            i.width = 12, i.height = 4;
+            i.pixels.assign(48, 7);
+            i.pal.emplace();
+            return i;
+        },
+        {});
+    EXPECT_TRUE(read) << (read ? "" : read.error().message);
+    return std::make_shared<const starspeed::games::animation::sprite_sheet>(std::move(*read));
+}
+
+/// A room a script registered, played on a director of its own (no screen) as its screen plays it:
+/// its function begun on the first tick, then each tick the threads whose waits are over, a click
+/// on an object where asked, the sprites a tick on and their frames' names told.
+struct room_run {
+    std::unique_ptr<room::director> room;
+    std::shared_ptr<room::room_script> script;
+    room::room_script::state last = room::room_script::state::running;
+    bool begun = false;
+
+    room_run(lua_mod_loader& loader, const std::string& name, const std::string& args = {}) {
+        room::room_setup setup;
+        setup.space = {64, 48};
+        setup.seed = 3;
+        setup.sprite = [sheet = lamp_sheet()](const std::string& sprite)
+            -> core::result<std::shared_ptr<const starspeed::games::animation::sprite_sheet>> {
+            if (sprite == "lamp")
+                return sheet;
+            return core::fail(core::errc::not_found, "no sprite " + sprite);
+        };
+        room = std::make_unique<room::director>(std::move(setup));
+        std::string why;
+        script = loader.rooms()->play(name, args, why);
+        EXPECT_TRUE(script) << why;
+    }
+    /// One tick, clicking on the object `click` (an id; empty: none) after the threads have run:
+    /// whether the room goes on (not failed, not left).
+    bool tick(const std::string& click = {}) {
+        using state = room::room_script::state;
+        if (!begun) {
+            begun = true;
+            last = script->begin(*room);
+        } else {
+            last = script->run(*room);
+        }
+        if (last == state::running && !click.empty()) {
+            bool taken = false;
+            last = script->click(*room, room->find(click), taken);
+        }
+        for (int part = 0; part < 2 && last == state::running && !room->leaving(); ++part) {
+            if (part == 1)
+                room->step();
+            if (const auto events = room->take_events(); !events.empty())
+                last = script->frame_events(*room, events);
+        }
+        return last == state::running && !room->leaving();
+    }
+    /// `n` ticks with no clicks: whether the room went on through them.
+    bool ticks(int n) {
+        for (int i = 0; i < n; ++i)
+            if (!tick())
+                return false;
+        return true;
+    }
+};
+
+} // namespace
+
+TEST_F(lua_mods, a_room_runs_its_function_and_its_handlers_as_threads_resumed_at_their_waits) {
+    ASSERT_TRUE(load_experimental(R"(
+        local ss = starspeed
+        ss.room("hall", { set = false, seed = 4 }, function(r, args)
+            local door = r.object({ id = "door", name = "The door", area = { box = { 0, 0, 8, 8 } } })
+            print("entered", r.tick(), args.who, r.space())
+            r.wait(5)
+            print("ready", r.tick(), pcall(ss.random, 3))
+            r.thread(function(r) while true do r.wait(10) print("tock", r.tick()) end end)
+            function door:on_click()
+                print("knock", r.tick(), self.id)
+                r.wait(3)
+                print("opened", r.tick())
+            end
+        end))"));
+    room_run run(*loader_, "hall", R"({"who": "Pell"})");
+    ASSERT_TRUE(run.script);
+    ASSERT_TRUE(run.tick());
+    EXPECT_TRUE(run.script->blocking()) << "the room's function blocks until it returns";
+    ASSERT_TRUE(run.ticks(7)); // (to tick 8)
+    EXPECT_FALSE(run.script->blocking());
+    ASSERT_TRUE(run.tick("door"));
+    EXPECT_TRUE(run.script->blocking());
+    // (A click while a handler blocks is not taken.)
+    bool taken = true;
+    EXPECT_EQ(run.script->click(*run.room, 0, taken), room::room_script::state::running);
+    EXPECT_FALSE(taken);
+    ASSERT_TRUE(run.ticks(20));
+    EXPECT_FALSE(run.script->blocking());
+    ASSERT_GE(log_.size(), 6u);
+    EXPECT_EQ(log_[0], "m: entered\t0\tPell\t64\t48");
+    EXPECT_TRUE(log_[1].starts_with("m: ready\t5\tfalse\t")) << log_[1];
+    EXPECT_NE(log_[1].find("r.random gives the room's own"), std::string::npos) << log_[1];
+    EXPECT_EQ(log_[2], "m: knock\t8\tdoor");
+    EXPECT_EQ(log_[3], "m: opened\t11");
+    EXPECT_EQ(log_[4], "m: tock\t15");
+    EXPECT_EQ(log_[5], "m: tock\t25");
+    EXPECT_EQ(stream_.state(), 5u) << "no number of the game's is drawn";
+    // Left, every thread is dropped.
+    run.script->left(*run.room);
+    EXPECT_FALSE(run.script->blocking());
+    EXPECT_EQ(loader_->mod("m")->live_threads(), 0u);
+}
+
+TEST_F(lua_mods, a_rooms_objects_play_their_states_wait_for_their_tags_and_hear_their_frames) {
+    ASSERT_TRUE(load_experimental(R"(
+        local ss = starspeed
+        ss.room("lamps", { set = false, on_leave = function(r, args) print("left", r.tick()) end },
+          function(r)
+            local lamp = r.object({ id = "lamp", name = "A lamp", sprite = "lamp", at = { 10, 10 },
+                                    states = { idle = { tag = "idle" }, lit = { tag = "flash", next = "dim" },
+                                               dim = { tag = "rest", next = "idle" } } })
+            print("same handle", r.object("lamp") == lamp, lamp:state(), lamp:name())
+            function lamp:on_frame(name) print("frame", name, r.tick(), pcall(r.wait, 1)) end
+            function lamp:on_click()
+                self:set_state("lit")
+                self:wait_tag()
+                print("lit done", r.tick(), self:state())
+                self:wait_tag()
+                print("dim done", r.tick(), self:state())
+                print(pcall(self.set_state, self, "gone"))
+                print(pcall(r.object, { id = "lamp", sprite = "lamp" }))
+                print(pcall(r.object, "nothing"))
+                print(pcall(r.object, { id = "x", sprite = "none" }))
+                self:set_name(nil)
+                r.leave()
+                print("never")
+            end
+        end))"));
+    room_run run(*loader_, "lamps");
+    ASSERT_TRUE(run.tick());
+    ASSERT_TRUE(run.tick("lamp"));
+    for (int t = 0; t < 30 && run.tick(); ++t)
+        ;
+    EXPECT_TRUE(run.room->leaving());
+    run.script->left(*run.room);
+    ASSERT_GE(log_.size(), 8u) << (log_.empty() ? "" : log_.back());
+    EXPECT_EQ(log_[0], "m: same handle\ttrue\tidle\tA lamp");
+    // (The flash's frame fires as the state begins and as it comes round; an on_frame cannot wait.)
+    EXPECT_TRUE(log_[1].starts_with("m: frame\tding\t1\tfalse")) << log_[1];
+    EXPECT_NE(log_[1].find("cannot wait"), std::string::npos) << log_[1];
+    EXPECT_TRUE(log_[2].starts_with("m: frame\tding\t3\tfalse")) << log_[2];
+    // (Two passes of 2 ticks from tick 1: it ends on tick 5, and the handler goes on at 5.)
+    EXPECT_EQ(log_[3], "m: lit done\t5\tdim");
+    EXPECT_EQ(log_[4], "m: dim done\t8\tidle");
+    EXPECT_NE(log_[5].find("o:set_state: the object 'lamp' has no state 'gone'"), std::string::npos)
+        << log_[5];
+    EXPECT_NE(log_[6].find("there is an object with the id 'lamp' already"), std::string::npos)
+        << log_[6];
+    EXPECT_NE(log_[7].find("the room has no object \"nothing\""), std::string::npos) << log_[7];
+    EXPECT_NE(log_[8].find("the sprite 'none': no sprite none"), std::string::npos) << log_[8];
+    EXPECT_EQ(log_.back(), "m: left\t8");
+    EXPECT_FALSE(run.room->pointable(0));
+}
+
+TEST_F(lua_mods, an_error_in_a_room_ends_it_and_leaves_the_mod_on) {
+    ASSERT_TRUE(load_experimental(R"(
+        local ss = starspeed
+        ss.on("game_loaded", function() print("still heard") end)
+        ss.room("broken", { set = false }, function(r)
+            r.wait(2)
+            r.object({ id = "door", area = { box = { 0, 0, 1, 1 } } })
+        end)
+        ss.room("clumsy", { set = false }, function(r)
+            local door = r.object({ id = "door", name = "Door", area = { box = { 0, 0, 1, 1 } } })
+            function door:on_click() r.wait(1) nothing_here() end
+        end))"));
+    room_run broken(*loader_, "broken");
+    ASSERT_TRUE(broken.ticks(2));
+    EXPECT_FALSE(broken.tick());
+    EXPECT_EQ(broken.last, room::room_script::state::failed);
+    EXPECT_NE(broken.script->error().find("a hotspot, which is only found by its 'name'"),
+              std::string::npos)
+        << broken.script->error();
+    room_run clumsy(*loader_, "clumsy");
+    ASSERT_TRUE(clumsy.tick());
+    ASSERT_TRUE(clumsy.tick("door"));
+    EXPECT_FALSE(clumsy.tick());
+    EXPECT_NE(clumsy.script->error().find("main.lua:"), std::string::npos)
+        << clumsy.script->error();
+    EXPECT_TRUE(loader_->mod("m")->active());
+    publish(hooks::game_loaded{});
+    EXPECT_EQ(log_.back(), "m: still heard");
+}
+
+TEST_F(lua_mods, register_rooms_in_their_main_chunk_and_ask_for_one_as_a_request) {
+    const std::vector<std::pair<std::string, std::string>> refused{
+        {"starspeed.room('Hall', function() end)", "is no name of a room"},
+        {"starspeed.room('a', { leave = 'never' }, function() end)", "'leave' must be"},
+        {"starspeed.room('a', { music_after = 'loud' }, function() end)", "'music_after' must be"},
+        {"starspeed.room('a', { walls = 1 }, function() end)", "nothing called 'walls'"},
+        {"starspeed.room('a', { on_leave = 3 }, function() end)", "'on_leave' must be a function"},
+        {"starspeed.room('a', { set = 'Bad' }, function() end)", "'set' must be the name"},
+        {"starspeed.room('a', function() end) starspeed.room('a', function() end)",
+         "registered already (by mod m)"},
+        {"starspeed.room('a', function() end) starspeed.room_open('a')",
+         "not for the mod's main chunk"},
+    };
+    for (const auto& [source, words] : refused) {
+        const auto loaded = load_experimental(source);
+        ASSERT_FALSE(loaded) << source;
+        EXPECT_NE(loaded.error().message.find(words), std::string::npos) << source << "\n"
+                                                                         << loaded.error().message;
+    }
+    ASSERT_TRUE(load_experimental(R"(
+        local ss = starspeed
+        local kept
+        ss.room("hall", { leave = "script", music = "silence", music_after = "stop" },
+                function(r) kept = r end)
+        ss.on("game_loaded", function()
+            print(pcall(ss.room, "b", function() end))
+            ss.room_open("hall", { n = 2 })
+            print(pcall(ss.room_open, "nothing"))
+            print(pcall(kept.wait, 3))
+        end))"));
+    const auto options = loader_->rooms()->options("hall");
+    ASSERT_TRUE(options);
+    EXPECT_FALSE(options->leave_by_key);
+    EXPECT_EQ(options->music, "silence");
+    EXPECT_TRUE(options->music_stops_after);
+    EXPECT_EQ(options->set, "hall");
+    EXPECT_EQ(loader_->rooms()->names(), (std::vector<std::string>{"hall"}));
+    EXPECT_EQ(loader_->rooms()->mod_of("hall"), "m");
+    room_run run(*loader_, "hall");
+    ASSERT_TRUE(run.ticks(2));
+    log_.clear();
+    publish(hooks::game_loaded{});
+    ASSERT_EQ(log_.size(), 3u);
+    EXPECT_NE(log_[0].find("for the mod's main chunk"), std::string::npos) << log_[0];
+    EXPECT_NE(log_[1].find("there is no room 'nothing'"), std::string::npos) << log_[1];
+    EXPECT_NE(log_[2].find("is for a room that is being played"), std::string::npos) << log_[2];
+    const auto& asked = loader_->requests()->openings();
+    ASSERT_EQ(asked.size(), 1u);
+    EXPECT_EQ(asked[0].what, hooks::script_request::kind::room);
+    EXPECT_EQ(asked[0].name, "hall");
+    EXPECT_EQ(nlohmann::json::parse(asked[0].texts.at("arguments")),
+              nlohmann::json::parse(R"({"n": 2})"));
+    std::string why;
+    EXPECT_EQ(loader_->rooms()->play("nothing", "", why), nullptr);
+    EXPECT_EQ(why, "no script registered a room called 'nothing'");
 }

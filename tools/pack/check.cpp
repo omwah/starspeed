@@ -13,6 +13,7 @@
 #include "games/common/dialog/dialog.h"
 #include "games/common/dialog/shipped_dialogs.h"
 #include "games/common/hooks/game_data.h"
+#include "games/common/hooks/room_scripts.h"
 #include "games/common/hooks/scene3d_scripts.h"
 #include "games/common/host/game_host.h"
 #include "games/common/old_names.h"
@@ -22,6 +23,7 @@
 #include "games/common/pack/pack_game.h"
 #include "games/common/pack/pack_module.h"
 #include "games/common/pack/withheld_screens.h"
+#include "games/common/room/room_set.h"
 #include "games/common/scene3d/scene3d_screen.h"
 #include "games/common/scene3d/scene3d_set.h"
 #include "games/common/screens/trade_lines.h"
@@ -133,6 +135,7 @@ public:
             check_scenes();
             check_sprites();
             check_scenes3d();
+            check_rooms();
             check_dialogs();
             check_palettes();
             check_sizes();
@@ -2181,6 +2184,18 @@ private:
             if (in.contains("sprite") && in.at("sprite").is_string())
                 named.insert(in.at("sprite").get<std::string>());
         }
+        // (A room's objects name sprites too: those of its set files.)
+        for (const auto& path : in_folder("rooms", ".json")) {
+            const auto text = read_text(dir_ / path);
+            if (!text || text->size() > games::room::ceilings::file_bytes)
+                continue;
+            const auto in = json::parse(*text, nullptr, false);
+            if (in.is_object() && in.contains("objects") && in.at("objects").is_array())
+                for (const auto& object : in.at("objects"))
+                    if (object.is_object() && object.contains("sprite") &&
+                        object.at("sprite").is_string())
+                        named.insert(object.at("sprite").get<std::string>());
+        }
         std::vector<std::string> read;
         for (const auto& path : in_folder("sprites", ".json")) {
             if (lfs_.contains(vfs::normalise_path(path)))
@@ -2249,8 +2264,9 @@ private:
         for (const auto& path : read)
             if (!named.contains(stem_of(path)))
                 add_warning(path, "(file)",
-                            "no speaker (a scene of scenes/2d/ of kind \"sprite\") and no "
-                            "sprite's layer names it: the game never shows it");
+                            "no speaker (a scene of scenes/2d/ of kind \"sprite\"), no sprite's "
+                            "layer and no room's set file names it: the game never shows it (a "
+                            "room's script may, with r.object)");
         // (A starspeed from before sprites reads such a pack all the same, and shows its talks
         // without their speakers, saying nothing: the format makes it refuse the pack, saying a
         // newer starspeed is needed.)
@@ -2669,8 +2685,9 @@ private:
     /// `scene3d_after:<name>`), with where each is. (Gone through with a list of its own, not by
     /// calls inside calls, and each place kept as its step from its parent: objects and lists
     /// however deep inside each other take no more than the file's own size.)
-    static void talk_scenes(const json& root,
-                            std::vector<std::pair<std::string, std::string>>& out) {
+    static void talk_scenes(const json& root, std::vector<std::pair<std::string, std::string>>& out,
+                            std::initializer_list<std::string_view> heads = {"scene3d:",
+                                                                             "scene3d_after:"}) {
         struct step {
             const json* node;
             std::size_t parent; ///< (the root's own place: itself)
@@ -2693,7 +2710,7 @@ private:
             const json& node = *seen[at].node;
             if (node.is_string()) {
                 const auto& text = node.get_ref<const std::string&>();
-                for (const std::string_view head : {"scene3d:", "scene3d_after:"})
+                for (const std::string_view head : heads)
                     if (text.starts_with(head))
                         out.emplace_back(where(at), text.substr(head.size()));
                 continue;
@@ -2870,6 +2887,189 @@ private:
                         "', which no script of the game registers (starspeed.scene3d)" +
                         (registered.empty() ? std::string()
                                             : "; the scenes registered are: " + all));
+    }
+
+    /// The rooms: every set file of `rooms/` (the pack's and its bundled mods') read as the game
+    /// reads it and judged against the pack (its backdrop, its objects' sprites and their states'
+    /// tags, an object off the room's space); then, with the game's scripts loaded as the launcher
+    /// loads them, every room they register has its set file, every set file is one a room is
+    /// entered with, and every conversation action that names a room names one a script
+    /// registers. A pack with rooms that does not say the pack format that brought them is a fault.
+    void check_rooms() {
+        namespace rm = games::room;
+        std::map<std::string, std::string> sets; // name -> the file, as a path in the pack
+        std::vector<std::string> folders{"rooms"};
+        for (const auto& [id, mod_dir] : mod_dirs_)
+            folders.push_back(mod_dir + "/rooms");
+        std::vector<std::string> set_files;
+        for (const auto& folder : folders)
+            for (const auto& path : in_folder(folder, ".json"))
+                if (!lfs_.contains(vfs::normalise_path(path)))
+                    set_files.push_back(path);
+        // What names a room: conversations' actions.
+        std::vector<std::tuple<std::string, std::string, std::string>> named;
+        for (const char* folder : {"dialog", "words"})
+            for (const auto& path : in_folder(folder, ".json")) {
+                if (lfs_.contains(vfs::normalise_path(path)))
+                    continue;
+                const auto text = read_text(dir_ / path);
+                if (!text)
+                    continue;
+                const auto in = json::parse(*text, nullptr, false);
+                if (in.is_discarded())
+                    continue;
+                std::vector<std::pair<std::string, std::string>> asked;
+                talk_scenes(in, asked, {"room:"});
+                for (const auto& [place, name] : asked)
+                    named.emplace_back(path, place.empty() ? "(file)" : place, name);
+            }
+        const bool registers = std::ranges::any_of(names_, [this](const std::string& n) {
+            if (!n.ends_with(".lua") || lfs_.contains(vfs::normalise_path(n)))
+                return false;
+            const auto text = read_text(dir_ / n);
+            return text && text->find("room") != std::string::npos;
+        });
+        if (set_files.empty() && named.empty() && !registers)
+            return;
+        auto* const game = loaded_game();
+        for (const auto& path : set_files) {
+            sets.emplace(stem_of(path), path);
+            const auto text = read_text(dir_ / path);
+            if (!text) {
+                add(path, "(file)", "cannot be read");
+                continue;
+            }
+            auto set = rm::read_set(*text, path);
+            if (!set) {
+                add_error(path, set.error());
+                continue;
+            }
+            check_room_set(path, *set);
+        }
+        // (A starspeed from before rooms switches the pack's script off at `ss.room`, and shows the
+        // game without them, saying so only in its log.)
+        const games::hooks::room_scripts* scripts = nullptr;
+        if (game && game->services().has<games::hooks::room_scripts>())
+            scripts = &*ext::service_ref<games::hooks::room_scripts>(game->services());
+        const bool has_rooms = !set_files.empty() || (scripts && !scripts->names().empty());
+        if (manifest_ && has_rooms && manifest_->format < gp::rooms_format)
+            add(std::string(gp::manifest_file), "format",
+                "the game has rooms (" +
+                    (set_files.empty() ? "registered by its scripts" : set_files.front()) +
+                    "), which pack format " + std::to_string(gp::rooms_format) +
+                    " brought: say format = " + std::to_string(gp::rooms_format) +
+                    " (a starspeed from before rooms switches the game's script off at "
+                    "starspeed.room, and leaves its rooms out)");
+        if (!scripts) {
+            if (game)
+                for (const auto& [file, place, name] : named)
+                    add(file, place,
+                        "names the room '" + name +
+                            "', and this program runs no scripts to register one");
+            return;
+        }
+        const auto registered = scripts->names();
+        std::set<std::string> used;
+        for (const auto& name : registered) {
+            const auto options = scripts->options(name);
+            if (!options || !options->set)
+                continue;
+            used.insert(*options->set);
+            const std::string path = rm::set_path(*options->set);
+            if (!sets.contains(*options->set) && !has(path))
+                add(path, "(file)",
+                    "is not there, and the room '" + name + "' (registered by mod " +
+                        scripts->mod_of(name) +
+                        ") is entered with it: give it, or register the room with set = false "
+                        "(or the name of another set file)");
+        }
+        for (const auto& [name, path] : sets)
+            if (!used.contains(name))
+                add_warning(path, "(file)",
+                            "no script registers a room entered with this set file "
+                            "(starspeed.room(\"" +
+                                name + "\", ...), or set = \"" + name +
+                                "\" in a room's options): it is never entered");
+        std::string all;
+        for (const auto& r : registered)
+            all += (all.empty() ? "" : ", ") + r;
+        for (const auto& [file, place, name] : named)
+            if (std::ranges::find(registered, name) == registered.end())
+                add(file, place,
+                    "names the room '" + name +
+                        "', which no script of the game registers (starspeed.room)" +
+                        (registered.empty() ? std::string()
+                                            : "; the rooms registered are: " + all));
+    }
+
+    /// A room's set file judged against the pack: its backdrop is a picture of the pack's (and,
+    /// with a space, of its size: a warning), and each object's sprite is one of the pack's
+    /// with the tags its states play, and is on the room's space (a warning).
+    void check_room_set(const std::string& file, const games::room::room_set& set) {
+        namespace rm = games::room;
+        core::layout_space space = set.space;
+        if (!set.backdrop.empty()) {
+            const std::string picture = "pictures/" + set.backdrop + ".png";
+            const auto image = has(picture) ? decode_picture(picture) : std::nullopt;
+            if (!image || !image->valid()) {
+                add(file, "backdrop",
+                    "names the picture " + picture +
+                        ", which the pack has not (or cannot be read)");
+            } else if (!set.space_given) {
+                space.width = image->width;
+                space.height = image->height;
+            } else if (image->width != set.space.width || image->height != set.space.height) {
+                add_warning(file, "backdrop",
+                            picture + " is " + std::to_string(image->width) + " by " +
+                                std::to_string(image->height) + ", and the room's space " +
+                                std::to_string(set.space.width) + " by " +
+                                std::to_string(set.space.height) +
+                                ": it is drawn at its own size from the top left corner");
+            }
+        }
+        for (std::size_t i = 0; i < set.objects.size(); ++i) {
+            const auto& o = set.objects[i];
+            const std::string place = "objects[" + std::to_string(i) + "] (" + o.id + ")";
+            std::optional<render::rect> box;
+            if (!o.sprite.empty()) {
+                const auto sprite = read_sprite_file(o.sprite, true);
+                if (!sprite) {
+                    add(file, place + ".sprite",
+                        "names the sprite '" + o.sprite +
+                            "', which cannot be had: " + sprite.error().message);
+                    continue;
+                }
+                for (const auto& [name, state] : o.states)
+                    if ((*sprite)->tag_index(state.tag) < 0) {
+                        std::string tags;
+                        for (const auto& t : (*sprite)->tags)
+                            tags += (tags.empty() ? "" : ", ") + t.name;
+                        add(file, place + ".states." + name,
+                            "plays the tag '" + state.tag + "', which the sprite '" + o.sprite +
+                                "' has not (it has: " + tags + ")");
+                    }
+                if (!(*sprite)->frames.empty()) {
+                    const auto& f = (*sprite)->frames.front();
+                    box = render::rect{o.x - f.origin_x, o.y - f.origin_y, f.w, f.h};
+                }
+            }
+            if (o.area.what == rm::area_record::kind::box) {
+                box = render::rect{o.x + o.area.x, o.y + o.area.y, o.area.w, o.area.h};
+            } else if (o.area.what == rm::area_record::kind::poly) {
+                int left = INT32_MAX, top = INT32_MAX, right = INT32_MIN, bottom = INT32_MIN;
+                for (const auto& [px, py] : o.area.points) {
+                    left = std::min(left, px), right = std::max(right, px);
+                    top = std::min(top, py), bottom = std::max(bottom, py);
+                }
+                box = render::rect{o.x + left, o.y + top, right - left + 1, bottom - top + 1};
+            }
+            if (box && (box->x >= space.width || box->y >= space.height || box->x + box->w <= 0 ||
+                        box->y + box->h <= 0))
+                add_warning(file, place,
+                            "is wholly off the room's space (" + std::to_string(space.width) +
+                                " by " + std::to_string(space.height) +
+                                "): it is never seen, nor pointed at");
+        }
     }
 
     /// The conversations in `dialog/`: each reads, every part of it can be reached, and every

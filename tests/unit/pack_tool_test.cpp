@@ -1186,10 +1186,27 @@ TEST(pack_tool, a_button_over_a_row_of_a_list_is_a_warning_naming_the_row_and_on
 }
 
 TEST(pack_tool, an_action_no_script_handles_is_a_warning_that_says_whether_there_is_a_script) {
-    // small-trade has no script at all.
+    // small-trade with no script at all (its lamp wheel, the one room its script registers, taken
+    // away).
     const auto bare = trade_with_buttons(
         "trade_buttons_action_bare",
         R"([{"label": "HAGGLE", "place": [540, 304], "target": {"action": "haggle"}}])");
+    {
+        auto manifest = text_of(bare / "game.toml");
+        const auto at = manifest.find("script = \"scripts/wheel.lua\"\n");
+        ASSERT_NE(at, std::string::npos);
+        manifest.erase(at, std::string("script = \"scripts/wheel.lua\"\n").size());
+        write(bare / "game.toml", manifest);
+        auto talk = text_of(bare / "dialog/quayfolk.json");
+        const std::string line =
+            ",\n        {\"text\": 4, \"target\": \"hub\", \"actions\": [\"room:lamp_wheel\"]}";
+        const auto in_talk = talk.find(line);
+        ASSERT_NE(in_talk, std::string::npos);
+        talk.erase(in_talk, line.size());
+        write(bare / "dialog/quayfolk.json", talk);
+        fs::remove_all(bare / "scripts");
+        fs::remove_all(bare / "rooms");
+    }
     const auto found = check_pack(bare);
     EXPECT_TRUE(has_warning(found, "layouts/trade.json", "extra_buttons[0] ('HAGGLE')",
                             "the pack has no Lua script"))

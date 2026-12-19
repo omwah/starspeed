@@ -8,8 +8,9 @@
 namespace starspeed::games::ui {
 
 const std::vector<binding_entry>& binding_table() {
-    // Where an action is used: the fight (1), the menus and the trading screens (2), or both; the trading page's own
-    // reading of the menu keys (8), which tells a key from a click and the space bar from the other choosing keys.
+    // Where an action is used: the fight (1), the menus and the trading screens (2), or both; the
+    // trading page's own reading of the menu keys (8), which tells a key from a click and the space
+    // bar from the other choosing keys; a room (16).
     static const std::vector<binding_entry> table{
         {"ui.up", {"key:up", "pad:dpad_up"}, "Menus: move up", 2},
         {"ui.down", {"key:down", "pad:dpad_down"}, "Menus: move down", 2},
@@ -61,6 +62,16 @@ const std::vector<binding_entry>& binding_table() {
          {"key:tab", "pad:right_shoulder"},
          "Trading: switch component and resource lists",
          2},
+        {"room.next",
+         {"key:tab", "pad:right_shoulder"},
+         "Rooms: point at the next thing that can be pointed at (with Shift: the one before)",
+         16},
+        {"room.previous", {"pad:left_shoulder"}, "Rooms: point at the thing before", 16},
+        {"room.act",
+         {"key:return", "key:space", "pad:south", "mouse:left"},
+         "Rooms: act on what is pointed at (a click: on what is under the pointer)",
+         16},
+        {"room.leave", {"key:escape", "pad:east"}, "Rooms: leave the room", 16},
         {"flight.pitch_up",
          {"key:up", "key:keypad_8"},
          "Fight: nose up (the ship, or the craft or turret looked from)",
@@ -433,6 +444,10 @@ std::string binding_label(const std::string& action) {
         {"trade.choose", "Choose"},
         {"trade.mode", "Lists or buttons"},
         {"trade.category", "Next list"},
+        {"room.next", "Next thing"},
+        {"room.previous", "Thing before"},
+        {"room.act", "Act"},
+        {"room.leave", "Leave"},
         {"flight.pitch_up", "Nose up"},
         {"flight.pitch_down", "Nose down"},
         {"flight.left", "Turn left"},

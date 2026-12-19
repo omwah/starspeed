@@ -10,6 +10,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace starspeed::games::screens {
@@ -32,6 +33,46 @@ draw_sprite_frame(render::renderer& r, const render::view& v, int x, int y,
                   const std::array<render::color_index, 256>* remap = nullptr,
                   sprite_scale scale = {});
 
+/// A sprite as it plays, with its layers (a mouth) following it: the body plays a tag, each layer
+/// the tag the sprite's `tags` names for it there, or one of the same name, or its first frame,
+/// still; a tag the body comes to by `next` is followed by its layers.
+class sprite_figure {
+public:
+    explicit sprite_figure(std::shared_ptr<const animation::sprite_sheet> sheet);
+
+    /// Plays the tag `tag` from its start, the layers following. False, and nothing changes,
+    /// where the sprite has no such tag.
+    bool show(std::string_view tag);
+    /// One tick of the game's clock.
+    void step();
+    /// Whether the last `step` ended the body's tag (it holds its last frame, or went on to its
+    /// `next`).
+    bool ended() const { return ended_; }
+
+    /// Draws the figure with its origin at (`origin_x`, `origin_y`) of a scene whose top left
+    /// corner is at (`x`, `y`) of `v`, all of it at `scale`: the body, its layers over it.
+    void draw(render::renderer& r, const render::view& v, int x, int y, int origin_x, int origin_y,
+              sprite_scale scale = {}) const;
+    /// The rectangle of the body's frame shown, its origin at (`origin_x`, `origin_y`) (none:
+    /// no frame).
+    std::optional<render::rect> bounds(int origin_x, int origin_y) const;
+    /// Whether (`x`, `y`), from the origin, hits the body's frame shown, as the sprite's `hit`
+    /// says.
+    bool hits(int x, int y) const;
+
+    const animation::sprite_player& body() const { return body_; }
+    const animation::sprite_player& layer(std::size_t i) const { return layers_[i]; }
+    std::size_t layer_count() const { return layers_.size(); }
+    const animation::sprite_sheet& sheet() const { return *sheet_; }
+
+private:
+    void follow(const std::string& tag);
+    std::shared_ptr<const animation::sprite_sheet> sheet_;
+    animation::sprite_player body_;
+    std::vector<animation::sprite_player> layers_;
+    bool ended_ = false;
+};
+
 /// A talk's speaker that is a sprite, as it plays.
 class sprite_speaker_view {
 public:
@@ -53,15 +94,13 @@ public:
     /// scene's corner (at least a unit each way).
     std::pair<int, int> space() const;
 
-    const animation::sprite_player& body() const { return body_; }
-    const animation::sprite_player& layer(std::size_t i) const { return layers_[i]; }
+    const animation::sprite_player& body() const { return figure_.body(); }
+    const animation::sprite_player& layer(std::size_t i) const { return figure_.layer(i); }
     const animation::sprite_speaker& speaker() const { return *speaker_; }
 
 private:
-    void show(const std::string& tag);
     std::shared_ptr<const animation::sprite_speaker> speaker_;
-    animation::sprite_player body_;
-    std::vector<animation::sprite_player> layers_;
+    sprite_figure figure_;
     int talk_left_ = 0;
 };
 

@@ -530,6 +530,12 @@ std::unique_ptr<ui::screen> campaign::talk_action(int species, const std::string
         result = {true, call.name, {}};
         result.follow_args.texts["name"] = call.arg;
     }
+    // A room, by its name, where no layer of the game's took the action: entered over the talk,
+    // which goes on as it is left.
+    if (!result.handled && call.name == "room") {
+        result = {true, call.name, {}};
+        result.follow_args.texts["name"] = call.arg;
+    }
     if (!result.handled && talks_part().unknown_actions.insert(call.name).second)
         std::fprintf(stderr, "a conversation asks for an action nothing knows: %s\n",
                      call.name.c_str());
@@ -587,6 +593,17 @@ std::unique_ptr<ui::screen> campaign::follow_up_screen(int species,
             talks_part().scene_after = scene_name;
         else
             talks_part().scenes_over.push_back(scene_name);
+        return nullptr;
+    }
+    if (result.follow_up == "room") {
+        const auto named = result.follow_args.texts.find("name");
+        const std::string room_name =
+            named == result.follow_args.texts.end() ? std::string() : named->second;
+        std::string why;
+        if (auto room = make_room(room_name, std::string(), why))
+            return room;
+        std::fprintf(stderr, "a conversation's room '%s' is not entered: %s\n", room_name.c_str(),
+                     why.c_str());
         return nullptr;
     }
     if (result.follow_up == "talk") {

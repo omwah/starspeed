@@ -127,7 +127,11 @@ add_library(starspeed_game_campaign STATIC common/campaign/subsystem.cpp ${CMAKE
     common/scene3d/scene3d_world.cpp
     common/scene3d/scene3d_camera.cpp
     common/scene3d/scene3d_director.cpp
-    common/scene3d/scene3d_screen.cpp)
+    common/scene3d/scene3d_screen.cpp
+    common/campaign/campaign_room.cpp
+    common/room/room_set.cpp
+    common/room/room_director.cpp
+    common/room/room_screen.cpp)
 add_library(starspeed::game_campaign ALIAS starspeed_game_campaign)
 target_include_directories(starspeed_game_campaign PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_campaign PUBLIC starspeed::game_sequence starspeed::game_survey starspeed::game_dialog_data starspeed::game_sound_data starspeed::game_animation starspeed::game_screens starspeed::game_session starspeed::import
@@ -150,7 +154,8 @@ if(TARGET starspeed::script)
   add_library(starspeed_game_script STATIC common/script/lua_hooks.cpp common/script/lua_mod_loader.cpp
               common/script/lua_pages.cpp common/script/lua_species.cpp
               common/script/lua_store.cpp common/script/lua_wide_fields.cpp
-              common/script/lua_scene3d.cpp ${CMAKE_CURRENT_BINARY_DIR}/embedded_scripts.cpp)
+              common/script/lua_scene3d.cpp common/script/lua_room.cpp
+              ${CMAKE_CURRENT_BINARY_DIR}/embedded_scripts.cpp)
   add_library(starspeed::game_script ALIAS starspeed_game_script)
   target_include_directories(starspeed_game_script PUBLIC ${PROJECT_SOURCE_DIR})
   target_link_libraries(starspeed_game_script PUBLIC starspeed::script starspeed::game_hooks starspeed::game_campaign nlohmann_json::nlohmann_json PRIVATE starspeed::lua starspeed::game_combat_wide)

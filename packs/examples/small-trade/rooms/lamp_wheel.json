@@ -1,0 +1,18 @@
+{
+  "format": 1,
+  "space": [640, 360],
+  "backdrop": "lamp_hall",
+  "seed": 7,
+  "objects": [
+    {"id": "door", "name": "The door to the quay", "area": {"box": [36, 92, 104, 190]}},
+    {"id": "rules", "name": "The wheel's rules", "area": {"box": [186, 106, 98, 58]}},
+    {"id": "wheel", "name": "The lamp wheel", "sprite": "lamp_wheel", "at": [320, 296],
+     "states": {
+       "idle": {"tag": "idle"},
+       "spin": {"tag": "spin"},
+       "win": {"tag": "win", "next": "idle"},
+       "lose": {"tag": "lose", "next": "idle"}
+     },
+     "state": "idle"}
+  ]
+}

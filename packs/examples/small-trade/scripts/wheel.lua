@@ -1,0 +1,69 @@
+-- Small Trade's one script: the lamp wheel, a wager machine in the back room of Pell's stall at Quay.
+-- Its room is rooms/lamp_wheel.json (the backdrop, the wheel's sprite in its four states, the door and
+-- the plate of its rules); Pell's talk enters it with the action room:lamp_wheel, and leaving it (the
+-- door, or Escape) goes back to the talk.
+--
+-- A pull costs a token and three lamps pay three: the player starts with five. The game keeps the pulls
+-- and the wins in its variables mod.small-trade.wheel_pulls and mod.small-trade.wheel_wins, saved with
+-- it, and works the tokens out from them. A pull is settled, and kept, before the reels are shown
+-- turning, so that leaving the room in the middle of a spin changes nothing. The wheel's numbers are
+-- the room's own (r.random): the same in a replay, and others each time the room is entered.
+local ss = starspeed
+
+local PULLS, WINS = "mod.small-trade.wheel_pulls", "mod.small-trade.wheel_wins"
+local START, PAYS = 5, 3
+
+local function count(name)
+  return ss.game.playing() and ss.vars.get(name) or 0
+end
+
+local function tokens()
+  return START - count(PULLS) + PAYS * count(WINS)
+end
+
+ss.room("lamp_wheel", function(r, args)
+  local wheel, rules, door = r.object("wheel"), r.object("rules"), r.object("door")
+  local shown, said -- the captions of the tokens left and of what was last said
+
+  local function show_tokens(left)
+    if shown then r.clear(shown) end
+    shown = r.caption({ text = ("Tokens: %d"):format(left), x = 628, y = 8, align = "right" })
+  end
+  local function say(text)
+    if said then r.clear(said) end
+    said = r.caption({ text = text, x = 320, y = 322, align = "centre", ticks = 280 })
+  end
+  show_tokens(tokens())
+
+  function wheel:on_click()
+    if tokens() <= 0 then
+      say("The wheel is dark: you have no tokens left.")
+      return
+    end
+    local win = r.random(100) < 30
+    if ss.game.playing() then
+      ss.vars.add("wheel_pulls", 1)
+      if win then ss.vars.add("wheel_wins", 1) end
+    end
+    show_tokens(tokens() - (win and PAYS or 0))
+    r.sound("effect.ui.confirm")
+    self:set_state("spin")
+    r.wait(105)
+    self:set_state(win and "win" or "lose")
+    show_tokens(tokens())
+    say(win and "Three lamps! The wheel pays three tokens." or "No match. The wheel keeps the token.")
+    self:wait_tag() -- until its lights are done, and it is idle again
+  end
+
+  function wheel:on_frame(name)
+    if name == "chime" then r.sound("effect.trade.deal") end
+  end
+
+  function rules:on_click()
+    say(("A token a pull; three lamps pay %d. Pell gives you %d to start."):format(PAYS, START))
+  end
+
+  function door:on_click()
+    r.leave()
+  end
+end)

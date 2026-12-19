@@ -5,7 +5,7 @@ What is on this page is not settled: a later version may change it, and it is no
 `experimental = true` in its `mod.toml`: one that gives `species.json`, `clusters.json` or more of `game.json` than its
 `rules`, or whose script uses `species_traits`, `page`, `menu_line`, `talk_said`, `talk_chose`, `screen_opened`,
 `screen_closed`, an event of [the game's moments](#events-of-the-games-moments), `emit`, `named:` events, a
-[request](#what-a-handler-may-ask-for), a [3D scene](#3d-scenes) or `vars.set_any`. One that does not is told in the
+[request](#what-a-handler-may-ask-for), a [3D scene](#3d-scenes), a [room](#rooms) or `vars.set_any`. One that does not is told in the
 terminal.
 
 ## Functions
@@ -23,6 +23,8 @@ terminal.
 | `music(cue)` | plays a tune of the game's `cues.json` at the end of the tick; `"stop"` ends the tune playing |
 | `scene3d(name, opts, fn)` | registers a [3D scene](scenes-3d.md) (`opts` may be left out); in the main script only |
 | `play_scene3d(name, args, opts)` | asks for a 3D scene to be played (a [request](#what-a-handler-may-ask-for)); answers whether it asked |
+| `room(name, opts, fn)` | registers a [room](rooms.md) (`opts` may be left out); in the main script only |
+| `room_open(name, args)` | asks for a room to be entered (a [request](#what-a-handler-may-ask-for)) |
 | `system_name(index)` | the name of the system at `index` (from 0) of the cluster being played, as the events give a system (`e.system`), or nil; with no game begun, of the cluster a game begins in |
 | `system_visited(index)` | whether the ship has been to the system at `index` (as `system_name` numbers them), or nil where there is none or no game is being played |
 | `ship_system()` | the place of the system the ship is at, as the events give a system (-1 where it is at none), or nil with no game being played |
@@ -39,9 +41,10 @@ menus before one is begun (a [3D scene](scenes-3d.md#from-menus-sequences-and-ta
 ## Threads
 
 A [3D scene](scenes-3d.md)'s function runs as a thread of its script: a function that waits (`s.wait(ticks)`,
-`s.wait_for(body)`) and goes on where it stopped. A script makes no thread itself (there is no `coroutine` library); it
-waits only by calling one of the program's functions that waits, which a scene alone is given. What is settled for
-such a thread:
+`s.wait_for(body)`) and goes on where it stopped; so do a [room](rooms.md)'s function, its objects' `on_click` and
+what it starts with `r.thread`. A script makes no thread itself (there is no `coroutine` library); it waits only by
+calling one of the program's functions that waits, which a scene and a room alone are given. What is settled for such
+a thread:
 
 - it runs in the script's sandbox, as a handler does: the same functions (`starspeed` included), the mod's 64 MiB,
   shared with its handlers, and ten million instructions for each time it is run on (from one wait to the next), as
@@ -51,7 +54,8 @@ such a thread:
   not switched off, so a mistake in a scene leaves the script's species, rules and pages working;
 - it is never saved: beginning a game or loading one ends every thread of the game left, and so does the mod being
   switched off. A to-be-closed variable (`<close>`) of a thread that is ended so, or by an error, is not closed;
-- there is no count of threads a mod may have: only the program makes them.
+- there is no count of threads a mod may have: only the program makes them (a room runs 4096 at once at the most, a
+  technical ceiling).
 
 ## 3D scenes
 
@@ -66,6 +70,20 @@ scene plays on a screen of its own (`scene3d.<name>`), at the next safe point an
 | `scene3d_started` | `name`: the scene's; told as its screen first runs, before its function |
 | `scene3d_ended` | `name`, `skipped`: true where the player skipped it (false where it ended by itself, by `s.done`, or by an error) |
 | `scene3d_choice` | `scene`, `choice` (the name `s.choice` gave it, or its number in the playing from 1, as words), `answer` (the number in the script's list, from 1); told as the answer is taken (by the player, by Escape or by its timeout), before the scene's function goes on with it |
+
+## Rooms
+
+A script registers a room with `room(name, opts, fn)` and asks for one with `room_open(name, args)`; a conversation's
+action `room:<name>` enters one over the talk. The room is a screen of its own (`room.<name>`), a picture the player
+points into. All of it is on [its own page](rooms.md).
+
+### Events
+
+| Event | Its fields |
+|---|---|
+| `room_entered` | `name`: the room's; told as its screen first runs, before its function |
+| `room_clicked` | `room`, `object` (the object's id); told as the player clicks an object (or chooses it with the keys and acts), before its `on_click` runs, whether it has one or not |
+| `room_left` | `name`; told as the room is left: by the player, by its script (`r.leave`), or by an error |
 
 ## Pages
 
@@ -192,10 +210,10 @@ What a handler may do depends on what it hears:
 
 ### What a handler may ask for
 
-`screen.open`, `talk.open`, `flow.raise`, `play_scene3d`, `sound` and `music` are requests: nothing is done as they
-are called (and none may be made by the main script). Each is queued, in the order asked, and done later:
+`screen.open`, `talk.open`, `flow.raise`, `play_scene3d`, `room_open`, `sound` and `music` are requests: nothing is
+done as they are called (and none may be made by the main script). Each is queued, in the order asked, and done later:
 
-- A screen, a talk, a flow's event or a [3D scene](scenes-3d.md) is opened at the next safe point: when the screen on display takes requests (the
+- A screen, a talk, a flow's event, a [3D scene](scenes-3d.md) or a [room](rooms.md) is opened at the next safe point: when the screen on display takes requests (the
   star chart, the page of a system, or a cockpit that holds no fight and is not in the drive: an empty one, one whose
   ships keep the peace, or one whose fight has ended), and no fight is on (a chart opened over a fight's cockpit takes
   none). It is put over that screen, which waits, as a page does, and comes back when it is left. What is asked while
@@ -219,6 +237,8 @@ are called (and none may be made by the main script). Each is queued, in the ord
   there, or else a colony's).
 - `flow.raise(name)`: the game's flow is told of the `named` event `name`, at the system the ship is at; the screen
   it answers with is opened, and with no answer nothing is.
+- `room_open(name, args)`: the room a script registered as `name`, its function given a copy of `args` (a table of
+  plain values; none: an empty one). A room takes no request itself: what its script asks for waits until it is left.
 - `sound(cue)` and `music(cue)` play at the end of the tick they were asked in, in a fight too. They are only heard:
   nothing the game keeps depends on them, and with the sound off nothing plays. A name the game's `cues.json` does
   not have plays nothing, and the log says so once.

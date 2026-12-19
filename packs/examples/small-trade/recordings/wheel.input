@@ -1,0 +1,39 @@
+starspeed-input 1
+# expect-screen: room.lamp_wheel
+# Small Trade: the talk with Pell at Quay (see talk.input) offers the lamp wheel: after Go on, the third choice ("Try
+# the lamp wheel.") runs the action room:lamp_wheel, which enters the room of the wheel (rooms/lamp_wheel.json and
+# scripts/wheel.lua). The pointer is put on the wheel, which shows its name, and clicked: a token is spent and the
+# reels turn. Then Tab twice goes from the wheel to the door and to the plate of the wheel's rules, framed, and Return
+# reads them. The pointer's places are in the pixels of the picture, 1280 by 720: a place of the room, in units, is
+# twice as far.
+seed 3
+intro 0
+10 down key:return
+11 up key:return
+40 down key:down
+41 up key:down
+60 down key:down
+61 up key:down
+80 down key:return
+81 up key:return
+150 down key:return
+151 up key:return
+200 pointer 358 628
+201 pointer 360 630
+210 down mouse:left
+211 up mouse:left
+260 pointer 648 536
+261 pointer 650 538
+270 down mouse:left
+271 up mouse:left
+300 pointer 638 438
+301 pointer 640 440
+310 down mouse:left
+311 up mouse:left
+500 down key:tab
+501 up key:tab
+510 down key:tab
+511 up key:tab
+520 down key:return
+521 up key:return
+560 end

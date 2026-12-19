@@ -11,7 +11,8 @@
       "remember": true,
       "list": [
         {"text": 0, "target": "wares"},
-        {"text": 1, "target": "hub", "actions": ["trade_special:quay_ledger"]}
+        {"text": 1, "target": "hub", "actions": ["trade_special:quay_ledger"]},
+        {"text": 4, "target": "hub", "actions": ["room:lamp_wheel"]}
       ],
       "choices": [{"target": "hub", "actions": ["trade"]}, {"target": "$end"}]
     },

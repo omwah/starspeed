@@ -109,15 +109,16 @@ TEST(long_ebb_controls, the_hail_is_on_o_and_the_right_shoulder_button_and_that_
     // The game does not move the hail: it has the program's two codes.
     EXPECT_EQ(ebb.codes("flight.hail"), (list{"key:o", "pad:right_shoulder"}));
     EXPECT_EQ(original.codes("flight.hail"), (list{"key:o", "pad:right_shoulder"}));
-    // The button is the trading screen's list switch too, which is another screen, so no clash: those two actions
-    // are the only ones on it, and the one is of the fight, the other of the menus.
+    // The button is the trading screen's list switch and a room's next thing too, which are other
+    // screens, so no clash: those three actions are the only ones on it, and the one is of the
+    // fight, the others of the menus and of the rooms.
     for (const auto& bound : {ebb, original}) {
         std::vector<std::string> on_it;
         for (const auto& [action, codes] : bound.all())
             if (std::find(codes.begin(), codes.end(), "pad:right_shoulder") != codes.end())
                 on_it.push_back(action);
         std::sort(on_it.begin(), on_it.end());
-        EXPECT_EQ(on_it, (std::vector<std::string>{"flight.hail", "trade.category"}));
+        EXPECT_EQ(on_it, (std::vector<std::string>{"flight.hail", "room.next", "trade.category"}));
     }
     EXPECT_EQ(ui::binding_conflicts(ebb, ebb_actions.table()), std::vector<std::string>{});
     EXPECT_TRUE(ui::binding_conflicts(original).empty());
