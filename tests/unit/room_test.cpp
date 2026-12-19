@@ -44,8 +44,7 @@ std::string refusal(const std::string& text) {
     return read ? std::string() : read.error().message;
 }
 
-// ---- a sprite of the tests' own
-// ---------------------------------------------------------------------
+// ---- a sprite of the tests' own -----------------------------------------------------------------
 
 /// A sheet of `n` frames side by side, 8 x 8 each, frame k in colour k + 1, its left half clear in
 /// its top row.
@@ -102,8 +101,7 @@ room::object_record object_of(const std::string& json_text) {
 
 } // namespace
 
-// ---- the set file
-// -------------------------------------------------------------------------------------
+// ---- the set file -------------------------------------------------------------------------------
 
 TEST(room_set, a_set_is_read_with_its_space_backdrop_and_objects) {
     const auto read =
@@ -235,8 +233,7 @@ TEST(room_set, a_damaged_file_is_refused_cut_or_spoilt_anywhere_and_its_ceilings
               std::string::npos);
 }
 
-// ---- the room as it is played
-// ---------------------------------------------------------------------------
+// ---- the room as it is played -------------------------------------------------------------------
 
 TEST(room_director, a_point_finds_the_topmost_object_by_its_area_or_its_sprites_pixels) {
     room::director d(setup_with(wheel_sheet()));
@@ -367,8 +364,7 @@ TEST(room_director, its_own_numbers_follow_its_seed_and_captions_go_at_their_tic
     EXPECT_TRUE(d.captions().empty());
 }
 
-// ---- the example's lamp wheel, through its real screens
-// ----------------------------------------------
+// ---- the example's lamp wheel, through its real screens -----------------------------------------
 
 namespace {
 

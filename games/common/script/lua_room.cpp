@@ -97,8 +97,7 @@ private:
     lua_runtime::random_refusal refusal_;
 };
 
-// ---- a playing
-// ------------------------------------------------------------------------------------
+// ---- a playing -------------------------------------------------------------------------------
 
 class lua_playing final : public room::room_script {
 public:
@@ -144,7 +143,7 @@ public:
         t.blocking = true;
         lua_rawgeti(l, LUA_REGISTRYINDEX, room_.function);
         t.function = luaL_ref(l, LUA_REGISTRYINDEX);
-        t.arguments = {copy_ref(r_), copy_ref(args_)};
+        t.arguments = {copy_ref(l, r_), copy_ref(l, args_)};
         threads_.push_back(std::move(t));
         return run(d);
     }
@@ -242,8 +241,7 @@ public:
 
     std::string error() const override { return error_; }
 
-    // ---- for the calls
-    // --------------------------------------------------------------------------------
+    // ---- for the calls ---------------------------------------------------------------------
 
     /// The thread being run (from 1) waits `ticks`.
     void wait_ticks(std::size_t at, std::int64_t until) {
@@ -266,7 +264,7 @@ public:
         thread t;
         lua_pushvalue(l, index);
         t.function = luaL_ref(l, LUA_REGISTRYINDEX);
-        t.arguments = {copy_ref(r_)};
+        t.arguments = {copy_ref(l, r_)};
         threads_.push_back(std::move(t));
     }
     std::size_t thread_count() const { return threads_.size(); }
@@ -319,9 +317,9 @@ private:
         return index >= 0 && index < d.count() && handled_.contains(d.at(index).record.id);
     }
 
-    /// A fresh reference to what `ref` refers to.
-    int copy_ref(int ref) {
-        lua_State* const l = room_.mod->state();
+    /// A fresh reference to what `ref` refers to (made on `l`: the mod's state, or the thread of
+    /// its being run; they share the registry).
+    static int copy_ref(lua_State* l, int ref) {
         lua_rawgeti(l, LUA_REGISTRYINDEX, ref);
         return luaL_ref(l, LUA_REGISTRYINDEX);
     }
@@ -487,8 +485,7 @@ private:
     std::shared_ptr<lua_rooms> state_;
 };
 
-// ---- the calls of `r` and of the objects' handles
-// ------------------------------------------------------
+// ---- the calls of `r` and of the objects' handles -----------------------------------------------
 
 /// The technical ceiling of a room's threads at once.
 constexpr std::size_t most_threads = 4096;

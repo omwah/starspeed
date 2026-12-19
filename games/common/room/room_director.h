@@ -65,8 +65,7 @@ public:
     /// objects, or why not.
     core::result<int> add(const object_record& record);
 
-    // ---- the objects
-    // --------------------------------------------------------------------------------
+    // ---- the objects ----------------------------------------------------------------------------
     struct object {
         object_record record;
         std::shared_ptr<const animation::sprite_sheet> sheet;
@@ -104,8 +103,7 @@ public:
     /// bounds from left to right, then from top to bottom, then as made.
     std::vector<int> key_order() const;
 
-    // ---- time
-    // ---------------------------------------------------------------------------------------
+    // ---- time -----------------------------------------------------------------------------------
     std::int64_t tick() const { return tick_; }
     /// One tick: each object's sprite plays on (a state whose tag ends goes to its `next`), the
     /// captions whose time is up go, and the tick is counted.
@@ -115,24 +113,21 @@ public:
     /// The room's own random number below `below` (1 to 32767).
     int random(int below);
 
-    // ---- captions
-    // -----------------------------------------------------------------------------------
+    // ---- captions -------------------------------------------------------------------------------
     /// Puts words up; answers their number. Why not, past the ceiling.
     core::result<int> add_caption(caption words);
     void clear_caption(int id);
     void clear_captions();
     const std::vector<caption>& captions() const { return captions_; }
 
-    // ---- sounds
-    // -------------------------------------------------------------------------------------
+    // ---- sounds ---------------------------------------------------------------------------------
     /// Starts a sound (its number), stops one, or plays a tune.
     core::result<int> sound(std::string cue);
     void stop_sound(int handle, std::int64_t fade_ticks);
     void music(std::string cue);
     std::vector<sound_order> take_sounds();
 
-    // ---- leaving
-    // ------------------------------------------------------------------------------------
+    // ---- leaving --------------------------------------------------------------------------------
     /// The script asks to leave the room (it is left at the end of the tick).
     void leave() { leaving_ = true; }
     bool leaving() const { return leaving_; }

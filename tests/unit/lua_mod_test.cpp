@@ -3708,8 +3708,7 @@ TEST_F(lua_mods, a_scene_refuses_words_and_choices_that_cannot_be_and_waits_for_
     EXPECT_TRUE(loader_->mod("m")->active());
 }
 
-// ---- rooms
-// -----------------------------------------------------------------------------------------------
+// ---- rooms --------------------------------------------------------------------------------------
 
 namespace {
 
