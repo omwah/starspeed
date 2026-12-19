@@ -1288,7 +1288,7 @@ TEST(scene3d_effects, a_blast_shows_a_fights_blast_models_frame_by_frame_and_goe
             if (w.bodies[static_cast<std::size_t>(i)].state() == 0x8000)
                 at = i;
         ASSERT_GE(at, 0);
-        for (int frame = 0; w.bodies[static_cast<std::size_t>(at)].timer > 0; ++frame) {
+        while (w.bodies[static_cast<std::size_t>(at)].timer > 0) {
             fight.push_back(w.next_explosion_model(at));
             --w.bodies[static_cast<std::size_t>(at)].timer;
         }
