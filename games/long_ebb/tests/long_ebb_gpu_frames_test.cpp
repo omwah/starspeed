@@ -677,6 +677,58 @@ TEST_F(long_ebb_gpu_frames,
     EXPECT_TRUE(c.log.differences.empty()) << c.differences();
 }
 
+TEST_F(long_ebb_gpu_frames, small_trades_captain_walks_on_the_gpu_as_in_software) {
+    // (The recording of the captain's walks to the tick the room has been entered; then a click on
+    // the floor at the left walks the captain round the wheel's foot, drawn at its scale, which
+    // shrinks going back, over the wheel, then a click on the wheel walks the captain back to its
+    // lever and pulls it: the pictures made on the GPU, held to the software executor's.)
+    checked_run c("gpu_frames_captain", examples + "small-trade");
+    check_on_gpu(c);
+    std::optional<games::headless_run> walk;
+    auto* const room = play_to_the_lamp_wheel(c, walk, 305, "walk.input");
+    ASSERT_NE(room, nullptr) << "the recording enters the room";
+    const auto& d = room->room();
+    const int captain = d.find("captain");
+    ASSERT_GE(captain, 0);
+    const auto click_at = [&](int x, int y) {
+        walk->feed({input::input_event::kind::pointer, {}, false, x - 2, y - 2});
+        ASSERT_TRUE(walk->tick());
+        walk->feed({input::input_event::kind::pointer, {}, false, x, y});
+        ASSERT_TRUE(walk->tick());
+        walk->feed(key("mouse:left", true));
+        walk->feed(key("mouse:left", false));
+    };
+    click_at(400, 588);
+    std::vector<content::image> made;
+    keep_made = &made;
+    std::set<std::string> tags;
+    std::set<int> scales;
+    for (int tick = 0; tick < 420; ++tick) {
+        if (tick == 180) {
+            keep_made = nullptr;
+            click_at(650, 538);
+            keep_made = &made;
+        }
+        ASSERT_TRUE(walk->tick());
+        if (tick % 6 != 0)
+            continue;
+        tags.insert(std::string(d.at(captain).figure->tag()));
+        scales.insert(d.scale_of(captain));
+        made.clear();
+        c.run.session->draw();
+        ASSERT_EQ(made.size(), 1u) << g->error;
+    }
+    keep_made = nullptr;
+    EXPECT_TRUE(tags.contains("walk_w"));
+    EXPECT_TRUE(tags.contains("walk_e"));
+    EXPECT_TRUE(tags.contains("stand_w"));
+    EXPECT_GE(scales.size(), 3u) << "drawn smaller going back";
+    EXPECT_EQ(d.at(d.find("wheel")).state, "spin") << "pulled as the captain arrived";
+    EXPECT_GT(tally.pictures, 60);
+    EXPECT_TRUE(tally.trouble.empty()) << tally.told();
+    EXPECT_TRUE(c.log.differences.empty()) << c.differences();
+}
+
 TEST_F(long_ebb_gpu_frames, small_trades_lamp_wheel_comes_out_on_the_gpu_as_in_software) {
     // (The recording of the way into the room of the lamp wheel, the pointer over the wheel; then
     // a click pulls it: its pictures, the reels turning, stopping, the lights and idle again, the

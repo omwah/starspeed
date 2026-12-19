@@ -11,6 +11,7 @@
 #include <lua.h>
 #include <optional>
 #include <set>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -127,13 +128,14 @@ public:
         bool started = false, over = false;
         int function = LUA_NOREF;   ///< (until started)
         std::vector<int> arguments; ///< (until started)
-        enum class wait { none, ticks, tag, line, choice, talk } waits = wait::none;
+        enum class wait { none, ticks, tag, line, choice, talk, walk } waits = wait::none;
         std::int64_t until = 0; ///< ticks: the tick it goes on at
         int object = -1;        ///< tag: the object whose tag it waits to end
         std::uint64_t ends = 0; ///< and how often the tag had ended when it began to wait
         std::int64_t line = 0;  ///< line: the words it waits to go
         int choice = 0;         ///< choice: the serial of the choice it waits on
         std::uint64_t talk = 0; ///< talk: the serial of the talk it waits to end
+        std::int64_t walk = 0;  ///< walk: the walk it waits to end
     };
 
     lua_playing(std::shared_ptr<lua_rooms> state, std::string name, registered room,
@@ -294,6 +296,11 @@ public:
         t.waits = thread::wait::talk;
         t.talk = serial;
     }
+    void wait_walk(std::size_t at, std::int64_t walk) {
+        auto& t = threads_[at - 1];
+        t.waits = thread::wait::walk;
+        t.walk = walk;
+    }
     /// Whether the thread being run (from 1) blocks.
     bool blocks(std::size_t at) const { return at >= 1 && threads_[at - 1].blocking; }
     /// The thread being run waits for nothing more (it is left where it is: the room is left).
@@ -397,6 +404,8 @@ private:
             return !d.choice() || d.choice()->serial != t.choice;
         case thread::wait::talk:
             return d.talk_over(t.talk);
+        case thread::wait::walk:
+            return !d.walk_up(t.walk);
         }
         return false;
     }
@@ -434,6 +443,11 @@ private:
                 lua_pushinteger(l, *answer);
             else
                 lua_pushnil(l);
+            given = 1;
+            break;
+        case thread::wait::walk:
+            lua_pushboolean(
+                l, d.take_walk_end(threads_[at].walk) == room::walk_end::arrived ? 1 : 0);
             given = 1;
             break;
         default:
@@ -700,6 +714,109 @@ void give_calls(const std::shared_ptr<lua_rooms>& state, lua_mod& mod) {
             lua_pushnil(l);
         return 1;
     });
+    // An actor's calls (an object that is no actor raises an error naming the call).
+    const auto actor_at = [object_at](lua_State* l, int index, const char* call) {
+        const auto [d, slot] = object_at(l, index, call);
+        if (!d->is_actor(slot))
+            luaL_error(l, "%s: the object \"%s\" is no actor", call,
+                       d->at(slot).record.id.c_str());
+        return std::pair{d, slot};
+    };
+    // A place a call is given at `index`: two whole numbers (taking two places), or an object's
+    // handle or id (its `walk_to` where `walking` and it has one, else its place). Answers the
+    // place and how many arguments it took.
+    const auto place_at = [object_at, room_now](lua_State* l, int index, const char* call,
+                                                bool walking) {
+        auto& now = room_now(l, call);
+        if (lua_isinteger(l, index)) {
+            const lua_Integer x = lua_tointeger(l, index);
+            if (!lua_isinteger(l, index + 1))
+                luaL_error(l, "%s: a place is two whole numbers (x, y)", call);
+            const lua_Integer y = lua_tointeger(l, index + 1);
+            if (x < -room::ceilings::place || x > room::ceilings::place ||
+                y < -room::ceilings::place || y > room::ceilings::place)
+                luaL_error(l, "%s: a place is two whole numbers from %d to %d", call,
+                           -room::ceilings::place, room::ceilings::place);
+            return std::tuple{static_cast<int>(x), static_cast<int>(y), 2};
+        }
+        int slot = -1;
+        if (lua_type(l, index) == LUA_TSTRING) {
+            slot = now.room->find(lua_tostring(l, index));
+            if (slot < 0)
+                luaL_error(l, "%s: the room has no object \"%s\"", call, lua_tostring(l, index));
+        } else if (lua_istable(l, index)) {
+            slot = object_at(l, index, call).second;
+        } else {
+            luaL_error(l, "%s: give a place (x, y), or an object's handle or id", call);
+        }
+        const auto& r = now.room->at(slot).record;
+        if (walking && r.walk_to)
+            return std::tuple{r.walk_to->first, r.walk_to->second, 1};
+        if (!walking) {
+            // (Toward the middle of its area, where it has one.)
+            if (const auto b = now.room->bounds(slot))
+                return std::tuple{b->x + b->w / 2, b->y + b->h / 2, 1};
+        }
+        return std::tuple{r.x, r.y, 1};
+    };
+    method("walk_to", [actor_at, place_at, room_now, may_wait](lua_State* l) {
+        constexpr const char* call = "a:walk_to";
+        const auto [d, slot] = actor_at(l, 1, call);
+        const auto [x, y, took] = place_at(l, 2, call, true);
+        bool wait = true;
+        const int options = 2 + took;
+        if (!lua_isnoneornil(l, options)) {
+            luaL_checktype(l, options, LUA_TTABLE);
+            only_keys(l, options, {"wait"}, call);
+            wait = flag_field(l, options, "wait", call).value_or(true);
+        }
+        auto& now = room_now(l, call);
+        if (wait)
+            may_wait(now, l, call);
+        auto walk = d->walk(slot, x, y, wait);
+        if (!walk)
+            return luaL_error(l, "%s: %s", call, walk.error().message.c_str());
+        if (!wait)
+            return 0;
+        now.playing->wait_walk(now.thread, *walk);
+        return lua_mod::yield(l, 0);
+    });
+    method("stop", [actor_at](lua_State* l) {
+        const auto [d, slot] = actor_at(l, 1, "a:stop");
+        d->stop(slot);
+        return 0;
+    });
+    method("moving", [actor_at](lua_State* l) {
+        const auto [d, slot] = actor_at(l, 1, "a:moving");
+        lua_pushboolean(l, d->moving(slot) ? 1 : 0);
+        return 1;
+    });
+    method("face", [actor_at, place_at](lua_State* l) {
+        constexpr const char* call = "a:face";
+        const auto [d, slot] = actor_at(l, 1, call);
+        if (lua_type(l, 2) == LUA_TSTRING) {
+            if (const auto way = room::facing_of(lua_tostring(l, 2)); way) {
+                d->face(slot, *way);
+                return 0;
+            }
+            // (Else the id of an object to face.)
+            if (d->find(lua_tostring(l, 2)) < 0)
+                return luaL_error(l,
+                                  "%s: \"%s\" is neither a way (s, sw, w, nw, n, ne, e, se) nor "
+                                  "an object of the room",
+                                  call, lua_tostring(l, 2));
+        }
+        const auto [x, y, took] = place_at(l, 2, call, false);
+        static_cast<void>(took);
+        d->face_toward(slot, x, y);
+        return 0;
+    });
+    method("facing", [actor_at](lua_State* l) {
+        const auto [d, slot] = actor_at(l, 1, "a:facing");
+        const auto name = room::facing_name(d->at(slot).faces);
+        lua_pushlstring(l, name.data(), name.size());
+        return 1;
+    });
     lua_setfield(l, -2, "__index");
     calls.object = luaL_ref(l, LUA_REGISTRYINDEX);
 
@@ -734,6 +851,42 @@ void give_calls(const std::shared_ptr<lua_rooms>& state, lua_mod& mod) {
         if (!made)
             return luaL_error(l, "%s: %s", call, made.error().message.c_str());
         now.playing->push_handle(l, *made, d);
+        return 1;
+    });
+    fn("actor", [room_now](lua_State* l) {
+        constexpr const char* call = "r.actor";
+        auto& now = room_now(l, call);
+        auto& d = *now.room;
+        if (lua_type(l, 1) == LUA_TSTRING) {
+            const char* const id = lua_tostring(l, 1);
+            const int slot = d.find(id);
+            if (slot < 0 || !d.is_actor(slot))
+                return luaL_error(l, "%s: the room has no actor \"%s\"", call, id);
+            now.playing->push_handle(l, slot, d);
+            return 1;
+        }
+        if (lua_type(l, 1) != LUA_TTABLE)
+            return luaL_error(l,
+                              "%s: give an actor's id, or a table of an actor's keys to make one "
+                              "(and not r:actor: r.actor)",
+                              call);
+        const auto given = json_at(l, 1, call);
+        const auto record = room::read_actor(given, call, "the actor");
+        if (!record)
+            return luaL_error(l, "%s", record.error().message.c_str());
+        const auto made = d.add(*record);
+        if (!made)
+            return luaL_error(l, "%s: %s", call, made.error().message.c_str());
+        now.playing->push_handle(l, *made, d);
+        return 1;
+    });
+    fn("player", [room_now](lua_State* l) {
+        auto& now = room_now(l, "r.player");
+        const int slot = now.room->player();
+        if (slot < 0)
+            lua_pushnil(l);
+        else
+            now.playing->push_handle(l, slot, *now.room);
         return 1;
     });
     fn("wait", [room_now, may_wait](lua_State* l) {
@@ -975,8 +1128,11 @@ void give_calls(const std::shared_ptr<lua_rooms>& state, lua_mod& mod) {
                 luaL_error(l, "%s: 'tag': the object has no sprite with a tag \"%s\"", call,
                            said.tag.c_str());
         } else if (tag == LUA_TNIL) {
-            if (said.object >= 0 && d.at(said.object).figure &&
-                d.at(said.object).figure->sheet().tag_index("talk") >= 0)
+            // (An actor talks the way it faces: its costume's talk_<way>.)
+            if (said.object >= 0 && d.is_actor(said.object))
+                said.tag = d.costume_tag(said.object, "talk");
+            else if (said.object >= 0 && d.at(said.object).figure &&
+                     d.at(said.object).figure->sheet().tag_index("talk") >= 0)
                 said.tag = "talk";
         } else if (tag != LUA_TBOOLEAN || lua_toboolean(l, -1)) {
             luaL_error(l, "%s: 'tag' must be a tag of the object's sprite, or false for none",

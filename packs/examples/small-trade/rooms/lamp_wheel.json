@@ -1,5 +1,5 @@
 {
-  "format": 1,
+  "format": 2,
   "space": [640, 360],
   "backdrop": "lamp_hall",
   "seed": 7,
@@ -7,12 +7,22 @@
     {"id": "door", "name": "The door to the quay", "area": {"box": [36, 92, 104, 190]}},
     {"id": "rules", "name": "The wheel's rules", "area": {"box": [186, 106, 98, 58]}},
     {"id": "wheel", "name": "The lamp wheel", "sprite": "lamp_wheel", "at": [320, 296],
+     "walk_to": [404, 312], "facing": "w",
      "states": {
        "idle": {"tag": "idle"},
        "spin": {"tag": "spin"},
        "win": {"tag": "win", "next": "idle"},
        "lose": {"tag": "lose", "next": "idle"}
      },
-     "state": "idle"}
+     "state": "idle"},
+    {"id": "window", "name": "The window on the night", "area": {"box": [470, 80, 134, 104]},
+     "walk_to": [537, 294], "facing": "n"}
+  ],
+  "walkable": [
+    {"outline": [[16, 290], [254, 290], [254, 306], [386, 306], [386, 290], [624, 290], [636, 354], [4, 354]]}
+  ],
+  "scale": {"far": [290, 92], "near": [354, 108]},
+  "actors": [
+    {"id": "captain", "costume": "captain", "at": [404, 312], "facing": "w", "speed": 100, "player": true}
   ]
 }

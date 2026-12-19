@@ -169,8 +169,9 @@ play_to_the_wardens_talk(checked_run& c, std::optional<games::headless_run>& wal
 /// here); the room on top, or null if it is not.
 inline games::room::screen* play_to_the_lamp_wheel(checked_run& c,
                                                    std::optional<games::headless_run>& walk,
-                                                   std::uint64_t until) {
-    const auto file = std::filesystem::path(examples) / "small-trade/recordings/wheel.input";
+                                                   std::uint64_t until,
+                                                   const char* played = "wheel.input") {
+    const auto file = std::filesystem::path(examples) / "small-trade/recordings" / played;
     auto recording = input::parse_recording(file_text(file), file.string());
     EXPECT_TRUE(recording) << recording.error().message;
     if (!recording)

@@ -2,7 +2,9 @@
 #include "games/common/room/room_director.h"
 
 #include <algorithm>
+#include <initializer_list>
 #include <limits>
+#include <tuple>
 
 namespace starspeed::games::room {
 
@@ -37,9 +39,13 @@ director::director(room_setup setup)
     : setup_(std::move(setup)), rng_(static_cast<std::uint32_t>(setup_.seed)) {}
 
 core::result<void> director::take_set(const room_set& set) {
-    for (const auto& one : set.objects)
-        if (auto made = add(one); !made)
-            return std::unexpected(made.error());
+    walks_ = set.walks;
+    walk_behinds_ = set.walk_behinds;
+    scale_ = set.scale;
+    for (const auto& list : {&set.objects, &set.actors})
+        for (const auto& one : *list)
+            if (auto made = add(one); !made)
+                return std::unexpected(made.error());
     return {};
 }
 
@@ -70,12 +76,44 @@ core::result<int> director::add(const object_record& record) {
                                       " has no tag " + in_quotes(state.tag));
         made.figure.emplace(made.sheet);
     }
+    if (record.actor) {
+        if (!made.sheet)
+            return core::fail(core::errc::invalid,
+                              "the actor " + in_quotes(record.id) + " needs a costume");
+        if (const auto missing = costume_fault(*made.sheet); !missing.empty())
+            return core::fail(core::errc::invalid, "the actor " + in_quotes(record.id) +
+                                                       ": its costume " +
+                                                       in_quotes(record.sprite) + " " + missing);
+        if (player() >= 0 && record.actor->player)
+            return core::fail(core::errc::invalid,
+                              "the actor " + in_quotes(record.id) +
+                                  " is the player's, and the room has a player's actor already");
+        made.faces = record.actor->faces;
+        made.eight = std::ranges::all_of(
+            std::initializer_list<std::string_view>{"walk_se", "walk_sw", "walk_ne", "walk_nw"},
+            [&](std::string_view tag) { return made.sheet->tag_index(tag) >= 0; });
+        made.fx = static_cast<std::int64_t>(record.x) * 256;
+        made.fy = static_cast<std::int64_t>(record.y) * 256;
+    }
     made.state = record.state;
     objects_.push_back(std::move(made));
     const int index = count() - 1;
     if (!record.state.empty())
         static_cast<void>(set_state(index, record.state));
+    if (record.actor && room_for_events())
+        pose(index);
     return index;
+}
+
+std::string costume_fault(const animation::sprite_sheet& sheet) {
+    std::string missing;
+    for (const auto tag : costume_needs)
+        if (sheet.tag_index(tag) < 0)
+            missing += (missing.empty() ? "" : ", ") + std::string(tag);
+    return missing.empty() ? std::string()
+                           : "has not the tags " + missing +
+                                 " (an actor stands and walks each of the four straight ways; "
+                                 "mirror_as makes one from another)";
 }
 
 int director::find(std::string_view id) const {
@@ -87,6 +125,11 @@ int director::find(std::string_view id) const {
 
 core::result<void> director::set_state(int index, std::string_view state) {
     auto& o = objects_[static_cast<std::size_t>(index)];
+    if (o.record.actor)
+        return core::fail(core::errc::invalid,
+                          "the actor " + in_quotes(o.record.id) +
+                              " has no states: it stands, walks and talks the way it faces "
+                              "(a:play plays a tag of its costume)");
     const auto found = o.record.states.find(state);
     if (found == o.record.states.end())
         return core::fail(core::errc::invalid, "the object " + in_quotes(o.record.id) +
@@ -121,9 +164,15 @@ void director::show(int index, bool shown) {
 }
 
 void director::place(int index, int x, int y) {
-    auto& r = objects_[static_cast<std::size_t>(index)].record;
-    r.x = x;
-    r.y = y;
+    auto& o = objects_[static_cast<std::size_t>(index)];
+    if (o.record.actor) {
+        if (o.walk != 0)
+            end_walk(index, walk_end::stopped);
+        o.fx = static_cast<std::int64_t>(x) * 256;
+        o.fy = static_cast<std::int64_t>(y) * 256;
+    }
+    o.record.x = x;
+    o.record.y = y;
 }
 
 void director::rename(int index, std::optional<std::string> name) {
@@ -139,11 +188,52 @@ std::vector<int> director::draw_order() const {
         const auto& ob = objects_[static_cast<std::size_t>(b)];
         if (oa.record.layer != ob.record.layer)
             return oa.record.layer < ob.record.layer;
-        if (oa.record.y != ob.record.y)
-            return oa.record.y < ob.record.y;
+        const int ya = oa.record.baseline.value_or(oa.record.y);
+        const int yb = ob.record.baseline.value_or(ob.record.y);
+        if (ya != yb)
+            return ya < yb;
         return oa.order < ob.order;
     });
     return out;
+}
+
+std::vector<drawn> director::draw_list() const {
+    const auto objects = draw_order();
+    if (walk_behinds_.empty()) {
+        std::vector<drawn> out;
+        out.reserve(objects.size());
+        for (const int i : objects)
+            out.push_back({i, -1});
+        return out;
+    }
+    struct keyed {
+        int layer, y, kind, order;
+        drawn what;
+    };
+    std::vector<keyed> all;
+    for (const int i : objects) {
+        const auto& r = objects_[static_cast<std::size_t>(i)].record;
+        all.push_back({r.layer, r.baseline.value_or(r.y), 0,
+                       objects_[static_cast<std::size_t>(i)].order, {i, -1}});
+    }
+    for (std::size_t k = 0; k < walk_behinds_.size(); ++k)
+        all.push_back({0, walk_behinds_[k].baseline, 1, static_cast<int>(k),
+                       {-1, static_cast<int>(k)}});
+    std::ranges::stable_sort(all, [](const keyed& a, const keyed& b) {
+        return std::tie(a.layer, a.y, a.kind, a.order) < std::tie(b.layer, b.y, b.kind, b.order);
+    });
+    std::vector<drawn> out;
+    out.reserve(all.size());
+    for (const auto& k : all)
+        out.push_back(k.what);
+    return out;
+}
+
+int director::scale_of(int index) const {
+    const auto& o = objects_[static_cast<std::size_t>(index)];
+    if (!o.record.actor || !o.record.actor->scaled || !scale_)
+        return 100;
+    return scale_->at(o.record.y);
 }
 
 bool director::pointable(int index) const {
@@ -156,8 +246,24 @@ bool director::hits(int index, int x, int y) const {
     const auto& o = objects_[static_cast<std::size_t>(index)];
     const auto& a = o.record.area;
     switch (a.what) {
-    case area_record::kind::sprite:
-        return o.figure && o.figure->hits(x - o.record.x, y - o.record.y);
+    case area_record::kind::sprite: {
+        if (!o.figure)
+            return false;
+        const int percent = scale_of(index);
+        if (percent == 100)
+            return o.figure->hits(x - o.record.x, y - o.record.y);
+        // (A scaled actor: inside its frame as drawn, and on the pixel of its frame that place
+        // comes from, rounded down.)
+        const auto b = bounds(index);
+        if (!b || x < b->x || y < b->y || x >= b->x + b->w || y >= b->y + b->h)
+            return false;
+        const auto unscale = [percent](long long v) {
+            const long long n = v * 100;
+            return static_cast<int>(n >= 0 ? n / percent : -((-n + percent - 1) / percent));
+        };
+        return o.figure->hits(unscale(static_cast<long long>(x) - o.record.x),
+                              unscale(static_cast<long long>(y) - o.record.y));
+    }
     case area_record::kind::box: {
         const long long left = static_cast<long long>(o.record.x) + a.x;
         const long long top = static_cast<long long>(o.record.y) + a.y;
@@ -181,10 +287,22 @@ std::optional<render::rect> director::bounds(int index) const {
     const auto& o = objects_[static_cast<std::size_t>(index)];
     const auto& a = o.record.area;
     switch (a.what) {
-    case area_record::kind::sprite:
+    case area_record::kind::sprite: {
         if (!o.figure)
             return std::nullopt;
-        return o.figure->bounds(o.record.x, o.record.y);
+        const int percent = scale_of(index);
+        if (percent == 100)
+            return o.figure->bounds(o.record.x, o.record.y);
+        // (As it is drawn: from where its top left corner scales to where its bottom right does.)
+        const auto b = o.figure->bounds(0, 0);
+        if (!b)
+            return std::nullopt;
+        const screens::sprite_scale scale{percent, 100};
+        const int left = scale.of(b->x), top = scale.of(b->y);
+        return render::rect{o.record.x + left, o.record.y + top,
+                            std::max(1, scale.of(b->x + b->w) - left),
+                            std::max(1, scale.of(b->y + b->h) - top)};
+    }
     case area_record::kind::box:
         return render::rect{o.record.x + a.x, o.record.y + a.y, a.w, a.h};
     case area_record::kind::poly: {
@@ -234,6 +352,7 @@ std::vector<int> director::key_order() const {
 }
 
 void director::step() {
+    walk_on();
     for (int i = 0; i < count(); ++i) {
         auto& o = objects_[static_cast<std::size_t>(i)];
         if (!o.figure)
@@ -332,6 +451,13 @@ void director::end_line(std::size_t at, bool skipped) {
 void director::stop_talking(int index) {
     auto& o = objects_[static_cast<std::size_t>(index)];
     o.talk_line = 0;
+    if (o.record.actor) {
+        // (An actor stands or walks again the way it faces; where too many names have fired in
+        // this tick already, it is left as it is.)
+        if (o.figure && o.figure->tag() == o.talk_tag && room_for_events())
+            pose(index);
+        return;
+    }
     if (!o.figure || o.figure->tag() != o.talk_tag)
         return;
     // (Back to its state's tag, from its start; where too many names have fired in this tick
@@ -382,8 +508,10 @@ bool director::skip_lines() {
 std::pair<int, int> director::speaker_place(int index) const {
     const auto& o = objects_[static_cast<std::size_t>(index)];
     if (o.figure)
-        if (const auto head = o.figure->point("head", o.record.x, o.record.y))
-            return *head;
+        if (const auto head = o.figure->point("head", 0, 0)) {
+            const screens::sprite_scale scale{scale_of(index), 100};
+            return {o.record.x + scale.of(head->first), o.record.y + scale.of(head->second)};
+        }
     if (const auto b = bounds(index))
         return {b->x + b->w / 2, b->y};
     return {o.record.x, o.record.y};
@@ -562,6 +690,220 @@ core::result<void> director::music(std::string cue) {
 
 std::vector<sound_order> director::take_sounds() {
     return std::exchange(sound_orders_, {});
+}
+
+// ---- actors and walking
+// ----------------------------------------------------------------------------
+
+facing facing_toward(std::int64_t dx, std::int64_t dy, bool eight, facing now) {
+    if (dx == 0 && dy == 0)
+        return now;
+    const std::int64_t ax = dx < 0 ? -dx : dx, ay = dy < 0 ? -dy : dy;
+    const facing across = dx > 0 ? facing::e : facing::w;
+    const facing down = dy > 0 ? facing::s : facing::n;
+    if (!eight)
+        return ax >= ay ? across : down;
+    // (Within 22.5 degrees of a straight way: tan 22.5 is 0.414..., taken as 414 / 1000.)
+    if (ay * 1000 <= ax * 414)
+        return across;
+    if (ax * 1000 <= ay * 414)
+        return down;
+    if (dy > 0)
+        return dx > 0 ? facing::se : facing::sw;
+    return dx > 0 ? facing::ne : facing::nw;
+}
+
+int director::player() const {
+    for (int i = 0; i < count(); ++i)
+        if (const auto& a = objects_[static_cast<std::size_t>(i)].record.actor; a && a->player)
+            return i;
+    return -1;
+}
+
+std::string director::costume_tag(int index, std::string_view action) const {
+    const auto& o = objects_[static_cast<std::size_t>(index)];
+    if (!o.sheet)
+        return {};
+    const auto tag = [&](facing f) {
+        return std::string(action) + "_" + std::string(facing_name(f));
+    };
+    const auto has = [&](const std::string& t) { return o.sheet->tag_index(t) >= 0; };
+    if (const auto exact = tag(o.faces); has(exact))
+        return exact;
+    facing across = o.faces, down = o.faces;
+    switch (o.faces) {
+    case facing::se:
+        across = facing::e, down = facing::s;
+        break;
+    case facing::sw:
+        across = facing::w, down = facing::s;
+        break;
+    case facing::ne:
+        across = facing::e, down = facing::n;
+        break;
+    case facing::nw:
+        across = facing::w, down = facing::n;
+        break;
+    default:
+        return {};
+    }
+    for (const auto f : {across, down})
+        if (const auto t = tag(f); has(t))
+            return t;
+    return {};
+}
+
+void director::pose(int index) {
+    auto& o = objects_[static_cast<std::size_t>(index)];
+    if (!o.record.actor || !o.figure)
+        return;
+    std::string want;
+    if (o.talk_line != 0) {
+        want = costume_tag(index, "talk");
+        if (!want.empty())
+            o.talk_tag = want;
+    }
+    if (want.empty())
+        want = costume_tag(index, o.walk != 0 ? "walk" : "stand");
+    if (want.empty() || o.figure->tag() == want)
+        return;
+    show(index, want);
+}
+
+void director::face(int index, facing way) {
+    auto& o = objects_[static_cast<std::size_t>(index)];
+    if (!o.record.actor || o.faces == way)
+        return;
+    o.faces = way;
+    if (room_for_events())
+        pose(index);
+}
+
+void director::face_toward(int index, int x, int y) {
+    const auto& o = objects_[static_cast<std::size_t>(index)];
+    if (!o.record.actor)
+        return;
+    face(index, facing_toward(static_cast<std::int64_t>(x) * 256 - o.fx,
+                              static_cast<std::int64_t>(y) * 256 - o.fy, o.eight, o.faces));
+}
+
+core::result<std::int64_t> director::walk(int index, int x, int y, bool waited) {
+    auto& o = objects_[static_cast<std::size_t>(index)];
+    if (!o.record.actor)
+        return core::fail(core::errc::invalid,
+                          "the object " + in_quotes(o.record.id) + " is no actor: it does not walk");
+    if (!walks_ || walks_->empty())
+        return core::fail(core::errc::invalid,
+                          "the room has no walkable areas to walk in (its set file's 'walkable')");
+    if (paths_tick_ != tick_) {
+        paths_tick_ = tick_;
+        paths_found_ = 0;
+    }
+    if (paths_found_ >= walk_ceilings::paths)
+        return core::fail(core::errc::invalid,
+                          "more than " + std::to_string(walk_ceilings::paths) +
+                              " walks asked for in one tick (a technical ceiling)");
+    ++paths_found_;
+    if (o.walk != 0)
+        end_walk(index, walk_end::stopped);
+    auto way = walks_->find({o.record.x, o.record.y}, {x, y});
+    const std::int64_t id = next_walk_++;
+    if (waited)
+        waited_walks_.insert(id);
+    o.walk = id;
+    o.walk_reaches = way.reaches;
+    o.path = std::move(way.points);
+    o.leg = 0;
+    // (Where it stands already, it has arrived at once.)
+    while (o.leg < o.path.size() &&
+           static_cast<std::int64_t>(o.path[o.leg].first) * 256 == o.fx &&
+           static_cast<std::int64_t>(o.path[o.leg].second) * 256 == o.fy)
+        ++o.leg;
+    if (o.leg >= o.path.size()) {
+        end_walk(index, o.walk_reaches ? walk_end::arrived : walk_end::short_of);
+        return id;
+    }
+    const auto& next = o.path[o.leg];
+    o.faces = facing_toward(static_cast<std::int64_t>(next.first) * 256 - o.fx,
+                            static_cast<std::int64_t>(next.second) * 256 - o.fy, o.eight, o.faces);
+    if (room_for_events())
+        pose(index);
+    return id;
+}
+
+void director::stop(int index) {
+    if (objects_[static_cast<std::size_t>(index)].walk != 0)
+        end_walk(index, walk_end::stopped);
+}
+
+void director::end_walk(int index, walk_end how) {
+    auto& o = objects_[static_cast<std::size_t>(index)];
+    const std::int64_t id = std::exchange(o.walk, 0);
+    o.path.clear();
+    o.leg = 0;
+    if (waited_walks_.erase(id) != 0)
+        walk_ends_[id] = how;
+    if (room_for_events())
+        pose(index);
+}
+
+bool director::walk_up(std::int64_t id) const {
+    return id != 0 && std::ranges::any_of(objects_, [id](const object& o) { return o.walk == id; });
+}
+
+std::optional<walk_end> director::take_walk_end(std::int64_t id) {
+    const auto at = walk_ends_.find(id);
+    if (at == walk_ends_.end())
+        return std::nullopt;
+    const auto how = at->second;
+    walk_ends_.erase(at);
+    return how;
+}
+
+void director::walk_on() {
+    for (int i = 0; i < count(); ++i) {
+        auto& o = objects_[static_cast<std::size_t>(i)];
+        if (o.walk == 0)
+            continue;
+        // (Its step: its speed in 256ths of a unit a tick, rounded down, at its scale where it
+        // walks slower or faster with it; one 256th at the least.)
+        const auto& a = *o.record.actor;
+        std::int64_t budget = static_cast<std::int64_t>(a.speed) * 256 / 70;
+        if (a.scale_speed)
+            budget = budget * scale_of(i) / 100;
+        budget = std::max<std::int64_t>(budget, 1);
+        const facing before = o.faces;
+        while (budget > 0 && o.leg < o.path.size()) {
+            const std::int64_t tx = static_cast<std::int64_t>(o.path[o.leg].first) * 256;
+            const std::int64_t ty = static_cast<std::int64_t>(o.path[o.leg].second) * 256;
+            const std::int64_t dx = tx - o.fx, dy = ty - o.fy;
+            const auto length = static_cast<std::int64_t>(
+                whole_root(static_cast<std::uint64_t>(dx * dx + dy * dy)));
+            if (length <= budget) {
+                o.fx = tx, o.fy = ty;
+                budget -= length;
+                ++o.leg;
+                if (o.leg < o.path.size()) {
+                    const auto& next = o.path[o.leg];
+                    o.faces = facing_toward(static_cast<std::int64_t>(next.first) * 256 - o.fx,
+                                            static_cast<std::int64_t>(next.second) * 256 - o.fy,
+                                            o.eight, o.faces);
+                }
+            } else {
+                // (Along the line to the point, cut toward zero: the same on every machine.)
+                o.fx += dx * budget / length;
+                o.fy += dy * budget / length;
+                budget = 0;
+            }
+        }
+        // (Its place in whole units: the nearest, a half rounded up.)
+        o.record.x = static_cast<int>((o.fx + 128) >> 8);
+        o.record.y = static_cast<int>((o.fy + 128) >> 8);
+        if (o.leg >= o.path.size())
+            end_walk(i, o.walk_reaches ? walk_end::arrived : walk_end::short_of);
+        else if (o.faces != before && room_for_events())
+            pose(i);
+    }
 }
 
 } // namespace starspeed::games::room

@@ -16,6 +16,7 @@ It shows one of each part a pack can give:
 | Conversations that open trade and a special table | `dialog/`, `words/`, `scenes/2d/`, `layouts/talk.json`, `talk_prices.json` |
 | Ending with words | `layouts/ending.json`, `scenes/2d/ending.json`, `pictures/ending.png` |
 | A room with a sprite and hotspots, run by a script | `rooms/lamp_wheel.json`, `sprites/lamp_wheel.json`, `pictures/lamp_hall.png`, `scripts/wheel.lua` |
+| An actor who walks in the room | `rooms/lamp_wheel.json` (its `walkable`, `scale` and `actors`), `sprites/captain.json` |
 | Sounds | `cues.json`, `audio/` |
 | Recordings that prove each part | `recordings/` |
 
@@ -52,6 +53,7 @@ two steps, one tick apart, so the screen sees it move, before it is clicked.
 | `ledger.input` | the trading page | the talk's second choice opens the Quayfolk's special table |
 | `ending.input` | the ending | travels to Wick, takes the berth the Wickers offer |
 | `wheel.input` | the lamp wheel's room | the talk's third choice enters the room; the pointer shows the wheel's name, a click pulls it, Return skips its words, a click on "Pull again." pulls it again, Return leaves it be, then Tab twice and Return read its rules |
+| `walk.input` | the lamp wheel's room | the captain walks: a click on the floor walks round the wheel's foot, a click on the wheel walks back to its lever and pulls it, Return twice, a click on the window walks there and the captain says what is out there, a click on the floor walks to the right |
 
 ## What the files are
 
@@ -110,9 +112,10 @@ not fit, and which family's heading is too wide for a row.
 The Quayfolk's talk has a third choice, "Try the lamp wheel.", whose action `room:lamp_wheel` enters a
 [room](../../../docs/modding/experimental/rooms.md): a picture the player points into, whose objects a script runs. The
 room's set file, `rooms/lamp_wheel.json`, gives its space (640 by 360, as the game's screens), its backdrop
-(`pictures/lamp_hall.png`, the back room of Pell's stall) and three objects: the wheel, a sprite
+(`pictures/lamp_hall.png`, the back room of Pell's stall) and four objects: the wheel, a sprite
 (`sprites/lamp_wheel.json` and its sheet) in four states (`idle`, `spin`, `win`, `lose`, the last two going back to
-`idle` as their tags end), and two hotspots, boxes drawn as nothing: the door and the plate of the wheel's rules.
+`idle` as their tags end), and three hotspots, boxes drawn as nothing: the door, the plate of the wheel's rules and
+the window.
 
 The script, `scripts/wheel.lua` (the pack's `script` in `game.toml`), registers the room with `starspeed.room` and gives
 the objects their handlers. A click on the wheel (or Tab to it and Return, or a pad's shoulders and South) spends a
@@ -125,8 +128,20 @@ bottom of the room (`r.choice`: "Pull again." or "Leave the wheel be.", the seco
 five tokens, and three lamps pay three. The plate says the rules, and the door (or Escape) leaves the room, back to
 the talk. (The room is entered from Pell's talk, so it shows no talk of its own: a room opens no talk over another.)
 
-The backdrop and the sprite are drawn by `tools/room_art.py` on the pack's palette, in entries below 240 (in a room
-the game puts the toolkit's colours in 240 to 255). Rooms came with pack format 4, which `game.toml` says.
+**The captain** walks in the room: the set file's one actor (`actors`), the player's (`"player": true`), whose
+costume, `sprites/captain.json`, stands, walks and talks facing south, north and east (west is east mirrored). A
+click on the floor walks the captain there by the shortest way in the room's walkable area (`walkable`: the floor,
+less a notch about the wheel's foot), the captain drawn over the wheel while in front of its foot and smaller further
+back (`scale`: 92 percent at the back of the floor, 108 at the front). The wheel and the window have a `walk_to`: a
+click on either (or Tab to it and Return) walks the captain there first, turns the captain the way their `facing`
+says, and runs their `on_click` as the captain arrives, so the wheel is pulled with the captain at its lever. At the
+window the script turns the captain back to the room (`a:face`) and the captain says what is out there (`r.say` by
+the captain: its `talk_s` plays). See [rooms](../../../docs/modding/experimental/rooms.md#walking).
+
+The backdrop and the wheel's sprite are drawn by `tools/room_art.py`, and the captain by `tools/actor_art.py` (a
+figure of filled shapes, lit from the upper left, outlined, six frames to a walk), on the pack's palette, in entries
+below 240 (in a room the game puts the toolkit's colours in 240 to 255). Rooms came with pack format 4, and walking in
+them with format 5, which `game.toml` says.
 
 ## The ship
 

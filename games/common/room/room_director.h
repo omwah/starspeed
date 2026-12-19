@@ -20,6 +20,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -94,6 +95,30 @@ struct sound_order {
     std::int64_t fade_ticks = 0;
 };
 
+/// How a walk ended: at the place asked for, short of it (the place was outside the walkable area
+/// or out of reach: at the nearest place it could reach), or stopped (another walk, `stop`, a
+/// place given).
+enum class walk_end { arrived, short_of, stopped };
+
+/// A thing drawn in a room: an object (its place among the objects) or a walk-behind (its place
+/// among the walk-behinds), the other -1.
+struct drawn {
+    int object = -1;
+    int behind = -1;
+};
+
+/// The tags an actor's costume must have: standing and walking each of the four straight ways.
+inline constexpr std::string_view costume_needs[] = {"stand_s", "stand_n", "stand_e", "stand_w",
+                                                     "walk_s",  "walk_n",  "walk_e",  "walk_w"};
+/// What an actor's costume lacks of those, as words ("has not the tags walk_n, walk_w (...)"), or
+/// empty.
+std::string costume_fault(const animation::sprite_sheet& sheet);
+
+/// The way to face for going `dx` across and `dy` down: of the four straight ways, or, with
+/// `eight`, of the eight (a way between two straight ones where it is within 22.5 degrees of it, in
+/// whole numbers); `now` where both are 0.
+facing facing_toward(std::int64_t dx, std::int64_t dy, bool eight, facing now);
+
 /// What a room is made with.
 struct room_setup {
     core::layout_space space{};
@@ -132,6 +157,14 @@ public:
         std::int64_t talk_line = 0;
         std::string talk_tag;
         std::int64_t talk_until = 0;
+        // ---- an actor's
+        facing faces = facing::s;
+        bool eight = false;             ///< its costume walks the ways between the straight ones
+        std::int64_t fx = 0, fy = 0;    ///< its place, in 256ths of a unit
+        std::vector<walk_point> path;   ///< the walk's points, to go through in turn
+        std::size_t leg = 0;            ///< the point it walks to now
+        std::int64_t walk = 0;          ///< the walk it is on (0: none)
+        bool walk_reaches = false;      ///< whether the walk ends at the place asked for
     };
     int count() const { return static_cast<int>(objects_.size()); }
     const object& at(int index) const { return objects_[static_cast<std::size_t>(index)]; }
@@ -146,9 +179,43 @@ public:
     void place(int index, int x, int y);
     void rename(int index, std::optional<std::string> name);
 
-    /// The objects in the order they are drawn: by layer, then by `y` (their sprite's origin), then
-    /// as made.
+    /// The objects in the order they are drawn: by layer, then by their baseline (their place's
+    /// `y`, where they have none), then as made.
     std::vector<int> draw_order() const;
+    /// The objects and the walk-behinds in the order they are drawn: a walk-behind among those of
+    /// layer 0 by its baseline, over an object of the same.
+    std::vector<drawn> draw_list() const;
+    const std::vector<walk_behind_record>& walk_behinds() const { return walk_behinds_; }
+    /// The scale an object is drawn at, in percent: an actor's by the room's scale line for where
+    /// it stands (100 for one not scaled, and for every other object).
+    int scale_of(int index) const;
+
+    // ---- actors and walking ---------------------------------------------------------------------
+    bool is_actor(int index) const { return at(index).record.actor.has_value(); }
+    /// The player's actor's place among the objects, or -1.
+    int player() const;
+    /// Where actors walk (null: the room has no walkable areas).
+    const walk_map* walks() const { return walks_.get(); }
+    /// Sends the actor at `index` walking to (`x`, `y`) by the shortest way in its walkable area
+    /// (the walk it was on, if any, stopped): the walk's number, never given again in the room. A
+    /// walk with nowhere to go ends at once. With `waited`, how it ends is kept for whoever asks
+    /// (`take_walk_end`). Why not: not an actor, no walkable areas, or past the ceiling of ways
+    /// found in a tick.
+    core::result<std::int64_t> walk(int index, int x, int y, bool waited);
+    /// Stops the actor where it is (its walk ends, stopped).
+    void stop(int index);
+    bool moving(int index) const { return at(index).walk != 0; }
+    /// Whether the walk of that number goes on.
+    bool walk_up(std::int64_t id) const;
+    /// How a walk that was waited on ended, where it has (taken: asked again, none).
+    std::optional<walk_end> take_walk_end(std::int64_t id);
+    /// Turns the actor at once: to a way, or toward a place (of the four ways, or the eight where
+    /// its costume walks them).
+    void face(int index, facing way);
+    void face_toward(int index, int x, int y);
+    /// The tag of the actor's costume for `action` the way it faces: `action_<way>`, or for a way
+    /// between two straight ones, the one across then the one up or down (empty: none).
+    std::string costume_tag(int index, std::string_view action) const;
     /// Whether the object is pointed at: shown, with a name, and an area or a sprite.
     bool pointable(int index) const;
     /// The topmost object pointed at that (`x`, `y`) of the room is in (the last drawn first), or
@@ -258,6 +325,21 @@ private:
     /// Plays the tag `tag` (which its sprite has) of the object at `index` from its start, telling
     /// the names its first frame fires.
     void show(int index, std::string_view tag);
+    /// An actor shows the tag of what it does (talks, walks or stands) the way it faces, where it
+    /// shows another.
+    void pose(int index);
+    /// The actor's walk ends, as `how` says.
+    void end_walk(int index, walk_end how);
+    /// The actors walk on, a tick's worth.
+    void walk_on();
+    std::shared_ptr<const walk_map> walks_;
+    std::vector<walk_behind_record> walk_behinds_;
+    std::optional<scale_line> scale_;
+    std::int64_t next_walk_ = 1;
+    std::map<std::int64_t, walk_end> walk_ends_; ///< waited walks ended
+    std::set<std::int64_t> waited_walks_;        ///< waited walks going on
+    std::int64_t paths_tick_ = -1;               ///< the tick `paths_found_` counts in
+    int paths_found_ = 0;
     /// Notes a name the object at `index`'s frame fired (past the ceiling: dropped, and a fault).
     void fire(int index, const std::string& name);
     /// Why not, where a tag played now would pass the ceiling of names in a tick.

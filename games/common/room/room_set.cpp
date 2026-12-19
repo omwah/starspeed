@@ -45,9 +45,115 @@ int depth_of(std::string_view text, int most) {
     return deepest;
 }
 
+/// The keys of an object that came with the set file's format 2 (walking).
+constexpr std::string_view walking_keys[] = {"baseline", "walk_to", "facing"};
+
 class object_reader {
 public:
-    explicit object_reader(sequence::json_reader& in) : in_(in) {}
+    /// Reads the objects of a set file of format `format` (a script's: the latest).
+    explicit object_reader(sequence::json_reader& in, int format = 2)
+        : in_(in), format_(format) {}
+
+    /// A list of 3 to `most` corners, each [x, y].
+    bool corners(const json& value, std::vector<std::pair<int, int>>& out,
+                 const std::string& where, int most) {
+        if (!value.is_array() || value.size() < 3 || value.size() > static_cast<std::size_t>(most))
+            return in_.fail(where, "must be a list of 3 to " + std::to_string(most) +
+                                       " corners, each [x, y] (a technical ceiling)");
+        for (std::size_t i = 0; i < value.size(); ++i) {
+            int x = 0, y = 0;
+            if (!pair(value[i], x, y, where + "[" + std::to_string(i) + "]", "a corner"))
+                return false;
+            out.emplace_back(x, y);
+        }
+        return true;
+    }
+
+    bool face(const json& value, facing& out, const std::string& where) {
+        const auto f = value.is_string() ? facing_of(value.get<std::string>()) : std::nullopt;
+        if (!f)
+            return in_.fail(where, "'facing' must be one of \"s\", \"sw\", \"w\", \"nw\", "
+                                   "\"n\", \"ne\", \"e\" and \"se\" (south is down the "
+                                   "picture)");
+        out = *f;
+        return true;
+    }
+
+    /// The keys an object and an actor share: `baseline`, `walk_to` and `facing` (of format 2).
+    bool walking(const json& one, object_record& out, const std::string& inside) {
+        for (const auto key : walking_keys)
+            if (one.contains(key) && format_ < 2)
+                return in_.fail(inside, "'" + std::string(key) +
+                                            "' came with the set file's format 2: say "
+                                            "\"format\": 2");
+        if (const auto b = one.find("baseline"); b != one.end()) {
+            if (!sequence::whole_between(*b, -ceilings::place, ceilings::place))
+                return in_.fail(inside, "'baseline' must be a whole number from " +
+                                            std::to_string(-ceilings::place) + " to " +
+                                            std::to_string(ceilings::place) +
+                                            " (the y it is drawn in the order of)");
+            out.baseline = b->get<int>();
+        }
+        if (const auto w = one.find("walk_to"); w != one.end()) {
+            int x = 0, y = 0;
+            if (!pair(*w, x, y, inside, "'walk_to'"))
+                return false;
+            out.walk_to = std::pair{x, y};
+        }
+        if (const auto f = one.find("facing"); f != one.end()) {
+            facing way = facing::s;
+            if (!face(*f, way, inside))
+                return false;
+            out.walk_facing = way;
+        }
+        return true;
+    }
+
+    bool actor(const json& one, object_record& out, const std::string& where) {
+        if (!one.is_object())
+            return in_.fail(where, "an actor is an object, with 'id' and 'costume'");
+        if (!in_.keys(one,
+                      {"id", "name", "costume", "at", "facing", "speed", "player", "layer",
+                       "shown", "scaled", "scale_speed"},
+                      where))
+            return false;
+        const auto id = one.find("id");
+        if (id == one.end())
+            return in_.fail(where, "'id' is needed");
+        if (!name(*id, out.id, where, "'id'"))
+            return false;
+        const std::string inside = where + " (" + out.id + ")";
+        if (const auto named = one.find("name"); named != one.end()) {
+            if (!named->is_string() || named->get<std::string>().empty() ||
+                !letters_within(named->get<std::string>(), ceilings::letters))
+                return in_.fail(inside, "'name' must be words, 1 to " + text_ceiling() +
+                                            " (what a pointer over it shows; a technical "
+                                            "ceiling)");
+            out.name = named->get<std::string>();
+        }
+        const auto costume = one.find("costume");
+        if (costume == one.end() || !costume->is_string() ||
+            !sequence::plain_name(costume->get<std::string>()))
+            return in_.fail(inside, "'costume' is needed: a sprite of sprites/ (letters, digits, "
+                                    "'.', '-' and '_') with the tags stand_s, stand_n, stand_e, "
+                                    "stand_w, walk_s, walk_n, walk_e and walk_w");
+        out.sprite = costume->get<std::string>();
+        if (const auto at = one.find("at");
+            at != one.end() && !pair(*at, out.x, out.y, inside, "'at'"))
+            return false;
+        actor_record a;
+        if (const auto f = one.find("facing"); f != one.end() && !face(*f, a.faces, inside))
+            return false;
+        if (!in_.number(one, "speed", 1, ceilings::speed, a.speed, inside) ||
+            !in_.number(one, "layer", -ceilings::place, ceilings::place, out.layer, inside) ||
+            !in_.flag(one, "shown", out.shown, inside) ||
+            !in_.flag(one, "player", a.player, inside) ||
+            !in_.flag(one, "scaled", a.scaled, inside) ||
+            !in_.flag(one, "scale_speed", a.scale_speed, inside))
+            return false;
+        out.actor = a;
+        return true;
+    }
 
     bool name(const json& value, std::string& out, const std::string& where,
               std::string_view what) {
@@ -130,10 +236,10 @@ public:
     bool object(const json& one, object_record& out, const std::string& where) {
         if (!one.is_object())
             return in_.fail(where, "an object is an object, with 'id'");
-        if (!in_.keys(
-                one,
-                {"id", "name", "sprite", "at", "layer", "shown", "tag", "states", "state", "area"},
-                where))
+        if (!in_.keys(one,
+                      {"id", "name", "sprite", "at", "layer", "shown", "tag", "states", "state",
+                       "area", "baseline", "walk_to", "facing"},
+                      where))
             return false;
         const auto id = one.find("id");
         if (id == one.end())
@@ -159,7 +265,7 @@ public:
             at != one.end() && !pair(*at, out.x, out.y, inside, "'at'"))
             return false;
         if (!in_.number(one, "layer", -ceilings::place, ceilings::place, out.layer, inside) ||
-            !in_.flag(one, "shown", out.shown, inside))
+            !in_.flag(one, "shown", out.shown, inside) || !walking(one, out, inside))
             return false;
         if (const auto area_at = one.find("area"); area_at != one.end()) {
             if (!area(*area_at, out.area, inside))
@@ -231,9 +337,37 @@ public:
 
 private:
     sequence::json_reader& in_;
+    int format_ = 2;
 };
 
 } // namespace
+
+namespace {
+constexpr std::string_view facing_names[] = {"s", "sw", "w", "nw", "n", "ne", "e", "se"};
+} // namespace
+
+std::string_view facing_name(facing f) {
+    return facing_names[static_cast<std::size_t>(f)];
+}
+
+std::optional<facing> facing_of(std::string_view name) {
+    for (std::size_t i = 0; i < std::size(facing_names); ++i)
+        if (facing_names[i] == name)
+            return static_cast<facing>(i);
+    return std::nullopt;
+}
+
+int scale_line::at(int y) const {
+    if (y <= far_y)
+        return far;
+    if (y >= near_y)
+        return near;
+    // (Rounded down, as a whole number: the same on every machine.)
+    const long long num = static_cast<long long>(near - far) * (y - far_y);
+    const long long den = near_y - far_y;
+    const long long step = num >= 0 ? num / den : -((-num + den - 1) / den);
+    return far + static_cast<int>(step);
+}
 
 bool letters_within(std::string_view text, int most) {
     // (Bytes that begin no letter are counted too, four to a letter: no text of a few letters
@@ -273,6 +407,134 @@ core::result<object_record> read_object(const json& in, const std::string& file,
     return out;
 }
 
+namespace {
+
+/// The keys of walking (format 2): `walkable`, `walk_behinds`, `scale` and `actors`.
+bool read_walking(const json& doc, sequence::json_reader& in, room_set& out) {
+    object_reader r(in, out.format);
+    if (const auto walkable = doc.find("walkable"); walkable != doc.end()) {
+        if (!walkable->is_array() || walkable->empty())
+            return in.fail("", "'walkable' must be a list of one or more areas, each "
+                               "{\"outline\": [[x, y], ...], \"holes\": [[[x, y], ...], ...]}");
+        std::vector<walk_area> areas;
+        for (std::size_t k = 0; k < walkable->size(); ++k) {
+            const auto& one = (*walkable)[k];
+            const std::string where = "walkable[" + std::to_string(k) + "]";
+            if (!in.keys(one, {"outline", "holes"}, where))
+                return false;
+            walk_area area;
+            const auto outline = one.find("outline");
+            if (outline == one.end())
+                return in.fail(where, "'outline' is needed: the area's corners, in order");
+            if (!r.corners(*outline, area.outline, where + ".outline", walk_ceilings::corners))
+                return false;
+            if (const auto holes = one.find("holes"); holes != one.end()) {
+                if (!holes->is_array() ||
+                    holes->size() > static_cast<std::size_t>(walk_ceilings::corners / 3))
+                    return in.fail(where, "'holes' must be a list of holes, each a list of "
+                                          "corners");
+                for (std::size_t h = 0; h < holes->size(); ++h) {
+                    area.holes.emplace_back();
+                    if (!r.corners((*holes)[h], area.holes.back(),
+                                   where + ".holes[" + std::to_string(h) + "]",
+                                   walk_ceilings::corners))
+                        return false;
+                }
+            }
+            areas.push_back(std::move(area));
+        }
+        auto made = walk_map::make(std::move(areas));
+        if (!made)
+            return in.fail("", made.error().message);
+        out.walks = std::make_shared<const walk_map>(std::move(*made));
+    }
+    if (const auto behinds = doc.find("walk_behinds"); behinds != doc.end()) {
+        if (!behinds->is_array() ||
+            behinds->size() > static_cast<std::size_t>(ceilings::walk_behinds))
+            return in.fail("", "'walk_behinds' must be a list of at most " +
+                                   std::to_string(ceilings::walk_behinds) +
+                                   " walk-behinds, each {\"poly\": [[x, y], ...], "
+                                   "\"baseline\": y} (a technical ceiling)");
+        for (std::size_t k = 0; k < behinds->size(); ++k) {
+            const auto& one = (*behinds)[k];
+            const std::string where = "walk_behinds[" + std::to_string(k) + "]";
+            if (!in.keys(one, {"poly", "baseline"}, where))
+                return false;
+            walk_behind_record wb;
+            const auto poly = one.find("poly");
+            if (poly == one.end())
+                return in.fail(where, "'poly' is needed: the part of the backdrop it is");
+            if (!r.corners(*poly, wb.points, where + ".poly", ceilings::points))
+                return false;
+            if (auto why = polygon_fault(wb.points); !why.empty())
+                return in.fail(where + ".poly", why);
+            if (!in.number(one, "baseline", -ceilings::place, ceilings::place, wb.baseline, where,
+                           true))
+                return false;
+            out.walk_behinds.push_back(std::move(wb));
+        }
+    }
+    if (const auto scale = doc.find("scale"); scale != doc.end()) {
+        const std::string forms = "'scale' must be {\"far\": [y, percent], \"near\": [y, "
+                                  "percent]}: the far y above the near, each percent from 1 to " +
+                                  std::to_string(ceilings::percent);
+        if (!in.keys(*scale, {"far", "near"}, "scale") || !scale->contains("far") ||
+            !scale->contains("near"))
+            return in.fail("", forms);
+        scale_line line;
+        const auto one = [&](const json& v, int& y, int& p) {
+            if (!v.is_array() || v.size() != 2 ||
+                !sequence::whole_between(v[0], -ceilings::place, ceilings::place) ||
+                !sequence::whole_between(v[1], 1, ceilings::percent))
+                return false;
+            y = v[0].get<int>();
+            p = v[1].get<int>();
+            return true;
+        };
+        if (!one((*scale)["far"], line.far_y, line.far) ||
+            !one((*scale)["near"], line.near_y, line.near) || line.far_y >= line.near_y)
+            return in.fail("", forms);
+        out.scale = line;
+    }
+    if (const auto actors = doc.find("actors"); actors != doc.end()) {
+        if (!actors->is_array() ||
+            actors->size() + out.objects.size() > static_cast<std::size_t>(ceilings::objects))
+            return in.fail("", "'actors' must be a list of actors (" +
+                                   std::to_string(ceilings::objects) +
+                                   " objects and actors at the most: a technical ceiling)");
+        std::set<std::string, std::less<>> ids;
+        for (const auto& o : out.objects)
+            ids.insert(o.id);
+        bool player = false;
+        for (std::size_t i = 0; i < actors->size(); ++i) {
+            object_record one;
+            const std::string where = "actors[" + std::to_string(i) + "]";
+            if (!r.actor((*actors)[i], one, where))
+                return false;
+            if (!ids.insert(one.id).second)
+                return in.fail(where, "there is an object or an actor with the id '" + one.id +
+                                          "' already");
+            if (one.actor->player && std::exchange(player, true))
+                return in.fail(where + " (" + one.id + ")",
+                               "a room has one player's actor at the most");
+            out.actors.push_back(std::move(one));
+        }
+    }
+    return true;
+}
+
+} // namespace
+
+core::result<object_record> read_actor(const json& in, const std::string& file,
+                                       const std::string& where) {
+    sequence::json_reader reader(file);
+    object_reader r(reader);
+    object_record out;
+    if (!r.actor(in, out, where))
+        return std::unexpected(reader.error());
+    return out;
+}
+
 core::result<room_set> read_set(std::string_view text, const std::string& file) {
     if (text.size() > ceilings::file_bytes)
         return core::fail(core::errc::invalid,
@@ -293,17 +555,28 @@ core::result<room_set> read_set(std::string_view text, const std::string& file) 
     }
     sequence::json_reader in(file);
     const auto bad = [&]() -> core::result<room_set> { return std::unexpected(in.error()); };
-    if (!in.keys(doc, {"format", "space", "shape", "backdrop", "colour", "seed", "objects"}, ""))
+    if (!in.keys(doc,
+                 {"format", "space", "shape", "backdrop", "colour", "seed", "objects", "walkable",
+                  "walk_behinds", "scale", "actors"},
+                 ""))
         return bad();
     room_set out;
     if (!doc.contains("format")) {
         in.fail("", "'format' is needed (1)");
         return bad();
     }
-    if (!sequence::whole_between(doc["format"], 1, 1)) {
-        in.fail("", "'format' must be 1 (a later format is read by a later version)");
+    if (!sequence::whole_between(doc["format"], 1, 2)) {
+        in.fail("", "'format' must be 1, or 2 for a room with walking (a later format is read by "
+                    "a later version)");
         return bad();
     }
+    out.format = doc["format"].get<int>();
+    for (const char* key : {"walkable", "walk_behinds", "scale", "actors"})
+        if (doc.contains(key) && out.format < 2) {
+            in.fail("", std::string("'") + key +
+                            "' came with the set file's format 2: say \"format\": 2");
+            return bad();
+        }
     out.space_given = doc.contains("space");
     if (!in.space(doc, out.space, ""))
         return bad();
@@ -327,7 +600,7 @@ core::result<room_set> read_set(std::string_view text, const std::string& file) 
                             " objects (a technical ceiling)");
             return bad();
         }
-        object_reader r(in);
+        object_reader r(in, out.format);
         std::set<std::string, std::less<>> ids;
         for (std::size_t i = 0; i < objects->size(); ++i) {
             object_record one;
@@ -341,6 +614,8 @@ core::result<room_set> read_set(std::string_view text, const std::string& file) 
             out.objects.push_back(std::move(one));
         }
     }
+    if (!read_walking(doc, in, out))
+        return bad();
     return out;
 }
 

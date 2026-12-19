@@ -9,6 +9,10 @@
 -- turning, so that leaving the room in the middle of a spin changes nothing. The wheel's numbers are
 -- the room's own (r.random): the same in a replay, and others each time the room is entered. The
 -- wheel says how each pull came out (r.say) and offers another (r.choice).
+--
+-- The captain, the player's actor (the set file's "actors"), walks the floor of the room: a click on
+-- the floor walks there, and a click on the wheel or the window walks to the place the set file gives
+-- them (their walk_to) before their on_click runs, so the wheel is pulled with the captain at its lever.
 local ss = starspeed
 
 local PULLS, WINS = "mod.small-trade.wheel_pulls", "mod.small-trade.wheel_wins"
@@ -77,5 +81,14 @@ ss.room("lamp_wheel", function(r, args)
 
   function door:on_click()
     r.leave()
+  end
+
+  -- The window: the captain, come to it and looking out (its walk_to and facing), turns back to the room
+  -- and says what is out there.
+  local window, captain = r.object("window"), r.player()
+  function window:on_click()
+    r.wait(35)
+    captain:face("s")
+    r.say({ by = captain, text = "Lamps along the quay, and the dark past them." })
   end
 end)

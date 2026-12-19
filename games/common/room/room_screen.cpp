@@ -55,7 +55,9 @@ public:
                 own && own->kind == ui::box_kind::words)
                 said->look = *own;
             const auto& o = d_.at(object_);
-            if (o.figure && o.figure->sheet().tag_index("talk") >= 0)
+            if (d_.is_actor(object_))
+                said->tag = d_.costume_tag(object_, "talk");
+            else if (o.figure && o.figure->sheet().tag_index("talk") >= 0)
                 said->tag = "talk";
             said->talk_until = d_.tick() + speaking_ticks(screens::spoken_letters(words));
         }
@@ -84,7 +86,44 @@ private:
     int serial_ = 0;
 };
 
-screen::screen(assets a) : assets_(std::move(a)), name_("room." + assets_.script->name()) {}
+screen::screen(assets a) : assets_(std::move(a)), name_("room." + assets_.script->name()) {
+    // The walk-behinds: the backdrop's pixels inside each polygon (a pixel by its middle), clear
+    // outside it, cut once.
+    const auto& back = assets_.backdrop;
+    for (const auto& wb : assets_.room->walk_behinds()) {
+        cut made;
+        if (back && back->valid() && !wb.points.empty()) {
+            int left = back->width, top = back->height, right = 0, bottom = 0;
+            for (const auto& [x, y] : wb.points) {
+                left = std::min(left, x), top = std::min(top, y);
+                right = std::max(right, x + 1), bottom = std::max(bottom, y + 1);
+            }
+            left = std::max(left, 0), top = std::max(top, 0);
+            right = std::min(right, back->width), bottom = std::min(bottom, back->height);
+            if (right > left && bottom > top) {
+                auto& p = made.picture;
+                p.width = right - left, p.height = bottom - top;
+                p.format = back->format;
+                p.pal = back->pal, p.pal_first = back->pal_first, p.pal_last = back->pal_last;
+                const int bpp = back->bytes_per_pixel();
+                p.pixels.assign(static_cast<std::size_t>(p.width) * p.height * bpp, 0);
+                for (int y = top; y < bottom; ++y)
+                    for (int x = left; x < right; ++x)
+                        if (polygon_holds(wb.points, 2 * static_cast<std::int64_t>(x) + 1,
+                                          2 * static_cast<std::int64_t>(y) + 1))
+                            for (int b = 0; b < bpp; ++b)
+                                p.pixels[(static_cast<std::size_t>(y - top) * p.width + (x - left)) *
+                                             bpp +
+                                         b] =
+                                    back->pixels[(static_cast<std::size_t>(y) * back->width + x) *
+                                                     bpp +
+                                                 b];
+                made.x = left, made.y = top;
+            }
+        }
+        behinds_.push_back(std::move(made));
+    }
+}
 
 screen::~screen() {
     // (A room that goes with its game, never left, drops its threads and stops its sounds.)
@@ -372,7 +411,64 @@ void screen::play_sounds(ui::screen_context& ctx) {
         at = ctx.sound && !ctx.voice_playing(at->second) ? voices_.erase(at) : std::next(at);
 }
 
+void screen::drop_pending() {
+    if (pending_walk_ != 0)
+        static_cast<void>(assets_.room->take_walk_end(pending_walk_));
+    pending_walk_ = 0;
+    pending_act_ = -1;
+}
+
+void screen::walk_player(int x, int y) {
+    auto& d = *assets_.room;
+    const int player = d.player();
+    if (player < 0 || !d.walks())
+        return;
+    // (Past the ceiling of walks in a tick, the click goes nowhere.)
+    if (d.walk(player, x, y, false))
+        drop_pending();
+}
+
 void screen::act(int index) {
+    auto& d = *assets_.room;
+    if (index < 0 || index >= d.count() || !d.pointable(index))
+        return;
+    const int player = d.player();
+    const auto& to = d.at(index).record.walk_to;
+    if (player >= 0 && to && d.walks()) {
+        auto walk = d.walk(player, to->first, to->second, true);
+        if (walk) {
+            drop_pending();
+            pending_act_ = index;
+            pending_walk_ = *walk;
+            // (Where it stands there already, it is acted on at once.)
+            if (!d.walk_up(*walk))
+                arrive();
+            return;
+        }
+    }
+    act_now(index);
+}
+
+void screen::arrive() {
+    auto& d = *assets_.room;
+    const int index = pending_act_;
+    const auto how = d.take_walk_end(pending_walk_);
+    pending_act_ = -1;
+    pending_walk_ = 0;
+    if (!how || *how == walk_end::stopped || index < 0 || index >= d.count() ||
+        !d.pointable(index))
+        return;
+    // (The actor turns to it: the way its `facing` says, or toward the middle of its area.)
+    if (const int player = d.player(); player >= 0) {
+        if (const auto& way = d.at(index).record.walk_facing)
+            d.face(player, *way);
+        else if (const auto b = d.bounds(index))
+            d.face_toward(player, b->x + b->w / 2, b->y + b->h / 2);
+    }
+    act_now(index);
+}
+
+void screen::act_now(int index) {
     auto& d = *assets_.room;
     if (index < 0 || index >= d.count() || !d.pointable(index))
         return;
@@ -414,10 +510,14 @@ void screen::point(ui::screen_context& ctx) {
     if (!in.pressed("room.act"))
         return;
     if (in.code_pressed("mouse:left")) {
-        // (A click acts on what is under the pointer, and on nothing where nothing is.)
+        // (A click acts on what is under the pointer; where nothing is, it walks the player's
+        // actor there, in a room with one.)
         pointed_ = d.hit(in.pointer_x(), in.pointer_y());
         by_keys_ = false;
-        act(pointed_);
+        if (pointed_ >= 0)
+            act(pointed_);
+        else
+            walk_player(in.pointer_x(), in.pointer_y());
     } else if (pointed_ >= 0 && d.pointable(pointed_)) {
         act(pointed_);
     } else if (!order.empty()) {
@@ -517,8 +617,14 @@ ui::screen_action screen::update(ui::screen_context& ctx) {
     // The names the frames fire: those of the tags begun at this tick, then, the sprites a tick
     // on, those of the frames that come up at the next.
     for (int part = 0; part < 2 && !d.leaving(); ++part) {
-        if (part == 1)
+        if (part == 1) {
             d.step();
+            // (The player's actor has come to what it was sent to act on.)
+            if (pending_walk_ != 0 && !d.walk_up(pending_walk_) && !script.blocking())
+                arrive();
+            if (!failure_.empty())
+                return finish(ctx);
+        }
         if (const auto events = d.take_events(); !events.empty())
             if (failed(script.frame_events(d, events)))
                 return finish(ctx);
@@ -570,9 +676,20 @@ void screen::draw(ui::screen_context& ctx) {
     ui::install_ui_palette(r);
     if (assets_.backdrop)
         r.draw_sprite({}, 0, 0, *assets_.backdrop);
-    for (const int i : d.draw_order()) {
-        const auto& o = d.at(i);
-        if (o.record.shown && o.figure)
+    for (const auto& item : d.draw_list()) {
+        if (item.behind >= 0) {
+            const auto& wb = behinds_[static_cast<std::size_t>(item.behind)];
+            if (wb.picture.width > 0)
+                r.draw_sprite({}, wb.x, wb.y, wb.picture);
+            continue;
+        }
+        const auto& o = d.at(item.object);
+        if (!o.record.shown || !o.figure)
+            continue;
+        // (An actor at its scale, about its feet.)
+        if (const int percent = d.scale_of(item.object); percent != 100)
+            o.figure->draw(r, {}, o.record.x, o.record.y, 0, 0, {percent, 100});
+        else
             o.figure->draw(r, {}, 0, 0, o.record.x, o.record.y);
     }
     for (const auto& c : d.captions()) {

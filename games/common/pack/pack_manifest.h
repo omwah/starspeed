@@ -73,7 +73,7 @@ inline constexpr const char* manifest_file = "game.toml";
 /// The pack format this program reads, up to and including: a pack may say `format = N` in its
 /// `game.toml` for the format it needs. It is raised when a pack can hold something an earlier
 /// program would not read; `docs/modding/experimental/packs.md` lists the formats.
-inline constexpr int pack_format = 4;
+inline constexpr int pack_format = 5;
 
 /// The pack format that brought sprites (`sprites/`) and a talk's speaker that is one (a scene of
 /// `scenes/2d/` of kind "sprite"): a pack that has them needs it, as a starspeed from before reads
@@ -84,6 +84,11 @@ inline constexpr int sprites_format = 3;
 /// needs it, as a starspeed from before reads such a pack, switches its script off at `ss.room`
 /// and leaves its rooms out, saying only that in its log.
 inline constexpr int rooms_format = 4;
+
+/// The pack format that brought walking in rooms (a set file of `rooms/` of format 2: walkable
+/// areas, walk-behinds, a scale line, actors): a pack that has it needs it, as a starspeed from
+/// before refuses such a set file only as the room is entered, in the middle of the game.
+inline constexpr int walking_format = 5;
 
 /// The most mods a game may bundle.
 inline constexpr std::size_t most_bundled_mods = 16;

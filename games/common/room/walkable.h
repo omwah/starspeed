@@ -1,0 +1,104 @@
+#pragma once
+// Where actors may walk in a room, and the way they walk there: walkable areas (polygons with
+// holes, in the room's units) and the shortest way between two points of one, in whole numbers
+// only, so that a walk is the same on every machine and in every replay.
+//
+// Written for starspeed from the published algorithm alone (no code was read or ported): a
+// visibility graph over the corners a way can bend at (the reflex corners of an area's outline and
+// the convex corners of its holes), with the shortest way over it found by Dijkstra's method. A
+// straight line between two points is walkable where it crosses no edge, and each piece of it
+// between the corners it passes through lies inside the area (an edge itself is walkable: an actor
+// may walk along a wall). Distances are whole sixteenths of a unit (a whole square root of the
+// squared distance), and ties go to the corner listed first, so the way found never depends on
+// rounding. What the files say is told in docs/modding/experimental/rooms.md.
+
+#include "core/error.h"
+
+#include <cstdint>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace starspeed::games::room {
+
+using walk_point = std::pair<int, int>;
+
+/// A walkable area: its outline (3 or more corners, in order, either way round), and the holes cut
+/// out of it (the same; each lies inside the outline).
+struct walk_area {
+    std::vector<walk_point> outline;
+    std::vector<std::vector<walk_point>> holes;
+};
+
+/// The technical ceilings of walking, in one place.
+namespace walk_ceilings {
+constexpr int corners = 256; ///< corners of a room's walkable areas, their holes' counted too
+constexpr int paths = 16;    ///< ways found in one tick of a room (each walk asked for finds one)
+} // namespace walk_ceilings
+
+/// Why the polygon `corners` cannot be an outline or a hole (empty: it can): fewer than 3
+/// corners, a corner given twice in a row, no area (its corners all on one line), or two of its
+/// edges that cross or touch (other than neighbours, at the corner they share).
+std::string polygon_fault(const std::vector<walk_point>& corners);
+
+/// Whether the point (`x2`, `y2`), given in halves of a unit, is inside the polygon `corners` or on
+/// one of its edges.
+bool polygon_holds(const std::vector<walk_point>& corners, std::int64_t x2, std::int64_t y2);
+
+/// The whole square root of `v`, rounded down.
+std::uint64_t whole_root(std::uint64_t v);
+
+/// The distance from `a` to `b` in sixteenths of a unit, rounded down.
+std::int64_t sixteenths(walk_point a, walk_point b);
+
+/// A way found: the points to go through in turn (the last the place arrived at; none: the walker
+/// stays where it is), and whether it ends at the place asked for.
+struct walk_path {
+    std::vector<walk_point> points;
+    bool reaches = false;
+};
+
+class walk_map {
+public:
+    walk_map() = default;
+    /// Takes the areas, judged (each outline and hole as `polygon_fault` says, each hole inside
+    /// its outline, the ceiling of corners), and finds which corners see which: why not, naming
+    /// the area and the hole.
+    static core::result<walk_map> make(std::vector<walk_area> areas);
+
+    bool empty() const { return areas_.empty(); }
+    const std::vector<walk_area>& areas() const { return areas_; }
+    /// The first area `p` is in (its outline's edges counted in, its holes' counted out but for
+    /// their edges), or -1.
+    int area_of(walk_point p) const;
+    bool inside(int area, walk_point p) const;
+    /// The point of area `area` nearest to `p` (`p` itself, where it is in it): on the nearest of
+    /// its edges (the first listed, of edges as near), rounded to whole units and kept inside.
+    walk_point nearest_in(int area, walk_point p) const;
+    /// The area whose nearest point is nearest to `p` (the first listed, of areas as near); -1:
+    /// there are none.
+    int nearest_area(walk_point p) const;
+    /// Whether the straight line from `a` to `b` lies in area `area` all the way.
+    bool sees(int area, walk_point a, walk_point b) const;
+    /// The shortest way from `from` to `to`, in the area `from` is in (or, from outside every area,
+    /// first straight to the nearest point of the nearest one). A `to` outside that area is taken
+    /// as the area's point nearest to it; where the area's holes leave no way to it, the way goes
+    /// to the corner it can reach (or `from`) nearest to it. `reaches` says whether it ends at
+    /// `to` itself.
+    walk_path find(walk_point from, walk_point to) const;
+    /// The corners a way may bend at, of each area (for tests and the pack tool).
+    std::size_t bends(int area) const;
+
+private:
+    struct graph {
+        std::vector<walk_point> nodes;
+        /// For each node, the nodes it sees and the distance to each, in sixteenths.
+        std::vector<std::vector<std::pair<int, std::int64_t>>> edges;
+    };
+    /// Whether `p2`, a point in halves of a unit, is in the area.
+    bool inside_halves(int area, std::int64_t x2, std::int64_t y2) const;
+    std::vector<walk_area> areas_;
+    std::vector<graph> graphs_;
+};
+
+} // namespace starspeed::games::room

@@ -12,6 +12,12 @@
 // left, every sound it started and has not stopped is stopped. It takes no page and no request,
 // and is no place to save from: what a script asks to be opened waits until it has gone.
 //
+// In a room with a player's actor and walkable areas, a click on the floor (on nothing pointed
+// at) walks the actor there, and acting on an object that has a `walk_to` (by the pointer or the
+// keys) walks the actor there first and acts on it as the actor arrives (another click meanwhile
+// goes where it points instead). Actors are drawn at the room's scale for where they stand, and the
+// backdrop's walk-behinds over what stands behind them.
+//
 // Words said in the room stand in boxes over the objects that say them (the speech-skip key, the
 // act key, ends those a handler waits on), and a choice's answers in a strip at the bottom, taken
 // with the pointer, the arrows and Tab, Return or a pad. A talk a script asks for is shown in the
@@ -97,6 +103,8 @@ public:
                                    const ui::theme& colours, const line& said) const;
     ui::answer_list_look strip_look(const content::font& font, const ui::theme& colours,
                                     const choice_up& up) const;
+    /// The object to be acted on as the player's actor arrives (-1: none).
+    int pending_act() const { return pending_act_; }
     /// The answer chosen in the strip (from 0).
     int strip_chosen() const { return strip_.selected(); }
     /// The page the words of that number show (from 0; for tests).
@@ -111,8 +119,17 @@ private:
     void stop_voices(audio::cue_player* sound);
     /// The player's pointer and keys, with no handler blocking.
     void point(ui::screen_context& ctx);
-    /// Acts on the object `index`: its `on_click` runs.
+    /// Acts on the object `index`: where the player's actor walks to it first, it is sent there
+    /// (and the object acted on as it arrives); else its `on_click` runs.
     void act(int index);
+    /// The object `index` is acted on: its `on_click` runs.
+    void act_now(int index);
+    /// The player's actor is sent to (`x`, `y`) of the room, where the room has one that walks.
+    void walk_player(int x, int y);
+    /// The walk to an object to act on has ended: it is acted on, unless the walk was stopped.
+    void arrive();
+    /// A walk to act on an object is let go (its end, kept for it, taken).
+    void drop_pending();
     bool failed(room_script::state s);
     /// The player at a choice: the pointer, the keys and a pad.
     void answer_choice(ui::screen_context& ctx);
@@ -135,6 +152,14 @@ private:
     std::string name_;
     bool begun_ = false, over_ = false;
     std::string failure_;
+    int pending_act_ = -1;          ///< the object acted on as the player's actor arrives
+    std::int64_t pending_walk_ = 0; ///< and the walk there
+    /// The backdrop's pixels of each walk-behind, and where they are drawn.
+    struct cut {
+        content::image picture;
+        int x = 0, y = 0;
+    };
+    std::vector<cut> behinds_;
     int pointed_ = -1;
     bool by_keys_ = false;
     std::map<std::int64_t, audio::voice_id> voices_;

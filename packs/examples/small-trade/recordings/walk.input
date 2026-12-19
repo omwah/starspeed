@@ -1,0 +1,53 @@
+starspeed-input 1
+# expect-screen: room.lamp_wheel
+# Small Trade: the captain walks in the lamp wheel's room (rooms/lamp_wheel.json, scripts/wheel.lua). Pell's talk
+# enters the room as in wheel.input (after Go on, its third choice, "Try the lamp wheel."); the captain stands at
+# the wheel's lever. A click on the floor at the left walks the captain there, round the corner of the floor in
+# front of the wheel (the way is found in the room's walkable area), growing smaller going back (the room's scale
+# line) and drawn over the wheel while walking in front of its foot. A click on the wheel walks the captain back to
+# its lever (its walk_to), facing it, and the wheel is pulled as the captain arrives. Return skips the wheel's words,
+# and Return takes the answer its offer comes up on, "Leave the wheel be.". A click on the window walks the captain
+# to it (its walk_to), looking out; the captain turns and says what is out there. A click on the floor at the right
+# walks the captain there. The pointer's places are in the pixels of the picture, 1280 by 720: a place of the room,
+# in units, is twice as far.
+seed 3
+intro 0
+10 down key:return
+11 up key:return
+40 down key:down
+41 up key:down
+60 down key:down
+61 up key:down
+80 down key:return
+81 up key:return
+150 down key:return
+151 up key:return
+200 pointer 358 628
+201 pointer 360 630
+210 down mouse:left
+211 up mouse:left
+260 pointer 648 536
+261 pointer 650 538
+270 down mouse:left
+271 up mouse:left
+300 pointer 398 586
+301 pointer 400 588
+310 down mouse:left
+311 up mouse:left
+480 pointer 648 536
+481 pointer 650 538
+490 down mouse:left
+491 up mouse:left
+800 down key:return
+801 up key:return
+900 down key:return
+901 up key:return
+940 pointer 1072 258
+941 pointer 1074 260
+950 down mouse:left
+951 up mouse:left
+1340 pointer 1198 678
+1341 pointer 1200 680
+1350 down mouse:left
+1351 up mouse:left
+1450 end

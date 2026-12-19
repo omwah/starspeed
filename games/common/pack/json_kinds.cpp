@@ -233,8 +233,10 @@ const written_kind written[] = {
      "bodies cameras cockpits",
      "format:integer seed system:object sky:object space:array shape palette_species "
      "bodies:objects cameras:object cockpits:object boxes:object paths:object"},
-    {"room", "a room", "room.schema.json", "rooms/*.json", false, "format", "objects backdrop",
-     "format:integer space:array shape backdrop:string colour:integer seed objects:objects"},
+    {"room", "a room", "room.schema.json", "rooms/*.json", false, "format",
+     "objects backdrop walkable actors",
+     "format:integer space:array shape backdrop:string colour:integer seed objects:objects "
+     "walkable:objects walk_behinds:objects scale:object actors:objects"},
     {"sequence", "a sequence", "sequence.schema.json", "sequences/*.json", false, "steps", "",
      "space:array shape steps:array"},
     {"meshes", "a list of meshes", "meshes.schema.json", "models/*.json", false, "meshes", "",

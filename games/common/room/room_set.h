@@ -7,9 +7,11 @@
 
 #include "core/error.h"
 #include "core/layout.h"
+#include "games/common/room/walkable.h"
 
 #include <cstdint>
 #include <map>
+#include <memory>
 #include <nlohmann/json_fwd.hpp>
 #include <optional>
 #include <string>
@@ -39,7 +41,17 @@ constexpr int lines = 4096;                   ///< words said up at once
 constexpr int answers = 4096;                 ///< answers of one choice
 constexpr std::size_t said_bytes = 1u << 20;  ///< bytes of all the words said up at once
 constexpr std::size_t answer_bytes = 1u << 20; ///< bytes of one choice's answers together
+constexpr int walk_behinds = 256;             ///< walk-behinds of a room
+constexpr int speed = 65536;                  ///< an actor's speed, in units a second
+constexpr int percent = 400;                  ///< a scale, in percent
 } // namespace ceilings
+
+/// The way an actor faces: the four straight ways and the four between them, as the room is seen
+/// (south is down the picture, toward the player).
+enum class facing : std::uint8_t { s, sw, w, nw, n, ne, e, se };
+/// A facing's name, as files and scripts give it: "s", "sw", "w", "nw", "n", "ne", "e", "se".
+std::string_view facing_name(facing f);
+std::optional<facing> facing_of(std::string_view name);
 
 /// Where a pointer finds an object: the frame its sprite shows (as the sprite's `hit` says), a box,
 /// or a polygon, each from the object's place.
@@ -57,6 +69,16 @@ struct state_record {
     std::string next;
 };
 
+/// What makes an object an actor: its sprite (`costume`) has its tags by action and facing
+/// (`stand_s`, `walk_e`, `talk_n`...), and it walks in the room's walkable areas.
+struct actor_record {
+    facing faces = facing::s; ///< the way it faces as it is made
+    int speed = 100;          ///< units a second it walks (at a scale of 100 percent)
+    bool player = false;      ///< the player's actor: a click on the floor walks it there
+    bool scaled = true;       ///< drawn at the room's scale for where it stands, where it has one
+    bool scale_speed = true;  ///< and walks as much slower or faster
+};
+
 /// An object of a room.
 struct object_record {
     std::string id;
@@ -71,6 +93,31 @@ struct object_record {
     std::map<std::string, state_record, std::less<>> states;
     std::string state;
     area_record area;
+    /// The `y` it is drawn in the order of (none: its place's), among those of its layer: an
+    /// object with a baseline below an actor's feet is drawn over the actor (a walk-behind).
+    std::optional<int> baseline;
+    /// Where the player's actor walks to before the object is acted on (none: it is acted on
+    /// where the actor stands), and the way the actor then faces (none: toward the object).
+    std::optional<std::pair<int, int>> walk_to;
+    std::optional<facing> walk_facing;
+    /// Its actor's keys, where it is one (its `sprite` is then its costume).
+    std::optional<actor_record> actor;
+};
+
+/// A part of the backdrop drawn again over what stands behind it: the backdrop's pixels inside a
+/// polygon, in the order of `baseline` among the objects and actors of layer 0.
+struct walk_behind_record {
+    std::vector<std::pair<int, int>> points;
+    int baseline = 0;
+};
+
+/// The scale of the actors by where they stand: `near` percent at `y` of `near_y` and below,
+/// `far` at `far_y` and above, and in between in a straight line, rounded down.
+struct scale_line {
+    int far_y = 0, far = 100;
+    int near_y = 1, near = 100;
+    /// The scale at `y`, in percent.
+    int at(int y) const;
 };
 
 /// A room's set file as it is read.
@@ -81,6 +128,12 @@ struct room_set {
     int colour = 0;        ///< the palette entry under everything
     std::int64_t seed = 1; ///< the room's own random numbers'
     std::vector<object_record> objects;
+    int format = 1; ///< the set file's format: 2 where it has anything of walking
+    /// Where its actors walk (none: nowhere), its walk-behinds, its scale line and its actors.
+    std::shared_ptr<const walk_map> walks;
+    std::vector<walk_behind_record> walk_behinds;
+    std::optional<scale_line> scale;
+    std::vector<object_record> actors;
 };
 
 /// Whether `name` is a room's or an object's name: 1 to 24 lower case letters, digits and `_`,
@@ -106,5 +159,10 @@ core::result<room_set> read_set(std::string_view text, const std::string& file);
 /// one), told as being at `where` of `file`.
 core::result<object_record> read_object(const nlohmann::json& in, const std::string& file,
                                         const std::string& where);
+
+/// Reads one actor from `in` (an actor of a set file's `actors`, or what a script gives to make
+/// one).
+core::result<object_record> read_actor(const nlohmann::json& in, const std::string& file,
+                                       const std::string& where);
 
 } // namespace starspeed::games::room

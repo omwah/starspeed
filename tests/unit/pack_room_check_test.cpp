@@ -152,15 +152,96 @@ TEST(pack_room_check, a_pack_with_rooms_that_does_not_say_their_format_is_an_err
     // game without the wheel, saying so only in its log: format 4 makes it refuse the pack.)
     const auto pack = copy_of("format");
     for (const std::string given : {"format = 3\n", "format = 2\n", ""}) {
-        change(pack / "game.toml", "format = 4\n", given);
+        change(pack / "game.toml", "format = 5\n", given);
         const auto found = check_pack(pack);
         const auto* p = told(found, "game.toml", "format",
                              "the game has rooms (rooms/lamp_wheel.json), which pack format 4 "
                              "brought: say format = 4");
         ASSERT_NE(p, nullptr) << given << all_of(found);
         EXPECT_FALSE(p->warning);
-        change(pack / "game.toml", "api = 1\n" + given, "api = 1\nformat = 4\n");
+        change(pack / "game.toml", "api = 1\n" + given, "api = 1\nformat = 5\n");
     }
+}
+
+TEST(pack_room_check, a_pack_whose_room_walks_that_does_not_say_format_5_is_an_error) {
+    // (A starspeed from before walking would refuse the set file of format 2 only as the room is
+    // entered, in the middle of the game: format 5 makes it refuse the pack at the start.)
+    const auto pack = copy_of("walking_format");
+    change(pack / "game.toml", "format = 5\n", "format = 4\n");
+    auto found = check_pack(pack);
+    const auto* p = told(found, "game.toml", "format",
+                         "the room's set file rooms/lamp_wheel.json has walking (its format 2: "
+                         "walkable areas, walk-behinds, a scale line or actors), which pack format "
+                         "5 brought: say format = 5");
+    ASSERT_NE(p, nullptr) << all_of(found);
+    EXPECT_FALSE(p->warning);
+    // A set file of format 1 (no walking) needs no more than format 4.
+    std::ofstream(pack / "rooms/lamp_wheel.json", std::ios::binary)
+        << R"({"format": 1, "space": [640, 360], "backdrop": "lamp_hall", "objects": [
+            {"id": "door", "name": "The door", "area": {"box": [36, 92, 104, 190]}},
+            {"id": "rules", "name": "The rules", "area": {"box": [186, 106, 98, 58]}},
+            {"id": "wheel", "name": "The lamp wheel", "sprite": "lamp_wheel", "at": [320, 296]},
+            {"id": "window", "name": "The window", "area": {"box": [470, 80, 134, 104]}}]})";
+    found = check_pack(pack);
+    EXPECT_EQ(told(found, "game.toml", "format", "walking"), nullptr) << all_of(found);
+}
+
+TEST(pack_room_check, a_rooms_walking_is_judged_its_costumes_its_actors_and_its_walk_tos) {
+    const auto pack = copy_of("walking");
+    const fs::path set = pack / "rooms/lamp_wheel.json";
+    // A costume the pack has not, and one without the tags an actor walks by.
+    change(set, R"("costume": "captain")", R"("costume": "captains")");
+    auto found = check_pack(pack);
+    EXPECT_NE(told(found, "rooms/lamp_wheel.json", "actors[0] (captain).costume",
+                   "names the sprite 'captains', which cannot be had"),
+              nullptr)
+        << all_of(found);
+    change(set, R"("costume": "captains")", R"("costume": "lamp_wheel")");
+    found = check_pack(pack);
+    const auto* tags = told(found, "rooms/lamp_wheel.json", "actors[0] (captain).costume",
+                            "the sprite 'lamp_wheel' has not the tags stand_s, stand_n, stand_e, "
+                            "stand_w, walk_s, walk_n, walk_e, walk_w");
+    ASSERT_NE(tags, nullptr) << all_of(found);
+    EXPECT_FALSE(tags->warning);
+    change(set, R"("costume": "lamp_wheel")", R"("costume": "captain")");
+    // An actor off the floor, and a walk_to off it.
+    change(set, R"("at": [404, 312], "facing": "w")", R"("at": [404, 200], "facing": "w")");
+    change(set, R"("walk_to": [537, 294])", R"("walk_to": [537, 200])");
+    found = check_pack(pack);
+    const auto* off = told(found, "rooms/lamp_wheel.json", "actors[0] (captain)",
+                           "stands outside every walkable area");
+    ASSERT_NE(off, nullptr) << all_of(found);
+    EXPECT_TRUE(off->warning);
+    const auto* to = told(found, "rooms/lamp_wheel.json", "objects[3] (window).walk_to",
+                          "is outside every walkable area");
+    ASSERT_NE(to, nullptr) << all_of(found);
+    EXPECT_TRUE(to->warning);
+    // A walk_to the player's actor cannot reach: a second area, apart from the first.
+    change(set, R"("walk_to": [537, 200])", R"("walk_to": [700, 330])");
+    change(set, R"([636, 354], [4, 354]]})",
+           R"([636, 354], [4, 354]]}, {"outline": [[680, 300], [720, 300], [720, 350], [680, 350]]})");
+    change(set, R"("space": [640, 360])", R"("space": [800, 360])");
+    change(set, R"("at": [404, 200], "facing": "w")", R"("at": [404, 312], "facing": "w")");
+    found = check_pack(pack);
+    const auto* apart = told(found, "rooms/lamp_wheel.json", "objects[3] (window).walk_to",
+                             "cannot be reached from where the player's actor 'captain' stands");
+    ASSERT_NE(apart, nullptr) << all_of(found);
+    EXPECT_TRUE(apart->warning);
+    // A walk_to in a room with no player's actor: acted on where it is.
+    change(set, R"("player": true)", R"("player": false)");
+    found = check_pack(pack);
+    EXPECT_NE(told(found, "rooms/lamp_wheel.json", "objects[2] (wheel).walk_to",
+                   "the room has no player's actor"),
+              nullptr)
+        << all_of(found);
+    // A walkable area that crosses itself is refused as the file is read, naming the place.
+    change(set, R"({"outline": [[680, 300], [720, 300], [720, 350], [680, 350]]})",
+           R"({"outline": [[680, 300], [720, 350], [720, 300], [680, 360]]})");
+    found = check_pack(pack);
+    EXPECT_NE(told(found, "rooms/lamp_wheel.json", "walkable[1].outline",
+                   "has edges that cross or touch"),
+              nullptr)
+        << all_of(found);
 }
 
 TEST(pack_room_check, an_object_is_off_the_space_by_the_frame_its_starting_state_shows) {

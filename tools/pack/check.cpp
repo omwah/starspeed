@@ -23,6 +23,7 @@
 #include "games/common/pack/pack_game.h"
 #include "games/common/pack/pack_module.h"
 #include "games/common/pack/withheld_screens.h"
+#include "games/common/room/room_director.h"
 #include "games/common/room/room_set.h"
 #include "games/common/scene3d/scene3d_screen.h"
 #include "games/common/scene3d/scene3d_set.h"
@@ -2203,6 +2204,12 @@ private:
                     if (object.is_object() && object.contains("sprite") &&
                         object.at("sprite").is_string())
                         named.insert(object.at("sprite").get<std::string>());
+            // (And its actors' costumes.)
+            if (in.is_object() && in.contains("actors") && in.at("actors").is_array())
+                for (const auto& actor : in.at("actors"))
+                    if (actor.is_object() && actor.contains("costume") &&
+                        actor.at("costume").is_string())
+                        named.insert(actor.at("costume").get<std::string>());
         }
         std::vector<std::string> read;
         for (const auto& path : in_folder("sprites", ".json")) {
@@ -2975,6 +2982,19 @@ private:
         if (game && game->services().has<games::hooks::room_scripts>())
             scripts = &*ext::service_ref<games::hooks::room_scripts>(game->services());
         const bool has_rooms = !set_files.empty() || (scripts && !scripts->names().empty());
+        // (A starspeed from before walking refuses a set file of format 2 only as its room is
+        // entered, in the middle of the game.)
+        if (manifest_ && manifest_->format < gp::walking_format)
+            for (const auto& [name, set] : read_sets)
+                if (set.format >= 2)
+                    add(std::string(gp::manifest_file), "format",
+                        "the room's set file " + rm::set_path(name) +
+                            " has walking (its format 2: walkable areas, walk-behinds, a scale "
+                            "line or actors), which pack format " +
+                            std::to_string(gp::walking_format) +
+                            " brought: say format = " + std::to_string(gp::walking_format) +
+                            " (a starspeed from before walking refuses the set file as the room "
+                            "is entered)");
         if (manifest_ && has_rooms && manifest_->format < gp::rooms_format)
             add(std::string(gp::manifest_file), "format",
                 "the game has rooms (" +
@@ -3157,6 +3177,73 @@ private:
                             "is wholly off the room's space (" + std::to_string(space.width) +
                                 " by " + std::to_string(space.height) +
                                 "): it is never seen, nor pointed at");
+        }
+        check_room_walking(file, set);
+    }
+
+    /// A room's walking: each actor's costume is a sprite of the pack's with the tags an actor
+    /// stands and walks by; an actor stands in a walkable area, and a place an object walks the
+    /// player's actor to is in one and can be reached from where that actor stands (warnings);
+    /// walk-behinds need a backdrop, and a player's actor walkable areas (warnings).
+    void check_room_walking(const std::string& file, const games::room::room_set& set) {
+        namespace rm = games::room;
+        const rm::walk_map* walks = set.walks.get();
+        int player = -1;
+        for (std::size_t i = 0; i < set.actors.size(); ++i) {
+            const auto& a = set.actors[i];
+            const std::string place = "actors[" + std::to_string(i) + "] (" + a.id + ")";
+            if (a.actor && a.actor->player)
+                player = static_cast<int>(i);
+            const auto sprite = read_sprite_file(a.sprite, true);
+            if (!sprite) {
+                add(file, place + ".costume",
+                    "names the sprite '" + a.sprite +
+                        "', which cannot be had: " + sprite.error().message);
+            } else if (const auto missing = rm::costume_fault(**sprite); !missing.empty()) {
+                add(file, place + ".costume", "the sprite '" + a.sprite + "' " + missing);
+            }
+            if (!walks) {
+                if (a.actor && a.actor->player)
+                    add_warning(file, place,
+                                "is the player's actor, and the room has no 'walkable' areas: "
+                                "a click on the floor walks it nowhere");
+            } else if (walks->area_of({a.x, a.y}) < 0) {
+                add_warning(file, place,
+                            "stands outside every walkable area: its first walk goes straight to "
+                            "the nearest point of the nearest one");
+            }
+        }
+        if (!set.walk_behinds.empty() && set.backdrop.empty())
+            add_warning(file, "walk_behinds",
+                        "the room has no backdrop, whose pixels a walk-behind is drawn with: "
+                        "they are drawn as nothing");
+        for (std::size_t i = 0; i < set.objects.size(); ++i) {
+            const auto& o = set.objects[i];
+            if (!o.walk_to)
+                continue;
+            const std::string place = "objects[" + std::to_string(i) + "] (" + o.id + ").walk_to";
+            if (player < 0) {
+                add_warning(file, place,
+                            "the room has no player's actor (an actor with \"player\": true) to "
+                            "walk there: the object is acted on where it is");
+                continue;
+            }
+            if (!walks)
+                continue;
+            const rm::walk_point to{o.walk_to->first, o.walk_to->second};
+            const auto& p = set.actors[static_cast<std::size_t>(player)];
+            const int area = walks->area_of({p.x, p.y});
+            if (walks->area_of(to) < 0) {
+                add_warning(file, place,
+                            "is outside every walkable area: the player's actor walks to the "
+                            "nearest point it can reach");
+                continue;
+            }
+            if (area >= 0 && !walks->find({p.x, p.y}, to).reaches)
+                add_warning(file, place,
+                            "cannot be reached from where the player's actor '" + p.id +
+                                "' stands (another walkable area, or holes in the way): it walks "
+                                "to the nearest point it can reach");
         }
     }
 
