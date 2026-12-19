@@ -24,7 +24,8 @@ A room is
   room is entered, and the **handlers** it gives the room's objects (`on_click`), which run as threads as the player
   clicks them;
 - and, as it likes, a **set file**, `rooms/<name>.json`, with the room's space, its backdrop and the objects it starts
-  with, which can be read and judged without running anything.
+  with, which can be read and judged without running anything. It is written by hand, or drawn in the Tiled editor and
+  made from the map by the pack tool ([rooms drawn in Tiled](tiled-rooms.md)).
 
 It is shown on a screen of its own, `room.<name>`, over the screen it was entered from, which waits under it as under
 a page and comes back as the room is left. A room may have **actors**, objects that walk: the player's actor (the
@@ -713,6 +714,10 @@ the game walks it; it walks to the nearest point it can reach), a
 `walk_to` in a room with no player's actor (the object is acted on where it is), and walk-behinds in a room with no
 backdrop. A sprite that only an actor's `costume` names is not one "no one shows".
 
+A map of the Tiled editor beside a set file (`rooms/<name>.tmj`, which the set file is imported from) is imported
+again as the check runs: a set file that is no longer what the map imports to is a warning, as are a map that cannot
+be imported and a map with no set file beside it ([rooms drawn in Tiled](tiled-rooms.md#room-import)).
+
 Entries and exits are judged too. Faults: a room named by an entry its set file has not (a talk's
 `room:<name>:<entry>`, a menu line's or a sequence step's `entry`, an exit's `entry`), an exit, a menu line or a sequence
 step that names a room no script registers, a `room_state:` action that cannot be read, and a pack with a set file of
@@ -749,6 +754,10 @@ keys, which a window has and a run without one has not. `--shot` writes the pict
 `--shot-tick` (0 by default); without `--ticks` the run ends as the picture is written, where the room then waits for
 the player, else as the room is left. It prints how it ended (`room store_room: left at tick N`, or `in the room after
 N ticks`).
+
+To see what a set file says without starting the game, `starspeed-pack room preview rooms/<name>.json` draws its
+walkable areas, holes, objects' areas, exits, entries, walk-behinds and scale line over its backdrop
+([the preview](tiled-rooms.md#the-preview)).
 
 For an editor, [`docs/modding/lua/starspeed.lua`](../lua/starspeed.lua) gives the room calls' arguments as annotations
 of the Lua language server (LuaLS).

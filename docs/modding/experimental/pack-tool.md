@@ -2,7 +2,8 @@
 
 *Experimental.* A command line program that checks a [pack](packs.md), checks where its files came from, and writes the
 smallest pack that starts, brings a picture onto a pack's palette, finds (and moves) the files that lie in the wrong
-folder, and writes the sprite an Aseprite file is as its JSON and sheet. It is built with the game (`starspeed-pack` next to `starspeed-import`) and uses the readers the
+folder, writes the sprite an Aseprite file is as its JSON and sheet, makes a room's set file from a map drawn in the
+Tiled editor, and draws a picture of a room for its author. It is built with the game (`starspeed-pack` next to `starspeed-import`) and uses the readers the
 game itself loads a pack with, so a pack it passes is a pack the game reads, and a file it refuses is refused for the
 reason the game would give.
 
@@ -14,11 +15,13 @@ reason the game would give.
     starspeed-pack cuts <dir> <out dir>
     starspeed-pack folders <dir> [--fix] [--all] [--ledger <file.toml>]...
     starspeed-pack sprite import <file.ase> [--out <dir>] [--palette <picture.png>] [--ledger --licence <id>]
+    starspeed-pack room import <file.tmj> [--out <dir>] [--palette <picture.png>] [--ledger --licence <id>]
+    starspeed-pack room preview <rooms/name.json | file.tmj> [--out <file.png>] [--scale 1-4]
 
 | Exit status | Meaning |
 |---|---|
 | 0 | nothing is wrong (`new`: the pack was written); warnings may have been printed |
-| 1 | problems were found (printed, one to a line), or `new`, `picture`, `palette` or `sprite import` could not do what was asked |
+| 1 | problems were found (printed, one to a line), or `new`, `picture`, `palette`, `sprite import`, `room import` or `room preview` could not do what was asked |
 | 2 | the command line is not understood (the usage is printed) |
 
 ## `check`
@@ -168,8 +171,10 @@ is clean has none. It reads and judges:
     `rules/saving.json` in a pack that does not say `format = 6`. *Warnings*: an object wholly off the room's space, a backdrop not of the size of the
     room's space, a set file no room is entered with, a room's talk said by an object its set file has not (its script
     may make it first), an actor outside every walkable area, a player's actor with no walkable area, a `walk_to` off
-    the walkable areas or out of the player's actor's reach, a `walk_to` with no player's actor, and walk-behinds with
-    no backdrop.
+    the walkable areas or out of the player's actor's reach, a `walk_to` with no player's actor, walk-behinds with
+    no backdrop, and, of a map of the Tiled editor beside a set file (`rooms/<name>.tmj`, see [`room
+    import`](#room-import)): a set file that is not what the map imports to (`is not what rooms/store_room.tmj imports
+    to (they differ at /walk_behinds/0/baseline)`), a map that cannot be imported, and a map with no set file beside it.
   - **A terrain scene** (`kind: terrain`). *Warning*: a picture that is not the size of the scene's `size` note, or that
     is larger than the talk page's space from the layout's `scene` corner. The game does not refuse such a picture: it
     draws a terrain whole at its own size and what lies past the space is cut off (only the top left shows), and a
@@ -486,6 +491,27 @@ name:
 
 `packs/examples/small-flight` brings its warden in this way (`tools/sprites.py` draws `sprites/warden.ase`; its ledger
 lists the two files the import writes).
+
+## `room import`
+
+`starspeed-pack room import <file.tmj> [--out <dir>] [--palette <picture.png>] [--ledger --licence <id>]` reads a map
+drawn in the Tiled editor and exported as JSON, and writes the room's set file `<name>.json` it makes, beside the map or
+in `--out` ([rooms drawn in Tiled](tiled-rooms.md) tells what each layer, shape and property becomes). What is written
+is first read by the game's reader of set files, and nothing is written where the game would refuse it: the reader's
+words are told with where in the map the part came from. The backdrop (the map's image layer) must be a palette
+picture of the pack's `pictures/`, on `--palette`, else on the pack's palette (for a map in a pack's `rooms/`). An
+object's `states`, which a map cannot hold, are kept from the set file there before. With `--ledger`, it also prints
+the set file's entry for the provenance ledger, naming the import as what made it and the map as its input, as `sprite
+import` does. `check` warns where a `rooms/<name>.tmj` beside a set file no longer imports to it.
+
+## `room preview`
+
+`starspeed-pack room preview <rooms/name.json | file.tmj> [--out <file.png>] [--scale 1-4]` draws a room's backdrop with
+its sprites as the room is entered and, over them, its walkable areas and holes, objects' areas, hotspots, exits,
+entries, walk-behinds, baselines and scale line, each in a colour of its own with a small label, and writes it as a
+full-colour PNG (by default `<name>_preview.png` here; 2 pixels to a unit unless `--scale` says otherwise). It is a
+picture for the room's author, with colours outside the pack's palette and a tiny font of its own, the same bytes
+every time: see [the preview](tiled-rooms.md#the-preview).
 
 ## `new`
 
