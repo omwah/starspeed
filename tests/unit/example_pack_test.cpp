@@ -1,5 +1,6 @@
 // The example packs, packs/examples/small-trade and small-flight: small games that a new author copies, the
-// first of files alone, the second of files and one script that flies and fights. Each passes the pack tool's
+// first of files and one short script that runs its lamp wheel (a room), the second of files and one script that
+// flies and fights. Each passes the pack tool's
 // check and its provenance check, every screen the game can be asked for is made, and each recording in its
 // recordings/ ends on the screen its first line names. (small-trade's ending is made too; small-flight's fight
 // and the way the check judges what a flying pack must give are tried at the end.)

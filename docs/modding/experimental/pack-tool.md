@@ -144,7 +144,16 @@ is clean has none. It reads and judges:
     that is not of indexed colour, is cut short or spoilt, or whose palette is not the game's; the list is in
     [sprites](sprites.md#what-starspeed-pack-check-says)). *Warnings*: a sprite that no speaker and no layer names, a
     `sprites/<name>.json` that is not what the `sprites/<name>.ase` beside it imports to, and such an `.ase` that cannot
-    be read (the game reads the JSON).
+    be read (the game reads the JSON). A pack with sprites that does not say `format = 3` or later is a fault.
+  - **A room** (`rooms/<name>.json`, see [rooms](rooms.md#checking-rooms)). Each is read as the game reads it.
+    *Errors*: what the reader refuses, naming the file and the place (a key it does not know, two objects of one id, a
+    hotspot without an area or a name, a state's `next` that is no state); a backdrop the pack has not; an object's
+    sprite the pack has not, or without a tag one of its states plays (`objects[2] (wheel).states.spin: plays the tag
+    'whirl', which the sprite 'lamp_wheel' has not (it has: idle, lose, spin, win)`); with the game's scripts loaded, a
+    room registered (`starspeed.room`) with a set file that is not there, and a conversation's action `room:<name>`
+    that names a room no script registers; a pack with rooms that does not say `format = 4`. *Warnings*: an object
+    wholly off the room's space, a backdrop not of the size of the room's space, and a set file no room is entered
+    with.
   - **A terrain scene** (`kind: terrain`). *Warning*: a picture that is not the size of the scene's `size` note, or that
     is larger than the talk page's space from the layout's `scene` corner. The game does not refuse such a picture: it
     draws a terrain whole at its own size and what lies past the space is cut off (only the top left shows), and a

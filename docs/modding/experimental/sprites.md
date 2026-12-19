@@ -10,6 +10,9 @@ as before; a sprite speaker is a second kind of scene, `kind: "sprite"`.
 A sprite is given as JSON and a palette picture (`sprites/<name>.json`, below), or as an Aseprite
 file the game reads as it is (`sprites/<name>.ase`, [below](#a-sprite-drawn-in-aseprite-spritesnamease)).
 
+A [room](rooms.md)'s objects are sprites too, played in named states (small-trade's lamp wheel,
+`sprites/lamp_wheel.json`).
+
 The example pack `packs/examples/small-flight` has one: the wardens' speaker at Ashgate
 (`scenes/2d/warden.json`). Both its sprites are Aseprite files drawn by `tools/sprites.py`: the
 mouth, `sprites/warden_mouth.ase`, is read as it is; the body, `sprites/warden.ase`, is brought in
@@ -63,7 +66,7 @@ their one (those ticks are taken from the frames after them): 100, 14, 250, 50 a
 | `events` | for a tag, names fired as its frames come up: the frame's number (as text) and a name |
 | `points` | up to 32 named points that move with the frames (see below) |
 | `layers` | up to 8 sprites drawn over this one (see below) |
-| `hit` | what of a frame a pointer hits: `"box"` (its cut, the default) or `"pixels"` (the pixels that are not clear). For the rooms to come; the talk pages do not use it |
+| `hit` | what of a frame a pointer hits: `"box"` (its cut, the default) or `"pixels"` (the pixels that are not clear). A [room](rooms.md)'s object without an `area` of its own is pointed at so; the talk pages do not use it |
 
 Names of tags, events, points and layers are letters, digits, `.`, `-` and `_`, at most 32.
 
@@ -78,8 +81,8 @@ Names of tags, events, points and layers are letters, digits, `.`, `-` and `_`, 
 | `mirror_as` | makes a second tag of this name: the same frames, drawn flipped left to right about each frame's origin, with the same events (a sprite walking east gives the one walking west) |
 
 An event fires as its frame comes up: when the tag is started on it, and each time it is reached
-again. Events, the end of a pass and the end of a tag are kept by the sprite's player for the
-scripts of the rooms to come; a talk's speaker does not use them yet.
+again. A [room](rooms.md)'s object tells its script of them (`on_frame`), and of the end of a tag
+(`o:wait_tag`, a state's `next`); a talk's speaker does not use them yet.
 
 ### Points and layers
 
@@ -215,7 +218,8 @@ kind `sprite` a conversation names. *Errors*, each naming the file and the place
   menus) in entries 1-255: ...`);
 - a pack with a sprite or a sprite speaker whose `game.toml` does not say `format = 3` or later.
 
-*Warnings*: a sprite that no speaker and no layer names (the game never shows it), a sheet on
+*Warnings*: a sprite that no speaker, no layer and no room's set file names (the game never shows it; a room's
+script may still make an object of it), a sheet on
 another palette than the pack's (as for every picture), and a `sprites/<name>.json` that is not what
 the `sprites/<name>.ase` beside it imports to (`is not what sprites/warden.ase imports to (frame 0
 is shown for 51 ticks, in the .ase 50)`): the game reads the JSON, so the file drawn last is not

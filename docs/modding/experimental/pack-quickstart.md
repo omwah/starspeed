@@ -8,8 +8,9 @@ a small complete one. The long pages are linked.
 
 `starspeed` and `starspeed-pack` (built, or from a release), on your path or written with their
 folders (for example `build/linux-debug/app/starspeed`). The example pack is
-`packs/examples/small-trade` in the source tree: files alone, it trades and talks. For a game that
-flies, copy `packs/examples/small-flight` instead: files and a Lua script (section 12).
+`packs/examples/small-trade` in the source tree: files, it trades and talks (and a short script
+runs its lamp wheel, a [room](rooms.md)). For a game that flies, copy
+`packs/examples/small-flight` instead: files and a Lua script (section 12).
 
 ## 2. Copy the example
 
@@ -43,6 +44,7 @@ Edit a file, then run all three. Each must end as shown.
 | `layouts/*.json` | where each screen puts things | [trade](layouts-trade.md) |
 | `dialog/`, `words/`, `scenes/` | talks, scenes | [files](packs.md#what-a-packs-files-hold) |
 | `sprites/` | a talk's speaker that idles and talks; Aseprite files too | [sprites](sprites.md) |
+| `rooms/` | a picture to point into, its objects run by a script | [rooms](rooms.md) |
 | `menus.json`, `sequences/` | title, menus | [packs](packs.md) |
 | `fonts/*.json`, `fonts/*.png` | the letters and their measures | [fonts](drawing.md#fonts) |
 | `recordings/` | recorded input that proves each screen | [testing](testing.md) |

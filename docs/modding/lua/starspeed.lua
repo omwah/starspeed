@@ -1,9 +1,9 @@
 ---@meta
--- Annotations of the 3D scene calls of the `starspeed` table, for an editor's completion and its checks of
+-- Annotations of the 3D scene and room calls of the `starspeed` table, for an editor's completion and its checks of
 -- argument types (the comments of the Lua language server, LuaLS). Nothing here runs: the program gives the calls.
 -- Put this folder in the editor's library (LuaLS: "Lua.workspace.library") to have them.
 --
--- What each call does is told in docs/modding/experimental/scenes-3d.md; the rest of the table in
+-- What each call does is told in docs/modding/experimental/scenes-3d.md and rooms.md; the rest of the table in
 -- docs/modding/experimental/README.md. Experimental: a later version may change any of it.
 
 ---@alias starspeed.ease "linear"|"in"|"out"|"in_out"
@@ -378,6 +378,144 @@ function starspeed.has_model(name) end
 ---@param cue string
 ---@return boolean
 function starspeed.has_sound(cue) end
+
+-- Rooms ------------------------------------------------------------------------------------------------------------
+
+---@class starspeed.room_options
+---@field set? string|false its set file's name in rooms/ (default: the room's name), or false: none
+---@field music? string "keep" (the default), "silence" or a cue of cues.json: the tune as it is entered
+---@field music_after? "keep"|"stop" the tune as it is left (default "keep")
+---@field seed? integer its own random numbers' seed, 0 to 2147483647 (default 1)
+---@field leave? "key"|"script" "key" (the default): the leave key leaves it; "script": only r.leave does
+---@field on_leave? fun(r: starspeed.room, args: table) run once as it is left (not by an error); it cannot wait
+
+---Where a pointer finds an object, from its `at`: a box or a polygon (3 to 256 corners).
+---@alias starspeed.area {box: integer[]}|{poly: integer[][]}
+
+---An object of a room, as a set file gives it or `r.object{...}` makes it.
+---@class starspeed.object_keys
+---@field id string 1 to 24 lower case letters, digits and '_', starting with a letter
+---@field name? string the words a pointer over it shows (none: it is not pointed at)
+---@field sprite? string a sprite of sprites/ (none: a hotspot, which needs `area` and `name`)
+---@field at? integer[] where its sprite's origin is put, {x, y} in the room's units (default {0, 0})
+---@field layer? integer drawn in the order of the layers, then of `at`'s down (default 0)
+---@field shown? boolean false: hidden until shown
+---@field states? table<string, {tag: string, next?: string}> its states by name
+---@field state? string with `states`: the one it starts in (default "idle")
+---@field tag? string without `states`: the tag its one state plays (default "idle")
+---@field area? starspeed.area where a pointer finds it (default: its sprite's frame, as the sprite's `hit` says)
+
+---An object of a room (its handle): the same table each time `r.object` gives it, good in its own room only.
+---Put its handlers on it: `function o:on_click() ... end` (a thread that blocks; it may wait) and
+---`function o:on_frame(name) ... end` (a plain call, as a frame of its sprite fires `name`; it cannot wait).
+---@class starspeed.room_object
+---@field id string
+---@field on_click? fun(self: starspeed.room_object)
+---@field on_frame? fun(self: starspeed.room_object, name: string)
+local object = {}
+
+---Puts it in a state: its tag from the start.
+---@param name string
+function object:set_state(name) end
+
+---The state it is in.
+---@return string?
+function object:state() end
+
+---Plays a tag of its sprite from the start; its state stays as it is.
+---@param tag string
+function object:play(tag) end
+
+---Waits until the tag it plays now ends (or another is played over it).
+function object:wait_tag() end
+
+function object:show() end
+function object:hide() end
+---@return boolean
+function object:shown() end
+
+---Puts it at a place, in whole units of the room.
+---@param x integer
+---@param y integer
+function object:place(x, y) end
+
+---@return integer x, integer y
+function object:at() end
+
+---The words a pointer over it shows; nil: none, and it is not pointed at.
+---@param words string?
+function object:set_name(words) end
+
+---@return string?
+function object:name() end
+
+---A room being played: the calls its function and its handlers are given (call them with a dot: `r.wait(10)`).
+---@class starspeed.room
+local r = {}
+
+---The handle of the object of that id, or a new object made from an object's keys.
+---@param id_or_keys string|starspeed.object_keys
+---@return starspeed.room_object
+function r.object(id_or_keys) end
+
+---Waits `ticks` ticks of the game's clock (70 a second; 1 or more).
+---@param ticks integer
+function r.wait(ticks) end
+
+---The room's tick, from 0 as it is entered.
+---@return integer
+function r.tick() end
+
+---The room's space: across and down.
+---@return integer, integer
+function r.space() end
+
+---A whole number from 0 to `n` - 1 (`n` from 1 to 32767), from the room's own numbers.
+---@param n integer
+---@return integer
+function r.random(n) end
+
+---Starts a thread that blocks nothing; it runs in this tick, after the one that starts it.
+---@param fn fun(r: starspeed.room)
+function r.thread(fn) end
+
+---Leaves the room at the end of this tick (its on_leave runs); the thread that asks goes no further.
+function r.leave() end
+
+---Words over the room; gives back their number.
+---@param keys {text: string, x?: integer, y?: integer, colour?: integer, align?: "left"|"centre"|"right", ticks?: integer}
+---@return integer
+function r.caption(keys) end
+
+---Takes a caption away, or all of them.
+---@param number? integer
+function r.clear(number) end
+
+---Starts a sound of cues.json; gives back its number.
+---@param cue string
+---@return integer
+function r.sound(cue) end
+
+---Stops a sound, fading over `ticks`.
+---@param number integer
+---@param ticks? integer
+function r.stop_sound(number, ticks) end
+
+---Plays a tune ("stop": ends the tune playing).
+---@param cue string
+function r.music(cue) end
+
+---Registers a room (in the main chunk only).
+---@overload fun(name: string, fn: fun(r: starspeed.room, args: table))
+---@param name string 1 to 24 lower case letters, digits and '_', starting with a letter
+---@param opts starspeed.room_options
+---@param fn fun(r: starspeed.room, args: table)
+function starspeed.room(name, opts, fn) end
+
+---Asks for a room to be entered (a request; not in the main chunk).
+---@param name string
+---@param args? table what its function is given (copied)
+function starspeed.room_open(name, args) end
 
 -- The program's arrival at home ------------------------------------------------------------------------------------
 

@@ -1,8 +1,9 @@
 # Small Trade
 
-A small, complete example pack: a game made of data files alone, with no module and no script. You fly a cargo ship
+A small, complete example pack: a game made of data files and one short script, with no module. You fly a cargo ship
 between five systems of one cluster, talk to the people at two of them, trade lamp oil, glassware, copper wire, moss
-tea and spun cloth, and end the game by taking a berth at a colony.
+tea and spun cloth, try your luck at a lamp wheel in the back room of a stall, and end the game by taking a berth at a
+colony. Everything but the lamp wheel is data alone; the wheel is a room, run by the script.
 
 It shows one of each part a pack can give:
 
@@ -14,6 +15,7 @@ It shows one of each part a pack can give:
 | Trade, with one list for each item | `rules/items.json`, `prices.json`, `layouts/trade.json` |
 | Conversations that open trade and a special table | `dialog/`, `words/`, `scenes/2d/`, `layouts/talk.json`, `talk_prices.json` |
 | Ending with words | `layouts/ending.json`, `scenes/2d/ending.json`, `pictures/ending.png` |
+| A room with a sprite and hotspots, run by a script | `rooms/lamp_wheel.json`, `sprites/lamp_wheel.json`, `pictures/lamp_hall.png`, `scripts/wheel.lua` |
 | Sounds | `cues.json`, `audio/` |
 | Recordings that prove each part | `recordings/` |
 
@@ -49,6 +51,7 @@ two steps, one tick apart, so the screen sees it move, before it is clicked.
 | `trade.input` | the trading page | trades goods with the Quayfolk and deals |
 | `ledger.input` | the trading page | the talk's second choice opens the Quayfolk's special table |
 | `ending.input` | the ending | travels to Wick, takes the berth the Wickers offer |
+| `wheel.input` | the lamp wheel's room | the talk's third choice enters the room; the pointer shows the wheel's name, a click pulls it, then Tab twice and Return read its rules |
 
 ## What the files are
 
@@ -67,6 +70,7 @@ two steps, one tick apart, so the screen sees it move, before it is clicked.
 - `fonts/`, `pictures/`, `audio/`: the fonts, pictures and sounds.
 - `tools/`: the scripts that made the pictures, fonts, sounds, the talk's layout and `ASSETS.toml`. The scripts use
   only the Python 3 standard library, except `tools/fonts.py`, which needs Pillow and the DejaVu fonts.
+- `rooms/`, `sprites/`, `scripts/wheel.lua`: the lamp wheel (see below).
 - `ASSETS.toml`, `LICENSE`: where each file comes from and its licence. The pack is CC0-1.0, except the font atlases,
   which are made from DejaVu fonts (`fonts/LICENSE-DejaVu.txt`).
 
@@ -101,6 +105,26 @@ not fit, and which family's heading is too wide for a row.
    pictures below, and `starspeed-pack picture <in.png> <out.png> --palette pictures/title.png --size 640x360
    --entries 1-63,96-215` does it for any one picture (`starspeed-pack palette .` lists those not on the palette).
 
+## The lamp wheel
+
+The Quayfolk's talk has a third choice, "Try the lamp wheel.", whose action `room:lamp_wheel` enters a
+[room](../../../docs/modding/experimental/rooms.md): a picture the player points into, whose objects a script runs. The
+room's set file, `rooms/lamp_wheel.json`, gives its space (640 by 360, as the game's screens), its backdrop
+(`pictures/lamp_hall.png`, the back room of Pell's stall) and three objects: the wheel, a sprite
+(`sprites/lamp_wheel.json` and its sheet) in four states (`idle`, `spin`, `win`, `lose`, the last two going back to
+`idle` as their tags end), and two hotspots, boxes drawn as nothing: the door and the plate of the wheel's rules.
+
+The script, `scripts/wheel.lua` (the pack's `script` in `game.toml`), registers the room with `starspeed.room` and gives
+the objects their handlers. A click on the wheel (or Tab to it and Return, or a pad's shoulders and South) spends a
+token and decides the pull at once, from the room's own numbers (`r.random`), keeping it in the game's variables
+`mod.small-trade.wheel_pulls` and `mod.small-trade.wheel_wins`; then the reels turn for a second and a half
+(`r.wait(105)`), stop on three lamps or on no match, and the wheel's lights flash (its frames fire `chime`, which
+plays the deal's sound) or go dark. The player starts with five tokens, and three lamps pay three. The plate says the
+rules, and the door (or Escape) leaves the room, back to the talk.
+
+The backdrop and the sprite are drawn by `tools/room_art.py` on the pack's palette, in entries below 240 (in a room
+the game puts the toolkit's colours in 240 to 255). Rooms came with pack format 4, which `game.toml` says.
+
 ## The ship
 
 `ship` is not in `subsystems`: that part owns the engine room, which would need a layout of its own
@@ -119,5 +143,5 @@ The star chart is a map (`layouts/chart.json`, its `map` key) drawn on `pictures
 of grid lines and range rings: the chart itself draws each system as a dot (`dots`) where `clusters/1.json` puts it,
 with its name, the course to the chosen system, the ship and the two fuel lines. The arrow keys choose a system,
 Return travels, Escape leaves, and the pointer chooses by pointing and travels by a click on the chosen system. Everything else drawn
-(the trading page, the talk's buttons, the frames, the icons, the speakers and the planet) and the fonts are drawn by
-the scripts in `tools/` and make the same files each time.
+(the trading page, the talk's buttons, the frames, the icons, the speakers, the planet and the lamp wheel's room) and the
+fonts are drawn by the scripts in `tools/` and make the same files each time.

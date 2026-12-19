@@ -129,6 +129,9 @@ for each screen it can be asked for without a player:
 - each [3D scene](scenes-3d.md#checking-scenes) a script registers, played to its end with no player, every branch
   of its choices.
 
+A [room](rooms.md) is not entered by the walk yet: a recording that enters one, as small-trade's
+`recordings/wheel.input` does, plays it.
+
 It prints a line for each, then a count:
 
     walk: chart: made

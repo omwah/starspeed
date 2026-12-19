@@ -219,6 +219,11 @@ after the last.
 A gamepad's left stick works as the original's joystick: in a fight it steers, and on the other screens it moves
 the pointer. Its buttons are bound to actions like keys.
 
+In a pack's [room](modding/experimental/rooms.md) the pointer points at what is under it, which shows its name, and a
+click acts on it. Tab, the arrow keys and a gamepad's shoulder buttons go from one thing to the next (Shift-Tab, Left,
+Up and the left shoulder back), framed, and Return, Space or the South button acts on the one chosen; Escape or the
+East button leaves the room. While what was acted on runs (a wheel spinning), only the leave key does anything.
+
 ## Pausing and leaving
 
 In a cockpit that is taking orders, Escape (without Shift) or a gamepad's Start button opens the Pause menu:
