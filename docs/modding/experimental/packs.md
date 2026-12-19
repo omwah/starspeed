@@ -180,7 +180,9 @@ fights) needs, for each species that is fought, a Lua `species_maker` that sets 
 the program has no data-defined enemy ships yet, so a pack with `fights` and no script has fights nothing can start.
 A game that must be made of files with no Lua is a game of the chart, travel, trade, talks, mining and an ending
 (copy [`packs/examples/small-trade`](../../../packs/examples/small-trade/README.md)). To make a game that flies, copy
-[`packs/examples/small-flight`](../../../packs/examples/small-flight/README.md) instead.
+[`packs/examples/small-flight`](../../../packs/examples/small-flight/README.md) instead; for one of rooms the player
+points into, [`packs/examples/small-rooms`](../../../packs/examples/small-rooms/README.md) ([sprites and
+rooms](sprites-and-rooms.md)).
 
 **With a Lua script** (`script` in `game.toml`, or a bundled mod of kind `lua`) it can also:
 

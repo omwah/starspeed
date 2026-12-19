@@ -4,8 +4,9 @@ Experimental: a later version may change any of this. A mod that uses it says `e
 `mod.toml` (a pack's own script always does). A pack with rooms says `format = 4` in its `game.toml`, one whose
 rooms walk (a set file of format 2: [walking](#walking)) says `format = 5`, and one with entries and exits (a set file
 of format 3), a menu line or a sequence step that enters a room, a talk's `room:<name>:<entry>` or `room_state:`, or
-saving in rooms says `format = 6` ([pack formats](packs.md#which-starspeed-a-pack-needs)); the words, choices and talks of rooms came later under format 4 too
-format: they are a script's calls, options and an event, and the names of two boxes. A starspeed from before them
+saving in rooms says `format = 6` ([pack formats](packs.md#which-starspeed-a-pack-needs)). The words, choices and
+talks of rooms came later under format 4 too: they are a script's calls, options and an event, and the names of two
+boxes. A starspeed from before them
 switches the script off as it loads where its main chunk uses them (a room's `talks` in `starspeed.room`'s options,
 `on("room_choice", ...)`), saying so in its log; otherwise it refuses the calls as they are made (an error that ends
 the room); it leaves the boxes alone.
@@ -160,7 +161,7 @@ lower case letters, digits and `_`, starting with a letter; no two rooms of the 
 
 | Option | Meaning | Default |
 |---|---|---|
-| `set` | the name of its set file in `rooms/`, or `false`: it has none, and makes its objects itself (`r.object{...}`) | the room's name |
+| `set` | the name of its set file in `rooms/` (named as a room is: 1 to 24 lower case letters, digits and `_`, starting with a letter), or `false`: it has none, and makes its objects itself (`r.object{...}`) | the room's name |
 | `music` | the tune as it is entered: `"keep"` (what plays goes on), `"silence"`, or a cue of `cues.json` | `"keep"` |
 | `music_after` | the tune as it is left, however it is left: `"keep"` or `"stop"` | `"keep"` |
 | `seed` | the room's own random numbers' seed, 0 to 2147483647 (with the set file's `seed`) | 1 |
@@ -308,7 +309,7 @@ with words that say to write `r.wait`.
 
 | Call | What it does |
 |---|---|
-| `r.say{text, by, at, speaker, ticks, tag, colour, box}` | puts `text` in a box over the object `by` (its handle or its id), or over the place `at = {x, y}` of the room: one of the two is needed. The words stay `ticks` ticks (by default 70, and 4 for each letter that is not a space, at most 1400), and the function waits for them to go: it gives back `true` where the player skipped them with the speech-skip key, `false` where they ran their time. Meanwhile the object plays its sprite's tag `tag` (by default `talk`, where its sprite has one; `false`: none) for as long as its letters take (the same count), and then its state's tag again, from its start (where the script has put it in a state or played a tag meanwhile, it is left as it is). `speaker`, a name over the words; `colour`, the words' palette entry; `box`, a box's keys over the room's (below) |
+| `r.say{text, by, at, speaker, ticks, tag, colour, box}` | puts `text` in a box over the object `by` (its handle or its id), or over the place `at = {x, y}` of the room: one of the two is needed. The words stay `ticks` ticks (by default 70, and 4 for each byte of their UTF-8 that is not a space: a letter of plain ASCII is one, an accented letter two or more; at most 1400), and the function waits for them to go: it gives back `true` where the player skipped them with the speech-skip key, `false` where they ran their time. Meanwhile the object plays its sprite's tag `tag` (by default `talk`, where its sprite has one; `false`: none) for as long as its letters take (the same count), and then its state's tag again, from its start (where the script has put it in a state or played a tag meanwhile, it is left as it is). `speaker`, a name over the words; `colour`, the words' palette entry; `box`, a box's keys over the room's (below) |
 | `r.say_background{text, by, at, speaker, ticks, colour, box}` | the same, and the function goes on at once: the words stay their time (the speech-skip key does not end them) and the object does not talk. It gives back their number. An `on_frame` or an `on_leave` may say words so |
 | `r.unsay(number)`, `r.unsay()` | takes those words away (a function waiting on them goes on, as if they had run their time), or all of them |
 | `r.choice{answers, default, timeout, name, words, by, at, speaker, box}` | puts the answers up in the strip at the bottom of the room and waits for one: it gives back the answer's number in the list (from 1). `answers`, a list of words, or of `{text = ..., shown = true or false}` (an answer not shown is not offered: the numbers are still the list's); `default`, needed, the number of an answer that is shown: chosen as the choice comes up, taken by its `timeout` (ticks; 0, the default: none) and, in a room registered with `leave = "script"`, by the leave key; `name`, the choice's name in `room_choice` (as `id`s are named; none: its number among the choices the room's script has put up, from 1; a talk's offers are not counted); `words`, a question said while the choice is up (with `by`, `at` and `speaker` as for `r.say`, the object talking as its letters take), taken away with it; `box`, the keys of an answers box over the strip |
@@ -335,7 +336,8 @@ leaves the room as at any time (in a room that it does not leave, it takes the d
 pointed at meanwhile.
 
 **The boxes.** The words are in the default talk page's words box: a panel with a frame, the speaker's name on its
-first line where there is one, as wide as the longest line needs and at most two fifths of the room (or its `w`), and
+first line where there is one, as wide as the longest line needs and at most two fifths of the room's width, or 160
+units where that is less (within the room's margins), or its `w`, and
 as tall as four lines at most (more are paged). It stands over the place the object says its words from, its foot a
 little above it, and is kept inside the room: the point `head` of the frame its sprite shows, where its sprite has
 one; else the middle of the top of its area (or of its frame). The answers are the talk page's answer buttons, one to
@@ -439,8 +441,9 @@ An actor:
 The file is refused, naming the place, for an outline or a hole with fewer than 3 corners, a corner given twice in a
 row, no area (its corners on one line), edges that cross or touch (other than neighbours at their corner) or fold back
 along each other; a hole that goes out of its outline or touches it, and holes that touch or overlap each other; a
-walk-behind's polygon so; more corners or holes than the ceilings; an area whose corners would take more than the
-ceiling of work to join (below: many corners on one straight line are what make it so); a far `y` of the scale not
+walk-behind's polygon so; more corners or holes than the ceilings; areas whose corners would take more than the
+ceiling of work to join (all the room's areas together, below: many corners on one straight line are what make it
+so); a far `y` of the scale not
 above its near; two player's actors; and the walking keys in a file of format 1.
 
 ### Walks
@@ -452,8 +455,8 @@ length, rounded down), so the way is the shortest as lengths are so counted: wit
 the truly shortest. Of ways as short, the one through the corner settled first: the corners are settled nearest first
 by the way to them from the start, and of corners as near, in the order the file lists them (the outline's, then each
 hole's), so the same walk is the same on every machine. The work of finding ways is counted in edge tests (an edge or
-a corner looked at once, the same count on every machine) and held to two ceilings: joining an area's corners as the
-room is entered, and all the ways asked for in one tick ([ceilings](#technical-ceilings)).
+a corner looked at once, the same count on every machine) and held to two ceilings: joining the corners of all the
+room's areas together as the room is entered, and all the ways asked for in one tick ([ceilings](#technical-ceilings)).
 
 - **A place outside the area** (off the floor, in a hole, in another area) is taken as the whole point in the area
   nearest to it (of points as near, the higher up, then the further left), found row by row from the edges that cross
@@ -753,7 +756,8 @@ handler waits on skipped at once, and a page opened over it closed at once; with
 keys, which a window has and a run without one has not. `--shot` writes the picture after the room's tick
 `--shot-tick` (0 by default); without `--ticks` the run ends as the picture is written, where the room then waits for
 the player, else as the room is left. It prints how it ended (`room store_room: left at tick N`, or `in the room after
-N ticks`).
+N ticks`, the ticks it played). Without `--ticks`, a run with no window stops after 360,000 ticks, a technical
+ceiling.
 
 To see what a set file says without starting the game, `starspeed-pack room preview rooms/<name>.json` draws its
 walkable areas, holes, objects' areas, exits, entries, walk-behinds and scale line over its backdrop
@@ -788,7 +792,7 @@ its numbers' range; each is said as such where it is met:
 | threads of a room at once | 4096 |
 | corners of a room's walkable areas, their holes' counted | 256 |
 | holes of one walkable area | 85 |
-| the work of joining an area's corners (which see which), as the room is entered and as its set file is read | 16000000 edge tests: past it the set file is refused |
+| the work of joining the corners of a room's walkable areas, all of them together (which see which), as the room is entered and as its set file is read | 16000000 edge tests: past it the set file is refused |
 | walks asked for in one tick of a room (each finds a way: `a:walk_to`, a click) | 16: the call past it raises an error, and a click past it does nothing (neither walks nor acts) |
 | the work of the ways found in one tick of a room, all together | 4000000 edge tests: the walk past it is refused as the 17th walk is (the walk the actor was on goes on) |
 | walk-behinds of a room | 256 (each of 3 to 256 corners) |

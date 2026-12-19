@@ -73,7 +73,7 @@
       }
     },
     "actors": {
-      "description": "(Format 2.) The actors the room starts with: objects that walk, in a costume. At most one is the player's.",
+      "description": "(Format 2.) The actors the room starts with: objects that walk, in a costume. At most one is the player's. Objects and actors together: at most 4096 (a technical ceiling, with those its script makes).",
       "type": "array",
       "items": {"$ref": "#/$defs/actor"}
     }
@@ -91,7 +91,7 @@
       "required": ["id", "costume"],
       "properties": {
         "id": {"description": "Its name, as an object's; no object or actor of the room shares it.", "$ref": "#/$defs/name"},
-        "name": {"description": "The words a pointer over it shows (none: it is not pointed at).", "type": "string", "minLength": 1},
+        "name": {"description": "The words a pointer over it shows (none: it is not pointed at): 1 to 4000 letters.", "type": "string", "minLength": 1, "maxLength": 4000},
         "costume": {"description": "A sprite of sprites/ with the tags stand_s, stand_n, stand_e, stand_w, walk_s, walk_n, walk_e and walk_w (talk_<way> and the ways between as it likes).", "type": "string", "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]*$", "maxLength": 64},
         "at": {"description": "Where its feet are (default [0, 0]).", "$ref": "#/$defs/place"},
         "facing": {"description": "The way it faces as the room is entered (default \"s\").", "$ref": "#/$defs/facing"},
@@ -109,7 +109,7 @@
       "required": ["id"],
       "properties": {
         "id": {"description": "Its name, which the script finds it by (r.object): 1 to 24 lower case letters, digits and '_', starting with a letter; no two of a room's share one.", "$ref": "#/$defs/name"},
-        "name": {"description": "The words a pointer over it shows; an object without them is not pointed at (scenery).", "type": "string", "minLength": 1},
+        "name": {"description": "The words a pointer over it shows; an object without them is not pointed at (scenery): 1 to 4000 letters.", "type": "string", "minLength": 1, "maxLength": 4000},
         "sprite": {"description": "A sprite of sprites/ it is drawn as (none: a hotspot, an area drawn as nothing, which needs 'area' and 'name').", "type": "string", "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]*$", "maxLength": 64},
         "at": {"description": "Where the sprite's origin is put, in the room's units; an area is measured from it (default [0, 0]).", "$ref": "#/$defs/place"},
         "layer": {"description": "Drawn in the order of the layers, then of its baseline (default 0).", "type": "integer", "minimum": -65536, "maximum": 65536},

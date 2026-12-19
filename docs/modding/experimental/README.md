@@ -78,7 +78,10 @@ action `room:<name>` (or `room:<name>:<entry>`, by an entry) enters one over the
 sequence step. The room is a screen of its own (`room.<name>`), a picture the player points into, whose objects say
 words (`r.say`), offer choices (`r.choice`), show the game's talks (`r.talk`) and open the trade page over it
 (`r.trade`); its exits and `r.go_to` go on to another room, and the game may be saved in it. All of it is on [its own
-page](rooms.md).
+page](rooms.md); a room's set file may be drawn in the Tiled editor ([rooms drawn in Tiled](tiled-rooms.md)), and its
+objects are [sprites](sprites.md). The whole layer, how its files go together, its pack formats, its technical ceilings,
+the checker's messages and how to test a room, is told in one read in [sprites and rooms](sprites-and-rooms.md), and
+[`packs/examples/small-rooms`](../../../packs/examples/small-rooms/README.md) has every part of it.
 
 ### Events
 

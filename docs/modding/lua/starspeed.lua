@@ -382,7 +382,7 @@ function starspeed.has_sound(cue) end
 -- Rooms ------------------------------------------------------------------------------------------------------------
 
 ---@class starspeed.room_options
----@field set? string|false its set file's name in rooms/ (default: the room's name), or false: none
+---@field set? string|false its set file's name in rooms/ (named as a room is; default: the room's name), or false: none
 ---@field music? string "keep" (the default), "silence" or a cue of cues.json: the tune as it is entered
 ---@field music_after? "keep"|"stop" the tune as it is left (default "keep")
 ---@field seed? integer its own random numbers' seed, 0 to 2147483647 (default 1)
@@ -520,7 +520,7 @@ function r.actor(id_or_keys) end
 ---@return starspeed.room_object?
 function r.player() end
 
----Waits `ticks` ticks of the game's clock (70 a second; 1 or more).
+---Waits `ticks` ticks of the game's clock (70 a second; 1 to 2147483647).
 ---@param ticks integer
 function r.wait(ticks) end
 
@@ -573,7 +573,7 @@ function r.set_var(name, value) end
 ---Opens the trade page with a species over the room and waits until it closes: the deals made on it. The trader `by`
 ---(an object, its handle or id) is told as it opens and closes (its on_trade). For the room's function or an
 ---on_click only.
----@param keys {species: integer, by?: starspeed.room_object|string}
+---@param keys {species: integer, by?: starspeed.room_object|string} `species` from 2 to 255
 ---@return integer
 function r.trade(keys) end
 
@@ -609,7 +609,7 @@ function r.music(cue) end
 ---@field at? integer[] {x, y}: the place of the room the box stands over; or `by`
 ---@field speaker? string a name over the words
 ---@field ticks? integer how long they stay (default: 70, and 4 a letter, at most 1400)
----@field tag? string|false r.say only: the tag the object plays as it talks (default "talk" where its sprite has one; false: none)
+---@field tag? string|false r.say only: the tag the object plays as it talks (default "talk" where its sprite has one, and an actor's talk_<way> as it faces; false: none)
 ---@field colour? integer the words' palette entry
 ---@field box? starspeed.box_keys|string keys of a words box over the room's (`speech` of layouts/boxes.json), or a words box of that file by name
 
@@ -632,7 +632,7 @@ function r.unsay(number) end
 ---@field answers (string|{text: string, shown?: boolean})[] one or more answers; one not shown is not offered
 ---@field default integer the number of an answer that is shown: chosen first, taken by the timeout (and by the leave key of a room it does not leave)
 ---@field timeout? integer ticks after which the default is taken (0, the default: never)
----@field name? string the choice's name in room_choice
+---@field name? string the choice's name in room_choice: 1 to 24 lower case letters, digits and '_', starting with a letter
 ---@field words? string a question said while the choice is up (with `by`, `at` and `speaker`)
 ---@field by? starspeed.room_object|string
 ---@field at? integer[]

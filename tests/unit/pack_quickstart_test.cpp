@@ -40,7 +40,9 @@ bool name_char(char c) {
 TEST(PackQuickstart, ThePageExistsAndIsShort) {
     ASSERT_TRUE(fs::exists(page)) << page;
     const auto lines = lines_of(text_of(page));
-    EXPECT_LT(lines.size(), 200u); // (thirteen short sections)
+    // (Fourteen short sections: the fourteenth, a first room, raised the limit from 200, the page's whole
+    // way from nothing to a pack with a room.)
+    EXPECT_LT(lines.size(), 230u);
     for (std::size_t i = 0; i < lines.size(); ++i) {
         EXPECT_LE(lines[i].size(), 100u) << "line " << i + 1 << ": " << lines[i];
     }

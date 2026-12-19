@@ -145,7 +145,8 @@ is clean has none. It reads and judges:
     naming the file and the place (a cut outside the sheet, a frame without ticks, a tag's frames out of the sprite, an
     event outside its tag, a layer's sprite missing, a speaker's sprite without its `idle` or `talk` tag; an Aseprite file
     that is not of indexed colour, is cut short or spoilt, or whose palette is not the game's; the list is in
-    [sprites](sprites.md#what-starspeed-pack-check-says)). *Warnings*: a sprite that no speaker and no layer names, a
+    [sprites](sprites.md#what-starspeed-pack-check-says)). *Warnings*: a sprite that no speaker, no layer and no room's set file names (as an object's `sprite` or an actor's
+    `costume`), a
     `sprites/<name>.json` that is not what the `sprites/<name>.ase` beside it imports to, and such an `.ase` that cannot
     be read (the game reads the JSON). A pack with sprites that does not say `format = 3` or later is a fault.
   - **A room** (`rooms/<name>.json`, see [rooms](rooms.md#checking-rooms)). Each is read as the game reads it.
@@ -168,7 +169,9 @@ is clean has none. It reads and judges:
     `objects[0] (doorway).exit: goes to the room 'lamp_wheel' by the entry 'attic', which rooms/lamp_wheel.json has
     not`); a conversation's `room_state:` action that cannot be read; and a set file of format 3, a menu line or a
     sequence step that enters a room, `room:<name>:<entry>`, `room_state:` or a room inside a checkpoint of
-    `rules/saving.json` in a pack that does not say `format = 6`. *Warnings*: an object wholly off the room's space, a backdrop not of the size of the
+    `rules/saving.json` in a pack that does not say `format = 6`; and a `rules/saving.json` in a game that cannot
+    show the save and load dialog (no cockpit and no `layouts/window_pages.json`: the keys would do nothing).
+    *Warnings*: an object wholly off the room's space, a backdrop not of the size of the
     room's space, a set file no room is entered with, a room's talk said by an object its set file has not (its script
     may make it first), an actor outside every walkable area, a player's actor with no walkable area, a `walk_to` off
     the walkable areas or out of the player's actor's reach, a `walk_to` with no player's actor, walk-behinds with
@@ -465,7 +468,9 @@ Aseprite file as the game reads `sprites/<name>.ase` ([sprites](sprites.md#a-spr
 and writes the same sprite as `<name>.json` and its sheet `<name>.png` (a palette picture, the frames in rows), in the
 file's own folder or in `--out`. The `events`, `layers` and `hit` of a `<name>.json` there before, and the `next` and
 `mirror_as` of each of its tags the file has too, are kept: what an Aseprite file cannot hold is written once, by hand,
-and the file can be drawn again and imported again. The game reads the JSON where both are there, and `check` warns when
+and the file can be drawn again and imported again. A `<name>.json` there before that cannot be read (not JSON, not an
+object, past 16 MiB) refuses the import, naming it, and nothing is written: mend it, or take it away. The game reads the
+JSON where both are there, and `check` warns when
 the JSON is no longer what the file imports to.
 
 The file must be named `.ase` (the game reads `sprites/<name>.ase`; rename a `.aseprite` file). The palette it is held

@@ -58,8 +58,10 @@ or actors share one). A **custom property** is the set file's key of the same na
 - `exit` is `leave`, `<room>` or `<room>:<entry>`: `{"room": ..., "entry": ...}` in the set file.
 - `scale_far` and `scale_near` are each `"y, percent"`: the set file's `scale`, `{"far": [y, percent], "near": [y,
   percent]}`. Give both or neither.
-- An int may be given as a float with nothing after the point (`300.0`). A property the layer has not, or of
-  another kind, is refused, naming it and the ones the layer has.
+- An int may be given as a float with nothing after the point (`300.0`), and a string as Tiled's `file` (a path
+  picked in its dialog). A property the layer has not is refused, naming it and the ones the layer has; one of
+  another kind is refused, naming the kind it needs and the kind it is. A string is at most 16000 bytes of UTF-8.
+- An object reference of 0 (Tiled's reference to nothing) is as if the property were not given.
 - The values are judged as the game judges them, when the set file made is read back (below): a `facing` of `up` is
   refused in the game's words, with where in the map it came from.
 
@@ -104,7 +106,7 @@ entries or an exit, 2 where it has walking (walkable areas, walk-behinds, a scal
 `backdrop`, `colour`, `seed`, `objects`, `entries`, `walkable`, `walk_behinds`, `scale`, `actors`; an object's `id`,
 `name`, `sprite`, `costume`, `at`, `area`, `walk_to`, `facing`, `exit`, `layer`, `baseline`, `shown`, `tag`,
 `states`, `state`, `speed`, `player`, `scaled`, `scale_speed`), one to a line, each object of a list on a line of
-its own, broken onto a second line (five spaces in) where it would be wider than 100 characters.
+its own, broken onto further lines (five spaces in) where it would be wider than 100 characters.
 
 **What is kept on importing again.** A map cannot hold an object's `states` (a sprite's states by name, and the tag
 each plays): write them by hand in the set file, once. Importing again keeps, for each object of the map whose id is
@@ -128,7 +130,7 @@ characters as `\xNN`.
     starspeed-pack room import <file.tmj> [--out <dir>] [--palette <picture.png>] [--ledger --licence <id>]
 
 reads the map and writes `<name>.json` beside it (or in `--out`), `<name>` being the map's file name without `.tmj`
-(a room's name: 1 to 24 lower case letters, digits and `_`). A map exported as `.json` is read too, where the set file
+(a room's name: 1 to 24 lower case letters, digits and `_`, starting with a letter). A map exported as `.json` is read too, where the set file
 would not be written over it (by any name: a link to the map is the map). The backdrop is held to `--palette` (a palette picture, or a `.json` list of colours),
 else, for a map in a pack's `rooms/` folder, the pack's palette as the game finds it (that of the picture behind its
 menus), else it need only be a palette picture. A backdrop of another size than the map is told (the game draws it
@@ -158,7 +160,8 @@ leaves it out).
 draws the room as its set file has it (a map is imported first, writing nothing, with the states of the set file
 beside it kept as the import keeps them, so that it draws the room the import would write) and writes a PNG, by default
 `<name>_preview.png` in the folder it is run in, at `--scale` pixels to a unit (2 by default: 1280 by 720 for a room
-of 640 by 360). Over the backdrop (and the room's colour where it is clear; dark grey where there is no backdrop) it
+of 640 by 360). Over the backdrop (and the room's colour where it is clear, and where there is no backdrop; dark grey where no
+palette is found for the room's colour) it
 draws the objects' and actors' sprites as the room is entered (each object's first frame of its state's tag, each
 actor's `stand_<facing>` at the scale for where it stands, walk-behinds over them in the game's order), and then:
 

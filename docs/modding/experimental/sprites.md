@@ -60,15 +60,15 @@ their one (those ticks are taken from the frames after them): 100, 14, 250, 50 a
 | Key | What it is |
 |---|---|
 | `format` | 1 |
-| `sheet` | a palette PNG beside the file, in `sprites/`, on [the game's palette](packs.md#the-games-palette); its colour 0 is clear. At most 4096 by 4096 |
-| `frames` | 1 to 4096 frames, numbered from 0 in the order given, whose cuts come to at most 67108864 pixels (64 MPx) all told (the game cuts each frame out of the sheet once, so this bounds what a sprite holds). `cut` is the rectangle of the sheet, `[x, y, width, height]`; `origin` the point of the frame that is put where the sprite is placed (its feet, say), from the cut's top left corner (default `[0, 0]`); `ticks` how long it is shown |
-| `tags` | 1 to 256 named runs of frames (see below) |
-| `events` | for a tag, names fired as its frames come up: the frame's number (as text) and a name |
+| `sheet` | a palette PNG beside the file, in `sprites/`, on [the game's palette](packs.md#the-games-palette); its colour 0 is clear. At most 4096 by 4096; its name at most 64 letters, as names are below |
+| `frames` | 1 to 4096 frames, numbered from 0 in the order given, whose cuts come to at most 67108864 pixels (64 MPx) all told (the game cuts each frame out of the sheet once, so this bounds what a sprite holds). `cut` is the rectangle of the sheet, `[x, y, width, height]`; `origin` the point of the frame that is put where the sprite is placed (its feet, say), from the cut's top left corner (default `[0, 0]`; each from -4096 to 4096); `ticks` how long it is shown |
+| `tags` | 1 to 256 named runs of frames, the tags their `mirror_as` make counted (see below) |
+| `events` | for a tag of `tags` (not one a `mirror_as` makes, which takes its tag's), names fired as its frames come up: the frame's number (as text, 1 to 4 digits) and a name; at most 256 a tag |
 | `points` | up to 32 named points that move with the frames (see below) |
 | `layers` | up to 8 sprites drawn over this one (see below) |
 | `hit` | what of a frame a pointer hits: `"box"` (its cut, the default) or `"pixels"` (the pixels that are not clear). A [room](rooms.md)'s object without an `area` of its own is pointed at so; the talk pages do not use it |
 
-Names of tags, events, points and layers are letters, digits, `.`, `-` and `_`, at most 32.
+Names of tags, events, points and layers are letters, digits, `.`, `-` and `_`, at most 32, not beginning with `.`.
 
 ### Tags
 
@@ -76,7 +76,7 @@ Names of tags, events, points and layers are letters, digits, `.`, `-` and `_`, 
 |---|---|
 | `from`, `to` | the first and the last frame of the run (`from` not after `to`) |
 | `direction` | `"forward"` (the default), `"reverse"` (from the last to the first), `"pingpong"` (to and fro, from the first) or `"pingpong_reverse"` (to and fro, from the last). To and fro does not show the end frames twice |
-| `repeat` | how many passes it plays before it ends: 0 (the default) for ever. A pass is once from one end to the other, so to and fro is two passes |
+| `repeat` | how many passes it plays before it ends: 0 (the default) for ever, at most 65535. A pass is once from one end to the other, so to and fro is two passes |
 | `next` | the tag played when this one ends: a tag of `tags`, or one a `mirror_as` makes (`"next": "walk_w"`); without it the tag holds its last frame |
 | `mirror_as` | makes a second tag of this name: the same frames, drawn flipped left to right about each frame's origin, with the same events (a sprite walking east gives the one walking west: a room's actor's costume draws `walk_e` and makes `walk_w` so, see [costumes](rooms.md#costumes-and-facings)) |
 
@@ -88,9 +88,9 @@ again. A [room](rooms.md)'s object tells its script of them (`on_frame`), and of
 
 A point is a place on the frames: one object `{"at": [x, y]}` for every frame, or a list of them
 with `from` and `to` (frames), for a point that moves. `at` is from the frame's cut's top left
-corner. A frame may not be given twice.
+corner, each from -4096 to 4096. A frame may not be given twice.
 
-A layer is another sprite drawn over this one, its origin at the point `at_point` of the frame
+A layer is another sprite (its name at most 64 letters) drawn over this one, its origin at the point `at_point` of the frame
 shown (on a frame without that point the layer is not drawn). As the sprite plays a tag the layer
 plays the tag `tags` names for it (`"tags": {"idle": "shut"}`), or else its own tag of the same
 name, or else shows its first frame, still. Layers are drawn in the order of their names. A layer's
@@ -105,9 +105,9 @@ it is. It must be of **indexed colour** (Sprite > Color Mode > Indexed) on the g
 |---|---|
 | the frames | the frames, each the whole canvas; its pixels are the indices of its visible layers laid over each other in their order, a pixel of the transparent colour leaving what is under it. Hidden layers, reference layers and layers inside a hidden group are not drawn; layer opacity, blend modes and a cel's z-index are not used (the frame is indices, not colours). Linked cels are followed |
 | each frame's duration | its ticks (see [Time](#time)). A frame of 0 ms takes the file's speed (the milliseconds its header gives every frame, as Aseprite does); where that is 0 too, the frame lasts one tick |
-| the tags | the tags: their frames, direction (forward, reverse, ping-pong, ping-pong reverse) and repeat (0, for ever, or how many passes, a pass being once from one end to the other, as Aseprite counts them). A tag's name is letters, digits, `.`, `-` and `_`, at most 32. At least one tag |
-| the slice `origin` | the frames' origin: from each of its keys to the next, the key's pivot, or without one the middle of its rectangle (rounded down). Frames before its first key have `[0, 0]` |
-| every other slice | a point of that name, the same way; a key of no size leaves the point off the frames to the next key |
+| the tags | the tags: their frames, direction (forward, reverse, ping-pong, ping-pong reverse) and repeat (0, for ever, or how many passes, a pass being once from one end to the other, as Aseprite counts them). A tag's name is letters, digits, `.`, `-` and `_`, at most 32, not beginning with `.`. At least one tag |
+| the slice `origin` | the frames' origin: from each of its keys to the next, the key's pivot, or without one the middle of its rectangle (rounded down); a key of no size gives `[0, 0]`. Frames before its first key have `[0, 0]` |
+| every other slice | a point of that name, the same way; a key of no size leaves the point off the frames to the next key. At most 32 such slices, each point within 4096 of the frame's corner |
 | the palette | entry 0 is clear: the transparent colour must be entry 0 (Sprite > Properties). Where the pack's menus show a palette picture, every entry the file's palette has from 1 on must be that picture's colour ([the game's palette](packs.md#the-games-palette)): the sprite's indices are drawn on it. The picture is found as the game mounts the pack, its bundled mods over it. A pack with no such picture, or whose picture behind the menus is full colour or grey, takes the file's own palette. No pixel may be of an entry the file's palette has not |
 
 An Aseprite file holds no `events`, `layers` or `hit`: such a sprite has none (and its `hit` is
@@ -125,7 +125,10 @@ fit a sheet of 4096 by 4096 are refused.
 **What is refused**, naming the file and what is wrong: a file that is not an Aseprite file, is in
 full colour or grey, is cut short or has bytes after its end, whose chunks run out of their frame
 or do not hold what they say (`frame 0, chunk 3: the cel is not the size its chunk says`), with a
-tilemap layer or cel, more than 64 layers or 255 tags, a cel of a layer the file has not, or linked
+tilemap layer or cel, a layer of a kind it does not know, more than 64 layers, more than 64 cels in a frame, more
+than 255 tags (or its tags given twice), a tag's direction other than Aseprite's four, more than 128 keys of the
+slices, a palette of more than 256 entries, a frame of more than 7000 ticks, two keys of one slice on one frame, a
+file of more than 64 MiB, a cel of a layer the file has not, or linked
 to a frame that is not before it or to a cel that is linked itself (Aseprite links each cel to the
 one that holds the pixels); a palette entry with flags other than a name's, an old palette chunk of
 more than one run of colours (an old Aseprite's; save the file again); frames more than 4096, wider or taller than 4096, or coming to
@@ -142,7 +145,8 @@ frames out of the file, a slice keyed on a frame the file has not; no tags.
 `sprites/<name>.json` and its sheet `sprites/<name>.png`, to see and to add to: it keeps the
 `events`, `layers` and `hit` of a `sprites/<name>.json` there before, and the `next` and
 `mirror_as` of each of its tags the file has too, so that the file can be drawn again in Aseprite
-and imported again. It holds the file to the game's palette found in the pack's own files (or the
+and imported again (a JSON there before that cannot be read refuses the import, which would lose
+them). It holds the file to the game's palette found in the pack's own files (or the
 palette `--palette` names): it does not mount the pack's bundled mods, so where a bundled mod puts
 another picture behind the menus, give that picture with `--palette`. The game then reads the JSON, not the `.ase`; `starspeed-pack check` warns
 where the JSON is no longer what the `.ase` imports to. See [the pack tool](pack-tool.md#sprite-import),
@@ -162,13 +166,13 @@ speaker:
 
 | Key | What it is |
 |---|---|
-| `kind` | `"sprite"` |
-| `sprite` | the sprite, `sprites/<name>.json` (or `sprites/<name>.ase`) |
-| `at` | where the sprite's origin is put on the scene, from its top left corner |
+| `kind` | `"sprite"`; needed |
+| `sprite` | the sprite, `sprites/<name>.json` (or `sprites/<name>.ase`); needed |
+| `at` | where the sprite's origin is put on the scene, from its top left corner (each from -4096 to 4096); needed |
 | `idle`, `talk` | the tags played while the speaker is silent and while it speaks (default `"idle"` and `"talk"`); the sprite must have both |
-| `talk_ticks` | how long the speaker talks for a node's words: `least` ticks, and `per_letter` more for each letter that is not a space, at most `most` (defaults 70, 4 and 1400; `least` may not be above `most`, which is 1400 where only `least` is given). Words that come to 0 ticks (a `least` of 0 and no letters) are not talked: the speaker plays `idle` |
-| `space` | the size of the scene: the plain talk page fits it to its frame. Without it, what the first frame reaches from the scene's corner |
-| `speaker`, `species`, `terrain` | notes, not used |
+| `talk_ticks` | how long the speaker talks for a node's words: `least` ticks, and `per_letter` more for each byte of their UTF-8 that is not a space (a letter of plain ASCII is one, an accented letter two or more), at most `most` (each 0 to 70000; defaults 70, 4 and 1400; `least` may not be above `most`, which is 1400 where only `least` is given). Words that come to 0 ticks (a `least` of 0 and no letters) are not talked: the speaker plays `idle` |
+| `space` | the size of the scene, each 1 to 16384: the plain talk page fits it to its frame. Without it, what the first frame reaches from the scene's corner |
+| `speaker`, `species`, `terrain` | notes, not used (`species` a whole number from 0 to 1000) |
 
 The speaker talks from the moment a node's words come up (the talk's first node, and each node a
 choice leads to) for the ticks `talk_ticks` gives, playing `talk` from its start, then plays `idle`

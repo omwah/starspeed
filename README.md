@@ -260,7 +260,9 @@ own format it also needs the same program files.
 Files in a mod's directory are layered over the game's, so a mod can replace a picture, a model, a conversation, the
 ships' statistics or the description of the sound driver. A mod can also hold a script in Lua that changes the game's
 rules, flies a species' ships or shows pages of its own. See [docs/modding/README.md](docs/modding/README.md). To make a whole game as a pack of files, start with
-the [pack quickstart](docs/modding/experimental/pack-quickstart.md).
+the [pack quickstart](docs/modding/experimental/pack-quickstart.md). Three example packs are in `packs/examples`:
+[small-trade](packs/examples/small-trade/README.md) (trade and talks), [small-flight](packs/examples/small-flight/README.md)
+(flight and fights) and [small-rooms](packs/examples/small-rooms/README.md) (sprites and rooms the player points into).
 `starspeed-import` converts your copy of a game into a pack of PNG, OBJ, TOML, WAV and MIDI files to start from, and
 `starspeed-inspect` looks inside the program files:
 

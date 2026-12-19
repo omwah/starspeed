@@ -10,14 +10,16 @@ a small complete one. The long pages are linked.
 folders (for example `build/linux-debug/app/starspeed`). The example pack is
 `packs/examples/small-trade` in the source tree: files, it trades and talks (and a short script
 runs its lamp wheel, a [room](rooms.md)). For a game that flies, copy
-`packs/examples/small-flight` instead: files and a Lua script (section 12).
+`packs/examples/small-flight` instead: files and a Lua script (section 12). For rooms the
+player points into, `packs/examples/small-rooms` has every part (section 14).
 
 ## 2. Copy the example
 
     cp -r packs/examples/small-trade mygame     # or packs/examples/small-flight, if it flies
 
 Open `mygame/game.toml`; change `id` (lower case letters, digits, `-`, `_`) and `name`. Keep
-`format = 1`. Then `starspeed-pack check mygame` prints nothing and exits 0: the pack is good.
+its `format` (6 for small-trade). Then `starspeed-pack check mygame` prints nothing and exits 0:
+the pack is good.
 
 ## 3. The loop
 
@@ -112,8 +114,10 @@ more than one screen use `--replay`.
 
 ## 8. `format`
 
-`format = 1` in `game.toml` says which pack format the game needs. A starspeed too old for it says
-`there is nothing called 'format'` or `this game needs pack format N`: use a newer one
+`format = N` in `game.toml` says which pack format the game needs (3 for sprites, 4 rooms, 5
+walking in them, 6 entries, exits and saves in rooms: `check` names the one to say). A starspeed
+too old for it says `there is nothing called 'format'` or `this game needs pack format N`: use a
+newer one
 ([details](packs.md#which-starspeed-a-pack-needs)).
 
 ## 9. What files alone cannot do
@@ -178,3 +182,34 @@ The steps, with the example's `ashgate_hail` as the model:
 
 A glow on a body (`b:glow(level)`) draws the drive's burn behind the hull. Every call and the set
 file's fields are in [3D scenes](scenes-3d.md).
+
+## 14. A first room
+
+A room is a picture the player points into, its objects run by a short Lua script. The example
+`packs/examples/small-rooms` has every part of rooms in one place (its README says where), and
+[sprites and rooms](sprites-and-rooms.md) tells the whole layer in one read. To add a room:
+
+1. In `game.toml`: `format = 6` and `script = "scripts/rooms.lua"`.
+2. A backdrop: a 640 by 360 palette picture, `pictures/shop.png`, drawn in entries 1 to 239 (a
+   room gives 240 to 255 to the toolkit's colours).
+3. Its set file, `rooms/shop.json`: the room's space, its backdrop and a hotspot (a box and a
+   name). Or draw it in the Tiled editor and `starspeed-pack room import rooms/shop.tmj`
+   ([Tiled](tiled-rooms.md)).
+
+       {"format": 1, "space": [640, 360], "backdrop": "shop",
+        "objects": [{"id": "door", "name": "The door", "area": {"box": [24, 70, 76, 166]}}]}
+
+4. In `scripts/rooms.lua`, the room and what a click on the door does:
+
+       starspeed.room("shop", function(r, args)
+         local door = r.object("door")
+         function door:on_click() r.leave() end
+       end)
+
+5. Enter it: a conversation's action `room:shop`, or `starspeed.room_open("shop")` from a handler.
+6. Try it: `starspeed-pack check mygame`, then `starspeed --data mygame --room shop --shot
+   shop.png` (the room alone), `--walk` (every object clicked), and `starspeed-pack room preview
+   mygame/rooms/shop.json` (its areas drawn over the backdrop).
+
+Sprites in states, words and choices, a player's actor who walks, exits to other rooms, trade and
+saving in a room are in [rooms](rooms.md).

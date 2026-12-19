@@ -100,7 +100,7 @@ Three more steps of `world_events` are optional: the original games' answer to e
   first line (over the greeting and the warning, which keeps its place in the reminders); the game marks in its own
   variables what it has told, so that the next cockpit does not say it again and a saved game keeps that. Without it
   nothing is said.
-- `chart_marks(view)` is asked each time a star chart drawn as a [map](layouts-chart.md#the-map) is drawn. It answers a
+- `chart_marks(view)` is asked each time a star chart drawn as a [map](layouts-chart.md) is drawn. It answers a
   `chart_overlay` (`screens/chart_overlay.h`): a `chart_mark` for any of the systems, each with words set under the
   system's name, a palette entry for the words and a ring round its place, a ring's half width, and a colour for the
   system's name (`dim`: the whole system is dimmed, see `map.dim` of the chart's layout, and its name

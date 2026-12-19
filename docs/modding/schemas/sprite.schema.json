@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "sprite",
-  "description": "A sprite: frames cut from a palette picture, each shown for its own ticks, in named tags, with events, points and layers. In sprites/<name>.json of a pack, its sheet beside it. Experimental.",
+  "description": "A sprite: frames cut from a palette picture, each shown for its own ticks, in named tags, with events, points and layers. In sprites/<name>.json of a pack, its sheet beside it (or sprites/<name>.ase, an Aseprite file the game reads as it is). Experimental.",
   "type": "object",
   "additionalProperties": false,
   "required": ["format", "sheet", "frames", "tags"],
@@ -37,7 +37,7 @@
       }
     },
     "tags": {
-      "description": "Named runs of frames.",
+      "description": "Named runs of frames: 1 to 256, the tags each mirror_as makes counted.",
       "type": "object", "minProperties": 1, "maxProperties": 256,
       "propertyNames": {"$ref": "#/$defs/name"},
       "additionalProperties": {
@@ -83,7 +83,7 @@
         "additionalProperties": false,
         "required": ["sprite", "at_point"],
         "properties": {
-          "sprite": {"description": "The sprite drawn (sprites/<name>.json; it may have no layers of its own).", "type": "string", "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]*$", "maxLength": 64},
+          "sprite": {"description": "The sprite drawn (sprites/<name>.json or .ase; it may have no layers of its own).", "type": "string", "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]*$", "maxLength": 64},
           "at_point": {"description": "The point of 'points' its origin is put at; on a frame without it, it is not drawn.", "$ref": "#/$defs/name"},
           "tags": {"description": "Which of its tags it plays as this sprite plays each of its own (default: a tag of the same name, else its first frame, still).", "type": "object", "additionalProperties": {"$ref": "#/$defs/name"}}
         }

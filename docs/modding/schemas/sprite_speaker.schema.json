@@ -7,7 +7,7 @@
   "required": ["kind", "sprite", "at"],
   "properties": {
     "kind": {"description": "\"sprite\".", "const": "sprite"},
-    "sprite": {"description": "The sprite (sprites/<name>.json).", "type": "string", "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]*$", "maxLength": 64},
+    "sprite": {"description": "The sprite (sprites/<name>.json, or sprites/<name>.ase).", "type": "string", "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]*$", "maxLength": 64},
     "at": {"description": "Where the sprite's origin is put on the scene (from the terrain's top left corner).", "type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "integer", "minimum": -4096, "maximum": 4096}},
     "idle": {"description": "The tag played while the speaker is silent (default \"idle\").", "type": "string", "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]*$", "maxLength": 32},
     "talk": {"description": "The tag played while the speaker says a node's words (default \"talk\").", "type": "string", "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]*$", "maxLength": 32},

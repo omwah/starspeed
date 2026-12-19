@@ -81,8 +81,8 @@ The original games are saved from the cockpit, outside a battle. A game that giv
 
 | Key | What it is |
 |---|---|
-| `checkpoints` | 1 to 32 names of the screens of the catalogue the game may be saved on |
-| `inside` | optional: pages that sit inside a checkpoint, by name. A save made on one resumes at that checkpoint |
+| `checkpoints` | 1 to 32 names of the screens of the catalogue the game may be saved on (not `room`: a room is inside one) |
+| `inside` | optional: pages that sit inside a checkpoint, by name. A save made on one resumes at that checkpoint. `room` (pack format 6) is inside `chart`, `system_page`, `system_view` or `cockpit`: see [saving in a room](rooms.md#saving-in-a-room) |
 | `refusal` | optional: 1 to 60 printable letters the pause menu and the save key say where the game may not be saved (default: the game's line for a battle) |
 
 Every name must be a screen of the game's catalogue whose subsystem the game has; a pack that names another is
@@ -97,6 +97,10 @@ refused when it starts, naming the file and the screen. Only the pack's own file
   `system_view`; the dialog opens where the game names the screen a checkpoint or inside one). A save made from the chart or from a page that is a checkpoint, or inside one, resumes there; a game
   without the file has these keys on the cockpit alone. The chart opened over a fight has them only where nothing is
   closing.
+* The save and load dialog is a window page: drawn in the cockpit, or, in a game with no cockpit, as
+  [`layouts/window_pages.json`](layouts-window-pages.md) lays it out. A game that has the file and can draw neither
+  has keys that do nothing; `starspeed-pack check` says so (`rules/saving.json: ... cannot show the save and load
+  dialog`).
 * The cockpit resumes as a cockpit at the system the ship is at (the system is in the saved game's `resume`, found from
   where the ship is). A fleet that was near and had not turned on the ship (the one an arrival shows) is there again:
   the `resume` has `approach`, `species` and `level` as `numbers`, and the fleet is made as an arrival makes it, in its
