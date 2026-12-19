@@ -626,12 +626,11 @@ int run_room(games::session& session, const options& o) {
             break;
         }
         ++ran;
-        // (With no player, a page over the room is closed at once.)
+        // (With no player, a page over the room is closed at once; the picture of this tick, if it is the one
+        // asked for, is then the room's.)
         if (o.scene3d_answers && stack.size() > 1 &&
-            !dynamic_cast<const games::room::screen*>(stack.top())) {
+            !dynamic_cast<const games::room::screen*>(stack.top()))
             stack.pop();
-            continue;
-        }
         if (!shot && tick == shot_at) {
             auto png = formats::encode_png(session.draw());
             std::ofstream out(o.shot, std::ios::binary);

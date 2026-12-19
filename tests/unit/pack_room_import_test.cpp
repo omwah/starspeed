@@ -1232,6 +1232,59 @@ TEST(room_preview, a_picture_past_the_ceiling_is_refused_before_anything_is_deco
     EXPECT_FALSE(fs::exists(pack / "m.png"));
 }
 
+TEST(room_preview, a_maps_backdrop_the_import_would_refuse_is_refused_in_its_words_not_drawn) {
+    // (Full colour, or a palette picture on another palette than the game's, that of the picture behind its menus:
+    // the import refuses either, so the preview of the map, which draws what the import would write, does too.)
+    const fs::path pack = temp_root() / "tiled_preview_judged";
+    fs::remove_all(pack);
+    const auto pal = spread_palette();
+    write_palette_picture(pack / "pictures/title.png", 64, 64, pal, [](int, int) { return 1; });
+    write_text(pack / "menus.json", R"({"pages": {"main_menu": {"background": "title", "choices": []}}})");
+    auto other = pal;
+    other.colors[5] = {9, 9, 9};
+    write_palette_picture(pack / "pictures/odd.png", 64, 64, other, [](int x, int) { return x % 7; });
+    write_rgba_picture(pack / "pictures/full.png", 64, 64, [](int, int) { return std::array{1, 2, 3, 255}; });
+    for (const auto& [picture, words] : std::vector<std::pair<std::string, std::string>>{
+             {"full", "is a full-colour picture: a backdrop is a palette picture"},
+             {"odd", "whose palette differs from the game's"}}) {
+        json m = map_of(json::array({{{"type", "imagelayer"},
+                                      {"name", "backdrop"},
+                                      {"image", "../pictures/" + picture + ".png"},
+                                      {"opacity", 1},
+                                      {"visible", true},
+                                      {"x", 0},
+                                      {"y", 0}}}));
+        m["width"] = 8;
+        m["height"] = 8;
+        write_text(pack / "rooms" / (picture + ".tmj"), m.dump());
+        std::string out, err;
+        EXPECT_EQ(run_tool({"room", "preview", (pack / "rooms" / (picture + ".tmj")).string(), "--out",
+                            (pack / (picture + ".png")).string()},
+                           &out, &err),
+                  1)
+            << picture;
+        EXPECT_NE(err.find(words), std::string::npos) << err;
+        EXPECT_FALSE(fs::exists(pack / (picture + ".png")));
+    }
+    // (A good backdrop is drawn.)
+    write_palette_picture(pack / "pictures/good.png", 64, 64, pal, [](int x, int) { return x % 7; });
+    json m = map_of(json::array({{{"type", "imagelayer"},
+                                  {"name", "backdrop"},
+                                  {"image", "../pictures/good.png"},
+                                  {"opacity", 1},
+                                  {"visible", true},
+                                  {"x", 0},
+                                  {"y", 0}}}));
+    m["width"] = 8;
+    m["height"] = 8;
+    write_text(pack / "rooms/good.tmj", m.dump());
+    std::string out, err;
+    EXPECT_EQ(run_tool({"room", "preview", (pack / "rooms/good.tmj").string(), "--out", (pack / "good.png").string()},
+                       &out, &err),
+              0)
+        << err;
+}
+
 TEST(room_preview, a_map_is_drawn_with_the_states_the_import_would_keep) {
     const fs::path dir = temp_root() / "tiled_preview_kept/rooms";
     fs::remove_all(dir.parent_path());

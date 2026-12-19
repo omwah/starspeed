@@ -323,6 +323,8 @@ public:
     /// The star chart of the cluster (the ship's view of it). It tells `chart_opened` as it comes
     /// on display, and `chart_closed` as it goes or as a journey is taken from it.
     std::unique_ptr<ui::screen> make_chart();
+    /// `chart` (a chart make_chart made) given the save and load keys of a game that says where it may be saved.
+    std::unique_ptr<ui::screen> chart_with_file_keys(std::unique_ptr<ui::screen> chart);
     /// Where a saved game goes on: the cockpit, where the ship was saved (near its system, with the ships in sight
     /// there, or in open space).
     std::unique_ptr<ui::screen> make_loaded_cockpit();

@@ -20,6 +20,7 @@
 #include <deque>
 #include <nlohmann/json.hpp>
 #include <optional>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -484,68 +485,113 @@ void walk_rooms(walker& walk, campaign& engine, const room_runner& runner) {
                         room::set_path(*options->set)))
                     for (const auto& e : set->entries)
                         entries.push_back(e.id);
-        int playings = 0, clicks = 0;
-        bool ceiling = false;
+        // The budget: each entry its own playings, and the room as a whole a ceiling over all of them. From each
+        // entry every object is acted on once first, its choices at their defaults, so that what the room does from
+        // that entry is met for each object before any branch is played; then the branches of the other answers of
+        // the choices met, for each object whose branches no earlier entry has walked (a talk that loops is the
+        // same answer tree from every entry: it is walked once).
+        int total = 0, clicks = 0;
+        bool room_ceiling = false;
+        std::vector<std::string> cut_short; // (the entries whose playings ran out)
+        std::set<std::string> branched;     // (the objects whose branches an earlier entry walked)
         std::string wrong;
         for (const auto& entry : entries) {
             const std::string from =
                 entry.empty() ? std::string() : "from the entry '" + entry + "'";
-            if (playings == walk_room_playings) {
-                ceiling = true;
+            int here = 0;
+            bool entry_ceiling = false;
+            const auto room_left = [&] {
+                return std::min(walk_room_playings - here, walk_room_total_playings - total);
+            };
+            const auto spend = [&] {
+                if (room_left() > 0) {
+                    ++here, ++total;
+                    return true;
+                }
+                if (total == walk_room_total_playings)
+                    room_ceiling = true;
+                else
+                    entry_ceiling = true;
+                return false;
+            };
+            const auto told = [&](const std::string& object, const room_playing& played) {
+                std::string said;
+                for (const auto& met : played.choices)
+                    said += (said.empty() ? "" : ",") + std::to_string(met.taken);
+                return (from.empty() ? std::string() : from + ", ") + "acting on '" + object + "'" +
+                       (said.empty() ? "" : ", answered " + said) + ": " + played.wrong;
+            };
+            // (The other answers of the choices a playing met past those it was given: a branch for each, kept
+            // only while it can be played under the ceilings.)
+            const auto branch_out = [&](const std::vector<int>& answers, const room_playing& played,
+                                        std::deque<std::vector<int>>& branches) {
+                for (std::size_t k = answers.size(); k < played.choices.size(); ++k)
+                    for (const int other : played.choices[k].shown) {
+                        if (other == played.choices[k].taken)
+                            continue;
+                        if (branches.size() >= static_cast<std::size_t>(std::max(0, room_left()))) {
+                            if (total + static_cast<int>(branches.size()) >= walk_room_total_playings)
+                                room_ceiling = true;
+                            else
+                                entry_ceiling = true;
+                            return;
+                        }
+                        std::vector<int> branch;
+                        for (std::size_t i = 0; i < k; ++i)
+                            branch.push_back(played.choices[i].taken);
+                        branch.push_back(other);
+                        branches.push_back(std::move(branch));
+                    }
+            };
+            if (!spend())
                 break;
-            }
-            ++playings;
             auto entered = play_room(engine, runner, name, entry, {}, {}, runner.most_ticks);
             if (!entered.wrong.empty()) {
                 wrong = (from.empty() ? std::string("entered") : from) + ": " + entered.wrong;
                 break;
             }
+            // Each object once, at its defaults.
+            std::vector<std::pair<std::string, room_playing>> firsts;
             for (const auto& object : entered.objects) {
-                std::deque<std::vector<int>> branches{{}};
+                if (!spend())
+                    break;
+                auto played = play_room(engine, runner, name, entry, object, {}, runner.most_ticks);
+                if (played.acted)
+                    ++clicks;
+                if (!played.wrong.empty()) {
+                    wrong = told(object, played);
+                    break;
+                }
+                firsts.emplace_back(object, std::move(played));
+            }
+            // Then the branches, of the objects no earlier entry has branched.
+            for (const auto& [object, first] : firsts) {
+                if (!wrong.empty() || entry_ceiling || room_ceiling)
+                    break;
+                if (!branched.insert(object).second)
+                    continue;
+                std::deque<std::vector<int>> branches;
+                branch_out({}, first, branches);
                 while (!branches.empty() && wrong.empty()) {
-                    if (playings == walk_room_playings) {
-                        ceiling = true;
+                    if (!spend())
                         break;
-                    }
                     const auto answers = std::move(branches.front());
                     branches.pop_front();
-                    ++playings;
                     auto played =
                         play_room(engine, runner, name, entry, object, answers, runner.most_ticks);
                     if (played.acted)
                         ++clicks;
                     if (!played.wrong.empty()) {
-                        std::string said;
-                        for (const auto& met : played.choices)
-                            said += (said.empty() ? "" : ",") + std::to_string(met.taken);
-                        wrong = (from.empty() ? std::string() : from + ", ") + "acting on '" +
-                                object + "'" + (said.empty() ? "" : ", answered " + said) + ": " +
-                                played.wrong;
+                        wrong = told(object, played);
                         break;
                     }
-                    // (No more branches are kept than can be played under the ceiling: a room
-                    // of many choices one after another would otherwise keep a list of each.)
-                    for (std::size_t k = answers.size(); k < played.choices.size() && !ceiling;
-                         ++k)
-                        for (const int other : played.choices[k].shown) {
-                            if (other == played.choices[k].taken)
-                                continue;
-                            if (static_cast<std::size_t>(playings) + branches.size() >=
-                                static_cast<std::size_t>(walk_room_playings)) {
-                                ceiling = true;
-                                break;
-                            }
-                            std::vector<int> branch;
-                            for (std::size_t i = 0; i < k; ++i)
-                                branch.push_back(played.choices[i].taken);
-                            branch.push_back(other);
-                            branches.push_back(std::move(branch));
-                        }
+                    branch_out(answers, played, branches);
                 }
-                if (!wrong.empty() || ceiling)
-                    break;
             }
-            if (!wrong.empty() || ceiling)
+            if (entry_ceiling)
+                cut_short.push_back(entry.empty() ? std::string("as its set file puts its actors")
+                                                  : "from the entry '" + entry + "'");
+            if (!wrong.empty() || room_ceiling)
                 break;
         }
         if (!wrong.empty()) {
@@ -553,9 +599,12 @@ void walk_rooms(walker& walk, campaign& engine, const room_runner& runner) {
             continue;
         }
         std::string detail = std::to_string(clicks) + (clicks == 1 ? " click" : " clicks");
-        if (ceiling)
-            detail += "; stopped at the walk's technical ceiling of " +
+        for (const auto& cut : cut_short)
+            detail += "; " + cut + ", stopped at the walk's technical ceiling of " +
                       std::to_string(walk_room_playings) + " playings";
+        if (room_ceiling)
+            detail += "; stopped at the walk's technical ceiling of " +
+                      std::to_string(walk_room_total_playings) + " playings of a room";
         walk.made(label, detail);
     }
 }

@@ -37,9 +37,11 @@ json read_json(const fs::path& file) {
     return in;
 }
 
-/// A checker for the part of JSON Schema these schemas use: `$ref` to `#/$defs/<name>`, `type`, `enum`, `required`,
-/// `properties`, `patternProperties`, `additionalProperties`, `items`, `minItems`, `maxItems`, `minProperties`,
-/// `minimum`, `minLength` and `anyOf`. It also notes, for each key of an object it meets, the place in the schema that
+/// A checker for the part of JSON Schema these schemas use: `$ref` to `#/$defs/<name>` (of this file or another),
+/// `type`, `const`, `enum`, `oneOf`, `anyOf`, `minimum`, `maximum`, `minLength`, `maxLength` (in code points),
+/// `pattern`, `required`, `properties`, `patternProperties`, `additionalProperties`, `propertyNames`, `minProperties`,
+/// `maxProperties`, `prefixItems`, `items`, `minItems`, `maxItems` and `uniqueItems`. A keyword it does not judge
+/// (`allOf`, `not`, `if`, `exclusiveMinimum`...) is reported as a problem, not passed over. It also notes, for each key of an object it meets, the place in the schema that
 /// names it, so a test can say which keys of a schema nothing uses.
 class checker {
 public:
@@ -105,8 +107,11 @@ private:
     static bool is_type(const json& value, const std::string& type) {
         if (type == "string")
             return value.is_string();
-        if (type == "integer")
-            return value.is_number_integer();
+        if (type == "integer") // (2.0 is an integer, as JSON Schema counts them)
+            return value.is_number_integer() ||
+                   (value.is_number_float() && value.get<double>() == static_cast<double>(static_cast<long long>(value.get<double>())));
+        if (type == "number")
+            return value.is_number();
         if (type == "boolean")
             return value.is_boolean();
         if (type == "array")
@@ -117,6 +122,16 @@ private:
     }
 
     void visit(const json& value, const json& schema, const std::string& at, const std::string& where) {
+        static const std::set<std::string> judged{
+            "$ref", "type", "const", "enum", "oneOf", "anyOf", "minimum", "maximum", "minLength", "maxLength",
+            "pattern", "required", "properties", "patternProperties", "additionalProperties", "propertyNames",
+            "minProperties", "maxProperties", "prefixItems", "items", "minItems", "maxItems", "uniqueItems",
+            // (annotations, which judge nothing)
+            "$schema", "$id", "$defs", "$comment", "title", "description", "default", "examples"};
+        if (schema.is_object())
+            for (const auto& [keyword, rule] : schema.items())
+                if (!judged.contains(keyword))
+                    fail(where, "its schema (" + at + ") says '" + keyword + "', which this checker does not judge");
         if (schema.contains("$ref")) {
             const auto ref = schema.at("$ref").get<std::string>();
             const auto hash = ref.find('#');
@@ -135,9 +150,15 @@ private:
             in_ = before;
             return;
         }
-        if (schema.contains("type") && !is_type(value, schema.at("type").get<std::string>())) {
-            fail(where, "is not " + schema.at("type").get<std::string>());
-            return;
+        if (schema.contains("type")) {
+            const auto& type = schema.at("type");
+            bool any = false;
+            for (const auto& one : type.is_array() ? type : json::array({type}))
+                any = any || is_type(value, one.get<std::string>());
+            if (!any) {
+                fail(where, "is not " + (type.is_string() ? type.get<std::string>() : type.dump()));
+                return;
+            }
         }
         if (schema.contains("const") && value != schema.at("const"))
             fail(where, "is not " + schema.at("const").dump());
@@ -157,6 +178,8 @@ private:
                 std::count_if(text.begin(), text.end(), [](char c) { return (static_cast<unsigned char>(c) & 0xC0) != 0x80; }));
             if (schema.contains("maxLength") && letters > schema.at("maxLength").get<std::size_t>())
                 fail(where, "is too long");
+            if (schema.contains("minLength") && letters < schema.at("minLength").get<std::size_t>())
+                fail(where, "is too short");
             if (schema.contains("pattern") && !std::regex_search(text, std::regex(schema.at("pattern").get<std::string>())))
                 fail(where, "does not match " + schema.at("pattern").dump());
         }
@@ -165,19 +188,12 @@ private:
             fail(where, "is not one of " + schema.at("enum").dump());
         if (schema.contains("minimum") && value.is_number() && value.get<double>() < schema.at("minimum").get<double>())
             fail(where, "is below " + schema.at("minimum").dump());
-        if (schema.contains("minLength") && value.is_string() && value.get<std::string>().size() < schema.at("minLength").get<std::size_t>())
-            fail(where, "is too short");
         if (schema.contains("anyOf")) {
             bool any = false;
             for (const auto& option : schema.at("anyOf"))
-                if (option.contains("required")) {
-                    bool all = value.is_object();
-                    for (const auto& key : option.at("required"))
-                        all = all && value.contains(key.get<std::string>());
-                    any = any || all;
-                }
+                any = any || passes(value, option, at + "/anyOf", where);
             if (!any)
-                fail(where, "has none of the keys " + schema.at("anyOf").dump());
+                fail(where, "has none of the keys or shapes of its anyOf " + schema.at("anyOf").dump());
         }
         if (value.is_array()) {
             if (schema.contains("minItems") && value.size() < schema.at("minItems").get<std::size_t>())
@@ -468,4 +484,36 @@ TEST(dialog_schema, the_room_and_sprite_schemas_refuse_what_their_readers_refuse
     const auto saving_schema = read_json(schema_dir / "saving.schema.json");
     EXPECT_TRUE(refused(saving_schema, read_json(source / "packs/examples/small-rooms/rules/saving.json"),
                         [](json& d) { d["checkpoints"].push_back("chart"); }));                       // uniqueItems
+}
+
+TEST(dialog_schema, the_checker_reports_a_keyword_it_does_not_judge_and_counts_as_json_schema_does) {
+    const auto problems_of = [](const json& schema, const json& value) {
+        checker c(schema);
+        return c.check(value);
+    };
+    // (A keyword it does not judge is a problem, not passed over.)
+    for (const auto& [keyword, rule] : std::vector<std::pair<std::string, json>>{
+             {"exclusiveMinimum", 0},
+             {"exclusiveMaximum", 9},
+             {"allOf", json::array({json::object()})},
+             {"not", json::object()},
+             {"if", json::object()},
+             {"then", json::object()},
+             {"contains", json::object()},
+             {"dependentRequired", json::object()}}) {
+        const auto problems = problems_of({{"type", "integer"}, {keyword, rule}}, 3);
+        ASSERT_EQ(problems.size(), 1u) << keyword;
+        EXPECT_NE(problems[0].find("'" + keyword + "', which this checker does not judge"), std::string::npos)
+            << problems[0];
+    }
+    // (anyOf of any options, not only of required keys.)
+    const json either = {{"anyOf", json::array({{{"type", "string"}}, {{"type", "integer"}, {"minimum", 5}}})}};
+    EXPECT_TRUE(problems_of(either, "a").empty());
+    EXPECT_TRUE(problems_of(either, 7).empty());
+    EXPECT_FALSE(problems_of(either, 3).empty());
+    // (Lengths are counted in code points, both ways; 2.0 is an integer.)
+    EXPECT_FALSE(problems_of({{"type", "string"}, {"minLength", 2}}, "\xc3\xa9").empty());
+    EXPECT_TRUE(problems_of({{"type", "string"}, {"maxLength", 1}}, "\xc3\xa9").empty());
+    EXPECT_TRUE(problems_of({{"type", "integer"}}, 2.0).empty());
+    EXPECT_FALSE(problems_of({{"type", "integer"}}, 2.5).empty());
 }

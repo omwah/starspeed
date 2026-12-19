@@ -68,6 +68,12 @@ Check the pack and its ledger, walk every screen and room, enter a room alone, o
 | `clock.input` | the chandlery | the workshop: the key taken, the lantern set to green; back in the shop the clock wound and chiming; Maren's talk at its "thanks" state, and "Let the clock chime." |
 | `save.input` | the workshop | the key taken; Alt+G saves the game in the room, Alt+L loads it, the room comes back as it stood; the lantern's choice |
 
+The walk (`--walk`) enters each room as its set file puts the captain and by each of its entries, acts on every
+object from each, and plays the other answers of the choices met (Maren's talk, the barrels, the lantern) once, from
+the first entry that meets them: it does not click places of the floor, nor act on one object after another in one
+visit, nor play Maren's talk to its end down every loop of it. The recordings play what it does not: the walk round
+the barrels, the key carried to the clock, the trade and the save.
+
 Each recording's first line under `# expect-screen:` names the screen it ends on, which the test of the example packs
 (`tests/unit/example_pack_test.cpp`) checks; `tests/unit/room_example_test.cpp` plays them through the game's real
 screens and checks what each changed.

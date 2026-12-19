@@ -691,6 +691,41 @@ TEST(example_rooms_pack, a_game_that_says_where_it_may_be_saved_and_cannot_show_
     EXPECT_TRUE(check_pack(pack).empty());
 }
 
+TEST(example_rooms_pack, the_first_chart_of_a_new_game_opens_the_save_dialog_where_the_game_says_it_may_be_saved) {
+    // (New game opens the chart; Alt+G there opens the save dialog in a game whose rules/saving.json names the chart,
+    // as every other chart of such a game does, and does nothing in a game without the file.)
+    const std::string save_key = "100 down key:left_alt\n101 down key:g\n102 up key:g\n103 up key:left_alt\n";
+    EXPECT_NE(ending_of(replay_chart(rooms, save_key, "first_chart_saved")).find(", screen file_dialog,"),
+              std::string::npos);
+    const auto unsaved = copy_of(rooms, "rooms_unsaved");
+    fs::remove(unsaved / "rules/saving.json");
+    EXPECT_NE(ending_of(replay_chart(unsaved, save_key, "first_chart_unsaved")).find(", screen chart,"),
+              std::string::npos);
+}
+
+TEST(example_rooms_pack, the_walk_acts_on_every_object_from_every_entry_however_the_talks_branch) {
+    // (Maren's talk branches without end; the walk gives each entry its own playings, and acts on each object from
+    // each entry first, so that a handler that fails only from a later entry is found.)
+    for (const auto& [object, entry] : std::vector<std::pair<std::string, std::string>>{{"bottle", "street"},
+                                                                                       {"window", "workshop"}}) {
+        const auto pack = copy_of(rooms, "rooms_walk_" + entry);
+        auto script = text_of(pack / "scripts/rooms.lua");
+        const std::string handler = "  function " + object + ":on_click()\n";
+        const auto at = script.find(handler);
+        ASSERT_NE(at, std::string::npos) << handler;
+        script.insert(at + handler.size(),
+                      "    if r.entry() == \"" + entry + "\" then error(\"only from " + entry + "\") end\n");
+        write(pack / "scripts/rooms.lua", script);
+        std::string said;
+        EXPECT_EQ(launch(pack, "--walk", said), 1) << said;
+        EXPECT_NE(said.find("walk: room (chandlery): not made: from the entry '" + entry + "', acting on '" +
+                            object + "'"),
+                  std::string::npos)
+            << said;
+        EXPECT_NE(said.find("only from " + entry), std::string::npos) << said;
+    }
+}
+
 TEST(example_rooms_pack, each_room_is_entered_alone_by_its_entries_and_drawn) {
     for (const auto& [room, entry] : std::vector<std::pair<std::string, std::string>>{
              {"chandlery", "street"}, {"chandlery", "workshop"}, {"workshop", "shop"}}) {

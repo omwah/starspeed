@@ -180,7 +180,8 @@ actor's `stand_<facing>` at the scale for where it stands, walk-behinds over the
 It is a picture for the room's author, not the game's: it is full colour (an RGBA PNG, every pixel opaque) with
 colours outside the pack's palette, its labels in a tiny font of its own (capitals of 3 by 5 dots, drawn at the
 scale), and it is the same bytes every time for the same files. A set file the game refuses is refused with the
-game's words. A picture of more than 16777216 pixels (4096 by 4096; a technical ceiling) is refused before anything
+game's words, and a map's backdrop the import would refuse (full colour, or on another palette than the game's)
+with the import's, once its size is held to the ceiling below. A picture of more than 16777216 pixels (4096 by 4096; a technical ceiling) is refused before anything
 is decoded, saying so (`its preview would be 65536 by 16384 pixels, more than 16777216 ...: give a lower --scale, or
 preview a smaller room`), as is a backdrop of more pixels than that. A sprite that cannot be read is left out (its place still drawn); a sprite's layers are not drawn.
 

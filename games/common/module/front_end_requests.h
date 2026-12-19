@@ -63,10 +63,12 @@ struct scene_runner {
     long long most_ticks = walk_scene_ticks;
 };
 
-/// The walk's technical ceilings for rooms: the playings of one room (its entries, each object
-/// acted on from each, and the branches of the choices met), and the ticks of one playing (about
-/// eight and a half minutes of the game's clock; `--walk-ticks` sets another).
+/// The walk's technical ceilings for rooms: the playings from one entry of a room (entering it, each object
+/// acted on from it, and the branches of the choices met), the playings of one room, all its entries' together,
+/// and the ticks of one playing (about eight and a half minutes of the game's clock; `--walk-ticks` sets
+/// another).
 inline constexpr int walk_room_playings = 1024;
+inline constexpr int walk_room_total_playings = 16384;
 inline constexpr long long walk_room_ticks = 36000;
 
 /// What runs the screen of a room the walk has made, with no window: `start` puts it up alone,

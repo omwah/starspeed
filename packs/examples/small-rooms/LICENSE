@@ -1,7 +1,7 @@
 Small Rooms: licence
 
 Everything in this directory that is not program code (the words, numbers and tables, the pictures, sprites, rooms,
-maps, scenes, fonts and recordings, and the data the scripts read) is dedicated to the public domain under CC0 1.0
+maps, scenes, fonts, sounds and recordings, and the data the scripts read) is dedicated to the public domain under CC0 1.0
 Universal, whose legal code follows. The Lua script scripts/rooms.lua and the Python scripts in tools/ are dedicated
 under the same terms. The font files made from DejaVu fonts are under the licence in fonts/LICENSE-DejaVu.txt.
 ASSETS.toml lists every file with its licence, what made it and its SHA-256.

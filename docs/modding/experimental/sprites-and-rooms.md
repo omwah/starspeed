@@ -139,7 +139,7 @@ tells it.
 | a saved room's tick | 9223372036854775807 | [rooms](rooms.md#technical-ceilings) |
 | tables inside tables in a saved room's arguments | 64 deep | [saving](rooms.md#saving-in-a-room) |
 | objects and lists inside each other in a saved game's text | 256 deep | [saves](saves.md) |
-| the walk's playings of one room | 1024 | [checking](rooms.md#checking-rooms) |
+| the walk's playings from one entry of a room; of a room in all | 1024; 16384 | [checking](rooms.md#checking-rooms) |
 | the walk's ticks of one playing of a room | 36000 (`--walk-ticks`) | [testing](testing.md#on-the-command-line) |
 | a run of `--room` with no window and no `--ticks` | 360000 ticks | [testing](testing.md#on-the-command-line) |
 | a map of the Tiled editor | 16 MiB | [Tiled](tiled-rooms.md#technical-ceilings) |

@@ -741,6 +741,18 @@ after 36,000 ticks (`--walk-ticks N`: N), waiting for nothing the player does:
     walk: room (store_room): made (10 clicks)
     walk: room (store_room): not made: acting on 'ledger': the player's actor ends short of the walk_to of 'ledger' (it cannot reach it)
 
+**What the walk covers, and what it does not.** From each entry (and as the set file puts its actors) the walk first
+acts on every object once, each choice at its default, so that whatever a handler does from that entry is met for
+every object; then it plays the branches, the other answers of the choices met, object by object, for each object
+whose branches no earlier entry has walked: a talk whose answers loop is the same tree from every entry, and is walked
+once, from the first entry that meets it. Each entry has its own playings, 1024 at the most, and the room 16384 in all
+([technical ceilings](#technical-ceilings)): past an entry's, the walk goes on to the next entry, and says so (`from
+the entry 'workshop', stopped at the walk's technical ceiling of 1024 playings`); past the room's, it stops. Not
+covered: a branch of a later entry where it differs from the first's, sequences of objects (each playing enters the
+room afresh and acts on one object; what one object leaves the game's variables at is kept for the next, so the
+order of the room's objects decides what each sees), places of the floor clicked, and an answer of a choice beyond the
+ceilings. Recordings cover what the walk does not.
+
 ## Trying a room
 
 ```
@@ -804,7 +816,8 @@ its numbers' range; each is said as such where it is met:
 | a saved room's tick | 9223372036854775807 |
 | tables inside tables in the arguments a saved game keeps of a room | 64 deep |
 | a room's variable (`r.set_var`, `room_state:<name>=<n>`) | -2147483647 to 2147483647 |
-| the walk's playings of one room (its entries, its objects and the branches of their choices) | 1024: no more branches are kept to play than that leaves |
+| the walk's playings from one entry of a room (entering it, its objects and the branches of their choices) | 1024: no more branches are kept to play than that leaves, and the walk goes on to the next entry |
+| the walk's playings of one room, all its entries' together | 16384: the walk of the room stops |
 | the objects and lists inside each other in a saved game's text | 256 (see [saves](saves.md#the-saved-game-of-a-game-of-its-own)) |
 | the walk's ticks of one playing of a room | 36,000 (`--walk-ticks` sets another) |
 | a scale | 400 percent |

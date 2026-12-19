@@ -189,9 +189,12 @@ A room is a picture the player points into, its objects run by a short Lua scrip
 `packs/examples/small-rooms` has every part of rooms in one place (its README says where), and
 [sprites and rooms](sprites-and-rooms.md) tells the whole layer in one read. To add a room:
 
-1. In `game.toml`: `format = 6` and `script = "scripts/rooms.lua"`.
-2. A backdrop: a 640 by 360 palette picture, `pictures/shop.png`, drawn in entries 1 to 239 (a
-   room gives 240 to 255 to the toolkit's colours).
+1. In `game.toml`: `format = 6`. A pack with a script already (small-trade's is
+   `scripts/wheel.lua`) adds the room to it; one with none says `script = "scripts/rooms.lua"`.
+2. A backdrop: a 640 by 360 palette picture, `pictures/shop.png`, on the pack's palette and in
+   entries 1 to 239 (a room gives 240 to 255 to the toolkit's colours). Bring a picture there with
+   `starspeed-pack picture art/shop.png mygame/pictures/shop.png --palette
+   mygame/pictures/title.png --size 640x360 --entries 1-239` (section 5).
 3. Its set file, `rooms/shop.json`: the room's space, its backdrop and a hotspot (a box and a
    name). Or draw it in the Tiled editor and `starspeed-pack room import rooms/shop.tmj`
    ([Tiled](tiled-rooms.md)).
@@ -199,7 +202,7 @@ A room is a picture the player points into, its objects run by a short Lua scrip
        {"format": 1, "space": [640, 360], "backdrop": "shop",
         "objects": [{"id": "door", "name": "The door", "area": {"box": [24, 70, 76, 166]}}]}
 
-4. In `scripts/rooms.lua`, the room and what a click on the door does:
+4. In the script (`scripts/wheel.lua`, or your own), the room and what a click on the door does:
 
        starspeed.room("shop", function(r, args)
          local door = r.object("door")

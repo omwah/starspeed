@@ -384,7 +384,15 @@ std::unique_ptr<ui::screen> campaign::start_new_game(int cluster_index) {
     publish(hooks::game_started{cluster_index});
     // (A game without a chart moves the player by its flow: the game is begun, and no chart is
     // made.)
-    return has_subsystem(subsystem_names::chart) ? make_chart() : nullptr;
+    return has_subsystem(subsystem_names::chart) ? chart_with_file_keys(make_chart()) : nullptr;
+}
+
+std::unique_ptr<ui::screen> campaign::chart_with_file_keys(std::unique_ptr<ui::screen> chart) {
+    // (The save and load keys, as every other chart of a game that says where it may be saved has them; a game
+    // that says nothing (the originals) gets none from page_file_keys.)
+    if (auto* const map = dynamic_cast<screens::starmap_screen*>(chart.get()))
+        map->set_file_dialog(page_file_keys(), page_refusal());
+    return chart;
 }
 
 std::unique_ptr<ui::screen> campaign::begin_new_game(int cluster_index) {
@@ -439,7 +447,7 @@ std::unique_ptr<ui::screen> campaign::make_loaded_cockpit() {
     }
     if (auto cockpit = make_cockpit(here))
         return cockpit;
-    return make_chart(); // (a game without what the cockpit needs)
+    return chart_with_file_keys(make_chart()); // (a game without what the cockpit needs)
 }
 
 screens::instrument_readings campaign::instruments() {

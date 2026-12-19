@@ -10,13 +10,13 @@ allowed = ["CC0-1.0", "Bitstream-Vera"]
 [[file]]
 path = "LICENSE"
 generator = "hand-written"
-sha256 = "c8fff52f89828029988ed8298c1c18321d19d815ed159ca702668bc2749ed74b"
+sha256 = "05302d3c62d79866df0c28198a2ced34da07e6353114a11006e6b6d5482a534d"
 licence = "CC0-1.0"
 
 [[file]]
 path = "README.md"
 generator = "hand-written"
-sha256 = "fa2850674b1c85422d1432d82c9275fe408d9ffc3e273e31d06dab03a11c6b39"
+sha256 = "6fc1384a80dcc75b5582dd98b8734a42622147536c6066641e0a3b5d9fcaebff"
 licence = "CC0-1.0"
 
 [[file]]

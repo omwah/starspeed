@@ -378,6 +378,7 @@ core::result<std::string> preview_room(const fs::path& room, const room_preview_
         }
         std::string set_text = *text;
         const std::string name = room.stem().string();
+        std::optional<tiled_context> map_context; // (a map's, to judge its backdrop once its size is held)
         if (room.extension() == ".tmj" || is_tiled_map(*text)) {
             tiled_context context;
             context.file = room;
@@ -406,6 +407,7 @@ core::result<std::string> preview_room(const fs::path& room, const room_preview_
             if (!made)
                 return std::unexpected(made.error());
             set_text = made->text;
+            map_context = std::move(context);
         }
         const auto set = rm::read_set(set_text, "rooms/" + name + ".json");
         if (!set)
@@ -440,6 +442,13 @@ core::result<std::string> preview_room(const fs::path& room, const room_preview_
                                   std::to_string(backdrop_size->second) +
                                   " pixels, more than the preview reads (" +
                                   std::to_string(preview_pixels) + ", a technical ceiling)");
+        // (A map's backdrop, its size held to the ceiling, is judged as the import judges it: a picture the import
+        // would refuse, full colour or on another palette, is refused in the import's words, not drawn.)
+        if (map_context) {
+            map_context->judge_backdrop = true;
+            if (auto judged = room_from_tiled(*text, *map_context); !judged)
+                return std::unexpected(judged.error());
+        }
         std::optional<content::image> backdrop;
         if (backdrop_size)
             if (auto picture = read_png(backdrop_path))
