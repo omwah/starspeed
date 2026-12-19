@@ -387,7 +387,7 @@ being entered (the error stream says which), and `starspeed-pack check` says so 
 
 | Key | Meaning |
 |---|---|
-| `walkable` | a list of one or more areas: `{"outline": [[x, y], ...], "holes": [[[x, y], ...], ...]}`, each an outline of 3 or more corners in order (either way round) and the holes cut out of it, in the room's units. A point on an edge is in the area (an actor may walk along a wall or a hole's edge). Areas are not joined: an actor walks only in the area it stands in, so where two floors meet, draw one outline round both |
+| `walkable` | a list of one or more areas: `{"outline": [[x, y], ...], "holes": [[[x, y], ...], ...]}`, each an outline of 3 or more corners in order (either way round) and the holes cut out of it (at most 85), in the room's units. A hole lies inside its outline and touches neither it nor another hole: where two would meet, draw one hole round both, or the outline round the hole. A point on an edge is in the area (an actor may walk along a wall or a hole's edge). Areas are not joined: an actor walks only in the area it stands in, so where two floors meet, draw one outline round both |
 | `walk_behinds` | a list of `{"poly": [[x, y], ...], "baseline": y}`: the backdrop's pixels inside the polygon (a pixel by its middle; the backdrop's clear colour, entry 0, stays clear) drawn again over what stands behind: among the objects and actors of layer 0, in the order of `baseline`, and over one whose baseline is the same. An actor whose feet are above the baseline is drawn behind the part of the backdrop (a counter, a pillar) |
 | `scale` | `{"far": [y, percent], "near": [y, percent]}`, the far `y` above the near: an actor standing at or above `far`'s `y` is drawn at its percent, at or below `near`'s at its, and in between in a straight line, rounded down to a whole percent (1 to 400) |
 | `actors` | the actors the room starts with, below; drawn and pointed at among the objects, after them where all else is even |
@@ -406,27 +406,36 @@ An actor:
 
 The file is refused, naming the place, for an outline or a hole with fewer than 3 corners, a corner given twice in a
 row, no area (its corners on one line), edges that cross or touch (other than neighbours at their corner) or fold back
-along each other; a hole that goes out of its outline; a walk-behind's polygon so; more corners than the ceiling; a
-far `y` of the scale not above its near; two player's actors; and the walking keys in a file of format 1.
+along each other; a hole that goes out of its outline or touches it, and holes that touch or overlap each other; a
+walk-behind's polygon so; more corners or holes than the ceilings; an area whose corners would take more than the
+ceiling of work to join (below: many corners on one straight line are what make it so); a far `y` of the scale not
+above its near; two player's actors; and the walking keys in a file of format 1.
 
 ### Walks
 
 A walk goes by the shortest way inside the area the actor stands in: straight where the straight line stays in it,
 else bending at corners of the area (the corners of its outline that point in, and those of its holes that point
 out). Whole numbers only: the length of a line is counted in sixteenths of a unit (the whole square root of its squared
-length, rounded down), and of two ways as long the one by the corner listed first in the file is taken, so the same
-walk is the same on every machine.
+length, rounded down), so the way is the shortest as lengths are so counted: within a sixteenth of a unit a line of
+the truly shortest. Of ways as short, the one through the corner settled first: the corners are settled nearest first
+by the way to them from the start, and of corners as near, in the order the file lists them (the outline's, then each
+hole's), so the same walk is the same on every machine. The work of finding ways is counted in edge tests (an edge or
+a corner looked at once, the same count on every machine) and held to two ceilings: joining an area's corners as the
+room is entered, and all the ways asked for in one tick ([ceilings](#technical-ceilings)).
 
-- **A place outside the area** (off the floor, in a hole, in another area) is taken as the area's point nearest to it:
-  the foot of the line from it to the nearest edge (the first listed, of edges as near), rounded to whole units, and
-  moved by a unit where rounding put it out. The walk ends there, **short** of the place asked.
+- **A place outside the area** (off the floor, in a hole, in another area) is taken as the whole point in the area
+  nearest to it (of points as near, the higher up, then the further left), found row by row from the edges that cross
+  each row, outward from the place's row. The walk ends there, **short** of the place asked.
 - **A place out of reach** (holes that cut the area in two) is walked toward: the walk goes to the corner it can reach
-  nearest to the place, and ends short of it.
+  nearest to the place in a straight line (of corners as near, the one with the shorter way, then the one listed
+  first), and ends short of it.
 - **An actor standing outside every area** walks first straight to the nearest point of the nearest area.
 - **Movement.** Each tick an actor goes its speed: units a second times 256 over 70, in 256ths of a unit, rounded down
   (times its scale over 100 where it `scale_speed`s; one 256th at the least), along the lines of its way, the rest of
   a tick's step going on past a corner. Its place is kept in 256ths; the place it is drawn and pointed at is the
-  nearest whole unit (a half rounded up). A walk of 100 units a second goes 365 256ths a tick.
+  nearest whole unit (a half rounded up). A walk of 100 units a second goes 365 256ths a tick. A step cut to nothing
+  both ways (a step of a 256th, on a line not straight across or down) goes a 256th along the longer way, so every
+  walk ends.
 - **Facing.** As it starts and at each corner it faces the way of its next line (of four ways, or of eight for a
   costume that walks them: a way between where the line is more than 22.5 degrees from a straight one, as 414
   thousandths, in whole numbers), plays `walk_<way>` and, as it arrives, `stand_<way>`.
@@ -450,6 +459,9 @@ In a room with a player's actor and walkable areas:
   the arrows go through the objects.)
 
 While a handler that blocks runs, no click walks the player's actor; a script may walk it (`r.player():walk_to(...)`).
+A hidden player's actor (`o:hide`) is walked by no click: a click on the floor does nothing, and an object with a
+`walk_to` is acted on at once, where the actor is. Where the walk a click asks for is refused (past a ceiling of the
+walks in a tick, below), the click does nothing at all: the actor does not walk, and the object is not acted on.
 
 ### Calls
 
@@ -542,7 +554,8 @@ A room's walking is judged too. Faults: an actor's costume that cannot be had, o
 walks by (naming them); a walkable area or a walk-behind the reader refuses (above); a set file of format 2 in a pack
 that does not say `format = 5`. Warnings: an actor standing outside every walkable area (its first walk goes straight
 to the nearest one), a player's actor in a room with no walkable areas, an object's `walk_to` outside every walkable
-area or that the player's actor cannot reach from where it stands (it walks to the nearest point it can reach), a
+area or that the player's actor cannot reach from where it stands (from outside every area, from the nearest one, as
+the game walks it; it walks to the nearest point it can reach), a
 `walk_to` in a room with no player's actor (the object is acted on where it is), and walk-behinds in a room with no
 backdrop. A sprite that only an actor's `costume` names is not one "no one shows".
 
@@ -578,7 +591,10 @@ its numbers' range; each is said as such where it is met:
 | names the objects' frames fire in one tick | 65536: a tag played past it (`o:set_state`, `o:play`) raises an error, and names fired by the frames as the sprites play on are dropped and end the room |
 | threads of a room at once | 4096 |
 | corners of a room's walkable areas, their holes' counted | 256 |
-| walks asked for in one tick of a room (each finds a way: `a:walk_to`, a click) | 16: the call past it raises an error, and a click past it walks nowhere |
+| holes of one walkable area | 85 |
+| the work of joining an area's corners (which see which), as the room is entered and as its set file is read | 16000000 edge tests: past it the set file is refused |
+| walks asked for in one tick of a room (each finds a way: `a:walk_to`, a click) | 16: the call past it raises an error, and a click past it does nothing (neither walks nor acts) |
+| the work of the ways found in one tick of a room, all together | 4000000 edge tests: the walk past it is refused as the 17th walk is (the walk the actor was on goes on) |
 | walk-behinds of a room | 256 (each of 3 to 256 corners) |
 | the boxes about a room's walk-behinds (each cut from the backdrop once, as the room is entered) | 16777216 units all told |
 | an actor's speed | 65536 units a second |

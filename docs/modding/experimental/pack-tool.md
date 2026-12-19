@@ -155,7 +155,8 @@ is clean has none. It reads and judges:
     conversations has none of; a box `speech` of `layouts/boxes.json` that is not a words box, or `strip` that is not
     an answers box; a pack with rooms that does not say `format = 4`. Of [walking](rooms.md#walking): a walkable area or
     walk-behind the reader refuses (a polygon with too few corners, a corner twice in a row, no area, edges that cross
-    or touch, a hole out of its outline: `walkable[0].outline: has edges that cross or touch: from [0, 0] and
+    or touch, a hole out of its outline or touching it or another hole, too many holes, an area whose corners take
+    too much work to join: `walkable[0].outline: has edges that cross or touch: from [0, 0] and
     from [10, 0]`); an actor's costume the pack has not, or without the tags an actor stands and walks by (`actors[0]
     (captain).costume: the sprite 'lamp_wheel' has not the tags stand_s, ...`); a set file of format 2 in a pack that
     does not say `format = 5`. *Warnings*: an object wholly off the room's space, a backdrop not of the size of the

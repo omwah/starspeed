@@ -28,7 +28,7 @@
         "required": ["outline"],
         "properties": {
           "outline": {"$ref": "#/$defs/corners"},
-          "holes": {"type": "array", "items": {"$ref": "#/$defs/corners"}}
+          "holes": {"description": "At most 85; each inside the outline, touching neither it nor another hole.", "type": "array", "maxItems": 85, "items": {"$ref": "#/$defs/corners"}}
         }
       }
     },
