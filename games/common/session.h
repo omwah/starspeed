@@ -40,6 +40,8 @@ public:
 
     ui::screen_stack& screens() { return stack_; }
     render::renderer& renderer() { return *renderer_; }
+    /// The font the screens are given (`screen_context::font`).
+    const content::font& font() const { return font_; }
     input::bindings& bindings() { return bindings_; }
     /// The actions of the run, whose codes the settings are laid over when they change (without
     /// this, the program's own).

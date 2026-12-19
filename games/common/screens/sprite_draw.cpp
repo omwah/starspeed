@@ -138,6 +138,28 @@ bool sprite_figure::hits(int x, int y) const {
     return animation::sprite_hits(*sheet_, body_.frame(), body_.flipped(), x, y);
 }
 
+std::optional<std::pair<int, int>> sprite_figure::point(std::string_view name, int origin_x,
+                                                        int origin_y) const {
+    const int frame = body_.frame();
+    if (frame < 0 || static_cast<std::size_t>(frame) >= sheet_->frames.size())
+        return std::nullopt;
+    const auto at = sheet_->point(name, frame);
+    if (!at)
+        return std::nullopt;
+    const auto& f = sheet_->frames[static_cast<std::size_t>(frame)];
+    const bool flipped = body_.flipped();
+    const auto [dx, dy] = corner_of(f, flipped);
+    const int px = flipped ? f.w - 1 - at->first : at->first;
+    return std::pair{origin_x + dx + px, origin_y + dy + at->second};
+}
+
+std::string_view sprite_figure::tag() const {
+    const int tag = body_.tag();
+    return tag < 0 || static_cast<std::size_t>(tag) >= sheet_->tags.size()
+               ? std::string_view()
+               : std::string_view(sheet_->tags[static_cast<std::size_t>(tag)].name);
+}
+
 sprite_speaker_view::sprite_speaker_view(std::shared_ptr<const animation::sprite_speaker> speaker)
     : speaker_(std::move(speaker)), figure_(speaker_->sheet) {
     figure_.show(speaker_->idle);

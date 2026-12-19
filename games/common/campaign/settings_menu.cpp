@@ -1,5 +1,6 @@
 #include "games/common/campaign/game_internal.h"
 #include "games/common/controls/catalog.h"
+#include "games/common/hooks/room_scripts.h"
 #include "games/common/preferences.h"
 #include "games/common/present/graphics_report.h"
 #include "games/common/screens/cockpit_menu.h"
@@ -410,6 +411,15 @@ std::unique_ptr<ui::screen> campaign::make_settings_menu() {
                                  s.video.cinematic_auto = !s.video.cinematic_auto;
                              }});
         }
+        // (Only a game with rooms has the switch for the talks they show: on the talk's own page,
+        // or said in the room with the choices in a strip.)
+        if (const auto* rooms = room_scripts(); rooms && !rooms->names().empty())
+            lines.push_back({[](const settings::settings& s) {
+                                 return "Talks as menus: " + on_off(s.video.talks_as_menus);
+                             },
+                             [](settings::settings& s, int) {
+                                 s.video.talks_as_menus = !s.video.talks_as_menus;
+                             }});
         // (Only a run with a window has pictures to pace. It is the last line, so that the others
         // are where they are with a window and without: a recording made in one plays the same in
         // a run with none.)

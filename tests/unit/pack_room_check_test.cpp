@@ -211,3 +211,44 @@ TEST(pack_room_check, a_sprite_a_bundled_mods_room_names_is_not_one_no_one_shows
               nullptr)
         << all_of(found);
 }
+
+TEST(pack_room_check, a_rooms_talks_name_a_species_the_game_talks_with_and_an_object_of_its_set) {
+    const auto pack = copy_of("talks");
+    change(pack / "scripts/wheel.lua", R"(ss.room("lamp_wheel", function(r, args))",
+           R"(ss.room("lamp_wheel", { talks = { pell = { by = "wheel", species = 2 },
+                                         far = { by = "keeper", species = 9 } } }, function(r, args))");
+    const auto found = check_pack(pack);
+    // (Pell's species talks; the keeper is no object of the set, and species 9 has no talk.)
+    EXPECT_EQ(told(found, "rooms/lamp_wheel.json", "talks.pell", ""), nullptr) << all_of(found);
+    const auto* species = told(found, "rooms/lamp_wheel.json", "talks.far",
+                               "shows the talk of the species 9, and the game has no "
+                               "conversation with it");
+    ASSERT_NE(species, nullptr) << all_of(found);
+    EXPECT_FALSE(species->warning);
+    const auto* by = told(found, "rooms/lamp_wheel.json", "talks.far",
+                          "the talk is said by 'keeper', which the set file has not");
+    ASSERT_NE(by, nullptr) << all_of(found);
+    EXPECT_TRUE(by->warning);
+}
+
+TEST(pack_room_check, the_boxes_a_room_lays_its_words_and_choices_in_must_be_of_their_kinds) {
+    const auto pack = copy_of("boxes");
+    std::ofstream(pack / "layouts/boxes.json", std::ios::binary)
+        << R"({"speech": {"kind": "answers", "rows": 2}, "strip": {"kind": "words", "panel": -1}})";
+    const auto found = check_pack(pack);
+    const auto* speech =
+        told(found, "layouts/boxes.json", "'speech'",
+             "a room lays its words over this box, which must be of the kind \"words\"");
+    ASSERT_NE(speech, nullptr) << all_of(found);
+    EXPECT_FALSE(speech->warning);
+    EXPECT_NE(told(found, "layouts/boxes.json", "'strip'",
+                   "a room lays its choices over this box, which must be of the kind "
+                   "\"answers\""),
+              nullptr)
+        << all_of(found);
+    // (Of their kinds, they pass.)
+    std::ofstream(pack / "layouts/boxes.json", std::ios::binary)
+        << R"({"speech": {"kind": "words", "panel": -1}, "strip": {"kind": "answers", "rows": 2}})";
+    const auto again = check_pack(pack);
+    EXPECT_EQ(told(again, "layouts/boxes.json", "", "a room lays"), nullptr) << all_of(again);
+}

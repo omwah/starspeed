@@ -1,7 +1,9 @@
 // The campaign's rooms: the screen of a room a script registered, with its set file read, its
 // backdrop and its objects' sprites taken from the game's files.
 #include "games/common/campaign/game_internal.h"
+#include "games/common/campaign/talks_subsystem.h"
 #include "games/common/hooks/room_scripts.h"
+#include "games/common/preferences.h"
 #include "games/common/room/room_screen.h"
 
 #include <map>
@@ -109,6 +111,22 @@ std::unique_ptr<ui::screen> campaign::make_room(std::string_view name, const std
         return read->emplace(sprite, content_->sprite(sprite)).first->second;
     };
     setup.cue_loops = [this](std::string_view cue) { return cue_loops(data().cues, cue); };
+    // The words' and the strip's boxes: the pack's, each font they name one of the game's.
+    if (const auto* boxes = content_->boxes())
+        setup.boxes = *boxes;
+    const auto font_of =
+        [this, read = std::make_shared<
+                   std::map<std::string, std::shared_ptr<const content::font>, std::less<>>>()](
+            std::string_view font) -> std::shared_ptr<const content::font> {
+        if (const auto at = read->find(font); at != read->end())
+            return at->second;
+        std::shared_ptr<const content::font> found;
+        if (auto fonts = content_->fonts(font); fonts && !fonts->empty())
+            found = std::make_shared<const content::font>(std::move(fonts->front()));
+        read->emplace(std::string(font), found);
+        return found;
+    };
+    setup.has_font = [font_of](std::string_view font) { return font_of(font) != nullptr; };
     auto director = std::make_unique<room::director>(std::move(setup));
     if (auto taken = director->take_set(set); !taken) {
         why = room::set_path(script->options().set.value_or(room_name)) + ": " +
@@ -129,8 +147,62 @@ std::unique_ptr<ui::screen> campaign::make_room(std::string_view name, const std
         publish(hooks::room_clicked{room_name, object});
     };
     a.left = [this, room_name] { publish(hooks::room_left{room_name}); };
+    a.chose = [this, room_name](const std::string& choice, int answer) {
+        publish(hooks::room_choice{room_name, choice, answer});
+    };
+    a.font = font_of;
+    a.talk = [this](int species, std::shared_ptr<screens::talk_presenter> presenter,
+                    std::string& why) {
+        return make_room_talk(species, std::move(presenter), why);
+    };
+    a.talks_as_menus = [kept = preferences_] {
+        return kept && kept->values().video.talks_as_menus;
+    };
     a.done = room_done_;
     return std::make_unique<room::screen>(std::move(a));
+}
+
+} // namespace starspeed::games::common
+
+namespace starspeed::games::common {
+
+std::unique_ptr<ui::screen>
+campaign::make_room_talk(int species, std::shared_ptr<screens::talk_presenter> presenter,
+                         std::string& why) {
+    // (As a script's talk.open has it: the talk with the species at the system the ship is at.)
+    if (!mod_variables()) {
+        why = "no game is being played";
+        return nullptr;
+    }
+    const entt::entity here = ship_system();
+    if (here == entt::null) {
+        why = "the ship is at no system";
+        return nullptr;
+    }
+    if (!has_talk_with(species)) {
+        why = "the game has no talk with species " + std::to_string(species) + " in this cluster";
+        return nullptr;
+    }
+    if (*talks_part().talks_open > 0) {
+        why = "a talk is open already (the room was entered from it): a room opens no talk over "
+              "another";
+        return nullptr;
+    }
+    auto made =
+        make_conversation(species, world_.get<star_system_info>(here).kind == 2 ? 2 : 1, false);
+    auto* const talk = dynamic_cast<screens::conversation_screen*>(made.get());
+    if (!talk) {
+        why = "no one answers";
+        return nullptr;
+    }
+    // (No saving from a talk in a room, as from the room; shown in the room, it leaves the
+    // room's tune as it is.)
+    talk->set_file_dialog({}, {});
+    if (presenter) {
+        talk->set_presenter(std::move(presenter));
+        talk->set_tunes(0, 0);
+    }
+    return made;
 }
 
 } // namespace starspeed::games::common

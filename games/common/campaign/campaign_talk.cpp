@@ -413,7 +413,16 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind, b
     talk->set_sync(sync);
     // After it the species is one the ship has met (the chart and the lines of an approach name
     // only those), and the standings are held within their bounds again.
-    talk->set_ended([this, species, player, talked_out] {
+    // (Counted while its screen lives: a room opens no talk over another.)
+    struct counted {
+        std::shared_ptr<int> open;
+        explicit counted(std::shared_ptr<int> o) : open(std::move(o)) { ++*open; }
+        ~counted() { --*open; }
+        counted(const counted&) = delete;
+        counted& operator=(const counted&) = delete;
+    };
+    talk->set_ended([this, species, player, talked_out,
+                     alive = std::make_shared<counted>(talks_part().talks_open)] {
         *talked_out = true;
         auto& values = world_.get<variables>(player).values;
         hold_standings(values, data());

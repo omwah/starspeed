@@ -34,6 +34,8 @@ constexpr int sounds = 4096;                  ///< sounds that loop playing at o
 constexpr int sound_orders = 4096;            ///< sounds started or stopped and tunes, in one tick
 constexpr int events = 65536;                 ///< names the objects' frames fire, in one tick
 constexpr std::int64_t ticks = 2147483647;    ///< ticks of one wait or one caption
+constexpr int lines = 4096;                   ///< words said up at once
+constexpr int answers = 4096;                 ///< answers of one choice
 } // namespace ceilings
 
 /// Where a pointer finds an object: the frame its sprite shows (as the sprite's `hit` says), a box,

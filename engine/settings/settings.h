@@ -54,6 +54,9 @@ namespace starspeed::settings {
 ///                            # only when not "look"; only a game that has views offers it
 ///     cinematic_auto = true  # views that come by themselves at a moment of the fight (written
 ///                            # only when false)
+///     talks_as_menus = false # a talk a game's room shows is on the talk's own page, not said
+///                            # over the room's people with its choices in a strip (written only
+///                            # when true; only a game with rooms offers it)
 ///
 ///     [audio]
 ///     volume = 0.8           # 0.0 .. 1.0
@@ -131,6 +134,8 @@ struct settings {
         cinematic_way cinematic = cinematic_way::look;
         /// Cinematic views that come by themselves at a moment of the fight.
         bool cinematic_auto = true;
+        /// A talk a room shows is on the talk's own page (a game that has rooms).
+        bool talks_as_menus = false;
         /// The graphics path asked for, from the next start (a game that draws on the GPU).
         renderer_choice renderer = renderer_choice::automatic;
         /// How the picture is scaled to the window.

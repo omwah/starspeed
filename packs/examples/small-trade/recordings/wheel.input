@@ -3,9 +3,12 @@ starspeed-input 1
 # Small Trade: the talk with Pell at Quay (see talk.input) offers the lamp wheel: after Go on, the third choice ("Try
 # the lamp wheel.") runs the action room:lamp_wheel, which enters the room of the wheel (rooms/lamp_wheel.json and
 # scripts/wheel.lua). The pointer is put on the wheel, which shows its name, and clicked: a token is spent and the
-# reels turn. Then Tab twice goes from the wheel to the door and to the plate of the wheel's rules, framed, and Return
-# reads them. The pointer's places are in the pixels of the picture, 1280 by 720: a place of the room, in units, is
-# twice as far.
+# reels turn. They stop on no match, and the wheel says so over itself; Return skips its words, and as its light goes
+# out it offers another pull in the strip at the bottom of the room. The pointer is put on "Pull again." and clicked:
+# the reels turn again and stop on three lamps, and the wheel's words run their time. At its next offer Return takes
+# the answer it comes up on, "Leave the wheel be.". Then Tab twice goes to the door and to the plate of the wheel's
+# rules, framed, and Return reads them. The pointer's places are in the pixels of the picture, 1280 by 720: a place
+# of the room, in units, is twice as far.
 seed 3
 intro 0
 10 down key:return
@@ -30,10 +33,18 @@ intro 0
 301 pointer 640 440
 310 down mouse:left
 311 up mouse:left
-500 down key:tab
-501 up key:tab
-510 down key:tab
-511 up key:tab
-520 down key:return
-521 up key:return
-560 end
+450 down key:return
+451 up key:return
+520 pointer 398 636
+521 pointer 400 638
+530 down mouse:left
+531 up mouse:left
+900 down key:return
+901 up key:return
+940 down key:tab
+941 up key:tab
+950 down key:tab
+951 up key:tab
+960 down key:return
+961 up key:return
+1000 end

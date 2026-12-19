@@ -13,9 +13,11 @@
 #include "games/common/room/room_set.h"
 #include "games/common/screens/sprite_draw.h"
 #include "games/common/sequence/front_json.h"
+#include "games/common/ui/talk_boxes.h"
 
 #include <cstdint>
 #include <functional>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -35,6 +37,53 @@ struct caption {
     std::int64_t until = -1; ///< the tick it goes at (-1: until taken away)
 };
 
+/// Words said over the room (`r.say`, `r.say_background`, a talk's node): in a box over the object
+/// that says them, or at a place.
+struct line {
+    std::int64_t id = 0;
+    int object = -1; ///< the object that says them (its place among the objects; -1: none)
+    std::optional<std::pair<int, int>> at; ///< where the box stands over (none: its object)
+    std::string text;
+    std::string speaker;     ///< a name over the words (empty: no line for it)
+    ui::box_record look;     ///< the box's keys, over the room's speech box
+    std::int64_t until = -1; ///< the tick the words go at (-1: until taken away)
+    /// The tag the object plays while it talks (empty: none), and the tick it stops.
+    std::string tag;
+    std::int64_t talk_until = 0;
+    /// Whether the speech-skip key ends them: a thread that blocks waits on them.
+    bool skippable = false;
+    /// Whether a thread waits on them (what ended them is then kept for it).
+    bool waited = false;
+};
+
+/// Answers put up in the strip at the bottom of the room (`r.choice`, a talk's offers).
+struct choice_up {
+    std::string name;                 ///< as `room_choice` tells it (empty: a talk's)
+    std::vector<std::string> answers; ///< the words of those shown, in order
+    std::vector<int> numbers;         ///< each shown answer's number in the script's list (from 1)
+    /// The number the timeout and a leave key that does not leave take (-1: none).
+    int fallback = -1;
+    std::int64_t until = -1;   ///< the tick its timeout takes the default (-1: none)
+    ui::box_record look;       ///< the strip's keys, over the room's strip
+    std::int64_t question = 0; ///< the line said with it (0: none), taken away with it
+    int serial = 0;            ///< told apart from the choices before it (from 1)
+    bool talk = false;         ///< a talk's offers (no `room_choice` is told)
+    /// The place among those shown of the answer `number` (-1: not shown).
+    int shown_as(int number) const;
+};
+
+/// A talk a script asked for (`r.talk`): one of those its room was registered with.
+struct talk_asked {
+    std::string name;
+    int species = 0;
+    int object = -1; ///< the object that speaks for it
+    std::uint64_t serial = 0;
+};
+
+/// The ticks words of `letters` letters are said for (and their sayer talks): 70, and 4 for each
+/// letter, at most 1400.
+std::int64_t speaking_ticks(int letters);
+
 /// A sound the room asks for: started, stopped, or a tune.
 struct sound_order {
     enum class kind { start, stop, music };
@@ -53,6 +102,10 @@ struct room_setup {
         sprite;
     /// Whether a cue of `cues.json` plays until it is stopped (none: none does).
     std::function<bool(std::string_view)> cue_loops;
+    /// The pack's boxes (`layouts/boxes.json`): `speech` and `strip` lie over the room's.
+    ui::boxes_layout boxes;
+    /// Whether the game has a font of that name, for a box that names one (none: it has none).
+    std::function<bool(std::string_view)> has_font;
 };
 
 class director {
@@ -73,6 +126,11 @@ public:
         std::string state;
         int order = 0;          ///< the order it was made in
         std::uint64_t ends = 0; ///< how many times its tag has ended (or been played over)
+        /// The words it talks for (0: none), the tag it plays while it does, and the tick it
+        /// stops.
+        std::int64_t talk_line = 0;
+        std::string talk_tag;
+        std::int64_t talk_until = 0;
     };
     int count() const { return static_cast<int>(objects_.size()); }
     const object& at(int index) const { return objects_[static_cast<std::size_t>(index)]; }
@@ -106,7 +164,9 @@ public:
     // ---- time -----------------------------------------------------------------------------------
     std::int64_t tick() const { return tick_; }
     /// One tick: each object's sprite plays on (a state whose tag ends goes to its `next`), the
-    /// captions whose time is up go, and the tick is counted.
+    /// tick is counted, the captions and words whose time is up go (an object that has talked
+    /// long enough plays its state's tag again), and a choice whose timeout is up takes its
+    /// default.
     void step();
     /// The names the objects' frames fired since they were last taken: the object's place and
     /// the name. Past `ceilings::events` in one tick the rest are dropped, and `fault` says so.
@@ -123,6 +183,53 @@ public:
     void clear_caption(std::int64_t id);
     void clear_captions();
     const std::vector<caption>& captions() const { return captions_; }
+
+    // ---- speech --------------------------------------------------------------------------------
+    /// Puts words up, in place of what their object says (if it says anything); its talk tag
+    /// plays from now until their `talk_until` (where its sprite has the tag). Answers their
+    /// number (never given again in the room); why not, past the ceiling.
+    core::result<std::int64_t> say(line words);
+    /// Takes words away (none of that number: nothing), or all of them.
+    void unsay(std::int64_t id);
+    void unsay_all();
+    /// Whether the words of that number are up.
+    bool line_up(std::int64_t id) const;
+    /// For words a thread waits on that have gone: whether the speech-skip key ended them (taken:
+    /// asked again, none).
+    std::optional<bool> take_line_end(std::int64_t id);
+    /// The speech-skip key: every line it may end ends. Whether there was one.
+    bool skip_lines();
+    const std::vector<line>& lines() const { return lines_; }
+    /// The place where the object's words stand over: its sprite's point `head` in the frame it
+    /// shows, else the middle of the top of its area.
+    std::pair<int, int> speaker_place(int index) const;
+
+    // ---- choices --------------------------------------------------------------------------------
+    /// Puts answers up in the strip (in place of any up), and with them `question` where given.
+    /// Answers its serial; why not, past the ceiling of lines.
+    core::result<int> put_choice(choice_up choice, std::optional<line> question);
+    const std::optional<choice_up>& choice() const { return choice_; }
+    /// The choice up is answered with `number` (of the script's list): it goes, its question with
+    /// it, and the answer is kept for whoever waits on it.
+    void answer(int number);
+    /// The choice up goes unanswered (its question with it).
+    void drop_choice();
+    /// The answer of the choice `serial`, where it has been answered (taken: asked again, none).
+    std::optional<int> take_answer(int serial);
+    /// The answers the room's scripts' choices took since the last time (a choice's name, or its
+    /// number in the room as words; the answer's number), taken.
+    std::vector<std::pair<std::string, int>> take_answers_told();
+
+    // ---- talks ----------------------------------------------------------------------------------
+    /// A script asks for a talk: answers its serial (the screen takes it at the tick's end).
+    std::uint64_t ask_talk(std::string name, int species, int object);
+    /// The talk asked for and not yet taken, taken.
+    std::optional<talk_asked> take_talk();
+    /// The talk `serial` has ended (or was never had).
+    void talk_ended(std::uint64_t serial) { talks_ended_ = std::max(talks_ended_, serial); }
+    bool talk_over(std::uint64_t serial) const { return talks_ended_ >= serial; }
+    /// Whether a talk asked for has not ended yet.
+    bool talking() const { return talks_asked_ > talks_ended_; }
 
     // ---- sounds ---------------------------------------------------------------------------------
     /// Starts a sound (its number, never given again in the room), stops one, or plays a tune. Why
@@ -156,7 +263,20 @@ private:
     core::result<void> room_for_events() const;
     /// Why not, where another sound order would pass the ceiling of orders in a tick.
     core::result<void> room_for_order() const;
+    /// Ends the object's talking where it plays its talk tag still: its state's tag again.
+    void stop_talking(int index);
+    /// Takes the words at `at` away, keeping what ended them for a thread that waits on them.
+    void end_line(std::size_t at, bool skipped);
     core::msc_lcg rng_;
+    std::vector<line> lines_;
+    std::int64_t next_line_ = 1;
+    std::map<std::int64_t, bool> line_ends_; ///< waited words gone: whether skipped
+    std::optional<choice_up> choice_;
+    int choices_made_ = 0;
+    std::optional<std::pair<int, int>> answered_; ///< the serial, the answer
+    std::vector<std::pair<std::string, int>> answers_told_;
+    std::optional<talk_asked> talk_;
+    std::uint64_t talks_asked_ = 0, talks_ended_ = 0;
     std::vector<caption> captions_;
     std::int64_t next_caption_ = 1;
     std::vector<sound_order> sound_orders_;

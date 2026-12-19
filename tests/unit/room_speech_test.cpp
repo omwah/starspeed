@@ -1,0 +1,493 @@
+// Speech in rooms: words said over the objects that say them (timed by their letters, the object
+// playing its talk tag meanwhile, the speech-skip key), the choice strip at the bottom of the room,
+// and a talk shown in the room: its words over the object that speaks for it and its offers in the
+// strip, or on the talk's own page where the player asked for talks as menus. The director alone,
+// then small-trade's lamp wheel and a copy of it whose rules' plate opens Pell's talk, through
+// their real screens.
+#include "games/common/campaign/campaign.h"
+#include "games/common/room/room_director.h"
+#include "games/common/room/room_screen.h"
+#include "games/common/screens/cockpit_menu.h"
+#include "games/common/screens/screens.h"
+#include "games/common/supply/sprite_json.h"
+#include "games/long_ebb/tests/long_ebb_run.h"
+#include "input/recording.h"
+#include "temp_root.h"
+
+#include <cstdint>
+#include <filesystem>
+#include <fstream>
+#include <gtest/gtest.h>
+#include <iterator>
+#include <memory>
+#include <optional>
+#include <string>
+#include <vector>
+
+namespace {
+
+using namespace starspeed;
+using namespace starspeed::games;
+namespace fs = std::filesystem;
+
+const fs::path source = STARSPEED_SOURCE_DIR;
+const fs::path example = source / "packs/examples/small-trade";
+
+std::string text_of(const fs::path& file) {
+    std::ifstream in(file, std::ios::binary);
+    return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+}
+
+/// A sprite of three frames, 4 x 4, its origin at (2, 3) and its point `head` at (1, 0): `idle`
+/// (frame 0, for ever), `talk` (frames 1 and 2, 2 ticks each, for ever) and `wave` (frame 2, once).
+std::shared_ptr<const animation::sprite_sheet> speaker_sheet() {
+    auto read = supply::read_sprite(
+        R"({"format": 1, "sheet": "s.png", "frames": [
+            {"cut": [0, 0, 4, 4], "origin": [2, 3], "ticks": 1},
+            {"cut": [4, 0, 4, 4], "origin": [2, 3], "ticks": 2},
+            {"cut": [8, 0, 4, 4], "origin": [2, 3], "ticks": 2}],
+          "tags": {"idle": {"from": 0, "to": 0}, "talk": {"from": 1, "to": 2},
+                   "wave": {"from": 2, "to": 2, "repeat": 1}},
+          "points": {"head": {"at": [1, 0]}}})",
+        "sprites/pell.json",
+        [](const std::string&) -> core::result<content::image> {
+            content::image i;
+            i.width = 12, i.height = 4;
+            i.pixels.assign(48, 7);
+            i.pal.emplace();
+            return i;
+        },
+        {});
+    EXPECT_TRUE(read) << (read ? "" : read.error().message);
+    return std::make_shared<const animation::sprite_sheet>(std::move(*read));
+}
+
+std::unique_ptr<room::director> director_with_speaker() {
+    room::room_setup s;
+    s.space = {64, 48};
+    s.sprite = [sheet = speaker_sheet()](const std::string& name)
+        -> core::result<std::shared_ptr<const animation::sprite_sheet>> {
+        if (name == "pell")
+            return sheet;
+        return core::fail(core::errc::not_found, "no sprite " + name);
+    };
+    auto d = std::make_unique<room::director>(std::move(s));
+    auto pell =
+        room::read_object(nlohmann::json::parse(
+                              R"({"id": "pell", "name": "Pell", "sprite": "pell", "at": [20, 30],
+                "states": {"idle": {"tag": "idle"}, "busy": {"tag": "wave"}}})"),
+                          "test", "the object");
+    EXPECT_TRUE(pell);
+    EXPECT_TRUE(d->add(*pell));
+    return d;
+}
+
+std::string tag_of(const room::director& d, int object) {
+    return std::string(d.at(object).figure->tag());
+}
+
+} // namespace
+
+// ---- the director -------------------------------------------------------------------------------
+
+TEST(room_speech, words_are_said_for_seventy_ticks_and_four_a_letter_at_the_most_1400) {
+    EXPECT_EQ(room::speaking_ticks(0), 70);
+    EXPECT_EQ(room::speaking_ticks(-3), 70);
+    EXPECT_EQ(room::speaking_ticks(10), 110);
+    EXPECT_EQ(room::speaking_ticks(332), 1398);
+    EXPECT_EQ(room::speaking_ticks(1000000), 1400);
+}
+
+TEST(room_speech, an_object_talks_while_its_words_are_said_then_plays_its_state_again) {
+    auto d = director_with_speaker();
+    const int pell = d->find("pell");
+    // (Its words stand over its sprite's head: the point (1, 0) of its frame, from its origin.)
+    EXPECT_EQ(d->speaker_place(pell), (std::pair{19, 27}));
+    room::line said;
+    said.object = pell;
+    said.text = "Ten a pull.";
+    said.tag = "talk";
+    said.until = d->tick() + 20;
+    said.talk_until = d->tick() + 6;
+    said.waited = true;
+    const auto id = d->say(said);
+    ASSERT_TRUE(id);
+    EXPECT_EQ(tag_of(*d, pell), "talk");
+    EXPECT_TRUE(d->line_up(*id));
+    for (int t = 0; t < 6; ++t)
+        d->step();
+    EXPECT_EQ(tag_of(*d, pell), "idle") << "it has talked as long as its letters take";
+    EXPECT_TRUE(d->line_up(*id)) << "its words stay their time";
+    for (int t = 6; t < 20; ++t)
+        d->step();
+    EXPECT_FALSE(d->line_up(*id));
+    EXPECT_EQ(d->take_line_end(*id), false) << "they ran their time";
+    EXPECT_EQ(d->take_line_end(*id), std::nullopt) << "taken once";
+    // New words of the same object take the place of its old ones; a state the script puts it in
+    // meanwhile is left as it is as it stops talking.
+    said.until = -1;
+    said.talk_until = d->tick() + 100;
+    const auto first = d->say(said);
+    const auto second = d->say(said);
+    ASSERT_TRUE(first && second);
+    EXPECT_FALSE(d->line_up(*first));
+    EXPECT_EQ(d->take_line_end(*first), false);
+    EXPECT_EQ(d->lines().size(), 1u);
+    ASSERT_TRUE(d->set_state(pell, "busy"));
+    d->unsay(*second);
+    EXPECT_EQ(tag_of(*d, pell), "wave");
+    EXPECT_EQ(d->at(pell).state, "busy");
+}
+
+TEST(room_speech, the_speech_skip_key_ends_only_the_words_a_blocking_thread_waits_on) {
+    auto d = director_with_speaker();
+    room::line waited;
+    waited.object = d->find("pell");
+    waited.text = "Wait for it.";
+    waited.skippable = waited.waited = true;
+    room::line aside;
+    aside.at = std::pair{40, 10};
+    aside.text = "(the lamps hum)";
+    const auto a = d->say(waited);
+    const auto b = d->say(aside);
+    ASSERT_TRUE(a && b);
+    EXPECT_TRUE(d->skip_lines());
+    EXPECT_FALSE(d->line_up(*a));
+    EXPECT_TRUE(d->line_up(*b));
+    EXPECT_EQ(d->take_line_end(*a), true) << "skipped";
+    EXPECT_FALSE(d->skip_lines()) << "nothing more to skip";
+    d->unsay_all();
+    EXPECT_TRUE(d->lines().empty());
+}
+
+TEST(room_speech, a_choice_goes_with_its_question_and_its_timeout_takes_its_default) {
+    auto d = director_with_speaker();
+    room::choice_up up;
+    up.name = "again";
+    up.answers = {"Yes.", "No."};
+    up.numbers = {1, 3};
+    up.fallback = 3;
+    up.until = d->tick() + 5;
+    room::line question;
+    question.object = d->find("pell");
+    question.text = "Again?";
+    const auto serial = d->put_choice(up, question);
+    ASSERT_TRUE(serial);
+    ASSERT_TRUE(d->choice());
+    EXPECT_EQ(d->choice()->shown_as(3), 1);
+    EXPECT_EQ(d->choice()->shown_as(2), -1);
+    ASSERT_EQ(d->lines().size(), 1u);
+    for (int t = 0; t < 4; ++t)
+        d->step();
+    EXPECT_TRUE(d->choice());
+    d->step();
+    EXPECT_FALSE(d->choice()) << "its timeout took the default";
+    EXPECT_TRUE(d->lines().empty()) << "its question went with it";
+    EXPECT_EQ(d->take_answer(*serial), 3);
+    EXPECT_EQ(d->take_answer(*serial), std::nullopt);
+    EXPECT_EQ(d->take_answers_told(), (std::vector<std::pair<std::string, int>>{{"again", 3}}));
+    // A talk's offers are told by the talk, not as a room's choice.
+    up.talk = true;
+    up.name.clear();
+    const auto talk = d->put_choice(up, std::nullopt);
+    ASSERT_TRUE(talk);
+    d->answer(1);
+    EXPECT_EQ(d->take_answer(*talk), 1);
+    EXPECT_TRUE(d->take_answers_told().empty());
+}
+
+TEST(room_speech, words_said_up_at_once_have_a_technical_ceiling) {
+    auto d = director_with_speaker();
+    room::line said;
+    said.at = std::pair{0, 0};
+    said.text = "x";
+    for (int i = 0; i < room::ceilings::lines; ++i)
+        ASSERT_TRUE(d->say(said)) << i;
+    const auto past = d->say(said);
+    ASSERT_FALSE(past);
+    EXPECT_NE(past.error().message.find("more than 4096 words said up at once (a technical "
+                                        "ceiling)"),
+              std::string::npos)
+        << past.error().message;
+}
+
+// ---- small-trade, through its screens -----------------------------------------------------------
+
+namespace {
+
+/// The pixels of the picture a place of the room (in its units) is at: two to a unit.
+std::pair<int, int> pixels_of(int x, int y) {
+    return {x * 2, y * 2};
+}
+
+/// A copy of small-trade whose lamp wheel shows Pell's talk (species 2), said by the wheel, as the
+/// plate of its rules is clicked.
+fs::path talking_copy(const std::string& name) {
+    const fs::path dir = test_files::temp_root() / ("room_speech_" + name) / "small-trade";
+    fs::remove_all(dir);
+    fs::create_directories(dir.parent_path());
+    fs::copy(example, dir, fs::copy_options::recursive);
+    auto script = text_of(dir / "scripts/wheel.lua");
+    const std::string opening = "ss.room(\"lamp_wheel\", function(r, args)";
+    const auto at = script.find(opening);
+    EXPECT_NE(at, std::string::npos);
+    script.replace(at, opening.size(),
+                   "ss.room(\"lamp_wheel\", { talks = { pell = { by = \"wheel\", species = 2 } } "
+                   "}, function(r, args)");
+    const std::string rules = "  function rules:on_click()\n";
+    const auto r = script.find(rules);
+    EXPECT_NE(r, std::string::npos);
+    script.insert(r + rules.size(),
+                  "    r.talk(\"pell\")\n    say(\"Pell has gone.\")\n    do return end\n");
+    std::ofstream(dir / "scripts/wheel.lua", std::ios::binary) << script;
+    return dir;
+}
+
+/// A pack played as the launcher plays it, by its recording `recording` (of small-trade's) to its
+/// tick `until`, with the seed it says.
+struct speech_run {
+    long_ebb_tests::long_ebb_run run;
+    std::optional<headless_run> walk;
+    std::string failure; ///< why the last room left ended (empty: it was left)
+    speech_run(const std::string& name, const fs::path& pack, const std::string& recording,
+               std::uint64_t until, bool menus = false)
+        : run(test_files::temp_root() / ("room_speech_saves_" + name), pack.string()) {
+        const auto file = example / "recordings" / recording;
+        auto played = input::parse_recording(text_of(file), file.string());
+        EXPECT_TRUE(played) << played.error().message;
+        if (!played)
+            return;
+        std::erase_if(played->steps,
+                      [&](const input::recorded_step& s) { return s.tick >= until; });
+        played->end = until;
+        run.request.intro = played->intro;
+        EXPECT_TRUE(run.start());
+        if (!run.session)
+            return;
+        run.game->set_room_done([this](const room::screen& s) { failure = s.failure(); });
+        if (menus)
+            run.preferences->change([](settings::settings& s) { s.video.talks_as_menus = true; });
+        run.host->random().seed(played->seed);
+        walk.emplace(*run.session, [this] { return run.game->state_hash(); });
+        EXPECT_TRUE(walk->play(*played));
+    }
+    room::screen* room() const {
+        if (!run.session)
+            return nullptr;
+        for (std::size_t i = run.session->screens().size(); i-- > 0;)
+            if (auto* const found = dynamic_cast<room::screen*>(run.session->screens().at(i)))
+                return found;
+        return nullptr;
+    }
+    void point(int x, int y) {
+        const auto [px, py] = pixels_of(x, y);
+        walk->feed({input::input_event::kind::pointer, {}, false, px - 2, py - 2});
+        walk->run_ticks(1);
+        walk->feed({input::input_event::kind::pointer, {}, false, px, py});
+        walk->run_ticks(1);
+    }
+    void click() {
+        walk->feed(long_ebb_tests::key("mouse:left", true));
+        walk->feed(long_ebb_tests::key("mouse:left", false));
+        walk->run_ticks(2);
+    }
+    /// Enters the lamp wheel's room from the page of Quay (the recording's tick 140), as a
+    /// script's request would: no talk is open under it.
+    room::screen* enter() {
+        std::string why;
+        auto made = run.game->make_room("lamp_wheel", "", why);
+        EXPECT_TRUE(made) << why;
+        if (!made)
+            return nullptr;
+        run.session->screens().push(std::move(made));
+        walk->run_ticks(2);
+        return room();
+    }
+};
+
+/// The talk a room shows, where one is shown in it.
+const screens::conversation_screen* talk_in(const room::screen& room) {
+    return dynamic_cast<const screens::conversation_screen*>(room.talk());
+}
+
+} // namespace
+
+TEST(room_speech, the_wheel_says_how_a_pull_came_out_and_the_speech_skip_key_ends_its_words) {
+    // (The recording to the tick before its first words are skipped: the reels have stopped and
+    // the wheel says so.)
+    speech_run w("skip", example, "wheel.input", 450);
+    ASSERT_TRUE(w.walk);
+    auto* const room = w.room();
+    ASSERT_NE(room, nullptr);
+    const int wheel = room->room().find("wheel");
+    ASSERT_EQ(room->room().lines().size(), 1u);
+    const auto said = room->room().lines()[0];
+    EXPECT_EQ(said.object, wheel);
+    EXPECT_EQ(said.text, "No match. The wheel keeps the token.");
+    EXPECT_TRUE(said.tag.empty()) << "the wheel's sprite has no talk tag";
+    // Its box stands over the wheel, inside the room, as wide as its words need.
+    const auto& font = w.run.session->font();
+    const auto look = room->speech_look(w.run.session->renderer(), font, {}, said);
+    const auto bounds = room->room().bounds(wheel);
+    ASSERT_TRUE(bounds);
+    EXPECT_LT(look.area.y + look.area.h, bounds->y + 1);
+    EXPECT_LT(look.area.x, bounds->x + bounds->w / 2);
+    EXPECT_GT(look.area.x + look.area.w, bounds->x + bounds->w / 2);
+    EXPECT_LE(look.area.w, 256);
+    // Return, the speech-skip key, ends them; the handler goes on as the lights go out.
+    ASSERT_TRUE(long_ebb_tests::press(*w.walk, "key:return"));
+    EXPECT_TRUE(room->room().lines().empty());
+    EXPECT_TRUE(room->blocked());
+}
+
+TEST(room_speech, the_wheel_offers_another_pull_and_escape_leaves_the_room_at_its_choice) {
+    speech_run w("escape", example, "wheel.input", 500);
+    ASSERT_TRUE(w.walk);
+    auto* const room = w.room();
+    ASSERT_NE(room, nullptr);
+    for (int t = 0; t < 200 && !room->room().choice(); ++t)
+        ASSERT_TRUE(w.walk->run_ticks(1));
+    ASSERT_TRUE(room->room().choice());
+    EXPECT_EQ(room->room().choice()->name, "again");
+    // The mouse over an answer chooses it; Escape leaves the room however it is.
+    w.point(320, 318);
+    EXPECT_EQ(room->strip_chosen(), 0);
+    w.point(320, 340);
+    EXPECT_EQ(room->strip_chosen(), 1);
+    ASSERT_TRUE(long_ebb_tests::press(*w.walk, "key:escape"));
+    EXPECT_EQ(w.walk->screen_name(), "talk");
+}
+
+TEST(room_speech, a_talk_in_a_room_says_its_words_over_its_speaker_and_offers_them_in_the_strip) {
+    const auto pack = talking_copy("presented");
+    speech_run w("presented", pack, "talk.input", 140);
+    ASSERT_TRUE(w.walk);
+    ASSERT_EQ(w.walk->screen_name(), "system_view");
+    auto* const room = w.enter();
+    ASSERT_NE(room, nullptr);
+    const int wheel = room->room().find("wheel");
+    // The plate of the rules opens Pell's talk: shown in the room, the screens' stack as it was.
+    w.point(235, 135);
+    w.click();
+    ASSERT_NE(talk_in(*room), nullptr);
+    EXPECT_TRUE(talk_in(*room)->presented());
+    EXPECT_EQ(w.walk->screen_name(), "room.lamp_wheel");
+    EXPECT_TRUE(room->blocked());
+    // Pell's first words, over the wheel, the speaker's name over them; the node's offers in the
+    // strip.
+    ASSERT_TRUE(room->room().choice());
+    EXPECT_TRUE(room->room().choice()->talk);
+    EXPECT_EQ(room->room().choice()->answers, talk_in(*room)->offers());
+    ASSERT_EQ(room->room().lines().size(), 1u);
+    EXPECT_EQ(room->room().lines()[0].object, wheel);
+    EXPECT_FALSE(room->room().lines()[0].speaker.empty());
+    EXPECT_FALSE(room->room().lines()[0].text.empty());
+    const auto first_state = talk_in(*room)->runner().current()->id;
+    // Return takes the offer chosen: the talk goes on to its next node, shown the same way.
+    ASSERT_TRUE(long_ebb_tests::press(*w.walk, "key:return"));
+    ASSERT_NE(talk_in(*room), nullptr);
+    EXPECT_NE(talk_in(*room)->runner().current()->id, first_state);
+    ASSERT_TRUE(room->room().choice());
+    EXPECT_EQ(room->room().choice()->answers, talk_in(*room)->offers());
+    // The talk's trade opens the trade page over the room; leaving it comes back to the talk.
+    const auto offers = talk_in(*room)->offers();
+    const int trade = static_cast<int>(offers.size()) - 2;
+    for (int i = 0; i < trade; ++i)
+        ASSERT_TRUE(long_ebb_tests::press(*w.walk, "key:down"));
+    ASSERT_TRUE(long_ebb_tests::press(*w.walk, "key:return"));
+    EXPECT_EQ(w.walk->screen_name(), "trade");
+    ASSERT_TRUE(long_ebb_tests::press(*w.walk, "key:escape"));
+    for (int t = 0; t < 10 && w.walk->screen_name() != "room.lamp_wheel"; ++t)
+        ASSERT_TRUE(w.walk->run_ticks(1));
+    ASSERT_EQ(w.walk->screen_name(), "room.lamp_wheel");
+    ASSERT_NE(talk_in(*room), nullptr);
+    // Its last offer ends it: the words and the strip go, and the handler goes on.
+    ASSERT_TRUE(w.walk->run_ticks(1));
+    ASSERT_TRUE(room->room().choice());
+    const int last = static_cast<int>(room->room().choice()->answers.size()) - 1;
+    for (int i = room->strip_chosen(); i < last; ++i)
+        ASSERT_TRUE(long_ebb_tests::press(*w.walk, "key:down"));
+    ASSERT_TRUE(long_ebb_tests::press(*w.walk, "key:return"));
+    EXPECT_EQ(talk_in(*room), nullptr);
+    EXPECT_FALSE(room->room().choice());
+    ASSERT_TRUE(w.walk->run_ticks(2));
+    EXPECT_FALSE(room->blocked());
+    ASSERT_FALSE(room->room().captions().empty());
+    EXPECT_EQ(room->room().captions().back().text, "Pell has gone.");
+    EXPECT_EQ(w.walk->screen_name(), "room.lamp_wheel");
+}
+
+TEST(room_speech, talks_as_menus_shows_a_rooms_talk_on_its_own_page_over_the_room) {
+    const auto pack = talking_copy("menus");
+    speech_run w("menus", pack, "talk.input", 140, true);
+    ASSERT_TRUE(w.walk);
+    auto* const room = w.enter();
+    ASSERT_NE(room, nullptr);
+    w.point(235, 135);
+    w.click();
+    EXPECT_EQ(w.walk->screen_name(), "talk");
+    EXPECT_TRUE(room->talk_on_page());
+    EXPECT_EQ(room->talk(), nullptr);
+    auto* const page = dynamic_cast<screens::conversation_screen*>(w.run.session->screens().top());
+    ASSERT_NE(page, nullptr);
+    EXPECT_FALSE(page->presented());
+    // Talked to its end, the room comes back, and its handler goes on.
+    for (int t = 0; t < 20 && w.walk->screen_name() == "talk"; ++t) {
+        page->pick(page->offers().empty() ? 0 : page->offers().size() - 1);
+        ASSERT_TRUE(w.walk->run_ticks(8));
+    }
+    ASSERT_EQ(w.walk->screen_name(), "room.lamp_wheel");
+    ASSERT_TRUE(w.walk->run_ticks(2));
+    EXPECT_FALSE(room->talk_on_page());
+    EXPECT_FALSE(room->blocked());
+    EXPECT_EQ(room->room().captions().back().text, "Pell has gone.");
+}
+
+TEST(room_speech, a_room_entered_from_a_talk_opens_no_talk_over_it) {
+    const auto pack = talking_copy("nested");
+    speech_run w("nested", pack, "wheel.input", 300);
+    ASSERT_TRUE(w.walk);
+    ASSERT_NE(w.room(), nullptr);
+    w.point(235, 135);
+    w.click();
+    EXPECT_EQ(w.walk->screen_name(), "talk") << "the room has ended";
+    EXPECT_NE(w.failure.find("r.talk(\"pell\"): a talk is open already"), std::string::npos)
+        << w.failure;
+}
+
+TEST(room_speech, the_display_settings_offer_talks_as_menus_only_in_a_game_with_rooms) {
+    for (const bool rooms : {true, false}) {
+        const fs::path pack = rooms ? example : source / "packs/examples/small-flight";
+        // (No saves: the main menu's Load game is passed over, and Settings is the next line.)
+        const auto saves = test_files::temp_root() / "room_speech_settings";
+        fs::remove_all(saves);
+        long_ebb_tests::long_ebb_run run(saves, pack.string());
+        run.request.intro = 0;
+        ASSERT_TRUE(run.start());
+        headless_run walk(*run.session);
+        ASSERT_TRUE(walk.run_ticks(3));
+        ASSERT_TRUE(long_ebb_tests::press(walk, "key:down"));
+        ASSERT_TRUE(long_ebb_tests::press(walk, "key:return"));
+        ASSERT_EQ(walk.screen_name(), "settings") << pack;
+        for (int i = 0; i < 3; ++i)
+            ASSERT_TRUE(long_ebb_tests::press(walk, "key:down"));
+        ASSERT_TRUE(long_ebb_tests::press(walk, "key:return"));
+        const auto* const menu =
+            dynamic_cast<const screens::cockpit_menu_screen*>(run.session->screens().top());
+        ASSERT_NE(menu, nullptr);
+        int at = -1;
+        for (std::size_t i = 0; i < menu->items().size(); ++i)
+            if (menu->items()[i].label == "Talks as menus: Off")
+                at = static_cast<int>(i);
+        if (!rooms) {
+            EXPECT_EQ(at, -1);
+            continue;
+        }
+        ASSERT_GE(at, 0);
+        for (int i = 0; i < at; ++i)
+            ASSERT_TRUE(long_ebb_tests::press(walk, "key:down"));
+        EXPECT_FALSE(run.preferences->values().video.talks_as_menus);
+        ASSERT_TRUE(long_ebb_tests::press(walk, "key:return"));
+        EXPECT_TRUE(run.preferences->values().video.talks_as_menus);
+    }
+}

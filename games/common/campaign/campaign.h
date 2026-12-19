@@ -283,6 +283,12 @@ public:
     /// seeded as it is entered.
     std::unique_ptr<ui::screen> make_room(std::string_view name, const std::string& arguments,
                                           std::string& why);
+    /// The talk with the species `species` a room's script asks for (`r.talk`), at the system the
+    /// ship is at: shown in the room through `presenter`, or (none) on its own page. Null with
+    /// `why` where there is none, or a talk is open already (the room was entered from one).
+    std::unique_ptr<ui::screen> make_room_talk(int species,
+                                               std::shared_ptr<screens::talk_presenter> presenter,
+                                               std::string& why);
     /// Told as a room made from now on is left, with its screen (tests; none: nothing).
     void set_room_done(std::function<void(const room::screen&)> done) {
         room_done_ = std::move(done);

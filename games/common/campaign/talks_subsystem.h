@@ -52,6 +52,9 @@ public:
     std::set<std::string> unknown_actions; ///< actions no layer knew, each told of once
     std::map<std::string, std::string>
         talk_names;               ///< by key: the names talks give systems they empty or hand over
+    /// How many talks' screens live now (one under a room, one shown in a room): a room opens no
+    /// talk over another.
+    std::shared_ptr<int> talks_open = std::make_shared<int>(0);
     bool teleported = false;      ///< the talk now ending has moved the ship elsewhere
     std::string teleported_words; ///< what the cockpit then says, in a game that says it
     emptied_system emptied;       ///< what a system a species gives up is left as

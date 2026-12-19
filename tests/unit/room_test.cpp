@@ -418,6 +418,16 @@ struct wheel_run {
         walk->feed(long_ebb_tests::key("mouse:left", false));
         walk->run_ticks(2);
     }
+    /// Runs until the wheel offers another pull (its choice is up), `ticks` at the most.
+    bool to_the_choice(int ticks = 800) {
+        for (int t = 0; t < ticks; ++t) {
+            if (room() && room()->room().choice())
+                return true;
+            if (!walk->run_ticks(1))
+                return false;
+        }
+        return room() && room()->room().choice();
+    }
 };
 
 } // namespace
@@ -453,11 +463,26 @@ TEST(room_screen, the_wheel_is_entered_from_pells_talk_pointed_at_pulled_and_lef
     w.point(88, 190);
     w.click();
     EXPECT_EQ(w.walk->screen_name(), "room.lamp_wheel");
-    // The reels stop at 105 ticks, then the lights, and it is idle and open to the pointer again.
+    // The reels stop at 105 ticks, and the wheel says how the pull came out, over itself.
     ASSERT_TRUE(w.walk->run_ticks(105));
     EXPECT_NE(room->room().at(wheel).state, "spin");
-    for (int t = 0; t < 200 && room->blocked(); ++t)
-        ASSERT_TRUE(w.walk->run_ticks(1));
+    ASSERT_EQ(room->room().lines().size(), 1u);
+    EXPECT_EQ(room->room().lines()[0].object, wheel);
+    EXPECT_TRUE(room->room().lines()[0].skippable);
+    // Then, its lights done, it offers another pull in the strip: the pointer takes the second
+    // answer, and it is idle and open to the pointer again.
+    ASSERT_TRUE(w.to_the_choice());
+    EXPECT_TRUE(room->blocked());
+    EXPECT_EQ(room->room().choice()->answers,
+              (std::vector<std::string>{"Pull again.", "Leave the wheel be."}));
+    EXPECT_EQ(room->strip_chosen(), 1) << "the default is chosen as it comes up";
+    ASSERT_EQ(room->room().lines().size(), 1u) << "its question, over the wheel";
+    EXPECT_EQ(room->room().lines()[0].text, "Another pull?");
+    w.point(320, 340);
+    w.click();
+    EXPECT_FALSE(room->room().choice());
+    EXPECT_TRUE(room->room().lines().empty()) << "the question goes with the choice";
+    ASSERT_TRUE(w.walk->run_ticks(1));
     EXPECT_FALSE(room->blocked());
     EXPECT_EQ(room->room().at(wheel).state, "idle");
     // The door, a hotspot, leaves the room: back to Pell's talk, which goes on.
@@ -502,9 +527,17 @@ TEST(room_screen, the_keys_and_a_pad_go_through_the_room_and_act_and_escape_leav
     // While it blocks the keys go nowhere; Return (the keys' act) waits for it.
     ASSERT_TRUE(long_ebb_tests::press(*w.walk, "key:tab"));
     EXPECT_EQ(room->pointed(), wheel);
-    for (int t = 0; t < 400 && room->blocked(); ++t)
-        ASSERT_TRUE(w.walk->run_ticks(1));
+    // At its choice the keys go through the answers (Up, Tab) and Return takes one: another pull.
+    ASSERT_TRUE(w.to_the_choice());
+    EXPECT_EQ(room->strip_chosen(), 1);
+    ASSERT_TRUE(long_ebb_tests::press(*w.walk, "key:up"));
+    EXPECT_EQ(room->strip_chosen(), 0);
+    ASSERT_TRUE(long_ebb_tests::press(*w.walk, "key:tab"));
+    EXPECT_EQ(room->strip_chosen(), 1);
+    ASSERT_TRUE(long_ebb_tests::press(*w.walk, "pad:right_shoulder"));
+    EXPECT_EQ(room->strip_chosen(), 0) << "round from the last to the first";
     ASSERT_TRUE(long_ebb_tests::press(*w.walk, "key:return"));
+    ASSERT_TRUE(w.walk->run_ticks(1));
     EXPECT_EQ(w.variable("mod.small-trade.wheel_pulls"), 2);
     // Escape leaves however it is, in the middle of the spin: the pull was settled as it began.
     ASSERT_TRUE(room->blocked());
@@ -526,7 +559,7 @@ TEST(room_screen, the_wheel_plays_the_same_in_every_replay_and_draws_the_same_pi
         // (Drawn: the rules read, framed by the keys, the wheel's reels at rest.)
         const auto& image = w.run.session->draw();
         pictures.push_back(image.pixels);
-        EXPECT_EQ(w.variable("mod.small-trade.wheel_pulls"), 1);
+        EXPECT_EQ(w.variable("mod.small-trade.wheel_pulls"), 2);
     }
     EXPECT_EQ(states[0], states[1]);
     EXPECT_EQ(pictures[0], pictures[1]);
@@ -573,6 +606,9 @@ TEST(room_screen, what_is_under_a_still_pointer_is_found_again_at_every_tick) {
     // with no move of the pointer.
     w.click();
     EXPECT_TRUE(room->blocked());
+    // (Its choice answered with the keys: the pointer stays where it is.)
+    ASSERT_TRUE(w.to_the_choice());
+    ASSERT_TRUE(long_ebb_tests::press(*w.walk, "key:return"));
     for (int t = 0; t < 400 && room->blocked(); ++t)
         ASSERT_TRUE(w.walk->run_ticks(1));
     ASSERT_FALSE(room->blocked());

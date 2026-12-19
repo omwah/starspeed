@@ -42,6 +42,7 @@
 #include "games/common/screens/sprite_draw.h"
 #include "games/common/screens/system_view_layout.h"
 #include "games/common/screens/talk_layout.h"
+#include "games/common/screens/talk_presenter.h"
 #include "games/common/screens/trade_extras.h"
 #include "games/common/screens/trade_lines.h"
 #include "games/common/screens/view_banner.h"
@@ -424,8 +425,23 @@ public:
     const sprite_speaker_view* speaker_sprite() const { return speaker_view_.get(); }
     /// The reply the cursor is on, from 0.
     int chosen_reply() const { return answers_.selected(); }
+    /// Shows the talk through `presenter` (a room's) instead of on a page of its own: the talk
+    /// draws nothing, takes no key of its own, steps no scene and opens no save, and the presenter
+    /// is told each node's words and offers and gives the one chosen.
+    void set_presenter(std::shared_ptr<talk_presenter> presenter) {
+        presenter_ = std::move(presenter);
+        presented_ = -1;
+    }
+    bool presented() const { return presenter_ != nullptr; }
 
 private:
+    std::shared_ptr<talk_presenter> presenter_;
+    int presented_ = -1;  ///< the `menu_serial_` the presenter was last told
+    int menu_serial_ = 0; ///< counts the offers made afresh
+    /// Tells the presenter of the node shown, where it has changed.
+    void present();
+    /// Whether the translator display is what the talk is shown in now.
+    bool translated() const { return tr_ && scene_ && !presenter_; }
     void rebuild_menu();
     void draw_default(screen_context& ctx);
     /// Lets the pointer choose among the plain page's lines: `chosen` is set to the line a click

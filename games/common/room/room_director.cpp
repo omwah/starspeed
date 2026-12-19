@@ -95,6 +95,7 @@ core::result<void> director::set_state(int index, std::string_view state) {
         if (auto room = room_for_events(); !room)
             return room;
     o.state = found->first;
+    o.talk_line = 0; // (the script takes the object over from its talking)
     if (o.figure)
         show(index, found->second.tag);
     return {};
@@ -110,6 +111,7 @@ core::result<void> director::play(int index, std::string_view tag) {
     if (o.figure->sheet().tag_index(tag) < 0)
         return core::fail(core::errc::invalid, "the sprite " + in_quotes(o.record.sprite) +
                                                    " has no tag " + in_quotes(tag));
+    o.talk_line = 0; // (the script takes the object over from its talking)
     show(index, tag);
     return {};
 }
@@ -249,6 +251,192 @@ void director::step() {
     }
     ++tick_;
     std::erase_if(captions_, [this](const caption& c) { return c.until >= 0 && c.until <= tick_; });
+    for (std::size_t at = 0; at < lines_.size();) {
+        if (lines_[at].until >= 0 && lines_[at].until <= tick_)
+            end_line(at, false);
+        else
+            ++at;
+    }
+    for (int i = 0; i < count(); ++i)
+        if (const auto& o = objects_[static_cast<std::size_t>(i)];
+            o.talk_line != 0 && (o.talk_until <= tick_ || !line_up(o.talk_line)))
+            stop_talking(i);
+    if (choice_ && choice_->until >= 0 && choice_->until <= tick_ && choice_->fallback >= 1)
+        answer(choice_->fallback);
+}
+
+// ---- speech
+// --------------------------------------------------------------------------------------
+
+std::int64_t speaking_ticks(int letters) {
+    return std::clamp<std::int64_t>(70 + 4 * static_cast<std::int64_t>(std::max(letters, 0)), 70,
+                                    1400);
+}
+
+int choice_up::shown_as(int number) const {
+    for (std::size_t i = 0; i < numbers.size(); ++i)
+        if (numbers[i] == number)
+            return static_cast<int>(i);
+    return -1;
+}
+
+core::result<std::int64_t> director::say(line words) {
+    // (Words in place of what their object says: those go first.)
+    if (words.object >= 0) {
+        for (std::size_t at = 0; at < lines_.size();) {
+            if (lines_[at].object == words.object)
+                end_line(at, false);
+            else
+                ++at;
+        }
+    }
+    if (lines_.size() >= static_cast<std::size_t>(ceilings::lines))
+        return core::fail(core::errc::invalid, "more than " + std::to_string(ceilings::lines) +
+                                                   " words said up at once (a technical ceiling)");
+    words.id = next_line_++;
+    if (words.object >= 0 && words.object < count() && !words.tag.empty() &&
+        words.talk_until > tick_) {
+        auto& o = objects_[static_cast<std::size_t>(words.object)];
+        if (o.figure && o.figure->sheet().tag_index(words.tag) >= 0) {
+            if (auto room = room_for_events(); !room)
+                return std::unexpected(room.error());
+            show(words.object, words.tag);
+            o.talk_line = words.id;
+            o.talk_tag = words.tag;
+            o.talk_until = words.talk_until;
+        }
+    }
+    lines_.push_back(std::move(words));
+    return lines_.back().id;
+}
+
+void director::end_line(std::size_t at, bool skipped) {
+    const line gone = std::move(lines_[at]);
+    lines_.erase(lines_.begin() + static_cast<std::ptrdiff_t>(at));
+    if (gone.waited)
+        line_ends_[gone.id] = skipped;
+    if (gone.object >= 0 && gone.object < count() &&
+        objects_[static_cast<std::size_t>(gone.object)].talk_line == gone.id)
+        stop_talking(gone.object);
+}
+
+void director::stop_talking(int index) {
+    auto& o = objects_[static_cast<std::size_t>(index)];
+    o.talk_line = 0;
+    if (!o.figure || o.figure->tag() != o.talk_tag)
+        return;
+    // (Back to its state's tag, from its start; where too many names have fired in this tick
+    // already, it is left as it is.)
+    const auto state = o.record.states.find(o.state);
+    if (state != o.record.states.end() && room_for_events())
+        show(index, state->second.tag);
+}
+
+void director::unsay(std::int64_t id) {
+    for (std::size_t at = 0; at < lines_.size(); ++at)
+        if (lines_[at].id == id) {
+            end_line(at, false);
+            return;
+        }
+}
+
+void director::unsay_all() {
+    while (!lines_.empty())
+        end_line(lines_.size() - 1, false);
+}
+
+bool director::line_up(std::int64_t id) const {
+    return std::ranges::any_of(lines_, [id](const line& l) { return l.id == id; });
+}
+
+std::optional<bool> director::take_line_end(std::int64_t id) {
+    const auto at = line_ends_.find(id);
+    if (at == line_ends_.end())
+        return std::nullopt;
+    const bool skipped = at->second;
+    line_ends_.erase(at);
+    return skipped;
+}
+
+bool director::skip_lines() {
+    bool any = false;
+    for (std::size_t at = 0; at < lines_.size();)
+        if (lines_[at].skippable) {
+            end_line(at, true);
+            any = true;
+        } else {
+            ++at;
+        }
+    return any;
+}
+
+std::pair<int, int> director::speaker_place(int index) const {
+    const auto& o = objects_[static_cast<std::size_t>(index)];
+    if (o.figure)
+        if (const auto head = o.figure->point("head", o.record.x, o.record.y))
+            return *head;
+    if (const auto b = bounds(index))
+        return {b->x + b->w / 2, b->y};
+    return {o.record.x, o.record.y};
+}
+
+// ---- choices
+// -------------------------------------------------------------------------------------
+
+core::result<int> director::put_choice(choice_up choice, std::optional<line> question) {
+    drop_choice();
+    if (question) {
+        auto said = say(std::move(*question));
+        if (!said)
+            return std::unexpected(said.error());
+        choice.question = *said;
+    }
+    choice.serial = ++choices_made_;
+    choice_ = std::move(choice);
+    return choice_->serial;
+}
+
+void director::answer(int number) {
+    if (!choice_)
+        return;
+    answered_ = std::pair{choice_->serial, number};
+    if (!choice_->talk)
+        answers_told_.emplace_back(
+            choice_->name.empty() ? std::to_string(choice_->serial) : choice_->name, number);
+    drop_choice();
+}
+
+void director::drop_choice() {
+    if (!choice_)
+        return;
+    const auto question = choice_->question;
+    choice_.reset();
+    if (question != 0)
+        unsay(question);
+}
+
+std::optional<int> director::take_answer(int serial) {
+    if (!answered_ || answered_->first != serial)
+        return std::nullopt;
+    const int number = answered_->second;
+    answered_.reset();
+    return number;
+}
+
+std::vector<std::pair<std::string, int>> director::take_answers_told() {
+    return std::exchange(answers_told_, {});
+}
+
+// ---- talks
+// ---------------------------------------------------------------------------------------
+
+std::uint64_t director::ask_talk(std::string name, int species, int object) {
+    talk_ = talk_asked{std::move(name), species, object, ++talks_asked_};
+    return talk_->serial;
+}
+
+std::optional<talk_asked> director::take_talk() {
+    return std::exchange(talk_, std::nullopt);
 }
 
 void director::show(int index, std::string_view tag) {

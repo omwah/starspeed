@@ -10,6 +10,8 @@
 #include "games/common/room/room_director.h"
 
 #include <cstdint>
+#include <functional>
+#include <map>
 #include <optional>
 #include <string>
 #include <utility>
@@ -17,8 +19,18 @@
 
 namespace starspeed::games::room {
 
+/// A talk a room shows (`r.talk`): the conversation of a species (at the cluster the ship is in),
+/// its words said by an object of the room.
+struct room_talk {
+    std::string by; ///< the id of the object that speaks
+    int species = 0;
+    friend bool operator==(const room_talk&, const room_talk&) = default;
+};
+
 /// How a room is played, as its script registered it.
 struct room_options {
+    /// The talks it shows, by name (`talks`).
+    std::map<std::string, room_talk, std::less<>> talks;
     /// Its set file's name in `rooms/` (none: it has none, and makes its objects itself).
     std::optional<std::string> set;
     /// The tune as it is entered: `keep` what plays, `silence`, or a cue.

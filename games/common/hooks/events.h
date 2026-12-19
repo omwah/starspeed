@@ -648,6 +648,18 @@ struct room_clicked {
                         field("object", &room_clicked::object));
     }
 };
+/// An answer of a choice a room's script put up (`r.choice`) has been taken (by the player, by its
+/// timeout, or by the leave key in a room it does not leave): told before the script goes on.
+struct room_choice {
+    std::string room;
+    std::string choice; ///< its name, or its number in the room (from 1) as words
+    int answer = 0;     ///< the answer's number in the script's list (from 1)
+    static constexpr auto description() {
+        return describe("room_choice", event_kind::notice, field("room", &room_choice::room),
+                        field("choice", &room_choice::choice),
+                        field("answer", &room_choice::answer));
+    }
+};
 /// A room has been left: by the player, by its script, or by an error.
 struct room_left {
     std::string name;
@@ -668,7 +680,7 @@ using all_events =
                ship_lost, ship_hit, enemy_destroyed, talk_left, trade_opened, trade_closed,
                trade_refused, mining_failed, hold_changed, part_fitted, part_removed,
                standing_changed, base_beaten, system_changed, scene3d_started, scene3d_ended,
-               scene3d_choice, room_entered, room_clicked, room_left>;
+               scene3d_choice, room_entered, room_clicked, room_choice, room_left>;
 
 /// The events of the first version of the scripts' interface (`api = 1`); the others are
 /// experimental.

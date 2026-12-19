@@ -7,7 +7,8 @@
 -- and the wins in its variables mod.small-trade.wheel_pulls and mod.small-trade.wheel_wins, saved with
 -- it, and works the tokens out from them. A pull is settled, and kept, before the reels are shown
 -- turning, so that leaving the room in the middle of a spin changes nothing. The wheel's numbers are
--- the room's own (r.random): the same in a replay, and others each time the room is entered.
+-- the room's own (r.random): the same in a replay, and others each time the room is entered. The
+-- wheel says how each pull came out (r.say) and offers another (r.choice).
 local ss = starspeed
 
 local PULLS, WINS = "mod.small-trade.wheel_pulls", "mod.small-trade.wheel_wins"
@@ -37,22 +38,32 @@ ss.room("lamp_wheel", function(r, args)
 
   function wheel:on_click()
     if tokens() <= 0 then
-      say("The wheel is dark: you have no tokens left.")
+      r.say({ by = self, text = "The wheel is dark: you have no tokens left." })
       return
     end
-    local win = r.random(100) < 30
-    if ss.game.playing() then
-      ss.vars.add("wheel_pulls", 1)
-      if win then ss.vars.add("wheel_wins", 1) end
-    end
-    show_tokens(tokens() - (win and PAYS or 0))
-    r.sound("effect.ui.confirm")
-    self:set_state("spin")
-    r.wait(105)
-    self:set_state(win and "win" or "lose")
-    show_tokens(tokens())
-    say(win and "Three lamps! The wheel pays three tokens." or "No match. The wheel keeps the token.")
-    self:wait_tag() -- until its lights are done, and it is idle again
+    repeat
+      local win = r.random(100) < 30
+      if ss.game.playing() then
+        ss.vars.add("wheel_pulls", 1)
+        if win then ss.vars.add("wheel_wins", 1) end
+      end
+      show_tokens(tokens() - (win and PAYS or 0))
+      r.sound("effect.ui.confirm")
+      self:set_state("spin")
+      r.wait(105)
+      self:set_state(win and "win" or "lose")
+      show_tokens(tokens())
+      -- The wheel says how the pull came out, over itself, until its words have had their time or
+      -- the player skips them (a click, Return, Space or a pad's South).
+      r.say({ by = self, text = win and "Three lamps! The wheel pays three tokens." or "No match. The wheel keeps the token." })
+      if self:state() ~= "idle" then self:wait_tag() end -- until its lights are done
+      -- Then it offers another pull in the strip at the bottom of the room, while there are
+      -- tokens left: the second answer (or Escape) leaves it be.
+      local again = tokens() > 0 and r.choice({
+        name = "again", by = self, words = "Another pull?",
+        answers = { "Pull again.", "Leave the wheel be." }, default = 2,
+      }) == 1
+    until not again
   end
 
   function wheel:on_frame(name)

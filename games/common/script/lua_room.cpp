@@ -3,6 +3,7 @@
 
 #include "games/common/script/lua_args.h"
 #include "games/common/script/lua_store.h"
+#include "games/common/supply/boxes_layout_json.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -16,6 +17,7 @@
 namespace starspeed::games::script {
 
 using args::field;
+using args::flag_field;
 using args::json_at;
 using args::only_keys;
 using args::string_field;
@@ -108,10 +110,13 @@ public:
         bool started = false, over = false;
         int function = LUA_NOREF;   ///< (until started)
         std::vector<int> arguments; ///< (until started)
-        enum class wait { none, ticks, tag } waits = wait::none;
+        enum class wait { none, ticks, tag, line, choice, talk } waits = wait::none;
         std::int64_t until = 0; ///< ticks: the tick it goes on at
         int object = -1;        ///< tag: the object whose tag it waits to end
         std::uint64_t ends = 0; ///< and how often the tag had ended when it began to wait
+        std::int64_t line = 0;  ///< line: the words it waits to go
+        int choice = 0;         ///< choice: the serial of the choice it waits on
+        std::uint64_t talk = 0; ///< talk: the serial of the talk it waits to end
     };
 
     lua_playing(std::shared_ptr<lua_rooms> state, std::string name, registered room,
@@ -256,6 +261,24 @@ public:
         t.object = object;
         t.ends = ends;
     }
+    /// The thread being run waits for words to go, for a choice's answer, or for a talk to end.
+    void wait_line(std::size_t at, std::int64_t line) {
+        auto& t = threads_[at - 1];
+        t.waits = thread::wait::line;
+        t.line = line;
+    }
+    void wait_choice(std::size_t at, int serial) {
+        auto& t = threads_[at - 1];
+        t.waits = thread::wait::choice;
+        t.choice = serial;
+    }
+    void wait_talk(std::size_t at, std::uint64_t serial) {
+        auto& t = threads_[at - 1];
+        t.waits = thread::wait::talk;
+        t.talk = serial;
+    }
+    /// Whether the thread being run (from 1) blocks.
+    bool blocks(std::size_t at) const { return at >= 1 && threads_[at - 1].blocking; }
     /// The thread being run waits for nothing more (it is left where it is: the room is left).
     void wait_never(std::size_t at) { threads_[at - 1].waits = thread::wait::none; }
     /// A thread that blocks nothing, of the function at `index` of `l`, given `r`: run in this
@@ -351,6 +374,12 @@ private:
             return d.tick() >= t.until;
         case thread::wait::tag:
             return t.object >= 0 && t.object < d.count() && d.at(t.object).ends > t.ends;
+        case thread::wait::line:
+            return !d.line_up(t.line);
+        case thread::wait::choice:
+            return !d.choice() || d.choice()->serial != t.choice;
+        case thread::wait::talk:
+            return d.talk_over(t.talk);
         }
         return false;
     }
@@ -376,8 +405,24 @@ private:
             }
             threads_[at].id = *made;
         }
-        threads_[at].waits = thread::wait::none;
-        auto ran = mod.resume(threads_[at].id, 0);
+        // (What the wait gives back: whether the words were skipped, or the answer taken.)
+        int given = 0;
+        switch (std::exchange(threads_[at].waits, thread::wait::none)) {
+        case thread::wait::line:
+            lua_pushboolean(l, d.take_line_end(threads_[at].line).value_or(false) ? 1 : 0);
+            given = 1;
+            break;
+        case thread::wait::choice:
+            if (const auto answer = d.take_answer(threads_[at].choice))
+                lua_pushinteger(l, *answer);
+            else
+                lua_pushnil(l);
+            given = 1;
+            break;
+        default:
+            break;
+        }
+        auto ran = mod.resume(threads_[at].id, given);
         if (!ran) {
             // (The runtime has said why in the log; the room is left, and the mod stays on.)
             mod.kill_thread(std::exchange(threads_[at].id, 0));
@@ -808,6 +853,280 @@ void give_calls(const std::shared_ptr<lua_rooms>& state, lua_mod& mod) {
                 return luaL_error(l, "r.music: %s", asked.error().message.c_str());
         return 0;
     });
+    // ---- speech, choices and talks ----------------------------------------------------------
+    // The object a call's `by` names: a handle, or an object's id.
+    const auto speaker_at = [object_at, room_now](lua_State* l, int index, const char* call) {
+        index = lua_absindex(l, index);
+        if (lua_type(l, index) == LUA_TSTRING) {
+            auto& now = room_now(l, call);
+            const char* const id = lua_tostring(l, index);
+            const int slot = now.room->find(id);
+            if (slot < 0)
+                luaL_error(l, "%s: 'by': the room has no object \"%s\"", call, id);
+            return slot;
+        }
+        if (!lua_istable(l, index))
+            luaL_error(l, "%s: 'by' must be an object's handle or its id", call);
+        return object_at(l, index, call).second;
+    };
+    // A box's keys (`box`): the name of a box of the pack's of `kind`, or a table of its keys,
+    // over the pack's box `own` (`speech` or `strip`) where it is of that kind.
+    const auto box_of = [](lua_State* l, int index, room::director& d, const char* call,
+                           ui::box_kind kind, const char* own) {
+        index = lua_absindex(l, index);
+        ui::box_record record;
+        record.kind = kind;
+        if (const auto* pack = d.setup().boxes.find(own); pack && pack->kind == kind)
+            record = *pack;
+        const char* const kind_word = kind == ui::box_kind::words ? "words" : "answers";
+        if (lua_isnoneornil(l, index))
+            return record;
+        if (lua_type(l, index) == LUA_TSTRING) {
+            const char* const name = lua_tostring(l, index);
+            const auto* named = d.setup().boxes.find(name);
+            if (!named)
+                luaL_error(l, "%s: 'box': the game has no box \"%s\" (layouts/boxes.json)", call,
+                           name);
+            if (named->kind != kind)
+                luaL_error(l, "%s: 'box': the box \"%s\" is not a %s box", call, name, kind_word);
+            record = *named;
+        } else if (lua_istable(l, index)) {
+            auto given = json_at(l, index, call);
+            auto read = supply::read_box(given, kind, call, "box");
+            if (!read)
+                luaL_error(l, "%s", read.error().message.c_str());
+            record = ui::lay_over(record, *read);
+        } else {
+            luaL_error(l, "%s: 'box' must be the name of a box, or a table of a box's keys", call);
+        }
+        record.kind = kind;
+        if (!record.font.empty() && (!d.setup().has_font || !d.setup().has_font(record.font)))
+            luaL_error(l, "%s: 'box': the game has no font \"%s\"", call, record.font.c_str());
+        return record;
+    };
+    // The words of a call's `text` (needed) or `words` key: 1 to the ceiling of letters.
+    const auto words_of = [](lua_State* l, int index, const char* key, const char* call,
+                             bool needed) -> std::optional<std::string> {
+        const auto text = string_field(l, index, key, call);
+        if (!text) {
+            if (needed)
+                luaL_error(l, "%s: '%s' is needed", call, key);
+            return std::nullopt;
+        }
+        if (!room::letters_within(*text, room::ceilings::letters))
+            luaL_error(l, "%s: '%s' has more than %d letters (a technical ceiling)", call, key,
+                       room::ceilings::letters);
+        return text;
+    };
+    // A line of words from the table at `index`, with the keys `say` and `say_background` take
+    // (`text` or, for a choice's question, `words`).
+    const auto line_of = [speaker_at, box_of, words_of](lua_State* l, int index, room::director& d,
+                                                        const char* call, const char* text_key,
+                                                        bool talks) {
+        index = lua_absindex(l, index);
+        room::line said;
+        said.text = *words_of(l, index, text_key, call, true);
+        if (field(l, index, "by") != LUA_TNIL)
+            said.object = speaker_at(l, -1, call);
+        lua_pop(l, 1);
+        if (field(l, index, "at") != LUA_TNIL) {
+            if (!lua_istable(l, -1) || lua_rawlen(l, -1) != 2)
+                luaL_error(l, "%s: 'at' must be a place {x, y} of the room", call);
+            int place[2] = {0, 0};
+            for (int k = 0; k < 2; ++k) {
+                lua_rawgeti(l, -1, k + 1);
+                if (!lua_isinteger(l, -1) || lua_tointeger(l, -1) < -room::ceilings::place ||
+                    lua_tointeger(l, -1) > room::ceilings::place)
+                    luaL_error(l, "%s: 'at' must be two whole numbers from %d to %d", call,
+                               -room::ceilings::place, room::ceilings::place);
+                place[k] = static_cast<int>(lua_tointeger(l, -1));
+                lua_pop(l, 1);
+            }
+            said.at = std::pair{place[0], place[1]};
+        }
+        lua_pop(l, 1);
+        if (said.object < 0 && !said.at)
+            luaL_error(l, "%s: 'by' (an object) or 'at' (a place) is needed", call);
+        if (const auto speaker = words_of(l, index, "speaker", call, false))
+            said.speaker = *speaker;
+        field(l, index, "box");
+        said.look = box_of(l, -1, d, call, ui::box_kind::words, "speech");
+        lua_pop(l, 1);
+        if (const auto colour = whole_field(l, index, "colour", 0, 255, call))
+            said.look.colour = static_cast<int>(*colour);
+        const auto letters = screens::spoken_letters(said.text);
+        const auto ticks = whole_field(l, index, "ticks", 1, room::ceilings::ticks, call);
+        said.until = d.tick() + (ticks ? *ticks : room::speaking_ticks(letters));
+        if (!talks)
+            return said;
+        // (The object talks: the tag given, or its sprite's `talk` where it has one.)
+        const int tag = field(l, index, "tag");
+        if (tag == LUA_TSTRING) {
+            said.tag = lua_tostring(l, -1);
+            if (said.object < 0 || !d.at(said.object).figure ||
+                d.at(said.object).figure->sheet().tag_index(said.tag) < 0)
+                luaL_error(l, "%s: 'tag': the object has no sprite with a tag \"%s\"", call,
+                           said.tag.c_str());
+        } else if (tag == LUA_TNIL) {
+            if (said.object >= 0 && d.at(said.object).figure &&
+                d.at(said.object).figure->sheet().tag_index("talk") >= 0)
+                said.tag = "talk";
+        } else if (tag != LUA_TBOOLEAN || lua_toboolean(l, -1)) {
+            luaL_error(l, "%s: 'tag' must be a tag of the object's sprite, or false for none",
+                       call);
+        }
+        lua_pop(l, 1);
+        said.talk_until =
+            d.tick() + std::min<std::int64_t>(room::speaking_ticks(letters), said.until - d.tick());
+        return said;
+    };
+    fn("say", [room_now, may_wait, line_of](lua_State* l) {
+        constexpr const char* call = "r.say";
+        auto& now = room_now(l, call);
+        luaL_checktype(l, 1, LUA_TTABLE);
+        only_keys(l, 1, {"text", "by", "at", "speaker", "ticks", "tag", "colour", "box"}, call);
+        may_wait(now, l, call);
+        auto said = line_of(l, 1, *now.room, call, "text", true);
+        said.waited = true;
+        // (Only the words a thread that blocks waits on are ended by the speech-skip key.)
+        said.skippable = now.playing->blocks(now.thread);
+        auto made = now.room->say(std::move(said));
+        if (!made)
+            return luaL_error(l, "%s: %s", call, made.error().message.c_str());
+        now.playing->wait_line(now.thread, *made);
+        return lua_mod::yield(l, 0);
+    });
+    fn("say_background", [room_now, line_of](lua_State* l) {
+        constexpr const char* call = "r.say_background";
+        auto& now = room_now(l, call);
+        luaL_checktype(l, 1, LUA_TTABLE);
+        only_keys(l, 1, {"text", "by", "at", "speaker", "ticks", "colour", "box"}, call);
+        auto made = now.room->say(line_of(l, 1, *now.room, call, "text", false));
+        if (!made)
+            return luaL_error(l, "%s: %s", call, made.error().message.c_str());
+        lua_pushinteger(l, static_cast<lua_Integer>(*made));
+        return 1;
+    });
+    fn("unsay", [room_now](lua_State* l) {
+        auto& now = room_now(l, "r.unsay");
+        if (lua_isnoneornil(l, 1)) {
+            now.room->unsay_all();
+            return 0;
+        }
+        now.room->unsay(static_cast<std::int64_t>(luaL_checkinteger(l, 1)));
+        return 0;
+    });
+    fn("choice", [room_now, may_wait, line_of, box_of, words_of](lua_State* l) {
+        constexpr const char* call = "r.choice";
+        auto& now = room_now(l, call);
+        auto& d = *now.room;
+        luaL_checktype(l, 1, LUA_TTABLE);
+        only_keys(l, 1,
+                  {"answers", "default", "timeout", "name", "words", "by", "at", "speaker", "box"},
+                  call);
+        may_wait(now, l, call);
+        if (!now.playing->blocks(now.thread))
+            return luaL_error(l,
+                              "%s: is for the room's function or an on_click (a thread that "
+                              "blocks), not for one r.thread started",
+                              call);
+        room::choice_up up;
+        if (const auto name = string_field(l, 1, "name", call)) {
+            if (!room::room_name(*name))
+                return luaL_error(l,
+                                  "%s: 'name' must be 1 to 24 lower case letters, digits and "
+                                  "'_', starting with a letter",
+                                  call);
+            up.name = *name;
+        }
+        if (field(l, 1, "answers") != LUA_TTABLE || lua_rawlen(l, -1) < 1)
+            return luaL_error(l, "%s: 'answers' must be a list of one or more answers", call);
+        const auto count = lua_rawlen(l, -1);
+        if (count > static_cast<lua_Unsigned>(room::ceilings::answers))
+            return luaL_error(l, "%s: more than %d answers (a technical ceiling)", call,
+                              room::ceilings::answers);
+        for (lua_Unsigned i = 1; i <= count; ++i) {
+            lua_rawgeti(l, -1, static_cast<lua_Integer>(i));
+            std::string text;
+            bool shown = true;
+            if (lua_type(l, -1) == LUA_TSTRING) {
+                text = lua_tostring(l, -1);
+                if (!room::letters_within(text, room::ceilings::letters))
+                    return luaL_error(l,
+                                      "%s: answer %d has more than %d letters (a technical "
+                                      "ceiling)",
+                                      call, static_cast<int>(i), room::ceilings::letters);
+            } else if (lua_istable(l, -1)) {
+                only_keys(l, -1, {"text", "shown"}, call);
+                text = *words_of(l, -1, "text", call, true);
+                shown = flag_field(l, -1, "shown", call).value_or(true);
+            } else {
+                return luaL_error(l, "%s: answer %d must be words, or a table {text, shown}", call,
+                                  static_cast<int>(i));
+            }
+            lua_pop(l, 1);
+            if (shown) {
+                up.answers.push_back(std::move(text));
+                up.numbers.push_back(static_cast<int>(i));
+            }
+        }
+        lua_pop(l, 1);
+        const auto fallback =
+            whole_field(l, 1, "default", 1, static_cast<std::int64_t>(count), call);
+        if (!fallback)
+            return luaL_error(l,
+                              "%s: 'default' is needed: the answer the timeout takes (and the "
+                              "leave key, in a room it does not leave)",
+                              call);
+        up.fallback = static_cast<int>(*fallback);
+        if (up.shown_as(up.fallback) < 0)
+            return luaL_error(l, "%s: the default answer (%d) must be shown", call, up.fallback);
+        if (const auto t = whole_field(l, 1, "timeout", 0, room::ceilings::ticks, call);
+            t && *t > 0)
+            up.until = d.tick() + *t;
+        field(l, 1, "box");
+        up.look = box_of(l, -1, d, call, ui::box_kind::answers, "strip");
+        lua_pop(l, 1);
+        std::optional<room::line> question;
+        if (field(l, 1, "words") != LUA_TNIL) {
+            question = line_of(l, 1, d, call, "words", true);
+            // (Said while the choice is up: it goes with it.)
+            question->until = -1;
+        }
+        lua_pop(l, 1);
+        auto serial = d.put_choice(std::move(up), std::move(question));
+        if (!serial)
+            return luaL_error(l, "%s: %s", call, serial.error().message.c_str());
+        now.playing->wait_choice(now.thread, *serial);
+        return lua_mod::yield(l, 0);
+    });
+    fn("talk", [room_now, may_wait](lua_State* l) {
+        constexpr const char* call = "r.talk";
+        auto& now = room_now(l, call);
+        auto& d = *now.room;
+        const char* const name = luaL_checkstring(l, 1);
+        may_wait(now, l, call);
+        if (!now.playing->blocks(now.thread))
+            return luaL_error(l,
+                              "%s: is for the room's function or an on_click (a thread that "
+                              "blocks), not for one r.thread started",
+                              call);
+        const auto& talks = now.playing->options().talks;
+        const auto at = talks.find(std::string_view(name));
+        if (at == talks.end())
+            return luaL_error(l,
+                              "%s: the room has no talk \"%s\" (give it in the room's options: "
+                              "talks = {%s = {by = ..., species = ...}})",
+                              call, name, name);
+        const int slot = d.find(at->second.by);
+        if (slot < 0)
+            return luaL_error(l, "%s: the talk \"%s\" is said by \"%s\", which the room has not",
+                              call, name, at->second.by.c_str());
+        if (d.choice())
+            return luaL_error(l, "%s: a choice is up", call);
+        now.playing->wait_talk(now.thread, d.ask_talk(name, at->second.species, slot));
+        return lua_mod::yield(l, 0);
+    });
     calls.functions = luaL_ref(l, LUA_REGISTRYINDEX);
 }
 
@@ -862,7 +1181,8 @@ void give_rooms(const std::shared_ptr<lua_rooms>& state, lua_mod& mod,
         room.mod = &mod;
         room.options.set = name;
         if (with_options) {
-            only_keys(l, 2, {"set", "music", "music_after", "seed", "leave", "on_leave"}, call);
+            only_keys(l, 2, {"set", "music", "music_after", "seed", "leave", "on_leave", "talks"},
+                      call);
             room.options.music = string_field(l, 2, "music", call).value_or("keep");
             if (room.options.music.empty())
                 return luaL_error(l, "%s: 'music' must be \"keep\", \"silence\" or a cue", call);
@@ -889,6 +1209,42 @@ void give_rooms(const std::shared_ptr<lua_rooms>& state, lua_mod& mod,
                                   "%s: 'set' must be the name of a set file of rooms/, or "
                                   "false for none",
                                   call);
+            lua_pop(l, 1);
+            // (The talks it shows: each by its name, said by an object, of a species.)
+            const int talks = field(l, 2, "talks");
+            if (talks == LUA_TTABLE) {
+                lua_pushnil(l);
+                while (lua_next(l, -2) != 0) {
+                    if (lua_type(l, -2) != LUA_TSTRING || !room::room_name(lua_tostring(l, -2)))
+                        return luaL_error(l,
+                                          "%s: 'talks' names its talks with 1 to 24 lower case "
+                                          "letters, digits and '_', starting with a letter",
+                                          call);
+                    const std::string talk_name = lua_tostring(l, -2);
+                    if (!lua_istable(l, -1))
+                        return luaL_error(l, "%s: the talk '%s' must be a table {by, species}",
+                                          call, talk_name.c_str());
+                    only_keys(l, -1, {"by", "species"}, call);
+                    room::room_talk talk;
+                    talk.by = string_field(l, -1, "by", call).value_or("");
+                    if (!room::room_name(talk.by))
+                        return luaL_error(l,
+                                          "%s: the talk '%s' needs 'by', the id of the object of "
+                                          "the room that says its words",
+                                          call, talk_name.c_str());
+                    const auto species = whole_field(l, -1, "species", 0, 255, call);
+                    if (!species)
+                        return luaL_error(l,
+                                          "%s: the talk '%s' needs 'species', the number of the "
+                                          "species whose conversation it is (0 to 255)",
+                                          call, talk_name.c_str());
+                    talk.species = static_cast<int>(*species);
+                    room.options.talks.emplace(talk_name, std::move(talk));
+                    lua_pop(l, 1);
+                }
+            } else if (talks != LUA_TNIL) {
+                return luaL_error(l, "%s: 'talks' must be a table of talks by name", call);
+            }
             lua_pop(l, 1);
             const int leaving = field(l, 2, "on_leave");
             if (leaving == LUA_TFUNCTION) {

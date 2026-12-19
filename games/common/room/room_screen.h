@@ -11,11 +11,19 @@
 // room however it is (unless the room says it leaves only by its script). However the room is
 // left, every sound it started and has not stopped is stopped. It takes no page and no request,
 // and is no place to save from: what a script asks to be opened waits until it has gone.
+//
+// Words said in the room stand in boxes over the objects that say them (the speech-skip key, the
+// act key, ends those a handler waits on), and a choice's answers in a strip at the bottom, taken
+// with the pointer, the arrows and Tab, Return or a pad. A talk a script asks for is shown in the
+// room the same way, its words over the object that speaks for it and its offers in the strip, or,
+// where the player has asked for talks as menus, on the talk's own page over the room.
 
 #include "content/content.h"
 #include "games/common/room/room_director.h"
 #include "games/common/room/room_script.h"
+#include "games/common/screens/talk_presenter.h"
 #include "games/common/ui/screen.h"
+#include "games/common/ui/talk_boxes.h"
 
 #include <cstdint>
 #include <functional>
@@ -42,6 +50,19 @@ public:
         std::function<void()> left;
         /// Told last as the room is left, with its screen (none: nothing).
         std::function<void(const screen&)> done;
+        /// Told as an answer of a script's choice is taken: the choice's name (or its number in
+        /// the room, as words) and the answer's number.
+        std::function<void(const std::string& choice, int answer)> chose;
+        /// A font of the game's by name, for a box that names one (none, or null: the screen's).
+        std::function<std::shared_ptr<const content::font>(std::string_view)> font;
+        /// Makes the talk with the species `species` to be shown in the room through `presenter`,
+        /// or, with none, on its own page over the room: its screen, or null with `why` (none: the
+        /// game has no talks for rooms).
+        std::function<std::unique_ptr<ui::screen>(
+            int species, std::shared_ptr<screens::talk_presenter> presenter, std::string& why)>
+            talk;
+        /// Whether the player has asked for talks as menus: on their own page, not in the room.
+        std::function<bool()> talks_as_menus;
     };
     explicit screen(assets a);
     ~screen() override;
@@ -67,6 +88,17 @@ public:
     const std::string& failure() const { return failure_; }
     /// The voices the screen has playing for the room's sounds (for tests).
     std::size_t voices() const { return voices_.size(); }
+    /// The talk shown in the room (null: none), and whether one is on its own page over it.
+    const ui::screen* talk() const { return talk_.get(); }
+    bool talk_on_page() const { return talk_page_; }
+    /// The look and the place of the words `said`, and of the strip of the choice up, as they are
+    /// drawn with `font` (for tests).
+    ui::words_box_look speech_look(const render::renderer& r, const content::font& font,
+                                   const ui::theme& colours, const line& said) const;
+    ui::answer_list_look strip_look(const content::font& font, const ui::theme& colours,
+                                    const choice_up& up) const;
+    /// The answer chosen in the strip (from 0).
+    int strip_chosen() const { return strip_.selected(); }
 
 private:
     ui::screen_action finish(ui::screen_context& ctx);
@@ -77,6 +109,22 @@ private:
     /// Acts on the object `index`: its `on_click` runs.
     void act(int index);
     bool failed(room_script::state s);
+    /// The player at a choice: the pointer, the keys and a pad.
+    void answer_choice(ui::screen_context& ctx);
+    /// The answers of the choice up in the strip, put afresh as a new one comes up.
+    void show_choice();
+    /// Starts the talk a script asked for: in the room, or on its own page (put in `page`).
+    bool start_talk(ui::screen_context& ctx, const talk_asked& asked,
+                    std::unique_ptr<ui::screen>& page);
+    /// The talk shown in the room has ended (or is dropped): what it said goes, and its thread
+    /// goes on.
+    void end_talk();
+    const content::font& font_of(const ui::screen_context& ctx, const std::string& name);
+    /// The measures of the boxes for `font`, from the default talk page's.
+    struct box_base {
+        int text = 9, row = 10, margin = 6, pad = 4, button_h = 14, step = 16;
+    };
+    box_base base_of(const content::font& font) const;
 
     assets assets_;
     std::string name_;
@@ -87,6 +135,16 @@ private:
     std::map<std::int64_t, audio::voice_id> voices_;
     audio::cue_player* sound_ = nullptr;
     std::optional<content::palette> found_palette_;
+    std::map<std::int64_t, ui::words_box> pages_; ///< the page each line of words shows
+    ui::answer_list strip_;
+    int strip_shown_ = 0; ///< the serial of the choice whose answers are in the strip
+    std::map<std::string, std::shared_ptr<const content::font>, std::less<>> fonts_;
+    class presenter;
+    std::shared_ptr<presenter> presenter_;
+    std::unique_ptr<ui::screen> talk_;
+    ui::screen::shown_tells talk_tells_;
+    std::uint64_t talk_serial_ = 0;
+    bool talk_page_ = false; ///< a talk is on its own page over the room
 };
 
 } // namespace starspeed::games::room

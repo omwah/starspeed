@@ -59,6 +59,12 @@ public:
     /// Whether (`x`, `y`), from the origin, hits the body's frame shown, as the sprite's `hit`
     /// says.
     bool hits(int x, int y) const;
+    /// Where the sprite's point `name` is on the body's frame shown, its origin at (`origin_x`,
+    /// `origin_y`) (none: the frame has no such point).
+    std::optional<std::pair<int, int>> point(std::string_view name, int origin_x,
+                                             int origin_y) const;
+    /// The tag the body plays (empty: none).
+    std::string_view tag() const;
 
     const animation::sprite_player& body() const { return body_; }
     const animation::sprite_player& layer(std::size_t i) const { return layers_[i]; }

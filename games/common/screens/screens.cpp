@@ -948,6 +948,7 @@ std::vector<std::string> conversation_screen::offers() const {
 
 void conversation_screen::rebuild_menu() {
     word_.reset();
+    ++menu_serial_;
     std::vector<ui::menu::item> items;
     option_count_ = 0;
     if (const auto* st = runner_.current();
@@ -1095,7 +1096,7 @@ screen_action conversation_screen::update(screen_context& ctx) {
     if (std::exchange(untold_, false))
         tell_words();
     step_speaker();
-    if (scene_) {
+    if (scene_ && !presenter_) {
         // The scene takes a step at every second tick of the original's 18.2 Hz clock, and the terrain's
         // colours turn one place on the tick before it.
         ++updates_;
@@ -1146,16 +1147,21 @@ screen_action conversation_screen::update(screen_context& ctx) {
         return ends_after_page_over_ && pending_ ? end_in_page(ctx) : leave();
     // (The save and load keys: not while a choice is on its way or the words scroll, nor with
     // something to hand on, for a save would keep a talk that is not at rest.)
-    if (taken_ < 0 && scroll_dir_ == 0 && !pending_)
+    if (taken_ < 0 && scroll_dir_ == 0 && !pending_ && !presenter_)
         if (auto filed = file_keys_.poll(ctx.input, name(), entt::null))
             return std::move(*filed);
     int chosen = -1;
     // (The plain page for a pack's frame turns the pages of words that do not fit.)
-    if (metrics_ && !(tr_ && scene_))
+    if (metrics_ && !(tr_ && scene_) && !presenter_)
         words_.handle(ctx.input);
-    if (tr_ && scene_ && (taken_ >= 0 || scroll_dir_ != 0)) {
+    if (presenter_) {
+        // (Shown elsewhere: the presenter gives the offer taken.)
+        present();
+        if (const auto taken = presenter_->taken())
+            chosen = *taken;
+    } else if (translated() && (taken_ >= 0 || scroll_dir_ != 0)) {
         // (a choice is on its way, or the words are scrolling)
-    } else if (tr_ && scene_) {
+    } else if (translated()) {
         // The translator's pointer: where the state starts it, and the keys and the mouse move it.
         const auto& in = ctx.input;
         if (!placed_) {
@@ -1205,7 +1211,7 @@ screen_action conversation_screen::update(screen_context& ctx) {
         tell_words();
         chosen = -1;
     }
-    if (tr_ && scene_) {
+    if (translated()) {
         const int elapsed = static_cast<int>(static_cast<long long>(updates_) * 182065 / 700000);
         // (The pointer's place goes dark on the second tick after the key, or the first where that is an even one, and
         // the next node is up two ticks after that.)
@@ -1260,7 +1266,7 @@ screen_action conversation_screen::update(screen_context& ctx) {
             return screen_action::push(std::move(pending_));
         }
     }
-    if (scene_) {
+    if (scene_ && !presenter_) {
         // The lit button toggles two ticks after the first node begins and every four after that.
         const int elapsed = static_cast<int>(static_cast<long long>(updates_) * 182065 / 700000);
         for (const int rel = elapsed - node_tick_;
@@ -1276,7 +1282,23 @@ screen_action conversation_screen::update(screen_context& ctx) {
             flash_phase_ ^= 1;
         }
     }
+    if (presenter_)
+        present();
     return screen_action::none();
+}
+
+void conversation_screen::present() {
+    if (!presenter_ || presented_ == menu_serial_ || runner_.finished())
+        return;
+    presented_ = menu_serial_;
+    std::string words;
+    if (const int node = runner_.node();
+        runner_.current() && node >= 0 && static_cast<std::size_t>(node) < bin_->nodes.size())
+        words = formats::unwrap_text(said(static_cast<std::size_t>(node)));
+    std::vector<std::string> offers;
+    for (const auto& item : answers_.items())
+        offers.push_back(item.label);
+    presenter_->show(speaker_, words, offers);
 }
 
 bool conversation_screen::point_at_choice(const input::input_state& in, int& chosen) {
@@ -1332,6 +1354,8 @@ void conversation_screen::draw_default(screen_context& ctx) {
 }
 
 void conversation_screen::draw(screen_context& ctx) {
+    if (presenter_)
+        return; // (its presenter draws it)
     if (tr_ && scene_) {
         draw_translator(ctx);
         return;

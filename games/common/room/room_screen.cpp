@@ -2,10 +2,12 @@
 #include "games/common/room/room_screen.h"
 
 #include "games/common/audio/cue_names.h"
+#include "games/common/screens/sprite_draw.h"
 #include "games/common/ui/ui.h"
 #include "render/renderer.h"
 
 #include <algorithm>
+#include <cstdio>
 #include <span>
 #include <utility>
 
@@ -18,7 +20,67 @@ constexpr double end_fade_seconds = 0.1;
 /// The game's clock.
 constexpr int ticks_per_second = 70;
 
+/// The most lines of words a box shows at once (more are paged).
+constexpr int most_lines = 4;
+
 } // namespace
+
+// ---- a talk shown in the room -------------------------------------------------------------------
+
+/// The room as a talk's presenter: the node's words over the object that speaks for the talk (it
+/// talks as long as their letters take), and its offers in the strip.
+class screen::presenter final : public screens::talk_presenter {
+public:
+    presenter(director& d, int object) : d_(d), object_(object) {}
+
+    void show(const std::string& speaker, const std::string& words,
+              const std::vector<std::string>& offers) override {
+        choice_up up;
+        up.answers = offers;
+        for (std::size_t i = 0; i < offers.size(); ++i)
+            up.numbers.push_back(static_cast<int>(i) + 1);
+        up.talk = true;
+        if (const auto* own = d_.setup().boxes.find("strip");
+            own && own->kind == ui::box_kind::answers)
+            up.look = *own;
+        std::optional<line> said;
+        if (!words.empty() && object_ >= 0 && object_ < d_.count()) {
+            said.emplace();
+            said->object = object_;
+            said->text = words;
+            said->speaker = speaker;
+            if (const auto* own = d_.setup().boxes.find("speech");
+                own && own->kind == ui::box_kind::words)
+                said->look = *own;
+            const auto& o = d_.at(object_);
+            if (o.figure && o.figure->sheet().tag_index("talk") >= 0)
+                said->tag = "talk";
+            said->talk_until = d_.tick() + speaking_ticks(screens::spoken_letters(words));
+        }
+        // (Past the ceiling of words, the offers come up alone.)
+        auto made = d_.put_choice(up, said);
+        if (!made)
+            made = d_.put_choice(std::move(up), std::nullopt);
+        serial_ = made ? *made : 0;
+    }
+
+    std::optional<int> taken() override {
+        if (const auto number = d_.take_answer(serial_))
+            return *number - 1;
+        return std::nullopt;
+    }
+
+    /// The talk is over: its words and its offers go.
+    void end() {
+        if (d_.choice() && d_.choice()->serial == serial_)
+            d_.drop_choice();
+    }
+
+private:
+    director& d_;
+    int object_ = -1;
+    int serial_ = 0;
+};
 
 screen::screen(assets a) : assets_(std::move(a)), name_("room." + assets_.script->name()) {}
 
@@ -28,6 +90,189 @@ screen::~screen() {
         assets_.script->drop();
         stop_voices(sound_);
     }
+    // (A talk shown in it goes with it, telling that it has gone.)
+    if (talk_)
+        for (auto& told : std::exchange(talk_tells_.closed, {}))
+            told();
+}
+
+void screen::end_talk() {
+    if (presenter_)
+        presenter_->end();
+    presenter_.reset();
+    talk_.reset();
+    for (auto& told : std::exchange(talk_tells_.closed, {}))
+        told();
+    assets_.room->talk_ended(talk_serial_);
+}
+
+bool screen::start_talk(ui::screen_context&, const talk_asked& asked,
+                        std::unique_ptr<ui::screen>& page) {
+    std::string why;
+    talk_serial_ = asked.serial;
+    if (!assets_.talk) {
+        failure_ = "r.talk: this program shows no talks in rooms";
+        return false;
+    }
+    if (assets_.talks_as_menus && assets_.talks_as_menus()) {
+        // (On the talk's own page over the room: its thread goes on as the room comes back.)
+        page = assets_.talk(asked.species, nullptr, why);
+        if (!page) {
+            failure_ = "r.talk(\"" + asked.name + "\"): " + why;
+            return false;
+        }
+        talk_page_ = true;
+        return true;
+    }
+    presenter_ = std::make_shared<presenter>(*assets_.room, asked.object);
+    talk_ = assets_.talk(asked.species, presenter_, why);
+    if (!talk_) {
+        presenter_.reset();
+        failure_ = "r.talk(\"" + asked.name + "\"): " + why;
+        return false;
+    }
+    // (What is told of the talk as it is shown and as it goes is told here, not by the screens'
+    // stack, which never holds it.)
+    talk_tells_ = talk_->take_shown_tells();
+    auto opened = std::exchange(talk_tells_.opened, {});
+    std::ranges::stable_sort(opened,
+                             [](const auto& a, const auto& b) { return a.first < b.first; });
+    for (auto& [order, told] : opened)
+        told();
+    return true;
+}
+
+// ---- words and choices --------------------------------------------------------------------------
+
+const content::font& screen::font_of(const ui::screen_context& ctx, const std::string& name) {
+    if (name.empty() || !assets_.font)
+        return ctx.font;
+    auto at = fonts_.find(name);
+    if (at == fonts_.end())
+        at = fonts_.emplace(name, assets_.font(name)).first;
+    return at->second ? *at->second : ctx.font;
+}
+
+screen::box_base screen::base_of(const content::font& font) const {
+    // (The measures of the default talk page for the font, in the room's units.)
+    box_base b;
+    const auto& space = assets_.room->setup().space;
+    b.text = std::max(1, font.rows_in_units());
+    const int gap = space.height >= 300 ? std::max(2, b.text / 4) : 1;
+    b.row = b.text + gap;
+    b.margin = std::max(6, space.height / 40);
+    b.pad = std::max(3, b.row / 3);
+    b.button_h = b.row + 4;
+    b.step = b.button_h + 2;
+    return b;
+}
+
+ui::words_box_look screen::speech_look(const render::renderer& r, const content::font& font,
+                                       const ui::theme& colours, const line& said) const {
+    const auto& d = *assets_.room;
+    const auto& space = d.setup().space;
+    const auto b = base_of(font);
+    ui::words_box_look look;
+    look.pad = b.pad, look.row = b.row, look.text = b.text;
+    look.colour = colours.text, look.speaker_colour = colours.highlight;
+    look.pages_colour = colours.dim;
+    look.panel = colours.panel, look.frame = colours.frame;
+    look.speaker = !said.speaker.empty();
+    look = ui::apply(look, said.look);
+    // (As wide as its longest line needs, up to its `w` or two fifths of the room; as tall as its
+    // lines, four at most, and the page count where there are more.)
+    const int widest =
+        said.look.w ? *said.look.w
+                    : std::min(space.width - 2 * b.margin, std::max(space.width * 2 / 5, 160));
+    const int frame = 2 * look.pad + 2;
+    const auto lines = ui::wrap_text(r, font, said.text, std::max(1, widest - frame));
+    int need = look.speaker ? r.text_width(font, said.speaker) : 0;
+    for (const auto& one : lines)
+        need = std::max(need, r.text_width(font, one));
+    const int w = std::clamp(need + frame + 1, frame + 1, std::max(frame + 1, widest));
+    const int shown = std::clamp(static_cast<int>(lines.size()), 1, most_lines);
+    int h = 2 * look.pad + (look.speaker ? look.row : 0) + shown * look.row;
+    if (static_cast<int>(lines.size()) > most_lines)
+        h += look.text;
+    // (Over the place its object says it from, or that it is said at: its foot a little above it,
+    // kept in the room.)
+    std::pair<int, int> at{space.width / 2, space.height / 2};
+    if (said.at)
+        at = *said.at;
+    else if (said.object >= 0 && said.object < d.count())
+        at = d.speaker_place(said.object);
+    int x = said.look.x ? *said.look.x : at.first - w / 2;
+    int y = said.look.y ? *said.look.y : at.second - h - b.pad;
+    x = std::clamp(x, 0, std::max(0, space.width - w));
+    y = std::clamp(y, 0, std::max(0, space.height - h));
+    look.area = {x, y, w, said.look.h ? *said.look.h : h};
+    return look;
+}
+
+ui::answer_list_look screen::strip_look(const content::font& font, const ui::theme& colours,
+                                        const choice_up& up) const {
+    const auto& space = assets_.room->setup().space;
+    const auto b = base_of(font);
+    ui::answer_list_look look;
+    look.x = b.margin, look.w = space.width - 2 * b.margin;
+    look.rows = std::clamp(static_cast<int>(up.answers.size()), 1, most_lines);
+    look.button_h = b.button_h, look.step = b.step, look.pad = b.pad, look.text = b.text;
+    look.gap = b.margin;
+    look.colour = colours.text, look.dim = colours.dim;
+    look.highlight = colours.highlight, look.highlight_text = colours.highlight_text;
+    look.button = colours.button, look.frame = colours.frame;
+    look = ui::apply(look, up.look);
+    look.rows = std::max(1, look.rows);
+    if (!up.look.y)
+        look.y = space.height - b.margin - look.height();
+    return look;
+}
+
+void screen::show_choice() {
+    const auto& up = assets_.room->choice();
+    if (!up || up->serial == strip_shown_)
+        return;
+    strip_shown_ = up->serial;
+    std::vector<ui::menu::item> items;
+    for (const auto& words : up->answers)
+        items.push_back({words, true});
+    strip_.set_items(std::move(items));
+    // (The default answer is the one chosen as it comes up; a talk's first offer.)
+    strip_.select(std::max(0, up->shown_as(up->fallback)));
+}
+
+void screen::answer_choice(ui::screen_context& ctx) {
+    auto& d = *assets_.room;
+    show_choice();
+    const auto up = *d.choice();
+    const auto& in = ctx.input;
+    const auto number_of = [&](int shown) {
+        return shown >= 0 && static_cast<std::size_t>(shown) < up.numbers.size()
+                   ? up.numbers[static_cast<std::size_t>(shown)]
+                   : up.fallback;
+    };
+    // (A leave key that does not leave the room takes a script's choice's default.)
+    if (in.pressed("room.leave") && up.fallback >= 1) {
+        d.answer(up.fallback);
+        return;
+    }
+    const auto& font = font_of(ctx, up.look.font);
+    int chosen = -1;
+    if (strip_.point(in, strip_look(font, ctx.colors, up), chosen)) {
+        if (chosen >= 0)
+            d.answer(number_of(chosen));
+        return;
+    }
+    // (Tab and a pad's shoulders go through the answers too, round from the last to the first.)
+    const int count = static_cast<int>(strip_.items().size());
+    if (count > 0 && (in.pressed("room.next") || in.pressed("room.previous"))) {
+        const bool back = in.pressed("room.previous") || in.code_down("key:left_shift") ||
+                          in.code_down("key:right_shift");
+        strip_.select((strip_.selected() + (back ? count - 1 : 1)) % count);
+        return;
+    }
+    if (strip_.handle(in) == ui::menu::result::chosen)
+        d.answer(number_of(strip_.selected()));
 }
 
 bool screen::failed(room_script::state s) {
@@ -50,6 +295,8 @@ void screen::stop_voices(audio::cue_player* sound) {
 ui::screen_action screen::finish(ui::screen_context& ctx) {
     over_ = true;
     auto& d = *assets_.room;
+    if (talk_)
+        end_talk();
     // (Left by the player or by `r.leave`, its `on_leave` runs; an error runs nothing.)
     if (failure_.empty())
         assets_.script->left(d);
@@ -175,11 +422,60 @@ ui::screen_action screen::update(ui::screen_context& ctx) {
     } else {
         if (ctx.input.pressed("room.leave") && script.options().leave_by_key)
             return finish(ctx);
+        // (A talk on its own page has ended as the room comes back.)
+        if (std::exchange(talk_page_, false))
+            d.talk_ended(talk_serial_);
         if (failed(script.run(d)))
             return finish(ctx);
     }
-    if (!d.leaving() && !script.blocking())
-        point(ctx);
+    if (!d.leaving()) {
+        if (d.choice()) {
+            answer_choice(ctx);
+        } else if (script.blocking()) {
+            // (The speech-skip key ends the words a handler that blocks waits on.)
+            if (ctx.input.pressed("room.act"))
+                d.skip_lines();
+        } else {
+            point(ctx);
+        }
+        // (Left and Right turn the pages of words that have more than one.)
+        if (script.blocking())
+            for (const auto& said : d.lines())
+                pages_[said.id].handle(ctx.input);
+    }
+    // A talk a script asked for: shown in the room, or on its own page over it.
+    std::unique_ptr<ui::screen> page;
+    if (auto asked = d.take_talk(); asked && !d.leaving())
+        if (!start_talk(ctx, *asked, page))
+            return finish(ctx);
+    if (talk_) {
+        auto next = talk_->update(ctx);
+        switch (next.what) {
+        case ui::screen_action::kind::none:
+            break;
+        case ui::screen_action::kind::push:
+        case ui::screen_action::kind::replace:
+            if (next.what == ui::screen_action::kind::replace)
+                end_talk();
+            // (A room is not entered from a talk in a room: the talk goes on without it.)
+            if (dynamic_cast<screen*>(next.next.get())) {
+                std::fprintf(stderr,
+                             "a talk in the room '%s' names a room: a room is not "
+                             "entered from a talk in a room\n",
+                             assets_.script->name().c_str());
+                break;
+            }
+            page = std::move(next.next);
+            break;
+        case ui::screen_action::kind::pop:
+            end_talk();
+            break;
+        case ui::screen_action::kind::quit:
+        case ui::screen_action::kind::restart:
+            // (A game loaded or the program left from the talk: the room goes with the rest.)
+            return next;
+        }
+    }
     if (!failure_.empty())
         return finish(ctx);
     if (failure_.empty() && !d.fault().empty())
@@ -201,9 +497,16 @@ ui::screen_action screen::update(ui::screen_context& ctx) {
             return finish(ctx);
         }
     }
+    for (const auto& [choice, answer] : d.take_answers_told())
+        if (assets_.chose)
+            assets_.chose(choice, answer);
+    show_choice();
+    std::erase_if(pages_, [&d](const auto& kept) { return !d.line_up(kept.first); });
     play_sounds(ctx);
     if (d.leaving())
         return finish(ctx);
+    if (page)
+        return ui::screen_action::push(std::move(page));
     return ui::screen_action::none();
 }
 
@@ -245,6 +548,17 @@ void screen::draw(ui::screen_context& ctx) {
         else if (c.align == sequence::align::right)
             x -= width;
         r.draw_text({}, ctx.font, style, x, c.y, c.text);
+    }
+    // The words said, each in its box over who says it, and a choice's answers in the strip.
+    for (const auto& said : d.lines()) {
+        const auto& font = font_of(ctx, said.look.font);
+        pages_[said.id].draw(r, font, speech_look(r, font, ctx.colors, said), said.speaker,
+                             std::string_view(said.text));
+    }
+    if (const auto& up = d.choice()) {
+        show_choice();
+        const auto& font = font_of(ctx, up->look.font);
+        strip_.draw(r, font, strip_look(font, ctx.colors, *up));
     }
     // What is pointed at: its name over it, and a frame about it where the keys chose it.
     if (assets_.script->blocking() || pointed_ < 0 || pointed_ >= d.count() ||

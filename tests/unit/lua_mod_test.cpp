@@ -308,7 +308,7 @@ TEST_F(lua_mods, hear_every_event_with_what_it_tells) {
                               "hold_changed", "part_fitted", "part_removed", "standing_changed",
                               "base_beaten", "system_changed", "scene3d_started",
                               "scene3d_ended", "scene3d_choice", "room_entered", "room_clicked",
-                              "room_left"} do show(name) end)");
+                              "room_choice", "room_left"} do show(name) end)");
     ASSERT_TRUE(loaded) << loaded.error().message;
     publish(hooks::game_started{2});
     publish(hooks::game_loaded{});
@@ -365,6 +365,7 @@ TEST_F(lua_mods, hear_every_event_with_what_it_tells) {
     publish(hooks::scene3d_choice{"arrival", "hail", 2});
     publish(hooks::room_entered{"hall"});
     publish(hooks::room_clicked{"hall", "door"});
+    publish(hooks::room_choice{"hall", "again", 1});
     publish(hooks::room_left{"hall"});
     EXPECT_EQ(log_, (std::vector<std::string>{
                         "m: game_started\tcluster=2",
@@ -423,6 +424,7 @@ TEST_F(lua_mods, hear_every_event_with_what_it_tells) {
                         "m: scene3d_choice\tanswer=2 choice=hail scene=arrival",
                         "m: room_entered\tname=hall",
                         "m: room_clicked\tobject=door room=hall",
+                        "m: room_choice\tanswer=1 choice=again room=hall",
                         "m: room_left\tname=hall",
                     }));
     // (Every event the scripts hear was told, with every field its description names.)
@@ -4029,4 +4031,99 @@ TEST_F(lua_mods, a_room_refuses_sounds_past_a_ticks_ceiling_and_counts_letters_n
     EXPECT_EQ(said[3], "m: name\ttrue");
     EXPECT_TRUE(said[4].starts_with("m: name\tfalse\t")) << said[4];
     EXPECT_TRUE(said[5].starts_with("m: caption\ttrue\t")) << said[5];
+}
+
+TEST_F(lua_mods, a_room_says_words_waits_for_them_and_is_given_the_answer_of_its_choice) {
+    ASSERT_TRUE(load_experimental(R"(
+        local ss = starspeed
+        ss.room("parlour", { set = false, talks = { pell = { by = "lamp", species = 2 } } },
+          function(r)
+            local lamp = r.object({ id = "lamp", name = "A lamp", sprite = "lamp", at = { 10, 10 } })
+            print("aside", r.say_background({ at = { 30, 5 }, text = "hum", ticks = 50 }), r.tick())
+            print("said", r.say({ by = lamp, text = "Hello there", tag = "flash" }), r.tick())
+            print("said at", r.say({ at = { 5, 5 }, text = "x", ticks = 3 }), r.tick())
+            print("chose", r.choice({ answers = { "one", { text = "two", shown = false }, "three" },
+                                      default = 3, timeout = 4, words = "Which?", by = "lamp" }), r.tick())
+            print(pcall(r.say, { text = "no one" }))
+            print(pcall(r.say, { by = "nobody", text = "x" }))
+            print(pcall(r.say, { by = lamp, text = "x", tag = "dance" }))
+            print(pcall(r.choice, { answers = { "a" } }))
+            print(pcall(r.choice, { answers = { { text = "a", shown = false }, "b" }, default = 1 }))
+            print(pcall(r.talk, "nobody"))
+            print(pcall(r.say, { by = lamp, text = "x", box = { kind = "answers" } }))
+            r.thread(function(r)
+                print(pcall(r.choice, { answers = { "a" }, default = 1 }))
+                print(pcall(r.talk, "pell"))
+            end)
+            r.wait(1)
+            r.talk("pell")
+            print("talked", r.tick())
+        end))"));
+    room_run run(*loader_, "parlour");
+    ASSERT_TRUE(run.tick());
+    auto& d = *run.room;
+    // The words in the background and those the function waits on, which its lamp talks for (its
+    // tag for the talk).
+    ASSERT_EQ(d.lines().size(), 2u);
+    EXPECT_FALSE(d.lines()[0].skippable);
+    EXPECT_TRUE(d.lines()[1].skippable) << "the room's function blocks";
+    EXPECT_EQ(d.lines()[1].until, 70 + 4 * 10);
+    EXPECT_EQ(d.at(0).figure->tag(), "flash");
+    ASSERT_TRUE(run.ticks(2));
+    EXPECT_TRUE(d.skip_lines());
+    EXPECT_EQ(d.at(0).figure->tag(), "idle") << "skipped, it plays its state again";
+    // The choice: the answers shown, its question over the lamp; its timeout takes the default.
+    for (int t = 0; t < 20 && !d.choice(); ++t)
+        ASSERT_TRUE(run.tick());
+    ASSERT_TRUE(d.choice());
+    EXPECT_EQ(d.choice()->answers, (std::vector<std::string>{"one", "three"}));
+    EXPECT_EQ(d.choice()->numbers, (std::vector<int>{1, 3}));
+    ASSERT_EQ(d.lines().size(), 2u) << "the words in the background, and the question";
+    EXPECT_EQ(d.lines()[1].text, "Which?");
+    EXPECT_EQ(d.lines()[1].object, 0);
+    ASSERT_TRUE(run.ticks(5));
+    EXPECT_FALSE(d.choice());
+    EXPECT_EQ(d.take_answers_told(), (std::vector<std::pair<std::string, int>>{{"1", 3}}));
+    // The talk is asked of the screen; ended, the function goes on.
+    ASSERT_TRUE(run.ticks(2));
+    const auto asked = d.take_talk();
+    ASSERT_TRUE(asked);
+    EXPECT_EQ(asked->name, "pell");
+    EXPECT_EQ(asked->species, 2);
+    EXPECT_EQ(asked->object, 0);
+    EXPECT_TRUE(run.script->blocking());
+    d.talk_ended(asked->serial);
+    ASSERT_TRUE(run.ticks(1));
+    EXPECT_FALSE(run.script->blocking());
+    ASSERT_GE(log_.size(), 14u) << (log_.empty() ? "" : log_.back());
+    EXPECT_EQ(log_[0], "m: aside\t1\t0");
+    EXPECT_EQ(log_[1], "m: said\ttrue\t3");
+    EXPECT_EQ(log_[2], "m: said at\tfalse\t6");
+    EXPECT_EQ(log_[3], "m: chose\t3\t10");
+    const auto says = [&](std::size_t at, const std::string& words) {
+        EXPECT_NE(log_[at].find(words), std::string::npos) << log_[at];
+    };
+    says(4, "r.say: 'by' (an object) or 'at' (a place) is needed");
+    says(5, "r.say: 'by': the room has no object \"nobody\"");
+    says(6, "r.say: 'tag': the object has no sprite with a tag \"dance\"");
+    says(7, "r.choice: 'default' is needed");
+    says(8, "r.choice: the default answer (1) must be shown");
+    says(9, "r.talk: the room has no talk \"nobody\"");
+    says(10, "box");
+    says(11, "r.choice: is for the room's function or an on_click");
+    says(12, "r.talk: is for the room's function or an on_click");
+    EXPECT_TRUE(log_.back().starts_with("m: talked\t")) << log_.back();
+}
+
+TEST_F(lua_mods, a_rooms_talks_are_refused_unless_each_names_its_speaker_and_species) {
+    for (const char* talks : {R"({ pell = { species = 2 } })", R"({ pell = { by = "lamp" } })",
+                              R"({ pell = { by = "lamp", species = 300 } })",
+                              R"({ ["Bad name"] = { by = "lamp", species = 2 } })",
+                              R"({ pell = { by = "lamp", species = 2, mood = 1 } })", "3"}) {
+        log_.clear();
+        const auto loaded = load_experimental(std::string(R"(
+            starspeed.room("parlour", { set = false, talks = )") +
+                                              talks + R"( }, function(r) end))");
+        EXPECT_FALSE(loaded) << talks;
+    }
 }

@@ -2940,6 +2940,7 @@ private:
         if (set_files.empty() && named.empty() && !registers)
             return;
         auto* const game = loaded_game();
+        std::map<std::string, rm::room_set> read_sets; // name -> the set file as read
         for (const auto& path : set_files) {
             sets.emplace(stem_of(path), path);
             const auto text = read_text(dir_ / path);
@@ -2953,7 +2954,21 @@ private:
                 continue;
             }
             check_room_set(path, *set);
+            read_sets.emplace(stem_of(path), std::move(*set));
         }
+        // The boxes a room's words and choices are laid in: the pack's `speech` (a words box) and
+        // `strip` (an answers box); one of another kind the game leaves out.
+        if (const auto* boxes = content().boxes())
+            for (const auto& [name, kind, word] :
+                 {std::tuple{"speech", games::ui::box_kind::words, "words"},
+                  std::tuple{"strip", games::ui::box_kind::answers, "answers"}})
+                if (const auto* box = boxes->find(name); box && box->kind != kind)
+                    add(std::string(games::supply::boxes_layout_path),
+                        std::string("'") + name + "'",
+                        std::string("a room lays its ") +
+                            (kind == games::ui::box_kind::words ? "words" : "choices") +
+                            " over this box, which must be of the kind \"" + word +
+                            "\": the game leaves it out");
         // (A starspeed from before rooms switches the pack's script off at `ss.room`, and shows the
         // game without them, saying so only in its log.)
         const games::hooks::room_scripts* scripts = nullptr;
@@ -2998,6 +3013,49 @@ private:
                             "(starspeed.room(\"" +
                                 name + "\", ...), or set = \"" + name +
                                 "\" in a room's options): it is never entered");
+        // The talks the rooms show (`talks`): each said by an object of the room's set file (a
+        // warning: its script may make it), of a species the game has a conversation with.
+        std::optional<std::set<int>> talking;
+        for (const auto& name : registered) {
+            const auto options = scripts->options(name);
+            if (!options || options->talks.empty())
+                continue;
+            if (!talking) {
+                talking.emplace();
+                if (const auto index = conversation_index_path(); !index.empty())
+                    if (const auto text = read_text(dir_ / index)) {
+                        const auto in = json::parse(*text, nullptr, false);
+                        if (in.is_array())
+                            for (const auto& entry : in)
+                                if (entry.is_object() && entry.contains("species") &&
+                                    entry["species"].is_number_integer())
+                                    talking->insert(entry["species"].get<int>());
+                    }
+            }
+            const std::string file =
+                options->set ? rm::set_path(*options->set)
+                             : "the room '" + name + "' (mod " + scripts->mod_of(name) + ")";
+            const auto set = options->set ? read_sets.find(*options->set) : read_sets.end();
+            for (const auto& [talk, said] : options->talks) {
+                const std::string place = "talks." + talk;
+                if (!talking->contains(said.species))
+                    add(file, place,
+                        "the room '" + name + "' shows the talk of the species " +
+                            std::to_string(said.species) +
+                            ", and the game has no conversation with it (" +
+                            (conversation_index_path().empty() ? std::string("it lists none")
+                                                               : conversation_index_path()) +
+                            ")");
+                if (set != read_sets.end() &&
+                    std::ranges::none_of(set->second.objects, [&](const rm::object_record& o) {
+                        return o.id == said.by;
+                    }))
+                    add_warning(file, place,
+                                "the talk is said by '" + said.by +
+                                    "', which the set file has not: the room's script must make "
+                                    "it (r.object) before it asks for the talk");
+            }
+        }
         std::string all;
         for (const auto& r : registered)
             all += (all.empty() ? "" : ", ") + r;
