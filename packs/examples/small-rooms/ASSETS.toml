@@ -290,7 +290,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "scripts/rooms.lua"
 generator = "hand-written"
-sha256 = "7c4d2cd81a483f4c44f7064604e984af9e72798f91e8a74c5a87d61709ec67d0"
+sha256 = "75bb19d8496c6d13fed60b0e82030653fe2ddc8c4f47fb0071a5d20a57f652d6"
 licence = "CC0-1.0"
 
 [[file]]
@@ -416,7 +416,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "tools/figures.py"
 generator = "hand-written"
-sha256 = "5f116d63ab6c7512ede44fea21ab2def4e122df6034967d10419c95c56c393c5"
+sha256 = "76fc49d65d4d7eb77bc594d24e8332392e7bb960c051e6f13204ebdf3fa51c6a"
 licence = "CC0-1.0"
 
 [[file]]

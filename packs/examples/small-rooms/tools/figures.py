@@ -114,10 +114,10 @@ def captain(view, phase=0, mouth=False, blink=False, nod=0):
     bob = 1 if phase in (1, 3) else 0
     if view in ("s", "n"):
         for side in (-1, 1):
-            lift = 3 if swing == side else 0
-            f.limb([(cx + side * 4, 44 + bob), (cx + side * 4, 10 + lift)], 6, TROUSERS)
-            f.poly([(cx + side * 4 - 4, 10 + lift), (cx + side * 4 + 4, 10 + lift), (cx + side * 4 + 4 + side, lift),
-                    (cx + side * 4 - 4 + side, lift)], BOOTS)
+            step_up = 3 if swing == side else 0
+            f.limb([(cx + side * 4, 44 + bob), (cx + side * 4, 10 + step_up)], 6, TROUSERS)
+            f.poly([(cx + side * 4 - 4, 10 + step_up), (cx + side * 4 + 4, 10 + step_up), (cx + side * 4 + 4 + side, step_up),
+                    (cx + side * 4 - 4 + side, step_up)], BOOTS)
         f.poly([(cx - 10, 76 + bob), (cx + 10, 76 + bob), (cx + 12, 34 + bob), (cx - 12, 34 + bob)], COAT)
         if view == "s":
             f.poly([(cx - 3, 76 + bob), (cx + 3, 76 + bob), (cx + 1, 56 + bob), (cx - 1, 56 + bob)], SHIRT)

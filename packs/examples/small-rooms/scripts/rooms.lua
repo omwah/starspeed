@@ -100,7 +100,7 @@ ss.room("chandlery", { talks = { maren = { by = "maren", species = 3 } } }, func
   -- A choice of the room's own (r.choice): its answer is told to every script as room_choice.
   function barrels:on_click()
     local sniff = r.choice({ name = "tar", by = captain, words = "Pine tar, by the smell.",
-                             answers = { "Lift a lid.", "Leave them be." }, default = 2 })
+                             answers = { "Open a lid.", "Leave them be." }, default = 2 })
     if sniff == 1 then
       r.say({ by = captain, text = "Black as the harbour, and it smells of a whole forest." })
     end
