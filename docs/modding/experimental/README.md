@@ -75,7 +75,8 @@ scene plays on a screen of its own (`scene3d.<name>`), at the next safe point an
 
 A script registers a room with `room(name, opts, fn)` and asks for one with `room_open(name, args)`; a conversation's
 action `room:<name>` enters one over the talk. The room is a screen of its own (`room.<name>`), a picture the player
-points into. All of it is on [its own page](rooms.md).
+points into, whose objects say words (`r.say`), offer choices (`r.choice`) and show the game's talks (`r.talk`). All of
+it is on [its own page](rooms.md).
 
 ### Events
 
@@ -83,6 +84,7 @@ points into. All of it is on [its own page](rooms.md).
 |---|---|
 | `room_entered` | `name`: the room's; told as its screen first runs, before its function |
 | `room_clicked` | `room`, `object` (the object's id); told as the player clicks an object (or chooses it with the keys and acts), before its `on_click` runs, whether it has one or not |
+| `room_choice` | `room`, `choice` (the name `r.choice` gave it, or its number in the room from 1, as words), `answer` (the number in the script's list, from 1); told as the answer is taken (by the player, by its timeout, or by the leave key of a room it does not leave), before the script goes on with it |
 | `room_left` | `name`; told as the room is left: by the player, by its script (`r.leave`), or by an error |
 
 ## Pages

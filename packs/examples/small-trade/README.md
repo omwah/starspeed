@@ -51,7 +51,7 @@ two steps, one tick apart, so the screen sees it move, before it is clicked.
 | `trade.input` | the trading page | trades goods with the Quayfolk and deals |
 | `ledger.input` | the trading page | the talk's second choice opens the Quayfolk's special table |
 | `ending.input` | the ending | travels to Wick, takes the berth the Wickers offer |
-| `wheel.input` | the lamp wheel's room | the talk's third choice enters the room; the pointer shows the wheel's name, a click pulls it, then Tab twice and Return read its rules |
+| `wheel.input` | the lamp wheel's room | the talk's third choice enters the room; the pointer shows the wheel's name, a click pulls it, Return skips its words, a click on "Pull again." pulls it again, Return leaves it be, then Tab twice and Return read its rules |
 
 ## What the files are
 
@@ -119,8 +119,11 @@ the objects their handlers. A click on the wheel (or Tab to it and Return, or a 
 token and decides the pull at once, from the room's own numbers (`r.random`), keeping it in the game's variables
 `mod.small-trade.wheel_pulls` and `mod.small-trade.wheel_wins`; then the reels turn for a second and a half
 (`r.wait(105)`), stop on three lamps or on no match, and the wheel's lights flash (its frames fire `chime`, which
-plays the deal's sound) or go dark. The player starts with five tokens, and three lamps pay three. The plate says the
-rules, and the door (or Escape) leaves the room, back to the talk.
+plays the deal's sound) or go dark. The wheel says how the pull came out in a box over itself (`r.say`: a click,
+Return, Space or a pad's South skips its words), and while there are tokens left offers another pull in a strip at the
+bottom of the room (`r.choice`: "Pull again." or "Leave the wheel be.", the second taken first). The player starts with
+five tokens, and three lamps pay three. The plate says the rules, and the door (or Escape) leaves the room, back to
+the talk. (The room is entered from Pell's talk, so it shows no talk of its own: a room opens no talk over another.)
 
 The backdrop and the sprite are drawn by `tools/room_art.py` on the pack's palette, in entries below 240 (in a room
 the game puts the toolkit's colours in 240 to 255). Rooms came with pack format 4, which `game.toml` says.

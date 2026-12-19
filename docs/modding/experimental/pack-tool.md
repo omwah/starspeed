@@ -151,9 +151,11 @@ is clean has none. It reads and judges:
     sprite the pack has not, or without a tag one of its states plays (`objects[2] (wheel).states.spin: plays the tag
     'whirl', which the sprite 'lamp_wheel' has not (it has: idle, lose, spin, win)`); with the game's scripts loaded, a
     room registered (`starspeed.room`) with a set file that is not there, and a conversation's action `room:<name>`
-    that names a room no script registers; a pack with rooms that does not say `format = 4`. *Warnings*: an object
-    wholly off the room's space, a backdrop not of the size of the room's space, and a set file no room is entered
-    with.
+    that names a room no script registers; a room's talk (its options' `talks`) of a species the game's list of
+    conversations has none of; a box `speech` of `layouts/boxes.json` that is not a words box, or `strip` that is not
+    an answers box; a pack with rooms that does not say `format = 4`. *Warnings*: an object wholly off the room's space,
+    a backdrop not of the size of the room's space, a set file no room is entered with, and a room's talk said by an
+    object its set file has not (its script may make it first).
   - **A terrain scene** (`kind: terrain`). *Warning*: a picture that is not the size of the scene's `size` note, or that
     is larger than the talk page's space from the layout's `scene` corner. The game does not refuse such a picture: it
     draws a terrain whole at its own size and what lies past the space is cut off (only the top left shows), and a

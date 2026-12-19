@@ -1,4 +1,4 @@
-# Layouts: the words and choice boxes of 3D scenes
+# Layouts: the words and choice boxes of 3D scenes and rooms
 
 *Experimental.* A [3D scene](scenes-3d.md) shows words and offers choices in boxes taken from the game's own
 pages: the default talk page's words and answer buttons, and a menu page's plain list. A pack lays them out for its
@@ -70,3 +70,21 @@ by key where the two are of the same name and kind.
 
 The file is refused for a box name that is not a name, a box called `words`, `answers` or `menu` whose `kind` is
 another, any other box without a `kind`, a key its kind does not take, and values of the wrong kind or out of range.
+
+## Rooms
+
+A [room](rooms.md#words-and-choices) lays the words its objects say, and a choice's answers, in boxes of this file
+too, in the room's space:
+
+- **`speech`** (of the kind `words`): lies over the box a room's words stand in, key by key. The box stands over the
+  object that says the words, as wide as they need and at most its `w` (or two fifths of the room), as tall as their
+  lines (four at most, more paged); its `x` and `y`, where given, put it there instead, and its `h` makes it that tall.
+- **`strip`** (of the kind `answers`): lies over the strip of a choice along the bottom of the room (four rows at the
+  most; its `y`, where given, puts it there).
+
+Without them a room's boxes are laid out from the default talk page's measures for the game's body font, in the
+toolkit's colours. `starspeed-pack check` reports a `speech` that is not a words box, or a `strip` that is not an
+answers box: the game leaves such a box out.
+
+    {"speech": {"kind": "words", "panel": 241, "frame": 246, "w": 240},
+     "strip":  {"kind": "answers", "rows": 3, "arrows": "right"}}

@@ -222,7 +222,11 @@ the pointer. Its buttons are bound to actions like keys.
 In a pack's [room](modding/experimental/rooms.md) the pointer points at what is under it, which shows its name, and a
 click acts on it. Tab, the arrow keys and a gamepad's shoulder buttons go from one thing to the next (Shift-Tab, Left,
 Up and the left shoulder back), framed, and Return, Space or the South button acts on the one chosen; Escape or the
-East button leaves the room. While what was acted on runs (a wheel spinning), only the leave key does anything.
+East button leaves the room. While what was acted on runs (a wheel spinning), only the leave key does anything, with
+two exceptions: Return, Space, South and a click skip the words it waits on, and a choice it puts up in the strip at
+the bottom of the room takes the pointer, the arrows, Tab and the shoulders (to go through its answers) and Return,
+Space or South (to take one). A talk shown in a room is answered the same way; Settings, Display, Talks as menus
+(offered by a game with rooms) shows such talks on their own page instead.
 
 ## Pausing and leaving
 
@@ -379,7 +383,7 @@ settings still override them as ever.
 | `trade.category` | `key:tab`, `pad:right_shoulder` | Trading: switch component and resource lists |
 | `room.next` | `key:tab`, `pad:right_shoulder` | Rooms: point at the next thing that can be pointed at (with Shift: the one before) |
 | `room.previous` | `pad:left_shoulder` | Rooms: point at the thing before |
-| `room.act` | `key:return`, `key:space`, `pad:south`, `mouse:left` | Rooms: act on what is pointed at (a click: on what is under the pointer) |
+| `room.act` | `key:return`, `key:space`, `pad:south`, `mouse:left` | Rooms: act on what is pointed at (a click: on what is under the pointer); skip the words a handler waits on |
 | `room.leave` | `key:escape`, `pad:east` | Rooms: leave the room |
 | `flight.pitch_up` | `key:up`, `key:keypad_8` | Fight: nose up (the ship, or the craft or turret looked from) |
 | `flight.pitch_down` | `key:down`, `key:keypad_2` | Fight: nose down |

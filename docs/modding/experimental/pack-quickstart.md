@@ -45,6 +45,7 @@ Edit a file, then run all three. Each must end as shown.
 | `dialog/`, `words/`, `scenes/` | talks, scenes | [files](packs.md#what-a-packs-files-hold) |
 | `sprites/` | a talk's speaker that idles and talks; Aseprite files too | [sprites](sprites.md) |
 | `rooms/` | a picture to point into, its objects run by a script | [rooms](rooms.md) |
+| `scripts/` | a room's words, choices and talks | [speech](rooms.md#words-and-choices) |
 | `menus.json`, `sequences/` | title, menus | [packs](packs.md) |
 | `fonts/*.json`, `fonts/*.png` | the letters and their measures | [fonts](drawing.md#fonts) |
 | `recordings/` | recorded input that proves each screen | [testing](testing.md) |

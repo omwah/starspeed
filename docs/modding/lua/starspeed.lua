@@ -388,6 +388,7 @@ function starspeed.has_sound(cue) end
 ---@field seed? integer its own random numbers' seed, 0 to 2147483647 (default 1)
 ---@field leave? "key"|"script" "key" (the default): the leave key leaves it; "script": only r.leave does
 ---@field on_leave? fun(r: starspeed.room, args: table) run once as it is left (not by an error); it cannot wait
+---@field talks? table<string, {by: string, species: integer}> the game's talks it shows (`r.talk`), by name: the id of the object that says each one's words, and the species (0 to 255) whose conversation it is
 
 ---Where a pointer finds an object, from its `at`: a box or a polygon (3 to 256 corners).
 ---@alias starspeed.area {box: integer[]}|{poly: integer[][]}
@@ -504,6 +505,57 @@ function r.stop_sound(number, ticks) end
 ---Plays a tune ("stop": ends the tune playing).
 ---@param cue string
 function r.music(cue) end
+
+---The keys of a box (a words box, or an answers box), as layouts/boxes.json gives them.
+---@alias starspeed.box_keys table<string, integer|string|boolean>
+
+---@class starspeed.say_keys
+---@field text string the words (1 to 4000 letters)
+---@field by? starspeed.room_object|string the object that says them (its handle or its id); or `at`
+---@field at? integer[] {x, y}: the place of the room the box stands over; or `by`
+---@field speaker? string a name over the words
+---@field ticks? integer how long they stay (default: 70, and 4 a letter, at most 1400)
+---@field tag? string|false r.say only: the tag the object plays as it talks (default "talk" where its sprite has one; false: none)
+---@field colour? integer the words' palette entry
+---@field box? starspeed.box_keys|string keys of a words box over the room's (`speech` of layouts/boxes.json), or a words box of that file by name
+
+---Says words over an object (or a place) and waits for them to go: true where the player skipped them (the act key),
+---false where they ran their time. The object plays its talk tag as long as their letters take.
+---@param keys starspeed.say_keys
+---@return boolean skipped
+function r.say(keys) end
+
+---Says words over an object (or a place) and goes on at once; the object does not talk. Gives back their number.
+---@param keys starspeed.say_keys
+---@return integer
+function r.say_background(keys) end
+
+---Takes words away (by their number), or all of them.
+---@param number? integer
+function r.unsay(number) end
+
+---@class starspeed.room_choice_keys
+---@field answers (string|{text: string, shown?: boolean})[] one or more answers; one not shown is not offered
+---@field default integer the number of an answer that is shown: chosen first, taken by the timeout (and by the leave key of a room it does not leave)
+---@field timeout? integer ticks after which the default is taken (0, the default: never)
+---@field name? string the choice's name in room_choice
+---@field words? string a question said while the choice is up (with `by`, `at` and `speaker`)
+---@field by? starspeed.room_object|string
+---@field at? integer[]
+---@field speaker? string
+---@field box? starspeed.box_keys|string keys of an answers box over the strip (`strip` of layouts/boxes.json)
+
+---Puts answers up in the strip at the bottom of the room and waits for one: its number in the list (from 1). For the
+---room's function or an on_click only.
+---@param keys starspeed.room_choice_keys
+---@return integer
+function r.choice(keys) end
+
+---Shows a talk the room was registered with (`talks`): the conversation's words over its object, its offers in the
+---strip (or, with Talks as menus, its own page over the room); waits until it has ended. For the room's function or
+---an on_click only, and not in a room entered from a talk.
+---@param name string
+function r.talk(name) end
 
 ---Registers a room (in the main chunk only).
 ---@overload fun(name: string, fn: fun(r: starspeed.room, args: table))

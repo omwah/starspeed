@@ -69,7 +69,8 @@ const std::vector<binding_entry>& binding_table() {
         {"room.previous", {"pad:left_shoulder"}, "Rooms: point at the thing before", 16},
         {"room.act",
          {"key:return", "key:space", "pad:south", "mouse:left"},
-         "Rooms: act on what is pointed at (a click: on what is under the pointer)",
+         "Rooms: act on what is pointed at (a click: on what is under the pointer); skip the words "
+         "a handler waits on",
          16},
         {"room.leave", {"key:escape", "pad:east"}, "Rooms: leave the room", 16},
         {"flight.pitch_up",

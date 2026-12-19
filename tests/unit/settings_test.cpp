@@ -526,3 +526,35 @@ TEST(settings_file, turning_the_hit_effects_off_is_written_into_the_file_and_bac
     ASSERT_TRUE(again) << again.error().message;
     EXPECT_TRUE(parse_settings(*again)->video.hit_effects);
 }
+
+TEST(settings, talks_as_menus_is_off_read_checked_and_written_only_when_on) {
+    const settings s;
+    EXPECT_FALSE(s.video.talks_as_menus);
+    EXPECT_EQ(to_toml(s).find("talks_as_menus"), std::string::npos)
+        << "the file of a game without rooms is as it was";
+    settings on;
+    on.video.talks_as_menus = true;
+    const auto text = to_toml(on);
+    EXPECT_NE(text.find("talks_as_menus = true"), std::string::npos) << text;
+    const auto back = parse_settings(text);
+    ASSERT_TRUE(back) << back.error().message;
+    EXPECT_TRUE(back->video.talks_as_menus);
+    const auto wrong = parse_settings("[video]\ntalks_as_menus = \"yes\"");
+    ASSERT_FALSE(wrong);
+    EXPECT_NE(wrong.error().message.find("talks_as_menus has the wrong type"), std::string::npos)
+        << wrong.error().message;
+}
+
+TEST(settings_file, talks_as_menus_is_written_into_the_file_and_back_again) {
+    const std::string text = "[video]\nscale = 4\n";
+    const auto before = parse_settings(text);
+    ASSERT_TRUE(before) << before.error().message;
+    auto changed = *before;
+    changed.video.talks_as_menus = true;
+    const auto made = edit_settings(text, *before, changed);
+    ASSERT_TRUE(made) << made.error().message;
+    EXPECT_TRUE(parse_settings(*made)->video.talks_as_menus);
+    const auto again = edit_settings(*made, changed, *before);
+    ASSERT_TRUE(again) << again.error().message;
+    EXPECT_FALSE(parse_settings(*again)->video.talks_as_menus);
+}

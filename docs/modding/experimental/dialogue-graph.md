@@ -10,6 +10,10 @@ does nothing: the schemas refuse it (a top-level key that begins with `_` is a c
 
 A pack copies its first conversations from `packs/examples/small-trade` (`dialog/`, `words/`, `scenes/2d/`).
 
+A talk is shown on the translator's page, or on the plain talk page where the pack has no talk layout. A
+[room](rooms.md#talks-in-a-room) may show it instead, its words said over an object of the room and its offers in a
+strip at the bottom: the graph is the same, and so is what it does (Settings, Display, Talks as menus keeps the page).
+
 The game reads only this form, the one of `states`. (A file of `nodes` and a `start` that is a name is an older form
 that `starspeed-pack check` still reads and the game does not.)
 
