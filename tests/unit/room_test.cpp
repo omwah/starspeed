@@ -433,7 +433,9 @@ TEST(room_screen, the_wheel_is_entered_from_pells_talk_pointed_at_pulled_and_lef
     const int wheel = room->room().find("wheel"), door = room->room().find("door");
     ASSERT_GE(wheel, 0);
     ASSERT_GE(door, 0);
-    EXPECT_EQ(room->pointed(), -1);
+    // (The pointer rests where the talk's line was, on the wheel's tray: what is under it is
+    // pointed at from the room's first tick, though it has not moved.)
+    EXPECT_EQ(room->pointed(), wheel);
     // The pointer over the wheel points at it, by its pixels (and not over the clear corner of its
     // frame, at its top right: the wall).
     w.point(320, 230);
@@ -545,4 +547,101 @@ TEST(room_screen, a_room_named_by_a_talk_that_no_script_registers_is_not_entered
     std::string why;
     EXPECT_EQ(run.game->make_room("lamp_wheel", "", why), nullptr);
     EXPECT_EQ(why, "no script registered a room called 'lamp_wheel'");
+}
+
+TEST(room_screen, what_is_under_a_still_pointer_is_found_again_at_every_tick) {
+    wheel_run w("still", 300);
+    ASSERT_TRUE(w.walk);
+    auto* const room = w.room();
+    ASSERT_NE(room, nullptr);
+    const int wheel = room->room().find("wheel");
+    // The pointer on the wall to the wheel's right: nothing.
+    w.point(420, 230);
+    EXPECT_EQ(room->pointed(), -1);
+    // The wheel moved under the still pointer is pointed at, and hidden is let go, at the next
+    // tick.
+    room->room().place(wheel, 420, 296);
+    ASSERT_TRUE(w.walk->run_ticks(1));
+    EXPECT_EQ(room->pointed(), wheel);
+    room->room().show(wheel, false);
+    ASSERT_TRUE(w.walk->run_ticks(1));
+    EXPECT_EQ(room->pointed(), -1);
+    room->room().show(wheel, true);
+    ASSERT_TRUE(w.walk->run_ticks(1));
+    EXPECT_EQ(room->pointed(), wheel);
+    // Pulled with the pointer still: as the handler that blocks ends, the wheel is pointed at again
+    // with no move of the pointer.
+    w.click();
+    EXPECT_TRUE(room->blocked());
+    for (int t = 0; t < 400 && room->blocked(); ++t)
+        ASSERT_TRUE(w.walk->run_ticks(1));
+    ASSERT_FALSE(room->blocked());
+    ASSERT_TRUE(w.walk->run_ticks(1));
+    EXPECT_EQ(room->pointed(), wheel);
+    EXPECT_FALSE(room->chosen_by_keys());
+    // What the keys chose stays chosen while the pointer stays still.
+    ASSERT_TRUE(long_ebb_tests::press(*w.walk, "key:tab"));
+    EXPECT_TRUE(room->chosen_by_keys());
+    const int chosen = room->pointed();
+    EXPECT_NE(chosen, wheel);
+    ASSERT_TRUE(w.walk->run_ticks(5));
+    EXPECT_EQ(room->pointed(), chosen);
+}
+
+TEST(room_director, its_captions_and_sounds_numbers_are_never_given_twice_and_its_ceilings_hold) {
+    room::director d(setup_with(wheel_sheet()));
+    // (A sound or a caption is numbered in 64 bits: no number comes round to one given before.)
+    room::caption c;
+    c.text = "one";
+    const auto first = d.add_caption(c);
+    ASSERT_TRUE(first);
+    EXPECT_EQ(*first, 1);
+    d.clear_caption(std::int64_t{1} << 40); // (no such caption: nothing is taken away)
+    EXPECT_EQ(d.captions().size(), 1u);
+    // Sounds started, stopped and tunes asked for: 4096 in a tick, the next refused.
+    for (int i = 0; i < room::ceilings::sound_orders; ++i)
+        ASSERT_TRUE(i % 2 ? d.music("tune") : d.stop_sound(std::int64_t{1} << 40, 0)) << i;
+    const auto past = d.sound("cue");
+    ASSERT_FALSE(past);
+    EXPECT_NE(past.error().message.find("more than 4096 sounds started or stopped and tunes asked "
+                                        "for in one tick (a technical ceiling)"),
+              std::string::npos)
+        << past.error().message;
+    EXPECT_FALSE(d.music("tune"));
+    EXPECT_EQ(d.take_sounds().size(), 4096u);
+    EXPECT_TRUE(d.sound("cue")) << "taken, the orders of the next tick are counted afresh";
+    // The names frames fire: past 65536 in a tick a tag played is refused.
+    const auto made = d.add(object_of(R"({"id": "w", "sprite": "wheel",
+        "states": {"idle": {"tag": "idle"}, "spin": {"tag": "spin"}}})"));
+    ASSERT_TRUE(made);
+    static_cast<void>(d.take_events());
+    bool refused = false;
+    for (int i = 0; i <= room::ceilings::events + 1 && !refused; ++i)
+        if (const auto played = d.set_state(*made, "spin"); !played) {
+            refused = true;
+            EXPECT_NE(played.error().message.find("65536 names of their frames in this tick "
+                                                  "already (a technical ceiling)"),
+                      std::string::npos)
+                << played.error().message;
+            EXPECT_EQ(i, room::ceilings::events);
+        }
+    EXPECT_TRUE(refused);
+    EXPECT_TRUE(d.fault().empty()) << "refused, not dropped";
+    EXPECT_EQ(d.take_events().size(), static_cast<std::size_t>(room::ceilings::events));
+    d.step();
+    EXPECT_TRUE(d.set_state(*made, "spin")) << "a new tick";
+}
+
+TEST(room_set, names_and_captions_count_letters_not_bytes) {
+    EXPECT_TRUE(room::letters_within(std::string(8000, 'a'), 8000));
+    EXPECT_FALSE(room::letters_within(std::string(8001, 'a'), 8000));
+    std::string two_byte;
+    for (int i = 0; i < 4000; ++i)
+        two_byte += "\xC3\xA9"; // (e with an acute accent)
+    EXPECT_TRUE(room::letters_within(two_byte, 4000));
+    EXPECT_FALSE(room::letters_within(two_byte + "\xC3\xA9", 4000));
+    const auto read = room::read_object(
+        nlohmann::json{{"id", "door"}, {"name", two_byte}, {"area", {{"box", {0, 0, 1, 1}}}}},
+        "test", "the object");
+    EXPECT_TRUE(read) << (read ? "" : read.error().message);
 }

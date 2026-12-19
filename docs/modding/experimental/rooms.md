@@ -121,7 +121,7 @@ lower case letters, digits and `_`, starting with a letter; no two rooms of the 
 | `music` | the tune as it is entered: `"keep"` (what plays goes on), `"silence"`, or a cue of `cues.json` | `"keep"` |
 | `music_after` | the tune as it is left, however it is left: `"keep"` or `"stop"` | `"keep"` |
 | `seed` | the room's own random numbers' seed, 0 to 2147483647 (with the set file's `seed`) | 1 |
-| `leave` | `"key"`: the leave key (Escape, a pad's East) leaves the room, at any time; `"script"`: only `r.leave` does | `"key"` |
+| `leave` | `"key"`: the leave key (Escape, a pad's East) leaves the room, at any time; `"script"`: only `r.leave` does. With `"script"`, a room that never calls `r.leave` (or whose script stops before it does) gives the player no way out but closing the program: give such a room a door, an object whose `on_click` calls `r.leave`, as small-trade's has, and leave it reachable at every moment | `"key"` |
 | `on_leave` | `function(r, args)`, run once as the room is left (by the player or by `r.leave`; not where an error ended it). It cannot wait | none |
 
 A room whose set file is missing (and that does not say `set = false`) is not entered: the error stream says why.
@@ -224,9 +224,9 @@ numbers are never drawn by a room.
 
 | Call | What it does |
 |---|---|
-| `r.caption{text, x, y, colour, align, ticks}` | words at (`x`, `y`) of the room's space (the top of their letters), in the game's font; `colour` a palette entry (255 by default; 240 to 255 are the toolkit's colours); `align` `"left"`, `"centre"` or `"right"` of `x`; `ticks` how long they stay (0, the default: until cleared). It answers its number |
+| `r.caption{text, x, y, colour, align, ticks}` | words at (`x`, `y`) of the room's space (the top of their letters), in the game's font; `colour` a palette entry (255 by default; 240 to 255 are the toolkit's colours); `align` `"left"`, `"centre"` or `"right"` of `x`; `ticks` how long they stay (0, the default: until cleared). It answers its number, which no other caption of the room is given |
 | `r.clear(number)`, `r.clear()` | takes one caption away, or all of them |
-| `r.sound(cue)` | starts a sound of `cues.json`, and answers its number (a name the game has no sound of plays nothing, and the log says so once) |
+| `r.sound(cue)` | starts a sound of `cues.json`, and answers its number, which no other sound of the room is given (a name the game has no sound of plays nothing, and the log says so once) |
 | `r.stop_sound(number, ticks)` | stops it, fading over `ticks` (0: at once) |
 | `r.music(cue)` | plays a tune; `"stop"` ends the tune playing |
 
@@ -245,7 +245,7 @@ with words that say to write `r.wait`.
 
 | Input | What it does |
 |---|---|
-| the pointer | points at the object under it (the topmost, by its area or its sprite's pixels): its name shows over it |
+| the pointer | points at the object under it (the topmost, by its area or its sprite's pixels): its name shows over it. What is under it is found again at every tick, so an object that moves under a still pointer, shows, hides or changes its frame is pointed at or let go as it does, and as a handler that blocks ends |
 | a click (`room.act`, `mouse:left`) | acts on the object under the pointer: its `on_click` runs. A click on nothing does nothing |
 | Tab, the arrows, a pad's shoulders (`room.next`, `room.previous`, `ui.*`) | point at the next object, or the one before (Shift-Tab, Left, Up, the left shoulder), in the order of their middles from left to right, then from top to bottom, round from the last to the first; a frame of the toolkit's highlight colour is drawn about it |
 | Return, Space, a pad's South (`room.act`) | acts on the object pointed at; with none, points at the first |
@@ -262,9 +262,11 @@ the room's is dropped where it waits and `on_leave` runs once. What a handler wr
 once: a handler that writes what it decides in one go, before it shows it (as the lamp wheel settles a pull before the
 reels turn), leaves nothing half done where the player leaves in the middle of it.
 
-An error in the room's function, a handler or `on_leave`, or a limit one reaches (ten million instructions from one wait
-to the next, the mod's 64 MiB), ends the room: the log says why, with the file and the line; `on_leave` does not run;
-the mod stays on.
+An error in the room's function, a handler or `on_leave`, or a technical ceiling one reaches (ten million instructions
+run by all of the room's threads and handlers together in one tick, the mod's 64 MiB, the sounds asked for or the
+names its frames fire in one tick: see [below](#technical-ceilings)), ends the room: the log says why, with the file and
+the line; `on_leave` does not run; the mod stays on. The instructions of a tick are counted for the room as a whole, so
+that however many threads it runs a tick always ends, and the leave key is always read at the next.
 
 ## Time, numbers and saving
 
@@ -316,10 +318,12 @@ its numbers' range; each is said as such where it is met:
 | states of one object | 256 |
 | corners of one area | 256 |
 | a place, each way | 65536 units either way |
-| the letters of an object's name and of a caption | 4000 |
+| the letters of an object's name and of a caption (characters of UTF-8, not bytes) | 4000 |
 | captions up at once | 4096 |
 | sounds that loop playing at once | 4096 |
+| sounds started or stopped and tunes asked for in one tick (`r.sound`, `r.stop_sound`, `r.music`) | 4096: the call past it raises an error |
+| names the objects' frames fire in one tick | 65536: a tag played past it (`o:set_state`, `o:play`) raises an error, and names fired by the frames as the sprites play on are dropped and end the room |
 | threads of a room at once | 4096 |
 | the ticks of one wait or one caption | 2147483647 |
-| the instructions run from one wait to the next | ten million (the sandbox's, for each call) |
+| the instructions run in one tick of the room, by all its threads, handlers and `on_leave` together | ten million (the sandbox's limit of one call) |
 | the memory of the script | 64 MiB (the sandbox's, shared with its handlers) |

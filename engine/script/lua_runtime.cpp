@@ -584,7 +584,7 @@ std::expected<void, script_error> lua_mod::call(int arguments, int results) {
             script_error{id_, script_error_kind::runtime, "the mod is switched off", {}});
     }
     if (depth_ == 0) {
-        instructions_ = 0;
+        instructions_ = shared_ ? *shared_ : 0;
         over_instructions_ = host_failed_ = false;
         traceback_.clear();
         lua_sethook(state_, &internals::count, LUA_MASKCOUNT, owner_.limits().hook_step);
@@ -596,6 +596,8 @@ std::expected<void, script_error> lua_mod::call(int arguments, int results) {
     const int status = lua_pcall(state_, arguments, results, below + 1);
     program_works_ = program_worked;
     --depth_;
+    if (depth_ == 0 && shared_)
+        *shared_ = instructions_;
     if (over_instructions_ && running_)
         // (A call made by a thread's function: the thread runs no further instruction either.)
         lua_sethook(running_, &internals::count, LUA_MASKCOUNT, 1);
@@ -686,7 +688,7 @@ std::expected<thread_resumed, script_error> lua_mod::resume(thread_id id, int ar
     lua_xmove(state_, thread, arguments);
     const int given = record.started ? arguments : lua_gettop(thread) - 1;
     if (depth_ == 0) {
-        instructions_ = 0;
+        instructions_ = shared_ ? *shared_ : 0;
         over_instructions_ = host_failed_ = false;
         traceback_.clear();
         // (The main state's too, for a call the thread's functions make into the mod.)
@@ -703,6 +705,8 @@ std::expected<thread_resumed, script_error> lua_mod::resume(thread_id id, int ar
     const int status = lua_resume(thread, state_, given, &values);
     program_works_ = program_worked;
     --depth_;
+    if (depth_ == 0 && shared_)
+        *shared_ = instructions_;
     running_ = nullptr;
     // (`record` stays where it is: nothing ends a running thread but its own resume.)
 

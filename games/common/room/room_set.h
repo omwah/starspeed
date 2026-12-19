@@ -31,6 +31,8 @@ constexpr int place = 65536;                  ///< a place's either way, in the 
 constexpr int captions = 4096;                ///< captions up at once
 constexpr int letters = 4000;                 ///< letters of a caption or an object's name
 constexpr int sounds = 4096;                  ///< sounds that loop playing at once
+constexpr int sound_orders = 4096;            ///< sounds started or stopped and tunes, in one tick
+constexpr int events = 65536;                 ///< names the objects' frames fire, in one tick
 constexpr std::int64_t ticks = 2147483647;    ///< ticks of one wait or one caption
 } // namespace ceilings
 
@@ -79,6 +81,9 @@ struct room_set {
 /// Whether `name` is a room's or an object's name: 1 to 24 lower case letters, digits and `_`,
 /// starting with a letter.
 bool room_name(std::string_view name);
+
+/// Whether `text` is at most `most` letters (of UTF-8: the bytes that begin a character).
+bool letters_within(std::string_view text, int most);
 
 /// The path of the set file `name` names: `rooms/<name>.json`.
 std::string set_path(std::string_view name);

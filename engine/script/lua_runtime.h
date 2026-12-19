@@ -35,6 +35,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 struct lua_State;
@@ -147,6 +148,23 @@ public:
         bool before_;
     };
 
+    /// While one lives, the calls and resumes made into the mod from outside count their
+    /// instructions together in `spent`, against one call's limit
+    /// (`sandbox_limits::instructions_per_call`), rather than each from nothing: what is run of the
+    /// mod's for one thing (a room's tick: its threads and its handlers) is bounded as one call is.
+    class shared_count {
+    public:
+        shared_count(lua_mod& mod, std::uint64_t& spent)
+            : mod_(mod), before_(std::exchange(mod.shared_, &spent)) {}
+        ~shared_count() { mod_.shared_ = before_; }
+        shared_count(const shared_count&) = delete;
+        shared_count& operator=(const shared_count&) = delete;
+
+    private:
+        lua_mod& mod_;
+        std::uint64_t* before_;
+    };
+
     /// Puts a function into the mod's `starspeed` table, under a name that may have dots
     /// (`vars.add`).
     void define(std::string_view path, host_function fn);
@@ -237,6 +255,7 @@ private:
     bool over_instructions_ = false;
     bool host_failed_ = false;
     bool program_works_ = false; ///< (see `program_work`)
+    std::uint64_t* shared_ = nullptr; ///< (see `shared_count`)
     std::uint64_t values_numbered_ = 0;
     std::string traceback_;
     std::map<thread_id, thread_record> threads_;

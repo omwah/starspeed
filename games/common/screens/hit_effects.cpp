@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <limits>
 
 namespace starspeed::games::screens {
 
@@ -82,7 +83,9 @@ int hit_effects::mark_window(const combat::strike& blow) {
     const auto& v = effects_->viewport;
     const int counted = blow.box >= 0 && blow.box == v.cabin_box
                             ? blow.damage
-                            : blow.damage * v.other_per_mille / 1000;
+                            : static_cast<int>(std::clamp<long long>(
+                                  static_cast<long long>(blow.damage) * v.other_per_mille / 1000, 0,
+                                  std::numeric_limits<int>::max())); // (in 64 bits)
     if (counted <= 0)
         return 0;
     // (A blow of two marks' damage or more flashes the window for the whole of the pack's time.)

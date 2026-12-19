@@ -115,11 +115,12 @@ void screen::point(ui::screen_context& ctx) {
     auto& d = *assets_.room;
     const auto& in = ctx.input;
     const auto order = d.key_order();
-    // The pointer points at what is under it, as it moves.
-    if (in.pointer_dx() != 0 || in.pointer_dy() != 0) {
-        pointed_ = d.hit(in.pointer_x(), in.pointer_y());
+    // The pointer points at what is under it: tried again at every tick (what is under it moves,
+    // hides, shows and changes too), unless the keys chose since it last moved.
+    if (in.pointer_dx() != 0 || in.pointer_dy() != 0)
         by_keys_ = false;
-    }
+    if (!by_keys_)
+        pointed_ = d.hit(in.pointer_x(), in.pointer_y());
     // The keys go from one thing to the next (Shift with Tab: back).
     int way = 0;
     if (in.pressed("room.next"))
@@ -181,6 +182,10 @@ ui::screen_action screen::update(ui::screen_context& ctx) {
         point(ctx);
     if (!failure_.empty())
         return finish(ctx);
+    if (failure_.empty() && !d.fault().empty())
+        failure_ = d.fault();
+    if (!failure_.empty())
+        return finish(ctx);
     if (pointed_ >= 0 && (pointed_ >= d.count() || !d.pointable(pointed_)))
         pointed_ = -1;
     // The names the frames fire: those of the tags begun at this tick, then, the sprites a tick
@@ -191,6 +196,10 @@ ui::screen_action screen::update(ui::screen_context& ctx) {
         if (const auto events = d.take_events(); !events.empty())
             if (failed(script.frame_events(d, events)))
                 return finish(ctx);
+        if (!d.fault().empty()) {
+            failure_ = d.fault();
+            return finish(ctx);
+        }
     }
     play_sounds(ctx);
     if (d.leaving())

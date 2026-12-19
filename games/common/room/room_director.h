@@ -27,7 +27,7 @@ namespace starspeed::games::room {
 
 /// Words over the room, for a while or until taken away.
 struct caption {
-    int id = 0;
+    std::int64_t id = 0;
     std::string text;
     int x = 0, y = 0;
     int colour = 255;
@@ -39,7 +39,7 @@ struct caption {
 struct sound_order {
     enum class kind { start, stop, music };
     kind what = kind::start;
-    int handle = 0;
+    std::int64_t handle = 0;
     std::string cue;
     std::int64_t fade_ticks = 0;
 };
@@ -108,23 +108,28 @@ public:
     /// One tick: each object's sprite plays on (a state whose tag ends goes to its `next`), the
     /// captions whose time is up go, and the tick is counted.
     void step();
-    /// The names the objects' frames fired in the last step: the object's place and the name.
+    /// The names the objects' frames fired since they were last taken: the object's place and
+    /// the name. Past `ceilings::events` in one tick the rest are dropped, and `fault` says so.
     std::vector<std::pair<int, std::string>> take_events();
+    /// What went wrong in the room's own stepping that ends it (empty: nothing).
+    const std::string& fault() const { return fault_; }
     /// The room's own random number below `below` (1 to 32767).
     int random(int below);
 
     // ---- captions -------------------------------------------------------------------------------
-    /// Puts words up; answers their number. Why not, past the ceiling.
-    core::result<int> add_caption(caption words);
-    void clear_caption(int id);
+    /// Puts words up; answers their number (never given again in the room). Why not, past the
+    /// ceiling.
+    core::result<std::int64_t> add_caption(caption words);
+    void clear_caption(std::int64_t id);
     void clear_captions();
     const std::vector<caption>& captions() const { return captions_; }
 
     // ---- sounds ---------------------------------------------------------------------------------
-    /// Starts a sound (its number), stops one, or plays a tune.
-    core::result<int> sound(std::string cue);
-    void stop_sound(int handle, std::int64_t fade_ticks);
-    void music(std::string cue);
+    /// Starts a sound (its number, never given again in the room), stops one, or plays a tune. Why
+    /// not, past the ceilings (sounds that loop at once; orders in one tick).
+    core::result<std::int64_t> sound(std::string cue);
+    core::result<void> stop_sound(std::int64_t handle, std::int64_t fade_ticks);
+    core::result<void> music(std::string cue);
     std::vector<sound_order> take_sounds();
 
     // ---- leaving --------------------------------------------------------------------------------
@@ -139,12 +144,24 @@ private:
     std::vector<object> objects_;
     std::int64_t tick_ = 0;
     std::vector<std::pair<int, std::string>> events_;
+    std::int64_t events_tick_ = 0; ///< the tick `events_counted_` counts in
+    int events_counted_ = 0;       ///< names fired in that tick
+    std::string fault_;
+    /// Plays the tag `tag` (which its sprite has) of the object at `index` from its start, telling
+    /// the names its first frame fires.
+    void show(int index, std::string_view tag);
+    /// Notes a name the object at `index`'s frame fired (past the ceiling: dropped, and a fault).
+    void fire(int index, const std::string& name);
+    /// Why not, where a tag played now would pass the ceiling of names in a tick.
+    core::result<void> room_for_events() const;
+    /// Why not, where another sound order would pass the ceiling of orders in a tick.
+    core::result<void> room_for_order() const;
     core::msc_lcg rng_;
     std::vector<caption> captions_;
-    int next_caption_ = 1;
+    std::int64_t next_caption_ = 1;
     std::vector<sound_order> sound_orders_;
-    std::vector<int> playing_; ///< sounds that loop, started and not stopped
-    int next_sound_ = 1;
+    std::vector<std::int64_t> playing_; ///< sounds that loop, started and not stopped
+    std::int64_t next_sound_ = 1;
     bool leaving_ = false;
     int made_ = 0;
 };

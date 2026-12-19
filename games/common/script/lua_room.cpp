@@ -297,6 +297,14 @@ public:
 
 private:
     bool live() const { return !state_->there.expired(); }
+    /// The count of instructions of the director's tick (from nothing at a new tick).
+    std::uint64_t& budget(const room::director& d) {
+        if (spent_tick_ != d.tick()) {
+            spent_tick_ = d.tick();
+            spent_ = 0;
+        }
+        return spent_;
+    }
     bool usable() {
         if (!live()) {
             error_ = "the scripts are gone";
@@ -351,6 +359,7 @@ private:
         lua_mod& mod = *room_.mod;
         lua_State* const l = mod.state();
         const running_scope scope(*state_, {&d, &mod, this, serial_, false, at + 1});
+        const lua_mod::shared_count counted(mod, budget(d));
         if (!threads_[at].started) {
             auto& t = threads_[at];
             t.started = true;
@@ -388,6 +397,7 @@ private:
     bool plain_call(int arguments, const char* what, room::director& d) {
         lua_mod& mod = *room_.mod;
         const running_scope scope(*state_, {&d, &mod, this, serial_, true, 0});
+        const lua_mod::shared_count counted(mod, budget(d));
         if (const auto ran = mod.call(arguments, 0); !ran) {
             state_->runtime.log(mod.id(),
                                 "room '" + name_ + "': " + what + ": " + ran.error().message);
@@ -427,6 +437,10 @@ private:
     registered room_;
     nlohmann::json arguments_;
     std::uint64_t serial_;
+    /// The instructions the room's threads and handlers have run in the tick `spent_tick_`: one
+    /// call's worth (the sandbox's limit) for all of them in a tick, so that a tick always ends.
+    std::uint64_t spent_ = 0;
+    std::int64_t spent_tick_ = -1;
     std::vector<thread> threads_;
     std::set<std::string, std::less<>> handled_;
     int r_ = LUA_NOREF, args_ = LUA_NOREF, handles_ = LUA_NOREF;
@@ -615,7 +629,8 @@ void give_calls(const std::shared_ptr<lua_rooms>& state, lua_mod& mod) {
         }
         std::size_t size = 0;
         const char* const text = luaL_checklstring(l, 2, &size);
-        if (size == 0 || size > static_cast<std::size_t>(room::ceilings::letters))
+        if (size == 0 ||
+            !room::letters_within(std::string_view(text, size), room::ceilings::letters))
             return luaL_error(l, "%s: a name is 1 to %d letters (nil: none, not pointed at)", call,
                               room::ceilings::letters);
         d->rename(slot, std::string(text, size));
@@ -726,7 +741,7 @@ void give_calls(const std::shared_ptr<lua_rooms>& state, lua_mod& mod) {
         const auto text = string_field(l, 1, "text", call);
         if (!text)
             return luaL_error(l, "%s: 'text' is needed", call);
-        if (text->size() > static_cast<std::size_t>(room::ceilings::letters))
+        if (!room::letters_within(*text, room::ceilings::letters))
             return luaL_error(l, "%s: 'text' has more than %d letters", call,
                               room::ceilings::letters);
         c.text = *text;
@@ -744,7 +759,7 @@ void give_calls(const std::shared_ptr<lua_rooms>& state, lua_mod& mod) {
         auto made = now.room->add_caption(std::move(c));
         if (!made)
             return luaL_error(l, "%s: %s", call, made.error().message.c_str());
-        lua_pushinteger(l, *made);
+        lua_pushinteger(l, static_cast<lua_Integer>(*made));
         return 1;
     });
     fn("clear", [room_now](lua_State* l) {
@@ -754,7 +769,7 @@ void give_calls(const std::shared_ptr<lua_rooms>& state, lua_mod& mod) {
             return 0;
         }
         const lua_Integer id = luaL_checkinteger(l, 1);
-        now.room->clear_caption(static_cast<int>(std::clamp<lua_Integer>(id, -1, 1 << 30)));
+        now.room->clear_caption(static_cast<std::int64_t>(id));
         return 0;
     });
     // (A name the game has no sound of plays nothing, and the log says so once.)
@@ -772,7 +787,7 @@ void give_calls(const std::shared_ptr<lua_rooms>& state, lua_mod& mod) {
         auto made = now.room->sound(cue_known(cue) ? cue : std::string());
         if (!made)
             return luaL_error(l, "r.sound: %s", made.error().message.c_str());
-        lua_pushinteger(l, *made);
+        lua_pushinteger(l, static_cast<lua_Integer>(*made));
         return 1;
     });
     fn("stop_sound", [room_now](lua_State* l) {
@@ -781,14 +796,16 @@ void give_calls(const std::shared_ptr<lua_rooms>& state, lua_mod& mod) {
         const lua_Integer ticks = luaL_optinteger(l, 2, 0);
         luaL_argcheck(l, ticks >= 0 && ticks <= room::ceilings::ticks, 2,
                       "a number of ticks to fade over");
-        now.room->stop_sound(static_cast<int>(std::clamp<lua_Integer>(handle, 0, 1 << 30)), ticks);
+        if (auto stopped = now.room->stop_sound(static_cast<std::int64_t>(handle), ticks); !stopped)
+            return luaL_error(l, "r.stop_sound: %s", stopped.error().message.c_str());
         return 0;
     });
     fn("music", [room_now, cue_known](lua_State* l) {
         auto& now = room_now(l, "r.music");
         const char* const cue = luaL_checkstring(l, 1);
         if (std::string_view(cue) == "stop" || cue_known(cue))
-            now.room->music(cue);
+            if (auto asked = now.room->music(cue); !asked)
+                return luaL_error(l, "r.music: %s", asked.error().message.c_str());
         return 0;
     });
     calls.functions = luaL_ref(l, LUA_REGISTRYINDEX);
@@ -804,6 +821,11 @@ std::shared_ptr<lua_rooms> make_room_state(lua_runtime& runtime,
 }
 
 void forget_rooms(lua_rooms& state, const lua_mod& mod) {
+    // (Their functions are let go of in the mod's registry, where its state is still there.)
+    for (const auto& [name, room] : state.rooms)
+        if (room.mod == &mod && room.mod->state())
+            for (const int ref : {room.function, room.on_leave})
+                luaL_unref(room.mod->state(), LUA_REGISTRYINDEX, ref);
     std::erase_if(state.rooms, [&](const auto& entry) { return entry.second.mod == &mod; });
     std::erase_if(state.order,
                   [&](const std::string& name) { return !state.rooms.contains(name); });

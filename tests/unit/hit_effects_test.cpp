@@ -509,6 +509,26 @@ TEST(hit_effects, a_blow_of_any_size_makes_no_more_marks_than_the_window_holds) 
     EXPECT_EQ(static_cast<int>(fx.marks().size()), effects->viewport.most_marks);
 }
 
+TEST(hit_effects, a_huge_blow_elsewhere_counts_its_share_in_whole_numbers_that_do_not_overflow) {
+    // (The share of a blow on another box is worked out in 64 bits: a blow far past the usual
+    // counts as much as it should, held to what an int holds, and a usual one as before.)
+    auto effects = std::make_shared<fight_effects>(*test_effects());
+    effects->viewport.damage_per_mark = 1;
+    effects->viewport.other_per_mille = 1000;
+    screens::hit_effects fx;
+    fx.set_effects(effects);
+    strike blow;
+    blow.what = strike::result::hull, blow.ours = true, blow.victim = 0;
+    blow.box = effects->viewport.cabin_box + 1;
+    blow.damage = 2147483647;
+    EXPECT_EQ(fx.mark_window(blow), 2147483647);
+    effects->viewport.other_per_mille = 250;
+    blow.damage = 40;
+    EXPECT_EQ(fx.mark_window(blow), 10);
+    blow.damage = 2000000000;
+    EXPECT_EQ(fx.mark_window(blow), 500000000);
+}
+
 TEST(hit_effects, a_blow_on_the_right_marks_the_right_of_the_window) {
     const auto where = [](int x) {
         flown f;

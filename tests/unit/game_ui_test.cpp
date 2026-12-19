@@ -212,6 +212,19 @@ TEST(controls, two_fight_actions_on_one_key_are_a_clash_but_a_menu_and_a_fight_a
     EXPECT_EQ(binding_conflicts(c).size(), 1u) << "only the fire key shares it with a fight action";
 }
 
+TEST(controls, a_rooms_keys_clash_with_the_menus_arrows_it_reads_but_not_with_their_choosing) {
+    // (A room reads its own actions and the menus' arrows, which go through what is pointed at.)
+    auto b = default_bindings();
+    b.set("room.act", {"key:down"});
+    const auto clashes = binding_conflicts(b);
+    ASSERT_EQ(clashes.size(), 1u);
+    EXPECT_EQ(clashes[0], "key:down is bound to both room.act and ui.down");
+    EXPECT_EQ(actions_sharing(b, "room.act", binding_table()),
+              (std::vector<std::string>{"ui.down"}));
+    // Return is the menus' choice and a room's act, which are never read on one screen.
+    EXPECT_TRUE(actions_sharing(default_bindings(), "room.act", binding_table()).empty());
+}
+
 TEST(controls, a_key_that_opens_a_page_may_be_one_the_program_takes_only_with_alt) {
     starspeed::games::ui::action_registry actions;
     ASSERT_TRUE(actions.add("m", {"mod.m.log", {"key:l"}, "m: log", 5, true}));

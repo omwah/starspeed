@@ -45,15 +45,6 @@ int depth_of(std::string_view text, int most) {
     return deepest;
 }
 
-/// Whether `text` is at most `most` letters (UTF-8: bytes that begin a character).
-bool letters_within(const std::string& text, int most) {
-    long long count = 0;
-    for (const char c : text)
-        if ((static_cast<unsigned char>(c) & 0xC0) != 0x80)
-            ++count;
-    return count <= most;
-}
-
 class object_reader {
 public:
     explicit object_reader(sequence::json_reader& in) : in_(in) {}
@@ -243,6 +234,14 @@ private:
 };
 
 } // namespace
+
+bool letters_within(std::string_view text, int most) {
+    long long count = 0;
+    for (const char c : text)
+        if ((static_cast<unsigned char>(c) & 0xC0) != 0x80)
+            ++count;
+    return count <= most;
+}
 
 bool room_name(std::string_view name) {
     return !name.empty() && name.size() <= 24 && name.front() >= 'a' && name.front() <= 'z' &&

@@ -12,10 +12,10 @@ const std::vector<binding_entry>& binding_table() {
     // trading page's own reading of the menu keys (8), which tells a key from a click and the space
     // bar from the other choosing keys; a room (16).
     static const std::vector<binding_entry> table{
-        {"ui.up", {"key:up", "pad:dpad_up"}, "Menus: move up", 2},
-        {"ui.down", {"key:down", "pad:dpad_down"}, "Menus: move down", 2},
-        {"ui.left", {"key:left", "pad:dpad_left"}, "Menus: move left", 2},
-        {"ui.right", {"key:right", "pad:dpad_right"}, "Menus: move right", 2},
+        {"ui.up", {"key:up", "pad:dpad_up"}, "Menus: move up", 2 | 16},
+        {"ui.down", {"key:down", "pad:dpad_down"}, "Menus: move down", 2 | 16},
+        {"ui.left", {"key:left", "pad:dpad_left"}, "Menus: move left", 2 | 16},
+        {"ui.right", {"key:right", "pad:dpad_right"}, "Menus: move right", 2 | 16},
         {"ui.select", {"key:return", "key:space", "pad:south", "mouse:left"}, "Menus: choose", 2},
         {"ui.back", {"key:escape", "pad:east", "mouse:right"}, "Menus: back out", 2},
         {"chart.left", {"key:left"}, "Chart: turn the view to the left", 4},

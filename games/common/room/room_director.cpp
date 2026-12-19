@@ -91,13 +91,12 @@ core::result<void> director::set_state(int index, std::string_view state) {
     if (found == o.record.states.end())
         return core::fail(core::errc::invalid, "the object " + in_quotes(o.record.id) +
                                                    " has no state " + in_quotes(state));
+    if (o.figure)
+        if (auto room = room_for_events(); !room)
+            return room;
     o.state = found->first;
-    if (o.figure) {
-        o.figure->show(found->second.tag);
-        ++o.ends;
-        for (const auto& e : o.figure->body().events())
-            events_.emplace_back(index, e);
-    }
+    if (o.figure)
+        show(index, found->second.tag);
     return {};
 }
 
@@ -106,12 +105,12 @@ core::result<void> director::play(int index, std::string_view tag) {
     if (!o.figure)
         return core::fail(core::errc::invalid,
                           "the object " + in_quotes(o.record.id) + " has no sprite to play");
-    if (!o.figure->show(tag))
+    if (auto room = room_for_events(); !room)
+        return room;
+    if (o.figure->sheet().tag_index(tag) < 0)
         return core::fail(core::errc::invalid, "the sprite " + in_quotes(o.record.sprite) +
                                                    " has no tag " + in_quotes(tag));
-    ++o.ends;
-    for (const auto& e : o.figure->body().events())
-        events_.emplace_back(index, e);
+    show(index, tag);
     return {};
 }
 
@@ -239,7 +238,7 @@ void director::step() {
             continue;
         o.figure->step();
         for (const auto& e : o.figure->body().events())
-            events_.emplace_back(i, e);
+            fire(i, e);
         if (!o.figure->ended())
             continue;
         ++o.ends;
@@ -252,6 +251,51 @@ void director::step() {
     std::erase_if(captions_, [this](const caption& c) { return c.until >= 0 && c.until <= tick_; });
 }
 
+void director::show(int index, std::string_view tag) {
+    auto& o = objects_[static_cast<std::size_t>(index)];
+    // (The player keeps the names of the tick's frames until it steps: only those this tag's
+    // first frame fires are new.)
+    const std::size_t before = o.figure->body().events().size();
+    o.figure->show(tag);
+    ++o.ends;
+    const auto& fired = o.figure->body().events();
+    for (std::size_t i = before; i < fired.size(); ++i)
+        fire(index, fired[i]);
+}
+
+void director::fire(int index, const std::string& name) {
+    if (events_tick_ != tick_) {
+        events_tick_ = tick_;
+        events_counted_ = 0;
+    }
+    if (events_counted_ >= ceilings::events) {
+        if (fault_.empty())
+            fault_ = "its objects' frames fired more than " + std::to_string(ceilings::events) +
+                     " names in one tick (a technical ceiling)";
+        return;
+    }
+    ++events_counted_;
+    events_.emplace_back(index, name);
+}
+
+core::result<void> director::room_for_events() const {
+    if (events_tick_ == tick_ && events_counted_ >= ceilings::events)
+        return core::fail(core::errc::invalid,
+                          "the room's objects have fired " + std::to_string(ceilings::events) +
+                              " names of their frames in this tick already (a technical ceiling): "
+                              "no tag is played again before the next");
+    return {};
+}
+
+core::result<void> director::room_for_order() const {
+    if (sound_orders_.size() >= static_cast<std::size_t>(ceilings::sound_orders))
+        return core::fail(core::errc::invalid,
+                          "more than " + std::to_string(ceilings::sound_orders) +
+                              " sounds started or stopped and tunes asked for in one tick (a "
+                              "technical ceiling)");
+    return {};
+}
+
 std::vector<std::pair<int, std::string>> director::take_events() {
     return std::exchange(events_, {});
 }
@@ -260,7 +304,7 @@ int director::random(int below) {
     return rng_.below(static_cast<std::int16_t>(std::clamp(below, 1, 32767)));
 }
 
-core::result<int> director::add_caption(caption words) {
+core::result<std::int64_t> director::add_caption(caption words) {
     if (captions_.size() >= static_cast<std::size_t>(ceilings::captions))
         return core::fail(core::errc::invalid, "more than " + std::to_string(ceilings::captions) +
                                                    " captions up at once (a technical ceiling)");
@@ -269,7 +313,7 @@ core::result<int> director::add_caption(caption words) {
     return captions_.back().id;
 }
 
-void director::clear_caption(int id) {
+void director::clear_caption(std::int64_t id) {
     std::erase_if(captions_, [id](const caption& c) { return c.id == id; });
 }
 
@@ -277,26 +321,34 @@ void director::clear_captions() {
     captions_.clear();
 }
 
-core::result<int> director::sound(std::string cue) {
+core::result<std::int64_t> director::sound(std::string cue) {
+    if (auto room = room_for_order(); !room)
+        return std::unexpected(room.error());
     const bool loops = setup_.cue_loops && setup_.cue_loops(cue);
     if (loops && playing_.size() >= static_cast<std::size_t>(ceilings::sounds))
         return core::fail(core::errc::invalid, "more than " + std::to_string(ceilings::sounds) +
                                                    " sounds that loop playing at once (a "
                                                    "technical ceiling)");
-    const int handle = next_sound_++;
+    const std::int64_t handle = next_sound_++;
     if (loops)
         playing_.push_back(handle);
     sound_orders_.push_back({sound_order::kind::start, handle, std::move(cue), 0});
     return handle;
 }
 
-void director::stop_sound(int handle, std::int64_t fade_ticks) {
+core::result<void> director::stop_sound(std::int64_t handle, std::int64_t fade_ticks) {
+    if (auto room = room_for_order(); !room)
+        return room;
     std::erase(playing_, handle);
     sound_orders_.push_back({sound_order::kind::stop, handle, {}, fade_ticks});
+    return {};
 }
 
-void director::music(std::string cue) {
+core::result<void> director::music(std::string cue) {
+    if (auto room = room_for_order(); !room)
+        return room;
     sound_orders_.push_back({sound_order::kind::music, 0, std::move(cue), 0});
+    return {};
 }
 
 std::vector<sound_order> director::take_sounds() {

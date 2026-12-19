@@ -2184,8 +2184,16 @@ private:
             if (in.contains("sprite") && in.at("sprite").is_string())
                 named.insert(in.at("sprite").get<std::string>());
         }
-        // (A room's objects name sprites too: those of its set files.)
-        for (const auto& path : in_folder("rooms", ".json")) {
+        // (A room's objects name sprites too: those of its set files, the pack's and its bundled
+        // mods'.)
+        std::vector<std::string> room_folders{"rooms"};
+        for (const auto& [id, mod_dir] : mod_dirs_)
+            room_folders.push_back(mod_dir + "/rooms");
+        std::vector<std::string> room_files;
+        for (const auto& folder : room_folders)
+            for (auto& path : in_folder(folder, ".json"))
+                room_files.push_back(std::move(path));
+        for (const auto& path : room_files) {
             const auto text = read_text(dir_ / path);
             if (!text || text->size() > games::room::ceilings::file_bytes)
                 continue;
@@ -3048,9 +3056,24 @@ private:
                             "plays the tag '" + state.tag + "', which the sprite '" + o.sprite +
                                 "' has not (it has: " + tags + ")");
                     }
-                if (!(*sprite)->frames.empty()) {
-                    const auto& f = (*sprite)->frames.front();
-                    box = render::rect{o.x - f.origin_x, o.y - f.origin_y, f.w, f.h};
+                // (The frame the object first shows: the first its starting state's tag plays.)
+                const auto& sheet = **sprite;
+                const auto start = o.states.find(o.state);
+                const int tag = start == o.states.end() ? -1 : sheet.tag_index(start->second.tag);
+                int frame = 0;
+                if (tag >= 0) {
+                    const auto& t = sheet.tags[static_cast<std::size_t>(tag)];
+                    const bool backward =
+                        t.direction == games::animation::sprite_direction::reverse ||
+                        t.direction == games::animation::sprite_direction::pingpong_reverse;
+                    frame = backward ? t.to : t.from;
+                }
+                if (frame >= 0 && static_cast<std::size_t>(frame) < sheet.frames.size()) {
+                    const auto& f = sheet.frames[static_cast<std::size_t>(frame)];
+                    const bool flipped =
+                        tag >= 0 && sheet.tags[static_cast<std::size_t>(tag)].mirrored;
+                    const int left = flipped ? -(f.w - 1 - f.origin_x) : -f.origin_x;
+                    box = render::rect{o.x + left, o.y - f.origin_y, f.w, f.h};
                 }
             }
             if (o.area.what == rm::area_record::kind::box) {

@@ -162,3 +162,52 @@ TEST(pack_room_check, a_pack_with_rooms_that_does_not_say_their_format_is_an_err
         change(pack / "game.toml", "api = 1\n" + given, "api = 1\nformat = 4\n");
     }
 }
+
+TEST(pack_room_check, an_object_is_off_the_space_by_the_frame_its_starting_state_shows) {
+    // (A sprite whose first frame lies far to the right of its origin and whose second, the tag
+    // `near`, lies on the room: an object starting in `near` is on the room, one in `idle` off it.)
+    const auto pack = copy_of("start_frame");
+    std::ofstream(pack / "sprites/edge.json", std::ios::binary) << R"({"format": 1,
+      "sheet": "lamp_wheel.png", "hit": "box",
+      "frames": [{"cut": [0, 0, 112, 144], "origin": [0, 0], "ticks": 10},
+                 {"cut": [112, 0, 112, 144], "origin": [300, 0], "ticks": 10}],
+      "tags": {"idle": {"from": 0, "to": 0}, "near": {"from": 1, "to": 1}}})";
+    const auto with_start = [&](const std::string& state) {
+        auto text = text_of(source / "packs/examples/small-trade/rooms/lamp_wheel.json");
+        const std::string door = R"({"id": "door")";
+        text.insert(text.find(door), R"({"id": "edge", "sprite": "edge", "at": [700, 10],
+          "states": {"idle": {"tag": "idle"}, "near": {"tag": "near"}}, "state": ")" +
+                                         state +
+                                         R"("},
+    )");
+        std::ofstream(pack / "rooms/lamp_wheel.json", std::ios::binary) << text;
+        return check_pack(pack);
+    };
+    auto found = with_start("near");
+    EXPECT_EQ(told(found, "rooms/lamp_wheel.json", "objects[0] (edge)", "wholly off"), nullptr)
+        << all_of(found);
+    found = with_start("idle");
+    EXPECT_NE(told(found, "rooms/lamp_wheel.json", "objects[0] (edge)",
+                   "is wholly off the room's space (640 by 360)"),
+              nullptr)
+        << all_of(found);
+}
+
+TEST(pack_room_check, a_sprite_a_bundled_mods_room_names_is_not_one_no_one_shows) {
+    const auto pack = copy_of("bundled");
+    fs::copy_file(pack / "sprites/lamp_wheel.json", pack / "sprites/stall.json");
+    change(pack / "game.toml", "api = 1\n", "api = 1\nmods = [\"mods/extra\"]\n");
+    fs::create_directories(pack / "mods/extra/rooms");
+    std::ofstream(pack / "mods/extra/mod.toml", std::ios::binary)
+        << "id = \"extra\"\nname = \"Extra\"\nversion = \"1.0.0\"\nkind = \"data\"\napi = 1\n"
+           "experimental = true\n";
+    std::ofstream(pack / "mods/extra/rooms/stall.json", std::ios::binary)
+        << R"({"format": 1, "objects": [{"id": "stall", "sprite": "stall", "at": [40, 140]}]})";
+    const auto found = check_pack(pack);
+    EXPECT_EQ(told(found, "sprites/stall.json", "(file)", "the game never shows it"), nullptr)
+        << all_of(found);
+    EXPECT_NE(told(found, "mods/extra/rooms/stall.json", "(file)",
+                   "no script registers a room entered with this set file"),
+              nullptr)
+        << all_of(found);
+}

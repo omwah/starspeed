@@ -55,7 +55,7 @@ a thread:
 - it is never saved: beginning a game or loading one ends every thread of the game left, and so does the mod being
   switched off. A to-be-closed variable (`<close>`) of a thread that is ended so, or by an error, is not closed;
 - there is no count of threads a mod may have: only the program makes them (a room runs 4096 at once at the most, a
-  technical ceiling).
+  technical ceiling, and its threads and handlers run ten million instructions in one tick all together, not each).
 
 ## 3D scenes
 

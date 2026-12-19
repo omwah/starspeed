@@ -3783,6 +3783,7 @@ struct room_run {
             if (const auto events = room->take_events(); !events.empty())
                 last = script->frame_events(*room, events);
         }
+        static_cast<void>(room->take_sounds()); // (played at the end of the tick)
         return last == state::running && !room->leaving();
     }
     /// `n` ticks with no clicks: whether the room went on through them.
@@ -3976,4 +3977,56 @@ TEST_F(lua_mods, register_rooms_in_their_main_chunk_and_ask_for_one_as_a_request
     std::string why;
     EXPECT_EQ(loader_->rooms()->play("nothing", "", why), nullptr);
     EXPECT_EQ(why, "no script registered a room called 'nothing'");
+}
+
+TEST_F(lua_mods, a_rooms_threads_share_one_tick_of_instructions_so_that_every_tick_ends) {
+    // Each thread runs some four to eight million instructions a tick: alone that is within a
+    // call's ten million, three together pass it in their first tick, and the room ends.
+    ASSERT_TRUE(load_experimental(R"(
+        local ss = starspeed
+        local function busy(r) while true do local n = 0 for i = 1, 2200000 do n = n + i end r.wait(1) end end
+        ss.room("one", { set = false }, function(r) r.thread(busy) end)
+        ss.room("two", { set = false }, function(r) r.thread(busy) r.thread(busy) r.thread(busy) end))"));
+    room_run one(*loader_, "one");
+    EXPECT_TRUE(one.ticks(5)) << one.script->error();
+    room_run two(*loader_, "two");
+    EXPECT_FALSE(two.tick());
+    EXPECT_EQ(two.last, room::room_script::state::failed);
+    EXPECT_NE(two.script->error().find("ran too long"), std::string::npos) << two.script->error();
+    EXPECT_TRUE(loader_->mod("m")->active());
+    // (A call made from outside afterwards counts from nothing again.)
+    room_run again(*loader_, "one");
+    EXPECT_TRUE(again.ticks(2)) << again.script->error();
+}
+
+TEST_F(lua_mods, a_room_refuses_sounds_past_a_ticks_ceiling_and_counts_letters_not_bytes) {
+    ASSERT_TRUE(load_experimental(R"(
+        local ss = starspeed
+        ss.room("noisy", { set = false }, function(r)
+            local ok, why = pcall(function() for i = 1, 5000 do r.sound("x") end end)
+            print("sounds", ok, why)
+            print("stop", pcall(r.stop_sound, 1 << 40))
+            r.wait(1)
+            print("next tick", pcall(r.sound, "x"), pcall(r.clear, 1 << 40))
+            local door = r.object({ id = "door", name = "D", area = { box = { 0, 0, 1, 1 } } })
+            print("name", pcall(door.set_name, door, string.rep("\u{e9}", 4000)))
+            print("name", pcall(door.set_name, door, string.rep("\u{e9}", 4001)))
+            print("caption", pcall(r.caption, { text = string.rep("\u{e9}", 4000) }))
+        end))"));
+    room_run run(*loader_, "noisy");
+    ASSERT_TRUE(run.ticks(3)) << run.script->error();
+    std::vector<std::string> said;
+    for (const auto& line : log_)
+        if (line.find("no sound called") == std::string::npos)
+            said.push_back(line);
+    ASSERT_EQ(said.size(), 6u);
+    EXPECT_NE(said[0].find("m: sounds\tfalse\t"), std::string::npos) << said[0];
+    EXPECT_NE(said[0].find("more than 4096 sounds started or stopped"), std::string::npos)
+        << said[0];
+    EXPECT_TRUE(said[1].starts_with("m: stop\tfalse\t"))
+        << said[1] << " (the orders of this tick are spent)";
+    EXPECT_EQ(said[2], "m: next tick\ttrue\ttrue");
+    EXPECT_EQ(said[3], "m: name\ttrue");
+    EXPECT_TRUE(said[4].starts_with("m: name\tfalse\t")) << said[4];
+    EXPECT_TRUE(said[5].starts_with("m: caption\ttrue\t")) << said[5];
 }

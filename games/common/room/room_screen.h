@@ -17,6 +17,7 @@
 #include "games/common/room/room_script.h"
 #include "games/common/ui/screen.h"
 
+#include <cstdint>
 #include <functional>
 #include <map>
 #include <memory>
@@ -83,7 +84,7 @@ private:
     std::string failure_;
     int pointed_ = -1;
     bool by_keys_ = false;
-    std::map<int, audio::voice_id> voices_;
+    std::map<std::int64_t, audio::voice_id> voices_;
     audio::cue_player* sound_ = nullptr;
     std::optional<content::palette> found_palette_;
 };
