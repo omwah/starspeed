@@ -225,7 +225,8 @@ core::result<std::unique_ptr<campaign>> campaign::load_with(const vfs::vfs& file
                                 "there, or remove the name");
         try {
             index = nlohmann::json::parse(dialog_text(files, conversations));
-        } catch (const nlohmann::json::parse_error&) {
+        } catch (const nlohmann::json::exception&) {
+            // (A number past any a double holds is refused as out of range, not as a parse error.)
             return fail(errc::bad_format,
                         where + ": is not JSON" +
                             core::json_fault_note(dialog_text(files, conversations)));

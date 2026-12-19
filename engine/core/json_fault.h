@@ -56,6 +56,13 @@ inline std::string json_fault_note(std::string_view text) {
         if (!text.empty())
             out += ", near `" + json_excerpt(text, read == 0 ? 0 : read - 1) + "`";
         return out + ")";
+    } catch (const nlohmann::json::exception& bad) {
+        // (A number past any a double holds, 1e999, is refused as out of range, not as a parse
+        // error: told in the parser's words, without its number of the exception.)
+        std::string what = bad.what();
+        if (const auto at = what.find("] "); at != std::string::npos)
+            what = what.substr(at + 2);
+        return " (" + what + ")";
     }
 }
 
