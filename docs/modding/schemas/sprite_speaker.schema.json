@@ -12,7 +12,7 @@
     "idle": {"description": "The tag played while the speaker is silent (default \"idle\").", "type": "string", "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]*$", "maxLength": 32},
     "talk": {"description": "The tag played while the speaker says a node's words (default \"talk\").", "type": "string", "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]*$", "maxLength": 32},
     "talk_ticks": {
-      "description": "How long the speaker talks for a node's words, in ticks: 'least', and 'per_letter' for each letter that is not a space, at most 'most' (defaults 70, 4 and 1400).",
+      "description": "How long the speaker talks for a node's words, in ticks: 'least', and 'per_letter' for each letter that is not a space, at most 'most' (defaults 70, 4 and 1400; 'least' not above 'most'). Words of 0 ticks are not talked.",
       "type": "object",
       "additionalProperties": false,
       "properties": {

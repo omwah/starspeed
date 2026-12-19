@@ -81,6 +81,7 @@ core::result<std::vector<anim::sprite_frame>> read_frames(const json& frames,
         return std::unexpected(bad(where, "'frames' must be a list of 1 to 4096 frames"));
     std::vector<anim::sprite_frame> out;
     out.reserve(frames.size());
+    long long pixels = 0; // (all the frames' cuts, told)
     for (std::size_t i = 0; i < frames.size(); ++i) {
         const std::string here = "'frames' " + std::to_string(i);
         const auto& f = frames[i];
@@ -115,6 +116,16 @@ core::result<std::vector<anim::sprite_frame>> read_frames(const json& frames,
             return std::unexpected(bad(where, here + " is not wholly inside the sheet " + picture +
                                                   " (" + std::to_string(sheet.width) + " by " +
                                                   std::to_string(sheet.height) + ")"));
+        pixels += static_cast<long long>(frame.w) * frame.h;
+        if (pixels > limits::pixels)
+            return std::unexpected(bad(
+                where, here + ": the frames' cuts come to more than 67108864 pixels (64 MPx) all "
+                              "told, from 'frames' 0 to this one: cut smaller frames, or fewer"));
+        out.push_back(std::move(frame));
+    }
+    // (Cut only once every frame is known good, so that a sprite refused for its size holds
+    // nothing.)
+    for (auto& frame : out) {
         frame.picture.width = frame.w, frame.picture.height = frame.h;
         frame.picture.pixels.resize(static_cast<std::size_t>(frame.w) *
                                     static_cast<std::size_t>(frame.h));
@@ -123,7 +134,6 @@ core::result<std::vector<anim::sprite_frame>> read_frames(const json& frames,
                             (static_cast<std::ptrdiff_t>(frame.y + row) * sheet.width + frame.x),
                         frame.w,
                         frame.picture.pixels.begin() + static_cast<std::ptrdiff_t>(row) * frame.w);
-        out.push_back(std::move(frame));
     }
     return out;
 }
@@ -180,9 +190,9 @@ core::result<std::vector<anim::sprite_tag>> read_tags(const json& in, int frame_
             tag.repeat = t.at("repeat");
         }
         if (t.contains("next")) {
-            if (!name_like(t.at("next")) || !tags.contains(t.at("next").get<std::string>()))
-                return std::unexpected(bad(where, here + " 'next' must name a tag of 'tags'"));
-            tag.next = t.at("next");
+            if (!name_like(t.at("next")))
+                return std::unexpected(bad(where, here + " 'next' must be " + name_words));
+            tag.next = t.at("next"); // (checked once every tag, mirrors with them, is known)
         }
         out.push_back(tag);
         if (t.contains("mirror_as")) {
@@ -200,6 +210,12 @@ core::result<std::vector<anim::sprite_tag>> read_tags(const json& in, int frame_
     if (out.size() > static_cast<std::size_t>(limits::tags))
         return std::unexpected(
             bad(where, "'tags' are more than 256 (the tags 'mirror_as' makes counted)"));
+    // (A tag's `next` may name a tag of 'tags' or one a 'mirror_as' makes.)
+    for (const auto& tag : out)
+        if (!tag.mirrored && !tag.next.empty() && !names.contains(tag.next))
+            return std::unexpected(bad(where, "'tags' " + tag.name +
+                                                  " 'next' must name a tag of 'tags' or one a "
+                                                  "'mirror_as' makes"));
     std::ranges::sort(out, {}, &anim::sprite_tag::name);
 
     if (in.contains("events")) {
@@ -489,7 +505,10 @@ read_sprite_speaker(std::string_view text, const std::string& where, const sprit
                                         : out.most) = n;
             }
             if (out.most < out.least)
-                return must("an object whose 'most' is not below its 'least'");
+                return must(value.contains("most")
+                                ? "an object whose 'most' is not below its 'least'"
+                                : "an object whose 'least' is not above 'most', which is 1400 "
+                                  "where it is not given");
         } else {
             return std::unexpected(bad(where, "'" + key +
                                                   "' is not a key of a sprite speaker (kind, "

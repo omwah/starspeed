@@ -80,7 +80,8 @@ void sprite_speaker_view::show(const std::string& tag) {
 
 void sprite_speaker_view::speak(int letters) {
     talk_left_ = speaker_->talk_ticks(letters);
-    show(speaker_->talk);
+    // (Words that take no time to say, with a 'least' of 0, are not talked: it rests.)
+    show(talk_left_ > 0 ? speaker_->talk : speaker_->idle);
 }
 
 void sprite_speaker_view::step() {

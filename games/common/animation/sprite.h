@@ -33,6 +33,8 @@ constexpr int points = 32;    ///< points of a sprite
 constexpr int layers = 8;     ///< layers of a sprite
 constexpr int name = 32;      ///< letters of a tag's, an event's, a point's or a layer's name
 constexpr int place = 4096;   ///< a point or an origin lies within this of the frame's corner
+/// Pixels all the frames' cuts of a sprite may come to, told (64 MPx; each frame is cut once).
+constexpr long long pixels = 64LL * 1024 * 1024;
 } // namespace sprite_limits
 
 /// Which way a tag goes through its frames: from its first to its last, from its last to its first,
@@ -65,7 +67,8 @@ struct sprite_tag {
     /// How many passes along the frames it plays before it ends (0: it plays on for ever). A pass
     /// is once from one end to the other: to and fro is two passes.
     int repeat = 0;
-    /// The tag played when this one ends (none: it holds its last frame).
+    /// The tag played when this one ends (none: it holds its last frame): a tag of the file's or
+    /// one a `mirror_as` makes.
     std::string next;
     bool mirrored = false;            ///< drawn flipped left to right (a tag made by `mirror_as`)
     std::vector<sprite_event> events; ///< by frame

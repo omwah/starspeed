@@ -923,10 +923,10 @@ that palette, the 256 entries of the pack's palette pictures (the example's is m
   | `pictures.backdrop` of `layouts/engine_room.json` | the engine room cannot be made |
   | `pictures/ending.png` and `scenes/2d/ending.json`'s `picture` | the ending cannot be made |
   | the `picture` of a `scenes/2d/*.json` (a speaker's frames, a terrain) | the conversation cannot be shown; a terrain that cannot be read stops the launcher |
-  | the `sheet` of a `sprites/*.json` (a [sprite](sprites.md)) | the sprite cannot be read: a talk whose speaker it is shows no speaker (where the pack has a talk layout, the talk is shown on the plain page) |
+  | the `sheet` of a `sprites/*.json` (a [sprite](sprites.md)) | the sprite cannot be read: a talk whose speaker it is shows no speaker (where the pack has a talk layout, the talk is shown on the plain page). The game says nothing of it on stderr: only `starspeed-pack check` tells |
 
   `starspeed-pack check` says so for each, and the game says so once on stderr where it leaves one
-  out. Sheets that layouts only cut sprites from may be full colour, but an RGBA picture takes no part
+  out (but for a sprite's sheet, of which only the check tells). Sheets that layouts only cut sprites from may be full colour, but an RGBA picture takes no part
   in palette effects ([drawing](drawing.md)).
 - **All on the same 256 entries.** A palette picture whose table differs draws the entries the
   layouts name in other colours on its own screen; `check` warns, and `starspeed-pack palette <dir>`

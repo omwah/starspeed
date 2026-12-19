@@ -130,3 +130,38 @@ TEST(pack_sprite_check, a_key_a_sprite_speaker_does_not_take_is_an_error) {
               nullptr)
         << all_of(found);
 }
+
+TEST(pack_sprite_check, frames_whose_cuts_come_to_more_than_64_megapixels_are_an_error) {
+    const auto pack = copy_of("too_many_pixels");
+    // (The warden's whole sheet, 448 by 72, cut 2081 times: 67126272 pixels.)
+    std::string frames = "[";
+    for (int k = 0; k < 2081; ++k)
+        frames += std::string(k ? ", " : "") + R"({"cut": [0, 0, 448, 72], "ticks": 1})";
+    std::ofstream(pack / "sprites/huge.json", std::ios::binary)
+        << R"({"format": 1, "sheet": "warden.png", "frames": )" << frames
+        << R"(], "tags": {"idle": {"from": 0, "to": 0}}})";
+    const auto found = check_pack(pack);
+    const auto* p = told(found, "sprites/huge.json",
+                         "the frames' cuts come to more than 67108864 pixels (64 MPx) all told");
+    ASSERT_NE(p, nullptr) << all_of(found);
+    EXPECT_FALSE(p->warning);
+    EXPECT_EQ(p->place, "'frames' 2080") << format(*p);
+}
+
+TEST(pack_sprite_check, a_next_that_names_a_mirror_passes_and_one_that_names_nothing_is_an_error) {
+    auto pack = copy_of("next_mirror");
+    change(pack / "sprites/warden.json", R"("idle": {"from": 0, "to": 3},)",
+           R"("idle": {"from": 0, "to": 3, "mirror_as": "idle_w"},
+    "nod": {"from": 4, "to": 5, "repeat": 1, "next": "idle_w"},)");
+    auto found = check_pack(pack);
+    for (const auto& p : found)
+        EXPECT_NE(p.file, "sprites/warden.json") << format(p);
+    pack = copy_of("next_nothing");
+    change(pack / "sprites/warden.json", R"("idle": {"from": 0, "to": 3},)",
+           R"("idle": {"from": 0, "to": 3, "next": "idle_w"},)");
+    found = check_pack(pack);
+    ASSERT_NE(told(found, "sprites/warden.json",
+                   "'next' must name a tag of 'tags' or one a 'mirror_as' makes"),
+              nullptr)
+        << all_of(found);
+}

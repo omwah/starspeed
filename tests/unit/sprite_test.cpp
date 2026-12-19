@@ -275,6 +275,50 @@ TEST(sprite_reader, what_is_wrong_is_refused_naming_the_file_and_the_place) {
     EXPECT_NE(none.error().message.find("may not have layers of its own"), std::string::npos);
 }
 
+TEST(sprite_player, a_tag_may_end_in_a_tag_a_mirror_as_makes) {
+    const auto s = sheet_of(sprite_text(R"({"walk": {"from": 0, "to": 1, "mirror_as": "walk_w"},
+        "turn": {"from": 2, "to": 3, "repeat": 1, "next": "walk_w"}})",
+                                        {1, 1, 1, 1}));
+    anim::sprite_player p(s);
+    p.play("turn");
+    EXPECT_EQ(played(p, 4), (std::vector<int>{2, 3, 0, 1}));
+    EXPECT_EQ(p.tag(), s->tag_index("walk_w"));
+    EXPECT_TRUE(p.flipped());
+    // (A `next` that names neither a tag nor a mirror is refused, saying both.)
+    const auto bad = read(
+        sprite_text(R"({"walk": {"from": 0, "to": 1, "mirror_as": "walk_w", "next": "walk_e"}})"));
+    ASSERT_FALSE(bad);
+    EXPECT_NE(bad.error().message.find(
+                  "'tags' walk 'next' must name a tag of 'tags' or one a 'mirror_as' makes"),
+              std::string::npos)
+        << bad.error().message;
+}
+
+TEST(sprite_reader, frames_whose_cuts_come_to_more_than_64_megapixels_are_refused) {
+    // A sheet of 1024 by 64 (65536 pixels): 1024 whole cuts are 64 MPx, one more is too many.
+    const auto big = [](int count) {
+        std::string frames = "[";
+        for (int k = 0; k < count; ++k)
+            frames += std::string(k ? ", " : "") + R"({"cut": [0, 0, 1024, 64], "ticks": 1})";
+        return R"({"format": 1, "sheet": "big.png", "frames": )" + frames +
+               R"(], "tags": {"all": {"from": 0, "to": 0}}})";
+    };
+    const auto load = [](const std::string&) -> core::result<content::image> {
+        content::image sheet;
+        sheet.width = 1024, sheet.height = 64;
+        sheet.pixels.assign(1024 * 64, 1);
+        return sheet;
+    };
+    const auto at_most = supply::read_sprite(big(1024), "sprites/big.json", load, {});
+    EXPECT_TRUE(at_most) << (at_most ? "" : at_most.error().message);
+    const auto over = supply::read_sprite(big(1025), "sprites/big.json", load, {});
+    ASSERT_FALSE(over);
+    EXPECT_NE(over.error().message.find("sprites/big.json: 'frames' 1024: the frames' cuts come to "
+                                        "more than 67108864 pixels (64 MPx) all told"),
+              std::string::npos)
+        << over.error().message;
+}
+
 TEST(sprite_reader, a_speaker_names_a_sprite_with_the_tags_it_plays) {
     const auto s = sheet_of(sprite_text(
         R"({"idle": {"from": 0, "to": 1}, "talk": {"from": 2, "to": 3}, "rest": {"from": 0, "to": 0}})"));
@@ -316,7 +360,10 @@ TEST(sprite_reader, a_speaker_names_a_sprite_with_the_tags_it_plays) {
             {R"({"kind": "sprite", "sprite": "face", "at": [0, 0], "loop": [0]})",
              "'loop' is not a key of a sprite speaker"},
             {R"({"kind": "sprite", "sprite": "face", "at": [0, 0], "talk_ticks": {"least": 9, "most": 3}})",
-             "'talk_ticks' must be an object whose 'most' is not below its 'least'"}}) {
+             "'talk_ticks' must be an object whose 'most' is not below its 'least'"},
+            {R"({"kind": "sprite", "sprite": "face", "at": [0, 0], "talk_ticks": {"least": 2000}})",
+             "'talk_ticks' must be an object whose 'least' is not above 'most', which is 1400 "
+             "where it is not given"}}) {
         const auto bad = supply::read_sprite_speaker(text, "scenes/2d/face.json", load);
         ASSERT_FALSE(bad) << text;
         EXPECT_NE(bad.error().message.find("scenes/2d/face.json: " + why), std::string::npos)
@@ -424,6 +471,16 @@ TEST(sprite_speaker, it_talks_for_its_words_then_rests_and_its_layer_follows_at_
     EXPECT_EQ(r.get_pixel(0, 16, 2), 0) << "the mouth's clear corner shows what is under it";
     EXPECT_EQ(v.space(), (std::pair{8, 7}))
         << "what the first frame reaches, where no space is given";
+    // Words of no ticks (a 'least' of 0, no letters) are not talked: it rests at once.
+    auto quick = std::make_shared<anim::sprite_speaker>(*speaker);
+    quick->least = 0;
+    screens::sprite_speaker_view hushed(quick);
+    hushed.speak(screens::spoken_letters(" \r "));
+    EXPECT_FALSE(hushed.talking());
+    EXPECT_EQ(hushed.body().tag(), speaker->sheet->tag_index("idle"));
+    hushed.speak(2);
+    EXPECT_TRUE(hushed.talking());
+    EXPECT_EQ(hushed.body().tag(), speaker->sheet->tag_index("talk"));
 }
 
 namespace {

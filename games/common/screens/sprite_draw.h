@@ -38,7 +38,8 @@ public:
     explicit sprite_speaker_view(std::shared_ptr<const animation::sprite_speaker> speaker);
 
     /// The speaker says words of `letters` letters: it plays its `talk` tag (from its start)
-    /// for as long as the speaker's `talk_ticks` give, then its `idle` tag.
+    /// for as long as the speaker's `talk_ticks` give, then its `idle` tag. Words they give no
+    /// ticks (a `least` of 0 and no letters) are not talked: it plays `idle`.
     void speak(int letters);
     /// One tick of the game's clock.
     void step();
