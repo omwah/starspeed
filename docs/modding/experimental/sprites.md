@@ -78,7 +78,7 @@ Names of tags, events, points and layers are letters, digits, `.`, `-` and `_`, 
 | `direction` | `"forward"` (the default), `"reverse"` (from the last to the first), `"pingpong"` (to and fro, from the first) or `"pingpong_reverse"` (to and fro, from the last). To and fro does not show the end frames twice |
 | `repeat` | how many passes it plays before it ends: 0 (the default) for ever. A pass is once from one end to the other, so to and fro is two passes |
 | `next` | the tag played when this one ends: a tag of `tags`, or one a `mirror_as` makes (`"next": "walk_w"`); without it the tag holds its last frame |
-| `mirror_as` | makes a second tag of this name: the same frames, drawn flipped left to right about each frame's origin, with the same events (a sprite walking east gives the one walking west) |
+| `mirror_as` | makes a second tag of this name: the same frames, drawn flipped left to right about each frame's origin, with the same events (a sprite walking east gives the one walking west: a room's actor's costume draws `walk_e` and makes `walk_w` so, see [costumes](rooms.md#costumes-and-facings)) |
 
 An event fires as its frame comes up: when the tag is started on it, and each time it is reached
 again. A [room](rooms.md)'s object tells its script of them (`on_frame`), and of the end of a tag

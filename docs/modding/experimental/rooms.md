@@ -1,8 +1,9 @@
 # Rooms
 
 Experimental: a later version may change any of this. A mod that uses it says `experimental = true` in its
-`mod.toml` (a pack's own script always does). A pack with rooms says `format = 4` in its `game.toml`
-([pack formats](packs.md#which-starspeed-a-pack-needs)); the words, choices and talks of rooms came later under the same
+`mod.toml` (a pack's own script always does). A pack with rooms says `format = 4` in its `game.toml`, and one whose
+rooms walk (a set file of format 2: [walking](#walking)) says `format = 5`
+([pack formats](packs.md#which-starspeed-a-pack-needs)); the words, choices and talks of rooms came later under format 4 too
 format: they are a script's calls, options and an event, and the names of two boxes. A starspeed from before them
 switches the script off as it loads where its main chunk uses them (a room's `talks` in `starspeed.room`'s options,
 `on("room_choice", ...)`), saying so in its log; otherwise it refuses the calls as they are made (an error that ends
@@ -25,13 +26,13 @@ A room is
   with, which can be read and judged without running anything.
 
 It is shown on a screen of its own, `room.<name>`, over the screen it was entered from, which waits under it as under
-a page and comes back as the room is left. There is no one walking in a room: the player points (a room with a captain
-who walks, and saving in a room, are to come).
+a page and comes back as the room is left. A room may have **actors**, objects that walk: the player's actor (the
+captain) walks where the player clicks the floor, and to an object before it is acted on (saving in a room is to come).
 
 This page goes from an example to the reference: [a first room](#a-first-room), [registering](#registering-a-room)
 and [entering](#entering-a-room) one, [the set file](#the-set-file), [the room's function](#the-rooms-function),
-[words and choices](#words-and-choices), [talks in a room](#talks-in-a-room), [pointing, keys and a
-pad](#pointing-keys-and-a-pad), [leaving and errors](#leaving-and-errors), [time, numbers and
+[words and choices](#words-and-choices), [talks in a room](#talks-in-a-room), [walking](#walking), [pointing, keys
+and a pad](#pointing-keys-and-a-pad), [leaving and errors](#leaving-and-errors), [time, numbers and
 saving](#time-numbers-and-saving), [drawing](#drawing), [checking](#checking-rooms) and the [technical
 ceilings](#technical-ceilings).
 
@@ -41,12 +42,13 @@ The example pack [`packs/examples/small-trade`](../../../packs/examples/small-tr
 the lamp wheel, a wager machine in the back room of Pell's stall at Quay. Pell's talk offers it ("Try the lamp
 wheel."), the line's action `room:lamp_wheel` enters it, and its door (or Escape) leads back to the talk.
 
-The set, `rooms/lamp_wheel.json`: the room's space (the game's screens are laid out in 640 by 360), its backdrop, two
-hotspots and the wheel, a sprite of four states:
+The set, `rooms/lamp_wheel.json`: the room's space (the game's screens are laid out in 640 by 360), its backdrop,
+three hotspots (the door, the rules and the window), the wheel, a sprite of four states, and the captain, who walks
+the floor ([walking](#walking)):
 
 ```json
 {
-  "format": 1,
+  "format": 2,
   "space": [640, 360],
   "backdrop": "lamp_hall",
   "seed": 7,
@@ -54,13 +56,23 @@ hotspots and the wheel, a sprite of four states:
     {"id": "door", "name": "The door to the quay", "area": {"box": [36, 92, 104, 190]}},
     {"id": "rules", "name": "The wheel's rules", "area": {"box": [186, 106, 98, 58]}},
     {"id": "wheel", "name": "The lamp wheel", "sprite": "lamp_wheel", "at": [320, 296],
+     "walk_to": [404, 312], "facing": "w",
      "states": {
        "idle": {"tag": "idle"},
        "spin": {"tag": "spin"},
        "win": {"tag": "win", "next": "idle"},
        "lose": {"tag": "lose", "next": "idle"}
      },
-     "state": "idle"}
+     "state": "idle"},
+    {"id": "window", "name": "The window on the night", "area": {"box": [470, 80, 134, 104]},
+     "walk_to": [537, 294], "facing": "n"}
+  ],
+  "walkable": [
+    {"outline": [[16, 290], [254, 290], [254, 306], [386, 306], [386, 290], [624, 290], [636, 354], [4, 354]]}
+  ],
+  "scale": {"far": [290, 92], "near": [354, 108]},
+  "actors": [
+    {"id": "captain", "costume": "captain", "at": [404, 312], "facing": "w", "speed": 100, "player": true}
   ]
 }
 ```
@@ -105,13 +117,16 @@ end)
 ```
 
 The whole file also counts the tokens left (five to start, kept in the game's variables `mod.small-trade.wheel_pulls`
-and `mod.small-trade.wheel_wins`), shows them, and offers another pull only while there are tokens. To check it, and
-to play the recording that enters the room, pulls the wheel, skips its first words, pulls again from its offer, leaves
-it be and reads its rules with the keys:
+and `mod.small-trade.wheel_wins`), shows them, and offers another pull only while there are tokens; at the window the
+captain turns and says what is out there. A click on the wheel walks the captain to its `walk_to` first, so the wheel
+is pulled with the captain at its lever. To check it, and to play the recordings that enter the room (`wheel.input`
+pulls the wheel, skips its first words, pulls again from its offer, leaves it be and reads its rules with the keys;
+`walk.input` walks the captain about the floor, to the wheel and to the window):
 
 ```
 starspeed-pack check packs/examples/small-trade
 starspeed --data packs/examples/small-trade --replay packs/examples/small-trade/recordings/wheel.input --shot room.png
+starspeed --data packs/examples/small-trade --replay packs/examples/small-trade/recordings/walk.input --shot walk.png
 ```
 
 ## Registering a room
@@ -159,12 +174,13 @@ the script goes on with it) and `room_left{name}` (however it is left) are [told
 
 | Key | Meaning | Default |
 |---|---|---|
-| `format` | 1 | needed |
+| `format` | 1, or 2 for a room with walking (`walkable`, `walk_behinds`, `scale`, `actors`, and an object's `baseline`, `walk_to` and `facing`); a starspeed from before walking refuses a set file of format 2 as its room is entered | needed |
 | `space`, `shape` | the space the room is laid out in, two whole numbers across and down (16 to 4096), and its pixels' shape (`"tall"` or `"square"`), as a [sequence's](../schemas/sequence.schema.json); the pointer is told in it, and the game fits it to the window | the backdrop's size, or else 320 by 200 |
 | `backdrop` | a picture of `pictures/` drawn behind everything, from the top left corner | none |
 | `colour` | the palette entry under everything | 0 |
 | `seed` | the room's own random numbers' seed, with the script's | 1 |
 | `objects` | the objects the room starts with, below | none |
+| `walkable`, `walk_behinds`, `scale`, `actors` | (format 2) where actors walk, the backdrop's parts drawn over them, how big they are drawn by where they stand, and the actors the room starts with: see [walking](#walking) | none |
 
 An object:
 
@@ -174,7 +190,10 @@ An object:
 | `name` | the words a pointer over it shows. An object without a name is not pointed at: it is scenery | none |
 | `sprite` | a sprite of `sprites/` it is drawn as (its `.json`, or its `.ase`: see [sprites](sprites.md)). Without one, the object is a **hotspot**: an area drawn as nothing, which needs `area` and `name` | none |
 | `at` | where the sprite's origin is put, in the room's units; an `area` is measured from it | `[0, 0]` |
-| `layer` | objects are drawn in the order of their layers, then of their places' down (`at`'s second number, so that what stands lower is drawn over what stands higher), then as listed; a pointer finds the one drawn last first | 0 |
+| `layer` | objects are drawn in the order of their layers, then of their baselines (their places' down, `at`'s second number, where they give no `baseline`: what stands lower is drawn over what stands higher), then as listed; a pointer finds the one drawn last first | 0 |
+| `baseline` | (format 2) the down it is drawn in the order of, among those of its layer, in place of its place's: a table whose baseline is its front edge is drawn over an actor whose feet are behind that edge (a walk-behind made of an object) | its place's down |
+| `walk_to` | (format 2) `[x, y]` of the room (not from `at`): where the player's actor walks to before the object is acted on (see [walking](#walking)) | none: acted on where the actor stands |
+| `facing` | (format 2) the way the player's actor then faces: `"s"`, `"sw"`, `"w"`, `"nw"`, `"n"`, `"ne"`, `"e"` or `"se"` (south is down the picture) | toward the middle of its area |
 | `shown` | `false`: hidden, drawn as nothing and not pointed at, until the script shows it | `true` |
 | `states` | the object's states by name (as `id`s are named; at most 256): each `{"tag": t, "next": s}`, the tag its sprite plays in it and the state it goes to as that tag ends (a tag that plays for ever never ends; without `next` the object stays, holding the tag's last frame) | one state, `idle`, playing `tag` |
 | `state` | with `states`: the one it starts in | `"idle"` |
@@ -205,7 +224,7 @@ and gives them their handlers, and returns (it may wait first, for a short openi
 | `o:play(tag)` | plays a tag of its sprite from its first frame, the state staying as it is |
 | `o:wait_tag()` | waits until the tag it plays now ends (or another is played over it): a tag that plays for ever is waited on for ever |
 | `o:show()`, `o:hide()`, `o:shown()` | a hidden object is drawn as nothing and not pointed at |
-| `o:place(x, y)`, `o:at()` | puts it at a place (whole units); gives its place |
+| `o:place(x, y)`, `o:at()` | puts it at a place (whole units; an actor that walks stops there); gives its place (an actor's, as it walks: the nearest whole unit) |
 | `o:set_name(words)`, `o:name()` | the words a pointer over it shows; `nil`: none, and it is not pointed at |
 | `o.id` | its id |
 
@@ -337,12 +356,125 @@ goes on): rooms do not nest. Nothing is saved while a room is in the stack, from
 opens over it (the trade page): the save key is answered as on any screen that is no place to save. `r.talk` raises an error for a talk the room was not registered with or an
 object it has not; a species with no conversation in the cluster ends the room with an error.
 
+## Walking
+
+A room's **actors** are objects that walk: each a sprite used as a **costume**, whose tags are named by action and
+facing, in **walkable areas** the room's set file gives. One of them may be the **player's actor** (the captain): a click
+on the floor walks it there, and acting on an object that has a `walk_to` walks it there first. Walking needs the set
+file's format 2, and the pack's format 5.
+
+### Costumes and facings
+
+An actor faces one of eight ways: `s` (down the picture, toward the player), `sw`, `w`, `nw`, `n`, `ne`, `e`, `se`. Its
+costume, a [sprite](sprites.md) of `sprites/`, has its tags named `<action>_<way>`:
+
+| Tag | When it plays | Needed |
+|---|---|---|
+| `stand_s`, `stand_n`, `stand_e`, `stand_w` | standing still | yes |
+| `walk_s`, `walk_n`, `walk_e`, `walk_w` | walking | yes |
+| `talk_s`, `talk_n`, `talk_e`, `talk_w` | saying words (`r.say`, a talk's node) | no: without the way's, it stands |
+| `walk_se`, `walk_sw`, `walk_ne`, `walk_nw` and the same of `stand_` and `talk_` | the ways between | no |
+
+Three facings drawn are enough: draw `s`, `n` and `e`, and give each `_e` tag a `mirror_as` of its `_w` (the frames drawn
+flipped about each frame's origin), as small-trade's `sprites/captain.json` does. A costume with all four `walk_` tags
+of the ways between walks eight ways; one without walks four, and its walks face only the straight ways (the way across
+where going as much across as up or down). Where a way between has no tag of an action, the actor shows the one across
+(`e` or `w`), then the one up or down. Put the frame's origin between the feet and a point `head` over the head, where
+its words stand ([words and choices](#words-and-choices)). A costume that lacks a tag it needs stops the room from
+being entered (the error stream says which), and `starspeed-pack check` says so first.
+
+### The set file
+
+| Key | Meaning |
+|---|---|
+| `walkable` | a list of one or more areas: `{"outline": [[x, y], ...], "holes": [[[x, y], ...], ...]}`, each an outline of 3 or more corners in order (either way round) and the holes cut out of it, in the room's units. A point on an edge is in the area (an actor may walk along a wall or a hole's edge). Areas are not joined: an actor walks only in the area it stands in, so where two floors meet, draw one outline round both |
+| `walk_behinds` | a list of `{"poly": [[x, y], ...], "baseline": y}`: the backdrop's pixels inside the polygon (a pixel by its middle; the backdrop's clear colour, entry 0, stays clear) drawn again over what stands behind: among the objects and actors of layer 0, in the order of `baseline`, and over one whose baseline is the same. An actor whose feet are above the baseline is drawn behind the part of the backdrop (a counter, a pillar) |
+| `scale` | `{"far": [y, percent], "near": [y, percent]}`, the far `y` above the near: an actor standing at or above `far`'s `y` is drawn at its percent, at or below `near`'s at its, and in between in a straight line, rounded down to a whole percent (1 to 400) |
+| `actors` | the actors the room starts with, below; drawn and pointed at among the objects, after them where all else is even |
+
+An actor:
+
+| Key | Meaning | Default |
+|---|---|---|
+| `id`, `name`, `at`, `layer`, `shown` | as an object's (an actor without a `name` is not pointed at: the captain usually has none). `at` is where its feet are; no object or actor of the room shares its `id` | `id` needed |
+| `costume` | the sprite it is drawn as | needed |
+| `facing` | the way it faces as the room is entered | `"s"` |
+| `speed` | how fast it walks, in units a second (1 to 65536), at a scale of 100 percent | 100 |
+| `player` | `true`: the player's actor, at most one a room | `false` |
+| `scaled` | `false`: always drawn at 100 percent, whatever the room's `scale` | `true` |
+| `scale_speed` | `false`: walks as fast at any scale | `true`: as much slower or faster as it is drawn smaller or bigger |
+
+The file is refused, naming the place, for an outline or a hole with fewer than 3 corners, a corner given twice in a
+row, no area (its corners on one line), edges that cross or touch (other than neighbours at their corner) or fold back
+along each other; a hole that goes out of its outline; a walk-behind's polygon so; more corners than the ceiling; a
+far `y` of the scale not above its near; two player's actors; and the walking keys in a file of format 1.
+
+### Walks
+
+A walk goes by the shortest way inside the area the actor stands in: straight where the straight line stays in it,
+else bending at corners of the area (the corners of its outline that point in, and those of its holes that point
+out). Whole numbers only: the length of a line is counted in sixteenths of a unit (the whole square root of its squared
+length, rounded down), and of two ways as long the one by the corner listed first in the file is taken, so the same
+walk is the same on every machine.
+
+- **A place outside the area** (off the floor, in a hole, in another area) is taken as the area's point nearest to it:
+  the foot of the line from it to the nearest edge (the first listed, of edges as near), rounded to whole units, and
+  moved by a unit where rounding put it out. The walk ends there, **short** of the place asked.
+- **A place out of reach** (holes that cut the area in two) is walked toward: the walk goes to the corner it can reach
+  nearest to the place, and ends short of it.
+- **An actor standing outside every area** walks first straight to the nearest point of the nearest area.
+- **Movement.** Each tick an actor goes its speed: units a second times 256 over 70, in 256ths of a unit, rounded down
+  (times its scale over 100 where it `scale_speed`s; one 256th at the least), along the lines of its way, the rest of
+  a tick's step going on past a corner. Its place is kept in 256ths; the place it is drawn and pointed at is the
+  nearest whole unit (a half rounded up). A walk of 100 units a second goes 365 256ths a tick.
+- **Facing.** As it starts and at each corner it faces the way of its next line (of four ways, or of eight for a
+  costume that walks them: a way between where the line is more than 22.5 degrees from a straight one, as 414
+  thousandths, in whole numbers), plays `walk_<way>` and, as it arrives, `stand_<way>`.
+- **Ending.** A walk ends as the actor arrives (at the place, or short of it), as another walk of it starts, as
+  `a:stop()` is called, or as it is put at a place (`o:place`). While it walks, its words (`r.say`) play its
+  `talk_<way>`; as they end it walks or stands again.
+
+### The player's actor
+
+In a room with a player's actor and walkable areas:
+
+- **A click on the floor** (on nothing pointed at) walks it there.
+- **Acting on an object that has a `walk_to`** (a click, or the keys: Tab and Return, a pad's shoulders and South)
+  walks it to that place first. Nothing blocks meanwhile: the pointer still points, and a click on the floor or on
+  another object goes there instead, and the first is never acted on. As it arrives (or ends short of the place), it
+  faces the object's `facing` (or toward the middle of its area) and the object is acted on: `room_clicked` is told and
+  its `on_click` runs. Where it stands there already, the object is acted on at once.
+- **An object without a `walk_to`** is acted on at once, wherever the actor is (small-trade's door and rules).
+- **The keys and a pad** walk the actor only to things: they go through the objects and act on them, walking the
+  actor to each one's `walk_to`. To walk to a place of the floor, point at it. (Walking by the arrows is not offered:
+  the arrows go through the objects.)
+
+While a handler that blocks runs, no click walks the player's actor; a script may walk it (`r.player():walk_to(...)`).
+
+### Calls
+
+| Call | What it does |
+|---|---|
+| `r.actor{id = ..., costume = ..., ...}` | makes an actor, with the keys of an actor of the set file, and answers its handle (an object's handle, with the calls below) |
+| `r.actor(id)` | the handle of the actor of that id (an error where the room has no such actor; `r.object(id)` gives it too) |
+| `r.player()` | the handle of the player's actor, or `nil` |
+| `a:walk_to(x, y)`, `a:walk_to(object)` | walks to a place, or to an object (its handle or its id): to its `walk_to`, else to its place; and waits until the walk ends: it gives back `true` where the actor arrived at the place asked, `false` where it ended short of it or was stopped. `a:walk_to(x, y, {wait = false})` returns at once (an `on_frame` or an `on_leave` may call it so) |
+| `a:stop()` | stops it where it is |
+| `a:moving()` | whether it walks |
+| `a:face(way)`, `a:face(x, y)`, `a:face(object)` | turns it at once: to a way (`"s"`, ..., `"se"`), or toward a place or an object's middle (a string that is a way is taken as one, not as an id) |
+| `a:facing()` | the way it faces |
+
+An actor has no states: `o:set_state` raises an error; `o:play(tag)` plays a tag of its costume until it walks, turns or
+talks. Every other object call works on an actor. A call of an actor's on an object that is none raises an error
+naming the call. Walking needs walkable areas: `a:walk_to` in a room whose set file has none (or that has no set file)
+raises an error.
+
 ## Pointing, keys and a pad
 
 | Input | What it does |
 |---|---|
 | the pointer | points at the object under it (the topmost, by its area or its sprite's pixels): its name shows over it. What is under it is found again at every tick, so an object that moves under a still pointer, shows, hides or changes its frame is pointed at or let go as it does, and as a handler that blocks ends |
-| a click (`room.act`, `mouse:left`) | acts on the object under the pointer: its `on_click` runs. A click on nothing does nothing |
+| a click (`room.act`, `mouse:left`) | acts on the object under the pointer: its `on_click` runs (where the room has a player's actor and the object a `walk_to`, as the actor arrives there: [walking](#the-players-actor)). A click on nothing walks the player's actor there, in a room with one; otherwise it does nothing |
 | Tab, the arrows, a pad's shoulders (`room.next`, `room.previous`, `ui.*`) | point at the next object, or the one before (Shift-Tab, Left, Up, the left shoulder), in the order of their middles from left to right, then from top to bottom, round from the last to the first; a frame of the toolkit's highlight colour is drawn about it |
 | Return, Space, a pad's South (`room.act`) | acts on the object pointed at; with none, points at the first |
 | Escape, a pad's East (`room.leave`) | leaves the room, whatever runs (unless it was registered with `leave = "script"`) |
@@ -383,7 +515,10 @@ store is in any save made after. (Saving inside a room, where no handler blocks,
 ## Drawing
 
 A room is drawn as every page is, through the renderer's calls: the colour under everything, the backdrop, the objects
-in their order (their sprites' frames, with their layers; see [sprites](sprites.md#drawing)), the captions, the words
+and actors in their order with the walk-behinds among them (their sprites' frames, with their layers; see
+[sprites](sprites.md#drawing); an actor at its scale, stretched nearest-neighbour about its feet from where its frame's
+top left corner scales to where its bottom right one does, each rounded down, and its hit test and the place of its
+words scaled the same), the captions, the words
 said in their boxes (in the order said), the strip of a choice, and over the object pointed at its name in a panel of
 the toolkit's colours (and a frame about it where the keys chose it). The
 software and the GPU pictures are the same. The palette is the backdrop's (or, with none, that of the first object's
@@ -403,17 +538,25 @@ the game's list of conversations has none of is a fault, and one said by an obje
 `strip` that is not an answers box, is a fault: the game would leave it out. What a call is given (an object, a tag,
 an answer, a default) is checked as it is called, and raises an error naming the call.
 
+A room's walking is judged too. Faults: an actor's costume that cannot be had, or that lacks a tag an actor stands or
+walks by (naming them); a walkable area or a walk-behind the reader refuses (above); a set file of format 2 in a pack
+that does not say `format = 5`. Warnings: an actor standing outside every walkable area (its first walk goes straight
+to the nearest one), a player's actor in a room with no walkable areas, an object's `walk_to` outside every walkable
+area or that the player's actor cannot reach from where it stands (it walks to the nearest point it can reach), a
+`walk_to` in a room with no player's actor (the object is acted on where it is), and walk-behinds in a room with no
+backdrop. A sprite that only an actor's `costume` names is not one "no one shows".
+
 The walk (`--walk`) does not enter rooms yet, and there is no `--room` to try one alone yet (nor its `--answers`,
 which a 3D scene's choices have): play a recording that enters one and answers its choices with the keys or the
-pointer, as small-trade's `recordings/wheel.input` does, and write its picture with `--shot`.
+pointer, as small-trade's `recordings/wheel.input` and `recordings/walk.input` do, and write its picture with `--shot`.
 
 For an editor, [`docs/modding/lua/starspeed.lua`](../lua/starspeed.lua) gives the room calls' arguments as annotations
 of the Lua language server (LuaLS).
 
 ## Technical ceilings
 
-There is no limit to how long a room is played, how many times it is entered, or how many objects, states or captions
-it has but these, kept only so that a damaged or hostile file or script cannot run the program out of memory or out of
+There is no limit to how long a room is played, how many times it is entered, or how many objects, actors, states,
+captions or walks it has but these, kept only so that a damaged or hostile file or script cannot run the program out of memory or out of
 its numbers' range; each is said as such where it is met:
 
 | Technical ceiling | Value |
@@ -434,6 +577,11 @@ its numbers' range; each is said as such where it is met:
 | sounds started or stopped and tunes asked for in one tick (`r.sound`, `r.stop_sound`, `r.music`) | 4096: the call past it raises an error |
 | names the objects' frames fire in one tick | 65536: a tag played past it (`o:set_state`, `o:play`) raises an error, and names fired by the frames as the sprites play on are dropped and end the room |
 | threads of a room at once | 4096 |
+| corners of a room's walkable areas, their holes' counted | 256 |
+| walks asked for in one tick of a room (each finds a way: `a:walk_to`, a click) | 16: the call past it raises an error, and a click past it walks nowhere |
+| walk-behinds of a room | 256 (each of 3 to 256 corners) |
+| an actor's speed | 65536 units a second |
+| a scale | 400 percent |
 | the ticks of one wait or one caption | 2147483647 |
 | the instructions run in one tick of the room, by all its threads, handlers and `on_leave` together | ten million (the sandbox's limit of one call) |
 | the memory of the script | 64 MiB (the sandbox's, shared with its handlers) |

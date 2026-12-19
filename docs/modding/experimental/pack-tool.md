@@ -153,9 +153,16 @@ is clean has none. It reads and judges:
     room registered (`starspeed.room`) with a set file that is not there, and a conversation's action `room:<name>`
     that names a room no script registers; a room's talk (its options' `talks`) of a species the game's list of
     conversations has none of; a box `speech` of `layouts/boxes.json` that is not a words box, or `strip` that is not
-    an answers box; a pack with rooms that does not say `format = 4`. *Warnings*: an object wholly off the room's space,
-    a backdrop not of the size of the room's space, a set file no room is entered with, and a room's talk said by an
-    object its set file has not (its script may make it first).
+    an answers box; a pack with rooms that does not say `format = 4`. Of [walking](rooms.md#walking): a walkable area or
+    walk-behind the reader refuses (a polygon with too few corners, a corner twice in a row, no area, edges that cross
+    or touch, a hole out of its outline: `walkable[0].outline: has edges that cross or touch: from [0, 0] and
+    from [10, 0]`); an actor's costume the pack has not, or without the tags an actor stands and walks by (`actors[0]
+    (captain).costume: the sprite 'lamp_wheel' has not the tags stand_s, ...`); a set file of format 2 in a pack that
+    does not say `format = 5`. *Warnings*: an object wholly off the room's space, a backdrop not of the size of the
+    room's space, a set file no room is entered with, a room's talk said by an object its set file has not (its script
+    may make it first), an actor outside every walkable area, a player's actor with no walkable area, a `walk_to` off
+    the walkable areas or out of the player's actor's reach, a `walk_to` with no player's actor, and walk-behinds with
+    no backdrop.
   - **A terrain scene** (`kind: terrain`). *Warning*: a picture that is not the size of the scene's `size` note, or that
     is larger than the talk page's space from the layout's `scene` corner. The game does not refuse such a picture: it
     draws a terrain whole at its own size and what lies past the space is cut off (only the top left shows), and a

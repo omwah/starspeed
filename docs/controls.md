@@ -383,7 +383,7 @@ settings still override them as ever.
 | `trade.category` | `key:tab`, `pad:right_shoulder` | Trading: switch component and resource lists |
 | `room.next` | `key:tab`, `pad:right_shoulder` | Rooms: point at the next thing that can be pointed at (with Shift: the one before) |
 | `room.previous` | `pad:left_shoulder` | Rooms: point at the thing before |
-| `room.act` | `key:return`, `key:space`, `pad:south`, `mouse:left` | Rooms: act on what is pointed at (a click: on what is under the pointer); skip the words a handler waits on |
+| `room.act` | `key:return`, `key:space`, `pad:south`, `mouse:left` | Rooms: act on what is pointed at (a click: on what is under the pointer; on nothing, it walks the room's player's actor there); skip the words a handler waits on |
 | `room.leave` | `key:escape`, `pad:east` | Rooms: leave the room |
 | `flight.pitch_up` | `key:up`, `key:keypad_8` | Fight: nose up (the ship, or the craft or turret looked from) |
 | `flight.pitch_down` | `key:down`, `key:keypad_2` | Fight: nose down |

@@ -1,28 +1,92 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "room",
-  "description": "A room's set file, rooms/<name>.json of a pack: the space it is laid out in, the picture behind it and the objects it starts with. A script registers the room (starspeed.room) and handles its objects. Experimental; pack format 4.",
+  "description": "A room's set file, rooms/<name>.json of a pack: the space it is laid out in, the picture behind it, the objects it starts with and, in format 2, where its actors walk and the actors. A script registers the room (starspeed.room) and handles its objects. Experimental; pack format 4, and 5 for a set file of format 2.",
   "type": "object",
   "additionalProperties": false,
   "required": ["format"],
   "properties": {
-    "format": {"description": "The set file's format: 1.", "type": "integer", "const": 1},
+    "format": {"description": "The set file's format: 1, or 2 for a room with walking ('walkable', 'walk_behinds', 'scale', 'actors', and an object's 'baseline', 'walk_to' and 'facing').", "type": "integer", "enum": [1, 2]},
     "space": {"description": "The space the room is laid out in, two whole numbers across and down (default: the backdrop's size, else 320 by 200).", "type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "integer", "minimum": 16, "maximum": 4096}},
     "shape": {"description": "The pixels' shape: \"tall\" (the default) or \"square\".", "enum": ["tall", "square"]},
     "backdrop": {"description": "A picture of pictures/ drawn behind everything, from the top left corner (default: none).", "type": "string", "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]*$", "maxLength": 64},
     "colour": {"description": "The palette entry under everything (default 0).", "type": "integer", "minimum": 0, "maximum": 255},
     "seed": {"description": "The room's own random numbers' seed, with the script's (default 1).", "type": "integer", "minimum": 0, "maximum": 2147483647},
     "objects": {
-      "description": "The objects the room starts with, drawn in the order of their layers, then of their places' down, then as listed. At most 4096.",
+      "description": "The objects the room starts with, drawn in the order of their layers, then of their baselines (their places' down where they give none), then as listed. At most 4096, actors counted.",
       "type": "array",
       "maxItems": 4096,
       "items": {"$ref": "#/$defs/object"}
+    },
+    "walkable": {
+      "description": "(Format 2.) Where actors walk: one or more areas, each an outline and the holes cut out of it, in the room's units (an edge is walkable). Areas are not joined. At most 256 corners all told.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["outline"],
+        "properties": {
+          "outline": {"$ref": "#/$defs/corners"},
+          "holes": {"type": "array", "items": {"$ref": "#/$defs/corners"}}
+        }
+      }
+    },
+    "walk_behinds": {
+      "description": "(Format 2.) Parts of the backdrop drawn again over actors standing behind them: the pixels inside 'poly', drawn in the order of 'baseline' among the objects and actors of layer 0. At most 256.",
+      "type": "array",
+      "maxItems": 256,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["poly", "baseline"],
+        "properties": {
+          "poly": {"$ref": "#/$defs/corners"},
+          "baseline": {"type": "integer", "minimum": -65536, "maximum": 65536}
+        }
+      }
+    },
+    "scale": {
+      "description": "(Format 2.) The actors' scale by where they stand: 'far' [y, percent] at or above its y, 'near' [y, percent] at or below its, in between in a straight line, rounded down; the far y above the near.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["far", "near"],
+      "properties": {
+        "far": {"$ref": "#/$defs/scale_point"},
+        "near": {"$ref": "#/$defs/scale_point"}
+      }
+    },
+    "actors": {
+      "description": "(Format 2.) The actors the room starts with: objects that walk, in a costume. At most one is the player's.",
+      "type": "array",
+      "items": {"$ref": "#/$defs/actor"}
     }
   },
   "$defs": {
     "name": {"type": "string", "pattern": "^[a-z][a-z0-9_]{0,23}$"},
     "tag": {"type": "string", "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]*$", "maxLength": 32},
     "place": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "integer", "minimum": -65536, "maximum": 65536}},
+    "corners": {"description": "A polygon: 3 to 256 corners in order, each [x, y]; no corner twice in a row, an area, and no edges that cross or touch.", "type": "array", "minItems": 3, "maxItems": 256, "items": {"$ref": "#/$defs/place"}},
+    "scale_point": {"type": "array", "minItems": 2, "maxItems": 2, "prefixItems": [{"type": "integer", "minimum": -65536, "maximum": 65536}, {"type": "integer", "minimum": 1, "maximum": 400}], "items": false},
+    "facing": {"description": "A way an actor faces; south is down the picture.", "enum": ["s", "sw", "w", "nw", "n", "ne", "e", "se"]},
+    "actor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "costume"],
+      "properties": {
+        "id": {"description": "Its name, as an object's; no object or actor of the room shares it.", "$ref": "#/$defs/name"},
+        "name": {"description": "The words a pointer over it shows (none: it is not pointed at).", "type": "string", "minLength": 1},
+        "costume": {"description": "A sprite of sprites/ with the tags stand_s, stand_n, stand_e, stand_w, walk_s, walk_n, walk_e and walk_w (talk_<way> and the ways between as it likes).", "type": "string", "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]*$", "maxLength": 64},
+        "at": {"description": "Where its feet are (default [0, 0]).", "$ref": "#/$defs/place"},
+        "facing": {"description": "The way it faces as the room is entered (default \"s\").", "$ref": "#/$defs/facing"},
+        "speed": {"description": "Units a second it walks, at a scale of 100 percent (default 100).", "type": "integer", "minimum": 1, "maximum": 65536},
+        "player": {"description": "true: the player's actor, walked by a click on the floor and to an object's 'walk_to'.", "type": "boolean"},
+        "layer": {"type": "integer", "minimum": -65536, "maximum": 65536},
+        "shown": {"type": "boolean"},
+        "scaled": {"description": "false: always drawn at 100 percent (default true).", "type": "boolean"},
+        "scale_speed": {"description": "false: as fast at any scale (default true: as much slower or faster as it is drawn).", "type": "boolean"}
+      }
+    },
     "object": {
       "type": "object",
       "additionalProperties": false,
@@ -32,7 +96,10 @@
         "name": {"description": "The words a pointer over it shows; an object without them is not pointed at (scenery).", "type": "string", "minLength": 1},
         "sprite": {"description": "A sprite of sprites/ it is drawn as (none: a hotspot, an area drawn as nothing, which needs 'area' and 'name').", "type": "string", "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]*$", "maxLength": 64},
         "at": {"description": "Where the sprite's origin is put, in the room's units; an area is measured from it (default [0, 0]).", "$ref": "#/$defs/place"},
-        "layer": {"description": "Drawn in the order of the layers, then of 'at''s down (default 0).", "type": "integer", "minimum": -65536, "maximum": 65536},
+        "layer": {"description": "Drawn in the order of the layers, then of its baseline (default 0).", "type": "integer", "minimum": -65536, "maximum": 65536},
+        "baseline": {"description": "(Format 2.) The down it is drawn in the order of among those of its layer (default: 'at''s down).", "type": "integer", "minimum": -65536, "maximum": 65536},
+        "walk_to": {"description": "(Format 2.) [x, y] of the room: where the player's actor walks before the object is acted on.", "$ref": "#/$defs/place"},
+        "facing": {"description": "(Format 2.) The way the player's actor then faces (default: toward its middle).", "$ref": "#/$defs/facing"},
         "shown": {"description": "false: hidden (drawn as nothing and not pointed at) until the script shows it.", "type": "boolean"},
         "tag": {"description": "Of an object with a sprite and no 'states': the tag it plays (default \"idle\"), as its one state, idle.", "$ref": "#/$defs/tag"},
         "states": {

@@ -399,12 +399,32 @@ function starspeed.has_sound(cue) end
 ---@field name? string the words a pointer over it shows (none: it is not pointed at)
 ---@field sprite? string a sprite of sprites/ (none: a hotspot, which needs `area` and `name`)
 ---@field at? integer[] where its sprite's origin is put, {x, y} in the room's units (default {0, 0})
----@field layer? integer drawn in the order of the layers, then of `at`'s down (default 0)
+---@field layer? integer drawn in the order of the layers, then of its baseline (default 0)
+---@field baseline? integer the down it is drawn in the order of (default: `at`'s down)
+---@field walk_to? integer[] {x, y} of the room: where the player's actor walks before it is acted on
+---@field facing? starspeed.facing the way the player's actor then faces (default: toward it)
 ---@field shown? boolean false: hidden until shown
 ---@field states? table<string, {tag: string, next?: string}> its states by name
 ---@field state? string with `states`: the one it starts in (default "idle")
 ---@field tag? string without `states`: the tag its one state plays (default "idle")
 ---@field area? starspeed.area where a pointer finds it (default: its sprite's frame, as the sprite's `hit` says)
+
+---A way an actor faces (south is down the picture).
+---@alias starspeed.facing "s"|"sw"|"w"|"nw"|"n"|"ne"|"e"|"se"
+
+---An actor of a room, as a set file's `actors` gives it or `r.actor{...}` makes it.
+---@class starspeed.actor_keys
+---@field id string 1 to 24 lower case letters, digits and '_', starting with a letter
+---@field costume string a sprite of sprites/ with the tags stand_<way> and walk_<way> (s, n, e, w)
+---@field name? string the words a pointer over it shows (none: it is not pointed at)
+---@field at? integer[] where its feet are, {x, y} (default {0, 0})
+---@field facing? starspeed.facing (default "s")
+---@field speed? integer units a second, 1 to 65536 (default 100)
+---@field player? boolean the player's actor (at most one a room)
+---@field layer? integer (default 0)
+---@field shown? boolean
+---@field scaled? boolean false: drawn at 100 percent whatever the room's scale (default true)
+---@field scale_speed? boolean false: as fast at any scale (default true)
 
 ---An object of a room (its handle): the same table each time `r.object` gives it, good in its own room only.
 ---Put its handlers on it: `function o:on_click() ... end` (a thread that blocks; it may wait) and
@@ -450,6 +470,34 @@ function object:set_name(words) end
 ---@return string?
 function object:name() end
 
+---An actor's calls (an object that is no actor raises an error naming the call).
+
+---Walks by the shortest way in its walkable area to a place, or to an object (its handle or id: its walk_to, else
+---its place), and waits until it ends: true where it arrived at the place asked, false where it ended short of it or
+---was stopped. With {wait = false} it returns at once.
+---@overload fun(self: starspeed.room_object, object: starspeed.room_object|string, opts?: {wait?: boolean}): boolean?
+---@param x integer
+---@param y integer
+---@param opts? {wait?: boolean}
+---@return boolean?
+function object:walk_to(x, y, opts) end
+
+---Stops it where it is.
+function object:stop() end
+
+---Whether it walks.
+---@return boolean
+function object:moving() end
+
+---Turns it at once: to a way, or toward a place or an object.
+---@overload fun(self: starspeed.room_object, x: integer, y: integer)
+---@param way_or_object starspeed.facing|starspeed.room_object|string
+function object:face(way_or_object) end
+
+---The way it faces.
+---@return starspeed.facing
+function object:facing() end
+
 ---A room being played: the calls its function and its handlers are given (call them with a dot: `r.wait(10)`).
 ---@class starspeed.room
 local r = {}
@@ -458,6 +506,15 @@ local r = {}
 ---@param id_or_keys string|starspeed.object_keys
 ---@return starspeed.room_object
 function r.object(id_or_keys) end
+
+---The handle of the actor of that id, or a new actor made from an actor's keys.
+---@param id_or_keys string|starspeed.actor_keys
+---@return starspeed.room_object
+function r.actor(id_or_keys) end
+
+---The handle of the player's actor, or nil.
+---@return starspeed.room_object?
+function r.player() end
 
 ---Waits `ticks` ticks of the game's clock (70 a second; 1 or more).
 ---@param ticks integer
