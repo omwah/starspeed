@@ -1,0 +1,4 @@
+[
+ {"cluster": 1, "species": 2, "graph": "harbour", "bin": "words/harbour.json", "pan": "harbourmaster"},
+ {"cluster": 1, "species": 3, "graph": "maren", "bin": "words/maren.json", "pan": "maren"}
+]

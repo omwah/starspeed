@@ -1,0 +1,48 @@
+starspeed-input 1
+# expect-screen: room.chandlery
+# Small Rooms: into the chandlery as harbour.input goes. A click on Maren walks the captain to the counter and shows her
+# talk in the room (r.talk): her words over her, its lines in the strip at the bottom. Its first node turns the
+# captain toward her (the action room_state:face:captain:e); Return skips her words, Return goes on, and Return takes
+# "Show me your stock.", whose action room_state:trade=1 sets the room's variable that the script reads as the talk
+# ends: the trade page opens over the room (r.trade), Maren turned to her shelves. A click on the sealed letters puts
+# them on the table, a click on the sailcloth asks for it, a click on Deal settles it; Escape closes the page, and
+# Maren, told of the deal (on_trade), nods and says so.
+# The pointer is put in two steps, one tick apart, before a click; its places are in the pixels of the picture, 1280 by
+# 720: twice a place of the room.
+seed 3
+intro 0
+10 down key:return
+11 up key:return
+40 down key:return
+41 up key:return
+80 down key:return
+81 up key:return
+150 down key:return
+151 up key:return
+200 down key:return
+201 up key:return
+300 pointer 1038 398
+301 pointer 1040 400
+310 down mouse:left
+311 up mouse:left
+600 down key:return
+601 up key:return
+660 down key:return
+661 up key:return
+720 down key:return
+721 up key:return
+860 pointer 128 166
+861 pointer 130 168
+870 down mouse:left
+871 up mouse:left
+890 pointer 928 326
+891 pointer 930 328
+900 down mouse:left
+901 up mouse:left
+920 pointer 144 594
+921 pointer 146 596
+930 down mouse:left
+931 up mouse:left
+960 down key:escape
+961 up key:escape
+1100 end

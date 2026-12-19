@@ -1,0 +1,27 @@
+{
+  "format": 1,
+  "sheet": "maren.png",
+  "frames": [
+    {"cut": [0, 0, 56, 124], "origin": [28, 121], "ticks": 180},
+    {"cut": [56, 0, 56, 124], "origin": [28, 121], "ticks": 8},
+    {"cut": [112, 0, 56, 124], "origin": [28, 121], "ticks": 120},
+    {"cut": [168, 0, 56, 124], "origin": [28, 121], "ticks": 7},
+    {"cut": [224, 0, 56, 124], "origin": [28, 121], "ticks": 6},
+    {"cut": [280, 0, 56, 124], "origin": [28, 121], "ticks": 7},
+    {"cut": [336, 0, 56, 124], "origin": [28, 121], "ticks": 8},
+    {"cut": [392, 0, 56, 124], "origin": [28, 121], "ticks": 70},
+    {"cut": [448, 0, 56, 124], "origin": [28, 121], "ticks": 6},
+    {"cut": [504, 0, 56, 124], "origin": [28, 121], "ticks": 8},
+    {"cut": [560, 0, 56, 124], "origin": [28, 121], "ticks": 6},
+    {"cut": [616, 0, 56, 124], "origin": [28, 121], "ticks": 10}
+  ],
+  "tags": {
+    "idle": {"from": 0, "to": 2},
+    "talk": {"from": 3, "to": 6},
+    "shelf": {"from": 7, "to": 7},
+    "nod": {"from": 8, "to": 11, "repeat": 1}
+  },
+  "events": {"nod": {"11": "pleased"}},
+  "points": {"head": {"at": [28, 17]}},
+  "hit": "pixels"
+}

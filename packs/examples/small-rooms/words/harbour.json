@@ -1,0 +1,43 @@
+{
+  "speaker": "Tamsin Reed",
+  "species": 2,
+  "face": 0,
+  "labels": [
+    "Take me to the chandlery.",
+    "What is a tide clock?",
+    "Leave",
+    "Go on"
+  ],
+  "nodes": [
+    {
+      "name": "first",
+      "prose": [
+        "Evening, courier. Tamsin Reed, harbour-",
+        "master. Your letters can wait for the",
+        "morning boat; Maren at the chandlery",
+        "could use a steady pair of hands."
+      ],
+      "right": ["Go on"]
+    },
+    {
+      "name": "hub",
+      "prose": [
+        "The quay's quiet tonight. Maren keeps",
+        "the chandlery, the lit window past the",
+        "bollards. Her tide clock has stopped,",
+        "and the whole quay is guessing the tide."
+      ],
+      "right": ["Leave"]
+    },
+    {
+      "name": "clock",
+      "prose": [
+        "A clock with one hand that goes round",
+        "with the tide, low water to high and back.",
+        "Hollin sets its boats by Maren's. Wind it",
+        "and she'll treat you kindly at the till."
+      ],
+      "right": ["Go on"]
+    }
+  ]
+}

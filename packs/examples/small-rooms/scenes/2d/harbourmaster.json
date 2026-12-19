@@ -1,0 +1,11 @@
+{
+  "kind": "sprite",
+  "speaker": "Tamsin Reed",
+  "species": 2,
+  "sprite": "harbourmaster",
+  "at": [40, 95],
+  "space": [80, 96],
+  "idle": "idle",
+  "talk": "talk",
+  "talk_ticks": {"least": 70, "per_letter": 3, "most": 700}
+}

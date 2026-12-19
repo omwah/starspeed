@@ -6,13 +6,16 @@
 
 #include <algorithm>
 #include <filesystem>
+#include <functional>
 #include <fstream>
 #include <gtest/gtest.h>
 #include <iterator>
+#include <map>
 #include <nlohmann/json.hpp>
 #include <regex>
 #include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -40,7 +43,8 @@ json read_json(const fs::path& file) {
 /// names it, so a test can say which keys of a schema nothing uses.
 class checker {
 public:
-    explicit checker(const json& schema) : root_(schema) {}
+    /// `dir`: the folder a `$ref` to another file (`sequence.schema.json#/$defs/space`) is read from.
+    explicit checker(const json& schema, fs::path dir = {}) : root_(schema), dir_(std::move(dir)) {}
 
     /// The problems of `value` against the schema, each as `where: what`.
     std::vector<std::string> check(const json& value) {
@@ -64,10 +68,25 @@ public:
 
 private:
     const json& root_;
+    fs::path dir_;
+    std::map<std::string, json> others_;
+    const json* in_ = nullptr; // (the file the `$ref`s being followed are in; null: the schema's own)
     std::vector<std::string> problems_;
     std::set<std::string> used_;
 
     void fail(const std::string& where, const std::string& what) { problems_.push_back(where + ": " + what); }
+
+    /// Whether `value` passes `schema` alone, leaving what is noted as it was (for `oneOf`).
+    bool passes(const json& value, const json& schema, const std::string& at, const std::string& where) {
+        auto problems = std::move(problems_);
+        auto used = used_;
+        problems_.clear();
+        visit(value, schema, at, where);
+        const bool ok = problems_.empty();
+        problems_ = std::move(problems);
+        used_ = std::move(used);
+        return ok;
+    }
 
     static void collect(const json& node, const std::string& at, std::set<std::string>& out) {
         if (!node.is_object())
@@ -100,13 +119,46 @@ private:
     void visit(const json& value, const json& schema, const std::string& at, const std::string& where) {
         if (schema.contains("$ref")) {
             const auto ref = schema.at("$ref").get<std::string>();
-            ASSERT_EQ(ref.rfind("#/$defs/", 0), 0u) << ref;
-            visit(value, root_.at("$defs").at(ref.substr(8)), ref, where);
+            const auto hash = ref.find('#');
+            ASSERT_NE(hash, std::string::npos) << ref;
+            ASSERT_EQ(ref.compare(hash, 8, "#/$defs/"), 0) << ref;
+            const json* file = in_ ? in_ : &root_;
+            if (hash > 0) {
+                const auto name = ref.substr(0, hash);
+                ASSERT_FALSE(dir_.empty()) << ref;
+                if (!others_.contains(name))
+                    others_[name] = read_json(dir_ / name);
+                file = &others_.at(name);
+            }
+            const json* before = std::exchange(in_, file);
+            visit(value, file->at("$defs").at(ref.substr(hash + 8)), ref, where);
+            in_ = before;
             return;
         }
         if (schema.contains("type") && !is_type(value, schema.at("type").get<std::string>())) {
             fail(where, "is not " + schema.at("type").get<std::string>());
             return;
+        }
+        if (schema.contains("const") && value != schema.at("const"))
+            fail(where, "is not " + schema.at("const").dump());
+        if (schema.contains("oneOf")) {
+            int passed = 0;
+            for (const auto& option : schema.at("oneOf"))
+                if (passes(value, option, at + "/oneOf", where))
+                    ++passed;
+            if (passed != 1)
+                fail(where, "passes " + std::to_string(passed) + " of its oneOf, not one");
+        }
+        if (schema.contains("maximum") && value.is_number() && value.get<double>() > schema.at("maximum").get<double>())
+            fail(where, "is above " + schema.at("maximum").dump());
+        if (value.is_string()) {
+            const auto& text = value.get_ref<const std::string&>();
+            const auto letters = static_cast<std::size_t>(
+                std::count_if(text.begin(), text.end(), [](char c) { return (static_cast<unsigned char>(c) & 0xC0) != 0x80; }));
+            if (schema.contains("maxLength") && letters > schema.at("maxLength").get<std::size_t>())
+                fail(where, "is too long");
+            if (schema.contains("pattern") && !std::regex_search(text, std::regex(schema.at("pattern").get<std::string>())))
+                fail(where, "does not match " + schema.at("pattern").dump());
         }
         if (schema.contains("enum") &&
             std::find(schema.at("enum").begin(), schema.at("enum").end(), value) == schema.at("enum").end())
@@ -132,13 +184,31 @@ private:
                 fail(where, "has too few items");
             if (schema.contains("maxItems") && value.size() > schema.at("maxItems").get<std::size_t>())
                 fail(where, "has too many items");
-            if (schema.contains("items"))
-                for (std::size_t i = 0; i < value.size(); ++i)
+            std::size_t first = 0;
+            if (schema.contains("prefixItems"))
+                for (; first < value.size() && first < schema.at("prefixItems").size(); ++first)
+                    visit(value[first], schema.at("prefixItems")[first], at + "/prefixItems",
+                          where + "[" + std::to_string(first) + "]");
+            if (schema.contains("items") && schema.at("items").is_boolean() && !schema.at("items").get<bool>() &&
+                first < value.size())
+                fail(where, "has more items than its prefixItems");
+            else if (schema.contains("items"))
+                for (std::size_t i = first; i < value.size(); ++i)
                     visit(value[i], schema.at("items"), at + "/items", where + "[" + std::to_string(i) + "]");
+            if (schema.value("uniqueItems", false))
+                for (std::size_t i = 0; i < value.size(); ++i)
+                    for (std::size_t j = i + 1; j < value.size(); ++j)
+                        if (value[i] == value[j])
+                            fail(where, "has an item twice");
         }
         if (value.is_object()) {
             if (schema.contains("minProperties") && value.size() < schema.at("minProperties").get<std::size_t>())
                 fail(where, "has too few keys");
+            if (schema.contains("maxProperties") && value.size() > schema.at("maxProperties").get<std::size_t>())
+                fail(where, "has too many keys");
+            if (schema.contains("propertyNames"))
+                for (const auto& [key, inner] : value.items())
+                    visit(json(key), schema.at("propertyNames"), at + "/propertyNames", where + " (the key '" + key + "')");
             if (schema.contains("required"))
                 for (const auto& key : schema.at("required"))
                     if (!value.contains(key.get<std::string>()))
@@ -326,4 +396,76 @@ TEST(dialog_schema, the_pages_links_resolve_and_the_readmes_point_at_it) {
     EXPECT_GT(found, 5);
     for (const char* readme : {"docs/modding/README.md", "docs/modding/experimental/packs.md"})
         EXPECT_NE(text_of(source / readme).find("dialogue-graph.md"), std::string::npos) << readme;
+}
+
+// The schemas of the sprite and room layer and of the game's places to save against the example packs' files of
+// those kinds (their rooms' set files, sprites, sprite speakers, rules/saving.json and the window pages' layout),
+// with the keywords those schemas use besides (oneOf, const, pattern, prefixItems, propertyNames and the upper
+// bounds): each file is what its schema says, and each schema is a file some example gives.
+TEST(dialog_schema, the_example_packs_rooms_sprites_speakers_and_saving_are_as_their_schemas_say) {
+    const auto schema_dir = source / "docs/modding/schemas";
+    struct kind {
+        const char* schema;
+        std::function<bool(const fs::path&, const json&)> takes;
+        int checked = 0;
+    };
+    const auto in = [](const char* folder) {
+        return [folder](const fs::path& rel, const json&) {
+            return rel.parent_path() == folder && rel.extension() == ".json";
+        };
+    };
+    std::vector<kind> kinds{
+        {"room.schema.json", in("rooms")},
+        {"sprite.schema.json", in("sprites")},
+        {"sprite_speaker.schema.json",
+         [](const fs::path& rel, const json& doc) {
+             return rel.parent_path() == "scenes/2d" && doc.is_object() && doc.value("kind", "") == "sprite";
+         }},
+        {"saving.schema.json", [](const fs::path& rel, const json&) { return rel == "rules/saving.json"; }},
+        {"window_pages.schema.json",
+         [](const fs::path& rel, const json&) { return rel == "layouts/window_pages.json"; }},
+    };
+    for (const auto& pack : fs::directory_iterator(source / "packs/examples"))
+        for (const auto& e : fs::recursive_directory_iterator(pack.path())) {
+            if (!e.is_regular_file() || e.path().extension() != ".json")
+                continue;
+            const auto rel = fs::relative(e.path(), pack.path());
+            const auto doc = read_json(e.path());
+            for (auto& k : kinds) {
+                if (!k.takes(rel, doc))
+                    continue;
+                const auto schema = read_json(schema_dir / k.schema);
+                checker c(schema, schema_dir);
+                const auto problems = c.check(doc);
+                EXPECT_TRUE(problems.empty()) << e.path() << " against " << k.schema << ":\n" << joined(problems);
+                ++k.checked;
+            }
+        }
+    for (const auto& k : kinds)
+        EXPECT_GT(k.checked, 0) << "no example gives a file of " << k.schema;
+}
+
+TEST(dialog_schema, the_room_and_sprite_schemas_refuse_what_their_readers_refuse) {
+    // (So that the test above means something: the keywords it adds are applied.)
+    const auto schema_dir = source / "docs/modding/schemas";
+    const auto room_schema = read_json(schema_dir / "room.schema.json");
+    const auto room = read_json(source / "packs/examples/small-rooms/rooms/chandlery.json");
+    const auto refused = [&](const json& schema, json doc, const std::function<void(json&)>& spoil) {
+        spoil(doc);
+        checker c(schema, schema_dir);
+        return !c.check(doc).empty();
+    };
+    EXPECT_TRUE(refused(room_schema, room, [](json& d) { d["objects"][0]["id"] = "Front door"; }));  // pattern
+    EXPECT_TRUE(refused(room_schema, room, [](json& d) { d["format"] = 9; }));                          // range
+    EXPECT_TRUE(refused(room_schema, room, [](json& d) { d["objects"][0]["area"] = {{"box", {1, 2}}}; }));
+    EXPECT_TRUE(refused(room_schema, room, [](json& d) { d["space"] = {640, 360, 1}; }));                // prefixItems
+    EXPECT_TRUE(refused(room_schema, room, [](json& d) { d["objects"][0]["facing"] = "up"; }));          // enum
+    const auto sprite_schema = read_json(schema_dir / "sprite.schema.json");
+    const auto sprite = read_json(source / "packs/examples/small-rooms/sprites/tide_clock.json");
+    EXPECT_TRUE(refused(sprite_schema, sprite, [](json& d) { d["tags"]["bad name"] = {{"from", 0}, {"to", 0}}; }));
+    EXPECT_TRUE(refused(sprite_schema, sprite, [](json& d) { d["frames"][0]["ticks"] = 7001; }));        // maximum
+    EXPECT_TRUE(refused(sprite_schema, sprite, [](json& d) { d["hit"] = "corners"; }));
+    const auto saving_schema = read_json(schema_dir / "saving.schema.json");
+    EXPECT_TRUE(refused(saving_schema, read_json(source / "packs/examples/small-rooms/rules/saving.json"),
+                        [](json& d) { d["checkpoints"].push_back("chart"); }));                       // uniqueItems
 }

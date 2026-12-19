@@ -1,6 +1,7 @@
-// The example packs, packs/examples/small-trade and small-flight: small games that a new author copies, the
-// first of files and one short script that runs its lamp wheel (a room), the second of files and one script that
-// flies and fights. Each passes the pack tool's
+// The example packs, packs/examples/small-trade, small-flight and small-rooms: small games that a new author copies,
+// the first of files and one short script that runs its lamp wheel (a room), the second of files and one script that
+// flies and fights, the third the sprite and room layer in one place (its rooms played through their screens in
+// room_example_test.cpp). Each passes the pack tool's
 // check and its provenance check, every screen the game can be asked for is made, and each recording in its
 // recordings/ ends on the screen its first line names. (small-trade's ending is made too; small-flight's fight
 // and the way the check judges what a flying pack must give are tried at the end.)
@@ -32,6 +33,7 @@ using namespace starspeed::tools::pack;
 const fs::path source = STARSPEED_SOURCE_DIR;
 const fs::path example = source / "packs/examples/small-trade";
 const fs::path flight = source / "packs/examples/small-flight";
+const fs::path rooms = source / "packs/examples/small-rooms";
 
 std::string text_of(const fs::path& file) {
     std::ifstream in(file, std::ios::binary);
@@ -628,6 +630,78 @@ TEST(example_flight_pack, the_radars_five_colours_are_entries_the_palette_keeps_
     for (const int entry : {2, 9, 10, 13, 15}) {
         const auto rgb = png.substr(at + 4 + 3 * static_cast<std::size_t>(entry), 3);
         EXPECT_NE(rgb, std::string(3, '\0')) << "entry " << entry << " is black";
+    }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// small-rooms: the sprite and room layer in one place, files and one script.
+
+TEST(example_rooms_pack, the_pack_passes_the_check_and_every_file_is_in_the_ledger) {
+    ASSERT_TRUE(fs::is_regular_file(rooms / "game.toml")) << rooms;
+    const auto found = check_pack(rooms);
+    EXPECT_TRUE(found.empty()) << all_of(found);
+    const auto provenance = check_provenance(rooms, rooms / "ASSETS.toml");
+    EXPECT_TRUE(provenance.empty()) << all_of(provenance);
+}
+
+TEST(example_rooms_pack, the_walk_makes_every_screen_and_both_rooms) {
+    std::string said;
+    EXPECT_EQ(launch(rooms, "--walk", said), 0) << said;
+    EXPECT_NE(said.find(" made, 0 not made"), std::string::npos) << said;
+    EXPECT_NE(said.find("walk: system_view (Hollin): made"), std::string::npos) << said;
+    EXPECT_NE(said.find("walk: talk (species 2"), std::string::npos) << said;
+    EXPECT_NE(said.find("walk: room (chandlery): made"), std::string::npos) << said;
+    EXPECT_NE(said.find("walk: room (workshop): made"), std::string::npos) << said;
+}
+
+TEST(example_rooms_pack, the_pack_has_a_recording_for_each_room_and_each_ends_on_the_screen_its_first_line_names) {
+    const auto recordings = recordings_of(rooms);
+    std::vector<std::string> screens;
+    for (const auto& recording : recordings) {
+        const auto want = expected_screen(recording);
+        ASSERT_FALSE(want.empty()) << recording << " has no '# expect-screen: <name>' line";
+        screens.push_back(want);
+        std::string said;
+        EXPECT_EQ(launch(rooms, "--replay " + quoted(recording), said), 0) << recording << "\n" << said;
+        EXPECT_NE(said.find(", screen " + want + ","), std::string::npos)
+            << recording << " should end on " << want << "\n" << said;
+    }
+    for (const std::string want : {"room.chandlery", "room.workshop"})
+        EXPECT_NE(std::ranges::find(screens, want), screens.end()) << "no recording ends on " << want;
+    EXPECT_TRUE(fs::is_regular_file(rooms / "recordings/save.input"));
+}
+
+TEST(example_rooms_pack, a_game_that_says_where_it_may_be_saved_and_cannot_show_the_dialog_is_told_so) {
+    // (Without layouts/window_pages.json and with no cockpit the save and load dialog cannot be drawn: the keys
+    // would do nothing, and the game would say nothing of it. The Settings line goes too, which the menus refuse
+    // first.)
+    const auto pack = copy_of(rooms, "rooms_no_window_pages");
+    fs::remove(pack / "layouts/window_pages.json");
+    auto menus = text_of(pack / "menus.json");
+    const std::string settings = "        {\"label\": \"Settings\", \"action\": \"settings\"},\n";
+    ASSERT_NE(menus.find(settings), std::string::npos);
+    menus.erase(menus.find(settings), settings.size());
+    write(pack / "menus.json", menus);
+    const auto found = check_pack(pack);
+    EXPECT_TRUE(has_problem(found, "rules/saving.json", "(file)", "cannot show the save and load dialog"))
+        << all_of(found);
+    EXPECT_EQ(found.size(), 1u) << all_of(found);
+    // Given back, the game is good again.
+    fs::copy_file(rooms / "layouts/window_pages.json", pack / "layouts/window_pages.json");
+    EXPECT_TRUE(check_pack(pack).empty());
+}
+
+TEST(example_rooms_pack, each_room_is_entered_alone_by_its_entries_and_drawn) {
+    for (const auto& [room, entry] : std::vector<std::pair<std::string, std::string>>{
+             {"chandlery", "street"}, {"chandlery", "workshop"}, {"workshop", "shop"}}) {
+        const fs::path shot = starspeed::test_files::temp_root() / "example_pack" / (room + "_" + entry + ".png");
+        fs::create_directories(shot.parent_path());
+        fs::remove(shot);
+        std::string said;
+        EXPECT_EQ(launch(rooms, "--room " + room + " --entry " + entry + " --shot " + quoted(shot), said), 0)
+            << said;
+        EXPECT_TRUE(fs::is_regular_file(shot)) << said;
+        EXPECT_NE(said.find("room " + room + ": in the room"), std::string::npos) << said;
     }
 }
 

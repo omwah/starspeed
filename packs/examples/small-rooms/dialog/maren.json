@@ -1,0 +1,26 @@
+{
+  "bin": "words/maren.json",
+  "start": [
+    {"when": [{"var": "mod.small-rooms.wound", "op": ">=", "value": 1},
+              {"var": "room.chandlery.thanked", "op": "==", "value": 0}], "state": "thanks"},
+    {"when": [{"var": "species.3.met", "op": "==", "value": 0}], "state": "first"},
+    {"state": "hub"}
+  ],
+  "states": {
+    "first": {"node": 0, "continue": "hub", "actions": ["room_state:face:captain:e"]},
+    "thanks": {"node": 3, "continue": "hub", "actions": ["room_state:thanked=1", "room_state:state:maren:nod"]},
+    "hub": {
+      "node": 1,
+      "remember": true,
+      "list": [
+        {"text": 0, "target": "$end", "actions": ["room_state:trade=1"]},
+        {"text": 1, "when": [{"var": "mod.small-rooms.key", "op": "==", "value": 0}], "target": "workshop",
+         "actions": ["room_state:asked=1"]},
+        {"text": 2, "when": [{"var": "mod.small-rooms.wound", "op": ">=", "value": 1}], "target": "$end",
+         "actions": ["room_state:state:clock:chime"]}
+      ],
+      "choices": [{"target": "$end"}]
+    },
+    "workshop": {"node": 2, "continue": "$previous", "actions": ["room_state:walk:captain:curtain"]}
+  }
+}

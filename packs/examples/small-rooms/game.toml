@@ -1,0 +1,26 @@
+# Small Rooms: a short evening at a harbour chandlery, made of files and one script (no module of its own).
+# Start it with `starspeed --data packs/examples/small-rooms`; README.md says what each file is for and where each
+# part of the sprite and room layer is shown.
+id = "small-rooms"
+name = "Small Rooms"
+api = 1
+# Rooms came with pack format 4, actors that walk in them with format 5, and entries, exits, saving in a room,
+# a talk's room_state: and the trade page over a room with format 6.
+format = 6
+# The chart (a new game opens it, at Hollin), the trade page and the talks. No travel: there is nowhere else to go.
+subsystems = ["chart", "trade", "talks"]
+# The script: the two rooms (rooms/chandlery.json and rooms/workshop.json) and how the harbour-master's talk leads
+# into the first.
+script = "scripts/rooms.lua"
+
+[program]
+conversations = "conversations"
+
+# The picture is 1280 by 720 in true colour; every screen and both rooms are laid out in 640 by 360 units, drawn
+# two pixels to a unit.
+[display]
+width = 1280
+height = 720
+truecolour = true
+soft_text = true
+smooth = true

@@ -1,0 +1,18 @@
+{
+  "format": 1,
+  "sheet": "fire.png",
+  "frames": [
+    {"cut": [0, 0, 48, 32], "origin": [24, 31], "ticks": 8},
+    {"cut": [48, 0, 48, 32], "origin": [24, 31], "ticks": 8},
+    {"cut": [96, 0, 48, 32], "origin": [24, 31], "ticks": 8},
+    {"cut": [144, 0, 48, 32], "origin": [24, 31], "ticks": 6},
+    {"cut": [192, 0, 48, 32], "origin": [24, 31], "ticks": 6},
+    {"cut": [240, 0, 48, 32], "origin": [24, 31], "ticks": 6}
+  ],
+  "tags": {
+    "low": {"from": 0, "to": 2},
+    "high": {"from": 3, "to": 5}
+  },
+  "points": {},
+  "hit": "box"
+}

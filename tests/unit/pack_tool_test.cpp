@@ -379,7 +379,8 @@ TEST(pack_tool, glyphs_are_named_by_their_code_when_they_are_the_space_or_past_t
 
 TEST(pack_tool, the_example_packs_and_the_long_ebb_pack_have_no_glyph_cut) {
     for (const char* dir :
-         {"packs/examples/small-trade", "packs/examples/small-flight", "games/long_ebb"}) {
+         {"packs/examples/small-trade", "packs/examples/small-flight", "packs/examples/small-rooms",
+          "games/long_ebb"}) {
         auto found = check_pack(source / dir);
         // (Long Ebb's tools' and tests' own tables lie where no run reads them: the folder
         // judgement warns of them.)

@@ -1,0 +1,4 @@
+{"species": {
+  "harbourfolk": {"sells": {"fuel": 2, "tar": 4}, "buys": {"letters": 9, "oil": 6}},
+  "chandlers": {"sells": {"rope": 3, "tar": 4, "oil": 5, "canvas": 7, "fuel": 2}, "buys": {"letters": 8, "rope": 2}}
+}}

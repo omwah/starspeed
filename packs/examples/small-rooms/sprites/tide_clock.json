@@ -1,0 +1,32 @@
+{
+  "format": 1,
+  "sheet": "tide_clock.png",
+  "frames": [
+    {"cut": [0, 0, 52, 132], "origin": [26, 130], "ticks": 70},
+    {"cut": [52, 0, 52, 132], "origin": [26, 130], "ticks": 9},
+    {"cut": [104, 0, 52, 132], "origin": [26, 130], "ticks": 9},
+    {"cut": [156, 0, 52, 132], "origin": [26, 130], "ticks": 9},
+    {"cut": [208, 0, 52, 132], "origin": [26, 130], "ticks": 9},
+    {"cut": [260, 0, 52, 132], "origin": [26, 130], "ticks": 6},
+    {"cut": [312, 0, 52, 132], "origin": [26, 130], "ticks": 6},
+    {"cut": [364, 0, 52, 132], "origin": [26, 130], "ticks": 6},
+    {"cut": [416, 0, 52, 132], "origin": [26, 130], "ticks": 6},
+    {"cut": [468, 0, 52, 132], "origin": [26, 130], "ticks": 6},
+    {"cut": [520, 0, 52, 132], "origin": [26, 130], "ticks": 6},
+    {"cut": [572, 0, 52, 132], "origin": [26, 130], "ticks": 6},
+    {"cut": [624, 0, 52, 132], "origin": [26, 130], "ticks": 6},
+    {"cut": [676, 0, 52, 132], "origin": [26, 130], "ticks": 12},
+    {"cut": [728, 0, 52, 132], "origin": [26, 130], "ticks": 10},
+    {"cut": [780, 0, 52, 132], "origin": [26, 130], "ticks": 12},
+    {"cut": [832, 0, 52, 132], "origin": [26, 130], "ticks": 10}
+  ],
+  "tags": {
+    "stopped": {"from": 0, "to": 0},
+    "winding": {"from": 1, "to": 4, "repeat": 2},
+    "running": {"from": 5, "to": 12},
+    "chime": {"from": 13, "to": 16, "repeat": 3}
+  },
+  "events": {"chime": {"13": "chime"}},
+  "points": {"head": {"at": [26, 0]}},
+  "hit": "pixels"
+}

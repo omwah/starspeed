@@ -1,0 +1,480 @@
+# Every file of this pack, with what made it ("hand-written" for what no script made), its SHA-256 and its
+# licence. Written by tools/ledger.py; read by `starspeed-pack check packs/examples/small-rooms --provenance
+# packs/examples/small-rooms/ASSETS.toml`. Every picture, sprite and sound was drawn or made by the scripts
+# in tools/ for this pack; the font atlases are drawn from the DejaVu typefaces.
+
+[ledger]
+version = 1
+allowed = ["CC0-1.0", "Bitstream-Vera"]
+
+[[file]]
+path = "LICENSE"
+generator = "hand-written"
+sha256 = "c8fff52f89828029988ed8298c1c18321d19d815ed159ca702668bc2749ed74b"
+licence = "CC0-1.0"
+
+[[file]]
+path = "README.md"
+generator = "hand-written"
+sha256 = "fa2850674b1c85422d1432d82c9275fe408d9ffc3e273e31d06dab03a11c6b39"
+licence = "CC0-1.0"
+
+[[file]]
+path = "audio/chime.wav"
+generator = "tools/sounds.py"
+command = "python3 tools/sounds.py"
+sha256 = "6dba5bd47317d8cb29009ac2c35c3b9ff129343cf2e52f18a7c7391eaf347c5e"
+licence = "CC0-1.0"
+
+[[file]]
+path = "audio/confirm.wav"
+generator = "tools/sounds.py"
+command = "python3 tools/sounds.py"
+sha256 = "f2e751bfec5fbc9699a2d50914a504a1314c67e2003d7816138c2d192e7a1b1e"
+licence = "CC0-1.0"
+
+[[file]]
+path = "audio/deal.wav"
+generator = "tools/sounds.py"
+command = "python3 tools/sounds.py"
+sha256 = "08fadf400e78232c7788a59841d674c75c29a90899349fb4670e8c9ff672d76f"
+licence = "CC0-1.0"
+
+[[file]]
+path = "audio/door.wav"
+generator = "tools/sounds.py"
+command = "python3 tools/sounds.py"
+sha256 = "2b75ba5cec46cda9d08d1212a2829979e418a7d3169743587c1bff4f1a033ba5"
+licence = "CC0-1.0"
+
+[[file]]
+path = "audio/move.wav"
+generator = "tools/sounds.py"
+command = "python3 tools/sounds.py"
+sha256 = "6ef2991e317bfaa5d641355190e98c7608dcb96890e23fa397537b0b82012131"
+licence = "CC0-1.0"
+
+[[file]]
+path = "audio/shutter.wav"
+generator = "tools/sounds.py"
+command = "python3 tools/sounds.py"
+sha256 = "5ecd957a59dc9d5d8bd3f0fd94f70ec0655756fea8f34231c5f4adf5c972f0c1"
+licence = "CC0-1.0"
+
+[[file]]
+path = "audio/wind.wav"
+generator = "tools/sounds.py"
+command = "python3 tools/sounds.py"
+sha256 = "bb9c6ca71054b8bae30aa70e9fb92a0c67bb930b8c73aaf5e027e3524b8a14f7"
+licence = "CC0-1.0"
+
+[[file]]
+path = "clusters.json"
+generator = "hand-written"
+sha256 = "229f368acc32d9d3ccd6726f437eecbf2ce1d00fa3c98b4071e188c3dcaad701"
+licence = "CC0-1.0"
+
+[[file]]
+path = "clusters/1.json"
+generator = "hand-written"
+sha256 = "3181c2e6908e1cbde9033af7896192c81b9ac1a0d9d0138888c791e27c151b04"
+licence = "CC0-1.0"
+
+[[file]]
+path = "content/screen_words.json"
+generator = "hand-written"
+sha256 = "a8d8c4bd4cb9631ee3e9105eb54eb348e04c2e012039c37ae9cdc81a4ce7017c"
+licence = "CC0-1.0"
+
+[[file]]
+path = "content/starting_goods.json"
+generator = "hand-written"
+sha256 = "f46ef07b640c3667a86eaee8a746a7cf585cc813013a224815ddf7a2d521eeb6"
+licence = "CC0-1.0"
+
+[[file]]
+path = "cues.json"
+generator = "hand-written"
+sha256 = "37bfa3beab03879462931a519c127494059dd360a4a8c08f0c0aa20e12c27734"
+licence = "CC0-1.0"
+
+[[file]]
+path = "dialog/conversations.json"
+generator = "hand-written"
+sha256 = "ab8078dd34941e4bc351022200407c4eb1cb96730462a1128e34367583d382c6"
+licence = "CC0-1.0"
+
+[[file]]
+path = "dialog/harbour.json"
+generator = "hand-written"
+sha256 = "5f9194ffb5b26aab3d11596fab9a45c84cb801bf7b459052114e5c384ab43d41"
+licence = "CC0-1.0"
+
+[[file]]
+path = "dialog/maren.json"
+generator = "hand-written"
+sha256 = "e13532094e4a77bacfb8622f9f979db7b0b36a73b676a8787f8d8e379c3172f2"
+licence = "CC0-1.0"
+
+[[file]]
+path = "fonts/LICENSE-DejaVu.txt"
+generator = "hand-written"
+sha256 = "840dc2cb03b4cebb0b0991e78bdd69b229c7df729d35c3fe211c5dd11aad91ea"
+licence = "Bitstream-Vera"
+
+[[file]]
+path = "fonts/body.json"
+generator = "tools/fonts.py"
+command = "python3 tools/fonts.py"
+sha256 = "050802cb354f13ce8e24c315d86ea2e904dc20d9276fcac34b74613b876e6675"
+licence = "CC0-1.0"
+
+[[file]]
+path = "fonts/body_large.png"
+generator = "tools/fonts.py"
+command = "python3 tools/fonts.py"
+sha256 = "27e9411e2f05497a0614f7633e7465807a430bccde98a4720107aea4d4f9b639"
+licence = "Bitstream-Vera"
+
+[[file]]
+path = "fonts/body_small.png"
+generator = "tools/fonts.py"
+command = "python3 tools/fonts.py"
+sha256 = "4547adc3ba2246556f5562c304634e1fad2fef19a377f92eba3959a3a898250f"
+licence = "Bitstream-Vera"
+
+[[file]]
+path = "game.toml"
+generator = "hand-written"
+sha256 = "1446f0e5638501b7d4632abfe27d56b842ff94fe675fdd8011cefdb326b4840a"
+licence = "CC0-1.0"
+
+[[file]]
+path = "layouts/window_pages.json"
+generator = "hand-written"
+sha256 = "6e7674b9e0887af9033650dcd4f580863e2e1327807f51feb65ac8ba23f681a3"
+licence = "CC0-1.0"
+
+[[file]]
+path = "menus.json"
+generator = "hand-written"
+sha256 = "dae051a3b073116de76683738779289b6a8225f34b4dd1851e9d9982032fa455"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/chandlery.png"
+generator = "tools/backdrops.py"
+command = "python3 tools/backdrops.py"
+inputs = ["tools/palette.py", "tools/layout.py"]
+sha256 = "6f70dab88f0ba5c1a0fd9b56b32ca5ce9966bbd9452f58d5c1c900861d6e2a37"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/systems/hollin.png"
+generator = "tools/backdrops.py"
+command = "python3 tools/backdrops.py"
+inputs = ["tools/palette.py", "tools/layout.py"]
+sha256 = "b05ae0ea3ef85c3b265a8c6e0d8653ef4c9febaa49371e2a40243f4493206e94"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/title.png"
+generator = "tools/backdrops.py"
+command = "python3 tools/backdrops.py"
+inputs = ["tools/palette.py", "tools/layout.py"]
+sha256 = "3b28bb638763b7f28b72f2fcad91427f13391a1425a9c3570ab4c3bf39a66fb0"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/workshop.png"
+generator = "tools/backdrops.py"
+command = "python3 tools/backdrops.py"
+inputs = ["tools/palette.py", "tools/layout.py"]
+sha256 = "fe7e20a5fc05b076dec9d14d699c4e5779868f866f166d3f9374ef49b02afa9a"
+licence = "CC0-1.0"
+
+[[file]]
+path = "prices.json"
+generator = "hand-written"
+sha256 = "f1e8d629301886bd4ca30ad834821dcfd5e45a6fd66907eca4f2a466c2f873a3"
+licence = "CC0-1.0"
+
+[[file]]
+path = "recordings/chandlery.input"
+generator = "hand-written"
+sha256 = "a17486cf72a02deb9286ff0a7612ecbbfc1d35df0ba234f5fa8e84c438d223f4"
+licence = "CC0-1.0"
+
+[[file]]
+path = "recordings/clock.input"
+generator = "hand-written"
+sha256 = "6d145ccc72512b27ce4fba8dd733943bc766b691056b6e21dbcd57b8e52187ec"
+licence = "CC0-1.0"
+
+[[file]]
+path = "recordings/harbour.input"
+generator = "hand-written"
+sha256 = "9cdf179291240066a095165a3a6e883ac4daabc6435dfa22a6abbb3ae78f1252"
+licence = "CC0-1.0"
+
+[[file]]
+path = "recordings/save.input"
+generator = "hand-written"
+sha256 = "168ed3db630b6811dd95b80d557f527bdc89be15101a49bcb704c8290f9611b0"
+licence = "CC0-1.0"
+
+# the states of the tide clock and of Maren were written once by hand; each import keeps them
+[[file]]
+path = "rooms/chandlery.json"
+generator = "starspeed-pack room import"
+command = "starspeed-pack room import rooms/chandlery.tmj"
+inputs = ["rooms/chandlery.tmj"]
+sha256 = "1c5141b25159261f1b9e0d3f71a858811c91078638f69244d100556b89b7d55f"
+licence = "CC0-1.0"
+
+[[file]]
+path = "rooms/chandlery.tmj"
+generator = "tools/tiled_rooms.py"
+command = "python3 tools/tiled_rooms.py"
+inputs = ["tools/layout.py"]
+sha256 = "849d9782fc8fe80c7170ece906769cdacc591281a1d45a0f9c5dbac083e22091"
+licence = "CC0-1.0"
+
+# the states of the signal lantern and of the fire were written once by hand; each import keeps them
+[[file]]
+path = "rooms/workshop.json"
+generator = "starspeed-pack room import"
+command = "starspeed-pack room import rooms/workshop.tmj"
+inputs = ["rooms/workshop.tmj"]
+sha256 = "833619f402afb73e5f62b9d84a153592c4b32eedfcb9632d6deeaf57024eeee4"
+licence = "CC0-1.0"
+
+[[file]]
+path = "rooms/workshop.tmj"
+generator = "tools/tiled_rooms.py"
+command = "python3 tools/tiled_rooms.py"
+inputs = ["tools/layout.py"]
+sha256 = "e2479aa494257f6000e38d8f71badf0dfebc64b609c7a7363f3e5c44f8464b23"
+licence = "CC0-1.0"
+
+[[file]]
+path = "rules/items.json"
+generator = "hand-written"
+sha256 = "7d9696454f9637f1e723a8daca89840b11612ee8c93a131e505e4a0a669416b3"
+licence = "CC0-1.0"
+
+[[file]]
+path = "rules/numbers.json"
+generator = "hand-written"
+sha256 = "d0cad6a0c45ce636af3350750d1c68ed59b424e563e29c5ad8e571b80caf89a9"
+licence = "CC0-1.0"
+
+[[file]]
+path = "rules/saving.json"
+generator = "hand-written"
+sha256 = "d149552068916f2a64dd401f1fa17e93762984a19ede2d09ebe75f55fc4cfac3"
+licence = "CC0-1.0"
+
+[[file]]
+path = "scenes/2d/harbourmaster.json"
+generator = "hand-written"
+sha256 = "6dd4cb924e5512341e0681db7bdd5922cb58cd22e60f36e1fb431066a6fe0fa1"
+licence = "CC0-1.0"
+
+[[file]]
+path = "scenes/2d/maren.json"
+generator = "hand-written"
+sha256 = "0f2e45fbbd8f2f52836b7c9002affae98230dddccff33d575c2f811e8cae690e"
+licence = "CC0-1.0"
+
+[[file]]
+path = "scripts/rooms.lua"
+generator = "hand-written"
+sha256 = "7c4d2cd81a483f4c44f7064604e984af9e72798f91e8a74c5a87d61709ec67d0"
+licence = "CC0-1.0"
+
+[[file]]
+path = "species.json"
+generator = "hand-written"
+sha256 = "5b0d9242a6252947c07d3cb8f6571ba7a5a37cbf29865166b87fb24a4cbb4df6"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/captain.json"
+generator = "tools/figures.py"
+command = "python3 tools/figures.py"
+inputs = ["tools/palette.py"]
+sha256 = "04a44efbe61ab3eaf289418789905ed676732d54f9b4c9e44d1ba3a6ab68d0e4"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/captain.png"
+generator = "tools/figures.py"
+command = "python3 tools/figures.py"
+inputs = ["tools/palette.py"]
+sha256 = "b2993b8908f64a80a3e83e63a28bf932f230d4d65f848cced46e32479871eb33"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/fire.json"
+generator = "tools/props.py"
+command = "python3 tools/props.py"
+inputs = ["tools/palette.py"]
+sha256 = "b05866e0c14b50843f0c4a345bec7de024e5f840d1ca38e8a9253c3faf9e44d7"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/fire.png"
+generator = "tools/props.py"
+command = "python3 tools/props.py"
+inputs = ["tools/palette.py"]
+sha256 = "be867211386c4bcf16075a3f538503db5ca3df68e60dbf38452f3e1fcdc6d7e8"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/harbourmaster.ase"
+generator = "tools/figures.py"
+command = "python3 tools/figures.py"
+inputs = ["tools/palette.py"]
+sha256 = "4a2c1954cfc5f5b4708472658f84f7caa7e20401abb1a9b079e99bd4cc1ec5ef"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/key.json"
+generator = "tools/props.py"
+command = "python3 tools/props.py"
+inputs = ["tools/palette.py"]
+sha256 = "178415b1630866992ddc70ef36e8c979e8391ab05759a096c5446608123ceb52"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/key.png"
+generator = "tools/props.py"
+command = "python3 tools/props.py"
+inputs = ["tools/palette.py"]
+sha256 = "e773447c05828359f32f1fcc8344660277d7dc0731681b44cb27585129d65db0"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/lantern.ase"
+generator = "tools/props.py"
+command = "python3 tools/props.py"
+inputs = ["tools/palette.py"]
+sha256 = "647fe2540afdea292cf1200669729337a68e5c9be1430c2183c4c6c134e055af"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/maren.json"
+generator = "tools/figures.py"
+command = "python3 tools/figures.py"
+inputs = ["tools/palette.py"]
+sha256 = "13e227afeac1c32805e6619510a87d778e556438a0a7f5b36abf7f78070eada8"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/maren.png"
+generator = "tools/figures.py"
+command = "python3 tools/figures.py"
+inputs = ["tools/palette.py"]
+sha256 = "0c2014065d7d11bb64f17acbc3f102dd53a5be52904e5d86fbae18c622b3c791"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/tide_clock.json"
+generator = "tools/props.py"
+command = "python3 tools/props.py"
+inputs = ["tools/palette.py"]
+sha256 = "319b8bdf7e7ce531c6cf9b1afd02095769a9697f03ca527e63d65f0d7c43f4ee"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/tide_clock.png"
+generator = "tools/props.py"
+command = "python3 tools/props.py"
+inputs = ["tools/palette.py"]
+sha256 = "80fc60da2b502381c8283e556b6fd5054e98234ff175ed66c037fb2b6db14e82"
+licence = "CC0-1.0"
+
+[[file]]
+path = "tools/aseio.py"
+generator = "hand-written"
+sha256 = "8e3df51d40b0ac6b8a7520e188131b8a1cd6fce1c4d725b940931d832a78dd1d"
+licence = "CC0-1.0"
+
+[[file]]
+path = "tools/backdrops.py"
+generator = "hand-written"
+sha256 = "a3537138cd9e6e5cc8c10b9a4d61191ef6d8eb7a070020871b7d2643b61dacc0"
+licence = "CC0-1.0"
+
+[[file]]
+path = "tools/draw.py"
+generator = "hand-written"
+sha256 = "d074b16c972e024b3e3067c9ab59a1d1c6fec21899f8057aefef54bcf5f5d0c7"
+licence = "CC0-1.0"
+
+[[file]]
+path = "tools/figures.py"
+generator = "hand-written"
+sha256 = "5f116d63ab6c7512ede44fea21ab2def4e122df6034967d10419c95c56c393c5"
+licence = "CC0-1.0"
+
+[[file]]
+path = "tools/fonts.py"
+generator = "hand-written"
+sha256 = "38ca4b3d8761623b2ab2e8ab4606a02b8708bd9e40c4f34258de6c5bfd2d2967"
+licence = "CC0-1.0"
+
+[[file]]
+path = "tools/layout.py"
+generator = "hand-written"
+sha256 = "1da5e73e5fc6cffeb2ec33cc1a0fac07938fb59fa9873c6ee517a27af59b01bf"
+licence = "CC0-1.0"
+
+[[file]]
+path = "tools/ledger.py"
+generator = "hand-written"
+sha256 = "c6777eb1d9dad44f1179e8f2e57c1a6b4a39af12ecd30d62759a9bfb75f111dc"
+licence = "CC0-1.0"
+
+[[file]]
+path = "tools/palette.py"
+generator = "hand-written"
+sha256 = "9ce1c062decf8dd29006e3b610509f360d890bac652fcfb2f9d35d6ba6163c45"
+licence = "CC0-1.0"
+
+[[file]]
+path = "tools/pngio.py"
+generator = "hand-written"
+sha256 = "06ced44bb56cab9d8b916a1c803a82dfeb2b74782a65acd9ea0cd616230cf676"
+licence = "CC0-1.0"
+
+[[file]]
+path = "tools/props.py"
+generator = "hand-written"
+sha256 = "9db4ff844033c88e199e800942a88cd56241749199013455a8176a0fafa59e2d"
+licence = "CC0-1.0"
+
+[[file]]
+path = "tools/sounds.py"
+generator = "hand-written"
+sha256 = "74b19ef105e5e5527b8355ce1ba8e7a6e3827ac603657effa49ef0c58b4f9da6"
+licence = "CC0-1.0"
+
+[[file]]
+path = "tools/tiled_rooms.py"
+generator = "hand-written"
+sha256 = "312c7ba08e5d7cb042f3cffef6feb4cfa3467304639e6169028e2d84a6e5d998"
+licence = "CC0-1.0"
+
+[[file]]
+path = "words/harbour.json"
+generator = "hand-written"
+sha256 = "35d781097b5c7757cde1e225f436c735d8678598c30f3dd2db48e3e346d9e188"
+licence = "CC0-1.0"
+
+[[file]]
+path = "words/maren.json"
+generator = "hand-written"
+sha256 = "c605063ef6b9a6562f6c5038c92f185bd868ac7ef9d95a48e9c052c84d07b21b"
+licence = "CC0-1.0"

@@ -1,0 +1,65 @@
+starspeed-input 1
+# expect-screen: room.chandlery
+# Small Rooms: into the chandlery as harbour.input goes. A click on the curtain walks the captain to it, and its exit
+# goes on to the workshop by its entry "shop". A click on the brass key (a sprite, pointed at by its pixels) takes it
+# from the pegboard; Return skips the captain's words. A click on the signal lantern (an Aseprite sprite) puts up a
+# choice of its shutters: Up twice and Return take "Green.", and the lantern shows green. A click on the doorway goes
+# back to the chandlery by its entry "workshop"; a click on the tide clock winds it (its state "winding", twice round,
+# then "running") and it chimes (its frames fire "chime", which rings the bell). Return skips Maren's words; a click
+# on her shows her talk, which opens at its "thanks" state now (room_state:thanked=1 and room_state:state:maren:nod);
+# Return goes on, Down and Return take "Let the clock chime." (room_state:state:clock:chime).
+# The pointer is put in two steps, one tick apart, before a click; its places are in the pixels of the picture, 1280 by
+# 720: twice a place of the room.
+seed 3
+intro 0
+10 down key:return
+11 up key:return
+40 down key:return
+41 up key:return
+80 down key:return
+81 up key:return
+150 down key:return
+151 up key:return
+200 down key:return
+201 up key:return
+300 pointer 730 318
+301 pointer 732 320
+310 down mouse:left
+311 up mouse:left
+560 pointer 398 302
+561 pointer 400 304
+570 down mouse:left
+571 up mouse:left
+720 down key:return
+721 up key:return
+760 pointer 762 298
+761 pointer 764 300
+770 down mouse:left
+771 up mouse:left
+1000 down key:up
+1001 up key:up
+1010 down key:up
+1011 up key:up
+1020 down key:return
+1021 up key:return
+1060 pointer 126 318
+1061 pointer 128 320
+1070 down mouse:left
+1071 up mouse:left
+1300 pointer 582 298
+1301 pointer 584 300
+1310 down mouse:left
+1311 up mouse:left
+1620 down key:return
+1621 up key:return
+1660 pointer 1038 398
+1661 pointer 1040 400
+1670 down mouse:left
+1671 up mouse:left
+1900 down key:return
+1901 up key:return
+1960 down key:down
+1961 up key:down
+1980 down key:return
+1981 up key:return
+2100 end

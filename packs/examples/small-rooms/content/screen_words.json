@@ -1,0 +1,19 @@
+{
+  "file_dialog": ["Name:", "", "No such game.", "Not while a fleet is closing.", "Save game", "", "Load game", "",
+                  "That is not a saved game.", "", "The game could not be saved."],
+  "species_names": ["Harbourfolk", "Chandlers"],
+  "chart": {"labels": ["Fuel to cross: ", "Fuel aboard: ", "Uncharted", "Reading the chart", "Distance: "]},
+  "system_page": {
+    "owner": "Kept by: ",
+    "status": "Place: ",
+    "position": "Position: ",
+    "deposits": "Deposits:",
+    "nothing": "None",
+    "nobody": "Nobody",
+    "kinds": ["Home", "Colony", "Empty"],
+    "menu": ["Talk to the ", "Trade with the ", "Mine a deposit", "Fly", "Look at the ship", "Leave"],
+    "descriptions": [
+      "A harbour town of one quay, one lamp to a post and one chandlery, which is open late."
+    ]
+  }
+}

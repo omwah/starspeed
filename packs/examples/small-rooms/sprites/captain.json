@@ -1,0 +1,43 @@
+{
+  "format": 1,
+  "sheet": "captain.png",
+  "frames": [
+    {"cut": [0, 0, 40, 100], "origin": [20, 97], "ticks": 210},
+    {"cut": [40, 0, 40, 100], "origin": [20, 97], "ticks": 8},
+    {"cut": [80, 0, 40, 100], "origin": [20, 97], "ticks": 240},
+    {"cut": [120, 0, 40, 100], "origin": [20, 97], "ticks": 40},
+    {"cut": [160, 0, 40, 100], "origin": [20, 97], "ticks": 190},
+    {"cut": [200, 0, 40, 100], "origin": [20, 97], "ticks": 8},
+    {"cut": [240, 0, 40, 100], "origin": [20, 97], "ticks": 9},
+    {"cut": [280, 0, 40, 100], "origin": [20, 97], "ticks": 9},
+    {"cut": [320, 0, 40, 100], "origin": [20, 97], "ticks": 9},
+    {"cut": [360, 0, 40, 100], "origin": [20, 97], "ticks": 9},
+    {"cut": [400, 0, 40, 100], "origin": [20, 97], "ticks": 9},
+    {"cut": [440, 0, 40, 100], "origin": [20, 97], "ticks": 9},
+    {"cut": [480, 0, 40, 100], "origin": [20, 97], "ticks": 9},
+    {"cut": [520, 0, 40, 100], "origin": [20, 97], "ticks": 9},
+    {"cut": [560, 0, 40, 100], "origin": [20, 97], "ticks": 9},
+    {"cut": [600, 0, 40, 100], "origin": [20, 97], "ticks": 9},
+    {"cut": [640, 0, 40, 100], "origin": [20, 97], "ticks": 9},
+    {"cut": [680, 0, 40, 100], "origin": [20, 97], "ticks": 9},
+    {"cut": [720, 0, 40, 100], "origin": [20, 97], "ticks": 7},
+    {"cut": [760, 0, 40, 100], "origin": [20, 97], "ticks": 6},
+    {"cut": [800, 0, 40, 100], "origin": [20, 97], "ticks": 12},
+    {"cut": [840, 0, 40, 100], "origin": [20, 97], "ticks": 12},
+    {"cut": [880, 0, 40, 100], "origin": [20, 97], "ticks": 7},
+    {"cut": [920, 0, 40, 100], "origin": [20, 97], "ticks": 6}
+  ],
+  "tags": {
+    "stand_s": {"from": 0, "to": 1},
+    "stand_n": {"from": 2, "to": 3},
+    "stand_e": {"from": 4, "to": 5, "mirror_as": "stand_w"},
+    "walk_s": {"from": 6, "to": 9},
+    "walk_n": {"from": 10, "to": 13},
+    "walk_e": {"from": 14, "to": 17, "mirror_as": "walk_w"},
+    "talk_s": {"from": 18, "to": 19},
+    "talk_n": {"from": 20, "to": 21},
+    "talk_e": {"from": 22, "to": 23, "mirror_as": "talk_w"}
+  },
+  "points": {"head": {"at": [20, 0]}},
+  "hit": "pixels"
+}

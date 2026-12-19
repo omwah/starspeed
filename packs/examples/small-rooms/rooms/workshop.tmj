@@ -1,0 +1,580 @@
+{
+ "compressionlevel": -1,
+ "height": 45,
+ "infinite": false,
+ "layers": [
+  {
+   "id": 1,
+   "image": "../pictures/workshop.png",
+   "imageheight": 360,
+   "imagewidth": 640,
+   "name": "backdrop",
+   "opacity": 1,
+   "repeatx": false,
+   "repeaty": false,
+   "type": "imagelayer",
+   "visible": true,
+   "x": 0,
+   "y": 0
+  },
+  {
+   "draworder": "topdown",
+   "id": 2,
+   "name": "objects",
+   "objects": [
+    {
+     "height": 156,
+     "id": 2,
+     "name": "doorway",
+     "properties": [
+      {
+       "name": "name",
+       "type": "string",
+       "value": "The way back to the shop"
+      },
+      {
+       "name": "exit",
+       "type": "string",
+       "value": "chandlery:workshop"
+      },
+      {
+       "name": "walk_to",
+       "type": "object",
+       "value": 1
+      },
+      {
+       "name": "facing",
+       "type": "string",
+       "value": "w"
+      }
+     ],
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "width": 72,
+     "x": 28,
+     "y": 88
+    },
+    {
+     "height": 104,
+     "id": 4,
+     "name": "pegboard",
+     "properties": [
+      {
+       "name": "name",
+       "type": "string",
+       "value": "The pegboard of tools"
+      },
+      {
+       "name": "walk_to",
+       "type": "object",
+       "value": 3
+      },
+      {
+       "name": "facing",
+       "type": "string",
+       "value": "n"
+      }
+     ],
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "width": 120,
+     "x": 136,
+     "y": 64
+    },
+    {
+     "height": 0,
+     "id": 6,
+     "name": "key",
+     "point": true,
+     "properties": [
+      {
+       "name": "name",
+       "type": "string",
+       "value": "A brass key"
+      },
+      {
+       "name": "sprite",
+       "type": "string",
+       "value": "key"
+      },
+      {
+       "name": "walk_to",
+       "type": "object",
+       "value": 5
+      },
+      {
+       "name": "facing",
+       "type": "string",
+       "value": "n"
+      }
+     ],
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "width": 0,
+     "x": 200,
+     "y": 134
+    },
+    {
+     "height": 0,
+     "id": 8,
+     "name": "lantern",
+     "point": true,
+     "properties": [
+      {
+       "name": "name",
+       "type": "string",
+       "value": "The signal lantern"
+      },
+      {
+       "name": "sprite",
+       "type": "string",
+       "value": "lantern"
+      },
+      {
+       "name": "walk_to",
+       "type": "object",
+       "value": 7
+      },
+      {
+       "name": "facing",
+       "type": "string",
+       "value": "n"
+      }
+     ],
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "width": 0,
+     "x": 382,
+     "y": 232
+    },
+    {
+     "height": 140,
+     "id": 10,
+     "name": "stove",
+     "properties": [
+      {
+       "name": "name",
+       "type": "string",
+       "value": "The stove"
+      },
+      {
+       "name": "walk_to",
+       "type": "object",
+       "value": 9
+      },
+      {
+       "name": "facing",
+       "type": "string",
+       "value": "n"
+      }
+     ],
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "width": 104,
+     "x": 498,
+     "y": 104
+    },
+    {
+     "height": 0,
+     "id": 11,
+     "name": "fire",
+     "point": true,
+     "properties": [
+      {
+       "name": "sprite",
+       "type": "string",
+       "value": "fire"
+      }
+     ],
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "width": 0,
+     "x": 550,
+     "y": 214
+    },
+    {
+     "height": 78,
+     "id": 13,
+     "name": "bench",
+     "properties": [
+      {
+       "name": "name",
+       "type": "string",
+       "value": "The workbench"
+      },
+      {
+       "name": "walk_to",
+       "type": "object",
+       "value": 12
+      },
+      {
+       "name": "facing",
+       "type": "string",
+       "value": "n"
+      }
+     ],
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "width": 232,
+     "x": 214,
+     "y": 268
+    },
+    {
+     "height": 40,
+     "id": 14,
+     "name": "high_window",
+     "properties": [
+      {
+       "name": "name",
+       "type": "string",
+       "value": "The high window"
+      }
+     ],
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "width": 64,
+     "x": 286,
+     "y": 40
+    }
+   ],
+   "opacity": 1,
+   "type": "objectgroup",
+   "visible": true,
+   "x": 0,
+   "y": 0
+  },
+  {
+   "draworder": "topdown",
+   "id": 3,
+   "name": "marks",
+   "objects": [
+    {
+     "height": 0,
+     "id": 1,
+     "name": "doorway_stand",
+     "point": true,
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "width": 0,
+     "x": 66,
+     "y": 268
+    },
+    {
+     "height": 0,
+     "id": 3,
+     "name": "pegboard_stand",
+     "point": true,
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "width": 0,
+     "x": 180,
+     "y": 270
+    },
+    {
+     "height": 0,
+     "id": 5,
+     "name": "key_stand",
+     "point": true,
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "width": 0,
+     "x": 200,
+     "y": 270
+    },
+    {
+     "height": 0,
+     "id": 7,
+     "name": "lantern_stand",
+     "point": true,
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "width": 0,
+     "x": 382,
+     "y": 276
+    },
+    {
+     "height": 0,
+     "id": 9,
+     "name": "stove_stand",
+     "point": true,
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "width": 0,
+     "x": 548,
+     "y": 280
+    },
+    {
+     "height": 0,
+     "id": 12,
+     "name": "bench_stand",
+     "point": true,
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "width": 0,
+     "x": 330,
+     "y": 350
+    }
+   ],
+   "opacity": 1,
+   "type": "objectgroup",
+   "visible": true,
+   "x": 0,
+   "y": 0
+  },
+  {
+   "draworder": "topdown",
+   "id": 4,
+   "name": "entries",
+   "objects": [
+    {
+     "height": 0,
+     "id": 15,
+     "name": "shop",
+     "point": true,
+     "properties": [
+      {
+       "name": "facing",
+       "type": "string",
+       "value": "e"
+      }
+     ],
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "width": 0,
+     "x": 70,
+     "y": 274
+    }
+   ],
+   "opacity": 1,
+   "type": "objectgroup",
+   "visible": true,
+   "x": 0,
+   "y": 0
+  },
+  {
+   "draworder": "topdown",
+   "id": 5,
+   "name": "walkable",
+   "objects": [
+    {
+     "height": 0,
+     "id": 16,
+     "name": "floor",
+     "polygon": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 612,
+       "y": 0
+      },
+      {
+       "x": 622,
+       "y": 96
+      },
+      {
+       "x": -10,
+       "y": 96
+      }
+     ],
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "width": 0,
+     "x": 14,
+     "y": 258
+    },
+    {
+     "height": 0,
+     "id": 17,
+     "name": "bench_foot",
+     "polygon": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 216,
+       "y": 0
+      },
+      {
+       "x": 216,
+       "y": 20
+      },
+      {
+       "x": 0,
+       "y": 20
+      }
+     ],
+     "rotation": 0,
+     "type": "hole",
+     "visible": true,
+     "width": 0,
+     "x": 222,
+     "y": 326
+    }
+   ],
+   "opacity": 1,
+   "type": "objectgroup",
+   "visible": true,
+   "x": 0,
+   "y": 0
+  },
+  {
+   "draworder": "topdown",
+   "id": 6,
+   "name": "walk_behinds",
+   "objects": [
+    {
+     "height": 32,
+     "id": 18,
+     "name": "bench_top",
+     "properties": [
+      {
+       "name": "baseline",
+       "type": "int",
+       "value": 346
+      }
+     ],
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "width": 236,
+     "x": 212,
+     "y": 268
+    },
+    {
+     "height": 46,
+     "id": 19,
+     "name": "left_trestle",
+     "properties": [
+      {
+       "name": "baseline",
+       "type": "int",
+       "value": 346
+      }
+     ],
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "width": 26,
+     "x": 224,
+     "y": 300
+    },
+    {
+     "height": 46,
+     "id": 20,
+     "name": "right_trestle",
+     "properties": [
+      {
+       "name": "baseline",
+       "type": "int",
+       "value": 346
+      }
+     ],
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "width": 26,
+     "x": 410,
+     "y": 300
+    }
+   ],
+   "opacity": 1,
+   "type": "objectgroup",
+   "visible": true,
+   "x": 0,
+   "y": 0
+  },
+  {
+   "draworder": "topdown",
+   "id": 7,
+   "name": "actors",
+   "objects": [
+    {
+     "height": 0,
+     "id": 21,
+     "name": "captain",
+     "point": true,
+     "properties": [
+      {
+       "name": "costume",
+       "type": "string",
+       "value": "captain"
+      },
+      {
+       "name": "facing",
+       "type": "string",
+       "value": "e"
+      },
+      {
+       "name": "speed",
+       "type": "int",
+       "value": 110
+      },
+      {
+       "name": "player",
+       "type": "bool",
+       "value": true
+      }
+     ],
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "width": 0,
+     "x": 70,
+     "y": 274
+    }
+   ],
+   "opacity": 1,
+   "type": "objectgroup",
+   "visible": true,
+   "x": 0,
+   "y": 0
+  }
+ ],
+ "nextlayerid": 8,
+ "nextobjectid": 22,
+ "orientation": "orthogonal",
+ "properties": [
+  {
+   "name": "scale_far",
+   "type": "string",
+   "value": "258, 86"
+  },
+  {
+   "name": "scale_near",
+   "type": "string",
+   "value": "354, 108"
+  },
+  {
+   "name": "seed",
+   "type": "int",
+   "value": 9
+  }
+ ],
+ "renderorder": "right-down",
+ "tiledversion": "1.10.2",
+ "tileheight": 8,
+ "tilesets": [],
+ "tilewidth": 8,
+ "type": "map",
+ "version": "1.10",
+ "width": 80
+}

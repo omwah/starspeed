@@ -352,7 +352,8 @@ TEST(JsonKinds, EveryFileOfTheReposPacksAndModsIsWhereItIsRead) {
                                        "games/long_ebb/content/ships.json",
                                        "games/long_ebb/content/stations.json"};
     std::vector<fs::path> trees = {"games/long_ebb", "packs/examples/small-trade",
-                                   "packs/examples/small-flight", "tests/fixtures/own_data_pack",
+                                   "packs/examples/small-flight", "packs/examples/small-rooms",
+                                   "tests/fixtures/own_data_pack",
                                    "tests/fixtures/pack"};
     for (const auto& e : fs::directory_iterator(source / "mods/examples"))
         if (e.is_directory())

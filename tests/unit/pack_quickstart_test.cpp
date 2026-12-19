@@ -106,7 +106,7 @@ TEST(PackQuickstart, EveryCodeInTheExamplesRecordingsIsInTheControls) {
     // What the page tells a reader to copy is the example's recordings: their codes must be real too.
     const std::string controls = text_of(source / "docs/controls.md");
     int checked = 0;
-    for (const char* pack : {"packs/examples/small-trade", "packs/examples/small-flight"}) {
+    for (const char* pack : {"packs/examples/small-trade", "packs/examples/small-flight", "packs/examples/small-rooms"}) {
         for (const auto& entry : fs::directory_iterator(source / pack / "recordings")) {
             for (const auto& line : lines_of(text_of(entry.path()))) {
                 const auto at = line.find(" key:");

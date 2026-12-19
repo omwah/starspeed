@@ -1,0 +1,11 @@
+{
+  "cues": {
+    "effect.ui.move": {"priority": 1, "volume": 0.4, "sources": [{"recording": "audio/move.wav"}]},
+    "effect.ui.confirm": {"priority": 2, "volume": 0.6, "sources": [{"recording": "audio/confirm.wav"}]},
+    "effect.trade.deal": {"priority": 3, "volume": 0.7, "sources": [{"recording": "audio/deal.wav"}]},
+    "effect.room.chime": {"priority": 3, "volume": 0.7, "sources": [{"recording": "audio/chime.wav"}]},
+    "effect.room.wind": {"priority": 2, "volume": 0.6, "sources": [{"recording": "audio/wind.wav"}]},
+    "effect.room.shutter": {"priority": 2, "volume": 0.6, "sources": [{"recording": "audio/shutter.wav"}]},
+    "effect.room.door": {"priority": 2, "volume": 0.6, "sources": [{"recording": "audio/door.wav"}]}
+  }
+}

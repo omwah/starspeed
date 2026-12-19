@@ -36,6 +36,7 @@ target_sources(starspeed_unit_tests PRIVATE unit/sprite_test.cpp) # sprites: the
 target_sources(starspeed_unit_tests PRIVATE unit/room_test.cpp) # rooms: the set file, the room as it is played, and the example's lamp wheel through its screens
 target_sources(starspeed_unit_tests PRIVATE unit/room_walk_test.cpp) # walking in rooms: walkable areas and the shortest way (with a fuzz), actors, the set file's walking, the captain of small-trade's lamp wheel room
 target_sources(starspeed_unit_tests PRIVATE unit/room_exits_test.cpp) # rooms entered by entries and left by exits, saved in and loaded back into, the trade page over a room, room_state:, the Settings' Rooms keys
+target_sources(starspeed_unit_tests PRIVATE unit/room_example_test.cpp) # the example pack small-rooms played by its recordings through its real screens: every part of the sprite and room layer, a save and a load
 target_sources(starspeed_unit_tests PRIVATE unit/room_speech_test.cpp) # speech in rooms: words over who says them, the choice strip, a talk shown in a room or as a menu
 target_sources(starspeed_unit_tests PRIVATE unit/sprite_ase_test.cpp) # sprites drawn in Aseprite: the reader against the same sprite as JSON, refusals, files cut short or spoilt, the import's text
 target_sources(starspeed_unit_tests PRIVATE unit/wide_turned_box_test.cpp) # hit boxes turned about their own middle
@@ -257,6 +258,12 @@ gtest_discover_tests(starspeed_room_import_tests)
 # small-trade's Tiled map of its store room is what the script that writes it writes (needs python3).
 if(UNIX)
   add_test(NAME small_trade_tiled_rooms_are_as_written COMMAND ${CMAKE_COMMAND} -E env PYTHONDONTWRITEBYTECODE=1 python3 -I ${PROJECT_SOURCE_DIR}/packs/examples/small-trade/tools/tiled_rooms.py --check)
+endif()
+
+# small-rooms' Tiled maps of its two rooms and its ledger are what the scripts that write them write (needs python3).
+if(UNIX)
+  add_test(NAME small_rooms_tiled_rooms_are_as_written COMMAND ${CMAKE_COMMAND} -E env PYTHONDONTWRITEBYTECODE=1 python3 -I ${PROJECT_SOURCE_DIR}/packs/examples/small-rooms/tools/tiled_rooms.py --check)
+  add_test(NAME small_rooms_ledger_is_as_written COMMAND ${CMAKE_COMMAND} -E env PYTHONDONTWRITEBYTECODE=1 python3 -I ${PROJECT_SOURCE_DIR}/packs/examples/small-rooms/tools/ledger.py --check)
 endif()
 
 # The MT-32 render tool (its arguments and files; a render only where the player's own ROMs are named).

@@ -1,0 +1,46 @@
+{
+  "format": 3,
+  "space": [640, 360],
+  "backdrop": "chandlery",
+  "seed": 5,
+  "objects": [
+    {"id": "front_door", "name": "The door to the quay", "area": {"box": [24, 70, 76, 166]},
+     "walk_to": [62, 264], "facing": "n", "exit": "leave"},
+    {"id": "window", "name": "The window on the harbour", "area": {"box": [124, 56, 134, 112]},
+     "walk_to": [190, 262], "facing": "n"},
+    {"id": "clock", "name": "The tide clock", "sprite": "tide_clock", "at": [292, 194],
+     "walk_to": [292, 262], "facing": "n",
+     "states": {"chime": {"next": "running", "tag": "chime"}, "running": {"tag": "running"}, "stopped": {"tag": "stopped"}, "winding": {"next": "running", "tag": "winding"}},
+     "state": "stopped"},
+    {"id": "curtain", "name": "The way to the workshop", "area": {"box": [330, 82, 72, 154]},
+     "walk_to": [366, 262], "facing": "n", "exit": {"room": "workshop", "entry": "shop"}},
+    {"id": "barrels", "name": "Barrels of pine tar", "area": {"box": [204, 244, 46, 36]},
+     "walk_to": [228, 338], "facing": "n"},
+    {"id": "bell", "name": "The counter bell", "area": {"box": [436, 182, 22, 16]},
+     "walk_to": [448, 292], "facing": "n"},
+    {"id": "bottle", "name": "A ship in a bottle", "area": {"box": [556, 112, 50, 22]},
+     "walk_to": [580, 292], "facing": "n"},
+    {"id": "maren", "name": "Maren, the chandler", "sprite": "maren", "at": [520, 236],
+     "walk_to": [504, 292], "facing": "n",
+     "states": {"idle": {"tag": "idle"}, "nod": {"next": "idle", "tag": "nod"}, "shelf": {"tag": "shelf"}},
+     "state": "idle"}
+  ],
+  "entries": [
+    {"id": "street", "at": [62, 272], "facing": "s"},
+    {"id": "workshop", "at": [366, 268], "facing": "s"}
+  ],
+  "walkable": [
+    {"outline": [[14, 252], [414, 252], [418, 270], [630, 270], [636, 354], [4, 354]],
+     "holes": [[[180, 298], [274, 298], [274, 324], [180, 324]]]}
+  ],
+  "walk_behinds": [
+    {"poly": [[414, 190], [640, 190], [640, 262], [414, 262]], "baseline": 262},
+    {"poly": [[182, 280], [204, 280], [204, 244], [250, 244], [250, 280], [272, 280], [272, 326], [182, 326]],
+     "baseline": 322}
+  ],
+  "scale": {"far": [252, 84], "near": [354, 108]},
+  "actors": [
+    {"id": "captain", "costume": "captain", "at": [62, 272], "facing": "s", "speed": 110,
+     "player": true}
+  ]
+}

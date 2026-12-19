@@ -1,0 +1,50 @@
+{
+  "speaker": "Maren",
+  "species": 3,
+  "face": 1,
+  "labels": [
+    "Show me your stock.",
+    "Where would the key be?",
+    "Let the clock chime.",
+    "Leave",
+    "Go on"
+  ],
+  "nodes": [
+    {
+      "name": "first",
+      "prose": [
+        "Mind the barrels. You'll be Tamsin's",
+        "courier. My tide clock's stopped dead",
+        "and I've lost its winding key somewhere",
+        "in the workshop. I can't leave the till."
+      ],
+      "right": ["Go on"]
+    },
+    {
+      "name": "hub",
+      "prose": [
+        "Rope, tar, lamp oil, sailcloth. What can",
+        "I do for you?"
+      ],
+      "right": ["Leave"]
+    },
+    {
+      "name": "workshop",
+      "prose": [
+        "Through the curtain. Look on the",
+        "pegboard by the door; I hang everything",
+        "there and then forget I have."
+      ],
+      "right": ["Go on"]
+    },
+    {
+      "name": "thanks",
+      "prose": [
+        "There, hear her? Going again, and the",
+        "quay with her. Thank you, courier. Ask",
+        "and she'll chime for you any time."
+      ],
+      "right": ["Go on"]
+    }
+  ]
+}

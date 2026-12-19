@@ -127,6 +127,7 @@ public:
             check_game_files();
             check_cues();
             check_front_end();
+            check_save_dialog();
             check_layout_names();
             check_screens();
             check_trade_buttons();
@@ -1076,6 +1077,20 @@ private:
             }
             check_sequence(path, *sequence);
         }
+    }
+
+    /// A game that names where it may be saved (rules/saving.json) opens the save and load dialog
+    /// with Alt and G, Alt and L: a window page, which is drawn in the cockpit or as
+    /// layouts/window_pages.json lays it out. Without either the keys do nothing at all, and the
+    /// game says nothing of it.
+    void check_save_dialog() {
+        if (!whole_ || !has("rules/saving.json") || gp::content_draws_window_pages(content()))
+            return;
+        add("rules/saving.json", "(file)",
+            "the game says where it may be saved, but cannot show the save and load dialog (it is "
+            "drawn in the cockpit, which its content does not have, or as "
+            "layouts/window_pages.json lays it out): the save and load keys would do nothing; give "
+            "layouts/window_pages.json");
     }
 
     /// What reading the front end as the game starts it finds (names of pages, sequences and

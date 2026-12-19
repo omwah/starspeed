@@ -1,0 +1,20 @@
+{
+  "bin": "words/harbour.json",
+  "start": [
+    {"when": [{"var": "species.2.met", "op": "==", "value": 0}], "state": "first"},
+    {"state": "hub"}
+  ],
+  "states": {
+    "first": {"node": 0, "continue": "hub"},
+    "hub": {
+      "node": 1,
+      "remember": true,
+      "list": [
+        {"text": 0, "target": "$end", "effects": [{"var": "mod.small-rooms.go_in", "set": 1}]},
+        {"text": 1, "target": "clock"}
+      ],
+      "choices": [{"target": "$end"}]
+    },
+    "clock": {"node": 2, "continue": "$previous"}
+  }
+}

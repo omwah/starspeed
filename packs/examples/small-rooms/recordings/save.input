@@ -1,0 +1,68 @@
+starspeed-input 1
+# expect-screen: room.workshop
+# Small Rooms: into the workshop as clock.input goes, and the key taken. Alt+G opens the save dialog over the room
+# (rules/saving.json names a room inside the page of a system): "rooms" and Return save the game in the room. Alt+L
+# opens the load dialog: "rooms" and Return load it. The game resumes at the page of Hollin with the workshop over it
+# as it stood (the key gone from its peg, the captain where he stood), and a click on the signal lantern puts up its
+# choice of shutters, the script's handlers given again (the room's function ran again, r.loaded() true).
+# The pointer is put in two steps, one tick apart, before a click; its places are in the pixels of the picture, 1280 by
+# 720: twice a place of the room.
+seed 3
+intro 0
+10 down key:return
+11 up key:return
+40 down key:return
+41 up key:return
+80 down key:return
+81 up key:return
+150 down key:return
+151 up key:return
+200 down key:return
+201 up key:return
+300 pointer 730 318
+301 pointer 732 320
+310 down mouse:left
+311 up mouse:left
+560 pointer 398 302
+561 pointer 400 304
+570 down mouse:left
+571 up mouse:left
+720 down key:return
+721 up key:return
+800 down key:left_alt
+801 down key:g
+802 up key:g
+803 up key:left_alt
+820 down key:r
+821 up key:r
+822 down key:o
+823 up key:o
+824 down key:o
+825 up key:o
+826 down key:m
+827 up key:m
+828 down key:s
+829 up key:s
+840 down key:return
+841 up key:return
+900 down key:left_alt
+901 down key:l
+902 up key:l
+903 up key:left_alt
+920 down key:r
+921 up key:r
+922 down key:o
+923 up key:o
+924 down key:o
+925 up key:o
+926 down key:m
+927 up key:m
+928 down key:s
+929 up key:s
+940 down key:return
+941 up key:return
+1000 pointer 762 298
+1001 pointer 764 300
+1010 down mouse:left
+1011 up mouse:left
+1200 end
