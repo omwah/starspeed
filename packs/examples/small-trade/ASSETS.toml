@@ -20,7 +20,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "README.md"
 generator = "hand-written"
-sha256 = "3b70680735079cb85f7c1ee217421eec75d083c5007e4ef26a5ea4fa7e005f52"
+sha256 = "b85ef6253d82d16d428e52c8002c41e7e4844faa28935756ce6535a17d39e5dd"
 licence = "CC0-1.0"
 
 [[file]]
@@ -385,7 +385,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "recordings/wheel.input"
 generator = "hand-written"
-sha256 = "a5f43bf291f78874d446d21e81ab65895b605374861b950988af78a3312491e0"
+sha256 = "87c7337eb5401c947409285628821588b993490937008dfd9fcac1aea012ed51"
 licence = "CC0-1.0"
 
 [[file]]
@@ -482,7 +482,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "scripts/wheel.lua"
 generator = "hand-written"
-sha256 = "1272766b6f7f0cf12fd8a026a259c250916a778e31d159ed29ec0aaaafad938e"
+sha256 = "b7dd316dd5e70f2ab06990ea5cbf12b049fc78858b3897abd6076a83f97493fa"
 licence = "CC0-1.0"
 
 [[file]]

@@ -90,10 +90,8 @@ screen::~screen() {
         assets_.script->drop();
         stop_voices(sound_);
     }
-    // (A talk shown in it goes with it, telling that it has gone.)
-    if (talk_)
-        for (auto& told : std::exchange(talk_tells_.closed, {}))
-            told();
+    // (A talk shown in it goes with it, telling nothing: as a screen that goes with its game,
+    // what it would tell may be gone already.)
 }
 
 void screen::end_talk() {
