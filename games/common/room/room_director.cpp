@@ -801,15 +801,26 @@ core::result<std::int64_t> director::walk(int index, int x, int y, bool waited) 
     if (paths_tick_ != tick_) {
         paths_tick_ = tick_;
         paths_found_ = 0;
+        paths_work_ = 0;
     }
     if (paths_found_ >= walk_ceilings::paths)
         return core::fail(core::errc::invalid,
                           "more than " + std::to_string(walk_ceilings::paths) +
                               " walks asked for in one tick (a technical ceiling)");
     ++paths_found_;
+    // (The work of all the ways found in a tick is counted together, and held to its ceiling.)
+    walk_work work;
+    work.spent = paths_work_;
+    work.most = setup_.walk_work;
+    auto way = walks_->find({o.record.x, o.record.y}, {x, y}, work);
+    paths_work_ = work.spent;
+    if (way.given_up)
+        return core::fail(core::errc::invalid,
+                          "the ways asked for in this tick would take more than " +
+                              std::to_string(setup_.walk_work) +
+                              " edge tests to find (a technical ceiling)");
     if (o.walk != 0)
         end_walk(index, walk_end::stopped);
-    auto way = walks_->find({o.record.x, o.record.y}, {x, y});
     const std::int64_t id = next_walk_++;
     if (waited)
         waited_walks_.insert(id);
@@ -892,9 +903,17 @@ void director::walk_on() {
                                             o.eight, o.faces);
                 }
             } else {
-                // (Along the line to the point, cut toward zero: the same on every machine.)
-                o.fx += dx * budget / length;
-                o.fy += dy * budget / length;
+                // (Along the line to the point, cut toward zero: the same on every machine. Where
+                // both ways cut to nothing, a step of a 256th along the longer way, so that every
+                // walk comes to its end.)
+                std::int64_t sx = dx * budget / length, sy = dy * budget / length;
+                if (sx == 0 && sy == 0) {
+                    const bool across = (dx < 0 ? -dx : dx) >= (dy < 0 ? -dy : dy);
+                    sx = across ? (dx > 0 ? 1 : -1) : 0;
+                    sy = across ? 0 : (dy > 0 ? 1 : -1);
+                }
+                o.fx += sx;
+                o.fy += sy;
                 budget = 0;
             }
         }

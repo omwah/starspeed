@@ -429,9 +429,11 @@ bool read_walking(const json& doc, sequence::json_reader& in, room_set& out) {
                 return false;
             if (const auto holes = one.find("holes"); holes != one.end()) {
                 if (!holes->is_array() ||
-                    holes->size() > static_cast<std::size_t>(walk_ceilings::corners / 3))
-                    return in.fail(where, "'holes' must be a list of holes, each a list of "
-                                          "corners");
+                    holes->size() > static_cast<std::size_t>(walk_ceilings::holes))
+                    return in.fail(where, "'holes' must be a list of at most " +
+                                              std::to_string(walk_ceilings::holes) +
+                                              " holes, each a list of corners (a technical "
+                                              "ceiling)");
                 for (std::size_t h = 0; h < holes->size(); ++h) {
                     area.holes.emplace_back();
                     if (!r.corners((*holes)[h], area.holes.back(),

@@ -228,6 +228,20 @@ TEST(pack_room_check, a_rooms_walking_is_judged_its_costumes_its_actors_and_its_
                              "cannot be reached from where the player's actor 'captain' stands");
     ASSERT_NE(apart, nullptr) << all_of(found);
     EXPECT_TRUE(apart->warning);
+    // From outside every area, the player's actor is walked from the nearest one, as the game
+    // walks it: the window's walk_to, in the other area, is still out of its reach.
+    change(set, R"("at": [404, 312], "facing": "w")", R"("at": [404, 200], "facing": "w")");
+    found = check_pack(pack);
+    const auto* from_out = told(found, "rooms/lamp_wheel.json", "objects[3] (window).walk_to",
+                                "cannot be reached from where the player's actor 'captain' stands");
+    ASSERT_NE(from_out, nullptr) << all_of(found);
+    // (And one it can reach is not reported.)
+    change(set, R"("walk_to": [700, 330])", R"("walk_to": [537, 294])");
+    found = check_pack(pack);
+    EXPECT_EQ(told(found, "rooms/lamp_wheel.json", "objects[3] (window).walk_to", "reached"),
+              nullptr)
+        << all_of(found);
+    change(set, R"("at": [404, 200], "facing": "w")", R"("at": [404, 312], "facing": "w")");
     // A walk_to in a room with no player's actor: acted on where it is.
     change(set, R"("player": true)", R"("player": false)");
     found = check_pack(pack);

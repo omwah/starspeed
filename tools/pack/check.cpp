@@ -3232,14 +3232,14 @@ private:
                 continue;
             const rm::walk_point to{o.walk_to->first, o.walk_to->second};
             const auto& p = set.actors[static_cast<std::size_t>(player)];
-            const int area = walks->area_of({p.x, p.y});
             if (walks->area_of(to) < 0) {
                 add_warning(file, place,
                             "is outside every walkable area: the player's actor walks to the "
                             "nearest point it can reach");
                 continue;
             }
-            if (area >= 0 && !walks->find({p.x, p.y}, to).reaches)
+            // (As the game walks it: from outside every area, first to the nearest one.)
+            if (!walks->find({p.x, p.y}, to).reaches)
                 add_warning(file, place,
                             "cannot be reached from where the player's actor '" + p.id +
                                 "' stands (another walkable area, or holes in the way): it walks "

@@ -424,10 +424,17 @@ void screen::drop_pending() {
     pending_act_ = -1;
 }
 
+int screen::walking_player() const {
+    // (A hidden player's actor is walked by no click.)
+    const auto& d = *assets_.room;
+    const int player = d.player();
+    return player >= 0 && d.walks() && d.at(player).record.shown ? player : -1;
+}
+
 void screen::walk_player(int x, int y) {
     auto& d = *assets_.room;
-    const int player = d.player();
-    if (player < 0 || !d.walks())
+    const int player = walking_player();
+    if (player < 0)
         return;
     // (Past the ceiling of walks in a tick, the click goes nowhere.)
     if (d.walk(player, x, y, false))
@@ -438,19 +445,21 @@ void screen::act(int index) {
     auto& d = *assets_.room;
     if (index < 0 || index >= d.count() || !d.pointable(index))
         return;
-    const int player = d.player();
+    const int player = walking_player();
     const auto& to = d.at(index).record.walk_to;
-    if (player >= 0 && to && d.walks()) {
+    if (player >= 0 && to) {
+        // (A walk refused, past a ceiling of walks in a tick, does nothing: neither the walk
+        // nor the act.)
         auto walk = d.walk(player, to->first, to->second, true);
-        if (walk) {
-            drop_pending();
-            pending_act_ = index;
-            pending_walk_ = *walk;
-            // (Where it stands there already, it is acted on at once.)
-            if (!d.walk_up(*walk))
-                arrive();
+        if (!walk)
             return;
-        }
+        drop_pending();
+        pending_act_ = index;
+        pending_walk_ = *walk;
+        // (Where it stands there already, it is acted on at once.)
+        if (!d.walk_up(*walk))
+            arrive();
+        return;
     }
     act_now(index);
 }

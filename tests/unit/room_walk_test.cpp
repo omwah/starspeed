@@ -16,6 +16,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <gtest/gtest.h>
@@ -180,13 +181,134 @@ TEST(walkable, holes_must_lie_inside_their_outline_and_the_corners_are_held_to_t
     EXPECT_NE(refused({{{{0, 0}, {10, 10}, {10, 0}, {0, 20}}, {}}})
                   .find("walkable[0].outline: has edges that cross"),
               std::string::npos);
-    // (A hole touching its outline is inside it.)
-    EXPECT_EQ(refused({{square, {{{0, 40}, {20, 50}, {0, 60}}}}}), "");
+    // A hole touching its outline, at a corner or along an edge, or touching or overlapping
+    // another hole, is refused: holes stand apart.
+    EXPECT_NE(refused({{square, {{{0, 40}, {20, 50}, {0, 60}}}}})
+                  .find("walkable[0].holes[0]: is not inside the area's outline, apart from it"),
+              std::string::npos);
+    EXPECT_NE(refused({{square, {{{0, 50}, {20, 40}, {20, 60}}}}}).find("apart from it"),
+              std::string::npos);
+    EXPECT_NE(refused({{square,
+                        {{{10, 10}, {40, 10}, {40, 40}, {10, 40}},
+                         {{30, 30}, {60, 30}, {60, 60}, {30, 60}}}}})
+                  .find("walkable[0].holes[1]: overlaps or touches walkable[0].holes[0]"),
+              std::string::npos);
+    EXPECT_NE(
+        refused(
+            {{square, {{{10, 10}, {40, 10}, {40, 40}, {10, 40}}, {{40, 20}, {60, 20}, {60, 30}}}}})
+            .find("overlaps or touches"),
+        std::string::npos)
+        << "a corner on the other's edge";
+    EXPECT_NE(
+        refused(
+            {{square, {{{10, 10}, {80, 10}, {80, 80}, {10, 80}}, {{30, 30}, {40, 30}, {40, 40}}}}})
+            .find("overlaps or touches"),
+        std::string::npos)
+        << "one inside the other";
+    EXPECT_EQ(
+        refused(
+            {{square, {{{10, 10}, {40, 10}, {40, 40}, {10, 40}}, {{41, 20}, {60, 20}, {60, 30}}}}}),
+        "");
+    // (The holes of an area are held to their ceiling, 85.)
+    std::vector<room::walk_area> crowded(1);
+    crowded[0].outline = {{0, 0}, {10000, 0}, {10000, 100}, {0, 100}};
+    for (int i = 0; i < room::walk_ceilings::holes + 1; ++i)
+        crowded[0].holes.push_back({{10 + i * 20, 10}, {20 + i * 20, 10}, {15 + i * 20, 20}});
+    EXPECT_NE(refused(crowded).find("walkable[0]: more than 85 holes (a technical ceiling)"),
+              std::string::npos);
     std::vector<walk_point> many;
     for (int i = 0; i < room::walk_ceilings::corners + 1; ++i)
         many.emplace_back(i, i % 2 == 0 ? 0 : 1);
     many.emplace_back(room::walk_ceilings::corners, 50);
     EXPECT_NE(refused({{many, {}}}).find("more than 256 corners all told"), std::string::npos);
+}
+
+TEST(walkable, the_work_of_finding_ways_is_counted_and_held_to_its_ceilings) {
+    // Small triangle holes whose bases lie on one line: which corners see which would take more
+    // than its ceiling, so the file is refused, naming it.
+    room::walk_area line;
+    line.outline = {{0, 0}, {100000, 0}, {100000, 1000}, {0, 1000}};
+    for (int i = 0; i < 60; ++i)
+        line.holes.push_back({{100 + i * 1500, 500}, {800 + i * 1500, 500}, {450 + i * 1500, 300}});
+    const auto refused = room::walk_map::make({line});
+    ASSERT_FALSE(refused);
+    EXPECT_NE(refused.error().message.find(
+                  "walkable[0]: finding which of its corners see which would take more than "
+                  "16000000 edge tests (a technical ceiling)"),
+              std::string::npos)
+        << refused.error().message;
+    // Fewer of them are taken, and the count is the same each time.
+    line.holes.resize(30);
+    const auto made = room::walk_map::make({line});
+    ASSERT_TRUE(made) << made.error().message;
+    EXPECT_LE(made->build_spent(), room::walk_ceilings::build_work);
+    EXPECT_EQ(room::walk_map::make({line})->build_spent(), made->build_spent());
+    // A way is given up past the work it may take; the work counted is the same each time.
+    room::walk_work all;
+    const auto way = made->find({50, 900}, {44000, 100}, all);
+    EXPECT_FALSE(way.given_up);
+    EXPECT_GT(all.spent, 100u);
+    room::walk_work again;
+    EXPECT_EQ(made->find({50, 900}, {44000, 100}, again).points, way.points);
+    EXPECT_EQ(again.spent, all.spent);
+    room::walk_work little;
+    little.most = all.spent / 2;
+    const auto short_of = made->find({50, 900}, {44000, 100}, little);
+    EXPECT_TRUE(short_of.given_up);
+    EXPECT_TRUE(short_of.points.empty());
+}
+
+TEST(walkable, a_place_outside_is_taken_as_the_nearest_whole_point_in_the_area) {
+    // (Random floors, thin slivers and holes among them, each place outside held to the nearest
+    // whole point in the area asked of every point one by one; of points as near, the higher
+    // up, then the further left.)
+    std::mt19937 random(11);
+    const auto pick = [&](int low, int high) {
+        return std::uniform_int_distribution<int>(low, high)(random);
+    };
+    int asked = 0;
+    for (int round = 0; round < 600; ++round) {
+        room::walk_area a;
+        for (int i = pick(3, 12); i > 0; --i)
+            a.outline.emplace_back(pick(-40, 40), pick(-40, 40));
+        if (round % 2 == 0)
+            a.holes.push_back({{pick(-10, -2), pick(-10, -2)},
+                               {pick(2, 10), pick(-10, -2)},
+                               {pick(-4, 4), pick(2, 10)}});
+        auto m = room::walk_map::make({a});
+        if (!m) {
+            a.holes.clear();
+            m = room::walk_map::make({a});
+        }
+        if (!m)
+            continue;
+        for (int q = 0; q < 20; ++q) {
+            const walk_point p{pick(-80, 80), pick(-80, 80)};
+            if (m->inside(0, p))
+                continue;
+            ++asked;
+            std::optional<walk_point> best;
+            std::int64_t best_d = INT64_MAX;
+            for (int y = -41; y <= 41; ++y)
+                for (int x = -41; x <= 41; ++x) {
+                    if (!m->inside(0, {x, y}))
+                        continue;
+                    const std::int64_t d = std::int64_t{x - p.first} * (x - p.first) +
+                                           std::int64_t{y - p.second} * (y - p.second);
+                    if (d < best_d) {
+                        best_d = d;
+                        best = walk_point{x, y};
+                    }
+                }
+            ASSERT_TRUE(best);
+            const auto got = m->nearest_in(0, p);
+            ASSERT_EQ(got, *best) << "round " << round << " from " << p.first << ", " << p.second;
+        }
+    }
+    EXPECT_GT(asked, 1000);
+    // (A sliver thinner than a unit: its nearest whole point, not a far corner.)
+    const auto sliver = map_of({{{{20, 16}, {25, 115}, {24, 102}}, {}}});
+    EXPECT_EQ(sliver.nearest_in(0, {24, 52}), (walk_point{22, 56}));
 }
 
 TEST(walkable, random_and_hostile_polygons_never_crash_and_every_way_stays_in_its_area) {
@@ -558,6 +680,62 @@ TEST(room_actor, a_walk_is_stopped_by_another_by_stop_and_by_a_place_and_out_of_
     EXPECT_NE(none.error().message.find("no walkable areas"), std::string::npos);
 }
 
+TEST(room_actor, a_walk_of_a_256th_a_tick_ends_whatever_its_way) {
+    // (1 unit a second at 66 percent, and 3 at 10 percent: a step of one 256th a tick, which cut
+    // along both ways to nothing on a line not straight across or down.)
+    for (const auto& [speed, percent] : {std::pair{1, 66}, std::pair{3, 10}, std::pair{1, 1}}) {
+        auto d = walking_room(room::scale_line{0, percent, 120, percent});
+        const int cap = actor_in(*d, R"({"id": "c", "costume": "captain", "at": [10, 10],
+                                         "speed": )" +
+                                         std::to_string(speed) + "}");
+        EXPECT_EQ(d->scale_of(cap), percent);
+        for (const auto& [x, y] : {walk_point{20, 15}, walk_point{12, 13}, walk_point{5, 4},
+                                   walk_point{11, 10}, walk_point{10, 12}}) {
+            const auto from = d->at(cap).record;
+            ASSERT_TRUE(d->walk(cap, x, y, false));
+            // (At most a 256th of a unit each way a tick: no more ticks than 256ths across and
+            // down together.)
+            const std::int64_t most = 256 * (std::abs(x - from.x) + std::abs(y - from.y)) + 2;
+            std::int64_t ticks = 0;
+            while (d->moving(cap) && ticks <= most) {
+                d->step();
+                ++ticks;
+            }
+            ASSERT_FALSE(d->moving(cap)) << speed << " at " << percent << "% to " << x << ", " << y;
+            EXPECT_EQ(d->at(cap).record.x, x);
+            EXPECT_EQ(d->at(cap).record.y, y);
+        }
+    }
+}
+
+TEST(room_actor, the_work_of_the_ways_found_in_a_tick_is_held_to_its_ceiling) {
+    // (A room whose ceiling of work a tick is lowered: the walk past it is refused, naming it,
+    // the walk it was on going on; at the next tick the work is counted from nothing.)
+    room::room_setup s;
+    s.space = {200, 120};
+    s.walk_work = 400;
+    s.sprite = [c = costume(false)](const std::string&)
+        -> core::result<std::shared_ptr<const animation::sprite_sheet>> { return c; };
+    room::director d(std::move(s));
+    room::room_set set;
+    set.walks = std::make_shared<const room::walk_map>(square_with_hole());
+    ASSERT_TRUE(d.take_set(set));
+    const int cap = actor_in(d, R"({"id": "captain", "costume": "captain", "at": [10, 50]})");
+    ASSERT_TRUE(d.walk(cap, 10, 60, false)) << "a short straight walk";
+    std::optional<std::string> why;
+    for (int i = 0; i < 10 && !why; ++i)
+        if (auto walk = d.walk(cap, 90, 50, false); !walk)
+            why = walk.error().message;
+    ASSERT_TRUE(why);
+    EXPECT_NE(why->find("the ways asked for in this tick would take more than 400 edge tests to "
+                        "find (a technical ceiling)"),
+              std::string::npos)
+        << *why;
+    EXPECT_TRUE(d.moving(cap)) << "the walk it was on goes on";
+    d.step();
+    EXPECT_TRUE(d.walk(cap, 10, 60, false));
+}
+
 TEST(room_actor, walks_asked_for_in_a_tick_are_held_to_their_ceiling) {
     auto d = walking_room();
     const int cap = actor_in(*d, R"({"id": "captain", "costume": "captain", "at": [10, 10]})");
@@ -894,6 +1072,26 @@ TEST(room_walk_screen, the_keys_walk_the_captain_to_the_window_and_the_captain_t
     EXPECT_FALSE(room->blocked());
 }
 
+TEST(room_walk_screen, a_hidden_captain_walks_for_no_click_and_the_wheel_is_pulled_where_it_is) {
+    walk_run w("hidden", example, "walk.input", 300);
+    ASSERT_TRUE(w.walk);
+    auto* const room = w.room();
+    ASSERT_NE(room, nullptr);
+    auto& d = room->room();
+    const int cap = d.find("captain");
+    d.place(cap, 200, 330);
+    d.show(cap, false);
+    w.point(100, 340);
+    w.click();
+    EXPECT_FALSE(d.moving(cap)) << "a click on the floor walks no hidden actor";
+    w.point(325, 269);
+    w.click();
+    EXPECT_FALSE(d.moving(cap));
+    EXPECT_EQ(room->pending_act(), -1);
+    EXPECT_EQ(w.variable("mod.small-trade.wheel_pulls"), 1) << "pulled at once, where it stands";
+    EXPECT_EQ(d.at(cap).record.x, 200);
+}
+
 TEST(room_walk_screen, the_walk_plays_the_same_in_every_replay_and_draws_the_same_pictures) {
     std::vector<std::uint64_t> states;
     std::vector<std::vector<std::uint8_t>> pictures;
@@ -996,6 +1194,33 @@ fs::path script_copy(const std::string& name, const std::string& body) {
 }
 
 } // namespace
+
+TEST(room_walk_script, a_click_whose_walk_is_refused_does_nothing) {
+    // (A thread that asks for every walk a tick may have, each tick: the player's clicks then
+    // find no walk, and do nothing, neither walking nor acting.)
+    const auto pack = script_copy(
+        "refused", "local mate = r.actor({id = 'mate', costume = 'captain', at = {100, 330}})\n"
+                   "r.thread(function(r) while true do\n"
+                   "  for i = 1, 16 do mate:walk_to(100 + i, 330, {wait = false}) end\n"
+                   "  r.wait(1)\n"
+                   "end end)\n");
+    walk_run w("refused", pack, "walk.input", 300);
+    ASSERT_TRUE(w.walk);
+    auto* const room = w.room();
+    ASSERT_NE(room, nullptr) << w.failure;
+    auto& d = room->room();
+    const int cap = d.find("captain");
+    w.point(100, 340);
+    w.click();
+    EXPECT_FALSE(d.moving(cap));
+    w.point(325, 269);
+    w.click();
+    ASSERT_TRUE(w.walk->run_ticks(5));
+    EXPECT_FALSE(d.moving(cap));
+    EXPECT_EQ(room->pending_act(), -1);
+    EXPECT_EQ(w.variable("mod.small-trade.wheel_pulls"), 0) << "not acted on either";
+    EXPECT_EQ(w.walk->screen_name(), "room.lamp_wheel") << w.failure;
+}
 
 TEST(room_walk_script, a_script_makes_an_actor_walks_it_and_turns_it) {
     const auto pack = script_copy(

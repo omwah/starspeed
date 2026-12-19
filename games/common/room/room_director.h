@@ -132,6 +132,9 @@ struct room_setup {
     ui::boxes_layout boxes;
     /// Whether the game has a font of that name, for a box that names one (none: it has none).
     std::function<bool(std::string_view)> has_font;
+    /// The edge tests the ways found in one tick may take all together (the ceiling; a test may
+    /// ask for less).
+    std::uint64_t walk_work = walk_ceilings::tick_work;
 };
 
 class director {
@@ -199,8 +202,8 @@ public:
     /// Sends the actor at `index` walking to (`x`, `y`) by the shortest way in its walkable area
     /// (the walk it was on, if any, stopped): the walk's number, never given again in the room. A
     /// walk with nowhere to go ends at once. With `waited`, how it ends is kept for whoever asks
-    /// (`take_walk_end`). Why not: not an actor, no walkable areas, or past the ceiling of ways
-    /// found in a tick.
+    /// (`take_walk_end`). Why not (the walk it was on going on): not an actor, no walkable areas,
+    /// or past the ceilings of ways found in a tick and of their work.
     core::result<std::int64_t> walk(int index, int x, int y, bool waited);
     /// Stops the actor where it is (its walk ends, stopped).
     void stop(int index);
@@ -340,6 +343,7 @@ private:
     std::set<std::int64_t> waited_walks_;        ///< waited walks going on
     std::int64_t paths_tick_ = -1;               ///< the tick `paths_found_` counts in
     int paths_found_ = 0;
+    std::uint64_t paths_work_ = 0; ///< edge tests the ways found in that tick took
     /// Notes a name the object at `index`'s frame fired (past the ceiling: dropped, and a fault).
     void fire(int index, const std::string& name);
     /// Why not, where a tag played now would pass the ceiling of names in a tick.

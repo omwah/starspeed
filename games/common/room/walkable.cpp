@@ -89,15 +89,27 @@ place locate(const ring& r, i64 x2, i64 y2) {
     return in ? place::inside : place::outside;
 }
 
+/// Counts `n` edge tests to `work` (where one is kept): whether the work may go on.
+bool spend(walk_work* work, std::size_t n) {
+    if (!work)
+        return true;
+    work->spent += n;
+    return !work->over();
+}
+
 /// Whether the straight line from `a` to `b` stays where `keep` (a point in halves of a unit)
 /// says, crossing none of the edges of `rings`: split at every corner of theirs it passes through,
-/// the middle of each piece is asked.
+/// the middle of each piece is asked. False too where `work` runs past its most.
 template <typename keep_t>
-bool stays(const std::vector<const ring*>& rings, walk_point a, walk_point b, keep_t keep) {
-    for (const ring* r : rings)
+bool stays(const std::vector<const ring*>& rings, walk_point a, walk_point b, keep_t keep,
+           walk_work* work) {
+    for (const ring* r : rings) {
+        if (!spend(work, 2 * r->size()))
+            return false;
         for (std::size_t i = 0, j = r->size() - 1; i < r->size(); j = i++)
             if (cross_properly(a, b, (*r)[j], (*r)[i]))
                 return false;
+    }
     const i64 length2 = dot(a, b, b);
     std::vector<std::pair<i64, walk_point>> cuts;
     for (const ring* r : rings)
@@ -117,6 +129,27 @@ bool stays(const std::vector<const ring*>& rings, walk_point a, walk_point b, ke
         from = v;
     }
     return keep(static_cast<i64>(from.first) + b.first, static_cast<i64>(from.second) + b.second);
+}
+
+/// Whether an edge of `a` and one of `b` have a point in common.
+bool edges_meet(const ring& a, const ring& b) {
+    for (std::size_t i = 0, j = a.size() - 1; i < a.size(); j = i++)
+        for (std::size_t k = 0, l = b.size() - 1; k < b.size(); l = k++)
+            if (touch(a[j], a[i], b[l], b[k]))
+                return true;
+    return false;
+}
+
+/// Whether the closed polygons `a` and `b` have a point in common (an edge's, or one inside the
+/// other).
+bool meet(const ring& a, const ring& b) {
+    if (edges_meet(a, b))
+        return true;
+    const auto in = [](const ring& r, walk_point p) {
+        return locate(r, 2 * static_cast<i64>(p.first), 2 * static_cast<i64>(p.second)) !=
+               place::outside;
+    };
+    return in(a, b.front()) || in(b, a.front());
 }
 
 std::string corner_words(walk_point p) {
@@ -204,13 +237,19 @@ std::string polygon_fault(const std::vector<walk_point>& r) {
     return {};
 }
 
-core::result<walk_map> walk_map::make(std::vector<walk_area> areas) {
+core::result<walk_map> walk_map::make(std::vector<walk_area> areas, std::uint64_t most) {
     std::size_t corners = 0;
     for (const auto& a : areas) {
         corners += a.outline.size();
         for (const auto& h : a.holes)
             corners += h.size();
     }
+    for (std::size_t k = 0; k < areas.size(); ++k)
+        if (areas[k].holes.size() > static_cast<std::size_t>(walk_ceilings::holes))
+            return core::fail(core::errc::invalid, "walkable[" + std::to_string(k) +
+                                                       "]: more than " +
+                                                       std::to_string(walk_ceilings::holes) +
+                                                       " holes (a technical ceiling)");
     if (corners > static_cast<std::size_t>(walk_ceilings::corners))
         return core::fail(core::errc::invalid,
                           "walkable: the areas have more than " +
@@ -227,18 +266,30 @@ core::result<walk_map> walk_map::make(std::vector<walk_area> areas) {
             if (auto why = polygon_fault(a.holes[h]); !why.empty())
                 return core::fail(core::errc::invalid, hole + ": " + why);
             const auto& r = a.holes[h];
-            const std::vector<const ring*> outline{&a.outline};
-            for (std::size_t i = 0; i < r.size(); ++i)
-                if (!stays(outline, r[i], r[(i + 1) % r.size()], [&](i64 x2, i64 y2) {
-                        return locate(a.outline, x2, y2) != place::outside;
-                    }))
+            // (Inside its outline, touching it nowhere: its first corner inside, and no edge of
+            // its meeting one of the outline's.)
+            const bool apart = std::ranges::none_of(r, [&](walk_point p) {
+                return locate(a.outline, 2 * static_cast<i64>(p.first),
+                              2 * static_cast<i64>(p.second)) != place::inside;
+            });
+            if (!apart || edges_meet(r, a.outline))
+                return core::fail(core::errc::invalid,
+                                  hole + ": is not inside the area's outline, apart from it (a "
+                                         "hole touches neither its outline nor another hole: "
+                                         "where it would, draw the outline round it)");
+            for (std::size_t other = 0; other < h; ++other)
+                if (meet(r, a.holes[other]))
                     return core::fail(core::errc::invalid,
-                                      hole + ": is not inside the area's outline (its edge from " +
-                                          corner_words(r[i]) + " goes out of it)");
+                                      hole + ": overlaps or touches " + area + ".holes[" +
+                                          std::to_string(other) +
+                                          "] (holes are apart from each other: draw one hole "
+                                          "round both)");
         }
     }
     out.areas_ = std::move(areas);
     // Each area's corners a way may bend at, and which of them see which.
+    walk_work work;
+    work.most = most;
     for (std::size_t k = 0; k < out.areas_.size(); ++k) {
         const auto& a = out.areas_[k];
         graph g;
@@ -265,18 +316,32 @@ core::result<walk_map> walk_map::make(std::vector<walk_area> areas) {
         g.edges.resize(g.nodes.size());
         for (std::size_t i = 0; i < g.nodes.size(); ++i)
             for (std::size_t j = i + 1; j < g.nodes.size(); ++j)
-                if (out.sees(static_cast<int>(k), g.nodes[i], g.nodes[j])) {
+                if (out.sees(static_cast<int>(k), g.nodes[i], g.nodes[j], &work)) {
                     const i64 cost = sixteenths(g.nodes[i], g.nodes[j]);
                     g.edges[i].emplace_back(static_cast<int>(j), cost);
                     g.edges[j].emplace_back(static_cast<int>(i), cost);
                 }
+        if (work.over())
+            return core::fail(core::errc::invalid,
+                              "walkable[" + std::to_string(k) +
+                                  "]: finding which of its corners see which would take more "
+                                  "than " +
+                                  std::to_string(most) +
+                                  " edge tests (a technical ceiling): give it fewer corners, or "
+                                  "fewer of them on one straight line");
         out.graphs_.push_back(std::move(g));
     }
+    out.build_spent_ = work.spent;
     return out;
 }
 
-bool walk_map::inside_halves(int area, std::int64_t x2, std::int64_t y2) const {
+bool walk_map::inside_halves(int area, std::int64_t x2, std::int64_t y2, walk_work* work) const {
     const auto& a = areas_[static_cast<std::size_t>(area)];
+    std::size_t edges = a.outline.size();
+    for (const auto& h : a.holes)
+        edges += h.size();
+    if (!spend(work, edges))
+        return false;
     if (locate(a.outline, x2, y2) == place::outside)
         return false;
     return std::ranges::none_of(a.holes,
@@ -294,84 +359,104 @@ int walk_map::area_of(walk_point p) const {
     return -1;
 }
 
-bool walk_map::sees(int area, walk_point a, walk_point b) const {
+bool walk_map::sees(int area, walk_point a, walk_point b, walk_work* work) const {
     if (a == b)
-        return inside(area, a);
+        return inside_halves(area, 2 * static_cast<i64>(a.first), 2 * static_cast<i64>(a.second),
+                             work);
     const auto& ar = areas_[static_cast<std::size_t>(area)];
     std::vector<const ring*> rings{&ar.outline};
     for (const auto& h : ar.holes)
         rings.push_back(&h);
-    return stays(rings, a, b, [&](i64 x2, i64 y2) { return inside_halves(area, x2, y2); });
+    return stays(
+        rings, a, b, [&](i64 x2, i64 y2) { return inside_halves(area, x2, y2, work); }, work);
 }
 
-walk_point walk_map::nearest_in(int area, walk_point p) const {
+walk_point walk_map::nearest_in(int area, walk_point p, walk_work* work) const {
     if (inside(area, p))
         return p;
     const auto& ar = areas_[static_cast<std::size_t>(area)];
-    const auto squared = [&p](walk_point q) { return dot(p, q, q); };
-    walk_point best = ar.outline.front();
+    std::vector<const ring*> rings{&ar.outline};
+    for (const auto& h : ar.holes)
+        rings.push_back(&h);
+    std::size_t edges = 0;
+    i64 top = std::numeric_limits<i64>::max(), bottom = std::numeric_limits<i64>::min();
+    for (const ring* r : rings) {
+        edges += r->size();
+        for (const auto& q : *r)
+            top = std::min<i64>(top, q.second), bottom = std::max<i64>(bottom, q.second);
+    }
+    // The whole points of each row that are in the area: between the edges that cross it, by the
+    // even and odd count of all its rings together (the holes standing apart inside the
+    // outline), and on its edges. Rows are taken outward from the place's, until no nearer point
+    // can be found; of points as near, the higher up, then the further left.
+    std::optional<walk_point> best;
     i64 best_d = std::numeric_limits<i64>::max();
-    const auto edges = [&](const ring& r) {
-        for (std::size_t i = 0; i < r.size(); ++i) {
-            const auto& u = r[i];
-            const auto& v = r[(i + 1) % r.size()];
-            const i64 along = dot(u, v, p), length2 = dot(u, v, v);
-            walk_point q;
-            if (along <= 0) {
-                q = u;
-            } else if (along >= length2) {
-                q = v;
-            } else {
-                // (The foot of the perpendicular, each way rounded to the nearest whole unit.)
-                const i64 dx = static_cast<i64>(v.first) - u.first;
-                const i64 dy = static_cast<i64>(v.second) - u.second;
-                q = {static_cast<int>(u.first + floor_div(2 * dx * along + length2, 2 * length2)),
-                     static_cast<int>(u.second + floor_div(2 * dy * along + length2, 2 * length2))};
-            }
-            if (const i64 d = squared(q); d < best_d) {
-                best_d = d;
-                best = q;
-            }
+    const i64 px = p.first, py = p.second;
+    const auto offer = [&](i64 x, i64 y) {
+        const i64 d = (x - px) * (x - px) + (y - py) * (y - py);
+        if (!best || d < best_d ||
+            (d == best_d && (y < best->second || (y == best->second && x < best->first)))) {
+            best_d = d;
+            best = walk_point{static_cast<int>(x), static_cast<int>(y)};
         }
     };
-    edges(ar.outline);
-    for (const auto& h : ar.holes)
-        edges(h);
-    if (inside(area, best))
-        return best;
-    // (Rounded to whole units, the point may lie a little out of the area: the nearest whole point
-    // about it that is in, or else the nearest corner that is.)
-    std::optional<walk_point> found;
-    i64 found_d = std::numeric_limits<i64>::max();
-    for (int reach = 1; reach <= 2 && !found; ++reach)
-        for (int dy = -reach; dy <= reach; ++dy)
-            for (int dx = -reach; dx <= reach; ++dx) {
-                const walk_point q{best.first + dx, best.second + dy};
-                if (const i64 d = squared(q); d < found_d && inside(area, q)) {
-                    found_d = d;
-                    found = q;
-                }
-            }
-    if (found)
-        return *found;
-    const auto corners = [&](const ring& r) {
-        for (const auto& q : r)
-            if (const i64 d = squared(q); d < found_d && inside(area, q)) {
-                found_d = d;
-                found = q;
-            }
+    struct cut {
+        i64 num, den; // num / den across, den above 0
     };
-    corners(ar.outline);
-    for (const auto& h : ar.holes)
-        corners(h);
-    return found.value_or(ar.outline.front());
+    std::vector<cut> cuts;
+    const auto row = [&](i64 y) {
+        if (!spend(work, edges))
+            return;
+        cuts.clear();
+        for (const ring* r : rings)
+            for (std::size_t i = 0, j = r->size() - 1; i < r->size(); j = i++) {
+                const i64 ux = (*r)[j].first, uy = (*r)[j].second;
+                const i64 vx = (*r)[i].first, vy = (*r)[i].second;
+                if (uy == vy) {
+                    if (uy == y)
+                        offer(std::clamp(px, std::min(ux, vx), std::max(ux, vx)), y);
+                    continue;
+                }
+                if (y < std::min(uy, vy) || y > std::max(uy, vy))
+                    continue;
+                i64 num = ux * (vy - uy) + (y - uy) * (vx - ux), den = vy - uy;
+                if (den < 0)
+                    num = -num, den = -den;
+                if (num % den == 0)
+                    offer(num / den, y); // (on the edge)
+                if ((uy > y) != (vy > y))
+                    cuts.push_back({num, den});
+            }
+        std::ranges::sort(cuts,
+                          [](const cut& a, const cut& b) { return a.num * b.den < b.num * a.den; });
+        for (std::size_t k = 0; k + 1 < cuts.size(); k += 2) {
+            // (The whole points strictly between a cut and the next: inside.)
+            const i64 low = floor_div(cuts[k].num, cuts[k].den) + 1;
+            const i64 high = -floor_div(-cuts[k + 1].num, cuts[k + 1].den) - 1;
+            if (low <= high)
+                offer(std::clamp(px, low, high), y);
+        }
+    };
+    for (i64 dy = 0;; ++dy) {
+        if (best && dy * dy > best_d)
+            break;
+        if (py - dy < top && py + dy > bottom)
+            break; // (every row of the area taken)
+        if (work && work->over())
+            break;
+        if (py - dy >= top && py - dy <= bottom)
+            row(py - dy);
+        if (dy != 0 && py + dy >= top && py + dy <= bottom)
+            row(py + dy);
+    }
+    return best.value_or(ar.outline.front());
 }
 
-int walk_map::nearest_area(walk_point p) const {
+int walk_map::nearest_area(walk_point p, walk_work* work) const {
     int best = -1;
     i64 best_d = std::numeric_limits<i64>::max();
     for (std::size_t k = 0; k < areas_.size(); ++k) {
-        const auto q = nearest_in(static_cast<int>(k), p);
+        const auto q = nearest_in(static_cast<int>(k), p, work);
         if (const i64 d = dot(p, q, q); d < best_d) {
             best_d = d;
             best = static_cast<int>(k);
@@ -384,24 +469,34 @@ std::size_t walk_map::bends(int area) const {
     return graphs_[static_cast<std::size_t>(area)].nodes.size();
 }
 
-walk_path walk_map::find(walk_point from, walk_point to) const {
+walk_path walk_map::find(walk_point from, walk_point to, walk_work& work) const {
     walk_path out;
+    const auto given_up = [] {
+        walk_path none;
+        none.given_up = true;
+        return none;
+    };
     int area = area_of(from);
     walk_point start = from;
     if (area < 0) {
-        area = nearest_area(from);
+        area = nearest_area(from, &work);
         if (area < 0)
             return out;
-        start = nearest_in(area, from);
+        start = nearest_in(area, from, &work);
         out.points.push_back(start);
     }
-    const walk_point target = inside(area, to) ? to : nearest_in(area, to);
+    const walk_point target = inside(area, to) ? to : nearest_in(area, to, &work);
+    if (work.over())
+        return given_up();
     const bool exact = target == to;
     if (start == target) {
         out.reaches = exact;
         return out;
     }
-    if (sees(area, start, target)) {
+    const bool straight = sees(area, start, target, &work);
+    if (work.over())
+        return given_up();
+    if (straight) {
         out.points.push_back(target);
         out.reaches = exact;
         return out;
@@ -414,11 +509,19 @@ walk_path walk_map::find(walk_point from, walk_point to) const {
     const auto node = [&](std::size_t i) { return i < n ? g.nodes[i] : i == s ? start : target; };
     std::vector<i64> from_start(n, -1), to_target(n, -1);
     for (std::size_t i = 0; i < n; ++i) {
-        if (sees(area, start, g.nodes[i]))
+        if (sees(area, start, g.nodes[i], &work))
             from_start[i] = sixteenths(start, g.nodes[i]);
-        if (sees(area, g.nodes[i], target))
+        if (sees(area, g.nodes[i], target, &work))
             to_target[i] = sixteenths(g.nodes[i], target);
+        if (work.over())
+            return given_up();
     }
+    // (Settling the nodes looks at each of their edges once: counted as the work it is.)
+    std::size_t links = 0;
+    for (const auto& e : g.edges)
+        links += e.size();
+    if (!spend(&work, (n + 2) * (n + 2) + links))
+        return given_up();
     constexpr i64 far = std::numeric_limits<i64>::max();
     std::vector<i64> dist(n + 2, far);
     std::vector<int> back(n + 2, -1);

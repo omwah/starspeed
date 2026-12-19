@@ -15,7 +15,8 @@
 // In a room with a player's actor and walkable areas, a click on the floor (on nothing pointed
 // at) walks the actor there, and acting on an object that has a `walk_to` (by the pointer or the
 // keys) walks the actor there first and acts on it as the actor arrives (another click meanwhile
-// goes where it points instead). Actors are drawn at the room's scale for where they stand, and the
+// goes where it points instead; a hidden player's actor is walked by no click, and a click whose
+// walk is refused does nothing). Actors are drawn at the room's scale for where they stand, and the
 // backdrop's walk-behinds over what stands behind them.
 //
 // Words said in the room stand in boxes over the objects that say them (the speech-skip key, the
@@ -124,6 +125,8 @@ private:
     void act(int index);
     /// The object `index` is acted on: its `on_click` runs.
     void act_now(int index);
+    /// The player's actor that clicks walk: shown, in a room with walkable areas (-1: none).
+    int walking_player() const;
     /// The player's actor is sent to (`x`, `y`) of the room, where the room has one that walks.
     void walk_player(int x, int y);
     /// The walk to an object to act on has ended: it is acted on, unless the walk was stopped.
