@@ -136,6 +136,13 @@ refused when it starts, naming the file and the screen. Only the pack's own file
   special table of the offer that opened it, `texts` `table`) with an empty table; the engine room resumes with the
   ship as the room had it at the save. Leaving a page resumed this way goes on to the game as a loaded game at rest
   does (a talk first follows the game's flow, as it does anywhere).
+* `inside` may name `room` (pack format 6): the game may then be saved in a [room](rooms.md#saving-in-a-room) at
+  rest, and resumes at the checkpoint named (`chart`, `system_page`, `system_view` or `cockpit`, made at the system
+  the ship is at) with the room entered over it again as it stood: the `resume` holds `room`, the room's `name`, the
+  `args` it was entered with and its `state` (its tick, where its random numbers stand, the entry it was entered by,
+  and each object's state, whether it shows, its place, its name and an actor's facing), at most 1 MiB. `room` is no
+  checkpoint (naming it in `checkpoints` is refused), and a `resume` with a `room` that the game's file does not name
+  inside its checkpoint, or that is wrong in any key, refuses the load, naming the place.
 * A screen or a module saves with `campaign::save_from(screen, args, file)`. It refuses a screen that is neither a
   checkpoint nor inside one, naming it, and writes nothing. Otherwise the saved game holds a `resume` object (the
   checkpoint's name, and the `numbers`, `texts` and `system` the checkpoint is made with, a system by its place in

@@ -44,6 +44,7 @@ new` writes the key.
 | 3 | sprites (`sprites/`, JSON or Aseprite files, see [sprites](sprites.md)) and a talk's speaker that is one (a scene of `scenes/2d/` of kind `"sprite"`); a pack with either must say `format = 3`, or `starspeed-pack check` reports it: a starspeed from before sprites reads such a pack all the same and shows its talks without their speakers, saying nothing |
 | 4 | rooms (`rooms/`, and a script's `starspeed.room`, see [rooms](rooms.md)): a picture the player points into, whose objects a script runs; a pack with a set file in `rooms/` or a room its scripts register must say `format = 4`, or `starspeed-pack check` reports it: a starspeed from before rooms switches the game's script off at `starspeed.room`, and plays the game without the rooms (and without what else the script does), saying so only in its log. Speech, choices and talks in rooms (`r.say`, `r.choice`, `r.talk`, a room's `talks`, the event `room_choice`, the boxes `speech` and `strip`) came later under the same format: a starspeed from before them misreads no file; it switches the game's script off as it loads where its main chunk uses them (a room's `talks` in `starspeed.room`'s options, `on("room_choice", ...)`), saying so only in its log, and otherwise refuses the calls as they are made, which ends the room with an error in its log |
 | 5 | walking in rooms (a set file of `rooms/` of format 2: walkable areas, walk-behinds, a scale line and actors, and an object's `baseline`, `walk_to` and `facing`, see [rooms](rooms.md#walking)); a pack with such a set file must say `format = 5`, or `starspeed-pack check` reports it: a starspeed from before walking reads the pack, and refuses the set file only as its room is entered, in the middle of the game (the room is not entered, and the error stream says why). Its calls (`r.actor`, `r.player`, an actor's `walk_to`, `face`...) it refuses as they are made, which ends the room with an error in its log |
+| 6 | rooms entered by their entries and left by their exits, saved in, and changed from a talk (see [rooms](rooms.md#entries-and-exits)): a set file of `rooms/` of format 3 (`entries`, an object's `exit`), a menu line `"action": "room"` and a sequence step `{"room": ...}`, a conversation's action `room:<name>:<entry>` or `room_state:`, and a room inside a checkpoint of `rules/saving.json` (`"inside": {"room": ...}`); a pack with any of them must say `format = 6`, or `starspeed-pack check` reports it: a starspeed from before refuses the menus, the sequence or `rules/saving.json` as the game starts, the set file as its room is entered (in the middle of the game), and says of `room_state:` that nothing knows it; it refuses the calls of entries, exits and the trade page over a room (`r.go_to`, `r.entry`, `r.loaded`, `r.var`, `r.set_var`, `r.trade`) as they are made, which ends the room with an error in its log |
 
 A starspeed from before formats existed says `game.toml: there is nothing called 'format'` to a pack that gives the key.
 That message means the starspeed is too old for the pack: use a newer one.
@@ -836,6 +837,7 @@ The pointer is over a line where its bar is.
 | `back` | back to the page under this one |
 | `sequence` | the sequence named `sequence` (`sequences/<sequence>.json`), over this page |
 | `scene3d` | the [3D scene](scenes-3d.md) named `scene3d` (one the pack's script or a mod registers), over this page, played with no arguments and with no game in hand; one that cannot be played (none of that name, its set file wrong) opens nothing, and the error stream says why |
+| `room` | the [room](rooms.md#entering-a-room) named `room` (one the pack's script or a mod registers), over this page, by its entry `entry` where one is given, with no arguments and with no game in hand; one that cannot be entered opens nothing, and the error stream says why (pack format 6) |
 | `screen` | the game's screen named `screen`, as the catalogue of screens makes it: only one that needs no game being played and no system or species named (`intro`, `opening`, `credits`, `main_menu`, `alien_menu`, `practice_clusters`, `view_clusters`, `ship_view`, `practice_fight`, `development_title`), and that the game can show |
 | `quit` | the question whether to end the game |
 
@@ -872,11 +874,12 @@ A sequence's steps are objects of one kind each:
 | `{"input": 300, "then": "top"}` | waits for a key, a pad's button or a click, then goes on at the label `then` (or at the next step); after that many ticks (0: never) it goes on without one |
 | `{"jump": "top"}` | goes on at a label |
 | `{"scene3d": "flyby"}` | plays the [3D scene](scenes-3d.md) of that name over the sequence, with no arguments; the sequence goes on as it ends (at the next tick where it cannot be played) |
+| `{"room": "store_room", "entry": "hall"}` | enters the [room](rooms.md#entering-a-room) of that name over the sequence, by its entry `entry` where one is given, with no arguments; the sequence goes on as it is left (at the next tick where it cannot be entered; pack format 6) |
 
 When its steps are over, or the player backs out (Escape) at any step, a sequence goes and the screen under it is back.
 A sequence shows at most 4096 pictures and pieces of words at once; past that the oldest goes. A loop that shows a
 picture or words each time round must have a `clear` in it, or a `wait` (of at least a tick), an `input` or a
-`scene3d`: one that has none is refused. The files are checked as the game starts: a
+`scene3d` or `room` step: one that has none is refused. The files are checked as the game starts: a
 key that is not known, a value of the wrong kind or out of range, a label given twice, a jump to none, or a page,
 picture or sequence that is not there, a screen a menu cannot open, the settings where they cannot be drawn, or a
 layout that is wrong, stops

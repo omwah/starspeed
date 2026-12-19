@@ -408,6 +408,7 @@ function starspeed.has_sound(cue) end
 ---@field state? string with `states`: the one it starts in (default "idle")
 ---@field tag? string without `states`: the tag its one state plays (default "idle")
 ---@field area? starspeed.area where a pointer finds it (default: its sprite's frame, as the sprite's `hit` says)
+---@field exit? "leave"|{room: string, entry?: string} where acting on it takes the player, in place of its on_click
 
 ---A way an actor faces (south is down the picture).
 ---@alias starspeed.facing "s"|"sw"|"w"|"nw"|"n"|"ne"|"e"|"se"
@@ -433,6 +434,9 @@ function starspeed.has_sound(cue) end
 ---@field id string
 ---@field on_click? fun(self: starspeed.room_object)
 ---@field on_frame? fun(self: starspeed.room_object, name: string)
+---As the trade page `r.trade` asked for with it as the trader opens ("open", 0) and closes ("close", the deals made
+---on it): a plain call, it cannot wait.
+---@field on_trade? fun(self: starspeed.room_object, what: "open"|"close", deals: integer)
 local object = {}
 
 ---Puts it in a state: its tag from the start.
@@ -540,6 +544,38 @@ function r.thread(fn) end
 ---Leaves the room at the end of this tick (its on_leave runs); the thread that asks goes no further.
 function r.leave() end
 
+---Leaves the room at the end of this tick for another, which takes its place over the same screen (its on_leave
+---runs); the thread that asks goes no further. `opts.entry`: an entry of the other room's set file; `opts.args`: what
+---its function is given (copied).
+---@param room string
+---@param opts? {entry?: string, args?: table}
+function r.go_to(room, opts) end
+
+---The entry the room was entered by (nil: none).
+---@return string?
+function r.entry() end
+
+---Whether the room was entered by a saved game's load, standing as it was saved (its function runs again).
+---@return boolean
+function r.loaded() end
+
+---A variable of the room's own: the game's variable room.<room>.<name>, saved with the game (0 where none is set).
+---@param name string 1 to 24 lower case letters, digits and '_', starting with a letter
+---@return integer
+function r.var(name) end
+
+---Sets a variable of the room's own (a whole number from -2147483647 to 2147483647).
+---@param name string
+---@param value integer
+function r.set_var(name, value) end
+
+---Opens the trade page with a species over the room and waits until it closes: the deals made on it. The trader `by`
+---(an object, its handle or id) is told as it opens and closes (its on_trade). For the room's function or an
+---on_click only.
+---@param keys {species: integer, by?: starspeed.room_object|string}
+---@return integer
+function r.trade(keys) end
+
 ---Words over the room; gives back their number.
 ---@param keys {text: string, x?: integer, y?: integer, colour?: integer, align?: "left"|"centre"|"right", ticks?: integer}
 ---@return integer
@@ -624,7 +660,8 @@ function starspeed.room(name, opts, fn) end
 ---Asks for a room to be entered (a request; not in the main chunk).
 ---@param name string
 ---@param args? table what its function is given (copied)
-function starspeed.room_open(name, args) end
+---@param opts? {entry?: string} the entry of its set file it is entered by
+function starspeed.room_open(name, args, opts) end
 
 -- The program's arrival at home ------------------------------------------------------------------------------------
 

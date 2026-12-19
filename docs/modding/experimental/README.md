@@ -24,7 +24,7 @@ terminal.
 | `scene3d(name, opts, fn)` | registers a [3D scene](scenes-3d.md) (`opts` may be left out); in the main script only |
 | `play_scene3d(name, args, opts)` | asks for a 3D scene to be played (a [request](#what-a-handler-may-ask-for)); answers whether it asked |
 | `room(name, opts, fn)` | registers a [room](rooms.md) (`opts` may be left out); in the main script only |
-| `room_open(name, args)` | asks for a room to be entered (a [request](#what-a-handler-may-ask-for)) |
+| `room_open(name, args, opts)` | asks for a room to be entered (a [request](#what-a-handler-may-ask-for)), by `opts.entry` where given |
 | `system_name(index)` | the name of the system at `index` (from 0) of the cluster being played, as the events give a system (`e.system`), or nil; with no game begun, of the cluster a game begins in |
 | `system_visited(index)` | whether the ship has been to the system at `index` (as `system_name` numbers them), or nil where there is none or no game is being played |
 | `ship_system()` | the place of the system the ship is at, as the events give a system (-1 where it is at none), or nil with no game being played |
@@ -74,9 +74,11 @@ scene plays on a screen of its own (`scene3d.<name>`), at the next safe point an
 ## Rooms
 
 A script registers a room with `room(name, opts, fn)` and asks for one with `room_open(name, args)`; a conversation's
-action `room:<name>` enters one over the talk. The room is a screen of its own (`room.<name>`), a picture the player
-points into, whose objects say words (`r.say`), offer choices (`r.choice`) and show the game's talks (`r.talk`). All of
-it is on [its own page](rooms.md).
+action `room:<name>` (or `room:<name>:<entry>`, by an entry) enters one over the talk, as do a menu line and a
+sequence step. The room is a screen of its own (`room.<name>`), a picture the player points into, whose objects say
+words (`r.say`), offer choices (`r.choice`), show the game's talks (`r.talk`) and open the trade page over it
+(`r.trade`); its exits and `r.go_to` go on to another room, and the game may be saved in it. All of it is on [its own
+page](rooms.md).
 
 ### Events
 
@@ -85,7 +87,7 @@ it is on [its own page](rooms.md).
 | `room_entered` | `name`: the room's; told as its screen first runs, before its function |
 | `room_clicked` | `room`, `object` (the object's id); told as the player clicks an object (or chooses it with the keys and acts), before its `on_click` runs, whether it has one or not |
 | `room_choice` | `room`, `choice` (the name `r.choice` gave it, or its number in the room from 1, as words), `answer` (the number in the script's list, from 1); told as the answer is taken (by the player, by its timeout, or by the leave key of a room it does not leave), before the script goes on with it |
-| `room_left` | `name`; told as the room is left: by the player, by its script (`r.leave`), or by an error |
+| `room_left` | `name`; told as the room is left: by the player, by its script (`r.leave`, `r.go_to`), by an exit, or by an error |
 
 ## Pages
 
@@ -239,8 +241,9 @@ done as they are called (and none may be made by the main script). Each is queue
   there, or else a colony's).
 - `flow.raise(name)`: the game's flow is told of the `named` event `name`, at the system the ship is at; the screen
   it answers with is opened, and with no answer nothing is.
-- `room_open(name, args)`: the room a script registered as `name`, its function given a copy of `args` (a table of
-  plain values; none: an empty one). A room takes no request itself: what its script asks for waits until it is left.
+- `room_open(name, args, opts)`: the room a script registered as `name`, its function given a copy of `args` (a table
+  of plain values; none: an empty one), entered by the entry `opts.entry` where one is given. A room takes no request
+  itself: what its script asks for waits until it is left.
 - `sound(cue)` and `music(cue)` play at the end of the tick they were asked in, in a fight too. They are only heard:
   nothing the game keeps depends on them, and with the sound off nothing plays. A name the game's `cues.json` does
   not have plays nothing, and the log says so once.

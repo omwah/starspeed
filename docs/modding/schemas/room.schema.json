@@ -1,12 +1,12 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "room",
-  "description": "A room's set file, rooms/<name>.json of a pack: the space it is laid out in, the picture behind it, the objects it starts with and, in format 2, where its actors walk and the actors. A script registers the room (starspeed.room) and handles its objects. Experimental; pack format 4, and 5 for a set file of format 2.",
+  "description": "A room's set file, rooms/<name>.json of a pack: the space it is laid out in, the picture behind it, the objects it starts with, in format 2 where its actors walk and the actors, and in format 3 its entries and its objects' exits. A script registers the room (starspeed.room) and handles its objects. Experimental; pack format 4, 5 for a set file of format 2, and 6 for one of format 3.",
   "type": "object",
   "additionalProperties": false,
   "required": ["format"],
   "properties": {
-    "format": {"description": "The set file's format: 1, or 2 for a room with walking ('walkable', 'walk_behinds', 'scale', 'actors', and an object's 'baseline', 'walk_to' and 'facing').", "type": "integer", "enum": [1, 2]},
+    "format": {"description": "The set file's format: 1; 2 for a room with walking ('walkable', 'walk_behinds', 'scale', 'actors', and an object's 'baseline', 'walk_to' and 'facing'); 3 for one with entries or exits ('entries', and an object's 'exit').", "type": "integer", "enum": [1, 2, 3]},
     "space": {"description": "The space the room is laid out in, two whole numbers across and down (default: the backdrop's size, else 320 by 200).", "type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "integer", "minimum": 16, "maximum": 4096}},
     "shape": {"description": "The pixels' shape: \"tall\" (the default) or \"square\".", "enum": ["tall", "square"]},
     "backdrop": {"description": "A picture of pictures/ drawn behind everything, from the top left corner (default: none).", "type": "string", "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]*$", "maxLength": 64},
@@ -17,6 +17,22 @@
       "type": "array",
       "maxItems": 4096,
       "items": {"$ref": "#/$defs/object"}
+    },
+    "entries": {
+      "description": "(Format 3.) Where the room may be entered (a talk's room:<name>:<entry>, a menu line's or a sequence step's 'entry', ss.room_open's and r.go_to's options, an exit): the player's actor is put there, facing that way. 1 to 256, no two of one id.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 256,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "at"],
+        "properties": {
+          "id": {"description": "Its name: 1 to 24 lower case letters, digits and '_', starting with a letter.", "$ref": "#/$defs/name"},
+          "at": {"description": "Where the player's actor's feet are put, in the room's units.", "$ref": "#/$defs/place"},
+          "facing": {"description": "The way it then faces (default: as the set file has it).", "$ref": "#/$defs/facing"}
+        }
+      }
     },
     "walkable": {
       "description": "(Format 2.) Where actors walk: one or more areas, each an outline and the holes cut out of it, in the room's units (an edge is walkable). Areas are not joined. At most 256 corners all told.",
@@ -100,6 +116,13 @@
         "baseline": {"description": "(Format 2.) The down it is drawn in the order of among those of its layer (default: 'at''s down).", "type": "integer", "minimum": -65536, "maximum": 65536},
         "walk_to": {"description": "(Format 2.) [x, y] of the room: where the player's actor walks before the object is acted on.", "$ref": "#/$defs/place"},
         "facing": {"description": "(Format 2.) The way the player's actor then faces (default: toward its middle).", "$ref": "#/$defs/facing"},
+        "exit": {
+          "description": "(Format 3.) Where acting on it takes the player (after the player's actor walks to its 'walk_to'), in place of its on_click: \"leave\", back to what the room was entered from, or another room by one of its entries, which takes this one's place.",
+          "oneOf": [
+            {"const": "leave"},
+            {"type": "object", "additionalProperties": false, "required": ["room"], "properties": {"room": {"description": "A room a script registers.", "$ref": "#/$defs/name"}, "entry": {"description": "An entry of that room's set file (default: none, its actors as its set file has them).", "$ref": "#/$defs/name"}}}
+          ]
+        },
         "shown": {"description": "false: hidden (drawn as nothing and not pointed at) until the script shows it.", "type": "boolean"},
         "tag": {"description": "Of an object with a sprite and no 'states': the tag it plays (default \"idle\"), as its one state, idle.", "$ref": "#/$defs/tag"},
         "states": {

@@ -69,7 +69,8 @@ prints (as [the flying example](../../../packs/examples/small-flight/README.md) 
 | `--replay FILE` | no window: play the recording, each step at its tick, until its end, and print the screen and the state's hash. No settings are written. `--shot FILE.png` writes the last picture, `--hashes FILE` the hash of the state at every mark, one to a line (`NAME TICK HASH`), and `--picture-hashes FILE` the same lines with the hash of the picture at the mark (its size, pixels and colours; a change to how a picture is drawn that should leave it as it was shows in these and in no other hash). Not with `--keys` or `--record` |
 | `--seed N` | start the random stream at N. A run without it starts it by the clock (a recording keeps the seed it was made with, and a replay uses it) |
 | `--scene3d NAME` | play the [3D scene](scenes-3d.md#trying-a-scene) a script registered as NAME, alone, with no game; `--args JSON`, `--log` (a line for each call of its script), `--ticks N`, `--shot FILE.png` and `--shot-tick N` go with it. Not with `--replay`, `--keys` or `--walk` |
-| `--walk-ticks N` | with `--walk`: the most ticks a [3D scene](scenes-3d.md#checking-scenes) is played for (1 or more; 360,000 by default, the walk's technical ceiling) |
+| `--room NAME` | enter the [room](rooms.md#trying-a-room) a script registered as NAME, alone, in a new game; `--entry NAME` (one of its set file's entries), `--args JSON`, `--clicks "x,y;..."` (clicks at places of the room, each as it next takes one), `--answers N,N,...` (no player: its choices answered at once, words skipped, pages over it closed), `--ticks N`, `--shot FILE.png` and `--shot-tick N` go with it. Not with `--replay`, `--keys`, `--record`, `--walk`, `--scene3d` or `--log` |
+| `--walk-ticks N` | with `--walk`: the most ticks a [3D scene](scenes-3d.md#checking-scenes) is played for, and a playing of a [room](rooms.md#checking-rooms) (1 or more; 360,000 and 36,000 by default, the walk's technical ceilings) |
 
 `tools/picture_hashes.sh` uses `--picture-hashes` to compare how pictures are drawn between two builds: it plays five
 workloads of the Long Ebb (the cockpit fight, the cinematic view, the star chart, the engine room and the title page) at a
@@ -127,10 +128,9 @@ for each screen it can be asked for without a player:
   `engine_room`, each if the game has its subsystem (`fights` for the first two, `ship` for the third);
 - `ending`, if the game has the `ending` subsystem;
 - each [3D scene](scenes-3d.md#checking-scenes) a script registers, played to its end with no player, every branch
-  of its choices.
-
-A [room](rooms.md) is not entered by the walk yet: a recording that enters one, as small-trade's
-`recordings/wheel.input` does, plays it.
+  of its choices;
+- each [room](rooms.md#checking-rooms) a script registers, entered as its set file has it and by each of its entries,
+  each object in it acted on once from each, every branch of the choices met (`walk: room (NAME): made (N clicks)`).
 
 It prints a line for each, then a count:
 

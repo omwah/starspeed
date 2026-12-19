@@ -741,7 +741,8 @@ TEST(menus, the_schemas_name_every_key_the_readers_know) {
         EXPECT_TRUE(seq.at("properties").contains(key)) << key;
     std::string all_steps = seq.at("$defs").dump();
     for (const char* key : {"label", "clear", "picture", "x", "y", "colours", "text", "colour",
-                            "align", "sound", "wait", "input", "then", "jump", "scene3d"})
+                            "align", "sound", "wait", "input", "then", "jump", "scene3d", "room",
+                            "entry"})
         EXPECT_NE(all_steps.find(std::string("\"") + key + "\""), std::string::npos) << key;
     const auto menus = nlohmann::json::parse(read_text(root + "menus.schema.json"));
     for (const char* key : {"first", "pages"})
@@ -751,7 +752,8 @@ TEST(menus, the_schemas_name_every_key_the_readers_know) {
          {"space", "shape", "clear", "background", "words", "lines", "colours", "choices", "back"})
         EXPECT_TRUE(page.contains(key)) << key;
     const auto choice = menus.at("$defs").at("choice").at("properties");
-    for (const char* key : {"label", "action", "cluster", "page", "sequence", "screen", "scene3d"})
+    for (const char* key :
+         {"label", "action", "cluster", "page", "sequence", "screen", "scene3d", "room", "entry"})
         EXPECT_TRUE(choice.contains(key)) << key;
     // And the test pack's files are of the keys the schemas name.
     const auto pack = nlohmann::json::parse(

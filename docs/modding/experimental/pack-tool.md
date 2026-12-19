@@ -159,7 +159,13 @@ is clean has none. It reads and judges:
     too much work to join: `walkable[0].outline: has edges that cross or touch: from [0, 0] and
     from [10, 0]`); an actor's costume the pack has not, or without the tags an actor stands and walks by (`actors[0]
     (captain).costume: the sprite 'lamp_wheel' has not the tags stand_s, ...`); a set file of format 2 in a pack that
-    does not say `format = 5`. *Warnings*: an object wholly off the room's space, a backdrop not of the size of the
+    does not say `format = 5`. Of [entries and exits](rooms.md#entries-and-exits): an exit, a menu line (`"action":
+    "room"`) or a sequence step (`{"room": ...}`) that names a room no script registers; a room named by an entry its
+    set file has not (an exit's, a menu line's or a sequence step's `entry`, a talk's `room:<name>:<entry>`:
+    `objects[0] (doorway).exit: goes to the room 'lamp_wheel' by the entry 'attic', which rooms/lamp_wheel.json has
+    not`); a conversation's `room_state:` action that cannot be read; and a set file of format 3, a menu line or a
+    sequence step that enters a room, `room:<name>:<entry>`, `room_state:` or a room inside a checkpoint of
+    `rules/saving.json` in a pack that does not say `format = 6`. *Warnings*: an object wholly off the room's space, a backdrop not of the size of the
     room's space, a set file no room is entered with, a room's talk said by an object its set file has not (its script
     may make it first), an actor outside every walkable area, a player's actor with no walkable area, a `walk_to` off
     the walkable areas or out of the player's actor's reach, a `walk_to` with no player's actor, and walk-behinds with

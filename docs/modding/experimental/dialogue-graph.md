@@ -108,14 +108,17 @@ the choice is taken. The ones every pack on the program's own rules has:
 | `signal_colony_ship` | opens the ending |
 | `scene3d:<name>` | plays the [3D scene](scenes-3d.md) `<name>` over the conversation, with no arguments; the conversation goes on where it was as the scene ends. Run by the opening (`on_start`, `init`, the first state's actions) it plays as the conversation opens; run by the last choice, the conversation ends as the scene does, in what it would have ended in. Several play one after another, in the order asked |
 | `scene3d_after:<name>` | plays the 3D scene `<name>` when the conversation has been talked to its end, before what it ends in: a page of its own an action handed it (the trading page, the ending), or else whatever the game's flow opens then (the flow is asked once the scene has ended); the last one asked in a conversation is the one played |
+| `room:<name>`, `room:<name>:<entry>` | enters the [room](rooms.md#entering-a-room) `<name>` over the conversation, by its entry `<entry>` where one is given; the conversation goes on where it was as the room is left. Not from a talk a room shows (rooms do not nest) |
+| `room_state:<what>` | changes the room the conversation is shown in (in it, or on its own page over it): sets a variable of the room's (`room_state:<name>=<n>`, the game's `room.<room>.<name>`), or puts an object in a state, shows or hides it, puts it at a place, walks an actor or turns it: see [a room's state from a talk](rooms.md#a-rooms-state-from-a-talk) |
 
 The original games' own actions are there too (`gift:`, `gift_components:`, `gift_resources`, `event:`, `settle:`,
 `species_events`, `ship_renew`, `ship_remove_four`, `ship_restore:`, `ship_take:`, `ship_strip:`, `abandon_system:`,
 `mark_system:`, `reshuffle_prices:`, `draw:rand.N`, `clamp_standings` and others): they work on the original
 ships, records and story, and a pack does not need them. A script adds actions named `mod.<id>.<name>` (see
 [the modding guide](../README.md#overriding-rules)); a game with `own_rules = true` has only what its module and
-script give, and `scene3d:` and `scene3d_after:`, which every game has where its module and script take no action of
-those names. An action that nothing handles is written once on the error output, and does nothing.
+script give, and `scene3d:`, `scene3d_after:`, `room:` and `room_state:`, which every game has where its module and
+script take no action of those names. An action that nothing handles is written once on the error output, and does
+nothing.
 
 ## The variables
 

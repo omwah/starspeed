@@ -1,9 +1,10 @@
 # Rooms
 
 Experimental: a later version may change any of this. A mod that uses it says `experimental = true` in its
-`mod.toml` (a pack's own script always does). A pack with rooms says `format = 4` in its `game.toml`, and one whose
-rooms walk (a set file of format 2: [walking](#walking)) says `format = 5`
-([pack formats](packs.md#which-starspeed-a-pack-needs)); the words, choices and talks of rooms came later under format 4 too
+`mod.toml` (a pack's own script always does). A pack with rooms says `format = 4` in its `game.toml`, one whose
+rooms walk (a set file of format 2: [walking](#walking)) says `format = 5`, and one with entries and exits (a set file
+of format 3), a menu line or a sequence step that enters a room, a talk's `room:<name>:<entry>` or `room_state:`, or
+saving in rooms says `format = 6` ([pack formats](packs.md#which-starspeed-a-pack-needs)); the words, choices and talks of rooms came later under format 4 too
 format: they are a script's calls, options and an event, and the names of two boxes. A starspeed from before them
 switches the script off as it loads where its main chunk uses them (a room's `talks` in `starspeed.room`'s options,
 `on("room_choice", ...)`), saying so in its log; otherwise it refuses the calls as they are made (an error that ends
@@ -27,14 +28,17 @@ A room is
 
 It is shown on a screen of its own, `room.<name>`, over the screen it was entered from, which waits under it as under
 a page and comes back as the room is left. A room may have **actors**, objects that walk: the player's actor (the
-captain) walks where the player clicks the floor, and to an object before it is acted on (saving in a room is to come).
+captain) walks where the player clicks the floor, and to an object before it is acted on. A room is entered by an
+**entry** (a named place the captain stands at) and left by an **exit** (an object that goes back, or on to another
+room), the trade page opens over it, a talk may change it, and the game may be saved in it and loaded back into it.
 
 This page goes from an example to the reference: [a first room](#a-first-room), [registering](#registering-a-room)
 and [entering](#entering-a-room) one, [the set file](#the-set-file), [the room's function](#the-rooms-function),
-[words and choices](#words-and-choices), [talks in a room](#talks-in-a-room), [walking](#walking), [pointing, keys
-and a pad](#pointing-keys-and-a-pad), [leaving and errors](#leaving-and-errors), [time, numbers and
-saving](#time-numbers-and-saving), [drawing](#drawing), [checking](#checking-rooms) and the [technical
-ceilings](#technical-ceilings).
+[words and choices](#words-and-choices), [talks in a room](#talks-in-a-room), [walking](#walking), [entries and
+exits](#entries-and-exits), [trade over a room](#trade-over-a-room), [a room's state from a
+talk](#a-rooms-state-from-a-talk), [pointing, keys and a pad](#pointing-keys-and-a-pad), [leaving and
+errors](#leaving-and-errors), [time, numbers and saving](#time-numbers-and-saving), [drawing](#drawing),
+[checking](#checking-rooms), [trying a room](#trying-a-room) and the [technical ceilings](#technical-ceilings).
 
 ## A first room
 
@@ -116,6 +120,9 @@ ss.room("lamp_wheel", function(r, args)
 end)
 ```
 
+(The file in the pack is of format 3: it adds the way at the room's right edge, an [exit](#entries-and-exits) to
+Pell's store room, and the entry `store` by which the store room's doorway comes back.)
+
 The whole file also counts the tokens left (five to start, kept in the game's variables `mod.small-trade.wheel_pulls`
 and `mod.small-trade.wheel_wins`), shows them, and offers another pull only while there are tokens; at the window the
 captain turns and says what is out there. A click on the wheel walks the captain to its `walk_to` first, so the wheel
@@ -128,6 +135,14 @@ starspeed-pack check packs/examples/small-trade
 starspeed --data packs/examples/small-trade --replay packs/examples/small-trade/recordings/wheel.input --shot room.png
 starspeed --data packs/examples/small-trade --replay packs/examples/small-trade/recordings/walk.input --shot walk.png
 ```
+
+The second room, `store_room` (`rooms/store_room.json`, at the end of the same script), is Pell's store room behind
+the lamp hall: the way at the hall's right edge goes there by its entry `hall`, and its doorway goes back by the hall's
+entry `store`. Dobb, its keeper (an actor behind the counter, drawn behind it by a walk-behind), trades: a click on him
+walks the captain to the counter, he asks, and the trade page opens [over the room](#trade-over-a-room). The room
+counts the captain's visits in a variable of its own, and the game may be [saved](#saving-in-a-room) in it:
+`recordings/store.input` goes there, trades, saves the game in the room, loads it, and reads Dobb's ledger after the
+load.
 
 ## Registering a room
 
@@ -157,12 +172,21 @@ A room whose set file is missing (and that does not say `set = false`) is not en
 ## Entering a room
 
 - A conversation's action `room:<name>` (in a [graph](dialogue-graph.md#actions)'s `actions`, as small-trade's Pell has
-  it) enters the room over the talk; the talk goes on where it was as the room is left. Where a layer of the game's
-  takes the action itself (a script's `talk.action` rule), it is not taken for a room.
-- `starspeed.room_open(name, args)` asks for it as a [request](README.md#what-a-handler-may-ask-for): at the next safe
-  point (over the star chart, the page of a system or a cockpit with no fight on), never over a fight.
+  it) enters the room over the talk; the talk goes on where it was as the room is left. `room:<name>:<entry>` enters it
+  by an [entry](#entries-and-exits) of its set file. Where a layer of the game's takes the action itself (a script's
+  `talk.action` rule), it is not taken for a room.
+- A line of the menus (`"action": "room", "room": "<name>"`, and `"entry": "<entry>"` as it likes) and a step of a
+  sequence (`{"room": "<name>", "entry": "<entry>"}`; the sequence goes on as the room is left), both in [the front
+  end](packs.md#the-front-end-a-title-menus-and-sequences), enter it at once, with no arguments. From a menu or a title
+  sequence there is no game in hand: `starspeed.vars`, `r.var` and `r.talk` raise an error there
+  (`starspeed.game.playing()` says whether there is a game), and the room is not counted as entered.
+- `starspeed.room_open(name, args, opts)` asks for it as a [request](README.md#what-a-handler-may-ask-for): at the next
+  safe point (over the star chart, the page of a system or a cockpit with no fight on), never over a fight. `opts.entry`
+  names the entry it is entered by.
+- `r.go_to(name, opts)` and an object's `exit` go from one room to another: see [entries and
+  exits](#entries-and-exits).
 
-Either way the room's function is given `args`, a copy of a table of plain values (none: an empty table). A room takes
+Each way the room's function is given `args`, a copy of a table of plain values (none: an empty table). A room takes
 no request itself: what its script asks to be opened waits until it is left. The events `room_entered{name}` (as its
 screen first runs, before its function), `room_clicked{room, object}` (as the player clicks an object or acts on it
 with the keys, before its `on_click`), `room_choice{room, choice, answer}` (as an answer of `r.choice` is taken, before
@@ -174,13 +198,14 @@ the script goes on with it) and `room_left{name}` (however it is left) are [told
 
 | Key | Meaning | Default |
 |---|---|---|
-| `format` | 1, or 2 for a room with walking (`walkable`, `walk_behinds`, `scale`, `actors`, and an object's `baseline`, `walk_to` and `facing`); a starspeed from before walking refuses a set file of format 2 as its room is entered | needed |
+| `format` | 1; 2 for a room with walking (`walkable`, `walk_behinds`, `scale`, `actors`, and an object's `baseline`, `walk_to` and `facing`); 3 for one with entries or exits (`entries`, and an object's `exit`). A starspeed from before walking refuses a set file of format 2 as its room is entered, and one from before entries a set file of format 3 | needed |
 | `space`, `shape` | the space the room is laid out in, two whole numbers across and down (16 to 4096), and its pixels' shape (`"tall"` or `"square"`), as a [sequence's](../schemas/sequence.schema.json); the pointer is told in it, and the game fits it to the window | the backdrop's size, or else 320 by 200 |
 | `backdrop` | a picture of `pictures/` drawn behind everything, from the top left corner | none |
 | `colour` | the palette entry under everything | 0 |
 | `seed` | the room's own random numbers' seed, with the script's | 1 |
 | `objects` | the objects the room starts with, below | none |
 | `walkable`, `walk_behinds`, `scale`, `actors` | (format 2) where actors walk, the backdrop's parts drawn over them, how big they are drawn by where they stand, and the actors the room starts with: see [walking](#walking) | none |
+| `entries` | (format 3) where the room may be entered: see [entries and exits](#entries-and-exits) | none |
 
 An object:
 
@@ -195,6 +220,7 @@ An object:
 | `walk_to` | (format 2) `[x, y]` of the room (not from `at`): where the player's actor walks to before the object is acted on (see [walking](#walking)) | none: acted on where the actor stands |
 | `facing` | (format 2) the way the player's actor then faces: `"s"`, `"sw"`, `"w"`, `"nw"`, `"n"`, `"ne"`, `"e"` or `"se"` (south is down the picture) | toward the middle of its area |
 | `shown` | `false`: hidden, drawn as nothing and not pointed at, until the script shows it | `true` |
+| `exit` | (format 3) where acting on it takes the player, in place of its `on_click`: `"leave"`, or `{"room": name, "entry": name}`: see [entries and exits](#entries-and-exits) | none: its `on_click` runs |
 | `states` | the object's states by name (as `id`s are named; at most 256): each `{"tag": t, "next": s}`, the tag its sprite plays in it and the state it goes to as that tag ends (a tag that plays for ever never ends; without `next` the object stays, holding the tag's last frame) | one state, `idle`, playing `tag` |
 | `state` | with `states`: the one it starts in | `"idle"` |
 | `tag` | without `states`: the tag its one state plays | `"idle"` |
@@ -234,6 +260,7 @@ The handlers are functions the script puts on a handle:
 |---|---|
 | `function o:on_click()` | as the player clicks the object, or chooses it with the keys and acts on it. It runs as a thread that blocks: the room takes no other click, key or pad button but the leave key until it has returned (only one handler that blocks runs at a time) |
 | `function o:on_frame(name)` | as a frame of its sprite comes up that fires `name` (the sprite's [`events`](sprites.md#tags)): as a tag begins on it, and each time it comes round again. A plain call: it cannot wait |
+| `function o:on_trade(what, deals)` | as the trade page `r.trade` asked for with the object as its trader opens (`"open"`, 0) and closes (`"close"`, the deals made on it): see [trade over a room](#trade-over-a-room). A plain call: it cannot wait |
 
 An object with no handle made (`r.object`) has no handlers: a click on it is told (`room_clicked`) and does nothing
 else.
@@ -246,6 +273,9 @@ else.
 | `r.tick()` | the room's tick, from 0 as it is entered |
 | `r.thread(fn)` | starts `fn(r)` as a thread that blocks nothing (a lamp that flickers now and then, a clock): it runs in this tick, after the thread that started it, and waits as any does. It is dropped as the room is left |
 | `r.leave()` | leaves the room at the end of this tick (its `on_leave` runs); the thread that asks goes no further |
+| `r.go_to(name, opts)` | leaves the room at the end of this tick for another, which takes its place: see [entries and exits](#entries-and-exits) |
+| `r.entry()`, `r.loaded()` | the entry the room was entered by (`nil`: none), and whether it was entered by a saved game's load ([saving](#saving-in-a-room)) |
+| `r.var(name)`, `r.set_var(name, n)` | a variable of the room's own: the game's variable `room.<room>.<name>` (`name` as `id`s are named; 0 where none is set), a whole number from -2147483647 to 2147483647, saved with the game and read by a conversation's conditions as any of its variables; with no game in hand both raise an error |
 | `r.random(n)` | a whole number from 0 to `n - 1` (`n` from 1 to 32767), from the room's own numbers |
 | `r.space()` | the room's space, across and down |
 
@@ -352,8 +382,9 @@ room's script goes on as the room comes back.
 A room opens no talk over another: `r.talk` in a room entered from a talk (as small-trade's lamp wheel is, by Pell's
 action `room:lamp_wheel`) ends the room with an error that says so; enter such a room by `starspeed.room_open` instead.
 Likewise a talk a room shows, in the room or on its own page, enters no room (the error stream says so, and the talk
-goes on): rooms do not nest. Nothing is saved while a room is in the stack, from the room, its talk or a page either
-opens over it (the trade page): the save key is answered as on any screen that is no place to save. `r.talk` raises an error for a talk the room was not registered with or an
+goes on): rooms do not nest. Nothing is saved from a talk a room shows or from a page over a room (the trade page): the
+save key is answered as on any screen that is no place to save; the room itself may be saved in where the game says
+([saving in a room](#saving-in-a-room)). `r.talk` raises an error for a talk the room was not registered with or an
 object it has not; a species with no conversation in the cluster ends the room with an error.
 
 ## Walking
@@ -481,6 +512,72 @@ talks. Every other object call works on an actor. A call of an actor's on an obj
 naming the call. Walking needs walkable areas: `a:walk_to` in a room whose set file has none (or that has no set file)
 raises an error.
 
+## Entries and exits
+
+A set file of format 3 names the places a room may be entered at, and its objects may be **exits** that leave it:
+
+```json
+"objects": [
+  {"id": "back", "name": "The way to Pell's store room", "area": {"box": [612, 196, 28, 158]},
+   "walk_to": [610, 322], "facing": "e", "exit": {"room": "store_room", "entry": "hall"}}
+],
+"entries": [
+  {"id": "store", "at": [596, 322], "facing": "w"}
+]
+```
+
+| Key | Meaning |
+|---|---|
+| `entries` | a list of 1 to 256 entries, each `{"id": name, "at": [x, y], "facing": way}`: as the room is entered by one, its player's actor (where it has one) is put at `at`, facing `facing` (left out: as the set file has it), before its function runs. No two share an `id` |
+| an object's `exit` | `"leave"`: acting on the object leaves the room, as `r.leave` does; `{"room": name, "entry": name}`: it goes on to that room (a room a script registers) by that entry (left out: none, its actors as its set file has them). The object is acted on as any is (the player's actor walks to its `walk_to` first, `room_clicked` is told), and its `on_click` is not run |
+
+A room is entered by an entry where what enters it names one: a talk's `room:<name>:<entry>`, a menu line's or a
+sequence step's `entry`, `starspeed.room_open`'s `{entry = ...}`, an exit, or `r.go_to`. Without one, its actors stand
+as its set file has them. An entry its set file has not stops the room from being entered (the error stream says
+why), and `starspeed-pack check` says so first.
+
+**Going on to another room.** `r.go_to(name, {entry = ..., args = {...}})` (or an exit naming a room) leaves the room at
+the end of the tick, as `r.leave` does (its threads dropped, its `on_leave` run, `room_left` told), and enters the
+other in its place, over the same screen, with the copy of `args` (none: an empty table): leaving that one goes back to
+what the first was entered from (small-trade's store room, gone to from the lamp hall, goes back to Pell's talk on
+Escape). The thread that calls it goes no further. A room that cannot be entered (no such room, an entry it has not,
+its set file wrong) is not, and the error stream says why: the first room is left all the same. Rooms that go on at
+once, each at its first tick (a room whose function calls `r.go_to` before it waits), are held to a [technical
+ceiling](#technical-ceilings): past it the room is left, not gone on from.
+
+## Trade over a room
+
+`r.trade{species = n, by = object}` opens the game's trade page with the species `n` (2 to 255) over the room, at the
+prices a talk's `trade` action gives it, and waits until the player closes it: it gives back the number of deals made
+on it. The page is the game's whole trade page (its layout's picture), the room under it as it was; its words and its
+strip go on as the room comes back. `by` (an object, its handle or its id) is the **trader**: its `on_trade` is called
+with `"open"` as the page opens and with `"close"` and the deals as it closes, before the thread that asked goes on, so
+that the trader reacts where the player sees it: small-trade's Dobb turns to his shelves as the page opens, and after a
+deal goes along the counter to put the goods away while he says so. A species with no prices, or a game without trade,
+ends the room with an error that says so; with no game in hand it raises one. Like `r.talk`, it is for a thread that
+blocks (the room's function or an `on_click`). A talk shown in the room opens the trade page over it too (its `trade`
+action), and goes on as it closes. Trade that happens in the room itself (goods handed over on a table) is not offered:
+the trade page keeps the game's prices, refusals and hold.
+
+## A room's state from a talk
+
+A [conversation](dialogue-graph.md#actions)'s action `room_state:<what>` changes the room the talk is shown in (in the
+room, or on its own page over it), so that a graph needs no script to move the room on:
+
+| Action | What it does |
+|---|---|
+| `room_state:<name>=<n>` | sets the room's variable `name` (the game's `room.<room>.<name>`, which `r.var` reads) to the whole number `n` |
+| `room_state:state:<object>:<state>` | puts the object in a state |
+| `room_state:show:<object>`, `room_state:hide:<object>` | shows it, hides it |
+| `room_state:place:<object>:<x>,<y>` | puts it at a place (an actor that walks stops there) |
+| `room_state:walk:<actor>:<x>,<y>`, `room_state:walk:<actor>:<object>` | walks an actor to a place, or to an object's `walk_to` (else its place); nothing waits |
+| `room_state:face:<actor>:<way>` | turns an actor a way (`s`, `sw` ... `se`) |
+
+A graph's conditions read the room's variables as any of the game's (`{"var": "room.store_room.asked", "op": ">=",
+"value": 1}`). Where no room is shown, or the room has not the object, the state, or the walkable area asked for, the
+action does nothing and the error stream says why; `starspeed-pack check` refuses an action it cannot read. A starspeed
+from before format 6 says the action is one nothing knows, and does nothing.
+
 ## Pointing, keys and a pad
 
 | Input | What it does |
@@ -494,7 +591,8 @@ raises an error.
 While a handler that blocks runs (the room's function, or an `on_click`), nothing is pointed at, no name is shown and
 no click, key or button but the leave key, the speech-skip key and a choice's keys ([above](#words-and-choices)) does
 anything. The actions can be changed in the settings file
-([controls](../../controls.md#actions)); the Keys pages of the Settings have no page of them yet.
+([controls](../../controls.md#actions)), and on the Settings' Keys page **Rooms**, which a game that registers rooms
+offers (a game without rooms does not, as it does not offer Talks as menus).
 
 ## Leaving and errors
 
@@ -519,10 +617,46 @@ and nothing reads the wall clock. A room's own numbers (`r.random`) are seeded, 
 `seed`, its set file's and the number of times the game has entered it (the game's variable `room.<name>.entered`,
 kept with the game): the same in a replay, and others at each entry. Nothing of the game's own numbers is drawn.
 
-A room is never saved: the game's save keys are those of the star chart and a system's page, and a room is neither
-(nor is a page over a room: no save is taken while a room is in the stack). A
-game begun or loaded drops a room that is up, with its threads. What its script wrote to the game's variables and
-store is in any save made after. (Saving inside a room, where no handler blocks, is to come.)
+A game begun or loaded drops a room that is up, with its threads. What its script wrote to the game's variables and
+store is in any save made after.
+
+### Saving in a room
+
+A game may be saved in a room where its [`rules/saving.json`](saves.md#where-a-game-may-be-saved-rulessavingjson)
+names a room inside a checkpoint:
+
+```json
+{"checkpoints": ["chart", "system_view"], "inside": {"room": "system_view"}}
+```
+
+The checkpoint is the one the game resumes at under the room: `chart`, `system_page`, `system_view` or `cockpit`, made
+at the system the ship is at. There, the save key (Alt with the guided missile's key, G) opens the save dialog over a
+room **at rest**: entered, no handler that blocks running (the room's function, an `on_click`), no choice up, no talk
+and no trade page up. Pressed while a handler blocks, the save is held, and the dialog opens as the room comes to rest,
+so that the player never loses a save. The load key (Alt with L) opens the load dialog there as anywhere. Nothing is
+saved from a page over a room (the trade page, a talk on its own page), and a 3D scene is still never saved.
+
+The saved game's `resume` names the checkpoint, and holds the room: its name, the arguments it was entered with, and its
+state:
+
+- its tick, where its own random numbers stand (so the next `r.random` is the same after a load), and the entry it was
+  entered by;
+- each object's state, whether it shows, its place, the words a pointer over it shows, and an actor's facing (an actor
+  that walks is kept where it stands, in whole units: its walk is not kept).
+
+Words said, captions, sounds, a choice up and the threads are not kept. Loaded, the game resumes at the checkpoint with
+the room entered over it again: its objects are made as its set file has them, then stand as they were kept (an object
+the script makes later takes what was kept of it as it is made), and its function runs again from its start, with
+`r.loaded()` true, to give its objects their handlers again (a function that counts its entries, or says something as
+it is entered, does so only where `r.loaded()` is false). Leaving it goes on at the checkpoint. The room's variables
+(`r.var`) and everything its script wrote to the game are in the saved game as all of the game's variables are; a room
+loaded is not counted as entered again (`room.<name>.entered`).
+
+The saved room is read as a damaged or hostile file would be: every key and range is checked, and a wrong one refuses
+the load, naming the place (the game stays as it was); a room no script registers now is not entered, and the game
+loads at its checkpoint with a warning. A saved game made in a room by a game whose `rules/saving.json` no longer names
+a room inside its checkpoint is refused. A saved game made before rooms could be saved loads as it did. What a room
+keeps comes to 1 MiB at the most, a technical ceiling: past it the save is refused, naming it.
 
 ## Drawing
 
@@ -559,9 +693,42 @@ the game walks it; it walks to the nearest point it can reach), a
 `walk_to` in a room with no player's actor (the object is acted on where it is), and walk-behinds in a room with no
 backdrop. A sprite that only an actor's `costume` names is not one "no one shows".
 
-The walk (`--walk`) does not enter rooms yet, and there is no `--room` to try one alone yet (nor its `--answers`,
-which a 3D scene's choices have): play a recording that enters one and answers its choices with the keys or the
-pointer, as small-trade's `recordings/wheel.input` and `recordings/walk.input` do, and write its picture with `--shot`.
+Entries and exits are judged too. Faults: a room named by an entry its set file has not (a talk's
+`room:<name>:<entry>`, a menu line's or a sequence step's `entry`, an exit's `entry`), an exit, a menu line or a sequence
+step that names a room no script registers, a `room_state:` action that cannot be read, and a pack with a set file of
+format 3, a menu line or a sequence step that enters a room, `room:<name>:<entry>`, `room_state:` or a room inside a
+checkpoint of `rules/saving.json` that does not say `format = 6`.
+
+What a room's script does is known only by playing it. `starspeed --data <game> --walk`
+([testing](testing.md#walking-every-screen)) enters each room a script registers, in the walk's new game, as its set
+file puts its actors and then by each of its entries, and from each acts on each object pointed at as it first waits for
+the player, as the keys act on it (the player's actor walking to its `walk_to` first): each choice met is answered at
+once (its default first, then each other answer shown, as a [3D scene's branches](scenes-3d.md#checking-scenes) are; a
+talk's offers the first first), words a handler waits on are skipped at once, and a page opened over the room (the trade
+page, a talk's own page) is closed at once. A room is `not made`, naming the entry, the object and the answers given,
+where it cannot be entered, its script fails, its picture is all one colour as it first waits for the player, the
+player's actor ends short of an object's `walk_to` (it cannot reach it), or its function or a handler has not returned
+after 36,000 ticks (`--walk-ticks N`: N), waiting for nothing the player does:
+
+    walk: room (store_room): made (10 clicks)
+    walk: room (store_room): not made: acting on 'ledger': the player's actor ends short of the walk_to of 'ledger' (it cannot reach it)
+
+## Trying a room
+
+```
+starspeed --data <game> --room <name> [--entry <entry>] [--args JSON] [--clicks "x,y;x,y;..."] [--answers N,N,...] [--ticks N] [--shot FILE.png [--shot-tick N]]
+```
+
+enters the room alone in a new game (thrown away; the cluster the walk begins in), by `--entry` where one is given,
+with `--args` as its arguments, in a window or, with `--shot` or `--ticks`, with none. `--clicks` are clicks at places of
+the room (in its units, not the window's pixels), each made as the room next takes the player's clicks (at rest, the
+player's actor not on its way to something). `--answers` plays it with no player, as the walk does: its choices
+answered at once, in order (past their end, or for an answer not shown, the default; a talk's first offer), words a
+handler waits on skipped at once, and a page opened over it closed at once; without it the room waits for the player's
+keys, which a window has and a run without one has not. `--shot` writes the picture after the room's tick
+`--shot-tick` (0 by default); without `--ticks` the run ends as the picture is written, where the room then waits for
+the player, else as the room is left. It prints how it ended (`room store_room: left at tick N`, or `in the room after
+N ticks`).
 
 For an editor, [`docs/modding/lua/starspeed.lua`](../lua/starspeed.lua) gives the room calls' arguments as annotations
 of the Lua language server (LuaLS).
@@ -598,6 +765,13 @@ its numbers' range; each is said as such where it is met:
 | walk-behinds of a room | 256 (each of 3 to 256 corners) |
 | the boxes about a room's walk-behinds (each cut from the backdrop once, as the room is entered) | 16777216 units all told |
 | an actor's speed | 65536 units a second |
+| entries of a room's set file | 256 |
+| rooms gone through one after another, each left for the next at its first tick (`r.go_to`, an exit) | 16: the room past it is left, not gone on from |
+| what a saved game keeps of a room (its name, arguments and state, as JSON) | 1 MiB: past it the save is refused |
+| tables inside tables in the arguments a saved game keeps of a room | 64 deep |
+| a room's variable (`r.set_var`, `room_state:<name>=<n>`) | -2147483647 to 2147483647 |
+| the walk's playings of one room (its entries, its objects and the branches of their choices) | 1024 |
+| the walk's ticks of one playing of a room | 36,000 (`--walk-ticks` sets another) |
 | a scale | 400 percent |
 | the ticks of one wait or one caption | 2147483647 |
 | the instructions run in one tick of the room, by all its threads, handlers and `on_leave` together | ten million (the sandbox's limit of one call) |

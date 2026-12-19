@@ -21,7 +21,8 @@
           {"$ref": "#/$defs/wait"},
           {"$ref": "#/$defs/input"},
           {"$ref": "#/$defs/jump"},
-          {"$ref": "#/$defs/scene3d"}
+          {"$ref": "#/$defs/scene3d"},
+          {"$ref": "#/$defs/room"}
         ]
       }
     }
@@ -97,6 +98,11 @@
       "description": "Plays the 3D scene of that name (one a script registers) over the sequence, with no arguments; the sequence goes on as it ends, at once where it cannot be played. It takes a tick at least.",
       "type": "object", "additionalProperties": false, "required": ["scene3d"],
       "properties": {"scene3d": {"$ref": "#/$defs/name"}}
+    },
+    "room": {
+      "description": "Enters the room of that name (one a script registers) over the sequence, with no arguments, by its entry 'entry' where one is given; the sequence goes on as the room is left, at once where it cannot be entered. It takes a tick at least. Pack format 6.",
+      "type": "object", "additionalProperties": false, "required": ["room"],
+      "properties": {"room": {"$ref": "#/$defs/name"}, "entry": {"$ref": "#/$defs/name"}}
     }
   }
 }

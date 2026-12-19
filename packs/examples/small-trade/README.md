@@ -2,8 +2,9 @@
 
 A small, complete example pack: a game made of data files and one short script, with no module. You fly a cargo ship
 between five systems of one cluster, talk to the people at two of them, trade lamp oil, glassware, copper wire, moss
-tea and spun cloth, try your luck at a lamp wheel in the back room of a stall, and end the game by taking a berth at a
-colony. Everything but the lamp wheel is data alone; the wheel is a room, run by the script.
+tea and spun cloth, try your luck at a lamp wheel in the back room of a stall, trade with the stall's storekeeper in
+the store room behind it, and end the game by taking a berth at a colony. Everything but the lamp wheel and the store
+room is data alone; they are rooms, run by the script.
 
 It shows one of each part a pack can give:
 
@@ -17,6 +18,7 @@ It shows one of each part a pack can give:
 | Ending with words | `layouts/ending.json`, `scenes/2d/ending.json`, `pictures/ending.png` |
 | A room with a sprite and hotspots, run by a script | `rooms/lamp_wheel.json`, `sprites/lamp_wheel.json`, `pictures/lamp_hall.png`, `scripts/wheel.lua` |
 | An actor who walks in the room | `rooms/lamp_wheel.json` (its `walkable`, `scale` and `actors`), `sprites/captain.json` |
+| A second room, gone to by an exit, with a trader and the trade page over it, saved in | `rooms/store_room.json`, `sprites/keeper.json`, `pictures/store_room.png`, `rules/saving.json` |
 | Sounds | `cues.json`, `audio/` |
 | Recordings that prove each part | `recordings/` |
 
@@ -54,6 +56,7 @@ two steps, one tick apart, so the screen sees it move, before it is clicked.
 | `ending.input` | the ending | travels to Wick, takes the berth the Wickers offer |
 | `wheel.input` | the lamp wheel's room | the talk's third choice enters the room; the pointer shows the wheel's name, a click pulls it, Return skips its words, a click on "Pull again." pulls it again, Return leaves it be, then Tab twice and Return read its rules |
 | `walk.input` | the lamp wheel's room | the captain walks: a click on the floor walks round the wheel's foot, a click on the wheel walks back to its lever and pulls it, Return twice, a click on the window walks there and the captain says what is out there, a click on the floor walks to the right |
+| `store.input` | the store room | the way at the lamp hall's right edge goes on to the store room; a click on Dobb walks to the counter, "Show me the goods." opens the trade page over the room, a deal, Escape, and Dobb goes along the counter; Alt+G saves the game in the room as "room", Alt+L loads it, the room comes back as it stood, and a click reads the ledger |
 
 ## What the files are
 
@@ -72,7 +75,8 @@ two steps, one tick apart, so the screen sees it move, before it is clicked.
 - `fonts/`, `pictures/`, `audio/`: the fonts, pictures and sounds.
 - `tools/`: the scripts that made the pictures, fonts, sounds, the talk's layout and `ASSETS.toml`. The scripts use
   only the Python 3 standard library, except `tools/fonts.py`, which needs Pillow and the DejaVu fonts.
-- `rooms/`, `sprites/`, `scripts/wheel.lua`: the lamp wheel (see below).
+- `rooms/`, `sprites/`, `scripts/wheel.lua`: the lamp wheel and the store room (see below).
+- `rules/saving.json`: where the game may be saved: the chart, a system's page, and a room inside a system's page.
 - `ASSETS.toml`, `LICENSE`: where each file comes from and its licence. The pack is CC0-1.0, except the font atlases,
   which are made from DejaVu fonts (`fonts/LICENSE-DejaVu.txt`).
 
@@ -138,10 +142,29 @@ says, and runs their `on_click` as the captain arrives, so the wheel is pulled w
 window the script turns the captain back to the room (`a:face`) and the captain says what is out there (`r.say` by
 the captain: its `talk_s` plays). See [rooms](../../../docs/modding/experimental/rooms.md#walking).
 
-The backdrop and the wheel's sprite are drawn by `tools/room_art.py`, and the captain by `tools/actor_art.py` (a
-figure of filled shapes, lit from the upper left, outlined, six frames to a walk), on the pack's palette, in entries
-below 240 (in a room the game puts the toolkit's colours in 240 to 255). Rooms came with pack format 4, and walking in
-them with format 5, which `game.toml` says.
+## The store room
+
+The lamp hall's right edge is a way to Pell's store room: a hotspot (`back`) whose `exit` names the room `store_room`
+and its entry `hall` (the set file's format 3). Acting on it walks the captain there, and the store room takes the
+hall's place, the captain at its doorway; the doorway's exit goes back to the hall by its entry `store`, and Escape in
+either goes back to Pell's talk. The store room, `rooms/store_room.json`, has shelves, a ledger on the counter, and
+Dobb, the keeper: an actor of its own costume (`sprites/keeper.json`) who stands behind the counter (the counter is a
+walk-behind, and he has a walkable strip of his own there). A click on Dobb walks the captain to the counter; he asks,
+and "Show me the goods." opens the trade page over the room (`r.trade`), at the Quayfolk's prices. As it opens he is
+told (`on_trade`) and turns to his shelves; as it closes he is told how many deals were made, and after one he goes
+along the counter to put the goods away while he says so. The room counts the captain's visits in a variable of its
+own (`r.set_var`, the game's `room.store_room.visits`), which the ledger reads.
+
+`rules/saving.json` names the room inside the page of a system (`"inside": {"room": "system_view"}`): the game can be
+saved in a room at rest with Alt+G and loaded with Alt+L, and a load opens Quay's page with the room over it as it
+stood (the room's function runs again, `r.loaded()` true, and counts no visit). See
+[rooms](../../../docs/modding/experimental/rooms.md#entries-and-exits).
+
+The backdrops and the wheel's sprite are drawn by `tools/room_art.py`, and the captain and Dobb by
+`tools/actor_art.py` (a figure of filled shapes, lit from the upper left, outlined, six frames to a walk; Dobb the same
+figure in other colours), on the pack's palette, in entries below 240 (in a room the game puts the toolkit's colours in
+240 to 255). Rooms came with pack format 4, walking in them with format 5, and entries, exits, saving in a room and the
+trade page over it with format 6, which `game.toml` says.
 
 ## The ship
 

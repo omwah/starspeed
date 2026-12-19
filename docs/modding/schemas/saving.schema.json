@@ -14,7 +14,7 @@
       "items": {"type": "string", "pattern": "^[a-z0-9_]{1,32}$"}
     },
     "inside": {
-      "description": "Pages that sit inside a checkpoint: a save made on one resumes at that checkpoint.",
+      "description": "Pages that sit inside a checkpoint: a save made on one resumes at that checkpoint. \"room\" (pack format 6) lets the game be saved in a room, at rest: the load resumes at the checkpoint named (chart, system_page, system_view or cockpit) with the room entered over it again as it stood.",
       "type": "object",
       "maxProperties": 32,
       "propertyNames": {"pattern": "^[a-z0-9_]{1,32}$"},

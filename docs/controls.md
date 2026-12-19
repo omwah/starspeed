@@ -135,7 +135,8 @@ a pack game's picture, of its own size, keeps its shape.
 In the game: "Settings" on the first menu or the Pause menu, then "Keys". Choose an action and press the key or
 button for it. The new one takes the place of the action's others of the same kind (a key replaces its keys, a
 gamepad button its buttons). A key that another action on the same screen already has is allowed, and both lines
-say so. Each Keys page has a line that restores its defaults.
+say so. Each Keys page has a line that restores its defaults. A game that has rooms has a page of the rooms' keys
+(Rooms), and one whose mods add actions a page of theirs (Mods).
 
 In the settings file (see the [README](../README.md#settings)):
 
