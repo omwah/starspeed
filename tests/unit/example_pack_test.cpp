@@ -197,6 +197,44 @@ TEST(example_pack, the_trading_page_is_one_page_with_a_heading_for_each_family_a
     EXPECT_NE(said.find("state ff9eda832e626a3c"), std::string::npos) << said;
 }
 
+TEST(example_pack, one_page_is_pictured_by_a_mod_that_opens_it_as_the_chart_comes_up) {
+    // The recipe of testing.md ("A picture of one page"), as it is written there.
+    const fs::path work = starspeed::test_files::temp_root() / "example_pack" / "one_page";
+    fs::remove_all(work);
+    write(work / "pages/one-page/mod.toml", "id = \"one-page\"\nname = \"One page\"\n"
+                                            "version = \"1.0.0\"\nkind = \"lua\"\napi = 1\n"
+                                            "experimental = true\n");
+    const auto main_with = [&](const std::string& open) {
+        write(work / "pages/one-page/main.lua",
+              "local ss = starspeed\nlocal asked = false\nss.on(\"chart_opened\", function(e)\n"
+              "    if asked then return end\n    asked = true\n    ss.screen.open(" +
+                  open + ")\nend)\n");
+    };
+    write(work / "new-game.input",
+          "starspeed-input 1\nseed 3\nintro 0\n10 down key:return\n11 up key:return\n40 end\n");
+    const struct {
+        const char* open;
+        const char* screen;
+    } pages[] = {{R"("system_view", {system = 2})", "screen system_view"},
+                 {R"("trade", {species = 3})", "screen trade"},
+                 {R"("ending", {outcome = "dawn_berth"})", "screen ending"}};
+    for (const auto& page : pages) {
+        main_with(page.open);
+        const fs::path shot = work / "page.png";
+        fs::remove(shot);
+        std::string said;
+        EXPECT_EQ(launch(example,
+                         "--mods " + quoted(work / "pages") + " --replay " +
+                             quoted(work / "new-game.input") + " --shot " + quoted(shot),
+                         said),
+                  0)
+            << said;
+        EXPECT_NE(said.find(page.screen), std::string::npos) << page.open << "\n" << said;
+        EXPECT_EQ(said.find("is not done"), std::string::npos) << said;
+        EXPECT_TRUE(fs::is_regular_file(shot)) << said;
+    }
+}
+
 TEST(example_pack, the_ending_is_made_and_written_as_a_picture) {
     const fs::path shot = starspeed::test_files::temp_root() / "example_pack" / "ending.png";
     fs::create_directories(shot.parent_path());

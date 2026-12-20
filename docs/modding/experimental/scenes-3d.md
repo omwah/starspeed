@@ -665,6 +665,28 @@ What is over the picture is drawn in the order of `layer` (0 by default), then i
 its `ticks` is gone. Nothing is moved to keep it inside the picture: words or a picture placed past an edge are cut
 there (a caption's `y` is the top of its letters).
 
+#### A scene that is only a picture
+
+A scene needs no camera and no bodies. One registered with `set = false` that places none has the sky behind
+(the starfield, which `s.sky{stars = false}` takes away), and what it puts over the picture on top: a picture that
+fills its space (`s.space()`: the cockpit layout's, for a scene with no set) covers the sky, and the captions, the
+words boxes and the choices are drawn over it as in any scene. So a full-screen 2D page that waits for a choice, plays
+sounds and changes as it goes (a game of dice, a notice board, a still with words) is a scene of a few lines:
+
+```lua
+local ss = starspeed
+ss.scene3d("notice", {set = false}, function(s, args)
+    local w, h = s.space()
+    s.picture{name = "notice_board", x = 0, y = 0}          -- pictures/notice_board.png, w by h
+    s.caption{text = "WANTED", x = w // 2, y = 20, align = "centre"}
+    local answer = s.choice{words = "Take the job?", answers = {"TAKE IT", "LEAVE IT"}, default = 2}
+    ss.store.job_taken = answer == 1
+end)
+```
+
+The game must still fly its fights in the wide world (above): the scene is played on the same screen as any other. It
+is checked, walked and tried as any scene is (`--scene3d notice --shot notice.png`, `--answers 1`).
+
 ### Sounds
 
 | Call | What it does |
@@ -790,6 +812,35 @@ otherwise (a playing that does not end goes down only its first choice of its ow
 Once a playing of a scene has been seen not to end, its later playings (its other branches, arguments and systems) are
 played for 4,200 ticks at the most (a minute of the game's clock), and one cut short so is not judged by its length. The
 walk's technical ceilings are 1024 playings of a scene and 360,000 ticks of a playing.
+
+**A menu that loops back.** A choice the scene shows again after each answer (a dice table's ROLL, RAISE and
+LEAVE, LEAVE the default that ends it) is a new choice of the playing each time it comes up, so the walk branches at
+every one: the default path ends at once, then ROLL and RAISE are each played with the next menu at its default, then
+each of them is followed by ROLL and by RAISE again, and so on, three times as many playings at each depth. Such a
+scene ends every time, so it is never "still playing"; it is walked until the 1024 playings of the ceiling are spent,
+which is slow, and is reported `made (1024 playings; stopped at the walk's technical ceiling of 1024 playings)`. Two
+ways keep it finite:
+
+- Count the turns in the playing and stop offering what loops after a few (`shown = false` takes an answer out of a
+  choice without changing the others' numbers). The walk then plays every answer to that depth and no deeper, and
+  the player meets the same menu until the count is reached:
+
+  ```lua
+  local rolls = 0
+  while true do
+      local more = rolls < 2 -- (a real game might count far more: the walk plays 1 + 2 + 4 + ...)
+      local a = s.choice{words = "Roll?", default = 3,
+                         answers = {{text = "ROLL", shown = more}, {text = "RAISE", shown = more}, "LEAVE"}}
+      if a == 3 then return end
+      rolls = rolls + 1
+  end
+  ```
+
+  This one is walked in 7 playings (1, then 2 after one turn, then 4 after two).
+- Give the walk an argument of its own (`walk_args = {{walk = true}}`) and hide the looping answers when it is
+  there (`shown = not args.walk`). The walk then plays only LEAVE, in one playing, and nothing of the loop is
+  played by it: use it where a turn of the loop cannot fail in a way the walk should find, and try the loop itself
+  with `--scene3d <name> --answers 1,1,2,3`. The game never passes `walk`, so the player sees every answer.
 
 For an editor, [`docs/modding/lua/starspeed.lua`](../lua/starspeed.lua) gives the scene calls' arguments and what they
 give back as annotations of the Lua language server (LuaLS): put its folder in the editor's library.

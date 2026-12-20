@@ -113,6 +113,49 @@ again.play(recording);
 assert(again.marks() == run.marks());
 ```
 
+## A picture of one page
+
+To look at one page (a system's page, a trading page) without walking every screen or recording the way to it, a
+small mod opens it as the star chart first comes up, and a short recording that starts a new game takes its
+picture. The mod is kept outside the pack (in a folder given with `--mods`), so the pack itself is not changed:
+
+```
+pages/one-page/mod.toml:
+    id = "one-page"
+    name = "One page"
+    version = "1.0.0"
+    kind = "lua"
+    api = 1
+    experimental = true
+
+pages/one-page/main.lua:
+    local ss = starspeed
+    local asked = false
+    ss.on("chart_opened", function(e)
+        if asked then return end
+        asked = true
+        ss.screen.open("system_view", {system = 2}) -- (the third system of the cluster's file)
+    end)
+
+new-game.input (Return on the title's first line, New game, then 30 ticks):
+    starspeed-input 1
+    seed 3
+    intro 0
+    10 down key:return
+    11 up key:return
+    40 end
+```
+
+    starspeed --data mygame --mods pages --replay new-game.input --shot system-2.png
+
+The replay ends with `screen system_view` and the picture is the page of that system. `screen.open` takes any screen
+of the catalogue with what it is opened with ([what a handler may ask
+for](README.md#what-a-handler-may-ask-for)): `trade` with `{species = 3}`, `ending` with `{outcome = "<an outcome's
+name>"}`, and so on; a request that cannot be made is said in the run's output (`its request for the screen ... is not
+done`). Change the number and run it again to take each page in turn. A `--walk` does not follow such requests (it lists them), so this needs `--replay`. A game whose title menu has
+another first line, or a game with a script that opens something over the chart first, needs the recording to
+match: record it once with `--record`.
+
 ## Walking every screen
 
 `starspeed --data <game> --walk` starts the game as a normal launch does (the same files, mods and options), with no

@@ -44,7 +44,8 @@ Edit a file, then run all three. Each must end as shown.
 | `species.json`, `clusters/`, ... | people, systems | [data](packs.md#the-games-own-data-files) |
 | `rules/items.json` | the goods | [items](items.md) |
 | `layouts/*.json` | where each screen puts things | [trade](layouts-trade.md) |
-| `dialog/`, `words/`, `scenes/` | talks, scenes | [files](packs.md#what-a-packs-files-hold) |
+| `dialog/`, `words/` | talks | [files](packs.md#what-a-packs-files-hold) |
+| `scenes/2d/` | 2D scenes (format 2) | [format](packs.md#which-starspeed-a-pack-needs) |
 | `sprites/` | a talk's speaker that idles and talks; Aseprite files too | [sprites](sprites.md) |
 | `rooms/` | a picture to point into, run by a script; actors who walk | [rooms](rooms.md#walking) |
 | `rooms/` (format 3) | entries, exits, trade over a room | [exits](rooms.md#entries-and-exits) |
@@ -114,8 +115,10 @@ more than one screen use `--replay`.
 
 ## 8. `format`
 
-`format = N` in `game.toml` says which pack format the game needs (3 for sprites, 4 rooms, 5
-walking in them, 6 entries, exits and saves in rooms: `check` names the one to say). A starspeed
+`format = N` in `game.toml` says which pack format the game needs (2 for 2D scenes in
+`scenes/2d/`, 3 for sprites, 4 rooms, 5 walking in them, 6 entries, exits and saves in rooms:
+`check` names the one to say). 2D scenes left in `scenes/*.json` are refused: move them
+(`starspeed-pack folders --fix`) and say format 2 or more. A starspeed
 too old for it says `there is nothing called 'format'` or `this game needs pack format N`: use a
 newer one
 ([details](packs.md#which-starspeed-a-pack-needs)).
