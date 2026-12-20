@@ -9,12 +9,20 @@
 
 #include <cstddef>
 #include <memory>
+#include <string_view>
 
 namespace starspeed::games::combat {
 struct ship_layout;
 }
 
 namespace starspeed::games::pack {
+
+/// Whether `name` is one plain part of a path the pack's files are read at: 1 to 64 letters
+/// (ASCII), digits, '.', '-' and '_', not beginning with '.'.
+bool plain_pack_name(std::string_view name);
+/// Whether `path` is plain parts joined by '/', 128 bytes at most: the only paths a pack's
+/// pictures, scenes and the like are read at (any other is as a file the pack has not).
+bool plain_pack_path(std::string_view path);
 
 /// The layout of the pack's systems (`rules/systems.json` in the pack itself, not a mod's over it):
 /// the places a system has for deposits, the kinds of deposit and the fields a system keeps. A pack

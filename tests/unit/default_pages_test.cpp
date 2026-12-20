@@ -21,14 +21,15 @@
 #include "vfs/vfs.h"
 
 #include <algorithm>
-#include <cstdlib>
 #include <cstdint>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <gtest/gtest.h>
+#include <iterator>
 #include <map>
-#include <nlohmann/json.hpp>
 #include <memory>
+#include <nlohmann/json.hpp>
 #include <set>
 #include <sstream>
 #include <string>
@@ -1252,6 +1253,45 @@ TEST(default_pages_arrangement, the_system_page_shows_the_packs_picture_of_the_s
     ASSERT_NE(second, nullptr);
     EXPECT_EQ(second->picture(), nullptr);
     EXPECT_FALSE(second->layout_record().picture.has_value());
+}
+
+TEST(default_pages_arrangement,
+     a_system_named_with_spaces_or_an_apostrophe_has_its_picture_at_its_plain_file_name) {
+    // The names looked for, in order: the name in lower case, then (where another) its plain name.
+    using screens::system_picture_names;
+    EXPECT_EQ(system_picture_names("Brine"), (std::vector<std::string>{"brine"}));
+    EXPECT_EQ(system_picture_names("Hale's Reach"),
+              (std::vector<std::string>{"hale's reach", "hales-reach"}));
+    EXPECT_EQ(system_picture_names("Salt Quay"),
+              (std::vector<std::string>{"salt quay", "salt-quay"}));
+    EXPECT_EQ(system_picture_names(".Rest_2 (old)"),
+              (std::vector<std::string>{".rest_2 (old)", "rest_2-old"}));
+    EXPECT_EQ(system_picture_names("Caf\xC3\xA9 \xE2\x80\x99Ore"),
+              (std::vector<std::string>{"caf\xC3\xA9 \xE2\x80\x99ore", "caf-ore"}));
+    EXPECT_EQ(system_picture_names("Brine/Deep"),
+              (std::vector<std::string>{"brine/deep", "brinedeep"}));
+    // (Only a plain name is read, and the lower-case name of one is its plain name already.)
+    for (const auto* name : {"Brine", "Hale's Reach", "Salt Quay", ".Rest_2 (old)"})
+        EXPECT_TRUE(pack::plain_pack_name(system_picture_names(name).back())) << name;
+    EXPECT_FALSE(pack::plain_pack_name("hale's reach"));
+    // The page of "Hale's Reach" shows pictures/systems/hales-reach.png.
+    const auto dir = pack_with_picture("apostrophe", "systems", "hales-reach.png");
+    {
+        std::ifstream in(dir / "clusters/1.json");
+        std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+        in.close();
+        const auto at = text.find("\"Brine\"");
+        ASSERT_NE(at, std::string::npos);
+        text.replace(at, 7, "\"Hale's Reach\"");
+        std::ofstream(dir / "clusters/1.json") << text;
+    }
+    loaded run(dir);
+    ASSERT_NE(run.game, nullptr);
+    run.go_to("Hale's Reach");
+    const auto page = run.game->make_page_here();
+    auto* view = dynamic_cast<screens::system_screen*>(page.get());
+    ASSERT_NE(view, nullptr);
+    EXPECT_NE(view->picture(), nullptr);
 }
 
 namespace {

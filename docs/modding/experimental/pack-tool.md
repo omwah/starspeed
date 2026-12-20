@@ -84,8 +84,11 @@ is clean has none. It reads and judges:
   (`scene3d:`, `scene3d_after:`) that names a scene no script registers, and (a warning) a set file no scene is
   played with.
 - **System pictures**: where `layouts/system_view.json` gives a `picture` area, the system page looks for
-  `pictures/<folder>/<the system's name in lower case>.png`. Each system of each cluster whose picture the pack lacks
-  is one problem, naming the cluster's file, the system and the path. A game that leaves the system view out, or whose
+  `pictures/<folder>/<name>.png`, `name` the system's name in lower case or else its plain form ("Hale's Reach":
+  `hales-reach`; the rule is in [the system view's layout](layouts-system_view.md)), and reads it only at a plain
+  path, as `check` does. Each system of each cluster whose picture the pack lacks is one problem, naming the
+  cluster's file, the system and the path (the plain form), and a file there by the name as it is (`pell's
+  landing.png`) that the page would not read. A game that leaves the system view out, or whose
   layout gives no `picture`, is told nothing.
 - **Pictures a screen cannot draw** (see [the game's palette](packs.md#the-games-palette)): a picture the game draws
   only as a palette picture that is not one is a problem that says what the picture is and what to do

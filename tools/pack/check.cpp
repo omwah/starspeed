@@ -28,6 +28,7 @@
 #include "games/common/room/room_state.h"
 #include "games/common/scene3d/scene3d_screen.h"
 #include "games/common/scene3d/scene3d_set.h"
+#include "games/common/screens/system_view_layout.h"
 #include "games/common/screens/trade_lines.h"
 #include "games/common/screens/trade_page_record.h"
 #include "games/common/sequence/menus.h"
@@ -1485,8 +1486,10 @@ private:
     }
 
     /// A system's picture that the system page looks for and the pack does not have. The page looks
-    /// for `pictures/<folder>/<the system's name in lower case>.png` where `layouts/system_view.json`
-    /// gives a `picture` area; a game with no system view, or with no such area, looks for none.
+    /// for `pictures/<folder>/<name>.png` where `layouts/system_view.json` gives a `picture` area,
+    /// `name` the system's name in lower case or else its plain file name
+    /// (`screens::system_picture_names`), each only at a plain path; a game with no system view,
+    /// or with no such area, looks for none.
     void check_system_pictures() {
         if (!whole_ || !numbers_read_)
             return;
@@ -1507,33 +1510,50 @@ private:
             if (!cluster || !*cluster)
                 continue;
             for (std::size_t i = 0; i < (*cluster)->systems.size(); ++i) {
-                std::string name = (*cluster)->systems[i].name;
-                std::ranges::transform(name, name.begin(), [](unsigned char ch) {
-                    return static_cast<char>(std::tolower(ch));
-                });
-                const std::string path = "pictures/" + area->folder + "/" + name + ".png";
-                if (has(path) && !lfs_.contains(vfs::normalise_path(path))) {
+                const auto& system_name = (*cluster)->systems[i].name;
+                // (The page reads the first of the names the pack has, and only at a plain path:
+                // a file named with a space or an apostrophe is as no file.)
+                const auto names = games::screens::system_picture_names(system_name);
+                std::optional<std::string> found, not_plain;
+                for (const auto& name : names) {
+                    const std::string path = "pictures/" + area->folder + "/" + name + ".png";
+                    if (!gp::plain_pack_path(area->folder + "/" + name)) {
+                        if (has(path))
+                            not_plain = path;
+                        continue;
+                    }
+                    if (lfs_.contains(vfs::normalise_path(path)) || has(path) ||
+                        content().picture(area->folder + "/" + name)) {
+                        found = path;
+                        break;
+                    }
+                }
+                if (found) {
                     // (The page draws only an 8-bit picture: any other it leaves out, with no
                     // word.)
-                    if (const auto f = facts_of(path);
-                        f && !is_8_bit(f->kind) && told_.insert(path).second)
-                        add(path, "(file)",
+                    if (const auto f = facts_of(*found);
+                        !lfs_.contains(vfs::normalise_path(*found)) && f && !is_8_bit(f->kind) &&
+                        told_.insert(*found).second)
+                        add(*found, "(file)",
                             "is " + kind_words(f->kind) +
                                 "; the system page draws only palette "
                                 "pictures, so the page of " +
-                                (*cluster)->systems[i].name +
+                                system_name +
                                 " would show none. Make it an 8-bit palette PNG on the game's "
                                 "palette: " +
-                                convert_words(path));
+                                convert_words(*found));
                     continue;
                 }
-                if (lfs_.contains(vfs::normalise_path(path)) ||
-                    content().picture(area->folder + "/" + name))
-                    continue;
-                add(file, "system " + std::to_string(i) + " ('" + (*cluster)->systems[i].name + "')",
-                    "the system page looks for the picture " + path +
-                        " (the 'picture' of layouts/system_view.json) and the pack has none: add "
-                        "that picture, or leave 'picture' out of the layout");
+                const std::string wanted = "pictures/" + area->folder + "/" + names.back() + ".png";
+                add(file, "system " + std::to_string(i) + " ('" + system_name + "')",
+                    "the system page looks for the picture " + wanted +
+                        " (the 'picture' of layouts/system_view.json) and the pack has none" +
+                        (not_plain ? "; " + *not_plain +
+                                         " is not read, its name not being a plain file name "
+                                         "(letters, digits, '.', '-' and '_'): rename it " +
+                                         wanted
+                                   : std::string()) +
+                        ": add that picture, or leave 'picture' out of the layout");
             }
         }
     }

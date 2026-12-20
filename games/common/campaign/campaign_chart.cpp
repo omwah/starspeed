@@ -1069,9 +1069,10 @@ std::unique_ptr<ui::screen> campaign::make_system_screen(entt::entity system) {
     if (content_) {
         if (plain) {
             // (The page has a picture area where the pack has this system's picture, as
-            // pictures/systems/<name in lower case>.png.)
+            // pictures/systems/<name>.png, the name in lower case or its plain form.)
             const auto& named = world_.get<star_system_info>(system).name;
-            std::shared_ptr<const content::image> found = content_->picture(screens::default_picture_name("systems", named));
+            std::shared_ptr<const content::image> found =
+                screens::find_system_picture(*content_, "systems", named);
             page->set_layout(screens::default_system_view_layout(
                 *default_page_metrics(), !content_->screens().system_page.descriptions.empty(),
                 found != nullptr, offers_fuel));
@@ -1106,12 +1107,10 @@ std::unique_ptr<ui::screen> campaign::make_system_screen(entt::entity system) {
         if (static_cast<std::size_t>(info.index) < descriptions.size())
             page->set_description(descriptions[static_cast<std::size_t>(info.index)]);
         if (const auto& area = content_->system_view().picture) {
-            std::string name = info.name;
-            std::ranges::transform(name, name.begin(), [](unsigned char ch) {
-                return static_cast<char>(std::tolower(ch));
-            });
-            name = area->folder + "/" + name;
-            auto picture = content_->picture(name);
+            // (The system's name in lower case where the pack has that picture, else its plain
+            // file name; a missing picture is told by the last.)
+            std::string name;
+            auto picture = screens::find_system_picture(*content_, area->folder, info.name, &name);
             // (The page draws only a palette picture and leaves out any other, which it does not
             // say, so it is said here, once for each picture.)
             if (picture && picture->format != content::pixel_format::indexed8 &&

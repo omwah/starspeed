@@ -70,7 +70,7 @@
       }
     },
     "picture": {
-      "description": "A picture of the system: the rectangle x, y, width, height of the page in which the pack's picture `pictures/<folder>/<the system's name in lower case>.png` is drawn. A picture that is not there is not drawn. Left out (the original games'): no picture.",
+      "description": "A picture of the system: the rectangle x, y, width, height of the page in which the pack's picture `pictures/<folder>/<name>.png` is drawn: `name` the system's name in lower case where the pack has that picture at a plain path, else its plain form (lower case, a space turned to '-', every character but letters, digits, '.', '-' and '_' left out, no '.' first: \"Hale's Reach\" is hales-reach). A picture that is not there is not drawn. Left out (the original games'): no picture.",
       "type": "object",
       "additionalProperties": false,
       "required": ["x", "y", "width", "height", "folder"],

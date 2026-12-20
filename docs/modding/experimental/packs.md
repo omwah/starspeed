@@ -713,7 +713,9 @@ the picture panel and the table panel.
 - The system page has the name above, the facts (owner, status, position, deposits, the game's line
   about the system, what mining said) in a panel on the left, the system's picture in a panel on its
   right, the menu in a panel under them and the keys under that. The picture is the pack's
-  `pictures/systems/<name>.png`, the system's name in lower case (the same file
+  `pictures/systems/<name>.png`, the system's name in lower case, with a space turned to `-` and an
+  apostrophe or any other character not plain left out ("Hale's Reach": `hales-reach.png`; the
+  rule is in [the system view's layout](layouts-system_view.md); the same file
   `layouts/system_view.json` names with `picture`; `starspeed-pack check` says each system whose
   picture the page looks for and does not find). A system with no picture has the facts across the
   whole row.

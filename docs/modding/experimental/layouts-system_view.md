@@ -66,12 +66,21 @@ chosen by the pointer either. `{"x": 960, "y": 590, "width": 240, "step": 20}` p
 work as before in either case. The areas must lie inside the space, as the menu must. Places and the pointer are in
 the page's units, whatever size the picture is shown at.
 
-**The picture.** With `picture` the page draws, in the rectangle, the picture `pictures/<folder>/<the system's name in
-lower case>.png` of the pack: a palette picture (an 8-bit indexed PNG, not a full-colour one) on [the game's palette](packs.md#the-games-palette), the 256 colours every picture of the pack shares (index 0 shows what is behind it), drawn first so that
+**The picture.** With `picture` the page draws, in the rectangle, the picture `pictures/<folder>/<name>.png` of the
+pack, where `name` is the system's file name (below): a palette picture (an 8-bit indexed PNG, not a full-colour one) on [the game's palette](packs.md#the-games-palette), the 256 colours every picture of the pack shares (index 0 shows what is behind it), drawn first so that
 the page's words and frame lie over it, at the size of its own pixels (so a picture meant to fill the rectangle is made
-`width` by `height` units' worth of pixels). `folder` is one plain name (letters, digits, `.`, `-`, `_`). A system whose
-file is not there (or whose name is not a plain file name) is drawn without a picture, and the game says so once on its
-error output; so is a picture that is full colour (`check` says so too, and `starspeed-pack picture`
+`width` by `height` units' worth of pixels). `folder` is one plain name (letters, digits, `.`, `-`, `_`).
+
+The system's file name is its name in lower case where that is a plain file name and the pack has that picture;
+otherwise it is the name's plain form: in lower case, each space turned to `-`, and every other character that is
+not a letter, a digit, `.`, `-` or `_` left out (an apostrophe, a bracket, a letter with an accent), with no `.` at
+its start. So "Hale's Reach" has its picture at `hales-reach.png`, "Salt Quay" at `salt-quay.png`, and
+"Wick" at `wick.png` as ever. A file named with the spaces or the apostrophe (`hale's reach.png`) is never read:
+the pack's files are read only at plain paths. `starspeed-pack check` looks for each system's picture as the page
+does, and says which file a system lacks (and a file by the name as it is that the page would not read).
+
+A system whose file is not there is drawn without a picture, and the game says so once on its error output (naming
+the plain form); so is a picture that is full colour (`check` says so too, and `starspeed-pack picture`
 makes a palette picture of it). The picture's palette is installed before the page is drawn (the toolkit's last sixteen entries stay the
 toolkit's, unless the picture carries them), so a page of a game whose colours are its own is drawn in them whichever screen
 was drawn before it; name those entries in `colours`, not the toolkit's, which a picture's palette can leave black. The rectangle must lie inside the space; the layout does not keep the words off the picture, so a game

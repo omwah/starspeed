@@ -5,11 +5,56 @@
 #include "core/layout.h"
 #include "render/renderer.h"
 
+#include <cctype>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace starspeed::games::screens {
+
+/// The names a system's picture is looked for by, in this order: the system's name in lower case,
+/// and then, where it is another, its plain file name: the name in lower case with each space
+/// turned to '-' and every other byte that is not a letter, a digit, '.', '-' or '_' left out
+/// (an apostrophe, a letter beyond ASCII), and no '.' at its start ("Hale's Reach" is
+/// `hales-reach`). The first is read only where it is itself a plain name, so a system named with
+/// spaces or apostrophes has its picture at the second.
+inline std::vector<std::string> system_picture_names(std::string_view system_name) {
+    std::string lower(system_name), plain;
+    for (auto& c : lower)
+        c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    for (const char c : lower) {
+        const auto u = static_cast<unsigned char>(c);
+        if (u < 0x80 && (std::isalnum(u) || c == '.' || c == '-' || c == '_'))
+            plain += c == '.' && plain.empty() ? std::string() : std::string(1, c);
+        else if (c == ' ')
+            plain += '-';
+    }
+    std::vector<std::string> names{lower};
+    if (plain != lower && !plain.empty())
+        names.push_back(plain);
+    return names;
+}
+
+/// The picture of the system called `system` in `folder` of `content`'s pictures (a
+/// `content_source`), by the first of `system_picture_names` it has, or null; `name` is set to the
+/// last name looked for (`<folder>/<name>`), the plain form where none was found.
+template <class Content>
+auto find_system_picture(const Content& content, std::string_view folder, std::string_view system,
+                         std::string* name = nullptr) {
+    decltype(content.picture(std::string_view{})) found;
+    for (const auto& one : system_picture_names(system)) {
+        std::string path(folder);
+        path += '/';
+        path += one;
+        found = content.picture(path);
+        if (name)
+            *name = path;
+        if (found)
+            break;
+    }
+    return found;
+}
 
 /// The system view's layout, in units of its own space.
 struct system_view_layout {
@@ -53,8 +98,8 @@ struct system_view_layout {
     };
 
     /// The picture of the system: a rectangle of the page in which the pack's picture
-    /// `<folder>/<the system's name in lower case>` is drawn (as it is, a unit to a pixel of the
-    /// picture's size; a picture that is not there is not drawn).
+    /// `<folder>/<name>` is drawn, `name` the first of `system_picture_names` the pack has (as it
+    /// is, a unit to a pixel of the picture's size; a picture that is not there is not drawn).
     struct picture_area {
         render::rect area{};
         std::string folder;

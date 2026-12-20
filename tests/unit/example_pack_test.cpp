@@ -220,6 +220,37 @@ TEST(example_pack, the_check_reports_each_system_picture_the_page_looks_for_and_
     EXPECT_EQ(found.size(), 3u) << all_of(found); // (once for each; Tallow and Ember have theirs)
 }
 
+TEST(example_pack, the_check_finds_a_system_picture_where_the_page_does_and_only_there) {
+    // Wick named "Wick's Rest": a picture by the name as it is ("wick's rest.png") is not read, as
+    // the page reads none at a path that is not plain, so the check says so.
+    const auto pack = copy_of_example("system_picture_plain_name");
+    auto text = text_of(pack / "clusters/1.json");
+    const auto at = text.find("\"Wick\"");
+    ASSERT_NE(at, std::string::npos);
+    text.replace(at, 6, "\"Wick's Rest\"");
+    write(pack / "clusters/1.json", text);
+    fs::rename(pack / "pictures/systems/wick.png", pack / "pictures/systems/wick's rest.png");
+    const auto pictures = [](const std::vector<problem>& found) {
+        std::vector<problem> about;
+        for (const auto& p : found)
+            if (p.what.find("pictures/systems") != std::string::npos)
+                about.push_back(p);
+        return about;
+    };
+    auto found = pictures(check_pack(pack));
+    EXPECT_TRUE(has_problem(found, "clusters/1.json", "'Wick's Rest'",
+                            "looks for the picture pictures/systems/wicks-rest.png"))
+        << all_of(found);
+    EXPECT_TRUE(has_problem(found, "clusters/1.json", "'Wick's Rest'",
+                            "pictures/systems/wick's rest.png is not read"))
+        << all_of(found);
+    EXPECT_EQ(found.size(), 1u) << all_of(found);
+    // At its plain name the check finds it, as the page does.
+    fs::rename(pack / "pictures/systems/wick's rest.png", pack / "pictures/systems/wicks-rest.png");
+    found = pictures(check_pack(pack));
+    EXPECT_TRUE(found.empty()) << all_of(found);
+}
+
 TEST(example_pack, a_game_with_no_system_page_picture_is_told_nothing_of_system_pictures) {
     const auto pack = copy_of_example("no_system_picture_area");
     fs::remove_all(pack / "pictures/systems");

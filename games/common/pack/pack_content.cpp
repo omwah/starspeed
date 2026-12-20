@@ -948,30 +948,11 @@ private:
         return std::optional<supply::mesh_list>(std::move(*list));
     }
     /// A name that is one plain path part: letters, digits, '.', '-' and '_'.
-    static bool safe(std::string_view name) {
-        return !name.empty() && name.size() <= 64 && name.front() != '.' &&
-               std::ranges::all_of(name, [](char c) {
-                   return std::isalnum(static_cast<unsigned char>(c)) || c == '.' || c == '-' ||
-                          c == '_';
-               });
-    }
+    static bool safe(std::string_view name) { return plain_pack_name(name); }
 
     /// A path of plain parts under the pack: parts of letters, digits, '.', '-' and '_', none
     /// beginning with '.', joined by '/'.
-    static bool safe_path(std::string_view path) {
-        if (path.empty() || path.size() > 128)
-            return false;
-        std::size_t from = 0;
-        while (true) {
-            const auto to = path.find('/', from);
-            const auto part = path.substr(from, to == std::string_view::npos ? to : to - from);
-            if (!safe(part))
-                return false;
-            if (to == std::string_view::npos)
-                return true;
-            from = to + 1;
-        }
-    }
+    static bool safe_path(std::string_view path) { return plain_pack_path(path); }
 
     const vfs::vfs& files_;
     content::string_table strings_;
@@ -1036,6 +1017,29 @@ read_pack_content(const vfs::vfs& files, std::shared_ptr<const trade::item_table
                   std::shared_ptr<const combat::ship_layout> ship, std::size_t launch_kinds) {
     return read_all(
         std::make_unique<pack_content>(files, std::move(items), std::move(ship), launch_kinds));
+}
+
+bool plain_pack_name(std::string_view name) {
+    return !name.empty() && name.size() <= 64 && name.front() != '.' &&
+           std::ranges::all_of(name, [](char c) {
+               return std::isalnum(static_cast<unsigned char>(c)) || c == '.' || c == '-' ||
+                      c == '_';
+           });
+}
+
+bool plain_pack_path(std::string_view path) {
+    if (path.empty() || path.size() > 128)
+        return false;
+    std::size_t from = 0;
+    while (true) {
+        const auto to = path.find('/', from);
+        const auto part = path.substr(from, to == std::string_view::npos ? to : to - from);
+        if (!plain_pack_name(part))
+            return false;
+        if (to == std::string_view::npos)
+            return true;
+        from = to + 1;
+    }
 }
 
 } // namespace starspeed::games::pack
