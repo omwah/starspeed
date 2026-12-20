@@ -782,7 +782,8 @@ public:
             [&](lua_State* l) {
                 lua_pushinteger(l, level);
                 lua_pushinteger(l, stage);
-                return 2;
+                lua_pushinteger(l, number_); // (the species fought, after what came before it)
+                return 3;
             },
             // `base()` or `base(level, stage)`.
             [&](lua_State* l) -> std::function<void()> {
@@ -810,7 +811,8 @@ public:
                 lua_setfield(l, -2, "player_firing");
                 lua_pushboolean(l, s.may_dodge);
                 lua_setfield(l, -2, "may_dodge");
-                return 2;
+                lua_pushinteger(l, number_);
+                return 3;
             },
             // `base()`, `base(i)` or `base(i, senses)`.
             [&](lua_State* l) -> std::function<void()> {
@@ -855,7 +857,8 @@ public:
             [&](lua_State* l) {
                 lua_pushinteger(l, level);
                 lua_pushinteger(l, stage);
-                return 2;
+                lua_pushinteger(l, number_); // (the species fought, after what came before it)
+                return 3;
             },
             [&](lua_State* l) -> std::function<void()> {
                 const int given_level =
@@ -884,7 +887,8 @@ public:
                 lua_setfield(l, -2, "player_firing");
                 lua_pushboolean(l, s.may_dodge);
                 lua_setfield(l, -2, "may_dodge");
-                return 2;
+                lua_pushinteger(l, number_);
+                return 3;
             },
             [&](lua_State* l) -> std::function<void()> {
                 const int at = lua_isnoneornil(l, 1) ? index : index_at(l, w, 1);

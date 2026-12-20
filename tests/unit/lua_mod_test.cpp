@@ -2368,7 +2368,8 @@ protected:
         const hooks::fight_data data{
             combat::original_stats_book(), from_game_,
             [this](hooks::species_number n) -> const hooks::species_traits* {
-                return n == hooks::species_number{3} ? &traits_ : nullptr;
+                return n == hooks::species_number{3} || n == hooks::species_number{5} ? &traits_
+                                                                                      : nullptr;
             }};
         return ext::service_ref<hooks::fight_rules>(services_)->species(
             hooks::species_number{static_cast<std::uint8_t>(number)}, data);
@@ -2471,6 +2472,27 @@ TEST_F(lua_species, fight_the_ships_of_a_maker_of_the_mods_own) {
     EXPECT_EQ(world_.count, 3);
     EXPECT_TRUE(asked_.empty());
     EXPECT_FALSE(switched_off());
+}
+
+TEST_F(lua_species, tell_a_makers_functions_the_species_they_fly) {
+    // Species 3 and 5 both name the maker "own": its functions are told which, after what they were
+    // given before (so a function that takes fewer is as it was).
+    ASSERT_TRUE(load_one(R"(starspeed.species_maker("own", {
+        spawn = function(base, level, stage, species)
+            fight.object(fight.allocate()).timer = species * 100 + level * 10 + stage
+        end,
+        think = function(base, i, senses, species) fight.object(i).cooldown = species end,
+    }))"));
+    for (const int number : {3, 5}) {
+        const auto made = species(number);
+        ASSERT_TRUE(made);
+        made->spawn_encounter(world_, 2, 1);
+        const int ship = world_.count - 1;
+        EXPECT_EQ(world_.objects[static_cast<std::size_t>(ship)].timer, number * 100 + 21);
+        made->think(world_, ship, {});
+        EXPECT_EQ(world_.objects[static_cast<std::size_t>(ship)].cooldown, number);
+    }
+    EXPECT_FALSE(switched_off()) << (log_.empty() ? "" : log_.back());
 }
 
 TEST_F(lua_species, leave_the_fight_to_the_species_underneath_when_they_fail) {

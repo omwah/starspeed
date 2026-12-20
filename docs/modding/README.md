@@ -319,9 +319,14 @@ and the lines shown made again. These are additions to `api = 1`.
 `species_maker(name, {think = fn, spawn = fn})` those of every species whose data gives `name` as its `fight`, so a
 mod's own species can be given ships. Either function may be left out.
 
-- `spawn(base, level, stage)` sets a fight up. `level` is 0 to 3; `stage` is a number some set-ups read.
-- `think(base, i, senses)` decides, once a frame, for the ship or part at index `i`. `senses.player_firing` is true
-  while the main gun alarms the ships, `senses.may_dodge` in the frame it is fired.
+- `spawn(base, level, stage, species)` sets a fight up. `level` is 0 to 3; `stage` is a number some set-ups read;
+  `species` is the number of the species fought (2 to 255).
+- `think(base, i, senses, species)` decides, once a frame, for the ship or part at index `i`. `senses.player_firing`
+  is true while the main gun alarms the ships, `senses.may_dodge` in the frame it is fired; `species` is as `spawn`'s.
+
+`species` is what lets one `species_maker` serve several species that name it as their `fight`, each in its own
+way (`if species == 7 then ... end`), where otherwise each would need a maker of its own. A function that takes
+fewer arguments is called as before.
 - `base()` does what the species underneath does, once in a call; `base(level, stage)` and `base(i, senses)` give it
   others. A name that no species had does nothing.
 
