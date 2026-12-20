@@ -905,6 +905,8 @@ void screen::draw(ui::screen_context& ctx) {
         ui::draw_frame(r, {}, {b->x - 1, b->y - 1, b->w + 2, b->h + 2}, colours.highlight);
     const auto& space = d.setup().space;
     const std::string& text = *d.at(pointed_).record.name;
+    if (silent_name(text))
+        return; // pointable, but with no tip to show: no box
     const int w = r.text_width(ctx.font, text) + 12;
     const int h = ctx.line_height + 4;
     int x = b->x + b->w / 2 - w / 2;

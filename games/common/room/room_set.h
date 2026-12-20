@@ -177,6 +177,11 @@ struct room_set {
 /// starting with a letter.
 bool room_name(std::string_view name);
 
+/// Whether a pointer over an object of this name shows no tip: the name is only spaces and
+/// invisible characters (a zero-width space, joiner or non-joiner, a word joiner, a byte-order
+/// mark). The object is still pointed at and clicked; only the tip's box is not drawn.
+bool silent_name(std::string_view name);
+
 /// Whether `text` is at most `most` letters (of UTF-8: the bytes that begin a character) and at
 /// most four bytes a letter of them (`4 * most` bytes all told), as UTF-8 never takes more.
 bool letters_within(std::string_view text, int most);

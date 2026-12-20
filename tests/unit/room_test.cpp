@@ -287,6 +287,14 @@ TEST(room_director, a_point_finds_the_topmost_object_by_its_area_or_its_sprites_
     EXPECT_EQ(boxed.bounds(0), (render::rect{36, 30, 8, 8}));
 }
 
+TEST(room_set, a_name_of_only_invisible_characters_shows_no_tip) {
+    EXPECT_TRUE(room::silent_name("\xE2\x80\x8B"));
+    EXPECT_TRUE(room::silent_name(" \xE2\x80\x8B\xEF\xBB\xBF "));
+    EXPECT_FALSE(room::silent_name("Pull"));
+    EXPECT_FALSE(room::silent_name("\xE2\x80\x8Bx"));
+    EXPECT_FALSE(room::silent_name("\xE2\x80"));
+}
+
 TEST(room_director, the_keys_go_through_what_is_pointed_at_from_left_to_right) {
     room::director d(setup_with(wheel_sheet()));
     ASSERT_TRUE(

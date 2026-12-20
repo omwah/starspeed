@@ -484,6 +484,23 @@ bool room_name(std::string_view name) {
            });
 }
 
+bool silent_name(std::string_view name) {
+    static constexpr std::string_view invisible[] = {
+        "\xE2\x80\x8B", "\xE2\x80\x8C", "\xE2\x80\x8D", "\xE2\x81\xA0", "\xEF\xBB\xBF"};
+    while (!name.empty()) {
+        if (name.front() == ' ' || name.front() == '\t' || name.front() == '\n') {
+            name.remove_prefix(1);
+            continue;
+        }
+        const auto at = std::ranges::find_if(
+            invisible, [&](std::string_view c) { return name.substr(0, c.size()) == c; });
+        if (at == std::end(invisible))
+            return false;
+        name.remove_prefix(at->size());
+    }
+    return true;
+}
+
 std::string set_path(std::string_view name) {
     return "rooms/" + std::string(name) + ".json";
 }
