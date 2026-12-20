@@ -788,7 +788,8 @@ bool read_all(reader& in, const json& at, cockpit_layout& l) {
         !in.pair(at, "star_field", 1, most_star_field, l.star_field_w, l.star_field_h, "") ||
         !in.rect(at, "radar", l.radar, "", {"field"}) ||
         !in.rect(at, "display", l.display, "", {"focal"}) ||
-        !in.rect(at, "meter", l.meter, "", {"full"}) || !in.rect(at, "crosses", l.crosses, "") ||
+        !in.rect(at, "meter", l.meter, "", {"full", "shown"}) ||
+        !in.rect(at, "crosses", l.crosses, "", {"shown"}) ||
         !in.number(at, "glow_first", 0, 251, l.glow_first, "") ||
         !in.colour(at, "sight_colour", l.sight_colour, "") ||
         !in.colour(at, "glare_colour", l.glare_colour, "") ||
@@ -802,7 +803,11 @@ bool read_all(reader& in, const json& at, cockpit_layout& l) {
         d != at.end() && !in.number(*d, "focal", 64, 4096, l.display_focal, "display"))
         return false;
     if (const auto m = at.find("meter");
-        m != at.end() && !in.number(*m, "full", 0, most_gun_wait, l.meter_full, "meter"))
+        m != at.end() && (!in.number(*m, "full", 0, most_gun_wait, l.meter_full, "meter") ||
+                          !read_flag(in, *m, "shown", l.meter_shown, "meter")))
+        return false;
+    if (const auto c = at.find("crosses");
+        c != at.end() && !read_flag(in, *c, "shown", l.crosses_shown, "crosses"))
         return false;
     if (!in.number(at, "stars", 1, starfield_capacity, l.stars, "") ||
         !in.number(at, "star_spread", 1, most_star_spread, l.star_spread, "") ||
@@ -949,7 +954,8 @@ bool read_all(reader& in, const json& at, cockpit_layout& l) {
     if (const auto f = at.find("fuel"); f != at.end()) {
         auto& b = l.fuel;
         if (!in.keys(*f,
-                     {"x", "w", "h", "cut_x", "cut_w", "line_x", "max_y", "travel", "line_colour"},
+                     {"x", "w", "h", "cut_x", "cut_w", "line_x", "max_y", "travel", "line_colour",
+                      "shown"},
                      "fuel") ||
             !in.number(*f, "x", 0, most_units, b.x, "fuel") ||
             !in.number(*f, "w", 1, most_units, b.w, "fuel") ||
@@ -959,7 +965,8 @@ bool read_all(reader& in, const json& at, cockpit_layout& l) {
             !in.number(*f, "line_x", 0, most_units, b.line_x, "fuel") ||
             !in.number(*f, "max_y", 0, most_units, b.max_y, "fuel") ||
             !in.number(*f, "travel", 0, most_units, b.travel, "fuel") ||
-            !in.colour(*f, "line_colour", b.line_colour, "fuel"))
+            !in.colour(*f, "line_colour", b.line_colour, "fuel") ||
+            !read_flag(in, *f, "shown", l.fuel_shown, "fuel"))
             return false;
     }
     if (const auto m = at.find("missile"); m != at.end() && !read_missile(in, *m, l.missile))
@@ -1238,7 +1245,11 @@ std::string write_cockpit_layout(const cockpit_layout& l) {
     out["meter"] = rect_json(l.meter);
     if (l.meter_full > 0)
         out["meter"]["full"] = l.meter_full;
+    if (!l.meter_shown)
+        out["meter"]["shown"] = false;
     out["crosses"] = rect_json(l.crosses);
+    if (!l.crosses_shown)
+        out["crosses"]["shown"] = false;
     out["missiles_per_row"] = l.missiles_per_row;
     out["stars"] = l.stars;
     out["star_spread"] = l.star_spread;
@@ -1322,6 +1333,8 @@ std::string write_cockpit_layout(const cockpit_layout& l) {
         {"x", l.fuel.x},         {"w", l.fuel.w},           {"h", l.fuel.h},
         {"cut_x", l.fuel.cut_x}, {"cut_w", l.fuel.cut_w},   {"line_x", l.fuel.line_x},
         {"max_y", l.fuel.max_y}, {"travel", l.fuel.travel}, {"line_colour", l.fuel.line_colour}};
+    if (!l.fuel_shown)
+        out["fuel"]["shown"] = false;
     // (Written only where the record has them: the original games' has neither.)
     if (l.lights != cockpit_layout::light_paint{}) {
         json lights = json::object();

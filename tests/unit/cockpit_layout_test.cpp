@@ -220,6 +220,7 @@ TEST(cockpit_layout, the_schema_names_exactly_the_keys_a_record_has) {
     moved.message.in_turret = true, moved.message.turret_x = 3, moved.message.turret_y = 4;
     moved.view_label = {true, 40, 8, 3, 2, 1, 4};  // (and the view's label, with every key)
     moved.meter_full = 60, moved.slider.full = 80; // (and so are these)
+    moved.meter_shown = false, moved.crosses_shown = false, moved.fuel_shown = false;
     moved.slider.true_speed.shown = true;          // (and the true speed and the flight path)
     moved.slider.throttle_tick.shown = true;       // (and the throttle's tick)
     moved.flight_path.shown = true, moved.flight_path.has_rgb = true;
@@ -2905,4 +2906,69 @@ TEST(cockpit_layout, a_cockpit_with_no_meeting_numbers_holds_for_the_fixed_time_
     c->input.handle({input::input_event::kind::button, "key:return", true, 0, 0});
     (void)c->screen->update(ctx);
     EXPECT_EQ(led_to, "key") << "any key still hails in a meeting that is not flown";
+}
+
+TEST(cockpit_layout, a_meter_crosses_or_fuel_gauge_left_out_leaves_the_picture_as_it_is) {
+    // A panel all of the lit light's colour, the gun waiting its longest, no missiles, the tank
+    // half full: shown, the meter goes dark, the crosses go dark and the gauge is cut in.
+    const auto compose = [](const cockpit_layout& l) {
+        cockpit_compositor c(l);
+        const std::vector<std::uint8_t> panel(320 * 200, 174);
+        content::image picture;
+        picture.width = 320, picture.height = 200;
+        picture.pixels.assign(320 * 200, 99);
+        c.compose_panel(panel, picture, {.gun_wait = 780, .missiles = 0, .speed = 0, .fuel = 250},
+                        {73, 168, 174, 13});
+        return c;
+    };
+    const auto changed = [](cockpit_compositor& c, const cockpit_rect& r) {
+        int count = 0;
+        for (int y = r.y; y < r.y + r.h; ++y)
+            for (int x = r.x; x < r.x + r.w; ++x)
+                count += c.at(x, y) != 174 ? 1 : 0;
+        return count;
+    };
+    const auto& original = games::screens::original_cockpit_layout();
+    const cockpit_rect fuel{original.fuel.x, original.slider.top, original.fuel.w, original.fuel.h};
+    auto shown = compose(original);
+    EXPECT_GT(changed(shown, original.meter), 0);
+    EXPECT_GT(changed(shown, original.crosses), 0);
+    EXPECT_GT(changed(shown, fuel), 0);
+    EXPECT_NE(shown.at(original.fuel.line_x, original.slider.top), 174);
+    // Each left out alone: its place is the panel's, and the others are drawn as before.
+    for (int which = 0; which < 3; ++which) {
+        auto l = original;
+        (which == 0 ? l.meter_shown : which == 1 ? l.crosses_shown : l.fuel_shown) = false;
+        auto c = compose(l);
+        EXPECT_EQ(changed(c, original.meter), which == 0 ? 0 : changed(shown, original.meter));
+        EXPECT_EQ(changed(c, original.crosses), which == 1 ? 0 : changed(shown, original.crosses));
+        EXPECT_EQ(changed(c, fuel), which == 2 ? 0 : changed(shown, fuel));
+        EXPECT_EQ(c.at(original.fuel.line_x, original.slider.top) == 174, which == 2);
+    }
+    // The record: "shown": false in each object, read back as written; left out it is true.
+    const auto read = games::screens::read_cockpit_layout(
+        R"({"meter": {"shown": false}, "crosses": {"shown": false}, "fuel": {"shown": false}})",
+        "c.json");
+    ASSERT_TRUE(read) << read.error().message;
+    EXPECT_FALSE(read->meter_shown);
+    EXPECT_FALSE(read->crosses_shown);
+    EXPECT_FALSE(read->fuel_shown);
+    EXPECT_EQ(read->meter, original.meter); // (the places are the defaults still)
+    const auto plain = games::screens::read_cockpit_layout("{}", "c.json");
+    ASSERT_TRUE(plain);
+    EXPECT_TRUE(plain->meter_shown && plain->crosses_shown && plain->fuel_shown);
+    EXPECT_EQ(*plain, original);
+    const auto back =
+        games::screens::read_cockpit_layout(games::screens::write_cockpit_layout(*read), "c.json");
+    ASSERT_TRUE(back);
+    EXPECT_EQ(*back, *read);
+    // The original's record says nothing of them.
+    EXPECT_EQ(games::screens::write_cockpit_layout(original).find("shown"), std::string::npos);
+    for (const char* bad : {R"({"meter": {"shown": 0}})", R"({"crosses": {"shown": "no"}})",
+                            R"({"fuel": {"shown": null}})"}) {
+        const auto refused = games::screens::read_cockpit_layout(bad, "c.json");
+        ASSERT_FALSE(refused) << bad;
+        EXPECT_NE(refused.error().message.find("'shown' must be true or false"), std::string::npos)
+            << refused.error().message;
+    }
 }

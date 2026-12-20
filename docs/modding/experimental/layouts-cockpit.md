@@ -119,9 +119,18 @@ It does not need `true_speed`, and only shows the throttle.
 
 ## What the picture must hold for these instruments
 
-The slider, the fuel gauge, the gun's meter, the missile crosses and the message bar are always
-drawn (there is no key that leaves one out), and each is made of the cockpit's picture, so the
-picture must be drawn for them:
+The slider and the message bar are always drawn. The gun's meter, the missile crosses and the fuel
+gauge are drawn unless the layout leaves them out, each with `"shown": false` in its own object:
+
+```json
+"meter": {"shown": false}, "crosses": {"shown": false}, "fuel": {"shown": false}
+```
+
+One that is left out is not drawn at all: its place keeps what the cockpit's picture has there (paint
+the panel there as you like), and nothing else changes (a gun, missiles and a tank still work as the
+game's rules say; the bars and dials that read the fuel still read it). Left out of the record, or
+`true`, each is drawn as in the original games. Each of these instruments is made of the cockpit's
+picture, so the picture must be drawn for those that are shown:
 
 - the slider and the fuel gauge are pieces cut from the picture at `slider.cut` and at `fuel.cut_x`
   (down: the slider's `cut`), each `w` by `h`, colour 0 clear. Cut them from where the picture holds

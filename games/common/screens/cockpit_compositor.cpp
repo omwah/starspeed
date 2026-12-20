@@ -68,7 +68,8 @@ void cockpit_compositor::compose_panel(std::span<const std::uint8_t> panel,
     // The picture has the gauge parts in the place of the view: the view is cleared.
     fill(l.window.x, l.window.y, l.window.w, l.window.h, 0);
     // The gun's meter: the block goes bright, then dark from the top by what is still to wait.
-    if (l.meter_full > 0) {
+    // (A meter, crosses or fuel gauge the layout leaves out leaves the picture as it is there.)
+    if (l.meter_shown && l.meter_full > 0) {
         // (In proportion: all of it is dark at the shot's delay, or at the layout's wait where the
         // game does not say; any wait darkens a row, and more than there is darkens all of them.
         // The rows still lit keep the picture, its dark-light colour turned bright; the dark ones
@@ -87,7 +88,7 @@ void cockpit_compositor::compose_panel(std::span<const std::uint8_t> panel,
                 else if (pixel == lights[0])
                     pixel = lights[2];
             }
-    } else {
+    } else if (l.meter_shown) {
         const int dark_rows = static_cast<int>(std::min<long long>(
             (static_cast<long long>(readings.gun_wait) + 0x1F) >> 5, l.meter.h));
         for (int y = 0; y < l.meter.h; ++y)
@@ -105,8 +106,9 @@ void cockpit_compositor::compose_panel(std::span<const std::uint8_t> panel,
     // five to a row, the rows four high and six apart; nothing lit outside the picture).
     const auto lit = lights[2], dark = lights[0];
     const int crosses_end = l.crosses.x + l.crosses.w;
-    swap(l.crosses.x, l.crosses.y, l.crosses.w, l.crosses.h, lit, dark);
-    if (const int carried = readings.missiles; carried > 0) {
+    if (l.crosses_shown)
+        swap(l.crosses.x, l.crosses.y, l.crosses.w, l.crosses.h, lit, dark);
+    if (const int carried = readings.missiles; l.crosses_shown && carried > 0) {
         // (A row is as wide as its missiles, which the box of the crosses may exceed.)
         const int row = 4 * l.missiles_per_row;
         int w = std::min(carried, 2 * l.missiles_per_row) * 4;
@@ -160,14 +162,15 @@ void cockpit_compositor::compose_panel(std::span<const std::uint8_t> panel,
         }
     }
     // The fuel: the gauge sinks as the tank empties; a line runs down the side of it.
-    const auto& f = l.fuel;
-    const int fuel = std::clamp(readings.fuel, 0, full_tank);
-    fill(f.x, s.top, f.w, f.h, 0);
-    for (int y = s.top; y <= f.max_y; ++y)
-        if (holds(f.line_x, y))
-            at(f.line_x, y) = f.line_colour;
-    put(cockpit, f.cut_x, s.cut_y, f.cut_w, f.h, f.x,
-        (full_tank - fuel) * f.travel / full_tank + s.top, f.max_y);
+    if (const auto& f = l.fuel; l.fuel_shown) {
+        const int fuel = std::clamp(readings.fuel, 0, full_tank);
+        fill(f.x, s.top, f.w, f.h, 0);
+        for (int y = s.top; y <= f.max_y; ++y)
+            if (holds(f.line_x, y))
+                at(f.line_x, y) = f.line_colour;
+        put(cockpit, f.cut_x, s.cut_y, f.cut_w, f.h, f.x,
+            (full_tank - fuel) * f.travel / full_tank + s.top, f.max_y);
+    }
     // The line the target's hull bar goes on, and the message bar under the view, are clear.
     fill(l.hull_bar.clear_from, l.hull_bar.y, l.hull_bar.clear_to - l.hull_bar.clear_from + 1, 1,
          0);

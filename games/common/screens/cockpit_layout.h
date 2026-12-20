@@ -392,6 +392,10 @@ struct cockpit_layout {
     /// has it, its dark-light colour turned bright. A gun whose delay is a few dozen frames wants
     /// it.
     int meter_full = 0;
+    /// Whether the gun's meter, the missiles' crosses and the fuel gauge are drawn (each `true`,
+    /// as in the original games). One that is not drawn leaves its place as the picture has it:
+    /// for a ship that has no gun, no missiles or no tank to show.
+    bool meter_shown = true, crosses_shown = true, fuel_shown = true;
     /// The crosses that show the missiles carried: two rows of four columns to a missile, the
     /// lower row (at `y` + 6) filled first from the right.
     cockpit_rect crosses{0x127, 0x31, 0x14, 10};
