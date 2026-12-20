@@ -30,8 +30,21 @@ terminal.
 | `ship_system()` | the place of the system the ship is at, as the events give a system (-1 where it is at none), or nil with no game being played |
 | `has_model(name)` | whether the game has the model `name`, `"<set>:<mesh>"` (a mesh by its name, or its number from 0), as a [3D scene](scenes-3d.md)'s bodies find theirs; false where no game is loaded |
 | `has_sound(cue)` | whether the game has the sound `cue` of its `cues.json` |
-| `vars.set_any(name, value)` | the game's own script only: sets any of the game's variables by its whole name (`story.met`), as a conversation's effects may |
+| `vars.set_any(name, value)` | the game's own script only: sets any of the game's variables by its whole name (`story.met`), as a conversation's effects may. `value` is a whole number (below) |
 | `vars.add_any(name, amount)` | the same, adding; answers the new value |
+
+A game's variables are whole numbers (64 bits), and only numbers: that is what a conversation's conditions compare,
+what the saved game keeps for each and what an original's saved game could hold. `vars.set_any` (as `vars.set`)
+refuses anything else, text included (`bad argument #2 to 'set_any' (number expected, got string)`), and a number
+with a fraction. Keep words in the script's [store](../README.md#what-starspeed-holds), which is saved with the
+game and holds text, and put a number in a variable where a conversation must test it:
+
+```lua
+local ss = starspeed
+-- The rival's name is words: the store keeps it. The conversations test the number.
+ss.store.rival_name = "Corvane"
+ss.vars.set_any("story.rival_known", 1)
+```
 
 The table `game` has `playing()`, whether a game is in hand, whose variables `vars` reads and writes: false in the
 menus before one is begun (a [3D scene](scenes-3d.md#from-menus-sequences-and-talks) a menu line plays has none).

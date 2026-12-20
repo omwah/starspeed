@@ -173,6 +173,41 @@ everything is stopped finishes its fade). The program asks for the drive's cues 
 on in it; a game with `effect.drive.run` and no `effect.drive.loop` hears nothing then), and `effect.drive.spin_down`
 once as the rush ends or is left. A game with none of them hears nothing of the drive.
 
+## Music for a screen
+
+The program plays no tune of its own for the star chart, the system's page or the trading page (only the title,
+the opening, a talk's `music.talk.<species>` and the ending have theirs). A game's script gives them one with the
+events the screens tell and the `music` request ([what a handler may ask for](README.md#what-a-handler-may-ask-for)):
+`screen_opened` is told as a screen comes on (its `name`: `chart`, `system_page`, `trade`, `talk`, `cockpit`, ...;
+`chart_opened` too, for the chart alone), and `screen_closed` as one leaves, so the screen it uncovers is known
+where only one can be under it. A tune asked for in a handler starts at the end of that tick, and one tune plays at a
+time, so asking for another replaces it.
+
+```lua
+local ss = starspeed
+local tunes = {chart = "music.travel", system_page = "music.business", trade = "music.business"}
+local playing -- (not saved: a load or a new game silences the tune, and starts this afresh)
+local function play(cue)
+    if cue ~= playing then ss.music(cue) playing = cue end
+end
+ss.on("game_started", function() playing = nil end)
+ss.on("game_loaded", function() playing = nil end)
+ss.on("screen_opened", function(e)
+    if tunes[e.name] then play(tunes[e.name])
+    elseif e.name == "talk" then playing = nil end -- (the talk plays its own)
+end)
+-- A talk is opened over the system's page: going back to it, its tune again.
+ss.on("screen_closed", function(e)
+    if e.name == "talk" then play("music.business") end
+end)
+-- In the cockpit, silence (or a tune of its own): ss.music("stop") ends the tune playing.
+ss.on("fight_started", function() playing = nil ss.music("stop") end)
+```
+
+`music.travel` and `music.business` are cues of the pack's `cues.json` (any names of class `music`). A screen that
+comes back into view when one over it closes is not told `screen_opened` again, which is why the talk's
+`screen_closed` is heard above. The walk plays no sound, so this changes nothing it reports.
+
 ## Layers
 
 A mod's `cues.json` over a pack's goes over it name by name. An entry replaces what it names of the cue of its name

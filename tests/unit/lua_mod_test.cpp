@@ -724,6 +724,43 @@ TEST_F(lua_mods, queue_what_they_ask_for_in_the_order_asked) {
     EXPECT_FALSE(load_one("starspeed.sound('effect.ui.confirm')"));
 }
 
+TEST_F(lua_mods, play_a_screens_music_from_the_screen_opened_and_closed_events) {
+    // The recipe of experimental/sound.md: a tune for the chart and one for business, started as
+    // the screen comes on and as a talk over the system's page is left.
+    auto cues = starspeed::audio::cue_map::parse(R"({"cues": {
+        "music.travel": {"sources": [{"recording": "audio/travel.ogg", "loop": true}]},
+        "music.business": {"sources": [{"recording": "audio/business.ogg", "loop": true}]}}})");
+    ASSERT_TRUE(cues) << cues.error().message;
+    data_.cues = std::move(*cues);
+    ASSERT_TRUE(load_experimental(R"(
+        local ss = starspeed
+        local tunes = {chart = "music.travel", system_page = "music.business", trade = "music.business"}
+        ss.on("screen_opened", function(e)
+            if tunes[e.name] then ss.music(tunes[e.name]) end
+        end)
+        ss.on("screen_closed", function(e)
+            if e.name == "talk" then ss.music("music.business") end
+        end))"));
+    using kind = hooks::script_request::kind;
+    const auto played = [&] {
+        std::vector<std::string> names;
+        for (const auto& asked : loader_->requests()->take_presentation()) {
+            EXPECT_EQ(asked.what, kind::music);
+            names.push_back(asked.name);
+        }
+        return names;
+    };
+    publish(hooks::screen_opened{"chart", false});
+    EXPECT_EQ(played(), std::vector<std::string>{"music.travel"});
+    publish(hooks::screen_opened{"talk", false});
+    EXPECT_TRUE(played().empty());
+    publish(hooks::screen_closed{"talk", false});
+    EXPECT_EQ(played(), std::vector<std::string>{"music.business"});
+    publish(hooks::screen_opened{"trade", false});
+    EXPECT_EQ(played(), std::vector<std::string>{"music.business"});
+    EXPECT_TRUE(log_.empty()) << log_.front();
+}
+
 TEST_F(lua_mods, call_off_what_can_be_called_off) {
     const auto loaded =
         load_one("starspeed.on('before_encounter', function(e) e.cancelled = e.species == 3 end)");
@@ -3381,6 +3418,35 @@ TEST_F(lua_mods, let_the_games_own_script_alone_write_any_variable) {
     EXPECT_EQ(vars_.at("mod.pack.own"), 1);
     ASSERT_EQ(log_.size(), 1u);
     EXPECT_NE(log_[0].find("is for the game's own script"), std::string::npos) << log_[0];
+}
+
+TEST_F(lua_mods, keep_the_games_variables_whole_numbers_words_going_in_the_store) {
+    // A variable is a whole number: text and a fraction are refused, and the variable is left as it
+    // was; the store keeps the words (as experimental/README.md says).
+    file("pack", "main.lua", R"(
+        local ss = starspeed
+        ss.on("game_loaded", function()
+            ss.vars.set_any("story.rival", 4)
+            print(pcall(ss.vars.set_any, "story.rival", "Corvane"))
+            print(pcall(ss.vars.set_any, "story.rival", 2.5))
+            print(pcall(ss.vars.set, "own", "words"))
+            ss.store.rival_name = "Corvane"
+            print(ss.store.rival_name)
+        end))");
+    auto pack = found("pack");
+    pack.own_script = true;
+    pack.manifest.experimental = true;
+    ASSERT_TRUE(load({pack}));
+    publish(hooks::game_loaded{});
+    std::string said;
+    for (const auto& line : log_)
+        said += line + "\n";
+    EXPECT_EQ(vars_.at("story.rival"), 4);
+    EXPECT_FALSE(vars_.contains("mod.pack.own"));
+    EXPECT_NE(said.find("bad argument #2 to '?' (number expected, got string)"), std::string::npos)
+        << said;
+    EXPECT_NE(said.find("number has no integer representation"), std::string::npos) << said;
+    EXPECT_NE(said.find("Corvane"), std::string::npos) << said;
 }
 
 // The examples that change a rule or the ships, as a player would copy them.

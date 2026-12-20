@@ -419,8 +419,27 @@ the scene.
 | `s.space()` | the width and the height of the space the scene's words and pictures are placed in (two whole numbers: the set's `space`, or the cockpit layout's) |
 | `s.random(n)` | a whole number from 0 to `n - 1` (`n` from 1 to 32767), from the scene's own numbers: the same each time the scene is played with the same seeds |
 
-A wait inside `pcall` or `xpcall` works. `starspeed.random` and `random15` raise an error inside a scene: the game's
-numbers are never drawn by a scene, so a scene changes nothing a fight or a journey would draw.
+A wait inside `pcall` or `xpcall` works. `starspeed.random` and `random15` raise an error inside a scene (`no
+random number of the game's is drawn in a 3D scene: s.random gives the scene's own`): in its function, in whatever
+that calls, and in its `on_skip` and `on_end`. This is deliberate: the game's numbers are one stream, which
+the fights, the journeys' meetings and a pack's rules draw from, and a scene may be skipped at any tick, played by a
+menu with no game, or played again by the walk; were it to draw, how long the player watched would change what the
+next fight or meeting draws, and the same keys would not play the same game twice. A scene that needs numbers
+of its own uses `s.random` (the same every time with the same `seed`). A scene that must vary with the game draws in
+the handler that asks for it, outside the scene, and passes what it drew in the scene's arguments:
+
+```lua
+local ss = starspeed
+ss.on("system_reached", function(e)
+    ss.play_scene3d("dice", {rolled = {ss.random(6) + 1, ss.random(6) + 1}})
+end)
+ss.scene3d("dice", {set = false}, function(s, args)
+    -- args.rolled are the game's draws, made before the scene; s.random is the scene's own
+end)
+```
+
+A number a scene must carry from one playing to the next (a running score) is kept in `starspeed.store`, which a
+scene may read and write.
 
 ### The bodies
 
