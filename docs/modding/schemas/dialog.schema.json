@@ -71,7 +71,7 @@
       "type": "array", "items": {"type": "string"}
     },
     "condition": {
-      "description": "variable & mask, compared with op to value (or to the variable other). All the conditions of a list must hold.",
+      "description": "variable & mask, compared with op to value (or to the variable other). A value that is a string compares the variable's text, with == or != alone and no mask (a variable that holds no text has the empty text). All the conditions of a list must hold.",
       "type": "object",
       "additionalProperties": false,
       "required": ["var", "op"],
@@ -79,7 +79,7 @@
       "properties": {
         "var": {"$ref": "#/$defs/variable"},
         "op": {"enum": ["==", "!=", "<", "<=", ">", ">="]},
-        "value": {"type": "integer"},
+        "value": {"description": "A whole number, or a text (UTF-8, at most 4000 letters and 16000 bytes) the variable's text is compared with.", "anyOf": [{"type": "integer"}, {"type": "string", "maxLength": 4000}]},
         "other": {"description": "Another variable to compare with instead of a number.", "$ref": "#/$defs/variable"},
         "mask": {"description": "The variable is ANDed with this first (default: all bits).", "type": "integer"}
       }
@@ -93,9 +93,9 @@
       "anyOf": [{"required": ["set"]}, {"required": ["add"]}, {"required": ["copy"]}, {"required": ["clamp"]}],
       "properties": {
         "var": {"$ref": "#/$defs/variable"},
-        "set": {"description": "Becomes this.", "type": "integer"},
+        "set": {"description": "Becomes this: a whole number, or a text (a string, at most 4000 letters and 16000 bytes; \"12\" is the text 12).", "anyOf": [{"type": "integer"}, {"type": "string", "maxLength": 4000}]},
         "add": {"description": "Has this added (it may be negative).", "type": "integer"},
-        "copy": {"description": "Becomes the value of this variable.", "$ref": "#/$defs/variable"},
+        "copy": {"description": "Becomes the value of this variable: its text, where it holds one.", "$ref": "#/$defs/variable"},
         "clamp": {"description": "Held between the lowest and the highest of the two numbers.", "type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "integer"}}
       }
     },

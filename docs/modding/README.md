@@ -234,7 +234,7 @@ strings, is not counted, so a mod that does enough of it can still hold up the g
 | `random15()` | the stream's next number, 0 to 32767; not while loading |
 | `sorted_pairs(t)` | as `pairs`: numbers in ascending order, then strings |
 | `game` | `module` (the game's built-in module), `api`, `clusters`, `species_list` (each with `number` and `name`) |
-| `vars.get(name)` | a variable of the game being played (0 if it has none); any may be read (an earlier name is refused with the present one) |
+| `vars.get(name)` | a variable of the game being played (0 if it has none); any may be read (an earlier name is refused with the present one). A variable the game's own script set to a text ([experimental](experimental/README.md#variables-that-hold-text)) is read as a string |
 | `vars.set(name, n)` | sets one of the mod's own: `name` is put under `mod.<id>.` |
 | `vars.add(name, n)` | adds to one of the mod's own, and returns it |
 | `store` | a table kept with the saved game |

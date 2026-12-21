@@ -93,8 +93,28 @@ number) ANDs the variable with it first. A `when` holds if all its conditions do
 
 An effect is `{"var": "<name>", ...}` with `var` naming the variable and one of `set` (it becomes the number),
 `add` (the number is added; a negative number takes away), `copy` (it becomes the value of the variable named) or
-`clamp` (`[low, high]`: it is held between them). If more than one is given, the first in that order is used. Only
-whole numbers.
+`clamp` (`[low, high]`: it is held between them). If more than one is given, the first in that order is used.
+
+A variable holds a whole number or a [text](README.md#variables-that-hold-text), one or the other. A text is
+written as a JSON string:
+
+- `{"var": "story.rival", "op": "==", "value": "Corvane"}` holds while the variable's text is `Corvane` (`!=`: while
+  it is not). The whole text is compared, letter for letter (`corvane` is another text). A variable that holds no text
+  (a number, or nothing) has the empty text `""` here. A text is compared with `==` and `!=` alone: `<`, `<=`, `>`,
+  `>=` and a `mask` with a text are refused as the graph is read. `other` compares numbers only.
+- `{"var": "story.rival", "set": "Corvane"}` makes the variable hold the text (its number goes). `"set": "12"` is the
+  text `12`, not the number.
+- `copy` copies what the other variable holds: a text as a text, a number as a number.
+- `add`, `clamp` and a `set` of a number make the variable a number (its text goes).
+
+Where a number is wanted (a condition with a number, `add`, `clamp`, `other`, `node_var`, `entry_var`, `music_var`,
+`figures`, `derived`, `insert_species`), a variable that holds text reads 0, as one nobody set: `starspeed-pack check`
+tells of such a use (below). A text in a graph is UTF-8 of at most 4000 letters and 16000 bytes; a text an effect
+would set past the [ceilings](README.md#variables-that-hold-text) of all the variables' texts together is not set, and
+the error output says so.
+
+A conversation's words have no place that shows a variable's text: the only things set into them are a species' name
+(`insert_species`, its `%s`) and digits (`figures`). A text is for the conditions to test, and for a script to read.
 
 ### Actions
 
@@ -164,5 +184,8 @@ the lamps?", "Is there room for one more ship?", "Take the berth.", "Not yet.", 
 `starspeed-pack check` reads each graph with the game's own reader, so a key of the wrong kind, a missing `bin` or
 `start`, a state with nothing to do, or a target that is not a state is told with the file and the state. It also says
 which states no start rule, choice, line, branch or `continue` can reach. It does not judge a variable's name: a
-misspelt one reads 0. Each graph's `bin` and nodes are read by the game as it starts, and a word file with a choice
+misspelt one reads 0. It tells of a variable used as a text in one place and as a number in another, across all the
+game's conversations, naming both places: a variable a conversation compares with a text, or sets to one, holds text
+everywhere; one the program keeps (`species.*`, `room.*`, `trade.deals`, `talk.on_journey`, `panels_broken`) holds a
+number; a `copy` makes its two variables of one kind. What a script sets is not seen by the check. Each graph's `bin` and nodes are read by the game as it starts, and a word file with a choice
 the layout has no place for stops it (see [the words](dialogue.md)).

@@ -60,6 +60,25 @@ Nothing is truncated or padded to make a saved game fit.
 A saved game's text whose objects and lists go more than 256 deep inside each other (a technical ceiling; the
 program's own saved games go a few tens deep) is refused as it is read, before it is parsed, naming the ceiling.
 
+## Variables that hold text
+
+The game's variables are an object by name in the player's entity, `"variables"`. A variable that holds a whole
+number is a JSON integer, as always; one that holds [text](README.md#variables-that-hold-text) is a JSON string:
+
+```json
+"variables": {"species.2.met": 1, "story.rival": "Corvane", "trade.deals": 3}
+```
+
+A game whose variables hold any text is saved in version 3 of the saved game's form (its `"version"`); every other
+game is saved in version 2, as before, the same to the byte. A build that reads up to version 2 refuses a version-3
+saved game, naming the version, rather than misread it; this build reads both. As a saved game is read, a variable
+that is neither a whole number nor a string, a text that is not UTF-8 or longer than 4000 letters and 16000 bytes, more
+than 4096 texts, or texts of more than 1 MiB all together, are refused, naming the variable and the
+[ceiling](README.md#variables-that-hold-text).
+
+An original game's own saved game (`.SAV`) is as it always was: it has no place for text, so what is written to one
+leaves the texts out, and a game read from one begins with none.
+
 ## What is still a fixed size
 
 A game of the original layout keeps the original's blocks of bytes (the `.SAV` form and the lists above). A game with

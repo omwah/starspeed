@@ -30,29 +30,59 @@ terminal.
 | `ship_system()` | the place of the system the ship is at, as the events give a system (-1 where it is at none), or nil with no game being played |
 | `has_model(name)` | whether the game has the model `name`, `"<set>:<mesh>"` (a mesh by its name, or its number from 0), as a [3D scene](scenes-3d.md)'s bodies find theirs; false where no game is loaded |
 | `has_sound(cue)` | whether the game has the sound `cue` of its `cues.json` |
-| `vars.set_any(name, value)` | the game's own script only: sets any of the game's variables by its whole name (`story.met`), as a conversation's effects may. `value` is a whole number (below) |
-| `vars.add_any(name, amount)` | the same, adding; answers the new value |
-
-A game's variables are whole numbers (64 bits), and only numbers: that is what a conversation's conditions compare,
-what the saved game keeps for each and what an original's saved game could hold. `vars.set_any` (as `vars.set`,
-`vars.add` and `vars.add_any`) takes what Lua takes as a whole number: an integer, a float with no fraction (`2.0`
-sets 2), or a string that Lua reads as one of those (`"12"`, `" 12 "`, `"0x1F"`, `"2.0"`; the variable gets the
-number, not the text). It refuses anything else: other text (`bad argument #2 to 'set_any' (number expected, got
-string)`), a number with a fraction, or a string of one (`number has no integer representation`), and a nil, a
-boolean or a table. Keep words in the script's [store](../README.md#what-starspeed-holds), which is saved with the
-game and holds text, and put a number in a variable where a conversation must test it:
-
-```lua
-local ss = starspeed
--- The rival's name is words: the store keeps it. The conversations test the number.
-ss.store.rival_name = "Corvane"
-ss.vars.set_any("story.rival_known", 1)
-```
+| `vars.set_any(name, value)` | the game's own script only: sets any of the game's variables by its whole name (`story.met`), as a conversation's effects may. `value` is a whole number or a text ([below](#variables-that-hold-text)) |
+| `vars.add_any(name, amount)` | the same, adding a whole number to a variable that holds one; answers the new value |
 
 The table `game` has `playing()`, whether a game is in hand, whose variables `vars` reads and writes: false in the
 menus before one is begun (a [3D scene](scenes-3d.md#from-menus-sequences-and-talks) a menu line plays has none).
 
 `register_action(name, codes, where, page)` takes the name of a page as a fourth argument: the key then opens it.
+
+## Variables that hold text
+
+A game's variable holds a whole number (64 bits) or a text, one or the other. `vars.set_any` sets either: a Lua number
+with no fraction (`2`, `2.0`) sets a number, and a string sets a text, whatever it looks like: `"12"` is the text
+`12`, not the number. (Before, a string that Lua reads as a whole number, `"12"`, `" 0x1F "` or `"2.0"`, set that
+number, and any other string was refused: a script that set a number from a string now sets text, and passes
+`tonumber(s)` for the number.) A number with a fraction (`number has no integer representation`), a boolean, a table
+and a nil are refused, and the variable is left as it was. Setting a number takes the name's text away, and setting a
+text takes its number away.
+
+```lua
+local ss = starspeed
+ss.vars.set_any("story.rival", "Corvane")   -- a text: the conversations compare it with == and !=
+ss.vars.set_any("story.rival_known", 1)     -- a number
+print(ss.vars.get("story.rival"))           -- Corvane (a Lua string)
+```
+
+What holds for each:
+
+- `vars.get` answers a text as a string, a number as an integer, and 0 for a name that holds neither.
+- `vars.add_any` (and `vars.add`) refuses a variable that holds text (`'story.rival' holds text, and text is not
+  added to`); `vars.add_any` takes a Lua number alone, as its amount.
+- A mod's own `vars.set` and `vars.add` are [settled](../README.md#what-stays-the-same) and stay as they were: they
+  take a whole number, or a string Lua reads as one, and set a number (`vars.set` takes away a text the game's own
+  script left on the name). A mod keeps words in its [store](../README.md#what-starspeed-holds).
+- A conversation compares a text with `==` and `!=`, sets one and copies one: see
+  [its conditions and effects](dialogue-graph.md#conditions-and-effects). Where a number is wanted (a condition with a
+  number, `add`, `clamp`, `node_var`, `figures`, the program's own reading), a variable that holds text reads 0, as
+  one nobody set; `starspeed-pack check` tells of such a use in the conversations.
+- A room's variables (`r.var`, `r.set_var`) stay whole numbers.
+- The saved game keeps the texts beside the numbers, and a game that holds any is saved in the saved game's version 3
+  (see [saves](saves.md#variables-that-hold-text)). A replay sets them as it set them, and the state's hash a mark
+  takes holds them.
+- An original game's own saved game (`.SAV`) has no place for text: what it is written with leaves the texts out, and
+  one read in begins with none.
+
+A text is UTF-8 (a string that is not is refused: `a variable's text must be UTF-8`). Its technical ceilings, kept so
+that a damaged saved game or a script cannot run the program out of memory, are the same for a script, a conversation
+and a saved game; past one the text is refused, naming it, and the variable is left as it was:
+
+| Technical ceiling | Value |
+|---|---|
+| the letters of one variable's text (characters of UTF-8, not bytes) | 4000, and 16000 bytes (four a letter) |
+| variables that hold text at once | 4096 |
+| the bytes of all their texts together | 1 MiB |
 
 ## Threads
 

@@ -1,6 +1,7 @@
 ---@meta
--- Annotations of the 3D scene and room calls of the `starspeed` table, for an editor's completion and its checks of
--- argument types (the comments of the Lua language server, LuaLS). Nothing here runs: the program gives the calls.
+-- Annotations of the 3D scene and room calls and the variables of the `starspeed` table, for an editor's completion
+-- and its checks of argument types (the comments of the Lua language server, LuaLS). Nothing here runs: the program
+-- gives the calls.
 -- Put this folder in the editor's library (LuaLS: "Lua.workspace.library") to have them.
 --
 -- What each call does is told in docs/modding/experimental/scenes-3d.md and rooms.md; the rest of the table in
@@ -336,8 +337,44 @@ local game = {}
 ---@return boolean
 function game.playing() end
 
+-- The game's variables: each a whole number or a text (docs/modding/experimental/README.md, "Variables that hold text").
+---@class starspeed.vars
+local vars = {}
+
+---A variable of the game being played: a text as a string, a number as an integer, 0 for one that holds neither.
+---@param name string
+---@return integer|string
+function vars.get(name) end
+
+---Sets one of the mod's own variables (`mod.<id>.<name>`) to a whole number (a string Lua reads as one is taken as
+---the number); the name's text, if it held one, goes.
+---@param name string
+---@param value integer
+function vars.set(name, value) end
+
+---Adds to one of the mod's own variables, and gives back the new value; refused for one that holds text.
+---@param name string
+---@param amount integer
+---@return integer
+function vars.add(name, amount) end
+
+---The game's own script only: sets any of the game's variables by its whole name. An integer (or a float with no
+---fraction) sets a number; a string sets a text, whatever it looks like ("12" is the text 12): UTF-8 of at most 4000
+---letters and 16000 bytes.
+---@param name string
+---@param value integer|string
+function vars.set_any(name, value) end
+
+---The game's own script only: adds a whole number (a Lua number) to any of the game's variables that holds one, and
+---gives back the new value; refused for one that holds text.
+---@param name string
+---@param amount integer
+---@return integer
+function vars.add_any(name, amount) end
+
 ---@class starspeed
 ---@field game starspeed.game
+---@field vars starspeed.vars
 starspeed = {}
 
 ---Registers a 3D scene (in the main chunk only).
