@@ -31,10 +31,11 @@ public:
 
     /// For a pass that presents a picture expected at refresh number `refresh`
     /// (`refresh_grid::refresh_number`; a number not after the last pass's is taken as the next)
-    /// while the screen has made `frames` frames: true where a new picture is drawn and
-    /// presented, false where the last one is presented again (a new frame waits for its
-    /// refresh).
-    bool draws_new(std::int64_t refresh, std::uint64_t frames);
+    /// while screen `screen` (`ui::screen::screen_serial`) has made `frames` frames: true where a
+    /// new picture is drawn and presented, false where the last one is presented again (a new
+    /// frame waits for its refresh). Another screen, or one that counts from fewer frames, starts
+    /// the cadence again.
+    bool draws_new(std::int64_t refresh, std::uint64_t frames, std::uint64_t screen = 0);
     /// Forgets the frames shown (the screen or the display changed).
     void reset();
 
@@ -49,6 +50,7 @@ private:
     std::int64_t released_ = 0; ///< the refresh the frame shown now was first shown at
     std::int64_t due_ = 0;      ///< the refresh the waiting frame is shown at
     std::uint64_t shown_ = 0;   ///< the frames made when the picture shown now was drawn
+    std::uint64_t screen_ = 0;  ///< the screen that made them
 };
 
 } // namespace starspeed::sim

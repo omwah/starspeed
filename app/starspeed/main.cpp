@@ -1438,6 +1438,9 @@ int launch(int argc, char** argv) {
     // the refresh its picture is expected at, not to the time it woke.
     sim::refresh_grid refreshes;
     refreshes.set_period(sim::refresh_or_usual(pacing));
+    // (The time the passes run the simulation to: towards the refresh, or the wake, without
+    // standing still or running two refreshes at once where the grid locks or lets go.)
+    sim::pass_clock run_to;
     const auto wait_for = [&now_ns](std::uint64_t until) {
         // (Slept to a millisecond before the time, and the rest yielded away: a sleep may overrun.)
         constexpr std::uint64_t yielded = 1'000'000;
@@ -1471,6 +1474,10 @@ int launch(int argc, char** argv) {
     bool cadenced = false;
     content::image held; // the last picture drawn while the cadence is kept
     bool held_ready = false;
+    // (The screen whose pictures cannot be kept: the GPU executor told them in layers, not whole,
+    // as it does with the original games' models drawn by the GPU. Its frames are shown as they
+    // come, and it is not drawn at every refresh for nothing.)
+    std::uint64_t not_kept_screen = 0;
     // (Draws the picture and presents it, or presents the one kept again; keeps the picture drawn
     // while the cadence is kept. When the drawing ended and the picture's width are told for the
     // readout.)
@@ -1491,6 +1498,8 @@ int launch(int argc, char** argv) {
             // (Only a picture told whole can be kept: an original game's models drawn by the GPU
             // are not held.)
             held_ready = cadenced && frame.picture;
+            if (cadenced && !frame.picture)
+                not_kept_screen = session.on_display();
             if (held_ready)
                 held = *frame.picture;
             return presented([&] { return (*plat)->present_frame(frame); });
@@ -1533,10 +1542,12 @@ int launch(int argc, char** argv) {
         // (The setting is taken at once, as it is changed on the Display page.)
         clock.set_between_ticks(preferences->values().video.interpolation);
         // (The time the simulation was advanced to, on the pacing's clock: the refresh the picture
-        // is expected at, where it is known and smooth motion is on, else the time the pass woke.
-        // A time before the last pass's runs nothing, so the clock never goes back.)
-        const auto advanced_to =
-            sim::drawn_time(refreshes, clock.between_ticks() && pacing.vsync, ns_of(now));
+        // is expected at, where it is known and smooth motion is on, else the time the pass woke;
+        // never back, and moved over a few passes where that jumps.)
+        const auto woke = ns_of(now);
+        const auto advanced_to = run_to.next(
+            woke, sim::drawn_time(refreshes, clock.between_ticks() && pacing.vsync, woke),
+            refreshes.period());
         const int ticks_run = clock.pass(advanced_to);
         if (gpu && !gpu_loss_told && gpu->lost()) {
             gpu_loss_told = true;
@@ -1568,14 +1579,18 @@ int launch(int argc, char** argv) {
         pacing.vsync = (*plat)->vsync_working();
         if (pass.window_changed)
             pacing.refresh_ns = (*plat)->refresh_interval_ns();
-        // (The refreshes are found again after vsync is turned off, the window changes or is seen
-        // again, and while it cannot be seen.)
-        if (!pacing.vsync || pass.window_changed || !pass.visible)
+        // (The refreshes are found again after vsync is turned off or on another display; a window
+        // hidden or covered for long lets the grid go stale, and the first present after that
+        // starts it again.)
+        if (!pacing.vsync)
             refreshes.reset();
         refreshes.set_period(sim::refresh_or_usual(pacing));
+        // (The cadence only where the display's rate is known to be 60 Hz: an unknown one, taken
+        // as 60 Hz for the pacing, is not held.)
         const auto made = original_game ? session.frames_made() : std::nullopt;
-        cadenced = made && pass.visible && pacing.vsync && refreshes.locked() &&
-                   sim::held_refreshes(refreshes.period()) > 0;
+        cadenced = made && pass.visible && pacing.vsync && refreshes.locked(woke) &&
+                   sim::held_refreshes(pacing.refresh_ns) > 0 &&
+                   session.on_display() != not_kept_screen;
         if (!cadenced) {
             cadence.reset();
             held_ready = false;
@@ -1584,9 +1599,10 @@ int launch(int argc, char** argv) {
         }
         const bool draws = sim::pass_draws(pass);
         // (Whether the pass draws a new picture, or presents the one kept again.)
-        const bool fresh = !draws || !cadenced ||
-                           cadence.draws_new(refreshes.refresh_number(ns_of(now)), *made) ||
-                           !held_ready;
+        const bool fresh =
+            !draws || !cadenced ||
+            cadence.draws_new(refreshes.refresh_number(woke), *made, session.on_display()) ||
+            !held_ready;
 
         if (draws && (metering || tick_stats)) {
             // (Measured for the readout, or for the log alone: the stages of the picture too.)
@@ -1666,7 +1682,8 @@ int launch(int argc, char** argv) {
         }
         wait_for(sim::wait_until(
             pacing, draws, pass.moves_between_ticks, now_ns(),
-            advanced_to + static_cast<std::uint64_t>(simulation.until_next_tick().count()),
+            sim::next_tick_wall(woke,
+                                static_cast<std::uint64_t>(simulation.until_next_tick().count())),
             last_drawn_ns));
     }
     if (!o.record.empty()) {

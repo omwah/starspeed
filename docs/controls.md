@@ -65,7 +65,10 @@ time of presentation), and once they are known (after some 16 presents that came
 them, on average) what moves goes on by the time between the refreshes it is shown at, however late the loop woke
 (about 1.7 ms of varying lateness on a real desktop, a tenth of the motion between two pictures). Until they are known,
 with vsync off, with smooth motion off, or where the presents do not wait, the time the pass woke is taken, as before.
-Only when the ticks are run changes (up to a refresh and a half sooner than the wake, never more), not what they do. In a pack game's fight (the wide world) what is drawn then moves evenly with the time between two pictures,
+Only when the ticks are run changes (up to a refresh and a half sooner than the wake, never more), not what they do;
+where the refreshes come to be known, or are let go (a fifth of a refresh off on average, or no present that waited for
+two seconds), the time moves to the new rule over two or three pictures, never standing still and never jumping two
+refreshes. In a pack game's fight (the wide world) what is drawn then moves evenly with the time between two pictures,
 not by whole ticks or frames: the bodies (ships, craft, shots, missiles, the bodies of the scenery that move) are drawn part
 of the way between where they stood at two frames on a steady clock about one frame and a tick behind the fight, to a
 256th of a unit (not to the whole unit) where they are meshes, and each turned as it is turned there (a turning ship
@@ -112,10 +115,13 @@ measurement every frame then stays 4 refreshes at every phase (at 59.95 Hz a hol
 59.996 one in five minutes), none waits more than a refresh (16.7 ms) past the refresh it could have been shown at, and
 none is dropped. The fight is not made smooth:
 its world still moves 15 times a second, and what each frame draws, the ticks, the recordings, the replays and the
-state's hash are the same; only the refresh each frame is first shown at changes. Between two frames the picture does
-not change, so the picture presented again is the one a new drawing would make. At other rates (144, 120, 75, 50 Hz),
-without vsync, before the refreshes are known and with the original games' models drawn by the GPU
-(`STARSPEED_GPU_MODELS`), the frames are shown as they come, as before.
+state's hash are the same; only the refresh each frame is first shown at changes. Between two frames the cockpit's
+pixels do not change, but its colours do at every tick (the sight's blinking and the glowing colours) and a blow shakes
+its rows at every tick: the picture presented again keeps those as they were when it was drawn, so while a new frame
+waits for its refresh (at most a refresh in the measurement, two at worst) they stand, and then go on where they are
+now. At other rates (144, 120, 75, 50 Hz), on a display whose rate is not known, without vsync, before the refreshes
+are known and with the original games' models drawn by the GPU (`STARSPEED_GPU_MODELS`), the frames are shown as they
+come, as before.
 
 ## The graphics path
 

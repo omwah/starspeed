@@ -101,10 +101,15 @@ and only a screen that says it moves between the ticks (`ui::screen::moves_betwe
 for it. With smooth motion on and vsync working, the time a pass reads is the refresh its picture is expected to be shown
 at (`sim::refresh_grid`, engine/sim/refresh_grid.h: the refreshes found from the times the presents that waited for one
 came back, followed by an eighth of each present's distance from them, locked once they come within a tenth of a refresh
-on average; a picture is expected at the refresh after the one nearest the pass's wake), not the moment the pass woke,
-so that what moves goes on by the time between the refreshes it is shown at and not by the scheduler's lateness. Only the
-moment the ticks are run changes (up to a refresh and a half earlier); what they do does not. Without a locked grid
-the wake is taken, as before. Tests drive the clock by hand.
+on average and let go only over a fifth, or when no present has waited for a refresh for 120 refreshes, the first
+present after such a gap starting it again; a picture is expected at the refresh after the one nearest the pass's
+wake), not the moment the pass woke, so that what moves goes on by the time between the refreshes it is shown at and
+not by the scheduler's lateness. The time run to goes there through `sim::pass_clock`: never back, and on by half to
+one and a half refreshes a pass where the time asked jumps (the grid locks or lets go), so that it neither stands still
+nor runs two refreshes at once. Only the moment the ticks are run changes (up to a refresh and a half earlier); what
+they do does not, and a pass that drew nothing waits for the next tick from its wake. Without a locked grid the wake is
+taken, as before. Only vsync turned off or another refresh interval forgets the grid: a window hidden, covered or shown
+again lets it go stale. Tests drive the clock by hand.
 
 What moves between the ticks is a pack game's fight (the wide world): a steady render clock counts the fight's frames at
 their average rate a frame behind the newest (`render_clock`), the screen keeps the bodies' places of the last frames
@@ -137,7 +142,12 @@ An original game's cockpit (`combat_screen` in the original games' world) tells 
 (`ui::screen::frames_made`); on a display at 60 Hz with vsync and a locked `refresh_grid`, the loop presents at every
 refresh and `sim::frame_cadence` (engine/sim/frame_cadence.h) says, from the refresh each picture is expected at and the
 frames made, whether a new picture is drawn or the last one, kept, is presented again, so that each frame stays 4
-refreshes. Nothing the game does or draws changes; at other rates the frames are shown as they come.
+refreshes (another screen on top starts the cadence again). The rate must be the display's own: one the platform does
+not know, taken as 60 Hz for the pacing, is not held. The picture kept is a copy of the whole picture of indices and its
+palette; on the GPU executor it is the frame's whole picture (an original game's frame is told whole), presented again
+as a whole picture through the executor; where the executor tells a frame in layers (the original games' models drawn
+by the GPU) nothing can be kept, and that screen's frames are shown as they come, drawn only when a tick has run as
+before. Nothing the game does or draws changes; at other rates the frames are shown as they come.
 
 Presents wait for the display's refresh by default (vsync): the GPU executor's swapchain presents in FIFO, the window's
 renderer with `SDL_SetRenderVSync`; low latency asks for immediate, else mailbox, presents (`platform::choose_present_mode`,

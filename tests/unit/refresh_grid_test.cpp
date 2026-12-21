@@ -83,6 +83,7 @@ loop_run run_loop(bool from_display, std::uint64_t real, std::uint64_t stated,
     ticking t;
     display_clock clock(t.sim);
     refresh_grid grid;
+    pass_clock run_to;
     grid.set_period(stated);
     lateness late(most_late);
     const std::uint64_t start = 1'000 * second;
@@ -92,7 +93,7 @@ loop_run run_loop(bool from_display, std::uint64_t real, std::uint64_t stated,
     std::uint64_t vblank = start;
     for (int i = 0; i < pictures + settle; ++i) {
         const std::uint64_t woke = vblank + late.draw();
-        clock.pass(drawn_time(grid, from_display, woke));
+        clock.pass(run_to.next(woke, drawn_time(grid, from_display, woke), grid.period()));
         const std::int64_t shown = clock.shown();
         // (Drawing takes half a millisecond; the present waits for the next refresh, at which the
         // picture is shown, and comes back late.)
@@ -108,7 +109,7 @@ loop_run run_loop(bool from_display, std::uint64_t real, std::uint64_t stated,
         }
         last_shown = shown;
     }
-    out.locked = grid.locked();
+    out.locked = grid.locked(vblank);
     return out;
 }
 
@@ -118,15 +119,15 @@ TEST(refresh_grid,
      presents_that_wait_for_the_refreshes_lock_it_and_tell_the_refresh_a_picture_is_shown_at) {
     refresh_grid grid;
     grid.set_period(sixtieth);
-    EXPECT_FALSE(grid.locked());
+    EXPECT_FALSE(grid.locked(0));
     lateness late(3'000'000);
     const std::uint64_t first = 50 * second;
     for (int i = 0; i < refresh_grid::presents_to_lock - 1; ++i)
         grid.presented(first + sixtieth * static_cast<std::uint64_t>(i) + late.draw());
-    EXPECT_FALSE(grid.locked()) << "not before enough presents";
+    EXPECT_FALSE(grid.locked(first + 15 * sixtieth)) << "not before enough presents";
     for (int i = refresh_grid::presents_to_lock - 1; i < 120; ++i)
         grid.presented(first + sixtieth * static_cast<std::uint64_t>(i) + late.draw());
-    ASSERT_TRUE(grid.locked());
+    ASSERT_TRUE(grid.locked(first + 120 * sixtieth));
     // A pass woken a little after refresh 120 expects its picture at refresh 121; so does one
     // woken nearly half a refresh after it (the rule's edge is half a refresh from the wake).
     const std::uint64_t r120 = first + 120 * sixtieth;
@@ -142,12 +143,12 @@ TEST(refresh_grid,
                   k + 1);
     // Forgotten, and started again by a new interval.
     grid.reset();
-    EXPECT_FALSE(grid.locked());
+    EXPECT_FALSE(grid.locked(first + 40 * sixtieth));
     for (int i = 0; i < 40; ++i)
         grid.presented(first + sixtieth * static_cast<std::uint64_t>(i));
-    EXPECT_TRUE(grid.locked());
+    EXPECT_TRUE(grid.locked(first + 40 * sixtieth));
     grid.set_period(second / 144);
-    EXPECT_FALSE(grid.locked()) << "another display";
+    EXPECT_FALSE(grid.locked(first + 40 * sixtieth)) << "another display";
     grid.set_period(second / 144);
     EXPECT_EQ(grid.period(), second / 144);
     grid.set_period(0);
@@ -163,7 +164,7 @@ TEST(refresh_grid, presents_that_come_back_at_no_refresh_do_not_lock_it) {
     for (int i = 0; i < 600; ++i) {
         at += anywhere.draw() + 1'000'000;
         grid.presented(at);
-        ASSERT_FALSE(grid.locked()) << i;
+        ASSERT_FALSE(grid.locked(at)) << i;
     }
     // A present that came back at once did not wait; one that took a sixteenth of a refresh did.
     EXPECT_FALSE(present_waited(1'000, 1'000 + sixtieth / 32, sixtieth));
@@ -189,7 +190,7 @@ TEST(refresh_grid, a_display_a_little_off_its_stated_rate_is_followed) {
         double worst = 0;
         for (int i = 0; i < 36'000; ++i) {
             const double vblank = first + real * i;
-            if (i > 200 && grid.locked()) {
+            if (i > 200 && grid.locked(static_cast<std::uint64_t>(vblank))) {
                 const auto woke = static_cast<std::uint64_t>(vblank) + late.draw();
                 const double off =
                     static_cast<double>(grid.expected_display(woke)) - (vblank + real);
@@ -197,7 +198,8 @@ TEST(refresh_grid, a_display_a_little_off_its_stated_rate_is_followed) {
             }
             grid.presented(static_cast<std::uint64_t>(vblank) + late.draw());
             if (i > 200) {
-                ASSERT_TRUE(grid.locked()) << stated_hz << " " << i;
+                ASSERT_TRUE(grid.locked(static_cast<std::uint64_t>(vblank)))
+                    << stated_hz << " " << i;
             }
         }
         EXPECT_LT(worst, 1.5e6) << stated_hz << " stated, " << real_hz << " real";
@@ -211,7 +213,7 @@ TEST(refresh_grid, a_pass_runs_the_simulation_to_the_refresh_where_it_is_known_a
     EXPECT_EQ(drawn_time(grid, true, woke), woke) << "no grid yet: the wake";
     for (int i = 0; i < 60; ++i)
         grid.presented(20 * second - 60 * sixtieth + sixtieth * static_cast<std::uint64_t>(i));
-    ASSERT_TRUE(grid.locked());
+    ASSERT_TRUE(grid.locked(woke));
     EXPECT_EQ(drawn_time(grid, false, woke), woke) << "smooth motion off: the wake";
     EXPECT_EQ(drawn_time(grid, true, woke), grid.expected_display(woke));
     EXPECT_GT(drawn_time(grid, true, woke), woke) << "the refresh after the nearest is ahead";
@@ -253,6 +255,7 @@ TEST(refresh_grid, a_missed_refresh_shows_its_step_and_the_pictures_go_on_evenly
     ticking t;
     display_clock clock(t.sim);
     refresh_grid grid;
+    pass_clock run_to;
     grid.set_period(sixtieth);
     lateness late(3'000'000);
     const std::uint64_t start = 500 * second;
@@ -263,7 +266,7 @@ TEST(refresh_grid, a_missed_refresh_shows_its_step_and_the_pictures_go_on_evenly
     std::int64_t last = 0;
     for (int i = 0; i < 400; ++i) {
         const std::uint64_t woke = vblank + late.draw();
-        clock.pass(drawn_time(grid, true, woke));
+        clock.pass(run_to.next(woke, drawn_time(grid, true, woke), grid.period()));
         const int gone = i % 50 == 49 ? 2 : 1;
         if (i > 100) {
             steps.push_back(static_cast<double>(clock.shown() - last) / 65536.0);
@@ -273,8 +276,151 @@ TEST(refresh_grid, a_missed_refresh_shows_its_step_and_the_pictures_go_on_evenly
         vblank += sixtieth * static_cast<std::uint64_t>(gone);
         grid.presented(vblank + late.draw());
     }
-    ASSERT_TRUE(grid.locked());
+    ASSERT_TRUE(grid.locked(vblank));
     // (A picture after a miss shows the two refreshes it covered.)
     for (std::size_t i = 1; i < steps.size(); ++i)
         ASSERT_NEAR(steps[i], 70.0 / 60.0 * refreshes[i - 1], 0.05) << i;
+}
+
+namespace {
+/// A busy desktop's lateness: 0 to 6 ms, evenly (sd about 1.7 ms), and one in a hundred 6 ms more.
+struct desktop_lateness {
+    std::uint64_t state = 424242;
+    std::uint64_t draw() {
+        state = state * 6364136223846793005ull + 1442695040888963407ull;
+        const std::uint64_t r = state >> 33;
+        return r % 6'000'001 + (r % 100 == 7 ? 6'000'000 : 0);
+    }
+};
+} // namespace
+
+TEST(refresh_grid, a_busy_desktops_late_presents_do_not_make_it_lock_and_let_go_over_and_over) {
+    // Ten minutes at 60 Hz with the desktop's lateness above: the grid locks once and stays
+    // locked (it is let go only when the presents come more than a fifth of a refresh off, on
+    // average, and locked under a tenth). Without the gap between the two it locked and let go
+    // 5458 times (the grid as it was, the same model) in the same ten minutes.
+    refresh_grid grid;
+    grid.set_period(sixtieth);
+    desktop_lateness late;
+    const std::uint64_t first = 3'000 * second;
+    int flips = 0, unlocked = 0;
+    bool was = false;
+    for (int i = 0; i < 36'000; ++i) {
+        const std::uint64_t vblank = first + sixtieth * static_cast<std::uint64_t>(i);
+        grid.presented(vblank + late.draw());
+        const bool now = grid.locked(vblank + 2'000'000);
+        flips += now != was ? 1 : 0;
+        was = now;
+        unlocked += i > 60 && !now ? 1 : 0;
+    }
+    std::printf("[ measure  ] busy desktop, 10 minutes: %d lock changes, %d refreshes unlocked "
+                "after the first second\n",
+                flips, unlocked);
+    EXPECT_LE(flips, 3);
+    EXPECT_EQ(unlocked, 0);
+}
+
+TEST(refresh_grid, a_grid_with_no_present_for_120_refreshes_is_not_locked_and_starts_again) {
+    refresh_grid grid;
+    grid.set_period(sixtieth);
+    const std::uint64_t first = 70 * second;
+    std::uint64_t at = first;
+    for (int i = 0; i < 60; ++i)
+        grid.presented(at = first + sixtieth * static_cast<std::uint64_t>(i));
+    ASSERT_TRUE(grid.locked(at + sixtieth));
+    EXPECT_TRUE(grid.locked(at + 120 * sixtieth));
+    EXPECT_FALSE(grid.locked(at + 121 * sixtieth)) << "stale";
+    // Ten seconds with no present that waited (a hidden window), off the grid by a third of a
+    // refresh: the first present starts the grid again, which locks after 16 presents.
+    const std::uint64_t back = at + 10 * second + sixtieth / 3;
+    EXPECT_FALSE(grid.locked(back));
+    for (int i = 0; i < refresh_grid::presents_to_lock - 1; ++i) {
+        grid.presented(back + sixtieth * static_cast<std::uint64_t>(i));
+        ASSERT_FALSE(grid.locked(back + sixtieth * static_cast<std::uint64_t>(i))) << i;
+    }
+    for (int i = refresh_grid::presents_to_lock - 1; i < 40; ++i)
+        grid.presented(back + sixtieth * static_cast<std::uint64_t>(i));
+    const std::uint64_t then = back + 40 * sixtieth;
+    ASSERT_TRUE(grid.locked(then));
+    EXPECT_NEAR(static_cast<double>(grid.expected_display(then)),
+                static_cast<double>(then + sixtieth), 1'000'000.0)
+        << "on the new grid";
+    // Suspended for an hour and resumed: the same. A present before the last (a clock set back)
+    // starts it again too.
+    const std::uint64_t resumed = then + 3'600 * second + 5'000'000;
+    EXPECT_FALSE(grid.locked(resumed));
+    grid.presented(resumed);
+    EXPECT_FALSE(grid.locked(resumed));
+    for (int i = 1; i < 30; ++i)
+        grid.presented(resumed + sixtieth * static_cast<std::uint64_t>(i));
+    EXPECT_TRUE(grid.locked(resumed + 30 * sixtieth));
+    grid.presented(resumed);
+    EXPECT_FALSE(grid.locked(resumed + sixtieth));
+}
+
+TEST(refresh_grid,
+     the_time_run_to_moves_on_without_standing_or_skipping_as_the_grid_locks_and_lets_go) {
+    // A pass a refresh: the grid locks (the time asked jumps about a refresh ahead), is let go
+    // by vsync turned off (about a refresh back), and locks again. The time run to never goes
+    // back, moves on by half to one and a half refreshes at every pass, and is the time asked
+    // within three passes of each change.
+    refresh_grid grid;
+    grid.set_period(sixtieth);
+    pass_clock run_to;
+    lateness late(2'000'000);
+    const std::uint64_t first = 900 * second;
+    std::uint64_t last = 0;
+    int off_asked = 0, changes = 0;
+    bool was_locked = false;
+    int since_change = 0;
+    for (int i = 0; i < 600; ++i) {
+        const std::uint64_t vblank = first + sixtieth * static_cast<std::uint64_t>(i);
+        const std::uint64_t woke = vblank + late.draw();
+        if (i == 300)
+            grid.reset(); // (vsync turned off for a moment)
+        const bool locked = grid.locked(woke);
+        if (locked != was_locked) {
+            ++changes;
+            since_change = 0;
+        }
+        was_locked = locked;
+        const std::uint64_t asked = drawn_time(grid, true, woke);
+        const std::uint64_t at = run_to.next(woke, asked, sixtieth);
+        if (i > 0) {
+            ASSERT_GE(at, last + sixtieth / 2 - 1'000'000) << i;
+            ASSERT_LE(at, last + sixtieth * 3 / 2 + 2'000'000) << i;
+        }
+        if (at != asked) {
+            ++off_asked;
+            ASSERT_LT(since_change, 3) << "the time asked is reached within three passes, at " << i;
+        }
+        ++since_change;
+        last = at;
+        grid.presented(vblank + sixtieth + late.draw());
+    }
+    EXPECT_EQ(changes, 3) << "locked, let go, locked again";
+    EXPECT_GT(off_asked, 0) << "the jumps were spread";
+    EXPECT_LE(off_asked, 6);
+}
+
+TEST(refresh_grid, a_pass_that_drew_nothing_waits_for_the_next_tick_from_its_wake) {
+    // With the grid locked the simulation is run to a refresh ahead of the wake; the next tick
+    // is due `until` after that time, which is `until` after the wake on the loop's clock (the
+    // next pass is run that much ahead as well). Waiting until the run time plus `until`, as the
+    // loop did, waited a refresh too long.
+    refresh_grid grid;
+    grid.set_period(sixtieth);
+    const std::uint64_t first = 40 * second;
+    for (int i = 0; i < 60; ++i)
+        grid.presented(first + sixtieth * static_cast<std::uint64_t>(i));
+    const std::uint64_t woke = first + 60 * sixtieth + 1'000'000;
+    ASSERT_TRUE(grid.locked(woke));
+    const std::uint64_t run = drawn_time(grid, true, woke);
+    const std::uint64_t until = 5'000'000;
+    EXPECT_EQ(next_tick_wall(woke, until), woke + until);
+    EXPECT_GE(run + until - next_tick_wall(woke, until), sixtieth / 2)
+        << "the old wait was more than half a refresh longer";
+    // A pass woken then is run to a time no earlier than the tick (a refresh's rule rounds on).
+    const std::uint64_t next_woke = next_tick_wall(woke, until);
+    EXPECT_GE(drawn_time(grid, true, next_woke + sixtieth / 2), run + until);
 }

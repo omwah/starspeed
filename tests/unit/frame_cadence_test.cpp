@@ -83,6 +83,7 @@ cadence_run run(double real_hz, double stated_hz, std::uint64_t phase, bool cade
     fight_ticks f;
     display_clock clock(f.sim);
     refresh_grid grid;
+    pass_clock run_to;
     grid.set_period(static_cast<std::uint64_t>(1e9 / stated_hz));
     frame_cadence cadence;
     lateness late(most_late);
@@ -98,11 +99,11 @@ cadence_run run(double real_hz, double stated_hz, std::uint64_t phase, bool cade
     for (int k = 0; k < refreshes; ++k) {
         const auto vblank = static_cast<std::uint64_t>(first + real * k);
         const std::uint64_t woke = vblank + late.draw();
-        clock.pass(drawn_time(grid, from_display, woke));
+        clock.pass(run_to.next(woke, drawn_time(grid, from_display, woke), grid.period()));
         const std::uint64_t made = f.frames;
         while (could_show.size() < made + 1)
             could_show.push_back(k + 1);
-        const bool cadenced = cadence_on && grid.locked() && held_refreshes(grid.period()) > 0;
+        const bool cadenced = cadence_on && grid.locked(woke) && held_refreshes(grid.period()) > 0;
         if (!cadenced) {
             cadence.reset();
             kept = false;
@@ -169,6 +170,7 @@ std::string told(const cadence_run& r) {
 
 TEST(frame_cadence, four_refreshes_a_frame_only_at_sixty_hertz) {
     EXPECT_EQ(held_refreshes(second / 60), 4);
+    EXPECT_EQ(held_refreshes(0), 0) << "a rate not known is not taken as 60 Hz here";
     EXPECT_EQ(held_refreshes(static_cast<std::uint64_t>(1e9 / 59.951)), 4);
     EXPECT_EQ(held_refreshes(static_cast<std::uint64_t>(1e9 / 60.4)), 4);
     EXPECT_EQ(held_refreshes(static_cast<std::uint64_t>(1e9 / 59.6)), 4);
@@ -290,4 +292,15 @@ TEST(frame_cadence,
     // Presents that come back anywhere (no vsync to speak of): the grid never locks.
     const auto loose = run(60.0, 60.0, 3'000'000, true, true, 20, 40'000'000);
     EXPECT_FALSE(loose.held);
+}
+
+TEST(frame_cadence, another_screen_starts_the_cadence_again_whatever_its_count) {
+    frame_cadence c;
+    EXPECT_TRUE(c.draws_new(10, 5, 1));
+    EXPECT_FALSE(c.draws_new(11, 6, 1)) << "frame 6 of screen 1 waits for 14";
+    // The cockpit replaced by another screen whose count is above the last shown: drawn at once,
+    // and its frames held from there.
+    EXPECT_TRUE(c.draws_new(12, 40, 2));
+    EXPECT_FALSE(c.draws_new(15, 41, 2));
+    EXPECT_TRUE(c.draws_new(16, 41, 2));
 }

@@ -16,15 +16,17 @@ void frame_cadence::reset() {
     waiting_ = false;
     last_ = released_ = due_ = 0;
     shown_ = 0;
+    screen_ = 0;
 }
 
-bool frame_cadence::draws_new(std::int64_t refresh, std::uint64_t frames) {
+bool frame_cadence::draws_new(std::int64_t refresh, std::uint64_t frames, std::uint64_t screen) {
     if (started_ && refresh <= last_)
         refresh = last_ + 1;
     last_ = refresh;
-    // (The first picture, or a screen that started counting again: shown as it is.)
-    if (!started_ || frames < shown_) {
+    // (The first picture, another screen, or one that started counting again: shown as it is.)
+    if (!started_ || screen != screen_ || frames < shown_) {
         started_ = true;
+        screen_ = screen;
         waiting_ = false;
         shown_ = frames;
         released_ = refresh;
