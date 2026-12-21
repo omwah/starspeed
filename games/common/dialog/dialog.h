@@ -3,6 +3,7 @@
 #include "content/content.h"
 #include "core/error.h"
 #include "games/common/dialog/colour_run.h"
+#include "games/common/world/text_variables.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -17,7 +18,8 @@
 namespace starspeed::games::dialog {
 
 /// A test on a variable: `variable <op> value`, or `variable <op> other` when `other` names a
-/// second variable. A missing variable counts as 0.
+/// second variable. A missing variable counts as 0. A test of text (`"value"` a string) compares
+/// the variable's text, `==` or `!=` alone: a variable that holds no text has the empty text.
 struct condition {
     enum class op { eq, ne, lt, le, gt, ge };
     std::string variable;
@@ -25,6 +27,8 @@ struct condition {
     std::int64_t value = 0;
     std::string other;      ///< if set, compared instead of `value`
     std::int64_t mask = -1; ///< the variable is ANDed with this before the comparison
+    bool of_text = false;   ///< compares the variable's text with `text`
+    std::string text{};
 };
 
 /// A system of the cluster as a conversation sees it when it picks a species for the ship to seek out.
@@ -61,14 +65,17 @@ inline int next_target_system(const std::vector<seen_system>& systems, int last,
     return -1;
 }
 
-/// A change to a variable made when a choice is taken or a node is entered.
+/// A change to a variable made when a choice is taken or a node is entered. `set_text` (a `set` of
+/// a string) makes the variable hold text; every other kind leaves it a number, but `copy`, which
+/// copies a text as a text.
 struct effect {
-    enum class kind { set, add, copy, clamp };
+    enum class kind { set, add, copy, clamp, set_text };
     std::string variable;
     kind what = kind::set;
     std::int64_t value = 0; ///< for `set` and `add`; for `clamp`, the lowest value allowed
     std::string source;     ///< for `copy`: the variable to copy from
     std::int64_t high = 0;  ///< for `clamp`: the highest value allowed
+    std::string text{};     ///< for `set_text`
 };
 
 /// One thing the player can say.
@@ -115,9 +122,14 @@ public:
 /// Reads a graph from JSON; every target must name an existing node.
 core::result<graph> parse_graph(const nlohmann::json& document);
 
-/// Evaluates conditions against variable values.
-bool holds(const condition& c, const std::map<std::string, std::int64_t>& variables);
-void apply(const effect& e, std::map<std::string, std::int64_t>& variables);
+/// Evaluates conditions against variable values (and their texts, where given: without them no
+/// variable holds text).
+bool holds(const condition& c, const std::map<std::string, std::int64_t>& variables,
+           const text_map* texts = nullptr);
+/// Applies an effect. A text it would set past the ceilings of the variables' texts is not set,
+/// and the error output says so. Without `texts` an effect of text does nothing.
+void apply(const effect& e, std::map<std::string, std::int64_t>& variables,
+           text_map* texts = nullptr);
 
 /// Walks a graph. Variables live outside (the game's world), so conversations change the game.
 class runner {
@@ -265,6 +277,19 @@ struct conversation {
 ///         "done": { "end": true } } }
 core::result<conversation> parse_conversation(const nlohmann::json& document);
 
+/// How a conversation uses a variable, for `starspeed-pack check`: as a number, as a text, or
+/// (a `copy`) as whatever another variable is.
+struct variable_use {
+    enum class as { number, text, same_as };
+    std::string variable;
+    as kind = as::number;
+    std::string other; ///< for `same_as`: the variable copied from
+    std::string where; ///< "state 'hub'", "a start rule", ...
+    std::string how;   ///< "a condition compares it with a number", ...
+};
+/// Every use a conversation makes of a variable, in the order of its file's parts.
+std::vector<variable_use> variable_uses(const conversation& c);
+
 /// Walks a conversation. Variables live outside, as for `runner`; actions are game-defined.
 class conversation_runner {
 public:
@@ -272,8 +297,10 @@ public:
                                          std::map<std::string, std::int64_t>& variables)>;
 
     /// Starts the conversation: runs the start actions, picks the first state and enters it.
+    /// `texts` holds the variables that hold text (null: the runner keeps its own, which begin
+    /// empty).
     conversation_runner(const conversation& c, std::map<std::string, std::int64_t>& variables,
-                        action_fn actions = nullptr);
+                        action_fn actions = nullptr, text_map* texts = nullptr);
 
     bool finished() const { return current_ == nullptr; }
     const conv_state* current() const { return current_; }
@@ -322,6 +349,8 @@ private:
 
     const conversation* conv_;
     std::map<std::string, std::int64_t>* variables_;
+    text_map own_texts_;
+    text_map* texts_;
     action_fn actions_;
     const conv_state* current_ = nullptr;
     std::string previous_; ///< the last state with `remember` set

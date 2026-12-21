@@ -285,10 +285,11 @@ public:
     using action_handler = std::function<std::unique_ptr<screen>(
         const std::string& action, std::map<std::string, std::int64_t>& variables)>;
 
+    /// `texts`: the variables that hold text (null: the talk keeps its own, which begin empty).
     conversation_screen(std::shared_ptr<const dialog::conversation> conversation,
                         std::shared_ptr<const formats::dialog_bin> bin,
                         std::map<std::string, std::int64_t>& variables, std::string speaker,
-                        action_handler actions);
+                        action_handler actions, text_map* texts = nullptr);
 
     screen_action update(screen_context& ctx) override;
     void draw(screen_context& ctx) override;

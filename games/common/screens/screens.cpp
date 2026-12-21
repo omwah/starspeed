@@ -777,16 +777,19 @@ void trade_screen::draw(screen_context& ctx) {
 conversation_screen::conversation_screen(std::shared_ptr<const dialog::conversation> conversation,
                                          std::shared_ptr<const formats::dialog_bin> bin,
                                          std::map<std::string, std::int64_t>& variables,
-                                         std::string speaker, action_handler actions)
+                                         std::string speaker, action_handler actions,
+                                         text_map* texts)
     : conversation_(std::move(conversation)), bin_(std::move(bin)), speaker_(std::move(speaker)),
       handler_(std::move(actions)),
-      runner_(*conversation_, variables,
-              [this](const std::string& action, std::map<std::string, std::int64_t>& vars) {
-                  if (!handler_)
-                      return;
-                  if (auto next = handler_(action, vars))
-                      pending_ = std::move(next);
-              }),
+      runner_(
+          *conversation_, variables,
+          [this](const std::string& action, std::map<std::string, std::int64_t>& vars) {
+              if (!handler_)
+                  return;
+              if (auto next = handler_(action, vars))
+                  pending_ = std::move(next);
+          },
+          texts),
       vars_(&variables) {
     rebuild_menu();
 }

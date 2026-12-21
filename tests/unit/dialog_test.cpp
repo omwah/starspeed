@@ -475,3 +475,126 @@ TEST(next_target_system, goes_round_the_cluster_from_the_last_one_named) {
     EXPECT_EQ(next_target_system(systems, 0, {7}), -1);
     EXPECT_EQ(next_target_system({}, 0, {29}), -1);
 }
+
+// ------------------------------------------------------------------------------ text variables
+
+namespace {
+
+const char* kTextConversation = R"({
+  "bin": "x.bin",
+  "start": [
+    { "when": [ { "var": "story.rival", "op": "==", "value": "Corvane" } ], "state": "known" },
+    { "state": "ask" } ],
+  "states": {
+    "ask": { "node": 0,
+             "list": [ { "text": 0, "target": "known",
+                         "effects": [ { "var": "story.rival", "set": "Corvane" },
+                                      { "var": "story.echo", "copy": "story.rival" },
+                                      { "var": "story.count", "copy": "story.n" } ] },
+                       { "text": 1, "target": "$end",
+                         "when": [ { "var": "story.rival", "op": "!=", "value": "" } ] } ] },
+    "known": { "node": 1, "continue": "$end",
+               "on_enter": [ { "var": "story.met_rival", "set": 1 } ] } } })";
+
+} // namespace
+
+TEST(conversation_text, compares_and_sets_a_variables_text) {
+    const auto c = parse_conversation(json::parse(kTextConversation));
+    ASSERT_TRUE(c) << c.error().message;
+    std::map<std::string, std::int64_t> vars{{"story.n", 7}};
+    starspeed::games::text_map texts;
+    {
+        conversation_runner talk(c.value(), vars, nullptr, &texts);
+        ASSERT_EQ(talk.current()->id, "ask");
+        // (No text: the line that needs one is not shown, the empty text being what it has.)
+        EXPECT_EQ(talk.lines(), std::vector<std::size_t>{0});
+        ASSERT_TRUE(talk.choose(0));
+        EXPECT_EQ(talk.current()->id, "known");
+    }
+    EXPECT_EQ(texts.at("story.rival"), "Corvane");
+    EXPECT_EQ(texts.at("story.echo"), "Corvane"); // (a text copied is a text)
+    EXPECT_EQ(vars.at("story.count"), 7);         // (a number copied is a number)
+    EXPECT_FALSE(texts.contains("story.count"));
+    EXPECT_FALSE(vars.contains("story.rival"));
+    // Met again, the text decides the first state.
+    conversation_runner again(c.value(), vars, nullptr, &texts);
+    EXPECT_EQ(again.current()->id, "known");
+    // A number set on the name takes its text away; the text tests then see the empty text.
+    vars["story.rival"] = 3;
+    conversation_runner numbered(c.value(), vars, nullptr, &texts);
+    EXPECT_EQ(numbered.current()->id, "ask");
+}
+
+TEST(conversation_text, numbers_set_over_a_text_take_it_away_and_a_text_takes_the_number) {
+    std::map<std::string, std::int64_t> vars{{"x", 4}};
+    starspeed::games::text_map texts;
+    effect words{"x", effect::kind::set_text, 0, {}, 0, "hello"};
+    apply(words, vars, &texts);
+    EXPECT_FALSE(vars.contains("x"));
+    EXPECT_EQ(texts.at("x"), "hello");
+    condition same{"x", condition::op::eq, 0, {}, -1, true, "hello"};
+    condition other{"x", condition::op::ne, 0, {}, -1, true, "hello"};
+    EXPECT_TRUE(holds(same, vars, &texts));
+    EXPECT_FALSE(holds(other, vars, &texts));
+    // (A number test of a text variable reads 0, as of a variable nobody set.)
+    EXPECT_TRUE(holds({"x", condition::op::eq, 0, {}}, vars, &texts));
+    apply({"x", effect::kind::add, 2, ""}, vars, &texts);
+    EXPECT_EQ(vars.at("x"), 2);
+    EXPECT_FALSE(texts.contains("x"));
+    EXPECT_FALSE(holds(same, vars, &texts));
+    // Without the texts (a caller that keeps none), a text test sees the empty text and an effect
+    // of text does nothing.
+    condition empty{"x", condition::op::eq, 0, {}, -1, true, ""};
+    EXPECT_TRUE(holds(empty, vars));
+    apply(words, vars);
+    EXPECT_EQ(vars.at("x"), 2);
+}
+
+TEST(conversation_text, refuses_text_compared_by_order_masked_or_past_its_ceiling) {
+    const auto refused = [](const std::string& condition_or_effect, bool effect) {
+        const std::string text = R"({"bin":"x","start":[{"state":"a"}],"states":{"a":{"node":0,)" +
+                                 (effect ? R"("on_enter":[)" + condition_or_effect + "]"
+                                         : R"("switch":[{"when":[)" + condition_or_effect +
+                                               R"(],"target":"$end"}],"node":-1)") +
+                                 "}}}";
+        const auto parsed = parse_conversation(json::parse(text));
+        return parsed ? std::string() : parsed.error().message;
+    };
+    for (const char* op : {"<", "<=", ">", ">="}) {
+        const auto why =
+            refused(std::string(R"({"var":"v","op":")") + op + R"(","value":"a"})", false);
+        EXPECT_NE(why.find("a text is compared only with == or !="), std::string::npos) << why;
+    }
+    EXPECT_NE(refused(R"({"var":"v","op":"==","value":"a","mask":1})", false)
+                  .find("a mask is for a number"),
+              std::string::npos);
+    EXPECT_EQ(refused(R"({"var":"v","op":"!=","value":"a"})", false), "");
+    const std::string long_text(4001, 'a');
+    EXPECT_NE(refused(R"({"var":"v","set":")" + long_text + R"("})", true)
+                  .find("at most 4000 letters and 16000 bytes"),
+              std::string::npos);
+    EXPECT_NE(refused(R"({"var":"v","op":"==","value":")" + long_text + R"("})", false)
+                  .find("at most 4000 letters"),
+              std::string::npos);
+    EXPECT_EQ(refused(R"({"var":"v","set":")" + std::string(4000, 'a') + R"("})", true), "");
+}
+
+TEST(conversation_text, says_which_variables_it_uses_as_text_and_which_as_numbers) {
+    const auto c = parse_conversation(json::parse(kTextConversation));
+    ASSERT_TRUE(c) << c.error().message;
+    std::vector<std::string> said;
+    for (const auto& use : variable_uses(c.value()))
+        said.push_back(use.variable +
+                       (use.kind == variable_use::as::text     ? " text"
+                        : use.kind == variable_use::as::number ? " number"
+                                                               : " as " + use.other) +
+                       " (" + use.where + ")");
+    EXPECT_EQ(said, (std::vector<std::string>{
+                        "story.rival text (a start rule)",
+                        "story.rival text (state 'ask')",
+                        "story.echo as story.rival (state 'ask')",
+                        "story.count as story.n (state 'ask')",
+                        "story.rival text (state 'ask')",
+                        "story.met_rival number (state 'known')",
+                    }));
+}

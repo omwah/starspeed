@@ -350,7 +350,8 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind, b
             auto made = talk_action(species, action, vars, sync);
             talk_between_ships_ = before;
             return made;
-        }));
+        }),
+        &world_.get<variables>(player).texts);
     talk->draw_from(rng_);
     if (const auto metrics = default_page_metrics()) {
         talk->set_page_metrics(*metrics);

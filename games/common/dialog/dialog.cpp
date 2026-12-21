@@ -1,7 +1,9 @@
 #include "games/common/dialog/dialog.h"
+
 #include "games/common/old_names.h"
 
 #include <algorithm>
+#include <cstdio>
 #include <set>
 
 namespace starspeed::games::dialog {
@@ -37,7 +39,12 @@ core::result<std::vector<effect>> parse_effects(const json& j, const std::string
         if (!e.is_object() || !e.contains("var") || !e["var"].is_string())
             return fail(errc::bad_format, "dialog: " + where + ": an effect needs a 'var'");
         fx.variable = e["var"].get<std::string>();
-        if (e.contains("set") && e["set"].is_number_integer())
+        if (e.contains("set") && e["set"].is_string()) {
+            fx.what = effect::kind::set_text, fx.text = e["set"].get<std::string>();
+            if (const auto why = text_fault(fx.text); !why.empty())
+                return fail(errc::bad_format,
+                            "dialog: " + where + ": the text set to '" + fx.variable + "': " + why);
+        } else if (e.contains("set") && e["set"].is_number_integer())
             fx.what = effect::kind::set, fx.value = e["set"].get<std::int64_t>();
         else if (e.contains("add") && e["add"].is_number_integer())
             fx.what = effect::kind::add, fx.value = e["add"].get<std::int64_t>();
@@ -47,9 +54,11 @@ core::result<std::vector<effect>> parse_effects(const json& j, const std::string
             fx.what = effect::kind::clamp, fx.value = e["clamp"][0].get<std::int64_t>(),
             fx.high = e["clamp"][1].get<std::int64_t>();
         else
-            return fail(errc::bad_format,
-                        "dialog: " + where +
-                            ": an effect needs an integer 'set' or 'add', or a 'copy' variable");
+            return fail(
+                errc::bad_format,
+                "dialog: " + where +
+                    ": an effect needs an integer 'set' or 'add', a text 'set', or a 'copy' "
+                    "variable");
         out.push_back(std::move(fx));
     }
     return out;
@@ -138,7 +147,15 @@ core::result<graph> parse_graph(const json& doc) {
     return g;
 }
 
-bool holds(const condition& c, const std::map<std::string, std::int64_t>& vars) {
+bool holds(const condition& c, const std::map<std::string, std::int64_t>& vars,
+           const text_map* texts) {
+    if (c.of_text) {
+        const auto* const held = texts ? text_of(vars, *texts, c.variable) : nullptr;
+        const bool same = (held ? *held : std::string()) == c.text;
+        return c.comparison == condition::op::eq   ? same
+               : c.comparison == condition::op::ne ? !same
+                                                   : false;
+    }
     auto it = vars.find(c.variable);
     std::int64_t v = it == vars.end() ? 0 : it->second;
     v &= c.mask;
@@ -164,7 +181,26 @@ bool holds(const condition& c, const std::map<std::string, std::int64_t>& vars) 
     return false;
 }
 
-void apply(const effect& e, std::map<std::string, std::int64_t>& vars) {
+void apply(const effect& e, std::map<std::string, std::int64_t>& vars, text_map* texts) {
+    const auto set_words = [&](const std::string& text) {
+        if (!texts)
+            return;
+        if (const auto why = set_text(vars, *texts, e.variable, text); !why.empty())
+            std::fprintf(stderr, "warning: a talk does not set '%s' to its text: %s\n",
+                         e.variable.c_str(), why.c_str());
+    };
+    if (e.what == effect::kind::set_text) {
+        set_words(e.text);
+        return;
+    }
+    if (e.what == effect::kind::copy && texts)
+        if (const auto* const held = text_of(vars, *texts, e.source)) {
+            set_words(std::string(*held));
+            return;
+        }
+    // (Every other effect leaves the variable a number.)
+    if (texts)
+        texts->erase(e.variable);
     if (e.what == effect::kind::set)
         vars[e.variable] = e.value;
     else if (e.what == effect::kind::add)
@@ -253,10 +289,27 @@ core::result<std::vector<condition>> parse_conditions(const json& j, const std::
         c.comparison = *op;
         if (wj.contains("mask"))
             c.mask = wj["mask"].get<std::int64_t>();
-        if (wj.contains("other"))
+        if (wj.contains("other")) {
             c.other = wj["other"].get<std::string>();
-        else
+        } else if (wj["value"].is_string()) {
+            // A test of text: equal or not, of the whole text (no mask, no order).
+            c.of_text = true;
+            c.text = wj["value"].get<std::string>();
+            if (c.comparison != condition::op::eq && c.comparison != condition::op::ne)
+                return fail(errc::bad_format,
+                            "dialog: " + where + ": '" + c.variable +
+                                "' is compared with a text, and a text is compared only with == "
+                                "or !=");
+            if (wj.contains("mask"))
+                return fail(errc::bad_format, "dialog: " + where + ": '" + c.variable +
+                                                  "' is compared with a text: a mask is for a "
+                                                  "number");
+            if (const auto why = text_fault(c.text); !why.empty())
+                return fail(errc::bad_format, "dialog: " + where + ": the text '" + c.variable +
+                                                  "' is compared with: " + why);
+        } else {
             c.value = wj["value"].get<std::int64_t>();
+        }
         out.push_back(std::move(c));
     }
     return out;
@@ -526,8 +579,9 @@ core::result<conversation> parse_conversation(const json& doc) {
 
 conversation_runner::conversation_runner(const conversation& c,
                                          std::map<std::string, std::int64_t>& variables,
-                                         action_fn actions)
-    : conv_(&c), variables_(&variables), actions_(std::move(actions)) {
+                                         action_fn actions, text_map* texts)
+    : conv_(&c), variables_(&variables), texts_(texts ? texts : &own_texts_),
+      actions_(std::move(actions)) {
     run_actions(c.on_start_actions);
     refresh_derived();
     // Both the first state and the start-up assignments are decided from the values as they stand
@@ -536,7 +590,7 @@ conversation_runner::conversation_runner(const conversation& c,
     auto matches = [&](const std::vector<condition>& when) {
         bool ok = true;
         for (const auto& w : when)
-            ok = ok && holds(w, *variables_);
+            ok = ok && holds(w, *variables_, texts_);
         return ok;
     };
     const std::string* first = nullptr;
@@ -553,7 +607,7 @@ conversation_runner::conversation_runner(const conversation& c,
     }
     for (const auto* r : due) {
         for (const auto& e : r->effects)
-            apply(e, *variables_);
+            apply(e, *variables_, texts_);
         run_actions(r->actions);
     }
     refresh_derived();
@@ -577,11 +631,11 @@ void conversation_runner::finish() {
     for (const auto& r : conv_->on_end) {
         bool ok = true;
         for (const auto& w : r.when)
-            ok = ok && holds(w, *variables_);
+            ok = ok && holds(w, *variables_, texts_);
         if (!ok)
             continue;
         for (const auto& e : r.effects)
-            apply(e, *variables_);
+            apply(e, *variables_, texts_);
         run_actions(r.actions);
     }
 }
@@ -624,7 +678,7 @@ void conversation_runner::enter(const std::string& id) {
         if (st->remember)
             previous_ = st->id;
         for (const auto& e : st->on_enter)
-            apply(e, *variables_);
+            apply(e, *variables_, texts_);
         run_actions(st->enter_actions);
         if (!st->branches.empty()) {
             refresh_derived();
@@ -632,7 +686,7 @@ void conversation_runner::enter(const std::string& id) {
             for (const auto& b : st->branches) {
                 bool ok = true;
                 for (const auto& w : b.when)
-                    ok = ok && holds(w, *variables_);
+                    ok = ok && holds(w, *variables_, texts_);
                 if (ok) {
                     next = b.target;
                     break;
@@ -672,8 +726,9 @@ void conversation_runner::make_lines() {
         return;
     for (std::size_t i = 0; i < current_->list.size(); ++i) {
         const auto& line = current_->list[i];
-        const bool ok = std::all_of(line.when.begin(), line.when.end(),
-                                    [&](const condition& w) { return holds(w, *variables_); });
+        const bool ok = std::all_of(line.when.begin(), line.when.end(), [&](const condition& w) {
+            return holds(w, *variables_, texts_);
+        });
         if (ok && !hides(line.choice))
             lines_.push_back(i);
     }
@@ -699,7 +754,7 @@ bool conversation_runner::still_holds(std::size_t n) {
     refresh_derived();
     const auto holding = [&](const std::vector<condition>& when) {
         return std::all_of(when.begin(), when.end(),
-                           [&](const condition& w) { return holds(w, *variables_); });
+                           [&](const condition& w) { return holds(w, *variables_, texts_); });
     };
     if (holding(current_->list[lines_[n]].when))
         return true;
@@ -722,7 +777,7 @@ bool conversation_runner::choose(std::size_t n) {
         return false;
     const conv_choice& ch = n < shown ? current_->list[lines_[n]].choice : current_->choices[n - shown];
     for (const auto& e : ch.effects)
-        apply(e, *variables_);
+        apply(e, *variables_, texts_);
     run_actions(ch.actions);
     enter(ch.target);
     return true;
@@ -777,6 +832,91 @@ std::vector<int> conversation_runner::nodes_used(const conversation& c) {
             nodes.insert(st.node);
     }
     return {nodes.begin(), nodes.end()};
+}
+
+std::vector<variable_use> variable_uses(const conversation& c) {
+    using as = variable_use::as;
+    std::vector<variable_use> out;
+    const auto use = [&](const std::string& name, as kind, std::string where, std::string how,
+                         std::string other = {}) {
+        if (!name.empty())
+            out.push_back({name, kind, std::move(other), std::move(where), std::move(how)});
+    };
+    const auto conditions = [&](const std::vector<condition>& when, const std::string& where) {
+        for (const auto& w : when) {
+            if (w.of_text) {
+                use(w.variable, as::text, where, "a condition compares it with a text");
+                continue;
+            }
+            if (!w.other.empty()) {
+                use(w.variable, as::number, where, "a condition compares it with another variable");
+                use(w.other, as::number, where,
+                    "a condition compares another variable with it ('other')");
+                continue;
+            }
+            use(w.variable, as::number, where, "a condition compares it with a number");
+        }
+    };
+    const auto effects = [&](const std::vector<effect>& fx, const std::string& where) {
+        for (const auto& e : fx)
+            switch (e.what) {
+            case effect::kind::set_text:
+                use(e.variable, as::text, where, "an effect sets it to a text");
+                break;
+            case effect::kind::set:
+                use(e.variable, as::number, where, "an effect sets it to a number");
+                break;
+            case effect::kind::add:
+                use(e.variable, as::number, where, "an effect adds to it");
+                break;
+            case effect::kind::clamp:
+                use(e.variable, as::number, where, "an effect clamps it");
+                break;
+            case effect::kind::copy:
+                use(e.variable, as::same_as, where, "an effect copies '" + e.source + "' to it",
+                    e.source);
+                break;
+            }
+    };
+    for (const auto& r : c.start)
+        conditions(r.when, "a start rule");
+    for (const auto& r : c.init) {
+        conditions(r.when, "an init rule");
+        effects(r.effects, "an init rule");
+    }
+    for (const auto& r : c.on_end) {
+        conditions(r.when, "an on_end rule");
+        effects(r.effects, "an on_end rule");
+    }
+    for (const auto& name : c.world_inputs)
+        use(name, as::number, "world_inputs", "the game fills it in as a number");
+    for (const auto& [node, name] : c.insert_species)
+        use(name, as::number, "insert_species", "it holds the place of a species");
+    for (const auto& [name, d] : c.derived) {
+        const std::string where = "derived '" + name + "'";
+        use(name, as::number, where, "it is computed as a number");
+        use(d.of, as::number, where, "it is added up ('of')");
+        for (const auto& more : d.plus)
+            use(more, as::number, where, "it is added up ('plus')");
+    }
+    for (const auto& [id, st] : c.states) {
+        const std::string where = "state '" + id + "'";
+        for (const auto& b : st.branches)
+            conditions(b.when, where);
+        effects(st.on_enter, where);
+        for (const auto& ch : st.choices)
+            effects(ch.effects, where);
+        for (const auto& line : st.list) {
+            conditions(line.when, where);
+            effects(line.choice.effects, where);
+        }
+        use(st.node_var, as::number, where, "'node_var' adds it to the node");
+        use(st.music_var, as::number, where, "'music_var' adds it to the tune");
+        use(st.entry_var, as::number, where, "'entry_var' names the option highlighted first");
+        for (const auto& name : st.figures)
+            use(name, as::number, where, "'figures' sets it into the words as a digit");
+    }
+    return out;
 }
 
 } // namespace starspeed::games::dialog
