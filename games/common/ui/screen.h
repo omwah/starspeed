@@ -97,6 +97,11 @@ public:
     /// rate, with `screen_context::sub_tick`). Otherwise a picture is only drawn again when a tick
     /// has run or input has come.
     virtual bool moves_between_ticks() const { return false; }
+    /// For a screen drawn a frame at a time at a fight's pace, as the original games' cockpit is
+    /// (their fight world, not the wide one): the frames it has made so far, each a new picture.
+    /// None for any other screen. The window may hold each frame's picture for the same number of
+    /// refreshes (`sim::frame_cadence`); what is drawn is not changed.
+    virtual std::optional<std::uint64_t> frames_made() const { return std::nullopt; }
     /// Opens such a page over the screen, which waits until it is left.
     virtual screen_action open_page(screen_context& ctx, std::unique_ptr<screen> page);
     /// Whether what a script asked to be opened (hooks/script_requests.h) may be opened over the

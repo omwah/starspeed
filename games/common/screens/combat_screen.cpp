@@ -652,6 +652,7 @@ screen_action combat_screen::death_step(screen_context& ctx) {
         clock_skip_ = 0;
     else if (++frame_clock_ >= ticks_per_frame) {
         frame_clock_ = 0;
+        ++frames_made_;
         death_frame();
     }
     play_waiting(ctx);
@@ -2537,6 +2538,7 @@ void combat_screen::run_clock(screen_context& ctx) {
         clock_skip_ = 0;
     else if (++frame_clock_ >= ticks_per_frame) {
         frame_clock_ = 0;
+        ++frames_made_;
         note_frame_begins();
         frame();
         note_frame_ran();
@@ -2565,6 +2567,12 @@ bool combat_screen::world_on_clock() const {
 
 bool combat_screen::moves_between_ticks() const {
     return cinematic_now_ >= 0 || world_on_clock();
+}
+
+std::optional<std::uint64_t> combat_screen::frames_made() const {
+    if (sim_->wide())
+        return std::nullopt;
+    return frames_made_;
 }
 
 std::optional<render_clock::place>

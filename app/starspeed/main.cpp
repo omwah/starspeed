@@ -42,6 +42,7 @@
 #include "settings/settings.h"
 #include "settings/settings_file.h"
 #include "sim/display_clock.h"
+#include "sim/frame_cadence.h"
 #include "sim/frame_pacing.h"
 #include "sim/refresh_grid.h"
 #include "sim/simulation.h"
@@ -1461,6 +1462,47 @@ int launch(int argc, char** argv) {
             refreshes.presented(ended);
         return r;
     };
+    // Each frame of an original game's cockpit is held for the same number of refreshes on a 60 Hz
+    // display with vsync, once its refreshes are known (see `sim/frame_cadence.h`): a pass then
+    // presents at every refresh, the last picture drawn again while a new frame waits for its
+    // refresh. (A pack game's fights are not held: they are drawn at the display's rate.)
+    const bool original_game = !pack_manifest;
+    sim::frame_cadence cadence;
+    bool cadenced = false;
+    content::image held; // the last picture drawn while the cadence is kept
+    bool held_ready = false;
+    // (Draws the picture and presents it, or presents the one kept again; keeps the picture drawn
+    // while the cadence is kept. When the drawing ended and the picture's width are told for the
+    // readout.)
+    const auto draw_and_present = [&](bool fresh,
+                                      std::chrono::steady_clock::time_point& after_drawing,
+                                      int& width) -> core::result<void> {
+        if (!fresh) {
+            after_drawing = std::chrono::steady_clock::now();
+            width = held.width;
+            return presented([&] { return (*plat)->present(held); });
+        }
+        if (on_gpu_executor) {
+            // (The layer's passes are drawn by the executor: on the GPU in its own stage, or on the
+            // processor in the mesh stages, both within the present's time.)
+            const auto frame = session.draw_frame(sub_tick());
+            after_drawing = std::chrono::steady_clock::now();
+            width = frame.picture ? frame.picture->width : frame.width;
+            // (Only a picture told whole can be kept: an original game's models drawn by the GPU
+            // are not held.)
+            held_ready = cadenced && frame.picture;
+            if (held_ready)
+                held = *frame.picture;
+            return presented([&] { return (*plat)->present_frame(frame); });
+        }
+        const auto& frame = session.draw(sub_tick());
+        after_drawing = std::chrono::steady_clock::now();
+        width = frame.width;
+        held_ready = cadenced;
+        if (held_ready)
+            held = frame;
+        return presented([&] { return (*plat)->present(frame); });
+    };
     while (running) {
         pending.clear();
         if (!(*plat)->poll(pending))
@@ -1531,7 +1573,20 @@ int launch(int argc, char** argv) {
         if (!pacing.vsync || pass.window_changed || !pass.visible)
             refreshes.reset();
         refreshes.set_period(sim::refresh_or_usual(pacing));
+        const auto made = original_game ? session.frames_made() : std::nullopt;
+        cadenced = made && pass.visible && pacing.vsync && refreshes.locked() &&
+                   sim::held_refreshes(refreshes.period()) > 0;
+        if (!cadenced) {
+            cadence.reset();
+            held_ready = false;
+        } else {
+            pass.moves_between_ticks = true; // (a picture at every refresh)
+        }
         const bool draws = sim::pass_draws(pass);
+        // (Whether the pass draws a new picture, or presents the one kept again.)
+        const bool fresh = !draws || !cadenced ||
+                           cadence.draws_new(refreshes.refresh_number(ns_of(now)), *made) ||
+                           !held_ready;
 
         if (draws && (metering || tick_stats)) {
             // (Measured for the readout, or for the log alone: the stages of the picture too.)
@@ -1542,21 +1597,8 @@ int launch(int argc, char** argv) {
             const auto after_simulation = std::chrono::steady_clock::now();
             core::stages_begin();
             int picture_width = 0;
-            core::result<void> r;
             std::chrono::steady_clock::time_point after_drawing;
-            if (on_gpu_executor) {
-                // (The layer's passes are drawn by the executor: on the GPU in its own stage, or
-                // on the processor in the mesh stages, both within the present's time.)
-                const auto frame = session.draw_frame(sub_tick());
-                after_drawing = std::chrono::steady_clock::now();
-                picture_width = frame.picture ? frame.picture->width : frame.width;
-                r = presented([&] { return (*plat)->present_frame(frame); });
-            } else {
-                const auto& frame = session.draw(sub_tick());
-                after_drawing = std::chrono::steady_clock::now();
-                picture_width = frame.width;
-                r = presented([&] { return (*plat)->present(frame); });
-            }
+            const auto r = draw_and_present(fresh, after_drawing, picture_width);
             if (!r) {
                 core::stages_end();
                 std::fprintf(stderr, "%s\n", r.error().message.c_str());
@@ -1599,14 +1641,9 @@ int launch(int argc, char** argv) {
         } else if (draws) {
             last_drawn = now;
             last_drawn_ns = now_ns();
-            core::result<void> r;
-            if (on_gpu_executor) {
-                const auto frame = session.draw_frame(sub_tick());
-                r = presented([&] { return (*plat)->present_frame(frame); });
-            } else {
-                const auto& frame = session.draw(sub_tick());
-                r = presented([&] { return (*plat)->present(frame); });
-            }
+            std::chrono::steady_clock::time_point after_drawing;
+            int picture_width = 0;
+            const auto r = draw_and_present(fresh, after_drawing, picture_width);
             if (!r) {
                 std::fprintf(stderr, "%s\n", r.error().message.c_str());
                 return 1;

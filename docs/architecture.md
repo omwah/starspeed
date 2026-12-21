@@ -133,6 +133,12 @@ worlds and sun, the bursts of a blow and the pages stay at the ticks; so does ev
 picture hashes and goldens are untouched by the clock (the stars and the dust are placed to the nearest unit of their
 finer places at a tick too: that rule is not the clock's).
 
+An original game's cockpit (`combat_screen` in the original games' world) tells the window the frames it has made
+(`ui::screen::frames_made`); on a display at 60 Hz with vsync and a locked `refresh_grid`, the loop presents at every
+refresh and `sim::frame_cadence` (engine/sim/frame_cadence.h) says, from the refresh each picture is expected at and the
+frames made, whether a new picture is drawn or the last one, kept, is presented again, so that each frame stays 4
+refreshes. Nothing the game does or draws changes; at other rates the frames are shown as they come.
+
 Presents wait for the display's refresh by default (vsync): the GPU executor's swapchain presents in FIFO, the window's
 renderer with `SDL_SetRenderVSync`; low latency asks for immediate, else mailbox, presents (`platform::choose_present_mode`,
 engine/platform/present_mode.h, with the fallbacks where a mode is missing). Where the presents do not wait the loop paces

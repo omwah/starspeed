@@ -127,6 +127,11 @@ public:
 
     /// Whether the screen on top changes between the ticks (`ui::screen::moves_between_ticks`).
     bool moves_between_ticks() const { return stack_.top() && stack_.top()->moves_between_ticks(); }
+    /// The frames the screen on top has made, where it is drawn a frame at a time at a fight's
+    /// pace (`ui::screen::frames_made`).
+    std::optional<std::uint64_t> frames_made() const {
+        return stack_.top() ? stack_.top()->frames_made() : std::nullopt;
+    }
 
 private:
     content::font font_;

@@ -1061,3 +1061,69 @@ TEST(game_host, draws_models_through_the_presentation_in_force) {
     ASSERT_FALSE(seen.empty());
     EXPECT_EQ(seen.back().catalog, "us3d.zdt");
 }
+
+namespace {
+// An original game's cockpit tells the window the frames it has made (ui::screen::frames_made),
+// which the window holds each for 4 refreshes at 60 Hz (sim::frame_cadence): 3 in every 14 ticks,
+// at most one a tick, counted on through the fight. The picture drawn after each tick is compared
+// with the one before: it changes only at a tick that made a frame, so a picture held until the
+// next frame's refresh is the picture a new drawing would make.
+void tells_its_frames(const char* program) {
+    const auto dir = starspeed::test::find_game_dir(program);
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no directory with " << program;
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto host = games::host::game_host::open(files);
+    ASSERT_TRUE(host) << host.error().message;
+    ASSERT_TRUE((*host)->load_modules(games::builtin_modules(), ext::player_mods{}));
+    const auto saves = starspeed::test_files::temp_root() / "starspeed_frames_made_test";
+    auto loaded = games::common::campaign::load(files, saves, (*host)->random());
+    ASSERT_TRUE(loaded) << loaded.error().message;
+    games::common::campaign* const game = (*host)->keep(std::move(*loaded));
+    game->use_services((*host)->services());
+    games::session session(game->font(), games::ui::default_bindings(), game->cockpit_font());
+    session.screens().push(game->make_practice(2));
+    ASSERT_TRUE(session.frames_made()) << "the cockpit of an original game";
+    std::vector<std::uint64_t> made{*session.frames_made()};
+    std::vector<std::uint8_t> last = session.draw().pixels;
+    int changed_with_frame = 0, changed_without = 0, ticks_without = 0;
+    for (int t = 1; t <= 420; ++t) {
+        if (t == 20)
+            session.feed({input::input_event::kind::button, "key:a", true, 0, 0});
+        if (t == 30)
+            session.feed({input::input_event::kind::button, "key:left", true, 0, 0});
+        if (t == 90)
+            session.feed({input::input_event::kind::button, "key:left", false, 0, 0});
+        ASSERT_TRUE(session.tick());
+        const auto now = session.frames_made();
+        ASSERT_TRUE(now) << t;
+        ASSERT_GE(*now, made.back()) << t;
+        ASSERT_LE(*now, made.back() + 1) << "at most a frame a tick, at " << t;
+        const bool frame = *now > made.back();
+        made.push_back(*now);
+        auto pixels = session.draw().pixels;
+        if (pixels != last)
+            ++(frame ? changed_with_frame : changed_without);
+        if (!frame)
+            ++ticks_without;
+        last = std::move(pixels);
+    }
+    for (std::size_t t = 14; t < made.size(); ++t)
+        ASSERT_EQ(made[t] - made[t - 14], 3u) << "3 frames in every 14 ticks, at " << t;
+    std::printf("[ measure  ] %s: %d ticks made a frame and changed the picture; %d of %d ticks "
+                "with no frame changed it\n",
+                program, changed_with_frame, changed_without, ticks_without);
+    EXPECT_GT(changed_with_frame, 60) << "the frames move the picture";
+    EXPECT_EQ(changed_without, 0) << "a picture held until the next frame is the one drawn";
+}
+} // namespace
+
+TEST(game_host, the_first_games_cockpit_tells_its_frames) {
+    tells_its_frames("lightspd.exe");
+}
+TEST(game_host, the_second_games_cockpit_tells_its_frames) {
+    tells_its_frames("HYPER.EXE");
+}

@@ -1458,6 +1458,9 @@ public:
     /// a craft's or the turret's): it is drawn at the display's rate, between the ticks, on the
     /// render clock (see `world_on_clock`).
     bool moves_between_ticks() const override;
+    /// In the original games' world (not the wide one): the frames made so far, the frames of the
+    /// fight and of the ship breaking up (`ui::screen::frames_made`).
+    std::optional<std::uint64_t> frames_made() const override;
 
     // ---- the automatic shots ---------------------------------------------------------------
     //
@@ -1667,6 +1670,9 @@ private:
     int frame_clock_ = 0, clock_skip_ = 0, fire_clock_ = 0, gun_ = 0, hits_ = 0;
     int fire_delay_ = 0; ///< the delay of the shot the fire clock counts down (the gun's meter)
     int frames_ = 0; ///< game frames so far (the sight blinks on them)
+    /// The frames run (the fight's and the breaking up's), for the window alone: never saved,
+    /// never hashed, read by nothing in the game.
+    std::uint64_t frames_made_ = 0;
     flight::starfield stars_;
     flight::radar radar_;
     flight::palette_blink blink_; ///< the blinking colours (13, 16, 17, 18), stepped every tick

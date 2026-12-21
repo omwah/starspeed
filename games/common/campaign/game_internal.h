@@ -110,6 +110,7 @@ public:
     bool holds_a_fight() const override { return inner_->holds_a_fight(); }
     bool is_a_cockpit() const override { return inner_->is_a_cockpit(); }
     bool moves_between_ticks() const override { return inner_->moves_between_ticks(); }
+    std::optional<std::uint64_t> frames_made() const override { return inner_->frames_made(); }
     bool opened_by_load() const override {
         return ui::screen::opened_by_load() || inner_->opened_by_load();
     }
@@ -176,6 +177,7 @@ public:
     bool takes_requests() const override { return inner_->takes_requests(); }
     bool holds_a_fight() const override { return inner_->holds_a_fight(); }
     bool is_a_cockpit() const override { return inner_->is_a_cockpit(); }
+    std::optional<std::uint64_t> frames_made() const override { return inner_->frames_made(); }
     bool opened_by_load() const override {
         return ui::screen::opened_by_load() || inner_->opened_by_load();
     }

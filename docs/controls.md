@@ -98,6 +98,25 @@ panel. A run with no window (a replay, a walk, a shot, `--picture-hashes`) draws
 setting. F3 is the program's own key, not an action: it cannot be rebound, the game never
 sees it, and it is not part of a recording.
 
+**The original games' cockpit at 60 Hz.** Their fight world moves 15 times a second: a frame every 4 ticks of the game's
+clock, which skips one tick in 7, so frames come 4, 5 and 5 ticks apart (57, 71 and 71 ms). Shown as they came, each
+frame stayed 3, 4 or 5 refreshes of a 60 Hz display, or 4, 4, 4, by the phase of the refreshes against the ticks alone,
+which drifts on a display a little off 60 Hz (measured on a modelled display: 3, 4 and 5 a third each at the worst
+phases, a spread of 0.20 of the mean). In a window with vsync working, on a display at 59.5 to 60.5 Hz, once its
+refreshes are known (some 16 presents after the window is shown or changed), the cockpit of an original game (not a
+pack game's) is presented at every refresh and each frame is held for 4 refreshes: a picture in which a new frame has
+come before its refresh is not drawn, and the last picture is presented again until that refresh. A frame that comes
+late is shown at once and held 4 from there; one that would wait two refreshes or more (a display slower than 60 Hz
+falls behind the frames by a refresh every minute or so, at 59.95 Hz) is shown a refresh sooner, a hold of 3. In the
+measurement every frame then stays 4 refreshes at every phase (at 59.95 Hz a hold of 3 every 20 seconds or so, at
+59.996 one in five minutes), none waits more than a refresh (16.7 ms) past the refresh it could have been shown at, and
+none is dropped. The fight is not made smooth:
+its world still moves 15 times a second, and what each frame draws, the ticks, the recordings, the replays and the
+state's hash are the same; only the refresh each frame is first shown at changes. Between two frames the picture does
+not change, so the picture presented again is the one a new drawing would make. At other rates (144, 120, 75, 50 Hz),
+without vsync, before the refreshes are known and with the original games' models drawn by the GPU
+(`STARSPEED_GPU_MODELS`), the frames are shown as they come, as before.
+
 ## The graphics path
 
 A game that draws on the GPU (a pack game) draws its models there or with the software painter. Which is asked for

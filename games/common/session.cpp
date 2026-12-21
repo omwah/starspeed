@@ -236,6 +236,7 @@ public:
     core::layout_space layout() const override { return scene_->layout(); }
     bool keeps_layout() const override { return scene_->keeps_layout(); }
     bool moves_between_ticks() const override { return scene_->moves_between_ticks(); }
+    std::optional<std::uint64_t> frames_made() const override { return scene_->frames_made(); }
     std::uint64_t screen_serial() const override { return scene_->screen_serial(); }
     std::string_view name() const override { return scene_->name(); }
     shown_tells take_shown_tells() override { return scene_->take_shown_tells(); }
