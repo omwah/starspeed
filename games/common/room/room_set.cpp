@@ -2,6 +2,7 @@
 #include "games/common/room/room_set.h"
 
 #include "core/json_fault.h"
+#include "core/utf8.h"
 #include "games/common/sequence/front_json.h"
 
 #include <algorithm>
@@ -435,41 +436,11 @@ int scale_line::at(int y) const {
 }
 
 bool letters_within(std::string_view text, int most) {
-    // (Bytes that begin no letter are counted too, four to a letter: no text of a few letters
-    // holds megabytes.)
-    if (most < 0 || text.size() > 4 * static_cast<std::size_t>(most))
-        return false;
-    long long count = 0;
-    for (const char c : text)
-        if ((static_cast<unsigned char>(c) & 0xC0) != 0x80)
-            ++count;
-    return count <= most;
+    return core::letters_within(text, most);
 }
 
 bool utf8_text(std::string_view text) {
-    for (std::size_t i = 0; i < text.size();) {
-        const auto c = static_cast<unsigned char>(text[i]);
-        const std::size_t length = c < 0x80             ? 1
-                                   : (c >> 5) == 0x6    ? 2
-                                   : (c >> 4) == 0xE    ? 3
-                                   : (c >> 3) == 0x1E   ? 4
-                                                        : 0;
-        if (length == 0 || i + length > text.size())
-            return false;
-        std::uint32_t code = length == 1 ? c : c & (0xFFu >> (length + 1));
-        for (std::size_t k = 1; k < length; ++k) {
-            const auto next = static_cast<unsigned char>(text[i + k]);
-            if ((next & 0xC0) != 0x80)
-                return false;
-            code = (code << 6) | (next & 0x3F);
-        }
-        constexpr std::uint32_t least[] = {0, 0, 0x80, 0x800, 0x10000};
-        if (length > 1 && (code < least[length] || code > 0x10FFFF ||
-                           (code >= 0xD800 && code <= 0xDFFF)))
-            return false;
-        i += length;
-    }
-    return true;
+    return core::utf8_text(text);
 }
 
 std::string text_ceiling() {
