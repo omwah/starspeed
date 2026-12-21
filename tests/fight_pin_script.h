@@ -21,6 +21,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <functional>
 #include <map>
 #include <memory>
 #include <sstream>
@@ -76,10 +77,28 @@ inline bool recording_pins() {
     return std::getenv("STARSPEED_RECORD_PINS") != nullptr;
 }
 
+/// What a script does after each tick it runs (nothing: the ticks are run as they come).
+using after_each_tick = std::function<void()>;
+
+/// Runs `n` ticks, `after` after each (with none, `headless_run::run_ticks`). Stops where the game
+/// ends.
+inline void pin_ticks(games::headless_run& run, int n, const after_each_tick& after = {}) {
+    if (!after) {
+        run.run_ticks(static_cast<std::uint64_t>(n));
+        return;
+    }
+    for (int i = 0; i < n; ++i) {
+        if (!run.tick())
+            return;
+        after();
+    }
+}
+
 /// Presses a key for the next tick only and lets it go.
-inline void pin_pulse(games::headless_run& run, const char* code) {
+inline void pin_pulse(games::headless_run& run, const char* code,
+                      const after_each_tick& after = {}) {
     run.feed({input::input_event::kind::button, code, true, 0, 0});
-    run.run_ticks(1);
+    pin_ticks(run, 1, after);
     run.feed({input::input_event::kind::button, code, false, 0, 0});
 }
 
@@ -96,11 +115,12 @@ struct pin_keys {
 /// launch a craft and fly it for a hundred and twenty with its gun going, give it up, then steer
 /// at the nearest ship at full throttle with the gun going until the end. Takes the hashes on the
 /// way (the pictures too, unless `take_pictures` is false: then the picture is not drawn for the
-/// pin at all). Nothing in the script reads a random number or a clock.
+/// pin at all), and does `after` after every tick it runs. Nothing in the script reads a random
+/// number or a clock.
 inline pinned_fight fly_pinned_fight(games::headless_run& run,
                                      std::weak_ptr<games::screens::combat_screen* const> cockpit,
                                      int frames, const pin_keys& keys = {},
-                                     bool take_pictures = true) {
+                                     bool take_pictures = true, const after_each_tick& after = {}) {
     pinned_fight out;
     const auto hold = [&](const char* code, bool down) {
         run.feed({input::input_event::kind::button, code, down, 0, 0});
@@ -124,20 +144,20 @@ inline pinned_fight fly_pinned_fight(games::headless_run& run,
         if (frame == 40)
             hold("key:left", false);
         if (frame >= 40 && frame < 80 && frame % 4 == 0)
-            pin_pulse(run, "key:=");
+            pin_pulse(run, "key:=", after);
         if (frame == 50)
             hold("key:return", true);
         if (frame == 110)
             hold("key:return", false);
         if (frame == 150) {
-            pin_pulse(run, keys.fighter);
+            pin_pulse(run, keys.fighter, after);
             hold("key:return", true);
         }
         if (frame == 270) {
             hold("key:return", false);
             if (*keys.recall_with != '\0')
                 hold(keys.recall_with, true);
-            pin_pulse(run, keys.recall);
+            pin_pulse(run, keys.recall, after);
             if (*keys.recall_with != '\0')
                 hold(keys.recall_with, false);
         }
@@ -169,7 +189,7 @@ inline pinned_fight fly_pinned_fight(games::headless_run& run,
                 hold("key:return", true);
             }
         }
-        run.run_ticks(pin_ticks_a_frame);
+        pin_ticks(run, pin_ticks_a_frame, after);
     }
     for (const char* code : {"key:left", "key:right", "key:up", "key:down", "key:return", "key:+"})
         run.feed({input::input_event::kind::button, code, false, 0, 0});

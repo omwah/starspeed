@@ -24,6 +24,15 @@ the two must agree.
   at level 2, 600 frames each. The pins are in `tests/assets/fight_pins.txt`. It reads the games'
   files named by `STARSPEED_DATA` and is skipped without them, as the other tests of the games'
   files are.
+- `tests/assets/fight_pictures_test.cpp`: the pictures of the original games' fights at every tick.
+  Ten fights, five of each game: the pins' script (two species each, 450 frames), a script of the
+  views (the turret's, a guided missile launched, a kamikaze flown and given up, then the chase; two
+  species each, 360 frames) and the ship left still in the fight of species 11, whose enemies are
+  destroyed without it (to the fight's end and the screen after it). The picture, its pixels and its
+  palette, is drawn and hashed after every tick, not every hundred and fifty frames as the pins
+  take it, and the hashes of each 70 pictures (a second of the game's clock) are folded into one.
+  They are in `tests/assets/fight_pictures.txt`; a failure names the fight and the ticks whose
+  pictures first differ. It needs the games' files, as the pins do.
 
 ## When a pin fails
 
@@ -40,7 +49,9 @@ Only when a change to how the fights go has been approved by the owner. Run the 
         --gtest_filter='long_ebb_pins.*' 2>&1 | grep -E '^(hammers|skiffs|kites) '
     STARSPEED_DATA=... STARSPEED_RECORD_PINS=1 build/linux-debug/tests/starspeed_slice_tests \
         --gtest_filter='fight_pins.*' 2>&1 | grep -E '^(first|second)_'
+    STARSPEED_DATA=... STARSPEED_RECORD_PINS=1 build/linux-debug/tests/starspeed_slice_tests \
+        --gtest_filter='fight_pictures.*' 2>&1 | grep -E '^(first|second)_'
 
-Replace the lines of the pins that changed in the test, or in `fight_pins.txt`, and say in the
-commit which fights moved and why. A change that is not meant to move the originals' fights must
-leave `fight_pins.txt` as it is.
+Replace the lines of the pins that changed in the test, or in `fight_pins.txt` or
+`fight_pictures.txt`, and say in the commit which fights moved and why. A change that is not meant
+to move the originals' fights or their pictures must leave both files as they are.
