@@ -541,7 +541,7 @@ path = "sprites/warden.json"
 generator = "tools/speaker_sprites.py"
 command = "python3 tools/speaker_sprites.py ."
 inputs = ["tools/speaker_sprites.py", "tools/places.py", "tools/warden.py", "tools/vellid.py", "tools/orrow.py", "tools/sesh.py"]
-sha256 = "d8f77e3a147cfc37c29dffc52a024f4d7eae90a34ac3433c5d3bebe0f2c5589c"
+sha256 = "8771b21f5c24879a46bc741c22da98da8596325589e2dcfe8e4c896e8aa8a69b"
 licence = "CC0-1.0"
 
 [[file]]

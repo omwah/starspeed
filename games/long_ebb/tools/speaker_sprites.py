@@ -13,7 +13,9 @@ Sesh rider:
   figure's LOOP, the one long turn it used to play whatever was said, is split in two: `idle` is the
   loop with the frames whose jaw is open taken out, `talk` the loop with only those. A run of one frame
   is one frame of the sprite, shown as long as the run was. A frame the loop never shows (the Vellid's
-  `affront`, the Orrow's `wronged`, the Sesh's `sulk`) is in neither.
+  `affront`, the Orrow's `wronged`, the Sesh's `sulk`) is in neither. The Warden's mouth is kept shut
+  (SHUT): its sprite has only the `idle` frames, and `talk` plays those same frames, so it breathes,
+  blinks and looks about at one pace whether it speaks or not, and its jaw never drops.
 - `scenes/2d/<speaker>.json`: the speaker (kind "sprite") a conversation's `pan` names, its sprite put
   where the figure stood before, on a scene of the screen's size.
 
@@ -44,6 +46,8 @@ ACROSS = 4  # frames side by side on a sheet but the Warden's
 STEP_TICKS, STEP_PER = 2 * 700000, 182065
 # How long a speaker talks for a node's words: the engine's own (docs/modding/experimental/sprites.md).
 TALK_TICKS = {"least": 70, "per_letter": 4, "most": 1400}
+# The speakers whose mouth is kept shut: `talk` plays the `idle` frames (the jaw-open frames are in neither).
+SHUT = {"warden"}
 
 
 def poses(figure):
@@ -99,6 +103,9 @@ def sprite(name):
             steps += entries * figure.TICKS
             frames.append({"cut": cut[frame], "ticks": ticks})
         tags[tag] = {"from": first, "to": len(frames) - 1}
+        if name in SHUT:
+            tags["talk"] = dict(tags["idle"])
+            break
     return {"format": 1, "sheet": name + ".png", "frames": frames, "tags": tags}
 
 

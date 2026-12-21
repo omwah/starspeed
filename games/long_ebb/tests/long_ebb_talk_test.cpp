@@ -41,6 +41,7 @@
 #include <set>
 #include <sstream>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -599,13 +600,15 @@ namespace {
 /// sprites/<name>.png now) by its SHA-256, and each of its frames, 640 by 640 and `across` to a
 /// row, by the first sixteen digits of the SHA-256 of its pixels, row by row; and which of the
 /// frames the flip-book's loop showed with the jaw open (the sprite's `talk`) and shut (its
-/// `idle`).
+/// `idle`). A speaker whose mouth is kept shut (the Warden) plays none of its jaw-open frames:
+/// its `talk` is its `idle`.
 struct old_flip_book {
     const char* name;
     int across;
     const char* sheet;
     std::vector<std::string> frames;
     std::set<int> talk, idle;
+    bool shut = false;
 };
 
 const std::array<old_flip_book, 4>& old_flip_books() {
@@ -642,7 +645,8 @@ const std::array<old_flip_book, 4>& old_flip_books() {
           "b675ad2ffed8933b", "f826eda77cc3a60f", "517fb225101dc9be", "dd96014233fde1c5",
           "5a5eb294c5ce6f54", "b0f1d79be40eb318"},
          {4, 5, 6, 7, 8, 11, 13, 14, 15, 17},
-         {0, 1, 2, 3, 9, 10, 12, 16}},
+         {0, 1, 2, 3, 9, 10, 12, 16},
+         true},
     }};
     return books;
 }
@@ -654,6 +658,17 @@ int old_frame_of(const old_flip_book& book, const games::animation::sprite_frame
         return -1;
     const int k = frame.y / 640 * book.across + frame.x / 640;
     return k < static_cast<int>(book.frames.size()) ? k : -1;
+}
+
+/// The old flip-book of a speaker.
+const old_flip_book& old_flip_book_of(std::string_view name) {
+    return *std::ranges::find_if(old_flip_books(),
+                                 [&](const old_flip_book& book) { return name == book.name; });
+}
+
+/// Whether a frame of a speaker's sprite is one of its old frames with the jaw open.
+bool jaw_open(const old_flip_book& book, const games::animation::sprite_sheet& sheet, int frame) {
+    return book.talk.contains(old_frame_of(book, sheet.frames[static_cast<std::size_t>(frame)]));
 }
 
 } // namespace
@@ -691,7 +706,8 @@ TEST(long_ebb_talk, each_speakers_sprite_shows_its_old_flip_books_frames_pixel_f
             EXPECT_TRUE(a.r == b.r && a.g == b.g && a.b == b.b) << "colour " << i;
         }
         // Every frame the engine cut is one of the flip-book's, pixel for pixel; frames with the
-        // jaw open in `talk`, shut in `idle`.
+        // jaw open in `talk`, shut in `idle`. A speaker whose mouth is kept shut has only the
+        // jaw-shut frames, and its `talk` plays them as its `idle` does.
         const auto tag = [&](const std::string& name) -> const games::animation::sprite_tag& {
             const int at = sheet.tag_index(name);
             EXPECT_GE(at, 0) << name;
@@ -701,8 +717,14 @@ TEST(long_ebb_talk, each_speakers_sprite_shows_its_old_flip_books_frames_pixel_f
         const auto& talk = tag(speaker->talk);
         EXPECT_EQ(sheet.tags.size(), 2u);
         EXPECT_EQ(idle.from, 0);
-        EXPECT_EQ(talk.from, idle.to + 1);
-        EXPECT_EQ(talk.to + 1, static_cast<int>(sheet.frames.size()));
+        if (book.shut) {
+            EXPECT_EQ(talk.from, idle.from);
+            EXPECT_EQ(talk.to, idle.to);
+            EXPECT_EQ(idle.to + 1, static_cast<int>(sheet.frames.size()));
+        } else {
+            EXPECT_EQ(talk.from, idle.to + 1);
+            EXPECT_EQ(talk.to + 1, static_cast<int>(sheet.frames.size()));
+        }
         std::set<int> shown_idle, shown_talk;
         for (int i = 0; i < static_cast<int>(sheet.frames.size()); ++i) {
             const auto& frame = sheet.frames[static_cast<std::size_t>(i)];
@@ -716,7 +738,7 @@ TEST(long_ebb_talk, each_speakers_sprite_shows_its_old_flip_books_frames_pixel_f
             (i <= idle.to ? shown_idle : shown_talk).insert(old);
         }
         EXPECT_EQ(shown_idle, book.idle);
-        EXPECT_EQ(shown_talk, book.talk);
+        EXPECT_EQ(shown_talk, book.shut ? std::set<int>{} : book.talk);
     }
 }
 
@@ -744,13 +766,20 @@ TEST(long_ebb_talk, each_speaker_talks_while_a_nodes_words_come_up_and_rests_aft
         const auto in = [&](const games::animation::sprite_tag& t) {
             return view->body().frame() >= t.from && view->body().frame() <= t.to;
         };
+        // A speaker whose mouth is kept shut (the Warden) shows no frame with the jaw open at
+        // any tick, talking or resting.
+        const auto& book = old_flip_book_of(who.name);
+        const auto shut = [&] {
+            return !book.shut || !jaw_open(book, sheet, view->body().frame());
+        };
         // The first node's words are up: the speaker talks, for no longer than its words give,
-        // going through more than one frame of its talk.
+        // going through more than one frame of its talk (the Warden: of its jaw-shut frames).
         ASSERT_TRUE(view->talking());
         std::set<int> frames;
         int ticks = 0;
         for (; view->talking() && ticks < 2000; ++ticks) {
             ASSERT_TRUE(in(talking)) << "tick " << ticks << ": frame " << view->body().frame();
+            ASSERT_TRUE(shut()) << "tick " << ticks << ": frame " << view->body().frame();
             frames.insert(view->body().frame());
             ASSERT_TRUE(game.walk->run_ticks(1));
             ASSERT_EQ(game.talk(), talk);
@@ -763,6 +792,7 @@ TEST(long_ebb_talk, each_speaker_talks_while_a_nodes_words_come_up_and_rests_aft
         for (int rest = 0; rest < 700; ++rest) {
             ASSERT_FALSE(view->talking());
             ASSERT_TRUE(in(idle)) << "rest " << rest << ": frame " << view->body().frame();
+            ASSERT_TRUE(shut()) << "rest " << rest << ": frame " << view->body().frame();
             frames.insert(view->body().frame());
             ASSERT_TRUE(game.walk->run_ticks(1));
         }
@@ -780,6 +810,7 @@ TEST(long_ebb_talk, each_speaker_talks_while_a_nodes_words_come_up_and_rests_aft
                 ++again;
                 EXPECT_TRUE(view->talking());
                 EXPECT_TRUE(in(talking));
+                EXPECT_TRUE(shut());
                 break;
             }
         }

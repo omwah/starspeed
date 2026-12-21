@@ -455,7 +455,8 @@ was said, split in two, `talk` the loop's frames with the jaw open and `idle` th
 as long as the loop showed it (the loop's entries were TICKS steps of the scene, a step two ticks of the 18.2 Hz
 clock: the Warden's 77 of the game's 70 Hz ticks, the Vellid's and the Orrow's 154, the Sesh's 138). No pixel is
 new: the sheets are the flip-books' pictures as they were, byte for byte, and a frame the loop never showed is in
-neither tag. `scenes/2d/<terrain>.json` gives the picture's size and the two runs of colours to turn. The engine
+neither tag. The Warden is the exception: its mouth is kept shut on purpose (`SHUT` in the script), so its sprite
+holds only the jaw-shut frames and both of its tags play them. `scenes/2d/<terrain>.json` gives the picture's size and the two runs of colours to turn. The engine
 reads both (a sprite speaker and a terrain scene).
 
 ## The Warden (`tools/warden.py`)
@@ -502,9 +503,11 @@ place's edge. The cables that feed it come down from the ceiling in the terrain'
 | 16, 17 | relieved: the sleeved hand laid on the lamp, the head back and tilted, the lamp at its brightest |
 
 `LOOP` is one long turn through all of these with breathing between: the states of the Warden's talk are all passed
-through in the order the story meets them. As a sprite, the frames with the jaw open (4 to 8, 11, 13 to 15 and 17)
-play in that order while the Warden speaks, and the others (0 to 3, 9, 10, 12 and 16) while it is silent; which of
-them a node shows is not chosen by the node. `pictures.py` takes whatever a frame does not move from frame 0,
+through in the order the story meets them. As a sprite, the Warden's mouth is deliberately kept shut: only the
+frames with the jaw shut (0 to 3, 9, 10, 12 and 16) are played, in the loop's order and at its pace, both while it
+speaks and while it is silent, and the frames with the jaw open (4 to 8, 11, 13 to 15 and 17) stay in the sheet
+unplayed (a jaw dropping in time with the words looked wrong); which of them a node shows is not chosen by the
+node. `pictures.py` takes whatever a frame does not move from frame 0,
 so that the desk and a still body do not crawl with the render's grain, and lets the lamp, the eyes and the lit
 keys spill a little light.
 

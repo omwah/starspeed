@@ -2,8 +2,9 @@
 
 views.py calls `build(frame)` after the bridge is built, so the figure is lit by the bridge's own
 lamps; rooms.py renders each frame as warden.<frame>.png, pictures.py packs them (it reads FRAMES
-and COLUMNS from here) and speaker_sprites.py cuts LOOP into the frames it plays while it speaks
-(the jaw open) and those it plays while it is silent (it reads LOOP, TICKS and the poses' jaws). That
+and COLUMNS from here) and speaker_sprites.py keeps the frames of LOOP whose jaw is shut, which it
+plays both while it speaks and while it is silent: the Warden's mouth is kept shut (it reads LOOP,
+TICKS and the poses' jaws). That
 is why Blender's modules are only asked for inside the functions that build.
 
 The steward is a machine the first crew built to keep the ark, wearing what the last captain left
@@ -12,8 +13,8 @@ the brow and mended with brass; the jaw is a puppet's, and drops when it speaks.
 its sleeve; the other is bare rods and a cable. A lamp at the mantle's clasp rises and falls as it
 breathes. Each frame is a pose (POSES); the loop strings them into a long turn of standing,
 speaking, counting three on its fingers, bowing its head, looking to the window, bending to the
-keys, offering its open hands, and a hand laid on the lamp: with the jaw open while it speaks, shut
-while it is silent.
+keys, offering its open hands, and a hand laid on the lamp. The poses with the jaw open are rendered
+but not played: on the translator the jaw stays shut.
 """
 import math
 
