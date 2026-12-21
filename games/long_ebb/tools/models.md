@@ -42,6 +42,11 @@ afresh (`settle`), and it always builds all ten in the same order (the tug last)
   model's units; `DECAL_GAP` in `tools/fight_tables.py` and `tools/bodies3d.py`), which has the game test each face
   that lies so over another a little nearer (docs: the meshes' list in `ship-content.md`); the test
   `long_ebb_scene3d.the_arks_windows_lie_over_her_hull_and_are_raised_over_it` holds her to it.
+- **Lamps' glows:** every list the tools write (`models/ships.json`, `models/fleet.*.json`, `models/bodies.json`)
+  gives the same `lamp_glow`, read from `tools/lamp_glow.json`: one glow to each lamp, at 60 per cent of the full
+  glow's strength and 70 per cent of its reach, at most 12 pixels past the lamp. To make the lights stronger or softer, change that file, run
+  `python3 tools/fight_tables.py`, write `models/bodies.json` again (`python3 tools/bodies3d.py .`, or its `set_list`
+  alone) and `python3 tools/models_ledger.py`.
 - **Size limit:** under 2,000 triangles; the largest (the hammer, the one capital ship) has 1,884 and the hornet
   (which the player sees closest) 1,672. The tug alone may have up to 3,000 and has 2,954: it carries five bays of
   machinery, three launch bays, a wheelhouse and towing gear on a hull of 43 m, each of them a made thing with

@@ -28,18 +28,61 @@ bool plain_glb(const std::string& name) {
            });
 }
 
+/// Reads `lamp_glow` (see `read_mesh_list_json`) into `out`.
+core::result<void> read_lamp_glow(const json& in, mesh_lamp_glow& out, const std::string& where) {
+    if (!in.is_object())
+        return std::unexpected(bad(where, "'lamp_glow' must be an object"));
+    for (const auto& [key, value] : in.items()) {
+        const auto whole = [&](int lo, int hi, int& into) -> core::result<void> {
+            if (!value.is_number_integer() || value.get<long long>() < lo ||
+                value.get<long long>() > hi)
+                return std::unexpected(
+                    bad(where, "lamp_glow: '" + key + "' must be a whole number from " +
+                                   std::to_string(lo) + " to " + std::to_string(hi)));
+            into = static_cast<int>(value.get<long long>());
+            return {};
+        };
+        core::result<void> ok;
+        if (key == "strength")
+            ok = whole(0, 100, out.look.strength);
+        else if (key == "reach")
+            ok = whole(10, 400, out.look.reach);
+        else if (key == "most")
+            ok = whole(0, 1000, out.look.most);
+        else if (key == "each") {
+            if (!value.is_string() ||
+                (value.get<std::string>() != "triangle" && value.get<std::string>() != "lamp"))
+                return std::unexpected(
+                    bad(where, "lamp_glow: 'each' must be \"triangle\" or \"lamp\""));
+            out.each_lamp = value.get<std::string>() == "lamp";
+        } else
+            return std::unexpected(bad(where, "lamp_glow: '" + key + "' is not a key of it"));
+        if (!ok)
+            return ok;
+    }
+    return {};
+}
+
 } // namespace
 
 core::result<mesh_list> read_mesh_list_json(std::string_view text, const std::string& where) {
     const auto in = json::parse(text, nullptr, false);
     if (in.is_discarded())
         return std::unexpected(bad(where, "is not JSON" + core::json_fault_note(text)));
-    if (!in.is_object() || in.size() != 1 || !in.contains("meshes") || !in.at("meshes").is_array())
+    if (!in.is_object() || !in.contains("meshes") || !in.at("meshes").is_array())
         return std::unexpected(bad(where, "must be {\"meshes\": [...]}"));
+    mesh_list out;
+    for (const auto& [key, value] : in.items())
+        if (key == "lamp_glow") {
+            if (auto read = read_lamp_glow(value, out.lamp_glow, where); !read)
+                return std::unexpected(read.error());
+        } else if (key != "meshes")
+            return std::unexpected(
+                bad(where,
+                    "must be {\"meshes\": [...]} and its \"lamp_glow\": '" + key + "' is neither"));
     const auto& list = in.at("meshes");
     if (list.size() > mesh_list_most)
         return std::unexpected(bad(where, "'meshes' has more than 128 meshes"));
-    mesh_list out;
     std::set<std::string> names;
     for (std::size_t i = 0; i < list.size(); ++i) {
         const std::string here = "mesh " + std::to_string(i);

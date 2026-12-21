@@ -7,6 +7,7 @@
 #include "core/error.h"
 #include "render/renderer.h"
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -47,14 +48,36 @@ struct gpu_draw {
 inline constexpr std::array<int, 3> glow_weight{22, 36, 60};
 inline constexpr std::array<int, 3> glow_reach{9, 6, 4};
 
+/// How strongly and how far the glows of a model's lamps are drawn: `strength` per cent of
+/// `glow_weight` (0 to 100: 0 draws none) and `reach` per cent of `glow_reach` (10 to 400), the
+/// outermost disc held to `most` pixels past the lamp's own size where it is above 0 (the others
+/// to their share of that), so that a lamp near the eye does not spread over all about it. The
+/// default is the glow as it always was.
+struct glow_look {
+    int strength = 100;
+    int reach = 100;
+    int most = 0;
+    friend constexpr bool operator==(const glow_look&, const glow_look&) = default;
+};
+
+/// The radius in pixels and the weight in 256ths of disc `ring` (0 the outermost) of a glow of
+/// `size` pixels drawn with `look`: what both painters and the GPU draw.
+constexpr std::array<int, 2> glow_disc(int size, std::size_t ring, const glow_look& look) {
+    int radius = size * glow_reach[ring] * look.reach / 400;
+    if (look.most > 0)
+        radius = std::min(radius, size + look.most * glow_reach[ring] / glow_reach[0]);
+    return {std::max(1, radius), glow_weight[ring] * look.strength / 100};
+}
+
 /// One lamp's glow for a GPU to draw after the meshes of its pass: the pixel of the lamp's middle,
-/// its size in pixels (the discs' radii are worked out from it, as `glow_reach` says) and its
-/// colour. It is drawn where the pixel its pass left at the middle shows the lamp's colour (within
-/// 4 a channel), as the painters draw a glow.
+/// its size in pixels (the discs' radii are worked out from it, as `glow_disc` says), its colour
+/// and how it is drawn. It is drawn where the pixel its pass left at the middle shows the lamp's
+/// colour (within 4 a channel), as the painters draw a glow.
 struct gpu_glow {
     int x = 0, y = 0;
     int size = 2;
     std::array<std::uint8_t, 3> colour{};
+    glow_look look{};
 };
 
 /// A GPU the painters draw with.

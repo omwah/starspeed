@@ -240,7 +240,7 @@ const written_kind written[] = {
     {"sequence", "a sequence", "sequence.schema.json", "sequences/*.json", false, "steps", "",
      "space:array shape steps:array"},
     {"meshes", "a list of meshes", "meshes.schema.json", "models/*.json", false, "meshes", "",
-     "meshes"},
+     "meshes lamp_glow:object"},
     {"font", "a font", "fonts.schema.json", "fonts/*.json", true,
      "atlas first_char glyphs cell_width cell_height height", "",
      "atlas first_char glyphs cell_width cell_height height descender spacing fixed_width detail "

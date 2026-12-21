@@ -41,9 +41,14 @@ struct mesh_model {
         /// a little over another (a window on a hull) is not lost in the depth's rounding far
         /// away (see `raise_decals`).
         int raised = 0;
+        /// For a lamp whose glows are drawn one to a lamp (`glow_each_lamp`): the lamp each of
+        /// its triangles belongs to (empty: a glow for each triangle).
+        std::vector<std::uint32_t> lamp_of;
     };
     std::vector<part> parts;
     std::vector<content::image> textures; ///< RGBA pictures
+    /// How the glows of its lamps are drawn.
+    render::glow_look glows{};
 };
 
 /// The depth (as both painters keep it, 0 near to 1 far) a face is drawn nearer by for each layer
@@ -58,6 +63,11 @@ inline constexpr double raised_depth = 1.0 / 2097152.0;
 /// into a part for each layer. Nothing is moved: only the depth the painters test changes. A
 /// `gap` of 0 or less changes nothing.
 void raise_decals(mesh_model& model, double gap);
+
+/// Has the glows of `model`'s lamps drawn one to a lamp, at its middle and as large as it is,
+/// where it is in sight, in place of one to each of its triangles: a lamp is a set of triangles
+/// that meet at their corners.
+void glow_each_lamp(mesh_model& model);
 
 /// A glTF model's meshes as a `mesh_model`, each point times `scale`, its pictures decoded (one
 /// that cannot be read is left out: its parts are drawn in their colour). The model's axes are

@@ -278,15 +278,26 @@ TEST(mesh_list, refuses_what_is_not_the_form_and_names_the_place) {
     fails(many + "]}", "more than 128 meshes");
 }
 
-TEST(mesh_list, reads_a_meshs_decal_gap) {
+TEST(mesh_list, reads_a_meshs_decal_gap_and_how_the_lamps_glow) {
+    // (Left out, both are as a list was before them: nothing raised, the glows as they were.)
     const auto plain = supply::read_mesh_list_json(two_meshes, "models/ships.json");
     ASSERT_TRUE(plain) << plain.error().message;
-    EXPECT_EQ(plain->entries[0].decal_gap, 0.0) << "left out, nothing is raised";
+    EXPECT_EQ(plain->entries[0].decal_gap, 0.0);
+    EXPECT_EQ(plain->lamp_glow, supply::mesh_lamp_glow{});
+    EXPECT_EQ(plain->lamp_glow.look, (render::glow_look{100, 100, 0}));
     const auto list = supply::read_mesh_list_json(
-        R"({"meshes": [{"name": "ark", "file": "ark.glb", "radius": 9, "decal_gap": 0.004}]})",
+        R"({"meshes": [{"name": "ark", "file": "ark.glb", "radius": 9, "decal_gap": 0.004}],
+            "lamp_glow": {"strength": 60, "reach": 70, "most": 12, "each": "lamp"}})",
         "models/ships.json");
     ASSERT_TRUE(list) << list.error().message;
     EXPECT_DOUBLE_EQ(list->entries[0].decal_gap, 0.004);
+    EXPECT_EQ(list->lamp_glow.look, (render::glow_look{60, 70, 12}));
+    EXPECT_TRUE(list->lamp_glow.each_lamp);
+    const auto triangles =
+        supply::read_mesh_list_json(R"({"meshes": [], "lamp_glow": {"each": "triangle"}})", "x");
+    ASSERT_TRUE(triangles) << triangles.error().message;
+    EXPECT_FALSE(triangles->lamp_glow.each_lamp);
+
     const auto fails = [](const std::string& text, const std::string& expect) {
         const auto read = supply::read_mesh_list_json(text, "models/ships.json");
         ASSERT_FALSE(read) << text;
@@ -300,12 +311,44 @@ TEST(mesh_list, reads_a_meshs_decal_gap) {
     fails(gap("-0.001"), "mesh 0: 'decal_gap' must be a number from 0 to 1");
     fails(gap("1.5"), "mesh 0: 'decal_gap' must be a number from 0 to 1");
     fails(gap("\"near\""), "mesh 0: 'decal_gap' must be");
+    const auto glow = [](const std::string& body) {
+        return R"({"meshes": [], "lamp_glow": {)" + body + "}}";
+    };
+    fails(R"({"meshes": [], "lamp_glow": 5})", "'lamp_glow' must be an object");
+    fails(glow(R"("strength": 101)"), "lamp_glow: 'strength' must be a whole number from 0 to 100");
+    fails(glow(R"("strength": -1)"), "lamp_glow: 'strength' must be");
+    fails(glow(R"("reach": 9)"), "lamp_glow: 'reach' must be a whole number from 10 to 400");
+    fails(glow(R"("reach": 401)"), "lamp_glow: 'reach' must be");
+    fails(glow(R"("most": 1001)"), "lamp_glow: 'most' must be a whole number from 0 to 1000");
+    fails(glow(R"("most": 1.5)"), "lamp_glow: 'most' must be");
+    fails(glow(R"("each": "part")"), "lamp_glow: 'each' must be \"triangle\" or \"lamp\"");
+    fails(glow(R"("colour": 3)"), "lamp_glow: 'colour' is not a key of it");
+    for (int bound : {0, 100})
+        EXPECT_TRUE(
+            supply::read_mesh_list_json(glow(R"("strength": )" + std::to_string(bound)), "x"));
+    for (int bound : {10, 400})
+        EXPECT_TRUE(supply::read_mesh_list_json(glow(R"("reach": )" + std::to_string(bound)), "x"));
+    for (int bound : {0, 1000})
+        EXPECT_TRUE(supply::read_mesh_list_json(glow(R"("most": )" + std::to_string(bound)), "x"));
+}
+
+TEST(mesh_list, the_schema_names_the_keys_and_bounds_the_reader_takes) {
     std::ifstream file(std::string(STARSPEED_SOURCE_DIR) +
                        "/docs/modding/schemas/meshes.schema.json");
     const auto schema = nlohmann::json::parse(file);
     const auto& mesh = schema.at("properties").at("meshes").at("items").at("properties");
     EXPECT_EQ(mesh.at("decal_gap").at("minimum"), 0);
     EXPECT_EQ(mesh.at("decal_gap").at("maximum"), 1);
+    const auto& glow = schema.at("$defs").at("lamp_glow");
+    EXPECT_EQ(glow.at("additionalProperties"), false);
+    EXPECT_EQ(glow.at("properties").size(), 4u);
+    EXPECT_EQ(glow.at("properties").at("strength").at("minimum"), 0);
+    EXPECT_EQ(glow.at("properties").at("strength").at("maximum"), 100);
+    EXPECT_EQ(glow.at("properties").at("reach").at("minimum"), 10);
+    EXPECT_EQ(glow.at("properties").at("reach").at("maximum"), 400);
+    EXPECT_EQ(glow.at("properties").at("most").at("minimum"), 0);
+    EXPECT_EQ(glow.at("properties").at("most").at("maximum"), 1000);
+    EXPECT_EQ(glow.at("properties").at("each").at("enum"), (nlohmann::json{"triangle", "lamp"}));
 }
 
 TEST(mesh_list, a_packs_set_is_a_stand_in_catalogue_and_its_decoded_meshes) {

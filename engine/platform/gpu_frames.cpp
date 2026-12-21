@@ -878,10 +878,11 @@ core::result<void> gpu_frame_executor::compose(SDL_GPUCommandBuffer* cmd,
         for (const auto& pass : f.meshes->passes()) {
             sent_.draws += pass.draws.size();
             for (const auto& g : pass.glows)
-                for (std::size_t r = 0; r < render::glow_weight.size(); ++r)
-                    rings.push_back({{g.x, g.y, std::max(1, g.size * render::glow_reach[r] / 4),
-                                      render::glow_weight[r]},
-                                     {g.colour[0], g.colour[1], g.colour[2], 255}});
+                for (std::size_t r = 0; r < render::glow_weight.size(); ++r) {
+                    const auto [radius, weight] = render::glow_disc(g.size, r, g.look);
+                    rings.push_back(
+                        {{g.x, g.y, radius, weight}, {g.colour[0], g.colour[1], g.colour[2], 255}});
+                }
         }
         sent_.layer_drawn = true;
         sent_.glow_rings = rings.size();

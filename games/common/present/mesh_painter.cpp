@@ -324,13 +324,18 @@ std::uint8_t* pixel_at(const paint_target& target, int x, int y) {
                              4;
 }
 
-/// Calls `seen(colour, cx, cy, size, at)` for each triangle of each lamp of `model` placed so whose
-/// middle's pixel (`cx`, `cy`) is inside `cut`: the lamp's colour, the triangle's size in pixels
-/// (the farthest of its corners from its middle), and its corners on the picture with their depths
-/// as the GPU keeps them. A triangle with a corner nearer than the original draws is left out.
+/// Calls `seen(colour, cx, cy, size)` for each lamp of `model` placed so whose middle's pixel
+/// (`cx`, `cy`) is inside `cut`: the lamp's colour, the pixel and its size in pixels. A lamp is a
+/// triangle of a lamp's part, its middle the mean of its corners and its size the farthest of
+/// them from it; or, where the part's triangles are taken in lamps (`glow_each_lamp`), each set of
+/// them, its middle the middle of the box about its corners and its size the farthest of its
+/// corners from that. A lamp with a corner nearer than the original draws is left out.
 template <class Seen>
 void for_lamps(const mesh_model& model, const mesh_placement& place, const render::rect& cut,
                Seen&& seen) {
+    const auto inside = [&](int cx, int cy) {
+        return cx >= cut.x && cy >= cut.y && cx < cut.x + cut.w && cy < cut.y + cut.h;
+    };
     for (const auto& part : model.parts) {
         if (!part.lamp || !well_formed(part))
             continue;
@@ -338,9 +343,54 @@ void for_lamps(const mesh_model& model, const mesh_placement& place, const rende
         for (std::size_t ch = 0; ch < 3; ++ch)
             colour[ch] = static_cast<std::uint8_t>(
                 std::lround(std::clamp(part.colour[ch], 0.0f, 1.0f) * 255.0f));
+        const std::size_t triangles = part.indices.size() / 3;
+        if (part.lamp_of.size() == triangles) {
+            // (One glow a lamp.)
+            const std::uint32_t lamps =
+                triangles == 0 ? 0
+                               : *std::max_element(part.lamp_of.begin(), part.lamp_of.end()) + 1;
+            for (std::uint32_t lamp = 0; lamp < lamps; ++lamp) {
+                std::array<float, 3> lo{std::numeric_limits<float>::max(),
+                                        std::numeric_limits<float>::max(),
+                                        std::numeric_limits<float>::max()};
+                std::array<float, 3> hi{-lo[0], -lo[1], -lo[2]};
+                bool any = false;
+                for (std::size_t t = 0; t < triangles; ++t)
+                    if (part.lamp_of[t] == lamp)
+                        for (std::size_t n = 0; n < 3; ++n) {
+                            const auto& p = part.points[part.indices[t * 3 + n]];
+                            lo = {std::min(lo[0], p.x), std::min(lo[1], p.y), std::min(lo[2], p.z)};
+                            hi = {std::max(hi[0], p.x), std::max(hi[1], p.y), std::max(hi[2], p.z)};
+                            any = true;
+                        }
+                if (!any)
+                    continue;
+                const auto middle =
+                    place.project({(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2});
+                if (!middle)
+                    continue;
+                double size = 0;
+                bool shown = true;
+                for (std::size_t t = 0; t < triangles && shown; ++t)
+                    if (part.lamp_of[t] == lamp)
+                        for (std::size_t n = 0; n < 3 && shown; ++n) {
+                            const auto& p = part.points[part.indices[t * 3 + n]];
+                            const auto where = place.project({p.x, p.y, p.z});
+                            shown = where.has_value();
+                            if (shown)
+                                size = std::max(size, std::hypot((*where)[0] - (*middle)[0],
+                                                                 (*where)[1] - (*middle)[1]));
+                        }
+                const int cx = static_cast<int>(std::floor((*middle)[0]));
+                const int cy = static_cast<int>(std::floor((*middle)[1]));
+                if (shown && inside(cx, cy))
+                    seen(colour, cx, cy, size);
+            }
+            continue;
+        }
         for (std::size_t t = 0; t + 2 < part.indices.size(); t += 3) {
             double x = 0, y = 0, size = 0;
-            std::array<screen_point, 3> at{};
+            std::array<std::array<double, 2>, 3> at{};
             bool shown = true;
             for (std::size_t n = 0; n < 3; ++n) {
                 const auto& p = part.points[part.indices[t + n]];
@@ -349,19 +399,17 @@ void for_lamps(const mesh_model& model, const mesh_placement& place, const rende
                     shown = false;
                     break;
                 }
-                const double z = (*where)[2];
-                at[n] = {(*where)[0], (*where)[1],
-                         (z - near_depth) * far_depth / ((far_depth - near_depth) * z)};
-                x += at[n].x / 3, y += at[n].y / 3;
+                at[n] = {(*where)[0], (*where)[1]};
+                x += at[n][0] / 3, y += at[n][1] / 3;
             }
             if (!shown)
                 continue;
             for (std::size_t n = 0; n < 3; ++n)
-                size = std::max(size, std::hypot(at[n].x - x, at[n].y - y));
+                size = std::max(size, std::hypot(at[n][0] - x, at[n][1] - y));
             const int cx = static_cast<int>(std::floor(x)), cy = static_cast<int>(std::floor(y));
-            if (cx < cut.x || cy < cut.y || cx >= cut.x + cut.w || cy >= cut.y + cut.h)
+            if (!inside(cx, cy))
                 continue;
-            seen(colour, cx, cy, size, at);
+            seen(colour, cx, cy, size);
         }
     }
 }
@@ -370,56 +418,58 @@ void for_lamps(const mesh_model& model, const mesh_placement& place, const rende
 /// sight is left to the GPU, by the colour at its middle, as `add_glows` takes it).
 void glows_for_gpu(const mesh_model& model, const mesh_placement& place, const render::rect& cut,
                    std::vector<render::gpu_glow>& out) {
+    if (model.glows.strength <= 0)
+        return;
     for_lamps(model, place, cut,
-              [&](const std::array<std::uint8_t, 3>& colour, int cx, int cy, double size,
-                  const std::array<screen_point, 3>&) {
+              [&](const std::array<std::uint8_t, 3>& colour, int cx, int cy, double size) {
                   render::gpu_glow g;
                   g.x = cx, g.y = cy;
                   g.size = std::max(2, static_cast<int>(std::lround(size)));
                   g.colour = colour;
+                  g.look = model.glows;
                   out.push_back(g);
               });
 }
 
-/// A lamp of a model in sight: its colour, the pixel at its middle and its size in pixels.
+/// A lamp of a model in sight: its colour, the pixel at its middle, its size in pixels and how its
+/// glow is drawn.
 struct lamp_in_sight {
     std::array<std::uint8_t, 3> colour;
     int cx, cy;
     double size;
+    render::glow_look look;
 };
 
 /// The lamps of `model` (its parts whose material is emissive) in sight on `target`, added to
-/// `seen`: a lamp is in sight where the pixel at the middle of one of its triangles shows the
-/// lamp's own colour (nothing nearer is drawn over it).
+/// `seen`: a lamp is in sight where the pixel at its middle shows the lamp's own colour (nothing
+/// nearer is drawn over it).
 void lamps_in_sight(const mesh_model& model, const mesh_placement& place,
                     const paint_target& target, const render::rect& cut,
                     std::vector<lamp_in_sight>& seen) {
+    if (model.glows.strength <= 0)
+        return;
     for_lamps(model, place, cut,
-              [&](const std::array<std::uint8_t, 3>& colour, int cx, int cy, double size,
-                  const std::array<screen_point, 3>&) {
+              [&](const std::array<std::uint8_t, 3>& colour, int cx, int cy, double size) {
                   // (Not seen if something else is drawn over the lamp there.)
                   const auto* centre = pixel_at(target, cx, cy);
                   bool shown = true;
                   for (std::size_t ch = 0; ch < 3; ++ch)
                       shown = shown && std::abs(int{centre[ch]} - int{colour[ch]}) <= 4;
                   if (shown)
-                      seen.push_back({colour, cx, cy, size});
+                      seen.push_back({colour, cx, cy, size, model.glows});
               });
 }
 
 /// A soft glow about each lamp of `seen`: a few concentric discs of the lamp's colour, each
-/// blended over what is there by a little more than the one outside it. The discs' size is the
-/// triangle's own, so the glow is as many pixels as the lamp is, at whatever scale the picture is.
+/// blended over what is there by a little more than the one outside it (see `render::glow_disc`).
+/// The discs' size is the lamp's own, so the glow is as many pixels as the lamp is, at whatever
+/// scale the picture is.
 void lay_glows(std::span<const lamp_in_sight> seen, const paint_target& target,
                const render::rect& cut) {
-    // (How much of the lamp's colour each ring takes in, in 256ths, outermost first, and how far
-    // out each reaches in quarters of the lamp's size.)
-    const auto& weight = render::glow_weight;
-    const auto& reach = render::glow_reach;
-    for (const auto& [colour, cx, cy, size] : seen) {
+    for (const auto& [colour, cx, cy, size, look] : seen) {
         const int base = std::max(2, static_cast<int>(std::lround(size)));
-        for (std::size_t ring = 0; ring < weight.size(); ++ring) {
-            const int radius = std::max(1, base * reach[ring] / 4);
+        for (std::size_t ring = 0; ring < render::glow_weight.size(); ++ring) {
+            const auto [radius, weight] = render::glow_disc(base, ring, look);
             const int y0 = std::max(cut.y, cy - radius),
                       y1 = std::min(cut.y + cut.h - 1, cy + radius);
             const int x0 = std::max(cut.x, cx - radius),
@@ -431,7 +481,7 @@ void lay_glows(std::span<const lamp_in_sight> seen, const paint_target& target,
                     auto* to = pixel_at(target, px, py);
                     for (std::size_t ch = 0; ch < 3; ++ch)
                         to[ch] = static_cast<std::uint8_t>(
-                            to[ch] + (int{colour[ch]} - int{to[ch]}) * weight[ring] / 256);
+                            to[ch] + (int{colour[ch]} - int{to[ch]}) * weight / 256);
                     to[3] = 255;
                 }
         }
@@ -1277,11 +1327,49 @@ void raise_decals(mesh_model& model, double gap) {
                         made.points.push_back(part.points[index]);
                     made.indices.push_back(at->second);
                 }
+                if (part.lamp_of.size() * 3 == part.indices.size())
+                    made.lamp_of.push_back(part.lamp_of[t / 3]);
             }
             parts.push_back(std::move(made));
         }
     }
     model.parts = std::move(parts);
+}
+
+void glow_each_lamp(mesh_model& model) {
+    for (auto& part : model.parts) {
+        part.lamp_of.clear();
+        if (!part.lamp || !well_formed(part))
+            continue;
+        // (Triangles meet where a corner of one is at the place of a corner of the other.)
+        const std::size_t triangles = part.indices.size() / 3;
+        std::vector<std::size_t> joined(triangles);
+        for (std::size_t t = 0; t < triangles; ++t)
+            joined[t] = t;
+        const auto root = [&](std::size_t t) {
+            while (joined[t] != t)
+                t = joined[t] = joined[joined[t]];
+            return t;
+        };
+        std::map<std::array<float, 3>, std::size_t> first_at;
+        for (std::size_t t = 0; t < triangles; ++t)
+            for (std::size_t n = 0; n < 3; ++n) {
+                const auto& p = part.points[part.indices[t * 3 + n]];
+                const auto [at, added] = first_at.try_emplace({p.x, p.y, p.z}, t);
+                if (!added) {
+                    const auto a = root(at->second), b = root(t);
+                    if (a != b)
+                        joined[std::max(a, b)] = std::min(a, b);
+                }
+            }
+        std::map<std::size_t, std::uint32_t> number;
+        part.lamp_of.resize(triangles);
+        for (std::size_t t = 0; t < triangles; ++t) {
+            const auto [at, added] =
+                number.try_emplace(root(t), static_cast<std::uint32_t>(number.size()));
+            part.lamp_of[t] = at->second;
+        }
+    }
 }
 
 std::unique_ptr<model_painter> make_software_painter(const space3d::trig& trig,

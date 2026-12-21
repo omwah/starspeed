@@ -889,10 +889,14 @@ DECAL_GAP = {"ark": 0.004}
 
 
 def set_list():
-    """models/bodies.json: the set's list, as the game reads a set of models."""
+    """models/bodies.json: the set's list, as the game reads a set of models, and how their lamps glow
+    (tools/lamp_glow.json, as tools/fight_tables.py writes it into the other sets' lists)."""
     rows = ["  {\"name\": \"%s\", \"file\": \"%s.glb\", \"scale\": %.1f, \"radius\": %d%s}"
             % (m, m, SCALE, SCALE, ", \"decal_gap\": %s" % DECAL_GAP[m] if m in DECAL_GAP else "") for m in MODELS]
-    return "{\n \"meshes\": [\n" + ",\n".join(rows) + "\n ]\n}\n"
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "lamp_glow.json"), encoding="utf-8") as f:
+        glow = json.load(f)
+    return ("{\n \"meshes\": [\n" + ",\n".join(rows) + "\n ],\n \"lamp_glow\": " +
+            json.dumps(glow, separators=(", ", ": ")) + "\n}\n")
 
 
 def thousandths(v):

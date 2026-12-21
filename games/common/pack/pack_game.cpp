@@ -175,8 +175,12 @@ private:
             if (!model)
                 return {};
             auto made = present::make_mesh_model(*model, entry.scale);
-            // (A list's setting of depth, which changes nothing where it is not given.)
+            // (A list's settings of depth and glow, each of which changes nothing where it is
+            // not given.)
             present::raise_decals(made, entry.decal_gap * entry.scale);
+            made.glows = list->lamp_glow.look;
+            if (list->lamp_glow.each_lamp)
+                present::glow_each_lamp(made);
             models.push_back(std::move(made));
         }
         return models;

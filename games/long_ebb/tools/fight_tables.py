@@ -79,9 +79,12 @@ SHOWN += [("ark_unfurled", "ark_unfurled.glb", SHOWN_SCALE,
           ("tug_beside_ark", "tug.glb", round(SCALE * SHOWN_SCALE / ARK_UNIT, 4),
            max(1, math.ceil(SHIPS["tug"]["radius"] * SCALE * SHOWN_SCALE / ARK_UNIT)))]
 
-# How far in front of a face of the ark a face lies and is drawn as on it (a mesh's `decal_gap`, in her model's own
-# units: her windows and lamps stand 0.4 to 2.6 thousandths of a unit out of her hull, which a distant view's depth
-# cannot tell apart; tools/bodies3d.py gives her mesh of the set `bodies` the same).
+# How the meshes' lamps glow (each list's `lamp_glow`; tools/lamp_glow.json, which tools/bodies3d.py also writes into
+# models/bodies.json), and how far in front of a face of the ark a face lies and is drawn as on it (a mesh's
+# `decal_gap`, in her model's own units: her windows and lamps stand 0.4 to 2.6 thousandths of a unit out of her hull,
+# which a distant view's depth cannot tell apart).
+with open(os.path.join(HERE, "lamp_glow.json"), encoding="utf-8") as f:
+    LAMP_GLOW = json.load(f)
 DECAL_GAP = {"ark": 0.004, "ark_unfurled": 0.004}
 
 FLEETS = {
@@ -144,9 +147,9 @@ def files():
         shown.append({"name": name, "file": file, "scale": scale, "radius": radius})
         if name in DECAL_GAP:
             shown[-1]["decal_gap"] = DECAL_GAP[name]
-    out["models/ships.json"] = {"meshes": [mesh(*entry) for entry in PLAYER_SIDE] + shown}
+    out["models/ships.json"] = {"meshes": [mesh(*entry) for entry in PLAYER_SIDE] + shown, "lamp_glow": LAMP_GLOW}
     for fleet, models in FLEETS.items():
-        out["models/fleet.%s.json" % fleet] = {"meshes": [mesh(m, m, ENEMY) for m in models]}
+        out["models/fleet.%s.json" % fleet] = {"meshes": [mesh(m, m, ENEMY) for m in models], "lamp_glow": LAMP_GLOW}
     # The player's side's boxes: the boxes of the tug and of the craft that are flown or launched, none for the
     # rest. A shot or a ship touches the tug where its model is: its hull, its two keels, its stern and its cabin.
     player = [[] for _ in PLAYER_SIDE]

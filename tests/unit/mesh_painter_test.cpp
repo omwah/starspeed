@@ -884,3 +884,105 @@ TEST(mesh_painter, the_gpu_draws_a_raised_part_nearer_by_the_same_depth_as_softw
                 << "part " << p << ", column " << c;
         }
 }
+
+// ------------------------------------------------------------------------------- the lamps' glows
+
+TEST(mesh_painter, a_glow_disc_is_as_it_always_was_unless_the_look_says) {
+    const render::glow_look plain{};
+    for (const int size : {1, 2, 3, 7, 40, 333})
+        for (std::size_t ring = 0; ring < render::glow_weight.size(); ++ring) {
+            const auto [radius, weight] = render::glow_disc(size, ring, plain);
+            EXPECT_EQ(radius, std::max(1, size * render::glow_reach[ring] / 4));
+            EXPECT_EQ(weight, render::glow_weight[ring]);
+        }
+    // Half as strong and half as far; held to 5 pixels past a lamp of 20; none at all.
+    EXPECT_EQ(render::glow_disc(40, 0, {50, 50, 0}), (std::array<int, 2>{45, 11}));
+    EXPECT_EQ(render::glow_disc(20, 0, {100, 100, 5}), (std::array<int, 2>{25, 22}));
+    EXPECT_EQ(render::glow_disc(20, 2, {100, 100, 5}), (std::array<int, 2>{20, 60}));
+    EXPECT_EQ(render::glow_disc(20, 1, {0, 100, 0})[1], 0);
+}
+
+TEST(mesh_painter, glow_each_lamp_takes_the_triangles_that_meet_as_one_lamp) {
+    present::mesh_model model;
+    model.parts.push_back(test::solid(
+        {{0, 0, 0}, {1, 0, 0}, {1, 1, 0}, {0, 1, 0}, {5, 5, 0}, {6, 5, 0}, {6, 6, 0}, {1, 1, 0}},
+        {0, 1, 2, 4, 5, 6, 0, 2, 3, 2, 6, 7}, {1, 1, 0, 1}));
+    model.parts[0].lamp = true;
+    model.parts.push_back(test::square(3, {0, 0, 1, 1}).parts[0]); // (not a lamp: no lamps)
+    present::glow_each_lamp(model);
+    // The first, third and fourth triangles meet (the last at the point (1, 1, 0), a corner of
+    // the first, given again as a point of its own); the second meets the fourth at (6, 6, 0).
+    EXPECT_EQ(model.parts[0].lamp_of, (std::vector<std::uint32_t>{0, 0, 0, 0}));
+    EXPECT_TRUE(model.parts[1].lamp_of.empty());
+    present::mesh_model two;
+    two.parts.push_back(
+        test::solid({{0, 0, 0}, {1, 0, 0}, {1, 1, 0}, {5, 5, 0}, {6, 5, 0}, {6, 6, 0}},
+                    {0, 1, 2, 3, 4, 5}, {1, 1, 0, 1}));
+    two.parts[0].lamp = true;
+    present::glow_each_lamp(two);
+    EXPECT_EQ(two.parts[0].lamp_of, (std::vector<std::uint32_t>{0, 1}));
+}
+
+TEST(mesh_painter, a_lamp_glows_once_at_its_middle_where_it_is_taken_as_one) {
+    // A lamp of two triangles straight ahead: a glow at each triangle's middle, or one at the
+    // lamp's middle as large as the lamp, as the model says; and none at a strength of 0.
+    const auto view = test::straight_view(64, 40);
+    const auto glows_of = [&](const present::mesh_model& model) {
+        const auto gpu = std::make_shared<recording_gpu>();
+        const present::mesh_model* shown = &model;
+        auto painter = present::make_gpu_painter(test::computed_trig(), always(shown), gpu);
+        render::mesh_layer layer;
+        layer.start(64, 40);
+        rgba_canvas canvas(64, 40, 1);
+        auto target = canvas.target();
+        target.rgba = layer.pixels();
+        target.layer = &layer;
+        painter->begin(view, target);
+        painter->draw(test::object_at(0, 300, 0, test::identity_q15()));
+        painter->end();
+        EXPECT_EQ(layer.passes().size(), 1u);
+        return layer.passes().empty() ? std::vector<render::gpu_glow>{} : layer.passes()[0].glows;
+    };
+    auto lamp = test::square(10, {1, 1, 0, 1});
+    lamp.parts[0].lamp = true;
+    const auto each = glows_of(lamp);
+    ASSERT_EQ(each.size(), 2u);
+    EXPECT_NE(each[0].x, each[1].x);
+    EXPECT_EQ(each[0].look, render::glow_look{});
+    lamp.glows = {60, 70, 12};
+    present::glow_each_lamp(lamp);
+    const auto one = glows_of(lamp);
+    ASSERT_EQ(one.size(), 1u);
+    EXPECT_LE(std::abs(one[0].x - 32), 1);
+    EXPECT_LE(std::abs(one[0].y - 20), 1);
+    EXPECT_GE(one[0].size, 2);
+    EXPECT_EQ(one[0].look, (render::glow_look{60, 70, 12}));
+    lamp.glows.strength = 0;
+    EXPECT_TRUE(glows_of(lamp).empty());
+}
+
+TEST(mesh_painter, a_lamp_taken_as_one_glows_about_its_middle_in_software_too) {
+    // The software painter's glow of a lamp taken as one is even about the lamp's middle, and
+    // weaker and nearer where the model's look says.
+    const auto view = test::straight_view(64, 40);
+    auto lamp = test::square(20, {1, 1, 0, 1});
+    lamp.parts[0].lamp = true;
+    present::glow_each_lamp(lamp);
+    rgba_canvas whole(64, 40, 1), soft(64, 40, 1);
+    paint(whole, lamp, view, 0, 300, 0);
+    // (How far the lamp reaches to the right of the middle.)
+    int w = 0;
+    while (32 + w + 1 < 64 &&
+           whole.at(32 + w + 1, 20) == std::array<std::uint8_t, 4>{255, 255, 0, 255})
+        ++w;
+    ASSERT_GE(w, 3);
+    for (const int d : {w + 2, w + 4}) {
+        EXPECT_EQ(whole.at(32 + d, 20), whole.at(32 - d, 20)) << d;
+        EXPECT_GT(whole.at(32 + d, 20)[0], 0) << d;
+    }
+    lamp.glows = {40, 60, 2};
+    paint(soft, lamp, view, 0, 300, 0);
+    EXPECT_LT(soft.at(32 + w + 2, 20)[0], whole.at(32 + w + 2, 20)[0]);
+    EXPECT_EQ(soft.at(32 + 2 * w + 4, 20)[3], 0) << "held to two pixels past the lamp";
+    EXPECT_GT(whole.at(32 + 2 * w + 4, 20)[3], 0);
+}

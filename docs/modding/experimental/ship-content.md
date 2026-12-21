@@ -44,6 +44,24 @@ own. Schema: [`meshes.schema.json`](../schemas/meshes.schema.json).
 | `radius` | the model's size in the game's units, from 1 to 32767 (the ship viewer sizes a model by it) |
 | `decal_gap` | how far in front of another face of the model, in the file's own units (before `scale`), a face may lie and be drawn as lying on it: a window, a plate or a lamp set a little out from a hull (0 to 1; default 0, none). Such a face, facing the same way as the one under it and over it, is tested a little nearer in the depth than it is (eight of the smallest steps of a 32-bit depth at its far end for each face it lies on, at most four), so that a view from far off, whose depth steps by more than the gap, does not show the face under it through it in stripes that change from frame to frame. Nothing is moved; the test is made once, as the set is read. Make it a little more than the largest such gap of the model and well under the depth of anything that should hide the face (a gap is in the file's units: a model in metres at a scale of 24 with windows 2 mm out wants about 0.004) |
 
+Beside the meshes the list may say how the glows of its models' lamps (their emissive materials) are drawn, for all of
+them:
+
+```json
+{"meshes": [...], "lamp_glow": {"strength": 60, "reach": 70, "most": 12, "each": "lamp"}}
+```
+
+| Key of `lamp_glow` | Meaning |
+|---|---|
+| `strength` | how strongly a glow lays the lamp's colour over what is about it, in per cent of the full glow (0 to 100, default 100; 0 draws no glows) |
+| `reach` | how far a glow reaches, in per cent of its full size (10 to 400, default 100; the full glow reaches out to 2.25 times the lamp's size from its middle) |
+| `most` | the most pixels a glow reaches past the lamp's own size (0 to 1000, default 0: no limit), so that a lamp near the eye does not spread over what is about it |
+| `each` | `"triangle"` (the default): a glow at the middle of each triangle of a lamp whose middle is in sight, so a lamp made of many triangles glows many times over, and a lamp seen from the side glows toward the side of it that faces the eye; `"lamp"`: one glow to each lamp (the triangles of the material that meet at their corners), at the middle of the box about it and as large as it is, where that middle is in sight |
+
+Left out (and each key left out), the glows are drawn as they always were. The Long Ebb's lists give each `"lamp"`,
+60 per cent, 70 per cent and 12 pixels: a lit window glows a little about itself and a near lamp does not cover what is
+beside it.
+
 A model's number in the game is its place in the list (at most 128). The game's models face as the original models do:
 a unit of the model is a unit of the game, x across, y up and z towards the viewer when it is not turned.
 

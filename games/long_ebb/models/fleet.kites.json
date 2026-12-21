@@ -6,5 +6,11 @@
    "scale": 36.0,
    "radius": 788
   }
- ]
+ ],
+ "lamp_glow": {
+  "strength": 60,
+  "reach": 70,
+  "most": 12,
+  "each": "lamp"
+ }
 }

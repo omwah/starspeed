@@ -460,6 +460,26 @@ TEST(long_ebb_scene3d, the_drives_burn_is_hidden_by_the_hull_ahead_of_it_and_see
     EXPECT_GT(pixels_differing(pictures[2], pictures[3]), 2000u) << "the burn is seen from behind";
 }
 
+TEST(long_ebb_scene3d, the_lamps_glow_softly_and_the_same_in_every_list_of_meshes) {
+    // One look for every lamp of the game: tools/lamp_glow.json, which the tools write into every
+    // list of meshes; softer than the full glow, one to a lamp, and held near the lamp.
+    const auto look = json_of("tools/lamp_glow.json");
+    const render::glow_look expected{look.at("strength").get<int>(), look.at("reach").get<int>(),
+                                     look.at("most").get<int>()};
+    EXPECT_LT(expected.strength, 100);
+    EXPECT_GT(expected.strength, 0);
+    EXPECT_LT(expected.reach, 100);
+    EXPECT_GT(expected.most, 0);
+    EXPECT_EQ(look.at("each"), "lamp");
+    for (const char* file : {"models/ships.json", "models/bodies.json", "models/fleet.kites.json",
+                             "models/fleet.hammers.json", "models/fleet.skiffs.json"}) {
+        const auto list = games::supply::read_mesh_list_json(text_of(file), file);
+        ASSERT_TRUE(list) << list.error().message;
+        EXPECT_EQ(list->lamp_glow.look, expected) << file;
+        EXPECT_TRUE(list->lamp_glow.each_lamp) << file;
+    }
+}
+
 TEST(long_ebb_scene3d, the_arks_windows_lie_over_her_hull_and_are_raised_over_it) {
     SKIP_WITHOUT_LARGE_FILES();
     // Her windows and lamps stand thousandths of a unit out of her hull, which the depth of a view

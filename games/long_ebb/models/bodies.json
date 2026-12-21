@@ -19,5 +19,6 @@
   {"name": "lectern_station", "file": "lectern_station.glb", "scale": 100.0, "radius": 100},
   {"name": "anvil_station", "file": "anvil_station.glb", "scale": 100.0, "radius": 100},
   {"name": "shepherd_station", "file": "shepherd_station.glb", "scale": 100.0, "radius": 100}
- ]
+ ],
+ "lamp_glow": {"strength": 60, "reach": 70, "most": 12, "each": "lamp"}
 }

@@ -18,6 +18,20 @@
           "decal_gap": {"description": "How far in front of another face, in the file's own units (before scale), a face lies over it (a window or a lamp on a hull) and is drawn as on it: such a face is tested a little nearer in the depth, so that a view from afar does not lose it in the depth's rounding. Nothing moves. Default 0: none is.", "type": "number", "minimum": 0, "maximum": 1}
         }
       }
+    },
+    "lamp_glow": {"$ref": "#/$defs/lamp_glow"}
+  },
+  "$defs": {
+    "lamp_glow": {
+      "description": "How the glows of the meshes' lamps (their emissive materials) are drawn. Left out, and each key left out: as they always were.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "strength": {"description": "How strongly a glow lays the lamp's colour over what is about it, in per cent (default 100; 0: no glows).", "type": "integer", "minimum": 0, "maximum": 100},
+        "reach": {"description": "How far a glow reaches, in per cent of its size (default 100).", "type": "integer", "minimum": 10, "maximum": 400},
+        "most": {"description": "The most pixels a glow reaches past the lamp's own size (default 0: no limit), so that a lamp near the eye does not spread over what is about it.", "type": "integer", "minimum": 0, "maximum": 1000},
+        "each": {"description": "\"triangle\" (the default): a glow at the middle of each of the lamp's triangles in sight; \"lamp\": one glow to each lamp (triangles that meet at their corners), at its middle and as large as it is, where its middle is in sight.", "enum": ["triangle", "lamp"]}
+      }
     }
   }
 }

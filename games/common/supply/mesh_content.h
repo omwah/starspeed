@@ -5,6 +5,7 @@
 #include "core/error.h"
 #include "formats/modern/gltf_read.h"
 #include "formats/original/model.h"
+#include "render/gpu_surface.h"
 
 #include <cstddef>
 #include <memory>
@@ -29,19 +30,33 @@ struct mesh_entry {
     double decal_gap = 0;
 };
 
+/// How the lamps of a set's meshes glow: how strongly and how far (`look`), and whether one glow
+/// is drawn to each lamp (a set of triangles that meet) at its middle, in place of one to each
+/// triangle (`present::glow_each_lamp`).
+struct mesh_lamp_glow {
+    render::glow_look look{};
+    bool each_lamp = false;
+    friend constexpr bool operator==(const mesh_lamp_glow&, const mesh_lamp_glow&) = default;
+};
+
 /// The meshes of one set, in order: a model's number in the game is its place in the list.
 struct mesh_list {
     std::vector<mesh_entry> entries;
+    mesh_lamp_glow lamp_glow{};
 };
 
 /// Reads a set's list from `text` (the file named `where`):
 ///
-///     {"meshes": [{"name": "hull", "file": "hull.glb", "scale": 1.0, "radius": 50}, ...]}
+///     {"meshes": [{"name": "hull", "file": "hull.glb", "scale": 1.0, "radius": 50}, ...],
+///      "lamp_glow": {"strength": 60, "reach": 70, "most": 12, "each": "lamp"}}
 ///
 /// `scale` (above 0, at most 1000) may be left out (1); so may a mesh's `decal_gap` (0 to 1, in
-/// the file's own units: 0, the default, raises no face). A key not named, a value of the wrong
-/// kind or out of range, a file name that is not a plain `.glb`, a name used twice or more than
-/// `mesh_list_most` meshes is refused, naming `where` and the place.
+/// the file's own units: 0, the default, raises no face). `lamp_glow` may be left out, and each
+/// of its keys: `strength` (0 to 100 per cent of the glow's weight, 100), `reach` (10 to 400 per
+/// cent of its size, 100), `most` (0 to 1000 pixels a glow reaches at most past the lamp's own
+/// size, 0: no limit) and `each` ("triangle", the default, or "lamp"). A key not named, a value of
+/// the wrong kind or out of range, a file name that is not a plain `.glb`, a name used twice or
+/// more than `mesh_list_most` meshes is refused, naming `where` and the place.
 core::result<mesh_list> read_mesh_list_json(std::string_view text, const std::string& where);
 
 /// A mesh decoded: its model, with the scale and radius its list gives.
