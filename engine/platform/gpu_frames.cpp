@@ -622,7 +622,7 @@ core::result<void> gpu_frame_executor::draw_layer(SDL_GPUCommandBuffer* cmd,
         first = false;
         SDL_GPUDepthStencilTargetInfo depth{};
         depth.texture = layer_depth_;
-        depth.clear_depth = 1.0f;
+        depth.clear_depth = 0.0f;
         depth.load_op = SDL_GPU_LOADOP_CLEAR;
         depth.store_op = SDL_GPU_STOREOP_STORE;
         depth.stencil_load_op = SDL_GPU_LOADOP_DONT_CARE;

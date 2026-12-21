@@ -742,7 +742,7 @@ TEST(mesh_painter, a_triangle_on_a_pixel_grid_keeps_its_top_and_left_edges_by_ro
     // them, whichever scan is used, and the rows scan draws the same ones.
     for (const auto scan : {present::triangle_scan::whole_box, present::triangle_scan::by_rows}) {
         rgba_canvas canvas(12, 12, 1);
-        std::vector<float> depth(144, 1.0f);
+        std::vector<float> depth(144, 0.0f);
         const present::screen_point a{2, 2, 0.5}, b{9, 2, 0.5}, c{9, 9, 0.5}, d{2, 9, 0.5};
         present::fill_triangle(a, b, c, {10, 20, 30}, canvas.target(), {0, 0, 12, 12}, depth, scan);
         present::fill_triangle(a, c, d, {10, 20, 30}, canvas.target(), {0, 0, 12, 12}, depth, scan);
@@ -838,9 +838,11 @@ TEST(mesh_painter, raise_decals_splits_a_part_whose_faces_lie_on_different_layer
     EXPECT_EQ(model.parts[2].points[0].z, 0.01f);
 }
 
-TEST(mesh_painter, a_raised_window_far_off_is_drawn_whole_where_the_depth_cannot_tell_it_apart) {
-    // A window a unit in front of a hull, 30,000 units off: a 32-bit depth there steps by tens of
-    // units, so unraised the hull shows through it in places; raised, none of it does.
+TEST(mesh_painter, a_window_far_off_is_drawn_whole_raised_or_not) {
+    // A window a unit in front of a hull, 30,000 units off: the depth tells them apart there to a
+    // few thousandths of a unit, so the window is whole unraised, and raised. (With the depth kept
+    // from 0 near to 1 far it stepped by tens of units there, and unraised the hull showed through
+    // the window in places.)
     const auto view = test::straight_view(160, 100);
     auto flat = hull_with_window(3000, 1500, 1);
     flat.parts.pop_back();
@@ -856,7 +858,7 @@ TEST(mesh_painter, a_raised_window_far_off_is_drawn_whole_where_the_depth_cannot
     paint(alone, window, view, 0, 30000, 0);
     const int whole = pixels_of(alone, {0, 0, 0});
     ASSERT_GT(whole, 100);
-    EXPECT_LT(pixels_of(plain, {0, 0, 0}), whole) << "unraised, the hull shows through";
+    EXPECT_EQ(pixels_of(plain, {0, 0, 0}), whole) << "unraised, none of the hull shows through";
     EXPECT_EQ(pixels_of(raised_view, {0, 0, 0}), whole);
     EXPECT_EQ(pixels_of(raised_view, {0, 0, 0}) + pixels_of(raised_view, {0, 0, 255}),
               pixels_of(plain, {0, 0, 0}) + pixels_of(plain, {0, 0, 255}));
@@ -883,7 +885,7 @@ TEST(mesh_painter, the_gpu_draws_a_raised_part_nearer_by_the_same_depth_as_softw
             EXPECT_EQ(clip[c * 4 + 1], hull[c * 4 + 1]);
             EXPECT_EQ(clip[c * 4 + 3], hull[c * 4 + 3]);
             EXPECT_EQ(clip[c * 4 + 2],
-                      static_cast<float>(hull[c * 4 + 2] - raise * hull[c * 4 + 3]))
+                      static_cast<float>(hull[c * 4 + 2] + raise * hull[c * 4 + 3]))
                 << "part " << p << ", column " << c;
         }
 }
@@ -938,6 +940,90 @@ TEST(mesh_painter, a_raise_is_just_enough_and_a_surface_a_little_nearer_still_hi
         ASSERT_GT(pixels_of(plate_alone, {255, 0, 0}), 100);
         EXPECT_EQ(pixels_of(covered, {255, 0, 0}), pixels_of(plate_alone, {255, 0, 0}))
             << "the plate hides the raised window wherever it covers it";
+    }
+}
+
+TEST(mesh_painter, a_face_a_unit_in_front_of_another_far_off_hides_it_without_a_raise) {
+    // A plate a unit in front of a larger one (neither raised), at 30,000 and 60,000 units: it
+    // shows whole, whichever is drawn first, in software; and the depths the GPU works out from
+    // its clip matrix in floats tell the two apart, the nearer greater. (With the depth kept from
+    // 0 near to 1 far, its steps out there were 27 and 108 units long: the two took the same
+    // depths, and the plate behind showed through the one in front in stripes that moved as the
+    // eye did.)
+    const auto view = test::straight_view(160, 100);
+    const auto plate = [](float half, float z, std::array<float, 4> colour) {
+        return test::solid({{-half, -half, z}, {half, -half, z}, {half, half, z}, {-half, half, z}},
+                           {0, 1, 2, 0, 2, 3}, colour);
+    };
+    for (const std::int32_t away : {30000, 60000}) {
+        SCOPED_TRACE(away);
+        const float k = static_cast<float>(away) / 30000.0f;
+        for (const bool front_first : {false, true}) {
+            SCOPED_TRACE(front_first ? "the nearer drawn first" : "the farther drawn first");
+            present::mesh_model model, front;
+            model.parts.push_back(plate(12000 * k, 0, {0, 0, 1, 1}));
+            model.parts.push_back(plate(6000 * k, 1, {1, 0, 0, 1}));
+            if (front_first)
+                std::swap(model.parts[0], model.parts[1]);
+            front.parts.push_back(plate(6000 * k, 1, {1, 0, 0, 1}));
+            rgba_canvas both(160, 100, 1), alone(160, 100, 1);
+            paint_far(both, model, view, away);
+            paint_far(alone, front, view, away);
+            ASSERT_GT(pixels_of(alone, {255, 0, 0}), 100);
+            EXPECT_EQ(pixels_of(both, {255, 0, 0}), pixels_of(alone, {255, 0, 0}));
+        }
+        // The GPU's depth, z over w of the clip matrix times a point, in floats as the GPU works.
+        auto o = test::object_at(0, 0, 0, test::identity_q15());
+        o.z = -away;
+        const auto place = present::place_mesh(view, o, 160, 100, 1);
+        const auto& m = place.clip;
+        const auto depth = [&](float x, float y, float z) {
+            const float cz = m[2] * x + m[6] * y + m[10] * z + m[14];
+            const float cw = m[3] * x + m[7] * y + m[11] * z + m[15];
+            return cz / cw;
+        };
+        for (const float at : {0.0f, 2000.0f * k, -3000.0f * k}) {
+            const float behind = depth(at, at / 2, 0), in_front = depth(at, at / 2, 1);
+            EXPECT_GT(in_front, behind) << at;
+            EXPECT_GT(behind, 0.0f);
+            EXPECT_LT(in_front, 1.0f);
+        }
+    }
+}
+
+TEST(mesh_painter, a_face_drawn_twice_in_one_place_keeps_the_one_drawn_first_as_on_the_gpu) {
+    // A face seen from both sides is two faces in one place, turned each way (the ark's frames
+    // have them): their pixels take the same depths, and the one drawn first stays at every pixel,
+    // as the GPU keeps it (a depth equal to the one kept does not pass). The depth was tested
+    // before it was rounded to the float it is kept in, so the second passed wherever the first
+    // had been rounded down: half its pixels, in stripes that moved as the eye did.
+    std::mt19937 rng(77);
+    const auto unit = [&rng] { return static_cast<double>(rng() % 100001) / 100000.0; };
+    for (int n = 0; n < 200; ++n) {
+        rgba_canvas canvas(40, 30, 1);
+        std::vector<float> depth(40 * 30, -std::numeric_limits<float>::infinity());
+        std::array<present::screen_point, 3> p{};
+        for (auto& q : p)
+            q = {unit() * 50 - 5, unit() * 40 - 5, 1e-5 + unit() * 1e-4};
+        present::fill_triangle(p[0], p[1], p[2], {200, 0, 0}, canvas.target(), {0, 0, 40, 30},
+                               depth);
+        // (The second the other way round, as the face's back is.)
+        present::fill_triangle(p[0], p[2], p[1], {0, 0, 200}, canvas.target(), {0, 0, 40, 30},
+                               depth);
+        ASSERT_EQ(pixels_of(canvas, {0, 0, 200}), 0) << "triangle " << n;
+    }
+    // And a plate with its back, far off and up close, through the painter.
+    const auto view = test::straight_view(160, 100);
+    present::mesh_model model;
+    model.parts.push_back(test::solid({{-4000, -4000, 0}, {4000, -4000, 0}, {4000, 4000, 0}},
+                                      {0, 1, 2}, {1, 0, 0, 1}));
+    model.parts.push_back(test::solid({{-4000, -4000, 0}, {4000, -4000, 0}, {4000, 4000, 0}},
+                                      {0, 2, 1}, {0, 0, 1, 1}));
+    for (const std::int32_t away : {3000, 30000}) {
+        rgba_canvas canvas(160, 100, 1);
+        paint_far(canvas, model, view, away);
+        EXPECT_GT(pixels_of(canvas, {255, 0, 0}), 100) << away;
+        EXPECT_EQ(pixels_of(canvas, {0, 0, 255}), 0) << away;
     }
 }
 

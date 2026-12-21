@@ -152,12 +152,16 @@ void fill_triangle(screen_point a, screen_point b, screen_point c,
                 continue;
             if ((wa == 0 && !own_bc) || (wb == 0 && !own_ca) || (wc == 0 && !own_ab))
                 continue;
-            const double d = (wa * a.depth + wb * b.depth + wc * c.depth) / area;
+            // (Tested as it is kept, a float: a face drawn twice in one place, as one seen from
+            // both sides is, ties with itself and the one drawn first stays, as on the GPU. Tested
+            // before it was rounded, the second won wherever the first had been rounded down,
+            // and which showed changed from pixel to pixel and from frame to frame.)
+            const auto d = static_cast<float>((wa * a.depth + wb * b.depth + wc * c.depth) / area);
             const auto i = static_cast<std::size_t>(y) * static_cast<std::size_t>(target.width) +
                            static_cast<std::size_t>(x);
-            if (d >= depth[i])
+            if (d <= depth[i])
                 continue;
-            depth[i] = static_cast<float>(d);
+            depth[i] = d;
             auto* p = target.rgba + i * 4;
             p[0] = colour[0], p[1] = colour[1], p[2] = colour[2], p[3] = 255;
         }
@@ -303,13 +307,15 @@ void paint_flat(const mesh_model& model, const mesh_placement& place, const pain
                 poly = kept;
             }
             std::array<screen_point, 4> corners{};
-            // (A raised part is tested nearer by its layers: see `raised_depth`.)
+            // (A raised part is tested nearer by its layers: see `raised_depth`. The depth is 1 at
+            // the nearest the original draws and 0 far away, kept so in a float whose steps are
+            // as fine as the depth is small: see `screen_point`.)
             const double raise = std::min(part.raised, most_raised) * raised_depth;
             for (std::size_t n = 0; n < sides; ++n) {
                 const auto where = place.on_picture(poly[n]);
                 const double z = where[2];
                 corners[n] = {where[0], where[1],
-                              (z - near_depth) * far_depth / ((far_depth - near_depth) * z) -
+                              near_depth * (far_depth - z) / ((far_depth - near_depth) * z) +
                                   raise};
             }
             for (std::size_t n = 2; n < sides; ++n)
@@ -581,7 +587,7 @@ void lay_gpu_pass(render::gpu_surface& gpu, std::span<const render::gpu_draw> dr
         const core::stage_scope painting(core::stage::mesh_paint);
         depth.assign(static_cast<std::size_t>(target.width) *
                          static_cast<std::size_t>(target.height),
-                     std::numeric_limits<float>::infinity());
+                     -std::numeric_limits<float>::infinity());
         for (const auto& [model, place] : placed)
             paint_flat(*model, place, target, cut, depth);
     }
@@ -636,7 +642,7 @@ public:
         if (!depth_ready_) {
             depth_.assign(static_cast<std::size_t>(target_.width) *
                               static_cast<std::size_t>(target_.height),
-                          std::numeric_limits<float>::infinity());
+                          -std::numeric_limits<float>::infinity());
             depth_ready_ = true;
         }
         const auto place =
@@ -665,7 +671,7 @@ public:
                      const auto target = layer_target(rgba, width, height, per_unit);
                      depth.assign(static_cast<std::size_t>(width) *
                                       static_cast<std::size_t>(height),
-                                  std::numeric_limits<float>::infinity());
+                                  -std::numeric_limits<float>::infinity());
                      for (const auto& [model, place] : placed) {
                          {
                              const core::stage_scope painting(core::stage::mesh_paint);
@@ -759,12 +765,12 @@ public:
                                "far off\n",
                                stderr);
             } else if (part.raised != 0) {
-                // (Its depth, clip z over w, taken `raised_depth` nearer a layer: z less w times
+                // (Its depth, clip z over w, taken `raised_depth` nearer a layer: z plus w times
                 // that.)
                 const double raise = std::min(part.raised, most_raised) * raised_depth;
                 for (std::size_t c = 0; c < 4; ++c)
                     d.clip[c * 4 + 2] =
-                        static_cast<float>(d.clip[c * 4 + 2] - raise * d.clip[c * 4 + 3]);
+                        static_cast<float>(d.clip[c * 4 + 2] + raise * d.clip[c * 4 + 3]);
             }
             d.light = part.lamp ? std::array<float, 4>{0, 0, 0, 1} : light;
             d.colour = part.colour;
@@ -1086,14 +1092,15 @@ mesh_placement place_mesh(const view3d& view, const draw_object& object, int wid
                 out.centre[c] += static_cast<double>(object.part[r]) * v[r][c];
 
     // Clip space from the camera's: x = s(cx z + f x) - z, y = z - s(cy z + f y), the depth
-    // from 0 at the nearest the original draws to 1, and w = z.
+    // from 1 at the nearest the original draws to 0 at the farthest, and w = z (the depth is
+    // near (far - z) / ((far - near) z), as the software painter's: see `screen_point`).
     const double sx = 2.0 * out.per_unit / std::max(1, width),
                  sy = 2.0 * out.per_unit / std::max(1, height);
-    const double depth_scale = far_depth / (far_depth - near_depth);
+    const double depth_scale = near_depth / (far_depth - near_depth);
     const std::array<std::array<double, 4>, 4> rows = {{
         {out.focal * sx, 0.0, sx * out.centre_x - 1.0, 0.0},
         {0.0, -out.focal * sy, 1.0 - sy * out.centre_y, 0.0},
-        {0.0, 0.0, depth_scale, -near_depth * depth_scale},
+        {0.0, 0.0, -depth_scale, far_depth * depth_scale},
         {0.0, 0.0, 1.0, 0.0},
     }};
     for (std::size_t row = 0; row < 4; ++row) {

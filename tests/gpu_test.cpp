@@ -377,6 +377,54 @@ TEST_F(gpu, a_painter_may_outlive_the_window_that_had_its_gpu) {
     painter.reset();
 }
 
+TEST_F(gpu, a_plate_a_little_in_front_of_another_far_off_shows_whole_without_a_raise) {
+    // As the software painter's test: a plate in front of a larger one, neither raised, at 30,000
+    // and 60,000 units, shows whole on the GPU whichever is drawn first; and so does one a tenth
+    // of a unit in front at 30,000. (With the depth kept from 0 near to 1 far, its steps out there
+    // were 27 and 108 units long, and the plate behind showed through.)
+    const auto view = test::straight_view(160, 100);
+    const auto red = [](const rgba_canvas& c) {
+        int n = 0;
+        for (int y = 0; y < c.height; ++y)
+            for (int x = 0; x < c.width; ++x) {
+                const auto p = c.at(x, y);
+                n += p[3] != 0 && p[0] == 255 && p[1] == 0 && p[2] == 0 ? 1 : 0;
+            }
+        return n;
+    };
+    const auto plate = [](float half, float z, std::array<float, 4> colour) {
+        return test::solid({{-half, -half, z}, {half, -half, z}, {half, half, z}, {-half, half, z}},
+                           {0, 1, 2, 0, 2, 3}, colour);
+    };
+    for (const auto& [away, out] :
+         {std::pair{30000, 1.0f}, std::pair{60000, 1.0f}, std::pair{30000, 0.1f}}) {
+        SCOPED_TRACE(std::to_string(away) + " " + std::to_string(out));
+        const float k = static_cast<float>(away) / 30000.0f;
+        for (const bool front_first : {false, true}) {
+            SCOPED_TRACE(front_first ? "the nearer drawn first" : "the farther drawn first");
+            present::mesh_model model, front;
+            model.parts.push_back(plate(12000 * k, 0, {0, 0, 1, 1}));
+            model.parts.push_back(plate(6000 * k, out, {1, 0, 0, 1}));
+            if (front_first)
+                std::swap(model.parts[0], model.parts[1]);
+            front.parts.push_back(plate(6000 * k, out, {1, 0, 0, 1}));
+            rgba_canvas both(160, 100, 1), alone(160, 100, 1);
+            for (const auto& [canvas, shown] : {std::pair{&both, &model}, {&alone, &front}}) {
+                const present::mesh_model* drawn = shown;
+                auto painter =
+                    present::make_gpu_painter(test::computed_trig(), always(drawn), device);
+                painter->begin(view, canvas->target());
+                auto o = test::object_at(0, 0, 0, test::identity_q15());
+                o.z = -away;
+                painter->draw(o);
+                painter->end();
+            }
+            ASSERT_GT(red(alone), 100);
+            EXPECT_EQ(red(both), red(alone));
+        }
+    }
+}
+
 TEST_F(gpu, a_raised_window_far_off_shows_whole_and_a_nearer_plate_still_hides_it) {
     // As the software painter's test: a window a unit in front of a hull at 30,000 and 60,000
     // units, raised, shows whole on the GPU, and a plate nearer by a little more than the raise

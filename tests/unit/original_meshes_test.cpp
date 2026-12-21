@@ -172,7 +172,8 @@ TEST(original_meshes, later_primitives_are_nearer) {
     for (int n = 0; n < 3; ++n) {
         EXPECT_GT(depth(static_cast<float>(n)), 0.0f);
         EXPECT_LT(depth(static_cast<float>(n)), 1.0f);
-        EXPECT_GT(depth(static_cast<float>(n)), depth(static_cast<float>(n + 1)));
+        EXPECT_LT(depth(static_cast<float>(n)), depth(static_cast<float>(n + 1)))
+            << "the GPU keeps the greater depth";
     }
     // x across from -1 to 1, y down the picture from 1 to -1.
     EXPECT_FLOAT_EQ(m[0] * 0 + m[12], -1.0f);

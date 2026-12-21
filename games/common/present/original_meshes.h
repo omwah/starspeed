@@ -50,7 +50,8 @@ content::image index_ramp();
 
 /// Model to clip space (column-major) for a `traced_mesh` on a layer of `units_w` x `units_h`
 /// units: x and y as they lie on it (+y down there, up in clip space), z from the drawing order of
-/// `primitives`: the first deepest, each after it nearer (depths 1 - (n + 1) / (primitives + 1)).
+/// `primitives`: the first deepest, each after it nearer (depths (n + 1) / (primitives + 1), the
+/// GPU keeping the greater, as for the meshes: see `present::screen_point`).
 std::array<float, 16> traced_clip(int units_w, int units_h, int primitives);
 
 /// The most primitives a pass draws on the GPU: their depths are kept apart even with a depth of

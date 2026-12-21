@@ -277,6 +277,65 @@ TEST_F(long_ebb_gpu_frames, the_3d_scenes_come_out_on_the_gpu) {
     report("the 3D scenes");
 }
 
+TEST_F(long_ebb_gpu_frames, the_ark_holds_still_on_the_gpu_as_the_camera_comes_in) {
+    // The Long Ebb's first scene as the camera comes in on the ark (tens of thousands of units
+    // off), drawn by the GPU painter at nine ticks running about each of ticks 100, 200, 300 and
+    // 400: a pixel that shows one colour at a tick, another at the next and the first again at the
+    // one after flickers (the camera moves too slowly for a surface to come and go so). With the
+    // depth kept from 0 near to 1 far, faces tens of units apart took one depth there and showed
+    // by turns, all over her hull: 90,253 such pixels in all (on lavapipe); 12,726 now, at the
+    // edges of her windows and lamps, a pixel or less across out there.
+    SKIP_WITHOUT_LARGE_FILES();
+    checked_run c("gpu_frames_ark_still", game_dir);
+    check_on_gpu(c, true);
+    std::vector<content::image> made;
+    keep_made = &made;
+    ASSERT_TRUE(c.run.start());
+    std::string why;
+    auto scene = c.run.game->make_scene3d("ark_at_harbour", "{}", why);
+    ASSERT_NE(scene, nullptr) << why;
+    auto& session = *c.run.session;
+    auto& stack = session.screens();
+    while (!stack.empty())
+        stack.pop();
+    stack.push(std::move(scene));
+    const auto drawn_at = [](int tick) {
+        return tick >= 96 && tick <= 404 && (tick % 100 >= 96 || tick % 100 <= 4);
+    };
+    std::vector<int> ticks;
+    for (int tick = 0; tick <= 404 && !stack.empty(); ++tick) {
+        if (!session.tick() || stack.empty())
+            break;
+        if (drawn_at(tick)) {
+            c.log.where = "ark_at_harbour tick " + std::to_string(tick);
+            session.draw();
+            ticks.push_back(tick);
+        }
+    }
+    keep_made = nullptr;
+    ASSERT_EQ(made.size(), 36u) << tally.told();
+    std::size_t flickering = 0;
+    for (std::size_t i = 1; i + 1 < made.size(); ++i) {
+        if (ticks[i - 1] + 1 != ticks[i] || ticks[i] + 1 != ticks[i + 1])
+            continue;
+        const auto &a = made[i - 1], &b = made[i], &after = made[i + 1];
+        ASSERT_EQ(a.pixels.size(), b.pixels.size());
+        for (std::size_t p = 0; p + 3 < a.pixels.size(); p += 4) {
+            bool back = true, away = false;
+            for (std::size_t ch = 0; ch < 3; ++ch) {
+                back = back && std::abs(int{a.pixels[p + ch]} - int{after.pixels[p + ch]}) <= 2;
+                away = away || std::abs(int{a.pixels[p + ch]} - int{b.pixels[p + ch]}) > 24;
+            }
+            flickering += back && away ? 1 : 0;
+        }
+    }
+    std::printf("the ark as the camera comes in: %zu pixels flicker over %zu pictures\n",
+                flickering, made.size());
+    EXPECT_LT(flickering, 40000u);
+    EXPECT_TRUE(tally.trouble.empty()) << tally.told();
+    EXPECT_TRUE(c.log.differences.empty()) << c.differences();
+}
+
 TEST_F(long_ebb_gpu_frames, the_drives_burn_is_hidden_by_the_hull_on_the_gpu_as_in_software) {
     // The scene of long_ebb_scene3d's test of the burn, its pictures made by the GPU painter and
     // the executor (as a pack game plays on the GPU): from ahead the drive full is the drive off to

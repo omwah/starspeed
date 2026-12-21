@@ -28,7 +28,8 @@ struct gpu_vertex {
 struct gpu_draw {
     int mesh = -1;    ///< as `upload_mesh` gave it
     int texture = -1; ///< as `upload_texture` gave it, or -1: plain (white)
-    /// Model to clip space, column-major (clip x and y as the GPU's: +y up; depth 0 to 1).
+    /// Model to clip space, column-major (clip x and y as the GPU's: +y up; depth 1 near to 0
+    /// far, the greater kept).
     std::array<float, 16> clip{};
     /// Towards the light in model space, times the light's strength (x, y, z), and the light
     /// every face has (w). (0, 0, 0, 1): unlit, the colour as it is.

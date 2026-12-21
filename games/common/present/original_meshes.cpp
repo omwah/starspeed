@@ -274,10 +274,10 @@ std::array<float, 16> traced_clip(int units_w, int units_h, int primitives) {
     std::array<float, 16> m{};
     m[0] = 2.0f / w;
     m[5] = -2.0f / h;
-    m[10] = -step;
+    m[10] = step;
     m[12] = -1.0f;
     m[13] = 1.0f;
-    m[14] = 1.0f - step;
+    m[14] = step;
     m[15] = 1.0f;
     return m;
 }

@@ -59,15 +59,15 @@ struct mesh_model {
     render::glow_look glows{};
 };
 
-/// The depth (as both painters keep it, 0 near to 1 far) a face is tested nearer by for each layer
-/// it is raised (`mesh_model::part::raised`): 2^-23, two of the steps a 32-bit float takes between
-/// a half and one (where every depth past twice the nearest lies), the least that beats its
-/// rounding with room for the GPU's. In units of the world that is about 6e-8 times the square of
-/// the distance from the eye: a hundredth of a unit at 400 units, 54 units at 30,000 and 216 at
-/// 60,000 (the farthest a body is drawn at; one farther is drawn nearer and smaller). A surface
-/// nearer than that in front of a raised face may be drawn behind it; but there the depth cannot
-/// tell surfaces apart by much less anyway (one of its steps is half of it). A GPU whose depth is
-/// 16 bits (`render::gpu_surface::depth_bits`) raises nothing: its steps are 256 times as long.
+/// The depth (as both painters keep it, see `screen_point`) a face is tested nearer by for each
+/// layer it is raised (`mesh_model::part::raised`): 2^-23. In units of the world that is about
+/// 6e-8 times the square of the distance from the eye: a hundredth of a unit at 400 units, 54
+/// units at 30,000 and 216 at 60,000 (the farthest a body is drawn at; one farther is drawn nearer
+/// and smaller). A surface nearer than that in front of a raised face may be drawn behind it. (It
+/// was two of the steps the depth took between a half and one when it was kept from 0 near to 1
+/// far, the least that beat that rounding; the depth is finer now, and the raise is as it was.) A
+/// GPU whose depth is 16 bits (`render::gpu_surface::depth_bits`) raises nothing: its steps are
+/// 256 times as long.
 inline constexpr double raised_depth = 1.0 / 8388608.0;
 /// The most layers a face is raised.
 inline constexpr int most_raised = 2;
@@ -106,8 +106,8 @@ using mesh_source = std::function<const mesh_model*(const model_ref&)>;
 /// Where an object's meshes go: model space to the GPU's clip space for a picture `width` x
 /// `height` pixels at `per_unit` to a unit, and to the picture's pixels.
 struct mesh_placement {
-    /// Model to clip space, column-major: clip x and y with +y up, depth 0 at the nearest the
-    /// original draws (a depth of 65,536) to 1 far away.
+    /// Model to clip space, column-major: clip x and y with +y up, depth 1 at the nearest the
+    /// original draws (a depth of 65,536) to 0 at the farthest (see `screen_point`).
     std::array<float, 16> clip{};
     /// Model space to the camera's (x, y across and down the picture, z its depth), as the
     /// original works it out: `camera[c] = sum over r of point[r] * axes[r][c] + centre[c]`.
@@ -155,7 +155,14 @@ std::unique_ptr<model_painter> make_software_painter(const space3d::trig& trig, 
 std::unique_ptr<model_painter> make_gpu_painter(const space3d::trig& trig, mesh_source meshes,
                                                 std::shared_ptr<render::gpu_surface> gpu);
 
-/// A point on the picture, with its depth as the GPU keeps it (0 near to 1 far).
+/// A point on the picture, with its depth as both painters keep it: 1 at the nearest the original
+/// draws to 0 at the farthest (`near (far - z) / ((far - near) z)` of a camera depth z), the
+/// greater kept. A float's steps are as fine as the number it holds is small, so a depth that
+/// grows less as a thing is farther keeps faces thousands of units off apart to a few thousandths
+/// of a unit; kept the other way (0 near to 1 far, as the painters once did), the depths of
+/// everything past twice the nearest lie between a half and one, where the steps are all 2^-24,
+/// and two faces tens of units apart at 30,000 units off took the same depth and showed by turns,
+/// from pixel to pixel and from frame to frame.
 struct screen_point {
     double x, y, depth;
 };

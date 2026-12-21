@@ -116,7 +116,7 @@ core::result<std::unique_ptr<sdl_gpu_surface>> sdl_gpu_surface::create() {
     pipe.rasterizer_state.front_face = SDL_GPU_FRONTFACE_COUNTER_CLOCKWISE;
     pipe.depth_stencil_state.enable_depth_test = true;
     pipe.depth_stencil_state.enable_depth_write = true;
-    pipe.depth_stencil_state.compare_op = SDL_GPU_COMPAREOP_LESS;
+    pipe.depth_stencil_state.compare_op = SDL_GPU_COMPAREOP_GREATER;
     pipe.target_info.color_target_descriptions = &target;
     pipe.target_info.num_color_targets = 1;
     pipe.target_info.has_depth_stencil_target = true;
@@ -436,7 +436,7 @@ core::result<const std::uint8_t*> sdl_gpu_surface::draw_and_map(
     colour.store_op = SDL_GPU_STOREOP_STORE;
     SDL_GPUDepthStencilTargetInfo depth{};
     depth.texture = depth_;
-    depth.clear_depth = 1.0f;
+    depth.clear_depth = 0.0f;
     depth.load_op = SDL_GPU_LOADOP_CLEAR;
     depth.store_op = SDL_GPU_STOREOP_DONT_CARE;
     depth.stencil_load_op = SDL_GPU_LOADOP_DONT_CARE;

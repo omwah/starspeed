@@ -36,12 +36,12 @@ afresh (`settle`), and it always builds all ten in the same order (the tug last)
   centimetre proud of it (the tug's engine-house ports over the rust patch on its port flank; the cradle's cross bar is
   a centimetre narrower each side than the arms it meets). The test
   `long_ebb_cockpit.no_two_materials_of_the_tug_lie_on_one_another_where_they_are_seen` holds the tug to it.
-  Proud is not enough far off: the ark's windows and lamps stand 0.4 to 2.6 thousandths of a unit (7 to 44 units of a
-  fight) out of her hull, and from the tens of thousands of units the 3D scenes see her from the depth steps by more
-  than that. Her meshes in `models/ships.json` and `models/bodies.json` therefore give a `decal_gap` of 0.004 (her
-  model's units; `DECAL_GAP` in `tools/fight_tables.py` and `tools/bodies3d.py`), which has the game test each face
-  that lies so over another a little nearer, one or two layers of two of the depth's smallest steps (54 units at 30,000
-  units from the eye; docs: the meshes' list in `ship-content.md`); the test
+  The ark's windows and lamps stand 0.4 to 2.6 thousandths of a unit (7 to 44 units of a fight) out of her hull, seen
+  from tens of thousands of units in the 3D scenes. The game's depth tells faces apart to a few thousandths of a unit
+  there, and her meshes in `models/ships.json` and `models/bodies.json` also give a `decal_gap` of 0.004 (her model's
+  units; `DECAL_GAP` in `tools/fight_tables.py` and `tools/bodies3d.py`), which has the game test each face that lies
+  so over another a little nearer, one or two layers of 2^-23 of the depth (54 units at 30,000 units from the eye;
+  docs: the meshes' list in `ship-content.md`); the test
   `long_ebb_scene3d.the_arks_windows_lie_over_her_hull_and_are_raised_over_it` holds her to it.
 - **Lamps' glows:** every list the tools write (`models/ships.json`, `models/fleet.*.json`, `models/bodies.json`)
   gives the same `lamp_glow`, read from `tools/lamp_glow.json`: one glow to each lamp, at 60 per cent of the full
