@@ -191,6 +191,8 @@ private:
     std::map<std::string, std::optional<std::uint64_t>> songs_told_;
     std::set<std::string> told_; ///< pictures a problem has been told of, so that it is told once
     std::set<std::string> frames_told_; ///< scenes whose frame outside the picture has been told
+    /// How the conversations use each variable, by the file of each use (judged once all are read).
+    std::vector<std::pair<std::string, games::dialog::variable_use>> variable_uses_;
     bool reference_read_ = false;
     std::optional<std::pair<std::string, content::palette>> reference_; ///< the pack's palette
     /// The pack's palette, as the sprites of Aseprite files are held to it.
@@ -3541,6 +3543,77 @@ private:
             else
                 check_graph(path, in);
         }
+        check_variable_kinds();
+    }
+
+    /// A variable holds a whole number or a text. One a conversation uses as a text (compares
+    /// with a text, or sets to one) is a text throughout the game's conversations; a variable the
+    /// program keeps (`species.*`, `room.*`, `trade.deals`, `talk.on_journey`, `panels_broken`)
+    /// and one the game fills in or computes is a number. A use of the other kind is told, naming
+    /// both places. (What a script sets is not seen here.)
+    void check_variable_kinds() {
+        using as = games::dialog::variable_use::as;
+        struct known {
+            bool text = false;
+            std::string why; ///< where it was found to be of its kind
+        };
+        std::map<std::string, known> kinds;
+        const auto kept = [](const std::string& name) {
+            return name.starts_with("species.") || name.starts_with("room.") ||
+                   name == "trade.deals" || name == "talk.on_journey" || name == "panels_broken";
+        };
+        const auto said = [](const std::string& file, const games::dialog::variable_use& use) {
+            return file + " " + use.where + ": " + use.how;
+        };
+        for (const auto& [file, use] : variable_uses_)
+            if (kept(use.variable))
+                kinds.try_emplace(use.variable, known{false, "the program keeps it as a number"});
+        for (const bool text : {true, false})
+            for (const auto& [file, use] : variable_uses_)
+                if (use.kind == (text ? as::text : as::number))
+                    kinds.try_emplace(use.variable, known{text, said(file, use)});
+        // (A copy makes the two of one kind: what is known of one is known of the other.)
+        for (bool more = true; more;) {
+            more = false;
+            for (const auto& [file, use] : variable_uses_) {
+                if (use.kind != as::same_as)
+                    continue;
+                const auto to = kinds.find(use.variable), from = kinds.find(use.other);
+                if (to == kinds.end() && from != kinds.end())
+                    more |=
+                        kinds.try_emplace(use.variable, known{from->second.text, said(file, use)})
+                            .second;
+                else if (from == kinds.end() && to != kinds.end())
+                    more |= kinds.try_emplace(use.other, known{to->second.text, said(file, use)})
+                                .second;
+            }
+        }
+        std::set<std::string> told;
+        for (const auto& [file, use] : variable_uses_) {
+            const auto it = kinds.find(use.variable);
+            if (it == kinds.end())
+                continue;
+            const auto& [text, why] = it->second;
+            std::string what;
+            if (use.kind == as::same_as) {
+                const auto from = kinds.find(use.other);
+                if (from != kinds.end() && from->second.text != text)
+                    what = "copies '" + use.other + "', which holds " +
+                           (from->second.text ? "text" : "a number") + " (" + from->second.why +
+                           "), to '" + use.variable + "', which holds " +
+                           (text ? "text" : "a number") + " (" + why +
+                           "): a variable holds a number or a text, one or the other";
+            } else if (text && use.kind == as::number) {
+                what = "'" + use.variable + "' holds text (" + why + "), and here " + use.how +
+                       ": a text is compared only with a text (== or !=), and set to a text or "
+                       "copied from one";
+            } else if (!text && use.kind == as::text) {
+                what = "'" + use.variable + "' holds a number (" + why + "), and here " + use.how +
+                       ": a variable holds a number or a text, one or the other";
+            }
+            if (!what.empty() && told.insert(file + use.where + what).second)
+                add(file, use.where, what);
+        }
     }
 
     /// A scene a conversation names (`pan`: the speaker's flip-book; `terrain` and `ship_terrain`:
@@ -3647,6 +3720,8 @@ private:
             return;
         }
         const auto& conversation = *parsed;
+        for (auto& use : games::dialog::variable_uses(conversation))
+            variable_uses_.emplace_back(path, std::move(use));
         const auto is_state = [&](const std::string& target) {
             return !target.empty() && target.front() != '$';
         };

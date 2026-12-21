@@ -498,6 +498,59 @@ TEST(pack_tool, conversation_graphs_are_followed_from_their_start) {
     EXPECT_FALSE(has_problem(found, "dialog/states.json", "state 'greet'", "")) << all_of(found);
 }
 
+TEST(pack_tool, a_variable_used_as_text_is_not_used_as_a_number_anywhere) {
+    const auto pack = copy_of_pack("text_variables");
+    // One conversation sets and tests text; the other copies it, and uses it as a number.
+    write(pack / "dialog/words.json", R"({"bin": "words/a.json",
+      "start": [{"when": [{"var": "story.rival", "op": "==", "value": "Corvane"}], "state": "a"},
+                {"state": "b"}],
+      "states": {"a": {"node": 0, "continue": "$end"},
+                 "b": {"node": 1, "continue": "$end",
+                       "on_enter": [{"var": "story.rival", "set": "Corvane"},
+                                    {"var": "story.echo", "copy": "story.rival"},
+                                    {"var": "story.n", "set": 2}]}}})");
+    EXPECT_TRUE(check_pack(pack).empty()) << all_of(check_pack(pack));
+    write(pack / "dialog/numbers.json", R"({"bin": "words/a.json",
+      "start": [{"when": [{"var": "story.rival", "op": ">=", "value": 1}], "state": "a"},
+                {"state": "b"}],
+      "states": {"a": {"node": 0, "continue": "$end",
+                       "on_enter": [{"var": "story.echo", "add": 1},
+                                    {"var": "species.2.met", "set": "yes"},
+                                    {"var": "story.n2", "copy": "story.rival"},
+                                    {"var": "story.n", "copy": "story.rival"}]},
+                 "b": {"node": 1, "node_var": "story.rival", "continue": "$end"}}})");
+    const auto found = check_pack(pack);
+    EXPECT_TRUE(has_problem(found, "dialog/numbers.json", "a start rule",
+                            "'story.rival' holds text (dialog/words.json a start rule: a "
+                            "condition compares it with a text), and here a condition compares "
+                            "it with a number"))
+        << all_of(found);
+    EXPECT_TRUE(has_problem(found, "dialog/numbers.json", "state 'b'", "'story.rival' holds text"))
+        << all_of(found);
+    // (A copy between a text and a number is told at the copy, naming where each was found.)
+    EXPECT_TRUE(has_problem(found, "dialog/words.json", "state 'b'",
+                            "copies 'story.rival', which holds text (dialog/words.json a start "
+                            "rule: a condition compares it with a text), to 'story.echo', which "
+                            "holds a number (dialog/numbers.json state 'a': an effect adds to it)"))
+        << all_of(found);
+    EXPECT_TRUE(has_problem(found, "dialog/numbers.json", "state 'a'",
+                            "'species.2.met' holds a number (the program keeps it as a number), "
+                            "and here an effect sets it to a text"))
+        << all_of(found);
+    EXPECT_TRUE(has_problem(found, "dialog/numbers.json", "state 'a'",
+                            "copies 'story.rival', which holds text"))
+        << all_of(found);
+    // (story.n2 takes the kind of what it is copied from, and is told nothing.)
+    EXPECT_FALSE(has_problem(found, "", "", "story.n2")) << all_of(found);
+    // A text compared by its order is refused by the reader, naming the variable.
+    write(pack / "dialog/numbers.json", R"({"bin": "words/a.json",
+      "start": [{"when": [{"var": "story.rival", "op": "<", "value": "D"}], "state": "a"}],
+      "states": {"a": {"node": 0, "continue": "$end"}}})");
+    EXPECT_TRUE(has_problem(check_pack(pack), "dialog/numbers.json", "",
+                            "a text is compared only with == or !="))
+        << all_of(check_pack(pack));
+}
+
 TEST(pack_tool, an_index_of_conversations_names_conversations_that_are_there) {
     const auto pack = copy_of_pack("conversation_index");
     put_fixture(pack, "graph_ok.json", "dialog/ok.json");
