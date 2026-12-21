@@ -1682,7 +1682,7 @@ int launch(int argc, char** argv) {
         }
         wait_for(sim::wait_until(
             pacing, draws, pass.moves_between_ticks, now_ns(),
-            sim::next_tick_wall(woke,
+            sim::next_tick_wall(refreshes, clock.between_ticks() && pacing.vsync, woke, advanced_to,
                                 static_cast<std::uint64_t>(simulation.until_next_tick().count())),
             last_drawn_ns));
     }

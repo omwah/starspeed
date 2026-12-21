@@ -104,12 +104,17 @@ came back, followed by an eighth of each present's distance from them, locked on
 on average and let go only over a fifth, or when no present has waited for a refresh for 120 refreshes, the first
 present after such a gap starting it again; a picture is expected at the refresh after the one nearest the pass's
 wake), not the moment the pass woke, so that what moves goes on by the time between the refreshes it is shown at and
-not by the scheduler's lateness. The time run to goes there through `sim::pass_clock`: never back, and on by half to
-one and a half refreshes a pass where the time asked jumps (the grid locks or lets go), so that it neither stands still
-nor runs two refreshes at once. Only the moment the ticks are run changes (up to a refresh and a half earlier); what
-they do does not, and a pass that drew nothing waits for the next tick from its wake. Without a locked grid the wake is
-taken, as before. Only vsync turned off or another refresh interval forgets the grid: a window hidden, covered or shown
-again lets it go stale. Tests drive the clock by hand.
+not by the scheduler's lateness. The time run to goes there through `sim::pass_clock`: it is the time asked, but never
+goes back, moves on from the last pass's by at least half the time between the two wakes (at most half a refresh; not
+at all where the time asked is the very time it stands at) and by at most that time (at least a refresh) and half a
+refresh, so that where the time asked jumps (the grid locks or lets go: about a refresh) it gets there over two or
+three passes, neither standing still nor running two refreshes at once. Only the moment the ticks are run changes (up
+to a refresh and a half earlier); what they do does not. A pass that drew nothing waits until the first wake at which
+the time run to reaches the next tick (`sim::next_tick_wall`: with the grid locked, half a refresh before the refresh
+before the first refresh at or after the tick, as the time asked goes by whole refreshes; without it, the tick's time
+after the wake), so that it neither wakes to run nothing nor waits a refresh too long. Without a locked grid the wake
+is taken, as before. Only vsync turned off or another refresh interval forgets the grid; a window hidden or covered for
+120 refreshes lets it go stale, and the first present that waits after that starts it again. Tests drive the clock by hand.
 
 What moves between the ticks is a pack game's fight (the wide world): a steady render clock counts the fight's frames at
 their average rate a frame behind the newest (`render_clock`), the screen keeps the bodies' places of the last frames

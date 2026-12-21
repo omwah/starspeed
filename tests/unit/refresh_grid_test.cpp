@@ -7,6 +7,7 @@
 // refresh the picture is expected at, where taken from the time the pass woke it varies with the
 // wake.
 #include "sim/display_clock.h"
+#include "sim/frame_pacing.h"
 #include "sim/refresh_grid.h"
 #include "sim/schedule.h"
 #include "sim/simulation.h"
@@ -403,24 +404,133 @@ TEST(refresh_grid,
     EXPECT_LE(off_asked, 6);
 }
 
-TEST(refresh_grid, a_pass_that_drew_nothing_waits_for_the_next_tick_from_its_wake) {
-    // With the grid locked the simulation is run to a refresh ahead of the wake; the next tick
-    // is due `until` after that time, which is `until` after the wake on the loop's clock (the
-    // next pass is run that much ahead as well). Waiting until the run time plus `until`, as the
-    // loop did, waited a refresh too long.
+TEST(refresh_grid, a_pass_that_drew_nothing_wakes_when_the_next_pass_runs_the_next_tick) {
+    // With the grid locked the time a pass runs to goes by whole refreshes: a pass woken from a
+    // little before half a refresh before one refresh until the same time before the next runs
+    // to the same refresh. A pass that ran no tick waits until the first wake whose time reaches
+    // the next tick, so the pass then runs it: not sooner (a pass that would run nothing, and
+    // then another, a shorter wait each time), and not a refresh later.
     refresh_grid grid;
     grid.set_period(sixtieth);
     const std::uint64_t first = 40 * second;
     for (int i = 0; i < 60; ++i)
         grid.presented(first + sixtieth * static_cast<std::uint64_t>(i));
-    const std::uint64_t woke = first + 60 * sixtieth + 1'000'000;
-    ASSERT_TRUE(grid.locked(woke));
-    const std::uint64_t run = drawn_time(grid, true, woke);
-    const std::uint64_t until = 5'000'000;
-    EXPECT_EQ(next_tick_wall(woke, until), woke + until);
-    EXPECT_GE(run + until - next_tick_wall(woke, until), sixtieth / 2)
-        << "the old wait was more than half a refresh longer";
-    // A pass woken then is run to a time no earlier than the tick (a refresh's rule rounds on).
-    const std::uint64_t next_woke = next_tick_wall(woke, until);
-    EXPECT_GE(drawn_time(grid, true, next_woke + sixtieth / 2), run + until);
+    const std::uint64_t r60 = first + 60 * sixtieth;
+    for (const std::uint64_t after : {1'000'000ull, 3'000'000ull, 8'000'000ull}) {
+        for (const std::uint64_t until : {500'000ull, 5'000'000ull, 14'000'000ull, 20'000'000ull}) {
+            const std::uint64_t woke = r60 + after;
+            ASSERT_TRUE(grid.locked(woke));
+            const std::uint64_t run = drawn_time(grid, true, woke);
+            const std::uint64_t next_woke = next_tick_wall(grid, true, woke, run, until);
+            ASSERT_GE(next_woke, woke);
+            EXPECT_GE(drawn_time(grid, true, next_woke), run + until)
+                << "the pass woken then runs the tick (" << after << ", " << until << ")";
+            if (next_woke > woke) {
+                EXPECT_LT(drawn_time(grid, true, next_woke - 1'000), run + until)
+                    << "and one a microsecond sooner would not (" << after << ", " << until << ")";
+            }
+            EXPECT_LT(next_woke, run + until) << "never as late as the run time plus the wait";
+        }
+    }
+    // The grid's first time reaching a target, against expected_display, at many targets.
+    for (std::uint64_t target = r60 - 3 * sixtieth; target < r60 + 5 * sixtieth;
+         target += 777'777) {
+        const std::uint64_t w = grid.first_reaching(target);
+        ASSERT_GE(grid.expected_display(w), target) << target;
+        ASSERT_LT(grid.expected_display(w - 2), target) << target;
+    }
+    // Without the grid, or with smooth motion off, the run time follows the wake.
+    EXPECT_EQ(next_tick_wall(grid, false, r60, r60, 5'000'000), r60 + 5'000'000);
+    refresh_grid none;
+    EXPECT_EQ(next_tick_wall(none, true, r60, r60, 5'000'000), r60 + 5'000'000);
+}
+
+namespace {
+struct loop_counts {
+    int passes = 0, spins = 0, longest_idle = 0, ticks = 0;
+    double present_sd_ms = 0;
+};
+
+/// The launcher's loop for a simulated minute with vsync on a display at `hz`, 70 ticks a
+/// second, nothing moving between the ticks (a pass draws only where a tick ran): a pass takes
+/// 20 us, a present waits for the next refresh and comes back 0.2 to 1.7 ms after it, a pass
+/// that drew nothing waits for the next tick (sim::wait_until). `from_display`: the time run to
+/// comes from the grid (smooth motion on); else from the wake, as before the grid.
+loop_counts run_minute(double hz, bool from_display) {
+    ticking t;
+    display_clock clock(t.sim);
+    refresh_grid grid;
+    pass_clock run_to;
+    const auto period = static_cast<std::uint64_t>(1e9 / hz);
+    grid.set_period(period);
+    const display_pacing pacing{true, period};
+    lateness late(1'500'000);
+    std::uint64_t now = 2'000 * second;
+    const std::uint64_t end = now + 60 * second;
+    clock.start(now);
+    std::uint64_t last_drawn = 0;
+    loop_counts out;
+    int idle = 0;
+    std::vector<double> gaps;
+    std::uint64_t last_present = 0;
+    while (now < end) {
+        const std::uint64_t woke = now;
+        const std::uint64_t at =
+            from_display ? run_to.next(woke, drawn_time(grid, true, woke), period) : woke;
+        const int ran = clock.pass(at);
+        ++out.passes;
+        out.ticks += ran;
+        idle = ran > 0 ? 0 : idle + 1;
+        out.longest_idle = std::max(out.longest_idle, idle);
+        now += 20'000;
+        const bool drew = ran > 0;
+        if (drew) {
+            last_drawn = now;
+            const std::uint64_t began = now;
+            const std::uint64_t next_vblank = (now / period + 1) * period;
+            now = next_vblank + 200'000 + late.draw();
+            if (present_waited(began, now, period))
+                grid.presented(now);
+            if (last_present != 0)
+                gaps.push_back(static_cast<double>(now - last_present) / 1e6);
+            last_present = now;
+        }
+        const std::uint64_t until = static_cast<std::uint64_t>(t.sim.until_next_tick().count());
+        const std::uint64_t tick_at =
+            from_display ? next_tick_wall(grid, true, woke, at, until) : woke + until;
+        const std::uint64_t wait = wait_until(pacing, drew, false, now, tick_at, last_drawn);
+        if (wait > now && wait - now < 1'000'000)
+            ++out.spins;
+        now = std::max(now, wait);
+    }
+    double mean = 0;
+    for (const double g : gaps)
+        mean += g;
+    mean /= static_cast<double>(gaps.size());
+    for (const double g : gaps)
+        out.present_sd_ms += (g - mean) * (g - mean);
+    out.present_sd_ms = std::sqrt(out.present_sd_ms / static_cast<double>(gaps.size()));
+    return out;
+}
+} // namespace
+
+TEST(refresh_grid, passes_that_draw_nothing_wake_as_seldom_at_every_display_rate) {
+    // A minute of the loop at 60, 75, 120 and 144 Hz: with the grid the passes are within 1.3
+    // times those of the loop as it was before it (the wake's time), no wait is under a
+    // millisecond (the last millisecond of a wait spins), no more than two passes in a row run
+    // no tick, and every tick of the minute runs.
+    for (const double hz : {60.0, 75.0, 120.0, 144.0}) {
+        const auto before = run_minute(hz, false);
+        const auto after = run_minute(hz, true);
+        std::printf(
+            "[ measure  ] %3.0f Hz, a minute: from the wake %d passes, %d waits under a ms, "
+            "%d passes in a row with no tick, presents sd %.2f ms; from the display %d, "
+            "%d, %d, %.2f ms\n",
+            hz, before.passes, before.spins, before.longest_idle, before.present_sd_ms,
+            after.passes, after.spins, after.longest_idle, after.present_sd_ms);
+        EXPECT_LE(after.passes, before.passes * 13 / 10) << hz;
+        EXPECT_LE(after.spins, before.spins + after.passes / 1000) << hz;
+        EXPECT_LE(after.longest_idle, 2) << hz;
+        EXPECT_NEAR(after.ticks, 4200, 3) << hz;
+    }
 }

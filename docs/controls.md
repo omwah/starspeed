@@ -66,8 +66,8 @@ them, on average) what moves goes on by the time between the refreshes it is sho
 (about 1.7 ms of varying lateness on a real desktop, a tenth of the motion between two pictures). Until they are known,
 with vsync off, with smooth motion off, or where the presents do not wait, the time the pass woke is taken, as before.
 Only when the ticks are run changes (up to a refresh and a half sooner than the wake, never more), not what they do;
-where the refreshes come to be known, or are let go (a fifth of a refresh off on average, or no present that waited for
-two seconds), the time moves to the new rule over two or three pictures, never standing still and never jumping two
+where the refreshes come to be known, or are let go (a fifth of a refresh off on average, or no present that waited for a
+refresh for 120 refreshes: two seconds at 60 Hz, under one at 144), the time moves to the new rule over two or three pictures, never standing still and never jumping two
 refreshes. In a pack game's fight (the wide world) what is drawn then moves evenly with the time between two pictures,
 not by whole ticks or frames: the bodies (ships, craft, shots, missiles, the bodies of the scenery that move) are drawn part
 of the way between where they stood at two frames on a steady clock about one frame and a tick behind the fight, to a

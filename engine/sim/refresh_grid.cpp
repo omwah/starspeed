@@ -94,9 +94,30 @@ std::uint64_t pass_clock::next(std::uint64_t woke, std::uint64_t asked, std::uin
     woke_ = std::max(woke_, woke);
     // (On by at least half the time gone, or half a refresh where more went by; by at most the
     // time gone, or a refresh where less went by, and half a refresh more.)
-    at_ = std::clamp(asked, at_ + std::min(gone, period) / 2,
-                     at_ + std::max(gone, period) + period / 2);
+    // (A pass that asks for the very time the clock stands at, the same refresh as the last, is
+    // not pushed on by the least: passes that run nothing would push it on and on.)
+    const std::uint64_t most = at_ + std::max(gone, period) + period / 2;
+    const std::uint64_t least = asked == at_ ? at_ : at_ + std::min(gone, period) / 2;
+    at_ = std::clamp(asked, least, most);
     return at_;
+}
+
+std::uint64_t next_tick_wall(const refresh_grid& grid, bool from_display, std::uint64_t woke,
+                             std::uint64_t run_to, std::uint64_t until_next_tick) {
+    const std::uint64_t tick = run_to + until_next_tick;
+    if (!from_display || !grid.locked(woke))
+        return woke + until_next_tick;
+    return std::max(woke, grid.first_reaching(tick));
+}
+
+std::uint64_t refresh_grid::first_reaching(std::uint64_t target) const {
+    const auto p = static_cast<std::int64_t>(period_);
+    const std::int64_t d = target >= anchor_ ? static_cast<std::int64_t>(target - anchor_)
+                                             : -static_cast<std::int64_t>(anchor_ - target);
+    // (The first refresh at or after the target is anchor + k refreshes; `refreshes_to` rounds a
+    // time of half a refresh before anchor + (k - 1) refreshes to it.)
+    const std::int64_t k = d >= 0 ? (d + p - 1) / p : -((-d) / p);
+    return static_cast<std::uint64_t>(static_cast<std::int64_t>(anchor_) + (k - 1) * p - p / 2);
 }
 
 } // namespace starspeed::sim

@@ -46,6 +46,10 @@ public:
     /// The number of that refresh, counted on from the grid's first (consecutive refreshes have
     /// consecutive numbers, while the grid is not started again).
     std::int64_t refresh_number(std::uint64_t now) const;
+    /// The time from which `expected_display` is `target` or after: half a refresh before the
+    /// refresh before the first refresh at or after `target` (below the grid's anchor, a
+    /// nanosecond after the first such time).
+    std::uint64_t first_reaching(std::uint64_t target) const;
 
     /// How many presents in a row must have been seen before the grid is locked.
     static constexpr int presents_to_lock = 16;
@@ -81,10 +85,11 @@ std::uint64_t drawn_time(const refresh_grid& grid, bool from_display, std::uint6
 
 /// The time the simulation is run to, pass after pass, towards the time asked for (`drawn_time`):
 /// never back, and on from the last pass by at least half the time between the two wakes (half a
-/// refresh of `period` at most) and by at most that time (a refresh at least) and half a refresh.
-/// Where the time asked for jumps (the grid locks, lets go or is started again: about a refresh
-/// either way) the clock goes there over two or three passes, never standing still and never
-/// running two refreshes at once; while it does not, the clock is the time asked for.
+/// refresh of `period` at most; not at all where the time asked is the very time it stands at) and
+/// by at most that time (a refresh at least) and half a refresh. Where the time asked for jumps
+/// (the grid locks, lets go or is started again: about a refresh either way) the clock goes there
+/// over two or three passes, never standing still and never running two refreshes at once; while it
+/// does not, the clock is the time asked for.
 class pass_clock {
 public:
     std::uint64_t next(std::uint64_t woke, std::uint64_t asked, std::uint64_t period);
@@ -94,11 +99,14 @@ private:
     std::uint64_t woke_ = 0, at_ = 0;
 };
 
-/// When (on the loop's clock) the next tick comes in a pass that woke at `woke`, with
-/// `until_next_tick` from the time the simulation was run to: the run time is ahead of the wake
-/// by as much as it is ahead of the passes after it, so the tick is due that long after the wake.
-inline std::uint64_t next_tick_wall(std::uint64_t woke, std::uint64_t until_next_tick) {
-    return woke + until_next_tick;
-}
+/// When (on the loop's clock) a pass that woke at `woke` and ran the simulation to `run_to` wakes
+/// for the next tick, due `until_next_tick` after `run_to`: the first time at which the time a
+/// pass runs to (`drawn_time` with `from_display`) reaches the tick. With the grid locked that is
+/// half a refresh before the refresh before the first refresh at or after the tick (the time
+/// asked goes by whole refreshes; waking sooner would run no tick, and wake again and again);
+/// otherwise the run time follows the wake, and the tick is due that long after it. Never before
+/// `woke`.
+std::uint64_t next_tick_wall(const refresh_grid& grid, bool from_display, std::uint64_t woke,
+                             std::uint64_t run_to, std::uint64_t until_next_tick);
 
 } // namespace starspeed::sim
