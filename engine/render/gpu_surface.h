@@ -60,24 +60,35 @@ struct glow_look {
     friend constexpr bool operator==(const glow_look&, const glow_look&) = default;
 };
 
+/// The largest radius a glow's disc is given, in pixels (a lamp right at the eye can be projected
+/// as large as any number).
+inline constexpr int most_glow_radius = 1 << 20;
+
 /// The radius in pixels and the weight in 256ths of disc `ring` (0 the outermost) of a glow of
-/// `size` pixels drawn with `look`: what both painters and the GPU draw.
+/// `size` pixels drawn with `look`: what both painters and the GPU draw. Worked out in 64 bits and
+/// held to 1 to `most_glow_radius`.
 constexpr std::array<int, 2> glow_disc(int size, std::size_t ring, const glow_look& look) {
-    int radius = size * glow_reach[ring] * look.reach / 400;
+    long long radius = static_cast<long long>(size) * glow_reach[ring] * look.reach / 400;
     if (look.most > 0)
-        radius = std::min(radius, size + look.most * glow_reach[ring] / glow_reach[0]);
-    return {std::max(1, radius), glow_weight[ring] * look.strength / 100};
+        radius =
+            std::min(radius, static_cast<long long>(size) + static_cast<long long>(look.most) *
+                                                                glow_reach[ring] / glow_reach[0]);
+    radius = std::clamp<long long>(radius, 1, most_glow_radius);
+    return {static_cast<int>(radius), glow_weight[ring] * look.strength / 100};
 }
 
 /// One lamp's glow for a GPU to draw after the meshes of its pass: the pixel of the lamp's middle,
 /// its size in pixels (the discs' radii are worked out from it, as `glow_disc` says), its colour
-/// and how it is drawn. It is drawn where the pixel its pass left at the middle shows the lamp's
-/// colour (within 4 a channel), as the painters draw a glow.
+/// and how it is drawn. It is drawn where the pixel its pass left at the middle (or, with
+/// `own_sights`, at one of `sights`) shows the lamp's colour (within 4 a channel), as the painters
+/// draw a glow.
 struct gpu_glow {
     int x = 0, y = 0;
     int size = 2;
     std::array<std::uint8_t, 3> colour{};
     glow_look look{};
+    bool own_sights = false;
+    std::array<std::array<int, 2>, 4> sights{}; ///< pixels, each inside the pass's scissor
 };
 
 /// A GPU the painters draw with.
@@ -89,6 +100,9 @@ public:
     virtual std::string name() const = 0;
     /// The graphics driver's name ("vulkan"); empty when unknown.
     virtual std::string driver() const { return {}; }
+    /// The bits of its depth: 32 (a float), or 16 where the device has no 32-bit depth (then a
+    /// raised face, `present::raised_depth`, is not raised).
+    virtual int depth_bits() const { return 32; }
     /// Whether the device has gone (it failed, or was lost): nothing more can be drawn with it.
     virtual bool lost() const = 0;
 

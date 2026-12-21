@@ -59,10 +59,11 @@ static_assert(sizeof(glow_block) == 16);
 
 /// One disc of a glow, as glow.vert takes it (an instance).
 struct glow_ring {
-    std::int32_t ring[4]; ///< the middle's pixel, the radius, the weight in 256ths
-    std::uint8_t rgba[4]; ///< the lamp's colour
+    std::int32_t ring[4];   ///< the middle's pixel, the radius, the weight in 256ths
+    std::uint8_t rgba[4];   ///< the lamp's colour
+    std::int32_t sights[8]; ///< the four pixels it is in sight at (each the middle, unless given)
 };
-static_assert(sizeof(glow_ring) == 20);
+static_assert(sizeof(glow_ring) == 52);
 
 /// What blend.vert is given: the picture's size.
 struct size_block {
@@ -185,13 +186,16 @@ SDL_GPUGraphicsPipeline* make_glow_pipeline(SDL_GPUDevice* device, SDL_GPUShader
     buffer.slot = 0;
     buffer.pitch = sizeof(glow_ring);
     buffer.input_rate = SDL_GPU_VERTEXINPUTRATE_INSTANCE;
-    SDL_GPUVertexAttribute attributes[2]{};
+    SDL_GPUVertexAttribute attributes[4]{};
     attributes[0] = {0, 0, SDL_GPU_VERTEXELEMENTFORMAT_INT4, offsetof(glow_ring, ring)};
     attributes[1] = {1, 0, SDL_GPU_VERTEXELEMENTFORMAT_UBYTE4_NORM, offsetof(glow_ring, rgba)};
+    attributes[2] = {2, 0, SDL_GPU_VERTEXELEMENTFORMAT_INT4, offsetof(glow_ring, sights)};
+    attributes[3] = {3, 0, SDL_GPU_VERTEXELEMENTFORMAT_INT4,
+                     offsetof(glow_ring, sights) + 4 * sizeof(std::int32_t)};
     pipe.vertex_input_state.vertex_buffer_descriptions = &buffer;
     pipe.vertex_input_state.num_vertex_buffers = 1;
     pipe.vertex_input_state.vertex_attributes = attributes;
-    pipe.vertex_input_state.num_vertex_attributes = 2;
+    pipe.vertex_input_state.num_vertex_attributes = 4;
     pipe.primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
     pipe.rasterizer_state.fill_mode = SDL_GPU_FILLMODE_FILL;
     pipe.rasterizer_state.cull_mode = SDL_GPU_CULLMODE_NONE;
@@ -880,8 +884,14 @@ core::result<void> gpu_frame_executor::compose(SDL_GPUCommandBuffer* cmd,
             for (const auto& g : pass.glows)
                 for (std::size_t r = 0; r < render::glow_weight.size(); ++r) {
                     const auto [radius, weight] = render::glow_disc(g.size, r, g.look);
-                    rings.push_back(
-                        {{g.x, g.y, radius, weight}, {g.colour[0], g.colour[1], g.colour[2], 255}});
+                    glow_ring ring{{g.x, g.y, radius, weight},
+                                   {g.colour[0], g.colour[1], g.colour[2], 255},
+                                   {}};
+                    for (std::size_t k = 0; k < 4; ++k) {
+                        ring.sights[k * 2] = g.own_sights ? g.sights[k][0] : g.x;
+                        ring.sights[k * 2 + 1] = g.own_sights ? g.sights[k][1] : g.y;
+                    }
+                    rings.push_back(ring);
                 }
         }
         sent_.layer_drawn = true;

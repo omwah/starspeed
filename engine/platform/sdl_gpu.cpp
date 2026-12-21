@@ -522,6 +522,7 @@ public:
         SDL_QuitSubSystem(SDL_INIT_VIDEO);
     }
     std::string name() const override { return gpu_->name(); }
+    int depth_bits() const override { return gpu_->depth_bits(); }
     bool lost() const override { return gpu_->lost(); }
     core::result<int> upload_mesh(std::span<const render::gpu_vertex> points,
                                   std::span<const std::uint32_t> indices) override {

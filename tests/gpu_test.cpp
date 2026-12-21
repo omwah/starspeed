@@ -376,3 +376,61 @@ TEST_F(gpu, a_painter_may_outlive_the_window_that_had_its_gpu) {
     EXPECT_EQ(canvas.rgba, soft.rgba);
     painter.reset();
 }
+
+TEST_F(gpu, a_raised_window_far_off_shows_whole_and_a_nearer_plate_still_hides_it) {
+    // As the software painter's test: a window a unit in front of a hull at 30,000 and 60,000
+    // units, raised, shows whole on the GPU, and a plate nearer by a little more than the raise
+    // hides it where it covers it.
+    const auto view = test::straight_view(160, 100);
+    const auto paint_far = [&](rgba_canvas& canvas, const present::mesh_model& model,
+                               std::int32_t away) {
+        const present::mesh_model* shown = &model;
+        auto painter = present::make_gpu_painter(test::computed_trig(), always(shown), device);
+        painter->begin(view, canvas.target());
+        auto o = test::object_at(0, 0, 0, test::identity_q15());
+        o.z = -away;
+        painter->draw(o);
+        painter->end();
+    };
+    const auto count = [](const rgba_canvas& c, std::array<std::uint8_t, 3> rgb) {
+        int n = 0;
+        for (int y = 0; y < c.height; ++y)
+            for (int x = 0; x < c.width; ++x) {
+                const auto p = c.at(x, y);
+                n += p[3] != 0 && p[0] == rgb[0] && p[1] == rgb[1] && p[2] == rgb[2] ? 1 : 0;
+            }
+        return n;
+    };
+    const auto plate = [](float half, float z, std::array<float, 4> colour) {
+        return test::solid({{-half, -half, z}, {half, -half, z}, {half, half, z}, {-half, half, z}},
+                           {0, 1, 2, 0, 2, 3}, colour);
+    };
+    for (const auto& [away, plate_out] : {std::pair{30000, 150.0f}, std::pair{60000, 600.0f}}) {
+        SCOPED_TRACE(away);
+        const float k = static_cast<float>(away) / 30000.0f;
+        present::mesh_model model;
+        model.parts.push_back(plate(12000 * k, 0, {0, 0, 1, 1}));
+        model.parts.push_back(plate(6000 * k, 1, {0, 0, 0, 1}));
+        auto flat = model;
+        present::raise_decals(model, 2);
+        ASSERT_EQ(model.parts[1].raised, 1);
+        present::mesh_model window;
+        window.parts.push_back(plate(6000 * k, 1, {0, 0, 0, 1}));
+        rgba_canvas whole(160, 100, 1), alone(160, 100, 1), unraised(160, 100, 1),
+            covered(160, 100, 1), cover(160, 100, 1);
+        paint_far(whole, model, away);
+        paint_far(alone, window, away);
+        paint_far(unraised, flat, away);
+        EXPECT_EQ(count(whole, {0, 0, 0}), count(alone, {0, 0, 0})) << "the window whole";
+        // (Unraised, the GPU's depth may or may not tell them apart there: lavapipe's does.)
+        EXPECT_LE(count(unraised, {0, 0, 0}), count(alone, {0, 0, 0}));
+        auto with_plate = model;
+        with_plate.parts.push_back(plate(4000 * k, plate_out, {1, 0, 0, 1}));
+        present::mesh_model only;
+        only.parts.push_back(with_plate.parts.back());
+        paint_far(covered, with_plate, away);
+        paint_far(cover, only, away);
+        ASSERT_GT(count(cover, {255, 0, 0}), 100);
+        EXPECT_EQ(count(covered, {255, 0, 0}), count(cover, {255, 0, 0}));
+    }
+}

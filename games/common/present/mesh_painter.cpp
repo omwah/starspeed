@@ -18,6 +18,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -303,7 +304,7 @@ void paint_flat(const mesh_model& model, const mesh_placement& place, const pain
             }
             std::array<screen_point, 4> corners{};
             // (A raised part is tested nearer by its layers: see `raised_depth`.)
-            const double raise = part.raised * raised_depth;
+            const double raise = std::min(part.raised, most_raised) * raised_depth;
             for (std::size_t n = 0; n < sides; ++n) {
                 const auto where = place.on_picture(poly[n]);
                 const double z = where[2];
@@ -324,12 +325,25 @@ std::uint8_t* pixel_at(const paint_target& target, int x, int y) {
                              4;
 }
 
-/// Calls `seen(colour, cx, cy, size)` for each lamp of `model` placed so whose middle's pixel
-/// (`cx`, `cy`) is inside `cut`: the lamp's colour, the pixel and its size in pixels. A lamp is a
-/// triangle of a lamp's part, its middle the mean of its corners and its size the farthest of
-/// them from it; or, where the part's triangles are taken in lamps (`glow_each_lamp`), each set of
-/// them, its middle the middle of the box about its corners and its size the farthest of its
-/// corners from that. A lamp with a corner nearer than the original draws is left out.
+/// A lamp's size in whole pixels as its glow takes it: at least 2, and held to what a disc can
+/// reach (a lamp at the eye can be projected as large as any number).
+int glow_size(double size) {
+    return static_cast<int>(std::clamp(std::lround(std::min(size, 1e9)), 2L,
+                                       static_cast<long>(render::most_glow_radius)));
+}
+
+/// The pixels a lamp is looked for at: four of them.
+using sight_pixels = std::array<std::array<int, 2>, 4>;
+
+/// Calls `seen(colour, cx, cy, size, sights)` for each lamp of `model` placed so whose middle's
+/// pixel (`cx`, `cy`) is inside `cut`: the lamp's colour, the pixel, its size in pixels and the
+/// pixels it is in sight at where one of them shows its colour. A lamp is a triangle of a lamp's
+/// part, its middle the mean of its corners (the pixel it is in sight at), its size the farthest
+/// of them from it; or, where the part's triangles are taken in lamps (`glow_each_lamp`), each of
+/// those, its middle the middle of the box about it, its size the farthest of the box's corners
+/// from that, and the pixels it is in sight at those of the points on its faces that land inside
+/// `cut` (its middle where none does). A lamp with a corner nearer than the original draws is left
+/// out. The work is a lamp's, not its triangles', for a lamp taken as one.
 template <class Seen>
 void for_lamps(const mesh_model& model, const mesh_placement& place, const render::rect& cut,
                Seen&& seen) {
@@ -343,48 +357,43 @@ void for_lamps(const mesh_model& model, const mesh_placement& place, const rende
         for (std::size_t ch = 0; ch < 3; ++ch)
             colour[ch] = static_cast<std::uint8_t>(
                 std::lround(std::clamp(part.colour[ch], 0.0f, 1.0f) * 255.0f));
-        const std::size_t triangles = part.indices.size() / 3;
-        if (part.lamp_of.size() == triangles) {
+        if (!part.lamps.empty()) {
             // (One glow a lamp.)
-            const std::uint32_t lamps =
-                triangles == 0 ? 0
-                               : *std::max_element(part.lamp_of.begin(), part.lamp_of.end()) + 1;
-            for (std::uint32_t lamp = 0; lamp < lamps; ++lamp) {
-                std::array<float, 3> lo{std::numeric_limits<float>::max(),
-                                        std::numeric_limits<float>::max(),
-                                        std::numeric_limits<float>::max()};
-                std::array<float, 3> hi{-lo[0], -lo[1], -lo[2]};
-                bool any = false;
-                for (std::size_t t = 0; t < triangles; ++t)
-                    if (part.lamp_of[t] == lamp)
-                        for (std::size_t n = 0; n < 3; ++n) {
-                            const auto& p = part.points[part.indices[t * 3 + n]];
-                            lo = {std::min(lo[0], p.x), std::min(lo[1], p.y), std::min(lo[2], p.z)};
-                            hi = {std::max(hi[0], p.x), std::max(hi[1], p.y), std::max(hi[2], p.z)};
-                            any = true;
-                        }
-                if (!any)
-                    continue;
+            for (const auto& lamp : part.lamps) {
+                const auto& lo = lamp.lo;
+                const auto& hi = lamp.hi;
                 const auto middle =
                     place.project({(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2});
                 if (!middle)
                     continue;
                 double size = 0;
                 bool shown = true;
-                for (std::size_t t = 0; t < triangles && shown; ++t)
-                    if (part.lamp_of[t] == lamp)
-                        for (std::size_t n = 0; n < 3 && shown; ++n) {
-                            const auto& p = part.points[part.indices[t * 3 + n]];
-                            const auto where = place.project({p.x, p.y, p.z});
-                            shown = where.has_value();
-                            if (shown)
-                                size = std::max(size, std::hypot((*where)[0] - (*middle)[0],
-                                                                 (*where)[1] - (*middle)[1]));
-                        }
+                for (int corner = 0; corner < 8 && shown; ++corner) {
+                    const auto where =
+                        place.project({corner & 1 ? hi[0] : lo[0], corner & 2 ? hi[1] : lo[1],
+                                       corner & 4 ? hi[2] : lo[2]});
+                    shown = where.has_value();
+                    if (shown)
+                        size = std::max(size, std::hypot((*where)[0] - (*middle)[0],
+                                                         (*where)[1] - (*middle)[1]));
+                }
                 const int cx = static_cast<int>(std::floor((*middle)[0]));
                 const int cy = static_cast<int>(std::floor((*middle)[1]));
-                if (shown && inside(cx, cy))
-                    seen(colour, cx, cy, size);
+                if (!shown || !inside(cx, cy))
+                    continue;
+                std::vector<std::array<int, 2>> found;
+                for (const auto& point : lamp.sights)
+                    if (const auto where = place.project(point)) {
+                        const double fx = std::floor((*where)[0]), fy = std::floor((*where)[1]);
+                        if (fx >= cut.x && fy >= cut.y && fx < cut.x + cut.w && fy < cut.y + cut.h)
+                            found.push_back({static_cast<int>(fx), static_cast<int>(fy)});
+                    }
+                if (found.empty())
+                    found.push_back({cx, cy});
+                sight_pixels sights{};
+                for (std::size_t k = 0; k < sights.size(); ++k)
+                    sights[k] = found[std::min(k, found.size() - 1)];
+                seen(colour, cx, cy, size, sights);
             }
             continue;
         }
@@ -409,24 +418,28 @@ void for_lamps(const mesh_model& model, const mesh_placement& place, const rende
             const int cx = static_cast<int>(std::floor(x)), cy = static_cast<int>(std::floor(y));
             if (!inside(cx, cy))
                 continue;
-            seen(colour, cx, cy, size);
+            seen(colour, cx, cy, size, sight_pixels{{{cx, cy}, {cx, cy}, {cx, cy}, {cx, cy}}});
         }
     }
 }
 
 /// The glows of `model`'s lamps placed so, for a GPU to draw (see `add_glows`; whether each is in
-/// sight is left to the GPU, by the colour at its middle, as `add_glows` takes it).
+/// sight is left to the GPU, by the colour at its sights, as `add_glows` takes it).
 void glows_for_gpu(const mesh_model& model, const mesh_placement& place, const render::rect& cut,
                    std::vector<render::gpu_glow>& out) {
     if (model.glows.strength <= 0)
         return;
     for_lamps(model, place, cut,
-              [&](const std::array<std::uint8_t, 3>& colour, int cx, int cy, double size) {
+              [&](const std::array<std::uint8_t, 3>& colour, int cx, int cy, double size,
+                  const sight_pixels& sights) {
                   render::gpu_glow g;
                   g.x = cx, g.y = cy;
-                  g.size = std::max(2, static_cast<int>(std::lround(size)));
+                  g.size = glow_size(size);
                   g.colour = colour;
                   g.look = model.glows;
+                  g.own_sights = sights != sight_pixels{{{cx, cy}, {cx, cy}, {cx, cy}, {cx, cy}}};
+                  if (g.own_sights)
+                      g.sights = sights;
                   out.push_back(g);
               });
 }
@@ -441,20 +454,25 @@ struct lamp_in_sight {
 };
 
 /// The lamps of `model` (its parts whose material is emissive) in sight on `target`, added to
-/// `seen`: a lamp is in sight where the pixel at its middle shows the lamp's own colour (nothing
-/// nearer is drawn over it).
+/// `seen`: a lamp is in sight where the pixel at one of its sights (see `for_lamps`) shows the
+/// lamp's own colour (nothing nearer is drawn over it there).
 void lamps_in_sight(const mesh_model& model, const mesh_placement& place,
                     const paint_target& target, const render::rect& cut,
                     std::vector<lamp_in_sight>& seen) {
     if (model.glows.strength <= 0)
         return;
     for_lamps(model, place, cut,
-              [&](const std::array<std::uint8_t, 3>& colour, int cx, int cy, double size) {
-                  // (Not seen if something else is drawn over the lamp there.)
-                  const auto* centre = pixel_at(target, cx, cy);
-                  bool shown = true;
-                  for (std::size_t ch = 0; ch < 3; ++ch)
-                      shown = shown && std::abs(int{centre[ch]} - int{colour[ch]}) <= 4;
+              [&](const std::array<std::uint8_t, 3>& colour, int cx, int cy, double size,
+                  const sight_pixels& sights) {
+                  // (Not seen if something else is drawn over the lamp at each of them.)
+                  bool shown = false;
+                  for (const auto& [sx, sy] : sights) {
+                      const auto* at = pixel_at(target, sx, sy);
+                      bool here = true;
+                      for (std::size_t ch = 0; ch < 3; ++ch)
+                          here = here && std::abs(int{at[ch]} - int{colour[ch]}) <= 4;
+                      shown = shown || here;
+                  }
                   if (shown)
                       seen.push_back({colour, cx, cy, size, model.glows});
               });
@@ -467,7 +485,7 @@ void lamps_in_sight(const mesh_model& model, const mesh_placement& place,
 void lay_glows(std::span<const lamp_in_sight> seen, const paint_target& target,
                const render::rect& cut) {
     for (const auto& [colour, cx, cy, size, look] : seen) {
-        const int base = std::max(2, static_cast<int>(std::lround(size)));
+        const int base = glow_size(size);
         for (std::size_t ring = 0; ring < render::glow_weight.size(); ++ring) {
             const auto [radius, weight] = render::glow_disc(base, ring, look);
             const int y0 = std::max(cut.y, cy - radius),
@@ -731,10 +749,19 @@ public:
                     ? kept->textures[static_cast<std::size_t>(part.texture)]
                     : -1;
             d.clip = place.clip;
-            if (part.raised != 0) {
+            if (part.raised != 0 && gpu_->depth_bits() < 32) {
+                // (A depth of 16 bits steps 256 times as far as `raised_depth`: nothing is raised,
+                // and that is told once.)
+                static bool told = false;
+                if (!std::exchange(told, true))
+                    std::fputs("graphics: the GPU's depth is 16 bits: faces laid over others "
+                               "(decal_gap) are not raised and may show the face under them from "
+                               "far off\n",
+                               stderr);
+            } else if (part.raised != 0) {
                 // (Its depth, clip z over w, taken `raised_depth` nearer a layer: z less w times
                 // that.)
-                const double raise = part.raised * raised_depth;
+                const double raise = std::min(part.raised, most_raised) * raised_depth;
                 for (std::size_t c = 0; c < 4; ++c)
                     d.clip[c * 4 + 2] =
                         static_cast<float>(d.clip[c * 4 + 2] - raise * d.clip[c * 4 + 3]);
@@ -1172,31 +1199,57 @@ double dot3(const vec3& a, const vec3& b) {
     return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 }
 
-/// A triangle of a model, for `raise_decals`: its part, its corners, the way it faces (of length
-/// 1) and the box about it.
+vec3 minus3(const vec3& a, const vec3& b) {
+    return {a[0] - b[0], a[1] - b[1], a[2] - b[2]};
+}
+
+/// A triangle of a model, for `raise_decals`: its part, its first index there, its corners, the
+/// way it faces (of length 1) and the box about it.
 struct model_face {
-    std::size_t part = 0, first = 0; ///< the part, and its first index there
+    std::size_t part = 0, first = 0;
     std::array<vec3, 3> p{};
     vec3 n{};
     vec3 lo{}, hi{};
 };
 
-/// Whether `q`, taken in the plane of `f`, is inside `f` (not on an edge).
-bool inside_face(const vec3& q, const model_face& f) {
-    std::array<double, 3> sides{};
-    for (std::size_t k = 0; k < 3; ++k) {
-        const auto& a = f.p[k];
-        const auto& b = f.p[(k + 1) % 3];
-        sides[k] = dot3(
-            cross({b[0] - a[0], b[1] - a[1], b[2] - a[2]}, {q[0] - a[0], q[1] - a[1], q[2] - a[2]}),
-            f.n);
-    }
-    return (sides[0] > 0 && sides[1] > 0 && sides[2] > 0) ||
-           (sides[0] < 0 && sides[1] < 0 && sides[2] < 0);
+using flat_triangle = std::array<std::array<double, 2>, 3>;
+
+/// Whether two triangles of one plane cover some of the same ground, by more than an edge or a
+/// corner: no line along an edge of either has both wholly on its two sides (touching counts as
+/// apart, within a billionth of their size).
+bool overlap_flat(const flat_triangle& a, const flat_triangle& b) {
+    double size = 0;
+    for (const auto* t : {&a, &b})
+        for (const auto& c : *t)
+            size = std::max({size, std::abs(c[0]), std::abs(c[1])});
+    const double slack = 1e-9 * std::max(size, 1e-30);
+    for (const auto* t : {&a, &b})
+        for (std::size_t k = 0; k < 3; ++k) {
+            const auto& from = (*t)[k];
+            const auto& to = (*t)[(k + 1) % 3];
+            double ax = -(to[1] - from[1]), ay = to[0] - from[0];
+            const double length = std::hypot(ax, ay);
+            if (!(length > 0))
+                continue;
+            ax /= length, ay /= length;
+            double a_lo = 1e300, a_hi = -1e300, b_lo = 1e300, b_hi = -1e300;
+            for (const auto& c : a) {
+                const double v = c[0] * ax + c[1] * ay;
+                a_lo = std::min(a_lo, v), a_hi = std::max(a_hi, v);
+            }
+            for (const auto& c : b) {
+                const double v = c[0] * ax + c[1] * ay;
+                b_lo = std::min(b_lo, v), b_hi = std::max(b_hi, v);
+            }
+            if (a_hi <= b_lo + slack || b_hi <= a_lo + slack)
+                return false;
+        }
+    return true;
 }
 
 /// Whether `over` lies over `under`: facing the same way, all its corners in front of `under`'s
-/// plane by more than nothing and no more than `gap`, and a point of it in front of `under`.
+/// plane by more than nothing and no more than `gap`, and covering some of `under` (by more than
+/// an edge) as seen along `under`'s normal.
 bool lies_over(const model_face& over, const model_face& under, double gap) {
     for (std::size_t k = 0; k < 3; ++k)
         if (over.hi[k] < under.lo[k] - gap || over.lo[k] > under.hi[k] + gap)
@@ -1209,25 +1262,65 @@ bool lies_over(const model_face& over, const model_face& under, double gap) {
         if (!(off > 0) || off > gap)
             return false;
     }
-    // (Points spread inside it.)
-    for (int u = 1; u < 8; ++u)
-        for (int v = 1; u + v < 8; ++v) {
-            const double a = u / 8.0, b = v / 8.0;
-            vec3 q{};
-            for (std::size_t k = 0; k < 3; ++k)
-                q[k] = over.p[0][k] + (over.p[1][k] - over.p[0][k]) * a +
-                       (over.p[2][k] - over.p[0][k]) * b;
-            if (inside_face(q, under))
-                return true;
-        }
-    return false;
+    // (Both in `under`'s plane, seen along the axis its normal is nearest.)
+    std::size_t drop = 0;
+    for (std::size_t k = 1; k < 3; ++k)
+        if (std::abs(under.n[k]) > std::abs(under.n[drop]))
+            drop = k;
+    const std::size_t u = drop == 0 ? 1 : 0, v = drop == 2 ? 1 : 2;
+    flat_triangle a{}, b{};
+    for (std::size_t k = 0; k < 3; ++k) {
+        const double off = dot3(under.n, over.p[k]) - plane;
+        const vec3 on{over.p[k][0] - off * under.n[0], over.p[k][1] - off * under.n[1],
+                      over.p[k][2] - off * under.n[2]};
+        a[k] = {on[u], on[v]};
+        b[k] = {under.p[k][u], under.p[k][v]};
+    }
+    return overlap_flat(a, b);
+}
+
+/// The point of triangle `a`, `b`, `c` nearest `q`.
+vec3 nearest_on_triangle(const vec3& q, const vec3& a, const vec3& b, const vec3& c) {
+    const vec3 ab = minus3(b, a), ac = minus3(c, a), aq = minus3(q, a);
+    const double d1 = dot3(ab, aq), d2 = dot3(ac, aq);
+    if (d1 <= 0 && d2 <= 0)
+        return a;
+    const vec3 bq = minus3(q, b);
+    const double d3 = dot3(ab, bq), d4 = dot3(ac, bq);
+    if (d3 >= 0 && d4 <= d3)
+        return b;
+    const double vc = d1 * d4 - d3 * d2;
+    if (vc <= 0 && d1 >= 0 && d3 <= 0) {
+        const double t = d1 / (d1 - d3);
+        return {a[0] + t * ab[0], a[1] + t * ab[1], a[2] + t * ab[2]};
+    }
+    const vec3 cq = minus3(q, c);
+    const double d5 = dot3(ab, cq), d6 = dot3(ac, cq);
+    if (d6 >= 0 && d5 <= d6)
+        return c;
+    const double vb = d5 * d2 - d1 * d6;
+    if (vb <= 0 && d2 >= 0 && d6 <= 0) {
+        const double t = d2 / (d2 - d6);
+        return {a[0] + t * ac[0], a[1] + t * ac[1], a[2] + t * ac[2]};
+    }
+    const double va = d3 * d6 - d5 * d4;
+    if (va <= 0 && (d4 - d3) >= 0 && (d5 - d6) >= 0) {
+        const double t = (d4 - d3) / ((d4 - d3) + (d5 - d6));
+        return {b[0] + t * (c[0] - b[0]), b[1] + t * (c[1] - b[1]), b[2] + t * (c[2] - b[2])};
+    }
+    const double sum = va + vb + vc;
+    if (!(std::abs(sum) > 0))
+        return a;
+    const double v = vb / sum, w = vc / sum;
+    return {a[0] + ab[0] * v + ac[0] * w, a[1] + ab[1] * v + ac[1] * w,
+            a[2] + ab[2] * v + ac[2] * w};
 }
 
 } // namespace
 
-void raise_decals(mesh_model& model, double gap) {
+std::size_t raise_decals(mesh_model& model, double gap) {
     if (!(gap > 0))
-        return;
+        return 0;
     std::vector<model_face> faces;
     for (std::size_t pi = 0; pi < model.parts.size(); ++pi) {
         const auto& part = model.parts[pi];
@@ -1240,10 +1333,9 @@ void raise_decals(mesh_model& model, double gap) {
                 const auto& v = part.points[part.indices[t + n]];
                 f.p[n] = {v.x, v.y, v.z};
             }
-            f.n = cross({f.p[1][0] - f.p[0][0], f.p[1][1] - f.p[0][1], f.p[1][2] - f.p[0][2]},
-                        {f.p[2][0] - f.p[0][0], f.p[2][1] - f.p[0][1], f.p[2][2] - f.p[0][2]});
+            f.n = cross(minus3(f.p[1], f.p[0]), minus3(f.p[2], f.p[0]));
             const double length = std::sqrt(dot3(f.n, f.n));
-            if (!(length > 0))
+            if (!(length > 0) || !std::isfinite(length))
                 continue;
             for (auto& c : f.n)
                 c /= length;
@@ -1254,57 +1346,124 @@ void raise_decals(mesh_model& model, double gap) {
             faces.push_back(f);
         }
     }
-    // The faces each lies over, then its layer: one above the highest of those (at most 4).
-    // (Only faces whose boxes meet across are tried, each pair once: the faces in order of the
-    // left of their boxes, each against those after it that begin before it ends.)
-    std::vector<std::vector<std::size_t>> under(faces.size());
-    std::vector<std::size_t> by_left(faces.size());
-    for (std::size_t i = 0; i < faces.size(); ++i)
-        by_left[i] = i;
-    std::ranges::sort(
-        by_left, [&](std::size_t a, std::size_t b) { return faces[a].lo[0] < faces[b].lo[0]; });
-    for (std::size_t n = 0; n < by_left.size(); ++n) {
-        const std::size_t i = by_left[n];
-        for (std::size_t m = n + 1; m < by_left.size(); ++m) {
-            const std::size_t j = by_left[m];
-            if (faces[j].lo[0] > faces[i].hi[0] + gap)
-                break;
-            if (faces[i].part == faces[j].part)
-                continue;
-            if (lies_over(faces[i], faces[j], gap))
-                under[i].push_back(j);
-            if (lies_over(faces[j], faces[i], gap))
-                under[j].push_back(i);
-        }
+    if (faces.empty())
+        return 0;
+    // The faces each lies over, found through a grid: a cell as wide as a face is on the whole,
+    // each face in the cells its box (widened by the gap) reaches, and a pair of faces tried in
+    // the one cell where their boxes' meeting begins. A face that reaches more than 64 cells is
+    // tried against every face instead.
+    vec3 lo = faces[0].lo, hi = faces[0].hi;
+    double widths = 0;
+    for (const auto& f : faces) {
+        for (std::size_t k = 0; k < 3; ++k)
+            lo[k] = std::min(lo[k], f.lo[k] - gap), hi[k] = std::max(hi[k], f.hi[k] + gap);
+        widths += std::max({f.hi[0] - f.lo[0], f.hi[1] - f.lo[1], f.hi[2] - f.lo[2]});
     }
-    constexpr int most_layers = 4;
+    const double cell = std::max(widths / static_cast<double>(faces.size()) + 2 * gap, 1e-30);
+    constexpr std::int64_t most_cells = 1 << 20;
+    std::array<std::int64_t, 3> cells{};
+    for (std::size_t k = 0; k < 3; ++k)
+        cells[k] = std::clamp<std::int64_t>(
+            static_cast<std::int64_t>(std::min((hi[k] - lo[k]) / cell, 1e15)) + 1, 1, most_cells);
+    const auto cell_of = [&](double v, std::size_t k) {
+        return std::clamp<std::int64_t>(static_cast<std::int64_t>(std::floor((v - lo[k]) / cell)),
+                                        0, cells[k] - 1);
+    };
+    const auto key = [](std::int64_t x, std::int64_t y, std::int64_t z) {
+        return static_cast<std::uint64_t>(x) << 42 | static_cast<std::uint64_t>(y) << 21 |
+               static_cast<std::uint64_t>(z);
+    };
+    std::unordered_map<std::uint64_t, std::vector<std::uint32_t>> grid;
+    std::vector<std::uint32_t> large;
+    for (std::size_t i = 0; i < faces.size(); ++i) {
+        std::array<std::int64_t, 3> from{}, to{};
+        std::int64_t reach = 1;
+        for (std::size_t k = 0; k < 3; ++k) {
+            from[k] = cell_of(faces[i].lo[k] - gap, k);
+            to[k] = cell_of(faces[i].hi[k] + gap, k);
+            reach *= to[k] - from[k] + 1;
+        }
+        if (reach > 64) {
+            large.push_back(static_cast<std::uint32_t>(i));
+            continue;
+        }
+        for (auto x = from[0]; x <= to[0]; ++x)
+            for (auto y = from[1]; y <= to[1]; ++y)
+                for (auto z = from[2]; z <= to[2]; ++z)
+                    grid[key(x, y, z)].push_back(static_cast<std::uint32_t>(i));
+    }
+    std::size_t tried = 0;
+    std::vector<std::vector<std::size_t>> under(faces.size());
+    const auto try_pair = [&](std::size_t i, std::size_t j) {
+        ++tried;
+        if (faces[i].part == faces[j].part)
+            return;
+        if (lies_over(faces[i], faces[j], gap))
+            under[i].push_back(j);
+        if (lies_over(faces[j], faces[i], gap))
+            under[j].push_back(i);
+    };
+    for (const auto& [at, list] : grid)
+        for (std::size_t a = 0; a < list.size(); ++a)
+            for (std::size_t b = a + 1; b < list.size(); ++b) {
+                const auto& f = faces[list[a]];
+                const auto& g = faces[list[b]];
+                if (key(cell_of(std::max(f.lo[0], g.lo[0]) - gap, 0),
+                        cell_of(std::max(f.lo[1], g.lo[1]) - gap, 1),
+                        cell_of(std::max(f.lo[2], g.lo[2]) - gap, 2)) != at) {
+                    ++tried;
+                    continue;
+                }
+                try_pair(list[a], list[b]);
+            }
+    std::vector<bool> is_large(faces.size(), false);
+    for (const auto i : large)
+        is_large[i] = true;
+    for (const auto i : large)
+        for (std::size_t j = 0; j < faces.size(); ++j)
+            if (j != i && (!is_large[j] || j > i))
+                try_pair(i, j);
+    // Each face's layer: one above the highest of those it lies over (at most `most_raised`).
     std::vector<int> layer(faces.size(), 0);
-    for (int round = 0; round < most_layers; ++round) {
+    for (int round = 0; round < most_raised; ++round) {
         bool changed = false;
         for (std::size_t i = 0; i < faces.size(); ++i)
             for (const std::size_t j : under[i])
-                if (layer[j] + 1 > layer[i] && layer[i] < most_layers) {
-                    layer[i] = std::min(most_layers, layer[j] + 1);
+                if (layer[j] + 1 > layer[i] && layer[i] < most_raised) {
+                    layer[i] = std::min(most_raised, layer[j] + 1);
                     changed = true;
                 }
         if (!changed)
             break;
     }
-    // Each part split into a part for each of its faces' layers, in the parts' order.
-    std::map<std::pair<std::size_t, std::size_t>, int> layer_of; // (part, first index)
+    // The layer of each triangle by its part and first index; a lamp taken as one is raised
+    // whole, as high as its highest triangle.
+    std::vector<std::vector<int>> layer_of(model.parts.size());
+    for (std::size_t pi = 0; pi < model.parts.size(); ++pi)
+        layer_of[pi].assign(model.parts[pi].indices.size() / 3, 0);
+    bool any = false;
     for (std::size_t i = 0; i < faces.size(); ++i)
-        if (layer[i] > 0)
-            layer_of[{faces[i].part, faces[i].first}] = layer[i];
-    if (layer_of.empty())
-        return;
+        if (layer[i] > 0) {
+            layer_of[faces[i].part][faces[i].first / 3] = layer[i];
+            any = true;
+        }
+    if (!any)
+        return tried;
+    for (std::size_t pi = 0; pi < model.parts.size(); ++pi)
+        for (const auto& lamp : model.parts[pi].lamps) {
+            int top = 0;
+            for (const auto first : lamp.triangles)
+                top = std::max(top, layer_of[pi][first / 3]);
+            for (const auto first : lamp.triangles)
+                layer_of[pi][first / 3] = top;
+        }
+    // Each part split into a part for each of its faces' layers, in the parts' order.
     std::vector<mesh_model::part> parts;
     for (std::size_t pi = 0; pi < model.parts.size(); ++pi) {
         auto& part = model.parts[pi];
         std::map<int, std::vector<std::size_t>> by_layer; // the first index of each triangle
-        for (std::size_t t = 0; t + 2 < part.indices.size(); t += 3) {
-            const auto at = layer_of.find({pi, t});
-            by_layer[at == layer_of.end() ? 0 : at->second].push_back(t);
-        }
+        for (std::size_t t = 0; t + 2 < part.indices.size(); t += 3)
+            by_layer[layer_of[pi][t / 3]].push_back(t);
         if (by_layer.size() <= 1 && (by_layer.empty() || by_layer.begin()->first == 0)) {
             parts.push_back(std::move(part));
             continue;
@@ -1318,7 +1477,9 @@ void raise_decals(mesh_model& model, double gap) {
             made.run = part.run;
             made.raised = raised;
             std::map<std::uint32_t, std::uint32_t> kept;
+            std::map<std::size_t, std::uint32_t> first_now; // a triangle's first index, then now
             for (const std::size_t t : firsts) {
+                first_now[t] = static_cast<std::uint32_t>(made.indices.size());
                 for (std::size_t n = 0; n < 3; ++n) {
                     const auto index = part.indices[t + n];
                     const auto [at, added] =
@@ -1327,18 +1488,25 @@ void raise_decals(mesh_model& model, double gap) {
                         made.points.push_back(part.points[index]);
                     made.indices.push_back(at->second);
                 }
-                if (part.lamp_of.size() * 3 == part.indices.size())
-                    made.lamp_of.push_back(part.lamp_of[t / 3]);
+            }
+            for (const auto& lamp : part.lamps) {
+                if (lamp.triangles.empty() || !first_now.contains(lamp.triangles.front()))
+                    continue;
+                auto moved = lamp;
+                for (auto& first : moved.triangles)
+                    first = first_now.at(first);
+                made.lamps.push_back(std::move(moved));
             }
             parts.push_back(std::move(made));
         }
     }
     model.parts = std::move(parts);
+    return tried;
 }
 
 void glow_each_lamp(mesh_model& model) {
     for (auto& part : model.parts) {
-        part.lamp_of.clear();
+        part.lamps.clear();
         if (!part.lamp || !well_formed(part))
             continue;
         // (Triangles meet where a corner of one is at the place of a corner of the other.)
@@ -1362,12 +1530,71 @@ void glow_each_lamp(mesh_model& model) {
                         joined[std::max(a, b)] = std::min(a, b);
                 }
             }
-        std::map<std::size_t, std::uint32_t> number;
-        part.lamp_of.resize(triangles);
+        std::map<std::size_t, std::size_t> number;
         for (std::size_t t = 0; t < triangles; ++t) {
-            const auto [at, added] =
-                number.try_emplace(root(t), static_cast<std::uint32_t>(number.size()));
-            part.lamp_of[t] = at->second;
+            const auto [at, added] = number.try_emplace(root(t), part.lamps.size());
+            if (added)
+                part.lamps.emplace_back();
+            part.lamps[at->second].triangles.push_back(static_cast<std::uint32_t>(t * 3));
+        }
+        for (auto& lamp : part.lamps) {
+            const auto corner = [&](std::uint32_t first, std::size_t n) {
+                const auto& p = part.points[part.indices[first + n]];
+                return vec3{p.x, p.y, p.z};
+            };
+            // The box, and the middle of the lamp's area.
+            vec3 lo{1e300, 1e300, 1e300}, hi{-1e300, -1e300, -1e300}, middle{}, sum{};
+            double area = 0;
+            std::vector<vec3> middles;
+            for (const auto first : lamp.triangles) {
+                const vec3 a = corner(first, 0), b = corner(first, 1), c = corner(first, 2);
+                for (const auto& q : {a, b, c})
+                    for (std::size_t k = 0; k < 3; ++k)
+                        lo[k] = std::min(lo[k], q[k]), hi[k] = std::max(hi[k], q[k]);
+                const vec3 m{(a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3,
+                             (a[2] + b[2] + c[2]) / 3};
+                middles.push_back(m);
+                const vec3 n = cross(minus3(b, a), minus3(c, a));
+                const double w = std::sqrt(dot3(n, n)) / 2;
+                area += w;
+                for (std::size_t k = 0; k < 3; ++k)
+                    sum[k] += m[k] * w, middle[k] += m[k];
+            }
+            for (std::size_t k = 0; k < 3; ++k) {
+                middle[k] =
+                    area > 0 ? sum[k] / area : middle[k] / static_cast<double>(middles.size());
+                lamp.lo[k] = static_cast<float>(lo[k]);
+                lamp.hi[k] = static_cast<float>(hi[k]);
+            }
+            // Its sights: the point of its faces nearest the middle of its area, then the
+            // middles of the triangles farthest from those taken so far.
+            vec3 first_sight = corner(lamp.triangles[0], 0);
+            double best = 1e300;
+            for (const auto first : lamp.triangles) {
+                const auto on = nearest_on_triangle(middle, corner(first, 0), corner(first, 1),
+                                                    corner(first, 2));
+                const auto d = minus3(on, middle);
+                if (dot3(d, d) < best)
+                    best = dot3(d, d), first_sight = on;
+            }
+            std::vector<vec3> taken{first_sight};
+            while (taken.size() < lamp.sights.size()) {
+                std::size_t far = 0;
+                double farthest = -1;
+                for (std::size_t m = 0; m < middles.size(); ++m) {
+                    double nearest = 1e300;
+                    for (const auto& t : taken) {
+                        const auto d = minus3(middles[m], t);
+                        nearest = std::min(nearest, dot3(d, d));
+                    }
+                    if (nearest > farthest)
+                        farthest = nearest, far = m;
+                }
+                taken.push_back(middles[far]);
+            }
+            for (std::size_t k = 0; k < lamp.sights.size(); ++k)
+                lamp.sights[k] = {static_cast<float>(taken[k][0]), static_cast<float>(taken[k][1]),
+                                  static_cast<float>(taken[k][2])};
         }
     }
 }

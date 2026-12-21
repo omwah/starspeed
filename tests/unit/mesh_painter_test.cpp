@@ -8,6 +8,7 @@
 #include <cmath>
 #include <cstdint>
 #include <gtest/gtest.h>
+#include <limits>
 #include <map>
 #include <memory>
 #include <optional>
@@ -68,6 +69,8 @@ class recording_gpu final : public render::gpu_surface {
 public:
     std::string name() const override { return "notes"; }
     bool lost() const override { return false; }
+    int depth_bits() const override { return bits; }
+    int bits = 32;
     core::result<int> upload_mesh(std::span<const render::gpu_vertex> points,
                                   std::span<const std::uint32_t> indices) override {
         meshes[next] = {points.size(), indices.size()};
@@ -885,6 +888,166 @@ TEST(mesh_painter, the_gpu_draws_a_raised_part_nearer_by_the_same_depth_as_softw
         }
 }
 
+namespace {
+
+/// `model` drawn straight ahead `away` units off (past what 16 bits hold) on `canvas`.
+void paint_far(rgba_canvas& canvas, const present::mesh_model& model, const present::view3d& view,
+               std::int32_t away) {
+    const present::mesh_model* shown = &model;
+    auto painter = present::make_software_painter(test::computed_trig(), always(shown));
+    painter->begin(view, canvas.target());
+    auto o = test::object_at(0, 0, 0, test::identity_q15());
+    o.z = -away;
+    painter->draw(o);
+    painter->end();
+}
+
+} // namespace
+
+TEST(mesh_painter, a_raise_is_just_enough_and_a_surface_a_little_nearer_still_hides_a_raised_face) {
+    // A window a unit in front of a hull, raised, at 30,000 and 60,000 units (the farthest a
+    // body is drawn at): it shows whole; and a plate in front of it, nearer by more than the
+    // raise (54 and 216 units there) but well inside what eight steps a layer raised (214 and 858
+    // units), hides it wherever it covers it.
+    const auto view = test::straight_view(160, 100);
+    for (const auto& [away, plate_out] : {std::pair{30000, 150.0f}, std::pair{60000, 600.0f}}) {
+        SCOPED_TRACE(away);
+        const float k = static_cast<float>(away) / 30000.0f;
+        auto model = hull_with_window(12000 * k, 6000 * k, 1);
+        model.parts.pop_back();
+        present::raise_decals(model, 2);
+        ASSERT_EQ(model.parts[1].raised, 1);
+        present::mesh_model window;
+        window.parts.push_back(model.parts[1]);
+        window.parts[0].raised = 0;
+        rgba_canvas whole(160, 100, 1), alone(160, 100, 1), covered(160, 100, 1),
+            plate_alone(160, 100, 1);
+        paint_far(whole, model, view, away);
+        paint_far(alone, window, view, away);
+        EXPECT_EQ(pixels_of(whole, {0, 0, 0}), pixels_of(alone, {0, 0, 0})) << "the window whole";
+        auto with_plate = model;
+        with_plate.parts.push_back(test::solid({{-4000 * k, -4000 * k, plate_out},
+                                                {4000 * k, -4000 * k, plate_out},
+                                                {4000 * k, 4000 * k, plate_out},
+                                                {-4000 * k, 4000 * k, plate_out}},
+                                               {0, 1, 2, 0, 2, 3}, {1, 0, 0, 1}));
+        present::mesh_model plate;
+        plate.parts.push_back(with_plate.parts.back());
+        paint_far(covered, with_plate, view, away);
+        paint_far(plate_alone, plate, view, away);
+        ASSERT_GT(pixels_of(plate_alone, {255, 0, 0}), 100);
+        EXPECT_EQ(pixels_of(covered, {255, 0, 0}), pixels_of(plate_alone, {255, 0, 0}))
+            << "the plate hides the raised window wherever it covers it";
+    }
+}
+
+TEST(mesh_painter, a_gpu_whose_depth_is_16_bits_raises_nothing) {
+    const auto view = test::straight_view(64, 40);
+    auto model = hull_with_window(10, 4, 0.01f);
+    present::raise_decals(model, 0.05);
+    ASSERT_EQ(model.parts[1].raised, 1);
+    const auto gpu = std::make_shared<recording_gpu>();
+    gpu->bits = 16;
+    const present::mesh_model* shown = &model;
+    auto painter = present::make_gpu_painter(test::computed_trig(), always(shown), gpu);
+    rgba_canvas canvas(64, 40, 1);
+    painter->begin(view, canvas.target());
+    painter->draw(test::object_at(0, 300, 0, test::identity_q15()));
+    painter->end();
+    ASSERT_EQ(gpu->last_draws.size(), 3u);
+    for (std::size_t p = 1; p < 3; ++p)
+        EXPECT_EQ(gpu->last_draws[p].clip, gpu->last_draws[0].clip) << p;
+}
+
+TEST(mesh_painter, a_face_over_another_is_found_however_little_of_it_the_other_covers) {
+    // A large window over a small plate of hull: no point spread inside the window falls on the
+    // plate, but the two cover each other, so the window is raised; and a window that only meets
+    // the plate at an edge is not.
+    present::mesh_model model;
+    model.parts.push_back(test::solid({{0, 0, 0}, {1, 0, 0}, {1, 1, 0}, {0, 1, 0}},
+                                      {0, 1, 2, 0, 2, 3}, {0, 0, 1, 1}));
+    model.parts.push_back(test::solid({{-40, -40, 0.01f}, {40, -40, 0.01f}, {0.5f, 40, 0.01f}},
+                                      {0, 1, 2}, {0, 0, 0, 1}));
+    model.parts.push_back(
+        test::solid({{1, 0, 0.01f}, {3, 0, 0.01f}, {1, 1, 0.01f}}, {0, 1, 2}, {1, 0, 0, 1}));
+    present::raise_decals(model, 0.05);
+    ASSERT_EQ(model.parts.size(), 3u);
+    EXPECT_EQ(model.parts[1].raised, 1);
+    EXPECT_EQ(model.parts[2].raised, 0) << "touching at an edge is not lying over";
+}
+
+TEST(mesh_painter, raise_decals_tries_pairs_as_the_faces_near_each_other_grow_not_all_of_them) {
+    // A hull of 100,352 triangles (a grid of 224 by 224 squares) with a window over every
+    // seventh square: every window raised, and the pairs tried a few dozen a face.
+    present::mesh_model model;
+    model.parts.emplace_back();
+    model.parts.emplace_back();
+    auto& hull = model.parts[0];
+    auto& windows = model.parts[1];
+    hull.colour = {0, 0, 1, 1};
+    windows.colour = {0, 0, 0, 1};
+    constexpr int side = 224;
+    for (int y = 0; y <= side; ++y)
+        for (int x = 0; x <= side; ++x) {
+            render::gpu_vertex v;
+            v.x = static_cast<float>(x), v.y = static_cast<float>(y);
+            hull.points.push_back(v);
+        }
+    const auto at = [&](int x, int y) { return static_cast<std::uint32_t>(y * (side + 1) + x); };
+    std::size_t window_count = 0;
+    for (int y = 0; y < side; ++y)
+        for (int x = 0; x < side; ++x) {
+            for (const auto i : {at(x, y), at(x + 1, y), at(x + 1, y + 1), at(x, y),
+                                 at(x + 1, y + 1), at(x, y + 1)})
+                hull.indices.push_back(i);
+            if ((x + y) % 7 != 0)
+                continue;
+            const auto first = static_cast<std::uint32_t>(windows.points.size());
+            for (const auto& [dx, dy] : {std::pair{0.2f, 0.2f}, std::pair{0.8f, 0.2f},
+                                         std::pair{0.8f, 0.8f}, std::pair{0.2f, 0.8f}}) {
+                render::gpu_vertex v;
+                v.x = static_cast<float>(x) + dx, v.y = static_cast<float>(y) + dy, v.z = 0.01f;
+                windows.points.push_back(v);
+            }
+            for (const auto i : {0u, 1u, 2u, 0u, 2u, 3u})
+                windows.indices.push_back(first + i);
+            ++window_count;
+        }
+    const std::size_t faces = hull.indices.size() / 3 + windows.indices.size() / 3;
+    ASSERT_GE(hull.indices.size() / 3, 100000u);
+    const auto tried = present::raise_decals(model, 0.05);
+    EXPECT_LT(tried, faces * 40) << "pairs tried";
+    ASSERT_EQ(model.parts.size(), 2u);
+    EXPECT_EQ(model.parts[1].raised, 1);
+    EXPECT_EQ(model.parts[1].indices.size() / 3, window_count * 2);
+}
+
+TEST(mesh_painter, a_lamp_whose_triangles_lie_on_different_layers_is_raised_whole) {
+    // A lamp of two triangles that meet: one over the hull, one off it. Taken as one lamp first,
+    // it is raised whole, one part and one lamp; taken by its triangles, it is split.
+    const auto make = [] {
+        present::mesh_model model;
+        model.parts.push_back(test::solid({{0, 0, 0}, {4, 0, 0}, {4, 4, 0}, {0, 4, 0}},
+                                          {0, 1, 2, 0, 2, 3}, {0, 0, 1, 1}));
+        // (The first triangle over the hull, the second off it, meeting it at its edge only.)
+        model.parts.push_back(
+            test::solid({{2, 2, 0.01f}, {4, 2, 0.01f}, {4, 4, 0.01f}, {9, 2, 0.01f}, {9, 4, 0.01f}},
+                        {0, 1, 2, 1, 3, 4}, {1, 1, 0, 1}));
+        model.parts[1].lamp = true;
+        return model;
+    };
+    auto whole = make();
+    present::glow_each_lamp(whole);
+    present::raise_decals(whole, 0.05);
+    ASSERT_EQ(whole.parts.size(), 2u);
+    EXPECT_EQ(whole.parts[1].raised, 1);
+    ASSERT_EQ(whole.parts[1].lamps.size(), 1u);
+    EXPECT_EQ(whole.parts[1].lamps[0].triangles, (std::vector<std::uint32_t>{0, 3}));
+    auto apart = make();
+    present::raise_decals(apart, 0.05);
+    EXPECT_EQ(apart.parts.size(), 3u);
+}
+
 // ------------------------------------------------------------------------------- the lamps' glows
 
 TEST(mesh_painter, a_glow_disc_is_as_it_always_was_unless_the_look_says) {
@@ -912,15 +1075,20 @@ TEST(mesh_painter, glow_each_lamp_takes_the_triangles_that_meet_as_one_lamp) {
     present::glow_each_lamp(model);
     // The first, third and fourth triangles meet (the last at the point (1, 1, 0), a corner of
     // the first, given again as a point of its own); the second meets the fourth at (6, 6, 0).
-    EXPECT_EQ(model.parts[0].lamp_of, (std::vector<std::uint32_t>{0, 0, 0, 0}));
-    EXPECT_TRUE(model.parts[1].lamp_of.empty());
+    ASSERT_EQ(model.parts[0].lamps.size(), 1u);
+    EXPECT_EQ(model.parts[0].lamps[0].triangles, (std::vector<std::uint32_t>{0, 3, 6, 9}));
+    EXPECT_EQ(model.parts[0].lamps[0].lo, (std::array<float, 3>{0, 0, 0}));
+    EXPECT_EQ(model.parts[0].lamps[0].hi, (std::array<float, 3>{6, 6, 0}));
+    EXPECT_TRUE(model.parts[1].lamps.empty());
     present::mesh_model two;
     two.parts.push_back(
         test::solid({{0, 0, 0}, {1, 0, 0}, {1, 1, 0}, {5, 5, 0}, {6, 5, 0}, {6, 6, 0}},
                     {0, 1, 2, 3, 4, 5}, {1, 1, 0, 1}));
     two.parts[0].lamp = true;
     present::glow_each_lamp(two);
-    EXPECT_EQ(two.parts[0].lamp_of, (std::vector<std::uint32_t>{0, 1}));
+    ASSERT_EQ(two.parts[0].lamps.size(), 2u);
+    EXPECT_EQ(two.parts[0].lamps[0].triangles, (std::vector<std::uint32_t>{0}));
+    EXPECT_EQ(two.parts[0].lamps[1].triangles, (std::vector<std::uint32_t>{3}));
 }
 
 TEST(mesh_painter, a_lamp_glows_once_at_its_middle_where_it_is_taken_as_one) {
@@ -985,4 +1153,104 @@ TEST(mesh_painter, a_lamp_taken_as_one_glows_about_its_middle_in_software_too) {
     EXPECT_LT(soft.at(32 + w + 2, 20)[0], whole.at(32 + w + 2, 20)[0]);
     EXPECT_EQ(soft.at(32 + 2 * w + 4, 20)[3], 0) << "held to two pixels past the lamp";
     EXPECT_GT(whole.at(32 + 2 * w + 4, 20)[3], 0);
+}
+
+namespace {
+
+/// A lamp of `quads` (each four corners, in the x-y plane, facing +z), yellow, one part.
+present::mesh_model lamp_of_quads(const std::vector<std::array<std::array<float, 2>, 4>>& quads) {
+    present::mesh_model model;
+    model.parts.emplace_back();
+    auto& part = model.parts[0];
+    part.colour = {1, 1, 0, 1};
+    part.lamp = true;
+    for (const auto& q : quads) {
+        const auto first = static_cast<std::uint32_t>(part.points.size());
+        for (const auto& c : q) {
+            render::gpu_vertex v;
+            v.x = c[0], v.y = c[1];
+            part.points.push_back(v);
+        }
+        for (const auto i : {0u, 1u, 2u, 0u, 2u, 3u})
+            part.indices.push_back(first + i);
+    }
+    return model;
+}
+
+/// A ring of eight quads about the middle, from radius `inner` to `outer`; with `arc`, only the
+/// five of its upper half.
+present::mesh_model ring_lamp(float inner, float outer, bool arc) {
+    std::vector<std::array<std::array<float, 2>, 4>> quads;
+    const auto at = [](float r, int k) {
+        const double a = 2 * 3.14159265358979 * k / 8;
+        return std::array<float, 2>{static_cast<float>(r * std::cos(a)),
+                                    static_cast<float>(r * std::sin(a))};
+    };
+    for (int k = 0; k < (arc ? 4 : 8); ++k)
+        quads.push_back({at(inner, k), at(outer, k), at(outer, k + 1), at(inner, k + 1)});
+    return lamp_of_quads(quads);
+}
+
+} // namespace
+
+TEST(mesh_painter, a_lamp_whose_middle_is_off_it_glows_where_it_is_in_sight) {
+    // A ring, an arc and an L: the middle of the box about each is not on the lamp (the picture
+    // there is not its colour), yet each glows, in software and for the GPU, looked for at points
+    // on its own faces.
+    const auto view = test::straight_view(64, 40);
+    const std::vector<std::pair<const char*, present::mesh_model>> lamps{
+        {"ring", ring_lamp(10, 14, false)},
+        {"arc", ring_lamp(10, 14, true)},
+        {"L", lamp_of_quads({{{{-14, -14}, {-8, -14}, {-8, 14}, {-14, 14}}},
+                             {{{-8, -14}, {14, -14}, {14, -8}, {-8, -8}}}})}};
+    for (auto [name, lamp] : lamps) {
+        SCOPED_TRACE(name);
+        present::glow_each_lamp(lamp);
+        ASSERT_EQ(lamp.parts[0].lamps.size(), 1u);
+        rgba_canvas glowing(64, 40, 1), unlit(64, 40, 1);
+        paint(glowing, lamp, view, 0, 300, 0);
+        auto dark = lamp;
+        dark.glows.strength = 0;
+        paint(unlit, dark, view, 0, 300, 0);
+        int glow = 0;
+        for (std::size_t i = 0; i < glowing.rgba.size(); i += 4)
+            glow += glowing.rgba[i + 3] != unlit.rgba[i + 3] ? 1 : 0;
+        EXPECT_GT(glow, 20) << "it glows";
+        // (For the GPU: its sights are on the lamp.)
+        const auto gpu = std::make_shared<recording_gpu>();
+        const present::mesh_model* shown = &lamp;
+        auto painter = present::make_gpu_painter(test::computed_trig(), always(shown), gpu);
+        render::mesh_layer layer;
+        layer.start(64, 40);
+        rgba_canvas canvas(64, 40, 1);
+        auto target = canvas.target();
+        target.rgba = layer.pixels();
+        target.layer = &layer;
+        painter->begin(view, target);
+        painter->draw(test::object_at(0, 300, 0, test::identity_q15()));
+        painter->end();
+        ASSERT_EQ(layer.passes().size(), 1u);
+        ASSERT_EQ(layer.passes()[0].glows.size(), 1u);
+        const auto& g = layer.passes()[0].glows[0];
+        EXPECT_TRUE(g.own_sights);
+        int on_lamp = 0;
+        for (const auto& [sx, sy] : g.sights)
+            on_lamp += unlit.at(sx, sy) == std::array<std::uint8_t, 4>{255, 255, 0, 255} ? 1 : 0;
+        EXPECT_GT(on_lamp, 0);
+        EXPECT_NE(unlit.at(g.x, g.y), (std::array<std::uint8_t, 4>{255, 255, 0, 255}))
+            << "the box's middle is off the lamp";
+    }
+}
+
+TEST(mesh_painter, a_glow_of_a_lamp_projected_huge_is_held_to_what_a_disc_can_reach) {
+    const render::glow_look wide{100, 400, 0};
+    for (std::size_t ring = 0; ring < render::glow_weight.size(); ++ring) {
+        const auto [radius, weight] =
+            render::glow_disc(std::numeric_limits<int>::max(), ring, wide);
+        EXPECT_EQ(radius, render::most_glow_radius);
+        EXPECT_EQ(weight, render::glow_weight[ring]);
+    }
+    EXPECT_EQ(render::glow_disc(std::numeric_limits<int>::max(), 0, {100, 100, 30})[0],
+              render::most_glow_radius);
+    EXPECT_EQ(render::glow_disc(1000000, 2, {100, 100, 0})[0], 1000000);
 }

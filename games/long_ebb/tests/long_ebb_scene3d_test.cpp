@@ -481,9 +481,8 @@ TEST(long_ebb_scene3d, the_drives_burn_glows_once_a_nozzle_about_its_middle) {
             for (std::size_t g = 0; g < layout->glows.size(); ++g) {
                 const auto& throat = burn.parts[g * 6];
                 ASSERT_TRUE(throat.lamp);
-                ASSERT_EQ(throat.lamp_of.size(), throat.indices.size() / 3);
-                EXPECT_TRUE(std::ranges::all_of(throat.lamp_of, [](auto l) { return l == 0; }))
-                    << "one lamp a throat";
+                ASSERT_EQ(throat.lamps.size(), 1u) << "one lamp a throat";
+                EXPECT_EQ(throat.lamps[0].triangles.size(), throat.indices.size() / 3);
                 float lo_x = 1e9f, hi_x = -1e9f, lo_y = 1e9f, hi_y = -1e9f;
                 for (const auto& p : throat.points) {
                     lo_x = std::min(lo_x, p.x), hi_x = std::max(hi_x, p.x);
@@ -545,6 +544,7 @@ TEST(long_ebb_scene3d, the_arks_windows_lie_over_her_hull_and_are_raised_over_it
             {reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size()});
         ASSERT_TRUE(model);
         auto mesh = games::present::make_mesh_model(*model, entry->scale);
+        games::present::glow_each_lamp(mesh);
         const auto parts = mesh.parts.size();
         games::present::raise_decals(mesh, entry->decal_gap * entry->scale);
         EXPECT_GT(mesh.parts.size(), parts) << "parts split by their layers";
@@ -561,7 +561,18 @@ TEST(long_ebb_scene3d, the_arks_windows_lie_over_her_hull_and_are_raised_over_it
         EXPECT_GT(raised_faces, 300u);
         EXPECT_GT(raised_lamps, 0u);
         EXPECT_GT(raised_dark, 0u);
-        EXPECT_LE(highest, 4);
+        EXPECT_LE(highest, games::present::most_raised);
+        // (Each lamp is raised whole: no lamp has triangles in two parts.)
+        std::size_t lamps = 0;
+        for (const auto& part : mesh.parts)
+            if (part.lamp) {
+                lamps += part.lamps.size();
+                std::size_t own = 0;
+                for (const auto& lamp : part.lamps)
+                    own += lamp.triangles.size();
+                EXPECT_EQ(own, part.indices.size() / 3);
+            }
+        EXPECT_GT(lamps, 0u);
     }
 }
 

@@ -177,10 +177,11 @@ private:
             auto made = present::make_mesh_model(*model, entry.scale);
             // (A list's settings of depth and glow, each of which changes nothing where it is
             // not given.)
-            present::raise_decals(made, entry.decal_gap * entry.scale);
+            // (The lamps are found first, so that a lamp is raised whole.)
             made.glows = list->lamp_glow.look;
             if (list->lamp_glow.each_lamp)
                 present::glow_each_lamp(made);
+            present::raise_decals(made, entry.decal_gap * entry.scale);
             models.push_back(std::move(made));
         }
         return models;

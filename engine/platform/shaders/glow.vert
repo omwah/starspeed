@@ -2,12 +2,14 @@
 // One disc of a lamp's glow (render::gpu_glow), drawn on the layer the GPU drew the meshes of its
 // pass on: the square of pixels about the lamp's middle that the disc reaches, the pixels outside
 // the disc left out by glow.frag. It is drawn only where the lamp is in sight, as the painters
-// take it: where the pixel the pass left at the middle shows the lamp's own colour, within 4 a
-// channel (nothing else is drawn over the lamp there). Elsewhere the square is put outside the
-// target, and nothing is drawn.
+// take it: where the pixel the pass left at one of its four sights (the middle, or points on the
+// lamp's own faces) shows the lamp's own colour, within 4 a channel (nothing else is drawn over
+// the lamp there). Elsewhere the square is put outside the target, and nothing is drawn.
 
 layout(location = 0) in ivec4 ring;  // x, y: the middle's pixel; z: the radius; w: the weight (256ths)
 layout(location = 1) in vec4 colour; // the lamp's colour
+layout(location = 2) in ivec4 sights_a; // the pixels of the first two sights
+layout(location = 3) in ivec4 sights_b; // the pixels of the other two
 
 layout(set = 0, binding = 0) uniform sampler2D colours; // the colours the pass's meshes left
 
@@ -21,9 +23,14 @@ layout(location = 1) flat out vec4 out_colour;
 void main() {
     out_ring = ring;
     out_colour = colour;
-    const ivec3 shown = ivec3(round(texelFetch(colours, ring.xy, 0).rgb * 255.0));
     const ivec3 own = ivec3(round(colour.rgb * 255.0));
-    if (any(greaterThan(abs(shown - own), ivec3(4)))) {
+    const ivec2 sights[4] = ivec2[4](sights_a.xy, sights_a.zw, sights_b.xy, sights_b.zw);
+    bool seen = false;
+    for (int i = 0; i < 4; ++i) {
+        const ivec3 shown = ivec3(round(texelFetch(colours, sights[i], 0).rgb * 255.0));
+        seen = seen || !any(greaterThan(abs(shown - own), ivec3(4)));
+    }
+    if (!seen) {
         gl_Position = vec4(2.0, 2.0, 0.0, 1.0);
         return;
     }

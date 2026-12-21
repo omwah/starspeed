@@ -32,6 +32,9 @@ public:
 
     std::string name() const override;
     std::string driver() const override;
+    int depth_bits() const override {
+        return depth_format_ == SDL_GPU_TEXTUREFORMAT_D32_FLOAT ? 32 : 16;
+    }
     bool lost() const override { return lost_ || !device_; }
     core::result<int> upload_mesh(std::span<const render::gpu_vertex> points,
                                   std::span<const std::uint32_t> indices) override;

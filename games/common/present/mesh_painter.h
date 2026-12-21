@@ -9,6 +9,7 @@
 #include "render/gpu_surface.h"
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -20,6 +21,14 @@ namespace starspeed::games::present {
 /// A model made of meshes, ready to draw: its points in the game's model space (a unit of the
 /// model is a unit of the original models; x across, y and z as theirs).
 struct mesh_model {
+    /// A lamp of a part (`glow_each_lamp`): its triangles that meet at their corners.
+    struct mesh_lamp {
+        std::vector<std::uint32_t> triangles; ///< the first index of each, in the part's indices
+        std::array<float, 3> lo{}, hi{};      ///< the box about it
+        /// Points on its own faces, spread over it: the lamp is in sight where the pixel of one
+        /// of them shows its colour (the middle of its box may lie off it: an arc, a ring, an L).
+        std::array<std::array<float, 3>, 4> sights{};
+    };
     struct part {
         std::vector<render::gpu_vertex> points;
         std::vector<std::uint32_t> indices; ///< three a triangle
@@ -36,14 +45,13 @@ struct mesh_model {
         /// So a face has a night colour of its own, and a lamp on a night side is a bright first
         /// entry. Not used by a lamp, nor where the view is not lit.
         std::vector<std::array<std::uint8_t, 3>> run;
-        /// How many layers the part's faces lie over others of the model (0: none): each layer
-        /// is drawn `raised_depth` nearer in the depth both painters test, so that a face lying
-        /// a little over another (a window on a hull) is not lost in the depth's rounding far
-        /// away (see `raise_decals`).
+        /// How many layers the part's faces lie over others of the model (0: none, at most
+        /// `most_raised`): each layer is tested `raised_depth` nearer in the depth both painters
+        /// keep, so that a face lying a little over another (a window on a hull) is not lost in
+        /// the depth's rounding far away (see `raise_decals`).
         int raised = 0;
-        /// For a lamp whose glows are drawn one to a lamp (`glow_each_lamp`): the lamp each of
-        /// its triangles belongs to (empty: a glow for each triangle).
-        std::vector<std::uint32_t> lamp_of;
+        /// Where its glows are drawn one to a lamp, its lamps (empty: a glow to each triangle).
+        std::vector<mesh_lamp> lamps;
     };
     std::vector<part> parts;
     std::vector<content::image> textures; ///< RGBA pictures
@@ -51,22 +59,35 @@ struct mesh_model {
     render::glow_look glows{};
 };
 
-/// The depth (as both painters keep it, 0 near to 1 far) a face is drawn nearer by for each layer
-/// it is raised (`mesh_model::part::raised`): 2^-21, eight of the steps a 32-bit depth takes near
-/// its far end, which is a few thousandths of a unit at a thousand units from the eye and a few
-/// hundred units at the farthest the painters draw.
-inline constexpr double raised_depth = 1.0 / 2097152.0;
+/// The depth (as both painters keep it, 0 near to 1 far) a face is tested nearer by for each layer
+/// it is raised (`mesh_model::part::raised`): 2^-23, two of the steps a 32-bit float takes between
+/// a half and one (where every depth past twice the nearest lies), the least that beats its
+/// rounding with room for the GPU's. In units of the world that is about 6e-8 times the square of
+/// the distance from the eye: a hundredth of a unit at 400 units, 54 units at 30,000 and 216 at
+/// 60,000 (the farthest a body is drawn at; one farther is drawn nearer and smaller). A surface
+/// nearer than that in front of a raised face may be drawn behind it; but there the depth cannot
+/// tell surfaces apart by much less anyway (one of its steps is half of it). A GPU whose depth is
+/// 16 bits (`render::gpu_surface::depth_bits`) raises nothing: its steps are 256 times as long.
+inline constexpr double raised_depth = 1.0 / 8388608.0;
+/// The most layers a face is raised.
+inline constexpr int most_raised = 2;
 
-/// Finds the faces of `model` that lie over a face of another part, facing the same way, no more
-/// than `gap` units in front of it (a window or a lamp on a hull) and raises them a layer above
-/// the highest they lie over (at most 4), splitting a part whose faces are raised differently
-/// into a part for each layer. Nothing is moved: only the depth the painters test changes. A
-/// `gap` of 0 or less changes nothing.
-void raise_decals(mesh_model& model, double gap);
+/// Finds the faces of `model` that lie over a face of another part (facing the same way, every
+/// corner in front of that face's plane by more than nothing and no more than `gap` units, and
+/// covering some of it, by more than an edge, as seen along its normal: a window or a lamp on a
+/// hull), and raises each one layer above the highest face it lies over (at most `most_raised`),
+/// splitting a part whose faces are raised differently into a part for each layer; the faces of a
+/// lamp taken as one (`glow_each_lamp`) are raised together, as high as the highest of them, so a
+/// lamp stays whole. Nothing is moved: only the depth the painters test changes. A `gap` of 0 or
+/// less changes nothing. The faces are found through a grid of the model's space, so the pairs
+/// tried grow with the faces near each other, not with the square of all of them; returns how
+/// many pairs were tried.
+std::size_t raise_decals(mesh_model& model, double gap);
 
-/// Has the glows of `model`'s lamps drawn one to a lamp, at its middle and as large as it is,
-/// where it is in sight, in place of one to each of its triangles: a lamp is a set of triangles
-/// that meet at their corners.
+/// Has the glows of `model`'s lamps drawn one to a lamp in place of one to each of its triangles:
+/// a lamp is a set of triangles that meet at their corners, its glow is at the middle of its box
+/// and as large as the box, and it is drawn where a point on the lamp's own faces is in sight.
+/// Run before `raise_decals`.
 void glow_each_lamp(mesh_model& model);
 
 /// A glTF model's meshes as a `mesh_model`, each point times `scale`, its pictures decoded (one

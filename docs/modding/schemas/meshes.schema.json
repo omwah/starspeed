@@ -15,7 +15,7 @@
           "file": {"description": "The plain name of a .glb file in models/.", "type": "string", "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]*\\.glb$", "maxLength": 64},
           "scale": {"description": "What each point is multiplied by to be in the game's units (default 1).", "type": "number", "exclusiveMinimum": 0, "maximum": 1000},
           "radius": {"description": "The model's size in the game's units.", "type": "integer", "minimum": 1, "maximum": 32767},
-          "decal_gap": {"description": "How far in front of another face, in the file's own units (before scale), a face lies over it (a window or a lamp on a hull) and is drawn as on it: such a face is tested a little nearer in the depth, so that a view from afar does not lose it in the depth's rounding. Nothing moves. Default 0: none is.", "type": "number", "minimum": 0, "maximum": 1}
+          "decal_gap": {"description": "How far in front of another face, in the file's own units (before scale), a face lies over it (a window or a lamp on a hull) and is drawn as on it: such a face is raised one layer above the highest face it lies over (at most two), each layer tested two of a 32-bit depth's smallest steps nearer, so that a view from afar does not lose it in the depth's rounding. Nothing moves. Default 0: none is.", "type": "number", "minimum": 0, "maximum": 1}
         }
       }
     },
