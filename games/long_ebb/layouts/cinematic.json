@@ -5,6 +5,7 @@
     {"at": [-50, -490, 26], "radius": 48, "colour": 173},
     {"at": [50, -490, 26], "radius": 48, "colour": 173}
   ],
+  "burn_glow": {"strength": 60, "reach": 70, "most": 12, "each": "lamp"},
   "views": [
     {"id": "bow", "at": [500, 1400, 360], "look_at": [60, 120, -30], "fov": 46},
     {"id": "stern", "at": [-420, -1500, 260], "look_at": [0, -60, 30], "fov": 50,

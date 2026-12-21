@@ -887,6 +887,10 @@ const present::mesh_model* screen::burn_of(int level, int phase, const content::
         return made.mesh.get();
     // (Made again in its place: a painter that drew it before sees that it changed.)
     *made.mesh = screens::drive_burn(glows, level, phase, colours);
+    const auto& look = assets_.scene->setup().burn_glow;
+    made.mesh->glows = look.look;
+    if (look.each_lamp)
+        present::glow_each_lamp(*made.mesh);
     made.colours = std::move(colours);
     return made.mesh.get();
 }

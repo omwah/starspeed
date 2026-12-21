@@ -40,6 +40,7 @@ core::result<cinematic_layout> read(const std::string& text) {
 const char* const everything = R"({
   "muzzle": [-200, 520, -40],
   "glow": [{"at": [-120, -540, -60], "radius": 40, "colour": 87, "throttle": false}],
+  "burn_glow": {"strength": 55, "reach": 80, "most": 14, "each": "lamp"},
   "free": {"allowed": true, "photo_mode": true, "speed": 480, "max_distance": 30000, "solid": false},
   "banner": {"show": false, "seconds": 7, "colour": 14, "outline": 3, "font": "small",
              "margin": 9},
@@ -186,6 +187,7 @@ TEST(cinematic_layout, a_file_with_every_key_is_kept_as_it_was_given) {
     EXPECT_EQ(*got->muzzle, (cinematic_point{-200, 520, -40}));
     ASSERT_EQ(got->glows.size(), 1u);
     EXPECT_EQ(got->glows[0], (cinematic_glow{{-120, -540, -60}, 40, 87, false}));
+    EXPECT_EQ(got->burn_glow, (cinematic_burn_glow{{55, 80, 14}, true}));
     ASSERT_TRUE(got->free);
     EXPECT_EQ(*got->free, (cinematic_free{true, true, 480, 30000, false}));
     ASSERT_EQ(got->views.size(), 7u);
@@ -241,6 +243,25 @@ TEST(cinematic_layout, a_file_with_every_key_is_kept_as_it_was_given) {
     EXPECT_EQ(got->views[6].for_, cinematic_for::craft);
     EXPECT_EQ(got->find("pass"), &got->views[4]);
     EXPECT_EQ(got->find("nothing"), nullptr);
+}
+
+TEST(cinematic_layout, the_burns_glow_is_as_it_always_was_unless_the_file_says) {
+    const auto plain = read(R"({"views": [{"id": "a", "at": [0, 0, 0]}]})");
+    ASSERT_TRUE(plain) << plain.error().message;
+    EXPECT_EQ(plain->burn_glow, screens::cinematic_burn_glow{});
+    EXPECT_EQ(plain->burn_glow.look, render::glow_look{});
+    EXPECT_FALSE(plain->burn_glow.each_lamp);
+    const auto some =
+        read(R"({"burn_glow": {"reach": 50}, "views": [{"id": "a", "at": [0, 0, 0]}]})");
+    ASSERT_TRUE(some) << some.error().message;
+    EXPECT_EQ(some->burn_glow, (screens::cinematic_burn_glow{{100, 50, 0}, false}));
+    EXPECT_NE(refusal(R"({"burn_glow": {"each": "part"}, "views": [{"id": "a", "at": [0, 0, 0]}]})")
+                  .find("burn_glow: 'each' must be one of"),
+              std::string::npos);
+    EXPECT_NE(refusal(R"({"burn_glow": {"size": 3}, "views": [{"id": "a", "at": [0, 0, 0]}]})")
+                  .find("burn_glow: there is nothing called 'size'"),
+              std::string::npos);
+    EXPECT_NE(refusal(R"({"burn_glow": [], "views": [{"id": "a", "at": [0, 0, 0]}]})"), "");
 }
 
 TEST(cinematic_layout, the_views_keep_the_order_of_the_file_and_two_reads_are_equal) {
@@ -727,6 +748,9 @@ TEST(cinematic_layout, the_schema_names_exactly_the_keys_the_reader_knows) {
     EXPECT_EQ(s.at("properties").at("banner").at("additionalProperties"), false);
     EXPECT_EQ(keys_of(s.at("properties").at("glow").at("items").at("properties")),
               written(example.at("glow")[0]));
+    EXPECT_EQ(keys_of(s.at("properties").at("burn_glow").at("properties")),
+              written(example.at("burn_glow")));
+    EXPECT_EQ(s.at("properties").at("burn_glow").at("additionalProperties"), false);
     // (The views and their motions and shots: the union of what the views give.)
     std::set<std::string> view_keys, motion_keys, auto_keys;
     for (const auto& v : example.at("views")) {
@@ -813,6 +837,9 @@ TEST(cinematic_layout, the_schemas_limits_are_the_readers) {
          at({"$defs", "motion", "properties", "replace_beyond"})},
         {at({"glow", "0", "radius"}), at({"properties", "glow", "items", "properties", "radius"})},
         {at({"glow", "0", "colour"}), at({"properties", "glow", "items", "properties", "colour"})},
+        {at({"burn_glow", "strength"}), at({"properties", "burn_glow", "properties", "strength"})},
+        {at({"burn_glow", "reach"}), at({"properties", "burn_glow", "properties", "reach"})},
+        {at({"burn_glow", "most"}), at({"properties", "burn_glow", "properties", "most"})},
         {at({"banner", "seconds"}), at({"properties", "banner", "properties", "seconds"})},
         {at({"banner", "colour"}), at({"properties", "banner", "properties", "colour"})},
         {at({"banner", "outline"}), at({"properties", "banner", "properties", "outline"})},

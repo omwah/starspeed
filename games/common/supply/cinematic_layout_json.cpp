@@ -330,6 +330,24 @@ public:
         return true;
     }
 
+    /// Reads `burn_glow`: how the lamps of the drive's burn glow.
+    bool burn_glow(const json& from, cinematic_layout& l) {
+        const auto at = from.find("burn_glow");
+        if (at == from.end())
+            return true;
+        auto& b = l.burn_glow;
+        static constexpr std::array<std::string_view, 2> each{"triangle", "lamp"};
+        int which = b.each_lamp ? 1 : 0;
+        if (!in_.keys(*at, {"strength", "reach", "most", "each"}, "burn_glow") ||
+            !in_.number(*at, "strength", 0, 100, b.look.strength, "burn_glow") ||
+            !in_.number(*at, "reach", 10, 400, b.look.reach, "burn_glow") ||
+            !in_.number(*at, "most", 0, 1000, b.look.most, "burn_glow") ||
+            !choice(*at, "each", std::span<const std::string_view>(each), which, "burn_glow"))
+            return false;
+        b.each_lamp = which == 1;
+        return true;
+    }
+
     /// Reads `banner`: how the views' names are flashed.
     bool banner(const json& from, cinematic_layout& l) {
         const auto at = from.find("banner");
@@ -394,7 +412,7 @@ core::result<screens::cinematic_layout> read_cinematic_layout(std::string_view t
     record_reader r(file);
     auto& in = r.in();
     cinematic_layout l;
-    const bool ok = in.keys(doc, {"muzzle", "glow", "free", "banner", "views"}, "") &&
+    const bool ok = in.keys(doc, {"muzzle", "glow", "burn_glow", "free", "banner", "views"}, "") &&
                     [&] {
                         cinematic_point muzzle;
                         if (!r.point(doc, "muzzle", muzzle, ""))
@@ -403,7 +421,8 @@ core::result<screens::cinematic_layout> read_cinematic_layout(std::string_view t
                             l.muzzle = muzzle;
                         return true;
                     }() &&
-                    r.glows(doc, l) && r.free_camera(doc, l) && r.banner(doc, l) && r.views(doc, l);
+                    r.glows(doc, l) && r.burn_glow(doc, l) && r.free_camera(doc, l) &&
+                    r.banner(doc, l) && r.views(doc, l);
     if (!ok)
         return std::unexpected(in.error());
     if (l.views.empty() && !(l.free && l.free->allowed))

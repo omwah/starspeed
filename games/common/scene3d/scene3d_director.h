@@ -210,6 +210,8 @@ struct director_setup {
     std::string blast_cue;
     /// The glows of the player's ship (`layouts/cinematic.json`), drawn on a body that glows.
     std::vector<screens::cinematic_glow> glows;
+    /// How the lamps of their burn glow (`layouts/cinematic.json`'s `burn_glow`).
+    screens::cinematic_burn_glow burn_glow;
     /// The space the scene's words and pictures are placed in (the set's, or the cockpit
     /// layout's), for a script to measure them by (`s.space`).
     core::layout_space space{};

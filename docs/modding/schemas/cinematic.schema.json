@@ -25,6 +25,17 @@
         }
       }
     },
+    "burn_glow": {
+      "description": "How the glows of the lamps of the drive's burn (the white-hot throat and the band out of the bell, in a 3D scene) are drawn: the same keys as a list of meshes' lamp_glow (strength, reach, most, each). Left out: as they always were.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "strength": {"type": "integer", "minimum": 0, "maximum": 100},
+        "reach": {"type": "integer", "minimum": 10, "maximum": 400},
+        "most": {"type": "integer", "minimum": 0, "maximum": 1000},
+        "each": {"enum": ["triangle", "lamp"]}
+      }
+    },
     "free": {
       "description": "The free camera, which the pilot moves with the thrusters and is not tied to the ship. Left out: there is none.",
       "type": "object",

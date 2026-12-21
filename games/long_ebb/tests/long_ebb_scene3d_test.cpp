@@ -12,7 +12,9 @@
 #include "formats/modern/gltf_read.h"
 #include "games/common/present/mesh_painter.h"
 #include "games/common/scene3d/scene3d_screen.h"
+#include "games/common/screens/drive_burn.h"
 #include "games/common/script/lua_mod_loader.h"
+#include "games/common/supply/cinematic_layout_json.h"
 #include "games/common/supply/mesh_content.h"
 #include "games/long_ebb/tests/long_ebb_pilot.h"
 #include "games/long_ebb/tests/long_ebb_play.h"
@@ -460,9 +462,45 @@ TEST(long_ebb_scene3d, the_drives_burn_is_hidden_by_the_hull_ahead_of_it_and_see
     EXPECT_GT(pixels_differing(pictures[2], pictures[3]), 2000u) << "the burn is seen from behind";
 }
 
+TEST(long_ebb_scene3d, the_drives_burn_glows_once_a_nozzle_about_its_middle) {
+    // The burn's lamps glow one to a lamp (layouts/cinematic.json's burn_glow): its white-hot
+    // throat is one lamp for each glow, whose middle is the glow's point on the nozzle's axis, so
+    // its glow is about the middle of the nozzle from whichever side it is seen (a glow to each of
+    // its triangles in sight gathered toward the side that faced the eye, off the nozzle).
+    const auto layout = games::supply::read_cinematic_layout(text_of("layouts/cinematic.json"),
+                                                             "layouts/cinematic.json");
+    ASSERT_TRUE(layout) << layout.error().message;
+    ASSERT_EQ(layout->glows.size(), 3u);
+    EXPECT_TRUE(layout->burn_glow.each_lamp);
+    for (const int level : {20, 100})
+        for (int phase = 0; phase < games::screens::drive_burn_phases; ++phase) {
+            auto burn = games::screens::drive_burn(layout->glows, level, phase, {});
+            games::present::glow_each_lamp(burn);
+            // (Six parts to a flame, the throat first.)
+            ASSERT_EQ(burn.parts.size(), layout->glows.size() * 6);
+            for (std::size_t g = 0; g < layout->glows.size(); ++g) {
+                const auto& throat = burn.parts[g * 6];
+                ASSERT_TRUE(throat.lamp);
+                ASSERT_EQ(throat.lamp_of.size(), throat.indices.size() / 3);
+                EXPECT_TRUE(std::ranges::all_of(throat.lamp_of, [](auto l) { return l == 0; }))
+                    << "one lamp a throat";
+                float lo_x = 1e9f, hi_x = -1e9f, lo_y = 1e9f, hi_y = -1e9f;
+                for (const auto& p : throat.points) {
+                    lo_x = std::min(lo_x, p.x), hi_x = std::max(hi_x, p.x);
+                    lo_y = std::min(lo_y, p.y), hi_y = std::max(hi_y, p.y);
+                }
+                // (The ship's x across and z up are the model's x and y.)
+                const auto& at = layout->glows[g].at;
+                EXPECT_NEAR((lo_x + hi_x) / 2, at.x, 0.5) << "glow " << g;
+                EXPECT_NEAR((lo_y + hi_y) / 2, at.z, 0.5) << "glow " << g;
+            }
+        }
+}
+
 TEST(long_ebb_scene3d, the_lamps_glow_softly_and_the_same_in_every_list_of_meshes) {
     // One look for every lamp of the game: tools/lamp_glow.json, which the tools write into every
-    // list of meshes; softer than the full glow, one to a lamp, and held near the lamp.
+    // list of meshes, and the burn's in layouts/cinematic.json; softer than the full glow, one to a
+    // lamp, and held near the lamp.
     const auto look = json_of("tools/lamp_glow.json");
     const render::glow_look expected{look.at("strength").get<int>(), look.at("reach").get<int>(),
                                      look.at("most").get<int>()};
@@ -478,6 +516,11 @@ TEST(long_ebb_scene3d, the_lamps_glow_softly_and_the_same_in_every_list_of_meshe
         EXPECT_EQ(list->lamp_glow.look, expected) << file;
         EXPECT_TRUE(list->lamp_glow.each_lamp) << file;
     }
+    const auto layout = games::supply::read_cinematic_layout(text_of("layouts/cinematic.json"),
+                                                             "layouts/cinematic.json");
+    ASSERT_TRUE(layout) << layout.error().message;
+    EXPECT_EQ(layout->burn_glow.look, expected);
+    EXPECT_TRUE(layout->burn_glow.each_lamp);
 }
 
 TEST(long_ebb_scene3d, the_arks_windows_lie_over_her_hull_and_are_raised_over_it) {

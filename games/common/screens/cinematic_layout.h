@@ -4,6 +4,8 @@
 // records are what the file says, kept as it was read (places in the ship's units, angles in whole
 // degrees, times in the units the file gives them). Nothing here moves a camera or draws.
 
+#include "render/gpu_surface.h"
+
 #include <array>
 #include <cstddef>
 #include <optional>
@@ -141,6 +143,16 @@ struct cinematic_glow {
     friend constexpr bool operator==(const cinematic_glow&, const cinematic_glow&) = default;
 };
 
+/// How the lamps of the drive's burn (`drive_burn`, in the 3D scenes) glow: how strongly and how
+/// far (`look`), and whether one glow is drawn to each lamp at its middle (`each_lamp`) in place
+/// of one to each triangle. The default is the glow as it always was.
+struct cinematic_burn_glow {
+    render::glow_look look{};
+    bool each_lamp = false;
+    friend constexpr bool operator==(const cinematic_burn_glow&,
+                                     const cinematic_burn_glow&) = default;
+};
+
 /// The free camera: moved by the pilot's thrusters, not tied to the ship.
 struct cinematic_free {
     bool allowed = false;
@@ -157,6 +169,7 @@ struct cinematic_layout {
 
     std::optional<cinematic_point> muzzle; ///< where the ship's lance beam starts
     std::vector<cinematic_glow> glows;     ///< the ship's glows
+    cinematic_burn_glow burn_glow;         ///< how the lamps of their burn glow
     std::optional<cinematic_free> free;    ///< none: no free camera
     cinematic_banner banner;               ///< the view-name banner
     std::vector<cinematic_view> views;

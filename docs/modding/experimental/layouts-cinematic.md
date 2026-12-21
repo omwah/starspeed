@@ -94,6 +94,7 @@ new `id` and change `at`.
 {
   "muzzle": [-200, 520, -40],
   "glow": [{"at": [-120, -540, -60], "radius": 40, "colour": 87}],
+  "burn_glow": {"strength": 60, "reach": 70, "most": 12, "each": "lamp"},
   "free": {"allowed": true, "photo_mode": true, "speed": 240, "max_distance": 48000, "solid": true},
   "views": [
     {"id": "bow", "at": [720, 1104, 360], "look_at": [0, 96, 24], "fov": 50},
@@ -121,6 +122,7 @@ new `id` and change `at`.
 | `views` | the list of views, at most 16 (see below). The file must give at least one, or allow the free camera | none |
 | `muzzle` | where the ship's lance beam starts, `[x, y, z]`: a beam seen from outside leaves the lance, not the ship's centre | the ship's centre |
 | `glow` | up to 8 points of the ship its drive burns from (the throats of its bells): `at` `[x, y, z]`, `radius` (1 to 2000 units: the flame's width there), `colour` (palette entry, 0 to 255), `throttle` (true, the default: as strong as the throttle; false: always whole). A 3D scene draws them as flames (see `b:glow` in [3D scenes](scenes-3d.md)) | none |
+| `burn_glow` | how the glows of the burn's lamps (its white-hot throat and the band out of the bell) are drawn in a 3D scene: `strength`, `reach`, `most` and `each`, as a list of meshes' `lamp_glow` gives them for its models (see [the meshes](ship-content.md#models-as-meshes-modelssetjson)). With `"each": "lamp"` the throat glows once, about the middle of the nozzle, where its middle is in sight | as they always were: a glow at each triangle of the throat and the band in sight |
 | `free` | the free camera, see below | none: no free camera |
 | `banner` | how the view's name is flashed when the view comes up, see below | shown, 5 seconds |
 

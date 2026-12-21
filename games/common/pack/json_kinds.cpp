@@ -120,7 +120,8 @@ const written_kind written[] = {
      "space shape cockpit view centre bar:object fuel_required fuel_onboard clear_colour:integer "
      "marks below stars:objects information plain:object steps:object eye:object mode map"},
     {"cinematic layout", "the views from outside", "cinematic.schema.json",
-     "layouts/cinematic.json", false, "", "", "muzzle glow:objects free banner views"},
+     "layouts/cinematic.json", false, "", "",
+     "muzzle glow:objects burn_glow:object free banner views"},
     {"cockpit layout", "a cockpit's layout", "cockpit_layout.schema.json",
      "layouts/cockpit.json layouts/cockpits/*.json", false, "", "",
      "space:array shape window:object star_field stars:integer streak eye:object windows "

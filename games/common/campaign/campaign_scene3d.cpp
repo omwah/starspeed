@@ -395,8 +395,10 @@ std::unique_ptr<ui::screen> campaign::make_scene3d(std::shared_ptr<scene3d::scen
         setup.effects = std::make_shared<const combat::fight_effects>(data().fight_effects);
         if (const auto* blast = data().cues.by_number(9))
             setup.blast_cue = blast->name;
-        if (const auto& views = content_->cinematic_layout())
+        if (const auto& views = content_->cinematic_layout()) {
             setup.glows = views->glows;
+            setup.burn_glow = views->burn_glow;
+        }
     }
     setup.log = static_cast<bool>(scene3d_log_);
     // The words and choice boxes: the pack's, each font they and the set's name one of the game's.

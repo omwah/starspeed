@@ -44,7 +44,8 @@ afresh (`settle`), and it always builds all ten in the same order (the tug last)
   `long_ebb_scene3d.the_arks_windows_lie_over_her_hull_and_are_raised_over_it` holds her to it.
 - **Lamps' glows:** every list the tools write (`models/ships.json`, `models/fleet.*.json`, `models/bodies.json`)
   gives the same `lamp_glow`, read from `tools/lamp_glow.json`: one glow to each lamp, at 60 per cent of the full
-  glow's strength and 70 per cent of its reach, at most 12 pixels past the lamp. To make the lights stronger or softer, change that file, run
+  glow's strength and 70 per cent of its reach, at most 12 pixels past the lamp (the drive's burn takes the same from
+  `burn_glow` in `layouts/cinematic.json`). To make the lights stronger or softer, change that file, run
   `python3 tools/fight_tables.py`, write `models/bodies.json` again (`python3 tools/bodies3d.py .`, or its `set_list`
   alone) and `python3 tools/models_ledger.py`.
 - **Size limit:** under 2,000 triangles; the largest (the hammer, the one capital ship) has 1,884 and the hornet
