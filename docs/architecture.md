@@ -98,7 +98,13 @@ replay, a walk and the state's hash are the same with pictures between the ticks
 replay, a walk, a shot, the golden and hash tests) and a window with smooth motion off (`[video] interpolation = false`)
 draw every picture at its tick (`sub_tick` 65536, `sim::at_tick`); only a window with it on, the default, gives a part,
 and only a screen that says it moves between the ticks (`ui::screen::moves_between_ticks`) is drawn at the display's rate
-for it. Tests drive the clock by hand.
+for it. With smooth motion on and vsync working, the time a pass reads is the refresh its picture is expected to be shown
+at (`sim::refresh_grid`, engine/sim/refresh_grid.h: the refreshes found from the times the presents that waited for one
+came back, followed by an eighth of each present's distance from them, locked once they come within a tenth of a refresh
+on average; a picture is expected at the refresh after the one nearest the pass's wake), not the moment the pass woke,
+so that what moves goes on by the time between the refreshes it is shown at and not by the scheduler's lateness. Only the
+moment the ticks are run changes (up to a refresh and a half earlier); what they do does not. Without a locked grid
+the wake is taken, as before. Tests drive the clock by hand.
 
 What moves between the ticks is a pack game's fight (the wide world): a steady render clock counts the fight's frames at
 their average rate a frame behind the newest (`render_clock`), the screen keeps the bodies' places of the last frames

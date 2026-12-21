@@ -43,6 +43,7 @@
 #include "settings/settings_file.h"
 #include "sim/display_clock.h"
 #include "sim/frame_pacing.h"
+#include "sim/refresh_grid.h"
 #include "sim/simulation.h"
 #include "vfs/vfs.h"
 
@@ -1431,6 +1432,11 @@ int launch(int argc, char** argv) {
     bool first_pass = true;
     bool was_visible = true;
     sim::display_pacing pacing{(*plat)->vsync_working(), (*plat)->refresh_interval_ns()};
+    // The display's refreshes, as the presents that waited for them tell (see
+    // `sim/refresh_grid.h`): with smooth motion on and vsync working, a pass runs the simulation to
+    // the refresh its picture is expected at, not to the time it woke.
+    sim::refresh_grid refreshes;
+    refreshes.set_period(sim::refresh_or_usual(pacing));
     const auto wait_for = [&now_ns](std::uint64_t until) {
         // (Slept to a millisecond before the time, and the rest yielded away: a sleep may overrun.)
         constexpr std::uint64_t yielded = 1'000'000;
@@ -1445,6 +1451,16 @@ int launch(int argc, char** argv) {
     // far between the last two. Taken from the clock's reading in this pass, just before the
     // picture.)
     const auto sub_tick = [&clock] { return clock.sub_tick(); };
+    // (A present, timed: one that waited for a refresh with vsync working tells the grid when it
+    // came back.)
+    const auto presented = [&](auto&& present) {
+        const auto began = now_ns();
+        auto r = present();
+        const auto ended = now_ns();
+        if (pacing.vsync && sim::present_waited(began, ended, refreshes.period()))
+            refreshes.presented(ended);
+        return r;
+    };
     while (running) {
         pending.clear();
         if (!(*plat)->poll(pending))
@@ -1472,11 +1488,14 @@ int launch(int argc, char** argv) {
         (*plat)->set_mouse_captured(session.captures_mouse());
 
         const auto now = std::chrono::steady_clock::now();
-        // (The time the simulation was advanced to, on the pacing's clock.)
-        const auto advanced_to = ns_of(now);
-        const int ticks_run = clock.pass(advanced_to);
         // (The setting is taken at once, as it is changed on the Display page.)
         clock.set_between_ticks(preferences->values().video.interpolation);
+        // (The time the simulation was advanced to, on the pacing's clock: the refresh the picture
+        // is expected at, where it is known and smooth motion is on, else the time the pass woke.
+        // A time before the last pass's runs nothing, so the clock never goes back.)
+        const auto advanced_to =
+            sim::drawn_time(refreshes, clock.between_ticks() && pacing.vsync, ns_of(now));
+        const int ticks_run = clock.pass(advanced_to);
         if (gpu && !gpu_loss_told && gpu->lost()) {
             gpu_loss_told = true;
             std::fprintf(stderr, "graphics: the GPU was lost; drawing with the software painter\n");
@@ -1507,6 +1526,11 @@ int launch(int argc, char** argv) {
         pacing.vsync = (*plat)->vsync_working();
         if (pass.window_changed)
             pacing.refresh_ns = (*plat)->refresh_interval_ns();
+        // (The refreshes are found again after vsync is turned off, the window changes or is seen
+        // again, and while it cannot be seen.)
+        if (!pacing.vsync || pass.window_changed || !pass.visible)
+            refreshes.reset();
+        refreshes.set_period(sim::refresh_or_usual(pacing));
         const bool draws = sim::pass_draws(pass);
 
         if (draws && (metering || tick_stats)) {
@@ -1526,12 +1550,12 @@ int launch(int argc, char** argv) {
                 const auto frame = session.draw_frame(sub_tick());
                 after_drawing = std::chrono::steady_clock::now();
                 picture_width = frame.picture ? frame.picture->width : frame.width;
-                r = (*plat)->present_frame(frame);
+                r = presented([&] { return (*plat)->present_frame(frame); });
             } else {
                 const auto& frame = session.draw(sub_tick());
                 after_drawing = std::chrono::steady_clock::now();
                 picture_width = frame.width;
-                r = (*plat)->present(frame);
+                r = presented([&] { return (*plat)->present(frame); });
             }
             if (!r) {
                 core::stages_end();
@@ -1575,8 +1599,14 @@ int launch(int argc, char** argv) {
         } else if (draws) {
             last_drawn = now;
             last_drawn_ns = now_ns();
-            auto r = on_gpu_executor ? (*plat)->present_frame(session.draw_frame(sub_tick()))
-                                     : (*plat)->present(session.draw(sub_tick()));
+            core::result<void> r;
+            if (on_gpu_executor) {
+                const auto frame = session.draw_frame(sub_tick());
+                r = presented([&] { return (*plat)->present_frame(frame); });
+            } else {
+                const auto& frame = session.draw(sub_tick());
+                r = presented([&] { return (*plat)->present(frame); });
+            }
             if (!r) {
                 std::fprintf(stderr, "%s\n", r.error().message.c_str());
                 return 1;

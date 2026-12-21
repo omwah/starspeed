@@ -59,7 +59,13 @@ few per cent of one processor core.
 fight's world moves once a frame of 4 or 5 ticks; a display shows 60, 144 or 30 pictures a second. On, a pass of the loop
 reads the clock just before it draws, runs the ticks due, and draws the picture the part of the next tick gone by (the
 fraction is never fed back into the game, which runs whole ticks only: a recording, a replay and a walk are the same with it
-and without). In a pack game's fight (the wide world) what is drawn then moves evenly with the time between two pictures,
+and without). With vsync working, the time a pass runs the game to and draws is the refresh its picture is expected to be
+shown at, not the moment the pass woke: the refreshes are found from the presents that waited for them (SDL tells no
+time of presentation), and once they are known (after some 16 presents that came back within a tenth of a refresh of
+them, on average) what moves goes on by the time between the refreshes it is shown at, however late the loop woke
+(about 1.7 ms of varying lateness on a real desktop, a tenth of the motion between two pictures). Until they are known,
+with vsync off, with smooth motion off, or where the presents do not wait, the time the pass woke is taken, as before.
+Only when the ticks are run changes (up to a refresh and a half sooner than the wake, never more), not what they do. In a pack game's fight (the wide world) what is drawn then moves evenly with the time between two pictures,
 not by whole ticks or frames: the bodies (ships, craft, shots, missiles, the bodies of the scenery that move) are drawn part
 of the way between where they stood at two frames on a steady clock about one frame and a tick behind the fight, to a
 256th of a unit (not to the whole unit) where they are meshes, and each turned as it is turned there (a turning ship
