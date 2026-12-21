@@ -26,7 +26,7 @@ json write_save(const entt::registry& registry, const component_serializers& ser
 
     json doc;
     doc["format"] = "starspeed-save";
-    doc["version"] = save_format_version;
+    doc["version"] = header.version;
     doc["game"] = header.game;
     doc["tick"] = header.tick;
     json mods = json::array();
@@ -72,6 +72,7 @@ core::result<save_header> read_save(const json& doc, const component_serializers
     save_header header;
     header.game = doc.value("game", "");
     header.tick = doc.value("tick", std::uint64_t{0});
+    header.version = version;
     if (doc.contains("mods") && doc["mods"].is_array()) {
         for (const auto& m : doc["mods"])
             header.mods.push_back({m.value("id", ""), m.value("version", "")});

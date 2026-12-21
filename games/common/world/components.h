@@ -1,6 +1,7 @@
 #pragma once
 
 #include "content/cluster.h"
+#include "games/common/world/text_variables.h"
 
 #include <array>
 #include <cstdint>
@@ -49,9 +50,12 @@ struct location {
 };
 
 /// Named integer values the game and mods keep about the world: standing with each
-/// species, flags, counters. Attached to the player entity.
+/// species, flags, counters. Attached to the player entity. A name may hold text instead
+/// (`texts`; see text_variables.h): a name holds one or the other, and where code that writes
+/// numbers alone has put a number beside a text, the number is what the name holds.
 struct variables {
     std::map<std::string, std::int64_t> values;
+    text_map texts;
     std::int64_t get(const std::string& name, std::int64_t fallback = 0) const {
         auto it = values.find(name);
         return it == values.end() ? fallback : it->second;

@@ -211,6 +211,12 @@ nlohmann::json campaign::save_document() {
     header.game = build_id_;
     header.tick = ticks_;
     header.mods = player_mods_;
+    // (A game whose variables hold text is written in the version that added them; every other
+    // is written as it always was.)
+    for (const auto [entity, held] : world_.view<const variables>().each())
+        for (const auto& [name, text] : held.texts)
+            if (!held.values.contains(name))
+                header.version = save::save_format_version;
     auto doc = save::write_save(world_, serializers_, header);
     doc["cluster"] = current_cluster_;
     // A game with a description of its own (items, systems, speakers, ship, subsystems) says what

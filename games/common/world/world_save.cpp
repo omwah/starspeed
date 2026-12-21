@@ -217,12 +217,33 @@ save::component_serializers world_serializers(layout_source layout) {
         [](const json& j, const entity_index& idx) {
             return location{idx.entity_at(j.at("system").get<std::int64_t>())};
         });
+    // The variables: a whole number or a text by name (a game without text writes what it always
+    // did). A text is read as one a script may set: UTF-8, within the ceilings of one and of all.
     s.add<variables>(
-        "variables", [](const variables& v, const entity_index&) { return json(v.values); },
+        "variables",
+        [](const variables& v, const entity_index&) {
+            json out(v.values);
+            for (const auto& [name, text] : v.texts)
+                if (!v.values.contains(name))
+                    out[name] = text;
+            return out;
+        },
         [](const json& j, const entity_index&) {
+            if (!j.is_object())
+                throw std::runtime_error("the variables must be an object of names");
             variables v;
-            for (const auto& [k, val] : j.items())
-                v.values[k] = val.get<std::int64_t>();
+            for (const auto& [k, val] : j.items()) {
+                if (val.is_string()) {
+                    if (const auto why = set_text(v.values, v.texts, k, val.get<std::string>());
+                        !why.empty())
+                        throw std::runtime_error("'" + k.substr(0, 64) + "': " + why);
+                } else if (val.is_number_integer()) {
+                    v.values[k] = val.get<std::int64_t>();
+                } else {
+                    throw std::runtime_error("'" + k.substr(0, 64) +
+                                             "' must be a whole number or a text");
+                }
+            }
             return v;
         });
     s.add<player_tag>(

@@ -275,6 +275,12 @@ std::map<std::string, std::int64_t>* campaign::mod_variables() {
                                             : &world_.get<variables>(*players.begin()).values;
 }
 
+text_map* campaign::mod_texts() {
+    const auto players = world_.view<player_tag, variables>();
+    return players.begin() == players.end() ? nullptr
+                                            : &world_.get<variables>(*players.begin()).texts;
+}
+
 std::optional<campaign::socket_look> campaign::look_at_socket(std::string_view bay,
                                                               int index) const {
     if (!has_subsystem(subsystem_names::ship))

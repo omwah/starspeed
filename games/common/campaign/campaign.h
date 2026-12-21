@@ -620,6 +620,8 @@ public:
     }
     /// The world's named integers, for a mod to read and write (null: no game is being played).
     std::map<std::string, std::int64_t>* mod_variables();
+    /// The world's variables that hold text, beside them (null: no game is being played).
+    text_map* mod_texts();
     /// What a socket of the declared ship holds, for a script: the fitted item's id (empty: none),
     /// whether it works and whether a hit knocked it out. Nothing without such a socket.
     struct socket_look {

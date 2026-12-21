@@ -482,13 +482,43 @@ void lua_mod_loader::give_functions(lua_mod& mod, const std::shared_ptr<lua_page
             luaL_error(l, "'%s' is now '%s'", text, now->c_str());
         return name;
     };
-    mod.define("vars.get", [variables, name_of](lua_State* l) {
+    // The variables that hold text, beside the numbers (null where the program gives none: then
+    // no variable holds text, and none can be set to one).
+    const auto texts = [this]() -> text_map* {
+        return sources_.texts ? sources_.texts() : nullptr;
+    };
+    const auto text_in = [texts](const hooks::variable_map& values,
+                                 const std::string& name) -> const std::string* {
+        const auto* const held = texts();
+        return held ? text_of(values, *held, name) : nullptr;
+    };
+    // Sets a number, the text the name held going.
+    const auto number_to = [texts](hooks::variable_map& values, const std::string& name,
+                                   std::int64_t value) {
+        if (auto* const held = texts())
+            set_number(values, *held, name, value);
+        else
+            values[name] = value;
+    };
+    mod.define("vars.get", [variables, text_in, name_of](lua_State* l) {
         const std::string name(name_of(l));
         const auto& values = variables(l);
+        if (const auto* const text = text_in(values, name)) {
+            lua_pushlstring(l, text->data(), text->size());
+            return 1;
+        }
         const auto it = values.find(name);
         lua_pushinteger(l, it == values.end() ? 0 : it->second);
         return 1;
     });
+    // A variable a call adds to holds a number: one that holds text is refused, as it stands.
+    const auto adding_to = [variables, text_in](lua_State* l, const std::string& name,
+                                                const char* call) -> std::int64_t& {
+        auto& values = variables(l);
+        if (text_in(values, name))
+            luaL_error(l, "ss.%s: '%s' holds text, and text is not added to", call, name.c_str());
+        return values[name];
+    };
     // Read-only views of the declared ship and the hold. A socket is named by its bay and its place
     // in the bay from 1: `ss.ship.socket("engine", 1)`; it answers a table of `part` (an item's id,
     // or nil), `working` and `hit`, or nil if there is no such socket.
@@ -566,16 +596,16 @@ void lua_mod_loader::give_functions(lua_mod& mod, const std::shared_ptr<lua_page
         lua_pushinteger(l, *count);
         return 1;
     });
-    mod.define("vars.set", [id = mod.id(), variables, name_of](lua_State* l) {
+    mod.define("vars.set", [id = mod.id(), variables, number_to, name_of](lua_State* l) {
         const std::string name = own_variable(l, id, name_of(l));
         const lua_Integer value = luaL_checkinteger(l, 2);
-        variables(l)[name] = value;
+        number_to(variables(l), name, value);
         return 0;
     });
-    mod.define("vars.add", [id = mod.id(), variables, name_of](lua_State* l) {
+    mod.define("vars.add", [id = mod.id(), adding_to, name_of](lua_State* l) {
         const std::string name = own_variable(l, id, name_of(l));
         const lua_Integer amount = luaL_checkinteger(l, 2);
-        auto& value = variables(l)[name];
+        auto& value = adding_to(l, name, "vars.add");
         // (As Lua adds: around the ends.)
         value = static_cast<std::int64_t>(static_cast<std::uint64_t>(value) +
                                           static_cast<std::uint64_t>(amount));
@@ -596,16 +626,39 @@ void lua_mod_loader::give_functions(lua_mod& mod, const std::shared_ptr<lua_page
             luaL_error(l, "ss.%s: a variable's name has 1 to 200 letters", call);
         return std::string(name);
     };
-    mod.define("vars.set_any", [variables, any_name](lua_State* l) {
+    // What set_any and add_any take as a whole number: a Lua number with no fraction (a string is
+    // text, never read as a number).
+    const auto whole_number = [](lua_State* l, int arg, const char* expected) -> lua_Integer {
+        if (lua_type(l, arg) != LUA_TNUMBER)
+            luaL_typeerror(l, arg, expected);
+        int whole = 0;
+        const lua_Integer value = lua_tointegerx(l, arg, &whole);
+        if (!whole)
+            luaL_argerror(l, arg, "number has no integer representation");
+        return value;
+    };
+    mod.define("vars.set_any", [variables, texts, number_to, any_name, whole_number](lua_State* l) {
         const std::string name = any_name(l, "vars.set_any");
-        const lua_Integer value = luaL_checkinteger(l, 2);
-        variables(l)[name] = value;
+        if (lua_type(l, 2) == LUA_TSTRING) {
+            auto& values = variables(l);
+            auto* const held = texts();
+            if (!held)
+                luaL_error(l, "ss.vars.set_any: this game keeps no text in its variables");
+            std::size_t size = 0;
+            const char* const text = lua_tolstring(l, 2, &size);
+            if (const auto why = set_text(values, *held, name, std::string(text, size));
+                !why.empty())
+                luaL_error(l, "ss.vars.set_any: '%s': %s", name.c_str(), why.c_str());
+            return 0;
+        }
+        const lua_Integer value = whole_number(l, 2, "number or string");
+        number_to(variables(l), name, value);
         return 0;
     });
-    mod.define("vars.add_any", [variables, any_name](lua_State* l) {
+    mod.define("vars.add_any", [adding_to, any_name, whole_number](lua_State* l) {
         const std::string name = any_name(l, "vars.add_any");
-        const lua_Integer amount = luaL_checkinteger(l, 2);
-        auto& value = variables(l)[name];
+        const lua_Integer amount = whole_number(l, 2, "number");
+        auto& value = adding_to(l, name, "vars.add_any");
         value = static_cast<std::int64_t>(static_cast<std::uint64_t>(value) +
                                           static_cast<std::uint64_t>(amount));
         lua_pushinteger(l, value);

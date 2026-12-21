@@ -79,14 +79,20 @@ struct mod_record {
     std::string version;
 };
 
+/// The version of the saved game's form a game writes unless it holds what version 3 added: 2.
+constexpr int save_format_plain = 2;
+/// The newest version of the saved game's form, the highest this build reads. Version 3 is
+/// written only by a game whose variables hold text; a build that reads up to 2 refuses it,
+/// naming the version, rather than misreading it. Every other saved game is still version 2.
+constexpr int save_format_version = 3;
+
 /// Everything in a save besides the entities.
 struct save_header {
     std::string game; ///< build id, e.g. "lightspeed-1990"
     std::uint64_t tick = 0;
     std::vector<mod_record> mods;
+    int version = save_format_plain; ///< the version written, and the one read
 };
-
-constexpr int save_format_version = 2;
 
 /// Writes the world as a JSON document: every entity with the components that have a registered
 /// serializer, plus the contents of `unknown_components` written back as they were read.

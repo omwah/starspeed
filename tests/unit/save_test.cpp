@@ -1,6 +1,10 @@
+#include "games/common/world/text_variables.h"
 #include "games/common/world/world_save.h"
 
 #include <gtest/gtest.h>
+#include <map>
+#include <stdexcept>
+#include <string>
 #include <vector>
 
 using namespace starspeed;
@@ -166,4 +170,203 @@ TEST(save, reports_which_component_is_damaged) {
     ASSERT_FALSE(result);
     EXPECT_NE(result.error().message.find("system_deposits"), std::string::npos);
     EXPECT_NE(result.error().message.find("entity 1"), std::string::npos);
+}
+
+// ------------------------------------------------------------------------- variables of text
+
+namespace {
+
+/// The world of `sample_cluster` with a player whose variables are `numbers` and `texts`, saved.
+save::json saved_with(const std::map<std::string, std::int64_t>& numbers, const text_map& texts) {
+    entt::registry r;
+    const auto systems = spawn_cluster(r, sample_cluster());
+    const auto player = ensure_player(r, systems[0]);
+    r.get<variables>(player).values = numbers;
+    r.get<variables>(player).texts = texts;
+    return save::write_save(r, world_serializers(), {});
+}
+
+/// The player's variables in `doc`, read back: or the error.
+core::result<variables> read_variables(const save::json& doc) {
+    entt::registry r;
+    const auto read = save::read_save(doc, world_serializers(), r);
+    if (!read)
+        return std::unexpected(read.error());
+    const auto players = r.view<player_tag, variables>();
+    return r.get<variables>(*players.begin());
+}
+
+/// Where the player's variables are in a saved document of `saved_with`.
+save::json& variables_in(save::json& doc) {
+    for (auto& entity : doc["entities"])
+        if (entity.contains("player_tag"))
+            return entity["variables"];
+    throw std::logic_error("no player");
+}
+
+} // namespace
+
+TEST(save, keeps_a_variables_text_beside_the_numbers_and_reads_it_back) {
+    const text_map texts{{"story.rival", "Corvane"},
+                         {"story.empty", ""},
+                         {"story.cafe", "caf\xC3\xA9 \xF0\x9F\x98\x80"},
+                         {"story.quote", "\"\\\n\t\x01"}};
+    auto doc = saved_with({{"gold", 12}}, texts);
+    EXPECT_EQ(variables_in(doc)["story.rival"], "Corvane");
+    EXPECT_EQ(variables_in(doc)["gold"], 12);
+    const auto text = save::to_text(doc);
+    const auto parsed = save::parse_text(text);
+    ASSERT_TRUE(parsed);
+    const auto back = read_variables(*parsed);
+    ASSERT_TRUE(back) << back.error().message;
+    EXPECT_EQ(back->texts, texts);
+    EXPECT_EQ(back->values, (std::map<std::string, std::int64_t>{{"gold", 12}}));
+    // (Saved again, the same text.)
+    entt::registry r;
+    ASSERT_TRUE(save::read_save(*parsed, world_serializers(), r));
+    EXPECT_EQ(save::to_text(save::write_save(r, world_serializers(), {})), text);
+}
+
+TEST(save, writes_a_variables_number_where_code_left_a_number_beside_its_text) {
+    // (Code that writes numbers alone may put a number on a name that held text: the number is
+    // what the name holds, and what is saved.)
+    auto doc = saved_with({{"story.rival", 3}}, {{"story.rival", "Corvane"}});
+    EXPECT_EQ(variables_in(doc)["story.rival"], 3);
+    const auto back = read_variables(doc);
+    ASSERT_TRUE(back);
+    EXPECT_TRUE(back->texts.empty());
+}
+
+TEST(save, a_game_without_text_writes_its_variables_as_before) {
+    const auto doc = saved_with({{"gold", 12}, {"species.2.met", 1}}, {});
+    EXPECT_EQ(doc["version"], 2);
+    // (The variables are an object of numbers alone, as every saved game had them.)
+    auto copy = doc;
+    EXPECT_EQ(variables_in(copy), (save::json{{"gold", 12}, {"species.2.met", 1}}));
+}
+
+TEST(save, refuses_a_saved_variable_that_is_neither_a_whole_number_nor_utf8_text) {
+    const auto refused = [](const save::json& value) {
+        auto doc = saved_with({}, {});
+        variables_in(doc)["story.x"] = value;
+        const auto back = read_variables(doc);
+        return back ? std::string() : back.error().message;
+    };
+    for (const auto& bad : {save::json(2.5), save::json(true), save::json(nullptr),
+                            save::json::array({1}), save::json{{"a", 1}}}) {
+        const auto why = refused(bad);
+        EXPECT_NE(why.find("'story.x' must be a whole number or a text"), std::string::npos)
+            << bad.dump() << ": " << why;
+        EXPECT_NE(why.find("component 'variables'"), std::string::npos) << why;
+    }
+    EXPECT_EQ(refused(save::json(std::string(4000, 'a'))), "");
+    EXPECT_NE(refused(save::json(std::string(4001, 'a'))).find("at most 4000 letters"),
+              std::string::npos);
+    // (Text that is not UTF-8 cannot come out of the parser of a saved game's text: a document
+    // made in hand, as a damaged reader might, is refused by the variables.)
+    EXPECT_NE(refused(save::json(std::string("a\xFF"))).find("must be UTF-8"), std::string::npos);
+    EXPECT_NE(refused(save::json(std::string("\xED\xA0\x80"))).find("must be UTF-8"),
+              std::string::npos);
+    EXPECT_FALSE(save::parse_text(R"({"format":"starspeed-save","x":")"
+                                  "\xFF"
+                                  R"("})"));
+    EXPECT_FALSE(save::parse_text(R"({"format":"starspeed-save","x":"\ud800"})"));
+    // The variables must be an object.
+    auto doc = saved_with({}, {});
+    variables_in(doc) = save::json::array();
+    EXPECT_FALSE(read_variables(doc));
+}
+
+TEST(save, refuses_more_variables_of_text_than_the_ceilings_allow) {
+    auto doc = saved_with({}, {});
+    auto& held = variables_in(doc);
+    for (std::size_t i = 0; i < text_ceilings::count; ++i)
+        held["t" + std::to_string(i)] = "";
+    ASSERT_TRUE(read_variables(doc));
+    held["one more"] = "";
+    const auto many = read_variables(doc);
+    ASSERT_FALSE(many);
+    EXPECT_NE(many.error().message.find("4096 variables of text at the most"), std::string::npos)
+        << many.error().message;
+    held = save::json::object();
+    // (4000 letters of four bytes: 16000 bytes each, 65 of them under 1 MiB, 66 past it.)
+    std::string wide;
+    for (int i = 0; i < 4000; ++i)
+        wide += "\xF0\x9F\x98\x80";
+    for (int i = 0; i < 65; ++i)
+        held["w" + std::to_string(i)] = wide;
+    ASSERT_TRUE(read_variables(doc));
+    held["w65"] = wide;
+    const auto big = read_variables(doc);
+    ASSERT_FALSE(big);
+    EXPECT_NE(big.error().message.find("1 MiB at the most"), std::string::npos)
+        << big.error().message;
+}
+
+TEST(save, refuses_a_huge_or_deeply_nested_saved_text_without_running_out) {
+    // A text of a megabyte of one variable, and objects nested past the ceiling inside the
+    // variables: each refused, naming why, without a crash.
+    auto doc = saved_with({}, {});
+    variables_in(doc)["huge"] = std::string(4u << 20, 'a');
+    const auto huge = read_variables(*save::parse_text(save::to_text(doc)));
+    ASSERT_FALSE(huge);
+    EXPECT_NE(huge.error().message.find("at most 4000 letters"), std::string::npos);
+    std::string deep = save::to_text(saved_with({}, {}));
+    const auto at = deep.find("\"variables\": {");
+    ASSERT_NE(at, std::string::npos);
+    std::string nest;
+    for (int i = 0; i < 100000; ++i)
+        nest += "{\"a\":";
+    deep.insert(at + std::string("\"variables\": {").size(),
+                "\"n\": " + nest + "1" + std::string(100000, '}') + ",");
+    const auto nested = save::parse_text(deep);
+    ASSERT_FALSE(nested);
+    EXPECT_NE(nested.error().message.find("technical ceiling"), std::string::npos);
+}
+
+TEST(save, takes_random_damage_to_the_variables_without_a_crash) {
+    // A few thousand saved games whose variables are made of random values of every kind: each is
+    // read or refused, and what is read holds only whole numbers and UTF-8 within the ceilings.
+    std::uint64_t seed = 0x9E3779B97F4A7C15ull;
+    const auto next = [&] {
+        seed ^= seed << 13, seed ^= seed >> 7, seed ^= seed << 17;
+        return seed;
+    };
+    for (int round = 0; round < 3000; ++round) {
+        auto doc = saved_with({}, {});
+        auto& held = variables_in(doc);
+        for (int k = static_cast<int>(next() % 6); k > 0; --k) {
+            std::string name = "v" + std::to_string(next() % 8);
+            switch (next() % 6) {
+            case 0:
+                held[name] = static_cast<std::int64_t>(next());
+                break;
+            case 1:
+                held[name] = static_cast<double>(next() % 1000) / 7.0;
+                break;
+            case 2: {
+                std::string bytes(next() % 24, '\0');
+                for (auto& b : bytes)
+                    b = static_cast<char>(next());
+                held[name] = bytes;
+                break;
+            }
+            case 3:
+                held[name] = std::string(next() % 20000, 'z');
+                break;
+            case 4:
+                held[name] = save::json::array({"x"});
+                break;
+            default:
+                held[name] = nullptr;
+            }
+        }
+        const auto back = read_variables(doc);
+        if (!back)
+            continue;
+        for (const auto& [name, text] : back->texts) {
+            EXPECT_TRUE(core::utf8_text(text));
+            EXPECT_LE(text.size(), text_ceilings::bytes);
+        }
+    }
 }

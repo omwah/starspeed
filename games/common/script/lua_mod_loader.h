@@ -3,10 +3,10 @@
 /// the game's functions in its `starspeed` table:
 ///
 /// - `ss.vars.get(name)`, `ss.vars.set(name, value)`, `ss.vars.add(name, amount)`: the world's
-/// named integers. Any may
-///   be read; a mod writes only its own, `mod.<id>.<name>` (a name without that beginning is given
-///   it); the game's own script writes any by its whole name with `ss.vars.set_any(name, value)`
-///   and `ss.vars.add_any(name, amount)` (experimental);
+///   named integers (and texts). Any may be read; a mod writes only its own, `mod.<id>.<name>` (a
+///   name without that beginning is given it), as numbers; the game's own script writes any by its
+///   whole name, a number or a text, with `ss.vars.set_any(name, value)` and
+///   `ss.vars.add_any(name, amount)` (experimental);
 /// - `ss.scene3d(name, opts, fn)` and `ss.play_scene3d(name, args, opts)`: 3D scenes
 ///   (lua_scene3d.h);
 /// - `ss.room(name, opts, fn)` and `ss.room_open(name, args)`: rooms (lua_room.h);
@@ -59,6 +59,7 @@
 #include "games/common/hooks/room_scripts.h"
 #include "games/common/hooks/scene3d_scripts.h"
 #include "games/common/hooks/script_requests.h"
+#include "games/common/world/text_variables.h"
 #include "script/lua_runtime.h"
 
 #include <filesystem>
@@ -85,6 +86,8 @@ struct lua_sources {
     std::function<std::unique_ptr<hooks::mod_host>(ext::context&)> make_host;
     /// The world's named integers, at the time of a call (null: no game is being played).
     std::function<hooks::variable_map*()> variables;
+    /// The world's variables that hold text, beside them (null: no game is being played).
+    std::function<text_map*()> texts;
     /// What a socket of the declared ship holds (`ss.ship.socket`): the id of the item fitted
     /// (empty: none), whether it works and whether a hit knocked it out. Nothing if there is no
     /// such socket or no declared ship.

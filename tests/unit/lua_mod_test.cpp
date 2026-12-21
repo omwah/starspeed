@@ -132,6 +132,7 @@ protected:
             return std::make_unique<listening_host>(c, actions_);
         };
         sources.variables = [this] { return playing_ ? &vars_ : nullptr; };
+        sources.texts = [this] { return playing_ ? &texts_ : nullptr; };
         sources.hold_count = [this](std::string_view item) -> std::optional<long long> {
             const auto it = hold_.find(std::string(item));
             return playing_ && it != hold_.end() ? std::optional<long long>(it->second)
@@ -180,6 +181,7 @@ protected:
     hooks::game_data data_;
     starspeed::games::ui::action_registry actions_;
     hooks::variable_map vars_;
+    starspeed::games::text_map texts_;
     std::map<std::string, long long> hold_; ///< what `ss.hold.count` sees, by item id
     bool playing_ = true;
     std::set<std::string, std::less<>> models_{"ships:1"}; ///< what `ss.has_model` finds
@@ -3442,24 +3444,30 @@ TEST_F(lua_mods, let_the_games_own_script_alone_write_any_variable) {
     EXPECT_NE(log_[0].find("is for the game's own script"), std::string::npos) << log_[0];
 }
 
-TEST_F(lua_mods, keep_the_games_variables_whole_numbers_words_going_in_the_store) {
-    // A variable is a whole number: text and a fraction are refused, and the variable is left as it
-    // was; the store keeps the words (as experimental/README.md says).
+TEST_F(lua_mods, let_the_games_own_script_keep_text_in_a_variable_and_numbers_as_numbers) {
+    // set_any takes a whole number or a text: a string is text, whatever it looks like ("12" is
+    // the text "12"); a fraction, a boolean or a table is refused, and the variable is left as it
+    // was. A name holds one or the other: setting the one takes the other away.
     file("pack", "main.lua", R"(
         local ss = starspeed
         ss.on("game_loaded", function()
             ss.vars.set_any("story.rival", 4)
-            print(pcall(ss.vars.set_any, "story.rival", "Corvane"))
-            print(pcall(ss.vars.set_any, "story.rival", 2.5))
-            print(pcall(ss.vars.set, "own", "words"))
-            print(pcall(ss.vars.set_any, "story.rival", "2.5"))
+            ss.vars.set_any("story.rival", "Corvane")
+            print("rival", ss.vars.get("story.rival"), math.type(ss.vars.get("story.rival")))
             ss.vars.set_any("story.n1", "12")
-            ss.vars.set_any("story.n2", " 0x1F ")
-            ss.vars.set_any("story.n3", "2.0")
-            ss.vars.set_any("story.n4", 3.0)
-            print(pcall(ss.vars.set_any, "story.rival", true))
-            ss.store.rival_name = "Corvane"
-            print(ss.store.rival_name)
+            print("n1", type(ss.vars.get("story.n1")))
+            ss.vars.set_any("story.n2", 3.0)
+            ss.vars.set_any("story.cafe", "caf\u{E9}")
+            ss.vars.set_any("story.empty", "")
+            print(pcall(ss.vars.set_any, "story.n2", 2.5))
+            print(pcall(ss.vars.set_any, "story.n2", true))
+            print(pcall(ss.vars.set_any, "story.n2", {}))
+            print(pcall(ss.vars.add_any, "story.rival", 1))
+            print(pcall(ss.vars.add_any, "story.n2", "1"))
+            ss.vars.set_any("story.was_text", "x")
+            ss.vars.set_any("story.was_text", 7)
+            print("was_text", ss.vars.add_any("story.was_text", 1))
+            print("unset", ss.vars.get("story.none"))
         end))");
     auto pack = found("pack");
     pack.own_script = true;
@@ -3469,18 +3477,118 @@ TEST_F(lua_mods, keep_the_games_variables_whole_numbers_words_going_in_the_store
     std::string said;
     for (const auto& line : log_)
         said += line + "\n";
-    EXPECT_EQ(vars_.at("story.rival"), 4);
-    // (What Lua takes as a whole number is taken, a numeric string's number included.)
-    EXPECT_EQ(vars_.at("story.n1"), 12);
-    EXPECT_EQ(vars_.at("story.n2"), 31);
-    EXPECT_EQ(vars_.at("story.n3"), 2);
-    EXPECT_EQ(vars_.at("story.n4"), 3);
-    EXPECT_NE(said.find("number expected, got boolean"), std::string::npos) << said;
-    EXPECT_FALSE(vars_.contains("mod.pack.own"));
-    EXPECT_NE(said.find("bad argument #2 to '?' (number expected, got string)"), std::string::npos)
-        << said;
+    EXPECT_EQ(texts_.at("story.rival"), "Corvane");
+    EXPECT_FALSE(vars_.contains("story.rival"));
+    EXPECT_EQ(texts_.at("story.n1"), "12");
+    EXPECT_FALSE(vars_.contains("story.n1"));
+    EXPECT_EQ(vars_.at("story.n2"), 3);
+    EXPECT_EQ(texts_.at("story.cafe"), "caf\xC3\xA9");
+    EXPECT_EQ(texts_.at("story.empty"), "");
+    EXPECT_EQ(vars_.at("story.was_text"), 8);
+    EXPECT_FALSE(texts_.contains("story.was_text"));
+    EXPECT_NE(said.find("rival\tCorvane\tnil"), std::string::npos) << said;
+    EXPECT_NE(said.find("n1\tstring"), std::string::npos) << said;
     EXPECT_NE(said.find("number has no integer representation"), std::string::npos) << said;
-    EXPECT_NE(said.find("Corvane"), std::string::npos) << said;
+    EXPECT_NE(said.find("number or string expected, got boolean"), std::string::npos) << said;
+    EXPECT_NE(said.find("number or string expected, got table"), std::string::npos) << said;
+    EXPECT_NE(said.find("'story.rival' holds text, and text is not added to"), std::string::npos)
+        << said;
+    EXPECT_NE(said.find("number expected, got string"), std::string::npos) << said;
+    EXPECT_NE(said.find("unset\t0"), std::string::npos) << said;
+}
+
+TEST_F(lua_mods, refuse_a_variables_text_past_its_ceilings_or_not_utf8) {
+    // A text is UTF-8 of 4000 letters and 16000 bytes at the most; 4096 variables hold text at
+    // once, of 1 MiB all together. What is refused leaves the variable as it was.
+    file("pack", "main.lua", R"(
+        local ss = starspeed
+        ss.on("game_loaded", function()
+            ss.vars.set_any("story.long", string.rep("a", 4000))
+            print("long", pcall(ss.vars.set_any, "story.long", string.rep("a", 4001)))
+            print("wide", pcall(ss.vars.set_any, "story.wide", string.rep("\u{1F600}", 4000)))
+            print("bad", pcall(ss.vars.set_any, "story.bad", "a\xFFb"))
+            print("half", pcall(ss.vars.set_any, "story.half", "\xE2\x82"))
+            print("surrogate", pcall(ss.vars.set_any, "story.s", "\xED\xA0\x80"))
+            -- (two are held: 4094 more make 4096)
+            for i = 1, 4094 do ss.vars.set_any("story.many." .. i, "") end
+            print("count", pcall(ss.vars.set_any, "story.one_more", "x"))
+            ss.vars.set_any("story.many.1", "now set again")
+        end))");
+    auto pack = found("pack");
+    pack.own_script = true;
+    pack.manifest.experimental = true;
+    ASSERT_TRUE(load({pack}));
+    publish(hooks::game_loaded{});
+    std::string said;
+    for (const auto& line : log_)
+        said += line + "\n";
+    EXPECT_EQ(texts_.at("story.long").size(), 4000u);
+    EXPECT_EQ(texts_.at("story.wide").size(), 16000u);
+    EXPECT_EQ(texts_.size(), 4096u);
+    EXPECT_EQ(texts_.at("story.many.1"), "now set again");
+    EXPECT_FALSE(texts_.contains("story.bad") || texts_.contains("story.half") ||
+                 texts_.contains("story.s") || texts_.contains("story.one_more"));
+    EXPECT_NE(said.find("long\tfalse\t"), std::string::npos) << said;
+    EXPECT_NE(said.find("is at most 4000 letters and 16000 bytes"), std::string::npos) << said;
+    EXPECT_NE(said.find("wide\ttrue"), std::string::npos) << said;
+    EXPECT_NE(said.find("bad\tfalse"), std::string::npos) << said;
+    EXPECT_NE(said.find("half\tfalse"), std::string::npos) << said;
+    EXPECT_NE(said.find("surrogate\tfalse"), std::string::npos) << said;
+    EXPECT_NE(said.find("must be UTF-8"), std::string::npos) << said;
+    EXPECT_NE(said.find("4096 variables of text at the most"), std::string::npos) << said;
+}
+
+TEST_F(lua_mods, refuse_more_than_a_mib_of_text_in_the_variables_all_together) {
+    file("pack", "main.lua", R"(
+        local ss = starspeed
+        ss.on("game_loaded", function()
+            local full = string.rep("\u{1F600}", 4000)
+            for i = 1, 65 do ss.vars.set_any("story.t" .. i, full) end
+            print("over", pcall(ss.vars.set_any, "story.t66", full))
+            print("same", pcall(ss.vars.set_any, "story.t1", full))
+        end))");
+    auto pack = found("pack");
+    pack.own_script = true;
+    pack.manifest.experimental = true;
+    ASSERT_TRUE(load({pack}));
+    publish(hooks::game_loaded{});
+    std::string said;
+    for (const auto& line : log_)
+        said += line + "\n";
+    // (65 of 16000 bytes is 1040000, under 1048576; one more is past it, and one set again in
+    // place of itself is not.)
+    EXPECT_EQ(texts_.size(), 65u);
+    EXPECT_NE(said.find("over\tfalse"), std::string::npos) << said;
+    EXPECT_NE(said.find("1 MiB at the most, all together"), std::string::npos) << said;
+    EXPECT_NE(said.find("same\ttrue"), std::string::npos) << said;
+}
+
+TEST_F(lua_mods, keep_a_mods_own_variables_numbers_as_vars_set_always_took_them) {
+    // vars.set and vars.add are settled: a number, or a string Lua reads as one; text a mod keeps
+    // in its store. vars.set takes away a text the game's own script left on the name.
+    file("pack", "main.lua", R"(
+        local ss = starspeed
+        ss.on("game_loaded", function()
+            ss.vars.set("n1", "12")
+            print(pcall(ss.vars.set, "own", "words"))
+            ss.vars.set_any("mod.pack.was", "text")
+            print(pcall(ss.vars.add, "was", 1))
+            ss.vars.set("was", 2)
+        end))");
+    auto pack = found("pack");
+    pack.own_script = true;
+    pack.manifest.experimental = true;
+    ASSERT_TRUE(load({pack}));
+    publish(hooks::game_loaded{});
+    std::string said;
+    for (const auto& line : log_)
+        said += line + "\n";
+    EXPECT_EQ(vars_.at("mod.pack.n1"), 12);
+    EXPECT_FALSE(vars_.contains("mod.pack.own") || texts_.contains("mod.pack.own"));
+    EXPECT_NE(said.find("number expected, got string"), std::string::npos) << said;
+    EXPECT_NE(said.find("'mod.pack.was' holds text"), std::string::npos) << said;
+    EXPECT_EQ(vars_.at("mod.pack.was"), 2);
+    EXPECT_FALSE(texts_.contains("mod.pack.was"));
 }
 
 // The examples that change a rule or the ships, as a player would copy them.

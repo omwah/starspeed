@@ -183,6 +183,7 @@ core::result<void> game_host::load_modules(std::span<const builtin_module> table
                                              *actions_, data_, data_read_);
     };
     sources.variables = [this] { return campaign_ ? campaign_->mod_variables() : nullptr; };
+    sources.texts = [this] { return campaign_ ? campaign_->mod_texts() : nullptr; };
     sources.ship_socket = [this](std::string_view bay,
                                  int index) -> std::optional<script::lua_sources::socket_view> {
         if (!campaign_)
