@@ -751,3 +751,136 @@ TEST(mesh_painter, a_triangle_on_a_pixel_grid_keeps_its_top_and_left_edges_by_ro
         EXPECT_EQ(count, 49);
     }
 }
+
+// ------------------------------------------------------------------------------- faces over faces
+
+namespace {
+
+/// A hull (a square of side 2 * `hull` facing +z, blue), a window on it (a black square of side
+/// 2 * `window`, `out` in front of it) and a lamp on the window (yellow, of side `window`, `out`
+/// in front of the window), each a part.
+present::mesh_model hull_with_window(float hull, float window, float out) {
+    present::mesh_model m;
+    const auto plate = [](float half, float z, std::array<float, 4> colour) {
+        return test::solid({{-half, -half, z}, {half, -half, z}, {half, half, z}, {-half, half, z}},
+                           {0, 1, 2, 0, 2, 3}, colour);
+    };
+    m.parts.push_back(plate(hull, 0, {0, 0, 1, 1}));
+    m.parts.push_back(plate(window, out, {0, 0, 0, 1}));
+    m.parts.push_back(plate(window / 2, 2 * out, {1, 1, 0, 1}));
+    m.parts.back().lamp = true;
+    return m;
+}
+
+/// The pixels of `canvas` of the colour `rgb`.
+int pixels_of(const rgba_canvas& canvas, std::array<std::uint8_t, 3> rgb) {
+    int n = 0;
+    for (int y = 0; y < canvas.height; ++y)
+        for (int x = 0; x < canvas.width; ++x) {
+            const auto p = canvas.at(x, y);
+            n += p[3] != 0 && p[0] == rgb[0] && p[1] == rgb[1] && p[2] == rgb[2] ? 1 : 0;
+        }
+    return n;
+}
+
+} // namespace
+
+TEST(mesh_painter, raise_decals_lifts_each_face_a_layer_above_the_faces_it_lies_just_over) {
+    auto model = hull_with_window(10, 4, 0.01f);
+    // A face far in front of the hull, and one facing the other way just behind it: neither lies
+    // over it.
+    model.parts.push_back(
+        test::solid({{-2, -2, 5}, {2, -2, 5}, {2, 2, 5}}, {0, 1, 2}, {1, 0, 0, 1}));
+    model.parts.push_back(
+        test::solid({{-2, -2, -0.01f}, {2, 2, -0.01f}, {2, -2, -0.01f}}, {0, 1, 2}, {0, 1, 0, 1}));
+    auto unchanged = model;
+    present::raise_decals(unchanged, 0);
+    for (const auto& part : unchanged.parts)
+        EXPECT_EQ(part.raised, 0) << "a gap of 0 raises nothing";
+    present::raise_decals(model, 0.05);
+    ASSERT_EQ(model.parts.size(), 5u);
+    EXPECT_EQ(model.parts[0].raised, 0); // the hull
+    EXPECT_EQ(model.parts[1].raised, 1); // the window, on the hull
+    EXPECT_EQ(model.parts[2].raised, 2); // the lamp, on the window
+    EXPECT_TRUE(model.parts[2].lamp);
+    EXPECT_EQ(model.parts[3].raised, 0); // too far in front
+    EXPECT_EQ(model.parts[4].raised, 0); // facing away
+    // Nothing moves.
+    EXPECT_EQ(model.parts[1].points[0].z, 0.01f);
+}
+
+TEST(mesh_painter, raise_decals_splits_a_part_whose_faces_lie_on_different_layers) {
+    present::mesh_model model;
+    model.parts.push_back(test::solid({{-10, -10, 0}, {10, -10, 0}, {10, 10, 0}, {-10, 10, 0}},
+                                      {0, 1, 2, 0, 2, 3}, {0, 0, 1, 1}));
+    // One part: a square on the hull and a square well away from it, side by side.
+    model.parts.push_back(test::solid({{-2, -2, 0.01f},
+                                       {2, -2, 0.01f},
+                                       {2, 2, 0.01f},
+                                       {-2, 2, 0.01f},
+                                       {20, 20, 0},
+                                       {24, 20, 0},
+                                       {24, 24, 0},
+                                       {20, 24, 0}},
+                                      {0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7}, {1, 0, 0, 1}));
+    present::raise_decals(model, 0.05);
+    ASSERT_EQ(model.parts.size(), 3u);
+    EXPECT_EQ(model.parts[1].raised, 0);
+    EXPECT_EQ(model.parts[2].raised, 1);
+    for (const std::size_t p : {1u, 2u}) {
+        EXPECT_EQ(model.parts[p].indices.size(), 6u);
+        EXPECT_EQ(model.parts[p].points.size(), 4u) << "each keeps only its own points";
+        EXPECT_EQ(model.parts[p].colour, (std::array<float, 4>{1, 0, 0, 1}));
+    }
+    EXPECT_EQ(model.parts[2].points[0].z, 0.01f);
+}
+
+TEST(mesh_painter, a_raised_window_far_off_is_drawn_whole_where_the_depth_cannot_tell_it_apart) {
+    // A window a unit in front of a hull, 30,000 units off: a 32-bit depth there steps by tens of
+    // units, so unraised the hull shows through it in places; raised, none of it does.
+    const auto view = test::straight_view(160, 100);
+    auto flat = hull_with_window(3000, 1500, 1);
+    flat.parts.pop_back();
+    auto raised = flat;
+    present::raise_decals(raised, 2);
+    ASSERT_EQ(raised.parts[1].raised, 1);
+    rgba_canvas plain(160, 100, 1), raised_view(160, 100, 1), alone(160, 100, 1);
+    paint(plain, flat, view, 0, 30000, 0);
+    paint(raised_view, raised, view, 0, 30000, 0);
+    // (The window's whole size: the window alone.)
+    present::mesh_model window;
+    window.parts.push_back(flat.parts[1]);
+    paint(alone, window, view, 0, 30000, 0);
+    const int whole = pixels_of(alone, {0, 0, 0});
+    ASSERT_GT(whole, 100);
+    EXPECT_LT(pixels_of(plain, {0, 0, 0}), whole) << "unraised, the hull shows through";
+    EXPECT_EQ(pixels_of(raised_view, {0, 0, 0}), whole);
+    EXPECT_EQ(pixels_of(raised_view, {0, 0, 0}) + pixels_of(raised_view, {0, 0, 255}),
+              pixels_of(plain, {0, 0, 0}) + pixels_of(plain, {0, 0, 255}));
+}
+
+TEST(mesh_painter, the_gpu_draws_a_raised_part_nearer_by_the_same_depth_as_software) {
+    const auto view = test::straight_view(64, 40);
+    auto model = hull_with_window(10, 4, 0.01f);
+    present::raise_decals(model, 0.05);
+    const auto gpu = std::make_shared<recording_gpu>();
+    const present::mesh_model* shown = &model;
+    auto painter = present::make_gpu_painter(test::computed_trig(), always(shown), gpu);
+    rgba_canvas canvas(64, 40, 1);
+    painter->begin(view, canvas.target());
+    painter->draw(test::object_at(0, 300, 0, test::identity_q15()));
+    painter->end();
+    ASSERT_EQ(gpu->last_draws.size(), 3u);
+    const auto& hull = gpu->last_draws[0].clip;
+    for (std::size_t p = 0; p < 3; ++p)
+        for (std::size_t c = 0; c < 4; ++c) {
+            const auto& clip = gpu->last_draws[p].clip;
+            const double raise = static_cast<double>(p) * present::raised_depth;
+            EXPECT_EQ(clip[c * 4 + 0], hull[c * 4 + 0]);
+            EXPECT_EQ(clip[c * 4 + 1], hull[c * 4 + 1]);
+            EXPECT_EQ(clip[c * 4 + 3], hull[c * 4 + 3]);
+            EXPECT_EQ(clip[c * 4 + 2],
+                      static_cast<float>(hull[c * 4 + 2] - raise * hull[c * 4 + 3]))
+                << "part " << p << ", column " << c;
+        }
+}

@@ -302,11 +302,14 @@ void paint_flat(const mesh_model& model, const mesh_placement& place, const pain
                 poly = kept;
             }
             std::array<screen_point, 4> corners{};
+            // (A raised part is tested nearer by its layers: see `raised_depth`.)
+            const double raise = part.raised * raised_depth;
             for (std::size_t n = 0; n < sides; ++n) {
                 const auto where = place.on_picture(poly[n]);
                 const double z = where[2];
                 corners[n] = {where[0], where[1],
-                              (z - near_depth) * far_depth / ((far_depth - near_depth) * z)};
+                              (z - near_depth) * far_depth / ((far_depth - near_depth) * z) -
+                                  raise};
             }
             for (std::size_t n = 2; n < sides; ++n)
                 fill_triangle(corners[0], corners[n - 1], corners[n], colour, target, cut, depth);
@@ -678,6 +681,14 @@ public:
                     ? kept->textures[static_cast<std::size_t>(part.texture)]
                     : -1;
             d.clip = place.clip;
+            if (part.raised != 0) {
+                // (Its depth, clip z over w, taken `raised_depth` nearer a layer: z less w times
+                // that.)
+                const double raise = part.raised * raised_depth;
+                for (std::size_t c = 0; c < 4; ++c)
+                    d.clip[c * 4 + 2] =
+                        static_cast<float>(d.clip[c * 4 + 2] - raise * d.clip[c * 4 + 3]);
+            }
             d.light = part.lamp ? std::array<float, 4>{0, 0, 0, 1} : light;
             d.colour = part.colour;
             if (lit && !part.lamp && !part.run.empty()) {
@@ -1101,6 +1112,176 @@ mesh_model make_mesh_model(const formats::gltf_model& model, float scale) {
         out.parts.push_back(std::move(part));
     }
     return out;
+}
+
+namespace {
+
+using vec3 = std::array<double, 3>;
+
+double dot3(const vec3& a, const vec3& b) {
+    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+}
+
+/// A triangle of a model, for `raise_decals`: its part, its corners, the way it faces (of length
+/// 1) and the box about it.
+struct model_face {
+    std::size_t part = 0, first = 0; ///< the part, and its first index there
+    std::array<vec3, 3> p{};
+    vec3 n{};
+    vec3 lo{}, hi{};
+};
+
+/// Whether `q`, taken in the plane of `f`, is inside `f` (not on an edge).
+bool inside_face(const vec3& q, const model_face& f) {
+    std::array<double, 3> sides{};
+    for (std::size_t k = 0; k < 3; ++k) {
+        const auto& a = f.p[k];
+        const auto& b = f.p[(k + 1) % 3];
+        sides[k] = dot3(
+            cross({b[0] - a[0], b[1] - a[1], b[2] - a[2]}, {q[0] - a[0], q[1] - a[1], q[2] - a[2]}),
+            f.n);
+    }
+    return (sides[0] > 0 && sides[1] > 0 && sides[2] > 0) ||
+           (sides[0] < 0 && sides[1] < 0 && sides[2] < 0);
+}
+
+/// Whether `over` lies over `under`: facing the same way, all its corners in front of `under`'s
+/// plane by more than nothing and no more than `gap`, and a point of it in front of `under`.
+bool lies_over(const model_face& over, const model_face& under, double gap) {
+    for (std::size_t k = 0; k < 3; ++k)
+        if (over.hi[k] < under.lo[k] - gap || over.lo[k] > under.hi[k] + gap)
+            return false;
+    if (dot3(over.n, under.n) < 0.9999)
+        return false;
+    const double plane = dot3(under.n, under.p[0]);
+    for (const auto& c : over.p) {
+        const double off = dot3(under.n, c) - plane;
+        if (!(off > 0) || off > gap)
+            return false;
+    }
+    // (Points spread inside it.)
+    for (int u = 1; u < 8; ++u)
+        for (int v = 1; u + v < 8; ++v) {
+            const double a = u / 8.0, b = v / 8.0;
+            vec3 q{};
+            for (std::size_t k = 0; k < 3; ++k)
+                q[k] = over.p[0][k] + (over.p[1][k] - over.p[0][k]) * a +
+                       (over.p[2][k] - over.p[0][k]) * b;
+            if (inside_face(q, under))
+                return true;
+        }
+    return false;
+}
+
+} // namespace
+
+void raise_decals(mesh_model& model, double gap) {
+    if (!(gap > 0))
+        return;
+    std::vector<model_face> faces;
+    for (std::size_t pi = 0; pi < model.parts.size(); ++pi) {
+        const auto& part = model.parts[pi];
+        if (!well_formed(part))
+            continue;
+        for (std::size_t t = 0; t + 2 < part.indices.size(); t += 3) {
+            model_face f;
+            f.part = pi, f.first = t;
+            for (std::size_t n = 0; n < 3; ++n) {
+                const auto& v = part.points[part.indices[t + n]];
+                f.p[n] = {v.x, v.y, v.z};
+            }
+            f.n = cross({f.p[1][0] - f.p[0][0], f.p[1][1] - f.p[0][1], f.p[1][2] - f.p[0][2]},
+                        {f.p[2][0] - f.p[0][0], f.p[2][1] - f.p[0][1], f.p[2][2] - f.p[0][2]});
+            const double length = std::sqrt(dot3(f.n, f.n));
+            if (!(length > 0))
+                continue;
+            for (auto& c : f.n)
+                c /= length;
+            for (std::size_t k = 0; k < 3; ++k) {
+                f.lo[k] = std::min({f.p[0][k], f.p[1][k], f.p[2][k]});
+                f.hi[k] = std::max({f.p[0][k], f.p[1][k], f.p[2][k]});
+            }
+            faces.push_back(f);
+        }
+    }
+    // The faces each lies over, then its layer: one above the highest of those (at most 4).
+    // (Only faces whose boxes meet across are tried, each pair once: the faces in order of the
+    // left of their boxes, each against those after it that begin before it ends.)
+    std::vector<std::vector<std::size_t>> under(faces.size());
+    std::vector<std::size_t> by_left(faces.size());
+    for (std::size_t i = 0; i < faces.size(); ++i)
+        by_left[i] = i;
+    std::ranges::sort(
+        by_left, [&](std::size_t a, std::size_t b) { return faces[a].lo[0] < faces[b].lo[0]; });
+    for (std::size_t n = 0; n < by_left.size(); ++n) {
+        const std::size_t i = by_left[n];
+        for (std::size_t m = n + 1; m < by_left.size(); ++m) {
+            const std::size_t j = by_left[m];
+            if (faces[j].lo[0] > faces[i].hi[0] + gap)
+                break;
+            if (faces[i].part == faces[j].part)
+                continue;
+            if (lies_over(faces[i], faces[j], gap))
+                under[i].push_back(j);
+            if (lies_over(faces[j], faces[i], gap))
+                under[j].push_back(i);
+        }
+    }
+    constexpr int most_layers = 4;
+    std::vector<int> layer(faces.size(), 0);
+    for (int round = 0; round < most_layers; ++round) {
+        bool changed = false;
+        for (std::size_t i = 0; i < faces.size(); ++i)
+            for (const std::size_t j : under[i])
+                if (layer[j] + 1 > layer[i] && layer[i] < most_layers) {
+                    layer[i] = std::min(most_layers, layer[j] + 1);
+                    changed = true;
+                }
+        if (!changed)
+            break;
+    }
+    // Each part split into a part for each of its faces' layers, in the parts' order.
+    std::map<std::pair<std::size_t, std::size_t>, int> layer_of; // (part, first index)
+    for (std::size_t i = 0; i < faces.size(); ++i)
+        if (layer[i] > 0)
+            layer_of[{faces[i].part, faces[i].first}] = layer[i];
+    if (layer_of.empty())
+        return;
+    std::vector<mesh_model::part> parts;
+    for (std::size_t pi = 0; pi < model.parts.size(); ++pi) {
+        auto& part = model.parts[pi];
+        std::map<int, std::vector<std::size_t>> by_layer; // the first index of each triangle
+        for (std::size_t t = 0; t + 2 < part.indices.size(); t += 3) {
+            const auto at = layer_of.find({pi, t});
+            by_layer[at == layer_of.end() ? 0 : at->second].push_back(t);
+        }
+        if (by_layer.size() <= 1 && (by_layer.empty() || by_layer.begin()->first == 0)) {
+            parts.push_back(std::move(part));
+            continue;
+        }
+        for (const auto& [raised, firsts] : by_layer) {
+            mesh_model::part made;
+            made.colour = part.colour;
+            made.texture = part.texture;
+            made.lamp = part.lamp;
+            made.glow = part.glow;
+            made.run = part.run;
+            made.raised = raised;
+            std::map<std::uint32_t, std::uint32_t> kept;
+            for (const std::size_t t : firsts) {
+                for (std::size_t n = 0; n < 3; ++n) {
+                    const auto index = part.indices[t + n];
+                    const auto [at, added] =
+                        kept.try_emplace(index, static_cast<std::uint32_t>(made.points.size()));
+                    if (added)
+                        made.points.push_back(part.points[index]);
+                    made.indices.push_back(at->second);
+                }
+            }
+            parts.push_back(std::move(made));
+        }
+    }
+    model.parts = std::move(parts);
 }
 
 std::unique_ptr<model_painter> make_software_painter(const space3d::trig& trig,

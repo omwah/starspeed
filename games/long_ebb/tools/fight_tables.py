@@ -79,6 +79,11 @@ SHOWN += [("ark_unfurled", "ark_unfurled.glb", SHOWN_SCALE,
           ("tug_beside_ark", "tug.glb", round(SCALE * SHOWN_SCALE / ARK_UNIT, 4),
            max(1, math.ceil(SHIPS["tug"]["radius"] * SCALE * SHOWN_SCALE / ARK_UNIT)))]
 
+# How far in front of a face of the ark a face lies and is drawn as on it (a mesh's `decal_gap`, in her model's own
+# units: her windows and lamps stand 0.4 to 2.6 thousandths of a unit out of her hull, which a distant view's depth
+# cannot tell apart; tools/bodies3d.py gives her mesh of the set `bodies` the same).
+DECAL_GAP = {"ark": 0.004, "ark_unfurled": 0.004}
+
 FLEETS = {
     "kites": ["kite"],
     "hammers": ["hammer", "spark"],
@@ -134,8 +139,12 @@ def with_masses(boxes):
 
 def files():
     out = {}
-    out["models/ships.json"] = {"meshes": [mesh(*entry) for entry in PLAYER_SIDE] + [
-        {"name": name, "file": file, "scale": scale, "radius": radius} for name, file, scale, radius in SHOWN]}
+    shown = []
+    for name, file, scale, radius in SHOWN:
+        shown.append({"name": name, "file": file, "scale": scale, "radius": radius})
+        if name in DECAL_GAP:
+            shown[-1]["decal_gap"] = DECAL_GAP[name]
+    out["models/ships.json"] = {"meshes": [mesh(*entry) for entry in PLAYER_SIDE] + shown}
     for fleet, models in FLEETS.items():
         out["models/fleet.%s.json" % fleet] = {"meshes": [mesh(m, m, ENEMY) for m in models]}
     # The player's side's boxes: the boxes of the tug and of the craft that are flown or launched, none for the

@@ -112,7 +112,8 @@
    "name": "ark",
    "file": "ark.glb",
    "scale": 1000.0,
-   "radius": 925
+   "radius": 925,
+   "decal_gap": 0.004
   },
   {
    "name": "lectern_station",
@@ -136,7 +137,8 @@
    "name": "ark_unfurled",
    "file": "ark_unfurled.glb",
    "scale": 1000.0,
-   "radius": 1169
+   "radius": 1169,
+   "decal_gap": 0.004
   },
   {
    "name": "tug_beside_ark",

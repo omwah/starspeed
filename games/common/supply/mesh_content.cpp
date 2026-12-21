@@ -47,7 +47,8 @@ core::result<mesh_list> read_mesh_list_json(std::string_view text, const std::st
         if (!entry.is_object())
             return std::unexpected(bad(where, here + " must be an object"));
         for (const auto& [key, value] : entry.items())
-            if (key != "name" && key != "file" && key != "scale" && key != "radius")
+            if (key != "name" && key != "file" && key != "scale" && key != "radius" &&
+                key != "decal_gap")
                 return std::unexpected(bad(where, here + ": '" + key + "' is not a key of a mesh"));
         mesh_entry made;
         if (!entry.contains("name") || !entry.at("name").is_string() ||
@@ -75,6 +76,13 @@ core::result<mesh_list> read_mesh_list_json(std::string_view text, const std::st
             return std::unexpected(
                 bad(where, here + ": 'radius' must be a whole number from 1 to 32767"));
         made.radius = static_cast<int>(entry.at("radius").get<long long>());
+        if (entry.contains("decal_gap")) {
+            const auto& g = entry.at("decal_gap");
+            if (!g.is_number() || !(g.get<double>() >= 0.0) || g.get<double>() > 1.0)
+                return std::unexpected(
+                    bad(where, here + ": 'decal_gap' must be a number from 0 to 1"));
+            made.decal_gap = g.get<double>();
+        }
         out.entries.push_back(std::move(made));
     }
     return out;

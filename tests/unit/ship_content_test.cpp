@@ -17,6 +17,7 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <fstream>
 #include <gtest/gtest.h>
 #include <memory>
 #include <nlohmann/json.hpp>
@@ -275,6 +276,36 @@ TEST(mesh_list, refuses_what_is_not_the_form_and_names_the_place) {
         many += std::string(i ? "," : "") + R"({"name": "m)" + std::to_string(i) +
                 R"(", "file": "a.glb", "radius": 1})";
     fails(many + "]}", "more than 128 meshes");
+}
+
+TEST(mesh_list, reads_a_meshs_decal_gap) {
+    const auto plain = supply::read_mesh_list_json(two_meshes, "models/ships.json");
+    ASSERT_TRUE(plain) << plain.error().message;
+    EXPECT_EQ(plain->entries[0].decal_gap, 0.0) << "left out, nothing is raised";
+    const auto list = supply::read_mesh_list_json(
+        R"({"meshes": [{"name": "ark", "file": "ark.glb", "radius": 9, "decal_gap": 0.004}]})",
+        "models/ships.json");
+    ASSERT_TRUE(list) << list.error().message;
+    EXPECT_DOUBLE_EQ(list->entries[0].decal_gap, 0.004);
+    const auto fails = [](const std::string& text, const std::string& expect) {
+        const auto read = supply::read_mesh_list_json(text, "models/ships.json");
+        ASSERT_FALSE(read) << text;
+        EXPECT_NE(read.error().message.find("models/ships.json: " + expect), std::string::npos)
+            << read.error().message;
+    };
+    const auto gap = [](const std::string& value) {
+        return R"({"meshes": [{"name": "a", "file": "a.glb", "radius": 5, "decal_gap": )" + value +
+               "}]}";
+    };
+    fails(gap("-0.001"), "mesh 0: 'decal_gap' must be a number from 0 to 1");
+    fails(gap("1.5"), "mesh 0: 'decal_gap' must be a number from 0 to 1");
+    fails(gap("\"near\""), "mesh 0: 'decal_gap' must be");
+    std::ifstream file(std::string(STARSPEED_SOURCE_DIR) +
+                       "/docs/modding/schemas/meshes.schema.json");
+    const auto schema = nlohmann::json::parse(file);
+    const auto& mesh = schema.at("properties").at("meshes").at("items").at("properties");
+    EXPECT_EQ(mesh.at("decal_gap").at("minimum"), 0);
+    EXPECT_EQ(mesh.at("decal_gap").at("maximum"), 1);
 }
 
 TEST(mesh_list, a_packs_set_is_a_stand_in_catalogue_and_its_decoded_meshes) {

@@ -24,6 +24,9 @@ struct mesh_entry {
     std::string name, file;
     float scale = 1.0f;
     int radius = 1;
+    /// How far in front of another face, in the file's own units (before `scale`), a face lies
+    /// over it and is drawn as on it (`present::raise_decals`); 0: none is.
+    double decal_gap = 0;
 };
 
 /// The meshes of one set, in order: a model's number in the game is its place in the list.
@@ -35,7 +38,8 @@ struct mesh_list {
 ///
 ///     {"meshes": [{"name": "hull", "file": "hull.glb", "scale": 1.0, "radius": 50}, ...]}
 ///
-/// `scale` (above 0, at most 1000) may be left out (1). A key not named, a value of the wrong
+/// `scale` (above 0, at most 1000) may be left out (1); so may a mesh's `decal_gap` (0 to 1, in
+/// the file's own units: 0, the default, raises no face). A key not named, a value of the wrong
 /// kind or out of range, a file name that is not a plain `.glb`, a name used twice or more than
 /// `mesh_list_most` meshes is refused, naming `where` and the place.
 core::result<mesh_list> read_mesh_list_json(std::string_view text, const std::string& where);

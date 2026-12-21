@@ -36,6 +36,12 @@ afresh (`settle`), and it always builds all ten in the same order (the tug last)
   centimetre proud of it (the tug's engine-house ports over the rust patch on its port flank; the cradle's cross bar is
   a centimetre narrower each side than the arms it meets). The test
   `long_ebb_cockpit.no_two_materials_of_the_tug_lie_on_one_another_where_they_are_seen` holds the tug to it.
+  Proud is not enough far off: the ark's windows and lamps stand 0.4 to 2.6 thousandths of a unit (7 to 44 units of a
+  fight) out of her hull, and from the tens of thousands of units the 3D scenes see her from the depth steps by more
+  than that. Her meshes in `models/ships.json` and `models/bodies.json` therefore give a `decal_gap` of 0.004 (her
+  model's units; `DECAL_GAP` in `tools/fight_tables.py` and `tools/bodies3d.py`), which has the game test each face
+  that lies so over another a little nearer (docs: the meshes' list in `ship-content.md`); the test
+  `long_ebb_scene3d.the_arks_windows_lie_over_her_hull_and_are_raised_over_it` holds her to it.
 - **Size limit:** under 2,000 triangles; the largest (the hammer, the one capital ship) has 1,884 and the hornet
   (which the player sees closest) 1,672. The tug alone may have up to 3,000 and has 2,954: it carries five bays of
   machinery, three launch bays, a wheelhouse and towing gear on a hull of 43 m, each of them a made thing with

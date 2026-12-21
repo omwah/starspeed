@@ -882,10 +882,16 @@ def glb(name, mesh):
         struct.pack("<II", len(blob), 0x004E4942) + bytes(blob)
 
 
+# How far in front of a face of a model a face lies and is drawn as on it (a mesh's `decal_gap`, in the model's own
+# units): the ark's windows and lamps stand 0.4 to 2.6 thousandths of a unit out of her hull, which a distant view's
+# depth cannot tell apart (tools/fight_tables.py gives her meshes of the set `ships` the same).
+DECAL_GAP = {"ark": 0.004}
+
+
 def set_list():
     """models/bodies.json: the set's list, as the game reads a set of models."""
-    rows = ["  {\"name\": \"%s\", \"file\": \"%s.glb\", \"scale\": %.1f, \"radius\": %d}" % (m, m, SCALE, SCALE)
-            for m in MODELS]
+    rows = ["  {\"name\": \"%s\", \"file\": \"%s.glb\", \"scale\": %.1f, \"radius\": %d%s}"
+            % (m, m, SCALE, SCALE, ", \"decal_gap\": %s" % DECAL_GAP[m] if m in DECAL_GAP else "") for m in MODELS]
     return "{\n \"meshes\": [\n" + ",\n".join(rows) + "\n ]\n}\n"
 
 

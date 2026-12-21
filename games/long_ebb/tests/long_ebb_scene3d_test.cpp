@@ -9,8 +9,11 @@
 // scene elsewhere, no save is made over it, what an answer asks for opens after it, and the same
 // keys play it the same way each time. Its scene "drive_out" draws the same pictures each time, the
 // stars rushing and the tug over them.
+#include "formats/modern/gltf_read.h"
+#include "games/common/present/mesh_painter.h"
 #include "games/common/scene3d/scene3d_screen.h"
 #include "games/common/script/lua_mod_loader.h"
+#include "games/common/supply/mesh_content.h"
 #include "games/long_ebb/tests/long_ebb_pilot.h"
 #include "games/long_ebb/tests/long_ebb_play.h"
 #include "games/long_ebb/tests/long_ebb_run.h"
@@ -20,6 +23,7 @@
 #include <filesystem>
 #include <gtest/gtest.h>
 #include <string>
+#include <utility>
 #include <vector>
 
 #ifndef STARSPEED_SOURCE_DIR
@@ -454,6 +458,48 @@ TEST(long_ebb_scene3d, the_drives_burn_is_hidden_by_the_hull_ahead_of_it_and_see
     ASSERT_EQ(pictures.size(), 4u);
     EXPECT_EQ(pixels_differing(pictures[0], pictures[1]), 0u) << "the hull hides the burn";
     EXPECT_GT(pixels_differing(pictures[2], pictures[3]), 2000u) << "the burn is seen from behind";
+}
+
+TEST(long_ebb_scene3d, the_arks_windows_lie_over_her_hull_and_are_raised_over_it) {
+    SKIP_WITHOUT_LARGE_FILES();
+    // Her windows and lamps stand thousandths of a unit out of her hull, which the depth of a view
+    // from tens of thousands of units cannot tell apart: each of her meshes gives a decal_gap past
+    // the largest of those, and the faces that lie so are raised over the hull, as the game reads
+    // her. The lit windows (emissive) and the dark ones (the darkest grey) are among them.
+    for (const auto& [file, name] :
+         {std::pair{"models/bodies.json", "ark"}, std::pair{"models/ships.json", "ark"},
+          std::pair{"models/ships.json", "ark_unfurled"}}) {
+        SCOPED_TRACE(std::string(file) + " " + name);
+        const auto list = games::supply::read_mesh_list_json(text_of(file), file);
+        ASSERT_TRUE(list) << list.error().message;
+        const auto entry =
+            std::ranges::find_if(list->entries, [&](const auto& e) { return e.name == name; });
+        ASSERT_NE(entry, list->entries.end());
+        EXPECT_GE(entry->decal_gap, 0.003);
+        EXPECT_LE(entry->decal_gap, 0.005);
+        const auto bytes = text_of("models/" + entry->file);
+        const auto model = formats::decode_gltf(
+            {reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size()});
+        ASSERT_TRUE(model);
+        auto mesh = games::present::make_mesh_model(*model, entry->scale);
+        const auto parts = mesh.parts.size();
+        games::present::raise_decals(mesh, entry->decal_gap * entry->scale);
+        EXPECT_GT(mesh.parts.size(), parts) << "parts split by their layers";
+        std::size_t raised_faces = 0, raised_lamps = 0, raised_dark = 0;
+        int highest = 0;
+        for (const auto& part : mesh.parts) {
+            if (part.raised == 0)
+                continue;
+            highest = std::max(highest, part.raised);
+            raised_faces += part.indices.size() / 3;
+            raised_lamps += part.lamp ? 1 : 0;
+            raised_dark += part.colour[0] < 0.12f && part.colour[0] > 0.1f ? 1 : 0;
+        }
+        EXPECT_GT(raised_faces, 300u);
+        EXPECT_GT(raised_lamps, 0u);
+        EXPECT_GT(raised_dark, 0u);
+        EXPECT_LE(highest, 4);
+    }
 }
 
 // ---- words and choices ------------------------------------------------------------------------------

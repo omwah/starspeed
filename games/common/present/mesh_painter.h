@@ -36,10 +36,28 @@ struct mesh_model {
         /// So a face has a night colour of its own, and a lamp on a night side is a bright first
         /// entry. Not used by a lamp, nor where the view is not lit.
         std::vector<std::array<std::uint8_t, 3>> run;
+        /// How many layers the part's faces lie over others of the model (0: none): each layer
+        /// is drawn `raised_depth` nearer in the depth both painters test, so that a face lying
+        /// a little over another (a window on a hull) is not lost in the depth's rounding far
+        /// away (see `raise_decals`).
+        int raised = 0;
     };
     std::vector<part> parts;
     std::vector<content::image> textures; ///< RGBA pictures
 };
+
+/// The depth (as both painters keep it, 0 near to 1 far) a face is drawn nearer by for each layer
+/// it is raised (`mesh_model::part::raised`): 2^-21, eight of the steps a 32-bit depth takes near
+/// its far end, which is a few thousandths of a unit at a thousand units from the eye and a few
+/// hundred units at the farthest the painters draw.
+inline constexpr double raised_depth = 1.0 / 2097152.0;
+
+/// Finds the faces of `model` that lie over a face of another part, facing the same way, no more
+/// than `gap` units in front of it (a window or a lamp on a hull) and raises them a layer above
+/// the highest they lie over (at most 4), splitting a part whose faces are raised differently
+/// into a part for each layer. Nothing is moved: only the depth the painters test changes. A
+/// `gap` of 0 or less changes nothing.
+void raise_decals(mesh_model& model, double gap);
 
 /// A glTF model's meshes as a `mesh_model`, each point times `scale`, its pictures decoded (one
 /// that cannot be read is left out: its parts are drawn in their colour). The model's axes are

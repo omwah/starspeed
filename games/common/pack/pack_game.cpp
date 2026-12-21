@@ -174,7 +174,10 @@ private:
             auto model = file ? formats::decode_gltf(*file) : std::unexpected(file.error());
             if (!model)
                 return {};
-            models.push_back(present::make_mesh_model(*model, entry.scale));
+            auto made = present::make_mesh_model(*model, entry.scale);
+            // (A list's setting of depth, which changes nothing where it is not given.)
+            present::raise_decals(made, entry.decal_gap * entry.scale);
+            models.push_back(std::move(made));
         }
         return models;
     }

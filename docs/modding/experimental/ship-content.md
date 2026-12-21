@@ -42,6 +42,7 @@ own. Schema: [`meshes.schema.json`](../schemas/meshes.schema.json).
 | `file` | the plain name of a `.glb` file in `models/` |
 | `scale` | what each point of the model is multiplied by to be in the game's units (default 1; above 0, at most 1000) |
 | `radius` | the model's size in the game's units, from 1 to 32767 (the ship viewer sizes a model by it) |
+| `decal_gap` | how far in front of another face of the model, in the file's own units (before `scale`), a face may lie and be drawn as lying on it: a window, a plate or a lamp set a little out from a hull (0 to 1; default 0, none). Such a face, facing the same way as the one under it and over it, is tested a little nearer in the depth than it is (eight of the smallest steps of a 32-bit depth at its far end for each face it lies on, at most four), so that a view from far off, whose depth steps by more than the gap, does not show the face under it through it in stripes that change from frame to frame. Nothing is moved; the test is made once, as the set is read. Make it a little more than the largest such gap of the model and well under the depth of anything that should hide the face (a gap is in the file's units: a model in metres at a scale of 24 with windows 2 mm out wants about 0.004) |
 
 A model's number in the game is its place in the list (at most 128). The game's models face as the original models do:
 a unit of the model is a unit of the game, x across, y up and z towards the viewer when it is not turned.
