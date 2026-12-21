@@ -515,7 +515,6 @@ TEST(pack_tool, a_variable_used_as_text_is_not_used_as_a_number_anywhere) {
                 {"state": "b"}],
       "states": {"a": {"node": 0, "continue": "$end",
                        "on_enter": [{"var": "story.echo", "add": 1},
-                                    {"var": "species.2.met", "set": "yes"},
                                     {"var": "story.n2", "copy": "story.rival"},
                                     {"var": "story.n", "copy": "story.rival"}]},
                  "b": {"node": 1, "node_var": "story.rival", "continue": "$end"}}})");
@@ -533,10 +532,41 @@ TEST(pack_tool, a_variable_used_as_text_is_not_used_as_a_number_anywhere) {
                             "rule: a condition compares it with a text), to 'story.echo', which "
                             "holds a number (dialog/numbers.json state 'a': an effect adds to it)"))
         << all_of(found);
-    EXPECT_TRUE(has_problem(found, "dialog/numbers.json", "state 'a'",
-                            "'species.2.met' holds a number (the program keeps it as a number), "
-                            "and here an effect sets it to a text"))
-        << all_of(found);
+    // A variable the program keeps compared with a text is told; one set to a text is refused by
+    // the reader (it cannot hold text), as is a condition of 'other' and a text 'value'.
+    write(pack / "dialog/kept.json", R"({"bin": "words/a.json",
+      "start": [{"when": [{"var": "system.3.visited", "op": "==", "value": "yes"},
+                          {"var": "score.total", "op": "!=", "value": "x"},
+                          {"var": "chart.selected", "op": "==", "value": "x"},
+                          {"var": "status.congratulated", "op": "==", "value": "x"}],
+                 "state": "a"}],
+      "states": {"a": {"node": 0, "continue": "$end"}}})");
+    write(pack / "dialog/set_kept.json", R"({"bin": "words/a.json", "start": [{"state": "a"}],
+      "states": {"a": {"node": 0, "continue": "$end",
+                       "on_enter": [{"var": "species.2.met", "set": "yes"}]}}})");
+    write(pack / "dialog/other.json", R"({"bin": "words/a.json",
+      "start": [{"when": [{"var": "story.a", "op": "==", "other": "story.b", "value": "x"}],
+                 "state": "a"}],
+      "states": {"a": {"node": 0, "continue": "$end"}}})");
+    const auto kept = check_pack(pack);
+    for (const char* name :
+         {"system.3.visited", "score.total", "chart.selected", "status.congratulated"})
+        EXPECT_TRUE(has_problem(kept, "dialog/kept.json", "a start rule",
+                                "'" + std::string(name) +
+                                    "' holds a number (the program keeps it as a number), and "
+                                    "here a condition compares it with a text"))
+            << name << "\n"
+            << all_of(kept);
+    EXPECT_TRUE(has_problem(kept, "dialog/set_kept.json", "",
+                            "'species.2.met' is a variable the program keeps as a whole number: "
+                            "it cannot be set to a text"))
+        << all_of(kept);
+    EXPECT_TRUE(has_problem(kept, "dialog/other.json", "",
+                            "'story.a' is compared with 'other' and with a text 'value'"))
+        << all_of(kept);
+    fs::remove(pack / "dialog/kept.json");
+    fs::remove(pack / "dialog/set_kept.json");
+    fs::remove(pack / "dialog/other.json");
     EXPECT_TRUE(has_problem(found, "dialog/numbers.json", "state 'a'",
                             "copies 'story.rival', which holds text"))
         << all_of(found);

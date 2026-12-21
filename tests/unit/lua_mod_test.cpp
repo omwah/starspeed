@@ -3559,8 +3559,34 @@ TEST_F(lua_mods, refuse_more_than_a_mib_of_text_in_the_variables_all_together) {
     // place of itself is not.)
     EXPECT_EQ(texts_.size(), 65u);
     EXPECT_NE(said.find("over\tfalse"), std::string::npos) << said;
-    EXPECT_NE(said.find("1 MiB at the most, all together"), std::string::npos) << said;
+    EXPECT_NE(said.find("1 MiB at the most, their names and texts all together"), std::string::npos)
+        << said;
     EXPECT_NE(said.find("same\ttrue"), std::string::npos) << said;
+}
+
+TEST_F(lua_mods, refuse_text_for_a_variable_the_program_keeps_as_a_number) {
+    file("pack", "main.lua", R"(
+        local ss = starspeed
+        ss.on("game_loaded", function()
+            for _, name in ipairs({"species.2.met", "system.0.visited", "score.total",
+                                   "chart.selected", "room.wheel.pulls", "hostile"}) do
+                print(name, pcall(ss.vars.set_any, name, "x"))
+            end
+        end))");
+    auto pack = found("pack");
+    pack.own_script = true;
+    pack.manifest.experimental = true;
+    ASSERT_TRUE(load({pack}));
+    publish(hooks::game_loaded{});
+    std::string said;
+    for (const auto& line : log_)
+        said += line + "\n";
+    EXPECT_TRUE(texts_.empty());
+    for (const char* name :
+         {"species.2.met", "system.0.visited", "score.total", "chart.selected", "room.wheel.pulls"})
+        EXPECT_NE(said.find(std::string(name) + "\tfalse"), std::string::npos) << said;
+    EXPECT_NE(said.find("is a variable the program keeps as a whole number"), std::string::npos)
+        << said;
 }
 
 TEST_F(lua_mods, keep_a_mods_own_variables_numbers_as_vars_set_always_took_them) {

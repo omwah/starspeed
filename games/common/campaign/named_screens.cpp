@@ -115,10 +115,12 @@ std::unique_ptr<ui::screen> campaign::make_named(std::string_view name,
             return meet(species, args.number("kind", 1));
         // A talk a saved game resumes is made as it opens, and put at the state it was at: the
         // variables are those of the save, and what the opening changed in them is not done again.
-        auto& vars = world_.get<variables>(ensure_player(world_)).values;
+        // (All of them: the numbers and the texts, which the opening's effects may change too.)
+        auto& vars = world_.get<variables>(ensure_player(world_));
         const auto saved = vars;
         auto talk = meet(species, args.number("kind", 1));
-        vars = saved;
+        vars.values = saved.values;
+        vars.texts = saved.texts;
         if (auto* const shown = dynamic_cast<screens::conversation_screen*>(talk.get())) {
             const auto previous = args.texts.find("previous");
             shown->restore(state->second,

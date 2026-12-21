@@ -3548,9 +3548,9 @@ private:
 
     /// A variable holds a whole number or a text. One a conversation uses as a text (compares
     /// with a text, or sets to one) is a text throughout the game's conversations; a variable the
-    /// program keeps (`species.*`, `room.*`, `trade.deals`, `talk.on_journey`, `panels_broken`)
-    /// and one the game fills in or computes is a number. A use of the other kind is told, naming
-    /// both places. (What a script sets is not seen here.)
+    /// program keeps (`games::program_number`: `species.*`, `system.*`, `room.*`, `score.*`,
+    /// `chart.*`, `status.*`, ...) and one the game fills in or computes is a number. A use of the
+    /// other kind is told, naming both places. (What a script sets is not seen here.)
     void check_variable_kinds() {
         using as = games::dialog::variable_use::as;
         struct known {
@@ -3558,10 +3558,7 @@ private:
             std::string why; ///< where it was found to be of its kind
         };
         std::map<std::string, known> kinds;
-        const auto kept = [](const std::string& name) {
-            return name.starts_with("species.") || name.starts_with("room.") ||
-                   name == "trade.deals" || name == "talk.on_journey" || name == "panels_broken";
-        };
+        const auto kept = [](const std::string& name) { return games::program_number(name); };
         const auto said = [](const std::string& file, const games::dialog::variable_use& use) {
             return file + " " + use.where + ": " + use.how;
         };

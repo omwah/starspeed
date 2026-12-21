@@ -46,7 +46,14 @@ with no fraction (`2`, `2.0`) sets a number, and a string sets a text, whatever 
 number, and any other string was refused: a script that set a number from a string now sets text, and passes
 `tonumber(s)` for the number.) A number with a fraction (`number has no integer representation`), a boolean, a table
 and a nil are refused, and the variable is left as it was. Setting a number takes the name's text away, and setting a
-text takes its number away.
+text takes its number away: a name holds one or the other. Where the program's own code puts a number on a name that
+held text, the number is what the name holds, and the text is gone for good.
+
+The variables the program keeps as numbers cannot hold text: those whose names begin `species.`, `system.`,
+`systems.`, `room.`, `score.`, `chart.`, `status.`, `trade.`, `talk.`, `ship.`, `saved.`, `hs_spare.`, `rand.`,
+`species_color.`, `drive.` or `goal.`, and `panels_broken`, `panels_mended`, `named_species`, `carries_item`,
+`escape_cost`, `event_counter` and `hostile` (`'species.2.met' is a variable the program keeps as a whole number: it
+cannot hold text`). A game's own story keeps its texts under names of its own, such as `story.rival`.
 
 ```lua
 local ss = starspeed
@@ -82,7 +89,7 @@ and a saved game; past one the text is refused, naming it, and the variable is l
 |---|---|
 | the letters of one variable's text (characters of UTF-8, not bytes) | 4000, and 16000 bytes (four a letter) |
 | variables that hold text at once | 4096 |
-| the bytes of all their texts together | 1 MiB |
+| the bytes of all their names and texts together | 1 MiB |
 
 ## Threads
 

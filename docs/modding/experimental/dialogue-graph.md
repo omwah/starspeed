@@ -101,9 +101,11 @@ written as a JSON string:
 - `{"var": "story.rival", "op": "==", "value": "Corvane"}` holds while the variable's text is `Corvane` (`!=`: while
   it is not). The whole text is compared, letter for letter (`corvane` is another text). A variable that holds no text
   (a number, or nothing) has the empty text `""` here. A text is compared with `==` and `!=` alone: `<`, `<=`, `>`,
-  `>=` and a `mask` with a text are refused as the graph is read. `other` compares numbers only.
+  `>=` and a `mask` with a text are refused as the graph is read. `other` compares numbers only, and a condition of
+  `other` with a text `value` is refused (the text would be passed over).
 - `{"var": "story.rival", "set": "Corvane"}` makes the variable hold the text (its number goes). `"set": "12"` is the
-  text `12`, not the number.
+  text `12`, not the number. A variable the program keeps as a number (`species.*`, `system.*`, `room.*`, `score.*`
+  and the others [listed](README.md#variables-that-hold-text)) cannot be set to a text: the graph is refused.
 - `copy` copies what the other variable holds: a text as a text, a number as a number.
 - `add`, `clamp` and a `set` of a number make the variable a number (its text goes).
 
@@ -186,6 +188,7 @@ the lamps?", "Is there room for one more ship?", "Take the berth.", "Not yet.", 
 which states no start rule, choice, line, branch or `continue` can reach. It does not judge a variable's name: a
 misspelt one reads 0. It tells of a variable used as a text in one place and as a number in another, across all the
 game's conversations, naming both places: a variable a conversation compares with a text, or sets to one, holds text
-everywhere; one the program keeps (`species.*`, `room.*`, `trade.deals`, `talk.on_journey`, `panels_broken`) holds a
-number; a `copy` makes its two variables of one kind. What a script sets is not seen by the check. Each graph's `bin` and nodes are read by the game as it starts, and a word file with a choice
+everywhere; one the program keeps ([listed](README.md#variables-that-hold-text): `species.*`, `system.*`, `room.*`,
+`score.*`, `chart.selected`, `status.congratulated`, ...) holds a number; a `copy` makes its two variables of one
+kind. What a script sets is not seen by the check. Each graph's `bin` and nodes are read by the game as it starts, and a word file with a choice
 the layout has no place for stops it (see [the words](dialogue.md)).

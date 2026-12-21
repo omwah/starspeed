@@ -598,3 +598,39 @@ TEST(conversation_text, says_which_variables_it_uses_as_text_and_which_as_number
                         "story.met_rival number (state 'known')",
                     }));
 }
+
+TEST(conversation_text, refuses_a_text_for_a_variable_the_program_keeps_or_beside_other) {
+    const auto why = [](const std::string& state) {
+        const auto parsed = parse_conversation(
+            json::parse(R"({"bin":"x","start":[{"state":"a"}],"states":{"a":)" + state + "}}"));
+        return parsed ? std::string() : parsed.error().message;
+    };
+    for (const char* kept : {"species.2.met", "system.3.visited", "score.total", "chart.selected",
+                             "status.congratulated", "room.wheel.pulls", "hostile"})
+        EXPECT_NE(why(std::string(R"({"node":0,"on_enter":[{"var":")") + kept + R"(","set":"x"}]})")
+                      .find("is a variable the program keeps as a whole number"),
+                  std::string::npos)
+            << kept;
+    EXPECT_NE(
+        why(R"({"switch":[{"when":[{"var":"a","op":"==","other":"b","value":"x"}],"target":"$end"}]})")
+            .find("compared with 'other' and with a text 'value'"),
+        std::string::npos);
+}
+
+TEST(conversation_text, a_computed_variable_and_a_number_written_beside_a_text_leave_no_text) {
+    const auto c = parse_conversation(json::parse(R"({"bin":"x",
+      "derived": {"story.sum": {"of": "story.n", "add": 1}},
+      "start": [{"state": "a"}],
+      "states": {"a": {"node": 0, "list": [{"text": 0, "target": "a"}]}}})"));
+    ASSERT_TRUE(c) << c.error().message;
+    std::map<std::string, std::int64_t> vars{{"story.n", 2}, {"story.raw", 5}};
+    starspeed::games::text_map texts{{"story.sum", "words"}, {"story.raw", "hidden"}};
+    conversation_runner talk(c.value(), vars, nullptr, &texts);
+    EXPECT_EQ(vars.at("story.sum"), 3);
+    EXPECT_FALSE(texts.contains("story.sum"));
+    EXPECT_FALSE(texts.contains("story.raw")); // (hidden by its number: dropped as the talk opens)
+    vars["story.raw"] = 6;
+    texts["story.raw"] = "hidden again";
+    ASSERT_TRUE(talk.choose(0));
+    EXPECT_FALSE(texts.contains("story.raw"));
+}

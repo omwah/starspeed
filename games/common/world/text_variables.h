@@ -36,21 +36,51 @@ inline std::string text_fault(std::string_view text) {
     return {};
 }
 
+/// Whether `name` is one of the variables the program keeps as a whole number: what it fills in,
+/// counts, saves in an original's form or a conversation's actions write. None of them can hold
+/// text (so that code of the program's that writes or reads one as a number never meets a text).
+inline bool program_number(std::string_view name) {
+    static constexpr std::string_view prefixes[] = {
+        "species.", "system.",        "systems.", "room.", "score.", "chart.",
+        "status.",  "trade.",         "talk.",    "ship.", "saved.", "hs_spare.",
+        "rand.",    "species_color.", "drive.",   "goal.",
+    };
+    static constexpr std::string_view names[] = {
+        "panels_broken", "panels_mended", "named_species", "carries_item",
+        "escape_cost",   "event_counter", "hostile",
+    };
+    for (const auto prefix : prefixes)
+        if (name.starts_with(prefix))
+            return true;
+    for (const auto whole : names)
+        if (name == whole)
+            return true;
+    return false;
+}
+
+/// The bytes a text variable counts for toward the ceiling of all of them together: its name's and
+/// its text's.
+inline std::size_t text_bytes(std::string_view name, std::string_view text) {
+    return name.size() + text.size();
+}
+
 /// Why the texts `texts` holds, with `name` holding `text` in place of what it holds now, would be
-/// past the ceilings of how many there are and their bytes together; or empty.
-inline std::string texts_fault(const text_map& texts, const std::string& name,
+/// past the ceilings of how many there are and their bytes (names and texts) together; or empty.
+/// A text hidden by a number of its name (see `text_of`) is not counted.
+inline std::string texts_fault(const std::map<std::string, std::int64_t>& numbers,
+                               const text_map& texts, const std::string& name,
                                std::string_view text) {
-    std::size_t count = 0, bytes = text.size();
+    std::size_t count = 0, bytes = text_bytes(name, text);
     for (const auto& [held, value] : texts)
-        if (held != name)
-            ++count, bytes += value.size();
+        if (held != name && !numbers.contains(held))
+            ++count, bytes += text_bytes(held, value);
     if (count + 1 > text_ceilings::count)
         return "the game holds " + std::to_string(text_ceilings::count) +
                " variables of text at the most (a technical ceiling)";
     if (bytes > text_ceilings::all_bytes)
         return "the game's variables of text come to " +
                std::to_string(text_ceilings::all_bytes >> 20) +
-               " MiB at the most, all together (a technical ceiling)";
+               " MiB at the most, their names and texts all together (a technical ceiling)";
     return {};
 }
 
@@ -58,13 +88,23 @@ inline std::string texts_fault(const text_map& texts, const std::string& name,
 /// (nothing then changes), or empty.
 inline std::string set_text(std::map<std::string, std::int64_t>& numbers, text_map& texts,
                             const std::string& name, std::string text) {
+    if (program_number(name))
+        return "'" + name.substr(0, 64) +
+               "' is a variable the program keeps as a whole number: it cannot hold text";
     if (auto why = text_fault(text); !why.empty())
         return why;
-    if (auto why = texts_fault(texts, name, text); !why.empty())
+    if (auto why = texts_fault(numbers, texts, name, text); !why.empty())
         return why;
     numbers.erase(name);
     texts[name] = std::move(text);
     return {};
+}
+
+/// Drops every text a number of its name hides (one that code writing numbers alone has put a
+/// number beside), so that the name holds the number alone, as it is read: what keeps a name from
+/// holding both, run wherever the texts are looked at or written.
+inline void settle_texts(const std::map<std::string, std::int64_t>& numbers, text_map& texts) {
+    std::erase_if(texts, [&](const auto& held) { return numbers.contains(held.first); });
 }
 
 /// Sets `name` to the number `value`: the name holds no text after.

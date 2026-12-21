@@ -61,6 +61,9 @@ inline std::string used_in(const nlohmann::json& document) {
         for (const auto& [key, value] : document.items()) {
             if (key == "_comment" || key == "bin" || key == "pan") // (prose, and the names of the game's files)
                 continue;
+            // (A condition's or an effect's text is words of the game's, not a name.)
+            if ((key == "value" || key == "set") && value.is_string() && document.contains("var"))
+                continue;
             if (old(key))
                 return key;
             if (auto found = used_in(value); !found.empty())

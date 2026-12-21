@@ -82,3 +82,19 @@ TEST(old_names, a_mod_holding_a_renamed_file_is_refused) {
         EXPECT_NE(mounted.error().message.find(part), std::string::npos) << mounted.error().message;
     fs::remove_all(dir);
 }
+
+TEST(old_names, a_conversations_text_that_is_a_former_name_is_words_not_a_name) {
+    // ('race' is a former name, now 'species': a text compared or set may be the word all the
+    // same; a key or another string still may not.)
+    for (const char* words : {"race", "drag_race", "horse-race"}) {
+        const std::string text =
+            std::string(
+                R"({"bin":"x","start":[{"when":[{"var":"story.sport","op":"==","value":")") +
+            words + R"("}],"state":"a"}],"states":{"a":{"node":0,"continue":"$end",)" +
+            R"("on_enter":[{"var":"story.last","set":")" + words + R"("}]}}})";
+        const auto parsed = games::dialog::parse_conversation(json::parse(text));
+        EXPECT_TRUE(parsed) << words << ": " << parsed.error().message;
+    }
+    EXPECT_FALSE(games::dialog::parse_conversation(json::parse(
+        R"({"bin":"x","start":[{"state":"a"}],"states":{"a":{"node":0,"continue":"$end","actions":["race"]}}})")));
+}

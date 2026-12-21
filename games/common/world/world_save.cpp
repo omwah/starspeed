@@ -252,4 +252,20 @@ save::component_serializers world_serializers(layout_source layout) {
     return s;
 }
 
+std::string world_texts_fault(const entt::registry& world) {
+    std::size_t count = 0, bytes = 0;
+    for (const auto [entity, held] : world.view<const variables>().each())
+        for (const auto& [name, text] : held.texts)
+            if (!held.values.contains(name))
+                ++count, bytes += text_bytes(name, text);
+    if (count > text_ceilings::count)
+        return "the variables hold " + std::to_string(count) + " texts, and the game holds " +
+               std::to_string(text_ceilings::count) + " at the most (a technical ceiling)";
+    if (bytes > text_ceilings::all_bytes)
+        return "the variables' texts come to " + std::to_string(bytes) + " bytes, and to " +
+               std::to_string(text_ceilings::all_bytes >> 20) +
+               " MiB at the most, their names and texts all together (a technical ceiling)";
+    return {};
+}
+
 } // namespace starspeed::games

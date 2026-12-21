@@ -370,3 +370,38 @@ TEST(save, takes_random_damage_to_the_variables_without_a_crash) {
         }
     }
 }
+
+TEST(save, judges_the_texts_of_every_entity_together) {
+    // Each entity within the ceilings, the world's texts together past them.
+    entt::registry r;
+    const auto systems = spawn_cluster(r, sample_cluster());
+    for (const auto e : systems)
+        for (int i = 0; i < 1500; ++i)
+            r.get_or_emplace<variables>(e).texts["t" + std::to_string(i)] = "x";
+    EXPECT_NE(world_texts_fault(r).find("4500 texts"), std::string::npos) << world_texts_fault(r);
+    // (Through a saved game, each entity's variables are read; the world's are then refused.)
+    const auto doc = save::write_save(r, world_serializers(), {});
+    entt::registry loaded;
+    ASSERT_TRUE(save::read_save(doc, world_serializers(), loaded));
+    EXPECT_NE(world_texts_fault(loaded), "");
+    // The bytes: names and texts counted; a text hidden by a number of its name is not.
+    entt::registry bytes;
+    const auto three = spawn_cluster(bytes, sample_cluster());
+    for (const auto e : three)
+        for (int i = 0; i < 25; ++i)
+            bytes.get_or_emplace<variables>(e).texts["t" + std::to_string(i)] =
+                std::string(16000 - 4, 'b');
+    EXPECT_NE(world_texts_fault(bytes).find("1 MiB at the most"), std::string::npos);
+    for (int i = 0; i < 10; ++i)
+        bytes.get<variables>(three[0]).values["t" + std::to_string(i)] = 1;
+    EXPECT_EQ(world_texts_fault(bytes), "");
+}
+
+TEST(save, refuses_a_saved_text_on_a_variable_the_program_keeps) {
+    auto doc = saved_with({}, {});
+    variables_in(doc)["species.2.met"] = "yes";
+    const auto back = read_variables(doc);
+    ASSERT_FALSE(back);
+    EXPECT_NE(back.error().message.find("the program keeps as a whole number"), std::string::npos)
+        << back.error().message;
+}

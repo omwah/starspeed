@@ -41,6 +41,10 @@ core::result<std::vector<effect>> parse_effects(const json& j, const std::string
         fx.variable = e["var"].get<std::string>();
         if (e.contains("set") && e["set"].is_string()) {
             fx.what = effect::kind::set_text, fx.text = e["set"].get<std::string>();
+            if (program_number(fx.variable))
+                return fail(errc::bad_format, "dialog: " + where + ": '" + fx.variable +
+                                                  "' is a variable the program keeps as a whole "
+                                                  "number: it cannot be set to a text");
             if (const auto why = text_fault(fx.text); !why.empty())
                 return fail(errc::bad_format,
                             "dialog: " + where + ": the text set to '" + fx.variable + "': " + why);
@@ -290,6 +294,11 @@ core::result<std::vector<condition>> parse_conditions(const json& j, const std::
         if (wj.contains("mask"))
             c.mask = wj["mask"].get<std::int64_t>();
         if (wj.contains("other")) {
+            if (wj.contains("value") && wj["value"].is_string())
+                return fail(errc::bad_format,
+                            "dialog: " + where + ": '" + c.variable +
+                                "' is compared with 'other' and with a text 'value': 'other' "
+                                "compares numbers, and the text would be passed over");
             c.other = wj["other"].get<std::string>();
         } else if (wj["value"].is_string()) {
             // A test of text: equal or not, of the whole text (no mask, no order).
@@ -582,6 +591,7 @@ conversation_runner::conversation_runner(const conversation& c,
                                          action_fn actions, text_map* texts)
     : conv_(&c), variables_(&variables), texts_(texts ? texts : &own_texts_),
       actions_(std::move(actions)) {
+    settle_texts(*variables_, *texts_);
     run_actions(c.on_start_actions);
     refresh_derived();
     // Both the first state and the start-up assignments are decided from the values as they stand
@@ -648,6 +658,7 @@ void conversation_runner::refresh_derived() {
             const auto m = variables_->find(more);
             base += m == variables_->end() ? 0 : m->second;
         }
+        texts_->erase(name); // (a computed variable is a number)
         if (!d.table.empty()) {
             (*variables_)[name] = base >= 0 && base < static_cast<std::int64_t>(d.table.size())
                                       ? d.table[static_cast<std::size_t>(base)]
@@ -773,6 +784,7 @@ bool conversation_runner::choose(std::size_t n) {
     const std::size_t shown = current_->list.empty() ? 0 : lines_.size();
     if (n >= shown + current_->choices.size())
         return false;
+    settle_texts(*variables_, *texts_);
     if (!still_holds(n))
         return false;
     const conv_choice& ch = n < shown ? current_->list[lines_[n]].choice : current_->choices[n - shown];

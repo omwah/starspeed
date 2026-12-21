@@ -213,10 +213,11 @@ nlohmann::json campaign::save_document() {
     header.mods = player_mods_;
     // (A game whose variables hold text is written in the version that added them; every other
     // is written as it always was.)
-    for (const auto [entity, held] : world_.view<const variables>().each())
-        for (const auto& [name, text] : held.texts)
-            if (!held.values.contains(name))
-                header.version = save::save_format_version;
+    for (auto [entity, held] : world_.view<variables>().each()) {
+        settle_texts(held.values, held.texts);
+        if (!held.texts.empty())
+            header.version = save::save_format_version;
+    }
     auto doc = save::write_save(world_, serializers_, header);
     doc["cluster"] = current_cluster_;
     // A game with a description of its own (items, systems, speakers, ship, subsystems) says what
@@ -517,6 +518,8 @@ campaign::load_saved_game(const std::filesystem::path& file) {
     auto header = save::read_save(*doc, serializers_, loaded);
     if (!header)
         return std::unexpected(header.error());
+    if (const auto why = world_texts_fault(loaded); !why.empty())
+        return fail(errc::invalid, "the saved game's variables: " + why);
     if (header->game != build_id_)
         return fail(errc::invalid, "this save is for " + header->game + ", not " + build_id_);
     // (A mod that is gone is no reason to refuse a game: what it kept in the world is carried along as it is.)

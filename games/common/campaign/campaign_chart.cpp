@@ -277,8 +277,11 @@ std::map<std::string, std::int64_t>* campaign::mod_variables() {
 
 text_map* campaign::mod_texts() {
     const auto players = world_.view<player_tag, variables>();
-    return players.begin() == players.end() ? nullptr
-                                            : &world_.get<variables>(*players.begin()).texts;
+    if (players.begin() == players.end())
+        return nullptr;
+    auto& held = world_.get<variables>(*players.begin());
+    settle_texts(held.values, held.texts);
+    return &held.texts;
 }
 
 std::optional<campaign::socket_look> campaign::look_at_socket(std::string_view bay,

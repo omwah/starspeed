@@ -52,6 +52,22 @@ fs::path pack_with_text(const std::string& name) {
     return dir;
 }
 
+/// The copy of `pack_with_text` whose talk with Pell has an opening that changes texts (sets
+/// `story.mood` to "angry", adds to `story.tag` and clamps `story.word`, both texts in what the
+/// test saves) and that may be saved in a talk and resumed there.
+fs::path pack_with_an_opening(const std::string& name) {
+    const auto dir = pack_with_text(name);
+    auto graph = nlohmann::json::parse(text_of(dir / "dialog/quayfolk.json"));
+    graph["init"] = {{{"effects",
+                       {{{"var", "story.mood"}, {"set", "angry"}},
+                        {{"var", "story.tag"}, {"add", 1}},
+                        {{"var", "story.word"}, {"clamp", {0, 5}}}}}}};
+    std::ofstream(dir / "dialog/quayfolk.json") << graph.dump(2);
+    std::ofstream(dir / "rules/saving.json")
+        << R"({"checkpoints": ["chart", "system_view", "talk"], "inside": {"room": "system_view"}})";
+    return dir;
+}
+
 /// The copy played by small-trade's talk.input as the launcher plays it.
 struct text_run {
     long_ebb_tests::long_ebb_run run;
@@ -174,4 +190,102 @@ TEST(text_variables, every_replay_ends_in_the_same_state_and_the_texts_are_in_it
         }
     }
     EXPECT_EQ(states[0], states[1]);
+}
+
+TEST(text_variables, a_talk_resumed_from_a_saved_game_keeps_the_saved_texts_not_its_openings) {
+    // The opening sets story.mood to "angry", adds to story.tag and clamps story.word: run again
+    // as the talk is made for the resumed game, it must leave the texts the game was saved with.
+    const auto pack = pack_with_an_opening("resume");
+    text_run w(pack, "resume");
+    ASSERT_TRUE(w.walk);
+    ASSERT_EQ(w.walk->screen_name(), "talk");
+    EXPECT_EQ(w.texts().at("story.mood"), "angry");
+    EXPECT_GE(w.run.game->mod_variables()->at("story.tag"), 1);
+    auto& numbers = *w.run.game->mod_variables();
+    auto& texts = *w.run.game->mod_texts();
+    ASSERT_EQ(set_text(numbers, texts, "story.mood", "calm"), "");
+    ASSERT_EQ(set_text(numbers, texts, "story.tag", "tagged"), "");
+    ASSERT_EQ(set_text(numbers, texts, "story.word", "w"), "");
+    hooks::screen_args at;
+    at.numbers["species"] = 2;
+    at.numbers["kind"] = 1;
+    at.texts["state"] = "wares";
+    at.texts["previous"] = "hub";
+    const auto file = test_files::temp_root() / "text_variables_resume.json";
+    const auto saved = w.run.game->save_from("talk", at, file);
+    ASSERT_TRUE(saved) << saved.error().message;
+    const auto state = w.run.game->state_hash();
+
+    text_run other(pack, "resume_loaded", false);
+    ASSERT_TRUE(other.walk);
+    auto loaded = other.run.game->load_from(file);
+    ASSERT_TRUE(loaded) << loaded.error().message;
+    ASSERT_NE(*loaded, nullptr);
+    EXPECT_EQ((*loaded)->name(), "talk");
+    EXPECT_EQ(other.texts().at("story.mood"), "calm");
+    EXPECT_EQ(other.texts().at("story.tag"), "tagged");
+    EXPECT_EQ(other.texts().at("story.word"), "w");
+    EXPECT_FALSE(other.run.game->mod_variables()->contains("story.tag"));
+    EXPECT_FALSE(other.run.game->mod_variables()->contains("story.word"));
+    // (The whole state is the saved game's: the same hash as the game that went on unsaved.)
+    EXPECT_EQ(other.run.game->state_hash(), state);
+    const auto again = test_files::temp_root() / "text_variables_resume_again.json";
+    ASSERT_TRUE(other.run.game->save_from("talk", at, again));
+    EXPECT_EQ(text_of(again), text_of(file));
+}
+
+TEST(text_variables, a_number_written_beside_a_text_takes_its_place_for_good) {
+    const auto pack = pack_with_text("beside");
+    text_run w(pack, "beside");
+    ASSERT_TRUE(w.walk);
+    // (Code that writes numbers alone puts one on a name that holds text: the number is what the
+    // name holds from then on. The text is dropped as the texts are next looked at, so it is not
+    // counted, nor saved, nor seen again once the number goes.)
+    auto& numbers = *w.run.game->mod_variables();
+    numbers["story.asked"] = 4;
+    EXPECT_FALSE(w.texts().contains("story.asked"));
+    numbers.erase("story.asked");
+    EXPECT_FALSE(w.texts().contains("story.asked"));
+    const auto file = test_files::temp_root() / "text_variables_beside.json";
+    ASSERT_TRUE(w.run.game->save_to(file));
+    EXPECT_EQ(text_of(file).find("\"story.asked\""), std::string::npos);
+}
+
+TEST(text_variables, a_saved_game_of_many_entities_is_held_to_the_ceilings_of_the_whole_game) {
+    // Texts spread over the variables of many entities: each entity within the ceilings, the
+    // game's texts together past them. The load is refused, naming the ceiling.
+    const auto pack = pack_with_text("entities");
+    text_run w(pack, "entities");
+    ASSERT_TRUE(w.walk);
+    const auto file = test_files::temp_root() / "text_variables_entities.json";
+    ASSERT_TRUE(w.run.game->save_to(file));
+    auto doc = nlohmann::json::parse(text_of(file));
+    auto many = doc;
+    for (auto& entity : many.at("entities"))
+        for (int i = 0; i < 1000; ++i)
+            entity["variables"]["story.t" + std::to_string(i)] = "x";
+    ASSERT_GT(many.at("entities").size() * 1000, text_ceilings::count);
+    const auto many_file = test_files::temp_root() / "text_variables_entities_many.json";
+    std::ofstream(many_file) << many.dump();
+    text_run other(pack, "entities_loaded", false);
+    ASSERT_TRUE(other.walk);
+    const auto refused = other.run.game->load_from(many_file);
+    ASSERT_FALSE(refused);
+    EXPECT_NE(refused.error().message.find("4096 at the most"), std::string::npos)
+        << refused.error().message;
+    // (And the bytes: 60 texts of 4000 letters on each of five entities, 300 texts of 1.2 MB.)
+    auto big = doc;
+    ASSERT_GE(big.at("entities").size(), 5u);
+    for (std::size_t e = 0; e < 5; ++e)
+        for (int i = 0; i < 60; ++i)
+            big.at("entities")[e]["variables"]["story.big" + std::to_string(i)] =
+                std::string(4000, 'b');
+    const auto big_file = test_files::temp_root() / "text_variables_entities_big.json";
+    std::ofstream(big_file) << big.dump();
+    const auto too_big = other.run.game->load_from(big_file);
+    ASSERT_FALSE(too_big);
+    EXPECT_NE(too_big.error().message.find("1 MiB at the most"), std::string::npos)
+        << too_big.error().message;
+    // (The saved game as it was is read.)
+    EXPECT_TRUE(other.run.game->load_from(file));
 }
