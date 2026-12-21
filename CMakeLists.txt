@@ -46,6 +46,20 @@ if(NOT MSVC)
   add_compile_options(-ffp-contract=off)
 endif()
 
+# A compiler warning in the program's own code stops the build (-Werror) where STARSPEED_WERROR is ON. tools/check.sh
+# turns it on in its Debug builds with GCC and Clang; it is off by default, so that a build of one's own, and a Release
+# build above all, is never stopped by a warning a newer compiler adds (GCC 15, optimising, gives some from inside the standard
+# library's headers that look mistaken; the checks build no Release configuration and do not count them). Set here, after the libraries are found and the vendored ones added,
+# so that it reaches the program's directories alone, as -ffp-contract=off does. GCC and Clang only.
+option(STARSPEED_WERROR "Treat compiler warnings in the program's own code as errors (GCC and Clang)" OFF)
+if(STARSPEED_WERROR)
+  if(MSVC)
+    message(WARNING "STARSPEED_WERROR is for GCC and Clang; it is not applied with MSVC")
+  else()
+    add_compile_options(-Werror)
+  endif()
+endif()
+
 add_subdirectory(engine)
 add_subdirectory(games)
 add_subdirectory(app)

@@ -90,11 +90,16 @@ On Windows, with Visual Studio 2022 and vcpkg (which also fetches SDL3), an opti
 
 The program is developed and played on Linux; the Windows build is not tested regularly.
 
-Before a change is pushed, `tools/check.sh` builds with GCC and with Clang, fails on any compiler warning in the
-project's own code that its Debug builds give (the vendored libraries are left out; a build of your own is not stopped by warnings), runs the
-tests of both, checks a few rules of the source tree (`tools/lint.sh`) and reports changed lines that `clang-format`
+Before a change is pushed, `tools/check.sh` builds with GCC and with Clang (each that is installed), fails on any
+compiler warning in the project's own code that its Debug builds give, runs the tests of both, checks a few rules of the source tree (`tools/lint.sh`) and reports changed lines that `clang-format`
 would lay out differently.
 Tests that need a game run when `STARSPEED_DATA` names the installations (separated by `:`).
+
+The check's builds are configured with `-DSTARSPEED_WERROR=ON`, which makes a warning in the program's own code an error
+(`-Werror`, GCC and Clang); the vendored libraries and those built from their own source are not affected. The option is
+off by default, so a build of your own, and a Release build above all, is never stopped by a warning: a newer compiler
+may add some (GCC 15, optimising, gives some from inside the standard library's headers that look mistaken), and the
+check builds no Release configuration. Turn it on in your own Debug build to see a warning as the check will.
 
 ## Play
 

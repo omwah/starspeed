@@ -1,6 +1,10 @@
 #!/bin/bash
 # What is checked before a change is pushed: a build and the tests with GCC and with Clang, with no compiler warning
 # in the project's own code, the lints, the shaders' header against the shaders, and the format of the changed lines.
+# The builds are Debug ones with STARSPEED_WERROR=ON: a warning in the program's own code stops the build as an error
+# (-Werror), in either compiler. A compiler that is not installed is not built with, and says so; the check fails where
+# neither is. No Release configuration is built, so the warnings only an optimising build gives are not seen (GCC 15
+# gives some from inside the standard library's headers there that look mistaken; they are left out of this policy).
 #   tools/check.sh [<commit to compare the format against>]      (default: the branch's upstream)
 # Tests that need a game run when STARSPEED_DATA names it. The format check only reports, unless
 # STARSPEED_FORMAT_STRICT=1. CHECK_JOBS sets the number of parallel jobs. STARSPEED_REQUIRE_GPU=0 lets the GPU
@@ -36,22 +40,35 @@ case $changes in
         ;;
 esac
 
+compilers=0
+mkdir -p build
 for compiler in "gcc g++" "clang clang++"; do
     read -r cc cxx <<< "$compiler"
     dir=build/check-$cc
     echo "== $cc: build"
+    if ! command -v "$cxx" > /dev/null; then
+        echo "$cxx is not installed: not built with it"
+        continue
+    fi
+    compilers=$((compilers + 1))
     generator=()
     # Ninja where it is installed, but never switch a directory that is already configured.
     [ -f "$dir/CMakeCache.txt" ] || ! command -v ninja > /dev/null || generator=(-G Ninja)
     built=1
-    { cmake -S . -B "$dir" "${generator[@]}" -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_COMPILER="$cc" -DCMAKE_CXX_COMPILER="$cxx" &&
-      cmake --build "$dir" -j"$jobs"; } > "$dir.log" 2>&1 || built=0
-    # The compiler's warnings in the project's own code fail the check (the build itself does not stop at them): those
-    # of the vendored libraries and of a library built from its own source (third_party, _deps) and of the system's
-    # headers are not counted. Only what this build compiled is seen, so the files that warned are touched: the next run
-    # compiles them again and cannot pass until they are clean. The builds are Debug: a warning that only an optimising
-    # build gives (maybe-uninitialized, array-bounds) is not seen.
-    warnings=$(grep -E '(^|: )warning: ' "$dir.log" | grep -vE '(^|/)(third_party|_deps)/|^/usr/' | sort -u)
+    # The build goes on past a file that fails, so that every warning made an error is seen in one run.
+    { cmake -S . -B "$dir" "${generator[@]}" -DCMAKE_BUILD_TYPE=Debug -DSTARSPEED_WERROR=ON \
+          -DCMAKE_C_COMPILER="$cc" -DCMAKE_CXX_COMPILER="$cxx" &&
+      if grep -q '^CMAKE_GENERATOR:INTERNAL=Ninja$' "$dir/CMakeCache.txt"; then
+          cmake --build "$dir" -j"$jobs" -- -k 0
+      else
+          cmake --build "$dir" -j"$jobs" -- -k
+      fi; } > "$dir.log" 2>&1 || built=0
+    # A warning in the project's own code is an error there (STARSPEED_WERROR), which fails the build and the check.
+    # The warnings the build still prints as warnings (the linker's, or those of a directory the option does not reach)
+    # fail the check too, unless they are the vendored libraries', a library's built from its own source (third_party,
+    # _deps) or the system headers'. Only what this build compiled is seen, so the files that warned are touched: the
+    # next run compiles them again and cannot pass until they are clean.
+    warnings=$(grep -E '(^|: )warning: |\[-Werror[,=]' "$dir.log" | grep -vE '(^|/)(third_party|_deps)/|^/usr/' | sort -u)
     if [ -n "$warnings" ]; then
         echo "$(wc -l <<< "$warnings") compiler warnings in the project's own code ($dir.log):"
         head -n 20 <<< "$warnings"
@@ -74,5 +91,9 @@ for compiler in "gcc g++" "clang clang++"; do
     }
     grep -E 'tests passed|tests failed|\*\*\*Failed' "$dir-tests.log"
 done
+if [ $compilers = 0 ]; then
+    echo "neither g++ nor clang++ is installed: nothing was built"
+    status=1
+fi
 [ $status = 0 ] && echo "== all passed" || echo "== FAILED"
 exit $status
