@@ -733,7 +733,8 @@ the picture panel and the table panel.
   in the highlight colour. When there are more replies than fit, scroll arrows show to the left of
   the buttons (the arrow that has more to show is lit; a click on one moves the choice three
   replies, like a turn of the wheel). The scene holds the pack's picture `pictures/talk/<the
-  speaker's name>.png` (the name in lower case) if it has one, else its
+  speaker's name>.png` (the name in lower case, or else its plain form as a system's picture has it:
+  "Old Hal's Folk" at `old-hals-folk.png`) if it has one, else its
   `pictures/systems/<system>.png` when the talk is at a system, else the speaker's name alone in the
   panel. A conversation whose `pan` names a [sprite speaker](sprites.md) has that in the panel instead,
   fitted to it, idling and talking.

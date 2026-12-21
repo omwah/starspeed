@@ -1509,8 +1509,12 @@ private:
             const auto cluster = lazy_->cluster(n);
             if (!cluster || !*cluster)
                 continue;
+            // (The file each system's page reads, and the first system that reads it.)
+            std::map<std::string, std::size_t, std::less<>> read_by;
             for (std::size_t i = 0; i < (*cluster)->systems.size(); ++i) {
                 const auto& system_name = (*cluster)->systems[i].name;
+                const std::string place =
+                    "system " + std::to_string(i) + " ('" + system_name + "')";
                 // (The page reads the first of the names the pack has, and only at a plain path:
                 // a file named with a space or an apostrophe is as no file.)
                 const auto names = games::screens::system_picture_names(system_name);
@@ -1528,6 +1532,18 @@ private:
                         break;
                     }
                 }
+                // Two systems whose names come to one file show one picture: a warning, as a
+                // pack may mean it.
+                const std::string wanted = "pictures/" + area->folder + "/" + names.back() + ".png";
+                const bool readable = gp::plain_pack_path(area->folder + "/" + names.back());
+                if (const std::string& reads = found ? *found : wanted; found || readable) {
+                    if (const auto [at, first] = read_by.emplace(reads, i); !first)
+                        add_warning(file, place,
+                                    "its page shows the same picture, " + reads + ", as system " +
+                                        std::to_string(at->second) + " ('" +
+                                        (*cluster)->systems[at->second].name +
+                                        "'): the two names come to one file name");
+                }
                 if (found) {
                     // (The page draws only an 8-bit picture: any other it leaves out, with no
                     // word.)
@@ -1544,8 +1560,18 @@ private:
                                 convert_words(*found));
                     continue;
                 }
-                const std::string wanted = "pictures/" + area->folder + "/" + names.back() + ".png";
-                add(file, "system " + std::to_string(i) + " ('" + system_name + "')",
+                if (!readable) {
+                    // (No file is read for it: its name has no letter or digit of ASCII, or its
+                    // file name would be longer than a pack's paths may be.)
+                    add(file, place,
+                        "the system page can show no picture for it: its name has no file name "
+                        "the game can read (a plain file name is made of its letters and digits "
+                        "of ASCII, '.', '-' and '_', at most 64 of them; see "
+                        "layouts-system_view.md); give the system a name with some, or leave "
+                        "'picture' out of the layout");
+                    continue;
+                }
+                add(file, place,
                     "the system page looks for the picture " + wanted +
                         " (the 'picture' of layouts/system_view.json) and the pack has none" +
                         (not_plain ? "; " + *not_plain +

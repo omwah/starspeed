@@ -140,16 +140,6 @@ bool draw_default_picture(render::renderer& r, const ui::theme& colours, const r
 void draw_default_arrow(render::renderer& r, const render::rect& area, bool up,
                         render::color_index colour);
 
-/// The name of the picture a default page looks for: `folder`, then `name` in lower case (the
-/// picture is pictures/<folder>/<name>.png of the pack).
-inline std::string default_picture_name(std::string_view folder, std::string_view name) {
-    std::string out(folder);
-    out += '/';
-    for (const char ch : name)
-        out += static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
-    return out;
-}
-
 /// Whether (x, y) lies inside `r`.
 inline bool in_rect(const render::rect& r, int x, int y) {
     return x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;

@@ -177,36 +177,46 @@ once as the rush ends or is left. A game with none of them hears nothing of the 
 
 The program plays no tune of its own for the star chart, the system's page or the trading page (only the title,
 the opening, a talk's `music.talk.<species>` and the ending have theirs). A game's script gives them one with the
-events the screens tell and the `music` request ([what a handler may ask for](README.md#what-a-handler-may-ask-for)):
-`screen_opened` is told as a screen comes on (its `name`: `chart`, `system_page`, `trade`, `talk`, `cockpit`, ...;
-`chart_opened` too, for the chart alone), and `screen_closed` as one leaves, so the screen it uncovers is known
-where only one can be under it. A tune asked for in a handler starts at the end of that tick, and one tune plays at a
-time, so asking for another replaces it.
+events the screens tell and the `music` request ([what a handler may ask for](README.md#what-a-handler-may-ask-for)).
+`screen_opened` is told as a screen comes on display, with its `name`; `screen_closed` as one leaves. A pack's star
+chart is `chart`, the page of a system `system_view`, the trading page `trade` and a talk `talk` (the cockpit is
+`cockpit`; the event's `name` is what to match, and a script that prints it sees every one). A screen that comes back
+into view as the one over it closes is not told `screen_opened` again: the page of a system is opened over the chart,
+and a talk or the trading page over the page, so leaving the page uncovers the chart with no event but the page's
+`screen_closed`. A script that keeps the screens shown, as the events tell them, can play the tune of whichever is on
+top. A tune asked for in a handler starts at the end of that tick, and one tune plays at a time, so asking for
+another replaces it.
 
 ```lua
 local ss = starspeed
-local tunes = {chart = "music.travel", system_page = "music.business", trade = "music.business"}
-local playing -- (not saved: a load or a new game silences the tune, and starts this afresh)
-local function play(cue)
-    if cue ~= playing then ss.music(cue) playing = cue end
+local tunes = {chart = "music.travel", system_view = "music.business", trade = "music.business"}
+local shown = {}  -- the screens on display, from the bottom, as the events tell them
+local playing     -- the tune last asked for, while it is the one playing
+local function follow()
+    local top = shown[#shown]
+    local tune = top and tunes[top]
+    if not tune then playing = nil return end -- (a screen of no tune here: a talk plays its own)
+    if tune ~= playing then ss.music(tune) playing = tune end
 end
-ss.on("game_started", function() playing = nil end)
-ss.on("game_loaded", function() playing = nil end)
-ss.on("screen_opened", function(e)
-    if tunes[e.name] then play(tunes[e.name])
-    elseif e.name == "talk" then playing = nil end -- (the talk plays its own)
-end)
--- A talk is opened over the system's page: going back to it, its tune again.
+ss.on("game_loaded", function() shown, playing = {}, nil end) -- (the screens left are not told)
+ss.on("screen_opened", function(e) shown[#shown + 1] = e.name follow() end)
 ss.on("screen_closed", function(e)
-    if e.name == "talk" then play("music.business") end
+    for i = #shown, 1, -1 do
+        if shown[i] == e.name then table.remove(shown, i) break end
+    end
+    follow()
 end)
--- In the cockpit, silence (or a tune of its own): ss.music("stop") ends the tune playing.
-ss.on("fight_started", function() playing = nil ss.music("stop") end)
 ```
 
-`music.travel` and `music.business` are cues of the pack's `cues.json` (any names of class `music`). A screen that
-comes back into view when one over it closes is not told `screen_opened` again, which is why the talk's
-`screen_closed` is heard above. The walk plays no sound, so this changes nothing it reports.
+Played through on small-trade (New game, the chart; Quay chosen and reached, its page; the trading page and back; a
+talk with Pell and back; Leave, the chart again), it asks for `music.travel`, `music.business`, nothing as the trading
+page comes and goes (its tune is the page's), nothing as the talk opens (the talk's own plays), `music.business` as the
+talk closes, and `music.travel` as the page is left. `music.travel` and `music.business` are cues of the pack's
+`cues.json` (any names of class `music`). A screen not in `tunes` (a cockpit, the title) leaves what is playing, or
+plays its own, and the tune is asked for again when a screen of `tunes` is on top once more. `playing` is not saved:
+loading a game silences the tune, and the loaded game's screen, told `screen_opened`, asks again (only that screen
+is told: the screens under it are not known to the script until they are opened again). The walk plays no
+sound, so this changes nothing it reports.
 
 ## Layers
 

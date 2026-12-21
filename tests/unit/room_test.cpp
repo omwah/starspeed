@@ -293,6 +293,15 @@ TEST(room_set, a_name_of_only_invisible_characters_shows_no_tip) {
     EXPECT_FALSE(room::silent_name("Pull"));
     EXPECT_FALSE(room::silent_name("\xE2\x80\x8Bx"));
     EXPECT_FALSE(room::silent_name("\xE2\x80"));
+    // The spaces that draw as blank, the soft hyphen and a carriage return are silent too.
+    for (const char* blank :
+         {"\xC2\xA0", "\xC2\xAD", "\xE2\x80\x80", "\xE2\x80\x85", "\xE2\x80\x8A", "\xE2\x80\xAF",
+          "\xE3\x80\x80", "\r", " \r\n\t\xC2\xA0\xE2\x80\x8B"})
+        EXPECT_TRUE(room::silent_name(blank)) << blank;
+    // (Not the characters beside them: a hyphen, a left-to-right mark, an ideographic full stop,
+    // an inverted exclamation mark.)
+    for (const char* seen : {"\xE2\x80\x90", "\xE2\x80\x8E", "\xE3\x80\x82", "\xC2\xA1"})
+        EXPECT_FALSE(room::silent_name(seen)) << seen;
 }
 
 TEST(room_director, the_keys_go_through_what_is_pointed_at_from_left_to_right) {

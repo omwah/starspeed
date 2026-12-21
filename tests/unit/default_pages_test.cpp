@@ -1294,6 +1294,71 @@ TEST(default_pages_arrangement,
     EXPECT_NE(view->picture(), nullptr);
 }
 
+TEST(default_pages_arrangement,
+     a_speaker_named_with_spaces_or_an_apostrophe_has_its_talk_picture_at_its_plain_file_name) {
+    // small-flight's Wardens renamed "Old Ward's Folk": the plain talk page looks for
+    // pictures/talk/old ward's folk.png (not a plain path: never read), then old-wards-folk.png.
+    const auto dir = test_files::temp_root() / "default_pages_talk_plain";
+    fs::remove_all(dir);
+    fs::copy(fs::path(STARSPEED_SOURCE_DIR) / "packs/examples/small-flight", dir,
+             fs::copy_options::recursive);
+    // (Its talks and words, as a game of files alone: no script, so no fights.)
+    std::ofstream(dir / "game.toml")
+        << "id = \"small-flight\"\nname = \"Small Flight\"\napi = 1\nformat = 3\n"
+           "subsystems = [\"chart\", \"travel\", \"trade\", \"talks\"]\n"
+           "[program]\nconversations = \"conversations\"\n" +
+               hd_display;
+    {
+        // (and no species that names a maker of fights, which only the script registers)
+        const auto species = dir / "species.json";
+        std::ifstream in(species);
+        std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+        in.close();
+        const std::string fight = "\"fight\": \"raider_wing\", ";
+        const auto at = text.find(fight);
+        ASSERT_NE(at, std::string::npos);
+        text.erase(at, fight.size());
+        std::ofstream(species) << text;
+    }
+    {
+        const auto words = dir / "content/screen_words.json";
+        std::ifstream in(words);
+        std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+        in.close();
+        const auto at = text.find("\"Wardens\"");
+        ASSERT_NE(at, std::string::npos);
+        text.replace(at, 9, "\"Old Ward's Folk\"");
+        std::ofstream(words) << text;
+    }
+    const auto talk_picture = [&] {
+        loaded run(dir);
+        EXPECT_NE(run.game, nullptr);
+        if (!run.game)
+            return false;
+        const auto page = run.game->meet(3, 2);
+        const auto* talk = dynamic_cast<const screens::conversation_screen*>(page.get());
+        EXPECT_NE(talk, nullptr);
+        return talk && talk->scene_picture() != nullptr;
+    };
+    // (Without the pictures of its systems, which a talk at one would fall back on.)
+    fs::remove_all(dir / "pictures/systems");
+    ASSERT_FALSE(fs::exists(dir / "pictures/talk"));
+    EXPECT_FALSE(talk_picture());
+    fs::create_directories(dir / "pictures/talk");
+    const auto picture = dir / "pictures/title.png";
+    fs::copy_file(picture, dir / "pictures/talk/old ward's folk.png");
+    EXPECT_FALSE(talk_picture()); // (a name that is not a plain file name is never read)
+    fs::copy_file(picture, dir / "pictures/talk/old-wards-folk.png");
+    EXPECT_TRUE(talk_picture());
+    // A plain name is its own plain form: "Wardens" has its picture at wardens.png, as before.
+    using screens::picture_file_names;
+    EXPECT_EQ(picture_file_names("Wardens"), std::vector<std::string>{"wardens"});
+    EXPECT_EQ(picture_file_names("Old Ward's Folk"),
+              (std::vector<std::string>{"old ward's folk", "old-wards-folk"}));
+    // (A name with no letter or digit of ASCII has no plain form.)
+    EXPECT_EQ(picture_file_names("\xC3\x89\xC3\x89"), std::vector<std::string>{"\xC3\x89\xC3\x89"});
+}
+
 namespace {
 
 /// A conversation screen of the plain page, in a pack of 1920 by 1080, opened at its first node.

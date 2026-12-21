@@ -2964,6 +2964,18 @@ TEST(cockpit_layout, a_meter_crosses_or_fuel_gauge_left_out_leaves_the_picture_a
     EXPECT_EQ(*back, *read);
     // The original's record says nothing of them.
     EXPECT_EQ(games::screens::write_cockpit_layout(original).find("shown"), std::string::npos);
+    // One left out is drawn nowhere, so its place is not judged: it may lie outside the space (or
+    // be too small for the missiles), where one that is shown may not.
+    for (const char* hidden :
+         {R"({"meter": {"x": 4000, "y": 4000, "shown": false}})",
+          R"({"crosses": {"x": 4000, "y": 0, "w": 4, "h": 4, "shown": false}})",
+          R"({"fuel": {"x": 4000, "line_x": 4000, "max_y": 4000, "shown": false}})"}) {
+        const auto taken = games::screens::read_cockpit_layout(hidden, "c.json");
+        EXPECT_TRUE(taken) << hidden << ": " << taken.error().message;
+        std::string shown_too(hidden);
+        shown_too.replace(shown_too.find("false"), 5, "true");
+        EXPECT_FALSE(games::screens::read_cockpit_layout(shown_too, "c.json")) << shown_too;
+    }
     for (const char* bad : {R"({"meter": {"shown": 0}})", R"({"crosses": {"shown": "no"}})",
                             R"({"fuel": {"shown": null}})"}) {
         const auto refused = games::screens::read_cockpit_layout(bad, "c.json");

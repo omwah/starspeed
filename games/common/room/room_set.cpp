@@ -485,10 +485,17 @@ bool room_name(std::string_view name) {
 }
 
 bool silent_name(std::string_view name) {
+    // (The zero-width space, non-joiner and joiner, the word joiner, the byte-order mark, the
+    // soft hyphen, and the spaces that draw as blank: no-break, U+2000 to U+200A, the narrow
+    // no-break space and the ideographic space.)
     static constexpr std::string_view invisible[] = {
-        "\xE2\x80\x8B", "\xE2\x80\x8C", "\xE2\x80\x8D", "\xE2\x81\xA0", "\xEF\xBB\xBF"};
+        "\xE2\x80\x8B", "\xE2\x80\x8C", "\xE2\x80\x8D", "\xE2\x81\xA0", "\xEF\xBB\xBF",
+        "\xC2\xAD",     "\xC2\xA0",     "\xE2\x80\x80", "\xE2\x80\x81", "\xE2\x80\x82",
+        "\xE2\x80\x83", "\xE2\x80\x84", "\xE2\x80\x85", "\xE2\x80\x86", "\xE2\x80\x87",
+        "\xE2\x80\x88", "\xE2\x80\x89", "\xE2\x80\x8A", "\xE2\x80\xAF", "\xE3\x80\x80"};
     while (!name.empty()) {
-        if (name.front() == ' ' || name.front() == '\t' || name.front() == '\n') {
+        if (name.front() == ' ' || name.front() == '\t' || name.front() == '\n' ||
+            name.front() == '\r') {
             name.remove_prefix(1);
             continue;
         }

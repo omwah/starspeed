@@ -128,7 +128,8 @@ gauge are drawn unless the layout leaves them out, each with `"shown": false` in
 
 One that is left out is not drawn at all: its place keeps what the cockpit's picture has there (paint
 the panel there as you like), and nothing else changes (a gun, missiles and a tank still work as the
-game's rules say; the bars and dials that read the fuel still read it). Left out of the record, or
+game's rules say; the bars and dials that read the fuel still read it). Its place is not judged either:
+the rest of its object may be left out or lie outside the space. Left out of the record, or
 `true`, each is drawn as in the original games. Each of these instruments is made of the cockpit's
 picture, so the picture must be drawn for those that are shown:
 

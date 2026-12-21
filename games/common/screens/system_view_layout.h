@@ -13,14 +13,15 @@
 
 namespace starspeed::games::screens {
 
-/// The names a system's picture is looked for by, in this order: the system's name in lower case,
-/// and then, where it is another, its plain file name: the name in lower case with each space
-/// turned to '-' and every other byte that is not a letter, a digit, '.', '-' or '_' left out
-/// (an apostrophe, a letter beyond ASCII), and no '.' at its start ("Hale's Reach" is
-/// `hales-reach`). The first is read only where it is itself a plain name, so a system named with
-/// spaces or apostrophes has its picture at the second.
-inline std::vector<std::string> system_picture_names(std::string_view system_name) {
-    std::string lower(system_name), plain;
+/// The names a picture named after something (a system, a talk's speaker) is looked for by, in
+/// this order: the name in lower case, and then, where it is another, its plain file name: the
+/// name in lower case with each space turned to '-' and every other byte that is not a letter, a
+/// digit, '.', '-' or '_' left out (an apostrophe, a letter beyond ASCII), and no '.' at its start
+/// ("Hale's Reach" is `hales-reach`). The first is read only where it is itself a plain name, so
+/// a name with spaces or apostrophes has its picture at the second. A name with no plain form
+/// (no letter or digit of ASCII) has the first alone.
+inline std::vector<std::string> picture_file_names(std::string_view name) {
+    std::string lower(name), plain;
     for (auto& c : lower)
         c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
     for (const char c : lower) {
@@ -36,24 +37,36 @@ inline std::vector<std::string> system_picture_names(std::string_view system_nam
     return names;
 }
 
-/// The picture of the system called `system` in `folder` of `content`'s pictures (a
-/// `content_source`), by the first of `system_picture_names` it has, or null; `name` is set to the
-/// last name looked for (`<folder>/<name>`), the plain form where none was found.
+/// The names a system's picture is looked for by (`picture_file_names`).
+inline std::vector<std::string> system_picture_names(std::string_view system_name) {
+    return picture_file_names(system_name);
+}
+
+/// The picture named after `name` in `folder` of `content`'s pictures (a `content_source`), by
+/// the first of `picture_file_names` it has, or null; `path` is set to the last name looked for
+/// (`<folder>/<name>`), the plain form where none was found.
 template <class Content>
-auto find_system_picture(const Content& content, std::string_view folder, std::string_view system,
-                         std::string* name = nullptr) {
+auto find_named_picture(const Content& content, std::string_view folder, std::string_view name,
+                        std::string* path = nullptr) {
     decltype(content.picture(std::string_view{})) found;
-    for (const auto& one : system_picture_names(system)) {
-        std::string path(folder);
-        path += '/';
-        path += one;
-        found = content.picture(path);
-        if (name)
-            *name = path;
+    for (const auto& one : picture_file_names(name)) {
+        std::string at(folder);
+        at += '/';
+        at += one;
+        found = content.picture(at);
+        if (path)
+            *path = at;
         if (found)
             break;
     }
     return found;
+}
+
+/// The picture of the system called `system` in `folder` (`find_named_picture`).
+template <class Content>
+auto find_system_picture(const Content& content, std::string_view folder, std::string_view system,
+                         std::string* name = nullptr) {
+    return find_named_picture(content, folder, system, name);
 }
 
 /// The system view's layout, in units of its own space.

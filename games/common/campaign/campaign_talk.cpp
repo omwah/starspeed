@@ -355,9 +355,9 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind, b
     if (const auto metrics = default_page_metrics()) {
         talk->set_page_metrics(*metrics);
         // (The scene frame of the plain page holds the picture the pack has for the speaker,
-        // pictures/talk/<name in lower case>.png, or else for the system the talk is at,
-        // pictures/systems/<name>.png, as the system's page finds it.)
-        auto picture = content_->picture(screens::default_picture_name("talk", name));
+        // pictures/talk/<name>.png (in lower case, or its plain form), or else for the system the
+        // talk is at, pictures/systems/<name>.png, as the system's page finds it.)
+        auto picture = screens::find_named_picture(*content_, "talk", name);
         if (!picture && here && !between_ships)
             picture = screens::find_system_picture(*content_, "systems", here->name);
         talk->set_scene_picture(std::move(picture));

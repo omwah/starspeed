@@ -235,6 +235,54 @@ TEST(example_pack, one_page_is_pictured_by_a_mod_that_opens_it_as_the_chart_come
     }
 }
 
+TEST(example_pack,
+     the_music_recipe_asks_for_each_screens_tune_through_the_chart_a_page_a_trade_and_a_talk) {
+    // The recipe of sound.md ("Music for a screen") as a mod over small-trade, its music requests
+    // printed as well as made, played through the game: New game, the chart; Quay reached, its
+    // page; the trading page and back (Escape); a talk with Pell (Go on, then Leave) and back; the
+    // page left (its Leave), the chart again.
+    const fs::path work = starspeed::test_files::temp_root() / "example_pack" / "screen_music";
+    fs::remove_all(work);
+    const auto page = text_of(source / "docs/modding/experimental/sound.md");
+    const auto from = page.find("```lua\n", page.find("## Music for a screen"));
+    const auto to = page.find("```", from + 7);
+    ASSERT_NE(from, std::string::npos);
+    ASSERT_NE(to, std::string::npos);
+    auto recipe = page.substr(from + 7, to - from - 7);
+    const std::string asked = "ss.music(tune)";
+    const auto at = recipe.find(asked);
+    ASSERT_NE(at, std::string::npos);
+    recipe.replace(at, asked.size(), "print(\"music \" .. tune) ss.music(tune)");
+    write(work / "mods/music/mod.toml", "id = \"music\"\nname = \"Music\"\nversion = \"1.0.0\"\n"
+                                        "kind = \"lua\"\napi = 1\nexperimental = true\n");
+    write(work / "mods/music/main.lua", recipe);
+    auto keys = text_of(example / "recordings/system.input");
+    keys.erase(keys.find("200 end"));
+    keys += "150 down key:down\n151 up key:down\n160 down key:return\n161 up key:return\n"
+            "250 down key:escape\n251 up key:escape\n300 down key:up\n301 up key:up\n"
+            "310 down key:return\n311 up key:return\n360 pointer 356 626\n361 pointer 358 628\n"
+            "370 down mouse:left\n371 up mouse:left\n420 pointer 928 626\n421 pointer 930 628\n"
+            "430 down mouse:left\n431 up mouse:left\n480 down key:down\n481 up key:down\n"
+            "490 down key:down\n491 up key:down\n500 down key:return\n501 up key:return\n600 end\n";
+    write(work / "screens.input", keys);
+    std::string said;
+    EXPECT_EQ(
+        launch(example,
+               "--mods " + quoted(work / "mods") + " --replay " + quoted(work / "screens.input"),
+               said),
+        0)
+        << said;
+    EXPECT_NE(said.find("screen chart"), std::string::npos) << said;
+    std::vector<std::string> tunes;
+    std::istringstream lines(said);
+    for (std::string line; std::getline(lines, line);)
+        if (const auto m = line.find("mod music: music "); m != std::string::npos)
+            tunes.push_back(line.substr(m + 17));
+    EXPECT_EQ(tunes, (std::vector<std::string>{"music.travel", "music.business", "music.business",
+                                               "music.travel"}))
+        << said;
+}
+
 TEST(example_pack, the_ending_is_made_and_written_as_a_picture) {
     const fs::path shot = starspeed::test_files::temp_root() / "example_pack" / "ending.png";
     fs::create_directories(shot.parent_path());
@@ -287,6 +335,39 @@ TEST(example_pack, the_check_finds_a_system_picture_where_the_page_does_and_only
     fs::rename(pack / "pictures/systems/wick's rest.png", pack / "pictures/systems/wicks-rest.png");
     found = pictures(check_pack(pack));
     EXPECT_TRUE(found.empty()) << all_of(found);
+}
+
+TEST(example_pack,
+     the_check_tells_a_system_name_with_no_readable_file_name_and_two_names_of_one_file) {
+    // Tallow renamed with letters beyond ASCII alone: no file name can be read for it, and the
+    // check says that, not to add a file the page would never read. Ember renamed "Wick!" and Wick
+    // both come to wick.png, which is a warning.
+    const auto pack = copy_of_example("system_picture_names");
+    auto text = text_of(pack / "clusters/1.json");
+    for (const auto& [from, to] : std::vector<std::pair<std::string, std::string>>{
+             {"\"Tallow\"", "\"\xC3\x89\xC3\x89\""}, {"\"Ember\"", "\"Wick!\""}}) {
+        const auto at = text.find(from);
+        ASSERT_NE(at, std::string::npos);
+        text.replace(at, from.size(), to);
+    }
+    write(pack / "clusters/1.json", text);
+    std::vector<problem> about;
+    for (const auto& p : check_pack(pack))
+        if (p.file == "clusters/1.json")
+            about.push_back(p);
+    EXPECT_TRUE(has_problem(about, "clusters/1.json", "system 3",
+                            "its name has no file name the game can read"))
+        << all_of(about);
+    EXPECT_FALSE(has_problem(about, "clusters/1.json", "system 3", "add that picture"))
+        << all_of(about);
+    const auto twice = std::ranges::find_if(about, [](const problem& p) {
+        return p.place.find("system 4") != std::string::npos &&
+               p.what.find("pictures/systems/wick.png") != std::string::npos;
+    });
+    ASSERT_NE(twice, about.end()) << all_of(about);
+    EXPECT_TRUE(twice->warning);
+    EXPECT_NE(twice->what.find("as system 2 ('Wick')"), std::string::npos) << twice->what;
+    EXPECT_EQ(about.size(), 2u) << all_of(about);
 }
 
 TEST(example_pack, a_game_with_no_system_page_picture_is_told_nothing_of_system_pictures) {

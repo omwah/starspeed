@@ -1029,11 +1029,12 @@ std::string cockpit_layout_problem(const cockpit_layout& l) {
         return outside("'message.clear'");
     if (l.view_label.x >= w || l.view_label.y >= h)
         return outside("'view_label'");
-    if (!inside(l.meter, w, h))
+    // (A meter, crosses or fuel gauge left out is drawn nowhere: its place is not judged.)
+    if (l.meter_shown && !inside(l.meter, w, h))
         return outside("'meter'");
     // (The crosses are drawn four units to a missile, five to a row in the original games, in two
     // rows four high and six apart: their place holds that much.)
-    if (l.crosses.w < 4 * l.missiles_per_row || l.crosses.h < 10)
+    if (l.crosses_shown && (l.crosses.w < 4 * l.missiles_per_row || l.crosses.h < 10))
         return "'crosses' must be at least " + std::to_string(4 * l.missiles_per_row) +
                " units wide and 10 high (two rows of " +
                (l.missiles_per_row == 5 ? "five" : std::to_string(l.missiles_per_row)) +
@@ -1053,7 +1054,7 @@ std::string cockpit_layout_problem(const cockpit_layout& l) {
         for (std::size_t j = i + 1; j < l.blink.size(); ++j)
             if (l.blink[i] == l.blink[j])
                 return "'blink_entries' must be four different palette entries";
-    if (!inside(l.crosses, w, h))
+    if (l.crosses_shown && !inside(l.crosses, w, h))
         return outside("'crosses'");
     const auto& s = l.slider;
     if (!inside({s.x, s.top, s.w, s.h}, w, h) || !inside({s.cut_x, s.cut_y, s.w, s.h}, w, h) ||
@@ -1071,8 +1072,9 @@ std::string cockpit_layout_problem(const cockpit_layout& l) {
             return outside("'slider.throttle_tick'");
     }
     const auto& f = l.fuel;
-    if (!inside({f.x, s.top, f.w, f.h}, w, h) || !inside({f.x, s.top, f.cut_w, 1}, w, h) ||
-        !inside({f.cut_x, s.cut_y, f.cut_w, f.h}, w, h) || f.line_x >= w || f.max_y >= h)
+    if (l.fuel_shown &&
+        (!inside({f.x, s.top, f.w, f.h}, w, h) || !inside({f.x, s.top, f.cut_w, 1}, w, h) ||
+         !inside({f.cut_x, s.cut_y, f.cut_w, f.h}, w, h) || f.line_x >= w || f.max_y >= h))
         return outside("'fuel'");
     const auto place_problem = [&](const cockpit_layout::missile_place& m,
                                    const std::string& label) -> std::string {

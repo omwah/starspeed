@@ -177,9 +177,11 @@ struct room_set {
 /// starting with a letter.
 bool room_name(std::string_view name);
 
-/// Whether a pointer over an object of this name shows no tip: the name is only spaces and
-/// invisible characters (a zero-width space, joiner or non-joiner, a word joiner, a byte-order
-/// mark). The object is still pointed at and clicked; only the tip's box is not drawn.
+/// Whether a pointer over an object of this name shows no tip: the name is only spaces (the space,
+/// a tab, a line break or carriage return, the no-break space, U+2000 to U+200A, the narrow
+/// no-break space, the ideographic space) and invisible characters (a zero-width space, joiner or
+/// non-joiner, a word joiner, a byte-order mark, a soft hyphen). The object is still pointed at and
+/// clicked; only the tip's box is not drawn.
 bool silent_name(std::string_view name);
 
 /// Whether `text` is at most `most` letters (of UTF-8: the bytes that begin a character) and at

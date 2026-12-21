@@ -13,7 +13,7 @@ the room); it leaves the boxes alone.
 
 A room is a picture the player points into: a backdrop, and objects over it that a script runs. An object is a
 [sprite](sprites.md) at a place, played in named states (a lamp wheel idle, spinning, paying out), or a hotspot, an
-area drawn as nothing (a door, a plate of words). The pointer over an object shows its name (a name of only spaces and invisible characters, such as a zero-width space, shows no tip box, and the object is still pointed at); a click on it runs its
+area drawn as nothing (a door, a plate of words). The pointer over an object shows its name (a name of only spaces and invisible characters shows no tip box, and the object is still pointed at: the spaces are the space, a tab, a line break, a carriage return, the no-break space U+00A0, U+2000 to U+200A, the narrow no-break space U+202F and the ideographic space U+3000; the invisible characters are the zero-width space U+200B, non-joiner U+200C and joiner U+200D, the word joiner U+2060, the byte-order mark U+FEFF and the soft hyphen U+00AD); a click on it runs its
 handler, a function of the script's that may wait (a wheel spun for two seconds, then stopped). The keys and a pad go
 from one object to the next and act on it, so a room is played without a mouse too. Objects speak: their words stand
 in a box over them while they talk, a choice's answers come up in a strip at the bottom of the room, and a talk of the

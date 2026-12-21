@@ -34,9 +34,12 @@ terminal.
 | `vars.add_any(name, amount)` | the same, adding; answers the new value |
 
 A game's variables are whole numbers (64 bits), and only numbers: that is what a conversation's conditions compare,
-what the saved game keeps for each and what an original's saved game could hold. `vars.set_any` (as `vars.set`)
-refuses anything else, text included (`bad argument #2 to 'set_any' (number expected, got string)`), and a number
-with a fraction. Keep words in the script's [store](../README.md#what-starspeed-holds), which is saved with the
+what the saved game keeps for each and what an original's saved game could hold. `vars.set_any` (as `vars.set`,
+`vars.add` and `vars.add_any`) takes what Lua takes as a whole number: an integer, a float with no fraction (`2.0`
+sets 2), or a string that Lua reads as one of those (`"12"`, `" 12 "`, `"0x1F"`, `"2.0"`; the variable gets the
+number, not the text). It refuses anything else: other text (`bad argument #2 to 'set_any' (number expected, got
+string)`), a number with a fraction, or a string of one (`number has no integer representation`), and a nil, a
+boolean or a table. Keep words in the script's [store](../README.md#what-starspeed-holds), which is saved with the
 game and holds text, and put a number in a variable where a conversation must test it:
 
 ```lua
