@@ -1,7 +1,7 @@
 #include "games/common/combat/combat.h"
 
 #include "games/common/space3d/matrix.h"
-#include "games/common/space3d/object_renderer.h"
+#include "games/common/space3d/view.h"
 
 #include <algorithm>
 #include <utility>

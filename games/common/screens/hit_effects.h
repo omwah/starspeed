@@ -5,7 +5,7 @@
 #include "games/common/combat/fight_sim.h"
 #include "games/common/flight/attitude.h"
 #include "games/common/screens/blow_art.h"
-#include "games/common/space3d/object_renderer.h"
+#include "games/common/space3d/view.h"
 
 #include <array>
 #include <cstdint>

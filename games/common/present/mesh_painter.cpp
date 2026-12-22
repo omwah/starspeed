@@ -4,6 +4,7 @@
 #include "core/frame_stages.h"
 #include "formats/modern/png_read.h"
 #include "games/common/space3d/matrix.h"
+#include "games/common/space3d/object_renderer.h"
 #include "render/two_plane_renderer.h"
 
 #include <algorithm>

@@ -5,7 +5,7 @@
 
 #include "core/layout.h"
 #include "formats/original/model.h"
-#include "games/common/space3d/object_renderer.h"
+#include "games/common/space3d/view.h"
 #include "render/frame.h"
 #include "render/gpu_surface.h"
 #include "render/renderer.h"

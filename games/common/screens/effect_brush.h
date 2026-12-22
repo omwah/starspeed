@@ -4,7 +4,7 @@
 /// same every time, and the size a length has on the screen. Only whole numbers.
 #include "engine/content/content.h"
 #include "engine/render/renderer.h"
-#include "games/common/space3d/object_renderer.h"
+#include "games/common/space3d/view.h"
 
 #include <algorithm>
 #include <cstdint>

@@ -1,6 +1,7 @@
 #include "games/common/present/presentation.h"
 
 #include "games/common/present/original_meshes.h"
+#include "games/common/space3d/object_renderer.h"
 #include "render/indexed_renderer.h"
 
 namespace starspeed::games::present {

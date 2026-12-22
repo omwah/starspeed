@@ -8,7 +8,7 @@
 #include "games/common/screens/screens.h"
 #include "games/common/session.h"
 #include "games/common/space3d/computed_tables.h"
-#include "games/common/space3d/object_renderer.h"
+#include "games/common/space3d/view.h"
 #include "games/long_ebb/tests/long_ebb_pilot.h"
 #include "games/long_ebb/tests/long_ebb_run.h"
 
