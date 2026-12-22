@@ -2,14 +2,13 @@
 // A pilot for the tests of The Long Ebb: it flies the tug through a cockpit's fight with the keys a
 // player has, turns to the ship that is nearest its sights, leads it and fires, and records how the
 // fight went. The pacing test and the timing test fly their fights with it. It reads the fight
-// through the screen's `sim()`, whatever world the fight is flown in; the helpers below that set a
-// fight up move the bodies of the wide world (the game's fights are flown there).
+// through the screen's `sim()`; the game's fights are flown in the wide world (a game made of files
+// flies no other), and the helpers below that set a fight up move its bodies.
 //
 // Set EBB_PACING_TRACE to `from:to:every` (in ticks) to have the fight's objects written to stderr.
 #include "games/common/combat/fight_sim.h"
 #include "games/common/replay.h"
 #include "games/common/screens/screens.h"
-#include "games/dos16/combat/combat.h"
 #include "games/long_ebb/tests/long_ebb_run.h"
 #include "games/wide/combat/wide_fight.h"
 #include "games/wide/combat/wide_math.h"
@@ -146,9 +145,9 @@ inline const char* steering_key(int yaw, int pitch, int centre) {
 }
 
 /// How the tug's eye sees the ship at `target` where it will be `frames` frames on if it goes on
-/// as it went in the last frame: the turns to make toward that place about the tug's own axes (in
-/// the wide world, from its attitude; in the original games' world, from its heading and pitch, as
-/// that world aims), and the offset and gap of the place ahead.
+/// as it went in the last frame: the turns to make toward that place about the tug's own axes (from
+/// its attitude in the wide world), and the offset and gap of the place ahead. Throws
+/// `std::logic_error` for a fight not flown in the wide world.
 inline games::combat::sim_aim led_aim(const games::combat::fight_sim& sim, int target,
                                       double frames) {
     const auto now = sim.aim_from_eye(0, target);
@@ -157,27 +156,20 @@ inline games::combat::sim_aim led_aim(const games::combat::fight_sim& sim, int t
                              now.dy + (ship.y - ship.previous_y) * frames,
                              now.dz + (ship.z - ship.previous_z) * frames};
     auto out = now;
-    if (const auto* const wide = sim.wide()) {
-        namespace w = games::combat::wide;
-        const w::vec64 d{std::llround(ahead[0] * fine_units), std::llround(ahead[1] * fine_units),
-                         std::llround(ahead[2] * fine_units)};
-        const auto local = w::unrotate(wide->world_ref().bodies[0].facing, d);
-        const auto signed16 = [](w::angle a) {
-            return static_cast<std::int16_t>(static_cast<std::uint16_t>((a + 0x8000u) >> 16));
-        };
-        const auto ground = static_cast<std::int64_t>(
-            w::isqrt64(static_cast<std::uint64_t>(local.x * local.x + local.y * local.y)));
-        out.yaw_error = signed16(w::atan2_turn(local.y, local.x));
-        out.pitch_error = signed16(w::atan2_turn(ground, local.z));
-    } else {
-        games::combat::object from, there;
-        from.heading = tug.heading, from.pitch = tug.pitch;
-        there.x = static_cast<std::int16_t>(std::lround(ahead[0]));
-        there.y = static_cast<std::int16_t>(std::lround(ahead[1]));
-        there.z = static_cast<std::int16_t>(std::lround(ahead[2]));
-        const auto a = games::combat::aim_at(from, there);
-        out.yaw_error = a.yaw_error, out.pitch_error = a.pitch_error;
-    }
+    const auto* const wide = sim.wide();
+    if (!wide)
+        throw std::logic_error("the fight is not flown in the wide world");
+    namespace w = games::combat::wide;
+    const w::vec64 d{std::llround(ahead[0] * fine_units), std::llround(ahead[1] * fine_units),
+                     std::llround(ahead[2] * fine_units)};
+    const auto local = w::unrotate(wide->world_ref().bodies[0].facing, d);
+    const auto signed16 = [](w::angle a) {
+        return static_cast<std::int16_t>(static_cast<std::uint16_t>((a + 0x8000u) >> 16));
+    };
+    const auto ground = static_cast<std::int64_t>(
+        w::isqrt64(static_cast<std::uint64_t>(local.x * local.x + local.y * local.y)));
+    out.yaw_error = signed16(w::atan2_turn(local.y, local.x));
+    out.pitch_error = signed16(w::atan2_turn(ground, local.z));
     out.dx = static_cast<std::int32_t>(std::lround(ahead[0]));
     out.dy = static_cast<std::int32_t>(std::lround(ahead[1]));
     out.dz = static_cast<std::int32_t>(std::lround(ahead[2]));

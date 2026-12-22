@@ -400,6 +400,13 @@ private:
                 add("rules/fight_shape.json", "launch_types",
                     "a game with 'fights' and 'ship' needs at least one kind of launched craft here (a craft the "
                     "ship never launches will do), or no fight can be made");
+            // (A game made of files flies its fights in the wide world only: without it no cockpit
+            // is made.)
+            if (has_part("fights") && has_part("ship") &&
+                data.fight_world.world != games::combat::fight_world::kind::wide)
+                add("rules/fight_world.json", "world",
+                    "a game with 'fights' and 'ship' flies them in the wide world only: give this "
+                    "file with \"world\": \"wide\", or no fight and no cockpit can be made");
         }
         // (A list of items that could not be read gives no item to check the trading page against.)
         if (numbers_read) {

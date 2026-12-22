@@ -218,7 +218,7 @@ held to the frame's most (a quarter of what the craft turns in a second), and mo
   slow drag of 40 pixels a second from 1.15 to 0.08, where it had turned a frame and stood for one or two (49
   frames of 90 turned nothing; now none does). What is left is the mouse's own: it moves in whole pixels, 2 or 3
   of them a frame in the slow drag.
-- In the original games' fights (and a pack's narrow fight), a frame turns by the whole units the mouse moved in
+- In the original games' fights, a frame turns by the whole units the mouse moved in
   it, rounded down, the part of a unit kept for later: a drag of fewer than 6 pixels at 1920 across turns nothing
   until the next pixels make up the unit, and then the whole unit (0.44 degrees at mouse speed 1.25) at once. This
   is as it was.

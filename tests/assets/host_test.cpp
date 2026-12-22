@@ -524,9 +524,9 @@ void a_probe_tells_of_no_fight(const char* program) {
     EXPECT_EQ(told, std::vector<std::string>{"started"});
 }
 
-// In a game of the wide world, a fight against a species with no wide rules does not open, and the
-// empty cockpit (nothing flies there, whatever species its record names) still does.
-void a_wide_game_opens_the_empty_cockpit_and_not_a_narrow_fight(const char* program) {
+// An original game's cockpits are those of its own world: where its data asked for the wide world
+// (only a pack flies that), neither a fight nor the empty cockpit opens.
+void an_original_game_opens_no_cockpit_of_the_wide_world(const char* program) {
     const auto dir = starspeed::test::find_game_dir(program);
     if (dir.empty())
         GTEST_SKIP() << "STARSPEED_DATA has no directory with " << program;
@@ -554,16 +554,15 @@ void a_wide_game_opens_the_empty_cockpit_and_not_a_narrow_fight(const char* prog
 
     data.fight_world.world = games::combat::fight_world::kind::wide;
     game->use_game_data(data);
-    EXPECT_EQ(game->make_combat(2, 2), nullptr)
-        << "a species of the original's rules cannot fly it";
-    EXPECT_NE(game->make_combat(games::no_species, 2, false, system, true), nullptr)
-        << "the empty cockpit has no species to fly";
+    EXPECT_EQ(game->make_combat(2, 2), nullptr) << "no fight of the wide world";
+    EXPECT_EQ(game->make_combat(games::no_species, 2, false, system, true), nullptr)
+        << "nor the empty cockpit: an original game's cockpits fly its own world only";
 }
-TEST(game_host, a_wide_game_of_the_first_game_opens_the_empty_cockpit_and_not_a_narrow_fight) {
-    a_wide_game_opens_the_empty_cockpit_and_not_a_narrow_fight("lightspd.exe");
+TEST(game_host, the_first_game_opens_no_cockpit_of_the_wide_world) {
+    an_original_game_opens_no_cockpit_of_the_wide_world("lightspd.exe");
 }
-TEST(game_host, a_wide_game_of_the_second_game_opens_the_empty_cockpit_and_not_a_narrow_fight) {
-    a_wide_game_opens_the_empty_cockpit_and_not_a_narrow_fight("HYPER.EXE");
+TEST(game_host, the_second_game_opens_no_cockpit_of_the_wide_world) {
+    an_original_game_opens_no_cockpit_of_the_wide_world("HYPER.EXE");
 }
 
 TEST(game_host, a_probe_to_a_species_of_the_first_game_is_no_fight) {

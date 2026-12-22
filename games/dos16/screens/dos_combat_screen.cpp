@@ -295,6 +295,9 @@ shown_target dos_combat_screen::target_now(bool settled) {
 namespace {
 class dos_cockpits final : public cockpit_maker {
 public:
+    bool flies(combat::fight_world::kind world) const override {
+        return world != combat::fight_world::kind::wide;
+    }
     std::unique_ptr<combat_screen> make(combat_screen::assets a,
                                         core::shared_rng chance) const override {
         if (a.world_numbers.world == combat::fight_world::kind::wide)

@@ -1,9 +1,9 @@
 # The wide world
 
-*Experimental.* A pack's fights are flown in the original games' world unless the pack says otherwise. Its places are
-16 bits (a ship far enough away wraps round to somewhere near), a ship moves only along its nose, and what it runs
-into stops it dead or throws it back. A pack that gives `rules/fight_world.json` with `"world": "wide"` flies its
-fights in another world made for games of their own:
+*Experimental.* A pack's fights are flown in the wide world, a world made for games of their own; the original
+games' world (places of 16 bits that wrap round, ships that move only along their nose, what a ship runs into stops it
+dead or throws it back) is theirs alone. A pack that has fights gives `rules/fight_world.json` with `"world": "wide"`,
+and its fights are flown there:
 
 - places are whole numbers of 32 bits (a fine unit is 1/256 of a unit, and the world is about 4 million units across),
   so nothing wraps and a ship 100,000 units off is seen and aimed at where it is;
@@ -13,8 +13,10 @@ fights in another world made for games of their own:
   them a little and costs hull when it is hard (see [contacts](#how-contacts-resolve));
 - a shot cannot pass through a thin hull at any speed.
 
-The file is read only from the pack itself (a mod cannot change it). A pack without the file, or with `"world":
-"narrow"`, is the original games' world exactly as it was: its pictures, sounds and fights do not change.
+The file is read only from the pack itself (a mod cannot change it). A pack whose file says `"world": "narrow"` is
+refused at start, naming the file. A pack that does not give the file flies no fight and has no cockpit (not even to
+travel in): `starspeed-pack check` says so for a pack with `fights` and `ship`. A pack with no fights may leave the file
+out (or give it, for its 3D scenes).
 
 ```json
 {
@@ -27,7 +29,7 @@ The file is read only from the pack itself (a mod cannot change it). A pack with
 
 Every key but `world` may be left out; a key left out has the default below. The file is refused, naming it and the
 key, for a key that is not here, a value that is not a whole number within its range (the error says the range),
-`shake_least` above `shake_most`, or numbers given with `"world": "narrow"`. The [schema](../schemas/fight_world.schema.json)
+`shake_least` above `shake_most`, or numbers given with `"world": "narrow"` (which a pack may not give anyway). The [schema](../schemas/fight_world.schema.json)
 lists them.
 
 A wide pack is also refused at start, naming the file, when:

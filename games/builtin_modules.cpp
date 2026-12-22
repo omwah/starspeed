@@ -34,6 +34,7 @@ constexpr script_part_maker wide_script_parts[] = {script::make_lua_scene3d_part
 /// games' otherwise.
 class both_worlds_cockpits final : public screens::cockpit_maker {
 public:
+    bool flies(combat::fight_world::kind) const override { return true; }
     std::unique_ptr<screens::combat_screen> make(screens::combat_screen::assets a,
                                                  core::shared_rng chance) const override {
         if (a.world_numbers.world == combat::fight_world::kind::wide)
@@ -41,6 +42,20 @@ public:
         return std::make_unique<screens::dos_combat_screen>(std::move(a), std::move(chance));
     }
 };
+
+/// What of the scripts the common module brings for a game of `kind`.
+script_sides common_scripts(hooks::game_kind kind) {
+#ifdef STARSPEED_HAVE_LUA
+    static const script::lua_world* const flat[] = {&script::flat_lua_world()};
+    static const script::lua_world* const wide[] = {&script::wide_lua_world()};
+    if (kind == hooks::game_kind::pack)
+        return {wide_script_parts, wide};
+    return {{}, flat};
+#else
+    (void)kind;
+    return {};
+#endif
+}
 } // namespace
 
 std::unique_ptr<screens::cockpit_maker> make_cockpit_maker() {
@@ -57,8 +72,25 @@ common::side_makers make_side_makers() {
     return made;
 }
 
+common::side_makers make_side_makers(hooks::game_kind kind) {
+    common::side_makers made;
+    if (kind == hooks::game_kind::original) {
+        made.cockpits = screens::make_dos_cockpit_maker();
+        made.openings = screens::make_original_opening_maker();
+        made.saves = common::make_original_saves();
+        return made;
+    }
+    made.cockpits = screens::make_wide_cockpit_maker();
+    // (A pack that gives title models has the original games' opening movie made of them; it
+    // flies no fight of their world.)
+    made.openings = screens::make_original_opening_maker();
+    made.wide_parts = screens::make_wide_fight_parts();
+    made.scenes = common::make_wide_scenes_and_rooms();
+    return made;
+}
+
 void load_common_module(hooks::mod_host& host) {
-    common::load_module(host, present::make_original_presentation(), make_side_makers());
+    common::load_module(host, present::make_original_presentation(), make_side_makers(host.kind()));
 }
 
 std::span<const script_part_maker> builtin_script_parts() {
@@ -81,8 +113,7 @@ std::span<const script::lua_world* const> builtin_script_worlds() {
 
 std::span<const builtin_module> builtin_modules() {
     static const builtin_module modules[] = {
-        {common_module_id, load_common_module, false, builtin_script_parts(),
-         builtin_script_worlds()},
+        {common_module_id, load_common_module, false, common_scripts},
         {pack::pack_module_id, pack::load_module},
         {lightspeed::module_id, lightspeed::load_module},
         {hyperspeed::module_id, hyperspeed::load_module},

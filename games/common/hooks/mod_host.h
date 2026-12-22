@@ -3,6 +3,7 @@
 #include "ext/context.h"
 #include "games/common/combat/species_makers.h"
 #include "games/common/controls/catalog.h"
+#include "games/common/hooks/game_kind.h"
 #include "games/common/hooks/species_handlers.h"
 #include "games/common/ui/ui.h"
 
@@ -22,6 +23,8 @@ public:
 
     /// The module now loading.
     virtual std::string_view id() const = 0;
+    /// The kind of game the modules load for (decided as its host was opened).
+    virtual game_kind kind() const = 0;
     virtual ext::context& context() = 0;
 
     /// Adds a flight control layer; one of the same name replaces what was there.

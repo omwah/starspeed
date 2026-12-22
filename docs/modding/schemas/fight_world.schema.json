@@ -1,11 +1,11 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "rules/fight_world.json",
-  "description": "Which world a pack's fights are flown in, and the numbers of the wide one. Experimental. A pack without the file (or with \"world\": \"narrow\") flies the original games' world exactly as before. Every number is a whole number in its range. A key that is not here, or a value out of its range, is refused, naming the file and the key. Speeds are in the fight's speed units, angles in 16-bit units of a turn (65536 to the turn), per-mille numbers in thousandths, distances in fine units (1/256 of a unit).",
+  "description": "Which world a pack's fights are flown in, and the numbers of the wide one. Experimental. A pack's fights are flown in the wide world only: a pack without the file flies no fight and has no cockpit, and \"narrow\" (the original games' world) is refused. Every number is a whole number in its range. A key that is not here, or a value out of its range, is refused, naming the file and the key. Speeds are in the fight's speed units, angles in 16-bit units of a turn (65536 to the turn), per-mille numbers in thousandths, distances in fine units (1/256 of a unit).",
   "type": "object",
   "required": ["world"],
   "properties": {
-    "world": {"description": "\"wide\": places that do not wrap, bodies that are solid, velocities that carry on. \"narrow\": the original games' world (no other key may be given).", "enum": ["narrow", "wide"]},
+    "world": {"description": "\"wide\": places that do not wrap, bodies that are solid, velocities that carry on. A pack must say \"wide\" (\"narrow\", the original games' world, is refused for a pack).", "enum": ["wide"]},
     "substeps_most": {"description": "A frame is cut into at most this many parts so that nothing passes through a body.", "type": "integer", "minimum": 1, "maximum": 256, "default": 32},
     "pair_steps_most": {"description": "A pair that needs more parts than `substeps_most` is tested at this many places along the frame at most, for the pair alone.", "type": "integer", "minimum": 1, "maximum": 65536, "default": 4096},
     "restitution": {"description": "How much of the closing speed of a bump comes back, per mille.", "type": "integer", "minimum": 0, "maximum": 1000, "default": 300},

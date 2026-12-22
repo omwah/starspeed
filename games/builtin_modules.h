@@ -14,25 +14,36 @@ namespace starspeed::games {
 /// Every built-in module there is: the common one, then each game's.
 std::span<const builtin_module> builtin_modules();
 
-/// The parts of the scripts' API the program's sides give (the wide side's 3D scenes and rooms),
-/// which come with the common module: none where the program runs no scripts.
+/// Every part of the scripts' API the program's sides give (the wide side's 3D scenes and rooms),
+/// whatever the game: for a test or tool that runs scripts without a host. (A host gives a game the
+/// parts of its kind, which come with the common module.) None where the program runs no scripts.
 std::span<const script_part_maker> builtin_script_parts();
 
-/// The worlds the scripts' species fly, which come with the common module: the original games'
-/// flat world and the wide one (none where the program runs no scripts).
+/// Every world the scripts' species fly, the original games' flat world and the wide one, whatever
+/// the game: for a test or tool that runs scripts without a host. (A host gives a game the world of
+/// its kind.) None where the program runs no scripts.
 std::span<const script::lua_world* const> builtin_script_worlds();
 
 /// What makes the cockpits of the fights of both worlds: the wide one's where a fight's assets ask
-/// for it (`combat::fight_world::kind::wide`), the original games' otherwise.
+/// for it (`combat::fight_world::kind::wide`), the original games' otherwise. For a test or tool
+/// that flies either world; a game is given the cockpits of its kind's world only
+/// (`make_side_makers(kind)`).
 std::unique_ptr<screens::cockpit_maker> make_cockpit_maker();
 
-/// What both sides of the program make for a game: the cockpits of both worlds
-/// (`make_cockpit_maker`), the original games' opening movie and saved games, and what the wide
-/// world's fights are dressed with, and the packs' 3D scenes and rooms.
+/// What both sides of the program make (`make_cockpit_maker`, the original games' opening movie
+/// and saved games, the wide world's fights' dressing, the packs' 3D scenes and rooms), for a test
+/// or tool that runs a campaign of either kind without a host.
 common::side_makers make_side_makers();
 
+/// What the program makes for a game of `kind`: for one of the original games, the cockpits of
+/// their world, their opening movie and their saved games; for a pack, the cockpits of the wide
+/// world, the opening movie of its title models, the wide world's fights' dressing and the 3D
+/// scenes and rooms.
+common::side_makers make_side_makers(hooks::game_kind kind);
+
 /// The common module as the program loads it: drawn with the original games' presentation, which
-/// a pack's display replaces, and with what both sides of the program make (`make_side_makers`).
+/// a pack's display replaces, and with what the program makes for the kind of game the host was
+/// opened for (`make_side_makers(kind)`).
 void load_common_module(hooks::mod_host& host);
 
 /// The ids among `table` (the program's built-in modules, if none is given) that a game made of

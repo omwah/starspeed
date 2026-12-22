@@ -1185,4 +1185,23 @@ void wide_combat_screen::draw_view_banner(screen_context& ctx) {
     view_banner_.draw(ctx.renderer, font, assets_.layout.space.width, drawn);
 }
 
+namespace {
+class wide_cockpits final : public cockpit_maker {
+public:
+    bool flies(combat::fight_world::kind world) const override {
+        return world == combat::fight_world::kind::wide;
+    }
+    std::unique_ptr<combat_screen> make(combat_screen::assets a,
+                                        core::shared_rng chance) const override {
+        if (a.world_numbers.world != combat::fight_world::kind::wide)
+            throw std::logic_error("the game flies no fight of the original games' world");
+        return std::make_unique<wide_combat_screen>(std::move(a), std::move(chance));
+    }
+};
+} // namespace
+
+std::unique_ptr<cockpit_maker> make_wide_cockpit_maker() {
+    return std::make_unique<wide_cockpits>();
+}
+
 } // namespace starspeed::games::screens

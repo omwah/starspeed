@@ -49,6 +49,11 @@ bool is_under(const std::filesystem::path& root, const std::filesystem::path& in
     return at == root.end();
 }
 
+/// Why a game made of files cannot fly the narrow world.
+constexpr const char* narrow_world_refused =
+    "a game made of files flies its fights in the wide world only (the narrow one is the original "
+    "games')";
+
 } // namespace
 
 core::result<std::vector<std::filesystem::path>>
@@ -270,6 +275,9 @@ core::result<void> read_pack_numbers(const vfs::vfs& files, hooks::game_data& da
                 if (auto added = common::add_game_data(data, common::fight_world_file, text);
                     !added)
                     return added;
+                if (data.fight_world.world != combat::fight_world::kind::wide)
+                    return core::fail(core::errc::invalid, std::string(common::fight_world_file) +
+                                                               ": " + narrow_world_refused);
             }
     // (What a blow shows: the pack's own file only, and only where the fight keeps blows.)
     if (const auto layers = files.read_layers(common::fight_effects_file); layers)

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "games/common/screens/cockpit_maker.h"
 #include "games/common/screens/screens.h"
 #include "games/wide/combat/wide_fight.h"
 #include "games/wide/screens/blow_art.h"
@@ -351,5 +352,9 @@ private:
     /// The bursts of the ship breaking up.
     burst_effects death_burst_;
 };
+
+/// What makes the cockpits of a game that flies the wide world only (a pack). A fight whose assets
+/// ask for the original games' world is refused (`std::logic_error`).
+std::unique_ptr<cockpit_maker> make_wide_cockpit_maker();
 
 } // namespace starspeed::games::screens

@@ -7,6 +7,7 @@
 #include "games/common/combat/species_makers.h"
 #include "games/common/controls/catalog.h"
 #include "games/common/hooks/game_data.h"
+#include "games/common/hooks/game_kind.h"
 #include "games/common/hooks/host_view.h"
 #include "games/common/hooks/mod_states.h"
 #include "games/common/hooks/script_requests.h"
@@ -49,6 +50,8 @@ public:
     ext::registry& hooks() override { return services_; }
     /// The id of the built-in module the game runs on, besides the common one.
     const std::string& game_module() const { return game_module_; }
+    /// The kind of game: an original game's (`open`) or a pack's (`open_pack`).
+    hooks::game_kind kind() const { return kind_; }
     /// The game's data, for what sets it before the modules load (a pack's options).
     hooks::game_data& data_to_set() { return data_; }
     ext::registry& services() { return services_; }
@@ -100,8 +103,8 @@ public:
     const std::string& why_no_campaign() const { return no_campaign_; }
 
 private:
-    game_host(const vfs::vfs& files, std::string game_module)
-        : files_(files), game_module_(std::move(game_module)) {}
+    game_host(const vfs::vfs& files, std::string game_module, hooks::game_kind kind)
+        : files_(files), game_module_(std::move(game_module)), kind_(kind) {}
     core::result<void> add_data_of(const ext::found_mod& mod);
     /// Whether every trade table that a conversation (`dialog/*.json`) opens by name
     /// (`trade_special:<name>`) is one the game gives in `talk_prices.json`.
@@ -109,6 +112,7 @@ private:
 
     const vfs::vfs& files_;
     std::string game_module_;
+    hooks::game_kind kind_;
     ext::registry services_;
     ext::event_bus events_;
     ext::module_loader loader_;

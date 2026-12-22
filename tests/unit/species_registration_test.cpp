@@ -29,6 +29,7 @@ public:
     explicit recording_host(ext::context& context) : context_(context) {}
 
     std::string_view id() const override { return context_.current_mod(); }
+    hooks::game_kind kind() const override { return hooks::game_kind::original; }
     ext::context& context() override { return context_; }
     void register_flight_layer(controls::flight_layer_spec) override {}
     core::result<void> register_action(ui::binding_entry) override { return {}; }

@@ -226,6 +226,11 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
     if (!ship_part().ship_assets || !fights_part().flight_math || !fights_part().hit_boxes ||
         !fights_part().fight_ready || !fights_part().weapon_stats)
         return nullptr;
+    // (A pack whose fights are not flown in the wide world has no cockpit: its cockpits fly no
+    // other. The pack's check tells of it.)
+    if (services_ && services_->has<screens::cockpit_maker>() &&
+        !ext::service_ref<screens::cockpit_maker>(*services_)->flies(data().fight_world.world))
+        return nullptr;
     const auto rules =
         fight_service().species(species, {fights_part().ship_stats, fights_part().species_files,
                                           [this](int number) { return data().traits(number); }});

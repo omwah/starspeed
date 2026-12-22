@@ -19,14 +19,16 @@ namespace {
 /// What a built-in module is given: the context the loader runs it in.
 class module_host final : public hooks::mod_host {
 public:
-    module_host(ext::context& context, controls::flight_layer_catalog& flight_layers,
+    module_host(hooks::game_kind kind, ext::context& context,
+                controls::flight_layer_catalog& flight_layers,
                 std::shared_ptr<combat::species_makers> species_makers,
                 std::shared_ptr<hooks::species_handlers> handlers, ui::action_registry& actions,
                 hooks::game_data& data, core::result<void>& data_read)
-        : context_(context), flight_layers_(flight_layers),
+        : kind_(kind), context_(context), flight_layers_(flight_layers),
           species_makers_(std::move(species_makers)), handlers_(std::move(handlers)),
           actions_(actions), data_(data), data_read_(data_read) {}
     std::string_view id() const override { return context_.current_mod(); }
+    hooks::game_kind kind() const override { return kind_; }
     ext::context& context() override { return context_; }
     void register_flight_layer(controls::flight_layer_spec layer) override { flight_layers_.add(std::move(layer)); }
     core::result<void> register_action(ui::binding_entry action) override {
@@ -86,6 +88,7 @@ public:
     }
 
 private:
+    hooks::game_kind kind_;
     ext::context& context_;
     controls::flight_layer_catalog& flight_layers_;
     std::shared_ptr<combat::species_makers> species_makers_;
@@ -98,7 +101,8 @@ private:
 } // namespace
 
 std::unique_ptr<game_host> game_host::open_pack(const vfs::vfs& files, std::string game_module) {
-    return std::unique_ptr<game_host>(new game_host(files, std::move(game_module)));
+    return std::unique_ptr<game_host>(
+        new game_host(files, std::move(game_module), hooks::game_kind::pack));
 }
 
 core::result<void> game_host::add_data_of(const ext::found_mod& mod) {
@@ -159,8 +163,8 @@ core::result<void> game_host::load_modules(std::span<const builtin_module> table
     for (const auto& module : table)
         loader_.register_builtin(std::string(module.id), [this, load = module.load](
                                                              ext::context& context) {
-            module_host host(context, flight_layers_, species_makers_, handlers_, *actions_, data_,
-                             data_read_);
+            module_host host(kind_, context, flight_layers_, species_makers_, handlers_, *actions_,
+                             data_, data_read_);
             try {
                 load(host);
             } catch (const ext::registry_error& e) { // (named while the loader still knows which module it is)
@@ -171,8 +175,8 @@ core::result<void> game_host::load_modules(std::span<const builtin_module> table
     script::lua_sources sources;
     sources.stream = random_;
     sources.make_host = [this](ext::context& context) -> std::unique_ptr<hooks::mod_host> {
-        return std::make_unique<module_host>(context, flight_layers_, species_makers_, handlers_,
-                                             *actions_, data_, data_read_);
+        return std::make_unique<module_host>(kind_, context, flight_layers_, species_makers_,
+                                             handlers_, *actions_, data_, data_read_);
     };
     sources.variables = [this] { return campaign_ ? campaign_->mod_variables() : nullptr; };
     sources.texts = [this] { return campaign_ ? campaign_->mod_texts() : nullptr; };
@@ -204,11 +208,13 @@ core::result<void> game_host::load_modules(std::span<const builtin_module> table
     sources.game_module = game_module_;
     sources.requests = requests_;
     for (const auto& module : table)
-        for (const auto make : module.script_parts)
-            sources.parts.push_back(make);
+        if (module.scripts)
+            for (const auto make : module.scripts(kind_).parts)
+                sources.parts.push_back(make);
     for (const auto& module : table)
-        for (const auto* const world : module.script_worlds)
-            sources.worlds.push_back(world);
+        if (module.scripts)
+            for (const auto* const world : module.scripts(kind_).worlds)
+                sources.worlds.push_back(world);
     const auto lua = std::make_shared<script::lua_mod_loader>(std::move(sources), mods.mods);
     loader_.register_kind(lua);
     mod_states_ = lua;

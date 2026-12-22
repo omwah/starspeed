@@ -62,6 +62,7 @@ public:
     listening_host(ext::context& context, starspeed::games::ui::action_registry& actions)
         : context_(context), actions_(actions) {}
     std::string_view id() const override { return context_.current_mod(); }
+    hooks::game_kind kind() const override { return hooks::game_kind::original; }
     ext::context& context() override { return context_; }
     core::result<void> register_action(starspeed::games::ui::binding_entry action) override {
         return actions_.add(id(), std::move(action));

@@ -50,6 +50,7 @@ public:
     species_host(ext::context& context, std::shared_ptr<combat::species_makers> makers)
         : context_(context), makers_(std::move(makers)) {}
     std::string_view id() const override { return context_.current_mod(); }
+    hooks::game_kind kind() const override { return hooks::game_kind::pack; }
     ext::context& context() override { return context_; }
     core::result<void> register_action(starspeed::games::ui::binding_entry) override { return {}; }
     void register_flight_layer(starspeed::games::controls::flight_layer_spec) override {}

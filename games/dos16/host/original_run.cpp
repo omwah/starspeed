@@ -17,7 +17,8 @@ core::result<std::unique_ptr<game_host>> game_host::open(const vfs::vfs& files) 
     auto detected = import::detect_game(files);
     if (!detected)
         return std::unexpected(detected.error());
-    return std::unique_ptr<game_host>(new game_host(files, detected->build->module_id));
+    return std::unique_ptr<game_host>(
+        new game_host(files, detected->build->module_id, hooks::game_kind::original));
 }
 
 namespace {

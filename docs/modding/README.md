@@ -359,9 +359,9 @@ species underneath flies on.
 
 #### Experimental: ships in a wide fight
 
-**Experimental: this may change from release to release.** A game can fly its fights in the wide world (places
-that cannot wrap, an attitude that can point anywhere, ships that keep drifting after a bump, solid hulls) instead of
-the original games' world. The same `think` and `spawn` fly a species there, with `fight` and its objects as above:
+**Experimental: this may change from release to release.** A pack flies its fights in the wide world (places
+that cannot wrap, an attitude that can point anywhere, ships that keep drifting after a bump, solid hulls); the
+original games fly theirs in their own world. The same `think` and `spawn` fly a species there, with `fight` and its objects as above:
 every name above is there, with the same meaning, and positions in the same whole units. A species flies a wide
 fight only if there is no species underneath it or that one flies wide as well. In a wide fight:
 

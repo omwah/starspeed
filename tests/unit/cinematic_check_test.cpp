@@ -57,9 +57,10 @@ void make_wide(const fs::path& pack) {
     write(pack / "rules/fight_world.json", R"({"world": "wide"})");
 }
 
-/// Makes the copy's fights the original games' flat world.
-void make_narrow(const fs::path& pack) {
-    write(pack / "rules/fight_world.json", R"({"world": "narrow"})");
+/// Takes the copy's fights out of the wide world: it no longer says which world they are flown in
+/// (a pack may name no other).
+void make_not_wide(const fs::path& pack) {
+    fs::remove(pack / "rules/fight_world.json");
 }
 
 } // namespace
@@ -72,12 +73,23 @@ TEST(cinematic_check, a_pack_without_the_file_is_told_nothing_of_it) {
 
 TEST(cinematic_check, views_in_a_pack_whose_fights_are_not_wide_are_refused) {
     const auto pack = copy_of_example("narrow");
-    make_narrow(pack);
+    make_not_wide(pack);
     write(pack / "layouts/cinematic.json", one_view);
     const auto found = check_pack(pack);
     EXPECT_TRUE(has(found, false, "views",
                     "only a game whose fights are in the wide world has views; "
                     "rules/fight_world.json must say \"world\": \"wide\""));
+}
+
+TEST(cinematic_check, a_pack_that_names_the_original_games_world_is_refused_naming_the_file) {
+    const auto pack = copy_of_example("named_narrow");
+    write(pack / "rules/fight_world.json", R"({"world": "narrow"})");
+    const auto found = check_pack(pack);
+    EXPECT_TRUE(std::ranges::any_of(found, [](const problem& p) {
+        return !p.warning && p.file == "rules/fight_world.json" &&
+               p.what.find("a game made of files flies its fights in the wide world only") !=
+                   std::string::npos;
+    }));
 }
 
 TEST(cinematic_check, a_file_that_is_wrong_is_told_with_its_place) {
