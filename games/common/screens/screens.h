@@ -593,7 +593,7 @@ public:
         std::array<std::uint8_t, 256> colours{}; ///< a model's colour number -> palette index
         std::string title;
         present::presentation* presentation =
-            nullptr; ///< what draws the ships (not owned; null: the original)
+            nullptr; ///< what draws the ships (not owned; null: draws no models)
     };
     struct shot {
         int model = 0, distance = 0;
@@ -614,7 +614,7 @@ public:
     };
     struct parade {
         present::presentation* presentation =
-            nullptr; ///< what draws the ships (not owned; null: the original)
+            nullptr; ///< what draws the ships (not owned; null: draws no models)
         std::shared_ptr<const space3d::trig> trig;
         std::shared_ptr<const flight::flight_math> math;
         flight::starfield::tables star_tables;
